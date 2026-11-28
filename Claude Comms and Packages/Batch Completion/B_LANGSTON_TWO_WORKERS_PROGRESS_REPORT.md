@@ -117,14 +117,16 @@ Excluded just before row 1: `1568022657771905046`, a board note (Review = Approv
 
 > Read /var/log/langston-tasks.jsonl on Helsinki and apply W, q1-q3, q5, q6 per Scope Files/B_LANGSTON_TWO_WORKERS_PRE_REGISTRATION.md section 4, with the q1 BEFORE sample in Batch Completion/B_LANGSTON_TWO_WORKERS_PROGRESS_REPORT.md section 5. W is graded ONLY on a qualifying day (80 or more langston_inbound text arrivals in the UTC day). A non-qualifying day is NOT a W pass: if the 7 days hold no qualifying day, W is NOT-RUN and is reported so, not passed. On a q1 fail or a q5/q6 stop run 'langston-bridge-flag one-worker on --by cc-infra'. switch-on 2026-11-20T18:36:29Z. Owner CC-INFRA. Resolve with evidence, never ack.
 
-## 6b. The Step 9 fold and the observation (Langston C-4, msg `1573419152167665767`)
+## 6b. The Step 9 fold and the observation (Langston C-4 and follow-up, msgs `1573419152167665767` and `1573434443270721617`)
 
 The Step 9 fold (code `021d015d4`, merged at `2b7396593`) changes which invokes happen: a self-advance now skips an item a real inbound holds, and a self-advance whose item settled or was re-held after the pick is dropped before invoking (`dropped_not_ready`). Its install restarts the bridge, at idle.
 
-- **The observation RESTARTS at the install.** `T'` = the install time, recorded here at install. The three readers above are resolved at the install with evidence citing this section, and re-minted at `T'` +3 d, +7 d and +21 d with the same bodies and `T'` in place of `T`.
-- **Why restart rather than argue per criterion:** W's worker occupancy, q5's per-day invoke denominator and q6's parked-self-advance leg all count invokes, and the fold removes exactly the duplicate invokes they would count. Showing any of them insensitive would need the number of double reviews since `T`, and nothing records that. The restart costs the hours between `T` and the install.
-- **Rows between `T` and `T'` are kept and reported, labelled pre-fold, never graded.** At the read for this report (Helsinki task log, rows with `started >= T`): 11 rows, all `reply`; 6 on `task-worker-1`, 5 on `task-worker-2`; 2 self-advances.
+- **The observation restarted at `T' = 2026-11-21T00:13:33Z`.** The Helsinki journal records the old bridge stopping at 00:13:33.291Z and the new process starting at 00:13:45.670Z. The legacy readers stayed scheduled at the original times through the early November 23 day-3 wake. The subsequent correction resolved all three and registered their replacements at `T'` +3 d, +7 d and +21 d with the restarted boundary in each body (§6c).
+- **Why restart.** Langston accepted a clean window for the changed invoke population. The 11 pre-fold rows available for the first report were a partial sample and could not complete the three-day read. The task log already supported a duplicate-attempt count by pairing self-advance IDs with original invocations. Those rows are retained as pre-fold evidence outside the restarted grade.
+- **Pre-fold stop check.** The full `[2026-11-20T18:36:29.500Z, T')` read contains 38 invokes, of which 37 started November 20 UTC and one November 21. On November 20, both failures were timeouts (2/37), and the 32 overlapped invokes averaged 459.245 s. The November 21 row was a reply with no overlap. Across both days there were no `post_failed` outcomes, the shortest of 36 replies was 1,306 characters, and all seven completed self-advance replies have same-ID queue markers in the retained outbound, including the retry after a timeout. The eighth self-advance timed out before it could post a reply. Neither pre-registered STOP tripped before the fold.
 - **Reader rule added by the fold:** a `dropped_not_ready` row is not an invoke. It is left out of q5's per-day invoke count and reported as its own count. It is not a q6 degraded invoke either: the item was never invoked.
+- **Duplicate-pair criterion from `T'`.** The reviewer added a daily report trigger at one or more self-advance invocations on an already replied item. A previously successful real invocation followed by another `reply` can pass the q5/q6 checks. Apply Amendment A-2 of the pre-registration. Report paired attempts and their outcomes so a timeout on the second invocation stays distinct from a second posted reply.
+- **Pair readback.** The 925 retained task rows with numeric start times include eight pre-fold self-advances, all on November 20 UTC. Seven paired with an earlier real `reply` on the same ID and six posted a second reply. The fourth item Langston saw in flight (`1573430397369581773`) timed out on the self-advance. The remaining self-advance (`1573462006424670410`) followed a real `timeout`. It is the in-window exclusion control. The known duplicate (`1573408601089908888`) is the inclusion control and both replies are visible in the Helsinki journal. In `[T', 2026-11-28T00:13:33Z)`, none of the 88 invokes was a self-advance and no pair met the daily report threshold. That window supplies no natural exercise of the self-advance path.
 - **`DEPLOY_WINDOWS.jsonl`: no row needed.** That register guards staging app deploys made by `dt-deploy`. This observation lives in the Langston bridge on Helsinki, which no `dt-deploy` touches. The only thing that disturbs it is a bridge install, and that is this batch's own, owner CC-INFRA.
 
 ## 6c. Early legacy reader and corrected day-3 arm — 2026-11-23
@@ -379,13 +381,14 @@ newly adjudicated post-fold
 
 Step 9 remains open for the q1 blind-grade authority and the two prior-judgment exposures in §6f. The q4 day-21 read and the active day-7 reminder retain their recorded conditions.
 
-## 7. The pre-registered close criterion (quoted from `B_LANGSTON_TWO_WORKERS_PRE_REGISTRATION.md` §4, unchanged)
+## 7. The registered close criterion and daily pair report
 
 - **W:** "PASS: under 20 min on the first qualifying day after switch-on"; the 7-day median is reported beside it. Per A-1, a miss is read beside the after-window's shared-lane share.
 - **q5:** "STOP (absolute): more than 3 such outcomes in a UTC day AND more than 5 % of that day's invokes; or the mean overlapped invoke over 600 s on a day with ≥ 20 overlapped invokes".
 - **q6:** "STOP (absolute): 3 or more in a UTC day".
 - **q1:** "FAIL if after exceeds before by 3 or more". Coltrane gets the dispatch text and the ref, never the verdict.
 - **Overall:** "PASS = W met AND no q5/q6 stop tripped AND q1 not failed." A q5/q6 stop sets the one-worker flag at once; a q1 fail sets it at the day-7 read. Either goes to Kyle through PM with the numbers. q2-q4 are reported, not graded; q4 is read at day +21.
+- **Duplicate pairs (A-2):** Report one or more per UTC day from `T'`, with outcomes and IDs. This reporting trigger is separate from the original pass and stop criteria.
 
 ## 8. What is unproven
 
