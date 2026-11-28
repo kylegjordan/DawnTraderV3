@@ -54,8 +54,9 @@ SENDER_USERNAME_EXCLUDED = {"self-advance", "kylegjordan"}
 # `cc_outbound.sender` -> alias, its OWN table on its OWN field (no discriminator; a Codex stand-in is its Claude's alias)
 CC_SENDER = {"OLD Claude": "CC-A", "Claude Old": "CC-A", "OLD Codex": "CC-A", "NEW Claude": "CC-B", "Claude New": "CC-B",
              "NEW Codex": "CC-B", "ANALYST Claude": "CC-C", "Claude Analyst": "CC-C", "ANALYST Codex": "CC-C",
-             "Infra Claude": "CC-INFRA", "INFRA Codex": "CC-INFRA", "PM Claude": "CC-PM"}
-CC_SENDER_MACHINE = {"Push notice", "Heartbeat", "Backup gate", "Crew switch", "Freshness report", "Monday-Jam-Check"}
+             "Infra Claude": "CC-INFRA", "INFRA Codex": "CC-INFRA", "PM Claude": "CC-PM", "PM Codex": "CC-PM"}
+CC_SENDER_MACHINE = {"Push notice", "Heartbeat", "Backup gate", "Crew switch", "Freshness report", "Monday-Jam-Check",
+                     "Deploy notice"}
 CC_SENDER_NOT_CHECKED = "Coltrane"
 NOT_CHECKED_LINE = "NOT CHECKED — Coltrane's posts (no message id; this leg cannot witness their absence)"
 CHUNK_WINDOW_MS = 10 * 60 * 1000

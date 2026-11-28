@@ -115,3 +115,60 @@ Fresh private Helsinki run after that fold: failure-notice suite **12 passed / 0
 **Out of scope, recorded on `#979`:** my first run of the Coltrane check, launched with its working directory in `/tmp`, imported a langston-owned `/tmp/attr.py` (2026-08-23) in place of the `attr` library and crashed. Re-run from a private directory with `-I`.
 
 **STEP: 7 of 11 IN PROGRESS · Coltrane arm PASS · Langston arm waiting on its natural-failure window (alert `e7ac23d6`).**
+
+## Step 7 — Langston natural-failure window read (INFRA Codex, 2026-11-27)
+
+**Receipt.** Active reminder `e7ac23d6-f04f-46cd-9f24-9b407a270612` requested the 14-day reading. Langston's exact inbox ruling `1570794392229253182` says to grade each agent separately under B-amended. Option A applies to an empty window and uses a test-only entry point. Coltrane's arm was discharged separately. This change runs from Helsinki to Discord and has no DawnTrader staging UI.
+
+**Coverage and denominator.** Read `[2026-11-13T13:19:43Z, 2026-11-27T13:20:00Z)` across the bridge log and both retained rotations (`.1`, `.2.gz`), the unit journal, the unrotated task log and the structured inbox. The oldest rotation starts June 19 and ends Nov 14 23:59:54Z. The next spans Nov 15 00:00:45Z to Nov 21 23:59:52Z, and the live log spans Nov 22 00:00:46Z to 23:41:39Z. The unit journal confirms the activation gaps from Nov 16 20:02:01Z to Nov 19 23:03:16Z and from Nov 22 23:41:39Z through cutoff. The duty check after cutoff showed Langston inactive and disabled.
+
+Both bridge log and journal record 614 invoke starts, 596 normal returns and 14 completed timeouts. The task log contains the same 610 completed outcomes, 596 replies and 14 timeouts. The remaining four starts reconcile to one in-flight agent stopped at each of Nov 15 06:55:15Z, Nov 16 20:02:01Z, Nov 21 00:13:33Z and Nov 22 23:41:39Z. Those were terminations by bridge shutdown. The separate three queued requests lost during the Nov 15 automatic restart stay on the already-filed restart issue in RUNNING_ISSUES. Known prior archived timeout and exit lines and in-window start/return records control the log read. The matching ID-bearing bridge errors and task outcomes control joins across files and process boundaries.
+
+**Notice and wake.** Thirteen of the 14 timeouts were external text requests with one matching original inbound and enqueue each. The fourteenth, `adv-1573430397369581773`, was an autonomous self-advance task. The existing `_after_no_reply` dispatches that task to the self-advance failure handler. All 13 external requests had exactly one `langston_outbound` row with `failure_notice:true`, a sent Discord ID and `outcome:timeout`. Each opened with the correct requester and ran 154–156 characters without a stack trace. The first natural external case is Infra Claude's request `1571232683592384584`, notice `1571236468658012275`, and same-request timeout redispatch `1571236635855687861` 39 seconds later by Discord IDs. In total, 12 of 13 have the same requester, shared batch or ref evidence and an explicit timeout follow-up 22–156 seconds after the notice, using Discord ID timestamps. This is the same behavioral evidence accepted for Coltrane's wake check. Request `1571406745195122809` and notice `1571412864592515145` have a matching address and a later related post. Direct watcher execution or a prompt timeout redispatch for that pair remains unverified.
+
+**Census and restart.** Ran the unmodified shared-ref census against the whole retained inbox on Helsinki for the three affected requester aliases. The full window refused for each alias because 27 `Deploy notice` and 12 `PM Codex` outbound rows use senders absent from its accepted tables. The two current producers are `comms-infra/discord/dt-deploy-notice.py` and `comms-infra/codex-discord-outbox.py`. A second run of the same census limited to the exact timeout request and receipt rows classified all 13 as failed and notified. That demonstrates the notice joins under a bounded control. The full-window census leg is blocked by sender classification.
+
+The installed restart helper's wait predicate recognized all 13 real notice journal lines and rejected the no-delivery control. Its recovery classifier returned code 0 on the recorded Nov 21 00:13:45Z and Nov 22 21:24:16Z recovery summaries. This establishes recognized recovery output with the installed helper's classifier. The first Nov 15 restart after the first timeout was automatic. A receipt showing the wait-gated helper taking a notice and returning successfully for a registered case remains unverified.
+
+`REVIEWER: claim-only · What records distinguish natural reviewed-path failures from gaps, shutdowns and other tasks? · Join the typed failure and message-ID records to task kind, wake and recovery evidence, with compressed rotation and shutdown controls · re-derived y (all rotations, journal, unrotated task and inbox joins, stop counts, registered sender control and installed helper parser).`
+
+**Disposition.** Timed read complete. Langston's Step 7 arm stays open for the full census refusal and the remaining wake and restart proof. Thirteen eligible natural failures supersede the empty-window fallback. Next eligible action in this batch is to take the two sender cases, the unchecked requester wake and the missing wait-gated restart receipt through Step 7 review. Any necessary census change needs the normal review path and an isolated control that still rejects truly unmapped senders. Preserve the earlier #11348 entry on the restart scope question. Coltrane's separate arm is already discharged. The scheduled read reminder can be resolved on this evidence while Step 7 remains open.
+
+**STEP: 7 of 11 IN PROGRESS · NEXT STEP: 8 of 11 after Langston’s verification gaps are cleared.**
+
+## Step 7 follow-through — recognize two existing outbound senders (2026-11-28)
+
+**Declared change-class:** `non_architecture`. Scope present at `Claude Comms and Packages/Scope Files/B_AGENT_INVOKE_FAILURE_NOTICE_SCOPE.md` (`c1387cae8`). Step 2 pre-audit and plan present at `Claude Comms and Packages/Scope Files/B_AGENT_INVOKE_FAILURE_NOTICE_PRE_AUDIT.md` (`e5182de1a`). Change List present here. Step 10's System Impact Map and Step 11 completion report belong to their original gates. The System Manual does not apply because the change affects the crew's dispatch census. This batch has no DawnTrader staging UI because failure notices and handoff evidence travel through Discord and the crew tooling.
+
+**MODIFIED** `comms-infra/laptop/transcript-archive/dt_dispatch_census.py`, exact `cc_outbound.sender` tables. The PM outbox sets `PM Codex` from its fixed folder identity (`comms-infra/codex-discord-outbox.py`). The deployment notice producer sets `Deploy notice` and addresses session owners or Kyle (`comms-infra/discord/dt-deploy-notice.py`). The census should attribute PM requests to PM and ignore those automated notices as requests.
+
+```python
+# Before
+CC_SENDER = {"OLD Claude": "CC-A", "Claude Old": "CC-A", "OLD Codex": "CC-A", "NEW Claude": "CC-B", "Claude New": "CC-B",
+             "NEW Codex": "CC-B", "ANALYST Claude": "CC-C", "Claude Analyst": "CC-C", "ANALYST Codex": "CC-C",
+             "Infra Claude": "CC-INFRA", "INFRA Codex": "CC-INFRA", "PM Claude": "CC-PM"}
+CC_SENDER_MACHINE = {"Push notice", "Heartbeat", "Backup gate", "Crew switch", "Freshness report", "Monday-Jam-Check"}
+```
+
+```python
+# After
+CC_SENDER = {"OLD Claude": "CC-A", "Claude Old": "CC-A", "OLD Codex": "CC-A", "NEW Claude": "CC-B", "Claude New": "CC-B",
+             "NEW Codex": "CC-B", "ANALYST Claude": "CC-C", "Claude Analyst": "CC-C", "ANALYST Codex": "CC-C",
+             "Infra Claude": "CC-INFRA", "INFRA Codex": "CC-INFRA", "PM Claude": "CC-PM", "PM Codex": "CC-PM"}
+CC_SENDER_MACHINE = {"Push notice", "Heartbeat", "Backup gate", "Crew switch", "Freshness report", "Monday-Jam-Check",
+                     "Deploy notice"}
+```
+
+**Historical replay.** Re-ran the shared reader and candidate (census SHA-256 `98c737dadf637c76d1922672bf9a639eb12e3deab303462b7c31602bb697839a`, LF) on Helsinki using the same installed address reader and all retained structured inbox rows. The observation interval `[2026-11-13T13:19:43Z, 2026-11-27T13:20:00Z)` contains 5,677 rows by the reader's timestamp rule. The shared baseline refused 27 distinct `Deploy notice` rows and 12 distinct `PM Codex` rows. Positive IDs are `1570934576606486681` and `1574550459883192463` respectively. The candidate completed for all five crew aliases and matched the full set of 13 request IDs joined to sent timeout notices, with 1 OLD, 2 NEW and 10 INFRA. Changing the sender on a copy of a retained deploy row to an unmapped name still made the reader refuse. Neither sender had a matching Langston inbound in this interval, and the 34 PM inbound rows use `PM Claude#0000`. A future different inbound identity requires its own observed evidence and exact classification.
+
+**Tests.** `test_dt_dispatch_census.py` passed 44/44 and the existing mutation harness caught 21/21 with assertions. The previous reader and a candidate with PM assigned to INFRA each failed the three targeted assertions. Removing only the deployment sender exemption failed the single matching assertion. A PM post addressed to Langston remains visible as outstanding for PM alone, and a near-miss deployment sender still refuses. The live bridge and the historical inbox were read only.
+
+`REVIEWER: claim-only · Which producer and consumer objects distinguish the two legitimate outbound senders from unrecognized identities? · HIT: sender validation precedes the alias filter, and inbound usernames use a separate table that could still refuse a future spelling · re-derived y (full bounded replay, retained sender ID controls and unchanged closed guard).`
+
+**Single review gate.** Do the two exact outbound entries restore the full-window census while preserving PM ownership, the 13 failed-notified requests, and refusal of unrecognized senders? This gate only grades the census change.
+
+**Separate requester evidence.** For original request `1571406745195122809`, timeout notice `1571412864592515145` landed at 06:33:42.358 UTC. The same requester sent `1571413114417844335` 59.6 seconds later, explicitly referencing the timeout and resubmitting the same P7 Step 4 re-roll with the scope narrowed to C-A and C-B. A later same-batch post `1571417134704365641` refers to a distinct change. This supplies the same kind of requester-response evidence used for Coltrane. Direct watcher execution remains unverified.
+
+**Restart remains gated.** The 11-22 recorded recovery was `--now` (receipt `1574174082491088907`). The 11-21 journal summary proves recovery and lacks the helper's notice-linked wait receipt. The first timed case was followed by an automatic restart. Next eligible event is a separately authorized wait-gated restart while Langston is on duty, with the notice matched in the helper and exit 0 after recovery. Step 7 remains open.
+
+**Review placement.** CI `46182588360` on the first candidate failed the xStock trailing fixture in `b65-tec-parity.test.ts`. Shared `5f98bfd179ade573406e693eb1a212b88761ef96` contains the existing fix `f836b2495`, which pins that fixture to its replay clock, and had four green jobs in `46166167215`. This candidate carries the same census and test blobs onto that base.
