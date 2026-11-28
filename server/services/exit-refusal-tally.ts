@@ -178,6 +178,7 @@ export function noteRelease(t: ExitRefusalTally, bid: number | null, stop: numbe
   t.episodeStartMs = null;
   closeStopHold(t, nowMs);
   const priced = bid !== null && stop !== null && Number.isFinite(bid) && Number.isFinite(stop) && stop > 0;
+  t.lastReleaseBidToStopPct = null;
   if (priced) {
     const pct = ((bid - stop) / stop) * 100;
     t.lastReleaseBidToStopPct = pct;

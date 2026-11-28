@@ -4313,11 +4313,9 @@ export class ActiveExecutionEngine {
           const range = this._riMissAcc.get(position.id);
           this._riMissSig.delete(position.id);
           this._riMissAcc.delete(position.id);
-          const bidToStopPct = releaseBid !== null && stopLoss !== null && Number.isFinite(stopLoss) && stopLoss > 0
-            ? tally.lastReleaseBidToStopPct : null;
           console.warn(
             `[B-XSTOCK-BID-TRIGGER-RELAND][BOOK_STATE] ${position.symbol} EXIT_RELEASED pos=${position.id} ` +
-            `bidToStopPct=${bidToStopPct === null ? 'none' : bidToStopPct.toFixed(3)} ` +
+            `bidToStopPct=${tally.lastReleaseBidToStopPct === null ? 'none' : tally.lastReleaseBidToStopPct.toFixed(3)} ` +
             `suppressedTicks=${range?.n ?? 0} suppressedMinSpread=${range && range.n ? range.min.toFixed(5) : 'none'} ` +
             `suppressedMaxSpread=${range && range.n ? range.max.toFixed(5) : 'none'} ` +
             `refusedS=${Math.round(tally.refusedMs / 1000)} episodes=${tally.episodes} sinceRestart=${tally.sinceRestart}`,

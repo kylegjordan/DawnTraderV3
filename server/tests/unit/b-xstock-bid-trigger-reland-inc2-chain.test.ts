@@ -776,24 +776,38 @@ describe('retained-ring evidence through the real exit loop', () => {
     expect(count(priced.warns, /RESTORED_RING_RELEASE/)).toBe(1);
   });
 
-  it('ends the episode without a chain match when the exit decides with the guard off', async () => {
+  it('ends a second episode without inheriting the first release distance when the guard is off', async () => {
     const eng = makeEngine();
+    const position = { ...makePosition(), stopLoss: '375' };
+    h.getActiveOpenPositions.mockResolvedValue([position]);
     restoreFixture();
     expectRefused(await tick(eng, RECOVER[0]), 'unknown');
     vi.setSystemTime(Date.now() + 1_500);
     expectRefused(await tick(eng, RECOVER[1]), 'two_sided');
-    const tally = eng._exitRefusalTally.get(makePosition().id);
+    const tally = eng._exitRefusalTally.get(position.id);
     expect(snapshotExitRefusal(tally).restoredRing?.openUse).not.toBeNull();
+
+    vi.setSystemTime(Date.now() + 1_500);
+    const first = await tick(eng, RECOVER[2]);
+    expectEvaluated(first, RECOVER[2], 'n');
+    const priced = snapshotExitRefusal(tally);
+    expect(priced.lastReleaseBidToStopPct).toBeGreaterThan(0);
+    expect(priced.restoredRing?.firstMatchedRelease).toMatchObject({ direction: 'aboveStop' });
+
+    clearBookStateComparator(SYMBOL, 'fixture_second_episode');
+    vi.setSystemTime(Date.now() + 1_500);
+    expectRefused(await tick(eng, RECOVER[3]), 'unknown');
 
     h.guardEnabled = false;
     vi.setSystemTime(Date.now() + 1_500);
-    const decided = await tick(eng, RECOVER[2]);
+    const markStop = { bid: 369.6, ask: 370.4, last: 370 };
+    const decided = await tick(eng, markStop);
     expect(decided.warns.find(line => XS_FRAME.test(line))).toContain('markExit=y exitReason=stop_hit on=mark');
     expect(decided.closes.map(([id, price, decision]) => [id, price, decision.type]))
-      .toEqual([[makePosition().id, mid(RECOVER[2]), 'stop_hit']]);
-    expect(tally.releases).toBe(1);
-    expect(snapshotExitRefusal(tally).restoredRing).toMatchObject({
-      openUse: null, firstMatchedRelease: null, unmatchedReleases: 1,
+      .toEqual([[position.id, mid(markStop), 'stop_hit']]);
+    expect(snapshotExitRefusal(tally)).toMatchObject({
+      releases: 2, lastReleaseBidToStopPct: null, minReleaseBidToStopPct: priced.minReleaseBidToStopPct,
+      restoredRing: { openUse: null, firstMatchedRelease: priced.restoredRing?.firstMatchedRelease, unmatchedReleases: 1 },
     });
     expect(decided.warns.find(line => /EXIT_RELEASED/.test(line))).toContain('bidToStopPct=none');
     expect(has(decided.warns, /RESTORED_RING_RELEASE/)).toBe(false);

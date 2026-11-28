@@ -5,7 +5,8 @@
 - Declared change-class: `architecture` in `Scope Files/B_XSTOCK_BID_TRIGGER_RELAND_SCOPE.md`.
 - Step 2: `Scope Files/B_XSTOCK_BID_TRIGGER_RELAND_INCA_PRE_AUDIT.md` §D at `6ae3f7fb25f1260492c7785445172bced02690f6`, approved Nov 28 10:32:44Z. D1 storage design approved 12:20:38Z at `82bfd4b7c198f3ab7c49ff491c3dbaa2d52897c1`. Warning recurrence control `6633516770e45bb75d5a966586990e897af0e5e1`.
 - Diff base: `2b74f5dd2693c5af6ab8b581b59cf1cbc244aed2`. Runtime code checkpoint: `0cbb80bd1cca796ac760c00240b4940437cd8cd3`.
-- Step 4 r1: `08005c7ea79356c75f5e3416e80b8e61194b2a97`, CI `46152615109` four jobs green, request `1576245740005490881`. Coltrane returned CHANGES NEEDED at 14:51:04Z on Nov 28. The r2 candidate is pinned by its exact SHA in the new dispatch on `review/analyst-xstock-retained-ring-step4`.
+- Step 4 r1: `08005c7ea79356c75f5e3416e80b8e61194b2a97`, CI `46152615109` four jobs green, request `1576245740005490881`. Coltrane returned CHANGES NEEDED at 14:51:04Z on Nov 28.
+- Step 4 r2: `b6dc362332a075ef24f6611975651a997bca0467`, CI `46158839390`, request `1576256182782529709`. Coltrane confirmed crossed-book and decision/close-price parity and returned CHANGES NEEDED at 15:25:21Z on the two remaining evidence issues below. The r3 candidate is pinned by its exact SHA in the new dispatch on `review/analyst-xstock-retained-ring-step4`.
 
 | Architecture document | This increment |
 |---|---|
@@ -107,6 +108,23 @@ TEC exposes the existing discontinuity deferral on its trailing no-exit result. 
 
 `REVIEWER: claim-only · which first TEC results can end the restored-ring episode? · HIT: guard-off mark decision, discontinuity deferral, prior distance on an unpriced release · re-derived y`
 
+## Step 4 r3 — venue freeze and latest release distance
+
+The trailing controller now marks its existing venue-freeze return as deferred. TEC carries that fact on its no-exit result, just as it carries the discontinuity deferral. The frozen tick without trailing state leaves the episode open. The eligible reopening tick still requests the original stop. The existing terminal branches take precedence, including when the stop checker returned a terminal decision with previously initialized state. This change reports the controller result without changing the checks it runs.
+
+```ts
+return {
+  shouldExit: false,
+  exitReason: null,
+  exitPrice: currentPrice,
+  ...(discontinuity.active || update.priceLevelChecksDeferred ? { priceLevelChecksDeferred: true as const } : {}),
+  newStopPrice: update.newStopPrice,
+  // Other existing trailing evidence follows unchanged.
+};
+```
+
+`noteRelease` writes null to the latest release distance when there is no eligible bid/stop pair. Only a priced release updates the minimum. The engine log and close metadata therefore read the same latest distance. The retained-ring tests exercise a priced hold followed by a guard-off mark stop on the same position, confirming the mark stop's price, null latest distance, preserved historical minimum, and preserved matched-release evidence. The freeze and stale-distance regressions both failed on r2 before implementation. The related offline set passed 371 tests across 19 suites.
+
 ## Review question
 
-Does this exact Step 4 revision bind release evidence to the first eligible evaluation of the same position episode without changing exit decisions or prices? The r1 writer-ordering and warning-recurrence controls carry forward. Staged role, rollback, timing and live delivery remain separate acceptance gates. #1191 has its own joint staging return. A14's serving receipt remains unproved.
+Does this exact Step 4 revision carry the venue freeze through to the first eligible release and preserve both the latest and historical release evidence without changing exit decisions or prices? The r1 writer-ordering and warning-recurrence controls and r2 crossed-book controls carry forward. Staged role, rollback, timing and live delivery remain separate acceptance gates. #1191 has its own joint staging return. A14's serving receipt remains unproved.
