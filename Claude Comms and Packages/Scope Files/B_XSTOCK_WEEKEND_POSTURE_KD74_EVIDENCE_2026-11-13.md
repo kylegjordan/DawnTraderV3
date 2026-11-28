@@ -76,6 +76,12 @@ In the November 7–9 replay, INFRA checked each refused signal separately while
 
 Use the three-weekend comparison as evidence for queued sprint row 166b. The replay measured a counterfactual exposure check for one historical weekend. The two later weekends recorded no such refusals. The review of actual cutoff and exit policy belongs to the scheduled scope for row 166b.
 
+### Follow-up on order and fill evidence
+
+INFRA's November 28 follow-up at 12:53:07 UTC (Discord `1576219389848719441`) matched all 1,024 November 7–9 refused crypto signals to their own timestamp and precomputed order size. The attempt and rejection records linked zero of those 1,024 signals to an order or position. The five actual crypto opens from the same weekend each linked to a trade in INFRA's separate positive-control read.
+
+The timestamps and sizes support replaying candidate arrivals in order. The earlier 15:45 ET exit calculation reused the same released capacity for each of its 1,024 separate trials. A cumulative replay would also need later gate and maker/taker decisions, the depth available to a taker or a price crossing the maker limit before expiry, and the cancellations or exits that released capacity for subsequent orders. The 52 quotes with two sides and recorded size within two seconds before refusal measure the quote evidence available at that point. The number and profit or loss of additional November 7–9 fills remain unknown. Keep this evidence with row 166b for its scheduled scope.
+
 ---
 *Queries: `w166b.sql` (sections 0-4 plus the symbol→class map), `w166b_logs.py` (log scan). Run on staging as deploy through a read-only psql session whose password stays in the environment, never in argv.*
 
