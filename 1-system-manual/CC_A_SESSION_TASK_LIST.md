@@ -1,4 +1,4 @@
-# CC-A (OLD Claude) — SESSION TASK LIST — plain language, as of 2026-11-22
+# CC-A (OLD Claude) — SESSION TASK LIST — plain language, as of 2026-11-28
 
 > 📁 **Lives in `1-system-manual/` since 2026-09-11** (moved from `Scope Files/` — `B-TASK-LIST-SLOT` P3; the convention is written in `workflow-10-governance`'s Tier-1 task-list row).
 
@@ -15,7 +15,7 @@
 
 | # | item | status | decision |
 |---|---|---|---|
-| 1 | `B-DB-POOL-GUARD` (`#1239`, absorbs `#1062`) — guard the app's 10 shared database connections | AT STEP 10 (2026-11-21). Increments 1-3b, P5 and r4 = B-DB-APP-TLS (KD-100) all live; r4 switched every app connection to verified TLS at `2a501de33` 00:08:05Z, Langston Step 8 PROCEED. Closes at Step 11 with `Claude Comms and Packages/Batch Completion/B_DB_POOL_GUARD_COMPLETION_REPORT.md`; UI leg held on row 119 / `#1037` | KD-2 order 3, KD-100 |
+| 1 | `B-DB-POOL-GUARD` (`#1239`, absorbs `#1062`) — guard the app's 10 shared database connections | CLOSED 2026-11-21 — Langston confirmed Step 11 (`1573524419488391220`), shared `6f91ae941`. Report `Batch Completion/B_DB_POOL_GUARD_COMPLETION_REPORT.md`. The UI leg remains with row 119 / `#1037`. | KD-2 order 3, KD-100 |
 | 2 | `B-DISK-FILE-TIERING` (`#1233`) with the price-feed debug-log trim (`#1240`) folded in | CLOSED 2026-11-22 (Langston confirmed Step 11): report `Batch Completion/B_DISK_FILE_TIERING_COMPLETION_REPORT.md`; live at `4456f515d`; wide key …0001 deleted 2026-11-22 on Kyle's yes (`3da3c2037`) | KD-2 order 5 |
 | 3 | `B-STATUS-BOARD` (`#1227`) — RETIRED under Kyle's KD-35 (the phone board is not kept) | ✅ CLOSED 2026-11-13 (Step 11 CONFIRMED by Langston; report `Claude Comms and Packages/Batch Completion/B_STATUS_BOARD_COMPLETION_REPORT.md`) | already agreed |
 | 4 | `#527` — the xStock VTS records carry their cost split (fee, slippage, spread) | ✅ CLOSED 2026-11-05: already done 2026-07-17, measured complete since 2026-09-03 | KD-13 |
@@ -24,14 +24,14 @@
 | — | Crew-tooling and governance-checker improvements | after live | KD-15 |
 | 7 | End-to-end pipeline audit, split (`#522`, `#235`): row 101m mechanics — BEFORE row 100's learning-record restart, once row 100's other prerequisites are done; row 101 observation legs — after the restart, before live; row 101r re-confirmation — Wave B4 | QUEUED | KD-22 |
 | 8 | `B-CLOSE-WRITER-COSTS` (row 72): the close finds its record by symbol + asset class + mode; the open-side duplicate guard per mode (paper never affects live); fees required, readers made honest | ✅ CLOSED 2026-11-14 (Step 8 PROCEED by Langston; Step 11 report `Claude Comms and Packages/Batch Completion/B_CLOSE_WRITER_COSTS_COMPLETION_REPORT.md`; the restore path named unproven) — next on this list: rows 18-19 (KD-26/27) | KD-17, KD-24, KD-27 |
-| 9 | `B-UNIVERSE-REFRESH-ACTS` (row 18, `#1018`): the daily coin-list re-check acts on what it finds | QUEUED, straight after item 8 | KD-26 |
+| 9 | `B-UNIVERSE-REFRESH-ACTS` (row 18, `#1018`): the daily coin-list re-check acts on what it finds | IN FLIGHT — Step 7. R3 serves under the recovery HOLD. The Nov 28 slot was canceled at `2b74f5dd2`. Resume recovery planning after INFRA clears P10 and Birth Cap, then agree a fresh slot; the same-process proof remains open. | KD-26 |
 | 10 | `B-SYMBOL-CLASS-IDENTITY` (row 19, `#1024`): a ticker shared by a coin and an xStock becomes two instruments; closes with KD-25 (both may be open at once in one mode) | QUEUED, after item 9 | KD-26, KD-25 |
-| 11 | `#441` — the weekly xStock opportunity-loss watch, built by me as an item of ANALYST's `B-XSTOCK-SESSION-FRESHNESS` (row 3b.f-c); `B-XSTOCK-FRESHNESS-MONITOR` closes into it | ACKED 2026-11-06; build order is CC-C's batch, to the round-4 consensus in `pm/decisions/2026-11-05_xstock-freshness-condition.md` | KD-48 |
-| 12 | The cold-archive key: the staging app holds an account-wide Backblaze key; replace it with a bucket-restricted key that cannot delete, and take the wide key off the server | DONE in `B-DISK-FILE-TIERING` OBJ-3 (2026-11-20): the app runs on the narrow no-delete key `…0003`; the wide key `…0001` is off the server (retired to a root-only file); deleting it at Backblaze waits on Kyle | KD-32 |
+| 11 | `#441` — the weekly xStock opportunity-loss watch, built by me as an item of ANALYST's `B-XSTOCK-SESSION-FRESHNESS` (row 3b.f-c); `B-XSTOCK-FRESHNESS-MONITOR` closes into it | REVIEWED WAIT — Coltrane approved Step 2 at `ecc395cbe511079e6c48a2a002864d1fbd5fbb57`. Shared placement awaits the authorized activation anchor and both reviewed date amendments. Step 3 remains in ANALYST's build order. | KD-48 |
+| 12 | The cold-archive key: replace the account-wide Backblaze key with a bucket-restricted key that cannot delete | DONE under `B-DISK-FILE-TIERING` OBJ-3. The app uses the narrow key `…0003`. The wide key `…0001` was deleted at Backblaze on Nov 22 and its server copy was removed (`3da3c2037`). | KD-32 |
 | 13 | `B-ARCHIVE-NETWORK-RETRY` (`#705`): the price recorders keep a batch when the database refuses or cannot be reached, and alert when an overflowing buffer drops rows | ✅ CLOSED 2026-11-20 (Langston Step 11 CONFIRMED 2026-11-20 (Discord `1573136535203614823`); report `Batch Completion/B_ARCHIVE_NETWORK_RETRY_COMPLETION_REPORT.md`) | KD-97 (plan §0a CC-A item 3) |
-| 13 | `B-DB-SIZE-RELIEF` (sprint stage 00, order 5c): A1 signal_eval_archive hot window 30 -> 15 days; A2 the two monthly tables onto daily partitions; A2 now covers six tables and absorbs #688 (scope r3) | IN OBSERVATION from 2026-11-15 (Steps 1-9 done; Langston Step 8 CONFIRMED the panel's browser leg; fold r2 live `84eeb168e`). Waits on the 2026-12-01 cutover and the first month-end after it, per the progress report. Step 7's row-119 wait is DISCHARGED (am.5 attempt 2 PASSED) | KD-60 |
+| 13 | `B-DB-SIZE-RELIEF` (sprint stage 00, order 5c): A1 signal_eval_archive hot window 30 -> 15 days; A2 moves six tables onto daily partitions and absorbs #688 (scope r3) | IN OBSERVATION — Langston confirmed Step 10 on Nov 15. The Nov 29 baseline (`6f8a0705`, 06:00 UTC) and Dec 2 comparison (`d2fd4dce`, 06:00 UTC) use the Progress Report §3. The Step 7 row-119 wait was discharged by the am.5 attempt 2 pass. | KD-60 |
 | 14 | `B-VTS-REPLAY-GAPS` (`#1265`, `#1266`; plan CC-A list row 4): the nightly replay stops labelling ablation records "real trade rejected" while their VTS trade is still open, re-checks the rows already mislabelled, and counts the correlation records the median-gap rule skips | QUEUED: after my agreed items 1, 7, 9, 10, 13 and row 119a (`B-TICKER-OUTAGE-HOLD`, KD-104); before my unlisted work | KD-114 (Kyle via PM Claude 2026-11-22) |
-| ? | `#914` (row 126) | open with Kyle via PM Claude | pending |
+| ? | `#914` (row 126) | QUEUED after row 125's clean-data accumulation gate. KD-18 settled the slot and ANALYST confirmed what each asset class books at exit. | KD-18 |
 
 ---
 
@@ -42,6 +42,9 @@
 
 | batch | stalled at | waiting on | note |
 |---|---|---|---|
+| **`B-UNIVERSE-REFRESH-ACTS`** (row 18) | Step 7 recovery HOLD | INFRA clearance on P10 and Birth Cap, then a fresh reviewed slot | R3 serves; the Nov 28 slot is canceled (`2b74f5dd2`) |
+| **`#441`** (ANALYST's xStock Session Freshness) | Step 2 approved at `ecc395cbe5` | Authorized activation anchor and both reviewed date amendments | Step 3 follows ANALYST's build order |
+| **`B-DB-SIZE-RELIEF`** (stage 00, order 5c) | Observation after Step 10 | Nov 29 06:00 UTC baseline (`6f8a0705`) | Progress Report §3 and §3a |
 | ✅ **`B-GOV-REPORTING`** (sprint plan §0) | **CLOSED 2026-09-29** — Step 4 APPROVED (r8), Step 11 CONFIRMED (20:31Z), both conditions met at r12 | — | Report: `Claude Comms and Packages/Batch Completion/B_GOV_REPORTING_COMPLETION_REPORT.md` |
 | ➡️ **`B-SCHEDULER-FIRST-TICK`** (`#1039`) | **HANDED to Infra Claude** — sprint plan row 73 names Infra Claude as owner | — | not mine any more; listed so the hand-off is visible |
 | ⏸ **`B-RULES-1e`** | **PAUSED at Step 2** (sprint plan §0: crew tooling, after live) | nothing until after live | pre-audit approved-with-conditions at `650dd2209`; **do NOT re-derive A1-A4** |

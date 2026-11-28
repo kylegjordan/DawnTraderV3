@@ -70,6 +70,25 @@ They go eligible at 30 days on 2026-11-30. **Prediction:** at the 11-30/12-01 sw
 
 **Who decides:** CC-A with Langston at conversion. A FAIL is a result: it converts with the failure and a named follow-up, or the batch reopens at Step 9.
 
+### 3a. November 29 baseline evidence worksheet
+
+**Trigger:** `6f8a0705-07c7-49cb-bdf0-bed23323ae14`, 2026-11-29 06:00 UTC. On Nov 28 the staging ledger showed the alert scheduled and `dt-sql --status` reported unlocked. The installed reader's SHA-256 matched `comms-infra/staging/dt-sql` at `5c6c6701f`. This preparation checked the read path and alert payload without collecting baseline data.
+
+At the scheduled read, record actual UTC time, staging build and read exit status. Use the read-only `dt-sql` path in `CLAUDE.md` §7 and the three SELECTs in the exact timer body. Capture the raw outputs. If a read fails, record the error and keep the alert pending for a valid read.
+
+| Parent | R1 roll-up (bytes) | R2 November monthly control (relation name) |
+|---|---:|---|
+| `signal_eval_provenance` | pending | pending |
+| `pair_scan_archive` | pending | pending |
+| `crypto_spot_ticker_snap` | pending | pending |
+| `xstock_perp_ticker_snap` | pending | pending |
+| `macro_feed_archive` | pending | pending |
+| `exit_decision_archive` | pending | pending |
+
+- **R2 target output:** record the rows matching monthly children at or after `2026_12`, with the same query at `2026_11` as the positive control. Record the control and target outputs separately.
+- **R3 manifest output:** record the four-day report for the same six parents, with source table, partition label, tier, state, completeness proof and drop time. Retain any existing rows and their timestamps as baseline evidence for the Dec 2 comparison.
+- **Disposition:** record all three completed reads in this report. Keep the timer unacknowledged and resolve it with the published evidence commit. The Dec 2 read supplies the comparison required by (b0).
+
 ## 4. What is unproven, stated as unproven
 
 - Everything in §3. The cutover is in place; how it behaves is not observed.
