@@ -135,3 +135,31 @@ The installed restart helper's wait predicate recognized all 13 real notice jour
 **Disposition.** Timed read complete. Langston's Step 7 arm stays open for the full census refusal and the remaining wake and restart proof. Thirteen eligible natural failures supersede the empty-window fallback. Next eligible action in this batch is to take the two sender cases, the unchecked requester wake and the missing wait-gated restart receipt through Step 7 review. Any necessary census change needs the normal review path and an isolated control that still rejects truly unmapped senders. Preserve the earlier #11348 entry on the restart scope question. Coltrane's separate arm is already discharged. The scheduled read reminder can be resolved on this evidence while Step 7 remains open.
 
 **STEP: 7 of 11 IN PROGRESS · NEXT STEP: 8 of 11 after Langston’s verification gaps are cleared.**
+
+## Step 7 follow-through — recognize two existing outbound senders (2026-11-28)
+
+**Declared change-class:** `non_architecture`. Scope present at `Claude Comms and Packages/Scope Files/B_AGENT_INVOKE_FAILURE_NOTICE_SCOPE.md` (`c1387cae8`). Step 2 pre-audit and plan present at `Claude Comms and Packages/Scope Files/B_AGENT_INVOKE_FAILURE_NOTICE_PRE_AUDIT.md` (`e5182de1a`). Change List present here. Step 10's System Impact Map and Step 11 completion report belong to their original gates. The System Manual does not apply because the change affects the crew's dispatch census. This batch has no DawnTrader staging UI because failure notices and handoff evidence travel through Discord and the crew tooling.
+
+**MODIFIED** `comms-infra/laptop/transcript-archive/dt_dispatch_census.py`, exact `cc_outbound.sender` tables. The PM outbox sets `PM Codex` from its fixed folder identity (`comms-infra/codex-discord-outbox.py`). The deployment notice producer sets `Deploy notice` and addresses session owners or Kyle (`comms-infra/discord/dt-deploy-notice.py`). The census should attribute PM requests to PM and ignore those automated notices as requests.
+
+```python
+# Before: ends of the existing outbound tables
+CC_SENDER["PM Claude"] = "CC-PM"
+# CC_SENDER_MACHINE has six known senders, ending in "Monday-Jam-Check".
+```
+
+```python
+# After: additions to those same tables
+CC_SENDER["PM Codex"] = "CC-PM"
+CC_SENDER_MACHINE.add("Deploy notice")
+```
+
+The snippets show the table entries. The functional diff adds those entries to the literal declarations. The separate inbound identity table, unknown sender and kind guards, and failure-notice outcomes remain in place.
+
+**Historical replay.** Re-ran the shared reader and candidate (census SHA-256 `98c737dadf637c76d1922672bf9a639eb12e3deab303462b7c31602bb697839a`, LF) on Helsinki using the same installed address reader and all retained structured inbox rows. The observation interval `[2026-11-13T13:19:43Z, 2026-11-27T13:20:00Z)` contains 5,677 rows by the reader's timestamp rule. The shared baseline refused 27 distinct `Deploy notice` rows and 12 distinct `PM Codex` rows. Positive IDs are `1570934576606486681` and `1574550459883192463` respectively. The candidate completed for all five crew aliases and matched the full set of 13 request IDs joined to sent timeout notices, with 1 OLD, 2 NEW and 10 INFRA. Changing the sender on a copy of a retained deploy row to an unmapped name still made the reader refuse. Neither sender had a matching Langston inbound in this interval, and the 34 PM inbound rows use `PM Claude#0000`. A future different inbound identity requires its own observed evidence and exact classification.
+
+**Tests.** `test_dt_dispatch_census.py` passed 44/44 and the existing mutation harness caught 21/21 with assertions. The previous reader and a candidate with PM assigned to INFRA each failed the three targeted assertions. Removing only the deployment sender exemption failed the single matching assertion. A PM post addressed to Langston remains visible as outstanding for PM alone, and a near-miss deployment sender still refuses. The live bridge and the historical inbox were read only.
+
+`REVIEWER: claim-only · Which producer and consumer objects distinguish the two legitimate outbound senders from unrecognized identities? · HIT: sender validation precedes the alias filter, and inbound usernames use a separate table that could still refuse a future spelling · re-derived y (full bounded replay, retained sender ID controls and unchanged closed guard).`
+
+**Single review gate.** Do the two exact outbound entries restore the full-window census while preserving PM ownership, the 13 failed-notified requests, and refusal of unrecognized senders? The historical replay does not satisfy the separate remaining requester wake or the wait-gated restart proof. Step 7 remains open until those gates have their own evidence. No deployment, service or worker action is part of this review.
