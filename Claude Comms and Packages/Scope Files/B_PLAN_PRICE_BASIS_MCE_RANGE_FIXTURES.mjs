@@ -231,3 +231,72 @@ console.log(JSON.stringify({
     return [label, score(label, price, small), score(label, price, wide)];
   }),
 }));
+
+// A10e reuses the pinned detector and class settings fixture with the range held fixed.
+if (process.argv.includes('--vwap-volume')) {
+  const positiveContext = {...small};
+  const coinPerHour = 100;
+  const hourlyVolume = bars(hour, 24).map(bar => ({...bar, volume: coinPerHour}));
+  const xstockHistory = bars(fifteen, 24);
+  const checkCount = assertionCount;
+  const cryptoEnforce = {assetClass: 'crypto_spot', mode: 'enforce', to: hourlyVolume};
+  const cryptoTag = {...cryptoEnforce, mode: 'tag'};
+  const marketVolume = (input, volume) => pull(positiveContext, {...input, other: {volume}});
+  for (const route of [cryptoEnforce, cryptoTag]) {
+    assert.ok(marketVolume(route, 24 * coinPerHour));
+    assert.equal(marketVolume(route, coinPerHour), null);
+    assert.equal(nullReason, 'price_position');
+    assert.ok(marketVolume(route, 150));
+    assert.equal(marketVolume(route, 149), null);
+    assert.equal(nullReason, 'price_position');
+    assert.equal(marketVolume(route, 0), null);
+  }
+  const xstock = {to: xstockHistory};
+  assert.ok(marketVolume(xstock, 0));
+  assert.ok(marketVolume(xstock, 149));
+  assert.equal(marketVolume({to: xstockHistory.slice(0, 9)}, 2400), null);
+  assert.equal(nullReason, 'insufficient_data');
+  const noPositiveVolume = xstockHistory.map((bar, i) => ({...bar, volume: i % 2 ? -1 : NaN}));
+  assert.equal(marketVolume({to: noPositiveVolume}, 2400), null);
+  assert.equal(nullReason, 'insufficient_data');
+  assert.ok(marketVolume({to: xstockHistory.slice(0, 10)}, 0));
+
+  const scaled = hourlyVolume.map(bar => ({...bar, volume: 100 * bar.volume}));
+  assert.ok(marketVolume({...cryptoEnforce, to: scaled}, 15_000));
+  assert.equal(marketVolume({...cryptoEnforce, to: scaled}, 14_900), null);
+  const currentBar = {...hourlyVolume.at(-1), volume: 150};
+  const finishedPrior = hourlyVolume.slice(0, -1);
+  assert.ok(marketVolume({...cryptoEnforce, to: finishedPrior}, 150));
+  assert.equal(marketVolume({...cryptoEnforce, to: [...finishedPrior, currentBar]}, 150), null);
+  const badSlot = [...hourlyVolume.slice(0, -1), {...hourlyVolume.at(-1), volume: NaN}];
+  assert.equal(marketVolume(cryptoEnforce, 143), null);
+  assert.ok(marketVolume({...cryptoEnforce, to: badSlot}, 143));
+
+  const alternateSettings = {vwapVolumeMultiplier: '2'};
+  const override = volume => detector.detectVWAPPullback(ind(100.3, 99, positiveContext, {volume}),
+    alternateSettings, hourlyVolume, 'crypto_spot', 'enforce');
+  assert.equal(override(199), null);
+  assert.ok(override(200));
+
+  const {CachedContext} = loadSource(
+    'export class CachedContext {' + member(mce, 'MarketContextEngine', 'computeContext') + '}',
+    {Date: {now: () => 1_000}},
+  );
+  const contextReader = new CachedContext();
+  const originatingContext = {indicators: {volume: 2_400}};
+  contextReader.cache = new Map([
+    ['AUDIT/USD:crypto_spot', {context: originatingContext, expiresAt: 1_001}],
+  ]);
+  const freshRead = new Error('reached the fresh calculation');
+  contextReader.computeVWAP = () => { throw freshRead; };
+  const readContext = assetClass =>
+    contextReader.computeContext('AUDIT/USD', hourlyVolume, 100.3, 100, undefined, undefined, assetClass);
+  const warm = readContext('crypto_spot');
+  assert.equal(warm, originatingContext);
+  assert.ok(marketVolume(cryptoEnforce, warm.indicators.volume));
+  assert.throws(() => readContext('xstock_spot'), error => error === freshRead);
+  contextReader.cache.get('AUDIT/USD:crypto_spot').expiresAt = 1_000;
+  assert.throws(() => readContext('crypto_spot'), error => error === freshRead);
+
+  console.log(JSON.stringify({volumeAssertions: assertionCount - checkCount, source: ref}));
+}
