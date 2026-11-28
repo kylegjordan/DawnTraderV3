@@ -87,6 +87,9 @@ function gradeFreshness(row, read, opportunityBoot) {
       !Number.isSafeInteger(row.ceiling) || row.ceiling < 0 || row.ceiling !== read.ceiling) {
     return unassessable('genuine update or age ceiling');
   }
+  if (frame.type === 'replay' && frame.id === genuine.id) {
+    return unassessable('replay and genuine update share one frame ID');
+  }
   const outcome = read.at - genuine.observedAt <= row.ceiling ? 'pass' : 'stale';
   return row.outcome === outcome ? proved(outcome) : unassessable('reported freshness outcome');
 }
@@ -724,6 +727,28 @@ check('replay with earlier genuine update on same socket', fixture => {
 check('replacement socket replay carries the earlier genuine update age', fixture => {
   addReplay(fixture, 'socket-2');
 }, (_result, candidate) => assert.deepEqual(candidate.freshness, proved('pass')));
+
+function alignReplayAndUpdateTimes(fixture) {
+  const row = addReplay(fixture, 'socket-2');
+  row.genuine = {
+    ...row.genuine, observedAt: row.frame.observedAt, availableAt: row.frame.availableAt,
+  };
+  row.observedAt = row.genuine.observedAt;
+  candidateRead(fixture, 'freshness').genuine = { ...row.genuine };
+  return row;
+}
+
+check('equally timed replacement replay and genuine update with distinct IDs', fixture => {
+  alignReplayAndUpdateTimes(fixture);
+}, (_result, candidate) => assert.deepEqual(candidate.freshness, proved('pass')));
+
+check('equally timed replacement replay and genuine update reuse one frame ID', fixture => {
+  const row = alignReplayAndUpdateTimes(fixture);
+  row.genuine.id = row.frame.id;
+  candidateRead(fixture, 'freshness').genuine.id = row.frame.id;
+}, (_result, candidate) => {
+  assert.deepEqual(candidate.freshness, unassessable('replay and genuine update share one frame ID'));
+});
 
 check('replacement socket replay with the wrong raw socket', fixture => {
   addReplay(fixture, 'socket-2').frame.socket = 'socket-3';
