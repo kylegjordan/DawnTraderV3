@@ -5,7 +5,7 @@
 - Declared change-class: `architecture` in `Scope Files/B_XSTOCK_BID_TRIGGER_RELAND_SCOPE.md`.
 - Step 2: `Scope Files/B_XSTOCK_BID_TRIGGER_RELAND_INCA_PRE_AUDIT.md` §D at `6ae3f7fb25f1260492c7785445172bced02690f6`, approved Nov 28 10:32:44Z. D1 storage design approved 12:20:38Z at `82bfd4b7c198f3ab7c49ff491c3dbaa2d52897c1`. Warning recurrence control `6633516770e45bb75d5a966586990e897af0e5e1`.
 - Diff base: `2b74f5dd2693c5af6ab8b581b59cf1cbc244aed2`. Runtime code checkpoint: `0cbb80bd1cca796ac760c00240b4940437cd8cd3`.
-- Exact Step 4 candidate: `08005c7ea79356c75f5e3416e80b8e61194b2a97` on `review/analyst-xstock-retained-ring-step4`. CI `46152615109` passed all four jobs. Discord request `1576245740005490881` on November 28 corrected the base in the exact package. Coltrane's ruling is pending.
+- Step 4 r1: `08005c7ea79356c75f5e3416e80b8e61194b2a97`, CI `46152615109` four jobs green, request `1576245740005490881`. Coltrane returned CHANGES NEEDED at 14:51:04Z on Nov 28. The r2 candidate is pinned by its exact SHA in the new dispatch on `review/analyst-xstock-retained-ring-step4`.
 
 | Architecture document | This increment |
 |---|---|
@@ -88,6 +88,25 @@ if (rings && matched && evaluation?.chain) {
 
 **Evidence and limits.** The §D checkpoints record 232 offline tests across seven suites for the episode linkage and price/decision/close controls. The D1 group passed 51 tests across six suites with a disposable PostgreSQL 17.12 database, including both same-process completion orders, mixed symbol settlement, both guard acquisition orders, lost-reply cases, an actual old Node exit followed by a fresh replacement process, and five-minute warning recurrence through the real file ledger. The old database statement survived the Node exit while blocked. The replacement acquired the guard after that statement settled and restored the changed payload and both timestamps. Local timing on 50 pairs of 250 symbols put the production write plus readback p95 at 20.60 ms, and the uncontended boot claim plus ring read p95 at 4.03 ms. The timing excludes live transport, production load and log delivery. The deployed-role checks, rollback permissions and actual Discord delivery need separate staged evidence.
 
+## Step 4 r2 — first release follows the exit evaluation
+
+The r1 exit loop closed an open refusal episode on a validated book before TEC ran. A crossed bid/ask of 383/382.5 passed the book-state predicate, supplied no armed TEC trigger, and took the release as `unpriced`. The crossed-then-priced regression failed on r1 at the open-episode assertion. The r2 loop carries the current guard's pre-advance evidence to TEC and settles the refusal episode only after a decision. A price-level hold that TEC actually evaluates counts. A missing trigger and a TEC discontinuity deferral leave the episode open. The guard-off mark arm can decide and end the episode, but that decision is unmatched because the guard assessed no comparator. The recorded bid-to-stop distance uses the guarded book's bid as D2 specifies. It is separate from the exit trigger on a mark arm.
+
+```ts
+if (xsFrame && decision.noDecisionReason === undefined && !decision.priceLevelChecksDeferred) {
+  const tally = readPositionExitRefusal(this._exitRefusalTally, position);
+  const evaluation = xsFrame.releaseEvaluation;
+  const releaseBid = evaluation ? xsFrame.bid : null;
+  if (tally && noteRelease(tally, releaseBid, stopLoss, Date.now(), evaluation ?? undefined)) {
+    // Flush the same position episode's near-miss evidence and log its matched release.
+  }
+}
+```
+
+TEC exposes the existing discontinuity deferral on its trailing no-exit result. Trigger selection, level checks, state updates and close requests use the same inputs and branches. All 352 offline tests passed across 18 related suites. The checks cover a crossed quote followed by a priced stop or a priced hold, the guard-off mark stop, and actual TEC cold-start and halt-resume deferrals with a steady-state control. The exact candidate changes no storage contract, thresholds or warning delivery. The historical storage and warning checks above remain acceptance conditions.
+
+`REVIEWER: claim-only · which first TEC results can end the restored-ring episode? · HIT: guard-off mark decision, discontinuity deferral, prior distance on an unpriced release · re-derived y`
+
 ## Review question
 
-Does this exact diff preserve trustworthy per-symbol settlement across application exit and replacement boot, carry the restored-ring evidence to the exact refused position evaluation, and re-arm the warning when another incident recurs? Please challenge the startup lock ordering and lost-reply proof, same-symbol/same-process scope of durable evidence, first decided tick attribution, and the old-warning/new-incident boundary. Staged role, rollback, timing and live delivery remain separate acceptance gates. #1191 has its own joint staging return. A14's serving receipt remains unproved.
+Does this exact Step 4 revision bind release evidence to the first eligible evaluation of the same position episode without changing exit decisions or prices? The r1 writer-ordering and warning-recurrence controls carry forward. Staged role, rollback, timing and live delivery remain separate acceptance gates. #1191 has its own joint staging return. A14's serving receipt remains unproved.

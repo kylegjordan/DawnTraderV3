@@ -2670,6 +2670,7 @@ export class ActiveExecutionEngine {
         let xsAsk: number | null = null;
         let xsSideBasis: 'raw_guarded' | 'raw_unguarded' | null = null;
         let xsRawExitFrame: EquityTickRaw | null = null;
+        let xsReleaseEvaluation: ExitRefusalEvaluation | null = null;
         let xsArrivedAtMs: number | null = null;
         // Row 2 increment B (P2/P3): the SAME judged frame's shown quantities, carried with its sides (never re-read).
         let xsBidQty: number | null = null;
@@ -3148,33 +3149,10 @@ export class ActiveExecutionEngine {
                 // ⛔ Step 4 BLOCKER-1: `two_sided` does not carry the uncrossed test, so the capture applies it.
                 xsRawExitFrame = _raw;
                 const _gSides = xstockTransactableSides(_raw); // the SAME predicate as J2
-                // ⭐ row 2 increment A, P5 — THE RELEASE: the first decided tick after a refusal episode records where the
-                // BID stood against the stop (the cost of the hold). Logged once per episode.
-                {
-                  const _t = readPositionExitRefusal(this._exitRefusalTally, position);
-                  const _stopNum = position.stopLoss ? parseFloat(position.stopLoss) : NaN;
-                  if (_t && _t.episodeStartMs !== null && noteRelease(
-                    _t, _gSides ? _gSides.bid : null, Number.isFinite(_stopNum) ? _stopNum : null, Date.now(),
-                    this._exitRefusalEvaluation(_bs, _bookEvaluatedAtMs),
-                  )) {
-                    // Langston Step 4 gate 2 C-2: the suppressed range since the last RI_NEAR_MISS line is FLUSHED here, not
-                    // dropped — a stable refusal prints one near-miss line, so its whole range would otherwise be lost.
-                    const _accR = this._riMissAcc.get(position.id);
-                    this._riMissSig.delete(position.id);
-                    this._riMissAcc.delete(position.id);
-                    console.warn(
-                      `[B-XSTOCK-BID-TRIGGER-RELAND][BOOK_STATE] ${position.symbol} EXIT_RELEASED pos=${position.id} ` +
-                      `bidToStopPct=${_t.lastReleaseBidToStopPct === null ? 'none' : _t.lastReleaseBidToStopPct.toFixed(3)} ` +
-                      `suppressedTicks=${_accR?.n ?? 0} suppressedMinSpread=${_accR && _accR.n ? _accR.min.toFixed(5) : 'none'} ` +
-                      `suppressedMaxSpread=${_accR && _accR.n ? _accR.max.toFixed(5) : 'none'} ` +
-                      `refusedS=${Math.round(_t.refusedMs / 1000)} episodes=${_t.episodes} sinceRestart=${_t.sinceRestart}`,
-                    );
-                    const _matched = _t.restoredRing?.lastMatchedRelease;
-                    if (_matched?.episode === _t.episodes) {
-                      console.warn(`[3n.q8][BOOK_STATE] ${position.symbol} RESTORED_RING_RELEASE pos=${position.id} ` +
-                        `openedAtMs=${_t.position?.openedAtMs ?? 'unknown'} ${JSON.stringify(_matched)}`);
-                    }
-                  }
+                const tally = readPositionExitRefusal(this._exitRefusalTally, position);
+                if (tally && tally.episodeStartMs !== null) {
+                  // Carry the book actually judged on this tick. TEC decides whether the episode can end.
+                  xsReleaseEvaluation = this._exitRefusalEvaluation(_bs, _bookEvaluatedAtMs);
                 }
                 if (_gSides) {
                   xsBid = _gSides.bid;
@@ -3693,7 +3671,7 @@ export class ActiveExecutionEngine {
               const _q = parseFloat(position.quantity);
               if (!(Number.isFinite(_q) && _q > 0)) { this._noteInvalidQuantity(position, 'trigger'); return 'size_invalid' as const; }
               return xstockSideSize('bid', { bid: xsBid, ask: xsAsk, bidQty: xsBidQty, askQty: xsAskQty }, _q * xsBid);
-            })() } : null,
+            })(), releaseEvaluation: xsReleaseEvaluation } : null,
         );
 
         if (this.xstockExitReplayPolicy && exitCondition === null && xsRawExitFrame?.frame?.kind === 'update'
@@ -4185,8 +4163,13 @@ export class ActiveExecutionEngine {
       bidRefusal: ExitTriggerRefusal | null;
       xsArm: { armed: true } | { armed: false; armOff: XsArmOff } | null;
     } = { bid: null, bidRefusal: null, xsArm: null },
-    // `8a-P4b` Step 9 C1 — LOG ONLY, never a decision input: the xStock frame the bid trigger would have read.
-    xsFrame: { bid: number | null; ask: number | null; spread: number | null; thr: number | null; basis?: string | null; reason?: string | null; trail?: number | null; ret?: number | null; tb?: 'j' | 'v' | null; size?: XstockSideSizeVerdict | 'size_invalid' | null } | null = null,
+    // The xStock frame used for diagnostics and refusal evidence. The trigger comes from exitTriggerParts.
+    xsFrame: {
+      bid: number | null; ask: number | null; spread: number | null; thr: number | null;
+      basis?: string | null; reason?: string | null; trail?: number | null; ret?: number | null; tb?: 'j' | 'v' | null;
+      size?: XstockSideSizeVerdict | 'size_invalid' | null;
+      releaseEvaluation?: ExitRefusalEvaluation | null;
+    } | null = null,
   ): Promise<ExitCondition | null> {
     // Phase 8.8.3-I6 B2: Calculate distance to SL/TP using live price
     const distanceToTP = takeProfit ? ((takeProfit - currentPrice) / currentPrice) * 100 : null;
@@ -4318,6 +4301,34 @@ export class ActiveExecutionEngine {
         // B80: Option C+ seed (only on first cycle post-restart).
         seed: tecSeedPE,
       });
+
+      // A validated book can still be crossed. Release only after TEC could check the exit, including a valid no-hit.
+      if (xsFrame && decision.noDecisionReason === undefined && !decision.priceLevelChecksDeferred) {
+        const tally = readPositionExitRefusal(this._exitRefusalTally, position);
+        // A guard-off mark decision ends the episode without a comparator match.
+        const evaluation = xsFrame.releaseEvaluation;
+        const releaseBid = evaluation ? xsFrame.bid : null;
+        if (tally && noteRelease(tally, releaseBid, stopLoss, Date.now(), evaluation ?? undefined)) {
+          // Flush the suppressed near-miss range at the end of the same episode.
+          const range = this._riMissAcc.get(position.id);
+          this._riMissSig.delete(position.id);
+          this._riMissAcc.delete(position.id);
+          const bidToStopPct = releaseBid !== null && stopLoss !== null && Number.isFinite(stopLoss) && stopLoss > 0
+            ? tally.lastReleaseBidToStopPct : null;
+          console.warn(
+            `[B-XSTOCK-BID-TRIGGER-RELAND][BOOK_STATE] ${position.symbol} EXIT_RELEASED pos=${position.id} ` +
+            `bidToStopPct=${bidToStopPct === null ? 'none' : bidToStopPct.toFixed(3)} ` +
+            `suppressedTicks=${range?.n ?? 0} suppressedMinSpread=${range && range.n ? range.min.toFixed(5) : 'none'} ` +
+            `suppressedMaxSpread=${range && range.n ? range.max.toFixed(5) : 'none'} ` +
+            `refusedS=${Math.round(tally.refusedMs / 1000)} episodes=${tally.episodes} sinceRestart=${tally.sinceRestart}`,
+          );
+          const matched = tally.restoredRing?.lastMatchedRelease;
+          if (matched?.episode === tally.episodes) {
+            console.warn(`[3n.q8][BOOK_STATE] ${position.symbol} RESTORED_RING_RELEASE pos=${position.id} ` +
+              `openedAtMs=${tally.position?.openedAtMs ?? 'unknown'} ${JSON.stringify(matched)}`);
+          }
+        }
+      }
       // `8a-P4b` Step 9 C1 (Langston condition 4) — LOG ONLY. What the bid trigger WOULD have done on this frame, against
       // the static stop/target levels (a trailing/BE ratchet is not modelled here — stated). Two records: a suffix on
       // every xStock EXIT_TRIGGER line, and a START/END pair for each run where the bid would fire and the mark did not —

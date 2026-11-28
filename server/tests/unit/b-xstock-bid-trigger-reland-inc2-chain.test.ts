@@ -734,6 +734,71 @@ describe('retained-ring evidence through the real exit loop', () => {
     expect(release.warns.filter(line => /RESTORED_RING_RELEASE/.test(line))).toHaveLength(1);
   });
 
+  it.each([
+    { stop: STOP, direction: 'atOrBelowStop', exit: 'y' },
+    { stop: 375, direction: 'aboveStop', exit: 'n' },
+  ] as const)('keeps the refusal episode open through a cross before a decision $direction', async ({ stop, direction, exit }) => {
+    const eng = makeEngine();
+    const position = { ...makePosition(), stopLoss: String(stop) };
+    h.getActiveOpenPositions.mockResolvedValue([position]);
+    restoreFixture();
+    expectRefused(await tick(eng, RECOVER[0]), 'unknown');
+    vi.setSystemTime(Date.now() + 1_500);
+    expectRefused(await tick(eng, RECOVER[1]), 'two_sided');
+    const tally = eng._exitRefusalTally.get(position.id);
+    const episodeStart = tally.episodeStartMs;
+    const matchedUse = snapshotExitRefusal(tally).restoredRing?.openUse;
+    expect(matchedUse).not.toBeNull();
+
+    vi.setSystemTime(Date.now() + 1_500);
+    const crossed = await tick(eng, { bid: 383, ask: 382.5, last: 382.75 });
+    expect(crossed.warns.find(line => XS_FRAME.test(line))).toContain('guarded_crossed');
+    expect(crossed.closes).toEqual([]);
+    expect(tally.episodeStartMs).toBe(episodeStart);
+    expect(tally.releases).toBe(0);
+    expect(snapshotExitRefusal(tally).restoredRing).toMatchObject({ firstMatchedRelease: null, openUse: matchedUse });
+    expect(has(crossed.warns, /EXIT_RELEASED|RESTORED_RING_RELEASE/)).toBe(false);
+
+    vi.setSystemTime(Date.now() + 1_500);
+    const priced = await tick(eng, RECOVER[2]);
+    expectEvaluated(priced, RECOVER[2], exit);
+    expect(priced.closes.map(([id, price, decision]) => [id, price, decision.type]))
+      .toEqual(exit === 'y' ? [[position.id, mid(RECOVER[2]), 'stop_hit']] : []);
+    expect(tally.releases).toBe(1);
+    expect(snapshotExitRefusal(tally).restoredRing).toMatchObject({
+      openUse: null,
+      releaseDirections: { atOrBelowStop: 0, aboveStop: 0, unpriced: 0, [direction]: 1 },
+      firstMatchedRelease: {
+        episode: 1, direction, bid: RECOVER[2].bid, stop,
+        firstUse: matchedUse?.first, evaluation: { frameAtMs: Date.now() },
+      },
+    });
+    expect(count(priced.warns, /RESTORED_RING_RELEASE/)).toBe(1);
+  });
+
+  it('ends the episode without a chain match when the exit decides with the guard off', async () => {
+    const eng = makeEngine();
+    restoreFixture();
+    expectRefused(await tick(eng, RECOVER[0]), 'unknown');
+    vi.setSystemTime(Date.now() + 1_500);
+    expectRefused(await tick(eng, RECOVER[1]), 'two_sided');
+    const tally = eng._exitRefusalTally.get(makePosition().id);
+    expect(snapshotExitRefusal(tally).restoredRing?.openUse).not.toBeNull();
+
+    h.guardEnabled = false;
+    vi.setSystemTime(Date.now() + 1_500);
+    const decided = await tick(eng, RECOVER[2]);
+    expect(decided.warns.find(line => XS_FRAME.test(line))).toContain('markExit=y exitReason=stop_hit on=mark');
+    expect(decided.closes.map(([id, price, decision]) => [id, price, decision.type]))
+      .toEqual([[makePosition().id, mid(RECOVER[2]), 'stop_hit']]);
+    expect(tally.releases).toBe(1);
+    expect(snapshotExitRefusal(tally).restoredRing).toMatchObject({
+      openUse: null, firstMatchedRelease: null, unmatchedReleases: 1,
+    });
+    expect(decided.warns.find(line => /EXIT_RELEASED/.test(line))).toContain('bidToStopPct=none');
+    expect(has(decided.warns, /RESTORED_RING_RELEASE/)).toBe(false);
+  });
+
   it.each([false, true])('does not release the old episode on position rollover (shared ID %s)', async (sameId) => {
     const eng = makeEngine();
     const original = makePosition();

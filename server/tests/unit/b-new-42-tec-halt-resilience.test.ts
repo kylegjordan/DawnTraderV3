@@ -269,6 +269,7 @@ describe('B-NEW-42 §2.3.3 — TEC halt-resilience (VERIFIES B-NEW-42b FIX)', ()
       currentTs: t0,
     });
     expect(preHalt.shouldExit).toBe(false);
+    expect(preHalt.priceLevelChecksDeferred).toBe(true);
 
     // Need a steady-state tick to populate the cache after cold-start; without
     // this, the next call would still be cold-start (cache populated but state
@@ -285,6 +286,7 @@ describe('B-NEW-42 §2.3.3 — TEC halt-resilience (VERIFIES B-NEW-42b FIX)', ()
       currentTs: t0 + 60_000,
     });
     expect(steadyState.shouldExit).toBe(false);
+    expect(steadyState.priceLevelChecksDeferred).toBeUndefined();
 
     // Step 2 (skipped — halt window has no ticks; would be no-op calls).
 
@@ -308,6 +310,7 @@ describe('B-NEW-42 §2.3.3 — TEC halt-resilience (VERIFIES B-NEW-42b FIX)', ()
     // false. Trade stays open through the discontinuity window; next
     // confirming tick within the 30s clearing window transitions to IDLE.
     expect(postResume.shouldExit).toBe(false);
+    expect(postResume.priceLevelChecksDeferred).toBe(true);
 
     // Langston Step 4 review recommendation: ensure the gate fired for the
     // INTENDED reason (halt_resume_gap), not cold_start fail-safe. Probe the
