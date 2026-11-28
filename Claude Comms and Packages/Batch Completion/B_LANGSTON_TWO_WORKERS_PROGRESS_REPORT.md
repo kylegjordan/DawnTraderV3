@@ -157,6 +157,40 @@ The registered window is exactly `[2026-11-21T00:13:33Z, 2026-11-24T00:13:33Z)`.
 - **q6:** there were zero `post_failed` outcomes; all 87 replies were at least 2,202 characters, so the gate-reply-under-40 subset is necessarily empty; and there were zero self-advance invokes in the window. The kind reader still found its historical positive control: 15 self-advance rows, most recently `adv-1573462006424670410`. Before reading the live file, its discriminator classified a synthetic post failure, 12-character reply and missing-marker self-advance.
 - **Day-3 decision:** neither absolute stop fired. The one-worker flag remains off; no switch is made while Langston is off. Correct reader alert `94c24825-f527-4aff-ae39-623ada338b19` was resolved at `2026-11-24T00:16:08Z` by `codex-infra`, with pushed evidence ref `aa5d83fb7eb550eb087a41d45a5f04d9e676876e`; the resolve command was used, never the ack command. The observation continues to the day-7 reader.
 
+## 6e. Day-7 quality evidence checkpoint — 2026-11-28
+
+Read-only join of the retained Helsinki Discord inbox and task log. Day 7 ends at `2026-11-28T00:13:33Z`, seven days after the fold at `2026-11-21T00:13:33Z`. W stays **NOT RUN** (whole UTC-day arrival check already recorded: 76 total, at most 60 in a day against the 80 threshold). The exact timestamp window contains 75 text arrivals, including 15 on November 21 and 60 on November 22. Across 88 post-fold invokes, 46 overlapped. The intersection calculation found the established control `1573508431829016618` / `1573508961045577891` (412.747 s).
+
+**q1 intake for the owner.** The before IDs are the eight fixed in §5. The after IDs are the first eight Step 2 or Step 4 gate verdicts in response message-ID order whose dispatch matches an overlapping invoke. The Step 8 response `1573510997195362315` and the Step 1 approval `1574052660531695717` (which mentions advancing to Step 2) are exclusion controls. Join each response to the exact dispatch ID and scope. A single ref can carry distinct gates.
+
+| Side | Step | Dispatch ID | Verdict ID | Dispatch ref | Gate |
+|---|---:|---|---|---|---|
+| Before | 4 | `1568002687960743959` | `1568022332541505581` | `42a06e8d4` | Close Writer Costs inc 2 |
+| Before | 4 | `1568009209067479214` | `1568027617523802263` | `b919b300b` | Close Writer Costs inc 3 A |
+| Before | 4 | `1568009968655794291` | `1568029636317810811` | `b919b300b` | Close Writer Costs inc 3 B |
+| Before | 4 | `1568010057218658489` | `1568031129670516767` | `b919b300b` | Close Writer Costs inc 3 C |
+| Before | 2 | `1568010754999713804` | `1568034096863649823` | `d4c52b4c8` | Token Watch Follow-up Memory |
+| Before | 4 | `1568029515236778150` | `1568046395670401135` | `60383840d` | Close Writer Costs inc 3 A re-review |
+| Before | 4 | `1568033020932530311` | `1568049610679656449` | `6738d3b0a` | Close Writer Costs inc 3 C re-review |
+| Before | 4 | `1568034872256233593` | `1568051958571466774` | `905f5fa48` | Close Writer Costs inc 3 B amendment |
+| After | 4 | `1573508431829016618` | `1573510671549595761` | `c21c1502a` | xStock Bar Availability R7d |
+| After | 4 | `1573658829516701818` | `1573662327868235786` | `b3bde2575` | Workflow Improve gate 3 |
+| After | 2 | `1574042286751219743` | `1574043921418420305` | `1e774ac1f` | DB Readonly Role plan |
+| After | 4 | `1574047926240546889` | `1574050947825672303` | `5c3dc612a` | DB Readonly Role test carrier |
+| After | 4 | `1574047891704778783` | `1574051179325817044` | `052572603` | xStock Bar Availability R2′ round 1 |
+| After | 2 | `1574056968786550969` | `1574059372915593276` | `5e3a34cec` | AI Brief Off plan |
+| After | 2 | `1574076759333142670` | `1574079163512651828` | `9876582f9` | DB Regime Enum Align plan |
+| After | 4 | `1574076675421896847` | `1574079693408305166` | `9876582f9` | xStock Bar Availability R2′ round 2 |
+
+**q1 remains unscored.** The next authorized blind pass needs a separate packet with only each original dispatch and its exact reviewed object. Keep Langston's judgments, this owner ledger and the comparative tally out of the packet. Verify full commit identity and exact object access first. Some dispatches recap earlier rulings, including the two xStock R2′ rounds in this selection. Check for cross-item disclosures and obtain a ruling on how to preserve blindness before sending an affected item. No reviewer invocation was made for this checkpoint.
+
+**q2 and q3 screening.** The two registered baseline days have 343 retained Langston outbound messages outside the alert lane. The seven-day post-fold window has 88, including 75 linked to text invokes. These are candidate-message counts. The linked after set includes the timeout notice `1574185381199487010`, which is not a review. Step, gate and outcome must be confirmed from the request and ruling before a verdict enters the denominator.
+
+- **q2 classification control, the 16 pinned q1 cases only:** before Step 2: 1 returned of 1; before Step 4: 3 of 7. After Step 2: 0 of 3; after Step 4: 1 of 5. The counted outcome is an explicit SEND BACK or CHANGES NEEDED. PROCEED with conditions remains PROCEED. The sole after return in this subset is xStock R2′ round 1 `1574051179325817044`. The two samples use different selection rules. The full per-gate-type rates remain open.
+- **q3 numbered-entry controls:** the three pinned after Step 2 cases list four named conditions (DB Readonly Role `1574043921418420305`), five (AI Brief Off `1574059372915593276`), and seven entries under Conditions (DB Regime Enum Align `1574079163512651828`, including a citation correction in item 7). Scope these counts to the stated condition blocks. Some rulings attach other items or report a second gate in the same message. The full per-review count remains open.
+
+**Return point.** Finish classifying retained responses by gate and outcome, then count gate-scoped named conditions, must-fixes and blockers from the adjudicated population. Keep the no-qualifying-day context explicit in the descriptive q2/q3 results. Keep `1bb7196a-1042-44d7-89d3-966414bfc61a` active and unacknowledged until the required disposition is evidenced. Retain the prior no-stop result, the day-21 q4 return, and the 14:55Z Birth Cap and P10 safe-lock reads.
+
 ## 7. The pre-registered close criterion (quoted from `B_LANGSTON_TWO_WORKERS_PRE_REGISTRATION.md` §4, unchanged)
 
 - **W:** "PASS: under 20 min on the first qualifying day after switch-on"; the 7-day median is reported beside it. Per A-1, a miss is read beside the after-window's shared-lane share.
