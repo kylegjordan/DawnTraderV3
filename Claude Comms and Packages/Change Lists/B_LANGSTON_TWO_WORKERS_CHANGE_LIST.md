@@ -208,3 +208,31 @@ Read-only on Helsinki; no flag or file changed.
 5. **Deviation, recorded as PREVIOUSLY/NOW in the report:** the pre-registration named `--category observation`; the alert CLI refuses it (`ALERT_CATEGORIES`, `server/services/system-alerts.ts:69-77`). Minted as `verification`. The three refused attempts created no rows (read-back: exactly 3 alerts by title).
 6. **Condition 1:** the q1 BEFORE sample is enumerated in progress report §5 (8 ids), labelled NOT RE-READ.
 7. **Condition 3 PENDING:** the flip is confirmed only by read-back — a `task-worker-2` row AND a first overlapping interval in `langston-tasks.jsonl`. At 18:37:45Z: 0 rows after the switch-on. Recorded in the report when it lands.
+
+## Step 9 fold (b) — release the dropped task's own hold
+
+Langston's follow-up `1573434443270721617` clears this fold within #1248, after `021d015d4`. The review candidate is the commit that adds this section, with parent `c0be595b485382c87268adbba889feec96a8a690`. This fold covers the task that drops before invoking. The Step 4 header and Step 2 source above still apply.
+
+**MODIFIED** `discord-langston-bridge.py`, worker cleanup guard.
+
+```python
+# Before
+if task.get("self_advance") or not task.get("_holds"):
+    return []
+
+# After
+if not task.get("_holds"):
+    return []
+if task.get("self_advance") and task.get("_outcome") != "dropped_not_ready":
+    return []
+```
+
+The worker still rejects a self-advance unless the queue item is ready and carries its hold. On rejection, the same worker now runs the existing release under the queue lock. Removal still requires a matching item ID and timestamp. Repository census found one production writer of this drop outcome and one production caller of the cleanup helper. A transient guard failure is covered once cleanup can acquire the lock. Continued lock failure leaves expiry as the fallback. Physical queue-file recovery and retry-cap eligibility on the next pick are outside this test.
+
+**MODIFIED** `test_bridge_two_workers.py`, §11. The existing settled and replacement-holder cases now pair with an injected failure of the first queue lock operation and an actual worker invocation with a stubbed timeout. The tests read the worker's outcome, stub invocation count, queue state, hold value and timeout reason.
+
+**Offline evidence.** Local Windows Python 3.13 ran the actual worker threads, invocation handling, lane queue and scratch queue file. It used local fixtures at the Discord, model, configuration and POSIX file-lock boundaries. The test wrapper skipped the POSIX `0700` permissions assertion. Of 61 executed assertions, the reviewed baseline failed exactly the two own-hold releases (11a and 11d). The candidate passed all 61. Removing the guard for attempted self-advances failed the timeout-hold assertion alone. The normal successful invocation and replacement-holder controls passed all three runs. The Helsinki hand-run gate and candidate CI are pending.
+
+**Single review gate.** Does the candidate release only the dropped task's own hold while preserving #1248 A4 for a self-advance that actually ran?
+
+REVIEWER: claim-only · which observations distinguish a pre-invoke drop from an attempted review and a replacement holder? · identified the transient guard-operation, retry-cap and post-failure distinctions · re-derived y

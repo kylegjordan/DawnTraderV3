@@ -405,11 +405,13 @@ def _release_holds(items, task):
 
 
 def _release_holds_locked(task):
-    """Release a REAL inbound's holds under the queue lock, on EVERY exit of the task (called from the worker's
-    finally). Belt-and-braces: the success path already released them in _settle; this covers the breaker,
-    voice-failure and exception exits. Self-advance tasks are excluded on purpose: a failed self-advance keeps
-    its stamp until it expires, unchanged from #1248 A4. Never raises."""
-    if task.get("self_advance") or not task.get("_holds"):
+    """Release this task's holds under the queue lock after a real inbound or a pre-invoke drop.
+
+    A self-advance that runs keeps its existing settlement and retry behavior (#1248 A4).
+    """
+    if not task.get("_holds"):
+        return []
+    if task.get("self_advance") and task.get("_outcome") != "dropped_not_ready":
         return []
     try:
         released = lq.locked_update(QUEUE_FILE, lambda items: _release_holds(items, task))
@@ -1181,7 +1183,7 @@ def task_worker(task_q):
                 # queue item `ready` and the alert's spool record in place. It is a no-reply exit like any other.
                 _after_no_reply(task, "worker_error")
             finally:
-                _release_holds_locked(task)   # every exit of a real inbound leaves its items unheld; never raises
+                _release_holds_locked(task)   # every exit of a real inbound, plus a self-advance dropped before invoke
                 task_q.release(task)
                 task_q.task_done()
                 record_task(task, me, started, time.time())

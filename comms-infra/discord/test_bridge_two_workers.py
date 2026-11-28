@@ -15,6 +15,7 @@ import sys
 import tempfile
 import threading
 import time
+from unittest.mock import patch
 
 print = functools.partial(print, flush=True)
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -310,6 +311,7 @@ q.join()
 time.sleep(0.2)
 case("11a settled between pick and invoke: NOT invoked", False, any("id=D11" in i["prompt"] for i in INVOKES))
 case("11a outcome recorded", ["dropped_not_ready"], [r["outcome"] for r in rows_for("adv-D11")])
+case("11a a drop releases its own hold on the settled item", None, item("D11").get(HOLD))
 adv = pick_adv([item_with_state("E11", "ready")])
 _other = time.time() + 1000
 lq.locked_update(b.QUEUE_FILE, lambda items: [it.update({HOLD: _other}) for it in items if it["id"] == "E11"])
@@ -328,6 +330,37 @@ time.sleep(0.2)
 case("11c (positive control) still ready and ours: invoked once", 1, sum("id=F11" in i["prompt"] for i in INVOKES))
 case("11c outcome reply", ["reply"], [r["outcome"] for r in rows_for("adv-F11")])
 case("11c done and its stamp released in _settle", ("done", False), (item("F11").get("state"), bool(item("F11").get(HOLD))))
+
+adv = pick_adv([item_with_state("G11", "ready")])
+real_locked_update = lq.locked_update
+fail_once = iter([True])
+
+
+def fail_first_queue_update(path, mutate):
+    if next(fail_once, False):
+        raise OSError("injected transient queue lock failure")
+    return real_locked_update(path, mutate)
+
+
+INVOKES.clear()
+with patch.object(lq, "locked_update", side_effect=fail_first_queue_update):
+    q.put(adv)
+    q.join()
+    case("11d worker recorded the drop", True, wait_for(lambda: rows_for("adv-G11")))
+case("11d outcome", ["dropped_not_ready"], [r["outcome"] for r in rows_for("adv-G11")])
+case("11d model calls for the dropped task", [], INVOKES)
+case("11d the ready item loses only its own hold", ("ready", None),
+     (item("G11")["state"], item("G11").get(HOLD)))
+
+adv = pick_adv([item_with_state("H11", "ready", summary="TIMEOUT-IN-INVOKE")])
+INVOKES.clear()
+q.put(adv)
+q.join()
+case("11e worker recorded the timeout", True, wait_for(lambda: rows_for("adv-H11")))
+case("11e outcome", ["timeout"], [r["outcome"] for r in rows_for("adv-H11")])
+case("11e the model was called once", 1, sum("id=H11" in i["prompt"] for i in INVOKES))
+case("11e a real timeout retains its own retry hold", adv["_holds"]["H11"], item("H11").get(HOLD))
+case("11e the queue retains the timeout reason", "timeout", item("H11").get("last_failure"))
 
 print("12. C-3: a verdict on an item that is already closed is logged and posted, never applied silently")
 seed([item_with_state("G12", "done")])
