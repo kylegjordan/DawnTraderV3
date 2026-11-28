@@ -238,3 +238,24 @@ The worker still rejects a self-advance unless the queue item is ready and carri
 **Single review gate.** Does the candidate release only the dropped task's own hold while preserving #1248 A4 for a self-advance that actually ran?
 
 REVIEWER: claim-only · which observations distinguish a pre-invoke drop from an attempted review and a replacement holder? · identified the transient guard-operation, retry-cap and post-failure distinctions · re-derived y
+
+### Fold (b) re-review — protect the queue on a failed read
+
+Coltrane's 18:31:09 UTC reply to `1576303499569012879` sent back `bdd6ba0c2933fd0c0f8e17751c3ef21d8f273d9c`. In his isolated run, after the guard dropped a settled item, a denied cleanup read became an empty list and the worker saved it over both fixture rows. One row held a different task. The ordinary readable cases passed his 62 assertions.
+
+The correction at `ab37ebd2975aff264e3177c089cf9d1fca6676e2` gives the drop cleanup a strict read inside the existing locked update. Unreadable or invalid queue contents raise before mutation and save. The same pre-invoke guard now reads under the lock without writing, so a transient error there can also drop the task while preserving both rows and let a later healthy cleanup release its hold. The strict option is used only in this self-advance path, and the existing default behavior and #1248 A4 timeout behavior are preserved.
+
+```python
+# After: pre-invoke guard
+with lq.queue_lock(QUEUE_FILE):
+    for it in lq.load_queue(QUEUE_FILE, strict=True):
+        if it.get("id") == iid:
+            return it.get("state") == "ready" and it.get(HOLD_KEY) == ts
+# After: release only this dropped task's hold
+released = lq.locked_update(QUEUE_FILE, lambda items: _release_holds(items, task),
+                            strict=bool(task.get("self_advance")))
+```
+
+**Linux evidence.** The same isolated runner and native file locks passed **77/77** worker assertions at `ab37ebd29`, including both `0700` scratch directories. The test injected a transient read failure at the pre-invoke guard and separately injected permission denial, invalid JSON and a non-list document after a successful guard read. For each cleanup fault, both fixture rows and their hold values remained byte-for-byte intact, the worker recorded its drop and the model stub recorded no calls. The previous candidate failed the guard recovery check and all three queue-preservation checks. Disabling strictness in cleanup alone failed just the three preservation checks. Removing the attempted-invocation guard alone failed just the timeout-hold check. The private scratch tree was removed after all four variants.
+
+**Single re-review gate.** Do the read-only guard and strict cleanup preserve the queue on read failure while retaining the owner-checked release on a healthy drop and #1248 A4 after invocation?
