@@ -14,8 +14,7 @@
  *      and REFUSED once the ring is restored;
  *   7. the whole-store failure path: falls back to empty maps and raises the resolve-never-ack alert;
  *   8. the snapshot write: ONE upsert statement for every ring, and NO delete path at all (Step-4 r3);
- *   9. failures alert: an all-invalid store fails the restore; repeated snapshot failures raise their own
- *      alert once per streak; after a failed restore snapshots cannot write.
+ *   9. failures alert: an all-invalid store fails the restore, and a failed restore disables snapshot writes.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
@@ -48,10 +47,9 @@ import {
   snapshotTick,
   startRingSnapshots,
   flushRingSnapshotOnShutdown,
+  RING_SNAPSHOT_ALERT_KEY,
   _resetRingStoreForTest,
   RING_RESTORE_ALERT_KEY,
-  RING_SNAPSHOT_ALERT_KEY,
-  RING_SNAPSHOT_FAIL_ALERT_AFTER,
 } from '../../asset_classes/xstock_spot/book-state-ring-store';
 
 const K_REL = 3;
@@ -344,19 +342,23 @@ function recordStatements(result: unknown = { rows: [], rowCount: 0 }): string[]
 }
 
 describe('8 — the snapshot write: ONE upsert statement for every ring, and NO delete path at all', () => {
-  it('two rings ⇒ exactly one statement, an upsert through jsonb_to_recordset, never a DELETE', async () => {
+  it('two rings ⇒ one upsert and one independent readback, never a DELETE', async () => {
     await restoreRingsAtBoot();
     movingHealthyChain('W1/USD');
     movingHealthyChain('W2/USD');
     const sqls = recordStatements({ rows: [], rowCount: 2 });
     const r = await persistRingSnapshot(9_000);
-    expect(sqls).toHaveLength(1); // one upsert for every ring, not one per symbol
+    expect(sqls).toHaveLength(2);
     expect(sqls[0]).toContain('jsonb_to_recordset');
     expect(sqls[0]).toContain('ON CONFLICT (symbol) DO UPDATE');
     expect(sqls[0]).toContain('writer_sequence');
     expect(sqls[0]).toContain('ORDER BY x.symbol');
+    expect(sqls[1]).toContain('IS NOT DISTINCT FROM');
     expect(sqls.some((s) => s.includes('DELETE'))).toBe(false);
-    expect(r).toMatchObject({ written: 2 });
+    expect(r).toMatchObject({ written: 2, settlements: [
+      { symbol: 'W1/USD', outcome: 'unknown' },
+      { symbol: 'W2/USD', outcome: 'unknown' },
+    ] });
   });
   it('an empty tracker ⇒ no statement at all (nothing to upsert, nothing ever deleted)', async () => {
     await restoreRingsAtBoot();
@@ -412,23 +414,27 @@ describe('9 — ⛔ Step-4 r3: failures alert, and nothing can wipe the store', 
     expect(claim).toHaveBeenCalledTimes(1);
     await vi.waitFor(() => expect(addAlert).toHaveBeenCalledTimes(1));
   });
-  it(`condition 2: ${RING_SNAPSHOT_FAIL_ALERT_AFTER} consecutive snapshot failures raise the write-failure alert ONCE per streak; a success resets it`, async () => {
+
+  it('the running warning timer fires while the periodic database write is still hung', async () => {
+    await import('../../services/system-alerts');
     await restoreRingsAtBoot();
-    movingHealthyChain('F1/USD');
-    execute.mockRejectedValue(new Error('pool exhausted'));
-    for (let i = 1; i < RING_SNAPSHOT_FAIL_ALERT_AFTER; i++) await snapshotTick();
-    expect(addAlert).not.toHaveBeenCalled(); // one short of the threshold
-    await snapshotTick();
-    expect(addAlert).toHaveBeenCalledTimes(1);
-    const a = addAlert.mock.calls[0][0] as { dedupe_key: string; body: string };
-    expect(a.dedupe_key).toBe(RING_SNAPSHOT_ALERT_KEY);
-    expect(a.body).toMatch(/RESOLVE this row .* do not ACK it/);
-    await snapshotTick(); // still failing: no second alert in the same streak
-    expect(addAlert).toHaveBeenCalledTimes(1);
-    execute.mockResolvedValueOnce({ rows: [], rowCount: 1 }); // one success resets the streak
-    await snapshotTick();
-    execute.mockRejectedValue(new Error('pool exhausted'));
-    for (let i = 0; i < RING_SNAPSHOT_FAIL_ALERT_AFTER; i++) await snapshotTick();
-    expect(addAlert).toHaveBeenCalledTimes(2); // a NEW streak alerts again
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance'] });
+    try {
+      movingHealthyChain('F1/USD');
+      execute.mockImplementation(() => new Promise(() => {}));
+      addAlert.mockImplementation(async options => ({ id: 'warning-1', metadata: options.metadata }));
+      startRingSnapshots();
+      await vi.advanceTimersByTimeAsync(329_999); // first write starts at 30,000 ms
+      expect(execute).toHaveBeenCalledTimes(10);
+      expect(addAlert).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(addAlert).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        dedupe_key: RING_SNAPSHOT_ALERT_KEY,
+        metadata: expect.objectContaining({ symbols: ['F1/USD'], elapsedMs: 300_000 }),
+      }));
+    } finally {
+      _resetRingStoreForTest();
+      vi.useRealTimers();
+    }
   });
 });

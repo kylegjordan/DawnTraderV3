@@ -31,6 +31,8 @@ describe.skipIf(!localTestDb)('guarded startup with real PostgreSQL', () => {
   it.for([
     'normal', 'lost after commit', 'lost before commit', 'silent after commit', 'different boot at same generation',
     'overlap with older write first', 'overlap with newer write first',
+    'snapshot reply lost after commit', 'snapshot reply lost without commit', 'snapshot fenced by a different boot',
+    'shutdown deadline with an older periodic write pending',
   ] as const)(
     '%s', async (mode, ctx) => {
       _resetRingStoreForTest();
@@ -146,7 +148,9 @@ describe.skipIf(!localTestDb)('guarded startup with real PostgreSQL', () => {
           expect(loaded).toBe(1);
           expect(generation).toBe('1');
           expect(load).toHaveBeenCalledExactlyOnceWith([{ ...source, persistedAtMs: 2_000 }]);
-          expect((await persistRingSnapshot(4_000)).written).toBe(1);
+          expect(await persistRingSnapshot(4_000)).toMatchObject({
+            written: 1, settlements: [{ symbol, outcome: 'confirmed', durableVersion: `1/${boot_id}/1` }],
+          });
           expect(addAlert).not.toHaveBeenCalled();
         }
         const { rows } = await witness.query(
@@ -171,10 +175,11 @@ describe.skipIf(!localTestDb)('guarded startup with real PostgreSQL', () => {
             }
             const older = { ...source, spreads: [0.03], writtenAtMs: 6_000 };
             const newer = { ...source, spreads: [0.04], writtenAtMs: 5_000 };
-            capture.mockReturnValueOnce([older]).mockReturnValueOnce([newer]);
+            const sibling = 'D1-SIBLING/USD';
+            capture.mockReturnValueOnce([older, { ...older, symbol: sibling }]).mockReturnValueOnce([newer]);
             let unblock!: () => void;
             const held = new Promise<void>(resolve => { unblock = resolve; });
-            write.mockReset().mockImplementationOnce(async query => {
+            write.mockReset().mockImplementation(query => drizzle(witness).execute(query)).mockImplementationOnce(async query => {
               if (!olderFirst) await held;
               return drizzle(writers[0]).execute(query);
             }).mockImplementationOnce(async query => {
@@ -195,7 +200,7 @@ describe.skipIf(!localTestDb)('guarded startup with real PostgreSQL', () => {
               writer_generation: '1', writer_boot_id: boot_id, writer_sequence: '3',
             }];
             try {
-              expect(await (olderFirst ? olderWrite : newerWrite)).toMatchObject({ written: 1 });
+              expect(await (olderFirst ? olderWrite : newerWrite)).toMatchObject({ written: olderFirst ? 2 : 1 });
               expect(await durable()).toEqual(olderFirst ? [{
                 spreads: [0.03], written_at: new Date(6_000), persisted_at: new Date(8_000),
                 writer_generation: '1', writer_boot_id: boot_id, writer_sequence: '2',
@@ -204,11 +209,97 @@ describe.skipIf(!localTestDb)('guarded startup with real PostgreSQL', () => {
               unblock();
               await allResults;
             }
-            expect(await olderWrite).toMatchObject({ written: olderFirst ? 1 : 0 });
-            expect(await newerWrite).toMatchObject({ written: 1 });
+            expect(await olderWrite).toMatchObject({
+              written: olderFirst ? 2 : 1,
+              settlements: [
+                { symbol, outcome: olderFirst ? 'confirmed' : 'superseded', durableVersion: `1/${boot_id}/${olderFirst ? '2' : '3'}` },
+                { symbol: sibling, outcome: 'confirmed', durableVersion: `1/${boot_id}/2` },
+              ],
+            });
+            expect(await newerWrite).toMatchObject({ written: 1, settlements: [{ symbol, outcome: 'confirmed' }] });
             expect(await durable()).toEqual(expectedNewer);
+            expect((await witness.query(
+              'SELECT spreads, written_at, persisted_at, writer_sequence FROM xstock_book_state_rings WHERE symbol = $1', [sibling],
+            )).rows).toEqual([{
+              spreads: [0.03], written_at: new Date(6_000), persisted_at: new Date(8_000), writer_sequence: '2',
+            }]);
           } finally {
             for (const writer of writers) writer.release(true);
+          }
+        }
+
+        if (mode.startsWith('snapshot ')) {
+          const committed = mode === 'snapshot reply lost after commit';
+          const rejected = mode === 'snapshot fenced by a different boot';
+          if (rejected) {
+            await witness.query(
+              'UPDATE xstock_book_state_ring_writer_guard SET generation = 2, boot_id = $1 WHERE singleton',
+              [otherBootId],
+            );
+          } else {
+            write.mockImplementationOnce(async query => {
+              if (committed) await drizzle(witness).execute(query);
+              throw new Error('injected lost snapshot reply');
+            });
+          }
+          capture.mockReturnValue([{ ...source, spreads: [0.05], writtenAtMs: 7_000 }]);
+          const result = await persistRingSnapshot(8_000);
+          expect(result).toMatchObject({
+            written: rejected ? 0 : null,
+            settlements: [committed
+              ? { symbol, outcome: 'confirmed', durableVersion: `1/${boot_id}/2` }
+              : { symbol, outcome: rejected ? 'rejected' : 'unknown' }],
+          });
+          expect((await witness.query(
+            'SELECT spreads, written_at, persisted_at, writer_sequence FROM xstock_book_state_rings WHERE symbol = $1',
+            [symbol],
+          )).rows).toEqual(committed ? [{
+            spreads: [0.05], written_at: new Date(7_000), persisted_at: new Date(8_000), writer_sequence: '2',
+          }] : [{
+            spreads: [0.02], written_at: new Date(3_000), persisted_at: new Date(4_000), writer_sequence: '1',
+          }]);
+        }
+
+        if (mode === 'shutdown deadline with an older periodic write pending') {
+          const warnings = vi.spyOn(console, 'warn').mockImplementation(() => {});
+          const logs = vi.spyOn(console, 'log').mockImplementation(() => {});
+          let releasePeriodic!: () => void;
+          let releaseFlush!: () => void;
+          const periodicHeld = new Promise<void>(resolve => { releasePeriodic = resolve; });
+          const flushHeld = new Promise<void>(resolve => { releaseFlush = resolve; });
+          write.mockImplementationOnce(async query => {
+            await periodicHeld;
+            return drizzle(witness).execute(query);
+          }).mockImplementationOnce(async query => {
+            await flushHeld;
+            return drizzle(witness).execute(query);
+          });
+          capture.mockReturnValueOnce([{ ...source, spreads: [0.03] }])
+            .mockReturnValueOnce([{ ...source, spreads: [0.04] }]);
+          const periodic = persistRingSnapshot(8_000);
+          try {
+            await flushRingSnapshotOnShutdown();
+            expect(warnings).toHaveBeenCalledWith(expect.stringMatching(/SNAPSHOT_DEADLINE_UNKNOWN .*"kind":"shutdown"/));
+            const latest = async () => (await witness.query(
+              'SELECT spreads, writer_sequence FROM xstock_book_state_rings WHERE symbol = $1', [symbol],
+            )).rows;
+            expect(await latest()).toEqual([{ spreads: [0.02], writer_sequence: '1' }]);
+            releaseFlush();
+            await expect.poll(() => logs.mock.calls.some(([line]) =>
+              /SNAPSHOT_SETTLEMENT .*"kind":"shutdown".*"outcome":"confirmed"/.test(String(line)),
+            )).toBe(true);
+            expect(await latest()).toEqual([{ spreads: [0.04], writer_sequence: '3' }]);
+            releasePeriodic();
+            expect(await periodic).toMatchObject({
+              written: 0, settlements: [{ symbol, outcome: 'superseded', durableVersion: `1/${boot_id}/3` }],
+            });
+            expect(await latest()).toEqual([{ spreads: [0.04], writer_sequence: '3' }]);
+          } finally {
+            releasePeriodic();
+            releaseFlush();
+            await periodic;
+            warnings.mockRestore();
+            logs.mockRestore();
           }
         }
       } finally {
