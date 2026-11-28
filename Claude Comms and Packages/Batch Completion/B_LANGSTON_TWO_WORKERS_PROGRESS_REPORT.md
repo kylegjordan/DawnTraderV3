@@ -285,6 +285,21 @@ after | 1574197973225574631=1
 
 Step 9 return: adjudicate the 12 compound or conditional replies, then complete the q3 required-fix review where the retained source supports it. Keep the existing 14:55 UTC Birth Cap return and the P10 safe-lock gate.
 
+## 6g. Second retained-evidence pass — 2026-11-28
+
+Using the same recorded population and counting rule, the second q3 pass found 57 additional explicit required items in 15 baseline reviews and 59 in the 19 remaining classified post-fold reviews. Within the original §6f population, the verified lower bound is now **275 requirements across 114 of 220 baseline reviews** and **128 across all 50 classified post-fold reviews**. The baseline still has 106 reviews with no scored subtotal. The count keeps definite obligations, including record corrections where explicitly requested. Restated earlier conditions and ambiguous subclauses receive no added credit here.
+
+| Window | Additional per-verdict subtotals |
+|---|---|
+| Before | `1567619542614679563` = 3, `1567626035187679307` = 3, `1567646384113459401` = 2, `1567666376896684093` = 3, `1567701036053958808` = 3, `1567707795934154773` = 5, `1567819543483781191` = 2, `1567836849035018331` = 7, `1567896988127862805` = 6, `1567925117634216007` = 5, `1567933629752025189` = 2, `1567972172696260735` = 4, `1568005155797082183` = 3, `1568029636317810811` = 4, `1568034096863649823` = 5 |
+| After | `1573492888678043812` = 2, `1573496821119062017` = 2, `1573510997195362315` = 4, `1573515420814540851` = 2, `1573525095614251190` = 3, `1573682180478075051` = 5, `1573704029442412579` = 3, `1574004423271649361` = 4, `1574013031460110468` = 3, `1574033312454811761` = 5, `1574044299778195468` = 1, `1574051179325817044` = 3, `1574054372231483554` = 4, `1574086571139793078` = 6, `1574095950950047877` = 2, `1574101555827970152` = 7, `1574112442152386662` = 1, `1574165403054383175` = 1, `1574167979351085170` = 1 |
+
+The original q2 table uses one top-level verdict per reply. On re-read, baseline `1567917879985307649` is a definite Step 4 return: the review field was sent back and approval required a fresh read of C-1 to C-3. This raises the baseline to **97 returns in 221 single-outcome decisions**, including 30 in 85 at Step 4. The verified baseline q3 lower bound inside this newly admitted population is 278 requirements in 115 of 221 reviews, including those three conditions.
+
+Three previously unassigned post-fold replies contain separable gates. `1574057040039383166` supplies a Step 11 advance and three Step 4 decisions (one advance, two returns). `1574063200104620034` supplies two Step 4 advances and one Step 4 return, with F-A through F-D one candidate and F-I a newly surfaced item. `1574066755746144439` supplies two Step 4 advances. With these nine separately scoped gates, the expanded post-fold q2 read is **12 returns in 59 adjudicated gates**. The compound replies' item totals are still outside the §6g q3 count. Six baseline and two post-fold replies still need a single-gate disposition. Mixed scope cases already present in §6f also need a consistent gate-splitting rule before a final all-gates rate.
+
+Preserve both q1 exposure dispositions in §6f and the day-21 q4 return. The next Step 9 action is to apply a consistent treatment to the mixed verdicts and verify the remaining baseline q3 findings against their exact requests.
+
 ## 7. The pre-registered close criterion (quoted from `B_LANGSTON_TWO_WORKERS_PRE_REGISTRATION.md` §4, unchanged)
 
 - **W:** "PASS: under 20 min on the first qualifying day after switch-on"; the 7-day median is reported beside it. Per A-1, a miss is read beside the after-window's shared-lane share.
