@@ -140,7 +140,7 @@ due 25; all three installed lane files equal the ref.
 He re-derived at `984ae80bb` from ref copies: self-test 27/0/exit 0; M8, M10, M11 exit 1 by assertion; F-1 683 markers
 before 01:39:16Z and 144 in the 7 days, 0 unjoined in both, by his own join; F-4 both pinned commits carry table blob
 `a9f00990f721`, read at the mirror; (v) all three installed lane files equal their ref blobs; the lane-chose regexes
-match the emitters verbatim at `alert_lane.py:459` (rule form) and `:479` (fallback form), and
+match the emitters verbatim at `alert_lane.py:459` (fallback form) and `:479` (rule form), and
 `discord_common.py:146-147` supplies the `%Y-%m-%d %H:%M:%S` prefix they anchor on. The bridge `log()` call that
 writes them is `:1435` (`:1434` is the loop).
 
@@ -298,4 +298,186 @@ November 25 UTC had zero lane markers, escalations, or journal batches to grade.
 partial UTC day through 00:14:03Z was empty and remains ungraded. The one earlier ownership change remains the
 day-1 event named above. All three installed lane files matched the ref. The due queue held 24 alerts across all
 owners. The last staging deploy record remained `e3a96a8126f0280a9568bb1823b9210783f0afe0` at
-`2026-11-24T00:03:08Z`, claimed by `codex-b`. Day 6 remains scheduled.
+`2026-11-24T00:03:08Z`, claimed by `codex-b`.
+
+## Days 6 and 7 and the scheduled window close — Step 9, INFRA Codex, 2026-11-28
+
+The 00:13:44 UTC read recorded in the INFRA POSITION was reproduced on Helsinki against both the registered
+end (`2026-11-28T00:13:33Z`, exclusive) and the saved read cutoff (`00:13:44Z`, exclusive). The start was
+`2026-11-21T00:13:33Z`. Both cutoffs gave the same observation counts. Helsinki reported `Timezone=Etc/UTC`.
+The bridge was inactive and disabled at reproduction. The reader came from `a6d32759535fbebd0d13b0ef34f83b10a95a6c74`
+and recomputed each marker at its own logged pin. All 27 self-tests passed. The complete staging alert stream had
+4,663 lines and 9,222,317 bytes. Source and received SHA-256 matched
+`54a495f5fd7c1fff8e2a7773399ad8ea3ea2b6c2f76ef638ea25e5f1dab3c6dc`. Both reads exited 0.
+
+| UTC bucket | Lane markers | Agree | Journal batches / escalations | Disposition |
+| --- | ---: | ---: | ---: | --- |
+| Nov 21, day 1 from install | 25 | 24 | 19 / 7 | Active, F-3 and ownership churn below |
+| Nov 22, day 2 | 17 | 17 | 13 / 2 | Active, positive control for the empty days |
+| Nov 23–25, days 3–5 | 0 each | — | 0 / 0 each | NOT RUN, off shift |
+| Nov 26, day 6 | 0 | — | 0 / 0 | NOT RUN, off shift |
+| Nov 27, day 7 | 0 | — | 0 / 0 | NOT RUN, off shift |
+| Nov 28, midnight to the registered cutoff | 0 | — | 0 / 0 | Partial boundary bucket, no activity |
+
+The window contains 42 marker observations, with 41 agreements, one reader-classified fallback-to-precedent
+observation, zero `OWNER DIFFERS` and zero unjoined. Day 1's earlier 33/34 read already included nine of the
+17 Nov 22 markers. The two latest UTC day buckets and the partial boundary had no groups, pins or F-3 notes to grade.
+The `fallback-to-precedent` aggregate bucket alone cannot identify the exact F-3 case. The reader's lane-post
+escalation counter parses raw `ESCALATE` tags. The bridge publishes the handoff in prose, and the journal shows
+actual escalations. The component counts therefore leave the seven-day interleave-rate objective unproven.
+
+**Environment (R2-9).** The staging checkout reflog has Phase A `5ecd7ee24fb7a741e8e015e0e6a262a464e7d016`
+at Nov 26 02:31:50 UTC, current through the Nov 27 bucket and the closing cutoff. The next checkout, R3
+`8f97c294ed705fab920245762183632eec7bad71`, was Nov 28 02:35:07 UTC, outside the window. At reproduction all
+three installed lane files matched both the reader ref and the prior reviewed KD-115 installation
+`bb141c1244af02a398355be80fe1f8bd8e3d03f9` byte for byte. KD-115's installation receipt was Nov 22 21:24:16 UTC
+and is recorded in `ac5461854`. The reader counted 235 due staging alerts across all owners at reproduction.
+Contemporaneous due-count snapshots for days 6 and 7 were unavailable, so those two R2-9 daily legs remain unproven.
+
+### F-3 evidence and Step 10 disposition for review
+
+- The one journal F-3 note was Nov 21 05:10:14 UTC for critical `a3b1bc1e-dd42-429a-b5ea-6cd53896fd2d`
+  (`ohlc-writer-shed-crypto_perp`). It explicitly logged no matched rule and no precedent. The lane proposed CC-B
+  by domain and requested critical escalation. The bridge applied generic fallback CC-INFRA to the marker and kept
+  the escalation. Discord `1573566186925596673` records the provisional proposal. Langston routed to CC-A at
+  05:14:06 UTC (`1573567156816314489`). The 07:10 repeat `1573596383112466473` cites the new precedent. The staging
+  ledger shows resolution at 07:19:04.719 UTC. The one measured churn case was CC-INFRA to CC-A.
+- The fallback branch at install ref `39a3849c2` rewrites the marker and retains its separately requested escalation.
+  A matched rule with a conflicting established precedent takes a separate escalation path. Day 1's journal counted
+  three unmatched table candidates before enforcement. The reader also counted two explicit fallback markers and one
+  fallback-to-precedent observation. Coltrane should rule on the R2-5 daily threshold and any warranted owner-table row
+  using the final routes and governing precedent. A single provisional proposal gives no authority to add an owner rule.
+- **Disposition proposed for review:** INFRA owns the outstanding proof in the existing amendment 1 P6 verification
+  lane. The seven-day pass stays open. Step 10 carries the F-3 policy question and the R2-5 tally to the KD-34 decision
+  path with the owning session and reviewers. Close the observation objective on a reviewer-approved active window
+  that gives the registered daily alert comparisons and environmental evidence, or record an explicitly approved
+  unproven disposition with the retained evidence. The proof fails on an empty or unreadable day, a missing pin or
+  required snapshot, or a breached approved threshold. Close the F-3 decision when the agreed policy names the
+  effective owner and the escalation behavior for the no-rule, no-precedent critical case. If a change is agreed,
+  reproduce that case and the matched-rule and established-precedent controls before any change is proposed for install.
+  Keep the policy item open if evidence cannot establish those branches or the owners have no agreed disposition.
+
+`REVIEWER: claim-only · F-3 branch and seven-day criteria · distinct fallback and named-rule paths, incomplete window · re-derived y`
+
+### Coltrane’s ruling — 2026-11-28 10:04:53 UTC
+
+Coltrane accepted the Step 9 evidence at exact `aa7fba589cdd52e5704eb33eec71950366bf7560`, sent in Discord
+request `1576176283015192679`. Exact CI `46131870558` passed all four jobs. He reproduced the two active-day marker
+counts at both cutoffs. The Nov 21–28 window is **UNPROVEN** and the **P6 objective stays open**. Days 3–7 are
+**NOT RUN**. Contemporaneous day-6 and day-7 due counts and the seven-day interleave rate remain unproven.
+
+**R2-5.** Count distinct fallback-routed alert IDs by UTC `created_at`, using the published final routing markers.
+The two observed fallback IDs on Nov 21 were the seed `fd4f5779-994f-403b-a57d-52a12ef7b3bf` (Discord
+`1573498201757978728`) and critical `a3b1bc1e-dd42-429a-b5ea-6cd53896fd2d` (Discord `1573566186925596673`).
+Both published markers name CC-INFRA and state fallback. The critical repeat uses Langston’s later precedent.
+The three journal candidates were counted before enforcement. The two published fallback IDs meet the daily cap
+of two for this observed cohort, including the seed. Coltrane ruled that this evidence triggers no new owner-table row.
+
+**Next active window, INFRA owner.** Submit the dates of seven consecutive active observation days for reviewer
+approval once Langston is authorized to be on duty. Register the UTC start and end, the daily evidence cutoff, the
+installed lane baseline, and alert reminder details before starting. Use the approved P6 criteria from the pre-audit.
+Each day needs the complete per-alert comparison at logged routing pins, a contemporaneous due count, staging
+deploy reflog, installed lane SHAs, and separate fallback, ownership churn, and interleave measures. Establish a
+source for the interleave count that can see handoffs before registering the read. Preserve the earlier seed and
+reader controls and the reviewed thresholds. An empty or unreadable day, missing proof, or a threshold breach leaves
+the objective open. This record prepares the next review. The window starts after reviewer approval and authorized
+active duty.
+
+**F-3 Step 10 return.** PM owns assembly of the KD-34 provenance pack. The question is who owns a critical alert
+when neither the table nor precedent supplies an owner, and how the handoff must work. Start with amendment 1
+pre-audit P6 and R2-4 through R2-6, the installed `39a3849c2` fallback and escalation paths, and the exact alert and
+Discord receipts above. The owning session and reviewers settle the policy and PM records the decision. If the
+decision changes the behavior, replay the exact critical case and the matched-rule and established-precedent controls
+before seeking any install approval. The policy remains open pending that record.
+
+## Step 10 checkpoint — F-3 policy disposition (KD-129, 2026-11-28 UTC)
+
+PM recorded KD-129 after the INFRA and Coltrane policy round. Both sources are pinned at
+`0d5b6c0e2a1d647bd3fcdbaa6d42fe643f7dd1ec`: the [KD-129 decision row](https://github.com/kylegjordan/DawnTraderV3/blob/0d5b6c0e2a1d647bd3fcdbaa6d42fe643f7dd1ec/1-system-manual/pm/DECISIONS.md#L149)
+and the [F-3 provenance and controls pack](https://github.com/kylegjordan/DawnTraderV3/blob/0d5b6c0e2a1d647bd3fcdbaa6d42fe643f7dd1ec/1-system-manual/pm/decisions/2026-11-28_p6-critical-alert-fallback.md).
+The provenance starts with Coltrane’s
+10:04:53 UTC Step 9 ruling in response to Discord `1576176283015192679` and his 10:44:33 UTC policy reply to
+PM’s Discord `1576186160244588574`. INFRA concurred in the INFRA Codex chat. This checkpoint records the governed
+policy and the proof required of a proposed change. The fallback path under review is pinned at `39a3849c2`.
+The Step 9 environment record separately identifies the later KD-115 installation.
+
+**Observed evidence.** R2-5 grades distinct final fallback IDs by UTC `created_at`: Nov 21 had two, the seed
+`fd4f5779-994f-403b-a57d-52a12ef7b3bf` and critical `a3b1bc1e-dd42-429a-b5ea-6cd53896fd2d`. The three pre-enforcement
+candidates measure a different population. Two meet the daily cap, so the ruling adds no owner-family row. For the
+critical ID, the 05:10:14 journal records a provisional CC-B proposal, INFRA fallback and escalation. The reviewer
+assigned CC-A at 05:14:06, 3 minutes 52 seconds later. The 07:10 repeat used that assignment and still described the
+alert as unclaimed. The retained record establishes assignment, and same-ID acceptance is unverified. The ledger
+records resolution at 07:19:04.719. The Nov 21 case predates KD-129 and supplies the replay control.
+
+**KD-129.** For a critical alert with neither a matching rule nor established precedent, CC-INFRA is the immediate
+first responder and escalates immediately to the on-duty reviewer. The provisional domain suggestion travels as
+context. From first triage, the reviewer must record a named assignee within five minutes, and that assignee must
+confirm acceptance on the same alert ID within ten minutes from that same starting point. INFRA owns the alert until
+acceptance or resolution. If the reviewer route fails or is unavailable, or either deadline is missed, PM steps in
+immediately to secure a named backup and verify receipt. A repeat keeps the first-triage clock. The critical escalation
+must also work when the lane escalation tag is missing. A routing marker establishes assignment. The receiving
+assignee’s attributable same-ID confirmation establishes acceptance. Preserve the distinct R2-4 failed-read route.
+
+| Required review control | Evidence to require before proposing installation |
+| --- | --- |
+| Exact critical ID `a3b1bc1e` | INFRA first response and reviewer escalation with provisional CC-B as context. Record named assignment and same-ID acceptance independently at the registered deadlines. |
+| Matched rule | The existing rule retains its governed owner and escalation behavior. |
+| Established precedent | The existing precedent path retains its governed owner and escalation behavior. |
+| Missing lane escalation tag | The same critical no-rule, no-precedent input still produces reviewer escalation and INFRA ownership. |
+| Failed or unavailable reviewer delivery | PM receives the immediate backup escalation. Record the named backup and evidence that the backup received it. |
+| Missed assignment or acceptance | Exercise both deadlines. An assignment alone or a confirmation for another ID leaves INFRA responsible and invokes PM backup when due. A repeat preserves the original deadlines. |
+| R2-4 failed rules read | A failed or unreadable routing input follows the approved failed-read escalation, separate from a successful lookup with zero matches. |
+
+**Disposition.** The F-3 policy is recorded for this checkpoint. Keep the proof above open pending the governed
+review of a candidate. The owner-family table and installed routing are outside this documentation change. P6’s
+separate seven-day observation remains UNPROVEN. Days 3–7 of the original window were NOT RUN. INFRA returns to
+the active-window registration after reviewer approval and authorization for Langston to be on duty. The independent
+Conversation Index return is Step 2 at `90feb6ef372dd48c67f59482ad4d3ec5db079d9c`.
+
+**Independent review, 11:49:56 UTC.** Coltrane accepted the policy and controls at exact `98258392a9ffe1eb6434deef8baa5bacde380dee`
+in response to Discord `1576202539769139234`. He returned the documentation checkpoint for the pinned KD-129
+row in `DECISIONS.md` and its cited provenance pack.
+
+**Citation re-review, 12:32:53 UTC.** In response to Discord `1576213898070065334`, Coltrane approved the F-3
+documentation checkpoint at `6c9437801df9055dfa7f26357712d1f383501527`. He verified the KD-129 row and its pack
+at `0d5b6c0e2a1d647bd3fcdbaa6d42fe643f7dd1ec`. The separate P6 active observation, candidate routing proof,
+installation and closure retain their existing requirements.
+
+## Step 10 checkpoint — KD-129 offline replay preparation (2026-11-28 UTC)
+
+This checkpoint records the written test plan. The KD-129 row and provenance pack at
+`0d5b6c0e2a1d647bd3fcdbaa6d42fe643f7dd1ec` and the document ruling on
+`6c9437801df9055dfa7f26357712d1f383501527` govern this preparation. Record a
+candidate ref and secure separate authority and exact review for candidate
+routing proof before running the replay. The seven-day active P6 observation
+and installation each keep their own gates.
+
+**Baseline and evidence.** Use the historical path at
+`39a3849c2cb1b8be4a20b0d5c92c6972e4eedad8` for comparison. The
+`alert_owner_route_test.py` and `alert_lane_test.py` files at that ref provide
+existing controls for the route rules and precedence. Use the route inputs
+at each event's logged pin. The exact event starts from the 05:10:14 UTC
+triage record for `a3b1bc1e-dd42-429a-b5ea-6cd53896fd2d` on Nov 21 and
+Discord `1573566186925596673`. Join assignment `1573567156816314489`,
+repeat `1573596383112466473` and the ledger's resolution at
+07:19:04.719 UTC on the same ID. The historical record shows assignment in
+3m52s and leaves same-ID acceptance unverified. A future synthetic acceptance
+can exercise the new behavior. Grade it separately from the historical result.
+
+| Planned check | Expected evidence and failure condition |
+| --- | --- |
+| Exact critical, no rule and no precedent at first triage | Capture the INFRA first-response record and immediate on-duty reviewer escalation for the same ID. Keep CC-B as proposal context. A marker alone gives no proof of delivery or handoff. |
+| Matched rule | Use retained seed `c4f59196-582e-48c5-a896-8a5f5f59cd0a` from `1573498201757978728` to prove the B-DISK-HEADROOM rule still matches. Use the pinned bridge fixture B1 (CC-B) to detect an unconditional INFRA fallback. Compare both owner and rule reason with the baseline. |
+| Established precedent | Start a separate control with a confirmed prior assignment already present. Use the documented CC-A precedent and the pinned bridge fixture B3 (CC-C) to check that the normal precedent route still decides the owner. Keep the historical repeat in the original case for the clock check. |
+| Missing escalation tag | Replay the exact critical branch with only the lane tag absent. Both the same-ID INFRA record and reviewer escalation must still appear. Coltrane's baseline reproducer recorded the owner marker and zero escalations. |
+| Delivery fails or reviewer is unavailable | Exercise each condition with isolated delivery responses. Require an immediate same-ID PM escalation, a named backup and an attributable receipt. A queued send or missing receipt leaves backup delivery unverified. |
+| Assignment or acceptance misses its deadline | Use a controlled clock from first triage. Check a named assignment by +5m and same-ID confirmation by that assignee by +10m. Exercise just before and after both deadlines. A repeat preserves the original times. A wrong-ID or wrong-assignee confirmation does not end INFRA ownership. If assignment is absent at +5m or valid acceptance is absent at +10m, require PM backup. Same-ID acceptance or resolution ends INFRA ownership. |
+| R2-4 read failure | Reuse the failed-table-read control. It must produce the established read-failure escalation. Also check a successful read with no match as the positive control for the critical fallback. Verify the candidate leaves the owner-family table unchanged from its parent. |
+
+**Future run record.** Capture the candidate ref, input pins, alert ID, first
+triage, delivery outcome, assignment, acceptance and separate backup receipt
+where applicable. Use isolated inputs, a controlled clock and local delivery
+substitutes. Missing pins or unreadable records leave a case ungraded. Check
+that suppressing escalation on the missing-tag case, treating a marker as
+acceptance, or resetting the repeat clock makes the corresponding check fail.
+Replay and candidate routing proof remain pending.
