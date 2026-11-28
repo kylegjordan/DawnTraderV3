@@ -300,6 +300,85 @@ Three previously unassigned post-fold replies contain separable gates. `15740570
 
 Preserve both q1 exposure dispositions in §6f and the day-21 q4 return. The next Step 9 action is to apply a consistent treatment to the mixed verdicts and verify the remaining baseline q3 findings against their exact requests.
 
+## 6h. Full retained verdict pass — 2026-11-28
+
+This pass settles the eight previously unassigned replies and screens the 106 remaining baseline replies for explicit required items. The outcome unit is the requested gate. A reply with several independent, explicitly requested gates contributes one outcome to each. Findings and conditions within a single requested gate stay with that gate. A distinct action already accepted for a later review, an incidental status receipt and a decision the reviewer expressly declines to re-rule do not add a verdict.
+
+| Reply | Original request | Gate disposition |
+|---|---|---|
+| `1567517585283747923` | `1567513058564120589` | Two named decisions advance with conditions. Langston confirmed the side and selected the economic test. The two r2 conditions are counted once across the reply. |
+| `1567821413388263579` | `1567807725646123029` | Named verification sent back. The submitted preventive inference requires its own evidence before the same gate can advance. |
+| `1567936210167406635` | `1567921260577685527` | Named design confirmation advances with three requested test changes. The other design item's review was pending elsewhere. |
+| `1567937981027852422` | `1567924891036950569` | Excluded. The Step 2 addendum contains planning guidance, and the reviewer explicitly excludes it from the gate verdict. |
+| `1568001457481850952` | `1567986045151346861` | Named design decision advances. The reviewer selected the proposed rule and added requirements. |
+| `1568039856184234016` | `1568016148371345570` | Named #441 recommendation advances with conditions. The alert-routing receipt is outside the review population. |
+| `1573661772844367984` | `1573660630345322568` | Step 3 sent back. Both submitted options were declined and the returned gate requires a replacement write. |
+| `1573672336627081260` | `1573671756248522815` | Excluded. The requester expressly deferred code review and asked for sequencing advice. |
+
+The multi-ask check on the original 270 verdict replies retained the exact request as the boundary. For example, `1567853940068978853` counts the fresh Step 2 r2 verdict once. Its receipt of a separate completed fold and its citation of a superseded ruling supply no extra gate. `1567619542614679563` covers three increments under one requested Step 4 gate, and `1567836849035018331` covers §4 under one requested Step 2 gate. The separately requested post-fold gates in §6g remain split.
+
+**q2, sent back / adjudicated gates.** The 288 baseline text replies reconcile to 226 verdict replies and 62 outside the count. The 75 post-fold text replies reconcile to 54 verdict replies and 21 outside the count, including the timeout. Split replies account for the difference between source replies and gate decisions.
+
+| Gate | Nov 4–5 baseline | Seven days from the Nov 21 fold |
+|---|---:|---:|
+| Step 1 | 22/40 | 1/5 |
+| Step 2 | 32/52 | 2/6 |
+| Joint Steps 1 and 2 | — | 0/1 |
+| Step 3 | 1/1 | 1/1 |
+| Step 4 | 30/85 | 9/30 |
+| Step 6 | 0/1 | — |
+| Step 7 | 0/1 | — |
+| Step 8 | 1/4 | 0/7 |
+| Step 9 | 6/19 | — |
+| Step 10 | — | 0/1 |
+| Step 11 | 2/4 | 0/5 |
+| Named decision or verification | 4/20 | 0/4 |
+| **Total** | **98/227** | **13/60** |
+
+**q3, minimum explicit requirements.** One count per distinct required clause within a reply. A shared condition counts once across that reply's gates. The read includes binding record corrections and verification work. Previously discharged conditions, advisory notes, work expressly declined and alert-triage tails carry no new requirement. Unclear subclauses receive no credit. A zero in the ledger means the inspected reply supplied no additional clause meeting this rule.
+
+| Window | Previously credited | Added in this pass | Minimum across the adjudicated replies |
+|---|---:|---:|---:|
+| Baseline | 278 | 302 from the remaining baseline replies and 18 from the newly adjudicated replies | **598 across 226 verdict replies** |
+| Post-fold | 128 | 14 from four newly adjudicated replies | **142 across 54 verdict replies** |
+
+The required-item pass covers each adjudicated source reply. These are counts of explicit items recoverable from the retained record. The two windows have different gate mixes and the pre-registered wait test remains W NOT RUN. The rate differences are descriptive.
+
+<details>
+<summary>Additional required-item counts by exact verdict ID</summary>
+
+```text
+baseline remainder
+1567521219266478111=7 1567531639863775323=4 1567534948917842022=10 1567545452822397041=5 1567546052301820018=1 1567558430317609021=7
+1567560782059933870=3 1567565555425349674=0 1567569509236084848=2 1567583539611050217=2 1567594087211729077=3 1567597154594193532=3
+1567612522608205978=2 1567613844035993695=1 1567617584625487933=1 1567625112663105628=4 1567627211631104161=2 1567633812358168728=5
+1567640714932781179=1 1567642547210166355=2 1567646898255437905=1 1567651432465694905=4 1567657487803359314=3 1567661575106732106=1
+1567664249864585348=6 1567665455462617221=4 1567671267354480844=2 1567674307012722859=6 1567683726610141278=3 1567688723901186089=5
+1567695571857445036=5 1567697256822612119=4 1567705271541964941=4 1567709296769106041=3 1567710773030158337=4 1567712807875641464=2
+1567716407930650865=8 1567720627597742214=2 1567723845232894043=0 1567728320269910067=1 1567728936526544948=1 1567734075228164158=2
+1567736340664156171=1 1567738086719226017=3 1567744485407072270=4 1567749887875874878=2 1567754818213388407=2 1567755243557617757=1
+1567756556085235813=3 1567762650446823505=2 1567768042765688913=4 1567770440745623603=1 1567777711483789496=2 1567782618563346474=4
+1567785061938372619=1 1567787624616165478=1 1567788637708488716=2 1567791399078727681=4 1567792564575150111=1 1567794709449932831=1
+1567797509039071283=1 1567799833052323884=3 1567804765252100148=3 1567808314014699543=2 1567810312579842129=1 1567815036813049948=0
+1567823333649555470=2 1567827634472353949=1 1567834671784402955=4 1567841780173508732=4 1567846333862121483=2 1567853940068978853=3
+1567856006451433513=9 1567864849642430517=5 1567866671425658892=5 1567869171407257653=3 1567875494190387261=3 1567890615553884191=5
+1567907580712583189=7 1567914990663368846=1 1567918870788968580=3 1567919847646564376=5 1567922245471572149=1 1567926800720461897=3
+1567930379875258391=4 1567932423340302519=6 1567935567952613547=1 1567941147131650049=3 1567941994788167751=0 1567946743960567900=3
+1567949281980059832=2 1567963228695306344=2 1567964250817826847=2 1567988485317595317=2 1568003135904153661=3 1568009271143301263=4
+1568009642540273898=1 1568011991853826113=3 1568013302376824903=2 1568019910943055873=2 1568022332541505581=0 1568027617523802263=3
+1568035338020987028=2 1568046395670401135=2 1568049610679656449=2 1568050477927628924=2
+
+newly adjudicated baseline
+1567517585283747923=2 1567821413388263579=5 1567936210167406635=3
+1568001457481850952=5 1568039856184234016=3
+
+newly adjudicated post-fold
+1573661772844367984=1 1574057040039383166=10 1574063200104620034=2 1574066755746144439=1
+```
+</details>
+
+Step 9 remains open for the q1 blind-grade authority and the two prior-judgment exposures in §6f. The q4 day-21 read and the active day-7 reminder retain their recorded conditions.
+
 ## 7. The pre-registered close criterion (quoted from `B_LANGSTON_TWO_WORKERS_PRE_REGISTRATION.md` §4, unchanged)
 
 - **W:** "PASS: under 20 min on the first qualifying day after switch-on"; the 7-day median is reported beside it. Per A-1, a miss is read beside the after-window's shared-lane share.
