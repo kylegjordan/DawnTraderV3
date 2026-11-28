@@ -378,14 +378,18 @@ class CapTracker:
 
 
 # ── queue-file IO (the only IO here) ──────────────────────────────────────────────
-def load_queue(path):
+def load_queue(path, *, strict=False):
     p = Path(path)
-    if not p.exists():
+    if not strict and not p.exists():
         return []
     try:
         data = json.loads(p.read_text())
-        return data if isinstance(data, list) else []
+        if not isinstance(data, list):
+            raise ValueError("review queue must contain a JSON list")
+        return data
     except Exception:
+        if strict:
+            raise
         return []
 
 
@@ -417,13 +421,14 @@ def queue_lock(path):
             os.close(fd)
 
 
-def locked_update(path, mutate):
+def locked_update(path, mutate, *, strict=False):
     """OBJ-5: the atomic read-modify-write primitive. Holds queue_lock across load → mutate →
     save so no interleaving writer can lose an update. `mutate(items)` edits the list in place
     (its return value, if any, is returned to the caller). Prefer this over separate
-    load_queue()/save_queue() calls in any path that MUTATES the queue."""
+    load_queue()/save_queue() calls in any path that MUTATES the queue. Strict reads
+    require an existing, readable queue and abort before mutation or save on failure."""
     with queue_lock(path):
-        items = load_queue(path)
+        items = load_queue(path, strict=strict)
         result = mutate(items)
         save_queue(path, items, _locked=True)
         return result

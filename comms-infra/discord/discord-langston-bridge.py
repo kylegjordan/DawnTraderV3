@@ -414,7 +414,8 @@ def _release_holds_locked(task):
     if task.get("self_advance") and task.get("_outcome") != "dropped_not_ready":
         return []
     try:
-        released = lq.locked_update(QUEUE_FILE, lambda items: _release_holds(items, task))
+        released = lq.locked_update(QUEUE_FILE, lambda items: _release_holds(items, task),
+                                    strict=bool(task.get("self_advance")))
         if released:
             log(f"hold release on task exit: {released} (msg {task.get('message_id')})")
         return released
@@ -432,13 +433,12 @@ def _self_advance_still_held(task):
         return False
     (iid, ts), = holds.items()
 
-    def _check(items):
-        for it in items:
-            if it.get("id") == iid:
-                return it.get("state") == "ready" and it.get(HOLD_KEY) == ts
-        return False
     try:
-        return bool(lq.locked_update(QUEUE_FILE, _check))
+        with lq.queue_lock(QUEUE_FILE):
+            for it in lq.load_queue(QUEUE_FILE, strict=True):
+                if it.get("id") == iid:
+                    return it.get("state") == "ready" and it.get(HOLD_KEY) == ts
+        return False
     except Exception as e:   # an unreadable queue is not evidence the item is still ours: do not invoke
         log(f"C-2 hold check FAILED for {task.get('message_id')}: {e!r} - dropping, not invoking")
         return False

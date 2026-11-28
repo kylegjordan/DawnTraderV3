@@ -15,6 +15,7 @@ import sys
 import tempfile
 import threading
 import time
+from pathlib import Path
 from unittest.mock import patch
 
 print = functools.partial(print, flush=True)
@@ -332,25 +333,27 @@ case("11c outcome reply", ["reply"], [r["outcome"] for r in rows_for("adv-F11")]
 case("11c done and its stamp released in _settle", ("done", False), (item("F11").get("state"), bool(item("F11").get(HOLD))))
 
 adv = pick_adv([item_with_state("G11", "ready")])
-real_locked_update = lq.locked_update
+queue_path = Path(b.QUEUE_FILE)
+read_text = Path.read_text
 fail_once = iter([True])
 
 
-def fail_first_queue_update(path, mutate):
-    if next(fail_once, False):
-        raise OSError("injected transient queue lock failure")
-    return real_locked_update(path, mutate)
+def fail_first_queue_read(path, *args, **kwargs):
+    if path == queue_path and next(fail_once, False):
+        raise PermissionError("injected transient queue read failure")
+    return read_text(path, *args, **kwargs)
 
 
 INVOKES.clear()
-with patch.object(lq, "locked_update", side_effect=fail_first_queue_update):
+with patch.object(Path, "read_text", fail_first_queue_read):
     q.put(adv)
     q.join()
     case("11d worker recorded the drop", True, wait_for(lambda: rows_for("adv-G11")))
 case("11d outcome", ["dropped_not_ready"], [r["outcome"] for r in rows_for("adv-G11")])
 case("11d model calls for the dropped task", [], INVOKES)
+after = item("G11") or {}
 case("11d the ready item loses only its own hold", ("ready", None),
-     (item("G11")["state"], item("G11").get(HOLD)))
+     (after.get("state"), after.get(HOLD)))
 
 adv = pick_adv([item_with_state("H11", "ready", summary="TIMEOUT-IN-INVOKE")])
 INVOKES.clear()
@@ -361,6 +364,48 @@ case("11e outcome", ["timeout"], [r["outcome"] for r in rows_for("adv-H11")])
 case("11e the model was called once", 1, sum("id=H11" in i["prompt"] for i in INVOKES))
 case("11e a real timeout retains its own retry hold", adv["_holds"]["H11"], item("H11").get(HOLD))
 case("11e the queue retains the timeout reason", "timeout", item("H11").get("last_failure"))
+
+
+def check_failed_cleanup(label, invalid_text=None):
+    iid = f"I11-{label}"
+    mid = f"adv-{iid}"
+    advance = pick_adv([item_with_state(iid, "ready"), item_with_state("J11", "blocked")])
+
+    def settle_and_hold_other(items):
+        for row in items:
+            if row["id"] == iid:
+                row["state"] = "done"
+            else:
+                row.update({"state": "ready", HOLD: time.time()})
+
+    lq.locked_update(b.QUEUE_FILE, settle_and_hold_other)
+    before = queue_path.read_bytes()
+    reads = 0
+
+    def fail_cleanup_read(path, *args, **kwargs):
+        nonlocal reads
+        if path == queue_path:
+            reads += 1
+            if reads == 2:
+                if invalid_text is None:
+                    raise PermissionError("injected queue read failure after guard")
+                return invalid_text
+        return read_text(path, *args, **kwargs)
+
+    INVOKES.clear()
+    with patch.object(Path, "read_text", fail_cleanup_read):
+        q.put(advance)
+        q.join()
+        case(f"11f {label} worker recorded a drop", True, wait_for(lambda: rows_for(mid)))
+    case(f"11f {label} reached cleanup after a readable guard", 2, reads)
+    case(f"11f {label} outcome", ["dropped_not_ready"], [r["outcome"] for r in rows_for(mid)])
+    case(f"11f {label} model calls for the dropped task", [], INVOKES)
+    case(f"11f {label} queue bytes preserved", True, queue_path.read_bytes() == before)
+
+
+check_failed_cleanup("permission")
+check_failed_cleanup("malformed-json", "[")
+check_failed_cleanup("wrong-layout", "{}")
 
 print("12. C-3: a verdict on an item that is already closed is logged and posted, never applied silently")
 seed([item_with_state("G12", "done")])
