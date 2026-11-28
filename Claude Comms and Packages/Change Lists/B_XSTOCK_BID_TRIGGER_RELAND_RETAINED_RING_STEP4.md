@@ -4,7 +4,8 @@
 
 - Declared change-class: `architecture` in `Scope Files/B_XSTOCK_BID_TRIGGER_RELAND_SCOPE.md`.
 - Step 2: `Scope Files/B_XSTOCK_BID_TRIGGER_RELAND_INCA_PRE_AUDIT.md` §D at `6ae3f7fb25f1260492c7785445172bced02690f6`, approved Nov 28 10:32:44Z. D1 storage design approved 12:20:38Z at `82bfd4b7c198f3ab7c49ff491c3dbaa2d52897c1`. Warning recurrence control `6633516770e45bb75d5a966586990e897af0e5e1`.
-- Diff base: `2b74f5dd269c5af6ab8b581b59cf1cbc244aed2`. Runtime code checkpoint: `0cbb80bd1cca796ac760c00240b4940437cd8cd3`. The pushed review tip also carries the process-exit fixtures and this change list. The dispatch identifies the exact tip and CI.
+- Diff base: `2b74f5dd2693c5af6ab8b581b59cf1cbc244aed2`. Runtime code checkpoint: `0cbb80bd1cca796ac760c00240b4940437cd8cd3`.
+- Exact Step 4 candidate: `08005c7ea79356c75f5e3416e80b8e61194b2a97` on `review/analyst-xstock-retained-ring-step4`. CI `46152615109` passed all four jobs. Discord request `1576245740005490881` on November 28 corrected the base in the exact package. Coltrane's ruling is pending.
 
 | Architecture document | This increment |
 |---|---|
