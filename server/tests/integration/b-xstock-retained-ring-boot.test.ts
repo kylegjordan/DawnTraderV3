@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -25,9 +26,113 @@ const url = (pool as { options?: { connectionString?: string } }).options?.conne
 const localTestDb = /^postgres(ql)?:\/\/[^@]*@(localhost|127\.0\.0\.1|postgres)(:\d+)?\/test(\?|$)/.test(url);
 if (process.env.CI && !localTestDb) throw new Error('Retained-ring boot requires the CI-local test database');
 
+function launchRingProcess(schema: string, mode: 'writer' | 'replacement') {
+  const child = spawn(process.execPath, ['--import', 'tsx', 'server/tests/integration/fixtures/xstock-retained-ring-process.ts', mode], {
+    env: { ...process.env, NODE_ENV: 'test', PGOPTIONS: `-c search_path=${schema}` },
+    stdio: 'pipe',
+  });
+  let output = '';
+  child.stdout.on('data', chunk => { output += String(chunk); });
+  child.stderr.on('data', chunk => { output += String(chunk); });
+  const exited = new Promise<number | null>(resolve => {
+    child.once('error', error => { output += String(error); });
+    child.once('close', resolve);
+  });
+  return { child, exited, output: () => output };
+}
+
 afterAll(() => pool.end());
 
 describe.skipIf(!localTestDb)('guarded startup with real PostgreSQL', () => {
+  it('orders replacement boot after a shutdown write already submitted by an exited process', async (ctx) => {
+    const schema = `b_ring_process_${randomBytes(8).toString('hex')}`;
+    let witness: PoolClient;
+    try {
+      witness = await pool.connect();
+    } catch (error) {
+      if (process.env.CI) throw error;
+      return ctx.skip();
+    }
+    let blocker: PoolClient | undefined;
+    let writer: ReturnType<typeof launchRingProcess> | undefined;
+    let replacement: ReturnType<typeof launchRingProcess> | undefined;
+    let created = false;
+    try {
+      expect((await witness.query('SELECT current_database() AS name')).rows[0].name).toBe('test');
+      await witness.query(`CREATE SCHEMA ${schema}`);
+      created = true;
+      await witness.query(`SET search_path TO ${schema}`);
+      for (const migration of [
+        '2026-09-24-b-book-state-restart-durable.sql',
+        '2026-11-28-b-xstock-retained-ring-writer-guard.sql',
+      ]) {
+        await witness.query(readFileSync(`drizzle/migrations/${migration}`, 'utf8'));
+      }
+      const symbol = 'D1-PROCESS/USD';
+      await witness.query(
+        'INSERT INTO xstock_book_state_rings (symbol, spreads, seed_basis, source, written_at, persisted_at) VALUES ($1, $2, $3, $4, $5, $6)',
+        [symbol, '[0.01]', 'judged', 'retained', new Date(1_000), new Date(2_000)],
+      );
+      writer = launchRingProcess(schema, 'writer');
+      await expect.poll(writer.output, { timeout: 7_000 }).toContain('D1_PROCESS_READY');
+      const authority = (await witness.query('SELECT generation, boot_id FROM xstock_book_state_ring_writer_guard')).rows[0];
+      expect(authority).toMatchObject({ generation: '1', boot_id: expect.any(String) });
+
+      blocker = await pool.connect();
+      await blocker.query(`SET search_path TO ${schema}`);
+      const [{ pid: blockerPid }] = (await blocker.query('SELECT pg_backend_pid() AS pid')).rows;
+      const waitingOn = async (pid: number, queryFragment: string) => (await witness.query(
+        'SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND strpos(query, $2) > 0 AND $1 = ANY(pg_blocking_pids(pid))',
+        [pid, queryFragment],
+      )).rows.map(row => Number(row.pid));
+      await blocker.query('BEGIN');
+      await blocker.query('SELECT symbol FROM xstock_book_state_rings WHERE symbol = $1 FOR UPDATE', [symbol]);
+      writer.child.stdin.end('shutdown\n');
+      const shutdownWrite = 'INSERT INTO xstock_book_state_rings';
+      await expect.poll(() => waitingOn(blockerPid, shutdownWrite), { timeout: 4_000 }).toHaveLength(1);
+      const [oldPid] = await waitingOn(blockerPid, shutdownWrite);
+      const writerExit = await writer.exited;
+      expect(writerExit, writer.output()).toBe(0);
+      const deadlineLine = writer.output().split(/\r?\n/).find(line => line.includes('SNAPSHOT_DEADLINE_UNKNOWN '));
+      if (!deadlineLine) throw new Error(`Writer exited without the shutdown deadline receipt:\n${writer.output()}`);
+      const pending = JSON.parse(deadlineLine.split('SNAPSHOT_DEADLINE_UNKNOWN ')[1]);
+      expect(pending).toMatchObject({ bootId: authority.boot_id, generation: '1', sequence: '1', kind: 'shutdown', symbols: [symbol] });
+      expect(await waitingOn(blockerPid, shutdownWrite)).toEqual([oldPid]);
+
+      replacement = launchRingProcess(schema, 'replacement');
+      await expect.poll(() => waitingOn(oldPid, 'UPDATE xstock_book_state_ring_writer_guard'), { timeout: 7_000 }).toHaveLength(1);
+      expect(replacement.output()).not.toContain('D1_PROCESS_RESTORED');
+      await blocker.query('COMMIT');
+      const replacementExit = await replacement.exited;
+      expect(replacementExit, replacement.output()).toBe(0);
+      const confirmed = replacement.output().split(/\r?\n/).find(line => line.startsWith('D1_PROCESS_RESTORED '));
+      if (!confirmed) throw new Error(`Replacement exited without the restore receipt:\n${replacement.output()}`);
+      expect(JSON.parse(confirmed.slice('D1_PROCESS_RESTORED '.length))).toEqual({
+        spreads: [0.04], writtenAtMs: 3_000, persistedAtMs: pending.submittedAt,
+      });
+      const durable = await witness.query(
+        'SELECT spreads, written_at, persisted_at, writer_generation, writer_boot_id, writer_sequence FROM xstock_book_state_rings',
+      );
+      expect(durable.rows).toEqual([{
+        spreads: [0.04], written_at: new Date(3_000), persisted_at: new Date(pending.submittedAt),
+        writer_generation: '1', writer_boot_id: authority.boot_id, writer_sequence: '1',
+      }]);
+      expect((await witness.query('SELECT generation FROM xstock_book_state_ring_writer_guard')).rows).toEqual([{ generation: '2' }]);
+    } finally {
+      try {
+        await blocker?.query('ROLLBACK');
+        for (const running of [writer, replacement]) {
+          if (running?.child.exitCode === null && running.child.signalCode === null) running.child.kill();
+          await running?.exited;
+        }
+        if (created) await witness.query(`DROP SCHEMA ${schema} CASCADE`);
+      } finally {
+        blocker?.release(true);
+        witness.release(true);
+      }
+    }
+  }, 25_000);
+
   it.for([
     'normal', 'lost after commit', 'lost before commit', 'silent after commit', 'different boot at same generation',
     'overlap with older write first', 'overlap with newer write first',
