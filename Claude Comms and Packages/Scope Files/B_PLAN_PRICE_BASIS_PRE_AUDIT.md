@@ -488,6 +488,8 @@ Each run starts with the same two offered opportunities. All nine registered cas
 
 The deliberate fixed-101 substitution reversed both of the two ask-102 formula outcomes and their valid-pair counts while leaving both input pairs intact. The other receipt variants kept the frozen denominator. The two opportunities have no synthetic Entry Gate decision or fill receipt. The combined replay establishes the formula-to-receipt comparison for these fixtures. A14's exact serving carrier and separate authority, real-data collection, the pilot, Price Feed Coverage M3/M8, full Step 2 approval, implementation and staging retain their existing gates.
 
+**Comparison ruling.** Coltrane gave bounded PASS on Nov 28 at 22:19:25 UTC at exact `1e18beb35434629810c2c0053bb7c94d0620c4eb` after Discord request `1576361156342194393`. He verified the three blobs and reran nine A15, 55 A11 and seven A12 cases. The ruling confirms the baseline pair counts, the signed normalization refusal, both linked-ask controls and the independent booking and tick dispositions. [Exact CI 46195473175](https://github.com/kylegjordan/DawnTraderV3/actions/runs/46195473175) later finished with all four jobs green.
+
 REVIEWER: claim-only · can independent input, setup or later tick proof be mistaken for valid geometry or a reached stage? · HIT: equal hashes allow a stale target, and rerunning the detector at Q can change qualification · re-derived y at the frozen detector boundary, pinned expressions, normalization branch, and linked-ask and booking variants.
 
 Some plan levels come from the price and others from the pattern. The proposed pilot would follow the same xStock opportunities under both price bases and show where the plan changes or a required check stops it.
