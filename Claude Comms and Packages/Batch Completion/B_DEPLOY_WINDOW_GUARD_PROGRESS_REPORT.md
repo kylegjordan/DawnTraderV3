@@ -88,6 +88,24 @@ Read-sites: staging `journalctl -u dt-install-drift.service` (the `deploy_window
 - **O-2, first half observed, second half pre-empted:** the first stale window found by the daily census was `B-PRICE-FEED-COVERAGE` (cc-b): `deploy-window-stale:B-PRICE-FEED-COVERAGE` (`f7ab4cdb`) minted 2026-11-17T05:23:29Z, the run's `deploy_windows` line OK and its verdict **PASS**. The owner amended the window 2026-11-19T23:10Z — and then **resolved the alert by hand** (`resolved_by_claimed cc-b`, 23:24:11Z) before the next daily run could. So the second half (*"a later run resolves that alert as dt-install-drift"*) was not observable on this instance: neither PASS nor FAIL. (The 11-18 and 11-19 runs read FAIL for a different file — `dt-sql` PENDING-STALE during the usage stop — with `deploy_windows` OK both days.) **The next chance is `d51c8845`** (`B-XSTOCK-BID-TRIGGER-RELAND`, cc-c, stale since 11-19): when its owner amends or closes the window, the following daily run should resolve it as `dt-install-drift`. DISPOSITION: folded into this batch; O-2 stays open on that instance.
 - **O-3:** not yet occurred.
 
+### 3c. Staging follow-up, 2026-11-28
+
+**O-2 remains open.** On Nov 19 the daily run raised `d51c8845-df3d-4a38-9601-a16948c9ad97` for B-XSTOCK-BID-TRIGGER-RELAND at 05:18:07 UTC. The window check logged OK. The overall run failed on the separate `dt-sql` check recorded in §3b. The owner closed the window at `c0bdb98f5` and resolved the alert as `cc-c` at 00:44:51 UTC on Nov 20. The next daily run at 05:20:42 UTC passed with zero stale windows. The manual resolution had already removed this case from the automatic clearing check.
+
+The retained staging alert ledger contained seven `deploy-window-stale:` IDs minted from the first observed warning on Nov 17 through the Nov 28 13:39 UTC cutoff. Each ended with a crew actor recorded as the resolver. The `deploy-in-window:` alert `91459622-a27b-4df2-8797-ce7fb578012e` showed `deploy-notice-watcher` as resolver in the same ledger, a positive control for distinguishing automated and manual resolutions.
+
+| Warning ID prefix | Window | Recorded resolver |
+|---|---|---|
+| `f7ab4cdb` | B-PRICE-FEED-COVERAGE | `cc-b` |
+| `d51c8845` | B-XSTOCK-BID-TRIGGER-RELAND | `cc-c` |
+| `9429aa7e` | B-XSTOCK-BID-TRIGGER-RELAND | `codex-c` |
+| `1137b140` | B-ENTRY-GATE | `codex-b` |
+| `a641d0cc` | B-PRICE-SIDE-BY-JOB | `codex-c` |
+| `fce808c0` | B-AI-BRIEF-OFF | `codex-b` |
+| `d99daefe` | B-TOKEN-WATCH-FOLLOWUP-MEMORY | `codex-infra` |
+
+**Disposition.** Wait for the next naturally raised stale warning whose window is amended or closed while the exact alert remains active. Read its next scheduled `dt-install-drift` result and the alert row before grading O-2. An automatic clear needs the exact resolver and the register revision cited as evidence. If an owner clears it first, record the pre-emption. O-3 still needs a real deployment refusal and its matching pre- and post-attempt evidence. The Nov 28 Phase A parser replay in the Universe Refresh Acts Change List was a planning check. The approved test-window refusal in §2 remains the control. Both observations stay open under the original criteria.
+
 ## 4. What is unproven, stated as unproven
 
 - **LIMIT-2 (Langston, Step 8): none of the new paths has had a real input.** The notice file does not exist on staging yet; the stale-alert mint has never run (zero `deploy-window-stale:*` rows all-time). Every count so far is from a sandbox or a fixture: parser 52/0 with 15/15 mutants; sandbox 27/27; drift 87/87 with 51/51 mutants; watcher 29/29 with 10/10; gate 16/16.
