@@ -211,7 +211,7 @@ Read-only on Helsinki; no flag or file changed.
 
 ## Step 9 fold (b) — release the dropped task's own hold
 
-Langston's follow-up `1573434443270721617` clears this fold within #1248, after `021d015d4`. The review candidate is the commit that adds this section, with parent `c0be595b485382c87268adbba889feec96a8a690`. This fold covers the task that drops before invoking. The Step 4 header and Step 2 source above still apply.
+Langston's follow-up `1573434443270721617` clears this fold within #1248, after `021d015d4`. Code and tests are in `690bd8b4da2314c34c66c57a2627076b529d9fcc`, with parent `c0be595b485382c87268adbba889feec96a8a690`. This fold covers the task that drops before invoking. The Step 4 header and Step 2 source above still apply.
 
 **MODIFIED** `discord-langston-bridge.py`, worker cleanup guard.
 
@@ -231,7 +231,9 @@ The worker still rejects a self-advance unless the queue item is ready and carri
 
 **MODIFIED** `test_bridge_two_workers.py`, §11. The existing settled and replacement-holder cases now pair with an injected failure of the first queue lock operation and an actual worker invocation with a stubbed timeout. The tests read the worker's outcome, stub invocation count, queue state, hold value and timeout reason.
 
-**Offline evidence.** Local Windows Python 3.13 ran the actual worker threads, invocation handling, lane queue and scratch queue file. It used local fixtures at the Discord, model, configuration and POSIX file-lock boundaries. The test wrapper skipped the POSIX `0700` permissions assertion. Of 61 executed assertions, the reviewed baseline failed exactly the two own-hold releases (11a and 11d). The candidate passed all 61. Removing the guard for attempted self-advances failed the timeout-hold assertion alone. The normal successful invocation and replacement-holder controls passed all three runs. The Helsinki hand-run gate and candidate CI are pending.
+**Offline Windows evidence.** Python 3.13 ran the actual worker threads, invocation handling, lane queue and scratch queue file. It used local fixtures for Discord, the model, configuration and file locking. The candidate passed all 61 checks. The POSIX `0700` assertion was deferred to Linux.
+
+**Offline Linux evidence, 2026-11-28.** Helsinki's bridge Python 3.12.3 ran the exact blobs from `690bd8b4d` as an unprivileged account in a private `0700` scratch directory, with native Linux file locking. Discord and model calls were stubbed, and configuration used fixture values. The runner blocked network calls, child commands and file writes outside scratch and confirmed cleanup. The candidate passed **62/62** worker assertions, including `0700` on both invoke directories. Using the same test blob, the original bridge failed only the two own-hold assertions (11a and 11d). Removing the new guard for attempted self-advances failed only the timeout-hold assertion (11e). The successful invocation and replacement-holder controls passed all three runs. Candidate CI is a separate gate.
 
 **Single review gate.** Does the candidate release only the dropped task's own hold while preserving #1248 A4 for a self-advance that actually ran?
 
