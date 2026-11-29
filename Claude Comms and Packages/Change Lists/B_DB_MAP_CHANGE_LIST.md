@@ -506,3 +506,13 @@ After the run, all three governance timers were enabled and active; `dt-sql --st
 ## 12. Step-11 completion confirmation
 
 At 2026-11-24T09:47:48Z Coltrane **CONFIRMED** B-DB-MAP Step 11 at exact ref `77516b4a5b3b9ca8fb69445d34b25e50b54523b2`. He confirmed all eight scope objectives close, the manifest and real weekly receipt carry the reviewed R/structural identity, helper retirement remains separately placed at order 5a3, and the completion report correctly states the runner's retained network and writable-`.git` capability rather than claiming an absolute inability to mutate. The delivery card then moved to Complete with no blocker.
+
+## 13. DB Map drift maintenance — 2026-11-29
+
+Step 9 follow-up under §2 of the shared workflow contract and the database map operations runbook. The original Step 11 completion stands.
+
+- Alert `3b286502-a9ff-4f19-a19e-4cdcd5c075a9` fired at 06:43:43.558 UTC. At 07:09:58 UTC the exact ledger row was active, unacknowledged and unresolved. INFRA retains ownership.
+- The natural weekly service ran 06:38:58–06:39:28 UTC and exited successfully. Receipt `/var/lib/dt-db-map/receipts/20261129T063858431Z-drift.json` records successful generation and alert delivery, with result `drift`. Receipt SHA-256 `3b5269287092ed455190fea7a0e319c2e62e3c789405df2355e0bcc8af051105`.
+- Reviewed artifact ref `6d1b733291482abb538cc9caba049a482527d012`, source `13154e33eb6db72fdfd7100646e4a72b77a09152`, structural SHA-256 `b577920d50dd1f3c8d62bffd4ea1c5a653071c2669994b889de3e7e1f38053df`. Candidate source `10697d2d1f215973da723b35374f2a321e2870fe`, structural SHA-256 `230175365c4328c224d8a8c334c2b63e522bd334b66259e69bd8d1c0ebf94861`. The committed map tree at the candidate source matches the reviewed artifact tree. The generator and runner paths match across the two source refs.
+- The reviewed and candidate map populations respectively contain 697 and 707 relations, 11,511 and 11,706 columns, 1,567 and 1,613 constraints, 2,199 and 2,234 indexes, and 27 relations with row-level security enabled each. The receipt records totals and hashes. The runner cleaned up the candidate work directory, so the specific objects and cause remain unverified.
+- Leave the row active. At the next separately cleared staging window, use the approved one-statement catalog read to compare specific schema objects and repository usage changes with the reviewed map. Disposition those differences before requesting review of an artifact-only refresh. Resolve on the reviewed refresh or verified match. The next routine weekly run is projected for December 6 at 06:38:38 UTC.
