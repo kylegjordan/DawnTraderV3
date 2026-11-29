@@ -139,15 +139,19 @@ class LinuxControls(unittest.TestCase):
     def run_verb(self, verb):
         return operator.run([verb, GRANT["id"]])
 
-    def ack_after_grant(self, permission=None):
+    def ack_after_grant(self, permission=None, before_ack=None):
         path = self.state / "inbox/grant.json"
         deadline = time.monotonic() + 2
         while not path.exists() and time.monotonic() < deadline:
             time.sleep(0.005)
         if path.exists() and (permission is None or permission.wait(2)):
             issued = json.loads(path.read_text())
-            self.write(self.state / "output" / (GRANT["id"] + ".armed.json"),
-                       json.dumps({**issued, "generation": 7, "acceptedAt": self.clock}))
+            if before_ack:
+                before_ack()
+            ack = self.state / "output" / (GRANT["id"] + ".armed.json")
+            pending = ack.with_suffix(".tmp")
+            self.write(pending, json.dumps({**issued, "generation": 7, "acceptedAt": self.clock}))
+            pending.replace(ack)
 
     def arm_with_ack(self):
         worker = Thread(target=self.ack_after_grant)
@@ -208,6 +212,18 @@ class LinuxControls(unittest.TestCase):
                 self.run_verb("arm")
         self.clock = GRANT["startMs"]
         self.assertEqual(self.arm_with_ack()["acceptedAt"], self.clock)
+
+    def test_process_that_exits_after_grant_cannot_confirm_arm(self):
+        worker = Thread(target=self.ack_after_grant, kwargs={
+            "before_ack": (self.proc / "42/stat").unlink,
+        })
+        worker.start()
+        try:
+            with self.assertRaises(FileNotFoundError) as refused:
+                self.run_verb("arm")
+            self.assertEqual(Path(refused.exception.filename), self.proc / "42/stat")
+        finally:
+            worker.join()
 
     def test_consumed_uuid_cannot_be_reissued_after_cleanup(self):
         self.arm_with_ack()

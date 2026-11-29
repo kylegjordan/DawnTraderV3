@@ -97,6 +97,7 @@ type AdapterUnderTest = {
   normalToKrakenSymbol(symbol: string): string;
   mapKrakenPairToInternalSymbol(symbol: string): string;
   handleClose(code: number, reason: string): void;
+  on: KrakenWebSocketAdapter['on'];
   handleV2SystemMessage(message: SubscribeAck): void;
   auditWebSocketCoverage: KrakenWebSocketAdapter['auditWebSocketCoverage'];
   autoSubscribeMissingSymbols: KrakenWebSocketAdapter['autoSubscribeMissingSymbols'];
@@ -622,15 +623,28 @@ describe('#1222 OBJ-5 serving reconnect recorder', () => {
     async function run(mode: 'disabled' | 'successful' | 'failed') {
       const { recorder, grant, publish, exports } = servingFixture(mode === 'failed');
       const { adapter, old } = await connectedAdapter({ recorder: mode === 'disabled' ? undefined : recorder });
+      const prices: unknown[] = [];
+      adapter.on('priceTick', ({ symbol, price, bid, ask }) => prices.push({ symbol, price, bid, ask }));
       if (mode !== 'disabled') expect(recorder.arm(grant, old, 1, true)).toBeDefined();
       old.receiveClose(1012);
       const replacement = await openReplacement(adapter);
       replacement.acknowledge('ticker', RTB);
+      replacement.emit('message', Buffer.from(JSON.stringify({
+        channel: 'ticker', type: 'update', data: [{ symbol: RTB, bid: 149, ask: 151, last: 149.5 }],
+      })));
       await vi.advanceTimersByTimeAsync(1);
       expect(publish).toHaveBeenCalledTimes(mode === 'disabled' ? 0 : 1);
       expect(exports).toHaveLength(mode === 'successful' ? 1 : 0);
+      expect(prices).toEqual([{ symbol: RTB, price: 150, bid: 149, ask: 151 }]);
+      expect(await adapter.restoreIntent('audit')).toBe(0);
+      // Simulate a missing subscription outside the in-flight request grace.
+      adapter.subscribedSymbols.delete(RTB);
+      adapter.subscriptionAcks.delete(RTB);
+      adapter.subscriptionRequests.delete(RTB);
+      const retry = await adapter.restoreIntent('audit');
+      expect(retry).toBe(1);
       return {
-        sends: replacement.sent, generation: adapter.socketGeneration, connected: adapter.isConnected,
+        sends: replacement.sent, generation: adapter.socketGeneration, connected: adapter.isConnected, retry, prices,
         intent: [...adapter.subscriptionIntent].map(([key, values]) => [key, [...values]]),
         subscribed: [...adapter.subscribedSymbols], pending: [...adapter.pendingSubscriptions],
       };
@@ -726,6 +740,9 @@ describe('#1222 OBJ-5 serving reconnect recorder', () => {
     const socket = {};
     recorder.opened(socket, 1, Date.now());
     expect(recorder.arm({ ...grant, build: 'b'.repeat(40) }, socket, 1, true)).toBeUndefined();
+    expect(recorder.arm(grant, {}, 1, true)).toBeUndefined();
+    expect(recorder.arm(grant, socket, 2, true)).toBeUndefined();
+    expect(recorder.arm(grant, socket, 1, false)).toBeUndefined();
     expect(recorder.arm(grant, socket, 1, true)).toBeDefined();
     const symbols = new Set(Array.from({ length: OBJ5_LIMITS.symbols }, (_, index) => 'S' + index));
     const maps = { owners: new Map(), subscribed: symbols, pending: new Set<string>(), acks: new Map(), requests: new Map() };
