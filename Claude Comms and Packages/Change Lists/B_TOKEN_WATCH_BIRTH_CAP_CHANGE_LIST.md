@@ -270,3 +270,9 @@ Part A verdict: **PROCEED** (Discord `1573344383842132081`). His two record corr
 `REVIEWER: claim-only · name the objects that settle whether the recursive grant is sufficient and the other states consistent with them · HIT — later production writes collapse the ACL masks, so the immediate whole-tree check is not durable · re-derived y`
 
 `REVIEWER: claim-only · name the objects that settle whether the fixed snapshot is faithful and reviewer-immutable and the other states consistent with them · LIMIT — byte fidelity is not semantic completeness; retain the manifest SHA outside the snapshot and exercise the real Linux deploy boundary · re-derived y`
+
+## Post-close Birth Cap OFF and ON evidence — 2026-11-29
+
+The scheduled OFF request at 08:09:20.637759 UTC echoed inactive at 08:09:20.866300. The five preceding full minutes contained 65 births, setting the observed threshold to 4 per minute. Of 247 births between the scheduled OFF and ON requests, 238 arrived after 60 seconds and 230 after 120 seconds. All 17 full post-grace minutes crossed the threshold, with 5–21 births per minute. The first firing minute at 08:11 recorded 12 births.
+
+The 08:28:20.627380 UTC ON request echoed active at 08:28:21.345774. The controller showed ON and two births since the request at 08:28:36 UTC. Exact critical `da270863-1073-4b6c-90eb-e160204acfda` fired at 08:13:45.034 and remained active and unacknowledged at readback. This OFF interval withholds staging recovery clearance. Keep the prior alerts and the natural schedule. The next matched-cadence observation is projected for 10:09:20 UTC OFF and 10:28:20 UTC ON.

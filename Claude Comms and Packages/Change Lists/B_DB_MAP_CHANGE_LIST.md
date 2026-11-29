@@ -522,3 +522,25 @@ Step 9 follow-up under §2 of the shared workflow contract and the database map 
 Discord `1576502661761474692` asks OLD Codex to clear recovery and DB Size Relief conflicts and PM Codex to confirm sequencing for 07:49–07:53 UTC or name the earliest alternate. INFRA owns the final preflight and the one-statement read. At 07:38 UTC `dt-sql --status` reported unlocked, Token Watch follow-up was active, and alert `3b286502` was still active and unacknowledged. The exact catalog SQL is 9,610 bytes with SHA-256 `c8dffed60401f4e869149ffcf5716ff7c06569add6d4839973a341c956639969` at both baseline and candidate source refs.
 
 Return on explicit clearance and recheck the negotiated interval, protected observations, active staging work and the reader lock before starting. An elapsed or uncleared candidate returns to the clearance request for the next eligible slot. The routine weekly check remains December 6 at 06:38:38 UTC. Staging recovery and both Token Watch observation gates retain priority.
+
+### Code-only comparison at the weekly receipt ref
+
+A repository-only scan used TypeScript 5.6.3 with both exact source refs and the same reviewed catalog. The baseline reproduced the committed usage, unresolved and helper arrays byte for byte. The included source population changed from 2,386 to 2,394 files, with 44 added, 36 removed and 82 existing paths changed. Usage records changed from 3,589 to 3,550. Grouped by relation, operation, path, parser source and evidence class, the multiset gained 75 occurrences and lost 114. Unresolved records changed from 6,104 to 6,162 and helpers from 85 to 63. These results isolate the repository contribution; the staging read separately identifies the catalog-side changes.
+
+### Cleared staging catalog comparison — 2026-11-29 08:45 UTC
+
+PM reserved 08:45–08:50 UTC and OLD cleared the same window in Discord `1576510055543607379`. The Birth Cap, P10 and Helsinki work completed first. Fresh staging preflight found no deploy lock or competing protected read. The normal follow-up process still held its own periodic lock. Immediately before the query, the governed reader reported unlocked. The SQL and comparison modules matched the reviewed source refs and the comparator passed a same-set control and detected a same-count relation-type substitution.
+
+One `dt_reader` catalog statement returned a snapshot at 08:45:31.748235 UTC. The login journal gives exactly one catalog call at 08:45:31.422651 in 08:45:25–08:45:38. The in-memory CSV was 5,460,653 bytes with SHA-256 `bec91143c0acf42719595621bd36134acfb66cc6f3b35d1e1e250a359382b405`. Comparison finished at 08:45:33.809. Staging app PID 1778615 stayed up with the same start time and the deploy lock was absent at readback.
+
+| Catalog population | Reviewed | 08:45 snapshot | Added | Removed | Changed at the same identity |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Relations | 697 | 707 | 35 | 25 | 0 |
+| Columns | 11,511 | 11,706 | 695 | 500 | 0 |
+| Constraints | 1,567 | 1,613 | 96 | 50 | 0 |
+| Indexes | 2,199 | 2,234 | 125 | 90 | 0 |
+| Partition edges | 419 | 428 | 34 | 25 | 0 |
+
+The 34 added and 25 removed partition edges covered 10 parent tables. Five parents each gained five partitions and lost five, one parent gained five, and four parents each gained one. The other relation addition is `public.crypto_universe_refresh_runs`, defined by `drizzle/migrations/2026-11-22-b-universe-refresh-acts.sql`, which is present at serving R3 `8f97c294e`. Outside those affected public relations, `auth.custom_oauth_providers` gained two columns and `storage.s3_multipart_uploads_parts` gained one index. Their change provenance remains unverified. Both maps have 27 relations with row-level security enabled and 434 visible enum entries. The row totals reproduce the weekly receipt at a separate extraction time.
+
+Alert `3b286502` was still active and unacknowledged at 08:45:48. Keep the current baseline and route the evidenced differences for review of an artifact-only refresh through the normal workflow. The next natural weekly comparison remains December 6 at 06:38:38 UTC.
