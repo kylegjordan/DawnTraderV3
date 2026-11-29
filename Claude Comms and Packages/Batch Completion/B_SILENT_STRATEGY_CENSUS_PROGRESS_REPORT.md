@@ -297,8 +297,20 @@ The six bounded witnesses `342004755`, `342026512`, `342036118`, `342045027`, `3
 
 `REVIEWER: claim-only · what separates a completed study from a cleared feasibility gate? · HIT: resolve the live scoped rows and test both pattern/ATR stop branches before interpreting 2:1 · re-derived y at the row 59a close, KD-57, serving detector and staging settings snapshot`
 
+### 3b.9 — Step 11 closeout checkpoint (2026-11-30 Warsaw)
+
+**Registered close criterion (§3).** “O1's verdict is in AND acted on (stay on / switch off, by the criterion), AND O3 has either run its candidates or been re-homed with a reason.”
+
+**O1 complete.** The first 20 filled closes from paper xStock Strong Bull Trend positions opened after the increment-A fence averaged −0.561800%, with four winners. This is the registered FAIL at `fd3d9c9fc` (§3a.5). Kyle applied KD-76 and kept Strong Bull Trend enabled. The separate KD-73 Strong Bull Trend research has its own empirical comparison and transferability review under sprint rows 129 and 131.
+
+**O3 partially complete.** Reverse Impulse (§3b.2, `c3a3c9a31`), Volatility Edge (§3b.5, `879108a57`) and Support Bounce (§3b.7, `abbed1501`) each reached their registered UNDERPOWERED outcome and remain disabled. Their recorded coverage and independent-review limits still apply. Adaptive Flow remains disabled in HOLD under §3b.8. The Nov 26 settings snapshot and stop-branch controls bound the gross ratio under the observed settings. They leave the KD-57 feasibility verdict open.
+
+**Remaining close gate.** CC-B owns Adaptive Flow's feasibility under row 52. Row 59a's accepted completion (`97c396aaf`) assigns the floor calibration and fill-time refusal decision to `#372`, sprint row 131. Adaptive Flow's O3 decision still requires its own stops, reach, reward-to-risk and trading-cost evidence. Keep row 52 open until a reviewed KD-57 feasibility disposition is recorded or an authorized plan entry explicitly takes that full obligation with an owner and close/failure conditions. Apply KD-57's insufficient-evidence outcome if a registered read cannot support a stronger grade. Step 11 conversion and final Coltrane confirmation follow that gate.
+
+`REVIEWER: claim-only · does row 59a's handoff place Adaptive Flow's full O3 obligation? · HIT: row 131 takes the floor and fill-time refusal question only · re-derived y at 97c396aaf and f1d7c2f68 (sprint rows 52, 59a and 131, #372 and KD-57)`
+
 ## 4. Unproven, stated as unproven
-- Whether strong_bull_trend fires on xStock at all inside 21 days (it was feasible only after the 09-20 seed; first-week opens not yet read).
+- Adaptive Flow's xStock feasibility under KD-57 remains ungraded (§3b.8–§3b.9).
 - D.1 cannot rank strategies (`#596`); the table says "losing at this n", not "worse than".
 
 ## 5. Governance files changed so far
