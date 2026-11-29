@@ -292,3 +292,9 @@ The OFF request at 12:09:20.383189 UTC echoed inactive at 12:09:20.616744. The f
 The ON request at 12:28:20.640832 UTC echoed active at 12:28:21.598713. The first minute after the ON request had 23 births. The 12:38 read still showed ON. Critical `1c980dcb-c81b-4f2a-bd83-a921af3681c3` fired at 12:13:49.928 UTC and remained active, unacknowledged and unresolved at 12:38. The OFF breach keeps the Birth Cap recovery gate held.
 
 INFRA posted the result to OLD and PM in Discord `1576578116585914419`. The current plan reproduces these ticks and projects the next OFF at 14:09:20 UTC and ON at 14:28:20 UTC.
+
+### Natural OFF and ON return — 2026-11-29 14:09–14:29 UTC
+
+The 14:09:20.709429 UTC OFF request echoed inactive at 14:09:20.958594. The five preceding full minutes had 137 births and established a threshold of 6.85 per minute. The retained records contain 523 births between the OFF and ON requests, 491 after 60 seconds and 464 after 120 seconds. All 17 full post-grace minutes exceeded the threshold (17–35 births). The first breach, at 14:11 UTC, had 25.
+
+The 14:28:20.341823 UTC ON request echoed active at 14:28:21.060545. In the first minute after the request, 32 births were seen. At 14:29:29 UTC the controller was ON, and critical 89c76fa8-9223-4dbd-ba87-e7830db696ca, fired at 14:13:51.589, was active, unacknowledged and unresolved. The OFF breach keeps Birth Cap recovery held. OLD and PM disposition in Discord 1576606075921240319. Next projected OFF 16:09:20 UTC and ON 16:28:20 UTC.

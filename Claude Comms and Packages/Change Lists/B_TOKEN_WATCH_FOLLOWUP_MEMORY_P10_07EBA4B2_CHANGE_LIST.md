@@ -143,3 +143,11 @@ The scheduled 13:12 summary started at 13:12:00.399 UTC. It skipped the build at
 At 13:12:10.180 UTC the same live process still held the lock. The heartbeat was 13:10:53.727 UTC and the derived observation window file was absent. Exact rows `88fc097f`, `6f9fa1d3` and `c5f5b562` remained due and were still due after the separate Database Map read. P10 recovery remains held. INFRA posted the disposition to OLD and PM in Discord `1576590064987799723`.
 
 Return on natural safe lock release or after the scheduled 14:12 UTC summary. The independent Birth Cap returns remain 14:09:20 and 14:28:20 UTC.
+
+## P10 14:12 summary and live lock read — 2026-11-29 UTC
+
+At 14:12:00.449123 the scheduled summary skipped under live successor follow-up PID 2926920. The published stamp was 14:11:27.838819, 32.61 seconds old. Prior PID 2877332 completed at 14:11:39.732010 with 9,334 of 12,629 due entries observed, 3,313 shed and 967 unclassified-at-90-day entries, with zero checkpoint or stage errors. The success exit does not establish complete follow-up coverage.
+
+At 14:12:15.579823 PID 2926920 still held the live lock, heartbeat 14:11:39.959502. The derived observation window file remained absent. The seven-day read and recovery remain held. OLD and PM received the disposition in Discord 1576601829867786404. Return on natural safe release or at the 15:12 UTC summary. The natural Birth Cap checks remain independent.
+
+The 14:28:59.303683 read confirmed the same live holder, with 14:26:40.343203 heartbeat and derived file still absent. Exact reminders 88fc097f and c5f5b562 were still active, unacknowledged and unresolved at 14:29:29. Updated OLD/PM in 1576606075921240319.
