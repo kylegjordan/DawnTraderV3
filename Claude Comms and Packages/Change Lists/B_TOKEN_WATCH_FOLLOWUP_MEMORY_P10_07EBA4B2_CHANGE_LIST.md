@@ -135,3 +135,11 @@ The 12:12 summary service ran and skipped the build at 12:12:00.197 UTC under fo
 At 12:38:01.570 UTC the successor PID 2877332 held the live lock with heartbeat 12:37:51.902. The derived observation window file was absent. Exact rows `88fc097f`, `6f9fa1d3` and `c5f5b562` remained active, unacknowledged and unresolved. The last verified stale-register ruling remains recorded above.
 
 P10 owner clearance remains held. INFRA posted to OLD and PM in Discord `1576578116585914419`. Return on natural safe lock release or after the 13:12 UTC summary. Birth Cap returns separately at 14:09:20 and 14:28:20 UTC.
+
+## P10 13:12 summary and live lock read — 2026-11-29 UTC
+
+The scheduled 13:12 summary started at 13:12:00.399 UTC. It skipped the build at 13:12:00.454 under follow-up PID 2877332 and exited successfully. The published summary was 37 min 19.872 s old.
+
+At 13:12:10.180 UTC the same live process still held the lock. The heartbeat was 13:10:53.727 UTC and the derived observation window file was absent. Exact rows `88fc097f`, `6f9fa1d3` and `c5f5b562` remained due and were still due after the separate Database Map read. P10 recovery remains held. INFRA posted the disposition to OLD and PM in Discord `1576590064987799723`.
+
+Return on natural safe lock release or after the scheduled 14:12 UTC summary. The independent Birth Cap returns remain 14:09:20 and 14:28:20 UTC.
