@@ -35,6 +35,7 @@
 | ⏳ **`B-LANGSTON-CONTEXT`** increment 2 (rows 2.8b / pre-audit §20-§21) | **chunk 1: Step 7** (Step 6 approved 16:53Z) · **chunk 2 part 1** (P-6a.1, P-6a.2) at Step 3, pushed `624cd1733` | tonight's SCHEDULED runs (04:10Z index, 05:40/05:51Z size watches, 06:00Z privacy) — Langston's condition 3 | then chunk 2's writer (P-6b), P-2, Langston's retrofit, P-1b |
 | ⏳ **`B-WAKE-LEAD-NAME`** (row 4.51, `#1040`) | **Step 10** — Step 8 confirmed; FINDING-A approved; the FINDING-D hunk is with Langston | Langston's okay on `0df01c687` | then install the folded filter and write the completion report |
 | ⏸ **`B-TOKEN-WATCH`** | **Step 7**, paused | me — Langston round 11 is owed; the Helius feed is not yet pointed at the endpoint | ⛔ the Alchemy switch is NOT cleared (pre-registration amendment 15) |
+| ▶ **`R-KRAKEN-OPENING-RANGE`** (KD-130, KD-132, KD-133, KD-134, plan Infra order 19a) | **Step 2 — research audit and plan**. Workstation capture disabled. | exact Hetzner host, approved recent/warm source reads and combined Kraken headroom/continuity | Keep exact spot, perp and proxy identities separate. Begin with existing database rows and warm archive. Record the first verified server session, any missed dates and the end of the full forward month. Page follows publication review. |
 | ✅ ~~`#974` `B-RULES-1E-LANGSTON-SLIM`~~ | folded 2026-10-20 | — | unparked into `B-LANGSTON-CLAUDEMD-RESIDUAL` (above) |
 | ⏸ **`#670`** crew-status cold hand-off | open | me | warm tier grows unbounded; a policy item, not a capacity one |
 | ⏸ **`B-CREW-STATUS-2`** remainder | parked | **Kyle** (parked 2026-08-26) | ⛔ the costly unbuilt piece: persist derived facts at observation time |
@@ -56,6 +57,7 @@
 | 12 | Fix duplicated plan ids | a chore, not mechanics (Langston): no two plan items share a number |
 | ~~18~~ | ~~B-UNIVERSE-REFRESH-ACTS~~ | moved to OLD Claude (Kyle KD-26, 2026-11-04) |
 | ~~19~~ | ~~B-SYMBOL-CLASS-IDENTITY~~ | moved to OLD Claude (Kyle KD-26, 2026-11-04), after row 18; closes with KD-25 |
+| 19a (Infra pre-sprint) | R-KRAKEN-OPENING-RANGE | Unattended Hetzner collection, archive reads, backtest and daily summaries, then the read-only study page. Existing independent slot and protected work under KD-134. |
 | 20 | B-RTB-SIGNAL-IDENTITY | after B-SYMBOL-CLASS-IDENTITY |
 | 21 | B-VTS-CLASS-LABEL-INTEGRITY | after B-SYMBOL-CLASS-IDENTITY: correct the mislabelled VTS rows |
 | 22 | B-CLOSED-TRADES-CLASS-BACKFILL | after B-SYMBOL-CLASS-IDENTITY |
