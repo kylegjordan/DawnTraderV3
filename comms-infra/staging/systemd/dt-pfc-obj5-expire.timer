@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Price Feed Coverage OBJ-5 evidence retention hourly
+
+[Timer]
+OnCalendar=*-*-* *:00:00 UTC
+AccuracySec=1s
+Persistent=true
+
+[Install]
+WantedBy=timers.target
