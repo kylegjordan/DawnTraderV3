@@ -130,3 +130,48 @@ Bounds for first implementation candidate: 40 registry instruments including 23 
 ### Next gate
 
 Review this exact design contract with Coltrane. Independent bounded historical checks and local evidence generation can continue while the app is held. Keep the Nov 30 14:28 UTC capture and 16:03 UTC or later first-session publication proof. Preserve the timed Token Watch, guard, backup, disk, Database Map and NEW reconnect commitments.
+
+## KD-133 amendment — history coverage, collector host and index comparisons
+
+Kyle's instruction relayed by PM on Nov 29 at the KD-130 Step 1 boundary. Applies to the existing KD-130/KD-132 study and its current independent slot. The initial publication review remains pinned at `b6ead333eaeb448168e84b8b26fd9d0485be4243`, CI `46273930320`, Discord `1576614277899624549`. This amendment adds evidence and requirements for a subsequent exact review.
+
+### Historical coverage — measured Nov 29
+
+Each core Kraken xStock perpetual had 127 of 127 complete 90-minute windows on scheduled U.S. openings from May 29 through Nov 27, including the November daylight-saving change and shortened Nov 27 session. All 762 raw payload hashes were reconciled. The earlier May 29–Oct 30 rows remain descriptive, the Nov 2–20 discovery and Nov 23–27 holdout retain their original dates and counts. The nine-session pilot remains a separate control. One-minute candles establish price movement. Executable historical quote/depth and net outcomes still require their own evidence.
+
+| Kraken trade candles | Earliest–latest usable U.S. date | Opens | Breakout | No breakout | Gap |
+|---|---|---:|---:|---:|---:|
+| `PF_SPYXUSD` | 2026-05-29–2026-11-27 | 127 | 108 | 19 | 0 |
+| `PF_QQQXUSD` | 2026-05-29–2026-11-27 | 127 | 116 | 11 | 0 |
+| `PF_NVDAXUSD` | 2026-05-29–2026-11-27 | 127 | 106 | 21 | 0 |
+| `PF_AAPLXUSD` | 2026-05-29–2026-11-27 | 127 | 85 | 42 | 0 |
+| `PF_TSLAXUSD` | 2026-05-29–2026-11-27 | 127 | 104 | 23 | 0 |
+| `PF_GOOGLXUSD` | 2026-05-29–2026-11-27 | 127 | 92 | 35 | 0 |
+
+Price-only breakout continuation averaged +3.42 bp across 512 of the 648 earlier product-opens with a breakout, +5.92 bp across 77 of 90 original discovery product-opens and −0.86 bp across 22 of 24 holdout product-opens. The evidence hash is `61dcc745abc5c46a79bc4024d0f6d98ea06693eef63705c05ac07d1b913cc8a8` for `deeper-core-xstock-summary-2026-11-29.json`. Earned earliest means first *verified* usable day in the registered requested span. It is not a listing date or archive floor. The earlier six-date crypto candle controls remain a different cohort.
+
+Public tokenized spot: May 29 and Aug 31 were checked for six core xStocks. Ten of 12 windows were bracketed but had missing opening minutes. SPYx and QQQx Aug 31 were unbracketed and remain unknown. NVDAx, AAPLx, TSLAx and GOOGLx had identified May 29 opening prints without qualifying candle replay. The dated Kraken Q2 and Q3 ZIP indexes had 1,401 and 1,438 members respectively and contained the exact BTC, ETH and SOL spot positive controls. Neither index contained an exact CSV name for the eight tested xStock spot products. No bulk archive download. Receipts `b42698bc8c2098611cc88bc71019952178acc31b21a38850f9915957e0a6a286` and `99b1d8f2a1726046f08993200dbd5ceef55f3090353edcc24bf389262afe68f1`. A perp analytics positive control supplied 15 reported trades in nine active minutes of the 15-minute SPYx perpetual opening on Nov 27. Counts by minute cannot locate prices or sizes at the range boundaries.
+
+The B74 baseline already read Nov 23, 24, 25 and 27 and demonstrated sampled top quotes for that period. Keep this series source-qualified, with executable depth dates unverified. Next archive checkpoint is an exact hot-table/active warm-cold manifest inventory, classified by instrument, origin, interval, archive kind and earliest/latest partition before payload reads. The manifest records candidate object coverage. A bounded proof of required opening times, observed source stamps, gaps and both book sides is required to earn a usable candle or quote date. Use existing approvals and a cleared read slot. A cold payload read additionally requires a verified size, remaining free allowance and a matching object digest under KD-32. Use exact source rows in preference to new backfill when their timestamps and instrument identity qualify. No app open-time archive sweep.
+
+### Index candidate eligibility
+
+Nov 29 15:03 UTC exact official registries had 356 tokenized spot pairs and 205 derivatives instruments, with SPYx/QQQx present on both as controls. The three named spot IDs were present and `post_only`. IWMx had six displayed bid levels and zero asks, VTIx zero bids and four asks, and FEZx zero sides in the single Sunday snapshot. None had bilateral spread evidence. Nov 27 09:30–09:45 New York print lookbacks were unbracketed for all three, and no identified prints were observed in those three responses inside the opening window. IWMx and FEZx returned empty payloads, while VTIx returned eight observations outside the interval. An unbracketed read leaves opening activity unknown. None of the three matching perpetual IDs or the DIAx spot/perp exact IDs were present in the same registries. This is a point-in-time exact-ID result. Keep Dow a reference candidate with its own admissible source and GLDx outside this addition.
+
+IWMx is the small-cap Russell 2000 comparison. VTIx is the broad U.S. comparison. FEZx is Euro STOXX 50 exposure through a USD-denominated, NYSE Arca-listed fund. Keep its U.S. ETF open clock distinct from the underlying European constituent session, European calendar, currency exposure and any licensed benchmark timestamps. Keep it separate from the U.S. equity cohort. Candidate gate: at a cleared natural regular session, verify live venue status, identified prints, uncrossed fresh two-sided spread and entry/exit depth for the registered sizes. No routine additions to the frozen Nov 30–Dec 29 capture ahead of this evidence and exact review. Registry and first bounded probe receipt `233b6f80b8d53e83f4ace71a5087a99c3429d86df8b197df96b4de2f299d1812`.
+
+- [Kraken spot registry](https://docs.kraken.com/api-reference/market-data/get-tradable-asset-pairs)
+- [Kraken quarterly trade archives](https://support.kraken.com/articles/360047543791-downloadable-historical-market-data-time-and-sales-)
+- [FEZ fund and listing](https://www.ssga.com/us/en/individual/etfs/state-street-spdr-euro-stoxx-50-etf-fez)
+- [STOXX dissemination](https://www.stoxx.com/res-dissemination)
+
+### Unattended Hetzner collector — separate cutover gate
+
+At about 15:03 UTC the existing Helsinki and staging hosts each had two CPUs and about 3.8 GiB total RAM. HTTPS external address checks confirmed distinct IPv4 and IPv6 egress across those two hosts. Helsinki had only 533,200,896 bytes available to an unprivileged process on the filesystem used by the reviewer and mirrors. Staging had about 44,609 MiB available, but hosts the app, archive and market feeds. Recommend a separate Hetzner collector instance with dedicated egress and local limits after Coltrane and the owner confirm the actual eligible host and capacity. No host is designated for cutover yet. Validate any proposal with existing hosts or approved capacity before provisioning or moving data.
+
+Baseline/rehearsal gates: use the next separately cleared natural U.S. open for a read-only baseline, covering 09:25–10:05 New York plus a comparable no-research window. Count observed requests and reconnects per real egress family, venue, endpoint class and pair where relevant. Record source and unobserved traffic explicitly. Use existing log/metric evidence for app freshness and reconnects. Spot Trades/OHLC limits apply by IP and pair, with other public REST by IP alone. Futures public endpoints are outside the private derivatives REST counter. Both need observed transport headroom. Collect expected and measured per-second/per-minute peaks, response and throttle codes, retry/backoff and reconnect counts, CPU/memory/disk and healthy feed continuity. Distinguish owned requests from aggregate egress evidence. At a separately approved short, controlled rehearsal, compare prior, added and combined peaks alongside app feed freshness and transport health. If evidence is missing or the first sign of venue throttle, unexpected reconnect, losing feed freshness, or running over the host budget appears, stop or shed research first and keep the receiver on its prior valid artifact. Backfills run away from the open. Do not run a second writer or overlapping venue-side capture.
+
+Cutover requires one sealed proof each for exact collector identity, observed egress, rehearsal, fenced single-writer publication and rollback. Keep per-session lease/lock, immutable source/byte/count and end/freshness checks, and signed-off no-order and no-app mutation proof. Rollback leaves local fallback armed and transfers the next session's ownership only after the server writer is proven inactive. Freeze the main scheduled Nov 30 sample. It still launches on the workstation at 14:28 UTC with the independent first completed evidence read after 16:03 UTC. Server test and regular-hours candidate watch remain separate owner/reviewer windows, and the Dec 30 study readout remains scheduled. Continue P10, Birth Cap, Guard, backup, Disk Headroom, Database Map and NEW reconnect returns on their own clocks.
+
+- [Kraken spot public limits](https://support.kraken.com/articles/206548367-what-are-the-api-rate-limits-)
+- [Kraken derivatives request limits](https://support.kraken.com/articles/360022635612-request-limits-rest-api-derivatives)
