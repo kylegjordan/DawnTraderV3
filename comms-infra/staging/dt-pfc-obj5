@@ -1,0 +1,553 @@
+#!/usr/bin/env python3
+"""Root-local operator for one approved Price Feed Coverage reconnect observation."""
+
+from collections import Counter
+from contextlib import contextmanager
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import pwd
+import re
+import stat
+import sys
+import tempfile
+import time
+
+
+STATE = Path("/var/lib/dt-pfc-obj5")
+DEPLOY_HOME = Path("/home/deploy")
+PROC = Path("/proc")
+BOOT_FIELDS = {"build", "hostBoot", "pid", "startTicks"}
+GRANT_FIELDS = BOOT_FIELDS | {"id", "startMs", "endMs"}
+UUID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+REF = re.compile(r"[0-9a-f]{40}")
+ROOT_TEMP = re.compile(r"\.obj5-[a-z0-9_]{8}")
+SPOOL_TEMP = re.compile(rf"({UUID.pattern})\.(?:jsonl|armed\.json)\.{UUID.pattern}\.tmp")
+MAX_BYTES = 1_048_576
+MAX_ROWS = 2_048
+TERMINAL_BYTES = 4_096
+RETENTION_MS = 14 * 24 * 60 * 60 * 1_000
+ACK_MS = 5_000
+SPOOL_FILES = ((".jsonl", MAX_BYTES), (".armed.json", 2048))
+
+
+class Refused(Exception):
+    pass
+
+
+class AckUnavailable(Refused):
+    pass
+
+
+def require(condition, reason):
+    if not condition:
+        raise Refused(reason)
+
+
+def now_ms():
+    return time.time_ns() // 1_000_000
+
+
+def directory(path, uid, mode, gid=None):
+    state = path.lstat()
+    require(
+        stat.S_ISDIR(state.st_mode) and state.st_uid == uid and
+        stat.S_IMODE(state.st_mode) == mode and (gid is None or state.st_gid == gid),
+        f"untrusted {path.name} directory",
+    )
+
+
+def bounded_file(path, uid, mode, maximum, gid=None, pending_ack=False, links=(1,)):
+    modes = mode if isinstance(mode, tuple) else (mode,)
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    with os.fdopen(os.open(path, flags), "rb") as source:
+        before = os.fstat(source.fileno())
+        require(
+            stat.S_ISREG(before.st_mode) and before.st_uid == uid and
+            stat.S_IMODE(before.st_mode) in modes and (gid is None or before.st_gid == gid) and
+            0 < before.st_size <= maximum,
+            f"untrusted {path.name} file",
+        )
+        if pending_ack and before.st_nlink == 2:
+            raise AckUnavailable("recorder is completing acknowledgment publication")
+        require(before.st_nlink in links, f"untrusted {path.name} link count")
+        data = source.read(maximum + 1)
+        after = os.fstat(source.fileno())
+        require(
+            len(data) == before.st_size == after.st_size and before.st_mtime_ns == after.st_mtime_ns
+            and before.st_ctime_ns == after.st_ctime_ns,
+            f"{path.name} changed during read",
+        )
+    return data, before.st_mtime_ns // 1_000_000
+
+
+def publish(path, data, mode, gid=None):
+    fd, filename = tempfile.mkstemp(prefix=".obj5-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as target:
+            if gid is not None:
+                os.fchown(target.fileno(), 0, gid)
+            os.fchmod(target.fileno(), mode)
+            target.write(data)
+            target.flush()
+            os.fsync(target.fileno())
+        os.link(filename, path)
+    finally:
+        os.unlink(filename)
+    sync_directory(path.parent)
+
+
+def sync_directory(path):
+    parent = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(parent)
+    finally:
+        os.close(parent)
+
+
+def json_object(raw):
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            require(key not in result, "duplicate JSON key")
+            result[key] = value
+        return result
+
+    result = json.loads(raw.decode("utf-8"), object_pairs_hook=unique)
+    require(isinstance(result, dict), "record must be an object")
+    return result
+
+
+def valid_boot(boot):
+    return (
+        isinstance(boot.get("build"), str) and REF.fullmatch(boot["build"]) and
+        isinstance(boot.get("hostBoot"), str) and UUID.fullmatch(boot["hostBoot"]) and
+        type(boot.get("pid")) is int and 1 <= boot["pid"] <= 2_147_483_647 and
+        isinstance(boot.get("startTicks"), str) and re.fullmatch(r"[0-9]{1,24}", boot["startTicks"])
+    )
+
+
+def validate_grant(grant, observation, issued=False):
+    fields = GRANT_FIELDS | {"acceptUntilMs"} if issued else GRANT_FIELDS
+    require(isinstance(grant, dict) and set(grant) == fields and valid_boot(grant) and grant["id"] == observation and
+            type(grant["startMs"]) is int and type(grant["endMs"]) is int and
+            0 < grant["startMs"] < grant["endMs"] <= 9_007_199_254_740_991,
+            "invalid slot approval")
+    if issued:
+        require(type(grant["acceptUntilMs"]) is int and grant["startMs"] <= grant["acceptUntilMs"] <= grant["endMs"],
+                "invalid acknowledgment window")
+    return grant
+
+
+def boot_at_process(grant, deploy_uid):
+    boot = json_object(bounded_file(STATE / "output/boot.json", deploy_uid, 0o600, 2048)[0])
+    require(boot == {field: grant[field] for field in BOOT_FIELDS}, "recorder boot or loaded build mismatch")
+    # Staging uses one PM2 fork instance, so multiple dawntrader PID files are ambiguous.
+    pid = grant["pid"]
+    pm2_pids = DEPLOY_HOME / ".pm2/pids"
+    paths = []
+    for path in pm2_pids.iterdir():
+        if re.fullmatch(r"dawntrader-[0-9]+\.pid", path.name):
+            paths.append(path)
+            require(len(paths) == 1, "multiple dawntrader PM2 PID files")
+    require(len(paths) == 1 and
+            bounded_file(paths[0], deploy_uid, (0o600, 0o640, 0o644), 32)[0].strip() == str(pid).encode(),
+            "PM2 PID mismatch")
+    proc = PROC / str(pid)
+    fields = (proc / "stat").read_text().rsplit(") ", 1)[1].split()
+    require(len(fields) > 19 and fields[0] not in {"Z", "X"} and fields[19] == grant["startTicks"] and
+            proc.stat().st_uid == deploy_uid and (proc / "cwd").resolve(strict=True) == DEPLOY_HOME / "dawntrader" and
+            (PROC / "sys/kernel/random/boot_id").read_text().strip() == grant["hostBoot"], "stale host or process boot")
+    raw = bounded_file(DEPLOY_HOME / "dawntrader-deploy.record", deploy_uid, (0o600, 0o640, 0o644), 8192)[0]
+    record = raw.decode("utf-8").splitlines()
+    require([line[4:] for line in record if line.startswith("sha=")] == [grant["build"]],
+            "deployment record build mismatch")
+
+
+@contextmanager
+def locked(owner=0):
+    flags = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK
+    with os.fdopen(os.open(STATE / "operator.lock", flags, 0o600), "wb") as handle:
+        lock_state = os.fstat(handle.fileno())
+        require(stat.S_ISREG(lock_state.st_mode) and lock_state.st_uid == owner and
+                stat.S_IMODE(lock_state.st_mode) == 0o600, "untrusted operator lock")
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
+def verify_export(raw, grant, ack=None):
+    lines = raw.splitlines(keepends=True)
+    require(2 <= len(lines) <= MAX_ROWS and raw.endswith(b"\n") and len(raw) <= MAX_BYTES and
+            len(lines[-1]) <= TERMINAL_BYTES, "invalid export bounds")
+    records = [json_object(line) for line in lines]
+    for expected, record in enumerate(records, 1):
+        require(type(record.get("seq")) is int and record["seq"] == expected and
+                isinstance(record.get("kind"), str), "incomplete or duplicate sequence")
+    terminal = records[-1]
+    counts = dict(Counter(record["kind"] for record in records))
+    payload = raw[:-len(lines[-1])]
+    arm_receipt = records[0]
+    issued = validate_grant(arm_receipt.get("grant"), grant["id"], issued=True)
+    require({field: issued[field] for field in GRANT_FIELDS} == grant and arm_receipt["kind"] == "arm" and
+            type(arm_receipt.get("at")) is int and issued["startMs"] <= arm_receipt["at"] <= issued["acceptUntilMs"] and
+            type(arm_receipt.get("generation")) is int and arm_receipt["generation"] > 0 and counts.get("arm") == 1 and
+            terminal["kind"] == "terminal" and counts.get("terminal") == 1 and
+            terminal.get("outcome") in ("complete", "incomplete", "unexercised") and
+            type(terminal.get("start")) is int and terminal["start"] == 1 and
+            type(terminal.get("end")) is int and terminal["end"] == len(records) and
+            isinstance(terminal.get("counts"), dict) and all(type(count) is int for count in terminal["counts"].values()) and
+            terminal["counts"] == counts and
+            terminal.get("payloadBytes") == len(payload) and
+            terminal.get("payloadSha256") == hashlib.sha256(payload).hexdigest(), "export terminal or digest mismatch")
+    if terminal["outcome"] == "complete":
+        require(all(counts.get(kind) == 1 for kind in
+                    ("old_state", "replacement_open", "restore_selected", "restore_terminal")),
+                "complete export lacks a required boundary")
+    if ack:
+        require(ack == {**issued, "acceptedAt": arm_receipt["at"], "generation": arm_receipt["generation"]},
+                "export arm differs from acknowledgment")
+    return {
+        "id": grant["id"], "outcome": terminal["outcome"], "reason": terminal.get("reason"),
+        "start": 1, "end": len(records), "counts": counts, "bytes": len(raw),
+        "sha256": hashlib.sha256(raw).hexdigest(),
+    }
+
+
+def prior_grant(deploy_gid):
+    try:
+        raw = bounded_file(STATE / "inbox/grant.json", 0, 0o640, 2048, deploy_gid)[0]
+    except FileNotFoundError:
+        return None
+    grant = json_object(raw)
+    observation = grant.get("id")
+    require(isinstance(observation, str) and UUID.fullmatch(observation), "invalid previous grant ID")
+    digest_marker(observation, "issued", raw)
+    return validate_grant(grant, observation, issued=True)
+
+
+def digest_marker(observation, suffix, raw):
+    digest = hashlib.sha256(raw).hexdigest()
+    marker = STATE / "approvals" / (observation + "." + suffix)
+    require(bounded_file(marker, 0, 0o600, 64)[0] == digest.encode(), f"{suffix} digest mismatch")
+    return digest
+
+
+def seal_receipt(path, raw, sealed_at):
+    require(sealed_at <= now_ms(), "sealed evidence timestamp is in the future")
+    return {
+        "id": path.stem, "sha256": digest_marker(path.stem, "sealed", raw),
+        "expiresAtMs": sealed_at + RETENTION_MS,
+    }
+
+
+def read_custody_record(observation, suffix, links=(1,)):
+    path = STATE / "approvals" / (observation + suffix)
+    try:
+        return json_object(bounded_file(path, 0, 0o600, 2048, links=links)[0])
+    except FileNotFoundError:
+        return None
+
+
+def write_custody_record(observation, suffix, record):
+    path = STATE / "approvals" / (observation + suffix)
+    publish(path, json.dumps(record, sort_keys=True).encode(), 0o600)
+
+
+def recover_publication(path):
+    identity = path.lstat()
+    if identity.st_nlink != 2:
+        return None
+    aliases = [entry for entry in path.parent.iterdir()
+               if ROOT_TEMP.fullmatch(entry.name) and os.path.samestat(identity, entry.lstat())]
+    require(len(aliases) == 1, f"{path.name} has no verified temporary link")
+    aliases[0].unlink()
+    return aliases[0].name
+
+
+def expire_seal(now):
+    directory_entries = list((STATE / "sealed").iterdir())
+    sealed_paths = [path for path in directory_entries if path.suffix == ".jsonl" and UUID.fullmatch(path.stem)]
+    require(len(sealed_paths) <= 1, "multiple sealed evidence files")
+    if not sealed_paths:
+        return None
+    path = sealed_paths[0]
+    seal = seal_receipt(path, *bounded_file(path, 0, 0o400, MAX_BYTES, links=(1, 2)))
+    recovered = recover_publication(path)
+    if recovered:
+        seal["recoveredTemporary"] = recovered
+    seal["status"] = "retained"
+    if now >= seal["expiresAtMs"]:
+        disposition = {key: seal[key] for key in ("id", "sha256", "expiresAtMs")}
+        suffix = ".seal-expiry.json"
+        previous = read_custody_record(path.stem, suffix, links=(1, 2))
+        if previous is None:
+            write_custody_record(path.stem, suffix, disposition)
+        else:
+            require(previous == disposition, "seal expiry record mismatch")
+            recover_publication(STATE / "approvals" / (path.stem + suffix))
+            sync_directory(STATE / "approvals")
+        path.unlink()
+        sync_directory(path.parent)
+        seal["status"] = "expired"
+    return seal
+
+
+def retirement_record(issued, links=(1,)):
+    previous = read_custody_record(issued["id"], ".retired.json", links)
+    if previous is not None:
+        require(previous.get("id") == issued["id"] and previous.get("slotEndMs") == issued["endMs"] and
+                previous.get("owner") == "NEW" and type(previous.get("acknowledged")) is bool and
+                previous.get("outcome") in ("sealed", "incomplete", "unconfirmed"), "retirement record mismatch")
+    return previous
+
+
+def record_retirement(issued, files, deploy_uid):
+    name = issued["id"]
+    previous = retirement_record(issued, links=(1, 2))
+    if previous is not None:
+        recover_publication(STATE / "approvals" / (name + ".retired.json"))
+        sync_directory(STATE / "approvals")
+        return previous
+    ack = STATE / "output" / (name + ".armed.json")
+    sealed = read_custody_record(name, ".seal-expiry.json")
+    if sealed is not None:
+        marker = STATE / "approvals" / (name + ".sealed")
+        require(sealed.get("id") == name and type(sealed.get("expiresAtMs")) is int and
+                sealed["expiresAtMs"] <= now_ms() and isinstance(sealed.get("sha256"), str) and
+                bounded_file(marker, 0, 0o600, 64)[0] == sealed["sha256"].encode(), "seal expiry record mismatch")
+    acknowledged = ack in files
+    if acknowledged:
+        read_ack_record(issued, deploy_uid)
+    result = {"id": name, "slotEndMs": issued["endMs"], "owner": "NEW",
+              "outcome": "sealed" if sealed else "incomplete" if acknowledged or files else "unconfirmed",
+              "acknowledged": acknowledged}
+    write_custody_record(name, ".retired.json", result)
+    return result
+
+
+def incomplete_clearance(disposition):
+    clearance = read_custody_record(disposition["id"], ".rearm-clearance.json")
+    if clearance is None:
+        return False
+    path = STATE / "approvals" / (disposition["id"] + ".retired.json")
+    raw = bounded_file(path, 0, 0o600, 2048)[0]
+    require(json_object(raw) == disposition, "retirement record changed")
+    record_ref = clearance.get("evidenceRef")
+    require(isinstance(record_ref, str) and REF.fullmatch(record_ref) and
+            clearance == {"id": disposition["id"], "evidenceRef": record_ref,
+                          "retirementSha256": hashlib.sha256(raw).hexdigest(),
+                          "infraDecision": "custody-cleared", "newDecision": "incomplete-recorded"},
+            "incomplete retirement clearance mismatch")
+    return True
+
+
+def expire_spool(issued, now, seal, deploy_uid):
+    if not issued or (seal and issued["id"] == seal["id"] and seal["status"] == "retained"):
+        return None
+    name = issued["id"]
+    expires_at = issued["endMs"] + RETENTION_MS
+    tombstone = STATE / "approvals" / (name + ".sealed")
+    spool = {"id": name, "expiresAtMs": expires_at,
+             "sealMarkerPresent": os.path.lexists(tombstone), "removed": []}
+    if now < expires_at:
+        return spool
+    files = []
+    for suffix, maximum in SPOOL_FILES:
+        path = STATE / "output" / (name + suffix)
+        try:
+            bounded_file(path, deploy_uid, 0o600, maximum)
+        except FileNotFoundError:
+            continue
+        files.append(path)
+    spool["disposition"] = record_retirement(issued, files, deploy_uid)
+    for path in files:
+        path.unlink()
+        spool["removed"].append(path.name)
+    if files:
+        sync_directory(STATE / "output")
+    return spool
+
+
+def expiry_fragments(issued, now, output_valid):
+    fragments = [f"{folder}/{path.name}" for folder in ("sealed", "approvals")
+                 for path in (STATE / folder).iterdir() if ROOT_TEMP.fullmatch(path.name)]
+    if not output_valid:
+        return sorted(fragments)
+    for path in (STATE / "output").iterdir():
+        match = SPOOL_TEMP.fullmatch(path.name)
+        if not match:
+            continue
+        if issued and match[1] == issued["id"]:
+            due = now >= issued["endMs"] + RETENTION_MS
+        else:
+            try:
+                due = now >= path.lstat().st_mtime_ns // 1_000_000 + RETENTION_MS
+            except FileNotFoundError:
+                continue
+        if due:
+            fragments.append(f"output/{path.name}")
+    return sorted(fragments)
+
+
+def spool_account():
+    deploy = pwd.getpwnam("deploy")
+    directory(STATE, 0, 0o710, deploy.pw_gid)
+    directory(STATE / "inbox", 0, 0o750, deploy.pw_gid)
+    directory(STATE / "output", deploy.pw_uid, 0o700)
+    return deploy
+
+
+def expire():
+    now = now_ms()
+    seal = None
+    issued = None
+    spool = None
+    issues = []
+    root_error = False
+    try:
+        seal = expire_seal(now)
+    except (Refused, OSError, ValueError, IndexError, KeyError, RecursionError) as error:
+        issues.append({"owner": "INFRA", "reason": str(error)})
+        root_error = True
+    output_valid = False
+    try:
+        deploy = spool_account()
+        output_valid = True
+        issued = prior_grant(deploy.pw_gid)
+        if not root_error:
+            spool = expire_spool(issued, now, seal, deploy.pw_uid)
+        disposition = spool.get("disposition") if spool else None
+        if disposition and disposition["outcome"] == "incomplete" and not incomplete_clearance(disposition):
+            issues.append({"owner": "INFRA", "reason": "NEW evidence incomplete without a verified seal",
+                           "paths": [f"approvals/{spool['id']}.retired.json"]})
+    except (Refused, OSError, ValueError, IndexError, KeyError, RecursionError) as error:
+        issues.append({"owner": "INFRA", "reason": str(error)})
+    try:
+        fragments = expiry_fragments(issued, now, output_valid)
+        if fragments:
+            issues.append({"owner": "INFRA", "reason": "ambiguous publication fragments preserved", "paths": fragments})
+    except OSError as error:
+        issues.append({"owner": "INFRA", "reason": str(error)})
+    return {"seal": seal, "unsealed": spool, "needsReview": issues}
+
+
+def arm(grant, deploy_uid, deploy_gid):
+    now = now_ms()
+    require(grant["startMs"] <= now <= grant["endMs"], "outside approved slot")
+    boot_at_process(grant, deploy_uid)
+    name = grant["id"]
+    marker = STATE / "approvals" / (name + ".issued")
+    require(not os.path.lexists(marker), "already used observation ID")
+    previous = prior_grant(deploy_gid)
+    if previous:
+        prior_id = previous["id"]
+        disposition = retirement_record(previous)
+        require(now >= previous["endMs"] + RETENTION_MS and disposition,
+                "previous evidence has no scheduled retirement disposition")
+        require(disposition["outcome"] != "incomplete" or incomplete_clearance(disposition),
+                "incomplete retirement needs INFRA and NEW clearance")
+        require(not any(os.path.lexists(STATE / "output" / (prior_id + suffix)) for suffix, _ in SPOOL_FILES) and
+                not any((match := SPOOL_TEMP.fullmatch(path.name)) and match[1] == prior_id
+                        for path in (STATE / "output").iterdir()) and
+                not any(ROOT_TEMP.fullmatch(path.name) for path in (STATE / "approvals").iterdir()) and
+                not any((STATE / "sealed").iterdir()), "previous evidence still occupies the slot")
+        (STATE / "inbox/grant.json").unlink()
+    require(not any((STATE / "sealed").glob("*.jsonl")), "sealed evidence slot occupied")
+    require(not any(os.path.lexists(STATE / child) for child in
+                    (f"output/{name}.armed.json", f"output/{name}.jsonl", f"approvals/{name}.sealed")),
+            "observation already has an acceptance or seal")
+    now = now_ms()
+    require(grant["startMs"] <= now <= grant["endMs"], "slot expired before publication")
+    issued = {**grant, "acceptUntilMs": min(now + ACK_MS, grant["endMs"])}
+    raw = json.dumps(issued).encode()
+    # Reserve the UUID before issuing a grant. An interrupted or failed arm still consumes it.
+    publish(marker, hashlib.sha256(raw).hexdigest().encode(), 0o600)
+    publish(STATE / "inbox/grant.json", raw, 0o640, deploy_gid)
+    deadline = time.monotonic() + ACK_MS / 1000
+    # The app may write its acknowledgment after checking an inclusive boundary.
+    while time.monotonic() <= deadline:
+        try:
+            return read_ack(issued, deploy_uid)
+        except AckUnavailable:
+            time.sleep(0.05)
+    raise Refused("recorder acknowledgment missing or slot expired")
+
+
+def read_ack_record(grant, deploy_uid):
+    name = grant["id"] + ".armed.json"
+    try:
+        raw, _ = bounded_file(STATE / "output" / name, deploy_uid, 0o600, 2048, pending_ack=True)
+    except FileNotFoundError as error:
+        raise AckUnavailable("recorder acknowledgment is unpublished") from error
+    ack = json_object(raw)
+    require(type(ack.get("generation")) is int and ack["generation"] > 0 and
+            type(ack.get("acceptedAt")) is int and grant["startMs"] <= ack["acceptedAt"] <= grant["acceptUntilMs"] and
+            ack == {**grant, "generation": ack["generation"], "acceptedAt": ack["acceptedAt"]},
+            "recorder acknowledgment mismatch")
+    return ack
+
+
+def read_ack(grant, deploy_uid):
+    ack = read_ack_record(grant, deploy_uid)
+    boot_at_process(grant, deploy_uid)
+    return ack
+
+
+def readback(grant, deploy_uid, deploy_gid):
+    name = grant["id"] + ".jsonl"
+    sealed = STATE / "sealed" / name
+    marker = STATE / "approvals" / (grant["id"] + ".sealed")
+    try:
+        raw, sealed_at = bounded_file(sealed, 0, 0o400, MAX_BYTES)
+    except FileNotFoundError:
+        require(not os.path.lexists(marker), "seal marker present without retained evidence")
+        issued = prior_grant(deploy_gid)
+        require(issued and {field: issued[field] for field in GRANT_FIELDS} == grant, "no matching accepted grant")
+        require(now_ms() < issued["endMs"] + RETENTION_MS, "unsealed evidence retention expired")
+        require(not any((STATE / "sealed").glob("*.jsonl")), "sealed evidence slot occupied")
+        ack = read_ack(issued, deploy_uid)
+        raw, _ = bounded_file(STATE / "output" / name, deploy_uid, 0o600, MAX_BYTES)
+        verify_export(raw, grant, ack)
+        boot_at_process(grant, deploy_uid)
+        require(now_ms() < issued["endMs"] + RETENTION_MS, "unsealed evidence retention expired")
+        # Reserve seal once even when an interrupted publication leaves no final file.
+        publish(marker, hashlib.sha256(raw).hexdigest().encode(), 0o600)
+        publish(sealed, raw, 0o400)
+        raw, sealed_at = bounded_file(sealed, 0, 0o400, MAX_BYTES)
+    receipt = seal_receipt(sealed, raw, sealed_at)
+    require(now_ms() < receipt["expiresAtMs"], "sealed evidence retention expired")
+    result = verify_export(raw, grant)
+    (STATE / "output" / name).unlink(missing_ok=True)
+    result["expiresAtMs"] = receipt["expiresAtMs"]
+    return result
+
+
+def run(args):
+    require(os.geteuid() == 0, "staging root required")
+    require(args == ["expire"] or
+            (len(args) == 2 and args[0] in ("arm", "readback") and UUID.fullmatch(args[1])),
+            "usage: dt-pfc-obj5 arm|readback OBSERVATION_UUID, or dt-pfc-obj5 expire")
+    directory(STATE, 0, 0o710)
+    directory(STATE / "approvals", 0, 0o700)
+    directory(STATE / "sealed", 0, 0o700)
+    with locked():
+        if args == ["expire"]:
+            return expire()
+        deploy = spool_account()
+        verb, observation = args
+        raw = bounded_file(STATE / "approvals" / (observation + ".json"), 0, 0o600, 2048)[0]
+        grant = validate_grant(json_object(raw), observation)
+        return (arm if verb == "arm" else readback)(grant, deploy.pw_uid, deploy.pw_gid)
+
+
+if __name__ == "__main__":
+    try:
+        result = run(sys.argv[1:])
+        print(json.dumps(result, separators=(",", ":")))
+        if result.get("needsReview"):
+            sys.exit(2)
+    except (Refused, OSError, ValueError, IndexError, KeyError, RecursionError) as error:
+        print(f"dt-pfc-obj5: REFUSED: {error}", file=sys.stderr)
+        sys.exit(2)
