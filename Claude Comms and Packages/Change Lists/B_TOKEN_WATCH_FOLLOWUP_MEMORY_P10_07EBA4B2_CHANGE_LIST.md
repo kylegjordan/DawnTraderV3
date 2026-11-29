@@ -197,3 +197,9 @@ PID 3051813 finished its sweep at 21:02:05.252 UTC. The completed sweep reported
 The 21:12:00.457263 UTC scheduled summary skipped under follow-up PID 3139647 and left a previous publish aged 10 min 06.838 s. The scheduled run finished successfully with exit 0. At 21:12:17.178 UTC the same live holder bracketed the read and the heartbeat was 21:11:07.079625 UTC. The derived observation file remained absent. Reminder `88fc097f-b903-4a3e-9720-7f9c353dadbd`, stale window `c5f5b562-9e22-4570-8b03-45538a61ca80`, and summary failure `6f9fa1d3-0aa6-4ac2-aa29-61fd3b5428aa` were active and unacknowledged.
 
 Keep the P10 recovery hold and seven-day read. Return on natural safe release or after the confirmed 22:12 UTC summary. OLD and PM receipt `1576707452756426783`. Birth Cap `d1013250` remains open. The next independent Birth Cap reads are projected at 22:09:20 and 22:28:20 UTC.
+
+## P10 natural lock and summary read — 2026-11-29 22:12 UTC
+
+At 22:12:00.203447 UTC the scheduled summary took the lock-held skip under follow-up PID 3139647. It exited successfully at 22:12:00.212550. The existing generation 21:01:53.619377 UTC remained published, aged 1 h 10 min 06.584 s at the skip. Both sides of the 22:12:15.563806 UTC read showed the same live holder and heartbeat 22:11:10.155249. The seven-day evidence file was absent.
+
+The due queue still listed `88fc097f-b903-4a3e-9720-7f9c353dadbd`, `c5f5b562-9e22-4570-8b03-45538a61ca80` and `6f9fa1d3-0aa6-4ac2-aa29-61fd3b5428aa`. Keep the recovery hold, the separate seven-day evidence requirement and these active unacknowledged rows. OLD and PM receipt `1576722548090077297`. Return on natural safe release or after the confirmed 23:12 UTC summary. Birth Cap remains independent.
