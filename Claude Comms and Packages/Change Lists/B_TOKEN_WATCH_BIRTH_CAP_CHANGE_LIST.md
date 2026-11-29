@@ -312,3 +312,9 @@ The 16:28:20.675536 UTC ON request echoed active at 16:28:21.436561. The complet
 The 18:09:20.689503 UTC request echoed inactive at 18:09:20.915879. The five preceding full minutes had 152 births, giving a threshold of 7.6 per minute. The retained birth file recorded 485 births from the OFF request to the ON request, 460 after 60 seconds and 439 after 120 seconds. All 17 full post-grace minutes reached the threshold, with 16–36 births per minute. The alert's first firing minute, 18:11 UTC, had 23 births.
 
 The 18:28:20.639541 UTC request echoed active at 18:28:21.436024. The first ON minute had 26 births, and the controller still read ON at 18:47:02 UTC. Exact critical `1b78c5cd-1ef4-40af-ab06-1794e77a0b45` was active and unacknowledged during the due read. The OFF breach holds staging recovery. OLD and PM receipt `1576670939842871327`. The 7,200-second plan projects the next OFF at 20:09:20 UTC and ON at 20:28:20 UTC.
+
+## Nov 29 20:09 UTC OFF and 20:28 UTC ON observations
+
+The 20:09:20.672040 OFF request echoed inactive at 20:09:20.925600. The five preceding full minutes contained 142 births and set the threshold at 7.1 per minute. From that OFF request to the ON request, 516 births arrived, with 492 after 60 seconds and 468 after 120 seconds. All 17 complete counted minutes reached the threshold, with 15 to 42 births per minute. The first firing minute at 20:11 UTC contained 25 births.
+
+The ON request at 20:28:20.560473 echoed active at 20:28:21.318779. The first minute after the request contained 22 births. At 20:29:37.729450 the controller read ON. Exact critical d1013250-9907-482d-b3e3-58befb5be29f cites the observed OFF request and 20:11 breach. It and prior 1b78c5cd remained due and unacknowledged. The OFF breach withholds staging recovery clearance. OLD and PM disposition 1576696711709983053. The 7,200-second plan projects the next OFF and ON reads at 22:09:20 and 22:28:20 UTC.

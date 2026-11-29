@@ -181,3 +181,11 @@ The scheduled 19:12:00.451376 UTC summary skipped its build under follow-up PID 
 At 19:50:19.525043 the same live holder was present on both sides of the snapshot, with a 19:49:58.068534 heartbeat. The derived seven-day observation file was absent. The reminder `88fc097f-b903-4a3e-9720-7f9c353dadbd`, stale-window warning `c5f5b562-9e22-4570-8b03-45538a61ca80` and summary failure `6f9fa1d3-0aa6-4ac2-aa29-61fd3b5428aa` were still active and unacknowledged.
 
 Seven-day read and staging recovery remain held. OLD and PM receipt `1576687141612691549`. Return on natural safe release or after the scheduled 20:12 UTC summary. The independent Birth Cap projected OFF and ON reads remain at 20:09:20 and 20:28:20 UTC.
+
+## P10 20:12 scheduled summary and 20:29 lock confirmation — 2026-11-29 UTC
+
+The scheduled 20:12:00.410676 UTC summary skipped with follow-up PID 3051813 holding the lock. The existing published file was 1 h 58 min 20.415214 s old. The service exited successfully at 20:12:00.421952 without publishing a new generation.
+
+PID 3051813 was live on both sides of the 20:12:24.644306 evidence read, and again at 20:29:37.725556. The later heartbeat was 20:29:00.423619. The published generation remained 18:13:39.996089 UTC and the seven-day observation file was absent. The reminder 88fc097f, stale-window warning c5f5b562 and summary failure 6f9fa1d3 remained active and unacknowledged.
+
+P10 recovery and the seven-day read stay held. OLD and PM disposition 1576696711709983053. Return on natural safe release or after the confirmed 21:12 UTC summary. The independent Birth Cap observations are projected for 22:09:20 and 22:28:20 UTC.
