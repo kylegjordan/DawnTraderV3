@@ -36,7 +36,7 @@
   0. **B-CREW-ACCESS-HARDEN F-2 — STEP: 5 of 11 · NEXT STEP: 6 of 11, HELD.** Shared `40d4aa78` (CI `45960017207` 4/4); live verifier `eca5607f7`. #1004, P3a and disposable-key holds remain.
   1. **B-CREDENTIALS-PRIVATE-REPO (#1023):** OBJ-1 CLOSED (`680e87b8d`); parent open for OBJ-2, OBJ-3, OBJ-4 readers and OBJ-6 flip.
      - **Deployer pin — STEP: 9 of 11 · NEXT STEP: 10 of 11 with parent.** Coltrane PROCEED `f50fbd358`. Alert `7953f97f` resolved. Phase A 716.
-     - Helsinki drift 11-29: Coltrane PROCEED 06:20:51Z, request `1576482108862505133`, evidence `b61bebf96`. Checker `4b7d06970` + single pin only. Await separately cleared idle window, immediate 13/13 exit 0 and natural read 11-30 05:24:39Z (OBJ1 Change List, #1023).
+     - Helsinki drift 11-29: Coltrane PROCEED 06:20:51Z (`1576482108862505133`, `b61bebf96`). Checker `4b7d06970` + single pin only. 06:38Z preflight PASS on source and read-only pin diff. HOLD for separate idle clearance, next candidate 06:50–06:55Z subject to fresh checks. Immediate 13/13 exit 0 and 11-30 05:24:39Z natural proof owed (OBJ1 Change List, #1023).
      - GB-8 Step 10 done; Step 11 with parent. Coltrane PROCEED `910e3a5b`; `#463` closed.
      - **OBJ-2/P6:** seeder/P7a/Phase 3C/P987/directive STEP: 5 of 11 · NEXT STEP: 6 of 11 held (refs/CI in OBJ2_SEEDER_CHANGE_LIST). Scanner `fb89bfc0e`: STEP: 5 of 11 · NEXT STEP: 6 of 11 with parent.
   2. **Alert `aaf0b2b5` DUE — Kyle APPROVED removing `is_admin` from crew row `testuser123`** (#1092: its 4 costs listed there); Plans A/B: settle with the reviewer, one gate each (detail on #1092). ⚠️ Langston's bridge is now inactive/disabled (crew mode CODEX) — who reviews is the new crew's call.
