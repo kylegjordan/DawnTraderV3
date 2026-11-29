@@ -151,3 +151,9 @@ At 14:12:00.449123 the scheduled summary skipped under live successor follow-up 
 At 14:12:15.579823 PID 2926920 still held the live lock, heartbeat 14:11:39.959502. The derived observation window file remained absent. The seven-day read and recovery remain held. OLD and PM received the disposition in Discord 1576601829867786404. Return on natural safe release or at the 15:12 UTC summary. The natural Birth Cap checks remain independent.
 
 The 14:28:59.303683 read confirmed the same live holder, with 14:26:40.343203 heartbeat and derived file still absent. Exact reminders 88fc097f and c5f5b562 were still active, unacknowledged and unresolved at 14:29:29. Updated OLD/PM in 1576606075921240319.
+
+## P10 15:12 summary and live lock read — 2026-11-29 UTC
+
+At 15:12:00.199712 UTC the scheduled summary skipped its build under follow-up PID 2926920 and exited successfully. The published summary was 1 h 00 min 32.360847 s old and remained stamped 14:11:27.838819. At 15:12:14.991046 the same process held the lock with a 15:11:41.622172 heartbeat. The derived seven-day observation file was absent. The prior completed follow-up was still the 14:11:39 result documented above.
+
+Keep the seven-day read and P10 recovery held. No alert disposition changed. OLD and PM received the evidence and next return in Discord `1576616857031418008`. Return at a natural safe lock release or after the next verified 16:12 UTC summary. Keep the separate Birth Cap OFF and ON reads at 16:09:20 and 16:28:20 UTC.
