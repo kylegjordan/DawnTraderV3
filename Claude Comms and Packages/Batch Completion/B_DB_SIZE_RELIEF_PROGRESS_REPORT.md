@@ -70,24 +70,22 @@ They go eligible at 30 days on 2026-11-30. **Prediction:** at the 11-30/12-01 sw
 
 **Who decides:** CC-A with Langston at conversion. A FAIL is a result: it converts with the failure and a named follow-up, or the batch reopens at Step 9.
 
-### 3a. November 29 baseline evidence worksheet
+### 3a. November 29 baseline evidence
 
-**Trigger:** `6f8a0705-07c7-49cb-bdf0-bed23323ae14`, 2026-11-29 06:00 UTC. On Nov 28 the staging ledger showed the alert scheduled and `dt-sql --status` reported unlocked. The installed reader's SHA-256 matched `comms-infra/staging/dt-sql` at `5c6c6701f`. This preparation checked the read path and alert payload without collecting baseline data.
+**Trigger and provenance.** Timer `6f8a0705-07c7-49cb-bdf0-bed23323ae14` was due Nov 29 at 06:00Z. The staging read started at 06:00:01Z, took one repeatable-read, read-only snapshot at **06:00:02.034744Z** and completed at 06:00:02Z with exit 0 and `COMMIT`. The staging checkout and bundle stamp both reported R3 `8f97c294ed705fab920245762183632eec7bad71`. The recorded `dt-sql` readiness control was unlocked. All observations below share that snapshot.
 
-At the scheduled read, record actual UTC time, staging build and read exit status. Use the read-only `dt-sql` path in `CLAUDE.md` §7 and the three SELECTs in the exact timer body. Capture the raw outputs. If a read fails, record the error and keep the alert pending for a valid read.
-
-| Parent | R1 roll-up (bytes) | R2 November monthly control (relation name) |
+| Parent | R1 roll-up (bytes) | R2 November monthly positive control |
 |---|---:|---|
-| `signal_eval_provenance` | pending | pending |
-| `pair_scan_archive` | pending | pending |
-| `crypto_spot_ticker_snap` | pending | pending |
-| `xstock_perp_ticker_snap` | pending | pending |
-| `macro_feed_archive` | pending | pending |
-| `exit_decision_archive` | pending | pending |
+| `crypto_spot_ticker_snap` | 6,034,489,344 | `crypto_spot_ticker_snap_2026_11` |
+| `exit_decision_archive` | 28,909,568 | `exit_decision_archive_2026_11` |
+| `macro_feed_archive` | 41,181,184 | `macro_feed_archive_2026_11` |
+| `pair_scan_archive` | 11,666,644,992 | `pair_scan_archive_2026_11` |
+| `signal_eval_provenance` | 12,072,091,648 | `signal_eval_provenance_2026_11` |
+| `xstock_perp_ticker_snap` | 3,793,780,736 | `xstock_perp_ticker_snap_2026_11` |
 
-- **R2 target output:** record the rows matching monthly children at or after `2026_12`, with the same query at `2026_11` as the positive control. Record the control and target outputs separately.
-- **R3 manifest output:** record the four-day report for the same six parents, with source table, partition label, tier, state, completeness proof and drop time. Retain any existing rows and their timestamps as baseline evidence for the Dec 2 comparison.
-- **Disposition:** record all three completed reads in this report. Keep the timer unacknowledged and resolve it with the published evidence commit. The Dec 2 read supplies the comparison required by (b0).
+- **R2 target:** zero monthly leaf children at or after `2026_12` among the same six parent trees. The unchanged month-name filter at `2026_11` found the six named November leaves above.
+- **R3 target:** zero manifest rows created in the prior four days for the same six parents (lower bound Nov 25 06:00:02.034744Z, exclusive). The same projection and parent filter without the time bound returned `signal_eval_provenance,2026-09-30,warm,active,source-count-matched,2026-10-31 03:49:52.950899+00`. This older row controls the read only.
+- **Disposition:** the before-sweep baseline is captured. The Nov 29 timer remains unacknowledged. Resolve it with the published evidence commit. The Dec 2 06:00Z read supplies the (b0) comparison, verifies the drop manifests and checks the December daily cutover and Data Archive timing. The batch remains in observation under §3.
 
 ## 4. What is unproven, stated as unproven
 
