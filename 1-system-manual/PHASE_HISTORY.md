@@ -1589,7 +1589,7 @@ Completion report: `Claude Comms and Packages/Batch Completion/B_DB_READONLY_ROL
 
 ### 2026-11-24 — B-DB-REGIME-ENUM-ALIGN (CC-C / ANALYST Codex, Kyle KD-110; `#1263`) — 🟥 STEP 11 placement decision pending
 
-**Canonical regime telemetry is now storable before live mode.** The database gained the five canonical regimes while retaining its six legacy labels, the ghost `HIGH_VOL_IMPULSE` is normalized rather than stored, and the seven writer fields missing from both table-creation migrations were repaired. Coltrane approved the corrected KD-119 technical disposition, but the replay, typed cost-capture and old-limb cleanup follow-ups remain unplaced. The no-delete hold remains; Step 11 waits on Kyle's list/placement decision.
+**Canonical regime telemetry is now storable before live mode.** The database gained the five canonical regimes while retaining its six legacy labels, the ghost `HIGH_VOL_IMPULSE` is normalized rather than stored, and the seven writer fields missing from both table-creation migrations were repaired. Coltrane approved the corrected KD-119 technical disposition. KD-121 places the bounded replay proof. Step 11 remains open because typed cost capture and cleanup of the dormant code still await Kyle’s list and placement decisions. The KD-119 no-delete hold continues.
 
 ### 2026-11-24 — B-DB-MAP (Infra Codex, Kyle KD-101; sprint order 5a2) — ✅ CLOSED (Coltrane Step 11 CONFIRMED at `77516b4a5b3b9ca8fb69445d34b25e50b54523b2`; reviewed R `13154e33e`, C `6d1b73329`; report `Batch Completion/B_DB_MAP_COMPLETION_REPORT.md`)
 

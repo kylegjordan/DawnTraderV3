@@ -169,6 +169,8 @@ Supporting current design/audit homes: `ML_DESIGN_PRELIMINARY_2026-05-21.md`, `L
 
 **Recommendation:** **do not create or place a new event store yet.** First run the replay proof against existing durable rows. The measured loss horizon is 24 hours and the main training corpus is durable, so the proof and any later missing-field capture remain nonblocking for go-live. Rows 103 and 123 identify nearby contracts only; Kyle must place any proven gap before work begins.
 
+**Placement decision (November 25, KD-121).** Kyle assigned ANALYST the bounded 24-hour saved VTS trade/outcome replay proof immediately after full 8c OFF-removal and before the remaining KD-19 entry increment. Dated xStock observations and higher-priority open-trade or faulty-close work keep their places. PM recorded the decision and slot at `55c32913504af69de58c45c5e476e31deb8bf30b`. Shared `958333b4c` records the order in plan row 17. KD-121 approves the proof only. The dormant code and the proposed storage and cost-capture work remain under KD-119.
+
 ### Cost-history sibling
 
 Cost-environment history has distinct value because it can observe broad market friction even when no trade is selected; per-decision fields are selection-biased. Scope a separate capture-only cost table with real class/scope and mode contracts, explicit fee/slippage/spread units, provenance and retention. It must not start the old `mode='system'` writer or feed DSE. Rows 107a and 108 are related contracts, not approved homes; this remains nonblocking and unplaced pending Kyle's list decision.
