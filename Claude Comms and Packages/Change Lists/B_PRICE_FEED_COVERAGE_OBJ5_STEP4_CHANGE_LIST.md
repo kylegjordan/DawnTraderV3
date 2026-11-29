@@ -440,6 +440,37 @@ At `2026-11-29T09:45:31Z`, Coltrane gave a method-only **PASS** in response to D
 
 The approved test trigger is the first natural Kraken crypto trading-socket `1012` on the armed, accepted socket and generation in the same verified boot, with a nonempty actual `rtb:paper` owner set at arm. Complete local-close and reset observation is required. The pinned `ws` control returned `1012` in both the peer-only case and a local `4000` racing peer `1012`. Reject stale sockets and veto local or ambiguous close origin. A missing or failed evidence boundary leaves the observation incomplete. Healthy expiry without a qualifying event is unexercised.
 
-The next review requires the exact test implementation ref and its pass/fail controls. Implementation remains held pending its existing release. Staging, live collection, the reconnect observation slot and the separate paper-close slot each require their own clearance. The same-socket paper-close continuity control remains part of that separate observation.
+The trigger prerequisite for preparing the offline test submission is satisfied. Coltrane's Nov 28 16:34:19 UTC ruling and Nov 29 09:45:31 UTC reply call for the exact test implementation ref with its pass/fail controls. The offline candidate requires exact-ref review. Staging, live collection, the reconnect observation slot and the separate paper-close slot each require their own clearance. The same-socket paper-close continuity control belongs to the separate observation.
 
 `REVIEWER: claim-only · who adjudicates the exact trigger, and has its approval already been requested? · HIT: NEW's prior method request and INFRA concurrence existed, with the reviewer disposition still owed · re-derived y at the exact Change List, decision protocol and Discord receipts. Coltrane's Nov 29 PASS records that disposition.`
+
+#### Nov 29 OBJ-5 offline passive trigger test submission
+
+Added `server/tests/unit/b-price-feed-coverage-obj5-passive-trigger.test.ts` on the approval-record parent `7aad2dbfe64cde227e00f959e4242d8a1a0de454`. The exact adapter blob is `8d26a0ac57c448c8361138dcf04ce7a98566dc20` at both the candidate and R3 `8f97c294ed705fab920245762183632eec7bad71`. The fixture uses its real socket callbacks, cleanup, reconnect, restore, v2 ACK handling and outer audit. The test supplies controlled sockets and observes the adapter through test-only spies. The transport control uses locked `ws` 8.18.0 on loopback. This submission changes the test and this Change List.
+
+**Control results.** The new 28 cases and the existing 22 OBJ-5 reconnect cases passed locally. A peer-only `1012` captures generation 1 while the adapter is still connected in its own state. The ordinary close marks it disconnected, and generation 2 restores the RTB subscription. The snapshot includes a member unique to each of the five source collections. A real heartbeat initiates `4000`, and the same fixture callback code `1012` yields incomplete. On loopback the client received `1012` in both trials. The peer-only trial called the client's `close(1012)` to echo the peer frame. The crossed trial called client `close` with `4000` and then `1012`, and the peer received `4000`. The controlled transport distinguishes peer echo from adapter intent. A serving recorder must mark adapter-owned call sites. The diagnostics reset clears the actual ACK and request while socket, generation and ownership stay fixed. The stale callback and mismatched generation cannot capture. Book-only ACK state and an old-socket callback yield no replacement ticker witness. At-cap and one-over tests cover symbols, owner tuples and UTF-8 bytes, with the exact deadline and healthy-expiry controls. Capture disabled, successful and failed preserve the same reconnect sends, current generation, membership and pending state in the baseline fixture. The outer audit reaches restore for both no provider and an empty provider result. The test distinguishes the original and replacement sockets in both pairs.
+
+Three temporary fixture mutations failed the targeted controls: capture after real cleanup, removal of the local-close marker, and treating peer echo as local intent.
+
+**New test instrumentation excerpt.** After the adapter's own guarded socket callback reaches `handleClose`, the test records the old state before delegating to the original method. This scope carries a test-only close receipt.
+
+```ts
+if (result.status === 'armed' && code === 1012) {
+  if (adapter.ws !== socket || adapter.socketGeneration !== generation || now() > deadline) {
+    invalidate('outside armed socket or time');
+  } else {
+    try {
+      result = { status: 'captured', receipt: copySubscriptions(adapter) };
+    } catch (error) {
+      invalidate(error instanceof Error ? error.message : 'snapshot failure');
+    }
+  }
+}
+handleClose(code, reason);
+```
+
+**Review boundary.** Request a ruling on the offline trigger implementation and its controls. A serving recorder and exact originating-open/restore-terminal attribution, full pre-arm provider registry, complete evidence export and its post-close deadline, and the independent paper-close continuity proof remain owed. Review clearance for the test and permission to stage or collect evidence are separate decisions.
+
+`REVIEWER: claim-only · which approval controls preparing the offline implementation candidate? · HIT: the earlier release sentence was NEW's checkpoint wording while both Coltrane replies sequence trigger approval before exact-ref review · re-derived y at the two Discord rulings, the trigger rule at d01bc4a1a and the 7aad2dbfe Change List.`
+
+`REVIEWER: claim-only · can the same 1012 and unchanged maps pass the wrong origin or timing? · HIT: ws echoes peer close through its raw close method and the five maps survive handleClose · re-derived y at ws 8.18.0's receiver and loopback, real adapter cleanup, connected-state boundary and the targeted mutations.`
