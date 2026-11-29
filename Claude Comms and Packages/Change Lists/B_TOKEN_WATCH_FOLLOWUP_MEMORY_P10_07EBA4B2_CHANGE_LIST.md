@@ -101,3 +101,11 @@ Install `follow_up.py` + `summary.py` on staging; read `summary.json` mtime − 
 Previous follow-up PID 2668700 published a summary stamped 07:52:43.764 UTC with 14,025 observations across 14,326 due entries and zero reported checkpoint or stage errors. The service finished at 07:52:57.186 and the successor started at 07:52:57.200. The 08:12 summary skipped with exit 0 under successor PID 2730556 and the published summary was 19 min 16.595 s old. At 08:12:08.956 the process was live, the lock heartbeat was 08:10:58.268, and the derived window file was absent.
 
 The seven-day read was not available in a safe gap. The exact reminder `88fc097f`, stale-window row `c5f5b562` and existing summary warning `6f9fa1d3` remain open. P10 withholds staging recovery clearance. Return at natural safe release or after the 09:12 UTC scheduled summary.
+
+## P10 natural summary and successor lock — 2026-11-29 09:12–09:41 UTC
+
+The scheduled 09:12 summary service started at 09:12:00.148 UTC. At 09:12:00.199 it skipped building because follow-up PID 2730556 held the periodic lock. It exited 0. The published summary was 1 h 19 min 16.436 s old at the skip.
+
+PID 2730556 finished at 09:30:46.908 UTC with 9,858 observations across 10,317 due entries and zero checkpoint errors, error requeues or stage errors. It published a summary stamped 09:30:33.307 UTC, with file mtime 09:30:46.815. The next follow-up started at 09:30:46.924. At the 09:40:44.872 read, successor PID 2782209 held the lock, its heartbeat was 09:39:47.371, and the derived observation window file was absent. The reads found no usable safe gap for the seven-day window.
+
+The 09:41 UTC ledger read showed reminder `88fc097f-b903-4a3e-9720-7f9c353dadbd`, summary warning `6f9fa1d3-0aa6-4ac2-aa29-61fd3b5428aa` and stale-window warning `c5f5b562-9e22-4570-8b03-45538a61ca80` active, unacknowledged and unresolved. P10 staging recovery remains held. Return at natural safe release or after the 10:12 UTC summary. The separate Birth Cap reads remain at 10:09:20 and 10:28:20 UTC.
