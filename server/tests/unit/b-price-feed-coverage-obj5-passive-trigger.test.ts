@@ -1,6 +1,7 @@
 import { once, type EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KrakenWebSocketAdapter } from '../../exchanges/kraken/kraken-websocket-adapter.js';
+import { OBJ5_LIMITS, Obj5ReconnectRecorder, snapshotObj5, type Obj5Grant } from '../../exchanges/kraken/obj5-reconnect-recorder.js';
 
 // Use the adapter's real connect/listener/restore paths with no venue connection.
 vi.mock('ws', async () => {
@@ -96,13 +97,18 @@ type AdapterUnderTest = {
   normalToKrakenSymbol(symbol: string): string;
   mapKrakenPairToInternalSymbol(symbol: string): string;
   handleClose(code: number, reason: string): void;
+  on: KrakenWebSocketAdapter['on'];
   handleV2SystemMessage(message: SubscribeAck): void;
+  auditWebSocketCoverage: KrakenWebSocketAdapter['auditWebSocketCoverage'];
+  autoSubscribeMissingSymbols: KrakenWebSocketAdapter['autoSubscribeMissingSymbols'];
+  i8cSubscribeAllOpenPositions: KrakenWebSocketAdapter['i8cSubscribeAllOpenPositions'];
   i8cRunSubscriptionAudit(): Promise<void>;
   setI8COpenPositionsProvider(provider: () => Promise<string[]>): void;
   clearFirstTickTracking(): void;
   clearAllSubscriptions(): void;
   stop(): void;
   addIntentReason(symbol: string, reason: string): void;
+  replaceIntentReasonSet(reason: string, symbols: string[]): void;
   restoreIntent(trigger: string): Promise<number>;
 };
 
@@ -209,8 +215,10 @@ function armPassiveClose(adapter: AdapterUnderTest, now: () => number, slotEnds:
   };
 }
 
-async function connectedAdapter({ paperOwner = true, heartbeat = false } = {}) {
-  const adapter = new KrakenWebSocketAdapter() as unknown as AdapterUnderTest;
+async function connectedAdapter({ paperOwner = true, heartbeat = false, recorder }: {
+  paperOwner?: boolean; heartbeat?: boolean; recorder?: Obj5ReconnectRecorder;
+} = {}) {
+  const adapter = new KrakenWebSocketAdapter(recorder) as unknown as AdapterUnderTest;
   adapter.normalToKrakenSymbol = symbol => symbol;
   adapter.mapKrakenPairToInternalSymbol = symbol => symbol;
   if (!heartbeat) adapter.startHeartbeat = () => {};
@@ -253,11 +261,16 @@ async function loopbackClose(raceLocalClose: boolean) {
       const [peer] = connection as [InstanceType<typeof WebSocket>];
       const clientClosed = once(client, 'close');
       const peerClosed = once(peer, 'close');
-      const clientClose = vi.spyOn(client, 'close');
+      const phases: number[] = [];
+      const rawClose = client.close.bind(client);
+      const clientClose = vi.spyOn(client, 'close').mockImplementation((code, reason) => {
+        rawClose(code, reason);
+        phases.push(client.readyState);
+      });
       peer.close(1012, 'test peer restart');
       if (raceLocalClose) client.close(4000, 'test local heartbeat');
       const [[clientCode], [peerCode]] = await Promise.all([clientClosed, peerClosed]);
-      return { clientCode, peerCode, clientCloseCalls: clientClose.mock.calls.map(([code]) => code) };
+      return { clientCode, peerCode, clientCloseCalls: clientClose.mock.calls.map(([code]) => code), phases };
     } finally {
       client.terminate();
     }
@@ -474,8 +487,8 @@ describe('#1222 OBJ-5 passive reconnect trigger on the pinned trading adapter', 
 
   it('the lockfile ws transport reports 1012 with both peer-only and crossed local closes', async () => {
     vi.useRealTimers();
-    expect(await loopbackClose(false)).toEqual({ clientCode: 1012, peerCode: 1012, clientCloseCalls: [1012] });
-    expect(await loopbackClose(true)).toEqual({ clientCode: 1012, peerCode: 4000, clientCloseCalls: [4000, 1012] });
+    expect(await loopbackClose(false)).toEqual({ clientCode: 1012, peerCode: 1012, clientCloseCalls: [1012], phases: [2] });
+    expect(await loopbackClose(true)).toEqual({ clientCode: 1012, peerCode: 4000, clientCloseCalls: [4000, 1012], phases: [2, 2] });
   });
 
   it('gives the same adapter outcome with capture disabled, successful and failed', async () => {
@@ -565,5 +578,276 @@ describe('#1222 OBJ-5 outer audit origin controls', () => {
     expect(atRestore).toEqual([{
       trigger: 'audit', source: 1, current: replaceSocket ? 2 : 1, sameSocket: !replaceSocket,
     }]);
+  });
+});
+
+function servingFixture(failPublish = false) {
+  const startMs = Date.now();
+  const grant: Obj5Grant = {
+    id: '12345678-abcd-1234-abcd-123456789012', build: 'a'.repeat(40), hostBoot: 'abcdef01-1234-1234-1234-abcdef012345',
+    pid: 42, startTicks: '600', startMs, endMs: startMs + 1_200_000, acceptUntilMs: startMs + 5_000,
+  };
+  const exports: Array<Array<Record<string, unknown>>> = [];
+  const publish = vi.fn((_grant: Obj5Grant, bytes: string) => {
+    if (failPublish) throw Error('export failure control');
+    exports.push(bytes.trimEnd().split('\n').map(line => JSON.parse(line)));
+  });
+  const recorder = new Obj5ReconnectRecorder(grant, publish, { mono: () => Date.now() - startMs, utc: Date.now });
+  return { recorder, grant, publish, exports };
+}
+
+describe('#1222 OBJ-5 serving reconnect recorder', () => {
+  it('requires a mapped replacement ticker receipt, preserves owner modes and records the full state', async () => {
+    const { recorder, grant, exports } = servingFixture();
+    const { adapter, old } = await connectedAdapter({ recorder });
+    const staleFrame = old.listeners('message')[0];
+    const openedAt = adapter.socketOpenedAt;
+    adapter.subscriptionAcks.set(RTB, { acked: true, timestamp: openedAt - 1 });
+    expect(recorder.arm(grant, old, 1, true)).toBe(grant.startMs);
+    expect(recorder.arm(grant, old, 1, true)).toBeUndefined();
+    old.receiveClose(1012);
+    const replacement = await openReplacement(adapter);
+    replacement.acknowledge('book', RTB);
+    staleFrame(Buffer.from(JSON.stringify({ method: 'subscribe', success: true, result: { channel: 'ticker', symbol: RTB } })));
+    replacement.emit('message', Buffer.from(JSON.stringify({ channel: 'ticker', type: 'update', data: [{ symbol: RTB }] })));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(exports).toHaveLength(0);
+    expect(adapter.subscriptionAcks.get(RTB)?.acked).toBe(true);
+    replacement.acknowledge('ticker', RTB);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(exports).toHaveLength(1);
+    const [rows] = exports;
+    expect(rows.map(row => row.kind)).toEqual(['arm', 'old_state', 'replacement_open', 'restore_selected', 'restore_terminal', 'ticker', 'terminal']);
+    expect(rows[1].openedAt).toBe(openedAt);
+    expect(rows[1].members).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        symbol: RTB, reasons: ['rtb:live', 'rtb:paper'], subscribed: true,
+        ack: { acked: true, timestamp: openedAt - 1 },
+      }),
+      expect.objectContaining({ symbol: PENDING, pending: true, requestAt: expect.any(Number) }),
+    ]));
+    expect(rows.at(-2)).toMatchObject({ symbol: RTB, frame: 'ack', generation: 2 });
+    expect(rows.at(-1)).toMatchObject({ outcome: 'complete', end: 7, payloadSha256: expect.stringMatching(/^[0-9a-f]{64}$/) });
+  });
+
+  it('keeps the adapter effects equal with the recorder disabled, successful, or unable to export', async () => {
+    async function run(mode: 'disabled' | 'successful' | 'failed') {
+      const { recorder, grant, publish, exports } = servingFixture(mode === 'failed');
+      const { adapter, old } = await connectedAdapter({ recorder: mode === 'disabled' ? undefined : recorder });
+      const prices: unknown[] = [];
+      adapter.on('priceTick', ({ symbol, price, bid, ask }) => prices.push({ symbol, price, bid, ask }));
+      if (mode !== 'disabled') expect(recorder.arm(grant, old, 1, true)).toBeDefined();
+      old.receiveClose(1012);
+      const replacement = await openReplacement(adapter);
+      replacement.acknowledge('ticker', RTB);
+      replacement.emit('message', Buffer.from(JSON.stringify({
+        channel: 'ticker', type: 'update', data: [{ symbol: RTB, bid: 149, ask: 151, last: 149.5 }],
+      })));
+      await vi.advanceTimersByTimeAsync(1);
+      expect(publish).toHaveBeenCalledTimes(mode === 'disabled' ? 0 : 1);
+      expect(exports).toHaveLength(mode === 'successful' ? 1 : 0);
+      expect(prices).toEqual([{ symbol: RTB, price: 150, bid: 149, ask: 151 }]);
+      expect(await adapter.restoreIntent('audit')).toBe(0);
+      // Simulate a missing subscription outside the in-flight request grace.
+      adapter.subscribedSymbols.delete(RTB);
+      adapter.subscriptionAcks.delete(RTB);
+      adapter.subscriptionRequests.delete(RTB);
+      const retry = await adapter.restoreIntent('audit');
+      expect(retry).toBe(1);
+      return {
+        sends: replacement.sent, generation: adapter.socketGeneration, connected: adapter.isConnected, retry, prices,
+        intent: [...adapter.subscriptionIntent].map(([key, values]) => [key, [...values]]),
+        subscribed: [...adapter.subscribedSymbols], pending: [...adapter.pendingSubscriptions],
+      };
+    }
+    const baseline = await run('disabled');
+    expect(await run('successful')).toEqual(baseline);
+    expect(await run('failed')).toEqual(baseline);
+  });
+
+  it.each(['transport closing', 'closed gap', 'successor open'])('makes stale startup lineage incomplete with %s while delivering the ordinary send', async phase => {
+    const { recorder, grant, exports } = servingFixture();
+    const { adapter, old } = await connectedAdapter({ recorder });
+    let resolveOrigin: (symbols: string[]) => void = () => {};
+    const held = new Promise<string[]>(resolve => { resolveOrigin = resolve; });
+    adapter.setI8COpenPositionsProvider(vi.fn().mockReturnValueOnce(held).mockResolvedValue([]));
+    const startup = adapter.i8cSubscribeAllOpenPositions();
+    expect(recorder.arm(grant, old, 1, true)).toBeDefined();
+    if (phase === 'transport closing') old.readyState = 2;
+    else old.receiveClose(1012);
+    let replacement: TestSocket;
+    if (phase === 'successor open') replacement = await openReplacement(adapter);
+    resolveOrigin(['DOT/USD']);
+    await startup;
+    if (phase === 'transport closing') {
+      expect(adapter.isConnected).toBe(true);
+      expect(adapter.subscriptionIntent.get('DOT/USD')?.has('open')).toBe(true);
+      old.receiveClose(1012);
+      replacement = await openReplacement(adapter);
+    }
+    if (phase === 'closed gap') {
+      expect(adapter.pendingSubscriptions.has('DOT/USD')).toBe(true);
+      replacement = await openReplacement(adapter);
+    }
+    replacement!.acknowledge('ticker', 'DOT/USD');
+    replacement!.acknowledge('ticker', RTB);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(replacement!.sent.some(frame => frame.params.channel === 'ticker' && frame.params.symbol?.includes('DOT/USD'))).toBe(true);
+    expect(adapter.subscriptionAcks.get('DOT/USD')?.acked).toBe(true);
+    expect(exports[0].at(-1)).toMatchObject({ outcome: 'incomplete', reason: 'stale_or_missing_work_origin' });
+  });
+
+  it('tracks the separate route-backed coverage audit across its await', async () => {
+    const { recorder, grant, exports } = servingFixture();
+    const { adapter, old } = await connectedAdapter({ recorder });
+    let releaseAudit: (rows: Awaited<ReturnType<AdapterUnderTest['auditWebSocketCoverage']>>) => void = () => {};
+    vi.spyOn(adapter, 'auditWebSocketCoverage').mockImplementationOnce(() => new Promise(resolve => { releaseAudit = resolve; }));
+    const coverage = adapter.autoSubscribeMissingSymbols(['DOT/USD']);
+    expect(recorder.arm(grant, old, 1, true)).toBeDefined();
+    old.receiveClose(1012);
+    const replacement = await openReplacement(adapter);
+    releaseAudit([{ symbol: 'DOT/USD', kraken_ws_pair: 'DOT/USD', coverage_status: 'missing' }] as Awaited<ReturnType<AdapterUnderTest['auditWebSocketCoverage']>>);
+    expect((await coverage).subscribed).toEqual(['DOT/USD']);
+    replacement.acknowledge('ticker', 'DOT/USD');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(adapter.subscriptionAcks.get('DOT/USD')?.acked).toBe(true);
+    expect(exports[0].at(-1)).toMatchObject({ outcome: 'incomplete', reason: 'stale_or_missing_work_origin' });
+  });
+
+  it('records one exact reason withdrawal while the symbol stays subscribed for its other owner', async () => {
+    const { recorder, grant, exports } = servingFixture();
+    const { adapter, old } = await connectedAdapter({ recorder });
+    expect(recorder.arm(grant, old, 1, true)).toBeDefined();
+    old.receiveClose(1012);
+    adapter.replaceIntentReasonSet('rtb:paper', []);
+    const replacement = await openReplacement(adapter);
+    replacement.acknowledge('ticker', RTB);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(exports[0]).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'owner_release', symbol: RTB, reason: 'rtb:paper' }),
+      expect.objectContaining({ kind: 'terminal', outcome: 'complete' }),
+    ]));
+    expect([...adapter.subscriptionIntent.get(RTB)!]).toEqual(['rtb:live']);
+  });
+
+  it.each([true, false])('links a reconnect busy skip only to the active audit attempt reaching a successful terminal (%s)', async success => {
+    const { recorder, grant, exports } = servingFixture();
+    const old = {};
+    const next = {};
+    const snapshot = () => snapshotObj5({
+      owners: new Map([[RTB, new Set(['rtb:paper'])]]), subscribed: new Set(), pending: new Set(),
+      acks: new Map(), requests: new Map(),
+    });
+    recorder.opened(old, 1, Date.now(), () => true);
+    expect(recorder.arm(grant, old, 1, true)).toBeDefined();
+    recorder.closed(old, 1012, snapshot);
+    recorder.opened(next, 2, Date.now(), () => true);
+    const audit = recorder.startRestore('audit', 'running');
+    recorder.startRestore('reconnect', 'busy');
+    recorder.ticker(RTB, 'update', Date.now());
+    recorder.finishRestore(audit, success, 0, 0, snapshot);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(exports[0]).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'restore_selected', attempt: audit, enteredAs: 'busy' }),
+      expect.objectContaining({ kind: 'terminal', outcome: success ? 'complete' : 'incomplete' }),
+    ]));
+  });
+
+  it.each(['pacing', 'terminal'])('refuses a selected restore during its %s if the successor transport is closing', async phase => {
+    const { recorder, grant, exports } = servingFixture();
+    const old = {};
+    const next = {};
+    let transportOpen = true;
+    const snapshot = () => snapshotObj5({
+      owners: new Map([[RTB, new Set(['rtb:paper'])]]), subscribed: new Set(), pending: new Set(),
+      acks: new Map(), requests: new Map(),
+    });
+    recorder.opened(old, 1, Date.now(), () => true);
+    expect(recorder.arm(grant, old, 1, true)).toBeDefined();
+    recorder.closed(old, 1012, snapshot);
+    recorder.opened(next, 2, Date.now(), () => transportOpen);
+    const attempt = recorder.startRestore('reconnect', 'running');
+    recorder.ticker(RTB, 'ack');
+    transportOpen = false;
+    if (phase === 'pacing') recorder.checkRestore(attempt);
+    recorder.finishRestore(attempt, true, 0, 0, snapshot);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(exports[0].at(-1)).toMatchObject({
+      outcome: 'incomplete',
+      reason: phase === 'pacing' ? 'restore_pacing_origin_changed' : 'restore_terminal_unproved',
+    });
+  });
+
+  it('bounds snapshots and rejects a new build supplied for an old running recorder', () => {
+    const { recorder, grant } = servingFixture();
+    const socket = {};
+    recorder.opened(socket, 1, Date.now(), () => true);
+    expect(recorder.arm({ ...grant, build: 'b'.repeat(40) }, socket, 1, true)).toBeUndefined();
+    expect(recorder.arm(grant, {}, 1, true)).toBeUndefined();
+    expect(recorder.arm(grant, socket, 2, true)).toBeUndefined();
+    expect(recorder.arm(grant, socket, 1, false)).toBeUndefined();
+    expect(recorder.arm(grant, socket, 1, true)).toBeDefined();
+    const symbols = new Set(Array.from({ length: OBJ5_LIMITS.symbols }, (_, index) => 'S' + index));
+    const maps = { owners: new Map(), subscribed: symbols, pending: new Set<string>(), acks: new Map(), requests: new Map() };
+    expect(snapshotObj5(maps)).toHaveLength(OBJ5_LIMITS.symbols);
+    symbols.add('extra');
+    expect(() => snapshotObj5(maps)).toThrow('snapshot_symbol_limit');
+  });
+
+  it('retains one terminal when its full receipt row budget is exhausted', async () => {
+    const { recorder, grant, exports } = servingFixture();
+    const socket = {};
+    const snapshot = () => snapshotObj5({
+      owners: new Map([[RTB, new Set(['rtb:paper'])]]), subscribed: new Set(), pending: new Set(),
+      acks: new Map(), requests: new Map(),
+    });
+    recorder.opened(socket, 1, Date.now(), () => true);
+    expect(recorder.arm(grant, socket, 1, true)).toBeDefined();
+    recorder.closed(socket, 1012, snapshot);
+    for (let index = 0; index < OBJ5_LIMITS.rows; index++) recorder.release(RTB, 'rtb:paper');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(exports[0]).toHaveLength(OBJ5_LIMITS.rows);
+    expect(exports[0].at(-1)).toMatchObject({ outcome: 'incomplete', reason: 'export_limit', end: OBJ5_LIMITS.rows });
+  });
+
+  it.each([0, 1])('distinguishes the post-close deadline from %s ms after it', async delta => {
+    const { recorder, grant, exports } = servingFixture();
+    const { adapter, old } = await connectedAdapter({ recorder });
+    expect(recorder.arm(grant, old, 1, true)).toBeDefined();
+    old.receiveClose(1012);
+    const replacement = await openReplacement(adapter);
+    await vi.advanceTimersByTimeAsync(OBJ5_LIMITS.closeMs - 1_000 + delta);
+    recorder.tick();
+    replacement.acknowledge('ticker', RTB);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(exports[0].at(-1)).toMatchObject({
+      outcome: delta ? 'incomplete' : 'complete',
+      reason: delta ? 'receipt_deadline' : 'owners_reconciled',
+    });
+  });
+
+  it('does not leave a late arm pending after the operator acknowledgment window', async () => {
+    const { recorder, grant, publish } = servingFixture();
+    const socket = {};
+    recorder.opened(socket, 1, Date.now(), () => true);
+    await vi.advanceTimersByTimeAsync(grant.acceptUntilMs - grant.startMs + 1);
+    expect(recorder.arm(grant, socket, 1, true)).toBeUndefined();
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it('retains both owner snapshots when a tuple disappears without a release witness', async () => {
+    const { recorder, grant, exports } = servingFixture();
+    const { adapter, old } = await connectedAdapter({ recorder });
+    expect(recorder.arm(grant, old, 1, true)).toBeDefined();
+    old.receiveClose(1012);
+    adapter.subscriptionIntent.get(RTB)!.delete('rtb:paper');
+    const replacement = await openReplacement(adapter);
+    replacement.acknowledge('ticker', RTB);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(exports[0]).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'old_state' }),
+      expect.objectContaining({ kind: 'restore_terminal', unexplained: [{ symbol: RTB, reason: 'rtb:paper' }] }),
+      expect.objectContaining({ kind: 'terminal', outcome: 'incomplete', reason: 'owner_loss_unexplained' }),
+    ]));
   });
 });

@@ -514,3 +514,86 @@ Coltrane's 12:51:49 UTC **PASS** on `7ffb989bcc9c180b01769b08af7c414b388b6222` a
 `REVIEWER: claim-only · can the arm certify a build/boot pair that never ran? · HIT: liveness returns the overwritten disk stamp from the old process · re-derived y from the exact liveness expression and deploy order with the one-process old-stamp positive and changed-stamp counterexample.`
 
 **Return.** The offline operator-path prerequisite is recorded. The reconnect serving candidate, its exact review and CI, installation, staging, live collection, and the separate reconnect and paper-close slots retain their normal release points. The paper-close recorder retains its separate design and proof.
+
+#### Nov 29 OBJ-5 offline reconnect recorder candidate
+
+**Change class** `architecture`. The graded commit carries this section on `migration/pfc-obj5-serving-recorder` and its Coltrane mirror. Grade the diff from the design checkpoint `206f4fa23e6de04afe0822066829d75a37daba05`. The reconnect-only design has Coltrane's 12:51:49 UTC PASS at `7ffb989bcc9c180b01769b08af7c414b388b6222` and the private operator path has INFRA's concurrence recorded above. [Exact operator-path checkpoint and CI](https://github.com/kylegjordan/DawnTraderV3/actions/runs/46269110928).
+
+| Architecture document | Status at this candidate |
+| --- | --- |
+| Scope | Present in `Claude Comms and Packages/Scope Files/B_PRICE_FEED_COVERAGE_SCOPE.md`. |
+| Step 2 | Present in `Claude Comms and Packages/Scope Files/B_PRICE_FEED_COVERAGE_PRE_AUDIT.md`, Part 1 OBJ-5 P5-1 through P5-4. The reviewed Step 7 capture and private operator design are above. |
+| Change List | Present in this file. |
+| Batch Catalog | Parent row present in `1-system-manual/BATCH_CATALOG.md`. Placement and closeout updates are owed at Step 10. |
+| Phase History | Parent row present in `1-system-manual/PHASE_HISTORY.md`. Closeout update is owed at Step 10. |
+| System Manual | Present in `1-system-manual/SYSTEM_MANUAL.md`. Closeout update is owed at Step 10. |
+| System Impact Map | Present in `1-system-manual/SYSTEM_IMPACT_MAP.md`. Closeout update is owed at Step 10. |
+| Completion Report | Final parent report owed at Step 11. |
+
+**Adapter diff.** The guarded close formerly called `handleClose` directly. It now records the pre-cleanup state. The successor is pinned immediately after the generation increments, before pending sends or providers. The ordinary Kraken adapter owns every send and lifecycle effect.
+
+```ts
+sock.on('close', (code: number, reason: Buffer) => {
+  if (this.ws !== sock) return;
+  this.obj5?.closed(sock, code, () => this.obj5Snapshot());
+  this.handleClose(code, reason.toString());
+});
+```
+
+The reconnect continuation formerly invoked restore after the provider with no receipt of the originating socket. The recorder captures origin before the first await and checks both identity and the open phase at every covered effect. The audit and backup coverage paths, book revert timer and diagnostic subscriptions are included. Busy restore follows the actual running attempt, ordinary zero-candidate restore has its own terminal, and aborted or ambiguous work fails the receipt. Owner reconciliation uses exact symbol/reason tuples and records releases and reacquisitions. Mapped replacement ticker success is its own channel receipt. The artifact keeps the earliest qualifying ticker witness per retained symbol and its kind. This supports coverage. A claim about a fresh update still needs a qualifying update and freshness evidence.
+
+```ts
+beforeEffect(work: Obj5Work | undefined): void {
+  this.tick();
+  if (!this.active) return;
+  if (!work || !this.work.has(work.id) || !work.openAtStart || !work.connection?.open || work.connection !== this.connection) {
+    this.seal('incomplete', 'stale_or_missing_work_origin');
+  }
+}
+```
+
+**Private path diff.** The existing build now embeds its Git ref alongside the deployment disk stamp. A source-only build still serves with the private recorder unavailable. The optional recorder only initializes on Linux as a non-root service with its feature flag enabled. No flag or path is installed by this candidate. The host-local command checks the exact approved observation UUID, loaded build, host and process boot, single PM2 identity and inclusive cleared slot. INFRA owns the arm under the existing authenticated root account. The grant reserves one acceptance for at most five seconds and clips that allowance to the slot end. Fixed root-owned digest records reserve each UUID on grant issuance and seal. On first readback the host independently checks acknowledgment, current boot, terminal, continuity, per-type counts, byte length and SHA-256, then seals a private root-owned copy. Later readback recomputes the receipt from those sealed bytes.
+
+```python
+now = now_ms()
+require(grant["startMs"] <= now <= grant["endMs"], "slot expired before publication")
+issued = {**grant, "acceptUntilMs": min(now + ACK_MS, grant["endMs"])}
+raw = json.dumps(issued).encode()
+# Reserve the UUID before issuing a grant. An interrupted or failed arm still consumes it.
+publish(marker, hashlib.sha256(raw).hexdigest().encode(), 0o600)
+publish(STATE / "inbox/grant.json", raw, 0o640, deploy_gid)
+```
+
+The operator refuses expired reads and removes expired sealed bytes on readback or the next admissible arm. Unattended removal at the 14-day retention boundary belongs to the separate INFRA installation review and remains owed. Verify the actual service principal, active build, approved directories and expiry carrier before any installation. The install must place the source at the agreed command path as a root-owned executable. The service UID is trusted to produce load-bound identity, acknowledgment and spool bytes. The root command enforces authorization and sealed custody independently.
+
+**Runnable controls.** Run `npx vitest run server/tests/unit/b-price-feed-coverage-obj5-passive-trigger.test.ts server/tests/unit/b-price-feed-coverage-obj5-reconnect.test.ts`. The two local suites passed 65 of 65 cases, including 14 serving-recorder cases. Nine of those 14 exercise the actual adapter with controlled sockets and five exercise the recorder directly. Ordinary sends, ownership, emitted ticker prices and audit return values matched with capture disabled, successful and failing publication. The closed-gap lineage case emitted `complete/owners_reconciled` with only the open-phase guard removed, and `incomplete/stale_or_missing_work_origin` with the guard restored, while the ordinary successor send and ticker acknowledgment still happened. Additional controls cover mapped ticker versus book/old/malformed frames, startup and coverage lineage, exact release, selected busy success/abort, zero-candidate restore, loaded build, wrong socket, wrong generation, missing paper owner, and limit/deadline edges.
+
+Run `python3 comms-infra/staging/tests/pfc_obj5_operator_tests.py`. Four portable checks passed locally and seven Linux file-operation checks are registered in the candidate Test Suite. They cover actual locking, byte-for-byte seal readback, non-overwrite, no-follow, stale boot, exit between issue and acknowledgment, slot limits, cleanup and one-shot reservation. The tests use temporary files and controlled process facts. A service installation and end-to-end readback on the intended host remain separate proof.
+
+`REVIEWER: claim-only · can the replacement ticker witness and completed restore hide an older subscription writer? · HIT: the position coverage wrapper and book-revert timer can send on the successor through a prior open · re-derived y from the actual caller chain at 206f4fa23. Same-origin and stale-origin coverage and armed timer traces each produced the ordinary successor ticker ACK. The candidate carries origin through those paths and the actual adapter coverage case distinguishes the stale receipt.`
+
+**Review ask.** Grade the offline reconnect recorder candidate. Attack the identity, lifecycle and attempt attribution, ordinary adapter equivalence, and the private grant and evidence custody. Candidate CI and Coltrane's exact ruling are separate prerequisites to any later placement. Installation, a dated reconnect arm and collection, and the separate same-socket paper-close recorder and slot retain their own gates.
+
+#### Nov 29 exact review amendment
+
+Coltrane's 15:22:49 UTC **CHANGES NEEDED** on `407fbfa635231414c8adb726cd4feb82a3d8ad42` independently reproduced the submitted 65 TypeScript cases, the closed-gap mutation, paced restore and ticker controls. Three findings are addressed below. Grade the amended candidate on `review/pfc-obj5-serving-recorder-r2` against the same design checkpoint `206f4fa23e6de04afe0822066829d75a37daba05`. [Exact original review dispatch](https://discord.com/channels/1517593423589282044/1517593423589282044/1576618120158642318).
+
+1. The actual pinned `ws` transport can enter `CLOSING` before the guarded public close callback updates the recorder flag. The probe on the lockfile transport observed this interval during the peer's real `1012` close. The amended recorder binds each connection to a phase check against the exact adapter socket. Arm, work origin and effect, restore pacing and terminal, ticker witness and healthy expiry require the matching open phase. In the adapter regression the provider still created the ordinary DOT/USD ownership and the successor still sent and received its ticker ACK. The receipt was incomplete. Removing only the actual transport check caused three scoped controls to seal `complete/owners_reconciled` incorrectly, covering the old connection while closing and successor pacing and terminal. The normal local suites passed 68 of 68 cases, including 17 serving-recorder cases.
+2. The old-state row now retains the exact old socket `openedAt` beside the generation and all captured member timestamps. The adapter control retains a known ACK one millisecond before that open. The auditor can distinguish it from an ACK on the captured open.
+3. The root arm loop retries only an unpublished acknowledgment or a well-shaped acknowledgment still in the two-hard-link publication interval. A missing process after acknowledgment is a direct failed identity check. The amended Linux suite holds the actual hard-link interval open until the reader sees the transient, then releases the temporary link and requires the same arm to succeed. It separately removes the process record after grant issuance and requires that exact refusal. The 12 operator controls include four portable cases that passed locally and eight Linux cases registered in Test Suite.
+
+```ts
+private isOpen(connection: Connection | undefined): connection is Connection {
+  return connection?.open === true && connection.transportOpen();
+}
+```
+
+```python
+try:
+    raw, _ = bounded_file(STATE / "output" / name, deploy_uid, 0o600, 2048, pending_ack=True)
+except FileNotFoundError as error:
+    raise AckUnavailable("recorder acknowledgment is unpublished") from error
+ack = json_object(raw)
+```
+
+The review remains an offline code gate. INFRA installation and unattended retention, staging, arming and live collection, and the separate reconnect and paper-close slots remain independently gated.

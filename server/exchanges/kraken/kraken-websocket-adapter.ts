@@ -27,6 +27,8 @@ import { observeBookTickerPair, buildBookTickerAlertCopy, BOOK_TICKER_ALERT_ARME
 import { resolveVenueGrid } from '../../markets/venue-grid-resolver.js'; // P-7e: the published price tick
 import { pairwiseStatedSides } from '../../services/market-data/stated-sides.js'; // `3n.l` increment 2, P8
 import * as fs from 'fs';
+import { snapshotObj5, type Obj5ReconnectRecorder, type Obj5Work } from './obj5-reconnect-recorder.js';
+import { createObj5HostRecorder } from './obj5-reconnect-host.js';
 
 /**
  * Directive 8.9.0-B: Kraken WebSocket v2 Price Engine
@@ -505,6 +507,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     isUnstable: boolean;
     currentChannel: 'ticker' | 'book';
     bookRevertTimer: NodeJS.Timeout | null;
+    obj5BookRevertWork?: Obj5Work;
   }> = new Map();
   private tickFrequencyMonitorInterval: NodeJS.Timeout | null = null;
   private readonly SLOW_THRESHOLD_MS = 3500;
@@ -575,7 +578,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
 
   private readonly instanceId = `ws-adapter-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   
-  constructor() {
+  constructor(private readonly obj5?: Obj5ReconnectRecorder) {
     super();
     // B78.1: increase max listeners from default (10) since multiple consumers
     // may subscribe to 'priceTick' over time (live-pricing primarily; future
@@ -661,6 +664,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   }
 
   stop(): void {
+    this.obj5?.localAction('adapter_stop');
     // Phase 8.8.3-B9.FIX-WS-START: Diagnostic log on stop
     console.log('[DEBUG-B9][KrakenWS][STOP]', {
       stoppedAt: new Date().toISOString(),
@@ -720,6 +724,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       return;
     }
     if (prev) {
+      this.obj5?.replacing(prev, prev.readyState === WebSocket.CLOSED);
       // DETACH, THEN TERMINATE, in that order: `terminate()` emits `close`, and a still-attached listener would run
       // `handleClose` (cleanup + `scheduleReconnect`) against the NEW socket. The no-op `error` listener keeps a detached
       // socket's late error from becoming an unhandled 'error' event.
@@ -739,7 +744,11 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       // 10-13 episode from recovering. A frame, pong, close or error from a socket that is no longer `this.ws` does nothing.
       sock.on('open', () => { if (this.ws !== sock) return; this.handleOpen(); });
       sock.on('message', (data: WebSocket.Data) => { if (this.ws !== sock) return; this.handleMessage(data); });
-      sock.on('close', (code: number, reason: Buffer) => { if (this.ws !== sock) return; this.handleClose(code, reason.toString()); });
+      sock.on('close', (code: number, reason: Buffer) => {
+        if (this.ws !== sock) return;
+        this.obj5?.closed(sock, code, () => this.obj5Snapshot());
+        this.handleClose(code, reason.toString());
+      });
       sock.on('error', (error: Error) => { if (this.ws !== sock) return; this.handleError(error); });
       sock.on('pong', () => { if (this.ws !== sock) return; this.handlePong(); });
 
@@ -765,6 +774,10 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     // #1222 OBJ-5: a new socket — requests stamped before this moment went out on a socket that no longer exists.
     this.socketGeneration++;
     this.socketOpenedAt = Date.now();
+    const socket = this.ws;
+    if (socket && this.obj5) {
+      this.obj5.opened(socket, this.socketGeneration, this.socketOpenedAt, () => socket.readyState === WebSocket.OPEN);
+    }
     this.reconnectAttempts = 0;
     // #1220 record item (e): `reconnectWithBackoff`'s counter was never reset, so its delay sat at the cap for the life of
     // the process after the sixth episode ("attempt 2" on 2026-10-13 17:15:30 confirmed it).
@@ -803,7 +816,12 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       this.subscribedSymbols.clear();
       // #1222 OBJ-5 (F-3): the provider covers open positions only, so an ACKed RTB-queued symbol was lost here. The
       // restore runs after it either way — the helper resolves (never rejects) on no provider or no positions.
-      void this.i8cResubscribeAllOpenPositions().then(() => this.restoreIntent('reconnect'));
+      const work = this.obj5?.begin('reconnect');
+      void this.i8cResubscribeAllOpenPositions(work).then(() => {
+        this.obj5?.beforeEffect(work);
+        this.obj5?.end(work);
+        return this.restoreIntent('reconnect');
+      });
     } else {
       if (this.subscribedSymbols.size > 0) {
         // Non-reconnect case: resubscribe to existing symbols
@@ -999,6 +1017,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
           this.pendingSubscriptions.delete(internalSymbol);
           this.subscriptionRequests.delete(internalSymbol);
           this.subscriptionAcks.set(internalSymbol, { acked: true, timestamp: Date.now() });
+          if (success === true && result.channel === 'ticker') this.obj5?.ticker(internalSymbol, 'ack');
           if (result.channel === 'book') this.settleBookSubscribe(message.req_id, internalSymbol);
         } else {
           console.warn(`[8.9.0-B][WS] Sub OK but unmapped: ${symbol}`);
@@ -1114,6 +1133,9 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       // re-derived here — see `mark-kind.ts` for why re-derivation downstream is unsafe.
       // ⭐ Parse the venue stamp BEFORE the emit so the counter sees every frame, present or not.
       const _venueTs = parseVenueTimestampMs((update as any)?.timestamp);
+      if (Number.isFinite(lastPrice)) {
+        this.obj5?.ticker(internalSymbol, message.type === 'update' ? 'update' : 'snapshot', _venueTs);
+      }
       // F5: the venue's OWN pair id, so this cell's population is the ticker-subscribed set —
       // which is hundreds of symbols, and NOT the same population as the `book` cell below.
       recordVenueTimestampPresence('ticker', _venueTs !== null, (update as any)?.symbol);
@@ -1709,6 +1731,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       const now = Date.now();
       if (now - this.lastPongTime > this.HEARTBEAT_INTERVAL_MS * 2) {
         console.warn(`[${this.MODULE_NAME}] No pong received, reconnecting...`);
+        this.obj5?.localAction('heartbeat_close');
         this.ws.close(4000, 'Heartbeat timeout');
         return;
       }
@@ -2476,6 +2499,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
    * Used during paper simulation reset to prevent stale price updates
    */
   clearAllSubscriptions(): void {
+    this.obj5?.localAction('subscription_reset');
     const prevSubscribed = this.subscribedSymbols.size;
     const prevPending = this.pendingSubscriptions.size;
     const prevStats = this.symbolStats.size;
@@ -2585,6 +2609,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
    * Phase 8.8.3-I7-WS-A: Clear first tick tracking (for fresh diagnostic runs)
    */
   clearFirstTickTracking(): void {
+    this.obj5?.localAction('first_tick_tracking_reset');
     this.firstTickReceived.clear();
     this.subscriptionAcks.clear();
     this.subscriptionRequests.clear();
@@ -2659,13 +2684,22 @@ export class KrakenWebSocketAdapter extends EventEmitter {
    * Phase 8.8.3-I7-WS-F (F2): Automatically subscribe to missing symbols
    * Derives Kraken pair and subscribes dynamically for symbols with coverage gaps
    */
-  async autoSubscribeMissingSymbols(activeSymbols: string[]): Promise<{
+  async autoSubscribeMissingSymbols(activeSymbols: string[], parentWork?: Obj5Work): Promise<{
     attempted: string[];
     subscribed: string[];
     failed: string[];
     unmappable: string[];
   }> {
-    const coverageAudit = await this.auditWebSocketCoverage(activeSymbols);
+    const work = parentWork ?? this.obj5?.begin('coverage');
+    let coverageAudit: Awaited<ReturnType<KrakenWebSocketAdapter['auditWebSocketCoverage']>>;
+    try {
+      coverageAudit = await this.auditWebSocketCoverage(activeSymbols);
+      if (this.obj5 && coverageAudit.some(row => row.coverage_status === 'missing' && row.kraken_ws_pair)) {
+        this.obj5.beforeEffect(work);
+      }
+    } finally {
+      if (!parentWork) this.obj5?.end(work);
+    }
     const missingSymbols = coverageAudit.filter(a => a.coverage_status === 'missing');
     const unmappableSymbols = coverageAudit.filter(a => a.coverage_status === 'unmappable');
     
@@ -3127,14 +3161,20 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     // Clear existing timer if any
     if (data.bookRevertTimer) {
       clearTimeout(data.bookRevertTimer);
+      this.obj5?.end(data.obj5BookRevertWork);
     }
     
+    const work = this.obj5?.begin('book_revert');
+    if (work) data.obj5BookRevertWork = work;
     data.bookRevertTimer = setTimeout(() => {
       if (data.classification === 'normal') {
         console.log(`[I7-WS-G][CHANNEL_REVERT] symbol=${symbol} from=book to=ticker`);
         data.currentChannel = 'ticker';
+        this.obj5?.beforeEffect(work);
         this.subscribeToSymbols([symbol]); // Resubscribe to ticker
       }
+      this.obj5?.end(work);
+      if (work) delete data.obj5BookRevertWork;
       data.bookRevertTimer = null;
     }, this.BOOK_REVERT_DELAY_MS);
   }
@@ -3232,6 +3272,8 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     this.tickFrequencyData.forEach((data) => {
       if (data.bookRevertTimer) {
         clearTimeout(data.bookRevertTimer);
+        this.obj5?.end(data.obj5BookRevertWork);
+        if (data.obj5BookRevertWork) delete data.obj5BookRevertWork;
       }
     });
     
@@ -3262,22 +3304,24 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   // I7-ROOT-FIX (A3): Wrapper for ensuring WS coverage for open positions
   async ensureCoverageForOpenPositions(reason: string): Promise<void> {
     console.log('[I7-ROOT-FIX][WS_COVERAGE]', { reason });
-    // Use existing auditWebSocketCoverage and autoSubscribeMissingSymbols
-    const { storage } = await import('../../storage.js');
-    // B-CLOSE-WRITER-COSTS P-7 (A-9; Langston inc-2 C-2): paper and live are now separate reads of their own rows; the Set union
-    // below is unchanged in effect (it already collapsed the duplicate when both reads returned the whole table).
-    const openPositions = await storage.getActiveOpenPositions('paper');
-    const livePositions = await storage.getActiveOpenPositions('live');
-    const allSymbols = [...new Set([...openPositions.map(p => p.symbol), ...livePositions.map(p => p.symbol)])];
-    
-    if (allSymbols.length > 0) {
-      const result = await this.autoSubscribeMissingSymbols(allSymbols);
-      console.log('[I7-ROOT-FIX][WS_COVERAGE_RESULT]', {
-        reason,
-        symbols: allSymbols.length,
-        subscribed: result.subscribed.length,
-        failed: result.failed.length
-      });
+    const work = this.obj5?.begin('coverage');
+    try {
+      // B-CLOSE-WRITER-COSTS P-7 (A-9): paper and live read their own rows and share one symbol union.
+      const { storage } = await import('../../storage.js');
+      const openPositions = await storage.getActiveOpenPositions('paper');
+      const livePositions = await storage.getActiveOpenPositions('live');
+      const allSymbols = [...new Set([...openPositions.map(p => p.symbol), ...livePositions.map(p => p.symbol)])];
+      if (allSymbols.length > 0) {
+        const result = await this.autoSubscribeMissingSymbols(allSymbols, work);
+        console.log('[I7-ROOT-FIX][WS_COVERAGE_RESULT]', {
+          reason,
+          symbols: allSymbols.length,
+          subscribed: result.subscribed.length,
+          failed: result.failed.length,
+        });
+      }
+    } finally {
+      this.obj5?.end(work);
     }
   }
 
@@ -3306,6 +3350,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       return { subscribed: [], count: 0 };
     }
 
+    const work = this.obj5?.begin('startup');
     try {
       const symbols = await this.i8cOpenPositionsProvider();
       
@@ -3315,6 +3360,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       }
 
       const normalizedSymbols = symbols.map(s => normalizeToInternalSymbol(s));
+      this.obj5?.beforeEffect(work);
       console.log(`[I8C-STARTUP][ENGINE_INIT_SUBSCRIBE] subscribing_to=[${normalizedSymbols.join(', ')}]`);
       // #1222 OBJ-5: ADD, never replace — the provider slot is shared by the paper and live engines and the last to
       // start wins, so a replace would strip the other engine's positions. The provider is crypto-filtered (#559).
@@ -3326,6 +3372,8 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     } catch (error) {
       console.error('[I8C-STARTUP][ERROR] Failed to subscribe to open positions:', error);
       return { subscribed: [], count: 0 };
+    } finally {
+      this.obj5?.end(work);
     }
   }
 
@@ -3342,7 +3390,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   /**
    * Phase 8.8.3-I8C (3): Resubscribe to all open positions on WebSocket reconnect
    */
-  private async i8cResubscribeAllOpenPositions(): Promise<void> {
+  private async i8cResubscribeAllOpenPositions(work?: Obj5Work): Promise<void> {
     if (!this.i8cOpenPositionsProvider) {
       console.log('[I8C-WS-RESUBSCRIBE][RECONNECT] no provider, skipping resubscribe');
       return;
@@ -3357,6 +3405,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       }
 
       const normalizedSymbols = symbols.map(s => normalizeToInternalSymbol(s));
+      this.obj5?.beforeEffect(work);
       console.log(`[I8C-WS-RESUBSCRIBE][RECONNECT] symbols=[${normalizedSymbols.join(', ')}]`);
       for (const s of normalizedSymbols) this.addIntentReason(s, 'open'); // #1222 OBJ-5: add, never replace (shared slot)
       
@@ -3397,13 +3446,19 @@ export class KrakenWebSocketAdapter extends EventEmitter {
    * Phase 8.8.3-I8C (4): Run subscription health audit
    */
   private async i8cRunSubscriptionAudit(): Promise<void> {
-    await this.i8cRunOpenPositionAudit();
+    const work = this.obj5?.begin('audit');
+    try {
+      await this.i8cRunOpenPositionAudit(work);
+    } finally {
+      this.obj5?.beforeEffect(work);
+      this.obj5?.end(work);
+    }
     // #1222 OBJ-5 (P5-3): the audit IS the retry — a deferred or partly-refused restore is picked up on the next tick,
     // whether or not any position is open (the early returns below used to end the tick before any RTB symbol was seen).
     await this.restoreIntent('audit');
   }
 
-  private async i8cRunOpenPositionAudit(): Promise<void> {
+  private async i8cRunOpenPositionAudit(work?: Obj5Work): Promise<void> {
     if (!this.i8cOpenPositionsProvider) {
       return;
     }
@@ -3414,6 +3469,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       if (openPositions.length === 0) {
         return;
       }
+      this.obj5?.beforeEffect(work);
 
       const now = Date.now();
       let subscribedCount = 0;
@@ -3479,6 +3535,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       this.subscriptionIntent.set(key, reasons);
     }
     reasons.add(reason);
+    this.obj5?.acquire(key, reason);
   }
 
   /** Withdraw `reason` from `symbol`. Returns true when nothing wants the symbol any more (the caller may unsubscribe). */
@@ -3486,7 +3543,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     const key = normalizeToInternalSymbol(symbol);
     const reasons = this.subscriptionIntent.get(key);
     if (!reasons) return true;
-    reasons.delete(reason);
+    if (reasons.delete(reason)) this.obj5?.release(key, reason);
     if (reasons.size === 0) {
       this.subscriptionIntent.delete(key);
       return true;
@@ -3501,6 +3558,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     for (const [key, reasons] of Array.from(this.subscriptionIntent.entries())) {
       if (reasons.has(reason) && !wanted.has(key)) {
         reasons.delete(reason);
+        this.obj5?.release(key, reason);
         if (reasons.size === 0) this.subscriptionIntent.delete(key);
       }
     }
@@ -3543,12 +3601,14 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   async restoreIntent(trigger: string): Promise<number> {
     const quietWhenIdle = trigger === 'audit';
     if (this.restoreInProgress) {
+      this.obj5?.startRestore(trigger, 'busy');
       if (!quietWhenIdle) {
         console.log(`[OBJ-5][RESUB] sent=0 candidates=${this.restoreCandidates().length} reasons= trigger=${trigger} skipped=restore_in_progress`);
       }
       return 0;
     }
     if (!this.isConnected) {
+      this.obj5?.startRestore(trigger, 'deferred');
       const wanted = this.subscriptionIntent.size;
       if (wanted > 0 && (trigger !== 'audit' || this.restoreDeferredLoggedGeneration !== this.socketGeneration)) {
         if (trigger === 'audit') this.restoreDeferredLoggedGeneration = this.socketGeneration;
@@ -3556,9 +3616,11 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       }
       return 0;
     }
+    const receipt = this.obj5?.startRestore(trigger, 'running');
     const candidates = this.restoreCandidates();
     let chunk = candidates.slice(0, this.RESTORE_CHUNK_SIZE);
     if (chunk.length === 0) {
+      this.obj5?.finishRestore(receipt, true, 0, 0, () => this.obj5Snapshot());
       if (!quietWhenIdle) console.log(`[OBJ-5][RESUB] sent=0 candidates=0 reasons= trigger=${trigger}`);
       return 0;
     }
@@ -3568,6 +3630,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     const reasonsSeen = new Set<string>();
     let sent = 0;
     let aborted = false;
+    let finished = false;
     try {
       while (chunk.length > 0) {
         for (const key of chunk) {
@@ -3577,14 +3640,17 @@ export class KrakenWebSocketAdapter extends EventEmitter {
         sent += chunk.length;
         if (chunk.length < this.RESTORE_CHUNK_SIZE) break;
         await new Promise(resolve => setTimeout(resolve, this.RESTORE_CHUNK_GAP_MS));
+        this.obj5?.checkRestore(receipt);
         if (!this.isConnected || this.socketGeneration !== generation) {
           aborted = true;
           break;
         }
         chunk = this.restoreCandidates().slice(0, this.RESTORE_CHUNK_SIZE);
       }
+      finished = true;
     } finally {
       this.restoreInProgress = false;
+      this.obj5?.finishRestore(receipt, finished && !aborted, candidates.length, sent, () => this.obj5Snapshot());
     }
     const reasons = Array.from(reasonsSeen).sort().join(',');
     if (aborted) {
@@ -3734,6 +3800,8 @@ export class KrakenWebSocketAdapter extends EventEmitter {
    * Phase 8.8.5: Reconnect with exponential backoff
    */
   private reconnectWithBackoff(): void {
+    this.obj5?.localAction('heartbeat_backoff');
+    const work = this.obj5?.begin('backoff');
     const delay = Math.min(
       this.BASE_RECONNECT_DELAY_MS * Math.pow(2, this.reconnectRetries),
       this.MAX_RECONNECT_DELAY_BACKOFF_MS
@@ -3759,6 +3827,10 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     this.reconnectRetries++;
     
     setTimeout(() => {
+      if (this.ws?.readyState !== WebSocket.OPEN && this.ws?.readyState !== WebSocket.CONNECTING) {
+        this.obj5?.beforeEffect(work);
+      }
+      this.obj5?.end(work);
       this.connect();
     }, delay);
   }
@@ -4426,6 +4498,8 @@ export class KrakenWebSocketAdapter extends EventEmitter {
    * Critical from Directive 8.9.5: includes state clearing
    */
   async softResubscribeAll(): Promise<void> {
+    this.obj5?.localAction('soft_resubscribe');
+    const work = this.obj5?.begin('soft_resubscribe');
     console.warn('[9.0] Triggering Safe Resubscribe...');
     this.resubscribeEvents++;
 
@@ -4460,10 +4534,15 @@ export class KrakenWebSocketAdapter extends EventEmitter {
 
     setTimeout(async () => {
       console.log(`[9.0][HEALTH] Reconnecting with ${symbolsToResubscribe.length} symbols...`);
+      if (this.ws?.readyState !== WebSocket.OPEN && this.ws?.readyState !== WebSocket.CONNECTING) {
+        this.obj5?.beforeEffect(work);
+      }
       await this.connect();
       
       // Wait for connection to establish
       await new Promise(resolve => setTimeout(resolve, 1000));
+      this.obj5?.beforeEffect(work);
+      this.obj5?.end(work);
       
       if (this.isConnected && symbolsToResubscribe.length > 0) {
         this.subscribeToSymbols(symbolsToResubscribe);
@@ -4486,6 +4565,33 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       lastHeartbeat: new Date(this.lastHeartbeat)
     };
   }
+  private obj5Snapshot() {
+    return snapshotObj5({
+      owners: this.subscriptionIntent, subscribed: this.subscribedSymbols, pending: this.pendingSubscriptions,
+      acks: this.subscriptionAcks, requests: this.subscriptionRequests,
+    });
+  }
+
+  obj5ArmState() {
+    let hasPaperOwner = false;
+    for (const reasons of this.subscriptionIntent.values()) {
+      if (reasons.has('rtb:paper')) {
+        hasPaperOwner = true;
+        break;
+      }
+    }
+    return {
+      socket: this.isConnected && this.ws?.readyState === WebSocket.OPEN ? this.ws : null,
+      generation: this.socketGeneration,
+      hasPaperOwner,
+    };
+  }
+
+  markObj5OperatorSubscription(): void {
+    this.obj5?.localAction('operator_subscription');
+  }
 }
 
-export const krakenWebSocketAdapter = new KrakenWebSocketAdapter();
+const obj5Host = createObj5HostRecorder();
+export const krakenWebSocketAdapter = new KrakenWebSocketAdapter(obj5Host?.recorder);
+obj5Host?.start(() => krakenWebSocketAdapter.obj5ArmState());
