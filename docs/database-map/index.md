@@ -1,14 +1,14 @@
 # DawnTrader database map
 
-Generated from database catalog evidence and repository ref `13154e33eb6db72fdfd7100646e4a72b77a09152`.
+Generated from database catalog evidence and repository ref `23ccd46649305a75e6031af445a636c853e6f048`.
 
-- Physical relations: 697
-- Logical relations after partition folding: 278
-- Columns: 11511
-- Constraints: 1567
-- Indexes: 2199
+- Physical relations: 707
+- Logical relations after partition folding: 279
+- Columns: 11706
+- Constraints: 1613
+- Indexes: 2234
 - RLS-enabled relations: 27
-- Scanner inputs: 2386 included, 103 excluded
+- Scanner inputs: 2394 included, 103 excluded
 
 > dt_reader does not bypass row-level security; reader-visible emptiness is not proof that a relation is empty.
 

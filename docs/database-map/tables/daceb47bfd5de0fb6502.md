@@ -19,8 +19,6 @@ RLS enabled: no; forced: no.
 
 ## Code evidence
 
-- read: `audit/run-phase31h-audit.sh:60` (raw_sql, runtime)
-- read: `audit/run-phase31h-audit.sh:110` (raw_sql, runtime)
 - ddl: `drizzle/migrations/2026-04-22-initial-schema.sql:5789` (raw_sql, migration_ddl)
 - ddl: `migrations/0000_flaky_freak.sql:2043` (raw_sql, migration_ddl)
 - read: `server/services/system-config.ts:55` (drizzle, runtime)

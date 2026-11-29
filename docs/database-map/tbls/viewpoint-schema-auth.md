@@ -9,7 +9,7 @@ All mapped relations in auth.
 | Name | Columns | Comment | Type |
 | ---- | ------- | ------- | ---- |
 | [auth.audit_log_entries](auth.audit_log_entries.md) | 5 | Auth: Audit trail for user actions. | TABLE |
-| [auth.custom_oauth_providers](auth.custom_oauth_providers.md) | 25 |  | TABLE |
+| [auth.custom_oauth_providers](auth.custom_oauth_providers.md) | 27 |  | TABLE |
 | [auth.flow_state](auth.flow_state.md) | 17 | Stores metadata for all OAuth/SSO login flows | TABLE |
 | [auth.identities](auth.identities.md) | 9 | Auth: Stores identities associated to a user. | TABLE |
 | [auth.instances](auth.instances.md) | 5 | Auth: Manages users across multiple sites. | TABLE |

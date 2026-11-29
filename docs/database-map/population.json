@@ -1119,7 +1119,7 @@
       "classifier": "suffix",
       "evidenceClass": "operator",
       "mode": "100644",
-      "oid": "2e78d1a78721eb5729d1afa683522d2c99444fb3",
+      "oid": "1cf6223766e1f42628a63c15bbbe0b992d78742f",
       "path": ".github/workflows/ci.yml",
       "type": "blob"
     },
@@ -1127,7 +1127,7 @@
       "classifier": "root_dockerfile",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "c3d6185643f9567646b2441e1be299fa710bbbef",
+      "oid": "5df90913011504b4d1d9f47235031cf131abea90",
       "path": "Dockerfile",
       "type": "blob"
     },
@@ -1169,14 +1169,6 @@
       "mode": "100644",
       "oid": "67fa487ef29f696831a8b8081f86f1457ba14621",
       "path": "audit/process-scan.mjs",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "runtime",
-      "mode": "100755",
-      "oid": "0e6937824ae7c003d7d93256ce1a9e6834474443",
-      "path": "audit/run-phase31h-audit.sh",
       "type": "blob"
     },
     {
@@ -2799,7 +2791,7 @@
       "classifier": "shebang",
       "evidenceClass": "operator",
       "mode": "100755",
-      "oid": "ded9da661cb21ae8c5a225febfd8313ed1d2f348",
+      "oid": "2f2fb362f52c2a0d48adb342e0aac28410339fce",
       "path": "comms-infra/codex/coltrane-size-watch",
       "type": "blob"
     },
@@ -3335,7 +3327,7 @@
       "classifier": "shebang",
       "evidenceClass": "operator",
       "mode": "100755",
-      "oid": "5cac0d4eea2c6a09577c598b9e7d3b0b07a538de",
+      "oid": "3fda366ba749d7f751b585e138c6f9bc483a2f9b",
       "path": "comms-infra/langston-memory/bin/langston-size-watch",
       "type": "blob"
     },
@@ -3495,7 +3487,7 @@
       "classifier": "suffix",
       "evidenceClass": "operator",
       "mode": "100644",
-      "oid": "fdb073944d03523d22dca81d7f76272433e3d3ca",
+      "oid": "b8928b6ab0872f7e842e92cd10ee0896d0a6a2e8",
       "path": "comms-infra/langston-memory/bin/test_size_watch_alerts.py",
       "type": "blob"
     },
@@ -3695,7 +3687,7 @@
       "classifier": "suffix",
       "evidenceClass": "operator",
       "mode": "100644",
-      "oid": "9cfeebd603c1b9224105dc0b76f9569a44b20e68",
+      "oid": "3b11a73aa984e4343d84874a513f3a0d90f6e447",
       "path": "comms-infra/laptop/transcript-archive/dt_dispatch_census.py",
       "type": "blob"
     },
@@ -3879,7 +3871,7 @@
       "classifier": "suffix",
       "evidenceClass": "operator",
       "mode": "100644",
-      "oid": "5d1c02bf51becddf7cc1f08e66d41928d82edb2a",
+      "oid": "92b0f73bc43119a9dd8172989a70761ace8c60fc",
       "path": "comms-infra/laptop/transcript-archive/test_dt_dispatch_census.py",
       "type": "blob"
     },
@@ -3959,7 +3951,7 @@
       "classifier": "suffix",
       "evidenceClass": "operator",
       "mode": "100644",
-      "oid": "cb3812dd875b8f7f65be9bcebe68cb6fd114a8b5",
+      "oid": "7410bfd6fb413a44e75f82ae5c5135206b264887",
       "path": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
       "type": "blob"
     },
@@ -3985,6 +3977,14 @@
       "mode": "100755",
       "oid": "5ac9b1b89e44c1d258f0bf59beb0126fb839c021",
       "path": "comms-infra/staging/dt-api-set-crew-password",
+      "type": "blob"
+    },
+    {
+      "classifier": "shebang",
+      "evidenceClass": "operator",
+      "mode": "100644",
+      "oid": "8eebb4e0c8bb2caefacf4db76389ab5ad1d62235",
+      "path": "comms-infra/staging/dt-db-helper-retire",
       "type": "blob"
     },
     {
@@ -4071,6 +4071,14 @@
       "classifier": "shebang",
       "evidenceClass": "operator",
       "mode": "100644",
+      "oid": "b25da40ae3a453e6a9dcc2a694c6fa69e4490335",
+      "path": "comms-infra/staging/install-dt-db-helper-retire",
+      "type": "blob"
+    },
+    {
+      "classifier": "shebang",
+      "evidenceClass": "operator",
+      "mode": "100644",
       "oid": "78af26d95f54f8c2d4da6900713fdd86d9a31321",
       "path": "comms-infra/staging/install-dt-db-map",
       "type": "blob"
@@ -4097,6 +4105,14 @@
       "mode": "100644",
       "oid": "1ad0ac520bc9c3a16772ac73fcee0f2d147a5d6f",
       "path": "comms-infra/staging/tests/c10_express_variants.js",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "test_only",
+      "mode": "100644",
+      "oid": "0553aaf8f20e8ccc9e21c117c7cd53e2d463bf6d",
+      "path": "comms-infra/staging/tests/db_helper_retire_tests.py",
       "type": "blob"
     },
     {
@@ -7375,6 +7391,14 @@
       "classifier": "suffix",
       "evidenceClass": "migration_ddl",
       "mode": "100644",
+      "oid": "f546c167c832b5bd296ea87653615fc956c897c8",
+      "path": "drizzle/migrations/2026-11-28-b-xstock-retained-ring-writer-guard.sql",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "migration_ddl",
+      "mode": "100644",
       "oid": "116b47421006ff81dbbdaeec274c375dfaaf6185",
       "path": "drizzle/migrations/held/2026-11-08-b-db-size-relief-cutover-reversal.sql",
       "type": "blob"
@@ -7383,7 +7407,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "c18118886babc05fb133366322cd1af8e8e57919",
+      "oid": "4a5f4c7803681c2f6715d98219e7ea448d015f27",
       "path": "e2e/config-snapshot.spec.ts",
       "type": "blob"
     },
@@ -7391,7 +7415,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "bbc09dacd9d1d8f5941d9f18dd87aabf9a1afa3b",
+      "oid": "1266c149631921e0dd4ccac482b002e226e18c75",
       "path": "e2e/phase-41F-L-e2e-validate-flow.spec.ts",
       "type": "blob"
     },
@@ -7409,14 +7433,6 @@
       "mode": "100644",
       "oid": "c64c7d7c2c923c4b59da9a62e7b4dffae8f4f546",
       "path": "generate-kraken-docs.mjs",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "runtime",
-      "mode": "100644",
-      "oid": "dae9b3aa3d595bb08d6ec6cf205517d38225a19f",
-      "path": "migrate-19g.js",
       "type": "blob"
     },
     {
@@ -7463,7 +7479,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "0341171f294269eb5436ff19651a09ddccf71acb",
+      "oid": "170e94c1e64d1fe4ee5b5d6671c9c4c25a2cb20c",
       "path": "playwright.config.ts",
       "type": "blob"
     },
@@ -7473,6 +7489,14 @@
       "mode": "100644",
       "oid": "2e7af2b7f1a6f391da1631d93968a9d487ba977d",
       "path": "postcss.config.js",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "operator",
+      "mode": "100644",
+      "oid": "92f499bc8baa55fee7284ec5c020722c66f2f466",
+      "path": "scripts/analysis/b-entry-gate-inc-d.mjs",
       "type": "blob"
     },
     {
@@ -7489,6 +7513,22 @@
       "mode": "100644",
       "oid": "c684706e51159aaf0bd5ddaed0fcec454d38231a",
       "path": "scripts/analysis/b-token-burn-cut-wake-audit.py",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "operator",
+      "mode": "100644",
+      "oid": "a953d7b48c7755b24308201b938fa88f3ea3797d",
+      "path": "scripts/analysis/b-vts-rest-deadline-candidates.sql",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "operator",
+      "mode": "100644",
+      "oid": "db2b25e8406f9a8bbe29254fba5a89b5e1739842",
+      "path": "scripts/analysis/b-vts-rest-deadline-read.py",
       "type": "blob"
     },
     {
@@ -7551,46 +7591,6 @@
       "classifier": "suffix",
       "evidenceClass": "operator",
       "mode": "100644",
-      "oid": "27b8dbecfb5c3dd17c3fc0e5a154daebb7e52d4a",
-      "path": "scripts/analysis/b_db_pool_guard_weekday_qd_read.py",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "beca317c5eb8dd3a6988c587e87c18a0e476ba04",
-      "path": "scripts/analysis/b_disk_headroom_eligibility.ts",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "56da53b84cdbdbf87132459c7a452b93490171c0",
-      "path": "scripts/analysis/b_disk_headroom_lock_sampler.sh",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "2e501f50275891dda894d8c19ff5f5091cb8a88f",
-      "path": "scripts/analysis/b_disk_headroom_set_retention.sh",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "93329b1e0321cf4ffd3992516c96f7bfb19e2bd6",
-      "path": "scripts/analysis/b_ohlc_frame_guard_futures_partial_bar_check.py",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
       "oid": "195335bd6337fbe4c1ef8e739e7ceec6e62460f3",
       "path": "scripts/analysis/b_ohlc_frame_guard_sink_acceptor_probe.sql",
       "type": "blob"
@@ -7631,7 +7631,7 @@
       "classifier": "suffix",
       "evidenceClass": "operator",
       "mode": "100644",
-      "oid": "9f15ad94a593e065d60b72ba7562f2efd382a6be",
+      "oid": "30cc0487c42649f4fb49af206b7c3f41d1b20ff5",
       "path": "scripts/analysis/b_price_side_alias_census.sh",
       "type": "blob"
     },
@@ -7639,7 +7639,7 @@
       "classifier": "suffix",
       "evidenceClass": "operator",
       "mode": "100644",
-      "oid": "2fb61d89af4f6866e492f0c17bd74818faa11a6d",
+      "oid": "0405a4f049f6210f7570de3cdf2c3eee8f01dd9d",
       "path": "scripts/analysis/b_price_side_p7a_baseline.sh",
       "type": "blob"
     },
@@ -7649,22 +7649,6 @@
       "mode": "100644",
       "oid": "59535fb7e1a729cfd40c5c8f686eca9e361e7a9e",
       "path": "scripts/analysis/b_price_side_p7f_entry_age_rung.sql",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "b67b1a3e9ec47f00a6627bce093d90bed4fbe63d",
-      "path": "scripts/analysis/b_price_side_p7h_limiter_class_census.py",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "84aff922601ceca2160abba2e40da7f1ef4b0149",
-      "path": "scripts/analysis/b_price_side_p7h_limiter_class_census.sh",
       "type": "blob"
     },
     {
@@ -7713,14 +7697,6 @@
       "mode": "100644",
       "oid": "000c6e66341e7eaef0c2ca556601e8311b498c80",
       "path": "scripts/analysis/b_vts_valve_persistence.sql",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "44682dd1f3115d2688ff522f165a2afa637d5053",
-      "path": "scripts/analysis/b_xstock_bar_availability_c6_timing_read.ts",
       "type": "blob"
     },
     {
@@ -8047,15 +8023,7 @@
       "classifier": "suffix",
       "evidenceClass": "operator",
       "mode": "100644",
-      "oid": "55141e5a9990a31f89ef80f7ba929ce7cf1b80e7",
-      "path": "scripts/analysis/obj_pa_pb.cjs",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "3e659a5dc18da8a7f3de66589ead0c78570f9b4e",
+      "oid": "4e72f86e9e33a886bcac53bc8f555c79cede6545",
       "path": "scripts/analysis/p4c-window-extract-selftest.py",
       "type": "blob"
     },
@@ -8063,7 +8031,7 @@
       "classifier": "suffix",
       "evidenceClass": "operator",
       "mode": "100644",
-      "oid": "38a9dff9e244ff88de1fd0a70a781f6472aa7dbb",
+      "oid": "04adf09391e48ecf6a98f226798d61eada4d7a64",
       "path": "scripts/analysis/p4c-window-extract.py",
       "type": "blob"
     },
@@ -8097,6 +8065,14 @@
       "mode": "100644",
       "oid": "66d228cc77f85f91b5150d29c648f44e682290ae",
       "path": "scripts/analysis/test-alert-split.mjs",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "operator",
+      "mode": "100644",
+      "oid": "daef08199b4cd8fcda606a5e32a7512d2f7cfba8",
+      "path": "scripts/analysis/test-b-vts-rest-deadline-read.py",
       "type": "blob"
     },
     {
@@ -8255,38 +8231,6 @@
       "classifier": "suffix",
       "evidenceClass": "operator",
       "mode": "100644",
-      "oid": "b7363757e97d3b870df7cbf63c64ba30dff99552",
-      "path": "scripts/analysis/xstock-refusal-holds.py",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "6e00dcc5b37504eea4016db355d0d9000486c928",
-      "path": "scripts/analysis/xstock-wide-book-stop-vs-next-open.py",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "254132acb25bcb998ee85cf3473951c0bd54ab59",
-      "path": "scripts/b-1-5-universe-audit.ts",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "ccc4d4e7130b1999dae91db8c8a5708e28f39029",
-      "path": "scripts/b-crypto-feed-watchdog-witness-backfill.ts",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
       "oid": "3670d05025f2858fb18d8fca01f0176e2a510b6e",
       "path": "scripts/b-db-regime-enum-align-proof.ts",
       "type": "blob"
@@ -8407,144 +8351,8 @@
       "classifier": "suffix",
       "evidenceClass": "operator",
       "mode": "100644",
-      "oid": "8ceefa08ba12d553949764556082e036dcaa58e4",
-      "path": "scripts/b-pattern-evidence-15m-study.ts",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "295ac7df1f344e27d2b6140958ec01184f9b820f",
-      "path": "scripts/b-pattern-winner-traits-study.ts",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "0459271deffb2ba29a6e20f2015f64895548e8cc",
-      "path": "scripts/b-phase-a2-backfill.ts",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "64153bcf90c312b2e7f9771cea6436900db21a26",
-      "path": "scripts/b-xstock-calib-b1a-replay.ts",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "71494fe85ea46883f5061a05158a4320632142f9",
-      "path": "scripts/b-xstock-calib-b3-regime-audit.ts",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "37f51209c2397a08dea7e8408b1254f48bc751cf",
-      "path": "scripts/b-xstock-calib-b31a-gate-audit-2.ts",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "3315456d92cce5b24e23db8ebbf93ff566c5d153",
-      "path": "scripts/b-xstock-calib-b31a-gate-audit.ts",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "d8a21fad939809eee1d50fc4605e3d6437b37d9e",
-      "path": "scripts/b4-bar-frequency-study.ts",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "bb188c3f15ebbd8bc4eaa2e9ffad76ffeae0341b",
-      "path": "scripts/b4-dbs-15m-recompute.ts",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "2ef576943cd7a8aa64da57dfca8cd634ff235e4a",
-      "path": "scripts/b4-regime-parity.ts",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "9649b376abec2e70bcf093a0fe724f2949b4edb7",
-      "path": "scripts/b4-regime-recalib-study.ts",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "c1ff05639877fd4237b330adbd97292e9ebb02b5",
-      "path": "scripts/b4-vndi-recalib-study.ts",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "46f9c0e7866e1888b9ce628fd6368cf9078b68a8",
+      "oid": "58fcbe7619a96e5cc43736ea4f8c0a7d86d62b1e",
       "path": "scripts/b5-amr-correctness-audit.ts",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "66234d53a810fb2caf3baa6c8a99be8b5e43faed",
-      "path": "scripts/b5-w20c-provenance-replay.ts",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "64e5832a0640a4224e64c8150e36b1628f296265",
-      "path": "scripts/b5-w2a-geometry-sweep.ts",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "5c453812dfc42c1b0ff1b23aaa8caded12fad275",
-      "path": "scripts/b5c-diag.cjs",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "1e93d64ff8b472dd78fcdba44d8da39c80ba71d8",
-      "path": "scripts/b5c-poll.cjs",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "637d0779897b615e4c18e324f5c8e9a7ab91b34d",
-      "path": "scripts/b5c-verify.cjs",
       "type": "blob"
     },
     {
@@ -8639,6 +8447,14 @@
       "classifier": "suffix",
       "evidenceClass": "operator",
       "mode": "100644",
+      "oid": "5b72ef48698f46c1ca35e688dc12e3fbdb92e3af",
+      "path": "scripts/b8c-off-removal-verify-a.mjs",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "operator",
+      "mode": "100644",
       "oid": "c029360086f5d7675efb1dc4c4ef4993c29f851d",
       "path": "scripts/batch-verify/b-alert-actor-allowlist/p987_capture.py",
       "type": "blob"
@@ -8655,7 +8471,7 @@
       "classifier": "suffix",
       "evidenceClass": "operator",
       "mode": "100644",
-      "oid": "84c495d5bc2e478731b60b1b37b9a4859c82404b",
+      "oid": "90da56563b6b16e798a24dd8d7ef353837384617",
       "path": "scripts/batch-verify/b-alert-actor-allowlist/p987_verify.sh",
       "type": "blob"
     },
@@ -8807,6 +8623,14 @@
       "classifier": "suffix",
       "evidenceClass": "operator",
       "mode": "100644",
+      "oid": "fcde0a9268a9567a0db33c9aaf38eb11a26b4c03",
+      "path": "scripts/credential-scan.py",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "operator",
+      "mode": "100644",
       "oid": "27d6b016c4f2932c0192379f43c81d5e9424bc7a",
       "path": "scripts/crew-tooling/alert-delta.mjs",
       "type": "blob"
@@ -8897,6 +8721,30 @@
       "mode": "100644",
       "oid": "cc366dcc3fcd9ee39f9df6fa9a2f38b976da9472",
       "path": "scripts/crew.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "operator",
+      "mode": "100644",
+      "oid": "2d7000faa300743b0e9e605e3ccf19adea74c98d",
+      "path": "scripts/db-helper-retire/build-ledger.mjs",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "test_only",
+      "mode": "100644",
+      "oid": "90ae4a34f171369093f2fb0009125ade8c6a6e04",
+      "path": "scripts/db-helper-retire/tests/validator.test.mjs",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "operator",
+      "mode": "100644",
+      "oid": "1878ed958b71afb2a3a6d0e1a23fa186b06c7d55",
+      "path": "scripts/db-helper-retire/validate.mjs",
       "type": "blob"
     },
     {
@@ -9055,7 +8903,7 @@
       "classifier": "suffix",
       "evidenceClass": "operator",
       "mode": "100755",
-      "oid": "b97f968549cd5b8de353bf9a3e8d0bd1ba3a02cf",
+      "oid": "9c4a1e191654045ed6a0771ca3d9670ee57e9f18",
       "path": "scripts/dt-deploy.sh",
       "type": "blob"
     },
@@ -9071,7 +8919,7 @@
       "classifier": "suffix",
       "evidenceClass": "operator",
       "mode": "100755",
-      "oid": "898a9b7e3b8ff0125b03bba47221070f78455354",
+      "oid": "de07d125deaa7af76d2b25ab8a0606e717e9c02b",
       "path": "scripts/e2e-validate-flow-backend.ts",
       "type": "blob"
     },
@@ -9209,22 +9057,6 @@
       "mode": "100644",
       "oid": "82183c9178753b5a48f000387ad1dfb56c40ae20",
       "path": "scripts/governance-checker/poller.test.mjs",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "b60c13d998b4a35acf8781437da53a44f982179e",
-      "path": "scripts/hce/hce_ohlc_sim.py",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "operator",
-      "mode": "100644",
-      "oid": "0c69a287db6b791c7af7a4959335a6a092626295",
-      "path": "scripts/hce/hce_rawfeat.py",
       "type": "blob"
     },
     {
@@ -9607,7 +9439,7 @@
       "classifier": "suffix",
       "evidenceClass": "operator",
       "mode": "100755",
-      "oid": "786a8c16acdf3b2591127541410bb72b95a32d1f",
+      "oid": "a73cb11e173f8651b1725a64cdaca26aa1aa594b",
       "path": "scripts/phase3c-api-benchmark.sh",
       "type": "blob"
     },
@@ -9615,7 +9447,7 @@
       "classifier": "suffix",
       "evidenceClass": "operator",
       "mode": "100644",
-      "oid": "3f14e31d2fb1efcf663799547710f5ed20a8f3d4",
+      "oid": "e114b1baa488e90887e9b877b6a613d431c41d35",
       "path": "scripts/pm/alert-followup.mjs",
       "type": "blob"
     },
@@ -9695,7 +9527,7 @@
       "classifier": "suffix",
       "evidenceClass": "operator",
       "mode": "100644",
-      "oid": "8be6a61664dec34324842117226be8cc16784ece",
+      "oid": "b510dfdde0b2bbab33abacfa8ce08d7715d9c446",
       "path": "scripts/system-alerts.ts",
       "type": "blob"
     },
@@ -9703,7 +9535,7 @@
       "classifier": "suffix",
       "evidenceClass": "operator",
       "mode": "100644",
-      "oid": "ae699ae37d83774b4fa6b21ab1013cdc3933d186",
+      "oid": "c20054d5d1775454eaf89522fd788535bb4d2b90",
       "path": "scripts/test-dt-deploy-windows.py",
       "type": "blob"
     },
@@ -9903,7 +9735,23 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "8c4dcebcd93908d22c5661eab22a6ec681d55cea",
+      "oid": "0e35de13bc1959c15c37060d28b86a87dbbc0965",
+      "path": "server/asset_classes/xstock_spot/book-state-ring-boot.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "runtime",
+      "mode": "100644",
+      "oid": "8bcc21a5c7abf0181a072630c653a40c0c262433",
+      "path": "server/asset_classes/xstock_spot/book-state-ring-monitor.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "runtime",
+      "mode": "100644",
+      "oid": "fe342ee7ab8e191aa3030cd092e049ea9c6577c8",
       "path": "server/asset_classes/xstock_spot/book-state-ring-store.ts",
       "type": "blob"
     },
@@ -9911,7 +9759,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "c0428186ec0866079ebb45de72275a3271d5642a",
+      "oid": "2811d9cc05856bb95806a8d4d45ace12d5005119",
       "path": "server/asset_classes/xstock_spot/book-state-tracker.ts",
       "type": "blob"
     },
@@ -10103,7 +9951,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "235b9da842c1fd949ec63d6101e1c32212e27351",
+      "oid": "26ffa8f3033e723fc4c05b234582c67795cfac81",
       "path": "server/asset_classes/xstock_spot/regime-thresholds.ts",
       "type": "blob"
     },
@@ -10463,7 +10311,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "f157f8b0ae3dc43f4ea4dcabac5b9327c5f8f89b",
+      "oid": "1331d90183e6716e888ae0062b9bac628de7d357",
       "path": "server/core/calculations/touch-price.ts",
       "type": "blob"
     },
@@ -10631,7 +10479,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "1e524a4c647e7f2a1dad3a6443e3b103ef51c9f5",
+      "oid": "545484546e142ec5bfedb455dc8f921cc2b113e5",
       "path": "server/core/math/maker-taker-decision.ts",
       "type": "blob"
     },
@@ -10831,6 +10679,14 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
+      "oid": "c1d51589cb005103e9e2f4638c0a05f71ef71c1e",
+      "path": "server/core/observability/entry-gate-evidence.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "runtime",
+      "mode": "100644",
       "oid": "e16b47295f2a32863c3ba522825843e84148b668",
       "path": "server/core/observability/unknown-strategy-counter.ts",
       "type": "blob"
@@ -10871,7 +10727,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "81a78392b70855759877f753be1d783ce916fd24",
+      "oid": "4feb98113e0a6dbfe7f01d8dbd235f6aba6a32fa",
       "path": "server/core/rtb/ready_to_buy_service.ts",
       "type": "blob"
     },
@@ -10935,7 +10791,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "c02b035281e98e34290f5ca54b9a3597bc0bb7a8",
+      "oid": "8948322833d756d5dbc7faf7b36103aba2b616d9",
       "path": "server/core/trading/crypto-birth-levels.ts",
       "type": "blob"
     },
@@ -10991,7 +10847,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "4711b594e91d8fcc2f864ce03b30b026fdfd3d5d",
+      "oid": "59e3abe03464c4b8e567c3ceb9813b6a203091ea",
       "path": "server/core/trading/level-build-config.ts",
       "type": "blob"
     },
@@ -11001,6 +10857,14 @@
       "mode": "100644",
       "oid": "70ecb7924275daa5b183c489eba1041f5d9f4171",
       "path": "server/core/trading/level-rebase.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "runtime",
+      "mode": "100644",
+      "oid": "3e3c0c979569cb8f941250c4631c5e94b0c03d3a",
+      "path": "server/core/trading/paper-maker-refusal-evidence.ts",
       "type": "blob"
     },
     {
@@ -11231,7 +11095,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "7f18336dcb5c0e38529f28aded34755f3ca3063f",
+      "oid": "5062a9e0e7c8af1c72eaa127196524f669172723",
       "path": "server/index.ts",
       "type": "blob"
     },
@@ -11279,7 +11143,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "ae67bec6fcbbf285985ec031742132a4400957c3",
+      "oid": "36dc3597c149506ce94ea67bee5595531dc4bfda",
       "path": "server/markets/kraken-asset-pairs-service.ts",
       "type": "blob"
     },
@@ -11359,7 +11223,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "72f2e38d3a9bca8b8934104976cf69f337d1c737",
+      "oid": "ee87aecc71961a8256e14cf18b12d78ad97f84ed",
       "path": "server/routes.ts",
       "type": "blob"
     },
@@ -11815,6 +11679,14 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
+      "oid": "19cfa0f8c02b31a1068d21c70b71306a370557f8",
+      "path": "server/scripts/reap-system-alert-lock.mjs",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "runtime",
+      "mode": "100644",
       "oid": "180d77e08103739edc46af54d2540df207cd90a1",
       "path": "server/scripts/recalibrate-predictive-weights.ts",
       "type": "blob"
@@ -11855,7 +11727,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "2fc318eb9ed534bd0d9a50c16c87cdeb8f6e256e",
+      "oid": "719e654b2221ece59cc015e02e07dbcfba4c15bd",
       "path": "server/scripts/staging-liveness-watchdog.mjs",
       "type": "blob"
     },
@@ -11919,7 +11791,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "8568d2ecfc32cdf0fe03e312da2f57bc03c30180",
+      "oid": "fe5604fada8c017a6e3b9b925760622b722873e8",
       "path": "server/services/active-engine-service.ts",
       "type": "blob"
     },
@@ -11927,7 +11799,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "5cb44a71ff8e5751bfc3f267f65644c326aa2b08",
+      "oid": "af966ab1503e66098bb5e58720e4bb4bfa5b2e50",
       "path": "server/services/active-execution-engine.ts",
       "type": "blob"
     },
@@ -11943,7 +11815,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "087fe5fc5b930ebd95e63119357b51fd2bf2cfb4",
+      "oid": "861d323348b025324f54cf1b8d6db2b3620430a2",
       "path": "server/services/active-portfolio-manager.ts",
       "type": "blob"
     },
@@ -11967,7 +11839,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "cc9c52c3df07cd80a628df638597c2a0d7ba6668",
+      "oid": "174e62ba270113899f4247ea8827c18a899b3ef2",
       "path": "server/services/active-session-reset.ts",
       "type": "blob"
     },
@@ -12295,7 +12167,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "0be1ca51b25d314a067a1c582108fa9273eecd4d",
+      "oid": "ea57b86711153e539693fce8dba613abf8960d80",
       "path": "server/services/central-clock.ts",
       "type": "blob"
     },
@@ -12951,6 +12823,14 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
+      "oid": "4e539239b8c90b3c1675084114bdef137b3d01df",
+      "path": "server/services/execution/paper-xstock-exit-quote.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "runtime",
+      "mode": "100644",
       "oid": "affdde07de2b8cd2ee9e8abff063da6f40fd6d0b",
       "path": "server/services/execution/types.ts",
       "type": "blob"
@@ -12967,7 +12847,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "d1a575b23efbfd78a5c58b670fda02c328e33351",
+      "oid": "fb3a9146b7a8973b9aaff9a345210a12eb599cf7",
       "path": "server/services/exit-refusal-tally.ts",
       "type": "blob"
     },
@@ -13375,7 +13255,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "01407d6a708f61fa3df8a960947b6853f6ae1eda",
+      "oid": "bf8fb6b6c5feefbda57687aa88ed9cac1e8b49bd",
       "path": "server/services/live-pricing-adapter.ts",
       "type": "blob"
     },
@@ -13449,6 +13329,14 @@
       "mode": "100644",
       "oid": "5c09a1645ca810b6522d74826d67a33bd53fe0bd",
       "path": "server/services/market-data/feed-health-aggregate.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "runtime",
+      "mode": "100644",
+      "oid": "4c34b01aa93d32897345a67b2908e2c971ee5bb6",
+      "path": "server/services/market-data/kraken-price-source-diagnostics.ts",
       "type": "blob"
     },
     {
@@ -13687,7 +13575,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "e70d39d4dc8032c476e56b520f240432aae48f2e",
+      "oid": "c90d9037cdc9896a363646ebae4e7e75e5b39628",
       "path": "server/services/operator-close-response.ts",
       "type": "blob"
     },
@@ -13705,6 +13593,14 @@
       "mode": "100644",
       "oid": "2e6572672e62463a77e78b29f532ab90a61c61c4",
       "path": "server/services/outcome-seam-alerts.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "runtime",
+      "mode": "100644",
+      "oid": "ffea5bd05e09afed85afc332ab22b00d8d7ce934",
+      "path": "server/services/paper-entry-publication.ts",
       "type": "blob"
     },
     {
@@ -13767,7 +13663,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "6c286c0842e506b2f70e38d4ce166aa0ce647d84",
+      "oid": "db175b395ae2cd225612946c1dfc3a29f4473755",
       "path": "server/services/passive-archive/equity-spot-archiver.ts",
       "type": "blob"
     },
@@ -13951,7 +13847,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "c4ec433fb43984c8efc2d88fa95b50fbdd0f7b7f",
+      "oid": "bd8a9ea3a051e3472c7a1d1a8b3d2c740463cc0e",
       "path": "server/services/price-cache.ts",
       "type": "blob"
     },
@@ -14087,7 +13983,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "b0ee8bb3e750ef394dca3091e7748cfff81f3c40",
+      "oid": "96fbf9b5e318182179f253f22dc1a35ea77e54c7",
       "path": "server/services/rtb-metrics-service.ts",
       "type": "blob"
     },
@@ -14095,7 +13991,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "913d9f9ba253f06c4e56fc49a74c56599f1f835d",
+      "oid": "f81411557aaf07ec42f207795965f4573380e78b",
       "path": "server/services/rtb-refresh-service.ts",
       "type": "blob"
     },
@@ -14231,7 +14127,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "c38974f1fae2c2359b310b76c4d1d60db7c24646",
+      "oid": "8678836192abf01809336ef2f82485e7035c5b92",
       "path": "server/services/signal-orchestrator.ts",
       "type": "blob"
     },
@@ -14415,7 +14311,23 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "312077e38951df4966fe90067c2cd72e89aa6852",
+      "oid": "160e706a39d41b0e137f0c063d188ff17a42edf1",
+      "path": "server/services/system-alert-file-lock.d.mts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "runtime",
+      "mode": "100644",
+      "oid": "268942de7d8f0a3bf6a35058461b8bd0154a4183",
+      "path": "server/services/system-alert-file-lock.mjs",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "runtime",
+      "mode": "100644",
+      "oid": "3804175c4ec73f75fbb038a23d1f03e1a69a04ec",
       "path": "server/services/system-alerts.ts",
       "type": "blob"
     },
@@ -14487,7 +14399,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "d8c5c3c47c208764caf51814fd92fa8277ded587",
+      "oid": "efe37192a27531f4c116ab52aa21344c9a5dd7a3",
       "path": "server/services/tec-evaluator.ts",
       "type": "blob"
     },
@@ -14543,7 +14455,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "cdad24fdd3a529cfe8d1242ad5134f8c342d20f8",
+      "oid": "06cb42d35bd54a0fd5f1229e307f608b1328429c",
       "path": "server/services/trade-record-restore.ts",
       "type": "blob"
     },
@@ -14583,7 +14495,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "c0f3b138284cdaf7c54d1de50c551b11f9cb8e5a",
+      "oid": "42e6041c0d80c2af052f109a81fabf9138eba79e",
       "path": "server/services/trailing-exit-controller.ts",
       "type": "blob"
     },
@@ -14695,7 +14607,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "ed177442785c8963341b6249a01fc6ddd0447bac",
+      "oid": "6f3689de24457a9504fb308f77d4f125f6e47b63",
       "path": "server/services/vts-runner.ts",
       "type": "blob"
     },
@@ -14713,6 +14625,22 @@
       "mode": "100644",
       "oid": "a10ed34a839a2ca7f2c98a2e245baa2f38c35585",
       "path": "server/services/vts-trade-persistence.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "runtime",
+      "mode": "100644",
+      "oid": "825be86787b3c5f3d34fd174719c0b5d2d0d0b73",
+      "path": "server/services/watchdog-alert-store.d.mts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "runtime",
+      "mode": "100644",
+      "oid": "09a80b9816e551446e46d686e6edbb09ba5723ab",
+      "path": "server/services/watchdog-alert-store.mjs",
       "type": "blob"
     },
     {
@@ -14775,7 +14703,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "b8f4a4b2141a873d14fb78248fe36b37af752b0c",
+      "oid": "86775fb065667901b9eca14acfb8aeb7378d37bb",
       "path": "server/startup/b72-warmup.ts",
       "type": "blob"
     },
@@ -14863,14 +14791,6 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "d0bf40ef32bdce8bc9505820e4d3616b39a217dd",
-      "path": "server/startup/test-user-seeder.ts",
-      "type": "blob"
-    },
-    {
-      "classifier": "suffix",
-      "evidenceClass": "runtime",
-      "mode": "100644",
       "oid": "ba0450ec518a58711ca64b99c5676d884c60cf29",
       "path": "server/startup/trading-bootstrap.ts",
       "type": "blob"
@@ -14879,7 +14799,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "10d62b43916040a61132f10acacd312add8cf2e0",
+      "oid": "569ae07b3290d489ebdca01a0796189ccbcd6183",
       "path": "server/storage.ts",
       "type": "blob"
     },
@@ -15095,6 +15015,14 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
+      "oid": "5a731bae34d18459a530cb41e2c7d85cc98650f7",
+      "path": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "test_only",
+      "mode": "100644",
       "oid": "45fac150ae4688094d12277ba926e6c0d8858ea4",
       "path": "server/tests/integration/b-expectancy-tuning-rows-retire.test.ts",
       "type": "blob"
@@ -15111,7 +15039,7 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "bb111c0557adb2ce17150c920d76a199dbc2239e",
+      "oid": "b0b381f420a6e28405108b180fb93819f711c9c2",
       "path": "server/tests/integration/b-loss-window-operator-closes-db.test.ts",
       "type": "blob"
     },
@@ -15151,8 +15079,16 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "baa8d125b4cc40862906ac2392935ae4b9847232",
+      "oid": "14af8951400eb29434dfa0f70307bc3c0deef6fc",
       "path": "server/tests/integration/b-sizing-legacy-deletion-fence.test.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "test_only",
+      "mode": "100644",
+      "oid": "5b5ac99a5c65cfe7876ac0acfe49d2d25905fff4",
+      "path": "server/tests/integration/b-vts-rest-deadline-paper-maker-db.test.ts",
       "type": "blob"
     },
     {
@@ -15169,6 +15105,38 @@
       "mode": "100644",
       "oid": "50ef60fc4363541a60fd799258bb7729bb2fa91a",
       "path": "server/tests/integration/b-xstock-bar-availability-revision.test.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "test_only",
+      "mode": "100644",
+      "oid": "3399972adb94ca77e4d0bfd6007429e1229799aa",
+      "path": "server/tests/integration/b-xstock-paper-trade-transition-db.test.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "test_only",
+      "mode": "100644",
+      "oid": "06d53ad9054b8fddd1d5093527f60c1388b2eb66",
+      "path": "server/tests/integration/b-xstock-retained-ring-boot.test.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "test_only",
+      "mode": "100644",
+      "oid": "468971c884651328a0aa533177ceab253b4292eb",
+      "path": "server/tests/integration/b-xstock-retained-ring-writer-baseline.test.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "test_only",
+      "mode": "100644",
+      "oid": "59418dda32d78170a30fb29599875015bd9b7c6d",
+      "path": "server/tests/integration/b-xstock-retained-ring-writer-guard.test.ts",
       "type": "blob"
     },
     {
@@ -15225,6 +15193,14 @@
       "mode": "100644",
       "oid": "5b269d73a1261dabf9323e8417484bd693841e33",
       "path": "server/tests/integration/f-g-1-ohlc-arrival-guard.test.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "test_only",
+      "mode": "100644",
+      "oid": "04e8dca5ea15784e8af4cb5d4e95b8b630aa1403",
+      "path": "server/tests/integration/fixtures/xstock-retained-ring-process.ts",
       "type": "blob"
     },
     {
@@ -15415,7 +15391,7 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "9ab32188cd925d7f1dadb2bb62431f0f659b59dc",
+      "oid": "4b429df07197719af78286e105f360868ae7e51b",
       "path": "server/tests/unit/b-book-state-restart-durable.test.ts",
       "type": "blob"
     },
@@ -15431,7 +15407,7 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "2ca7c1d7bfe85874957a5fdbd8f72eac1c6375a2",
+      "oid": "6114a4728d88bcc98f277ed8da3c01d405a90fce",
       "path": "server/tests/unit/b-class-leg-fill-mode-engine.test.ts",
       "type": "blob"
     },
@@ -15455,7 +15431,7 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "2f0ddfbd8d00a8982f6292bfec52732ca59d3696",
+      "oid": "a00f929951c773e36631e90830e5dff84f589a54",
       "path": "server/tests/unit/b-close-writer-costs-operator.test.ts",
       "type": "blob"
     },
@@ -15471,7 +15447,7 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "e782f928bb633f3bf9773f6ef715ca0d6af2e742",
+      "oid": "be66ecd30d78d4607e26c46d15541935663cee00",
       "path": "server/tests/unit/b-close-writer-costs-p14.test.ts",
       "type": "blob"
     },
@@ -15479,7 +15455,7 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "207c8a41a094a54cb780d782aa20a6496258b476",
+      "oid": "d69a4be94113084b7ee45c54132e9949c766f026",
       "path": "server/tests/unit/b-close-writer-costs-p14b.test.ts",
       "type": "blob"
     },
@@ -15487,7 +15463,7 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "da28a09e78d2372107dd1627c331284ae14d7d57",
+      "oid": "8d793a1ccfb7e32247e78f6fb60a1ff6a6b9d20c",
       "path": "server/tests/unit/b-close-writer-costs-stop-cleanup.test.ts",
       "type": "blob"
     },
@@ -15647,7 +15623,7 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "5b83fc7d59f8c96fb54c3fbf92b4601fa9155143",
+      "oid": "2f9e8149dbdbb3fa6b2b903db759220401a728ce",
       "path": "server/tests/unit/b-db-size-relief-hot-horizon.test.ts",
       "type": "blob"
     },
@@ -15727,7 +15703,7 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "a9088e1fdea8b13763e83b244306be5962f11a46",
+      "oid": "0d5c034fb66eda6328eca45abff9d66735124019",
       "path": "server/tests/unit/b-engine-stop-duration-column.test.ts",
       "type": "blob"
     },
@@ -15735,7 +15711,7 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "361a52ae749eaee9ea38f30dac4508f5f4b29d2f",
+      "oid": "d8ec74dbc207af93787b9f30845fa2e2b4cca0a6",
       "path": "server/tests/unit/b-entry-consumption-freshness-engine.test.ts",
       "type": "blob"
     },
@@ -15777,6 +15753,22 @@
       "mode": "100644",
       "oid": "ba9643dc32bdd9166659eef307c2853d222b51aa",
       "path": "server/tests/unit/b-entry-gate-inc-c.test.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "test_only",
+      "mode": "100644",
+      "oid": "12331a883b933a661a121879369e82e4175d2867",
+      "path": "server/tests/unit/b-entry-gate-inc-d-refresh.test.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "test_only",
+      "mode": "100644",
+      "oid": "af02ac42137b747423a8c08f5c76e10e9ed9aa26",
+      "path": "server/tests/unit/b-entry-gate-inc-d-verifier.test.ts",
       "type": "blob"
     },
     {
@@ -15879,7 +15871,7 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "f06dd01474e95f52778c534329336fc66c3b3bf4",
+      "oid": "7dc4b3414774a04014da162f41469f92abb5deda",
       "path": "server/tests/unit/b-feed-mismatch-fix.test.ts",
       "type": "blob"
     },
@@ -15921,6 +15913,14 @@
       "mode": "100644",
       "oid": "e29bb6d6a694a290e8a385ff717e7ca461190f5b",
       "path": "server/tests/unit/b-guardrail-fail-closed.test.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "test_only",
+      "mode": "100644",
+      "oid": "0ae8d6d44981c33e0f969dd226d7448f0dccdd5e",
+      "path": "server/tests/unit/b-kraken-price-source-diagnostics.test.ts",
       "type": "blob"
     },
     {
@@ -16007,7 +16007,7 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "91b81b17de84d31db68ee651b08d4f6e10641d1c",
+      "oid": "8d6b3ea8efdc947416ce63d3f100fe45b0bdcbb5",
       "path": "server/tests/unit/b-new-42-tec-halt-resilience.test.ts",
       "type": "blob"
     },
@@ -16135,7 +16135,7 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "162df9b90b00159a5835b22f3ae2fee6d01c9c4f",
+      "oid": "2e7626db1ffb1e406dbf1b451eae1b46c9753923",
       "path": "server/tests/unit/b-price-feed-coverage-obj5-reconnect.test.ts",
       "type": "blob"
     },
@@ -16207,7 +16207,7 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "527882c093fcb2a2b4c528605ab26a6c425d0c12",
+      "oid": "33f9a0b5bddf6dbb02d88f05ba37d9c0a9901d81",
       "path": "server/tests/unit/b-price-side-8a-p4b-paper-xstock.test.ts",
       "type": "blob"
     },
@@ -16295,7 +16295,7 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "647ad5ca4ccf8fbfe8b8b36e599095aa9e2c8b17",
+      "oid": "7bf6077fcf94be7f5c150a46c99c2ba9438cd95b",
       "path": "server/tests/unit/b-price-side-obj8c-ladder-funnel.test.ts",
       "type": "blob"
     },
@@ -16343,7 +16343,7 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "56ef22956ba588901634ae219335550fd27f2169",
+      "oid": "34247d4fe1999012a01f014a57fbbe90da122deb",
       "path": "server/tests/unit/b-price-side-p7g-open-trade-lane.test.ts",
       "type": "blob"
     },
@@ -16383,7 +16383,7 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "426e1e797c727227c0ecadb31a3e7fa2ec6cb93c",
+      "oid": "d982c50110ab1a5bd18eb73a771e5d6965105bea",
       "path": "server/tests/unit/b-price-side-p7k-cache-mark-kind.test.ts",
       "type": "blob"
     },
@@ -16423,7 +16423,7 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "490f8170e382fa81119be05d2a50224b6771a072",
+      "oid": "fb198a7a2ffa494de7d2673e3596900feac8d854",
       "path": "server/tests/unit/b-rest-sides-to-cache-inc2.test.ts",
       "type": "blob"
     },
@@ -16503,7 +16503,7 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "8dbc19fbcf785752da9a8fe78a5b4e44515cc51f",
+      "oid": "ed3a5418acc1ac687acdafaad2da3d10a3ee46dd",
       "path": "server/tests/unit/b-sizing-inc2c-risk-retired.test.ts",
       "type": "blob"
     },
@@ -16543,7 +16543,7 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "e79fb903b2a92c2b58311342e74aedf6c997ea83",
+      "oid": "4769c9285b24417911f88ed4546be2584af7776f",
       "path": "server/tests/unit/b-staging-liveness-watch.test.ts",
       "type": "blob"
     },
@@ -16625,6 +16625,14 @@
       "mode": "100644",
       "oid": "bd615ade10c798ee382ca655ce1deb64e52b56a9",
       "path": "server/tests/unit/b-vts-no-decision-valve.test.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "test_only",
+      "mode": "100644",
+      "oid": "12ea8dcc4c9bafbfd73525718421fec0674ada22",
+      "path": "server/tests/unit/b-vts-rest-deadline-refusal-evidence.test.ts",
       "type": "blob"
     },
     {
@@ -16775,7 +16783,7 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "6d0c3ac89bda8bd4a86f7bcf2bf9d9f7481fe04b",
+      "oid": "37b94239d95f02a7cead7ae9c91d4e402895df96",
       "path": "server/tests/unit/b-xstock-bid-trigger-reland-inc2-chain.test.ts",
       "type": "blob"
     },
@@ -16807,7 +16815,7 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "783ec14c1b26849b2ff9940f5a76aeb1cd557aa1",
+      "oid": "5e05001aa6bb071fb693a5db6a1fed150ef3273f",
       "path": "server/tests/unit/b-xstock-bid-trigger-reland-inca.test.ts",
       "type": "blob"
     },
@@ -16825,6 +16833,14 @@
       "mode": "100644",
       "oid": "a89bd2a937dff10d0c2ba6119aa3b486f0386b41",
       "path": "server/tests/unit/b-xstock-bid-trigger-reland-incc.test.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "test_only",
+      "mode": "100644",
+      "oid": "887a56c86306dbf749733e9ad8fc9d9688df5bf6",
+      "path": "server/tests/unit/b-xstock-bid-trigger-reland-socket-lineage.test.ts",
       "type": "blob"
     },
     {
@@ -16905,6 +16921,30 @@
       "mode": "100644",
       "oid": "a8f89145c78a8110be6c0c95afc83f78a4b2673b",
       "path": "server/tests/unit/b-xstock-feed-sanity-fence.test.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "test_only",
+      "mode": "100644",
+      "oid": "08c0741d75d7d6c2b27e3940f53fa4be2f2f9ae4",
+      "path": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "test_only",
+      "mode": "100644",
+      "oid": "9b63b55c7d106ae65aa79db8df22e76f82b4b78d",
+      "path": "server/tests/unit/b-xstock-retained-ring-boot.test.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "test_only",
+      "mode": "100644",
+      "oid": "06334ef70566b86134e96611d9797a42e4633baa",
+      "path": "server/tests/unit/b-xstock-retained-ring-warning-ledger.test.ts",
       "type": "blob"
     },
     {
@@ -17087,7 +17127,7 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "657dc23bd2b232d8c3260d3a537afa5972e1f2eb",
+      "oid": "6ddddf5f53b2e303d93e921accdd8ac6922b7c46",
       "path": "server/tests/unit/b65-tec-parity.test.ts",
       "type": "blob"
     },
@@ -17671,6 +17711,14 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
+      "oid": "1578335c763b14213d8b864cb21580a02c6f699a",
+      "path": "server/tests/unit/b8c-active-birth.test.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "test_only",
+      "mode": "100644",
       "oid": "8037f8aa592409f25940f518fa56fa4b76b3f16c",
       "path": "server/tests/unit/b8c-birth-levels.test.ts",
       "type": "blob"
@@ -17679,16 +17727,16 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "412cf64c01099365a243e9844a9b957433db2ccc",
-      "path": "server/tests/unit/b8c-switch-on-wiring.test.ts",
+      "oid": "684f7be5a0f43b4ac56d614c826b65d5a6ef96a3",
+      "path": "server/tests/unit/b8c-off-removal.test.ts",
       "type": "blob"
     },
     {
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "79e4c672b7ce1f41c205062be9bd3580893961a1",
-      "path": "server/tests/unit/b8c-switch.test.ts",
+      "oid": "ea65a0643df00ebbed990632a46dc77203683d09",
+      "path": "server/tests/unit/b8c-switch-on-wiring.test.ts",
       "type": "blob"
     },
     {
@@ -18039,7 +18087,7 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
-      "oid": "1efcb0dc49a3a0ca1a456e3510a137b90e04e7c2",
+      "oid": "1253e1b8603fee905357c71c7d1a4e98c26427c1",
       "path": "server/tests/unit/p19-b4a-rtb-assetclass-resolve.test.ts",
       "type": "blob"
     },
@@ -18599,6 +18647,14 @@
       "classifier": "suffix",
       "evidenceClass": "test_only",
       "mode": "100644",
+      "oid": "9f2b48df888cfefd70ff38e516bbc8459242f009",
+      "path": "server/tests/unit/system-alert-file-lock.test.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "test_only",
+      "mode": "100644",
       "oid": "7a5ef9f4139f2c5266c01a553cd7145dbc58a46d",
       "path": "server/tests/unit/system-alerts-actor-allowlist.test.ts",
       "type": "blob"
@@ -18665,6 +18721,14 @@
       "mode": "100644",
       "oid": "bda12547b357d4bda7d7164599e02bea708fa720",
       "path": "server/tests/unit/vts-modernization.test.ts",
+      "type": "blob"
+    },
+    {
+      "classifier": "suffix",
+      "evidenceClass": "test_only",
+      "mode": "100644",
+      "oid": "cedc7553842cbaf08cffee17b38b254565faea74",
+      "path": "server/tests/unit/watchdog-alert-queue.test.ts",
       "type": "blob"
     },
     {
@@ -18807,7 +18871,7 @@
       "classifier": "suffix",
       "evidenceClass": "runtime",
       "mode": "100644",
-      "oid": "a724a1650655c77db524d1e98f45574dfccb7ef6",
+      "oid": "6ab78b654ebaac2038045b4cdd79848898fff576",
       "path": "server/utils/operation-queue.ts",
       "type": "blob"
     },
@@ -20020,7 +20084,7 @@
       "type": "blob"
     }
   ],
-  "included_count": 2386,
-  "included_path_sha256": "743a43c861e4157a0825225e10dc23438018b0ae57322f58e811db2dd1937cf2",
-  "included_tuple_sha256": "ed869f3f62d7b9b6781f5d4d00a7baa65086b9bf76efb8c01b83e5a8e95e513d"
+  "included_count": 2394,
+  "included_path_sha256": "ca4012a7c88c67844532a776a199a74348fc4718cd5f28abceac1fe964c30146",
+  "included_tuple_sha256": "8c5c0820e4d5885212fec3adbed1255badf361b9cbcbfae151d5db8c0b80d20f"
 }

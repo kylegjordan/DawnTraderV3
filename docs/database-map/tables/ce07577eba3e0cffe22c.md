@@ -45,7 +45,7 @@ RLS enabled: no; forced: no.
 - read: `drizzle/migrations/2026-11-22-b-alert-orphan-rows.sql:10` (raw_sql, migration_ddl)
 - ddl: `migrations/0000_flaky_freak.sql:2029` (raw_sql, migration_ddl)
 - ddl: `migrations/0000_flaky_freak.sql:2546` (raw_sql, migration_ddl)
-- read: `server/routes.ts:18640` (drizzle, runtime)
+- read: `server/routes.ts:18639` (drizzle, runtime)
 - insert: `server/services/alerts-service.ts:72` (drizzle, runtime)
 - read: `server/services/alerts-service.ts:137` (drizzle, runtime)
 - read: `server/services/alerts-service.ts:159` (drizzle, runtime)
