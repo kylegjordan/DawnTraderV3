@@ -117,3 +117,13 @@ The scheduled summary service started at 10:12:00.146 UTC and skipped the build 
 At 10:41:09.653 UTC the same live follow-up still held the lock. Its heartbeat was 10:39:49.677 and the derived observation window file was absent. The 10:41 UTC ledger read confirmed `88fc097f-b903-4a3e-9720-7f9c353dadbd`, `6f9fa1d3-0aa6-4ac2-aa29-61fd3b5428aa` and `c5f5b562-9e22-4570-8b03-45538a61ca80` active, unacknowledged and unresolved.
 
 P10 staging recovery stays held. Return at natural safe release or after the 11:12 UTC summary, confirmed on the timer. OLD and PM coordination is Discord `1576548857855082496`.
+
+## P10 11:12 summary and stale-register reconciliation — 2026-11-29 UTC
+
+Follow-up PID 2782209 published a summary stamped 10:58:32.684 UTC and finished successfully at 10:58:46.775. It recorded 7,626 observations across 10,679 due entries, with zero checkpoint or stage errors. Its successor started at 10:58:46.785. The 11:12 summary service ran and skipped at 11:12:00.197 under successor PID 2827405, with the published summary 13 min 27.513 s old. The service exited successfully.
+
+At 11:37:21.099 UTC PID 2827405 still held the lock, heartbeat 11:34:48.574, and the derived observation window file was absent. The exact 11:37 ledger read found `88fc097f-b903-4a3e-9720-7f9c353dadbd`, `6f9fa1d3-0aa6-4ac2-aa29-61fd3b5428aa` and `c5f5b562-9e22-4570-8b03-45538a61ca80` active, unacknowledged and unresolved.
+
+The installed parser classified P10 as stale when given the exact shared register at `10697d2d1f215973da723b35374f2a321e2870fe`, blob `5613c1400b6aff72740466508c4cdc245eb18e75`. The governance checkout had that exact blob. The prior reviewed amendment `f148e4536` moved only the expected checkpoint to November 28 09:00 UTC, the existing review cutoff. Both dates elapsed. The same parser listed the separately renewed Universe Refresh window open, confirming that it read the current file. Keep `c5f5b562` open until a reviewed renewal is effective and verified or the event can close on evidence. A renewal needs to cover both elapsed dates while retaining the existing event. The local parser matched the installed parser byte for byte. In five offline replays, the current record and either single-field change stayed stale, both fields moved together opened the window, and the same two-field replay became stale again one second after the tested cutoff. The live register was read only.
+
+P10 owner clearance remains held. INFRA posted the disposition to OLD and PM in Discord `1576563018307997697`. Return at natural safe lock release or after the verified 12:12 UTC summary. The independent Birth Cap OFF and ON reads remain at 12:09:20 and 12:28:20 UTC.
