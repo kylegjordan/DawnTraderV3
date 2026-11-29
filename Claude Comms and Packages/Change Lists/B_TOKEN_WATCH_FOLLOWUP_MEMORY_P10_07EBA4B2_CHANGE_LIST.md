@@ -167,3 +167,9 @@ The scheduled 16:12:00.447877 UTC summary skipped its build under PID 2982805. I
 Seven-day read and staging recovery remain held. OLD and PM disposition `1576632207848775785`. Next natural safe lock release or the verified 17:12 UTC summary. The Birth Cap return at 16:28:20 UTC is independent.
 
 The 16:29:37.579083 UTC read confirmed PID 2982805 still held the live follow-up lock, with a 16:28:54.621207 heartbeat. The summary still showed 15:58:41.945690 UTC and the derived window file remained absent. No disposition changed. OLD and PM have the continued hold in `1576636317779890349`. Return on natural safe lock release or the verified 17:12 UTC summary.
+
+## P10 18:12 summary and live lock read — 2026-11-29 UTC
+
+The 18:12:00.202036 UTC scheduled summary skipped under PID 2982805. The prior summary was 2 h 13 min 18 s old, so the scheduled run exited 75/TEMPFAIL. PID 2982805 subsequently published generation 18:13:39.996089 UTC and exited successfully at 18:13:51.598040. It observed 16,397 of 16,621 due entries, with 4,673 shed, 5,183 reported unclassified and zero reported checkpoint or stage errors. The successor started at 18:13:51.608252.
+
+At 18:47:02 UTC the successor PID 3051813 held the live lock with a 18:46:54.090997 heartbeat. The refreshed summary was readable and the derived seven-day window file was absent. Alerts `88fc097f`, `c5f5b562` and `6f9fa1d3` remained active and unacknowledged. P10 recovery and the seven-day read stay held. OLD and PM receipt `1576670939842871327`. Return at natural safe release or the confirmed 19:12 UTC summary. The separate Birth Cap checks are projected for 20:09:20 and 20:28:20 UTC.
