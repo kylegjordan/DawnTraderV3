@@ -157,3 +157,13 @@ The 14:28:59.303683 read confirmed the same live holder, with 14:26:40.343203 he
 At 15:12:00.199712 UTC the scheduled summary skipped its build under follow-up PID 2926920 and exited successfully. The published summary was 1 h 00 min 32.360847 s old and remained stamped 14:11:27.838819. At 15:12:14.991046 the same process held the lock with a 15:11:41.622172 heartbeat. The derived seven-day observation file was absent. The prior completed follow-up was still the 14:11:39 result documented above.
 
 Keep the seven-day read and P10 recovery held. No alert disposition changed. OLD and PM received the evidence and next return in Discord `1576616857031418008`. Return at a natural safe lock release or after the next verified 16:12 UTC summary. Keep the separate Birth Cap OFF and ON reads at 16:09:20 and 16:28:20 UTC.
+
+## P10 16:12 summary and live lock read — 2026-11-29 UTC
+
+Follow-up PID 2926920 published the 15:58:41.945690 UTC summary and finished at 15:58:53.382804. It observed 11,399 of 17,623 due entries, with 3,697 shed, 3,192 reported unclassified and no checkpoint or stage errors. PID 2982805 began immediately afterward.
+
+The scheduled 16:12:00.447877 UTC summary skipped its build under PID 2982805. It exited successfully, with the published file 13 min 18.502174 s old. At 16:12:13.516363 UTC the same live process held the lock, heartbeat 16:10:54.212753, and the derived observation window file remained absent. Exact rows `88fc097f-b903-4a3e-9720-7f9c353dadbd`, `c5f5b562-9e22-4570-8b03-45538a61ca80` and `6f9fa1d3-0aa6-4ac2-aa29-61fd3b5428aa` all read active, unacknowledged and unresolved.
+
+Seven-day read and staging recovery remain held. OLD and PM disposition `1576632207848775785`. Next natural safe lock release or the verified 17:12 UTC summary. The Birth Cap return at 16:28:20 UTC is independent.
+
+The 16:29:37.579083 UTC read confirmed PID 2982805 still held the live follow-up lock, with a 16:28:54.621207 heartbeat. The summary still showed 15:58:41.945690 UTC and the derived window file remained absent. No disposition changed. OLD and PM have the continued hold in `1576636317779890349`. Return on natural safe lock release or the verified 17:12 UTC summary.
