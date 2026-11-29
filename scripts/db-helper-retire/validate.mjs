@@ -261,7 +261,9 @@ async function main() {
   assert.equal(new Set(exclusions.entries.map((row) => row.path)).size, exclusions.entries.length, 'typed exclusion paths are unique');
   for (const row of exclusions.entries) assert(row.path && row.type && row.reason, 'typed exclusion is incomplete');
 
-  const sourceHelpers = JSON.parse(await readFile(resolve(REPO, 'docs/database-map/helpers.json'), 'utf8')).helpers;
+  const sourceHelpers = JSON.parse(git([
+    'show', '13154e33eb6db72fdfd7100646e4a72b77a09152:docs/database-map/helpers.json',
+  ], { binary: true })).helpers;
   assert.deepEqual(ledger.checked_in.slice(0, 85).map(identity), sourceHelpers.map((row) => identity({ path: row.file, line: row.line, kind: row.kind })), 'immutable 85-row B-DB-MAP source differs from ledger');
   assert.deepEqual(ledger.checked_in.slice(85).map((row) => [row.path, row.line, row.kind]), SUPPLEMENTAL, 'seven supplemental source rows differ');
 
