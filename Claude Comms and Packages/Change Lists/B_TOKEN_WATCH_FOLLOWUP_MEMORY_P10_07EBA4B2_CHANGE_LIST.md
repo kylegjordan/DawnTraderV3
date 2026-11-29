@@ -109,3 +109,11 @@ The scheduled 09:12 summary service started at 09:12:00.148 UTC. At 09:12:00.199
 PID 2730556 finished at 09:30:46.908 UTC with 9,858 observations across 10,317 due entries and zero checkpoint errors, error requeues or stage errors. It published a summary stamped 09:30:33.307 UTC, with file mtime 09:30:46.815. The next follow-up started at 09:30:46.924. At the 09:40:44.872 read, successor PID 2782209 held the lock, its heartbeat was 09:39:47.371, and the derived observation window file was absent. The reads found no usable safe gap for the seven-day window.
 
 The 09:41 UTC ledger read showed reminder `88fc097f-b903-4a3e-9720-7f9c353dadbd`, summary warning `6f9fa1d3-0aa6-4ac2-aa29-61fd3b5428aa` and stale-window warning `c5f5b562-9e22-4570-8b03-45538a61ca80` active, unacknowledged and unresolved. P10 staging recovery remains held. Return at natural safe release or after the 10:12 UTC summary. The separate Birth Cap reads remain at 10:09:20 and 10:28:20 UTC.
+
+## P10 10:12 summary and live lock read — 2026-11-29 UTC
+
+The scheduled summary service started at 10:12:00.146 UTC and skipped the build at 10:12:00.220 because follow-up PID 2782209 held the lock. The service finished successfully. The 09:30 UTC publish was 41 min 26.914 s old at the skip.
+
+At 10:41:09.653 UTC the same live follow-up still held the lock. Its heartbeat was 10:39:49.677 and the derived observation window file was absent. The 10:41 UTC ledger read confirmed `88fc097f-b903-4a3e-9720-7f9c353dadbd`, `6f9fa1d3-0aa6-4ac2-aa29-61fd3b5428aa` and `c5f5b562-9e22-4570-8b03-45538a61ca80` active, unacknowledged and unresolved.
+
+P10 staging recovery stays held. Return at natural safe release or after the 11:12 UTC summary, confirmed on the timer. OLD and PM coordination is Discord `1576548857855082496`.

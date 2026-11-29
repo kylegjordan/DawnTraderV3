@@ -276,3 +276,11 @@ Part A verdict: **PROCEED** (Discord `1573344383842132081`). His two record corr
 The scheduled OFF request at 08:09:20.637759 UTC echoed inactive at 08:09:20.866300. The five preceding full minutes contained 65 births, setting the observed threshold to 4 per minute. Of 247 births between the scheduled OFF and ON requests, 238 arrived after 60 seconds and 230 after 120 seconds. All 17 full post-grace minutes crossed the threshold, with 5–21 births per minute. The first firing minute at 08:11 recorded 12 births.
 
 The 08:28:20.627380 UTC ON request echoed active at 08:28:21.345774. The controller showed ON and two births since the request at 08:28:36 UTC. Exact critical `da270863-1073-4b6c-90eb-e160204acfda` fired at 08:13:45.034 and remained active and unacknowledged at readback. This OFF interval withholds staging recovery clearance. Keep the prior alerts and the natural schedule. The next matched-cadence observation is projected for 10:09:20 UTC OFF and 10:28:20 UTC ON.
+
+### Natural OFF and ON return — 2026-11-29 10:09–10:41 UTC
+
+The OFF request at 10:09:20.378529 UTC echoed inactive at 10:09:20.632350. The five preceding full minutes had 125 births, setting the threshold at 6.25 per minute. Retained birth records show 343 births between the OFF and ON requests, including 327 after 60 seconds and 310 after 120 seconds. All 17 full post-grace minutes exceeded the threshold, with 12–29 births per minute. The first breach, at 10:11 UTC, had 29 births.
+
+The ON request at 10:28:20.433682 UTC echoed active at 10:28:21.214484. The first minute after the ON request contained 21 births. The controller still reported ON at the 10:41 UTC read. Critical `b01124d2-61ea-412e-924a-e30a1740e129` fired at 10:13:47.383 and was active, unacknowledged and unresolved in the 10:41 UTC ledger read. The ON return confirms the switch back and the measured OFF breach keeps staging recovery held.
+
+INFRA posted the scoped disposition to OLD and PM in Discord `1576548857855082496`. The current schedule reproduces both observed ticks and projects the next OFF and ON checks at 12:09:20 UTC and 12:28:20 UTC.
