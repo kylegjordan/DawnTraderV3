@@ -127,3 +127,11 @@ At 11:37:21.099 UTC PID 2827405 still held the lock, heartbeat 11:34:48.574, and
 The installed parser classified P10 as stale when given the exact shared register at `10697d2d1f215973da723b35374f2a321e2870fe`, blob `5613c1400b6aff72740466508c4cdc245eb18e75`. The governance checkout had that exact blob. The prior reviewed amendment `f148e4536` moved only the expected checkpoint to November 28 09:00 UTC, the existing review cutoff. Both dates elapsed. The same parser listed the separately renewed Universe Refresh window open, confirming that it read the current file. Keep `c5f5b562` open until a reviewed renewal is effective and verified or the event can close on evidence. A renewal needs to cover both elapsed dates while retaining the existing event. The local parser matched the installed parser byte for byte. In five offline replays, the current record and either single-field change stayed stale, both fields moved together opened the window, and the same two-field replay became stale again one second after the tested cutoff. The live register was read only.
 
 P10 owner clearance remains held. INFRA posted the disposition to OLD and PM in Discord `1576563018307997697`. Return at natural safe lock release or after the verified 12:12 UTC summary. The independent Birth Cap OFF and ON reads remain at 12:09:20 and 12:28:20 UTC.
+
+## P10 12:12 summary and live lock read — 2026-11-29 UTC
+
+The 12:12 summary service ran and skipped the build at 12:12:00.197 UTC under follow-up PID 2827405. It exited successfully, with the then-current publish 1 h 13 min 27.513 s old. That follow-up published a summary stamped 12:34:40.582 UTC and finished at 12:34:51.490 with 9,389 observations across 9,524 due entries and zero checkpoint or stage errors. Its successor started at 12:34:51.500.
+
+At 12:38:01.570 UTC the successor PID 2877332 held the live lock with heartbeat 12:37:51.902. The derived observation window file was absent. Exact rows `88fc097f`, `6f9fa1d3` and `c5f5b562` remained active, unacknowledged and unresolved. The last verified stale-register ruling remains recorded above.
+
+P10 owner clearance remains held. INFRA posted to OLD and PM in Discord `1576578116585914419`. Return on natural safe lock release or after the 13:12 UTC summary. Birth Cap returns separately at 14:09:20 and 14:28:20 UTC.
