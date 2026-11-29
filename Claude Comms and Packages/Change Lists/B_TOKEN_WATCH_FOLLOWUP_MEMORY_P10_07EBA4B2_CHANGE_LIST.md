@@ -173,3 +173,11 @@ The 16:29:37.579083 UTC read confirmed PID 2982805 still held the live follow-up
 The 18:12:00.202036 UTC scheduled summary skipped under PID 2982805. The prior summary was 2 h 13 min 18 s old, so the scheduled run exited 75/TEMPFAIL. PID 2982805 subsequently published generation 18:13:39.996089 UTC and exited successfully at 18:13:51.598040. It observed 16,397 of 16,621 due entries, with 4,673 shed, 5,183 reported unclassified and zero reported checkpoint or stage errors. The successor started at 18:13:51.608252.
 
 At 18:47:02 UTC the successor PID 3051813 held the live lock with a 18:46:54.090997 heartbeat. The refreshed summary was readable and the derived seven-day window file was absent. Alerts `88fc097f`, `c5f5b562` and `6f9fa1d3` remained active and unacknowledged. P10 recovery and the seven-day read stay held. OLD and PM receipt `1576670939842871327`. Return at natural safe release or the confirmed 19:12 UTC summary. The separate Birth Cap checks are projected for 20:09:20 and 20:28:20 UTC.
+
+## P10 19:12 scheduled summary and lock read — 2026-11-29 UTC
+
+The scheduled 19:12:00.451376 UTC summary skipped its build under follow-up PID 3051813 and exited successfully at 19:12:00.463533. The published generation was 58 min 20.455270 s old at the skip. Its generation and file modification times were still 18:13:39.996089 and 18:13:51.503739 at the subsequent read.
+
+At 19:50:19.525043 the same live holder was present on both sides of the snapshot, with a 19:49:58.068534 heartbeat. The derived seven-day observation file was absent. The reminder `88fc097f-b903-4a3e-9720-7f9c353dadbd`, stale-window warning `c5f5b562-9e22-4570-8b03-45538a61ca80` and summary failure `6f9fa1d3-0aa6-4ac2-aa29-61fd3b5428aa` were still active and unacknowledged.
+
+Seven-day read and staging recovery remain held. OLD and PM receipt `1576687141612691549`. Return on natural safe release or after the scheduled 20:12 UTC summary. The independent Birth Cap projected OFF and ON reads remain at 20:09:20 and 20:28:20 UTC.
