@@ -9669,6 +9669,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         ...liveTrades.map(t => t.symbol)
       ])];
       
+      krakenWebSocketAdapter.markObj5OperatorSubscription();
       const result = await krakenWebSocketAdapter.autoSubscribeMissingSymbols(activeSymbols);
       
       res.json({
@@ -9824,6 +9825,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
       
       // Subscribe to all symbols (this is what the audit does)
       if (allSymbols.length > 0) {
+        krakenWebSocketAdapter.markObj5OperatorSubscription();
         krakenWebSocketAdapter.subscribeToSymbols(allSymbols);
       }
       
