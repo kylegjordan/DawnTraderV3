@@ -9,7 +9,7 @@ Relations participating in a foreign key across schema boundaries.
 | Name | Columns | Comment | Type |
 | ---- | ------- | ------- | ---- |
 | [auth.audit_log_entries](auth.audit_log_entries.md) | 5 | Auth: Audit trail for user actions. | TABLE |
-| [auth.custom_oauth_providers](auth.custom_oauth_providers.md) | 25 |  | TABLE |
+| [auth.custom_oauth_providers](auth.custom_oauth_providers.md) | 27 |  | TABLE |
 | [auth.flow_state](auth.flow_state.md) | 17 | Stores metadata for all OAuth/SSO login flows | TABLE |
 | [auth.identities](auth.identities.md) | 9 | Auth: Stores identities associated to a user. | TABLE |
 | [auth.instances](auth.instances.md) | 5 | Auth: Manages users across multiple sites. | TABLE |
@@ -99,11 +99,6 @@ Relations participating in a foreign key across schema boundaries.
 | [public.cross_agent_ethics_session](public.cross_agent_ethics_session.md) | 13 |  | TABLE |
 | [public.cross_node_alignment_log](public.cross_node_alignment_log.md) | 12 |  | TABLE |
 | [public.crypto_perp_ohlc_1m](public.crypto_perp_ohlc_1m.md) | 15 |  | PARTITIONED TABLE |
-| [public.crypto_perp_ohlc_1m_2026_10_25](public.crypto_perp_ohlc_1m_2026_10_25.md) | 15 |  | TABLE |
-| [public.crypto_perp_ohlc_1m_2026_10_26](public.crypto_perp_ohlc_1m_2026_10_26.md) | 15 |  | TABLE |
-| [public.crypto_perp_ohlc_1m_2026_10_27](public.crypto_perp_ohlc_1m_2026_10_27.md) | 15 |  | TABLE |
-| [public.crypto_perp_ohlc_1m_2026_10_28](public.crypto_perp_ohlc_1m_2026_10_28.md) | 15 |  | TABLE |
-| [public.crypto_perp_ohlc_1m_2026_10_29](public.crypto_perp_ohlc_1m_2026_10_29.md) | 15 |  | TABLE |
 | [public.crypto_perp_ohlc_1m_2026_10_30](public.crypto_perp_ohlc_1m_2026_10_30.md) | 15 |  | TABLE |
 | [public.crypto_perp_ohlc_1m_2026_10_31](public.crypto_perp_ohlc_1m_2026_10_31.md) | 15 |  | TABLE |
 | [public.crypto_perp_ohlc_1m_2026_11_01](public.crypto_perp_ohlc_1m_2026_11_01.md) | 15 |  | TABLE |
@@ -144,12 +139,12 @@ Relations participating in a foreign key across schema boundaries.
 | [public.crypto_perp_ohlc_1m_2026_12_06](public.crypto_perp_ohlc_1m_2026_12_06.md) | 15 |  | TABLE |
 | [public.crypto_perp_ohlc_1m_2026_12_07](public.crypto_perp_ohlc_1m_2026_12_07.md) | 15 |  | TABLE |
 | [public.crypto_perp_ohlc_1m_2026_12_08](public.crypto_perp_ohlc_1m_2026_12_08.md) | 15 |  | TABLE |
+| [public.crypto_perp_ohlc_1m_2026_12_09](public.crypto_perp_ohlc_1m_2026_12_09.md) | 15 |  | TABLE |
+| [public.crypto_perp_ohlc_1m_2026_12_10](public.crypto_perp_ohlc_1m_2026_12_10.md) | 15 |  | TABLE |
+| [public.crypto_perp_ohlc_1m_2026_12_11](public.crypto_perp_ohlc_1m_2026_12_11.md) | 15 |  | TABLE |
+| [public.crypto_perp_ohlc_1m_2026_12_12](public.crypto_perp_ohlc_1m_2026_12_12.md) | 15 |  | TABLE |
+| [public.crypto_perp_ohlc_1m_2026_12_13](public.crypto_perp_ohlc_1m_2026_12_13.md) | 15 |  | TABLE |
 | [public.crypto_perp_ticker_snap](public.crypto_perp_ticker_snap.md) | 21 |  | PARTITIONED TABLE |
-| [public.crypto_perp_ticker_snap_2026_10_25](public.crypto_perp_ticker_snap_2026_10_25.md) | 21 |  | TABLE |
-| [public.crypto_perp_ticker_snap_2026_10_26](public.crypto_perp_ticker_snap_2026_10_26.md) | 21 |  | TABLE |
-| [public.crypto_perp_ticker_snap_2026_10_27](public.crypto_perp_ticker_snap_2026_10_27.md) | 21 |  | TABLE |
-| [public.crypto_perp_ticker_snap_2026_10_28](public.crypto_perp_ticker_snap_2026_10_28.md) | 21 |  | TABLE |
-| [public.crypto_perp_ticker_snap_2026_10_29](public.crypto_perp_ticker_snap_2026_10_29.md) | 21 |  | TABLE |
 | [public.crypto_perp_ticker_snap_2026_10_30](public.crypto_perp_ticker_snap_2026_10_30.md) | 21 |  | TABLE |
 | [public.crypto_perp_ticker_snap_2026_10_31](public.crypto_perp_ticker_snap_2026_10_31.md) | 21 |  | TABLE |
 | [public.crypto_perp_ticker_snap_2026_11_01](public.crypto_perp_ticker_snap_2026_11_01.md) | 21 |  | TABLE |
@@ -190,6 +185,11 @@ Relations participating in a foreign key across schema boundaries.
 | [public.crypto_perp_ticker_snap_2026_12_06](public.crypto_perp_ticker_snap_2026_12_06.md) | 21 |  | TABLE |
 | [public.crypto_perp_ticker_snap_2026_12_07](public.crypto_perp_ticker_snap_2026_12_07.md) | 21 |  | TABLE |
 | [public.crypto_perp_ticker_snap_2026_12_08](public.crypto_perp_ticker_snap_2026_12_08.md) | 21 |  | TABLE |
+| [public.crypto_perp_ticker_snap_2026_12_09](public.crypto_perp_ticker_snap_2026_12_09.md) | 21 |  | TABLE |
+| [public.crypto_perp_ticker_snap_2026_12_10](public.crypto_perp_ticker_snap_2026_12_10.md) | 21 |  | TABLE |
+| [public.crypto_perp_ticker_snap_2026_12_11](public.crypto_perp_ticker_snap_2026_12_11.md) | 21 |  | TABLE |
+| [public.crypto_perp_ticker_snap_2026_12_12](public.crypto_perp_ticker_snap_2026_12_12.md) | 21 |  | TABLE |
+| [public.crypto_perp_ticker_snap_2026_12_13](public.crypto_perp_ticker_snap_2026_12_13.md) | 21 |  | TABLE |
 | [public.crypto_spot_ohlc_1m](public.crypto_spot_ohlc_1m.md) | 15 |  | PARTITIONED TABLE |
 | [public.crypto_spot_ohlc_1m_2026_10](public.crypto_spot_ohlc_1m_2026_10.md) | 15 |  | TABLE |
 | [public.crypto_spot_ohlc_1m_2026_11](public.crypto_spot_ohlc_1m_2026_11.md) | 15 |  | TABLE |
@@ -204,6 +204,7 @@ Relations participating in a foreign key across schema boundaries.
 | [public.crypto_spot_ohlc_1m_2027_08](public.crypto_spot_ohlc_1m_2027_08.md) | 15 |  | TABLE |
 | [public.crypto_spot_ohlc_1m_2027_09](public.crypto_spot_ohlc_1m_2027_09.md) | 15 |  | TABLE |
 | [public.crypto_spot_ohlc_1m_2027_10](public.crypto_spot_ohlc_1m_2027_10.md) | 15 |  | TABLE |
+| [public.crypto_spot_ohlc_1m_2027_11](public.crypto_spot_ohlc_1m_2027_11.md) | 15 |  | TABLE |
 | [public.crypto_spot_ticker_snap](public.crypto_spot_ticker_snap.md) | 21 |  | PARTITIONED TABLE |
 | [public.crypto_spot_ticker_snap_2026_10](public.crypto_spot_ticker_snap_2026_10.md) | 21 |  | TABLE |
 | [public.crypto_spot_ticker_snap_2026_11](public.crypto_spot_ticker_snap_2026_11.md) | 21 |  | TABLE |
@@ -223,6 +224,7 @@ Relations participating in a foreign key across schema boundaries.
 | [public.crypto_spot_ticker_snap_2026_12_14](public.crypto_spot_ticker_snap_2026_12_14.md) | 21 |  | TABLE |
 | [public.crypto_spot_ticker_snap_2026_12_15](public.crypto_spot_ticker_snap_2026_12_15.md) | 21 |  | TABLE |
 | [public.crypto_spot_ticker_snap_2026_12_16](public.crypto_spot_ticker_snap_2026_12_16.md) | 21 |  | TABLE |
+| [public.crypto_universe_refresh_runs](public.crypto_universe_refresh_runs.md) | 28 |  | TABLE |
 | [public.daily_briefs](public.daily_briefs.md) | 15 |  | TABLE |
 | [public.daily_performance_summary](public.daily_performance_summary.md) | 8 |  | TABLE |
 | [public.data_archive_cold_meter](public.data_archive_cold_meter.md) | 23 |  | TABLE |
@@ -377,11 +379,6 @@ Relations participating in a foreign key across schema boundaries.
 | [public.screener_results](public.screener_results.md) | 14 |  | TABLE |
 | [public.semantic_memory](public.semantic_memory.md) | 8 |  | TABLE |
 | [public.signal_eval_archive](public.signal_eval_archive.md) | 15 |  | PARTITIONED TABLE |
-| [public.signal_eval_archive_2026_11_09](public.signal_eval_archive_2026_11_09.md) | 15 |  | TABLE |
-| [public.signal_eval_archive_2026_11_10](public.signal_eval_archive_2026_11_10.md) | 15 |  | TABLE |
-| [public.signal_eval_archive_2026_11_11](public.signal_eval_archive_2026_11_11.md) | 15 |  | TABLE |
-| [public.signal_eval_archive_2026_11_12](public.signal_eval_archive_2026_11_12.md) | 15 |  | TABLE |
-| [public.signal_eval_archive_2026_11_13](public.signal_eval_archive_2026_11_13.md) | 15 |  | TABLE |
 | [public.signal_eval_archive_2026_11_14](public.signal_eval_archive_2026_11_14.md) | 15 |  | TABLE |
 | [public.signal_eval_archive_2026_11_15](public.signal_eval_archive_2026_11_15.md) | 15 |  | TABLE |
 | [public.signal_eval_archive_2026_11_16](public.signal_eval_archive_2026_11_16.md) | 15 |  | TABLE |
@@ -407,6 +404,11 @@ Relations participating in a foreign key across schema boundaries.
 | [public.signal_eval_archive_2026_12_06](public.signal_eval_archive_2026_12_06.md) | 15 |  | TABLE |
 | [public.signal_eval_archive_2026_12_07](public.signal_eval_archive_2026_12_07.md) | 15 |  | TABLE |
 | [public.signal_eval_archive_2026_12_08](public.signal_eval_archive_2026_12_08.md) | 15 |  | TABLE |
+| [public.signal_eval_archive_2026_12_09](public.signal_eval_archive_2026_12_09.md) | 15 |  | TABLE |
+| [public.signal_eval_archive_2026_12_10](public.signal_eval_archive_2026_12_10.md) | 15 |  | TABLE |
+| [public.signal_eval_archive_2026_12_11](public.signal_eval_archive_2026_12_11.md) | 15 |  | TABLE |
+| [public.signal_eval_archive_2026_12_12](public.signal_eval_archive_2026_12_12.md) | 15 |  | TABLE |
+| [public.signal_eval_archive_2026_12_13](public.signal_eval_archive_2026_12_13.md) | 15 |  | TABLE |
 | [public.signal_eval_provenance](public.signal_eval_provenance.md) | 24 |  | PARTITIONED TABLE |
 | [public.signal_eval_provenance_2026_10](public.signal_eval_provenance_2026_10.md) | 24 |  | TABLE |
 | [public.signal_eval_provenance_2026_11](public.signal_eval_provenance_2026_11.md) | 24 |  | TABLE |
@@ -456,6 +458,7 @@ Relations participating in a foreign key across schema boundaries.
 | [public.switch_on_shadow_evidence_2027_08](public.switch_on_shadow_evidence_2027_08.md) | 22 |  | TABLE |
 | [public.switch_on_shadow_evidence_2027_09](public.switch_on_shadow_evidence_2027_09.md) | 22 |  | TABLE |
 | [public.switch_on_shadow_evidence_2027_10](public.switch_on_shadow_evidence_2027_10.md) | 22 |  | TABLE |
+| [public.switch_on_shadow_evidence_2027_11](public.switch_on_shadow_evidence_2027_11.md) | 22 |  | TABLE |
 | [public.system_alerts](public.system_alerts.md) | 11 |  | TABLE |
 | [public.system_config](public.system_config.md) | 4 |  | TABLE |
 | [public.system_context](public.system_context.md) | 27 |  | TABLE |
@@ -559,15 +562,15 @@ Relations participating in a foreign key across schema boundaries.
 | [public.xstock_bar_aggregate_revision_2026_12_06](public.xstock_bar_aggregate_revision_2026_12_06.md) | 19 |  | TABLE |
 | [public.xstock_bar_aggregate_revision_2026_12_07](public.xstock_bar_aggregate_revision_2026_12_07.md) | 19 |  | TABLE |
 | [public.xstock_bar_aggregate_revision_2026_12_08](public.xstock_bar_aggregate_revision_2026_12_08.md) | 19 |  | TABLE |
+| [public.xstock_bar_aggregate_revision_2026_12_09](public.xstock_bar_aggregate_revision_2026_12_09.md) | 19 |  | TABLE |
+| [public.xstock_bar_aggregate_revision_2026_12_10](public.xstock_bar_aggregate_revision_2026_12_10.md) | 19 |  | TABLE |
+| [public.xstock_bar_aggregate_revision_2026_12_11](public.xstock_bar_aggregate_revision_2026_12_11.md) | 19 |  | TABLE |
+| [public.xstock_bar_aggregate_revision_2026_12_12](public.xstock_bar_aggregate_revision_2026_12_12.md) | 19 |  | TABLE |
+| [public.xstock_bar_aggregate_revision_2026_12_13](public.xstock_bar_aggregate_revision_2026_12_13.md) | 19 |  | TABLE |
 | [public.xstock_bar_clock_guard](public.xstock_bar_clock_guard.md) | 6 |  | TABLE |
 | [public.xstock_bar_projection_flush_admission](public.xstock_bar_projection_flush_admission.md) | 9 | Append-only xStock logical flush population admitted before projection. | TABLE |
 | [public.xstock_bar_projection_flush_completion](public.xstock_bar_projection_flush_completion.md) | 13 | Append-only xStock projection completion committed atomically with immutable revision events. | TABLE |
 | [public.xstock_bar_revision_event](public.xstock_bar_revision_event.md) | 28 | B-XSTOCK-BAR-AVAILABILITY v1: append-only post-buffer projection attempts. interval_begin remains the Kraken label; visibility is a later primary observation. | PARTITIONED TABLE |
-| [public.xstock_bar_revision_event_2026_11_16](public.xstock_bar_revision_event_2026_11_16.md) | 28 |  | TABLE |
-| [public.xstock_bar_revision_event_2026_11_17](public.xstock_bar_revision_event_2026_11_17.md) | 28 |  | TABLE |
-| [public.xstock_bar_revision_event_2026_11_18](public.xstock_bar_revision_event_2026_11_18.md) | 28 |  | TABLE |
-| [public.xstock_bar_revision_event_2026_11_19](public.xstock_bar_revision_event_2026_11_19.md) | 28 |  | TABLE |
-| [public.xstock_bar_revision_event_2026_11_20](public.xstock_bar_revision_event_2026_11_20.md) | 28 |  | TABLE |
 | [public.xstock_bar_revision_event_2026_11_21](public.xstock_bar_revision_event_2026_11_21.md) | 28 |  | TABLE |
 | [public.xstock_bar_revision_event_2026_11_22](public.xstock_bar_revision_event_2026_11_22.md) | 28 |  | TABLE |
 | [public.xstock_bar_revision_event_2026_11_23](public.xstock_bar_revision_event_2026_11_23.md) | 28 |  | TABLE |
@@ -586,6 +589,11 @@ Relations participating in a foreign key across schema boundaries.
 | [public.xstock_bar_revision_event_2026_12_06](public.xstock_bar_revision_event_2026_12_06.md) | 28 |  | TABLE |
 | [public.xstock_bar_revision_event_2026_12_07](public.xstock_bar_revision_event_2026_12_07.md) | 28 |  | TABLE |
 | [public.xstock_bar_revision_event_2026_12_08](public.xstock_bar_revision_event_2026_12_08.md) | 28 |  | TABLE |
+| [public.xstock_bar_revision_event_2026_12_09](public.xstock_bar_revision_event_2026_12_09.md) | 28 |  | TABLE |
+| [public.xstock_bar_revision_event_2026_12_10](public.xstock_bar_revision_event_2026_12_10.md) | 28 |  | TABLE |
+| [public.xstock_bar_revision_event_2026_12_11](public.xstock_bar_revision_event_2026_12_11.md) | 28 |  | TABLE |
+| [public.xstock_bar_revision_event_2026_12_12](public.xstock_bar_revision_event_2026_12_12.md) | 28 |  | TABLE |
+| [public.xstock_bar_revision_event_2026_12_13](public.xstock_bar_revision_event_2026_12_13.md) | 28 |  | TABLE |
 | [public.xstock_bar_window_manifest](public.xstock_bar_window_manifest.md) | 14 | B-XSTOCK-BAR-AVAILABILITY v1: content-addressed ordered aggregate window, shared by decision provenance instead of repeating revision arrays. | TABLE |
 | [public.xstock_bar_writer_boot_start](public.xstock_bar_writer_boot_start.md) | 5 | Append-only xStock writer boot chain used to prove deploy-safe observation continuity. | TABLE |
 | [public.xstock_bar_writer_handoff](public.xstock_bar_writer_handoff.md) | 12 | Append-only clean-drain proof for one xStock writer boot before a deploy or restart. | TABLE |
@@ -606,6 +614,7 @@ Relations participating in a foreign key across schema boundaries.
 | [public.xstock_perp_ohlc_1m_2027_08](public.xstock_perp_ohlc_1m_2027_08.md) | 15 |  | TABLE |
 | [public.xstock_perp_ohlc_1m_2027_09](public.xstock_perp_ohlc_1m_2027_09.md) | 15 |  | TABLE |
 | [public.xstock_perp_ohlc_1m_2027_10](public.xstock_perp_ohlc_1m_2027_10.md) | 15 |  | TABLE |
+| [public.xstock_perp_ohlc_1m_2027_11](public.xstock_perp_ohlc_1m_2027_11.md) | 15 |  | TABLE |
 | [public.xstock_perp_ticker_snap](public.xstock_perp_ticker_snap.md) | 21 |  | PARTITIONED TABLE |
 | [public.xstock_perp_ticker_snap_2026_10](public.xstock_perp_ticker_snap_2026_10.md) | 21 |  | TABLE |
 | [public.xstock_perp_ticker_snap_2026_11](public.xstock_perp_ticker_snap_2026_11.md) | 21 |  | TABLE |
@@ -641,13 +650,9 @@ Relations participating in a foreign key across schema boundaries.
 | [public.xstock_spot_ohlc_1m_2027_08](public.xstock_spot_ohlc_1m_2027_08.md) | 18 |  | TABLE |
 | [public.xstock_spot_ohlc_1m_2027_09](public.xstock_spot_ohlc_1m_2027_09.md) | 18 |  | TABLE |
 | [public.xstock_spot_ohlc_1m_2027_10](public.xstock_spot_ohlc_1m_2027_10.md) | 18 |  | TABLE |
+| [public.xstock_spot_ohlc_1m_2027_11](public.xstock_spot_ohlc_1m_2027_11.md) | 18 |  | TABLE |
 | [public.xstock_spot_ohlc_60m_snapshot](public.xstock_spot_ohlc_60m_snapshot.md) | 19 | B-NEW-34b (2026-05-18): Pre-aggregated 60-min OHLC buckets per xStock symbol. Cache reads on cold-start to satisfy min_ohlc_history_bars floor without live DISTINCT ON aggregation over xstock_spot_ohlc_1m duplicate rows. Refreshed by one-off pre-warm script + cache write-back-on-miss + (future B-NEW-36) weekly Fri-night/Sun-night session-lifecycle pre-warm. | TABLE |
 | [public.xstock_spot_ticker_snap](public.xstock_spot_ticker_snap.md) | 21 |  | PARTITIONED TABLE |
-| [public.xstock_spot_ticker_snap_2026_10_25](public.xstock_spot_ticker_snap_2026_10_25.md) | 21 |  | TABLE |
-| [public.xstock_spot_ticker_snap_2026_10_26](public.xstock_spot_ticker_snap_2026_10_26.md) | 21 |  | TABLE |
-| [public.xstock_spot_ticker_snap_2026_10_27](public.xstock_spot_ticker_snap_2026_10_27.md) | 21 |  | TABLE |
-| [public.xstock_spot_ticker_snap_2026_10_28](public.xstock_spot_ticker_snap_2026_10_28.md) | 21 |  | TABLE |
-| [public.xstock_spot_ticker_snap_2026_10_29](public.xstock_spot_ticker_snap_2026_10_29.md) | 21 |  | TABLE |
 | [public.xstock_spot_ticker_snap_2026_10_30](public.xstock_spot_ticker_snap_2026_10_30.md) | 21 |  | TABLE |
 | [public.xstock_spot_ticker_snap_2026_10_31](public.xstock_spot_ticker_snap_2026_10_31.md) | 21 |  | TABLE |
 | [public.xstock_spot_ticker_snap_2026_11_01](public.xstock_spot_ticker_snap_2026_11_01.md) | 21 |  | TABLE |
@@ -688,6 +693,11 @@ Relations participating in a foreign key across schema boundaries.
 | [public.xstock_spot_ticker_snap_2026_12_06](public.xstock_spot_ticker_snap_2026_12_06.md) | 21 |  | TABLE |
 | [public.xstock_spot_ticker_snap_2026_12_07](public.xstock_spot_ticker_snap_2026_12_07.md) | 21 |  | TABLE |
 | [public.xstock_spot_ticker_snap_2026_12_08](public.xstock_spot_ticker_snap_2026_12_08.md) | 21 |  | TABLE |
+| [public.xstock_spot_ticker_snap_2026_12_09](public.xstock_spot_ticker_snap_2026_12_09.md) | 21 |  | TABLE |
+| [public.xstock_spot_ticker_snap_2026_12_10](public.xstock_spot_ticker_snap_2026_12_10.md) | 21 |  | TABLE |
+| [public.xstock_spot_ticker_snap_2026_12_11](public.xstock_spot_ticker_snap_2026_12_11.md) | 21 |  | TABLE |
+| [public.xstock_spot_ticker_snap_2026_12_12](public.xstock_spot_ticker_snap_2026_12_12.md) | 21 |  | TABLE |
+| [public.xstock_spot_ticker_snap_2026_12_13](public.xstock_spot_ticker_snap_2026_12_13.md) | 21 |  | TABLE |
 | [public.xstock_spot_universe](public.xstock_spot_universe.md) | 10 |  | TABLE |
 | [public.xstock_spot_universe_overrides](public.xstock_spot_universe_overrides.md) | 8 |  | TABLE |
 | [realtime.messages](realtime.messages.md) | 11 |  | PARTITIONED TABLE |

@@ -33,6 +33,7 @@
 
 | Name | Definition |
 | ---- | ---------- |
+| idx_multipart_uploads_parts_upload_part | CREATE INDEX idx_multipart_uploads_parts_upload_part ON storage.s3_multipart_uploads_parts USING btree (upload_id, part_number) |
 | s3_multipart_uploads_parts_pkey | CREATE UNIQUE INDEX s3_multipart_uploads_parts_pkey ON storage.s3_multipart_uploads_parts USING btree (id) |
 
 ## Relations

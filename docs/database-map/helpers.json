@@ -3,7 +3,7 @@
     {
       "file": ".github/workflows/ci.yml",
       "kind": "psql process",
-      "line": 207,
+      "line": 211,
       "operations": [],
       "unresolved": [
         {
@@ -18,7 +18,7 @@
     {
       "file": ".github/workflows/ci.yml",
       "kind": "dt-sql login",
-      "line": 206,
+      "line": 210,
       "operations": [],
       "unresolved": [
         {
@@ -38,7 +38,7 @@
         {
           "evidence_class": "operator",
           "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
-          "line": 440,
+          "line": 453,
           "operation": "read",
           "relation": "public.users",
           "source": "raw_sql"
@@ -127,7 +127,7 @@
           "evidence_class": "operator",
           "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
           "kind": "sql_relation",
-          "line": 495,
+          "line": 320,
           "operation": "read",
           "source": "raw_sql",
           "token": "from error"
@@ -137,7 +137,7 @@
           "evidence_class": "operator",
           "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
           "kind": "sql_relation",
-          "line": 502,
+          "line": 508,
           "operation": "read",
           "source": "raw_sql",
           "token": "from error"
@@ -147,7 +147,7 @@
           "evidence_class": "operator",
           "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
           "kind": "sql_relation",
-          "line": 520,
+          "line": 515,
           "operation": "read",
           "source": "raw_sql",
           "token": "from error"
@@ -157,7 +157,7 @@
           "evidence_class": "operator",
           "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
           "kind": "sql_relation",
-          "line": 524,
+          "line": 532,
           "operation": "read",
           "source": "raw_sql",
           "token": "from error"
@@ -167,7 +167,57 @@
           "evidence_class": "operator",
           "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
           "kind": "sql_relation",
-          "line": 782,
+          "line": 537,
+          "operation": "read",
+          "source": "raw_sql",
+          "token": "from error"
+        },
+        {
+          "detail": "bare relation is absent from catalog",
+          "evidence_class": "operator",
+          "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
+          "kind": "sql_relation",
+          "line": 644,
+          "operation": "read",
+          "source": "raw_sql",
+          "token": "from contextlib"
+        },
+        {
+          "detail": "bare relation is absent from catalog",
+          "evidence_class": "operator",
+          "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
+          "kind": "sql_relation",
+          "line": 645,
+          "operation": "read",
+          "source": "raw_sql",
+          "token": "from io"
+        },
+        {
+          "detail": "qualified relation is absent from catalog",
+          "evidence_class": "operator",
+          "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
+          "kind": "sql_relation",
+          "line": 645,
+          "operation": "read",
+          "source": "raw_sql",
+          "token": "from unittest.mock"
+        },
+        {
+          "detail": "bare relation is absent from catalog",
+          "evidence_class": "operator",
+          "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
+          "kind": "sql_relation",
+          "line": 686,
+          "operation": "read",
+          "source": "raw_sql",
+          "token": "from error"
+        },
+        {
+          "detail": "bare relation is absent from catalog",
+          "evidence_class": "operator",
+          "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
+          "kind": "sql_relation",
+          "line": 847,
           "operation": "read",
           "source": "raw_sql",
           "token": "from the"
@@ -177,7 +227,7 @@
           "evidence_class": "operator",
           "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
           "kind": "sql_relation",
-          "line": 907,
+          "line": 977,
           "operation": "read",
           "source": "raw_sql",
           "token": "from subprocess"
@@ -187,7 +237,7 @@
           "evidence_class": "operator",
           "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
           "kind": "sql_relation",
-          "line": 926,
+          "line": 997,
           "operation": "read",
           "source": "raw_sql",
           "token": "from os"
@@ -197,7 +247,7 @@
           "evidence_class": "operator",
           "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
           "kind": "sql_relation",
-          "line": 969,
+          "line": 1039,
           "operation": "read",
           "source": "raw_sql",
           "token": "from Helsinki\""
@@ -2017,737 +2067,6 @@
       ]
     },
     {
-      "file": "migrate-19g.js",
-      "kind": "node-postgres Pool",
-      "line": 4,
-      "operations": [
-        {
-          "evidence_class": "runtime",
-          "file": "migrate-19g.js",
-          "line": 13,
-          "operation": "ddl",
-          "relation": "public.screener_filters",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "runtime",
-          "file": "migrate-19g.js",
-          "line": 14,
-          "operation": "ddl",
-          "relation": "public.screener_filters",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "runtime",
-          "file": "migrate-19g.js",
-          "line": 15,
-          "operation": "ddl",
-          "relation": "public.screener_filters",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "runtime",
-          "file": "migrate-19g.js",
-          "line": 16,
-          "operation": "ddl",
-          "relation": "public.screener_filters",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "runtime",
-          "file": "migrate-19g.js",
-          "line": 17,
-          "operation": "ddl",
-          "relation": "public.screener_filters",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "runtime",
-          "file": "migrate-19g.js",
-          "line": 28,
-          "operation": "update",
-          "relation": "public.screener_filters",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "runtime",
-          "file": "migrate-19g.js",
-          "line": 29,
-          "operation": "update",
-          "relation": "public.screener_filters",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "runtime",
-          "file": "migrate-19g.js",
-          "line": 37,
-          "operation": "update",
-          "relation": "public.screener_filters",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "runtime",
-          "file": "migrate-19g.js",
-          "line": 49,
-          "operation": "insert",
-          "relation": "public.screener_filters",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "runtime",
-          "file": "migrate-19g.js",
-          "line": 76,
-          "operation": "insert",
-          "relation": "public.screener_filters",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "runtime",
-          "file": "migrate-19g.js",
-          "line": 103,
-          "operation": "insert",
-          "relation": "public.screener_filters",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "runtime",
-          "file": "migrate-19g.js",
-          "line": 133,
-          "operation": "update",
-          "relation": "public.screener_filters",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "runtime",
-          "file": "migrate-19g.js",
-          "line": 145,
-          "operation": "insert",
-          "relation": "public.screener_filters",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "runtime",
-          "file": "migrate-19g.js",
-          "line": 172,
-          "operation": "insert",
-          "relation": "public.screener_filters",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "runtime",
-          "file": "migrate-19g.js",
-          "line": 199,
-          "operation": "insert",
-          "relation": "public.screener_filters",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "runtime",
-          "file": "migrate-19g.js",
-          "line": 228,
-          "operation": "read",
-          "relation": "public.screener_filters",
-          "source": "raw_sql"
-        }
-      ],
-      "unresolved": [
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "runtime",
-          "file": "migrate-19g.js",
-          "kind": "sql_relation",
-          "line": 62,
-          "operation": "update",
-          "source": "raw_sql",
-          "token": "UPDATE SET"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "runtime",
-          "file": "migrate-19g.js",
-          "kind": "sql_relation",
-          "line": 89,
-          "operation": "update",
-          "source": "raw_sql",
-          "token": "UPDATE SET"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "runtime",
-          "file": "migrate-19g.js",
-          "kind": "sql_relation",
-          "line": 116,
-          "operation": "update",
-          "source": "raw_sql",
-          "token": "UPDATE SET"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "runtime",
-          "file": "migrate-19g.js",
-          "kind": "sql_relation",
-          "line": 158,
-          "operation": "update",
-          "source": "raw_sql",
-          "token": "UPDATE SET"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "runtime",
-          "file": "migrate-19g.js",
-          "kind": "sql_relation",
-          "line": 185,
-          "operation": "update",
-          "source": "raw_sql",
-          "token": "UPDATE SET"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "runtime",
-          "file": "migrate-19g.js",
-          "kind": "sql_relation",
-          "line": 212,
-          "operation": "update",
-          "source": "raw_sql",
-          "token": "UPDATE SET"
-        }
-      ]
-    },
-    {
-      "file": "scripts/analysis/b_db_pool_guard_weekday_qd_read.py",
-      "kind": "psql process",
-      "line": 38,
-      "operations": [
-        {
-          "evidence_class": "operator",
-          "file": "scripts/analysis/b_db_pool_guard_weekday_qd_read.py",
-          "line": 36,
-          "operation": "read",
-          "relation": "public.scheduled_tasks_audit",
-          "source": "raw_sql"
-        }
-      ],
-      "unresolved": [
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/analysis/b_db_pool_guard_weekday_qd_read.py",
-          "kind": "dynamic_sql",
-          "line": 1
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/analysis/b_db_pool_guard_weekday_qd_read.py",
-          "kind": "sql_relation",
-          "line": 113,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "from meta"
-        }
-      ]
-    },
-    {
-      "file": "scripts/analysis/b_disk_headroom_eligibility.ts",
-      "kind": "node-postgres Client",
-      "line": 57,
-      "operations": [
-        {
-          "evidence_class": "operator",
-          "file": "scripts/analysis/b_disk_headroom_eligibility.ts",
-          "line": 62,
-          "operation": "read",
-          "relation": "public.module_constants",
-          "source": "raw_sql"
-        }
-      ],
-      "unresolved": [
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/analysis/b_disk_headroom_eligibility.ts",
-          "kind": "dynamic_sql",
-          "line": 62
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/analysis/b_disk_headroom_eligibility.ts",
-          "kind": "sql_relation",
-          "line": 77,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "FROM pg_inherits"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/analysis/b_disk_headroom_eligibility.ts",
-          "kind": "sql_relation",
-          "line": 78,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "JOIN pg_class"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/analysis/b_disk_headroom_eligibility.ts",
-          "kind": "sql_relation",
-          "line": 79,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "JOIN pg_class"
-        }
-      ]
-    },
-    {
-      "file": "scripts/analysis/b_ohlc_frame_guard_futures_partial_bar_check.py",
-      "kind": "psql process",
-      "line": 33,
-      "operations": [],
-      "unresolved": [
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/analysis/b_ohlc_frame_guard_futures_partial_bar_check.py",
-          "kind": "dynamic_sql",
-          "line": 1
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/analysis/b_ohlc_frame_guard_futures_partial_bar_check.py",
-          "kind": "sql_relation",
-          "line": 18,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "join and"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/analysis/b_ohlc_frame_guard_futures_partial_bar_check.py",
-          "kind": "sql_relation",
-          "line": 27,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "from decimal"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/analysis/b_ohlc_frame_guard_futures_partial_bar_check.py",
-          "kind": "sql_relation",
-          "line": 52,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "from interval_begin"
-        }
-      ]
-    },
-    {
-      "file": "scripts/analysis/b_xstock_bar_availability_c6_timing_read.ts",
-      "kind": "node-postgres Client",
-      "line": 40,
-      "operations": [],
-      "unresolved": [
-        {
-          "detail": "node-postgres Client has no file-local relation evidence; constructor-only or delegated use requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/analysis/b_xstock_bar_availability_c6_timing_read.ts",
-          "helper_kind": "node-postgres Client",
-          "kind": "helper_usage",
-          "line": 40
-        }
-      ]
-    },
-    {
-      "file": "scripts/analysis/obj_pa_pb.cjs",
-      "kind": "node-postgres Client",
-      "line": 27,
-      "operations": [
-        {
-          "evidence_class": "operator",
-          "file": "scripts/analysis/obj_pa_pb.cjs",
-          "line": 34,
-          "operation": "read",
-          "relation": "public.active_open_positions",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/analysis/obj_pa_pb.cjs",
-          "line": 31,
-          "operation": "read",
-          "relation": "public.closed_trades",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/analysis/obj_pa_pb.cjs",
-          "line": 46,
-          "operation": "read",
-          "relation": "public.xstock_spot_ticker_snap",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/analysis/obj_pa_pb.cjs",
-          "line": 88,
-          "operation": "read",
-          "relation": "public.xstock_spot_ticker_snap",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/analysis/obj_pa_pb.cjs",
-          "line": 91,
-          "operation": "read",
-          "relation": "public.xstock_spot_ticker_snap",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/analysis/obj_pa_pb.cjs",
-          "line": 110,
-          "operation": "read",
-          "relation": "public.xstock_spot_ticker_snap",
-          "source": "raw_sql"
-        }
-      ],
-      "unresolved": []
-    },
-    {
-      "file": "scripts/analysis/xstock-refusal-holds.py",
-      "kind": "psql process",
-      "line": 69,
-      "operations": [
-        {
-          "evidence_class": "operator",
-          "file": "scripts/analysis/xstock-refusal-holds.py",
-          "line": 37,
-          "operation": "read",
-          "relation": "public.active_open_positions",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/analysis/xstock-refusal-holds.py",
-          "line": 37,
-          "operation": "read",
-          "relation": "public.closed_trades",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/analysis/xstock-refusal-holds.py",
-          "line": 37,
-          "operation": "read",
-          "relation": "public.xstock_spot_ticker_snap",
-          "source": "raw_sql"
-        }
-      ],
-      "unresolved": [
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/analysis/xstock-refusal-holds.py",
-          "kind": "dynamic_sql",
-          "line": 1
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/analysis/xstock-refusal-holds.py",
-          "kind": "sql_relation",
-          "line": 36,
-          "operation": "ddl",
-          "source": "raw_sql",
-          "token": "copy r"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/analysis/xstock-refusal-holds.py",
-          "kind": "sql_relation",
-          "line": 37,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "from r"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/analysis/xstock-refusal-holds.py",
-          "kind": "sql_relation",
-          "line": 37,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "join lateral"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/analysis/xstock-refusal-holds.py",
-          "kind": "sql_relation",
-          "line": 37,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "join lateral"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/analysis/xstock-refusal-holds.py",
-          "kind": "sql_relation",
-          "line": 129,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "from the"
-        }
-      ]
-    },
-    {
-      "file": "scripts/analysis/xstock-wide-book-stop-vs-next-open.py",
-      "kind": "psql process",
-      "line": 8,
-      "operations": [
-        {
-          "evidence_class": "operator",
-          "file": "scripts/analysis/xstock-wide-book-stop-vs-next-open.py",
-          "line": 8,
-          "operation": "read",
-          "relation": "public.closed_trades",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/analysis/xstock-wide-book-stop-vs-next-open.py",
-          "line": 34,
-          "operation": "read",
-          "relation": "public.closed_trades",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/analysis/xstock-wide-book-stop-vs-next-open.py",
-          "line": 18,
-          "operation": "read",
-          "relation": "public.xstock_spot_ticker_snap",
-          "source": "raw_sql"
-        }
-      ],
-      "unresolved": [
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/analysis/xstock-wide-book-stop-vs-next-open.py",
-          "kind": "dynamic_sql",
-          "line": 1
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/analysis/xstock-wide-book-stop-vs-next-open.py",
-          "kind": "sql_relation",
-          "line": 1,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "from zoneinfo"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/analysis/xstock-wide-book-stop-vs-next-open.py",
-          "kind": "sql_relation",
-          "line": 37,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "from e"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/analysis/xstock-wide-book-stop-vs-next-open.py",
-          "kind": "sql_relation",
-          "line": 38,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "from e"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/analysis/xstock-wide-book-stop-vs-next-open.py",
-          "kind": "sql_relation",
-          "line": 38,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "from e"
-        }
-      ]
-    },
-    {
-      "file": "scripts/b-1-5-universe-audit.ts",
-      "kind": "node-postgres Pool",
-      "line": 49,
-      "operations": [
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-1-5-universe-audit.ts",
-          "line": 56,
-          "operation": "read",
-          "relation": "public.xstock_spot_ticker_snap",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-1-5-universe-audit.ts",
-          "line": 84,
-          "operation": "read",
-          "relation": "public.xstock_spot_ticker_snap",
-          "source": "raw_sql"
-        }
-      ],
-      "unresolved": [
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b-1-5-universe-audit.ts",
-          "kind": "sql_relation",
-          "line": 63,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "FROM depth_rolling"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b-1-5-universe-audit.ts",
-          "kind": "sql_relation",
-          "line": 76,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "FROM two_way"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b-1-5-universe-audit.ts",
-          "kind": "sql_relation",
-          "line": 90,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "FROM depth_rolling"
-        }
-      ]
-    },
-    {
-      "file": "scripts/b-crypto-feed-watchdog-witness-backfill.ts",
-      "kind": "node-postgres Client",
-      "line": 46,
-      "operations": [
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-crypto-feed-watchdog-witness-backfill.ts",
-          "line": 28,
-          "operation": "read",
-          "relation": "public.closed_trades",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-crypto-feed-watchdog-witness-backfill.ts",
-          "line": 71,
-          "operation": "update",
-          "relation": "public.closed_trades",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-crypto-feed-watchdog-witness-backfill.ts",
-          "line": 36,
-          "operation": "read",
-          "relation": "public.crypto_spot_ticker_snap",
-          "source": "raw_sql"
-        }
-      ],
-      "unresolved": [
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b-crypto-feed-watchdog-witness-backfill.ts",
-          "kind": "sql_relation",
-          "line": 41,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "FROM pop"
-        },
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b-crypto-feed-watchdog-witness-backfill.ts",
-          "kind": "dynamic_sql",
-          "line": 50
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b-crypto-feed-watchdog-witness-backfill.ts",
-          "kind": "sql_relation",
-          "line": 55,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "FROM m"
-        },
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b-crypto-feed-watchdog-witness-backfill.ts",
-          "kind": "dynamic_sql",
-          "line": 57
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b-crypto-feed-watchdog-witness-backfill.ts",
-          "kind": "sql_relation",
-          "line": 58,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "FROM closed_at"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b-crypto-feed-watchdog-witness-backfill.ts",
-          "kind": "sql_relation",
-          "line": 59,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "FROM m"
-        },
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b-crypto-feed-watchdog-witness-backfill.ts",
-          "kind": "dynamic_sql",
-          "line": 70
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b-crypto-feed-watchdog-witness-backfill.ts",
-          "kind": "sql_relation",
-          "line": 75,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "FROM m"
-        }
-      ]
-    },
-    {
       "file": "scripts/b-new-34b-prewarm-snapshot.ts",
       "kind": "node-postgres Pool",
       "line": 315,
@@ -2855,1141 +2174,80 @@
       ]
     },
     {
-      "file": "scripts/b-pattern-evidence-15m-study.ts",
-      "kind": "node-postgres Client",
-      "line": 309,
+      "file": "scripts/db-helper-retire/tests/validator.test.mjs",
+      "kind": "node-postgres Pool",
+      "line": 40,
       "operations": [],
       "unresolved": [
         {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b-pattern-evidence-15m-study.ts",
-          "kind": "dynamic_sql",
-          "line": 312
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b-pattern-evidence-15m-study.ts",
-          "kind": "sql_relation",
-          "line": 312,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "FROM __DYNAMIC_IDENTIFIER__"
-        },
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b-pattern-evidence-15m-study.ts",
-          "kind": "dynamic_sql",
-          "line": 320
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b-pattern-evidence-15m-study.ts",
-          "kind": "sql_relation",
-          "line": 320,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "FROM __DYNAMIC_IDENTIFIER__"
+          "detail": "node-postgres Pool has no file-local relation evidence; constructor-only or delegated use requires hand resolution",
+          "evidence_class": "test_only",
+          "file": "scripts/db-helper-retire/tests/validator.test.mjs",
+          "helper_kind": "node-postgres Pool",
+          "kind": "helper_usage",
+          "line": 40
         }
       ]
     },
     {
-      "file": "scripts/b-pattern-winner-traits-study.ts",
+      "file": "scripts/db-helper-retire/tests/validator.test.mjs",
       "kind": "node-postgres Client",
-      "line": 188,
+      "line": 40,
       "operations": [],
       "unresolved": [
         {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b-pattern-winner-traits-study.ts",
-          "kind": "dynamic_sql",
-          "line": 190
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b-pattern-winner-traits-study.ts",
-          "kind": "sql_relation",
-          "line": 190,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "FROM __DYNAMIC_IDENTIFIER__"
-        },
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b-pattern-winner-traits-study.ts",
-          "kind": "dynamic_sql",
-          "line": 196
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b-pattern-winner-traits-study.ts",
-          "kind": "sql_relation",
-          "line": 196,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "FROM __DYNAMIC_IDENTIFIER__"
+          "detail": "node-postgres Client has no file-local relation evidence; constructor-only or delegated use requires hand resolution",
+          "evidence_class": "test_only",
+          "file": "scripts/db-helper-retire/tests/validator.test.mjs",
+          "helper_kind": "node-postgres Client",
+          "kind": "helper_usage",
+          "line": 40
         }
       ]
     },
     {
-      "file": "scripts/b-phase-a2-backfill.ts",
-      "kind": "node-postgres Pool",
-      "line": 183,
-      "operations": [
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-phase-a2-backfill.ts",
-          "line": 141,
-          "operation": "insert",
-          "relation": "public.xstock_dbs_backfill",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-phase-a2-backfill.ts",
-          "line": 88,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_1m",
-          "source": "raw_sql"
-        }
-      ],
-      "unresolved": []
-    },
-    {
-      "file": "scripts/b-xstock-calib-b1a-replay.ts",
-      "kind": "node-postgres Client",
-      "line": 306,
-      "operations": [
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b1a-replay.ts",
-          "line": 79,
-          "operation": "read",
-          "relation": "public.module_constants",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b1a-replay.ts",
-          "line": 346,
-          "operation": "read",
-          "relation": "public.module_constants",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b1a-replay.ts",
-          "line": 170,
-          "operation": "read",
-          "relation": "public.xstock_dbs_backfill",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b1a-replay.ts",
-          "line": 116,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_60m_snapshot",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b1a-replay.ts",
-          "line": 155,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_60m_snapshot",
-          "source": "raw_sql"
-        }
-      ],
+      "file": "scripts/db-helper-retire/tests/validator.test.mjs",
+      "kind": "psql process",
+      "line": 72,
+      "operations": [],
       "unresolved": [
         {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b1a-replay.ts",
-          "kind": "dynamic_sql",
-          "line": 329
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b1a-replay.ts",
-          "kind": "sql_relation",
-          "line": 329,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "from __DYNAMIC_IDENTIFIER__"
+          "detail": "psql process has no file-local relation evidence; constructor-only or delegated use requires hand resolution",
+          "evidence_class": "test_only",
+          "file": "scripts/db-helper-retire/tests/validator.test.mjs",
+          "helper_kind": "psql process",
+          "kind": "helper_usage",
+          "line": 72
         }
       ]
     },
     {
-      "file": "scripts/b-xstock-calib-b3-regime-audit.ts",
-      "kind": "node-postgres Client",
-      "line": 276,
-      "operations": [
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b3-regime-audit.ts",
-          "line": 127,
-          "operation": "read",
-          "relation": "public.module_constants",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b3-regime-audit.ts",
-          "line": 279,
-          "operation": "read",
-          "relation": "public.module_constants",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b3-regime-audit.ts",
-          "line": 161,
-          "operation": "read",
-          "relation": "public.signal_eval_archive",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b3-regime-audit.ts",
-          "line": 159,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_60m_snapshot",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b3-regime-audit.ts",
-          "line": 171,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_60m_snapshot",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b3-regime-audit.ts",
-          "line": 314,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_60m_snapshot",
-          "source": "raw_sql"
-        }
-      ],
-      "unresolved": [
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b3-regime-audit.ts",
-          "kind": "dynamic_sql",
-          "line": 383
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b3-regime-audit.ts",
-          "kind": "sql_relation",
-          "line": 383,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "from __DYNAMIC_IDENTIFIER__"
-        }
-      ]
-    },
-    {
-      "file": "scripts/b-xstock-calib-b31a-gate-audit-2.ts",
-      "kind": "node-postgres Client",
-      "line": 181,
-      "operations": [
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b31a-gate-audit-2.ts",
-          "line": 241,
-          "operation": "read",
-          "relation": "public.exit_decision_archive",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b31a-gate-audit-2.ts",
-          "line": 257,
-          "operation": "read",
-          "relation": "public.signal_eval_archive",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b31a-gate-audit-2.ts",
-          "line": 184,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_1m",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b31a-gate-audit-2.ts",
-          "line": 193,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_1m",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b31a-gate-audit-2.ts",
-          "line": 216,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_60m_snapshot",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b31a-gate-audit-2.ts",
-          "line": 228,
-          "operation": "read",
-          "relation": "public.xstock_spot_ticker_snap",
-          "source": "raw_sql"
-        }
-      ],
-      "unresolved": []
-    },
-    {
-      "file": "scripts/b-xstock-calib-b31a-gate-audit.ts",
-      "kind": "node-postgres Client",
-      "line": 121,
-      "operations": [
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b31a-gate-audit.ts",
-          "line": 147,
-          "operation": "read",
-          "relation": "public.exit_decision_archive",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b31a-gate-audit.ts",
-          "line": 174,
-          "operation": "read",
-          "relation": "public.signal_eval_archive",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b31a-gate-audit.ts",
-          "line": 125,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_1m",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b31a-gate-audit.ts",
-          "line": 133,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_1m",
-          "source": "raw_sql"
-        }
-      ],
-      "unresolved": [
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b-xstock-calib-b31a-gate-audit.ts",
-          "kind": "sql_relation",
-          "line": 233,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "from losers"
-        }
-      ]
-    },
-    {
-      "file": "scripts/b4-bar-frequency-study.ts",
-      "kind": "node-postgres Client",
-      "line": 132,
-      "operations": [
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b4-bar-frequency-study.ts",
-          "line": 135,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_1m",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b4-bar-frequency-study.ts",
-          "line": 142,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_1m",
-          "source": "raw_sql"
-        }
-      ],
-      "unresolved": []
-    },
-    {
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "node-postgres Pool",
-      "line": 413,
-      "operations": [
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "line": 252,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_1m",
-          "source": "raw_sql"
-        }
-      ],
-      "unresolved": [
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "dynamic_sql",
-          "line": 244
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "sql_relation",
-          "line": 246,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "FROM interval_begin"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "sql_relation",
-          "line": 408,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "from the"
-        },
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "dynamic_sql",
-          "line": 457
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "sql_relation",
-          "line": 457,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "FROM __DYNAMIC_IDENTIFIER__"
-        },
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "dynamic_sql",
-          "line": 461
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "sql_relation",
-          "line": 461,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "FROM __DYNAMIC_IDENTIFIER__"
-        },
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "dynamic_sql",
-          "line": 496
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "sql_relation",
-          "line": 496,
-          "operation": "ddl",
-          "source": "raw_sql",
-          "token": "CREATE TABLE IF"
-        },
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "dynamic_sql",
-          "line": 499
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "sql_relation",
-          "line": 499,
-          "operation": "insert",
-          "source": "raw_sql",
-          "token": "INSERT INTO __DYNAMIC_IDENTIFIER__"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "sql_relation",
-          "line": 500,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "FROM __DYNAMIC_IDENTIFIER__"
-        },
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "dynamic_sql",
-          "line": 513
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "sql_relation",
-          "line": 513,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "FROM __DYNAMIC_IDENTIFIER__"
-        },
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "dynamic_sql",
-          "line": 527
-        },
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "dynamic_sql",
-          "line": 532
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "sql_relation",
-          "line": 532,
-          "operation": "delete",
-          "source": "raw_sql",
-          "token": "DELETE FROM __DYNAMIC_IDENTIFIER__"
-        },
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "dynamic_sql",
-          "line": 568
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "sql_relation",
-          "line": 568,
-          "operation": "insert",
-          "source": "raw_sql",
-          "token": "INSERT INTO __DYNAMIC_IDENTIFIER__"
-        },
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "dynamic_sql",
-          "line": 582
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "sql_relation",
-          "line": 582,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "FROM __DYNAMIC_IDENTIFIER__"
-        },
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "dynamic_sql",
-          "line": 584
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "sql_relation",
-          "line": 584,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "FROM __DYNAMIC_IDENTIFIER__"
-        },
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "dynamic_sql",
-          "line": 587
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b4-dbs-15m-recompute.ts",
-          "kind": "sql_relation",
-          "line": 587,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "FROM __DYNAMIC_IDENTIFIER__"
-        }
-      ]
-    },
-    {
-      "file": "scripts/b4-regime-parity.ts",
-      "kind": "node-postgres Client",
-      "line": 501,
-      "operations": [
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b4-regime-parity.ts",
-          "line": 220,
-          "operation": "read",
-          "relation": "public.module_constants",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b4-regime-parity.ts",
-          "line": 387,
-          "operation": "read",
-          "relation": "public.signal_eval_archive",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b4-regime-parity.ts",
-          "line": 395,
-          "operation": "read",
-          "relation": "public.signal_eval_archive",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b4-regime-parity.ts",
-          "line": 267,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_1m",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b4-regime-parity.ts",
-          "line": 509,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_1m",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b4-regime-parity.ts",
-          "line": 514,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_1m",
-          "source": "raw_sql"
-        }
-      ],
-      "unresolved": [
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b4-regime-parity.ts",
-          "kind": "sql_relation",
-          "line": 265,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "FROM interval_begin"
-        },
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b4-regime-parity.ts",
-          "kind": "dynamic_sql",
-          "line": 442
-        },
-        {
-          "detail": "qualified relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b4-regime-parity.ts",
-          "kind": "sql_relation",
-          "line": 520,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "from signal_eval_archive.regime_label"
-        }
-      ]
-    },
-    {
-      "file": "scripts/b4-regime-recalib-study.ts",
-      "kind": "node-postgres Client",
-      "line": 443,
-      "operations": [
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b4-regime-recalib-study.ts",
-          "line": 155,
-          "operation": "read",
-          "relation": "public.module_constants",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b4-regime-recalib-study.ts",
-          "line": 205,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_1m",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b4-regime-recalib-study.ts",
-          "line": 452,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_1m",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b4-regime-recalib-study.ts",
-          "line": 458,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_1m",
-          "source": "raw_sql"
-        }
-      ],
-      "unresolved": [
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b4-regime-recalib-study.ts",
-          "kind": "sql_relation",
-          "line": 203,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "FROM interval_begin"
-        }
-      ]
-    },
-    {
-      "file": "scripts/b4-vndi-recalib-study.ts",
-      "kind": "node-postgres Client",
-      "line": 371,
-      "operations": [
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b4-vndi-recalib-study.ts",
-          "line": 356,
-          "operation": "read",
-          "relation": "public.screener_filters",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b4-vndi-recalib-study.ts",
-          "line": 149,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_1m",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b4-vndi-recalib-study.ts",
-          "line": 379,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_1m",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b4-vndi-recalib-study.ts",
-          "line": 384,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_1m",
-          "source": "raw_sql"
-        }
-      ],
-      "unresolved": [
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b4-vndi-recalib-study.ts",
-          "kind": "sql_relation",
-          "line": 147,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "FROM interval_begin"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b4-vndi-recalib-study.ts",
-          "kind": "sql_relation",
-          "line": 266,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "from the"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b4-vndi-recalib-study.ts",
-          "kind": "sql_relation",
-          "line": 284,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "from the"
-        }
-      ]
-    },
-    {
-      "file": "scripts/b5-w20c-provenance-replay.ts",
-      "kind": "node-postgres Client",
-      "line": 121,
-      "operations": [
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b5-w20c-provenance-replay.ts",
-          "line": 154,
-          "operation": "read",
-          "relation": "public.signal_eval_archive",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b5-w20c-provenance-replay.ts",
-          "line": 186,
-          "operation": "read",
-          "relation": "public.signal_eval_archive",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b5-w20c-provenance-replay.ts",
-          "line": 200,
-          "operation": "read",
-          "relation": "public.signal_eval_archive",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b5-w20c-provenance-replay.ts",
-          "line": 155,
-          "operation": "read",
-          "relation": "public.signal_eval_provenance",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b5-w20c-provenance-replay.ts",
-          "line": 185,
-          "operation": "read",
-          "relation": "public.signal_eval_provenance",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b5-w20c-provenance-replay.ts",
-          "line": 199,
-          "operation": "read",
-          "relation": "public.signal_eval_provenance",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b5-w20c-provenance-replay.ts",
-          "line": 215,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_15m_snapshot",
-          "source": "raw_sql"
-        }
-      ],
-      "unresolved": [
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b5-w20c-provenance-replay.ts",
-          "kind": "dynamic_sql",
-          "line": 140
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b5-w20c-provenance-replay.ts",
-          "kind": "sql_relation",
-          "line": 140,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "from __DYNAMIC_IDENTIFIER__"
-        },
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b5-w20c-provenance-replay.ts",
-          "kind": "dynamic_sql",
-          "line": 151
-        }
-      ]
-    },
-    {
-      "file": "scripts/b5-w2a-geometry-sweep.ts",
-      "kind": "node-postgres Client",
-      "line": 292,
-      "operations": [
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b5-w2a-geometry-sweep.ts",
-          "line": 599,
-          "operation": "read",
-          "relation": "public.exit_decision_archive",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b5-w2a-geometry-sweep.ts",
-          "line": 349,
-          "operation": "read",
-          "relation": "public.module_constants",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b5-w2a-geometry-sweep.ts",
-          "line": 328,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_15m_snapshot",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b5-w2a-geometry-sweep.ts",
-          "line": 295,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_1m",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b5-w2a-geometry-sweep.ts",
-          "line": 315,
-          "operation": "read",
-          "relation": "public.xstock_spot_ohlc_1m",
-          "source": "raw_sql"
-        }
-      ],
+      "file": "scripts/db-helper-retire/validate.mjs",
+      "kind": "psql process",
+      "line": 27,
+      "operations": [],
       "unresolved": [
         {
           "detail": "Drizzle relation symbol did not resolve",
           "evidence_class": "operator",
-          "file": "scripts/b5-w2a-geometry-sweep.ts",
+          "file": "scripts/db-helper-retire/validate.mjs",
           "kind": "drizzle_symbol",
-          "line": 264,
-          "operation": "read",
+          "line": 32,
+          "operation": "update",
           "source": "drizzle",
-          "token": "VT_DIR"
-        },
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b5-w2a-geometry-sweep.ts",
-          "kind": "dynamic_sql",
-          "line": 369
+          "token": "bytes"
         },
         {
           "detail": "bare relation is absent from catalog",
           "evidence_class": "operator",
-          "file": "scripts/b5-w2a-geometry-sweep.ts",
+          "file": "scripts/db-helper-retire/validate.mjs",
           "kind": "sql_relation",
-          "line": 369,
+          "line": 265,
           "operation": "read",
           "source": "raw_sql",
-          "token": "from __DYNAMIC_IDENTIFIER__"
-        },
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b5-w2a-geometry-sweep.ts",
-          "kind": "dynamic_sql",
-          "line": 403
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b5-w2a-geometry-sweep.ts",
-          "kind": "sql_relation",
-          "line": 403,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "join too"
-        },
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/b5-w2a-geometry-sweep.ts",
-          "kind": "dynamic_sql",
-          "line": 480
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b5-w2a-geometry-sweep.ts",
-          "kind": "sql_relation",
-          "line": 480,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "from OHLC"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/b5-w2a-geometry-sweep.ts",
-          "kind": "sql_relation",
-          "line": 487,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "from OHLC"
+          "token": "from ledger"
         }
       ]
-    },
-    {
-      "file": "scripts/b5c-diag.cjs",
-      "kind": "node-postgres Client",
-      "line": 4,
-      "operations": [
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b5c-diag.cjs",
-          "line": 6,
-          "operation": "read",
-          "relation": "public.scheduled_tasks_audit",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b5c-diag.cjs",
-          "line": 8,
-          "operation": "read",
-          "relation": "public.xstock_spot_ticker_snap",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b5c-diag.cjs",
-          "line": 10,
-          "operation": "read",
-          "relation": "public.xstock_spot_ticker_snap",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b5c-diag.cjs",
-          "line": 12,
-          "operation": "read",
-          "relation": "public.xstock_spot_ticker_snap",
-          "source": "raw_sql"
-        }
-      ],
-      "unresolved": []
-    },
-    {
-      "file": "scripts/b5c-poll.cjs",
-      "kind": "node-postgres Client",
-      "line": 4,
-      "operations": [
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b5c-poll.cjs",
-          "line": 7,
-          "operation": "read",
-          "relation": "public.scheduled_tasks_audit",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b5c-poll.cjs",
-          "line": 6,
-          "operation": "read",
-          "relation": "public.xstock_qd_probe_history",
-          "source": "raw_sql"
-        }
-      ],
-      "unresolved": []
-    },
-    {
-      "file": "scripts/b5c-verify.cjs",
-      "kind": "node-postgres Client",
-      "line": 4,
-      "operations": [
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b5c-verify.cjs",
-          "line": 14,
-          "operation": "read",
-          "relation": "public.module_constants",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b5c-verify.cjs",
-          "line": 12,
-          "operation": "read",
-          "relation": "public.scheduled_tasks_audit",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b5c-verify.cjs",
-          "line": 6,
-          "operation": "read",
-          "relation": "public.xstock_qd_probe_history",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b5c-verify.cjs",
-          "line": 8,
-          "operation": "read",
-          "relation": "public.xstock_qd_probe_history",
-          "source": "raw_sql"
-        },
-        {
-          "evidence_class": "operator",
-          "file": "scripts/b5c-verify.cjs",
-          "line": 10,
-          "operation": "read",
-          "relation": "public.xstock_qd_probe_history",
-          "source": "raw_sql"
-        }
-      ],
-      "unresolved": []
     },
     {
       "file": "scripts/db-map/tests/core.test.mjs",
@@ -4250,69 +2508,6 @@
           "operation": "read",
           "source": "drizzle",
           "token": "MIGRATIONS_DIR"
-        }
-      ]
-    },
-    {
-      "file": "scripts/hce/hce_ohlc_sim.py",
-      "kind": "psql process",
-      "line": 57,
-      "operations": [],
-      "unresolved": [
-        {
-          "detail": "computed SQL requires hand resolution",
-          "evidence_class": "operator",
-          "file": "scripts/hce/hce_ohlc_sim.py",
-          "kind": "dynamic_sql",
-          "line": 1
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/hce/hce_ohlc_sim.py",
-          "kind": "sql_relation",
-          "line": 13,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "from entryTime"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/hce/hce_ohlc_sim.py",
-          "kind": "sql_relation",
-          "line": 54,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "from interval_begin"
-        }
-      ]
-    },
-    {
-      "file": "scripts/hce/hce_rawfeat.py",
-      "kind": "psql process",
-      "line": 26,
-      "operations": [],
-      "unresolved": [
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/hce/hce_rawfeat.py",
-          "kind": "sql_relation",
-          "line": 24,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "from interval_begin"
-        },
-        {
-          "detail": "bare relation is absent from catalog",
-          "evidence_class": "operator",
-          "file": "scripts/hce/hce_rawfeat.py",
-          "kind": "sql_relation",
-          "line": 75,
-          "operation": "read",
-          "source": "raw_sql",
-          "token": "from OHLC"
         }
       ]
     },
@@ -7407,6 +5602,220 @@
       ]
     },
     {
+      "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+      "kind": "node-postgres Pool",
+      "line": 39,
+      "operations": [],
+      "unresolved": [
+        {
+          "detail": "computed SQL requires hand resolution",
+          "evidence_class": "test_only",
+          "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+          "kind": "dynamic_sql",
+          "line": 35
+        },
+        {
+          "detail": "computed SQL requires hand resolution",
+          "evidence_class": "test_only",
+          "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+          "kind": "dynamic_sql",
+          "line": 37
+        },
+        {
+          "detail": "qualified relation is absent from catalog",
+          "evidence_class": "test_only",
+          "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+          "kind": "sql_relation",
+          "line": 37,
+          "operation": "ddl",
+          "source": "raw_sql",
+          "token": "CREATE TABLE __DYNAMIC_IDENTIFIER__.rtb_signals"
+        },
+        {
+          "detail": "computed SQL requires hand resolution",
+          "evidence_class": "test_only",
+          "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+          "kind": "dynamic_sql",
+          "line": 49
+        },
+        {
+          "detail": "bare relation is absent from catalog",
+          "evidence_class": "test_only",
+          "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+          "kind": "sql_relation",
+          "line": 49,
+          "operation": "ddl",
+          "source": "raw_sql",
+          "token": "DROP TABLE IF"
+        },
+        {
+          "detail": "computed SQL requires hand resolution",
+          "evidence_class": "test_only",
+          "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+          "kind": "dynamic_sql",
+          "line": 50
+        },
+        {
+          "detail": "computed SQL requires hand resolution",
+          "evidence_class": "test_only",
+          "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+          "kind": "dynamic_sql",
+          "line": 72
+        },
+        {
+          "detail": "qualified relation is absent from catalog",
+          "evidence_class": "test_only",
+          "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+          "kind": "sql_relation",
+          "line": 72,
+          "operation": "read",
+          "source": "raw_sql",
+          "token": "FROM __DYNAMIC_IDENTIFIER__.rtb_signals"
+        },
+        {
+          "detail": "computed SQL requires hand resolution",
+          "evidence_class": "test_only",
+          "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+          "kind": "dynamic_sql",
+          "line": 76
+        },
+        {
+          "detail": "qualified relation is absent from catalog",
+          "evidence_class": "test_only",
+          "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+          "kind": "sql_relation",
+          "line": 76,
+          "operation": "update",
+          "source": "raw_sql",
+          "token": "UPDATE __DYNAMIC_IDENTIFIER__.rtb_signals"
+        },
+        {
+          "detail": "computed SQL requires hand resolution",
+          "evidence_class": "test_only",
+          "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+          "kind": "dynamic_sql",
+          "line": 85
+        },
+        {
+          "detail": "qualified relation is absent from catalog",
+          "evidence_class": "test_only",
+          "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+          "kind": "sql_relation",
+          "line": 85,
+          "operation": "read",
+          "source": "raw_sql",
+          "token": "FROM __DYNAMIC_IDENTIFIER__.rtb_signals"
+        }
+      ]
+    },
+    {
+      "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+      "kind": "node-postgres Client",
+      "line": 25,
+      "operations": [],
+      "unresolved": [
+        {
+          "detail": "computed SQL requires hand resolution",
+          "evidence_class": "test_only",
+          "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+          "kind": "dynamic_sql",
+          "line": 35
+        },
+        {
+          "detail": "computed SQL requires hand resolution",
+          "evidence_class": "test_only",
+          "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+          "kind": "dynamic_sql",
+          "line": 37
+        },
+        {
+          "detail": "qualified relation is absent from catalog",
+          "evidence_class": "test_only",
+          "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+          "kind": "sql_relation",
+          "line": 37,
+          "operation": "ddl",
+          "source": "raw_sql",
+          "token": "CREATE TABLE __DYNAMIC_IDENTIFIER__.rtb_signals"
+        },
+        {
+          "detail": "computed SQL requires hand resolution",
+          "evidence_class": "test_only",
+          "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+          "kind": "dynamic_sql",
+          "line": 49
+        },
+        {
+          "detail": "bare relation is absent from catalog",
+          "evidence_class": "test_only",
+          "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+          "kind": "sql_relation",
+          "line": 49,
+          "operation": "ddl",
+          "source": "raw_sql",
+          "token": "DROP TABLE IF"
+        },
+        {
+          "detail": "computed SQL requires hand resolution",
+          "evidence_class": "test_only",
+          "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+          "kind": "dynamic_sql",
+          "line": 50
+        },
+        {
+          "detail": "computed SQL requires hand resolution",
+          "evidence_class": "test_only",
+          "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+          "kind": "dynamic_sql",
+          "line": 72
+        },
+        {
+          "detail": "qualified relation is absent from catalog",
+          "evidence_class": "test_only",
+          "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+          "kind": "sql_relation",
+          "line": 72,
+          "operation": "read",
+          "source": "raw_sql",
+          "token": "FROM __DYNAMIC_IDENTIFIER__.rtb_signals"
+        },
+        {
+          "detail": "computed SQL requires hand resolution",
+          "evidence_class": "test_only",
+          "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+          "kind": "dynamic_sql",
+          "line": 76
+        },
+        {
+          "detail": "qualified relation is absent from catalog",
+          "evidence_class": "test_only",
+          "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+          "kind": "sql_relation",
+          "line": 76,
+          "operation": "update",
+          "source": "raw_sql",
+          "token": "UPDATE __DYNAMIC_IDENTIFIER__.rtb_signals"
+        },
+        {
+          "detail": "computed SQL requires hand resolution",
+          "evidence_class": "test_only",
+          "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+          "kind": "dynamic_sql",
+          "line": 85
+        },
+        {
+          "detail": "qualified relation is absent from catalog",
+          "evidence_class": "test_only",
+          "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+          "kind": "sql_relation",
+          "line": 85,
+          "operation": "read",
+          "source": "raw_sql",
+          "token": "FROM __DYNAMIC_IDENTIFIER__.rtb_signals"
+        }
+      ]
+    },
+    {
       "file": "server/tests/integration/b-xstock-bar-availability-gate-read.test.ts",
       "kind": "node-postgres Client",
       "line": 45,
@@ -8869,8 +7278,128 @@
           "token": "root"
         }
       ]
+    },
+    {
+      "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+      "kind": "node-postgres Pool",
+      "line": 311,
+      "operations": [],
+      "unresolved": [
+        {
+          "detail": "bare relation is absent from catalog",
+          "evidence_class": "test_only",
+          "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+          "kind": "sql_relation",
+          "line": 259,
+          "operation": "read",
+          "source": "raw_sql",
+          "token": "from the"
+        },
+        {
+          "detail": "computed SQL requires hand resolution",
+          "evidence_class": "test_only",
+          "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+          "kind": "dynamic_sql",
+          "line": 319
+        },
+        {
+          "detail": "computed SQL requires hand resolution",
+          "evidence_class": "test_only",
+          "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+          "kind": "dynamic_sql",
+          "line": 321
+        },
+        {
+          "detail": "qualified relation is absent from catalog",
+          "evidence_class": "test_only",
+          "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+          "kind": "sql_relation",
+          "line": 321,
+          "operation": "ddl",
+          "source": "raw_sql",
+          "token": "CREATE TABLE __DYNAMIC_IDENTIFIER__.__DYNAMIC_IDENTIFIER__"
+        },
+        {
+          "detail": "computed SQL requires hand resolution",
+          "evidence_class": "test_only",
+          "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+          "kind": "dynamic_sql",
+          "line": 329
+        },
+        {
+          "detail": "computed SQL requires hand resolution",
+          "evidence_class": "test_only",
+          "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+          "kind": "dynamic_sql",
+          "line": 334
+        },
+        {
+          "detail": "bare relation is absent from catalog",
+          "evidence_class": "test_only",
+          "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+          "kind": "sql_relation",
+          "line": 334,
+          "operation": "ddl",
+          "source": "raw_sql",
+          "token": "TRUNCATE __DYNAMIC_IDENTIFIER__"
+        },
+        {
+          "detail": "Drizzle relation symbol did not resolve",
+          "evidence_class": "test_only",
+          "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+          "kind": "drizzle_symbol",
+          "line": 346,
+          "operation": "insert",
+          "source": "drizzle",
+          "token": "schema.activeOpenPositions"
+        },
+        {
+          "detail": "Drizzle relation symbol did not resolve",
+          "evidence_class": "test_only",
+          "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+          "kind": "drizzle_symbol",
+          "line": 378,
+          "operation": "read",
+          "source": "drizzle",
+          "token": "schema.closedTradesTable"
+        },
+        {
+          "detail": "bare relation is absent from catalog",
+          "evidence_class": "test_only",
+          "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+          "kind": "sql_relation",
+          "line": 415,
+          "operation": "read",
+          "source": "raw_sql",
+          "token": "FROM pg_locks"
+        },
+        {
+          "detail": "computed SQL requires hand resolution",
+          "evidence_class": "test_only",
+          "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+          "kind": "dynamic_sql",
+          "line": 436
+        },
+        {
+          "detail": "computed SQL requires hand resolution",
+          "evidence_class": "test_only",
+          "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+          "kind": "dynamic_sql",
+          "line": 438
+        },
+        {
+          "detail": "bare relation is absent from catalog",
+          "evidence_class": "test_only",
+          "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+          "kind": "sql_relation",
+          "line": 438,
+          "operation": "update",
+          "source": "raw_sql",
+          "token": "UPDATE ON"
+        }
+      ]
     }
   ],
   "schema_version": 1,
-  "source_ref": "13154e33eb6db72fdfd7100646e4a72b77a09152"
+  "source_ref": "882a1a8fe242ff6fe0de5781a6a9c181f8605254"
 }

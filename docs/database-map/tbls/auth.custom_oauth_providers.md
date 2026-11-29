@@ -29,6 +29,8 @@
 | created_at | timestamp with time zone | now() | false |  |  |  |
 | updated_at | timestamp with time zone | now() | false |  |  |  |
 | custom_claims_allowlist | text[] | '{}'::text[] | false |  |  |  |
+| client_auth_method | text | 'client_secret'::text | false |  |  |  |
+| client_assertion_audience | text |  | true |  |  |  |
 
 ## Viewpoints
 

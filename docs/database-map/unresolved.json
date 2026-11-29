@@ -354,13 +354,6 @@
       "line": 87
     },
     {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "runtime",
-      "file": "audit/run-phase31h-audit.sh",
-      "kind": "dynamic_sql",
-      "line": 1
-    },
-    {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "audit/schema_guardrails_v2.sql",
@@ -1537,7 +1530,17 @@
       "evidence_class": "operator",
       "file": "comms-infra/codex/coltrane-size-watch",
       "kind": "sql_relation",
-      "line": 131,
+      "line": 144,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from the"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "comms-infra/codex/coltrane-size-watch",
+      "kind": "sql_relation",
+      "line": 237,
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
@@ -4698,7 +4701,7 @@
       "evidence_class": "operator",
       "file": "comms-infra/langston-memory/bin/langston-size-watch",
       "kind": "sql_relation",
-      "line": 58,
+      "line": 60,
       "operation": "read",
       "source": "raw_sql",
       "token": "from CLAUDE.md\""
@@ -4708,7 +4711,7 @@
       "evidence_class": "operator",
       "file": "comms-infra/langston-memory/bin/langston-size-watch",
       "kind": "sql_relation",
-      "line": 196,
+      "line": 198,
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
@@ -4718,7 +4721,7 @@
       "evidence_class": "operator",
       "file": "comms-infra/langston-memory/bin/langston-size-watch",
       "kind": "sql_relation",
-      "line": 217,
+      "line": 219,
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
@@ -4728,7 +4731,7 @@
       "evidence_class": "operator",
       "file": "comms-infra/langston-memory/bin/langston-size-watch",
       "kind": "sql_relation",
-      "line": 269,
+      "line": 271,
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
@@ -4738,7 +4741,7 @@
       "evidence_class": "operator",
       "file": "comms-infra/langston-memory/bin/langston-size-watch",
       "kind": "sql_relation",
-      "line": 317,
+      "line": 319,
       "operation": "read",
       "source": "raw_sql",
       "token": "from byte"
@@ -4748,7 +4751,7 @@
       "evidence_class": "operator",
       "file": "comms-infra/langston-memory/bin/langston-size-watch",
       "kind": "sql_relation",
-      "line": 393,
+      "line": 395,
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
@@ -4758,7 +4761,7 @@
       "evidence_class": "operator",
       "file": "comms-infra/langston-memory/bin/langston-size-watch",
       "kind": "sql_relation",
-      "line": 443,
+      "line": 445,
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
@@ -4768,7 +4771,7 @@
       "evidence_class": "operator",
       "file": "comms-infra/langston-memory/bin/langston-size-watch",
       "kind": "sql_relation",
-      "line": 524,
+      "line": 526,
       "operation": "ddl",
       "source": "raw_sql",
       "token": "copy of"
@@ -4778,7 +4781,7 @@
       "evidence_class": "operator",
       "file": "comms-infra/langston-memory/bin/langston-size-watch",
       "kind": "sql_relation",
-      "line": 535,
+      "line": 537,
       "operation": "read",
       "source": "raw_sql",
       "token": "from a"
@@ -4788,7 +4791,7 @@
       "evidence_class": "operator",
       "file": "comms-infra/langston-memory/bin/langston-size-watch",
       "kind": "sql_relation",
-      "line": 579,
+      "line": 581,
       "operation": "ddl",
       "source": "raw_sql",
       "token": "copy of"
@@ -4798,7 +4801,7 @@
       "evidence_class": "operator",
       "file": "comms-infra/langston-memory/bin/langston-size-watch",
       "kind": "sql_relation",
-      "line": 597,
+      "line": 599,
       "operation": "read",
       "source": "raw_sql",
       "token": "from a"
@@ -4808,7 +4811,7 @@
       "evidence_class": "operator",
       "file": "comms-infra/langston-memory/bin/langston-size-watch",
       "kind": "sql_relation",
-      "line": 605,
+      "line": 607,
       "operation": "update",
       "source": "raw_sql",
       "token": "update CLI_VERSION_ENUMERATED"
@@ -4818,7 +4821,7 @@
       "evidence_class": "operator",
       "file": "comms-infra/langston-memory/bin/langston-size-watch",
       "kind": "sql_relation",
-      "line": 616,
+      "line": 618,
       "operation": "read",
       "source": "raw_sql",
       "token": "from byte"
@@ -4828,7 +4831,7 @@
       "evidence_class": "operator",
       "file": "comms-infra/langston-memory/bin/langston-size-watch",
       "kind": "sql_relation",
-      "line": 633,
+      "line": 635,
       "operation": "read",
       "source": "raw_sql",
       "token": "from byte"
@@ -4838,7 +4841,17 @@
       "evidence_class": "operator",
       "file": "comms-infra/langston-memory/bin/langston-size-watch",
       "kind": "sql_relation",
-      "line": 724,
+      "line": 723,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from the"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "comms-infra/langston-memory/bin/langston-size-watch",
+      "kind": "sql_relation",
+      "line": 738,
       "operation": "read",
       "source": "raw_sql",
       "token": "from outside"
@@ -5380,7 +5393,27 @@
       "evidence_class": "operator",
       "file": "comms-infra/langston-memory/bin/test_size_watch_alerts.py",
       "kind": "sql_relation",
-      "line": 300,
+      "line": 27,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from pathlib"
+    },
+    {
+      "detail": "qualified relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "comms-infra/langston-memory/bin/test_size_watch_alerts.py",
+      "kind": "sql_relation",
+      "line": 28,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from unittest.mock"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "comms-infra/langston-memory/bin/test_size_watch_alerts.py",
+      "kind": "sql_relation",
+      "line": 303,
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
@@ -5390,10 +5423,20 @@
       "evidence_class": "operator",
       "file": "comms-infra/langston-memory/bin/test_size_watch_alerts.py",
       "kind": "sql_relation",
-      "line": 392,
+      "line": 395,
       "operation": "read",
       "source": "raw_sql",
       "token": "from byte"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "comms-infra/langston-memory/bin/test_size_watch_alerts.py",
+      "kind": "sql_relation",
+      "line": 576,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from the"
     },
     {
       "detail": "computed SQL requires hand resolution",
@@ -7522,7 +7565,7 @@
       "evidence_class": "operator",
       "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
       "kind": "sql_relation",
-      "line": 495,
+      "line": 320,
       "operation": "read",
       "source": "raw_sql",
       "token": "from error"
@@ -7532,7 +7575,7 @@
       "evidence_class": "operator",
       "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
       "kind": "sql_relation",
-      "line": 502,
+      "line": 508,
       "operation": "read",
       "source": "raw_sql",
       "token": "from error"
@@ -7542,7 +7585,7 @@
       "evidence_class": "operator",
       "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
       "kind": "sql_relation",
-      "line": 520,
+      "line": 515,
       "operation": "read",
       "source": "raw_sql",
       "token": "from error"
@@ -7552,7 +7595,7 @@
       "evidence_class": "operator",
       "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
       "kind": "sql_relation",
-      "line": 524,
+      "line": 532,
       "operation": "read",
       "source": "raw_sql",
       "token": "from error"
@@ -7562,7 +7605,57 @@
       "evidence_class": "operator",
       "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
       "kind": "sql_relation",
-      "line": 782,
+      "line": 537,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from error"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
+      "kind": "sql_relation",
+      "line": 644,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from contextlib"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
+      "kind": "sql_relation",
+      "line": 645,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from io"
+    },
+    {
+      "detail": "qualified relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
+      "kind": "sql_relation",
+      "line": 645,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from unittest.mock"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
+      "kind": "sql_relation",
+      "line": 686,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from error"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
+      "kind": "sql_relation",
+      "line": 847,
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
@@ -7572,7 +7665,7 @@
       "evidence_class": "operator",
       "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
       "kind": "sql_relation",
-      "line": 907,
+      "line": 977,
       "operation": "read",
       "source": "raw_sql",
       "token": "from subprocess"
@@ -7582,7 +7675,7 @@
       "evidence_class": "operator",
       "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
       "kind": "sql_relation",
-      "line": 926,
+      "line": 997,
       "operation": "read",
       "source": "raw_sql",
       "token": "from os"
@@ -7592,7 +7685,7 @@
       "evidence_class": "operator",
       "file": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
       "kind": "sql_relation",
-      "line": 969,
+      "line": 1039,
       "operation": "read",
       "source": "raw_sql",
       "token": "from Helsinki\""
@@ -7877,6 +7970,16 @@
       "operation": "read",
       "source": "raw_sql",
       "token": "from a"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "comms-infra/staging/dt-db-helper-retire",
+      "kind": "sql_relation",
+      "line": 73,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from exc"
     },
     {
       "detail": "computed SQL requires hand resolution",
@@ -8445,6 +8548,13 @@
       "detail": "computed SQL requires hand resolution",
       "evidence_class": "test_only",
       "file": "comms-infra/staging/tests/alert_tests.py",
+      "kind": "dynamic_sql",
+      "line": 1
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "comms-infra/staging/tests/db_helper_retire_tests.py",
       "kind": "dynamic_sql",
       "line": 1
     },
@@ -21674,22 +21784,92 @@
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "migration_ddl",
-      "file": "drizzle/migrations/2026-11-22-b-universe-refresh-acts.sql",
+      "file": "drizzle/migrations/2026-11-28-b-xstock-retained-ring-writer-guard.sql",
       "kind": "sql_relation",
-      "line": 28,
+      "line": 1,
       "operation": "ddl",
       "source": "raw_sql",
-      "token": "ALTER TABLE crypto_universe_refresh_runs"
+      "token": "CREATE TABLE xstock_book_state_ring_writer_guard"
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "migration_ddl",
-      "file": "drizzle/migrations/2026-11-22-b-universe-refresh-acts.sql",
+      "file": "drizzle/migrations/2026-11-28-b-xstock-retained-ring-writer-guard.sql",
       "kind": "sql_relation",
-      "line": 31,
+      "line": 6,
+      "operation": "insert",
+      "source": "raw_sql",
+      "token": "INSERT INTO xstock_book_state_ring_writer_guard"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "migration_ddl",
+      "file": "drizzle/migrations/2026-11-28-b-xstock-retained-ring-writer-guard.sql",
+      "kind": "sql_relation",
+      "line": 40,
+      "operation": "update",
+      "source": "raw_sql",
+      "token": "UPDATE OR"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "migration_ddl",
+      "file": "drizzle/migrations/2026-11-28-b-xstock-retained-ring-writer-guard.sql",
+      "kind": "sql_relation",
+      "line": 40,
       "operation": "ddl",
       "source": "raw_sql",
-      "token": "ALTER TABLE crypto_universe_refresh_runs"
+      "token": "TRUNCATE ON"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "migration_ddl",
+      "file": "drizzle/migrations/2026-11-28-b-xstock-retained-ring-writer-guard.sql",
+      "kind": "sql_relation",
+      "line": 65,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM active_generation"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "migration_ddl",
+      "file": "drizzle/migrations/2026-11-28-b-xstock-retained-ring-writer-guard.sql",
+      "kind": "sql_relation",
+      "line": 66,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM active_boot_id"
+    },
+    {
+      "detail": "qualified relation is absent from catalog",
+      "evidence_class": "migration_ddl",
+      "file": "drizzle/migrations/2026-11-28-b-xstock-retained-ring-writer-guard.sql",
+      "kind": "sql_relation",
+      "line": 70,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM OLD.symbol"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "migration_ddl",
+      "file": "drizzle/migrations/2026-11-28-b-xstock-retained-ring-writer-guard.sql",
+      "kind": "sql_relation",
+      "line": 84,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM ROW"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "migration_ddl",
+      "file": "drizzle/migrations/2026-11-28-b-xstock-retained-ring-writer-guard.sql",
+      "kind": "sql_relation",
+      "line": 95,
+      "operation": "update",
+      "source": "raw_sql",
+      "token": "UPDATE ON"
     },
     {
       "detail": "computed SQL requires hand resolution",
@@ -21843,7 +22023,7 @@
       "evidence_class": "runtime",
       "file": "e2e/config-snapshot.spec.ts",
       "kind": "sql_relation",
-      "line": 132,
+      "line": 141,
       "operation": "ddl",
       "source": "raw_sql",
       "token": "copy config"
@@ -21853,14 +22033,14 @@
       "evidence_class": "runtime",
       "file": "e2e/phase-41F-L-e2e-validate-flow.spec.ts",
       "kind": "dynamic_sql",
-      "line": 153
+      "line": 151
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "e2e/phase-41F-L-e2e-validate-flow.spec.ts",
       "kind": "sql_relation",
-      "line": 416,
+      "line": 423,
       "operation": "update",
       "source": "raw_sql",
       "token": "Update Validation"
@@ -21870,70 +22050,10 @@
       "evidence_class": "runtime",
       "file": "e2e/phase-41F-L-e2e-validate-flow.spec.ts",
       "kind": "sql_relation",
-      "line": 428,
+      "line": 435,
       "operation": "update",
       "source": "raw_sql",
       "token": "Update Validation"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "runtime",
-      "file": "migrate-19g.js",
-      "kind": "sql_relation",
-      "line": 62,
-      "operation": "update",
-      "source": "raw_sql",
-      "token": "UPDATE SET"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "runtime",
-      "file": "migrate-19g.js",
-      "kind": "sql_relation",
-      "line": 89,
-      "operation": "update",
-      "source": "raw_sql",
-      "token": "UPDATE SET"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "runtime",
-      "file": "migrate-19g.js",
-      "kind": "sql_relation",
-      "line": 116,
-      "operation": "update",
-      "source": "raw_sql",
-      "token": "UPDATE SET"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "runtime",
-      "file": "migrate-19g.js",
-      "kind": "sql_relation",
-      "line": 158,
-      "operation": "update",
-      "source": "raw_sql",
-      "token": "UPDATE SET"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "runtime",
-      "file": "migrate-19g.js",
-      "kind": "sql_relation",
-      "line": 185,
-      "operation": "update",
-      "source": "raw_sql",
-      "token": "UPDATE SET"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "runtime",
-      "file": "migrate-19g.js",
-      "kind": "sql_relation",
-      "line": 212,
-      "operation": "update",
-      "source": "raw_sql",
-      "token": "UPDATE SET"
     },
     {
       "detail": "bare relation is absent from catalog",
@@ -23173,6 +23293,87 @@
       "line": 1
     },
     {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-entry-gate-inc-d.mjs",
+      "kind": "drizzle_symbol",
+      "line": 82,
+      "operation": "delete",
+      "source": "drizzle",
+      "token": "tick.tickNumber"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-entry-gate-inc-d.mjs",
+      "kind": "dynamic_sql",
+      "line": 84
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-entry-gate-inc-d.mjs",
+      "kind": "sql_relation",
+      "line": 84,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from tick"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-entry-gate-inc-d.mjs",
+      "kind": "drizzle_symbol",
+      "line": 86,
+      "operation": "delete",
+      "source": "drizzle",
+      "token": "tick.tickNumber"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-entry-gate-inc-d.mjs",
+      "kind": "sql_relation",
+      "line": 205,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from the"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-entry-gate-inc-d.mjs",
+      "kind": "dynamic_sql",
+      "line": 249
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-entry-gate-inc-d.mjs",
+      "kind": "sql_relation",
+      "line": 249,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from its"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-entry-gate-inc-d.mjs",
+      "kind": "dynamic_sql",
+      "line": 260
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-entry-gate-inc-d.mjs",
+      "kind": "sql_relation",
+      "line": 260,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from the"
+    },
+    {
       "detail": "computed SQL requires hand resolution",
       "evidence_class": "operator",
       "file": "scripts/analysis/b-instruments-over-rules-lsp-usage.py",
@@ -23198,6 +23399,180 @@
       "operation": "read",
       "source": "raw_sql",
       "token": "from datetime"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-vts-rest-deadline-candidates.sql",
+      "kind": "dynamic_sql",
+      "line": 1
+    },
+    {
+      "detail": "qualified relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-vts-rest-deadline-candidates.sql",
+      "kind": "sql_relation",
+      "line": 9,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM p.maker_placed_at"
+    },
+    {
+      "detail": "qualified relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-vts-rest-deadline-candidates.sql",
+      "kind": "sql_relation",
+      "line": 11,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM p.maker_deadline"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-vts-rest-deadline-candidates.sql",
+      "kind": "sql_relation",
+      "line": 13,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "JOIN bounds"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-vts-rest-deadline-candidates.sql",
+      "kind": "sql_relation",
+      "line": 16,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM logged"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-vts-rest-deadline-candidates.sql",
+      "kind": "sql_relation",
+      "line": 26,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "JOIN bounds"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-vts-rest-deadline-candidates.sql",
+      "kind": "sql_relation",
+      "line": 28,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM logged"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-vts-rest-deadline-candidates.sql",
+      "kind": "sql_relation",
+      "line": 29,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM positions"
+    },
+    {
+      "detail": "qualified relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-vts-rest-deadline-candidates.sql",
+      "kind": "sql_relation",
+      "line": 36,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM b.activation"
+    },
+    {
+      "detail": "qualified relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-vts-rest-deadline-candidates.sql",
+      "kind": "sql_relation",
+      "line": 37,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM b.placements_until"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-vts-rest-deadline-candidates.sql",
+      "kind": "sql_relation",
+      "line": 41,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM logged"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-vts-rest-deadline-candidates.sql",
+      "kind": "sql_relation",
+      "line": 47,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM positions"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-vts-rest-deadline-candidates.sql",
+      "kind": "sql_relation",
+      "line": 48,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM bounds"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-vts-rest-deadline-read.py",
+      "kind": "dynamic_sql",
+      "line": 1
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-vts-rest-deadline-read.py",
+      "kind": "sql_relation",
+      "line": 9,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from collections"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-vts-rest-deadline-read.py",
+      "kind": "sql_relation",
+      "line": 10,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from datetime"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-vts-rest-deadline-read.py",
+      "kind": "sql_relation",
+      "line": 11,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from decimal"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/b-vts-rest-deadline-read.py",
+      "kind": "sql_relation",
+      "line": 15,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from pathlib"
     },
     {
       "detail": "computed SQL requires hand resolution",
@@ -23561,181 +23936,6 @@
       "token": "from g"
     },
     {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/b_db_pool_guard_weekday_qd_read.py",
-      "kind": "dynamic_sql",
-      "line": 1
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/b_db_pool_guard_weekday_qd_read.py",
-      "kind": "sql_relation",
-      "line": 113,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "from meta"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/b_disk_headroom_eligibility.ts",
-      "kind": "dynamic_sql",
-      "line": 62
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/b_disk_headroom_eligibility.ts",
-      "kind": "sql_relation",
-      "line": 77,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM pg_inherits"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/b_disk_headroom_eligibility.ts",
-      "kind": "sql_relation",
-      "line": 78,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "JOIN pg_class"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/b_disk_headroom_eligibility.ts",
-      "kind": "sql_relation",
-      "line": 79,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "JOIN pg_class"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/b_disk_headroom_lock_sampler.sh",
-      "kind": "dynamic_sql",
-      "line": 1
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/b_disk_headroom_lock_sampler.sh",
-      "kind": "sql_relation",
-      "line": 7,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM pg_locks"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/b_disk_headroom_lock_sampler.sh",
-      "kind": "sql_relation",
-      "line": 7,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "JOIN pg_class"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/b_disk_headroom_lock_sampler.sh",
-      "kind": "sql_relation",
-      "line": 8,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "JOIN pg_stat_activity"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/b_disk_headroom_lock_sampler.sh",
-      "kind": "sql_relation",
-      "line": 12,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM pg_stat_activity"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/b_disk_headroom_lock_sampler.sh",
-      "kind": "sql_relation",
-      "line": 17,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM pg_stat_activity"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/b_disk_headroom_set_retention.sh",
-      "kind": "dynamic_sql",
-      "line": 1
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/b_disk_headroom_set_retention.sh",
-      "kind": "sql_relation",
-      "line": 26,
-      "operation": "update",
-      "source": "raw_sql",
-      "token": "UPDATE hit"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/b_disk_headroom_set_retention.sh",
-      "kind": "sql_relation",
-      "line": 36,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM who"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/b_ohlc_frame_guard_futures_partial_bar_check.py",
-      "kind": "dynamic_sql",
-      "line": 1
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/b_ohlc_frame_guard_futures_partial_bar_check.py",
-      "kind": "sql_relation",
-      "line": 18,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "join and"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/b_ohlc_frame_guard_futures_partial_bar_check.py",
-      "kind": "sql_relation",
-      "line": 27,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "from decimal"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/b_ohlc_frame_guard_futures_partial_bar_check.py",
-      "kind": "sql_relation",
-      "line": 52,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "from interval_begin"
-    },
-    {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "operator",
       "file": "scripts/analysis/b_ohlc_frame_guard_sink_acceptor_probe.sql",
@@ -23790,18 +23990,11 @@
       "token": "from t"
     },
     {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/b_price_side_alias_census.sh",
-      "kind": "dynamic_sql",
-      "line": 1
-    },
-    {
       "detail": "qualified relation is absent from catalog",
       "evidence_class": "operator",
       "file": "scripts/analysis/b_price_side_alias_census.sh",
       "kind": "sql_relation",
-      "line": 2,
+      "line": 18,
       "operation": "read",
       "source": "raw_sql",
       "token": "FROM information_schema.columns"
@@ -23842,20 +24035,6 @@
       "operation": "read",
       "source": "raw_sql",
       "token": "from opened_at"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/b_price_side_p7h_limiter_class_census.py",
-      "kind": "dynamic_sql",
-      "line": 1
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/b_price_side_p7h_limiter_class_census.sh",
-      "kind": "dynamic_sql",
-      "line": 1
     },
     {
       "detail": "computed SQL requires hand resolution",
@@ -24081,14 +24260,6 @@
       "operation": "read",
       "source": "raw_sql",
       "token": "from g"
-    },
-    {
-      "detail": "node-postgres Client has no file-local relation evidence; constructor-only or delegated use requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/b_xstock_bar_availability_c6_timing_read.ts",
-      "helper_kind": "node-postgres Client",
-      "kind": "helper_usage",
-      "line": 40
     },
     {
       "detail": "computed SQL requires hand resolution",
@@ -26284,7 +26455,7 @@
       "evidence_class": "operator",
       "file": "scripts/analysis/p4c-window-extract-selftest.py",
       "kind": "sql_relation",
-      "line": 131,
+      "line": 139,
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
@@ -26294,7 +26465,7 @@
       "evidence_class": "operator",
       "file": "scripts/analysis/p4c-window-extract-selftest.py",
       "kind": "sql_relation",
-      "line": 174,
+      "line": 182,
       "operation": "read",
       "source": "raw_sql",
       "token": "from CASE"
@@ -26341,7 +26512,17 @@
       "evidence_class": "operator",
       "file": "scripts/analysis/p4c-window-extract.py",
       "kind": "sql_relation",
-      "line": 42,
+      "line": 43,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from contextlib"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/p4c-window-extract.py",
+      "kind": "sql_relation",
+      "line": 44,
       "operation": "read",
       "source": "raw_sql",
       "token": "from datetime"
@@ -26566,6 +26747,43 @@
       "operation": "read",
       "source": "raw_sql",
       "token": "from an"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/test-b-vts-rest-deadline-read.py",
+      "kind": "dynamic_sql",
+      "line": 1
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/test-b-vts-rest-deadline-read.py",
+      "kind": "sql_relation",
+      "line": 2,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from datetime"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/test-b-vts-rest-deadline-read.py",
+      "kind": "sql_relation",
+      "line": 3,
+      "operation": "ddl",
+      "source": "raw_sql",
+      "token": "copy\nimport"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/analysis/test-b-vts-rest-deadline-read.py",
+      "kind": "sql_relation",
+      "line": 5,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from pathlib"
     },
     {
       "detail": "computed SQL requires hand resolution",
@@ -26998,211 +27216,6 @@
       "file": "scripts/analysis/xstock-handoff-spread-minutes.py",
       "kind": "dynamic_sql",
       "line": 1
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/xstock-refusal-holds.py",
-      "kind": "dynamic_sql",
-      "line": 1
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/xstock-refusal-holds.py",
-      "kind": "sql_relation",
-      "line": 36,
-      "operation": "ddl",
-      "source": "raw_sql",
-      "token": "copy r"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/xstock-refusal-holds.py",
-      "kind": "sql_relation",
-      "line": 37,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "from r"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/xstock-refusal-holds.py",
-      "kind": "sql_relation",
-      "line": 37,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "join lateral"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/xstock-refusal-holds.py",
-      "kind": "sql_relation",
-      "line": 37,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "join lateral"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/xstock-refusal-holds.py",
-      "kind": "sql_relation",
-      "line": 129,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "from the"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/xstock-wide-book-stop-vs-next-open.py",
-      "kind": "dynamic_sql",
-      "line": 1
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/xstock-wide-book-stop-vs-next-open.py",
-      "kind": "sql_relation",
-      "line": 1,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "from zoneinfo"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/xstock-wide-book-stop-vs-next-open.py",
-      "kind": "sql_relation",
-      "line": 37,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "from e"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/xstock-wide-book-stop-vs-next-open.py",
-      "kind": "sql_relation",
-      "line": 38,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "from e"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/analysis/xstock-wide-book-stop-vs-next-open.py",
-      "kind": "sql_relation",
-      "line": 38,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "from e"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b-1-5-universe-audit.ts",
-      "kind": "sql_relation",
-      "line": 63,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM depth_rolling"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b-1-5-universe-audit.ts",
-      "kind": "sql_relation",
-      "line": 76,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM two_way"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b-1-5-universe-audit.ts",
-      "kind": "sql_relation",
-      "line": 90,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM depth_rolling"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b-crypto-feed-watchdog-witness-backfill.ts",
-      "kind": "sql_relation",
-      "line": 41,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM pop"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b-crypto-feed-watchdog-witness-backfill.ts",
-      "kind": "dynamic_sql",
-      "line": 50
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b-crypto-feed-watchdog-witness-backfill.ts",
-      "kind": "sql_relation",
-      "line": 55,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM m"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b-crypto-feed-watchdog-witness-backfill.ts",
-      "kind": "dynamic_sql",
-      "line": 57
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b-crypto-feed-watchdog-witness-backfill.ts",
-      "kind": "sql_relation",
-      "line": 58,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM closed_at"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b-crypto-feed-watchdog-witness-backfill.ts",
-      "kind": "sql_relation",
-      "line": 59,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM m"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b-crypto-feed-watchdog-witness-backfill.ts",
-      "kind": "dynamic_sql",
-      "line": 70
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b-crypto-feed-watchdog-witness-backfill.ts",
-      "kind": "sql_relation",
-      "line": 75,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM m"
     },
     {
       "detail": "bare relation is absent from catalog",
@@ -27764,502 +27777,14 @@
       "token": "FROM gaps"
     },
     {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b-pattern-evidence-15m-study.ts",
-      "kind": "dynamic_sql",
-      "line": 312
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b-pattern-evidence-15m-study.ts",
-      "kind": "sql_relation",
-      "line": 312,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM __DYNAMIC_IDENTIFIER__"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b-pattern-evidence-15m-study.ts",
-      "kind": "dynamic_sql",
-      "line": 320
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b-pattern-evidence-15m-study.ts",
-      "kind": "sql_relation",
-      "line": 320,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM __DYNAMIC_IDENTIFIER__"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b-pattern-winner-traits-study.ts",
-      "kind": "dynamic_sql",
-      "line": 190
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b-pattern-winner-traits-study.ts",
-      "kind": "sql_relation",
-      "line": 190,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM __DYNAMIC_IDENTIFIER__"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b-pattern-winner-traits-study.ts",
-      "kind": "dynamic_sql",
-      "line": 196
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b-pattern-winner-traits-study.ts",
-      "kind": "sql_relation",
-      "line": 196,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM __DYNAMIC_IDENTIFIER__"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b-xstock-calib-b1a-replay.ts",
-      "kind": "dynamic_sql",
-      "line": 329
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b-xstock-calib-b1a-replay.ts",
-      "kind": "sql_relation",
-      "line": 329,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "from __DYNAMIC_IDENTIFIER__"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b-xstock-calib-b3-regime-audit.ts",
-      "kind": "dynamic_sql",
-      "line": 383
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b-xstock-calib-b3-regime-audit.ts",
-      "kind": "sql_relation",
-      "line": 383,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "from __DYNAMIC_IDENTIFIER__"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b-xstock-calib-b31a-gate-audit.ts",
-      "kind": "sql_relation",
-      "line": 233,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "from losers"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "dynamic_sql",
-      "line": 244
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "sql_relation",
-      "line": 246,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM interval_begin"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "sql_relation",
-      "line": 408,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "from the"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "dynamic_sql",
-      "line": 457
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "sql_relation",
-      "line": 457,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM __DYNAMIC_IDENTIFIER__"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "dynamic_sql",
-      "line": 461
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "sql_relation",
-      "line": 461,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM __DYNAMIC_IDENTIFIER__"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "dynamic_sql",
-      "line": 496
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "sql_relation",
-      "line": 496,
-      "operation": "ddl",
-      "source": "raw_sql",
-      "token": "CREATE TABLE IF"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "dynamic_sql",
-      "line": 499
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "sql_relation",
-      "line": 499,
-      "operation": "insert",
-      "source": "raw_sql",
-      "token": "INSERT INTO __DYNAMIC_IDENTIFIER__"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "sql_relation",
-      "line": 500,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM __DYNAMIC_IDENTIFIER__"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "dynamic_sql",
-      "line": 513
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "sql_relation",
-      "line": 513,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM __DYNAMIC_IDENTIFIER__"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "dynamic_sql",
-      "line": 527
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "dynamic_sql",
-      "line": 532
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "sql_relation",
-      "line": 532,
-      "operation": "delete",
-      "source": "raw_sql",
-      "token": "DELETE FROM __DYNAMIC_IDENTIFIER__"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "dynamic_sql",
-      "line": 568
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "sql_relation",
-      "line": 568,
-      "operation": "insert",
-      "source": "raw_sql",
-      "token": "INSERT INTO __DYNAMIC_IDENTIFIER__"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "dynamic_sql",
-      "line": 582
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "sql_relation",
-      "line": 582,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM __DYNAMIC_IDENTIFIER__"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "dynamic_sql",
-      "line": 584
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "sql_relation",
-      "line": 584,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM __DYNAMIC_IDENTIFIER__"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "dynamic_sql",
-      "line": 587
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b4-dbs-15m-recompute.ts",
-      "kind": "sql_relation",
-      "line": 587,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM __DYNAMIC_IDENTIFIER__"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b4-regime-parity.ts",
-      "kind": "sql_relation",
-      "line": 265,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM interval_begin"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b4-regime-parity.ts",
-      "kind": "dynamic_sql",
-      "line": 442
-    },
-    {
-      "detail": "qualified relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b4-regime-parity.ts",
-      "kind": "sql_relation",
-      "line": 520,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "from signal_eval_archive.regime_label"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b4-regime-recalib-study.ts",
-      "kind": "sql_relation",
-      "line": 203,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM interval_begin"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b4-vndi-recalib-study.ts",
-      "kind": "sql_relation",
-      "line": 147,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM interval_begin"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b4-vndi-recalib-study.ts",
-      "kind": "sql_relation",
-      "line": 266,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "from the"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b4-vndi-recalib-study.ts",
-      "kind": "sql_relation",
-      "line": 284,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "from the"
-    },
-    {
       "detail": "Drizzle relation symbol did not resolve",
       "evidence_class": "operator",
       "file": "scripts/b5-amr-correctness-audit.ts",
       "kind": "drizzle_symbol",
-      "line": 188,
+      "line": 195,
       "operation": "read",
       "source": "drizzle",
       "token": "VTS_DIR"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b5-w20c-provenance-replay.ts",
-      "kind": "dynamic_sql",
-      "line": 140
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b5-w20c-provenance-replay.ts",
-      "kind": "sql_relation",
-      "line": 140,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "from __DYNAMIC_IDENTIFIER__"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b5-w20c-provenance-replay.ts",
-      "kind": "dynamic_sql",
-      "line": 151
-    },
-    {
-      "detail": "Drizzle relation symbol did not resolve",
-      "evidence_class": "operator",
-      "file": "scripts/b5-w2a-geometry-sweep.ts",
-      "kind": "drizzle_symbol",
-      "line": 264,
-      "operation": "read",
-      "source": "drizzle",
-      "token": "VT_DIR"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b5-w2a-geometry-sweep.ts",
-      "kind": "dynamic_sql",
-      "line": 369
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b5-w2a-geometry-sweep.ts",
-      "kind": "sql_relation",
-      "line": 369,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "from __DYNAMIC_IDENTIFIER__"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b5-w2a-geometry-sweep.ts",
-      "kind": "dynamic_sql",
-      "line": 403
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b5-w2a-geometry-sweep.ts",
-      "kind": "sql_relation",
-      "line": 403,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "join too"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
-      "file": "scripts/b5-w2a-geometry-sweep.ts",
-      "kind": "dynamic_sql",
-      "line": 480
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b5-w2a-geometry-sweep.ts",
-      "kind": "sql_relation",
-      "line": 480,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "from OHLC"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/b5-w2a-geometry-sweep.ts",
-      "kind": "sql_relation",
-      "line": 487,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "from OHLC"
     },
     {
       "detail": "bare relation is absent from catalog",
@@ -29517,6 +29042,53 @@
       "token": "FROM xstock_spot_ticker_snap_2026_09"
     },
     {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "operator",
+      "file": "scripts/credential-scan.py",
+      "kind": "dynamic_sql",
+      "line": 1
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/credential-scan.py",
+      "kind": "sql_relation",
+      "line": 57,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from exc"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/credential-scan.py",
+      "kind": "sql_relation",
+      "line": 156,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from tar_hits"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/credential-scan.py",
+      "kind": "sql_relation",
+      "line": 160,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from tar_hits"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/credential-scan.py",
+      "kind": "sql_relation",
+      "line": 185,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from exc"
+    },
+    {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "operator",
       "file": "scripts/crew-tooling/census.mjs",
@@ -29657,6 +29229,50 @@
       "operation": "read",
       "source": "raw_sql",
       "token": "from collections"
+    },
+    {
+      "detail": "node-postgres Pool has no file-local relation evidence; constructor-only or delegated use requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "scripts/db-helper-retire/tests/validator.test.mjs",
+      "helper_kind": "node-postgres Pool",
+      "kind": "helper_usage",
+      "line": 40
+    },
+    {
+      "detail": "node-postgres Client has no file-local relation evidence; constructor-only or delegated use requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "scripts/db-helper-retire/tests/validator.test.mjs",
+      "helper_kind": "node-postgres Client",
+      "kind": "helper_usage",
+      "line": 40
+    },
+    {
+      "detail": "psql process has no file-local relation evidence; constructor-only or delegated use requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "scripts/db-helper-retire/tests/validator.test.mjs",
+      "helper_kind": "psql process",
+      "kind": "helper_usage",
+      "line": 72
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "operator",
+      "file": "scripts/db-helper-retire/validate.mjs",
+      "kind": "drizzle_symbol",
+      "line": 32,
+      "operation": "update",
+      "source": "drizzle",
+      "token": "bytes"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "operator",
+      "file": "scripts/db-helper-retire/validate.mjs",
+      "kind": "sql_relation",
+      "line": 265,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from ledger"
     },
     {
       "detail": "bare relation is absent from catalog",
@@ -30934,53 +30550,6 @@
     {
       "detail": "computed SQL requires hand resolution",
       "evidence_class": "operator",
-      "file": "scripts/hce/hce_ohlc_sim.py",
-      "kind": "dynamic_sql",
-      "line": 1
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/hce/hce_ohlc_sim.py",
-      "kind": "sql_relation",
-      "line": 13,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "from entryTime"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/hce/hce_ohlc_sim.py",
-      "kind": "sql_relation",
-      "line": 54,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "from interval_begin"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/hce/hce_rawfeat.py",
-      "kind": "sql_relation",
-      "line": 24,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "from interval_begin"
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "operator",
-      "file": "scripts/hce/hce_rawfeat.py",
-      "kind": "sql_relation",
-      "line": 75,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "from OHLC"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "operator",
       "file": "scripts/hce/hce_study.py",
       "kind": "dynamic_sql",
       "line": 1
@@ -31986,7 +31555,7 @@
       "evidence_class": "operator",
       "file": "scripts/pm/alert-followup.mjs",
       "kind": "sql_relation",
-      "line": 212,
+      "line": 222,
       "operation": "read",
       "source": "raw_sql",
       "token": "from SESSION_LOG"
@@ -32410,18 +31979,58 @@
       "token": "FROM observe_xstock_bar_read"
     },
     {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "runtime",
+      "file": "server/asset_classes/xstock_spot/book-state-ring-boot.ts",
+      "kind": "sql_relation",
+      "line": 87,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM xstock_book_state_ring_writer_guard"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "runtime",
+      "file": "server/asset_classes/xstock_spot/book-state-ring-boot.ts",
+      "kind": "sql_relation",
+      "line": 90,
+      "operation": "update",
+      "source": "raw_sql",
+      "token": "UPDATE xstock_book_state_ring_writer_guard"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "runtime",
+      "file": "server/asset_classes/xstock_spot/book-state-ring-boot.ts",
+      "kind": "sql_relation",
+      "line": 104,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM xstock_book_state_ring_writer_guard"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "runtime",
+      "file": "server/asset_classes/xstock_spot/book-state-ring-monitor.ts",
+      "kind": "drizzle_symbol",
+      "line": 51,
+      "operation": "delete",
+      "source": "drizzle",
+      "token": "result.symbol"
+    },
+    {
       "detail": "computed SQL requires hand resolution",
       "evidence_class": "runtime",
       "file": "server/asset_classes/xstock_spot/book-state-ring-store.ts",
       "kind": "dynamic_sql",
-      "line": 105
+      "line": 133
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/asset_classes/xstock_spot/book-state-ring-store.ts",
       "kind": "sql_relation",
-      "line": 109,
+      "line": 139,
       "operation": "read",
       "source": "raw_sql",
       "token": "FROM jsonb_to_recordset"
@@ -32431,27 +32040,54 @@
       "evidence_class": "runtime",
       "file": "server/asset_classes/xstock_spot/book-state-ring-store.ts",
       "kind": "sql_relation",
-      "line": 112,
+      "line": 142,
       "operation": "update",
       "source": "raw_sql",
       "token": "UPDATE SET"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "runtime",
+      "file": "server/asset_classes/xstock_spot/book-state-ring-store.ts",
+      "kind": "dynamic_sql",
+      "line": 156
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/asset_classes/xstock_spot/book-state-ring-store.ts",
       "kind": "sql_relation",
-      "line": 130,
+      "line": 165,
       "operation": "read",
       "source": "raw_sql",
-      "token": "from before"
+      "token": "FROM ROW"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "runtime",
+      "file": "server/asset_classes/xstock_spot/book-state-ring-store.ts",
+      "kind": "sql_relation",
+      "line": 170,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM jsonb_to_recordset"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "runtime",
+      "file": "server/asset_classes/xstock_spot/book-state-ring-store.ts",
+      "kind": "drizzle_symbol",
+      "line": 202,
+      "operation": "update",
+      "source": "drizzle",
+      "token": "payload"
     },
     {
       "detail": "Drizzle relation symbol did not resolve",
       "evidence_class": "runtime",
       "file": "server/asset_classes/xstock_spot/book-state-tracker.ts",
       "kind": "drizzle_symbol",
-      "line": 464,
+      "line": 487,
       "operation": "delete",
       "source": "drizzle",
       "token": "key"
@@ -32461,7 +32097,7 @@
       "evidence_class": "runtime",
       "file": "server/asset_classes/xstock_spot/book-state-tracker.ts",
       "kind": "drizzle_symbol",
-      "line": 488,
+      "line": 511,
       "operation": "delete",
       "source": "drizzle",
       "token": "key"
@@ -32471,7 +32107,7 @@
       "evidence_class": "runtime",
       "file": "server/asset_classes/xstock_spot/book-state-tracker.ts",
       "kind": "drizzle_symbol",
-      "line": 601,
+      "line": 635,
       "operation": "delete",
       "source": "drizzle",
       "token": "key"
@@ -32481,7 +32117,7 @@
       "evidence_class": "runtime",
       "file": "server/asset_classes/xstock_spot/book-state-tracker.ts",
       "kind": "drizzle_symbol",
-      "line": 700,
+      "line": 742,
       "operation": "read",
       "source": "drizzle",
       "token": "keys"
@@ -33270,18 +32906,38 @@
       "token": "this.tierASymbols"
     },
     {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "runtime",
+      "file": "server/core/observability/entry-gate-evidence.ts",
+      "kind": "drizzle_symbol",
+      "line": 67,
+      "operation": "read",
+      "source": "drizzle",
+      "token": "dropped"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "runtime",
+      "file": "server/core/observability/entry-gate-evidence.ts",
+      "kind": "sql_relation",
+      "line": 162,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM statement_timestamp"
+    },
+    {
       "detail": "computed SQL requires hand resolution",
       "evidence_class": "runtime",
       "file": "server/core/rtb/ready_to_buy_service.ts",
       "kind": "dynamic_sql",
-      "line": 522
+      "line": 528
     },
     {
       "detail": "Drizzle relation symbol did not resolve",
       "evidence_class": "runtime",
       "file": "server/core/rtb/ready_to_buy_service.ts",
       "kind": "drizzle_symbol",
-      "line": 553,
+      "line": 559,
       "operation": "delete",
       "source": "drizzle",
       "token": "mode"
@@ -33291,7 +32947,7 @@
       "evidence_class": "runtime",
       "file": "server/core/rtb/ready_to_buy_service.ts",
       "kind": "drizzle_symbol",
-      "line": 554,
+      "line": 560,
       "operation": "delete",
       "source": "drizzle",
       "token": "mode"
@@ -33301,14 +32957,14 @@
       "evidence_class": "runtime",
       "file": "server/core/rtb/ready_to_buy_service.ts",
       "kind": "dynamic_sql",
-      "line": 1027
+      "line": 1033
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/core/rtb/ready_to_buy_service.ts",
       "kind": "sql_relation",
-      "line": 1027,
+      "line": 1033,
       "operation": "read",
       "source": "raw_sql",
       "token": "from queue"
@@ -33318,14 +32974,14 @@
       "evidence_class": "runtime",
       "file": "server/core/rtb/ready_to_buy_service.ts",
       "kind": "dynamic_sql",
-      "line": 2208
+      "line": 2214
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/core/rtb/ready_to_buy_service.ts",
       "kind": "sql_relation",
-      "line": 2208,
+      "line": 2214,
       "operation": "read",
       "source": "raw_sql",
       "token": "from __DYNAMIC_IDENTIFIER__"
@@ -33335,14 +32991,14 @@
       "evidence_class": "runtime",
       "file": "server/core/rtb/ready_to_buy_service.ts",
       "kind": "dynamic_sql",
-      "line": 2377
+      "line": 2391
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/core/rtb/ready_to_buy_service.ts",
       "kind": "sql_relation",
-      "line": 2393,
+      "line": 2407,
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
@@ -33399,14 +33055,14 @@
       "evidence_class": "runtime",
       "file": "server/core/trading/level-build-config.ts",
       "kind": "dynamic_sql",
-      "line": 72
+      "line": 56
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/core/trading/level-build-config.ts",
       "kind": "sql_relation",
-      "line": 72,
+      "line": 56,
       "operation": "read",
       "source": "raw_sql",
       "token": "from PREFETCH_MODULES"
@@ -34473,7 +34129,7 @@
       "evidence_class": "runtime",
       "file": "server/index.ts",
       "kind": "drizzle_symbol",
-      "line": 601,
+      "line": 597,
       "operation": "read",
       "source": "drizzle",
       "token": "users"
@@ -34483,7 +34139,7 @@
       "evidence_class": "runtime",
       "file": "server/index.ts",
       "kind": "sql_relation",
-      "line": 903,
+      "line": 899,
       "operation": "read",
       "source": "raw_sql",
       "token": "from persistence"
@@ -34493,7 +34149,7 @@
       "evidence_class": "runtime",
       "file": "server/index.ts",
       "kind": "sql_relation",
-      "line": 1131,
+      "line": 1127,
       "operation": "update",
       "source": "raw_sql",
       "token": "update forwarder"
@@ -34577,14 +34233,14 @@
       "evidence_class": "runtime",
       "file": "server/markets/kraken-asset-pairs-service.ts",
       "kind": "dynamic_sql",
-      "line": 302
+      "line": 318
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/markets/kraken-asset-pairs-service.ts",
       "kind": "sql_relation",
-      "line": 304,
+      "line": 320,
       "operation": "read",
       "source": "raw_sql",
       "token": "from Kraken"
@@ -34611,7 +34267,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "drizzle_symbol",
-      "line": 496,
+      "line": 497,
       "operation": "update",
       "source": "drizzle",
       "token": "key"
@@ -34621,7 +34277,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 505,
+      "line": 506,
       "operation": "update",
       "source": "raw_sql",
       "token": "update config"
@@ -34631,7 +34287,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 1079,
+      "line": 1080,
       "operation": "update",
       "source": "raw_sql",
       "token": "update approval"
@@ -34641,7 +34297,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 1193,
+      "line": 1194,
       "operation": "update",
       "source": "raw_sql",
       "token": "update user"
@@ -34651,7 +34307,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 1307,
+      "line": 1308,
       "operation": "update",
       "source": "raw_sql",
       "token": "update body"
@@ -34661,7 +34317,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 1319,
+      "line": 1320,
       "operation": "update",
       "source": "raw_sql",
       "token": "update settings"
@@ -34671,7 +34327,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 1612,
+      "line": 1613,
       "operation": "read",
       "source": "raw_sql",
       "token": "from maxPositionPercentPct"
@@ -34681,14 +34337,14 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "dynamic_sql",
-      "line": 2443
+      "line": 2444
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 2443,
+      "line": 2444,
       "operation": "read",
       "source": "raw_sql",
       "token": "from __DYNAMIC_IDENTIFIER__"
@@ -34698,14 +34354,14 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "dynamic_sql",
-      "line": 2446
+      "line": 2447
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 2446,
+      "line": 2447,
       "operation": "read",
       "source": "raw_sql",
       "token": "from __DYNAMIC_IDENTIFIER__"
@@ -34715,21 +34371,21 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "dynamic_sql",
-      "line": 2701
+      "line": 2702
     },
     {
       "detail": "computed SQL requires hand resolution",
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "dynamic_sql",
-      "line": 2710
+      "line": 2711
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 2726,
+      "line": 2727,
       "operation": "read",
       "source": "raw_sql",
       "token": "FROM page_cycles"
@@ -34739,14 +34395,14 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "dynamic_sql",
-      "line": 2772
+      "line": 2773
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 2792,
+      "line": 2793,
       "operation": "read",
       "source": "raw_sql",
       "token": "FROM closed_cycles"
@@ -34756,7 +34412,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 2800,
+      "line": 2801,
       "operation": "read",
       "source": "raw_sql",
       "token": "FROM cycle_stats"
@@ -34766,14 +34422,14 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "dynamic_sql",
-      "line": 2806
+      "line": 2807
     },
     {
       "detail": "Drizzle relation symbol did not resolve",
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "drizzle_symbol",
-      "line": 3955,
+      "line": 3958,
       "operation": "delete",
       "source": "drizzle",
       "token": "engineUserId"
@@ -34783,7 +34439,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 5002,
+      "line": 5005,
       "operation": "update",
       "source": "raw_sql",
       "token": "update brief"
@@ -34793,14 +34449,14 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "dynamic_sql",
-      "line": 5569
+      "line": 5572
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 5569,
+      "line": 5572,
       "operation": "read",
       "source": "raw_sql",
       "token": "from Guardrails"
@@ -34810,7 +34466,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "drizzle_symbol",
-      "line": 5823,
+      "line": 5826,
       "operation": "read",
       "source": "drizzle",
       "token": "lottieOversightLog"
@@ -34820,7 +34476,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "drizzle_symbol",
-      "line": 5833,
+      "line": 5836,
       "operation": "read",
       "source": "drizzle",
       "token": "strategyMixLog"
@@ -34830,7 +34486,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "drizzle_symbol",
-      "line": 5887,
+      "line": 5890,
       "operation": "read",
       "source": "drizzle",
       "token": "strategyDriveSummary"
@@ -34840,7 +34496,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "drizzle_symbol",
-      "line": 5907,
+      "line": 5910,
       "operation": "read",
       "source": "drizzle",
       "token": "strategyDriveSummary"
@@ -34850,7 +34506,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 5973,
+      "line": 5976,
       "operation": "update",
       "source": "raw_sql",
       "token": "update guardrail"
@@ -34860,7 +34516,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "drizzle_symbol",
-      "line": 5985,
+      "line": 5988,
       "operation": "read",
       "source": "drizzle",
       "token": "strategyDriveSummary"
@@ -34870,7 +34526,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 6105,
+      "line": 6108,
       "operation": "update",
       "source": "raw_sql",
       "token": "update system"
@@ -34880,14 +34536,14 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "dynamic_sql",
-      "line": 7676
+      "line": 7679
     },
     {
       "detail": "Drizzle relation symbol did not resolve",
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "drizzle_symbol",
-      "line": 7752,
+      "line": 7755,
       "operation": "read",
       "source": "drizzle",
       "token": "XSTOCK_SPOT_SYMBOLS"
@@ -34897,21 +34553,21 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "dynamic_sql",
-      "line": 7923
+      "line": 7929
     },
     {
       "detail": "computed SQL requires hand resolution",
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "dynamic_sql",
-      "line": 8071
+      "line": 8077
     },
     {
       "detail": "Drizzle relation symbol did not resolve",
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "drizzle_symbol",
-      "line": 8134,
+      "line": 8140,
       "operation": "read",
       "source": "drizzle",
       "token": "XSTOCK_SPOT_SYMBOLS"
@@ -34921,14 +34577,14 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "dynamic_sql",
-      "line": 8140
+      "line": 8146
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 8143,
+      "line": 8149,
       "operation": "read",
       "source": "raw_sql",
       "token": "FROM unnest"
@@ -34938,7 +34594,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 8144,
+      "line": 8150,
       "operation": "read",
       "source": "raw_sql",
       "token": "JOIN LATERAL"
@@ -34948,7 +34604,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 8851,
+      "line": 8857,
       "operation": "read",
       "source": "raw_sql",
       "token": "from raw"
@@ -34958,14 +34614,14 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "dynamic_sql",
-      "line": 9290
+      "line": 9296
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 9290,
+      "line": 9296,
       "operation": "read",
       "source": "raw_sql",
       "token": "from __DYNAMIC_IDENTIFIER__"
@@ -34975,14 +34631,14 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "dynamic_sql",
-      "line": 11683
+      "line": 11682
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 11683,
+      "line": 11682,
       "operation": "read",
       "source": "raw_sql",
       "token": "from RTB"
@@ -34992,14 +34648,14 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "dynamic_sql",
-      "line": 12205
+      "line": 12204
     },
     {
       "detail": "Drizzle relation symbol did not resolve",
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "drizzle_symbol",
-      "line": 12269,
+      "line": 12268,
       "operation": "read",
       "source": "drizzle",
       "token": "portfolioAnchorEvents"
@@ -35009,7 +34665,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 13753,
+      "line": 13752,
       "operation": "update",
       "source": "raw_sql",
       "token": "update conversation"
@@ -35019,7 +34675,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "drizzle_symbol",
-      "line": 14786,
+      "line": 14785,
       "operation": "read",
       "source": "drizzle",
       "token": "docsDir"
@@ -35029,7 +34685,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "drizzle_symbol",
-      "line": 14832,
+      "line": 14831,
       "operation": "read",
       "source": "drizzle",
       "token": "docsDir"
@@ -35039,7 +34695,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 15155,
+      "line": 15154,
       "operation": "read",
       "source": "raw_sql",
       "token": "from future"
@@ -35049,42 +34705,42 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "dynamic_sql",
-      "line": 15681
+      "line": 15680
     },
     {
       "detail": "computed SQL requires hand resolution",
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "dynamic_sql",
-      "line": 15689
+      "line": 15688
     },
     {
       "detail": "computed SQL requires hand resolution",
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "dynamic_sql",
-      "line": 15693
+      "line": 15692
     },
     {
       "detail": "computed SQL requires hand resolution",
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "dynamic_sql",
-      "line": 15701
+      "line": 15700
     },
     {
       "detail": "computed SQL requires hand resolution",
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "dynamic_sql",
-      "line": 16867
+      "line": 16866
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 16867,
+      "line": 16866,
       "operation": "update",
       "source": "raw_sql",
       "token": "update rejected"
@@ -35094,14 +34750,14 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "dynamic_sql",
-      "line": 16921
+      "line": 16920
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 16921,
+      "line": 16920,
       "operation": "update",
       "source": "raw_sql",
       "token": "update for"
@@ -35111,14 +34767,14 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "dynamic_sql",
-      "line": 17843
+      "line": 17842
     },
     {
       "detail": "Drizzle relation symbol did not resolve",
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "drizzle_symbol",
-      "line": 18232,
+      "line": 18231,
       "operation": "read",
       "source": "drizzle",
       "token": "aiOrchestratorLogs"
@@ -35128,7 +34784,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "drizzle_symbol",
-      "line": 18237,
+      "line": 18236,
       "operation": "read",
       "source": "drizzle",
       "token": "aiOrchestratorLogs"
@@ -35138,7 +34794,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "drizzle_symbol",
-      "line": 18242,
+      "line": 18241,
       "operation": "read",
       "source": "drizzle",
       "token": "aiOpportunities"
@@ -35148,7 +34804,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "drizzle_symbol",
-      "line": 18245,
+      "line": 18244,
       "operation": "read",
       "source": "drizzle",
       "token": "paperTrades"
@@ -35158,7 +34814,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "drizzle_symbol",
-      "line": 18254,
+      "line": 18253,
       "operation": "read",
       "source": "drizzle",
       "token": "aiOrchestratorLogs"
@@ -35168,14 +34824,14 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "dynamic_sql",
-      "line": 18396
+      "line": 18395
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 18396,
+      "line": 18395,
       "operation": "update",
       "source": "raw_sql",
       "token": "Update __DYNAMIC_IDENTIFIER__"
@@ -35185,7 +34841,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 18423,
+      "line": 18422,
       "operation": "update",
       "source": "raw_sql",
       "token": "update proposal"
@@ -35195,14 +34851,14 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "dynamic_sql",
-      "line": 18447
+      "line": 18446
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 18447,
+      "line": 18446,
       "operation": "update",
       "source": "raw_sql",
       "token": "Update __DYNAMIC_IDENTIFIER__"
@@ -35212,7 +34868,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 18494,
+      "line": 18493,
       "operation": "update",
       "source": "raw_sql",
       "token": "update proposal"
@@ -35222,7 +34878,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "drizzle_symbol",
-      "line": 19100,
+      "line": 19099,
       "operation": "read",
       "source": "drizzle",
       "token": "clusterAuditLog"
@@ -35232,7 +34888,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 19284,
+      "line": 19283,
       "operation": "update",
       "source": "raw_sql",
       "token": "update failed"
@@ -35242,7 +34898,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 19304,
+      "line": 19303,
       "operation": "update",
       "source": "raw_sql",
       "token": "update failed"
@@ -35252,7 +34908,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 19386,
+      "line": 19385,
       "operation": "update",
       "source": "raw_sql",
       "token": "update failed"
@@ -35262,7 +34918,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 19478,
+      "line": 19477,
       "operation": "update",
       "source": "raw_sql",
       "token": "Update outcome"
@@ -35272,7 +34928,7 @@
       "evidence_class": "runtime",
       "file": "server/routes.ts",
       "kind": "sql_relation",
-      "line": 20252,
+      "line": 20251,
       "operation": "update",
       "source": "raw_sql",
       "token": "Update principle"
@@ -37832,44 +37488,24 @@
       "evidence_class": "runtime",
       "file": "server/scripts/staging-liveness-watchdog.mjs",
       "kind": "dynamic_sql",
-      "line": 344
+      "line": 348
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/scripts/staging-liveness-watchdog.mjs",
       "kind": "sql_relation",
-      "line": 344,
+      "line": 348,
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
     },
     {
-      "detail": "Drizzle relation symbol did not resolve",
-      "evidence_class": "runtime",
-      "file": "server/scripts/staging-liveness-watchdog.mjs",
-      "kind": "drizzle_symbol",
-      "line": 420,
-      "operation": "delete",
-      "source": "drizzle",
-      "token": "errKey"
-    },
-    {
-      "detail": "Drizzle relation symbol did not resolve",
-      "evidence_class": "runtime",
-      "file": "server/scripts/staging-liveness-watchdog.mjs",
-      "kind": "drizzle_symbol",
-      "line": 429,
-      "operation": "delete",
-      "source": "drizzle",
-      "token": "dedupeKey"
-    },
-    {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/scripts/staging-liveness-watchdog.mjs",
       "kind": "sql_relation",
-      "line": 472,
+      "line": 495,
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
@@ -37936,7 +37572,7 @@
       "evidence_class": "runtime",
       "file": "server/services/active-engine-service.ts",
       "kind": "drizzle_symbol",
-      "line": 339,
+      "line": 352,
       "operation": "delete",
       "source": "drizzle",
       "token": "mode"
@@ -37946,14 +37582,14 @@
       "evidence_class": "runtime",
       "file": "server/services/active-engine-service.ts",
       "kind": "dynamic_sql",
-      "line": 340
+      "line": 353
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/services/active-engine-service.ts",
       "kind": "sql_relation",
-      "line": 340,
+      "line": 353,
       "operation": "read",
       "source": "raw_sql",
       "token": "from global"
@@ -37963,14 +37599,14 @@
       "evidence_class": "runtime",
       "file": "server/services/active-engine-service.ts",
       "kind": "dynamic_sql",
-      "line": 633
+      "line": 671
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/services/active-engine-service.ts",
       "kind": "sql_relation",
-      "line": 746,
+      "line": 811,
       "operation": "read",
       "source": "raw_sql",
       "token": "from database"
@@ -37980,7 +37616,7 @@
       "evidence_class": "runtime",
       "file": "server/services/active-engine-service.ts",
       "kind": "sql_relation",
-      "line": 874,
+      "line": 943,
       "operation": "read",
       "source": "raw_sql",
       "token": "from session"
@@ -37990,14 +37626,14 @@
       "evidence_class": "runtime",
       "file": "server/services/active-engine-service.ts",
       "kind": "dynamic_sql",
-      "line": 882
+      "line": 951
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/services/active-engine-service.ts",
       "kind": "sql_relation",
-      "line": 882,
+      "line": 951,
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
@@ -38007,14 +37643,14 @@
       "evidence_class": "runtime",
       "file": "server/services/active-engine-service.ts",
       "kind": "dynamic_sql",
-      "line": 886
+      "line": 955
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/services/active-engine-service.ts",
       "kind": "sql_relation",
-      "line": 886,
+      "line": 955,
       "operation": "read",
       "source": "raw_sql",
       "token": "from this"
@@ -38024,7 +37660,7 @@
       "evidence_class": "runtime",
       "file": "server/services/active-engine-service.ts",
       "kind": "sql_relation",
-      "line": 1174,
+      "line": 1254,
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
@@ -38034,21 +37670,21 @@
       "evidence_class": "runtime",
       "file": "server/services/active-engine-service.ts",
       "kind": "dynamic_sql",
-      "line": 1203
+      "line": 1283
     },
     {
       "detail": "computed SQL requires hand resolution",
       "evidence_class": "runtime",
       "file": "server/services/active-engine-service.ts",
       "kind": "dynamic_sql",
-      "line": 1268
+      "line": 1348
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/services/active-engine-service.ts",
       "kind": "sql_relation",
-      "line": 1268,
+      "line": 1348,
       "operation": "update",
       "source": "raw_sql",
       "token": "update completed"
@@ -38058,7 +37694,7 @@
       "evidence_class": "runtime",
       "file": "server/services/active-engine-service.ts",
       "kind": "sql_relation",
-      "line": 1486,
+      "line": 1566,
       "operation": "read",
       "source": "raw_sql",
       "token": "from previous"
@@ -38068,14 +37704,14 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "dynamic_sql",
-      "line": 981
+      "line": 1021
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "sql_relation",
-      "line": 981,
+      "line": 1021,
       "operation": "read",
       "source": "raw_sql",
       "token": "join failed"
@@ -38085,7 +37721,7 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "drizzle_symbol",
-      "line": 993,
+      "line": 1033,
       "operation": "delete",
       "source": "drizzle",
       "token": "position.id"
@@ -38095,7 +37731,7 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "drizzle_symbol",
-      "line": 1038,
+      "line": 1078,
       "operation": "delete",
       "source": "drizzle",
       "token": "id"
@@ -38105,7 +37741,7 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "drizzle_symbol",
-      "line": 1038,
+      "line": 1078,
       "operation": "delete",
       "source": "drizzle",
       "token": "id"
@@ -38115,7 +37751,7 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "drizzle_symbol",
-      "line": 1038,
+      "line": 1078,
       "operation": "delete",
       "source": "drizzle",
       "token": "id"
@@ -38125,24 +37761,47 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "drizzle_symbol",
-      "line": 1940,
+      "line": 1216,
+      "operation": "delete",
+      "source": "drizzle",
+      "token": "positionId"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "runtime",
+      "file": "server/services/active-execution-engine.ts",
+      "kind": "drizzle_symbol",
+      "line": 1924,
       "operation": "delete",
       "source": "drizzle",
       "token": "position.id"
     },
     {
-      "detail": "computed SQL requires hand resolution",
+      "detail": "Drizzle relation symbol did not resolve",
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
-      "kind": "dynamic_sql",
-      "line": 2019
+      "kind": "drizzle_symbol",
+      "line": 2073,
+      "operation": "delete",
+      "source": "drizzle",
+      "token": "position.id"
     },
     {
       "detail": "Drizzle relation symbol did not resolve",
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "drizzle_symbol",
-      "line": 2147,
+      "line": 2115,
+      "operation": "delete",
+      "source": "drizzle",
+      "token": "position.id"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "runtime",
+      "file": "server/services/active-execution-engine.ts",
+      "kind": "drizzle_symbol",
+      "line": 2133,
       "operation": "delete",
       "source": "drizzle",
       "token": "position.id"
@@ -38155,11 +37814,28 @@
       "line": 2182
     },
     {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "runtime",
+      "file": "server/services/active-execution-engine.ts",
+      "kind": "drizzle_symbol",
+      "line": 2310,
+      "operation": "delete",
+      "source": "drizzle",
+      "token": "position.id"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "runtime",
+      "file": "server/services/active-execution-engine.ts",
+      "kind": "dynamic_sql",
+      "line": 2355
+    },
+    {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "sql_relation",
-      "line": 2182,
+      "line": 2355,
       "operation": "read",
       "source": "raw_sql",
       "token": "from record"
@@ -38169,14 +37845,14 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "dynamic_sql",
-      "line": 2189
+      "line": 2362
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "sql_relation",
-      "line": 2189,
+      "line": 2362,
       "operation": "read",
       "source": "raw_sql",
       "token": "from its"
@@ -38186,7 +37862,7 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "sql_relation",
-      "line": 2192,
+      "line": 2365,
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
@@ -38196,21 +37872,21 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "dynamic_sql",
-      "line": 2194
+      "line": 2367
     },
     {
       "detail": "computed SQL requires hand resolution",
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "dynamic_sql",
-      "line": 2217
+      "line": 2390
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "sql_relation",
-      "line": 2217,
+      "line": 2390,
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
@@ -38220,51 +37896,37 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "dynamic_sql",
-      "line": 2244
+      "line": 2417
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "sql_relation",
-      "line": 2244,
+      "line": 2417,
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
     },
     {
-      "detail": "computed SQL requires hand resolution",
+      "detail": "Drizzle relation symbol did not resolve",
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
-      "kind": "dynamic_sql",
-      "line": 2536
+      "kind": "drizzle_symbol",
+      "line": 2447,
+      "operation": "delete",
+      "source": "drizzle",
+      "token": "position.id"
     },
     {
-      "detail": "bare relation is absent from catalog",
+      "detail": "Drizzle relation symbol did not resolve",
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
-      "kind": "sql_relation",
-      "line": 2536,
-      "operation": "update",
-      "source": "raw_sql",
-      "token": "update since"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "runtime",
-      "file": "server/services/active-execution-engine.ts",
-      "kind": "dynamic_sql",
-      "line": 2543
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "runtime",
-      "file": "server/services/active-execution-engine.ts",
-      "kind": "sql_relation",
-      "line": 2543,
-      "operation": "update",
-      "source": "raw_sql",
-      "token": "update since"
+      "kind": "drizzle_symbol",
+      "line": 2465,
+      "operation": "delete",
+      "source": "drizzle",
+      "token": "position.id"
     },
     {
       "detail": "Drizzle relation symbol did not resolve",
@@ -38274,14 +37936,48 @@
       "line": 2550,
       "operation": "delete",
       "source": "drizzle",
-      "token": "position.id"
+      "token": "id"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "runtime",
+      "file": "server/services/active-execution-engine.ts",
+      "kind": "dynamic_sql",
+      "line": 2778
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "runtime",
+      "file": "server/services/active-execution-engine.ts",
+      "kind": "sql_relation",
+      "line": 2778,
+      "operation": "update",
+      "source": "raw_sql",
+      "token": "update since"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "runtime",
+      "file": "server/services/active-execution-engine.ts",
+      "kind": "dynamic_sql",
+      "line": 2786
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "runtime",
+      "file": "server/services/active-execution-engine.ts",
+      "kind": "sql_relation",
+      "line": 2786,
+      "operation": "update",
+      "source": "raw_sql",
+      "token": "update since"
     },
     {
       "detail": "Drizzle relation symbol did not resolve",
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "drizzle_symbol",
-      "line": 2635,
+      "line": 2793,
       "operation": "delete",
       "source": "drizzle",
       "token": "position.id"
@@ -38291,7 +37987,17 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "drizzle_symbol",
-      "line": 2761,
+      "line": 2880,
+      "operation": "delete",
+      "source": "drizzle",
+      "token": "position.id"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "runtime",
+      "file": "server/services/active-execution-engine.ts",
+      "kind": "drizzle_symbol",
+      "line": 3010,
       "operation": "delete",
       "source": "drizzle",
       "token": "position.id"
@@ -38301,7 +38007,7 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "sql_relation",
-      "line": 2893,
+      "line": 3143,
       "operation": "read",
       "source": "raw_sql",
       "token": "from an"
@@ -38311,7 +38017,7 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "drizzle_symbol",
-      "line": 2910,
+      "line": 3379,
       "operation": "delete",
       "source": "drizzle",
       "token": "position.id"
@@ -38321,7 +38027,7 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "drizzle_symbol",
-      "line": 2911,
+      "line": 3380,
       "operation": "delete",
       "source": "drizzle",
       "token": "position.id"
@@ -38331,7 +38037,7 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "drizzle_symbol",
-      "line": 3141,
+      "line": 3381,
       "operation": "delete",
       "source": "drizzle",
       "token": "position.id"
@@ -38341,27 +38047,7 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "drizzle_symbol",
-      "line": 3142,
-      "operation": "delete",
-      "source": "drizzle",
-      "token": "position.id"
-    },
-    {
-      "detail": "Drizzle relation symbol did not resolve",
-      "evidence_class": "runtime",
-      "file": "server/services/active-execution-engine.ts",
-      "kind": "drizzle_symbol",
-      "line": 3143,
-      "operation": "delete",
-      "source": "drizzle",
-      "token": "position.id"
-    },
-    {
-      "detail": "Drizzle relation symbol did not resolve",
-      "evidence_class": "runtime",
-      "file": "server/services/active-execution-engine.ts",
-      "kind": "drizzle_symbol",
-      "line": 3717,
+      "line": 3967,
       "operation": "read",
       "source": "drizzle",
       "token": "this._entryFillLooked"
@@ -38371,7 +38057,7 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "drizzle_symbol",
-      "line": 3717,
+      "line": 3967,
       "operation": "delete",
       "source": "drizzle",
       "token": "id"
@@ -38381,14 +38067,14 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "dynamic_sql",
-      "line": 3838
+      "line": 4088
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "sql_relation",
-      "line": 3838,
+      "line": 4088,
       "operation": "read",
       "source": "raw_sql",
       "token": "from __DYNAMIC_IDENTIFIER__"
@@ -38398,7 +38084,7 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "drizzle_symbol",
-      "line": 4089,
+      "line": 4314,
       "operation": "delete",
       "source": "drizzle",
       "token": "position.id"
@@ -38408,7 +38094,27 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "drizzle_symbol",
-      "line": 4764,
+      "line": 4315,
+      "operation": "delete",
+      "source": "drizzle",
+      "token": "position.id"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "runtime",
+      "file": "server/services/active-execution-engine.ts",
+      "kind": "drizzle_symbol",
+      "line": 4370,
+      "operation": "delete",
+      "source": "drizzle",
+      "token": "position.id"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "runtime",
+      "file": "server/services/active-execution-engine.ts",
+      "kind": "drizzle_symbol",
+      "line": 5084,
       "operation": "delete",
       "source": "drizzle",
       "token": "positionId"
@@ -38418,14 +38124,14 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "dynamic_sql",
-      "line": 4877
+      "line": 5199
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "sql_relation",
-      "line": 4877,
+      "line": 5199,
       "operation": "read",
       "source": "raw_sql",
       "token": "from learning"
@@ -38435,7 +38141,17 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "drizzle_symbol",
-      "line": 5214,
+      "line": 5495,
+      "operation": "delete",
+      "source": "drizzle",
+      "token": "positionId"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "runtime",
+      "file": "server/services/active-execution-engine.ts",
+      "kind": "drizzle_symbol",
+      "line": 5556,
       "operation": "delete",
       "source": "drizzle",
       "token": "position.id"
@@ -38445,7 +38161,7 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "drizzle_symbol",
-      "line": 5228,
+      "line": 5570,
       "operation": "delete",
       "source": "drizzle",
       "token": "position.id"
@@ -38455,7 +38171,7 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "drizzle_symbol",
-      "line": 5229,
+      "line": 5571,
       "operation": "delete",
       "source": "drizzle",
       "token": "position.id"
@@ -38465,7 +38181,7 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "drizzle_symbol",
-      "line": 5230,
+      "line": 5572,
       "operation": "delete",
       "source": "drizzle",
       "token": "position.id"
@@ -38475,7 +38191,7 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "drizzle_symbol",
-      "line": 5231,
+      "line": 5573,
       "operation": "delete",
       "source": "drizzle",
       "token": "position.id"
@@ -38485,7 +38201,7 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "sql_relation",
-      "line": 5302,
+      "line": 5644,
       "operation": "update",
       "source": "raw_sql",
       "token": "update failed"
@@ -38495,14 +38211,14 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "dynamic_sql",
-      "line": 5340
+      "line": 5682
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "sql_relation",
-      "line": 5340,
+      "line": 5682,
       "operation": "read",
       "source": "raw_sql",
       "token": "from __DYNAMIC_IDENTIFIER__"
@@ -38512,14 +38228,14 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "dynamic_sql",
-      "line": 5346
+      "line": 5688
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "sql_relation",
-      "line": 5346,
+      "line": 5688,
       "operation": "read",
       "source": "raw_sql",
       "token": "from __DYNAMIC_IDENTIFIER__"
@@ -38529,14 +38245,14 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "dynamic_sql",
-      "line": 5680
+      "line": 6024
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "sql_relation",
-      "line": 5680,
+      "line": 6024,
       "operation": "read",
       "source": "raw_sql",
       "token": "from RTB"
@@ -38546,14 +38262,14 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "dynamic_sql",
-      "line": 6181
+      "line": 6526
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "sql_relation",
-      "line": 6181,
+      "line": 6526,
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
@@ -38563,7 +38279,7 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "sql_relation",
-      "line": 6181,
+      "line": 6526,
       "operation": "read",
       "source": "raw_sql",
       "token": "from its"
@@ -38573,14 +38289,14 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "dynamic_sql",
-      "line": 6748
+      "line": 7098
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "sql_relation",
-      "line": 6748,
+      "line": 7098,
       "operation": "read",
       "source": "raw_sql",
       "token": "from re"
@@ -38590,21 +38306,21 @@
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "dynamic_sql",
-      "line": 7027
+      "line": 7390
     },
     {
       "detail": "computed SQL requires hand resolution",
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "dynamic_sql",
-      "line": 7431
+      "line": 7808
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/services/active-execution-engine.ts",
       "kind": "sql_relation",
-      "line": 7431,
+      "line": 7808,
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
@@ -38712,7 +38428,7 @@
       "evidence_class": "runtime",
       "file": "server/services/active-portfolio-manager.ts",
       "kind": "sql_relation",
-      "line": 390,
+      "line": 443,
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
@@ -39252,7 +38968,7 @@
       "evidence_class": "runtime",
       "file": "server/services/central-clock.ts",
       "kind": "drizzle_symbol",
-      "line": 156,
+      "line": 158,
       "operation": "delete",
       "source": "drizzle",
       "token": "moduleName"
@@ -39746,46 +39462,6 @@
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
-    },
-    {
-      "detail": "typed relation is absent from catalog",
-      "evidence_class": "runtime",
-      "file": "server/services/crypto-universe-refresh.ts",
-      "kind": "drizzle_relation",
-      "line": 244,
-      "operation": "read",
-      "relation": "public.crypto_universe_refresh_runs",
-      "source": "drizzle"
-    },
-    {
-      "detail": "typed relation is absent from catalog",
-      "evidence_class": "runtime",
-      "file": "server/services/crypto-universe-refresh.ts",
-      "kind": "drizzle_relation",
-      "line": 252,
-      "operation": "read",
-      "relation": "public.crypto_universe_refresh_runs",
-      "source": "drizzle"
-    },
-    {
-      "detail": "typed relation is absent from catalog",
-      "evidence_class": "runtime",
-      "file": "server/services/crypto-universe-refresh.ts",
-      "kind": "drizzle_relation",
-      "line": 256,
-      "operation": "read",
-      "relation": "public.crypto_universe_refresh_runs",
-      "source": "drizzle"
-    },
-    {
-      "detail": "typed relation is absent from catalog",
-      "evidence_class": "runtime",
-      "file": "server/services/crypto-universe-refresh.ts",
-      "kind": "drizzle_relation",
-      "line": 328,
-      "operation": "insert",
-      "relation": "public.crypto_universe_refresh_runs",
-      "source": "drizzle"
     },
     {
       "detail": "bare relation is absent from catalog",
@@ -41930,6 +41606,76 @@
     {
       "detail": "Drizzle relation symbol did not resolve",
       "evidence_class": "runtime",
+      "file": "server/services/market-data/kraken-price-source-diagnostics.ts",
+      "kind": "drizzle_symbol",
+      "line": 294,
+      "operation": "read",
+      "source": "drizzle",
+      "token": "this.symbols"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "runtime",
+      "file": "server/services/market-data/kraken-price-source-diagnostics.ts",
+      "kind": "drizzle_symbol",
+      "line": 300,
+      "operation": "read",
+      "source": "drizzle",
+      "token": "this.trackedWalks"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "runtime",
+      "file": "server/services/market-data/kraken-price-source-diagnostics.ts",
+      "kind": "drizzle_symbol",
+      "line": 301,
+      "operation": "read",
+      "source": "drizzle",
+      "token": "walks"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "runtime",
+      "file": "server/services/market-data/kraken-price-source-diagnostics.ts",
+      "kind": "drizzle_symbol",
+      "line": 302,
+      "operation": "read",
+      "source": "drizzle",
+      "token": "this.untrackedWalks"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "runtime",
+      "file": "server/services/market-data/kraken-price-source-diagnostics.ts",
+      "kind": "drizzle_symbol",
+      "line": 303,
+      "operation": "read",
+      "source": "drizzle",
+      "token": "walks"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "runtime",
+      "file": "server/services/market-data/kraken-price-source-diagnostics.ts",
+      "kind": "drizzle_symbol",
+      "line": 315,
+      "operation": "delete",
+      "source": "drizzle",
+      "token": "row.key"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "runtime",
+      "file": "server/services/market-data/kraken-price-source-diagnostics.ts",
+      "kind": "drizzle_symbol",
+      "line": 320,
+      "operation": "read",
+      "source": "drizzle",
+      "token": "sources"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "runtime",
       "file": "server/services/market-data/rest-rate-limiter.ts",
       "kind": "drizzle_symbol",
       "line": 76,
@@ -42306,6 +42052,16 @@
     {
       "detail": "Drizzle relation symbol did not resolve",
       "evidence_class": "runtime",
+      "file": "server/services/paper-entry-publication.ts",
+      "kind": "drizzle_symbol",
+      "line": 40,
+      "operation": "delete",
+      "source": "drizzle",
+      "token": "completion"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "runtime",
       "file": "server/services/paper-no-trigger-clear.ts",
       "kind": "drizzle_symbol",
       "line": 89,
@@ -42382,7 +42138,7 @@
       "evidence_class": "runtime",
       "file": "server/services/passive-archive/equity-spot-archiver.ts",
       "kind": "dynamic_sql",
-      "line": 507
+      "line": 547
     },
     {
       "detail": "Drizzle relation symbol did not resolve",
@@ -42734,7 +42490,7 @@
       "evidence_class": "runtime",
       "file": "server/services/price-cache.ts",
       "kind": "drizzle_symbol",
-      "line": 345,
+      "line": 366,
       "operation": "read",
       "source": "drizzle",
       "token": "bucket.symbols"
@@ -42744,7 +42500,7 @@
       "evidence_class": "runtime",
       "file": "server/services/price-cache.ts",
       "kind": "drizzle_symbol",
-      "line": 498,
+      "line": 534,
       "operation": "delete",
       "source": "drizzle",
       "token": "symbol"
@@ -42754,7 +42510,7 @@
       "evidence_class": "runtime",
       "file": "server/services/price-cache.ts",
       "kind": "drizzle_symbol",
-      "line": 504,
+      "line": 540,
       "operation": "delete",
       "source": "drizzle",
       "token": "symbol"
@@ -42764,10 +42520,20 @@
       "evidence_class": "runtime",
       "file": "server/services/price-cache.ts",
       "kind": "drizzle_symbol",
-      "line": 528,
+      "line": 564,
       "operation": "read",
       "source": "drizzle",
       "token": "bucket.symbols"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "runtime",
+      "file": "server/services/price-cache.ts",
+      "kind": "drizzle_symbol",
+      "line": 994,
+      "operation": "read",
+      "source": "drizzle",
+      "token": "this.restReceiptOrdering"
     },
     {
       "detail": "bare relation is absent from catalog",
@@ -42989,7 +42755,7 @@
       "evidence_class": "runtime",
       "file": "server/services/rtb-refresh-service.ts",
       "kind": "drizzle_symbol",
-      "line": 374,
+      "line": 376,
       "operation": "delete",
       "source": "drizzle",
       "token": "signalKey"
@@ -42999,7 +42765,7 @@
       "evidence_class": "runtime",
       "file": "server/services/rtb-refresh-service.ts",
       "kind": "drizzle_symbol",
-      "line": 375,
+      "line": 377,
       "operation": "delete",
       "source": "drizzle",
       "token": "signalKey"
@@ -43166,38 +42932,48 @@
       "evidence_class": "runtime",
       "file": "server/services/signal-orchestrator.ts",
       "kind": "dynamic_sql",
-      "line": 1588
+      "line": 1616
     },
     {
       "detail": "computed SQL requires hand resolution",
       "evidence_class": "runtime",
       "file": "server/services/signal-orchestrator.ts",
       "kind": "dynamic_sql",
-      "line": 2225
+      "line": 2261
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/services/signal-orchestrator.ts",
       "kind": "sql_relation",
-      "line": 2225,
+      "line": 2261,
       "operation": "read",
       "source": "raw_sql",
       "token": "from DB"
     },
     {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "runtime",
+      "file": "server/services/signal-orchestrator.ts",
+      "kind": "drizzle_symbol",
+      "line": 2567,
+      "operation": "delete",
+      "source": "drizzle",
+      "token": "index"
+    },
+    {
       "detail": "computed SQL requires hand resolution",
       "evidence_class": "runtime",
       "file": "server/services/signal-orchestrator.ts",
       "kind": "dynamic_sql",
-      "line": 2584
+      "line": 2686
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/services/signal-orchestrator.ts",
       "kind": "sql_relation",
-      "line": 2584,
+      "line": 2686,
       "operation": "read",
       "source": "raw_sql",
       "token": "from __DYNAMIC_IDENTIFIER__"
@@ -43207,7 +42983,7 @@
       "evidence_class": "runtime",
       "file": "server/services/signal-orchestrator.ts",
       "kind": "drizzle_symbol",
-      "line": 2736,
+      "line": 2846,
       "operation": "read",
       "source": "drizzle",
       "token": "pairFamilies"
@@ -43217,17 +42993,27 @@
       "evidence_class": "runtime",
       "file": "server/services/signal-orchestrator.ts",
       "kind": "dynamic_sql",
-      "line": 3424
+      "line": 3560
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/services/signal-orchestrator.ts",
       "kind": "sql_relation",
-      "line": 3424,
+      "line": 3560,
       "operation": "read",
       "source": "raw_sql",
       "token": "from __DYNAMIC_IDENTIFIER__"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "runtime",
+      "file": "server/services/signal-orchestrator.ts",
+      "kind": "drizzle_symbol",
+      "line": 3607,
+      "operation": "delete",
+      "source": "drizzle",
+      "token": "index"
     },
     {
       "detail": "computed SQL requires hand resolution",
@@ -43393,7 +43179,7 @@
       "evidence_class": "runtime",
       "file": "server/services/system-alerts.ts",
       "kind": "sql_relation",
-      "line": 254,
+      "line": 251,
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
@@ -43403,7 +43189,7 @@
       "evidence_class": "runtime",
       "file": "server/services/system-alerts.ts",
       "kind": "sql_relation",
-      "line": 261,
+      "line": 258,
       "operation": "read",
       "source": "raw_sql",
       "token": "from Helsinki"
@@ -43618,7 +43404,7 @@
       "evidence_class": "runtime",
       "file": "server/services/trailing-exit-controller.ts",
       "kind": "drizzle_symbol",
-      "line": 1611,
+      "line": 1614,
       "operation": "delete",
       "source": "drizzle",
       "token": "tradeId"
@@ -44533,6 +44319,43 @@
       "token": "from in"
     },
     {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "runtime",
+      "file": "server/services/watchdog-alert-store.mjs",
+      "kind": "drizzle_symbol",
+      "line": 15,
+      "operation": "update",
+      "source": "drizzle",
+      "token": "key"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "runtime",
+      "file": "server/services/watchdog-alert-store.mjs",
+      "kind": "drizzle_symbol",
+      "line": 197,
+      "operation": "read",
+      "source": "drizzle",
+      "token": "separator"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "runtime",
+      "file": "server/services/watchdog-alert-store.mjs",
+      "kind": "dynamic_sql",
+      "line": 220
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "runtime",
+      "file": "server/services/watchdog-alert-store.mjs",
+      "kind": "sql_relation",
+      "line": 220,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from the"
+    },
+    {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/services/weekly-expert-insights-task.ts",
@@ -44901,11 +44724,32 @@
       "token": "diagnosticsDir"
     },
     {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "runtime",
+      "file": "server/storage.ts",
+      "kind": "dynamic_sql",
+      "line": 334
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "runtime",
+      "file": "server/storage.ts",
+      "kind": "dynamic_sql",
+      "line": 335
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "runtime",
+      "file": "server/storage.ts",
+      "kind": "dynamic_sql",
+      "line": 908
+    },
+    {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "sql_relation",
-      "line": 814,
+      "line": 998,
       "operation": "update",
       "source": "raw_sql",
       "token": "update blocked"
@@ -44915,28 +44759,28 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "dynamic_sql",
-      "line": 962
+      "line": 1146
     },
     {
       "detail": "computed SQL requires hand resolution",
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "dynamic_sql",
-      "line": 1422
+      "line": 1606
     },
     {
       "detail": "computed SQL requires hand resolution",
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "dynamic_sql",
-      "line": 3491
+      "line": 3951
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "sql_relation",
-      "line": 3504,
+      "line": 3964,
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
@@ -44946,7 +44790,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "sql_relation",
-      "line": 3509,
+      "line": 3969,
       "operation": "read",
       "source": "raw_sql",
       "token": "FROM epoch"
@@ -44956,7 +44800,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "sql_relation",
-      "line": 3522,
+      "line": 3982,
       "operation": "read",
       "source": "raw_sql",
       "token": "FROM epoch"
@@ -44966,7 +44810,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "sql_relation",
-      "line": 3523,
+      "line": 3983,
       "operation": "read",
       "source": "raw_sql",
       "token": "FROM epoch"
@@ -44976,7 +44820,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "sql_relation",
-      "line": 3523,
+      "line": 3983,
       "operation": "read",
       "source": "raw_sql",
       "token": "FROM epoch"
@@ -44986,7 +44830,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "sql_relation",
-      "line": 3526,
+      "line": 3986,
       "operation": "read",
       "source": "raw_sql",
       "token": "FROM q"
@@ -44996,7 +44840,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "sql_relation",
-      "line": 3527,
+      "line": 3987,
       "operation": "read",
       "source": "raw_sql",
       "token": "FROM q"
@@ -45006,7 +44850,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "sql_relation",
-      "line": 3528,
+      "line": 3988,
       "operation": "read",
       "source": "raw_sql",
       "token": "FROM q"
@@ -45016,7 +44860,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "sql_relation",
-      "line": 3531,
+      "line": 3991,
       "operation": "read",
       "source": "raw_sql",
       "token": "from making"
@@ -45026,7 +44870,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "sql_relation",
-      "line": 3534,
+      "line": 3994,
       "operation": "read",
       "source": "raw_sql",
       "token": "FROM q"
@@ -45036,14 +44880,14 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "dynamic_sql",
-      "line": 3555
+      "line": 4015
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "sql_relation",
-      "line": 3561,
+      "line": 4021,
       "operation": "read",
       "source": "raw_sql",
       "token": "FROM q"
@@ -45053,7 +44897,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "sql_relation",
-      "line": 3562,
+      "line": 4022,
       "operation": "read",
       "source": "raw_sql",
       "token": "FROM r"
@@ -45063,7 +44907,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "sql_relation",
-      "line": 3564,
+      "line": 4024,
       "operation": "read",
       "source": "raw_sql",
       "token": "FROM q"
@@ -45073,7 +44917,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "sql_relation",
-      "line": 3565,
+      "line": 4025,
       "operation": "read",
       "source": "raw_sql",
       "token": "FROM p"
@@ -45083,7 +44927,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "sql_relation",
-      "line": 3566,
+      "line": 4026,
       "operation": "read",
       "source": "raw_sql",
       "token": "FROM q"
@@ -45093,7 +44937,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "sql_relation",
-      "line": 3567,
+      "line": 4027,
       "operation": "read",
       "source": "raw_sql",
       "token": "FROM q"
@@ -45103,7 +44947,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "sql_relation",
-      "line": 3568,
+      "line": 4028,
       "operation": "read",
       "source": "raw_sql",
       "token": "FROM q"
@@ -45113,7 +44957,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "sql_relation",
-      "line": 3569,
+      "line": 4029,
       "operation": "read",
       "source": "raw_sql",
       "token": "FROM q"
@@ -45123,7 +44967,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "sql_relation",
-      "line": 3570,
+      "line": 4030,
       "operation": "read",
       "source": "raw_sql",
       "token": "FROM q"
@@ -45133,7 +44977,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "sql_relation",
-      "line": 3571,
+      "line": 4031,
       "operation": "read",
       "source": "raw_sql",
       "token": "FROM q"
@@ -45143,21 +44987,14 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "dynamic_sql",
-      "line": 3673
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "runtime",
-      "file": "server/storage.ts",
-      "kind": "dynamic_sql",
-      "line": 3720
+      "line": 4199
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "sql_relation",
-      "line": 3724,
+      "line": 4203,
       "operation": "update",
       "source": "raw_sql",
       "token": "UPDATE SET"
@@ -45167,14 +45004,14 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "dynamic_sql",
-      "line": 3914
+      "line": 4393
     },
     {
       "detail": "Drizzle relation symbol did not resolve",
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "drizzle_symbol",
-      "line": 4303,
+      "line": 4782,
       "operation": "read",
       "source": "drizzle",
       "token": "expertUpdates"
@@ -45184,7 +45021,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "drizzle_symbol",
-      "line": 4319,
+      "line": 4798,
       "operation": "insert",
       "source": "drizzle",
       "token": "expertUpdates"
@@ -45194,7 +45031,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "drizzle_symbol",
-      "line": 4325,
+      "line": 4804,
       "operation": "read",
       "source": "drizzle",
       "token": "expertUpdates"
@@ -45204,7 +45041,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "drizzle_symbol",
-      "line": 4334,
+      "line": 4813,
       "operation": "read",
       "source": "drizzle",
       "token": "expertSources"
@@ -45214,7 +45051,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "drizzle_symbol",
-      "line": 4346,
+      "line": 4825,
       "operation": "read",
       "source": "drizzle",
       "token": "tuningPolicy"
@@ -45224,7 +45061,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "drizzle_symbol",
-      "line": 4362,
+      "line": 4841,
       "operation": "update",
       "source": "drizzle",
       "token": "tuningPolicy"
@@ -45234,7 +45071,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "drizzle_symbol",
-      "line": 4370,
+      "line": 4849,
       "operation": "insert",
       "source": "drizzle",
       "token": "tuningPolicy"
@@ -45244,7 +45081,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "drizzle_symbol",
-      "line": 4382,
+      "line": 4861,
       "operation": "read",
       "source": "drizzle",
       "token": "tuningEvent"
@@ -45254,7 +45091,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "drizzle_symbol",
-      "line": 4392,
+      "line": 4871,
       "operation": "insert",
       "source": "drizzle",
       "token": "tuningEvent"
@@ -45264,7 +45101,7 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "drizzle_symbol",
-      "line": 4398,
+      "line": 4877,
       "operation": "update",
       "source": "drizzle",
       "token": "tuningEvent"
@@ -45274,14 +45111,14 @@
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "dynamic_sql",
-      "line": 4650
+      "line": 5129
     },
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "runtime",
       "file": "server/storage.ts",
       "kind": "sql_relation",
-      "line": 4650,
+      "line": 5129,
       "operation": "update",
       "source": "raw_sql",
       "token": "update signal"
@@ -45666,6 +45503,105 @@
     {
       "detail": "computed SQL requires hand resolution",
       "evidence_class": "test_only",
+      "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+      "kind": "dynamic_sql",
+      "line": 35
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+      "kind": "dynamic_sql",
+      "line": 37
+    },
+    {
+      "detail": "qualified relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+      "kind": "sql_relation",
+      "line": 37,
+      "operation": "ddl",
+      "source": "raw_sql",
+      "token": "CREATE TABLE __DYNAMIC_IDENTIFIER__.rtb_signals"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+      "kind": "dynamic_sql",
+      "line": 49
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+      "kind": "sql_relation",
+      "line": 49,
+      "operation": "ddl",
+      "source": "raw_sql",
+      "token": "DROP TABLE IF"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+      "kind": "dynamic_sql",
+      "line": 50
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+      "kind": "dynamic_sql",
+      "line": 72
+    },
+    {
+      "detail": "qualified relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+      "kind": "sql_relation",
+      "line": 72,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM __DYNAMIC_IDENTIFIER__.rtb_signals"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+      "kind": "dynamic_sql",
+      "line": 76
+    },
+    {
+      "detail": "qualified relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+      "kind": "sql_relation",
+      "line": 76,
+      "operation": "update",
+      "source": "raw_sql",
+      "token": "UPDATE __DYNAMIC_IDENTIFIER__.rtb_signals"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+      "kind": "dynamic_sql",
+      "line": 85
+    },
+    {
+      "detail": "qualified relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-entry-gate-inc-d-db.test.ts",
+      "kind": "sql_relation",
+      "line": 85,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM __DYNAMIC_IDENTIFIER__.rtb_signals"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
       "file": "server/tests/integration/b-expectancy-tuning-rows-retire.test.ts",
       "kind": "dynamic_sql",
       "line": 75
@@ -45675,14 +45611,28 @@
       "evidence_class": "test_only",
       "file": "server/tests/integration/b-loss-window-operator-closes-db.test.ts",
       "kind": "dynamic_sql",
-      "line": 97
+      "line": 98
     },
     {
       "detail": "computed SQL requires hand resolution",
       "evidence_class": "test_only",
       "file": "server/tests/integration/b-loss-window-operator-closes-db.test.ts",
       "kind": "dynamic_sql",
-      "line": 104
+      "line": 105
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-loss-window-operator-closes-db.test.ts",
+      "kind": "dynamic_sql",
+      "line": 131
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-loss-window-operator-closes-db.test.ts",
+      "kind": "dynamic_sql",
+      "line": 133
     },
     {
       "detail": "ambiguous bare relation (dawntrader_v2.guardrails_v2, public.guardrails_v2)",
@@ -45944,6 +45894,67 @@
       "operation": "read",
       "source": "raw_sql",
       "token": "from after"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-vts-rest-deadline-paper-maker-db.test.ts",
+      "kind": "dynamic_sql",
+      "line": 138
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-vts-rest-deadline-paper-maker-db.test.ts",
+      "kind": "sql_relation",
+      "line": 140,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM pg_stat_activity"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-vts-rest-deadline-paper-maker-db.test.ts",
+      "kind": "sql_relation",
+      "line": 141,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "JOIN LATERAL"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-vts-rest-deadline-paper-maker-db.test.ts",
+      "kind": "sql_relation",
+      "line": 255,
+      "operation": "update",
+      "source": "raw_sql",
+      "token": "update fails"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-vts-rest-deadline-paper-maker-db.test.ts",
+      "kind": "dynamic_sql",
+      "line": 271
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-vts-rest-deadline-paper-maker-db.test.ts",
+      "kind": "sql_relation",
+      "line": 272,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM pg_locks"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-vts-rest-deadline-paper-maker-db.test.ts",
+      "kind": "dynamic_sql",
+      "line": 280
     },
     {
       "detail": "Drizzle relation symbol did not resolve",
@@ -46414,6 +46425,212 @@
       "line": 767
     },
     {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-xstock-paper-trade-transition-db.test.ts",
+      "kind": "sql_relation",
+      "line": 87,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from reviving"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-xstock-retained-ring-boot.test.ts",
+      "kind": "dynamic_sql",
+      "line": 62
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-xstock-retained-ring-boot.test.ts",
+      "kind": "sql_relation",
+      "line": 78,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM xstock_book_state_ring_writer_guard"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-xstock-retained-ring-boot.test.ts",
+      "kind": "sql_relation",
+      "line": 85,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM pg_stat_activity"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-xstock-retained-ring-boot.test.ts",
+      "kind": "sql_relation",
+      "line": 103,
+      "operation": "update",
+      "source": "raw_sql",
+      "token": "UPDATE xstock_book_state_ring_writer_guard"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-xstock-retained-ring-boot.test.ts",
+      "kind": "sql_relation",
+      "line": 120,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM xstock_book_state_ring_writer_guard"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-xstock-retained-ring-boot.test.ts",
+      "kind": "dynamic_sql",
+      "line": 128
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-xstock-retained-ring-boot.test.ts",
+      "kind": "dynamic_sql",
+      "line": 163
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-xstock-retained-ring-boot.test.ts",
+      "kind": "sql_relation",
+      "line": 199,
+      "operation": "update",
+      "source": "raw_sql",
+      "token": "UPDATE xstock_book_state_ring_writer_guard"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-xstock-retained-ring-boot.test.ts",
+      "kind": "sql_relation",
+      "line": 226,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM xstock_book_state_ring_writer_guard"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-xstock-retained-ring-boot.test.ts",
+      "kind": "sql_relation",
+      "line": 341,
+      "operation": "update",
+      "source": "raw_sql",
+      "token": "UPDATE xstock_book_state_ring_writer_guard"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-xstock-retained-ring-boot.test.ts",
+      "kind": "dynamic_sql",
+      "line": 412
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-xstock-retained-ring-writer-baseline.test.ts",
+      "kind": "sql_relation",
+      "line": 28,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM jsonb_to_recordset"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-xstock-retained-ring-writer-baseline.test.ts",
+      "kind": "sql_relation",
+      "line": 30,
+      "operation": "update",
+      "source": "raw_sql",
+      "token": "UPDATE SET"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-xstock-retained-ring-writer-baseline.test.ts",
+      "kind": "dynamic_sql",
+      "line": 70
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-xstock-retained-ring-writer-baseline.test.ts",
+      "kind": "dynamic_sql",
+      "line": 123
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-xstock-retained-ring-writer-guard.test.ts",
+      "kind": "sql_relation",
+      "line": 14,
+      "operation": "update",
+      "source": "raw_sql",
+      "token": "UPDATE SET"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-xstock-retained-ring-writer-guard.test.ts",
+      "kind": "sql_relation",
+      "line": 21,
+      "operation": "update",
+      "source": "raw_sql",
+      "token": "UPDATE SET"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-xstock-retained-ring-writer-guard.test.ts",
+      "kind": "dynamic_sql",
+      "line": 46
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-xstock-retained-ring-writer-guard.test.ts",
+      "kind": "sql_relation",
+      "line": 71,
+      "operation": "update",
+      "source": "raw_sql",
+      "token": "UPDATE xstock_book_state_ring_writer_guard"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-xstock-retained-ring-writer-guard.test.ts",
+      "kind": "sql_relation",
+      "line": 83,
+      "operation": "update",
+      "source": "raw_sql",
+      "token": "UPDATE NOWAIT"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-xstock-retained-ring-writer-guard.test.ts",
+      "kind": "sql_relation",
+      "line": 119,
+      "operation": "update",
+      "source": "raw_sql",
+      "token": "UPDATE xstock_book_state_ring_writer_guard"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/b-xstock-retained-ring-writer-guard.test.ts",
+      "kind": "dynamic_sql",
+      "line": 151
+    },
+    {
       "detail": "computed SQL requires hand resolution",
       "evidence_class": "test_only",
       "file": "server/tests/integration/b-xstock-snapshot-retention-db.test.ts",
@@ -46658,6 +46875,16 @@
       "file": "server/tests/integration/f-g-1-ohlc-arrival-guard.test.ts",
       "kind": "dynamic_sql",
       "line": 105
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/integration/fixtures/xstock-retained-ring-process.ts",
+      "kind": "sql_relation",
+      "line": 36,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from restored"
     },
     {
       "detail": "bare relation is absent from catalog",
@@ -47126,10 +47353,20 @@
       "evidence_class": "test_only",
       "file": "server/tests/unit/b-book-state-restart-durable.test.ts",
       "kind": "sql_relation",
-      "line": 200,
+      "line": 208,
       "operation": "read",
       "source": "raw_sql",
       "token": "from what"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/b-class-leg-fill-mode-engine.test.ts",
+      "kind": "sql_relation",
+      "line": 357,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from the"
     },
     {
       "detail": "bare relation is absent from catalog",
@@ -47156,7 +47393,7 @@
       "evidence_class": "test_only",
       "file": "server/tests/unit/b-close-writer-costs-operator.test.ts",
       "kind": "sql_relation",
-      "line": 44,
+      "line": 48,
       "operation": "read",
       "source": "raw_sql",
       "token": "from Active"
@@ -47166,7 +47403,7 @@
       "evidence_class": "test_only",
       "file": "server/tests/unit/b-close-writer-costs-operator.test.ts",
       "kind": "sql_relation",
-      "line": 187,
+      "line": 238,
       "operation": "read",
       "source": "raw_sql",
       "token": "from metadata"
@@ -47770,17 +48007,7 @@
       "evidence_class": "test_only",
       "file": "server/tests/unit/b-db-size-relief-hot-horizon.test.ts",
       "kind": "drizzle_symbol",
-      "line": 136,
-      "operation": "read",
-      "source": "drizzle",
-      "token": "ROOT"
-    },
-    {
-      "detail": "Drizzle relation symbol did not resolve",
-      "evidence_class": "test_only",
-      "file": "server/tests/unit/b-db-size-relief-hot-horizon.test.ts",
-      "kind": "drizzle_symbol",
-      "line": 143,
+      "line": 137,
       "operation": "read",
       "source": "drizzle",
       "token": "ROOT"
@@ -47790,14 +48017,14 @@
       "evidence_class": "test_only",
       "file": "server/tests/unit/b-db-size-relief-hot-horizon.test.ts",
       "kind": "dynamic_sql",
-      "line": 146
+      "line": 140
     },
     {
       "detail": "Drizzle relation symbol did not resolve",
       "evidence_class": "test_only",
       "file": "server/tests/unit/b-db-size-relief-hot-horizon.test.ts",
       "kind": "drizzle_symbol",
-      "line": 159,
+      "line": 153,
       "operation": "read",
       "source": "drizzle",
       "token": "__dirname"
@@ -47807,34 +48034,7 @@
       "evidence_class": "test_only",
       "file": "server/tests/unit/b-db-size-relief-hot-horizon.test.ts",
       "kind": "drizzle_symbol",
-      "line": 168,
-      "operation": "read",
-      "source": "drizzle",
-      "token": "ROOT"
-    },
-    {
-      "detail": "computed SQL requires hand resolution",
-      "evidence_class": "test_only",
-      "file": "server/tests/unit/b-db-size-relief-hot-horizon.test.ts",
-      "kind": "dynamic_sql",
-      "line": 170
-    },
-    {
-      "detail": "bare relation is absent from catalog",
-      "evidence_class": "test_only",
-      "file": "server/tests/unit/b-db-size-relief-hot-horizon.test.ts",
-      "kind": "sql_relation",
-      "line": 170,
-      "operation": "read",
-      "source": "raw_sql",
-      "token": "FROM __DYNAMIC_IDENTIFIER__"
-    },
-    {
-      "detail": "Drizzle relation symbol did not resolve",
-      "evidence_class": "test_only",
-      "file": "server/tests/unit/b-db-size-relief-hot-horizon.test.ts",
-      "kind": "drizzle_symbol",
-      "line": 178,
+      "line": 156,
       "operation": "read",
       "source": "drizzle",
       "token": "ROOT"
@@ -47844,47 +48044,7 @@
       "evidence_class": "test_only",
       "file": "server/tests/unit/b-db-size-relief-hot-horizon.test.ts",
       "kind": "drizzle_symbol",
-      "line": 186,
-      "operation": "read",
-      "source": "drizzle",
-      "token": "ROOT"
-    },
-    {
-      "detail": "Drizzle relation symbol did not resolve",
-      "evidence_class": "test_only",
-      "file": "server/tests/unit/b-db-size-relief-hot-horizon.test.ts",
-      "kind": "drizzle_symbol",
-      "line": 195,
-      "operation": "read",
-      "source": "drizzle",
-      "token": "ROOT"
-    },
-    {
-      "detail": "Drizzle relation symbol did not resolve",
-      "evidence_class": "test_only",
-      "file": "server/tests/unit/b-db-size-relief-hot-horizon.test.ts",
-      "kind": "drizzle_symbol",
-      "line": 209,
-      "operation": "read",
-      "source": "drizzle",
-      "token": "ROOT"
-    },
-    {
-      "detail": "Drizzle relation symbol did not resolve",
-      "evidence_class": "test_only",
-      "file": "server/tests/unit/b-db-size-relief-hot-horizon.test.ts",
-      "kind": "drizzle_symbol",
-      "line": 234,
-      "operation": "read",
-      "source": "drizzle",
-      "token": "ROOT"
-    },
-    {
-      "detail": "Drizzle relation symbol did not resolve",
-      "evidence_class": "test_only",
-      "file": "server/tests/unit/b-db-size-relief-hot-horizon.test.ts",
-      "kind": "drizzle_symbol",
-      "line": 235,
+      "line": 181,
       "operation": "read",
       "source": "drizzle",
       "token": "ROOT"
@@ -47894,7 +48054,7 @@
       "evidence_class": "test_only",
       "file": "server/tests/unit/b-db-size-relief-hot-horizon.test.ts",
       "kind": "sql_relation",
-      "line": 253,
+      "line": 198,
       "operation": "ddl",
       "source": "raw_sql",
       "token": "copy of"
@@ -47904,7 +48064,7 @@
       "evidence_class": "test_only",
       "file": "server/tests/unit/b-db-size-relief-hot-horizon.test.ts",
       "kind": "drizzle_symbol",
-      "line": 254,
+      "line": 199,
       "operation": "read",
       "source": "drizzle",
       "token": "ROOT"
@@ -48362,6 +48522,26 @@
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "test_only",
+      "file": "server/tests/unit/b-entry-gate-inc-d-verifier.test.ts",
+      "kind": "sql_relation",
+      "line": 144,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from its"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/b-entry-gate-inc-d-verifier.test.ts",
+      "kind": "sql_relation",
+      "line": 150,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from the"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
       "file": "server/tests/unit/b-entry-gate.test.ts",
       "kind": "sql_relation",
       "line": 58,
@@ -48471,7 +48651,7 @@
       "evidence_class": "test_only",
       "file": "server/tests/unit/b-feed-mismatch-fix.test.ts",
       "kind": "sql_relation",
-      "line": 213,
+      "line": 221,
       "operation": "read",
       "source": "raw_sql",
       "token": "from a"
@@ -48525,6 +48705,16 @@
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/b-kraken-price-source-diagnostics.test.ts",
+      "kind": "sql_relation",
+      "line": 107,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from an"
     },
     {
       "detail": "bare relation is absent from catalog",
@@ -48721,7 +48911,7 @@
       "evidence_class": "test_only",
       "file": "server/tests/unit/b-price-feed-coverage-obj5-reconnect.test.ts",
       "kind": "sql_relation",
-      "line": 161,
+      "line": 197,
       "operation": "read",
       "source": "raw_sql",
       "token": "from its"
@@ -48731,7 +48921,7 @@
       "evidence_class": "test_only",
       "file": "server/tests/unit/b-price-feed-coverage-obj5-reconnect.test.ts",
       "kind": "sql_relation",
-      "line": 336,
+      "line": 372,
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
@@ -48931,7 +49121,7 @@
       "evidence_class": "test_only",
       "file": "server/tests/unit/b-price-side-obj8c-ladder-funnel.test.ts",
       "kind": "sql_relation",
-      "line": 209,
+      "line": 210,
       "operation": "read",
       "source": "raw_sql",
       "token": "from which"
@@ -49432,7 +49622,7 @@
       "evidence_class": "test_only",
       "file": "server/tests/unit/b-staging-liveness-watch.test.ts",
       "kind": "drizzle_symbol",
-      "line": 152,
+      "line": 154,
       "operation": "read",
       "source": "drizzle",
       "token": "tmpDir"
@@ -49576,6 +49766,16 @@
       "operation": "read",
       "source": "raw_sql",
       "token": "join carries"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/b-vts-rest-deadline-refusal-evidence.test.ts",
+      "kind": "sql_relation",
+      "line": 60,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from the"
     },
     {
       "detail": "bare relation is absent from catalog",
@@ -49992,7 +50192,7 @@
       "evidence_class": "test_only",
       "file": "server/tests/unit/b-xstock-bid-trigger-reland-inc2-chain.test.ts",
       "kind": "sql_relation",
-      "line": 572,
+      "line": 1069,
       "operation": "update",
       "source": "raw_sql",
       "token": "update clears"
@@ -50002,7 +50202,7 @@
       "evidence_class": "test_only",
       "file": "server/tests/unit/b-xstock-bid-trigger-reland-inc2-chain.test.ts",
       "kind": "sql_relation",
-      "line": 608,
+      "line": 1105,
       "operation": "update",
       "source": "raw_sql",
       "token": "update since"
@@ -50126,6 +50326,16 @@
       "operation": "read",
       "source": "raw_sql",
       "token": "from the"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/b-xstock-bid-trigger-reland-socket-lineage.test.ts",
+      "kind": "sql_relation",
+      "line": 86,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from an"
     },
     {
       "detail": "computed SQL requires hand resolution",
@@ -50300,6 +50510,138 @@
       "operation": "read",
       "source": "raw_sql",
       "token": "from what"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+      "kind": "sql_relation",
+      "line": 259,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from the"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+      "kind": "dynamic_sql",
+      "line": 319
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+      "kind": "dynamic_sql",
+      "line": 321
+    },
+    {
+      "detail": "qualified relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+      "kind": "sql_relation",
+      "line": 321,
+      "operation": "ddl",
+      "source": "raw_sql",
+      "token": "CREATE TABLE __DYNAMIC_IDENTIFIER__.__DYNAMIC_IDENTIFIER__"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+      "kind": "dynamic_sql",
+      "line": 329
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+      "kind": "dynamic_sql",
+      "line": 334
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+      "kind": "sql_relation",
+      "line": 334,
+      "operation": "ddl",
+      "source": "raw_sql",
+      "token": "TRUNCATE __DYNAMIC_IDENTIFIER__"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+      "kind": "drizzle_symbol",
+      "line": 346,
+      "operation": "insert",
+      "source": "drizzle",
+      "token": "schema.activeOpenPositions"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+      "kind": "drizzle_symbol",
+      "line": 378,
+      "operation": "read",
+      "source": "drizzle",
+      "token": "schema.closedTradesTable"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+      "kind": "sql_relation",
+      "line": 415,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "FROM pg_locks"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+      "kind": "dynamic_sql",
+      "line": 436
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+      "kind": "dynamic_sql",
+      "line": 438
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/b-xstock-paper-reset-routes.test.ts",
+      "kind": "sql_relation",
+      "line": 438,
+      "operation": "update",
+      "source": "raw_sql",
+      "token": "UPDATE ON"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/b-xstock-retained-ring-warning-ledger.test.ts",
+      "kind": "drizzle_symbol",
+      "line": 33,
+      "operation": "read",
+      "source": "drizzle",
+      "token": "directory"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/b-xstock-retained-ring-warning-ledger.test.ts",
+      "kind": "drizzle_symbol",
+      "line": 40,
+      "operation": "read",
+      "source": "drizzle",
+      "token": "directory"
     },
     {
       "detail": "Drizzle relation symbol did not resolve",
@@ -51298,6 +51640,16 @@
     {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "test_only",
+      "file": "server/tests/unit/p19-b4a-rtb-assetclass-resolve.test.ts",
+      "kind": "sql_relation",
+      "line": 183,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from a"
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
       "file": "server/tests/unit/p19-b5b-macro-snapshot.test.ts",
       "kind": "sql_relation",
       "line": 74,
@@ -51786,6 +52138,47 @@
       "token": "from canonical"
     },
     {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/system-alert-file-lock.test.ts",
+      "kind": "dynamic_sql",
+      "line": 44
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/system-alert-file-lock.test.ts",
+      "kind": "sql_relation",
+      "line": 45,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from __DYNAMIC_IDENTIFIER__"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/system-alert-file-lock.test.ts",
+      "kind": "dynamic_sql",
+      "line": 141
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/system-alert-file-lock.test.ts",
+      "kind": "dynamic_sql",
+      "line": 163
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/system-alert-file-lock.test.ts",
+      "kind": "sql_relation",
+      "line": 163,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from __DYNAMIC_IDENTIFIER__"
+    },
+    {
       "detail": "bare relation is absent from catalog",
       "evidence_class": "test_only",
       "file": "server/tests/unit/system-alerts-actor-allowlist.test.ts",
@@ -51864,6 +52257,108 @@
       "operation": "read",
       "source": "raw_sql",
       "token": "from interface"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/watchdog-alert-queue.test.ts",
+      "kind": "dynamic_sql",
+      "line": 73
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/watchdog-alert-queue.test.ts",
+      "kind": "dynamic_sql",
+      "line": 166
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/watchdog-alert-queue.test.ts",
+      "kind": "drizzle_symbol",
+      "line": 202,
+      "operation": "read",
+      "source": "drizzle",
+      "token": "chunk"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/watchdog-alert-queue.test.ts",
+      "kind": "drizzle_symbol",
+      "line": 241,
+      "operation": "update",
+      "source": "drizzle",
+      "token": "dedupeKey"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/watchdog-alert-queue.test.ts",
+      "kind": "drizzle_symbol",
+      "line": 247,
+      "operation": "update",
+      "source": "drizzle",
+      "token": "manifest"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/watchdog-alert-queue.test.ts",
+      "kind": "dynamic_sql",
+      "line": 402
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/watchdog-alert-queue.test.ts",
+      "kind": "dynamic_sql",
+      "line": 440
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/watchdog-alert-queue.test.ts",
+      "kind": "dynamic_sql",
+      "line": 560
+    },
+    {
+      "detail": "bare relation is absent from catalog",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/watchdog-alert-queue.test.ts",
+      "kind": "sql_relation",
+      "line": 596,
+      "operation": "read",
+      "source": "raw_sql",
+      "token": "from the"
+    },
+    {
+      "detail": "computed SQL requires hand resolution",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/watchdog-alert-queue.test.ts",
+      "kind": "dynamic_sql",
+      "line": 628
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/watchdog-alert-queue.test.ts",
+      "kind": "drizzle_symbol",
+      "line": 712,
+      "operation": "read",
+      "source": "drizzle",
+      "token": "chunk"
+    },
+    {
+      "detail": "Drizzle relation symbol did not resolve",
+      "evidence_class": "test_only",
+      "file": "server/tests/unit/watchdog-alert-queue.test.ts",
+      "kind": "drizzle_symbol",
+      "line": 780,
+      "operation": "read",
+      "source": "drizzle",
+      "token": "chunk"
     },
     {
       "detail": "Drizzle relation symbol did not resolve",
@@ -57942,5 +58437,5 @@
     }
   ],
   "schema_version": 1,
-  "source_ref": "13154e33eb6db72fdfd7100646e4a72b77a09152"
+  "source_ref": "882a1a8fe242ff6fe0de5781a6a9c181f8605254"
 }

@@ -29,7 +29,7 @@ RLS enabled: no; forced: no.
 
 - ddl: `drizzle/migrations/2026-04-22-initial-schema.sql:1144` (raw_sql, migration_ddl)
 - ddl: `migrations/0000_flaky_freak.sql:299` (raw_sql, migration_ddl)
-- read: `server/storage.ts:3024` (drizzle, runtime)
-- read: `server/storage.ts:3032` (drizzle, runtime)
-- insert: `server/storage.ts:3036` (drizzle, runtime)
-- update: `server/storage.ts:3041` (drizzle, runtime)
+- read: `server/storage.ts:3208` (drizzle, runtime)
+- read: `server/storage.ts:3216` (drizzle, runtime)
+- insert: `server/storage.ts:3220` (drizzle, runtime)
+- update: `server/storage.ts:3225` (drizzle, runtime)
