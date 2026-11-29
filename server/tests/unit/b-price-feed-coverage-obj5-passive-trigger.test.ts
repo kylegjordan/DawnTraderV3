@@ -199,7 +199,7 @@ function armPassiveClose(adapter: AdapterUnderTest, now: () => number, slotEnds:
   return {
     read: () => result,
     expire() {
-      if (result.status !== 'armed' || now() < deadline) return result;
+      if (result.status !== 'armed' || now() <= deadline) return result;
       result = adapter.ws === socket && adapter.socketGeneration === generation
         && adapter.isConnected && socket.readyState === 1
         ? { status: 'unexercised' }
@@ -388,16 +388,26 @@ describe('#1222 OBJ-5 passive reconnect trigger on the pinned trading adapter', 
     expect(armed.read().status).toBe(outcome);
   });
 
+  it('keeps a close at the inclusive deadline eligible when expiry runs first', async () => {
+    const { adapter, old } = await connectedAdapter();
+    let now = 0;
+    const armed = armPassiveClose(adapter, () => now, 1_000);
+    now = 1_000;
+    expect(armed.expire().status).toBe('armed');
+    old.receiveClose(1012);
+    expect(armed.read().status).toBe('captured');
+  });
+
   it.each([
     { slotEnd: 1_000, expiresAt: 1_000 },
     { slotEnd: 1_000_000, expiresAt: LIMIT.armMs },
-  ])('grades healthy expiry as unexercised at $expiresAt ms', async ({ slotEnd, expiresAt }) => {
+  ])('grades healthy expiry as unexercised after the $expiresAt ms deadline', async ({ slotEnd, expiresAt }) => {
     const { adapter } = await connectedAdapter();
     let now = 0;
     const armed = armPassiveClose(adapter, () => now, slotEnd);
-    now = expiresAt - 1;
-    expect(armed.expire().status).toBe('armed');
     now = expiresAt;
+    expect(armed.expire().status).toBe('armed');
+    now = expiresAt + 1;
     expect(armed.expire().status).toBe('unexercised');
   });
 
@@ -407,7 +417,7 @@ describe('#1222 OBJ-5 passive reconnect trigger on the pinned trading adapter', 
     const armed = armPassiveClose(adapter, () => now, 1_000);
     old.receiveClose(code);
     expect(armed.read().status).toBe('armed');
-    now = 1_000;
+    now = 1_001;
     expect(armed.expire()).toEqual({ status: 'incomplete', reason: 'armed connection ended' });
   });
 
