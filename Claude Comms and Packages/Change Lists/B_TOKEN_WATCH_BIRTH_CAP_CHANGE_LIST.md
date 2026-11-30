@@ -392,3 +392,7 @@ Recovered at 14:18:49.020847 UTC. The 13:23:20.432419 UTC OFF request was echoed
 ON was requested at 13:43:20.401634 UTC and echoed active at 13:43:21.337352. The first minute after the echo had zero births. The first resumed birth was recorded at 13:44:27.551294, with 208 in the first ten minutes. The 14:18:20.385040 UTC controller tick recorded ON and 15,666 counted of the 29,600 daily allowance.
 
 Sixth sequential observed detector pass since the 01:23 breach. **HOLD** staging recovery while the intermittent failure remains unexplained. Exact `6196e6cd-07c2-4268-86cf-7c9d77d50e46` remains active and unacknowledged. OLD and PM disposition `1576965975897538601`. Next projected checks 15:23:20 UTC OFF and 15:43:20 UTC ON, tied to actual ticks. The missed historical comparison and P10 have separate dispositions.
+
+## Nov 30 15:23 UTC OFF observation
+
+At actual read 15:23:43.563266 UTC, the 15:23:20.433686 UTC OFF request had a vendor inactive echo at 15:23:20.668822. There were nine births in the first 23.130 seconds. The preceding five complete minutes contained 133 births, giving a 6.65/minute detector threshold. No complete post-grace minute was available in the interim read. The earlier matched 13:23 OFF and 13:43 ON echoes were the same-reader control. Stage recovery **HOLD** remains. Next read after confirmed 15:43 UTC ON and the first complete ON minute, to grade the full OFF interval and ON continuity. No alert disposition changed.
