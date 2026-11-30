@@ -359,3 +359,9 @@ The contemporaneous owner read was missed. At the actual 20:36:36.703650 UTC rea
 At the actual 21:13:04.446629 UTC read, the scheduled summary had skipped at 21:12:00.224584 UTC while follow-up PID 3835587 held the lock. The 19:06:30.486082 UTC generation was 2h05m29.739030s old at the skip. The summary exited 75 at 21:12:00.235832 UTC. The same holder was live before and after, with heartbeat 21:11:18.909624 UTC and the seven-day evidence file absent.
 
 **HOLD** P10 recovery and the seven-day read, independently of Birth Cap. The natural retry was still active and alert e8ba57f4 remains active, unacknowledged. OLD/PM Discord `1577070066661335122`. Return on a verified natural terminal or safe lock release, or at 22:12 UTC after the scheduled summary. Retain the separate 21:23:20 and 21:43:20 UTC Birth Cap returns.
+
+## Nov 30 P10 22:12 UTC summary check and retained catch-up
+
+The contemporaneous owner read was missed. At the actual 22:37:20.272116 UTC catch-up, the journal showed the scheduled summary skipped at 22:12:00.217524 UTC behind live follow-up PID 3835587 and exited 75 at 22:12:00.230433 UTC. The published 19:06:30.486082 UTC generation was 3h05m29.731441s old. The same holder was live before and after the read with heartbeat 22:35:36.066225 UTC. The published generation was unchanged and the seven-day evidence file was absent.
+
+**HOLD** P10 recovery and the seven-day read, independently of Birth Cap. The natural retry was still active and the exact e8ba57f4 due row remains unacknowledged. The separate P10 alert rows remain governed. OLD/PM receipt `1577091246441103411`. Next verified natural terminal or safe release, otherwise 23:12 UTC. Preserve the 23:23:20 and 23:43:20 UTC Birth Cap returns and Dec 1 00:00:20 UTC rollover, 02:05 UTC Disk Headroom and conditional 05:23:04 UTC Guard.

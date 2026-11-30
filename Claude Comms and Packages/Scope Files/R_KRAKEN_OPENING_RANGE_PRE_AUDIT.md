@@ -405,13 +405,27 @@ The first authorization request `1577061797821808714` covers a Nov 30 21:50–21
 
 OLD conditional sequencing CLEAR 1577070122823065673 covers the one classification-only read if the due observations, exact review, PM/affected-owner coordination and preflight pass. ANALYST source disposition 1577070400142057673 identifies the applicable applied projection plus healthy primary cutoff carrier, and confirms that the retained A17 and #707 records do not establish that exact Nov 30 witness. A later or unhealthy revision and an absent original cutoff or original-use receipt remain separate evidence limits.
 
-**21:50–21:55 UTC exact metadata probe, proposed.** One read from INFRA Codex's existing audited host operator; no standing service identity is created. This block is the complete payload for `/usr/bin/python3 -` via stdin with LF and one final newline, 4,303 bytes, SHA-256 `39132f41733ea8c22cdad803d242ded56ae270dae796f5fb6eef81ef091b9ad1`. Recompute before use. Local Python compilation and six synthetic broad-rule/negative policy classifications passed. The previously observed PID, process start, build and recorded deploy count are positive identity controls, compared before and after the policy read. The reader lock file is the positive control for the marker/lock inspection. The effective sudo policy is listed in memory and reduced to a fixed classification. A broad root rule is evidence against assuming isolation by UID alone, subject to policy ordering and exclusions. Unclassified does not establish confinement. Kernel credential/capability flags describe this process only. The reader evidence reports lock/marker state at those samples; it is not a login test. The probe does not run `dt-sql --status`, which would write an audit line, or execute a command through the inspected account. It reads no environment, credentials, raw market rows, app request or database; stdout is limited to fixed metadata and retained locally, with only the classification in coordination. No application, reader or policy change.
+**21:50–21:55 UTC R1 probe and verification history.** The original payload and its six synthetic policies are preserved at exact `8adf71ae734023fc69e1204588e38b75306212cc` in this A14 section. Verified reviewer copy SHA-256 `39132f41733ea8c22cdad803d242ded56ae270dae796f5fb6eef81ef091b9ad1`, 4,303 LF bytes. Coltrane held it and the slot was cancelled.
 
-Run only after Coltrane's exact approval, explicit OLD/PM sequencing and affected-owner coverage, recorded due P10/Birth Cap dispositions, fresh no-overlap preflight and matching R3 host. If any gate is missing, if the reader is busy/blocked at preflight, or if the read cannot fit wholly in the slot, skip. This is separate from all seal, custodian, acquisition, publication and staging recovery permissions. The payload is time-pinned, so a reschedule needs a new reviewed interval. Do not retry live if it refuses.
+**A14 Nov 30 review disposition.** Coltrane's 21:37:21 UTC ruling on request 1577075215643582679 held R1 at `8adf71ae734023fc69e1204588e38b75306212cc`, with all four CI jobs green on run 46515051700 and the exact mirror payload hash verified. The 21:50–21:55 UTC candidate was cancelled before execution. OLD 1577070122823065673, NEW 1577075000328982633, ANALYST 1577075493549772963 and PM 1577075775159533781 gave conditional sequencing which does not carry to a revised payload. Skip and witness request sent to OLD, PM and ANALYST in 1577076441676251228.
+
+**Seal-role nomination, separate from the metadata check.** PM requested the named packet in 1577075775159533781. Proposal 1577075947759210639 names INFRA Codex for one separately reviewed five-minute acquisition interval before Dec 9 00:00 UTC, OLD Codex as custodian of one local immutable witness until Dec 11 00:00 UTC with reviewed disposition before expiry, and ANALYST Codex for one separately authorized five-minute independent readback before expiry. The proposed field set and evidence limits are the fixed B74 xStock spot tuple, approved price/volume and minute keys, exact applied revision and arrival/generation, payload digest, healthy primary cutoff and minimal health evidence. Existing scoped reader only if its exact grants fit. The custodian path must be isolated from serving/deploy and prevent shared write or privilege bypass in the custody claim. The independent role recomputes count, bytes, digest and cutoff/revision linkage. Coltrane sees sanitized evidence only. Operator acceptance, Kyle or documented delegate assignment and exact rights, capture/readback review and expiry remain required. Decision-grade and publication holds stand.
+
+**A14 R2 offline review packet.** The following draft is exactly 6,760 LF bytes with one final newline, SHA-256 `d966cb65985e7d567bb93bc0c852074bb1a2f3e63ad6808c3b9a6d662122dd6d`. Compile and extract the block before grading it. This digest identifies the offline draft. The draft exits before reading metadata until all four values are pinned: start, end, the SHA-256 of the previously verified host boot UUID in lowercase ASCII without a newline, and the independent live serving identity receipt ref. Incorporate the exact R3 build, PID, start ticks and host boot in the reviewed witness chain. If only the historical Nov 28 S7 startup witness is available, pair it with the independently authorized same-process/boot continuity evidence before relying on it. If that chain cannot be verified from retained receipts, obtain separate approval for one bounded independent witness. Fresh approved timing and those inputs produce a new exact payload hash for Coltrane. Make a separate review and CI checkpoint for those bytes before requesting a live slot.
+
+**Independent serving witness and remaining input.** Reproduced the exact `910fa0b3dc8a2d7a6e3ad7ae3bb9e0aee9bd7a40` Nov 29 Universe Refresh evidence. The 43,536-byte diagnostic independently hashes to `3f38fdd486e7026dcd380a0314ef9d02909631dce9642002e891f28f67a9107e`. It binds the R3 module-initialization marker, PID 1778615 and Node time origin 2026-11-28 02:35:24.320 UTC. The separate serving sample at 2026-11-29 23:55:12 UTC records the same PID and PM2 restart 717. The earlier startup receipt records the application boot. The new probe also needs a trusted kernel-boot anchor and current evidence tying that same process to the listener. Simply pairing the health SHA with the on-disk marker would measure one source: exact R3 `server/routes/health.ts:38–50` reads that file anew on each request. By comparison, exact R3 `server/services/passive-archive/crypto-universe-refresh-proof.ts:8–15,45,240–243` caches its marker at module initialization and binds the diagnostic to the process. Prior authorized DB Map receipts refer to an unchanged host boot without a reusable digest pointer. If the trusted contemporaneous receipt cannot be recovered, seek Coltrane's ruling and separate authorization for a prospective independent anchor, using the active supervisor/serving listener, historical launch-time proof and kernel-boot digest together. Any fresh anchor proves continuity from its own trusted observation. It cannot retroactively establish the earlier host boot. Matching before and after samples leaves the intervening interval unobserved.
+
+REVIEWER: `orb_r2_witness_limits` · claim-only · located the shared marker source and stronger digest-bound runtime witness, while distinguishing application time origin from kernel boot · re-derived at exact R3 and the Nov 29 evidence ref.
+
+**Discriminating checks.** Thirteen offline mocked cases passed, including a later sudo denial, active reader lock, an `INTENT`, different lock inode, boot and process-start mismatches, insufficient time and a fully unbound invocation. Independent Linux fixtures ran only the extracted file and reader-sampling code as an unprivileged user in private temporary directories on Helsinki. The file test read two expected regular files and refused seven redirected, nonregular, over-cap or invalid-path cases. The Linux reader test exercised a real kernel flock, both blocking markers, missing lock identity and replaced-inode detection. The receipt allows a listed-rule classification and two sampled reader states. Effective elevation and future reader availability remain unverified. A live invocation also needs a fresh exact scope, separate sequencing and a wrapper capped at 12 seconds on the host. The script requires at least 15 seconds remaining on entry. The actual probe, private data acquisition, seal custody, permissions, independent readback, publication and deployment await their separate approvals.
+
+**Independent readback nominee.** ANALYST accepted one five-minute read before Dec 11 00:00 UTC in Discord `1577091468835954772`, with suggested Dec 9 daytime sequencing after seal custody proof and clear of #707. This is planning acceptance. The isolated expiring identity, exact custody manifest, operator assignment and read/modify boundary each require review and authorization. OLD's prior host witness and custody acceptance have been requested.
 
 ```python
-from datetime import datetime, timezone
+from contextlib import ExitStack
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import hashlib
 import json
 import os
 import pwd
@@ -422,8 +436,9 @@ import sys
 
 PID = 1778615
 SHA = "8f97c294ed705fab920245762183632eec7bad71"
-BEGIN = datetime(2026, 11, 30, 21, 50, tzinfo=timezone.utc)
-END = datetime(2026, 11, 30, 21, 55, tzinfo=timezone.utc)
+BEGIN = END = None  # pending fresh exact window
+EXPECTED_BOOT_SHA256 = None  # pending verified prior host boot provenance
+SERVING_WITNESS_REF = None  # pending independent response/PID provenance pinned for review
 DEPLOY = Path("/home/deploy")
 READER = Path("/var/lib/dt-sql")
 FIELDS = ("Uid", "Gid", "Groups", "CapPrm", "CapEff", "NoNewPrivs", "Seccomp")
@@ -443,6 +458,30 @@ def present(path):
     except FileNotFoundError:
         return False
 
+def bounded_regular(path, limit):
+    require(path.is_absolute() and ".." not in path.parts, "invalid registered path")
+    dirs = os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW
+    with ExitStack() as stack:
+        parent = os.open("/", dirs)
+        stack.callback(os.close, parent)
+        for part in path.parts[1:-1]:
+            parent = os.open(part, dirs, dir_fd=parent)
+            stack.callback(os.close, parent)
+        handle = os.open(path.name, os.O_PATH | os.O_NOFOLLOW, dir_fd=parent)
+        stack.callback(os.close, handle)
+        source = os.fstat(handle)
+        require(stat.S_ISREG(source.st_mode) and source.st_size <= limit, "registered file is not bounded regular data")
+        with open(f"/proc/self/fd/{handle}", "rb") as stream:
+            observed = os.fstat(stream.fileno())
+            require((observed.st_dev, observed.st_ino) == (source.st_dev, source.st_ino),
+                    "registered file identity changed")
+            data = stream.read(limit + 1)
+            final = os.fstat(stream.fileno())
+        require(len(data) <= limit and
+                (final.st_size, final.st_mtime_ns, final.st_ctime_ns) ==
+                (source.st_size, source.st_mtime_ns, source.st_ctime_ns), "registered file changed")
+        return data.decode("ascii")
+
 def snapshot():
     require(not present(DEPLOY / "dawntrader-deploy.lock"), "deploy lock present")
     require(stat.S_ISDIR(READER.lstat().st_mode), "reader state is not a directory")
@@ -452,11 +491,14 @@ def snapshot():
     observed_locks = re.findall(r"\b([0-9a-f]+):([0-9a-f]+):([0-9]+)\b",
                                 Path("/proc/locks").read_text())
     reader_busy = any((int(a, 16), int(b, 16), int(c)) == lock_id for a, b, c in observed_locks)
-    record = (DEPLOY / "dawntrader-deploy.record").read_text().splitlines()
+    require(not reader_busy and not any(present(READER / x) for x in ("LOCKED", "INTENT")),
+            "reader unavailable")
+    reader_observed_at = datetime.now(timezone.utc).isoformat()
+    record = bounded_regular(DEPLOY / "dawntrader-deploy.record", 8192).splitlines()
     require([x for x in record if x.startswith("sha=")] == ["sha=" + SHA]
             and [x for x in record if x.startswith("restart_time=")] == ["restart_time=717"],
             "deploy record differs")
-    artifact = (DEPLOY / "dawntrader/dist/BUILD_SHA").read_text().strip()
+    artifact = bounded_regular(DEPLOY / "dawntrader/dist/BUILD_SHA", 256).strip()
     require(artifact == SHA, "build marker differs")
     proc = Path("/proc") / str(PID)
     ticks = int((proc / "stat").read_text().rsplit(")", 1)[1].split()[19])
@@ -473,24 +515,36 @@ def snapshot():
             "serving effective identity differs")
     boot_id = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
     require(re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", boot_id), "boot ID unreadable")
-    return dict(build=SHA, recorded_restart=717, pid=PID, start_ticks=ticks, boot_id=boot_id,
-                identity=fields, reader_busy=reader_busy,
-                reader_locked_or_intent=any(present(READER / x) for x in ("LOCKED", "INTENT")))
+    require(hashlib.sha256(boot_id.encode("ascii")).hexdigest() == EXPECTED_BOOT_SHA256,
+            "host boot differs from prior witness")
+    metadata = dict(build=SHA, recorded_restart=717, pid=PID, start_ticks=ticks,
+                    boot_matches=True, identity=fields, reader_lock_identity=lock_id,
+                    reader_state="sampled-free")
+    return metadata, reader_observed_at
 
 def main():
     before = datetime.now(timezone.utc)
-    require(BEGIN <= before < END and os.geteuid() == 0, "outside approved interval or wrong operator")
-    first = snapshot()
+    require(BEGIN is not None and END is not None and SERVING_WITNESS_REF
+            and re.fullmatch(r"[a-f0-9]{64}", EXPECTED_BOOT_SHA256 or ""),
+            "live witness or exact reviewed interval unpinned")
+    require(BEGIN <= before and before + timedelta(seconds=15) <= END and os.geteuid() == 0,
+            "outside approved interval or wrong operator")
+    first, first_reader_at = snapshot()
     policy = subprocess.run(["/usr/bin/sudo", "-n", "-l", "-U", "deploy"], stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE, text=True, timeout=4, check=False,
                             env={"PATH":"/usr/bin:/bin", "LC_ALL":"C"})
     require(policy.returncode == 0 and bool(policy.stdout.strip()), "deploy policy lookup failed")
     broad = any(ROOT_ALL.fullmatch(line) for line in policy.stdout.splitlines())
-    second = snapshot()
+    second, second_reader_at = snapshot()
     after = datetime.now(timezone.utc)
     require(first == second and after < END, "metadata changed or slot expired")
+    reader_samples = [
+        dict(observed_at=first_reader_at, state=first["reader_state"], lock_identity=first["reader_lock_identity"]),
+        dict(observed_at=second_reader_at, state=second["reader_state"], lock_identity=second["reader_lock_identity"]),
+    ]
     print(json.dumps(dict(started=before.isoformat(), ended=after.isoformat(), **second,
-                          deploy_root_policy="unrestricted-rule-listed" if broad else "unclassified")))
+                          serving_witness=SERVING_WITNESS_REF, reader_samples=reader_samples,
+                          deploy_root_policy="broad-root-line-listed" if broad else "unclassified")))
 
 if __name__ == "__main__":
     try:
@@ -499,12 +553,6 @@ if __name__ == "__main__":
         print("NO VERDICT: " + (str(error) if type(error) is Hold else type(error).__name__), file=sys.stderr)
         sys.exit(1)
 ```
-
-**A14 Nov 30 review disposition.** Coltrane's 21:37:21 UTC ruling on request 1577075215643582679 held R1 at `8adf71ae734023fc69e1204588e38b75306212cc`, with all four CI jobs green on run 46515051700 and the exact mirror payload hash verified. The 21:50–21:55 UTC candidate was cancelled before execution. OLD 1577070122823065673, NEW 1577075000328982633, ANALYST 1577075493549772963 and PM 1577075775159533781 gave conditional sequencing which does not carry to a revised payload. Skip and witness request sent to OLD, PM and ANALYST in 1577076441676251228.
-
-The offline R2 draft narrows the output to a listed broad root rule, never an effective ability to elevate. It refuses a busy reader or blocking marker before the policy lookup, compares device and inode across both reader samples, and uses bounded regular-file reads with no symlink traversal for the deploy record and build marker. The draft refuses before reading metadata if a trusted boot digest or exact interval has not been pinned. Eleven mocked source-level controls passed, including a later sudo denial, active reader lock, INTENT, replaced lock inode, wrong boot, wrong PID start and expired interval. Linux redirected-file controls and the independent live PID/build witness and prior same-boot digest remain to be verified before an exact R2 dispatch. The independent R3 startup observation is cited in B_UNIVERSE_REFRESH_ACTS_CHANGE_LIST.md (Nov 28, 02:35:38 UTC). It identifies the original serving build/PID and app boot. The retained notice does not supply the trusted host boot digest for the new check. If the earlier authorized receipt is unavailable, obtain separate approval for a bounded independent witness. Propose the first conflict-free replacement after exact review and CI, with new sequencing and no time borrowed from protected checks.
-
-**Seal-role nomination, separate from the metadata check.** PM requested the named packet in 1577075775159533781. Proposal 1577075947759210639 names INFRA Codex for one separately reviewed five-minute acquisition interval before Dec 9 00:00 UTC, OLD Codex as custodian of one local immutable witness until Dec 11 00:00 UTC with reviewed disposition before expiry, and ANALYST Codex for one separately authorized five-minute independent readback before expiry. The proposed field set and evidence limits are the fixed B74 xStock spot tuple, approved price/volume and minute keys, exact applied revision and arrival/generation, payload digest, healthy primary cutoff and minimal health evidence. Existing scoped reader only if its exact grants fit. The custodian path must be isolated from serving/deploy and prevent shared write or privilege bypass in the custody claim. The independent role recomputes count, bytes, digest and cutoff/revision linkage. Coltrane sees sanitized evidence only. Operator acceptance, Kyle or documented delegate assignment and exact rights, capture/readback review and expiry remain required. Decision-grade and publication holds stand.
 
 ### A15. KD-138 study record amendment
 
