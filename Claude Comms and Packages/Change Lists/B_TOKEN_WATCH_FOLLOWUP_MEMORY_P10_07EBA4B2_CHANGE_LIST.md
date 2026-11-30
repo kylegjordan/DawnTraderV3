@@ -313,3 +313,9 @@ The scheduled summary skipped at 13:12:00.197993 UTC under the same follow-up PI
 The natural follow-up published 13:34:54.188742 UTC and the prior run finished at 13:35:07.790673. The scheduled summary skipped at 14:12:00.198250 UTC under successor follow-up PID 3664108 and exited 0. The published summary was 37m06.009939s old at the skip. At the actual 14:18:48.907194 UTC read, PID 3664108 was live before and after with a 14:17:10.226799 UTC heartbeat. The seven-day observation file was absent.
 
 **HOLD** staging recovery and the seven-day read. OLD and PM disposition `1576965975897538601`. Next natural safe release or 15:12 UTC, with the separate 16:12 UTC checkpoint before the Opening Range 16:20–16:25 UTC read. No alert state changed.
+
+## Nov 30 P10 15:12 UTC summary
+
+The scheduled summary skipped at 15:12:00.453102 UTC under follow-up PID 3664108 and exited 0. The 13:34:54.188742 UTC published generation was 1h37m06.264891s old at the skip. The actual 15:12:23.325655 UTC read found the same live holder before and after, 15:11:15.053806 UTC heartbeat and no seven-day observation file.
+
+**HOLD** on P10 staging recovery and seven-day read. OLD and PM disposition `1576979262274015243`. Return on natural safe release or the confirmed 16:12 UTC summary, before the 16:20–16:25 UTC Opening Range census. The registered 15:23/15:43 Birth Cap reads and active alerts remain independently governed.
