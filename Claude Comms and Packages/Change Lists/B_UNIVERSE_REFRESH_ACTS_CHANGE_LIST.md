@@ -370,6 +370,21 @@ INFRA's retained reads at 00:55:04Z (Discord `1576763695021695067`) recorded two
 OLD verified exact R3 `8f97c294ed705fab920245762183632eec7bad71` still online on PID 1778615/restart 717 at 00:58:14Z. Preserve the canceled Nov 28 slot. Any return to exact literal A `5ecd7ee24fb7a741e8e015e0e6a262a464e7d016` needs both affirmative INFRA releases, a new authorized slot, fresh NEW/INFRA/ANALYST clearance and all existing protected-window, pool, deployer, B75 and exact migration checks. ANALYST alone performs the return and reads back the suspended-state join and first complete VTS pass immediately. Step 7, Phase B, Entry Gate D, the independent natural-refresh reminder and Deploy Window Guard evidence remain open. Preserve the Nov 30 Guard, 12:00Z owner and 18:00Z review checkpoints and the Dec 2 DB Size Relief read.
 
 
+#### November 30 noon owner checkpoint and held-return renewal
+
+**Readback, actual 12:07:04Z.** OLD opened the Step 7 verification skill, read INFRA's exact 11:44Z P10 and Birth Cap dispositions (`1576927009521533082`) and the KD-135 placement receipt (`1576919483333873709`), then verified the staging checkout and live `dawntrader` process. R3 `8f97c294ed705fab920245762183632eec7bad71` was online on PID 1778615, restart 717. The Nov 29 same-process OBJ-1 acceptance at shared `910fa0b3d` stands. The Nov 28 slot remains canceled.
+
+- **P10 HOLD at the owner read.** The 11:12Z summary skipped under the prior holder. INFRA's natural 11:42:35.861116Z publication restored freshness. At the 11:44:38Z read, successor 3605518 held the live lock and the seven-day artifact was absent. INFRA returns on natural safe release or the 12:12Z summary. Later INFRA dispositions apply to later preflights.
+- **Birth Cap HOLD independently.** The actual 11:23:20Z OFF interval had zero births in all 18 complete post-grace minutes, with ON echoed at 11:43:21Z. This was INFRA's fifth consecutive observed pass. The earlier intermittent failures remain unexplained and exact `6196e6cd` is active/unacknowledged. Next projected 13:23:20Z and 13:43:20Z reads depend on the actual ticks.
+- **KD-135 protection.** Shared `e83c863b8` adds the Opening Range observation through 16:30Z. Preserve the 13:45–13:50Z comparison, 14:28Z readiness, 14:30Z natural opening capture and 16:20–16:25Z census after actual 16:12Z P10 disposition and fresh owner checks. INFRA owns its reason-coded close. OLD's 18:00Z review is an offline evidence checkpoint.
+
+**Owner disposition.** Keep the original observation event, owner and disturbance protection. Append `expected_by` Dec 1 12:00Z and `review_by` Dec 1 18:00Z, the next owner and review backstops after the scheduled Dec 1 05:23:04Z Guard run. The separate Nov 30 18:00Z reviewer checkpoint still applies. The prior deadlines classify this window stale at the scheduled natural run. The renewal supplies time for a proof under normal review and checks. It does not certify the natural clear.
+
+**18:00Z reviewer read list.** Reconcile the exact shared register and the latest INFRA P10 and Birth Cap dispositions. Keep `42ebbb6c` and `53004f4f` active/unacknowledged through the eligible natural proof. INFRA owns #1249 and the natural-run readback. Installation requires separate clearance. If eligible, require one census consuming the exact shared SHA, showing this window open, and resolving `42ebbb6c` as `dt-install-drift` with that SHA. Any unverified condition leaves both alerts pending for INFRA disposition. Keep the natural-refresh reminder and open-age alerts on their existing evidence paths.
+
+**Step 7 handback.** R3 serves until both affirmative INFRA releases and a new authorized literal-A `5ecd7ee24fb7a741e8e015e0e6a262a464e7d016` slot. Keep fresh NEW/INFRA/ANALYST clearances, independent PM watcher and visible receipts, preflight and protected windows, fresh warning and pool samples, exact CI, deployer, B75 and migration checks. ANALYST owns the return and immediate suspended-state and first complete VTS readback. Preserve Phase B and Entry Gate D fences and the Dec 2 06:00Z DB Size Relief read.
+
+
 ## CODEX STEP-4 GATE RECORD
 
 The inherited Step-4 review was split into three one-gate reads. The review refs remain the exact pushed objects even though the working commits were later rebased onto the current shared head.
