@@ -347,3 +347,9 @@ The contemporaneous 19:12 UTC owner read was missed. The journal showed a skippe
 **HOLD** staging recovery and the seven-day read. OLD/PM interim disposition `1577045034182778883`. Return on natural safe lock release or after the 20:12 UTC summary. The exact follow-up failure warning `e8ba57f4` has its own recovery evidence requirement. Birth Cap remains independent.
 
 At 19:43:42.006342 UTC the same follow-up holder was live before and after the read, heartbeat 19:43:20.108936 UTC, generation unchanged and seven-day artifact absent. The independent P10 hold and 20:12 UTC or natural safe-release return were sent to OLD and PM in `1577047746484109525`.
+
+## Nov 30 P10 20:12 UTC summary and retained catch-up
+
+The contemporaneous owner read was missed. At the actual 20:36:36.703650 UTC read, the journal showed the scheduled summary skipped at 20:12:00.202738 UTC under follow-up PID 3835587 and finished successfully at 20:12:00.213436 UTC. The 19:06:30.486082 UTC generation was 1h05m29.716650s old at the skip. The same holder was live before and after the catch-up, with heartbeat 20:34:44.540590 UTC, the same summary generation and the seven-day artifact absent.
+
+**HOLD** staging recovery and the seven-day read. OLD/PM receipt `1577060939973271606`. Return on natural terminal/safe lock release or after the 21:12 UTC summary. The retry failure warning `e8ba57f4` remains governed separately in the Storage Change List. The Birth Cap recovery hold and its 21:23:20/21:43:20 UTC projected checks remain independent.
