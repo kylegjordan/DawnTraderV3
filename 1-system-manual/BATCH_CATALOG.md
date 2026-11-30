@@ -1450,7 +1450,7 @@ Kyle decided the retention windows: **2026-09-23** none change, because August's
 
 **RESULT.** On staging the first regular check on the new build judged the same six jobs with the same verdicts as before, with nothing in the error log. The skip and warning paths have not run live (the database has not failed since); the tests carry them. **Left:** a database that stops answering still pages no one (`#1217`, row 59g4); the two five-minute jobs can never be judged stale (`#1218`, row 59g5); the first real skip is a forward read on `#1211`.
 
-## B-SILENT-STRATEGY-CENSUS (CC-B, sprint row 52; `#1070`) — change-class `non_architecture` — ⏳ **STEP 11 FINAL REVIEW** — O1 registered FAIL, kept enabled under KD-76. O3 has three UNDERPOWERED outcomes and one reviewed Adaptive Flow structural FAIL. All four remain disabled (record `Claude Comms and Packages/Batch Completion/B_SILENT_STRATEGY_CENSUS_COMPLETION_REPORT.md`)
+## B-SILENT-STRATEGY-CENSUS (CC-B, sprint row 52; `#1070`) — change-class `non_architecture` — ✅ **CLOSED 2026-11-30 (Coltrane Step 11, `8ffc89866`)** — O1 registered FAIL, kept enabled under KD-76. O3 has three UNDERPOWERED outcomes and one reviewed Adaptive Flow structural FAIL. All four remain disabled (record `Claude Comms and Packages/Batch Completion/B_SILENT_STRATEGY_CENSUS_COMPLETION_REPORT.md`)
 
 **WHAT IT IS.** Ten of nineteen strategies had been off for xStock since May with no recorded reason for five, and three wired crypto strategies were never evaluated. Kyle (2026-09-30): switch the five candidates on one or two at a time, each with a pass/fail written first, strong_bull_trend first, after a check of the nine already on.
 
