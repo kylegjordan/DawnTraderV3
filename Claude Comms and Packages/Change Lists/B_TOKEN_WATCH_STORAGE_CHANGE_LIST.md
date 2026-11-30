@@ -314,3 +314,7 @@ Exact active alert `e8ba57f4-473e-4562-8e30-148d8578eb98` covered the staging in
 ### Nov 30 20:36 UTC successor check
 
 At 20:36:55.361670 UTC the same natural successor, PID 3835587, remained in the start phase of its one-shot invocation with no exit timestamp. The journal for that PID showed 14 failed-observation records from 19:15:35.288122 through 20:35:05.323185 UTC. This is the count of errors logged so far in the invocation, with its terminal counters and the retry disposition still pending. The exact `e8ba57f4-473e-4562-8e30-148d8578eb98` row remained due in the current alert queue. Keep it active and unacknowledged for cause-cleared evidence at its natural terminal or the 21:12 UTC checkpoint. OLD/PM `1577060939973271606`.
+
+### Nov 30 21:12 UTC service follow-up
+
+At 21:13:04.446629 UTC, natural successor `be58f1d7a8004bb6892253653d5a0cc1` (PID 3835587) remained active without an exit time. Its start-to-read journal contained 17 read-timeout records from 19:15:35.289642 to 21:05:10.341776 UTC. That is a running log count and does not grade terminal sweep counters or prove that the original four failed checkpoints were recovered. The exact due row `e8ba57f4-473e-4562-8e30-148d8578eb98` remains active and unacknowledged. Confirm actual terminal recovery before deciding resolution. OLD/PM Discord `1577070066661335122`.

@@ -353,3 +353,9 @@ At 19:43:42.006342 UTC the same follow-up holder was live before and after the r
 The contemporaneous owner read was missed. At the actual 20:36:36.703650 UTC read, the journal showed the scheduled summary skipped at 20:12:00.202738 UTC under follow-up PID 3835587 and finished successfully at 20:12:00.213436 UTC. The 19:06:30.486082 UTC generation was 1h05m29.716650s old at the skip. The same holder was live before and after the catch-up, with heartbeat 20:34:44.540590 UTC, the same summary generation and the seven-day artifact absent.
 
 **HOLD** staging recovery and the seven-day read. OLD/PM receipt `1577060939973271606`. Return on natural terminal/safe lock release or after the 21:12 UTC summary. The retry failure warning `e8ba57f4` remains governed separately in the Storage Change List. The Birth Cap recovery hold and its 21:23:20/21:43:20 UTC projected checks remain independent.
+
+## Nov 30 P10 21:12 UTC summary check
+
+At the actual 21:13:04.446629 UTC read, the scheduled summary had skipped at 21:12:00.224584 UTC while follow-up PID 3835587 held the lock. The 19:06:30.486082 UTC generation was 2h05m29.739030s old at the skip. The summary exited 75 at 21:12:00.235832 UTC. The same holder was live before and after, with heartbeat 21:11:18.909624 UTC and the seven-day evidence file absent.
+
+**HOLD** P10 recovery and the seven-day read, independently of Birth Cap. The natural retry was still active and alert e8ba57f4 remains active, unacknowledged. OLD/PM Discord `1577070066661335122`. Return on a verified natural terminal or safe lock release, or at 22:12 UTC after the scheduled summary. Retain the separate 21:23:20 and 21:43:20 UTC Birth Cap returns.

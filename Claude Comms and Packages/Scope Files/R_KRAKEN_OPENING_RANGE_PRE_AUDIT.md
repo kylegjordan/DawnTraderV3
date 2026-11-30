@@ -403,6 +403,103 @@ The serving linkage is the exact applied revision and arrival pair, its generati
 
 The first authorization request `1577061797821808714` covers a Nov 30 21:50–21:55 UTC host-metadata candidate under the existing gates, plus nomination of local roles and a check for retained #707 receipt provenance with its owner. The slot is proposed after actual 21:12 P10 and 21:23:20/21:43:20 Birth Cap results, conditional on explicit sequencing coverage and fresh compatibility checks. An exact payload acquisition, private write and independent payload readback each need the reviewed method and applicable release. Submit the proposed operator/receipt controls and the first exact acquisition footprint to Coltrane before requesting permission for the pass that would handle market rows. REVIEWER: `orb_seal_authority_reader` · claim-only · located the limited A6/A12 grants, A14 effective-role hold and #1102 false isolation proof, plus alternate warm and KD-124 authorities · re-derived in the cited grants, sudoers caveat, RUNNING_ISSUES and the A14 comparison.
 
+OLD conditional sequencing CLEAR 1577070122823065673 covers the one classification-only read if the due observations, exact review, PM/affected-owner coordination and preflight pass. ANALYST source disposition 1577070400142057673 identifies the applicable applied projection plus healthy primary cutoff carrier, and confirms that the retained A17 and #707 records do not establish that exact Nov 30 witness. A later or unhealthy revision and an absent original cutoff or original-use receipt remain separate evidence limits.
+
+**21:50–21:55 UTC exact metadata probe, proposed.** One read from INFRA Codex's existing audited host operator; no standing service identity is created. This block is the complete payload for `/usr/bin/python3 -` via stdin with LF and one final newline, 4,303 bytes, SHA-256 `39132f41733ea8c22cdad803d242ded56ae270dae796f5fb6eef81ef091b9ad1`. Recompute before use. Local Python compilation and six synthetic broad-rule/negative policy classifications passed. The previously observed PID, process start, build and recorded deploy count are positive identity controls, compared before and after the policy read. The reader lock file is the positive control for the marker/lock inspection. The effective sudo policy is listed in memory and reduced to a fixed classification. A broad root rule is evidence against assuming isolation by UID alone, subject to policy ordering and exclusions. Unclassified does not establish confinement. Kernel credential/capability flags describe this process only. The reader evidence reports lock/marker state at those samples; it is not a login test. The probe does not run `dt-sql --status`, which would write an audit line, or execute a command through the inspected account. It reads no environment, credentials, raw market rows, app request or database; stdout is limited to fixed metadata and retained locally, with only the classification in coordination. No application, reader or policy change.
+
+Run only after Coltrane's exact approval, explicit OLD/PM sequencing and affected-owner coverage, recorded due P10/Birth Cap dispositions, fresh no-overlap preflight and matching R3 host. If any gate is missing, if the reader is busy/blocked at preflight, or if the read cannot fit wholly in the slot, skip. This is separate from all seal, custodian, acquisition, publication and staging recovery permissions. The payload is time-pinned, so a reschedule needs a new reviewed interval. Do not retry live if it refuses.
+
+```python
+from datetime import datetime, timezone
+from pathlib import Path
+import json
+import os
+import pwd
+import re
+import stat
+import subprocess
+import sys
+
+PID = 1778615
+SHA = "8f97c294ed705fab920245762183632eec7bad71"
+BEGIN = datetime(2026, 11, 30, 21, 50, tzinfo=timezone.utc)
+END = datetime(2026, 11, 30, 21, 55, tzinfo=timezone.utc)
+DEPLOY = Path("/home/deploy")
+READER = Path("/var/lib/dt-sql")
+FIELDS = ("Uid", "Gid", "Groups", "CapPrm", "CapEff", "NoNewPrivs", "Seccomp")
+ROOT_ALL = re.compile(r"^\s*\((?:ALL(?:\s*:\s*ALL)?|root(?:\s*:\s*(?:ALL|root))?)\)\s+NOPASSWD:\s*ALL\s*$")
+
+class Hold(Exception):
+    pass
+
+def require(condition, reason):
+    if not condition:
+        raise Hold(reason)
+
+def present(path):
+    try:
+        path.lstat()
+        return True
+    except FileNotFoundError:
+        return False
+
+def snapshot():
+    require(not present(DEPLOY / "dawntrader-deploy.lock"), "deploy lock present")
+    require(stat.S_ISDIR(READER.lstat().st_mode), "reader state is not a directory")
+    reader_lock = (READER / "lock").lstat()
+    require(stat.S_ISREG(reader_lock.st_mode), "reader lock control unavailable")
+    lock_id = (os.major(reader_lock.st_dev), os.minor(reader_lock.st_dev), reader_lock.st_ino)
+    observed_locks = re.findall(r"\b([0-9a-f]+):([0-9a-f]+):([0-9]+)\b",
+                                Path("/proc/locks").read_text())
+    reader_busy = any((int(a, 16), int(b, 16), int(c)) == lock_id for a, b, c in observed_locks)
+    record = (DEPLOY / "dawntrader-deploy.record").read_text().splitlines()
+    require([x for x in record if x.startswith("sha=")] == ["sha=" + SHA]
+            and [x for x in record if x.startswith("restart_time=")] == ["restart_time=717"],
+            "deploy record differs")
+    artifact = (DEPLOY / "dawntrader/dist/BUILD_SHA").read_text().strip()
+    require(artifact == SHA, "build marker differs")
+    proc = Path("/proc") / str(PID)
+    ticks = int((proc / "stat").read_text().rsplit(")", 1)[1].split()[19])
+    require(ticks == 2095190170, "serving process start differs")
+    deploy = pwd.getpwnam("deploy")
+    fields = {}
+    for line in (proc / "status").read_text().splitlines():
+        key, _, value = line.partition(":")
+        if key in FIELDS:
+            fields[key] = [int(x) for x in value.split()] if key in ("Uid", "Gid", "Groups") else value.strip()
+    require(set(fields) == set(FIELDS), "required process metadata incomplete")
+    require(len(fields["Uid"]) == 4 and len(fields["Gid"]) == 4, "incomplete UID/GID")
+    require(fields["Uid"][1] == deploy.pw_uid and fields["Gid"][1] == deploy.pw_gid,
+            "serving effective identity differs")
+    boot_id = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    require(re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", boot_id), "boot ID unreadable")
+    return dict(build=SHA, recorded_restart=717, pid=PID, start_ticks=ticks, boot_id=boot_id,
+                identity=fields, reader_busy=reader_busy,
+                reader_locked_or_intent=any(present(READER / x) for x in ("LOCKED", "INTENT")))
+
+def main():
+    before = datetime.now(timezone.utc)
+    require(BEGIN <= before < END and os.geteuid() == 0, "outside approved interval or wrong operator")
+    first = snapshot()
+    policy = subprocess.run(["/usr/bin/sudo", "-n", "-l", "-U", "deploy"], stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, text=True, timeout=4, check=False,
+                            env={"PATH":"/usr/bin:/bin", "LC_ALL":"C"})
+    require(policy.returncode == 0 and bool(policy.stdout.strip()), "deploy policy lookup failed")
+    broad = any(ROOT_ALL.fullmatch(line) for line in policy.stdout.splitlines())
+    second = snapshot()
+    after = datetime.now(timezone.utc)
+    require(first == second and after < END, "metadata changed or slot expired")
+    print(json.dumps(dict(started=before.isoformat(), ended=after.isoformat(), **second,
+                          deploy_root_policy="unrestricted-rule-listed" if broad else "unclassified")))
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (Hold, OSError, KeyError, ValueError, IndexError, subprocess.SubprocessError) as error:
+        print("NO VERDICT: " + (str(error) if type(error) is Hold else type(error).__name__), file=sys.stderr)
+        sys.exit(1)
+```
+
 ### A15. KD-138 study record amendment
 
 **Amendment KD135-REC-01, November 30 15:33 UTC.** INFRA Codex owns the record and Coltrane reviews the method and conclusions. The parent plan is A11 at `222ed91105d3edbbd30b325ae0debb4233bb8db3`. The revised record is A11 plus this A15 amendment, prompted by the Study Framework at `16a66233244614fe7cf921088a8378f4267bdbc7:1-system-manual/STUDY_FRAMEWORK.md` and the PM direction `1576982657924075683`. INFRA acknowledgment to PM `1576984495867957400`. Adopt this record structure for subsequent reads and reviewer disposition. The frozen rule and registered calendar and cutoffs, source limits, study observation, custody protection, venue footprint and review gates retain their original versions.
