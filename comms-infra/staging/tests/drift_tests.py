@@ -562,10 +562,15 @@ os.chmod(_wr + "/usr/local/bin/dt-obs-windows", 0o755)
 _REG = {"text": None, "err": "fatal: path does not exist"}
 _ALERTS = []
 _ALERT_RESULT = {"v": None}
+_PINNED_HEAD = "a" * 40
+_REGISTER_READS = []
 
 
 def _fake_git(box, *args, binary=False):
     if args[0] == "show":
+        _REGISTER_READS.append(args[1])
+        if args[1] != "%s:%s" % (_PINNED_HEAD, DM.REGISTER_PATH):
+            return None, "unexpected register object %s" % args[1]
         return _REG["text"], (None if _REG["text"] is not None else _REG["err"])
     return None, "unexpected git %s" % (args,)
 
@@ -600,15 +605,16 @@ _OPEN = json.dumps({"type": "open", "batch": "B-NOW", "owner": "cc-a", "opened_a
                     "end": "2099-01-02T00:00:00Z", "review_by": "2099-01-03T00:00:00Z", "disturbs": "x", "detail": "y"})
 
 
-def _win(reg_text, notice=None):
+def _win(reg_text, notice=None, head=_PINNED_HEAD):
     DM.PROBLEMS.clear(); DM.CLASSES.clear(); del _ALERTS[:]; del _RESOLVED[:]
+    _REGISTER_READS.clear()
     _REG["text"] = reg_text
     if notice is not None:
         open(_wr + "/home/deploy/dawntrader-deploy.notice", "w").write(notice)
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         try:                                   # the SAME wrapper run() puts round every check (its per-check try, "a check that crashes is a FAIL")
-            DM.check_extra("deploy_windows", _BOX)
+            DM.check_extra("deploy_windows", _BOX, head)
         except Exception as e:
             DM.out("STATE", "the %s check could not run: %s" % ("deploy_windows", type(e).__name__), "CHECK", "deploy_windows")
     return buf.getvalue()
@@ -648,6 +654,13 @@ _OPEN_KEYS.update({"deploy-window-stale:B-OLD", "deploy-window-stale:B-GONE"})
 o = _win(_H + NL + _STALE + NL)
 check("windows: an open stale-alert whose window is NO LONGER stale is resolved; the still-stale one is not",
       [k for k, _ in _RESOLVED] == ["deploy-window-stale:B-GONE"] and "no longer stale" in _RESOLVED[0][1], str(_RESOLVED))
+check("windows: the census and resolution cite the same pinned commit, independent of the branch ref",
+      _REGISTER_READS == ["%s:%s" % (_PINNED_HEAD, DM.REGISTER_PATH)]
+      and _RESOLVED == [("deploy-window-stale:B-GONE", "no longer stale in %s at %s (dt-install-drift deploy_windows)"
+                         % (DM.REGISTER_PATH, _PINNED_HEAD))], str((_REGISTER_READS, _RESOLVED)))
+o = _win(_H + NL + _STALE + NL, head=None)
+check("windows: an unresolved branch head reads no register and clears no alert",
+      not _REGISTER_READS and not _RESOLVED and ("WINDOWS", "deploy-windows-register") in DM.CLASSES, o)
 o = _win(None)
 check("windows: an UNREADABLE register clears no alert (control)", _RESOLVED == [], str(_RESOLVED))
 o = _win("not a register" + NL)

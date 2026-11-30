@@ -431,7 +431,7 @@ def open_alert_keys(prefix):
     return {d["dedupe_key"] for d in last.values() if d.get("state") != "resolved"}
 
 
-def deploy_windows(box):
+def deploy_windows(box, head):
     """B-DEPLOY-WINDOW-GUARD (#1249, Langston BLOCKER-2, C-15, C-16). Rides this run's SCHEDULE, stays OFF its
     verdict for what belongs to another session: a stale observation window, and a deploy whose in-window alert
     was not raised (window_notice=notice-only), each get their OWN governance alert naming the window's owner.
@@ -439,14 +439,17 @@ def deploy_windows(box):
     this check cannot raise its alerts. It catches its own exceptions, so neither reaches check_extra's wrapper,
     whose page would name the wrong owner and the wrong causes."""
     try:
-        _deploy_windows(box)
+        _deploy_windows(box, head)
     except Exception as e:
         out("STATE", "the deploy_windows check crashed (%s) - stale observation windows and notice-only deploys are "
             "NOT being raised to their owners" % type(e).__name__, "WINDOWS", "deploy-windows-alert")
 
 
-def _deploy_windows(box):
-    text, err = git(box, "show", "%s:%s" % (box["ref"], REGISTER_PATH))
+def _deploy_windows(box, head):
+    if head:
+        text, err = git(box, "show", "%s:%s" % (head, REGISTER_PATH))
+    else:
+        text, err = None, "branch head could not be pinned"
     stale = []
     census_ok = False
     if text is None:
@@ -481,12 +484,13 @@ def _deploy_windows(box):
             failed.append("stale %s (%s)" % (batch, why_))
     # Attack (2) (Langston, gate B): the mirror of the daily re-raise. A window that is NO LONGER stale (its owner
     # amended review_by, or closed it) leaves its active row with no clearing instrument - so resolve every open
-    # deploy-window-stale:* key that is not in THIS run's stale set, citing the register ref. Only when the census
-    # actually ran (text is not None and rc 0): an unreadable register must never clear an alert.
+    # deploy-window-stale:* key that is not in THIS run's stale set, citing the commit used for the census.
+    # Only a successful census may clear an alert.
     if text is not None and census_ok:
         now_stale = {"deploy-window-stale:%s" % b for _, b, _, _ in stale}
         for key in sorted(open_alert_keys("deploy-window-stale:") - now_stale):
-            why_ = resolve_alert_key(key, "no longer stale in %s at %s (dt-install-drift deploy_windows)" % (REGISTER_PATH, box["ref"]))
+            evidence = "no longer stale in %s at %s (dt-install-drift deploy_windows)" % (REGISTER_PATH, head)
+            why_ = resolve_alert_key(key, evidence)
             if why_:
                 failed.append("clear %s (%s)" % (key, why_))
             else:
@@ -634,11 +638,11 @@ def check_notice_key():
     out("OK", "the deploy-notice key occurs exactly once (by fingerprint) and is the pinned dt-deploy-notice-gate line")
 
 
-def check_extra(name, box):
+def check_extra(name, box, head=None):
     if name == "deploy_notice_key":
         check_notice_key()
     elif name == "deploy_windows":
-        deploy_windows(box)
+        deploy_windows(box, head)
     elif name == "dt_api_page":
         p = P("/var/lib/dt-api/page.json")
         if os.path.lexists(p):
@@ -1042,7 +1046,7 @@ def run():
     check_units(box)
     for c in box["checks"]:
         try:
-            check_extra(c, box)
+            check_extra(c, box, head)
         except Exception as e:                  # a check that crashes is a FAIL with a line, never a traceback
             out("STATE", "the %s check could not run: %s" % (c, type(e).__name__), "CHECK", c)
     verdict = "PASS" if not PROBLEMS else "FAIL (%d problem%s)" % (len(PROBLEMS), "" if len(PROBLEMS) == 1 else "s")
