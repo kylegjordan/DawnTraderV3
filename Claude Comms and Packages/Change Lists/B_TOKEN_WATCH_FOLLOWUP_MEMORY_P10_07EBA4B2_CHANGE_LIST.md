@@ -245,3 +245,9 @@ The 04:12:00.460901 UTC scheduled summary skipped behind live follow-up PID 3360
 The 05:12:00.206793 UTC summary skipped with follow-up PID 3360629 holding the lock. Its prior published generation was 1h18m50.785560s old. The service returned 0 and published no new generation. At the actual 06:02:16.187723 UTC read, PID 3360629 was live on both sides, heartbeat 05:59:29.777431 and summary generation still 03:53:09.421019. The seven-day artifact was absent.
 
 **HOLD** P10 recovery and the seven-day read. The 88fc097f, c5f5b562 and 6f9fa1d3 alerts remain active and unacknowledged. OLD/PM 1576841012805107773. Next natural safe release or after the 06:12 UTC summary. The independent Birth Cap checks are projected 07:23:20/07:43:20 UTC.
+
+## Nov 30 P10 06:12 UTC summary and 07:03 UTC lock read
+
+The 06:12:00.200222 UTC scheduled summary skipped behind live follow-up PID 3360629. Its prior generation was 2h18m50.779147s old. The service exited 75 at 06:12:00.208611 UTC and invoked failure handling. At the actual read, 07:03:13.856382 UTC, that PID was live on both sides with heartbeat 07:02:33.471111 UTC. Generation 03:53:09.421019 UTC remained readable, no later publication was found, and the derived seven-day artifact was absent.
+
+**HOLD** P10 recovery and the seven-day read. The exact 88fc097f, c5f5b562 and 6f9fa1d3 rows remain active and unacknowledged. OLD/PM disposition 1576856178833498153. Next natural safe release or after the 07:12 UTC summary. Separately preserve the 07:23:20 and 07:43:20 actual Birth Cap tick reads.
