@@ -309,8 +309,29 @@ The six bounded witnesses `342004755`, `342026512`, `342036118`, `342045027`, `3
 
 `REVIEWER: claim-only · does row 59a's handoff place Adaptive Flow's full O3 obligation? · HIT: row 131 takes the floor and fill-time refusal question only · re-derived y at 97c396aaf and f1d7c2f68 (sprint rows 52, 59a and 131, #372 and KD-57)`
 
+### 3b.10 — Adaptive Flow × xStock serving-pattern replay (2026-11-30)
+
+**Review boundary.** Coltrane's 00:08:53 UTC HOLD at `03d3200c4` confirmed the §3b.9 ownership and asked for this offline check before grading Adaptive Flow. His geometry control showed the gross floor accepts equality at 2.0. His fee and spread example showed lower net reward-to-risk while Net EV stayed positive. This replay grades the pattern seam under the pinned route. It collects no market sample and applies no net-RR feasibility threshold.
+
+**Serving identity.** At the 00:56:08 UTC read, staging checkout HEAD, `dist/BUILD_SHA`, the deploy record and the live liveness response all returned `8f97c294ed705fab920245762183632eec7bad71`. PM2 reported PID 1778615 online, restart 717 and boot at 02:35:24.315 UTC on November 28. The liveness response reported both the expected and actual engine running. The read-time deploy record was 577 bytes with SHA-256 `544e2b41299b44f787f973673fe6b9c8fad42d1da120301f788f55d6fbb32d0a`. OLD's retained November 29 serving receipt in `910fa0b3d` independently identifies the same build, process and restart.
+
+**Route and population.** The exact class-scoped map gave one Adaptive Flow entry across the five canonical regimes, `RANGE_BOUND_STABLE` with `TRI_STAR`. Two of the evaluator's six lanes admit Adaptive Flow, trend and reversal. Both use the same selector, which filters and passes the canonical pattern name. `THREE_SOLDIERS` normalizes to `MORNING_STAR`, while `DOJI` normalizes to `TRI_STAR`. The detector accepts BUY `THREE_SOLDIERS` or BUY `MORNING_STAR`. A detector null leaves before VTS booking and downstream active paper dispatch. The active orchestrator's separate `MORNING_STAR` mapping belongs to its FX5 crypto scan. Its xStock paper ingress consumes the already-built signal. The crypto VTS generator explicitly refuses non-crypto input. Sources at the serving ref are `canonical-regime-strategy-map.ts:247–277,714–716,769–790,1136`, `eval-cycle.ts:495–608,636–685,1424–1449`, `vts-runner.ts:1584–1585,1632–1640`, `signal-orchestrator.ts:2249–2314,2684,3168`, and `active-dispatch.ts:170–188,296`.
+
+**Offline reproduction.** Run `node scripts/analysis/silent-strategy-adaptive-flow-pattern-replay.mjs` at this topic. The script loads the recognizer, canonical map, lane eligibility and detector from the serving Git objects. It executes the evaluator's selector block and the Adaptive Flow dispatcher and wrapper branches from the same objects. Its fixture stops before geometry, with a 15-bar volatility window, a five-bar inversion lookback and a six-inversion sentinel. Target-gate and guard-writer fixtures throw if reached. These are test constants. The fixture recognizer emitted BUY `THREE_SOLDIERS` at strength 0.99 from the 33 synthetic bars.
+
+| Replay case | Pattern passed to detector | Outcome |
+|---|---|---|
+| Actual selector and recognized bars | null | `no_pattern`, matching family excludes the recognized BUY pattern |
+| Synthetic BUY `TRI_STAR` at the actual selector | `TRI_STAR` | `no_pattern`, explicit detector mismatch |
+| Synthetic BUY `DOJI` at the actual selector | `TRI_STAR` | `no_pattern`, same mismatch after normalization |
+| Positive control with only the expected family changed to `MORNING_STAR` in memory | BUY `MORNING_STAR` | `indicator_filter` at the inversion check, proving the pattern gate was crossed |
+
+**Disposition for review.** Propose KD-57 **cannot work on the pinned xStock route** because every pattern the selector can pass to Adaptive Flow is rejected before geometry. This verdict concerns the evaluated code path. Market reach, stops and costs after a corrected handoff remain ungraded. Adaptive Flow stays disabled. Sprint row 51 / `#1063` already owns the upstream `TRI_STAR` calibration watch. The replay supplies evidence for that watch and leaves the choice of pattern contract and any change to the normal scope and review. Preserve row 52 HOLD until Coltrane grades this disposition. KD-73 remains its separate empirical and transferability work.
+
+`REVIEWER: claim-only · can any production xStock ingress pass Adaptive Flow an accepted pattern? · HIT: alternate MORNING_STAR caller has FX5 crypto ingress, eligible xStock lanes share TRI_STAR and active paper is downstream · re-derived y at 8f97c294e and the four-case offline replay`
+
 ## 4. Unproven, stated as unproven
-- Adaptive Flow's xStock feasibility under KD-57 remains ungraded (§3b.8–§3b.9).
+- Adaptive Flow's independently reviewed disposition on the pinned xStock route is pending (§3b.10). Feasibility after any change to the pattern route remains ungraded.
 - D.1 cannot rank strategies (`#596`); the table says "losing at this n", not "worse than".
 
 ## 5. Governance files changed so far
