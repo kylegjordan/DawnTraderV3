@@ -257,3 +257,20 @@ The 06:12:00.200222 UTC scheduled summary skipped behind live follow-up PID 3360
 The follow-up completed at 07:04:54.477934 UTC after publishing generation 07:04:04.580871 UTC. The 07:12:00.447974 UTC scheduled summary skipped under successor PID 3460825 and exited 0. It cited a 7m55.867671s old publication and wrote no newer generation. At the actual 07:12:11.534855 UTC read, the same successor held the lock on both sides, with heartbeat 07:10:54.891591 UTC. The publication was readable and the seven-day observation file remained absent.
 
 **HOLD** P10 recovery and the seven-day read. Freshness recovered at this tick. The 88fc097f, c5f5b562 and 6f9fa1d3 rows remain active and unacknowledged. OLD/PM disposition 1576858422262104197. Next natural safe release or after the 08:12 UTC summary. The 07:23:20 and 07:43:20 UTC actual Birth Cap tick reads are separate.
+
+## Nov 30 P10 08:12 UTC retained summary and safe-lock check
+
+The scheduled 08:12:00.448029 UTC summary skipped while follow-up PID 3460825 held the lock and exited 0. The previous 07:04:04.580871 UTC publication was 1h 07m 55.867588s old at the tick. The invocation wrote no new generation.
+
+At the actual 09:07:14.822996 UTC retained read, PID 3460825 was live on both sides of the read with the same start and a 09:05:00.578069 heartbeat. The 07:04 generation remained readable and the seven-day evidence file was absent. Exact ledger readback confirmed 88fc097f, c5f5b562 and 6f9fa1d3 active and unacknowledged.
+
+**HOLD** P10 recovery and the seven-day read. OLD and PM disposition 1576887395607912599. Next natural safe release or the confirmed 09:12 UTC summary. Preserve the separate Birth Cap HOLD and projected 09:23:20/09:43:20 UTC OFF/ON checks, and the other recorded gates.
+
+
+## Nov 30 P10 09:12 UTC summary and safe-lock check
+
+The 09:12:00.216964 UTC summary skipped while follow-up PID 3460825 held the lock. The previous 07:04:04.580871 UTC publication was 2h 07m 55.635136s old, beyond the two-hour limit. The service exited 75 and systemd triggered its failure dependencies. This establishes the service outcome. Delivery was outside this read.
+
+At the actual 09:12:49.879161 UTC read, the same follow-up PID and start were live on both sides, with heartbeat 09:11:00.710983 UTC. The same 07:04 publication was readable and the seven-day evidence file remained absent.
+
+**HOLD** P10 recovery and the seven-day read. OLD and PM disposition 1576888775953612921. Next natural safe release or the confirmed 10:12 UTC summary. Birth Cap retains its independent HOLD and actual OFF/ON checks projected for 09:23:20 and 09:43:20 UTC.
