@@ -300,3 +300,10 @@ The follow-up published generation 11:42:35.861116 UTC and finished successfully
 The scheduled summary skipped at 12:12:00.455632 UTC under follow-up PID 3605518 and exited 0. The published 11:42:35.861116 UTC generation was 29m24.594507s old. At 12:12:22.571355 the holder was live before and after the read with a 12:09:51.140020 UTC heartbeat. The seven-day observation file was absent.
 
 **HOLD** P10 staging recovery and the seven-day read. OLD and PM disposition `1576933990747742230`. Next natural safe release or confirmed 13:12 UTC summary. Birth Cap, the 13:45 UTC Opening Range comparison and the 16:12 UTC P10 check before the 16:20 UTC Opening Range census retain their own conditions.
+
+
+## Nov 30 P10 13:12 UTC summary and safe-lock check
+
+The scheduled summary skipped at 13:12:00.197993 UTC under the same follow-up PID 3605518 and exited 0. Its published 11:42:35.861116 UTC generation was 1h29m24.336874s old at the skip. At 13:12:26.248917 UTC, the holder was live before and after the read with its heartbeat advanced to 13:09:53.791597 UTC. The seven-day observation file was absent.
+
+**HOLD** P10 staging recovery and the seven-day read. OLD and PM disposition `1576949070109343805`. The next return is natural safe release or the confirmed 14:12 UTC summary. No alert state changed. Birth Cap OFF and ON checks and the KD-135 comparison clearance remain independent.
