@@ -364,3 +364,11 @@ The OFF request at 07:23:20.440393 UTC had a vendor inactive echo at 07:23:20.68
 At 07:44:36.248556 UTC the retained switch and birth records confirmed 15 total births through the ON echo, two after 60 seconds and zero after 120. Zero of 18 complete post-grace minutes met the four-per-minute threshold and each held zero births. The controller counted 8,525 against the 29,600 daily allowance, with the truncation marker still on Nov 29.
 
 ON was requested at 07:43:20.420684 and echoed active at 07:43:21.164100. One birth arrived in the first 60 seconds after the echo. The 07:44:20.711107 tick still showed ON. Third consecutive detector pass following repeated earlier failures. Birth Cap recovery remains HOLD while the intermittent failure remains unexplained. Exact 6196e6cd-07c2-4268-86cf-7c9d77d50e46 remains active and unacknowledged. OLD and PM receipt 1576866615083929712. Next Birth Cap reads are projected 09:23:20 UTC OFF and 09:43:20 UTC ON, subject to the actual ticks, daily cap and registered plan.
+
+## Nov 30 09:23 UTC OFF and 09:43 UTC ON retained check
+
+At the actual 10:07:54.477095 UTC read, the OFF request at 09:23:20.413273 echoed inactive at 09:23:20.669514. The five preceding complete minutes held 63 births, giving the detector's four-per-minute minimum. All 17 arrivals from OFF request to ON echo were within the first 60 seconds. Each of the 18 complete post-grace minutes held zero births. The retained 01:23 same-source control crossed its threshold in 18 of 18 complete minutes.
+
+The ON request at 09:43:20.648822 echoed active at 09:43:21.356513. Five births arrived in the next 60 seconds. The 10:07:20.864067 controller tick continued to show ON, with 10,491 counted against the 29,600 allowance and truncation still marked Nov 29.
+
+Fourth consecutive observed OFF detector pass since the 01:23 breach. **HOLD** recovery while the intermittent cause remains unexplained. Exact 6196e6cd stays active and unacknowledged. OLD and PM disposition 1576902645375832095. Next checks projected at 11:23:20 UTC OFF and 11:43:20 UTC ON, subject to actual ticks and the daily cap. P10 remains separate.

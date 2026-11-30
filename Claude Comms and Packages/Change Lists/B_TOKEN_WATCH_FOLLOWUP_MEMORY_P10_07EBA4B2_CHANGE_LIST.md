@@ -274,3 +274,11 @@ The 09:12:00.216964 UTC summary skipped while follow-up PID 3460825 held the loc
 At the actual 09:12:49.879161 UTC read, the same follow-up PID and start were live on both sides, with heartbeat 09:11:00.710983 UTC. The same 07:04 publication was readable and the seven-day evidence file remained absent.
 
 **HOLD** P10 recovery and the seven-day read. OLD and PM disposition 1576888775953612921. Next natural safe release or the confirmed 10:12 UTC summary. Birth Cap retains its independent HOLD and actual OFF/ON checks projected for 09:23:20 and 09:43:20 UTC.
+
+## Nov 30 P10 09:36 UTC natural refresh and 10:12 UTC safe-lock check
+
+The previous follow-up invocation finished at 09:36:18.572597 UTC after the publication refreshed to generation 09:36:04.683990 UTC, file mtime 09:36:18.487804. The 10:12:00.319504 UTC scheduled summary skipped under successor follow-up PID 3539752 and exited 0. It reported the refreshed publication was 35m55.635380s old.
+
+At the actual 10:12:25.002029 UTC read the successor PID was live before and after, started 09:36:18.753037 with heartbeat 10:12:20.563039. The seven-day evidence file remained absent.
+
+**HOLD** P10 recovery and the seven-day read. OLD and PM disposition 1576903766576210032. Next natural safe release or after the confirmed 11:12 UTC summary. Birth Cap remains separately held with projected 11:23:20 and 11:43:20 UTC observations.
