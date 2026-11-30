@@ -7,6 +7,8 @@ description: STEP 1 ONLY of the DawnTrader batch workflow - Planning and Scope. 
 
 **Ends when:** Langston approves the scope.
 
+For a study or planned evaluation of a system, strategy, or method, open [the DawnTrader Study Framework](../../../1-system-manual/STUDY_FRAMEWORK.md) before drafting the scope. Record the decision and evidence needed using its test-plan format.
+
 ## DO
 1. Kyle gives a directive → draft `Claude Comms and Packages/Scope Files/BATCH_N_SCOPE.md` with **numbered objectives + verification criteria for each**.
 2. **Declare the change-class on a header line** — `change-class: architecture | non_architecture | sub_batch | hotfix`. Written NOW, so Langston reviews it before code exists. **Undeclared or unparseable defaults to the STRICTEST doc-set AND raises a flag** (fail-closed).

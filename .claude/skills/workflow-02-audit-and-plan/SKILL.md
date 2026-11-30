@@ -8,6 +8,8 @@ description: STEP 2 ONLY of the DawnTrader batch workflow - the Pre-Implementati
 **ONE step. ONE document. Langston signs off ONCE, on both.** (Renamed 2026-08-21; the merge was #694 piece 5, adopted by Langston.)
 **Ends when:** he clears the merged document.
 
+For a study or planned evaluation, open [the DawnTrader Study Framework](../../../1-system-manual/STUDY_FRAMEWORK.md) first. Register the plan, evidence record and amendment method before inspecting decision-grade results.
+
 ## ⛔ THE ORDERING IS THE WHOLE POINT
 **The AUDIT comes FIRST in the document; the PLAN falls out of it.** Under the old two-document way the plan was approved first, so **an audit that overturned the design arrived after the approval was already spent.** This ordering is what let an audit kill a design *before* a plan was built on it.
 

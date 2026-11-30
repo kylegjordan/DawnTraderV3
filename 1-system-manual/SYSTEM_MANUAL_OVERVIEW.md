@@ -6,6 +6,8 @@ The `1-system-manual/` folder is the **single source of truth** for DawnTrader's
 
 Everything in this folder is authoritative. When there is a question about how the system works, what needs to be fixed, what needs to be removed, or what to build next — the answer is in these documents.
 
+Start with the [DawnTrader Study Framework](STUDY_FRAMEWORK.md) whenever planning a study or evaluating a system, strategy, or method. It defines the plan, amendment, run record and decision trail.
+
 ---
 
 ## The Folder Structure
