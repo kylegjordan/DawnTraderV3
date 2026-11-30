@@ -1,14 +1,35 @@
-# B-SILENT-STRATEGY-CENSUS — PROGRESS REPORT — OPEN — strong_bull_trend's xStock window RE-BASED at the B-ENTRY-GATE inc-A deploy (§3a/§3a.1; the pre-deploy closes are reported to Kyle at that fence, alert `676fe782`), then O3 under the §3b amendment (KD-57)
+# B-SILENT-STRATEGY-CENSUS — Completion report
 
 **Owner:** CC-B (NEW Claude) · **Plan row:** `SPRINT_TO_LIVE_PLAN` 52 · **Issue:** `#1070` · **change-class:** `non_architecture`
 **Records:** scope `Scope Files/B_SILENT_STRATEGY_CENSUS_SCOPE.md` · pre-audit `Scope Files/B_SILENT_STRATEGY_CENSUS_PRE_AUDIT.md` · switch-on record `Scope Files/B_SILENT_STRATEGY_CENSUS_SBT_XSTOCK_SWITCH_ON.md`
 *Written 2026-10-17 ~12:00Z UTC.*
 
+**Step 11 conversion prepared for final Coltrane sign-off.** Row 52 recorded the registered Strong Bull Trend FAIL and Kyle's KD-76 decision to keep it enabled. The four KD-57 feasibility dispositions are complete. Adaptive Flow is a structural FAIL for the pinned xStock route. Reverse Impulse, Volatility Edge and Support Bounce reached UNDERPOWERED. All four remain disabled.
+
+| Open follow-up | Owner and placed home | Close and failure conditions |
+|---|---|---|
+| Adaptive Flow xStock pattern contract | CC-B, sprint row 51 / `#1063` upstream `TRI_STAR` watch | Review the intended pattern contract and reproduce an accepted handoff on the corrected route. An absent accepted case or a reopened bypass/mismatch leaves the watch open and Adaptive Flow disabled. Stops, reach, reward-to-risk and executable costs need a reviewed KD-57 read before a switch-on. |
+| DHMA and ABCD Long equity-bar detection, moved out as O4 | CC-B, row 52b `B-XSTOCK-EQUITY-BAR-DETECTION` | Reproduce detection on 15-minute equity bars under the scoped test. Either strategy without a passing detection test stays outside the candidate list. |
+| Strategy alias and ORB follow-ups | CC-B, row 52c `B-STRATEGY-NAME-ALIAS`, and roadmap 25-14a | Reconcile the alias readers and named ORB VTS refusal trail in their own scopes. Missing reader or refusal evidence keeps the respective issue open. |
+
+The row 131 floor and fill-time refusal study and KD-73 empirical comparison and transferability retain their existing owners and gates. The two crypto threshold decisions await exact placement under pre-audit P3. Row 52's declared-open exception and board move await placement, final confirmation and shared closeout.
+
+## Objectives
+
+| Objective | Result | Evidence |
+|---|---|---|
+| O1 · Strong Bull Trend xStock switch-on and decision | YES | The controlled post-inc-A cohort reached 20 filled closes and averaged −0.561800% with four winners. Registered FAIL. Kyle kept the enabled setting under KD-76 (§3a.5). |
+| O2 · Census of the incumbent xStock strategies | YES | D.1 in pre-audit A-1 records its per-strategy results and limitations. Kyle kept the incumbents enabled pending calibration (§1). |
+| O3 · Feasibility and governed disposition of the other candidates | YES | Reverse Impulse, Volatility Edge and Support Bounce reached reviewed UNDERPOWERED (§§3b.2, 3b.5, 3b.7). Coltrane graded Adaptive Flow FAIL on the pinned route (§3b.10). The four candidates stay disabled. |
+| O4 · Equity-bar detection for DHMA and ABCD Long | NO · moved at scope | The scope and sprint row 52b assign the implementation and verification to the separate code batch. |
+| O5 · Census of the silent crypto strategies | PARTIAL · plan placement pending | Pre-audit A-2 establishes all three causes. The unreachable crypto ORB enable row reads false, with its separate VTS trail on 25-14a (§1–§2). P3 requires exact Phase 25 placement for the crypto Breakout DI floor and ABCD Long ATR-plus-volume entry rule. Coltrane placement request `1576768896009240658`. |
+| O6 · Correct stale strategy-count guidance | YES | The SQE comment and the related count/citation corrections are recorded in §1 and were reviewed in §2. |
+
 ## 1. What the batch is for, and what shipped
 Ten of nineteen strategies had been switched off for xStock since May, and three wired crypto strategies were never evaluated (`#1070`). Kyle (2026-09-30): liquidity_trap and defensive_hedge stay off; ORB stays on its own path (roadmap 25-14); the five with no recorded reason are candidates, switched on one or two at a time, each with a pass/fail written first, strong_bull_trend first; the per-strategy check of the incumbents (D.1) runs before any addition.
 **Shipped:**
 - **O1 — strong_bull_trend ON for xStock**, 2026-10-16 10:47:40Z (`module_constants` `* | xstock_spot | strong_bull_trend | enabled = true`, `b-silent-strategy-census`), with a pre-registered criterion (switch-on record §3), Coltrane APPROVED (`b554b120f`), Langston ratified 11:52Z.
-- **O2 — D.1, the nine incumbents** (pre-audit A-1): every xStock strategy with ≥ 20 filled closes since the reset is net negative (vwap_pullback, morning_star, pivot_shift, sma_trend_ride); two INSUFFICIENT; four never filled. **Kyle decided P1, 2026-10-17: "Keep all the xStock strategies on until calibration."** Nothing switched off.
+- **O2 — D.1, the nine incumbents** (pre-audit A-1): the table also lists the newly enabled Strong Bull Trend. Of the nine incumbents, the four with ≥ 20 filled closes since the reset were net negative (vwap_pullback, morning_star, pivot_shift, sma_trend_ride); two were INSUFFICIENT and three had no fills. Strong Bull Trend also had no fills at that read. **Kyle decided P1, 2026-10-17: "Keep all the xStock strategies on until calibration."** Nothing switched off.
 - **O5 — `#1070`'s three crypto strategies** (pre-audit A-2): each given a reason and a §9.4 disposition. The crypto `orb` gate row (no reader: `orb.ts:162-163` returns before the gate read) set `false` 2026-10-17 08:41:46Z so the table answers truthfully; read back 10:07:43Z (record) and by Langston 10:56:21Z.
 - **O6 — the stale SQE comment** (`ff60daff8`). Plus the class of stale strategy-count comments (`canonical-regime-strategy-map.ts`, the B79 gate test, `orb.ts:45-46`) and every `orb.ts:<n>` citation the batch's own +1 shift invalidated (`f43df09be`) — corrected in `7c1cb6f76`, `f43df09be`, `94ba57474`, `1d98fd4ee`, `7e70bb8d4`.
 - **Moved out:** O4 → row 52b `B-XSTOCK-EQUITY-BAR-DETECTION` (code); the range_trade / range_trading spelling → row 52c; ORB's VTS trail → roadmap 25-14a.
@@ -297,7 +318,7 @@ The six bounded witnesses `342004755`, `342026512`, `342036118`, `342045027`, `3
 
 `REVIEWER: claim-only · what separates a completed study from a cleared feasibility gate? · HIT: resolve the live scoped rows and test both pattern/ATR stop branches before interpreting 2:1 · re-derived y at the row 59a close, KD-57, serving detector and staging settings snapshot`
 
-### 3b.9 — Step 11 closeout checkpoint (2026-11-30 Warsaw)
+### 3b.9 — Step 11 closeout checkpoint (2026-11-30 Warsaw, Adaptive Flow disposition superseded by §3b.10)
 
 **Registered close criterion (§3).** “O1's verdict is in AND acted on (stay on / switch off, by the criterion), AND O3 has either run its candidates or been re-homed with a reason.”
 
@@ -326,14 +347,51 @@ The six bounded witnesses `342004755`, `342026512`, `342036118`, `342045027`, `3
 | Synthetic BUY `DOJI` at the actual selector | `TRI_STAR` | `no_pattern`, same mismatch after normalization |
 | Positive control with only the expected family changed to `MORNING_STAR` in memory | BUY `MORNING_STAR` | `indicator_filter` at the inversion check, proving the pattern gate was crossed |
 
-**Disposition for review.** Propose KD-57 **cannot work on the pinned xStock route** because every pattern the selector can pass to Adaptive Flow is rejected before geometry. This verdict concerns the evaluated code path. Market reach, stops and costs after a corrected handoff remain ungraded. Adaptive Flow stays disabled. Sprint row 51 / `#1063` already owns the upstream `TRI_STAR` calibration watch. The replay supplies evidence for that watch and leaves the choice of pattern contract and any change to the normal scope and review. Preserve row 52 HOLD until Coltrane grades this disposition. KD-73 remains its separate empirical and transferability work.
+**Reviewed disposition.** Coltrane ruled KD-57 **FAIL on the pinned xStock route** at 01:06:35 UTC on November 30 at exact `ea08730a9de3c7f94266b6307ca1e73e4e2958ea` (request `1576765444445175819`). He reproduced all four cases, then admitted `TRI_STAR` in scratch. That mutation reached the inversion gate and failed the replay assertion. His separate 01:04:55 UTC liveness read returned `8f97c294e` with the engine running. Every pattern the serving xStock selector can pass to Adaptive Flow is rejected before geometry. Adaptive Flow stays disabled. Market reach, stops, reward-to-risk and executable costs after a corrected handoff remain ungraded. Coltrane cleared the row 52 evidence hold and confirmed sprint row 51 / `#1063` as the upstream calibration watch. A repair requires scoped review and a positive replay. KD-73 remains separate.
 
 `REVIEWER: claim-only · can any production xStock ingress pass Adaptive Flow an accepted pattern? · HIT: alternate MORNING_STAR caller has FX5 crypto ingress, eligible xStock lanes share TRI_STAR and active paper is downstream · re-derived y at 8f97c294e and the four-case offline replay`
 
 ## 4. Unproven, stated as unproven
-- Adaptive Flow's independently reviewed disposition on the pinned xStock route is pending (§3b.10). Feasibility after any change to the pattern route remains ungraded.
+- Adaptive Flow feasibility after any change to the pattern route remains ungraded (§3b.10).
+- Any re-entry of an underpowered O3 cell follows its recorded evidence and review gate in §3b. Unsupported cases retain their original grades.
 - D.1 cannot rank strategies (`#596`); the table says "losing at this n", not "worse than".
 
-## 5. Governance files changed so far
-Scope; pre-audit; switch-on record; this progress report; **System Manual** (live xStock membership line `0dbf18213`; the rows-for-both-classes note `:12550`; history line `:12527`); `POST_AUDIT_ROADMAP` 25-14a; `GOVERNANCE_EXCEPTIONS` (class-override row); `SPRINT_TO_LIVE_PLAN` rows 52, 52b, 52c; `RUNNING_ISSUES` `#1070` (D.1 decision), `#1123` (orb note citations), `#1203` (filed, row 1j1); `BATCH_CATALOG`; `PHASE_HISTORY`; `CC_B_SESSION_TASK_LIST`; `MEMORY_CC_B`.
-**Tier ledger at this point** (CHANGE-CLASS: `non_architecture`): T1 BATCH_CATALOG ✅ · PHASE_HISTORY ✅ · SPRINT_TO_LIVE_PLAN ✅ (row 52 → observation) · shared MEMORY N/A (no shared truth changed) + MEMORY_CC_B ✅ · SCOPE ✅ · PRE_AUDIT ✅ · COMPLETION_REPORT — this progress report, converted at close · T1 session task lists ✅ mine / N/A ×3 · Langston's MEMORY — his to update (asked) · T2 SYSTEM_MANUAL ✅ · SYSTEM_IMPACT_MAP N/A (no component added, removed or re-keyed; strategy gates are data) · RUNNING_ISSUES ✅ · CHANGES_AND_FIXES N/A · POST_AUDIT_ROADMAP ✅ (25-14a) · ADJUSTMENT_FRAMEWORK N/A · AUTHORITY_BASELINE N/A · STORAGE_POLICY N/A · MULTI_ASSET_VTS_EXPANSION_PLAN N/A (working list unaffected) · ASSET_CLASS_ONBOARDING_WORKFLOW N/A · BUILD_METHOD_PLAYBOOK N/A · LANGSTON_ARCHITECTURE N/A · GOVERNANCE_EXCEPTIONS ✅.
+## 5. Governance files and Step 10 Tier Ledger
+Scope; pre-audit; switch-on record; this completion report (converted from the progress report); **System Manual** (live xStock membership line `0dbf18213`; the rows-for-both-classes note `:12550`; history line `:12527`); `POST_AUDIT_ROADMAP` 25-14a; `GOVERNANCE_EXCEPTIONS` (class-override row); `SPRINT_TO_LIVE_PLAN` rows 52, 52b, 52c; `PHASE_19_PLAN` row 3n.v4; `RUNNING_ISSUES` `#1063` (Adaptive Flow pattern handoff), `#1070` (D.1 decision), `#1123` (orb note citations), `#1203` (filed, row 1j1); `BATCH_CATALOG`; `PHASE_HISTORY`; `CC_B_SESSION_TASK_LIST`; `MEMORY_CC_B`.
+**Step 10 ledger carried into closeout.** CHANGE-CLASS: `non_architecture`.
+
+| Tier | Document | Verdict | Evidence |
+|---|---|---|---|
+| T1 | `BATCH_CATALOG.md` | ✅ | Row 52 records both sets of dispositions. |
+| T1 | `PHASE_HISTORY.md` | ✅ | The batch outcome and the pending close are recorded. |
+| T1 | `SPRINT_TO_LIVE_PLAN.md` | ✅ | Row 52 carries the observation outcome and the report pointer. |
+| T1 | `PHASE_19_PLAN.md` | ✅ | Row 3n.v4 points to the active sprint row 52. |
+| T1 | Shared `MEMORY.md` | N/A | The observations change no shared standing rule. |
+| T1 | `MEMORY_CC_B.md` | ✅ | The Step 11 return point and open dependencies are recorded. |
+| T1 | Scope | ✅ | Retains the approved objectives and O4 placement. |
+| T1 | Pre-audit | ✅ | Holds the scope evidence and approved P1–P6 plan. |
+| T1 | Completion Report | ✅ | This conversion preserves the registered criteria and observed results. |
+| T1 | Delivery Board `Observation` | ✅ | Row 52's registered window and review were carried in Observation. |
+| T1 | The four session task lists | ✅ mine / N/A ×3 | `CC_B_SESSION_TASK_LIST.md` carries the recorded state. The other three lists have no owned change. |
+| T1 | Reviewer's `MEMORY.md` | BLOCKED — Step 11 sign-off | Reviewer-owned. Confirm the governing receipt during final review. |
+| T2 | `SYSTEM_MANUAL.md` | ✅ | The live xStock membership and the strategy-gate row guidance were updated. |
+| T2 | `SYSTEM_IMPACT_MAP.md` | N/A | Strategy gates are data. The batch adds, removes and rekeys no component. |
+| T2 | `RUNNING_ISSUES.md` | ✅ | Carries the dated evidence and follow-up pointers. |
+| T2 | `CHANGES_AND_FIXES.md` | N/A | The reviewed change is the strategy-gate record and census. |
+| T2 | `POST_AUDIT_ROADMAP.md` | ✅ | Row 25-14a carries the xStock ORB VTS refit. |
+| T2 | `ADJUSTMENT_FRAMEWORK.md` | N/A | Parameters remain governed by the existing adjustment framework. |
+| T2 | `AUTHORITY_BASELINE.md` | N/A | The batch changes no constitutional authority. |
+| T2 | `STORAGE_POLICY.md` | N/A | The retained observations change no data lifetime. |
+| T2 | `MULTI_ASSET_VTS_EXPANSION_PLAN.md` | N/A | The working list is unaffected by the census. |
+| T2 | `ASSET_CLASS_ONBOARDING_WORKFLOW.md` | N/A | The census uses the already-onboarded xStock and crypto classes. |
+| T2 | `BUILD_METHOD_PLAYBOOK.md` | N/A | The workflow and reviewer roles continue under the existing rules. |
+| T2 | `LANGSTON_ARCHITECTURE.md` | N/A | The batch changes no reviewer runtime or access. |
+| T2 | `GOVERNANCE_EXCEPTIONS.md` | ✅ | The observation exception remains open through final sign-off. |
+
+## 6. CI evidence
+
+- Step 5 at `197e34588`, run `39028958868`: TypeScript Check, Test Suite, Build and Docker Build passed (§2).
+- Step 11 close-gate checkpoint at `03d3200c4`, run `46326235618`: TypeScript Check, Test Suite, Build and Docker Build passed.
+- Step 11 pattern replay at `ea08730a9`, run `46332170425`: TypeScript Check, Test Suite, Build and Docker Build passed. The exact replay passed locally and under independent review.
+
+**REVIEWER:** Fresh reader `ssc_step11_gate_reader` reproduced the Adaptive Flow controls, verified the row 51 and 52b homes, checked the 12 converted report references and identified the still-unplaced P3 crypto entry-calibration decisions. The placement request is `1576768896009240658`. Coltrane's pattern disposition at `ea08730a9` remains the independent KD-57 grade.
