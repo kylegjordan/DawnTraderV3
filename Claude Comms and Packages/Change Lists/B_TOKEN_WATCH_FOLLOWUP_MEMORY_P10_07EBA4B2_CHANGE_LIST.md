@@ -233,3 +233,9 @@ The 02:12:00.206169 UTC summary skipped under live follow-up PID 3251482. Its pr
 The 03:12:00.189524 UTC summary skipped behind follow-up PID 3251482 and exited 75. Its previous published generation was 2h46m24.277478s old. That follow-up logged a new generation at 03:53:09.421019 and completed at 03:53:22.700028. The next sweep started immediately. At 03:57:59.566231 the fresh publication was readable, but successor PID 3360629 held the live lock on both sides, with heartbeat 03:56:22.919869 and the derived seven-day artifact absent.
 
 **HOLD** the seven-day read and staging recovery. 88fc097f, c5f5b562 and 6f9fa1d3 remain active and unacknowledged. OLD/PM receipt 1576809688211923077. Next natural safe release or after the 04:12 UTC scheduled summary. Birth Cap next actual ticks are projected 05:23:20 and 05:43:20 UTC.
+
+## Nov 30 P10 04:12 UTC summary and 04:58 UTC lock read
+
+The 04:12:00.460901 UTC scheduled summary skipped behind live follow-up PID 3360629. Its prior publication was 18m51.039876s old. The service exited 0 without a new generation. At actual read 04:58:36.556311 UTC that PID was live on both sides with heartbeat 04:56:26.393677. The published generation was still 03:53:09.421019, and the seven-day artifact was absent.
+
+**HOLD** the seven-day read and staging recovery. The active 88fc097f reminder, c5f5b562 stale-window warning and 6f9fa1d3 summary warning remain unacknowledged. OLD and PM disposition 1576824828734873731. Next on natural safe release or after the 05:12 UTC summary. The separate Birth Cap HOLD and projected 05:23:20 UTC OFF and 05:43:20 UTC ON actual-tick reads remain.
