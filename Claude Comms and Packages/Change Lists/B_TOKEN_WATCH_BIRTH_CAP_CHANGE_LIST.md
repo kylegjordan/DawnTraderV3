@@ -380,3 +380,7 @@ At 11:44:37.477377 UTC, the retained switch records showed OFF requested at 11:2
 ON was requested at 11:43:20.327755 and echoed active at 11:43:21.163289. Six births arrived in the first 60 seconds after the echo. The 11:44:20.469386 controller tick recorded ON, with 12,310 counted against the 29,600 allowance and truncation still marked Nov 29.
 
 Fifth consecutive observed detector pass since the 01:23 breach. **HOLD** staging recovery while the intermittent cause remains unexplained. Exact `6196e6cd-07c2-4268-86cf-7c9d77d50e46` remains active and unacknowledged. OLD and PM disposition `1576927009521533082`. The next checks project to 13:23:20 UTC OFF and 13:43:20 UTC ON, subject to actual ticks and the daily cap. Complete the protected ON read before the KD-135 comparison or rebook the comparison. P10 has its own disposition and return.
+
+## Nov 30 13:23 UTC OFF interim read
+
+At the actual 13:23:37.120604 UTC read, the 13:23:20.432419 UTC controller request was confirmed OFF by the vendor echo at 13:23:20.772079. The preceding five complete minutes held 121 births, setting the threshold at 6.05 per minute. Eight arrivals had been observed since the request, during the grace period. There was no complete post-grace minute to grade at this early read. Read the full interval and first post-ON minute after the actual projected 13:43:20 UTC return. The prior staging recovery HOLD and alert `6196e6cd` remain in force. Complete the protected ON read before the Opening Range comparison or rebook the comparison.
