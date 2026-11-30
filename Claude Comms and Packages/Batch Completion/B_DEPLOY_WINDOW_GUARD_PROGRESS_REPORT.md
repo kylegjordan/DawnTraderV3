@@ -104,6 +104,8 @@ A second coupled fixture passed the actual candidate's emitted arguments from th
 
 The off-branch reviewer alias `review/infra-deploy-window-guard-pinned-clear-r2` resolved to the exact commit as the coltrane account immediately after the natural 07:32:42 UTC mirror refresh. Discord review request `1576863594199388312`. O-2 remains pending with both exact original alerts active. Code ruling, separate installation clearance and eligible natural run proof are still required.
 
+**Coltrane's Nov 30 07:37:24 UTC code ruling**, responding to request `1576863594199388312`: **PASS** for exact `6952f0a21fe385a86f502d71e7f86c19fd406d12`. He reproduced the old exit 1 with two active fixtures, then watched R2 resolve only the synthetic Universe Refresh row after moving the fixture branch back. P10 remained active. His 14 targeted checks and the DB Map enrollment passed, and both restored moving-ref mutations failed. This report carries the missing §3c he identified. Installation remains gated on full Linux drift integration and separate approval. The two real alerts remain active and unacknowledged. O-2 still awaits the eligible natural Dec 1 05:23:04 UTC run after OLD's Nov 30 12:00 and 18:00 UTC dispositions.
+
 ## 4. What is unproven, stated as unproven
 
 - **LIMIT-2 (Langston, Step 8): none of the new paths has had a real input.** The notice file does not exist on staging yet; the stale-alert mint has never run (zero `deploy-window-stale:*` rows all-time). Every count so far is from a sandbox or a fixture: parser 52/0 with 15/15 mutants; sandbox 27/27; drift 87/87 with 51/51 mutants; watcher 29/29 with 10/10; gate 16/16.
