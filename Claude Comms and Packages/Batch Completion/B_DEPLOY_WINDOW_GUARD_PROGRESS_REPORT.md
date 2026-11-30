@@ -96,6 +96,14 @@ The installed Guard matched the tracked candidate by SHA-256 d38c23c2665cd74e18e
 
 Return to Step 9 for review of one immutable register commit used for both the read and clear evidence, with real-CLI active-row, still-stale and unreadable-register controls. Keep both live alerts pending. Then require exact review and CI, separate installation clearance, and a later eligible natural run naming the consumed commit and resolving the exact row as the machine actor. Current next timer is Dec 1 05:23:04 UTC, after OLD's existing Nov 30 12:00 and 18:00 checkpoints. Re-establish that the register remains eligible at the actual tick. O-1 and O-3 retain their recorded states.
 
+### Step 9 correction sent for exact code review — Nov 30 07:32 UTC
+
+R2 `6952f0a21fe385a86f502d71e7f86c19fd406d12` is the direct child of shared `a815ee2453273799b1a7163400b1ea5a50de1aa9`. It pins one immutable register commit for the census and resolution evidence and retains the existing check's two-argument calls. The earlier candidate's exact CI failed on the DB Map enrollment call. The unchanged DB Map enrollment test and all 14 targeted Guard cases passed locally on R2, followed by all four exact CI jobs in `46372076827`. Both provenance mutations failed.
+
+A second coupled fixture passed the actual candidate's emitted arguments from the real November 30 register census to the exact serving R3 CLI. It resolved the active synthetic Universe Refresh key under `dt-install-drift` with the exact consumed SHA. Pre-renewal and unresolved-head controls issued no clear request. Full Linux drift integration is still owed before install. The 64,944-byte candidate checker blob has SHA-256 `b195d2eef9163314f099178253da180384d5db887e615a10565181776de53842`.
+
+The off-branch reviewer alias `review/infra-deploy-window-guard-pinned-clear-r2` resolved to the exact commit as the coltrane account immediately after the natural 07:32:42 UTC mirror refresh. Discord review request `1576863594199388312`. O-2 remains pending with both exact original alerts active. Code ruling, separate installation clearance and eligible natural run proof are still required.
+
 ## 4. What is unproven, stated as unproven
 
 - **LIMIT-2 (Langston, Step 8): none of the new paths has had a real input.** The notice file does not exist on staging yet; the stale-alert mint has never run (zero `deploy-window-stale:*` rows all-time). Every count so far is from a sandbox or a fixture: parser 52/0 with 15/15 mutants; sandbox 27/27; drift 87/87 with 51/51 mutants; watcher 29/29 with 10/10; gate 16/16.
