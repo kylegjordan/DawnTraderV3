@@ -307,3 +307,9 @@ The scheduled summary skipped at 12:12:00.455632 UTC under follow-up PID 3605518
 The scheduled summary skipped at 13:12:00.197993 UTC under the same follow-up PID 3605518 and exited 0. Its published 11:42:35.861116 UTC generation was 1h29m24.336874s old at the skip. At 13:12:26.248917 UTC, the holder was live before and after the read with its heartbeat advanced to 13:09:53.791597 UTC. The seven-day observation file was absent.
 
 **HOLD** P10 staging recovery and the seven-day read. OLD and PM disposition `1576949070109343805`. The next return is natural safe release or the confirmed 14:12 UTC summary. No alert state changed. Birth Cap OFF and ON checks and the KD-135 comparison clearance remain independent.
+
+## Nov 30 P10 14:12 UTC summary and retained catch-up
+
+The natural follow-up published 13:34:54.188742 UTC and the prior run finished at 13:35:07.790673. The scheduled summary skipped at 14:12:00.198250 UTC under successor follow-up PID 3664108 and exited 0. The published summary was 37m06.009939s old at the skip. At the actual 14:18:48.907194 UTC read, PID 3664108 was live before and after with a 14:17:10.226799 UTC heartbeat. The seven-day observation file was absent.
+
+**HOLD** staging recovery and the seven-day read. OLD and PM disposition `1576965975897538601`. Next natural safe release or 15:12 UTC, with the separate 16:12 UTC checkpoint before the Opening Range 16:20–16:25 UTC read. No alert state changed.
