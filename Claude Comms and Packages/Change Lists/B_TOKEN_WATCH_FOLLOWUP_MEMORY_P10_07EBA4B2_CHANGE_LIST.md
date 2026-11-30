@@ -294,3 +294,9 @@ The 10:48:36.098893 UTC natural-release check found the same live follow-up PID 
 The follow-up published generation 11:42:35.861116 UTC and finished successfully at 11:42:49.731563. A successor started at 11:42:49.885411. At the actual 11:44:38.508544 read, successor PID 3605518 was live on both sides with heartbeat 11:42:49.884646 and the seven-day evidence file absent. The 11:12 summary disposition remains recorded above. Freshness recovered on the later natural follow-up.
 
 **HOLD** P10 staging recovery and the seven-day read. OLD and PM disposition `1576927009521533082`. No alert transition or service action. Return on natural safe release or after the confirmed 12:12 UTC summary; Birth Cap retains its separate disposition and projected 13:23:20 and 13:43:20 UTC checkpoints.
+
+## Nov 30 P10 12:12 UTC summary and safe-lock check
+
+The scheduled summary skipped at 12:12:00.455632 UTC under follow-up PID 3605518 and exited 0. The published 11:42:35.861116 UTC generation was 29m24.594507s old. At 12:12:22.571355 the holder was live before and after the read with a 12:09:51.140020 UTC heartbeat. The seven-day observation file was absent.
+
+**HOLD** P10 staging recovery and the seven-day read. OLD and PM disposition `1576933990747742230`. Next natural safe release or confirmed 13:12 UTC summary. Birth Cap, the 13:45 UTC Opening Range comparison and the 16:12 UTC P10 check before the 16:20 UTC Opening Range census retain their own conditions.
