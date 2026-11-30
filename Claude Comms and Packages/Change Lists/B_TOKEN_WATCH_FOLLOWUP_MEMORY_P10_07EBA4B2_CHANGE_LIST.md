@@ -282,3 +282,9 @@ The previous follow-up invocation finished at 09:36:18.572597 UTC after the publ
 At the actual 10:12:25.002029 UTC read the successor PID was live before and after, started 09:36:18.753037 with heartbeat 10:12:20.563039. The seven-day evidence file remained absent.
 
 **HOLD** P10 recovery and the seven-day read. OLD and PM disposition 1576903766576210032. Next natural safe release or after the confirmed 11:12 UTC summary. Birth Cap remains separately held with projected 11:23:20 and 11:43:20 UTC observations.
+
+## P10 natural lock and summary read — 2026-11-30 11:12 UTC
+
+The 10:48:36.098893 UTC natural-release check found the same live follow-up PID 3539752 before and after, with a 10:48:22.510206 heartbeat and the seven-day evidence file absent. The scheduled 11:12:00.195900 UTC summary skipped under that holder. It exited 0 and the published 09:36:04.683990 UTC generation was 1h35m55.511903s old at the skip. At 11:12:22.989049 UTC the same lock holder was live on both sides of the read, with a heartbeat at 11:09:23.691786 UTC, the same published generation and the seven-day file still absent.
+
+**HOLD** P10 staging recovery and the seven-day read. OLD and PM disposition `1576918875927351338`. Keep `88fc097f`, `c5f5b562` and `6f9fa1d3` under their own event rules. Return on natural safe release or after the confirmed 12:12 UTC summary. Preserve the separate 11:23:20 and 11:43:20 UTC projected Birth Cap reads and the KD-135 return points.
