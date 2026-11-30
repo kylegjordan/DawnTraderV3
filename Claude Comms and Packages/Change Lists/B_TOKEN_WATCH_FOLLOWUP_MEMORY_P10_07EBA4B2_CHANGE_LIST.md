@@ -339,3 +339,11 @@ The contemporaneous 17:12 UTC owner read was missed. At the actual 17:34:51.7163
 The contemporaneous 18:12 UTC read was missed. At the actual 18:33:58.539997 UTC read, the journal showed the scheduled summary skipped at 18:12:00.386959 UTC under live follow-up PID 3729128. The prior 15:39:32.235819 UTC generation was 2h32m28.151013s old at the skip, past the two-hour limit. The unit result was exit-code with status 75. The same holder was live before and after the read with heartbeat 18:31:01.928165 UTC, unchanged generation and no seven-day artifact.
 
 **HOLD** P10 staging recovery and the seven-day read. The exact 88fc097f, c5f5b562 and 6f9fa1d3 rows remained due. OLD and PM disposition `1577030027457986642`. Next on safe natural lock release or the scheduled 19:12 UTC summary. The independent Birth Cap HOLD and projected 19:23:20 / 19:43:20 UTC actual-tick checks remain.
+
+## Nov 30 P10 19:12 UTC summary and retained catch-up
+
+The contemporaneous 19:12 UTC owner read was missed. The journal showed a skipped summary at 19:12:00.458565 UTC with exit 0 under follow-up PID 3835587. The previous sweep had published generation 19:06:30.486082 UTC, 5m29.972474s old per the summary journal. At the actual 19:31:25.573138 UTC read the same holder was live before and after, with heartbeat 19:31:19.771400 UTC. The seven-day artifact was absent.
+
+**HOLD** staging recovery and the seven-day read. OLD/PM interim disposition `1577045034182778883`. Return on natural safe lock release or after the 20:12 UTC summary. The exact follow-up failure warning `e8ba57f4` has its own recovery evidence requirement. Birth Cap remains independent.
+
+At 19:43:42.006342 UTC the same follow-up holder was live before and after the read, heartbeat 19:43:20.108936 UTC, generation unchanged and seven-day artifact absent. The independent P10 hold and 20:12 UTC or natural safe-release return were sent to OLD and PM in `1577047746484109525`.

@@ -304,3 +304,9 @@ Scheduled invocation `f980b674b0724ace838a82cb0748b88e` started at 05:30:00.1556
 The installed writer matched `8f97c294e:token-watch/ops/cold_offbox.py`, SHA-256 `7d65f4bb0ab0a18ddeddc3a5ebe8daf807148d3df4408b8bb389cb3be2cfd57e`. It appends a verified manifest row and removes the local file only after matching the downloaded size and hash. The remote manifest upload succeeded on its built-in retry after one HTTP 503.
 
 Resolved exact `83d36325-6af1-4486-916b-13b6f9629aaa` at 07:17:21.291 UTC. Latest row verified resolved by `codex-infra`. PM disposition `1576859762417471572`.
+
+## Nov 30 follow-up sweep warning (19:06 UTC)
+
+Exact active alert `e8ba57f4-473e-4562-8e30-148d8578eb98` covered the staging invocation of `token-watch-followup.service` under PID 3729128. The journal for that PID has four failed-observation records, all waiting for an HTTP response in `token_state` when `TimeoutError` was raised, from 17:06:01 to 17:23:53 UTC. The completion record at 19:06:45.272782 UTC reported 21,571 due, 18,907 observed, four errors, four requeued, zero abandoned and an empty stage-error list. It published ordinary summary generation 19:06:30.486082 UTC. The installed exit logic (file SHA-256 `c6940cf8d9532d13b9cc2736f35950859065aa6aaff2e6736229bd5c4b03f914`) returns 1 for observation or stage errors. Systemd recorded that exit at 19:06:45.377474 UTC. The adjacent liquidity budget warning is a separate condition.
+
+**ACTIVE, unacknowledged.** The natural successor began at 19:06:45.394090 UTC and acquired the lock as PID 3835587. The start and four recorded requeues establish continued processing, with the terminal retry and observation recovery still to verify. No alert or service change. OLD/PM interim receipt `1577045034182778883`. Recheck on natural completion, or with the 20:12 UTC P10 return.

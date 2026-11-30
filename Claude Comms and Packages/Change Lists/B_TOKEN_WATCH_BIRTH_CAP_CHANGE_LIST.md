@@ -418,3 +418,15 @@ At 17:43:36.725121 UTC the retained records showed an ON request at 17:43:20.439
 The first resumed birth was at 17:44:19.684745 UTC, the only birth in the first full minute after the vendor echo. The 17:44:20.659555 UTC controller tick still showed ON with 21,135 counted of the 29,600 daily allowance.
 
 **HOLD** staging recovery. This was the eighth consecutive observed detector pass. The earlier intermittent OFF failure remains unexplained, so exact `6196e6cd-07c2-4268-86cf-7c9d77d50e46` stays active and unacknowledged. OLD and PM disposition `1577017577119416382`. Next reads at the actual projected 19:23:20 UTC OFF and 19:43:20 UTC ON ticks, subject to cap or replan. P10 remains independently held.
+
+## Nov 30 Birth Cap 19:23 UTC OFF and retained interim read
+
+The contemporaneous 19:23 UTC owner read was missed. The controller requested OFF at 19:23:20.709451 UTC and the vendor echoed inactive at 19:23:20.956105 UTC. The natural journal recorded a successful switch with zero pages. At the actual 19:31:18.329889 UTC read, 17 births were within the initial 60 seconds and two more were before 120 seconds. There were zero in each of the six complete post-grace minutes against 6.65/minute, derived from 133 births in the prior five minutes. The same source reproduced the 01:23 breach in 18/18 complete post-grace minutes.
+
+**HOLD** staging recovery and keep exact `6196e6cd-07c2-4268-86cf-7c9d77d50e46` active and unacknowledged. OLD/PM interim disposition `1577045034182778883`. The actual ON echo and the complete OFF interval are separate from this interim read.
+
+## Nov 30 Birth Cap 19:43 UTC ON and complete OFF grade
+
+The 19:43:46.399433 UTC read confirmed the actual ON request at 19:43:20.457543 and vendor active echo at 19:43:21.388516 UTC. The 19:44:30.442687 UTC read found 19 arrivals in the full OFF interval, 17 in the first 60 seconds and two before 120 seconds. All 18 complete post-grace minutes had zero arrivals against 6.65/minute. The same retained source reproduced the 01:23 breach in 18/18 minutes. First resumed birth was 19:43:56.410077 UTC, and ten arrived in the first minute after echo. The controller stayed ON at 19:44:20.660889 UTC with 24,436 counted of 29,600.
+
+**HOLD** staging recovery after the ninth consecutive observed detector pass. The intermittent failure remains unexplained. Exact `6196e6cd-07c2-4268-86cf-7c9d77d50e46` stays active and unacknowledged. OLD/PM receipt `1577047746484109525`. Next OFF/ON actual ticks projected 21:23:20/21:43:20 UTC, subject to cap or replan. P10 remains independent.
