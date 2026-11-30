@@ -372,3 +372,11 @@ At the actual 10:07:54.477095 UTC read, the OFF request at 09:23:20.413273 echoe
 The ON request at 09:43:20.648822 echoed active at 09:43:21.356513. Five births arrived in the next 60 seconds. The 10:07:20.864067 controller tick continued to show ON, with 10,491 counted against the 29,600 allowance and truncation still marked Nov 29.
 
 Fourth consecutive observed OFF detector pass since the 01:23 breach. **HOLD** recovery while the intermittent cause remains unexplained. Exact 6196e6cd stays active and unacknowledged. OLD and PM disposition 1576902645375832095. Next checks projected at 11:23:20 UTC OFF and 11:43:20 UTC ON, subject to actual ticks and the daily cap. P10 remains separate.
+
+## Nov 30 11:23 UTC OFF and 11:43 UTC ON retained check
+
+At 11:44:37.477377 UTC, the retained switch records showed OFF requested at 11:23:20.441164 and echoed inactive at 11:23:20.696040. The preceding five complete minutes held 148 births, yielding a 7.4-per-minute threshold. All nine births from the OFF request through ON echo arrived within the first 60 seconds. Each of the 18 complete post-grace minutes held zero births. The same-source 01:23 breach control reached its threshold in all 18 complete minutes.
+
+ON was requested at 11:43:20.327755 and echoed active at 11:43:21.163289. Six births arrived in the first 60 seconds after the echo. The 11:44:20.469386 controller tick recorded ON, with 12,310 counted against the 29,600 allowance and truncation still marked Nov 29.
+
+Fifth consecutive observed detector pass since the 01:23 breach. **HOLD** staging recovery while the intermittent cause remains unexplained. Exact `6196e6cd-07c2-4268-86cf-7c9d77d50e46` remains active and unacknowledged. OLD and PM disposition `1576927009521533082`. The next checks project to 13:23:20 UTC OFF and 13:43:20 UTC ON, subject to actual ticks and the daily cap. Complete the protected ON read before the KD-135 comparison or rebook the comparison. P10 has its own disposition and return.

@@ -288,3 +288,9 @@ At the actual 10:12:25.002029 UTC read the successor PID was live before and aft
 The 10:48:36.098893 UTC natural-release check found the same live follow-up PID 3539752 before and after, with a 10:48:22.510206 heartbeat and the seven-day evidence file absent. The scheduled 11:12:00.195900 UTC summary skipped under that holder. It exited 0 and the published 09:36:04.683990 UTC generation was 1h35m55.511903s old at the skip. At 11:12:22.989049 UTC the same lock holder was live on both sides of the read, with a heartbeat at 11:09:23.691786 UTC, the same published generation and the seven-day file still absent.
 
 **HOLD** P10 staging recovery and the seven-day read. OLD and PM disposition `1576918875927351338`. Keep `88fc097f`, `c5f5b562` and `6f9fa1d3` under their own event rules. Return on natural safe release or after the confirmed 12:12 UTC summary. Preserve the separate 11:23:20 and 11:43:20 UTC projected Birth Cap reads and the KD-135 return points.
+
+## Nov 30 P10 11:42 UTC natural refresh and successor lock
+
+The follow-up published generation 11:42:35.861116 UTC and finished successfully at 11:42:49.731563. A successor started at 11:42:49.885411. At the actual 11:44:38.508544 read, successor PID 3605518 was live on both sides with heartbeat 11:42:49.884646 and the seven-day evidence file absent. The 11:12 summary disposition remains recorded above. Freshness recovered on the later natural follow-up.
+
+**HOLD** P10 staging recovery and the seven-day read. OLD and PM disposition `1576927009521533082`. No alert transition or service action. Return on natural safe release or after the confirmed 12:12 UTC summary; Birth Cap retains its separate disposition and projected 13:23:20 and 13:43:20 UTC checkpoints.
