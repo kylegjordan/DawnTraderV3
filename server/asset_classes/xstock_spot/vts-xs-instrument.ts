@@ -25,11 +25,12 @@ export interface XsLiveJudgement {
   ceilingMs: number | null;
   /** 8c follow-up 1 (Langston, Discord 1577343692203884759): the quantities the guard DECIDED on — its own measured age,
    *  its own `(ask-bid)/mid` width and the width ceiling it applied (`vts-xs-guard.ts`), never a re-derivation here.
-   *  Optional so a judgement without them (a test, `knobs_unavailable`) is simply not measured; the hourly line shows the
-   *  measured count beside each quantity, so a refusal that carried none is visible as a gap, not hidden. */
-  ageMs?: number | null;
-  spread?: number | null;
-  spreadCeiling?: number | null;
+   *  REQUIRED (Langston Step 4, 8c follow-up 1, judgement call 2): a lane that builds a judgement must say `null` out
+   *  loud where the guard did not reach a quantity, never compile into a silent gap. The hourly line still shows the
+   *  measured count beside each quantity, so a refusal that carried a null is visible as a gap against `live=[…]`. */
+  ageMs: number | null;
+  spread: number | null;
+  spreadCeiling: number | null;
 }
 /** The order of the per-reason vector on the pass and roll-up lines (`live=[…]`). */
 export const XS_LIVE_REASONS: readonly XsLiveReason[] = ['ok', 'no_row', 'age_unknown', 'too_old', 'side_unusable', 'too_wide', 'knobs_unavailable'];
