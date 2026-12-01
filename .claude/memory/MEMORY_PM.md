@@ -11,8 +11,8 @@
 - Archived 2026-11-24 · db-helper-retire-step4-superseded → `1-system-manual/pm/archive/memory/2026-11.md`
 - Archived 2026-11-24 · old-green-ci-record-cleared-1124 → `1-system-manual/pm/archive/memory/2026-11.md`
 - **Prior handover:** `1-system-manual/pm/handovers/2026-11-23_claude-to-codex.md` (`14814384e`). KD-118 audit aids remain PM-owned. Preserve reconciled KD-114–117 receipts and carry unresolved questions in the new sheet.
-- **USAGE STOP RECORD 2026-11-22T23:41Z at 85% (KD-106; reset 11-26 23:00Z).** Claude scheduled tasks and Langston remain paused/off; deleted PM guard cron must be recreated on Claude resume. All four builders stopped at clean boundaries with no deploy in flight. Current Codex crew resumed under S7; restore Claude machinery only on the Claude return.
-- **USAGE RULE KD-106 (Kyle 11-20 ~10:15Z, replaces KD-99/98%):** at 85% weekly run pm-usage-stop (sessions finish, clean stop), all stopped by 90% (88-89% ok); rest reserved for PM+Kyle and his other projects. Guard cron b1514f3e (hourly :17, 85%; session-only, expires 7 days).
+- **CLAUDE RESUMED DEC 1 09:0xZ (S8, usage stop cleared).** Re-enabled: wake-watcher-heartbeat, daily-claude-currency-check, freshness-log-review, transcript-bloat-check; guard cron 2baea955 (hourly :17; usage 85%, alert-followup --record, full crew check). Langston on. OBJ-2: all four builders read 250,000. Pickups on Discord 09:14-09:16Z: NEW, OLD, ANALYST match the sheet; INFRA acked S8, pickup line pending. INFRA memory 51 KB, over the 24.6 KB cap: told to prune.
+- **USAGE RULE KD-106 (Kyle 11-20 ~10:15Z, replaces KD-99/98%):** at 85% weekly run pm-usage-stop (sessions finish, clean stop), all stopped by 90% (88-89% ok); rest reserved for PM+Kyle and his other projects. Guard cron 2baea955 (session-only, expires 7 days).
 - Archived 2026-11-19 · resumed-1119 → `1-system-manual/pm/archive/memory/2026-11.md`
 - Archived 2026-11-20 · laptop-off-1120 → `1-system-manual/pm/archive/memory/2026-11.md`
 - Archived 2026-11-16 · kd85-88-decided → `1-system-manual/pm/archive/memory/2026-11.md`
