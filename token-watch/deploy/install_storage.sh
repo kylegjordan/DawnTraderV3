@@ -98,7 +98,11 @@ hist_check() {
   # C-1 and C-2 (Langston, P10 review of 0aadbc9ba, 2026-12-01). The live record must be exactly one line ending in a
   # newline, or the seed below writes two records on one line and every later install refuses. The whole history is
   # checked, not its tail: every line is one record with a full sha, and each line's previous_sha is the sha on the
-  # line before it, so a removed, reordered or edited line refuses even when the last line still matches. A missing
+  # line before it, so a removed, reordered or edited interior line refuses even when the last line still matches.
+  # C-3 (Langston, Step 4 at 1d9740cac): the chain alone does not anchor its head, so a history cut from the FRONT
+  # would pass. Line 1 can only be the seed, and the seed is the record from before this history, which never carries
+  # "history_kept":true; a first line that carries it means the oldest records were removed. There is no trim verb:
+  # cutting the history is refused until one is written. The tail check below anchors the other end. A missing
   # history file is a seed only when the live record predates it; a record carrying "history_kept":true says its
   # install wrote the file, so its absence means it was removed on the box. Python prints the reason on stderr.
   python3 - "$DEST/INSTALLED" "$HIST" <<'PY' || fail "the install history check refused (reason above): nothing was installed"
@@ -131,6 +135,9 @@ lines = data[:-1].split(NL)
 prev = None
 for n, line in enumerate(lines, 1):
     obj = parse(line, "%s line %d" % (hist_path, n))
+    if n == 1 and obj.get("history_kept") is True:
+        sys.exit("%s line 1 carries history_kept, so it is not the seed: the oldest records were removed or reordered"
+                 % hist_path)
     if prev is not None and obj.get("previous_sha") != prev:
         sys.exit("%s line %d names previous_sha %s but line %d is sha %s: a record is missing, reordered or edited"
                  % (hist_path, n, obj.get("previous_sha"), n - 1, prev))

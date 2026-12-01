@@ -149,8 +149,17 @@ check("H5 C-2: a missing middle record refuses although the last line still matc
 r = state(C, A + B.replace("b" * 40, "e" * 40, 1) + C)
 check("H5 C-2: an edited middle sha refuses although the last line still matches",
       r.returncode != 0 and "line 3 names previous_sha" in r.stderr, (r.returncode, r.stderr))
-r = state(C, B + A + C)
+r = state(B, A + C + B)
 check("H5 C-2: reordered records refuse", r.returncode != 0 and "a record is missing, reordered or edited" in r.stderr,
+      (r.returncode, r.stderr))
+r = state(C, C)
+check("H5 C-3: a history cut down to the live record alone refuses (front truncation)",
+      r.returncode != 0 and "line 1 carries history_kept" in r.stderr, (r.returncode, r.stderr))
+r = state(C, B + C)
+check("H5 C-3: a history with its seed removed refuses (front truncation)",
+      r.returncode != 0 and "line 1 carries history_kept" in r.stderr, (r.returncode, r.stderr))
+r = state(C, B + A + C)
+check("H5 C-3: a marker record moved ahead of the seed refuses", r.returncode != 0 and "line 1 carries history_kept" in r.stderr,
       (r.returncode, r.stderr))
 r = state(C, A + "not json" + NL + C)
 check("H5 a history line that is not one JSON record refuses", r.returncode != 0 and "is not one JSON record" in r.stderr,
