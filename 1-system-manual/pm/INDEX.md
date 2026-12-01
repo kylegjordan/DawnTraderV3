@@ -13,5 +13,6 @@
 | `reviews/` | PM reviews, briefs and plan sweeps |
 | `slot-checks/` | Enforced pre-slotting evidence records |
 | `archive/memory/2026-11.md` | PM notebook items archived during November 2026 |
+| `archive/memory/2026-12.md` | PM notebook items archived during December 2026 |
 
 Search this index and the named record before asking Kyle about an older matter. Add one row whenever a new monthly archive or record class is created.
