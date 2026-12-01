@@ -381,3 +381,9 @@ The owner recovered the result at 00:39:12.998036 UTC. The summary started at 00
 **HOLD** staging recovery and the seven-day read. The live queue listed reminder 88fc097f and follow-up warning e8ba57f4. Both stay active and unacknowledged. The retry details are in the Storage Change List. OLD/PM receipt `1577122011375870005`. Next verified natural terminal or safe release, otherwise 01:12 UTC. The Birth Cap, 02:05 UTC Disk Headroom and conditional 05:23:04 UTC Guard checks remain separate.
 
 At 00:55:59.861710 UTC the same follow-up holder was live before and after the read, heartbeat 00:54:18.508550 UTC. The published generation was unchanged and the seven-day evidence file remained absent. **HOLD**, OLD/PM `1577126754018005135`. Next verified terminal or safe release, otherwise 01:12 UTC.
+
+## Dec 1 P10 01:12 UTC summary check and retained catch-up
+
+At 01:25:20.100580 UTC the owner recovered the 01:12 summary from the journal. It started at 01:12:00.150403 UTC, skipped at 01:12:00.221325 UTC behind follow-up PID 3835587 and exited 75 at 01:12:00.231855 UTC. The Nov 30 19:06:30.486082 UTC generation was 6h05m29.735226s old at the skip. The same holder was live before and after the read with heartbeat 01:24:27.421303 UTC. The generation was unchanged and the seven-day evidence file was absent.
+
+**HOLD** P10 recovery and the seven-day read. The live queue listed 88fc097f and e8ba57f4. Both stay active and unacknowledged. OLD/PM receipt `1577133617857953923`. Return on verified natural terminal or safe lock release, otherwise at 02:12 UTC. The 02:05 UTC Disk Headroom check, projected 02:38:20 and 02:57:20 UTC Birth Cap actual-tick reads and conditional 05:23:04 UTC Guard check remain separate.
