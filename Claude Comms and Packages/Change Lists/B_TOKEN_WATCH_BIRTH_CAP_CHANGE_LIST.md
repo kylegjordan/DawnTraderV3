@@ -468,3 +468,11 @@ The natural OFF request was 02:38:20.497713 UTC and the vendor echoed inactive a
 The natural ON request was 02:57:20.808580 UTC with an active echo at 02:57:21.748796 UTC. At 02:57:29.798056 UTC the ON transition was verified. The 02:58:32.406464 UTC follow-through counted ten OFF-window births, all in grace, and zero births in all 17 complete post-grace minutes. The threshold was 8.25/min against 165 births across the five preceding minute buckets. The first minute after ON echo recorded eight births, beginning at 02:57:52.744009 UTC. The prior Nov 30 01:23 same-reader 18/18 breach remains the positive failure control.
 
 **HOLD** staging recovery with the earlier breach and its intermittent cause unverified. Keep exact 6196e6cd-07c2-4268-86cf-7c9d77d50e46 active and unacknowledged. Final OLD/PM receipt 1577156981658222664. The next projected OFF and ON are 04:38:20 and 04:57:20 UTC, subject to daily cap, replan and actual switch. P10 remains independent, at natural safe release or 03:12 UTC.
+
+## Dec 1 04:38 UTC OFF and 04:57 UTC ON check
+
+The natural OFF request was 04:38:20.414829 UTC and the vendor echoed inactive at 04:38:20.674374 UTC. The retained interim read at 04:51:06.219008 UTC found 13 births, all in the first 60 seconds. Ten complete post-grace detector minutes had zero births against 4.4 births per minute, derived from 88 births in the five complete baseline minutes. OLD/PM receipt `1577185282766409807`.
+
+The natural ON request was 04:57:20.644044 UTC and the vendor echoed active at 04:57:21.432080 UTC. Verified ON at 04:57:40.927287 UTC. The completed 04:58:32.641644 UTC read verified the same 13 OFF births in grace and zero births in all 17 complete post-grace minutes. Five births arrived in the first complete minute after the vendor's active echo, with the first at 04:57:57.972313 UTC. The prior Nov 30 01:23 same-reader 18/18 breach remains the positive failure control.
+
+**HOLD** staging recovery with the earlier intermittent OFF failure unresolved. Exact `6196e6cd-07c2-4268-86cf-7c9d77d50e46` remains active and unacknowledged. Final OLD/PM receipt `1577187162753990879`. The current 7,200-second plan projects OFF and ON at 06:38:20 and 06:57:20 UTC, subject to the daily cap, replan and actual switch. P10 remains independent at safe natural release or the 05:12 UTC summary. Keep conditional Guard 05:23:04 UTC.
