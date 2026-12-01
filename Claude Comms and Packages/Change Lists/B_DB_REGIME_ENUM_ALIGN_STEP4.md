@@ -152,3 +152,127 @@ The min-ROI table now shows the canonical names. I read `module_constants` (`roi
 ## 8. TESTS
 
 Unit: 9/9 pass locally (the two new files). CI to confirm 4/4 at this ref. tsc at 314 = baseline.
+
+## 9. STEP 9 ITERATION — THE REAL-WRITER PROOF EXPOSED THE SEVEN-COLUMN MIGRATION GAP
+
+The first deployed P11 run at `e3a96a8126f0280a9568bb1823b9210783f0afe0` reached both writer arms and
+normalized `HIGH_VOL_IMPULSE` to `IMPULSE_EXPANSION`, then PostgreSQL refused both inserts because
+`telemetry_history.source` did not exist. Live census: the table had 18 columns while `shared/schema.ts`
+declared 25; the exact missing population was `source`, `global_regime`, `pair_friction`,
+`global_friction`, `pair_directional_bias`, `global_directional_bias`, and `decay_penalty`.
+
+Provenance settles this as a pre-existing migration gap, not a #1263 enum failure. Commit `5bfa63bd18`
+added all seven writer fields on 2026-03-05 without a migration. The persistent-intelligence migration
+still creates 15 columns; the 2026-04-22 baseline adds `pool`, `position_size`, and `size_multiplier` but
+still omits the seven; repo-wide migration census finds no later addition. The canonical five enum values
+are present on staging and the table remains empty.
+
+Step-9 correction:
+
+1. `2026-11-24-b-db-regime-enum-align-telemetry-columns.sql` adds the complete seven-column population,
+   then refuses unless names, types, widths/precision, nullability, and the `source='unknown'` default are
+   exact. Adding only the first failing `source` column is deliberately rejected as a partial fix.
+2. The rollback is forward-only/ledger-only. Dropping the columns would recreate the writer failure on
+   `e3a96a812` and every pre-#1263 app ref since March; all additions are nullable and backward-compatible.
+3. P11 now preflights all seven live column shapes, types `id` as the UUID string it is, and grades
+   `source='vts'` on both real-writer rows in addition to symbol, canonical regime, paper mode and count.
+4. Fresh-reader result: CLEAN on cause and seven-column repair; HIT on any DROP rollback and on using the
+   two inserted rows alone as proof of the six optional columns. The schema preflight is the independent
+   evidence for that complete population.
+
+## 10. STEP 9 COMPLETION — EXACT CUTOFF MIGRATION + P11 PASS (2026-11-24)
+
+Coltrane PROCEED at 2026-11-24T01:15:46Z covered the fidelity ref
+`f2203f8e10b8619498e3fe24d2ab6e4d643dae87` and exact deployment cutoff
+`88c8840c22a34eb02dc09280f2e4404cd704af91`. The execution riders were followed exactly:
+
+1. The fidelity repair was rebased as `8b371ce013eba35ffad3832800c712221044ea11` onto shared
+   `57403d7d513e48584c1a87572b0c8863609f6290`. The forward migration, ledger-only rollback,
+   P11 proof and unit-test blobs remained byte-identical to the reviewed ref. Exact CI run
+   `45306811127` passed TypeScript Check, Test Suite, Build and Docker Build.
+2. Immediately before the write, staging HEAD and `dist/BUILD_SHA` were both exact live anchor
+   `e3a96a8126f0280a9568bb1823b9210783f0afe0`, the worktree was clean, and the migration census
+   returned exactly 1/1 pending file:
+   `2026-11-24-b-db-regime-enum-align-telemetry-columns.sql`. Positive control: `_migrations`
+   contained 226 applied rows and the original #1263 enum migration matched 1 row.
+3. The standard runner was executed only from exact cutoff `88c8840c22a34eb02dc09280f2e4404cd704af91`.
+   It applied the one migration and wrote one ledger row. Readback found all seven target columns.
+   The checkout was then restored to exact `e3a96a8126f0280a9568bb1823b9210783f0afe0` before P11.
+4. While HEAD and `dist/BUILD_SHA` remained exact e3, the worktree-only P11 overlay was exact reviewed
+   blob `c8de6c62dd8f2d3f0c69c149c15f91bbe8225ee0`. It was the sole modified path and was restored after
+   the run; final worktree status was clean.
+5. P11 result: `SCHEMA 7/7`; pre-count 0 and post-count 2; two distinct rows:
+   `68b6a1ae-bc29-4c03-971d-12b95a70e715` / `B1263-PROOF-CANON` and
+   `ee9f8298-31e6-4c6e-bb3e-8739ddf9e0ad` / `B1263-PROOF-GHOST`. Both read back
+   `regime=IMPULSE_EXPANSION`, `mode=paper`, `source=vts`. The ghost arm emitted the expected
+   `HIGH_VOL_IMPULSE` to `IMPULSE_EXPANSION` normalization warning. Verdict: PASS.
+6. No application restart occurred. Before migration, after migration and after P11 the process remained
+   `pid=2822823`, `restart_time=715`, `pm_uptime=1795478578039`, `status=online`; HEAD and build identity
+   remained e3. An independent `dt-sql` read confirmed the ledger row, exact seven-column shapes and the
+   two proof rows after the worktree was clean.
+
+The schema gap that made the first P11 fail is closed. The next workflow action is Step 8 independent
+verification of this exact pushed evidence; no Step 10 or completion claim is made here.
+
+**REVIEWER: CLEAN — fresh read after P11.** Exact e3 HEAD/build and zero-byte worktree status; unchanged
+process identity; 1 target ledger row among 227 applied rows; 7/7 exact column shapes; 2 total and 2 distinct
+proof rows, both canonical/paper/`source=vts`; rebased proof blob exactly `c8de6c62dd8f2d3f0c69c149c15f91bbe8225ee0`.
+
+## 11. STEP 8 COMPLETION — INDEPENDENT STAGING VERIFICATION (2026-11-24)
+
+Coltrane independently re-derived the deployed outcome and ruled PROCEED at
+2026-11-24T02:15:36Z against evidence ref `8a914667f41e1473cc1a434df3217335ceeffaf8`.
+The verification did not rely on the Step 9 report:
+
+1. Staging HEAD and `dist/BUILD_SHA` were both exact `e3a96a8126f0280a9568bb1823b9210783f0afe0`,
+   normal porcelain returned zero entries, and same-repository `--ignored` returned 1,224 entries as the
+   positive control.
+2. The application process remained online with the same identity: `pid=2822823`, `restart_time=715`,
+   `pm_uptime=1795478578039`.
+3. Direct `psql` returned the complete 7/7 telemetry-column population with the exact required widths,
+   precision/scale, nullability and `source='unknown'` default.
+4. `_migrations` contained exactly one target row among 227 applied rows for
+   `2026-11-24-b-db-regime-enum-align-telemetry-columns.sql`.
+5. `telemetry_history` contained exactly two rows and two distinct proof symbols. Both were
+   `IMPULSE_EXPANSION`, `paper`, `source=vts`.
+6. The proof source read from the exact evidence ref hashed to the reviewed blob
+   `c8de6c62dd8f2d3f0c69c149c15f91bbe8225ee0`.
+7. Challenge leg: Coltrane rejected `information_schema` alone as proof of physical shape and separately
+   derived all 7/7 exact columns through `pg_catalog`, `pg_attribute` and `format_type`, including typmods,
+   nullable state and the sole `source='unknown'` default.
+8. No UI leg applies: this is a database-schema and background-writer contract with no panel or route.
+
+Evidence-ref CI run `45309277720` passed TypeScript Check, Test Suite, Build and Docker Build. Delivery
+card #1263 remains in Verification with Review=Approved and Blocked on=Nothing. Step 8 is complete; the
+next workflow action is Step 10 governance.
+
+## 12. STEP 10 GOVERNANCE RECORD (2026-11-24)
+
+The architecture record now matches the deployed result rather than the original enum-only plan. The System
+Manual and System Impact Map record the 25-column telemetry table, the complete seven-field repair, the retained
+legacy labels and the two P11 proof rows. BATCH_CATALOG, PHASE_HISTORY, SPRINT_TO_LIVE_PLAN, RUNNING_ISSUES,
+CHANGES_AND_FIXES, DELETED_COMPONENTS_LOG, shared memory, Analyst memory and the Analyst task list carry the
+Step 10 state and Step 11 hand-off. MULTI_ASSET_VTS_EXPANSION_PLAN records that no 15-minute-bar item or
+calibration epoch changed. The remaining non-regime enum residue stays at `#1263`'s after-live home.
+
+The generated close-out matrix was run from the parent of Step 1 through the Step 8 boundary. It correctly
+identified the completion report as the next-step artifact and cannot judge content, local memory or whether
+another batch touched a document in the full range. Every row was therefore decided against the actual batch
+diff, not from the matrix verdict alone. The Delivery Board reads Governance, Review=Approved and Blocked on=Nothing.
+Langston's memory replaced a closed-batch mechanics line with the durable #1263 result through
+`langston-memory-write`; its loaded set decreased from 139,298 to 139,272 bytes against the 143,856-byte ceiling,
+with reviewer-ledger and retraction counts unchanged.
+
+## 13. STEP 11 KD-119 — NO-DELETE HOLD + PROVENANCE REVIEW (2026-11-24)
+
+Kyle's KD-119 supersedes the earlier delete-all placement proposal. All twelve dormant rows are under a
+no-delete hold; Kyle has approved neither deletion nor a pre-live rebuild. The required original-directive,
+commit, runtime, data-continuity, future-ML and plan census is in
+`B_DB_REGIME_ENUM_ALIGN_KD119_PROVENANCE.md`. Coltrane returned CHANGES NEEDED on the first pack at
+2026-11-24T14:15:55Z: the invoked module-level helper has no live payload contract and belongs in later
+cleanup, while restart continuity must first prove bounded replay from existing durable VTS/outcome rows
+before any new store is proposed. The corrected pack maps all twelve rows plus the adjacent DSE/cascade/cost
+limbs to repair-the-duty/delete-the-old-body or delete-after-hold outcomes. Coltrane ruled PROCEED at
+2026-11-24T14:43:27Z on exact ref `0ee3b49f1e6c1049497b02d0f6a8950e561ff94d`: rows 1, 3–8 and 10–12
+DELETE after hold/placement; row 2 REPAIR replay duty then DELETE old body; row 9 REPAIR typed cost capture
+then DELETE old limb. At the November 24 completion gate, the related sprint rows and enum-residue cleanup supplied no authorized homes. Kyle subsequently placed the bounded replay proof under KD-121 immediately after full 8c OFF-removal and before the remaining KD-19 entry increment. On December 1 Kyle placed the other two (KD-142): `B-COST-ENV-CAPTURE` as CC-C list row 2 after the replay, and `B-JANUARY-LIMB-CLEANUP` on the after-live list behind the row-78 census. Step 11 then rebuilt the touched documents on the actual shared parent and awaits completion confirmation. KD-121 authorizes the proof only. Separate approval governs any cleanup, reconnect, deploy, restart or mode change.

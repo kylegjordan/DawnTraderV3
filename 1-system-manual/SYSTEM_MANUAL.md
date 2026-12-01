@@ -3855,7 +3855,7 @@ Every validation result is logged via `provenanceLogger.logLineage()` with full 
 **File**: `server/core/risk/dynamic-sizing-engine.ts` (Directive 11.3)
 **Export**: `computeDynamicSize(input)`, plus diagnostics getters
 
-> **Status (B-DB-REGIME-ENUM-ALIGN, #1263, read 2026-11-22):** `computeDynamicSize` has **zero production callers** — `routes/dse.ts` imports only the diagnostics getters, and `core/risk/index.ts` re-exports into a barrel nothing imports. The formula below describes code that does not size any trade today. It is also the only route to `loadAdaptiveWeights` (§11 Adaptive Learning Repository). #1263 changed it for types only; whether to delete or reconnect it is a proposal on Kyle's list, not decided here.
+> **Status (B-DB-REGIME-ENUM-ALIGN, #1263, KD-119 review 2026-11-24):** `computeDynamicSize` has **zero production callers** — `routes/dse.ts` imports only diagnostics getters, and `core/risk/index.ts` re-exports into a barrel nothing imports. The formula below describes a January prototype that does not size any trade today and is not the future M3 sizing system. Coltrane approved DELETE after hold/placement for the DSE engine, barrel, diagnostics routes/tests, multiplier and adaptive-weight feeder; nothing was deleted or reconnected in this batch.
 
 ### Core Formula
 
@@ -6848,7 +6848,7 @@ Backs the 48h verify-gate alert `1f34cf84-a37c-425c-a1c4-54924b053061` (triggers
 
 **File**: `server/services/adaptive-learning-repository.ts` (~170+ lines)
 **Directive**: 11.1B
-**Status**: Active as code; **no production caller writes or reads it** (B-DB-REGIME-ENUM-ALIGN, #1263, read 2026-11-22). `persistAdaptiveLearning`, `saveAdaptiveWeightsBatch` and `getAdaptiveLearningStats` have no callers; `loadAdaptiveWeights` is reached only through `computeDynamicSize`, which has none (§8 DSE). The `adaptive_learning` table therefore receives no rows. #1263 changed its regime type only; delete-or-reconnect is a proposal on Kyle's list.
+**Status**: Present as dormant code; **no production caller writes or reads it** (B-DB-REGIME-ENUM-ALIGN, #1263, KD-119 review 2026-11-24). `persistAdaptiveLearning`, `saveAdaptiveWeightsBatch` and `getAdaptiveLearningStats` have no callers; `loadAdaptiveWeights` is reached only through dormant `computeDynamicSize` (§8 DSE). The `adaptive_learning` table has zero rows. Coltrane approved DELETE after hold/placement for this old limb; the future Feature Store/model system is separate. Nothing was deleted or reconnected in this batch.
 
 ### Purpose
 
@@ -11187,7 +11187,7 @@ These tables serve the canonical paper/live trading flow:
 | `rtb_signals` | Ready-to-Buy signal queue | 33 columns, 7 indexes (staging, measured 2026-10-17 after `B-RTB-QUEUED-STATUS-SWEEP` dropped three; it read "Ready-to-Brief … ~25 columns, 5 indexes") | Y |
 | `execution_attempt_audit` | Execution decision log | 14 columns, 5 indexes, executionDecision/blockReason enums | Y |
 | `system_context` | Engine state / LATTI | ~25 columns, 3 indexes, extensive defaults | Y |
-| `telemetry_history` | Signal telemetry persistence | 14 columns, 4 indexes, marketRegime enum. Written only when `shouldPersist()` holds (live mode, or `FORCE_PERSIST`), so empty in paper mode — read 2026-11-22: empty on staging | Y |
+| `telemetry_history` | Signal telemetry persistence | 25 columns, 5 indexes, `market_regime` enum. `B-DB-REGIME-ENUM-ALIGN` added the five canonical enum values, then repaired the seven writer-declared columns that both table-creation migrations omitted (`source`, global/pair regime context, global/pair friction, global/pair directional bias, decay penalty). The ordinary app writes only when `shouldPersist()` holds (live mode, or `FORCE_PERSIST`); the 2026-11-24 one-shot P11 proof used its own forced process and left exactly two paper/VTS proof rows, both stored as `IMPULSE_EXPANSION`. | Y |
 | `adaptive_learning` | Adaptive weight persistence | weights/metadata (jsonb), marketRegime enum. No production writer or reader (the 11.1A path is dead — §11 Adaptive Learning Repository) | Y |
 | `daily_performance_summary` | Performance tracking | 3 indexes | Y |
 | `screener_results` | Screener output | uniqueIndex(mode, scannedAt) | Y |

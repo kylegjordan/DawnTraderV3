@@ -4542,13 +4542,21 @@ Deploys `b8ab812de` (chunk A) + `2c986c231` (chunk B); CI green; Step-8 CONFIRME
 
 **Verified:** deploy `0f4835b5a` 2026-11-05; 417/417 window trades recorded, 3,177/3,182 after; confidence untouched on 417/417; crypto control unchanged; Langston Step 8 PROCEED 2026-11-22 (Discord `1574059564003754106`). **Not covered:** the nightly replay mislabels records whose trades are still open and never re-checks them (`#1265`); correlation skips have no counter (`#1266`) — both with Kyle.
 
-## FIX-2026-11-24-A — `B-XSTOCK-BAR-AVAILABILITY` (`#707`, CC-C / ANALYST Codex): xStock decisions and replay treated the vendor label as local availability
+## FIX-2026-11-24-C — `B-XSTOCK-BAR-AVAILABILITY` (`#707`, CC-C / ANALYST Codex): xStock decisions and replay treated the vendor label as local availability
 
 **Symptom:** Kraken's xStock OHLC `interval_begin` reached DawnTrader roughly 15–16 minutes later, while aggregation, scanner/regime consumers, replay/calibration and the archive-health display used the label without a common reader-visible availability contract. A final retained row could therefore be treated as though its exact values were usable at an earlier decision.
 
 **Fix:** preserve the vendor label, local receipt and reader-visible revision availability as separate facts; carry exact revision evidence through 15/60-minute aggregates, snapshots and caches; apply one decision-time eligibility rule to scanner, regime refresh and post-cutover exact replay; record the evidence window in provenance; mark legacy/overwritten history unknown; separate the dashboard's clock measures. A durable unattended verdict plus a sweep hold protects the registered grade.
 
 **Verified so far:** exact implementation/reliability refs passed review and CI; the four heavy capacity legs completed over 8.3 days in 471,843/1,200,000 ms; R2prime is live in aggregate `e3a96a8126f0`. **Still open:** R2prime starts 2026-11-30T01:00Z and is first due 2026-12-10T00:15Z; PASS/FAIL and the resulting action remain Observation work.
+
+## FIX-2026-11-24-D — `B-DB-REGIME-ENUM-ALIGN` (`#1263`, CC-C / ANALYST Codex): canonical regime telemetry could not be stored
+
+**Symptom:** the code wrote the five canonical regimes, but the database enum still held only six older labels; both table-creation migrations also omitted seven fields the telemetry writer supplied. A live-mode write would therefore be refused, and the first real-writer proof exposed the missing-field half after the enum half was repaired.
+
+**Fix:** add the five canonical enum labels; remove `HIGH_VOL_IMPULSE` from the stored declaration and keep it only as a ghost normalized to `IMPULSE_EXPANSION`; derive the database regime type from the schema enum; normalize and warn before persistence; add and shape-check the complete seven-field population with a forward-only ledger rollback. Runtime code landed in aggregate `e3a96a812`; the seven-field repair is migration `8b371ce01`.
+
+**Verified:** implementation CI `45306811127` and evidence CI `45309277720` passed all four jobs. P11 returned schema 7/7 and exactly two distinct paper/VTS proof rows, both `IMPULSE_EXPANSION`; Coltrane independently reproduced the database, process, row and proof-blob evidence and re-derived all seven physical column shapes through `pg_catalog`. **Not covered:** the remaining non-regime enum residue under `#1263` stays on the after-live cleanup list.
 
 ## FIX-2026-12-01-A — `B-DISK-HEADROOM` (sprint row 6, Infra Claude): the one-minute price bars were kept hot for 365 days
 
