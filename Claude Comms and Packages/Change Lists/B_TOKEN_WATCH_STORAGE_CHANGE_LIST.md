@@ -328,3 +328,9 @@ At actual 22:37:20.272116 UTC natural successor `be58f1d7a8004bb6892253653d5a0cc
 At the actual 23:41:10.232275 UTC catch-up, successor `be58f1d7a8004bb6892253653d5a0cc1` (PID 3835587) remained active without an exit time. That invocation had 39 timeout journal records from 19:15:35.289642 to 23:35:49.803511 UTC. These are elapsed journal records, with outcome, terminal counters and the original failed checkpoints' recovery still unverified. Keep exact `e8ba57f4-473e-4562-8e30-148d8578eb98` active and unacknowledged. OLD/PM `1577107696069640224`. Next verified terminal or safe release, otherwise Dec 1 00:12 UTC.
 
 At the Dec 1 00:00:33.232454 UTC follow-through, the same retry still held the lock with no terminal service timestamp. Its exact invocation had 40 timeout log records through Nov 30 23:46:05.740751 UTC. The live queue still listed e8ba57f4. OLD/PM `1577112457091096597`. Disposition and next return unchanged.
+
+### Dec 1 00:12 UTC checkpoint follow-through
+
+At the actual 00:39:12.998036 UTC read, successor `be58f1d7a8004bb6892253653d5a0cc1` (PID 3835587) still held the live lock with heartbeat 00:36:12.428371 UTC and no terminal service timestamp. The exact invocation logged 51 timeout records from Nov 30 19:15:35.289642 UTC through Dec 1 00:38:11.534911 UTC, including promotion lookup retry attempts. Terminal counters and recovery of the four original failed checkpoints remain unverified. Keep exact `e8ba57f4-473e-4562-8e30-148d8578eb98` active and unacknowledged. OLD/PM `1577122011375870005`. Return on verified terminal or safe release, otherwise 01:12 UTC.
+
+At 00:55:59.861710 UTC the same invocation remained live without a terminal timestamp, with 53 timeout records through 00:43:10.435409 UTC. These include promotion lookup attempts. The live queue still listed e8ba57f4. OLD/PM `1577126754018005135`. Disposition and next return unchanged.

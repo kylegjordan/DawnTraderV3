@@ -452,3 +452,11 @@ In the retained births from the actual 22:33 OFF request through the 23:43 read,
 The controller requested ON at 00:00:20.766915 UTC and the vendor echoed active at 00:00:21.549302 UTC. The actual 00:00:33.245639 UTC read confirmed the transition. The retained Dec 1 file was still missing at that first read, 11.696337 seconds after the echo. At 00:01:29.852470 UTC the file showed nine arrivals in the full first minute after echo, with the first at 00:00:50.294461 UTC. The service remained ON at the 00:01:20.389869 UTC tick.
 
 The completed Nov 30 daily-capped OFF interval had 33 arrivals, all in the first 60 seconds. There were zero in 85 complete post-grace minutes through UTC midnight at 8.95/minute. The earlier failed cyclic switch and the intermittent cause remain unresolved. **HOLD** staging recovery with exact `6196e6cd-07c2-4268-86cf-7c9d77d50e46` active and unacknowledged. OLD/PM receipt `1577112457091096597`. The resumed plan projects the next OFF/ON around 00:38:20/00:57:20 UTC, subject to cap, replan and actual tick. P10 remains independent.
+
+## Dec 1 00:38 UTC OFF and 00:57 UTC ON check
+
+The controller requested OFF at 00:38:20.636790 UTC and the vendor echoed inactive at 00:38:20.888008 UTC. The actual 00:39:13.113213 UTC read confirmed the transition. At 00:44:22.676911 UTC the retained file showed 50 births since OFF, 49 within the first 60 seconds and one in the partial minute. All four complete post-grace minutes then had zero births.
+
+The controller requested ON at 00:57:20.466322 UTC and the vendor echoed active at 00:57:21.251206 UTC. The actual 00:57:29.944175 UTC read confirmed ON. The completed 00:58:27.865676 UTC read had zero arrivals in all 17 complete post-grace minutes, against 7.5/minute from 150 births over the prior five minutes. The first minute after ON echo recorded 17 births, first at 00:57:52.125700 UTC. The Nov 30 01:23 same-reader 18/18 breach remains the positive control documented above.
+
+**HOLD** staging recovery. This interval passed, and the earlier failure condition remains unresolved. Exact `6196e6cd-07c2-4268-86cf-7c9d77d50e46` stays active and unacknowledged. OLD/PM receipt `1577126754018005135`. The current plan projects OFF around 02:38:20 UTC and ON around 02:57:20 UTC, subject to cap, replan and actual tick. P10 remains independent.
