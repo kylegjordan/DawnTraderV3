@@ -11,7 +11,7 @@
 - Archived 2026-11-24 · db-helper-retire-step4-superseded → `1-system-manual/pm/archive/memory/2026-11.md`
 - Archived 2026-11-24 · old-green-ci-record-cleared-1124 → `1-system-manual/pm/archive/memory/2026-11.md`
 - **Prior handover:** `1-system-manual/pm/handovers/2026-11-23_claude-to-codex.md` (`14814384e`). KD-118 audit aids remain PM-owned. Preserve reconciled KD-114–117 receipts and carry unresolved questions in the new sheet.
-- **CLAUDE RESUMED DEC 1 09:0xZ (S8, usage stop cleared).** Re-enabled: wake-watcher-heartbeat, daily-claude-currency-check, freshness-log-review, transcript-bloat-check; guard cron 2baea955 (hourly :17; usage 85%, alert-followup --record, full crew check). Langston on. OBJ-2: all four builders read 250,000. All four picked up and match the sheet; INFRA pruned memory. 10:22Z: two items for Kyle after slot check: Birth Cap guard (cf59d886f §9i, Langston gate 1577265209607856240, owner INFRA) and #1263 placements (824a254f2, owner ANALYST).
+- **CLAUDE RESUMED DEC 1 09:0xZ (S8, usage stop cleared).** Re-enabled: wake-watcher-heartbeat, daily-claude-currency-check, freshness-log-review, transcript-bloat-check; guard cron 2baea955 (hourly :17; usage 85%, alert-followup --record, full crew check). Langston on. OBJ-2: all four builders read 250,000. All four picked up and match the sheet; INFRA pruned memory. KD-141 (Birth Cap guard = INFRA pre-sprint 19b) + KD-142 (#1263: cost capture CC-C list 2 after the KD-121 replay; January limb after-live) decided 12-01 at 8b59301e9, both ACKED (ANALYST 11:25Z, INFRA 11:26Z). My KD-142 row broke CI (plan-table LIVE4/LIVE6); fix 1ee24b1dd: confirm 4/4 green, then tell INFRA (holding pushes). Still for Kyle: 76-h unanswered-page finding (Infra, unplaced; slot check first), credit-exhaustion billing question, VTS Jul-Sep pull.
 - **USAGE RULE KD-106 (Kyle 11-20 ~10:15Z, replaces KD-99/98%):** at 85% weekly run pm-usage-stop (sessions finish, clean stop), all stopped by 90% (88-89% ok); rest reserved for PM+Kyle and his other projects. Guard cron 2baea955 (session-only, expires 7 days).
 - Archived 2026-11-19 · resumed-1119 → `1-system-manual/pm/archive/memory/2026-11.md`
 - Archived 2026-11-20 · laptop-off-1120 → `1-system-manual/pm/archive/memory/2026-11.md`
@@ -20,7 +20,7 @@
 - Archived 2026-11-19 · pointer-group-b → `1-system-manual/pm/archive/memory/2026-11.md`
 - **DESKTOP COMPUTER USE DISABLE TEST — ACTIVE, DO NOT RESTORE WITHOUT KYLE (2026-11-12):** Both desktop Computer Use plugins remain disabled; `notify = []` and `SKY_CUA_NATIVE_PIPE_DIRECTORY = ""`; Browser and Chrome remain enabled. The Codex desktop host relaunched its Swift helper despite those settings. Kyle directed PM to leave the app running, leave the plugins disabled, and stop trying to kill the helper while the test continues. Non-UI work continues and staging checks are browser-scoped only. Exact restoration material: `C:\Users\kyleg\.codex\config.toml.computer-use-test-20261112T012821Z.restore.txt`.
 - Archived 2026-11-19 · pointer-group-a → `1-system-manual/pm/archive/memory/2026-11.md`
-- **KD-104..107 recorded 11-20 (b71f3223b):** 104 OLD recorder hold row 119a; 105 ANALYST ATR row 196a; 106 usage rule; 107 OLD deletes wide Backblaze key once restricted key proven. Relay + collect ACKs.
+- Archived 2026-12-01 · kd104-107-closed → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-11-20 · popup-closed-1120 → `1-system-manual/pm/archive/memory/2026-11.md`
 - **Pushing:** CI idle check as its own call; commit and push in SEPARATE calls.
 - Archived 2026-11-04 · done-today-2026-11-04 → `1-system-manual/pm/archive/memory/2026-11.md`
@@ -35,7 +35,7 @@
 - Archived 2026-11-16 · nudge-11-16-1131z → `1-system-manual/pm/archive/memory/2026-11.md`
 - Archived 2026-11-16 · kd-96-db-tool-recorded → `1-system-manual/pm/archive/memory/2026-11.md`
 - Archived 2026-11-16 · kd-100-db-security-recorded → `1-system-manual/pm/archive/memory/2026-11.md`
-- **KD-109 (Kyle 11-21): B-ALERT-MARKER-RETIRE after live** (PRE_LIVE_SPRINT, after B-ALERT-LANE-LEDGER-OWNER), CONDITIONAL on no delay/excess tokens; Infra confirms in its ACK, else back to Kyle (option B after P6). Collect Infra ACK.
+- Archived 2026-12-01 · kd109-closed → `1-system-manual/pm/archive/memory/2026-12.md`
 - **Small-items bundle +1 (ANALYST 11-16 ~16Z):** Settings "config snapshot" view 500s (route calls removed storage.getPortfolioBalance; repoint vs remove undecided). Not paper/VTS. Bundle ids in archive 2026-11: small-items-bundle-1/2-pending-kyle.
 - Archived 2026-11-16 · nudge-11-16-1623z → `1-system-manual/pm/archive/memory/2026-11.md`
 - Archived 2026-11-16 · usage-87-safe-stop-superseded → `1-system-manual/pm/archive/memory/2026-11.md`
@@ -45,7 +45,7 @@
 - Archived 2026-11-22 · bwi-step11-1122 → `1-system-manual/pm/archive/memory/2026-11.md`
 - Archived 2026-12-01 · bwi-closed-1122 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-11-22 · kd114-116-acked → `1-system-manual/pm/archive/memory/2026-11.md`
-- **KD-117 (Kyle 11-22 ~19:50Z, e1f1650ec): #1267 user-link census AFTER LIVE, NEW owns, with legacy user-ID cleanup; relayed, collect ACK.** All KD-114/115/116 + KD-109 ACKED; KD-115 item 1 done 19:10Z.
+- Archived 2026-12-01 · kd117-closed → `1-system-manual/pm/archive/memory/2026-12.md`
 - **Infra 11-22 ~20:20Z (Discord 1574166962525962435):** KD-115 item 2 installs after CI on bb141c124 + bridge idle. Folded into B-TOKEN-ECONOMY (PM leg, with P10/P11): alert-followup.mjs SESSIONS/SENDER_TO_ALIAS lack CC-PM, add + test row, Langston review. FOR KYLE next round: RIDER-3 guard-pm-slot SESSION_WORDS + inventory.py OWNER_PAT lack CC-PM; PM rec after live (KD-15); needs slot check first.
 - **FOR KYLE, after Langston scope review of row 18 (OLD 11-22, Discord 1574099488753057973):** row 118 (#1072, crypto recorder frozen symbols / empty-start no-retry / ticker-batch omits) marked covered by row 18 B-UNIVERSE-REFRESH-ACTS (CC-A), #1072 closes with it; xStock frozen list stays row 31 (CC-C). Acked OLD.
 
