@@ -13,6 +13,7 @@
 import { storage } from '../storage.js';
 import { contextBridge } from './context-bridge.js';
 import { livePricingAdapter } from './live-pricing-adapter.js';
+import { asValidAssetClass } from '../../shared/asset-classes.js';
 
 type TradingMode = 'live' | 'paper';
 
@@ -100,7 +101,9 @@ class MetricsCore {
         
         // Phase 27.F.15.D: Use live pricing for live mode unrealized P/L
         if (mode === 'live') {
-          const currentPrice = livePricingAdapter.getPrice(trade.symbol);
+          // B-SYMBOL-CLASS-IDENTITY P6a: the trade's class stamp keys the price; no valid stamp = no live price.
+          const _pxCls = asValidAssetClass((trade as { assetClass?: unknown }).assetClass);
+          const currentPrice = _pxCls ? livePricingAdapter.getPrice(trade.symbol, _pxCls) : null;
           // B-NEW-43 chunk 7 (2026-05-23): narrow currentPrice.price to non-null —
           // the schema allows null on the price column; the earlier truthy-check
           // narrowed currentPrice but not the nested .price field (TS18047).

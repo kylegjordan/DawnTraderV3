@@ -432,7 +432,10 @@ async function closeStaleRecordAtReference(
         // observed price at all the row is LEFT OPEN and an alert names it — never booked at its own entry.
         let quote: Awaited<ReturnType<typeof livePricingAdapter.getPriceWithFallback>> = null;
         try {
-          quote = await livePricingAdapter.getPriceWithFallback(trade.symbol, 5000);
+          // B-SYMBOL-CLASS-IDENTITY P6a: the record's stamp keys the price; no valid stamp = no observed price
+          // (the row is then LEFT OPEN with its alert, below — never booked against another instrument's quote).
+          const _qCls = asValidAssetClass((trade as any).assetClass);
+          quote = _qCls ? await livePricingAdapter.getPriceWithFallback(trade.symbol, _qCls, 5000) : null;
         } catch (priceErr) {
           console.error(`[B-FEED-MISMATCH-FIX][RECONCILE] price lookup threw for ${trade.symbol}:`, priceErr);
         }

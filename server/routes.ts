@@ -4880,7 +4880,9 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         // never a fetch (the display chain no longer asks REST). Quiet = we hold no
         // venue-tagged value fresher than the quiet threshold; the row's stored
         // currentPrice keeps rendering, but wearing its honest badge.
-        const _peek = livePricingAdapter.peekCachedPrice(signal.symbol);
+        // B-SYMBOL-CLASS-IDENTITY P6a: the cache is keyed by (class, symbol). No valid class = no peek = quiet.
+        const _peekCls = asValidAssetClass(_cls);
+        const _peek = _peekCls ? livePricingAdapter.peekCachedPrice(signal.symbol, _peekCls) : null;
         // P19-B8.9 (OBJ-5): the ONE shared predicate; no cache entry = quiet by construction.
         const priceVenueQuiet = !_peek || isPriceVenueQuiet(_peek.source, _peek.ageMs);
         const priceAgeMs = _peek ? _peek.ageMs : null;
@@ -10423,7 +10425,9 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         const now = Date.now();
         
         const positions = await Promise.all(openPositions.map(async (pos: any) => {
-          const priceResult = await livePricingAdapter.getPriceWithFallback(pos.symbol, 5000);
+          // B-SYMBOL-CLASS-IDENTITY P6a: the position's stamp keys the price; no valid stamp = no price.
+          const _pxCls = asValidAssetClass((pos as { assetClass?: unknown }).assetClass);
+          const priceResult = _pxCls ? await livePricingAdapter.getPriceWithFallback(pos.symbol, _pxCls, 5000) : null;
           const sl = pos.stopLoss ? parseFloat(pos.stopLoss) : null;
           const tp = pos.takeProfit ? parseFloat(pos.takeProfit) : null;
           const currentPrice = priceResult?.price ?? null;
@@ -11887,7 +11891,9 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         let priceAgeMs = 0;
         let fallbackType: 'none' | 'rest_fallback' | 'entry_fallback' = 'entry_fallback';
         
-        const liveQuote = await livePricingAdapter.getPriceWithFallback(pos.symbol, 5000);
+        // B-SYMBOL-CLASS-IDENTITY P6a: the position's stamp keys the price; no valid stamp = no price.
+        const _pxCls = asValidAssetClass((pos as { assetClass?: unknown }).assetClass);
+        const liveQuote = _pxCls ? await livePricingAdapter.getPriceWithFallback(pos.symbol, _pxCls, 5000) : null;
         if (liveQuote && liveQuote.price !== null && liveQuote.source !== 'no_reliable_price') {
           currentPrice = liveQuote.price;
           priceSource = liveQuote.source;
@@ -12443,7 +12449,9 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         let priceSource = 'entry_fallback';
         
         // Phase 8.8.3-I6: Use getPriceWithFallback (includes 5s staleness guard + REST fallback)
-        const liveQuote = await livePricingAdapter.getPriceWithFallback(pos.symbol, 5000);
+        // B-SYMBOL-CLASS-IDENTITY P6a: the position's stamp keys the price; no valid stamp = no price.
+        const _pxCls = asValidAssetClass((pos as { assetClass?: unknown }).assetClass);
+        const liveQuote = _pxCls ? await livePricingAdapter.getPriceWithFallback(pos.symbol, _pxCls, 5000) : null;
         let fallbackType: 'none' | 'rest_fallback' | 'entry_fallback' = 'entry_fallback';
         if (liveQuote && liveQuote.price !== null && liveQuote.source !== 'no_reliable_price') {
           currentPrice = liveQuote.price;

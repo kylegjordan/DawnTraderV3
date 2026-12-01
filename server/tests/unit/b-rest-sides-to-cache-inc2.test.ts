@@ -113,7 +113,7 @@ describe('P7 + P8 — every side producer writes both sides or neither (OBJ-2, O
     const before = seedWsRow(SYM, 1_000);
     const body = { error: [], result: { ZZINC2USD: { a: ['101', '1', '1.000'], b: ['0', '1', '1.000'], c: ['100.5', '0.1'] } } };
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }));
-    await lpa.fetchFromKrakenRest(SYM);
+    await lpa.fetchFromKrakenRest(SYM, 'crypto_spot');
     const row = pc.getCachedPrice(SYM);
     expect(row.price).toBe(100.5); // control: the write happened (one-sided ⇒ the last trade is the mark)
     for (const f of ['bid', 'ask', 'sidesCapturedAtMs', 'venueObservedAtMs', 'sidesWriter']) expect(row[f]).toBe(before[f]);
@@ -124,7 +124,7 @@ describe('P7 + P8 — every side producer writes both sides or neither (OBJ-2, O
     const body = { error: [], result: { ZZINC2USD: { a: ['101', '1', '1.000'], b: ['99', '1', '1.000'], c: ['98.5', '0.1'] } } };
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }));
     const t0 = Date.now();
-    await lpa.fetchFromKrakenRest(SYM);
+    await lpa.fetchFromKrakenRest(SYM, 'crypto_spot');
     const row = pc.getCachedPrice(SYM);
     expect(row).toMatchObject({ bid: 99, ask: 101, venueObservedAtMs: null, sidesWriter: 'rest_adapter' });
     expect(row.sidesCapturedAtMs).toBeGreaterThanOrEqual(t0);
@@ -190,13 +190,13 @@ describe('P9 — the "venue pushed" field moves only on a push, and its counters
   it('9. the engine REST fallback through `updateCache` no longer labels the row `kraken_ws` or advances the push field', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const before = seedWsRow(SYM, 1_000);
-    lpa.updateCache(SYM, 100.3, 'kraken_rest', 'kraken_rest_engine_fallback_mid', null, null, null, null, 100.29);
+    lpa.updateCache(SYM, 'crypto_spot', 100.3, 'kraken_rest', 'kraken_rest_engine_fallback_mid', null, null, null, null, 100.29);
     const row = pc.getCachedPrice(SYM);
     expect(row.price).toBe(100.3); // control: the write happened
     expect(row.lastSource).toBe('kraken_rest');
     expect(row.lastWsMessageAtMs).toBe(before.lastWsMessageAtMs);
     // and a genuine push through the same hop still advances it
-    lpa.updateCache(SYM, 100.4, 'kraken_ws', 'kraken_ws_ticker_mid', 100.35, 100.45, Date.now(), null, null);
+    lpa.updateCache(SYM, 'crypto_spot', 100.4, 'kraken_ws', 'kraken_ws_ticker_mid', 100.35, 100.45, Date.now(), null, null);
     expect(pc.getCachedPrice(SYM).lastSource).toBe('kraken_ws');
   });
 
@@ -243,9 +243,9 @@ describe('P11 — the sides\' writer is named by channel, from the caller (OBJ-1
     const cached = Object.keys(MARK_KIND_BY_PRODUCER).filter(p => p !== 'no_price_produced' && p !== 'position_entry_price_reused');
     for (const p of cached) expect(sidesWriterOfProducer(p as any)).not.toBe(undefined);
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    lpa.updateCache(SYM, 100, 'kraken_ws', 'kraken_ws_ticker_mid', 99.9, 100.1, Date.now(), null, null);
+    lpa.updateCache(SYM, 'crypto_spot', 100, 'kraken_ws', 'kraken_ws_ticker_mid', 99.9, 100.1, Date.now(), null, null);
     expect(pc.getCachedPrice(SYM).sidesWriter).toBe('ws_ticker');
-    lpa.updateCache(SYM, 100, 'kraken_ws', 'kraken_ws_book_mid', 99.95, 100.05, Date.now(), null, null);
+    lpa.updateCache(SYM, 'crypto_spot', 100, 'kraken_ws', 'kraken_ws_book_mid', 99.95, 100.05, Date.now(), null, null);
     expect(pc.getCachedPrice(SYM).sidesWriter).toBe('ws_book');
   });
 

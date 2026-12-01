@@ -17,11 +17,11 @@
  * 1. PRICE SOURCE (Kraken WebSocket)
  *    - KrakenWebSocketAdapter connects to wss://ws.kraken.com
  *    - Subscribes to ticker channel for each active trade symbol
- *    - On tick arrival: calls livePricingAdapter.updateCache(symbol, price, source)
+ *    - On tick arrival: calls livePricingAdapter.updateCache(symbol, assetClass, price, source, ...)
  *    - Updates priceCache Map in LivePricingAdapter
  * 
  * 2. PRICE CACHING (LivePricingAdapter.priceCache)
- *    - Map<symbol, CachedPrice> where CachedPrice includes:
+ *    - Map<assetSymbolKey(assetClass, symbol), CachedPrice> (B-SYMBOL-CLASS-IDENTITY P6a) where CachedPrice includes:
  *      { symbol, price, timestamp, source, cachedAt }
  *    - source can be: 'kraken_ws' | 'kraken_rest' | 'binance' | 'coingecko' | 'last_known_good'
  *    - Cache TTL is 1 second for open-trade symbols (CACHE_TTL_MS = 1000)
@@ -29,14 +29,14 @@
  * 3. ENGINE CONSUMPTION (checkOpenPositions)
  *    - Runs every 1.5 seconds via monitoringInterval
  *    - For each open position, calls:
- *        livePricingAdapter.getPriceWithFallback(symbol, 2000)
+ *        livePricingAdapter.getPriceWithFallback(symbol, assetClass, 2000)
  *    - Uses WebSocket cache if fresh (≤2s)
  *    - Falls back to Kraken REST if cache stale
  *    - Evaluates SL/TP against fetched price
  * 
  * 4. API EXPOSURE (/api/active-engine/active-trades)
  *    - For each position, calls:
- *        livePricingAdapter.getPriceWithFallback(symbol, 5000)
+ *        livePricingAdapter.getPriceWithFallback(symbol, assetClass, 5000)
  *    - Returns: currentPrice, priceSource, priceAgeMs
  *    - Frontend polls this endpoint every 10 seconds
  * 
@@ -1676,7 +1676,9 @@ export class ActiveExecutionEngine {
     const now = Date.now();
     
     const positions = await Promise.all(openPositions.map(async (pos) => {
-      const priceResult = await livePricingAdapter.getPriceWithFallback(pos.symbol, 5000);
+      // B-SYMBOL-CLASS-IDENTITY P6a: the position's stamp keys the price; no valid stamp = no price.
+      const _pxCls = asValidAssetClass(pos.assetClass);
+      const priceResult = _pxCls ? await livePricingAdapter.getPriceWithFallback(pos.symbol, _pxCls, 5000) : null;
       const sl = pos.stopLoss ? parseFloat(pos.stopLoss) : null;
       const tp = pos.takeProfit ? parseFloat(pos.takeProfit) : null;
       const currentPrice = priceResult?.price ?? null;
@@ -3231,12 +3233,12 @@ export class ActiveExecutionEngine {
           // ⛔ NULL SIDES, STATED NOT OMITTED: the equities tick carries a mark, not a book side.
           // Saying so keeps `sidesCapturedAtMs` honest rather than inheriting the mark's freshness.
           // P-7i: the equities frame's own last trade, when the archiver parsed one (`EquityTick.raw.last`).
-          livePricingAdapter.updateCache(normalizeToInternalSymbol(position.symbol), currentPrice, 'kraken_equities_ws', priceProducer, null, null, null, null, (_eqTick.raw?.last ?? 0) > 0 ? _eqTick.raw!.last : null, null);
+          livePricingAdapter.updateCache(normalizeToInternalSymbol(position.symbol), _posClass, currentPrice, 'kraken_equities_ws', priceProducer, null, null, null, null, (_eqTick.raw?.last ?? 0) > 0 ? _eqTick.raw!.last : null, null);
         } else {
 
         // Phase 8.8.3-I7-WS-D (D5): Use WebSocket cache FIRST with 2-second stale threshold
         // Only fall back to REST if WS cache is stale > 2 seconds
-        const priceResult = await livePricingAdapter.getPriceWithFallback(position.symbol, CRYPTO_EXIT_PRICE_MAX_AGE_MS);
+        const priceResult = await livePricingAdapter.getPriceWithFallback(position.symbol, _posClass, CRYPTO_EXIT_PRICE_MAX_AGE_MS);
         
         // ── P19-B8.5 (VENUE-ONLY ACTIONABLE PRICING — Kyle structural cut B, Langston-
         // endorsed 2026-07-15) ─────────────────────────────────────────────────────────
@@ -3389,7 +3391,7 @@ export class ActiveExecutionEngine {
             const internalSymbol = normalizeToInternalSymbol(position.symbol);
             // ⛔ NULL SIDES, STATED NOT OMITTED — the REST engine fallback resolves a mark only.
             // P-7i: the REST `c[0]` print from the same response, kept beside the midpoint.
-            livePricingAdapter.updateCache(internalSymbol, currentPrice, 'kraken_rest', priceProducer, null, null, null, null, Number.isFinite(_rest.lastTrade) && _rest.lastTrade > 0 ? _rest.lastTrade : null, null);
+            livePricingAdapter.updateCache(internalSymbol, _posClass, currentPrice, 'kraken_rest', priceProducer, null, null, null, null, Number.isFinite(_rest.lastTrade) && _rest.lastTrade > 0 ? _rest.lastTrade : null, null);
             console.log(`[I7][REST_BROADCAST] symbol=${internalSymbol} price=${currentPrice}`);
           } catch (krakenError) {
             // Throws from outside the request itself (pair resolution, parsing, the cache broadcast), classified the
@@ -7493,7 +7495,7 @@ export class ActiveExecutionEngine {
       }
 
       // Phase 8.8.3-B9: Seed price cache with entry price to prevent mock fallback
-      livePricingAdapter.seedLastKnownGoodPrice(signal.symbol, actualEntryPrice);
+      livePricingAdapter.seedLastKnownGoodPrice(signal.symbol, _tradeClass, actualEntryPrice);
       console.log(`[B9.PRICING][ENTRY_SEED] ${signal.symbol}: Seeded at entry price $${actualEntryPrice.toFixed(2)}`)
 
       // [AJ19-B] Trade lifecycle OPEN event - log slot counts

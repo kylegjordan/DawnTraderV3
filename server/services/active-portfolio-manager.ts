@@ -310,7 +310,7 @@ export class ActivePortfolioManager {
     // depth source to consult, so only the quote leg is tried and a missing quote returns null (no observed price).
     const cls = asValidAssetClass(position.assetClass);
 
-    const quote = await livePricingAdapter.getPriceWithFallback(position.symbol, 5000);
+    const quote = cls ? await livePricingAdapter.getPriceWithFallback(position.symbol, cls, 5000) : null;
     if (quote && quote.price && quote.source !== 'no_reliable_price') {
       return {
         price: quote.price,

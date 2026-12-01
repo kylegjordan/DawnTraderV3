@@ -30,8 +30,9 @@ describe('P19-B8.9a: updateCache stamps the true source', () => {
     ['kraken_ws'], ['kraken_equities_ws'], ['kraken_rest'],
   ] as const)('a %s write is readable back with that exact tag', async (source) => {
     const symbol = `TEST${source.toUpperCase().replace(/[^A-Z]/g, '')}/USD`;
-    livePricingAdapter.updateCache(symbol, 123.45, source);
-    const q = await livePricingAdapter.getPriceWithFallback(symbol, 2000);
+    const cls = source === 'kraken_equities_ws' ? 'xstock_spot' : 'crypto_spot'; // B-SYMBOL-CLASS-IDENTITY P6a: the class keys the entry
+    livePricingAdapter.updateCache(symbol, cls, 123.45, source);
+    const q = await livePricingAdapter.getPriceWithFallback(symbol, cls, 2000);
     expect(q).not.toBeNull();
     expect(q!.price).toBe(123.45);
     expect(q!.source).toBe(source); // fresh venue entry served under its HONEST tag
@@ -40,8 +41,8 @@ describe('P19-B8.9a: updateCache stamps the true source', () => {
 
 describe('P19-B8.9a: fresh venue entries are actionable without a false badge', () => {
   it('a fresh kraken_rest cache entry is venue-admissible (the call-saving behavior, honest form)', async () => {
-    livePricingAdapter.updateCache('TESTFRESHREST/USD', 50.5, 'kraken_rest');
-    const q = await livePricingAdapter.getPriceWithFallback('TESTFRESHREST/USD', 2000);
+    livePricingAdapter.updateCache('TESTFRESHREST/USD', 'crypto_spot', 50.5, 'kraken_rest');
+    const q = await livePricingAdapter.getPriceWithFallback('TESTFRESHREST/USD', 'crypto_spot', 2000);
     expect(q!.source).toBe('kraken_rest');
     expect(isKrakenVenueSource(q!.source)).toBe(true); // the engine gate admits it as-is
   });

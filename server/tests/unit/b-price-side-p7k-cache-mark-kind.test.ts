@@ -21,7 +21,7 @@ beforeAll(() => {
 
 afterEach(() => {
   pc.cache.delete(SYM);
-  lpa.priceCache.delete(SYM);
+  lpa.priceCache.delete(livePricingAdapter.keyOf(SYM, 'crypto_spot'));
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -73,11 +73,11 @@ describe('P-7k — every writer states the kind, and the last trade rides beside
 
   it('5. the adapter hop carries the producer\'s kind into the unified row', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    lpa.updateCache(SYM, 2576.63, 'kraken_ws', 'kraken_ws_ticker_mid', 2576.6, 2576.66, Date.now(), null, 2576.65);
+    lpa.updateCache(SYM, 'crypto_spot', 2576.63, 'kraken_ws', 'kraken_ws_ticker_mid', 2576.6, 2576.66, Date.now(), null, 2576.65);
     let row = pc.getCachedPrice(SYM);
     expect(row.markKind).toBe('mid');
     expect(row.lastTradePrice).toBe(2576.65);
-    lpa.updateCache(SYM, 2576.65, 'kraken_ws', 'kraken_ws_ticker_last', null, null, null, null, 2576.65);
+    lpa.updateCache(SYM, 'crypto_spot', 2576.65, 'kraken_ws', 'kraken_ws_ticker_last', null, null, null, null, 2576.65);
     row = pc.getCachedPrice(SYM);
     expect(row.markKind).toBe('last');
   });
@@ -86,7 +86,7 @@ describe('P-7k — every writer states the kind, and the last trade rides beside
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const body = { error: [], result: { ZZP7KUSD: { a: ['101', '1', '1.000'], b: ['99', '1', '1.000'], c: ['98.5', '0.1'] } } };
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }));
-    const r = await lpa.fetchFromKrakenRest(SYM);
+    const r = await lpa.fetchFromKrakenRest(SYM, 'crypto_spot');
     expect(r.price).toBe(100); // control: the leg really read both sides and returned the midpoint
     const row = pc.getCachedPrice(SYM);
     expect(row.markKind).toBe('mid');

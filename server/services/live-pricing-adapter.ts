@@ -9,7 +9,8 @@ import { markKindOf } from './market-data/mark-kind.js';
 import { krakenWebSocketAdapter } from '../exchanges/kraken/kraken-websocket-adapter.js';
 import { trackPipelineTime } from './system-health-service.js';
 // P19-B8.9 (OBJ-2): class resolution for the xstock REST class-gate (shared module, no cycle).
-import { safeResolveAssetClass } from '../../shared/asset-classes.js';
+import { type AssetClass } from '../../shared/asset-classes.js';
+import { assetSymbolKey, parseAssetSymbolKey } from '../markets/asset-symbol-key.js';
 
 /**
  * Phase 27.F.15.D: Live Pricing Adapter
@@ -40,6 +41,7 @@ type RestFallbackReason = 'cache_stale' | 'no_ws_subscription' | 'cache_miss';
  */
 interface RestFallbackMetric {
   symbol: string;
+  assetClass: AssetClass;
   count: number;
   lastReason: RestFallbackReason;
   lastTimestamp: number;
@@ -313,6 +315,9 @@ interface RestFetchResult {
 
 interface CachedPrice {
   symbol: string;
+  // B-SYMBOL-CLASS-IDENTITY P6a: the class this row is keyed under. One ticker can name two instruments
+  // (a plain-form xStock and a crypto pair), so the ticker alone cannot say whose price this is.
+  assetClass: AssetClass;
   price: number;
   timestamp: string;
   source: 'mock' | 'kraken_ws' | 'kraken_equities_ws' | 'kraken_rest' | 'entry_seed' | 'last_known_good';
@@ -399,6 +404,8 @@ export function isRestFallbackSource(source: string): boolean {
 }
 
 export class LivePricingAdapter {
+  // B-SYMBOL-CLASS-IDENTITY P6a: keyed by assetSymbolKey (class|symbol), as are trackedSymbols and
+  // restFallbackMetrics. Every reader and writer states the class; none re-derives it from the ticker.
   private priceCache: Map<string, CachedPrice> = new Map();
   private refreshInterval: NodeJS.Timeout | null = null;
   private isRunning: boolean = false;
@@ -430,13 +437,9 @@ export class LivePricingAdapter {
   private readonly MODULE_NAME = 'LivePricingAdapter';
   
   // Tracked symbols (can be updated dynamically)
-  private trackedSymbols: Set<string> = new Set([
-    'BTC/USD',
-    'ETH/USD',
-    'SOL/USD',
-    'XRP/USD',
-    'ADA/USD'
-  ]);
+  private trackedSymbols: Set<string> = new Set(
+    ['BTC/USD', 'ETH/USD', 'SOL/USD', 'XRP/USD', 'ADA/USD'].map((sym) => assetSymbolKey('crypto_spot', sym)),
+  );
 
   /**
    * Start the live pricing adapter
@@ -483,13 +486,13 @@ export class LivePricingAdapter {
   /**
    * Add symbols to track
    */
-  addSymbols(symbols: string[]): void {
+  addSymbols(symbols: string[], assetClass: AssetClass): void {
     const added: string[] = [];
     symbols.forEach(symbol => {
-      const normalized = this.normalizeSymbol(symbol);
-      if (!this.trackedSymbols.has(normalized)) {
-        this.trackedSymbols.add(normalized);
-        added.push(normalized);
+      const key = this.keyOf(symbol, assetClass);
+      if (!this.trackedSymbols.has(key)) {
+        this.trackedSymbols.add(key);
+        added.push(key);
       }
     });
 
@@ -501,20 +504,20 @@ export class LivePricingAdapter {
   /**
    * Remove symbols from tracking
    */
-  removeSymbols(symbols: string[]): void {
+  removeSymbols(symbols: string[], assetClass: AssetClass): void {
     symbols.forEach(symbol => {
-      const normalized = this.normalizeSymbol(symbol);
-      this.trackedSymbols.delete(normalized);
-      this.priceCache.delete(normalized);
+      const key = this.keyOf(symbol, assetClass);
+      this.trackedSymbols.delete(key);
+      this.priceCache.delete(key);
     });
   }
 
   /**
    * Get cached price for a symbol
    */
-  getPrice(symbol: string): PriceQuote | null {
+  getPrice(symbol: string, assetClass: AssetClass): PriceQuote | null {
     const normalized = this.normalizeSymbol(symbol);
-    const cached = this.priceCache.get(normalized);
+    const cached = this.priceCache.get(this.keyOf(symbol, assetClass));
 
     if (!cached) {
       return null;
@@ -545,8 +548,8 @@ export class LivePricingAdapter {
    * how old it is, and from which source, and renders honesty instead of a bare
    * number. Distinct from getPrice (1s TTL gate) and getPriceWithFallback (fetches).
    */
-  peekCachedPrice(symbol: string): { price: number; source: CachedPrice['source']; ageMs: number } | null {
-    const cached = this.priceCache.get(this.normalizeSymbol(symbol));
+  peekCachedPrice(symbol: string, assetClass: AssetClass): { price: number; source: CachedPrice['source']; ageMs: number } | null {
+    const cached = this.priceCache.get(this.keyOf(symbol, assetClass));
     // row 33 P3: an entry whose observation time is not finite has no statable age ⇒ no peek ⇒ the caller's
     // `!_peek` reads it as venue-quiet (the safe direction; a NaN age would read NOT quiet, a false-fresh badge).
     if (!cached || !(cached.price > 0) || !Number.isFinite(cached.observedAt)) {
@@ -593,8 +596,10 @@ export class LivePricingAdapter {
 
     const promises: Promise<void>[] = [];
 
-    this.trackedSymbols.forEach(symbol => {
-      promises.push(this.fetchPrice(symbol));
+    this.trackedSymbols.forEach(key => {
+      // B-SYMBOL-CLASS-IDENTITY P6a: the tracked set holds class-qualified keys, so the class rides with the fetch.
+      const { assetClass, symbol } = parseAssetSymbolKey(key);
+      promises.push(this.fetchPrice(symbol, assetClass));
     });
 
     await Promise.allSettled(promises);
@@ -604,14 +609,14 @@ export class LivePricingAdapter {
    * Fetch price for a single symbol
    * Phase 8.8.3-B9: Only cache valid prices (not null/no_reliable_price)
    */
-  private async fetchPrice(symbol: string): Promise<void> {
+  private async fetchPrice(symbol: string, assetClass: AssetClass): Promise<void> {
     try {
       let quote: PriceQuote | null;
 
       if (this.useMockMode) {
-        quote = await this.fetchMockPrice(symbol);
+        quote = await this.fetchMockPrice(symbol, assetClass);
       } else {
-        quote = await this.fetchLivePrice(symbol);
+        quote = await this.fetchLivePrice(symbol, assetClass);
       }
 
       // Phase 8.8.3-B9: Only cache if we got a valid price
@@ -624,13 +629,14 @@ export class LivePricingAdapter {
         if (_cachedProducer !== null) {
           // B-PRICE-SIDE-BY-JOB r5 P-7i: a quote that carries no print keeps the one this row already holds, WITH its
           // own receipt time — the pair moves together.
-          const _prevRow = this.priceCache.get(symbol);
+          const _prevRow = this.priceCache.get(this.keyOf(symbol, assetClass));
           // r2 (Langston chunk-3 C1): `!= null`, the one predicate every carry uses, so an `undefined` never splits the pair.
           const _lastTrade = quote.lastTradePrice != null
             ? { price: quote.lastTradePrice, at: quote.lastTradeReceivedAtMs }
             : { price: _prevRow?.lastTradePrice ?? null, at: _prevRow?.lastTradeReceivedAtMs ?? null };
-          this.priceCache.set(symbol, {
+          this.priceCache.set(this.keyOf(symbol, assetClass), {
             symbol: quote.symbol,
+            assetClass,
             price: quote.price,
             timestamp: quote.timestamp,
             source: quote.source as CachedPrice['source'],
@@ -670,7 +676,7 @@ export class LivePricingAdapter {
    * Phase 8.8.3-I6: Added Kraken REST API as PRIMARY fallback for Kraken pairs
    * Phase 8.8.3-B9: Mock pricing disabled in production - returns null if no reliable price
    */
-  private async fetchLivePrice(symbol: string): Promise<PriceQuote | null> {
+  private async fetchLivePrice(symbol: string, assetClass: AssetClass): Promise<PriceQuote | null> {
     try {
       // P19-B8.9 (OBJ-2): class-gate — Kraken spot REST carries NO tokenized equities
       // (KNOWN_NONEXISTENT_NAMES, dual-spelling tested), so a REST ask for an
@@ -679,8 +685,9 @@ export class LivePricingAdapter {
       // answer (last_known_good if we hold one, no_reliable_price if not). The xstock
       // DECISION venue is the equities feed (engine invariant at the :933 region);
       // this leg only ever served display.
-      if (safeResolveAssetClass(symbol, 'kraken') === 'xstock_spot') {
-        const cachedEq = this.priceCache.get(this.normalizeSymbol(symbol));
+      // B-SYMBOL-CLASS-IDENTITY P6a: the caller's stated class, never a ticker resolve.
+      if (assetClass === 'xstock_spot') {
+        const cachedEq = this.priceCache.get(this.keyOf(symbol, assetClass));
         const _gateServes = !!cachedEq && cachedEq.price > 0 && Number.isFinite(cachedEq.observedAt); // row 33 P3
         console.log(`[P19-B8.9][XSTOCK_REST_GATE] symbol=${symbol} rest_ask=skipped serving=${_gateServes ? 'last_known_good' : 'no_reliable_price'}`);
         // row 33 P3: a re-serve whose age cannot be stated is not presented (falls to `no_reliable_price` below).
@@ -712,7 +719,7 @@ export class LivePricingAdapter {
       // Binance-first + CoinGecko legs are DELETED — the display venue now matches the
       // venue the engine prices and exits against (no UI showing a Binance number for a
       // position Kraken will fill).
-      const krakenResult = await this.fetchFromKrakenRest(symbol);
+      const krakenResult = await this.fetchFromKrakenRest(symbol, assetClass);
       // row 33 P3: a REST result whose observation time is not finite is not presented (the paths below handle it).
       if (krakenResult !== null && Number.isFinite(krakenResult.observedAt)) {
         return {
@@ -737,12 +744,12 @@ export class LivePricingAdapter {
       // Phase 8.8.3-B9: Check if mock mode is EXPLICITLY enabled (dev/testing only)
       if (this.useMockMode) {
         console.log(`[27.F.15.D][Pricing] API unavailable for ${symbol}, falling back to mock (MOCK_MODE=true)`);
-        return await this.fetchMockPrice(symbol);
+        return await this.fetchMockPrice(symbol, assetClass);
       }
       
       // Phase 8.8.3-I6: Only use last_known_good if ALL external APIs fail
       // This should now be rare since Kraken REST is the authoritative source
-      const cached = this.priceCache.get(this.normalizeSymbol(symbol));
+      const cached = this.priceCache.get(this.keyOf(symbol, assetClass));
       // row 33 P3: a re-serve whose age cannot be stated is not presented (falls to `no_reliable_price` below).
       if (cached && cached.price > 0 && Number.isFinite(cached.observedAt)) {
         const cacheAge = Date.now() - cached.cachedAt;
@@ -776,11 +783,11 @@ export class LivePricingAdapter {
       // Phase 8.8.3-B9: Only use mock in explicit mock mode
       if (this.useMockMode) {
         console.error(`[27.F.15.D][Pricing] Live fetch failed for ${symbol}, using mock (MOCK_MODE=true)`, error);
-        return await this.fetchMockPrice(symbol);
+        return await this.fetchMockPrice(symbol, assetClass);
       }
       
       // Try cached price as last resort
-      const cached = this.priceCache.get(this.normalizeSymbol(symbol));
+      const cached = this.priceCache.get(this.keyOf(symbol, assetClass));
       // row 33 P3: a re-serve whose age cannot be stated is not presented (falls to `no_reliable_price` below).
       if (cached && cached.price > 0 && Number.isFinite(cached.observedAt)) {
         const cacheAge = Date.now() - cached.cachedAt;
@@ -816,11 +823,11 @@ export class LivePricingAdapter {
    * This is the PRIMARY fallback for Kraken-specific pairs when WebSocket is stale
    * Phase 8.8.5: Integrated RestRateLimiter to prevent Kraken bans
    */
-  private async fetchFromKrakenRest(symbol: string): Promise<RestFetchResult | null> {
+  private async fetchFromKrakenRest(symbol: string, assetClass: AssetClass): Promise<RestFetchResult | null> {
     try {
       // Phase 8.8.5: Check rate limiter before making REST call
       if (!restRateLimiter.check(symbol)) {
-        const cached = this.priceCache.get(this.normalizeSymbol(symbol));
+        const cached = this.priceCache.get(this.keyOf(symbol, assetClass));
         console.log(`[8.8.5][REST_BLOCKED] ${symbol}: Rate limited, using cached price=${cached?.price ?? 'none'} observedAt=${cached?.observedAt ?? 'none'}`);
         krakenWebSocketAdapter.incrementRestFallbackBlocked();
         // ⛔ B-PRICE-AGE-TRUTH (#951): this branch used to `return cached?.price ?? null` — a BARE
@@ -975,9 +982,9 @@ export class LivePricingAdapter {
   /**
    * Generate mock price with synthetic volatility
    */
-  private async fetchMockPrice(symbol: string): Promise<PriceQuote> {
+  private async fetchMockPrice(symbol: string, assetClass: AssetClass): Promise<PriceQuote> {
     // Get previous price if available
-    const cached = this.priceCache.get(symbol);
+    const cached = this.priceCache.get(this.keyOf(symbol, assetClass));
     
     let basePrice: number;
     
@@ -1138,6 +1145,11 @@ export class LivePricingAdapter {
     return normalizeToInternalSymbol(symbol);
   }
 
+  /** B-SYMBOL-CLASS-IDENTITY P6a: the one key this adapter's own stores use, class first. Throws on a bad class or symbol. */
+  private keyOf(symbol: string, assetClass: AssetClass): string {
+    return assetSymbolKey(assetClass, symbol);
+  }
+
   /**
    * Phase 8.8.3-B3.6: Update price from WebSocket
    * Called by KrakenWebSocketAdapter when real-time prices arrive
@@ -1151,6 +1163,8 @@ export class LivePricingAdapter {
   // gone with the third-party machinery — only venue feeds write this cache.
   updateCache(
     symbol: string,
+    // B-SYMBOL-CLASS-IDENTITY P6a: REQUIRED, no default, and before `source` so an old call cannot compile.
+    assetClass: AssetClass,
     price: number,
     source: 'kraken_ws' | 'kraken_equities_ws' | 'kraken_rest' = 'kraken_ws',
     // B-EXIT-PROVENANCE: REQUIRED, no default. A default here would silently mislabel a future
@@ -1188,6 +1202,7 @@ export class LivePricingAdapter {
   ): void {
     const pipelineStart = Date.now(); // Directive 9.0.C: Track pipeline time
     const normalized = this.normalizeSymbol(symbol);
+    const key = this.keyOf(symbol, assetClass);
     const timestamp = new Date().toISOString();
     const now = Date.now();
     
@@ -1195,14 +1210,15 @@ export class LivePricingAdapter {
     // r2 (Langston chunk-3 C1): ONE predicate decides both halves. The value line used `??` (which catches `undefined`)
     // and the stamp line `!== null` (which misses it), so an `undefined` argument wrote a receipt time for a print that
     // did not exist. Production callers are type-guarded; test files sit outside tsc and call this with three arguments.
-    const _prevRow = this.priceCache.get(normalized);
+    const _prevRow = this.priceCache.get(key);
     const _hasPrint = lastTradePrice != null;
     const _lastTradePrice = _hasPrint ? lastTradePrice : (_prevRow?.lastTradePrice ?? null);
     const _lastTradeReceivedAtMs = _hasPrint ? now : (_prevRow?.lastTradeReceivedAtMs ?? null);
 
     // D2: Always update cache on EVERY WebSocket tick
-    this.priceCache.set(normalized, {
+    this.priceCache.set(key, {
       symbol: normalized,
+      assetClass,
       price,
       timestamp,
       // P19-B8.9a: the FOURTH mislabel, hiding inside the method — this ternary
@@ -1262,8 +1278,8 @@ export class LivePricingAdapter {
       });
     }
     
-    if (!this.trackedSymbols.has(normalized)) {
-      this.trackedSymbols.add(normalized);
+    if (!this.trackedSymbols.has(key)) {
+      this.trackedSymbols.add(key);
     }
     
     // Phase 8.8.3-I7-WS-D (D3): Broadcast EVERY cache update to frontend
@@ -1295,12 +1311,13 @@ export class LivePricingAdapter {
    * Called when a trade opens to establish a lastKnownGoodPrice anchor
    * This prevents mock fallback from using fabricated prices on exit
    */
-  seedLastKnownGoodPrice(symbol: string, price: number): void {
+  seedLastKnownGoodPrice(symbol: string, assetClass: AssetClass, price: number): void {
     const normalized = this.normalizeSymbol(symbol);
+    const key = this.keyOf(symbol, assetClass);
     const timestamp = new Date().toISOString();
     
     // Only seed if we don't have a more recent real price
-    const existing = this.priceCache.get(normalized);
+    const existing = this.priceCache.get(key);
     if (existing && existing.source !== 'mock' && existing.source !== 'entry_seed') {
       const age = Date.now() - existing.cachedAt;
       if (age < 60000) { // Keep existing real price if less than 60s old
@@ -1309,8 +1326,9 @@ export class LivePricingAdapter {
       }
     }
     
-    this.priceCache.set(normalized, {
+    this.priceCache.set(key, {
       symbol: normalized,
+      assetClass,
       price,
       timestamp,
       source: 'entry_seed',
@@ -1332,8 +1350,8 @@ export class LivePricingAdapter {
     });
     
     // Ensure symbol is tracked
-    if (!this.trackedSymbols.has(normalized)) {
-      this.trackedSymbols.add(normalized);
+    if (!this.trackedSymbols.has(key)) {
+      this.trackedSymbols.add(key);
     }
     
     console.log(`[B9.PRICING][ENTRY_SEED] ${normalized}: Seeded price cache with entry price $${price.toFixed(2)}`);
@@ -1351,8 +1369,10 @@ export class LivePricingAdapter {
   /**
    * Phase 8.8.3-I7-WS-E: Check if symbol has active WebSocket subscription
    */
-  private hasWsSubscription(symbol: string): boolean {
-    if (!this.wsSubscriptionChecker) {
+  private hasWsSubscription(symbol: string, assetClass: AssetClass): boolean {
+    // B-SYMBOL-CLASS-IDENTITY P6a: the checker is the CRYPTO WS subscription list. An xStock is never on it,
+    // even when its ticker spells a crypto pair, so a non-crypto class answers false before the ticker is compared.
+    if (assetClass !== 'crypto_spot' || !this.wsSubscriptionChecker) {
       return false;
     }
     const subscribedSymbols = this.wsSubscriptionChecker();
@@ -1365,21 +1385,23 @@ export class LivePricingAdapter {
   /**
    * Phase 8.8.3-I7-WS-E: Record REST fallback metric
    */
-  private recordRestFallback(symbol: string, reason: RestFallbackReason): void {
-    const existing = this.restFallbackMetrics.get(symbol);
+  private recordRestFallback(symbol: string, assetClass: AssetClass, reason: RestFallbackReason): void {
+    const key = this.keyOf(symbol, assetClass);
+    const existing = this.restFallbackMetrics.get(key);
     if (existing) {
       existing.count++;
       existing.lastReason = reason;
       existing.lastTimestamp = Date.now();
     } else {
-      this.restFallbackMetrics.set(symbol, {
+      this.restFallbackMetrics.set(key, {
         symbol,
+        assetClass,
         count: 1,
         lastReason: reason,
         lastTimestamp: Date.now()
       });
     }
-    console.log(`[I7-WS-E][REST_FALLBACK] symbol=${symbol} reason=${reason}`);
+    console.log(`[I7-WS-E][REST_FALLBACK] symbol=${symbol} reason=${reason} class=${assetClass}`);
   }
 
   /**
@@ -1390,13 +1412,14 @@ export class LivePricingAdapter {
    * - Log warning if cache age ≥3s
    * - REST fallback if: cache stale >2s OR no WS subscription
    */
-  async getPriceWithFallback(symbol: string, staleThresholdMs: number = 5000): Promise<PriceQuote | null> {
+  async getPriceWithFallback(symbol: string, assetClass: AssetClass, staleThresholdMs: number = 5000): Promise<PriceQuote | null> {
     const normalized = this.normalizeSymbol(symbol);
-    const cached = this.priceCache.get(normalized);
+    const key = this.keyOf(symbol, assetClass);
+    const cached = this.priceCache.get(key);
     const now = Date.now();
     
     // Phase 8.8.3-I7-WS-E: Check WebSocket subscription status
-    const hasWsSub = this.hasWsSubscription(normalized);
+    const hasWsSub = this.hasWsSubscription(normalized, assetClass);
     
     if (cached) {
       const age = now - cached.cachedAt;
@@ -1437,19 +1460,19 @@ export class LivePricingAdapter {
       
       // I7-WS-E: Cache is stale, determine reason and fallback
       if (!hasWsSub) {
-        this.recordRestFallback(normalized, 'no_ws_subscription');
+        this.recordRestFallback(normalized, assetClass, 'no_ws_subscription');
       } else {
-        this.recordRestFallback(normalized, 'cache_stale');
+        this.recordRestFallback(normalized, assetClass, 'cache_stale');
       }
     } else {
       // No cache at all
-      this.recordRestFallback(normalized, hasWsSub ? 'cache_miss' : 'no_ws_subscription');
+      this.recordRestFallback(normalized, assetClass, hasWsSub ? 'cache_miss' : 'no_ws_subscription');
     }
     
     // Perform REST fallback
     try {
-      await this.fetchPrice(normalized);
-      const updated = this.priceCache.get(normalized);
+      await this.fetchPrice(normalized, assetClass);
+      const updated = this.priceCache.get(key);
       if (updated) {
         return {
           symbol: updated.symbol,
@@ -1495,6 +1518,7 @@ export class LivePricingAdapter {
     totalFallbacks: number;
     bySymbol: Array<{
       symbol: string;
+      assetClass: AssetClass;
       count: number;
       lastReason: string;
       lastTimestamp: string;
@@ -1511,20 +1535,21 @@ export class LivePricingAdapter {
     const summary = { cache_stale: 0, no_ws_subscription: 0, cache_miss: 0 };
     let totalFallbacks = 0;
     
-    const bySymbol = Array.from(this.restFallbackMetrics.entries()).map(([symbol, metric]) => {
+    const bySymbol = Array.from(this.restFallbackMetrics.entries()).map(([key, metric]) => {
       totalFallbacks += metric.count;
       summary[metric.lastReason] = (summary[metric.lastReason] || 0) + metric.count;
       
-      const cached = this.priceCache.get(symbol);
+      const cached = this.priceCache.get(key);
       const wsTimestamp = (cached?.source === 'kraken_ws' || cached?.source === 'kraken_equities_ws') ? cached.timestamp : null;
       
       return {
-        symbol,
+        symbol: metric.symbol,
+        assetClass: metric.assetClass,
         count: metric.count,
         lastReason: metric.lastReason,
         lastTimestamp: new Date(metric.lastTimestamp).toISOString(),
         wsTimestamp,
-        hasWsSubscription: this.hasWsSubscription(symbol)
+        hasWsSubscription: this.hasWsSubscription(metric.symbol, metric.assetClass)
       };
     });
     
@@ -1591,8 +1616,9 @@ krakenWebSocketAdapter.on('priceTick', (evt: PriceTickEvent) => {
     // ⭐ THE LAST HOP. `evt.bid`/`evt.ask` are REQUIRED on `PriceTickEvent` via the typed emit,
     // so a producer that does not state them cannot compile.
     if (_p !== null) {
+      // B-SYMBOL-CLASS-IDENTITY P6a: priceTick comes only from the crypto WS (PriceTickEvent.source is 'kraken_ws').
       livePricingAdapter.updateCache(
-        evt.symbol, evt.price, evt.source, _p, evt.bid, evt.ask, evt.sidesCapturedAtMs,
+        evt.symbol, 'crypto_spot', evt.price, evt.source, _p, evt.bid, evt.ask, evt.sidesCapturedAtMs,
         evt.venueObservedAtMs, evt.lastTradePrice, evt.sideSizes ?? null, evt.traceId,
       );
     }

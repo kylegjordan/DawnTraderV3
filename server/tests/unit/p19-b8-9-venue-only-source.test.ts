@@ -72,9 +72,9 @@ describe('P19-B8.9 (OBJ-2): xstock class-gate — a quiet venue is answered, nev
     vi.useFakeTimers();
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     // Seed via the venue write path (plain pair-universe form — the stored-position shape).
-    livePricingAdapter.updateCache('AAPL/USD', 214.25, 'kraken_equities_ws');
+    livePricingAdapter.updateCache('AAPL/USD', 'xstock_spot', 214.25, 'kraken_equities_ws');
     vi.advanceTimersByTime(30_000); // well past the 5s display staleness threshold
-    const q = await livePricingAdapter.getPriceWithFallback('AAPL/USD', 5000);
+    const q = await livePricingAdapter.getPriceWithFallback('AAPL/USD', 'xstock_spot', 5000);
     expect(fetchSpy).not.toHaveBeenCalled(); // the structurally-wasted REST ask is GONE
     expect(q).not.toBeNull();
     expect(q!.price).toBe(214.25);
@@ -83,7 +83,7 @@ describe('P19-B8.9 (OBJ-2): xstock class-gate — a quiet venue is answered, nev
 
   it('an unknown xstock symbol with no cache yields null — empty-handed honesty, no fetch', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
-    const q = await livePricingAdapter.getPriceWithFallback('HOOD/USD', 5000);
+    const q = await livePricingAdapter.getPriceWithFallback('HOOD/USD', 'xstock_spot', 5000);
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(q).toBeNull();
   });
@@ -92,8 +92,8 @@ describe('P19-B8.9 (OBJ-2): xstock class-gate — a quiet venue is answered, nev
 describe('P19-B8.9 (OBJ-5): peekCachedPrice — read-only display substrate', () => {
   it('returns the held entry with source + age, and never fetches', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
-    livePricingAdapter.updateCache('TESTPEEK/USD', 42.5, 'kraken_ws');
-    const peek = livePricingAdapter.peekCachedPrice('TESTPEEK/USD');
+    livePricingAdapter.updateCache('TESTPEEK/USD', 'crypto_spot', 42.5, 'kraken_ws');
+    const peek = livePricingAdapter.peekCachedPrice('TESTPEEK/USD', 'crypto_spot');
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(peek).not.toBeNull();
     expect(peek!.price).toBe(42.5);
@@ -101,6 +101,25 @@ describe('P19-B8.9 (OBJ-5): peekCachedPrice — read-only display substrate', ()
     expect(peek!.ageMs).toBeGreaterThanOrEqual(0);
   });
   it('returns null for a symbol we hold nothing for', () => {
-    expect(livePricingAdapter.peekCachedPrice('NOSUCHPAIR/USD')).toBeNull();
+    expect(livePricingAdapter.peekCachedPrice('NOSUCHPAIR/USD', 'crypto_spot')).toBeNull();
+  });
+});
+
+describe('B-SYMBOL-CLASS-IDENTITY P6a: one ticker under two asset classes holds two cache entries', () => {
+  it('DASH/USD as crypto_spot and as xstock_spot never overwrite each other', () => {
+    livePricingAdapter.updateCache('DASH/USD', 'crypto_spot', 31.5, 'kraken_ws');
+    livePricingAdapter.updateCache('DASH/USD', 'xstock_spot', 142.75, 'kraken_equities_ws');
+    const crypto = livePricingAdapter.peekCachedPrice('DASH/USD', 'crypto_spot');
+    const xstock = livePricingAdapter.peekCachedPrice('DASH/USD', 'xstock_spot');
+    expect(crypto).not.toBeNull();
+    expect(xstock).not.toBeNull();
+    expect(crypto!.price).toBe(31.5);
+    expect(crypto!.source).toBe('kraken_ws');
+    expect(xstock!.price).toBe(142.75);
+    expect(xstock!.source).toBe('kraken_equities_ws');
+    expect(livePricingAdapter.keyOf('DASH/USD', 'crypto_spot')).not.toBe(livePricingAdapter.keyOf('DASH/USD', 'xstock_spot'));
+  });
+  it('a bad class refuses at the key rather than resolving one from the symbol', () => {
+    expect(() => livePricingAdapter.keyOf('DASH/USD', 'not_a_class' as never)).toThrow();
   });
 });
