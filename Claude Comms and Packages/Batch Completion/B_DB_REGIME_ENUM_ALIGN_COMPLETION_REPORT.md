@@ -33,25 +33,36 @@ Kyle's KD-119 no-delete hold remains binding over the twelve dormant adaptive/DS
 - Coltrane independently reproduced the runtime/build identity, clean tree, migration row, 7/7 physical shapes, two proof rows and exact proof-source blob, then ruled Step 8 PROCEED on evidence ref `8a914667f41e1473cc1a434df3217335ceeffaf8`.
 - A fresh reader attacked the load-bearing KD-119 mechanism and absence claims; all six hits were re-derived and folded into the provenance pack (`REVIEWER: claim-only · /root/b1263_dead_limb_fresh_reader · HIT · re-derived yes`).
 
-## Governance files actually changed
+## Governance files actually changed — copied from the Step 10 tier ledger
 
-- `B_DB_REGIME_ENUM_ALIGN_SCOPE.md`
-- `B_DB_REGIME_ENUM_ALIGN_PRE_AUDIT.md`
-- `B_DB_REGIME_ENUM_ALIGN_STEP4.md`
-- `B_DB_REGIME_ENUM_ALIGN_KD119_PROVENANCE.md`
-- `B_DB_REGIME_ENUM_ALIGN_COMPLETION_REPORT.md`
-- `SYSTEM_MANUAL.md`
-- `SYSTEM_IMPACT_MAP.md`
-- `BATCH_CATALOG.md`
-- `PHASE_HISTORY.md`
-- `SPRINT_TO_LIVE_PLAN.md`
-- `RUNNING_ISSUES.md`
-- `CHANGES_AND_FIXES.md`
-- `DELETED_COMPONENTS_LOG.md`
-- `MULTI_ASSET_VTS_EXPANSION_PLAN.md`
-- `CC_C_SESSION_TASK_LIST.md`
-- `MEMORY.md`
-- `MEMORY_CC_C.md`
+**CHANGE-CLASS: architecture**
+
+| document | verdict | line |
+|---|---|---|
+| **Tier 1** | | |
+| T1 scope — `B_DB_REGIME_ENUM_ALIGN_SCOPE.md` | ✅ | change-class and objectives, rebuilt on the shared parent |
+| T1 pre-audit — `B_DB_REGIME_ENUM_ALIGN_PRE_AUDIT.md` | ✅ | audit and plan, one document |
+| T1 completion report — `B_DB_REGIME_ENUM_ALIGN_COMPLETION_REPORT.md` | ✅ | this report, with this ledger |
+| T1 `BATCH_CATALOG.md` | ✅ | batch row |
+| T1 `PHASE_HISTORY.md` | ✅ | close entry |
+| T1 `SYSTEM_MANUAL.md` | ✅ | regime enum and seven-field record contract |
+| T1 `SYSTEM_IMPACT_MAP.md` | ✅ | writers, readers and the dormant limb under the KD-119 hold |
+| T1 `PHASE_19_PLAN.md` | N/A — no row there | no `#1263` or batch row (0 matches; same grep finds 2 in `SPRINT_TO_LIVE_PLAN.md`) |
+| T1 `SPRINT_TO_LIVE_PLAN.md` — CC-C list row | ✅ | row 1 at Step 11 with the KD-121 and KD-142 placements; flips to closed with this report linked on Langston's confirmation; KD-73 rows 129 and 131 preserved |
+| T1 shared `MEMORY.md` | N/A — no shared truth changed | batch state lives in `MEMORY_CC_C.md`; the earlier bullet list named `MEMORY.md` in error (no commit to the shared file carries this batch) |
+| T1 `MEMORY_CC_C.md` | ✅ | CURRENT POSITION |
+| T1 Langston's `MEMORY.md` | ✅ | via `langston-memory-write`, 139,298 → 139,272 B against the 143,856 B ceiling (Step 4 record §12) |
+| T1 session task list — `CC_C_SESSION_TASK_LIST.md` | ✅ mine / N/A ×3 — CC_A, CC_B, CC_INFRA not mine | updated at Step 10 and in the Step 11 rebuild; KD-142 rows added |
+| **Tier 2** | | |
+| T2 Step 4 record — `B_DB_REGIME_ENUM_ALIGN_STEP4.md` | ✅ | implementation, deploy, verification and Step 10 record |
+| T2 `B_DB_REGIME_ENUM_ALIGN_KD119_PROVENANCE.md` | ✅ | the twelve dormant rows and their technical disposition |
+| T2 `RUNNING_ISSUES.md` | ✅ | `#1263` entry with homes |
+| T2 `CHANGES_AND_FIXES.md` | ✅ | change entry |
+| T2 `DELETED_COMPONENTS_LOG.md` | ✅ | removals, plus the twelve held rows listed as left intentionally |
+| T2 `MULTI_ASSET_VTS_EXPANSION_PLAN.md` | ✅ | regime enum note |
+| T2 `PRE_LIVE_SPRINT.md` | ✅ (PM Claude, 8b59301e9) | `B-JANUARY-LIMB-CLEANUP` placed after live, behind the row-78 census |
+| T2 `POST_AUDIT_ROADMAP.md` | N/A | no roadmap item changes (0 matches) |
+| T2 `ADJUSTMENT_FRAMEWORK.md` | N/A | no calibration knob or epoch changed (0 matches) |
 
 No progress report existed to convert. The Step 4 change list is the continuous implementation/deploy/verification/governance record; this report is its Step 11 conversion.
 
