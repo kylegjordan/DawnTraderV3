@@ -183,3 +183,177 @@ The boundary check read the whole system-alert store for the exact `2026-12-01` 
 Alert `f8188c60-c0db-4fc2-a316-b6a4c8e59d68` is now scheduled for `2026-12-01T02:05:00Z`, ten minutes before the sweep, with dedupe key `b-disk-headroom-p9-direct-peak-2026-12-01`. Its body requires the direct database-size reading, the November sampled series with its expected count and phase bound, the per-table/per-partition comparison against the 2026-11-07 baseline, separate attribution of B-DB-SIZE-RELIEF, and the no-months-figure boundary. A direct read-back returned the exact row in `scheduled` state with `fired_at`, `acknowledged_at`, and `resolved_at` all null, owner metadata `CC-INFRA`, and the exact trigger/sweep instants. P9 is now genuinely armed.
 
 MISTAKE: wrong-object [B-DISK-HEADROOM] — the approved plan text was treated as proof that its timed alert existed; the alert store held no P9 carrier, now armed and read back as `f8188c60-c0db-4fc2-a316-b6a4c8e59d68`.
+
+## P9 — December 1 peak read worksheet (Step 9)
+
+- **Direct peak.** At the 02:05 UTC reminder, read the database size in bytes through the governed read-only SQL path. Record the database timestamp alongside the value and confirm it precedes the actual start of the 02:15 UTC sweep. A reading after the sweep starts is a missed pre-sweep sample.
+- **Comparable inventory.** In the same window, capture the size and timestamp for each parent and its leaf partitions, including schema, names and partition bounds. Sum each set of children once. Compare with §1.8 of the [pinned pre-audit](../Scope%20Files/B_DISK_HEADROOM_PRE_AUDIT.md) at `c5682ec6b6601e9eb1c6de228dcc9e01811314b4`, blob `4e9c69501a217138d24ad079d0c0ab2651c6ec6b`. It records 135.532 GiB on November 7 at 06:59 UTC, plus parent totals and selected October child sizes. Preserve the source precision for rounded figures and mark unmatched historical partitions as unavailable.
+- **Bar retention control.** The same pre-audit’s §1.5 gives 22,447,267,840 bytes (20.906 GiB) across 18 April–September children of the three bar parents in the registered eligibility read. Report that control alongside the measured peak. Use the production drop proof in P10 and the current catalog to attribute changes to bar retention.
+- **November samples.** Record the retained `database_size_logs` timestamps, count and maximum for November. Reconcile the November 25–30 daily samples and process-start samples against actual restarts. For each comparable sample before its sweep, estimate the possible shortfall using the actual hours to the sweep and the registered 0.16–0.22 GiB/hour rate. Keep the estimate separate from the direct peak.
+- **Other changes.** Check the six-parent B-DB-SIZE-RELIEF progress report §3a at `f75d15d2aec326ce4cda855f2ee3792d56b3a389`. Attribute a drop to that batch only when its manifest and the current inventory agree. Report the measured peak, the bar control, comparable deltas and any unattributed remainder. The months figure remains held.
+
+### Dec 1 P9 direct size and inventory capture
+
+The governed staging reader measured **116,629,998,739 bytes (108.620151 GiB)** at DB time `02:05:03.384478 UTC`, ending `02:05:03.794307 UTC`. The reader reported unlocked, and there was no deployment lock at entry. The tool display truncated the inventory in that response. A separate catalog and November-samples read at `02:05:43.262591–02:05:43.400529 UTC` retained the complete inventory before the scheduled 02:15 UTC sweep. That supplemental read omitted the database-size function. Its [CSV](evidence/B_DISK_HEADROOM_P9_20261201_INVENTORY.csv), canonical LF length **119,162 bytes**, SHA-256 `a359fd627286cfd636bf705804bd100ca75e1e32819e1864c8a7b1b6571f6344`, contains **434 leaves in 16 public top-level partition trees**, plus the retained November size samples. The summed leaves account for 103,086,235,648 bytes at the separately timed inventory.
+
+The direct read is 26.911849 GiB lower than the rounded Nov 7 reference of 135.532 GiB. Keep that whole-database change unattributed pending like-for-like attribution. The three enrolled bar parents total 8,074,190,848 bytes now. Their registered pre-proof April–September control measured 22,447,267,840 bytes across 18 target leaves. P8 separately proved 14,830,919,680 bytes dropped in 14 of the remaining leaves after Stage A and B. Use those manifest-backed results for bar-retention attribution. B-DB-SIZE-RELIEF's §3a worksheet at `f75d15d2a` supplies the six-parent comparison and independently reviewed manifest boundary. Its next scheduled post-drop observation is Dec 2. Keep the two batches' claims separate.
+
+The retained November series has 89 samples. Its maximum is 136.8163 GiB at Nov 8 01:31:49.275352 UTC. The Nov 25–30 sample subset has 10 rows and the same-date B75 log recorded six starts at 02:15:02–03 UTC. Only the Nov 25 and 26 00:03 UTC samples precede their same-day sweep, each by about 2.198 hours. The registered slope gives an estimated shortfall of about 0.352–0.484 GiB for each. The eight post-start samples remain in the evidence and have no same-day pre-sweep estimate. Two sampling phase shifts line up with the retained Nov 26 restart 716 and Nov 28 restart 717 witnesses. The restart provenance of the additional Nov 26 11:51 and Nov 29 13:46 samples remains unassigned.
+
+Keep P9 at Step 9 pending the actual Dec 1 sweep start readback and manifest-backed comparison. Keep reminder `f8188c60` under its evidence rule. The months figure remains held.
+
+**Actual sweep start.** At 02:15:17.543075 UTC the December 1 active B75 log recorded run `361cb843-f748-417b-9f86-1b525bdb948f` starting at 02:15:03.219 UTC. The prior rotated log returned the corresponding Nov 28–30 start records as controls. The 02:05:03.384478 UTC direct size reading preceded this sweep by 9m 59.835s. Sweep completion and manifest attribution remain the next evidence read. Keep `f8188c60` governed.
+
+### P9 pinned comparison and reminder disposition
+
+The 02:05:43 UTC inventory was re-summed from the canonical CSV in published 0cabf12425b1ab5721f7c8031bb1f56676849c6a. All 16 parent counts and byte totals agree with their leaf populations, 434 leaves and 103,086,235,648 bytes. The Nov 7 06:59 UTC baseline in pre-audit §1.8 lists 15 comparable parent totals rounded to 0.001 GiB. December's 16th measured parent has no listed baseline. Values below are leaf roll-ups, and display rounding limits the precision of the changes.
+
+| Partition parent | Nov 7 GiB | Dec 1 GiB | Change GiB | Dec 1 leaves |
+| --- | ---: | ---: | ---: | ---: |
+| crypto_perp_ohlc_1m | 3.082 | 3.219 | +0.137 | 46 |
+| crypto_perp_ticker_snap | 10.407 | 10.610 | +0.203 | 46 |
+| crypto_spot_ohlc_1m | 10.005 | 3.093 | -6.912 | 14 |
+| crypto_spot_ticker_snap | 3.402 | 5.780 | +2.378 | 18 |
+| exit_decision_archive | 0.017 | 0.028 | +0.011 | 18 |
+| macro_feed_archive | 0.024 | 0.039 | +0.015 | 18 |
+| pair_scan_archive | 7.290 | 11.137 | +3.847 | 18 |
+| signal_eval_archive | 39.535 | 20.006 | -19.529 | 31 |
+| signal_eval_provenance | 7.551 | 11.552 | +4.001 | 18 |
+| switch_on_shadow_evidence | 0.733 | 0.720 | -0.013 | 15 |
+| xstock_bar_aggregate_revision | unavailable | 0.003 | unavailable | 76 |
+| xstock_bar_revision_event | 4.822 | 3.622 | -1.200 | 24 |
+| xstock_perp_ohlc_1m | 1.768 | 0.334 | -1.434 | 14 |
+| xstock_perp_ticker_snap | 2.215 | 3.636 | +1.421 | 18 |
+| xstock_spot_ohlc_1m | 13.659 | 4.093 | -9.566 | 14 |
+| xstock_spot_ticker_snap | 19.747 | 18.135 | -1.612 | 46 |
+
+All eight named October monthly children in §1.8 are present in the December pre-sweep inventory. In its listed order their current bytes are 6,654,566,400, 6,533,939,200, 3,146,555,392, 2,135,810,048, 1,974,263,808, 1,665,654,784, 380,223,488 and 178,659,328. Historical child sizes are rounded in the source. Other historical leaves have no named baseline to difference. The approximate 12.614 GiB difference between direct DB size and enumerated leaves uses two read instants and is not an attributed nonpartitioned total.
+
+The 20.906 GiB policy control is the historical 18-child eligibility sum. P8 proved 14,830,919,680 bytes (13.812 GiB) for its 14 production drops after the separate proof stages. Assign those confirmed bar-retention drops only to this batch. The six B-DB-SIZE-RELIEF parents remain separate. Their exact post-drop comparison is scheduled for Dec 2 in that batch, and their net catalog changes above are not proof of bytes freed by its cutover. The direct logical-size observation is 54.31% of the 200 GiB instrument bound and 58.32% of the 186.26 GiB alternate bound. Neither measures provider billing. The exact former 65% threshold alert c0a0b00d was already resolved on Nov 11 and needs no transition.
+
+The exact f8188c60 prompt is an event-wait reminder, last read active and unacknowledged. Its required closure proof is the recorded and pushed P9 measurement, November series, comparison and separately attributed retention evidence. The Dec 1 B75 terminal remains an independent follow-through: run 361cb843 confirmed starting at 02:15:03.219 UTC, with xStock spot, xStock perp and crypto spot ticker partition drops reported by 02:46 UTC. It had not printed DONE at 02:50 UTC. Inspect its natural terminal and any needed manifest-backed evidence at the next safe read while retaining the separate Dec 2 comparison.
+
+At 02:55:42 UTC the exact run still had live workers and no terminal. It had advanced to four ticker partition drops and was processing the xstock_spot_ohlc_1m October child, which had 2,135,810,048 bytes at the pre-sweep catalog timestamp. That is a processing record, not a confirmed bar drop. Next terminal recheck at natural completion or the 03:12 UTC return after P10.
+
+### Dec 1 P9 reminder and B75 terminal catch-up
+
+Reminder `f8188c60-c0db-4fc2-a316-b6a4c8e59d68` was resolved by `codex-infra` at 02:59:56.467 UTC using the pushed P9 evidence at `9f13e4af4cf6b3c65292fc65b2013b33ec7c8a11`. Exact CI `46565229025` passed all four jobs. The sweep follow-through stays open.
+
+At 03:49:40.633 UTC run `361cb843-f748-417b-9f86-1b525bdb948f` still had workers 4056963 and 4056974 live, and 29 matching log records. It was processing the October `signal_eval_provenance` partition. Among the preceding drop records were `pair_scan_archive/2026-10` (31 slices and 6,533,939,200 bytes), `exit_decision_archive/2026-10` (13,443,072 bytes), and `macro_feed_archive/2026-10` (21,225,472 bytes). At 03:52:14.287 UTC the run still lacked DONE, with the three prior daily DONE records as controls. These are sweep log results and provide no refreshed direct database-size measurement. OLD/PM receipt `1577170510276464741`. Recheck natural terminal or with the 04:12 UTC P10 return. Keep the Dec 2 size-relief comparison separate.
+
+The distinct pool warning `e6796741-1f83-47d1-83a7-6a657ba7c1a7` auto-resolved at 03:07:30.906 UTC under the database pool monitor. The xStock writer warning `295b3955-a70e-473b-8f2f-378143bfea6b` remains active with ANALYST and OLD. Neither finding changes the recovery holds.
+
+### Dec 1 B75 terminal and pre-sweep attribution
+
+At 04:06:30.547766 UTC the active log showed DONE for exact run `361cb843-f748-417b-9f86-1b525bdb948f`. The same workers were no longer present at 04:06:26.284490 UTC. The sweep examined 14 candidate partitions and recorded 14 drops, no failed or held partitions, 23,788,199,936 hot bytes freed (22.154488 GiB), and 2,888,123,428 warm bytes written (2.689775 GiB). The terminal duration was 6,661,914 ms from the 02:15:03.219 UTC start. It separately reported 148,764 plain rows and 13 snapshot rows deleted, with zero failures for each.
+
+At 04:06:42.339028 UTC a read of the 14 child drop records reproduced both byte totals. A key join on parent and exact child to the pinned 02:05:43 UTC P9 inventory matched exactly one row and the recorded hot bytes for each of the 14 children.
+
+| Group | Children | Hot bytes in drop records | Warm bytes in drop records |
+| --- | ---: | ---: | ---: |
+| Ticker snapshots | 4 | 5,492,162,560 | 738,097,035 |
+| One-minute bars | 4 | 4,077,019,136 | 556,227,039 |
+| Revision events | 1 | 745,472 | 66,373 |
+| Other archive parents | 5 | 14,218,272,768 | 1,593,732,981 |
+| Total | 14 | 23,788,199,936 | 2,888,123,428 |
+
+The bar group comprises the October xStock spot, xStock perp and crypto spot monthly children and the Oct 31 crypto perp day. The logged warm bytes are attributed to the sweep; independent manifest verification and any fresh direct database-size read remain separate. Keep the Dec 2 B-DB-SIZE-RELIEF comparison distinct. OLD/PM receipt `1577174199066431489`.
+
+### Dec 1 manifest verification and fresh direct size read (Infra Claude)
+
+This section supplies the two reads the previous section left separate. The manifest read, the census, the first controls and the size read ran in one governed `dt-sql` session (read-only reader, staging) that began at `2026-12-01 10:07:48.287919 UTC`. The exact-name absence check and the second size read were a separate read about 10 seconds later.
+
+**Object and population.** The manifests are every `data_archive_manifest` row whose `hot_partition_dropped_at` falls inside run `361cb843-f748-417b-9f86-1b525bdb948f`, from its 02:15:03 UTC start to its 04:06:31 UTC DONE. Each row was left-joined to `data_archive_exact_evidence` on `manifest_id`.
+
+| Manifest group | Rows | Compressed bytes | Rows archived |
+| --- | ---: | ---: | ---: |
+| The 14 dropped children (12 single rows, plus 31 daily rows each for `pair_scan_archive` and `signal_eval_provenance` October) | 74 | 2,888,123,428 | 55,079,633 |
+| Disk-file archives (`data_aggregates`, its 24 hourly files, `phase15b_dbs_telemetry`, its consumer sites, `vts_eval_history`) | 28 | 16,808,577 | 574,459 |
+| xStock 15-minute and 60-minute snapshot rows | 2 | 1,073 | 13 |
+| **Total** | **104** | **2,904,933,078** | **55,654,105** |
+
+- **All 104 are verified.** All 104 have an evidence row. In all 104 the source, exported and downloaded row counts equal the manifest row count, and the object checksum equals the manifest checksum. All 104 are `warm / active / source-count-matched`.
+- **The warm bytes reconcile exactly.** The 74 child manifests total 2,888,123,428 compressed bytes, the same figure as the sweep's logged warm bytes. The 2 snapshot manifests hold 13 rows, matching the sweep's 13 snapshot rows deleted.
+- **The hot bytes do not reconcile at manifest level, and the reason is known.** The 62 daily manifests for `pair_scan_archive` and `signal_eval_provenance` record an original partition size of 0. The other 12 children record 10,599,694,336 bytes. The child drop records already reproduced the full 23,788,199,936 (previous section). The remaining 13,188,505,600 bytes are the two monthly parents' hot bytes. The log gives 6,533,939,200 of that for `pair_scan_archive`, so `signal_eval_provenance` accounts for 6,654,566,400. That last figure is derived by subtraction, not read.
+
+**Hot children absent, with controls.** None of the 14 dropped child tables still exists. The check resolves each name in the catalog, so a control is needed to show that a name built that way finds a table that is present.
+- The three October one-minute bar children (xStock spot, xStock perp, crypto spot) were checked in the manifest read. Their November siblings were present, along with `pair_scan_archive` and `signal_eval_provenance` for November: 5 of 5.
+- The other 11 children were checked by exact name in a second read. All 11 were absent, and 9 of 9 next-period neighbours were present.
+
+The 30 disk-file and snapshot manifests carry no partition, so no catalog check applies to them.
+
+**Whole-table census (warm vs cold).** This covers every manifest row, not only Dec 1.
+
+| Tier / state / basis | Rows | Compressed bytes | Newest created |
+| --- | ---: | ---: | --- |
+| cold / active / unverified-legacy | 4 | 117,461,261 | 2026-07-08 |
+| warm / active / gate-deployed-unrecorded | 4 | 339,455,041 | 2026-10-17 |
+| warm / active / source-count-matched | 6,512 | 25,348,876,475 | 2026-12-01 04:06:03 |
+| warm / active / unverified-legacy | 561 | 41,002,833,365 | 2026-10-16 |
+| warm / migrated / unverified-legacy | 3 | 17,591,100 | 2026-05-06 |
+
+Nothing has moved to cold since July 8. Dec 1 added only `source-count-matched` warm rows.
+
+**Fresh direct size read.** `pg_database_size` returned **93,923,699,859 bytes (87.473262 GiB)** at `10:07:48.484716 UTC`. A second read 10 seconds later returned 93,923,863,699. Against the P9 pre-sweep reading of 116,629,998,739 bytes at `02:05:03.384478 UTC`, the database is **22,706,298,880 bytes (21.146889 GiB) smaller**.
+That is 1,081,901,056 bytes less than the 23,788,199,936 the sweep freed. ⚠️ **The gap is unattributed.** The two readings are eight hours apart, and the database kept growing between them. Ten seconds alone showed 163,840 bytes of growth. Nothing here separates sweep effect from growth.
+
+The Dec 2 B-DB-SIZE-RELIEF comparison stays separate: this reading is not its baseline and is not its result.
+
+**What this establishes.** For the Dec 1 sweep: 14 of 14 drops, 104 of 104 manifests verified, the warm bytes reconciled exactly, the dropped tables gone with controls, and the database 21.15 GiB smaller eight hours later. Peak-headroom (P9) evidence is complete for Step 9.
+Still open:
+- the Step 10 governance items (the b70 crontab comment and the System Manual bar rows);
+- flipping the `GOVERNANCE_EXCEPTIONS` row;
+- after that push, resolving `21cacc38` and `b178ed3d`.
+
+`NOT RE-READ:` the absence claim for the 14 children and the hot-byte residual split have not had a fresh reader; both go to the reviewer as they stand. The query text is in the commit body.
+
+## Step 10 — governance and the OBJ-1 floor attribution (Infra Claude, 2026-12-01)
+
+### OBJ-1 — floor growth, attributed by family
+
+Langston's Step 2(a) ruling held the months-of-headroom figure until the floor growth was attributed. This is that attribution.
+
+**Object and population.** The "floor" is the database size less the 15 partitioned families the Nov 7 baseline listed (pre-audit line 93). Both endpoints use `pg_database_size` and per-family leaf sums (`pg_inherits`, two levels, `pg_total_relation_size`) read in one statement, so each pair shares an instant.
+- **Nov 7 06:59Z (pre-audit baseline):** 135.532 GiB database, 124.257 GiB in the 15 families, residual **11.275 GiB**. The family figures are the baseline's rounded per-table values (±~0.008 GiB on the residual).
+- **Dec 1 10:28:58Z (governed `dt-sql` read):** 93,968,723,091 B database, 80,397,090,816 B in the same 15 families, residual **13,571,632,275 B (12.6396 GiB)**.
+
+| Family | Nov 7 (GiB) | Dec 1 (GiB) | Change |
+|---|---:|---:|---:|
+| signal_eval_archive | 39.535 | 19.524 | −20.011 |
+| xstock_spot_ticker_snap | 19.747 | 18.242 | −1.505 |
+| crypto_perp_ticker_snap | 10.407 | 10.385 | −0.022 |
+| xstock_bar_revision_event | 4.822 | 3.692 | −1.130 |
+| crypto_perp_ohlc_1m | 3.082 | 3.160 | +0.078 |
+| xstock_spot_ohlc_1m | 13.659 | 2.114 | −11.545 |
+| crypto_spot_ohlc_1m | 10.005 | 1.559 | −8.446 |
+| signal_eval_provenance | 7.551 | 5.432 | −2.119 |
+| pair_scan_archive | 7.290 | 5.135 | −2.155 |
+| crypto_spot_ticker_snap | 3.402 | 2.882 | −0.520 |
+| xstock_perp_ticker_snap | 2.215 | 1.818 | −0.397 |
+| xstock_perp_ohlc_1m | 1.768 | 0.170 | −1.598 |
+| switch_on_shadow_evidence | 0.733 | 0.727 | −0.006 |
+| macro_feed_archive | 0.024 | 0.019 | −0.005 |
+| exit_decision_archive | 0.017 | 0.015 | −0.002 |
+
+- **Every fixed-window family held flat or shrank.** Only `crypto_perp_ohlc_1m` rose (+0.078 GiB). A 16th family, `xstock_bar_aggregate_revision` (3.1 MB), was not in the Nov 7 list and sits in neither sum.
+- **The growing component is the non-partitioned residual:** +1.3646 GiB over 24.146 days, about **1.720 GiB a month**. All 209 non-partitioned public tables total 13,514,350,592 B at Dec 1. The largest: `xstock_qd_probe_history` 3,677,421,568; `context_bridge_log` 3,632,865,280; `rtb_shadow_pool_members` 1,366,827,008; `amr_decision_ledger` 1,051,320,320. Nov 7 has no per-table read of the residual, so attribution *within* it is Dec 1-only.
+
+**Months of headroom (OBJ-1 formula, scope lines 52-60):** (cap − predicted peak) ÷ net monthly floor growth, with the measured Dec 1 peak 108.620151 GiB as the peak input.
+- Against **200 GiB** (`plan_cap_mb = 204800`): (200 − 108.620) ÷ 1.720 ≈ **53.1 months**.
+- Against **186.26 GiB** (decimal reading of the plan): (186.26 − 108.620) ÷ 1.720 ≈ **45.1 months**.
+
+**Caveats, stated:**
+1. **One interval of 24 days, not a rolling window** (`CLAUDE.md` rule 13). Not decision-grade until repeated.
+2. The Nov 7 residual is built from rounded per-table figures.
+3. The Dec 1 endpoint is after the sweep, but the residual is untouched by the drops: the P9-instant gap between database and families was 12.614 GiB; at 10:28:58Z it is 12.640 GiB.
+4. Bloat is included on both sides.
+5. The peak sits outside the pre-registered 139–151 GiB with-flip range. B-DB-SIZE-RELIEF's separate `signal_eval_archive` drop explains part of that; that comparison is its batch's, on Dec 2, and is not made here.
+
+`NOT RE-READ:` the residual figures, the monthly growth and both months figures have not had a fresh reader. They go to Langston for his ruling on whether they discharge the held figure.
+
+### Other Step 10 items
+
+- **The b70 crontab comment:** already done by B-DISK-FILE-TIERING at its Step 10 on 2026-11-22. Recorded here as done by that batch; nothing changed by this one.
+- **The live setting:** `data_lifecycle` re-read 30/30/30 for the three bar families at 2026-12-01 10:25:28Z (`updated_by` "B-DISK-HEADROOM OBJ-4", unchanged since 2026-11-11 08:34Z).
+- **Documents updated in this commit:** `STORAGE_POLICY.md` (line 44 bar row, §2.5 entries at line 199), `SYSTEM_MANUAL.md` (the bar row under "Per-table hot retention"), `BATCH_CATALOG.md`, `PHASE_HISTORY.md`, `CHANGES_AND_FIXES.md` (FIX-2026-12-01-A), `SPRINT_TO_LIVE_PLAN.md` (row 6), `CC_INFRA_SESSION_TASK_LIST.md`, and this change list. `SYSTEM_IMPACT_MAP.md` is N/A: no component, feeder or consumer changed; the window is a governed value the map already points at.
+- **Close order (unchanged):** Step 11 report → flip the `GOVERNANCE_EXCEPTIONS.md` declared-open row (line 44) to open-retired → push → resolve `21cacc38` and `b178ed3d` with evidence, `--by cc-infra`.

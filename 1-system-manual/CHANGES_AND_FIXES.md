@@ -4549,3 +4549,11 @@ Deploys `b8ab812de` (chunk A) + `2c986c231` (chunk B); CI green; Step-8 CONFIRME
 **Fix:** preserve the vendor label, local receipt and reader-visible revision availability as separate facts; carry exact revision evidence through 15/60-minute aggregates, snapshots and caches; apply one decision-time eligibility rule to scanner, regime refresh and post-cutover exact replay; record the evidence window in provenance; mark legacy/overwritten history unknown; separate the dashboard's clock measures. A durable unattended verdict plus a sweep hold protects the registered grade.
 
 **Verified so far:** exact implementation/reliability refs passed review and CI; the four heavy capacity legs completed over 8.3 days in 471,843/1,200,000 ms; R2prime is live in aggregate `e3a96a8126f0`. **Still open:** R2prime starts 2026-11-30T01:00Z and is first due 2026-12-10T00:15Z; PASS/FAIL and the resulting action remain Observation work.
+
+## FIX-2026-12-01-A — `B-DISK-HEADROOM` (sprint row 6, Infra Claude): the one-minute price bars were kept hot for 365 days
+
+**Symptom:** the database sat at 81% of its 200 GiB plan. The three one-minute bar families were the only monthly tables above the 30-day default (Kyle's 2026-09-28 decision; STORAGE_POLICY §2.5).
+
+**Fix:** `data_lifecycle` hot retention for `xstock_spot_ohlc_1m`, `xstock_perp_ohlc_1m` and `crypto_spot_ohlc_1m` set 365 → 30 at 2026-11-11 08:34Z (OBJ-4), after the Stage A/B archive proofs. No code changed.
+
+**Verified:** the 2026-12-01 production sweep dropped 14 of 14 targets with 104/104 manifests carrying exact evidence and all 14 children absent with controls. The setting was re-read as 30/30/30 at 2026-12-01 10:25Z. Detail: `Change Lists/B_DISK_HEADROOM_CHANGE_LIST.md`.

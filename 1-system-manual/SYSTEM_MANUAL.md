@@ -12362,7 +12362,7 @@ Defined in `module_constants.module_name = 'data_lifecycle'`:
 | Table | Hot retention | Rationale |
 |---|---|---|
 | `xstock_spot_ticker_snap` / `xstock_perp_ticker_snap` / `crypto_spot_ticker_snap` *(were `equity_*` before the B79.0e rename)* | 30d | High-churn tick data; older redundant with OHLC. Daily-partitioned: xStock spot since 2026-08-01, the other two from 2026-12-01 (B-DB-SIZE-RELIEF OBJ-4) |
-| `xstock_spot_ohlc_1m` / `xstock_perp_ohlc_1m` / `crypto_spot_ohlc_1m` *(were `equity_*`)* | **not stated here — read `data_lifecycle`** | The one-minute bar windows are Infra Claude's (sprint row 6, Kyle's 2026-09-28 decision 365 → 30). This row once read 365d and went stale, so it no longer carries a value |
+| `xstock_spot_ohlc_1m` / `xstock_perp_ohlc_1m` / `crypto_spot_ohlc_1m` *(were `equity_*`)* | **not stated here — read `data_lifecycle`** | The one-minute bar windows are Infra Claude's (sprint row 6, Kyle's 2026-09-28 decision 365 → 30, **executed 2026-11-11 08:34Z by B-DISK-HEADROOM OBJ-4**; first production sweep under it 2026-12-01, the three October children dropped after 104/104 manifests verified). This row once read 365d and went stale, so it still carries no value |
 | `signal_eval_archive` | 15d | B-DB-SIZE-RELIEF OBJ-1 (Kyle KD-60): the floor is the consumer audit's (`scripts/b4-regime-parity.ts` reads 14 days). Daily since 2026-09-01 |
 | `pair_scan_archive` / `signal_eval_provenance` / `exit_decision_archive` / `macro_feed_archive` | 30d | Trading-analysis records; deepest recurring reader is the Drift Dashboard's 30-day window. Daily from 2026-12-01 (B-DB-SIZE-RELIEF OBJ-4) |
 | `switch_on_shadow_evidence` | 90d | The documented §2.5 exception in `STORAGE_POLICY.md` (CC-C), held at 90 by alert `9399c9ed` on 2026-11-14 |
