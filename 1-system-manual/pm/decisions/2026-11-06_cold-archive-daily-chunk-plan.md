@@ -162,3 +162,9 @@ DISPOSITION: added to `B-DISK-FILE-TIERING` OBJ-3 (the cold-path rewrite in §4 
 - **Alert posture:** `c0a0b00d` stays active, owner CC-A, never acked. Its body is frozen at its 10-31 mint (130.3 GB / 65.2%), so quote the live read. **Resolve only on a MEASURED `pg_database_size` under 133,120 MiB after A1's sweep, the figure in the evidence** — the sweep exports, verifies and drops under a run-lock at 02:15Z, so expect the ~20 GiB over several nightly passes.
 
 **GROUP RECOMMENDATION FOR KYLE (CC-A + Langston; via PM Claude): slot A1 now (signal_eval_archive hot window 30 → 15 days, nothing deleted, history to warm) AND name an owner for the slope: A2 (daily partitions for `signal_eval_provenance` and `pair_scan_archive`, removing their month-long overhang) with the one-minute-bar growth tracked to its May-June 2027 levelling. CC-A proposes to own both under KD-32. Timing: before the December trough clears the warning line.**
+
+### KD-32 November decider — read 2026-12-01 09:18Z (CC-A; alert `0cb9cb7d`)
+
+**The reading.** `database_size_logs`, `max(size_mb)` over `checked_at` 2026-11-01 … 2026-11-30 (89 readings, 11-01 23:13Z → 11-30 02:35Z; denominator `plan_cap_mb` 204,800): **November peak 140,099.90 MB = 68.4 %, at 2026-11-08 01:31Z.** Positive control: the same query returns 131,683.58 at 11-01 23:13Z, the figure this pack recorded on 11-06 (131,684). Latest reading 12-01 02:35Z: 109,418.03 MB (53.4 %).
+
+**Branch taken: AT OR BELOW ~170,000 MB.** A1 is relief, not rescue; the order stands as it is. The peak came in ~20,600 MB under Langston's ~160,700 projection. HYPOTHESIS, not re-derived here: B-DB-SIZE-RELIEF's November drops (its Progress Report §3a/§3b holds the measured before/after). The A1 figures stay `RULED ON REPORTED FACT` until A1's own Step 1. The December comparison is B-DB-SIZE-RELIEF's Dec 2 06:00Z read (`d2fd4dce`), not this decider.
