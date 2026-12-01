@@ -15,5 +15,11 @@ Environment=PYTHONDONTWRITEBYTECODE=1
 ExecStart=/usr/bin/python3 /opt/token-watch/ops/store_watch.py
 ReadOnlyPaths=/var/lib/token-watch
 CPUQuota=25%
-MemoryMax=128M
+# B-TOKEN-WATCH-FOLLOWUP-MEMORY row 5 item A: 128M OOM-killed the alert CLI on its CREATE path (2026-12-01 06:00Z;
+# the page then lost to the alert-file lock, item B). Measured on staging 2026-12-01, four-term unreclaimable peak
+# (anon+slab_unreclaimable+kernel_stack+pagetables, 50 ms in-cgroup sampler, oom_kill 0) against a copy of the alert
+# file: 144.9-148.3 MiB at 9,425,126 B / 4,769 rows; 224.8 at 2x; 298.8 at 3x (~8 MiB per MB of alert file).
+# 256M is the sibling tier. It is NOT a bound: the alert file grows ~3.8 MB/month with no retention, so this holds
+# only until about 20 MB of file. The bound is the alert-file growth item, not this number.
+MemoryMax=256M
 TasksMax=64
