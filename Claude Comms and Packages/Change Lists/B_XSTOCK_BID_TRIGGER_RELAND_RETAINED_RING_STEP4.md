@@ -128,3 +128,15 @@ return {
 ## Review question
 
 Does this exact Step 4 revision carry the venue freeze through to the first eligible release and preserve both the latest and historical release evidence without changing exit decisions or prices? The r1 writer-ordering and warning-recurrence controls and r2 crossed-book controls carry forward. Staged role, rollback, timing and live delivery remain separate acceptance gates. #1191 has its own joint staging return. A14's serving receipt remains unproved.
+
+## Step 6 repository preparation — Dec 1 (CC-C, repository only, no staging read)
+
+Ref read: shared `056bcb13c771905cc0ec4402b826d737ff43118d` after `git fetch`. Serving and fallback identities are the handover's recorded values, not re-read on staging.
+
+- **Reviewed paths.** All 21 non-document paths of placement `5f98bfd17` (11 server and migration, 10 tests) have identical blobs at the shared head. `drizzle/migrations/MANIFEST.txt` is unchanged, so the ring's writer-guard migration is still the only migration between serving and head.
+- **Serving R3 `8f97c294e` → head.** R3 is an ancestor. 70 runtime-bearing paths change (server, shared, client, scripts, package, migrations; tests excluded). 59 of them are outside the ring.
+- **Literal Phase A `5ecd7ee24` → head.** Ancestor. 67 runtime-bearing paths, 56 outside the ring.
+- **What rides along.** The non-ring paths come from other owners' placed work: #961 paper writer (`2d8635ed6`), #1250 END reader (`59bfa6d49`), #1073 (`043cc70b7`), B-ENTRY-GATE increment D, B-KRAKEN-PRIMARY-KEY-RESOLUTION (`2dbc2b568`), B-ALERT-QUEUE-INTEGRITY #647(i), B-CREDENTIALS-PRIVATE-REPO OBJ-2 (including retirement of the startup test-account seeder), B-UNIVERSE-REFRESH-ACTS, B-TOKEN-ECONOMY, B-SILENT-STRATEGY-CENSUS and B-PRICE-FEED-COVERAGE. The last changes `package.json` `build` to `node scripts/build-server.mjs`.
+- **Deployer.** `scripts/dt-deploy.sh` at head hashes to `8835871626b97951292081ff2b249a91f217a80886c678e3d029ae74221ecad6`, the recorded deployer digest. At R3 and Phase A it hashed `b60e42b1…928ec`. `dt-deploy` does not install itself (#1004), so the installed copy still needs a staging-side hash match before any slot.
+- **Consequence.** Deploying the shared head is a multi-owner release, not a ring-only deploy. Each owner above must clear the slot, or a ring-only target must be built and reviewed. That choice stays with the joint slot (NEW/OLD/INFRA). No target or fallback is agreed here.
+- **Still owed before staging:** agreed exact target and fallback, boot and deploy-tool identities, compatible slot and window census, fresh xStock and exposure checks, pool/role and live migration-ledger checks, per-job CI on the target, approved role and guard-aware rollback, affected-owner clearances, then the live Discord delivery and rollback witnesses.
