@@ -171,6 +171,7 @@ The sprint order is `1-system-manual/SPRINT_TO_LIVE_PLAN.md` §4, and the observ
 - #1267 (CC-B) — user-link census: the code declares 44 links to the users table and the database enforces none; count orphans per table and which writers would throw on a missing user, THEN decide whether to enforce any link (that decision also after live); with the legacy user-ID cleanup (Kyle 2026-11-22, KD-117)
 - #1264 (CC-B) — remove the daily AI brief code, switched off in B-AI-BRIEF-OFF (Kyle 2026-11-22, KD-111; rule 18 placed deletion)
 - #1263 residue (CC-C) — the leftover database enum values no code uses (8 old strategy names, passive/learning, tuning pending, 8 walter types, 3 untraced types): record as historical or rebuild the types (Kyle 2026-11-22, KD-110)
+- B-JANUARY-LIMB-CLEANUP (CC-C) — two-phase deletion of the dormant January telemetry limb from #1263 (Kyle 2026-12-01, KD-142): phase 1 pack rows 1, 3-8, 10-12, the rehydrate helper (it runs every 60 s today) and the DSE boundary; phase 2 rows 2 and 9 only after the KD-121 replay design and B-COST-ENV-CAPTURE exist. The row-78 dead-code census rules first: anything it cannot isolate from paper or live trading is removed before live (KD-16).
 - #422 (CC-B) — `/api/active-engine/diagnostics/scan-24h` has no client consumer; the reachability census rules on it (added 2026-09-30, W40 census)
 
 - #1042 (CC-B) — `calibration_ledger.decision_grade` is a flag no code reads and no screen shows; it read true on wrong xStock fee rates (added 2026-09-29)
