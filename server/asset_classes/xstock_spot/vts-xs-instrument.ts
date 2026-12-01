@@ -20,7 +20,17 @@ import type { XsGuardReason } from './vts-xs-guard.js';
 /** `8a-P4c` increment 3 (Langston Step-4 BLOCKER-2): what the LIVE guard decided on a look — its own reason, never a
  *  re-derivation. `knobs_unavailable` = the guard could not run (no ceiling applied); it is counted, never dropped. */
 export type XsLiveReason = XsGuardReason | 'knobs_unavailable';
-export interface XsLiveJudgement { reason: XsLiveReason; ceilingMs: number | null }
+export interface XsLiveJudgement {
+  reason: XsLiveReason;
+  ceilingMs: number | null;
+  /** 8c follow-up 1 (Langston, Discord 1577343692203884759): the quantities the guard DECIDED on — its own measured age,
+   *  its own `(ask-bid)/mid` width and the width ceiling it applied (`vts-xs-guard.ts`), never a re-derivation here.
+   *  Optional so a judgement without them (a test, `knobs_unavailable`) is simply not measured; the hourly line shows the
+   *  measured count beside each quantity, so a refusal that carried none is visible as a gap, not hidden. */
+  ageMs?: number | null;
+  spread?: number | null;
+  spreadCeiling?: number | null;
+}
 /** The order of the per-reason vector on the pass and roll-up lines (`live=[…]`). */
 export const XS_LIVE_REASONS: readonly XsLiveReason[] = ['ok', 'no_row', 'age_unknown', 'too_old', 'side_unusable', 'too_wide', 'knobs_unavailable'];
 /** The AGE refusals — S1's numerator. The guard judges age first, so these are exactly the looks refused on age. */
@@ -147,6 +157,10 @@ interface SymbolCounters {
   ageOver: number[]; refused: number[];
   appliedLooks: number; refusedLive: number;
   live: number[];
+  /** 8c follow-up 1: the deciding quantities of the looks the LIVE guard refused — `too_old` (its age and the ceiling
+   *  applied) and `too_wide` (its width and the width ceiling applied). Raw values for the hour; the line reports
+   *  n/min/p50/max, so the refused population can be re-measured and the exit width knob tuned from it. */
+  tooOldAgeMs: number[]; tooOldCeilMs: number[]; tooWideWidth: number[]; tooWideCeil: number[];
 }
 
 const zeros = (n: number) => new Array<number>(n).fill(0);
@@ -167,11 +181,22 @@ function emptySymbol(): SymbolCounters {
     looks: 0, noRow: 0, ageUnknown: 0, sideUnusable: 0, wide: 0,
     ageOver: zeros(XS_VTS_AGE_CANDIDATES_MS.length), refused: zeros(XS_VTS_AGE_CANDIDATES_MS.length),
     appliedLooks: 0, refusedLive: 0, live: zeros(XS_LIVE_REASONS.length),
+    tooOldAgeMs: [], tooOldCeilMs: [], tooWideWidth: [], tooWideCeil: [],
   };
 }
 
 const HOUR_MS = 3_600_000;
 const list = (a: number[]) => `[${a.join(',')}]`;
+const finite = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** `n:min/p50/max` over finite values (p50 = the lower middle on an even count — a real observed value, never an
+ *  interpolation); `n:0` when none. `dp` = decimals (0 for ms, 5 for a width fraction). */
+export function spreadOf(values: number[], dp: number): string {
+  if (values.length === 0) return 'n:0';
+  const v = [...values].sort((a, b) => a - b);
+  const f = (x: number) => x.toFixed(dp);
+  return `n:${v.length}:${f(v[0])}/${f(v[Math.floor((v.length - 1) / 2)])}/${f(v[v.length - 1])}`;
+}
 
 /**
  * One instance per lane. A resolve pass calls `beginPass`, then `recordLook` / `recordPendingLook` per xStock trade,
@@ -237,6 +262,13 @@ export class XsVtsInstrument {
     if (applied) s.appliedLooks++;
     if (refusedLive) s.refusedLive++;
     if (liveIdx >= 0) s.live[liveIdx]++;
+    if (live !== null && live.reason === 'too_old') {
+      if (finite(live.ageMs)) s.tooOldAgeMs.push(live.ageMs);
+      if (finite(live.ceilingMs)) s.tooOldCeilMs.push(live.ceilingMs);
+    } else if (live !== null && live.reason === 'too_wide') {
+      if (finite(live.spread)) s.tooWideWidth.push(live.spread);
+      if (finite(live.spreadCeiling)) s.tooWideCeil.push(live.spreadCeiling);
+    }
     this.symbols.set(key, s);
   }
 
@@ -271,7 +303,9 @@ export class XsVtsInstrument {
       this.emit(
         `[8a-P4c][VTS_XS_SYM] lane=${this.lane} hour=${hourIso} session=${session} symbol=${symbol} looks=${s.looks} `
         + `noRow=${s.noRow} ageUnknown=${s.ageUnknown} sideUnusable=${s.sideUnusable} wide=${s.wide} `
-        + `ageOver=${list(s.ageOver)} refused=${list(s.refused)} appliedLooks=${s.appliedLooks} refusedLive=${s.refusedLive} live=${list(s.live)}`,
+        + `ageOver=${list(s.ageOver)} refused=${list(s.refused)} appliedLooks=${s.appliedLooks} refusedLive=${s.refusedLive} live=${list(s.live)} `
+        + `tooOldAgeMs=${spreadOf(s.tooOldAgeMs, 0)} tooOldCeilMs=${spreadOf(s.tooOldCeilMs, 0)} `
+        + `tooWideWidth=${spreadOf(s.tooWideWidth, 5)} tooWideCeil=${spreadOf(s.tooWideCeil, 5)}`,
       );
     }
     this.symbols.clear();
