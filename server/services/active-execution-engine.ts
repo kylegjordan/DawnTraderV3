@@ -68,8 +68,8 @@ import {
 // B65.2: centralized exit-decision primitive shared with VTS
 import { evaluateTECExit } from './tec-evaluator';
 import { xsExitFrameLine } from './xstock-exit-frame-log.js'; // 3n.q7 increment 1: per-tick xStock exit frame line
-// P19-B4a (C4): top-level resolveAssetClass dropped — all sites now prefer the
-// stamp (asValidAssetClass) then fall through to safeResolveAssetClass (skip on null).
+// P19-B4a (C4) + B-SYMBOL-CLASS-IDENTITY (row 19, #1024): every active-path site reads the stamp only
+// (asValidAssetClass). safeResolveAssetClass stays imported for the :611 fee leaf alone, converted last (P4).
 import { asValidAssetClass, safeResolveAssetClass, type AssetClass } from '../../shared/asset-classes.js';
 // B-WS-SUBSCRIBE-CLASS-FILTER OBJ-2 (#559): per-process dedup for the class-less-row WARN in the
 // I8C open-positions provider, so a persistently class-less row surfaces once, not every 5s audit.
@@ -900,7 +900,29 @@ export class ActiveExecutionEngine {
     // messages: NOT WARM ⇒ skip this tick without escalating, and page only if still not warm NOT_WARM_GRACE_MS after the
     // engine started (the warm-up is deterministic and not a fallback); UNSEEDED (e.g. a perp class with no row) ⇒ a
     // per-class config alert AND escalate this position at once — never silently counting on.
-    const _cls = asValidAssetClass(position.assetClass) ?? safeResolveAssetClass(position.symbol, 'kraken') ?? 'crypto_spot';
+    // B-SYMBOL-CLASS-IDENTITY (row 19, #1024): the position's stamp only. The old tail re-derived the class from the
+    // ticker and then defaulted to crypto_spot, which picked the wrong knob row for an unstamped xStock. A held position
+    // with no stamp cannot be judged at all, so it escalates AT ONCE, keyed by position id (a ticker names no class).
+    const _cls = asValidAssetClass(position.assetClass);
+    if (_cls === null) {
+      if (!this._priceSkipEscalated.has(position.id)) {
+        this._priceSkipEscalated.add(position.id);
+        console.error(`[B-SYMBOL-CLASS-IDENTITY][PRICE_SKIP][STAMP_MISSING] ${position.symbol}: position ${position.id} has no valid asset-class stamp (${reason}, streak ${streak}) — the exit monitor cannot evaluate it and no class is guessed; raising system alert`);
+        try {
+          const { addAlert } = await import('./system-alerts.js');
+          await addAlert({
+            triggers_at: new Date(), category: 'breakage', severity: 'critical',
+            title: `Open position ${position.symbol} has no asset-class stamp`,
+            body: `Position ${position.id} (${position.symbol}, ${this.mode}) carries no valid asset class, so its stop and target cannot be evaluated. The class is never re-derived from the ticker (one ticker can name two instruments). Stamp the row or close it by hand.`,
+            metadata: { positionId: position.id, symbol: position.symbol, reason, streak },
+            dedupe_key: `position-stamp-missing-${this.mode}-${position.id}`,
+          });
+        } catch (alertErr) {
+          console.error(`[B-SYMBOL-CLASS-IDENTITY][PRICE_SKIP][STAMP_MISSING] alert raise failed (the loud log above stands):`, alertErr instanceof Error ? alertErr.message : alertErr);
+        }
+      }
+      return;
+    }
     let threshold: number | null = null;
     let _knob: 'ok' | 'not_warm' | 'unseeded' = 'ok';
     try {
@@ -1408,13 +1430,15 @@ export class ActiveExecutionEngine {
         // defaulting to crypto: a class-less crypto row must be surfaced, not guessed (Langston OBJ-2).
         const cryptoSymbols: string[] = [];
         for (const p of positions) {
-          let cls = asValidAssetClass(p.assetClass) ?? safeResolveAssetClass(p.symbol, 'kraken');
+          // B-SYMBOL-CLASS-IDENTITY (row 19, #1024): stamp only. No stamp ⇒ NOT subscribed (never guessed crypto);
+          // the exit monitor's price-skip rail escalates that position at once.
+          const cls = asValidAssetClass(p.assetClass);
           if (!cls) {
-            cls = 'crypto_spot';
             if (!wsSubClasslessWarned.has(p.symbol)) {
               wsSubClasslessWarned.add(p.symbol);
-              console.warn(`[B-WS-SUBSCRIBE-CLASS-FILTER][CLASSLESS] symbol=${p.symbol} mode=${mode} has no valid asset_class and did not resolve — defaulting to crypto_spot for WS subscription; this row should be class-stamped`);
+              console.error(`[B-WS-SUBSCRIBE-CLASS-FILTER][STAMP_MISSING] symbol=${p.symbol} mode=${mode} has no valid asset_class — NOT subscribed (no class guessed); the exit monitor escalates it`);
             }
+            continue;
           }
           if (cls === 'crypto_spot') cryptoSymbols.push(p.symbol);
         }
@@ -2594,8 +2618,7 @@ export class ActiveExecutionEngine {
     // delay an exit — it can only let entries age out, which fails CLOSED to the floor.
     try {
       const _xstockSymbols = openPositions
-        .filter((p) => (asValidAssetClass((p as { assetClass?: unknown }).assetClass)
-          ?? safeResolveAssetClass(p.symbol, 'kraken')) === 'xstock_spot')
+        .filter((p) => asValidAssetClass((p as { assetClass?: unknown }).assetClass) === 'xstock_spot') // stamp only (B-SYMBOL-CLASS-IDENTITY)
         .map((p) => p.symbol);
       if (_xstockSymbols.length > 0) {
         ensureSigmaFresh(_xstockSymbols, this._sigmaCacheCfg());
@@ -2705,7 +2728,13 @@ export class ActiveExecutionEngine {
         // class-explicit max-age yields NO price — never evaluate a stop/target against
         // a stale mark; the skip rail escalates a feed that stays dark. The crypto
         // venue chain below is untouched (additive, class-keyed).
-        const _posClass = asValidAssetClass((position as { assetClass?: unknown }).assetClass) ?? safeResolveAssetClass(position.symbol, 'kraken');
+        // B-SYMBOL-CLASS-IDENTITY (row 19, #1024): stamp only. No stamp ⇒ no venue can be chosen; skip and escalate
+        // (the rail raises at once for a stamp-less position) rather than fall into the crypto venue chain.
+        const _posClass = asValidAssetClass((position as { assetClass?: unknown }).assetClass);
+        if (_posClass === null) {
+          await this._recordPriceSkip(position, 'stamp_missing');
+          continue;
+        }
         if (_posClass === 'xstock_spot') {
           const _eqTick = getLatestEquityTick(position.symbol);
           // ── P19-B8.5e (`#548`): the max mark age is now RISK-DERIVED PER SYMBOL ──────
@@ -4855,7 +4884,7 @@ export class ActiveExecutionEngine {
     // the DB-resolved per-class penalty (no magic constant; Langston Q-A). Cold book →
     // requestedPrice worsened by the penalty, loudly. Closes are NOT depth-gated (you
     // must always be able to exit), so there is no skip path here.
-    const _closeClass = asValidAssetClass((position as any).assetClass) ?? safeResolveAssetClass(position.symbol, 'kraken');
+    const _closeClass = asValidAssetClass((position as any).assetClass); // stamp only (B-SYMBOL-CLASS-IDENTITY)
     let actualExitPrice: number;
     let exitFee: number;
     let _exitSlippageOverride: number | null = null;
@@ -5217,7 +5246,6 @@ export class ActiveExecutionEngine {
       // B-FEED-MISMATCH-FIX P2: skipped for a learning-fenced close (see above).
       if (!_learnExcluded) try {
         const { archiveExitDecision } = await import('./data-archive/exit-decision-archiver.js');
-        const { asValidAssetClass, safeResolveAssetClass } = await import('../../shared/asset-classes.js');
         const exitReasonMap: Record<string, 'BE_stop' | 'SL_hit' | 'TP_target_hit' | 'TRAIL_hit' | 'time_stop' | 'manual' | 'other'> = {
           stop_hit: 'SL_hit',
           target_hit: 'TP_target_hit',
@@ -5228,12 +5256,10 @@ export class ActiveExecutionEngine {
         };
         const mappedReason = exitReasonMap[exitCondition.type] ?? 'other';
         const exchange = (position as any).exchange ?? 'kraken';
-        // P19-B4a (C4): prefer the position's authoritative stamp; cold-resolve only
-        // if the stamp is missing/invalid. archiveExitDecision requires a non-null
-        // asset_class, so on a null resolution we skip the archive write entirely
-        // (archive-only, fire-and-forget) rather than persist a wrong/blank class.
-        const assetClass =
-          asValidAssetClass((position as any).assetClass) ?? safeResolveAssetClass(position.symbol, exchange);
+        // P19-B4a (C4) + B-SYMBOL-CLASS-IDENTITY (row 19, #1024): the position's stamp only.
+        // archiveExitDecision requires a non-null asset_class, so with no stamp the archive
+        // write is skipped (archive-only, fire-and-forget) rather than persist a guessed class.
+        const assetClass = asValidAssetClass((position as any).assetClass);
         const rMultiple =
           position.stopLoss && position.avgPrice && position.avgPrice !== position.stopLoss
             ? (actualExitPrice - avgPrice) /
@@ -5592,20 +5618,11 @@ export class ActiveExecutionEngine {
         const { getMarketContextEngine } = await import('./market-context-engine.js');
         const cfg = getMarketContextEngine().getCurrentOutcomeFeedbackConfig();
         if (cfg !== null) {
-          // B79.0n.EXECUTION CHUNK B (2026-05-27): position-record SSOT.
-          // Read assetClass directly from the position record (canonical SSOT
-          // write at createActiveOpenPosition L2147). Defensive fallback to
-          // safeResolveAssetClass is BELT-AND-SUSPENDERS, NOT load-bearing —
-          // L922 B79.TEC NO_FALLBACK hard-fails on a position missing
-          // assetClass before flow ever reaches this hook. The fallback locks
-          // safe behavior against future drift (e.g., new caller paths that
-          // bypass L922 invariants). Per-class isolation prevents crypto
-          // outcome contamination of xstock signals and vice-versa.
-          // [Pre-B79.0n.EXECUTION: re-resolved from symbol via
-          // safeResolveAssetClass(position.symbol, 'kraken') — drift cleanup
-          // per Langston Step 1.a Q4-B audit + Step 2 B2 reframe.]
-          const { safeResolveAssetClass } = await import('../../shared/asset-classes.js');
-          const _assetClass = (position as any).assetClass ?? safeResolveAssetClass(position.symbol, 'kraken');
+          // B79.0n.EXECUTION CHUNK B (2026-05-27): position-record SSOT — the class is read
+          // from the position record. B-SYMBOL-CLASS-IDENTITY (row 19, #1024): the ticker
+          // fallback that stood here is removed; with no valid stamp the EMA update is
+          // skipped, so crypto and xStock outcomes can never be pooled by a guessed class.
+          const _assetClass = asValidAssetClass((position as any).assetClass);
           if (_assetClass !== null) {
             // ITEM-4 step 2 (D9): this per-mode engine writes ITS OWN partition
             // (carried mode → RunMode via the single mapping site) — a paper_sim
@@ -5919,18 +5936,18 @@ export class ActiveExecutionEngine {
         // and slot-cap are re-asked per signal here. Under enforce a block
         // DEFERS the signal (stays in queue); shadow records the would-block.
         {
-          // P19-B6.5d: prefer the carried signal stamp (collision-correct); safe-resolve
-          // only as fallback, and flag a missing stamp — a stamp absent on the active
-          // promotion path is a pipe-entry bug (Langston §B stamp-missing-active).
-          const _promoStamp = asValidAssetClass(signal.metadata?.assetClass);
-          const _promoClass = _promoStamp ?? safeResolveAssetClass(signal.symbol, 'kraken');
-          if (!_promoStamp && _promoClass) {
-            console.warn(`[P19-B6.5d][STAMP_MISSING_ACTIVE] rtb_promotion re-derived asset class for ${signal.symbol} — the sizing stamp should have been carried`);
+          // P19-B6.5d + B-SYMBOL-CLASS-IDENTITY (row 19, #1024): the carried signal stamp only.
+          // A stamp absent on the active promotion path is a pipe-entry bug: it is logged here,
+          // the AMR re-check has no class to ask about, and the open itself is REFUSED with
+          // STAMP_MISSING at processSignal's entry (the only route to a fill), so no class is guessed.
+          const _promoClass = asValidAssetClass(signal.metadata?.assetClass);
+          if (_promoClass === null) {
+            console.error(`[B-SYMBOL-CLASS-IDENTITY][PROMO][STAMP_MISSING] rtb_promotion ${signal.symbol}/${signal.strategy}: no valid asset-class stamp — not re-derived; the open refuses with STAMP_MISSING`);
           }
           if (_promoClass !== null) {
             try {
               const { evaluateAmrGates } = await import('../core/governance/amr-gates.js');
-              const sameClassCount = openPositions.filter(p => (asValidAssetClass((p as { assetClass?: unknown }).assetClass) ?? safeResolveAssetClass(p.symbol, 'kraken')) === _promoClass).length;
+              const sameClassCount = openPositions.filter(p => asValidAssetClass((p as { assetClass?: unknown }).assetClass) === _promoClass).length; // stamp only
               const gate = evaluateAmrGates({
                 assetClass: _promoClass,
                 site: 'rtb_promotion',
@@ -6014,7 +6031,7 @@ export class ActiveExecutionEngine {
           // P19-B8.4b: active-path funnel — signal promoted out of the RTB queue to an open attempt.
           // Re-derive the funnel class from the signal stamp (the AMR-block _promoClass is scoped above).
           // Dormant until paper-active (B8.5); this loop only runs when the active engine is promoting.
-          const _fProm = asValidAssetClass(signal.metadata?.assetClass) ?? safeResolveAssetClass(signal.symbol, 'kraken');
+          const _fProm = asValidAssetClass(signal.metadata?.assetClass); // stamp only (B-SYMBOL-CLASS-IDENTITY)
           if (_fProm === 'crypto_spot' || _fProm === 'xstock_spot') {
             recordActiveRtbRefresh(this.mode, _fProm, { promoted: 1 });
           }
@@ -6295,9 +6312,14 @@ export class ActiveExecutionEngine {
 
     // Row `8c`: active crypto must carry exact sided geometry before the EV gate can price it.
     // Midpoint geometry remains valid for xStock, VTS and durable history.
-    // The class is resolved as promotion resolves it (the stamp, else the symbol) — keying on the stamp alone would let an
-    // unstamped crypto signal past this refusal into the EV gate priced as mid (fresh-reader finding, gap 15).
-    const _cbOpenClass = asValidAssetClass(signal.metadata?.assetClass) ?? safeResolveAssetClass(signal.symbol, 'kraken');
+    // B-SYMBOL-CLASS-IDENTITY (row 19, #1024): the class is the stamp only. An unstamped signal is REFUSED here, before
+    // the EV gate, so it can never slip past this check priced as mid (the gap-15 hazard the old ticker fallback guarded).
+    const _cbOpenClass = asValidAssetClass(signal.metadata?.assetClass);
+    if (_cbOpenClass === null) {
+      console.error(`[B-SYMBOL-CLASS-IDENTITY][OPEN][STAMP_MISSING:${this.mode}] ${signal.symbol} strategy=${signal.strategy} — no valid asset-class stamp before the EV gate; refused, not re-derived`);
+      rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'STAMP_MISSING', 'no valid asset-class stamp before the EV gate');
+      return { opened: false, stage: 'STAMP_MISSING', reason: 'no valid asset-class stamp before the EV gate — refused, not re-derived' };
+    }
     if (_cbOpenClass === 'crypto_spot' && levelGeometryStampOf(signal.metadata) !== 'sided') {
       const stamp = signal.metadata?.levelGeometry;
       let observed = 'absent';
@@ -6440,7 +6462,7 @@ export class ActiveExecutionEngine {
           {
             symbol: signal.symbol,
             strategy: signal.strategy,
-            assetClass: asValidAssetClass(signal.metadata?.assetClass) ?? safeResolveAssetClass(signal.symbol, 'kraken') ?? 'unknown',
+            assetClass: _cbOpenClass, // the stamp, refused above when absent (B-SYMBOL-CLASS-IDENTITY)
             regime: (signal.metadata?.regime as string | undefined) ?? null,
             sourcePool: (signal.metadata?.sourcePool as string | undefined) ?? null,
             mode: this.mode,
@@ -6531,13 +6553,13 @@ export class ActiveExecutionEngine {
     // (the `quantity <= 0` re-check that stood here is gone with the risk ÷ stop arm it guarded — the refusal above covers
     // every non-positive and NaN quantity, so it could no longer fire)
 
-    // P19-B4b.1: resolve the position class BEFORE the depth gate + fill — an
-    // unclassifiable symbol skips here rather than reaching the fill with no class.
-    const _openClass = asValidAssetClass(signal.metadata?.assetClass) ?? safeResolveAssetClass(signal.symbol, 'kraken');
+    // P19-B4b.1 + B-SYMBOL-CLASS-IDENTITY (row 19, #1024): the position class is the stamp only, fixed BEFORE the depth
+    // gate + fill. With no stamp the open is refused here rather than reaching the fill with a guessed class.
+    const _openClass = asValidAssetClass(signal.metadata?.assetClass);
     if (_openClass === null) {
-      console.warn('[P19-B4b.1][OPEN_SKIP] unclassifiable ' + signal.symbol + ' — refusing to open without a class');
-      rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'UNCLASSIFIABLE', 'unclassifiable symbol at open');
-      return { opened: false, stage: 'UNCLASSIFIABLE', reason: 'unclassifiable symbol at open' };
+      console.error('[B-SYMBOL-CLASS-IDENTITY][OPEN][STAMP_MISSING] ' + signal.symbol + ' — no valid asset-class stamp at open; refused, not re-derived');
+      rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'STAMP_MISSING', 'no valid asset-class stamp at open');
+      return { opened: false, stage: 'STAMP_MISSING', reason: 'no valid asset-class stamp at open — refused, not re-derived' };
     }
 
     // P19-B4b.1 (#295): 24/5 book-depth-sufficiency + warmth gate BEFORE the fill,
@@ -7000,10 +7022,9 @@ export class ActiveExecutionEngine {
       // NOT captured (would be semantically-false telemetry). finalScore is not
       // threaded to the engine here; confidence_modulated (signal.confidence) is.
       try {
-        // P19-B6.5d (OBJ-5): prefer the carried stamp; safe-resolve fallback; on a
-        // genuinely-unclassifiable symbol SKIP the archive row rather than mislabel it
-        // crypto_spot (the old silent tail-default would pollute per-class reject telemetry).
-        const _evalClass = asValidAssetClass(signal.metadata?.assetClass) ?? safeResolveAssetClass(signal.symbol, 'kraken');
+        // P19-B6.5d (OBJ-5) + B-SYMBOL-CLASS-IDENTITY: the carried stamp only; with no stamp
+        // SKIP the archive row rather than mislabel it (a ticker cannot name its class).
+        const _evalClass = asValidAssetClass(signal.metadata?.assetClass);
         if (_evalClass !== null) {
           const { archiveSignalEval } = await import('./data-archive/signal-eval-archiver.js');
           archiveSignalEval({
@@ -7061,9 +7082,9 @@ export class ActiveExecutionEngine {
       // MCE cache is cold for this pair (rare).
       const _b67_2_1_mce = (() => { try { return getMarketContextEngine(); } catch { return null; } })();
       // B79.0n.MCE: append required assetClass — the cache is keyed by (symbol, assetClass).
-      // P19-B4a (C4): prefer the signal stamp; cold-cache (null context) on an
-      // unclassifiable symbol — enrichment-only, never skip the trade for it.
-      const _b67Class = asValidAssetClass(signal.metadata?.assetClass) ?? safeResolveAssetClass(signal.symbol, 'kraken');
+      // P19-B4a (C4) + B-SYMBOL-CLASS-IDENTITY: the signal stamp only; no stamp = cold-cache
+      // (null context) — enrichment-only, never skip the trade for it.
+      const _b67Class = asValidAssetClass(signal.metadata?.assetClass);
       const _b67_2_1_ctx = (_b67Class && _b67_2_1_mce) ? (_b67_2_1_mce.getCachedContext(signal.symbol, _b67Class) ?? null) : null;
       const _b67_2_1_macro = _b67_2_1_mce?.getCurrentMacroContext() ?? null;
       const _b67_2_1_phaseWeights = _b67_2_1_mce?.getCurrentPhaseWeights() ?? null;
@@ -7078,24 +7099,15 @@ export class ActiveExecutionEngine {
         ? _b67_2_1_modulatedConf / _b67_2_1_modifierValue
         : _b67_2_1_modulatedConf;
 
-      // P19-B4a (C4): authoritative position class — prefer the signal stamp, cold-resolve
-      // only if absent/invalid. Computed BEFORE any DB write so an unclassifiable symbol
-      // skips the trade entirely rather than opening a position with no/blank class.
-      const _stampedClass = asValidAssetClass(signal.metadata?.assetClass);
-      const _tradeClass = _stampedClass ?? safeResolveAssetClass(signal.symbol, 'kraken');
+      // P19-B4a (C4) + B-SYMBOL-CLASS-IDENTITY (row 19, #1024): authoritative position class = the signal stamp only.
+      // Computed BEFORE any DB write so a stamp-less signal is refused rather than opening a position with a guessed class.
+      // (The P19-FEEV mark-2 fence that stood here watched the ticker fallback returning a valid-but-wrong class; the
+      // fallback is gone, so the silent hazard it measured can no longer occur and the fence is retired with it.)
+      const _tradeClass = asValidAssetClass(signal.metadata?.assetClass);
       if (_tradeClass === null) {
-        console.warn('[B79.TEC][TRADE_SKIP] unclassifiable ' + signal.symbol + ' — refusing to open a position without a class');
-        rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'UNCLASSIFIABLE', 'unclassifiable symbol at trade-create');
-        return { opened: false, stage: 'UNCLASSIFIABLE', reason: 'unclassifiable symbol at trade-create' };
-      }
-      // ★ mark-2 fence (P19-B-FEEVIABILITY, Langston-spec 2026-08-17): fire ONLY on the SILENT hazard —
-      // the fallback re-resolution returning a VALID-but-possibly-WRONG class on a collision ticker.
-      // The null branch above is already loud and refuses the open; a fence keyed on it would measure
-      // the path that cannot hurt us. The venue pin 'kraken' is a second input to the re-resolution
-      // and is inside this fence's scope. This row will carry a gateConstantsVersion hash (:~3590)
-      // whose partition key came from re-resolution, not the stamp — that is what makes it loud-worthy.
-      if (_stampedClass === null) {
-        console.warn(`[P19-FEEV][CLASS_FALLBACK_NONNULL] ${signal.symbol}/${signal.strategy}: carried class stamp absent/invalid; venue-pinned fallback returned '${_tradeClass}' — gate-hash partition key derived from re-resolution, not the stamp`);
+        console.error('[B-SYMBOL-CLASS-IDENTITY][TRADE][STAMP_MISSING] ' + signal.symbol + ' — no valid asset-class stamp at trade-create; refused, not re-derived');
+        rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'STAMP_MISSING', 'no valid asset-class stamp at trade-create');
+        return { opened: false, stage: 'STAMP_MISSING', reason: 'no valid asset-class stamp at trade-create — refused, not re-derived' };
       }
 
       // ── P19-B7.2b (OBJ-B): the maker/taker entry fee-mode + its per-side fee RATE for
@@ -7835,7 +7847,7 @@ export class ActiveExecutionEngine {
         let _sameClassCount: number | undefined;
         try {
           const _gateOpenPositions = await storage.getActiveOpenPositions(this.mode);
-          _sameClassCount = _gateOpenPositions.filter(p => (asValidAssetClass((p as { assetClass?: unknown }).assetClass) ?? safeResolveAssetClass(p.symbol, 'kraken')) === _amrClass).length;
+          _sameClassCount = _gateOpenPositions.filter(p => asValidAssetClass((p as { assetClass?: unknown }).assetClass) === _amrClass).length; // stamp only
         } catch (countErr) {
           console.warn(`[B-5][Paper] open-position count fetch failed (slot gate skips this signal): ${countErr instanceof Error ? countErr.message : countErr}`);
         }

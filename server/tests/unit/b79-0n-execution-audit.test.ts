@@ -70,22 +70,21 @@ describe('B79.0n.EXECUTION — audit + regression-lock tests', () => {
 
   describe('CHUNK B — Position-record SSOT cleanup at outcomeFeedback hook', () => {
 
-    it('Test 5 — outcomeFeedback hook reads position.assetClass first with safeResolveAssetClass fallback (no-throw on null skip)', () => {
+    it('Test 5 — outcomeFeedback hook reads the position stamp ONLY (no ticker fallback) and skips on null', () => {
       // CHUNK B: switched from `safeResolveAssetClass(position.symbol, 'kraken')`
       // re-resolve to `position.assetClass ?? safeResolveAssetClass(...)` read-from-record
       // with belt-and-suspenders fallback. The if (_assetClass !== null) guard
       // ensures no-throw clean-skip when fallback also returns null.
-      expect(ACTIVE_EXEC_SRC).toMatch(
-        /_assetClass\s*=\s*\(position as any\)\.assetClass\s*\?\?\s*safeResolveAssetClass\(position\.symbol,\s*['"]kraken['"]\)/,
-      );
+      // B-SYMBOL-CLASS-IDENTITY (row 19, #1024): the ticker fallback is removed — stamp only.
+      expect(ACTIVE_EXEC_SRC).toMatch(/const _assetClass = asValidAssetClass\(\(position as any\)\.assetClass\);/);
+      expect(ACTIVE_EXEC_SRC).not.toMatch(/_assetClass\s*=\s*\(position as any\)\.assetClass\s*\?\?\s*safeResolveAssetClass/);
       // No-throw skip semantics: if _assetClass null, the updateEma is skipped
       // (entire block wrapped in `if (_assetClass !== null)`).
       // ITEM-4 step 2 (D9): updateEma now takes the REQUIRED source partition
       // first (_learnSource = this engine's carried mode) — assetClass follows.
       expect(ACTIVE_EXEC_SRC).toMatch(/if \(_assetClass !== null\) \{[\s\S]*?outcomeFeedbackStore\.updateEma\(\s*_learnSource,\s*_assetClass/);
-      // Comment annotates belt-and-suspenders doctrine per Langston Step 2 B2 reframe.
-      expect(ACTIVE_EXEC_SRC).toMatch(/BELT-AND-SUSPENDERS, NOT load-bearing/);
-      expect(ACTIVE_EXEC_SRC).toMatch(/L922 B79\.TEC NO_FALLBACK hard-fails/);
+      // The belt-and-suspenders fallback comment went with the fallback (B-SYMBOL-CLASS-IDENTITY).
+      expect(ACTIVE_EXEC_SRC).toMatch(/crypto and xStock outcomes can never be pooled by a guessed class/);
     });
   });
 

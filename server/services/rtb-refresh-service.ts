@@ -340,23 +340,15 @@ class RTBRefreshService {
         currentSignalIds.add(signalKey);
 
         if (!this.lastBucketAssignment.has(signalKey)) {
-          // Resolve assetClass: prefer first-class column, fallback to
-          // resolveAssetClass(symbol, exchange='kraken') for null rows
-          // pre-Phase-3 backfill completion.
-          // P19-B6.5d (OBJ-5): prefer the carried first-class stamp; if absent, SAFE-resolve
-          // (non-throwing) — never the old throwing resolveAssetClass. An unclassifiable
-          // signal on this active RTB bucket path is DROPPED (fail-closed) + the per-pair
-          // classify-fall-through alarm fires via safeResolveAssetClass — it is NEVER masked
-          // as crypto_spot (rule #10 no-silent-fallback). Same for a correctly-classed but
-          // non-RTB-active signal: it DROPS rather than being relabeled crypto_spot (which
-          // would misroute an xStock/perp ticker into the crypto pipe with crypto friction).
-          let assetClass = signal.assetClass as AssetClass | null;
+          // P19-B6.5d (OBJ-5) + B-SYMBOL-CLASS-IDENTITY (row 19, #1024): the row's first-class stamp only.
+          // A signal with no valid stamp on this active RTB bucket path is DROPPED (fail-closed) — never
+          // re-derived from the ticker and never masked as crypto_spot (rule #10 no-silent-fallback). Same for
+          // a correctly-classed but non-RTB-active signal: it DROPS rather than being relabeled crypto_spot
+          // (which would misroute an xStock/perp ticker into the crypto pipe with crypto friction).
+          const assetClass = asValidAssetClass(signal.assetClass);
           if (!assetClass) {
-            assetClass = safeResolveAssetClass(signal.symbol, 'kraken');
-            if (!assetClass) {
-              console.warn(`[P19-B6.5d][RTB][BUCKET_ASSIGN] signalKey=${signalKey} symbol=${signal.symbol} unclassifiable — SKIPPING (no silent crypto_spot default)`);
-              continue;
-            }
+            console.warn(`[P19-B6.5d][RTB][BUCKET_ASSIGN][STAMP_MISSING] signalKey=${signalKey} symbol=${signal.symbol} has no valid asset-class stamp — SKIPPING (not re-derived, no crypto_spot default)`);
+            continue;
           }
           if (!RTB_ACTIVE_CLASSES.includes(assetClass as AssetClass)) {
             console.warn(`[P19-B6.5d][RTB][BUCKET_ASSIGN] signalKey=${signalKey} class=${assetClass} not RTB-active — SKIPPING (no crypto_spot relabel)`);
@@ -384,7 +376,7 @@ class RTBRefreshService {
   private async syncRtbSubscriptionIntent(mode: TradingMode, signals: Array<{ symbol: string; assetClass?: unknown }>): Promise<void> {
     try {
       const crypto = signals
-        .filter(s => (asValidAssetClass(s.assetClass) ?? safeResolveAssetClass(s.symbol, 'kraken')) === 'crypto_spot')
+        .filter(s => asValidAssetClass(s.assetClass) === 'crypto_spot') // stamp only (B-SYMBOL-CLASS-IDENTITY)
         .map(s => s.symbol);
       const { krakenWebSocketAdapter } = await import('../exchanges/kraken/kraken-websocket-adapter.js');
       krakenWebSocketAdapter.replaceIntentReasonSet(`rtb:${mode}`, crypto);

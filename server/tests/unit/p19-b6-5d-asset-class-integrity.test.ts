@@ -94,10 +94,14 @@ describe('P19-B6.5d OBJ-7 — collision precedence is preserved (the substantive
 describe('P19-B6.5d OBJ-4 — evaluateTradeExpectancy honors the threaded assetClass', () => {
   const meta = { entryPrice: 100, targetPrice: 110, stopPrice: 95, prices: [99, 100, 101, 100, 101] };
 
-  it('without a class, a truly-unclassifiable symbol returns the unclassifiable rejection (symbol-resolve fallback path)', () => {
+  it('without a class, ANY symbol is refused for a missing stamp — the symbol is never resolved (B-SYMBOL-CLASS-IDENTITY)', () => {
     const r = evaluateTradeExpectancy('@@@unresolvable@@@', meta as never);
     expect(r.isTradeable).toBe(false);
-    expect(r.rejectionReason ?? '').toMatch(/unclassifiable/i);
+    expect(r.rejectionReason ?? '').toMatch(/no asset-class stamp/i);
+    // Negative control: a symbol the resolver WOULD classify is refused the same way with no stamp.
+    const known = evaluateTradeExpectancy('BTC/USD', meta as never);
+    expect(known.isTradeable).toBe(false);
+    expect(known.rejectionReason ?? '').toMatch(/no asset-class stamp/i);
   });
 
   it('WITH a threaded class, the same symbol does NOT take the unclassifiable path — the carried stamp is used, not the symbol', () => {
@@ -106,6 +110,6 @@ describe('P19-B6.5d OBJ-4 — evaluateTradeExpectancy honors the threaded assetC
     // behavior under test; tolerate it and only assert the unclassifiable path was bypassed.
     try { r = evaluateTradeExpectancy('@@@unresolvable@@@', meta as never, 'crypto_spot'); }
     catch { r = null; }
-    if (r) expect(r.rejectionReason ?? '').not.toMatch(/unclassifiable/i);
+    if (r) expect(r.rejectionReason ?? '').not.toMatch(/no asset-class stamp/i);
   });
 });

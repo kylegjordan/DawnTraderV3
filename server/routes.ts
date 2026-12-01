@@ -81,7 +81,7 @@ import { DEFAULT_SLIPPAGE as CANONICAL_SLIPPAGE } from './config/exchange-defaul
 import { getFrictionForAssetClass } from './core/math/cost-model.js';
 // B-COST-MATH-CONSOLIDATION: the SINGLE source of trade P&L arithmetic (was inlined at 2 sites here).
 import { computeRealizedPnl, computeOpenPnl } from './core/math/trade-pnl.js';
-import { asValidAssetClass, safeResolveAssetClass } from '../shared/asset-classes.js'; // P19-B6.5d: prefer carried stamp + non-throwing resolve on P/L routes
+import { asValidAssetClass } from '../shared/asset-classes.js'; // P19-B6.5d + B-SYMBOL-CLASS-IDENTITY: the carried stamp only on P/L routes
 import { validateFilterChange, logAdjustmentEvent } from './config/adjustment-registry.js';
 import { getBaselineVersion } from './config/authority-baseline.js';
 
@@ -11912,12 +11912,12 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         // Phase 8.8.3-C2: P/L Breakdown for cost transparency
         // Batch 18J: Canonical fee/slippage from exchange-defaults.ts
         const SLIPPAGE_PCT = CANONICAL_SLIPPAGE * 100; // 0.05% from exchange-defaults
-        // P19-B6.5d: prefer the carried position stamp (collision-correct); safe-resolve
-        // fallback so a bad symbol can't throw and 500 the P/L route. A stored position
-        // carries a NOT-NULL asset_class, so the fallback is defensive only.
-        let _pnlPosClass = asValidAssetClass((pos as { assetClass?: unknown }).assetClass) ?? safeResolveAssetClass(pos.symbol, 'kraken');
+        // P19-B6.5d + B-SYMBOL-CLASS-IDENTITY (row 19, #1024): the carried position stamp only — never re-derived
+        // from the ticker. A stored position carries a NOT-NULL asset_class, so the branch below is defensive: it keeps
+        // the P/L route from failing, labels the friction as display-only, and logs the missing stamp loudly.
+        let _pnlPosClass = asValidAssetClass((pos as { assetClass?: unknown }).assetClass);
         if (!_pnlPosClass) {
-          console.warn(`[P19-B6.5d][PNL_FEE] position ${pos.symbol} has no resolvable asset class; using crypto_spot friction for display only`);
+          console.error(`[B-SYMBOL-CLASS-IDENTITY][PNL_FEE][STAMP_MISSING] position ${pos.symbol} (${pos.id}) has no valid asset-class stamp; using crypto_spot friction for display only (no trading decision reads this)`);
           _pnlPosClass = 'crypto_spot';
         }
         const FEE_PCT = getFrictionForAssetClass(_pnlPosClass).feeRateTaker * 100; // B-4.5: DB-governed per-class

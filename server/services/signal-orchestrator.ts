@@ -37,9 +37,7 @@ import { getCachedNumberRequired } from './module-constants-service.js';
 // ORB gate, NetEV filter) now read the CARRIED crypto-pipe stamp, so the throwing
 // resolveAssetClass top-level import is no longer needed here.
 import { type AssetClass } from '../../shared/asset-classes.js';
-// B79.0n.CONFIDENCE-CHAIN: capture-and-reuse pattern at chain composition entry.
-// safeResolveAssetClass returns null + logs WARN on unresolvable (vs throw).
-import { safeResolveAssetClass } from '../../shared/asset-classes.js';
+// B-SYMBOL-CLASS-IDENTITY (row 19, #1024): the unused safeResolveAssetClass import is removed (no call site here).
 // Phase 8.8.7: FilteredPairsService DEPRECATED - use activeFilterPool instead
 // import { FilteredPairsService } from './filtered-pairs-service';
 import { KrakenService } from '../exchanges/kraken/kraken.js';

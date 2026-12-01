@@ -49,7 +49,7 @@ import {
 } from '../observability/entry-gate-evidence.js';
 // B79.0n.STORAGE (2026-05-21): AssetClass type for SQEInput population.
 // P19-B4a (C4): prefer the row's stamp (asValidAssetClass), safe-resolve+skip as fallback.
-import { safeResolveAssetClass, asValidAssetClass, type AssetClass } from '../../../shared/asset-classes';
+import { asValidAssetClass, type AssetClass } from '../../../shared/asset-classes';
 import { isCapacityBlock, type TradingMode, type CapacityGuardrailCode } from '../../services/guardrail-policy';
 // P19-B5a: active-path RTB reject capture (structurally dormant — queue is empty in VTS/passive).
 import { tradingModeToRunMode } from '../../services/run-mode-controller.js';
@@ -663,7 +663,8 @@ class ReadyToBuyService {
     // live volatility it uses the queued value so the shift-ratio stays finite and geometry
     // simply recomputes. Rejecting a signal because a performance heuristic lacked an input
     // would be the wrong disposition for that use.
-    const _refreshClass = asValidAssetClass(signal.assetClass) ?? safeResolveAssetClass(normalizedSymbol, 'kraken');
+    // B-SYMBOL-CLASS-IDENTITY (row 19, #1024): the row's stamp only — never re-derived from the ticker.
+    const _refreshClass = asValidAssetClass(signal.assetClass);
     // ══ B-REGIME-REFRESH-PIPE (2026-07-21) — COMPUTE fresh, don't read a cold cache ══
     // `readRegimeInputs` (the cache-router) misses 54/55 here: queued pairs are excluded from
     // the FX5 survivor set (market-scanner.ts:773), so the MCE's survivor-populated cache is
@@ -704,7 +705,7 @@ class ReadyToBuyService {
     // deciding on a stand-in. Short-circuit order matters — it makes the stand-in incapable
     // of influencing the branch even though it is still passed for the shift arithmetic.
     if (_forceGeometry || shouldRecalculateGeometry(signal, currentVol, currentSpread)) {
-      const geomClass = asValidAssetClass(signal.assetClass) ?? safeResolveAssetClass(normalizedSymbol, 'kraken');
+      const geomClass = asValidAssetClass(signal.assetClass); // B-SYMBOL-CLASS-IDENTITY: stamp only
       const entryPrice = parseFloat(signal.entryPrice?.toString() || '0');
       const stopPrice = parseFloat(signal.stopPrice?.toString() || '0');
       const targetPrice = parseFloat(signal.targetPrice?.toString() || '0');
@@ -718,7 +719,7 @@ class ReadyToBuyService {
         console.log(`[11.3A][GEOMETRY_REFRESH] ${normalizedSymbol}: netEdge=${(netExpectedEdge * 100).toFixed(3)}%`);
         _mtInputs = { geomClass, costMetrics, entryPrice, stopPrice, targetPrice };
       } else if (geomClass === null) {
-        console.warn(`[11.3A][GEOMETRY_SKIP] unclassifiable ${normalizedSymbol} — skipping geometry refresh (no valid stamp, unresolvable)`);
+        console.warn(`[11.3A][GEOMETRY_SKIP][STAMP_MISSING] ${normalizedSymbol} — skipping geometry refresh (no valid asset-class stamp; not re-derived from the ticker)`);
       }
     }
 
@@ -1014,12 +1015,11 @@ class ReadyToBuyService {
               }
 
               // Phase 14: SQE revalidation — pass pre-computed FinalScore/RegimeWeight (no backfill)
-              // P19-B4a (C4): assetClass REQUIRED on SQEInput. PREFER the row's stamp
-              // (rtb_signals.asset_class, schema.ts:1885, stamped at queue-write — the
-              // source of truth post-C1); safe-resolve from the symbol only as a legacy
-              // fallback. Unclassifiable → drop from the queue (mirrors the SQE-fail
-              // bulkDelete below) rather than THROW and reject the whole concurrent chunk.
-              const sqeAssetClass = asValidAssetClass(signal.assetClass) ?? safeResolveAssetClass(normalizedSymbol, 'kraken');
+              // P19-B4a (C4): assetClass REQUIRED on SQEInput, taken from the row's stamp
+              // (rtb_signals.asset_class, stamped at queue-write). B-SYMBOL-CLASS-IDENTITY
+              // (row 19, #1024): the symbol fallback is gone. No stamp → drop from the queue
+              // (mirrors the SQE-fail bulkDelete below) rather than THROW and reject the chunk.
+              const sqeAssetClass = asValidAssetClass(signal.assetClass);
               if (sqeAssetClass === null) {
                 // B-RTB-REFRESH-CONSOLIDATE OBJ-3/OBJ-4: this is NOT routine attrition. A queued
                 // row was STAMPED with its asset class at write, so an unresolvable class here
@@ -1030,7 +1030,7 @@ class ReadyToBuyService {
                 // code by construction (Langston Step-4 ①). It also returns BEFORE
                 // refreshedAttempted increments, so it never enters the pass denominator.
                 // The honest instrument here is the alarm, not a tally.
-                console.error(`[11.0E][SQE_SKIP][DATA_INTEGRITY] unclassifiable ${normalizedSymbol} — dropping from queue (row was stamped at write; unresolvable now = upstream breakage)`);
+                console.error(`[11.0E][SQE_SKIP][DATA_INTEGRITY][STAMP_MISSING] ${normalizedSymbol} — dropping from queue (no valid asset-class stamp on a row stamped at write = upstream breakage)`);
                 bulkDeletes.push(signal.id);
                 expiredCount++;
                 return;
@@ -1784,10 +1784,9 @@ class ReadyToBuyService {
         // NO-PATCHES: confidence_modulated IS the value tested at the drop — capture
         // it (not null). Fire-and-forget, try/catch — never throw into RTB refresh.
         try {
-          // P19-B6.5d (OBJ-5): prefer the carried stamp; safe-resolve fallback; on a
-          // genuinely-unclassifiable symbol SKIP the archive row rather than mislabel it
-          // crypto_spot (the old silent tail-default would pollute per-class reject telemetry).
-          const _evalClass = asValidAssetClass(signal.assetClass) ?? safeResolveAssetClass(signal.symbol, 'kraken');
+          // P19-B6.5d (OBJ-5) + B-SYMBOL-CLASS-IDENTITY: the carried stamp only; with no stamp
+          // SKIP the archive row rather than mislabel it (a ticker cannot name its class).
+          const _evalClass = asValidAssetClass(signal.assetClass);
           if (_evalClass !== null) {
             const { archiveSignalEval } = await import('../../services/data-archive/signal-eval-archiver.js');
             archiveSignalEval({
@@ -1802,7 +1801,7 @@ class ReadyToBuyService {
               gateDecision: { gate: 'rtb', accepted: false, reason: 'confidence_below_min_queue', observed: confidence, threshold: minQueueConfidence },
             });
           } else {
-            console.warn(`[P19-B6.5d][ARCH] RTB-reject signal-eval archive SKIPPED for ${signal.symbol} — unclassifiable (no crypto_spot mislabel)`);
+            console.warn(`[P19-B6.5d][ARCH][STAMP_MISSING] RTB-reject signal-eval archive SKIPPED for ${signal.symbol} — no valid asset-class stamp`);
           }
         } catch (b70Err) {
           console.warn(`[B70][ARCH] RTB-reject signal-eval archive enqueue failed:`, b70Err instanceof Error ? b70Err.message : b70Err);
@@ -1931,6 +1930,9 @@ class ReadyToBuyService {
     // B-ENTRY-GATE (#1224) P5 (Kyle decision 7, "we shouldn't be doing anything with fallbacks"): a plan with no valid
     // target cannot be ranked. It ranks last, like a plan with no entry or stop; the 2 % target it used to be given is gone.
     if (p.target == null || !Number.isFinite(p.target)) return { r: -Infinity, pwinFloored: false };
+    // B-SYMBOL-CLASS-IDENTITY (row 19, #1024): a row with no class stamp cannot be priced (the
+    // kernel no longer re-derives it from the ticker). It ranks last, like an unpriceable plan.
+    if (!p.assetClass) return { r: -Infinity, pwinFloored: false };
     const target = p.target;
     const result = evaluateTradeExpectancy(p.symbol, {
       entryPrice: p.entry,
@@ -2306,8 +2308,8 @@ class ReadyToBuyService {
       // global channels). Fire-and-forget: the archive write must never block admission.
       try {
         const { archiveSignalEval } = await import('../../services/data-archive/signal-eval-archiver.js');
-        const { asValidAssetClass, safeResolveAssetClass } = await import('../../../shared/asset-classes.js');
-        const _blkClass = asValidAssetClass((input as any).assetClass) ?? safeResolveAssetClass(normalizedSymbol, 'kraken');
+        // B-SYMBOL-CLASS-IDENTITY: the input's stamp only (asValidAssetClass is the static import above).
+        const _blkClass = asValidAssetClass((input as any).assetClass);
         if (_blkClass !== null) {
           let _holdingStrategy: string | null = null;
           let _lookupFailed = false;

@@ -305,8 +305,10 @@ export class ActivePortfolioManager {
     position: { id: string; symbol: string; assetClass?: string | null },
   ): Promise<{ price: number; provenance: { producer: PriceProducer; source: string; observedAtMs: number | null }; sourceLabel: string } | null> {
     const { getDepthSnapshot } = await import('./execution/depth-source.js');
-    const { asValidAssetClass, safeResolveAssetClass } = await import('../../shared/asset-classes.js');
-    const cls = asValidAssetClass(position.assetClass) ?? safeResolveAssetClass(position.symbol, 'kraken');
+    const { asValidAssetClass } = await import('../../shared/asset-classes.js');
+    // B-SYMBOL-CLASS-IDENTITY (row 19, #1024): the position's stamp only. With no stamp there is no class-specific
+    // depth source to consult, so only the quote leg is tried and a missing quote returns null (no observed price).
+    const cls = asValidAssetClass(position.assetClass);
 
     const quote = await livePricingAdapter.getPriceWithFallback(position.symbol, 5000);
     if (quote && quote.price && quote.source !== 'no_reliable_price') {

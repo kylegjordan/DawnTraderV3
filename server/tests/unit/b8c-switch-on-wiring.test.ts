@@ -167,7 +167,8 @@ describe('8c amendment 5 (iv)+(v) — the stamp survives every hop, and its abse
     expect(R).toMatch(/metadata: \{\n\s+\.\.\.metadata,/);
   });
   it('the open refuses a crypto signal without the sided stamp, BEFORE the open-gate EV prices it', () => {
-    expect(E).toContain("const _cbOpenClass = asValidAssetClass(signal.metadata?.assetClass) ?? safeResolveAssetClass(signal.symbol, 'kraken');");
+    // B-SYMBOL-CLASS-IDENTITY (row 19, #1024): the open reads the carried stamp only.
+    expect(E).toContain("const _cbOpenClass = asValidAssetClass(signal.metadata?.assetClass);");
     const refuse = uniq(E, "if (_cbOpenClass === 'crypto_spot' && levelGeometryStampOf(signal.metadata) !== 'sided') {");
     expect(refuse).toBeGreaterThan(uniq(E, "return { opened: false, stage: 'GUARDRAIL_BLOCK', reason: riskCheck.reason || riskCheck.code || 'guardrail_block' };"));
     expect(refuse).toBeLessThan(uniq(E, 'const expectancyResult = evaluateTradeExpectancy(signal.symbol, {'));
