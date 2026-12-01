@@ -64,8 +64,11 @@ describe('8a-P4c inc 3 — the exit wiring', () => {
     // row 2 increment B (P3): the same import now also brings the shared VTS size wrapper from the same module.
     expect(VTS).toMatch(/import \{ selectVtsXstockExitBid, selectVtsXstockEntryAsk, vtsXstockSideSize \} from '\.\.\/asset_classes\/xstock_spot\/vts-xs-select\.js';/);
     expect(VTS).not.toMatch(/function selectVtsXstockExitBid/); // one definition, in the shared module
-    expect(SEL).toMatch(/return \{ price: null, arrivedAtMs: null, ceilingMs: null, reason: 'knobs_unavailable' \};/);
-    expect(SEL).toMatch(/if \(row === null\) return \{ price: null, arrivedAtMs: null, ceilingMs: msCfg\.floorMs, reason: 'no_row' \};/);
+    // 8c follow-up 1: both fail-closed returns now also carry the guard's deciding quantities (none reached on these arms).
+    expect(SEL).toMatch(/return \{ price: null, arrivedAtMs: null, ceilingMs: null, reason: 'knobs_unavailable', ageMs: null, spread: null, spreadCeiling: null \};/);
+    expect(SEL).toMatch(/if \(row === null\) return \{ price: null, arrivedAtMs: null, ceilingMs: msCfg\.floorMs, reason: 'no_row', ageMs: null, spread: null, spreadCeiling: maxSpread \};/);
+    // … and the guarded arm passes the GUARD'S OWN age and width through, never a re-derivation.
+    expect(SEL).toMatch(/ageMs: g\.ageMs, spread: g\.spread, spreadCeiling: maxSpread \};/);
     expect(SEL).toMatch(/maxSpread = side === 'bid' \? readVtsXstockExitMaxSpread\(\) : Number\.POSITIVE_INFINITY;/);
     expect(VTS).not.toMatch(/'vts_xstock_touch'/); // one reader: vts-xs-touch-config.ts
     expect(SEL).toMatch(/computeStalenessCeiling\(/);
@@ -376,6 +379,40 @@ describe('8a-P4c inc 3 — BLOCKER-2: the instrument counts the LIVE guard by it
     expect(r.live[XS_LIVE_REASONS.indexOf('knobs_unavailable')]).toBe(2); // the fault has its own counter
   });
 
+  it('8c follow-up 1 — the hourly symbol line carries the deciding quantities of the looks the LIVE guard refused', () => {
+    const lines: string[] = [];
+    const inst = new XsVtsInstrument('vts', (l) => lines.push(l));
+    inst.beginPass(T);
+    // too_old ×3 (ages 70 s, 90 s, 120 s against ceilings 60 s, 45 s, 60 s); too_wide ×2 (1.46% and 3.4% against 0.0107);
+    // one too_wide with NO quantities (a judgement built without them) — counted in live[], absent from the n.
+    inst.recordLook('VIA/USD', r0(), T, 95, 105, { reason: 'too_old', ceilingMs: 60_000, ageMs: 70_000, spread: null, spreadCeiling: 0.0107 });
+    inst.recordLook('VIA/USD', r0(), T, 95, 105, { reason: 'too_old', ceilingMs: 45_000, ageMs: 90_000, spread: null, spreadCeiling: 0.0107 });
+    inst.recordLook('VIA/USD', r0(), T, 95, 105, { reason: 'too_old', ceilingMs: 60_000, ageMs: 120_000, spread: null, spreadCeiling: 0.0107 });
+    inst.recordLook('VIA/USD', r0(), T, 95, 105, { reason: 'too_wide', ceilingMs: 60_000, ageMs: 5_000, spread: 0.0146, spreadCeiling: 0.0107 });
+    inst.recordLook('VIA/USD', r0(), T, 95, 105, { reason: 'too_wide', ceilingMs: 60_000, ageMs: 5_000, spread: 0.034, spreadCeiling: 0.0107 });
+    inst.recordLook('VIA/USD', r0(), T, 95, 105, { reason: 'too_wide', ceilingMs: 60_000 });
+    // an accepted look carries quantities too — they must NOT enter the refused population.
+    inst.recordLook('VIA/USD', r0(), T, 95, 105, { reason: 'ok', ceilingMs: 60_000, ageMs: 5_000, spread: 0.001, spreadCeiling: 0.0107 });
+    inst.endPass();
+    inst.beginPass(T + 3_600_000); // the hour turns: the roll-up flushes
+    const sym = lines.find((l) => l.startsWith('[8a-P4c][VTS_XS_SYM]')) as string;
+    expect(sym).toContain('live=[1,0,0,3,0,3,0]');
+    expect(sym).toContain('tooOldAgeMs=n:3:70000/90000/120000 tooOldCeilMs=n:3:45000/60000/60000');
+    expect(sym).toContain('tooWideWidth=n:2:0.01460/0.01460/0.03400 tooWideCeil=n:2:0.01070/0.01070/0.01070');
+    expect(sym.endsWith('tooWideCeil=n:2:0.01070/0.01070/0.01070')).toBe(true);
+  });
+
+  it('8c follow-up 1 — an hour with no refusals says n:0, never an empty or invented value', () => {
+    const lines: string[] = [];
+    const inst = new XsVtsInstrument('shadow', (l) => lines.push(l));
+    inst.beginPass(T);
+    inst.recordLook('AAA/USD', r0(), T, 95, 105, { reason: 'ok', ceilingMs: 60_000, ageMs: 5_000, spread: 0.001, spreadCeiling: 0.0107 });
+    inst.endPass();
+    inst.beginPass(T + 3_600_000);
+    const sym = lines.find((l) => l.startsWith('[8a-P4c][VTS_XS_SYM]')) as string;
+    expect(sym).toContain('tooOldAgeMs=n:0 tooOldCeilMs=n:0 tooWideWidth=n:0 tooWideCeil=n:0');
+  });
+
   it('a live too_wide at the 0.0107 ceiling is counted even where the frozen 0.01115 instrument band calls it narrow', () => {
     const r = run([[r0({ bid: 99.45, ask: 100.55 }), { reason: 'too_wide', ceilingMs: 60_000 }]]); // 1.1% spread
     expect(r.live[XS_LIVE_REASONS.indexOf('too_wide')]).toBe(1);
@@ -485,8 +522,8 @@ describe('8a-P4c 3b — vts-xs-select: exit BID (spread-capped) and entry ASK (n
 
   it('cold knobs ⇒ knobs_unavailable on BOTH sides, no ceiling applied, no price', () => {
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(selectVtsXstockSide('bid', 'AAA/USD', q(), 95, T)).toEqual({ price: null, arrivedAtMs: null, ceilingMs: null, reason: 'knobs_unavailable' });
-    expect(selectVtsXstockSide('ask', 'AAA/USD', q(), 95, T)).toEqual({ price: null, arrivedAtMs: null, ceilingMs: null, reason: 'knobs_unavailable' });
+    expect(selectVtsXstockSide('bid', 'AAA/USD', q(), 95, T)).toEqual({ price: null, arrivedAtMs: null, ceilingMs: null, reason: 'knobs_unavailable', ageMs: null, spread: null, spreadCeiling: null });
+    expect(selectVtsXstockSide('ask', 'AAA/USD', q(), 95, T)).toEqual({ price: null, arrivedAtMs: null, ceilingMs: null, reason: 'knobs_unavailable', ageMs: null, spread: null, spreadCeiling: null });
     errSpy.mockRestore();
   });
 
@@ -499,14 +536,15 @@ describe('8a-P4c 3b — vts-xs-select: exit BID (spread-capped) and entry ASK (n
   it('a WIDE quote (2%): the exit is refused on width, the entry still takes the ask (no spread ceiling on an entry leg)', () => {
     seed();
     const wide = q({ bid: 99, ask: 101 });
-    expect(selectVtsXstockExitBid('AAA/USD', wide, 95, T)).toMatchObject({ bid: null, reason: 'too_wide' });
+    // 8c follow-up 1: the refusal carries the guard's own width and the ceiling it was held to.
+    expect(selectVtsXstockExitBid('AAA/USD', wide, 95, T)).toMatchObject({ bid: null, reason: 'too_wide', spread: 0.02, spreadCeiling: 0.0107, ageMs: 5_000 });
     expect(selectVtsXstockEntryAsk('AAA/USD', wide, 95, T)).toMatchObject({ ask: 101, reason: 'ok' });
   });
 
   it('a STALE quote is refused on BOTH legs by the same age rule; no row ⇒ the floor is the ceiling applied', () => {
     seed();
     const stale = q({ atMs: T - 400_000 }); // past the 300 s cap
-    expect(selectVtsXstockExitBid('AAA/USD', stale, 95, T)).toMatchObject({ bid: null, reason: 'too_old' });
+    expect(selectVtsXstockExitBid('AAA/USD', stale, 95, T)).toMatchObject({ bid: null, reason: 'too_old', ageMs: 400_000, ceilingMs: 15_000 }); // no σ seeded ⇒ the floor is the ceiling applied
     expect(selectVtsXstockEntryAsk('AAA/USD', stale, 95, T)).toMatchObject({ ask: null, reason: 'too_old' });
     expect(selectVtsXstockEntryAsk('AAA/USD', null, 95, T)).toEqual({ ask: null, arrivedAtMs: null, ceilingMs: 15_000, reason: 'no_row' });
   });

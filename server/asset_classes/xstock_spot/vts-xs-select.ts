@@ -27,6 +27,10 @@ export interface XsSideSelection {
   arrivedAtMs: number | null;
   ceilingMs: number | null;
   reason: XsLiveReason;
+  /** 8c follow-up 1: the guard's own deciding quantities (null where the guard did not reach them). */
+  ageMs: number | null;
+  spread: number | null;
+  spreadCeiling: number | null;
 }
 
 const knobLog = { bid: { lastMs: 0, missed: 0 }, ask: { lastMs: 0, missed: 0 } };
@@ -51,9 +55,9 @@ export function selectVtsXstockSide(side: 'bid' | 'ask', symbol: string, row: Xs
       k.lastMs = nowMs;
       k.missed = 0;
     }
-    return { price: null, arrivedAtMs: null, ceilingMs: null, reason: 'knobs_unavailable' };
+    return { price: null, arrivedAtMs: null, ceilingMs: null, reason: 'knobs_unavailable', ageMs: null, spread: null, spreadCeiling: null };
   }
-  if (row === null) return { price: null, arrivedAtMs: null, ceilingMs: msCfg.floorMs, reason: 'no_row' };
+  if (row === null) return { price: null, arrivedAtMs: null, ceilingMs: msCfg.floorMs, reason: 'no_row', ageMs: null, spread: null, spreadCeiling: maxSpread };
   const sigma = getCachedSigma(symbol, sigmaCfg, nowMs);
   const ceiling = computeStalenessCeiling(
     { currentPrice: row.last, stopPrice: stop, sigmaRatePerSec: sigma?.sigmaRatePerSec ?? null, sigmaAgeMs: sigma?.ageMs ?? null },
@@ -61,14 +65,17 @@ export function selectVtsXstockSide(side: 'bid' | 'ask', symbol: string, row: Xs
   );
   const g = guardXstockQuote(row, nowMs, { maxAgeMs: ceiling.ceilingMs, maxSpreadFraction: maxSpread });
   const price = g.sides ? g.sides[side] : null;
-  return { price, arrivedAtMs: price !== null && Number.isFinite(row.atMs) ? row.atMs : null, ceilingMs: ceiling.ceilingMs, reason: g.reason };
+  return { price, arrivedAtMs: price !== null && Number.isFinite(row.atMs) ? row.atMs : null, ceilingMs: ceiling.ceilingMs, reason: g.reason,
+    ageMs: g.ageMs, spread: g.spread, spreadCeiling: maxSpread };
 }
 
 /** EXIT: the guarded BID (3a-i). */
 export function selectVtsXstockExitBid(symbol: string, row: XsQuoteRow | null, stop: number | null, nowMs: number):
-  { bid: number | null; arrivedAtMs: number | null; ceilingMs: number | null; reason: XsLiveReason } {
+  { bid: number | null; arrivedAtMs: number | null; ceilingMs: number | null; reason: XsLiveReason;
+    ageMs: number | null; spread: number | null; spreadCeiling: number | null } {
   const s = selectVtsXstockSide('bid', symbol, row, stop, nowMs);
-  return { bid: s.price, arrivedAtMs: s.arrivedAtMs, ceilingMs: s.ceilingMs, reason: s.reason };
+  return { bid: s.price, arrivedAtMs: s.arrivedAtMs, ceilingMs: s.ceilingMs, reason: s.reason,
+    ageMs: s.ageMs, spread: s.spread, spreadCeiling: s.spreadCeiling };
 }
 
 /** Row 2 increment B (P3/P4): can `row`'s `side` hold `notionalUsd` at the guarded `price`? The ONE size test
