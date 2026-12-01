@@ -46,3 +46,15 @@ Birth Cap Step 9 HOLD and P10 Follow-up Memory Step 9 HOLD have independent test
 
 - Coltrane ruled on recent exact requests for A12/A14, A20/A21, #705, DB Size Relief/B75, RTB and the NEW task-list placement. Their different conditions travel with each evidence record. The A21 executable-method and authority evidence, A14 serving-build witness, and P6 activation still need the exact packages described above. Langston is the destination for any unanswered requests identified at final builder boundaries, with the original ref, question and Coltrane conditions preserved.
 - Verify owner branch, exact pushed stopping record, tracked state and notes-copy proof before issuing the roster order. Owner handover records and proof follow in this sheet.
+
+## Exact owner records and memory-copy manifest
+
+The integrated record keeps the two named files from each owner commit byte for byte. The refs below retain the original owner commits and CI. The byte counts and SHA-256 are for the raw Git blobs. Before the switch, synchronize all five clones to the integrated shared head and verify each outside memory file against this manifest. Keep the installation readback with the formal order receipt.
+
+| Owner | Exact source commit | Source CI run | Memory file | Bytes | SHA-256 |
+| --- | --- | --- | --- | ---: | --- |
+| OLD | `9484500c10a39b1cf77f85ca1cf7c8c1446b8a72` | [`46601543782`](https://github.com/kylegjordan/DawnTraderV3/actions/runs/46601543782) | `MEMORY_CC_A.md` | 24,171 | `93f373d545c9ae8f4536baef6e32e4c4c00d7dc5737008b4777b94a8e820cb0a` |
+| NEW | `7d9a257ba60e9a35ec6de7eda1178cfe4724177e` | [`46601672687`](https://github.com/kylegjordan/DawnTraderV3/actions/runs/46601672687) | `MEMORY_CC_B.md` | 22,836 | `2aeb32c818ef35ea5316d862a0040bffdb00e9476094d2740233b4b7cb7f021c` |
+| ANALYST | `c05128716bfc197a70135da5e460cc104a655a6c` | [`46601666355`](https://github.com/kylegjordan/DawnTraderV3/actions/runs/46601666355) | `MEMORY_CC_C.md` | 24,020 | `832888f7a9ca2b6bef9549158ad3e8e882bf69b4bf0ea50af0ff21aa58a5c055` |
+| INFRA | `58f4de46a4ab8df82abd6f3729d3b7e7f4b58fae` | [`46601851811`](https://github.com/kylegjordan/DawnTraderV3/actions/runs/46601851811) | `MEMORY_CC_INFRA.md` | 51,406 | `a9e4e372170b408c67493f10412b48030b6e7f2b1ec98e9d867a2185ee498c72` |
+| PM | PM packet on integrated shared head | Integrated exact-ref CI | `MEMORY_PM.md` | 10,032 | `b6365bbc0b60934562d2d1a0d0f2b41e2d122cb9f346526892214cf62957b775` |
