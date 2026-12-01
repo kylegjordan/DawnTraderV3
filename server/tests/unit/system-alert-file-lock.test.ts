@@ -310,7 +310,8 @@ describe('system alert file lock', () => {
     await expect(readFile(lock)).rejects.toHaveProperty('code', 'ENOENT');
   }, 20_000);
 
-  // A writer that died between create and write leaves an empty lock. Its
+  // The old O_EXCL writer dying between create and write (or a hand-made
+  // file) leaves an empty lock; this module never publishes one. Its
   // body is '', which is falsy, so a truthiness check would never reclaim it.
   it.skipIf(!linux)('reclaims an empty lock only once it is 30 s old', async () => {
     await writeFile(lock, '');

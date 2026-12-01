@@ -90,8 +90,11 @@ async function isDead(owner, local) {
 // minter died always gave up before the lock aged (the store-watch page lost
 // 2026-12-01). Age remains the only test for a lock carrying no proof of
 // identity (a legacy "pid\nISO\n" lock, an owner record that does not parse,
-// or an empty file left by a writer that died between create and write), as
-// the old in-process lock treated it. That age steal applies
+// or an empty file left by the old O_EXCL writer dying between create and
+// write, or made by hand), as the old in-process lock treated it. This module
+// never publishes an empty lock: it links only after its write has closed. So
+// the empty arm is never exercised in production and its fence is its only
+// evidence. That age steal applies
 // even if such a lock's pid is alive (no liveness can be read from it); a
 // PARSEABLE live owner is never reclaimed. A host with no trusted identity
 // reclaims nothing at all: a dead owner's lock then stays until removed by
