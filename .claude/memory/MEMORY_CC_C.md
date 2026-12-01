@@ -48,7 +48,7 @@
 
 ## ★★★ CURRENT POSITION (2026-12-01, Codex-to-Claude handover) — READ FIRST
 
-▶ **Parked for formal crew switch.** On receipt, CC-C pulls shared and reads [the Dec 1 ANALYST handover](../../1-system-manual/pm/handovers/2026-12-01_analyst-codex-to-claude.md). First independent action: retained-ring Step 6 offline target/fallback refresh. #1263 placement, staging and KD-139 verifier access remain gated. #705 alert resolved; `53f7ad89` remains in #707 and writer-handoff evidence.
+▶ **ON DUTY Dec 1 09:15Z (S8/KD-140; pickup Discord 1577251964121780326).** Pulled shared; read [the Dec 1 ANALYST handover](../../1-system-manual/pm/handovers/2026-12-01_analyst-codex-to-claude.md). First independent action: retained-ring Step 6 offline target/fallback refresh. #1263 placement, staging and KD-139 verifier access remain gated. #705 alert resolved; `53f7ad89` remains in #707 and writer-handoff evidence.
 
 ▶ **`B-XSTOCK-BAR-AVAILABILITY` STEP: 10 of 11 done · NEXT STEP: 11 of 11 after grade and decision.** R2prime started Nov 30 01:00Z; final gate Dec 9 01:10Z; Dec 10 stored grade 00:15Z, event `48fce948` 00:45Z. Preserve R7b, `ba8b42e2` and `8bd256bc` active/unacked. Progress Report and handover carry evidence.
 ▶ **8c-OFF-REMOVAL · STEP: 6 of 11 Phase A done · NEXT STEP: 6 of 11 Phase B after OLD release and separate gates.** Exact A `5ecd7ee24` was PENDING_ON. R3 currently serves. Keep B `3282a856f` off shared. Deployer digest and checks in OFF-removal Change List and handover. No reset credit.
