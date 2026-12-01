@@ -1,5 +1,7 @@
 # B-ENTRY-GATE (#1224) P7 — draft amend for Kyle: grade whatever reaches the RTB pool, not a fixed list
 
+> **r6, CC-B, 2026-12-01.** Folds Langston's four non-blocking items on r5 (msg `1577367522296991968`, which re-derived every r5 number from the TSV at `bf3ad30e6` and said *"Go to PM"*): A2 point 3's wording, the quintile/group overlap, the contemporaneous limit with the graded share, and the governance-exception clearing path; plus CBOE's unrounded key. No number or group changes. r5 was `bf3ad30e6`.
+>
 > **r5, CC-B, 2026-12-01.** Lands the five fixes and the two citation corrections in Langston's r4 verdict (msg `1577362936660238398`), which approves the amendment to go to PM once they land. r4 was `b962b8a98`. Rework under Kyle's KD-143 ruling, relayed by PM: *"if we can't do it for all the X stocks that are out there, then we need to have a way of doing this for all of the X stocks that make it into the ready to buy pool."* r4 was built to Langston's eight constraints (msg `1577356792403329138`, 16:12:47Z) and his follow-up (msg `1577358301488873474`). r1–r3 (the per-symbol floor on the registered 24, last text `261d57570`, Langston-confirmed `1577303255560622121`) are **superseded** by this text. No new plan row: this amends the open residual on `#1224` (KD-125: Kyle must explicitly amend or retire a historical criterion before data is collected under the criterion replacing it).
 
 **This carries TWO asks for Kyle:** (A) change the criterion, in two amendments, below; (B) record the per-symbol refusal reason, unchanged from r3. **(B) is a proposal for Kyle's list, not a slot anyone has placed.**
@@ -35,7 +37,7 @@
 2. **The key table** covers every xStock in the snapshot store over the key window. It is frozen and committed, with its commit ref, before the span it governs opens.
 3. **Unclassified:** a symbol is UNCLASSIFIED, unscored and never placed in a group when either:
    - it has no row in the table (for example, it joined the universe after the freeze); or
-   - **its key was not measured:** it lacks snapshot rows in any hour-label of the key window, or it has fewer moves than the window has session-hours (under 26 on the provisional window, under 33 on the binding one).
+   - **its key was not measured:** it has no snapshot rows in one or more hour-labels of the key window (28 labels on the provisional window; 5 sessions × 7 = 35 on the binding one, where the every-label test is strictly harder and not yet tested: 1 of 469 failed it at 28), or it has fewer moves than the window has session-hours (under 26 on the provisional window, under 33 on the binding one).
    - Why: rows measure the feed's presence in session; moves measure activity on top of it. A symbol dark by day would otherwise default into thin, the group that predicts "unpriced overnight", and darkness by day and unpricedness by night can be the same missing feed. That is the one way a daytime key could build in the answer. Below one move per session-hour the rate is a few isolated events, not a measurement.
    - Each read reports the unclassified count by name and by reason. If it is large, the key window is too old and the table is refreshed before the next span, not during one.
 4. **The cut:** busy is a key of **323 or more**; thin is a key of **81 or less**. These numbers are the same for every read. A scored symbol between them is in the dead band; it is reported with its share and is not graded.
@@ -72,7 +74,7 @@
 | registered | busy (≥323) | dead band | thin (≤81) |
 |---|---|---|---|
 | group 2 (busy) | AMZN 772 · MSFT 738 · META 637 · AVGO 757 · NFLX 531 · PLTR 533 · MSTR 595 · MU 860 | COST 213 · COIN 321 | — |
-| group 3 (thin) | — | KMB 148 · PPL 152 · DUK 198 · EXC 234 · FE 143 · CBOE 82 · ROP 84 · KDP 303 · A 126 · T 272 | ESS 40 · BALL 77 · PPLT 57 · EWQ 45 |
+| group 3 (thin) | — | KMB 148 · PPL 152 · DUK 198 · EXC 234 · FE 143 · CBOE 81.5 · ROP 84 · KDP 303 · A 126 · T 272 | ESS 40 · BALL 77 · PPLT 57 · EWQ 45 |
 
 - **No registered name crosses from busy to thin, or the other way.**
 - **PLTR, MSFT and META stay busy**, so the Dec 1 contradictions are not laundered.
@@ -80,6 +82,7 @@
   - 2 from group 2: COST and COIN;
   - 10 from group 3: KMB, PPL, DUK, EXC, FE, CBOE, ROP, A and T, plus KDP (303).
 - That is the dead band working as designed: those names do not sit clearly on either side of the cut.
+- Values are rounded to whole numbers except where a name sits within rounding distance of a cut: CBOE is 81.5, half a point above the thin edge, and the grouping runs on the unrounded key.
 
 ## Predictive validity — does the daytime key order overnight passes?
 Langston's sentence, verbatim: **"Overnight passes for a named symbol exist only while one of its signals sits in the RTB queue, which this read does not control."**
@@ -97,6 +100,9 @@ Langston's sentence, verbatim: **"Overnight passes for a named symbol exist only
 - The key orders **whether** a symbol reaches the pool: 84.0% of the busy group arrive (79 of 94), against 34.4% of the thin group (32 of 93).
 - It does not order **how many passes** a symbol collects once it is there. The RTB queue sets that, and this read does not control it.
 - So busy and thin are not noise for who gets graded. The depth of each graded symbol's sample stays outside the key.
+- **The two end quintiles are the groups themselves, not separate evidence.** The busy group is exactly the top quintile. The thin group differs from the bottom quintile by one symbol each way: PSA/USD is in thin, and KRAQ/USD is in the bottom quintile. Both had 0 passes, so the ≥20 count is identical by construction. So 79/94 and 32/93 in the quintile row are the same sets as the 84.0% and 34.4% above. Only the interior quintiles (49, 57 and 62 of 94) show that the cut did not set the result.
+- **This is contemporaneous, not forward.** The key window (Nov 23, 24, 25 and 30) and the outcome span (Nov 24 21Z → Dec 1 08Z) fall in the same calendar week. The binding table (Dec 1–7) grades the week after it (Dec 8 21Z → Dec 15 08Z). As with the minimum below, no second universe-wide draw exists to test the forward case.
+- **Share graded:** the amend grades 111 of the 279 arrivals with ≥20 passes (79 busy + 32 thin). The other 168 sit in the dead band. The old test graded none.
 
 **Population limits:**
 - The Nov 23–25 row covers the 24 named symbols only, with totals from `B_ENTRY_GATE_PROGRESS_REPORT.md:150`.
@@ -132,6 +138,8 @@ Kyle's ruling is not on paper at the time of writing (16:26Z, Dec 1). KD-125 for
   - Its cut is X = 323 and Y = 81, as set above, on a 32.5-hour denominator, with the 33-move minimum.
   - It is committed, with its ref and the throttle value in force, before **Dec 8 21:00Z**, and only after Kyle's ruling is on paper.
   - The same commit corrects `CURRENT_SETTINGS_REGISTRY.md:301` (1000 → 4000) and refreshes the owner's justification on the declared-open `B-ENTRY-GATE` row of `GOVERNANCE_EXCEPTIONS.md`, because the first scorable verdict moves to about Dec 15.
+  - That refresh does **not** clear the open-batch age alert, and no wording can: the checker compares now against the row's open-since date (`scripts/governance-checker/poller.mjs:322`). The alert clears only at close, by retiring the row to `open-retired`, pushing, and then resolving by hand. The tiering precedent at `GOVERNANCE_EXCEPTIONS.md:55` gives the same order.
+  - Write the re-justification date as a bare date. The checker takes the first full timestamp in the cell as the open-since date (`poller.mjs:718`, `:780`). A full timestamp placed ahead of the open-since date would silently restart the 7-day backstop.
 - If the ruling is later than that, the first scorable span moves out one week. Nothing is collected under the amend before the ruling.
 - **Scheduled carriers.** The Dec 8 read alert `f054bf64` does not recur, and this batch already lost weekly reads to a non-recurring manual chain (`#1074`). So both later steps are armed as staging alerts:
   - `a4d958c9` (dedupe `b-entry-gate-p7-binding-key-table`), fires Dec 8 09:00Z: commit the binding key table before 21:00Z, or re-date if Kyle has not ruled;
