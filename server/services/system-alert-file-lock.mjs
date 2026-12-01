@@ -89,8 +89,9 @@ async function isDead(owner, local) {
 // 30 s exceeds the 5 s wait, so a pager started the moment a short-lived
 // minter died always gave up before the lock aged (the store-watch page lost
 // 2026-12-01). Age remains the only test for a lock carrying no proof of
-// identity (a legacy "pid\nISO\n" lock, or an owner record that does not
-// parse), exactly as the old in-process lock treated it. That age steal applies
+// identity (a legacy "pid\nISO\n" lock, an owner record that does not parse,
+// or an empty file left by a writer that died between create and write), as
+// the old in-process lock treated it. That age steal applies
 // even if such a lock's pid is alive (no liveness can be read from it); a
 // PARSEABLE live owner is never reclaimed. A host with no trusted identity
 // reclaims nothing at all: a dead owner's lock then stays until removed by
@@ -126,7 +127,8 @@ async function readReclaimableOwner(lockPath) {
 // owner may release and a successor may publish while death is being proved.
 export async function reapDeadAlertFileLockUnderGuard(lockPath) {
   const deadToken = await readReclaimableOwner(lockPath);
-  if (!deadToken) return;
+  // An empty lock ('') is a real, reclaimable body: test for null, never truthiness.
+  if (deadToken === null) return;
   try {
     if (await readFile(lockPath, 'utf8') === deadToken) await unlink(lockPath);
   } catch (error) {
@@ -193,7 +195,7 @@ export async function withAlertFileLock(ledgerPath, fn) {
       } catch (error) {
         if (error.code !== 'EEXIST') throw error;
       }
-      if (!reaped && await readReclaimableOwner(lockPath)) {
+      if (!reaped && await readReclaimableOwner(lockPath) !== null) {
         reaped = true;
         await tryReap(lockPath, Math.ceil(deadline - performance.now()));
       }

@@ -309,6 +309,22 @@ describe('system alert file lock', () => {
     expect(aged.spawns).toBe(1);
     await expect(readFile(lock)).rejects.toHaveProperty('code', 'ENOENT');
   }, 20_000);
+
+  // A writer that died between create and write leaves an empty lock. Its
+  // body is '', which is falsy, so a truthiness check would never reclaim it.
+  it.skipIf(!linux)('reclaims an empty lock only once it is 30 s old', async () => {
+    await writeFile(lock, '');
+    const fresh = await countedWriter();
+    expect(fresh.result).toContain('5000ms');
+    expect(fresh.spawns).toBe(0);
+    expect(await readFile(lock, 'utf8')).toBe('');
+
+    await ageOwner();
+    const aged = await countedWriter();
+    expect(aged.result).toBe('acquired');
+    expect(aged.spawns).toBe(1);
+    await expect(readFile(lock)).rejects.toHaveProperty('code', 'ENOENT');
+  }, 20_000);
 });
 
 function assertNotEntered(): never {
