@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { copyFile, mkdir, mkdtemp, readFile, readlink, rm, utimes, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, readlink, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -270,14 +270,33 @@ describe('system alert file lock', () => {
     expect(await readFile(lock, 'utf8')).toBe(foreign);
   }, 15_000);
 
+  // The pager of last resort must not lose its alert because the reaper itself
+  // could not run: that degrades to the ordinary timeout, never a throw.
+  it.skipIf(!linux)('times out rather than throwing when the reaper cannot run', async () => {
+    await killedOwner();
+    const original = await readFile(lock, 'utf8');
+    // flock cannot open its guard through a dangling symlink (an exit other than 75).
+    await symlink(join(scratch, 'missing', 'guard'), `${lock}.reap`);
+    const { result, spawns } = await countedWriter();
+    expect(result).toContain('5000ms');
+    expect(spawns).toBe(1);
+    expect(await readFile(lock, 'utf8')).toBe(original);
+  }, 15_000);
+
+  // A lock with no parseable owner carries no liveness, so age is its only
+  // test, even when the pid it names is alive (here, this test runner). That
+  // steal is deliberate; a PARSEABLE live owner is never taken (the aged-live
+  // case above).
   it.skipIf(!linux).each([
-    ['an owner whose start ticks do not parse', 'ticks'],
-    ['a legacy pid-and-time lock', 'legacy'],
-  ] as const)('reclaims %s only once it is 30 s old', async (_label, kind) => {
+    ['an owner whose start ticks do not parse', 'ticks', 2_147_483_000],
+    ['a legacy pid-and-time lock', 'legacy', 2_147_483_000],
+    ['an unparseable owner whose pid is alive', 'ticks', process.pid],
+    ['a legacy lock whose pid is alive', 'legacy', process.pid],
+  ] as const)('reclaims %s only once it is 30 s old', async (_label, kind, pid) => {
     const { bootId, namespace } = await localIdentity();
     const body = kind === 'ticks'
-      ? JSON.stringify({ token: randomUUID(), pid: 2_147_483_000, bootId, namespace, startTicks: 'unknown' })
-      : `2147483000\n${new Date().toISOString()}\n`;
+      ? JSON.stringify({ token: randomUUID(), pid, bootId, namespace, startTicks: 'unknown' })
+      : `${pid}\n${new Date().toISOString()}\n`;
     await writeFile(lock, body);
     const fresh = await countedWriter();
     expect(fresh.result).toContain('5000ms');

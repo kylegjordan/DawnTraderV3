@@ -21,7 +21,9 @@
  * ALERT_ACTORS (B-ALERT-ACTOR-ALLOWLIST, #987) — free text is refused before the lock.
  *
  * Concurrency model: shared file lock (`/var/log/dawntrader/system-alerts.jsonl.lock`)
- * with exclusive token publication and guarded reclamation of proven dead owners.
+ * with exclusive token publication and guarded reclamation: a parseable owner
+ * record is reclaimed only once its owner is proven dead (at once); a legacy or
+ * unparseable lock, which carries no liveness, only once it is 30 s old.
  *
  * Parse resilience: malformed JSONL lines are skipped with a console.warn,
  * not abort-on-error. Operator can fix in place; reader keeps going.

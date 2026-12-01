@@ -90,7 +90,12 @@ async function isDead(owner, local) {
 // minter died always gave up before the lock aged (the store-watch page lost
 // 2026-12-01). Age remains the only test for a lock carrying no proof of
 // identity (a legacy "pid\nISO\n" lock, or an owner record that does not
-// parse), exactly as the old in-process lock treated it.
+// parse), exactly as the old in-process lock treated it. That age steal applies
+// even if such a lock's pid is alive (no liveness can be read from it); a
+// PARSEABLE live owner is never reclaimed. A host with no trusted identity
+// reclaims nothing at all: a dead owner's lock then stays until removed by
+// hand and every write there fails after the wait, where the old O_EXCL lock
+// force-acquired at 30 s.
 async function readReclaimableOwner(lockPath) {
   // No trusted identity means no reaper either (it needs Linux flock), so a
   // host without one reclaims nothing, as before.
@@ -145,7 +150,12 @@ async function tryReap(lockPath, remainingMs) {
       process.execPath, reaper, lockPath,
     ], { timeout: Math.max(1, remainingMs) });
   } catch (error) {
-    if (error.code !== 75 && !error.killed) throw error;
+    // Exit 75 (guard busy) and a timeout kill are ordinary contention. Any
+    // other failure (flock missing, the guard path unopenable, the reaper
+    // crashing) must not cost the alert: this is the pager of last resort, so
+    // it degrades to "could not reclaim" and the retry loop reaches its own
+    // timeout error, as the reclaim check above does for ENOENT/EACCES/EPERM.
+    if (error.code !== 75 && !error.killed) console.error('[system-alerts] lock reaper failed:', error);
   }
 }
 
