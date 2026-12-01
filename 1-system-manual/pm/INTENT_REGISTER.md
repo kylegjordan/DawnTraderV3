@@ -54,3 +54,10 @@
 - **Kyle's words** — *"Decision #1 - your recommendation is approved."* This answers the status report recommendation to advance only the watchdog safeguard, in gaps, ahead of #994 Step 3.
 - **PM explanation** — A critical watchdog alert must survive a concurrent alert-history rewrite. Verifying this safeguard first lets NEW implement the paper Discord grouping without exposing those warnings to loss.
 - **Done** — NEW and Coltrane verify that the watchdog obligation survives both forced write orderings and delivers once. The remaining 2.4b items keep their after-live place. See Sprint to Live §0a rows 3c1 and 3c2 and the Step 2 review at `167e37cef`.
+
+## R-KRAKEN-OPENING-RANGE — One November 30 SPY/USD evidence sample (KD-139)
+
+- **Owner:** INFRA Codex collects, OLD Codex keeps the protected copy, ANALYST Codex independently verifies, and Coltrane reviews.
+- **Agreed date and source:** December 1, 2026, PM Codex Desktop chat, following the one-sample approval brief. Kyle's words were *"I approve."* The underlying [INFRA proposal](https://discord.com/channels/1517593423589282044/1517593423589282044/1577075947759210639) defines the one sample and the named roles.
+- **PM explanation:** The retained history contained all 90 minutes for the opening sample. This check tries to establish which versions were available at the time the rule would have evaluated them, using the existing staging data for the B74 Kraken xStock spot SPY/USD tuple, Nov 30 14:30–16:00 UTC.
+- **Done:** Coltrane clears the exact method, the crew verifies access boundaries and cleared timing, INFRA reads only the approved evidence once in a five-minute window before Dec 9 00:00 UTC, OLD keeps one isolated local write-once copy through Dec 11 00:00 UTC with reviewed disposition before expiry, and ANALYST independently verifies the copy and decision-time linkage during one five-minute read-only window before expiry. Record what the evidence can establish in the Opening Range pre-audit and return only a sanitized verification to Coltrane. The separate host witness and study-page publication keep their own gates.
