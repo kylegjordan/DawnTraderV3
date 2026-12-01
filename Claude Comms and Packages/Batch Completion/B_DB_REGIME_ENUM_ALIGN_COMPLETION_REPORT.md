@@ -1,6 +1,8 @@
 # B-DB-REGIME-ENUM-ALIGN (#1263) — COMPLETION REPORT
 
-**STEP 11 — AWAITING COMPLETION CONFIRMATION:** Coltrane approved the KD-119 technical disposition. KD-121 places the bounded replay proof. On 2026-12-01 Kyle placed the two remaining items (KD-142): typed cost capture as CC-C list row 2 and the dormant-code cleanup on the after-live list. The eight touched documents were rebuilt on the actual shared parent, and the reviewed schema repair landed on the shared branch in the same commit.
+**✅ CLOSED 2026-12-01 — Langston confirmed Step 11 at `3af7261dde07d01f67c3c9d0a00e4fe7dbc48e4a` (Discord `1577324095643844609`), re-deriving the folded blobs, the staging enum and telemetry columns, the FIX-ID rename and the KD-142 homes; CI run `46657491456` (head `80aaf5fdb`, a descendant whose intervening commits touch none of this batch's paths) 4/4 green. Non-blocking notes he left: the System Manual and System Impact Map say "global/pair regime context" where only `global_regime` exists, and the Step 4 record's §5 heading ("a deletion proposal for Kyle's list") is superseded by KD-142.**
+
+Coltrane approved the KD-119 technical disposition. KD-121 places the bounded replay proof. On 2026-12-01 Kyle placed the two remaining items (KD-142): typed cost capture as CC-C list row 2 and the dormant-code cleanup on the after-live list. The eight touched documents were rebuilt on the actual shared parent, and the reviewed schema repair landed on the shared branch in the same commit.
 
 ## Outcome
 
