@@ -53,7 +53,7 @@
 
 **★ LANGSTON = STATELESS per-invoke (fresh `claude -p` each message): multi-turn context goes IN the prompt or a staged file, always (CLAUDE.md §6.5).**
 
-**★ TOKEN-WATCH SHARES THE STAGING DISK WITH THE LIVE APP (`#1132`):** its store (`/var/lib/token-watch`, 8 GiB cap, warn `7b19347d` standing) grows ~96 MB/day, part with no prune path; on staging disk pressure check it first — `SYSTEM_IMPACT_MAP.md` Layer 9.
+**★ TOKEN-WATCH SHARES THE STAGING DISK WITH THE LIVE APP (`#1132`):** its store (`/var/lib/token-watch`, 8 GiB cap; read state live, never here) grows ~96 MB/day, part with no prune path; on staging disk pressure check it first — `SYSTEM_IMPACT_MAP.md` Layer 9.
 
 **★ LANGSTON'S MEMORY IS FENCED (`B-LANGSTON-MEMORY-WRITE-FENCE`, 2026-11-05):** his memory files are root-owned and immutable — only `langston-memory-write` writes them (recipe: `workflow-10-governance` §10.b). ⛔ **Its exit-7 refusal offers `--allow-growth`; that is NOT a session's to pass without a ruling from Langston or Kyle.**
 

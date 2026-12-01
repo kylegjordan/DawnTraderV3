@@ -5,7 +5,7 @@
 - **Record:** `Scope Files/B_DISK_HEADROOM_SCOPE.md` · `Scope Files/B_DISK_HEADROOM_PRE_AUDIT.md` (Step 2 approved by Langston 2026-11-07 at `434d08731`) · `Change Lists/B_DISK_HEADROOM_CHANGE_LIST.md` (P5–P11, Step 9, Step 10 — the evidence record).
 - **Live:** no app deploy belongs to this batch. The flip is three governed rows in the retention table, written 2026-11-11 08:34:12–14Z (`updated_by` "B-DISK-HEADROOM OBJ-4"), read back 30/30/30 at 2026-12-01 10:25:28Z. Reader gate passed at deployed ref `957b13fde` (P8); pre-flip ref `6a1c3f038`, CI `42987581088` 4/4.
 - **Step 10:** governance at `c0d501003`. Langston ruled on the OBJ-1 figure 2026-12-01 10:50:06Z (Discord `1577275586005569537`): hold **DISCHARGED**, `Review = Approved`, re-derived by him (not ruled on reported fact), with five fixes folded in below.
-- **Status: CLOSED 2026-12-01** on Langston's Step 11 confirmation (recorded on the plan row when given).
+- **Status: CLOSED 2026-12-01** on Langston's Step 11 confirmation (Discord `1577280250356961321`, conditional on Test Suite green — met).
 
 > **No scaffolding.** The 30-day window is live and has already run two production sweeps (Nov 12 and Dec 1).
 
@@ -83,7 +83,7 @@ Step 10 said `xstock_bar_aggregate_revision` "sits in neither sum." It sits **in
 |---|---|---|---|---|---|---|
 | `6a1c3f038` | pre-flip ref | `42987581088` | success | success | success | success |
 | `c0d501003` | Step 10 governance | `46628464783` | success | success | success | success |
-| this commit | Step 11 close | (cited on the plan row and in the close post) | | | | |
+| `c84fc124a` | Step 11 close | `46632431063` | success | success | success | success |
 
 ---
 
