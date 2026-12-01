@@ -102,11 +102,11 @@
 - **Done means to Kyle:** Verify what the existing feeds record for the Nov 30 09:30 New York opening session and preserve the supported evidence. Start the forward month with the first session meeting the evidence standard. Record missing data honestly, including any part that cannot be reconstructed. Publish the approved read-only page on staging when ready, with distinct market histories and daily study evidence.
 - **Scope and completion:** The governing host and source clarification for existing Infra order 19a. Technical proof and scope update belong to INFRA and Coltrane. Earlier KD-134 provenance is retained. No new server, collector or incremental Kraken API allowance is part of this cut.
 
-### 2026-11-30 — Opening Range retained history and forward observation, KD-136
+### 2026-11-30 — Opening Range retained history and forward observation, follow-up to KD-134 and KD-135
 
 - Owner: INFRA, existing study order 19a. Source: Kyle in PM Codex chat, “we should not only be able to have the database for the backtesting data, but we should have it for everything going forward from now is my understanding.”
 - PM explanation: Use DawnTrader staging’s existing stored market data both for historical replay and for future daily observations. Identify actual retention, completeness and the clock at which inputs would have been available. Distinguish what complete candles show from what sampled quotes can establish about execution. Review ready artifacts promptly while scheduled evidence accumulates.
-- Done: First protected open and subsequent daily retained coverage are verified per exact market identity. Archive bounds and gaps are documented. Calculations and the study page follow their existing review and staging safeguards. The registered Nov 30 observation uses existing feeds only. Scope and verification: R_KRAKEN_OPENING_RANGE_PRE_AUDIT.md A6, register e83c863b8, and KD-135/KD-136 in DECISIONS.md.
+- Done: First protected open and subsequent daily retained coverage are verified per exact market identity. Archive bounds and gaps are documented. Calculations and the study page follow their existing review and staging safeguards. The registered Nov 30 observation uses existing feeds only. Scope and verification: R_KRAKEN_OPENING_RANGE_PRE_AUDIT.md A6, `e83c863b8` for KD-135, and `DECISIONS.md` KD-134 for retained warm history. The quotation above records Kyle's Nov 30 follow-up in the PM Codex chat.
 
 ## R-KRAKEN-OPENING-RANGE and Phase 25 — Search for durable after-cost edge (KD-137)
 
