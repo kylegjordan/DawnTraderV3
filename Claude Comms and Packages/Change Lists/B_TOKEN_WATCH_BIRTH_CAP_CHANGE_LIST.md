@@ -323,3 +323,66 @@ About 20.9k births were billed during OFF time. At Dec 1 09:00 `usage_snap` the 
 - **Open question, sent to PM as a proposal for Kyle (no work started):** why the vendor kept delivering after confirming OFF, and whether it can recur. Candidate guard: after grace, act on observed silence rather than on the echo. That would mean paging on `off-not-quiet`, plus a re-PUT or escalation when post-grace births continue. Placement is Kyle's call via PM.
 
 `REVIEWER: none — load-bearing mechanism (vendor-side cause) shipped NOT RE-READ; counts re-derived directly from switches.jsonl + births/*.jsonl · re-derived y`
+
+## 9h. LANGSTON'S FOUR POINTS ON §9g, ANSWERED (Infra Claude, Dec 1 2026 ~10:00Z) — and a correction to §9g's cost paragraph
+
+**Ask:** Langston, wake `1577259901590183937`: four things before the §9g guard proposal goes to Kyle, all disposition (1), folded here. §9g's text is left as written; where this section disagrees, **this section governs.**
+
+### Point 1 — a second subscription
+- **Vendor list GET, Dec 1 ~09:49Z** (one charged call, 100 credits): **exactly one webhook on the key.** It is ours (`d3f861dd-…`), active, enhanced, CREATE type, 0 addresses.
+- **Not recoverable:** whether a second subscription existed during Nov 27 21:41 → Nov 30 01:43 and has since gone. The list shows today only.
+- **Lead only, not evidence:** duplicate `signature` rows in the births store were *lower* in the failed span (7 of 76,922) than before it (159 of 60,899). The receiver may dedupe, so this cannot rule a duplicate in or out.
+- ⇒ **The guard must enumerate every webhook on the key and disable each one, not only the id it holds** (guard design, item 3).
+
+### Point 2 — latency across all 27, first night included
+Every one of the 27 failed OFFs, Nov 27–28 included, has a discovery lag matching the ON window just before it. **Pooled:** failed-OFF post-grace births **n 20,912, p50 2.12 s, p99 3.07 s**; their preceding ON windows **n 56,180, p50 2.09 s, p99 3.03 s.** Same object as §9g's table (`discovery_lag_s` in `births/*.jsonl`), now on the whole population rather than four sample windows.
+
+### Point 3 — content hash, replacing §9g point 4's mtime argument
+§9g point 4 argued "nothing changed on our side" from mtimes. **Withdrawn as evidence; replaced by:**
+- `/opt/token-watch/INSTALLED` (sha `387b9fc3f08afa23971cbdb56aa11dc8504639e1`) carries a `files` map of **41 hashes; all 41 equal the git blobs at `387b9fc3f`.**
+- **Live box against that record: 25 `/opt/token-watch` files + 16 systemd units, 41/41 equal.**
+- `token-watch/birthcap.py` and `token-watch/config.py` are unchanged from `387b9fc3f` to `ff9e7e856`.
+- `receiver.py`, `fingerprint.py`, `repair_pool_sol.py` on the live box equal origin and are unchanged since `8f125caf3`.
+- ⇒ the installed code was byte-identical across the clean and failed spans. **The vendor-side cause remains an inference** from that, the identical PUT echoes (§9g point 4) and the single webhook — `NOT RE-READ` by a fresh reader on the cause itself.
+
+🟨 **Side finding — `tools/backfill_creator_stake.py` on the live box (blob `baa9e3fb`) matches no ref** (origin holds `c5ed8d2f`). It is not in the INSTALLED record, no unit runs it, and it is not on the OFF path. **DISPOSITION: review scheduled inside this batch's Step 9, before the observation closes** — establish how the live bytes got there and whether to replace them with origin's; no change to the file until then.
+
+### Point 4 — the cost leg, re-derived
+**The plan** (computed 2026-11-27T00:00:20Z, reason `cycle`, no replan since): remaining 1,000,000; reserve 7,054.7; allowance **29,600** (`config.py:332`, the clamp); switching 2,400/day ⇒ 32,000/day planned.
+
+**C1 — the vendor's webhook figure already includes switch charges. Measured, not assumed.** In the 72 hourly rows of `birthcap.json`, the **28 hours with no switch PUT** (≥200 births) run vendor/births **p50 0.991** (p10 0.975, p90 1.005); the 43 hours with PUTs run vendor − births − switch credits **p50 −14**. A world where the vendor over-counts births and excludes switches would show ~1.07 in the zero-PUT hours; it does not.
+
+**C2 — the margin at Dec 1 09:00:20Z.** Vendor 148,877 ⇒ remaining **851,123**. Days left to Dec 27 00:00Z: 25.6247; at plan that needs 819,990. **Margin ≈ 31.1k, of which 7.1k is the plan's own rate-error reserve ⇒ ≈ 24k above the reserve.**
+> **PREVIOUSLY STATED (§9g): ~13k. NOW: ~31.1k (≈24k above reserve). REASON:** §9g subtracted `switch_charged` (18,100) from a vendor figure that already includes switch credits (C1). `switch_charged` also counts the list GET (`_charge_switch`) and is not reset per cycle, so it is not this cycle's figure.
+
+**C3 — what the failure actually cost.** Not 20.9k. The daily backstop counts leaked births toward the day's cap (`birthcap.py:357-367`), so most leaked births only brought that day's truncation earlier. The real excess is the births after a truncation OFF that *also* failed:
+
+| UTC day | births after the truncation OFF |
+|---|---|
+| Nov 27 | 2,395 |
+| Nov 28 | 5,232 |
+| Nov 29 | 3,621 |
+| Nov 30 | 33 (clean OFF; grace births) |
+| **total** | **11,281** |
+
+The vendor-side figure is **≈ 8.9k** (148,877 against a pro-rata plan for 4.3752 days). **These two are not independent measurements:** they differ by the Dec 1 baseline and by the vendor's ~1% undercount (our count 150,350 vs vendor 148,877, 1,473 apart, matching the zero-PUT ratio). Assumption, stated: each failed day would have reached its allowance anyway — it did, on all four.
+
+**C4 — recurrence.** A day on which every OFF fails costs roughly (that day's launch rate − 29,600): **3.4–5.7k across 33k–35.3k launch rates.** Against ≈ 24k above reserve (31.1k total) that is **about 5–6 isolated failed days.** A failure persisting for the rest of the cycle (25.6 days × ~5k ≈ 128k) would far exceed the margin.
+**And nothing self-corrects:** a replan fires only on no plan, cycle end, or a `replan` flag set by divergence, frozen/backwards meter, rpc-overrun or manual. A failed OFF only pages; the overbill check only pages. **What happens at cycle exhaustion (overage or a hard stop) is not established — hypothesis only.**
+**Langston's "20.9k is 1.6× a ~13k margin" rested on the gross leak and the wrong margin:** the excess was ≈ 8.9k–11.3k against ≈ 31.1k. No exhaustion is expected at plan from here; a recurrence lasting about a week would exhaust the cycle, and no code path would lower spend in response.
+
+**Two mechanism facts the guard must design around** (re-derived at `ff9e7e856`):
+1. **A confirmed-but-ineffective OFF is never retried.** The switch branch runs only `if applied != want and applied is not None` (`birthcap.py:411`). After an OFF PUT confirms, `applied` is `off`, so the backstop's own later OFF issues **no PUT at all**: it rides the same failed switch.
+2. **Leaks inflate the next plan.** `trailing_launch_rate` divides each day's rows by the ON fraction taken from confirmed PUTs (`on_fraction`). Births leaking through a confirmed OFF count as ON-time launches, inflating the rate, the reserve and the duty denominator of any replan whose window includes Nov 27–29. **A manual replan now would inherit that.**
+
+### The two token-watch unit failures Langston raised
+Both are the **P10 follow-up memory lane**, not this backstop: `e8ba57f4` (`token-watch-followup.service`, Nov 30 19:06Z) and `6f9fa1d3` (`token-watch-summary.service`). They stay under the P10 evidence rules (held behind live retry PID 4040893; hourly reads at :12). The summary unit's exit 0 is also its skip path, so it is judged by `summary.json` mtime, not exit code.
+
+### Guard design — PROPOSAL for Kyle via PM (no work started; placement is Kyle's)
+1. **Act on observed silence, not the echo.** After the 120 s grace, if births continue, raise a critical `birthcap-off-not-quiet` page, **set `applied` back to unknown** so the next tick re-PUTs OFF (bounded by the existing daily call ceiling), and escalate if the second OFF is also not quiet.
+2. **`_window_compare` grades `off-not-quiet` as a page, not `ok`.**
+3. **On a not-quiet OFF, list every webhook on the key and disable each one** (one 100-credit GET, only on that path).
+4. **A spend-based replan:** when the vendor meter runs ahead of plan by more than the reserve, replan on the remaining budget.
+5. **Keep leaked births out of `trailing_launch_rate`** for days with a not-quiet OFF.
+
+`REVIEWER: claim-only (C1–C4 + the backstop/replan mechanisms) · what other states are consistent with these objects · hits: C1 alternative (vendor ×1.07, switches excluded) → excluded by the zero-PUT hours (n 28, p50 0.991); reserve inside the margin → adopted (~24k above reserve); 8.9k/11.3k share a baseline → adopted; no re-PUT when applied=off → re-derived at birthcap.py:411; leak-inflated trailing rate → re-derived; exhaustion behaviour unestablished → labelled hypothesis; persistence ≫ margin → adopted · re-derived y. Vendor-side cause itself: NOT RE-READ.`
