@@ -438,3 +438,17 @@ The natural OFF request was 21:23:20.683172 UTC, with the vendor echo inactive a
 The controller requested ON at 21:43:20.775249 UTC and received the active echo at 21:43:21.598883. Actual read at 21:43:38.280070 verified the returned ON state. The follow-through read at 21:44:31.945487 measured zero arrivals in all 18 complete OFF minutes after grace, against threshold 8.8/min from 176 births in five baseline minutes. The same source reproduced the earlier 01:23 breach in 18/18 minutes. The first new arrival after ON echo was 21:43:51.723917 UTC, with eight in the first minute after echo.
 
 **HOLD** staging recovery after the tenth consecutive observed pass. The intermittent cause remains unverified. Keep exact `6196e6cd-07c2-4268-86cf-7c9d77d50e46` active and unacknowledged. Final OLD/PM receipt `1577077952993165486`. The current schedule projects 23:23:20 UTC OFF, 23:43:20 UTC ON and Dec 1 00:00:20 UTC rollover, subject to daily cap/replan and actual tick. The P10 recovery hold remains independent.
+
+## Nov 30 daily backstop and 23:23 / 23:43 UTC checks
+
+The daily truncation receipt records 29,604 births against an allowance of 29,600 at 22:33:20.403526 UTC. The controller requested OFF at that tick and the vendor echoed inactive at 22:33:20.671650 UTC. The 23:23 tick ran with zero pages, recovered at 23:41:10.327283 UTC. At the 23:43:24.916591 UTC read, the actual 23:43:20.673457 UTC tick had kept the controller OFF. There was no new switch request at either projected boundary.
+
+In the retained births from the actual 22:33 OFF request through the 23:43 read, 33 arrived in the first 60 seconds and zero in 68 complete post-grace minutes against 8.95/minute, derived from 179 births in the five baseline minutes. The same reader reproduced the Nov 30 01:23 breach in 18/18 complete post-grace minutes. This grades the daily backstop interval. The cause of the earlier OFF/ON failures remains unverified.
+
+**HOLD** staging recovery. Exact `6196e6cd-07c2-4268-86cf-7c9d77d50e46` stays active and unacknowledged. OLD/PM receipt `1577107855784411269`. Take the Dec 1 rollover on its actual tick around 00:00:20 UTC and verify the first minute after any new active echo. P10 remains independent.
+
+## Dec 1 UTC rollover and first minute readback
+
+The controller requested ON at 00:00:20.766915 UTC and the vendor echoed active at 00:00:21.549302 UTC. The actual 00:00:33.245639 UTC read confirmed the transition. The retained Dec 1 file was still missing at that first read, 11.696337 seconds after the echo. At 00:01:29.852470 UTC the file showed nine arrivals in the full first minute after echo, with the first at 00:00:50.294461 UTC. The service remained ON at the 00:01:20.389869 UTC tick.
+
+The completed Nov 30 daily-capped OFF interval had 33 arrivals, all in the first 60 seconds. There were zero in 85 complete post-grace minutes through UTC midnight at 8.95/minute. The earlier failed cyclic switch and the intermittent cause remain unresolved. **HOLD** staging recovery with exact `6196e6cd-07c2-4268-86cf-7c9d77d50e46` active and unacknowledged. OLD/PM receipt `1577112457091096597`. The resumed plan projects the next OFF/ON around 00:38:20/00:57:20 UTC, subject to cap, replan and actual tick. P10 remains independent.

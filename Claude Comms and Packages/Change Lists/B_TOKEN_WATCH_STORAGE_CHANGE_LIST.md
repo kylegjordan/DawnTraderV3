@@ -322,3 +322,9 @@ At 21:13:04.446629 UTC, natural successor `be58f1d7a8004bb6892253653d5a0cc1` (PI
 ### Nov 30 22:12 UTC checkpoint follow-through
 
 At actual 22:37:20.272116 UTC natural successor `be58f1d7a8004bb6892253653d5a0cc1` (PID 3835587) remained active without an exit time. The exact invocation logged 32 read-timeout records from 19:15:35.289642 through 22:29:55.652398 UTC. These are elapsed journal records. Run outcome, terminal counters and the original failed checkpoints' recovery remain unverified. The exact e8ba57f4-473e-4562-8e30-148d8578eb98 due row has no supported resolution. Keep it open and unacknowledged. OLD/PM `1577091246441103411`. Return on terminal or safe release, otherwise 23:12 UTC.
+
+### Nov 30 23:12 UTC checkpoint follow-through
+
+At the actual 23:41:10.232275 UTC catch-up, successor `be58f1d7a8004bb6892253653d5a0cc1` (PID 3835587) remained active without an exit time. That invocation had 39 timeout journal records from 19:15:35.289642 to 23:35:49.803511 UTC. These are elapsed journal records, with outcome, terminal counters and the original failed checkpoints' recovery still unverified. Keep exact `e8ba57f4-473e-4562-8e30-148d8578eb98` active and unacknowledged. OLD/PM `1577107696069640224`. Next verified terminal or safe release, otherwise Dec 1 00:12 UTC.
+
+At the Dec 1 00:00:33.232454 UTC follow-through, the same retry still held the lock with no terminal service timestamp. Its exact invocation had 40 timeout log records through Nov 30 23:46:05.740751 UTC. The live queue still listed e8ba57f4. OLD/PM `1577112457091096597`. Disposition and next return unchanged.

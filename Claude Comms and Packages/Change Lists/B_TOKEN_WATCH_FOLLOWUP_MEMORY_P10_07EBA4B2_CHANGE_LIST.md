@@ -365,3 +365,11 @@ At the actual 21:13:04.446629 UTC read, the scheduled summary had skipped at 21:
 The contemporaneous owner read was missed. At the actual 22:37:20.272116 UTC catch-up, the journal showed the scheduled summary skipped at 22:12:00.217524 UTC behind live follow-up PID 3835587 and exited 75 at 22:12:00.230433 UTC. The published 19:06:30.486082 UTC generation was 3h05m29.731441s old. The same holder was live before and after the read with heartbeat 22:35:36.066225 UTC. The published generation was unchanged and the seven-day evidence file was absent.
 
 **HOLD** P10 recovery and the seven-day read, independently of Birth Cap. The natural retry was still active and the exact e8ba57f4 due row remains unacknowledged. The separate P10 alert rows remain governed. OLD/PM receipt `1577091246441103411`. Next verified natural terminal or safe release, otherwise 23:12 UTC. Preserve the 23:23:20 and 23:43:20 UTC Birth Cap returns and Dec 1 00:00:20 UTC rollover, 02:05 UTC Disk Headroom and conditional 05:23:04 UTC Guard.
+
+## Nov 30 P10 23:12 UTC summary check and retained catch-up
+
+The owner recovered the result at 23:41:10.232275 UTC. The scheduled summary started at 23:12:00.021564 UTC, skipped at 23:12:00.109719 UTC behind follow-up PID 3835587 and exited 75 at 23:12:00.126959 UTC. The published 19:06:30.486082 UTC generation was 4h05m29.623468s old at the skip. The same holder was live before and after the read, with heartbeat 23:38:50.803837 UTC. The seven-day evidence file was absent.
+
+**HOLD** staging recovery and the seven-day read. The exact e8ba57f4 alert remains active and unacknowledged, with follow-up evidence in the Storage Change List. OLD/PM receipt `1577107696069640224`. Return at a verified natural terminal or safe lock release, otherwise after the Dec 1 00:12 UTC summary. Birth Cap and the 02:05 UTC Disk Headroom and conditional 05:23:04 UTC Guard checks remain separate.
+
+At the Dec 1 00:00:33.232454 UTC natural release check, live PID 3835587 still held the lock before and after the read, heartbeat 23:59:52.255055 UTC. The generation and missing seven-day result were unchanged. **HOLD**, OLD/PM `1577112457091096597`. Next verified terminal or safe release, otherwise 00:12 UTC.
