@@ -91,13 +91,54 @@ g merge-base --is-ancestor "$PREV" origin/migration/aws-supabase || fail "previo
 #    landed was gone, and a claim resting on it could only be ruled on reported fact. INSTALLED.history is append-only,
 #    one line per install, each line byte-identical to the INSTALLED that run wrote. The first run after this change
 #    seeds it with the record it is about to replace (the earlier records were never kept and cannot be recovered).
-#    Its last line must equal the live INSTALLED before anything is touched: a mismatch means one was written without
-#    the other, or either was edited on the box, and the install refuses.
+#    Before anything is touched the whole history is checked against the live INSTALLED (hist_check, C-1/C-2 below);
+#    any mismatch means one was written without the other, or either was edited on the box, and the install refuses.
 HIST="$DEST/INSTALLED.history"
 hist_check() {
-  [ -f "$HIST" ] || return 0
-  tail -n 1 "$HIST" | cmp -s - "$DEST/INSTALLED" \
-    || fail "$HIST does not end with the live $DEST/INSTALLED record: an install wrote one without the other, or either was edited on the box — stop and look"
+  # C-1 and C-2 (Langston, P10 review of 0aadbc9ba, 2026-12-01). The live record must be exactly one line ending in a
+  # newline, or the seed below writes two records on one line and every later install refuses. The whole history is
+  # checked, not its tail: every line is one record with a full sha, and each line's previous_sha is the sha on the
+  # line before it, so a removed, reordered or edited line refuses even when the last line still matches. A missing
+  # history file is a seed only when the live record predates it; a record carrying "history_kept":true says its
+  # install wrote the file, so its absence means it was removed on the box. Python prints the reason on stderr.
+  python3 - "$DEST/INSTALLED" "$HIST" <<'PY' || fail "the install history check refused (reason above): nothing was installed"
+import json, os, re, sys
+rec_path, hist_path = sys.argv[1], sys.argv[2]
+FULL = re.compile(r"[0-9a-f]{40}")
+NL = bytes([10])
+def parse(raw, where):
+    try:
+        obj = json.loads(raw)
+    except ValueError as exc:
+        sys.exit("%s is not one JSON record: %s" % (where, exc))
+    if not isinstance(obj, dict) or not FULL.fullmatch(str(obj.get("sha", ""))):
+        sys.exit("%s has no full sha" % where)
+    return obj
+live = open(rec_path, "rb").read()
+if not live.endswith(NL) or live.count(NL) != 1:
+    sys.exit("%s is not exactly one line ending in a newline (%d newlines, last byte %r): seeding the history from it "
+             "would break the history" % (rec_path, live.count(NL), live[-1:]))
+cur = parse(live, rec_path)
+if not os.path.exists(hist_path):
+    if cur.get("history_kept") is True:
+        sys.exit("%s is missing, but the live record says the install that wrote it also wrote the history: it was "
+                 "removed on the box" % hist_path)
+    sys.exit(0)
+data = open(hist_path, "rb").read()
+if not data.endswith(NL):
+    sys.exit("%s does not end in a newline" % hist_path)
+lines = data[:-1].split(NL)
+prev = None
+for n, line in enumerate(lines, 1):
+    obj = parse(line, "%s line %d" % (hist_path, n))
+    if prev is not None and obj.get("previous_sha") != prev:
+        sys.exit("%s line %d names previous_sha %s but line %d is sha %s: a record is missing, reordered or edited"
+                 % (hist_path, n, obj.get("previous_sha"), n - 1, prev))
+    prev = obj["sha"]
+if lines[-1] + NL != live:
+    sys.exit("%s does not end with the live %s record: an install wrote one without the other, or either was edited "
+             "on the box -- stop and look" % (hist_path, rec_path))
+PY
 }
 hist_append() {   # $1 = the record this run replaced, copied before the replace; $2 = the record this run wrote
   if [ ! -f "$HIST" ]; then
@@ -170,7 +211,7 @@ for u in token-watch-cold-offbox.service token-watch-store-watch.service token-w
   systemd-analyze verify "$UNITS/$u" || fail "systemd-analyze rejects $u — files are in place but NOT recorded: INSTALLED still names $PREV, so the next run's guard will report every changed file as edited on the box. Fix the unit and re-run this sha, or restore the files from $PREV"
 done
 # ── 4. the record, last ─────────────────────────────────────────────────────
-record="{\"sha\":\"$SHA\",\"previous_sha\":\"$PREV\",\"actor_declared\":\"$ACTOR_DECLARED\",\"actor_transport\":\"$ACTOR_TRANSPORT\",\"installed_at\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"files\":{"
+record="{\"sha\":\"$SHA\",\"previous_sha\":\"$PREV\",\"history_kept\":true,\"actor_declared\":\"$ACTOR_DECLARED\",\"actor_transport\":\"$ACTOR_TRANSPORT\",\"installed_at\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"files\":{"
 sep=""
 for f in $ALL; do record="$record$sep\"$f\":\"$(sha256sum "$DEST/$f" | cut -d' ' -f1)\""; sep=","; done
 for u in $UNIT_FILES; do record="$record$sep\"systemd/$u\":\"$(sha256sum "$UNITS/$u" | cut -d' ' -f1)\""; done

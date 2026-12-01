@@ -7,6 +7,7 @@ Run:  python tests/test_install_history.py        (exit 0 = every check passed; 
 """
 
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -56,8 +57,14 @@ os.makedirs(stage)
 script = os.path.join(work, "block.sh")
 
 
-def rec(sha, when):
-    return '{"sha":"%s","installed_at":"%s","files":{}}' % (sha * 40, when) + NL
+def rec(sha, when, prev=None, kept=False):
+    """One INSTALLED line. A record from before the history change carries neither previous_sha nor history_kept."""
+    body = '{"sha":"%s"' % (sha * 40)
+    if prev is not None:
+        body += ',"previous_sha":"%s"' % (prev * 40)
+    if kept:
+        body += ',"history_kept":true'
+    return body + ',"installed_at":"%s","files":{}}' % when + NL
 
 
 def write(path, text):
@@ -76,25 +83,25 @@ def run(body, sha="c" * 40):
     return subprocess.run(["bash", script.replace("\\", "/")], capture_output=True, text=True)
 
 
-def one_install(sha, when):
+def one_install(sha, when, prev):
     """What one install does to the two files, using the shipped functions."""
     r = run("hist_check" + NL + 'cp "$DEST/INSTALLED" "$stage/INSTALLED.prev"')
     if r.returncode:
         return r
-    write(os.path.join(stage, "INSTALLED"), rec(sha, when))
-    write(os.path.join(dest, "INSTALLED"), rec(sha, when))
+    write(os.path.join(stage, "INSTALLED"), rec(sha, when, prev, True))
+    write(os.path.join(dest, "INSTALLED"), rec(sha, when, prev, True))
     return run('hist_append "$stage/INSTALLED.prev" "$stage/INSTALLED"')
 
 
 hist = os.path.join(dest, "INSTALLED.history")
 write(os.path.join(dest, "INSTALLED"), rec("a", "2026-12-01T19:14:46Z"))      # an install from before this change
 
-r = one_install("b", "2026-12-01T20:17:17Z")
+r = one_install("b", "2026-12-01T20:17:17Z", "a")
 check("H1 first run with no history: exit 0", r.returncode == 0, (r.returncode, r.stdout, r.stderr))
 check("H1 history is seeded with the record it replaced, then the new one",
-      read(hist) == rec("a", "2026-12-01T19:14:46Z") + rec("b", "2026-12-01T20:17:17Z"), read(hist))
+      read(hist) == rec("a", "2026-12-01T19:14:46Z") + rec("b", "2026-12-01T20:17:17Z", "a", True), read(hist))
 
-r = one_install("c", "2026-12-02T09:00:00Z")
+r = one_install("c", "2026-12-02T09:00:00Z", "b")
 check("H2 second run: exit 0", r.returncode == 0, r.stderr)
 lines = read(hist).split(NL)
 check("H2 history now holds three records, oldest first, and its last line equals INSTALLED",
@@ -102,11 +109,63 @@ check("H2 history now holds three records, oldest first, and its last line equal
       (lines[2] + NL) == read(os.path.join(dest, "INSTALLED")), lines)
 
 before = read(hist)
-write(os.path.join(dest, "INSTALLED"), rec("d", "2026-12-02T10:00:00Z"))     # INSTALLED changed with no history line
+write(os.path.join(dest, "INSTALLED"), rec("d", "2026-12-02T10:00:00Z", "c", True))   # INSTALLED changed, no history line
 r = run("hist_check")
 check("H3 POSITIVE CONTROL: history not ending with the live INSTALLED refuses (non-zero exit)", r.returncode != 0, r.returncode)
 check("H3 and names the history file in its refusal", "INSTALLED.history does not end with" in r.stderr, r.stderr)
 check("H3 a refused check leaves the history untouched", read(hist) == before)
 
+# C-1 / C-2 / the history_kept marker (Langston, P10 review of 0aadbc9ba, 2026-12-01)
+A = rec("a", "2026-12-01T19:14:46Z")
+B = rec("b", "2026-12-01T20:17:17Z", "a", True)
+C = rec("c", "2026-12-02T09:00:00Z", "b", True)
+live = os.path.join(dest, "INSTALLED")
+
+
+def state(installed, history):
+    write(live, installed)
+    if history is None:
+        if os.path.exists(hist):
+            os.remove(hist)
+    else:
+        write(hist, history)
+    return run("hist_check")
+
+
+r = state(C, A + B + C)
+check("H4 POSITIVE CONTROL: a whole, chained history ending with the live record passes", r.returncode == 0, r.stderr)
+r = state(C[:-1], A + B + C)
+check("H4 C-1: a live record with no final newline refuses", r.returncode != 0 and "not exactly one line" in r.stderr,
+      (r.returncode, r.stderr))
+r = state(C + C, A + B + C)
+check("H4 C-1: a live record of two lines refuses", r.returncode != 0 and "not exactly one line" in r.stderr,
+      (r.returncode, r.stderr))
+r = state(A[:-1], None)
+check("H4 C-1: it refuses before a seed too (no history file yet)", r.returncode != 0 and "not exactly one line" in r.stderr,
+      (r.returncode, r.stderr))
+r = state(C, A + C)
+check("H5 C-2: a missing middle record refuses although the last line still matches",
+      r.returncode != 0 and "a record is missing, reordered or edited" in r.stderr, (r.returncode, r.stderr))
+r = state(C, A + B.replace("b" * 40, "e" * 40, 1) + C)
+check("H5 C-2: an edited middle sha refuses although the last line still matches",
+      r.returncode != 0 and "line 3 names previous_sha" in r.stderr, (r.returncode, r.stderr))
+r = state(C, B + A + C)
+check("H5 C-2: reordered records refuse", r.returncode != 0 and "a record is missing, reordered or edited" in r.stderr,
+      (r.returncode, r.stderr))
+r = state(C, A + "not json" + NL + C)
+check("H5 a history line that is not one JSON record refuses", r.returncode != 0 and "is not one JSON record" in r.stderr,
+      (r.returncode, r.stderr))
+r = state(C, A + B + C[:-1])
+check("H5 a history with no final newline refuses", r.returncode != 0 and "does not end in a newline" in r.stderr,
+      (r.returncode, r.stderr))
+r = state(C, None)
+check("H6 a missing history refuses when the live record says its install kept one",
+      r.returncode != 0 and "removed on the box" in r.stderr, (r.returncode, r.stderr))
+r = state(A, None)
+check("H6 CONTROL: a missing history is a seed when the live record predates the history", r.returncode == 0, r.stderr)
+check("H6 the shipped record line marks every new record history_kept",
+      src.count('\\"previous_sha\\":\\"$PREV\\",\\"history_kept\\":true,') == 1)
+
+shutil.rmtree(work, ignore_errors=True)
 print("%d passed, %d failed" % (PASS, FAIL))
 sys.exit(1 if FAIL else 0)
