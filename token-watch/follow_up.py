@@ -154,6 +154,16 @@ REQUEUE_STREAK_PAGE = 3
 REQUEUE_RATIO_PAGE = 0.005
 DEFERRAL_PAGE_S = {0: 3 * 3600, 1: 12 * 3600, 2: 48 * 3600}
 BUCKETS_BEHIND_PAGE = 3
+# ⛔ THE BACKLOG ARMS PUBLISH; THEY DO NOT FAIL THE UNIT (Langston Step 4, 2026-12-01, `1577391769652306061`).
+#    While demand is above supply the deferred count rises and the oldest 1h/6h deferrals pass 3 h and stay past
+#    it, so these two arms would page EVERY run, on a backlog this increment has DECIDED not to drain. The unit-
+#    failure alert is keyed on the unit name with no cause in it, so an hourly exit 1 from them would make a real
+#    fault (a stage error, an abandoned checkpoint) indistinguishable from the known backlog -- the defect (b) was
+#    ruled to fix. They still mint into `stats["pages"]`, the LOG.error line and the published
+#    `follow_up_deferral` record. requeue_streak, requeue_ratio and buckets_behind are faults and still exit 1.
+# ⛔ PRE-REGISTERED RE-ARM: this set is EMPTIED -- both arms return to the exit rule -- in the commit that raises
+#    supply (option paper §3), so the bound is never left without an alarm that fails the unit.
+BACKLOG_PAGES = frozenset({"deferral_rising", "deferral_age"})
 
 
 def _last_consumed(now):
@@ -325,14 +335,16 @@ def exit_code(stats: dict) -> int:
     """⛔ A SKIPPED CYCLE MUST NOT EXIT 0 (75, EX_TEMPFAIL).
 
     Exit 1 on what is NOT retried -- a failed later stage, an unreadable tombstone line, an abandoned checkpoint --
-    and on a carrier page (P10 (b), Langston 2026-12-01). ⛔ `errors` IS NOT READ HERE: it sums retried single-call
+    and on a carrier page (P10 (b), Langston 2026-12-01) -- except a BACKLOG_PAGES arm, which publishes without
+    failing the unit until supply is raised (Langston Step 4, 2026-12-01). ⛔ `errors` IS NOT READ HERE: it sums retried single-call
     failures with the rest, and every error in the last 14 terminal runs was a retried one, so the unit failed on
     work that was already re-queued. Retried failures page through the carriers instead.
     """
     if stats.get("skipped"):
         return 75
+    faults = [p for p in (stats.get("pages") or []) if p.split(":", 1)[0] not in BACKLOG_PAGES]
     return 1 if (stats.get("stage_errors") or stats.get("tombstone_bad_lines")
-                 or stats.get("error_abandoned") or stats.get("pages")) else 0
+                 or stats.get("error_abandoned") or faults) else 0
 
 
 def run_hour(now: datetime | None = None) -> dict:
@@ -625,6 +637,8 @@ def run_hour(now: datetime | None = None) -> dict:
             if stopped is not None:
                 break
         stats["bounded"] = stopped is not None
+        # ⚠️ `sweep_s` is BUDGET elapsed, not sweep duration: the clock starts at run entry, before ensure_dirs, the
+        #    lock, the receiver-journal fold and the reserve's selection stream, all of which spend the budget.
         stats["sweep_s"] = round(_elapsed(), 1)
 
         # ⛔ EVERY ENTRY THE BOUND STOPPED IS RE-FILED AND COUNTED -- NEVER DROPPED. It goes to the next hour's bucket

@@ -51,7 +51,9 @@ assert len(GRID) == len(GRID_LABELS)
 #    12:30 has its earliest grid point at 13:30, in the NEXT bucket. Both
 #    writers land at `open_hour + 1` or later: `schedule_grid` by this
 #    arithmetic, and `_append_next_bucket` by `now + 1h` off a `now` captured
-#    once at run start. Margin: one hour.
+#    once at run start. Margin: one hour. A THIRD writer (P10 (a), 2026-12-01):
+#    the bounded run's re-file, `store._append_many` into `due_path(now + 1h)`
+#    off the same run-start `now` -- also `open_hour + 1`, same margin.
 # ★ THIS ASSERT REPLACES A WHOLE MECHANISM (Langston, 2026-08-31). I built a
 #   line high-water mark and an elapsed-hours-only cursor to make the sweep
 #   safe against appends into an open bucket -- against a loss I had reported

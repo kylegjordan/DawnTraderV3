@@ -311,6 +311,27 @@ check("B10 the death carries the stamp of the read that found it (run start + 20
 x1 = [r["observed_at"] for r in obs_rows() if r.get("mint") == "B10X1"]
 check("B10 ...the same stamp as that read's observation row", x1 == [(T0 + timedelta(seconds=200)).isoformat()], x1)
 
+print(NL + "=== B11. THE BACKLOG ARMS PUBLISH BUT DO NOT FAIL THE UNIT; THE FAULT ARMS STILL DO (Langston Step 4)")
+check("B11 the backlog set is exactly the declared pair",
+      follow_up.BACKLOG_PAGES == {"deferral_rising", "deferral_age"}, sorted(follow_up.BACKLOG_PAGES))
+reset_carriers()
+aged = follow_up._carriers(base(max_overdue_s_by_label={"1h": 3 * 3600 + 1}))
+reset_carriers()
+rising = [follow_up._carriers(base(deferred_by_bound=n)) for n in (100, 200, 300)][2]
+reset_carriers()
+streak = [follow_up._carriers(base(error_requeued=1, calls=1000)) for _ in range(3)][2]
+check("B11 the minted pages are the real carrier output (aged, rising, streak)",
+      aged == ["deferral_age:1h:10801s"] and rising == ["deferral_rising:100/200/300"]
+      and streak == ["requeue_streak:3"], (aged, rising, streak))
+check("B11 a deferral_age-only page exits 0", ec({"pages": aged}) == 0)
+check("B11 a deferral_rising-only page exits 0", ec({"pages": rising}) == 0)
+check("B11 both backlog arms together exit 0", ec({"pages": rising + aged}) == 0)
+check("B11 a stage error beside a backlog page exits 1", ec({"stage_errors": ["promote"], "pages": aged}) == 1)
+check("B11 a stage error alone exits 1", ec({"stage_errors": ["promote"]}) == 1)
+check("B11 a requeue streak beside a backlog page exits 1", ec({"pages": aged + streak}) == 1)
+check("B11 requeue_ratio and buckets_behind still exit 1",
+      ec({"pages": ["requeue_ratio:5/100"]}) == 1 and ec({"pages": ["buckets_behind:3"]}) == 1)
+
 shutil.rmtree(ROOT, ignore_errors=True)
 print(NL + "%d passed, %d failed" % (PASS, FAIL))
 sys.exit(1 if FAIL else 0)

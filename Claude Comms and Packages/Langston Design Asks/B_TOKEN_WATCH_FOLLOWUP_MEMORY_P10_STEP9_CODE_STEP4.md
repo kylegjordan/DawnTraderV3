@@ -82,4 +82,37 @@ Published: state `follow_up_deferral` (`:715`), read by `summary.py:682` into `c
 NOT RE-READ: the demand/supply figures in residual 2 (carried from the option paper, not re-measured for this change list).
 
 ## After PROCEED
-Install `follow_up.py`, `store.py`, `summary.py` on staging (the follow-up is idle between runs — install between `:12` and the next `:30`), stamp `INSTALLED`, then Step 7: first bounded run's `follow_up_deferral`, `sweep_s ≤ 2400 + tail`, observation stamps spread across the run, exit code, and the count of `ambiguous_unresolvable`. Alert `e8ba57f4` resolves on an in-bound run; `875456c7` resolves with the install ref.
+⚠️ **Superseded by r2 below** (Step 7 criteria replaced).
+
+---
+
+## r2 — re-land after Langston's CHANGES NEEDED (`1577391769652306061`)
+
+**Ref:** see the r2 commit (subject `B-TOKEN-WATCH-FOLLOWUP-MEMORY P10 Step 4 r2`), one commit on top of `e4cb4ab82`; 5 code/test files +58 −6, plus this file and the option paper.
+
+**Required change — residual 2: both backlog arms are publish-only.**
+```python
+BACKLOG_PAGES = frozenset({"deferral_rising", "deferral_age"})      # constants block, with the pre-registered re-arm
+def exit_code(stats):
+    if stats.get("skipped"): return 75
+    faults = [p for p in (stats.get("pages") or []) if p.split(":", 1)[0] not in BACKLOG_PAGES]
+    return 1 if (stats.get("stage_errors") or stats.get("tombstone_bad_lines")
+                 or stats.get("error_abandoned") or faults) else 0
+```
+Both arms still mint into `stats["pages"]`, the `LOG.error` line and `follow_up_deferral`. `requeue_streak`, `requeue_ratio`, `buckets_behind` still exit 1. Re-arm pre-registered in the constants comment: the set is emptied in the commit that raises supply.
+- **B11** (9 checks): the set is exactly the pair; the pages used are the REAL `_carriers` output (aged `deferral_age:1h:10801s`, rising `deferral_rising:100/200/300`, streak `requeue_streak:3`), not hand-typed strings; aged-only → 0, rising-only → 0, both → 0; stage error + aged → 1; stage error alone → 1; aged + streak → 1; ratio → 1, buckets_behind → 1.
+- **Mutants:** the two exit mutants re-anchored on `or faults) else 0`; new: "the backlog arms are back in the exit set" (`frozenset()`), "only backlog pages fail the unit" (`not in` → `in`).
+
+**Folds.**
+1. `config.py` writer list: the third writer, `store._append_many` into `due_path(now + 1h)` off the run-start `now` — same `open_hour + 1`, same margin.
+2. `store._append_many` docstring: why the receiver's unlocked concurrent appends cannot land inside one of its lines (whole-`write()` flushes ⇒ every syscall boundary is a record boundary; O_APPEND lands each whole; your measurement 0/53, 5 rounds 0 torn), that it rests on a CPython layering detail, and the poison-pill consequence (`_read`'s bare `json.loads` ⇒ every later run raises, cursor never advances).
+3. Mutants `pos < st_pos` → `pos <= st_pos` and `if t < st_t:` → `if t <= st_t:` — both KILLED by B1.
+- Finding 5 (not in your fold list, comment only): `sweep_s` is labelled at its write as budget elapsed from run entry (lock, journal fold, reserve selection included), not sweep duration.
+
+**Correction to residual 5 (finding 7).** PREVIOUSLY STATED: the bound grows the deferred count by roughly 3–5k an hour. NOW: the bound's own marginal cost is about 1.5k calls/h (the reads lost in the unread tail of each hour); the 3–5k/h is the whole demand–supply deficit, which mostly predates the bound. REASON: I attributed the full deficit to the bound. (Your arithmetic from my rates, NOT RE-READ; `follow_up.py` records the lock held ~52–55 min per hour.)
+
+**Findings 4 and 6** are written into the option paper §3 as S-1 (promote's 12,075 cap runs 84–95 min at 127–144/min) and S-2 (reserve picks the most overdue = lowest-value tier-0 reads), on the supply ruling.
+
+**Tests (Windows, from `token-watch/`, judged by exit code):** `test_p10_bound_exit` 54/54 rc=0 · `mutate_p10_bound_exit` 37/37 KILLED rc=0 · `test_p10_tier_tail` 29/29 · `mutate_p10_tier_tail` rc=0 · `test_p5_error_requeue`, `test_p6_fence_and_writer`, `mutate_p5_p6_p14`, `test_summary`, `test_due_storage`, `test_p7_summary_stream` all rc=0. CI on the r2 ref: see the dispatch.
+
+**Step 7 criteria — replaced (yours):** on the first bounded run read `calls` (against the pre-bound rate), `reserve_handled`, `deferred_by_bound` with per-label max overdue, `sweep_s − 2400` as the boundary-call stall, promote's wall time in the same hour, observation stamps spread across the run, and **exit code 0** on a bounded run (backlog pages published, not failing). Install `follow_up.py`, `store.py`, `summary.py` between `:12` and `:30`, stamp `INSTALLED`. `e8ba57f4` resolves on the first in-bound run; `875456c7` with the install ref.

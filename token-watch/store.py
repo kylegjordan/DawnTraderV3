@@ -129,6 +129,14 @@ def _append_many(path: str, records) -> int:
     written is flushed and fsynced before the call ends. A crash mid-batch can leave a prefix of the batch on disk
     (and a torn last line, the same exposure `_append` has per line); the follow-up's cursor moves only after its
     re-file, so the next run re-reads the same buckets and a crash duplicates entries rather than dropping them.
+    ⛔ WHY THE RECEIVER'S UNLOCKED CONCURRENT APPENDS CANNOT LAND INSIDE ONE OF THESE LINES -- and it rests on a
+    CPython layering detail, not on anything this function enforces (Langston, Step 4 2026-12-01, measured:
+    1000 records -> ~53 `write()` syscalls of 8350-8374 bytes, 0 of 53 ending off a line boundary; 5 concurrent
+    rounds, 0 torn lines). `TextIOWrapper` passes its buffer down only in whole `fh.write()` calls, and each call
+    here is one complete line, so every syscall boundary is a record boundary; O_APPEND lands each syscall whole
+    at the end of the file. If that layering changed (another buffer policy, binary mode with partial flushes,
+    another runtime), one torn line would be a POISON PILL: `_read` runs a bare `json.loads` per line, so every
+    later run would raise on the same append-only bucket and the cursor would never advance.
     Returns the number of lines written.
     """
     _dir = os.path.dirname(path)
