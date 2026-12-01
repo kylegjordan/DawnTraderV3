@@ -397,3 +397,9 @@ The exact retry `be58f1d7a8004bb6892253653d5a0cc1` (PID 3835587) published the f
 ### Dec 1 P10 02:12 UTC natural summary
 
 Invocation `ad885185fd02449fbd40ad69aa41fae5` started at 02:12:00.398917 UTC, skipped publication at 02:12:00.465849 UTC while live successor PID 4040893 held the lock, and finished successfully at 02:12:00.479220 UTC. At 02:12:20.154550 UTC the same holder was live before and after the read, heartbeat 02:11:23.848006 UTC. The published generation remained 01:43:59.853355 UTC and the seven-day evidence file was absent. The skip did not create an artifact or prove recovery of the four original failed checkpoints. Keep the P10 recovery hold and existing alert dispositions, with next read at verified natural terminal/safe-lock release or after 03:12 UTC. OLD/PM receipt `1577145331794051188`. Separate Birth Cap checks remain tied to actual ticks projected 02:38:20/02:57:20 UTC.
+
+### Dec 1 P10 03:12 UTC natural summary and retained catch-up
+
+Invocation `1cd5f58337c04ec4a1f590dc39ecb263` began at 03:12:00.149083 UTC. It skipped publication at 03:12:00.204381 UTC behind follow-up PID 4040893 and finished at 03:12:00.215383 UTC. At the 03:49:17.684900 UTC catch-up, the same holder was live before and after the read, heartbeat 03:47:43.074100 UTC. The published generation remained 01:43:59.853355 UTC. The seven-day evidence file was absent. Follow-up invocation `92a6b863d7b348c6a3153113253d4c18` had 14 timeout log records through 03:45:54.699901 UTC and was still running. Its terminal disposition remains unknown.
+
+**HOLD** P10 recovery and the seven-day read. Alerts `e8ba57f4-473e-4562-8e30-148d8578eb98` and `88fc097f-b903-4a3e-9720-7f9c353dadbd` remain active and unacknowledged. OLD/PM receipt `1577169743612215411`. Next verified natural terminal or safe release, otherwise the 04:12 UTC summary. Keep Birth Cap's actual ticks projected at 04:38:20 and 04:57:20 UTC and the conditional 05:23:04 UTC Guard check separate.
