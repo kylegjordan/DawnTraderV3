@@ -460,3 +460,11 @@ The controller requested OFF at 00:38:20.636790 UTC and the vendor echoed inacti
 The controller requested ON at 00:57:20.466322 UTC and the vendor echoed active at 00:57:21.251206 UTC. The actual 00:57:29.944175 UTC read confirmed ON. The completed 00:58:27.865676 UTC read had zero arrivals in all 17 complete post-grace minutes, against 7.5/minute from 150 births over the prior five minutes. The first minute after ON echo recorded 17 births, first at 00:57:52.125700 UTC. The Nov 30 01:23 same-reader 18/18 breach remains the positive control documented above.
 
 **HOLD** staging recovery. This interval passed, and the earlier failure condition remains unresolved. Exact `6196e6cd-07c2-4268-86cf-7c9d77d50e46` stays active and unacknowledged. OLD/PM receipt `1577126754018005135`. The current plan projects OFF around 02:38:20 UTC and ON around 02:57:20 UTC, subject to cap, replan and actual tick. P10 remains independent.
+
+## Dec 1 02:38 UTC OFF and 02:57 UTC ON check
+
+The natural OFF request was 02:38:20.497713 UTC and the vendor echoed inactive at 02:38:20.752295 UTC. At the actual 02:48:09.805814 UTC interim read, ten births were retained, all in the first 60 seconds. Eight full post-grace minutes had no births. OLD/PM receipt 1577154451548938312.
+
+The natural ON request was 02:57:20.808580 UTC with an active echo at 02:57:21.748796 UTC. At 02:57:29.798056 UTC the ON transition was verified. The 02:58:32.406464 UTC follow-through counted ten OFF-window births, all in grace, and zero births in all 17 complete post-grace minutes. The threshold was 8.25/min against 165 births across the five preceding minute buckets. The first minute after ON echo recorded eight births, beginning at 02:57:52.744009 UTC. The prior Nov 30 01:23 same-reader 18/18 breach remains the positive failure control.
+
+**HOLD** staging recovery with the earlier breach and its intermittent cause unverified. Keep exact 6196e6cd-07c2-4268-86cf-7c9d77d50e46 active and unacknowledged. Final OLD/PM receipt 1577156981658222664. The next projected OFF and ON are 04:38:20 and 04:57:20 UTC, subject to daily cap, replan and actual switch. P10 remains independent, at natural safe release or 03:12 UTC.

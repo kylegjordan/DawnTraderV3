@@ -203,3 +203,34 @@ The retained November series has 89 samples. Its maximum is 136.8163 GiB at Nov 
 Keep P9 at Step 9 pending the actual Dec 1 sweep start readback and manifest-backed comparison. Keep reminder `f8188c60` under its evidence rule. The months figure remains held.
 
 **Actual sweep start.** At 02:15:17.543075 UTC the December 1 active B75 log recorded run `361cb843-f748-417b-9f86-1b525bdb948f` starting at 02:15:03.219 UTC. The prior rotated log returned the corresponding Nov 28–30 start records as controls. The 02:05:03.384478 UTC direct size reading preceded this sweep by 9m 59.835s. Sweep completion and manifest attribution remain the next evidence read. Keep `f8188c60` governed.
+
+### P9 pinned comparison and reminder disposition
+
+The 02:05:43 UTC inventory was re-summed from the canonical CSV in published 0cabf12425b1ab5721f7c8031bb1f56676849c6a. All 16 parent counts and byte totals agree with their leaf populations, 434 leaves and 103,086,235,648 bytes. The Nov 7 06:59 UTC baseline in pre-audit §1.8 lists 15 comparable parent totals rounded to 0.001 GiB. December's 16th measured parent has no listed baseline. Values below are leaf roll-ups, and display rounding limits the precision of the changes.
+
+| Partition parent | Nov 7 GiB | Dec 1 GiB | Change GiB | Dec 1 leaves |
+| --- | ---: | ---: | ---: | ---: |
+| crypto_perp_ohlc_1m | 3.082 | 3.219 | +0.137 | 46 |
+| crypto_perp_ticker_snap | 10.407 | 10.610 | +0.203 | 46 |
+| crypto_spot_ohlc_1m | 10.005 | 3.093 | -6.912 | 14 |
+| crypto_spot_ticker_snap | 3.402 | 5.780 | +2.378 | 18 |
+| exit_decision_archive | 0.017 | 0.028 | +0.011 | 18 |
+| macro_feed_archive | 0.024 | 0.039 | +0.015 | 18 |
+| pair_scan_archive | 7.290 | 11.137 | +3.847 | 18 |
+| signal_eval_archive | 39.535 | 20.006 | -19.529 | 31 |
+| signal_eval_provenance | 7.551 | 11.552 | +4.001 | 18 |
+| switch_on_shadow_evidence | 0.733 | 0.720 | -0.013 | 15 |
+| xstock_bar_aggregate_revision | unavailable | 0.003 | unavailable | 76 |
+| xstock_bar_revision_event | 4.822 | 3.622 | -1.200 | 24 |
+| xstock_perp_ohlc_1m | 1.768 | 0.334 | -1.434 | 14 |
+| xstock_perp_ticker_snap | 2.215 | 3.636 | +1.421 | 18 |
+| xstock_spot_ohlc_1m | 13.659 | 4.093 | -9.566 | 14 |
+| xstock_spot_ticker_snap | 19.747 | 18.135 | -1.612 | 46 |
+
+All eight named October monthly children in §1.8 are present in the December pre-sweep inventory. In its listed order their current bytes are 6,654,566,400, 6,533,939,200, 3,146,555,392, 2,135,810,048, 1,974,263,808, 1,665,654,784, 380,223,488 and 178,659,328. Historical child sizes are rounded in the source. Other historical leaves have no named baseline to difference. The approximate 12.614 GiB difference between direct DB size and enumerated leaves uses two read instants and is not an attributed nonpartitioned total.
+
+The 20.906 GiB policy control is the historical 18-child eligibility sum. P8 proved 14,830,919,680 bytes (13.812 GiB) for its 14 production drops after the separate proof stages. Assign those confirmed bar-retention drops only to this batch. The six B-DB-SIZE-RELIEF parents remain separate. Their exact post-drop comparison is scheduled for Dec 2 in that batch, and their net catalog changes above are not proof of bytes freed by its cutover. The direct logical-size observation is 54.31% of the 200 GiB instrument bound and 58.32% of the 186.26 GiB alternate bound. Neither measures provider billing. The exact former 65% threshold alert c0a0b00d was already resolved on Nov 11 and needs no transition.
+
+The exact f8188c60 prompt is an event-wait reminder, last read active and unacknowledged. Its required closure proof is the recorded and pushed P9 measurement, November series, comparison and separately attributed retention evidence. The Dec 1 B75 terminal remains an independent follow-through: run 361cb843 confirmed starting at 02:15:03.219 UTC, with xStock spot, xStock perp and crypto spot ticker partition drops reported by 02:46 UTC. It had not printed DONE at 02:50 UTC. Inspect its natural terminal and any needed manifest-backed evidence at the next safe read while retaining the separate Dec 2 comparison.
+
+At 02:55:42 UTC the exact run still had live workers and no terminal. It had advanced to four ticker partition drops and was processing the xstock_spot_ohlc_1m October child, which had 2,135,810,048 bytes at the pre-sweep catalog timestamp. That is a processing record, not a confirmed bar drop. Next terminal recheck at natural completion or the 03:12 UTC return after P10.
