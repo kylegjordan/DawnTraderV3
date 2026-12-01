@@ -242,3 +242,19 @@ Reminder `f8188c60-c0db-4fc2-a316-b6a4c8e59d68` was resolved by `codex-infra` at
 At 03:49:40.633 UTC run `361cb843-f748-417b-9f86-1b525bdb948f` still had workers 4056963 and 4056974 live, and 29 matching log records. It was processing the October `signal_eval_provenance` partition. Among the preceding drop records were `pair_scan_archive/2026-10` (31 slices and 6,533,939,200 bytes), `exit_decision_archive/2026-10` (13,443,072 bytes), and `macro_feed_archive/2026-10` (21,225,472 bytes). At 03:52:14.287 UTC the run still lacked DONE, with the three prior daily DONE records as controls. These are sweep log results and provide no refreshed direct database-size measurement. OLD/PM receipt `1577170510276464741`. Recheck natural terminal or with the 04:12 UTC P10 return. Keep the Dec 2 size-relief comparison separate.
 
 The distinct pool warning `e6796741-1f83-47d1-83a7-6a657ba7c1a7` auto-resolved at 03:07:30.906 UTC under the database pool monitor. The xStock writer warning `295b3955-a70e-473b-8f2f-378143bfea6b` remains active with ANALYST and OLD. Neither finding changes the recovery holds.
+
+### Dec 1 B75 terminal and pre-sweep attribution
+
+At 04:06:30.547766 UTC the active log showed DONE for exact run `361cb843-f748-417b-9f86-1b525bdb948f`. The same workers were no longer present at 04:06:26.284490 UTC. The sweep examined 14 candidate partitions and recorded 14 drops, no failed or held partitions, 23,788,199,936 hot bytes freed (22.154488 GiB), and 2,888,123,428 warm bytes written (2.689775 GiB). The terminal duration was 6,661,914 ms from the 02:15:03.219 UTC start. It separately reported 148,764 plain rows and 13 snapshot rows deleted, with zero failures for each.
+
+At 04:06:42.339028 UTC a read of the 14 child drop records reproduced both byte totals. A key join on parent and exact child to the pinned 02:05:43 UTC P9 inventory matched exactly one row and the recorded hot bytes for each of the 14 children.
+
+| Group | Children | Hot bytes in drop records | Warm bytes in drop records |
+| --- | ---: | ---: | ---: |
+| Ticker snapshots | 4 | 5,492,162,560 | 738,097,035 |
+| One-minute bars | 4 | 4,077,019,136 | 556,227,039 |
+| Revision events | 1 | 745,472 | 66,373 |
+| Other archive parents | 5 | 14,218,272,768 | 1,593,732,981 |
+| Total | 14 | 23,788,199,936 | 2,888,123,428 |
+
+The bar group comprises the October xStock spot, xStock perp and crypto spot monthly children and the Oct 31 crypto perp day. The logged warm bytes are attributed to the sweep; independent manifest verification and any fresh direct database-size read remain separate. Keep the Dec 2 B-DB-SIZE-RELIEF comparison distinct. OLD/PM receipt `1577174199066431489`.
