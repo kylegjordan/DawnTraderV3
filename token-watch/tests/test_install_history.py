@@ -38,12 +38,15 @@ start = src.index('HIST="$DEST/INSTALLED.history"')
 end = src.index(NL + "hist_check" + NL, start)
 BLOCK = src[start:end]
 CALL_CHECK = src.index(NL + "hist_check" + NL)
-CALL_COPY = src.index('cp "$DEST/INSTALLED" "$stage/INSTALLED.prev"')
+CALL_SEED = src.index(NL + "hist_seed" + NL)
 INSTALL_STEP = src.index("# ── 3. install")
 WRITE_REC = src.index('install -o root -g root -m 0644 "$stage/INSTALLED" "$DEST/INSTALLED"')
-CALL_APPEND = src.index('hist_append "$stage/INSTALLED.prev" "$stage/INSTALLED"')
-check("H0 the history check and the copy of the old record run before anything is installed",
-      src.index("PREV=$(") < CALL_CHECK < CALL_COPY < INSTALL_STEP, (CALL_CHECK, CALL_COPY, INSTALL_STEP))
+CALL_APPEND = src.index('hist_append "$stage/INSTALLED"' + NL)
+check("H0 the history check and the seed run before anything is installed (Langston P10 note 1)",
+      src.index("PREV=$(") < CALL_CHECK < CALL_SEED < INSTALL_STEP and src.count(NL + "hist_seed" + NL) == 1,
+      (CALL_CHECK, CALL_SEED, INSTALL_STEP))
+check("H0 the old record is no longer copied to the stage (the seed reads the live record itself)",
+      "INSTALLED.prev" not in src)
 check("H0 the history is appended right after INSTALLED is written, and nowhere else",
       WRITE_REC < CALL_APPEND and src.count("hist_append ") == 1, (WRITE_REC, CALL_APPEND))
 check("H0 the history is only ever appended or seeded (no truncating write of an existing file)",
@@ -58,7 +61,8 @@ script = os.path.join(work, "block.sh")
 
 
 def rec(sha, when, prev=None, kept=False):
-    """One INSTALLED line. A record from before the history change carries neither previous_sha nor history_kept."""
+    """One INSTALLED line. A record from before the history change carries previous_sha but no history_kept: the live
+    box record (sha 43e3d0ed8, read by Langston 2026-12-02) names previous_sha 0650b56f1 and has no marker."""
     body = '{"sha":"%s"' % (sha * 40)
     if prev is not None:
         body += ',"previous_sha":"%s"' % (prev * 40)
@@ -85,21 +89,21 @@ def run(body, sha="c" * 40):
 
 def one_install(sha, when, prev):
     """What one install does to the two files, using the shipped functions."""
-    r = run("hist_check" + NL + 'cp "$DEST/INSTALLED" "$stage/INSTALLED.prev"')
+    r = run("hist_check" + NL + "hist_seed")
     if r.returncode:
         return r
     write(os.path.join(stage, "INSTALLED"), rec(sha, when, prev, True))
     write(os.path.join(dest, "INSTALLED"), rec(sha, when, prev, True))
-    return run('hist_append "$stage/INSTALLED.prev" "$stage/INSTALLED"')
+    return run('hist_append "$stage/INSTALLED"')
 
 
 hist = os.path.join(dest, "INSTALLED.history")
-write(os.path.join(dest, "INSTALLED"), rec("a", "2026-12-01T19:14:46Z"))      # an install from before this change
+write(os.path.join(dest, "INSTALLED"), rec("a", "2026-12-01T19:14:46Z", "9"))  # an install from before this change
 
 r = one_install("b", "2026-12-01T20:17:17Z", "a")
 check("H1 first run with no history: exit 0", r.returncode == 0, (r.returncode, r.stdout, r.stderr))
 check("H1 history is seeded with the record it replaced, then the new one",
-      read(hist) == rec("a", "2026-12-01T19:14:46Z") + rec("b", "2026-12-01T20:17:17Z", "a", True), read(hist))
+      read(hist) == rec("a", "2026-12-01T19:14:46Z", "9") + rec("b", "2026-12-01T20:17:17Z", "a", True), read(hist))
 
 r = one_install("c", "2026-12-02T09:00:00Z", "b")
 check("H2 second run: exit 0", r.returncode == 0, r.stderr)
@@ -116,7 +120,7 @@ check("H3 and names the history file in its refusal", "INSTALLED.history does no
 check("H3 a refused check leaves the history untouched", read(hist) == before)
 
 # C-1 / C-2 / the history_kept marker (Langston, P10 review of 0aadbc9ba, 2026-12-01)
-A = rec("a", "2026-12-01T19:14:46Z")
+A = rec("a", "2026-12-01T19:14:46Z", "9")
 B = rec("b", "2026-12-01T20:17:17Z", "a", True)
 C = rec("c", "2026-12-02T09:00:00Z", "b", True)
 live = os.path.join(dest, "INSTALLED")
@@ -174,6 +178,28 @@ r = state(A, None)
 check("H6 CONTROL: a missing history is a seed when the live record predates the history", r.returncode == 0, r.stderr)
 check("H6 the shipped record line marks every new record history_kept",
       src.count('\\"previous_sha\\":\\"$PREV\\",\\"history_kept\\":true,') == 1)
+
+# Langston P10 Step 4 note 1 (2026-12-02): every failure after the seed must leave a state the next run accepts, or
+# one the refusal names the repair for. Drive the shipped functions through both failure points.
+r = state(A, None)
+r = run("hist_check" + NL + "hist_seed")
+check("H7 seed with the real pre-change record shape: exit 0, history = the live record alone",
+      r.returncode == 0 and read(hist) == A, (r.returncode, r.stderr, read(hist)))
+r = run("hist_check")
+check("H7 a run that FAILS after the seed, before INSTALLED is replaced, leaves a state the next run accepts",
+      r.returncode == 0, (r.returncode, r.stderr))
+write(live, B)                                   # INSTALLED replaced, then the append failed
+r = run("hist_seed")
+check("H7 a seed over an existing history writes nothing (live now differs, so a truncating seed would show)",
+      r.returncode == 0 and read(hist) == A, read(hist))
+r = run("hist_check")
+check("H7 POSITIVE CONTROL: a failed append (INSTALLED replaced, line not added) refuses",
+      r.returncode != 0 and "does not end with the live" in r.stderr, (r.returncode, r.stderr))
+with open(hist, "a", encoding="utf-8", newline="") as fh:
+    fh.write(read(live))                         # the repair the append's refusal names
+r = run("hist_check")
+check("H7 the repair the append refusal names (add the line from INSTALLED) is accepted", r.returncode == 0,
+      (r.returncode, r.stderr))
 
 shutil.rmtree(work, ignore_errors=True)
 print("%d passed, %d failed" % (PASS, FAIL))

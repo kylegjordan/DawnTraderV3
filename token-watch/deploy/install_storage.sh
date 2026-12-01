@@ -147,15 +147,21 @@ if lines[-1] + NL != live:
              "on the box -- stop and look" % (hist_path, rec_path))
 PY
 }
-hist_append() {   # $1 = the record this run replaced, copied before the replace; $2 = the record this run wrote
+# The seed runs BEFORE anything is installed (Langston, P10 Step 4 note 1, 2026-12-02), from the live record at that
+# moment, so every later failure leaves a history whose last line still equals the live INSTALLED. Seeding after the
+# replace was the one unrecoverable branch: the line it needed was a staged copy the EXIT trap deletes.
+hist_seed() {
   if [ ! -f "$HIST" ]; then
-    { cat "$1" > "$HIST" && chmod 0644 "$HIST"; } || fail "INSTALLED names $SHA but $HIST could not be seeded"
+    { cat "$DEST/INSTALLED" > "$HIST" && chmod 0644 "$HIST"; } \
+      || fail "$HIST could not be seeded from $DEST/INSTALLED: nothing was installed (a partial $HIST left behind is not the seed -- the live record predates the history, so remove it and re-run)"
   fi
-  cat "$2" >> "$HIST" \
+}
+hist_append() {   # $1 = the record this run wrote, appended right after the replace
+  cat "$1" >> "$HIST" \
     || fail "INSTALLED names $SHA but $HIST was not appended: the next run refuses until that line is added from $DEST/INSTALLED"
 }
 hist_check
-cp "$DEST/INSTALLED" "$stage/INSTALLED.prev"
+hist_seed
 # ⛔ A RESOURCE CAP MAY NOT BE INSTALLED AHEAD OF THE CODE IT WAS MEASURED ON (Langston, B-TOKEN-WATCH-FOLLOWUP-MEMORY
 #    P3 Step 4 C-4): a unit whose MemoryMax= line is NEW or CHANGED against the previous install must run a script
 #    this install also places, or the cap lands on whatever old file is on the box (the 2026-09-02 summary.py,
@@ -224,7 +230,7 @@ for f in $ALL; do record="$record$sep\"$f\":\"$(sha256sum "$DEST/$f" | cut -d' '
 for u in $UNIT_FILES; do record="$record$sep\"systemd/$u\":\"$(sha256sum "$UNITS/$u" | cut -d' ' -f1)\""; done
 echo "$record}}" > "$stage/INSTALLED"
 install -o root -g root -m 0644 "$stage/INSTALLED" "$DEST/INSTALLED"
-hist_append "$stage/INSTALLED.prev" "$stage/INSTALLED"
+hist_append "$stage/INSTALLED"
 echo "INSTALLED $SHA (declared $ACTOR_DECLARED, via $ACTOR_TRANSPORT). Timers are NOT enabled by this script: enable them after the first runs by hand"
 echo "(pre-audit P10):  systemctl enable --now token-watch-cold-offbox.timer token-watch-store-watch.timer"
 echo "Feed watch (amendment 1): drill the mint step (A7) and resolve the drill row FIRST, then:"
