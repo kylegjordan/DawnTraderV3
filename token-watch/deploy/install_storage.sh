@@ -29,6 +29,8 @@
 #    fields, never one (Langston, Step-4 part 3 C-2, after #1004 — never name a field we cannot prove):
 #    `actor_declared` is the constant below, a CLAIM; `actor_transport` is what the box observed (SUDO_USER, else
 #    logname, else "unknown"). Every session reaches this box as root, so neither proves which session ran it.
+# Appends the same record to /opt/token-watch/INSTALLED.history (append-only, one line per install; Langston, P10):
+#    INSTALLED alone kept only the latest install, so an earlier install's time could not be re-derived.
 set -eu
 SHA=${1:-}
 ACTOR_DECLARED=cc-infra
@@ -84,6 +86,28 @@ PREV=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sha"])' 
   || fail "cannot read the previous sha from $DEST/INSTALLED"
 echo "$PREV" | grep -Eq '^[0-9a-f]{40}$' || fail "the previous sha in $DEST/INSTALLED is not a full sha: $PREV"
 g merge-base --is-ancestor "$PREV" origin/migration/aws-supabase || fail "previous sha $PREV is not on the branch"
+# ⛔ EVERY INSTALL KEEPS ITS RECORD (Langston, B-TOKEN-WATCH-FOLLOWUP-MEMORY P10, 2026-12-01). INSTALLED is replaced on
+#    every run, so the previous install's time and actor were destroyed: when r3 landed, the only proof of WHEN r2 had
+#    landed was gone, and a claim resting on it could only be ruled on reported fact. INSTALLED.history is append-only,
+#    one line per install, each line byte-identical to the INSTALLED that run wrote. The first run after this change
+#    seeds it with the record it is about to replace (the earlier records were never kept and cannot be recovered).
+#    Its last line must equal the live INSTALLED before anything is touched: a mismatch means one was written without
+#    the other, or either was edited on the box, and the install refuses.
+HIST="$DEST/INSTALLED.history"
+hist_check() {
+  [ -f "$HIST" ] || return 0
+  tail -n 1 "$HIST" | cmp -s - "$DEST/INSTALLED" \
+    || fail "$HIST does not end with the live $DEST/INSTALLED record: an install wrote one without the other, or either was edited on the box — stop and look"
+}
+hist_append() {   # $1 = the record this run replaced, copied before the replace; $2 = the record this run wrote
+  if [ ! -f "$HIST" ]; then
+    { cat "$1" > "$HIST" && chmod 0644 "$HIST"; } || fail "INSTALLED names $SHA but $HIST could not be seeded"
+  fi
+  cat "$2" >> "$HIST" \
+    || fail "INSTALLED names $SHA but $HIST was not appended: the next run refuses until that line is added from $DEST/INSTALLED"
+}
+hist_check
+cp "$DEST/INSTALLED" "$stage/INSTALLED.prev"
 # ⛔ A RESOURCE CAP MAY NOT BE INSTALLED AHEAD OF THE CODE IT WAS MEASURED ON (Langston, B-TOKEN-WATCH-FOLLOWUP-MEMORY
 #    P3 Step 4 C-4): a unit whose MemoryMax= line is NEW or CHANGED against the previous install must run a script
 #    this install also places, or the cap lands on whatever old file is on the box (the 2026-09-02 summary.py,
@@ -152,6 +176,7 @@ for f in $ALL; do record="$record$sep\"$f\":\"$(sha256sum "$DEST/$f" | cut -d' '
 for u in $UNIT_FILES; do record="$record$sep\"systemd/$u\":\"$(sha256sum "$UNITS/$u" | cut -d' ' -f1)\""; done
 echo "$record}}" > "$stage/INSTALLED"
 install -o root -g root -m 0644 "$stage/INSTALLED" "$DEST/INSTALLED"
+hist_append "$stage/INSTALLED.prev" "$stage/INSTALLED"
 echo "INSTALLED $SHA (declared $ACTOR_DECLARED, via $ACTOR_TRANSPORT). Timers are NOT enabled by this script: enable them after the first runs by hand"
 echo "(pre-audit P10):  systemctl enable --now token-watch-cold-offbox.timer token-watch-store-watch.timer"
 echo "Feed watch (amendment 1): drill the mint step (A7) and resolve the drill row FIRST, then:"
