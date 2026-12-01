@@ -258,3 +258,51 @@ At 04:06:42.339028 UTC a read of the 14 child drop records reproduced both byte 
 | Total | 14 | 23,788,199,936 | 2,888,123,428 |
 
 The bar group comprises the October xStock spot, xStock perp and crypto spot monthly children and the Oct 31 crypto perp day. The logged warm bytes are attributed to the sweep; independent manifest verification and any fresh direct database-size read remain separate. Keep the Dec 2 B-DB-SIZE-RELIEF comparison distinct. OLD/PM receipt `1577174199066431489`.
+
+### Dec 1 manifest verification and fresh direct size read (Infra Claude)
+
+This section supplies the two reads the previous section left separate. The manifest read, the census, the first controls and the size read ran in one governed `dt-sql` session (read-only reader, staging) that began at `2026-12-01 10:07:48.287919 UTC`. The exact-name absence check and the second size read were a separate read about 10 seconds later.
+
+**Object and population.** The manifests are every `data_archive_manifest` row whose `hot_partition_dropped_at` falls inside run `361cb843-f748-417b-9f86-1b525bdb948f`, from its 02:15:03 UTC start to its 04:06:31 UTC DONE. Each row was left-joined to `data_archive_exact_evidence` on `manifest_id`.
+
+| Manifest group | Rows | Compressed bytes | Rows archived |
+| --- | ---: | ---: | ---: |
+| The 14 dropped children (12 single rows, plus 31 daily rows each for `pair_scan_archive` and `signal_eval_provenance` October) | 74 | 2,888,123,428 | 55,079,633 |
+| Disk-file archives (`data_aggregates`, its 24 hourly files, `phase15b_dbs_telemetry`, its consumer sites, `vts_eval_history`) | 28 | 16,808,577 | 574,459 |
+| xStock 15-minute and 60-minute snapshot rows | 2 | 1,073 | 13 |
+| **Total** | **104** | **2,904,933,078** | **55,654,105** |
+
+- **All 104 are verified.** All 104 have an evidence row. In all 104 the source, exported and downloaded row counts equal the manifest row count, and the object checksum equals the manifest checksum. All 104 are `warm / active / source-count-matched`.
+- **The warm bytes reconcile exactly.** The 74 child manifests total 2,888,123,428 compressed bytes, the same figure as the sweep's logged warm bytes. The 2 snapshot manifests hold 13 rows, matching the sweep's 13 snapshot rows deleted.
+- **The hot bytes do not reconcile at manifest level, and the reason is known.** The 62 daily manifests for `pair_scan_archive` and `signal_eval_provenance` record an original partition size of 0. The other 12 children record 10,599,694,336 bytes. The child drop records already reproduced the full 23,788,199,936 (previous section). The remaining 13,188,505,600 bytes are the two monthly parents' hot bytes. The log gives 6,533,939,200 of that for `pair_scan_archive`, so `signal_eval_provenance` accounts for 6,654,566,400. That last figure is derived by subtraction, not read.
+
+**Hot children absent, with controls.** None of the 14 dropped child tables still exists. The check resolves each name in the catalog, so a control is needed to show that a name built that way finds a table that is present.
+- The three October one-minute bar children (xStock spot, xStock perp, crypto spot) were checked in the manifest read. Their November siblings were present, along with `pair_scan_archive` and `signal_eval_provenance` for November: 5 of 5.
+- The other 11 children were checked by exact name in a second read. All 11 were absent, and 9 of 9 next-period neighbours were present.
+
+The 30 disk-file and snapshot manifests carry no partition, so no catalog check applies to them.
+
+**Whole-table census (warm vs cold).** This covers every manifest row, not only Dec 1.
+
+| Tier / state / basis | Rows | Compressed bytes | Newest created |
+| --- | ---: | ---: | --- |
+| cold / active / unverified-legacy | 4 | 117,461,261 | 2026-07-08 |
+| warm / active / gate-deployed-unrecorded | 4 | 339,455,041 | 2026-10-17 |
+| warm / active / source-count-matched | 6,512 | 25,348,876,475 | 2026-12-01 04:06:03 |
+| warm / active / unverified-legacy | 561 | 41,002,833,365 | 2026-10-16 |
+| warm / migrated / unverified-legacy | 3 | 17,591,100 | 2026-05-06 |
+
+Nothing has moved to cold since July 8. Dec 1 added only `source-count-matched` warm rows.
+
+**Fresh direct size read.** `pg_database_size` returned **93,923,699,859 bytes (87.473262 GiB)** at `10:07:48.484716 UTC`. A second read 10 seconds later returned 93,923,863,699. Against the P9 pre-sweep reading of 116,629,998,739 bytes at `02:05:03.384478 UTC`, the database is **22,706,298,880 bytes (21.146889 GiB) smaller**.
+That is 1,081,901,056 bytes less than the 23,788,199,936 the sweep freed. ⚠️ **The gap is unattributed.** The two readings are eight hours apart, and the database kept growing between them. Ten seconds alone showed 163,840 bytes of growth. Nothing here separates sweep effect from growth.
+
+The Dec 2 B-DB-SIZE-RELIEF comparison stays separate: this reading is not its baseline and is not its result.
+
+**What this establishes.** For the Dec 1 sweep: 14 of 14 drops, 104 of 104 manifests verified, the warm bytes reconciled exactly, the dropped tables gone with controls, and the database 21.15 GiB smaller eight hours later. Peak-headroom (P9) evidence is complete for Step 9.
+Still open:
+- the Step 10 governance items (the b70 crontab comment and the System Manual bar rows);
+- flipping the `GOVERNANCE_EXCEPTIONS` row;
+- after that push, resolving `21cacc38` and `b178ed3d`.
+
+`NOT RE-READ:` the absence claim for the 14 children and the hot-byte residual split have not had a fresh reader; both go to the reviewer as they stand. The query text is in the commit body.
