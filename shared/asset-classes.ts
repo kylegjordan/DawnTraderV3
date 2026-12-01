@@ -155,9 +155,12 @@ export function getActiveAssetClasses(): AssetClass[] {
   );
 }
 
-/** True iff `value` is a registered asset-class ID. */
+/** True iff `value` is a registered asset-class ID.
+ *  B-SYMBOL-CLASS-IDENTITY: own-property test. The previous `value in
+ *  ASSET_CLASS_REGISTRY` also accepted inherited names ('constructor',
+ *  'toString', '__proto__'), which the instrument key must refuse. */
 export function isValidAssetClass(value: string): value is AssetClass {
-  return value in ASSET_CLASS_REGISTRY;
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(ASSET_CLASS_REGISTRY, value);
 }
 
 /**

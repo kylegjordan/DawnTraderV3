@@ -150,6 +150,36 @@ describe('B79.0n.UNIVERSE-DISCOVERY universe-service: Layer 4 (bootstrap)', () =
   });
 });
 
+describe('B-SYMBOL-CLASS-IDENTITY: universe symbols must round-trip through the normaliser', () => {
+  it('a non-canonical DB symbol refuses the whole load, keeps the previous universe, and is not reported as an outage', async () => {
+    (db.execute as any).mockResolvedValueOnce({
+      rows: [{ symbol: 'AAPL/USD', name: 'Apple', sector: 'XLK', crypto_adjacent: false, adr: false, is_delisted: false }],
+    });
+    expect((await xstockUniverseService.initializeFromDB()).ok).toBe(true);
+    (db.execute as any).mockResolvedValueOnce({
+      rows: [
+        { symbol: 'TSLA/USD', name: 'Tesla', sector: 'XLY', crypto_adjacent: false, adr: false, is_delisted: false },
+        { symbol: 'nvdax/usd', name: 'Nvidia', sector: 'XLK', crypto_adjacent: false, adr: false, is_delisted: false },
+      ],
+    });
+    const result = await xstockUniverseService.initializeFromDB();
+    expect(result.ok).toBe(false);
+    expect(result.dbReachable).toBe(true);
+    expect(result.rowCount).toBe(2);
+    expect(result.error).toMatch(/ASSET_SYMBOL_KEY\]\[REFUSED/);
+    expect(XSTOCK_SPOT_SYMBOLS.has('AAPL/USD')).toBe(true);
+    expect(XSTOCK_SPOT_SYMBOLS.has('TSLA/USD')).toBe(false);
+  });
+
+  it('a non-canonical file-cache symbol refuses the file cache', async () => {
+    (fs.readFile as any).mockResolvedValueOnce(JSON.stringify([
+      { symbol: 'aapl/usd', name: 'Apple', sector: 'XLK' },
+    ]));
+    expect(await xstockUniverseService.loadFromFileCache()).toBe(false);
+    expect(XSTOCK_SPOT_SYMBOLS.size).toBe(0);
+  });
+});
+
 describe('B79.0n.UNIVERSE-DISCOVERY universe-service: cache state surface', () => {
   it('getCacheState reflects the most recent load source', async () => {
     (db.execute as any).mockResolvedValueOnce({

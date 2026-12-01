@@ -45,6 +45,7 @@ import {
   _XSTOCK_SECTOR_VALUES_FOR_CHECK,
 } from '../../../shared/asset-classes.js';
 import { UNIVERSE_BOOTSTRAP_SET } from './universe-bootstrap.js';
+import { assertSymbolsRoundTrip, AssetSymbolKeyRefusal } from '../../markets/asset-symbol-key.js';
 
 const FILE_CACHE_PATH = process.env.XSTOCK_UNIVERSE_CACHE_PATH ?? '/var/lib/dawntrader/xstock-universe-cache.json';
 
@@ -108,6 +109,19 @@ function rowsToEntries(rows: DbUniverseRow[]): Map<string, XstockSpotEntry> {
   return m;
 }
 
+/**
+ * B-SYMBOL-CLASS-IDENTITY (row 19, #1024): every load path installs the
+ * universe through here. A symbol that does not round-trip through the
+ * normaliser would be stored under one instrument key and looked up under
+ * another, so the whole load REFUSES (throws) and the previous universe stays
+ * installed. Measured 2026-12-01 on staging: 474 of 474 active symbols are
+ * already canonical, so this is not expected to fire.
+ */
+function installUniverse(m: Map<string, XstockSpotEntry>, label: string): void {
+  assertSymbolsRoundTrip(m.keys(), `xStock universe (${label})`);
+  _replaceXstockUniverse(m);
+}
+
 class XstockUniverseService {
   /**
    * Boot-time DB read. Returns InitResult so the boot orchestrator can
@@ -115,6 +129,7 @@ class XstockUniverseService {
    * table empty" (seed migration didn't run) — Langston Q-PA-4 enhancement.
    */
   async initializeFromDB(): Promise<InitResult> {
+    let rowsRead = 0;
     try {
       const result: any = await db.execute(sql`
         SELECT symbol, name, sector, crypto_adjacent, adr, is_delisted
@@ -124,13 +139,20 @@ class XstockUniverseService {
       `);
       const rows: DbUniverseRow[] = (result?.rows ?? result ?? []) as DbUniverseRow[];
       const rowsArr: DbUniverseRow[] = Array.isArray(rows) ? rows : [];
+      rowsRead = rowsArr.length;
       const entries = rowsToEntries(rowsArr);
-      _replaceXstockUniverse(entries);
+      installUniverse(entries, 'db');
       _cacheState = { loadedAt: Date.now(), source: 'db' };
       logInfo(`initializeFromDB OK — loaded ${entries.size} active symbols from xstock_spot_universe`);
       return { ok: true, dbReachable: true, rowCount: rowsArr.length, source: 'db' };
     } catch (err) {
       const errStr = err instanceof Error ? err.message : String(err);
+      if (err instanceof AssetSymbolKeyRefusal) {
+        // The DB answered; its contents were refused. Not an outage, so do not
+        // report it as one. The previous universe (if any) stays installed.
+        logError(`[CRITICAL] initializeFromDB REFUSED the DB universe:`, errStr);
+        return { ok: false, dbReachable: true, rowCount: rowsRead, source: 'none', error: errStr };
+      }
       logError(`initializeFromDB FAILED:`, errStr);
       return { ok: false, dbReachable: false, rowCount: 0, source: 'none', error: errStr };
     }
@@ -158,7 +180,7 @@ class XstockUniverseService {
           cryptoAdjacent: e.cryptoAdjacent || undefined,
         });
       }
-      _replaceXstockUniverse(m);
+      installUniverse(m, 'file_cache');
       _cacheState = { loadedAt: Date.now(), source: 'file_cache' };
       logWarn(`loadFromFileCache OK — loaded ${m.size} symbols from ${FILE_CACHE_PATH}`);
       return true;
@@ -178,7 +200,7 @@ class XstockUniverseService {
     for (const { symbol, entry } of UNIVERSE_BOOTSTRAP_SET) {
       m.set(symbol, entry);
     }
-    _replaceXstockUniverse(m);
+    installUniverse(m, 'bootstrap');
     _cacheState = { loadedAt: Date.now(), source: 'bootstrap' };
     logWarn(`loadBootstrap OK — loaded ${m.size} hard-coded mega-cap symbols (layer 4 fallback)`);
     return m.size > 0;
