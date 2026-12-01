@@ -1,5 +1,5 @@
 #!/bin/bash
-# Fixture tests for kd139_host_witness.sh helpers (R-KRAKEN-OPENING-RANGE A25 r2).
+# Fixture tests for kd139_host_witness.sh helpers (R-KRAKEN-OPENING-RANGE A25 r3).
 # Run as root on a Linux host:  bash kd139_host_witness_test.sh <path to witness> /root/ic_kd139fx_<tag>
 # Writes only under the fixture dir, which must not exist; removes it on exit.
 # Exit 0 only if every case passes. The sshd and setcap cases are skipped (and counted)
@@ -52,6 +52,17 @@ eq fk_negation "$(from_kind '!10.0.0.1')" $'from_substituted_other\t192.0.2.10'
 eq fk_bad_octet "$(from_kind 300.1.1.1)" $'from_substituted_other\t192.0.2.10'
 eq fk_ipv6 "$(from_kind '2001:db8::1')" $'from_substituted_other\t192.0.2.10'
 eq fk_hostname "$(from_kind host.example.com)" $'from_substituted_other\t192.0.2.10'
+
+# ---- from_routes: elements stay literal whatever files sit in the cwd ----
+mkdir -m 700 "$FX/globcwd"; : >"$FX/globcwd/aaa.example.com"; : >"$FX/globcwd/bbb.example.com"; : >"$FX/globcwd/zz"
+printf '%s\n' 'from="*.example.com,10.1.2.0/24" ssh-ed25519 AAAAfixture k1' 'from="*" ssh-ed25519 AAAAfixture k2' 'from="*.example.com" ssh-ed25519 AAAAfixture k3' >"$FX/ak"
+# Called in THIS shell (not a $(...) subshell), so a noglob that leaked out would show in $-.
+pushd "$FX/globcwd" >/dev/null; from_routes acct "$FX/ak" >"$FX/fr.tsv"; fr_opts=$-; popd >/dev/null; set +f
+fr_out=$(sort -u "$FX/fr.tsv")
+eq fr_rows "$(printf '%s\n' "$fr_out" | wc -l)" 3
+eq fr_elements "$(printf '%s\n' "$fr_out" | cut -f4 | sort | tr '\n' ' ')" '* *.example.com 10.1.2.0/24 '
+eq fr_kinds "$(printf '%s\n' "$fr_out" | cut -f3 | sort | uniq -c | awk '{printf "%s:%s ", $2, $1}')" 'from_substituted_cidr:1 from_substituted_other:2 '
+case $fr_opts in *f*) bad fr_glob_restored "noglob leaked out of from_routes" ;; *) ok fr_glob_restored ;; esac
 
 # ---- expand_tokens ----
 eq et_relative "$(expand_tokens .ssh/authorized_keys alice /home/alice 1001)" /home/alice/.ssh/authorized_keys

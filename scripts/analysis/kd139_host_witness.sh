@@ -1,10 +1,16 @@
 #!/bin/bash
-# KD-139 host witness (R-KRAKEN-OPENING-RANGE pre-audit A25 r2). READ-ONLY on the host.
-# Run as root on staging, once, inside a booked interval:
+# KD-139 host witness (R-KRAKEN-OPENING-RANGE pre-audit A25 r3). Changes no configuration,
+# file, account or service on the host. Run as root on staging, once, inside a booked interval:
 #   bash kd139_host_witness.sh /root/ic_kd139_<UTC>
-# Writes ONLY under that new directory (mode 700). The one write that is not a plain
-# output file is a synthetic capability on a copy of /bin/true inside it, set, read
-# and removed through run() like every other command.
+# Its own output goes ONLY under that new directory (mode 700). Host-state side effects,
+# stated rather than claimed absent:
+#   - a synthetic capability on a copy of /bin/true inside that directory, set, read and
+#     removed through run(), with an asserted empty readback;
+#   - one `sudo -n -l -U <account>` per account: sudo may log each call;
+#   - `su - deploy` LOGIN shells (pm2 lookup once; `pm2 pid` at start and end): each runs
+#     deploy's login profile and may write session/login records;
+#   - `pm2 pid` runs only when deploy's PM2 daemon is already up (else the row
+#     *_pm2_daemon_absent is a stated absence), so the run never spawns a daemon.
 # Never reads key material, /proc/*/environ, .env contents or source rows. Every
 # command's exit code and stderr size land in INDEX.tsv. The sanitized receipt is
 # derived afterwards by the A25 rules; raw output stays on the host. Cron bodies and
@@ -88,6 +94,23 @@ from_kind() {
   printf 'from_substituted_other\t192.0.2.10\n'
 }
 
+# from_routes <account> <authorized_keys file>: one row per distinct from= element,
+#   account  probe_address  kind  element
+# Elements are taken literally: pathname expansion is off inside this function only
+# (`local -` restores it on return), so `*.example.com` or a bare `*` stays one element
+# whatever files sit in the cwd. inc_closure needs globbing and is unaffected.
+from_routes() {
+  local - a=$1 k=$2 fr el kind ip
+  set -f
+  for fr in $(grep -oE 'from="[^"]*"' "$k" | sort -u); do
+    fr=${fr#from=\"}; fr=${fr%\"}
+    for el in ${fr//,/ }; do
+      IFS=$'\t' read -r kind ip <<<"$(from_kind "$el")"
+      printf '%s\t%s\t%s\t%s\n' "$a" "$ip" "$kind" "$el"
+    done
+  done
+}
+
 # inc_closure <main config> <base dir for relative Include> <tsv out>: walks Include
 # directives depth-first (depth cap 16). One tsv row per operand:
 #   including_file  operand  resolved_pattern  matched_count
@@ -159,7 +182,11 @@ bind() { local tag=$1
   run "${tag}_ss_22" ss -Htlnpe 'sport = :22'; local ssh=$LAST
   run "${tag}_proc_net_tcp" cat /proc/net/tcp
   run "${tag}_proc_net_tcp6" cat /proc/net/tcp6
-  run "${tag}_pm2_pid" su - deploy -c 'pm2 pid dawntrader'
+  if run "${tag}_pm2_daemon" pgrep -u deploy -f '^PM2 v[0-9.]+: God Daemon'; then
+    run "${tag}_pm2_pid" su - deploy -c 'pm2 pid dawntrader'
+  else
+    assert "${tag}_pm2_daemon_absent" 3 "no deploy PM2 God Daemon; pm2 pid not called (it would spawn one)"
+  fi
   local who pf pid fd
   for who in app ssh; do
     if [ "$who" = app ]; then pf=$app; else pf=$ssh; fi
@@ -241,7 +268,9 @@ for r in $SUIDDIRS; do
 done
 run pc_cap_in_census grep -F -- "$OUT/pc_cap_true" "$CAPS_ROOT"
 run pc_cap_remove setcap -r "$OUT/pc_cap_true" && CAP_SET=0
-run pc_getcap_after_remove getcap "$OUT/pc_cap_true"   # pass = rc 0 and stdout_bytes 0
+run pc_getcap_after_remove getcap "$OUT/pc_cap_true"
+RB=$(tail -n 1 "$OUT/INDEX.tsv" | cut -f3,5)
+assert pc_cap_removed_readback "$([ "$RB" = $'rc=0\tstdout_bytes=0' ] && echo 0 || echo 1)" "expect rc=0 stdout_bytes=0; got [$RB]"
 for p in /etc/crontab /etc/cron.d /etc/cron.hourly /etc/cron.daily /etc/cron.weekly /etc/cron.monthly /var/spool/cron/crontabs; do
   run "cron_ls_$(lab "$p")" ls -la --time-style=full-iso "$p"
 done
@@ -313,13 +342,7 @@ while IFS=$'\t' read -r a k; do
   chain "authkeys_$(lab "$a")" "$k"
   [ -f "$k" ] || continue
   run "authkeys_shape_$(lab "$a")" awk '!/^[[:space:]]*(#|$)/{n++; if($0 ~ /from="/)f++; if($0 ~ /command="/)c++} END{printf "keys=%d from=%d command=%d\n", n, f, c}' "$k"
-  for fr in $(grep -oE 'from="[^"]*"' "$k" | sort -u); do
-    fr=${fr#from=\"}; fr=${fr%\"}
-    for el in ${fr//,/ }; do
-      IFS=$'\t' read -r kind ip <<<"$(from_kind "$el")"
-      printf '%s\t%s\t%s\t%s\n' "$a" "$ip" "$kind" "$el" >>"$OUT/routes.tsv"
-    done
-  done
+  from_routes "$a" "$k" >>"$OUT/routes.tsv"
   if grep -vE '^[[:space:]]*(#|$)' "$k" | grep -qv 'from="'; then
     printf '%s\t%s\t%s\t%s\n' "$a" "192.0.2.11" "unrestricted" "-" >>"$OUT/routes.tsv"
   fi
