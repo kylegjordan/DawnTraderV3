@@ -227,6 +227,24 @@ sk = run_with(ok_many, T0 + timedelta(hours=4), stepping(1))
 check("B6 a clean run resets the streak: exit 0",
       follow_up.exit_code(sk) == 0 and store.load_state("follow_up_carriers", {}).get("requeue_streak") == 0, sk["pages"])
 
+print(NL + "=== B6b. THE STREAK FLOOR -- RETRIED FAILURES AT THE MEASURED BASELINE NEVER PAGE (Langston Step 4 r2)")
+reset_carriers()
+ok_1k = [{"mint": "L%04d" % i, "age": "1h", "due_at": PAST} for i in range(1000)]
+low = []
+for k in range(4):
+    sl = run_with(ok_1k + [{"mint": "Y%d" % k, "age": "1h", "due_at": PAST}], T0 + timedelta(hours=10 + k),
+                  stepping(1, fail={"Y%d" % k}))
+    low.append((follow_up.exit_code(sl), sl["error_requeued"], sl["calls"], list(sl["pages"])))
+check("B6b one requeued failure in 1001 calls (1.0e-3, under the 1.5e-3 floor) four runs running: all exit 0",
+      [c[0] for c in low] == [0, 0, 0, 0] and all(c[1] == 1 and c[2] == 1001 and c[3] == [] for c in low), low)
+check("B6b ...and the streak counter stays at zero",
+      store.load_state("follow_up_carriers", {}).get("requeue_streak") == 0, store.load_state("follow_up_carriers", {}))
+reset_carriers()
+hist = [follow_up._carriers({"error_requeued": r, "calls": c, "deferred_by_bound": 0, "max_overdue_s_by_label": {},
+                             "buckets_skipped_too_old": 0, "buckets_behind": 0})
+        for r, c in ((4, 18911), (40, 36388), (27, 69631))]
+check("B6b the real Nov 30 19:06Z -> Dec 1 10:52Z runs (4 / 40 / 27) no longer page", hist == [[], [], []], hist)
+
 print(NL + "=== B7. THE REQUEUE RATIO -- A SINGLE RUN WITH TOO MANY RETRIED FAILURES PAGES")
 reset_carriers()
 bad = {"K%03d" % i for i in range(5)}
@@ -319,7 +337,7 @@ aged = follow_up._carriers(base(max_overdue_s_by_label={"1h": 3 * 3600 + 1}))
 reset_carriers()
 rising = [follow_up._carriers(base(deferred_by_bound=n)) for n in (100, 200, 300)][2]
 reset_carriers()
-streak = [follow_up._carriers(base(error_requeued=1, calls=1000)) for _ in range(3)][2]
+streak = [follow_up._carriers(base(error_requeued=2, calls=1000)) for _ in range(3)][2]
 check("B11 the minted pages are the real carrier output (aged, rising, streak)",
       aged == ["deferral_age:1h:10801s"] and rising == ["deferral_rising:100/200/300"]
       and streak == ["requeue_streak:3"], (aged, rising, streak))

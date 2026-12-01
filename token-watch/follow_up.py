@@ -145,12 +145,22 @@ TIERS = (0, 1, 2)
 DEFER_WRITE_BATCH = 1000
 
 # ⛔ WHAT PAGES INSTEAD OF A REQUEUED ERROR (Langston (b)). Pre-registered here; the numbers are his to move.
-#    - requeued single-call failures in REQUEUE_STREAK_PAGE consecutive runs (positive control: 4 / 40 / 27, Nov 30
-#      19:06Z -> Dec 1 10:52Z, pages on the third);
+#    - REQUEUE_STREAK_PAGE consecutive runs whose requeued failures exceed REQUEUE_STREAK_FLOOR of the calls made
+#      (a sustained elevation no single run trips the ratio arm on -- see the calibration below);
 #    - requeued failures above REQUEUE_RATIO_PAGE of the calls actually made (worst seen 40 / 45.7k = 0.09%);
 #    - the deferred count rising three runs running, or a deferred entry overdue past its tier's limit;
 #    - BUCKETS_BEHIND_PAGE or more hour-buckets read in one run, or any bucket too old to read at all.
 REQUEUE_STREAK_PAGE = 3
+# ⛔ THE STREAK COUNTS A RUN ONLY ABOVE A DECLARED FLOOR, NEVER ON PRESENCE (Langston Step 4 r2, 2026-12-01,
+#    `1577402521339830466`). A presence test pages on the baseline: a bounded run makes ~5.1-5.8k calls, so at the
+#    densities below a zero-requeue run stops being routine and the unit would exit 1 every hour on retried work.
+#    CALIBRATED AGAINST: every terminal run of token-watch-followup.service, Nov 1 -> Dec 1 10:52Z (journal), 283
+#    non-skipped, 189 with calls; 178 had zero requeues, 11 had some; pooled 86 / 1,380,770 = 6.2e-5. Per-run density
+#    of the 11 (requeued / (observed + requeued) -- those summaries carry no `calls` field): 1.2e-4 .. 1.10e-3, worst
+#    3 / 2,725 (Nov 24 19:06Z); 40 / 36,388 (Dec 1 01:44Z) is 1.10e-3. The floor sits above every run seen and 3.3x
+#    under REQUEUE_RATIO_PAGE, so on that history the streak never pages; the old presence test would have paged at
+#    Nov 24 23:06Z, Nov 25 01:07Z, Nov 25 02:20Z and Dec 1 10:52Z. The numbers are Langston's to move.
+REQUEUE_STREAK_FLOOR = 0.0015
 REQUEUE_RATIO_PAGE = 0.005
 DEFERRAL_PAGE_S = {0: 3 * 3600, 1: 12 * 3600, 2: 48 * 3600}
 BUCKETS_BEHIND_PAGE = 3
@@ -313,7 +323,8 @@ def _positions(buckets):
 def _carriers(stats: dict) -> list:
     """The pages a run raises in place of `errors`, and the state they carry across runs. Inside the lock."""
     car = load_state("follow_up_carriers", {}) or {}
-    streak = int(car.get("requeue_streak", 0)) + 1 if stats["error_requeued"] > 0 else 0
+    density = stats["error_requeued"] / stats["calls"] if stats["calls"] else 0.0
+    streak = int(car.get("requeue_streak", 0)) + 1 if density > REQUEUE_STREAK_FLOOR else 0
     hist = list(car.get("deferred_history") or [])[-2:] + [stats["deferred_by_bound"]]
     pages = []
     if streak >= REQUEUE_STREAK_PAGE:

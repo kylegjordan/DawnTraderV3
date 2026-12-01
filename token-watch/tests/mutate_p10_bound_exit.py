@@ -63,8 +63,11 @@ MUTANTS = [
     # (b) the carriers
     m("(b) the streak pages one run late", "if streak >= REQUEUE_STREAK_PAGE:", "if streak > REQUEUE_STREAK_PAGE:"),
     m("(b) the streak never resets",
-      "streak = int(car.get(\"requeue_streak\", 0)) + 1 if stats[\"error_requeued\"] > 0 else 0",
-      "streak = int(car.get(\"requeue_streak\", 0)) + (1 if stats[\"error_requeued\"] > 0 else 0)"),
+      "streak = int(car.get(\"requeue_streak\", 0)) + 1 if density > REQUEUE_STREAK_FLOOR else 0",
+      "streak = int(car.get(\"requeue_streak\", 0)) + (1 if density > REQUEUE_STREAK_FLOOR else 0)"),
+    m("(b) the streak is a presence test again", "+ 1 if density > REQUEUE_STREAK_FLOOR else 0",
+      "+ 1 if stats[\"error_requeued\"] > 0 else 0"),
+    m("(b) the streak floor is ten times higher", "REQUEUE_STREAK_FLOOR = 0.0015", "REQUEUE_STREAK_FLOOR = 0.015"),
     m("(b) the ratio threshold is 100%", "stats[\"error_requeued\"] / stats[\"calls\"] > REQUEUE_RATIO_PAGE:",
       "stats[\"error_requeued\"] / stats[\"calls\"] > 1:"),
     m("(b) a rising deferral count never pages", "hist[-3] < hist[-2] < hist[-1]", "False"),
