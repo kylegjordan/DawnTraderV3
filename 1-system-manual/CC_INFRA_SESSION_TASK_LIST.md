@@ -24,7 +24,7 @@
 | ✅ ~~`B-TOKEN-WATCH-BIRTH-CAP`~~ (KD-90, plan Infra order 5a) | **CLOSED 2026-11-27 — Step 11** | — | Coltrane confirmed `c00388244`; shared report `a1fcd6a3a`, CI `45941919558` 4/4. `Batch Completion/B_TOKEN_WATCH_BIRTH_CAP_COMPLETION_REPORT.md`; both evidence holds continue |
 | ✅ ~~`B-TOKEN-WATCH-LIQ-SHED-HOTFIX`~~ (`#1247`, hotfix) | **CLOSED 2026-11-16** (Langston Review = Approved) | — | note `Batch Completion/B_TOKEN_WATCH_LIQ_SHED_HOTFIX_COMPLETION_NOTE.md`; superseded by BIRTH-CAP's carve 0 at its install |
 | ▶ **`B-TOKEN-WATCH-FOLLOWUP-MEMORY`** (`#1132`, order 5 in my §0a list) | **Step 9** — P10 observation since 2026-11-15T15:12:41Z; the 48 h read taken late 2026-11-19 (store shrank, rule did not fire, `5dedd5e1b`) | the 7-day read, 2026-11-22 | never enable Langston worker 2 |
-| ▶ **`B-DISK-HEADROOM`** (plan row 6) | **Step 10 landed 2026-12-01; Step 9 PASS** | Langston: months figure + Step 11 | Dec 1 sweep 14/14, 104/104 manifests verified, peak 108.62 GiB, floor +1.72 GiB/month; then flip the GOVERNANCE_EXCEPTIONS row and resolve `21cacc38`/`b178ed3d` |
+| ✅ **`B-DISK-HEADROOM`** (plan row 6) | **CLOSED 2026-12-01** — report `Batch Completion/B_DISK_HEADROOM_COMPLETION_REPORT.md` | Langston: Step 11 confirm | headroom band ≈40–53 months vs 200 GiB (≈34–45 vs 186.26); second interval at the Jan 1 peak rides plan row 7; `21cacc38`/`b178ed3d` resolved after the close push |
 | ✅ ~~`B-DB-READONLY-ROLE`~~ (KD-100, plan Infra order 5a1) | **CLOSED 2026-11-24** — Coltrane Step 11 CONFIRMED at `20541a639` | — | report `Batch Completion/B_DB_READONLY_ROLE_COMPLETION_REPORT.md`; `dt_reader` is the database-enforced crew-read boundary |
 | ✅ **`B-DB-MAP`** (KD-101, plan Infra order 5a2) | **CLOSED 2026-11-24** | nothing | Coltrane Step 11 CONFIRMED `77516b4a5`; report `Batch Completion/B_DB_MAP_COMPLETION_REPORT.md`; reviewed R `13154e33e` / C `6d1b73329`; real weekly match verified |
 | ✅ **`B-DB-HELPER-RETIRE`** (KD-100, plan Infra order 5a3) | **CLOSED 2026-11-25** | — | Coltrane Step 11 CONFIRMED `c38e3c23`; report `Batch Completion/B_DB_HELPER_RETIRE_COMPLETION_REPORT.md`; 33 checked-in surfaces retired, 53 reviewed live helpers removed, two reads use `dt-sql` and the B-XSTOCK-FEED-SANITY P6 owner hold remains |
@@ -46,7 +46,7 @@
 
 > ⛔ **The order and the text below are COPIED from the sprint plan's row numbers — if they differ, the plan wins.** `PHASE_19_PLAN.md` no longer orders this work (Kyle, 2026-09-28: one list, in order).
 
-**NOW, ahead of the sprint (§0 plate):** `B-CREDENTIALS-PRIVATE-REPO` GB-8 is independently verified. The parent continues at OBJ-2 in plan order. `B-AGENT-INVOKE-FAILURE-NOTICE` and `B-TOKEN-WATCH-FOLLOWUP-MEMORY` retain their recorded verification triggers. `B-DISK-HEADROOM` OBJ-4 set the bars to 30 days on 2026-11-11; the Dec 1 sweep passed Step 9 and Step 10 landed 2026-12-01; Step 11 waits on Langston's ruling on the months figure.
+**NOW, ahead of the sprint (§0 plate):** `B-CREDENTIALS-PRIVATE-REPO` GB-8 is independently verified. The parent continues at OBJ-2 in plan order. `B-AGENT-INVOKE-FAILURE-NOTICE` and `B-TOKEN-WATCH-FOLLOWUP-MEMORY` retain their recorded verification triggers. `B-DISK-HEADROOM` OBJ-4 set the bars to 30 days on 2026-11-11; the Dec 1 sweep passed Step 9, Langston discharged the months-figure hold, and the batch CLOSED 2026-12-01 (report `Batch Completion/B_DISK_HEADROOM_COMPLETION_REPORT.md`); the Jan 1 second interval rides plan row 7.
 
 | row | item | what it is for |
 |---|---|---|

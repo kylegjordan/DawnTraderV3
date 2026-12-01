@@ -335,7 +335,7 @@ Langston's Step 2(a) ruling held the months-of-headroom figure until the floor g
 | macro_feed_archive | 0.024 | 0.019 | −0.005 |
 | exit_decision_archive | 0.017 | 0.015 | −0.002 |
 
-- **Every fixed-window family held flat or shrank.** Only `crypto_perp_ohlc_1m` rose (+0.078 GiB). A 16th family, `xstock_bar_aggregate_revision` (3.1 MB), was not in the Nov 7 list and sits in neither sum.
+- ~~**Every fixed-window family held flat or shrank.** Only `crypto_perp_ohlc_1m` rose (+0.078 GiB). A 16th family, `xstock_bar_aggregate_revision` (3.1 MB), was not in the Nov 7 list and sits in neither sum.~~ **Corrected at Step 11 (Langston fixes 3 and 5):** that sentence mixed two populations — only five families had an unchanged window (largest move 0.078 GiB), and two xStock families are not attributed to a window change; and `xstock_bar_aggregate_revision` sits IN the Dec 1 residual, since the sum is the 15 Nov 7 families. Completion report §2.3–2.4.
 - **The growing component is the non-partitioned residual:** +1.3646 GiB over 24.146 days, about **1.720 GiB a month**. All 209 non-partitioned public tables total 13,514,350,592 B at Dec 1. The largest: `xstock_qd_probe_history` 3,677,421,568; `context_bridge_log` 3,632,865,280; `rtb_shadow_pool_members` 1,366,827,008; `amr_decision_ledger` 1,051,320,320. Nov 7 has no per-table read of the residual, so attribution *within* it is Dec 1-only.
 
 **Months of headroom (OBJ-1 formula, scope lines 52-60):** (cap − predicted peak) ÷ net monthly floor growth, with the measured Dec 1 peak 108.620151 GiB as the peak input.
@@ -357,3 +357,10 @@ Langston's Step 2(a) ruling held the months-of-headroom figure until the floor g
 - **The live setting:** `data_lifecycle` re-read 30/30/30 for the three bar families at 2026-12-01 10:25:28Z (`updated_by` "B-DISK-HEADROOM OBJ-4", unchanged since 2026-11-11 08:34Z).
 - **Documents updated in this commit:** `STORAGE_POLICY.md` (line 44 bar row, §2.5 entries at line 199), `SYSTEM_MANUAL.md` (the bar row under "Per-table hot retention"), `BATCH_CATALOG.md`, `PHASE_HISTORY.md`, `CHANGES_AND_FIXES.md` (FIX-2026-12-01-A), `SPRINT_TO_LIVE_PLAN.md` (row 6), `CC_INFRA_SESSION_TASK_LIST.md`, and this change list. `SYSTEM_IMPACT_MAP.md` is N/A: no component, feeder or consumer changed; the window is a governed value the map already points at.
 - **Close order (unchanged):** Step 11 report → flip the `GOVERNANCE_EXCEPTIONS.md` declared-open row (line 44) to open-retired → push → resolve `21cacc38` and `b178ed3d` with evidence, `--by cc-infra`.
+
+## Step 11 — close (Infra Claude, 2026-12-01)
+
+- **Langston's ruling** (2026-12-01 10:50:06Z, Discord `1577275586005569537`): the OBJ-1 hold is DISCHARGED, `Review = Approved`, re-derived by him at 10:40:53.678081Z (database 93,993,667,731 B; 15-family sum 80,421,527,552 B; residual 13,572,140,179 B = 12.64004 GiB, +507,904 B on mine in 715 s). Not ruled on reported fact.
+- **His five fixes, all folded in** (report §2): (1) a band, not a point — ≈40–53 months vs 200 GiB, ≈34–45 vs 186.26; (2) the four largest residual terms named as outside steady state; (3) the steady-state population split from the window-moved one, with the two xStock families given a named, unproven calendar cause; (4) the peak miss recorded as the OBJ-1 finding, split deferred to B-DB-SIZE-RELIEF; (5) 15 families, not 16.
+- **Second interval:** one line added to `SPRINT_TO_LIVE_PLAN.md` row 7 (the Jan 1 peak).
+- **Report:** `Batch Completion/B_DISK_HEADROOM_COMPLETION_REPORT.md`. `GOVERNANCE_EXCEPTIONS.md` row retired. Alerts `21cacc38` and `b178ed3d` resolved after this push with its sha.
