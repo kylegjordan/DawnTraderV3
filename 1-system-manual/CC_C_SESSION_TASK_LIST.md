@@ -1,4 +1,4 @@
-# CC-C (ANALYST Claude) — SESSION TASK LIST — as of 2026-11-24
+# CC-C (ANALYST Claude) — SESSION TASK LIST — as of 2026-12-01
 
 > ⛔ **KYLE'S STANDING RULE, 2026-09-05:** every session keeps its own task list.
 > - **It holds:** the batches assigned to this session, the sub-batches already identified, the hotfixes, and the findings still to investigate — in working order.
@@ -18,6 +18,7 @@
 | 13 | `B-OHLC-FRAME-GUARD` (`#1028`) | ✅ CLOSED 2026-11-06 — Step 11 CONFIRMED by Langston (`Batch Completion/B_OHLC_FRAME_GUARD_COMPLETION_REPORT.md`) |
 | 16 | `F-G-1` reopened (`#1031`) = `B-OHLC-WRITE-ORDER` | ✅ CLOSED 2026-11-06 — `Batch Completion/F_G_1_COMPLETION_REPORT.md` |
 | 17 · 3 · 2 | `B-PRICE-SIDE-BY-JOB` | `8a-P4c` incs 2-3 (row 3) CLOSED 2026-11-06 (Step 11 confirmed by Langston); 8c first-week verdict **NO-RESULT, no stop trigger, operational hold discharged** (`34fec1121`). OFF-removal Phase A proved at `5ecd7ee24`. Phase B awaits literal Phase A readback, OLD release and a compatible slot. `8d` CLOSED 2026-11-07 (absorbed by `8a-P3`, Langston); KD-19 (b)/(c) exit leg **DONE — Step 11 confirmed by Langston 2026-11-13**, including the P-8e split between fills against visible bids and estimated fills (Step 9 event met: first live unpriced close carries no `exitWalk`; record progress report §9.11); KD-121 places the bounded VTS replay proof after full 8c OFF-removal and before the remaining KD-19 entry increment, with dated xStock reads and higher-priority open-trade or faulty-close work protected. The xStock exit half is row 2. #1250 midnight report repair Step 11 confirmed at `fc0aaa3e2`. |
+| CC-C list 2 | `B-COST-ENV-CAPTURE` (`#1263` pack row 9's replacement) | QUEUED — KD-142 (Kyle 2026-12-01): right after the KD-121 saved VTS restart replay in the row-17 return order, ahead of rows 124b/124c and B-XSTOCK-ATR-RECORD. A capture-only table of broad market friction (fee, spread, slippage) per asset class, with units, paper/live mode, provenance and its own retention; no sizing, DSE or ranking consumer. Proposal `824a254f2`. |
 | Stage 00 order 2 | `B-XSTOCK-BAR-AVAILABILITY` (`#707`) | 🟨 IN OBSERVATION — Step 10 complete 2026-11-24; exact aggregate `e3a96a8126f0` live, R2prime starts 2026-11-30T01:00Z and first due grade is 2026-12-10T00:15Z; progress report `Batch Completion/B_XSTOCK_BAR_AVAILABILITY_PROGRESS_REPORT.md`; nonblocking, return for evidence decision + Step 11 |
 | 14 · 15 | `B-REST-SIDES-TO-CACHE`, `B-BOOK-STATE-RESTART-DURABLE` | Row 14: ✅ CLOSED 2026-11-06 — Step 11 CONFIRMED by Langston (`Batch Completion/B_REST_SIDES_TO_CACHE_COMPLETION_REPORT.md`). Row 15: ✅ CLOSED 2026-11-06 (Step 11 confirmed by Langston) |
 | 9 | `B-SIZING-DEC-RESTORE` | ✅ CLOSED 2026-10-09 (Step 11 CONFIRMED by Langston 2026-10-09 07:42Z) |
@@ -34,6 +35,7 @@
 |---|---|
 | **The Codex experiment** (Kyle, 2026-09-11) — `Scope Files/CODEX_FINDINGS_BY_GROUP.md` | register r14 ready; not to Coltrane until `#1027` clears |
 | **Standing ownership:** `1-system-manual/ACTIVE_PATH_FLOW.md` | updated as batches land |
+| **After-live list:** `B-JANUARY-LIMB-CLEANUP` (`#1263`, KD-142, Kyle 2026-12-01) — `PRE_LIVE_SPRINT.md` legacy clean-up group | QUEUED after live, except whatever the row-78 dead-code census (Infra Claude) cannot isolate from paper or live trading, which comes out before live (KD-16). Phase 2 (pack rows 2 and 9) waits for the KD-121 replay design and B-COST-ENV-CAPTURE. |
 
 ## 1. THE QUEUE — every sprint-plan row naming CC-C as owner, in plan order (the §0a rows above excluded)
 
