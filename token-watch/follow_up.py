@@ -160,6 +160,24 @@ REQUEUE_STREAK_PAGE = 3
 #    3 / 2,725 (Nov 24 19:06Z); 40 / 36,388 (Dec 1 01:44Z) is 1.10e-3. The floor sits above every run seen and 3.3x
 #    under REQUEUE_RATIO_PAGE, so on that history the streak never pages; the old presence test would have paged at
 #    Nov 24 23:06Z, Nov 25 01:07Z, Nov 25 02:20Z and Dec 1 10:52Z. The numbers are Langston's to move.
+# ⚠️ WHAT THAT CALIBRATION DOES AND DOES NOT ESTABLISH (Langston Step 4 r3, 2026-12-01, `1577417622054637779` and
+#    `1577418438744477918`; comment-only amendment, r4). The VALUE 0.0015 WAS FIXED AT r3 (`43e3d0ed8`) AND THIS
+#    AMENDMENT DOES NOT CHANGE IT.
+#    (a) IN A BOUNDED RUN: RUN_BUDGET_S (2400 s) x the measured 2.1-2.4 calls a second is ~5.0-5.8k calls, so the floor
+#        is ~8-9 requeued failures in one run (0.0015 x 5,040 = 7.6; x 5,760 = 8.6; the test is strictly greater).
+#    (b) EVERY RUN ABOVE WAS PRE-BOUND (unbounded sweeps of 18.9k-69.6k entries). The 283-run replay, its 11-run
+#        density range and the "old test would have paged 4 times" count describe that regime; they do NOT transfer
+#        to bounded runs, whose size, tier order and retry mix differ.
+#    (c) TWO DENOMINATORS, ONE RUN. The densities above are requeued / (observed + requeued), because those summaries
+#        carry no `calls` field; this code divides by `calls`. For the Dec 1 01:44Z run: 40 / 36,388 (observed +
+#        requeued) = 1.10e-3, but 40 / ~45.7k calls = 8.75e-4 (the "0.09%" on the ratio line above). The proxy
+#        overstates density, so the margin under the floor on `calls` is ~1.7x, not 1.36x.
+#    (d) PRE-REGISTERED CALIBRATION, BEFORE THE STREAK ARM IS TRUSTED: the `calls`-denominated density of every
+#        bounded run in the first week after install (the first three named first), read as root from the unit
+#        journal and committed as a derivation Langston can re-run. If any baseline bounded run exceeds 0.0015 the
+#        floor moves, by Langston's ruling, before a streak page is acted on.
+#    Untested choice, named: a run with zero calls scores density 0 and resets the streak even if it carried requeues
+#    (a requeue implies an attempted call, so this should not occur).
 REQUEUE_STREAK_FLOOR = 0.0015
 REQUEUE_RATIO_PAGE = 0.005
 DEFERRAL_PAGE_S = {0: 3 * 3600, 1: 12 * 3600, 2: 48 * 3600}

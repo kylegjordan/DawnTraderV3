@@ -240,6 +240,9 @@ check("B6b one requeued failure in 1001 calls (1.0e-3, under the 1.5e-3 floor) f
 check("B6b ...and the streak counter stays at zero",
       store.load_state("follow_up_carriers", {}).get("requeue_streak") == 0, store.load_state("follow_up_carriers", {}))
 reset_carriers()
+# ⚠️ The second figure of each pair is observed + requeued from those runs' summaries (they carry no `calls` field),
+#    fed here as `calls`; the real `calls` were higher (Dec 1 01:44Z: ~45.7k), so this overstates density -- the safe
+#    direction. All three runs were PRE-BOUND; see follow_up.py at REQUEUE_STREAK_FLOOR, (b) and (c).
 hist = [follow_up._carriers({"error_requeued": r, "calls": c, "deferred_by_bound": 0, "max_overdue_s_by_label": {},
                              "buckets_skipped_too_old": 0, "buckets_behind": 0})
         for r, c in ((4, 18911), (40, 36388), (27, 69631))]
