@@ -24,6 +24,7 @@ const allowlist = [
   '1-system-manual/pm/DECISIONS.md',
   '1-system-manual/pm/slot-checks/20261120T031720Z_CC-C_xstock-atr-record-gap-the-xstock-path-co.md',
   '1-system-manual/pm/slot-checks/20261122T105459Z_CC-C_b-db-regime-enum-align-bring-the-databas.md',
+  '1-system-manual/pm/slot-checks/20261201T102449Z_CC-C_1263-b-db-regime-enum-align-placements-p.md',
   'Claude Comms and Packages/Change Lists/B_PRICE_SIDE_BY_JOB_8C_CHANGE_LIST.md',
   'Claude Comms and Packages/Scope Files/B_PRICE_FEED_COVERAGE_PRE_AUDIT.md',
   'Claude Comms and Packages/Scope Files/B_PRICE_SIDE_BY_JOB_8C_AUDIT_AND_PLAN.md',
