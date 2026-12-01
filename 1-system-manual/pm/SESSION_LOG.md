@@ -2283,3 +2283,8 @@ INFRA chat 984 verified the actual 06:38:20Z OFF tick. At the 06:50Z interim rea
 | 2026-12-01T14:15Z | PM Claude | ANALYST | B-DB-REGIME-ENUM-ALIGN (#1263) | Step 11 CONFIRMED by Langston 14:02:51Z at 3af7261dd: batch closed; next per row-17 return order (KD-121 replay, then KD-142 cost capture) | moving | none | Discord; git log |
 | 2026-12-01T14:15Z | PM Claude | INFRA | B-TOKEN-WATCH-FOLLOWUP-MEMORY row 5 item B | fold confirmed 13:36Z (80aaf5fdb), empty-lock fold PROCEED 14:07Z (cd1a59a2e, 078014a5a) | moving | none | Discord; git log |
 | 2026-12-01T14:15Z | PM Claude | none | alert follow-up | COUNT 32 active, 0 FOLLOWUP | quiet | none | alert-followup.mjs --record |
+| 2026-12-01T15:25Z | PM Claude | OLD | B-UNIVERSE-REFRESH-ACTS Step 7 | no change; Infra Birth Cap 12:38Z/14:38Z cycles ok and P10 hold continues behind successor retry (15:02Z) | legitimately waiting (timed checkpoint 18:00Z) | none | Discord; git log |
+| 2026-12-01T15:25Z | PM Claude | NEW | B-ENTRY-GATE Step 11 | P7 amend still with Kyle, no reply; deadline 21:00Z | waiting on Kyle | none | Discord; chat |
+| 2026-12-01T15:25Z | PM Claude | ANALYST | B-PRICE-SIDE-BY-JOB 8c-OFF-REMOVAL + alert 32ffff2f | #1263 close posted 14:43Z; slot-checks fossil-test rule PROCEED 15:03Z (61971da67, e4eeca9a1); VIA/USD exit read iterating with Langston (15:20Z, item 5 narrowing) | moving | none | Discord; git log |
+| 2026-12-01T15:25Z | PM Claude | INFRA | B-TOKEN-WATCH-FOLLOWUP-MEMORY item B | Step 5 confirmed (d1fa3a2cf); Step 6 rides an app deploy | legitimately waiting (deploy window) | none | Discord; git log |
+| 2026-12-01T15:25Z | PM Claude | none | alert follow-up | COUNT 31 active, 0 FOLLOWUP | quiet | none | alert-followup.mjs --record |
