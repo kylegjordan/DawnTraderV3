@@ -270,3 +270,56 @@ Part A verdict: **PROCEED** (Discord `1573344383842132081`). His two record corr
 `REVIEWER: claim-only · name the objects that settle whether the recursive grant is sufficient and the other states consistent with them · HIT — later production writes collapse the ACL masks, so the immediate whole-tree check is not durable · re-derived y`
 
 `REVIEWER: claim-only · name the objects that settle whether the fixed snapshot is faithful and reviewer-immutable and the other states consistent with them · LIMIT — byte fidelity is not semantic completeness; retain the manifest SHA outside the snapshot and exercise the real Linux deploy boundary · re-derived y`
+
+## 9g. THE 27 `birthcap-off-failed` ALARMS (Nov 27 21:41 → Nov 30 01:23 UTC) — REAL OFF FAILURES, NOT A MEASURING-WINDOW ARTEFACT (Infra Claude, Dec 1 2026)
+
+**Question (PM `1577254404401143819`, Langston routing 09:06:54Z):** Langston gave two accounts of the 27 open switch-OFF alarms: at 09:06Z a measuring-window artefact, at 09:25Z real arrivals that stopped around Nov 30 01:26Z. This section settles it from the study's own records.
+
+**Verdict: the 09:25Z account is correct.** Every one of the 27 alarms marks an OFF during which the vendor confirmed the webhook disabled, then kept delivering births live, at normal latency, for the whole OFF period, and billed them. The detector was right each time.
+
+### Objects and population
+- **Switch records:** `/var/lib/token-watch/provenance/switches.jsonl`, every successful OFF PUT since the first birth; **73 OFF rows**.
+- **Births:** `/var/lib/token-watch/births/2026-11-24.jsonl` … `2026-12-01.jsonl`, **n = 177,020**, first `2026-11-24T01:28:50.986308Z`.
+- **Grade rule:** for each OFF at time `t`, count births with `first_seen_at` in `[t + 120 s, next ON)`. The 120 s matches the detector's proof window, and the 60 s grace sits inside it.
+- **State:** `/var/lib/token-watch/state/birthcap.json` (`hours`, `cumulative`, `windows_checked`, `usage_snap`, `plan`), read Dec 1.
+
+### Result — 30 clean, 27 failed, 16 clean (30 + 27 + 16 = 73)
+
+| span (UTC) | OFFs | post-grace births |
+|---|---|---|
+| Nov 24 02:50:20 → Nov 27 19:41:20 | 30 | **0 in every one.** Ten of these come after the Nov 27 00:00:20 cycle roll (01:41 → 19:41). |
+| **Nov 27 21:41:20 → Nov 30 01:23:20** | **27** | **every one nonzero; total 20,912** |
+| Nov 30 03:23:20 → Dec 1 08:38:20 | 16 | **0 in every one**, including the 85-minute 22:33 daily-cap OFF |
+
+Failed OFFs in order, with post-grace births: 452, 2355, 500, 375, 374, 274, 246, 286, 341, 417, 606, 653, 577, **5180** (Nov 28 21:15 daily-cap OFF), 408, 371, 360, 296, 230, 310, 431, 464, 556, 439, 468, **3567** (Nov 29 21:40 daily-cap OFF), 376. **Sum 20,912.** In nearly every post-grace minute of these OFFs at least one birth arrived.
+
+**Correction to an earlier framing:** onset was **not** the first OFF after the cycle roll. Ten post-roll OFFs on Nov 27 were clean, and the first failure came at 21:41:20, about 21.7 h after the roll.
+
+### Why it is not a measuring-window artefact
+1. **Latency is normal (`discovery_lag_s`).** An artefact (late-stamped births from before the OFF, or a boundary miscount) would show long lags. Instead, births in the failed OFFs have the same lag as births while ON:
+
+| window (UTC) | n | p50 | p90 | p99 | max |
+|---|---|---|---|---|---|
+| OFF Nov 29 21:42–23:59 (failed) | 3,559 | 2.18 | 2.69 | 3.09 | 4.5 |
+| ON Nov 29 18:30–20:08 (control) | 2,331 | 2.17 | 2.69 | 3.11 | 3.6 |
+| OFF Nov 30 01:25–01:43 (failed) | 375 | 2.18 | 2.69 | 2.92 | 3.1 |
+| ON Nov 30 02:00–03:20 (control) | 2,051 | 2.23 | 2.75 | 3.13 | 4.6 |
+| OFF Nov 30 03:25–03:43 (clean) | 0 | — | — | — | — |
+
+   These were fresh births delivered live through an OFF.
+2. **The vendor billed them.** Hourly vendor-reported webhook credits against our birth count from Nov 28 09h to Nov 30 06h ran at a ratio of **0.973–1.008**, every verdict `ok`. Examples: Nov 29 22h births 1,491 / vendor 1,492; Nov 29 23h 1,547 / 1,537. Control: Nov 30 23h (a clean OFF hour), 0 / 0. The deliveries were real and paid for.
+3. **The window compare saw it too.** `windows_checked` records `end: "off-not-quiet"` with verdict `ok`, so the second instrument observed that the OFF was not quiet but did not page.
+4. **Nothing changed on our side.** Every `/opt/token-watch/*.py` has mtime 2026-11-24 02:04:07, and `receiver.py` has mtime 09-02. Failed and clean OFF PUTs carry identical echoes (`ok` true, `echo_active` false, url and auth ok, 100 credits, under 0.5 s). Examples: failed Nov 30 01:23:20.679535, `echo_disabled_at` 01:23:21.034Z; clean 03:23:20.305451, `echo_disabled_at` 03:23:20.487Z. **Both onset and recovery therefore happened on the vendor's side.** *(Cause on the vendor's side is an inference from the absence of any change in our installed code or request shape: `NOT RE-READ` by a fresh reader. Langston is the second pass.)*
+5. **The alarms map 1:1.** The 27 active `birthcap-off-failed-<off_at>` dedupe keys are exactly the 27 failed `off_at` timestamps (20261127T214120 … 20261130T012320). No clean OFF has an alarm, and no alarm points at a clean OFF.
+
+Recovery happened between the last failed OFF's ON (Nov 30 ~01:43Z) and the next OFF at 03:23:20Z. Every OFF since then has been clean, including all of Dec 1's (00:38, 02:38, 04:38, 06:38, 08:38).
+
+### Cost effect — `NOT RE-READ`
+About 20.9k births were billed during OFF time. At Dec 1 09:00 `usage_snap` the webhook total is 148,877, with switch charges of 18,100. Against the 1,000,000 cycle and the plan's ~32k/day spend, the remaining budget still covers the cycle at planned rates (about 13k margin). **No cycle exhaustion is expected, but the plan's duty cycle did not save what it was meant to during those 2.2 days.** This projection was not re-derived by a second reader.
+
+### Dispositions
+- **The 27 alarms:** resolved with this section's commit as evidence, `--by cc-infra`. **Not acknowledged** (an ack would silence the class).
+- **`B-BIRTHCAP-OFF-DETECTOR-WINDOW` (Langston's proposed detector fix): no work — withdrawn** (§9.4 disposition 5), citing this section. The detector paged true positives, and widening its window would have hidden a real vendor-side failure.
+- **Open question, sent to PM as a proposal for Kyle (no work started):** why the vendor kept delivering after confirming OFF, and whether it can recur. Candidate guard: after grace, act on observed silence rather than on the echo. That would mean paging on `off-not-quiet`, plus a re-PUT or escalation when post-grace births continue. Placement is Kyle's call via PM.
+
+`REVIEWER: none — load-bearing mechanism (vendor-side cause) shipped NOT RE-READ; counts re-derived directly from switches.jsonl + births/*.jsonl · re-derived y`
