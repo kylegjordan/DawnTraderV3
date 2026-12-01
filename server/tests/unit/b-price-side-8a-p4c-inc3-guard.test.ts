@@ -69,6 +69,9 @@ describe('8a-P4c inc 3 — the exit wiring', () => {
     expect(SEL).toMatch(/if \(row === null\) return \{ price: null, arrivedAtMs: null, ceilingMs: msCfg\.floorMs, reason: 'no_row', ageMs: null, spread: null, spreadCeiling: maxSpread \};/);
     // … and the guarded arm passes the GUARD'S OWN age and width through, never a re-derivation.
     expect(SEL).toMatch(/ageMs: g\.ageMs, spread: g\.spread, spreadCeiling: maxSpread \};/);
+    // … and nothing on the exit decision path reads them: they are telemetry only (Langston Step 4, condition 2 — the
+    // P5 fence covers the instrument's state; these three ride on the selection object the decision path already holds).
+    expect(VTS).not.toMatch(/\b_(xsExit|sx)\.(ageMs|spread|spreadCeiling)\b/);
     expect(SEL).toMatch(/maxSpread = side === 'bid' \? readVtsXstockExitMaxSpread\(\) : Number\.POSITIVE_INFINITY;/);
     expect(VTS).not.toMatch(/'vts_xstock_touch'/); // one reader: vts-xs-touch-config.ts
     expect(SEL).toMatch(/computeStalenessCeiling\(/);
