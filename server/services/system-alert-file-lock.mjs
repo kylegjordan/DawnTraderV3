@@ -84,21 +84,33 @@ async function isDead(owner, local) {
   }
 }
 
-async function readAgedDeadOwner(lockPath) {
+// B-TOKEN-WATCH-FOLLOWUP-MEMORY row 5 item B. A lock whose owner is PROVED
+// dead is reclaimable at once: the 30 s age gate used to apply to it too, and
+// 30 s exceeds the 5 s wait, so a pager started the moment a short-lived
+// minter died always gave up before the lock aged (the store-watch page lost
+// 2026-12-01). Age remains the only test for a lock carrying no proof of
+// identity (a legacy "pid\nISO\n" lock, or an owner record that does not
+// parse), exactly as the old in-process lock treated it.
+async function readReclaimableOwner(lockPath) {
+  // No trusted identity means no reaper either (it needs Linux flock), so a
+  // host without one reclaims nothing, as before.
   const local = await identity();
   if (!local) return null;
   try {
     const file = await open(lockPath, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     let raw;
+    let ageMs;
     try {
       const stat = await file.stat();
-      if (!stat.isFile() || stat.size > 512 || Date.now() - stat.mtimeMs < STALE_AFTER_MS) return null;
+      if (!stat.isFile() || stat.size > 512) return null;
+      ageMs = Date.now() - stat.mtimeMs;
       raw = await file.readFile('utf8');
     } finally {
       await file.close();
     }
     const owner = parseOwner(raw);
-    return owner && await isDead(owner, local) ? raw : null;
+    if (!owner) return ageMs >= STALE_AFTER_MS ? raw : null;
+    return await isDead(owner, local) ? raw : null;
   } catch (error) {
     if (['ENOENT', 'EACCES', 'EPERM', 'ELOOP'].includes(error.code)) return null;
     throw error;
@@ -108,7 +120,7 @@ async function readAgedDeadOwner(lockPath) {
 // Called by the reaper process after flock takes the persistent guard. The
 // owner may release and a successor may publish while death is being proved.
 export async function reapDeadAlertFileLockUnderGuard(lockPath) {
-  const deadToken = await readAgedDeadOwner(lockPath);
+  const deadToken = await readReclaimableOwner(lockPath);
   if (!deadToken) return;
   try {
     if (await readFile(lockPath, 'utf8') === deadToken) await unlink(lockPath);
@@ -159,6 +171,10 @@ export async function withAlertFileLock(ledgerPath, fn) {
       await file.close();
     }
     const deadline = performance.now() + WAIT_MS;
+    // One reaper spawn per acquisition: a proved-dead owner no longer waits
+    // out an age gate, so without this a holder the reaper cannot clear
+    // (its guard busy) would cost a spawn every retry.
+    let reaped = false;
     do {
       try {
         await link(unpublished, lockPath);
@@ -167,7 +183,8 @@ export async function withAlertFileLock(ledgerPath, fn) {
       } catch (error) {
         if (error.code !== 'EEXIST') throw error;
       }
-      if (await readAgedDeadOwner(lockPath)) {
+      if (!reaped && await readReclaimableOwner(lockPath)) {
+        reaped = true;
         await tryReap(lockPath, Math.ceil(deadline - performance.now()));
       }
       const remaining = deadline - performance.now();

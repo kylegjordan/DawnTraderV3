@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { copyFile, mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, readlink, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -56,6 +57,54 @@ async function hold() {
 async function ageOwner() {
   const aged = Date.now() / 1000 - 31;
   await utimes(lock, aged, aged);
+}
+
+// B-TOKEN-WATCH-FOLLOWUP-MEMORY row 5 item B. Runs one writer in a child whose
+// execFile is wrapped, so the reaper spawns it makes can be counted.
+const countSpawns = `
+  import cp from 'node:child_process';
+  import { syncBuiltinESMExports } from 'node:module';
+  import { promisify } from 'node:util';
+  const original = cp.execFile;
+  globalThis.spawns = 0;
+  function counted(...args) { globalThis.spawns++; return original(...args); }
+  counted[promisify.custom] = (...args) => { globalThis.spawns++; return original[promisify.custom](...args); };
+  cp.execFile = counted;
+  syncBuiltinESMExports();
+`;
+
+async function countedWriter(): Promise<{ result: string; spawns: number; ms: number }> {
+  const writer = start(process.execPath, [
+    '--import', `data:text/javascript,${encodeURIComponent(countSpawns)}`,
+    '--input-type=module', '-e', `
+      import { withAlertFileLock } from ${JSON.stringify(lockModule)};
+      const started = performance.now();
+      let result;
+      try {
+        result = await withAlertFileLock(process.argv[1], () => 'acquired');
+      } catch (error) {
+        result = error.message;
+      }
+      process.send({ result, spawns: globalThis.spawns, ms: performance.now() - started });
+      process.disconnect();
+    `, ledger]);
+  return (await once(writer, 'message'))[0];
+}
+
+async function killedOwner() {
+  const holder = await hold();
+  const exit = once(holder, 'exit');
+  holder.kill('SIGKILL');
+  expect(await exit).toEqual([null, 'SIGKILL']);
+}
+
+async function localIdentity() {
+  const stat = await readFile('/proc/self/stat', 'utf8');
+  return {
+    namespace: await readlink('/proc/self/ns/pid'),
+    bootId: (await readFile('/proc/sys/kernel/random/boot_id', 'utf8')).trim(),
+    startTicks: stat.slice(stat.lastIndexOf(') ') + 2).split(' ')[19],
+  };
 }
 
 describe('system alert file lock', () => {
@@ -185,6 +234,62 @@ describe('system alert file lock', () => {
     expect(await successorExit).toEqual([0, null]);
     await expect(readFile(lock)).rejects.toHaveProperty('code', 'ENOENT');
   });
+
+  // The pager case: an OnFailure unit starts milliseconds after its minter dies,
+  // so the lock it meets is seconds old, never 30.
+  it.skipIf(!linux)('acquires at once behind a freshly killed owner, with one reaper spawn', async () => {
+    await killedOwner();
+    const { result, spawns, ms } = await countedWriter();
+    expect(result).toBe('acquired');
+    expect(spawns).toBe(1);
+    expect(ms).toBeLessThan(2_000);
+    await expect(readFile(lock)).rejects.toHaveProperty('code', 'ENOENT');
+  }, 10_000);
+
+  it.skipIf(!linux)('spawns the reaper once when its guard is held elsewhere, then times out', async () => {
+    await killedOwner();
+    const original = await readFile(lock, 'utf8');
+    const guard = spawn('/usr/bin/flock', ['--no-fork', `${lock}.reap`, '/bin/sh', '-c', 'echo held; exec sleep 30'],
+      { stdio: ['ignore', 'pipe', 'inherit'] });
+    children.push(guard);
+    expect(String((await once(guard.stdout!, 'data'))[0]).trim()).toBe('held');
+    const { result, spawns } = await countedWriter();
+    expect(result).toContain('5000ms');
+    expect(spawns).toBe(1);
+    expect(await readFile(lock, 'utf8')).toBe(original);
+  }, 15_000);
+
+  it.skipIf(!linux)('never reclaims an owner from another PID namespace, however old', async () => {
+    const { bootId, startTicks } = await localIdentity();
+    const foreign = JSON.stringify({ token: randomUUID(), pid: 2_147_483_000, bootId, namespace: 'pid:[1]', startTicks });
+    await writeFile(lock, foreign);
+    await ageOwner();
+    const { result, spawns } = await countedWriter();
+    expect(result).toContain('5000ms');
+    expect(spawns).toBe(0);
+    expect(await readFile(lock, 'utf8')).toBe(foreign);
+  }, 15_000);
+
+  it.skipIf(!linux).each([
+    ['an owner whose start ticks do not parse', 'ticks'],
+    ['a legacy pid-and-time lock', 'legacy'],
+  ] as const)('reclaims %s only once it is 30 s old', async (_label, kind) => {
+    const { bootId, namespace } = await localIdentity();
+    const body = kind === 'ticks'
+      ? JSON.stringify({ token: randomUUID(), pid: 2_147_483_000, bootId, namespace, startTicks: 'unknown' })
+      : `2147483000\n${new Date().toISOString()}\n`;
+    await writeFile(lock, body);
+    const fresh = await countedWriter();
+    expect(fresh.result).toContain('5000ms');
+    expect(fresh.spawns).toBe(0);
+    expect(await readFile(lock, 'utf8')).toBe(body);
+
+    await ageOwner();
+    const aged = await countedWriter();
+    expect(aged.result).toBe('acquired');
+    expect(aged.spawns).toBe(1);
+    await expect(readFile(lock)).rejects.toHaveProperty('code', 'ENOENT');
+  }, 20_000);
 });
 
 function assertNotEntered(): never {
