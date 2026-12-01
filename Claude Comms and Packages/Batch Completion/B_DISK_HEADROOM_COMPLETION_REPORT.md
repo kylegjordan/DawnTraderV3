@@ -105,8 +105,7 @@ Step 10 said `xstock_bar_aggregate_revision` "sits in neither sum." It sits **in
 | the batch `PRE_AUDIT` | done earlier | Step 2 |
 | `COMPLETION_REPORT` | done | this file |
 | observation column | N/A | no observation window; the second interval is carried by plan row 7 |
-| session task list — `CC_INFRA_SESSION_TASK_LIST.md` | done | closed in this commit |
-| session task lists — CC_A / CC_B / CC_C | N/A — not mine | |
+| T1 session task list — `CC_INFRA_SESSION_TASK_LIST.md` | ✅ mine / N/A ×3 — CC_A, CC_B, CC_C not mine | closed in the close commit |
 | **Tier 2** | | |
 | `SYSTEM_MANUAL.md` | done | bar row under "Per-table hot retention" |
 | `SYSTEM_IMPACT_MAP.md` | N/A | no component, feeder or consumer changed; the window is a governed value the map already points at |
