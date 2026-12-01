@@ -429,8 +429,13 @@ check("S1 inside summary.build in order: _fold, the dead-set read, _oldest_survi
 loops = [x for x in lines if x.get("stage") == "loop"]
 ends = [x for x in lines if x.get("stage") == "loop-end"]
 check("S1 a loop marker at entry 0 and a loop-end carrying the entry count", loops and loops[0].get("entries") == 0
-      and ends and ends[0].get("entries") == res.get("stats", {}).get("due"),
-      "loop0=%s end=%s due=%s" % (loops[:1], ends[:1], res.get("stats", {}).get("due")))
+      and ends and ends[-1].get("entries") == res.get("stats", {}).get("due"),
+      "loop0=%s end=%s due=%s" % (loops[:1], ends[-1:], res.get("stats", {}).get("due")))
+# P10: one stream per pass -- the reserve selection, then the three tiers -- numbered 1..4 on an unbounded run
+check("S1 P10: one numbered loop-end per pass (reserve + 3 tiers) on a run the bound did not stop",
+      [x.get("pass_n") for x in ends] == [1, 2, 3, 4] and not res.get("stats", {}).get("bounded")
+      and all(x.get("entries") == res.get("stats", {}).get("due") for x in ends),
+      str([(x.get("pass_n"), x.get("entries")) for x in ends]))
 m0 = next((x for x in lines if x.get("stage") == "after-summary.build"), {})
 check("S1 a marker carries the cgroup reads", m0.get("memory_current") == 123456789 and m0.get("memory_peak") == 234567890
       and m0.get("events") == {"max": 7, "oom": 0, "oom_kill": 0}, str({k: m0.get(k) for k in ("memory_current", "memory_peak", "events")}))
@@ -472,7 +477,7 @@ check("S1 P2b-0: a births read is marked INSIDE _oldest_in_file - the census rea
 # P2b-2: an APPEND is not marked. The loop appends one observation per entry, so before P2b-2 the span between the
 # loop's first marker and loop-end held one open:observations mark per observation; a read-only mark leaves none.
 _l0 = next((x["seq"] for x in lines if x.get("stage") == "loop"), None)
-_le = next((x["seq"] for x in lines if x.get("stage") == "loop-end"), None)
+_le = next((x["seq"] for x in reversed(lines) if x.get("stage") == "loop-end"), None)   # the LAST pass's end
 _in_loop_obs = [x for x in opens if "observations/" in x["stage"] and _l0 is not None and _le is not None
                 and _l0 < x["seq"] < _le]
 check("S1 P2b-2: no open mark for the loop's observation APPENDS", _l0 is not None and _le is not None
@@ -499,7 +504,7 @@ ns = [seq_of.get(w, -1) for w in nest]
 check("S1 the nesting: build > _oldest_survivors > (_latest_observations, _identity_for)", -1 not in ns and ns == sorted(ns),
       str(dict(zip(nest, ns))))
 # C-1: after the prune, len_prev is the PRUNED dict (the one save_state got), not the loop's
-end_mark = next((x for x in lines if x.get("stage") == "loop-end"), {})
+end_mark = next((x for x in reversed(lines) if x.get("stage") == "loop-end"), {})   # the sweep ends at the LAST pass
 post = next((x for x in lines if x.get("stage") == "before-promote.run"), {})
 check("S1 after the prune the probe holds a DIFFERENT dict (the saved one; the pre-prune dict is released)",
       post.get("prev_id") is not None and end_mark.get("prev_id") is not None and post.get("prev_id") != end_mark.get("prev_id"),

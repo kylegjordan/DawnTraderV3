@@ -964,15 +964,21 @@ def cmd_run(a) -> int:
         sampler.probes["len_dead_cache"] = lambda: (len(store._DEAD_CACHE["set"])
                                                     if store._DEAD_CACHE.get("set") is not None else None)
         real_entries = follow_up._entries_across
+        # P10: the follow-up re-streams its buckets once per PASS (the reserve selection, then each tier, then the
+        # re-file when the run bound stops it), so "loop"/"loop-end" fire once per pass and carry its number. The
+        # observation sweep ends at the LAST loop-end before the prune.
+        passes = [0]
 
         def entries_marked(*args, **kw):
+            passes[0] += 1
+            n = passes[0]
             count = 0
             for entry in real_entries(*args, **kw):
                 if count % 1000 == 0:
-                    sampler.mark("loop", entries=count)
+                    sampler.mark("loop", entries=count, pass_n=n)
                 count += 1
                 yield entry
-            sampler.mark("loop-end", entries=count)
+            sampler.mark("loop-end", entries=count, pass_n=n)
         follow_up._entries_across = entries_marked
 
         def mwrap(mod, name, before=True, after=True):

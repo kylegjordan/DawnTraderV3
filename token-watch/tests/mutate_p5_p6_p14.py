@@ -17,7 +17,7 @@ MUTANTS = [
      [("follow_up.py", "                    _append_next_bucket(dict(entry, attempts=attempts), now)" + NL,
        "                    pass" + NL)]),
     ("P5 no observation row for the failure", T5,
-     [("follow_up.py", "                record_observation(mint, age, now, {" + NL + "                    \"observed\": False," + NL +
+     [("follow_up.py", "                record_observation(mint, age, clk(), {" + NL + "                    \"observed\": False," + NL +
        "                    \"reason\": \"abandoned\" if giving_up else \"error\",",
        "                (lambda *a: None)(mint, age, now, {" + NL + "                    \"observed\": False," + NL +
        "                    \"reason\": \"abandoned\" if giving_up else \"error\",")]),

@@ -205,6 +205,9 @@ jobs:
           # P10 fold (B-TOKEN-WATCH-FOLLOWUP-MEMORY, Langston Step 4): tier carried by the follow-up's tail + its mutants
           python3 token-watch/tests/test_p10_tier_tail.py
           python3 token-watch/tests/mutate_p10_tier_tail.py
+          # P10 Step 9 (Langston 2026-12-01): run bound + counted deferral, exit rule + carriers, fresh clock; + mutants
+          python3 token-watch/tests/test_p10_bound_exit.py
+          python3 token-watch/tests/mutate_p10_bound_exit.py
           python3 token-watch/tests/test_birthcap.py
           python3 token-watch/tests/mutate_birthcap.py
           # B-DB-READ-TOOL (KD-96) + B-DB-READONLY-ROLE (KD-100): dt-sql, its login step dt-sql-login, the psql wrapper,

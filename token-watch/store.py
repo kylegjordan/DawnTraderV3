@@ -120,6 +120,32 @@ def _append(path: str, record: dict) -> None:
     _harden(_dir, path)
 
 
+def _append_many(path: str, records) -> int:
+    """`_append` for a batch: one open, the same guard, mode and JSON form, fsync at the end.
+
+    B-TOKEN-WATCH-FOLLOWUP-MEMORY P10 (a): a bounded follow-up run re-files every entry it did not reach, and at
+    today's demand that is tens of thousands of lines an hour. One open and one fsync per line would make the
+    re-file itself the slow leg. The durability claim is the same as `_append`'s once this returns: every line
+    written is flushed and fsynced before the call ends. A crash mid-batch can leave a prefix of the batch on disk
+    (and a torn last line, the same exposure `_append` has per line); the follow-up's cursor moves only after its
+    re-file, so the next run re-reads the same buckets and a crash duplicates entries rather than dropping them.
+    Returns the number of lines written.
+    """
+    _dir = os.path.dirname(path)
+    if os.path.basename(_dir) == "public":
+        raise ValueError("_append_many must not write into the published dir: %s" % path)
+    os.makedirs(_dir, exist_ok=True)
+    n = 0
+    with open(path, "a", encoding="utf-8") as fh:
+        for record in records:
+            fh.write(json.dumps(record, separators=(",", ":"), sort_keys=True) + "\n")
+            n += 1
+        fh.flush()
+        os.fsync(fh.fileno())
+    _harden(_dir, path)
+    return n
+
+
 
 def _read(path: str):
     """Read a JSONL file. A MISSING FILE IS AN EMPTY ITERATION, and callers

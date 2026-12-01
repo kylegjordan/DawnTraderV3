@@ -50,7 +50,7 @@ MUTANTS = [
     ("C-2 a summary fault is not a stage error", T,
      [("follow_up.py", "            stats[\"stage_errors\"].append(\"summary\")", "            pass")]),
     ("C-2 the exit code ignores stage errors", T,
-     [("follow_up.py", "    return 1 if stats.get(\"errors\") or stats.get(\"stage_errors\") else 0", "    return 1 if stats.get(\"errors\") else 0")]),
+     [("follow_up.py", "    return 1 if (stats.get(\"stage_errors\") or stats.get(\"tombstone_bad_lines\")", "    return 1 if (False or stats.get(\"tombstone_bad_lines\")")]),
     ("C-4 the timer takes the lock though the record is fresh", T,
      [("tier.py", "    if age is not None and age <= TIER_SKIP_STALE_AFTER:", "    if False:")]),
 ]

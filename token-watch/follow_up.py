@@ -17,8 +17,10 @@ records the observation, and on death records the class and stops.
 
 from __future__ import annotations
 
+import heapq
 import logging
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 
 import promote
@@ -28,6 +30,7 @@ import budget
 import providers
 from store import (
     _append as store_append,
+    _append_many,
     dead_set,
     dead_set_status,
     due_path,
@@ -119,6 +122,38 @@ CATCHUP_MAX_BUCKETS = 48
 # and DROP the entry while the cursor advanced, so the checkpoint vanished with
 # no row naming it and the error rate was not a measured rate.
 MAX_ERROR_ATTEMPTS = 3
+
+# ⛔ THE RUN BOUND (B-TOKEN-WATCH-FOLLOWUP-MEMORY P10 (a), Langston 2026-12-01 `1577365145288573021`). One hour-bucket
+#    now holds 10k+ entries (seven checkpoints per birth at ~30k births a day) and one network call per entry runs at
+#    ~127-144 a minute, so an unbounded sweep ran for nine hours and stacked the hourly timer behind it. A run now
+#    stops observing at RUN_BUDGET_S and RE-FILES everything it did not reach into the next hour's bucket, COUNTED
+#    (`deferred_by_bound`) -- never dropped.
+# ⚠️ A BOUND DOES NOT DRAIN A BACKLOG. With demand above supply the deferred count grows every hour; the bound ends
+#    runs on time and the carriers below make the growth page. Raising supply is a separate ruling (paper §3).
+RUN_BUDGET_S = 2400
+# The oldest deferred entries get the first 20% of the run, so a deferral cannot age without limit behind fresh work.
+RESERVE_SHARE = 0.20
+# How many deferred entries the reserve can take at most: its share of the run at ~4 calls a second (the measured
+# rate is ~2.1-2.4/s, so this cap is above what the share can use). It bounds the selection's memory, not the work.
+RESERVE_RATE_PER_S = 4
+RESERVE_CAP = int(RESERVE_SHARE * RUN_BUDGET_S * RESERVE_RATE_PER_S)
+# Tier order inside a run (Langston (a)): the day-one checkpoints first -- 68.67% die on day one, so a late 1h/6h read
+# is a spent one -- then 24h/3d, then 7d/30d/90d. An unknown label goes LAST, never first.
+TIER_OF = {"1h": 0, "6h": 0, "24h": 1, "3d": 1, "7d": 2, "30d": 2, "90d": 2}
+TIERS = (0, 1, 2)
+# Re-filed in batches of this many lines (one open + one fsync per batch, `store._append_many`).
+DEFER_WRITE_BATCH = 1000
+
+# ⛔ WHAT PAGES INSTEAD OF A REQUEUED ERROR (Langston (b)). Pre-registered here; the numbers are his to move.
+#    - requeued single-call failures in REQUEUE_STREAK_PAGE consecutive runs (positive control: 4 / 40 / 27, Nov 30
+#      19:06Z -> Dec 1 10:52Z, pages on the third);
+#    - requeued failures above REQUEUE_RATIO_PAGE of the calls actually made (worst seen 40 / 45.7k = 0.09%);
+#    - the deferred count rising three runs running, or a deferred entry overdue past its tier's limit;
+#    - BUCKETS_BEHIND_PAGE or more hour-buckets read in one run, or any bucket too old to read at all.
+REQUEUE_STREAK_PAGE = 3
+REQUEUE_RATIO_PAGE = 0.005
+DEFERRAL_PAGE_S = {0: 3 * 3600, 1: 12 * 3600, 2: 48 * 3600}
+BUCKETS_BEHIND_PAGE = 3
 
 
 def _last_consumed(now):
@@ -245,15 +280,71 @@ def _clock() -> datetime:
     return datetime.now(UTC)
 
 
+def _monotonic() -> float:
+    """The run's elapsed-time source -- one function, so a test can drive the bound and the fresh clock together."""
+    return time.monotonic()
+
+
+def _tier(age) -> int:
+    return TIER_OF.get(age, 2)
+
+
+def _positions(buckets):
+    """Every entry of this run's buckets with its position in the stream.
+
+    ★ RE-STREAMED ONCE PER PASS, AND STABLE BY POSITION. Nothing appends to a bucket this run reads: the receiver
+      schedules only into hours after the current one, and this job's own re-files go to `now + 1h`, outside the
+      read set. Built on `_entries_across` so the memory tool's patch point still sees every entry.
+    """
+    for i, e in enumerate(_entries_across(buckets)):
+        yield i, e
+
+
+def _carriers(stats: dict) -> list:
+    """The pages a run raises in place of `errors`, and the state they carry across runs. Inside the lock."""
+    car = load_state("follow_up_carriers", {}) or {}
+    streak = int(car.get("requeue_streak", 0)) + 1 if stats["error_requeued"] > 0 else 0
+    hist = list(car.get("deferred_history") or [])[-2:] + [stats["deferred_by_bound"]]
+    pages = []
+    if streak >= REQUEUE_STREAK_PAGE:
+        pages.append("requeue_streak:%d" % streak)
+    if stats["calls"] and stats["error_requeued"] / stats["calls"] > REQUEUE_RATIO_PAGE:
+        pages.append("requeue_ratio:%d/%d" % (stats["error_requeued"], stats["calls"]))
+    if len(hist) >= 3 and hist[-1] > 0 and hist[-3] < hist[-2] < hist[-1]:
+        pages.append("deferral_rising:%s" % "/".join(str(h) for h in hist[-3:]))
+    for label, late in sorted(stats["max_overdue_s_by_label"].items()):
+        if late > DEFERRAL_PAGE_S[_tier(label)]:
+            pages.append("deferral_age:%s:%ds" % (label, late))
+    if stats["buckets_skipped_too_old"] or stats["buckets_behind"] >= BUCKETS_BEHIND_PAGE:
+        pages.append("buckets_behind:%d" % stats["buckets_behind"])
+    save_state("follow_up_carriers", {"requeue_streak": streak, "deferred_history": hist})
+    return pages
+
+
 def exit_code(stats: dict) -> int:
-    """⛔ A SKIPPED CYCLE MUST NOT EXIT 0 (75, EX_TEMPFAIL); a per-entry error OR a failed later stage exits 1."""
+    """⛔ A SKIPPED CYCLE MUST NOT EXIT 0 (75, EX_TEMPFAIL).
+
+    Exit 1 on what is NOT retried -- a failed later stage, an unreadable tombstone line, an abandoned checkpoint --
+    and on a carrier page (P10 (b), Langston 2026-12-01). ⛔ `errors` IS NOT READ HERE: it sums retried single-call
+    failures with the rest, and every error in the last 14 terminal runs was a retried one, so the unit failed on
+    work that was already re-queued. Retried failures page through the carriers instead.
+    """
     if stats.get("skipped"):
         return 75
-    return 1 if stats.get("errors") or stats.get("stage_errors") else 0
+    return 1 if (stats.get("stage_errors") or stats.get("tombstone_bad_lines")
+                 or stats.get("error_abandoned") or stats.get("pages")) else 0
 
 
 def run_hour(now: datetime | None = None) -> dict:
     now = now or datetime.now(UTC)
+    # ⛔ THE READ IS STAMPED WHEN IT HAPPENS (P10 (c)). `now` is the run's start; a run lasts up to RUN_BUDGET_S plus
+    #    the tail, and every observation used to carry the start -- off by hours, and filed under the wrong day when a
+    #    run crossed midnight. `clk()` is the run start plus the elapsed monotonic time, so it never runs backwards.
+    t0 = _monotonic()
+
+    def clk() -> datetime:
+        return now + timedelta(seconds=_monotonic() - t0)
+
     ensure_dirs()
     # ⛔ EVERY KEY PRESENT ON EVERY PATH. A fresh reader pointed out that
     #    `skipped` existed only on the skip branch — reintroducing exactly the
@@ -266,6 +357,12 @@ def run_hour(now: datetime | None = None) -> dict:
              "requeued_not_yet_due": 0, "buckets_read": 0,
              "buckets_skipped_too_old": 0,
              "error_requeued": 0, "error_abandoned": 0,
+             # P10: calls actually made (the liquidity leg always sheds, so `shed` is not a call count); the bound and
+             # what it deferred; and the pages that replace reading `errors` in the exit code.
+             "calls": 0, "bounded": False, "sweep_s": 0.0, "run_budget_s": RUN_BUDGET_S,
+             "reserve_handled": 0, "deferred_by_bound": 0, "deferred_by_label": {},
+             "max_overdue_s_by_label": {}, "max_deferrals_by_label": {}, "deferred_no_due_at": 0,
+             "buckets_behind": 0, "tombstone_bad_lines": 0, "pages": [],
              # a stage AFTER the sweep that failed (promote, summary, tier): each exits 1 below (Langston C-2 -- the
              # fault used to be logged into its own sub-dict and exit 0; promote has no other carrier at all)
              "stage_errors": []}
@@ -319,6 +416,7 @@ def run_hour(now: datetime | None = None) -> dict:
         buckets = _buckets_to_read(now)
         stats["buckets_read"] = len(buckets)
         stats["buckets_skipped_too_old"] = _buckets_too_old(now)
+        stats["buckets_behind"] = max(0, len(buckets) - 1) + stats["buckets_skipped_too_old"]
         # ⛔ READ ONCE, BEFORE THE LOOP. The tombstone set decides whether each
         #    observation is a normal one or a POST-MORTEM, and re-reading it per
         #    token would re-parse the whole tombstone file thousands of times an
@@ -335,7 +433,7 @@ def run_hour(now: datetime | None = None) -> dict:
         if stats["tombstone_bad_lines"]:
             LOG.error("tombstone file: %d line(s) could not be read", stats["tombstone_bad_lines"])
             stats["errors"] += 1
-        for entry in _entries_across(buckets):
+        def _observe_one(entry):
             stats["due"] += 1
             lock_beat()                 # P4: per entry; store gates it on elapsed time (OBJ-4b(a))
             mint, age = entry["mint"], entry["age"]
@@ -354,10 +452,10 @@ def run_hour(now: datetime | None = None) -> dict:
             #   LATE-BUT-NEVER-EARLY, and the true age is always recoverable
             #   from created_at and observed_at.
             due_at = entry.get("due_at")
-            if due_at and due_at > now.isoformat():
+            if due_at and due_at > clk().isoformat():
                 _append_next_bucket(entry, now)
                 stats["requeued_not_yet_due"] += 1
-                continue
+                return
             try:
                 state = providers.token_state(mint)
             except providers.Shed as s:
@@ -365,8 +463,8 @@ def run_hour(now: datetime | None = None) -> dict:
                 # observation that did not happen. A silent skip and a
                 # completed call must never look the same in the record.
                 stats["shed"] += 1
-                record_observation(mint, age, now, dict({"shed": str(s), "observed": False}, **_birth(entry)))
-                continue
+                record_observation(mint, age, clk(), dict({"shed": str(s), "observed": False}, **_birth(entry)))
+                return
             except Exception as exc:
                 # ⛔ RECORDED, AND RETRIED -- NEVER DROPPED (P5, OBJ-4b(b)). The
                 #    failure is an observation that did not happen, so it gets a
@@ -375,11 +473,12 @@ def run_hour(now: datetime | None = None) -> dict:
                 #    MAX_ERROR_ATTEMPTS it is recorded `abandoned` -- the third
                 #    state, on the record, never neither.
                 stats["errors"] += 1
+                stats["calls"] += 1      # a call was made and failed; a Shed made none
                 attempts = int(entry.get("attempts", 0)) + 1
                 giving_up = attempts >= MAX_ERROR_ATTEMPTS
                 LOG.exception("observation failed for %s at %s (attempt %d%s)", mint, age, attempts,
                               ", abandoned" if giving_up else "")
-                record_observation(mint, age, now, {
+                record_observation(mint, age, clk(), {
                     "observed": False,
                     "reason": "abandoned" if giving_up else "error",
                     "error": type(exc).__name__,
@@ -391,8 +490,9 @@ def run_hour(now: datetime | None = None) -> dict:
                 else:
                     _append_next_bucket(dict(entry, attempts=attempts), now)
                     stats["error_requeued"] += 1
-                continue
+                return
 
+            stats["calls"] += 1
             fields = dict(state)
             # IDENTITY IS RECORDED SEPARATELY FROM THE MEASUREMENT. It rides
             #    this response for free, and storing it here means a token
@@ -450,13 +550,14 @@ def run_hour(now: datetime | None = None) -> dict:
                     stats["revived"] += 1
                     LOG.warning("REVIVAL: %s traded again at %s after being "
                                 "recorded dead", mint, age)
-                record_observation(mint, age, now, fields)
+                record_observation(mint, age, clk(), fields)
                 stats["observed"] += 1
                 prev[mint] = {"pairs": state.get("pairs"),
                               "alive": state.get("alive")}
-                continue
+                return
 
-            record_observation(mint, age, now, fields)
+            t_obs = clk()               # one stamp for the observation and, if it died, the death
+            record_observation(mint, age, t_obs, fields)
             stats["observed"] += 1
 
             if not state.get("alive"):
@@ -470,7 +571,7 @@ def run_hour(now: datetime | None = None) -> dict:
                     _p = prev.get(mint) or {}
                     _ev["last_pool_sol"] = _p.get("pool_sol")
                     _ev["last_pool_sol_source"] = _p.get("pool_sol_source")
-                    record_death(mint, now, cls, age, _ev,
+                    record_death(mint, t_obs, cls, age, _ev,
                                  created_at=entry.get("created_at"))
                     stats["dead"] += 1
                 else:
@@ -494,6 +595,84 @@ def run_hour(now: datetime | None = None) -> dict:
                           "alive": state.get("alive"),
                           "pool_sol": (fields.get("pool_sol") or {}).get("sol"),
                           "pool_sol_source": (fields.get("pool_sol") or {}).get("source")}
+
+
+        # ⛔ THE PASSES (P10 (a)). The reserve first: the oldest deferred entries, up to RESERVE_SHARE of the run.
+        #    Then the tiers in order. Whatever the clock stops is re-filed below, counted per label.
+        def _elapsed() -> float:
+            return _monotonic() - t0
+
+        reserve_set = set()
+        cands = heapq.nsmallest(RESERVE_CAP, ((e.get("due_at") or "", pos, e)
+                                              for pos, e in _positions(buckets) if e.get("deferrals")))
+        for _d, pos, e in cands:
+            if _elapsed() >= RESERVE_SHARE * RUN_BUDGET_S:
+                break
+            reserve_set.add(pos)
+            _observe_one(e)
+        del cands
+        stats["reserve_handled"] = len(reserve_set)
+
+        stopped = None
+        for t in TIERS:
+            for pos, e in _positions(buckets):
+                if pos in reserve_set or _tier(e.get("age")) != t:
+                    continue
+                if _elapsed() >= RUN_BUDGET_S:
+                    stopped = (t, pos)
+                    break
+                _observe_one(e)
+            if stopped is not None:
+                break
+        stats["bounded"] = stopped is not None
+        stats["sweep_s"] = round(_elapsed(), 1)
+
+        # ⛔ EVERY ENTRY THE BOUND STOPPED IS RE-FILED AND COUNTED -- NEVER DROPPED. It goes to the next hour's bucket
+        #    carrying `deferrals` (how many runs have passed it over) and `deferred_since` (the first); a not-yet-due
+        #    one goes back unchanged, as the never-early check would have sent it. The cursor advances only after
+        #    this, so a crash part-way re-reads these buckets: an entry can be duplicated, never lost.
+        if stopped is not None:
+            st_t, st_pos = stopped
+            dnow = clk()
+            dnow_iso = dnow.isoformat()
+            target = due_path(now + timedelta(hours=1))
+            by_label = stats["deferred_by_label"]
+            overdue = stats["max_overdue_s_by_label"]
+            most = stats["max_deferrals_by_label"]
+            batch = []
+            for t in TIERS:
+                if t < st_t:
+                    continue
+                for pos, e in _positions(buckets):
+                    if pos in reserve_set or _tier(e.get("age")) != t or (t == st_t and pos < st_pos):
+                        continue
+                    stats["due"] += 1
+                    lock_beat()
+                    due_at = e.get("due_at")
+                    if due_at and due_at > dnow_iso:
+                        batch.append(e)
+                        stats["requeued_not_yet_due"] += 1
+                    else:
+                        n = int(e.get("deferrals", 0)) + 1
+                        d = dict(e, deferrals=n)
+                        d.setdefault("deferred_since", now.isoformat())
+                        batch.append(d)
+                        label = e.get("age")
+                        stats["deferred_by_bound"] += 1
+                        by_label[label] = by_label.get(label, 0) + 1
+                        most[label] = max(most.get(label, 0), n)
+                        if due_at:
+                            late = int((dnow - datetime.fromisoformat(due_at)).total_seconds())
+                            overdue[label] = max(overdue.get(label, 0), late)
+                        else:
+                            stats["deferred_no_due_at"] += 1
+                    if len(batch) >= DEFER_WRITE_BATCH:
+                        _append_many(target, batch)
+                        batch = []
+            if batch:
+                _append_many(target, batch)
+            LOG.warning("follow-up bounded at %ss: %d deferred to %s", RUN_BUDGET_S, stats["deferred_by_bound"],
+                        (now + timedelta(hours=1)).strftime("%Y-%m-%dT%H"))
 
         # ⛔ PRUNE `last_seen` AGAINST THE TOMBSTONES — Langston, Step-4 item 5,
         # and he is right that this is the defect I had just fixed one file
@@ -527,6 +706,22 @@ def run_hour(now: datetime | None = None) -> dict:
             for age, c in unclassified_by_age.items():
                 un[age] = un.get(age, 0) + c
             save_state("unclassified", un)
+
+        # ⛔ THE CARRIERS (P10 (b)) -- what pages now that `errors` no longer fails the run -- and the deferral record
+        #    the summary publishes. Before the summary builds, so the page shows this run.
+        stats["pages"] = _carriers(stats)
+        for why in stats["pages"]:
+            LOG.error("follow-up page: %s", why)
+        save_state("follow_up_deferral", {
+            "run_at": now.isoformat(), "sweep_s": stats["sweep_s"], "run_budget_s": RUN_BUDGET_S,
+            "bounded": stats["bounded"], "calls": stats["calls"], "due": stats["due"],
+            "reserve_handled": stats["reserve_handled"], "deferred_by_bound": stats["deferred_by_bound"],
+            "deferred_by_label": stats["deferred_by_label"],
+            "max_overdue_s_by_label": stats["max_overdue_s_by_label"],
+            "max_deferrals_by_label": stats["max_deferrals_by_label"],
+            "deferred_no_due_at": stats["deferred_no_due_at"], "buckets_behind": stats["buckets_behind"],
+            "error_requeued": stats["error_requeued"], "pages": stats["pages"],
+        })
 
         # ⛔ THE SOCIALS SWEEP (#973). The webhook's creation event carries no
         #    social fields, so the trait definition's first limb was dead and

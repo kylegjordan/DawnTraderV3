@@ -677,6 +677,9 @@ def build(now: datetime = None) -> dict:
             last_observed_at=dict(sorted(obs["last_observed_at"].items())),
             skipped_lines=obs["skipped_lines"],
             rebuilt_at=obs["rebuilt_at"],
+            # P10 (a): what the follow-up's run bound deferred last run, per label, and how overdue -- published so
+            # a backlog the bound is carrying is visible on the page, not only in the journal.
+            follow_up_deferral=load_state("follow_up_deferral", {}) or None,
             note="A birth day is uncovered if any checkpoint already due for the whole day has no observation "
                  "row. Covering rows are COUNTS: before 2026-11 the birth day is estimated from the observation "
                  "time, which can spill a row across midnight, so a count can exceed that day's launches.",
