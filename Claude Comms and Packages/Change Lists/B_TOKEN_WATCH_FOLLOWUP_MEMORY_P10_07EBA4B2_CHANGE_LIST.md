@@ -387,3 +387,9 @@ At 00:55:59.861710 UTC the same follow-up holder was live before and after the r
 At 01:25:20.100580 UTC the owner recovered the 01:12 summary from the journal. It started at 01:12:00.150403 UTC, skipped at 01:12:00.221325 UTC behind follow-up PID 3835587 and exited 75 at 01:12:00.231855 UTC. The Nov 30 19:06:30.486082 UTC generation was 6h05m29.735226s old at the skip. The same holder was live before and after the read with heartbeat 01:24:27.421303 UTC. The generation was unchanged and the seven-day evidence file was absent.
 
 **HOLD** P10 recovery and the seven-day read. The live queue listed 88fc097f and e8ba57f4. Both stay active and unacknowledged. OLD/PM receipt `1577133617857953923`. Return on verified natural terminal or safe lock release, otherwise at 02:12 UTC. The 02:05 UTC Disk Headroom check, projected 02:38:20 and 02:57:20 UTC Birth Cap actual-tick reads and conditional 05:23:04 UTC Guard check remain separate.
+
+### Dec 1 natural retry terminal and 01:48 UTC readback
+
+The exact retry `be58f1d7a8004bb6892253653d5a0cc1` (PID 3835587) published the fresh generation at 01:43:59.853355 UTC and exited 1 at 01:44:16.139021 UTC. Its terminal counters recorded 45,712 due entries across four buckets, 40 error requeues, zero abandoned entries and no stage errors. At the 01:48:56.035695 UTC read, live successor `92a6b863d7b348c6a3153113253d4c18` (PID 4040893) held the lock before and after the read with heartbeat 01:47:17.825637 UTC. The seven-day artifact remained absent.
+
+**HOLD** P10 recovery and seven-day disposition. Summary freshness recovered, and the failed-entry recovery and natural safe lock remain to be verified. Alerts 88fc097f and e8ba57f4 stay active and unacknowledged. OLD/PM receipt `1577139448724987939`. Return on verified natural safe release or terminal, otherwise after the 02:12 UTC summary. Keep the 02:05 UTC Disk Headroom and judged actual Birth Cap ticks separate.
