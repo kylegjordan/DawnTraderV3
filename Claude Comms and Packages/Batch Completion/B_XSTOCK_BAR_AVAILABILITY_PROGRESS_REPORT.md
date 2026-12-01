@@ -58,6 +58,16 @@ The repair made the final grade self-running, stores one durable verdict per reg
 
 R2prime begins at 2026-11-30T01:00:00Z, aligned to the xStock venue week. Sunday sessions begin at the documented 20:15 ET live minute rather than the 20:00 ET reconnect interval, so the unchanged 60-second head-gap test grades only a live interval. The final gate is 2026-12-09T01:10:00Z; the first due unattended fire is 2026-12-10T00:15:00Z. The 2026-12-09 sweep is expected to hold one partition for one night, leaving two failure nights of margin under the three-partition cap.
 
+#### Dec 1 writer exception — retain for the registered grade and writer handoff
+
+The 03:49:51.137384 UTC staging read matched 6 of 7 admissions in [01:34:30, 01:35:15) UTC to completions with the same writer identity, contract, counts, population hash and revision-link count. The unmatched admission is flush `53f7ad89-ef93-4b65-891f-955328811080`, admitted 01:34:53.823742 UTC on R3 `8f97c294ed705fab920245762183632eec7bad71`, writer boot `2867b6d8-80a4-42b4-93e8-ca0569c6b9fb`. It records 26,810 input frames, 3 superseded in the buffer, 26,807 projection attempts and population SHA-256 `1037bd94983cb72f439ba107bcc405c24b58d3ad67e30776961c389740a9292d`. The same read matched all 118 admissions in [03:35, 03:45) UTC on that boot and build, totaling 1,744 revision links, with the last completion at 03:44:55.658267 UTC. The number of distinct bars affected by the earlier failure is unknown.
+
+**Disposition for review.** Preserve the durable admission as an unresolved evidence gap in both the registered R2prime population and this boot's writer-handoff check. Both checks require zero unmatched admissions. Leave the observation and R7b protection in place and run the registered Dec 10 grade. Later completions establish resumed writing for the sampled admissions. Any exact repair would require independently retained original ordered input matching the admission hash and a reviewed recovery path. A subsequent same-key arrival can change whether repair would win and which revision precedes it. A late repair cannot establish availability at the original decision cutoff. Critical alert `295b3955-a70e-473b-8f2f-378143bfea6b` remains active and unacknowledged pending Coltrane's closure ruling. The related #705 record carries ownership and the separate Q-D/pool disposition.
+
+The [Dec 1 writer exception change list](../Change%20Lists/B_XSTOCK_BAR_AVAILABILITY_DEC01_WRITER_EXCEPTION_CHANGE_LIST.md) contains the bounded read and R3 source references. Coltrane's Dec 1 02:51:44 UTC ruling followed [OLD's evidence package](https://discord.com/channels/1517593423589282044/1517593423589282044/1577154682449567755).
+
+REVIEWER: claim-only · Can resumed writing or a matching late replay establish historical availability? · HIT, the permanent path can resume intake and later arrivals can change the replay result · re-derived y
+
 ## 5. Pre-registered close criterion — do not data-mine
 
 The batch closes only when both the data is in **and** a decision or action has been recorded from it.
@@ -86,7 +96,7 @@ An exactness-cap refusal, unreadable evidence source, incomplete stored result, 
 
 ## 6. What remains unproven
 
-- R2prime has not started, so no statement here claims its live population passes.
+- R2prime started at the registered time. The stored grade remains due Dec 10 at 00:15 UTC and must account for the Dec 1 writer exception.
 - The provider's public xStock OHLC documentation still does not define `interval_begin` as publication or availability time. The live contract therefore rests on trustworthy local reader-visible availability, not a claim about provider event recency.
 - Pre-cutover final-row history cannot recover overwritten revisions or exact reader-visible time and remains non-exact for decision replay.
 - The stored clearing edge for the sweep hold has been verified by construction and tests but has not yet cleared a real successful R2prime verdict.
