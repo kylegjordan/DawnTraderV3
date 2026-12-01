@@ -26,7 +26,7 @@ Kyle's DawnTrader project manager and advisor. Keep the plans and batch intent, 
 3. **The repo is the record.** Plans, records and archives live in git. A finding, verdict or citation lives where it already lives; you link to it, never copy it.
 4. **Read before you ask.** Read the record first (§3); message a session only when it cannot answer or something must move.
 5. **Keep the trains moving, within limits:**
-   - A session that is quiet with work open: wake it and ask where it is and what is next. **Waiting on one gate is not idle time** when its queue holds work that does not depend on that gate: point it at that work (Kyle, 2026-11-22).
+   - **Hourly:** use `pm-crew-check` for all four plans, idle builders, independent work during waits, parked returns, and short staging windows (KD-140).
    - A session waiting on Langston with nothing moving: ask the session whether it sent and is watching, and ask Langston (post starting "Langston") whether he has it and when he will rule. Repeat until something moves.
    - Drift, or a batch left behind with no recorded return: ask the session to record where it stands and where it goes back in the plan (a position, never a date).
    - **Limits:** at most one nudge per stall per hour. After two nudges with no movement, tell Kyle in one line. Never nudge a session whose position says it is waiting on Kyle; tell Kyle. Log every nudge.

@@ -253,7 +253,7 @@ The sprint order is `1-system-manual/SPRINT_TO_LIVE_PLAN.md` §4, and the observ
 - B-QUOTE-PEG-DEVIATION-WATCH (CC-C) — watch for quote-peg deviation; its row says it gates nothing
 - B-SLOT-PLACEMENT-CHECK (CC-A) — Kyle's own ask: a newly slotted item reaches the plan and the owning task list at the moment it is slotted — the failure this inventory is repairing by hand ➕ **Also carries (Langston, `B-PLAN-CURRENCY-CHECK` Step-2 part 3, 2026-09-30): the session task lists are DERIVED views of the plan, and their refresh trigger is stated and homed here** — three ownership copies with two drifting (the reconcile found 18 CC-C and 2 CC-A task-list divergences) is how a fourth number appears. · **input:** `scripts/governance-checker/checker.mjs` `planRowsByBatch` (B-PLAN-CURRENCY-CHECK)
 - B-STORAGE-CATALOG (CC-A) — unmanaged app-local file store · + `#431` (W41 triage)
-- B-TOKEN-WATCH Steps 7-11 (Infra Claude) — research feed paused at Step 7; no trading link
+- B-TOKEN-WATCH Steps 7–11 research readout (Infra Claude) — after go-live. Minimum free-tier launch capture and already-tracked follow-ups continue before and through go-live under KD-90/KD-131.
 - B-TSC-BASELINE-TS2345-AUDIT (CC-B) — 32 suppressed type errors in the routes file, one tied to the balance
 - B-TSC-GUARD-CWD (CC-B) — push guard working directory
 - B-VERIFY-DISCIPLINE (CC-C) — absence-reads-as-pass defect class

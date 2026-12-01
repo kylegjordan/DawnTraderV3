@@ -9,8 +9,8 @@ This is the Codex-side equivalent of PM Claude's stop duty, not a copy of its me
 
 ## Fixed facts and honest limits
 
-- Read the percentage in **ChatGPT → Settings → Usage**. Record the percentage, local and UTC time, the reset time shown, and which allowance the screen names.
-- The stop line is **92% of Codex weekly usage used**, as recorded in the `CODEX USAGE STOP LINE` in `MEMORY_PM.md` (Kyle, KD-71, 2026-11-10). If the memory value is absent or differs, stop and ask Kyle rather than guessing. Do not spend a rate-limit reset credit unless Kyle separately directs it.
+- Read the signed-in account's live Codex weekly usage limit. Record the percentage, local and UTC time, the scheduled reset, and the allowance measured.
+- The standing stop line is **92% of Codex weekly usage used** (Kyle, KD-71, 2026-11-10). Apply any later Kyle instruction recorded in the `CODEX USAGE STOP` line in `MEMORY_PM.md` for the matching reset window. Send any requested notice once at the specified threshold. Only Kyle decides whether to use a rate-limit reset credit.
 - Consumers are the four building Codex chats, PM Codex, Coltrane's bot on the Helsinki box, and any active Codex Scheduled tasks. A chat spends only while a turn is running. The Windows Discord mirror and outbox tasks move files but do not invoke a model, so they stay on.
 - Under KD-66, PM Codex can list, read, watch and send a stop instruction directly to each existing DawnTrader Codex chat. If a turn is already running, the instruction waits until that turn ends; an accepted message is not proof that the chat read or acted on it, so PM Codex must observe the reply or stopped state. This is a cooperative boundary stop, not an in-flight interrupt: until a direct interrupt control is exposed and proven, an immediately running turn still requires Kyle to press Stop if it cannot be allowed to finish.
 - The current Codex conversation history has no crew backup. PM Codex's durable state is therefore the pushed PM notebook and handover sheet; never claim the ChatGPT conversation itself is backed up.
@@ -43,4 +43,4 @@ This is the Codex-side equivalent of PM Claude's stop duty, not a copy of its me
 
 **Smoke check, per Claude session after its restart:** `get_usage(session_id)` shows `contextWindow` 250,000, and from any clone `node scripts/crew-tooling/claude-md-cap.mjs --report` and `node scripts/crew-tooling/move-ledger-check.mjs --dupes` both report OK. **A session still showing 1,000,000 has not restarted since the pull: name it to Kyle; never work around it.**
 
-**Codex reads none of these files.** It reaches the same rules through `AGENTS.md`, which sends it to `CLAUDE.md`, whose pointers name every moved passage's home; the two checks run in CI for both crews. Whether a Codex setting can mirror the 250k window is the P3 Codex canary, not yet run (its config is per user, `~/.codex/config.toml`).
+**Codex reads none of these files.** It reaches the same rules through `AGENTS.md`, which sends it to `CLAUDE.md`, whose pointers name every moved passage's home; the two checks run in CI for both crews. The Codex mirror is complete: B-TOKEN-ECONOMY OBJ-3 Observation 6 proves the user-level 250,000-token total threshold loads in all five Codex roots and preserves continuity through compaction.

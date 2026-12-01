@@ -55,6 +55,68 @@
 - **PM explanation** — A critical watchdog alert must survive a concurrent alert-history rewrite. Verifying this safeguard first lets NEW implement the paper Discord grouping without exposing those warnings to loss.
 - **Done** — NEW and Coltrane verify that the watchdog obligation survives both forced write orderings and delivers once. The remaining 2.4b items keep their after-live place. See Sprint to Live §0a rows 3c1 and 3c2 and the Step 2 review at `167e37cef`.
 
+## R-KRAKEN-OPENING-RANGE — Can the U.S. opening-range event transfer to Kraken?
+
+- **Owner:** INFRA Codex, with Coltrane review
+- **Agreed date and source:** Kyle, PM Codex desktop chat, 2026-11-29, KD-130
+- **Kyle's words:** *"I'd like to commission a study on this where we backtest everything and we monitor over the next, I don't know, month to see whether or not it's something worth pushing to use when we go live."* *"We run the backtest. We also set up the ongoing observation and then just leave it alone. That's what I'd like to do now."*
+- **PM explanation:** Compare the 09:30–09:45 New York cash opening range and the first qualifying one-minute event across CME ES/NQ reference contracts, Kraken SPYx/QQQx spot and perps, and a screened set of large equities including NVDAx, AAPLx, TSLAx and GOOGLx. Include established liquid crypto as a separate comparison and verify ANTx, SPCXx and OpenAI product/session availability before inclusion. Measure whether Kraken actually supplies enough fresh and executable depth during the signal and exit minutes for the intended order sizes. Compare the existing DawnTrader opening-range strategy or its recorded rules with the proposed event rules before requesting new machinery.
+- **Done means to Kyle:** One reproducible historical result with data coverage, per-market event alignment, skip reasons, hypothetical fills and net outcomes after costs, plus a verified passive forward run of about a month that can operate unattended and has a named readout. Separate candle-only findings from results supported by real trades and quotes. State which instruments merit further validation, which fail, and where evidence is insufficient. Give a conditional integration plan and keep normal go-live work moving.
+- **Scope:** INFRA writes the technical scope and uses Coltrane for review. Historical replay and passive capture are authorized under KD-130. Product activation and live orders are separate decisions.
+- **Completion report:** Pending historical replay and forward readout.
+- **Supersedes / superseded by:** Extends the Nov 29 proxy pilot. No separate ANALYST study assignment.
+
+## B-TOKEN-WATCH — Keep the minimum research record running through go-live (KD-131)
+
+- **Owner:** INFRA Codex and its continuing Infra counterpart.
+- **Agreed date and source:** Kyle, PM Codex desktop chat, 2026-11-29.
+- **Kyle's words:** *"My point was not to park this for after go live, but to keep the minimum study going that we were already doing."* *"And then we can analyze it after go live and decide whether or not there's anything we want to do with that."*
+- **PM explanation:** Keep the existing capped launch sample and already-tracked follow-up observations inside the free limits. Data collection, safety checks and continuity stay active. The research readout and deferred investigations can wait until after go-live.
+- **Done means to Kyle:** Birth and follow-up recording continue, collection gaps and consumption remain visible, and the recorded sample is preserved for the later readout.
+- **Scope and completion evidence:** B-TOKEN-WATCH Step 7 scope and progress records, KD-90 free-tier cap, INFRA receipt and production evidence. The formal Step 7 readout is deferred. This clarification supersedes plan wording that implied the feed itself was parked.
+
+## R-KRAKEN-OPENING-RANGE — Show research results inside DawnTrader (KD-132, expands KD-130)
+
+- **Owner:** INFRA Codex, with Coltrane review.
+- **Agreed date and source:** Kyle, PM Codex desktop chat, 2026-11-29.
+- **Kyle's words:** *"I'd want a study page for this."* *"And then the daily updates and checks and results on this page."* *"I'd like us to pay attention to The attributes of or characters, characteristics of these tokens,"*
+- **PM explanation:** The DawnTrader page should make it possible to follow the study without opening logs or building chats. The read-only page presents the exact enrolled instruments, source and coverage, historical results and daily forward checks. Spot, perpetuals, synthetic instruments, and reference markets have separate rows.
+- **Done means to Kyle:** The page shows earliest/latest usable history and sample size per instrument, historical events and results, daily capture health, the first 15-minute range and trading activity, and hypothetical outcomes and skips. Separate candle proxies from liquidity and cost evidence. Show opening turnover, market activity, and traded size near the high and low where time-and-sales supports it. Record which characteristics carry to the holdout and can inform a later instrument screen. Unsupported results stay visibly unknown.
+- **Scope and completion report:** Extend INFRA's `R_KRAKEN_OPENING_RANGE_KD130.md` scope. Data collection runs independently from app publication. Define the contract now, deliver a read-only page at the first safe independent slot, and record authenticated app proof. Backtest and first capture proof, page verification, and Dec 30 readout are separate evidence milestones. No trading activation or additional data spend.
+
+## R-KRAKEN-OPENING-RANGE — Server operation and distinct markets (KD-134, updates KD-133)
+
+- **Owner:** INFRA Codex, with Coltrane review.
+- **Agreed date and source:** Kyle, PM Codex desktop chat, 2026-11-29.
+- **Kyle's words:** *"I think that it has to be that we tie the asset class to them."* *"all of the processing and the calculations and everything should be running on Hetzner and not my laptop."*
+- **PM explanation:** The study should operate through the server. Start with DawnTrader's recent database rows and verified warm archive. Judge coverage per real market and evidence type before supplementing any gaps. Display spot and perpetual separately even where their familiar labels match. The Dow Jones Industrial Average can be a comparison if INFRA verifies the source. Its DIA ETF and any hypothetical DIAx market are distinct.
+- **Done means to Kyle:** Hetzner runs retrieval, capture, replay and daily publication unattended. Keep the study independent of Windows, preserve API and feed headroom, and date the completed month from the first verified server observation. Each result and page row traces to its venue, asset class and exact market ID. Existing Token Watch and study-page intent stay in force.
+- **Scope and completion report:** Extend the existing plan order 19a and INFRA's Step 2 audit. This replaces the scheduled workstation operating plan and may move the first usable capture. Technical design and proof belong to INFRA and Coltrane.
+
+## R-KRAKEN-OPENING-RANGE — Reuse staging and existing Kraken data (KD-135)
+
+- **Owner:** INFRA Codex, with Coltrane review and OLD staging coordination.
+- **Agreed date and source:** Kyle, PM Codex desktop chat, 2026-11-30.
+- **Kyle's words:** *"It's in the Dawn Trader staging app that I'm saying to set all of this up."* *"We just add this additional page and these additional calculations all on Hetzner."* *"And I would like to get all this set up before we have the U.S. open so we can start observing right away"*
+- **PM explanation:** The existing DawnTrader staging host is the target. Reuse the crypto, xStock spot and perpetual data already recorded there. This release adds calculations and a read-only page using that data, with zero extra Kraken requests. Preserve normal staging checks and verify the study workload does not disturb existing capture or trading. Warm history supports deeper backtest coverage separately from recording today's open.
+- **Done means to Kyle:** Verify what the existing feeds record for the Nov 30 09:30 New York opening session and preserve the supported evidence. Start the forward month with the first session meeting the evidence standard. Record missing data honestly, including any part that cannot be reconstructed. Publish the approved read-only page on staging when ready, with distinct market histories and daily study evidence.
+- **Scope and completion:** The governing host and source clarification for existing Infra order 19a. Technical proof and scope update belong to INFRA and Coltrane. Earlier KD-134 provenance is retained. No new server, collector or incremental Kraken API allowance is part of this cut.
+
+### 2026-11-30 — Opening Range retained history and forward observation, KD-136
+
+- Owner: INFRA, existing study order 19a. Source: Kyle in PM Codex chat, “we should not only be able to have the database for the backtesting data, but we should have it for everything going forward from now is my understanding.”
+- PM explanation: Use DawnTrader staging’s existing stored market data both for historical replay and for future daily observations. Identify actual retention, completeness and the clock at which inputs would have been available. Distinguish what complete candles show from what sampled quotes can establish about execution. Review ready artifacts promptly while scheduled evidence accumulates.
+- Done: First protected open and subsequent daily retained coverage are verified per exact market identity. Archive bounds and gaps are documented. Calculations and the study page follow their existing review and staging safeguards. The registered Nov 30 observation uses existing feeds only. Scope and verification: R_KRAKEN_OPENING_RANGE_PRE_AUDIT.md A6, register e83c863b8, and KD-135/KD-136 in DECISIONS.md.
+
+## R-KRAKEN-OPENING-RANGE and Phase 25 — Search for durable after-cost edge (KD-137)
+
+- **Owner:** INFRA Codex for the Opening Range research, with Coltrane review. PM carries the reviewed method into the existing Phase 25 calibration work.
+- **Agreed date and source:** Kyle, PM Codex desktop chat, 2026-11-30.
+- **Kyle's words:** *"if that shows stuff that is close or it shows promise in some areas or another, I don't want it to stop there."* *"even more importantly than win rate, I want it to trade profitably."*
+- **PM explanation:** The public material and the described first-15-minute range give a starting rule. Measure where that mechanism helps or fails, then explore plausible changes with a reason for each. Keep the research open to useful partial findings and distinguish exploratory results from confirmed ones. Kyle's friend need not supply private rules.
+- **Done means to Kyle:** A repeatable way to identify and test plausible sources of edge, with decision-time data verification, realistic fees and fills, after-cost expectancy, downside, and an independent historical and forward check. Honest evidence may keep one subset of variants or strategies, send a promising lead back to research, or find insufficient support. Preserve existing data boundaries, review gates and work order. No new data spend, live authority, credential change or batch placement is granted.
+- **Research handoff:** [Opening Range and Phase 25 Calibration research framework](reviews/2026-11-30_OPENING_RANGE_AND_CALIBRATION_FRAMEWORK.md). INFRA acknowledged KD-137 and is carrying the directive into Opening Range Step 2.
+
 ## R-KRAKEN-OPENING-RANGE — One November 30 SPY/USD evidence sample (KD-139)
 
 - **Owner:** INFRA Codex collects, OLD Codex keeps the protected copy, ANALYST Codex independently verifies, and Coltrane reviews.

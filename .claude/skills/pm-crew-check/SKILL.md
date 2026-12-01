@@ -5,7 +5,7 @@ description: ONLY for a PM routine crew sweep that establishes each owner's real
 
 # PM crew check
 
-Use this for the scheduled sweep and whenever Kyle asks what the crew is doing. The outcome is a sourced classification for every building owner, an updated record, and only the coordination that is actually needed.
+Use this every hour on the on-duty PM's scheduled wake and whenever Kyle asks what the crew is doing. The outcome is a sourced classification for every building owner, current owner task lists and register, and the coordination needed to keep work moving.
 
 ## Read in this order
 
@@ -15,7 +15,7 @@ Use this for the scheduled sweep and whenever Kyle asks what the crew is doing. 
 4. Read every owner's POSITION block. Compare its batch, workflow step, next action and waits with the commits.
 5. Read the current turn in each existing building chat. Claude PM starts or messages the four existing Claude chats through the Claude app. Codex PM reads and messages only the four DawnTrader building chats authorized in `AGENTS.md`; never inspect Command Center chats. In either app, queued or accepted delivery is not receipt.
 6. Read recent Discord posts and reviewer replies, then the due-alert queue. Route each new ruling or alert to its owner; do not silence an event-waiting alert merely to clear the queue.
-7. Read `OPEN_BATCH_REGISTER.md`, unresolved `DECISIONS.md` rows, the applicable sprint or pre-sprint rows, and the batch intent or scope. Run `scripts/pm/reconcile-decisions.mjs` before reporting status.
+7. Check all four owners' `CC_*_SESSION_TASK_LIST.md` against `OPEN_BATCH_REGISTER.md`, unresolved `DECISIONS.md` rows, the approved sprint or pre-sprint plan, and the relevant batch intent. Compare current, next eligible and parked work even for active owners. Reuse verified revisions for unchanged material and read changed rows. Run `scripts/pm/reconcile-decisions.mjs` before reporting status.
 
 ## Classify what the evidence shows
 
@@ -26,6 +26,10 @@ Use this for the scheduled sweep and whenever Kyle asks what the crew is doing. 
 - **Unknown** is valid when a source is stale, missing or contradictory. Name the missing read instead of guessing.
 
 ## Record and act
+
+1. For an idle session, find its last meaningful action, elapsed wait, dependency, person who can clear it and next checkpoint. Follow up with the owner of the dependency. If a timed observation or staging wait will last more than a few hours, ask the builder to take the earliest approved independent batch or step on its list once the current work is safely parked. Verify the visible first action and workflow step. Record the actual blocker and next check when no approved independent work is available. Keep the agreed order, surface skipped work, and get approval before adding scope or reordering the list.
+2. Record the parked batch, owner, step, return trigger or checkpoint, next action, and evidence needed to close it. At each wake, reconcile those entries with the plans and builders' records. Route the return when the trigger clears, verify pickup and follow it through closeout. Preserve a return point for any interrupted alternate as well.
+3. Keep staging holds scoped to the evidence or deployment prerequisite that needs protection. Ask the owner what a restart would invalidate, the shortest safe protected window, its next confirmed slot, and who owes the next action. Coordinate short joint windows and ask owners and the reviewer about evidence capture or checkpoints that could permit earlier deployments. Recheck hourly. If protection across days is truly necessary, record the reason, alternatives and release trigger, and keep each affected builder on approved independent work. Do not waive a still-binding protection.
 
 Append one UTC row per owner to `1-system-manual/pm/SESSION_LOG.md`, naming the sources read. Put a genuine stall or drift in `STALL_AND_DRIFT_LOG.md`. Use `pm-nudge` only after that classification. Update `OPEN_BATCH_REGISTER.md` when the authoritative batch or step changed.
 

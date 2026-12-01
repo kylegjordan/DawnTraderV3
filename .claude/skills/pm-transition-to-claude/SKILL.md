@@ -42,4 +42,4 @@ Complete only when: the switch reads CLAUDE; Langston reads active/enabled; no o
 
 **Smoke check, per Claude session after its restart:** `get_usage(session_id)` shows `contextWindow` 250,000, and from any clone `node scripts/crew-tooling/claude-md-cap.mjs --report` and `node scripts/crew-tooling/move-ledger-check.mjs --dupes` both report OK. **A session still showing 1,000,000 has not restarted since the pull: name it to Kyle; never work around it.**
 
-**Codex reads none of these files.** It reaches the same rules through `AGENTS.md`, which sends it to `CLAUDE.md`, whose pointers name every moved passage's home; the two checks run in CI for both crews. Whether a Codex setting can mirror the 250k window is the P3 Codex canary, not yet run (its config is per user, `~/.codex/config.toml`).
+Codex applies its separate user-level 250,000-token threshold from `~/.codex/config.toml`. B-TOKEN-ECONOMY OBJ-3 Observation 6 verified all five Codex roots and continuity through compaction. Run the Claude smoke check above for the incoming sessions.
