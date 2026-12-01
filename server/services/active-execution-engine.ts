@@ -4843,6 +4843,16 @@ export class ActiveExecutionEngine {
     }
     const guardedClose = this.mode === 'paper' && position.assetClass === 'xstock_spot';
     if (guardedClose && position.state !== 'open') return;
+    // B-SYMBOL-CLASS-IDENTITY (P3): the close prices its fee, depth, fill contract and witness by the position's
+    // asset-class STAMP, and resolves its trade record by the same stamp — never by the ticker, which can name two
+    // instruments. With no valid stamp there is nothing honest to price the fill with, and the record step refuses
+    // without a lookup anyway (`_resolveOpenTradeRecord`). So refuse HERE, before any fill is computed, on that same
+    // rail: the position is KEPT and the critical close-record-unresolved alert names it.
+    const _closeClass = asValidAssetClass((position as { assetClass?: unknown }).assetClass);
+    if (!_closeClass) {
+      await this._refuseUnresolvedRecord(position, `the position has no valid asset class (${String((position as { assetClass?: unknown }).assetClass)})`, 'was due to close');
+      return;
+    }
 
     // [B8.PNL][CLOSE_ATTEMPT] - Log before any math is done
     console.log(`[B8.PNL][CLOSE_ATTEMPT]`, JSON.stringify({
@@ -4877,14 +4887,13 @@ export class ActiveExecutionEngine {
     // benchmark the retained slippage telemetry is measured against.
 
     // Apply exit slippage and fees
-    const _b45FeePct = this.feePercentFor(position.symbol, asValidAssetClass((position as { assetClass?: unknown }).assetClass) ?? undefined); // P19-B6.5d (OBJ-4): prefer the position stamp; B-4.5 per-class
+    const _b45FeePct = this.feePercentFor(position.symbol, _closeClass); // P19-B6.5d (OBJ-4) + B-SYMBOL-CLASS-IDENTITY: the stamp, validated above
     // P19-B4b.1: exit fill via the DEPTH-WALKED OrderPlacer port. The close ALWAYS
     // full-fills (R2 — a market exit always gets out, never a phantom stuck position);
     // the placer walks the live bid snapshot and prices any beyond-book remainder with
     // the DB-resolved per-class penalty (no magic constant; Langston Q-A). Cold book →
     // requestedPrice worsened by the penalty, loudly. Closes are NOT depth-gated (you
     // must always be able to exit), so there is no skip path here.
-    const _closeClass = asValidAssetClass((position as any).assetClass); // stamp only (B-SYMBOL-CLASS-IDENTITY)
     let actualExitPrice: number;
     let exitFee: number;
     let _exitSlippageOverride: number | null = null;
@@ -4917,7 +4926,7 @@ export class ActiveExecutionEngine {
       // construction. No depth walk — the market traded through a resting order.
       const _mLimit = options.makerExitFill.limit;
       const _mNotional = _mLimit * quantity;
-      const _mRate = _closeClass ? getFrictionForAssetClass(_closeClass).feeRateMaker : getFrictionForAssetClass('crypto_spot').feeRateMaker;
+      const _mRate = getFrictionForAssetClass(_closeClass).feeRateMaker;
       actualExitPrice = _mLimit;
       exitFee = _mNotional * _mRate;
       _exitSlippageOverride = 0;
@@ -4925,10 +4934,10 @@ export class ActiveExecutionEngine {
       // NULL (an `unknown` under basis `guard` would assert a look that never was — Langston B2).
       console.log(`[P19-B8.6][MAKER_EXIT_FILL:${this.mode}] ${position.symbol}: filled the resting exit at ${_mLimit} (maker rate ${(100 * _mRate).toFixed(2)}%, fee ${exitFee.toFixed(4)}, slippage 0 by construction)`);
     } else {
-      const _closeCfg = _closeClass ? await resolveFillDepthGateConfig(_closeClass) : null;
+      const _closeCfg = await resolveFillDepthGateConfig(_closeClass);
       // B-FEED-MISMATCH-FIX P1: resolved HERE, above the depth read, so no await lands between the
       // snapshot and the walk that consumes it (the `_fillDepthAgeMs` property below).
-      _closeContract = _closeClass ? await resolveCloseFillContractConfig(_closeClass) : null;
+      _closeContract = await resolveCloseFillContractConfig(_closeClass);
       if (options?.paperXstockExitQuote) {
         const policy = this.xstockExitReplayPolicy;
         if (!policy || !guardedClose || _isFlatten) return;
@@ -4955,7 +4964,7 @@ export class ActiveExecutionEngine {
       }
       // P4 ([C5]): a FLATTEN keeps the pre-P4 read (the last complete row); every other close reads the newest row and
       // refuses below when a side lacks size or price, so the position holds instead of filling on an older book.
-      const _closeSnap = !rawExitFill && _closeClass
+      const _closeSnap = !rawExitFill
         ? await getDepthSnapshot(position.symbol, _closeClass, { allowLastTwoSided: _isFlatten }) : null;
       // ⛔ Row 2 increment B (P5; Langston Step-2 BLOCKER-3 and r2 condition 2): `crossed` is deliberately NOT in this refusal
       //   AND changes no fill — the close walks the NEWEST row exactly as before. A substituted older row would have no age
@@ -4981,7 +4990,7 @@ export class ActiveExecutionEngine {
       _fillDepthAgeMs = _closeSnap ? _closeSnap.ageMs : null;
       const _closeFill = await this.orderPlacer.closeOrder({
         symbol: position.symbol, side: 'sell', quantity, requestedPrice: exitPrice, mode: this.mode, positionId,
-        assetClass: _closeClass ?? undefined,
+        assetClass: _closeClass,
         bookBids: rawExitFill ? [{ price: rawExitFill.bid, qty: rawExitFill.displayedBidQty }] : _closeSnap?.bids,
         beyondDepthPenaltyBps: _closeCfg?.beyondDepthPenaltyBps,
         // B-FEED-MISMATCH-FIX P2: ONLY a stopped-engine flatten may book a cold book, and only against the
@@ -5028,7 +5037,7 @@ export class ActiveExecutionEngine {
     // nothing. The archiver's ticker snapshot is a separate socket, hence a real second opinion.
     // ⚠️ On xStock it is NOT independent (same table the fill reads) — a CONSISTENCY record only.
     // Fail-OPEN: a null witness stamps NULL and never blocks the close.
-    const _witness = _closeClass ? await getTickerWitness(position.symbol, _closeClass) : null;
+    const _witness = await getTickerWitness(position.symbol, _closeClass);
 
     // ── B-FEED-MISMATCH-FIX P1 — THE CLOSE-FILL CONTRACT, GRADED AFTER THE EXISTING WITNESS READ ──────
     // ⛔ WHY HERE AND NOT ABOVE THE FILL (Langston r4 BLOCKER-4/5): hoisting the witness into the taker
@@ -5101,7 +5110,7 @@ export class ActiveExecutionEngine {
       }
       // OBJ-1 verification leg (paired log) — moved BELOW the decision (B-FEED-MISMATCH-FIX r5), still
       // after the walk it reports on, so the instrument never sits inside the interval it measures.
-      console.log(`[B-EXIT-BOOK-AGE-STAMP][FILL_DEPTH_AGE] symbol=${position.symbol} class=${_closeClass ?? 'none'} ageMs=${_fillDepthAgeMs ?? 'null'} warmth=${_fillBookWarmth ?? 'null'} arm=${_fillArm}`);
+      console.log(`[B-EXIT-BOOK-AGE-STAMP][FILL_DEPTH_AGE] symbol=${position.symbol} class=${_closeClass} ageMs=${_fillDepthAgeMs ?? 'null'} warmth=${_fillBookWarmth ?? 'null'} arm=${_fillArm}`);
     }
     // ⛔ B-CLOSE-WRITER-COSTS P-1/P-2 (KD-17 "never drop a trade", KD-24 "modes are independent"): the open trade
     // record this close finishes is found HERE, by exact symbol + mode + asset class, BEFORE the close is committed to.
