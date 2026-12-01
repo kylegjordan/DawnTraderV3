@@ -386,3 +386,33 @@ Both are the **P10 follow-up memory lane**, not this backstop: `e8ba57f4` (`toke
 5. **Keep leaked births out of `trailing_launch_rate`** for days with a not-quiet OFF.
 
 `REVIEWER: claim-only (C1–C4 + the backstop/replan mechanisms) · what other states are consistent with these objects · hits: C1 alternative (vendor ×1.07, switches excluded) → excluded by the zero-PUT hours (n 28, p50 0.991); reserve inside the margin → adopted (~24k above reserve); 8.9k/11.3k share a baseline → adopted; no re-PUT when applied=off → re-derived at birthcap.py:411; leak-inflated trailing rate → re-derived; exhaustion behaviour unestablished → labelled hypothesis; persistence ≫ margin → adopted · re-derived y. Vendor-side cause itself: NOT RE-READ.`
+
+
+## 9i. LANGSTON'S RULING ON §9h — GATE OPEN, TWO CARRIES (2026-12-01)
+
+**Ruling:** `1577265209607856240` (reply to the gate `1577263712442523772`): **the four points are discharged.** He re-derived at the ref:
+- `birthcap.py` at `ff9e7e856` is byte-identical to the graded `63c1edd15` and to the live box. Fact 1 is confirmed at `birthcap.py:411`, and it is narrower than §9h put it. The echo-*mismatch* path at `:443` already sets `st["applied"] = None`. So the no-retry gap is exactly the confirmed-OFF case. Fact 2 is confirmed: `trailing_launch_rate` (`:788`) divides by `on_fraction`, which counts only `kind=="put" and ok` (`:758-773`).
+- Point 3 checked three ways: live = `INSTALLED` = git `387b9fc3f` = git `ff9e7e856`. **Named blind spot:** his `find` could not descend into `evidence/`.
+- **Side finding, sharpened:** live `tools/backfill_creator_stake.py` (`baa9e3fb`) matches neither `ff9e7e856` (`c5ed8d2f`) nor `8f125caf3` (`abf07042`). It is not a lagging install. The Step-9 review narrows to an in-place edit or an unmerged working copy.
+- Point 4 arithmetic re-derived. Margin 31,133; 24,078 above reserve; excess 8,871; zero-PUT ratio 0.9902.
+- Point 2 (latency) and C3's per-day table are **`RULED ON REPORTED FACT`**. `deploy` cannot read `births/`. He ruled this **not disqualifying**: the guard turns on observed silence, not on the cause.
+
+### Corrections to §9h (§9h left as written; this section governs)
+1. **C4 band.** PREVIOUSLY STATED: *"about 5–6 isolated failed days."* NOW: **4–7 isolated failed days** (24,078 ÷ 5,700 = 4.2; 24,078 ÷ 3,400 = 7.1). REASON: §9h rounded the band at both ends.
+2. **The grace in guard item 1.** PREVIOUSLY STATED: *"After the 120 s grace."* NOW: the guard rides the existing detector. That detector has a **60 s in-flight grace** (`BIRTHCAP_OFF_GRACE_S = 60`, `config.py:465`) and a **120 s proof window** (`BIRTHCAP_OFF_PROOF_S = 120`, `:466`), read on the live box Dec 1. REASON: 120 s is the proof window, not the grace. Built as written, the guard would wait twice as long as its detector and measure a different population than `failed_off_minutes`. *(§9g's grade rule at §9g "Grade rule" counts from `t + 120 s` and says so; that measurement choice stands as stated.)*
+
+### CARRY 1 — the page already existed and already fired
+The queue holds **27 `birthcap-off-failed-*` critical rows, one per failed OFF.** The first was raised at `2026-11-27T21:44:23Z`, three minutes after the 21:41:20 OFF. All 27 stayed active and resurfacing; the first has `resurface_count` 11. They stayed open until `2026-12-01T09:35:53Z`, when `cc-infra` acknowledged and resolved all 27 in one pass on the §9g evidence (`b1e712cb8`).
+**So the problem was not missing detection. A critical page ran for 76 hours and nothing acted on it.** Every guard item except the automatic re-PUT depends on someone responding.
+
+**Guard design, item 1 rewritten** (the other four items unchanged):
+1. **On the existing `birthcap-off-failed` detection** (60 s grace, 120 s proof), **set `applied` back to unknown** so the next tick re-PUTs OFF, bounded by the existing daily call ceiling. **Escalate if the second OFF also fails.** No new page; the page exists.
+
+**Langston's ordering for Kyle:** lead with the guard's strongest property. It acts on observed silence, not on a cause we inferred.
+**Named question for Kyle, not a footnote:** *if the credits run out mid-cycle, we do not know whether we are billed over or the feed just stops.* That is a risk call, and it is Kyle's.
+
+# 🟨 FINDING — a critical page sat unactioned for 76 hours
+Twenty-seven critical Birth Cap pages stayed active and resurfacing from Nov 27 21:44Z to Dec 1 09:35Z, and no session acted on them. Whether the rows ever reached a session's eyes cannot be told from the rows themselves. This finding is larger than the credits: any guard that ends in "page" is only as good as the response to the page.
+DISPOSITION: decision required — no work, on `1577265209607856240`. Proposal for Kyle's list, owner CC-INFRA, not placed; Langston's placement is not Kyle's slot (`CLAUDE.md` §9.4, 2026-10-19). Goes to Kyle via PM with the guard proposal.
+
+`REVIEWER: Langston (outer pass) · gate on §9h's four points · OPEN with two carries · re-derived y (grace constants read live Dec 1: config.py:465-466).`
