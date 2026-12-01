@@ -22,9 +22,6 @@ const allowlist = [
   'drizzle/migrations/2026-11-08-b-price-side-8c-level-build-knobs-rollback.sql',
   '1-system-manual/RUNNING_ISSUES.md',
   '1-system-manual/pm/DECISIONS.md',
-  '1-system-manual/pm/slot-checks/20261120T031720Z_CC-C_xstock-atr-record-gap-the-xstock-path-co.md',
-  '1-system-manual/pm/slot-checks/20261122T105459Z_CC-C_b-db-regime-enum-align-bring-the-databas.md',
-  '1-system-manual/pm/slot-checks/20261201T102449Z_CC-C_1263-b-db-regime-enum-align-placements-p.md',
   'Claude Comms and Packages/Change Lists/B_PRICE_SIDE_BY_JOB_8C_CHANGE_LIST.md',
   'Claude Comms and Packages/Scope Files/B_PRICE_FEED_COVERAGE_PRE_AUDIT.md',
   'Claude Comms and Packages/Scope Files/B_PRICE_SIDE_BY_JOB_8C_AUDIT_AND_PLAN.md',
@@ -36,9 +33,15 @@ const allowlist = [
   'Claude Comms and Packages/Change Lists/B_PRICE_SIDE_BY_JOB_8C_OFF_REMOVAL_CHANGE_LIST.md',
   'Claude Comms and Packages/Batch Completion/B_PRICE_SIDE_BY_JOB_8C_OFF_REMOVAL_COMPLETION_REPORT.md',
 ];
+// PM slot-check records quote batch text verbatim, so each new one can name the
+// retired switch. They are allowed as a directory, by this exact prefix only and
+// only as direct children; every other path still needs an exact allowlist entry.
+const slotChecksDir = '1-system-manual/pm/slot-checks/';
+const isSlotCheckRecord = (path: string) =>
+  path.startsWith(slotChecksDir) && path.length > slotChecksDir.length && !path.slice(slotChecksDir.length).includes('/');
 
 function checkFossils(paths: string[]) {
-  const unexpected = paths.filter(path => !allowlist.includes(path));
+  const unexpected = paths.filter(path => !allowlist.includes(path) && !isSlotCheckRecord(path));
   if (unexpected.length > 0) throw new Error(`retired switch outside allowlist: ${unexpected.join(', ')}`);
   const missing = allowlist.filter(path => existsSync(resolve(root, path)) && !paths.includes(path));
   if (missing.length > 0) throw new Error(`fossil positive controls missing: ${missing.join(', ')}`);
@@ -81,6 +84,24 @@ describe('8c OFF removal', () => {
     expect(paths).toContain('drizzle/migrations/2026-11-08-b-price-side-8c-level-build-knobs.sql');
     expect(() => checkFossils(paths)).not.toThrow();
     expect(() => checkFossils([...paths, 'server/retired-switch-regression.ts'])).toThrow(/outside allowlist/);
+  });
+
+  it('allows slot-check records by their exact directory and nothing that only resembles it', () => {
+    const paths = execFileSync('git', ['grep', '-z', '-l', '-F', '-e', retired], { cwd: root, encoding: 'utf8' })
+      .split('\0').filter(Boolean);
+    // Positive control: the directory rule is exercised by real records, not only by synthetic paths.
+    expect(paths.some(isSlotCheckRecord)).toBe(true);
+    expect(() => checkFossils([...paths, `${slotChecksDir}20991231T000000Z_CC-X_new-record.md`])).not.toThrow();
+    for (const lookalike of [
+      '1-system-manual/pm/slot-checks',
+      '1-system-manual/pm/slot-checks/',
+      '1-system-manual/pm/slot-checks-old/record.md',
+      '1-system-manual/pm/slot-checks/nested/record.md',
+      'server/1-system-manual/pm/slot-checks/record.md',
+      '1-system-manual/pm/SLOT-CHECKS/record.md',
+    ]) {
+      expect(() => checkFossils([...paths, lookalike])).toThrow(/outside allowlist/);
+    }
   });
 
   it('requires one sided birth seam and catches restored OFF, midpoint, and dropped-stamp mutations', () => {
