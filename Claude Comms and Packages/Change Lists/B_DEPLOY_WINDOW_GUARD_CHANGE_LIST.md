@@ -56,3 +56,89 @@ printf 'attempt_at=%s attempt_key=%s sha=%s by=%s in_window=%s window_notice=%s 
   { value: 'deploy-notice-watcher', tag: 'machine', why: 'comms-infra/discord/dt-deploy-notice.py (2-min timer on Helsinki): posts the start and the outcome ... then resolves the deploy-in-window:<batch>:<sha>:<attempt> alert dt-deploy raised, citing the record and the post ids. Also arms and resolves its own daily heartbeat. B-DEPLOY-WINDOW-GUARD #1249 (Langston C-14).' },
 ```
 Actor-allowlist suite with it: 35/35.
+
+## Step 9 O-2 correction, Nov 30
+
+**CHANGE-CLASS:** `non_architecture`.
+
+**READY-AT:** `origin/migration/infra-deploy-window-guard-pinned-clear-r2`. Grade the first child of `a815ee2453273799b1a7163400b1ea5a50de1aa9` on this branch. The dispatch pins the exact child.
+
+| Document set | Record |
+| --- | --- |
+| Scope | [B_DEPLOY_WINDOW_GUARD_SCOPE.md](../Scope%20Files/B_DEPLOY_WINDOW_GUARD_SCOPE.md), O-2 natural clearing |
+| Step 2 pre-audit | [B_DEPLOY_WINDOW_GUARD_PRE_AUDIT.md](../Scope%20Files/B_DEPLOY_WINDOW_GUARD_PRE_AUDIT.md), existing register, alert and writer inventory |
+| Change list | This correction section and Gate B above |
+| Observation | [B_DEPLOY_WINDOW_GUARD_PROGRESS_REPORT.md](../Batch%20Completion/B_DEPLOY_WINDOW_GUARD_PROGRESS_REPORT.md), §3c and Dec 1 natural return |
+
+### Measured failure
+
+The Nov 30 05:15 UTC natural check used register blob `5613c1400b6aff72740466508c4cdc245eb18e75` from shared commit `a815ee2453273799b1a7163400b1ea5a50de1aa9`. Replaying the actual committed parser at 05:15:44 UTC classified Universe Refresh Acts OPEN and Follow-up Memory STALE. The pre-renewal `22efa944f^` control at the same time classified both STALE. The check recorded `clear deploy-window-stale:B-UNIVERSE-REFRESH-ACTS (exit 1)`. It supplied the moving branch label as evidence.
+
+An isolated active synthetic row in the exact serving R3 alert CLI (`8f97c294e:scripts/system-alerts.ts`) reproduced exit 1 and remained active with branch-label evidence. With the consumed, full commit in the same evidence string, the resolver returned exit 0 for the exact fixture ID `11111111-1111-4111-8111-111111111111` and the latest row was `resolved` as `dt-install-drift`. No-match success cannot prove the write path, so both fixture invocations started against an active matching row. Real staging rows `42ebbb6c-628c-4f03-8fc1-54007ff0c4a5` and `53004f4f-1054-4b94-9af5-65497426a93d` remain active and unacknowledged.
+
+### Modified `comms-infra/staging/dt-install-drift`
+
+`run()` already resolves the source branch to a commit for the installed-file check and run header. It now passes that same object through `check_extra` and `deploy_windows` into the census. If the head is unresolved, the census fails closed and cannot clear a stale alert. The alert class, owner routing and notice-only pass keep their existing behavior.
+
+Before, condensed to the read and resolve statements
+
+```python
+def _deploy_windows(box):
+    text, err = git(box, "show", "%s:%s" % (box["ref"], REGISTER_PATH))
+    # The existing census populates stale and census_ok.
+    if text is not None and census_ok:
+        now_stale = {"deploy-window-stale:%s" % b for _, b, _, _ in stale}
+        for key in sorted(open_alert_keys("deploy-window-stale:") - now_stale):
+            why_ = resolve_alert_key(key, "no longer stale in %s at %s (dt-install-drift deploy_windows)" % (REGISTER_PATH, box["ref"]))
+```
+
+After, condensed to the same statements
+
+```python
+def _deploy_windows(box, head):
+    if head:
+        text, err = git(box, "show", "%s:%s" % (head, REGISTER_PATH))
+    else:
+        text, err = None, "branch head could not be pinned"
+    # The existing census populates stale and census_ok.
+    if text is not None and census_ok:
+        now_stale = {"deploy-window-stale:%s" % b for _, b, _, _ in stale}
+        for key in sorted(open_alert_keys("deploy-window-stale:") - now_stale):
+            evidence = "no longer stale in %s at %s (dt-install-drift deploy_windows)" % (REGISTER_PATH, head)
+            why_ = resolve_alert_key(key, evidence)
+```
+
+### Modified `comms-infra/staging/tests/drift_tests.py`
+
+The existing deploy-window test section now models a different moving reference and rejects a register read through that ref. It also asserts that the resolver receives the exact pinned commit from the census and that an unresolved head does no register read or clear.
+
+Before, existing positive and negative assertions
+
+```python
+_OPEN_KEYS.update({"deploy-window-stale:B-OLD", "deploy-window-stale:B-GONE"})
+o = _win(_H + NL + _STALE + NL)
+check("windows: an open stale-alert whose window is NO LONGER stale is resolved; the still-stale one is not",
+      [k for k, _ in _RESOLVED] == ["deploy-window-stale:B-GONE"] and "no longer stale" in _RESOLVED[0][1], str(_RESOLVED))
+o = _win(None)
+check("windows: an UNREADABLE register clears no alert (control)", _RESOLVED == [], str(_RESOLVED))
+```
+
+After, new assertions following the same positive control
+
+```python
+check("windows: the census and resolution cite the same pinned commit, independent of the branch ref",
+      _REGISTER_READS == ["%s:%s" % (_PINNED_HEAD, DM.REGISTER_PATH)]
+      and _RESOLVED == [("deploy-window-stale:B-GONE", "no longer stale in %s at %s (dt-install-drift deploy_windows)"
+                         % (DM.REGISTER_PATH, _PINNED_HEAD))], str((_REGISTER_READS, _RESOLVED)))
+o = _win(_H + NL + _STALE + NL, head=None)
+check("windows: an unresolved branch head reads no register and clears no alert",
+      not _REGISTER_READS and not _RESOLVED and ("WINDOWS", "deploy-windows-register") in DM.CLASSES, o)
+```
+
+The 14 Guard cases passed on the workstation, running the committed test section and real parser with Python process launching and POSIX-open flags adapted for Windows. Both single-site regressions failed the new provenance assertion. The first candidate's CI exposed existing DB Map calls to `check_extra(name, box)`. R2 preserves that signature through an optional head parameter. The DB Map binary and Node drift enrollment test passes with its original calls. The exact serving CLI fixture above separately exercises the ledger writer. Full Linux drift integration remains due before any installation.
+
+REVIEWER: guard_claim_review · claim-only · Independently found the evidence validator mechanism and pre-renewal STALE control. Re-derived locally at the two immutable register refs and with the exact R3 CLI fixture. Exit 1 alone also permits actor or ledger errors. The active fixture distinguishes the reproduced evidence error.
+
+**Review ask:** Does the pinned commit carry O-2's register provenance through to the exact clear evidence while preserving the fail-closed behavior for missing or unusable input?
+
+**Natural return:** Preserve both alert rows. After exact code review, all four CI jobs, approved installation and a matching installed digest, grade the Dec 1 05:23:04 UTC natural run only if OLD's Nov 30 12:00 and 18:00 dispositions make the Universe Refresh key eligible. Read the consumed commit and register blob, parser verdict, exact ledger resolution and machine actor. Preserve O-1 pass and the separate natural O-3 refusal requirement.
