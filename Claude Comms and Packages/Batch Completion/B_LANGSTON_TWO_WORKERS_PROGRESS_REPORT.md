@@ -174,7 +174,40 @@ The registered window is exactly `[2026-11-21T00:13:33Z, 2026-11-28T00:13:33Z)`.
 - **W: NOT-RUN.** No day in the window had 80 or more `langston_inbound` text arrivals (most was 60, on 11-22), so per the reader body *"if the 7 days hold no qualifying day, W is NOT-RUN and is reported so, not passed."* Reported beside it, ungraded: 75 text tasks in the window, 0 over 20 minutes, shared-lane share 58.7 %.
 - **q1: NOT RUN.** The after sample is the first 8 overlapped Step-2/Step-4 gate verdicts, and the q1 instrument is a Coltrane blind second pass, which is held with the batch's other Coltrane items. No q1 fail is recorded because none was measured; this is not a q1 pass.
 - **q2 / q3 (descriptive, my own reader, `NOT RE-READ`):** 120 `langston_outbound` rows in the window: 39 PROCEED, 19 send-back, 62 other (non-verdict or operational). The 58 verdicts carry 84 numbered items between them.
-- **Decision at the day-7 read:** no q5 or q6 stop fired and no q1 fail was measured, so the one-worker flag stays **off** (two workers). The overall criterion (§7) is **not met**, because W is NOT-RUN and q1 NOT RUN — the batch stays open. Proposed to Langston: W stays open to the first qualifying day after the 2026-12-01 return (2026-12-01 held 55 arrivals; no qualifying day yet), read with the day-21 reader `12875bf3` or a fresh reader if that day falls after it. His ruling is recorded here when given.
+- **Decision at the day-7 read:** no q5 or q6 stop fired and no q1 fail was measured, so the one-worker flag stays **off** (two workers). The overall criterion (§7) is **not met**, because W is NOT-RUN — the batch stays open. *(Corrected 2026-12-02, §6f: this line first read "because W is NOT-RUN and q1 NOT RUN". q1 NOT RUN satisfies the criterion's "q1 not failed" leg; W alone blocks the close.)* Proposed to Langston: W stays open to the first qualifying day after the 2026-12-01 return (2026-12-01 held 55 arrivals; no qualifying day yet), read with the day-21 reader `12875bf3` or a fresh reader if that day falls after it. His ruling is recorded here when given.
+
+## 6f. Langston's W ruling and the catch-up q5/q6 read — 2026-12-02
+
+**Ruling** (Langston, `1577504106703224967`, 2026-12-02): W stays open; the proposal is approved with two conditions — a new reader, and q5/q6 read on every day, not only on the qualifying one. His re-derivations are his, cited by that id: the task-log hash matching §6e, the arrivals, and the baseline figures below.
+- **Why W stays open is not a concession.** W was registered event-keyed — "the first qualifying day after switch-on" — and never had a deadline. The 7-day window was only where the read was scheduled. W has not been relaxed: the 80-arrival bar and the 20-minute mark are unchanged.
+- **Coverage, not a result** (`#661` leg 2). About 1.1 working days of the after-window were measured. From 11-23 to 11-30, `cc_outbound` ran at 86 to 366 rows a day while every Langston kind was 0. His bridge unit last started 2026-12-01 08:47:05Z, `NRestarts=0`.
+- **80 is reachable.** In the baseline, 8 of the 14 active days from 11-04 to 11-22 qualified (82, 90, 102, 107, 108, 159, 188, 201). On 12-01 there were 55 arrivals in a 15.2-hour part-day: 3.62 an hour against the baseline's 3.33, about 87 as a full-day equivalent.
+
+**Catch-up q5/q6 read**, run 2026-12-02 ~02:03Z over `[2026-11-28T00:13:33Z, 2026-12-02T00:00:00Z)` with the §6e reader. The task log held 1,007 lines, sha256 `fedd377b8a63…`. Positive control: the same run reproduces the §6d/§6e day-3 rows exactly (26 / 62 invokes, 12 / 34 overlapped, 329.315 s / 413.283 s, one 11-22 timeout).
+
+| UTC day | invokes | q5 failure outcomes | overlapped | mean overlapped | q5 stop? | q6 degraded | q6 stop? | arrivals | qualifying? |
+|---|---:|---:|---:|---:|---|---:|---|---:|---|
+| 2026-11-28 → 11-30 | 0 | 0 | 0 | N/A | **NO** | 0 | **NO** | 0 each day | no |
+| 2026-12-01 | 64 | 3 timeouts (`1577334253643898911`, `1577396284208193717`, `1577457608816857149`) = 4.688 % | 18 | 370.694 s | **NO** | 0 | **NO** | 55 | no |
+
+- **q5:** no stop. The 3 timeouts on 12-01 are close to the line. The stop needs more than 3 failures **and** more than 5 % of the day's invokes; 3 failures at 4.688 % meets neither. 18 overlapped invokes is under the 20 the duration leg needs.
+- **q6:** no stop. 0 `post_failed`, 0 replies under 40 characters (the shortest was 1,529), 0 self-advance invokes.
+- Zero `dropped_not_ready` rows. Workers split 34 / 30. The one-worker flag is still unset: `/etc/langston/bridge-one-worker` is absent, read at the same time.
+- 2026-12-02 had 19 arrivals by ~02:03Z.
+
+**New reader:** alert **`e0ed4406-6b5d-4fb8-91cb-10ab95e6c8d7`**, owner CC-INFRA, due 2026-12-03T00:13:33Z, dedupe key `b-langston-two-workers-daily-read-2026-12-03`. It grades (a) W on the first UTC day after 2026-11-21T00:13:33Z with ≥ 80 `langston_inbound` text arrivals, and (b) q5/q6 on every UTC day from 2026-11-28T00:13:33Z up to that day.
+- On a q5/q6 stop: `langston-bridge-flag one-worker on --by cc-infra`, then Kyle through PM.
+- "Daily" is done by hand: each read resolves the row with evidence and mints the next day's. The alert's recurrence field is reserved in the schema and unused (`server/services/system-alerts.ts:377-378`).
+- Never acked. Fallback is pre-registration A-2. `12875bf3` (day-21, q4) is untouched.
+
+**The Coltrane hold on q1 — owner CC-INFRA.** No outside gate holds it. I release it by:
+1. enumerating the after sample by the §5 rule: the first 8 overlapped Step-2/Step-4 gate verdicts after 2026-11-21T00:13:33Z;
+2. committing that sample;
+3. dispatching Coltrane with the dispatch text and the ref, never the verdict.
+
+If the batch closes with q1 unrun, the close answers the wait question (W), not the quality question (KD-44), and the report will say so.
+
+**Withdrawn finding:** no work. The alert-rail silence over 11-23 → 11-30 is the same stopped Langston service as the coverage gap above, not a separate fault.
 
 ## 7. The pre-registered close criterion (quoted from `B_LANGSTON_TWO_WORKERS_PRE_REGISTRATION.md` §4, unchanged)
 
