@@ -8576,16 +8576,17 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
   apiRouter.get('/diagnostics/tec/costs', authenticateToken, async (req: AuthenticatedRequest, res) => {
     try {
       const startTime = performance.now();
-      const { getCostMetrics, getAllCachedSymbols, getCacheTTLRemaining, getOrSetCostMetrics } = await import('./core/cache/cost-cache.js');
+      const { getCostMetrics, getAllCachedEntries, getCacheTTLRemaining, getOrSetCostMetrics } = await import('./core/cache/cost-cache.js');
       // P19-B7.2a (#330): fee from the B-4.5 merge site — the cache serves
-      // measured microstructure only (the symbol cache is crypto-lane-only).
+      // measured microstructure only (the cache holds crypto_spot only and
+      // refuses any other class, B-SYMBOL-CLASS-IDENTITY P10).
       const { computeTotalRoundTripCost, getFrictionForAssetClass } = await import('./core/math/cost-model.js');
       const takerFee = getFrictionForAssetClass('crypto_spot').feeRateTaker;
 
-      const symbols = getAllCachedSymbols();
-      const diagnostics = symbols.map(symbol => {
-        const metrics = getCostMetrics(symbol);
-        const ttl = getCacheTTLRemaining(symbol);
+      const entries = getAllCachedEntries();
+      const diagnostics = entries.map(({ assetClass, symbol }) => {
+        const metrics = getCostMetrics(assetClass, symbol);
+        const ttl = getCacheTTLRemaining(assetClass, symbol);
 
         if (metrics) {
           return {
@@ -8599,7 +8600,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
           };
         }
 
-        const defaults = getOrSetCostMetrics(symbol);
+        const defaults = getOrSetCostMetrics('crypto_spot', symbol);
         return {
           symbol,
           takerFee,
@@ -8607,7 +8608,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
           spread: defaults.spread,
           totalCost: computeTotalRoundTripCost(takerFee, defaults.slippage, defaults.spread),
           source: 'default',
-          ttlRemaining: getCacheTTLRemaining(symbol),
+          ttlRemaining: getCacheTTLRemaining('crypto_spot', symbol),
         };
       });
       
@@ -8635,8 +8636,9 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
       const { getOrSetCostMetrics, getCacheTTLRemaining } = await import('./core/cache/cost-cache.js');
       const { computeTotalRoundTripCost, getFrictionForAssetClass } = await import('./core/math/cost-model.js');
 
-      const metrics = getOrSetCostMetrics(symbol);
-      const ttl = getCacheTTLRemaining(symbol);
+      // The cache is the crypto lane: this endpoint answers for the crypto pair.
+      const metrics = getOrSetCostMetrics('crypto_spot', symbol);
+      const ttl = getCacheTTLRemaining('crypto_spot', symbol);
       const takerFee = getFrictionForAssetClass('crypto_spot').feeRateTaker; // P19-B7.2a: merge-site fee
       const totalCost = computeTotalRoundTripCost(takerFee, metrics.slippage, metrics.spread);
 

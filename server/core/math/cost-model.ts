@@ -40,7 +40,6 @@ import { getCachedNumberRequired } from '../../services/module-constants-service
 
 import {
   getOrSetCostMetrics,
-  setCostMetrics,
   clearCostCache,
   getCacheStats,
   type CostMetrics,
@@ -149,17 +148,12 @@ export interface CostComponents {
    * 'static_fallback' = the per-class module default (store warming, symbol
    * absent, or measurement stale). Rides every JSON-persisted payload so the
    * Phase-25 study can sub-partition mixed-source admit windows. Crypto
-   * leaves it unset v1: the symbol cost-cache conflates scanner writes with
-   * getOrSet default seeding, so a truthful per-entry stamp needs the B81
-   * cache asset-class dimension first.
+   * leaves it unset v1: the cost cache conflates scanner writes with
+   * getOrSet default seeding. The cache is keyed per instrument since
+   * B-SYMBOL-CLASS-IDENTITY P10; what a truthful crypto stamp still needs is
+   * a measured-vs-seeded mark on each entry.
    */
   spreadSource?: 'measured' | 'static_fallback';
-}
-
-export interface CachedCostMetrics extends CostComponents {
-  symbol: string;
-  timestamp: number;
-  totalRoundTripCost: number;
 }
 
 export function computeTotalRoundTripCost(fee: number, slippage: number, spread: number): number {
@@ -221,13 +215,11 @@ export function getCachedCostMetrics(symbol: string, assetClass: AssetClass): Co
   // B79.0n.MCE: `assetClass` is REQUIRED — the prior crypto_spot silent default
   // is removed. Every caller passes an explicit asset class.
   //
-  // B79: cost-cache currently keyed by symbol only (no asset_class dimension).
-  // Existing seed values for that cache are crypto_spot defaults from
-  // exchange-defaults.ts, so this stays exact for crypto_spot back-compat.
-  // For xstock_spot (or any future asset class), we synthesize the default
-  // via the per-asset-class friction module if no cache entry exists yet.
-  // When cost-cache gains an asset_class dimension (B81 filter-as-first-class),
-  // this dispatch collapses back into a single cache lookup.
+  // B-SYMBOL-CLASS-IDENTITY P10: the cost cache is keyed per instrument
+  // (class + symbol) and holds crypto_spot only — its writers are the crypto
+  // scanners, and a write for any other class is refused. So the dispatch
+  // stays: crypto_spot reads the cache; xstock_spot reads the scanner-fed
+  // friction-sample store; any other class gets its module defaults.
   if (assetClass === 'crypto_spot') {
     // P19-B7.2a (#330): the cache serves the MEASURED spread (written by the two live
     // scanner callers of setCostMetrics) and the CANONICAL slippage constant (the
@@ -237,7 +229,7 @@ export function getCachedCostMetrics(symbol: string, assetClass: AssetClass): Co
     // no longer affect the fee, a fee_model change is visible on the next read
     // (no cache TTL on the fee), and the governed fee never meets the
     // MAX_COST_BOUND clamp (measurements-only) by construction.
-    const measured = getOrSetCostMetrics(symbol);
+    const measured = getOrSetCostMetrics('crypto_spot', symbol);
     return {
       fee: getFrictionForAssetClass('crypto_spot').feeRateTaker,
       slippage: measured.slippage,
@@ -268,12 +260,6 @@ export function getCachedCostMetrics(symbol: string, assetClass: AssetClass): Co
 // the cache directly; fees never flow through the cache (cost-cache seeds are
 // DB-resolved as of this batch).
 
-export function getCostMetricsCache(): Map<string, CachedCostMetrics> {
-  const stats = getCacheStats();
-  const result = new Map<string, CachedCostMetrics>();
-  return result;
-}
-
 /**
  * P19-B7.2a (#330): the fee-bearing cache-stats shape the production stat
  * readers consume (TEC-costs diagnostics, cost-telemetry persistence, the
@@ -283,8 +269,9 @@ export function getCostMetricsCache(): Map<string, CachedCostMetrics> {
  * (the symbol cache is structurally crypto-lane-only; cost-cache.ts header).
  * Consequence: the drift monitor's fee-delta now fires ONLY on a real
  * fee_model change, never a clamp/TTL artifact.
- * ⚠️ B81 coupling: this single-class assumption holds only while the cache is
- * single-lane — the B81 asset-class re-key must revisit it (RUNNING_ISSUES #330→B81 pointer).
+ * Single-class by construction since B-SYMBOL-CLASS-IDENTITY P10: the cache
+ * refuses any write that is not crypto_spot (cost-cache.ts setCostMetrics), so
+ * every entry these stats cover is crypto_spot.
  */
 export function getCostCacheStatsWithFee(): {
   symbolCount: number;

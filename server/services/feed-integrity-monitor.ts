@@ -6,12 +6,11 @@ import {
   gradePerClassFeedLiveness,
   computeRollingWindowReadiness,
   proportionFresh,
-  type SymbolFreshness,
+  type ClassedSymbolFreshness,
   type PerClassThresholds,
   type FeedAliveGrade,
   type RollingWsReadiness,
 } from './market-data/feed-health-aggregate.js';
-import { resolveAssetClass } from '../../shared/asset-classes.js';
 import { isXstockMarketOpenUTC, isInXstockWeekendClose } from '../asset_classes/xstock_spot/market-hours.js';
 import { getEquityTickerUpdateAges, isEquityTickingCountWarm } from './passive-archive/equity-spot-archiver.js';
 import { getCryptoRecorderSymbolAges, getCryptoRecorderShardIds, isCryptoRecorderWarm } from './passive-archive/crypto-spot-archiver.js';
@@ -319,8 +318,10 @@ class FeedIntegrityMonitorService {
     // xStock symbols since the xStock feed moved to its own recorder. Recorder entries carry their class ASSERTED: re-resolving
     // a plain `AAPL/USD` would send the 33 collision tickers to crypto.
     const xstockWarm = isEquityTickingCountWarm(now);
-    const health: SymbolFreshness[] = [
-      ...krakenWebSocketAdapter.getI8EWsHealth().map((h) => ({ symbol: h.symbol, ageMs: h.ageMs })),
+    const health: ClassedSymbolFreshness[] = [
+      // B-SYMBOL-CLASS-IDENTITY P10: the Kraken spot WS adapter carries crypto pairs only, so its rows are stamped
+      // crypto_spot at the source; the grader no longer re-derives a class from the ticker.
+      ...krakenWebSocketAdapter.getI8EWsHealth().map((h) => ({ symbol: h.symbol, ageMs: h.ageMs, assetClass: 'crypto_spot' })),
       ...(xstockWarm ? getEquityTickerUpdateAges(now).map((h) => ({ symbol: h.symbol, ageMs: h.ageMs, assetClass: 'xstock_spot' })) : []),
     ];
 
@@ -352,7 +353,6 @@ class FeedIntegrityMonitorService {
     }
 
     const result = gradePerClassFeedLiveness(health, {
-      classify: (sym) => resolveAssetClass(sym, 'kraken'),
       thresholds,
       xstockClassKey: 'xstock_spot',
       isXstockSymbolOpen: (sym) => isXstockMarketOpenUTC(sym, new Date(now)),

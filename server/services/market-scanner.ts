@@ -794,7 +794,7 @@ export async function collectAdaptiveBatch(
     
     // Directive 11.4H.4 Task 1: Populate cost cache for ALL evaluated pairs (not just survivors)
     // This eliminates the "50 Moderate Liquidity" artifact caused by cache-miss defaults
-    setCostMetrics(pair.symbol, { spread: bidAskSpread / 100 }); // Convert percentage to decimal
+    setCostMetrics('crypto_spot', pair.symbol, { spread: bidAskSpread / 100 }); // Convert percentage to decimal
     
     let rejected = false;
     

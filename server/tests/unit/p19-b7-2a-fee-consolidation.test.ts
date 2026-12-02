@@ -55,8 +55,8 @@ describe('P19-B7.2a — one road to the fee fact', () => {
     // A legacy-shaped write attempting to smuggle a fee is a compile error now;
     // simulate the runtime equivalent (an any-cast poisoned object) and prove
     // the read path never consults it.
-    setCostMetrics('BTC/USD', { slippage: 0.0005, spread: 0.001, ...( { fee: 0.99 } as any) });
-    const cached = getCostMetrics('BTC/USD');
+    setCostMetrics('crypto_spot', 'BTC/USD', { slippage: 0.0005, spread: 0.001, ...( { fee: 0.99 } as any) });
+    const cached = getCostMetrics('crypto_spot', 'BTC/USD');
     expect(cached && 'fee' in cached).toBe(false); // the poisoned field is not stored
 
     const composed = getCachedCostMetrics('BTC/USD', 'crypto_spot');
@@ -69,7 +69,7 @@ describe('P19-B7.2a — one road to the fee fact', () => {
     const { getCachedCostMetrics } = await import('../../core/math/cost-model.js');
     const { getOrSetCostMetrics } = await import('../../core/cache/cost-cache.js');
 
-    getOrSetCostMetrics('ETH/USD'); // seed a FRESH cache entry (5-min TTL)
+    getOrSetCostMetrics('crypto_spot', 'ETH/USD'); // seed a FRESH cache entry (5-min TTL)
     expect(getCachedCostMetrics('ETH/USD', 'crypto_spot').fee).toBe(TIER1_TAKER);
 
     seedFees(0.005, TIER1_TAKER); // the DB-governed fee changes (e.g. a tier move)
@@ -104,8 +104,8 @@ describe('P19-B7.2a — one road to the fee fact', () => {
     const { getCachedCostMetrics } = await import('../../core/math/cost-model.js');
     const { MAX_COST_BOUND } = await import('../../config/exchange-defaults.js');
 
-    setCostMetrics('SOL/USD', { slippage: 0.5, spread: 0.5 });
-    const cached = getCostMetrics('SOL/USD')!;
+    setCostMetrics('crypto_spot', 'SOL/USD', { slippage: 0.5, spread: 0.5 });
+    const cached = getCostMetrics('crypto_spot', 'SOL/USD')!;
     expect(cached.slippage).toBe(MAX_COST_BOUND);
     expect(cached.spread).toBe(MAX_COST_BOUND);
 
@@ -119,7 +119,7 @@ describe('P19-B7.2a — one road to the fee fact', () => {
     const { setCostMetrics } = await import('../../core/cache/cost-cache.js');
     const { getCostCacheStatsWithFee } = await import('../../core/math/cost-model.js');
 
-    setCostMetrics('ADA/USD', { slippage: 0.001, spread: 0.002 });
+    setCostMetrics('crypto_spot', 'ADA/USD', { slippage: 0.001, spread: 0.002 });
     const stats = getCostCacheStatsWithFee();
     expect(stats.avgFee).toBe(TIER1_TAKER);
     expect(stats.symbolCount).toBe(1);

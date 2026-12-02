@@ -38,9 +38,16 @@ export interface SymbolFreshness {
   /** ms since this symbol's last tick; null = it has never ticked (no data yet). */
   ageMs: number | null;
   /** B-FEED-HEALTH-GRADE-ARM F-2 (row 3a): the class, ASSERTED by the source that produced the entry (the xStock recorder
-   *  feeds `xstock_spot`). When present it is used as-is and the symbol is never re-resolved — a plain `AAPL/USD` name
-   *  cannot tell an xStock from a crypto ticker (33 collide). Absent ⇒ the grader's `classify` decides. */
+   *  feeds `xstock_spot`, the Kraken spot WS adapter `crypto_spot`). It is used as-is and the symbol is never re-resolved —
+   *  a plain `AAPL/USD` name cannot tell an xStock from a crypto ticker (33 collide). Optional here because the class-
+   *  agnostic aggregates (freshestSymbolAgeMs, proportionFresh, gradeFeedAliveness) do not partition by class. */
   assetClass?: string;
+}
+
+/** B-SYMBOL-CLASS-IDENTITY P10: the per-class grader's input — the class is REQUIRED. The ticker-based `classify`
+ *  fallback is removed, so no entry can be graded under a class derived from its name. */
+export interface ClassedSymbolFreshness extends SymbolFreshness {
+  assetClass: string;
 }
 
 /**
@@ -187,8 +194,6 @@ export interface ClassLivenessResult {
   grade: FeedAliveGrade;
 }
 export interface PerClassLivenessOpts {
-  /** symbol → asset-class key (e.g. resolveAssetClass(sym,'kraken')). */
-  classify: (symbol: string) => string;
   /** per-asset-class warning/critical freshest-age thresholds (from DB §11). */
   thresholds: Record<string, PerClassThresholds>;
   /** the asset-class key treated as xStock (market-hours gated). */
@@ -204,12 +209,12 @@ export interface PerClassLivenessOpts {
   xstockSourceWarm?: boolean;
 }
 export function gradePerClassFeedLiveness(
-  health: SymbolFreshness[],
+  health: ClassedSymbolFreshness[],
   opts: PerClassLivenessOpts,
 ): { classes: ClassLivenessResult[]; overall: FeedAliveGrade } {
-  const byClass = new Map<string, SymbolFreshness[]>();
+  const byClass = new Map<string, ClassedSymbolFreshness[]>();
   for (const h of health) {
-    const cls = h.assetClass ?? opts.classify(h.symbol);
+    const cls = h.assetClass;
     const arr = byClass.get(cls);
     if (arr) arr.push(h); else byClass.set(cls, [h]);
   }

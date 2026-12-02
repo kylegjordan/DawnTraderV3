@@ -1,0 +1,14 @@
+// ARCHIVED 2026-12-02 — B-SYMBOL-CLASS-IDENTITY (#1024) Step 3 P10, CC-A. Non-compilable copy; git history is authoritative.
+// Source: server/core/math/cost-model.ts at origin/migration/aws-supabase b916a1289
+
+export interface CachedCostMetrics extends CostComponents {
+  symbol: string;
+  timestamp: number;
+  totalRoundTripCost: number;
+}
+
+export function getCostMetricsCache(): Map<string, CachedCostMetrics> {
+  const stats = getCacheStats();
+  const result = new Map<string, CachedCostMetrics>();
+  return result;
+}

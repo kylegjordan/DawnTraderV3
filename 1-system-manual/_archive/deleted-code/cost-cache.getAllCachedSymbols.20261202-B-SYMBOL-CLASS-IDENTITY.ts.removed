@@ -1,0 +1,7 @@
+// ARCHIVED 2026-12-02 — B-SYMBOL-CLASS-IDENTITY (#1024) Step 3 P10, CC-A. Replaced by getAllCachedEntries(). Non-compilable copy; git history is authoritative.
+// Source: server/core/cache/cost-cache.ts at origin/migration/aws-supabase b916a1289
+
+export function getAllCachedSymbols(): string[] {
+  pruneExpiredEntries();
+  return Array.from(cache.keys());
+}

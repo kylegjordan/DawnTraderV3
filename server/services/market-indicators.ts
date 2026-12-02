@@ -30,12 +30,12 @@ import { computeMarketFriction, describeFriction, type FrictionStatus } from '..
 import { getMarketContextEngine } from './market-context-engine.js';
 import type { GlobalDirectionalBias } from '../types/directional-bias.types.js';
 // B-4.7 (#162): per-asset-class indicator bundles.
-import { resolveAssetClass, safeResolveAssetClass, type AssetClass } from '../../shared/asset-classes.js';
+import { type AssetClass } from '../../shared/asset-classes.js';
 import { xstockDirectionalBiasStore } from '../core/metrics/directional-bias-store.js';
 // B63 Item 16: static import of the persistent-store singleton so we can read snapshot
 // staleness flags without awaiting a dynamic import inside a sync function.
 import { directionalBiasStore } from '../core/metrics/directional-bias-store.js';
-import { getCostMetrics as getCacheMetrics, getCacheSize, getAllCachedSymbols } from '../core/cache/cost-cache.js';
+import { getCostMetrics as getCacheMetrics, getCacheSize, getAllCachedEntries } from '../core/cache/cost-cache.js';
 // B-5 AMR (Obj-13/F7): xstock friction reads the scanner-fed measured-sample
 // store - the cost cache is structurally crypto-lane only (cost-cache.ts:32).
 import { getXstockFrictionSample } from '../asset_classes/xstock_spot/friction-sample-store.js';
@@ -262,13 +262,13 @@ export function computeGlobalFrictionWithDetails(assetClass: AssetClass, auditOu
     if (assetClass === 'xstock_spot') {
       return computeXstockFrictionFromStore(auditOut);
     }
-    // Step-7 iteration (staging finding): the UNIVERSE contains pairs the
-    // B69 resolver has no pattern for (e.g. single-letter wsnames like
-    // A/EUR) — the THROWING variant killed the whole read on the first one.
-    // safeResolveAssetClass logs-and-nulls per Langston cc-inbox #890 B.2;
-    // unresolvable pairs are simply not class members.
-    const symbolsToSample = getAllCachedSymbols()
-      .filter(symbol => safeResolveAssetClass(symbol, 'kraken') === assetClass)
+    // B-SYMBOL-CLASS-IDENTITY P10: membership is the class each entry was
+    // WRITTEN with (the cache stamps it), not a class re-derived from the
+    // ticker — so a pair the resolver cannot classify still counts when its
+    // writer said crypto_spot, and a same-ticker instrument of another class
+    // can never be sampled here.
+    const symbolsToSample = getAllCachedEntries()
+      .filter(e => e.assetClass === assetClass)
       .slice(0, 500);
 
     // P19-B7.2a (#330): the fee is composed from the B-4.5 merge site at read
@@ -284,8 +284,9 @@ export function computeGlobalFrictionWithDetails(assetClass: AssetClass, auditOu
     // Directive 11.4H.3 Task 1: Collect raw data for audit logging
     const auditData: { symbol: string; spread: number; mid: number; friction: number }[] = [];
 
-    for (const symbol of symbolsToSample) {
-      const metrics = getCacheMetrics(symbol);
+    for (const entry of symbolsToSample) {
+      const symbol = entry.symbol;
+      const metrics = getCacheMetrics(entry.assetClass, symbol);
       // Step-7 iteration: the cache has no LOWER clamp and some writers store
       // sentinel/negative spreads (observed avgSpread=-0.11% across 673
       // entries) — a negative spread is not a measurement; skip it rather

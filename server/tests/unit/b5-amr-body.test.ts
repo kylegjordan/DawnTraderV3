@@ -497,21 +497,21 @@ describe('B-5.1 (#224) — friction warm-up IDLE + no_posture gate (pre-audit No
 // ════════════════════════════════════════════════════════════════════════════
 describe('B-5.1 (#223) — cost-cache crossed-quote spread guard (pre-audit Note-2 matrix)', () => {
   it('(a) negative spread on EXISTING entry: prior good spread retained, siblings update', () => {
-    setCostMetrics('B51TEST/USD', { spread: 0.002 });
-    const out = setCostMetrics('B51TEST/USD', { spread: -0.001, slippage: 0.0009 });
+    setCostMetrics('crypto_spot', 'B51TEST/USD', { spread: 0.002 });
+    const out = setCostMetrics('crypto_spot', 'B51TEST/USD', { spread: -0.001, slippage: 0.0009 });
     expect(out?.spread).toBe(0.002);
     expect(out?.slippage).toBe(0.0009);
   });
   it('(b) first-write negative: write REJECTED, no entry fabricated', () => {
-    const out = setCostMetrics('B51FRESH/USD', { spread: -0.0011 });
+    const out = setCostMetrics('crypto_spot', 'B51FRESH/USD', { spread: -0.0011 });
     expect(out).toBeNull();
-    expect(getCostMetrics('B51FRESH/USD')).toBeNull();
+    expect(getCostMetrics('crypto_spot', 'B51FRESH/USD')).toBeNull();
   });
   it('(c) zero spread (locked book) accepted', () => {
-    expect(setCostMetrics('B51ZERO/USD', { spread: 0 })?.spread).toBe(0);
+    expect(setCostMetrics('crypto_spot', 'B51ZERO/USD', { spread: 0 })?.spread).toBe(0);
   });
   it('(d) positive path unchanged (upper clamp applies)', () => {
-    const out = setCostMetrics('B51POS/USD', { spread: 0.5 });
+    const out = setCostMetrics('crypto_spot', 'B51POS/USD', { spread: 0.5 });
     expect(out).not.toBeNull();
     expect(out!.spread).toBeLessThanOrEqual(0.02);
   });
