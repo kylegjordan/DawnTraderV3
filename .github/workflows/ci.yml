@@ -216,6 +216,7 @@ jobs:
           python3 comms-infra/staging/tests/dt_sql_login_tests.py
           python3 comms-infra/staging/tests/dt_sql_role_setup_tests.py
           python3 comms-infra/staging/tests/dt_sql_mutations.py
+          python3 comms-infra/staging/tests/pfc_obj5_operator_tests.py
           python3 token-watch/tests/test_p11_cold_census.py
           python3 token-watch/tests/test_p8_census.py
           python3 token-watch/tests/test_p7_obs_fold.py

@@ -1,0 +1,16 @@
+[Unit]
+Description=Expire Price Feed Coverage OBJ-5 observation evidence
+OnFailure=dt-unit-failure@dt-pfc-obj5-expire.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/local/sbin/dt-pfc-obj5 expire
+TimeoutStartSec=30s
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/dt-pfc-obj5
