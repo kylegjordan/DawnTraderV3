@@ -142,3 +142,13 @@ REVIEWER: guard_claim_review · claim-only · Independently found the evidence v
 **Review ask:** Does the pinned commit carry O-2's register provenance through to the exact clear evidence while preserving the fail-closed behavior for missing or unusable input?
 
 **Natural return:** Preserve both alert rows. After exact code review, all four CI jobs, approved installation and a matching installed digest, grade the Dec 1 05:23:04 UTC natural run only if OLD's Nov 30 12:00 and 18:00 dispositions make the Universe Refresh key eligible. Read the consumed commit and register blob, parser verdict, exact ledger resolution and machine actor. Preserve O-1 pass and the separate natural O-3 refusal requirement.
+
+### Natural return, graded 2026-12-02 (Infra Claude)
+The Dec 1 05:23:04 UTC run ran BEFORE the R2 install, so it is graded as the control, not the return: red, `clear deploy-window-stale:B-UNIVERSE-REFRESH-ACTS (exit 1)`, unit exit 1, 29-byte classes file `WINDOWS deploy-windows-alert`, quoted verbatim in the progress report §3c. The Universe Refresh key was eligible on Dec 1 and Dec 2: OLD's amends (register rows 65/66 at 11-30T12:07:04Z, rows 71/72 at 12-01T12:00:30Z) kept the window open through both runs.
+The return is the Dec 2 05:22:42 UTC run, the first after R2 was installed (01:55:12Z):
+- **Consumed commit:** `e8d4d2c60e602477046fa954dcd05535624ec16c`, quoted in the resolve evidence. Register blob there `5f3d5a730a69adb3fe3e39f57aaffe413e7448a6`.
+- **Parser verdict:** `deploy-window-stale:B-UNIVERSE-REFRESH-ACTS is no longer stale - resolved`; `0 stale window(s) and 0 notice-only deploy line(s)`; run verdict PASS, unit exit 0, classes file one newline.
+- **Ledger resolution:** `42ebbb6c-628c-4f03-8fc1-54007ff0c4a5` resolved 05:22:44.284Z, evidence `no longer stale in 1-system-manual/DEPLOY_WINDOWS.jsonl at e8d4d2c60e602477046fa954dcd05535624ec16c (dt-install-drift deploy_windows)`.
+- **Machine actor:** `dt-install-drift`.
+- **Installed digest:** `/usr/local/sbin/dt-install-drift` sha256 `b195d2eef9163314f099178253da180384d5db887e615a10565181776de53842`, equal to the blob at `09d9a9048`.
+Langston re-derived the unit, file and alert conditions himself (`1577557335885348905`). O-2's record is therefore FAIL on 11-30 (and 12-01), PASS on 12-02 after this correction. O-1's PASS stands (progress report §3a). O-3, the natural refusal, has not occurred and stays open.
