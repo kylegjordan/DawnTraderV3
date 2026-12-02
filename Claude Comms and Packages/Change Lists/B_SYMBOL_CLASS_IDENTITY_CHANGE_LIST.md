@@ -352,3 +352,9 @@ He ruled the call-site shape correct (the placer is side-effect-free, so a refus
 
 ### Results for this push
 The four test files above pass; `node scripts/check-tsc-baseline.mjs` 314/314. CI is the instrument for the integration files this laptop cannot reach.
+
+## G3 — split in two (2026-12-02), each one gate per dispatch
+
+**G3a** = P6a `b6c93ab44` (live-pricing-adapter) + P6b `d3935c422` (price-cache + RTB refresh), dispatched at `c754efa3b` (Discord `1577646793708142663`; staged context `/home/langston/inbox/B-SYMBOL-CLASS-IDENTITY/G3a.md`). **G3b** = P7 `2811e64ef` + the MCE pair-scan fix `4562dc764` + P8 `c5140ed6a`, its own dispatch after G3a rules.
+
+G3a's lead judgement call: `assetSymbolKey` can now refuse, and at `rtb-refresh-service.ts:451` / `:474` that throw lands inside `refreshBucket`'s catch-less `try` (`:256`), so one bad stored member stops the whole bucket's re-price, logged only at `:241`; `price-cache.ts` `getBatch` (`:676`) builds its key outside its own `try`. Proposed: a per-member guard (refusal -> not read, recorded `unknown`, reason logged; in `getBatch` -> `ineligible`). Reachability snapshot (staging `rtb_signals`, 120 rows): 0 empty, 0 containing `|`; the unusable-normalised-form arm is unmeasured. Outcome recorded here when Langston rules.
