@@ -190,15 +190,16 @@ The registered window is exactly `[2026-11-21T00:13:33Z, 2026-11-28T00:13:33Z)`.
 | 2026-11-28 → 11-30 | 0 | 0 | 0 | N/A | **NO** | 0 | **NO** | 0 each day | no |
 | 2026-12-01 | 64 | 3 timeouts (`1577334253643898911`, `1577396284208193717`, `1577457608816857149`) = 4.688 % | 18 | 370.694 s | **NO** | 0 | **NO** | 55 | no |
 
-- **q5:** no stop. The 3 timeouts on 12-01 are close to the line. The stop needs more than 3 failures **and** more than 5 % of the day's invokes; 3 failures at 4.688 % meets neither. 18 overlapped invokes is under the 20 the duration leg needs.
+- **q5:** no stop. The 3 timeouts on 12-01 are close to the line. The stop needs both legs, and neither holds. Count leg: 3 timeouts, which is not more than 3. Rate leg: 3 / 64 = 4.688 %, which is not more than 5 %. 18 overlapped invokes is under the 20 the duration leg needs.
 - **q6:** no stop. 0 `post_failed`, 0 replies under 40 characters (the shortest was 1,529), 0 self-advance invokes.
 - Zero `dropped_not_ready` rows. Workers split 34 / 30. The one-worker flag is still unset: `/etc/langston/bridge-one-worker` is absent, read at the same time.
 - 2026-12-02 had 19 arrivals by ~02:03Z.
 
-**New reader:** alert **`e0ed4406-6b5d-4fb8-91cb-10ab95e6c8d7`**, owner CC-INFRA, due 2026-12-03T00:13:33Z, dedupe key `b-langston-two-workers-daily-read-2026-12-03`. It grades (a) W on the first UTC day after 2026-11-21T00:13:33Z with ≥ 80 `langston_inbound` text arrivals, and (b) q5/q6 on every UTC day from 2026-11-28T00:13:33Z up to that day.
+**New reader:** alert **`01206ed8-01f2-45e3-a5e2-ab788a5d5989`**, owner CC-INFRA. It was first minted as `e0ed4406-6b5d-4fb8-91cb-10ab95e6c8d7`, then resolved and re-minted at 02:10Z with the body corrected per Langston `1577507133803597888`, due 2026-12-03T00:13:33Z, dedupe key `b-langston-two-workers-daily-read-2026-12-03`. It grades (a) W on the first UTC day after 2026-11-21T00:13:33Z with ≥ 80 `langston_inbound` text arrivals, and (b) q5/q6 on every UTC day from 2026-11-28T00:13:33Z up to that day.
 - On a q5/q6 stop: `langston-bridge-flag one-worker on --by cc-infra`, then Kyle through PM.
 - "Daily" is done by hand: each read resolves the row with evidence and mints the next day's. The alert's recurrence field is reserved in the schema and unused (`server/services/system-alerts.ts:377-378`).
-- Never acked. Fallback is pre-registration A-2. `12875bf3` (day-21, q4) is untouched.
+- **The chain is not the guarantee** (Langston `1577507133803597888`). A manual chain has already failed here once: two of `#1074`'s weekly reads never happened. A missing day's row means the chain broke, not that the day was quiet. The guarantee is the A-2 fallback, carried by `12875bf3`, an alert that already exists. It fires on 2026-12-12T00:13:33Z whether or not any daily row was minted. The reader body says this.
+- Never acked. `12875bf3` (day-21, q4) is otherwise untouched.
 
 **The Coltrane hold on q1 — owner CC-INFRA.** No outside gate holds it. I release it by:
 1. enumerating the after sample by the §5 rule: the first 8 overlapped Step-2/Step-4 gate verdicts after 2026-11-21T00:13:33Z;
