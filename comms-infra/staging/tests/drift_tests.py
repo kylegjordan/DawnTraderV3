@@ -694,7 +694,7 @@ _journal("REFUSED exit=5 register_sha=x reason=a" + NL + "REFUSED exit=5 registe
 o = _win(_H + NL + _OPEN + NL)
 _argv = json.load(open(_JARGV))
 check("O-3: three refusal lines in the journal -> one OK line counting them by exit code, OFF the verdict",
-      "OK       deploy_windows: 3 dt-deploy refusal(s) in the journal since -24h (tag dt-deploy, _UID=1000): "
+      "OK       deploy_windows: 3 dt-deploy window-guard refusal(s) in the journal since -24h (tag dt-deploy, _UID=1000): "
       "exit 4 x1, exit 5 x2" in o and DM.PROBLEMS == [], str(DM.PROBLEMS) + o)
 check("O-3: the read is pinned to tag dt-deploy, the deploy account's uid and the census window",
       "SYSLOG_IDENTIFIER=dt-deploy" in _argv and "_UID=1000" in _argv and "--since" in _argv
@@ -702,12 +702,12 @@ check("O-3: the read is pinned to tag dt-deploy, the deploy account's uid and th
 _journal()
 o = _win(_H + NL + _OPEN + NL)
 check("O-3: an empty journal reads as zero refusals, OFF the verdict (control)",
-      "0 dt-deploy refusal(s)" in o and "_UID=1000): none" in o and DM.PROBLEMS == [], o)
+      "0 dt-deploy window-guard refusal(s)" in o and "_UID=1000): none" in o and DM.PROBLEMS == [], o)
 _journal(rc=1, err="Failed to open journal")
 o = _win(_H + NL + _OPEN + NL)
 check("O-3: a journal read that FAILS is ON the verdict, subject deploy-windows-refusals - never a silent zero",
       ("WINDOWS", "deploy-windows-refusals") in DM.CLASSES and "journalctl exit 1: Failed to open journal" in o
-      and "dt-deploy refusal(s) in the journal" not in o, str(DM.CLASSES) + o)
+      and "dt-deploy window-guard refusal(s) in the journal" not in o, str(DM.CLASSES) + o)
 _journal()
 os.rename(_wr + "/usr/bin/journalctl", _wr + "/usr/bin/journalctl.off")
 o = _win(_H + NL + _OPEN + NL)
@@ -722,7 +722,7 @@ DM.pwd = _DEPLOY_PW
 _journal("REFUSED exit=4 register_sha=z reason=c" + NL)
 o = _win(None)
 check("O-3: refusals are still counted when the register is unreadable - exactly when exit-4 refusals happen",
-      "1 dt-deploy refusal(s)" in o and "exit 4 x1" in o and ("WINDOWS", "deploy-windows-register") in DM.CLASSES, o)
+      "1 dt-deploy window-guard refusal(s)" in o and "exit 4 x1" in o and ("WINDOWS", "deploy-windows-register") in DM.CLASSES, o)
 _journal()
 DM.pwd = _pwd_w
 DM.git, DM.raise_alert, DM.open_alert_keys, DM.resolve_alert_key = _real_git, _real_raise, _real_open, _real_resolve

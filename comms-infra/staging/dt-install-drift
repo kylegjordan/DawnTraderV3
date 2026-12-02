@@ -70,7 +70,9 @@ OBS_WINDOWS = "/usr/local/bin/dt-obs-windows"
 APP_DIR = "/home/deploy/dawntrader"
 DEPLOY_NOTICE = "/home/deploy/dawntrader-deploy.notice"
 NOTICE_RAISED = "/var/lib/dt-install-drift/notice-only-raised"
-# B-DEPLOY-WINDOW-GUARD O-3 (Langston C-3, 2026-12-02): dt-deploy writes one journal line per refusal (tag dt-deploy).
+# B-DEPLOY-WINDOW-GUARD O-3 (Langston C-3, 2026-12-02): dt-deploy writes one journal line per WINDOW-GUARD refusal (tag
+# dt-deploy; exits 4/5/6 via win_refuse). Its other refusal paths (fail(), the lock, the dirty worktree, argv) write
+# nothing, so the count below is window-guard refusals only and must never be read as "nobody was refused" (Langston r2).
 # The window matches this unit's daily cadence, so consecutive runs cover the day without a gap the timer does not make.
 JOURNALCTL = "/usr/bin/journalctl"
 REFUSAL_WINDOW = "-24h"
@@ -537,18 +539,19 @@ def _deploy_windows(box, head):
         % (len(stale), notice_only))
     refusals = read_refusals()
     if isinstance(refusals, str):
-        out("STATE", "the deploy_windows check could not count dt-deploy refusals in the journal (%s) - a refusal "
+        out("STATE", "the deploy_windows check could not count dt-deploy window-guard refusals in the journal (%s) - a refusal "
             "nobody quoted is now visible nowhere" % refusals, "WINDOWS", "deploy-windows-refusals")
     else:
         uid, by_rc = refusals
-        out("OK", "deploy_windows: %d dt-deploy refusal(s) in the journal since %s (tag dt-deploy, _UID=%d): %s"
+        out("OK", "deploy_windows: %d dt-deploy window-guard refusal(s) in the journal since %s (tag dt-deploy, _UID=%d): %s"
             % (sum(by_rc.values()), REFUSAL_WINDOW, uid,
                ", ".join("exit %s x%d" % kv for kv in sorted(by_rc.items())) or "none"))
 
 
 def read_refusals():
-    """O-3 read-site (Langston C-1..C-3). Counts dt-deploy's refusal journal lines written by the DEPLOY account - the
-    only account dt-deploy runs as - so a line logged under the same tag by anyone else is not counted. Returns
+    """O-3 read-site (Langston C-1..C-3). Counts dt-deploy's WINDOW-GUARD refusal journal lines (win_refuse, exits
+    4/5/6 - dt-deploy's other refusal paths journal nothing) written by the DEPLOY account - the only account dt-deploy
+    runs as - so a line logged under the same tag by anyone else is not counted. Returns
     (uid, {exit code: count}), or a string naming why the journal could not be read; never a silent zero."""
     try:
         uid = pwd.getpwnam("deploy").pw_uid
