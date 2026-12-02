@@ -26,6 +26,7 @@ import { computeRealizedPnl, referenceFillPrice, closeFillCosts } from '../core/
 import { rtbMetricsService } from './rtb-metrics-service.js';
 import { krakenWebSocketAdapter } from '../exchanges/kraken/kraken-websocket-adapter.js';
 import { c5FinancialDiagnostics } from './c5-financial-diagnostics.js';
+import { instrumentAlertKey } from './instrument-alert-keys.js';
 
 console.log('[41E-S][LIVE-CODE] active-engine-service.ts loaded');
 console.log('[8.8.3-I3][LOADED] Trade status consistency module integrated');
@@ -451,7 +452,7 @@ async function closeStaleRecordAtReference(
               body: `During an engine stop, the ${mode} trade ${trade.id} in ${trade.symbol} had no open position and no `
                 + `observed price of any age, so it was LEFT OPEN rather than booked at its entry price `
                 + `(B-FEED-MISMATCH-FIX P4). Close it once a price exists. DISPOSITION: RESOLVE, do not ACK.`,
-              dedupe_key: `reconcile-left-open-${mode}-${trade.symbol}`,
+              dedupe_key: instrumentAlertKey('reconcile-left-open', mode, trade.assetClass, trade.symbol),
             });
           } catch (alertErr) {
             console.error(`[B-FEED-MISMATCH-FIX][RECONCILE_LEFT_OPEN] addAlert failed:`, alertErr);
@@ -497,7 +498,7 @@ async function closeStaleRecordAtReference(
               title: `Stop-time cleanup left trade ${trade.symbol} unclosed — its costs cannot be priced`,
               body: `During an engine stop, the ${mode} trade ${trade.id} in ${trade.symbol} had no open position, but ${_cantPrice}, `
                 + `so it was LEFT OPEN rather than booked without its fees (B-CLOSE-WRITER-COSTS P-11). DISPOSITION: RESOLVE, do not ACK.`,
-              dedupe_key: `reconcile-left-open-${mode}-${trade.symbol}`,
+              dedupe_key: instrumentAlertKey('reconcile-left-open', mode, trade.assetClass, trade.symbol),
             });
           } catch (alertErr) {
             console.error(`[B-CLOSE-WRITER-COSTS][RECONCILE_LEFT_OPEN] addAlert failed:`, alertErr);
@@ -1257,7 +1258,7 @@ export async function stopActiveEngine(
                               + `deleted without its record (KD-17). If NONE exists, restore it from the position on staging: \`npx tsx `
                               + `server/scripts/restore-trade-record.ts ${orphan.id} --by <actor>\` (or POST /active-engine/positions/${orphan.id}/restore-record); if SEVERAL, find how the duplicate was `
                               + `written and fix it by hand. The engine then closes it. B-CLOSE-WRITER-COSTS P-17/P-12. DISPOSITION: RESOLVE, do not ACK.`,
-                            dedupe_key: `close-record-unresolved-paper-${orphan.symbol}`,
+                            dedupe_key: instrumentAlertKey('close-record-unresolved', 'paper', orphan.assetClass, orphan.symbol),
                           });
                         } catch (alertErr) {
                           console.error('[B-CLOSE-WRITER-COSTS][STOP_FLOW] addAlert failed:', alertErr);

@@ -326,7 +326,7 @@ describe('B-CLOSE-WRITER-COSTS — the close refuses when its trade record does 
       const a = unresolved();
       expect(a).toHaveLength(1);
       expect(a[0].severity).toBe('critical');
-      expect(a[0].dedupe_key).toBe('close-record-unresolved-paper-WLD/USD');
+      expect(a[0].dedupe_key).toBe('close-record-unresolved-paper-crypto_spot|WLD/USD'); // B-SYMBOL-CLASS-IDENTITY P11: keyed by instrument
       if (label === 'many') expect(String(a[0].body)).toContain('t-1, t-2');
     });
   }
@@ -367,6 +367,8 @@ describe('B-CLOSE-WRITER-COSTS — the close refuses when its trade record does 
     expect(h.findOpenTradeRecord).not.toHaveBeenCalled();
     expect(h.deleteActiveOpenPosition).not.toHaveBeenCalled();
     expect(unresolved()).toHaveLength(1);
+    // B-SYMBOL-CLASS-IDENTITY P11: no class to key on -> the loud unclassed key, never a throw and never the bare form
+    expect(unresolved()[0].dedupe_key).toBe('close-record-unresolved-paper-unclassed|WLD/USD');
   });
 
   it('R-one: exactly one record ⇒ looked up by mode + symbol + class, and no refusal alert', async () => {

@@ -19,7 +19,8 @@
  *   - DURATION: a standing-record member still unpriced `escalate_after_ms` after the class stopped being quiet pages on
  *     its own key (the market resumed; this symbol did not). r7: the clock also resets when the regular session ends.
  *   - THE CLEAR (#638), off the exit path and driven by a RE-MEASURED condition, never by the in-memory streak (a restart
- *     loses the streak): a `price-skip-<mode>-<SYMBOL>` row resolves once this engine has priced the symbol's position
+ *     loses the streak): a `price-skip-<mode>-<assetClass>|<SYMBOL>` row (B-SYMBOL-CLASS-IDENTITY P11; the bare
+ *     `price-skip-<mode>-<SYMBOL>` shape is still read for one deploy cycle, P12) resolves once this engine has priced the instrument's position
  *     AFTER the row was minted, or once no position is open on the symbol; the standing record resolves when the class is
  *     not quiet and every member has been priced or closed. Resolves go through `resolveAlertsByDedupeKey` as the machine
  *     actor `active-exit-monitor`, transport `engine`, with the re-measured position's uuid as evidence.
@@ -31,7 +32,9 @@
  * overnight min 108.
  */
 import { getCachedNumberRequired } from './module-constants-service.js';
-import { QUOTE_LEN_MIN, QUOTE_LEN_MAX } from '../../shared/asset-classes.js';
+import { QUOTE_LEN_MIN, QUOTE_LEN_MAX, asValidAssetClass, type AssetClass } from '../../shared/asset-classes.js';
+import { assetSymbolKey, escapeRegExpLiteral } from '../markets/asset-symbol-key.js';
+import { instrumentAlertKey, instrumentAlertKeyPrefix, parseInstrumentAlertKey } from './instrument-alert-keys.js';
 import { countEquitySymbolsUpdatedSince, EQUITY_TICKING_WINDOW_MS, isEquityTickingCountWarm } from './passive-archive/equity-spot-archiver.js';
 import { isInXstockWeekendClose } from '../asset_classes/xstock_spot/market-hours.js';
 import { getXstockSession, type XstockSession } from '../asset_classes/xstock_spot/time-of-day.js';
@@ -161,14 +164,34 @@ export function classifyKnobError(err: unknown): 'not_warm' | 'unseeded' {
   return /not warm/i.test(msg) ? 'not_warm' : 'unseeded';
 }
 
-/** The exact key shapes the sweep may select — never a prefix scan (Langston r2 C2). The QUOTE is any quote the system
- *  recognises, bounded by the shared SSOT (`QUOTE_LEN_MIN`/`QUOTE_LEN_MAX`, `shared/asset-classes.ts`) — the crypto arm mints
- *  this key for EUR/GBP/CAD/CHF/AUD-quoted positions too (Langston Step-4 BLOCKER-1: a hard-coded USD list left 33 historical
- *  symbols with no clearing condition, and an unresolved row blocks that symbol's every future page). Exactness against the
- *  sibling keys holds: `price-skip-config-<mode>-<class>` has no `/`, and the venue-quiet keys do not start `price-skip-`. */
-export function priceSkipKeyPattern(mode: string): RegExp {
-  return new RegExp(`^price-skip-${mode}-([A-Z0-9.]+/[A-Z0-9]{${QUOTE_LEN_MIN},${QUOTE_LEN_MAX}})$`);
+/** The exact key shapes the sweep may select — never a prefix scan (Langston r2 C2).
+ *
+ *  B-SYMBOL-CLASS-IDENTITY P11: the writer now mints `price-skip-<mode>-<assetClass>|<SYMBOL>`
+ *  (`instrumentAlertKey`, `instrument-alert-keys.ts`), so a coin and a same-ticker xStock hold separate rows. That shape is
+ *  selected by `parseInstrumentAlertKey`, which requires a valid class and the canonical round-trip — so the `unclassed`
+ *  fallback key, a hand-composed key and every sibling key are NOT selected and fall to the KEY_UNMATCHED tripwire below.
+ *
+ *  P12 (Langston's Step-2 PROCEED): rows minted before the cutover carry the bare `price-skip-<mode>-<SYMBOL>` key and would
+ *  otherwise never resolve, freezing their symbol's every future page. The LEGACY arm keeps selecting that shape for ONE
+ *  deploy cycle — matched to an open position by ticker alone, as before (the row carries no class). It is dropped in the
+ *  P12 follow-up once the Step-7 read shows no bare-key row is left (pre-audit §9 row P12). The legacy QUOTE is any quote the
+ *  system recognises, bounded by the shared SSOT (`QUOTE_LEN_MIN`/`QUOTE_LEN_MAX`) — Langston Step-4 BLOCKER-1. */
+export function legacyPriceSkipKeyPattern(mode: string): RegExp {
+  return new RegExp(`^${escapeRegExpLiteral(`price-skip-${mode}-`)}([A-Z0-9.]+/[A-Z0-9]{${QUOTE_LEN_MIN},${QUOTE_LEN_MAX}})$`);
 }
+export interface PriceSkipKeyMatch {
+  /** null only for a legacy bare-ticker key (P12, one deploy cycle). */
+  assetClass: AssetClass | null;
+  symbol: string;
+}
+export function matchPriceSkipKey(mode: string, key: string): PriceSkipKeyMatch | null {
+  const parsed = parseInstrumentAlertKey('price-skip', mode, key);
+  if (parsed) return { assetClass: parsed.assetClass, symbol: parsed.symbol };
+  const legacy = legacyPriceSkipKeyPattern(mode).exec(key);
+  return legacy ? { assetClass: null, symbol: legacy[1] } : null;
+}
+/** The legacy bare key for a symbol — read only, never minted (P12, one deploy cycle). */
+const legacyPriceSkipKey = (mode: string, symbol: string) => `price-skip-${mode}-${symbol}`;
 export const standingKey = (mode: string) => `venue-quiet-${mode}-xstock_spot`;
 export const stuckKey = (mode: string) => `venue-quiet-resolve-stuck-${mode}`;
 export const configKey = (mode: string, cls: string) => `price-skip-config-${mode}-${cls}`;
@@ -265,8 +288,18 @@ export async function sweepVenueQuiet(args: {
   state.noteVerdict(verdict, nowMs);
   const bySymbol = new Map<string, SweepPosition[]>();
   for (const p of openPositions) bySymbol.set(p.symbol.toUpperCase(), [...(bySymbol.get(p.symbol.toUpperCase()) ?? []), p]);
+  // P11: a classed row matches positions of ITS instrument only — keyed the way the writer keyed it (`assetSymbolKey`), so a
+  // crypto row is never cleared because a same-ticker xStock position is open, closed or priced. A position with no valid
+  // class, or an unkeyable symbol, cannot hold a classed row (its writer minted the `unclassed` fallback) and is left out.
+  const byInstrument = new Map<string, SweepPosition[]>();
+  for (const p of openPositions) {
+    const cls = asValidAssetClass(p.assetClass);
+    if (cls === null) continue;
+    let k: string;
+    try { k = assetSymbolKey(cls, p.symbol); } catch { continue; }
+    byInstrument.set(k, [...(byInstrument.get(k) ?? []), p]);
+  }
   const pricedAfter = (p: SweepPosition, sinceMs: number) => (state.lastPricedAt.get(p.id) ?? -Infinity) > sinceMs;
-  const skipPat = priceSkipKeyPattern(mode);
 
   const tryResolve = async (key: string, evidence: string) => {
     try {
@@ -284,9 +317,11 @@ export async function sweepVenueQuiet(args: {
   for (const row of rows) {
     const key = row.dedupe_key as string;
     const createdMs = Date.parse(row.created_at);
-    const m = skipPat.exec(key);
+    const m = matchPriceSkipKey(mode, key);
     if (m) {
-      const positions = bySymbol.get(m[1]) ?? [];
+      const positions = m.assetClass === null
+        ? (bySymbol.get(m.symbol.toUpperCase()) ?? []) // legacy bare key (P12, one deploy cycle): by ticker, as before
+        : (byInstrument.get(assetSymbolKey(m.assetClass, m.symbol)) ?? []);
       if (positions.length === 0) {
         const ev = typeof row.metadata?.positionId === 'string' ? clearEvidence.positionClosed(row.metadata.positionId as string) : 'NO-EVIDENCE-GIVEN';
         await tryResolve(key, ev); // the position this row was minted for has closed
@@ -364,14 +399,19 @@ export async function sweepVenueQuiet(args: {
           const body = verdict === 'thin'
             ? `${what}. At ${at}, fewer than ${cfg.thinTickingMin} xStock symbols were updating at all — the whole feed was near-silent, not just this symbol. Check the equities socket and the venue before this position.`
             : `${what}. At ${at} the xStock venue was not quiet — the cohort was updating and this symbol was not: a lost subscription or a stuck book, not a quiet market.`;
-          const pageKey = `price-skip-${mode}-${s.symbol}`;
+          // P11: the standing record's members are all xStock, so the page is keyed to the xStock instrument.
+          const pageKey = instrumentAlertKey('price-skip', mode, 'xstock_spot', s.symbol);
           // r6b (Langston r6 BLOCKER-2): a non-terminal row on this key — e.g. an off-session page the member's book-state
           // basis left held — would make `addAlert` return it and write nothing. Resolve it first as SUPERSEDED by this
           // duration page (evidence = the position's uuid); if that resolve fails, do not mint and do not flag — retry next sweep.
-          const held = rows.filter((a) => a.dedupe_key === pageKey);
+          // P12: a held row on the symbol's legacy bare key is superseded the same way, so the cutover leaves one row, not two.
+          const legacyKey = legacyPriceSkipKey(mode, s.symbol);
+          const held = rows.filter((a) => a.dedupe_key === pageKey || a.dedupe_key === legacyKey);
           if (held.length > 0) {
             const before = out.failed;
-            await tryResolve(pageKey, clearEvidence.supersededByDurationPage(s.positionId));
+            for (const k of new Set(held.map((a) => a.dedupe_key as string))) {
+              await tryResolve(k, clearEvidence.supersededByDurationPage(s.positionId));
+            }
             if (out.failed > before) continue;
           }
           const minted = await deps.addAlert({
@@ -395,8 +435,8 @@ export async function sweepVenueQuiet(args: {
       }
       continue;
     }
-    if (key.startsWith(`price-skip-config-${mode}-`)) {
-      const cls = key.slice(`price-skip-config-${mode}-`.length);
+    if (key.startsWith(configKey(mode, ''))) {
+      const cls = key.slice(configKey(mode, '').length);
       if (state.thresholdReadOk.has(cls)) await tryResolve(key, THRESHOLD_SEED_REF);
       continue;
     }
@@ -406,7 +446,7 @@ export async function sweepVenueQuiet(args: {
     }
     // Langston Step-4 BLOCKER-1: a key that LOOKS like this rail's but the selector rejects would never resolve — and would
     // block its symbol's every future page. Count and log it, so the next blind spot announces itself.
-    if (key.startsWith(`price-skip-${mode}-`)) {
+    if (key.startsWith(instrumentAlertKeyPrefix('price-skip', mode))) {
       out.unmatched.push(key);
       console.error(`[VENUE_QUIET][KEY_UNMATCHED] key=${key} — a price-skip row the sweep cannot select; it will never self-resolve`);
     }

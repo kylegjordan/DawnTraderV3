@@ -538,6 +538,7 @@ import { isStrategyEligible, logGovernanceBlock } from '../core/governance/strat
 import { PaperNoTriggerRail, productionPaperRailDeps, paperRailKey, type PaperRailDeps } from './paper-no-trigger-clear.js';
 import { getStrategyDependency, type RegimeStability } from '../config/strategy-governance.js';
 import { INTERIM_NO_POSTURE_MODE, type StrategyMode, type StrategyModeOverlay } from '../core/governance/strategy-modes.js';
+import { instrumentAlertKey } from './instrument-alert-keys.js';
 
 interface ExitCondition {
   // B-CLOSE-WRITER-COSTS P-15 (C-2): the member list lives ONCE, in `trade-close-reason.ts` (`EXIT_CONDITION_TYPES`),
@@ -990,7 +991,7 @@ export class ActiveExecutionEngine {
           title: _copy.title,
           body: _copy.body,
           metadata: _meta,
-          dedupe_key: `price-skip-${this.mode}-${position.symbol}`,
+          dedupe_key: instrumentAlertKey('price-skip', this.mode, position.assetClass, position.symbol),
         });
       } catch (alertErr) {
         console.error(`[P19-B8.5][PRICE_SKIP_ESCALATION] alert raise failed (the loud log above stands):`, alertErr instanceof Error ? alertErr.message : alertErr);
@@ -2390,7 +2391,7 @@ export class ActiveExecutionEngine {
           + `the value its open trade record ${tradeId} holds (fees / slippage on an open record are its entry values — written `
           + `by the same open, from the same numbers). The close is correct; the defect is the position written without them — `
           + `find why. B-CLOSE-WRITER-COSTS P-14. DISPOSITION: RESOLVE, do not ACK.`,
-        dedupe_key: `close-entry-cost-from-record-${this.mode}-${position.symbol}`,
+        dedupe_key: instrumentAlertKey('close-entry-cost-from-record', this.mode, position.assetClass, position.symbol),
       });
     } catch (alertErr) {
       console.error('[B-CLOSE-WRITER-COSTS][CLOSE_ENTRY_COST_FROM_RECORD] addAlert failed:', alertErr);
@@ -2419,7 +2420,7 @@ export class ActiveExecutionEngine {
           + `computed a non-finite value or the column was omitted at the write (no database default has filled it since `
           + `B-CLOSE-WRITER-COSTS P-14b) — and set the correct value on the position by hand. `
           + `B-CLOSE-WRITER-COSTS P-14. DISPOSITION: RESOLVE, do not ACK.`,
-        dedupe_key: `close-entry-cost-missing-${this.mode}-${position.symbol}`,
+        dedupe_key: instrumentAlertKey('close-entry-cost-missing', this.mode, position.assetClass, position.symbol),
       });
     } catch (alertErr) {
       console.error('[B-CLOSE-WRITER-COSTS][CLOSE_ENTRY_COST_MISSING] addAlert failed:', alertErr);
@@ -2443,7 +2444,7 @@ export class ActiveExecutionEngine {
           + `must be restored from the position: on staging run \`npx tsx server/scripts/restore-trade-record.ts ${position.id} --by `
           + `<actor>\` (or POST /active-engine/positions/${position.id}/restore-record), then the next cycle closes it. `
           + `B-CLOSE-WRITER-COSTS P-2/P-12. DISPOSITION: RESOLVE, do not ACK.`,
-        dedupe_key: `close-record-unresolved-${this.mode}-${position.symbol}`,
+        dedupe_key: instrumentAlertKey('close-record-unresolved', this.mode, position.assetClass, position.symbol),
       });
     } catch (alertErr) {
       console.error(`[B-CLOSE-WRITER-COSTS][CLOSE_RECORD_UNRESOLVED] addAlert failed:`, alertErr);
@@ -2955,7 +2956,7 @@ export class ActiveExecutionEngine {
                       severity: 'warning',
                       title: `Hollow book held ${position.symbol} for ${_next} ticks — exit evaluation YIELDED`,
                       body: `The book-state guard withheld ${_next} consecutive exit-monitor ticks for the open ${this.mode} position on ${position.symbol} because the quote read HOLLOW (${_r.reasons.join(', ')}), reached hollow_skip_cap=${_c.hollowSkipCap} and YIELDED: it dropped its reference and REFUSED the exit decision for this tick (book_state_yield_refused), so the position HOLDS. Since D3 (2026-09-12) the evaluator does NOT run on a hollow book, because the midpoint of an unusable book is a price no market quoted. Inputs: ${_inputs}. B-XSTOCK-FEED-SANITY (#943).`,
-                      dedupe_key: `book-state-hollow-${this.mode}-${position.symbol}`,
+                      dedupe_key: instrumentAlertKey('book-state-hollow', this.mode, position.assetClass, position.symbol),
                     });
                   } catch (alertErr) {
                     console.error(`[B-XSTOCK-FEED-SANITY][BOOK_STATE] alert raise failed (the log line above stands):`, alertErr instanceof Error ? alertErr.message : alertErr);
@@ -4712,7 +4713,7 @@ export class ActiveExecutionEngine {
    * alerts on the FIRST refusal and never yields — fail-closed, loudly.
    */
   private async _countCloseRefusal(
-    position: { id: string; symbol: string },
+    position: { id: string; symbol: string; assetClass?: string | null },
     contract: CloseFillContractConfig | null,
     reason: string,
     canYield: boolean,
@@ -4753,7 +4754,7 @@ export class ActiveExecutionEngine {
             + (canYield
               ? `DISPOSITION: RESOLVE, do not ACK — an ack silences the dedupe key permanently.`
               : `DISPOSITION: RESOLVE once the position closes. This rail fires ONCE per streak and does NOT re-fire while the same condition persists, so resolving it early does not re-arm it.`),
-          dedupe_key: `close-refused-${this.mode}-${position.symbol}`,
+          dedupe_key: instrumentAlertKey('close-refused', this.mode, position.assetClass, position.symbol),
         });
       } catch (alertErr) {
         console.error(`[B-FEED-MISMATCH-FIX][CLOSE_REFUSAL_ALERT] addAlert failed for ${position.symbol}:`, alertErr);

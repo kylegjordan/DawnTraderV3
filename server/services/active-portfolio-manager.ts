@@ -11,6 +11,7 @@ import { i1TradeLifecycleDiagnostics } from './i1-trade-lifecycle-diagnostics.js
 import { livePricingAdapter, type PriceProducer } from './live-pricing-adapter.js';
 import type { FlattenCloseType } from './active-execution-engine';
 import { normalizeToInternalSymbol } from '../markets/kraken-symbol-resolver.js';
+import { instrumentAlertKey } from './instrument-alert-keys.js';
 
 type FlattenPosition = Pick<ActiveOpenPosition, 'id' | 'symbol' | 'quantity' | 'assetClass' | 'state' | 'metadata'>;
 type FlattenOutcome = {
@@ -444,7 +445,7 @@ export class ActivePortfolioManager {
             + `bid exist, so there is no observed price to book. The position was deliberately LEFT OPEN rather than booked `
             + `at its entry price (B-FEED-MISMATCH-FIX P2) and is exempt from the stop-time orphan delete. It must be `
             + `closed once a price exists. DISPOSITION: RESOLVE, do not ACK.`,
-          dedupe_key: `flatten-left-open-${this.mode}-${position.symbol}`,
+          dedupe_key: instrumentAlertKey('flatten-left-open', this.mode, position.assetClass, position.symbol),
         });
       } catch (alertErr) {
         console.error(`[B-FEED-MISMATCH-FIX][FLATTEN_LEFT_OPEN] addAlert failed for ${position.symbol}:`, alertErr);

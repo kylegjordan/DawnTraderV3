@@ -51,9 +51,9 @@ describe('B-CLOSE-WRITER-COSTS P-14', () => {
     expect(guardedWarn).toBeGreaterThan(winner);
     // the refusal's own alert — not the restore remedy, which is for an unresolvable RECORD
     const fn = ENGINE.slice(ENGINE.indexOf('private async _refuseMissingEntryCost('), ENGINE.indexOf('private async _refuseUnresolvedRecord('));
-    expect(fn).toContain('dedupe_key: `close-entry-cost-missing-${this.mode}-${position.symbol}`');
+    expect(fn).toContain("dedupe_key: instrumentAlertKey('close-entry-cost-missing', this.mode, position.assetClass, position.symbol)");
     expect(fn).toContain('do NOT restore it');
     const w = ENGINE.slice(ENGINE.indexOf('private async _warnEntryCostFromRecord('), ENGINE.indexOf('private async _refuseMissingEntryCost('));
-    expect(w).toContain('dedupe_key: `close-entry-cost-from-record-${this.mode}-${position.symbol}`');
+    expect(w).toContain("dedupe_key: instrumentAlertKey('close-entry-cost-from-record', this.mode, position.assetClass, position.symbol)");
   });
 });

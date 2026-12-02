@@ -41,7 +41,7 @@ import { ActiveExecutionEngine } from '../../services/active-execution-engine.js
 import {
   VenueQuietState, classVerdict, isQuietMarketReason, isBookStateHoldReason, reasonFamilyOf, joinsStandingRecord,
   familyJoinsStandingRecord, familiesOf, memberFamilies, clearEvidence,
-  priceSkipKeyPattern, standingKey, stuckKey, configKey,
+  matchPriceSkipKey, legacyPriceSkipKeyPattern, standingKey, stuckKey, configKey,
   sweepVenueQuiet, THRESHOLD_SEED_REF,
 } from '../../services/venue-quiet-alerting.js';
 import { isValidResolutionEvidence } from '../../services/system-alerts.js';
@@ -240,20 +240,20 @@ describe('engine — escalation', () => {
     m.T = 400;
     const e = engine();
     for (let i = 0; i < 40; i++) await record.call(e, XS, 'equity_tick_stale_classwide');
-    expect(keys()).toEqual(['price-skip-paper-CAG/USD']);
+    expect(keys()).toEqual(['price-skip-paper-xstock_spot|CAG/USD']);
     expect(m.addAlert.mock.calls[0][0].metadata).toMatchObject({ reasonFamily: 'quiet_market', T: 400, classVerdict: 'not_quiet', positionId: 'pos-xs' });
   });
   it('THIN cohort ⇒ page (default-to-page)', async () => {
     m.T = 10;
     const e = engine();
     for (let i = 0; i < 40; i++) await record.call(e, XS, 'equity_tick_missing');
-    expect(keys()).toEqual(['price-skip-paper-CAG/USD']);
+    expect(keys()).toEqual(['price-skip-paper-xstock_spot|CAG/USD']);
     expect(m.addAlert.mock.calls[0][0].metadata.classVerdict).toBe('thin');
   });
   it('a book-state hold INSIDE the regular session pages (an implausible book in liquid hours - Kyle 2026-10-09)', async () => {
     const e = engine();
     for (let i = 0; i < 40; i++) await record.call(e, XS, 'book_state_unvalidated');
-    expect(keys()).toEqual(['price-skip-paper-CAG/USD']);
+    expect(keys()).toEqual(['price-skip-paper-xstock_spot|CAG/USD']);
     expect(m.addAlert.mock.calls[0][0].metadata.reasonFamily).toBe('book_state');
   });
   it('r4: a book-state hold AFTER HOURS joins the standing record, no page (an expected overnight hold)', async () => {
@@ -267,7 +267,7 @@ describe('engine — escalation', () => {
     const e = engine();
     for (let i = 0; i < 30; i++) await record.call(e, XS, 'equity_tick_stale_classwide');
     for (let i = 0; i < 10; i++) await record.call(e, XS, 'book_state_unvalidated');
-    expect(keys()).toEqual(['price-skip-paper-CAG/USD']);
+    expect(keys()).toEqual(['price-skip-paper-xstock_spot|CAG/USD']);
     expect(m.addAlert.mock.calls[0][0].metadata).toMatchObject({ reasonFamily: 'quiet_market', reasonFamilies: ['quiet_market', 'book_state'] });
   });
   it('r5 the same mixed streak AFTER HOURS joins the record (each family would join on its own)', async () => {
@@ -282,14 +282,14 @@ describe('engine — escalation', () => {
     m.T = 10;
     const e = engine();
     for (let i = 0; i < 40; i++) await record.call(e, XS, 'book_state_unvalidated');
-    expect(keys()).toEqual(['price-skip-paper-CAG/USD']);
+    expect(keys()).toEqual(['price-skip-paper-xstock_spot|CAG/USD']);
     expect(m.addAlert.mock.calls[0][0].metadata).toMatchObject({ reasonFamily: 'book_state', classVerdict: 'thin' });
   });
   it('r4: our own MISSING book-state config still pages after hours (not a thin book - our configuration)', async () => {
     vi.setSystemTime(AFTER_HOURS);
     const e = engine();
     for (let i = 0; i < 40; i++) await record.call(e, XS, 'book_state_knob_missing');
-    expect(keys()).toEqual(['price-skip-paper-CAG/USD']);
+    expect(keys()).toEqual(['price-skip-paper-xstock_spot|CAG/USD']);
   });
   it('r4: on the weekend close a quiet-family streak joins the record whatever T reads - 468 (the restart replay) or 0', async () => {
     vi.setSystemTime(SATURDAY);
@@ -312,14 +312,14 @@ describe('engine — escalation', () => {
     m.threshold = 30;
     await record.call(e, XS, 'equity_tick_stale_classwide');
     await record.call(e, XS, 'equity_tick_stale_classwide');
-    expect(keys()).toEqual(['price-skip-paper-CAG/USD']);
+    expect(keys()).toEqual(['price-skip-paper-xstock_spot|CAG/USD']);
   });
   it('UNSEEDED knob ⇒ a per-class config alert and immediate escalation', async () => {
     m.T = 400;
     m.threshold = new Error("required row missing for exit_integrity.max_consecutive_price_skips. Seed via Drizzle migration");
     const e = engine();
     await record.call(e, XS, 'equity_tick_stale_classwide');
-    expect(keys()).toEqual([configKey('paper', 'xstock_spot'), 'price-skip-paper-CAG/USD']);
+    expect(keys()).toEqual([configKey('paper', 'xstock_spot'), 'price-skip-paper-xstock_spot|CAG/USD']);
   });
   it('NOT-WARM knob inside the boot grace ⇒ skip without escalating; past the grace ⇒ page', async () => {
     m.T = 400;
@@ -329,7 +329,7 @@ describe('engine — escalation', () => {
     expect(m.addAlert).not.toHaveBeenCalled();
     const old = engine(10 * 60_000);
     await record.call(old, XS, 'equity_tick_stale_classwide');
-    expect(keys()).toEqual(['price-skip-paper-CAG/USD']);
+    expect(keys()).toEqual(['price-skip-paper-xstock_spot|CAG/USD']);
   });
   // r7 (Langston BLOCKER-1): no frame has reached the archiver in this file, so the count is COLD — the restart state.
   it('r7 BLOCKER-1: a COLD count after a restart holds xStock escalation inside the boot grace; past it, T=0 reads thin and pages', async () => {
@@ -340,13 +340,13 @@ describe('engine — escalation', () => {
     expect(fresh._priceSkipEscalated.size).toBe(0);
     const old = engine(120_000);    // NOT_WARM_GRACE_MS reached: a feed that never delivered an update frame announces itself
     for (let i = 0; i < 40; i++) await record.call(old, XS, 'equity_tick_stale_classwide');
-    expect(keys()).toEqual(['price-skip-paper-CAG/USD']);
+    expect(keys()).toEqual(['price-skip-paper-xstock_spot|CAG/USD']);
     expect(m.addAlert.mock.calls[0][0].metadata.classVerdict).toBe('thin');
   });
   it('r7: the cold equities count never holds a crypto streak', async () => {
     const fresh = engine(56_000);
     for (let i = 0; i < 40; i++) await record.call(fresh, { id: 'pos-c', symbol: 'BTC/USD', assetClass: 'crypto_spot' }, 'rest_failed');
-    expect(keys()).toEqual(['price-skip-paper-BTC/USD']);
+    expect(keys()).toEqual(['price-skip-paper-crypto_spot|BTC/USD']);
   });
 });
 
@@ -362,7 +362,7 @@ function deps(rows: any[], resolveImpl?: (k: string) => Promise<string[]>) {
     clearLatch: vi.fn(),
   };
 }
-describe('sweep — resolve on a RE-MEASURED condition', () => {
+describe('sweep — resolve on a RE-MEASURED condition (rows on the LEGACY bare key, P12 one-cycle arm)', () => {
   it('a price-skip row resolves once THIS engine priced the position after the row was minted, citing that position', async () => {
     const st = new VenueQuietState();
     const d = deps([row('price-skip-paper-CAG/USD', now - 60_000, { positionId: 'pos-xs' })]);
@@ -405,16 +405,17 @@ describe('sweep — resolve on a RE-MEASURED condition', () => {
     await sweepVenueQuiet({ mode: 'paper', nowMs: now, openPositions: [], state: st, cfg: CFG, verdict: 'quiet', deps: d });
     expect(d.resolveByKey).toHaveBeenCalledWith(configKey('paper', 'xstock_spot'), 'active-exit-monitor', THRESHOLD_SEED_REF, 'engine');
   });
-  it('the selector is an exact shape: the stuck key and the standing key are never read as a price-skip symbol', () => {
-    const p = priceSkipKeyPattern('paper');
+  it('the legacy selector is an exact shape: the stuck key and the standing key are never read as a price-skip symbol', () => {
+    const p = legacyPriceSkipKeyPattern('paper');
     expect(p.test('price-skip-paper-CAG/USD')).toBe(true);
     expect(p.test(stuckKey('paper'))).toBe(false);
     expect(p.test('price-skip-paper-resolve-stuck-paper')).toBe(false);
     expect(p.test(configKey('paper', 'xstock_spot'))).toBe(false);
     expect(p.test('price-skip-live-CAG/USD')).toBe(false);
+    expect(p.test('price-skip-paper-xstock_spot|CAG/USD')).toBe(false); // the classed shape is the other arm's
   });
   it('BLOCKER-1: every recognised quote is selected (EUR/GBP/CAD/CHF/AUD/USDT/USDC, not only USD), from the shared length bound', async () => {
-    const p = priceSkipKeyPattern('paper');
+    const p = legacyPriceSkipKeyPattern('paper');
     for (const k of ['price-skip-paper-ETH/EUR', 'price-skip-paper-GBP/USD', 'price-skip-paper-ADA/CAD', 'price-skip-paper-DOT/CHF',
       'price-skip-paper-XRP/AUD', 'price-skip-paper-SOL/USDT', 'price-skip-paper-BTC/USDC', 'price-skip-paper-BRK.B/USD']) expect(p.test(k)).toBe(true);
     const d = deps([row('price-skip-paper-ETH/EUR', now - 60_000, { positionId: 'pos-eur' })]);
@@ -473,7 +474,7 @@ describe('sweep — resolve on a RE-MEASURED condition', () => {
     const r1 = await sweepVenueQuiet({ mode: 'paper', nowMs: now, openPositions: open, state: st, cfg: CFG, verdict: 'not_quiet', deps: d });
     expect(r1.held).toEqual([{ symbol: 'ORCL/USD', reasonFamilies: ['quiet_market', 'book_state'] }]);
     await sweepVenueQuiet({ mode: 'paper', nowMs: now + CFG.escalateAfterMs, openPositions: open, state: st, cfg: CFG, verdict: 'not_quiet', deps: d });
-    const call = d.addAlert.mock.calls.find((c) => (c[0] as any).dedupe_key === 'price-skip-paper-ORCL/USD')![0] as any;
+    const call = d.addAlert.mock.calls.find((c) => (c[0] as any).dedupe_key === 'price-skip-paper-xstock_spot|ORCL/USD')![0] as any;
     expect(call.body).toMatch(/Our own book-state check has refused ORCL\/USD's order book/);
     expect(call.body).toMatch(/its mark has also been too old to use/);
     expect(call.metadata.reasonFamilies).toEqual(['quiet_market', 'book_state']);
@@ -514,7 +515,7 @@ describe('sweep — resolve on a RE-MEASURED condition', () => {
     const open = [{ id: 'pos-m', symbol: 'ORCL/USD' }];
     await sweepVenueQuiet({ mode: 'paper', nowMs: now, openPositions: open, state: st, cfg: CFG, verdict: 'not_quiet', deps: d });
     const r = await sweepVenueQuiet({ mode: 'paper', nowMs: now + CFG.escalateAfterMs, openPositions: open, state: st, cfg: CFG, verdict: 'not_quiet', deps: d });
-    expect(d.addAlert.mock.calls.some((c) => (c[0] as any).dedupe_key === 'price-skip-paper-ORCL/USD')).toBe(false);
+    expect(d.addAlert.mock.calls.some((c) => (c[0] as any).dedupe_key === 'price-skip-paper-xstock_spot|ORCL/USD')).toBe(false);
     expect(r.escalated).toEqual([]);
     expect(st.durationEscalated.has('ORCL/USD')).toBe(false);
   });
@@ -545,7 +546,7 @@ describe('sweep — resolve on a RE-MEASURED condition', () => {
     const open = [{ id: 'pos-q', symbol: 'PLTR/USD' }];
     await sweepVenueQuiet({ mode: 'paper', nowMs: now, openPositions: open, state: st, cfg: CFG, verdict: 'not_quiet', deps: d });
     await sweepVenueQuiet({ mode: 'paper', nowMs: now + CFG.escalateAfterMs, openPositions: open, state: st, cfg: CFG, verdict: 'not_quiet', deps: d });
-    const call = d.addAlert.mock.calls.find((c) => (c[0] as any).dedupe_key === 'price-skip-paper-PLTR/USD')![0] as any;
+    const call = d.addAlert.mock.calls.find((c) => (c[0] as any).dedupe_key === 'price-skip-paper-xstock_spot|PLTR/USD')![0] as any;
     expect(call.body).toMatch(/for at least 90 min/);   // from the carried last price (60 min before now) + 30 min — not 150 from the listing
   });
   it('r6c condition: the join carries the last price this process saw, and keeps a previous one when it saw none', async () => {
@@ -570,7 +571,7 @@ describe('sweep — resolve on a RE-MEASURED condition', () => {
     const d = deps([row(standingKey('paper'), now - 3_600_000, { members })]);
     await sweepVenueQuiet({ mode: 'paper', nowMs: now, openPositions: [{ id: 'pos-b', symbol: 'GLW/USD' }], state: st, cfg: CFG, verdict: 'not_quiet', deps: d });
     await sweepVenueQuiet({ mode: 'paper', nowMs: now + CFG.escalateAfterMs, openPositions: [{ id: 'pos-b', symbol: 'GLW/USD' }], state: st, cfg: CFG, verdict: 'not_quiet', deps: d });
-    const call = d.addAlert.mock.calls.find((c) => (c[0] as any).dedupe_key === 'price-skip-paper-GLW/USD')![0] as any;
+    const call = d.addAlert.mock.calls.find((c) => (c[0] as any).dedupe_key === 'price-skip-paper-xstock_spot|GLW/USD')![0] as any;
     expect(call.metadata.reasonFamily).toBe('book_state');
     expect(call.body).toMatch(/Our own book-state check has refused GLW\/USD's order book/);
     expect(call.body).not.toMatch(/no usable mark/);
@@ -589,7 +590,7 @@ describe('sweep — resolve on a RE-MEASURED condition', () => {
     const d = deps([row(standingKey('paper'), now - 3_600_000, { members })]);
     await sweepVenueQuiet({ mode: 'paper', nowMs: now, openPositions: [{ id: 'pos-a', symbol: 'CAG/USD' }], state: st, cfg: CFG, verdict: 'thin', deps: d });
     await sweepVenueQuiet({ mode: 'paper', nowMs: now + CFG.escalateAfterMs, openPositions: [{ id: 'pos-a', symbol: 'CAG/USD' }], state: st, cfg: CFG, verdict: 'thin', deps: d });
-    const call = d.addAlert.mock.calls.find((c) => (c[0] as any).dedupe_key === 'price-skip-paper-CAG/USD')![0] as any;
+    const call = d.addAlert.mock.calls.find((c) => (c[0] as any).dedupe_key === 'price-skip-paper-xstock_spot|CAG/USD')![0] as any;
     expect(call.metadata.classVerdict).toBe('thin');
     expect(call.body).toMatch(/fewer than 50 xStock symbols were updating/);
     expect(call.body).not.toMatch(/cohort was updating/);
@@ -602,7 +603,7 @@ describe('sweep — resolve on a RE-MEASURED condition', () => {
     const run = (t: number) => sweepVenueQuiet({ mode: 'paper', nowMs: t, openPositions: [{ id: 'pos-a', symbol: 'CAG/USD' }], state: st, cfg: CFG, verdict: 'not_quiet', deps: d });
     await run(now);
     await run(now + 90 * 60_000);
-    const call = d.addAlert.mock.calls.find((c) => (c[0] as any).dedupe_key === 'price-skip-paper-CAG/USD')![0] as any;
+    const call = d.addAlert.mock.calls.find((c) => (c[0] as any).dedupe_key === 'price-skip-paper-xstock_spot|CAG/USD')![0] as any;
     expect(call.body).toMatch(/for at least 89 min\./);
     expect(call.body).not.toMatch(/90 min/);
     expect(call.body).toContain(`At ${new Date(now + 90 * 60_000).toISOString().slice(11, 16)}Z`);
@@ -615,7 +616,7 @@ describe('sweep — resolve on a RE-MEASURED condition', () => {
     const run = (t: number) => sweepVenueQuiet({ mode: 'paper', nowMs: t, openPositions: [{ id: 'pos-a', symbol: 'CAG/USD' }], state: st, cfg: CFG, verdict: 'not_quiet', deps: d });
     await run(now);
     await run(now + CFG.escalateAfterMs);
-    const call = d.addAlert.mock.calls.find((c) => (c[0] as any).dedupe_key === 'price-skip-paper-CAG/USD')![0] as any;
+    const call = d.addAlert.mock.calls.find((c) => (c[0] as any).dedupe_key === 'price-skip-paper-xstock_spot|CAG/USD')![0] as any;
     expect(call.body).toMatch(/for at least 40 min\./); // 10 min before `now` + the 30-minute window
   });
   it('record item 3: a duration escalation is counted once per window, not re-pushed every minute', async () => {
@@ -646,6 +647,77 @@ describe('sweep — resolve on a RE-MEASURED condition', () => {
     await sweepVenueQuiet({ mode: 'paper', nowMs: now, openPositions: [{ id: 'pos-a', symbol: 'CAG/USD' }], state: st, cfg: CFG, verdict: 'not_quiet', deps: d });
     expect(d.addAlert).not.toHaveBeenCalled(); // the market only just resumed
     await sweepVenueQuiet({ mode: 'paper', nowMs: now + CFG.escalateAfterMs, openPositions: [{ id: 'pos-a', symbol: 'CAG/USD' }], state: st, cfg: CFG, verdict: 'not_quiet', deps: d });
-    expect(d.addAlert).toHaveBeenCalledWith(expect.objectContaining({ dedupe_key: 'price-skip-paper-CAG/USD', category: 'breakage' }));
+    expect(d.addAlert).toHaveBeenCalledWith(expect.objectContaining({ dedupe_key: 'price-skip-paper-xstock_spot|CAG/USD', category: 'breakage' }));
+  });
+});
+
+// ── B-SYMBOL-CLASS-IDENTITY P11/P12 — per-instrument price-skip keys ─────────────────────────────────────────────
+describe('B-SYMBOL-CLASS-IDENTITY P11/P12 — the price-skip row is keyed by instrument; the bare key is read for one cycle', () => {
+  it('matchPriceSkipKey reads the classed shape for both classes, and the legacy bare shape with a null class', () => {
+    expect(matchPriceSkipKey('paper', 'price-skip-paper-xstock_spot|CAG/USD')).toEqual({ assetClass: 'xstock_spot', symbol: 'CAG/USD' });
+    expect(matchPriceSkipKey('paper', 'price-skip-paper-crypto_spot|BTC/USD')).toEqual({ assetClass: 'crypto_spot', symbol: 'BTC/USD' });
+    expect(matchPriceSkipKey('paper', 'price-skip-paper-CAG/USD')).toEqual({ assetClass: null, symbol: 'CAG/USD' });
+  });
+  it('matchPriceSkipKey selects nothing else: sibling keys, the other mode, the unclassed fallback, another family, a bogus class', () => {
+    for (const k of [stuckKey('paper'), standingKey('paper'), configKey('paper', 'xstock_spot'),
+      'price-skip-live-xstock_spot|CAG/USD', 'price-skip-paper-unclassed|CAG/USD', 'close-refused-paper-crypto_spot|BTC/USD',
+      'price-skip-paper-bogus_class|CAG/USD', 'price-skip-paper-NOSLASH']) {
+      expect(matchPriceSkipKey('paper', k)).toBeNull();
+    }
+  });
+  it('class isolation: a coin row is never cleared by a same-ticker xStock position being priced — it clears on ITS instrument', async () => {
+    const st = new VenueQuietState();
+    const xsKey = 'price-skip-paper-xstock_spot|DASH/USD';
+    const cKey = 'price-skip-paper-crypto_spot|DASH/USD';
+    const open = [{ id: 'pos-c', symbol: 'DASH/USD', assetClass: 'crypto_spot' }, { id: 'pos-x', symbol: 'DASH/USD', assetClass: 'xstock_spot' }];
+    const d = deps([row(xsKey, now - 60_000, { positionId: 'pos-x' }), row(cKey, now - 60_000, { positionId: 'pos-c' })]);
+    st.notePriced('pos-x', now - 1_000); // only the xStock was priced after the mint
+    await sweepVenueQuiet({ mode: 'paper', nowMs: now, openPositions: open, state: st, cfg: CFG, verdict: 'quiet', deps: d });
+    expect(d.resolveByKey).toHaveBeenCalledWith(xsKey, 'active-exit-monitor', 'PRICED-AFTER-MINT position=pos-x', 'engine');
+    expect(d.resolveByKey.mock.calls.some((c) => c[0] === cKey)).toBe(false);
+    st.notePriced('pos-c', now + 1_000);
+    await sweepVenueQuiet({ mode: 'paper', nowMs: now + 2_000, openPositions: open, state: st, cfg: CFG, verdict: 'quiet', deps: d });
+    expect(d.resolveByKey).toHaveBeenCalledWith(cKey, 'active-exit-monitor', 'PRICED-AFTER-MINT position=pos-c', 'engine');
+  });
+  it('class isolation: a coin row whose coin position closed resolves POSITION-CLOSED although a same-ticker xStock is still open', async () => {
+    const cKey = 'price-skip-paper-crypto_spot|DASH/USD';
+    const d = deps([row(cKey, now - 60_000, { positionId: 'pos-c' })]);
+    await sweepVenueQuiet({ mode: 'paper', nowMs: now, openPositions: [{ id: 'pos-x', symbol: 'DASH/USD', assetClass: 'xstock_spot' }], state: new VenueQuietState(), cfg: CFG, verdict: 'quiet', deps: d });
+    expect(d.resolveByKey).toHaveBeenCalledWith(cKey, 'active-exit-monitor', 'POSITION-CLOSED position=pos-c', 'engine');
+  });
+  it('P12 dual shape: a pre-cutover bare row and a post-cutover classed row on one position BOTH resolve', async () => {
+    const st = new VenueQuietState();
+    const d = deps([row('price-skip-paper-CAG/USD', now - 120_000, { positionId: 'pos-xs' }), row('price-skip-paper-xstock_spot|CAG/USD', now - 60_000, { positionId: 'pos-xs' })]);
+    st.notePriced('pos-xs', now - 1_000);
+    await sweepVenueQuiet({ mode: 'paper', nowMs: now, openPositions: [{ id: 'pos-xs', symbol: 'CAG/USD', assetClass: 'xstock_spot' }], state: st, cfg: CFG, verdict: 'quiet', deps: d });
+    expect(d.resolveByKey).toHaveBeenCalledWith('price-skip-paper-CAG/USD', 'active-exit-monitor', 'PRICED-AFTER-MINT position=pos-xs', 'engine');
+    expect(d.resolveByKey).toHaveBeenCalledWith('price-skip-paper-xstock_spot|CAG/USD', 'active-exit-monitor', 'PRICED-AFTER-MINT position=pos-xs', 'engine');
+  });
+  it('the unclassed fallback key is not selected: it is COUNTED and LOGGED by the KEY_UNMATCHED tripwire, never resolved', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const d = deps([row('price-skip-paper-unclassed|CAG/USD', now - 60_000)]);
+    const r = await sweepVenueQuiet({ mode: 'paper', nowMs: now, openPositions: [], state: new VenueQuietState(), cfg: CFG, verdict: 'not_quiet', deps: d });
+    expect(r.unmatched).toEqual(['price-skip-paper-unclassed|CAG/USD']);
+    expect(err.mock.calls.some((c) => String(c[0]).includes('[VENUE_QUIET][KEY_UNMATCHED] key=price-skip-paper-unclassed|CAG/USD'))).toBe(true);
+    expect(d.resolveByKey).not.toHaveBeenCalled();
+  });
+  it('P12 duration page: a held classed row AND a held bare row are each superseded before the classed page mints and is flagged', async () => {
+    const st = new VenueQuietState();
+    // Both minted in session (09:40 ET), so the r7 session hand-back does not fire first.
+    const bare = row('price-skip-paper-ORCL/USD', now - 1_200_000, { positionId: 'pos-m' });
+    const classed = row('price-skip-paper-xstock_spot|ORCL/USD', now - 1_200_000, { positionId: 'pos-m' });
+    const member = { symbol: 'ORCL/USD', listedAtMs: now - 3_600_000, reasonFamily: 'quiet_market', reasonFamilies: ['quiet_market', 'book_state'] };
+    const d = deps([row(standingKey('paper'), now - 3_600_000, { members: { 'pos-m': member } }), bare, classed]);
+    const open = [{ id: 'pos-m', symbol: 'ORCL/USD', assetClass: 'xstock_spot' }];
+    await sweepVenueQuiet({ mode: 'paper', nowMs: now, openPositions: open, state: st, cfg: CFG, verdict: 'not_quiet', deps: d });
+    expect(d.resolveByKey).not.toHaveBeenCalled();
+    const r = await sweepVenueQuiet({ mode: 'paper', nowMs: now + CFG.escalateAfterMs, openPositions: open, state: st, cfg: CFG, verdict: 'not_quiet', deps: d });
+    for (const k of [bare.dedupe_key, classed.dedupe_key]) {
+      expect(d.resolveByKey).toHaveBeenCalledWith(k, 'active-exit-monitor', 'SUPERSEDED-BY-DURATION-PAGE position=pos-m', 'engine');
+    }
+    const minted = d.addAlert.mock.calls.filter((c) => String((c[0] as any).dedupe_key).startsWith('price-skip-paper-'));
+    expect(minted.map((c) => (c[0] as any).dedupe_key)).toEqual(['price-skip-paper-xstock_spot|ORCL/USD']);
+    expect(d.resolveByKey.mock.invocationCallOrder.at(-1)!).toBeLessThan(d.addAlert.mock.invocationCallOrder.at(-1)!);
+    expect(r.escalated).toEqual(['ORCL/USD']);
   });
 });
