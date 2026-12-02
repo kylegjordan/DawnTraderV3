@@ -183,6 +183,8 @@ interface ClassIndicatorState {
   cachedGlobalDBSScore: number | null;
   lastFrictionSampleSize: number;
   lastUpdate: Date;
+  /** B-SYMBOL-CLASS-IDENTITY G3b F1: count of MCE class-vote calls that threw (reader: the [MCE_VOTE_FAILED] warn). */
+  mceVoteFailures: number;
 }
 const classState = new Map<AssetClass, ClassIndicatorState>();
 function stateFor(assetClass: AssetClass): ClassIndicatorState {
@@ -195,10 +197,43 @@ function stateFor(assetClass: AssetClass): ClassIndicatorState {
       cachedGlobalDBSScore: null,
       lastFrictionSampleSize: 0,
       lastUpdate: new Date(),
+      mceVoteFailures: 0,
     };
     classState.set(assetClass, s);
   }
   return s;
+}
+
+/**
+ * B-SYMBOL-CLASS-IDENTITY G3b F1: count an MCE class-vote failure. Warns the first time each
+ * distinct (class, reason) is seen, and again at every power of ten of the class total, so a
+ * persistently broken collector stays visible instead of going quiet after its first line.
+ * The set of reasons already seen is capped: an error whose text varies on every throw (a
+ * price, a timestamp) would otherwise warn on every call and grow the set without bound. Past
+ * the cap only the power-of-ten lines are emitted; the count itself is never capped.
+ */
+const MCE_VOTE_FAILURE_REASON_CAP = 50;
+const mceVoteFailureReasons = new Set<string>();
+function recordMceVoteFailure(assetClass: AssetClass, s: ClassIndicatorState, error: unknown): void {
+  s.mceVoteFailures++;
+  const reason = error instanceof Error ? error.message : String(error);
+  const reasonKey = `${assetClass}:${reason}`;
+  const firstOfReason =
+    !mceVoteFailureReasons.has(reasonKey) && mceVoteFailureReasons.size < MCE_VOTE_FAILURE_REASON_CAP;
+  if (firstOfReason) mceVoteFailureReasons.add(reasonKey);
+  const n = s.mceVoteFailures;
+  const powerOfTen = Number.isInteger(Math.log10(n));
+  if (firstOfReason || powerOfTen) {
+    console.warn(
+      `[MarketIndicators][MCE_VOTE_FAILED] class=${assetClass} MCE dominant-regime vote threw; ` +
+        `telemetry vote substituted (total failures for class ${n}): ${reason}`,
+    );
+  }
+}
+
+/** B-SYMBOL-CLASS-IDENTITY G3b F1: the per-class MCE vote-failure count (reader for tests and status). */
+export function getMceVoteFailureCount(assetClass: AssetClass): number {
+  return stateFor(assetClass).mceVoteFailures;
 }
 
 // B-5 AMR (Obj-13): TOP_100_FALLBACK_PAIRS removed - it existed to back-stop a
@@ -415,7 +450,11 @@ export function getMarketIndicators(assetClass: AssetClass): MarketIndicators {
     } else {
       dominantRegime = telemetry.getDominantRegimeForClass(assetClass);
     }
-  } catch {
+  } catch (error) {
+    // B-SYMBOL-CLASS-IDENTITY G3b F1 (Langston): this catch was bare — a broken MCE collector
+    // was swallowed, the VTS telemetry vote substituted, and voteStatus still read LIVE with
+    // nothing emitted. The fallback stays; the failure is now named, counted and logged.
+    recordMceVoteFailure(assetClass, s, error);
     dominantRegime = telemetry.getDominantRegimeForClass(assetClass);
   }
 

@@ -129,6 +129,18 @@ const PERSIST_FILE_NEW = '/home/deploy/dawntrader/data/regime-phase-store.json';
 const PERSIST_FILE_LEGACY = '/tmp/regime-phase-store.json';
 const STALE_HARD_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24h: drop entries older than this
 
+/** Counts from one hydrate of persisted state (B-SYMBOL-CLASS-IDENTITY P8 + G3b). */
+interface HydrateCounts {
+  loaded: number;
+  expired: number;
+  legacyDropped: number;
+  malformed: number;
+}
+/** A validated hydrate not yet applied to the live store. */
+interface StagedHydrate extends HydrateCounts {
+  entries: Map<string, PairPhaseEntry>;
+}
+
 class RegimePhaseStore {
   /** Keyed by assetSymbolKey(assetClass, symbol) — B-SYMBOL-CLASS-IDENTITY P8. */
   private entries: Map<string, PairPhaseEntry> = new Map();
@@ -142,14 +154,10 @@ class RegimePhaseStore {
     const now = Date.now();
     // B79.0n.CONFIDENCE-CHAIN: try NEW persistent path first.
     if (fs.existsSync(PERSIST_FILE_NEW)) {
+      let data: Record<string, PairPhaseEntry>;
       try {
         const raw = fs.readFileSync(PERSIST_FILE_NEW, 'utf-8');
-        const data = JSON.parse(raw) as Record<string, PairPhaseEntry>;
-        const { loaded, expired } = this.hydrate(data, now);
-        console.log(
-          `[B67.2][regimePhaseStore] Loaded ${loaded} pairs from NEW path ${PERSIST_FILE_NEW} (expired ${expired})`,
-        );
-        return;
+        data = JSON.parse(raw) as Record<string, PairPhaseEntry>;
       } catch (err) {
         // HARD-FAIL on corrupt new-path data — no silent fallback to legacy
         // (consistent with outcomeFeedbackStore disposition per Langston Step 2
@@ -161,6 +169,26 @@ class RegimePhaseStore {
           (err instanceof Error ? err.message : String(err)),
         );
       }
+      // B-SYMBOL-CLASS-IDENTITY G3b call 9 (Langston): the JSON parsed, so a refusal here is
+      // a KEY refusal, not unparseable JSON. Still a hard fail (the key is the identity), but
+      // named as what it is. Nothing is committed to the store unless the whole file passes.
+      let staged: StagedHydrate;
+      try {
+        staged = this.stageHydrate(data, now);
+      } catch (err) {
+        throw new Error(
+          `[B67.2][regimePhaseStore][load-key-refused] new-path file at ${PERSIST_FILE_NEW} parsed, ` +
+          `but a persisted instrument key was refused — cowardly refusing to load a partial store or ` +
+          `fall back to legacy /tmp/ data. Manual investigation required. ` +
+          (err instanceof Error ? err.message : String(err)),
+        );
+      }
+      this.commitHydrate(staged);
+      console.log(
+        `[B67.2][regimePhaseStore] Loaded ${staged.loaded} pairs from NEW path ${PERSIST_FILE_NEW} ` +
+          `(expired ${staged.expired}, malformed ${staged.malformed}, legacy dropped ${staged.legacyDropped})`,
+      );
+      return;
     }
 
     // NEW path absent — fall back to LEGACY /tmp/ once. Its entries go through the
@@ -170,16 +198,21 @@ class RegimePhaseStore {
       try {
         const raw = fs.readFileSync(PERSIST_FILE_LEGACY, 'utf-8');
         const data = JSON.parse(raw) as Record<string, PairPhaseEntry>;
-        const { loaded, expired } = this.hydrate(data, now);
+        // Staged, then committed only if the whole file passes: a refused key leaves the store
+        // empty (cold start) rather than half-loaded and then persisted truncated to the NEW path
+        // (B-SYMBOL-CLASS-IDENTITY G3b call 9, Langston).
+        const staged = this.stageHydrate(data, now);
+        this.commitHydrate(staged);
         console.log(
-          `[B67.2][regimePhaseStore] Loaded ${loaded} pairs from LEGACY path ${PERSIST_FILE_LEGACY} ` +
-          `(expired ${expired}); will persist to NEW path on next write`,
+          `[B67.2][regimePhaseStore] Loaded ${staged.loaded} pairs from LEGACY path ${PERSIST_FILE_LEGACY} ` +
+          `(expired ${staged.expired}, malformed ${staged.malformed}, legacy dropped ${staged.legacyDropped}); ` +
+          `will persist to NEW path on next write`,
         );
         // Persist immediately to the new path so subsequent boots use it.
         this.saveToDisk();
       } catch (err) {
         console.warn(
-          '[B67.2][regimePhaseStore] Failed to load LEGACY persisted state:',
+          '[B67.2][regimePhaseStore] Failed to load LEGACY persisted state (nothing loaded, cold start):',
           err instanceof Error ? err.message : err,
         );
       }
@@ -192,51 +225,78 @@ class RegimePhaseStore {
   }
 
   /**
-   * B-SYMBOL-CLASS-IDENTITY P8 — load persisted entries into the instrument-keyed map.
+   * B-SYMBOL-CLASS-IDENTITY P8 + G3b call 9 — validate persisted entries into a STAGED map.
+   * Nothing touches the live store here; commitHydrate applies the result only after the
+   * whole file has passed, so a refusal can never leave a partial store behind.
    *
-   * A key without the separator is a pre-P8 bare-ticker entry: it carries no asset
-   * class, so it is DROPPED and counted, and one log line names the count (declared
-   * one-time cold start, Langston's P8 condition). The class is never guessed from
-   * the ticker (#1075). A key WITH the separator that does not parse is not legacy —
-   * it is corruption — and throws (on the new path that is the load-corrupt hard fail).
+   * Order per entry:
+   *  1. A key without the separator is a pre-P8 bare-ticker entry: it carries no asset
+   *     class, so it is DROPPED and counted (declared one-time cold start, Langston's P8
+   *     condition). The class is never guessed from the ticker (#1075).
+   *  2. A value without a regime or a finite enteredAt is MALFORMED: dropped and counted
+   *     (it was dropped silently before G3b).
+   *  3. An entry last seen more than 24h ago is EXPIRED: dropped and counted — before the
+   *     key is parsed, so an entry that would be discarded anyway cannot refuse the load.
+   *  4. A key WITH the separator that does not parse is not legacy, it is corruption, and
+   *     THROWS: the key is the instrument's identity. On the NEW path that refuses boot
+   *     as [load-key-refused]; on the LEGACY path the whole legacy load is skipped.
    */
-  private hydrate(
-    data: Record<string, PairPhaseEntry>,
-    now: number,
-  ): { loaded: number; expired: number; legacyDropped: number } {
-    let loaded = 0;
+  private stageHydrate(data: Record<string, PairPhaseEntry>, now: number): StagedHydrate {
+    const staged = new Map<string, PairPhaseEntry>();
     let expired = 0;
     let legacyDropped = 0;
+    let malformed = 0;
     for (const [key, entry] of Object.entries(data)) {
       if (!key.includes(ASSET_SYMBOL_KEY_SEPARATOR)) {
         legacyDropped++;
         continue;
       }
-      parseAssetSymbolKey(key); // throws on a malformed or non-canonical instrument key
-      if (entry && entry.regime && Number.isFinite(entry.enteredAt)) {
-        if (entry.lastSeenAt && now - entry.lastSeenAt > STALE_HARD_EXPIRY_MS) {
-          expired++;
-          continue;
-        }
-        this.entries.set(key, entry);
-        loaded++;
+      if (!entry || !entry.regime || !Number.isFinite(entry.enteredAt)) {
+        malformed++;
+        continue;
       }
+      if (entry.lastSeenAt && now - entry.lastSeenAt > STALE_HARD_EXPIRY_MS) {
+        expired++;
+        continue;
+      }
+      try {
+        parseAssetSymbolKey(key); // throws on a malformed or non-canonical instrument key
+      } catch (err) {
+        throw new Error(
+          `[regimePhaseStore][KEY_REFUSED] persisted key ${JSON.stringify(key)} refused ` +
+            `(before refusal: ${staged.size} staged, ${legacyDropped} legacy, ${malformed} malformed, ` +
+            `${expired} expired; nothing committed): ` +
+            (err instanceof Error ? err.message : String(err)),
+        );
+      }
+      staged.set(key, entry);
     }
-    if (legacyDropped > 0) {
+    return { entries: staged, loaded: staged.size, expired, legacyDropped, malformed };
+  }
+
+  /** Apply a fully-validated staged hydrate to the live store, and log what was dropped. */
+  private commitHydrate(staged: StagedHydrate): void {
+    for (const [key, entry] of staged.entries) this.entries.set(key, entry);
+    if (staged.legacyDropped > 0) {
       console.warn(
-        `[regimePhaseStore][KEY_MIGRATION] dropped ${legacyDropped} legacy bare-symbol entries ` +
+        `[regimePhaseStore][KEY_MIGRATION] dropped ${staged.legacyDropped} legacy bare-symbol entries ` +
           `— declared one-time cold start (B-SYMBOL-CLASS-IDENTITY P8); each re-backfills from OHLC on its first tick`,
       );
     }
-    return { loaded, expired, legacyDropped };
+    if (staged.malformed > 0) {
+      console.warn(
+        `[regimePhaseStore][MALFORMED] dropped ${staged.malformed} persisted entries with no regime or ` +
+          `no finite enteredAt (B-SYMBOL-CLASS-IDENTITY G3b); each re-backfills from OHLC on its first tick`,
+      );
+    }
   }
 
-  /** Test-only: run hydrate on an in-memory object (no disk). */
-  _hydrateForTests(
-    data: Record<string, PairPhaseEntry>,
-    now: number,
-  ): { loaded: number; expired: number; legacyDropped: number } {
-    return this.hydrate(data, now);
+  /** Test-only: stage and commit an in-memory object exactly as a load does (no disk). */
+  _hydrateForTests(data: Record<string, PairPhaseEntry>, now: number): HydrateCounts {
+    const staged = this.stageHydrate(data, now);
+    this.commitHydrate(staged);
+    const { entries: _entries, ...counts } = staged;
+    return counts;
   }
 
   private saveToDisk(): void {
