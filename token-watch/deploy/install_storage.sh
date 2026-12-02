@@ -7,9 +7,16 @@
 # ⛔ THE SHA MUST BE ON origin/migration/aws-supabase. A commit that was never pushed was never reviewed.
 # ⛔ EVERYTHING IS CHECKED BEFORE ANYTHING IS INSTALLED, AND `INSTALLED` IS WRITTEN LAST (Langston, Step 4): a check
 #    that fails leaves the live tree untouched and no record claiming success.
-#    ONE NAMED EXCEPTION (P10 Step 4 C-1, Langston 2026-12-02): when INSTALLED.history is absent, hist_seed writes it
-#    AHEAD of the cap, PINNED, box-edit, py_compile and import checks. It is a copy of the live INSTALLED -- the state
-#    the next run accepts -- so a later refusal leaves the history consistent and nothing the live tree runs changed.
+#    TWO NAMED EXCEPTIONS (P10 Step 4, Langston 2026-12-02):
+#    (1) when INSTALLED.history is absent, hist_seed writes it AHEAD of the cap, PINNED, box-edit, py_compile and
+#        import checks. It is a copy of the live INSTALLED -- the state the next run accepts -- so a later refusal
+#        leaves the history consistent and nothing the live tree runs changed.
+#    (2) `systemd-analyze verify` runs AFTER the files and units are in place (step 3), because it reads the installed
+#        unit. A refusal there leaves the new files live and NOT recorded: INSTALLED still names the previous sha, and
+#        its message names the two repairs (fix the unit and re-run this sha, or restore the files from that sha).
+#    No other CHECK runs between the first write and the record (tests/test_install_history.py fences this list). An
+#    I/O failure of step 3 itself (install, daemon-reload) stops the script under set -eu and leaves the same unrecorded
+#    state as (2), with the same two repairs.
 # ⛔ THE COLLECTOR FILES THE OPS JOBS LOAD ARE PINNED TOO (Step 4 condition 2, r3): the whole IMPORT CLOSURE, not
 #    the direct imports — config.py (the root, the cap and the warn line), tier.py (the one-hour guard), liveness.py
 #    (the size check), and store.py and provenance.py, which tier.py and liveness.py load on every run.
@@ -133,7 +140,10 @@ if not os.path.exists(hist_path):
     sys.exit(0)
 data = open(hist_path, "rb").read()
 if not data.endswith(NL):
-    sys.exit("%s does not end in a newline" % hist_path)
+    sys.exit("%s does not end in a newline -- a short write. Repair: remove the bytes after its last newline; then, "
+             "if its last line differs from the live %s, add that line from the live record. If no complete line is "
+             "left (only a short seed leaves that, while the live record predates the history), remove the file and "
+             "the next run seeds it" % (hist_path, rec_path))
 lines = data[:-1].split(NL)
 prev = None
 for n, line in enumerate(lines, 1):

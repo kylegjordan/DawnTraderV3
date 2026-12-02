@@ -51,6 +51,16 @@ check("H0 the history is appended right after INSTALLED is written, and nowhere 
       WRITE_REC < CALL_APPEND and src.count("hist_append ") == 1, (WRITE_REC, CALL_APPEND))
 check("H0 the history is only ever appended or seeded (no truncating write of an existing file)",
       BLOCK.count(' >> "$HIST"') == 1 and BLOCK.count(' > "$HIST"') == 1 and "[ ! -f \"$HIST\" ]" in BLOCK)
+# Langston P10 Step 4 on 5e6175980, fold (1): the header lists every failure point between the first write and the
+# record. The seed is one; `systemd-analyze verify` in step 3 is the other, and it must be the ONLY refusal there.
+HEADER = src[:src.index(NL + "set -eu" + NL)]
+STEP3 = src[INSTALL_STEP:src.index("# ── 4. the record")]
+STEP3_FAILS = [l for l in STEP3.split(NL) if "|| fail" in l]
+check("H0 the header names TWO exceptions, the seed and systemd-analyze verify (fold 1)",
+      "TWO NAMED EXCEPTIONS" in HEADER and "ONE NAMED EXCEPTION" not in HEADER and "hist_seed writes it" in HEADER
+      and "`systemd-analyze verify` runs AFTER the files" in HEADER)
+check("H0 step 3 holds exactly one refusal, and it is systemd-analyze verify (the header's second exception)",
+      len(STEP3_FAILS) == 1 and "systemd-analyze verify" in STEP3_FAILS[0], STEP3_FAILS)
 
 work = tempfile.mkdtemp(prefix="tw-hist-")
 dest = os.path.join(work, "dest")
@@ -171,6 +181,21 @@ check("H5 a history line that is not one JSON record refuses", r.returncode != 0
 r = state(C, A + B + C[:-1])
 check("H5 a history with no final newline refuses", r.returncode != 0 and "does not end in a newline" in r.stderr,
       (r.returncode, r.stderr))
+check("H5 fold 2: the no-final-newline refusal names the partial-byte repair",
+      "remove the bytes after its last newline" in r.stderr and "add that line from the live record" in r.stderr
+      and "remove the file and the next run seeds it" in r.stderr, r.stderr)
+write(hist, A + B)                               # the repair, first half: the partial bytes removed
+r = run("hist_check")
+check("H5 fold 2: with the partial bytes removed, a history one line behind the live record still refuses",
+      r.returncode != 0 and "does not end with the live" in r.stderr, (r.returncode, r.stderr))
+write(hist, A + B + C)                           # second half: the line added from the live record
+r = run("hist_check")
+check("H5 fold 2: the named repair (remove the partial bytes, add the live line) is accepted", r.returncode == 0, r.stderr)
+r = state(A, A[:30])                             # a short seed: no complete line, live record predates the history
+check("H5 fold 2 POSITIVE CONTROL: a short seed with no complete line refuses", r.returncode != 0, r.stderr)
+os.remove(hist)                                  # the named repair for that case
+r = run("hist_check")
+check("H5 fold 2: removing a history with no complete line is accepted as a seed", r.returncode == 0, r.stderr)
 r = state(C, None)
 check("H6 a missing history refuses when the live record says its install kept one",
       r.returncode != 0 and "removed on the box" in r.stderr, (r.returncode, r.stderr))

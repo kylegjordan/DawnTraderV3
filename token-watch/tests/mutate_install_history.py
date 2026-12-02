@@ -44,6 +44,13 @@ MUTANTS = [
      [(I, "if lines[-1] + NL != live:", "if False:")]),
     ("C-2 (Step 4 on 7f63a720f) the append refusal drops the partial-write repair", T,
      [(I, " (if the last line of $HIST is incomplete, a short write, remove those partial bytes first)", "")]),
+    # The two folds (Langston Step 4 on 5e6175980).
+    ("fold 1 the header names only the seed exception", T,
+     [(I, "TWO NAMED EXCEPTIONS", "ONE NAMED EXCEPTION")]),
+    ("fold 1 a second refusal is added inside step 3", T,
+     [(I, "systemctl daemon-reload" + NL, "systemctl daemon-reload || fail \"daemon-reload failed\"" + NL)]),
+    ("fold 2 the no-final-newline refusal drops the repair", T,
+     [(I, " Repair: remove the bytes after its last newline; then, ", " ")]),
 ]
 files = sorted({f for _n, _t, edits in MUTANTS for f, _a, _b in edits})
 orig = {f: open(f, encoding="utf-8").read() for f in files}
