@@ -110,6 +110,72 @@ They go eligible at 30 days on 2026-11-30. **Prediction:** at the 11-30/12-01 sw
 
 Record actual results in the Progress Report and resolve the Dec 2 reminder with the published evidence. The Nov 29 baseline and §3 acceptance criteria stand as recorded.
 
+### 3c. December 2 results (CC-A, alert `d2fd4dce`)
+
+**Snapshot.** One repeatable-read transaction through `dt-sql`, `now()` = **2026-12-02 06:02:31.760964Z**, closed 06:02:32.369Z with `COMMIT`. Serving build `8f97c294ed705fab920245762183632eec7bad71` (`dist/BUILD_SHA`), the same R3 build as §3a. Catalog identity: the prep catalog read and the in-transaction read listed the same **102** leaves under the six parents, in the same order with the same bounds: six November monthlies and 96 December dailies (16 per parent, Dec 1–16), and no default leaf. The read-only setting was dropped from the `BEGIN` line because `dt-sql` refuses SQL that names it. `dt-sql`'s own database role is read-only.
+
+**R2 / R2C.** R2 returned 0 monthly leaves at or after `2026_12`. Its positive control (the same filter at `2026_11`) returned the six November monthlies.
+
+**R3.** 66 manifest rows created in the prior four days for the six parents. All are `warm` / `active` / `source-count-matched`. The Dec 2 B75 run `9a2f475e` dropped only tables outside the six.
+
+**(b0) October reclamation.** The roll-up fall is the §3a baseline minus the Dec 2 R1.
+
+| Parent | §3a baseline | Dec 2 R1 | Fall | Oct receipt | g = receipt − fall | Dec dailies (upper bound) | g − dailies |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `crypto_spot_ticker_snap` | 6,034,489,344 | 3,183,394,816 | 2,851,094,528 | 3,146,555,392 | 295,460,864 | 132,833,280 | 162,627,584 |
+| `exit_decision_archive` | 28,909,568 | 17,612,800 | 11,296,768 | 13,443,072 | 2,146,304 | 2,023,424 | 122,880 |
+| `macro_feed_archive` | 41,181,184 | 21,553,152 | 19,628,032 | 21,225,472 | 1,597,440 | 1,441,792 | 155,648 |
+| `pair_scan_archive` | 11,666,644,992 | 5,730,508,800 | 5,936,136,192 | 6,533,939,200 | 597,803,008 | 324,583,424 | 273,219,584 |
+| `signal_eval_provenance` | 12,072,091,648 | 6,064,939,008 | 6,007,152,640 | 6,654,566,400 | 647,413,760 | 334,766,080 | 312,647,680 |
+| `xstock_perp_ticker_snap` | 3,793,780,736 | 2,005,475,328 | 1,788,305,408 | 1,974,263,808 | 185,958,400 | 81,461,248 | 104,497,152 |
+
+- **Drop proof: PASS for all six.** No `_2026_10` leaf remains in any of the six partition trees (full census). OCTN, the distinct October labels per parent counted as total / verified / dropped: 1/1/1 for the four whole-month parents, with `original_partition_size_bytes` equal to the receipt. For `pair_scan_archive` and `signal_eval_provenance` it is 31/31/31, sliced, with per-slice original bytes 0 by design. Every drop has a verified, `source-count-matched` manifest row.
+- **Magnitude, read literally: NOT MET for any of the six.** Each roll-up fell by less than its October monthly, and in each case the gap `g` is larger than the December dailies that grew in the same interval. That is the tolerance §3 wrote.
+- **Residual, measured at the object** (second read, repeatable read, 06:04:56–06:05:09Z). The interval also contains writes to each table's **November** monthly between the Nov 29 baseline and the Dec 1 cutover, and §3's tolerance did not provide for them. Rows in each `_2026_11` leaf with `captured_at` at or after the §3a snapshot, converted to bytes at that leaf's average row size (`pg_total_relation_size` ÷ `reltuples`):
+
+| Parent | Nov rows after baseline | Nov leaf bytes | reltuples | Nov growth (estimate) | (Nov est. + dailies) ÷ g |
+|---|---:|---:|---:|---:|---:|
+| `crypto_spot_ticker_snap` | 589,131 | 3,050,561,536 | 9,720,674 | 184,882,280 | 1.075 |
+| `exit_decision_archive` | 375 | 15,589,376 | 7,059 | 828,165 | 1.329 |
+| `macro_feed_archive` | 2,520 | 20,111,360 | 40,596 | 1,248,414 | 1.684 |
+| `pair_scan_archive` | 274,075 | 5,405,925,376 | 5,147,978 | 287,807,951 | 1.024 |
+| `signal_eval_provenance` | 910,644 | 5,730,172,928 | 16,504,121 | 316,172,403 | 1.005 |
+| `xstock_perp_ticker_snap` | 331,485 | 1,924,014,080 | 5,414,341 | 117,794,909 | 1.072 |
+
+  For every parent, the November estimate plus the December upper bound covers `g` (ratio ≥ 1). Both terms are estimates: `reltuples` is a planner statistic, and a pre-created daily leaf's size includes its empty footprint. So this **explains** the residual. It does not re-grade the leg. **Open for the deciders named in §3 (CC-A with Langston):** is (b0) a PASS with the November-tail term recorded, or a FAIL under the tolerance as written? The criterion text is not amended here.
+
+**(a) December writes: PASS.** Every leaf whose bound admits a row at or after Dec 1 was probed: 96 of 96 (16 per parent). All 96 match the daily witness shape (expected name and an exact one-day UTC bound). Rows exist in exactly `_2026_12_01` and `_2026_12_02` of each parent. The later dailies are pre-created and empty. No monthly child `>= 2026_12` exists (R2). The probe was `exists(select 1 from only <leaf>)` without the `captured_at` filter written in §3b. That is equivalent here because every probed leaf's lower bound is on or after Dec 1, so any row it holds is at or after Dec 1.
+
+**Data Archive re-time.** Authenticated `dt-api` GET, one window at a time, as `deploy` on staging, build `8f97c294e`. Wall time is measured on the server around the `dt-api` call, so it includes `dt-api`'s own overhead.
+
+| Window | Call | Start (UTC) | Wall time | HTTP | `timedOut` rows | Result kinds that are not `exact` |
+|---|---|---|---:|---|---|---|
+| `rolling_24h` | first | 06:07:55.654 | 9.9 s | 200 | 0 of 5 | total: `signal_eval_archive`, `signal_eval_provenance` estimate |
+| `rolling_24h` | repeat | 06:08:05.583 | 9.3 s | 200 | 0 of 5 | same |
+| `rolling_7d` | first | 06:08:14.913 | 19.8 s | 200 | 0 of 5 | `signal_eval_archive` estimate; `signal_eval_provenance` in-window `lower_bound` |
+| `rolling_7d` | repeat | 06:08:34.755 | **20.5 s** | 200 | 0 of 5 | `signal_eval_archive` estimate; `signal_eval_provenance` in-window `estimate` |
+| `rolling_30d` | first | 06:08:55.251 | 17.0 s | 200 | 0 of 5 | `signal_eval_archive` estimate + `windowPartial`; `signal_eval_provenance` in-window `lower_bound` |
+| `rolling_30d` | repeat | 06:09:12.244 | 14.0 s | 200 | 0 of 5 | same |
+
+All six calls finished under the 30 s client abort, and none reported a timed-out row. `rolling_7d` sat at the prior 20 s line, and its repeat crossed it by 0.5 s. That is within the 24 s ceiling §4 predicted once provenance turned daily. The first call is the first observed call on a process that has been serving since the Nov 28 restart, not a cold measurement.
+
+**Second run, with the pool sampled.** The pool sampler beside the first run ran past `dt-sql`'s 300 s call limit and was refused (alert `3531b282`), so it produced no pool figures. The same six calls were repeated with the sampler split into four calls of about 117 s each:
+
+| Window | Call | Start (UTC) | Wall time | HTTP | `timedOut` rows |
+|---|---|---|---:|---|---|
+| `rolling_24h` | first | 06:18:04.572 | 8.5 s | 200 | 0 of 5 |
+| `rolling_24h` | repeat | 06:18:13.108 | 8.1 s | 200 | 0 of 5 |
+| `rolling_7d` | first | 06:18:21.195 | **21.6 s** | 200 | 0 of 5 |
+| `rolling_7d` | repeat | 06:18:42.821 | 19.2 s | 200 | 0 of 5 |
+| `rolling_30d` | first | 06:19:01.998 | 16.4 s | 200 | 0 of 5 |
+| `rolling_30d` | repeat | 06:19:18.438 | 14.2 s | 200 | 0 of 5 |
+
+Result kinds matched the first run's, with one exception: on the `rolling_7d` repeat, `signal_eval_provenance`'s in-window kind was `lower_bound` (the first run's repeat said `estimate`). Over the twelve calls the slowest was 21.6 s (`rolling_7d`), under the 24 s ceiling and the 30 s abort.
+
+**Pool during the second run.** `pg_stat_activity` by `application_name`, sampled 800 times from 06:17:04.8 to 06:24:53Z (about one sample every 0.58 s, four `dt-sql` calls with gaps of about 2 s between them). A sampler, not a trace: a burst shorter than the interval can fall between samples.
+- **`dawntrader_diag`:** in use from 06:18:05 to 06:19:32.2, the span of the six calls, and at no other sample. Peak 2 in use of 2 open.
+- **`dawntrader_main`:** peak **7 in use of 10 open**, at 06:19:15.5. In the 150 samples inside the calls, the mean was 1.91 in use and 15 samples showed 5 or more. In the 650 samples outside, the mean was 0.24 and 1 sample showed 5 or more. All 88 per-query rows captured at those peaks are trading-engine reads and archive or ticker writes. None is a Data Archive query (0 rows naming `pg_class`, `reltuples`, `pg_inherits` or the archive-status route). The main pool was never full. Why it was busier during the calls is not established here: the sample shows when, not why.
+
 ## 4. What is unproven, stated as unproven
 
 - Everything in §3. The cutover is in place; how it behaves is not observed.
@@ -118,7 +184,8 @@ Record actual results in the Progress Report and resolve the Dec 2 reminder with
 - The estimates rest on the DROP-only premise. If row deletes are ever added to these tables, the labels must be revisited.
 - **Placed on this batch, not built** (Langston, fold-r2 attack (a)): an elapsed-ms record on both arms of the non-daily slice ask, with the partition's `reltuples` beside it, so a skip gate could later be sized from at least 3 points. Not a new row.
 - **Input recorded, criterion unchanged (NEW Claude, Discord `1571674926539345951`, KD-84 r7 `c2362762e`):** the RTB pool fix (row 9j, after B-ENTRY-GATE closes) brings back the `rtb_shadow_pool_members` write rate inside this window, at one row per member per cycle. That table is not one of the six, and every PASS/FAIL leg is per table. It affects only the whole-database series, which §3 reads as context only.
-- The post-12-01 re-time of the endpoint, when provenance turns daily (worst case 18 s → ceiling 24 s): due in window leg (a)'s read.
+- The post-12-01 re-time of the endpoint, when provenance turns daily (worst case 18 s → ceiling 24 s): **done Dec 2** (§3c). Slowest of twelve calls 21.6 s, under the ceiling. Still unproven: why the main pool ran busier while the calls ran (§3c), and the timing on a cold process.
+- **(b0) is not graded.** §3c reads it literally as NOT MET for all six, and measures a November-tail term the tolerance did not provide for. The decision is open with CC-A and Langston.
 
 ## 5. Governance files changed so far (Step 10, 2026-11-15)
 
