@@ -142,7 +142,35 @@ Record actual results in the Progress Report and resolve the Dec 2 reminder with
 | `signal_eval_provenance` | 910,644 | 5,730,172,928 | 16,504,121 | 316,172,403 | 1.005 |
 | `xstock_perp_ticker_snap` | 331,485 | 1,924,014,080 | 5,414,341 | 117,794,909 | 1.072 |
 
-  For every parent, the November estimate plus the December upper bound covers `g` (ratio ≥ 1). Both terms are estimates: `reltuples` is a planner statistic, and a pre-created daily leaf's size includes its empty footprint. So this **explains** the residual. It does not re-grade the leg. **Open for the deciders named in §3 (CC-A with Langston):** is (b0) a PASS with the November-tail term recorded, or a FAIL under the tolerance as written? The criterion text is not amended here.
+  Both terms in this table are estimates: `reltuples` is a planner statistic, and a pre-created daily leaf's size includes its empty footprint. They are superseded by the exact counts below.
+
+**(b0) RULING — Langston, 2026-12-02 (Discord `1577574521781751930`), CC-A concurring; the two deciders §3 names. §3's criterion text is NOT amended.**
+> **(b0) PASS on the drop leg. The magnitude leg is VACATED AS UNMEASURED — not failed, and not passed on the November explanation.**
+
+- **Drop leg, as Langston re-derived it.** Each parent holds 17 leaves (the November monthly and 16 December dailies), with 0 default leaves and no `_2026_10` leaf; positive control, the same query returns all six November monthlies. Manifest label `2026-10`: one row each for the four whole-month parents, `original_partition_size_bytes` equal to the receipt (3,146,555,392 · 13,443,072 · 21,225,472 · 1,974,263,808), dropped 12-01 02:25–03:26Z. `pair_scan_archive` and `signal_eval_provenance`: 31/31 each, each set stamped by a single transaction (03:26:30.078505Z and 04:05:48.879535Z). `completeness_basis` control: two older rows read `unverified-legacy`, so the column discriminates.
+- **Magnitude leg, exact counts** (Langston derived them; CC-A re-derived them with `count(*)` on each `_2026_11` leaf and they match). November-tail bytes = rows after the §3a snapshot × the leaf's bytes ÷ its exact row count:
+
+| Parent | g | Nov tail, exact | `reltuples` low by | (Nov exact + dailies) ÷ g |
+|---|---:|---:|---:|---:|
+| `crypto_spot_ticker_snap` | 295,460,864 | 179,397,471 | 2.97% | 1.057 |
+| `exit_decision_archive` | 2,146,304 | 796,243 | 3.85% | 1.314 |
+| `macro_feed_archive` | 1,597,440 | 1,174,767 | 5.90% | 1.638 |
+| `pair_scan_archive` | 597,803,008 | 269,404,528 | 6.39% | **0.994** (short 3,815,056 B) |
+| `signal_eval_provenance` | 647,413,760 | 308,159,748 | 2.53% | **0.993** (short 4,487,932 B) |
+| `xstock_perp_ticker_snap` | 185,958,400 | 111,843,276 | 5.05% | 1.040 |
+
+- **Why it is not PASSED on the November explanation.** On exact counts two parents fall short. An empty daily leaf is 57,344 B (`pair_scan_archive`) or 16,384 B (`signal_eval_provenance`), so at most 0.92 MB and 0.26 MB of the daily term could predate the baseline. Closing the remaining gap needs late-November rows 1.42% and 1.46% denser than the leaf average, which is inside the 2.5–6.4% noise this instrument carries. The magnitude leg cannot be decided with it.
+- **Why it is not a FAIL.** No interval §3 permits excludes the 11-29 → 12-01 writes into the then-live November monthly, which the tolerance never named. All six tables exceed the literal tolerance, and the smallest table shows the largest ratio (1.638): the signature of a missing term, not of a broken drop.
+- ⛔ **CONSEQUENCE: nobody may cite (b0) as evidence that the roll-up fall is byte-conserving. It establishes that the October partitions are gone and proven, and nothing about byte accounting.**
+- **DISPOSITION: folded into the work in hand** (§9.4 disposition 1). The byte-conservation check moves to the (b) leg (12-30 → 01-04), instrumented per the rider in §3d. No new row, no Kyle slot, no board move.
+
+### 3d. Rider dated 2026-12-02 — NOT an edit to §3
+
+Landed by CC-A at Langston's direction. Item 1's wording is CC-A's draft and stands once Langston co-signs it. The rider binds the (b) leg before its 12-30 baseline is taken.
+
+1. **(b) has no tolerance clause, and it needs one.** Proposed: for each of the six parents, the roll-up's fall from the 12-30 baseline to the 01-04 read is accounted leaf by leaf, as each dropped leaf's 12-30 size minus each surviving leaf's measured growth minus each new leaf's size. **PASS:** each `_2026_11` monthly (and any daily dropped in the interval) is absent at 01-04 and has a verified, proven manifest row whose `original_partition_size_bytes` equals that leaf's 12-30 size. A `_2026_11` monthly takes no writes after the Dec 1 cutover, so its size should not move between 12-30 and its drop. **FAIL:** a dropped leaf is still present, has no verified, proven row, or its receipt differs from its 12-30 size.
+   ⚠️ **Stated limit:** the roll-up is the sum of its leaves, so the parent-level accounting balances by construction and cannot fail on its own. The checks that can come out differently are the leaf-level ones: absence, the manifest row, and receipt against the 12-30 size.
+2. **Instrument (b) at the LEAF, not the parent.** On 12-30, take a per-leaf census: the §3a query one join deeper, giving `pg_total_relation_size` per leaf under each of the six parents, in one repeatable-read transaction. The 01-04 read repeats it. Every figure is then a before-minus-after on a named leaf, so no term rests on `reltuples`.
 
 **(a) December writes: PASS.** Every leaf whose bound admits a row at or after Dec 1 was probed: 96 of 96 (16 per parent). All 96 match the daily witness shape (expected name and an exact one-day UTC bound). Rows exist in exactly `_2026_12_01` and `_2026_12_02` of each parent. The later dailies are pre-created and empty. No monthly child `>= 2026_12` exists (R2). The probe was `exists(select 1 from only <leaf>)` without the `captured_at` filter written in §3b. That is equivalent here because every probed leaf's lower bound is on or after Dec 1, so any row it holds is at or after Dec 1.
 
@@ -185,7 +213,8 @@ Result kinds matched the first run's, with one exception: on the `rolling_7d` re
 - **Placed on this batch, not built** (Langston, fold-r2 attack (a)): an elapsed-ms record on both arms of the non-daily slice ask, with the partition's `reltuples` beside it, so a skip gate could later be sized from at least 3 points. Not a new row.
 - **Input recorded, criterion unchanged (NEW Claude, Discord `1571674926539345951`, KD-84 r7 `c2362762e`):** the RTB pool fix (row 9j, after B-ENTRY-GATE closes) brings back the `rtb_shadow_pool_members` write rate inside this window, at one row per member per cycle. That table is not one of the six, and every PASS/FAIL leg is per table. It affects only the whole-database series, which §3 reads as context only.
 - The post-12-01 re-time of the endpoint, when provenance turns daily (worst case 18 s → ceiling 24 s): **done Dec 2** (§3c). Slowest of twelve calls 21.6 s, under the ceiling. Still unproven: why the main pool ran busier while the calls ran (§3c), and the timing on a cold process.
-- **(b0) is not graded.** §3c reads it literally as NOT MET for all six, and measures a November-tail term the tolerance did not provide for. The decision is open with CC-A and Langston.
+- **(b0) is ruled (§3c): PASS on the drop leg, magnitude VACATED AS UNMEASURED.** Byte conservation across the October drop is therefore unproven, and it is not to be cited as proven. It is tested next on the (b) leg under the §3d rider.
+- **`reltuples` runs 2.5–6.4% below the exact row count on these six November partitions** (§3c, exact table). Any leg sized from it inherits that error, which is why §3d instruments (b) per leaf by size, with no row-count term.
 
 ## 5. Governance files changed so far (Step 10, 2026-11-15)
 
