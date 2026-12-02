@@ -313,7 +313,7 @@ describe('B-SYMBOL-CLASS-IDENTITY P8 — regimePhaseStore instrument key', () =>
       },
       now,
     );
-    expect(result).toEqual({ loaded: 2, expired: 1, legacyDropped: 2 });
+    expect(result).toEqual({ loaded: 2, expired: 1, legacyDropped: 2, malformed: 0 });
     expect(regimePhaseStore.peekAgeMs('crypto_spot', 'ETH/USD', now)).toBe(60_000);
     expect(regimePhaseStore.peekAgeMs('xstock_spot', 'DASH/USD', now)).toBe(60_000);
     expect(regimePhaseStore.peekAgeMs('crypto_spot', 'DASH/USD', now)).toBeUndefined();
@@ -340,5 +340,61 @@ describe('B-SYMBOL-CLASS-IDENTITY P8 — regimePhaseStore instrument key', () =>
     expect(() => regimePhaseStore._hydrateForTests({ 'bogus_class|BTC/USD': e }, now)).toThrow(/ASSET_SYMBOL_KEY/);
     expect(() => regimePhaseStore._hydrateForTests({ '|BTC/USD': e }, now)).toThrow(/ASSET_SYMBOL_KEY/);
     expect(() => regimePhaseStore._hydrateForTests({ 'crypto_spot|XBT/USD': e }, now)).toThrow(/canonical/);
+  });
+
+  // B-SYMBOL-CLASS-IDENTITY G3b call 9 (Langston): the value axis is counted, staleness is
+  // judged before the key is parsed, and a refusal commits nothing.
+  it('hydrate counts and logs entries with no regime or no finite enteredAt as malformed', () => {
+    const warnSpy = vi_spy_console_warn();
+    const now = 48 * 60 * 60 * 1000;
+    const r = regimePhaseStore._hydrateForTests(
+      {
+        'crypto_spot|ETH/USD': { regime: 'TFS', enteredAt: now - 60_000, lastSeenAt: now - 1000 },
+        'crypto_spot|SOL/USD': { regime: '', enteredAt: now - 60_000, lastSeenAt: now - 1000 } as any,
+        'crypto_spot|ADA/USD': { regime: 'TFS', enteredAt: Number.NaN, lastSeenAt: now - 1000 },
+        'crypto_spot|DOT/USD': null as any,
+      },
+      now,
+    );
+    expect(r).toEqual({ loaded: 1, expired: 0, legacyDropped: 0, malformed: 3 });
+    expect(regimePhaseStore.size()).toBe(1);
+    expect(warnSpy.calls.some((c) => /\[MALFORMED\] dropped 3 persisted entries/.test(c.join(' ')))).toBe(true);
+    warnSpy.restore();
+  });
+
+  it('hydrate logs no MALFORMED line when every value is well formed (negative control)', () => {
+    const warnSpy = vi_spy_console_warn();
+    const now = 48 * 60 * 60 * 1000;
+    const r = regimePhaseStore._hydrateForTests(
+      { 'crypto_spot|ETH/USD': { regime: 'TFS', enteredAt: now - 1, lastSeenAt: now - 1 } },
+      now,
+    );
+    expect(r.malformed).toBe(0);
+    expect(warnSpy.calls.some((c) => /MALFORMED/.test(c.join(' ')))).toBe(false);
+    warnSpy.restore();
+  });
+
+  it('a stale entry with a bad key is expired, not refused (staleness before the key parse)', () => {
+    const now = 48 * 60 * 60 * 1000;
+    const stale = { regime: 'TFS', enteredAt: 1, lastSeenAt: 1 };
+    const r = regimePhaseStore._hydrateForTests({ 'bogus_class|BTC/USD': stale }, now);
+    expect(r).toEqual({ loaded: 0, expired: 1, legacyDropped: 0, malformed: 0 });
+  });
+
+  it('a refused key commits nothing: the good entry before it is absent from the store', () => {
+    const now = 48 * 60 * 60 * 1000;
+    const fresh = { regime: 'TFS', enteredAt: now - 60_000, lastSeenAt: now - 1000 };
+    let message = '';
+    try {
+      regimePhaseStore._hydrateForTests({ 'crypto_spot|ETH/USD': fresh, 'bogus_class|BTC/USD': fresh }, now);
+    } catch (err) {
+      message = err instanceof Error ? err.message : String(err);
+    }
+    expect(message).toMatch(/\[KEY_REFUSED\]/);
+    expect(message).toMatch(/nothing committed/);
+    expect(message).toMatch(/1 staged/);
+    expect(message).toMatch(/ASSET_SYMBOL_KEY/);
+    expect(regimePhaseStore.size()).toBe(0);
+    expect(regimePhaseStore.peekAgeMs('crypto_spot', 'ETH/USD', now)).toBeUndefined();
   });
 });

@@ -413,3 +413,84 @@ Each guard catches only `AssetSymbolKeyRefusal`; any other error still throws.
 
 ### G3b, as dispatched next
 P7 `2811e64ef` + the MCE pair-scan fix `4562dc764` + P8 `c5140ed6a` + `be5a79b7b`, one gate.
+- **`be5a79b7b` Test Suite, settled:** run `46886696566` at `70a3cf835`, a descendant (`git merge-base --is-ancestor be5a79b7b 70a3cf835` true), was green on all four jobs by per-job conclusion.
+
+## G3b — SENT BACK (Langston `1577674632914538598`), and the fixes
+
+Calls 2-8 PROCEED. Two blocking findings (F1, F2 = call 9), one correction to a ledger sentence (F3), one carried with no work (F4).
+
+### F1 (blocking) — the MCE vote catch in `getMarketIndicators` was bare
+**My G3b containment table was wrong on this row.** It said the MCE vote failure was contained because `routes.ts:735-736` reports it. Those lines read the TELEMETRY aggregator, not the MCE. The catch at `market-indicators.ts:418` (at `60b04e519`) was `catch {}`: a throwing MCE collector was swallowed, the VTS telemetry vote substituted, `voteStatus` still read `LIVE`, and nothing was emitted. A key refusal inside the MCE would have been invisible.
+
+**Fix (`server/services/market-indicators.ts`):**
+- `ClassIndicatorState.mceVoteFailures` (`:186-187`), initialised `0` (`:200`).
+- `recordMceVoteFailure(assetClass, s, error)` (`:217`; the cap constant `:215`): increments the class count; warns `[MarketIndicators][MCE_VOTE_FAILED] class=<class> … (total failures for class N): <reason>` on the first occurrence of each distinct (class, reason), and at every power of ten of the class total. **The set of seen reasons is capped at 50** (`MCE_VOTE_FAILURE_REASON_CAP`), so an error whose text varies on every throw cannot warn on every call or grow the set without bound; past the cap only the power-of-ten lines fire. The count is never capped.
+- `getMceVoteFailureCount(assetClass)` exported, the reader for tests and status.
+- The catch now binds `error` and calls `recordMceVoteFailure` (`:457`) before the unchanged telemetry fallback.
+
+BEFORE / AFTER at the catch:
+```ts
+// BEFORE (60b04e519)
+  } catch {
+    dominantRegime = telemetry.getDominantRegimeForClass(assetClass);
+  }
+// AFTER
+  } catch (error) {
+    recordMceVoteFailure(assetClass, s, error);
+    dominantRegime = telemetry.getDominantRegimeForClass(assetClass);
+  }
+```
+
+**The corrected containment row:** MCE vote failure in `getMarketIndicators` — contained by the telemetry fallback (unchanged), and now COUNTED per class and LOGGED under `[MCE_VOTE_FAILED]`. `routes.ts:735-736` is struck from the row: it is the telemetry aggregator's own report and says nothing about the MCE.
+
+### F2 (blocking, call 9) — the regime-phase hydrate
+Three defects in `regimePhaseStore.hydrate` (`server/core/metrics/regime-phase.ts`) at `60b04e519`:
+1. **A refused key on the NEW path hard-failed boot under the wrong label.** `hydrate` ran inside the JSON-parse try, so a key refusal came out as `load-corrupt` ("unparseable JSON") when the JSON had parsed.
+2. **A refusal left a PARTIAL store.** `hydrate` wrote each entry into `this.entries` as it went; a refusal part-way left the earlier entries loaded. On the LEGACY path the catch only warned, so the half-loaded store then ran — and was persisted to the NEW path on the next write, truncated.
+3. **The key was parsed BEFORE the staleness check**, so an entry that would be expired anyway could refuse the whole load. And an entry with no regime or no finite `enteredAt` was dropped SILENTLY.
+
+**Fix:** `hydrate` is split into `stageHydrate` (`:244`, validates into a NEW map, touches nothing live) and `commitHydrate` (`:278`, applies and logs). Per entry, in order: no separator ⇒ legacy, dropped + counted · no regime / non-finite `enteredAt` ⇒ MALFORMED, dropped + counted · last seen >24h ⇒ expired, dropped + counted · THEN the key parse, which on failure throws `[regimePhaseStore][KEY_REFUSED] persisted key "<k>" refused (before refusal: N staged, N legacy, N malformed, N expired; nothing committed): <inner>`.
+- **NEW path:** JSON parse failure ⇒ `[load-corrupt]` (unchanged). Stage failure ⇒ a separate `[load-key-refused]` hard fail (`:180`) carrying the `[KEY_REFUSED]` text. Commit only after the whole file passes.
+- **LEGACY path:** stage, then commit. On failure: `Failed to load LEGACY persisted state (nothing loaded, cold start)` (`:215`) — nothing was committed, so the store really is empty and nothing truncated is persisted.
+- `commitHydrate` emits `[KEY_MIGRATION]` (unchanged) and a new `[MALFORMED] dropped N persisted entries …`.
+- `HydrateCounts` gains `malformed`; `_hydrateForTests` stages and commits exactly as a load does.
+
+BEFORE / AFTER, the per-entry order:
+```ts
+// BEFORE (60b04e519)
+      parseAssetSymbolKey(key); // throws
+      if (entry && entry.regime && Number.isFinite(entry.enteredAt)) {
+        if (entry.lastSeenAt && now - entry.lastSeenAt > STALE_HARD_EXPIRY_MS) { expired++; continue; }
+        this.entries.set(key, entry);   // live store, mid-loop
+        loaded++;
+      }
+// AFTER
+      if (!entry || !entry.regime || !Number.isFinite(entry.enteredAt)) { malformed++; continue; }
+      if (entry.lastSeenAt && now - entry.lastSeenAt > STALE_HARD_EXPIRY_MS) { expired++; continue; }
+      try { parseAssetSymbolKey(key); } catch (err) { throw new Error(`[regimePhaseStore][KEY_REFUSED] … nothing committed): …`); }
+      staged.set(key, entry);           // staged map; committed only after the loop
+```
+
+### F3 — the `RUNNING_ISSUES` #1024 sentence
+`RUNNING_ISSUES.md:1061` said a malformed key "refuses the load (`[KEY_MIGRATION]`)" — wrong on both counts. Corrected in place with a note citing F3: on the legacy path a bare ticker gives `[KEY_MIGRATION]`, a bad value gives `[MALFORMED]`, a key that does not parse skips the whole legacy load (cold start) carrying `[KEY_REFUSED]`; on the new path the same refusal is `[load-key-refused]`.
+
+### F4 — carried, no work
+`priceSnapshots` keeps the raw symbol and the micro_trigger broadcast carries the bare ticker. Both are display-only; no identity decision reads them. Recorded for the completion report.
+
+### Carried to Steps 10 and 11 from this ruling
+- **Call 2:** the completion report names the `pair_scan_archive` two-population boundary (rows before and after this deploy), and I flag it to the row-119 owner.
+- **Step 10:** the System Manual gets the normaliser-coupling corollary; the ledger names `SPRINT_TO_LIVE_PLAN` row 19; `GOVERNANCE_EXCEPTIONS` is a REQUIRED row, not judged; the System Manual and System Impact Map are checked as content.
+
+### Tests
+- **New** `b-symbol-class-identity-mce-vote-failure.test.ts`, 3 tests: a healthy vote counts nothing and warns nothing (negative control); a throwing vote counts for crypto only, leaves xStock at 0, still reads `LIVE`, warns once for one reason over two throws; 120 distinct reasons on xStock count 120 and warn exactly 50 (49 reason slots + the total-100 line).
+- `b67-2-phase-dimension.test.ts`: the existing count assertion now expects `{loaded:2, expired:1, legacyDropped:2, malformed:0}`; 4 new tests — malformed (empty regime, NaN `enteredAt`, null value ⇒ `malformed:3`, size 1, one `[MALFORMED] dropped 3` line); negative control (no `[MALFORMED]` line when nothing is malformed); a stale entry with a bad key is expired, not refused; a good key then a bad key ⇒ throws `[KEY_REFUSED]` … `nothing committed` … `1 staged` … `ASSET_SYMBOL_KEY`, store size 0, the good key absent.
+- Both files: 32 tests pass. tsc baseline 314 = 314.
+
+**Mutation-proved, each restored byte-identical (`cmp`):**
+| # | mutation | caught by |
+|---|---|---|
+| M1 | the catch's `recordMceVoteFailure` call replaced by `void error` | F1 test 2 (`expected +0 to be 2`) |
+| M2 | key parse moved ahead of the staleness check | the stale-bad-key test, and the no-partial-commit test (`1 staged`) |
+| M3 | `this.entries.set` inside the staging loop | the no-partial-commit test (`expected 1 to be +0`) |
+| M4 | `malformed++` removed | the malformed-counts test |
+| M5 | the reason cap removed | F1 test 3 (`length of 50 but got 120`) |
