@@ -32,7 +32,8 @@ WHAT ONE RUN DOES, per `cold/*.gz` not modified in the last hour, oldest first:
 
 ERRORS ARE CLASSIFIED (Langston, Step 2 condition 4):
   • AUTH / TRANSPORT (401, 403, connection failures, timeouts, a 5xx or 429
-    that survives one retry) → ABORT the whole run at once. A revoked key or a
+    that survives one retry) → ABORT the whole run at once. An UPLOAD's one
+    retry goes to a NEW upload URL, never the one that failed (B2's rule; _call). A revoked key or a
     dead endpoint must not cost 86 full decompressions on the trading box.
   • PER-FILE INTEGRITY (a decompress that fails before EOF, a sha mismatch on
     the read-back, a 400 that rejects the body) → keep THAT file, log ERROR
@@ -155,9 +156,22 @@ def _b2_error(exc: urllib.error.HTTPError) -> tuple[str, str]:
         return "", ""
 
 
-def _call(make_request, what: str):
+def _call(make_request, what: str, before_retry=None):
     """Run `make_request()` (which opens and returns a response), retrying ONCE on a transient
-    failure. 401/403 and any failure that survives the retry are Abort; other HTTP errors are raised."""
+    failure. 401/403 and any failure that survives the retry are Abort; other HTTP errors are raised.
+
+    `before_retry`, when given, runs INSTEAD of the 2 s pause before the retry. The upload passes one that
+    takes a NEW upload URL: Backblaze's native-API rule for b2_upload_file is that a 5xx, 408 or connection
+    failure means "get a new upload URL and try again", with no back-off on the upload call itself
+    (backblaze.com/docs/cloud-storage-upload-files-with-the-native-api). MEASURED 2026-12-02 05:30Z: an upload
+    got 503, the retry reused the same URL, got 503 again, and the run aborted (alert 1cc09d63)."""
+    def pause(why):
+        if before_retry is None:
+            LOG.warning("%s: %s, retrying once", what, why)
+            time.sleep(2)
+        else:
+            LOG.warning("%s: %s, retrying once with a new upload URL", what, why)
+            before_retry()
     for attempt in (1, 2):
         try:
             return make_request()
@@ -171,16 +185,14 @@ def _call(make_request, what: str):
                 raise Abort("%s refused (%s %s): the key is wrong, revoked or not allowed this (%s)"
                             % (what, exc.code, code or "no code", msg or "no message"))
             if _transient(exc) and attempt == 1:
-                LOG.warning("%s: HTTP %s, retrying once", what, exc.code)
-                time.sleep(2)
+                pause("HTTP %s" % exc.code)
                 continue
             if _transient(exc):
                 raise Abort("%s failed twice (HTTP %s)" % (what, exc.code))
             raise
         except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as exc:
             if attempt == 1:
-                LOG.warning("%s: %s, retrying once", what, exc)
-                time.sleep(2)
+                pause(exc)
                 continue
             raise Abort("%s failed twice: %s" % (what, exc))
     raise Abort("%s: unreachable" % what)      # pragma: no cover
@@ -247,22 +259,28 @@ def get_upload_url(s: Session) -> tuple[str, str]:
     return d["uploadUrl"], d["authorizationToken"]
 
 
-def upload(path: str, name: str, sha1: str, size: int, upload_url: str, upload_token: str) -> dict:
-    headers = {
-        "Authorization": upload_token,
-        "X-Bz-File-Name": urllib.parse.quote(name, safe="/"),
-        "Content-Type": "application/gzip" if name.endswith(".gz") else "application/x-ndjson",
-        "Content-Length": str(size),
-        "X-Bz-Content-Sha1": sha1,
-    }
+def upload(path: str, name: str, sha1: str, size: int, upload_url: str, upload_token: str, remint) -> dict:
+    """Upload one file. `remint()` returns a fresh (upload URL, upload token) and is called before the one
+    retry, so the retry never goes back to the URL that just failed (see _call)."""
+    target = {"url": upload_url, "token": upload_token}
 
     def go():
+        headers = {
+            "Authorization": target["token"],
+            "X-Bz-File-Name": urllib.parse.quote(name, safe="/"),
+            "Content-Type": "application/gzip" if name.endswith(".gz") else "application/x-ndjson",
+            "Content-Length": str(size),
+            "X-Bz-Content-Sha1": sha1,
+        }
         with open(path, "rb") as fh:
-            req = urllib.request.Request(upload_url, data=fh, headers=headers, method="POST")
+            req = urllib.request.Request(target["url"], data=fh, headers=headers, method="POST")
             with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
                 return json.loads(resp.read().decode("utf-8"))
+
+    def fresh_url():
+        target["url"], target["token"] = remint()
     try:
-        return _call(go, "b2_upload_file %s" % name)
+        return _call(go, "b2_upload_file %s" % name, before_retry=fresh_url)
     except urllib.error.HTTPError as exc:     # 4xx other than 401/403: the body was rejected
         raise FileFailed("upload of %s rejected: HTTP %s %s" % (name, exc.code, exc.read()[:300]))
 
@@ -356,7 +374,7 @@ def move_one(s: Session, path: str, manifest_path: str) -> dict:
     upload_url, upload_token = get_upload_url(s)              # before any local work
     uncompressed = decompressed_size(path)                    # FileFailed on a truncated archive
     sha256, sha1, size = file_hashes(path)
-    up = upload(path, b2_name, sha1, size, upload_url, upload_token)
+    up = upload(path, b2_name, sha1, size, upload_url, upload_token, lambda: get_upload_url(s))
     if up.get("contentSha1") not in (sha1, "unverified:" + sha1) or int(up.get("contentLength", -1)) != size:
         raise FileFailed("B2 recorded a different body for %s (sha1 %s, %s B)"
                          % (name, up.get("contentSha1"), up.get("contentLength")))
@@ -387,7 +405,7 @@ def move_one(s: Session, path: str, manifest_path: str) -> dict:
 def upload_manifest(s: Session, manifest_path: str) -> None:
     sha256, sha1, size = file_hashes(manifest_path)
     url, tok = get_upload_url(s)
-    up = upload(manifest_path, MANIFEST_OBJECT, sha1, size, url, tok)
+    up = upload(manifest_path, MANIFEST_OBJECT, sha1, size, url, tok, lambda: get_upload_url(s))
     LOG.info("manifest uploaded (%d B, file id %s)", size, up["fileId"])
 
 

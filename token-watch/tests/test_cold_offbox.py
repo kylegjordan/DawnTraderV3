@@ -73,10 +73,14 @@ class Fake:
                           # 'wrongname' (one bucket, the WRONG one), 'noid', 'notdict',
                           # 'cap' (B2's measured download_cap_exceeded 403 on the read-back, after the first file),
                           # 'dl404' (the read-back refused with a plain 404),
-                          # 'manifestfail' (every file moves, the manifest's own upload is rejected)
+                          # 'manifestfail' (every file moves, the manifest's own upload is rejected),
+                          # 'busyurl' (each b2_get_upload_url mints a DISTINCT url + token; the FIRST url answers
+                          #  503 every time, as a busy B2 pod does, and any other url works)
     objects = {}          # fileId -> bytes
     names = {}            # fileId -> name
     calls = []
+    uploads = []          # (path, Authorization) of every upload attempt, in order
+    minted = 0            # b2_get_upload_url calls so far
 
 
 class H(BaseHTTPRequestHandler):
@@ -161,8 +165,15 @@ class H(BaseHTTPRequestHandler):
         body = self.rfile.read(n)
         base = "http://127.0.0.1:%d" % self.server.server_port
         if self.path.endswith("b2_get_upload_url"):
+            Fake.minted += 1
+            if "busyurl" in Fake.mode:
+                return self.send_json(200, {"uploadUrl": base + "/upload/%d" % Fake.minted,
+                                            "authorizationToken": "u%d" % Fake.minted})
             return self.send_json(200, {"uploadUrl": base + "/upload", "authorizationToken": "u"})
-        if self.path == "/upload":
+        if self.path == "/upload" or self.path.startswith("/upload/"):
+            Fake.uploads.append((self.path, self.headers.get("Authorization")))
+            if "busyurl" in Fake.mode and self.path == "/upload/1":
+                return self.send_json(503, {"code": "service_unavailable", "status": 503, "message": "c001_v0001 too busy"})
             if "manifestfail" in Fake.mode and "manifest" in (self.headers.get("X-Bz-File-Name") or ""):
                 return self.send_json(400, {"code": "bad_request", "status": 400, "message": "manifest rejected"})
             if "upload500" in Fake.mode:
@@ -192,6 +203,7 @@ def reset(files, *, mode=(), fresh=()):
     shutil.rmtree(os.path.dirname(MANIFEST), ignore_errors=True)
     os.makedirs(COLD)
     Fake.mode, Fake.objects, Fake.names, Fake.calls = set(mode), {}, {}, []
+    Fake.uploads, Fake.minted = [], 0
     out = {}
     for i, name in enumerate(files):
         p = os.path.join(COLD, name)
@@ -385,6 +397,21 @@ for label, mode in (("T6 a key with no prefix restriction", "wide"), ("T8 a key 
     check(label + ": exit 1", rc == 1)
     check(label + ": file kept", os.listdir(COLD) == ["a-2026-10-01.jsonl.gz"])
     check(label + ": no upload URL taken", not any("get_upload_url" in c for c in Fake.calls))
+
+# ── T22: a busy upload URL is abandoned for a NEW one, as B2 requires (alert 1cc09d63, 2026-12-02) ─────
+print("T22 expect: the first upload URL answers 503 -> the retry takes a NEW upload URL and token and succeeds: exit 0, "
+      "file moved and manifested; the retry never goes back to the busy URL (positive control: T5 still aborts when "
+      "every URL fails)")
+reset(["a-2026-10-01.jsonl.gz"], mode={"busyurl"})
+rc = run()
+check("T22 exit 0", rc == 0, "rc=%r" % rc)
+check("T22 file moved", os.listdir(COLD) == [], repr(os.listdir(COLD)))
+check("T22 one manifest line", len(manifest()) == 1, repr(manifest()))
+check("T22 first attempt went to the first URL", Fake.uploads[:1] == [("/upload/1", "u1")], repr(Fake.uploads))
+check("T22 the retry used a NEW url AND token", Fake.uploads[1:2] == [("/upload/2", "u2")], repr(Fake.uploads))
+check("T22 the busy URL was tried exactly once", sum(1 for u in Fake.uploads if u[0] == "/upload/1") == 1,
+      repr(Fake.uploads))
+check("T22 three URLs taken (file, its retry, the manifest)", Fake.minted == 3, "minted=%d" % Fake.minted)
 
 # ── dry run ─────────────────────────────────────────────────────────────────
 print("T9 expect: --dry-run touches nothing and calls nothing")

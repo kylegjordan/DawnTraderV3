@@ -54,6 +54,11 @@ MUTATIONS = [
     ("abort on transport failure off (carry on instead)",
      "                raise Abort(\"%s failed twice (HTTP %s)\" % (what, exc.code))",
      "                raise FileFailed(\"%s failed twice (HTTP %s)\" % (what, exc.code))", "FAIL T5"),
+    ("upload retry reuses the failed URL (no new upload URL taken)",
+     "        target[\"url\"], target[\"token\"] = remint()", "        pass", "FAIL T22"),
+    ("upload retry falls back to the plain pause (before_retry not passed)",
+     "        return _call(go, \"b2_upload_file %s\" % name, before_retry=fresh_url)",
+     "        return _call(go, \"b2_upload_file %s\" % name)", "FAIL T22"),
 ]
 
 src = open(SRC, encoding="utf-8").read().split("\n")
