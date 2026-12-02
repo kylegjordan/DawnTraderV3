@@ -7026,10 +7026,15 @@ export class ActiveExecutionEngine {
 
     // Phase 8.8.3-I7-PM-FOCUS (C1): Check for duplicate BEFORE creating trade
     // This prevents orphan trade records when duplicate is detected
+    // B-SYMBOL-CLASS-IDENTITY (row 19, #1024; Langston G1 B-1): a duplicate is a position on the SAME open-position key
+    // the database enforces — (symbol, asset_class, mode), unique_symbol_class_mode. Matching the ticker alone refused a
+    // DASH xStock while a DASH coin was held, which is the one case the new key exists to admit (OBJ-5).
     const existingPositions = await storage.getActiveOpenPositions(this.mode);
-    const existingPositionForSymbol = existingPositions.find(p => p.symbol === signal.symbol);
+    const isSameOpenKey = (p: { symbol: string; assetClass: string; mode: string }) =>
+      p.symbol === signal.symbol && p.assetClass === _openClass && p.mode === this.mode;
+    const existingPositionForSymbol = existingPositions.find(isSameOpenKey);
     if (existingPositionForSymbol) {
-      const existingCount = existingPositions.filter(p => p.symbol === signal.symbol).length;
+      const existingCount = existingPositions.filter(isSameOpenKey).length;
       console.log(`[I7-PM-FOCUS][DUP_GUARD_BLOCK] symbol=${signal.symbol} existingCount=${existingCount} action="skip_new_position"`);
       // P19-B5a: TCL duplicate-position reject capture (active path; the paper
       // engine open only runs when paper-active → dormant by construction).
