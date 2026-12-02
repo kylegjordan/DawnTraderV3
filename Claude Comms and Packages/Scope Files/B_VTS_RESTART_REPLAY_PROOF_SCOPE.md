@@ -33,9 +33,11 @@ The FX5 scanner's ideal-pool ranking is built from the last 24 hours of VTS tele
 ## 2. What the census found (at `7c716ba7b`)
 
 ### 2.1 The ranking (what must be reproduced)
-- Composite score `getCompositeScore` (`server/services/telemetry-aggregator.ts:893`): the LATEST entry per symbol, `finalScore·0.4 + hybridScore·0.3 + regimeWeight·0.2 + predictiveConfidence·0.1`, clamped to [0,1]. Weights from `SCANNER_PARAMS.TELEMETRY` (`server/config/system-guards.ts`): 0.4 / 0.3 / 0.2 / 0.1; `HISTORY_WINDOW_MS` 86,400,000; `MIN_SAMPLES` 3.
+- Composite score `getCompositeScore` (`server/services/telemetry-aggregator.ts:893`): the LATEST entry per symbol, `finalScore·0.4 + hybridScore·0.3 + regimeWeight·0.2 + predictiveConfidence·0.1`, clamped to [0,1]. Weights from `SCANNER_PARAMS.TELEMETRY` (`server/config/system-guards.ts`): 0.4 / 0.3 / 0.2 / 0.1; `HISTORY_WINDOW_MS` 86,400,000. ⛔ **`MIN_SAMPLES` 3 is NOT APPLIED on this path** (Langston r1 F): `this.minSamples` (`:131`) has no reader and the ranking path dropped it (`:924`); the only live `MIN_SAMPLES` is a local `= 10` in the drift check (`:452`/`:512`). The harness must not apply it (it would delete one-entry symbols such as POPCAT). Disposition on the dead private field: no work, named only; the System Manual §10 wording folds into §5.
+- **"Latest" is WRITE ORDER, not max timestamp** (Langston r1 2): `getCompositeScore` reads `entries[entries.length - 1]` (`:900`), and `lastUpdated` is stamped inside the writer (`:210`, `:250`) — it is not an input.
+- **Defaults are live values** (Langston r1 B): `hybridScore ?? 0`, `regimeWeight ?? 0`, `predictiveConfidence ?? 0.5` (`:246-249`). A durable NULL replays as `undefined`, never 0.
 - `getTopPairs` (`:917`) → `getTopPairsWithPool` (`:926`): 24h window filter (`:934`), score (`:937`), excludes `|score−0.5|<0.001` and `score≤0.001`, stable descending sort — **ties keep Map insertion order, i.e. the order of each symbol's FIRST write since boot.**
-- `getRankedPairs` (filter score>0) serves `/api/pairs/ranked` (`server/routes.ts:691-703`). ⇒ the `getTopPairs` order equals the ranked order minus the ≈0.5 scores, so the API is a valid observable.
+- `getRankedPairs` (filter score>0) serves `/api/pairs/ranked` (`server/routes.ts:691-703`). ⇒ the `getTopPairs` order equals the ranked order minus the ≈0.5 band AND the (0, 0.001] band (`:943` requires `score > 0.001`; `:1326` only `score > 0`), so the API is a valid observable once both bands are removed.
 - `finalScore` is the retired field, coalesced to 0 at both writers (#558 A2) — every composite carries a 0.4×0 term.
 
 ### 2.2 The writers (exactly two, both in `server/services/vts-runner.ts`)
@@ -43,7 +45,7 @@ The FX5 scanner's ideal-pool ranking is built from the last 24 hours of VTS tele
 - **Close write** `:4435` — all classes, from `trade`; `success = netPnl > 0`; no `volZ`/`trendZ`.
 - Write guard: `caller !== 'vts'` is blocked (`telemetry-aggregator.ts`, `recordPairTelemetry` :180-210).
 - **Shadow closes never write telemetry** (comment `vts-runner.ts:935`, allowlist `:4597`); twins (`mtTwin`) are excluded.
-- Readers of the window beyond the ranking: `:973`, `:1024`, `:1101`, `:1181`, `:1240`; eviction `flushStaleTelemetry` `:617`.
+- Window-filter sites (`historyWindowMs`, at `037ad3693`): `:219` (write prune), `:659`, `:934` (ranking), `:973`, `:1101`, `:1181`, `:1240`, `:1320` (ranked); eviction `flushStaleTelemetry` `:617`. *(r0 listed `:1024`, which is not a filter site, and omitted `:659`/`:1320` — corrected.)*
 - Repo-wide entry-point enumeration and the full who-writes/reads/mutates/deletes census are Step 2 work (`workflow-02` §9.5(a)); the two writers above are the census so far, labelled **NOT RE-READ** until then.
 
 ### 2.3 Spot checks — the design holds (snapshot `snap1`, `/api/pairs/ranked`, 2026-12-02T17:04:33Z, 134 pairs: crypto 8, xStock 126)
@@ -72,8 +74,22 @@ Change-class `non_architecture`: no runtime change. Step 6 (deploy) and Step 7 U
 ---
 
 ## 4. Provenance read (§9.5(b))
-- Telemetry ranking introduced under Directive 10.8 (`ed9b10ab0`); `c5afe0134` added the caller guard and a flush-on-restart then rehydrate from LIVE SQL — a no-op in paper mode, which is why the map is empty after every restart.
+- Telemetry ranking introduced under Directive 10.8 (`ed9b10ab0`); `c5afe0134` added the caller guard and the restart flush.
+- **Why the map is empty after every restart — THREE independent reasons, recorded at `RUNNING_ISSUES` `#624` (Langston r1 C; r0 named only one, wrongly as the cause):** (1) the class method `rehydrateTelemetryState` (`telemetry-aggregator.ts:788`) has **zero callers** — that, not paper mode, is the cause; (2) even if wired it loads `mode: 'live'` only, so it would restore nothing in paper mode, and the entry it builds sets **no `assetClass`**, so it is excluded from the class vote by construction; (3) the **module-level function of the same name** (`:1656`) restores only `cascadeHistory` and sets `rehydrated = true` (`:1667`) whenever the state file exists, which would suppress the method even if wired. The shared name is how this gets mis-stated; it bears on objective 6 and on KD-119's repair-then-delete duty.
 - `bridge/canonical/` covers the ideal pool only as "Top telemetry scores" (`Execution_Flow:353`, `Phase_11:293`) and is **silent on restart behaviour — that silence is itself a finding** (recorded, Step 10).
+
+## 3a. Conditions from Langston's scope review (r1, Discord `1577735891340890163`, PROCEED TO STEP 2 WITH CONDITIONS) — all accepted; Step 2 carries each
+1. **Window:** `[boot, T]` is the exactness window; transfer to `[T−24h, T]` is NOT implied. Add a **coverage-only** run over `[T−24h, T]`: rows per `exit_decision_archive` daily partition (cutover 2026-12-01, `daily-partition-cutover.ts:68`), the retention tier read (`b75-retention-sweep.ts:221`), and any gap at the 12-01 boundary.
+2. **Time axis replaces the ±1 s band as the ordering instrument:** name the clock-faking mechanism (no runtime-file edit — objective 6); replay in strictly ascending reconstructed event time with a **monotonicity assertion**; **per-writer signed offsets** (open +, close −), not a symmetric band; measure and state the **minimum same-symbol inter-event gap** in window; **positive control: an event at T−25h must be pruned and absent.** Tolerance applies to the `lastUpdated` comparison only.
+3. **Mutations:** mutation 2 inserted at its true ascending position, not appended; **pre-register per mutation the field expected to differ, before the run.**
+4. **Snapshots:** all snapshots in one comparison from ONE process start; a restart mid-collection voids the set. File the `open` row in `DEPLOY_WINDOWS.jsonl` in the Step-2 commit (KD-56) or state there why it is not an observation window. Ranked-page host checked before any UI step.
+5. **"Exactly two writers"** goes to a fresh reader as an absence claim, with a positive control (both writers and the `caller !== 'vts'` guard at `:206`) and former filenames (P19-B-RENAME).
+6. **A — chain observable:** set + order + score tests only the LAST entry per symbol. Add `/api/telemetry/summary` (`routes.ts:673-680`) → `pairCount` + `totalSamples`; grade `sampleCount`/`successRate` inside the harness. "Close success" enters only `successRate` (`:253-255`), which `/api/pairs/ranked` does not return.
+7. **B — objective 4 table gets a third state:** absent-at-write-and-defaulted, carrying the default.
+8. **E — archive join:** key join if the archiver carries a trade id (`exit-decision-archiver.ts`, Step-2 read); if not, pre-register the mis-join rate with its denominator and name the 1 s window a defect, not a method (two ARKG closes are 683 ms apart).
+9. **G — join coverage pre-registered:** the PROCEED level and the named-finding level stated before measuring.
+10. **H — empty-map control:** bounded by Δ before the new process's first VTS write, emptiness read from the snapshot's own content (`pairCount` 0), with a fallback named if the restart does not happen.
+11. **Third ARKG close is load-bearing:** had it written, ARKG reads 0.19949 not 0.3512. Add the candidate `[11.4C.1][BLOCKED]` log line (`:207`) to its investigation.
 
 ## 5. Governance gaps found (fold into Step 10)
 - **System Impact Map §7.6** records the KD-119 row-2 duty but never states that the in-memory telemetry map is empty after a restart, nor the composite formula.
