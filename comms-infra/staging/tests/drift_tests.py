@@ -576,6 +576,18 @@ def _journal(out="", rc=0, err=""):
     json.dump({"out": out, "rc": rc, "err": err}, open(_JCTL, "w"))
 
 
+_RAISED_F = _wr + "/var/lib/dt-install-drift/refusal-raised"
+
+
+def _jl(msg, ts):
+    """One journalctl -o json line, as journald writes it (__REALTIME_TIMESTAMP in microseconds, as a string)."""
+    return json.dumps({"MESSAGE": msg, "__REALTIME_TIMESTAMP": str(ts), "SYSLOG_IDENTIFIER": "dt-deploy", "_UID": "1000"})
+
+
+def _refusal_keys():
+    return [a[0] for a in _ALERTS if a[0].startswith("deploy-window-refusal:")]
+
+
 _journal()
 _pwd_w = DM.pwd
 _DEPLOY_PW = types.SimpleNamespace(getpwnam=lambda n: types.SimpleNamespace(pw_uid=1000) if n == "deploy"
@@ -689,20 +701,66 @@ o = _win("not a register" + NL)
 check("windows: a MALFORMED register clears no alert (control)", _RESOLVED == [], str(_RESOLVED))
 _OPEN_KEYS.clear()
 # O-3 read-site: the census counts dt-deploy's refusal journal lines by exit code, from the deploy account only
-_journal("REFUSED exit=5 register_sha=x reason=a" + NL + "REFUSED exit=5 register_sha=y reason=b" + NL
-         + "REFUSED exit=4 register_sha=z reason=c" + NL + "an unrelated line" + NL)
+_T0 = 1764666104000000
+_R5A = "REFUSED exit=5 register_sha=x register_blob=bx in_window=B-NOW/cc-a/open reason=this deploy would land inside an open window."
+_R5B = "REFUSED exit=5 register_sha=y register_blob=by in_window=B-NOW/cc-a/open reason=b"
+_R4 = "REFUSED exit=4 register_sha=z register_blob=absent in_window=unread reason=the register does not exist."
+_THREE = NL.join([_jl(_R5A, _T0), _jl(_R5B, _T0 + 1), _jl(_R4, _T0 + 2), _jl("an unrelated line", _T0 + 3)]) + NL
+if os.path.exists(_RAISED_F): os.remove(_RAISED_F)
+_journal(_THREE)
 o = _win(_H + NL + _OPEN + NL)
 _argv = json.load(open(_JARGV))
 check("O-3: three refusal lines in the journal -> one OK line counting them by exit code, OFF the verdict",
       "OK       deploy_windows: 3 dt-deploy window-guard refusal(s) in the journal since -24h (tag dt-deploy, _UID=1000): "
       "exit 4 x1, exit 5 x2" in o and DM.PROBLEMS == [], str(DM.PROBLEMS) + o)
-check("O-3: the read is pinned to tag dt-deploy, the deploy account's uid and the census window",
+check("O-3: the read is pinned to tag dt-deploy, the deploy account's uid, the census window and journal JSON",
       "SYSLOG_IDENTIFIER=dt-deploy" in _argv and "_UID=1000" in _argv and "--since" in _argv
-      and _argv[_argv.index("--since") + 1] == "-24h", str(_argv))
+      and _argv[_argv.index("--since") + 1] == "-24h" and _argv[_argv.index("-o") + 1] == "json", str(_argv))
+# O-3 condition (a) (Langston 1577613080039260203): each refusal raises its OWN alert to cc-infra, once, OFF the verdict
+_k = _refusal_keys()
+check("O-3(a): three refusals raise THREE alerts, one per refusal, keyed by journal time + line hash",
+      len(_k) == 3 and len(set(_k)) == 3 and all(k.split(":", 1)[1].split("-")[0] in (str(_T0), str(_T0 + 1), str(_T0 + 2)) for k in _k),
+      str(_k))
+check("O-3(a): ... each names cc-infra as owner and carries the exit, the reason and the register it read",
+      all("Owner cc-infra" in a[2] for a in _ALERTS if a[0] in _k)
+      and any("exit 4" in a[1] and "the register does not exist." in a[2] and "register_blob=absent" in a[2] for a in _ALERTS),
+      str(_ALERTS))
+check("O-3(a): ... and the refusals are OFF the verdict (a refusal is the guard working, not drift)",
+      DM.PROBLEMS == [] and not any(c[1] == "deploy-windows-alert" for c in DM.CLASSES), str(DM.CLASSES))
+o = _win(_H + NL + _OPEN + NL)
+check("O-3(a): the SAME journal on the next run raises nothing again (the overlapping window never re-mints)",
+      _refusal_keys() == [] and DM.PROBLEMS == [], str(_ALERTS))
+_journal(_THREE + _jl(_R5A, _T0 + 9) + NL)
+o = _win(_H + NL + _OPEN + NL)
+check("O-3(a): a NEW refusal with identical text at a later time is a new refusal and raises one alert",
+      len(_refusal_keys()) == 1 and _refusal_keys()[0].startswith("deploy-window-refusal:%d-" % (_T0 + 9)), str(_ALERTS))
+if os.path.exists(_RAISED_F): os.remove(_RAISED_F)
+_ALERT_RESULT["v"] = "exit 1"
+_journal(_jl(_R4, _T0) + NL)
+o = _win(_H + NL + _OPEN + NL)
+check("O-3(a): a refusal alert that cannot be raised is ON the verdict, subject deploy-windows-alert",
+      ("WINDOWS", "deploy-windows-alert") in DM.CLASSES and "could not raise 1 refusal alert(s) to cc-infra" in o,
+      str(DM.CLASSES) + o)
+_ALERT_RESULT["v"] = None
+o = _win(_H + NL + _OPEN + NL)
+check("O-3(a): ... and it is NOT marked raised, so the next run raises it",
+      len(_refusal_keys()) == 1 and DM.PROBLEMS == [], str(_ALERTS))
+_journal(_jl("an unrelated line", _T0) + NL)
+o = _win(_H + NL + _OPEN + NL)
+check("O-3(a): a non-refusal line raises nothing (control)", _refusal_keys() == [] and DM.PROBLEMS == [], o)
+_journal("REFUSED exit=5 register_sha=x reason=raw text, not journal JSON" + NL)
+o = _win(_H + NL + _OPEN + NL)
+check("O-3: a journal line that is not journal JSON is a FAILED read on the verdict, never a skipped line",
+      ("WINDOWS", "deploy-windows-refusals") in DM.CLASSES and "journal line 1 is not a journal entry" in o
+      and _refusal_keys() == [], str(DM.CLASSES) + o)
+_journal(json.dumps({"MESSAGE": [ord(c) for c in _R4], "__REALTIME_TIMESTAMP": str(_T0 + 50)}) + NL)
+o = _win(_H + NL + _OPEN + NL)
+check("O-3: a MESSAGE journald wrote as a byte array is still read as a refusal",
+      "exit 4 x1" in o and len(_refusal_keys()) == 1, o)
 _journal()
 o = _win(_H + NL + _OPEN + NL)
-check("O-3: an empty journal reads as zero refusals, OFF the verdict (control)",
-      "0 dt-deploy window-guard refusal(s)" in o and "_UID=1000): none" in o and DM.PROBLEMS == [], o)
+check("O-3: an empty journal reads as zero refusals and raises nothing, OFF the verdict (control)",
+      "0 dt-deploy window-guard refusal(s)" in o and "_UID=1000): none" in o and DM.PROBLEMS == [] and _refusal_keys() == [], o)
 _journal(rc=1, err="Failed to open journal")
 o = _win(_H + NL + _OPEN + NL)
 check("O-3: a journal read that FAILS is ON the verdict, subject deploy-windows-refusals - never a silent zero",
@@ -719,10 +777,12 @@ o = _win(_H + NL + _OPEN + NL)
 check("O-3: NO deploy account is ON the verdict, subject deploy-windows-refusals",
       ("WINDOWS", "deploy-windows-refusals") in DM.CLASSES and "no deploy account" in o, str(DM.CLASSES) + o)
 DM.pwd = _DEPLOY_PW
-_journal("REFUSED exit=4 register_sha=z reason=c" + NL)
+if os.path.exists(_RAISED_F): os.remove(_RAISED_F)
+_journal(_jl(_R4, _T0 + 70) + NL)
 o = _win(None)
-check("O-3: refusals are still counted when the register is unreadable - exactly when exit-4 refusals happen",
-      "1 dt-deploy window-guard refusal(s)" in o and "exit 4 x1" in o and ("WINDOWS", "deploy-windows-register") in DM.CLASSES, o)
+check("O-3: refusals are still counted AND raised when the register is unreadable - exactly when exit-4 refusals happen",
+      "1 dt-deploy window-guard refusal(s)" in o and "exit 4 x1" in o and ("WINDOWS", "deploy-windows-register") in DM.CLASSES
+      and len(_refusal_keys()) == 1, o)
 _journal()
 DM.pwd = _pwd_w
 DM.git, DM.raise_alert, DM.open_alert_keys, DM.resolve_alert_key = _real_git, _real_raise, _real_open, _real_resolve

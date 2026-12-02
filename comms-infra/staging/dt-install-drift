@@ -76,6 +76,9 @@ NOTICE_RAISED = "/var/lib/dt-install-drift/notice-only-raised"
 # The window matches this unit's daily cadence, so consecutive runs cover the day without a gap the timer does not make.
 JOURNALCTL = "/usr/bin/journalctl"
 REFUSAL_WINDOW = "-24h"
+# O-3 condition (a) (Langston 1577613080039260203): each refusal raises its OWN alert to cc-infra, once. This file
+# holds the identity of every refusal already raised, so the overlapping daily window never re-mints a resolved one.
+REFUSAL_RAISED = "/var/lib/dt-install-drift/refusal-raised"
 MARKER_MAX_AGE_S = 2 * 3600
 GIT_TIMEOUT_S = 30
 DB_MAP_TBLS_SHA256 = "44bf748bf0b8f4ed66c21173d19792714a61953b5dff21da8805cb7caa1f6258"
@@ -541,35 +544,86 @@ def _deploy_windows(box, head):
     if isinstance(refusals, str):
         out("STATE", "the deploy_windows check could not count dt-deploy window-guard refusals in the journal (%s) - a refusal "
             "nobody quoted is now visible nowhere" % refusals, "WINDOWS", "deploy-windows-refusals")
-    else:
-        uid, by_rc = refusals
-        out("OK", "deploy_windows: %d dt-deploy window-guard refusal(s) in the journal since %s (tag dt-deploy, _UID=%d): %s"
-            % (sum(by_rc.values()), REFUSAL_WINDOW, uid,
-               ", ".join("exit %s x%d" % kv for kv in sorted(by_rc.items())) or "none"))
+        return
+    uid, entries = refusals
+    by_rc = {}
+    for e in entries:
+        by_rc[e["rc"]] = by_rc.get(e["rc"], 0) + 1
+    out("OK", "deploy_windows: %d dt-deploy window-guard refusal(s) in the journal since %s (tag dt-deploy, _UID=%d): %s"
+        % (len(entries), REFUSAL_WINDOW, uid, ", ".join("exit %s x%d" % kv for kv in sorted(by_rc.items())) or "none"))
+    # O-3 condition (a): a refusal is the guard WORKING, not drift - so it stays OFF the verdict and goes to the guard's
+    # owner (cc-infra) as its own alert, once per refusal. Only a refusal that could not be raised is on the verdict.
+    seen = set()
+    try:
+        seen = set(open(P(REFUSAL_RAISED)).read().split())
+    except FileNotFoundError:
+        pass
+    failed = []
+    for e in entries:
+        if e["id"] in seen:
+            continue
+        f = e["fields"]
+        why_ = raise_alert("deploy-window-refusal:%s" % e["id"],
+                           "dt-deploy refused a deploy at %s (exit %s)" % (e["at"], e["rc"]),
+                           "Owner cc-infra: the deploy window guard refused a deploy at %s with exit %s: %s Register "
+                           "register_sha=%s register_blob=%s in_window=%s. A refusal is the guard working, not drift: find "
+                           "who tried and why (the deployer's terminal held the full text), then resolve this alert with "
+                           "that evidence; never ack. (B-DEPLOY-WINDOW-GUARD O-3, #1249)" % (
+                               e["at"], e["rc"], e["reason"], f.get("register_sha", "?"), f.get("register_blob", "?"),
+                               f.get("in_window", "?")),
+                           {"owner": "cc-infra", "exit": e["rc"], "at": e["at"], "reason": e["reason"],
+                            "register_sha": f.get("register_sha"), "register_blob": f.get("register_blob"),
+                            "in_window": f.get("in_window")})
+        if why_:
+            failed.append("refusal %s (%s)" % (e["id"], why_))
+        else:
+            with open(P(REFUSAL_RAISED), "a") as fh:
+                fh.write(e["id"] + "\n")
+            seen.add(e["id"])
+    if failed:
+        out("STATE", "the deploy_windows check could not raise %d refusal alert(s) to cc-infra: %s"
+            % (len(failed), "; ".join(failed)), "WINDOWS", "deploy-windows-alert")
 
 
 def read_refusals():
-    """O-3 read-site (Langston C-1..C-3). Counts dt-deploy's WINDOW-GUARD refusal journal lines (win_refuse, exits
+    """O-3 read-site (Langston C-1..C-3). Reads dt-deploy's WINDOW-GUARD refusal journal lines (win_refuse, exits
     4/5/6 - dt-deploy's other refusal paths journal nothing) written by the DEPLOY account - the only account dt-deploy
-    runs as - so a line logged under the same tag by anyone else is not counted. Returns
-    (uid, {exit code: count}), or a string naming why the journal could not be read; never a silent zero."""
+    runs as - so a line logged under the same tag by anyone else is not read. Returns (uid, [refusal]) where each
+    refusal is {id, rc, at, reason, fields}, id = journal timestamp + a short hash of the line (stable across runs), or
+    a string naming why the journal could not be read; never a silent zero. A line that is not journal JSON is a
+    failed read, not a skipped line."""
     try:
         uid = pwd.getpwnam("deploy").pw_uid
     except KeyError:
         return "no deploy account"
     try:
-        r = subprocess.run([P(JOURNALCTL), "--no-pager", "-q", "-o", "cat", "--since", REFUSAL_WINDOW,
+        r = subprocess.run([P(JOURNALCTL), "--no-pager", "-q", "-o", "json", "--since", REFUSAL_WINDOW,
                             "SYSLOG_IDENTIFIER=dt-deploy", "_UID=%d" % uid], capture_output=True, timeout=60)
     except (subprocess.TimeoutExpired, OSError) as e:
         return type(e).__name__
     if r.returncode != 0:
         return "journalctl exit %d: %s" % (r.returncode, r.stderr.decode("utf-8", "replace").strip()[:160])
-    by_rc = {}
-    for ln in r.stdout.decode("utf-8", "replace").splitlines():
-        if ln.startswith("REFUSED exit="):
-            rc = ln.split(" ", 2)[1][len("exit="):]
-            by_rc[rc] = by_rc.get(rc, 0) + 1
-    return uid, by_rc
+    entries = []
+    for n, ln in enumerate(r.stdout.decode("utf-8", "replace").splitlines(), 1):
+        if not ln.strip():
+            continue
+        try:
+            d = json.loads(ln)
+            msg = d["MESSAGE"]
+            ts = str(int(d["__REALTIME_TIMESTAMP"]))
+        except (ValueError, KeyError, TypeError):
+            return "journal line %d is not a journal entry" % n
+        if isinstance(msg, list):                      # journald emits a non-UTF-8 MESSAGE as a byte array
+            msg = bytes(x & 0xFF for x in msg if isinstance(x, int)).decode("utf-8", "replace")
+        if not isinstance(msg, str) or not msg.startswith("REFUSED exit="):
+            continue
+        head_, _, reason = msg.partition(" reason=")
+        fields = dict(kv.split("=", 1) for kv in head_.split() if "=" in kv)
+        entries.append({"id": "%s-%s" % (ts, hashlib.sha256(msg.encode("utf-8")).hexdigest()[:8]),
+                        "rc": fields.get("exit", "?"), "reason": reason,
+                        "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(int(ts) // 1000000)),
+                        "fields": fields})
+    return uid, entries
 
 
 # B-4 + B-7 + B-8 (Langston, gate B r2-r5): the watcher's key is bounded ONLY by the options on its authorized_keys
