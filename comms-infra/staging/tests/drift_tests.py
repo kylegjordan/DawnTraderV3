@@ -559,6 +559,28 @@ for d in ("/usr/local/bin", "/home/deploy/dawntrader", "/var/lib/dt-install-drif
     os.makedirs(_wr + d, exist_ok=True)
 shutil.copyfile(OBS_SRC, _wr + "/usr/local/bin/dt-obs-windows")
 os.chmod(_wr + "/usr/local/bin/dt-obs-windows", 0o755)
+# O-3 read-site (Langston C-1..C-3): a fake journalctl at <ROOT>/usr/bin/journalctl answers from journal.json and records
+# its argv; a fake pwd gives the deploy account uid 1000. Every deploy_windows run below reads it.
+os.makedirs(_wr + "/usr/bin", exist_ok=True)
+_JCTL, _JARGV = _wr + "/journal.json", _wr + "/journal.argv"
+open(_wr + "/usr/bin/journalctl", "w").write("""#!/usr/bin/env python3
+import json, sys
+st = json.load(open(%r))
+open(%r, "w").write(json.dumps(sys.argv[1:]))
+sys.stdout.write(st["out"]); sys.stderr.write(st["err"]); sys.exit(st["rc"])
+""" % (_JCTL, _JARGV))
+os.chmod(_wr + "/usr/bin/journalctl", 0o755)
+
+
+def _journal(out="", rc=0, err=""):
+    json.dump({"out": out, "rc": rc, "err": err}, open(_JCTL, "w"))
+
+
+_journal()
+_pwd_w = DM.pwd
+_DEPLOY_PW = types.SimpleNamespace(getpwnam=lambda n: types.SimpleNamespace(pw_uid=1000) if n == "deploy"
+                                   else (_ for _ in ()).throw(KeyError(n)))
+DM.pwd = _DEPLOY_PW
 _REG = {"text": None, "err": "fatal: path does not exist"}
 _ALERTS = []
 _ALERT_RESULT = {"v": None}
@@ -666,6 +688,43 @@ check("windows: an UNREADABLE register clears no alert (control)", _RESOLVED == 
 o = _win("not a register" + NL)
 check("windows: a MALFORMED register clears no alert (control)", _RESOLVED == [], str(_RESOLVED))
 _OPEN_KEYS.clear()
+# O-3 read-site: the census counts dt-deploy's refusal journal lines by exit code, from the deploy account only
+_journal("REFUSED exit=5 register_sha=x reason=a" + NL + "REFUSED exit=5 register_sha=y reason=b" + NL
+         + "REFUSED exit=4 register_sha=z reason=c" + NL + "an unrelated line" + NL)
+o = _win(_H + NL + _OPEN + NL)
+_argv = json.load(open(_JARGV))
+check("O-3: three refusal lines in the journal -> one OK line counting them by exit code, OFF the verdict",
+      "OK       deploy_windows: 3 dt-deploy refusal(s) in the journal since -24h (tag dt-deploy, _UID=1000): "
+      "exit 4 x1, exit 5 x2" in o and DM.PROBLEMS == [], str(DM.PROBLEMS) + o)
+check("O-3: the read is pinned to tag dt-deploy, the deploy account's uid and the census window",
+      "SYSLOG_IDENTIFIER=dt-deploy" in _argv and "_UID=1000" in _argv and "--since" in _argv
+      and _argv[_argv.index("--since") + 1] == "-24h", str(_argv))
+_journal()
+o = _win(_H + NL + _OPEN + NL)
+check("O-3: an empty journal reads as zero refusals, OFF the verdict (control)",
+      "0 dt-deploy refusal(s)" in o and "_UID=1000): none" in o and DM.PROBLEMS == [], o)
+_journal(rc=1, err="Failed to open journal")
+o = _win(_H + NL + _OPEN + NL)
+check("O-3: a journal read that FAILS is ON the verdict, subject deploy-windows-refusals - never a silent zero",
+      ("WINDOWS", "deploy-windows-refusals") in DM.CLASSES and "journalctl exit 1: Failed to open journal" in o
+      and "dt-deploy refusal(s) in the journal" not in o, str(DM.CLASSES) + o)
+_journal()
+os.rename(_wr + "/usr/bin/journalctl", _wr + "/usr/bin/journalctl.off")
+o = _win(_H + NL + _OPEN + NL)
+check("O-3: a MISSING journalctl is ON the verdict, subject deploy-windows-refusals",
+      ("WINDOWS", "deploy-windows-refusals") in DM.CLASSES and "FileNotFoundError" in o, str(DM.CLASSES) + o)
+os.rename(_wr + "/usr/bin/journalctl.off", _wr + "/usr/bin/journalctl")
+DM.pwd = types.SimpleNamespace(getpwnam=lambda n: (_ for _ in ()).throw(KeyError(n)))
+o = _win(_H + NL + _OPEN + NL)
+check("O-3: NO deploy account is ON the verdict, subject deploy-windows-refusals",
+      ("WINDOWS", "deploy-windows-refusals") in DM.CLASSES and "no deploy account" in o, str(DM.CLASSES) + o)
+DM.pwd = _DEPLOY_PW
+_journal("REFUSED exit=4 register_sha=z reason=c" + NL)
+o = _win(None)
+check("O-3: refusals are still counted when the register is unreadable - exactly when exit-4 refusals happen",
+      "1 dt-deploy refusal(s)" in o and "exit 4 x1" in o and ("WINDOWS", "deploy-windows-register") in DM.CLASSES, o)
+_journal()
+DM.pwd = _pwd_w
 DM.git, DM.raise_alert, DM.open_alert_keys, DM.resolve_alert_key = _real_git, _real_raise, _real_open, _real_resolve
 # B-4/B-7/B-8/B-9 (Langston, gate B r2-r5): the deploy-notice key - counted by FINGERPRINT with the real ssh-keygen,
 # matched as the exact pinned line, over the files sshd -T names. Real ed25519 keys, generated here.

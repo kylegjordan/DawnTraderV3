@@ -247,6 +247,11 @@ REGISTER_BLOB=$(git rev-parse --verify --quiet "$BRANCH:$REGISTER_PATH" || echo 
 win_refuse() {  # $1 exit code, $2 text
   echo "dt-deploy: REFUSED — $2" >&2
   echo "  register_sha=$REGISTER_SHA register_blob=$REGISTER_BLOB in_window=${IN_WINDOW:-unread}" >&2
+  # O-3 read-site (Langston C-1..C-3, 2026-12-02): a refusal nobody quoted was visible nowhere but the deployer's
+  # terminal. One journal line per refusal, tagged dt-deploy; read as root with journalctl -t dt-deploy, entries
+  # with _UID = the deploy account's uid. Best effort ONLY: a missing or failing logger must never change the exit
+  # code or the two stderr lines above (fenced by scripts/test-dt-deploy-windows.py).
+  logger -t dt-deploy -p user.warning -- "REFUSED exit=$1 register_sha=$REGISTER_SHA register_blob=$REGISTER_BLOB in_window=${IN_WINDOW:-unread} reason=$2" >/dev/null 2>&1 || true
   exit "$1"
 }
 [ -x "$OBS_WINDOWS" ] || win_refuse 4 "$OBS_WINDOWS is not installed, so the observation-window register cannot be read. Fail-closed: install it (B-DEPLOY-WINDOW-GUARD P9)."

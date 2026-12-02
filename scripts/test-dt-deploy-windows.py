@@ -19,6 +19,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -88,7 +89,11 @@ fake = T + "/bin"
 os.makedirs(fake)
 open(fake + "/npm", "w").write("#!/bin/sh\necho \"npm $*\" >> %s/npm.log\ncase \"$*\" in *system-alerts*) [ -z \"$FAKE_NPM_SLEEP\" ] || sleep \"$FAKE_NPM_SLEEP\" ;; esac\nexit ${FAKE_NPM_RC:-1}\n" % T)
 open(fake + "/pm2", "w").write("#!/bin/sh\nexit 1\n")
-for f in ("npm", "pm2"):
+# O-3 read-site (Langston C-1..C-3): a logger stub ALWAYS first on PATH, so the sandbox never writes the host journal.
+# It records its arguments; with FAKE_LOGGER_RC non-zero it also writes to stderr and fails, the case the fence covers.
+open(fake + "/logger", "w").write("#!/bin/sh\nprintf '%%s\\n' \"$*\" >> %s/logger.log\n"
+                                  "if [ \"${FAKE_LOGGER_RC:-0}\" != 0 ]; then echo 'logger: socket refused' >&2; exit \"$FAKE_LOGGER_RC\"; fi\n" % T)
+for f in ("npm", "pm2", "logger"):
     os.chmod(fake + "/" + f, 0o755)
 obs = T + "/dt-obs-windows"
 shutil.copyfile(A.obs_windows, obs)
@@ -114,9 +119,9 @@ def notice_lines():
         return []
 
 
-def deploy(sha, *extra, npm_rc="1", npm_sleep=""):
+def deploy(sha, *extra, npm_rc="1", npm_sleep="", logger_rc="0"):
     env = dict(os.environ, PATH=fake + ":" + os.environ["PATH"], FAKE_NPM_RC=npm_rc,
-               FAKE_NPM_SLEEP=npm_sleep)
+               FAKE_NPM_SLEEP=npm_sleep, FAKE_LOGGER_RC=logger_rc)
     r = subprocess.run(["bash", tested, sha, "--by", "cc-infra"] + list(extra), capture_output=True, text=True, env=env,
                        timeout=120)
     return r.returncode, r.stdout + r.stderr
@@ -156,6 +161,25 @@ case("(a) register absent", None, [], 4, "does not exist at origin/migration/aws
 case("(b) register malformed (no header)", win("B-X", "cc-b") + "\n", [], 4, "REGISTER REFUSED")
 # (c) one open window, not named
 case("(c) one open window, not named", H + "\n" + win("B-X", "cc-b") + "\n", [], 5, "B-X is in an open observation window")
+# O-3 read-site: the refusal writes ONE journal line, and a failing logger changes neither the exit nor the output
+sh("git", "reset", "-q", "--hard", BASE, cwd=app)
+if os.path.exists(T + "/logger.log"):
+    os.unlink(T + "/logger.log")
+sha = push(H + "\n" + win("B-X", "cc-b") + "\n", "O-3 journal line")
+before = head()
+rc_ok, out_ok = deploy(sha)
+lines = open(T + "/logger.log").read().splitlines() if os.path.exists(T + "/logger.log") else []
+check("O-3: an exit-5 refusal writes exactly one journal line, tag dt-deploy, priority user.warning, naming exit and register",
+      rc_ok == 5 and len(lines) == 1 and lines[0].startswith("-t dt-deploy -p user.warning -- REFUSED exit=5 register_sha=" + sha)
+      and "register_blob=" in lines[0]
+      and "reason=this deploy would land inside an open observation window" in lines[0], "rc=%s lines=%s" % (rc_ok, lines))
+_rc, out_ok = deploy(sha)      # again, so neither compared run is the one whose fetch printed the new commit
+rc_bad, out_bad = deploy(sha, logger_rc="1")
+stamp = re.compile(r"^\[[0-9T:.\-]+Z\] ", re.M)       # the progress lines carry a wall-clock stamp; nothing else may differ
+check("O-3 fence: a FAILING logger leaves exit 5, HEAD unchanged, and the deployer's output byte-identical",
+      rc_bad == 5 and head() == before and stamp.sub("", out_bad) == stamp.sub("", out_ok) and "socket refused" not in out_bad
+      and out_bad.count("dt-deploy: REFUSED") == 1 and "  register_sha=" + sha in out_bad,
+      "rc=%s\n--- with a working logger ---\n%s\n--- with a failing logger ---\n%s" % (rc_bad, out_ok, out_bad))
 # (d) two open, one named
 case("(d) two open, only one named", H + "\n" + win("B-X", "cc-b") + "\n" + win("B-Y", "cc-a") + "\n",
      ["--in-window", "B-X"], 5, "B-Y is in an open observation window")

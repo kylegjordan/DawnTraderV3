@@ -70,6 +70,10 @@ OBS_WINDOWS = "/usr/local/bin/dt-obs-windows"
 APP_DIR = "/home/deploy/dawntrader"
 DEPLOY_NOTICE = "/home/deploy/dawntrader-deploy.notice"
 NOTICE_RAISED = "/var/lib/dt-install-drift/notice-only-raised"
+# B-DEPLOY-WINDOW-GUARD O-3 (Langston C-3, 2026-12-02): dt-deploy writes one journal line per refusal (tag dt-deploy).
+# The window matches this unit's daily cadence, so consecutive runs cover the day without a gap the timer does not make.
+JOURNALCTL = "/usr/bin/journalctl"
+REFUSAL_WINDOW = "-24h"
 MARKER_MAX_AGE_S = 2 * 3600
 GIT_TIMEOUT_S = 30
 DB_MAP_TBLS_SHA256 = "44bf748bf0b8f4ed66c21173d19792714a61953b5dff21da8805cb7caa1f6258"
@@ -531,6 +535,38 @@ def _deploy_windows(box, head):
             "WINDOWS", "deploy-windows-alert")
     out("OK", "deploy_windows: %d stale window(s) and %d notice-only deploy line(s), raised to their owners"
         % (len(stale), notice_only))
+    refusals = read_refusals()
+    if isinstance(refusals, str):
+        out("STATE", "the deploy_windows check could not count dt-deploy refusals in the journal (%s) - a refusal "
+            "nobody quoted is now visible nowhere" % refusals, "WINDOWS", "deploy-windows-refusals")
+    else:
+        uid, by_rc = refusals
+        out("OK", "deploy_windows: %d dt-deploy refusal(s) in the journal since %s (tag dt-deploy, _UID=%d): %s"
+            % (sum(by_rc.values()), REFUSAL_WINDOW, uid,
+               ", ".join("exit %s x%d" % kv for kv in sorted(by_rc.items())) or "none"))
+
+
+def read_refusals():
+    """O-3 read-site (Langston C-1..C-3). Counts dt-deploy's refusal journal lines written by the DEPLOY account - the
+    only account dt-deploy runs as - so a line logged under the same tag by anyone else is not counted. Returns
+    (uid, {exit code: count}), or a string naming why the journal could not be read; never a silent zero."""
+    try:
+        uid = pwd.getpwnam("deploy").pw_uid
+    except KeyError:
+        return "no deploy account"
+    try:
+        r = subprocess.run([P(JOURNALCTL), "--no-pager", "-q", "-o", "cat", "--since", REFUSAL_WINDOW,
+                            "SYSLOG_IDENTIFIER=dt-deploy", "_UID=%d" % uid], capture_output=True, timeout=60)
+    except (subprocess.TimeoutExpired, OSError) as e:
+        return type(e).__name__
+    if r.returncode != 0:
+        return "journalctl exit %d: %s" % (r.returncode, r.stderr.decode("utf-8", "replace").strip()[:160])
+    by_rc = {}
+    for ln in r.stdout.decode("utf-8", "replace").splitlines():
+        if ln.startswith("REFUSED exit="):
+            rc = ln.split(" ", 2)[1][len("exit="):]
+            by_rc[rc] = by_rc.get(rc, 0) + 1
+    return uid, by_rc
 
 
 # B-4 + B-7 + B-8 (Langston, gate B r2-r5): the watcher's key is bounded ONLY by the options on its authorized_keys

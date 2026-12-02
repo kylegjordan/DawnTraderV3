@@ -120,6 +120,16 @@ MUTATIONS = [
     ("drift", "C4: INTENT row loosened to 0644", '("/var/lib/dt-sql/INTENT", 0o640, "deploy", "deploy")',
      '("/var/lib/dt-sql/INTENT", 0o644, "deploy", "deploy")'),
     ("drift", "C4: run() no longer checks modes", "    check_modes(box)\n    check_units(box)\n", "    check_units(box)\n"),
+    # B-DEPLOY-WINDOW-GUARD O-3 read-site (Langston C-1..C-3): the refusal count in the daily census
+    ("drift", "O-3: the deploy-uid filter is dropped (anyone's dt-deploy-tagged line counts)",
+     '"SYSLOG_IDENTIFIER=dt-deploy", "_UID=%d" % uid]', '"SYSLOG_IDENTIFIER=dt-deploy"]'),
+    ("drift", "O-3: a failing journal read becomes a silent zero",
+     '    if r.returncode != 0:\n        return "journalctl exit', '    if False:\n        return "journalctl exit'),
+    ("drift", "O-3: a missing journalctl becomes a silent zero",
+     "        return type(e).__name__\n    if r.returncode", "        return uid, {}\n    if r.returncode"),
+    ("drift", "O-3: any journal line counts as a refusal", '        if ln.startswith("REFUSED exit="):', "        if ln.strip():"),
+    ("drift", "O-3: refusals are not counted when the register is unreadable",
+     "    refusals = read_refusals()\n", "    refusals = read_refusals() if text is not None else (1000, {})\n"),
 ]
 
 bad = 0
