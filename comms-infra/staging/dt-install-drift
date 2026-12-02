@@ -79,6 +79,18 @@ REFUSAL_WINDOW = "-24h"
 # O-3 condition (a) (Langston 1577613080039260203): each refusal raises its OWN alert to cc-infra, once. This file
 # holds the identity of every refusal already raised, so the overlapping daily window never re-mints a resolved one.
 REFUSAL_RAISED = "/var/lib/dt-install-drift/refusal-raised"
+# O-3 close path (Langston ruling 1577655085305962579, option B): the batch closes with O-3 carried by these alerts, so
+# each alert body carries the PRE-REGISTERED criterion (restated so its own carrier row is not read as a violation) and
+# the write-back obligation naming the batch record. Resolving the row alone is not the record (workflow-10 :66).
+O3_CRITERION = ("O-3 criterion (pre-registered, restated per Langston 1577655085305962579): PASS when dt-deploy exits 5, "
+                "the app clone's HEAD and reflog are unchanged, and dt-deploy writes no notice line and no "
+                "deploy-in-window: alert at the refusal. This deploy-window-refusal row, raised afterwards by "
+                "dt-install-drift, is the carrier, not a violation. An exit 4 or 6 is not the O-3 observation; record it "
+                "the same way as a finding.")
+O3_WRITEBACK = ("Write-back (owner cc-infra): grade this refusal against the criterion, append the result, the decision "
+                "and who took it to Claude Comms and Packages/Batch Completion/B_DEPLOY_WINDOW_GUARD_COMPLETION_REPORT.md "
+                "section 3 (headed \"PRE-REGISTERED CLOSE CRITERION\") and amend RUNNING_ISSUES #1249, then resolve this "
+                "alert with that evidence; never ack.")
 MARKER_MAX_AGE_S = 2 * 3600
 GIT_TIMEOUT_S = 30
 DB_MAP_TBLS_SHA256 = "44bf748bf0b8f4ed66c21173d19792714a61953b5dff21da8805cb7caa1f6258"
@@ -567,10 +579,10 @@ def _deploy_windows(box, head):
                            "dt-deploy refused a deploy at %s (exit %s)" % (e["at"], e["rc"]),
                            "Owner cc-infra: the deploy window guard refused a deploy at %s with exit %s: %s Register "
                            "register_sha=%s register_blob=%s in_window=%s. A refusal is the guard working, not drift: find "
-                           "who tried and why (the deployer's terminal held the full text), then resolve this alert with "
-                           "that evidence; never ack. (B-DEPLOY-WINDOW-GUARD O-3, #1249)" % (
+                           "who tried and why (the deployer's terminal held the full text). %s %s "
+                           "(B-DEPLOY-WINDOW-GUARD O-3, #1249)" % (
                                e["at"], e["rc"], e["reason"], f.get("register_sha", "?"), f.get("register_blob", "?"),
-                               f.get("in_window", "?")),
+                               f.get("in_window", "?"), O3_CRITERION, O3_WRITEBACK),
                            {"owner": "cc-infra", "exit": e["rc"], "at": e["at"], "reason": e["reason"],
                             "register_sha": f.get("register_sha"), "register_blob": f.get("register_blob"),
                             "in_window": f.get("in_window")})
