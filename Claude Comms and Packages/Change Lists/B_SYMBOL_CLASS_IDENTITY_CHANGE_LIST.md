@@ -1,6 +1,6 @@
 # B-SYMBOL-CLASS-IDENTITY — Step 4 change list (sprint row 19, `#1024`)
 
-Owner CC-A (OLD Claude). Reviewer Langston. Graded ref: `origin/migration/aws-supabase` at the P17 push (`e87be484b` or its rebased sha, stated in each dispatch).
+Owner CC-A (OLD Claude). Reviewer Langston. Graded ref: `origin/migration/aws-supabase` at the P17 push. P17 was committed as `e87be484b` and rebased on push to `3de722b02`; each dispatch states its ref.
 
 ## THE THREE HEADER FIELDS
 
@@ -35,7 +35,7 @@ Each commit message is the per-piece record: what changed, the declared behaviou
 
 | gate | pieces | commits | the one question |
 |---|---|---|---|
-| **G1** | P15, P15b, P15c, P15d, P17 | `e9a6dadf9` `c5492cb73` `e8d4d2c60` `d376abf5d` `e87be484b` | Is the open-position key (OBJ-5/OBJ-6) correct and safe to migrate, and do the gate and holder agree with it? |
+| **G1** | P15, P15b, P15c, P15d, P17 | `e9a6dadf9` `c5492cb73` `e8d4d2c60` `d376abf5d` `3de722b02` | Is the open-position key (OBJ-5/OBJ-6) correct and safe to migrate, and do the gate and holder agree with it? |
 | **G2** | P1, P3, P3 fix, P2(a), P4 | `b2ac966df` `0d00dd4b9` `b0fc59ff5` `ae765a1ce` `72b2a9fef` | Is the active path stamp-only, with no ticker-derived class left, and is the fee leaf right? (OBJ-2, OBJ-2b) |
 | **G3** | P6a, P6b, P7, P8 | `b6c93ab44` `d3935c422` `2811e64ef` `c5140ed6a` | Are the price caches, the MCE context and the regime-phase / micro-execution stores keyed per instrument, and are the deletions safe? (OBJ-3) |
 | **G4** | P9, P10 | `2e01fd0e7` `99c1c5fe7` | Are the volume, FX5, cost-cache and feed-health reads per instrument, and are the crypto-only refusals right? (OBJ-3) |
