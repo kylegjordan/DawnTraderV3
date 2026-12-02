@@ -230,3 +230,62 @@ describe('B-CLOSE-WRITER-COSTS P-11 — the open record carries its entry fee in
     expect(parseFloat(w.totalFee)).toBeCloseTo(fill * 0.5 * 0.004, 10);
   });
 });
+
+// B-SYMBOL-CLASS-IDENTITY (G5a record item (b), folded in at G5b): the stop-time reconciler matches a record to an open
+// position by INSTRUMENT (asset class + symbol). It used to match by bare symbol, so a crypto record read as "has an open
+// position" while only the same-ticker xStock position was open, and the reverse.
+// POSITIVE CONTROL (mutation-proved while writing): reverting the match to the bare symbol fails I-1, I-2 and I-4.
+describe('B-SYMBOL-CLASS-IDENTITY — the stop-time reconciler matches by instrument, not by ticker', () => {
+  const XSTOCK_FILLED = { ...RECORD, id: 't-x', assetClass: 'xstock_spot', chosenEntryMode: 'taker',
+    metadata: { paperXstockEntryFill: { method: 'taker', filledAtMs: 1_700_000_000_005 } } };
+
+  it('I-1 a crypto record is reconciled while only the same-ticker xStock position is open', async () => {
+    h.getClosedTrades.mockResolvedValue([RECORD]);
+    h.getActiveOpenPositions.mockResolvedValueOnce([{ id: 'p-x', symbol: RECORD.symbol, assetClass: 'xstock_spot' }] as any);
+    expect(await reconcileIncompleteTrades('paper', 'sess-1')).toEqual({ reconciled: 1, stillOpen: 0, errors: 0 });
+    expect(h.updateClosedTrade).toHaveBeenCalledTimes(1);
+  });
+
+  it('I-2 an xStock record is reconciled while only the same-ticker crypto position is open (the reverse)', async () => {
+    h.getClosedTrades.mockResolvedValue([XSTOCK_FILLED]);
+    h.getActiveOpenPositions.mockResolvedValueOnce([{ id: 'p-c', symbol: RECORD.symbol, assetClass: 'crypto_spot' }] as any);
+    h.closePaperXstockTrade.mockResolvedValueOnce({ committed: true });
+    expect(await reconcileIncompleteTrades('paper', 'sess-1')).toEqual({ reconciled: 1, stillOpen: 0, errors: 0 });
+    expect(h.closePaperXstockTrade).toHaveBeenCalledTimes(1);
+  });
+
+  it('I-3 CONTROL: a record whose own instrument is open is left open and never booked', async () => {
+    h.getClosedTrades.mockResolvedValue([RECORD, XSTOCK_FILLED]);
+    h.getActiveOpenPositions.mockResolvedValueOnce([
+      { id: 'p-c', symbol: RECORD.symbol, assetClass: 'crypto_spot' },
+      { id: 'p-x', symbol: RECORD.symbol, assetClass: 'xstock_spot' },
+    ] as any);
+    expect(await reconcileIncompleteTrades('paper', 'sess-1')).toEqual({ reconciled: 0, stillOpen: 2, errors: 0 });
+    expect(h.updateClosedTrade).not.toHaveBeenCalled();
+    expect(h.closePaperXstockTrade).not.toHaveBeenCalled();
+  });
+
+  it('I-4 the deliberately-open carrier is matched by instrument too', async () => {
+    h.getClosedTrades.mockResolvedValue([RECORD]);
+    expect(await reconcileIncompleteTrades('paper', 'sess-1', [{ symbol: RECORD.symbol, assetClass: 'xstock_spot' }]))
+      .toEqual({ reconciled: 1, stillOpen: 0, errors: 0 });
+    expect(await reconcileIncompleteTrades('paper', 'sess-1', [{ symbol: RECORD.symbol, assetClass: 'crypto_spot' }]))
+      .toEqual({ reconciled: 0, stillOpen: 1, errors: 0 });
+    expect(h.updateClosedTrade).toHaveBeenCalledTimes(1);
+  });
+
+  it('I-5 FAIL-SAFE: an open position with no valid class protects every record on its ticker', async () => {
+    h.getClosedTrades.mockResolvedValue([RECORD]);
+    h.getActiveOpenPositions.mockResolvedValueOnce([{ id: 'p-?', symbol: RECORD.symbol, assetClass: 'bogus' }] as any);
+    expect(await reconcileIncompleteTrades('paper', 'sess-1')).toEqual({ reconciled: 0, stillOpen: 1, errors: 0 });
+    expect(h.updateClosedTrade).not.toHaveBeenCalled();
+  });
+
+  it('I-6 FAIL-SAFE: a record with no valid class matches nothing and is left open by the closer, with its alert', async () => {
+    h.getClosedTrades.mockResolvedValue([{ ...RECORD, assetClass: 'bogus' }]);
+    expect(await reconcileIncompleteTrades('paper', 'sess-1')).toEqual({ reconciled: 0, stillOpen: 1, errors: 0 });
+    expect(h.getPriceWithFallback).not.toHaveBeenCalled();
+    expect(h.updateClosedTrade).not.toHaveBeenCalled();
+    expect(h.addAlert).toHaveBeenCalledTimes(1);
+  });
+});

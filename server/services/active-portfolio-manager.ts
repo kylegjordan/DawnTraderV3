@@ -474,7 +474,7 @@ export class ActivePortfolioManager {
     closedCount: number;
     failedCount: number;
     skippedCount: number;
-    details: Array<{ positionId: string; symbol: string; status: 'closed' | 'already_closed' | 'failed' | 'skipped' | 'left_open'; reason?: string }>;
+    details: Array<{ positionId: string; symbol: string; assetClass: string; status: 'closed' | 'already_closed' | 'failed' | 'skipped' | 'left_open'; reason?: string }>;
   }> {
     console.log('[DEBUG-B9][MANAGER_FORCE_CLOSE_ON_STOP][START]', {
       mode: this.mode,
@@ -498,7 +498,7 @@ export class ActivePortfolioManager {
       symbols: openPositions.map(p => p.symbol),
     });
 
-    const details: Array<{ positionId: string; symbol: string; status: 'closed' | 'already_closed' | 'failed' | 'skipped' | 'left_open'; reason?: string }> = [];
+    const details: Array<{ positionId: string; symbol: string; assetClass: string; status: 'closed' | 'already_closed' | 'failed' | 'skipped' | 'left_open'; reason?: string }> = [];
     let closedCount = 0;
     let failedCount = 0;
     let skippedCount = 0;
@@ -518,16 +518,16 @@ export class ActivePortfolioManager {
         if (outcome.status === 'closed') {
           if (outcome.committed !== false) closedCount++;
           details.push({
-            positionId: position.id, symbol: position.symbol,
+            positionId: position.id, symbol: position.symbol, assetClass: position.assetClass,
             status: outcome.committed === false ? 'already_closed' : 'closed',
             reason: outcome.closeReason ?? outcome.reason,
           });
         } else if (outcome.status === 'left_open') {
           skippedCount++;
-          details.push({ positionId: position.id, symbol: position.symbol, status: 'left_open', reason: outcome.reason });
+          details.push({ positionId: position.id, symbol: position.symbol, assetClass: position.assetClass, status: 'left_open', reason: outcome.reason });
         } else {
           failedCount++;
-          details.push({ positionId: position.id, symbol: position.symbol, status: 'failed', reason: outcome.reason });
+          details.push({ positionId: position.id, symbol: position.symbol, assetClass: position.assetClass, status: 'failed', reason: outcome.reason });
         }
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : String(err);
@@ -538,10 +538,10 @@ export class ActivePortfolioManager {
         });
         if (this.mode === 'paper' && position.assetClass === 'xstock_spot') {
           skippedCount++;
-          details.push({ positionId: position.id, symbol: position.symbol, status: 'left_open', reason: errorMessage });
+          details.push({ positionId: position.id, symbol: position.symbol, assetClass: position.assetClass, status: 'left_open', reason: errorMessage });
         } else {
           failedCount++;
-          details.push({ positionId: position.id, symbol: position.symbol, status: 'failed', reason: errorMessage });
+          details.push({ positionId: position.id, symbol: position.symbol, assetClass: position.assetClass, status: 'failed', reason: errorMessage });
         }
       }
     }
