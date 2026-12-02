@@ -31,7 +31,7 @@
    "open volZ/trendZ (never persisted)",
    "close regimeScore (absent from the ledger)"
   ],
-  "builder": "scratchpad kd121_build_fixtures.py from scripts/analysis/kd121_replay_extract.py output",
+  "builder": "scripts/analysis/kd121_build_fixtures.py from scripts/analysis/kd121_replay_extract.py output",
   "caller_vts_on_every_event": true
  },
  "events": [
