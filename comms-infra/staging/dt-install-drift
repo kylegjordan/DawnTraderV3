@@ -73,9 +73,12 @@ NOTICE_RAISED = "/var/lib/dt-install-drift/notice-only-raised"
 # B-DEPLOY-WINDOW-GUARD O-3 (Langston C-3, 2026-12-02): dt-deploy writes one journal line per WINDOW-GUARD refusal (tag
 # dt-deploy; exits 4/5/6 via win_refuse). Its other refusal paths (fail(), the lock, the dirty worktree, argv) write
 # nothing, so the count below is window-guard refusals only and must never be read as "nobody was refused" (Langston r2).
-# The window matches this unit's daily cadence, so consecutive runs cover the day without a gap the timer does not make.
+# The window is the daily cadence PLUS two hours (Langston S2 finding 1577688444006830254): the timer fires 05:15Z with
+# RandomizedDelaySec=600 and Persistent=true, so the gap between two runs reaches 24h10m and more after a late boot;
+# a bare -24h left up to 600 s a day read by neither run. Overlap costs nothing: the refusal id is window-independent
+# and REFUSAL_RAISED dedupes, so an entry read twice raises once.
 JOURNALCTL = "/usr/bin/journalctl"
-REFUSAL_WINDOW = "-24h"
+REFUSAL_WINDOW = "-26h"
 # O-3 condition (a) (Langston 1577613080039260203): each refusal raises its OWN alert to cc-infra, once. This file
 # holds the identity of every refusal already raised, so the overlapping daily window never re-mints a resolved one.
 REFUSAL_RAISED = "/var/lib/dt-install-drift/refusal-raised"

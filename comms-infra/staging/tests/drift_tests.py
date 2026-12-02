@@ -711,11 +711,11 @@ _journal(_THREE)
 o = _win(_H + NL + _OPEN + NL)
 _argv = json.load(open(_JARGV))
 check("O-3: three refusal lines in the journal -> one OK line counting them by exit code, OFF the verdict",
-      "OK       deploy_windows: 3 dt-deploy window-guard refusal(s) in the journal since -24h (tag dt-deploy, _UID=1000): "
+      "OK       deploy_windows: 3 dt-deploy window-guard refusal(s) in the journal since -26h (tag dt-deploy, _UID=1000): "
       "exit 4 x1, exit 5 x2" in o and DM.PROBLEMS == [], str(DM.PROBLEMS) + o)
 check("O-3: the read is pinned to tag dt-deploy, the deploy account's uid, the census window and journal JSON",
       "SYSLOG_IDENTIFIER=dt-deploy" in _argv and "_UID=1000" in _argv and "--since" in _argv
-      and _argv[_argv.index("--since") + 1] == "-24h" and _argv[_argv.index("-o") + 1] == "json", str(_argv))
+      and _argv[_argv.index("--since") + 1] == "-26h" and _argv[_argv.index("-o") + 1] == "json", str(_argv))
 # O-3 condition (a) (Langston 1577613080039260203): each refusal raises its OWN alert to cc-infra, once, OFF the verdict
 _k = _refusal_keys()
 check("O-3(a): three refusals raise THREE alerts, one per refusal, keyed by journal time + line hash",
