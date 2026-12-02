@@ -1,0 +1,148 @@
+# B-SYMBOL-CLASS-IDENTITY — STEP 7 VERIFICATION PLAN (P16)
+
+**Batch:** `B-SYMBOL-CLASS-IDENTITY` · sprint row 19 · `#1024` · owner CC-A (OLD Claude) · change-class: architecture
+**Status:** **PLAN — WRITTEN AT STEP 3, NOT YET RUN.** Every result cell below is empty until the deploy; nothing here is a result.
+**Written against:** `origin/migration/aws-supabase` at `c5492cb73f147315c4a7fd2b83e839bc837dbe7d` (P15b). The deploy sha will be the Step-4-cleared head, stated here when it exists.
+**Inputs:** scope `B_SYMBOL_CLASS_IDENTITY_SCOPE.md` (r2) OBJ-6 and OBJ-7 · pre-audit `B_SYMBOL_CLASS_IDENTITY_PRE_AUDIT.md` §9 row P16 (*"Step 7: Open Trades in Claude-in-Chrome; `dt-sql` constraint readback; warm-up window stated, not measured through"*) · Langston PROCEED, Discord `1577448966398943294` · `DEPLOY_WINDOWS.jsonl` row 73 (this batch's window).
+**Skill:** `.claude/skills/workflow-07-verify-cc/SKILL.md` — UI in **Claude-in-Chrome only**, never the in-app pane; verify on the tabs the batch touched, never the landing dashboard.
+
+| field | value |
+|---|---|
+| deployed sha | *(at deploy)* |
+| rollback sha | *(re-read `/home/deploy/dawntrader-deploy.record` immediately before deploy; at 2026-12-02T04:16Z it read `8f97c294ed705fab920245762183632eec7bad71`, row 18's R3)* |
+| CI on the deployed sha, per job | *(TypeScript Check · Test Suite · Build · Docker Build — each `success`; `cancelled` is not green)* |
+| `dt-deploy` record | *(`deployed_at`, `migrate_ran_at`, `restart_time`, `in_window`)* |
+
+---
+
+## 0. GATES — ALL FIVE, OR NO DEPLOY
+
+1. **Row 18 (`B-UNIVERSE-REFRESH-ACTS`) is CLOSED** and **P10 is RELEASED** (scope header; Langston PROCEED condition). Birth Cap was released 2026-12-01 (Discord `1577408837445484578`); P10 was still held at writing.
+2. **Step 4 cleared at the ref** and **CI 4/4 green** on that exact sha.
+3. **One deploy carries everything** — OBJ-3 (the re-keyed caches) and OBJ-6 (the open-position key) ride the same sha. OBJ-6 never goes ahead of OBJ-3 (scope OBJ-6: *"a second open on a shared ticker before the caches are split would put two instruments on one price row"*).
+4. **Time:** not 14:30–21:00Z; not 05:25–05:45Z.
+5. **Deploy windows:** read the register at the ref; name every open row with `--in-window`; for any restart-sensitive open row, clear the restart with its owner first. This batch's own row 73 is named.
+
+---
+
+## 1. BEFORE THE DEPLOY — BASELINES (same instruments as after)
+
+| # | read | command | baseline (at writing, NOT the deploy-time value) |
+|---|---|---|---|
+| B-1 | cutover read | `ssh root@188.245.193.8 'python3 -' < scripts/symbol-class-cutover-read.py` | `COUNT \| host=dawntrader-staging ids=4798 family_rows_resolved=802 family_rows_open=0 flagged=0` |
+| B-2 | regime-phase store key count and shape | count keys and keys containing `\|` in `/home/deploy/dawntrader/data/regime-phase-store.json`; also count entries older than 24 h | 2026-12-02T04:13Z: 748 keys, 0 containing `\|` |
+| B-3 | open positions | `dt-sql -c "select mode, asset_class, count(*) from active_open_positions group by 1,2 order by 1,2"` | *(at deploy)* |
+| B-4 | constraint set | `dt-sql -c "select conname, pg_get_constraintdef(oid) from pg_constraint where conrelid='public.active_open_positions'::regclass and contype in ('u','p') order by 1"` | expected: the primary key plus `unique_symbol_mode` = `UNIQUE (symbol, mode)` — the migration refuses on anything else |
+| B-5 | shared tickers | `dt-sql -c "select symbol, mode, array_agg(distinct asset_class) from active_open_positions group by 1,2 having count(distinct asset_class) > 1"` | expected 0 rows (the old rule makes 2+ impossible) — **this is B-5's own positive control for §3 C-4** |
+| B-6 | error-stream position | `wc -l /var/log/dawntrader/error.log` and its first timestamp, so every after-count is a range, not the whole day | 04:14Z: 213531 lines from 00:01:39 |
+
+⚠️ **B-2 sets the expected `KEY_MIGRATION` drop count:** roughly the key count at deploy, minus entries older than 24 h (those expire instead of being dropped). The 04:13Z figure is not that number; re-read it immediately before the deploy.
+
+---
+
+## 2. THE DEPLOY
+
+```
+ssh root@188.245.193.8 "su - deploy -c 'dt-deploy <40-char-sha> --by cc-a --in-window <every open row>'"
+```
+`dt-deploy` builds, runs `db:migrate` (which applies `2026-12-02-b-symbol-class-identity-open-positions-key.sql` from the MANIFEST), restarts, and asserts sha identity and ENGINE RESUMED before writing the record. **The rollback file is NOT in the MANIFEST** (`MANIFEST.txt:17` forbids rollback entries) and is never applied by the deploy.
+
+**The gap between migrate and restart.** For about a second (Nov 28: `migrate_ms=782`) the OLD code runs against the NEW rule. The old catch still accepts the new rule's error through its bare `'duplicate key'` arm and reads the winner by (symbol, mode), so a same-class race behaves as before. What the old code could do is open a coin and an xStock on one ticker in that second, before the caches split. **C-4 below checks for exactly that; it is a check, not an assumption.**
+
+---
+
+## 3. IMMEDIATELY AFTER (0–10 minutes) — SCHEMA AND IDENTITY
+
+| # | check | pass condition | result |
+|---|---|---|---|
+| C-1 | `dt-deploy` record + ENGINE RESUMED | record names the deployed sha; `migrate_ran_at` present | |
+| C-2 | **constraint readback (OBJ-6)** — B-4's query | exactly the primary key plus `unique_symbol_class_mode` = `UNIQUE (symbol, asset_class, mode)`; `unique_symbol_mode` gone | |
+| C-3 | ledger row | `dt-sql -c "select name, applied_at from _migrations where name like '2026-12-02-b-symbol-class-identity%'"` → exactly the forward file, never the rollback | |
+| C-4 | no cross-class pair opened in the migrate→restart gap | B-5's query; any row with `opened_at` between `migrate_ran_at` and the restart is a finding. Rows opened after the restart are the new rule working, not a finding. | |
+| C-5 | row count | B-3's query: the migration changes no data (unit K-6 pins no `UPDATE`/`DELETE`/`INSERT`), so the counts match B-3 except for opens and closes the engine made in between, which the closed-trades table accounts for | |
+| C-6 | KEY_MIGRATION fired once | `grep -c 'regimePhaseStore\]\[KEY_MIGRATION' /var/log/dawntrader/error.log` over the post-restart range = 1 (or 0 if the store held no bare keys); dropped N ≈ B-2's expectation | |
+
+---
+
+## 4. THE WARM-UP WINDOW — STATED, NOT MEASURED THROUGH
+
+The restart empties, by design, everything this batch re-keyed in memory: the unified and adapter price caches, the MCE context cache, the micro-execution maps, the volume and cost caches, and the feed subscription intents. The regime-phase store keeps its classed entries on disk but drops its legacy bare-symbol entries (C-6); those symbols read cold-start neutral until they back-fill from OHLC.
+
+**Window: the first 30 minutes after ENGINE RESUMED, and at least until one full RTB refresh has logged `priced=` for both modes and one MCE cycle has completed.** No price, regime-freshness, `priced=` or tripwire RATE is read inside it. **A reading that is cold inside the window is not a failure.** Counts that must be zero from the first second (C-2, C-3, C-4, STAMP_MISSING, KEY_UNMATCHED) are read throughout.
+
+---
+
+## 5. AFTER THE WINDOW — ERROR-STREAM TRIPWIRES, EACH WITH ITS CONTROL
+
+All lines are `console.warn`/`console.error`, so they land in `/var/log/dawntrader/error.log` (line form `2026-12-02 00:01:39 +00:00: [tag] ...`). **Read the range from the restart onward (B-6). To read a past date D, open the archive named D+1** (`error__<D+1>`); the file named for the date holds the day before.
+
+**Positive control, run first on the same range with the same grep shape:** `[3n.q7]` (79,813 lines on 2026-12-02 by 04:14Z) and `[P19-B8.5e]` (51,515). If the control returns 0 the instrument is broken and every zero below is void.
+
+| # | tag (where) | meaning | expected | result |
+|---|---|---|---|---|
+| T-1 | `[VENUE_QUIET][KEY_UNMATCHED]` (`venue-quiet-alerting.ts:451`) | an alert key the sweep cannot parse — a hand-built or unclassed key | **0** | |
+| T-2 | `[regimePhaseStore][KEY_MIGRATION]` (`regime-phase.ts:227`) | one-time boot drop of legacy keys | exactly once per process start (C-6) | |
+| T-3 | `[MicroLoop:<mode>][KEY_REFUSED]` (`micro-execution-service.ts:182,304`) | a micro-execution input with no usable class | **0**; also read `getStatus().keyRefusals` | |
+| T-4 | `[B-SYMBOL-CLASS-IDENTITY][VOLUME][REFUSED]` (`market-volume-cache.ts:92`) | volume asked for a class it does not hold | non-zero for xStock symbols is the **declared** P9 change (§6); any **crypto** symbol here is a finding | |
+| T-5 | `[B-SYMBOL-CLASS-IDENTITY][COST-CACHE][REFUSED]` (`cost-cache.ts:81`) | the crypto cost cache asked for a non-crypto class | **0** after P10 (xStock telemetry no longer calls it); any line names the caller to trace | |
+| T-6 | `STAMP_MISSING` (any of: `expectancy.ts:577`, `signal_quality_evaluator.ts:417`, `ready_to_buy_service.ts:722,1033,1804,2262`, `routes.ts:11928`, `active-execution-engine.ts:911`) | a row reached a converted site with no class stamp | **0** — any line names a writer that does not stamp, which is a finding under the bug-investigation skill, not a rollback trigger on its own | |
+| T-7 | critical system alert `close-record-unresolved-*` | a close found no single matching trade record | **0 new** after the restart | |
+
+---
+
+## 6. THE DECLARED BEHAVIOUR CHANGES — EACH SEEN, NOT ASSUMED
+
+| # | change (piece) | what to see | result |
+|---|---|---|---|
+| D-1 | P6b — the RTB refresh reads prices under each signal's persisted class; `priced=` and liveness count instrument keys | `[A4.R10R-3][RTBRefresh] ... priced=N` (`rtb-refresh-service.ts:536`) for both modes; N ≤ signals and not stuck at 0 after the window. Compare against the same line in the hour before the deploy (same instrument, before and after). | |
+| D-2 | P9 — xStock volume is refused and reads as 0 / "Very Low" | T-4 lines name xStock symbols only; the Ready to Buy tab shows xStock volume as Very Low, crypto volume as before | |
+| D-3 | P10 — xStock telemetry no longer touches the crypto cost cache | T-5 = 0 | |
+| D-4 | P7 — XBT and BTC share one MCE cache entry | one context line per cycle for BTC, none for a separate XBT entry | |
+| D-5 | P13 — the crypto feed's subscription intent is class-safe | an xStock open or close does not subscribe or release a crypto reason: after an xStock position closes on a ticker a coin also holds, the coin's price keeps updating | (if no such pair occurs: unit `b-symbol-class-identity-p13-feed-intent.test.ts` carries it) |
+
+---
+
+## 7. OBJ-7 — THE UI, IN CLAUDE-IN-CHROME
+
+On `https://188.245.193.8.sslip.io` (no login in Claude-in-Chrome):
+
+1. **Paper Trading → Open Trades.** Every row shows a price, not "--", and its class. Cross-check the rows against B-3's query re-run at the same minute (symbol, class, count). Screenshot.
+2. **Paper Trading → Closed Trades.** At least one position opened and closed after the restart, with its class. (If none closed inside Step 7, say so; the engine-running check is then the Open Trades refresh plus C-1.)
+3. **Paper Trading → Ready to Buy.** Populates for both classes (D-1, D-2). Screenshot.
+4. **Shared-ticker pair.** Re-run B-5's query. **If a pair is open in both classes,** both rows on Open Trades show their own class and their own price (a coin at coin scale, an xStock at xStock scale). **If none occurs** — the honest limit the scope names — the report says the case was carried by the tests, by name: integration `b-symbol-class-identity-open-key-db.test.ts` D-2/D-3 (OBJ-6, on a real Postgres in CI) and unit `b-symbol-class-identity-p13-feed-intent.test.ts` (OBJ-4).
+
+The main Dashboard and the AI pages are not read (Kyle 2026-10-19).
+
+---
+
+## 8. AFTER THE FIRST FULL SWEEP — THE CUTOVER READ AGAIN
+
+Re-run B-1. **Pass:** `flagged=0`; any change in `ids` or `family_rows_*` is explained by alerts raised or resolved in between. This is the same instrument as the baseline, before and after.
+
+---
+
+## 9. THE DATABASE MAP
+
+`docs/database-map` records the constraint by name, so it is stale from the moment C-2 passes. Refresh per `scripts/db-map/OPERATIONS.md`: commit source as `R`, generate from `R`, commit only the generated artifact allowlist as child `C`, run `verify.mjs --artifact-ref C`. Never copy a private receipt in as the baseline. This rides Step 10.
+
+---
+
+## 10. ROLLBACK — CODE FIRST, SCHEMA BY HAND
+
+1. Deploy the rollback sha by the same path (`dt-deploy <rollback-sha> --by cc-a ...`). The old code accepts the new rule (§2).
+2. Only then, by hand: `2026-12-02-b-symbol-class-identity-open-positions-key-rollback.sql`. It **refuses while any (symbol, mode) holds two classes** (unit K-7) — close or resolve those positions first; it never deletes a position. It removes its own `_migrations` row so a later forward deploy re-applies cleanly.
+3. Re-run C-2 and C-3: `unique_symbol_mode` back, ledger row gone.
+
+**Triggers:** C-2 or C-3 fails; C-4 finds a gap pair the engine cannot hold; Open Trades shows a price on the wrong scale for its class; the engine does not resume. A STAMP_MISSING line alone is a finding to investigate, not a rollback.
+
+---
+
+## 11. NOT VERIFIABLE UNTIL IT HAPPENS — SCHEDULED, NOT ASSUMED
+
+- **A natural shared-ticker double-open** may not occur during Step 7. The window (`DEPLOY_WINDOWS.jsonl` row 73) stays open through Langston's Step-8 confirmation; if a pair opens inside it, §7 item 4 is read then. The report states which proof carried OBJ-6/OBJ-7.
+- **Regime-phase back-fill** of the dropped symbols completes on the OHLC cadence, not inside the window; freshness for those symbols is read after it, not before.
+
+## 12. HONEST LIMITS
+
+- The unit and integration tests prove the code paths; staging proves the deployed process. A clean tripwire table proves only that nothing tripped in the range read, with its control shown.
+- `dt-sql` reads through RLS; `active_open_positions` and `_migrations` are not among the 26 tables it reads empty, but any surprising empty result gets that check before it is read as absence.
