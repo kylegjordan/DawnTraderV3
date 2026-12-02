@@ -9,12 +9,17 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const mceState: { throwWith: Error | null } = { throwWith: null };
+const mceState: { throwWith: Error | null; returnNull: boolean; telemetryThrowWith: Error | null } = {
+  throwWith: null,
+  returnNull: false,
+  telemetryThrowWith: null,
+};
 
 vi.mock('../../services/market-context-engine.js', () => ({
   getMarketContextEngine: () => ({
     getDominantRegimeForClass: () => {
       if (mceState.throwWith) throw mceState.throwWith;
+      if (mceState.returnNull) return null;
       return { regime: 'TFS', avgScore: 60, pairCount: 7, percentage: 70 };
     },
   }),
@@ -22,7 +27,10 @@ vi.mock('../../services/market-context-engine.js', () => ({
 
 vi.mock('../../services/telemetry-aggregator.js', () => ({
   getTelemetryAggregator: () => ({
-    getDominantRegimeForClass: () => ({ regime: 'RANGE', avgRegimeScore: 50, pairCount: 6, percentage: 60 }),
+    getDominantRegimeForClass: () => {
+      if (mceState.telemetryThrowWith) throw mceState.telemetryThrowWith;
+      return { regime: 'RANGE', avgRegimeScore: 50, pairCount: 6, percentage: 60 };
+    },
   }),
 }));
 
@@ -32,6 +40,8 @@ describe('B-SYMBOL-CLASS-IDENTITY G3b F1 — MCE vote failure is counted and log
   let warn: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
     mceState.throwWith = null;
+    mceState.returnNull = false;
+    mceState.telemetryThrowWith = null;
     warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
   afterEach(() => {
@@ -86,5 +96,14 @@ describe('B-SYMBOL-CLASS-IDENTITY G3b F1 — MCE vote failure is counted and log
     const lines = mceWarnings().filter((l) => l.includes('class=xstock_spot'));
     expect(lines).toHaveLength(50);
     expect(lines[lines.length - 1]).toMatch(/total failures for class 100\)/);
+  });
+
+  it('a telemetry-vote throw after a null MCE vote is NOT counted or named as an MCE failure (G3b r2 FINDING-1)', () => {
+    const before = getMceVoteFailureCount('crypto_spot');
+    mceState.returnNull = true;
+    mceState.telemetryThrowWith = new Error('telemetry aggregator defect');
+    expect(() => getMarketIndicators('crypto_spot')).toThrow('telemetry aggregator defect');
+    expect(getMceVoteFailureCount('crypto_spot')).toBe(before);
+    expect(mceWarnings()).toHaveLength(0);
   });
 });

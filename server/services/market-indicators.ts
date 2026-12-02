@@ -208,7 +208,8 @@ function stateFor(assetClass: AssetClass): ClassIndicatorState {
  * B-SYMBOL-CLASS-IDENTITY G3b F1: count an MCE class-vote failure. Warns the first time each
  * distinct (class, reason) is seen, and again at every power of ten of the class total, so a
  * persistently broken collector stays visible instead of going quiet after its first line.
- * The set of reasons already seen is capped: an error whose text varies on every throw (a
+ * The set of reasons already seen is capped at 50 across all classes combined (one shared
+ * set, keyed class:reason): an error whose text varies on every throw (a
  * price, a timestamp) would otherwise warn on every call and grow the set without bound. Past
  * the cap only the power-of-ten lines are emitted; the count itself is never capped.
  */
@@ -231,7 +232,7 @@ function recordMceVoteFailure(assetClass: AssetClass, s: ClassIndicatorState, er
   }
 }
 
-/** B-SYMBOL-CLASS-IDENTITY G3b F1: the per-class MCE vote-failure count (reader for tests and status). */
+/** B-SYMBOL-CLASS-IDENTITY G3b F1: the per-class MCE vote-failure count (reader for tests; no status surface reads it yet). */
 export function getMceVoteFailureCount(assetClass: AssetClass): number {
   return stateFor(assetClass).mceVoteFailures;
 }
@@ -442,19 +443,20 @@ export function getMarketIndicators(assetClass: AssetClass): MarketIndicators {
   // telemetry vote. Both return null below the same-class minimum (CLASS_IDLE
   // semantics, B_4_7_PRE_AUDIT §5 — weekend boundary / US holidays / cold start).
   let dominantRegime: { regime: any; avgRegimeScore?: number; avgScore?: number; pairCount: number; percentage: number } | null = null;
+  // B-SYMBOL-CLASS-IDENTITY G3b F1 (Langston): this catch was bare — a broken MCE collector
+  // was swallowed, the VTS telemetry vote substituted, and voteStatus still read LIVE with
+  // nothing emitted. The fallback stays; the failure is now named, counted and logged.
+  // G3b round 2 FINDING-1: only the MCE call sits inside the try, so a throw from the
+  // telemetry vote is never counted or logged as an MCE failure; it propagates as itself.
+  let mceRegime: ReturnType<ReturnType<typeof getMarketContextEngine>['getDominantRegimeForClass']> = null;
   try {
-    const mce = getMarketContextEngine();
-    const mceRegime = mce.getDominantRegimeForClass(assetClass);
-    if (mceRegime) {
-      dominantRegime = { regime: mceRegime.regime, avgRegimeScore: mceRegime.avgScore, pairCount: mceRegime.pairCount, percentage: mceRegime.percentage };
-    } else {
-      dominantRegime = telemetry.getDominantRegimeForClass(assetClass);
-    }
+    mceRegime = getMarketContextEngine().getDominantRegimeForClass(assetClass);
   } catch (error) {
-    // B-SYMBOL-CLASS-IDENTITY G3b F1 (Langston): this catch was bare — a broken MCE collector
-    // was swallowed, the VTS telemetry vote substituted, and voteStatus still read LIVE with
-    // nothing emitted. The fallback stays; the failure is now named, counted and logged.
     recordMceVoteFailure(assetClass, s, error);
+  }
+  if (mceRegime) {
+    dominantRegime = { regime: mceRegime.regime, avgRegimeScore: mceRegime.avgScore, pairCount: mceRegime.pairCount, percentage: mceRegime.percentage };
+  } else {
     dominantRegime = telemetry.getDominantRegimeForClass(assetClass);
   }
 
