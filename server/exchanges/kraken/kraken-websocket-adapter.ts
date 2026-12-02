@@ -44,6 +44,15 @@ export const KRAKEN_WS_FEED_CLASS: AssetClass = 'crypto_spot';
 export interface ClassedSymbol { symbol: string; assetClass: unknown }
 
 /**
+ * B-SYMBOL-CLASS-IDENTITY G5b (b): a symbol this feed has ACCEPTED for its own class. The only producer is
+ * splitByCarriedClass, which reads each entry's STORED class through carriesClass (refusals counted and warned). Every
+ * door that audits, maps or reports per-symbol coverage of this feed takes these, never a bare string, so tsc finds a
+ * caller that builds its list from ticker strings alone (an xStock on a coin's ticker would read as the coin). A plain
+ * string[] does not assign to it; a cast does, which is why the hand-key fence lists every cast site.
+ */
+export type FeedCarriedSymbol = string & { readonly __carriedByKrakenWsFeed: true };
+
+/**
  * Directive 8.9.0-B: Kraken WebSocket v2 Price Engine
  * 
  * Connects to Kraken's Spot WebSocket v2 feed for real-time ticker updates.
@@ -2554,7 +2563,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
    * Phase 8.8.3-I7-WS-A: Get diagnostic subscription map for all active positions
    * Returns detailed mapping information for diagnostic endpoint
    */
-  async getI7SubscriptionMap(activePositionSymbols: string[]): Promise<Array<{
+  async getI7SubscriptionMap(activePositionSymbols: ReadonlyArray<FeedCarriedSymbol>): Promise<Array<{
     internal: string;
     kraken_ws: string;
     kraken_rest: string;
@@ -2637,7 +2646,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
    * Phase 8.8.3-I7-WS-F (F1): Audit WebSocket coverage for active symbols
    * Verifies: internal symbol → canonical map → Kraken WS pair → subscription request → subscription ACK
    */
-  async auditWebSocketCoverage(activeSymbols: string[]): Promise<{
+  async auditWebSocketCoverage(activeSymbols: ReadonlyArray<FeedCarriedSymbol>): Promise<{
     symbol: string;
     coverage_status: 'subscribed' | 'pending' | 'missing' | 'unmappable';
     kraken_ws_pair: string | null;
@@ -2758,12 +2767,13 @@ export class KrakenWebSocketAdapter extends EventEmitter {
    * ticker). Every refusal goes through carriesClass, so it is counted and warned like any other intent refusal. Order
    * kept, duplicates dropped. Public so a route that subscribes directly applies the same rule.
    */
-  splitByCarriedClass(op: string, positions: ReadonlyArray<ClassedSymbol>): { carried: string[]; refused: string[] } {
-    const carried: string[] = [];
+  splitByCarriedClass(op: string, positions: ReadonlyArray<ClassedSymbol>): { carried: FeedCarriedSymbol[]; refused: string[] } {
+    const carried: FeedCarriedSymbol[] = [];
     const refused: string[] = [];
     for (const p of positions) {
       if (this.carriesClass(op, p.assetClass, p.symbol)) {
-        if (!carried.includes(p.symbol)) carried.push(p.symbol);
+        // the brand's ONE minting site: reached only after carriesClass accepted this entry's stored class
+        if (!carried.includes(p.symbol as FeedCarriedSymbol)) carried.push(p.symbol as FeedCarriedSymbol);
       } else if (!refused.includes(p.symbol)) {
         refused.push(p.symbol);
       }
@@ -2827,7 +2837,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
    * Phase 8.8.3-I7-WS-F (F5): Validate symbol map integrity
    * Detects symbols where internal symbol exists but Kraken pair mapping is missing
    */
-  async validateSymbolMapIntegrity(activeSymbols: string[]): Promise<{
+  async validateSymbolMapIntegrity(activeSymbols: ReadonlyArray<FeedCarriedSymbol>): Promise<{
     total: number;
     valid: number;
     missing_ws_mapping: string[];
@@ -2876,7 +2886,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   /**
    * Phase 8.8.3-I7-WS-F (F3): Get enhanced subscription map with coverage_status
    */
-  async getI7CoverageMap(activePositionSymbols: string[]): Promise<Array<{
+  async getI7CoverageMap(activePositionSymbols: ReadonlyArray<FeedCarriedSymbol>): Promise<Array<{
     internal: string;
     kraken_ws: string;
     kraken_rest: string;
@@ -3739,7 +3749,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   /**
    * Phase 8.8.3-I8C (6): Get comprehensive subscription health for diagnostic endpoint
    */
-  async getI8CSubscriptionHealth(openPositions?: string[]): Promise<{
+  async getI8CSubscriptionHealth(openPositions?: ReadonlyArray<FeedCarriedSymbol>): Promise<{
     ok: boolean;
     engineRunning: boolean;
     openPositions: string[];
@@ -3749,8 +3759,9 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     tickAges: Record<string, number>;
     summary: { total: number; subscribed: number; stale: number; missing: number };
   }> {
-    // Get open positions from provider or parameter
-    let positions = openPositions || [];
+    // Get open positions from provider or parameter. The provider branch is already class-filtered upstream
+    // (active-execution-engine's provider keeps only this feed's class), so it stays a plain list.
+    let positions: ReadonlyArray<string> = openPositions ?? [];
     if (!openPositions && this.i8cOpenPositionsProvider) {
       try {
         positions = await this.i8cOpenPositionsProvider();

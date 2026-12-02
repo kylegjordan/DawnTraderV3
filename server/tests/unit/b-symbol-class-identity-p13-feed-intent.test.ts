@@ -28,7 +28,10 @@
  *   F2 POSITIVE CONTROL — a crypto position on the same ticker is audited and subscribed (mutation: the split refuses all);
  *   F3 a missing / unknown class is refused, never read as crypto; duplicates collapse; order kept;
  *   F4 ensureCoverageForOpenPositions passes each stored row's class through (mutation: the map drops assetClass);
- *   F5 source fence — all four diagnostic routes go through the class-carrying door, never a bare symbol list.
+ *   F5 op census — every split site named by its op (nine in routes.ts incl. the per-position linkage join, two at
+ *      startup in index.ts), no bare symbol set left, and linkage joins a position only on its OWN class. The doors
+ *      themselves are typed (FeedCarriedSymbol) and checked by the compiler in the feed-carried-brand test; this
+ *      fence only makes a site added or renamed visible.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -222,31 +225,56 @@ describe('B-SYMBOL-CLASS-IDENTITY P13 follow-on (G5b FINDING-1) — the coverage
     expect(adapter.getIntentClassRefusalCount()).toBe(1);
   });
 
-  describe('F5. source fence: the four diagnostic routes use the class-carrying door', () => {
+  describe('F5. op census: every per-position list this feed audits, maps or reads is built by the class-carrying door', () => {
+    // G5b (b) re-dispatch: the DOORS are now typed (FeedCarriedSymbol, checked by the compiler in
+    // b-symbol-class-identity-feed-carried-brand.test.ts), so a bare ticker list no longer compiles at any of them. This
+    // fence does a different job: it names every split site by its op label, so a site added, removed or renamed
+    // changes this list and a reviewer sees it. It does NOT prove the doors are safe; the compiler test does.
     const routes = readFileSync(resolve(__dirname, '../../routes.ts'), 'utf8');
+    const index = readFileSync(resolve(__dirname, '../../index.ts'), 'utf8');
     const callArgs = (src: string, fn: string) =>
       [...src.matchAll(new RegExp(`krakenWebSocketAdapter\\.${fn}\\(\\s*([^)]*?)\\)`, 'g'))].map((m) => m[1].trim());
     const splitOps = (src: string) =>
       [...src.matchAll(/krakenWebSocketAdapter\.splitByCarriedClass\('([a-z_]+)',/g)].map((m) => m[1]);
+    const bareSet = /const (activeSymbols|allSymbols|allActiveSymbols) = \[\.\.\.new Set\(\[/;
 
     it('the auto-subscribe route hands over rows carrying assetClass', () => {
       expect(callArgs(routes, 'autoSubscribeMissingSymbols')).toEqual(['activePositions']);
       expect(routes).toContain('const activePositions = [...paperPositions, ...liveTrades].map(t => ({ symbol: t.symbol, assetClass: t.assetClass }));');
     });
 
-    it('the force-audit, health and subscription-map routes subscribe or read only what splitByCarriedClass carried', () => {
-      expect(splitOps(routes).sort()).toEqual(['force_audit', 'health_read', 'subscription_map']);
+    it('routes.ts: nine split sites, one per op, and no bare symbol set left', () => {
+      expect(splitOps(routes).sort()).toEqual([
+        'coverage_audit', 'coverage_map', 'force_audit', 'health_read', 'linkage',
+        'mapping_status', 'pairs_audit', 'subscription_map', 'validate_map',
+      ]);
       expect(callArgs(routes, 'subscribeToSymbols')).toEqual(['allSymbols']);
       expect(callArgs(routes, 'getI8CSubscriptionHealth')).toEqual(['allSymbols', 'allSymbols']);
       expect(callArgs(routes, 'getI7SubscriptionMap')).toEqual(['positionSymbols']);
+      expect(callArgs(routes, 'getI7CoverageMap')).toEqual(['activeSymbols']);
+      expect(callArgs(routes, 'auditWebSocketCoverage')).toEqual(['activeSymbols']);
+      expect(callArgs(routes, 'validateSymbolMapIntegrity')).toEqual(['activeSymbols']);
       expect(routes).not.toContain('const positionSymbols = openPositions.map(p => p.symbol);');
-      expect(routes).not.toMatch(/const allSymbols = \[\.\.\.new Set\(\[/);
+      expect(routes).not.toMatch(bareSet);
     });
 
-    it('NEGATIVE CONTROL: the fence readers see a bare symbol list (they are not vacuous)', () => {
-      const planted = "const allSymbols = [...new Set([a]); krakenWebSocketAdapter.autoSubscribeMissingSymbols(activeSymbols)";
+    it('index.ts: the two startup checks split by stored class, and the (t: any) symbol set is gone', () => {
+      expect(splitOps(index).sort()).toEqual(['startup_pairs_audit', 'startup_unmappable']);
+      expect(index).not.toMatch(bareSet);
+      expect(index).not.toContain('...paperPositions.map((t: any) => t.symbol)');
+    });
+
+    it('linkage: a position joins the subscribed set only when its OWN class is the one this feed carries', () => {
+      expect(routes).toContain('const isSubscribed = onThisFeed && wsSubscribed.includes(pos.symbol);');
+      expect(routes).toContain("linkageStatus: !onThisFeed ? 'NOT_ON_THIS_FEED' : isSubscribed ? 'LINKED' : 'ORPHANED'");
+      expect(routes).not.toContain('const isSubscribed = wsSubscribed.includes(pos.symbol);');
+    });
+
+    it('NEGATIVE CONTROL: the fence readers see a bare symbol list and an unlisted op (they are not vacuous)', () => {
+      const planted = "const allSymbols = [...new Set([a]); krakenWebSocketAdapter.autoSubscribeMissingSymbols(activeSymbols); krakenWebSocketAdapter.splitByCarriedClass('planted_op', x)";
       expect(callArgs(planted, 'autoSubscribeMissingSymbols')).toEqual(['activeSymbols']);
-      expect(planted).toMatch(/const allSymbols = \[\.\.\.new Set\(\[/);
+      expect(planted).toMatch(bareSet);
+      expect(splitOps(planted)).toEqual(['planted_op']);
     });
   });
 });
