@@ -424,8 +424,8 @@ Calls 2-8 PROCEED. Two blocking findings (F1, F2 = call 9), one correction to a 
 
 **Fix (`server/services/market-indicators.ts`):**
 - `ClassIndicatorState.mceVoteFailures` (`:186-187`), initialised `0` (`:200`).
-- `recordMceVoteFailure(assetClass, s, error)` (`:217`; the cap constant `:215`): increments the class count; warns `[MarketIndicators][MCE_VOTE_FAILED] class=<class> … (total failures for class N): <reason>` on the first occurrence of each distinct (class, reason), and at every power of ten of the class total. **The set of seen reasons is capped at 50** (`MCE_VOTE_FAILURE_REASON_CAP`), so an error whose text varies on every throw cannot warn on every call or grow the set without bound; past the cap only the power-of-ten lines fire. The count is never capped.
-- `getMceVoteFailureCount(assetClass)` exported, the reader for tests and status.
+- `recordMceVoteFailure(assetClass, s, error)` (`:217`; the cap constant `:215`): increments the class count; warns `[MarketIndicators][MCE_VOTE_FAILED] class=<class> … (total failures for class N): <reason>` on the first occurrence of each distinct (class, reason), and at every power of ten of the class total. **The set of seen reasons is capped at 50 across all classes combined** (`MCE_VOTE_FAILURE_REASON_CAP`; one shared set, not one per class), so an error whose text varies on every throw cannot warn on every call or grow the set without bound; past the cap only the power-of-ten lines fire. The count is never capped.
+- `getMceVoteFailureCount(assetClass)` exported, the reader for tests. (Round 2, FINDING-2: no status surface reads it today; "and status" is struck. Whether a status reader is wired or the claim stays dropped is carried to Step 10.)
 - The catch now binds `error` and calls `recordMceVoteFailure` (`:457`) before the unchanged telemetry fallback.
 
 BEFORE / AFTER at the catch:
@@ -494,3 +494,42 @@ BEFORE / AFTER, the per-entry order:
 | M3 | `this.entries.set` inside the staging loop | the no-partial-commit test (`expected 1 to be +0`) |
 | M4 | `malformed++` removed | the malformed-counts test |
 | M5 | the reason cap removed | F1 test 3 (`length of 50 but got 120`) |
+
+## G3b ROUND 2 — PROCEED (Langston, Discord `1577682356951842938`)
+F1 and F2 pass; the F3 sentence stands. Folded in before G4:
+
+### FINDING-1 — the MCE try covered the telemetry fallback
+At `ca99d78f2` the telemetry vote sat inside the same `try` as the MCE vote, so a throw from the TELEMETRY aggregator was counted and logged as an MCE failure, then the fallback ran again from the catch. **Fix (`server/services/market-indicators.ts`):** only the MCE call is inside the `try`; the fallback runs outside it, and a telemetry throw propagates as itself.
+```ts
+// BEFORE (ca99d78f2)
+  try {
+    const mceRegime = getMarketContextEngine().getDominantRegimeForClass(assetClass);
+    if (mceRegime) { dominantRegime = { ... }; }
+    else { dominantRegime = telemetry.getDominantRegimeForClass(assetClass); }
+  } catch (error) {
+    recordMceVoteFailure(assetClass, s, error);
+    dominantRegime = telemetry.getDominantRegimeForClass(assetClass);
+  }
+// AFTER
+  let mceRegime: ReturnType<...['getDominantRegimeForClass']> = null;
+  try {
+    mceRegime = getMarketContextEngine().getDominantRegimeForClass(assetClass);
+  } catch (error) {
+    recordMceVoteFailure(assetClass, s, error);
+  }
+  if (mceRegime) { dominantRegime = { ... }; }
+  else { dominantRegime = telemetry.getDominantRegimeForClass(assetClass); }
+```
+**Test 4** (`b-symbol-class-identity-mce-vote-failure.test.ts`): MCE returns null and the telemetry vote throws ⇒ `getMarketIndicators` throws the telemetry error, the MCE count is unchanged, zero `[MCE_VOTE_FAILED]` lines. **M6** — the telemetry call moved back inside the `try` — fails test 4 only; the file was restored byte-identical. 33 tests pass across the two files; type baseline 314 = 314.
+
+### Corrections to my own wording
+- **The reason cap is 50 across all classes combined** — one shared set keyed `class:reason`, not 50 per class. My round-2 dispatch said "per class"; the F1 bullet above and the code docstring now say "across all classes combined".
+- **FINDING-2:** `getMceVoteFailureCount` has no status reader today; "and status" is struck from the F1 bullet and the docstring. Wire a status reader or keep the claim dropped — decided at Step 10.
+
+### Limits stated, not fixed
+- **Unfenced labels (Langston, #661 leg 3):** no test file names `load-key-refused` or `load-corrupt`; neither `loadFromDisk` catch has a test, and swapping `:180`'s label back to `load-corrupt` leaves every test passing. The labels are right at the ref because they were re-read, not because anything holds them. No silence may be cited for them. No new work.
+- **The normaliser-coupling corollary, weak form only (for the System Manual at Step 10):** boot refusal catches normaliser drift only for persisted entries whose `lastSeenAt` is inside the 24 h expiry; an older entry expires before its key is parsed. It is never stated as "boot catches all drift".
+- **Legacy residual:** a refused legacy `/tmp` file is not moved aside and the immediate save is skipped, so it is re-read and re-refused on the next boot. Langston's clause said "every boot until someone removes it"; at the code it repeats only until the store records its first new entry, because a first entry writes the new path at once (`tick`, the `saveToDisk` after `this.entries.set`) and the new path then wins. The file stays on disk either way. Recorded on `RUNNING_ISSUES` #979 in that narrower form.
+
+### Ruled on reported fact (Langston, scoped)
+The 32-test pass, the five mutation runs, `314 = 314`, and CI. Everything else he re-derived. Round 2 adds the 33-test pass and M6, also on my report; the per-job CI result goes to him when it lands.
