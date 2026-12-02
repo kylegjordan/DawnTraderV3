@@ -581,3 +581,39 @@ The 32-test pass, the five mutation runs, `314 = 314`, and CI. Everything else h
 | **G5c** | P16, amended first | `e24076a42` + the amendment | Is the Step-7 plan sufficient? Amended before dispatch with G4 obligation (6) (an instrument other than the refused cost read), the P8 cold start (703 of 703), the db-map alert `3b286502` regen, and the unread refusal counter. |
 
 G5a packet: `/home/langston/inbox/B-SYMBOL-CLASS-IDENTITY/G5a.md`.
+
+## G5a — PROCEED (Langston, Discord `1577702168947982458`, at `55a2fcfde`)
+
+Yes on the one question: the eight per-instrument alert families are keyed by instrument, and the cutover from bare-ticker keys is safe today. He re-read or re-derived everything at the ref; nothing was ruled on reported fact.
+
+### CI — recorded in his words, as his condition requires
+No green Test Suite exists at the ready-at ref `55a2fcfde`. Run `46908074551` there is completed/cancelled: Build, TypeScript Check and Docker Build `success`, **Test Suite `cancelled`** (superseded by `46908645005` at `1dc0079e9`). The `9d0459d7e`→`55a2fcfde` delta is four non-compiled commits (`ca2ab4ddc` merge, `7cb966471` memory, `307236082` change list, `e4143445b` G4 record + the `.patch` deletion), so run `46903353191` (4/4 success at `9d0459d7e`) covers the code ruled on. ⛔ **Never "CI green at the ready-at ref" for this gate.** The same rule binds G5b and G5c.
+
+### The completeness read — his enumeration, which answers the question
+Grepping the eight family names can only find the eight; it cannot show eight is the census. Langston enumerated all **195 non-test `dedupe_key` sites** repo-wide. Beyond the 11 writers and the duration page, five carry a symbol, each safe for cause:
+| key | why it is safe |
+|---|---|
+| `book-ticker-disagree-${internalSymbol}` | crypto-only adapter (header `:36`; `:1205` hard-codes `'crypto_spot'`), and disarmed (`BOOK_TICKER_ALERT_ARMED = false`, `book-ticker-disagreement.ts:35`) |
+| `book_untrusted:${symbol}:${episode}` | same crypto-only adapter |
+| `classify-fallthrough-active:${symbol}@${exchange}` | has no class to key on, by definition |
+| `paperRailKey` (`paper-no-trigger-clear.ts:33`) | carries a position/trade id |
+| `railKey` (`vts-rail.ts:32`) | carries a position/trade id |
+**Eight is complete.** Also verified by him: `parseAssetSymbolKey` refuses `unclassed` (`asset-symbol-key.ts:86`) and the legacy pattern cannot match a lowercase class, so `unclassed|…` reaches the tripwire; `resolveAlertsByDedupeKey` filters `state !== 'resolved'` (`system-alerts.ts:864`), so the duration page cannot double-resolve; `dedupe_key` has no database column (JSONL only, no width limit); judgement call 5 holds by construction (`active-execution-engine.ts:997` gates membership on `'xstock_spot'` before `venue-quiet-alerting.ts:403`).
+
+### P12 — re-derived on his own snapshot (14:55Z)
+4,829 ids / **803** resolved family rows / **0** non-resolved (mine: 4,798 / 802 / 0). All 803 legacy-shaped, three families (price-skip 728, book-state-hollow 74, close-refused 1), spanning 2026-05-18 → Dec 2 (all history). None of the 53 non-resolved rows is in any family, including the 6 acknowledged. **The deploy-instant P12 read is mine at Step 7.**
+
+### The refusal branch — fence-proven only
+Both sources are `is_nullable = NO` and hold only valid classes (open positions 2 crypto / 17 xStock; `closed_trades` 846 / 1,436, 0 outside the eight). So the `unclassed` key, the REFUSED warn and KEY_UNMATCHED are **fence-proven only** (#661 leg 3) — no silence on them is evidence.
+
+### The refusal counter — decided with G4's FINDING-2 at Step 10
+No reader now: its population is structurally empty today, so a reader would trace to no writer. **Constraint carried into that decision:** `refusalCount` is per-process module state; any reader must say it counts one process since boot, never a fleet figure.
+
+### Record items (a) and (b) — FOLDED INTO THIS BATCH at `1a8ba048e` (disposition 1)
+- **(a)** `closeStaleRecordAtReference` read `(trade as any).assetClass` beside an uncast read in the same function. The cast is removed.
+- **(b)** `reconcileIncompleteTrades` decided "has a matching open position" from a Set of **bare symbols**, so a crypto record read as matched while only the same-ticker xStock position was open (and the reverse). No existing P covered it (P15/P17 touch the orphan step, not this match); it is the batch's own defect, so it is folded in. Now every open position and every deliberately-open position is keyed by `assetSymbolKey(class, symbol)`, and a record matches only its own instrument. Fail-safe both ways: a position with no valid class protects every record on its ticker (logged `STOP_FLOW`); a record with no valid class matches nothing and reaches the closer, which cannot price it (P6a) and leaves it open with the `reconcile-left-open` alert. The stop flow's deliberately-open carrier now holds `{symbol, assetClass}` (`forceCloseAllOpenPositionsOnStop` details carry `assetClass` at all five push sites); `flattenReport.leftOpen` stays a symbol list.
+- **Tests:** I-1..I-6 in `b-close-writer-costs-stop-cleanup.test.ts` (file 20/20). **Positive control:** with the two match lines reverted to the bare symbol, I-1, I-2 and I-4 fail; I-3 (same-instrument control), I-5 and I-6 (fail-safes) pass under either key, as they should. File restored byte-identical. tsc 314 = baseline.
+- **Reviewed at G5b**, which now carries these hunks.
+
+### Alert owners
+Langston ran `langston_precedent`: `3c3a5ee4` already resolves to CC-A and `8dc19443` to CC-INFRA. **No re-affirm; do not ask again** — a re-affirm is the churn that poisons these keys.
