@@ -69,8 +69,8 @@ import {
 import { evaluateTECExit } from './tec-evaluator';
 import { xsExitFrameLine } from './xstock-exit-frame-log.js'; // 3n.q7 increment 1: per-tick xStock exit frame line
 // P19-B4a (C4) + B-SYMBOL-CLASS-IDENTITY (row 19, #1024): every active-path site reads the stamp only
-// (asValidAssetClass). safeResolveAssetClass stays imported for the :611 fee leaf alone, converted last (P4).
-import { asValidAssetClass, safeResolveAssetClass, type AssetClass } from '../../shared/asset-classes.js';
+// (asValidAssetClass); the fee leaf was converted last (P4), so no symbol resolver remains on this file.
+import { asValidAssetClass, type AssetClass } from '../../shared/asset-classes.js';
 // B-WS-SUBSCRIBE-CLASS-FILTER OBJ-2 (#559): per-process dedup for the class-less-row WARN in the
 // I8C open-positions provider, so a persistently class-less row surfaces once, not every 5s audit.
 const wsSubClasslessWarned = new Set<string>();
@@ -603,15 +603,15 @@ export class ActiveExecutionEngine {
   // active paper fill depth-walks the real order book (no flat constant on the active
   // path; Langston C-Q5 RNG-free / no-magic-% discipline).
   // B-4.5: FEE_PERCENT static field RETIRED — per-class DB-resolved per symbol.
-  private feePercentFor(symbol: string, assetClass?: AssetClass): number {
-    // P19-B6.5d (OBJ-4): prefer the CARRIED stamp threaded by the caller (collision-correct
-    // fee tier); safe-resolve from the symbol only as a fallback. Money-boundary leaf —
-    // sites 7/8/9 skip BEFORE a position can open, so a null here (neither stamp nor resolve)
-    // is a broken invariant (stamp lost between sizing and fill): assert-unreachable, never
-    // silently return fee=0.
-    const _cls = assetClass ?? safeResolveAssetClass(symbol, 'kraken');
+  private feePercentFor(symbol: string, assetClass: AssetClass): number {
+    // P19-B6.5d (OBJ-4) + B-SYMBOL-CLASS-IDENTITY P4: the fee is priced from the CARRIED stamp
+    // only — never re-derived from the symbol (one ticker can name two instruments). Both callers
+    // (the open at STAMP_MISSING, the close at _refuseUnresolvedRecord) refuse before reaching here
+    // without a valid stamp. Money-boundary leaf: an invalid stamp here is a broken invariant —
+    // throw, never silently return fee=0 (Langston's P4 condition keeps the throw).
+    const _cls = asValidAssetClass(assetClass);
     if (_cls === null) {
-      throw new Error('[P19-B4a][C4][INVARIANT] feePercentFor reached with unclassifiable ' + symbol + ' — sites 7/8/9 should have skipped upstream (stamp lost between sizing and fill)');
+      throw new Error('[P19-B4a][C4][INVARIANT] feePercentFor reached without a valid asset-class stamp for ' + symbol + ' (' + String(assetClass) + ') — the open and close callers should have refused upstream');
     }
     return getFrictionForAssetClass(_cls).feeRateTaker * 100;
   }

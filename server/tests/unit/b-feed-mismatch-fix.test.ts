@@ -287,7 +287,7 @@ describe('B-FEED-MISMATCH-FIX Step-4 blockers', () => {
 
 describe('B-FEED-MISMATCH-FIX — PaperOrderPlacer.closeOrder cold arms', () => {
   const placer = new PaperOrderPlacer(() => 0.1);
-  const base = { symbol: 'BTC/USD', side: 'sell' as const, quantity: 1, requestedPrice: 100, mode: 'paper' as const, positionId: 'p' };
+  const base = { symbol: 'BTC/USD', assetClass: 'crypto_spot' as const, side: 'sell' as const, quantity: 1, requestedPrice: 100, mode: 'paper' as const, positionId: 'p' };
   it('cold + no reference → rejected cold_book (never requestedPrice)', async () => {
     const r = await placer.closeOrder({ ...base, beyondDepthPenaltyBps: 50 });
     expect(r).toMatchObject({ status: 'rejected', code: 'cold_book' });

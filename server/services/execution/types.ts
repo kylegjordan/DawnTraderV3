@@ -112,8 +112,9 @@ export interface OpenOrderRequest {
   /** Intended (pre-slippage) per-unit entry price the fill is computed from. */
   intendedPrice: number;
   mode: ExecutionMode;
-  /** Resolved asset class (drives per-class fee tier); optional — adapter falls back. */
-  assetClass?: AssetClass;
+  /** The carried asset-class stamp (drives the per-class fee tier). Required: the fee is never
+   *  re-derived from the ticker (B-SYMBOL-CLASS-IDENTITY P4 — one ticker can name two instruments). */
+  assetClass: AssetClass;
   /**
    * P19-B4b.1: ask-side book levels (best-first) for the depth-walked open fill.
    * The engine passes a snapshot AFTER its 24/5 depth-sufficiency gate has passed.
@@ -135,8 +136,9 @@ export interface CloseOrderRequest {
   mode: ExecutionMode;
   /** Open-position id being closed — carried for venue mapping + idempotency. */
   positionId: string;
-  /** Resolved asset class (drives per-class fee tier); optional — adapter falls back. */
-  assetClass?: AssetClass;
+  /** The carried asset-class stamp (drives the per-class fee tier). Required: the fee is never
+   *  re-derived from the ticker (B-SYMBOL-CLASS-IDENTITY P4 — one ticker can name two instruments). */
+  assetClass: AssetClass;
   /**
    * P19-B4b.1: bid-side book levels (best-first) for the depth-walked close. The
    * close ALWAYS full-fills (R2 — a market exit always gets out); any remainder

@@ -5,19 +5,15 @@
 // resolver here can silently put an xStock on crypto friction or a crypto knob row.
 // This fence fails if any resolver CALL appears under the four active-path roots.
 //
-// The one allowed site is engine feePercentFor (`:611` at the pre-audit ref), which Langston's
-// Step-2 condition orders converted LAST (plan P4), after every caller is proved to pass the
-// stamp. It is matched by its exact source text, not a line number, and must appear exactly
-// once — so a second copy, or a moved one, still trips the fence. P4 deletes the allowance.
+// The one site it once allowed, engine feePercentFor (`:611` at the pre-audit ref), was converted
+// LAST under Langston's Step-2 condition (plan P4) after both callers were proved to pass the stamp;
+// P4 deleted the allowance, so the fence now admits no resolver call at all.
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 const ROOT = process.cwd();
 const RESOLVER_CALL = /\b(?:safeResolveAssetClass|resolveAssetClass)\s*\(/;
-const ALLOWED: Record<string, string> = {
-  'server/services/active-execution-engine.ts': "const _cls = assetClass ?? safeResolveAssetClass(symbol, 'kraken');",
-};
 
 /** Resolver calls on non-comment lines of one source text. Exported shape kept local for the controls. */
 export function resolverCallLines(src: string): Array<{ line: number; text: string }> {
@@ -69,16 +65,11 @@ describe('B-SYMBOL-CLASS-IDENTITY P2(a): no symbol resolver on the active path',
     expect(FENCED).not.toContain('server/services/rtb-refresh-service.ts'); // not active-*, Group B (P10)
   });
 
-  it('only the P4 fee leaf calls a resolver, exactly once', () => {
+  it('no fenced file calls a resolver (P4 removed the last allowance)', () => {
     const offenders: string[] = [];
-    let allowedSeen = 0;
     for (const rel of FENCED) {
-      for (const hit of resolverCallLines(readFileSync(join(ROOT, rel), 'utf8'))) {
-        if (ALLOWED[rel] && hit.text === ALLOWED[rel]) { allowedSeen++; continue; }
-        offenders.push(`${rel}:${hit.line}  ${hit.text}`);
-      }
+      for (const hit of resolverCallLines(readFileSync(join(ROOT, rel), 'utf8'))) offenders.push(`${rel}:${hit.line}  ${hit.text}`);
     }
     expect(offenders).toEqual([]);
-    expect(allowedSeen).toBe(1);
   });
 });
