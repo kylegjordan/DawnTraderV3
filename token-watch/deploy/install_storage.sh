@@ -13,10 +13,11 @@
 #        leaves the history consistent and nothing the live tree runs changed.
 #    (2) `systemd-analyze verify` runs AFTER the files and units are in place (step 3), because it reads the installed
 #        unit. A refusal there leaves the new files live and NOT recorded: INSTALLED still names the previous sha, and
-#        its message names the two repairs (fix the unit and re-run this sha, or restore the files from that sha).
-#    No other CHECK runs between the first write and the record (tests/test_install_history.py fences this list). An
-#    I/O failure of step 3 itself (install, daemon-reload) stops the script under set -eu and leaves the same unrecorded
-#    state as (2), with the same two repairs.
+#        its message names ONE repair, a sequence, not a choice: restore the files AND the unit files from that sha
+#        (both box-edit guards compare the live tree with it, so a bare re-run refuses), then fix the unit and re-run.
+#    No other CHECK runs between the first write and the record (tests/test_install_history.py fences this list, and
+#    fences that nothing between the seed and step 3 writes the live tree). An I/O failure of step 3 itself (install,
+#    daemon-reload) stops the script under set -eu and leaves the same unrecorded state as (2), with the same repair.
 # ⛔ THE COLLECTOR FILES THE OPS JOBS LOAD ARE PINNED TOO (Step 4 condition 2, r3): the whole IMPORT CLOSURE, not
 #    the direct imports — config.py (the root, the cap and the warn line), tier.py (the one-hour guard), liveness.py
 #    (the size check), and store.py and provenance.py, which tier.py and liveness.py load on every run.
@@ -234,7 +235,7 @@ for f in $ALL; do install -o root -g root -m 0644 "$stage/$f" "$DEST/$f"; done
 for u in $UNIT_FILES; do install -o root -g root -m 0644 "$stage/units/$u" "$UNITS/$u"; done
 systemctl daemon-reload
 for u in token-watch-cold-offbox.service token-watch-store-watch.service token-watch-feed-watch.service token-watch-followup.service token-watch-summary.service token-watch-birthcap.service; do   # a template cannot be verified bare
-  systemd-analyze verify "$UNITS/$u" || fail "systemd-analyze rejects $u — files are in place but NOT recorded: INSTALLED still names $PREV, so the next run's guard will report every changed file as edited on the box. Fix the unit and re-run this sha, or restore the files from $PREV"
+  systemd-analyze verify "$UNITS/$u" || fail "systemd-analyze rejects $u — files are in place but NOT recorded: INSTALLED still names $PREV, so the next run's guards will report every changed file and unit file as edited on the box. Restore the files AND the unit files from $PREV, then fix the unit and re-run this sha"
 done
 # ── 4. the record, last ─────────────────────────────────────────────────────
 record="{\"sha\":\"$SHA\",\"previous_sha\":\"$PREV\",\"history_kept\":true,\"actor_declared\":\"$ACTOR_DECLARED\",\"actor_transport\":\"$ACTOR_TRANSPORT\",\"installed_at\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"files\":{"

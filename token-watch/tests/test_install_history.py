@@ -7,6 +7,7 @@ Run:  python tests/test_install_history.py        (exit 0 = every check passed; 
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -55,12 +56,40 @@ check("H0 the history is only ever appended or seeded (no truncating write of an
 # record. The seed is one; `systemd-analyze verify` in step 3 is the other, and it must be the ONLY refusal there.
 HEADER = src[:src.index(NL + "set -eu" + NL)]
 STEP3 = src[INSTALL_STEP:src.index("# ── 4. the record")]
-STEP3_FAILS = [l for l in STEP3.split(NL) if "|| fail" in l]
+# Langston Step 4 on 5e5bc7e1e, optional (a): any refusal shape, not only `|| fail` (an `if ! cmd; then fail`, or an
+# `|| exit 1`, is a refusal too). At 5e5bc7e1e this returns the same single line.
+STEP3_FAILS = [l for l in STEP3.split(NL) if not l.lstrip().startswith("#") and ("fail" in l or "exit" in l)]
 check("H0 the header names TWO exceptions, the seed and systemd-analyze verify (fold 1)",
       "TWO NAMED EXCEPTIONS" in HEADER and "ONE NAMED EXCEPTION" not in HEADER and "hist_seed writes it" in HEADER
       and "`systemd-analyze verify` runs AFTER the files" in HEADER)
 check("H0 step 3 holds exactly one refusal, and it is systemd-analyze verify (the header's second exception)",
       len(STEP3_FAILS) == 1 and "systemd-analyze verify" in STEP3_FAILS[0], STEP3_FAILS)
+# Langston Step 4 on 5e5bc7e1e, CHANGES-NEEDED: the verify refusal's repair is ONE sequence -- restore the files AND
+# the unit files (both box-edit guards compare the live tree with PREV), then fix and re-run -- not two alternatives.
+check("H0 the verify refusal names one repair: restore the files and the unit files, then fix and re-run",
+      len(STEP3_FAILS) == 1 and "Restore the files AND the unit files from $PREV, then fix the unit and re-run"
+      in STEP3_FAILS[0] and "or restore" not in STEP3_FAILS[0]
+      and "restore the files AND the unit files from that sha" in HEADER and "two repairs" not in HEADER, STEP3_FAILS)
+# Langston Step 4 on 5e5bc7e1e, optional (b): exception (1) says nothing the live tree runs changed, so nothing between
+# the seed and step 3 may write it. The positive control: the same probe over step 3 finds its install lines.
+_LIVE = r'"?\$\{?(DEST|UNITS)\b|/opt/token-watch|/etc/systemd'
+def live_writes(text):
+    out = []
+    for l in text.split(NL):
+        if l.lstrip().startswith("#"):
+            continue
+        if (re.search(r'>>?\s*(' + _LIVE + ')', l)
+                or re.search(r'(^|;|&&|\|\||\bdo|\bthen)\s*(install|cp|mv|rm|touch|ln|chmod|chown|tee|truncate|sed\s+-i)\b'
+                             r'[^|;]*(' + _LIVE + ')', l)
+                or re.search(r'\|\s*tee\b[^|;]*(' + _LIVE + ')', l)):
+            out.append(l.strip()[:100])
+    return out
+WINDOW = src[CALL_SEED + len(NL + "hist_seed" + NL):INSTALL_STEP]
+check("H0 nothing writes the live tree between the seed and step 3 (exception (1))", live_writes(WINDOW) == [],
+      live_writes(WINDOW))
+check("H0 the live-write probe is not blind: it finds step 3's install lines (dirs, files, units)",
+      len(live_writes(STEP3)) == 3 and any('"$DEST/$f"' in l for l in live_writes(STEP3))
+      and any('"$UNITS/$u"' in l for l in live_writes(STEP3)), live_writes(STEP3))
 
 work = tempfile.mkdtemp(prefix="tw-hist-")
 dest = os.path.join(work, "dest")

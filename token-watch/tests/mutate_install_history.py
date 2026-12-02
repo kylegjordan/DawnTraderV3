@@ -51,6 +51,17 @@ MUTANTS = [
      [(I, "systemctl daemon-reload" + NL, "systemctl daemon-reload || fail \"daemon-reload failed\"" + NL)]),
     ("fold 2 the no-final-newline refusal drops the repair", T,
      [(I, " Repair: remove the bytes after its last newline; then, ", " ")]),
+    # Langston Step 4 on 5e5bc7e1e: the one-sequence repair, and his two optional tightenings.
+    ("the verify refusal drops the unit-file restore", T,
+     [(I, "Restore the files AND the unit files from $PREV, then fix", "Restore the files from $PREV, then fix")]),
+    ("the verify refusal offers the repairs as alternatives again", T,
+     [(I, "Restore the files AND the unit files from $PREV, then fix the unit and re-run this sha",
+          "Fix the unit and re-run this sha, or restore the files AND the unit files from $PREV, then fix the unit and re-run")]),
+    ("(a) a step-3 refusal written as || exit 1", T,
+     [(I, "systemctl daemon-reload" + NL, "systemctl daemon-reload || exit 1" + NL)]),
+    ("(b) a live-tree write between the seed and step 3", T,
+     [(I, "for f in $ALL; do python3 -m py_compile",
+          'install -o root -g root -m 0644 "$stage/config.py" "$DEST/config.py"' + NL + "for f in $ALL; do python3 -m py_compile")]),
 ]
 files = sorted({f for _n, _t, edits in MUTANTS for f, _a, _b in edits})
 orig = {f: open(f, encoding="utf-8").read() for f in files}
