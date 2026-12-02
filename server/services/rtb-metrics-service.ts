@@ -37,9 +37,12 @@ export type RtbBlockReason =
   | 'OTHER';
 
 /**
- * P19-B6.5e: post-guardrail OPEN-stage failure classes. Distinct from a guardrail
- * BLOCK — these fire AFTER all guardrails pass, inside the paper-engine open path
- * (EV gate, sizing, depth-sufficiency gate, fill, dup-guard, trade-insert). Before
+ * P19-B6.5e: OPEN-stage failure classes. Distinct from a guardrail BLOCK — most
+ * fire AFTER all guardrails pass, inside the paper-engine open path (EV gate,
+ * sizing, depth-sufficiency gate, fill, dup-guard, trade-insert). Two fire BEFORE
+ * the guardrail check, at processSignal entry (STAMP_MISSING, SIZING_INVALID for an
+ * unsized signal); those call recordAttempt themselves first so I3 still pairs
+ * (B-SYMBOL-CLASS-IDENTITY). Every caller must have recorded an attempt. Before
  * B6.5e every one of these was a silent bare-`return` invisible to the I3 invariant,
  * which is why a sized crypto signal could vanish (`attempts>0 / opened=0 / blocked=0`).
  */
@@ -215,11 +218,15 @@ class RtbMetricsService {
   }
 
   /**
-   * P19-B6.5e: Record a POST-GUARDRAIL open-stage failure (the attempt passed all
-   * guardrails but the open path bailed: EV gate, sizing, depth gate, fill, dup-guard,
-   * or trade-insert). This is the third term that makes the I3 invariant reconcile —
-   * `attempts === opened + blocked + openFailed`. Do NOT call for the pre-attempt
-   * DRY_RUN skip (no attempt was recorded for it).
+   * P19-B6.5e: Record an open-stage failure — the signal reached execution entry and
+   * the open path refused it. Most callers are post-guardrail (EV gate, sizing, depth
+   * gate, fill, dup-guard, trade-insert) and inherit the attempt checkGuardrailRisk
+   * recorded; the two pre-guardrail refusals in processSignal (STAMP_MISSING,
+   * SIZING_INVALID) record their own attempt first (B-SYMBOL-CLASS-IDENTITY). This is
+   * the third term that makes the I3 invariant reconcile —
+   * `attempts === opened + blocked + openFailed` — so EVERY call must be paired with
+   * exactly one recordAttempt. Do NOT call for the pre-attempt DRY_RUN skip (no
+   * attempt was recorded for it).
    */
   recordOpenFailed(symbol: string, strategy: string, stage: OpenFailStage, reason: string): void {
     this.stats.openFailedTotal++;
