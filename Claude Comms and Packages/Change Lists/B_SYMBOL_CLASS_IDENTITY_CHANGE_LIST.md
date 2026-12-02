@@ -572,4 +572,12 @@ The 32-test pass, the five mutation runs, `314 = 314`, and CI. Everything else h
 - **(c) the family pools' bare-ticker key** (`addFamilyPoolSurvivors`, `active-filter-pool.ts:546`, `.set` at `:575`, zero callers). G5 does not cover the pool.
   **DISPOSITION: added to `#1052` (B-FAMILY-POOL-REACHABILITY)** — a revived writer must key by `assetSymbolKey(class, symbol)` and carry the class (`RUNNING_ISSUES` #1052, 2026-12-02 addition).
 
-**Board:** Langston holds the Review field until G5 closes Step 4. **Next: G5, alone.**
+**Board:** Langston holds the Review field until G5 closes Step 4. **Next: G5, split in three (one gate per dispatch, the 900 s ceiling):**
+
+| gate | pieces | commits | the one question |
+|---|---|---|---|
+| **G5a** | P11, P12 | `c2ce25dfc` `41fd2d1d6` | Are the eight per-instrument alert families keyed by instrument, and is the cutover from bare-ticker keys safe? (OBJ-3) |
+| **G5b** | P13, P2(b), the `imf-metrics.ts.patch` deletion | `cf147be17` `204bd5d0c` `53b10a9e4` | Is the Kraken feed intent right (OBJ-4), and does the hand-key fence catch a hand-composed key? |
+| **G5c** | P16, amended first | `e24076a42` + the amendment | Is the Step-7 plan sufficient? Amended before dispatch with G4 obligation (6) (an instrument other than the refused cost read), the P8 cold start (703 of 703), the db-map alert `3b286502` regen, and the unread refusal counter. |
+
+G5a packet: `/home/langston/inbox/B-SYMBOL-CLASS-IDENTITY/G5a.md`.
