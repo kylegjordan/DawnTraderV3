@@ -471,7 +471,7 @@ BEFORE / AFTER, the per-entry order:
       staged.set(key, entry);           // staged map; committed only after the loop
 ```
 
-### F3 — the `RUNNING_ISSUES` #1024 sentence
+### F3 — the `RUNNING_ISSUES` #979 sentence (the legacy `/tmp` note)
 `RUNNING_ISSUES.md:1061` said a malformed key "refuses the load (`[KEY_MIGRATION]`)" — wrong on both counts. Corrected in place with a note citing F3: on the legacy path a bare ticker gives `[KEY_MIGRATION]`, a bad value gives `[MALFORMED]`, a key that does not parse skips the whole legacy load (cold start) carrying `[KEY_REFUSED]`; on the new path the same refusal is `[load-key-refused]`.
 
 ### F4 — carried, no work
