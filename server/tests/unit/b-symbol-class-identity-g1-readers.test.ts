@@ -30,8 +30,9 @@ const count = (src: string, s: string) => src.split(s).length - 1;
 export function readerFindings(engine: string, storage: string, tec: string, rtb: string): string[] {
   const out: string[] = [];
 
-  // R-1: the guard block runs from the getActiveOpenPositions read to the DUP_GUARD_BLOCK log line.
-  const guard = between(engine, 'const existingPositions = await storage.getActiveOpenPositions(this.mode);', '[I7-PM-FOCUS][DUP_GUARD_BLOCK]');
+  // R-1: the guard block runs from the getActiveOpenPositions read to its early return (Langston G1 r2 nit b: the
+  // region used to end at the DUP_GUARD_BLOCK log, so a ticker-only matcher added below that line was outside it).
+  const guard = between(engine, 'const existingPositions = await storage.getActiveOpenPositions(this.mode);', "stage: 'DUP_POSITION', reason:");
   if (!guard.includes('p.symbol === signal.symbol && p.assetClass === _openClass && p.mode === this.mode')) out.push('R-1 key');
   if (!guard.includes('existingPositions.find(isSameOpenKey)')) out.push('R-1 find');
   if (!guard.includes('existingPositions.filter(isSameOpenKey)')) out.push('R-1 count');
@@ -50,6 +51,9 @@ export function readerFindings(engine: string, storage: string, tec: string, rtb
   if (/\.find\(\(p: any\) => p\.symbol === symbol\)/.test(sync)) out.push('R-3 ticker match');
   const callers = tec.match(/syncTradeModeToStorage\([^)]*\)\.catch/g) ?? [];
   if (callers.length !== 1 || callers[0] !== 'syncTradeModeToStorage(update.tradeId, update.symbol, state.tradeMode).catch') out.push('R-3 caller');
+  // Langston G1 r2 nit a: the .catch pattern cannot see a second call written without one; the declaration plus one
+  // caller is exactly two occurrences.
+  if (count(tec, 'syncTradeModeToStorage(') !== 2) out.push('R-3 call count');
 
   // R-4: the cooldown query, from its SELECT to its ORDER BY.
   const cooldown = between(rtb, 'SELECT closed_at FROM closed_trades', 'ORDER BY closed_at DESC LIMIT 1');
@@ -65,7 +69,9 @@ const RTB = read('server/core/rtb/ready_to_buy_service.ts');
 
 describe('B-SYMBOL-CLASS-IDENTITY G1 — the readers match the open-position key', () => {
   it('the instruments are found (positive control for the extractors)', () => {
-    expect(between(ENGINE, 'const existingPositions = await storage.getActiveOpenPositions(this.mode);', '[I7-PM-FOCUS][DUP_GUARD_BLOCK]').length).toBeGreaterThan(200);
+    const guardRegion = between(ENGINE, 'const existingPositions = await storage.getActiveOpenPositions(this.mode);', "stage: 'DUP_POSITION', reason:");
+    expect(guardRegion).toContain('[I7-PM-FOCUS][DUP_GUARD_BLOCK]');
+    expect(guardRegion).toContain('archiveSignalEval(');
     expect(between(STORAGE, '  async closePaperXstockTrade(', '\n  async ')).toContain('.from(activeOpenPositions)');
     expect(between(TEC, 'async function syncTradeModeToStorage(', '\n}\n')).toContain('getActiveOpenPositions');
     expect(between(RTB, 'SELECT closed_at FROM closed_trades', 'ORDER BY closed_at DESC LIMIT 1')).toContain("close_reason = 'stop_hit'");
@@ -84,6 +90,10 @@ describe('B-SYMBOL-CLASS-IDENTITY G1 — the readers match the open-position key
     expect(readerFindings(swap(ENGINE, ' && p.assetClass === _openClass && p.mode === this.mode', ''), STORAGE, TEC, RTB)).toEqual(['R-1 key']);
     const tickerGuard = swap(ENGINE, 'existingPositions.find(isSameOpenKey)', 'existingPositions.find(p => p.symbol === signal.symbol)');
     expect(readerFindings(tickerGuard, STORAGE, TEC, RTB)).toEqual(['R-1 find', 'R-1 ticker match']);
+    // A ticker-only matcher added BELOW the DUP_GUARD_BLOCK log, still inside the block, is caught (nit b).
+    const lateAnchor = "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'DUP_POSITION'";
+    const lateTickerMatch = swap(ENGINE, lateAnchor, 'existingPositions.filter(p => p.symbol === signal.symbol);\n      ' + lateAnchor);
+    expect(readerFindings(lateTickerMatch, STORAGE, TEC, RTB)).toEqual(['R-1 ticker match']);
     // R-2: the any-class same-symbol check.
     expect(readerFindings(ENGINE, swap(STORAGE, " AND ${activeOpenPositions.assetClass} = 'xstock_spot'))", '))'), TEC, RTB)).toEqual(['R-2 class']);
     // R-3: the ticker match, on each side, and the old caller.
@@ -93,6 +103,10 @@ describe('B-SYMBOL-CLASS-IDENTITY G1 — the readers match the open-position key
     expect(readerFindings(ENGINE, STORAGE, liveByTicker, RTB)).toEqual(['R-3 live', 'R-3 ticker match']);
     const oldCaller = swap(TEC, 'syncTradeModeToStorage(update.tradeId, update.symbol, state.tradeMode)', 'syncTradeModeToStorage(update.symbol, update.symbol, state.tradeMode)');
     expect(readerFindings(ENGINE, STORAGE, oldCaller, RTB)).toEqual(['R-3 caller']);
+    // A second call written as `await …` with no .catch is invisible to the caller pattern and caught by the count (nit a).
+    const decl = 'async function syncTradeModeToStorage(';
+    const uncaughtSecondCall = swap(TEC, decl, 'async function _x() { await syncTradeModeToStorage(update.tradeId, update.symbol, state.tradeMode); }\n' + decl);
+    expect(readerFindings(ENGINE, STORAGE, uncaughtSecondCall, RTB)).toEqual(['R-3 call count']);
     // R-4: each filter of the cooldown.
     expect(readerFindings(ENGINE, STORAGE, TEC, swap(RTB, 'AND asset_class = ${resolvedAssetClass}', ''))).toEqual(['R-4 class']);
     expect(readerFindings(ENGINE, STORAGE, TEC, swap(RTB, 'AND mode = ${input.mode}', ''))).toEqual(['R-4 mode']);
