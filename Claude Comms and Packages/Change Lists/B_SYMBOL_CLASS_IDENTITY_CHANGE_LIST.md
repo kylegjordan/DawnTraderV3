@@ -141,7 +141,7 @@ The declared rule is `unique_symbol_class_mode` on `(symbol, assetClass, mode)`.
 
 ### G1 JUDGEMENT CALLS TO ATTACK
 1. **Primary-key 23505 now re-throws.** The old bare `duplicate key` arm treated any unique violation as a lost race. Is re-throwing right on the open path? It surfaces as an open failure rather than a silent `created=false`.
-2. **`error.constraint` first, message as fallback.** D-3 proves pg names the rule on `error.constraint` through drizzle 0.39. Is the message fallback needed, or is it dead weight that should go?
+2. **`error.constraint` first, message as fallback.** D-3 proves the real pg error, through drizzle-orm ^0.39.1 and pg ^8.13.1, reaches the duplicate path. **It does NOT show which arm matched**: either arm alone would pass D-3. Should the fallback go, with D-3 tightened to assert on `error.constraint`, or stay?
 3. **Winner order `openedAt, id`.** The unique rule makes two rows impossible, so the order only matters on a malformed database. Keep it or drop it?
 4. **OBJ-6 wording.** The scope says the migration and rollback are "both committed and in the MANIFEST". Both are committed, but only the forward file is in MANIFEST, because `MANIFEST.txt:17` forbids rollback entries. Unit K-6 pins this.
 5. **P17 is folded in (disposition 1, OBJ-5), including the added MODE filter on the paper branch.** That branch used to read every mode's rows, so a paper check could be refused by a live row. Adding the mode filter is a behaviour change beyond the class. It matches the database key, and nothing in scope asked for it. Accept, or split it out?
