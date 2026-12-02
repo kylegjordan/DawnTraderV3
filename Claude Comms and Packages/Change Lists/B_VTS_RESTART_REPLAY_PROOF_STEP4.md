@@ -18,7 +18,7 @@
 | `SYSTEM_MANUAL.md` | judged | **judged APPLICABLE, lands at Step 10** — §10: the composite formula, its real inputs, the deleted aggregates (pre-audit Part C) |
 | `SYSTEM_IMPACT_MAP.md` | judged | **judged APPLICABLE, lands at Step 10** — §7.6: post-restart empty map, composite formula, A9 summary nuance |
 | `CHANGES_AND_FIXES.md` | judged | judged N/A — no runtime change, nothing fixed |
-| `RUNNING_ISSUES.md` | judged | judged APPLICABLE at Step 10 — A10/A11/A12 entries once `#1024` fu2 acceptance is known; B5 capture proposals for Kyle |
+| `RUNNING_ISSUES.md` | judged | judged APPLICABLE at Step 10 — cross-reference on `#1024` (A10/A11/A12 accepted into fu2; CC-A notes the entry); B5 capture proposals for Kyle |
 | `POST_AUDIT_ROADMAP.md` | judged | judged N/A — no roadmap item moves |
 | `DELETED_COMPONENTS_LOG.md` | judged | judged N/A — nothing deleted (A11 `clear()` deletion is proposed for `#1024` fu2, not done here) |
 | `ADJUSTMENT_FRAMEWORK.md` | judged | judged N/A — no threshold or calibration touched |
@@ -122,5 +122,5 @@ Ledger does not carry the trade id (base close written as `vts_<SYM>_<exitTime>`
 (1) signal-time `tradeRecord` score fields equal the saved open row — supported by 6 opens across three exact snapshots only; (2) shadow closes never write — code-read, on rows only chain 181 = summary 181; (4) the method-rename gap in A2; (5) A11's "no production caller" — population is the 26 importing files.
 
 ## OPEN, OUTSIDE THIS GATE
-- A10 / A11 / A12 intent questions → proposed for `#1024` follow-up 2 (CC-A), acceptance pending.
+- A10 / A11 / A12 → ACCEPTED into `#1024` follow-up 2 (SPRINT row 19, owner CC-A, after the row's deploy, before its Step 11) — OLD Claude, Discord `1577785477640224769`. A11 is a rule-18 deletion item (caller census re-derived at the ref before the cut); A10 and A12 are intent questions for that addendum's provenance read, each ending withdrawn-with-citation or as a decision item for Kyle, no code change otherwise. The KD-121 replay re-runs against the class-keyed store before row 19's Step 11.
 - B7 post-restart read: watcher armed, waits for the next restart; valid only if `totalSamples == 0`.
