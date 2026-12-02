@@ -729,7 +729,8 @@ check("O-3 close (Langston 1577655085305962579): every refusal alert carries the
       "obligation naming the batch record and #1249",
       all(DM.O3_CRITERION in a[2] and DM.O3_WRITEBACK in a[2] for a in _ALERTS if a[0] in _k)
       and "no deploy-in-window: alert" in DM.O3_CRITERION and "is the carrier, not a violation" in DM.O3_CRITERION
-      and "B_DEPLOY_WINDOW_GUARD_COMPLETION_REPORT.md" in DM.O3_WRITEBACK and "#1249" in DM.O3_WRITEBACK
+      and "B_DEPLOY_WINDOW_GUARD_COMPLETION_REPORT.md section 3 (headed \"PRE-REGISTERED CLOSE CRITERION\")" in DM.O3_WRITEBACK
+      and "#1249" in DM.O3_WRITEBACK
       and "never ack" in DM.O3_WRITEBACK, str(_ALERTS))
 check("O-3(a): ... and the refusals are OFF the verdict (a refusal is the guard working, not drift)",
       DM.PROBLEMS == [] and not any(c[1] == "deploy-windows-alert" for c in DM.CLASSES), str(DM.CLASSES))

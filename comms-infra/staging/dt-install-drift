@@ -89,7 +89,8 @@ O3_CRITERION = ("O-3 criterion (pre-registered, restated per Langston 1577655085
                 "the same way as a finding.")
 O3_WRITEBACK = ("Write-back (owner cc-infra): grade this refusal against the criterion, append the result, the decision "
                 "and who took it to Claude Comms and Packages/Batch Completion/B_DEPLOY_WINDOW_GUARD_COMPLETION_REPORT.md "
-                "section 3 and amend RUNNING_ISSUES #1249, then resolve this alert with that evidence; never ack.")
+                "section 3 (headed \"PRE-REGISTERED CLOSE CRITERION\") and amend RUNNING_ISSUES #1249, then resolve this "
+                "alert with that evidence; never ack.")
 MARKER_MAX_AGE_S = 2 * 3600
 GIT_TIMEOUT_S = 30
 DB_MAP_TBLS_SHA256 = "44bf748bf0b8f4ed66c21173d19792714a61953b5dff21da8805cb7caa1f6258"
