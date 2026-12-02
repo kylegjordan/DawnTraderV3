@@ -24,7 +24,7 @@
 | — | Crew-tooling and governance-checker improvements | after live | KD-15 |
 | 7 | End-to-end pipeline audit, split (`#522`, `#235`): row 101m mechanics — BEFORE row 100's learning-record restart, once row 100's other prerequisites are done; row 101 observation legs — after the restart, before live; row 101r re-confirmation — Wave B4 | QUEUED | KD-22 |
 | 8 | `B-CLOSE-WRITER-COSTS` (row 72): the close finds its record by symbol + asset class + mode; the open-side duplicate guard per mode (paper never affects live); fees required, readers made honest | ✅ CLOSED 2026-11-14 (Step 8 PROCEED by Langston; Step 11 report `Claude Comms and Packages/Batch Completion/B_CLOSE_WRITER_COSTS_COMPLETION_REPORT.md`; the restore path named unproven) — next on this list: rows 18-19 (KD-26/27) | KD-17, KD-24, KD-27 |
-| 9 | `B-UNIVERSE-REFRESH-ACTS` (row 18, `#1018`): the daily coin-list re-check acts on what it finds | IN FLIGHT — Step 7. Coltrane accepted the Nov 29 same-process OBJ-1 proof at `910fa0b3d`. R3 serves under both INFRA holds. The Nov 28 slot was canceled at `2b74f5dd2`. Resume Phase A return planning once INFRA clears P10 and Birth Cap, then agree a fresh slot. | KD-26 |
+| 9 | `B-UNIVERSE-REFRESH-ACTS` (row 18, `#1018`): the daily coin-list re-check acts on what it finds | IN FLIGHT — Step 10 (governance) 2026-12-02. Step 8 confirmed by Langston (`1577662356715085915`); the retired crontab line removed at Step 7. Next: the OBJ-6 log read after 03:00Z Dec 3, then Step 11. | KD-26 |
 | 10 | `B-SYMBOL-CLASS-IDENTITY` (row 19, `#1024`): a ticker shared by a coin and an xStock becomes two instruments; closes with KD-25 (both may be open at once in one mode) | IN FLIGHT, Step 1 (started 2026-12-01 under KD-75 while item 9 waits on P10; no deploy until item 9 closes) | KD-26, KD-25 |
 | 11 | `#441` — the weekly xStock opportunity-loss watch, built by me as an item of ANALYST's `B-XSTOCK-SESSION-FRESHNESS` (row 3b.f-c); `B-XSTOCK-FRESHNESS-MONITOR` closes into it | REVIEWED WAIT — Coltrane approved Step 2 at `ecc395cbe511079e6c48a2a002864d1fbd5fbb57`. Shared placement awaits the authorized activation anchor and both reviewed date amendments. Step 3 remains in ANALYST's build order. | KD-48 |
 | 12 | The cold-archive key: replace the account-wide Backblaze key with a bucket-restricted key that cannot delete | DONE under `B-DISK-FILE-TIERING` OBJ-3. The app uses the narrow key `…0003`. The wide key `…0001` was deleted at Backblaze on Nov 22 and its server copy was removed (`3da3c2037`). | KD-32 |
@@ -42,7 +42,7 @@
 
 | batch | stalled at | waiting on | note |
 |---|---|---|---|
-| **`B-UNIVERSE-REFRESH-ACTS`** (row 18) | Step 7 recovery HOLD | INFRA clearance on P10 and Birth Cap, then a fresh reviewed slot | R3 serves; the Nov 28 slot is canceled (`2b74f5dd2`) |
+| **`B-UNIVERSE-REFRESH-ACTS`** (row 18) | Step 10 governance | the OBJ-6 log read after 03:00Z Dec 3, then Step 11 | Step 8 confirmed `1577662356715085915` |
 | **`#441`** (ANALYST's xStock Session Freshness) | Step 2 approved at `ecc395cbe5` | Authorized activation anchor and both reviewed date amendments | Step 3 follows ANALYST's build order |
 | **`B-DB-SIZE-RELIEF`** (stage 00, order 5c) | Observation after Step 10 | Nov 29 06:00 UTC baseline (`6f8a0705`) | Progress Report §3 and §3a |
 | ✅ **`B-GOV-REPORTING`** (sprint plan §0) | **CLOSED 2026-09-29** — Step 4 APPROVED (r8), Step 11 CONFIRMED (20:31Z), both conditions met at r12 | — | Report: `Claude Comms and Packages/Batch Completion/B_GOV_REPORTING_COMPLETION_REPORT.md` |

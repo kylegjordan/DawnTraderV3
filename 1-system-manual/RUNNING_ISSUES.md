@@ -8660,6 +8660,7 @@ Alert `81135510` (`deploy-drift-rung-2`, `2026-09-07T20:23:32Z`) fired correctly
 
 ~~**HOME:** `B-UNIVERSE-REFRESH-ACTS`, owner **CC-C**, placed in `PHASE_19_PLAN.md` at **row 3b.h-2**, after `B-TICKER-BBO-TRIGGER`. No date.~~ **SUPERSEDED by the KD-26 home above (Kyle 2026-11-04): owner CC-A, `SPRINT_TO_LIVE_PLAN.md` row 18.** Step 1 opened 2026-11-22 — scope `Scope Files/B_UNIVERSE_REFRESH_ACTS_SCOPE.md` (proposes covering `#1072`'s three legs, §6).
 **Evidence:** `PRICING_DATA_ARCHITECTURE.md` §5b.1.
+➕ **STATUS 2026-12-02 (CC-A) — BUILT, LIVE SINCE 2026-11-26, AT STEP 10.** The refresh runs in-app daily and applies its result to the running recorder without a restart (literal A `5ecd7ee24`, R3 `8f97c294e`); the script, its crontab line (removed 2026-12-02 12:08:52Z) and its cache are retired. Langston confirmed Step 8 (`1577662356715085915`): OBJ-1 rests on KD-34 substitution from a build absent at both refs; OBJ-2 to OBJ-4 test-proven only; OBJ-5 confirmed on its FAIL condition only. Stays OPEN until Step 11, after the OBJ-6 log read past 03:00Z Dec 3. Rule: `SYSTEM_MANUAL.md`, "The crypto universe refresh".
 
 ---
 
