@@ -56,7 +56,7 @@ const FAMILY_RES = INSTRUMENT_ALERT_FAMILIES.map(
 export const handFamilyKey = (code: string) => FAMILY_RES.some((re) => re.test(code));
 
 const CLASSISH = /class|cls/i;
-const SYMISH = /sym/i;
+const SYMISH = /sym|pair|ticker|instrument/i;   // G5b: a shared ticker is the same key whatever the variable is called
 /** True when two ADJACENT interpolations joined by exactly | or : name a class and a symbol. */
 export function handClassSymbolKey(code: string): boolean {
   const re = /\$\{([^{}]*)\}(?=([|:])\$\{([^{}]*)\})/g;   // lookahead: overlapping pairs are all seen
@@ -119,6 +119,9 @@ describe('B-SYMBOL-CLASS-IDENTITY P2(b): no hand-built key beside the key module
     expect(handClassSymbolKey('const k = `${assetClass}|${symbol}`;')).toBe(true);
     expect(handClassSymbolKey('const k = `${sym}:${cls}`;')).toBe(true);
     expect(handClassSymbolKey('const k = `${site}:${assetClass}:${symbol}`;')).toBe(true);   // second pair overlaps the first
+    expect(handClassSymbolKey('const k = `${assetClass}|${pair}`;')).toBe(true);              // G5b: a pair is a symbol
+    expect(handClassSymbolKey('const k = `${ticker}:${cls}`;')).toBe(true);
+    expect(handClassSymbolKey('const k = `${p.assetClass}|${p.instrument}`;')).toBe(true);
     expect(handClassSymbolKey('const k = assetSymbolKey(assetClass, symbol);')).toBe(false);
     expect(handClassSymbolKey('const k = `${assetClass}-${symbol}`;')).toBe(false);          // not a | or : join
     expect(handClassSymbolKey('log(`class=${assetClass} symbol=${symbol}`);')).toBe(false);  // not adjacent

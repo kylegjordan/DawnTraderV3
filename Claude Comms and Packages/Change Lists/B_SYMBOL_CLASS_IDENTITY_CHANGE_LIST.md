@@ -623,3 +623,53 @@ The Step-7 plan, `B_SYMBOL_CLASS_IDENTITY_STEP7_VERIFICATION.md`, is amended at 
 - **D-6 pre-registered** (G4 obligation (6)): instrument `scripts/symbol-class-friction-sample-read.ts` applies the OLD sample predicate to the live audit-dump sample with the live xStock universe loaded. Proven on the pre-deploy dump: crypto 0 of 500 rejected (positive control, by construction), xStock 347 of 359 rejected as `xstock_spot`, empty universe refused (exit 3). Three premise corrections: the sample is capped at 500 either side; what the old predicate rejects is xStock tickers, not unclassifiable spellings (`CLASSIFY_FALLTHROUGH` 0, control `COLLISION_RESOLVE` 114,657 in the same stream); the restart confounds a raw score comparison, so the measure is `n`. Prediction n = 0; n > 0 is a finding with the score moving toward 32. NOT MEASURED: xStock tickers in today's cache (the full-cache reader is refused).
 - **B-7** baseline row (score 53, sample 500, cache 1,424/1,432). **B-2 / C-6**: every key bare, so 703 of 703 cold-start. **T-3**: refusal counters are per-process since boot; refusal branch fence-proven only. **§8**: the deploy-instant B-1 read is mine, scale from Langston's 14:55Z figures. **§9**: regeneration must clear `3b286502`.
 - `scripts/` is outside the tsc include set; the script runs under `npx tsx`.
+
+## G5b — PROCEED, conditional (Langston, Discord `1577719338712961208`, at `27e0fae1f` = `572fafec8` byte-identical for the files read)
+
+Yes on both questions. The release half of the Kraken feed intent is class-safe, and the hand-key fence catches a hand-composed key. Three conditions: (a) a 4/4 CI at the ready-at ref, posted per job; (b) FINDING-1 folded in; (c) OBJ-4 is worded as "the feed **intent API** is class-safe", never "the feed is class-safe".
+
+### Condition (c) — OBJ-4 wording, binding from here
+OBJ-4 claims the intent API (`addIntentReason` / `releaseIntentReason` / the coverage doors below) refuses another class's ticker. It does **not** claim the Kraken feed as a whole is class-aware: the wire, `symbolStats` and `firstTickReceived` are keyed by the bare Kraken pair, and a crypto subscription on a shared ticker is still one entry. Step 10 (System Manual `:5934`, `:12330-12336`, `:12657`; SIM `:359`) and Step 11 use this wording.
+
+### Condition (b) — FINDING-1, FOLDED INTO THIS BATCH (disposition 1)
+**His finding:** the coverage doors took bare symbols. `ensureCoverageForOpenPositions` (called at trading start, `routes.ts:3756`) and the auto-subscribe diagnostic POST built `[...new Set(symbols)]` from open positions, so an xStock open position on one of the 16 `XSTOCK_SPOT_KRAKEN_COLLISIONS` tickers (`asset-classes.ts:533`) came back `missing` from the coverage audit and was wire-subscribed as the coin. Cost: a wire subscription no intent holds. Not a price bleed — P6a keys the price read by class. His open question: does any reader treat the adapter's per-symbol coverage, `firstTickReceived` or `symbolStats` as an xStock's feed health?
+
+**What changed:**
+- `kraken-websocket-adapter.ts` — new `ClassedSymbol { symbol, assetClass: unknown }`. `autoSubscribeMissingSymbols(positions: ReadonlyArray<ClassedSymbol>)` first calls the new public `splitByCarriedClass(op, positions)`, which runs every entry through `carriesClass` (so each refusal is counted and warned like any intent refusal), keeps order, drops duplicates, and returns `{carried, refused}`. Only `carried` reaches the audit or the wire; the result gains `refused`. `ensureCoverageForOpenPositions` hands over `{symbol, assetClass}` from the paper and live rows and logs `positions` / `refused`.
+- `routes.ts` — four diagnostic routes, each now through the class-carrying door:
+  - auto-subscribe POST: `autoSubscribeMissingSymbols(activePositions)`;
+  - force-audit POST: `splitByCarriedClass('force_audit', …)`, response adds `symbols_refused_other_class`;
+  - I8C subscription health GET: `splitByCarriedClass('health_read', …)`, response adds `symbols_not_on_this_feed`;
+  - I7 subscription map GET: `splitByCarriedClass('subscription_map', …)`, response adds `symbols_not_on_this_feed`.
+- `b-price-feed-coverage-obj5-passive-trigger.test.ts:705` (NEW Claude's file, called out in the channel) — the one call site passes `[{ symbol: 'DOT/USD', assetClass: 'crypto_spot' }]`.
+
+**His open question, answered by census.** Readers of per-symbol feed state outside the adapter: the I8C health GET and the I7 subscription-map GET read it **per open position** — both would have reported an xStock as subscribed and ticking off the coin's feed, so both are folded in above. The I7 map's `allFirstTickSymbols` / `allSubscribedSymbols` are the feed's own global lists, not a per-position health claim, and stay as they are. `active-session-reset.ts` reads counts only. Instrument: `grep -n "getFirstTickReceivedSymbols\|getI7SubscriptionMap\|getI8CSubscriptionHealth\|getSubscribedSymbols\|symbolStats" server/**/*.ts` at the ref. **NOT RE-READ** by a second reader.
+
+**Caveat, stated:** the live half of these routes reads the old `trades` table, whose `asset_class` carries a DB default `crypto_spot` (`shared/schema.ts:794`, table `trades` from `:785`). A live row written without a class would read as crypto here. Live mode is Phase 21; carried to Step 10 with the trade-table default work.
+
+**Tests** — `b-symbol-class-identity-p13-feed-intent.test.ts` F1–F5 (file 17/17):
+- F1 an xStock position on a coin's ticker is never audited, never on the wire, and comes back `refused` (mutation: the split puts every entry in `carried`);
+- F2 POSITIVE CONTROL — a crypto position on the same ticker is audited and subscribed; mixed input keeps only crypto;
+- F3 a missing / null / unknown class is refused, never read as crypto; duplicates collapse; every refusal counted;
+- F4 `ensureCoverageForOpenPositions` passes each stored row's class through, paper and live;
+- F5 source fence on `routes.ts` — the four routes call the door with the carried list; no `const allSymbols = [...new Set([` and no bare `positionSymbols` map remain; with a NEGATIVE CONTROL showing the fence readers see a planted bare list.
+
+### Condition (a) — CI
+Recorded per job when the run at the re-land completes. Until then: **no green Test Suite exists at the ready-at ref.**
+
+### P2(b) — the fence vocabulary widened (his item 3)
+`SYMISH` was `/sym/i`; it is now `/sym|pair|ticker|instrument/i`, because a shared ticker is the same key whatever the variable is called. New controls: `${assetClass}|${pair}`, `${ticker}:${cls}`, `${p.assetClass}|${p.instrument}`, each caught. Census unchanged: no new offender, every allowance still seen exactly once.
+
+### The P13 release callers — corrected (his item 6)
+The G5b packet cited `:1221` / `:1287`; both are wrong at the ref. The two orphan-sweep release sites in `server/services/active-engine-service.ts` are:
+| line | text |
+|---|---|
+| `:1244` | `krakenWebSocketAdapter.releaseIntentReason(orphan.assetClass, orphan.symbol, 'open'); // P13: refused for an xStock` |
+| `:1310` | `krakenWebSocketAdapter.releaseIntentReason(orphan.assetClass, orphan.symbol, 'open');` |
+
+### Confirmed without change
+The `imf-metrics.ts.patch` deletion (his item 5) and the `reconcileIncompleteTrades` fold-in (b) from the G5a record (his item 4).
+
+### Judgement calls, carried
+- `ClassedSymbol.assetClass` stays `unknown`: the refusal must reach the runtime check, and a tighter type would let tsc hide the very input the door refuses. The tighter type is homed with the P12 follow-up that retires the legacy price-skip reader.
+- The refusal counters (G4 FINDING-2, the G5a counter, and now `splitByCarriedClass`'s refusals, which share `carriesClass`'s count) are decided at **Step 10 as reader-or-delete — not deferred again.** Any reader says it counts one process since boot.

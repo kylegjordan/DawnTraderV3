@@ -9439,7 +9439,10 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
       
       // Get open positions for the current mode
       const openPositions = await storage.getActiveOpenPositions(mode);
-      const positionSymbols = openPositions.map(p => p.symbol);
+      // B-SYMBOL-CLASS-IDENTITY P13 follow-on (G5b FINDING-1): only positions of the class this feed carries are mapped.
+      // An xStock on a coin's ticker would otherwise read as subscribed and ticking off the coin's feed; it is listed instead.
+      const { carried: positionSymbols, refused: otherClassSymbols } = krakenWebSocketAdapter.splitByCarriedClass('subscription_map',
+        openPositions.map(p => ({ symbol: p.symbol, assetClass: p.assetClass })));
       
       // Get subscription map data from adapter
       const subscriptionMap = await krakenWebSocketAdapter.getI7SubscriptionMap(positionSymbols);
@@ -9483,6 +9486,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
           unmappedTicks
         },
         active_positions: subscriptionMap,
+        symbols_not_on_this_feed: otherClassSymbols,
         allSubscribedSymbols: subscribedSymbols,
         allFirstTickSymbols: firstTickSymbols
       });
@@ -9668,13 +9672,12 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         storage.getActiveOpenPositions('paper'),
         storage.getActiveTrades('live')
       ]);
-      const activeSymbols = [...new Set([
-        ...paperPositions.map(t => t.symbol),
-        ...liveTrades.map(t => t.symbol)
-      ])];
+      // B-SYMBOL-CLASS-IDENTITY P13 follow-on (G5b FINDING-1): each row keeps its stored class; the adapter refuses
+      // any class its feed does not carry, so an xStock on a coin's ticker cannot subscribe the coin.
+      const activePositions = [...paperPositions, ...liveTrades].map(t => ({ symbol: t.symbol, assetClass: t.assetClass }));
       
       krakenWebSocketAdapter.markObj5OperatorSubscription();
-      const result = await krakenWebSocketAdapter.autoSubscribeMissingSymbols(activeSymbols);
+      const result = await krakenWebSocketAdapter.autoSubscribeMissingSymbols(activePositions);
       
       res.json({
         ok: true,
@@ -9782,10 +9785,10 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         storage.getActiveOpenPositions('paper'),
         storage.getActiveTrades('live')
       ]);
-      const allSymbols = [...new Set([
-        ...paperPositions.map(p => p.symbol),
-        ...liveTrades.map(t => t.symbol)
-      ])];
+      // B-SYMBOL-CLASS-IDENTITY P13 follow-on (G5b FINDING-1): the crypto feed's health is read for the class it carries.
+      // An xStock on a coin's ticker would otherwise read as healthy off the coin's subscription; it is listed instead.
+      const { carried: allSymbols, refused: otherClassSymbols } = krakenWebSocketAdapter.splitByCarriedClass('health_read',
+        [...paperPositions, ...liveTrades].map(t => ({ symbol: t.symbol, assetClass: t.assetClass })));
       
       const health = await krakenWebSocketAdapter.getI8CSubscriptionHealth(allSymbols);
       
@@ -9798,7 +9801,8 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
           stale_threshold_ms: 10000,
           audit_interval_ms: 5000
         },
-        ...health
+        ...health,
+        symbols_not_on_this_feed: otherClassSymbols
       });
     } catch (error: any) {
       console.error('[I8C] Error fetching subscription health:', error);
@@ -9822,10 +9826,10 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         storage.getActiveOpenPositions('paper'),
         storage.getActiveTrades('live')
       ]);
-      const allSymbols = [...new Set([
-        ...paperPositions.map(p => p.symbol),
-        ...liveTrades.map(t => t.symbol)
-      ])];
+      // B-SYMBOL-CLASS-IDENTITY P13 follow-on (G5b FINDING-1): only the class the crypto feed carries is subscribed or
+      // audited; an xStock on a coin's ticker is refused (and reported), never sent to the wire as the coin.
+      const { carried: allSymbols, refused: refusedSymbols } = krakenWebSocketAdapter.splitByCarriedClass('force_audit',
+        [...paperPositions, ...liveTrades].map(t => ({ symbol: t.symbol, assetClass: t.assetClass })));
       
       // Subscribe to all symbols (this is what the audit does)
       if (allSymbols.length > 0) {
@@ -9842,6 +9846,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         description: 'Forced subscription audit completed',
         symbols_audited: allSymbols.length,
         symbols_subscribed: allSymbols,
+        symbols_refused_other_class: refusedSymbols,
         health
       });
     } catch (error: any) {

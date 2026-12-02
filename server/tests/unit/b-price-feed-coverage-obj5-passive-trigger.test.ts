@@ -702,7 +702,7 @@ describe('#1222 OBJ-5 serving reconnect recorder', () => {
     const { adapter, old } = await connectedAdapter({ recorder });
     let releaseAudit: (rows: Awaited<ReturnType<AdapterUnderTest['auditWebSocketCoverage']>>) => void = () => {};
     vi.spyOn(adapter, 'auditWebSocketCoverage').mockImplementationOnce(() => new Promise(resolve => { releaseAudit = resolve; }));
-    const coverage = adapter.autoSubscribeMissingSymbols(['DOT/USD']);
+    const coverage = adapter.autoSubscribeMissingSymbols([{ symbol: 'DOT/USD', assetClass: 'crypto_spot' }]);
     expect(recorder.arm(grant, old, 1, true)).toBeDefined();
     old.receiveClose(1012);
     const replacement = await openReplacement(adapter);

@@ -40,6 +40,9 @@ import { asValidAssetClass, type AssetClass } from '../../../shared/asset-classe
  */
 export const KRAKEN_WS_FEED_CLASS: AssetClass = 'crypto_spot';
 
+/** A symbol with the asset class stored on its row: what a coverage door needs to refuse another class's ticker. */
+export interface ClassedSymbol { symbol: string; assetClass: unknown }
+
 /**
  * Directive 8.9.0-B: Kraken WebSocket v2 Price Engine
  * 
@@ -2697,12 +2700,17 @@ export class KrakenWebSocketAdapter extends EventEmitter {
    * Phase 8.8.3-I7-WS-F (F2): Automatically subscribe to missing symbols
    * Derives Kraken pair and subscribes dynamically for symbols with coverage gaps
    */
-  async autoSubscribeMissingSymbols(activeSymbols: string[], parentWork?: Obj5Work): Promise<{
+  async autoSubscribeMissingSymbols(positions: ReadonlyArray<ClassedSymbol>, parentWork?: Obj5Work): Promise<{
     attempted: string[];
     subscribed: string[];
     failed: string[];
     unmappable: string[];
+    refused: string[];
   }> {
+    // B-SYMBOL-CLASS-IDENTITY P13 follow-on (G5b FINDING-1): this door used to take bare symbols, so an xStock open
+    // position on a coin's ticker (DASH/USD) came back 'missing' and was wire-subscribed as the coin. Each entry now
+    // carries its stored class; only the class this feed carries reaches the audit or the wire.
+    const { carried: activeSymbols, refused } = this.splitByCarriedClass('coverage', positions);
     const work = parentWork ?? this.obj5?.begin('coverage');
     let coverageAudit: Awaited<ReturnType<KrakenWebSocketAdapter['auditWebSocketCoverage']>>;
     try {
@@ -2741,7 +2749,26 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     
     console.log(`[I7-WS-F][AUTO_SUBSCRIBE_SUMMARY] attempted=${attempted.length} subscribed=${subscribed.length} failed=${failed.length} unmappable=${unmappable.length}`);
     
-    return { attempted, subscribed, failed, unmappable };
+    return { attempted, subscribed, failed, unmappable, refused };
+  }
+
+  /**
+   * B-SYMBOL-CLASS-IDENTITY P13 follow-on (G5b FINDING-1): split position entries into the symbols this feed carries and
+   * the ones it refuses, by each entry's STORED class (never re-resolved from the ticker, which is ambiguous on a shared
+   * ticker). Every refusal goes through carriesClass, so it is counted and warned like any other intent refusal. Order
+   * kept, duplicates dropped. Public so a route that subscribes directly applies the same rule.
+   */
+  splitByCarriedClass(op: string, positions: ReadonlyArray<ClassedSymbol>): { carried: string[]; refused: string[] } {
+    const carried: string[] = [];
+    const refused: string[] = [];
+    for (const p of positions) {
+      if (this.carriesClass(op, p.assetClass, p.symbol)) {
+        if (!carried.includes(p.symbol)) carried.push(p.symbol);
+      } else if (!refused.includes(p.symbol)) {
+        refused.push(p.symbol);
+      }
+    }
+    return { carried, refused };
   }
 
   /**
@@ -3323,14 +3350,16 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       const { storage } = await import('../../storage.js');
       const openPositions = await storage.getActiveOpenPositions('paper');
       const livePositions = await storage.getActiveOpenPositions('live');
-      const allSymbols = [...new Set([...openPositions.map(p => p.symbol), ...livePositions.map(p => p.symbol)])];
-      if (allSymbols.length > 0) {
-        const result = await this.autoSubscribeMissingSymbols(allSymbols, work);
+      // B-SYMBOL-CLASS-IDENTITY P13 follow-on (G5b FINDING-1): each position keeps its stored class to the door.
+      const allPositions = [...openPositions, ...livePositions].map(p => ({ symbol: p.symbol, assetClass: p.assetClass }));
+      if (allPositions.length > 0) {
+        const result = await this.autoSubscribeMissingSymbols(allPositions, work);
         console.log('[I7-ROOT-FIX][WS_COVERAGE_RESULT]', {
           reason,
-          symbols: allSymbols.length,
+          positions: allPositions.length,
           subscribed: result.subscribed.length,
           failed: result.failed.length,
+          refused: result.refused.length,
         });
       }
     } finally {

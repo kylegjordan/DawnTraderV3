@@ -19,12 +19,26 @@
  *      i8cSubscribeNewTrade);
  *   T5 the engine's and the orphan sweep's release sites pass the position's OWN class (source fence — tsc proves arity,
  *      not WHICH class).
+ *
+ * G5b FINDING-1 follow-on — the coverage doors (autoSubscribeMissingSymbols, ensureCoverageForOpenPositions and three
+ * diagnostic routes) took bare symbols, so an xStock open position on a coin's ticker was audited 'missing' and
+ * wire-subscribed as the coin (and read as healthy off the coin's feed). Each door now carries the stored class:
+ *   F1 an xStock position never reaches the coverage audit or the wire, and comes back in `refused`
+ *      (mutation: splitByCarriedClass puts every entry in `carried`);
+ *   F2 POSITIVE CONTROL — a crypto position on the same ticker is audited and subscribed (mutation: the split refuses all);
+ *   F3 a missing / unknown class is refused, never read as crypto; duplicates collapse; order kept;
+ *   F4 ensureCoverageForOpenPositions passes each stored row's class through (mutation: the map drops assetClass);
+ *   F5 source fence — all four diagnostic routes go through the class-carrying door, never a bare symbol list.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 vi.mock('../../services/context-bridge.js', () => ({ contextBridge: { broadcast: vi.fn(async () => {}) } }));
+const storageRows: { paper: any[]; live: any[] } = { paper: [], live: [] };
+vi.mock('../../storage.js', () => ({
+  storage: { getActiveOpenPositions: vi.fn(async (mode: 'paper' | 'live') => storageRows[mode]) },
+}));
 
 import { KrakenWebSocketAdapter, KRAKEN_WS_FEED_CLASS } from '../../exchanges/kraken/kraken-websocket-adapter.js';
 
@@ -139,5 +153,100 @@ describe('B-SYMBOL-CLASS-IDENTITY P13 — T5 source fence: release sites pass th
   it('NEGATIVE CONTROL: the fence reader sees a hard-coded class (it is not vacuous)', () => {
     const planted = "krakenWebSocketAdapter.releaseIntentReason('crypto_spot', position.symbol, 'open');";
     expect(releaseFirstArgs(planted)).toEqual(["'crypto_spot'"]);
+  });
+});
+
+describe('B-SYMBOL-CLASS-IDENTITY P13 follow-on (G5b FINDING-1) — the coverage doors are class-safe', () => {
+  /** Every symbol it is handed comes back 'missing' with a pair: the case that sends a subscribe. */
+  function coverageAdapter() {
+    const { adapter, wire } = makeAdapter();
+    const audited: string[][] = [];
+    adapter.auditWebSocketCoverage = vi.fn(async (syms: string[]) => {
+      audited.push([...syms]);
+      return syms.map((s) => ({ symbol: s, coverage_status: 'missing', kraken_ws_pair: s }));
+    });
+    return { adapter, wire, audited };
+  }
+
+  it('F1. an xStock position on a coin\'s ticker is never audited, never sent to the wire, and comes back refused', async () => {
+    const { adapter, wire, audited } = coverageAdapter();
+    const r = await adapter.autoSubscribeMissingSymbols([{ symbol: T, assetClass: 'xstock_spot' }]);
+    expect(audited).toEqual([[]]);
+    expect(wire).toEqual([]);
+    expect(r.refused).toEqual([T]);
+    expect(r.subscribed).toEqual([]);
+    expect(adapter.getIntentClassRefusalCount()).toBe(1);
+    expect(refusals()).toHaveLength(1);
+  });
+
+  it('F2. POSITIVE CONTROL: a crypto position on the same ticker is audited and subscribed; mixed input keeps only crypto', async () => {
+    const { adapter, wire, audited } = coverageAdapter();
+    const r = await adapter.autoSubscribeMissingSymbols([
+      { symbol: T, assetClass: 'xstock_spot' },
+      { symbol: 'BTC/USD', assetClass: 'crypto_spot' },
+      { symbol: T, assetClass: 'crypto_spot' },
+    ]);
+    expect(audited).toEqual([['BTC/USD', T]]);
+    expect(wire).toEqual([['BTC/USD'], [T]]);
+    expect(r.subscribed).toEqual(['BTC/USD', T]);
+    expect(r.refused).toEqual([T]); // the xStock row on the shared ticker is reported; the coin row still subscribes
+  });
+
+  it('F3. a missing or unknown class is refused, never read as crypto; duplicates collapse; order is kept', () => {
+    const { adapter } = makeAdapter();
+    const out = adapter.splitByCarriedClass('coverage', [
+      { symbol: 'ETH/USD', assetClass: 'crypto_spot' },
+      { symbol: 'A/USD', assetClass: undefined },
+      { symbol: 'B/USD', assetClass: null },
+      { symbol: 'C/USD', assetClass: 'stocks' },
+      { symbol: 'BTC/USD', assetClass: 'crypto_spot' },
+      { symbol: 'ETH/USD', assetClass: 'crypto_spot' },
+      { symbol: 'A/USD', assetClass: undefined },
+    ]);
+    expect(out.carried).toEqual(['ETH/USD', 'BTC/USD']);
+    expect(out.refused).toEqual(['A/USD', 'B/USD', 'C/USD']);
+    expect(adapter.getIntentClassRefusalCount()).toBe(4); // every refusal is counted, the repeat included
+  });
+
+  it('F4. ensureCoverageForOpenPositions passes each stored row\'s class through (paper and live)', async () => {
+    const { adapter, wire } = coverageAdapter();
+    storageRows.paper = [{ symbol: T, assetClass: 'xstock_spot' }, { symbol: 'SOL/USD', assetClass: 'crypto_spot' }];
+    storageRows.live = [{ symbol: 'ADA/USD', assetClass: 'crypto_spot' }];
+    try {
+      await adapter.ensureCoverageForOpenPositions('test');
+    } finally {
+      storageRows.paper = [];
+      storageRows.live = [];
+    }
+    expect(wire).toEqual([['SOL/USD'], ['ADA/USD']]);
+    expect(adapter.getIntentClassRefusalCount()).toBe(1);
+  });
+
+  describe('F5. source fence: the four diagnostic routes use the class-carrying door', () => {
+    const routes = readFileSync(resolve(__dirname, '../../routes.ts'), 'utf8');
+    const callArgs = (src: string, fn: string) =>
+      [...src.matchAll(new RegExp(`krakenWebSocketAdapter\\.${fn}\\(\\s*([^)]*?)\\)`, 'g'))].map((m) => m[1].trim());
+    const splitOps = (src: string) =>
+      [...src.matchAll(/krakenWebSocketAdapter\.splitByCarriedClass\('([a-z_]+)',/g)].map((m) => m[1]);
+
+    it('the auto-subscribe route hands over rows carrying assetClass', () => {
+      expect(callArgs(routes, 'autoSubscribeMissingSymbols')).toEqual(['activePositions']);
+      expect(routes).toContain('const activePositions = [...paperPositions, ...liveTrades].map(t => ({ symbol: t.symbol, assetClass: t.assetClass }));');
+    });
+
+    it('the force-audit, health and subscription-map routes subscribe or read only what splitByCarriedClass carried', () => {
+      expect(splitOps(routes).sort()).toEqual(['force_audit', 'health_read', 'subscription_map']);
+      expect(callArgs(routes, 'subscribeToSymbols')).toEqual(['allSymbols']);
+      expect(callArgs(routes, 'getI8CSubscriptionHealth')).toEqual(['allSymbols', 'allSymbols']);
+      expect(callArgs(routes, 'getI7SubscriptionMap')).toEqual(['positionSymbols']);
+      expect(routes).not.toContain('const positionSymbols = openPositions.map(p => p.symbol);');
+      expect(routes).not.toMatch(/const allSymbols = \[\.\.\.new Set\(\[/);
+    });
+
+    it('NEGATIVE CONTROL: the fence readers see a bare symbol list (they are not vacuous)', () => {
+      const planted = "const allSymbols = [...new Set([a]); krakenWebSocketAdapter.autoSubscribeMissingSymbols(activeSymbols)";
+      expect(callArgs(planted, 'autoSubscribeMissingSymbols')).toEqual(['activeSymbols']);
+      expect(planted).toMatch(/const allSymbols = \[\.\.\.new Set\(\[/);
+    });
   });
 });
