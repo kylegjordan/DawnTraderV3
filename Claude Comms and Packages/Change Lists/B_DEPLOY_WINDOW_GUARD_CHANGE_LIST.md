@@ -152,3 +152,18 @@ The return is the Dec 2 05:22:42 UTC run, the first after R2 was installed (01:5
 - **Machine actor:** `dt-install-drift`.
 - **Installed digest:** `/usr/local/sbin/dt-install-drift` sha256 `b195d2eef9163314f099178253da180384d5db887e615a10565181776de53842`, equal to the blob at `09d9a9048`.
 Langston re-derived the unit, file and alert conditions himself (`1577557335885348905`). O-2's record is therefore FAIL on 11-30 (and 12-01), PASS on 12-02 after this correction. O-1's PASS stands (progress report §3a). O-3, the natural refusal, has not occurred and stays open.
+
+### O-3 carrier install, 2026-12-02 (Infra Claude)
+Langston PROCEED `1577591304899268661` on `1309425d2` ("Install both in the same pass and record both"); CI run `46842166694` at `fb4229364` (contains `1309425d2`) 4/4 green per job (TypeScript Check, Test Suite, Build, Docker Build).
+Installed in one pass at **2026-12-02T09:01:44Z**, after ANALYST's literal-A deploy (record sha `5ecd7ee24fb7a741e8e015e0e6a262a464e7d016`, deployed_at 09:00:45Z) and with the deploy lock FREE. Both files were extracted from the governance-checker clone at `1309425d2379e74639ae8978876d77a5dd5bb2b3` and their sha256 checked against the expected blob hash before install.
+| file | before (sha256) | after (sha256) | = blob at `1309425d2` | mode |
+|---|---|---|---|---|
+| `/usr/local/bin/dt-deploy` ← `scripts/dt-deploy.sh` | `8835871…` | `e659065cb20649dd8b318a6f1f91d0f405d6e4ae6cadc167ccd4650bececf2e8` | yes | 0755 root:root |
+| `/usr/local/sbin/dt-install-drift` ← `comms-infra/staging/dt-install-drift` | `b195d2ee…` (= blob at `09d9a9048`) | `be54c280b260d52579e26a0785c220f2680a41197d6024625857d4749a812cc2` | yes | 0700 root:root |
+Deltas installed: `dt-deploy.sh` `f288ca4ff→1309425d2` is only the five-line `logger` in `win_refuse`; `dt-install-drift` `09d9a9048→1309425d2` is +39 lines from `027e1d293` and `1309425d2` only.
+`/var/lib/dt-install-drift/installed.sha` gained two override lines (backup `/root/ic_installed.sha.before-o3`):
+```
+1309425d2379e74639ae8978876d77a5dd5bb2b3 scripts/dt-deploy.sh
+1309425d2379e74639ae8978876d77a5dd5bb2b3 comms-infra/staging/dt-install-drift
+```
+Hand run `systemctl start dt-install-drift.service`: rc 0, `dt-install-drift dawntrader-staging: PASS`, including the new label line `OK deploy_windows: 0 dt-deploy window-guard refusal(s) in the journal since -24h (tag dt-deploy, _UID=1000): none`. That zero is the honest baseline, not a positive control: no refusal has happened since install. O-3 (a natural refusal reaching the journal and the drift label) stays open until one occurs.
