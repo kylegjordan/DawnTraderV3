@@ -590,8 +590,8 @@ def read_refusals():
     4/5/6 - dt-deploy's other refusal paths journal nothing) written by the DEPLOY account - the only account dt-deploy
     runs as - so a line logged under the same tag by anyone else is not read. Returns (uid, [refusal]) where each
     refusal is {id, rc, at, reason, fields}, id = journal timestamp + a short hash of the line (stable across runs), or
-    a string naming why the journal could not be read; never a silent zero. A line that is not journal JSON is a
-    failed read, not a skipped line."""
+    a string naming why the journal could not be read; never a silent zero. A line that is not JSON, or lacks
+    MESSAGE or __REALTIME_TIMESTAMP, is a failed read naming which, not a skipped line."""
     try:
         uid = pwd.getpwnam("deploy").pw_uid
     except KeyError:
@@ -607,12 +607,21 @@ def read_refusals():
     for n, ln in enumerate(r.stdout.decode("utf-8", "replace").splitlines(), 1):
         if not ln.strip():
             continue
+        # Name what was seen (Langston 1577618509389635594): unparseable, or which field was missing or unreadable.
         try:
             d = json.loads(ln)
-            msg = d["MESSAGE"]
+        except ValueError:
+            return "journal line %d is not JSON" % n
+        if not isinstance(d, dict):
+            return "journal line %d is JSON but not an object" % n
+        missing = [k for k in ("MESSAGE", "__REALTIME_TIMESTAMP") if k not in d]
+        if missing:
+            return "journal line %d has no %s" % (n, " and no ".join(missing))
+        msg = d["MESSAGE"]
+        try:
             ts = str(int(d["__REALTIME_TIMESTAMP"]))
-        except (ValueError, KeyError, TypeError):
-            return "journal line %d is not a journal entry" % n
+        except (ValueError, TypeError):
+            return "journal line %d has an unreadable __REALTIME_TIMESTAMP" % n
         if isinstance(msg, list):                      # journald emits a non-UTF-8 MESSAGE as a byte array
             msg = bytes(x & 0xFF for x in msg if isinstance(x, int)).decode("utf-8", "replace")
         if not isinstance(msg, str) or not msg.startswith("REFUSED exit="):

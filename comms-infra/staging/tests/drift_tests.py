@@ -751,8 +751,25 @@ check("O-3(a): a non-refusal line raises nothing (control)", _refusal_keys() == 
 _journal("REFUSED exit=5 register_sha=x reason=raw text, not journal JSON" + NL)
 o = _win(_H + NL + _OPEN + NL)
 check("O-3: a journal line that is not journal JSON is a FAILED read on the verdict, never a skipped line",
-      ("WINDOWS", "deploy-windows-refusals") in DM.CLASSES and "journal line 1 is not a journal entry" in o
+      ("WINDOWS", "deploy-windows-refusals") in DM.CLASSES and "journal line 1 is not JSON" in o
       and _refusal_keys() == [], str(DM.CLASSES) + o)
+_journal(json.dumps({"__REALTIME_TIMESTAMP": str(_T0)}) + NL)
+o = _win(_H + NL + _OPEN + NL)
+check("O-3: valid journal JSON with no MESSAGE is a failed read that NAMES the missing field",
+      ("WINDOWS", "deploy-windows-refusals") in DM.CLASSES and "journal line 1 has no MESSAGE" in o
+      and "not JSON" not in o and _refusal_keys() == [], str(DM.CLASSES) + o)
+_journal(_jl("an unrelated line", _T0) + NL + json.dumps({"MESSAGE": _R4}) + NL)
+o = _win(_H + NL + _OPEN + NL)
+check("O-3: ... and with no __REALTIME_TIMESTAMP, on the line where it is missing",
+      "journal line 2 has no __REALTIME_TIMESTAMP" in o and _refusal_keys() == [], o)
+_journal(json.dumps({"MESSAGE": _R4, "__REALTIME_TIMESTAMP": "soon"}) + NL)
+o = _win(_H + NL + _OPEN + NL)
+check("O-3: ... and an unreadable __REALTIME_TIMESTAMP is named as such",
+      "journal line 1 has an unreadable __REALTIME_TIMESTAMP" in o and _refusal_keys() == [], o)
+_journal("[1, 2]" + NL)
+o = _win(_H + NL + _OPEN + NL)
+check("O-3: ... and JSON that is not an object is named as such",
+      "journal line 1 is JSON but not an object" in o and _refusal_keys() == [], o)
 _journal(json.dumps({"MESSAGE": [ord(c) for c in _R4], "__REALTIME_TIMESTAMP": str(_T0 + 50)}) + NL)
 o = _win(_H + NL + _OPEN + NL)
 check("O-3: a MESSAGE journald wrote as a byte array is still read as a refusal",
