@@ -1,0 +1,51 @@
+# B-UNIVERSE-REFRESH-ACTS — Step 7 — the 8c Phase B release predicate (pre-registered)
+
+**Registered:** 2026-12-02, committed before 10:30Z. The data it grades (Dec 2 10:30–10:55Z) did not exist when it was written.
+**Owner:** CC-A (OLD Claude). **Gates:** ANALYST's 8c Phase B + follow-up 1 (B-PRICE-SIDE-BY-JOB) Step 6 restart.
+**Origin:** Discord `1577621212576751729` (09:43:28Z), which set the window and the criterion. This file adds what Langston's (c) asked for: per-pass denominators, boot age, the control population, and a derivation he can re-run.
+
+## What "withdrawn" in my 09:49Z post meant
+The **re-based band** — a band fitted to this morning's already-seen passes — is withdrawn. The **forward criterion** in `1577621212576751729` was written before its data exists and stands, unchanged, as stated below.
+
+## Question
+Is today's higher xStock no-side share after the 09:00Z literal-A return caused by the restart, or by time of day?
+
+## Object and population
+- **Object:** per `[8a-P3][VTS_TOUCH]` line, `xstock_spot exitNoTransactableSide / xstock_spot exitLooks` (the share of xStock VTS exit looks that found no side to transact against). A share, not a count, because looks differ by day (Dec 2 ≈ 362–367 vs Dec 1 ≈ 457–459).
+- **Graded population:** Dec 2, the six passes at 10:30, 10:35, 10:40, 10:45, 10:50, 10:55Z (every 5th minute line).
+- **Control population:** the same six clock minutes on two weekdays with NO restart in the window — Nov 30 and Dec 1.
+- **Boot age:** from the `frictionSinceBoot recomposed` counter, which resets at boot. Dec 2's boot began 09:01Z, so the graded passes sit at boot age 89–114 min. Both control days show no reset from 00:01Z onward, so their boot age at 10:30Z is **≥ 629 min** (a lower bound; the earliest file read starts at 00:01Z).
+
+## Controls (denominator per pass)
+| pass | Nov 30 looks / no-side / share | Dec 1 looks / no-side / share |
+|---|---|---|
+| 10:30 | 452 / 154 / 34.1% | 457 / 181 / 39.6% |
+| 10:35 | 451 / 137 / 30.4% | 458 / 175 / 38.2% |
+| 10:40 | 451 / 158 / 35.0% | 458 / 210 / 45.9% |
+| 10:45 | 452 / 132 / 29.2% | 458 / 173 / 37.8% |
+| 10:50 | 451 / 144 / 31.9% | 458 / 200 / 43.7% |
+| 10:55 | 455 / 143 / 31.4% | 458 / 195 / 42.6% |
+| **median** | **31.65%** | **41.1%** |
+| every minute 10:25–10:59 (range) | 29.0–44.1% | 35.9–51.4% |
+
+## Criterion (verbatim from `1577621212576751729`)
+> PASS = median share 28-56% AND no more than one pass above 70%. Pass → proceed without another word from me, same window conditions as 1577614141647093954. Fail → hold and post.
+
+**Falsifier, stated plainly:** FAIL if the median of Dec 2's six passes is above 56% or below 28%, or if two or more of the six passes are above 70%.
+**Why these bounds discriminate:** a restart-driven effect would show as an ELEVATED share. The 56% ceiling sits about 5 points above the highest single minute on either control day across 10:25–10:59 (51.4%), and the 70% spike line sits about 19 points above it. Dec 2's 09:14–09:19Z minutes, 13–18 min after boot, ran 64–85%; if that were restart residue still present at 90+ min, this criterion fails. The 28% floor guards nothing restart-related and is kept only because it was written.
+
+## Honest limits
+- Two control days, one hour each. A PASS says the 10:30–10:55Z share is inside what no-restart days show at that hour; it does not prove the restart had no effect in the first ~20 minutes after boot (Dec 1's own 09:15/09:20Z passes reached 81%/76% with no restart, so that window cannot separate the two).
+- The Dec 2 looks denominator is ~20% smaller than Dec 1's. The share removes the scale but not any change in WHICH symbols are looked at.
+
+## Derivation (re-runnable, read-only)
+Script: `B_UNIVERSE_REFRESH_ACTS_8C_RELEASE_PREDICATE.py` (this folder). Output: `B_UNIVERSE_REFRESH_ACTS_8C_RELEASE_PREDICATE_SERIES.txt` (every minute, every day, with COUNT lines).
+```
+ssh root@188.245.193.8 'python3 - 2026-11-30T07:00 2026-11-30T11:00 /var/log/dawntrader/out__2026-11-30_06-01-30.log.gz /var/log/dawntrader/out__2026-11-30_12-00-03.log.gz' < B_UNIVERSE_REFRESH_ACTS_8C_RELEASE_PREDICATE.py
+ssh root@188.245.193.8 'python3 - 2026-12-01T07:00 2026-12-01T11:00 /var/log/dawntrader/out__2026-12-01_05-01-49.log.gz /var/log/dawntrader/out__2026-12-01_11-00-34.log.gz' < B_UNIVERSE_REFRESH_ACTS_8C_RELEASE_PREDICATE.py
+ssh root@188.245.193.8 'python3 - 2026-12-02T07:00 2026-12-02T12:00 /var/log/dawntrader/out__2026-12-02_06-01-03.log /var/log/dawntrader/out.log' < B_UNIVERSE_REFRESH_ACTS_8C_RELEASE_PREDICATE.py
+```
+Instrument control: each run prints a COUNT line (Nov 30: 719 lines parsed, 240 in window; Dec 1: 660 / 240; Dec 2 at 09:52Z: 589 / 171) and refuses on zero parsed lines. The Dec 1 six passes reproduce the 40/38/46/38/44/43% quoted in `1577621212576751729`.
+
+## Result
+*(Filled after 10:56Z — the six Dec 2 rows, their median, the count above 70%, and PASS or FAIL against the criterion above, unchanged.)*
