@@ -29,6 +29,8 @@ import config  # noqa: E402
 import store  # noqa: E402
 import liveness  # noqa: E402
 import birthcap  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ops"))
+import birthcap_mint  # noqa: E402  (the mint moved to ops/ by #1269)
 
 UTC = timezone.utc
 NL = chr(10)
@@ -921,35 +923,35 @@ def failing(**k):
     sent.append(("fail", k["dedupe_key"])); return False
 def working(**k):
     sent.append(("ok", k["dedupe_key"])); return True
-rc = birthcap.mint(now=tm, mint_fn=failing)
-carry = store.load_state(birthcap.CARRY, {}).get("pages", [])
+rc = birthcap_mint.mint(now=tm, mint_fn=failing)
+carry = store.load_state(config.BIRTHCAP_CARRY, {}).get("pages", [])
 check("a failed mint returns non-zero and CARRIES the page", rc == 1 and [p["dedupe_key"] for p in carry] == [page["dedupe_key"]], (rc, carry))
 store.save_state(birthcap.RESULT, {"checked_at": (tm + timedelta(minutes=1)).isoformat(), "pages": []})
-rc = birthcap.mint(now=tm + timedelta(minutes=1), mint_fn=working)
+rc = birthcap_mint.mint(now=tm + timedelta(minutes=1), mint_fn=working)
 check("the next mint (a tick with no new pages) re-offers and delivers the carried page, then clears the carry",
-      rc == 0 and ("ok", page["dedupe_key"]) in sent and store.load_state(birthcap.CARRY, {}).get("pages") == [], (rc, sent))
+      rc == 0 and ("ok", page["dedupe_key"]) in sent and store.load_state(config.BIRTHCAP_CARRY, {}).get("pages") == [], (rc, sent))
 store.save_state(birthcap.RESULT, {"checked_at": tm.isoformat(), "pages": [page]})
-birthcap.mint(now=tm, mint_fn=failing)
+birthcap_mint.mint(now=tm, mint_fn=failing)
 store.save_state(birthcap.RESULT, {"checked_at": (tm + timedelta(hours=25)).isoformat(), "pages": []})
-rc = birthcap.mint(now=tm + timedelta(hours=25), mint_fn=failing)
+rc = birthcap_mint.mint(now=tm + timedelta(hours=25), mint_fn=failing)
 check("a page undeliverable for over 24 h is dropped from the carry (bounded), not kept forever",
-      store.load_state(birthcap.CARRY, {}).get("pages") == [], store.load_state(birthcap.CARRY, {}))
+      store.load_state(config.BIRTHCAP_CARRY, {}).get("pages") == [], store.load_state(config.BIRTHCAP_CARRY, {}))
 store.save_state(birthcap.RESULT, {"checked_at": tm.isoformat(), "pages": [dict(page, dedupe_key="k%d" % i) for i in range(80)]})
-birthcap.mint(now=tm, mint_fn=lambda **k: False)
-check("the carry is bounded in count (CARRY_MAX)", len(store.load_state(birthcap.CARRY, {}).get("pages", [])) == birthcap.CARRY_MAX)
+birthcap_mint.mint(now=tm, mint_fn=lambda **k: False)
+check("the carry is bounded in count (CARRY_MAX)", len(store.load_state(config.BIRTHCAP_CARRY, {}).get("pages", [])) == birthcap_mint.CARRY_MAX)
 reset()
-old = [dict(page, dedupe_key="old%d" % i, carried_at=(tm - timedelta(hours=6)).isoformat()) for i in range(birthcap.CARRY_MAX)]
-store.save_state(birthcap.CARRY, {"pages": old})
+old = [dict(page, dedupe_key="old%d" % i, carried_at=(tm - timedelta(hours=6)).isoformat()) for i in range(birthcap_mint.CARRY_MAX)]
+store.save_state(config.BIRTHCAP_CARRY, {"pages": old})
 store.save_state(birthcap.RESULT, {"checked_at": tm.isoformat(), "pages": [dict(page, dedupe_key="new%d" % i) for i in range(3)]})
-birthcap.mint(now=tm, mint_fn=lambda **k: False)
-keys = [p["dedupe_key"] for p in store.load_state(birthcap.CARRY, {}).get("pages", [])]
+birthcap_mint.mint(now=tm, mint_fn=lambda **k: False)
+keys = [p["dedupe_key"] for p in store.load_state(config.BIRTHCAP_CARRY, {}).get("pages", [])]
 check("the count bound keeps the NEWEST pages (all 3 new kept; the oldest carried ones go)",
-      all("new%d" % i in keys for i in range(3)) and len(keys) == birthcap.CARRY_MAX, keys[:5])
+      all("new%d" % i in keys for i in range(3)) and len(keys) == birthcap_mint.CARRY_MAX, keys[:5])
 reset()
-store.save_state(birthcap.CARRY, {"pages": [dict(page, carried_at=(tm - timedelta(hours=23)).isoformat())]})
+store.save_state(config.BIRTHCAP_CARRY, {"pages": [dict(page, carried_at=(tm - timedelta(hours=23)).isoformat())]})
 store.save_state(birthcap.RESULT, {"checked_at": tm.isoformat(), "pages": [page]})
-birthcap.mint(now=tm, mint_fn=lambda **k: False)
-c = store.load_state(birthcap.CARRY, {}).get("pages", [])
+birthcap_mint.mint(now=tm, mint_fn=lambda **k: False)
+c = store.load_state(config.BIRTHCAP_CARRY, {}).get("pages", [])
 check("a key carried and raised again keeps its EARLIEST carried_at (the 24 h bound can bind)",
       len(c) == 1 and c[0]["carried_at"] == (tm - timedelta(hours=23)).isoformat(), c)
 reset()
@@ -963,28 +965,28 @@ def slow(**k):
     return True
 
 
-rc = birthcap.mint(now=tm, mint_fn=slow, clock=lambda: next(ticks))
-c = [p["dedupe_key"] for p in store.load_state(birthcap.CARRY, {}).get("pages", [])]
+rc = birthcap_mint.mint(now=tm, mint_fn=slow, clock=lambda: next(ticks))
+c = [p["dedupe_key"] for p in store.load_state(config.BIRTHCAP_CARRY, {}).get("pages", [])]
 check("past MINT_BUDGET_S no further call STARTS; the untried pages are carried, not dropped",
       tried == ["s0", "s1"] and c == ["s2", "s3", "s4"] and rc == 1, (tried, c, rc))
 import subprocess as _sp
 import time as _time
-r = birthcap._bounded_run([sys.executable, "-c", "print('hi')"], capture_output=True, text=True, timeout=120)
+r = birthcap_mint._bounded_run([sys.executable, "-c", "print('hi')"], capture_output=True, text=True, timeout=120)
 check("_bounded_run keeps subprocess.run's contract (rc, captured text)", r.returncode == 0 and r.stdout.strip() == "hi", r)
 if os.name == "posix":
     marker = os.path.join(ROOT, "grandchild-marker")
     child = ("import subprocess,sys,time; subprocess.Popen([sys.executable,'-c',"
              "\"import time; time.sleep(2); open(%r,'w').write('alive')\"]); time.sleep(30)" % marker)
-    saved = birthcap.MINT_CALL_TIMEOUT_S
-    birthcap.MINT_CALL_TIMEOUT_S = 1                          # alert_mint asks for 120: the cut must win
+    saved = birthcap_mint.MINT_CALL_TIMEOUT_S
+    birthcap_mint.MINT_CALL_TIMEOUT_S = 1                          # alert_mint asks for 120: the cut must win
     t0 = _time.monotonic()
     try:
-        birthcap._bounded_run([sys.executable, "-c", child], capture_output=True, text=True, timeout=120)
+        birthcap_mint._bounded_run([sys.executable, "-c", child], capture_output=True, text=True, timeout=120)
         timed_out = False
     except _sp.TimeoutExpired:
         timed_out = True
     finally:
-        birthcap.MINT_CALL_TIMEOUT_S = saved
+        birthcap_mint.MINT_CALL_TIMEOUT_S = saved
     took = _time.monotonic() - t0
     _time.sleep(3)
     check("a call is cut at MINT_CALL_TIMEOUT_S though alert_mint asks for 120", timed_out and took < 5, (timed_out, took))
@@ -994,15 +996,15 @@ if os.name == "posix":
     # call must still return at the cut, not after that descendant's lifetime (Langston Step-9 BLOCKER `:565`)
     escaper = ("import subprocess,sys,time; subprocess.Popen([sys.executable,'-c',"
                "\"import os,time; os.setsid(); time.sleep(4)\"]); time.sleep(30)")
-    birthcap.MINT_CALL_TIMEOUT_S = 1
+    birthcap_mint.MINT_CALL_TIMEOUT_S = 1
     t0 = _time.monotonic()
     try:
-        birthcap._bounded_run([sys.executable, "-c", escaper], capture_output=True, text=True, timeout=120)
+        birthcap_mint._bounded_run([sys.executable, "-c", escaper], capture_output=True, text=True, timeout=120)
         cut = False
     except _sp.TimeoutExpired:
         cut = True
     finally:
-        birthcap.MINT_CALL_TIMEOUT_S = saved
+        birthcap_mint.MINT_CALL_TIMEOUT_S = saved
     took = _time.monotonic() - t0
     check("a descendant that escaped the group (setsid) and holds stdout does NOT hold the call past the cut",
           cut and took < 2.5, (cut, took))
@@ -1011,21 +1013,21 @@ else:
 unit_text = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "systemd", "token-watch-birthcap.service")).read()
 tss = int(re.search(r"^TimeoutStartSec=(\d+)", unit_text, re.M).group(1))
 check("UNIT_START_TIMEOUT_S equals the unit's own TimeoutStartSec (read from the file, not carried)",
-      birthcap.UNIT_START_TIMEOUT_S == tss, (birthcap.UNIT_START_TIMEOUT_S, tss))
+      birthcap_mint.UNIT_START_TIMEOUT_S == tss, (birthcap_mint.UNIT_START_TIMEOUT_S, tss))
 check("a mint that starts at once can use its full budget and still fit the start job",
-      birthcap.MINT_BUDGET_S + birthcap.MINT_CALL_TIMEOUT_S + birthcap.MINT_MARGIN_S <= tss)
+      birthcap_mint.MINT_BUDGET_S + birthcap_mint.MINT_CALL_TIMEOUT_S + birthcap_mint.MINT_MARGIN_S <= tss)
 reset()
 late = tm + timedelta(seconds=85)                          # the tick took 85 s: 120 - 85 - 30 - 10 < 0
 store.save_state(birthcap.RESULT, {"checked_at": tm.isoformat(), "pages": [dict(page, dedupe_key="L%d" % i) for i in range(3)]})
 tried = []
-rc = birthcap.mint(now=late, mint_fn=slow, clock=lambda: 0)
-c = [p["dedupe_key"] for p in store.load_state(birthcap.CARRY, {}).get("pages", [])]
+rc = birthcap_mint.mint(now=late, mint_fn=slow, clock=lambda: 0)
+c = [p["dedupe_key"] for p in store.load_state(config.BIRTHCAP_CARRY, {}).get("pages", [])]
 check("a tick that already used 85 s of the 120 s start job leaves no mint budget: nothing starts, all carried",
       tried == [] and c == ["L0", "L1", "L2"] and rc == 1, (tried, c))
 reset()
 store.save_state(birthcap.RESULT, {"checked_at": tm.isoformat(), "pages": [dict(page, dedupe_key="E%d" % i) for i in range(3)]})
 tried = []
-rc = birthcap.mint(now=tm + timedelta(seconds=1), mint_fn=slow, clock=lambda: 0)
+rc = birthcap_mint.mint(now=tm + timedelta(seconds=1), mint_fn=slow, clock=lambda: 0)
 check("a prompt tick (1 s) leaves the full budget: every page is tried", tried == ["E0", "E1", "E2"] and rc == 0, tried)
 import logging as _logging
 _seen = []
@@ -1033,19 +1035,19 @@ class _H(_logging.Handler):
     def emit(self, rec):
         _seen.append((rec.levelno, rec.getMessage()))
 _h = _H()
-birthcap.LOG.addHandler(_h)
+birthcap_mint.LOG.addHandler(_h)
 reset()
 store.save_state(birthcap.RESULT, {"checked_at": tm.isoformat(), "pages": [dict(page, dedupe_key="D%d" % i) for i in range(2)]})
 tried = []
-birthcap.mint(now=late, mint_fn=slow, clock=lambda: 0)
-birthcap.LOG.removeHandler(_h)
+birthcap_mint.mint(now=late, mint_fn=slow, clock=lambda: 0)
+birthcap_mint.LOG.removeHandler(_h)
 check("a deferral is LOGGED at error with the result age and the budget (unit_failed freezes the first body)",
       any(l >= _logging.ERROR and "DEFERRED" in m and "85 s old" in m for l, m in _seen), _seen)
 reset()
 store.save_state(birthcap.RESULT, {"checked_at": tm.isoformat(), "pages": [dict(page, dedupe_key="H%d" % i) for i in range(2)]})
 tried = []
 del os.environ["INVOCATION_ID"]                                # a HAND run of --mint
-rc = birthcap.mint(now=late, mint_fn=slow, clock=lambda: 0)
+rc = birthcap_mint.mint(now=late, mint_fn=slow, clock=lambda: 0)
 os.environ["INVOCATION_ID"] = "test-unit-run"
 check("a hand-run --mint is not inside the unit's start job: the same 85 s-old result is still minted",
       tried == ["H0", "H1"] and rc == 0, tried)

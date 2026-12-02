@@ -30,7 +30,10 @@ PKG = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OPS = os.path.join(PKG, "ops")
 # An ALLOWLIST (Langston, Step 4 record (d)): the collector modules ops/ may import DIRECTLY. Anything else from the
 # collector is refused by default, so a new collector module is outside ops/ until it is argued in here.
-ALLOWED_FOR_OPS = frozenset({"config", "tier", "liveness"})
+# `store` (#1269, Langston 1577537657658015776): the state-file reader/writer ops/birthcap_mint.py needs for the tick's
+# result and its own carry. It is neither provider- nor budget-facing, and it was already in ops/'s transitive closure
+# through liveness, so allowing it directly moves neither check 4/4b (the closure) nor check 5 (PINNED).
+ALLOWED_FOR_OPS = frozenset({"config", "tier", "liveness", "store"})
 # ...and everything ops/ may LOAD, transitively (r3: a textual check on ops/*.py cannot see tier -> store -> ...).
 # The provider- and budget-facing modules must never be in it. install_storage.sh must pin exactly this closure.
 ALLOWED_CLOSURE = frozenset({"config", "tier", "liveness", "store", "provenance"})
@@ -100,8 +103,9 @@ def foreign_hosts(texts):
 ops_texts = {f: open(os.path.join(OPS, f), encoding="utf-8").read() for f in os.listdir(OPS) if f.endswith(".py")}
 coll_texts = {f: open(os.path.join(PKG, f), encoding="utf-8").read() for f in os.listdir(PKG) if f.endswith(".py")}
 
-print("expect: ops/ holds the five jobs")
-check("ops/ modules", OPS_MODULES == ["alert_mint", "cold_offbox", "feed_watch", "store_watch", "unit_failed"],
+print("expect: ops/ holds the six jobs")
+check("ops/ modules", OPS_MODULES == ["alert_mint", "birthcap_mint", "cold_offbox", "feed_watch", "store_watch",
+                                    "unit_failed"],
       repr(OPS_MODULES))
 
 print("control: a planted `import providers` in an ops module IS detected")
@@ -109,7 +113,7 @@ check("control 1", ops_violations({"x.py": "import providers\n"}) == ["x.py impo
 check("control 1b: a collector module NOT on any list (summary) is refused too",
       ops_violations({"x.py": "from summary import build\n"}) == ["x.py imports summary"])
 check("control 1c: an allowed one (config) passes", ops_violations({"x.py": "from config import ROOT\n"}) == [])
-print("expect: ops/ imports nothing from the collector except config, tier and liveness")
+print("expect: ops/ imports nothing from the collector except config, tier, liveness and store")
 check("1 ops/ stays off the provider path", ops_violations(ops_texts) == [], repr(ops_violations(ops_texts)))
 
 print("control: a planted `from cold_offbox import run` in a collector module IS detected")

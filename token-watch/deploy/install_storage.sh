@@ -57,7 +57,7 @@ g() { runuser -u deploy -- git -C "$REPO" "$@"; }
 g fetch -q origin migration/aws-supabase
 g merge-base --is-ancestor "$SHA" origin/migration/aws-supabase || fail "$SHA is not on origin/migration/aws-supabase"
 
-OPS="ops/alert_mint.py ops/cold_offbox.py ops/feed_watch.py ops/store_watch.py ops/unit_failed.py"
+OPS="ops/alert_mint.py ops/birthcap_mint.py ops/cold_offbox.py ops/feed_watch.py ops/store_watch.py ops/unit_failed.py"
 PINNED="config.py liveness.py provenance.py store.py tier.py"
 # P12 (B-TOKEN-WATCH-FOLLOWUP-MEMORY): the plan row named summary.py + budget.py; promote.py (P2b-2 F-f, streamed
 # read) and obs_fold.py (P7, new; summary imports it) are imported by follow_up/summary too, so all five are installed

@@ -217,8 +217,19 @@ check("POSITIVE CONTROL: the scan actually read every module",
 #    socket, so "exactly one module reaches the network" was false as worded.
 #    The property that matters — and the one the budget gate depends on — is
 #    that exactly one module makes OUTBOUND calls.
-OUTBOUND = ("urllib", "http.client", "requests", "httpx", "socket.create_connection",
-            "smtplib", "ftplib", "aiohttp", "subprocess", "os.system", "popen")
+#
+# ⛔⛔ #1269 (Langston 1577537657658015776): "OUTBOUND" WAS ONE BUCKET HOLDING TWO DIFFERENT THINGS.
+#    The token list used to include "subprocess", "os.system" and "popen", so a module that runs
+#    `systemctl show` on its own host counted as a second PROVIDER-calling module, and this check sat
+#    red from 2026-11-15/16 (obs_fold.py, then birthcap.py) in a suite no CI job ran. A local command is
+#    not egress -- but an unbounded one could be (`subprocess.run(["curl", ...])`). So the claim is now
+#    split, and both halves are DERIVED from the files, never a name list:
+#      exactly one collector module makes PROVIDER calls; every other outward call site is enumerated
+#      and controlled.
+#    Scope: the top-level package (the same `here` every scan above reads). ops/ is outside it by design
+#    and is governed by test_ops_boundary.py; its jobs build their argv at run time.
+PROVIDER = ("urllib", "http.client", "requests", "httpx", "socket.create_connection",
+            "smtplib", "ftplib", "aiohttp")
 outbound_modules, inbound_modules = [], []
 for fn in sorted(os.listdir(here)):
     if not fn.endswith(".py"):
@@ -226,13 +237,116 @@ for fn in sorted(os.listdir(here)):
     body = open(os.path.join(here, fn), encoding="utf-8").read()
     code = "\n".join(l for l in body.splitlines()
                      if l.strip().startswith(("import ", "from ")) or "(" in l)
-    if any(tok in code for tok in OUTBOUND):
+    if any(tok in code for tok in PROVIDER):
         outbound_modules.append(fn)
     if "http.server" in code or "socket.bind" in code:
         inbound_modules.append(fn)
 
-check("★ exactly ONE module makes OUTBOUND calls",
+check("★ exactly ONE collector module makes PROVIDER calls",
       outbound_modules == ["providers.py"], outbound_modules)
+
+# ── THE OTHER HALF: every place the collector STARTS A PROCESS, enumerated by AST and held to a shape ──
+# A site is accepted only as `subprocess.<run|Popen|call|check_call|check_output>([<literal>, ...])` whose
+# literal program is in LOCAL_PROGRAMS, with no `shell=` other than a literal False. Everything that could
+# hide the program or the shell is refused outright rather than reasoned about: an aliased import or a
+# from-import of subprocess, a spawning function referenced but not directly called, os.system / popen /
+# exec* / spawn* / fork, pty, asyncio, importlib, multiprocessing, __import__, **kwargs, and argv or
+# executable passed as a keyword.
+import ast  # noqa: E402
+
+LOCAL_PROGRAMS = frozenset({"systemctl"})
+_SP_CALLS = frozenset({"run", "Popen", "call", "check_call", "check_output"})
+_SP_SHELL = frozenset({"getoutput", "getstatusoutput"})          # these take a SHELL string
+_SPAWN_MODULES = ("pty", "asyncio", "importlib", "multiprocessing")
+
+
+def _os_spawn(attr):
+    return attr in ("system", "popen", "fork", "forkpty") or attr.startswith(("exec", "spawn", "posix_spawn"))
+
+
+def _local_command_sites(text, name):
+    """THE DETECTOR, factored out so the controls drive the same code. Returns (sites, violations)."""
+    tree = ast.parse(text)
+    calls = {id(n.func): n for n in ast.walk(tree) if isinstance(n, ast.Call)}
+    sites, bad = [], []
+    for n in ast.walk(tree):
+        at = "%s:%d" % (name, getattr(n, "lineno", 0))
+        if isinstance(n, ast.Import):
+            for a in n.names:
+                if a.name in ("subprocess", "os") and a.asname:
+                    bad.append("%s aliased import of %s" % (at, a.name))
+                if a.name.split(".")[0] in _SPAWN_MODULES:
+                    bad.append("%s imports %s" % (at, a.name))
+        elif isinstance(n, ast.ImportFrom):
+            mod = (n.module or "").split(".")[0]
+            if mod == "subprocess" or mod in _SPAWN_MODULES:
+                bad.append("%s from-import of %s" % (at, mod))
+            elif mod == "os" and any(_os_spawn(a.name) for a in n.names):
+                bad.append(at + " from-import of a spawning os function")
+        elif isinstance(n, ast.Name) and n.id == "__import__":
+            bad.append(at + " __import__")
+        elif isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name):
+            base, attr = n.value.id, n.attr
+            if base == "os" and _os_spawn(attr):
+                bad.append("%s os.%s" % (at, attr))
+            elif base == "subprocess" and attr in _SP_SHELL:
+                bad.append("%s subprocess.%s (a shell string)" % (at, attr))
+            elif base == "subprocess" and attr in _SP_CALLS:
+                c = calls.get(id(n))
+                if c is None:
+                    bad.append("%s subprocess.%s referenced, not called" % (at, attr))
+                    continue
+                sites.append(at)
+                first = c.args[0] if c.args else None
+                prog = None
+                if (isinstance(first, (ast.List, ast.Tuple)) and first.elts
+                        and isinstance(first.elts[0], ast.Constant) and isinstance(first.elts[0].value, str)):
+                    prog = first.elts[0].value
+                if prog not in LOCAL_PROGRAMS:
+                    bad.append("%s program %r is not a literal in LOCAL_PROGRAMS" % (at, prog))
+                for k in c.keywords:
+                    if k.arg is None:
+                        bad.append(at + " **kwargs (could carry shell=)")
+                    elif k.arg == "shell" and not (isinstance(k.value, ast.Constant) and k.value.value is False):
+                        bad.append(at + " shell= is not a literal False")
+                    elif k.arg in ("args", "executable"):
+                        bad.append("%s %s= passed as a keyword" % (at, k.arg))
+    return sites, bad
+
+
+_local_sites, _local_bad = [], []
+for fn in sorted(os.listdir(here)):
+    if fn.endswith(".py"):
+        _s, _b = _local_command_sites(open(os.path.join(here, fn), encoding="utf-8").read(), fn)
+        _local_sites += _s
+        _local_bad += _b
+print("  measured local-command sites in the collector: %s" % _local_sites)
+check("★ every local-command site runs a literal LOCAL program, never a shell", _local_bad == [], _local_bad)
+check("POSITIVE CONTROL: the walker enumerates obs_fold.py's real systemctl sites",
+      any(s.startswith("obs_fold.py:") for s in _local_sites), str(_local_sites))
+
+_NL = chr(10)
+_plants = {
+    "curl": "import subprocess" + _NL + "subprocess.run(['curl', 'https://x'])" + _NL,
+    "shell=True": "import subprocess" + _NL + "subprocess.run(['systemctl', 'show'], shell=True)" + _NL,
+    "computed program": ("import subprocess" + _NL + "prog = 'systemctl'" + _NL
+                         + "subprocess.run([prog, 'show'])" + _NL),
+    "bare argv variable (the old birthcap Popen shape)": ("import subprocess" + _NL + "def f(argv):" + _NL
+                                                          + "    return subprocess.Popen(argv)" + _NL),
+    "os.system": "import os" + _NL + "os.system('systemctl show')" + _NL,
+    "aliased import": "import subprocess as sp" + _NL + "sp.run(['curl', 'x'])" + _NL,
+    "from-import": "from subprocess import run" + _NL + "run(['curl', 'x'])" + _NL,
+    "reference, not call": "import subprocess" + _NL + "go = subprocess.run" + _NL + "go(['curl', 'x'])" + _NL,
+    "**kwargs": ("import subprocess" + _NL + "def f(**kw):" + _NL
+                 + "    subprocess.run(['systemctl'], **kw)" + _NL),
+}
+for _label, _src in _plants.items():
+    _r = _local_command_sites(_src, "planted.py")
+    check("CONTROL: a planted %s site IS refused" % _label, bool(_r[1]), str(_r))
+_ok = ("import subprocess" + _NL
+       + "subprocess.run(['systemctl', 'show'], capture_output=True, shell=False)" + _NL)
+check("CONTROL: a literal systemctl call is enumerated AND accepted",
+      _local_command_sites(_ok, "ok.py") == (["ok.py:2"], []), str(_local_command_sites(_ok, "ok.py")))
 
 # ⛔⛔ AND THE SUBJECT ABOVE IS THE MODULE. THE DEFECT WAS A FUNCTION.
 #    Langston, 2026-08-31 (BLOCKER-1): the pacer went into `_get`, and
@@ -295,10 +409,13 @@ check("...and does NOT fire on a commented-out call",
       str(_egress_sites(_commented, "synthetic.py")))
 check("the inbound listener is named, not hidden",
       inbound_modules == ["receiver.py"], inbound_modules)
-check("POSITIVE CONTROL: the scan CAN detect an outbound primitive",
+check("POSITIVE CONTROL: the scan CAN detect a provider primitive",
       any(tok in open(os.path.join(here, "providers.py"), encoding="utf-8").read()
-          for tok in OUTBOUND),
+          for tok in PROVIDER),
       "if it detected nothing anywhere, the empty list above would prove nothing")
+check("CONTROL: the provider tokens count urllib and do NOT count a local command",
+      any(tok in "import urllib.request" for tok in PROVIDER)
+      and not any(tok in "import subprocess" for tok in PROVIDER), str(PROVIDER))
 
 
 section("DEAD TOKENS ARE STILL OBSERVED -- measuring the rule, not relaxing it")

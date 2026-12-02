@@ -15,7 +15,7 @@ Environment=TOKEN_WATCH_ROOT=/var/lib/token-watch
 Environment=PYTHONUNBUFFERED=1
 Environment=PYTHONDONTWRITEBYTECODE=1
 ExecStart=/usr/bin/python3 /opt/token-watch/birthcap.py --tick
-ExecStartPost=+/usr/bin/python3 /opt/token-watch/birthcap.py --mint
+ExecStartPost=+/usr/bin/python3 /opt/token-watch/ops/birthcap_mint.py --mint
 TimeoutStartSec=120
 CPUQuota=25%
 MemoryMax=192M

@@ -455,6 +455,10 @@ BIRTHCAP_WEBHOOK_BODY = {
     "txnStatus": "success",
 }
 BIRTHCAP_STATE_NAME = "birthcap"             # the controller's state file; liveness reads its last_tick (Langston gate B)
+# ONE home for the two state names the tick (birthcap.py) and the mint (ops/birthcap_mint.py) share (#1269): the tick
+# writes the result, the mint reads it and keeps the carry. Two copies of a state name would drift apart silently.
+BIRTHCAP_RESULT = "birthcap_result"        # the last tick result: its decision and the pages it wants minted
+BIRTHCAP_CARRY = "birthcap_carry"          # pages a failed mint could not deliver, re-offered by every later mint
 BIRTHCAP_CONTROLLER_STALE_S = 300          # a minute timer silent this long is a dead controller, not a planned OFF
 BIRTHCAP_SWITCHES = f"{ROOT}/provenance/switches.jsonl"     # the weight record (OBJ-8)
 BIRTHCAP_PLANNED_OFF = f"{ROOT}/provenance/planned_off.jsonl"
