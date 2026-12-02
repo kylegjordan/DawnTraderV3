@@ -2162,7 +2162,10 @@ export const activeOpenPositions = pgTable("active_open_positions", {
   // B-CLOSE-WRITER-COSTS P-5: ONE position per (symbol, mode) — Kyle KD-24/25. This replaces a declared
   // `active_open_positions_symbol_idx` (symbol alone) that the database never had (#1006): the database's rule was
   // `unique_symbol_side (symbol, side)`, which the migration drops.
-  symbolModeUnique: unique("unique_symbol_mode").on(table.symbol, table.mode),
+  // B-SYMBOL-CLASS-IDENTITY P15 (OBJ-5): the instrument is (symbol, asset_class) — a coin and an xStock can share a
+  // ticker (DASH/USD is Dash and DoorDash), so the key carries the class. One position per instrument per mode.
+  // Migration 2026-12-02-b-symbol-class-identity-open-positions-key.sql; storage.createActiveOpenPosition reads this name.
+  symbolClassModeUnique: unique("unique_symbol_class_mode").on(table.symbol, table.assetClass, table.mode),
   strategyIdx: index("active_open_positions_strategy_idx").on(table.strategyName),
 }));
 

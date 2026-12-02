@@ -4386,16 +4386,26 @@ export class DatabaseStorage implements IStorage {
       const [result] = await db.insert(activeOpenPositions).values(normalizedPosition).returning();
       return { position: result, created: true };
     } catch (error: any) {
-      // The table's one uniqueness rule is `unique_symbol_mode (symbol, mode)` (B-CLOSE-WRITER-COSTS P-5; before it
-      // the database held `unique_symbol_side (symbol, side)` while the schema declared a symbol-only index it never
-      // had, #1006). 23505 is the reliable signal.
-      if (error?.code === '23505' || error?.message?.includes('unique_symbol_mode') || error?.message?.includes('duplicate key')) {
-        console.log(`[I8E-DB-DEDUP] Duplicate position blocked: ${canonicalSymbol}/${mode} - constraint prevented insert`);
-        // A concurrent open won this symbol's single position slot IN THIS MODE. Return it with created=false
-        // so the caller compensates its own orphaned record (B-PROMOTION-RACE-FIX #508).
+      // The table's one uniqueness rule is `unique_symbol_class_mode (symbol, asset_class, mode)` (B-SYMBOL-CLASS-IDENTITY
+      // P15; before it `unique_symbol_mode (symbol, mode)`, B-CLOSE-WRITER-COSTS P-5). A duplicate is a 23505 ON THAT
+      // RULE and nothing else: pg reports the rule's name on `error.constraint` (drizzle 0.39 passes the pg error
+      // through unwrapped). Any other 23505 — the primary key — is not a lost race and re-throws.
+      const onOpenKey = error?.constraint === 'unique_symbol_class_mode'
+        || (typeof error?.message === 'string' && error.message.includes('unique_symbol_class_mode'));
+      if (error?.code === '23505' && onOpenKey) {
+        console.log(`[I8E-DB-DEDUP] Duplicate position blocked: ${canonicalSymbol}/${normalizedPosition.assetClass}/${mode} - constraint prevented insert`);
+        // A concurrent open won this INSTRUMENT's single position slot IN THIS MODE. Return it with created=false
+        // so the caller compensates its own orphaned record (B-PROMOTION-RACE-FIX #508). Read by the class too:
+        // without it, a coin's lost race could return the xStock open on the same ticker as its winner. Ordered so
+        // the read is deterministic even if a malformed database ever held two.
         const existing = await db.select()
           .from(activeOpenPositions)
-          .where(and(eq(activeOpenPositions.symbol, canonicalSymbol), eq(activeOpenPositions.mode, mode)));
+          .where(and(
+            eq(activeOpenPositions.symbol, canonicalSymbol),
+            eq(activeOpenPositions.assetClass, normalizedPosition.assetClass),
+            eq(activeOpenPositions.mode, mode),
+          ))
+          .orderBy(asc(activeOpenPositions.openedAt), asc(activeOpenPositions.id));
         if (existing.length > 0) {
           console.log(`[I8E-DB-DEDUP] Returning winner position ${existing[0].id} with created=false — caller compensates its orphaned trade record`);
           return { position: existing[0], created: false };
