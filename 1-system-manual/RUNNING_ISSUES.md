@@ -8935,6 +8935,7 @@ tracked files at the ref containing it               = 348 of 5,886
 ⚠️ ★ **AND THE ROSTER WENT STALE INSIDE ONE TURN — WHICH IS THE ARGUMENT AGAINST PUBLISHING ONE AT ALL.** **A taken-list is a snapshot of a file three other sessions are appending to; it is wrong the moment any of them commits.** ⇒ ⛔ **SECOND, INDEPENDENT reason the fix is a MINT-TIME GUARD and not a better sweep: a sweep can be perfectly correct and still be stale before anyone reads it.** ⛔ **`#1024` survived only because it sat at the TOP OF THE RANGE — the method did not work, and the fix is a MINT-TIME GUARD that reads the number, not a better sweep.**
 **MISTAKE: enumerator-blind-spot [B-SYMBOL-CLASS-IDENTITY] — a #NNN census anchored on the heading form scored five live decorated entries as free; anchor on the number.**
 **HOME: `B-SYMBOL-CLASS-IDENTITY`, owner CC-C, `PHASE_19_PLAN` row `3b.h-4`.** **Correctness-driven, not incident-driven — one collision has ever reached a trade.**
+➕ **2026-12-02 (CC-A, Step 3 P12):** the alert dedupe keys now carry the class (P11 `c2ce25dfc`); old-key rows are handled by a cutover-moment read (`scripts/symbol-class-cutover-read.py`, staging 2026-12-02: 0 open / 802 resolved in the 8 families) and a reader that accepts both key shapes for one deploy cycle. HOME: `B-SYMBOL-CLASS-IDENTITY follow-up 1` (drop the legacy price-skip key arm), owner CC-A, placed in `SPRINT_TO_LIVE_PLAN.md` row 19, after that row's deploy and Step-7 cutover read, before its Step 11.
 
 ---
 
