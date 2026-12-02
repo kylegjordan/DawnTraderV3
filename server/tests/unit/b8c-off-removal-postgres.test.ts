@@ -8,13 +8,10 @@ const readSql = (path: string) => readFileSync(resolve(__dirname, '../../..', pa
 const seed = readSql('drizzle/migrations/2026-11-08-b-price-side-8c-level-build-knobs.sql');
 const forward = readSql('drizzle/migrations/2026-11-25-b-price-side-8c-off-removal.sql');
 const rollback = readSql('drizzle/migrations/2026-11-25-b-price-side-8c-off-removal-rollback.sql');
-const liveGate = readSql('scripts/b8c-off-removal-stage-a-census.sql');
 const switchName = ['crypto', 'birth', 'sided', 'enabled'].join('_');
 const turnOn = `UPDATE module_constants SET value = '1', updated_by = 'kd-91-8c-switch-on-cc-c',
   updated_at = '2026-11-16T09:45:01.351822Z' WHERE constant_name = '${switchName}'`;
-const recordMigration = `INSERT INTO _migrations (name) VALUES ('2026-11-25-b-price-side-8c-off-removal.sql')`;
 const fixture = `
-  CREATE TEMP TABLE _migrations (name text NOT NULL);
   CREATE TEMP TABLE module_constants (
     module_name text NOT NULL,
     exchange text NOT NULL,
@@ -36,7 +33,6 @@ const fixture = `
 describe.runIf(process.env.CI === 'true' || process.env.DT_B8C_LOCAL_POSTGRES === '1')('8c Phase B PostgreSQL', () => {
   let db: PoolClient | undefined;
   const query = (sql: string) => db!.query(sql);
-  const gate = async () => (await query(liveGate)).rows[0].gate;
   const snapshot = async () => (await query(
     'SELECT to_jsonb(module_constants) AS raw FROM module_constants ORDER BY asset_class, constant_name, exchange',
   )).rows.map(row => row.raw);
@@ -60,12 +56,8 @@ describe.runIf(process.env.CI === 'true' || process.env.DT_B8C_LOCAL_POSTGRES ==
     if (on) await query(turnOn);
     const before = await snapshot();
     expect(before).toHaveLength(5);
-    expect(await gate()).toBe(on ? 'PENDING_ON' : 'REFUSE');
     await query(forward);
     expect(await snapshot()).toEqual(before.filter(row => row.constant_name !== switchName));
-    expect(await gate()).toBe('REFUSE'); // The transaction committed, but the runner has not recorded the migration.
-    await query(recordMigration);
-    expect(await gate()).toBe('APPLIED');
   });
 
   it.each([
@@ -82,7 +74,6 @@ describe.runIf(process.env.CI === 'true' || process.env.DT_B8C_LOCAL_POSTGRES ==
   ])('refuses a %s population without deleting a row', async (_case, mutate) => {
     await query(mutate);
     const before = await snapshot();
-    expect(await gate()).toBe('REFUSE');
     await expect(query(forward)).rejects.toThrow(/8c Phase B precondition/);
     await query('ROLLBACK');
     expect(await snapshot()).toEqual(before);
@@ -111,19 +102,8 @@ describe.runIf(process.env.CI === 'true' || process.env.DT_B8C_LOCAL_POSTGRES ==
     await query(forward);
     await query(rollback);
     expect(await snapshot()).toEqual(before);
-    expect(await gate()).toBe('PENDING_ON');
-    await query(recordMigration);
-    expect(await gate()).toBe('REFUSE'); // An already-recorded migration cannot explain a restored four-row state.
     await expect(query(rollback)).rejects.toThrow(/staging recovery requires three exact retained rows/);
     await query('ROLLBACK');
     expect(await snapshot()).toEqual(before);
-  });
-
-  it('refuses a duplicate ledger entry even with the exact three retained rows', async () => {
-    await query(forward);
-    await query(recordMigration);
-    expect(await gate()).toBe('APPLIED');
-    await query(recordMigration);
-    expect(await gate()).toBe('REFUSE');
   });
 });

@@ -103,27 +103,17 @@ open(fake + "/pm2", "w").write("#!/bin/sh\nexit 1\n")
 # It records its arguments; with FAKE_LOGGER_RC non-zero it also writes to stderr and fails, the case the fence covers.
 open(fake + "/logger", "w").write("#!/bin/sh\nprintf '%%s\\n' \"$*\" >> %s/logger.log\n"
                                   "if [ \"${FAKE_LOGGER_RC:-0}\" != 0 ]; then echo 'logger: socket refused' >&2; exit \"$FAKE_LOGGER_RC\"; fi\n" % T)
-open(fake + "/reader", "w").write("""#!/bin/sh
-sql=$(cat)
-[ "$(cat "%s/lock/sha")" = "$FAKE_TARGET" ] || exit 21
-case "$sql" in *locked-gate-fixture*) ;; *) exit 22 ;; esac
-echo "reader under lock" >> "%s/guard.log"
-[ "${FAKE_READER_FAIL:-0}" = 0 ] || exit 23
-echo "$FAKE_DB_GATE"
-""" % (T, T))
-open(fake + "/node", "w").write("""#!/bin/sh
-[ "$(cat "%s/lock/sha")" = "$FAKE_TARGET" ] || exit 24
-echo "identity under lock" >> "%s/guard.log"
-[ "$1" = scripts/b8c-off-removal-verify-a.mjs ] && [ "$2" = "$FAKE_LIVE_SHA" ]
-""" % (T, T))
-for f in ("npm", "pm2", "logger", "reader", "node"):
+# Tripwires: the retired 8c cutover gate called a database reader and a node identity proof. Neither may run now.
+for f in ("dt-sql", "node"):
+    open(fake + "/" + f, "w").write('#!/bin/sh\necho "%s called" >> "%s/guard.log"\nexit 1\n' % (f, T))
+for f in ("npm", "pm2", "logger", "dt-sql", "node"):
     os.chmod(fake + "/" + f, 0o755)
 obs = T + "/dt-obs-windows"
 shutil.copyfile(A.obs_windows, obs)
 os.chmod(obs, 0o755)
 consts = {"APP_DIR": app, "LOCK_DIR": T + "/lock", "RECORD": T + "/record", "BRANCH": "origin/migration/aws-supabase",
           "REGISTER_PATH": "1-system-manual/DEPLOY_WINDOWS.jsonl", "OBS_WINDOWS": obs, "NOTICE": T + "/notice",
-          "MINT_TIMEOUT_S": "1", "STAGING_DB_READER": fake + "/reader", "B8C_PHASE_A": BASE}
+          "MINT_TIMEOUT_S": "1"}
 shipped = [ln.split("=", 1)[0] for ln in src[a:b].splitlines() if "=" in ln and not ln.startswith("#")]
 check("the harness sets exactly the shipped constants", set(shipped) == set(consts), shipped)
 tested = T + "/dt-deploy"
@@ -299,43 +289,24 @@ os.rename(obs, obs + ".gone")
 case("the parser not installed -> exit 4", H + "\n", [], 4, "is not installed")
 os.rename(obs + ".gone", obs)
 
-# The target owns the new migration. The earlier fixture variants are controls for ordinary targets.
+# The 8c Phase-B cutover gate is retired (B-PRICE-SIDE-BY-JOB 8c OFF-removal Step 10). Its migration stays in the
+# repo for good, so every future target carries it. Control: such a target, WITHOUT the retired census file, deploys
+# on the ordinary path - it reaches build and migrate and never consults a database reader or a node identity proof.
 os.makedirs(work + "/drizzle/migrations", exist_ok=True)
-os.makedirs(work + "/scripts", exist_ok=True)
 open(work + "/drizzle/migrations/2026-11-25-b-price-side-8c-off-removal.sql", "w").write("SELECT 1;\n")
-open(work + "/scripts/b8c-off-removal-stage-a-census.sql", "w").write("SELECT 'locked-gate-fixture';\n")
-target = push(H + "\n", "8c Phase B target")
-
-
-def cutover_case(label, db_gate, live_sha, want_message, want_calls, reaches_migration=False,
-                 reader_fail=False):
-    sh("git", "reset", "-q", "--hard", BASE, cwd=app)
-    for name in ("guard.log", "npm.log"):
-        filename = T + "/" + name
-        if os.path.exists(filename):
-            os.unlink(filename)
-    env = {"FAKE_CUTOVER": "1", "FAKE_TARGET": target, "FAKE_DB_GATE": db_gate, "FAKE_LIVE_SHA": live_sha,
-           "FAKE_READER_FAIL": "1" if reader_fail else "0"}
-    rc, out = deploy(target, gate_env=env)
-    guard_calls = open(T + "/guard.log").read().splitlines() if os.path.exists(T + "/guard.log") else []
-    npm_calls = open(T + "/npm.log").read().splitlines() if os.path.exists(T + "/npm.log") else []
-    expected_head = target if reaches_migration else BASE
-    expected_npm = ["npm run build", "npm run db:migrate"] if reaches_migration else []
-    check(label, rc == 1 and want_message in out and head() == expected_head and guard_calls == want_calls
-          and npm_calls == expected_npm and not os.path.exists(T + "/lock"),
-          "rc=%s head=%s guard=%s npm=%s\n%s" % (rc, head(), guard_calls, npm_calls, out))
-
-
-cutover_case("8c pending ON and exact A reach migration under the real deploy lock", "PENDING_ON", BASE,
-             "four-row switch ON gate passed", ["reader under lock", "identity under lock"], True)
-cutover_case("8c older running SHA with A on disk refuses before any reset or migration", "PENDING_ON", "0" * 40,
-             "running-process proof failed", ["reader under lock", "identity under lock"])
-cutover_case("8c switch OFF refuses before any reset or migration", "REFUSE", BASE,
-             "database prerequisite refused", ["reader under lock"])
-cutover_case("8c missing database evidence refuses before any reset or migration", "", BASE,
-             "cannot read the 8c database prerequisite", ["reader under lock"], reader_fail=True)
-cutover_case("8c applied ledger and three exact rows allow routine deployments", "APPLIED", "0" * 40,
-             "already recorded with the exact three retained rows", ["reader under lock"], True)
+target = push(H + "\n", "target carries the applied 8c migration")
+sh("git", "reset", "-q", "--hard", BASE, cwd=app)
+for name in ("guard.log", "npm.log"):
+    if os.path.exists(T + "/" + name):
+        os.unlink(T + "/" + name)
+rc, out = deploy(target, gate_env={"FAKE_CUTOVER": "1"})
+guard_calls = open(T + "/guard.log").read().splitlines() if os.path.exists(T + "/guard.log") else []
+npm_calls = open(T + "/npm.log").read().splitlines() if os.path.exists(T + "/npm.log") else []
+check("a target carrying the 8c migration deploys on the ordinary path with no cutover gate",
+      rc == 1 and head() == target and npm_calls == ["npm run build", "npm run db:migrate"] and guard_calls == []
+      and not any(w in out for w in ("prerequisite", "Phase A", "8c pending", "8c migration already"))
+      and not os.path.exists(T + "/lock"),
+      "rc=%s head=%s guard=%s npm=%s\n%s" % (rc, head(), guard_calls, npm_calls, out))
 
 shutil.rmtree(T)
 print("dt-deploy windows sandbox: %d passed, %d failed" % (PASS, FAIL))

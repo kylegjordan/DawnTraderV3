@@ -2,7 +2,6 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { verifyPhaseA } from '../../../scripts/b8c-off-removal-verify-a.mjs';
 import { levelGeometryOf, levelGeometryStampOf } from '../../core/trading/crypto-birth-levels.js';
 import { readCryptoLevelBuildKnobs } from '../../core/trading/level-build-config.js';
 
@@ -31,6 +30,7 @@ const allowlist = [
   '1-system-manual/_archive/deleted-code/b-price-side-by-job-8c-off-removal/crypto-birth-sided-switch-2026-11-24.md',
   '1-system-manual/DELETED_COMPONENTS_LOG.md',
   'Claude Comms and Packages/Change Lists/B_PRICE_SIDE_BY_JOB_8C_OFF_REMOVAL_CHANGE_LIST.md',
+  'Claude Comms and Packages/Change Lists/B_PRICE_SIDE_BY_JOB_8C_OFF_REMOVAL_STEP7.md',
   'Claude Comms and Packages/Batch Completion/B_PRICE_SIDE_BY_JOB_8C_OFF_REMOVAL_COMPLETION_REPORT.md',
 ];
 // PM slot-check records quote batch text verbatim, so each new one can name the
@@ -119,18 +119,5 @@ describe('8c OFF removal', () => {
     expect(levelGeometryStampOf({ levelGeometry: 'mid' })).toBe('mid');
     expect(levelGeometryStampOf({ levelGeometry: 'sided' })).toBe('sided');
     expect(levelGeometryStampOf({ levelGeometry: 'SIDED' })).toBeNull();
-  });
-
-  it('requires exact Phase A and rejects an older process serving a newer build file', () => {
-    const sha = 'a'.repeat(40);
-    const bundle = '/app/dist/index.js';
-    const process = { status: 'online', pid: 42, cwd: '/app', script: bundle, restart: 715, uptime: 2000 };
-    const evidence = {
-      head: sha, built: sha, recordSha: sha, healthSha: sha, process, appDir: '/app', bundle,
-      bundleMtime: 1500, deployedAt: 2500, restart: 715,
-    };
-    expect(() => verifyPhaseA(sha, evidence)).not.toThrow();
-    expect(() => verifyPhaseA('b'.repeat(40), evidence)).toThrow(/SHA mismatch/);
-    expect(() => verifyPhaseA(sha, { ...evidence, process: { ...process, uptime: 1000 } })).toThrow(/process/);
   });
 });
