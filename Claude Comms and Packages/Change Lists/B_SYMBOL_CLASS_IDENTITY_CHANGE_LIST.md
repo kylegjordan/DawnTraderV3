@@ -36,8 +36,9 @@ Each commit message is the per-piece record: what changed, the declared behaviou
 | gate | pieces | commits | the one question |
 |---|---|---|---|
 | **G1** | P15, P15b, P15c, P15d, P17 | `e9a6dadf9` `c5492cb73` `e8d4d2c60` `d376abf5d` `3de722b02` | Is the open-position key (OBJ-5/OBJ-6) correct and safe to migrate, and do the gate and holder agree with it? |
-| **G2** | P1, P3, P3 fix, P2(a), P4 | `b2ac966df` `0d00dd4b9` `b0fc59ff5` `ae765a1ce` `72b2a9fef` | Is the active path stamp-only, with no ticker-derived class left, and is the fee leaf right? (OBJ-2, OBJ-2b) |
-| **G3** | P6a, P6b, P7, P8 | `b6c93ab44` `d3935c422` `2811e64ef` `c5140ed6a` | Are the price caches, the MCE context and the regime-phase / micro-execution stores keyed per instrument, and are the deletions safe? (OBJ-3) |
+| **G2a** | P3, P3 fix, P2(a) | `0d00dd4b9` `b0fc59ff5` `ae765a1ce` | Is the active path stamp-only, with no ticker-derived class left, and is each missing-stamp outcome safe? (OBJ-2) |
+| **G2b** | P1, P4 | `b2ac966df` `72b2a9fef` | Are the instrument-key module and the fee leaf right? (OBJ-2b) — follows G2a, because P4 relies on P3's callers passing the stamp |
+| **G3** | P6a, P6b, P7, P7 fix, P8 | `b6c93ab44` `d3935c422` `2811e64ef` `4562dc764` `c5140ed6a` | Are the price caches, the MCE context and the regime-phase / micro-execution stores keyed per instrument, and are the deletions safe? (OBJ-3) |
 | **G4** | P9, P10 | `2e01fd0e7` `99c1c5fe7` | Are the volume, FX5, cost-cache and feed-health reads per instrument, and are the crypto-only refusals right? (OBJ-3) |
 | **G5** | P11, P12, P13, P2(b), P16 | `c2ce25dfc` `41fd2d1d6` `cf147be17` `204bd5d0c` `e24076a42` | Are the alert keys, the cutover read, the feed intent (OBJ-4) and the hand-key fence right, and is the Step-7 plan sufficient? |
 
@@ -226,7 +227,15 @@ Matched on the ticker alone, a DASH coin's stop held the DASH xStock out of the 
 
 The hunks for each gate are inlined in that gate's own dispatch, and this file is extended at the same time, so the record and the dispatch never differ. The judgement calls are fixed now, before the gates run:
 
-**G2:**
+**G2 is split in two (2026-12-02), each one gate per dispatch:** G2a = P3 + P3 fix + the P2(a) fence (OBJ-2); G2b = P1 + P4 (OBJ-2b). G2b follows G2a because P4's throwing fee leaf is safe only if every P3 caller already passes the stamp.
+
+G2a residual census at `79ec96d0a` (`git grep` for a resolver call over `server/`, tests, comments and the definitions excluded): **8 calls**, each with its disposition:
+- `market-context-engine.ts:1539` `_pairScanClass` (the pair-scan archive row) — Group B, OBJ-3. **P7 missed it; found while writing this census.** Fixed in the P7 fix commit (G3 row): the row now carries computeContext's required `assetClass`. The Group B fence added in the same commit fails on the old line (mutation proved).
+- `pre-execution-validator.ts:160` `_b45Stamp ?? safeResolveAssetClass(...)` — P5, manual route; Langston ruled no work (#300(b)).
+- `vts-runner.ts` :333, :1623, :2430, :5735; `vts-service.ts:1099`; `vts-trade-persistence.ts:417` — Group C, the VTS, CC-C's lane (scope §6); no work here.
+- The other four Group B readers (`live-pricing-adapter`, `market-indicators`, `rtb-refresh-service`, `feed-integrity-monitor`) hold **no** resolver call at the ref (P6a, P7, P10); the new fence names all five.
+
+**G2 (judgement calls, both halves):**
 - The key module lives at `server/markets/asset-symbol-key.ts`, not `shared/`, which departs from the plan.
 - `isValidAssetClass` is now an own-property test (folded in).
 - The `routes.ts` P/L display treats rows as crypto_spot for display only.
