@@ -10,6 +10,8 @@
 //        never the other class's position — with created=false. This is the real error object, so it also proves
 //        pg names the rule on `error.constraint` the way the catch expects.
 //   D-4  the same instrument may still be open once per mode (paper and live are separate slots).
+//   D-5  the RTB duplicate gate (storage.hasActivePair, P17) sees only the same instrument in the same mode:
+//        a held coin does not block the xStock on its ticker, and a live position does not block paper.
 // Skips locally without the isolated test database; in CI it must run (the first test fails if it cannot).
 import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
@@ -98,5 +100,18 @@ describe('B-SYMBOL-CLASS-IDENTITY P15 open-position key on Postgres', () => {
     expect(paper.created).toBe(true);
     expect(live.created).toBe(true);
     expect(live.position.mode).toBe('live');
+  });
+
+  it('D-5 the duplicate gate matches symbol, class and mode', async (ctx) => {
+    if (!testDbReachable) ctx.skip();
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const symbol = ticker();
+    expect(await storage.hasActivePair(symbol, 'crypto_spot', 'paper')).toBe(false);
+    track(await storage.createActiveOpenPosition('paper', open(symbol, 'crypto_spot', '30')));
+    expect(await storage.hasActivePair(symbol, 'crypto_spot', 'paper')).toBe(true);
+    expect(await storage.hasActivePair(symbol, 'xstock_spot', 'paper')).toBe(false);
+    const other = ticker();
+    track(await storage.createActiveOpenPosition('live', open(other, 'xstock_spot', '200')));
+    expect(await storage.hasActivePair(other, 'xstock_spot', 'paper')).toBe(false);
   });
 });

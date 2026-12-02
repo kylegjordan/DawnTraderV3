@@ -456,7 +456,7 @@ export interface IStorage {
   // Trade methods
   getTrades(mode: 'live' | 'paper', filters?: { status?: string; symbol?: string; strategy?: string; limit?: number }): Promise<Trade[]>;
   getActiveTrades(mode: 'live' | 'paper'): Promise<Trade[]>;
-  hasActivePair(symbol: string, mode: 'live' | 'paper'): Promise<boolean>;
+  hasActivePair(symbol: string, assetClass: AssetClass, mode: 'live' | 'paper'): Promise<boolean>;
   createTrade(trade: InsertTrade): Promise<Trade>;
   updateTrade(id: string, updates: Partial<Trade>): Promise<Trade>;
   closeTrade(id: string, exitPrice: number, exitFee: number, exitSlippage: number): Promise<Trade>;
@@ -1772,11 +1772,17 @@ export class DatabaseStorage implements IStorage {
    * Directive 8.8.8: Extended to check paper_sim_positions for paper mode
    * Used for pair-level duplicate validation across active trades
    * 
+   * B-SYMBOL-CLASS-IDENTITY (OBJ-5): the duplicate check matches the open-position key (symbol, asset_class, mode),
+   * the same key the database enforces (unique_symbol_class_mode). One ticker can name two instruments (DASH/USD is
+   * Dash and DoorDash), so a symbol-only check let a held coin block the xStock and the reverse; and the paper branch
+   * read every mode's rows. The class is the caller's validated stamp, never re-derived from the ticker.
+   *
    * @param symbol - The trading pair in BASE/QUOTE format (e.g., 'BTC/USD')
+   * @param assetClass - The instrument's asset class (the caller's validated stamp)
    * @param mode - Trading mode ('paper' or 'live')
-   * @returns true if an open trade exists for this pair
+   * @returns true if an open position or trade exists for this instrument in this mode
    */
-  async hasActivePair(symbol: string, mode: 'live' | 'paper'): Promise<boolean> {
+  async hasActivePair(symbol: string, assetClass: AssetClass, mode: 'live' | 'paper'): Promise<boolean> {
     // Directive 8.8.4-A3.R1: Normalize pair key for consistent comparison
     const normalizedSymbol = symbol.includes('/') 
       ? symbol.split('/').map(s => s.trim().toUpperCase()).join('/')
@@ -1788,11 +1794,15 @@ export class DatabaseStorage implements IStorage {
       const paperResult = await db
         .select({ id: activeOpenPositions.id })
         .from(activeOpenPositions)
-        .where(eq(activeOpenPositions.symbol, normalizedSymbol))
+        .where(and(
+          eq(activeOpenPositions.symbol, normalizedSymbol),
+          eq(activeOpenPositions.assetClass, assetClass),
+          eq(activeOpenPositions.mode, mode),
+        ))
         .limit(1);
       
       if (paperResult.length > 0) {
-        console.log(`[8.8.8][hasActivePair] FOUND open paper position for ${normalizedSymbol}`);
+        console.log(`[8.8.8][hasActivePair] FOUND open paper position for ${normalizedSymbol} (${assetClass})`);
         return true;
       }
     }
@@ -1803,6 +1813,7 @@ export class DatabaseStorage implements IStorage {
       .from(trades)
       .where(and(
         eq(trades.symbol, normalizedSymbol),
+        eq(trades.assetClass, assetClass),
         eq(trades.status, "open"),
         eq(trades.mode, mode)
       ))

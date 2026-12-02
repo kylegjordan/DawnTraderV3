@@ -2292,7 +2292,9 @@ class ReadyToBuyService {
 
     // Directive 8.8.4-A3: Pair-level duplicate validation
     // Check if this pair already exists in active trades (duplicate_pair_active)
-    const hasActivePosition = await storage.hasActivePair(normalizedSymbol, input.mode);
+    // B-SYMBOL-CLASS-IDENTITY (OBJ-5): the instrument is (symbol, class) — the validated stamp above, so a held coin
+    // never blocks an xStock on the same ticker, nor the reverse.
+    const hasActivePosition = await storage.hasActivePair(normalizedSymbol, resolvedAssetClass, input.mode);
     if (hasActivePosition) {
       console.log(`[8.8.4-A3][SQE][Validation] pair=${normalizedSymbol} status=duplicate_pair_active`);
       // P19-B-FEEVIABILITY OBJ-1b (2026-08-11): persist the pair-exclusivity rejection.
@@ -2315,7 +2317,8 @@ class ReadyToBuyService {
           let _lookupFailed = false;
           try {
             const _open = await storage.getActiveOpenPositions(input.mode);
-            _holdingStrategy = _open.find(p => p.symbol === normalizedSymbol)?.strategyName ?? null;
+            // B-SYMBOL-CLASS-IDENTITY: the holder is found on the same key the gate matched — symbol, class and mode.
+            _holdingStrategy = _open.find(p => p.symbol === normalizedSymbol && p.assetClass === resolvedAssetClass && p.mode === input.mode)?.strategyName ?? null;
           } catch { _lookupFailed = true; /* holder lookup is best-effort — the block record matters more than the attribution */ }
           // Step-4 CHANGE-3: hasActivePair returned TRUE one line above, so a holder exists
           // by construction — a null here means .find() missed (symbol-form drift or the
