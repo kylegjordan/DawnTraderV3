@@ -783,6 +783,29 @@ In the first full xStock session after increment C, the birth gate judged 21 out
 
 ⚠️ **THE xSTOCK LANES' LEVEL BASIS IS NOT DOCUMENTED HERE AND IS NOT ASSUMED SYMMETRIC** — `xstock_spot` active and VTS remain untraced as of 2026-09-04. **Stated as a gap rather than left to read as covered.**
 
+### ACTIVE CRYPTO BIRTH — THE LEVELS ARE MOVED ONTO THE SIDES (row `8c`, `B-PRICE-SIDE-BY-JOB`; permanent since the 8c OFF-removal, Phase B deployed `dffd30c0e` 2026-12-02)
+
+⛔⛔ **THE TABLE ABOVE IS WHAT THE STRATEGY BUILDS ON — IT IS NOT WHAT AN ACTIVE CRYPTO SIGNAL CARRIES.** For **active crypto only**, the signal orchestrator rebuilds the strategy's triple at birth, **before** the F-G-1 venue grid, sizing, the SQE, the target gate and the maker/taker decision (the `crypto_spot` arm of the birth seam in `signal-orchestrator.ts`; the transform is `crypto-birth-levels.ts`):
+
+| level | at birth it becomes |
+|---|---|
+| **entry** | the **ASK** — what a buyer pays |
+| **stop, target** | re-derived **by their stamped form** (their distance from the entry) onto the **BID** — what a seller receives |
+
+- **NO MIDPOINT FALLBACK.** If no transactable side can be built — book missing and ticker stale, spread too wide, knobs unreadable — the signal is **REFUSED**, counted as a pre-SQE reject `level_<reason>`, and logged `[8c][LEVEL_BUILD_REFUSED]`. ⚠️ **That is a warn line: PM2 writes it to `error.log`, never `out.log`** — a zero read from `out.log` alone is not evidence.
+- **TWO RUNGS, BOTH COUNTED:** the order book first (`book`), then the ticker ladder (`ladder`); every attempt lands in the P7 level-basis funnel at stage `active_level_build` (SIM **S27**).
+- **THE STAMP:** a successful build writes `levelGeometry: 'sided'` plus `levelBasisAtBirth` into the signal's metadata, and it rides to the trade rows. The transform is idempotent — an already-sided triple is not moved twice.
+- **THE OPEN BOUNDARY:** the active execution engine refuses any active crypto signal whose stamp is not **exactly** `sided`, **before the EV gate** (`[8c][LEVEL_GEOMETRY_NOT_SIDED]`, an error line). ⇒ **a `mid` or missing stamp on active crypto is a refusal, never an open.**
+- **THREE DATABASE KNOBS, FAIL-HARD, NO CODE DEFAULT:** module `level_basis`, class `crypto_spot` — `level_build_max_age_ms` **60000**, `level_build_max_spread_fraction` **0.50**, `level_build_drift_ref_60s` **0.00429**. ⛔ **Boot refuses to start unless exactly those three rows exist**, each at dimension `*` with those values (`level-build-config.ts`; warm-up line `[8c][warmup] level_basis knobs verified`); a runtime read failure refuses the signal as `knobs_unreadable`. The 60 s age ceiling is Langston's ruling, Discord `1568288118241624175`.
+- ★ **THE TEMPORARY ON/OFF ROW THAT LET 8c SHIP DARK IS GONE** — removed in two reviewed deploys so the old process could never see the row vanish under it: **Phase A** removed every reader with the row still present; **Phase B** deleted the row and installed the exact-three boot contract (record: `Change Lists/B_PRICE_SIDE_BY_JOB_8C_OFF_REMOVAL_CHANGE_LIST.md`; `DELETED_COMPONENTS_LOG`). **Active crypto birth has no midpoint path left to switch back to; undoing it is a deploy, not a setting.**
+- ⚠️ **THE STAGING UI SHOWS THE LEVELS BUT NOT THE STAMP** — proof that a row is sided is a database/API read (`metadata->>'levelGeometry'`), never the Paper Trading page.
+
+⛔⛔ **THE MIDPOINT EXCEPTION — WHAT STAYS `mid`, AND WHY THE SHARED CONTRACT STILL ACCEPTS BOTH.** The cost and geometry code still takes `levelGeometry: 'mid' | 'sided'` and **requires one explicitly** (`computeNetGeometry`, `decideMakerTaker`, the expectancy path, the RTB service). Deleting `mid` there would corrupt three populations that are midpoint geometry **by design**:
+- **xStock active** births on venue bar closes and stamps `mid`; its levels move to the sides **at the fill** (`#1250`), not at birth.
+- **The VTS** (both classes) stays on the midpoint basis; its rows carry no stamp.
+- **History** — every crypto row written before 8c is midpoint geometry and is decoded as `mid`.
+⇒ **READ A LEVEL'S MEANING FROM ITS ROW'S STAMP, NEVER FROM ITS CLASS ALONE.** A stamp-less row is `mid`.
+
 ### Net Execution Geometry
 
 The cost model computes adjusted prices accounting for friction:
@@ -799,6 +822,15 @@ riskPct   = (executionEntry - executionStop) / executionEntry
 rewardPct = (executionTarget - executionEntry) / executionEntry
 netRewardToRisk = (rewardPct - totalRoundTripCost) / riskPct
 ```
+
+⛔⛔ **THE FORMULA ABOVE IS THE `mid` ARM ONLY** (corrected 2026-12-02, 8c OFF-removal Step 10). `computeNetGeometry` (`cost-model.ts`) takes the geometry explicitly and has a second arm for a **`sided`** triple — the active crypto birth above — where the spread is already IN the levels and is charged nowhere else:
+
+```
+sided:  executionEntry = baseEntry × (1 + slippage)     # no spread/2 — the entry already IS the ask
+        totalCost      = 2·fee + slippage                # both fees + the exit slippage; no spread term
+```
+
+⚠️ **AND AT THE CODE, BOTH ARMS LEAVE STOP AND TARGET AT THEIR BASE VALUES** — the `× (1 - slippage)` shown above for stop and target is not what `computeNetGeometry` does. ⚠️ **The `mid` arm charges slippage and spread more than once** (the entry is walked up by both, then the full round trip is subtracted from a gross measured off that walked entry), against Directive 11.3A's *"subtracts total cost once"* — recorded, **not changed**, because changing it moves every historic net-edge series: `#1252`.
 
 ### Break-Even and Target Floor
 
