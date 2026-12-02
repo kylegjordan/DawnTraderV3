@@ -12,7 +12,6 @@
     { "path": "comms-infra/staging/dt-db-map-runner.mjs", "type": "governed_dt_sql_consumer", "reason": "passes the installed dt-sql path to the reviewed database-map generator" },
     { "path": "scripts/db-map/generate.mjs", "type": "governed_dt_sql_consumer", "reason": "executes exactly one catalog read through dt-sql and has no credential fallback" },
     { "path": "scripts/db-map/remote-baseline.sh", "type": "governed_dt_sql_consumer", "reason": "binds database-map generation to the installed dt-sql reader" },
-    { "path": "scripts/dt-deploy.sh", "type": "governed_dt_sql_consumer", "reason": "reads the 8c migration ledger and row prerequisite under the deploy lock through the installed read-only tool" },
 
     { "path": "drizzle.config.ts", "type": "delegated_tool_config", "reason": "supplies the application URL to the governed Drizzle migration tool; opens no connection itself" },
 
@@ -26,6 +25,7 @@
     { "path": "scripts/db-helper-retire/validate.mjs", "type": "marker_scanner", "reason": "recognizes forbidden connection syntax; opens no login" },
     { "path": "scripts/db-helper-retire/tests/validator.test.mjs", "type": "test_fixture", "reason": "mutation fixtures contain forbidden syntax by design" },
     { "path": "scripts/db-map/tests/connection-control.mjs", "type": "test_fixture", "reason": "creates a fake dt-sql executable and verifies one catalog-tool call" },
+    { "path": "scripts/test-dt-deploy-windows.py", "type": "test_fixture", "reason": "a tripwire fake named dt-sql proves the retired 8c deploy gate never calls the read tool; opens no login" },
 
     { "path": "comms-infra/laptop/transcript-archive/test_dt_secret_hashes.py", "type": "test_fixture", "reason": "secret-marker fixture" },
     { "path": "comms-infra/laptop/transcript-archive/test_dt_transcript.py", "type": "test_fixture", "reason": "transcript-marker fixture" },
