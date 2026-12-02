@@ -290,3 +290,24 @@ Install (P9) at a reviewed sha; the A7 mint drill ending in a read-back `resolve
 - He re-derived `store_bytes` reaching the log line (`liveness.py:399` → `stats`), the AS-ROOT wording, the source path, the stamp fence and its +3 h control, and the asserted absence of a body-edit verb (`scripts/system-alerts.ts:360`, `:368-384`). 37/0 is my count.
 - **His condition, met: both files in one install.** `install_storage.sh 5e6f1cec82f5d794bc41761f56831c37397752a0` from the reviewed blob, 06:34:13Z, previous `c428153655a`; the box-edit guard passed; `INSTALLED` records `ops/store_watch.py` `f8e779b7…` and `ops/feed_watch.py` `f19bca68…`. On the box: `AS ROOT` in `store_watch.py` (1 line), `store_bytes` in `feed_watch.py` (4 lines, = the ref; it was 1 before). The hourly feed watch logs `store_bytes=` from its next run.
 - **Nit recorded:** S2's "body's source path exists in the repo" checks the string only and cannot catch a rename — not to be cited as a path-existence check.
+
+## Step 9 — alert `1cc09d63`: the B2 upload retry took the same URL (2026-12-02)
+
+**The symptom, measured from the unit's journal on staging (`journalctl -u token-watch-cold-offbox.service`, root):**
+
+| run | files due | result | the failing call |
+|---|---|---|---|
+| 2026-11-29 05:30Z | 2 (109,724,297 B) | **exit 1** 05:30:23Z after 1 moved (`raw-2026-11-27`, 86,778,043 B) | `b2_upload_file …/provenance-follow-up-2026-11-27.jsonl.gz`: HTTP 503 at 05:30:17Z, the same-URL retry 503 again, ABORT 05:30:21Z "failed twice (HTTP 503)" |
+| 2026-11-30 05:30Z | 3 | exit 0 — moved `follow-up-11-27` (22,946,254 B), `raw-11-28`, `follow-up-11-28` | the manifest got one 503; the same-URL retry happened to succeed |
+| 2026-12-01 05:30Z | 2 | exit 0 | — |
+| 2026-12-02 05:30Z | 3 (116,242,684 B) | **exit 1** 05:30:25Z after 1 moved (`raw-11-30`, 80,828,925 B) | `b2_upload_file …/provenance-follow-up-2026-11-30.jsonl.gz`: HTTP 503 at 05:30:18Z, same-URL retry 503, ABORT 05:30:22Z, "1 more not attempted" |
+
+⇒ **The 11-29 failure was the SAME cause, not a different one — a recurrence.** `83d36325` was resolved on 11-30 on a clean run only and named no cause; this section names it. Both failures hit the second upload of the run. **Nothing was lost:** an aborted file stays on the box and the next run moves it (11-27's follow-up moved on 11-30). On the box after the 12-02 abort: `provenance-follow-up-2026-11-30.jsonl.gz` (23,314,734 B) and `spend-journal-2026-11.jsonl.gz` (12,099,025 B, not attempted) — 35,413,759 B, Langston re-derived the same figure — plus the two 12-01 files, correctly too new at the trigger.
+
+**The cause:** `_call` retried a 5xx by sleeping 2 s and re-sending to the SAME upload URL. Backblaze's native-API rule for `b2_upload_file` is that a 5xx, 408 or connection failure means "get a new upload URL and try again", with no back-off on the upload itself (the URL names one storage pod; a busy pod stays busy for seconds).
+
+**The fix:**
+- `65bebff66` — the upload passes `before_retry=fresh_url`, which takes a NEW upload URL and token before the one retry; every other call keeps the 2 s pause. T22 (busy first URL → retry on a new URL and token, exit 0) + two mutants.
+- `becd0f3fa` — Langston's Step-4 required change (Discord `1577567167380066425`): **429 is "slow down", not in Backblaze's set** — it keeps the 2 s pause and does not re-mint (`remint_ok=exc.code != 429`). Folded with his §13 disposition 1 (Discord `1577565886099890216`): **401 `expired_auth_token` is not a dead key** — the upload re-mints once; every other call aborts naming the expiry, never "the key is wrong". T23 (expired upload → new URL, exit 0), T24 (expired read-back → exit 1, file kept, abort names the expiry), T25 (429 → same URL, `minted == 2`). **105 passed, 0 failed; 18 of 18 mutants caught.** `test_cold_offbox.py` + `mutate_cold_offbox.py` added to the CI token-watch step (they were in no CI job).
+
+**Install and close (owed, in this order):** the `open` row in `DEPLOY_WINDOWS.jsonl` → install through `deploy/install_storage.sh <reviewed sha>` (its box-edit guard first; `ops/cold_offbox.py` is in its `OPS` list), then read `sha256sum /opt/token-watch/ops/cold_offbox.py` against the blob at that sha, and list every OTHER file the install changed → the 2026-12-03 05:30Z timer run. **Resolve `1cc09d63` only on that run's exit 0** with its journal (every due file moved, including the 11-30 follow-up and the November spend journal) plus the 11-29 cause above; then close the window row. A 503 that the new-URL retry also loses is still a FAIL of this criterion, not bad luck.
