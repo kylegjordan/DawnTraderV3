@@ -529,7 +529,23 @@ At `ca99d78f2` the telemetry vote sat inside the same `try` as the MCE vote, so 
 ### Limits stated, not fixed
 - **Unfenced labels (Langston, #661 leg 3):** no test file names `load-key-refused` or `load-corrupt`; neither `loadFromDisk` catch has a test, and swapping `:180`'s label back to `load-corrupt` leaves every test passing. The labels are right at the ref because they were re-read, not because anything holds them. No silence may be cited for them. No new work.
 - **The normaliser-coupling corollary, weak form only (for the System Manual at Step 10):** boot refusal catches normaliser drift only for persisted entries whose `lastSeenAt` is inside the 24 h expiry; an older entry expires before its key is parsed. It is never stated as "boot catches all drift".
-- **Legacy residual:** a refused legacy `/tmp` file is not moved aside and the immediate save is skipped, so it is re-read and re-refused on the next boot. Langston's clause said "every boot until someone removes it"; at the code it repeats only until the store records its first new entry, because a first entry writes the new path at once (`tick`, the `saveToDisk` after `this.entries.set`) and the new path then wins. The file stays on disk either way. Recorded on `RUNNING_ISSUES` #979 in that narrower form.
+- **Legacy residual:** a refused legacy `/tmp` file is not moved aside and the immediate save is skipped, so it is re-read and re-refused on the next boot. Langston's clause said "every boot until someone removes it"; at the code it repeats until the first *successful* new-path write (`tick`, the `saveToDisk` after `this.entries.set`), after which the new path wins. A failed write does not end it: `saveToDisk` catches and only warns (`Failed to persist state`), so on a data-directory permission fault or a full disk the legacy file is re-read and re-refused on every boot. The file stays on disk either way. Moot on staging today: the `/tmp` file is absent and the new path exists. Recorded on `RUNNING_ISSUES` #979 in this form.
+- **The new path has no self-healing boot (forward-binding, for the System Manual at Step 10).** The store is a module-level singleton built at import (`regime-phase.ts:494`), and its constructor throws on a corrupt file (`:165`, `[load-corrupt]`) or a refused key (`:179`, `[load-key-refused]`). A refused key in the new-path file is therefore a boot failure that repeats on every restart until the file is fixed by hand. Today's only exposure is a later tightening of `parseAssetSymbolKey` or a hand edit of the file; any batch that tightens the key parser must migrate or check this file first.
+- **The P8 cold start, measured before deploy (Langston, Discord `1577688946131869751`):** the staging new-path file `/home/deploy/dawntrader/data/regime-phase-store.json` (68,898 B, mtime 2026-12-02 14:08Z) holds 703 keys, none containing the `|` separator (`asset-symbol-key.ts:39`). So the first boot on P8 code will drop 703 of 703 as `legacyDropped` and load zero: the declared one-time cold start, as a number rather than an estimate. Regime-phase age will read from zero after the deploy until it re-warms; Step 7 states that window rather than measuring through it.
+
+### The telemetry throw surface — per-hop read at `0caa0890d` (Langston's round-2 ask)
+**Not a new surface.** Before this batch (`99c1c5fe7`) the MCE catch called `telemetry.getDominantRegimeForClass` unguarded, so a telemetry throw that repeats already left `getMarketIndicators`. What `0caa0890d` drops is only the second try for a telemetry call that throws once and then succeeds. **Live callers: 7, not 9** — the two `asset_classes/xstock_spot/eval-cycle.ts` matches (`:45`, `:1279`) are comments, not calls.
+
+| caller | what a throw meets |
+|---|---|
+| `routes.ts:4853` | inside `try {…} catch {}` |
+| `routes.ts:8891`, `:8892` | inside the `/market-indicators` handler's `try` |
+| `utils/market-events.ts:347` (`initializeMarketState`) | try/catch |
+| `utils/market-events.ts:383` (`checkMarketTransitionsInternal`) | try/catch |
+| `amr-weather-report.ts:350` (`computeClassReport`) | its caller `runAmrWeatherCycle` (`:578`) catches and warns `[B-5][AMR] cycle failed for <class> (other classes continue)` |
+| `amr-context-bonus-shadow.ts:171` | no production importer; already `RUNNING_ISSUES` #593 limb A |
+
+No caller is fail-open to an uncaught throw.
 
 ### Ruled on reported fact (Langston, scoped)
 The 32-test pass, the five mutation runs, `314 = 314`, and CI. Everything else he re-derived. Round 2 adds the 33-test pass and M6, also on my report; the per-job CI result goes to him when it lands.
