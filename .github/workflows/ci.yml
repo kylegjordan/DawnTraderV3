@@ -17,14 +17,25 @@ on:
   push:
     branches: [dawntrader-v4, main, 'migration/**']
 
+# A push never cancels a run that has STARTED (KD-156, 2026-12-02). GitHub keeps
+# one running run plus one pending run per group; a newer push replaces only the
+# PENDING one. So every started run finishes: throughput is one completed run per
+# run length. A given sha is not promised its own run -- whichever sha is newest
+# when the running one ends is the next to run. `cancel-in-progress: true` dated
+# from the single-session Batch 40 scaffold (02e18f208); with five sessions
+# pushing it cancelled 114 of 138 branch runs on 2026-12-02 and left gates
+# waiting for a 4/4 run. Pull requests still cancel (today only PRs into a base
+# with no '/', per the header). Because nothing cancels a stuck run now, every
+# job carries timeout-minutes (KD-156, Langston rider B).
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   typecheck:
     name: TypeScript Check (baseline gate)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # B-NEW-43 chunk 5 (2026-05-23): replaced `continue-on-error: true` (which
     # silently swallowed ALL tsc errors and let the codebase accumulate ~700
     # type errors unnoticed) with a per-file-per-code baseline-comparison gate.
@@ -53,6 +64,7 @@ jobs:
   test:
     name: Test Suite
     runs-on: ubuntu-latest
+    timeout-minutes: 50
     # B-NEW-43 Phase 2 chunk 2 (2026-05-23): CI Postgres service container + db:migrate
     # bootstrap added per pre-audit §4.3 + §7. Previously the test job ran against
     # a hardcoded `postgresql://test:test@localhost:5432/test` URL (vitest.config.ts:10)
@@ -355,6 +367,7 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -412,6 +425,7 @@ jobs:
   docker:
     name: Docker Build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: build
     steps:
       - name: Checkout
