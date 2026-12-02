@@ -409,6 +409,24 @@ OLD verified exact R3 `8f97c294ed705fab920245762183632eec7bad71` still online on
 
 **Step 7 UI leg.** This batch adds no screen. The only display that reads the recorder is the Drift Dashboard's crypto-spot stats (`drift-dashboard-aggregator.ts:1078/1093`, scope :57, "must not break, no change intended"). That tab is opened only under `#1037` amendment 5's method (pool sampling 60 s before to 120 s after, abort at `dawntrader_main` 7 of 10, `rolling_24h` only, outside 14:30-21:00Z); the result is recorded below when taken.
 
+**Step 7 UI leg — taken December 2, OLD, Claude-in-Chrome.**
+- **Ancestry:** `git merge-base --is-ancestor f8fc53153 dffd30c0e` is true, so the build serving at the read contains this batch.
+- **The tab:** Drift Dashboard on `rolling_24h`, open about 11:59:00-11:59:45Z. It rendered with 425 closed trades and 254,152 MCE samples.
+- **Passive Archive, crypto spot:** 418 pairs configured, OHLC 11,497, ticker 8,173, skipped 0, 4.61 GB, both shards "socket open · data live". The window count read "COUNT UNKNOWN - timeout", which is the known `#46` residual, not new.
+- **The other classes rendered too:**
+  - xStocks: 474 configured, OHLC 1,649, ticker 35,644, 21.4 GB.
+  - xStock perps: 18 configured, stored 14,398, OHLC 20,130, store 71%, ticker 11,501, 2.06 GB.
+  - Crypto perps: 184 configured, OHLC 370,387, ticker 147,628, 13.6 GB.
+- **Pool sampling.** The sampler ran on staging every ~2 s from 11:57:25 to 12:04:24Z, giving 95 s before the tab and over 150 s after it. It wrote 192 rows to `/root/am5_row18_20261202.csv`: 173 `dawntrader_main` and 19 `dawntrader_diag`.
+  - Two samples were missed to `dt-sql: BUSY`, another caller holding the one read lock.
+  - `dawntrader_main` peaked at 5 of 10 (11:58:04 and 11:59:11), under the abort line of 7.
+  - `dawntrader_diag` appeared only 11:59:06-11:59:50Z, peaked at 5, and was back to 0 by 11:59:23Z.
+  - Idle-in-transaction connections never exceeded 1. They showed in 12 of 192 rows, only 2 of them while the tab was open (11:59:06, 11:59:21). The longest run was 3 consecutive samples, 12:00:42-12:00:51Z, after the tab closed. That is a baseline transient, unlike the 11-04 outage's persistent leaked transactions.
+- **error.log, window 11:56-12:05Z:** 0 of 4,374 lines match `slot timeout|rows dropped`, and there are 0 for the whole day.
+  - Positive control: all 4 code-emitted strings of that family match the same regex.
+  - The 09-28 archive control used before has rotated out, because only one error archive is kept, so it could not be re-run.
+- **Result:** the tab renders, the recorder's figures are populated, and the read stayed inside amendment 5's limits. UI leg PASS.
+
 **Next.** Step 8: Langston's independent second pass on the deployed outcome.
 
 ## CODEX STEP-4 GATE RECORD
