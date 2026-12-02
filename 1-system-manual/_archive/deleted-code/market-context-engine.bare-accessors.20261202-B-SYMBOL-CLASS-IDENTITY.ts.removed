@@ -1,0 +1,85 @@
+// ARCHIVE — non-compilable copy. Deleted by B-SYMBOL-CLASS-IDENTITY Step 3 P7 (2026-12-02), CC-A.
+// Source: server/services/market-context-engine.ts at d3935c422 (the P7 commit's parent). Git history is authoritative.
+// See DELETED_COMPONENTS_LOG.md, entry dated 2026-12-02.
+
+// ---- computeGlobalBias signature (the _volumes parameter was deleted) :1613 ----
+  computeGlobalBias(_volumes: Map<string, number>): GlobalDirectionalBias {
+
+// ---- getCachedVolumes, getCurrentContext, getRegime :1654-1702 ----
+  /**
+   * B62 A.3 fix #1: Extract 24h volumes from all non-expired cached contexts.
+   * Used by market-indicators.ts to supply real volume weights to computeGlobalBias().
+   */
+  getCachedVolumes(): Map<string, number> {
+    const now = Date.now();
+    const volumes = new Map<string, number>();
+    for (const [symbol, entry] of this.cache.entries()) {
+      if (entry.expiresAt > now) {
+        volumes.set(symbol, entry.context.indicators.volume || 1);
+      }
+    }
+    return volumes;
+  }
+
+  // ─── Lookups ───────────────────────────────────────────────────────────────
+
+  /**
+   * Get cached context for a symbol. Returns undefined if no cached context or expired.
+   */
+  getCurrentContext(symbol?: string): MarketContext | undefined {
+    if (!symbol) {
+      // Return most recent context across all symbols
+      let latest: MarketContext | undefined;
+      const now = Date.now();
+      for (const entry of this.cache.values()) {
+        if (entry.expiresAt > now) {
+          if (!latest || entry.context.timestamp > latest.timestamp) {
+            latest = entry.context;
+          }
+        }
+      }
+      return latest;
+    }
+
+    const cached = this.cache.get(symbol);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.context;
+    }
+    return undefined;
+  }
+
+  /**
+   * Get cached regime for a symbol.
+   */
+  getRegime(symbol?: string): RegimeContext | undefined {
+    return this.getCurrentContext(symbol)?.regime;
+  }
+
+
+// ---- clearCache(symbol?) :1728-1739 ----
+
+  /**
+   * Clear cache for a specific symbol or all symbols.
+   */
+  clearCache(symbol?: string): void {
+    if (symbol) {
+      this.cache.delete(symbol);
+    } else {
+      this.cache.clear();
+    }
+  }
+
+
+// ---- the hand inverse inside collectClassRegimeEntries :1847-1858 ----
+  private collectClassRegimeEntries(assetClass: AssetClass): Array<{ symbol: string; regime: string; regimeScore: number }> {
+    const now = Date.now();
+    const suffix = `:${assetClass}`;
+    const entries: Array<{ symbol: string; regime: string; regimeScore: number }> = [];
+    for (const [key, entry] of this.cache.entries()) {
+      if (!key.endsWith(suffix)) continue;     // B-4.7: class filter
+      if (now >= entry.expiresAt) continue;    // Skip expired
+      const regime = entry.context.regime?.regime;
+      if (!regime) continue;
+      entries.push({
+        symbol: key.slice(0, -suffix.length),
+        regime,

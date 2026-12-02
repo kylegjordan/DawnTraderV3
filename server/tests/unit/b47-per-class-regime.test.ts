@@ -2,7 +2,7 @@
  * B-4.7 (#162) chunk A — per-asset-class dominant regime unit locks.
  *
  * Locks:
- *  1. The MCE per-class vote filters by cache-key class suffix — two classes
+ *  1. The MCE per-class vote filters by the class parsed from the cache key — two classes
  *     with different regime mixes produce DIFFERENT winners.
  *  2. Below MIN_CLASS_VOTE_PAIRS (5) same-class entries the vote is NULL
  *     (CLASS_IDLE semantics — weekend boundary / US holidays / cold start;

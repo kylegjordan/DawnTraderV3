@@ -484,11 +484,11 @@ export function getMarketIndicators(assetClass: AssetClass): MarketIndicators {
       }
     } else {
     const mce = getMarketContextEngine();
-    // B62 A.3 fix #1: Extract real 24h volumes from MCE cached contexts
-    const volumes = mce.getCachedVolumes();
-    globalDBS = mce.computeGlobalBias(volumes);
+    // B-SYMBOL-CLASS-IDENTITY P7: the ignored volumes argument and its feeder
+    // getCachedVolumes() are deleted; the store weights by the volumes it holds per pair.
+    globalDBS = mce.computeGlobalBias();
     if (globalDBS.pairCount > 0) {
-      console.log(`[B62][MarketIndicators] Global DBS: score=${globalDBS.score.toFixed(3)} category=${globalDBS.category} pairs=${globalDBS.pairCount} (volume-weighted)`);
+      console.log(`[B62][MarketIndicators] Global DBS: score=${globalDBS.score.toFixed(3)} category=${globalDBS.category} pairs=${globalDBS.pairCount}`);
     }
     // B63 Item 16: read the raw snapshot for staleness + age metadata (value itself
     // is already returned from computeGlobalBias above; we just want the flags).

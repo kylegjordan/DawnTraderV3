@@ -1,53 +1,70 @@
 /**
  * B79.0n.MCE — per-symbol context cache keyed by (symbol, assetClass) (2026-05-21)
+ * B-SYMBOL-CLASS-IDENTITY P7 — upgraded to assert the REAL engine (2026-12-02)
  *
- * The MarketContextEngine per-symbol context cache key was extended from
- * `${symbol}` to `${symbol}:${assetClass}` (market-context-engine.ts:812 +
- * :915). This prevents a wrong-class context being served if the same symbol
- * string were ever computed for two asset classes within the 60s TTL window —
- * defense-in-depth for the (rare) collision-ticker case where a symbol could
- * legitimately resolve to two classes depending on exchange context.
+ * The MarketContextEngine context cache is keyed by the ONE instrument key,
+ * assetSymbolKey(assetClass, symbol) from server/markets/asset-symbol-key.ts.
+ * Writers (computeContext, the test seed) and readers (getCachedContext, the
+ * per-class regime vote) all go through that module, and the vote reads the
+ * class and symbol back with its inverse, parseAssetSymbolKey.
  *
- * SCOPE NOTE (read before extending this test): the cache key is built INLINE
- * at the two call sites listed above — there is no exported key-format helper
- * on `MarketContextEngine`, and exercising the real cache requires a fully
- * started MCE singleton (macro context + regime config + phase boundaries all
- * initialized via `MCE.start()` → `refreshMacroContext()`). That setup is too
- * heavy for a focused unit test. This test therefore asserts the key-format
- * CONTRACT (`${symbol}:${assetClass}`) against a local mirror of the format,
- * which is the surface a regression would have to break. If a future batch
- * extracts an exported `cacheKeyFor(symbol, assetClass)` helper on MCE, this
- * test should be upgraded to import and assert against that helper directly.
+ * Until P7 this file asserted a LOCAL MIRROR of the old inline format
+ * (`${symbol}:${assetClass}`) because no key helper existed; its own scope note
+ * asked to be upgraded once one did. It now drives the real singleton through
+ * _seedCacheForTests (which writes with the same key function computeContext
+ * uses) and reads back through the public accessors.
  */
 
-import { describe, it, expect } from 'vitest';
-import type { AssetClass } from '../../../shared/asset-classes';
+import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 
-/**
- * Local mirror of the inline cache-key format used at
- * market-context-engine.ts:812 (`getCachedContext`) and :915 (`computeContext`).
- * Kept identical to the production format string — if production drifts, the
- * isolation assertions below stop reflecting reality and should be revisited.
- */
-function cacheKeyFor(symbol: string, assetClass: AssetClass): string {
-  return `${symbol}:${assetClass}`;
-}
+// COINGECKO_API_TIER is required by external-macro-feed (transitive via the MCE
+// import). Static imports hoist, so the engine is loaded dynamically after it is set.
+process.env.COINGECKO_API_TIER = process.env.COINGECKO_API_TIER ?? 'demo';
 
-describe('[B79.0n.MCE] context cache is keyed by (symbol, assetClass)', () => {
-  it('the same symbol under two asset classes produces two DISTINCT cache keys', () => {
-    const cryptoKey = cacheKeyFor('SUI/USD', 'crypto_spot');
-    const xstockKey = cacheKeyFor('SUI/USD', 'xstock_spot');
-    // SUI/USD is a real collision ticker (XSTOCK_SPOT_KRAKEN_COLLISIONS) —
-    // exactly the case the (symbol, assetClass) key dimension defends against.
-    expect(cryptoKey).not.toBe(xstockKey);
+let getMarketContextEngine: typeof import('../../services/market-context-engine.js')['getMarketContextEngine'];
+let assetSymbolKey: typeof import('../../markets/asset-symbol-key.js')['assetSymbolKey'];
+
+beforeAll(async () => {
+  ({ getMarketContextEngine } = await import('../../services/market-context-engine.js'));
+  ({ assetSymbolKey } = await import('../../markets/asset-symbol-key.js'));
+});
+
+beforeEach(() => {
+  getMarketContextEngine()._clearCacheForTests(); // singleton is worker-shared
+});
+
+describe('[B79.0n.MCE / B-SYMBOL-CLASS-IDENTITY P7] context cache is keyed by (asset class, symbol)', () => {
+  it('one ticker under two asset classes holds two separate contexts', () => {
+    const mce = getMarketContextEngine();
+    // SUI/USD is a real collision ticker (XSTOCK_SPOT_KRAKEN_COLLISIONS).
+    mce._seedCacheForTests('SUI/USD', 'crypto_spot', 'TREND_FRIENDLY_STABLE', 70);
+    mce._seedCacheForTests('SUI/USD', 'xstock_spot', 'RANGE_BOUND_STABLE', 55);
+    expect(mce.getCachedContext('SUI/USD', 'crypto_spot')?.regime?.regime).toBe('TREND_FRIENDLY_STABLE');
+    expect(mce.getCachedContext('SUI/USD', 'xstock_spot')?.regime?.regime).toBe('RANGE_BOUND_STABLE');
+    // control: a class with no entry reads nothing, not the other class's context
+    expect(mce.getCachedContext('SUI/USD', 'crypto_perp')).toBeNull();
   });
 
-  it('the cache key embeds the asset class as a colon-delimited suffix', () => {
-    expect(cacheKeyFor('BTC/USD', 'crypto_spot')).toBe('BTC/USD:crypto_spot');
-    expect(cacheKeyFor('AAPL/USD', 'xstock_spot')).toBe('AAPL/USD:xstock_spot');
+  it('two spellings of one instrument share one key (declared P7 collapse)', () => {
+    const mce = getMarketContextEngine();
+    expect(assetSymbolKey('crypto_spot', 'XBT/USD')).toBe(assetSymbolKey('crypto_spot', 'BTC/USD'));
+    mce._seedCacheForTests('XBT/USD', 'crypto_spot', 'IMPULSE_EXPANSION', 60);
+    expect(mce.getCachedContext('BTC/USD', 'crypto_spot')?.regime?.regime).toBe('IMPULSE_EXPANSION');
   });
 
-  it('same (symbol, assetClass) pair is stable — produces an identical key', () => {
-    expect(cacheKeyFor('ETH/USD', 'crypto_spot')).toBe(cacheKeyFor('ETH/USD', 'crypto_spot'));
+  it('the per-class vote dump reads class and symbol back through the key module', () => {
+    const mce = getMarketContextEngine();
+    mce._seedCacheForTests('XBT/USD', 'crypto_spot', 'IMPULSE_EXPANSION', 60);
+    mce._seedCacheForTests('SUI/USD', 'xstock_spot', 'RANGE_BOUND_STABLE', 55);
+    const crypto = mce.getRegimeVoteDumpForClass('crypto_spot').pairs.map(p => p.symbol);
+    const xstock = mce.getRegimeVoteDumpForClass('xstock_spot').pairs.map(p => p.symbol);
+    expect(crypto).toEqual(['BTC/USD']); // the normalised internal symbol
+    expect(xstock).toEqual(['SUI/USD']);
+  });
+
+  it('a bad class or a delimiter in the symbol refuses instead of minting a private key', () => {
+    const mce = getMarketContextEngine();
+    expect(() => mce.getCachedContext('BTC/USD', 'not_a_class' as never)).toThrow();
+    expect(() => mce._seedCacheForTests('A|B/USD', 'crypto_spot', 'IMPULSE_EXPANSION', 60)).toThrow();
   });
 });
