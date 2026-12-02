@@ -58,6 +58,12 @@ The repair made the final grade self-running, stores one durable verdict per reg
 
 R2prime begins at 2026-11-30T01:00:00Z, aligned to the xStock venue week. Sunday sessions begin at the documented 20:15 ET live minute rather than the 20:00 ET reconnect interval, so the unchanged 60-second head-gap test grades only a live interval. The final gate is 2026-12-09T01:10:00Z; the first due unattended fire is 2026-12-10T00:15:00Z. The 2026-12-09 sweep is expected to hold one partition for one night, leaving two failure nights of margin under the three-partition cap.
 
+#### R2prime events recorded while the window runs (graded by the stored verdict, not here)
+
+- **2026-12-01 01:35:02Z — permanent xStock flush drop.** One PERMANENT flush failure (`out of shared memory`, 26,807 admitted attempts) left durable orphan `53f7ad89-ef93-4b65-891f-955328811080`. Critical `295b3955` was resolved by `codex-c` under Coltrane's 05:06:39Z ruling; the orphan stays in `#707` and in both zero-orphan gates by design.
+- **2026-12-02 09:00:34Z — shutdown handoff refused for boot `2867b6d8` (build `8f97c294e`).** Alert `069cd85c-71e1-4f3c-85dd-5b1d4f5d20b2`, `local writer handoff counters do not reconcile`. Cause: the same 01:35Z drop. The permanent branch discards rows without adding them to the attempt counters, so `accepted - superseded = attempts` stayed short by the dropped count for the rest of the boot. Measured on every staging out/error log of the boot (2026-11-28 02:35Z to 2026-12-02 09:00Z): exactly one PERMANENT failure; identity-1 gap 0-5 before 01:35Z and 26,807-26,810 after, minimum 26,807, last line 26,807; identity-2 gap 0 throughout; the next boot opened at gap 3. Not a second failure. Resolved by `cc-c` at the [finding post](https://discord.com/channels/1517593423589282044/1517593423589282044/1577620931025567865); the dedupe key is per boot, so later boots still alert.
+- **What it means for the grade:** boot `2867b6d8` has no clean deployment handoff and the window holds orphan `53f7ad89`. Both fall under leg 5 and the FAIL clause above. The stored R2prime verdict decides; this note does not pre-grade it.
+
 ## 5. Pre-registered close criterion — do not data-mine
 
 The batch closes only when both the data is in **and** a decision or action has been recorded from it.
@@ -86,7 +92,7 @@ An exactness-cap refusal, unreadable evidence source, incomplete stored result, 
 
 ## 6. What remains unproven
 
-- R2prime has not started, so no statement here claims its live population passes.
+- R2prime started 2026-11-30T01:00:00Z and has not been graded, so no statement here claims its live population passes. Its two recorded events are in section 4.
 - The provider's public xStock OHLC documentation still does not define `interval_begin` as publication or availability time. The live contract therefore rests on trustworthy local reader-visible availability, not a claim about provider event recency.
 - Pre-cutover final-row history cannot recover overwritten revisions or exact reader-visible time and remains non-exact for decision replay.
 - The stored clearing edge for the sweep hold has been verified by construction and tests but has not yet cleared a real successful R2prime verdict.
