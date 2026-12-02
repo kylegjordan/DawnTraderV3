@@ -914,7 +914,7 @@ export class ActiveExecutionEngine {
           await addAlert({
             triggers_at: new Date(), category: 'breakage', severity: 'critical',
             title: `Open position ${position.symbol} has no asset-class stamp`,
-            body: `Position ${position.id} (${position.symbol}, ${this.mode}) carries no valid asset class, so its stop and target cannot be evaluated. The class is never re-derived from the ticker (one ticker can name two instruments). Stamp the row or close it by hand.`,
+            body: `Position ${position.id} (${position.symbol}, ${this.mode}) carries no valid asset class, so its stop and target cannot be evaluated. The class is never re-derived from the ticker (one ticker can name two instruments). Stamp the row or close it by hand. Resolve this alert once the row is stamped or closed; never ack it (an ack silences it while the position stays unjudged).`,
             metadata: { positionId: position.id, symbol: position.symbol, reason, streak },
             dedupe_key: `position-stamp-missing-${this.mode}-${position.id}`,
           });
@@ -7730,8 +7730,11 @@ export class ActiveExecutionEngine {
   private async processSignal(signal: StrategySignal, admittingRun: symbol | undefined): Promise<OpenOutcome> {
     // P19-B6.5e: returns the typed OpenOutcome threaded from executeSimulatedTrade so
     // executePromotedSignal can read success directly (no trade-count-delta inference).
-    // The pre-attempt guard-returns below happen BEFORE checkGuardrailRisk's recordAttempt,
-    // so they DON'T touch the I3 invariant — they only label "did not open + why".
+    // Most pre-attempt guard-returns below happen BEFORE checkGuardrailRisk's recordAttempt, so they do not touch the
+    // I3 invariant (attempts === opened + blocked + openFailed) — they only label "did not open + why". The two that
+    // DO count (STAMP_MISSING at entry, SIZING_INVALID) record their own recordAttempt immediately before
+    // recordOpenFailed: an attempt was made, and an unpaired openFailed would trip [8.8.3-I3][INVARIANT_VIOLATION]
+    // (B-SYMBOL-CLASS-IDENTITY G2a r2, Langston fix A).
     if (!this.isRunning) {
       // Phase 8.8.3-I7-PM-FOCUS: BLOCK_AFTER_STOP diagnostic
       console.log(`[I7-PM-FOCUS][BLOCK_AFTER_STOP] symbol=${signal.symbol} reason="engine_stopped"`);
@@ -7840,52 +7843,52 @@ export class ActiveExecutionEngine {
       const _amrStamp = asValidAssetClass(signal.metadata?.assetClass);
       if (!_amrStamp) {
         console.error(`[B-SIZING-DEC-RESTORE][STAMP_MISSING_REFUSED] ${signal.symbol}: no valid asset-class stamp at execution entry (${String(signal.metadata?.assetClass)}) — refused, not re-derived from the ticker`);
+        rtbMetricsService.recordAttempt(signal.symbol, signal.strategy); // I3 pairing — see the method header
         rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'STAMP_MISSING', 'no valid asset-class stamp at execution entry');
         return { opened: false, stage: 'STAMP_MISSING', reason: 'no valid asset-class stamp at execution entry — refused, not re-derived' };
       }
       const _amrClass = _amrStamp;
-      if (_amrClass !== null) {
-        try {
-          const { getActiveModeForClass } = await import('./amr-weather-report.js');
-          const { getModeOverlayForClass } = await import('../core/governance/strategy-modes.js');
-          const amrMode = getActiveModeForClass(_amrClass);
-          if (amrMode !== null) {
-            strategyMode = amrMode;
-            modeOverlay = getModeOverlayForClass(amrMode, _amrClass);
-            console.log(`[B-5][Paper][AMR_ACTIVE] ${signal.symbol}: class posture ${amrMode} (${_amrClass}) — the ONLY posture source now that 11.7S is deleted`);
-          }
-        } catch (amrErr) {
-          console.warn(`[B-5][Paper] AMR posture read failed (legacy path): ${amrErr instanceof Error ? amrErr.message : amrErr}`);
+      // The class is the validated stamp (refused above when absent), so the AMR posture read and gate below run unconditionally.
+      try {
+        const { getActiveModeForClass } = await import('./amr-weather-report.js');
+        const { getModeOverlayForClass } = await import('../core/governance/strategy-modes.js');
+        const amrMode = getActiveModeForClass(_amrClass);
+        if (amrMode !== null) {
+          strategyMode = amrMode;
+          modeOverlay = getModeOverlayForClass(amrMode, _amrClass);
+          console.log(`[B-5][Paper][AMR_ACTIVE] ${signal.symbol}: class posture ${amrMode} (${_amrClass}) — the ONLY posture source now that 11.7S is deleted`);
         }
+      } catch (amrErr) {
+        console.warn(`[B-5][Paper] AMR posture read failed (legacy path): ${amrErr instanceof Error ? amrErr.message : amrErr}`);
+      }
 
-        // B-5 AMR (Obj-6): execution-entry gate — roster/floor/pause/slot-cap.
-        // F3 precedence: the kill-switch checks upstream and TCL downstream
-        // remain independent ANDs; this is solely the AMR question. Shadow =
-        // dry-run onto the ledger; active = real block.
-        // B1 (Langston Step-4): the slot-count fetch is ISOLATED — a storage
-        // hiccup degrades to a count-less gate call (slot gate skips, the
-        // roster/floor/pause gates still run + fail-closed under active),
-        // never to skipping the whole gate.
-        let _sameClassCount: number | undefined;
-        try {
-          const _gateOpenPositions = await storage.getActiveOpenPositions(this.mode);
-          _sameClassCount = _gateOpenPositions.filter(p => asValidAssetClass((p as { assetClass?: unknown }).assetClass) === _amrClass).length; // stamp only
-        } catch (countErr) {
-          console.warn(`[B-5][Paper] open-position count fetch failed (slot gate skips this signal): ${countErr instanceof Error ? countErr.message : countErr}`);
-        }
-        const { evaluateAmrGates } = await import('../core/governance/amr-gates.js');
-        const gate = evaluateAmrGates({
-          assetClass: _amrClass,
-          site: 'execution_entry',
-          strategy: signal.strategy,
-          sourcePool: (signal as any).sourcePool ?? signal.metadata?.sourcePool,
-          confidence: signalMetadata.regimeConfidence || signal.confidence || 0.5,
-          openPositionCountForClass: _sameClassCount,
-        });
-        if (!gate.allowed) {
-          console.log(`[B-5][Paper][AMR_GATE] BLOCK ${signal.symbol}: ${gate.blocks.map(b => b.gate).join(',')} (mode=${gate.mode})`);
-          return { opened: false, stage: 'OTHER', reason: `AMR execution-entry gate block: ${gate.blocks.map(b => b.gate).join(',')}` };
-        }
+      // B-5 AMR (Obj-6): execution-entry gate — roster/floor/pause/slot-cap.
+      // F3 precedence: the kill-switch checks upstream and TCL downstream
+      // remain independent ANDs; this is solely the AMR question. Shadow =
+      // dry-run onto the ledger; active = real block.
+      // B1 (Langston Step-4): the slot-count fetch is ISOLATED — a storage
+      // hiccup degrades to a count-less gate call (slot gate skips, the
+      // roster/floor/pause gates still run + fail-closed under active),
+      // never to skipping the whole gate.
+      let _sameClassCount: number | undefined;
+      try {
+        const _gateOpenPositions = await storage.getActiveOpenPositions(this.mode);
+        _sameClassCount = _gateOpenPositions.filter(p => asValidAssetClass((p as { assetClass?: unknown }).assetClass) === _amrClass).length; // stamp only
+      } catch (countErr) {
+        console.warn(`[B-5][Paper] open-position count fetch failed (slot gate skips this signal): ${countErr instanceof Error ? countErr.message : countErr}`);
+      }
+      const { evaluateAmrGates } = await import('../core/governance/amr-gates.js');
+      const gate = evaluateAmrGates({
+        assetClass: _amrClass,
+        site: 'execution_entry',
+        strategy: signal.strategy,
+        sourcePool: (signal as any).sourcePool ?? signal.metadata?.sourcePool,
+        confidence: signalMetadata.regimeConfidence || signal.confidence || 0.5,
+        openPositionCountForClass: _sameClassCount,
+      });
+      if (!gate.allowed) {
+        console.log(`[B-5][Paper][AMR_GATE] BLOCK ${signal.symbol}: ${gate.blocks.map(b => b.gate).join(',')} (mode=${gate.mode})`);
+        return { opened: false, stage: 'OTHER', reason: `AMR execution-entry gate block: ${gate.blocks.map(b => b.gate).join(',')}` };
       }
       
       // 11.7S: Check if signal meets confidence floor for current mode
@@ -7961,6 +7964,7 @@ export class ActiveExecutionEngine {
         // constant (Langston Step-4 A1 condition 1).
         const _sessionStart = getEngineSessionStart(this.mode);
         console.error(`[B-SIZING-DEC-RESTORE][UNSIZED_SIGNAL_REFUSED:${this.mode}] ${signal.symbol}/${signal.strategy}: arrived without quantity AND estimated value (quantity=${signalAny.quantity}, estimatedValue=${signalAny.estimatedValue}) — refused, not re-sized`);
+        rtbMetricsService.recordAttempt(signal.symbol, signal.strategy); // I3 pairing — see the method header
         rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'SIZING_INVALID', 'signal arrived unsized — sizing happens at signal birth');
         try {
           const { addAlert } = await import('./system-alerts.js');
@@ -7983,13 +7987,11 @@ export class ActiveExecutionEngine {
       // If we reach here, strategy is eligible for execution with mode overlay applied
 
       // 11.7S: Record mode execution for analytics
-      // B-5 (F2): per-class counters when the class resolves; the class-aware
-      // call also bumps the legacy aggregate.
+      // B-5 (F2): per-class counters; the class-aware call also bumps the legacy aggregate.
       // obj-10: the class-less aggregate counter went with 11.7S. Per-class counters
-      // survive (they feed the AMR, the surviving posture path). When the class does
-      // not resolve there is nothing class-less left to count — and that is correct,
-      // not a gap: a posture counter with no posture mechanism counts nothing.
-      if (_amrClass !== null) {
+      // survive (they feed the AMR, the surviving posture path). The class is always the
+      // validated stamp here (B-SYMBOL-CLASS-IDENTITY: a signal without one is refused at entry).
+      {
         const { recordModeExecutionForClass } = await import('../core/governance/strategy-modes.js');
         recordModeExecutionForClass(strategyMode, _amrClass);
       }

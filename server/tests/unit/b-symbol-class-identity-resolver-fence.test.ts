@@ -55,6 +55,10 @@ const GROUP_B: string[] = [
   'server/services/market-indicators.ts',
   'server/services/rtb-refresh-service.ts',
   'server/services/feed-integrity-monitor.ts',
+  // G2a r2 (Langston fix B): two active-path files outside the active-* glob. Neither calls a resolver
+  // at this ref; fenced by name so a re-introduced ticker guess fails here, not in review.
+  'server/services/signal-orchestrator.ts',
+  'server/services/trailing-exit-controller.ts',
 ];
 
 describe('B-SYMBOL-CLASS-IDENTITY OBJ-3: no symbol resolver in the Group B readers', () => {

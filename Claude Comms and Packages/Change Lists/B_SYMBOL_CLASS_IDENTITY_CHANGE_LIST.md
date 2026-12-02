@@ -229,11 +229,31 @@ The hunks for each gate are inlined in that gate's own dispatch, and this file i
 
 **G2 is split in two (2026-12-02), each one gate per dispatch:** G2a = P3 + P3 fix + the P2(a) fence (OBJ-2); G2b = P1 + P4 (OBJ-2b). G2b follows G2a because P4's throwing fee leaf is safe only if every P3 caller already passes the stamp.
 
-G2a residual census at `79ec96d0a` (`git grep` for a resolver call over `server/`, tests, comments and the definitions excluded): **8 calls**, each with its disposition:
+G2a residual census at `79ec96d0a` (`git grep` for a resolver call over `server/`, tests, comments and the definitions excluded): **8 calls**, each with its disposition. **Corrected in G2a r2:** that ref predates the MCE fix `4562dc764`, so at the G2a dispatch ref `e9d9ad9d4` the count is **7** (the MCE line is gone; the other seven are unchanged, and Langston re-derived the same seven). The eight as found:
 - `market-context-engine.ts:1539` `_pairScanClass` (the pair-scan archive row) — Group B, OBJ-3. **P7 missed it; found while writing this census.** Fixed in the P7 fix commit (G3 row): the row now carries computeContext's required `assetClass`. The Group B fence added in the same commit fails on the old line (mutation proved).
 - `pre-execution-validator.ts:160` `_b45Stamp ?? safeResolveAssetClass(...)` — P5, manual route; Langston ruled no work (#300(b)).
 - `vts-runner.ts` :333, :1623, :2430, :5735; `vts-service.ts:1099`; `vts-trade-persistence.ts:417` — Group C, the VTS, CC-C's lane (scope §6); no work here.
 - The other four Group B readers (`live-pricing-adapter`, `market-indicators`, `rtb-refresh-service`, `feed-integrity-monitor`) hold **no** resolver call at the ref (P6a, P7, P10); the new fence names all five.
+
+### G2a ROUND 2 — Langston's CHANGES NEEDED (Discord `1577586767190687835`, read at `e9d9ad9d4`) and what was done
+
+**A. I3 invariant (`attemptsTotal === opened + blocked + openFailed`).** The STAMP_MISSING refusal in `processSignal` counted an open failure with no attempt behind it; SIZING_INVALID one screen up had the same defect (pre-existing, 0 fires). **Fix: both sites now call `rtbMetricsService.recordAttempt(signal.symbol, signal.strategy)` immediately before their `recordOpenFailed`** (an attempt was made), and the method header now says so instead of "they don't touch the I3 invariant". Census: `rtbMetricsService.recordAttempt`'s only other caller is `trade-safety.ts:728`; every other `recordOpenFailed` site sits inside `executeSimulatedTrade`, after `checkGuardrailRisk`. **Not paired, stated:** `i1RtbDiagnostics.recordAttempt` (`trade-safety.ts:731`) is a separate counter with no open-failed term, so it carries no invariant to break here. Minor fold-in: both `if (_amrClass !== null)` guards after the refusal were dead by construction and are removed (the block is kept, unguarded).
+
+**B. Fence reach.** `signal-orchestrator.ts` and `trailing-exit-controller.ts` added to the by-name list in `b-symbol-class-identity-resolver-fence.test.ts`. Neither calls a resolver at this ref, so the fence passes; it now fails on a re-introduced ticker guess there.
+
+**C. Record corrections.**
+- (i) `active_open_positions.asset_class` (`schema.ts:2090`) is NOT NULL; **`rtb_signals.asset_class` (`schema.ts:2274`) is nullable by design** (column-level SET NOT NULL waits on the zero-null verify gate). The zero-traffic property of the RTB arms rests on the writer, `queueSQESignal` (`ready_to_buy_service.ts:2259-2270`), which throws on an absent and on a malformed stamp — not on the column.
+- (ii) RANK reads the class in **three tiers** before its guard (`ready_to_buy_service.ts:1886-1888`): the row column, then `metadata.assetClass`, then the caller's parameter. Both live callers pass the row's own stamp (`routes.ts:4874`, engine `:5997`) and `getRankedSignals` (`:1962`) class-filters its pool, so nothing substitutes today. A future caller passing a pool class would re-introduce a class guess at a site the fence cannot see; recorded here so G5's allowlist work does not miss it.
+- (iii) Census 7 at `e9d9ad9d4`, above.
+
+**The five, as decided:**
+1. Hold + page stays (a forced flatten would have to guess the class to price the exit). **Added the clearing edge to the stamp-missing alert body:** resolve it once the row is stamped or closed; never ack it (an ack silences it while the position stays unjudged).
+2. Same never-ack sentence — it is the same alert, so (1) covers it.
+3. **Comment-only** in `routes.ts` at the P/L fallback: the cleaner form is an UNAVAILABLE friction line, not taken because Kyle froze Dashboard-only work on 2026-10-19 unless it breaks paper trading or the VTS; this branch has zero traffic. Not precedent for a guess anywhere a decision reads.
+4. **Recorded, no behaviour change:** a `-Infinity` rank key ranks last but is not excluded — `slice(0, limit)` at `:2043` promotes it when the pool is shorter than the limit, and the open then refuses it (STAMP_MISSING), with `captureShadowPool` covering it. Harmless at 127 queued against 15. If exclusion is wanted, filter non-finite rank keys before the slice — not done here because the open already refuses it.
+5. **`UNCLASSIFIABLE` deleted** from the `OpenFailStage` union and the init list in `rtb-metrics-service.ts` (zero writers). Logged in `DELETED_COMPONENTS_LOG.md` with the grep census and a positive control; archived as `1-system-manual/_archive/deleted-code/rtb-metrics-service.OpenFailStage-UNCLASSIFIABLE.20261202-B-SYMBOL-CLASS-IDENTITY.ts.removed`. Left on purpose: the sweep-test assertion at `b-sizing-inc2d-legacy-sweep.test.ts:150` (it fences the emitter out and still passes) and the frozen historical diffs.
+
+Checks: the fence test and the sweep test pass (22); the tsc baseline gate holds at 314 = 314.
 
 **G2 (judgement calls, both halves):**
 - The key module lives at `server/markets/asset-symbol-key.ts`, not `shared/`, which departs from the plan.

@@ -1,0 +1,8 @@
+// Archived from server/services/rtb-metrics-service.ts at origin/migration/aws-supabase 20e5ae2bb (B-SYMBOL-CLASS-IDENTITY G2a r2).
+// Non-compilable copy for quick browse; git history is authoritative.
+
+// OpenFailStage union member (:51):
+  | 'UNCLASSIFIABLE'      // open/trade asset-class could not be resolved
+
+// open-stage init list (:169), the member as it appeared:
+      'DRY_RUN', 'EV_REJECT', 'SIZING_INVALID', 'UNCLASSIFIABLE', 'STAMP_MISSING', ...

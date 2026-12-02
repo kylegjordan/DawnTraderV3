@@ -48,8 +48,7 @@ export type OpenFailStage =
   | 'GUARDRAIL_BLOCK'     // guardrail rejection — return label only; already counted via recordBlock, NOT recorded as openFailed
   | 'EV_REJECT'           // Net-Expectancy gate (11.8B)
   | 'SIZING_INVALID'      // quantity <= 0 / no valid portfolio value
-  | 'UNCLASSIFIABLE'      // open/trade asset-class could not be resolved
-  | 'STAMP_MISSING'       // B-SIZING-DEC-RESTORE 2d: a signal reached execution entry with no valid carried class stamp (refused, never re-derived) — kept apart from UNCLASSIFIABLE so the two causes never share a counter
+  | 'STAMP_MISSING'       // B-SIZING-DEC-RESTORE 2d: a signal reached execution entry with no valid carried class stamp (refused, never re-derived). The old UNCLASSIFIABLE stage (no writer since the class stopped being re-derived) was deleted in B-SYMBOL-CLASS-IDENTITY G2a r2 — DELETED_COMPONENTS_LOG
   | 'DEPTH_GATE'          // 24/5 book-depth-sufficiency gate (no_book/stale/thin/insufficient)
   | 'LIVENESS_GATE'       // P19-B6.6 (#236): xStock price-discovery-liveness (flat_last/no_data/sparse/timeout)
   | 'CONSUMPTION_FRESHNESS' // B-ENTRY-CONSUMPTION-FRESHNESS: gate-passing snapshot expired/invalid before immediate order consumption
@@ -166,7 +165,7 @@ class RtbMetricsService {
     }
     // P19-B6.5e: initialize the open-stage failure breakdown
     const stages: OpenFailStage[] = [
-      'DRY_RUN', 'EV_REJECT', 'SIZING_INVALID', 'UNCLASSIFIABLE', 'STAMP_MISSING', 'DEPTH_GATE', 'CONSUMPTION_FRESHNESS', 'POLICY_SNAPSHOT_MISSING',
+      'DRY_RUN', 'EV_REJECT', 'SIZING_INVALID', 'STAMP_MISSING', 'DEPTH_GATE', 'CONSUMPTION_FRESHNESS', 'POLICY_SNAPSHOT_MISSING',
       'FILL_REJECTED', 'ENTRY_GEOMETRY', 'MAKER_MARKETABLE_DROPPED', 'DUP_POSITION', 'ENGINE_STOPPING', 'TRADE_INSERT_ERROR', 'OTHER'
     ];
     for (const stage of stages) {

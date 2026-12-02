@@ -11923,6 +11923,9 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         // P19-B6.5d + B-SYMBOL-CLASS-IDENTITY (row 19, #1024): the carried position stamp only — never re-derived
         // from the ticker. A stored position carries a NOT-NULL asset_class, so the branch below is defensive: it keeps
         // the P/L route from failing, labels the friction as display-only, and logs the missing stamp loudly.
+        // G2a r2 (Langston point 3): the cleaner alternative is to return the friction line as UNAVAILABLE rather than
+        // priced at crypto_spot. Not taken because that changes what the Dashboard renders, and Kyle froze Dashboard
+        // work on 2026-10-19 unless it breaks paper trading or the VTS; this branch has zero traffic (NOT NULL column).
         let _pnlPosClass = asValidAssetClass((pos as { assetClass?: unknown }).assetClass);
         if (!_pnlPosClass) {
           console.error(`[B-SYMBOL-CLASS-IDENTITY][PNL_FEE][STAMP_MISSING] position ${pos.symbol} (${pos.id}) has no valid asset-class stamp; using crypto_spot friction for display only (no trading decision reads this)`);
