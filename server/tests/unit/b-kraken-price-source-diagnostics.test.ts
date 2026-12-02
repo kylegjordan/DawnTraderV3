@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import axios from 'axios';
 import { readFileSync } from 'node:fs';
 import { priceCache } from '../../services/price-cache.js';
+import { assetSymbolKey } from '../../markets/asset-symbol-key.js';
 import { livePricingAdapter } from '../../services/live-pricing-adapter.js';
 import { krakenAssetPairsService } from '../../markets/kraken-asset-pairs-service.js';
 import { normalizeToInternalSymbol } from '../../markets/kraken-symbol-resolver.js';
@@ -33,11 +34,11 @@ const cache = priceCache as unknown as {
 const originalVenue = cache.venue;
 
 function seedWs(key: string, localStamp: number, writer: 'ws_ticker' | 'ws_book' = 'ws_ticker') {
-  priceCache.updateFromWebSocket(key, 100, 99, 101, localStamp, 4000, 'mid', null, writer, null);
+  priceCache.updateFromWebSocket(key, 'crypto_spot', 100, 99, 101, localStamp, 4000, 'mid', null, writer, null);
 }
 
 function writeRest(key: string, localStamp: number) {
-  priceCache.updateFromRest(key, 100, 'mid', null, {
+  priceCache.updateFromRest(key, 'crypto_spot', 100, 'mid', null, {
     bid: 98, ask: 102, capturedAtMs: localStamp, writer: 'rest_adapter', sizes: null,
   }, krakenAssetPairsService.resolveByInternal(key)?.krakenPairKey);
 }
@@ -55,12 +56,12 @@ describe('Kraken REST replacement receipt order (#1146)', () => {
     cache.venue = fakeVenue;
     seedWs(symbol, 5000);
     writeRest(symbol, stamp);
-    expect(priceCache.get(symbol)).toMatchObject({
+    expect(priceCache.get(symbol, 'crypto_spot')).toMatchObject({
       bid: 98, ask: 102, sidesCapturedAtMs: stamp, venueObservedAtMs: null, sidesWriter: 'rest_adapter',
     });
     seedWs(symbol, 5000, 'ws_book');
     expect(cache.fileRestResponse({ XXBTZUSD: ticker }, new Map(), 'rest_poller', stamp, [])).toBe(0);
-    expect(priceCache.get(symbol)).toMatchObject({
+    expect(priceCache.get(symbol, 'crypto_spot')).toMatchObject({
       bid: 98, ask: 102, sidesCapturedAtMs: stamp, venueObservedAtMs: null, sidesWriter: 'rest_poller',
       sideSizes: { bidQty: 3, askQty: 2, basis: 'rest_rounded_up' },
     });
@@ -73,8 +74,8 @@ describe('Kraken REST replacement receipt order (#1146)', () => {
     cache.venue = fakeVenue;
     writeRest(symbol, 5001);
     seedWs(alias, 5000);
-    priceCache.updateFromRest(alias, 100, 'last', 100, null);
-    expect(priceCache.get(alias)?.sidesWriter).toBe('ws_ticker');
+    priceCache.updateFromRest(alias, 'crypto_spot', 100, 'last', 100, null);
+    expect(priceCache.get(alias, 'crypto_spot')?.sidesWriter).toBe('ws_ticker');
     expect(priceCache.getRestReceiptOrdering()).toEqual({});
 
     const written: unknown[] = [];
@@ -117,7 +118,7 @@ it('reconciles both sources from an inherited alias and freezes the whole opt-in
   const walkAllStages = (key: string) => {
     const selection = selectTouchPrice({
       book: null, bookEligible: true, bookTrusted: true,
-      ticker: tickerLegFromCachedQuote(priceCache.get(key)), tickerBasis: 'ticker_bbo',
+      ticker: tickerLegFromCachedQuote(priceCache.get(key, 'crypto_spot')), tickerBasis: 'ticker_bbo',
     }, now, { maxAgeMs: 15_000, maxSpreadFraction: 0.5 });
     for (const [lane, stage] of stages) recordTouchSelection({ lane, stage, assetClass: 'crypto_spot' }, selection, key);
   };
@@ -132,7 +133,7 @@ it('reconciles both sources from an inherited alias and freezes the whole opt-in
   walkAllStages(alias);
   await krakenAssetPairsService.initialize();
   krakenPriceSourceDiagnostics.startIfReady();
-  priceCache.updateFromRest(alias, 104, 'last', 104, null);
+  priceCache.updateFromRest(alias, 'crypto_spot', 104, 'last', 104, null);
   walkAllStages(alias);
   writeRest(alias, 5050);
   walkAllStages(alias);
@@ -182,10 +183,10 @@ it('reconciles both sources from an inherited alias and freezes the whole opt-in
 
   // Existing REST cache behavior accepts a typed pair object even if a caller supplies invalid values.
   // It must remain observable after a later adapter pair restores an otherwise adapter-only cache.
-  priceCache.updateFromRest('ETH/USD', 101, 'last', 101, {
+  priceCache.updateFromRest('ETH/USD', 'crypto_spot', 101, 'last', 101, {
     bid: 0, ask: 102, capturedAtMs: 5070, writer: 'rest_engine', sizes: null,
   });
-  expect(priceCache.get('ETH/USD')).toMatchObject({ bid: 0, sidesWriter: 'rest_engine' });
+  expect(priceCache.get('ETH/USD', 'crypto_spot')).toMatchObject({ bid: 0, sidesWriter: 'rest_engine' });
   writeRest('ETH/USD', 5080);
   expect(captureLevelBasisDiagnostics(priceCache.getRestReceiptOrdering()).krakenPriceSourceBySymbol?.coverage.symbols)
     .toContainEqual({ symbol: 'ETH/USD', inherited: {}, assigned: { rest_adapter: 2 }, gaps: { missing_provenance: 1 } });
@@ -241,7 +242,7 @@ it('reconciles both sources from an inherited alias and freezes the whole opt-in
   writeRest('ETH/CAD', 5090);
   const walk = selectCryptoTouch(rawPrimary, {
     normalize: normalizeToInternalSymbol, getBook: () => null, isBookTrusted: () => true,
-    getCached: key => priceCache.get(key),
+    getCached: key => priceCache.get(key, 'crypto_spot'),
   }, now, { maxAgeMs: 15_000, maxSpreadFraction: 0.5 });
   expect(walk.internalSymbol).toBe('XETHZ/CAD');
   expect(walk.selection.ok).toBe(false);
@@ -352,11 +353,12 @@ it('keeps the listed quote when an earlier unlisted response row cannot be parse
     MALFORMED_UNLISTED: { a: [{ toString: null, valueOf: null }], b: ['99'] },
     XETHZUSD: ticker,
   });
-  const rows = await priceCache.getBatch('openTrade', [listed], { restEligible: new Set([listed]) });
+  const rows = await priceCache.getBatch('openTrade', [{ symbol: listed, assetClass: 'crypto_spot' }]);
+  const listedKey = assetSymbolKey('crypto_spot', listed);
   expect(getTicker).toHaveBeenCalledWith('ETHUSD');
-  expect(rows.get(listed)).toMatchObject({ bid: 98, ask: 102, sidesWriter: 'rest_batch' });
-  expect(priceCache.get(listed)).toEqual(rows.get(listed));
-  expect(priceCache.get('MALFORMED_UNLISTED')).toBeNull();
+  expect(rows.get(listedKey)).toMatchObject({ bid: 98, ask: 102, sidesWriter: 'rest_batch' });
+  expect(priceCache.get(listed, 'crypto_spot')).toEqual(rows.get(listedKey));
+  expect(priceCache.get('MALFORMED_UNLISTED', 'crypto_spot')).toBeNull();
 });
 
 it('grades only the direct adapter response tied to the frozen pair while preserving both quote decisions', async () => {
@@ -376,7 +378,7 @@ it('grades only the direct adapter response tied to the frozen pair while preser
     .mockImplementation((...args) => diagnostics.recordAssignment(...args));
   vi.spyOn(krakenPriceSourceDiagnostics, 'recordWalkOutcomes')
     .mockImplementation((...args) => diagnostics.recordWalkOutcomes(...args));
-  const fetchQuote = livePricingAdapter as unknown as { fetchFromKrakenRest(key: string): Promise<unknown> };
+  const fetchQuote = livePricingAdapter as unknown as { fetchFromKrakenRest(key: string, assetClass: 'crypto_spot'): Promise<unknown> };
   const fetchTicker = vi.spyOn(globalThis, 'fetch');
 
   for (const [responseKey, bid, ask] of [['XXBTZUSD', 98, 102], ['XBTUSD', 100, 104]] as const) {
@@ -384,8 +386,8 @@ it('grades only the direct adapter response tied to the frozen pair while preser
     fetchTicker.mockResolvedValueOnce(new Response(JSON.stringify({ error: [], result: {
       [responseKey]: { ...ticker, a: [String(ask), '1', '2'], b: [String(bid), '1', '3'] },
     } }), { status: 200 }));
-    await expect(fetchQuote.fetchFromKrakenRest(symbol)).resolves.toMatchObject({ price: (bid + ask) / 2 });
-    const row = priceCache.get(symbol);
+    await expect(fetchQuote.fetchFromKrakenRest(symbol, 'crypto_spot')).resolves.toMatchObject({ price: (bid + ask) / 2 });
+    const row = priceCache.get(symbol, 'crypto_spot');
     expect(row).toMatchObject({ bid, ask, sidesWriter: 'rest_adapter' });
     const selected = selectTouchPrice({
       book: null, bookEligible: true, bookTrusted: true,
@@ -406,7 +408,7 @@ it('grades only the direct adapter response tied to the frozen pair while preser
   });
 
   const inherited = new KrakenPriceSourceDiagnostics(krakenAssetPairsService);
-  inherited.bindCache(() => [[symbol, priceCache.get(symbol)!]]);
+  inherited.bindCache(() => [[symbol, priceCache.get(symbol, 'crypto_spot')!]]);
   inherited.startIfReady();
   expect(inherited.snapshot(Date.now(), []).coverage.symbols).toEqual([
     { symbol, inherited: {}, assigned: {}, gaps: { missing_provenance: 1 } },

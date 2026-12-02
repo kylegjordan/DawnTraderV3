@@ -17,5 +17,5 @@ export const CRYPTO_TOUCH_READERS: CryptoTouchReaders = {
   normalize: normalizeToInternalSymbol,
   getBook: (s) => krakenWebSocketAdapter.getBookForFill(s),
   isBookTrusted: (s) => krakenWebSocketAdapter.isBookTrusted(s),
-  getCached: (s) => priceCache.getCachedPrice(s),
+  getCached: (s) => priceCache.getCachedPrice(s, 'crypto_spot'),
 };

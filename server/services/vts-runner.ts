@@ -41,6 +41,7 @@ import { selectTouchPrice, recordTouchSelection, tickerLegFromCachedQuote } from
 
 import { vtsService, type VirtualSignal } from './vts-service.js';
 import { asValidAssetClass, resolveAssetClass, safeResolveAssetClass, type AssetClass } from '../../shared/asset-classes.js';
+import { assetSymbolKey } from '../markets/asset-symbol-key.js';
 import { recordSyncSpan, syncSpanStart } from './scan-stall-instrument.js';
 import { ScanYielder } from './scan-yield.js';
 // B72 (2026-05-05): VTS runner caps + cooldowns from module='vts_runner'.
@@ -1764,7 +1765,7 @@ async function generatePhase10Signal(
     // is, but the price cache holds both classes and Kyle asked for the VTS side to be covered.
     {
       const _now = Date.now();
-      const _c = priceCache.getCachedPrice(symbol);
+      const _c = priceCache.getCachedPrice(symbol, _assetClass);
       recordSideAgeAttempt(
         { lane: 'vts', assetClass: _assetClass },
         {
@@ -1798,7 +1799,7 @@ async function generatePhase10Signal(
     const _lbNow = Date.now();
     // Own read: the probe block above scopes its `_c` to itself, and reaching into another
     // block's variable would couple two shadows that are deliberately independent.
-    const _lbCache = priceCache.getCachedPrice(symbol);
+    const _lbCache = priceCache.getCachedPrice(symbol, 'crypto_spot');
     // An unreadable knob skips this SHADOW recording only (boot asserts the rows; nothing here gates a VTS trade).
     let _lbKnobs: ReturnType<typeof readCryptoLevelBuildKnobs> | null = null;
     try { _lbKnobs = readCryptoLevelBuildKnobs(); } catch { _lbKnobs = null; }
@@ -3682,8 +3683,9 @@ async function resolveOpenVirtualTrades(): Promise<{
     await new Promise(resolve => setTimeout(resolve, 100));
   }
   const cryptoPriceMap = cryptoSymbolList.length > 0
-    // I2 P2b: the list is crypto-only (split by the trade's persisted class above), so all of it is REST-eligible.
-    ? await priceCache.getBatch(bucketType, cryptoSymbolList, { restEligible: new Set(cryptoSymbolList) })
+    // I2 P2b: the list is crypto-only (split by the trade's persisted class above). B-SYMBOL-CLASS-IDENTITY P6b: so every
+    // item is read under `crypto_spot`, which is also what makes it REST-eligible; the result is keyed by (class, symbol).
+    ? await priceCache.getBatch(bucketType, cryptoSymbolList.map((symbol) => ({ symbol, assetClass: 'crypto_spot' as const })))
     : new Map<string, CachedPrice>();
 
   // Xstock leg — read latest tick per symbol from xstock_spot_ticker_snap.
@@ -3741,7 +3743,7 @@ async function resolveOpenVirtualTrades(): Promise<{
         const x = xstockPriceMap.get(symbol);
         return x ? { price: x.price } : undefined;
       }
-      const p = cryptoPriceMap.get(symbol);
+      const p = cryptoPriceMap.get(assetSymbolKey('crypto_spot', symbol));
       return p ? { price: p.price } : undefined;
     },
   };
@@ -4728,8 +4730,9 @@ async function resolveOpenShadowTrades(): Promise<{ shadowResolved: number }> {
   for (const symbol of cryptoSymbolList) priceCache.subscribe(symbol, bucketType);
   if (cryptoSymbolList.length > 0) await new Promise(resolve => setTimeout(resolve, 100));
   const cryptoPriceMap = cryptoSymbolList.length > 0
-    // I2 P2b: the list is crypto-only (split by the trade's persisted class above), so all of it is REST-eligible.
-    ? await priceCache.getBatch(bucketType, cryptoSymbolList, { restEligible: new Set(cryptoSymbolList) })
+    // I2 P2b: the list is crypto-only (split by the trade's persisted class above). B-SYMBOL-CLASS-IDENTITY P6b: so every
+    // item is read under `crypto_spot`, which is also what makes it REST-eligible; the result is keyed by (class, symbol).
+    ? await priceCache.getBatch(bucketType, cryptoSymbolList.map((symbol) => ({ symbol, assetClass: 'crypto_spot' as const })))
     : new Map<string, CachedPrice>();
 
   const xstockPriceMap = new Map<string, { price: number; rawQuote: XsQuoteRow }>();
@@ -4766,7 +4769,7 @@ async function resolveOpenShadowTrades(): Promise<{ shadowResolved: number }> {
   }
   const getShadowPrice = (symbol: string, assetClass?: string): number | null => {
     if (assetClass === 'xstock_spot') return xstockPriceMap.get(symbol)?.price ?? null;
-    const p = cryptoPriceMap.get(symbol);
+    const p = cryptoPriceMap.get(assetSymbolKey('crypto_spot', symbol));
     return p && p.price > 0 ? p.price : null;
   };
 
@@ -5622,9 +5625,10 @@ async function runPhase10SimulationCycle(): Promise<VTSCycleMetrics> {
   // (`market-scanner.ts` `collectAdaptiveBatch` STEP 1: `krakenService.getTicker()` joined to `getTradablePairs()`), and
   // Kraken spot REST carries no tokenized equities under any spelling (`symbol-canonicalizer.ts`, the `BIIBUSD` probe).
   // A collision ticker here (e.g. CAT/USD) is therefore the CRYPTO pair — the class is the ingestion path's (SM rule 3), so
-  // all are REST-eligible. A future non-crypto source for this list must pass its own eligibility.
-  const restEligible = new Set(symbols);
-  const priceDataMap = await priceCache.getBatch(bucketType, symbols, { restEligible });
+  // every pair is read under `crypto_spot`, which is also what makes it REST-eligible (B-SYMBOL-CLASS-IDENTITY P6b: the
+  // cache is keyed by (class, symbol) and the class travels with each item). A future non-crypto source for this list
+  // must state its own class.
+  const priceDataMap = await priceCache.getBatch(bucketType, symbols.map((symbol) => ({ symbol, assetClass: 'crypto_spot' as const })));
 
   // Phase 14.1 HF8 (A3): Fetch BTC OHLC once per cycle for defensive_hedge correlation
   // BTC is a separate pair with its own rate limit counter — negligible API impact
@@ -5703,7 +5707,7 @@ async function runPhase10SimulationCycle(): Promise<VTSCycleMetrics> {
         }
         continue; // Skip this pair — portfolio full
       }
-      const priceData = priceDataMap.get(pair.symbol);
+      const priceData = priceDataMap.get(assetSymbolKey('crypto_spot', pair.symbol));
       if (!priceData || priceData.price <= 0) {
         vtsEvalCounters.pairsSkippedNoPrice = (vtsEvalCounters.pairsSkippedNoPrice ?? 0) + 1;
         continue;
@@ -6802,7 +6806,7 @@ export async function getOpenVirtualTradesForML(): Promise<Array<{
       const p = xstockPriceMapUi.get(trade.symbol);
       currentPrice = p !== undefined ? p : null;
     } else {
-      const cachedPrice = priceCache.get(trade.symbol);
+      const cachedPrice = priceCache.get(trade.symbol, 'crypto_spot');
       const priceIsFresh = cachedPrice && (Date.now() - cachedPrice.lastUpdatedAt < 120000);
       currentPrice = priceIsFresh ? cachedPrice.price : null;
     }

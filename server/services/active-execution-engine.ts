@@ -3523,7 +3523,7 @@ export class ActiveExecutionEngine {
         if (_posClass === 'crypto_spot') {
           const _lsNow = Date.now();
           const _lsSym = normalizeToInternalSymbol(position.symbol);
-          const _lsCache = priceCache.getCachedPrice(_lsSym);
+          const _lsCache = priceCache.getCachedPrice(_lsSym, 'crypto_spot');
             // ⛔⛔ THE TWO-READER GAP (Langston condition 3) — AND THE FIRST VERSION OF THIS FIELD
             // COULD ONLY EVER BE ZERO. It read `Date.now() - _lsNow` across one line, i.e. it timed
             // itself. Caught while writing the Step-4 change list, not by a test.

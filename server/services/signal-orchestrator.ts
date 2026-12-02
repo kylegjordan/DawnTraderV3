@@ -675,7 +675,7 @@ export class SignalOrchestrator {
       // triple keeps its original prices and birth basis.
       const _cbSym = normalizeToInternalSymbol(rawSignal.symbol) || rawSignal.symbol;
       const _cbNow = Date.now();
-      const _cbLegs = cryptoTouchLegs(krakenWebSocketAdapter.getBookForFill(_cbSym), priceCache.getCachedPrice(_cbSym), _cbNow);
+      const _cbLegs = cryptoTouchLegs(krakenWebSocketAdapter.getBookForFill(_cbSym), priceCache.getCachedPrice(_cbSym, 'crypto_spot'), _cbNow);
       const _cbSel = selectTouchPrice(
         {
           book: _cbLegs.book,
@@ -2737,7 +2737,7 @@ export class SignalOrchestrator {
 
       // Batch 18: Use priceCache instead of per-symbol getTicker — these symbols are already
       // in the fx5Snapshot bucket (refreshed every 30s). Eliminates ~N redundant API calls/cycle.
-      const cachedPrice = priceCache.getCachedPrice(symbol);
+      const cachedPrice = priceCache.getCachedPrice(symbol, 'crypto_spot');
       const rawPrice = cachedPrice?.price || 0;
       const currentVolume = cachedPrice?.volume24h || 0;
 
@@ -2919,7 +2919,7 @@ export class SignalOrchestrator {
       // is, but the price cache holds both classes and Kyle asked for the VTS side to be covered.
       {
         const _now = Date.now();
-        const _c = priceCache.getCachedPrice(symbol);
+        const _c = priceCache.getCachedPrice(symbol, _lbClass);
         recordSideAgeAttempt(
           { lane: 'active', assetClass: _lbClass },
           {
@@ -2960,7 +2960,7 @@ export class SignalOrchestrator {
         // the side-age probe keeps its OWN read deliberately, so the two shadows stay independent
         // and a defect in one cannot silently move the other. Three reads became two, on purpose,
         // and the remaining pair is not a leftover to be tidied away.
-        const _lbCache = priceCache.getCachedPrice(symbol);
+        const _lbCache = priceCache.getCachedPrice(symbol, 'crypto_spot');
         {
           const _agBook = _lbBook;
           recordFeedAgreement({

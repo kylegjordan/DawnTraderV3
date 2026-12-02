@@ -20,7 +20,7 @@ import {
 } from '../../markets/kraken-symbol-resolver.js';
 import { priceTraceService } from '../../services/price-trace-service.js';
 import { krakenAssetPairsService } from '../../markets/kraken-asset-pairs-service.js';
-import { priceCache, sideSizesOf, type SideSizes } from '../../services/price-cache.js';
+import { sideSizesOf, type SideSizes } from '../../services/price-cache.js';
 import axios from 'axios';
 import { translateV2ToV1, isValidV2TickerUpdate, KrakenV2TickerUpdate } from '../../services/market-data/kraken-v2-translator.js';
 import { observeBookTickerPair, buildBookTickerAlertCopy, BOOK_TICKER_ALERT_ARMED, BOOK_TICKER_FIRE_CONSECUTIVE } from '../../services/market-data/book-ticker-disagreement.js'; // B-PRICE-SIDE-BY-JOB r5 P-7e
@@ -1624,12 +1624,11 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       });
       this.priceTickCount++;
       
-      // Phase 8.8.4-IA-PRICE-CACHE: Update centralized price cache for active trades
-      // B-PRICE-SIDE-BY-JOB r5 P-7k: unreachable (#742), stated anyway: on this raw v1 path `c[0]` is the last trade.
-      priceCache.updateFromWebSocket(internalSymbol, lastPrice, null, null, null, null, 'last', Number.isFinite(lastPrice) && lastPrice > 0 ? lastPrice : null, null, null);
-      
-      // Phase 8.8.3-I6: Diagnostic logging to confirm WS -> cache pipeline
-      console.log(`[I6][WS_CACHE_UPDATE] symbol=${internalSymbol} price=${lastPrice} timestamp=${new Date().toISOString()}`);
+      // B-SYMBOL-CLASS-IDENTITY Step 3 P6b: this path wrote the shared price cache DIRECTLY as well as emitting the tick above,
+      // and the emitted tick already reaches the cache through the live-pricing adapter's tick subscriber, which knows the
+      // instrument's asset class. Now the cache is keyed by (asset class, symbol), this raw v1 path has no class to key the
+      // direct write under, and guessing one would re-create the ticker-derived class the batch removes, so the duplicate write
+      // and its log line are gone. The path itself is unreachable (#742): `handleTickerUpdate` has no caller.
       
       // Phase 8.8.3-I7-WS-D: REMOVED duplicate throttledBroadcast call
       // Broadcasts are now handled inside LivePricingAdapter.updateCache() to ensure 1:1 parity

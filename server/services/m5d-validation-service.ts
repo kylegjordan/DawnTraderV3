@@ -66,7 +66,7 @@ function computeRealFeedLatency(): number {
     const latencies: number[] = [];
     
     for (const symbol of testSymbols) {
-      const cached = priceCache.get(symbol);
+      const cached = priceCache.get(symbol, 'crypto_spot');
       if (cached?.lastUpdatedAt) {
         latencies.push(now - cached.lastUpdatedAt);
       }

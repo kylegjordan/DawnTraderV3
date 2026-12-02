@@ -49,7 +49,8 @@ import { computeExposureBias, getBiasSummaryForLog } from '../utils/strategyBias
 // threshold changes, ACT scaler logic rewrites.
 // Per Langston C-2: shared global ACT pool UNCHANGED — per-class isolation
 // comes from the bucket structure, not from splitting the ACT scaler.
-import { asValidAssetClass, safeResolveAssetClass, type AssetClass } from '../../shared/asset-classes.js';
+import { asValidAssetClass, type AssetClass } from '../../shared/asset-classes.js';
+import { assetSymbolKey } from '../markets/asset-symbol-key.js';
 
 // B79.0n.RTB: active asset classes that get their own bucket set. Reserved-
 // future classes (equity_spot/equity_futures/commodity_futures/fx_spot)
@@ -412,10 +413,6 @@ class RTBRefreshService {
     // Per-class nested structure: signalBuckets.get(class).get(bucketIndex).
     // Refresh-mode iterates all active classes' buckets at this index.
     const bucketKeysAtIndex = new Set<string>();
-    // B-PRICE-FEED-TRUTH I2 P2 (`#1173`): the crypto_spot keys at this index, from the PER-CLASS bucket — the class each
-    // key was filed under from the signal's persisted `asset_class` (DB-enforced: `rtb_signals_asset_class_not_null_chk`),
-    // never re-derived from the symbol (16 USD tickers are both an xStock and a crypto pair).
-    const cryptoKeysAtIndex = new Set<string>();
     // P19-B8.4b: track which funnel classes (crypto_spot|xstock_spot) had signals in this bucket, so the
     // cyclesRun tick after refreshAndRank is per-class (anchor-a). Perp classes are not funnel-graded.
     const _funnelClassesPresent = new Set<FunnelAssetClass>();
@@ -424,7 +421,6 @@ class RTBRefreshService {
       const bucket = perClassBuckets?.get(bucketIndex);
       if (bucket && bucket.size > 0) {
         for (const k of bucket) bucketKeysAtIndex.add(k);
-        if (cls === 'crypto_spot') for (const k of bucket) cryptoKeysAtIndex.add(k);
         if (cls === 'crypto_spot' || cls === 'xstock_spot') _funnelClassesPresent.add(cls);
       }
     }
@@ -441,23 +437,24 @@ class RTBRefreshService {
     // R3: Log bucket activity
     console.log(`[A4.R10R-3.R3][RTBRefresh][BUCKET] bucket=${bucketIndex} size=${bucketSignals.length}`);
 
-    const symbols = bucketSignals.map((s: { symbol: string }) => s.symbol);
-
-    // B-PRICE-FEED-TRUTH I2 P2 (`#1173`, Langston Step-2 r2): ONLY crypto members join the bucket or may be fetched from
-    // Kraken spot REST — one xStock in that request voided it for every member (2 good `readyToBuy` passes in ~28 h,
-    // 2026-10-07). The READ list stays all-class, so an xStock member's feed-written row still counts toward
-    // `validPrices` below exactly as before. Built from `bucketSignals` against `cryptoKeysAtIndex` (C3), never by
-    // splitting a key.
-    const cryptoSymbols = new Set<string>(
-      bucketSignals
-        .filter((s: { symbol: string; strategy: string }) => cryptoKeysAtIndex.has(`${mode}:${s.symbol}:${s.strategy}`))
-        .map((s: { symbol: string }) => s.symbol),
-    );
-    for (const symbol of cryptoSymbols) {
-      priceCache.subscribe(symbol, 'readyToBuy');
+    // B-SYMBOL-CLASS-IDENTITY Step 3 P6b: the price cache is keyed by (asset class, symbol), so every member is read under
+    // the class its signal was FILED under: the row's persisted `asset_class` (DB-enforced:
+    // `rtb_signals_asset_class_not_null_chk`), never re-derived from the ticker (16 USD tickers are both an xStock and a
+    // crypto pair). This replaces the crypto-key set this block used to build from the per-class buckets: the class now
+    // travels with each item, and the cache decides REST eligibility from it (B-PRICE-FEED-TRUTH I2 P2, `#1173`: only
+    // crypto members may be fetched from Kraken spot REST, since one xStock in that request voided it for every member).
+    // A member whose stored class is not a known class has no key, so it is NOT read, and is recorded as `unknown` below.
+    const members = (bucketSignals as Array<{ symbol: string; assetClass?: string | null }>).map((s) =>
+      ({ symbol: s.symbol, assetClass: asValidAssetClass(s.assetClass) }));
+    const priceItems = new Map<string, { symbol: string; assetClass: AssetClass }>();
+    for (const m of members) {
+      if (m.assetClass !== null) priceItems.set(assetSymbolKey(m.assetClass, m.symbol), { symbol: m.symbol, assetClass: m.assetClass });
+    }
+    for (const item of priceItems.values()) {
+      if (item.assetClass === 'crypto_spot') priceCache.subscribe(item.symbol, 'readyToBuy');
     }
 
-    const prices = await priceCache.getBatch('readyToBuy', symbols, { restEligible: cryptoSymbols });
+    const prices = await priceCache.getBatch('readyToBuy', [...priceItems.values()]);
 
     // ⭐⭐ SIDE-AGE PROBE — `rtb_refresh` STAGE. SHADOW, NOTHING GATES ON IT.
     // ⛔ WIRED BECAUSE KYLE ASKED FOR IT EXPLICITLY: *"we also need to make sure that our RTB
@@ -472,13 +469,14 @@ class RTBRefreshService {
     const _rtbFeedWs = priceCache.countSymbolsWithWsMessageSince(_rtbNow - FEED_LIVENESS_WINDOW_MS);
 
     const validPrices = new Map<string, number>();
-    for (const symbol of symbols) {
-      const cached = prices.get(symbol);
+    for (const { symbol, assetClass } of members) {
+      const priceKey = assetClass !== null ? assetSymbolKey(assetClass, symbol) : null;
+      const cached = priceKey !== null ? prices.get(priceKey) : undefined;
 
       // ⛔ RECORDED BEFORE THE `price > 0` GATE BELOW, DELIBERATELY. A symbol dropped by that
       // gate is exactly the case worth measuring; recording only the survivors would make the
       // instrument agree with the filter by construction.
-      const _rtbClass = safeResolveAssetClass(symbol, 'kraken') ?? 'unknown';
+      const _rtbClass = assetClass ?? 'unknown';
       recordSideAgeAttempt(
         { lane: 'active', assetClass: _rtbClass },
         {
@@ -495,8 +493,8 @@ class RTBRefreshService {
         },
       );
 
-      if (cached && cached.price > 0) {
-        validPrices.set(symbol, cached.price);
+      if (priceKey !== null && cached && cached.price > 0) {
+        validPrices.set(priceKey, cached.price);
       }
     }
 

@@ -7,13 +7,17 @@
  * under a quote-suffix PHANTOM (`XXBTZCAD` → `XXBTZ/CAD`).
  * The fake venue below stands in for `krakenAssetPairsService` (the cache's `venue` field); its `getTicker` mock behaves
  * like Kraken — any unknown pair in the request voids the request.
- * MUTATIONS (each fails a test here): send an unlisted symbol (→ 1 voids all); drop the `restEligible` check in
- * `getBatch` (→ 3, 4); fall back to the resolver for an unresolved key (→ 5); skip the readiness check (→ 6); remove the
+ * B-SYMBOL-CLASS-IDENTITY P6b: the cache is keyed by (asset class, symbol). `getBatch` takes items that carry their class, and
+ * the class alone decides REST eligibility (only `crypto_spot` is fetched); the separate `restEligible` set is deleted.
+ * Results are read back with `assetSymbolKey`.
+ * MUTATIONS (each fails a test here): send an unlisted symbol (→ 1 voids all); fetch a non-crypto item in
+ * `getBatch` (→ 3, 4, 5); fall back to the resolver for an unresolved key (→ 5); skip the readiness check (→ 6); remove the
  * `XXDG` row from `ASSET_NORMALIZATION` (→ 7).
  */
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import axios from 'axios';
 import { priceCache } from '../../services/price-cache.js';
+import { assetSymbolKey } from '../../markets/asset-symbol-key.js';
 import { krakenAssetPairsService } from '../../markets/kraken-asset-pairs-service.js';
 
 const pc: any = priceCache;
@@ -87,8 +91,8 @@ describe('I2 — one symbol Kraken does not list can no longer void the request 
     await pc.refreshBucket(bucket, Date.now());
     expect(pc.krakenService.getTicker).toHaveBeenCalledTimes(1);
     expect(pc.krakenService.getTicker.mock.calls[0][0].split(',').sort()).toEqual(['ETHCAD', 'XBTUSD']);
-    expect(pc.getCachedPrice('BTC/USD')?.price).toBe(100);
-    expect(pc.getCachedPrice('ETH/CAD')?.price).toBe(100);
+    expect(pc.getCachedPrice('BTC/USD', 'crypto_spot')?.price).toBe(100);
+    expect(pc.getCachedPrice('ETH/CAD', 'crypto_spot')?.price).toBe(100);
     const line = logs.find(l => l.startsWith('[3n.l][WRITE_KEYS] site=refreshBucket'))!;
     expect(line).toContain('requested=3 written=2');
     expect(line).toContain('missing=1[INVH/USD]');
@@ -102,15 +106,18 @@ describe('I2 — one symbol Kraken does not list can no longer void the request 
   });
 });
 
-describe('I2 — getBatch reads every symbol but fetches only the REST-eligible ones (P2b)', () => {
-  it('3. a stale INELIGIBLE symbol is neither fetched nor added to the bucket, and is counted ineligible', async () => {
+describe('I2 — getBatch reads every item but fetches only the crypto ones (P2b; P6b: the item class decides)', () => {
+  it('3. a stale NON-CRYPTO item is neither fetched nor added to the bucket, and is counted ineligible', async () => {
     const logs = captureLogs();
     pc.venue = fakeVenue();
     pc.krakenService.getTicker = krakenLike();
-    const res = await pc.getBatch('readyToBuy', ['BTC/USD', 'INVH/USD'], { restEligible: new Set(['BTC/USD']) });
+    const res = await pc.getBatch('readyToBuy', [
+      { symbol: 'BTC/USD', assetClass: 'crypto_spot' },
+      { symbol: 'INVH/USD', assetClass: 'xstock_spot' },
+    ]);
     expect(pc.krakenService.getTicker.mock.calls[0][0]).toBe('XBTUSD');
-    expect(res.get('BTC/USD')?.price).toBe(100);
-    expect(res.has('INVH/USD')).toBe(false);
+    expect(res.get(assetSymbolKey('crypto_spot', 'BTC/USD'))?.price).toBe(100);
+    expect(res.has(assetSymbolKey('xstock_spot', 'INVH/USD'))).toBe(false);
     const bucket = pc.buckets.find((b: any) => b.type === 'readyToBuy');
     expect(bucket.symbols.has('INVH/USD')).toBe(false);
     expect(bucket.symbols.has('BTC/USD')).toBe(true);
@@ -120,24 +127,28 @@ describe('I2 — getBatch reads every symbol but fetches only the REST-eligible 
     expect(line).toContain('ineligible=1');
   });
 
-  it('4. a FRESH ineligible row (written by another feed) is still returned — the read list stays all-class', async () => {
+  it('4. a FRESH xStock row (written by another feed) is still returned — the read list stays all-class', async () => {
     captureLogs();
     pc.venue = fakeVenue();
     pc.krakenService.getTicker = krakenLike();
-    pc.updateFromWebSocket('INVH/USD', 55, 54.9, 55.1, Date.now(), null, 'mid', null, 'ws_ticker');
-    const res = await pc.getBatch('readyToBuy', ['INVH/USD'], { restEligible: new Set() });
-    expect(res.get('INVH/USD')?.price).toBe(55);
+    pc.updateFromWebSocket('INVH/USD', 'xstock_spot', 55, 54.9, 55.1, Date.now(), null, 'mid', null, 'ws_ticker');
+    const res = await pc.getBatch('readyToBuy', [{ symbol: 'INVH/USD', assetClass: 'xstock_spot' }]);
+    expect(res.get(assetSymbolKey('xstock_spot', 'INVH/USD'))?.price).toBe(55);
     expect(pc.krakenService.getTicker).not.toHaveBeenCalled();
   });
 
-  it('5. COLLISION: an xStock CAT/USD passed as ineligible is never sent, although the venue lists the crypto CAT', async () => {
+  it('5. COLLISION: an xStock CAT/USD is never sent, although the venue lists the crypto CAT', async () => {
     captureLogs();
     pc.venue = fakeVenue();
     pc.krakenService.getTicker = krakenLike();
     expect(pc.venue.toKrakenRest('CAT/USD')).toBe('CATUSD'); // precondition: the venue list WOULD have sent it
-    await pc.getBatch('readyToBuy', ['CAT/USD', 'BTC/USD'], { restEligible: new Set(['BTC/USD']) });
+    await pc.getBatch('readyToBuy', [
+      { symbol: 'CAT/USD', assetClass: 'xstock_spot' },
+      { symbol: 'BTC/USD', assetClass: 'crypto_spot' },
+    ]);
     expect(pc.krakenService.getTicker.mock.calls[0][0]).toBe('XBTUSD');
-    expect(pc.getCachedPrice('CAT/USD')).toBeNull();
+    expect(pc.getCachedPrice('CAT/USD', 'xstock_spot')).toBeNull();
+    expect(pc.getCachedPrice('CAT/USD', 'crypto_spot')).toBeNull(); // nor is the crypto CAT written under the shared ticker
   });
 });
 
@@ -149,10 +160,10 @@ describe('I2 — responses file by the venue key; nothing else is filed (#1146)'
     const bucket = pc.buckets.find((b: any) => b.type === 'vtsSimulation');
     bucket.symbols = new Set(['ETH/CAD', 'DOGE/USD']);
     await pc.refreshBucket(bucket, Date.now());
-    expect(pc.getCachedPrice('ETH/CAD')?.price).toBe(100);
-    expect(pc.getCachedPrice('DOGE/USD')?.price).toBe(100);
-    expect(pc.getCachedPrice('XETHZ/CAD')).toBeNull();
-    expect(Array.from(pc.cache.keys()).sort()).toEqual(['DOGE/USD', 'ETH/CAD']);
+    expect(pc.getCachedPrice('ETH/CAD', 'crypto_spot')?.price).toBe(100);
+    expect(pc.getCachedPrice('DOGE/USD', 'crypto_spot')?.price).toBe(100);
+    expect(pc.getCachedPrice('XETHZ/CAD', 'crypto_spot')).toBeNull();
+    expect(Array.from(pc.cache.keys()).sort()).toEqual(['crypto_spot|DOGE/USD', 'crypto_spot|ETH/CAD']);
     const line = logs.find(l => l.startsWith('[3n.l][WRITE_KEYS] site=refreshBucket'))!;
     expect(line).toContain('unresolved=1');
     expect(line).toContain('phantom=0[]');
@@ -170,7 +181,7 @@ describe('I2 P5 — refuse until the venue list is ready', () => {
     bucket.symbols = new Set(['BTC/USD']);
     bucket.lastRefresh = 0;
     await pc.refreshBucket(bucket, Date.now());
-    await pc.getBatch('openTrade', ['BTC/USD'], { restEligible: new Set(['BTC/USD']) });
+    await pc.getBatch('openTrade', [{ symbol: 'BTC/USD', assetClass: 'crypto_spot' }]);
     expect(pc.krakenService.getTicker).not.toHaveBeenCalled();
     pc.logHealthLine();
     // Step-4 C1: the wait is labelled on the ledger, never read as "Kraken answered nothing"

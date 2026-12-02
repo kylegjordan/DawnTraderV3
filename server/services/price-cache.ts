@@ -24,7 +24,8 @@
  */
 
 import { KrakenService } from '../exchanges/kraken/kraken.js';
-import { normalizeToInternalSymbol as normalizeKrakenPair } from '../markets/kraken-symbol-resolver';
+import { type AssetClass } from '../../shared/asset-classes.js';
+import { assetSymbolKey, parseAssetSymbolKey } from '../markets/asset-symbol-key.js';
 import { buildWriteKeyLedger, formatWriteKeyLedger, WriteKeyAccumulator, type RestWriteKeys, type WriteKeyLedger } from './market-data/rest-write-keys.js';
 import { krakenAssetPairsService } from '../markets/kraken-asset-pairs-service.js';
 import { pairwiseStatedSides } from './market-data/stated-sides.js';
@@ -272,7 +273,9 @@ class UnifiedPriceCache {
 
   constructor() {
     this.krakenService = new KrakenService();
-    krakenPriceSourceDiagnostics.bindCache(() => this.cache.entries());
+    // B-SYMBOL-CLASS-IDENTITY P6b: the cache is keyed by (asset class, symbol). The Kraken price-source diagnostics
+    // resolve a key against the venue's CRYPTO pair list, so they see the crypto rows only, under the bare symbol.
+    krakenPriceSourceDiagnostics.bindCache(() => this.cryptoEntries());
     krakenAssetPairsService.bindPriceSourceMappingObserver(() => krakenPriceSourceDiagnostics.observeMappingPublication());
   }
 
@@ -460,7 +463,15 @@ class UnifiedPriceCache {
         krakenPriceSourceDiagnostics.startIfReady();
         krakenPriceSourceDiagnostics.checkRestResponseIdentity(pair, entry);
       }
-      for (const key of keys) {
+      // B-SYMBOL-CLASS-IDENTITY P6b: a REST ticker answer is a Kraken SPOT pair, so it is filed under `crypto_spot`, and
+      // the requesting spelling is written only when it names a different instrument key. A spelling that normalises to
+      // the venue's own symbol (the case-variance path) is the same instrument and is written once. The write-key ledger
+      // keeps the spellings, so `requested` / `written` / `missing` read exactly as before.
+      const filed = new Set<string>();
+      for (const spelling of keys) {
+        const key = assetSymbolKey('crypto_spot', spelling);
+        if (filed.has(key)) continue;
+        filed.add(key);
         // `3n.l` increment 2 (P8, P9 ii): one row builder for the REST ticker sites, built PER KEY WRITTEN.
         const row = this.restTickerRow(key, internal, ticker, writer, now, sides);
         this.storeRow(key, row, sides ? 'stated' : 'none', internal);
@@ -582,8 +593,20 @@ class UnifiedPriceCache {
     for (const s of next) bucket.symbols.add(s);
   }
 
-  getCachedPrice(symbol: string): CachedPrice | null {
-    return this.cache.get(symbol) || null;
+  /**
+   * B-SYMBOL-CLASS-IDENTITY P6b: a row is an INSTRUMENT's, so the caller names the class it holds (its own persisted
+   * class, never one resolved from the ticker). `DASH/USD` under `crypto_spot` and under `xstock_spot` are two rows.
+   */
+  getCachedPrice(symbol: string, assetClass: AssetClass): CachedPrice | null {
+    return this.cache.get(assetSymbolKey(assetClass, symbol)) || null;
+  }
+
+  /** P6b: the crypto rows under their bare symbol, for the Kraken price-source diagnostics (crypto pair list only). */
+  private *cryptoEntries(): Iterable<readonly [string, CachedPrice]> {
+    for (const [key, row] of this.cache) {
+      const parsed = parseAssetSymbolKey(key);
+      if (parsed.assetClass === 'crypto_spot') yield [parsed.symbol, row];
+    }
   }
 
   /**
@@ -600,25 +623,17 @@ class UnifiedPriceCache {
    */
   countSymbolsWithMessageSince(sinceMs: number): number {
     const seen = new Set<string>();
-    for (const [key, p] of this.cache) if (p.lastUpdatedAt >= sinceMs) seen.add(this.instrumentOf(key));
+    for (const [key, p] of this.cache) if (p.lastUpdatedAt >= sinceMs) seen.add(key);
     return seen.size;
   }
 
-  /**
-   * `3n.l` increment 2, P9 (iii): the two liveness counters count INSTRUMENTS, not cache keys. A REST response that
-   * matches a requested symbol spelled differently from its normalised key is written under BOTH keys, and counting keys
-   * counted that instrument twice. Two keys are one instrument exactly when their resolver normalisation agrees (the rule
-   * `symbolsMatch` applied until I2 moved filing onto the venue list). ⛔ NOT the row's `.symbol`: that merges a dual-key pair only while both keys hold rows
-   * from the same REST write, and any single-key writer re-sets it to its own key. Memoised: keys are few and stable, and
-   * the counters run on every recorded attempt.
-   * ⚠️ A PHANTOM key (a primary the static map lacks, row `3n.l-a`) still counts as its own instrument: it matches nothing.
+  /*
+   * `3n.l` increment 2, P9 (iii): the two liveness counters count INSTRUMENTS, not spellings. B-SYMBOL-CLASS-IDENTITY P6b:
+   * the cache key IS the instrument key now (class + normalised symbol, `asset-symbol-key.ts`), so two spellings of one
+   * instrument share a key and the keys are counted directly. The memoised `instrumentOf` normaliser that did this per
+   * key is deleted. ⚠️ Population change, declared: an xStock and a crypto pair with one ticker are TWO instruments and
+   * now count twice; before they shared a key and counted once.
    */
-  private instrumentOf(key: string): string {
-    let c = this.instrumentMemo.get(key);
-    if (c === undefined) { c = normalizeKrakenPair(key); this.instrumentMemo.set(key, c); }
-    return c;
-  }
-  private instrumentMemo = new Map<string, string>();
 
   /**
    * ⭐⭐ THE ONE THAT CAN ACTUALLY SEE A DEAD SOCKET — counts symbols the venue PUSHED to us.
@@ -629,7 +644,7 @@ class UnifiedPriceCache {
   countSymbolsWithWsMessageSince(sinceMs: number): number {
     const seen = new Set<string>();
     for (const [key, p] of this.cache) {
-      if (p.lastWsMessageAtMs !== null && p.lastWsMessageAtMs >= sinceMs) seen.add(this.instrumentOf(key));
+      if (p.lastWsMessageAtMs !== null && p.lastWsMessageAtMs >= sinceMs) seen.add(key);
     }
     return seen.size;
   }
@@ -641,25 +656,26 @@ class UnifiedPriceCache {
   /**
    * A4.R10R-1: Check if a symbol exists in the cache
    */
-  has(symbol: string): boolean {
-    return this.cache.has(symbol);
+  has(symbol: string, assetClass: AssetClass): boolean {
+    return this.cache.has(assetSymbolKey(assetClass, symbol));
   }
 
   /**
    * A4.R10R-1: Batch retrieval for FX5 integration
    * Returns cached prices for a list of symbols, fetching missing ones if needed
    *
-   * ⛔ B-PRICE-FEED-TRUTH I2 P2b (`#1173`, Langston Step-2 r2): `restEligible` is REQUIRED and names which of `symbols`
-   * may be fetched from Kraken's spot REST — the caller's own persisted asset class decides, never the symbol (16 USD
-   * tickers are both an xStock and a crypto pair, `XSTOCK_SPOT_KRAKEN_COLLISIONS`). Every symbol is still READ from the
-   * cache, so a fresh row another feed wrote is returned exactly as before; a stale INELIGIBLE symbol is neither
-   * fetched nor added to the bucket, and is counted `ineligible=` on the ledger. Required, so a mixed caller cannot
-   * forget it.
+   * B-PRICE-FEED-TRUTH I2 P2b (`#1173`): only the caller's own persisted asset class decides what may be fetched from
+   * Kraken's spot REST, never the symbol (16 USD tickers are both an xStock and a crypto pair,
+   * `XSTOCK_SPOT_KRAKEN_COLLISIONS`). A stale INELIGIBLE item is neither fetched nor added to the bucket, and is counted
+   * `ineligible=` on the ledger.
+   * ⛔ B-SYMBOL-CLASS-IDENTITY P6b: each item now CARRIES its class, and that class is the one source of truth for both the
+   * read and the eligibility: an item is REST-eligible exactly when it is `crypto_spot` (Kraken's spot REST answers spot
+   * pairs only). The separate `restEligible` set is deleted, so the read key and the fetch decision cannot disagree. The
+   * result is keyed by the instrument key (`assetSymbolKey`); read it back with the same function.
    */
   async getBatch(
     bucketType: CacheBucketType,
-    symbols: string[],
-    opts: { restEligible: ReadonlySet<string> },
+    items: ReadonlyArray<{ symbol: string; assetClass: AssetClass }>,
   ): Promise<Map<string, CachedPrice>> {
     const result = new Map<string, CachedPrice>();
     const bucket = this.buckets.find(b => b.type === bucketType);
@@ -668,13 +684,14 @@ class UnifiedPriceCache {
     const missingSymbols: string[] = [];
     let ineligible = 0;
 
-    for (const symbol of symbols) {
-      const cached = this.cache.get(symbol);
+    for (const { symbol, assetClass } of items) {
+      const key = assetSymbolKey(assetClass, symbol);
+      const cached = this.cache.get(key);
       const isFresh = cached && (now - cached.lastUpdatedAt) < refreshInterval;
       
       if (isFresh) {
-        result.set(symbol, cached);
-      } else if (opts.restEligible.has(symbol)) {
+        result.set(key, cached);
+      } else if (assetClass === 'crypto_spot') {
         missingSymbols.push(symbol);
         if (bucket && !bucket.symbols.has(symbol)) {
           bucket.symbols.add(symbol);
@@ -761,7 +778,8 @@ class UnifiedPriceCache {
     const counts: Record<SidesWriter | 'none', number> = {
       ws_ticker: 0, ws_book: 0, rest_poller: 0, rest_batch: 0, rest_adapter: 0, rest_engine: 0, none: 0,
     };
-    for (const sym of symbols) counts[this.cache.get(sym)?.sidesWriter ?? 'none']++;
+    // P6b: bucket members are crypto by construction (see `refreshBucket`), so each is read under `crypto_spot`.
+    for (const sym of symbols) counts[this.cache.get(assetSymbolKey('crypto_spot', sym))?.sidesWriter ?? 'none']++;
     return Object.entries(counts).map(([k, v]) => `${k}:${v}`).join(',');
   }
 
@@ -842,6 +860,8 @@ class UnifiedPriceCache {
    */
   updateFromWebSocket(
     symbol: string,
+    /** B-SYMBOL-CLASS-IDENTITY P6b: the class of the instrument this frame is for, from the caller. REQUIRED. */
+    assetClass: AssetClass,
     price: number,
     bid: number | null = null,
     ask: number | null = null,
@@ -864,7 +884,8 @@ class UnifiedPriceCache {
     sideSizes: SideSizes | null,
   ): void {
     const now = Date.now();
-    const existing = this.cache.get(symbol);
+    const key = assetSymbolKey(assetClass, symbol);
+    const existing = this.cache.get(key);
     // ⭐ A STATED PAIR wins; otherwise the row keeps what was there; and ONLY when nothing exists does the legacy
     // mark-substitution apply — so the fabricated two-sided book is confined to the cold-start case it came from.
     // Step-4 C1/C2: "stated" = a pair `pairwiseStatedSides` accepts, WITH a named writer.
@@ -872,7 +893,7 @@ class UnifiedPriceCache {
     const _stated = _pair !== null && sidesWriter != null ? _pair : null;
     const _bid = _stated ? _stated.bid : (existing?.bid ?? price);
     const _ask = _stated ? _stated.ask : (existing?.ask ?? price);
-    this.storeRow(symbol, {
+    this.storeRow(key, {
       symbol,
       price,
       ask: _ask,
@@ -925,6 +946,8 @@ class UnifiedPriceCache {
    */
   updateFromRest(
     symbol: string,
+    /** B-SYMBOL-CLASS-IDENTITY P6b: the class of the instrument this read is for, from the caller. REQUIRED. */
+    assetClass: AssetClass,
     price: number,
     markKind: CacheMarkKind | null,
     lastTradePrice: number | null,
@@ -932,11 +955,12 @@ class UnifiedPriceCache {
     restResponseKey?: string,
   ): void {
     const now = Date.now();
-    const existing = this.cache.get(symbol);
+    const key = assetSymbolKey(assetClass, symbol);
+    const existing = this.cache.get(key);
     const stated = sides ?? null;
     const assignment: SideAssignment = !stated ? 'none' :
       pairwiseStatedSides(stated.bid, stated.ask) ? 'stated' : 'malformed';
-    this.storeRow(symbol, {
+    this.storeRow(key, {
       symbol,
       price,
       ask: stated ? stated.ask : (existing?.ask ?? price),
@@ -966,10 +990,15 @@ class UnifiedPriceCache {
     restResponseKey?: string,
   ): void {
     const incumbent = assignment === 'stated' && row.lastSource === 'kraken_rest' ? this.cache.get(key) : undefined;
-    if (assignment !== 'none') krakenPriceSourceDiagnostics.startIfReady();
+    // P6b: `key` is an instrument key. The Kraken price-source diagnostics see crypto writes only, under the bare symbol;
+    // an xStock write is outside their population (they resolve against the venue's crypto pair list, where a shared
+    // ticker such as `DASH/USD` would be attributed to the coin). Declared population change.
+    const parsed = parseAssetSymbolKey(key);
+    const diagnosed = parsed.assetClass === 'crypto_spot';
+    if (assignment !== 'none' && diagnosed) krakenPriceSourceDiagnostics.startIfReady();
     this.cache.set(key, row);
     if (assignment === 'none') return;
-    krakenPriceSourceDiagnostics.recordAssignment(key, row, assignment === 'stated', canonicalHint, restResponseKey);
+    if (diagnosed) krakenPriceSourceDiagnostics.recordAssignment(parsed.symbol, row, assignment === 'stated', canonicalHint, restResponseKey);
     if (assignment === 'malformed') return;
 
     // #1146 compares two local receipt stamps on the actual key. A carried pair has no new receipt.
@@ -995,8 +1024,9 @@ class UnifiedPriceCache {
     );
   }
 
-  get(symbol: string): CachedPrice | null {
-    return this.cache.get(symbol) ?? null;
+  /** P6b: as `getCachedPrice` — the caller names the instrument's class. */
+  get(symbol: string, assetClass: AssetClass): CachedPrice | null {
+    return this.cache.get(assetSymbolKey(assetClass, symbol)) ?? null;
   }
 
   snapshot(): CachedPrice[] {

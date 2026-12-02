@@ -964,7 +964,7 @@ export class LivePricingAdapter {
       // logging them. PAIRWISE: if either side is not finite and positive, NEITHER is stated and the cache keeps its
       // own sides and stamps (`parseFloat(x || '0')` above turns a missing side into `0`, never `null`).
       const _restSides = pairwiseStatedSides(bid, ask);
-      priceCache.updateFromRest(normalized, midpoint, _restKind, _lastTradeOrNull,
+      priceCache.updateFromRest(normalized, assetClass, midpoint, _restKind, _lastTradeOrNull,
         _restSides ? { bid: _restSides.bid, ask: _restSides.ask, capturedAtMs: Date.now(), writer: 'rest_adapter',
           // KD-19 P3: REST `lot volume`, CEILED to a whole base unit by Kraken — labelled, never read as exact.
           sizes: sideSizesOf(tickerData?.b?.[2], tickerData?.a?.[2], 'rest_rounded_up') } : null, resultKey);
@@ -1259,12 +1259,12 @@ export class LivePricingAdapter {
     const _writer = sidesWriterOfProducer(producer);
     if (source === 'kraken_rest') {
       const _paired = pairwiseStatedSides(bid, ask);
-      priceCache.updateFromRest(normalized, price, markKindOfProducer(producer), lastTradePrice ?? null,
+      priceCache.updateFromRest(normalized, assetClass, price, markKindOfProducer(producer), lastTradePrice ?? null,
         _paired && _writer !== null && sidesCapturedAtMs !== null
           ? { bid: _paired.bid, ask: _paired.ask, capturedAtMs: sidesCapturedAtMs, writer: _writer, sizes: sideSizes ?? null }
           : null);
     } else {
-      priceCache.updateFromWebSocket(normalized, price, bid, ask, sidesCapturedAtMs, venueObservedAtMs, markKindOfProducer(producer), lastTradePrice ?? null, _writer, sideSizes ?? null);
+      priceCache.updateFromWebSocket(normalized, assetClass, price, bid, ask, sidesCapturedAtMs, venueObservedAtMs, markKindOfProducer(producer), lastTradePrice ?? null, _writer, sideSizes ?? null);
     }
     
     // B-DISK-FILE-TIERING OBJ-10 (#1240): three per-tick diagnostic lines were removed here ([I7-WS-D][CACHE_WRITE],

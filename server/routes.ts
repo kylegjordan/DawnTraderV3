@@ -4356,7 +4356,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
                 'XXRP': 'XRP/USD', 'XRP': 'XRP/USD',
               };
               const symbol = assetMap[asset] || `${asset.replace(/^X/, '')}/USD`;
-              const livePrice = priceCache.getCachedPrice(symbol);
+              const livePrice = priceCache.getCachedPrice(symbol, 'crypto_spot');
               if (livePrice && livePrice.price > 0) {
                 cryptoUSD += amountNum * livePrice.price;
               }

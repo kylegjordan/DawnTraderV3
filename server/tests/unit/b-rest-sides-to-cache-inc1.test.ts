@@ -5,8 +5,13 @@
 // POSITIVE CONTROL: against the code before this increment, the map gives GBP/USD the altname `GBPUSD`, so
 // `normalizeToInternalSymbol('ZGBPZUSD')` is the phantom `ZGBPZ/USD`, `refreshBucket` writes GBP/USD's sides under that
 // phantom, there is no `sidesWriter`, no ledger line and no `rest-write-keys` module — every test below fails.
+//
+// B-SYMBOL-CLASS-IDENTITY P6b: the cache is keyed by (asset class, symbol); every write and read here names `crypto_spot`,
+// and `getBatch` takes items that carry their class. A phantom spelling (`ZGBPZ/USD`) is still its own key, so the
+// phantom checks keep discriminating.
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { priceCache } from '../../services/price-cache.js';
+import { assetSymbolKey } from '../../markets/asset-symbol-key.js';
 import { KRAKEN_SYMBOL_MAP } from '../../markets/kraken-symbol-map.js';
 import { normalizeToInternalSymbol, toKrakenRest } from '../../markets/kraken-symbol-resolver.js';
 import { buildWriteKeyLedger, WriteKeyAccumulator, formatKeyList } from '../../services/market-data/rest-write-keys.js';
@@ -57,7 +62,7 @@ beforeAll(() => {
 });
 
 afterEach(() => {
-  for (const k of ['GBP/USD', 'ZGBPZ/USD', 'BTC/CAD', FAKE]) pc.cache.delete(k);
+  for (const k of ['GBP/USD', 'ZGBPZ/USD', 'BTC/CAD', FAKE]) pc.cache.delete(assetSymbolKey('crypto_spot', k));
   for (const b of pc.buckets) b.symbols.clear();
   pc.writeKeyAcc.getBatch.flushLine(); // I2: the getPrice site is deleted
   pc.venue = realVenue;
@@ -142,15 +147,15 @@ describe('P3 + OBJ-8 through the cache — the refreshBucket pass (the path that
     const before = Date.now();
     await pc.refreshBucket(bucket, before);
 
-    const row = pc.getCachedPrice('GBP/USD');
+    const row = pc.getCachedPrice('GBP/USD', 'crypto_spot');
     expect(row).not.toBeNull();
     expect(row.bid).toBe(1.32447);
     expect(row.ask).toBe(1.32459);
     expect(row.sidesWriter).toBe('rest_poller');
     expect(row.sidesCapturedAtMs).toBeGreaterThanOrEqual(before);
-    expect(pc.getCachedPrice('ZGBPZ/USD')).toBeNull();
-    expect(pc.getCachedPrice('BTC/CAD')?.price).toBe(1.5);
-    expect(pc.getCachedPrice('XXBTZ/CAD')).toBeNull();
+    expect(pc.getCachedPrice('ZGBPZ/USD', 'crypto_spot')).toBeNull();
+    expect(pc.getCachedPrice('BTC/CAD', 'crypto_spot')?.price).toBe(1.5);
+    expect(pc.getCachedPrice('XXBTZ/CAD', 'crypto_spot')).toBeNull();
 
     const line = logs.find(l => l.startsWith('[3n.l][WRITE_KEYS] site=refreshBucket'))!;
     expect(line).toBeDefined();
@@ -167,13 +172,13 @@ describe('P3 + OBJ-8 through the cache — the refreshBucket pass (the path that
 describe('OBJ-10 — each row names the writer of its sides', () => {
   it('8. the WS writer takes its channel name from the caller, only when it states a side; a REST write with no sides carries the name forward', () => {
     // increment 2, P11: the WS writer is named by CHANNEL, from the caller (was the single literal `ws`).
-    pc.updateFromWebSocket(FAKE, 10, 9.9, 10.1, Date.now(), null, 'mid', null, 'ws_ticker');
-    expect(pc.getCachedPrice(FAKE).sidesWriter).toBe('ws_ticker');
-    pc.updateFromRest(FAKE, 10.05, 'mid', null, null);
-    expect(pc.getCachedPrice(FAKE).sidesWriter).toBe('ws_ticker');
-    pc.cache.delete(FAKE);
-    pc.updateFromWebSocket(FAKE, 10, null, null, null, null, 'mid', null, 'ws_ticker'); // a tick with no sides, on a cold row
-    expect(pc.getCachedPrice(FAKE).sidesWriter).toBeNull();
+    pc.updateFromWebSocket(FAKE, 'crypto_spot', 10, 9.9, 10.1, Date.now(), null, 'mid', null, 'ws_ticker');
+    expect(pc.getCachedPrice(FAKE, 'crypto_spot').sidesWriter).toBe('ws_ticker');
+    pc.updateFromRest(FAKE, 'crypto_spot', 10.05, 'mid', null, null);
+    expect(pc.getCachedPrice(FAKE, 'crypto_spot').sidesWriter).toBe('ws_ticker');
+    pc.cache.delete(assetSymbolKey('crypto_spot', FAKE));
+    pc.updateFromWebSocket(FAKE, 'crypto_spot', 10, null, null, null, null, 'mid', null, 'ws_ticker'); // a tick with no sides, on a cold row
+    expect(pc.getCachedPrice(FAKE, 'crypto_spot').sidesWriter).toBeNull();
   });
 
   // I2 P2c: `getPrice` (and its `rest_fetch` writer tag) is deleted; `getBatch` is the one on-demand site.
@@ -183,8 +188,8 @@ describe('OBJ-10 — each row names the writer of its sides', () => {
     pc.venue = fakeVenue([{ internal: FAKE, rest: 'ZZ3NLUSD', key: 'ZZ3NLUSD' }]);
     pc.krakenService.getTicker = vi.fn().mockResolvedValue({ ZZ3NLUSD: tick('9.9', '10.1', '10') });
 
-    await pc.getBatch('vtsSimulation', [FAKE], { restEligible: new Set([FAKE]) });
-    expect(pc.getCachedPrice(FAKE).sidesWriter).toBe('rest_batch');
+    await pc.getBatch('vtsSimulation', [{ symbol: FAKE, assetClass: 'crypto_spot' }]);
+    expect(pc.getCachedPrice(FAKE, 'crypto_spot').sidesWriter).toBe('rest_batch');
 
     pc.logHealthLine();
     expect(logs.some(l => l.includes('site=getBatch calls=1 requested=1 written=1'))).toBe(true);
@@ -199,7 +204,7 @@ describe('OBJ-10 — each row names the writer of its sides', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     pc.venue = fakeVenue([{ internal: FAKE, rest: 'ZZ3NLUSD', key: 'ZZ3NLUSD' }]);
     pc.krakenService.getTicker = vi.fn().mockRejectedValue(new Error('venue down'));
-    await pc.getBatch('vtsSimulation', [FAKE], { restEligible: new Set([FAKE]) });
+    await pc.getBatch('vtsSimulation', [{ symbol: FAKE, assetClass: 'crypto_spot' }]);
     pc.logHealthLine();
     expect(logs.some(l => l.includes('site=getBatch calls=1 requested=1 written=0') && l.includes(`missingDistinct=1[${FAKE}]`))).toBe(true);
   });
