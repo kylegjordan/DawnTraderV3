@@ -1,7 +1,7 @@
 {
  "header": {
   "batch": "B-VTS-RESTART-REPLAY-PROOF (KD-121)",
-  "ref": "26ebb3596",
+  "ref": "dffd30c0e",
   "restart": 719,
   "boot_ms": 1796211900067,
   "boot_iso": "2026-12-02T11:45:00.067Z",
@@ -31,6 +31,13 @@
    "open volZ/trendZ (never persisted)",
    "close regimeScore (absent from the ledger)"
   ],
+  "code_read_ref": "26ebb3596",
+  "build_delta": {
+   "ran": "dffd30c0e",
+   "code_read": "26ebb3596",
+   "server/services/telemetry-aggregator.ts": "68,408 B at dffd30c0e vs 68,818 B at 26ebb3596; the only hunk is the B-SYMBOL-CLASS-IDENTITY P10 friction source inside getRankedPairs (frictionScore/frictionLabel/frictionColor, outside the assertion surface); recordPairTelemetry is byte-identical",
+   "server/services/vts-runner.ts": "close-site recordPairTelemetry call at :4437 (dffd30c0e) / :4435 (26ebb3596)"
+  },
   "builder": "scripts/analysis/kd121_build_fixtures.py from scripts/analysis/kd121_replay_extract.py output",
   "caller_vts_on_every_event": true
  },
@@ -3877,7 +3884,11 @@
    "expect_at_snap3": {
     "crypto_spot": 7,
     "xstock_spot": 134
-   }
+   },
+   "expect_bad": [
+    "pairCount.crypto_spot",
+    "pairCount.xstock_spot"
+   ]
   },
   "M2": {
    "event": {
@@ -3901,14 +3912,35 @@
     },
     "iso": "2026-12-02T11:28:39.026Z"
    },
-   "note": "a crypto close from BEFORE boot (restart 719); the live map lost it"
+   "note": "a crypto close from BEFORE boot (restart 719); the live map lost it",
+   "expect_bad": [
+    "pairCount",
+    "pairCount.crypto_spot",
+    "set",
+    "totalSamples"
+   ]
   },
   "M3": {
    "population": "winning closes <= snap3: 83, of which crypto 0 (4 crypto closes, all losing)",
    "id": "vts_AMZN_USD_1796213524218",
    "symbol": "AMZN/USD",
    "successRate_true": 0.6666666666666666,
-   "successRate_if_open_formula": 0.0
+   "successRate_if_open_formula": 0.0,
+   "expect_bad": [
+    "successRate:AMZN/USD"
+   ]
+  },
+  "M4": {
+   "symbol": "TT/USD",
+   "id": "vts_TT_USD_1796223304308",
+   "field": "hybridScore",
+   "delta": 0.01,
+   "rank_at_snap3": 71,
+   "gap_to_rank_above": 0.0009,
+   "expect_bad": [
+    "order",
+    "score:TT/USD"
+   ]
   }
  }
 }

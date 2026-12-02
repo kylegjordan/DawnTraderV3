@@ -1,7 +1,8 @@
 {
  "stamp": {
   "batch": "B-VTS-RESTART-REPLAY-PROOF (KD-121)",
-  "ref": "26ebb3596",
+  "ref": "dffd30c0e",
+  "code_read_ref": "26ebb3596",
   "restart": 719,
   "captured_at": "2026-12-02T17:43:54.795Z",
   "route": "/api/pairs/ranked?limit=1000 (unfiltered, no pool=benchmark)",
@@ -1296,7 +1297,7 @@
   }
  },
  "expected": {
-  "source": "independent Python reimplementation of telemetry-aggregator.ts:253-255 (26ebb3596), 24 h prune :219",
+  "source": "Python reimplementation of telemetry-aggregator.ts:253-255, 24 h prune :219 (code read at 26ebb3596, ran dffd30c0e)",
   "totalSamples": 181,
   "pairCount": 141,
   "perSymbol": {
@@ -2006,5 +2007,13 @@
     "latestKind": "close"
    }
   }
+ },
+ "summary": {
+  "route": "/api/telemetry/summary",
+  "timestamp": "2026-12-02T17:43:54.663Z",
+  "version": "v1.0.1",
+  "totalSamples": 181,
+  "pairCount": 141,
+  "note": "the live process's own unwindowed counts: the anchor for totalSamples and pairCount"
  }
 }

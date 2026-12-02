@@ -1,7 +1,8 @@
 {
  "stamp": {
   "batch": "B-VTS-RESTART-REPLAY-PROOF (KD-121)",
-  "ref": "26ebb3596",
+  "ref": "dffd30c0e",
+  "code_read_ref": "26ebb3596",
   "restart": 719,
   "captured_at": "2026-12-02T17:12:57.677Z",
   "route": "/api/pairs/ranked?limit=1000 (unfiltered, no pool=benchmark)",
@@ -1242,7 +1243,7 @@
   }
  },
  "expected": {
-  "source": "independent Python reimplementation of telemetry-aggregator.ts:253-255 (26ebb3596), 24 h prune :219",
+  "source": "Python reimplementation of telemetry-aggregator.ts:253-255, 24 h prune :219 (code read at 26ebb3596, ran dffd30c0e)",
   "totalSamples": 170,
   "pairCount": 135,
   "perSymbol": {

@@ -2,7 +2,7 @@
 """KD-121 B-VTS-RESTART-REPLAY-PROOF — the B6 coverage read for one window (pre-audit A3, B3, B6).
 
 Runs ON STAGING as root (it calls `dt-sql`, the governed read path, and reads the VTS close ledger):
-    ssh root@188.245.193.8 "python3 - <start_ms> <end_ms>" < scripts/analysis/kd121_coverage.py
+    ssh root@188.245.193.8 "python3 - <start_ms> <end_ms> [match_ms]" < scripts/analysis/kd121_coverage.py
 
 Population: every VTS close in [start_ms, end_ms] (`vts_open_trades.closed_at`), excluding shadows
 (`context.shadow`) and twins (`mtTwin`, or `_twin` in the id). For each close it records:
@@ -25,9 +25,11 @@ import collections, csv, datetime as dt, io, json, subprocess, sys
 
 LEDGER = "/home/deploy/dawntrader/logs/virtual_trades/{}.json"
 SCORES = ("hybridScore", "regimeWeight", "predictiveConfidence")
-MATCH_MS = 5000
+MATCH_MS = 5000  # default; the optional 3rd argument overrides it (the 2,000 ms sensitivity read, Step-4 C-2)
 
 start_ms, end_ms = int(sys.argv[1]), int(sys.argv[2])
+if len(sys.argv) > 3:
+    MATCH_MS = int(sys.argv[3])
 
 SQL = f"""
 select c.id, c.symbol, c.asset_class, (e.trade_id is not null) as archived,

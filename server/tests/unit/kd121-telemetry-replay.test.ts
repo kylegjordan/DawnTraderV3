@@ -1,20 +1,31 @@
 /**
  * KD-121 B-VTS-RESTART-REPLAY-PROOF — the VTS telemetry map is a pure function of its durable writes.
  *
- * Claim under test: replaying, through the REAL `recordPairTelemetry` (telemetry-aggregator.ts at
- * 26ebb3596), every durable VTS telemetry write of one process window (restart 719) rebuilds what that
- * process served on `/api/pairs/ranked?limit=1000` at three captured moments — set, order, 4-dp score,
- * regime, source, and (for open-latest pairs) regimeScore — plus the per-class pair counts the same
- * process reported in `globalRegimeByClass`.
+ * Claim under test: replaying, through the REAL `recordPairTelemetry`, every durable VTS telemetry write
+ * of one process window (restart 719, which RAN dffd30c0e; the code was read at 26ebb3596 and the
+ * fixture header's build_delta records the difference, outside this surface) rebuilds what that process
+ * served on `/api/pairs/ranked?limit=1000` at three captured moments — set, order, 4-dp score, regime,
+ * source, and (for open-latest pairs) regimeScore — plus the per-class pair counts the same process
+ * reported in `globalRegimeByClass`, and the unwindowed counts it reported on `/api/telemetry/summary`.
+ *
+ * PAPER MODE ONLY. "A pure function of its durable writes since boot" holds because nothing restores
+ * the map at boot in paper mode (shouldPersist() is false unless MODE=live or FORCE_PERSIST). The
+ * live-mode case is not proved here; it is carried by #1024 follow-up 2.
  *
  * Fixtures (committed, stamped): server/tests/fixtures/kd121/
  *   events.json          — built from scripts/analysis/kd121_replay_extract.py (crypto opens + all filled
  *                          closes in [boot, snap3]); every event carries caller 'vts'.
- *   snapshots/snapN.json — the live route reads, plus `expected` values from an INDEPENDENT Python
- *                          reimplementation of the :219 prune and the :253-255 success formula.
+ *   snapshots/snapN.json — the live route reads, plus `expected` values from a Python reimplementation
+ *                          of the :219 prune and the :253-255 success formula (same author as the
+ *                          reading of those lines; Langston re-derived it independently at Step 4).
+ *                          snap3 also carries `summary`, the live /api/telemetry/summary read.
  *
- * Every assertion is mutation-proved (pre-audit B2): `compare()` must return NO mismatch on the base
- * replay and MUST return the designated field for each of M1-M3. A mutation that passes is a finding.
+ * Mutations (pre-audit B2): `compare()` returns NO mismatch on the base replay, and EXACTLY the
+ * pre-registered set for each of M1-M4 (`expect_bad` in the fixture). Families each mutation proves:
+ *   M1 pairCount.<class> · M2 set, totalSamples, pairCount, pairCount.crypto_spot ·
+ *   M3 successRate:<sym> · M4 order, score:<sym>.
+ * NOT proved by any mutation: regime:, source:, regimeScore:, lastUpdated-band:, sampleCount:.
+ * lastUpdated-replay: is vacuous by construction (the replay pins the clock to each durable time).
  * The T−25h control proves the 24 h window is honoured by the ranked/top readers and not by the size count.
  *
  * Proof only — no runtime code is changed by this batch.
@@ -28,7 +39,8 @@ import { seedFeeModelForTests } from '../helpers/fee-model-fixture';
 type Ev = { t: number; kind: 'open' | 'close'; id: string; symbol: string; data: Record<string, unknown> };
 type SnapPair = { rank: number; symbol: string; score: number; regime: string; regimeScore?: number; source: string; lastUpdated: string };
 type Snap = {
-  stamp: { captured_at: string; ref: string; restart: number };
+  stamp: { captured_at: string; ref: string; code_read_ref: string; restart: number };
+  summary?: { timestamp: string; totalSamples: number; pairCount: number };
   pairs: SnapPair[];
   globalRegimeByClass: Record<string, { pairCount: number }>;
   expected: {
@@ -83,7 +95,9 @@ function compare(svc: TelemetryAggregatorService, snap: Snap, events: Ev[]): str
     const ev = latestEv.get(p.symbol);
     // A close carries no regimeScore (absent from the ledger) — asserted for open-latest pairs only.
     if (ev?.kind === 'open' && r.regimeScore !== p.regimeScore) bad.push(`regimeScore:${p.symbol}`);
-    // The replay stamps the durable time exactly; the live stamp trails it by the write path's latency.
+    // Vacuous by construction (the replay pins the clock to the durable time); kept as a harness self-check.
+    // The live stamp trails the durable time by the write path's latency — the band below is a
+    // gross-mis-mapping check only (open lag 94-102 ms n=4; close lag 247-1,435 ms n=137 at snap3).
     if (ev && ms(r.lastUpdated) !== ev.t) bad.push(`lastUpdated-replay:${p.symbol}`);
     const lag = ev ? ms(p.lastUpdated) - ev.t : NaN;
     const band = ev?.kind === 'open' ? 500 : 2000;
@@ -95,7 +109,8 @@ function compare(svc: TelemetryAggregatorService, snap: Snap, events: Ev[]): str
     if (got !== snap.globalRegimeByClass[cls]?.pairCount) bad.push(`pairCount.${cls}`);
   }
 
-  // Private-map reads for the fields no route exposes; reference = the independent Python replay.
+  // Private-map reads for the fields no route exposes; reference = the Python replay in the fixture
+  // (`expected`). The live process's own counts are anchored separately by the summary test.
   const map: Map<string, Array<{ sampleCount: number; successRate: number }>> = (svc as any).pairTelemetry;
   let total = 0;
   for (const entries of map.values()) total += entries.length;
@@ -119,11 +134,13 @@ describe('KD-121 — VTS telemetry map is rebuilt exactly by replaying its durab
   });
 
   it('fixtures are stamped and every event carries the M70 caller', () => {
-    expect(fixture.header.ref).toBe('26ebb3596');
+    expect(fixture.header.ref).toBe('dffd30c0e');
+    expect(fixture.header.code_read_ref).toBe('26ebb3596');
     expect(fixture.header.restart).toBe(719);
     expect(fixture.events.every(e => (e.data as any).caller === 'vts')).toBe(true);
     for (const [, s] of SNAPS) {
-      expect(s.stamp.ref).toBe('26ebb3596');
+      expect(s.stamp.ref).toBe('dffd30c0e');
+      expect(s.stamp.code_read_ref).toBe('26ebb3596');
       expect(s.stamp.restart).toBe(719);
     }
   });
@@ -131,10 +148,8 @@ describe('KD-121 — VTS telemetry map is rebuilt exactly by replaying its durab
   for (const [name, snap] of SNAPS) {
     it(`${name}: the replay matches the live route exactly on every asserted field`, () => {
       const T = ms(snap.stamp.captured_at);
-      const { svc, written } = replay(fixture.events, T);
+      const { svc } = replay(fixture.events, T);
       expect(compare(svc, snap, fixture.events)).toEqual([]);
-      expect(svc.getRecordCount()).toBe(written);
-      expect(written).toBe(snap.expected.totalSamples);
     });
 
     it(`${name}: getTopPairs is the ranked set minus the 0.5 and near-zero bands`, () => {
@@ -159,9 +174,7 @@ describe('KD-121 — VTS telemetry map is rebuilt exactly by replaying its durab
         e.symbol === M.M1.symbol ? { ...e, data: { ...e.data, assetClass: M.M1.to } } : e,
       );
       const { svc } = replay(ev, T3);
-      const bad = compare(svc, snap3, fixture.events);
-      expect(bad).toContain('pairCount.crypto_spot');
-      expect(bad).toContain('pairCount.xstock_spot');
+      expect(compare(svc, snap3, fixture.events).sort()).toEqual([...M.M1.expect_bad].sort());
       for (const cls of CLASSES) {
         expect(svc.getDominantRegimeForClass(cls)?.pairCount).toBe(M.M1.expect_at_snap3[cls]);
       }
@@ -170,20 +183,42 @@ describe('KD-121 — VTS telemetry map is rebuilt exactly by replaying its durab
     it('M2 window boundary: a pre-boot close the live map lost adds a pair and a sample', () => {
       const ev = [M.M2.event as Ev, ...fixture.events];
       const { svc } = replay(ev, T3);
-      const bad = compare(svc, snap3, fixture.events);
-      expect(bad).toContain('set');
-      expect(bad).toContain('totalSamples');
+      expect(compare(svc, snap3, fixture.events).sort()).toEqual([...M.M2.expect_bad].sort());
       expect(svc.getRankedPairs(1000).map(p => p.symbol)).toContain(M.M2.event.symbol);
     });
 
     it('M3 open/close success formula: a winning close written with the open formula changes successRate', () => {
       const ev = fixture.events.map(e => (e.id === M.M3.id ? { ...e, data: { ...e.data, success: false } } : e));
       const { svc } = replay(ev, T3);
-      const bad = compare(svc, snap3, fixture.events);
-      expect(bad).toContain(`successRate:${M.M3.symbol}`);
+      expect(compare(svc, snap3, fixture.events).sort()).toEqual([...M.M3.expect_bad].sort());
       const latest = (svc as any).pairTelemetry.get(M.M3.symbol).at(-1);
       expect(latest.successRate).toBeCloseTo(M.M3.successRate_if_open_formula, 12);
     });
+
+    it("M4 ranking: one mid-ranked pair's hybridScore +0.01 (composite +0.003) moves its score and the order", () => {
+      expect(M.M4.gap_to_rank_above).toBeGreaterThan(0);
+      expect(M.M4.gap_to_rank_above).toBeLessThan(0.003);
+      let hits = 0;
+      const ev = fixture.events.map(e => {
+        if (e.id !== M.M4.id) return e;
+        hits++;
+        return { ...e, data: { ...e.data, hybridScore: (e.data.hybridScore as number) + M.M4.delta } };
+      });
+      expect(hits).toBe(1);
+      const { svc } = replay(ev, T3);
+      expect(compare(svc, snap3, fixture.events).sort()).toEqual([...M.M4.expect_bad].sort());
+    });
+  });
+
+  it("summary anchor: the replay at the summary read equals the live process's own unwindowed counts", () => {
+    const snap3 = SNAPS[2][1];
+    const s = snap3.summary!;
+    expect(s).toBeDefined();
+    const { svc } = replay(fixture.events, ms(s.timestamp));
+    let total = 0;
+    for (const entries of ((svc as any).pairTelemetry as Map<string, unknown[]>).values()) total += entries.length;
+    expect(total).toBe(s.totalSamples);
+    expect(svc.getPairCount()).toBe(s.pairCount);
   });
 
   it('T−25h control: an entry older than the 24 h window is held in the map but never ranked', () => {
