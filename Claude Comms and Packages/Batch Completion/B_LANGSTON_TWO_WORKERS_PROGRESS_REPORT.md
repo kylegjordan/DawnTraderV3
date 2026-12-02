@@ -191,6 +191,7 @@ The registered window is exactly `[2026-11-21T00:13:33Z, 2026-11-28T00:13:33Z)`.
 | 2026-12-01 | 64 | 3 timeouts (`1577334253643898911`, `1577396284208193717`, `1577457608816857149`) = 4.688 % | 18 | 370.694 s | **NO** | 0 | **NO** | 55 | no |
 
 - **q5:** no stop. The 3 timeouts on 12-01 are close to the line. The stop needs both legs, and neither holds. Count leg: 3 timeouts, which is not more than 3. Rate leg: 3 / 64 = 4.688 %, which is not more than 5 %. 18 overlapped invokes is under the 20 the duration leg needs.
+- **Reader trap** (Langston `1577509084285116658`): q5's count leg is *more than* 3; q6's is 3 *or more* (`PRE_REGISTRATION:27-28`). Adjacent legs, different comparators.
 - **q6:** no stop. 0 `post_failed`, 0 replies under 40 characters (the shortest was 1,529), 0 self-advance invokes.
 - Zero `dropped_not_ready` rows. Workers split 34 / 30. The one-worker flag is still unset: `/etc/langston/bridge-one-worker` is absent, read at the same time.
 - 2026-12-02 had 19 arrivals by ~02:03Z.
@@ -217,6 +218,7 @@ If the batch closes with q1 unrun, the close answers the wait question (W), not 
 - **q6:** "STOP (absolute): 3 or more in a UTC day".
 - **q1:** "FAIL if after exceeds before by 3 or more". Coltrane gets the dispatch text and the ref, never the verdict.
 - **Overall:** "PASS = W met AND no q5/q6 stop tripped AND q1 not failed." A q5/q6 stop sets the one-worker flag at once; a q1 fail sets it at the day-7 read. Either goes to Kyle through PM with the numbers. q2-q4 are reported, not graded; q4 is read at day +21.
+- **How a q5 non-fire reads** (Langston `1577509084285116658`; no criterion or threshold changes). The q5 stop is conjunctive, so its rate leg gets harder to trip as a day gets busier. On 12-01's 64 invokes, 4 timeouts would trip it (6.25 %). On a qualifying day, 80 arrivals is about 93 invokes at 12-01's ratio (64 invokes / 55 arrivals); there 4 timeouts is 4.30 % and does not trip it, and it takes 5 (5.38 %). The qualifying days are the ones W is graded on and where overlap is highest. So a q5 non-fire on a qualifying day is weaker evidence than one on a quiet day, and the close will say "no q5/q6 stop fired", never "invoke health was clean".
 
 ## 8. What is unproven
 
