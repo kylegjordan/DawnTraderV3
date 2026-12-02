@@ -4488,7 +4488,7 @@ Deploys `b8ab812de` (chunk A) + `2c986c231` (chunk B); CI green; Step-8 CONFIRME
 
 **Limits:** recovery does not make external side effects exactly-once after a crash, does not reconstruct historical Q-D inputs and does not weaken database-admission failure. Those cases deliberately refuse or require a manual decision. Step 11 remains to file the completion report and close `#691`.
 
-## FIX-2026-11-13-A — `B-DEPLOY-WINDOW-GUARD` (`#1249`, Infra Claude): a staging deploy could land inside another batch's observation window and tell nobody
+## FIX-2026-11-13-B — `B-DEPLOY-WINDOW-GUARD` (`#1249`, Infra Claude): a staging deploy could land inside another batch's observation window and tell nobody
 
 **Risk:** a deploy restarts the app; on 2026-11-05 one landed nine minutes into `#1235`'s pre-registered US-session window, and nothing told its owner, so the window's data silently mixed two builds. **Fix:** a register of open windows that `dt-deploy` reads at the branch head before every deploy (refuse unless named; notice + alert before the reset; a Helsinki watcher wakes owners and reports the outcome). **Status:** installed 2026-11-13; CLOSED 2026-12-02, O-3 in the wild carried by the `deploy-window-refusal` alert (`Batch Completion/B_DEPLOY_WINDOW_GUARD_COMPLETION_REPORT.md`).
 
