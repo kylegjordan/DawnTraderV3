@@ -540,12 +540,14 @@ At `ca99d78f2` the telemetry vote sat inside the same `try` as the MCE vote, so 
 |---|---|
 | `routes.ts:4853` | inside `try {…} catch {}` |
 | `routes.ts:8891`, `:8892` | inside the `/market-indicators` handler's `try` |
-| `utils/market-events.ts:347` (`initializeMarketState`) | try/catch |
-| `utils/market-events.ts:383` (`checkMarketTransitionsInternal`) | try/catch |
+| `utils/market-events.ts:347` (`initializeMarketState`) | contained but partial: one `try` (`:340`) wraps the whole class loop, so a throw on `crypto_spot` skips `xstock_spot`'s initialisation for that call; the catch logs `[11.4H.5][Init] Error initializing market state:` |
+| `utils/market-events.ts:383` (`checkMarketTransitionsInternal`) | contained but partial: one `try` (`:378`) wraps the whole class loop, so a throw on `crypto_spot` skips `xstock_spot`'s transition check for that pass; the catch logs `[11.4H.5][Scheduler] Error checking transitions:` |
 | `amr-weather-report.ts:350` (`computeClassReport`) | its caller `runAmrWeatherCycle` (`:578`) catches and warns `[B-5][AMR] cycle failed for <class> (other classes continue)` |
 | `amr-context-bonus-shadow.ts:171` | no production importer; already `RUNNING_ISSUES` #593 limb A |
 
-No caller is fail-open to an uncaught throw.
+No caller is fail-open to an uncaught throw. The two `market-events` rows are per-pass, not per-class, containment; that is pre-existing for any throw and not introduced here (Langston, G3b r2 confirm `1577695065155960988`, note 3).
+
+**The gate ref, stated exactly (Langston note 1):** `0caa0890d..9d0459d7e` is three commits: `6c5f985eb` (B-DEPLOY-WINDOW-GUARD Step 9, `comms-infra/staging/dt-install-drift` and its test), `a5e917c61` (PM rows), then `9d0459d7e` (this follow-through). No `server/`, `client/`, `shared/` or `drizzle/` file changes in the range. The G3b PROCEED rests on `0caa0890d`'s CI (run 46898923729, 4/4) plus app-code identity; `9d0459d7e`'s own run is 46903353191.
 
 ### Ruled on reported fact (Langston, scoped)
 The 32-test pass, the five mutation runs, `314 = 314`, and CI. Everything else he re-derived. Round 2 adds the 33-test pass and M6, also on my report; the per-job CI result goes to him when it lands.
