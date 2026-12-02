@@ -3600,13 +3600,16 @@ export class DatabaseStorage implements IStorage {
         if (!removed) return { committed: false, trade: current };
       } else {
         // The stopped engine's lifecycle queue keeps entry publication closed through commit.
-        // A same-symbol legacy or replacement position is ambiguity, even if it has no tradeId.
+        // A position carrying this trade's id is ambiguity whatever its class. A same-symbol legacy or replacement
+        // position is ambiguity only on this close's own open-position key, (symbol, xstock_spot, paper), even if it has
+        // no tradeId. B-SYMBOL-CLASS-IDENTITY (row 19, #1024; Langston G1 B-2): under unique_symbol_class_mode a coin and
+        // an xStock may share a ticker, so a held DASH coin is not a DASH xStock left open and must not block this close.
         if (!paperEntryPublication.isQuiescent() || !hasPaperXstockEntryFill(current)) {
           return { committed: false, trade: current };
         }
         const [remaining] = await tx.select({ id: activeOpenPositions.id }).from(activeOpenPositions).where(and(
           eq(activeOpenPositions.mode, 'paper'),
-          sql`(${activeOpenPositions.metadata} ->> 'tradeId' = ${trade.id} OR ${activeOpenPositions.symbol} = ${trade.symbol})`,
+          sql`(${activeOpenPositions.metadata} ->> 'tradeId' = ${trade.id} OR (${activeOpenPositions.symbol} = ${trade.symbol} AND ${activeOpenPositions.assetClass} = 'xstock_spot'))`,
         )).limit(1);
         if (remaining) return { committed: false, trade: current };
       }
