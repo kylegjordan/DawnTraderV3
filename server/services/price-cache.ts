@@ -25,7 +25,7 @@
 
 import { KrakenService } from '../exchanges/kraken/kraken.js';
 import { type AssetClass } from '../../shared/asset-classes.js';
-import { assetSymbolKey, parseAssetSymbolKey } from '../markets/asset-symbol-key.js';
+import { assetSymbolKey, parseAssetSymbolKey, AssetSymbolKeyRefusal } from '../markets/asset-symbol-key.js';
 import { buildWriteKeyLedger, formatWriteKeyLedger, WriteKeyAccumulator, type RestWriteKeys, type WriteKeyLedger } from './market-data/rest-write-keys.js';
 import { krakenAssetPairsService } from '../markets/kraken-asset-pairs-service.js';
 import { pairwiseStatedSides } from './market-data/stated-sides.js';
@@ -685,7 +685,17 @@ class UnifiedPriceCache {
     let ineligible = 0;
 
     for (const { symbol, assetClass } of items) {
-      const key = assetSymbolKey(assetClass, symbol);
+      // ⛔ G3a r1 (Langston 1577648738460110991): a refused key is one INELIGIBLE item, logged with its reason — never a throw
+      // that rejects the whole batch for every other member.
+      let key: string;
+      try {
+        key = assetSymbolKey(assetClass, symbol);
+      } catch (err) {
+        if (!(err instanceof AssetSymbolKeyRefusal)) throw err;
+        console.warn(`[PriceCache][getBatch][KEY_REFUSED] bucket=${bucketType} symbol=${JSON.stringify(symbol)} class=${String(assetClass)} — ineligible: ${err.message}`);
+        ineligible++;
+        continue;
+      }
       const cached = this.cache.get(key);
       const isFresh = cached && (now - cached.lastUpdatedAt) < refreshInterval;
       

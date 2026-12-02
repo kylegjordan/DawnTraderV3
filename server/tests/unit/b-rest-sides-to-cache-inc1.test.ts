@@ -208,4 +208,28 @@ describe('OBJ-10 — each row names the writer of its sides', () => {
     pc.logHealthLine();
     expect(logs.some(l => l.includes('site=getBatch calls=1 requested=1 written=0') && l.includes(`missingDistinct=1[${FAKE}]`))).toBe(true);
   });
+
+  // B-SYMBOL-CLASS-IDENTITY G3a r1 (Langston 1577648738460110991): one item the key refuses is ONE ineligible item, logged
+  // with its reason — it must not reject the batch for the members beside it.
+  it('11. a refused key is one ineligible item, logged; the rest of the batch is still served', async () => {
+    const logs: string[] = [];
+    const warns: string[] = [];
+    vi.spyOn(console, 'log').mockImplementation((...a: any[]) => { logs.push(a.join(' ')); });
+    vi.spyOn(console, 'warn').mockImplementation((...a: any[]) => { warns.push(a.join(' ')); });
+    pc.venue = fakeVenue([{ internal: FAKE, rest: 'ZZ3NLUSD', key: 'ZZ3NLUSD' }]);
+    pc.krakenService.getTicker = vi.fn().mockResolvedValue({ ZZ3NLUSD: tick('9.9', '10.1', '10') });
+
+    const out = await pc.getBatch('vtsSimulation', [
+      { symbol: 'FOO|BAR', assetClass: 'crypto_spot' },
+      { symbol: FAKE, assetClass: 'crypto_spot' },
+      { symbol: '', assetClass: 'crypto_spot' },
+    ]);
+    expect(out.get(assetSymbolKey('crypto_spot', FAKE))?.price).toBe(10);
+    expect(out.size).toBe(1);
+    expect(warns.filter(w => w.includes('[PriceCache][getBatch][KEY_REFUSED]'))).toHaveLength(2);
+    expect(warns.some(w => w.includes('symbol="FOO|BAR"') && w.includes('contains the key separator'))).toBe(true);
+
+    pc.logHealthLine();
+    expect(logs.some(l => l.includes('site=getBatch calls=1 requested=1 written=1') && l.includes('ineligible=2'))).toBe(true);
+  });
 });

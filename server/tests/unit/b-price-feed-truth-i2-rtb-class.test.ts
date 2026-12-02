@@ -104,4 +104,21 @@ describe('I2 P2 / P6b — the RTB refresh reads each member under the class it f
     await svc.refreshModeSignals('paper', 0);
     expect(getBatch.mock.calls[0][1]).toEqual([{ symbol: 'BTC/USD', assetClass: 'crypto_spot' }]);
   });
+
+  // G3a r1 (Langston 1577648738460110991): a member whose symbol the key refuses is ONE member not read, logged with its
+  // reason — unguarded it threw out of the bucket and blinded every other member, every cycle.
+  // MUTATION: remove the try/catch around `assetSymbolKey` in `members` (→ the await rejects; 4 fails).
+  it('4. a member the key refuses is not read and is logged; the rest of the bucket is still read and refreshed', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    queued[1] = { symbol: 'FOO|BAR', strategy: 'vwap_pullback', assetClass: 'xstock_spot' };
+    svc.signalBuckets.get('xstock_spot').get(0).add('paper:FOO|BAR:vwap_pullback');
+    await expect(svc.refreshModeSignals('paper', 0)).resolves.toBeUndefined();
+    expect(getBatch.mock.calls[0][1]).toEqual([{ symbol: 'BTC/USD', assetClass: 'crypto_spot' }]);
+    expect(refreshAndRank).toHaveBeenCalledTimes(1);
+    const refused = warnSpy.mock.calls.map((c) => String(c[0])).filter((l) => l.includes('[RTBRefresh][KEY_REFUSED]'));
+    expect(refused).toHaveLength(1);
+    expect(refused[0]).toContain('symbol="FOO|BAR" class=xstock_spot');
+    expect(refused[0]).toContain('contains the key separator');
+    warnSpy.mockRestore();
+  });
 });

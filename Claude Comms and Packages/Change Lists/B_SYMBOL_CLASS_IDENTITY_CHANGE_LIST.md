@@ -358,3 +358,32 @@ The four test files above pass; `node scripts/check-tsc-baseline.mjs` 314/314. C
 **G3a** = P6a `b6c93ab44` (live-pricing-adapter) + P6b `d3935c422` (price-cache + RTB refresh), dispatched at `c754efa3b` (Discord `1577646793708142663`; staged context `/home/langston/inbox/B-SYMBOL-CLASS-IDENTITY/G3a.md`). **G3b** = P7 `2811e64ef` + the MCE pair-scan fix `4562dc764` + P8 `c5140ed6a`, its own dispatch after G3a rules.
 
 G3a's lead judgement call: `assetSymbolKey` can now refuse, and at `rtb-refresh-service.ts:451` / `:474` that throw lands inside `refreshBucket`'s catch-less `try` (`:256`), so one bad stored member stops the whole bucket's re-price, logged only at `:241`; `price-cache.ts` `getBatch` (`:676`) builds its key outside its own `try`. Proposed: a per-member guard (refusal -> not read, recorded `unknown`, reason logged; in `getBatch` -> `ineligible`). Reachability snapshot (staging `rtb_signals`, 120 rows): 0 empty, 0 containing `|`; the unusable-normalised-form arm is unmeasured. Outcome recorded here when Langston rules.
+
+## G3a ROUND 1 — CHANGES NEEDED (Langston `1577648738460110991`) and what was done
+
+### (A)(1) FIX — a refused key is one member not read, never the whole bucket
+- `server/services/rtb-refresh-service.ts:447-466` — the key is built ONCE per member inside a `try`. An `AssetSymbolKeyRefusal` logs `[RTBRefresh][KEY_REFUSED] mode=… bucket=… symbol=… class=… — not read: <reason>` and the member is treated exactly like an unknown class (no key, not read, recorded `unknown`). Any other error still throws. `priceItems` is built only from members that have a key; the loop reads `prices.get(priceKey)`.
+- `server/services/price-cache.ts:688-699` — `getBatch` builds the key inside a `try`; a refusal logs `[PriceCache][getBatch][KEY_REFUSED] …` and counts the item as `ineligible`; any other error rethrows.
+
+### (A)(2) FIX — the universe load refuses what the key would refuse
+`server/markets/asset-symbol-key.ts` `assertSymbolsRoundTrip` now refuses an empty or blank symbol and a symbol carrying the key separator BEFORE the normaliser round-trip, so no admitted universe symbol can make a later `assetSymbolKey` call refuse.
+
+### (C) STATED — why the REST limiter stays keyed by the ticker
+`server/services/live-pricing-adapter.ts:832-835` comment: the limiter guards the venue's per-REST-pair budget, which does not depend on our class. Not "only crypto reaches REST" — that is a property of today's callers, not the reason for the key.
+
+### TESTS (all mutation-proved: replacing each guard's `instanceof` check with a bare rethrow fails exactly the new test; restored, files pass)
+- `server/tests/unit/b-price-feed-truth-i2-rtb-class.test.ts` NEW 4 — a `FOO|BAR` member is not read, one `KEY_REFUSED` line names it and the separator reason, BTC is still read, `refreshAndRank` still runs.
+- `server/tests/unit/b-rest-sides-to-cache-inc1.test.ts` NEW 11 — `getBatch` with `FOO|BAR`, a real fake ticker and `''`: one row served, two `KEY_REFUSED` lines, health line `requested=1 written=1` and `ineligible=2`.
+- `server/tests/unit/asset-symbol-key.test.ts` NEW — separator, empty and blank refused; every symbol `assertSymbolsRoundTrip` admits is one `assetSymbolKey` accepts.
+- Results: the five targeted files 87/87; `node scripts/check-tsc-baseline.mjs` 314/314.
+
+### (B) FOLLOW-UPS — recorded, not in this push
+- `server/services/active-execution-engine.ts:4265` casts `(position as any).assetClass` and refuses only a falsy value, so a non-empty invalid label passes; it should convert with `asValidAssetClass`.
+- `server/services/live-pricing-adapter.ts:604` calls `parseAssetSymbolKey` unguarded inside a `forEach`; one bad key would stop the loop for every other key.
+Both are folded into this batch (disposition 1), to land with G3b.
+
+### (D) BINDING ON STEP 10/11 — name the series break
+Behaviour changes #3 and #5 change what the side-age liveness counts measure. The completion report and the System Impact Map entry name the series break and its deploy boundary. Its bound is the collision set at `shared/asset-classes.ts:533`. The counts flow into `recordSideAgeAttempt` from the RTB refresh, the signal orchestrator (`:2926`) and the VTS runner (`:1764`).
+
+### (E) BINDING ON STEP 11 — the cache's one write site
+The completion report uses the single-site sentence: every cache write goes through `this.cache.set` in `storeRow` (`price-cache.ts:1009` after this push; `:999` at `c754efa3b`), called from `:477`, `:906` and `:973`, plus `clear()` at `:1046`.

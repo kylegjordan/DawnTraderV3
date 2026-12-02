@@ -98,18 +98,25 @@ export function escapeRegExpLiteral(literal: string): string {
 }
 
 /**
- * Throws if any symbol is not already in the normaliser's canonical form.
- * A symbol that does not round-trip would be stored under one key and looked
- * up under another, which is the defect this batch removes.
+ * Throws if any symbol is not admissible to the key builder, or is not already
+ * in the normaliser's canonical form. A symbol that does not round-trip would
+ * be stored under one key and looked up under another, which is the defect
+ * this batch removes; an empty or separator-bearing symbol would make every
+ * later assetSymbolKey call on it refuse (G3a r1, Langston 1577648738460110991:
+ * the bad member dies HERE, at the one boundary that already catches the
+ * refusal, rather than in every consumer cycle).
  */
 export function assertSymbolsRoundTrip(symbols: Iterable<string>, label: string): void {
   const failures: string[] = [];
   for (const s of symbols) {
-    if (normalizeToInternalSymbol(s) !== s) failures.push(`${s} -> ${normalizeToInternalSymbol(s)}`);
+    if (typeof s !== 'string' || s.trim() === '') { failures.push(`${JSON.stringify(s)} is empty`); continue; }
+    if (s.includes(ASSET_SYMBOL_KEY_SEPARATOR)) { failures.push(`${JSON.stringify(s)} contains the key separator`); continue; }
+    const internal = normalizeToInternalSymbol(s);
+    if (internal !== s) failures.push(`${s} -> ${internal}`);
   }
   if (failures.length > 0) {
     throw new AssetSymbolKeyRefusal(
-      `${label}: ${failures.length} symbol(s) do not round-trip through the normaliser: ${failures.slice(0, 20).join(', ')}`,
+      `${label}: ${failures.length} symbol(s) are not admissible instrument symbols: ${failures.slice(0, 20).join(', ')}`,
     );
   }
 }

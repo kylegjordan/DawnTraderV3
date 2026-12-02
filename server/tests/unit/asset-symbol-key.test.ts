@@ -112,4 +112,23 @@ describe('assertSymbolsRoundTrip', () => {
   it('refuses a non-canonical symbol and names it', () => {
     expect(() => assertSymbolsRoundTrip(['AAPL/USD', 'aaplx/usd'], 'test')).toThrow(/aaplx\/usd -> AAPLX\/USD/);
   });
+  // G3a r1 (Langston 1577648738460110991): the guard asserts the builder's full admissibility, so a
+  // member the key would refuse dies at the universe load, not in every consumer cycle.
+  it('refuses a symbol containing the key separator', () => {
+    expect(() => assertSymbolsRoundTrip(['AAPL/USD', 'FOO|BAR'], 'test')).toThrow(/"FOO\|BAR" contains the key separator/);
+  });
+  it('refuses an empty and a blank symbol', () => {
+    expect(() => assertSymbolsRoundTrip([''], 'test')).toThrow(/"" is empty/);
+    expect(() => assertSymbolsRoundTrip(['  '], 'test')).toThrow(/"  " is empty/);
+  });
+  it('every symbol it admits is one the key builder accepts (agreement with assetSymbolKey)', () => {
+    for (const s of ['AAPL/USD', 'BRK.B/USD', 'BTC/USD']) {
+      expect(() => assertSymbolsRoundTrip([s], 'test')).not.toThrow();
+      expect(() => assetSymbolKey('xstock_spot', s)).not.toThrow();
+    }
+    for (const s of ['', '  ', 'FOO|BAR']) {
+      expect(() => assertSymbolsRoundTrip([s], 'test')).toThrow(AssetSymbolKeyRefusal);
+      expect(() => assetSymbolKey('xstock_spot', s)).toThrow(AssetSymbolKeyRefusal);
+    }
+  });
 });

@@ -50,7 +50,7 @@ import { computeExposureBias, getBiasSummaryForLog } from '../utils/strategyBias
 // Per Langston C-2: shared global ACT pool UNCHANGED — per-class isolation
 // comes from the bucket structure, not from splitting the ACT scaler.
 import { asValidAssetClass, type AssetClass } from '../../shared/asset-classes.js';
-import { assetSymbolKey } from '../markets/asset-symbol-key.js';
+import { assetSymbolKey, AssetSymbolKeyRefusal } from '../markets/asset-symbol-key.js';
 
 // B79.0n.RTB: active asset classes that get their own bucket set. Reserved-
 // future classes (equity_spot/equity_futures/commodity_futures/fx_spot)
@@ -444,11 +444,26 @@ class RTBRefreshService {
     // travels with each item, and the cache decides REST eligibility from it (B-PRICE-FEED-TRUTH I2 P2, `#1173`: only
     // crypto members may be fetched from Kraken spot REST, since one xStock in that request voided it for every member).
     // A member whose stored class is not a known class has no key, so it is NOT read, and is recorded as `unknown` below.
-    const members = (bucketSignals as Array<{ symbol: string; assetClass?: string | null }>).map((s) =>
-      ({ symbol: s.symbol, assetClass: asValidAssetClass(s.assetClass) }));
+    // ⛔ G3a r1 (Langston 1577648738460110991): the key is built ONCE per member, and a member whose symbol the key refuses
+    // (empty, or carrying the separator) is treated exactly like an unknown class — no key, not read, recorded `unknown`,
+    // its reason logged per member. Unguarded, one such row threw out of `refreshBucket` and blinded the WHOLE bucket every
+    // cycle. The universe load (`assertSymbolsRoundTrip`) refuses such a symbol first; this guard is the per-member half.
+    const members = (bucketSignals as Array<{ symbol: string; assetClass?: string | null }>).map((s) => {
+      const assetClass = asValidAssetClass(s.assetClass);
+      let priceKey: string | null = null;
+      if (assetClass !== null) {
+        try {
+          priceKey = assetSymbolKey(assetClass, s.symbol);
+        } catch (err) {
+          if (!(err instanceof AssetSymbolKeyRefusal)) throw err;
+          console.warn(`[RTBRefresh][KEY_REFUSED] mode=${mode} bucket=${bucketIndex} symbol=${JSON.stringify(s.symbol)} class=${assetClass} — not read: ${err.message}`);
+        }
+      }
+      return { symbol: s.symbol, assetClass: priceKey !== null ? assetClass : null, priceKey };
+    });
     const priceItems = new Map<string, { symbol: string; assetClass: AssetClass }>();
     for (const m of members) {
-      if (m.assetClass !== null) priceItems.set(assetSymbolKey(m.assetClass, m.symbol), { symbol: m.symbol, assetClass: m.assetClass });
+      if (m.priceKey !== null && m.assetClass !== null) priceItems.set(m.priceKey, { symbol: m.symbol, assetClass: m.assetClass });
     }
     for (const item of priceItems.values()) {
       if (item.assetClass === 'crypto_spot') priceCache.subscribe(item.symbol, 'readyToBuy');
@@ -469,8 +484,7 @@ class RTBRefreshService {
     const _rtbFeedWs = priceCache.countSymbolsWithWsMessageSince(_rtbNow - FEED_LIVENESS_WINDOW_MS);
 
     const validPrices = new Map<string, number>();
-    for (const { symbol, assetClass } of members) {
-      const priceKey = assetClass !== null ? assetSymbolKey(assetClass, symbol) : null;
+    for (const { symbol, assetClass, priceKey } of members) {
       const cached = priceKey !== null ? prices.get(priceKey) : undefined;
 
       // ⛔ RECORDED BEFORE THE `price > 0` GATE BELOW, DELIBERATELY. A symbol dropped by that

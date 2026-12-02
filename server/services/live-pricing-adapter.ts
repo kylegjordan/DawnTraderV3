@@ -829,6 +829,10 @@ export class LivePricingAdapter {
   private async fetchFromKrakenRest(symbol: string, assetClass: AssetClass): Promise<RestFetchResult | null> {
     try {
       // Phase 8.8.5: Check rate limiter before making REST call
+      // B-SYMBOL-CLASS-IDENTITY G3a r1 (Langston 1577648738460110991): the limiter stays keyed by the TICKER, not the
+      // instrument key, because what it guards is the venue's per-REST-pair budget — the ask Kraken sees names a pair,
+      // and that budget does not depend on which of our classes asked. (Not "only crypto reaches REST": that is a
+      // property of today's callers, not the reason for the key.)
       if (!restRateLimiter.check(symbol)) {
         const cached = this.priceCache.get(this.keyOf(symbol, assetClass));
         console.log(`[8.8.5][REST_BLOCKED] ${symbol}: Rate limited, using cached price=${cached?.price ?? 'none'} observedAt=${cached?.observedAt ?? 'none'}`);
