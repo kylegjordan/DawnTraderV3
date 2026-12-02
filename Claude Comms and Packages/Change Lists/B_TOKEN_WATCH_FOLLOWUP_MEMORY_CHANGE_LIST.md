@@ -956,3 +956,11 @@ OLD Claude's off-schedule cold audit (B-DISK-FILE-TIERING 3d, 12:5xZ) raised `3e
 
 ## Step 9 — 2026-12-02: `obs_fold.py` trips the one-outbound-module check (`#1269`)
 `test_pipeline.py`'s outbound check has failed since `4e56b4b21` (P7, 2026-11-15): `obs_fold.py` runs `systemctl` (`:371`, `:535`), which the check's `subprocess` token counts as outbound. A local command, not a provider call; the test is in no CI job. Fix shape goes to Langston with the Birth Cap half; the test joins CI. Full record: `RUNNING_ISSUES` #1269.
+
+## Row 5 Item A — close evidence, 2026-12-02 06:00Z natural run (Infra Claude)
+Item A raised `token-watch-store-watch.service` from `MemoryMax=128M` to `256M` (`16856369c`, Langston Step 4 PROCEED 2026-12-01 11:43Z, installed 12:19Z). Its pre-registered close evidence was a fresh warn row from the next natural 06:00Z run with the store genuinely above its line. Read on staging, as root, 2026-12-02 ~06:05Z:
+- **Unit identity:** `sha256` of `/etc/systemd/system/token-watch-store-watch.service` = `ab4cc17e…68e8` = the blob `token-watch/systemd/token-watch-store-watch.service` at `origin/migration/aws-supabase`. `MemoryMax=268435456`.
+- **The run:** timer fired 06:00:00Z; `ExecMainStatus=0`, `Result=success`, exit 06:00:04Z (Nov 28 – Dec 1 read `Result=oom-kill`). Journal: `liveness: store at 6.72 GiB, warning line 6.00 GiB` then `alert minted (or matched an open row) key=token-watch-store-warn severity=warning`.
+- **The row:** `6ad4cc9b-5fae-4030-a7d4-b0e229535a4f`, created 06:00:02.568Z, state active, severity warning, store 7,215,071,763 B (6.72 GiB) against the 6,442,450,944 B line. The previous warn row was resolved 2026-11-15, so this row was minted on the CREATE path — the path the 128M cap killed. Discriminating: under the old cap this run produces no row.
+- **Not established:** the run's memory peak (`MemoryPeak` not set on this unit), so the 256M margin is the 2026-12-01 probe's figure, not today's.
+- **Disposition:** Item A CLOSED. The row is a standing condition owned by Infra Claude, cleared only when the store drops under 6 GiB; it is not acked or resolved. Item B (the lock-reclaim fix) stays at Step 6, riding an app deploy.
