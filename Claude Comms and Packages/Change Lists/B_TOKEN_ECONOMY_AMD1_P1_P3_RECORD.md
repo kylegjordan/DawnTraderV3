@@ -167,6 +167,7 @@ Langston's memory content stays on Helsinki and is not copied here. Every figure
   - Mutation check: three new mutants. 11 of 11 are killed, and the baseline passes.
   - `test_size_watch_alerts.py` gives 134 passed / 0 failed.
 - **Not installed.** It rides the combined Step-4 review. After that comes `install-index-guard.sh`, then the size-watch install. `875456c7` is then resolved by hand with `--by cc-infra --evidence`. It is never acked.
+- **Check at install, before the resolve** (Langston `1577510223118078004`). While `875456c7` stays active it holds the dedupe key, and its body is frozen at mint. A refusal of a *different* unenumerated tool would mint nothing, and the only records of it are the guard log and the size-watch run log, both root-only. So at install, read the guard log from byte 5358 forward (the alert's re-read offset). Confirm that every refusal since 2026-11-20 is a `Read`, `Grep` or `Glob`, which the new `READ_ONLY` arm admits. Any other refusal is a second finding that the frozen row hid. The fixture row is `fb57f7cf-cf16-4ae8-95a9-8361fb7d6708`, resolved 2026-11-15, and is not this alert.
 - **DISPOSITION:** added to B-TOKEN-ECONOMY amd-1 P1–P3 (this record; the combined Step-4 change list carries it as its own section).
 
 ## P3 — reviewer instruction ceilings and the combined review
