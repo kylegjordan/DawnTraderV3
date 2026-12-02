@@ -201,6 +201,24 @@ r = run("hist_check")
 check("H7 the repair the append refusal names (add the line from INSTALLED) is accepted", r.returncode == 0,
       (r.returncode, r.stderr))
 
+check("H7 C-2: the append refusal names the partial-write repair (remove the partial bytes first)",
+      "remove those partial bytes first" in src[src.index("hist_append() {"):src.index(NL + "hist_check" + NL)])
+r = state(A, A)                                  # a seeded history: one line, equal to the live record
+with open(hist, "a", encoding="utf-8", newline="") as fh:
+    fh.write(B[:40])                             # a short write: INSTALLED replaced, the append stopped mid-record
+write(live, B)
+r = run("hist_check")
+check("H7 POSITIVE CONTROL: a partial append refuses", r.returncode != 0, (r.returncode, r.stderr))
+with open(hist, "a", encoding="utf-8", newline="") as fh:
+    fh.write(B)                                  # the repair WITHOUT removing the partial bytes
+r = run("hist_check")
+check("H7 adding the line over the partial bytes still refuses (the repair must remove them first)",
+      r.returncode != 0 and "is not one JSON record" in r.stderr, (r.returncode, r.stderr))
+write(hist, A + B)                               # partial bytes removed, then the line added from INSTALLED
+r = run("hist_check")
+check("H7 the full C-2 repair (remove the partial bytes, add the line) is accepted", r.returncode == 0,
+      (r.returncode, r.stderr))
+
 shutil.rmtree(work, ignore_errors=True)
 print("%d passed, %d failed" % (PASS, FAIL))
 sys.exit(1 if FAIL else 0)

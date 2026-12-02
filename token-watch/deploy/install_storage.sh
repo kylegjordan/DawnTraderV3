@@ -7,6 +7,9 @@
 # ⛔ THE SHA MUST BE ON origin/migration/aws-supabase. A commit that was never pushed was never reviewed.
 # ⛔ EVERYTHING IS CHECKED BEFORE ANYTHING IS INSTALLED, AND `INSTALLED` IS WRITTEN LAST (Langston, Step 4): a check
 #    that fails leaves the live tree untouched and no record claiming success.
+#    ONE NAMED EXCEPTION (P10 Step 4 C-1, Langston 2026-12-02): when INSTALLED.history is absent, hist_seed writes it
+#    AHEAD of the cap, PINNED, box-edit, py_compile and import checks. It is a copy of the live INSTALLED -- the state
+#    the next run accepts -- so a later refusal leaves the history consistent and nothing the live tree runs changed.
 # ⛔ THE COLLECTOR FILES THE OPS JOBS LOAD ARE PINNED TOO (Step 4 condition 2, r3): the whole IMPORT CLOSURE, not
 #    the direct imports — config.py (the root, the cap and the warn line), tier.py (the one-hour guard), liveness.py
 #    (the size check), and store.py and provenance.py, which tier.py and liveness.py load on every run.
@@ -158,7 +161,7 @@ hist_seed() {
 }
 hist_append() {   # $1 = the record this run wrote, appended right after the replace
   cat "$1" >> "$HIST" \
-    || fail "INSTALLED names $SHA but $HIST was not appended: the next run refuses until that line is added from $DEST/INSTALLED"
+    || fail "INSTALLED names $SHA but $HIST was not appended: the next run refuses until that line is added from $DEST/INSTALLED (if the last line of $HIST is incomplete, a short write, remove those partial bytes first)"
 }
 hist_check
 hist_seed
