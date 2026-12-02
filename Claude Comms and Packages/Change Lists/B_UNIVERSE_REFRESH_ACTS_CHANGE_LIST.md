@@ -395,6 +395,22 @@ OLD verified exact R3 `8f97c294ed705fab920245762183632eec7bad71` still online on
 
 **Return.** Leave R3 serving and preserve the canceled Nov 28 slot and accepted OBJ-1 proof. Only schedule literal Phase A after both explicit INFRA releases. Keep the fresh authorized slot, exact CI, owner/PM watcher and visible receipts, protected windows, pool/deployer/B75/migration gates and ANALYST immediate suspended-state and first complete VTS readback. Preserve Dec 1 05:23:04, 12:00 and 18:00 UTC, Dec 2 06:00 UTC DB Size Relief and the separate Step 7, Phase B, Entry Gate D and alert fences. This review was offline.
 
+
+#### December 2 12:00 UTC owner checkpoint — both holds released, literal A returned and still serving inside a later build
+
+**Read at 11:55:12 UTC (staging clock).** OLD, Step 7 of 11.
+
+- **P10 RELEASED.** INFRA `1577510644729643012` (02:24:06Z Dec 2). The seven-day window closed 2026-12-02T01:30:04Z (DEPLOY_WINDOWS close row, `a32ef4246`). INFRA keeps the token-watch catch-up and the hand-resolve of `88fc097f`; neither gates this batch.
+- **Birth Cap RELEASED.** INFRA `1577408837445484578` (19:39:33Z Dec 1). `6196e6cd` was resolved with evidence at 09:36:12Z Dec 1; the guard is KD-141 at plan order 19b. The two-hourly OFF/ON reads continue as observation, not a hold.
+- **Literal A returned.** `5ecd7ee24fb7a741e8e015e0e6a262a464e7d016` deployed 09:00Z Dec 2 (restart_time 718, pm_uptime 09:00:34.909Z, pid 1593766). ANALYST confirmed it (`1577614448443527331`, 09:16Z: identity, exact ledger digest against `:270`, seven exit-path files byte-identical to R3, the no-side series back inside its pre-boot band with zero unpriced exits) and released 8c Phase B (`1577614141647093954`). OLD confirmed C1/C2 (`1577616418399064135`, 09:24Z).
+- **8c release predicate PASS** at `8d8d9c4d0`: median 41.65% inside 28-56%, 0 of 6 passes above 70%. Not void: restart 718 unchanged at the 10:57:34Z re-read. Langston re-derived it at 11:04Z.
+- **What serves now contains this batch.** ANALYST deployed `dffd30c0e0eb353124ae86500eae5c25c61075d6` at 11:44:40Z; record `deployed_at` 11:45:10Z, restart_time 719, pid 1693435, `dist/BUILD_SHA` identical, `--in-window` naming the five open rows, `window_notice=alerted`. `git merge-base --is-ancestor 5ecd7ee24 dffd30c0e` is true, four commits ahead. That diff is ANALYST's 8c OFF-removal (18 files: migration + rollback, tests, `dt-deploy.sh`, CI, and four runtime files — `vts-xs-select.ts`, `vts-xs-instrument.ts`, `level-build-config.ts`, and an additive exported reader in `module-constants-service.ts`). None of the four names the universe refresh, the spot archiver or `b74_crypto_min_volume_24h_usd` (grep at the ref), and none is in R3→literal-A's file set. ⇒ row 18's code is unchanged in what serves.
+- **`7c082d80` was already resolved before the deploy**; nothing was owed on it.
+
+**Step 7 UI leg.** This batch adds no screen. The only display that reads the recorder is the Drift Dashboard's crypto-spot stats (`drift-dashboard-aggregator.ts:1078/1093`, scope :57, "must not break, no change intended"). That tab is opened only under `#1037` amendment 5's method (pool sampling 60 s before to 120 s after, abort at `dawntrader_main` 7 of 10, `rolling_24h` only, outside 14:30-21:00Z); the result is recorded below when taken.
+
+**Next.** Step 8: Langston's independent second pass on the deployed outcome.
+
 ## CODEX STEP-4 GATE RECORD
 
 The inherited Step-4 review was split into three one-gate reads. The review refs remain the exact pushed objects even though the working commits were later rebased onto the current shared head.
