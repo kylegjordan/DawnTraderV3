@@ -1208,7 +1208,7 @@ export async function stopActiveEngine(
                           ? await storage.removeClosedPaperXstockPosition(exact, orphan)
                           : (await closeStaleRecordAtReference('paper', exact, orphan)) === 'closed');
                       if (removed) {
-                        krakenWebSocketAdapter.releaseIntentReason(orphan.symbol, 'open');
+                        krakenWebSocketAdapter.releaseIntentReason(orphan.assetClass, orphan.symbol, 'open'); // P13: refused for an xStock
                         flattenReport.orphansDeleted.push(orphan.symbol);
                       } else if (await storage.getActiveOpenPosition('paper', orphan.id)) {
                         flattenReport.orphansKept.push(orphan.symbol);
@@ -1272,9 +1272,9 @@ export async function stopActiveEngine(
                   try {
                     await storage.deleteActiveOpenPosition('paper', orphan.id);
                     // #1222 OBJ-5 (Langston Step-4 item 3): the position is gone, so it no longer wants its feed. Release only —
-                    // no unsubscribe here (as before; the stop flow does not touch subscriptions). Harmless for an xStock symbol,
-                    // which never holds a Kraken intent.
-                    krakenWebSocketAdapter.releaseIntentReason(orphan.symbol, 'open');
+                    // no unsubscribe here (as before; the stop flow does not touch subscriptions). B-SYMBOL-CLASS-IDENTITY P13:
+                    // the orphan's class goes with it, so an xStock orphan on a coin's ticker cannot withdraw the coin's reason.
+                    krakenWebSocketAdapter.releaseIntentReason(orphan.assetClass, orphan.symbol, 'open');
                     flattenReport.orphansDeleted.push(orphan.symbol);
                     console.log(`[8.8.3-I2][STOP_FLOW][CLEANUP_SUCCESS] Removed orphan: ${orphan.id}`);
                   } catch (cleanupErr) {

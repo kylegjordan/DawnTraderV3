@@ -380,7 +380,7 @@ class RTBRefreshService {
         .filter(s => asValidAssetClass(s.assetClass) === 'crypto_spot') // stamp only (B-SYMBOL-CLASS-IDENTITY)
         .map(s => s.symbol);
       const { krakenWebSocketAdapter } = await import('../exchanges/kraken/kraken-websocket-adapter.js');
-      krakenWebSocketAdapter.replaceIntentReasonSet(`rtb:${mode}`, crypto);
+      krakenWebSocketAdapter.replaceIntentReasonSet('crypto_spot', `rtb:${mode}`, crypto); // P13: the set is crypto-filtered above
     } catch (err) {
       console.warn(`[OBJ-5][RTB_INTENT_SYNC_FAILED] mode=${mode}:`, err instanceof Error ? err.message : err);
     }

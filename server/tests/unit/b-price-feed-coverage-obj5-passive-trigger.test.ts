@@ -107,8 +107,8 @@ type AdapterUnderTest = {
   clearFirstTickTracking(): void;
   clearAllSubscriptions(): void;
   stop(): void;
-  addIntentReason(symbol: string, reason: string): void;
-  replaceIntentReasonSet(reason: string, symbols: string[]): void;
+  addIntentReason(assetClass: unknown, symbol: string, reason: string): void;
+  replaceIntentReasonSet(assetClass: unknown, reason: string, symbols: string[]): void;
   restoreIntent(trigger: string): Promise<number>;
 };
 
@@ -229,8 +229,8 @@ async function connectedAdapter({ paperOwner = true, heartbeat = false, recorder
   await adapter.connect();
   const old = adapter.ws;
   old.open();
-  if (paperOwner) adapter.addIntentReason(RTB, 'rtb:paper');
-  adapter.addIntentReason(RTB, 'rtb:live');
+  if (paperOwner) adapter.addIntentReason('crypto_spot', RTB, 'rtb:paper');
+  adapter.addIntentReason('crypto_spot', RTB, 'rtb:live');
   old.acknowledge('ticker', RTB);
   adapter.pendingSubscriptions.add(PENDING);
   adapter.subscriptionRequests.set(PENDING, { krakenWsPair: PENDING, internalSymbol: PENDING, timestamp: Date.now() });
@@ -316,7 +316,7 @@ describe('#1222 OBJ-5 passive reconnect trigger on the pinned trading adapter', 
 
   it('retains members unique to each source map and an explicit false ACK', async () => {
     const { adapter, old } = await connectedAdapter();
-    adapter.addIntentReason('DOT/USD', 'open');
+    adapter.addIntentReason('crypto_spot', 'DOT/USD', 'open');
     adapter.subscribedSymbols.add('LINK/USD');
     adapter.subscriptionAcks.set('LTC/USD', { acked: false, timestamp: 15 });
     adapter.pendingSubscriptions.add('NEAR/USD');
@@ -719,7 +719,7 @@ describe('#1222 OBJ-5 serving reconnect recorder', () => {
     const { adapter, old } = await connectedAdapter({ recorder });
     expect(recorder.arm(grant, old, 1, true)).toBeDefined();
     old.receiveClose(1012);
-    adapter.replaceIntentReasonSet('rtb:paper', []);
+    adapter.replaceIntentReasonSet('crypto_spot', 'rtb:paper', []);
     const replacement = await openReplacement(adapter);
     replacement.acknowledge('ticker', RTB);
     await vi.advanceTimersByTimeAsync(1);

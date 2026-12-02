@@ -29,6 +29,16 @@ import { pairwiseStatedSides } from '../../services/market-data/stated-sides.js'
 import * as fs from 'fs';
 import { snapshotObj5, type Obj5ReconnectRecorder, type Obj5Work } from './obj5-reconnect-recorder.js';
 import { createObj5HostRecorder } from './obj5-reconnect-host.js';
+import { asValidAssetClass, type AssetClass } from '../../../shared/asset-classes.js'; // B-SYMBOL-CLASS-IDENTITY P13
+
+/**
+ * B-SYMBOL-CLASS-IDENTITY (row 19, #1024) P13 — the ONE asset class this feed carries. The adapter speaks Kraken's
+ * crypto v2 ticker/book channels only; xStocks are priced by a different adapter. So the subscription intent below is
+ * single-class BY CONSTRUCTION and stays keyed by wire symbol, and every intent call states the class it is acting for:
+ * a call for any other class is REFUSED (counted, warned once per operation+class) and touches nothing. That is what
+ * stops an xStock on a coin's ticker (DASH/USD: DoorDash vs Dash) from subscribing, or releasing, the coin's feed.
+ */
+export const KRAKEN_WS_FEED_CLASS: AssetClass = 'crypto_spot';
 
 /**
  * Directive 8.9.0-B: Kraken WebSocket v2 Price Engine
@@ -483,7 +493,11 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   // named reasons that want it ('open' = an open crypto position; 'rtb:<mode>' = a queued RTB row). Each owner REPLACES or
   // releases only its own reason; the intent is the union. Only stop() and clearAllSubscriptions() clear it — a reconnect
   // never does, which is the point: every restore sends intent − acked − pending, computed at send time (P5-1, P5-2).
+  // B-SYMBOL-CLASS-IDENTITY P13: single-class by construction (KRAKEN_WS_FEED_CLASS) — a call for another class never reaches it.
   private subscriptionIntent: Map<string, Set<string>> = new Map();
+  /** P13: intent calls refused because they named a class this feed does not carry (reader: getIntentClassRefusalCount). */
+  private intentClassRefusals = 0;
+  private intentClassRefusalWarned = new Set<string>();
   /** Incremented on every socket open; a restore paced across chunks aborts if the socket it started on is gone. */
   private socketGeneration = 0;
   /** When the current socket opened — a subscribe request stamped before it was sent on a dead socket. */
@@ -3363,7 +3377,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       console.log(`[I8C-STARTUP][ENGINE_INIT_SUBSCRIBE] subscribing_to=[${normalizedSymbols.join(', ')}]`);
       // #1222 OBJ-5: ADD, never replace — the provider slot is shared by the paper and live engines and the last to
       // start wins, so a replace would strip the other engine's positions. The provider is crypto-filtered (#559).
-      for (const s of normalizedSymbols) this.addIntentReason(s, 'open');
+      for (const s of normalizedSymbols) this.addIntentReason(KRAKEN_WS_FEED_CLASS, s, 'open');
       
       this.subscribeToSymbols(normalizedSymbols);
       
@@ -3379,10 +3393,13 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   /**
    * Phase 8.8.3-I8C (2): Subscribe to a single new trade immediately upon creation
    */
-  i8cSubscribeNewTrade(symbol: string, reason: string = 'new_trade', intentReason?: string): void {
+  i8cSubscribeNewTrade(assetClass: unknown, symbol: string, reason: string = 'new_trade', intentReason?: string): void {
     const normalizedSymbol = normalizeToInternalSymbol(symbol);
+    // B-SYMBOL-CLASS-IDENTITY P13: an instrument of another class has no feed here — subscribing its ticker would
+    // subscribe a DIFFERENT instrument (the coin that shares it). Refused: no wire subscribe, no intent.
+    if (!this.carriesClass('subscribe', assetClass, normalizedSymbol)) return;
     console.log(`[I8C-ENGINE-SUBCALL] symbol=${normalizedSymbol} reason=${reason}`);
-    if (intentReason) this.addIntentReason(normalizedSymbol, intentReason); // #1222 OBJ-5
+    if (intentReason) this.addIntentReason(assetClass, normalizedSymbol, intentReason); // #1222 OBJ-5
     this.subscribeToSymbols([normalizedSymbol]);
   }
 
@@ -3406,7 +3423,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       const normalizedSymbols = symbols.map(s => normalizeToInternalSymbol(s));
       this.obj5?.beforeEffect(work);
       console.log(`[I8C-WS-RESUBSCRIBE][RECONNECT] symbols=[${normalizedSymbols.join(', ')}]`);
-      for (const s of normalizedSymbols) this.addIntentReason(s, 'open'); // #1222 OBJ-5: add, never replace (shared slot)
+      for (const s of normalizedSymbols) this.addIntentReason(KRAKEN_WS_FEED_CLASS, s, 'open'); // #1222 OBJ-5: add, never replace (shared slot)
       
       this.subscribeToSymbols(normalizedSymbols);
     } catch (error) {
@@ -3483,7 +3500,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
         // provider is the authority on what is open (crypto_spot only, #559), so this heals the reason wherever it was lost:
         // clearAllSubscriptions empties the intent on a session reset, and a close in one mode releases 'open' for a symbol
         // the other mode may still hold. Without it the next reconnect would restore nothing for such a position.
-        this.addIntentReason(normalizedSymbol, 'open');
+        this.addIntentReason(KRAKEN_WS_FEED_CLASS, normalizedSymbol, 'open');
         const isSubscribed = this.subscribedSymbols.has(normalizedSymbol);
         const stats = this.symbolStats.get(normalizedSymbol);
         const lastTickAgeMs = stats ? now - stats.lastUpdate : null;
@@ -3525,8 +3542,31 @@ export class KrakenWebSocketAdapter extends EventEmitter {
 
   // ===== B-PRICE-FEED-COVERAGE (#1222) OBJ-5: subscription intent =====
 
-  /** Declare that `reason` wants `symbol` subscribed. Idempotent. */
-  addIntentReason(symbol: string, reason: string): void {
+  /**
+   * B-SYMBOL-CLASS-IDENTITY P13: true when `assetClass` is the class this feed carries. Otherwise the call is refused:
+   * counted on every call (getIntentClassRefusalCount) and warned once per operation + class, never thrown — the
+   * callers sit on open/close/cancel paths that must not fail because a feed does not carry their class.
+   */
+  private carriesClass(op: string, assetClass: unknown, symbol: string): boolean {
+    const cls = asValidAssetClass(assetClass);
+    if (cls === KRAKEN_WS_FEED_CLASS) return true;
+    this.intentClassRefusals++;
+    const warnKey = `${op}|${String(assetClass)}`;
+    if (!this.intentClassRefusalWarned.has(warnKey)) {
+      this.intentClassRefusalWarned.add(warnKey);
+      console.warn(`[B-SYMBOL-CLASS-IDENTITY][WS-INTENT][REFUSED] op=${op} class=${JSON.stringify(assetClass)} symbol=${symbol} — this feed carries ${KRAKEN_WS_FEED_CLASS} only; nothing subscribed, added or released (further refusals for this op+class are counted, not logged)`);
+    }
+    return false;
+  }
+
+  /** Every intent call refused for naming a class this feed does not carry, since process start. */
+  getIntentClassRefusalCount(): number {
+    return this.intentClassRefusals;
+  }
+
+  /** Declare that `reason` wants `symbol` subscribed. Idempotent. Refused (nothing stored) for a class this feed does not carry. */
+  addIntentReason(assetClass: unknown, symbol: string, reason: string): void {
+    if (!this.carriesClass('add', assetClass, symbol)) return;
     const key = normalizeToInternalSymbol(symbol);
     let reasons = this.subscriptionIntent.get(key);
     if (!reasons) {
@@ -3537,11 +3577,17 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     this.obj5?.acquire(key, reason);
   }
 
-  /** Withdraw `reason` from `symbol`. Returns true when nothing wants the symbol any more (the caller may unsubscribe). */
-  releaseIntentReason(symbol: string, reason: string): boolean {
+  /**
+   * Withdraw `reason` from `symbol`. Returns true ONLY when this call removed the last reason (the caller may unsubscribe).
+   * B-SYMBOL-CLASS-IDENTITY P13: false — and nothing touched — for a class this feed does not carry, and false when the
+   * symbol holds no intent at all: a release with nothing to release can never authorise an unsubscribe (it used to
+   * return true here, so an xStock close on a coin's ticker could unsubscribe the coin).
+   */
+  releaseIntentReason(assetClass: unknown, symbol: string, reason: string): boolean {
+    if (!this.carriesClass('release', assetClass, symbol)) return false;
     const key = normalizeToInternalSymbol(symbol);
     const reasons = this.subscriptionIntent.get(key);
-    if (!reasons) return true;
+    if (!reasons) return false;
     if (reasons.delete(reason)) this.obj5?.release(key, reason);
     if (reasons.size === 0) {
       this.subscriptionIntent.delete(key);
@@ -3552,7 +3598,8 @@ export class KrakenWebSocketAdapter extends EventEmitter {
 
   /** The owner of `reason` states its whole current set: symbols it no longer lists lose that reason, listed ones gain it.
    *  No unsubscribe — a symbol nothing wants is simply not restored (T4). */
-  replaceIntentReasonSet(reason: string, symbols: string[]): void {
+  replaceIntentReasonSet(assetClass: unknown, reason: string, symbols: string[]): void {
+    if (!this.carriesClass('replace', assetClass, `${symbols.length} symbols`)) return;
     const wanted = new Set(symbols.map(s => normalizeToInternalSymbol(s)));
     for (const [key, reasons] of Array.from(this.subscriptionIntent.entries())) {
       if (reasons.has(reason) && !wanted.has(key)) {
@@ -3561,7 +3608,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
         if (reasons.size === 0) this.subscriptionIntent.delete(key);
       }
     }
-    for (const key of Array.from(wanted)) this.addIntentReason(key, reason);
+    for (const key of Array.from(wanted)) this.addIntentReason(assetClass, key, reason);
   }
 
   getIntentReasons(symbol: string): string[] {

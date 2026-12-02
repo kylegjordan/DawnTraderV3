@@ -2570,9 +2570,9 @@ class ReadyToBuyService {
       try {
         const { krakenWebSocketAdapter } = await import('../../exchanges/kraken/kraken-websocket-adapter.js');
         // #1222 OBJ-5: record the intent even when already subscribed, so a reconnect restores it (F-3).
-        krakenWebSocketAdapter.addIntentReason(normalizedSymbol, `rtb:${input.mode}`);
+        krakenWebSocketAdapter.addIntentReason(resolvedAssetClass, normalizedSymbol, `rtb:${input.mode}`); // P13: class carried
         if (!krakenWebSocketAdapter.getSubscribedSymbols().includes(normalizedSymbol)) {
-          krakenWebSocketAdapter.i8cSubscribeNewTrade(normalizedSymbol, 'rtb_queued');
+          krakenWebSocketAdapter.i8cSubscribeNewTrade(resolvedAssetClass, normalizedSymbol, 'rtb_queued');
         }
       } catch (subErr) {
         console.warn(`[P19-B8.5][RTB_BOOK_WARM] queue-time book subscribe failed for ${normalizedSymbol} (open will depth-gate on no_book until subscribed):`, subErr instanceof Error ? subErr.message : subErr);
