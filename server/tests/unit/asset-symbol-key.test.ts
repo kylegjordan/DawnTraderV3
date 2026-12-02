@@ -16,7 +16,7 @@ import {
   escapeRegExpLiteral,
   assertSymbolsRoundTrip,
 } from '../../markets/asset-symbol-key';
-import { isValidAssetClass, type AssetClass } from '../../../shared/asset-classes';
+import { ASSET_CLASSES, isValidAssetClass, type AssetClass } from '../../../shared/asset-classes';
 
 describe('assetSymbolKey', () => {
   it('composes class|normalised symbol', () => {
@@ -77,6 +77,23 @@ describe('parseAssetSymbolKey', () => {
       const parsed = parseAssetSymbolKey(key);
       expect(assetSymbolKey(parsed.assetClass, parsed.symbol)).toBe(key);
     }
+  });
+
+  // KD-150 (OBJ-2 success criterion): the round trip covers EVERY class in the
+  // registry, perps and reserved classes included, not only the two spot classes.
+  it('round-trips a key for every registered class, and every class gives a distinct key', () => {
+    const classes = Object.values(ASSET_CLASSES) as AssetClass[];
+    expect(classes).toContain('crypto_perp');
+    expect(classes).toContain('xstock_perp');
+    const keys = new Set<string>();
+    for (const cls of classes) {
+      const key = assetSymbolKey(cls, 'ETH/USD');
+      const parsed = parseAssetSymbolKey(key);
+      expect(parsed.assetClass).toBe(cls);
+      expect(assetSymbolKey(parsed.assetClass, parsed.symbol)).toBe(key);
+      keys.add(key);
+    }
+    expect(keys.size).toBe(classes.length);
   });
 
   it.each([
