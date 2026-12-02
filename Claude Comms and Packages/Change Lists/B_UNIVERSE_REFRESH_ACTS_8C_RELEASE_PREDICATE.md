@@ -31,10 +31,17 @@ Is today's higher xStock no-side share after the 09:00Z literal-A return caused 
 ## Criterion (verbatim from `1577621212576751729`)
 > PASS = median share 28-56% AND no more than one pass above 70%. Pass → proceed without another word from me, same window conditions as 1577614141647093954. Fail → hold and post.
 
+**"Same window conditions as `1577614141647093954`", written out so the PASS does not rest on a pointer (Langston, `1577623779444658219`):** (1) the deploy lands outside 14:30–21:00Z; (2) `dt-deploy` names every open `DEPLOY_WINDOWS.jsonl` row with `--in-window`, and the restart-sensitive ones are cleared with their owners first, as for the 09:00Z literal-A return; (3) any HOLD from anyone still stops it.
+**Void, not fail:** a deploy or restart between 10:28Z and the read voids the read (Langston re-reads `restart_time` at read time). Langston found no open `DEPLOY_WINDOWS` row protecting 10:28–10:58Z; CC-A holds no deploy intent in it (B-SYMBOL-CLASS-IDENTITY deploys only after this batch closes).
+
 **Falsifier, stated plainly:** FAIL if the median of Dec 2's six passes is above 56% or below 28%, or if two or more of the six passes are above 70%.
 **Why these bounds discriminate:** a restart-driven effect would show as an ELEVATED share. The 56% ceiling sits about 5 points above the highest single minute on either control day across 10:25–10:59 (51.4%), and the 70% spike line sits about 19 points above it. Dec 2's 09:14–09:19Z minutes, 13–18 min after boot, ran 64–85%; if that were restart residue still present at 90+ min, this criterion fails. The 28% floor guards nothing restart-related and is kept only because it was written.
 
+## Record correction
+`1577621212576751729` labelled the whole Dec 2 series "(boot 718)". It straddles the restart: 08:00–08:55Z is boot **717**; boot 718 starts 09:01Z (`frictionSinceBoot` 1172 → 0 across the 08:59:37 → 09:01:39Z gap). So Dec 2's 09:05–09:20Z spike sits in the first 20 minutes after boot and cannot by itself carry "time of day"; it is the restart-free Dec 1 series (Langston: 359 consecutive minutes 05:02–11:00Z, no gaps, counter monotonic) that does. `MISTAKE: wrong-object [B-UNIVERSE-REFRESH-ACTS] — one boot label applied across a restart boundary.`
+
 ## Honest limits
+- **A PASS may not be cited as "the no-side population is unchanged."** It says only that today's no-side share at this hour sits inside the no-restart days' band at the same hour; the looks denominator itself fell ~21% (Langston's caveat).
 - Two control days, one hour each. A PASS says the 10:30–10:55Z share is inside what no-restart days show at that hour; it does not prove the restart had no effect in the first ~20 minutes after boot (Dec 1's own 09:15/09:20Z passes reached 81%/76% with no restart, so that window cannot separate the two).
 - The Dec 2 looks denominator is ~20% smaller than Dec 1's. The share removes the scale but not any change in WHICH symbols are looked at.
 
