@@ -805,3 +805,56 @@ KD-121 citation above incorporate his two corrections. The parent retains its Ve
 Follow-up 1 adds the deciding age and width to the hourly `[8a-P4c][VTS_XS_SYM]` refusal line; it is telemetry only and rides the 8c Phase B deploy. **Step 4:** PROCEED with two conditions, both carried by `936a3fc14` and confirmed by Langston at the graded ref `5e5bc7e1e` (Discord `1577484656217948256`). **Step 5:** CI run `46780851148` on `d3935c422` (which carries `936a3fc14` and `14383cd00`), 4/4 green, verified by Langston at the Actions API (Discord `1577491867535147130`). His Step-6 condition: the 8c Phase B deploy needs a green run at the sha it actually carries, not this one.
 
 **Residual, disposition (5) — no work, withdrawn on this citation.** The exit-lane census at `server/tests/unit/b-price-side-8a-p4c-inc3-guard.test.ts:63` (at `d3935c422`) counts `selectVtsXstockExitBid(trade.symbol,` and requires exactly 2. The two call sites at that ref are `server/services/vts-runner.ts:3984` (`_xsExit`, real lane) and `:4812` (`_sx`, shadow lane), both passing `trade.symbol` first, and the read fence at `:74` covers exactly those two bindings. A call site passing a different first argument would be counted by neither `:63` nor `:74`. No such call site exists at the ref, so nothing is unguarded today. The citation that dissolves it is the two-site set above. The trigger to reopen it is a third exit lane, or either existing site changing its first argument: whoever adds it must widen `:63`'s pattern in the same commit.
+
+### 8c OFF-removal Phase B (+ follow-up 1) — Steps 6-10 record (CC-C, 2026-12-02)
+
+**What it is for.** Active crypto signals are now born on the real sides of the book — entry on the ask, stop and target re-derived onto the bid — with no midpoint fallback; a failed build refuses the signal. Phase B deletes the switch that could turn this off, so it is permanent. Follow-up 1 adds the deciding age and width to the hourly VTS xStock refusal line.
+
+**Step 6.** `dt-deploy dffd30c0e0eb353124ae86500eae5c25c61075d6 --by cc-c` at 11:44:40Z; migration 11:44:56Z; pm2 restart 719. Langston post-hoc deploy confirm Discord `1577652734214279220`.
+**Step 7.** Record `Change Lists/B_PRICE_SIDE_BY_JOB_8C_OFF_REMOVAL_STEP7.md` (commit `7655d06bc`): three knob rows unchanged, switch row gone, migration once, running build = deployed head, boot verified the knobs, funnel under the new build (book 252/20/232, ladder 252/245/7), seven refusal warn lines = the funnel's seven, VTS stays unstamped, fu1 fields populated. Staging UI checked in Claude-in-Chrome (Paper Trading and Crypto Filter Diagnostics serve).
+**Step 8.** Langston PROCEED, Discord `1577658914516901961`, re-derived at the objects; only the UI row ruled on reported fact (not load-bearing).
+**Step 9.** One correction (`be9db0253`): P8-k's "58 lines on 8 symbols" was a wrong-object count; the window holds 476 `maker_not_positive` lines = 266 active-lane on 16 crypto symbols + 210 VTS-lane. No objective failed; no code changed.
+**Step 10.** P9 retired the one-time cutover gate (`6e74c4b59`; change list §P9). System Manual and System Impact Map content (`8ae570024`). Ledger below.
+
+**UI limitation, stated.** The Paper Trading page cannot show whether a signal was born `sided` or `mid`; the stamp lives in row metadata only. UI checks prove the pages serve, not the geometry.
+**What this does not establish.** A `sided` stamp on a naturally opened crypto row (no active crypto open since deploy — a later re-check, not a gate). The no-side population is not claimed unchanged; the old predicate PASS is never cited for that. The installed `dt-deploy` still differs from the repo until it is hand-installed (sha256 `a3b7dd01…`).
+
+CHANGE-CLASS: sub_batch
+
+| tier | document | verdict | one line |
+|---|---|---|---|
+| T1 | `BATCH_CATALOG.md` | ✅ | one 8c Phase B line: deployed, switch deleted, gate retired |
+| T1 | `PHASE_HISTORY.md` | ✅ | 2026-12-02: active crypto signals born on the real sides, permanently |
+| T1 | `SPRINT_TO_LIVE_PLAN.md` | ✅ | row 17 Phase B deployed, Step 8 PROCEED, Step 10 done, next Step 11; row 14a no longer waits on 8c B |
+| T1 | `PHASE_19_PLAN.md` | N/A | no row there — not a `P19-*` batch |
+| T1 | shared `MEMORY.md` | N/A | it names no 8c state and points per-lane price-side state at the System Manual, which is updated |
+| T1 | `MEMORY_CC_C.md` | ✅ | position block to Step 10 done, next Step 11, with the new refs |
+| T1 | the batch `SCOPE` | N/A | objectives unchanged; P9 was already scoped |
+| T1 | the batch `PRE_AUDIT` | N/A | P9 obligations discharged against it, no content change |
+| T1 | completion report | ✅ | this section, in the parent's progress report (converts at parent close) |
+| T1 | `Observation` column | N/A | no observation window; the natural-row stamp is a re-check, not a gate |
+| T1 | `CC_C_SESSION_TASK_LIST.md` | ✅ | row 17 records Phase B deployed and Step 10 done |
+| T1 | CC-A / CC-B / CC-INFRA task lists | N/A | not mine |
+| T1 | Langston's `MEMORY.md` | ✅ | sprint-gate line replaced via `langston-memory-write` (part `00-legacy.md`): switch deleted, gate retired, install owed; loaded set 140,829 → 140,826 B vs ceiling 143,856 |
+| T2 | `SYSTEM_MANUAL.md` | ✅ | states the sided arm; the printed net-geometry formula is marked as the `mid` arm only |
+| T2 | `SYSTEM_IMPACT_MAP.md` | ✅ | new S30 entry for the active crypto birth level build; S27 funnel entry updated |
+| T2 | `RUNNING_ISSUES.md` | ✅ | #1252 and #1253 annotated (homes unchanged) |
+| T2 | `CHANGES_AND_FIXES.md` | N/A | no bug or risk opened or closed; a planned retirement |
+| T2 | `POST_AUDIT_ROADMAP.md` | N/A | no phase-level change |
+| T2 | `ADJUSTMENT_FRAMEWORK.md` | N/A | it never listed the switch (grep at HEAD: 0); the three knobs are unchanged |
+| T2 | `AUTHORITY_BASELINE.md` | N/A | no constitutional change |
+| T2 | `STORAGE_POLICY.md` | N/A | no table or retention change |
+| T2 | `MULTI_ASSET_VTS_EXPANSION_PLAN.md` | N/A | VTS behaviour unchanged |
+| T2 | `ASSET_CLASS_ONBOARDING_WORKFLOW.md` | N/A | no onboarding learning |
+| T2 | `BUILD_METHOD_PLAYBOOK.md` | N/A | method unchanged |
+| T2 | `LANGSTON_ARCHITECTURE.md` | N/A | reviewer build unchanged |
+| T2 | `CLAUDE.md` / `CONDUCT.md` | N/A | no stable rule changed |
+| T2 | `_archive/CLAUDE_MD_RULE_HISTORY.md` | N/A | no `CLAUDE.md` change |
+| T2 | `DELETED_COMPONENTS_LOG.md` | ✅ | gate block, verifier and census logged with blast radius and archive paths (`6e74c4b59`) |
+| T2 | `MISTAKE_PATTERNS.md` | N/A | no `MISTAKE:` trailer this step (the P8-k correction was recorded at Step 9) |
+| T2 | `GOVERNANCE_EXCEPTIONS.md` | N/A | no exception granted |
+| T2 | `ALERT_HANDLING_PROTOCOL.md` | N/A | process unchanged |
+| T2 | `DELIVERY_BOARD_PROTOCOL.md` | N/A | board unchanged |
+| T2 | `CLAUDE_CODE_FEATURE_WATCH.md` | N/A | not this batch |
+| — | `ACTIVE_PATH_FLOW.md` (mine) | N/A | it maps the feed and exit hops, which this batch did not change; it has no birth-level section |
+| — | change list | ✅ | P9 section: removed pieces, census with control, install sha |
