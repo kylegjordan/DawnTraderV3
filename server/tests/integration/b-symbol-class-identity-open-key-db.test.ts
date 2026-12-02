@@ -90,6 +90,20 @@ describe('B-SYMBOL-CLASS-IDENTITY P15 open-position key on Postgres', () => {
 
     const held = await db.select().from(activeOpenPositions).where(eq(activeOpenPositions.symbol, symbol));
     expect(held).toHaveLength(2);
+
+    // The raw error the catch reads: a direct insert of a same-class duplicate must surface pg's 23505 with the rule
+    // named on `error.constraint`. Without this, the catch's message-text fallback would let D-3 pass even if the
+    // driver stopped passing `constraint` through (Langston G1, D-3).
+    let raw: { code?: string; constraint?: string } | undefined;
+    try {
+      const [stray] = await db.insert(activeOpenPositions)
+        .values({ ...(open(symbol, 'crypto_spot', '32') as object), mode: 'paper' } as never).returning();
+      if (stray) made.push(stray.id);
+    } catch (error) {
+      raw = error as { code?: string; constraint?: string };
+    }
+    expect(raw?.code).toBe('23505');
+    expect(raw?.constraint).toBe('unique_symbol_class_mode');
   });
 
   it('D-4 the same instrument still holds one slot per mode', async (ctx) => {
