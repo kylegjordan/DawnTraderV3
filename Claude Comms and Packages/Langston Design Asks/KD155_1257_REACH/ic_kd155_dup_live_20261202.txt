@@ -1,0 +1,14 @@
+{
+ "deferred_births_rows_per_post_final_mint(3=3+)": {
+  "0": 1,
+  "1": 5255,
+  "2": 363,
+  "3": 33
+ },
+ "extra_lookups_on_single_row_mints": 6184,
+ "multi_row_mints_spanning_2+_files": 0,
+ "post_final_extra_lookups": 6895,
+ "post_final_mints": 5652
+}
+exit=0
+/root/ic_kd155.out
