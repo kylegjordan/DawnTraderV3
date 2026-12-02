@@ -203,6 +203,18 @@
       }
     },
     {
+      "path": "scripts/analysis/kd121_coverage.py",
+      "markers": {
+        "dt_sql": 3
+      }
+    },
+    {
+      "path": "scripts/analysis/kd121_replay_extract.py",
+      "markers": {
+        "dt_sql": 3
+      }
+    },
+    {
       "path": "scripts/analysis/xs_frame_false_hollow.py",
       "markers": {
         "direct_psql": 1
