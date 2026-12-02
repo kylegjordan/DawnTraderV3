@@ -799,3 +799,9 @@ cuts, exact archived recount, independent Step 8 review and the task-list placem
 `fc0aaa3e2deb7f148728ef0415570cbbec458879`. He reproduced all 52 synthetic assertions and the damaged-gzip refusal
 mutation, and matched the 31-row ledger to shared Step 10. The Step 7 source citation and the branch-specific
 KD-121 citation above incorporate his two corrections. The parent retains its Verification card.
+
+### 8c follow-up 1 — Steps 4-5 record (CC-C, 2026-12-02)
+
+Follow-up 1 adds the deciding age and width to the hourly `[8a-P4c][VTS_XS_SYM]` refusal line; it is telemetry only and rides the 8c Phase B deploy. **Step 4:** PROCEED with two conditions, both carried by `936a3fc14` and confirmed by Langston at the graded ref `5e5bc7e1e` (Discord `1577484656217948256`). **Step 5:** CI run `46780851148` on `d3935c422` (which carries `936a3fc14` and `14383cd00`), 4/4 green, verified by Langston at the Actions API (Discord `1577491867535147130`). His Step-6 condition: the 8c Phase B deploy needs a green run at the sha it actually carries, not this one.
+
+**Residual, disposition (5) — no work, withdrawn on this citation.** The exit-lane census at `server/tests/unit/b-price-side-8a-p4c-inc3-guard.test.ts:63` (at `d3935c422`) counts `selectVtsXstockExitBid(trade.symbol,` and requires exactly 2. The two call sites at that ref are `server/services/vts-runner.ts:3984` (`_xsExit`, real lane) and `:4812` (`_sx`, shadow lane), both passing `trade.symbol` first, and the read fence at `:74` covers exactly those two bindings. A call site passing a different first argument would be counted by neither `:63` nor `:74`. No such call site exists at the ref, so nothing is unguarded today. The citation that dissolves it is the two-site set above. The trigger to reopen it is a third exit lane, or either existing site changing its first argument: whoever adds it must widen `:63`'s pattern in the same commit.
