@@ -115,6 +115,29 @@ describe('P19-B6.5c — resolvePatternConsumingStrategy (crypto_spot, exact-matc
     });
   });
 
+  describe('B-SYMBOL-CLASS-IDENTITY (KD-150) — an unwired class REFUSES, never a counted drop', () => {
+    it('every registered class with no materialized tree throws, for a canonical AND a null pattern, and counts nothing', async () => {
+      const { ASSET_CLASSES: REGISTRY } = await import('../../../shared/asset-classes.js');
+      const { CANONICAL_REGIME_STRATEGY_MAP } = await import('../../config/canonical-regime-strategy-map.js');
+      const unwired = Object.values(REGISTRY).filter(c => !(c in CANONICAL_REGIME_STRATEGY_MAP));
+      // The perps are the case KD-150 is about; the test is void if they are wired or absent.
+      expect(unwired).toContain('crypto_perp');
+      expect(unwired).toContain('xstock_perp');
+      for (const cls of unwired) {
+        expect(() => resolvePatternConsumingStrategy('HIGH_VOLATILITY_UNSTABLE', 'PINBAR', cls as any))
+          .toThrow(/no materialized regime-strategy tree/);
+        expect(() => resolvePatternConsumingStrategy('HIGH_VOLATILITY_UNSTABLE', null, cls as any))
+          .toThrow(/no materialized regime-strategy tree/);
+      }
+      expect(Object.keys(getPatternNoMatchDropStats())).toHaveLength(0);
+    });
+
+    it('wired classes still resolve (control: the refusal is class-specific)', () => {
+      expect(resolvePatternConsumingStrategy('HIGH_VOLATILITY_UNSTABLE', 'PINBAR', CRYPTO)?.strategy).toBe('reverse_impulse');
+      expect(() => resolvePatternConsumingStrategy('HIGH_VOLATILITY_UNSTABLE', 'PINBAR', 'xstock_spot' as any)).not.toThrow();
+    });
+  });
+
   describe('selectContextAwareStrategy fallback contract UNCHANGED (shared with VTS/xStock)', () => {
     it('still falls back (hybrid_fallback) where the exact-match resolver drops — proves no contract change', () => {
       // PINBAR in TFS has no PINBAR consumer → resolvePatternConsumingStrategy returns null (drop),

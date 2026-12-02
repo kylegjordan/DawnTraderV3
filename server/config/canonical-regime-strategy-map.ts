@@ -956,13 +956,23 @@ export function resolvePatternConsumingStrategy(
   detectedPattern: string | null,
   assetClass: import('../../shared/asset-classes.js').AssetClass,
 ): { strategy: string; signalType: CanonicalSignalType; patternType: CanonicalPatternType } | null {
+  // B-SYMBOL-CLASS-IDENTITY (KD-150, Langston 1577738986472870101): an UNWIRED
+  // class throws, exactly as selectContextAwareStrategy does (B-4.7). The old
+  // optional chain returned null for a class with no materialized tree, and that
+  // null was COUNTED below as a pattern-coverage drop — a wiring gap reported as
+  // a market outcome. Checked before the pattern so the refusal does not depend
+  // on what was detected.
+  const classTree = CANONICAL_REGIME_STRATEGY_MAP[assetClass as AssetClassKey];
+  if (!classTree) {
+    throw new Error(`[B-SYMBOL-CLASS-IDENTITY] resolvePatternConsumingStrategy: asset class '${assetClass}' has no materialized regime-strategy tree — wire it in ASSET_CLASS_OVERRIDES before onboarding.`);
+  }
+
   const canonicalPattern = normalizePatternToCanonical(detectedPattern);
   if (!canonicalPattern) {
     return null; // unrecognized pattern — nothing to route, not a regime-coverage drop
   }
 
-  const classTree = CANONICAL_REGIME_STRATEGY_MAP[assetClass as AssetClassKey];
-  const mapping = classTree?.[regime];
+  const mapping = classTree[regime];
   if (!mapping || mapping.strategies.length === 0) {
     recordPatternNoMatchDrop(canonicalPattern, regime, assetClass);
     return null;
