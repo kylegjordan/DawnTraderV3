@@ -1,6 +1,6 @@
 # B-VTS-RESTART-REPLAY-PROOF (KD-121) — STEP 4 CHANGE LIST (Langston code review)
 
-**Owner:** ANALYST Claude (CC-C) · **Plan:** `SPRINT_TO_LIVE_PLAN.md` row 17 return order (KD-121) · **Ref to review:** the pushed head of `origin/migration/aws-supabase` named in the pointer post. Batch commits: `17854755c`, `d26b57041`, `a6ac9ffe3`, `aade5273e` (Step 3); `6a9f8722f`, `85cf5fe8d` (Step-2 fold-ins, already cleared).
+**Owner:** ANALYST Claude (CC-C) · **Plan:** `SPRINT_TO_LIVE_PLAN.md` row 17 return order (KD-121) · **Ref to review:** the pushed head of `origin/migration/aws-supabase` named in the pointer post. Batch commits: `17854755c`, `d26b57041`, `a6ac9ffe3`, `aade5273e` (Step 3); `2c19a6eaf` (Step-3 CI fix, register files only); `6a9f8722f`, `85cf5fe8d` (Step-2 fold-ins, already cleared).
 
 ## HEADER — THE THREE FIELDS
 
@@ -41,6 +41,7 @@ The four Step-3 commits (`git show --stat` on each) touch exactly:
 - `scripts/analysis/kd121_coverage.py` (new, B6 coverage read) — `a6ac9ffe3`
 - `scripts/analysis/kd121_build_fixtures.py` (new, the independent reference that writes `expected`) — `aade5273e`
 - the pre-audit (`d26b57041`, `a6ac9ffe3`) and this change list
+- `scripts/db-helper-retire/surface-baseline.json` + `typed-exclusions.json` — `2c19a6eaf`. **CI run `46980692811` failed Test Suite at `bf7e46343`:** the connection-marker register did not list the two new `dt-sql` readers. Both added with `dt_sql: 3` (the count is textual — docstring mentions count) and excluded as `governed_dt_sql_consumer`. Positive control: before the edit `validate.mjs` failed with CI's message; after, it exits 0 (104 classified paths) and `validator.test.mjs` passes 30. Register data, not runtime.
 Nothing under `server/services/`, `server/asset_classes/`, `shared/`, `client/` or `drizzle/`.
 ⚠️ **`tsc` does not cover test files** (they are excluded from the TypeScript Check job); vitest runs them transpile-only. Type errors in the test file would not fail CI — the Test Suite job is the only gate on it.
 ✅ **Checked by hand instead:** whole-program `tsc --noEmit` with the repo `tsconfig.json` and only the `**/*.test.ts` exclude lifted, at this local head: **0 diagnostics in `kd121-telemetry-replay.test.ts`.** Positive control — the same run reports 401 diagnostic lines in 30+ other test files (e.g. `symbol-canonicalizer.test.ts` 38), so the instrument does read test files. (Also evidence for my own row `3n.r` `B-TSC-COVERS-TESTS`.)
