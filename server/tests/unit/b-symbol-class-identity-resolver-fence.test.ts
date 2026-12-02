@@ -148,4 +148,22 @@ describe('B-SYMBOL-CLASS-IDENTITY G2b r2: every order call routes a fee refusal'
     }
     expect(offenders).toEqual([]);
   });
+
+  // G2b r2 fence note (Langston 1577639759977644245): the call census above matches the literal receiver
+  // `orderPlacer.`, so a second consumer naming its field anything else would walk past it. This census
+  // counts CONSTRUCTIONS of the placer instead, which no field name can hide. Positive control: it must find
+  // the engine's own construction, so a broken walk or pattern fails here rather than passing on silence.
+  it('the order placer is constructed in exactly one production place, the engine', () => {
+    const NEW_PLACER = /\bnew\s+PaperOrderPlacer\s*\(/;
+    const sites: string[] = [];
+    for (const rel of tsFiles(join(ROOT, 'server'), (r) => !r.includes('/tests/'))) {
+      readFileSync(join(ROOT, rel), 'utf8').split(/\r?\n/).forEach((raw, i) => {
+        const t = raw.trim();
+        if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*')) return;
+        if (NEW_PLACER.test(t.replace(/\/\/.*$/, ''))) sites.push(`${rel}:${i + 1}`);
+      });
+    }
+    expect(sites).toHaveLength(1);
+    expect(sites[0].startsWith(`${ENGINE}:`)).toBe(true);
+  });
 });

@@ -318,3 +318,37 @@ Checks: the fence test and the sweep test pass (22); the tsc baseline gate holds
 
 ### THE ONE QUESTION FOR ROUND 2
 Is wrapping the port CALL (rather than adding guards inside `PaperOrderPlacer`) the shape you meant? I chose the call site because it is where the refusal can reach `_countCloseRefusal` / `recordOpenFailed`; the placer has no access to either.
+
+---
+
+## G2b ROUND 2 — PROCEED (Langston `1577639759977644245`, at `39f7698b1`) and the follow-ups landed in this push
+
+He ruled the call-site shape correct (the placer is side-effect-free, so a refusal at the `await` leaves nothing mutated) and asked for the items below in the same push, no round 3.
+
+### (a) FIX — the maker leg alerted the wrong cause
+**His finding:** the maker leg passed `contract: null`, and `_countCloseRefusal` read `null` as "the contract rows are unseeded", so a fee refusal was titled *"close-fill contract unseeded"* and told the operator to seed the wrong table.
+- `server/services/active-execution-engine.ts:334` NEW `export const CLOSE_REFUSAL_FEE_UNPRICED = 'fee_unpriced'` — one name for the reason, used by both legs.
+- `:4748-4760` `_countCloseRefusal` branches on the REASON before it looks at the contract: a `fee_unpriced` refusal is titled *"Close refused — no fee model for `<symbol>` (`<class>`)"* (or the FLATTEN variant), fires once per streak, deduped by instrument (`close-refused`). The contract-unseeded branch is reached only for its own cause.
+- `:4990` (maker) and `:5070` (taker) both pass the constant.
+- **Tests:** `server/tests/unit/b-feed-mismatch-fix.test.ts:384` — three cases: a maker-leg fee refusal is titled with the fee cause and never the seeding instruction; the taker leg keeps its title; one alert per streak. **Mutation-proved:** routing `fee_unpriced` back through the null-contract branch fails them.
+
+### (b) STATED — `installUniverse` refuses the whole set, by choice
+**His ask (owed since round 1):** state which was chosen.
+**Chosen: refuse the whole set.** `server/asset_classes/xstock_spot/universe-service.ts:112-123` — any symbol that does not round-trip through the normaliser makes the load throw `AssetSymbolKeyRefusal`; the PREVIOUS universe stays installed, and the boot reports `[CRITICAL]` (`index.ts:76-80`; `universe-service.ts:150-153`, `:189-192`).
+**Why not drop the offending symbol:** a symbol that fails the round-trip means the source itself writes keys in a shape the system does not expect. Dropping it would install a universe that is silently one name short and keep loading from a source we have just shown to be wrong; the defect would surface later as a missing instrument, not as a refused load. Refusing keeps the last universe known to be clean and makes the defect loud at the moment it appears. Measured 2026-12-01 on staging: 474 of 474 active symbols are already canonical, so this is not expected to fire. **Cost, stated:** one bad row holds back every other change in that refresh until it is fixed.
+
+### (c) NOTE — the fee is priced inside the port, which does not survive the live swap
+`server/services/execution/types.ts:170-176`, beside the promise of `LiveOrderPlacer` (`:167-168`): the engine prices the fee inside the placer call, so a live placer that submits before pricing would turn the clean refusal into an open failure on an order already at the venue. **Before live mode: resolve the fee before the port call and pass it on the request.** Recorded here and in the code; no new slot, per his disposition.
+
+### (d) FOLDED — the stop-time cleanup priced its close outside its own ladder
+**His finding:** `active-engine-service.ts:510` read the taker fee inline at the booking call, past every rung of the `_cantPrice` ladder; latent (a perp is caught first by the fill-depth rung). His recommendation, (1) fold into row 19, taken.
+- `server/services/active-engine-service.ts:484-495` — the taker fee is read as one more rung: a throw from the friction read, or a non-finite rate, leaves the row OPEN with the existing *"Stop-time cleanup left trade … unclosed"* alert (`reconcile-left-open`), reason *"no fee model for its class (<why>)"*.
+- `:520` the booking uses the value the ladder already read (`feePercent: _takerFeePercent`) — no second read.
+- **Tests:** `server/tests/unit/b-close-writer-costs-stop-cleanup.test.ts:106-118` NEW C-6 — with the friction read throwing, the result is `{reconciled: 0, stillOpen: 1, errors: 0}`, no update, one alert naming the cause. Positive control in the same file: the default friction mock prices the close and C-2 still books it. **Mutation-proved:** removing the rung fails C-6. File 14/14.
+
+### (e) FENCE — census constructions, not call text
+**His note (not a gate):** the call census matches the literal `orderPlacer.`, so a consumer naming its field anything else walks past it.
+- `server/tests/unit/b-symbol-class-identity-resolver-fence.test.ts:151-170` NEW — every non-comment `new PaperOrderPlacer(` across production `server/` files; exactly one, in the engine (`active-execution-engine.ts:1270`). Finding the engine's own construction is its positive control. **Mutation-proved:** a second construction appended to `order-placer.ts` fails it; restored, file 10/10.
+
+### Results for this push
+The four test files above pass; `node scripts/check-tsc-baseline.mjs` 314/314. CI is the instrument for the integration files this laptop cannot reach.

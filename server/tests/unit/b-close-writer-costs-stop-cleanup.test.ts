@@ -18,6 +18,7 @@ const h = vi.hoisted(() => ({
   getPriceWithFallback: vi.fn(),
   resolveFillDepthGateConfig: vi.fn(),
   addAlert: vi.fn(async () => undefined),
+  friction: vi.fn((_c: string) => ({ feeRateMaker: 0.0025, feeRateTaker: 0.004 })),
 }));
 vi.mock('../../storage', async (orig) => {
   const real = await orig<Record<string, any>>();
@@ -37,7 +38,7 @@ vi.mock('../../services/execution/depth-gate-config.js', async (orig) => ({
   ...(await orig<Record<string, unknown>>()), resolveFillDepthGateConfig: h.resolveFillDepthGateConfig,
 }));
 vi.mock('../../core/math/cost-model.js', async (orig) => ({
-  ...(await orig<Record<string, unknown>>()), getFrictionForAssetClass: () => ({ feeRateMaker: 0.0025, feeRateTaker: 0.004 }),
+  ...(await orig<Record<string, unknown>>()), getFrictionForAssetClass: (c: string) => h.friction(c),
 }));
 vi.mock('../../services/system-alerts.js', async (orig) => ({ ...(await orig<Record<string, unknown>>()), addAlert: h.addAlert }));
 
@@ -56,6 +57,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   Object.values(h).forEach((f) => f.mockClear());
+  h.friction.mockImplementation((_c: string) => ({ feeRateMaker: 0.0025, feeRateTaker: 0.004 }));
   h.getPriceWithFallback.mockResolvedValue(QUOTE);
   h.resolveFillDepthGateConfig.mockResolvedValue({ warmthMaxAgeMs: 15000, sufficiencyMultiple: 2, minLevels: 1, beyondDepthPenaltyBps: 50 });
 });
@@ -99,6 +101,19 @@ describe('B-CLOSE-WRITER-COSTS P-11 — the engine-stop cleanup books real costs
     expect(r).toEqual({ reconciled: 0, stillOpen: 1, errors: 0 });
     expect(h.updateClosedTrade).not.toHaveBeenCalled();
     expect(String((h.addAlert.mock.calls[0] as any)[0].body)).toContain('no entry slippage on its record');
+  });
+
+  // B-SYMBOL-CLASS-IDENTITY G2b r2 (Langston 1577639759977644245): an unpriceable class is one more rung of the ladder.
+  // POSITIVE CONTROL (mutation-proved while writing): dropping the fee rung from `_cantPrice` makes the class's throw
+  // escape the ladder, so no left-open alert is raised and this test fails.
+  it('C-6 a class whose fee model throws is LEFT OPEN and alerted, never thrown out of the cleanup', async () => {
+    h.friction.mockImplementation(() => { throw new Error('no friction model wired'); });
+    h.getClosedTrades.mockResolvedValue([RECORD]);
+    const r = await reconcileIncompleteTrades('paper', 'sess-1');
+    expect(r).toEqual({ reconciled: 0, stillOpen: 1, errors: 0 });
+    expect(h.updateClosedTrade).not.toHaveBeenCalled();
+    expect(h.addAlert).toHaveBeenCalledTimes(1);
+    expect(String((h.addAlert.mock.calls[0] as any)[0].body)).toContain('no fee model for its class (no friction model wired)');
   });
 
   it('C-3 a record with no entry fee (fees) is LEFT OPEN and alerted, never booked with a zero', async () => {

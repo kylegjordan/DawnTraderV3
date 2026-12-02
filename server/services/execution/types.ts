@@ -167,6 +167,14 @@ export interface CloseOrderRequest {
  * `FillResult`. Implementations: `PaperOrderPlacer` (B3a, this batch) and a
  * future `LiveOrderPlacer` (B7).
  *
+ * ⚠️ LIVE-SWAP NOTE (B-SYMBOL-CLASS-IDENTITY G2b r2, Langston 1577639759977644245): the engine
+ * prices the fee INSIDE the placer call (its `feePercentFor` leaf is the callback the placer
+ * invokes), and both order-port call sites catch `FeeUnpricedError` as a clean refusal. That is
+ * safe for paper, which never leaves the process. A `LiveOrderPlacer` that SUBMITS to the venue
+ * before it prices the fee would turn that catch into an open failure on an order that has
+ * already reached the venue. ⇒ Before live mode: resolve the fee BEFORE the port call and pass
+ * it on the request, so an unpriceable class refuses before anything is sent.
+ *
  * ⚠️ CLOSE-SEAM STATE RULE (Langston Step-2 C3 — BINDING): a `closeOrder` that
  * returns a non-`filled` status (or throws, contained) MUST leave the position
  * OPEN with the close NOT recorded — it is retried on the next exit-monitor

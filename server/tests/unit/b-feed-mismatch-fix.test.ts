@@ -85,7 +85,7 @@ vi.mock('../../asset_classes/xstock_spot/book-state-tracker.js', async (orig) =>
   assessBookStateNow: () => ({ ok: false }),
 }));
 
-import { ActiveExecutionEngine } from '../../services/active-execution-engine.js';
+import { ActiveExecutionEngine, CLOSE_REFUSAL_FEE_UNPRICED } from '../../services/active-execution-engine.js';
 import { PaperOrderPlacer } from '../../services/execution/order-placer.js';
 import { walkAboveReference } from '../../services/execution/close-fill-contract-config.js';
 
@@ -378,5 +378,41 @@ describe('B-CLOSE-WRITER-COSTS — the close refuses when its trade record does 
     await proto.closePosition.call(eng, 'pos-WLD/USD', 100, STOP, 'test', {}).catch(() => {});
     expect(h.findOpenTradeRecord).toHaveBeenCalledWith('paper', 'WLD/USD', 'crypto_spot');
     expect(unresolved()).toHaveLength(0);
+  });
+});
+
+describe('B-SYMBOL-CLASS-IDENTITY G2b r2 — an unpriceable fee names its own cause (Langston 1577639759977644245)', () => {
+  type Count = (this: unknown, p: unknown, c: unknown, r: string, y: boolean, f?: boolean) => Promise<boolean>;
+  const count = proto._countCloseRefusal as Count;
+  const titles = () => h.addAlert.mock.calls.map((c) => (c[0] as { title: string }).title);
+  const bodies = () => h.addAlert.mock.calls.map((c) => (c[0] as { body: string }).body);
+  const pos = { id: 'pos-AAPLx', symbol: 'AAPLx', assetClass: 'xstock_spot' };
+
+  // POSITIVE CONTROL (mutation-proved): deleting the fee_unpriced branch in _countCloseRefusal makes the maker-leg case
+  // fall to the cap===null arm and fail here on "close-fill contract unseeded".
+  it('maker leg (no contract): the first refusal alerts with the fee-model title, never "contract unseeded"', async () => {
+    const eng = fakeEngine();
+    await expect(count.call(eng, pos, null, CLOSE_REFUSAL_FEE_UNPRICED, false, false)).resolves.toBe(false);
+    expect(titles()).toEqual(['Close refused — no fee model for AAPLx (xstock_spot)']);
+    expect(bodies()[0]).toContain('fee model could not price');
+    expect(bodies()[0]).not.toContain('close_fill_contract');
+  });
+
+  it('taker leg at the cap: still the fee-model cause, never the no-book wording, and it never yields', async () => {
+    const eng = fakeEngine();
+    eng._closeRefusalStreak.set(pos.id, CONTRACT.coldRefusalCap - 1);
+    await expect(count.call(eng, pos, CONTRACT, CLOSE_REFUSAL_FEE_UNPRICED, true, false)).resolves.toBe(false);
+    expect(titles()).toEqual([]); // fires once per streak, on the first refusal only
+    const fresh = fakeEngine();
+    await count.call(fresh, pos, CONTRACT, CLOSE_REFUSAL_FEE_UNPRICED, true, false);
+    expect(titles()).toEqual(['Close refused — no fee model for AAPLx (xstock_spot)']);
+    expect(bodies()[0]).not.toContain('no book to walk');
+  });
+
+  it('a flatten alerts on its one attempt and says the position is left open', async () => {
+    const eng = fakeEngine();
+    eng._closeRefusalStreak.set(pos.id, 4);
+    await count.call(eng, pos, null, CLOSE_REFUSAL_FEE_UNPRICED, false, true);
+    expect(titles()).toEqual(['Close refused — FLATTEN left AAPLx OPEN (no fee model for xstock_spot)']);
   });
 });

@@ -330,6 +330,8 @@ export type OpenOutcome =
 export class FeeUnpricedError extends Error {
   readonly name = 'FeeUnpricedError';
 }
+/** The close-refusal reason both close legs pass when the fee leaf cannot price the class (`_countCloseRefusal`). */
+export const CLOSE_REFUSAL_FEE_UNPRICED = 'fee_unpriced';
 type OpenDepthGateResult =
   | { pass: false; reason: string; snapshot: DepthSnapshot | null; warmthMaxAgeMs: null }
   | { pass: true; reason: 'ok'; snapshot: DepthSnapshot; warmthMaxAgeMs: number };
@@ -4740,6 +4742,34 @@ export class ActiveExecutionEngine {
     const key = position.id;
     const streak = (this._closeRefusalStreak.get(key) ?? 0) + 1;
     this._closeRefusalStreak.set(key, streak);
+    // G2b r2 follow-up (Langston 1577639759977644245): an unpriceable fee is its OWN cause. It must not borrow the
+    // unseeded-contract wording (the maker leg passes no contract) nor the no-book wording (the taker leg at its cap).
+    // It never yields, and it alerts on the FIRST refusal — the fee model does not recover by retrying.
+    if (reason === CLOSE_REFUSAL_FEE_UNPRICED) {
+      if (isFlatten || streak === 1) {
+        try {
+          const { addAlert } = await import('./system-alerts.js');
+          await addAlert({
+            triggers_at: new Date(),
+            category: 'breakage',
+            severity: 'warning',
+            title: isFlatten
+              ? `Close refused — FLATTEN left ${position.symbol} OPEN (no fee model for ${String(position.assetClass)})`
+              : `Close refused — no fee model for ${position.symbol} (${String(position.assetClass)})`,
+            body: `The ${this.mode} close of ${position.symbol} was refused: the per-class fee model could not price `
+              + `asset class ${String(position.assetClass)}, so the close is refused rather than booked at fee 0 (fail-closed). `
+              + `Repair the fee_model row for that class. `
+              + (isFlatten ? `This was a stopped-engine FLATTEN with no retrying caller: the position is still open and nothing will retry it. ` : `The exit monitor retries every cycle. `)
+              + `The position's exposure is UNCHANGED while it holds. B-SYMBOL-CLASS-IDENTITY G2b. `
+              + `DISPOSITION: RESOLVE once the fee model is repaired and the position closes. This fires ONCE per streak and does NOT re-fire while the fee stays unpriced, so resolving it early does not re-arm it.`,
+            dedupe_key: instrumentAlertKey('close-refused', this.mode, position.assetClass, position.symbol),
+          });
+        } catch (alertErr) {
+          console.error(`[B-SYMBOL-CLASS-IDENTITY][CLOSE_REFUSAL_ALERT] addAlert failed for ${position.symbol}:`, alertErr);
+        }
+      }
+      return false;
+    }
     const cap = contract?.coldRefusalCap ?? null;
     const atCap = cap !== null && streak >= cap;
     // ⛔ B-FEED-MISMATCH-FIX Step-4 BLOCKER-2 (Langston): the cap assumes a RETRYING caller. A flatten gets exactly ONE
@@ -4957,7 +4987,7 @@ export class ActiveExecutionEngine {
       } catch (feeErr) {
         const _why = feeErr instanceof Error ? feeErr.message : String(feeErr);
         console.error(`[B-SYMBOL-CLASS-IDENTITY][CLOSE][FEE_UNPRICED] ${position.symbol} pos=${positionId} maker leg: ${_why} — position left OPEN`);
-        await this._countCloseRefusal(position, null, 'fee_unpriced', false, _isFlatten);
+        await this._countCloseRefusal(position, null, CLOSE_REFUSAL_FEE_UNPRICED, false, _isFlatten);
         return;
       }
       actualExitPrice = _mLimit;
@@ -5037,7 +5067,7 @@ export class ActiveExecutionEngine {
       } catch (feeErr) {
         if (!(feeErr instanceof FeeUnpricedError)) throw feeErr;
         console.error(`[B-SYMBOL-CLASS-IDENTITY][CLOSE][FEE_UNPRICED] ${position.symbol} pos=${positionId} taker leg: ${feeErr.message} — position left OPEN`);
-        await this._countCloseRefusal(position, _closeContract, 'fee_unpriced', false, _isFlatten);
+        await this._countCloseRefusal(position, _closeContract, CLOSE_REFUSAL_FEE_UNPRICED, false, _isFlatten);
         return;
       }
       // B-FEED-MISMATCH-FIX P1 — the warmth of the book just walked (pure, no await).

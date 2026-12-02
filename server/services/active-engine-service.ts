@@ -481,7 +481,17 @@ async function closeStaleRecordAtReference(
         const entrySlippage = _num((trade as any).slippage);
         const entryPrice = _num((trade as any).actualEntryPrice ?? trade.entryPrice);
         const quantity = _num(trade.quantity);
+        // B-SYMBOL-CLASS-IDENTITY G2b r2 (Langston 1577639759977644245, folded into row 19): the taker fee is read HERE,
+        // as one more rung of the ladder below, so a class with no fee model leaves the row OPEN with the alert rather
+        // than throwing out of the cleanup. It used to be read inline at the booking call, past every rung.
+        let _takerFeePercent = NaN;
+        let _feeWhy = 'a non-finite taker fee';
+        if (_cls) {
+          try { _takerFeePercent = getFrictionForAssetClass(_cls).feeRateTaker * 100; }
+          catch (feeErr) { _feeWhy = feeErr instanceof Error ? feeErr.message : String(feeErr); }
+        }
         const _cantPrice = !_cls ? `no valid asset class (${String((trade as any).assetClass)})`
+          : !Number.isFinite(_takerFeePercent) ? `no fee model for its class (${_feeWhy})`
           : !_cfg ? 'no fill-depth config for its class (the penalty)'
           : !Number.isFinite(entryFee) ? 'no entry fee on its record (fees)'
           : !Number.isFinite(entrySlippage) ? 'no entry slippage on its record (slippage)'
@@ -507,7 +517,7 @@ async function closeStaleRecordAtReference(
         }
         const fillPrice = referenceFillPrice(exitPrice, _cfg!.beyondDepthPenaltyBps);
         const { exitFee, exitSlippage } = closeFillCosts({
-          fillPrice, quantity, requestedPrice: exitPrice, feePercent: getFrictionForAssetClass(_cls!).feeRateTaker * 100,
+          fillPrice, quantity, requestedPrice: exitPrice, feePercent: _takerFeePercent,
         });
         const { grossPnl, totalCost, netPnl, netPnlPercent } = computeRealizedPnl({
           actualEntryPrice: entryPrice, actualExitPrice: fillPrice, quantity, entryFee, exitFee,
