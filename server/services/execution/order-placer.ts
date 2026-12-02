@@ -52,7 +52,7 @@ export type FeePercentResolver = (symbol: string, assetClass: AssetClass) => num
 export class PaperOrderPlacer implements OrderPlacer {
   /**
    * @param feePercentFor Per-asset-class fee resolver (B-4.5), e.g.
-   *                      `(symbol) => this.feePercentFor(symbol)` from the engine.
+   *                      `(s, ac) => this.feePercentFor(s, ac)` from the engine (the class is required, P4).
    */
   constructor(private readonly feePercentFor: FeePercentResolver) {}
 
