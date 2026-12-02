@@ -427,6 +427,14 @@ OLD verified exact R3 `8f97c294ed705fab920245762183632eec7bad71` still online on
   - The 09-28 archive control used before has rotated out, because only one error archive is kept, so it could not be re-run.
 - **Result:** the tab renders, the recorder's figures are populated, and the read stayed inside amendment 5's limits. UI leg PASS.
 
+**Step 7 host leg — P10 host removals, done December 2 12:08:52Z, OLD.** Item 14 put these at the Step-6 deploy; they were not done then, so the old line kept firing after the script was deleted.
+- **What the line did meanwhile:** `/var/log/dawntrader/b74-refresh.log` holds 7 runs that failed with `ERR_MODULE_NOT_FOUND` (counted as lines starting `Error [ERR_MODULE_NOT_FOUND]`) after 209 successful runs (control: lines `cache written to /tmp/b74-crypto-universe-cache.json`). The last success wrote the cache at 2026-11-25 03:00:02Z, matching the cache file's mtime. Each failure stopped at module load, so no refresh ran and the cache was not written.
+- **Crontab:** root's crontab saved to `/root/evidence/1018/root-crontab.before.20261202T120852Z` (15 lines). The edited copy differs by exactly one line, the b74 line (`diff`: `2d1`). Installed, then read back: `crontab -l` is byte-identical to `root-crontab.after.20261202T120852Z` (14 lines), and holds 0 lines naming `b74-refresh-universe`; the before-copy is the positive control for that grep.
+- **Cache:** `/tmp/b74-crypto-universe-cache.json` moved to `/root/evidence/1018/b74-crypto-universe-cache.json.removed.20261202T120852Z`; `/tmp` no longer holds it.
+- **Left, per the deletion log:** `b74-refresh.log` stays as history; it now has no writer.
+- **The in-app refresh, the one that replaced it:** `crypto_universe_refresh_cron` has one `natural` `succeeded` occurrence per day at 03:00Z for each of the 5 days Nov 28 to Dec 2 (ids `d504d000`, `4402f500`, `e858c637`, `fdafb811`, `bdb9f3e7`, in date order), and no other row. Read: `dt-sql --csv -c "select id, job_name, scheduled_for, first_source, status from scheduled_job_occurrences where job_name = 'crypto_universe_refresh_cron' and scheduled_for > now() - interval '5 days' order by scheduled_for"`, run 2026-12-02 ~12:20Z.
+- **OBJ-8 at runtime:** `module_constants` holds `passive_archive|*|*|*|*|b74_crypto_min_volume_24h_usd = 10000`. The production read is `getCachedNumberRequired` (`universe-loader.ts:266` at the ref), which throws when the row is absent, so each succeeded occurrence above is a run that read it.
+
 **Next.** Step 8: Langston's independent second pass on the deployed outcome.
 
 ## CODEX STEP-4 GATE RECORD
