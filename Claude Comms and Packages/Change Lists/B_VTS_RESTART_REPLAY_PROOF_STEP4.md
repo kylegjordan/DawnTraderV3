@@ -43,6 +43,7 @@ The four Step-3 commits (`git show --stat` on each) touch exactly:
 - the pre-audit (`d26b57041`, `a6ac9ffe3`) and this change list
 Nothing under `server/services/`, `server/asset_classes/`, `shared/`, `client/` or `drizzle/`.
 ⚠️ **`tsc` does not cover test files** (they are excluded from the TypeScript Check job); vitest runs them transpile-only. Type errors in the test file would not fail CI — the Test Suite job is the only gate on it.
+✅ **Checked by hand instead:** whole-program `tsc --noEmit` with the repo `tsconfig.json` and only the `**/*.test.ts` exclude lifted, at this local head: **0 diagnostics in `kd121-telemetry-replay.test.ts`.** Positive control — the same run reports 401 diagnostic lines in 30+ other test files (e.g. `symbol-canonicalizer.test.ts` 38), so the instrument does read test files. (Also evidence for my own row `3n.r` `B-TSC-COVERS-TESTS`.)
 
 ## THE LOAD-BEARING HUNKS (NEW files; inline so you do not have to open them)
 
