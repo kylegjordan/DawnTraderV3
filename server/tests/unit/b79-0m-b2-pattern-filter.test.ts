@@ -47,7 +47,6 @@ vi.mock('../../core/metrics/imf-metrics.js', () => ({
   calculateLogLiquidity: () => metrics.LQ,
   calculateVolNoise: () => metrics.VN,
   calculateCorrelation: () => metrics.Corr,
-  calculateIMFMetrics: () => ({ LQ: metrics.LQ, VolNoise: metrics.VN, Correlation: metrics.Corr }),
 }));
 
 import { evaluateXstockPatternFilter } from '../../asset_classes/xstock_spot/pattern-filter.js';

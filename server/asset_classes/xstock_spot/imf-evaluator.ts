@@ -25,7 +25,7 @@
  * ════════════════════════════════════════════════════════════════════════════
  */
 
-import { calculateIMFMetrics, calculateVolNoise, calculateCorrelation } from '../../core/metrics/imf-metrics.js';
+import { calculateVolNoise, calculateCorrelation } from '../../core/metrics/imf-metrics.js';
 import { calculateXstockDepthLQ } from './imf-liquidity.js';
 import { storage } from '../../storage.js';
 import type { OHLCData } from '../../types/market-regime.types';
@@ -197,6 +197,3 @@ export async function evaluateXstockFamilyIMF(
     metrics: { LQ, VolNoise, Correlation, DI },
   };
 }
-
-// Keep calculateIMFMetrics import referenced for back-compat (avoid removal flag).
-void calculateIMFMetrics;

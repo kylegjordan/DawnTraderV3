@@ -672,47 +672,41 @@ class ActiveFilterPoolService {
   }
 
   /**
-   * Phase 8.8.3-I9: Get volume info for a specific symbol
-   * Returns volume24h and volume bucket (High/Medium/Low/Very Low)
-   * Directive 8.8.4-C.14.A: Handles symbol format normalization (NANOEUR → NANO/EUR)
+   * B-SYMBOL-CLASS-IDENTITY P9: the one lookup both readers share. Before this change each reader
+   * matched on the BARE ticker, so a caller asking about an xStock whose ticker a coin also uses
+   * (ANT, for one) was handed the coin's pool entry. Now the caller states the class and an entry
+   * matches only when its stamped class equals it. Every writer to these two maps stamps
+   * assetClass 'crypto_spot' (addSurvivors' two branches and addPatternSurvivors), so an xStock
+   * request finds nothing — the same not-found it got for a ticker no coin shares — and an entry
+   * with no stamp is not found either (fail-closed rather than guessed).
+   * Directive 8.8.4-C.14.A's quote-suffix normalisation (NANOEUR -> NANO/EUR) and Phase 14.5's
+   * pattern-pool fallback are unchanged.
    */
-  getSymbolVolumeInfo(symbol: string, mode: 'paper' | 'live'): { volume24h: number; volumeBucket: 'High' | 'Medium' | 'Low' | 'Very Low' } {
-    const pool = this.getPool(mode);
-
-    // Try direct lookup first
-    let entry = pool.get(symbol);
-
-    // If not found and symbol has no slash, try to find canonical format
-    if (!entry && !symbol.includes('/')) {
+  private findEntry(assetClass: AssetClass, symbol: string, mode: 'paper' | 'live'): ActiveFilteredPair | undefined {
+    const quoteCurrencies = ['USDT', 'USDC', 'EUR', 'USD', 'BTC', 'ETH', 'GBP', 'JPY', 'CAD', 'AUD', 'CHF'];
+    const lookIn = (pool: Map<string, ActiveFilteredPair>): ActiveFilteredPair | undefined => {
+      const direct = pool.get(symbol);
+      if (direct) return direct;
+      if (symbol.includes('/')) return undefined;
       // Try common quote currencies (longest first to avoid partial matches)
-      const quoteCurrencies = ['USDT', 'USDC', 'EUR', 'USD', 'BTC', 'ETH', 'GBP', 'JPY', 'CAD', 'AUD', 'CHF'];
       for (const quote of quoteCurrencies) {
         if (symbol.endsWith(quote)) {
-          const base = symbol.slice(0, -quote.length);
-          const canonicalSymbol = `${base}/${quote}`;
-          entry = pool.get(canonicalSymbol);
-          if (entry) break;
+          const found = pool.get(`${symbol.slice(0, -quote.length)}/${quote}`);
+          if (found) return found;
         }
       }
-    }
+      return undefined;
+    };
+    const entry = lookIn(this.getPool(mode)) ?? lookIn(this.getPatternPoolMap(mode));
+    return entry && entry.assetClass === assetClass ? entry : undefined;
+  }
 
-    // Phase 14.5: Also check pattern pool if not found in quant pool
-    if (!entry) {
-      const patternPool = this.getPatternPoolMap(mode);
-      entry = patternPool.get(symbol);
-      if (!entry && !symbol.includes('/')) {
-        const quoteCurrencies = ['USDT', 'USDC', 'EUR', 'USD', 'BTC', 'ETH', 'GBP', 'JPY', 'CAD', 'AUD', 'CHF'];
-        for (const quote of quoteCurrencies) {
-          if (symbol.endsWith(quote)) {
-            const base = symbol.slice(0, -quote.length);
-            const canonicalSymbol = `${base}/${quote}`;
-            entry = patternPool.get(canonicalSymbol);
-            if (entry) break;
-          }
-        }
-      }
-    }
-
+  /**
+   * Phase 8.8.3-I9: Get volume info for an instrument (class + symbol).
+   * Returns volume24h and volume bucket (High/Medium/Low/Very Low); zero / 'Very Low' when absent.
+   */
+  getSymbolVolumeInfo(assetClass: AssetClass, symbol: string, mode: 'paper' | 'live'): { volume24h: number; volumeBucket: 'High' | 'Medium' | 'Low' | 'Very Low' } {
+    const entry = this.findEntry(assetClass, symbol, mode);
     if (!entry) {
       return { volume24h: 0, volumeBucket: 'Very Low' };
     }
@@ -739,86 +733,11 @@ class ActiveFilterPoolService {
   }
 
   /**
-   * Directive 8.8.4-C.14.B: Check if symbol exists in FX5 pool
-   * Used for pre-validation before signal processing
-   * Phase 14.5: Also checks pattern pool
+   * Directive 8.8.4-C.14.B: Get FX5 pool data for an instrument (class + symbol).
+   * Returns null if not found (for proper NULL storage).
    */
-  hasSymbol(symbol: string, mode: 'paper' | 'live'): boolean {
-    const pool = this.getPool(mode);
-
-    // Try direct lookup first
-    if (pool.has(symbol)) return true;
-
-    // If not found and symbol has no slash, try canonical format
-    if (!symbol.includes('/')) {
-      const quoteCurrencies = ['USDT', 'USDC', 'EUR', 'USD', 'BTC', 'ETH', 'GBP', 'JPY', 'CAD', 'AUD', 'CHF'];
-      for (const quote of quoteCurrencies) {
-        if (symbol.endsWith(quote)) {
-          const base = symbol.slice(0, -quote.length);
-          const canonicalSymbol = `${base}/${quote}`;
-          if (pool.has(canonicalSymbol)) return true;
-        }
-      }
-    }
-
-    // Phase 14.5: Also check pattern pool
-    const patternPool = this.getPatternPoolMap(mode);
-    if (patternPool.has(symbol)) return true;
-    if (!symbol.includes('/')) {
-      const quoteCurrencies = ['USDT', 'USDC', 'EUR', 'USD', 'BTC', 'ETH', 'GBP', 'JPY', 'CAD', 'AUD', 'CHF'];
-      for (const quote of quoteCurrencies) {
-        if (symbol.endsWith(quote)) {
-          const base = symbol.slice(0, -quote.length);
-          const canonicalSymbol = `${base}/${quote}`;
-          if (patternPool.has(canonicalSymbol)) return true;
-        }
-      }
-    }
-
-    return false;
-  }
-
-  /**
-   * Directive 8.8.4-C.14.B: Get FX5 pool data for a symbol
-   * Returns null if symbol not found (for proper NULL storage)
-   * Phase 14.5: Also checks pattern pool
-   */
-  getFX5DataForSymbol(symbol: string, mode: 'paper' | 'live'): { price: number; volume24h: number; dbsScore?: number; di?: number; pool?: 'ideal' | 'rotational' } | null {
-    const pool = this.getPool(mode);
-
-    // Try direct lookup
-    let entry = pool.get(symbol);
-
-    // If not found and symbol has no slash, try canonical format
-    if (!entry && !symbol.includes('/')) {
-      const quoteCurrencies = ['USDT', 'USDC', 'EUR', 'USD', 'BTC', 'ETH', 'GBP', 'JPY', 'CAD', 'AUD', 'CHF'];
-      for (const quote of quoteCurrencies) {
-        if (symbol.endsWith(quote)) {
-          const base = symbol.slice(0, -quote.length);
-          const canonicalSymbol = `${base}/${quote}`;
-          entry = pool.get(canonicalSymbol);
-          if (entry) break;
-        }
-      }
-    }
-
-    // Phase 14.5: Also check pattern pool
-    if (!entry) {
-      const patternPool = this.getPatternPoolMap(mode);
-      entry = patternPool.get(symbol);
-      if (!entry && !symbol.includes('/')) {
-        const quoteCurrencies = ['USDT', 'USDC', 'EUR', 'USD', 'BTC', 'ETH', 'GBP', 'JPY', 'CAD', 'AUD', 'CHF'];
-        for (const quote of quoteCurrencies) {
-          if (symbol.endsWith(quote)) {
-            const base = symbol.slice(0, -quote.length);
-            const canonicalSymbol = `${base}/${quote}`;
-            entry = patternPool.get(canonicalSymbol);
-            if (entry) break;
-          }
-        }
-      }
-    }
-
+  getFX5DataForSymbol(assetClass: AssetClass, symbol: string, mode: 'paper' | 'live'): { price: number; volume24h: number; dbsScore?: number; di?: number; pool?: 'ideal' | 'rotational' } | null {
+    const entry = this.findEntry(assetClass, symbol, mode);
     if (!entry) return null;
 
     return {

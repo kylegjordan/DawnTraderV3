@@ -7276,7 +7276,8 @@ export class ActiveExecutionEngine {
         console.log(`[I10-VOLUME] Using FX5 volume for ${signal.symbol}: $${(volume24h/1000000).toFixed(2)}M (${volumeBucket})`);
       } else {
         // Try active filter pool
-        const poolEntry = activeFilterPool.getSymbolVolumeInfo(signal.symbol, this.mode);
+        // B-SYMBOL-CLASS-IDENTITY P9: the instrument is (class, symbol) — _tradeClass is the validated stamp above.
+        const poolEntry = activeFilterPool.getSymbolVolumeInfo(_tradeClass, signal.symbol, this.mode);
         if (poolEntry.volume24h > 0) {
           volume24h = poolEntry.volume24h;
           volumeBucket = poolEntry.volumeBucket;
@@ -7284,7 +7285,7 @@ export class ActiveExecutionEngine {
         } else {
           // Fallback: Fetch from Kraken via cache (async but non-blocking for position creation)
           try {
-            const cachedVolume = await marketVolumeCache.getVolume(signal.symbol);
+            const cachedVolume = await marketVolumeCache.getVolume(_tradeClass, signal.symbol);
             volume24h = cachedVolume.volume24h;
             volumeBucket = cachedVolume.volumeBucket;
             console.log(`[I10-VOLUME] Using Kraken fallback for ${signal.symbol}: $${(volume24h/1000000).toFixed(2)}M (${volumeBucket})`);

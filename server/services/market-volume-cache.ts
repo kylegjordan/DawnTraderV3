@@ -11,6 +11,8 @@
  */
 
 import { toKrakenRest } from '../markets/kraken-symbol-resolver.js';
+import { assetSymbolKey } from '../markets/asset-symbol-key.js';
+import type { AssetClass } from '../../shared/asset-classes.js';
 
 const VOLUME_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
@@ -20,9 +22,24 @@ interface VolumeCacheEntry {
   timestamp: number;
 }
 
+type VolumeResult = { volume24h: number; volumeBucket: 'High' | 'Medium' | 'Low' | 'Very Low' };
+
+// B-SYMBOL-CLASS-IDENTITY P9: the one venue this cache fetches from is Kraken SPOT REST, which publishes crypto
+// pairs only. Before this change an xStock reached the fetch, failed (not a Kraken spot pair) and was cached as 0
+// under its BARE ticker, where a coin sharing that ticker would read it for the next 5 minutes. So the
+// class is stated by the caller, the maps are keyed by assetSymbolKey(class, symbol), and a class this venue does
+// not publish is REFUSED before any fetch: counted, warned once per instrument, answered with the same zero
+// volume / 'Very Low' that class used to get from the error path — never another class's number.
+const VENUE_CLASS: AssetClass = 'crypto_spot';
+const VERY_LOW: VolumeResult = { volume24h: 0, volumeBucket: 'Very Low' };
+
 class MarketVolumeCache {
+  // keyed by assetSymbolKey(assetClass, symbol) (B-SYMBOL-CLASS-IDENTITY P9)
   private cache: Map<string, VolumeCacheEntry> = new Map();
   private pendingFetches: Map<string, Promise<VolumeCacheEntry>> = new Map();
+  // Refusal counter WITH a reader: the [VOLUME][REFUSED] warn line (once per distinct input) and getRefusalCount().
+  private refusals = 0;
+  private refusedInputs = new Set<string>();
 
   /**
    * Classify volume into buckets per spec:
@@ -41,13 +58,13 @@ class MarketVolumeCache {
   /**
    * Get cached volume entry if still valid
    */
-  private getCachedEntry(symbol: string): VolumeCacheEntry | null {
-    const entry = this.cache.get(symbol);
+  private getCachedEntry(key: string): VolumeCacheEntry | null {
+    const entry = this.cache.get(key);
     if (!entry) return null;
     
     const now = Date.now();
     if (now - entry.timestamp > VOLUME_CACHE_TTL_MS) {
-      this.cache.delete(symbol);
+      this.cache.delete(key);
       return null;
     }
     
@@ -55,52 +72,77 @@ class MarketVolumeCache {
   }
 
   /**
-   * Set volume in cache
+   * Set volume in cache, under the instrument key
    */
-  setVolume(symbol: string, volume24h: number): VolumeCacheEntry {
+  private setVolume(key: string, volume24h: number): VolumeCacheEntry {
     const entry: VolumeCacheEntry = {
       volume24h,
       volumeBucket: this.classifyVolume(volume24h),
       timestamp: Date.now()
     };
-    this.cache.set(symbol, entry);
+    this.cache.set(key, entry);
     return entry;
   }
 
+  private refuse(assetClass: string, symbol: string, reason: string): VolumeResult {
+    this.refusals++;
+    const input = `${assetClass}\u0000${symbol}`;
+    if (!this.refusedInputs.has(input)) {
+      this.refusedInputs.add(input);
+      console.warn(`[B-SYMBOL-CLASS-IDENTITY][VOLUME][REFUSED] class=${assetClass} symbol=${symbol} (total refusals ${this.refusals}): ${reason}`);
+    }
+    return { ...VERY_LOW };
+  }
+
+  /** Reader for the refusal counter (B-SYMBOL-CLASS-IDENTITY P9). */
+  getRefusalCount(): number {
+    return this.refusals;
+  }
+
   /**
-   * Get volume for a symbol - returns cached value or fetches from Kraken
-   * This is async because it may need to fetch from Kraken API
+   * Get volume for an instrument - returns cached value or fetches from Kraken.
+   * Never throws: an unkeyable input or a class Kraken spot does not publish is refused (see refuse()).
    */
-  async getVolume(symbol: string): Promise<{ volume24h: number; volumeBucket: 'High' | 'Medium' | 'Low' | 'Very Low' }> {
+  async getVolume(assetClass: AssetClass, symbol: string): Promise<VolumeResult> {
+    let key: string;
+    try {
+      key = assetSymbolKey(assetClass, symbol);
+    } catch (err) {
+      return this.refuse(String(assetClass), symbol, err instanceof Error ? err.message : String(err));
+    }
+    if (assetClass !== VENUE_CLASS) {
+      return this.refuse(assetClass, symbol, `Kraken spot REST publishes ${VENUE_CLASS} only — no fetch`);
+    }
+
     // Check cache first
-    const cached = this.getCachedEntry(symbol);
+    const cached = this.getCachedEntry(key);
     if (cached) {
       return { volume24h: cached.volume24h, volumeBucket: cached.volumeBucket };
     }
 
-    // Check if there's already a pending fetch for this symbol
-    const pending = this.pendingFetches.get(symbol);
+    // Check if there's already a pending fetch for this instrument
+    const pending = this.pendingFetches.get(key);
     if (pending) {
       const result = await pending;
       return { volume24h: result.volume24h, volumeBucket: result.volumeBucket };
     }
 
     // Fetch from Kraken
-    const fetchPromise = this.fetchFromKraken(symbol);
-    this.pendingFetches.set(symbol, fetchPromise);
+    const fetchPromise = this.fetchFromKraken(key, symbol);
+    this.pendingFetches.set(key, fetchPromise);
     
     try {
       const result = await fetchPromise;
       return { volume24h: result.volume24h, volumeBucket: result.volumeBucket };
     } finally {
-      this.pendingFetches.delete(symbol);
+      this.pendingFetches.delete(key);
     }
   }
 
   /**
    * Fetch volume from Kraken REST API
    */
-  private async fetchFromKraken(symbol: string): Promise<VolumeCacheEntry> {
+  private async fetchFromKraken(key: string, symbol: string): Promise<VolumeCacheEntry> {
     try {
       // Convert canonical symbol (BTC/USD) to Kraken format (XXBTZUSD)
       const krakenSymbol = toKrakenRest(symbol);
@@ -110,14 +152,14 @@ class MarketVolumeCache {
       
       if (data.error && data.error.length > 0) {
         console.warn(`[I10-VolumeCache] Kraken API error for ${symbol}: ${data.error.join(', ')}`);
-        return this.setVolume(symbol, 0);
+        return this.setVolume(key, 0);
       }
       
       // Get the first result key (Kraken returns the pair under its internal name)
       const resultKeys = Object.keys(data.result || {});
       if (resultKeys.length === 0) {
         console.warn(`[I10-VolumeCache] No ticker data for ${symbol}`);
-        return this.setVolume(symbol, 0);
+        return this.setVolume(key, 0);
       }
       
       const ticker = data.result[resultKeys[0]];
@@ -129,85 +171,11 @@ class MarketVolumeCache {
       
       console.log(`[I10-VolumeCache] Fetched ${symbol}: Vol=$${(volume24hUsd/1000000).toFixed(2)}M`);
       
-      return this.setVolume(symbol, volume24hUsd);
+      return this.setVolume(key, volume24hUsd);
     } catch (error) {
       console.error(`[I10-VolumeCache] Error fetching volume for ${symbol}:`, error);
-      return this.setVolume(symbol, 0);
+      return this.setVolume(key, 0);
     }
-  }
-
-  /**
-   * Batch fetch volumes for multiple symbols (more efficient)
-   * Uses a single Kraken API call for multiple pairs
-   */
-  async getVolumes(symbols: string[]): Promise<Map<string, { volume24h: number; volumeBucket: 'High' | 'Medium' | 'Low' | 'Very Low' }>> {
-    const results = new Map<string, { volume24h: number; volumeBucket: 'High' | 'Medium' | 'Low' | 'Very Low' }>();
-    const symbolsToFetch: string[] = [];
-    
-    // Check cache first for all symbols
-    for (const symbol of symbols) {
-      const cached = this.getCachedEntry(symbol);
-      if (cached) {
-        results.set(symbol, { volume24h: cached.volume24h, volumeBucket: cached.volumeBucket });
-      } else {
-        symbolsToFetch.push(symbol);
-      }
-    }
-    
-    // Fetch missing symbols from Kraken in batch
-    if (symbolsToFetch.length > 0) {
-      try {
-        const krakenSymbols = symbolsToFetch.map(s => toKrakenRest(s));
-        const response = await fetch(`https://api.kraken.com/0/public/Ticker?pair=${krakenSymbols.join(',')}`);
-        const data = await response.json();
-        
-        if (data.error && data.error.length > 0) {
-          console.warn(`[I10-VolumeCache] Kraken batch API error: ${data.error.join(', ')}`);
-        }
-        
-        // Process results
-        for (const symbol of symbolsToFetch) {
-          const krakenSymbol = toKrakenRest(symbol);
-          
-          // Skip if symbol couldn't be mapped
-          if (!krakenSymbol) {
-            const entry = this.setVolume(symbol, 0);
-            results.set(symbol, { volume24h: entry.volume24h, volumeBucket: entry.volumeBucket });
-            continue;
-          }
-          
-          // Find the matching result (Kraken may use different naming)
-          let ticker = null;
-          for (const [key, value] of Object.entries(data.result || {})) {
-            if (key === krakenSymbol || key.includes(krakenSymbol.replace('/', ''))) {
-              ticker = value as any;
-              break;
-            }
-          }
-          
-          if (ticker) {
-            const volume24hBase = parseFloat(ticker.v?.[1] || '0');
-            const lastPrice = parseFloat(ticker.c?.[0] || '0');
-            const volume24hUsd = volume24hBase * lastPrice;
-            const entry = this.setVolume(symbol, volume24hUsd);
-            results.set(symbol, { volume24h: entry.volume24h, volumeBucket: entry.volumeBucket });
-          } else {
-            // Symbol not found, set to 0
-            const entry = this.setVolume(symbol, 0);
-            results.set(symbol, { volume24h: entry.volume24h, volumeBucket: entry.volumeBucket });
-          }
-        }
-      } catch (error) {
-        console.error('[I10-VolumeCache] Batch fetch error:', error);
-        // Set all missing symbols to 0
-        for (const symbol of symbolsToFetch) {
-          const entry = this.setVolume(symbol, 0);
-          results.set(symbol, { volume24h: entry.volume24h, volumeBucket: entry.volumeBucket });
-        }
-      }
-    }
-    
-    return results;
   }
 
   /**
@@ -218,23 +186,6 @@ class MarketVolumeCache {
     console.log('[I10-VolumeCache] Cache cleared');
   }
 
-  /**
-   * Get cache stats
-   */
-  getStats(): { size: number; entries: Array<{ symbol: string; volume24h: number; ageMs: number }> } {
-    const now = Date.now();
-    const entries: Array<{ symbol: string; volume24h: number; ageMs: number }> = [];
-    
-    for (const [symbol, entry] of this.cache.entries()) {
-      entries.push({
-        symbol,
-        volume24h: entry.volume24h,
-        ageMs: now - entry.timestamp
-      });
-    }
-    
-    return { size: this.cache.size, entries };
-  }
 }
 
 export const marketVolumeCache = new MarketVolumeCache();

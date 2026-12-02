@@ -27,7 +27,7 @@ describe('reorg-B3 (#233): at-queue EV-input thread', () => {
         symbol: 'B3STRONG/USD', currentPrice: 100, volume24h: 1_000_000, dailyRange: 5,
         dbsScore: 0.5, DI: 72, sourcePool: 'quant-strong_trend',
       }], true);
-      const fx5 = activeFilterPool.getFX5DataForSymbol('B3STRONG/USD', 'paper');
+      const fx5 = activeFilterPool.getFX5DataForSymbol('crypto_spot', 'B3STRONG/USD', 'paper');
       expect(fx5).not.toBeNull();
       expect(fx5!.dbsScore).toBeCloseTo(0.5);   // the SAME survivor DBS that drove strong-trend routing
       expect(fx5!.di).toBeCloseTo(72);
@@ -38,7 +38,7 @@ describe('reorg-B3 (#233): at-queue EV-input thread', () => {
       activeFilterPool.addSurvivors('paper', [{
         symbol: 'B3COLD/USD', currentPrice: 10, volume24h: 5000, dailyRange: 1,
       }], true);
-      const fx5 = activeFilterPool.getFX5DataForSymbol('B3COLD/USD', 'paper');
+      const fx5 = activeFilterPool.getFX5DataForSymbol('crypto_spot', 'B3COLD/USD', 'paper');
       expect(fx5).not.toBeNull();
       expect(fx5!.dbsScore).toBeUndefined();
       expect(fx5!.di).toBeUndefined();

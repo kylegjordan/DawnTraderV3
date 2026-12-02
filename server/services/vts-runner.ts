@@ -1468,10 +1468,6 @@ async function fetchOHLCForPair(symbol: string): Promise<OHLCData[]> {
         : NaN,
     }));
     
-    // Directive 11.4H.6A Task 3: Cache OHLC data for IMF passive learning calculations
-    const { cacheOHLCData } = await import('../core/metrics/imf-metrics.js');
-    cacheOHLCData(symbol, ohlcData);
-    
     return ohlcData;
   } catch (error) {
     console.warn(`[11.0E.1][VTS] OHLC fetch failed for ${symbol}:`, error);

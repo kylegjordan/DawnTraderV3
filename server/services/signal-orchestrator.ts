@@ -1148,7 +1148,8 @@ export class SignalOrchestrator {
     // the SAME survivor DBS that drove strong-trend routing → coherent with the open-gate
     // strong-trend pWin branch. This call also supplies volume24h (it did before reorg-B3; now read
     // once instead of inline). NULL when the symbol is absent from the pool → kernel defaults.
-    const fx5Data = activeFilterPool.getFX5DataForSymbol(rawSignal.symbol, sizingContext.mode);
+    // B-SYMBOL-CLASS-IDENTITY P9: looked up by the stamped class (validated non-empty above), never the bare ticker.
+    const fx5Data = activeFilterPool.getFX5DataForSymbol(_stampedAssetClass, rawSignal.symbol, sizingContext.mode);
 
     // P19-B8.5h (#560 ≡ #377): CLASS-AWARE DBS-at-queue source. The FX5 pool
     // (getFX5DataForSymbol) has crypto-only write surfaces, so an xStock symbol returns
@@ -1977,7 +1978,10 @@ export class SignalOrchestrator {
       const multiTfConfig = mce.getCurrentMultiTfAgreementConfig();
       if (multiTfConfig !== null && symbolCtx !== null) {
         const ohlc = (rawSignal as any).ohlcData ?? (symbolCtx as any).ohlcData;
-        if (ohlc && Array.isArray(ohlc) && ohlc.length > 0) {
+        // B-SYMBOL-CLASS-IDENTITY P9: ohlc-cache reads Kraken crypto OHLC under a bare ticker, so an xStock
+        // here would be handed a colliding coin's higher-TF candles. Crypto only; an xStock skips the
+        // modulator exactly as it does when no OHLC is attached.
+        if (_pairAssetClass === 'crypto_spot' && ohlc && Array.isArray(ohlc) && ohlc.length > 0) {
           try {
             const { ohlcCache } = await import('./ohlc-cache.js');
             const higherRaw = await ohlcCache.getOHLCData(

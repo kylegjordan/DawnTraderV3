@@ -1,0 +1,18 @@
+// REMOVED 2026-12-02 — B-SYMBOL-CLASS-IDENTITY (#1024) Step 3 P9, CC-A.
+// Source: server/services/unified-filter-gateway.ts:222-234 at c5140ed6a.
+// Why: two pass-through wrappers over bare-symbol pool reads; zero callers at the ref.
+// Git history is the authoritative archive; this copy is for quick browse. NOT compilable.
+
+  /**
+   * Check if a symbol is in the active pool
+   */
+  hasSymbol(symbol: string, mode: 'live' | 'paper'): boolean {
+    return activeFilterPool.hasSymbol(symbol, mode);
+  }
+
+  /**
+   * Get volume info for a symbol
+   */
+  getSymbolVolumeInfo(symbol: string, mode: 'live' | 'paper') {
+    return activeFilterPool.getSymbolVolumeInfo(symbol, mode);
+  }

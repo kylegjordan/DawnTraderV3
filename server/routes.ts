@@ -12007,9 +12007,10 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
           volume24h = parseFloat(pos.volume24h.toString());
           volumeBucket = (pos.volumeBucket as 'High' | 'Medium' | 'Low' | 'Very Low') || marketVolumeCache.classifyVolume(volume24h);
         } else {
-          // Fallback: try active filter pool
-          const poolInfo = activeFilterPool.getSymbolVolumeInfo(pos.symbol, 'paper');
-          if (poolInfo.volume24h > 0) {
+          // Fallback: try active filter pool — keyed by the position's class stamp (B-SYMBOL-CLASS-IDENTITY P9);
+          // no valid stamp = no lookup, so the row shows zero rather than another class's volume.
+          const poolInfo = _pxCls ? activeFilterPool.getSymbolVolumeInfo(_pxCls, pos.symbol, 'paper') : null;
+          if (poolInfo && poolInfo.volume24h > 0) {
             volume24h = poolInfo.volume24h;
             volumeBucket = poolInfo.volumeBucket;
           }

@@ -1,0 +1,45 @@
+// REMOVED 2026-12-02 — B-SYMBOL-CLASS-IDENTITY (#1024) Step 3 P9, CC-A.
+// Source: server/services/active-filter-pool.ts:741-779 at c5140ed6a (ActiveFilterPool).
+// Why: a bare-symbol pool membership check with one caller, the unified-filter-gateway wrapper,
+// which itself had zero callers; removed with it rather than given a class.
+// Git history is the authoritative archive; this copy is for quick browse. NOT compilable.
+
+  /**
+   * Directive 8.8.4-C.14.B: Check if symbol exists in FX5 pool
+   * Used for pre-validation before signal processing
+   * Phase 14.5: Also checks pattern pool
+   */
+  hasSymbol(symbol: string, mode: 'paper' | 'live'): boolean {
+    const pool = this.getPool(mode);
+
+    // Try direct lookup first
+    if (pool.has(symbol)) return true;
+
+    // If not found and symbol has no slash, try canonical format
+    if (!symbol.includes('/')) {
+      const quoteCurrencies = ['USDT', 'USDC', 'EUR', 'USD', 'BTC', 'ETH', 'GBP', 'JPY', 'CAD', 'AUD', 'CHF'];
+      for (const quote of quoteCurrencies) {
+        if (symbol.endsWith(quote)) {
+          const base = symbol.slice(0, -quote.length);
+          const canonicalSymbol = `${base}/${quote}`;
+          if (pool.has(canonicalSymbol)) return true;
+        }
+      }
+    }
+
+    // Phase 14.5: Also check pattern pool
+    const patternPool = this.getPatternPoolMap(mode);
+    if (patternPool.has(symbol)) return true;
+    if (!symbol.includes('/')) {
+      const quoteCurrencies = ['USDT', 'USDC', 'EUR', 'USD', 'BTC', 'ETH', 'GBP', 'JPY', 'CAD', 'AUD', 'CHF'];
+      for (const quote of quoteCurrencies) {
+        if (symbol.endsWith(quote)) {
+          const base = symbol.slice(0, -quote.length);
+          const canonicalSymbol = `${base}/${quote}`;
+          if (patternPool.has(canonicalSymbol)) return true;
+        }
+      }
+    }
+
+    return false;
+  }

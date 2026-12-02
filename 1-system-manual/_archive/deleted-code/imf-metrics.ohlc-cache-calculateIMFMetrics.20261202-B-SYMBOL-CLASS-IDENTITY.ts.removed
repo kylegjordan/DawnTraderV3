@@ -1,0 +1,87 @@
+// REMOVED 2026-12-02 — B-SYMBOL-CLASS-IDENTITY (#1024) Step 3 P9, CC-A.
+// Source at c5140ed6a: server/core/metrics/imf-metrics.ts:7 (header line), :39-58 (OHLC cache trio),
+// :149-189 (calculateIMFMetrics); its one writer server/services/vts-runner.ts:1471-1473; the
+// keep-alive server/asset_classes/xstock_spot/imf-evaluator.ts:201-202 (and :28's import of it).
+// Why: a bare-ticker in-memory OHLC cache written by the VTS runner and read only by
+// calculateIMFMetrics, which had no live caller (only the keep-alive "void" and a test mock).
+// Git history is the authoritative archive; this copy is for quick browse. NOT compilable.
+
+// ---- imf-metrics.ts:7 ----
+ * During passive learning, uses cached historical data instead of live feeds.
+
+// ---- imf-metrics.ts:39-58 ----
+const ohlcCache = new Map<string, { data: OHLCData[]; timestamp: number }>();
+const CACHE_TTL_MS = 5 * 60 * 1000;
+
+export function cacheOHLCData(symbol: string, data: OHLCData[]): void {
+  ohlcCache.set(symbol, { data, timestamp: Date.now() });
+}
+
+export function getCachedOHLCData(symbol: string): OHLCData[] | null {
+  const cached = ohlcCache.get(symbol);
+  if (!cached) return null;
+  if (Date.now() - cached.timestamp > CACHE_TTL_MS) {
+    ohlcCache.delete(symbol);
+    return null;
+  }
+  return cached.data;
+}
+
+export function clearOHLCCache(): void {
+  ohlcCache.clear();
+}
+
+// ---- imf-metrics.ts:149-189 ----
+/**
+ * Batch 52: calculateIMFMetrics requires DB-driven thresholds.
+ * No fallback defaults — DB is the sole authority (Kyle directive 2026-04-06).
+ */
+export async function calculateIMFMetrics(
+  symbol: string,
+  ohlcData: OHLCData[] | null,
+  isPassive: boolean,
+  benchmarkOHLC?: OHLCData[],
+  thresholds?: IMFThresholdOverrides
+): Promise<IMFMetrics> {
+  if (!thresholds || thresholds.LQ_MIN === undefined || thresholds.VN_MAX === undefined) {
+    console.error(`[IMF][FATAL] No DB thresholds provided for ${symbol}. DB is sole authority — no fallbacks.`);
+    return { LQ: 0, VolNoise: 0.5, Correlation: 0.5, passesMetricFilter: false };
+  }
+  const lqMin = thresholds.LQ_MIN;
+  const vnMax = thresholds.VN_MAX;
+  const corrMax = thresholds.CORR_MAX ?? 0.95;
+
+  let data = ohlcData;
+
+  if (isPassive && (!data || data.length === 0)) {
+    data = getCachedOHLCData(symbol);
+  }
+
+  if (!data || data.length < 10) {
+    console.log(`[11.4H.6A][IMF] ${symbol}: Insufficient data (${data?.length || 0} candles) - using defaults`);
+    return { LQ: 0, VolNoise: 0.5, Correlation: 0.5, passesMetricFilter: false };
+  }
+
+  if (!isPassive && data.length >= 10) {
+    cacheOHLCData(symbol, data);
+  }
+
+  const LQ = calculateLogLiquidity(data);
+  const VolNoise = calculateVolNoise(data);
+  const Correlation = calculateCorrelation(data, benchmarkOHLC);
+  const passesMetricFilter = LQ >= lqMin && VolNoise <= vnMax && Correlation <= corrMax;
+
+  return { LQ, VolNoise, Correlation, passesMetricFilter };
+}
+
+// ---- vts-runner.ts:1471-1473 ----
+    // Directive 11.4H.6A Task 3: Cache OHLC data for IMF passive learning calculations
+    const { cacheOHLCData } = await import('../core/metrics/imf-metrics.js');
+    cacheOHLCData(symbol, ohlcData);
+
+// ---- imf-evaluator.ts:28 (before) ----
+import { calculateIMFMetrics, calculateVolNoise, calculateCorrelation } from '../../core/metrics/imf-metrics.js';
+
+// ---- imf-evaluator.ts:201-202 ----
+// Keep calculateIMFMetrics import referenced for back-compat (avoid removal flag).
+void calculateIMFMetrics;
