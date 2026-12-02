@@ -13,9 +13,12 @@ description: STEP 5 ONLY of the DawnTrader batch workflow - GitHub Push and CI. 
 ## DO
 Push the reviewed commit to GitHub (`migration/aws-supabase`), then read CI at that head:
 ```
-gh run list --branch migration/aws-supabase --limit 1
-gh run watch <run-id> --exit-status      # if queued or in_progress
+gh run list --branch migration/aws-supabase --limit 15 --json databaseId,headSha,status,conclusion,createdAt
+git merge-base --is-ancestor <your-sha> <run-headSha> && echo contains   # pick the run whose head CONTAINS your commit
+gh run view <run-id> --json jobs          # empty jobs = a pending run that never started
+gh run watch <run-id> --exit-status       # only a run that has STARTED
 ```
+⛔ **NOT `--limit 1` (KD-156, 2026-12-02).** CI keeps one running run plus one pending run, and a newer push cancels only the pending one. So the newest run by creation is often the PENDING one that will be cancelled without starting, while the run that will produce the 4/4 is an older one. **Gate on the run whose head sha contains your commit and whose jobs exist.** A sha is not promised its own run; a later run whose head contains it counts.
 ⛔ **VERIFY PER-JOB, NOT THE RUN-LEVEL `conclusion`.** A cancelled job has read as not-green at the run level before. Pull `jobs[].conclusion` and check all four.
 ⛔ **NEVER PUSH ON TOP OF RED CI.**
 **The completion report must cite the run ID and its green status.**

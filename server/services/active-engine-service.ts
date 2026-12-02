@@ -957,7 +957,10 @@ async function startActiveEngineWith(
             try {
               // B-CLOSE-WRITER-COSTS P-7 (A-9): the PAPER engine's tick health, by intent — 'paper' stays.
               const positions = await storage.getActiveOpenPositions('paper');
-              return positions.map(p => p.symbol);
+              // B-SYMBOL-CLASS-IDENTITY G5b (b) fold-in: only positions of the class this feed carries, by each row's
+              // STORED class — an xStock on a coin's ticker would otherwise be logged with the coin's tick health.
+              return krakenWebSocketAdapter.splitByCarriedClass('tick_health',
+                positions.map(p => ({ symbol: p.symbol, assetClass: p.assetClass }))).carried;
             } catch {
               return [];
             }

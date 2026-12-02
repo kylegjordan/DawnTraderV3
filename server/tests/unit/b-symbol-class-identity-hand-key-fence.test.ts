@@ -17,6 +17,11 @@
 //   - vts-runner: VTS cooldown / setup keys that carry class, symbol AND strategy.
 // POSITIVE CONTROLS: the scanner cases below; mutation-proved while writing by adding a hand key to a
 // census file and watching the census test fail.
+// G5b (b) re-dispatch adds (iii): the FeedCarriedSymbol brand (kraken-websocket-adapter.ts) is what makes the Kraken WS
+// feed's doors refuse a bare ticker list at compile time. A cast mints the brand without the class check, so a cast or
+// a type assertion to it anywhere in server/ or shared/ is allowed only at its one minting line in splitByCarriedClass,
+// reached after carriesClass accepted the entry's stored class. (An `any` argument also passes the doors; no text
+// fence reaches that, which the brand test states.)
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
@@ -91,6 +96,13 @@ const ALLOWED_PAIR: Record<string, string[]> = {
   ],
 };
 
+export const brandCast = (code: string) => /\bas\s+FeedCarriedSymbol\b|(?<![\w$])<FeedCarriedSymbol>/.test(code);   // a generic argument (ReadonlyArray<...>) is a type, not an assertion
+const ALLOWED_CAST: Record<string, string[]> = {
+  'server/exchanges/kraken/kraken-websocket-adapter.ts': [
+    'if (!carried.includes(p.symbol as FeedCarriedSymbol)) carried.push(p.symbol as FeedCarriedSymbol);',
+  ],
+};
+
 function fence(files: string[], hit: (code: string) => boolean, allowed: Record<string, string[]>) {
   const offenders: string[] = [];
   const seen = new Map<string, number>();
@@ -149,6 +161,20 @@ describe('B-SYMBOL-CLASS-IDENTITY P2(b): no hand-built key beside the key module
 
   it('(ii) no class and symbol are joined by hand at a census site', () => {
     const { offenders, counts } = fence(CENSUS, handClassSymbolKey, ALLOWED_PAIR);
+    expect(offenders).toEqual([]);
+    for (const [k, n] of counts) expect([k, n]).toEqual([k, 1]);
+  });
+
+  it('the brand-cast scanner catches a cast and an assertion and ignores the type in a signature (controls)', () => {
+    expect(brandCast('const s = bare as FeedCarriedSymbol[];')).toBe(true);
+    expect(brandCast('const s = <FeedCarriedSymbol>x;')).toBe(true);
+    expect(brandCast('foo(x as unknown as FeedCarriedSymbol);')).toBe(true);
+    expect(brandCast('async getI7CoverageMap(activePositionSymbols: ReadonlyArray<FeedCarriedSymbol>): Promise<Array<{')).toBe(false);
+    expect(brandCast('import type { FeedCarriedSymbol } from "../exchanges/kraken/kraken-websocket-adapter.js";')).toBe(false);
+  });
+
+  it('(iii) the FeedCarriedSymbol brand is minted by a cast only at its one site in splitByCarriedClass', () => {
+    const { offenders, counts } = fence(ALL, brandCast, ALLOWED_CAST);
     expect(offenders).toEqual([]);
     for (const [k, n] of counts) expect([k, n]).toEqual([k, 1]);
   });

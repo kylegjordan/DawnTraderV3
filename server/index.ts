@@ -572,11 +572,15 @@ app.use((req, res, next) => {
       storage.getActiveTrades('live')
     ]);
     
-    const activeSymbols = [...new Set([
-      ...paperPositions.map((t: any) => t.symbol),
-      ...liveTrades.map((t: any) => t.symbol)
-    ])];
-    
+    // B-SYMBOL-CLASS-IDENTITY G5b (b): only positions of the class the Kraken WS feed carries, by each row's STORED class.
+    // This list was built with `(t: any)`, which tsc lets through the FeedCarriedSymbol brand, so the census found it, not tsc.
+    const { krakenWebSocketAdapter } = await import('./exchanges/kraken/kraken-websocket-adapter.js');
+    const { carried: activeSymbols, refused: otherClassSymbols } = krakenWebSocketAdapter.splitByCarriedClass('startup_pairs_audit',
+      [...paperPositions, ...liveTrades].map(t => ({ symbol: t.symbol, assetClass: t.assetClass })));
+    if (otherClassSymbols.length > 0) {
+      console.log(`[I7-MAP-AUTO][STARTUP] Not on the Kraken WS feed (other class), not audited: ${otherClassSymbols.join(', ')}`);
+    }
+
     if (activeSymbols.length > 0) {
       const auditResult = krakenAssetPairsService.auditSymbols(activeSymbols);
       console.log(`[I7-MAP-AUTO][STARTUP] Active positions audit: mapped=${auditResult.mapped}, tier1=${auditResult.tier1}, tier2=${auditResult.tier2}, tier3=${auditResult.tier3}, unmapped=${auditResult.unmapped.length}`);
@@ -1074,6 +1078,7 @@ app.use((req, res, next) => {
       // I7-MAP-FIX: Startup audit for unmappable symbols (both paper and live)
       try {
         const { listUnmappableSymbols, getMappingCount } = await import('./markets/kraken-symbol-resolver.js');
+        const { krakenWebSocketAdapter } = await import('./exchanges/kraken/kraken-websocket-adapter.js');
         const { storage } = await import('./storage');
         
         // Check both paper and live positions
@@ -1085,15 +1090,20 @@ app.use((req, res, next) => {
         
         const paperSymbols = paperPositions.map(p => p.symbol);
         const liveSymbols = livePositions.map(p => p.symbol);
-        const allActiveSymbols = [...new Set([...paperSymbols, ...liveSymbols])];
-        
+        // B-SYMBOL-CLASS-IDENTITY G5b (b): only positions of the class this feed carries, by each row's STORED class.
+        const { carried: allActiveSymbols, refused: otherClassSymbols } = krakenWebSocketAdapter.splitByCarriedClass('startup_unmappable',
+          [...paperPositions, ...livePositions].map(p => ({ symbol: p.symbol, assetClass: p.assetClass })));
+        if (otherClassSymbols.length > 0) {
+          console.log(`[I7-MAP-FIX][STARTUP] Not on the Kraken WS feed (other class), not checked: ${otherClassSymbols.join(', ')}`);
+        }
+
         const unmappable = listUnmappableSymbols(allActiveSymbols);
         
         if (unmappable.length > 0) {
           console.warn(`[I7-MAP-FIX][STARTUP] ⚠️ Unmappable symbols detected (${unmappable.length}):`, unmappable);
           console.warn(`[I7-MAP-FIX][STARTUP] ⚠️ These symbols need to be added to KRAKEN_SYMBOL_MAP in server/markets/kraken-symbol-map.ts`);
         } else {
-          console.log(`[I7-MAP-FIX][STARTUP] ✅ All ${allActiveSymbols.length} active symbols are mappable (paper: ${paperSymbols.length}, live: ${liveSymbols.length}, static map: ${getMappingCount()} entries)`);
+          console.log(`[I7-MAP-FIX][STARTUP] ✅ All ${allActiveSymbols.length} active symbols on this feed are mappable (positions read — paper: ${paperSymbols.length}, live: ${liveSymbols.length}, other class not checked: ${otherClassSymbols.length}; static map: ${getMappingCount()} entries)`);
         }
       } catch (auditError) {
         console.warn('[I7-MAP-FIX][STARTUP] ⚠️ Symbol mapping audit failed:', auditError);

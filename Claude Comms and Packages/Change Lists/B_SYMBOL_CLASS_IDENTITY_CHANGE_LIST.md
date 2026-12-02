@@ -673,3 +673,74 @@ The `imf-metrics.ts.patch` deletion (his item 5) and the `reconcileIncompleteTra
 ### Judgement calls, carried
 - `ClassedSymbol.assetClass` stays `unknown`: the refusal must reach the runtime check, and a tighter type would let tsc hide the very input the door refuses. The tighter type is homed with the P12 follow-up that retires the legacy price-skip reader.
 - The refusal counters (G4 FINDING-2, the G5a counter, and now `splitByCarriedClass`'s refusals, which share `carriesClass`'s count) are decided at **Step 10 as reader-or-delete — not deferred again.** Any reader says it counts one process since boot.
+
+## G5b condition (b) — FAIL, re-folded (Langston, Discord `1577759120868507731`)
+His ruling: the fold-in split four routes, but six more sites built a per-position list from tickers alone, and a source fence looking for a literal is not the instrument. **Either split at those sites, or have the doors take a type so tsc finds every caller.** Both are done here.
+
+### The doors take a brand, so the compiler finds every caller
+`kraken-websocket-adapter.ts` adds `export type FeedCarriedSymbol = string & { readonly __carriedByKrakenWsFeed: true }`. Its only producer is `splitByCarriedClass`, which mints it **after** `carriesClass` accepted that entry's stored class:
+```ts
+// BEFORE
+splitByCarriedClass(op, positions): { carried: string[]; refused: string[] } {
+  if (this.carriesClass(op, p.assetClass, p.symbol)) { if (!carried.includes(p.symbol)) carried.push(p.symbol); }
+// AFTER
+splitByCarriedClass(op, positions): { carried: FeedCarriedSymbol[]; refused: string[] } {
+  if (this.carriesClass(op, p.assetClass, p.symbol)) {
+    // the brand's ONE minting site: reached only after carriesClass accepted this entry's stored class
+    if (!carried.includes(p.symbol as FeedCarriedSymbol)) carried.push(p.symbol as FeedCarriedSymbol);
+```
+Seven doors now take `ReadonlyArray<FeedCarriedSymbol>` instead of `string[]`:
+| door | file |
+|---|---|
+| `getI7SubscriptionMap` | `kraken-websocket-adapter.ts` |
+| `auditWebSocketCoverage` | `kraken-websocket-adapter.ts` |
+| `validateSymbolMapIntegrity` | `kraken-websocket-adapter.ts` |
+| `getI7CoverageMap` | `kraken-websocket-adapter.ts` |
+| `getI8CSubscriptionHealth` (optional param) | `kraken-websocket-adapter.ts` |
+| `listUnmappableSymbols` | `kraken-symbol-resolver.ts` — ⚠️ **LOCKED-MODULE header (`#1076`); the change is the parameter type and one type-only import, no runtime edge** |
+| `auditSymbols` | `kraken-asset-pairs-service.ts` (type-only import) |
+
+`getI8CSubscriptionHealth`'s provider branch keeps a plain `ReadonlyArray<string>`: the provider is already filtered by stored class at `active-execution-engine.ts` (the `setI8COpenPositionsProvider` body, `B-WS-SUBSCRIBE-CLASS-FILTER` OBJ-2 + this batch's stamp-only rule).
+
+**Why a brand rather than `ClassedSymbol` at the doors (judgement call, his to attack):** `ClassedSymbol.assetClass` is `unknown` on purpose (the refusal must reach the runtime check), so a door typed on `ClassedSymbol` would still accept a hand-built `{symbol, assetClass: 'crypto_spot'}` literal and would have to re-run the split inside every door. The brand moves the proof to the one place it is made: a door can only be fed what the split accepted.
+
+### The split at every caller
+`routes.ts` — nine per-position sites, each `splitByCarriedClass('<op>', [...paperPositions, ...liveTrades].map(t => ({ symbol: t.symbol, assetClass: t.assetClass })))`, each response adding `symbols_not_on_this_feed`:
+`linkage`, `subscription_map`, `coverage_map`, `coverage_audit`, `validate_map`, `health_read`, `force_audit`, `mapping_status`, `pairs_audit`.
+`index.ts` — two startup checks: `startup_pairs_audit` (feeds `auditSymbols`; this list was built with `(t: any)`, which **would** pass the brand — found by the census, not tsc) and `startup_unmappable` (feeds `listUnmappableSymbols`).
+
+**Linkage has no typed door**, so it is split per position:
+```ts
+// BEFORE
+const isSubscribed = wsSubscribed.includes(pos.symbol);
+... linkageStatus: isSubscribed ? 'LINKED' : 'ORPHANED'
+// AFTER
+const onThisFeed = krakenWebSocketAdapter.splitByCarriedClass('linkage',
+  [{ symbol: pos.symbol, assetClass: pos.assetClass }]).carried.length === 1;
+const isSubscribed = onThisFeed && wsSubscribed.includes(pos.symbol);
+... assetClass: pos.assetClass, linkageStatus: !onThisFeed ? 'NOT_ON_THIS_FEED' : isSubscribed ? 'LINKED' : 'ORPHANED'
+```
+Before: an xStock on a coin's ticker read `LINKED` off the coin, and every other xStock read `ORPHANED` and turned health `degraded`. After: both are `NOT_ON_THIS_FEED` and counted in `notOnThisFeedCount`, outside linked/orphaned.
+
+### The other readers of the feed's subscribed list — census, no change
+Instrument: `grep -rn "getSubscribedSymbols()\|getFirstTickReceivedSymbols()" server --include=*.ts`, tests excluded. Positive control: it returns the two `routes.ts` sites this fold-in changed.
+| site | disposition |
+|---|---|
+| `core/rtb/ready_to_buy_service.ts` (RTB book-warm) | gated `resolvedAssetClass === 'crypto_spot'` before the read — class-safe |
+| `services/live-pricing-adapter.ts` (`wsSubscriptionChecker`, registered in `index.ts`) | returns early unless `assetClass === 'crypto_spot'` — class-safe |
+| `services/monitoring/mini-book-integrity-monitor.ts` `runAudit` | audits the feed's own global list, not a position's — no class question |
+| `services/verification-test-protocol.ts` | count only |
+| `routes.ts` subscription map `allSubscribedSymbols` / `allFirstTickSymbols` | the feed's own global lists (as recorded at G5b) |
+**NOT RE-READ** by a second reader.
+
+### Tests
+- **NEW `b-symbol-class-identity-feed-carried-brand.test.ts`** — runs the TypeScript compiler API on an in-memory snippet that calls the seven doors, because test files are excluded from tsc and vitest does not type-check (so a `@ts-expect-error` in a test is never graded — see the 🟨 finding below). B1 a bare `string[]` is error 2345 at every door; B2 POSITIVE CONTROL `FeedCarriedSymbol[]` is clean at every door and nothing else in the snippet errors; B3 the escape hatches, stated: a cast and an `any[]` both compile. **Mutation-proved:** widening `getI7CoverageMap` back to `string[]` makes B1 fail.
+- **`b-symbol-class-identity-hand-key-fence.test.ts` (iii)** — the brand is minted by a cast at exactly one site (the `splitByCarriedClass` line above), anywhere in `server/` or `shared/`; scanner controls show it catches `as FeedCarriedSymbol`, `<FeedCarriedSymbol>x` and a double cast, and ignores `ReadonlyArray<FeedCarriedSymbol>` in a signature and the type import.
+- **`b-symbol-class-identity-p13-feed-intent.test.ts` F5, rewritten as an op census** — names every split site by its op label (nine in `routes.ts`, two in `index.ts`), pins each door's argument, forbids a bare `new Set([` symbol list and the `(t: any)` map, and pins the linkage lines; NEGATIVE CONTROL with a planted bare list and an unlisted op. **This fence does not prove the doors safe — the compiler test does; it makes an added, removed or renamed site visible.**
+- **Mutation run, both fences:** a cast at a door (`getI7CoverageMap(paperPositions.map(t => t.symbol) as FeedCarriedSymbol[])`) plus a renamed op → F5 routes and (iii) both FAIL; restored → pass.
+- 3 files, 29/29. tsc 314 (baseline unchanged).
+
+### Honest limits
+- **A cast compiles** — fenced to one site by (iii).
+- **An `any[]` argument compiles** — not fenceable by type; the census found the one site (`index.ts` startup audit) and it is now split. A future `any` caller would not be caught by anything here.
+- **The `trades` default.** The live half of these sites reads the old `trades` table, whose `asset_class` has DB default `'crypto_spot'` (`shared/schema.ts:794`). A live row written without a class would read as crypto and pass the split. No live row exists — live mode is Phase 21 — so this relies on that, stated rather than assumed; carried to Step 10 with the trade-table default work.
