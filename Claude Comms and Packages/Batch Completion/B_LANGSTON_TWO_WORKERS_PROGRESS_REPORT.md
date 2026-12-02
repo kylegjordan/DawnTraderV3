@@ -157,6 +157,25 @@ The registered window is exactly `[2026-11-21T00:13:33Z, 2026-11-24T00:13:33Z)`.
 - **q6:** there were zero `post_failed` outcomes; all 87 replies were at least 2,202 characters, so the gate-reply-under-40 subset is necessarily empty; and there were zero self-advance invokes in the window. The kind reader still found its historical positive control: 15 self-advance rows, most recently `adv-1573462006424670410`. Before reading the live file, its discriminator classified a synthetic post failure, 12-character reply and missing-marker self-advance.
 - **Day-3 decision:** neither absolute stop fired. The one-worker flag remains off; no switch is made while Langston is off. Correct reader alert `94c24825-f527-4aff-ae39-623ada338b19` was resolved at `2026-11-24T00:16:08Z` by `codex-infra`, with pushed evidence ref `aa5d83fb7eb550eb087a41d45a5f04d9e676876e`; the resolve command was used, never the ack command. The observation continues to the day-7 reader.
 
+## 6e. Day-7 read (alert `1bb7196a`) — read 2026-12-02, after the window
+
+The registered window is exactly `[2026-11-21T00:13:33Z, 2026-11-28T00:13:33Z)`. The read ran on 2026-12-02, late: the alert came due 2026-11-28T00:13:33Z and was not read on time. The population is unaffected because the window is closed and the task log is append-only. Task log `/var/log/langston-tasks.jsonl` on Helsinki at the read: 1,001 lines, sha256 `51514de913c7…eccf744`. Positive control for the reader: it reproduces the §6d day-3 table exactly (26 / 62 invokes, 12 / 34 overlapped, 329.315 s / 413.283 s).
+
+| UTC day | invokes | q5 failure outcomes | overlapped invokes | mean overlapped duration | q5 stop? | q6 degraded | q6 stop? | `langston_inbound` text arrivals | qualifying (≥ 80)? |
+|---|---:|---:|---:|---:|---|---:|---|---:|---|
+| 2026-11-21 | 26 | 0 | 12 | 329.315 s | **NO** | 0 | **NO** | 17 | no |
+| 2026-11-22 | 62 | 1 timeout (`1574185381199487010`) | 34 | 413.283 s | **NO** | 0 | **NO** | 60 | no |
+| 2026-11-23 → 11-27 | 0 | 0 | 0 | N/A | **NO** | 0 | **NO** | 0 each day | no |
+| 2026-11-28 to 00:13:33Z | 0 | 0 | 0 | N/A | **NO** | 0 | **NO** | 0 | no |
+
+- **Population:** 88 invokes in the window, zero `dropped_not_ready`. Langston was off from about 2026-11-22T23:41Z until 2026-12-01, so the last five full days hold no invokes and no arrivals.
+- **q5:** no stop. One failure outcome in the whole window (the 11-22 timeout, 1 of 62 = 1.613 %), and the only day with ≥ 20 overlapped invokes has a 413.283 s mean, under 600 s.
+- **q6:** no stop. Zero `post_failed`, zero gate replies under 40 characters, zero self-advance invokes in the window (historical positive control as §6d).
+- **W: NOT-RUN.** No day in the window had 80 or more `langston_inbound` text arrivals (most was 60, on 11-22), so per the reader body *"if the 7 days hold no qualifying day, W is NOT-RUN and is reported so, not passed."* Reported beside it, ungraded: 75 text tasks in the window, 0 over 20 minutes, shared-lane share 58.7 %.
+- **q1: NOT RUN.** The after sample is the first 8 overlapped Step-2/Step-4 gate verdicts, and the q1 instrument is a Coltrane blind second pass, which is held with the batch's other Coltrane items. No q1 fail is recorded because none was measured; this is not a q1 pass.
+- **q2 / q3 (descriptive, my own reader, `NOT RE-READ`):** 120 `langston_outbound` rows in the window: 39 PROCEED, 19 send-back, 62 other (non-verdict or operational). The 58 verdicts carry 84 numbered items between them.
+- **Decision at the day-7 read:** no q5 or q6 stop fired and no q1 fail was measured, so the one-worker flag stays **off** (two workers). The overall criterion (§7) is **not met**, because W is NOT-RUN and q1 NOT RUN — the batch stays open. Proposed to Langston: W stays open to the first qualifying day after the 2026-12-01 return (2026-12-01 held 55 arrivals; no qualifying day yet), read with the day-21 reader `12875bf3` or a fresh reader if that day falls after it. His ruling is recorded here when given.
+
 ## 7. The pre-registered close criterion (quoted from `B_LANGSTON_TWO_WORKERS_PRE_REGISTRATION.md` §4, unchanged)
 
 - **W:** "PASS: under 20 min on the first qualifying day after switch-on"; the 7-day median is reported beside it. Per A-1, a miss is read beside the after-window's shared-lane share.
