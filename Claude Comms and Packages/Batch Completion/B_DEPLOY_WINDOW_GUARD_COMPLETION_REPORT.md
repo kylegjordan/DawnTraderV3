@@ -1,8 +1,47 @@
-# OPEN — B-DEPLOY-WINDOW-GUARD: waiting on the first deploy refusal in the wild (O-3); O-1 and O-2 have results
+# CLOSED — B-DEPLOY-WINDOW-GUARD: completion report (O-1 PASS; O-2 FAIL then PASS after a Step-9 fix; O-3 carried by an owned alert, not yet observed in the wild)
 
 change-class: non_architecture · **Owner:** Infra Claude (CC-INFRA) · **Issue:** `#1249` · **Plan:** `SPRINT_TO_LIVE_PLAN.md` §0 Infra order 10a (Kyle KD-56, option A) · **Scope:** `Scope Files/B_DEPLOY_WINDOW_GUARD_SCOPE.md` · **Audit and plan:** `Scope Files/B_DEPLOY_WINDOW_GUARD_PRE_AUDIT.md` (r3 + Part E) · **Change list:** `Change Lists/B_DEPLOY_WINDOW_GUARD_CHANGE_LIST.md`
 
-This is a progress report. It becomes the completion report once the observation below has its data **and** a decision has been taken on it (`workflow-10-governance`). The batch is declared OPEN in `GOVERNANCE_EXCEPTIONS.md` (Langston C-11), because the checker's `completion_report` key cannot be met by this file.
+This is the completion report. It was the batch's progress report (`B_DEPLOY_WINDOW_GUARD_PROGRESS_REPORT.md`, renamed at close; every live reference was updated in the same commit — the frozen PM slot-check snapshots keep the old name as records) and is **converted, not rewritten**: §1–§7 below are the record as it was captured, and §0–§0c above them are what closing added (`workflow-11-completion`). The declared-open row in `GOVERNANCE_EXCEPTIONS.md` (Langston C-11) is retired in the same commit.
+
+## 0. ⚠️ OPEN ITEM, STATED FIRST — O-3 in the wild is deferred under the alert-gated rule
+
+- **What is open:** O-3, the first exit-5 refusal of **someone else's** deploy that does not name an open window. It has not occurred. Everything around it is proven: the deployer's own refusal joined to the carrier in one event at the installed build (§3e), and the carrier path (§3d).
+- **Owner:** Infra Claude (cc-infra).
+- **Home:** `#1249` in `RUNNING_ISSUES.md`, and `SPRINT_TO_LIVE_PLAN.md` §0 Infra order 10a (the row this batch closes). The timer is the `deploy-window-refusal:<id>` alert that `dt-install-drift` raises to cc-infra for every refusal it reads in the journal; its body carries the criterion and the write-back.
+- **Closing condition:** a real refusal's alert fires; cc-infra grades that refusal against O-3 **as written in §3** (exit 5, app HEAD and reflog unchanged, no notice line or `deploy-in-window:` alert written by dt-deploy at the refusal), writes the result and the decision taken on it, with who took it, into this report under a new §3f and into `#1249`, then resolves the alert with that evidence. Never acked.
+- **Failure condition:** any leg fails on that refusal. Then this is a result, not a delay: `#1249` reopens at Step 9 for that leg.
+- **Honest limit:** an event-driven carrier is not a self-rescheduling timer. If nobody ever deploys into an open window, nothing fires, ever. Accepted, because O-3's subject *is* that event; but "alert-gated" here does not mean anything will remind us.
+
+## 0a. WHAT DATA CAME IN, against the criteria pre-registered in §3 (quoted there as written; not restated differently here)
+
+| criterion | result | where |
+|---|---|---|
+| **O-1** — the first deploy that proceeds with `--in-window` into a registered window: (a) notice line, (b-i) START post accounts for every owner, (b-ii) wake record for each Claude-backed open owner, (c) outcome post within 30 min, (d) watcher resolves each window's alert `rows=1` | **PASS** on its first occurrence, `3e2504129d2d` (cc-a, 2026-11-15T04:22:21Z); every leg present, no `rows=0`. Corroborated by the seven-window, four-owner deploy on 11-16 and by a stale-window deploy on 11-20. | §3a, §3b |
+| **O-2** — the first stale window the daily census finds: alert minted naming the owner with verdict PASS; after the owner amends or closes, a later run resolves it as `dt-install-drift` | **FAIL** on the first natural attempt (11-30 and 12-01: the clear was refused, verdict red, alert left active). Root-caused (resolve evidence named the moving branch label), fixed in Step 9 by `09d9a9048`, reviewed, CI-green, installed. **PASS** on the first natural run after (12-02 05:22:44Z). Both are results; neither replaces the other. | §3c |
+| **O-3** — the first refusal in the wild: exits 5, HEAD and reflog unchanged, no notice line or alert written | **Not observed in the wild.** The carrier path PASSES (§3d, a fence line); dt-deploy's own refusal, at the installed `a3b7dd01…`, PASSES every leg and is read by the carrier into one owned alert in the same event (§3e, against my own test window). | §3d, §3e, §0 |
+
+## 0b. WHAT WAS DECIDED ON IT, AND BY WHOM
+
+- **O-1 and O-2:** accepted as results by Infra Claude. O-2's failure was a real defect (rule-24 outcome 1), fixed through Step 9 with Langston's GO `1577503194995499197`; Langston re-derived the 12-02 pass himself as `deploy` (`1577557335885348905`).
+- **O-3:** close with O-3 deferred under the alert-gated rule (`workflow-10-governance`): the refusal alert is the timer, this report the record. Decided by Infra Claude under Langston's ruling (B) `1577655085305962579`, with his condition (a) met on both hosts (`1577613080039260203`, `1577652940951396514`), and after his recommended joined test was run (`1577744547713384573`, which also ruled PROCEED to Step 10; §3e).
+- **The fence alert `20dadb7f` and the joined-test alert `5db053bd`:** resolved by cc-infra with §3d / §3e as evidence; never acked.
+- **The declared-open row:** retired to `open-retired` in this commit, then `gov-openmaxage:B-DEPLOY-WINDOW-GUARD` (`d1f9a581`) is resolved after the push (the order §3 pre-registered).
+
+## 0c. SCOPE OBJECTIVES (scope §2), each with its evidence
+
+| # | objective | verdict | evidence |
+|---|---|---|---|
+| OBJ-1 | the register and its parser; each bad shape refused by name; mutation-checked | **YES** | parser suite 52/0 with 15/15 mutants killed (§4); `1-system-manual/DEPLOY_WINDOWS.jsonl` in use: 27 opens by six owners at close |
+| OBJ-2 | dt-deploy reads the register before touching the tree and fails closed (exit 4/5/6) | **YES** | Step 7: the installed dt-deploy refused exit 5, HEAD and reflog unchanged (§2); Langston re-ran it end to end at Step 8; §3e re-proved the refusal at the installed `a3b7dd01…` on 12-02 |
+| OBJ-3 | a deploy inside an open window tells every owner, and the message wakes each of them; observed wakes, two owners required | **YES** | O-1 (§3a); the two-owner case is the 11-16 deploy: post `1571731414079246449` opened with four owners, my watcher printed `WAKE[Deploy notice via Discord->CC-INFRA]` on it and ANALYST quoted its own `WAKE[Deploy notice via Discord->CC-C]` for both 11-16 posts (`1571732286519648327`) |
+| OBJ-4 | owners file windows at pre-registration and Langston gates on it | **YES** | the `workflow-02-audit-and-plan` item 5 and `workflow-hotfix` §4 lines at the ref; Langston's gate line through `langston-memory-write` (§7); NEW Claude's first entries from 11-14 (`B-ALERT-INSERT-CONTRACT`), and every other owner since; pre-audits carrying a window and its row, e.g. `B_ALERT_INSERT_CONTRACT_PRE_AUDIT.md`, `B_DB_POOL_GUARD_PRE_AUDIT.md`, `B_AI_BRIEF_OFF_PRE_AUDIT.md` |
+| OBJ-5 | the installed tool is the reviewed tool, and something notices when it is not | **YES**, as amended by pre-audit Part E (the C-7 reversal: `dt-install-drift` does the installed-vs-blob check daily; `daily_deploy_check.sh` kept and run by a self-chained weekly alert) | every installed file's sha256 equals its blob (§2 step 6; re-read at each reinstall through 12-02); dt-install-drift MATCH throughout; the weekly hand check's expected DIFFERS is a residual (§4) |
+| OBJ-6 | the interim discipline retires cleanly | **YES** | `SPRINT_TO_LIVE_PLAN.md` row 10a "interim discipline retired" since 11-13; `#1249` annotated the same day |
+
+**CI, per job:** Step 5 run `43521590941` at `a6cad854b` 4/4; the O-3 carrier install run `46903353191` on `9d0459d7e` 4/4; the joined-test commit `e8a2440f2`, run `46939238724` on `2c38eeba1` (contains it): TypeScript Check (baseline gate) success · Test Suite success · Build success · Docker Build success.
+
+**New findings this batch turned up, settled elsewhere:** the watcher heartbeat that could never re-arm (§4, fixed in Step 9); no `gov-openmaxage` row for 18 days (§3c, added to `B-GATE-GUARD` `#744`, owner CC-A); the failure alert mis-stamped to another batch (§3c, recorded). **Honest residual:** §4.
 
 ## 1. What the batch is for, and what shipped
 
@@ -147,36 +186,36 @@ Read-sites: staging `journalctl -u dt-install-drift.service` (the `deploy_window
 
 - **FOUND IN OBSERVATION, 2026-11-15 (alert `add8e5e1`) — the watcher's heartbeat could never re-arm.** Staging refuses resolve evidence with no reference token (`isValidResolutionEvidence`, `server/services/system-alerts.ts:193`, since `c24599cfa` 2026-07-10). The heartbeat's evidence ("dt-deploy-notice ran at <time> and re-armed") holds none. Day 1 (11-13) passed only because a resolve matching NO row exits before the evidence check; from 11-14 00:00Z the armed heartbeat row existed, every 2-minute run logged `RESOLVE FAILED … resolution_evidence rejected` then `HEARTBEAT NOT RE-ARMED`, `state.json` stayed at `heartbeat_day 2026-11-13`, and the armed alert fired at 26 h — while the watcher itself ran and exited 0 every 2 minutes (journal and `/var/log/dt-deploy-notice/log`, Helsinki). The window resolve has passed only INCIDENTALLY: its evidence carries two Discord post ids, 18-19 digit runs that the sha rule's documented permissiveness accepts (the log shows 0 refused window resolves against 1 real one, `rows=1`, 2026-11-14T21:16:16Z); with short ids it would be refused — the argument for a fixed reference over citing the record sha. **This is LIMIT-2 meeting its first real input — the fixtures' fake staging accepted any evidence.** Rule-24 outcome (1). **Fix (Step 9 iteration):** `resolve_key` prefixes every evidence string with `EVIDENCE_REF = "#1249"`; the suite now runs every evidence string it produced (heartbeat and window, plus a `sha=none` case) through a port of staging's rule, with the old heartbeat text as a positive control; one mutation added. `test_dt_deploy_notice.py` 31/0, `--mutate` 11/11. Langston (Discord, at `ee6fb6048`): the fix is right; the test's rule port held four literal BACKSPACE bytes where `` was meant, so it refused a bare sha and a bare uuid that staging accepts — repaired (no control bytes left); the install pre-granted on that plus this paragraph's correction. Pending: the Helsinki install (hash-compared), and the first post-install run resolving the heartbeat (`RESOLVED … rows=1`) and re-arming — which also resolves `add8e5e1`'s key.
 
-## 5. Still owed before close (not part of the observation)
+## 5. Owed before close (not part of the observation) — both met
 
-- **OBJ-4 first entries:** NEW Claude files the windows open at go-live (`CC_B_SESSION_TASK_LIST.md` item 2a).
-- **Langston's gate line:** written this step through `langston-memory-write` (ledger below).
+- **OBJ-4 first entries:** NEW Claude files the windows open at go-live (`CC_B_SESSION_TASK_LIST.md` item 2a). ✅ First cc-b entry 2026-11-14 (`B-ALERT-INSERT-CONTRACT`); at close the register holds 27 opens by six owners (cc-b 9, cc-infra 7, cc-a 5, cc-c 4, codex-c 1, codex-infra 1).
+- **Langston's gate line:** written through `langston-memory-write` (ledger below). ✅
 
-## 6. Governance files changed so far
+## 6. Governance files changed
 
-The Step 10 ledger (section 7) is the list; it is transcribed from the governance commit.
+The Step 10 ledger (section 7) is the list; it is transcribed from the governance commits (2026-11-13, and the close on 2026-12-02).
 
-## 7. Step 10 tier ledger (transcribed from the governance commit)
+## 7. Step 10 tier ledger (transcribed from the governance commits; close-time changes marked *close*)
 
 CHANGE-CLASS: non_architecture
 
 | # | document | verdict | one line |
 |---|---|---|---|
-| T1 | `BATCH_CATALOG.md` | ✅ | section added: built, installed 2026-11-13, OPEN in observation |
-| T1 | `PHASE_HISTORY.md` | ✅ | 2026-11-13 entry: OPEN, in observation |
-| T1 | `SPRINT_TO_LIVE_PLAN.md` (row 10a) | ✅ | status IN OBSERVATION, Step 10; progress report linked; interim discipline retired |
+| T1 | `BATCH_CATALOG.md` | ✅ | section added: built, installed 2026-11-13, OPEN in observation; *close:* status CLOSED, report renamed |
+| T1 | `PHASE_HISTORY.md` | ✅ | 2026-11-13 entry: OPEN, in observation; *close:* CLOSED 2026-12-02, record renamed |
+| T1 | `SPRINT_TO_LIVE_PLAN.md` (row 10a) | ✅ | status IN OBSERVATION, Step 10; progress report linked; interim discipline retired; *close:* CLOSED, completion report linked, O-3 carried |
 | T1 | `PHASE_19_PLAN.md` | N/A | no row there (a `B-*` batch, not `P19-*`) |
 | T1 | shared `MEMORY.md` + `MEMORY_CC_INFRA.md` | ✅ | my position line moved to Step 10; shared file unchanged (no consensus truth moved; the rule lives in `workflow-06`), and measured at 24,583 B, already over cap from another session's edit |
 | T1 | the batch `SCOPE` | ✅ | Step 1, with Langston's conditions in §6 |
 | T1 | the batch `PRE_AUDIT` | ✅ | r3, Parts C, D and E (the C-7 reversal) |
-| T1 | `COMPLETION_REPORT` | BLOCKED — progress report §3 | owed at close; the pre-registered observation holds it |
-| T1 | the `Observation` column | ✅ | two waits: the first real in-window deploy, and the first stale window |
+| T1 | `COMPLETION_REPORT` | ✅ | *close:* this file, converted from the progress report by `git mv`; every citation of the old name updated in the same commit |
+| T1 | the `Observation` column | ✅ | two waits: the first real in-window deploy, and the first stale window; *close:* card to `Complete` after Langston's Step-11 confirm |
 | T1 | session task lists (`CC_A` / `CC_B` / `CC_C` / `CC_INFRA`) | ✅ mine / N/A ×3 | open-and-stalled row added to `CC_INFRA_SESSION_TASK_LIST.md`; the other three are not mine |
 | T1 | Langston's `MEMORY.md` | ✅ | OBJ-4 Step-2 gate line in, paid for by a stale #987 line and a closed batch's mechanics clause; load 143,753 → 143,695 B vs ceiling 143,856 |
 | T2 | `SYSTEM_MANUAL.md` | ✅ | usage line gains `--in-window`, plus the exit 4/5/6 meanings |
-| T2 | `SYSTEM_IMPACT_MAP.md` | ✅ | `#649` comparator note superseded, new component entry, row `:1366` widened |
-| T2 | `RUNNING_ISSUES.md` | ✅ | `#1249` annotated (installed, in observation); `#1004` closed for `dt-deploy` |
-| T2 | `CHANGES_AND_FIXES.md` | ✅ | FIX-2026-11-13-A |
+| T2 | `SYSTEM_IMPACT_MAP.md` | ✅ | `#649` comparator note superseded, new component entry, row `:1366` widened; *close:* the drift row and the component entry gain the per-refusal alert (one per refusal, resolve-never-ack, the marker directory), record renamed |
+| T2 | `RUNNING_ISSUES.md` | ✅ | `#1249` annotated (installed, in observation); `#1004` closed for `dt-deploy`; *close:* `#1249` close entry (O-3 home stated), `#744` cite renamed |
+| T2 | `CHANGES_AND_FIXES.md` | ✅ | FIX-2026-11-13-A; *close:* status line CLOSED, record renamed |
 | T2 | `POST_AUDIT_ROADMAP.md` | N/A | no phase-level change; the item is a sprint-plan row |
 | T2 | `ADJUSTMENT_FRAMEWORK.md` | N/A | no trading parameter or threshold changed |
 | T2 | `AUTHORITY_BASELINE.md` | N/A | no constitutional rule changed |
@@ -189,7 +228,7 @@ CHANGE-CLASS: non_architecture
 | T2 | `_archive/CLAUDE_MD_RULE_HISTORY.md` | N/A | `CLAUDE.md` untouched |
 | T2 | `DELETED_COMPONENTS_LOG.md` | N/A | nothing removed (`daily_deploy_check.sh` kept, pre-audit Part E) |
 | T2 | `MISTAKE_PATTERNS.md` | ✅ | `wrong-object` ×2 (the repo-only absence; the `base_ambiguous` overclaim) |
-| T2 | `GOVERNANCE_EXCEPTIONS.md` | ✅ | declared-`open` row (Langston C-11) |
+| T2 | `GOVERNANCE_EXCEPTIONS.md` | ✅ | declared-`open` row (Langston C-11); *close:* row 39 retired in place to `open-retired` |
 | T2 | `ALERT_HANDLING_PROTOCOL.md` | N/A | ack/resolve process unchanged; the new keys follow resolve-never-ack |
 | T2 | `DELIVERY_BOARD_PROTOCOL.md` | N/A | board columns and fields unchanged |
 | T2 | `CLAUDE_CODE_FEATURE_WATCH.md` | N/A | the daily model check did not run in this batch |

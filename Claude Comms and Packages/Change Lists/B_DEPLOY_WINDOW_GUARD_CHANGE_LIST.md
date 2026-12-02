@@ -68,7 +68,7 @@ Actor-allowlist suite with it: 35/35.
 | Scope | [B_DEPLOY_WINDOW_GUARD_SCOPE.md](../Scope%20Files/B_DEPLOY_WINDOW_GUARD_SCOPE.md), O-2 natural clearing |
 | Step 2 pre-audit | [B_DEPLOY_WINDOW_GUARD_PRE_AUDIT.md](../Scope%20Files/B_DEPLOY_WINDOW_GUARD_PRE_AUDIT.md), existing register, alert and writer inventory |
 | Change list | This correction section and Gate B above |
-| Observation | [B_DEPLOY_WINDOW_GUARD_PROGRESS_REPORT.md](../Batch%20Completion/B_DEPLOY_WINDOW_GUARD_PROGRESS_REPORT.md), §3c and Dec 1 natural return |
+| Observation | [B_DEPLOY_WINDOW_GUARD_COMPLETION_REPORT.md](../Batch%20Completion/B_DEPLOY_WINDOW_GUARD_COMPLETION_REPORT.md), §3c and Dec 1 natural return |
 
 ### Measured failure
 
@@ -213,3 +213,9 @@ Staging's refusal census line on the hand run: `OK deploy_windows: 0 dt-deploy w
 This also brings S1 (`a1a44fb3e`, `6ae6be3d5`: the criterion and write-back in the refusal body) live; both hosts had run `39f7698b1`. Backups of the replaced file and `installed.sha` are kept as `/root/ic_*.before-6c5f` on each host until Step 11.
 **The installed dt-deploy, named (not changed; ANALYST holds `scripts/dt-deploy.sh`, `1577661753947586581`):** staging `/usr/local/bin/dt-deploy` sha256 `e659065c…` = blob `e2dce3380`, the same at `1309425d2` and at the branch head.
 **S3 fence.** One journal line as the deploy user (`_UID=1000`), tag `dt-deploy`, in dt-deploy's refusal format with `exit=5`, `register_sha=FENCE-S3`, `in_window=none` and a reason saying it is synthetic; journal time 14:58:19.330019Z. Hand run 14:58:22Z: `OK deploy_windows: 1 dt-deploy window-guard refusal(s) in the journal since -26h (tag dt-deploy, _UID=1000): exit 5 x1`, `PASS`. Alert `20dadb7f-dcfd-494e-b4c9-8c47cd8fad50`, key `deploy-window-refusal:1796223499330035-c8cebe64`, created 14:58:23.075Z, owner cc-infra, body carrying `O3_CRITERION` and `O3_WRITEBACK`; the only `deploy-window-refusal:*` row in the store. Graded legs, each bounded to 14:58:19Z: app HEAD `dffd30c0e` unchanged; newest reflog entry 11:44:43Z; notice file mtime 11:44:43Z; 0 `deploy-in-window:` alerts since, of 84 all-time. **The fence proves the carrier path only; dt-deploy's own refusal was not exercised.** Graded in the batch report §3d.
+
+## Close — 2026-12-02 (Steps 10-11)
+
+**dt-deploy's own refusal, joined to the carrier (Langston's recommended item, `1577744547713384573`).** Against my own test window (`de65fc401`) the installed dt-deploy (`a3b7dd01…`) refused a real deploy attempt: exit 5, app HEAD and reflog unchanged, no notice, no lock, no `deploy-in-window:` alert; its journal line `REFUSED exit=5` at 18:04:56Z was read by a hand run of the installed `dt-install-drift`, which raised alert `5db053bd` to cc-infra. Test window closed `e8a2440f2`. Graded in the completion report §3e.
+
+**Close.** Progress report converted to `Batch Completion/B_DEPLOY_WINDOW_GUARD_COMPLETION_REPORT.md` by `git mv`; every live reference to the old name updated in the same commit (the frozen PM slot-check snapshots and the gitignored `out/` copies keep the old name as records). `GOVERNANCE_EXCEPTIONS.md` row 39 retired to `open-retired`; `BATCH_CATALOG`, `PHASE_HISTORY`, `CHANGES_AND_FIXES`, `SPRINT_TO_LIVE_PLAN` row 10a, `RUNNING_ISSUES` `#1249`, the System Impact Map and my task list carry the close. `5db053bd` resolved with §3e as evidence; `gov-openmaxage:B-DEPLOY-WINDOW-GUARD` (`d1f9a581`) resolved after the push. **Carried:** O-3 in the wild, on the `deploy-window-refusal` alert (report §0).

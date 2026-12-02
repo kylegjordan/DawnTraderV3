@@ -11,7 +11,7 @@
 
 | batch | stalled at | waiting on | note |
 |---|---|---|---|
-| ⏳ **`B-DEPLOY-WINDOW-GUARD`** (`#1249`, plan §0 Infra order 10a, KD-56) | **Step 10 — IN OBSERVATION** (installed 2026-11-13) | the first real in-window deploy; the first stale window; NEW Claude's first register rows | report `Batch Completion/B_DEPLOY_WINDOW_GUARD_PROGRESS_REPORT.md` §3 holds the pre-registered criterion |
+| ✅ ~~`B-DEPLOY-WINDOW-GUARD`~~ (`#1249`, plan §0 Infra order 10a, KD-56) | **CLOSED 2026-12-02** (Steps 10-11; Step 11 confirm with Langston) | — (O-3 in the wild carried by the owned `deploy-window-refusal` alert; mine to grade when it fires) | report `Batch Completion/B_DEPLOY_WINDOW_GUARD_COMPLETION_REPORT.md` §0 states the carried item first |
 | ✅ ~~`B-DTREVIEW-ABSENCE-PROVENANCE`~~ (`#1181`, plan row 1w1) | **CLOSED 2026-11-14** (Langston CONFIRMED Step 11) | — | record `Change Lists/B_DTREVIEW_ABSENCE_PROVENANCE_CHANGE_LIST.md`; the live by-id fetch is unproven until a real side-branch review lands in the sync gap |
 | ✅ ~~`B-SIZE-WATCH-BREACH-ALARM`~~ (`#1215`, plan §0 Infra order 10, KD-50) | **CLOSED 2026-11-14** (Langston CONFIRMED Step 11) | — | breach/missing/archive/tamper each their own alert; none has fired live yet (fixtures + drill carry them) |
 | ✅ ~~`B-TOKEN-WATCH-STORAGE`~~ (`#1132`, Kyle D-2 2026-11-04) | **CLOSED 2026-11-06** (installed; Langston CONFIRMED Step 11) | — | report `Batch Completion/B_TOKEN_WATCH_STORAGE_COMPLETION_REPORT.md`; warn row `7b19347d` standing → FOLLOWUP-MEMORY P10/P15; pager-failure gap P16 |
