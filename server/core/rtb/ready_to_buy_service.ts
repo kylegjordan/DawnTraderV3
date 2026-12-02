@@ -2323,8 +2323,8 @@ class ReadyToBuyService {
           // Step-4 CHANGE-3: hasActivePair returned TRUE one line above, so a holder exists
           // by construction — a null here means .find() missed (symbol-form drift or the
           // non-activeOpenPositions fall-through) and must be LOUD, not a silent null
-          // indistinguishable from the catch branch. (Note: getActiveOpenPositions ignores
-          // its mode arg today — bare global select; harmless paper-only, do not build on it.)
+          // indistinguishable from the catch branch. (getActiveOpenPositions filters by its mode
+          // argument since B-CLOSE-WRITER-COSTS P-6; the find above also checks mode, Langston G1.)
           if (_holdingStrategy === null && !_lookupFailed) { // Step-4 NEW-2: a thrown lookup must not masquerade as drift
             console.warn(`[OBJ-1b][HOLDER_MISS] pair=${normalizedSymbol} blocked as duplicate but holder lookup found no position — symbol-form drift or store fall-through`);
           }
@@ -2382,7 +2382,10 @@ class ReadyToBuyService {
     // XRP/GBP loop re-entered 5 times in 37 minutes — phantom-priced that day, but the
     // churn pattern is real with honest prices too). The general symbol-cooldown guardrail
     // (5 min) is shorter than the gen cadence and close-reason-blind; this guard is
-    // per-(symbol,strategy,class), DB-knobbed per class, keyed to close_reason='stop_hit'
+    // per-(symbol, asset class, mode, strategy) — the open-position key plus the strategy
+    // (B-SYMBOL-CLASS-IDENTITY OBJ-5, Langston G1 §13: matched on the ticker alone, a DASH
+    // coin's stop held the DASH xStock out of the queue, and a live stop held paper out) —
+    // DB-knobbed per class, keyed to close_reason='stop_hit'
     // ONLY (a target hit or timeout is not anti-thesis evidence). Fail-open on knob/query
     // error: the cooldown is churn hygiene, not a safety gate — never block the queue on
     // its own failure, loudly.
@@ -2396,6 +2399,8 @@ class ReadyToBuyService {
         const r = await db.execute(sql`
           SELECT closed_at FROM closed_trades
           WHERE symbol = ${normalizedSymbol}
+            AND asset_class = ${resolvedAssetClass}
+            AND mode = ${input.mode}
             AND strategy_name = ${input.strategy}
             AND close_reason = 'stop_hit'
             AND closed_at >= now() - make_interval(mins => ${_cooldownMin})
