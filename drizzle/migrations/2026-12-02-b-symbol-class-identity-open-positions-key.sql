@@ -29,7 +29,7 @@ DO $guard$
 DECLARE
   uniq    text[];
   def     text;
-  notnull boolean;
+  class_not_null boolean;
 BEGIN
   SELECT array_agg(ic.relname::text ORDER BY ic.relname) INTO uniq
     FROM pg_index i
@@ -45,11 +45,11 @@ BEGIN
   IF def IS DISTINCT FROM 'UNIQUE (symbol, mode)' THEN
     RAISE EXCEPTION 'B-SYMBOL-CLASS-IDENTITY P15 refused: unique_symbol_mode is %, expected UNIQUE (symbol, mode)', def;
   END IF;
-  SELECT a.attnotnull INTO notnull
+  SELECT a.attnotnull INTO class_not_null
     FROM pg_attribute a
    WHERE a.attrelid = 'public.active_open_positions'::regclass AND a.attname = 'asset_class' AND NOT a.attisdropped;
-  IF notnull IS DISTINCT FROM true THEN
-    RAISE EXCEPTION 'B-SYMBOL-CLASS-IDENTITY P15 refused: active_open_positions.asset_class must be NOT NULL to sit in a unique key (attnotnull=%)', notnull;
+  IF class_not_null IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'B-SYMBOL-CLASS-IDENTITY P15 refused: active_open_positions.asset_class must be NOT NULL to sit in a unique key (attnotnull=%)', class_not_null;
   END IF;
 END $guard$;
 

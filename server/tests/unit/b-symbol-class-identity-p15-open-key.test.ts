@@ -135,7 +135,7 @@ describe('B-SYMBOL-CLASS-IDENTITY P15 — the open-position key carries the asse
     expect(m).toContain("IF uniq IS DISTINCT FROM ARRAY['unique_symbol_mode']::text[] THEN");
     expect(m).toContain("IF def IS DISTINCT FROM 'UNIQUE (symbol, mode)' THEN");
     expect(m).toContain("a.attname = 'asset_class'");
-    expect(m).toContain('IF notnull IS DISTINCT FROM true THEN');
+    expect(m).toContain('IF class_not_null IS DISTINCT FROM true THEN');
     expect(m).toContain('ALTER TABLE active_open_positions DROP CONSTRAINT unique_symbol_mode;');   // no IF EXISTS
     expect(m).toContain(`ALTER TABLE active_open_positions ADD CONSTRAINT ${KEY} UNIQUE (symbol, asset_class, mode);`);
     expect(m).toContain(`IF uniq IS DISTINCT FROM ARRAY['${KEY}']::text[] THEN`);
