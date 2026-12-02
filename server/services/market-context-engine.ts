@@ -1532,18 +1532,16 @@ export class MarketContextEngine {
       (async () => {
         try {
           const { archivePairScan } = await import('./data-archive/pair-scan-archiver.js');
-          const { safeResolveAssetClass } = await import('../../shared/asset-classes.js');
-          // P19-B6.5d (OBJ-6): SAFE (non-throwing) variant — an unclassifiable symbol on
-          // this passive archival path skips the write rather than throwing and crashing
-          // the scan cycle. No stamp threading (targeted crash-fix only).
-          const _pairScanClass = safeResolveAssetClass(symbol, 'kraken');
-          if (_pairScanClass === null) return;
+          // B-SYMBOL-CLASS-IDENTITY (row 19, #1024) OBJ-3: the row carries the class this context
+          // was computed for (computeContext's required `assetClass` parameter), never a guess from
+          // the ticker — one ticker can name a crypto pair and a plain-form xStock, and the old
+          // safeResolveAssetClass(symbol) here archived both under whichever class the ticker won.
           const atrPct = atr && currentPrice ? (atr / currentPrice) * 100 : undefined;
           archivePairScan({
             capturedAt: now,
             symbol,
             exchange: 'kraken',
-            assetClass: _pairScanClass,
+            assetClass,
             regimeLabel: regimeResult.regime,
             regimeConfidence: regimeResult.confidence,
             dbsScore: directionalBias.score,

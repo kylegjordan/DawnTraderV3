@@ -47,6 +47,30 @@ const FENCED: string[] = [
   ...tsFiles(join(ROOT, 'server/core/calculations'), () => true),
 ];
 
+// OBJ-3, Group B of the pre-audit: the five shared readers whose bare-ticker key forced a guess.
+// Each now carries the class (P6a, P7, P10 and the MCE pair-scan fix), so each is fenced by name.
+const GROUP_B: string[] = [
+  'server/services/market-context-engine.ts',
+  'server/services/live-pricing-adapter.ts',
+  'server/services/market-indicators.ts',
+  'server/services/rtb-refresh-service.ts',
+  'server/services/feed-integrity-monitor.ts',
+];
+
+describe('B-SYMBOL-CLASS-IDENTITY OBJ-3: no symbol resolver in the Group B readers', () => {
+  it('every named file exists (instrument can speak)', () => {
+    for (const rel of GROUP_B) expect(statSync(join(ROOT, rel)).isFile()).toBe(true);
+  });
+
+  it('no Group B file calls a resolver', () => {
+    const offenders: string[] = [];
+    for (const rel of GROUP_B) {
+      for (const hit of resolverCallLines(readFileSync(join(ROOT, rel), 'utf8'))) offenders.push(`${rel}:${hit.line}  ${hit.text}`);
+    }
+    expect(offenders).toEqual([]);
+  });
+});
+
 describe('B-SYMBOL-CLASS-IDENTITY P2(a): no symbol resolver on the active path', () => {
   it('the scanner catches a call and ignores comments (negative and positive controls)', () => {
     expect(resolverCallLines("const c = safeResolveAssetClass(sym, 'kraken');")).toHaveLength(1);
