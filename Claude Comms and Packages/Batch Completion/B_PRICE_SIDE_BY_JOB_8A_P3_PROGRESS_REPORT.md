@@ -858,3 +858,38 @@ CHANGE-CLASS: sub_batch
 | T2 | `CLAUDE_CODE_FEATURE_WATCH.md` | N/A | not this batch |
 | — | `ACTIVE_PATH_FLOW.md` (mine) | N/A | it maps the feed and exit hops, which this batch did not change; it has no birth-level section |
 | — | change list | ✅ | P9 section: removed pieces, census with control, install sha |
+
+### 8c OFF-removal Phase B (+ follow-up 1) — Step 11 completion record (CC-C, 2026-12-02)
+
+**Open items, stated first.**
+1. **The `sided` stamp on a naturally opened crypto row is still not exercised.** Re-read 15:59:40Z: active and closed rows opened at or after 11:45:10Z are 8 open + 12 closed, all `xstock_spot`, zero `crypto_spot`. Control that the stamp is readable on real rows: 103 closed `crypto_spot` rows carry `sided` (latest opened 01:26:57Z, before this deploy). Owner CC-C. Closing condition: the first crypto active open after `dffd30c0e` reads `sided`. Failure condition: it reads `mid` or carries no stamp, which reopens this sub-batch at Step 9. Home: the parent's close checklist (row 17); a re-check, not a gate on this close.
+2. **The fossil allowlist names a file that does not exist.** `server/tests/unit/b8c-off-removal.test.ts:34` lists `Batch Completion/B_PRICE_SIDE_BY_JOB_8C_OFF_REMOVAL_COMPLETION_REPORT.md`. This sub-batch's completion record is this section of the parent's progress report, so that path is never created here, and the allowlist's positive control (`:48`) only checks listed paths that exist, so the line is unexercised. Langston's P9 condition: when the parent's progress report converts, either a file carrying the literal backs that line, or the line is dropped. Disposition (2): added to the parent's conversion step.
+3. **Entry admissibility on a symbol whose book never permits an exit check** (follow-up 2, VIA/USD). Disposition (2) stands: decided under KD-19's entry-open question, not here.
+
+**Objectives (scope `Scope Files/B_PRICE_SIDE_BY_JOB_8C_OFF_REMOVAL_SCOPE.md` §1).**
+
+| # | objective | verdict | evidence |
+|---|---|---|---|
+| OBJ-1 | crypto birth is always sided | YES | code at the ref, `crypto-birth-levels.ts:126-127`, `:194-195`, `levelGeometryStampOf` `:39-43` (Step 7 P8-j); live funnel under the new build: book 252/20/232, ladder 252/245/7, the 7 refusals = 7 warn lines (P8-g/h/i). Natural-row stamp: open item 1 |
+| OBJ-2 | midpoint removed as an active-crypto choice, kept where truthful | YES | Phase A `5ecd7ee24` (Coltrane PROCEED 2026-11-25 10:19:14Z); VTS stays unstamped across the deploy, crypto 14 / xStock 8 `<none>` after vs 11 / 172 before (Step 7 §12 control) |
+| OBJ-3 | retire the switch row without an unsafe gap | YES | row count 0, the three knob rows unchanged in value and provenance (P8-a/b); migration recorded once (P8-c); code-first order enforced by the locked gate in the deployer that ran it; Langston Step 8 PROCEED `1577658914516901961` |
+| OBJ-4 | birth-stamp and hop safety | YES | Phase A/B focused tests 58/58 and 111/111 covering birth → HYBRID → RTB → open; open refusal for an absent or malformed crypto stamp kept (change list "Proof and execution sequence") |
+| OBJ-5 | remove the switch machinery completely and recoverably | YES | switch fragment archived and logged (`DELETED_COMPONENTS_LOG.md`, Phase A); the one-time cutover gate, its verifier and census retired and archived in P9 `6e74c4b59`; fossil test rejects any occurrence outside the allowlist, with the SIM added at `9b91036fe` and the slot-check directory rule carried (rebase checklist item done, `isSlotCheckRecord` present at HEAD). Open item 2 is the one unexercised allowlist line |
+| OBJ-6 | deploy and prove without a new observation hold | YES | `dt-deploy dffd30c0e … --by cc-c` 11:44:40Z, restart 719, running build = deployed head (P8-d); no new grade created; nothing called PASS from an empty natural population (open item 1 stated as unexercised) |
+
+**Follow-up 1 (telemetry on the VTS xStock refusal line):** YES. Step 4 PROCEED (`1577484656217948256`), deployed with Phase B, fields populated and consistent with the counts (Step 7 fu1).
+
+**P9 (cutover gate retired) — review, CI and install.**
+- Step 4: Langston SENT BACK round 1 (`1577701557825310825`: SIM missing from the allowlist, plus a wording fix); round 2 PROCEED at READY_REF `76f80739b` (`1577715217041989703`), re-derived at the ref.
+- CI on `76f80739b`: run `46915096778`, TypeScript Check, Test Suite, Build and Docker Build all success. The two reds before it were mine and fixed at `9b91036fe` (fossil allowlist) and `3bbfcde27` (database-map registers: the deployer no longer names the governed reader; the test harness does, as a tripwire fixture).
+- Install (`#1004`, the deployer does not install itself): `/usr/local/bin/dt-deploy` replaced from the blob at `76f80739b`; read back sha256 `a3b7dd0108a412803aaf6c691c4fb9d688031c69ec00441ede21febd1e5125d9`, 0755 root:root, 28,740 B, `bash -n` clean, `B8C_` lines 0 (control: the previous copy, kept at `/root/dt-deploy.pre-p9.1309425d2`, has 10). Row `76f80739b40ff6dfe0677552c28b182cfeca7a81 scripts/dt-deploy.sh` appended to `/var/lib/dt-install-drift/installed.sha`. Crew told (`1577715709918711952`), including that deploys no longer print an 8c line.
+
+**CI for the deployed ref.** `dffd30c0e` (Phase B + fu1): run `46850759122` on branch `migration/b-price-side-8c-phase-b-fu1-claude`, conclusion success, all four jobs (read from the Actions API 2026-12-02 ~16:05Z). This is the green run at the deployed sha that Langston's Step-6 condition required.
+
+**Governance files changed** — copied from the Step 10 ledger above, unchanged: `BATCH_CATALOG.md`, `PHASE_HISTORY.md`, `SPRINT_TO_LIVE_PLAN.md` (row 17, row 14a), `MEMORY_CC_C.md`, this progress report, `CC_C_SESSION_TASK_LIST.md` (row 17), Langston's `MEMORY.md` (part `00-legacy.md`), `SYSTEM_MANUAL.md`, `SYSTEM_IMPACT_MAP.md`, `RUNNING_ISSUES.md` (#1252, #1253), `DELETED_COMPONENTS_LOG.md`, and the change list. N/A, with the reasons in the ledger: `PHASE_19_PLAN.md`, shared `MEMORY.md`, the scope, the pre-audit, the Observation column, the other sessions' task lists, `CHANGES_AND_FIXES.md`, `POST_AUDIT_ROADMAP.md`, `ADJUSTMENT_FRAMEWORK.md`, `AUTHORITY_BASELINE.md`, `STORAGE_POLICY.md`, `MULTI_ASSET_VTS_EXPANSION_PLAN.md`, `ASSET_CLASS_ONBOARDING_WORKFLOW.md`, `BUILD_METHOD_PLAYBOOK.md`, `LANGSTON_ARCHITECTURE.md`, `CLAUDE.md`, `CONDUCT.md`, `_archive/CLAUDE_MD_RULE_HISTORY.md`, `MISTAKE_PATTERNS.md`, `GOVERNANCE_EXCEPTIONS.md`, `ALERT_HANDLING_PROTOCOL.md`, `DELIVERY_BOARD_PROTOCOL.md`, `CLAUDE_CODE_FEATURE_WATCH.md`, `ACTIVE_PATH_FLOW.md`. Added at Step 11: this section. The install changed staging state only, no governance document.
+
+**New findings.** None owed.
+
+**Honest residual.** This sub-batch does not establish a `sided` stamp on a real crypto open (open item 1), and does not claim the no-side population unchanged; the old predicate PASS is not evidence for that. The boot check is now the only guard against a missing or unparseable knob row; there is no deploy-time check of the three rows any more, by design.
+
+**Close.** Pending Langston's Step 11 confirm. The parent `B-PRICE-SIDE-BY-JOB` stays open (KD-19 entry leg, #1250, the KD-121 replay), and its progress report converts at parent close.
