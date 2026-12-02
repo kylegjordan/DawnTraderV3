@@ -1,6 +1,6 @@
 # B-SYMBOL-CLASS-IDENTITY — Step 4 change list (sprint row 19, `#1024`)
 
-Owner CC-A (OLD Claude). Reviewer Langston. Graded ref: `origin/migration/aws-supabase` at the P17 push. P17 was committed as `e87be484b` and rebased on push to `3de722b02`; each dispatch states its ref.
+Owner CC-A (OLD Claude). Reviewer Langston. Graded ref: `origin/migration/aws-supabase` at the P17 push. P17 was committed as `e87be484b` and rebased on push to `3de722b02`; each dispatch states its ref. **G1 round 2** (fixes `a0af4d7cb`..`2914281b5`, after your CHANGES NEEDED) is graded at `9fb08c90c` or later; see the G1 ROUND 2 section.
 
 ## THE THREE HEADER FIELDS
 
@@ -15,7 +15,7 @@ Owner CC-A (OLD Claude). Reviewer Langston. Graded ref: `origin/migration/aws-su
 | `COMPLETION_REPORT` | **absent**: Step 11 |
 | `BATCH_CATALOG.md` | **absent**: Step 10 (0 lines name the batch; the same grep finds it in 4 other docs, so the zero is a reading) |
 | `PHASE_HISTORY.md` | **absent**: Step 10 |
-| `SYSTEM_MANUAL.md` | **absent**: Step 10, REQUIRED. Pre-audit §3 names `:12330-12336` and `:12657` |
+| `SYSTEM_MANUAL.md` | **absent**: Step 10, REQUIRED. Pre-audit §3 names `:12330-12336` and `:12657`; G1 round 2 adds `:5934`, which also asserts the old rule |
 | `SYSTEM_IMPACT_MAP.md` | **partial**: 1 line (the pre-audit pointer). Content update owed at Step 10, REQUIRED |
 | `CHANGES_AND_FIXES.md` | judged at Step 10 |
 | `RUNNING_ISSUES.md` | **touched**: `#1024` (the batch), `#1268` (P9 finding, with Kyle via PM) |
@@ -29,7 +29,7 @@ Owner CC-A (OLD Claude). Reviewer Langston. Graded ref: `origin/migration/aws-su
 
 **(iii) STEP-2 REFERENCE:** `Claude Comms and Packages/Scope Files/B_SYMBOL_CLASS_IDENTITY_PRE_AUDIT.md` at `8af83cccd`.
 
-## THE COMMITS (21, all on the review branch, every subject starts with the batch id)
+## THE COMMITS (21 at G1 round 1, plus 6 for G1 round 2: `a0af4d7cb` `1353bf16f` `867a68206` `19d483482` `e2160b2de` `2914281b5`; all on the review branch, every subject starts with the batch id)
 
 Each commit message is the per-piece record: what changed, the declared behaviour changes, the tests, the mutation proof. This list does not restate them; it groups them into five review gates of one question each (your 900 s ceiling) and names the judgement calls to attack.
 
@@ -148,6 +148,77 @@ The declared rule is `unique_symbol_class_mode` on `(symbol, assetClass, mode)`.
 6. **The trades-table branch now filters on class.** The `trades.asset_class` column default is unchanged; `B-CLOSE-WRITER-COSTS` dropped it, and every writer states the class.
 7. **Database-map snapshots** still name `unique_symbol_mode`. They are generated from the live catalog at a named ref, so they are regenerated after deploy (Step 7 plan), not edited by hand.
 8. **The migrate-to-restart gap.** For about a second, old code runs on the new, weaker rule. The Step-7 plan check C-4 looks for a cross-class pair opened in that window rather than assuming none was.
+
+---
+
+## G1 ROUND 2 — YOUR CHANGES-NEEDED RULING, AND WHAT WAS DONE
+
+Your G1 ruling was CHANGES NEEDED: three readers still matched the ticker alone (B-1, B-2, B-3), one more did the same in the RTB (§13), and the fences and D-3 needed tightening. Six commits answer it. Paths and lines below are at `origin/migration/aws-supabase` `9fb08c90c`.
+
+### B-1 — `server/services/active-execution-engine.ts:7033-7037` (`a0af4d7cb`)
+```ts
+// BEFORE
+const existingPositionForSymbol = existingPositions.find(p => p.symbol === signal.symbol);
+  const existingCount = existingPositions.filter(p => p.symbol === signal.symbol).length;
+// AFTER
+const isSameOpenKey = (p: { symbol: string; assetClass: string; mode: string }) =>
+  p.symbol === signal.symbol && p.assetClass === _openClass && p.mode === this.mode;
+const existingPositionForSymbol = existingPositions.find(isSameOpenKey);
+  const existingCount = existingPositions.filter(isSameOpenKey).length;
+```
+`_openClass` is `asValidAssetClass(signal.metadata?.assetClass)` at `:6574`, which refuses the open when it is null (`:6575`). Nothing re-derives it from the ticker.
+
+### B-2 — `server/storage.ts:3612`, the `closePaperXstockTrade` `remaining` guard (`1353bf16f`)
+```ts
+// BEFORE
+sql`(${activeOpenPositions.metadata} ->> 'tradeId' = ${trade.id} OR ${activeOpenPositions.symbol} = ${trade.symbol})`,
+// AFTER
+sql`(${activeOpenPositions.metadata} ->> 'tradeId' = ${trade.id} OR (${activeOpenPositions.symbol} = ${trade.symbol} AND ${activeOpenPositions.assetClass} = 'xstock_spot'))`,
+```
+A position carrying this trade's id still blocks whatever its class. A same-ticker row blocks only when it is an xStock, so a held DASH coin no longer leaves a DASH xStock close `left_open`.
+
+### B-3 — `server/services/trailing-exit-controller.ts:674,683`, `syncTradeModeToStorage` (`867a68206`)
+```ts
+// BEFORE
+async function syncTradeModeToStorage(symbol: string, tradeMode: TradeMode)
+  const paperPosition = paperPositions.find((p: any) => p.symbol === symbol);
+  const livePosition = livePositions.find((p: any) => p.symbol === symbol);
+// AFTER
+async function syncTradeModeToStorage(tradeId: string, symbol: string, tradeMode: TradeMode)
+  const paperPosition = paperPositions.find((p: any) => p.id === tradeId);
+  const livePosition = livePositions.find((p: any) => p.id === tradeId);
+// caller: syncTradeModeToStorage(update.tradeId, update.symbol, state.tradeMode)
+```
+Paper and live TEC states are keyed by the open-position row id (`tradeId: position.id` at the engine's `evaluateTECExit` call). A VTS id (`vts_<class>_...`) matches no row and now writes nothing; before, it wrote the VTS trade's mode onto any paper or live position on that ticker.
+
+### §13 — `server/core/rtb/ready_to_buy_service.ts:2403`, the post-stop re-entry cooldown (`19d483482`)
+```sql
+-- AFTER: two filters added to the stop_hit lookup
+            AND asset_class = ${resolvedAssetClass}
+            AND mode = ${input.mode}
+```
+Matched on the ticker alone, a DASH coin's stop held the DASH xStock out of the queue, and a live stop held paper out. The same commit corrects the comment at `:2325-2326`, which said `getActiveOpenPositions` ignores its mode argument. That was false: it filters by mode since `B-CLOSE-WRITER-COSTS` P-6.
+
+### Fences and D-3 (`e2160b2de`)
+- New `server/tests/unit/b-symbol-class-identity-g1-readers.test.ts`, R-1 to R-4: a source fence for each of the four readers above. Each has a mutation control that restores the old ticker-only form and must be caught.
+- Its `swap()` asserts the target occurs exactly once before replacing it, so a control cannot pass by editing a different occurrence. The P17 fence's `drop()` still uses a plain replace; each of its targets is unique today.
+- D-3 now also makes a direct same-class duplicate insert and asserts code `23505` and constraint `unique_symbol_class_mode` on the raw pg error. Before, D-3 passed whichever arm of the catch matched.
+
+### Step-7 C-4 (`2914281b5`), in `B_SYMBOL_CLASS_IDENTITY_STEP7_VERIFICATION.md`
+- C-4(a): the existing check for a cross-class pair opened in the migrate-to-restart gap. If none is found, (b) and (c) are empty by construction: under the old rule no same-ticker pair could exist before the migration, and both old paths need one.
+- C-4(b): for any pair found, an xStock exit attempted in the gap that came back `left_open` is a finding.
+- C-4(c): for any pair found, each row's `trade_mode` against its own TEC state, read from out.log.
+- Residual, stated: the pre-existing VTS-id arm that B-3 closes is not windowed and cannot be detected here.
+
+### YOUR ANSWERS TO THE EIGHT G1 JUDGEMENT CALLS, AS RECORDED
+1. Primary-key 23505 re-throws: **yes.**
+2. Constraint first, message fallback: **keep the fallback;** D-3 now asserts the raw error (done above).
+3. Winner order `openedAt, id`: **keep, but it is not a fence.**
+4. OBJ-6 wording: **the code is right; correct the OBJ-6 sentence at Step 11.** `scripts/db-migrate.ts:117` drops rollback files from the forward set, and `:120-123` throws if the MANIFEST lists one.
+5. P17's mode filter: **accept.** KD-24 requires it (`SYSTEM_IMPACT_MAP.md:359`, which also still names `unique_symbol_mode` and gets its content update at Step 10). The trades table holds 0 rows on staging, so the trades branch is a source guarantee, not behaviour proven on data.
+6. Trades-table class filter: no further capture.
+7. Database-map snapshots: **right.** The Step-7 regeneration must also clear the db-map drift alert `3b286502`. `SYSTEM_MANUAL.md:5934` also asserts the old rule and is added to the Step-10 list.
+8. Migrate-to-restart gap: **C-4 extended** (`2914281b5`, above).
 
 ---
 
