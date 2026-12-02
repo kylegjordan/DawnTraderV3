@@ -167,3 +167,21 @@ Deltas installed: `dt-deploy.sh` `f288ca4ff→1309425d2` is only the five-line `
 1309425d2379e74639ae8978876d77a5dd5bb2b3 comms-infra/staging/dt-install-drift
 ```
 Hand run `systemctl start dt-install-drift.service`: rc 0, `dt-install-drift dawntrader-staging: PASS`, including the new label line `OK deploy_windows: 0 dt-deploy window-guard refusal(s) in the journal since -24h (tag dt-deploy, _UID=1000): none`. That zero is the honest baseline, not a positive control: no refusal has happened since install. O-3 (a natural refusal reaching the journal and the drift label) stays open until one occurs.
+
+### O-3 condition (a): each refusal raises its own alert to cc-infra (Infra Claude, 2026-12-02)
+Langston's Step-9 answer (`1577613080039260203`) let Step 10 proceed with O-3 carried, on one condition; he named option (a) as the better one: a non-zero refusal count raises its own alert key naming CC-INFRA, off the verdict, because a refusal is the guard working, not drift.
+**What changed (`comms-infra/staging/dt-install-drift`):**
+- `read_refusals()` reads the journal as `-o json` and returns one entry per window-guard refusal: `{id, rc, at, reason, fields}`. The id is the journal's microsecond timestamp plus the first 8 hex of sha256(MESSAGE), so the same refusal has the same id on every run that sees it. A journal line that is not JSON is a failed read (STATE `deploy-windows-refusals`), not a skipped line. A byte-array MESSAGE (journald's form for non-UTF-8 text) is decoded. The parse keeps `reason=` whole (it is the last field and holds spaces).
+- `_deploy_windows` prints the same OK count line as before, then raises `deploy-window-refusal:<id>` for every refusal not already in `/var/lib/dt-install-drift/refusal-raised`, owner `cc-infra`, with exit, time, reason, register sha, register blob and in_window in the body and metadata. The id is written to that file only after a successful raise, so a resolved alert is never re-minted by the overlapping 24 h window, and a failed raise is retried on the next run. A failed raise is the only part on the verdict: STATE `WINDOWS` / `deploy-windows-alert`.
+**Tests (`comms-infra/staging/tests/drift_tests.py`):** count line unchanged; argv pins `-o json`; three refusals give three alerts with distinct keys, each naming Owner cc-infra, exit, reason and register; run stays PASS; a second run raises nothing; the same text at a later time is a new alert; a raise failure is on the verdict, is not recorded, and is raised on the next run; an unrelated dt-deploy line raises nothing (control); a raw non-JSON line is a failed read; a byte-array MESSAGE is read; an empty journal is zero (control); journalctl failing, missing, and no deploy account are each on the verdict; with the register unreadable a refusal is still counted and raised.
+**Run as root on Helsinki** (CI does not run this suite): 126 passed, 0 failed, exit 0. Mutants, each judged by exit code:
+| mutant | what it breaks | failing checks | exit |
+|---|---|---|---|
+| M1 no-raise | never calls `raise_alert` | 7 | 1 |
+| M2 no-tag | never writes `refusal-raised` | 2 | 1 |
+| M3 tag-on-fail | records the id even when the raise failed | 2 | 1 |
+| M4 on-verdict | puts each refusal on the verdict | 9 | 1 |
+| M5 skip-bad-json | skips a non-JSON line instead of failing | 1 | 1 |
+| M6 id-no-time | id from the message hash only | 3 | 1 |
+| control | unmodified | 0 | 0 |
+**Install plan (after Step-4 PROCEED and CI 4/4):** staging `/usr/local/sbin/dt-install-drift` from this commit's blob (sha256 checked against the blob, `installed.sha` override line moved to this sha, hand run must PASS); Helsinki's copy installed at the same sha in the same pass, before its PENDING-STALE fires on 2026-12-09T00:54:28Z. Both recorded here.
