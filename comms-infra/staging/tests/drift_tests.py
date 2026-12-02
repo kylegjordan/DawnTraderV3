@@ -725,6 +725,12 @@ check("O-3(a): ... each names cc-infra as owner and carries the exit, the reason
       all("Owner cc-infra" in a[2] for a in _ALERTS if a[0] in _k)
       and any("exit 4" in a[1] and "the register does not exist." in a[2] and "register_blob=absent" in a[2] for a in _ALERTS),
       str(_ALERTS))
+check("O-3 close (Langston 1577655085305962579): every refusal alert carries the restated criterion and the write-back "
+      "obligation naming the batch record and #1249",
+      all(DM.O3_CRITERION in a[2] and DM.O3_WRITEBACK in a[2] for a in _ALERTS if a[0] in _k)
+      and "no deploy-in-window: alert" in DM.O3_CRITERION and "is the carrier, not a violation" in DM.O3_CRITERION
+      and "B_DEPLOY_WINDOW_GUARD_COMPLETION_REPORT.md" in DM.O3_WRITEBACK and "#1249" in DM.O3_WRITEBACK
+      and "never ack" in DM.O3_WRITEBACK, str(_ALERTS))
 check("O-3(a): ... and the refusals are OFF the verdict (a refusal is the guard working, not drift)",
       DM.PROBLEMS == [] and not any(c[1] == "deploy-windows-alert" for c in DM.CLASSES), str(DM.CLASSES))
 o = _win(_H + NL + _OPEN + NL)
