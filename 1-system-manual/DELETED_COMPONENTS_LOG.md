@@ -1813,3 +1813,14 @@ Archive: git history is authoritative (this is a field-retirement within live fi
 **LEFT INTENTIONALLY:** `_clearCacheForTests()` (the test-only whole-cache clear) — not a bare-symbol accessor.
 **ARCHIVE:** `1-system-manual/_archive/deleted-code/market-context-engine.bare-accessors.20261202-B-SYMBOL-CLASS-IDENTITY.ts.removed`.
 **COMMIT:** this entry rides the P7 commit that makes the deletions.
+
+## 2026-12-02 — `RegimePhaseStore.peek(symbol)` — B-SYMBOL-CLASS-IDENTITY (#1024) Step 3 P8 (rule 18; pre-audit §9 row P8), CC-A
+| removed | where (pre-removal, at `2811e64ef`) | what it was |
+|---|---|---|
+| `peek(symbol)` | `server/core/metrics/regime-phase.ts:360-363` | returned the store entry for a BARE ticker; labelled "Test/diagnostic only" |
+
+**WHY:** the regime-phase store is now keyed by the one instrument key, `assetSymbolKey(assetClass, symbol)`, so a bare-ticker read can never match an entry. It had no callers, and leaving it would leave a usable-looking accessor that silently returns `undefined`. Its live sibling `peekAgeMs` stays and now takes `(assetClass, symbol, now)`.
+**BLAST RADIUS (§9.5(a-ii)):** `git grep -nE "\.peek\("` at `origin/migration/aws-supabase` over `client server shared scripts` (and over `server/tests`): every hit is `outcomeFeedbackStore.peek` (`signal-orchestrator.ts:1880`, `vts-runner.ts:2914`, `b-outcome-feedback-wire.test.ts:82,87`) — the positive control that the instrument finds a `.peek(` call — and none is on the regime-phase store. The same grep over the working tree after the change: none. tsc stayed at baseline 314. **State written:** none — `peek` only read the map.
+**LEFT INTENTIONALLY:** `size()`, `clear()` and the new `_hydrateForTests()` — whole-store diagnostics and a test seam, not bare-symbol accessors.
+**ARCHIVE:** `1-system-manual/_archive/deleted-code/regime-phase.peek.20261202-B-SYMBOL-CLASS-IDENTITY.ts.removed`.
+**COMMIT:** this entry rides the P8 commit that makes the deletion.

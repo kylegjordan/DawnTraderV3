@@ -2891,7 +2891,7 @@ async function generatePhase10Signal(
 
     // ── B68.4 freshness factor (cheap-tier bundle) ────────────────────
     if (_regimeAgeConfig !== null) {
-      const ageMs = regimePhaseStore.peekAgeMs(symbol, Date.now());
+      const ageMs = regimePhaseStore.peekAgeMs(_assetClass, symbol, Date.now()); // B-SYMBOL-CLASS-IDENTITY P8
       const freshness = computeFreshnessFactor(ageMs, _regimeAgeConfig, _assetClass);
       _modulatedConfChain *= freshness.factor;
       _alternateInputs.push({

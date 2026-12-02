@@ -1856,7 +1856,7 @@ export class SignalOrchestrator {
 
       // ── B68.4 freshness factor ────────────────────────────────────────
       if (regimeAgeConfig !== null) {
-        const ageMs = regimePhaseStore.peekAgeMs(rawSignal.symbol, Date.now());
+        const ageMs = regimePhaseStore.peekAgeMs(_pairAssetClass, rawSignal.symbol, Date.now()); // B-SYMBOL-CLASS-IDENTITY P8
         const freshness = computeFreshnessFactor(ageMs, regimeAgeConfig, _pairAssetClass);
         modulatedConfChain *= freshness.factor;
         alternateInputs.push({

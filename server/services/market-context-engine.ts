@@ -1404,11 +1404,12 @@ export class MarketContextEngine {
     // phase store can backfill `enteredAt` from history on FIRST observation
     // of the pair (cold-pair age inference). Subsequent ticks use the
     // persisted/tracked `enteredAt`. See regime-phase.ts:backfillFromHistory.
-    const phaseAgeMs = regimePhaseStore.tick(symbol, regimeResult.regime, now, {
+    // B-SYMBOL-CLASS-IDENTITY P8: the class is tick()'s first argument — it keys the
+    // store AND drives the backfill walk's calculatePairRegime call (one source).
+    const phaseAgeMs = regimePhaseStore.tick(assetClass, symbol, regimeResult.regime, now, {
       ohlcData,
       dbsScore: directionalBias.score,
       regimeConfig: this.regimeConfig,
-      assetClass, // B79.0n.MCE: thread asset class into the backfill walk's calculatePairRegime call.
     });
     const phase: RegimePhase = computePhase(
       phaseAgeMs,

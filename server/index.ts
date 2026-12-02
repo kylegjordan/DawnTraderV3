@@ -1102,22 +1102,18 @@ app.use((req, res, next) => {
         try {
           const { getMicroService } = await import('./services/mode-registry');
           const prices = livePricingAdapter.getAllPrices();
-          
+          const paperMicroService = getMicroService('paper');
+          const liveMicroService = getMicroService('live');
+
           for (const quote of prices) {
             // Phase 8.8.3-B9: Only forward valid prices (not null)
             if (quote.price === null) continue;
-            
-            // Forward to paper micro-service
-            const paperMicroService = getMicroService('paper');
-            if (paperMicroService) {
-              paperMicroService.updatePrice(quote.symbol, quote.price);
-            }
-            
-            // Forward to live micro-service (if it exists)
-            const liveMicroService = getMicroService('live');
-            if (liveMicroService) {
-              liveMicroService.updatePrice(quote.symbol, quote.price);
-            }
+
+            // B-SYMBOL-CLASS-IDENTITY P8: the quote's own class travels with it, so a ticker
+            // shared by a coin and an xStock reaches the micro-service as two instruments.
+            // updatePrice refuses (and counts) an unkeyable input per quote; it never throws.
+            paperMicroService?.updatePrice(quote.assetClass, quote.symbol, quote.price);
+            liveMicroService?.updatePrice(quote.assetClass, quote.symbol, quote.price);
           }
         } catch (error) {
           // Silently continue - micro-services might not be running yet

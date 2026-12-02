@@ -1,0 +1,10 @@
+// REMOVED 2026-12-02 — B-SYMBOL-CLASS-IDENTITY (#1024) Step 3 P8, CC-A.
+// Source: server/core/metrics/regime-phase.ts:360-363 at 2811e64ef (RegimePhaseStore).
+// Why: a bare-ticker read of a store now keyed by assetSymbolKey(class, symbol); zero callers
+// at the ref (git grep "\.peek\(" over client/server/shared/scripts — only outcomeFeedbackStore.peek hits).
+// Git history is the authoritative archive; this copy is for quick browse. NOT compilable.
+
+  /** Returns the current entry for a symbol (or undefined). Test/diagnostic only. */
+  peek(symbol: string): PairPhaseEntry | undefined {
+    return this.entries.get(symbol);
+  }

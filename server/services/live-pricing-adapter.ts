@@ -563,8 +563,10 @@ export class LivePricingAdapter {
   /**
    * Get all cached prices
    */
-  getAllPrices(): PriceQuote[] {
-    const prices: PriceQuote[] = [];
+  getAllPrices(): Array<PriceQuote & { assetClass: AssetClass }> {
+    // B-SYMBOL-CLASS-IDENTITY P8: each quote carries the class it is cached under — one ticker can
+    // appear twice (a coin and an xStock), and a consumer keying by ticker alone would mix them.
+    const prices: Array<PriceQuote & { assetClass: AssetClass }> = [];
     const now = Date.now();
 
     this.priceCache.forEach((cached, symbol) => {
@@ -572,6 +574,7 @@ export class LivePricingAdapter {
       if (age <= this.CACHE_TTL_MS) {
         prices.push({
           symbol: cached.symbol,
+          assetClass: cached.assetClass,
           price: cached.price,
           timestamp: cached.timestamp,
           source: cached.source,
