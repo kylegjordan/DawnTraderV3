@@ -35,7 +35,7 @@ Is today's higher xStock no-side share after the 09:00Z literal-A return caused 
 **Void, not fail:** a deploy or restart between 10:28Z and the read voids the read. **Pinned before the window** (pm2 `dawntrader`, read by CC-A 09:57:05Z, and independently by Langston 09:56Z): `restart_time=718`, `pm_uptime=2026-12-02T09:00:34.909Z`. Both are re-read after 10:56Z and written into the Result; **if either moved, the result is VOID, not FAIL**, and a new window is pre-registered.
 **Two stricter-only additions, pre-data (Langston, `1577626424267771955`, 10:04Z):** (1) **VOID on either instrument** — pm2 `restart_time`/`pm_uptime` moving, *or* a `boot_id` increment among the six graded rows (the detector is positive-controlled: Dec 2 shows `boot_id` 0→1 at the 09:01Z restart). (2) The Result quotes the `COUNT` line's in-window `rows` figure and asserts all six graded minutes are present; a pass with `looks=0` (printed `n/a`) counts as **missing, not 0%**, and a missing pass makes the read VOID. **Protection:** a `DEPLOY_WINDOWS.jsonl` `open` row for this read (filed 10:08Z, pushed before 10:28Z) makes `dt-deploy` refuse an unnamed deploy into it.
 **Floor-side successor, named before the data (Langston):** a floor FAIL is not restart residue, never becomes a PASS by re-reading this window, and its successor is one new pre-registered read whose subject is the looks denominator (457→362, −21%) and which symbols are looked at.
-**Floor side, decided before the data:** the criterion stands as written, so a median below 28% is a FAIL and holds. It would not be restart residue (a restart effect raises the share); it would mean the no-side population moved for a reason this read cannot name. The hold then lifts only through a new pre-registered read agreed with Langston, never by re-reading this one. Langston found no open `DEPLOY_WINDOWS` row protecting 10:28–10:58Z; CC-A holds no deploy intent in it (B-SYMBOL-CLASS-IDENTITY deploys only after this batch closes).
+**Floor side, decided before the data:** the criterion stands as written, so a median below 28% is a FAIL and holds. It would not be restart residue (a restart effect raises the share); it would mean the no-side population moved for a reason this read cannot name. The hold then lifts only through a new pre-registered read agreed with Langston, never by re-reading this one. CC-A holds no deploy intent in the window (B-SYMBOL-CLASS-IDENTITY deploys only after this batch closes). ~~Langston found no open `DEPLOY_WINDOWS` row protecting 10:28–10:58Z.~~ **Superseded:** that absence was true when Langston found it at 10:04Z; the protecting row was filed at 10:08Z as `1-system-manual/DEPLOY_WINDOWS.jsonl:83` and pushed in `e10a90054`, before 10:28Z.
 
 **Falsifier, stated plainly:** FAIL if the median of Dec 2's six passes is above 56% or below 28%, or if two or more of the six passes are above 70%.
 **Why these bounds discriminate:** a restart-driven effect would show as an ELEVATED share. The 56% ceiling sits about 5 points above the highest single minute on either control day across 10:25–10:59 (51.4%), and the 70% spike line sits about 19 points above it. Dec 2's 09:14–09:19Z minutes, 13–18 min after boot, ran 64–85%; if that were restart residue still present at 90+ min, this criterion fails. The 28% floor guards nothing restart-related and is kept only because it was written.
@@ -59,4 +59,24 @@ ssh root@188.245.193.8 'python3 - 2026-12-02T07:00 2026-12-02T12:00 /var/log/daw
 Instrument control: each run prints a COUNT line (Nov 30: 719 lines parsed, 240 in window; Dec 1: 660 / 240; Dec 2 at 09:52Z: 589 / 171) and refuses on zero parsed lines. The Dec 1 six passes reproduce the 40/38/46/38/44/43% quoted in `1577621212576751729`.
 
 ## Result
-*(Filled after 10:56Z — the six Dec 2 rows, their median, the count above 70%, and PASS or FAIL against the criterion above, unchanged.)*
+**Read by CC-A at 10:57:35-10:58Z, Dec 2**, using the derivation command above with the window `2026-12-02T10:25 2026-12-02T11:00` over `out__2026-12-02_06-01-03.log` and `out.log`.
+
+| pass | looks | no-side | share | boot_id | boot age (min) |
+|---|---|---|---|---|---|
+| 10:30 | 356 | 133 | 37.4% | 1 | 89 |
+| 10:35 | 355 | 131 | 36.9% | 1 | 94 |
+| 10:40 | 354 | 159 | 44.9% | 1 | 99 |
+| 10:45 | 352 | 173 | 49.1% | 1 | 104 |
+| 10:50 | 352 | 158 | 44.9% | 1 | 109 |
+| 10:55 | 352 | 135 | 38.4% | 1 | 114 |
+
+- **Median of the six:** sorted 36.9, 37.4, 38.4, 44.9, 44.9, 49.1, so the median is (38.4 + 44.9) / 2 = **41.65%**. That is inside 28-56%.
+- **Passes above 70%:** **0 of 6.**
+- **All six graded minutes present:** every graded minute has looks > 0 (no `n/a`). The `COUNT` line reads `655 VTS_TOUCH lines parsed across 2 file(s); 33 in window [2026-12-02T10:25, 2026-12-02T11:00)`. The window held 33 rows rather than 35 because the read ran at 10:58Z, before the 10:58 and 10:59 lines existed. Neither minute is graded.
+- **Void instruments:**
+  - **`boot_id`** is 1 on every row from 10:25 to 10:57, with no increment among the six graded rows.
+  - **pm2 `dawntrader`**, re-read at 10:57:34Z, shows `restart_time=718`, `pm_uptime=2026-12-02T09:00:34.909Z` and `online`. These are identical to the pinned values, so nothing moved.
+  - **The read is not VOID.**
+- **Against the criterion (line 32, unchanged):** median 41.65% is inside 28-56%, and 0 passes are above 70% (the limit is one). **Result: PASS.**
+- **What the PASS licenses:** release of the 8c Phase B hold on this predicate only, under the window conditions written out at line 34. The re-cut deploy target still needs Langston's merge-delta ruling before it ships. **Honest limits (lines 47-50) apply as written:** this PASS may not be cited as "the no-side population is unchanged," nor as proof that the 09:05-09:20Z spike was not the restart.
+- **Context, not graded:** the six passes sit between the Nov 30 median (31.65%) and the Dec 1 median (41.1%). The 10:41-10:48Z minutes peaked at 51.4%, which equals the highest Dec 1 control minute (51.4%).
