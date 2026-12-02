@@ -186,7 +186,12 @@ class XstockUniverseService {
       return true;
     } catch (err) {
       const errStr = err instanceof Error ? err.message : String(err);
-      logWarn(`loadFromFileCache failed:`, errStr);
+      if (err instanceof AssetSymbolKeyRefusal) {
+        // B-SYMBOL-CLASS-IDENTITY G2b r2: a refused cache is a data defect, not a cache miss — say so loudly.
+        logError('[CRITICAL] loadFromFileCache REFUSED the cached universe:', errStr);
+      } else {
+        logWarn(`loadFromFileCache failed:`, errStr);
+      }
       return false;
     }
   }

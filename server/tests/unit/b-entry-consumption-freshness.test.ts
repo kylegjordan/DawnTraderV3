@@ -172,7 +172,9 @@ describe('the production seam and durable contract', () => {
     const block = engine.indexOf("return { opened: false, stage: 'CONSUMPTION_FRESHNESS'", guard);
     const order = engine.indexOf('const _openFillPromise = this.orderPlacer.openOrder({', guard);
     const passLog = engine.indexOf('[CONSUMPTION_PASS]', guard);
-    const awaitFill = engine.indexOf('const _openFill = await _openFillPromise;', guard);
+    // B-SYMBOL-CLASS-IDENTITY G2b r2: the await now assigns a `let` declared before the fee-refusal try,
+    // so the pin matches the assignment, not the declaration; the ordering contract is unchanged.
+    const awaitFill = engine.indexOf('_openFill = await _openFillPromise;', guard);
     expect(guard).toBeGreaterThan(-1);
     expect(block).toBeGreaterThan(guard);
     expect(order).toBeGreaterThan(block);

@@ -58,6 +58,7 @@ export type OpenFailStage =
   | 'POLICY_SNAPSHOT_MISSING' // B-CLASS-LEG-FILL-MODE: promoted decision lacks the snapshotted policy/mode and is refused
   | 'VALIDATE_REJECTED'   // P19-B8.5 (OBJ-8): Kraken validate=true returned a DEFINITIVE order-level rejection — the venue would refuse this order, so paper refuses it too (paper-only leg)
   | 'FILL_REJECTED'       // depth-walked fill rejected / non-filled / zero qty
+  | 'FEE_UNPRICED'        // B-SYMBOL-CLASS-IDENTITY G2b r2: the fee leaf could not price the carried class (no friction model, or its rate read threw); the open is refused and counted, never booked at fee 0
   | 'ENTRY_GEOMETRY'      // B-ENTRY-DISTANCE-GUARD (row 59): the taker fill sits at or through the signal's own stop or target (refuseTakerBooking)
   | 'ENTRY_WINDOW'        // B-ENTRY-GATE (#1224) P1: the taker fill sits more than the worse-side window above the planned entry (KD-10)
   | 'LEVEL_REBASE_INVALID' // #1250 P1: the xStock taker's stop/target could not be re-based onto the price paid (non-finite or not long)
@@ -169,7 +170,7 @@ class RtbMetricsService {
     // P19-B6.5e: initialize the open-stage failure breakdown
     const stages: OpenFailStage[] = [
       'DRY_RUN', 'EV_REJECT', 'SIZING_INVALID', 'STAMP_MISSING', 'DEPTH_GATE', 'CONSUMPTION_FRESHNESS', 'POLICY_SNAPSHOT_MISSING',
-      'FILL_REJECTED', 'ENTRY_GEOMETRY', 'MAKER_MARKETABLE_DROPPED', 'DUP_POSITION', 'ENGINE_STOPPING', 'TRADE_INSERT_ERROR', 'OTHER'
+      'FILL_REJECTED', 'FEE_UNPRICED', 'ENTRY_GEOMETRY', 'MAKER_MARKETABLE_DROPPED', 'DUP_POSITION', 'ENGINE_STOPPING', 'TRADE_INSERT_ERROR', 'OTHER'
     ];
     for (const stage of stages) {
       this.stats.openFailedByStage[stage] = 0;

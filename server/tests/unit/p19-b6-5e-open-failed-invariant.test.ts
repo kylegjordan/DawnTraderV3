@@ -65,6 +65,16 @@ describe('P19-B6.5e — rtb-metrics openFailed accounting', () => {
     expect(s.byReason.COOLDOWN).toBe(1);
   });
 
+  it('a FEE_UNPRICED open failure (B-SYMBOL-CLASS-IDENTITY G2b r2) reconciles under its own stage', () => {
+    rtbMetricsService.recordAttempt('AAPLx', 'breakout');
+    rtbMetricsService.recordOpenFailed('AAPLx', 'breakout', 'FEE_UNPRICED', 'fee unpriced: no taker fee');
+    const s = rtbMetricsService.getSummary();
+    expect(s.totals.attempts).toBe(1);
+    expect(s.totals.openFailed).toBe(1);
+    expect(s.openFailedByStage.FEE_UNPRICED).toBe(1);
+    expect(s.invariantCheck.valid).toBe(true);
+  });
+
   it('per-symbol funnel folds open-failures into blocked with an OPEN_<stage> reason key', () => {
     rtbMetricsService.recordAttempt('LINK/USD', 'breakout');
     rtbMetricsService.recordOpenFailed('LINK/USD', 'breakout', 'DUP_POSITION', 'duplicate position');

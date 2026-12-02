@@ -101,3 +101,51 @@ describe('B-SYMBOL-CLASS-IDENTITY P2(a): no symbol resolver on the active path',
     expect(offenders).toEqual([]);
   });
 });
+
+// G2b r2 (Langston 1577611012897640470): the fee leaf (feePercentFor and the friction read behind it)
+// can refuse with FeeUnpricedError. Each production order call must route that refusal to the
+// close-refusal counter / recordOpenFailed instead of escaping the cycle. The census pins exactly one
+// call site each and proves each sits inside a try whose catch tests for FeeUnpricedError.
+const ENGINE = 'server/services/active-execution-engine.ts';
+
+export function orderCallGuards(src: string, method: 'openOrder' | 'closeOrder'): Array<{ line: number; guarded: boolean }> {
+  const lines = src.split(/\r?\n/);
+  const call = new RegExp(String.raw`\borderPlacer\.` + method + String.raw`\s*\(`);
+  const out: Array<{ line: number; guarded: boolean }> = [];
+  lines.forEach((raw, i) => {
+    const t = raw.trim();
+    if (t.startsWith('//') || t.startsWith('*') || !call.test(t)) return;
+    const before = lines.slice(Math.max(0, i - 4), i + 1).join('\n');
+    const catchAt = lines.findIndex((l, j) => j > i && /\bcatch\s*\(\s*feeErr\s*\)/.test(l));
+    const after = catchAt < 0 ? '' : lines.slice(catchAt, catchAt + 3).join('\n');
+    out.push({ line: i + 1, guarded: /\btry\s*\{/.test(before) && /instanceof FeeUnpricedError/.test(after) && catchAt - i < 30 });
+  });
+  return out;
+}
+
+describe('B-SYMBOL-CLASS-IDENTITY G2b r2: every order call routes a fee refusal', () => {
+  it('the census catches an unguarded call and a guarded one (controls)', () => {
+    expect(orderCallGuards('const f = await this.orderPlacer.openOrder({});', 'openOrder')).toEqual([{ line: 1, guarded: false }]);
+    const guarded = ['try {', '  f = await this.orderPlacer.closeOrder({});', '} catch (feeErr) {', '  if (!(feeErr instanceof FeeUnpricedError)) throw feeErr;', '}'].join('\n');
+    expect(orderCallGuards(guarded, 'closeOrder')).toEqual([{ line: 2, guarded: true }]);
+    expect(orderCallGuards('// this.orderPlacer.openOrder( in a comment', 'openOrder')).toEqual([]);
+  });
+
+  for (const method of ['openOrder', 'closeOrder'] as const) {
+    it(`exactly one production ${method} call, and it is guarded`, () => {
+      const hits = orderCallGuards(readFileSync(join(ROOT, ENGINE), 'utf8'), method);
+      expect(hits).toHaveLength(1);
+      expect(hits[0].guarded).toBe(true);
+    });
+  }
+
+  it('no other production file calls the order placer', () => {
+    const offenders: string[] = [];
+    const all = tsFiles(join(ROOT, 'server'), (rel) => !rel.includes('/tests/') && rel !== ENGINE);
+    for (const rel of all) {
+      const src = readFileSync(join(ROOT, rel), 'utf8');
+      for (const m of ['openOrder', 'closeOrder'] as const) for (const h of orderCallGuards(src, m)) offenders.push(`${rel}:${h.line} ${m}`);
+    }
+    expect(offenders).toEqual([]);
+  });
+});

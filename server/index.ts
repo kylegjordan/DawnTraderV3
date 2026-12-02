@@ -72,6 +72,11 @@ try {
       );
     } else if (!initResult.dbReachable) {
       console.warn('[BOOT][B79.0n.UNIVERSE-DISCOVERY] Layer 2 DB unreachable; attempting Layer 3 file cache');
+    } else if (!initResult.ok) {
+      // B-SYMBOL-CLASS-IDENTITY G2b r2: the DB answered but the universe was REFUSED (a symbol that
+      // does not round-trip its key, or another read failure on a reachable DB) — loud, never a
+      // silent fall-through to the file cache.
+      console.error('[CRITICAL][B-SYMBOL-CLASS-IDENTITY] DB reachable but universe REFUSED: ' + initResult.error);
     }
     const fileCacheOk = await xstockUniverseService.loadFromFileCache();
     if (!fileCacheOk) {

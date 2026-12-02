@@ -320,6 +320,16 @@ import { emitEvReject } from './data-archive/switch-on-evidence-sink.js';
 export type OpenOutcome =
   | { opened: true; tradeId: string }
   | { opened: false; stage: OpenFailStage; reason: string };
+/**
+ * B-SYMBOL-CLASS-IDENTITY G2b r2 (Langston 1577611012897640470): the fee leaf could not price the
+ * carried class — an invalid stamp, or the per-class friction read itself threw. Thrown ONLY by
+ * `feePercentFor`, and caught at the ONE production call site of each order-port method: the open
+ * refuses and counts it as FEE_UNPRICED; the close keeps the position open and counts a close
+ * refusal. Never priced at fee 0, never a crash out of the cycle.
+ */
+export class FeeUnpricedError extends Error {
+  readonly name = 'FeeUnpricedError';
+}
 type OpenDepthGateResult =
   | { pass: false; reason: string; snapshot: DepthSnapshot | null; warmthMaxAgeMs: null }
   | { pass: true; reason: 'ok'; snapshot: DepthSnapshot; warmthMaxAgeMs: number };
@@ -609,11 +619,17 @@ export class ActiveExecutionEngine {
     // (the open at STAMP_MISSING, the close at _refuseUnresolvedRecord) refuse before reaching here
     // without a valid stamp. Money-boundary leaf: an invalid stamp here is a broken invariant —
     // throw, never silently return fee=0 (Langston's P4 condition keeps the throw).
+    // G2b r2: the WHOLE leaf throws one typed error — the stamp check AND the friction read — so the
+    // two order-port call sites can route it to a counted refusal (`FeeUnpricedError` above).
     const _cls = asValidAssetClass(assetClass);
     if (_cls === null) {
-      throw new Error('[P19-B4a][C4][INVARIANT] feePercentFor reached without a valid asset-class stamp for ' + symbol + ' (' + String(assetClass) + ') — the open and close callers should have refused upstream');
+      throw new FeeUnpricedError('[P19-B4a][C4][INVARIANT] feePercentFor reached without a valid asset-class stamp for ' + symbol + ' (' + String(assetClass) + ') — the open and close callers should have refused upstream');
     }
-    return getFrictionForAssetClass(_cls).feeRateTaker * 100;
+    try {
+      return getFrictionForAssetClass(_cls).feeRateTaker * 100;
+    } catch (err) {
+      throw new FeeUnpricedError('[B-SYMBOL-CLASS-IDENTITY][FEE_UNPRICED] no taker fee for ' + symbol + ' (' + _cls + '): ' + (err instanceof Error ? err.message : String(err)));
+    }
   }
 
   /**
@@ -4892,7 +4908,9 @@ export class ActiveExecutionEngine {
     // benchmark the retained slippage telemetry is measured against.
 
     // Apply exit slippage and fees
-    const _b45FeePct = this.feePercentFor(position.symbol, _closeClass); // P19-B6.5d (OBJ-4) + B-SYMBOL-CLASS-IDENTITY: the stamp, validated above
+    // G2b r2: the dead `_b45FeePct = this.feePercentFor(...)` read that stood here is removed — nothing
+    // consumed it, and an unguarded throw from it escaped the close. The taker fee is priced inside
+    // `closeOrder` (guarded below); the maker fee from `_closeFriction` (guarded at the maker leg).
     // P19-B4b.1: exit fill via the DEPTH-WALKED OrderPlacer port. The close ALWAYS
     // full-fills (R2 — a market exit always gets out, never a phantom stuck position);
     // the placer walks the live bid snapshot and prices any beyond-book remainder with
@@ -4931,7 +4949,17 @@ export class ActiveExecutionEngine {
       // construction. No depth walk — the market traded through a resting order.
       const _mLimit = options.makerExitFill.limit;
       const _mNotional = _mLimit * quantity;
-      const _mRate = getFrictionForAssetClass(_closeClass).feeRateMaker;
+      // G2b r2: the maker rate read is guarded like the taker leg — an unpriceable class keeps the
+      // position OPEN and counts a close refusal; it never books at fee 0 and never throws out.
+      let _mRate: number;
+      try {
+        _mRate = getFrictionForAssetClass(_closeClass).feeRateMaker;
+      } catch (feeErr) {
+        const _why = feeErr instanceof Error ? feeErr.message : String(feeErr);
+        console.error(`[B-SYMBOL-CLASS-IDENTITY][CLOSE][FEE_UNPRICED] ${position.symbol} pos=${positionId} maker leg: ${_why} — position left OPEN`);
+        await this._countCloseRefusal(position, null, 'fee_unpriced', false, _isFlatten);
+        return;
+      }
       actualExitPrice = _mLimit;
       exitFee = _mNotional * _mRate;
       _exitSlippageOverride = 0;
@@ -4993,15 +5021,25 @@ export class ActiveExecutionEngine {
       // `entry_book_age_ms`, which is the depth-GATE reading with three awaits before its own walk.
       // Three different instants; the column comments name which is which.
       _fillDepthAgeMs = _closeSnap ? _closeSnap.ageMs : null;
-      const _closeFill = await this.orderPlacer.closeOrder({
-        symbol: position.symbol, side: 'sell', quantity, requestedPrice: exitPrice, mode: this.mode, positionId,
-        assetClass: _closeClass,
-        bookBids: rawExitFill ? [{ price: rawExitFill.bid, qty: rawExitFill.displayedBidQty }] : _closeSnap?.bids,
-        beyondDepthPenaltyBps: _closeCfg?.beyondDepthPenaltyBps,
-        // B-FEED-MISMATCH-FIX P2: ONLY a stopped-engine flatten may book a cold book, and only against the
-        // OBSERVED price its caller resolved (never an entry price). Everyone else gets `rejected` + C3.
-        coldBookReferencePrice: _isFlatten ? exitPrice : undefined,
-      });
+      // G2b r2 (Langston 1577611012897640470): the ONE production `closeOrder` call site. A fee leaf that
+      // cannot price the class keeps the position OPEN and counts a close refusal; anything else rethrows.
+      let _closeFill: Awaited<ReturnType<OrderPlacer['closeOrder']>>;
+      try {
+        _closeFill = await this.orderPlacer.closeOrder({
+          symbol: position.symbol, side: 'sell', quantity, requestedPrice: exitPrice, mode: this.mode, positionId,
+          assetClass: _closeClass,
+          bookBids: rawExitFill ? [{ price: rawExitFill.bid, qty: rawExitFill.displayedBidQty }] : _closeSnap?.bids,
+          beyondDepthPenaltyBps: _closeCfg?.beyondDepthPenaltyBps,
+          // B-FEED-MISMATCH-FIX P2: ONLY a stopped-engine flatten may book a cold book, and only against the
+          // OBSERVED price its caller resolved (never an entry price). Everyone else gets `rejected` + C3.
+          coldBookReferencePrice: _isFlatten ? exitPrice : undefined,
+        });
+      } catch (feeErr) {
+        if (!(feeErr instanceof FeeUnpricedError)) throw feeErr;
+        console.error(`[B-SYMBOL-CLASS-IDENTITY][CLOSE][FEE_UNPRICED] ${position.symbol} pos=${positionId} taker leg: ${feeErr.message} — position left OPEN`);
+        await this._countCloseRefusal(position, _closeContract, 'fee_unpriced', false, _isFlatten);
+        return;
+      }
       // B-FEED-MISMATCH-FIX P1 — the warmth of the book just walked (pure, no await).
       if (_closeCfg && !rawExitFill) {
         const _w = assessWarmth(_closeSnap, 'bids', _closeCfg);
@@ -6826,16 +6864,29 @@ export class ActiveExecutionEngine {
     _entryBookConsumptionAgeMs = _consumption.ageMs;
     // Invoke the port before PASS logging: a future live placer may submit synchronously
     // before its Promise settles, so no potentially blocking log may sit after the guard.
-    const _openFillPromise = this.orderPlacer.openOrder({
-      symbol: signal.symbol, side: 'buy', quantity, intendedPrice: signal.entryPrice,
-      mode: this.mode, assetClass: _openClass, bookAsks: _gate.snapshot.asks,
-    });
-    console.log(
-      `[B-ENTRY-CONSUMPTION-FRESHNESS][CONSUMPTION_PASS] symbol=${signal.symbol} class=${_openClass} ` +
-      `arm=${_consumptionArm} gateAgeMs=${_gate.snapshot.ageMs} elapsedMs=${_consumption.elapsedMs} ` +
-      `ageMs=${_consumption.ageMs} limitMs=${_gate.warmthMaxAgeMs}`,
-    );
-    const _openFill = await _openFillPromise;
+    // G2b r2 (Langston 1577611012897640470): the ONE production `openOrder` call site. The try wraps only
+    // the existing statements — no awaited work is added between the decision above and the port call. A
+    // fee leaf that cannot price the class refuses the open and counts it as FEE_UNPRICED; anything else
+    // rethrows.
+    let _openFill: Awaited<ReturnType<OrderPlacer['openOrder']>>;
+    try {
+      const _openFillPromise = this.orderPlacer.openOrder({
+        symbol: signal.symbol, side: 'buy', quantity, intendedPrice: signal.entryPrice,
+        mode: this.mode, assetClass: _openClass, bookAsks: _gate.snapshot.asks,
+      });
+      console.log(
+        `[B-ENTRY-CONSUMPTION-FRESHNESS][CONSUMPTION_PASS] symbol=${signal.symbol} class=${_openClass} ` +
+        `arm=${_consumptionArm} gateAgeMs=${_gate.snapshot.ageMs} elapsedMs=${_consumption.elapsedMs} ` +
+        `ageMs=${_consumption.ageMs} limitMs=${_gate.warmthMaxAgeMs}`,
+      );
+      _openFill = await _openFillPromise;
+    } catch (feeErr) {
+      if (!(feeErr instanceof FeeUnpricedError)) throw feeErr;
+      const _why = `fee unpriced: ${feeErr.message}`;
+      console.error(`[B-SYMBOL-CLASS-IDENTITY][OPEN][FEE_UNPRICED] ${signal.symbol} class=${_openClass} — skipping trade: ${feeErr.message}`);
+      rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'FEE_UNPRICED', _why);
+      return { opened: false, stage: 'FEE_UNPRICED', reason: _why };
+    }
     if (_openFill.status === 'rejected') {
       console.error(`[PaperExecution:${this.mode}][OPEN_FILL_REJECTED] ${signal.symbol} reason=${_openFill.reason} — skipping trade`);
       rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'FILL_REJECTED', `fill rejected: ${_openFill.reason ?? 'no fillable book'}`);

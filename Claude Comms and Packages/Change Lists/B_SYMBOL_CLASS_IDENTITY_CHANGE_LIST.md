@@ -286,3 +286,35 @@ Checks: the fence test and the sweep test pass (22); the tsc baseline gate holds
 - The P2(b) allowlist.
 - Four files outside the census already carry the class and are not fenced: `factor-replay-core :85`, `ohlc-frame-skip-tracker :196/:222/:242`, `ticker-batch-writer :114`.
 - Is the P16 Step-7 plan sufficient?
+
+---
+
+## G2b ROUND 2 — Langston's CHANGES NEEDED (Discord `1577611012897640470`) and what was done
+
+**His instruction:** wrap each of the two production order-port call sites in ONE try/catch that routes to `_countCloseRefusal` / `recordOpenFailed` with a distinct reason, for the whole fee leaf, not only the new null throw.
+
+### MODIFIED `server/services/active-execution-engine.ts`
+- `:330` NEW `export class FeeUnpricedError extends Error` — the one typed refusal the fee leaf throws.
+- `:616-631` `feePercentFor` — an invalid stamp throws `FeeUnpricedError` (was a plain `Error`); the `getFrictionForAssetClass(_cls).feeRateTaker` read is wrapped, so a missing `fee_model` row or an unmodelled class also surfaces as `FeeUnpricedError`. **The whole leaf, not just the null arm.**
+- `:4911` the dead `_b45FeePct = this.feePercentFor(...)` read is DELETED — its value was never used, and it was a third, unguarded entry into the leaf.
+- `:4954-4962` close, maker leg — the maker rate read is guarded: refusal keeps the position OPEN and calls `_countCloseRefusal(position, null, 'fee_unpriced', false, _isFlatten)`.
+- `:5026-5041` close, taker leg — the ONE `orderPlacer.closeOrder` call sits in a try; the catch requires `instanceof FeeUnpricedError` (anything else rethrows) and calls `_countCloseRefusal(position, _closeContract, 'fee_unpriced', false, _isFlatten)`; position left OPEN.
+- `:6871-6889` open — the ONE `orderPlacer.openOrder` call (with its `[CONSUMPTION_PASS]` log and the await) sits in a try; the catch requires `instanceof FeeUnpricedError`, calls `recordOpenFailed(symbol, strategy, 'FEE_UNPRICED', why)` and returns `{opened:false, stage:'FEE_UNPRICED'}`. **No await or work is added between the consumption guard and the port call** — `_openFill` became a `let` declared before the try.
+
+### MODIFIED `server/services/rtb-metrics-service.ts:61,:173`
+- `'FEE_UNPRICED'` added to `OpenFailStage` and zero-initialised, so the I3 open-failure reconciliation counts it under its own name.
+
+### MODIFIED `server/index.ts:79` and `server/asset_classes/xstock_spot/universe-service.ts:189-194`
+- A universe REFUSED on round-trip (DB reachable, contents refused) now logs `[CRITICAL]` at boot instead of reading as an outage; a refused file cache logs `[CRITICAL]`, a plain cache miss still warns.
+
+### TESTS
+- `b-symbol-class-identity-resolver-fence.test.ts` — NEW census: exactly ONE `openOrder` and ONE `closeOrder` call in the engine, each inside a `try` whose `catch (feeErr)` tests `instanceof FeeUnpricedError`; NO other production file under `server/` calls the order placer. Controls: an unguarded call FAILS, a guarded one passes, a comment is ignored.
+- `p19-b6-5e-open-failed-invariant.test.ts` — NEW case: a `FEE_UNPRICED` open failure reconciles under its own stage.
+- `b-entry-consumption-freshness.test.ts:180` — the ordering pin matched the literal `const _openFill = await _openFillPromise;`; it now matches `_openFill = await _openFillPromise;` (the assignment). **The contract it guards — guard, then port call, then PASS log, then await, with no await between guard and call — is unchanged and still asserted.**
+- Results: the three files 38/38. `vitest related` over the seven changed files (101 test files, 1,317 tests): 1,252 passed, 64 skipped, 1 failed, and 2 integration files failed to load. The 2 integration files (`dynamic_sizing`, `net_expectancy`) need a database this laptop cannot reach (`pg-pool` connect error in `module-constants-service.ts` prefetch), so CI is their instrument. The 1 failure was the `b-balance-session-pairing` P11 census hitting the 5 s timeout under the full parallel load; run alone, the file passes 29/29. An earlier pass had also failed the `b-entry-consumption-freshness` pin above, which is now fixed. tsc baseline 314/314.
+
+### §9.4 — the other direct fee reads, and why they are not wrapped
+- `:6821` (maker-entry `entryFee`) and `:7195` (`_b72Friction`, the recorded entry rate) read `getFrictionForAssetClass` for the same stamp (`asValidAssetClass(signal.metadata?.assetClass)`, `:6612` and `:7178`). Both are preceded on the same path by `_resolveFillEconInputs` at `:6812`, which calls `getFrictionForAssetClass(assetClass)` first (`server/services/fill-econ-inputs.ts:31`) inside the guarded try that refuses as a counted `FILL_ECONOMICS`. A class the fee leaf cannot price is therefore refused before either read. **DISPOSITION: no work — covered by the guarded read at `:6812`.**
+
+### THE ONE QUESTION FOR ROUND 2
+Is wrapping the port CALL (rather than adding guards inside `PaperOrderPlacer`) the shape you meant? I chose the call site because it is where the refusal can reach `_countCloseRefusal` / `recordOpenFailed`; the placer has no access to either.
