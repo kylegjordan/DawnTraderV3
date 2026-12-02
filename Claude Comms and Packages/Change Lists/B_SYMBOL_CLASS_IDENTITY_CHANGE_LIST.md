@@ -387,3 +387,29 @@ Behaviour changes #3 and #5 change what the side-age liveness counts measure. Th
 
 ### (E) BINDING ON STEP 11 — the cache's one write site
 The completion report uses the single-site sentence: every cache write goes through `this.cache.set` in `storeRow` (`price-cache.ts:1009` after this push; `:999` at `c754efa3b`), called from `:477`, `:906` and `:973`, plus `clear()` at `:1046`.
+
+## G3a ROUND 2 — PROCEED (Langston `1577653798019534931`, at `c9ce38951`) and the (B) guards, `be5a79b7b`
+
+He re-read (A)(1), (A)(2), (C) and (E) at the ref and accepted (B), (D) and (E) as recorded. His two corrections are to the reasoning, not the code:
+- **Correction 1:** (A)(2) screens the universe loads (`universe-service.ts:121`, `:126`, the static map), and those loads do NOT feed `price-cache.ts:472`. That site's spelling comes from the dynamic Kraken autoMap (`kraken-asset-pairs-service.ts:375` `buildInternalSymbol` -> `normalizeAsset` `:189`, a pass-through of Kraken's own strings). So `:472` was not "unreachable defence-in-depth". It is folded in.
+- **Correction 2:** a refusal at `:472` did not throw out of the REST answer. Both callers sit inside a catch (`:380` per chunk, `:732` outer), so it dropped that chunk's filing, and at `:732` every later chunk, and showed up as `Error fetching batch`. That is a key refusal disguised as a venue failure. The misattribution is the reason to guard it.
+- **(B) additions:** `live-pricing-adapter.ts:604` is unreachable by construction (every `trackedSymbols` key is built by `keyOf`), so deferring it stands. The live exposure is `:1212`, `keyOf` on the WebSocket tick write path, with a venue-supplied symbol. `price-cache.ts:792` is folded too, for uniformity, at low priority.
+- **(D) note:** the side-age probe's `unknown` bucket now has two causes, unknown class and refused symbol, which only the log line tells apart. The series-break entry at Step 10/11 names both.
+
+### What `be5a79b7b` changed (all on the review branch; G3b reviews it)
+Each guard catches only `AssetSymbolKeyRefusal`; any other error still throws.
+- `server/services/price-cache.ts:467-492` `fileRestResponse` — a refused spelling is that one spelling not filed. It logs `[PriceCache][fileRestResponse][KEY_REFUSED]` and is left out of `writtenKeys`, so the write ledger shows it `missing` (no new ledger field, by choice).
+- `server/services/price-cache.ts:804-822` `sidesWriterCensus` — a refused symbol counts as `,refused:N`. The suffix appears only when N>0, so the line is unchanged when nothing refuses.
+- `server/services/live-pricing-adapter.ts:1215-1233` `updateCache` (the `:1212` site) — a refusal is one write not made. It logs `[LivePricing][updateCache][KEY_REFUSED]` on the 1st, 10th and 100th occurrence per (class, symbol), counted in `keyRefusalCounts` (`:407-415`), and returns. **Stated:** an unknown class also returns-and-logs here now instead of throwing; at every caller it is a type error.
+- `server/services/active-execution-engine.ts:4262-4275` `checkExitConditions` — the position's class goes through `asValidAssetClass` instead of a cast. A non-empty string that names no class now raises `TEC_PE_MISSING_ASSET_CLASS` at the row, instead of failing later at the key. This was (B)'s `:4265` item.
+
+### Tests
+- `b-rest-sides-to-cache-inc1.test.ts` 12 (filing) and 13 (census).
+- `p19-b8-9-venue-only-source.test.ts`, the adapter refusal and throttle test.
+- New `b-symbol-class-identity-exit-class-guard.test.ts`: predicate behaviour, plus a source fence on the guard, because `checkExitConditions` is private and the suite has no behavioural driver for it.
+- **Mutation-proved:** each of the three catches, replaced by a bare rethrow, fails exactly its own test. Restoring the falsy check in the engine fails fence test 2. Restored byte-identical.
+- 15 related files, 124 tests, pass. tsc baseline 314 = 314.
+- **CI:** run `46883261448` on `be5a79b7b` had Build, TypeScript and Docker green, but its Test Suite was CANCELLED (superseded). That is not a pass, so the Test Suite instrument for this commit is the first later run on a descendant.
+
+### G3b, as dispatched next
+P7 `2811e64ef` + the MCE pair-scan fix `4562dc764` + P8 `c5140ed6a` + `be5a79b7b`, one gate.
