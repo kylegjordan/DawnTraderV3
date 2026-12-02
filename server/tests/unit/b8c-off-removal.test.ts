@@ -32,6 +32,8 @@ const allowlist = [
   'Claude Comms and Packages/Change Lists/B_PRICE_SIDE_BY_JOB_8C_OFF_REMOVAL_CHANGE_LIST.md',
   'Claude Comms and Packages/Change Lists/B_PRICE_SIDE_BY_JOB_8C_OFF_REMOVAL_STEP7.md',
   'Claude Comms and Packages/Batch Completion/B_PRICE_SIDE_BY_JOB_8C_OFF_REMOVAL_COMPLETION_REPORT.md',
+  // The S30 row records the switch's deletion by name, like the other governance records above.
+  '1-system-manual/SYSTEM_IMPACT_MAP.md',
 ];
 // PM slot-check records quote batch text verbatim, so each new one can name the
 // retired switch. They are allowed as a directory, by this exact prefix only and
