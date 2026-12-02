@@ -8365,6 +8365,8 @@ MISTAKE: wrong-object [B-LANGSTON-CONTEXT] — quoted the 24,576 B cap at Langst
 
 ⇒ **DISPOSITION — §9.4 (4), A SCHEDULED REVIEW, because the deliverable is a provenance answer and I do not have one.** `HOME: B-FAMILY-POOL-REACHABILITY, owner CC-C, PHASE_19_PLAN row 3n.k, after 3n.j.` ⛔ **NOT a gate on 8f.**
 
+**ADDED 2026-12-02 (CC-A, B-SYMBOL-CLASS-IDENTITY G4; Langston note (c), `1577696231503827108`):** the family pools are keyed by the **bare ticker** - `pool.set(symbol, ...)` at `active-filter-pool.ts:575` (`9d0459d7e`), and the entry stores no asset class. Dead today (no writer), so nothing collides; but **if `B-FAMILY-POOL-REACHABILITY` revives the writer, the pool must be keyed per instrument (`assetSymbolKey(class, symbol)`) and carry the class**, or a coin and an xStock sharing a ticker overwrite each other's family tag. Disposition: added to this item (§9.4 (2)); not B-SYMBOL-CLASS-IDENTITY's to change while the writer has no caller.
+
 ### ⭐ #1050 OPEN 2026-09-12 (CC-C, surfaced answering Langston's blocking question on `3n` row `8f`) — THE QUOTE AND BASE LEGS ARE DERIVED THREE DIFFERENT WAYS AND THEY DISAGREE. ONE OF THEM REPORTS EVERY NON-`USDT` PAIR AS USD-QUOTED, INCLUDING THE EUR/GBP/CHF/AUD/CAD PAIRS ROW `8f` EXISTS TO REFUSE
 
 **WHY IT WAS FOUND, because the provenance matters: Langston asked whether the quote leg is stored or derived, since `#966`'s retroactive USD correction is only computable if it is recoverable on rows not yet written.** Answering that required a census of the derivation sites. **There is no single derivation.**

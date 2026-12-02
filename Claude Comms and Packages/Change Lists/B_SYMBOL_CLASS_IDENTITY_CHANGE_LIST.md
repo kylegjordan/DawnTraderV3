@@ -551,3 +551,25 @@ No caller is fail-open to an uncaught throw. The two `market-events` rows are pe
 
 ### Ruled on reported fact (Langston, scoped)
 The 32-test pass, the five mutation runs, `314 = 314`, and CI. Everything else he re-derived. Round 2 adds the 33-test pass and M6, also on my report; the per-job CI result goes to him when it lands.
+
+## G4 — PROCEED (Langston, Discord `1577696231503827108`, at `9d0459d7e`)
+
+**Gate: OBJ-3, P9 `2e01fd0e7` + P10 `99c1c5fe7`.** Packet `/home/langston/inbox/B-SYMBOL-CLASS-IDENTITY/G4.md` (12,395 B, sha256 matched). He re-read the four reads at the ref (`findEntry` keyed on `entry.assetClass`; the live `getVolume` caller, the orchestrator and routes callers all pass a stamp, each with a refusal above it; `hasSymbol` has zero callers; all three `getAllCachedEntries` readers converted, none dropped; the seven §15 deletions logged). He verified the CI transfer himself: run 46898923729 at `0caa0890d` 4/4, and `0caa0890d...9d0459d7e` changes no file under `server/`, `shared/` or `client/`.
+
+**Discharged:** (4) by a stronger argument than mine. `getI8EWsHealth()` iterates `subscribedSymbols`, whose only two writers (`kraken-websocket-adapter.ts:961`, `:1030`) add on Kraken's own subscribe ACK, so every row is a crypto pair by construction. (5) census re-derived: the three `.set` sites that `findEntry` reads (`:362`, `:397`, `:497`) all stamp `'crypto_spot'`.
+**Accepted:** (1) the volume bucket reaches a display, a record write and a nullable column, never a gate, sizing or EV, so `null` vs `0` is record truth, not correctness. (2), (3), (9) agreed.
+
+### Obligations carried forward
+- **(6) — STEP 7 PRE-REGISTERS, IN A COMMIT BEFORE THE DEPLOY.** Every cost-cache writer passes `'crypto_spot'`, so the new class filter drops nothing and the crypto sample becomes the whole cache. The admitted delta is the entries the old resolver predicate could not classify, which skew toward spellings seeded with `DEFAULT_SPREAD` by `getOrSetCostMetrics` (`cost-model.ts:233`, `telemetry-aggregator.ts:1373`). Pre-register: n and share of sampled entries that fail the old predicate; sample size before and after; the crypto AMR friction score before and after; **predicted direction: toward the default.** `dt-api GET /api/diagnostics/tec/costs` is refused (a job-trigger GET), so Step 7 names a different instrument in that commit. A restatement after the restart is not a pre-registration.
+- **(7) — two halves, not one.** The diagnostics readers' `'default'` arm is effectively unreachable (they prune immediately before `getCostMetrics`). The live seeder is `getCachedCostMetrics`'s crypto branch, which stamps defaults on every miss; that is pre-existing and is the mechanism behind (6).
+- **(8) — stays on the carried-at-close list.** It is the last bare-ticker crypto cache read on the telemetry path; the completion report names it open.
+
+### Out-of-scope notes (a), (b), (c)
+- **(a) xStock opens record `volume_24h` 0 / `volume_bucket` 'Very Low' as if measured; the two bucket tables disagree** (pool High > $50M at `active-filter-pool.ts:723`, volume cache High ≥ $5M at `market-volume-cache.ts:52`). **Pre-existing, not introduced by P9:** staging runs a build without P9, and 17 of 17 open xStock positions already carry 0 / 'Very Low' (control: 2 of 2 open crypto positions carry positive volume) — `dt-sql` on `active_open_positions`, 2026-12-02. Before P9, `getVolume(symbol)` sent xStocks to Kraken and the error path wrote 0. P9 makes the same output deterministic and counts it as a refusal.
+  **DISPOSITION: decision required — no work, on Langston `1577696231503827108` (a); a proposal for Kyle's list via PM.**
+- **(b) `server/core/metrics/imf-metrics.ts.patch`** — a tracked patch-instructions text file beside live source, from a March 2026 archive extraction; no importer, no build reference.
+  **DISPOSITION: folded into this batch** — deleted under rule 18 in the G4 record commit; logged in `DELETED_COMPONENTS_LOG.md` (2026-12-02 entry), archived as `1-system-manual/_archive/deleted-code/imf-metrics.ts.patch.20261202-B-SYMBOL-CLASS-IDENTITY.removed`. Goes to G5 as an added item. The same commit corrects the P9 deletion-log text that said `addFamilyPoolSurvivors` stamps the class: it keys by bare ticker.
+- **(c) the family pools' bare-ticker key** (`addFamilyPoolSurvivors`, `active-filter-pool.ts:546`, `.set` at `:575`, zero callers). G5 does not cover the pool.
+  **DISPOSITION: added to `#1052` (B-FAMILY-POOL-REACHABILITY)** — a revived writer must key by `assetSymbolKey(class, symbol)` and carry the class (`RUNNING_ISSUES` #1052, 2026-12-02 addition).
+
+**Board:** Langston holds the Review field until G5 closes Step 4. **Next: G5, alone.**
