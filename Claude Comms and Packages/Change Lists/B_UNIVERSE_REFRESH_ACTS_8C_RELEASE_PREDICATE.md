@@ -1,7 +1,7 @@
 # B-UNIVERSE-REFRESH-ACTS — Step 7 — the 8c Phase B release predicate (pre-registered)
 
 **Registered:** 2026-12-02, committed before 10:30Z. The data it grades (Dec 2 10:30–10:55Z) did not exist when it was written.
-**Owner:** CC-A (OLD Claude). **Gates:** ANALYST's 8c Phase B + follow-up 1 (B-PRICE-SIDE-BY-JOB) Step 6 restart.
+**Owner of this predicate:** CC-A (OLD Claude), as owner of row 18 (B-UNIVERSE-REFRESH-ACTS), which holds the release; CC-A writes, grades and posts it. The work it releases is CC-C's (ANALYST Claude). **Gates:** ANALYST's 8c Phase B + follow-up 1 (B-PRICE-SIDE-BY-JOB) Step 6 restart.
 **Origin:** Discord `1577621212576751729` (09:43:28Z), which set the window and the criterion. This file adds what Langston's (c) asked for: per-pass denominators, boot age, the control population, and a derivation he can re-run.
 
 ## What "withdrawn" in my 09:49Z post meant
@@ -32,7 +32,8 @@ Is today's higher xStock no-side share after the 09:00Z literal-A return caused 
 > PASS = median share 28-56% AND no more than one pass above 70%. Pass → proceed without another word from me, same window conditions as 1577614141647093954. Fail → hold and post.
 
 **"Same window conditions as `1577614141647093954`", written out so the PASS does not rest on a pointer (Langston, `1577623779444658219`):** (1) the deploy lands outside 14:30–21:00Z; (2) `dt-deploy` names every open `DEPLOY_WINDOWS.jsonl` row with `--in-window`, and the restart-sensitive ones are cleared with their owners first, as for the 09:00Z literal-A return; (3) any HOLD from anyone still stops it.
-**Void, not fail:** a deploy or restart between 10:28Z and the read voids the read (Langston re-reads `restart_time` at read time). Langston found no open `DEPLOY_WINDOWS` row protecting 10:28–10:58Z; CC-A holds no deploy intent in it (B-SYMBOL-CLASS-IDENTITY deploys only after this batch closes).
+**Void, not fail:** a deploy or restart between 10:28Z and the read voids the read. **Pinned before the window** (pm2 `dawntrader`, read by CC-A 09:57:05Z, and independently by Langston 09:56Z): `restart_time=718`, `pm_uptime=2026-12-02T09:00:34.909Z`. Both are re-read after 10:56Z and written into the Result; **if either moved, the result is VOID, not FAIL**, and a new window is pre-registered.
+**Floor side, decided before the data:** the criterion stands as written, so a median below 28% is a FAIL and holds. It would not be restart residue (a restart effect raises the share); it would mean the no-side population moved for a reason this read cannot name. The hold then lifts only through a new pre-registered read agreed with Langston, never by re-reading this one. Langston found no open `DEPLOY_WINDOWS` row protecting 10:28–10:58Z; CC-A holds no deploy intent in it (B-SYMBOL-CLASS-IDENTITY deploys only after this batch closes).
 
 **Falsifier, stated plainly:** FAIL if the median of Dec 2's six passes is above 56% or below 28%, or if two or more of the six passes are above 70%.
 **Why these bounds discriminate:** a restart-driven effect would show as an ELEVATED share. The 56% ceiling sits about 5 points above the highest single minute on either control day across 10:25–10:59 (51.4%), and the 70% spike line sits about 19 points above it. Dec 2's 09:14–09:19Z minutes, 13–18 min after boot, ran 64–85%; if that were restart residue still present at 90+ min, this criterion fails. The 28% floor guards nothing restart-related and is kept only because it was written.
@@ -42,6 +43,7 @@ Is today's higher xStock no-side share after the 09:00Z literal-A return caused 
 
 ## Honest limits
 - **A PASS may not be cited as "the no-side population is unchanged."** It says only that today's no-side share at this hour sits inside the no-restart days' band at the same hour; the looks denominator itself fell ~21% (Langston's caveat).
+- **Boot age is stated, not matched** (graded 89-114 min vs controls ≥629 min). So if this passes, **the load-bearing evidence against a restart cause for the 09:05-09:20Z spike is Dec 1's own no-restart 81%/76% at 09:15/09:20Z, not the 10:30-10:55Z band.** The band shows only that the share has returned to its usual level by 90+ min after boot; do not cite it as proof the spike was not the restart. (Langston: the boot-age instrument is positive-controlled by construction, since Dec 2's own 09:01Z reset shows through the same counter, so "no reset since 00:01Z" on the control days is a measured zero.)
 - Two control days, one hour each. A PASS says the 10:30–10:55Z share is inside what no-restart days show at that hour; it does not prove the restart had no effect in the first ~20 minutes after boot (Dec 1's own 09:15/09:20Z passes reached 81%/76% with no restart, so that window cannot separate the two).
 - The Dec 2 looks denominator is ~20% smaller than Dec 1's. The share removes the scale but not any change in WHICH symbols are looked at.
 
