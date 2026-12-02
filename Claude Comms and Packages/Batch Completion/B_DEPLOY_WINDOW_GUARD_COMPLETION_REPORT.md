@@ -215,7 +215,7 @@ CHANGE-CLASS: non_architecture
 | T2 | `SYSTEM_MANUAL.md` | ✅ | usage line gains `--in-window`, plus the exit 4/5/6 meanings |
 | T2 | `SYSTEM_IMPACT_MAP.md` | ✅ | `#649` comparator note superseded, new component entry, row `:1366` widened; *close:* the drift row and the component entry gain the per-refusal alert (one per refusal, resolve-never-ack, the marker directory), record renamed |
 | T2 | `RUNNING_ISSUES.md` | ✅ | `#1249` annotated (installed, in observation); `#1004` closed for `dt-deploy`; *close:* `#1249` close entry (O-3 home stated), `#744` cite renamed |
-| T2 | `CHANGES_AND_FIXES.md` | ✅ | FIX-2026-11-13-A; *close:* status line CLOSED, record renamed |
+| T2 | `CHANGES_AND_FIXES.md` | ✅ | FIX-2026-11-13-B (re-id from -A at close: -A is `B-ENTRY-GATE`'s, `CHANGES_AND_FIXES` FIX-2026-11-13-A); *close:* status line CLOSED, record renamed |
 | T2 | `POST_AUDIT_ROADMAP.md` | N/A | no phase-level change; the item is a sprint-plan row |
 | T2 | `ADJUSTMENT_FRAMEWORK.md` | N/A | no trading parameter or threshold changed |
 | T2 | `AUTHORITY_BASELINE.md` | N/A | no constitutional rule changed |

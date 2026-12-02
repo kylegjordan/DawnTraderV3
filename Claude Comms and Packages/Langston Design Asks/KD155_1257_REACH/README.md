@@ -15,6 +15,17 @@
 - **PROCESSED TWICE** = tokens with a check record after one whose `becomes` was final. **5,651 tokens, 6,894 extra lookups, 2 tokens whose arm label changed.**
   - Rider (`ic_kd155_dup.py`): 5,255 of them (6,184 extra lookups) have exactly ONE deferred births row, so only a cursor re-read explains them; 396 have two or more rows, all inside one file, so for those a duplicate birth is an equal explanation.
 
+## Second read (Langston `1577773034327244943`): CONFIRMED skipped leg; CONFIRMED-WITH-SCOPE twice leg
+- **Bounds on SKIPPED (both overstate; neither moves the answer):**
+  (1) the duplicate-birth confound is controlled on the TWICE leg only: a mint with a behind-deferred row AND a still-ahead row is reachable but counted skipped. Ceiling 3,013 rows (`ahead|deferred`); likely ~33 (row-multiplicity excess 429, of which the rider places 396 on post-final mints).
+  (2) a token whose final record (incl. `unresolved`) was later re-deferred by a re-read reads as lost though its answer is on record. Ceiling 5,651.
+  **Floor with both at their ceilings: 401,843.**
+- **Excluding `behind|unresolved` (565,871 rows) from "skipped" rests on a CODE READ, NOT on the control.** The control never drives the 3-attempt → `unresolved` path. The read: `promote.py` :97-105 + :438-442 (three looks, a recorded disposition, row consumed); Langston concurs on his own read. NOT exercised by the control.
+- **Snapshot:** the main script read 5,651 / 6,894; the rider read the growing checks file later and saw 5,652 / 6,895. Two reads, not one snapshot.
+- **For framing to Kyle:** 410k is not the whole socials gap. 569,867 more mints are `unresolved` (recorded, excludable by name). No socials fact ≈ 980,355 in total; usable labels 632,122 = 39.1% of checked (trait carriers 3,321). Fixing #1257 recovers the silent half only. And 684,998 `ahead|None` rows have never been checked (the by-file table stops at 11-02): the count grows as the sweep reaches them. Why it stops there is a HYPOTHESIS (budget break in the file loop), NOT RE-READ.
+- **PASS instrument for the fix:** `stats["skipped_lines"]` (`promote.py` :480-483) counts the mid-row fragment dropped at each pass start; after the fix it must be zero from this cause. How far back the run stats are kept: NOT checked.
+- Live counts are RULED ON REPORTED FACT for Langston (state dir is root-only to him); mechanism, classification and arithmetic are his own re-read.
+
 ## What a skipped token loses
 Only its socials resolution and its arm label. **Its price check-ins are not lost:** `store.py:461` calls `schedule_grid(mint, created_at)` for every launch at birth, independent of the sweep (Kyle 2026-09-01, "THE ARM IS NOW A LABEL, NOT A FILTER").
 
