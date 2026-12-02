@@ -131,6 +131,7 @@ Counts: 28 PROVEN, 1 UNPROVEN (`:611`), 1 NO-STAMP (`:160`). The existing refusa
 | Kraken adapter `subscriptionIntent` / `releaseIntentReason` | internal ticker | scope §2 (six release sites, `:3545`, `:7466`) | **COLLIDES** → OBJ-4 |
 | `active_open_positions` `unique_symbol_mode` | (symbol, mode) | `storage.ts:4392`, `:4396-4398` | **COLLIDES BY RULING** → OBJ-6 |
 | close lookup `findOpenTradeRecord` | (symbol, class, mode) | `storage.ts:4170-4180` | **ALREADY CLASS-KEYED** → OBJ-5 |
+| telemetry aggregator `pairTelemetry` + `pairZScoreHistory` (`telemetry-aggregator.ts:128`, `:137`) — **ADDED 2026-12-02 after approval; MISSED by this census, found by CC-C (`#1024` amendment)** | bare ticker (records carry a `B-4.7` class stamp the per-ticker readers do not use) | writers: VTS only (`vts-runner.ts:4435`, `:6164`); readers: `getCompositeScore` (`:893`), FX5 ideal pool `getTopPairsWithPool` (`:926`), `getAvailableIdealPoolCount` (`:966`) — no class | **COLLIDES** → follow-up 2 |
 
 ### 6.2 Alert dedupe keys that compose a ticker (16 in 7 files)
 
