@@ -579,6 +579,12 @@
       }
     },
     {
+      "path": "server/tests/integration/b-symbol-class-identity-open-key-db.test.ts",
+      "markers": {
+        "database_url": 1
+      }
+    },
+    {
       "path": "server/tests/integration/b-xstock-bar-availability-gate-read.test.ts",
       "markers": {
         "database_url": 1,
