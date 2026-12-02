@@ -416,3 +416,6 @@ Twenty-seven critical Birth Cap pages stayed active and resurfacing from Nov 27 
 DISPOSITION: decision required — no work, on `1577265209607856240`. Proposal for Kyle's list, owner CC-INFRA, not placed; Langston's placement is not Kyle's slot (`CLAUDE.md` §9.4, 2026-10-19). Goes to Kyle via PM with the guard proposal.
 
 `REVIEWER: Langston (outer pass) · gate on §9h's four points · OPEN with two carries · re-derived y (grace constants read live Dec 1: config.py:465-466).`
+
+## Step 9 — 2026-12-02: the mint import breaks the ops/ boundary (`#1269`)
+`test_ops_boundary.py` check 2 has failed since `9fc98626e` (2026-11-16): `birthcap.py` `mint()` imports `ops/alert_mint`. The test is in no CI job, so nothing caught it. Not a runtime defect; the fix shape (move the `--mint` entry into `ops/`, or a controlled exception) goes to Langston before code, and the test joins CI. The same import trips `test_pipeline.py`'s outbound check through `subprocess` (a local command, not egress). Full record: `RUNNING_ISSUES` #1269.
