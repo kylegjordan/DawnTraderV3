@@ -467,9 +467,24 @@ class UnifiedPriceCache {
       // the requesting spelling is written only when it names a different instrument key. A spelling that normalises to
       // the venue's own symbol (the case-variance path) is the same instrument and is written once. The write-key ledger
       // keeps the spellings, so `requested` / `written` / `missing` read exactly as before.
+      //
+      // B-SYMBOL-CLASS-IDENTITY G3a r2 (Langston `1577653798019534931`, corrections 1 and 2): a spelling the instrument
+      // key REFUSES is that ONE spelling not filed, logged with its reason, and left out of `writtenKeys` so the ledger
+      // shows it `missing`. Both callers of this method sit inside a catch (the per-chunk one and the outer one), so an
+      // unguarded refusal here discarded the chunk's filing — and at the outer catch every later chunk too — and surfaced
+      // only as a venue fetch failure. Any other error still throws.
       const filed = new Set<string>();
+      const written: string[] = [];
       for (const spelling of keys) {
-        const key = assetSymbolKey('crypto_spot', spelling);
+        let key: string;
+        try {
+          key = assetSymbolKey('crypto_spot', spelling);
+        } catch (err) {
+          if (!(err instanceof AssetSymbolKeyRefusal)) throw err;
+          console.warn(`[PriceCache][fileRestResponse][KEY_REFUSED] writer=${writer} pair=${pair} symbol=${JSON.stringify(spelling)} — not filed: ${err.message}`);
+          continue;
+        }
+        written.push(spelling);
         if (filed.has(key)) continue;
         filed.add(key);
         // `3n.l` increment 2 (P8, P9 ii): one row builder for the REST ticker sites, built PER KEY WRITTEN.
@@ -477,7 +492,7 @@ class UnifiedPriceCache {
         this.storeRow(key, row, sides ? 'stated' : 'none', internal);
         onRow?.(key, row);
       }
-      writes.push({ responseKey: pair, writtenKeys: keys });
+      writes.push({ responseKey: pair, writtenKeys: written });
     }
     return unresolved;
   }
@@ -789,8 +804,22 @@ class UnifiedPriceCache {
       ws_ticker: 0, ws_book: 0, rest_poller: 0, rest_batch: 0, rest_adapter: 0, rest_engine: 0, none: 0,
     };
     // P6b: bucket members are crypto by construction (see `refreshBucket`), so each is read under `crypto_spot`.
-    for (const sym of symbols) counts[this.cache.get(assetSymbolKey('crypto_spot', sym))?.sidesWriter ?? 'none']++;
-    return Object.entries(counts).map(([k, v]) => `${k}:${v}`).join(',');
+    // G3a r2 (Langston): a symbol the key refuses is counted `refused`, never thrown out of the diagnostic line. This is
+    // for uniformity only — the population is subscribe-fed bucket members, which the universe load already screens.
+    let refused = 0;
+    for (const sym of symbols) {
+      let key: string;
+      try {
+        key = assetSymbolKey('crypto_spot', sym);
+      } catch (err) {
+        if (!(err instanceof AssetSymbolKeyRefusal)) throw err;
+        refused++;
+        continue;
+      }
+      counts[this.cache.get(key)?.sidesWriter ?? 'none']++;
+    }
+    const line = Object.entries(counts).map(([k, v]) => `${k}:${v}`).join(',');
+    return refused > 0 ? `${line},refused:${refused}` : line;
   }
 
   /** P-7k: kinds of the cached prices the crypto quant lane read at evaluation entry, since the last HEALTH line (an upper bound on level-setting reads). */

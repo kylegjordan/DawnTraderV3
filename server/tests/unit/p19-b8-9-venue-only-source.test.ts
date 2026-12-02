@@ -122,4 +122,25 @@ describe('B-SYMBOL-CLASS-IDENTITY P6a: one ticker under two asset classes holds 
   it('a bad class refuses at the key rather than resolving one from the symbol', () => {
     expect(() => livePricingAdapter.keyOf('DASH/USD', 'not_a_class' as never)).toThrow();
   });
+  // G3a r2 (B) addition 2 (Langston 1577653798019534931): on the WebSocket tick path the symbol is venue-supplied; a
+  // refused one is ONE write not made, logged on its 1st, 10th, 100th... occurrence — never a throw out of the tick.
+  it('a refused venue symbol is one write not made, logged on a 1/10/100 throttle; a good symbol is still written', () => {
+    const warns: string[] = [];
+    const spy = vi.spyOn(console, 'warn').mockImplementation((...a: any[]) => { warns.push(a.join(' ')); });
+    try {
+      for (let i = 0; i < 10; i++) {
+        expect(() => livePricingAdapter.updateCache('FOO|BAR', 'crypto_spot', 1, 'kraken_ws')).not.toThrow();
+      }
+      livePricingAdapter.updateCache('DASH/USD', 'crypto_spot', 33.25, 'kraken_ws');
+      const refused = warns.filter(w => w.includes('[LivePricing][updateCache][KEY_REFUSED]'));
+      expect(refused).toHaveLength(2);
+      expect(refused[0]).toContain('count=1 ');
+      expect(refused[1]).toContain('count=10 ');
+      expect(refused[0]).toContain('symbol="FOO|BAR"');
+      expect(refused[0]).toContain('contains the key separator');
+      expect(livePricingAdapter.peekCachedPrice('DASH/USD', 'crypto_spot')!.price).toBe(33.25);
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });

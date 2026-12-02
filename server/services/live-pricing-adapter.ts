@@ -10,7 +10,7 @@ import { krakenWebSocketAdapter } from '../exchanges/kraken/kraken-websocket-ada
 import { trackPipelineTime } from './system-health-service.js';
 // P19-B8.9 (OBJ-2): class resolution for the xstock REST class-gate (shared module, no cycle).
 import { type AssetClass } from '../../shared/asset-classes.js';
-import { assetSymbolKey, parseAssetSymbolKey } from '../markets/asset-symbol-key.js';
+import { assetSymbolKey, parseAssetSymbolKey, AssetSymbolKeyRefusal } from '../markets/asset-symbol-key.js';
 
 /**
  * Phase 27.F.15.D: Live Pricing Adapter
@@ -407,6 +407,12 @@ export class LivePricingAdapter {
   // B-SYMBOL-CLASS-IDENTITY P6a: keyed by assetSymbolKey (class|symbol), as are trackedSymbols and
   // restFallbackMetrics. Every reader and writer states the class; none re-derives it from the ticker.
   private priceCache: Map<string, CachedPrice> = new Map();
+  /**
+   * B-SYMBOL-CLASS-IDENTITY G3a r2 (Langston `1577653798019534931`, (B) addition 2): refusals of the instrument key on the
+   * `updateCache` write path, by (class, symbol), so a venue-supplied symbol the key refuses is logged on its 1st, 10th,
+   * 100th … occurrence rather than on every tick.
+   */
+  private keyRefusalCounts: Map<string, number> = new Map();
   private refreshInterval: NodeJS.Timeout | null = null;
   private isRunning: boolean = false;
   private useMockMode: boolean = false;
@@ -1209,7 +1215,22 @@ export class LivePricingAdapter {
   ): void {
     const pipelineStart = Date.now(); // Directive 9.0.C: Track pipeline time
     const normalized = this.normalizeSymbol(symbol);
-    const key = this.keyOf(symbol, assetClass);
+    // G3a r2 (B) addition 2: the symbol here is venue-supplied on the WebSocket tick path, and that handler's catch logs
+    // every error as a tick-processing failure — so an unguarded refusal disguised itself and dropped the tick with no
+    // name for why. A refusal is now this ONE write not made, logged with its reason; any other error still throws.
+    let key: string;
+    try {
+      key = this.keyOf(symbol, assetClass);
+    } catch (err) {
+      if (!(err instanceof AssetSymbolKeyRefusal)) throw err;
+      const tally = JSON.stringify([assetClass, symbol]);
+      const n = (this.keyRefusalCounts.get(tally) ?? 0) + 1;
+      this.keyRefusalCounts.set(tally, n);
+      if (Number.isInteger(Math.log10(n))) {
+        console.warn(`[LivePricing][updateCache][KEY_REFUSED] source=${source} symbol=${JSON.stringify(symbol)} class=${String(assetClass)} count=${n} — not written: ${err.message}`);
+      }
+      return;
+    }
     const timestamp = new Date().toISOString();
     const now = Date.now();
     

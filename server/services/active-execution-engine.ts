@@ -4262,11 +4262,14 @@ export class ActiveExecutionEngine {
       // been populated since B69 — we read it directly. If a row somehow
       // lacks it (legacy data), throw rather than silently default to
       // crypto_spot (CLAUDE.md §11 NO_FALLBACK doctrine).
-      const positionAssetClass = (position as any).assetClass as AssetClass | undefined;
-      if (!positionAssetClass) {
+      // B-SYMBOL-CLASS-IDENTITY G3a r2 (B): the class is VALIDATED, not cast — a non-empty string that names no asset class
+      // used to pass this check and fail later, at the instrument key, far from the row that carried it.
+      const rawPositionAssetClass = (position as { assetClass?: unknown }).assetClass;
+      const positionAssetClass = asValidAssetClass(rawPositionAssetClass);
+      if (positionAssetClass === null) {
         throw new Error(
           `[TEC_PE_MISSING_ASSET_CLASS] paper position id=${position.id} symbol=${position.symbol} ` +
-          `has no assetClass. Backfill via the B69 schema migration before retrying.`,
+          `has no valid assetClass (${JSON.stringify(rawPositionAssetClass)}). Backfill via the B69 schema migration before retrying.`,
         );
       }
       // B80 (2026-05-13): Option C+ rehydrate seed. Built once on the first

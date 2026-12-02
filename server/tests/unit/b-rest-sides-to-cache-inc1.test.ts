@@ -232,4 +232,37 @@ describe('OBJ-10 â€” each row names the writer of its sides', () => {
     pc.logHealthLine();
     expect(logs.some(l => l.includes('site=getBatch calls=1 requested=1 written=1') && l.includes('ineligible=2'))).toBe(true);
   });
+  // B-SYMBOL-CLASS-IDENTITY G3a r2 (Langston 1577653798019534931, corrections 1 and 2): a REST answer the venue list
+  // resolves to a spelling the key refuses is ONE pair not filed, logged — never a throw out of the whole answer (which
+  // both callers would have disguised as "Error fetching batch").
+  it('12. a refused spelling in a REST answer is one pair not filed, logged; the pairs beside it are filed', () => {
+    const warns: string[] = [];
+    vi.spyOn(console, 'warn').mockImplementation((...a: any[]) => { warns.push(a.join(' ')); });
+    pc.venue = fakeVenue([
+      { internal: 'FOO|BAR', rest: 'ZZBAD', key: 'ZZBAD' },
+      { internal: FAKE, rest: 'ZZ3NLUSD', key: 'ZZ3NLUSD' },
+    ]);
+    const writes: any[] = [];
+    expect(() => pc.fileRestResponse(
+      { ZZBAD: tick('1', '2', '1.5'), ZZ3NLUSD: tick('9.9', '10.1', '10') }, new Map(), 'rest_poller', Date.now(), writes,
+    )).not.toThrow();
+    expect(pc.getCachedPrice(FAKE, 'crypto_spot')?.price).toBe(10);
+    expect(writes).toContainEqual({ responseKey: 'ZZBAD', writtenKeys: [] });
+    expect(writes).toContainEqual({ responseKey: 'ZZ3NLUSD', writtenKeys: [FAKE] });
+    const refused = warns.filter(w => w.includes('[PriceCache][fileRestResponse][KEY_REFUSED]'));
+    expect(refused).toHaveLength(1);
+    expect(refused[0]).toContain('symbol="FOO|BAR"');
+    expect(refused[0]).toContain('contains the key separator');
+  });
+
+  it('13. the sides-writer census counts a refused symbol as `refused`, and adds nothing when there is none', () => {
+    pc.updateFromWebSocket(FAKE, 'crypto_spot', 10, 9.9, 10.1, Date.now(), null, 'mid', null, 'ws_ticker');
+    const clean = pc.sidesWriterCensus([FAKE]);
+    expect(clean).toContain('ws_ticker:1');
+    expect(clean).not.toContain('refused');
+    expect(() => pc.sidesWriterCensus(['FOO|BAR', FAKE])).not.toThrow();
+    const line = pc.sidesWriterCensus(['FOO|BAR', FAKE]);
+    expect(line).toContain('ws_ticker:1');
+    expect(line.endsWith(',refused:1')).toBe(true);
+  });
 });
