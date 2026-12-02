@@ -617,3 +617,9 @@ No reader now: its population is structurally empty today, so a reader would tra
 
 ### Alert owners
 Langston ran `langston_precedent`: `3c3a5ee4` already resolves to CC-A and `8dc19443` to CC-INFRA. **No re-affirm; do not ask again** — a re-affirm is the churn that poisons these keys.
+
+### P16 amended before G5c (2026-12-02)
+The Step-7 plan, `B_SYMBOL_CLASS_IDENTITY_STEP7_VERIFICATION.md`, is amended at Step 4, before any deploy:
+- **D-6 pre-registered** (G4 obligation (6)): instrument `scripts/symbol-class-friction-sample-read.ts` applies the OLD sample predicate to the live audit-dump sample with the live xStock universe loaded. Proven on the pre-deploy dump: crypto 0 of 500 rejected (positive control, by construction), xStock 347 of 359 rejected as `xstock_spot`, empty universe refused (exit 3). Three premise corrections: the sample is capped at 500 either side; what the old predicate rejects is xStock tickers, not unclassifiable spellings (`CLASSIFY_FALLTHROUGH` 0, control `COLLISION_RESOLVE` 114,657 in the same stream); the restart confounds a raw score comparison, so the measure is `n`. Prediction n = 0; n > 0 is a finding with the score moving toward 32. NOT MEASURED: xStock tickers in today's cache (the full-cache reader is refused).
+- **B-7** baseline row (score 53, sample 500, cache 1,424/1,432). **B-2 / C-6**: every key bare, so 703 of 703 cold-start. **T-3**: refusal counters are per-process since boot; refusal branch fence-proven only. **§8**: the deploy-instant B-1 read is mine, scale from Langston's 14:55Z figures. **§9**: regeneration must clear `3b286502`.
+- `scripts/` is outside the tsc include set; the script runs under `npx tsx`.
