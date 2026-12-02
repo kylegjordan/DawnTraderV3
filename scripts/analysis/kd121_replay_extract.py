@@ -16,7 +16,7 @@ Exclusions (counted in the header): twins (`_twin` in id or mtTwin — telemetry
 `never_filled` closes (no close write happens), and events outside [boot_ms, end_ms].
 The open population is selected by the 5th argument (`sys.argv[5]`): `crypto` (default) or `all`.
 Why crypto is the default (pre-audit A12): an xStock VTS open writes NO telemetry — `registerOpenVtsTrade`
-(vts-runner.ts:5150, called from eval-cycle.ts:1388; introduced 914a25e05, B79.0m.b) records the open
+(vts-runner.ts:5150, called from asset_classes/xstock_spot/eval-cycle.ts:1388; introduced 914a25e05, B79.0m.b) records the open
 without reaching the :6164 write. Including xStock opens would replay writes the live map never received.
 """
 import csv, io, json, subprocess, sys, datetime as dt
