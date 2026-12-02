@@ -308,7 +308,7 @@ export class ActivePortfolioManager {
     const { getDepthSnapshot } = await import('./execution/depth-source.js');
     const { asValidAssetClass } = await import('../../shared/asset-classes.js');
     // B-SYMBOL-CLASS-IDENTITY (row 19, #1024): the position's stamp only. With no stamp there is no class-specific
-    // depth source to consult, so only the quote leg is tried and a missing quote returns null (no observed price).
+    // price source to consult: neither the quote leg nor the depth leg runs, and this returns null (no observed price).
     const cls = asValidAssetClass(position.assetClass);
 
     const quote = cls ? await livePricingAdapter.getPriceWithFallback(position.symbol, cls, 5000) : null;
