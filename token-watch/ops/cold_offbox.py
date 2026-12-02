@@ -164,9 +164,12 @@ def _call(make_request, what: str, before_retry=None):
     takes a NEW upload URL: Backblaze's native-API rule for b2_upload_file is that a 5xx, 408 or connection
     failure means "get a new upload URL and try again", with no back-off on the upload call itself
     (backblaze.com/docs/cloud-storage-upload-files-with-the-native-api). MEASURED 2026-12-02 05:30Z: an upload
-    got 503, the retry reused the same URL, got 503 again, and the run aborted (alert 1cc09d63)."""
-    def pause(why):
-        if before_retry is None:
+    got 503, the retry reused the same URL, got 503 again, and the run aborted (alert 1cc09d63).
+
+    ⛔ 429 IS NOT IN THAT SET (Langston Step 4, 2026-12-02, Discord 1577567167380066425): it is "slow down", so
+    it keeps the 2 s pause and does NOT take a new URL — `remint_ok=False` routes it to the sleep."""
+    def pause(why, remint_ok=True):
+        if before_retry is None or not remint_ok:
             LOG.warning("%s: %s, retrying once", what, why)
             time.sleep(2)
         else:
@@ -178,6 +181,16 @@ def _call(make_request, what: str, before_retry=None):
         except urllib.error.HTTPError as exc:
             if exc.code in (401, 403):
                 code, msg = _b2_error(exc)
+                # ⛔ EXPIRED IS NOT DEAD (Langston §13 disposition 1, 2026-12-02, Discord 1577565886099890216). B2
+                #    documents 401 `expired_auth_token` on b2_upload_file ("call b2_get_upload_url again") and on
+                #    b2_download_file_by_id (re-authorize). The upload has a re-mint, so it takes a new URL and token
+                #    once; every other call names the expiry, never "the key is wrong" — the next run authorizes afresh.
+                if code == "expired_auth_token":
+                    if before_retry is not None and attempt == 1:
+                        pause("HTTP %s expired_auth_token" % exc.code)
+                        continue
+                    raise Abort("%s refused (%s expired_auth_token): the authorization EXPIRED, not the key — the "
+                                "next run authorizes afresh (%s)" % (what, exc.code, msg or "no message"))
                 if code in CAP_CODES:
                     raise Abort("%s refused (%s %s): the B2 ACCOUNT's cap is reached, not the key — %s The run stops; "
                                 "the next run continues after B2's daily reset, or raise the cap on the B2 Caps & "
@@ -185,7 +198,7 @@ def _call(make_request, what: str, before_retry=None):
                 raise Abort("%s refused (%s %s): the key is wrong, revoked or not allowed this (%s)"
                             % (what, exc.code, code or "no code", msg or "no message"))
             if _transient(exc) and attempt == 1:
-                pause("HTTP %s" % exc.code)
+                pause("HTTP %s" % exc.code, remint_ok=exc.code != 429)
                 continue
             if _transient(exc):
                 raise Abort("%s failed twice (HTTP %s)" % (what, exc.code))

@@ -76,6 +76,9 @@ class Fake:
                           # 'manifestfail' (every file moves, the manifest's own upload is rejected),
                           # 'busyurl' (each b2_get_upload_url mints a DISTINCT url + token; the FIRST url answers
                           #  503 every time, as a busy B2 pod does, and any other url works)
+                          # 'expiredurl' (distinct urls as busyurl; the FIRST answers 401 expired_auth_token)
+                          # 'dlexpired' (the read-back answers 401 expired_auth_token)
+                          # 'busy429' (distinct urls as busyurl; the FIRST upload attempt answers 429, then all work)
     objects = {}          # fileId -> bytes
     names = {}            # fileId -> name
     calls = []
@@ -142,6 +145,9 @@ class H(BaseHTTPRequestHandler):
                 "recommendedPartSize": 100000000, "s3ApiUrl": base}}})
         if u.path.endswith("b2_download_file_by_id"):
             fid = parse_qs(u.query)["fileId"][0]
+            if "dlexpired" in Fake.mode:
+                return self.send_json(401, {"code": "expired_auth_token", "status": 401,
+                                            "message": "Authorization token has expired"})
             if "dl404" in Fake.mode:
                 return self.send_json(404, {"code": "not_found", "status": 404, "message": "file not present"})
             if "cap" in Fake.mode and sum(1 for c in Fake.calls if c.endswith("b2_download_file_by_id")) > 1:
@@ -166,7 +172,7 @@ class H(BaseHTTPRequestHandler):
         base = "http://127.0.0.1:%d" % self.server.server_port
         if self.path.endswith("b2_get_upload_url"):
             Fake.minted += 1
-            if "busyurl" in Fake.mode:
+            if Fake.mode & {"busyurl", "expiredurl", "busy429"}:
                 return self.send_json(200, {"uploadUrl": base + "/upload/%d" % Fake.minted,
                                             "authorizationToken": "u%d" % Fake.minted})
             return self.send_json(200, {"uploadUrl": base + "/upload", "authorizationToken": "u"})
@@ -174,6 +180,11 @@ class H(BaseHTTPRequestHandler):
             Fake.uploads.append((self.path, self.headers.get("Authorization")))
             if "busyurl" in Fake.mode and self.path == "/upload/1":
                 return self.send_json(503, {"code": "service_unavailable", "status": 503, "message": "c001_v0001 too busy"})
+            if "busy429" in Fake.mode and len(Fake.uploads) == 1:
+                return self.send_json(429, {"code": "too_many_requests", "status": 429, "message": "slow down"})
+            if "expiredurl" in Fake.mode and self.path == "/upload/1":
+                return self.send_json(401, {"code": "expired_auth_token", "status": 401,
+                                            "message": "Authorization token has expired"})
             if "manifestfail" in Fake.mode and "manifest" in (self.headers.get("X-Bz-File-Name") or ""):
                 return self.send_json(400, {"code": "bad_request", "status": 400, "message": "manifest rejected"})
             if "upload500" in Fake.mode:
@@ -412,6 +423,36 @@ check("T22 the retry used a NEW url AND token", Fake.uploads[1:2] == [("/upload/
 check("T22 the busy URL was tried exactly once", sum(1 for u in Fake.uploads if u[0] == "/upload/1") == 1,
       repr(Fake.uploads))
 check("T22 three URLs taken (file, its retry, the manifest)", Fake.minted == 3, "minted=%d" % Fake.minted)
+
+# ── T23/T24: an EXPIRED token is not a dead key (Langston §13 fold, 2026-12-02) ─────
+print("T23 expect: the first upload answers 401 expired_auth_token -> the retry takes a NEW url AND token and succeeds")
+reset(["a-2026-10-01.jsonl.gz"], mode={"expiredurl"})
+rc = run()
+check("T23 exit 0", rc == 0, "rc=%r" % rc)
+check("T23 file moved", os.listdir(COLD) == [], repr(os.listdir(COLD)))
+check("T23 the retry used a NEW url AND token", Fake.uploads[:2] == [("/upload/1", "u1"), ("/upload/2", "u2")],
+      repr(Fake.uploads))
+print("T24 expect: the read-back answers 401 expired_auth_token -> exit 1, file kept, the abort names the EXPIRY, "
+      "never the key")
+reset(["a-2026-10-01.jsonl.gz"], mode={"dlexpired"})
+ERRORS.clear()
+rc = run()
+check("T24 exit 1", rc == 1, "rc=%r" % rc)
+check("T24 file kept", os.listdir(COLD) == ["a-2026-10-01.jsonl.gz"], repr(os.listdir(COLD)))
+check("T24 the abort names the expiry", any("ABORT" in e and "authorization EXPIRED, not the key" in e for e in ERRORS),
+      repr(ERRORS))
+check("T24 it does NOT say the key is wrong", not any("the key is wrong" in e for e in ERRORS), repr(ERRORS))
+
+# ── T25: 429 is "slow down" -> keep the 2 s pause, do NOT take a new URL (Langston Step 4, 1577567167380066425) ─────
+print("T25 expect: the first upload answers 429 -> the retry goes back to the SAME url after the pause and succeeds; "
+      "only two URLs taken (the file and the manifest)")
+reset(["a-2026-10-01.jsonl.gz"], mode={"busy429"})
+rc = run()
+check("T25 exit 0", rc == 0, "rc=%r" % rc)
+check("T25 file moved", os.listdir(COLD) == [], repr(os.listdir(COLD)))
+check("T25 the retry reused the same url and token", Fake.uploads[:2] == [("/upload/1", "u1"), ("/upload/1", "u1")],
+      repr(Fake.uploads))
+check("T25 two URLs taken (file, manifest) - no re-mint on 429", Fake.minted == 2, "minted=%d" % Fake.minted)
 
 # ── dry run ─────────────────────────────────────────────────────────────────
 print("T9 expect: --dry-run touches nothing and calls nothing")

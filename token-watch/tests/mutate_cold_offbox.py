@@ -59,6 +59,13 @@ MUTATIONS = [
     ("upload retry falls back to the plain pause (before_retry not passed)",
      "        return _call(go, \"b2_upload_file %s\" % name, before_retry=fresh_url)",
      "        return _call(go, \"b2_upload_file %s\" % name)", "FAIL T22"),
+    ("expired token not retried on the upload (treated as final)",
+     "                    if before_retry is not None and attempt == 1:", "                    if False:", "FAIL T23"),
+    ("expired token blamed on the key (classification off)",
+     "                if code == \"expired_auth_token\":", "                if False:", "FAIL T24"),
+    ("429 re-mints like a 5xx (the slow-down pause dropped)",
+     "                pause(\"HTTP %s\" % exc.code, remint_ok=exc.code != 429)",
+     "                pause(\"HTTP %s\" % exc.code)", "FAIL T25"),
 ]
 
 src = open(SRC, encoding="utf-8").read().split("\n")
