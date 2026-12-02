@@ -590,8 +590,10 @@ def read_refusals():
     4/5/6 - dt-deploy's other refusal paths journal nothing) written by the DEPLOY account - the only account dt-deploy
     runs as - so a line logged under the same tag by anyone else is not read. Returns (uid, [refusal]) where each
     refusal is {id, rc, at, reason, fields}, id = journal timestamp + a short hash of the line (stable across runs), or
-    a string naming why the journal could not be read; never a silent zero. A line that is not JSON, or lacks
-    MESSAGE or __REALTIME_TIMESTAMP, is a failed read naming which, not a skipped line."""
+    a string naming why the journal could not be read; never a silent zero. A line that is not JSON, not an object,
+    or has no MESSAGE key or no __REALTIME_TIMESTAMP key, is a failed read naming which, not a skipped line. (A
+    MESSAGE key that is present but null or another non-text type is skipped like any unrelated line: a refusal's
+    MESSAGE is always text or a byte array - Langston 1577621830645186711.)"""
     try:
         uid = pwd.getpwnam("deploy").pw_uid
     except KeyError:
