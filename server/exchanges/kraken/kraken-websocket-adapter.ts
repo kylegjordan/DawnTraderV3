@@ -551,7 +551,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   
   // Phase 8.8.3-I4 B4: Periodic price tick health logging
   private priceTickHealthInterval: NodeJS.Timeout | null = null;
-  private openPositionSymbolsProvider: (() => string[] | Promise<string[]>) | null = null;
+  private openPositionSymbolsProvider: (() => ReadonlyArray<FeedCarriedSymbol> | Promise<ReadonlyArray<FeedCarriedSymbol>>) | null = null;
   
   // Phase 8.8.5: Tiered Sentinel Architecture
   private lastGlobalHeartbeat: number = 0;
@@ -2283,8 +2283,10 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   /**
    * Phase 8.8.3-I4 B4: Log price tick health for open positions
    * Call this with a list of open position symbols to log their tick health
+   * B-SYMBOL-CLASS-IDENTITY G5b (b) fold-in (the eighth door): takes only symbols this feed ACCEPTED for its own class
+   * (splitByCarriedClass), so an xStock on a coin's ticker can never be reported with the coin's tick stats.
    */
-  logPriceTickHealth(openPositionSymbols: string[]): void {
+  logPriceTickHealth(openPositionSymbols: ReadonlyArray<FeedCarriedSymbol>): void {
     const now = Date.now();
     const healthEntries: Array<{
       symbol: string;
@@ -2343,7 +2345,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
    * Phase 8.8.3-I4 B4: Start periodic 60-second price tick health logging
    * @param openPositionSymbolsProvider Function that returns current open position symbols (sync or async)
    */
-  startPriceTickHealthLogging(openPositionSymbolsProvider: () => string[] | Promise<string[]>): void {
+  startPriceTickHealthLogging(openPositionSymbolsProvider: () => ReadonlyArray<FeedCarriedSymbol> | Promise<ReadonlyArray<FeedCarriedSymbol>>): void {
     if (this.priceTickHealthInterval) {
       console.log('[8.8.3-I4][PRICE_TICK_HEALTH] Already running, skipping start');
       return;

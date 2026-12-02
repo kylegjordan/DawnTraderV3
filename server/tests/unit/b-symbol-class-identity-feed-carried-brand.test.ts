@@ -7,9 +7,10 @@
  * "**\/*.test.ts"`) and vitest does not type-check, so a `// @ts-expect-error` written in a test file is never
  * graded by anything. Here the TypeScript compiler API builds a program around one in-memory snippet that calls
  * every door, and the test reads that snippet's diagnostics:
- *   B1 a bare string[] handed to each of the seven doors is a type error (code 2345), one per door
+ *   B1 a bare string[] handed to each door is a type error, one per door (code per DOORS entry: 2345 for a
+ *      list argument; the tick-health provider's callback errors on its return type)
  *      (mutation: widen any door's parameter back to string[] — that door's line goes clean and B1 fails);
- *   B2 POSITIVE CONTROL — the same seven calls with FeedCarriedSymbol[] (what splitByCarriedClass returns)
+ *   B2 POSITIVE CONTROL — the same calls with FeedCarriedSymbol[] (what splitByCarriedClass returns)
  *      compile with no error, so B1 is not an instrument that errors on everything;
  *   B3 the escape hatches, stated rather than hidden: a cast to FeedCarriedSymbol[] compiles (the cast-site
  *      fence in the hand-key test holds the brand to its one minting site), and an `any[]` argument compiles
@@ -30,6 +31,9 @@ const DOORS = [
   'krakenWebSocketAdapter.getI8CSubscriptionHealth(ARG);',
   'listUnmappableSymbols(ARG);',
   'krakenAssetPairsService.auditSymbols(ARG);',
+  // the eighth door (G5b (b) fold-in): the 60 s price-tick health log, and the provider that feeds it
+  'krakenWebSocketAdapter.logPriceTickHealth(ARG);',
+  'krakenWebSocketAdapter.startPriceTickHealthLogging(() => ARG);',
 ];
 
 const HEADER = [
@@ -80,11 +84,14 @@ beforeAll(() => {
   }
 }, 120_000);
 
+/** The error a bare string[] raises at each door: 2345 (argument not assignable) for a list argument; 2322 (type not
+ *  assignable) for the tick-health provider, where the error lands on the callback's returned list. */
+const bareCode = (d: string) => (d.includes('() => ARG') ? 2322 : 2345);
 const codesFor = (block: string) => DOORS.map((_, i) => byLine.get(blocks[block] + i) ?? []);
 
 describe('B-SYMBOL-CLASS-IDENTITY G5b (b): the feed doors take FeedCarriedSymbol, checked by the compiler', () => {
-  it('B1. a bare string[] is a type error at every one of the seven doors', () => {
-    expect(codesFor('bare')).toEqual(DOORS.map(() => [2345]));
+  it('B1. a bare string[] is a type error at every door', () => {
+    expect(codesFor('bare')).toEqual(DOORS.map((d) => [bareCode(d)]));
   });
 
   it('B2. POSITIVE CONTROL: FeedCarriedSymbol[] compiles at every door, and nothing else in the snippet errors', () => {

@@ -1103,7 +1103,7 @@ app.use((req, res, next) => {
           console.warn(`[I7-MAP-FIX][STARTUP] ⚠️ Unmappable symbols detected (${unmappable.length}):`, unmappable);
           console.warn(`[I7-MAP-FIX][STARTUP] ⚠️ These symbols need to be added to KRAKEN_SYMBOL_MAP in server/markets/kraken-symbol-map.ts`);
         } else {
-          console.log(`[I7-MAP-FIX][STARTUP] ✅ All ${allActiveSymbols.length} active symbols are mappable (paper: ${paperSymbols.length}, live: ${liveSymbols.length}, static map: ${getMappingCount()} entries)`);
+          console.log(`[I7-MAP-FIX][STARTUP] ✅ All ${allActiveSymbols.length} active symbols on this feed are mappable (positions read — paper: ${paperSymbols.length}, live: ${liveSymbols.length}, other class not checked: ${otherClassSymbols.length}; static map: ${getMappingCount()} entries)`);
         }
       } catch (auditError) {
         console.warn('[I7-MAP-FIX][STARTUP] ⚠️ Symbol mapping audit failed:', auditError);
