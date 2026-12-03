@@ -1874,3 +1874,18 @@ Archive: git history is authoritative (this is a field-retirement within live fi
 **LEFT INTENTIONALLY:** the archive transcript line above.
 **ARCHIVE:** `1-system-manual/_archive/deleted-code/imf-metrics.ts.patch.20261202-B-SYMBOL-CLASS-IDENTITY.removed`.
 **COMMIT:** this entry rides the commit that deletes the file.
+
+## 2026-12-03 - the legacy bare price-skip key arm (`legacyPriceSkipKeyPattern`, `legacyPriceSkipKey` and its two read branches, `venue-quiet-alerting.ts`) - B-SYMBOL-CLASS-IDENTITY (#1024) P12 follow-up (rule 18; pre-audit §9 row P12), CC-A
+| removed | where (pre-removal, at `9964fa748`) | what it was |
+|---|---|---|
+| `legacyPriceSkipKeyPattern(mode)` (exported) | `server/services/venue-quiet-alerting.ts:179-181` | selector for the pre-cutover bare `price-skip-<mode>-<SYMBOL>` key, quote bounded by `QUOTE_LEN_MIN`/`QUOTE_LEN_MAX` |
+| the legacy branch of `matchPriceSkipKey` + `assetClass: AssetClass \| null` | `:182-192` | returned `{ assetClass: null, symbol }` for a bare key |
+| `legacyPriceSkipKey(mode, symbol)` | `:194` | builder for the bare key, read only, never minted |
+| the null-class branch in the sweep's row loop | `:321-324` | matched a bare-key row to an open position by ticker alone |
+| the legacy key in the duration page's held filter | `:407-409` | superseded a held bare-key row beside the classed key |
+
+**WHY:** Langston's Step-2 PROCEED on P12 kept a one-cycle reader so rows minted before the classed key shipped would still resolve, and set its removal condition: drop it once no bare-key row is left. That held on the staging alert store on 2026-12-03 (all 728 bare `price-skip-` rows resolved, 0 open), so the arm is dead weight that keeps a ticker-only match path alive beside the instrument key this batch exists to enforce. A bare key is now unmatched: the existing `KEY_UNMATCHED` tripwire counts and logs it, and the sweep never resolves it.
+**BLAST RADIUS (§9.5(a-ii)):** `git grep -n "legacyPriceSkipKey\|legacyPriceSkipKeyPattern" -- . ':!*.md'` after the change: 0 hits. Positive control, same instrument: `matchPriceSkipKey` returns 2 hits in `venue-quiet-alerting.ts` and 8 in `b-venue-quiet-alerting.test.ts`. Callers before the change: the module itself, its unit test (import + three tests, rewritten) and the hand-key fence's `ALLOWED_FAMILY` (two allowed lines, now none). tsc baseline 314 = 314. **State written:** none; the selectors only read keys and the sweep's resolve calls are unchanged for classed rows.
+**LEFT INTENTIONALLY:** `bySymbol` (still feeds the standing-member lookup), `escapeRegExpLiteral` (still used by `instrument-alert-keys.ts`) and `QUOTE_LEN_MIN`/`QUOTE_LEN_MAX` (still used in `shared/asset-classes.ts` and `server/utils/symbol-normalize.ts`). The mentions in the pre-audit, the KD-159 design ask and the change lists are frozen records; `SPRINT_TO_LIVE_PLAN.md` row 19 is updated at Step 11.
+**ARCHIVE:** `1-system-manual/_archive/deleted-code/venue-quiet-alerting.legacyPriceSkipKey.20261203-B-SYMBOL-CLASS-IDENTITY.ts.removed`.
+**COMMIT:** this entry rides the commit that makes the deletion.
