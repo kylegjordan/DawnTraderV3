@@ -1,0 +1,677 @@
+{
+ "stamp": {
+  "batch": "B-VTS-RESTART-REPLAY-PROOF (KD-121)",
+  "ref": "0c090c5cf",
+  "code_read_ref": "26ebb3596",
+  "restart": 720,
+  "captured_at": "2026-12-03T01:55:36.098Z",
+  "clock": {
+   "captured_at_clock": "laptop (date -u, the ranked read's start)",
+   "offset_ms_bounds": [
+    550,
+    1220
+   ],
+   "offset_ms_midpoint": 880,
+   "method": "5 ssh round trips 2026-12-03 ~02:21Z: staging `date` lies between the laptop's before/after reads, so staging-minus-laptop is within [r-b, r-a]; staging NTPSynchronized=yes, laptop time service not running",
+   "why_immaterial": "no VTS telemetry event of either class lies within [captured_at - 1.5 s, ranked-read end + 1.5 s] at any of the three snapshots (nearest 11.5 s, an xStock open that writes no telemetry), so any server-clock captured_at inside the bound replays the same event set"
+  },
+  "route": "/api/pairs/ranked?limit=1000 (unfiltered, no pool=benchmark)",
+  "outside_assertion_surface": [
+   "signalType",
+   "strategy",
+   "pattern",
+   "frictionScore",
+   "frictionLabel",
+   "frictionColor",
+   "isBenchmark",
+   "poolType"
+  ]
+ },
+ "pairs": [
+  {
+   "rank": 1,
+   "symbol": "VELO/USD",
+   "score": 0.4953,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 98.70466321243518,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T23:50:19.591Z"
+  },
+  {
+   "rank": 2,
+   "symbol": "SEI/USD",
+   "score": 0.4841,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 91.8032786885246,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T23:20:19.487Z"
+  },
+  {
+   "rank": 3,
+   "symbol": "LIGHTER/USD",
+   "score": 0.4751,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 87.43961352657001,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T23:50:19.476Z"
+  },
+  {
+   "rank": 4,
+   "symbol": "ENA/EUR",
+   "score": 0.4721,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 87.08987161198283,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T23:23:19.801Z"
+  },
+  {
+   "rank": 5,
+   "symbol": "FARTCOIN/USD",
+   "score": 0.4678,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 84.93150684931518,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T23:22:19.512Z"
+  },
+  {
+   "rank": 6,
+   "symbol": "PUMP/EUR",
+   "score": 0.4675,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 84.78260869565214,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T23:23:19.849Z"
+  },
+  {
+   "rank": 7,
+   "symbol": "PLUME/USD",
+   "score": 0.461,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 80.80808080808085,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T23:22:19.711Z"
+  },
+  {
+   "rank": 8,
+   "symbol": "AERO/USD",
+   "score": 0.4563,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 79.17675544794179,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T23:23:19.519Z"
+  },
+  {
+   "rank": 9,
+   "symbol": "LTC/USDT",
+   "score": 0.4557,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 77.50961137949041,
+   "source": "simulation",
+   "lastUpdated": "2026-12-03T00:57:19.655Z"
+  },
+  {
+   "rank": 10,
+   "symbol": "OP/USD",
+   "score": 0.4551,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 77.14987714987743,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T23:21:19.515Z"
+  },
+  {
+   "rank": 11,
+   "symbol": "XBI/USD",
+   "score": 0.4463,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 70.72253316834492,
+   "source": "simulation",
+   "lastUpdated": "2026-12-03T01:51:19.637Z"
+  },
+  {
+   "rank": 12,
+   "symbol": "TQQQ/USD",
+   "score": 0.4407,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 59.98735777496834,
+   "source": "simulation",
+   "lastUpdated": "2026-12-03T00:10:19.972Z"
+  },
+  {
+   "rank": 13,
+   "symbol": "USELESS/EUR",
+   "score": 0.4394,
+   "regime": "IMPULSE_EXPANSION",
+   "regimeScore": 74.80511690061408,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T23:23:20.061Z"
+  },
+  {
+   "rank": 14,
+   "symbol": "OKTA/USD",
+   "score": 0.4332,
+   "regime": "IMPULSE_EXPANSION",
+   "regimeScore": 64.84407327723645,
+   "source": "simulation",
+   "lastUpdated": "2026-12-03T00:14:19.605Z"
+  },
+  {
+   "rank": 15,
+   "symbol": "SCHF/USD",
+   "score": 0.4322,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 65.70212240868655,
+   "source": "simulation",
+   "lastUpdated": "2026-12-03T00:12:19.619Z"
+  },
+  {
+   "rank": 16,
+   "symbol": "BILI/USD",
+   "score": 0.431,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 62.26851851851851,
+   "source": "simulation",
+   "lastUpdated": "2026-12-03T01:49:19.782Z"
+  },
+  {
+   "rank": 17,
+   "symbol": "W/EUR",
+   "score": 0.4293,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 64.91228070175436,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T23:23:20.149Z"
+  },
+  {
+   "rank": 18,
+   "symbol": "EWC/USD",
+   "score": 0.4284,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 63.76811594202883,
+   "source": "simulation",
+   "lastUpdated": "2026-12-03T01:03:19.656Z"
+  },
+  {
+   "rank": 19,
+   "symbol": "PALL/USD",
+   "score": 0.4266,
+   "regime": "IMPULSE_EXPANSION",
+   "regimeScore": 69.25140295952654,
+   "source": "simulation",
+   "lastUpdated": "2026-12-03T00:28:19.711Z"
+  },
+  {
+   "rank": 20,
+   "symbol": "EVAA/USD",
+   "score": 0.4216,
+   "regime": "HIGH_VOLATILITY_UNSTABLE",
+   "regimeScore": 97.35715712478479,
+   "source": "simulation",
+   "lastUpdated": "2026-12-03T01:30:19.584Z"
+  },
+  {
+   "rank": 21,
+   "symbol": "NVT/USD",
+   "score": 0.4063,
+   "regime": "IMPULSE_EXPANSION",
+   "regimeScore": 68.00474851151723,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T23:24:19.522Z"
+  },
+  {
+   "rank": 22,
+   "symbol": "RIOT/USD",
+   "score": 0.4055,
+   "regime": "IMPULSE_EXPANSION",
+   "regimeScore": 67.9097367198106,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T23:43:19.478Z"
+  },
+  {
+   "rank": 23,
+   "symbol": "MAR/USD",
+   "score": 0.4017,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 56.432423178977984,
+   "source": "simulation",
+   "lastUpdated": "2026-12-03T00:45:19.635Z"
+  },
+  {
+   "rank": 24,
+   "symbol": "MRVL/USD",
+   "score": 0.3741,
+   "regime": "IMPULSE_EXPANSION",
+   "regimeScore": 64.29210797268236,
+   "source": "simulation",
+   "lastUpdated": "2026-12-03T01:47:19.643Z"
+  },
+  {
+   "rank": 25,
+   "symbol": "BILL/USD",
+   "score": 0.3733,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 57.19424460431655,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T22:46:19.499Z"
+  },
+  {
+   "rank": 26,
+   "symbol": "XYZ/USD",
+   "score": 0.371,
+   "regime": "IMPULSE_EXPANSION",
+   "regimeScore": 62.53174033520368,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T23:39:19.487Z"
+  },
+  {
+   "rank": 27,
+   "symbol": "HYPE/USD",
+   "score": 0.3704,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 52.45641838351824,
+   "source": "simulation",
+   "lastUpdated": "2026-12-03T00:34:19.599Z"
+  },
+  {
+   "rank": 28,
+   "symbol": "KO/USD",
+   "score": 0.3687,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 61.64358968604881,
+   "source": "simulation",
+   "lastUpdated": "2026-12-03T01:39:19.639Z"
+  },
+  {
+   "rank": 29,
+   "symbol": "CCD/USD",
+   "score": 0.3681,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 51.18577075098817,
+   "source": "simulation",
+   "lastUpdated": "2026-12-03T01:52:20.155Z"
+  },
+  {
+   "rank": 30,
+   "symbol": "HPE/USD",
+   "score": 0.3634,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 55.243685761194655,
+   "source": "simulation",
+   "lastUpdated": "2026-12-03T00:36:19.612Z"
+  },
+  {
+   "rank": 31,
+   "symbol": "HYPE/EUR",
+   "score": 0.3566,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 50.34013605442176,
+   "source": "simulation",
+   "lastUpdated": "2026-12-03T01:13:19.640Z"
+  },
+  {
+   "rank": 32,
+   "symbol": "SKR/USD",
+   "score": 0.355,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 50.07518796992449,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T23:23:19.926Z"
+  },
+  {
+   "rank": 33,
+   "symbol": "NVDA/USD",
+   "score": 0.3523,
+   "regime": "STRUCTURAL_TRANSITION",
+   "regimeScore": 48.35677782006682,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T23:27:19.506Z"
+  },
+  {
+   "rank": 34,
+   "symbol": "SPCX/USD",
+   "score": 0.3463,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 60.3727885425443,
+   "source": "simulation",
+   "lastUpdated": "2026-12-03T01:55:19.657Z"
+  },
+  {
+   "rank": 35,
+   "symbol": "SMCI/USD",
+   "score": 0.3424,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 59.28804014409087,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T22:51:19.691Z"
+  },
+  {
+   "rank": 36,
+   "symbol": "MSTR/USD",
+   "score": 0.3367,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 58.94282652666556,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T22:27:19.518Z"
+  },
+  {
+   "rank": 37,
+   "symbol": "SNDK/USD",
+   "score": 0.3338,
+   "regime": "STRUCTURAL_TRANSITION",
+   "regimeScore": 44.445538157469706,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T23:16:19.568Z"
+  },
+  {
+   "rank": 38,
+   "symbol": "APP/USD",
+   "score": 0.3284,
+   "regime": "STRUCTURAL_TRANSITION",
+   "regimeScore": 48.222716820780704,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T23:17:19.500Z"
+  },
+  {
+   "rank": 39,
+   "symbol": "MU/USD",
+   "score": 0.3223,
+   "regime": "STRUCTURAL_TRANSITION",
+   "regimeScore": 43.45392354250196,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T23:20:19.574Z"
+  },
+  {
+   "rank": 40,
+   "symbol": "INTC/USD",
+   "score": 0.3188,
+   "regime": "STRUCTURAL_TRANSITION",
+   "regimeScore": 43.15375217408064,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T23:19:19.506Z"
+  },
+  {
+   "rank": 41,
+   "symbol": "GLW/USD",
+   "score": 0.3145,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 52.30024213075081,
+   "source": "simulation",
+   "lastUpdated": "2026-12-03T00:24:19.615Z"
+  },
+  {
+   "rank": 42,
+   "symbol": "CRCL/USD",
+   "score": 0.3068,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 63.79069767441867,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T23:26:19.517Z"
+  },
+  {
+   "rank": 43,
+   "symbol": "TEAM/USD",
+   "score": 0.301,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 51.19329856171961,
+   "source": "simulation",
+   "lastUpdated": "2026-12-02T22:42:19.503Z"
+  },
+  {
+   "rank": 44,
+   "symbol": "QQQ/USD",
+   "score": 0.2973,
+   "regime": "TREND_FRIENDLY_STABLE",
+   "regimeScore": 59.25294803900552,
+   "source": "simulation",
+   "lastUpdated": "2026-12-03T00:08:19.752Z"
+  },
+  {
+   "rank": 45,
+   "symbol": "LRCX/USD",
+   "score": 0.2939,
+   "regime": "IMPULSE_EXPANSION",
+   "regimeScore": 49.34156832762354,
+   "source": "simulation",
+   "lastUpdated": "2026-12-03T00:16:19.647Z"
+  }
+ ],
+ "globalRegimeByClass": {
+  "crypto_spot": {
+   "pairCount": 18
+  },
+  "xstock_spot": {
+   "pairCount": 27
+  }
+ },
+ "expected": {
+  "source": "Python reimplementation of telemetry-aggregator.ts:253-255, 24 h prune :219 (code read at 26ebb3596, ran 0c090c5cf)",
+  "totalSamples": 51,
+  "pairCount": 45,
+  "perSymbol": {
+   "MSTR/USD": {
+    "sampleCount": 1,
+    "successRate": 1.0,
+    "latestKind": "close"
+   },
+   "TEAM/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "BILL/USD": {
+    "sampleCount": 1,
+    "successRate": 1.0,
+    "latestKind": "close"
+   },
+   "SMCI/USD": {
+    "sampleCount": 1,
+    "successRate": 1.0,
+    "latestKind": "close"
+   },
+   "INTC/USD": {
+    "sampleCount": 2,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "SNDK/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "APP/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "SEI/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "MU/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "OP/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "FARTCOIN/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "PLUME/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "AERO/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "ENA/EUR": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "PUMP/EUR": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "SKR/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "USELESS/EUR": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "W/EUR": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "NVT/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "CRCL/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "NVDA/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "MRVL/USD": {
+    "sampleCount": 3,
+    "successRate": 0.3333333333333333,
+    "latestKind": "close"
+   },
+   "GLW/USD": {
+    "sampleCount": 2,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "XYZ/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "EVAA/USD": {
+    "sampleCount": 2,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "RIOT/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "LIGHTER/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "VELO/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "QQQ/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "TQQQ/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "SCHF/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "OKTA/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "LRCX/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "PALL/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "HYPE/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "HPE/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "MAR/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "LTC/USDT": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "EWC/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "HYPE/EUR": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "KO/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "BILI/USD": {
+    "sampleCount": 2,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "XBI/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "close"
+   },
+   "CCD/USD": {
+    "sampleCount": 1,
+    "successRate": 0.0,
+    "latestKind": "open"
+   },
+   "SPCX/USD": {
+    "sampleCount": 1,
+    "successRate": 1.0,
+    "latestKind": "close"
+   }
+  }
+ }
+}
