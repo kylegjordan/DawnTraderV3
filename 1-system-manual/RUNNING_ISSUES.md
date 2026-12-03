@@ -8653,7 +8653,8 @@ Alert `81135510` (`deploy-drift-rung-2`, `2026-09-07T20:23:32Z`) fired correctly
 
 ---
 
-### #1018 OPEN 2026-09-07 (CC-C) — ⚠️ **THE DAILY CRYPTO-UNIVERSE RE-CHECK RECOMPUTES AND LOGS, BUT DOES NOT ACT**
+### #1018 CLOSED 2026-12-03 (B-UNIVERSE-REFRESH-ACTS, Step 11; report `Batch Completion/B_UNIVERSE_REFRESH_ACTS_COMPLETION_REPORT.md`) — OPENED 2026-09-07 (CC-C) — ⚠️ **THE DAILY CRYPTO-UNIVERSE RE-CHECK RECOMPUTES AND LOGS, BUT DOES NOT ACT**
+✅ **CLOSED 2026-12-03 (CC-A).** The refresh now runs in-app on the governed cron lane and changes the running recorder without a restart; the old script, its crontab line and its cache are retired (OBJ-6 log read 2026-12-03T04:23:19Z). Residuals named in the report: OBJ-2..4 test-proven only, OBJ-5 FAIL-condition only, OBJ-1 under KD-34. `#1072` stays OPEN pending Kyle's ruling on folding it into this batch.
 ➕ **Kyle 2026-11-04 (KD-26, via PM Claude): OWNER IS NOW CC-A (OLD Claude)** — the CC-C owner line above is superseded; ANALYST Claude never held it and Infra Claude (the sprint plan's owner) had seven jobs ahead of it. **HOME: B-UNIVERSE-REFRESH-ACTS then B-SYMBOL-CLASS-IDENTITY, owner CC-A, placed in SPRINT_TO_LIVE_PLAN.md at rows 18 and 19, started straight after B-CLOSE-WRITER-COSTS (row 72).**
 
 **`server/scripts/b74-refresh-universe.ts`, root crontab, 03:00 UTC — 130 runs on file, `2026-05-01` → `2026-09-07`, and it works: today 58 pairs added, 32 dropped, 385 kept.**
