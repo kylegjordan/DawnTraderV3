@@ -43,3 +43,18 @@ Coltrane's first run timed out at 15 minutes with nothing reviewed (bridge notic
 - **His test for the proposal:** the gate set is exactly the items whose evidence cannot be reconstructed later; anything measurable retrospectively from a stored record goes parallel.
 
 **Re-send scope for Coltrane:** return items 1–4 (gate set, calibration start point, parallel set, per-owner load) using Langston's test, and for 5–6 confirm or contest his read in one paragraph each. If the full list will not fit one run, return the gate set and start point first; the parallel set can follow in a second run.
+
+## Addendum 2026-12-03 ~08:50Z — KD-164, Kyle's answer on the backtest
+
+Kyle approved (KD-164) backtesting with an xStock ATR **recomputed from stored bars** for the pre-capture period, as its own named variable with the fidelity gap stated; the fresh capture (196a, KD-161) is still required. He also wants **paper records used alongside VTS**.
+
+Langston's "1m bars only 2026-11-02 → 12-03" covered the live table only. PM measured the archive manifest (`data_archive_manifest`, read via dt-sql 2026-12-03):
+
+| table | tier | span | rows | basis |
+|---|---|---|---|---|
+| xstock_spot_ohlc_1m | warm, verified | 2026-05-01 → 2026-11-01 (April: 1,596 rows only) | 25.17 M | source-count-matched |
+| xstock_spot_ohlc_15m_snapshot | warm | 2026-05-21 → 2026-11-03 | 2.53 M | — |
+| xstock_spot_ohlc_60m_snapshot | warm | 2026-05-06 → 2026-11-03 | 0.67 M | — |
+| xstock_bar_revision_event | warm | 2026-10-15 → 2026-11-25 | 26.87 M | — |
+
+So about seven months of 1-minute xStock history exist (archive plus live). Questions for the order: (a) the restore step (`b75-rehydrate`) and who runs it; (b) whether the revision events from 10-15 let the as-seen bar be rebuilt for that stretch, narrowing the 70.9% revision gap; (c) STORAGE_POLICY §4.5's within-day completeness caveat for copies made 05-06 → 10-16; (d) how the 1,444 closed paper xStock rows and the crypto paper rows (ATR on 439/441) enter the study next to VTS.
