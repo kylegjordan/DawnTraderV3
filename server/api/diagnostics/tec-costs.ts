@@ -17,13 +17,13 @@ import {
   getCostMetrics,
   getOrSetCostMetrics,
   getCacheTTLRemaining,
-  getAllCachedSymbols,
+  getAllCachedEntries,
   getCacheSize,
 } from '../../core/cache/cost-cache.js';
 // P19-B7.2a (#330): the cache serves measured microstructure only; the fee is
-// composed from the B-4.5 merge site (the symbol cache is structurally
-// crypto-lane-only — every cached symbol is crypto_spot, so the class fee is
-// exact for this diagnostics surface). Stats via the fee-bearing wrapper.
+// composed from the B-4.5 merge site. The cache holds crypto_spot only (it
+// refuses any other class, B-SYMBOL-CLASS-IDENTITY P10), so the crypto fee is
+// exact for every entry listed here. Stats via the fee-bearing wrapper.
 import { computeTotalRoundTripCost, getFrictionForAssetClass, getCostCacheStatsWithFee } from '../../core/math/cost-model.js';
 
 const router = Router();
@@ -41,11 +41,11 @@ export interface CostDiagnosticsResponse {
 router.get('/costs', (_req: Request, res: Response) => {
   const startTime = performance.now();
   
-  const symbols = getAllCachedSymbols();
+  const entries = getAllCachedEntries();
   const takerFee = getFrictionForAssetClass('crypto_spot').feeRateTaker; // merge-site fee (cache = crypto lane)
-  const diagnostics: CostDiagnosticsResponse[] = symbols.map(symbol => {
-    const metrics = getCostMetrics(symbol);
-    const ttl = getCacheTTLRemaining(symbol);
+  const diagnostics: CostDiagnosticsResponse[] = entries.map(({ assetClass, symbol }) => {
+    const metrics = getCostMetrics(assetClass, symbol);
+    const ttl = getCacheTTLRemaining(assetClass, symbol);
 
     if (metrics) {
       return {
@@ -59,7 +59,7 @@ router.get('/costs', (_req: Request, res: Response) => {
       };
     }
 
-    const defaults = getOrSetCostMetrics(symbol);
+    const defaults = getOrSetCostMetrics('crypto_spot', symbol);
     return {
       symbol,
       takerFee,
@@ -67,7 +67,7 @@ router.get('/costs', (_req: Request, res: Response) => {
       spread: defaults.spread,
       totalCost: computeTotalRoundTripCost(takerFee, defaults.slippage, defaults.spread),
       source: 'default' as const,
-      ttlRemaining: getCacheTTLRemaining(symbol),
+      ttlRemaining: getCacheTTLRemaining('crypto_spot', symbol),
     };
   });
   
@@ -87,8 +87,9 @@ router.get('/costs/:symbol', (req: Request, res: Response) => {
   const startTime = performance.now();
   const { symbol } = req.params;
   
-  const metrics = getOrSetCostMetrics(symbol);
-  const ttl = getCacheTTLRemaining(symbol);
+  // The cache is the crypto lane: this endpoint answers for the crypto pair.
+  const metrics = getOrSetCostMetrics('crypto_spot', symbol);
+  const ttl = getCacheTTLRemaining('crypto_spot', symbol);
   const takerFee = getFrictionForAssetClass('crypto_spot').feeRateTaker; // P19-B7.2a: merge-site fee
   const totalCost = computeTotalRoundTripCost(takerFee, metrics.slippage, metrics.spread);
 

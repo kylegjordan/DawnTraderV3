@@ -112,8 +112,9 @@ export interface OpenOrderRequest {
   /** Intended (pre-slippage) per-unit entry price the fill is computed from. */
   intendedPrice: number;
   mode: ExecutionMode;
-  /** Resolved asset class (drives per-class fee tier); optional — adapter falls back. */
-  assetClass?: AssetClass;
+  /** The carried asset-class stamp (drives the per-class fee tier). Required: the fee is never
+   *  re-derived from the ticker (B-SYMBOL-CLASS-IDENTITY P4 — one ticker can name two instruments). */
+  assetClass: AssetClass;
   /**
    * P19-B4b.1: ask-side book levels (best-first) for the depth-walked open fill.
    * The engine passes a snapshot AFTER its 24/5 depth-sufficiency gate has passed.
@@ -135,8 +136,9 @@ export interface CloseOrderRequest {
   mode: ExecutionMode;
   /** Open-position id being closed — carried for venue mapping + idempotency. */
   positionId: string;
-  /** Resolved asset class (drives per-class fee tier); optional — adapter falls back. */
-  assetClass?: AssetClass;
+  /** The carried asset-class stamp (drives the per-class fee tier). Required: the fee is never
+   *  re-derived from the ticker (B-SYMBOL-CLASS-IDENTITY P4 — one ticker can name two instruments). */
+  assetClass: AssetClass;
   /**
    * P19-B4b.1: bid-side book levels (best-first) for the depth-walked close. The
    * close ALWAYS full-fills (R2 — a market exit always gets out); any remainder
@@ -164,6 +166,14 @@ export interface CloseOrderRequest {
  * The order-placement boundary. ONE method per direction; each returns a
  * `FillResult`. Implementations: `PaperOrderPlacer` (B3a, this batch) and a
  * future `LiveOrderPlacer` (B7).
+ *
+ * ⚠️ LIVE-SWAP NOTE (B-SYMBOL-CLASS-IDENTITY G2b r2, Langston 1577639759977644245): the engine
+ * prices the fee INSIDE the placer call (its `feePercentFor` leaf is the callback the placer
+ * invokes), and both order-port call sites catch `FeeUnpricedError` as a clean refusal. That is
+ * safe for paper, which never leaves the process. A `LiveOrderPlacer` that SUBMITS to the venue
+ * before it prices the fee would turn that catch into an open failure on an order that has
+ * already reached the venue. ⇒ Before live mode: resolve the fee BEFORE the port call and pass
+ * it on the request, so an unpriceable class refuses before anything is sent.
  *
  * ⚠️ CLOSE-SEAM STATE RULE (Langston Step-2 C3 — BINDING): a `closeOrder` that
  * returns a non-`filled` status (or throws, contained) MUST leave the position

@@ -319,7 +319,7 @@ class VerificationTestProtocol {
   
   private async getWSPrice(symbol: string): Promise<number | null> {
     try {
-      const data = livePricingAdapter.getPrice(symbol);
+      const data = livePricingAdapter.getPrice(symbol, 'crypto_spot'); // the protocol's test symbols are crypto pairs
       return data?.price || null;
     } catch {
       return null;
@@ -328,7 +328,7 @@ class VerificationTestProtocol {
   
   private async getRESTPrice(symbol: string): Promise<number | null> {
     try {
-      const data = await livePricingAdapter.getPriceWithFallback(symbol, 30000);
+      const data = await livePricingAdapter.getPriceWithFallback(symbol, 'crypto_spot', 30000);
       return data?.price || null;
     } catch {
       return null;

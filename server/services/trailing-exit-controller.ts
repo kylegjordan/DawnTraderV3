@@ -658,16 +658,20 @@ function schedulePersistence(): void {
 /**
  * Directive 9.2.D: Update trade mode in database when mode changes
  */
-async function syncTradeModeToStorage(symbol: string, tradeMode: TradeMode): Promise<void> {
+async function syncTradeModeToStorage(tradeId: string, symbol: string, tradeMode: TradeMode): Promise<void> {
   try {
     const { storage } = await import('../storage.js');
     // Update paper positions
     // B-CLOSE-WRITER-COSTS P-7 (A-9; Langston inc-2 C-2) — ⚠️ A WRITE CHANGE, declared: before the mode column both reads returned the
     // WHOLE table, so the same row was found in both and updated twice (once as 'paper', once as 'live') every mode sync.
-    // Now each mode finds only its own rows, so a paper row is updated once. A redundant cross-mode write removed. The
-    // symbol-only match below stays P-9's (it needs live rows to bite).
+    // Now each mode finds only its own rows, so a paper row is updated once. A redundant cross-mode write removed.
+    // B-SYMBOL-CLASS-IDENTITY (row 19, #1024; Langston G1 B-3): the match is the TEC state's own key, never the ticker.
+    // Paper and live TEC states are keyed by the open-position row id (`tradeId: position.id` at the engine's
+    // evaluateTECExit call), so this finds exactly the position whose state changed mode. Matching on the ticker wrote a
+    // coin's mode onto a same-ticker xStock once unique_symbol_class_mode admits both, and wrote a VTS trade's mode onto
+    // any paper or live position on that ticker; a VTS id (`vts_<class>_...`) matches no row and writes nothing.
     const paperPositions = await storage.getActiveOpenPositions('paper');
-    const paperPosition = paperPositions.find((p: any) => p.symbol === symbol);
+    const paperPosition = paperPositions.find((p: any) => p.id === tradeId);
     if (paperPosition) {
       // P19-B3b: updateActiveOpenPosition signature is (mode, id, updates);
       // this position was fetched from the 'paper' set, so thread that mode.
@@ -676,7 +680,7 @@ async function syncTradeModeToStorage(symbol: string, tradeMode: TradeMode): Pro
     }
     // Also check live positions
     const livePositions = await storage.getActiveOpenPositions('live');
-    const livePosition = livePositions.find((p: any) => p.symbol === symbol);
+    const livePosition = livePositions.find((p: any) => p.id === tradeId);
     if (livePosition) {
       // P19-B3b: fetched from the 'live' set — thread 'live' as the mode arg.
       await storage.updateActiveOpenPosition('live', livePosition.id, { tradeMode });
@@ -1310,7 +1314,7 @@ export function updatePosition(update: PositionUpdate): TrailingUpdateResult {
   
   // Directive 9.2.D: Sync trade mode to database when mode changes
   if (modeChanged) {
-    syncTradeModeToStorage(update.symbol, state.tradeMode).catch(err => {
+    syncTradeModeToStorage(update.tradeId, update.symbol, state.tradeMode).catch(err => {
       console.error(`[9.2][MODE_SYNC] Background sync failed:`, err);
     });
   }

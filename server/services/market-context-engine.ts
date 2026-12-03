@@ -40,10 +40,12 @@ import type {
   MacroContext,
 } from '../types/market-context.js';
 // B79.0n.MCE: AssetClass type for the REQUIRED-assetClass refactor of
-// computeContext + getCachedContext. The per-symbol context cache key is
-// extended from `${symbol}` to `${symbol}:${assetClass}` to prevent any
-// cross-asset-class cache pollution at the symbol level.
+// computeContext + getCachedContext.
 import type { AssetClass } from '../../shared/asset-classes.js';
+// B-SYMBOL-CLASS-IDENTITY P7: the per-instrument context cache is keyed by the ONE
+// instrument key (asset class, symbol) from the shared key module; the class filter
+// and the symbol read back from a key both go through its inverse.
+import { assetSymbolKey, parseAssetSymbolKey } from '../markets/asset-symbol-key.js';
 // B.4 foundation (2026-06-03): value import for the per-class regime-lookback
 // resolution loop (uniform over the active asset classes — no class literals).
 import { getActiveAssetClasses } from '../../shared/asset-classes.js';
@@ -185,6 +187,7 @@ const GLOBAL_DBS_MIN_COVERAGE_PCT_DEPRECATED = 0.70;
 const MCE_PER_PAIR_LOG = process.env.MCE_PER_PAIR_LOG === '1';
 
 export class MarketContextEngine {
+  /** Keyed by assetSymbolKey(assetClass, symbol) — B-SYMBOL-CLASS-IDENTITY P7. */
   private cache: Map<string, CacheEntry> = new Map();
   private config: MCEConfig;
   private running: boolean = false;
@@ -1039,7 +1042,7 @@ export class MarketContextEngine {
    * context that `computeContext` stored for that same (symbol, assetClass).
    */
   getCachedContext(symbol: string, assetClass: AssetClass): MarketContext | null {
-    const entry = this.cache.get(`${symbol}:${assetClass}`);
+    const entry = this.cache.get(assetSymbolKey(assetClass, symbol));
     if (!entry) return null;
     if (entry.expiresAt < Date.now()) return null;
     return entry.context;
@@ -1234,11 +1237,10 @@ export class MarketContextEngine {
     const now = Date.now();
 
     // B79.0n.MCE: per-symbol context cache is keyed by (symbol, assetClass).
-    // The prior `${symbol}`-only key risked serving a wrong-class context if
-    // the same symbol string were ever computed for two asset classes within
-    // the 60s TTL window. Defense-in-depth — symbol namespaces don't collide
-    // today, but the dimension is bounded (≤8 classes) so the cost is trivial.
-    const cacheKey = `${symbol}:${assetClass}`;
+    // B-SYMBOL-CLASS-IDENTITY P7: the key is the shared instrument key, so one
+    // ticker in two classes (DASH/USD coin and xStock) holds two contexts, and a
+    // bad class or symbol refuses here instead of minting a private key shape.
+    const cacheKey = assetSymbolKey(assetClass, symbol);
 
     // Check cache
     const cached = this.cache.get(cacheKey);
@@ -1402,11 +1404,12 @@ export class MarketContextEngine {
     // phase store can backfill `enteredAt` from history on FIRST observation
     // of the pair (cold-pair age inference). Subsequent ticks use the
     // persisted/tracked `enteredAt`. See regime-phase.ts:backfillFromHistory.
-    const phaseAgeMs = regimePhaseStore.tick(symbol, regimeResult.regime, now, {
+    // B-SYMBOL-CLASS-IDENTITY P8: the class is tick()'s first argument — it keys the
+    // store AND drives the backfill walk's calculatePairRegime call (one source).
+    const phaseAgeMs = regimePhaseStore.tick(assetClass, symbol, regimeResult.regime, now, {
       ohlcData,
       dbsScore: directionalBias.score,
       regimeConfig: this.regimeConfig,
-      assetClass, // B79.0n.MCE: thread asset class into the backfill walk's calculatePairRegime call.
     });
     const phase: RegimePhase = computePhase(
       phaseAgeMs,
@@ -1529,18 +1532,16 @@ export class MarketContextEngine {
       (async () => {
         try {
           const { archivePairScan } = await import('./data-archive/pair-scan-archiver.js');
-          const { safeResolveAssetClass } = await import('../../shared/asset-classes.js');
-          // P19-B6.5d (OBJ-6): SAFE (non-throwing) variant — an unclassifiable symbol on
-          // this passive archival path skips the write rather than throwing and crashing
-          // the scan cycle. No stamp threading (targeted crash-fix only).
-          const _pairScanClass = safeResolveAssetClass(symbol, 'kraken');
-          if (_pairScanClass === null) return;
+          // B-SYMBOL-CLASS-IDENTITY (row 19, #1024) OBJ-3: the row carries the class this context
+          // was computed for (computeContext's required `assetClass` parameter), never a guess from
+          // the ticker — one ticker can name a crypto pair and a plain-form xStock, and the old
+          // safeResolveAssetClass(symbol) here archived both under whichever class the ticker won.
           const atrPct = atr && currentPrice ? (atr / currentPrice) * 100 : undefined;
           archivePairScan({
             capturedAt: now,
             symbol,
             exchange: 'kraken',
-            assetClass: _pairScanClass,
+            assetClass,
             regimeLabel: regimeResult.regime,
             regimeConfidence: regimeResult.confidence,
             dbsScore: directionalBias.score,
@@ -1581,13 +1582,6 @@ export class MarketContextEngine {
   // ─── Phase 14: Global Directional Bias ──────────────────────────────────────
 
   /**
-   * Compute global directional bias from cached pair contexts.
-   * Should be called after all pair contexts are computed for the cycle.
-   *
-   * @param volumes - Map of symbol -> 24h volume (for weighting)
-   * @returns GlobalDirectionalBias
-   */
-  /**
    * B63 Item 16: Global DBS is now served from the persistent per-pair store
    * (directional-bias-store.ts). On each call we publish an atomic snapshot
    * from the store's current state and return its value. Within a single
@@ -1599,18 +1593,17 @@ export class MarketContextEngine {
    *   - Happy path → fresh snapshot
    *   - Invalid compute → prior snapshot marked stale
    *
-   * The `volumes` parameter is IGNORED post-B63 — volumes are tracked inside
-   * the store as part of each pair's update. Parameter retained for backward
-   * compatibility with callers that still pass it.
+   * B-SYMBOL-CLASS-IDENTITY P7: the `volumes` parameter (ignored since B63 —
+   * volumes are tracked inside the store per pair) and its only feeder,
+   * getCachedVolumes(), are DELETED (DELETED_COMPONENTS_LOG).
    *
    * NOTE: pre-B63 coverage gate (70% of peak cache) is replaced by the store's
    * fixed 20-pair floor. `this.peakCacheSize` remains populated for diagnostics
    * only — no longer gates computation.
    *
-   * @param volumes - LEGACY parameter, ignored. Kept for signature compatibility.
    * @returns GlobalDirectionalBias. NEUTRAL/0 on cold-start or below-floor-no-snapshot.
    */
-  computeGlobalBias(_volumes: Map<string, number>): GlobalDirectionalBias {
+  computeGlobalBias(): GlobalDirectionalBias {
     // B63 Item 16: publish atomic snapshot (reads store, handles all 5 behavior-spec rows).
     const snapshot = directionalBiasStore.publishSnapshot();
 
@@ -1651,54 +1644,11 @@ export class MarketContextEngine {
     return count;
   }
 
-  /**
-   * B62 A.3 fix #1: Extract 24h volumes from all non-expired cached contexts.
-   * Used by market-indicators.ts to supply real volume weights to computeGlobalBias().
-   */
-  getCachedVolumes(): Map<string, number> {
-    const now = Date.now();
-    const volumes = new Map<string, number>();
-    for (const [symbol, entry] of this.cache.entries()) {
-      if (entry.expiresAt > now) {
-        volumes.set(symbol, entry.context.indicators.volume || 1);
-      }
-    }
-    return volumes;
-  }
-
   // ─── Lookups ───────────────────────────────────────────────────────────────
-
-  /**
-   * Get cached context for a symbol. Returns undefined if no cached context or expired.
-   */
-  getCurrentContext(symbol?: string): MarketContext | undefined {
-    if (!symbol) {
-      // Return most recent context across all symbols
-      let latest: MarketContext | undefined;
-      const now = Date.now();
-      for (const entry of this.cache.values()) {
-        if (entry.expiresAt > now) {
-          if (!latest || entry.context.timestamp > latest.timestamp) {
-            latest = entry.context;
-          }
-        }
-      }
-      return latest;
-    }
-
-    const cached = this.cache.get(symbol);
-    if (cached && cached.expiresAt > Date.now()) {
-      return cached.context;
-    }
-    return undefined;
-  }
-
-  /**
-   * Get cached regime for a symbol.
-   */
-  getRegime(symbol?: string): RegimeContext | undefined {
-    return this.getCurrentContext(symbol)?.regime;
-  }
+  // B-SYMBOL-CLASS-IDENTITY P7: the bare-symbol accessors getCurrentContext(symbol?)
+  // and getRegime(symbol?) are DELETED — no caller, and their bare-ticker lookup could
+  // never match a class-keyed entry. The per-instrument read is getCachedContext(symbol,
+  // assetClass). (DELETED_COMPONENTS_LOG.)
 
   /**
    * Get allowed strategy keys for a canonical regime.
@@ -1726,16 +1676,8 @@ export class MarketContextEngine {
     return results;
   }
 
-  /**
-   * Clear cache for a specific symbol or all symbols.
-   */
-  clearCache(symbol?: string): void {
-    if (symbol) {
-      this.cache.delete(symbol);
-    } else {
-      this.cache.clear();
-    }
-  }
+  // B-SYMBOL-CLASS-IDENTITY P7: clearCache(symbol?) is DELETED — no caller, and its
+  // bare-ticker delete could never remove a class-keyed entry (DELETED_COMPONENTS_LOG).
 
   // ─── Indicator Computation (same formulas as signal-orchestrator) ──────────
 
@@ -1828,8 +1770,9 @@ export class MarketContextEngine {
    * batch (no silent cross-class vote remains; a deliberate cross-class
    * aggregate, if ever wanted, must be designed, not inherited).
    *
-   * Cache keys are `${symbol}:${assetClass}` (B79.0n.MCE) — the class filter
-   * is a key-suffix match. Returns NULL when fewer than MIN_CLASS_VOTE_PAIRS
+   * Cache keys are the shared instrument key (B-SYMBOL-CLASS-IDENTITY P7) —
+   * the class filter compares the class parsed back from the key by the key
+   * module's inverse, never a string suffix. Returns NULL when fewer than MIN_CLASS_VOTE_PAIRS
    * unexpired entries of the class exist (cold start, or the xStock cohort
    * idle at the weekend boundary / US market holidays — xStocks trade 24/5).
    * Consumers handle null EXPLICITLY (CLASS_IDLE semantics, B_4_7_PRE_AUDIT §5).
@@ -1846,15 +1789,18 @@ export class MarketContextEngine {
    */
   private collectClassRegimeEntries(assetClass: AssetClass): Array<{ symbol: string; regime: string; regimeScore: number }> {
     const now = Date.now();
-    const suffix = `:${assetClass}`;
     const entries: Array<{ symbol: string; regime: string; regimeScore: number }> = [];
     for (const [key, entry] of this.cache.entries()) {
-      if (!key.endsWith(suffix)) continue;     // B-4.7: class filter
+      // B-SYMBOL-CLASS-IDENTITY P7: the key module's inverse replaces the hand-written
+      // suffix match and slice (DELETED_COMPONENTS_LOG). Every key is written by
+      // assetSymbolKey, so a parse refusal here is a defect and throws.
+      const parsed = parseAssetSymbolKey(key);
+      if (parsed.assetClass !== assetClass) continue; // B-4.7: class filter
       if (now >= entry.expiresAt) continue;    // Skip expired
       const regime = entry.context.regime?.regime;
       if (!regime) continue;
       entries.push({
-        symbol: key.slice(0, -suffix.length),
+        symbol: parsed.symbol,
         regime,
         regimeScore: entry.context.raw?.regimeScore ?? 50,
       });
@@ -1923,7 +1869,7 @@ export class MarketContextEngine {
     if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
       throw new Error('_seedCacheForTests is test-only');
     }
-    this.cache.set(`${symbol}:${assetClass}`, {
+    this.cache.set(assetSymbolKey(assetClass, symbol), {
       context: { regime: { regime }, raw: { regimeScore } } as unknown as MarketContext,
       expiresAt: Date.now() + ttlMs,
     });

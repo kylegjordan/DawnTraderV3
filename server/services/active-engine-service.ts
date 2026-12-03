@@ -24,6 +24,8 @@ import { computeRealizedPnl, referenceFillPrice, closeFillCosts } from '../core/
 import { rtbMetricsService } from './rtb-metrics-service.js';
 import { krakenWebSocketAdapter } from '../exchanges/kraken/kraken-websocket-adapter.js';
 import { c5FinancialDiagnostics } from './c5-financial-diagnostics.js';
+import { instrumentAlertKey } from './instrument-alert-keys.js';
+import { assetSymbolKey } from '../markets/asset-symbol-key.js';
 
 console.log('[41E-S][LIVE-CODE] active-engine-service.ts loaded');
 console.log('[8.8.3-I3][LOADED] Trade status consistency module integrated');
@@ -401,7 +403,10 @@ async function closeStaleRecordAtReference(mode: 'paper' | 'live', trade: any): 
         // observed price at all the row is LEFT OPEN and an alert names it — never booked at its own entry.
         let quote: Awaited<ReturnType<typeof livePricingAdapter.getPriceWithFallback>> = null;
         try {
-          quote = await livePricingAdapter.getPriceWithFallback(trade.symbol, 5000);
+          // B-SYMBOL-CLASS-IDENTITY P6a: the record's stamp keys the price; no valid stamp = no observed price
+          // (the row is then LEFT OPEN with its alert, below — never booked against another instrument's quote).
+          const _qCls = asValidAssetClass(trade.assetClass);
+          quote = _qCls ? await livePricingAdapter.getPriceWithFallback(trade.symbol, _qCls, 5000) : null;
         } catch (priceErr) {
           console.error(`[B-FEED-MISMATCH-FIX][RECONCILE] price lookup threw for ${trade.symbol}:`, priceErr);
         }
@@ -417,7 +422,7 @@ async function closeStaleRecordAtReference(mode: 'paper' | 'live', trade: any): 
               body: `During an engine stop, the ${mode} trade ${trade.id} in ${trade.symbol} had no open position and no `
                 + `observed price of any age, so it was LEFT OPEN rather than booked at its entry price `
                 + `(B-FEED-MISMATCH-FIX P4). Close it once a price exists. DISPOSITION: RESOLVE, do not ACK.`,
-              dedupe_key: `reconcile-left-open-${mode}-${trade.symbol}`,
+              dedupe_key: instrumentAlertKey('reconcile-left-open', mode, trade.assetClass, trade.symbol),
             });
           } catch (alertErr) {
             console.error(`[B-FEED-MISMATCH-FIX][RECONCILE_LEFT_OPEN] addAlert failed:`, alertErr);
@@ -446,7 +451,17 @@ async function closeStaleRecordAtReference(mode: 'paper' | 'live', trade: any): 
         const entrySlippage = _num((trade as any).slippage);
         const entryPrice = _num((trade as any).actualEntryPrice ?? trade.entryPrice);
         const quantity = _num(trade.quantity);
+        // B-SYMBOL-CLASS-IDENTITY G2b r2 (Langston 1577639759977644245, folded into row 19): the taker fee is read HERE,
+        // as one more rung of the ladder below, so a class with no fee model leaves the row OPEN with the alert rather
+        // than throwing out of the cleanup. It used to be read inline at the booking call, past every rung.
+        let _takerFeePercent = NaN;
+        let _feeWhy = 'a non-finite taker fee';
+        if (_cls) {
+          try { _takerFeePercent = getFrictionForAssetClass(_cls).feeRateTaker * 100; }
+          catch (feeErr) { _feeWhy = feeErr instanceof Error ? feeErr.message : String(feeErr); }
+        }
         const _cantPrice = !_cls ? `no valid asset class (${String((trade as any).assetClass)})`
+          : !Number.isFinite(_takerFeePercent) ? `no fee model for its class (${_feeWhy})`
           : !_cfg ? 'no fill-depth config for its class (the penalty)'
           : !Number.isFinite(entryFee) ? 'no entry fee on its record (fees)'
           : !Number.isFinite(entrySlippage) ? 'no entry slippage on its record (slippage)'
@@ -463,7 +478,7 @@ async function closeStaleRecordAtReference(mode: 'paper' | 'live', trade: any): 
               title: `Stop-time cleanup left trade ${trade.symbol} unclosed — its costs cannot be priced`,
               body: `During an engine stop, the ${mode} trade ${trade.id} in ${trade.symbol} had no open position, but ${_cantPrice}, `
                 + `so it was LEFT OPEN rather than booked without its fees (B-CLOSE-WRITER-COSTS P-11). DISPOSITION: RESOLVE, do not ACK.`,
-              dedupe_key: `reconcile-left-open-${mode}-${trade.symbol}`,
+              dedupe_key: instrumentAlertKey('reconcile-left-open', mode, trade.assetClass, trade.symbol),
             });
           } catch (alertErr) {
             console.error(`[B-CLOSE-WRITER-COSTS][RECONCILE_LEFT_OPEN] addAlert failed:`, alertErr);
@@ -472,7 +487,7 @@ async function closeStaleRecordAtReference(mode: 'paper' | 'live', trade: any): 
         }
         const fillPrice = referenceFillPrice(exitPrice, _cfg!.beyondDepthPenaltyBps);
         const { exitFee, exitSlippage } = closeFillCosts({
-          fillPrice, quantity, requestedPrice: exitPrice, feePercent: getFrictionForAssetClass(_cls!).feeRateTaker * 100,
+          fillPrice, quantity, requestedPrice: exitPrice, feePercent: _takerFeePercent,
         });
         const { grossPnl, totalCost, netPnl, netPnlPercent } = computeRealizedPnl({
           actualEntryPrice: entryPrice, actualExitPrice: fillPrice, quantity, entryFee, exitFee,
@@ -524,16 +539,25 @@ async function closeStaleRecordAtReference(mode: 'paper' | 'live', trade: any): 
         return 'closed';
 }
 
+// B-SYMBOL-CLASS-IDENTITY: the instrument key for a stop-time match, or null when the class stamp is not valid
+// (or the symbol cannot be keyed). Null is never a match — each caller states its own fail-safe direction.
+function instrumentKeyOrNull(assetClass: unknown, symbol: string): string | null {
+  const cls = asValidAssetClass(assetClass);
+  if (!cls) return null;
+  try { return assetSymbolKey(cls, symbol); } catch { return null; }
+}
+
 // Exported for its unit test (B-CLOSE-WRITER-COSTS P-11); called only from the stop flow below.
 export async function reconcileIncompleteTrades(
   mode: 'paper' | 'live',
   sessionId: string,
   // ⛔ B-FEED-MISMATCH-FIX P4 / FINDING-4 — the positions the flatten DELIBERATELY left open (no observed price
   // at all), CARRIED EXPLICITLY rather than inherited from whatever happens to survive the orphan delete.
-  // Keyed by SYMBOL because that is the only join that exists: `active_open_positions` has no trade-id column
-  // (census 2026-09-19), and a trade row reaches its position only through the symbol, which is unique among
-  // open positions. Stated so a later reader does not mistake the symbol key for a coincidence.
-  deliberatelyOpenSymbols: ReadonlySet<string> = new Set(),
+  // ⛔ B-SYMBOL-CLASS-IDENTITY (G5a record item (b)): matched by INSTRUMENT — asset class + symbol — not by the
+  // bare symbol. `active_open_positions` has no trade-id column (census 2026-09-19), so a trade reaches its
+  // position only through the instrument; a bare ticker is shared by a coin and its same-ticker xStock, and
+  // matching on it let a crypto record read as "has an open position" while only the xStock one was open.
+  deliberatelyOpenPositions: ReadonlyArray<{ symbol: string; assetClass: unknown }> = [],
 ): Promise<{
   reconciled: number;
   stillOpen: number;
@@ -565,12 +589,25 @@ export async function reconcileIncompleteTrades(
     
     // Get remaining open positions (should be 0 after force-close, but check to be safe)
     const openPositions = await storage.getActiveOpenPositions(mode);
-    const openPositionSymbols = new Set(openPositions.map(p => p.symbol));
+    // B-SYMBOL-CLASS-IDENTITY (G5a record item (b)): every open position — live in the table or deliberately left
+    // open by the flatten — is keyed by instrument. A position whose class stamp is not valid cannot be keyed;
+    // it FAILS SAFE by protecting every record on its bare ticker (left open, never closed), with a log.
+    const openInstrumentKeys = new Set<string>();
+    const unkeyedOpenSymbols = new Set<string>();
+    for (const p of [...openPositions, ...deliberatelyOpenPositions]) {
+      const key = instrumentKeyOrNull(p.assetClass, p.symbol);
+      if (key) { openInstrumentKeys.add(key); continue; }
+      unkeyedOpenSymbols.add(p.symbol);
+      console.error(`[B-SYMBOL-CLASS-IDENTITY][STOP_FLOW] open position ${p.symbol} has no valid asset class (${String(p.assetClass)}) — every record on that ticker is left open`);
+    }
     
     for (const trade of incompleteTrades) {
       try {
-        // Check if a matching open position still exists
-        const hasOpenPosition = openPositionSymbols.has(trade.symbol) || deliberatelyOpenSymbols.has(trade.symbol);
+        // Check if a matching open position still exists — the SAME instrument, not the same ticker.
+        // A record with no valid class matches nothing here and goes to the closer, which cannot price an
+        // unclassed record and so leaves it open with its alert (`closeStaleRecordAtReference`, P6a).
+        const tradeKey = instrumentKeyOrNull(trade.assetClass, trade.symbol);
+        const hasOpenPosition = (tradeKey !== null && openInstrumentKeys.has(tradeKey)) || unkeyedOpenSymbols.has(trade.symbol);
         
         if (hasOpenPosition) {
           // Trade has a matching open position - it's legitimately open
@@ -851,7 +888,10 @@ export async function startActiveEngine(
             try {
               // B-CLOSE-WRITER-COSTS P-7 (A-9): the PAPER engine's tick health, by intent — 'paper' stays.
               const positions = await storage.getActiveOpenPositions('paper');
-              return positions.map(p => p.symbol);
+              // B-SYMBOL-CLASS-IDENTITY G5b (b) fold-in: only positions of the class this feed carries, by each row's
+              // STORED class — an xStock on a coin's ticker would otherwise be logged with the coin's tick health.
+              return krakenWebSocketAdapter.splitByCarriedClass('tick_health',
+                positions.map(p => ({ symbol: p.symbol, assetClass: p.assetClass }))).carried;
             } catch {
               return [];
             }
@@ -1081,7 +1121,7 @@ export async function stopActiveEngine(
             // This prevents any new trades from being processed while we close positions
             // B-FEED-MISMATCH-FIX P2: positions the flatten deliberately LEFT OPEN (no observed price at all).
             // Carried explicitly into the orphan cleanup and the reconciler below — neither may delete or book them.
-            const _deliberatelyOpen = new Map<string, string>(); // positionId -> symbol
+            const _deliberatelyOpen = new Map<string, { symbol: string; assetClass: unknown }>(); // positionId -> instrument
             console.log('[8.8.3-I2][STOP_FLOW][3_STOPPING_EXECUTION_ENGINE]');
             await currentManager.stop();
             console.log('[8.8.3-I2][STOP_FLOW][4_EXECUTION_ENGINE_STOPPED]');
@@ -1092,13 +1132,13 @@ export async function stopActiveEngine(
             try {
               const closeResult = await currentManager.forceCloseAllOpenPositionsOnStop(closeType);
               for (const d of closeResult.details) {
-                if (d.status === 'left_open') _deliberatelyOpen.set(d.positionId, d.symbol);
+                if (d.status === 'left_open') _deliberatelyOpen.set(d.positionId, { symbol: d.symbol, assetClass: d.assetClass });
               }
               flattenReport.ran = true;
               flattenReport.closedCount = closeResult.closedCount;
               flattenReport.failedCount = closeResult.failedCount;
               flattenReport.skippedCount = closeResult.skippedCount;
-              flattenReport.leftOpen = [..._deliberatelyOpen.values()];
+              flattenReport.leftOpen = [..._deliberatelyOpen.values()].map(v => v.symbol);
               console.log('[8.8.3-I2][STOP_FLOW][6_FORCE_CLOSE_RESULT]', {
                 closedCount: closeResult.closedCount,
                 failedCount: closeResult.failedCount,
@@ -1174,7 +1214,7 @@ export async function stopActiveEngine(
                               + `deleted without its record (KD-17). If NONE exists, restore it from the position on staging: \`npx tsx `
                               + `server/scripts/restore-trade-record.ts ${orphan.id} --by <actor>\` (or POST /active-engine/positions/${orphan.id}/restore-record); if SEVERAL, find how the duplicate was `
                               + `written and fix it by hand. The engine then closes it. B-CLOSE-WRITER-COSTS P-17/P-12. DISPOSITION: RESOLVE, do not ACK.`,
-                            dedupe_key: `close-record-unresolved-paper-${orphan.symbol}`,
+                            dedupe_key: instrumentAlertKey('close-record-unresolved', 'paper', orphan.assetClass, orphan.symbol),
                           });
                         } catch (alertErr) {
                           console.error('[B-CLOSE-WRITER-COSTS][STOP_FLOW] addAlert failed:', alertErr);
@@ -1188,9 +1228,9 @@ export async function stopActiveEngine(
                   try {
                     await storage.deleteActiveOpenPosition('paper', orphan.id);
                     // #1222 OBJ-5 (Langston Step-4 item 3): the position is gone, so it no longer wants its feed. Release only —
-                    // no unsubscribe here (as before; the stop flow does not touch subscriptions). Harmless for an xStock symbol,
-                    // which never holds a Kraken intent.
-                    krakenWebSocketAdapter.releaseIntentReason(orphan.symbol, 'open');
+                    // no unsubscribe here (as before; the stop flow does not touch subscriptions). B-SYMBOL-CLASS-IDENTITY P13:
+                    // the orphan's class goes with it, so an xStock orphan on a coin's ticker cannot withdraw the coin's reason.
+                    krakenWebSocketAdapter.releaseIntentReason(orphan.assetClass, orphan.symbol, 'open');
                     flattenReport.orphansDeleted.push(orphan.symbol);
                     console.log(`[8.8.3-I2][STOP_FLOW][CLEANUP_SUCCESS] Removed orphan: ${orphan.id}`);
                   } catch (cleanupErr) {
@@ -1213,7 +1253,7 @@ export async function stopActiveEngine(
             // Phase 8.8.3-I3: Reconcile incomplete trades (close stale trades without open positions)
             console.log('[8.8.3-I3][STOP_FLOW][RECONCILE_START] Checking for stale trades...');
             try {
-              const reconcileResult = await reconcileIncompleteTrades('paper', existingSession.sessionId, new Set(_deliberatelyOpen.values()));
+              const reconcileResult = await reconcileIncompleteTrades('paper', existingSession.sessionId, [..._deliberatelyOpen.values()]);
               flattenReport.reconcile = reconcileResult;
               console.log('[8.8.3-I3][STOP_FLOW][RECONCILE_RESULT]', reconcileResult);
             } catch (reconcileErr) {

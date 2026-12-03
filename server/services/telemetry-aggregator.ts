@@ -29,7 +29,7 @@ import type { AssetClass } from '../../shared/asset-classes.js';
 // P19-B7.2a (#330): fee composed at read time from the B-4.5 merge site (the
 // cost-cache no longer stores fees); class from the pair entry's AT-WRITE
 // stamp (B-4.7 #163 pattern) — pairTelemetry spans BOTH classes.
-import { getFrictionForAssetClass } from '../core/math/cost-model.js';
+import { getFrictionForAssetClass, getCachedCostMetrics } from '../core/math/cost-model.js';
 import { SCHEMA_VERSION, SCHEMA_DIRECTIVE, METRIC_ENGINE_VERSION } from '../config/schema-version.js';
 import { 
   loadRecentTelemetry, 
@@ -1347,17 +1347,6 @@ export class TelemetryAggregatorService {
         pattern = canonicalPattern ?? p.entry.pattern ?? '—';
       }
       
-      // Directive 11.4H.4A Task 3: Friction synchronization with symbol normalization
-      // Try original symbol first, then canonical format, then fallback to defaults
-      let costMetrics = getCostMetrics(p.symbol);
-      if (!costMetrics) {
-        const canonicalSymbol = toCanonical(p.symbol);
-        if (canonicalSymbol !== p.symbol) {
-          costMetrics = getCostMetrics(canonicalSymbol);
-        }
-      }
-      // Use getOrSetCostMetrics as final fallback (ensures non-null with defaults)
-      const finalCostMetrics = costMetrics ?? getOrSetCostMetrics(p.symbol);
       // P19-B7.2a: fee from the merge site, class from the entry's AT-WRITE
       // stamp (the B-4.7 #163 pattern used at inferStrategy — telemetry spans
       // both classes; crypto fallback covers pre-B-4.7 rehydrated records only).
@@ -1365,6 +1354,24 @@ export class TelemetryAggregatorService {
       // Step-2 CHANGE-1), so the compose stays correct when B79/B81 lights up
       // more classes.
       const _pairClass = p.entry.assetClass === 'xstock_spot' ? 'xstock_spot' as const : 'crypto_spot' as const;
+      // B-SYMBOL-CLASS-IDENTITY P10: the measurement comes from the pair's own
+      // class. An xStock reads the friction-sample store (measured spread, or
+      // the module default) — it no longer reads, or seeds, the crypto cost
+      // cache under its bare ticker. A crypto pair keeps Directive 11.4H.4A:
+      // original symbol, then canonical, then the seeded defaults.
+      let finalCostMetrics: { spread: number; slippage: number };
+      if (_pairClass === 'xstock_spot') {
+        finalCostMetrics = getCachedCostMetrics(p.symbol, 'xstock_spot');
+      } else {
+        let costMetrics = getCostMetrics('crypto_spot', p.symbol);
+        if (!costMetrics) {
+          const canonicalSymbol = toCanonical(p.symbol);
+          if (canonicalSymbol !== p.symbol) {
+            costMetrics = getCostMetrics('crypto_spot', canonicalSymbol);
+          }
+        }
+        finalCostMetrics = costMetrics ?? getOrSetCostMetrics('crypto_spot', p.symbol);
+      }
       const frictionScore = computeMarketFriction(finalCostMetrics.spread, finalCostMetrics.slippage, getFrictionForAssetClass(_pairClass).feeRateTaker);
       
       return {

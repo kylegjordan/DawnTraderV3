@@ -25,20 +25,24 @@ describe('B-WS-SUBSCRIBE-CLASS-FILTER OBJ-2: the I8C provider filters to crypto 
     expect(SRC).not.toContain('return positions.map(p => p.symbol)');
   });
 
-  it('uses the authoritative stored class (stamp→resolve→default idiom), not a bare re-resolve', () => {
-    // Must trust the stored asset_class first; only fall through to symbol resolution, because
-    // plain-form xStock (C/USD) is indistinguishable from crypto by symbol alone.
-    expect(SRC).toContain('asValidAssetClass(p.assetClass) ?? safeResolveAssetClass(p.symbol,');
+  it('uses the authoritative stored class ONLY — never a symbol re-resolve (B-SYMBOL-CLASS-IDENTITY)', () => {
+    // Plain-form xStock (C/USD) is indistinguishable from crypto by symbol alone, so since
+    // B-SYMBOL-CLASS-IDENTITY (row 19, #1024) the symbol fall-through is removed outright.
+    expect(SRC).toContain('const cls = asValidAssetClass(p.assetClass);');
+    expect(SRC).not.toContain('asValidAssetClass(p.assetClass) ?? safeResolveAssetClass(p.symbol,');
   });
 
   it("keeps only rows resolving to crypto_spot for the crypto WS feed", () => {
     expect(SRC).toMatch(/if \(cls === 'crypto_spot'\) cryptoSymbols\.push\(p\.symbol\)/);
   });
 
-  it('SURFACES the class-less branch with a deduped WARN — never a silent crypto default', () => {
-    // Langston OBJ-2 ruling: a class-less crypto row must be surfaced, not silently dropped (which
-    // a bare `=== crypto_spot` would do) nor silently guessed.
-    expect(SRC).toContain('[B-WS-SUBSCRIBE-CLASS-FILTER][CLASSLESS]');
+  it('SURFACES the stamp-less branch with a deduped error and does NOT subscribe it — never a silent crypto default', () => {
+    // Langston OBJ-2 ruling: a class-less row must be surfaced, not silently dropped nor silently
+    // guessed. B-SYMBOL-CLASS-IDENTITY: it is no longer defaulted to crypto for the feed either; it is
+    // left unsubscribed, loudly, and the exit monitor's price-skip rail escalates the position.
+    expect(SRC).toContain('[B-WS-SUBSCRIBE-CLASS-FILTER][STAMP_MISSING]');
     expect(SRC).toContain('wsSubClasslessWarned');
+    expect(SRC).not.toContain('[B-WS-SUBSCRIBE-CLASS-FILTER][CLASSLESS]');
+    expect(SRC).not.toMatch(/if \(!cls\) \{\s*cls = 'crypto_spot';/);
   });
 });

@@ -22,6 +22,7 @@
 
 import { KRAKEN_SYMBOL_MAP, KrakenPairMapping } from "./kraken-symbol-map";
 import { krakenAssetPairsService } from "./kraken-asset-pairs-service.js";
+import type { FeedCarriedSymbol } from "../exchanges/kraken/kraken-websocket-adapter.js";
 
 const mapByInternal = new Map<string, KrakenPairMapping>();
 const mapByRestPair = new Map<string, KrakenPairMapping>();
@@ -233,7 +234,9 @@ export function isMappable(symbol: string): boolean {
  * I7-COMPACT-MAP: List unmappable symbols from a given list
  * Checks static map and auto-map using resolveAny (supports compact symbols)
  */
-export function listUnmappableSymbols(symbols: string[]): Array<{ symbol: string; reason: string }> {
+// B-SYMBOL-CLASS-IDENTITY G5b (b): takes only symbols the WS feed accepted for its own class, so a caller listing open
+// positions by ticker alone (an xStock on a coin's ticker reads as mappable) fails tsc. Type-only import: no runtime edge.
+export function listUnmappableSymbols(symbols: ReadonlyArray<FeedCarriedSymbol>): Array<{ symbol: string; reason: string }> {
   const unmappable: Array<{ symbol: string; reason: string }> = [];
   
   for (const symbol of symbols) {

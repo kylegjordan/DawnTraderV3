@@ -7,10 +7,14 @@ import {
   computeRollingWindowReadiness,
   gradePerClassFeedLiveness,
   type SymbolFreshness,
+  type ClassedSymbolFreshness,
   type PerClassLivenessOpts,
 } from '../../services/market-data/feed-health-aggregate';
 
-const s = (symbol: string, ageMs: number | null): SymbolFreshness => ({ symbol, ageMs });
+// B-SYMBOL-CLASS-IDENTITY P10: every entry carries its source-asserted class. Fixtures name xStocks with an "x/USD"
+// suffix, so this helper stamps the class the way a source would; explicit-class literals are used where it matters.
+const s = (symbol: string, ageMs: number | null): ClassedSymbolFreshness =>
+  ({ symbol, ageMs, assetClass: /x\/USD$/.test(symbol) ? 'xstock_spot' : 'crypto_spot' });
 
 describe('P19-B6.7 feed-health-aggregate — freshestSymbolAgeMs (ALARM aggregate)', () => {
   it('returns the minimum ageMs across symbols that have ticked', () => {
@@ -180,14 +184,11 @@ describe('P19-B6.7 / B6.9 feed-health-aggregate — assessWsReadiness (parity-ga
 });
 
 describe('P19-B6.7 feed-health-aggregate — gradePerClassFeedLiveness (ALARM, OBJ-3 matrix)', () => {
-  // crypto symbols start XBT/ETH..., xStock symbols end in "x/USD" in this stub classifier.
-  const classify = (sym: string): string => (/x\/USD$/.test(sym) ? 'xstock_spot' : 'crypto_spot');
   const thresholds = {
     crypto_spot: { warningMs: 5000, criticalMs: 10000 },
     xstock_spot: { warningMs: 60000, criticalMs: 120000 },
   };
   const base = (over: Partial<PerClassLivenessOpts> = {}): PerClassLivenessOpts => ({
-    classify,
     thresholds,
     xstockClassKey: 'xstock_spot',
     isXstockSymbolOpen: () => true,
@@ -300,6 +301,23 @@ describe('P19-B6.7 feed-health-aggregate — gradePerClassFeedLiveness (ALARM, O
   it('F-2: warm with no entries reads no_symbols, not market_closed', () => {
     const r = gradePerClassFeedLiveness([s('XBT/USD', 700)], base({ xstockSourceWarm: true }));
     expect(r.classes.find((c) => c.assetClass === 'xstock_spot')!.suppressReason).toBe('no_symbols');
+  });
+  // B-SYMBOL-CLASS-IDENTITY P10 negative control: the class comes from the entry, never from the ticker. A crypto-stamped
+  // name that LOOKS like an xStock ticker stays crypto, and an xStock-stamped plain name stays xStock.
+  it('P10: a crypto-stamped "AAPLx/USD" is graded as crypto, and an xStock-stamped "AAPL/USD" as xStock', () => {
+    const r = gradePerClassFeedLiveness(
+      [
+        { symbol: 'AAPLx/USD', ageMs: 700, assetClass: 'crypto_spot' },
+        { symbol: 'AAPL/USD', ageMs: 1500, assetClass: 'xstock_spot' },
+      ],
+      base(),
+    );
+    const c = r.classes.find((x) => x.assetClass === 'crypto_spot')!;
+    const x = r.classes.find((k) => k.assetClass === 'xstock_spot')!;
+    expect(c.symbolCount).toBe(1);
+    expect(c.freshestAgeMs).toBe(700);
+    expect(x.symbolCount).toBe(1);
+    expect(x.freshestAgeMs).toBe(1500);
   });
   it('control: without xstockSourceWarm the grader behaves as before (no xStock class when none was fed)', () => {
     const r = gradePerClassFeedLiveness([s('XBT/USD', 700)], base());

@@ -30,12 +30,12 @@ import { computeMarketFriction, describeFriction, type FrictionStatus } from '..
 import { getMarketContextEngine } from './market-context-engine.js';
 import type { GlobalDirectionalBias } from '../types/directional-bias.types.js';
 // B-4.7 (#162): per-asset-class indicator bundles.
-import { resolveAssetClass, safeResolveAssetClass, type AssetClass } from '../../shared/asset-classes.js';
+import { type AssetClass } from '../../shared/asset-classes.js';
 import { xstockDirectionalBiasStore } from '../core/metrics/directional-bias-store.js';
 // B63 Item 16: static import of the persistent-store singleton so we can read snapshot
 // staleness flags without awaiting a dynamic import inside a sync function.
 import { directionalBiasStore } from '../core/metrics/directional-bias-store.js';
-import { getCostMetrics as getCacheMetrics, getCacheSize, getAllCachedSymbols } from '../core/cache/cost-cache.js';
+import { getCostMetrics as getCacheMetrics, getCacheSize, getAllCachedEntries } from '../core/cache/cost-cache.js';
 // B-5 AMR (Obj-13/F7): xstock friction reads the scanner-fed measured-sample
 // store - the cost cache is structurally crypto-lane only (cost-cache.ts:32).
 import { getXstockFrictionSample } from '../asset_classes/xstock_spot/friction-sample-store.js';
@@ -183,6 +183,8 @@ interface ClassIndicatorState {
   cachedGlobalDBSScore: number | null;
   lastFrictionSampleSize: number;
   lastUpdate: Date;
+  /** B-SYMBOL-CLASS-IDENTITY G3b F1: count of MCE class-vote calls that threw (reader: the [MCE_VOTE_FAILED] warn). */
+  mceVoteFailures: number;
 }
 const classState = new Map<AssetClass, ClassIndicatorState>();
 function stateFor(assetClass: AssetClass): ClassIndicatorState {
@@ -195,10 +197,44 @@ function stateFor(assetClass: AssetClass): ClassIndicatorState {
       cachedGlobalDBSScore: null,
       lastFrictionSampleSize: 0,
       lastUpdate: new Date(),
+      mceVoteFailures: 0,
     };
     classState.set(assetClass, s);
   }
   return s;
+}
+
+/**
+ * B-SYMBOL-CLASS-IDENTITY G3b F1: count an MCE class-vote failure. Warns the first time each
+ * distinct (class, reason) is seen, and again at every power of ten of the class total, so a
+ * persistently broken collector stays visible instead of going quiet after its first line.
+ * The set of reasons already seen is capped at 50 across all classes combined (one shared
+ * set, keyed class:reason): an error whose text varies on every throw (a
+ * price, a timestamp) would otherwise warn on every call and grow the set without bound. Past
+ * the cap only the power-of-ten lines are emitted; the count itself is never capped.
+ */
+const MCE_VOTE_FAILURE_REASON_CAP = 50;
+const mceVoteFailureReasons = new Set<string>();
+function recordMceVoteFailure(assetClass: AssetClass, s: ClassIndicatorState, error: unknown): void {
+  s.mceVoteFailures++;
+  const reason = error instanceof Error ? error.message : String(error);
+  const reasonKey = `${assetClass}:${reason}`;
+  const firstOfReason =
+    !mceVoteFailureReasons.has(reasonKey) && mceVoteFailureReasons.size < MCE_VOTE_FAILURE_REASON_CAP;
+  if (firstOfReason) mceVoteFailureReasons.add(reasonKey);
+  const n = s.mceVoteFailures;
+  const powerOfTen = Number.isInteger(Math.log10(n));
+  if (firstOfReason || powerOfTen) {
+    console.warn(
+      `[MarketIndicators][MCE_VOTE_FAILED] class=${assetClass} MCE dominant-regime vote threw; ` +
+        `telemetry vote substituted (total failures for class ${n}): ${reason}`,
+    );
+  }
+}
+
+/** B-SYMBOL-CLASS-IDENTITY G3b F1: the per-class MCE vote-failure count (reader for tests; no status surface reads it yet). */
+export function getMceVoteFailureCount(assetClass: AssetClass): number {
+  return stateFor(assetClass).mceVoteFailures;
 }
 
 // B-5 AMR (Obj-13): TOP_100_FALLBACK_PAIRS removed - it existed to back-stop a
@@ -262,13 +298,13 @@ export function computeGlobalFrictionWithDetails(assetClass: AssetClass, auditOu
     if (assetClass === 'xstock_spot') {
       return computeXstockFrictionFromStore(auditOut);
     }
-    // Step-7 iteration (staging finding): the UNIVERSE contains pairs the
-    // B69 resolver has no pattern for (e.g. single-letter wsnames like
-    // A/EUR) — the THROWING variant killed the whole read on the first one.
-    // safeResolveAssetClass logs-and-nulls per Langston cc-inbox #890 B.2;
-    // unresolvable pairs are simply not class members.
-    const symbolsToSample = getAllCachedSymbols()
-      .filter(symbol => safeResolveAssetClass(symbol, 'kraken') === assetClass)
+    // B-SYMBOL-CLASS-IDENTITY P10: membership is the class each entry was
+    // WRITTEN with (the cache stamps it), not a class re-derived from the
+    // ticker — so a pair the resolver cannot classify still counts when its
+    // writer said crypto_spot, and a same-ticker instrument of another class
+    // can never be sampled here.
+    const symbolsToSample = getAllCachedEntries()
+      .filter(e => e.assetClass === assetClass)
       .slice(0, 500);
 
     // P19-B7.2a (#330): the fee is composed from the B-4.5 merge site at read
@@ -284,8 +320,9 @@ export function computeGlobalFrictionWithDetails(assetClass: AssetClass, auditOu
     // Directive 11.4H.3 Task 1: Collect raw data for audit logging
     const auditData: { symbol: string; spread: number; mid: number; friction: number }[] = [];
 
-    for (const symbol of symbolsToSample) {
-      const metrics = getCacheMetrics(symbol);
+    for (const entry of symbolsToSample) {
+      const symbol = entry.symbol;
+      const metrics = getCacheMetrics(entry.assetClass, symbol);
       // Step-7 iteration: the cache has no LOWER clamp and some writers store
       // sentinel/negative spreads (observed avgSpread=-0.11% across 673
       // entries) — a negative spread is not a measurement; skip it rather
@@ -406,15 +443,20 @@ export function getMarketIndicators(assetClass: AssetClass): MarketIndicators {
   // telemetry vote. Both return null below the same-class minimum (CLASS_IDLE
   // semantics, B_4_7_PRE_AUDIT §5 — weekend boundary / US holidays / cold start).
   let dominantRegime: { regime: any; avgRegimeScore?: number; avgScore?: number; pairCount: number; percentage: number } | null = null;
+  // B-SYMBOL-CLASS-IDENTITY G3b F1 (Langston): this catch was bare — a broken MCE collector
+  // was swallowed, the VTS telemetry vote substituted, and voteStatus still read LIVE with
+  // nothing emitted. The fallback stays; the failure is now named, counted and logged.
+  // G3b round 2 FINDING-1: only the MCE call sits inside the try, so a throw from the
+  // telemetry vote is never counted or logged as an MCE failure; it propagates as itself.
+  let mceRegime: ReturnType<ReturnType<typeof getMarketContextEngine>['getDominantRegimeForClass']> = null;
   try {
-    const mce = getMarketContextEngine();
-    const mceRegime = mce.getDominantRegimeForClass(assetClass);
-    if (mceRegime) {
-      dominantRegime = { regime: mceRegime.regime, avgRegimeScore: mceRegime.avgScore, pairCount: mceRegime.pairCount, percentage: mceRegime.percentage };
-    } else {
-      dominantRegime = telemetry.getDominantRegimeForClass(assetClass);
-    }
-  } catch {
+    mceRegime = getMarketContextEngine().getDominantRegimeForClass(assetClass);
+  } catch (error) {
+    recordMceVoteFailure(assetClass, s, error);
+  }
+  if (mceRegime) {
+    dominantRegime = { regime: mceRegime.regime, avgRegimeScore: mceRegime.avgScore, pairCount: mceRegime.pairCount, percentage: mceRegime.percentage };
+  } else {
     dominantRegime = telemetry.getDominantRegimeForClass(assetClass);
   }
 
@@ -484,11 +526,11 @@ export function getMarketIndicators(assetClass: AssetClass): MarketIndicators {
       }
     } else {
     const mce = getMarketContextEngine();
-    // B62 A.3 fix #1: Extract real 24h volumes from MCE cached contexts
-    const volumes = mce.getCachedVolumes();
-    globalDBS = mce.computeGlobalBias(volumes);
+    // B-SYMBOL-CLASS-IDENTITY P7: the ignored volumes argument and its feeder
+    // getCachedVolumes() are deleted; the store weights by the volumes it holds per pair.
+    globalDBS = mce.computeGlobalBias();
     if (globalDBS.pairCount > 0) {
-      console.log(`[B62][MarketIndicators] Global DBS: score=${globalDBS.score.toFixed(3)} category=${globalDBS.category} pairs=${globalDBS.pairCount} (volume-weighted)`);
+      console.log(`[B62][MarketIndicators] Global DBS: score=${globalDBS.score.toFixed(3)} category=${globalDBS.category} pairs=${globalDBS.pairCount}`);
     }
     // B63 Item 16: read the raw snapshot for staleness + age metadata (value itself
     // is already returned from computeGlobalBias above; we just want the flags).

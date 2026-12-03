@@ -62,7 +62,7 @@ afterEach(() => {
 describe('#1222 OBJ-5 T1 — a reconnect restores the ACKed RTB symbol AND the open position', () => {
   it('T1. reconnect with {X queued by the RTB and ACKed, Y open}: both are subscribed on the new socket, each once', async () => {
     const { adapter, sent } = makeAdapter({ connected: false });
-    adapter.addIntentReason(X, 'rtb:paper');
+    adapter.addIntentReason('crypto_spot', X, 'rtb:paper');
     adapter.subscribedSymbols.add(X); // ACKed on the old socket
     adapter.setI8COpenPositionsProvider(async () => [Y]);
     adapter.i8cIsReconnecting = true;
@@ -103,7 +103,7 @@ describe('#1222 OBJ-5 T2 — the safe resubscribe restores a symbol that was sti
     vi.useFakeTimers();
     const { adapter, sent } = makeAdapter();
     stubConnect(adapter);
-    adapter.addIntentReason(X, 'rtb:paper');
+    adapter.addIntentReason('crypto_spot', X, 'rtb:paper');
     adapter.pendingSubscriptions.add(X);
     adapter.subscribedSymbols.add(Z);
 
@@ -133,7 +133,7 @@ describe('#1222 OBJ-5 T2 — the safe resubscribe restores a symbol that was sti
 describe('#1222 OBJ-5 T3 — not connected: one deferred line, then the audit restores', () => {
   it('T3. the audit writes ONE deferred line per outage, then restores on the first tick after the socket opens', async () => {
     const { adapter, sent } = makeAdapter({ connected: false });
-    adapter.addIntentReason(X, 'rtb:paper');
+    adapter.addIntentReason('crypto_spot', X, 'rtb:paper');
 
     expect(await adapter.restoreIntent('audit')).toBe(0);
     expect(await adapter.restoreIntent('audit')).toBe(0);
@@ -160,8 +160,8 @@ describe('#1222 OBJ-5 T3 — not connected: one deferred line, then the audit re
 describe('#1222 OBJ-5 T4 — a symbol the RTB released is not restored; a symbol another reason holds is', () => {
   it('T4. the RTB drops X from its set: X is not restored, Y (still queued) is', async () => {
     const { adapter, sent } = makeAdapter();
-    adapter.replaceIntentReasonSet('rtb:paper', [X, Y]);
-    adapter.replaceIntentReasonSet('rtb:paper', [Y]);
+    adapter.replaceIntentReasonSet('crypto_spot', 'rtb:paper', [X, Y]);
+    adapter.replaceIntentReasonSet('crypto_spot', 'rtb:paper', [Y]);
 
     await adapter.restoreIntent('audit');
 
@@ -171,23 +171,23 @@ describe('#1222 OBJ-5 T4 — a symbol the RTB released is not restored; a symbol
 
   it('T4-twin. before the release X IS restored (the release is what removes it)', async () => {
     const { adapter, sent } = makeAdapter();
-    adapter.replaceIntentReasonSet('rtb:paper', [X, Y]);
+    adapter.replaceIntentReasonSet('crypto_spot', 'rtb:paper', [X, Y]);
     await adapter.restoreIntent('audit');
     expect(tickerSubs(sent).sort()).toEqual([Y, X].sort());
   });
 
   it('T4b. union semantics: an RTB release leaves the open position\'s reason, and the close of that position reports "still wanted"', async () => {
     const { adapter, sent } = makeAdapter();
-    adapter.addIntentReason(X, 'open');
-    adapter.replaceIntentReasonSet('rtb:paper', [X]);
-    adapter.replaceIntentReasonSet('rtb:paper', []);
+    adapter.addIntentReason('crypto_spot', X, 'open');
+    adapter.replaceIntentReasonSet('crypto_spot', 'rtb:paper', [X]);
+    adapter.replaceIntentReasonSet('crypto_spot', 'rtb:paper', []);
     expect(adapter.getIntentReasons(X)).toEqual(['open']);
     await adapter.restoreIntent('audit');
     expect(tickerSubs(sent)).toEqual([X]);
 
-    adapter.replaceIntentReasonSet('rtb:live', [X]);
-    expect(adapter.releaseIntentReason(X, 'open')).toBe(false); // the engine keeps the subscription
-    expect(adapter.releaseIntentReason(X, 'rtb:live' as any)).toBe(true); // nothing wants it now
+    adapter.replaceIntentReasonSet('crypto_spot', 'rtb:live', [X]);
+    expect(adapter.releaseIntentReason('crypto_spot', X, 'open')).toBe(false); // the engine keeps the subscription
+    expect(adapter.releaseIntentReason('crypto_spot', X, 'rtb:live' as any)).toBe(true); // nothing wants it now
   });
 });
 
@@ -195,7 +195,7 @@ describe('#1222 OBJ-5 P5-4 — pacing and the in-flight grace', () => {
   it('a request sent on THIS socket is not re-sent inside the grace; an un-ACKed one is retried after it', async () => {
     vi.useFakeTimers();
     const { adapter, sent } = makeAdapter();
-    adapter.addIntentReason(X, 'rtb:paper');
+    adapter.addIntentReason('crypto_spot', X, 'rtb:paper');
 
     await adapter.restoreIntent('audit');
     await adapter.restoreIntent('audit');
@@ -209,7 +209,7 @@ describe('#1222 OBJ-5 P5-4 — pacing and the in-flight grace', () => {
   it('a request stamped on a socket that has since been replaced does not count as in flight', async () => {
     vi.useFakeTimers();
     const { adapter, sent } = makeAdapter();
-    adapter.addIntentReason(X, 'rtb:paper');
+    adapter.addIntentReason('crypto_spot', X, 'rtb:paper');
     await adapter.restoreIntent('audit');
 
     vi.advanceTimersByTime(5);
@@ -223,7 +223,7 @@ describe('#1222 OBJ-5 P5-4 — pacing and the in-flight grace', () => {
     vi.useFakeTimers();
     const { adapter, sent } = makeAdapter();
     const syms = Array.from({ length: 30 }, (_, i) => `S${i}/USD`);
-    adapter.replaceIntentReasonSet('rtb:paper', syms);
+    adapter.replaceIntentReasonSet('crypto_spot', 'rtb:paper', syms);
 
     const p = adapter.restoreIntent('audit');
     await flush();
@@ -236,7 +236,7 @@ describe('#1222 OBJ-5 P5-4 — pacing and the in-flight grace', () => {
   it('a paced restore stops when the socket it began on is replaced mid-run', async () => {
     vi.useFakeTimers();
     const { adapter, sent } = makeAdapter();
-    adapter.replaceIntentReasonSet('rtb:paper', Array.from({ length: 30 }, (_, i) => `S${i}/USD`));
+    adapter.replaceIntentReasonSet('crypto_spot', 'rtb:paper', Array.from({ length: 30 }, (_, i) => `S${i}/USD`));
 
     const p = adapter.restoreIntent('audit');
     await flush();
@@ -250,7 +250,7 @@ describe('#1222 OBJ-5 P5-4 — pacing and the in-flight grace', () => {
 
   it('stop() clears the intent; a reconnect never does', () => {
     const { adapter } = makeAdapter();
-    adapter.addIntentReason(X, 'open');
+    adapter.addIntentReason('crypto_spot', X, 'open');
     adapter.stop();
     expect(adapter.getSubscriptionIntent()).toEqual({});
   });
@@ -274,7 +274,7 @@ describe('#1222 OBJ-5 Step-4 amend item 2 — one line per restore run', () => {
   it('a non-audit restore that finds one already running writes a skipped line; an audit that finds one stays silent', async () => {
     vi.useFakeTimers();
     const { adapter } = makeAdapter();
-    adapter.replaceIntentReasonSet('rtb:paper', Array.from({ length: 30 }, (_, i) => `S${i}/USD`));
+    adapter.replaceIntentReasonSet('crypto_spot', 'rtb:paper', Array.from({ length: 30 }, (_, i) => `S${i}/USD`));
 
     const p = adapter.restoreIntent('audit');
     await flush();
@@ -293,7 +293,7 @@ describe('#1222 OBJ-5 Step-4 amend item 5 — a pending symbol is in flight only
   it('a symbol Kraken refused after the open flush (still pending, stamp aged out) is retried', async () => {
     vi.useFakeTimers();
     const { adapter, sent } = makeAdapter();
-    adapter.addIntentReason(X, 'rtb:paper');
+    adapter.addIntentReason('crypto_spot', X, 'rtb:paper');
     adapter.subscribeToSymbols([X]); // stamped + sent on this socket
     adapter.pendingSubscriptions.add(X); // the v2 rejection branch clears neither the pending entry nor the stamp
     expect(tickerSubs(sent)).toEqual([X]);
@@ -308,7 +308,7 @@ describe('#1222 OBJ-5 Step-4 amend item 5 — a pending symbol is in flight only
 
   it('twin: a pending symbol inside its grace on this socket is NOT re-sent', async () => {
     const { adapter, sent } = makeAdapter();
-    adapter.addIntentReason(X, 'rtb:paper');
+    adapter.addIntentReason('crypto_spot', X, 'rtb:paper');
     adapter.subscribeToSymbols([X]);
     adapter.pendingSubscriptions.add(X);
     await adapter.restoreIntent('audit');
@@ -319,8 +319,8 @@ describe('#1222 OBJ-5 Step-4 amend item 5 — a pending symbol is in flight only
 describe('#1222 OBJ-5 Step-4 amend item 4 — the audit declares open for every position it names', () => {
   it('after clearAllSubscriptions empties the intent, the next audit puts open back on a still-open position, healthy or not', async () => {
     const { adapter } = makeAdapter();
-    adapter.addIntentReason(X, 'open');
-    adapter.addIntentReason(Y, 'open');
+    adapter.addIntentReason('crypto_spot', X, 'open');
+    adapter.addIntentReason('crypto_spot', Y, 'open');
     adapter.clearAllSubscriptions();
     expect(adapter.getSubscriptionIntent()).toEqual({});
 

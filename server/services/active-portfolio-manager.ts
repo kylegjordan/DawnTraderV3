@@ -8,6 +8,7 @@ import type { StrategySignal } from './strategy-engine';
 import { i1TradeLifecycleDiagnostics } from './i1-trade-lifecycle-diagnostics.js';
 import { livePricingAdapter, type PriceProducer } from './live-pricing-adapter.js';
 import type { FlattenCloseType } from './active-execution-engine';
+import { instrumentAlertKey } from './instrument-alert-keys.js';
 
 /** B-SIZING-DEC-RESTORE increment 3: one row of the read-only flatten pre-check (`GET /active-engine/flatten-precheck`). */
 export interface FlattenPrecheckRow {
@@ -288,10 +289,12 @@ export class ActivePortfolioManager {
     position: { id: string; symbol: string; assetClass?: string | null },
   ): Promise<{ price: number; provenance: { producer: PriceProducer; source: string; observedAtMs: number | null }; sourceLabel: string } | null> {
     const { getDepthSnapshot } = await import('./execution/depth-source.js');
-    const { asValidAssetClass, safeResolveAssetClass } = await import('../../shared/asset-classes.js');
-    const cls = asValidAssetClass(position.assetClass) ?? safeResolveAssetClass(position.symbol, 'kraken');
+    const { asValidAssetClass } = await import('../../shared/asset-classes.js');
+    // B-SYMBOL-CLASS-IDENTITY (row 19, #1024): the position's stamp only. With no stamp there is no class-specific
+    // price source to consult: neither the quote leg nor the depth leg runs, and this returns null (no observed price).
+    const cls = asValidAssetClass(position.assetClass);
 
-    const quote = await livePricingAdapter.getPriceWithFallback(position.symbol, 5000);
+    const quote = cls ? await livePricingAdapter.getPriceWithFallback(position.symbol, cls, 5000) : null;
     if (quote && quote.price && quote.source !== 'no_reliable_price') {
       return {
         price: quote.price,
@@ -389,7 +392,7 @@ export class ActivePortfolioManager {
             + `bid exist, so there is no observed price to book. The position was deliberately LEFT OPEN rather than booked `
             + `at its entry price (B-FEED-MISMATCH-FIX P2) and is exempt from the stop-time orphan delete. It must be `
             + `closed once a price exists. DISPOSITION: RESOLVE, do not ACK.`,
-          dedupe_key: `flatten-left-open-${this.mode}-${position.symbol}`,
+          dedupe_key: instrumentAlertKey('flatten-left-open', this.mode, position.assetClass, position.symbol),
         });
       } catch (alertErr) {
         console.error(`[B-FEED-MISMATCH-FIX][FLATTEN_LEFT_OPEN] addAlert failed for ${position.symbol}:`, alertErr);
@@ -413,7 +416,7 @@ export class ActivePortfolioManager {
     closedCount: number;
     failedCount: number;
     skippedCount: number;
-    details: Array<{ positionId: string; symbol: string; status: 'closed' | 'failed' | 'skipped' | 'left_open'; reason?: string }>;
+    details: Array<{ positionId: string; symbol: string; assetClass: string; status: 'closed' | 'failed' | 'skipped' | 'left_open'; reason?: string }>;
   }> {
     console.log('[DEBUG-B9][MANAGER_FORCE_CLOSE_ON_STOP][START]', {
       mode: this.mode,
@@ -437,7 +440,7 @@ export class ActivePortfolioManager {
       symbols: openPositions.map(p => p.symbol),
     });
 
-    const details: Array<{ positionId: string; symbol: string; status: 'closed' | 'failed' | 'skipped' | 'left_open'; reason?: string }> = [];
+    const details: Array<{ positionId: string; symbol: string; assetClass: string; status: 'closed' | 'failed' | 'skipped' | 'left_open'; reason?: string }> = [];
     let closedCount = 0;
     let failedCount = 0;
     let skippedCount = 0;
@@ -456,13 +459,13 @@ export class ActivePortfolioManager {
         const outcome = await this._flattenOne(position, closeType, closeType);
         if (outcome.status === 'closed') {
           closedCount++;
-          details.push({ positionId: position.id, symbol: position.symbol, status: 'closed', reason: outcome.reason });
+          details.push({ positionId: position.id, symbol: position.symbol, assetClass: position.assetClass, status: 'closed', reason: outcome.reason });
         } else if (outcome.status === 'left_open') {
           skippedCount++;
-          details.push({ positionId: position.id, symbol: position.symbol, status: 'left_open', reason: outcome.reason });
+          details.push({ positionId: position.id, symbol: position.symbol, assetClass: position.assetClass, status: 'left_open', reason: outcome.reason });
         } else {
           failedCount++;
-          details.push({ positionId: position.id, symbol: position.symbol, status: 'failed', reason: outcome.reason });
+          details.push({ positionId: position.id, symbol: position.symbol, assetClass: position.assetClass, status: 'failed', reason: outcome.reason });
         }
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : String(err);
@@ -472,7 +475,7 @@ export class ActivePortfolioManager {
           error: errorMessage,
         });
         failedCount++;
-        details.push({ positionId: position.id, symbol: position.symbol, status: 'failed', reason: errorMessage });
+        details.push({ positionId: position.id, symbol: position.symbol, assetClass: position.assetClass, status: 'failed', reason: errorMessage });
       }
     }
 

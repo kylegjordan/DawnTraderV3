@@ -264,3 +264,4 @@
 2026-11-22-b-alert-orphan-rows.sql
 2026-11-22-b-universe-refresh-acts.sql
 2026-11-25-b-price-side-8c-off-removal.sql
+2026-12-02-b-symbol-class-identity-open-positions-key.sql

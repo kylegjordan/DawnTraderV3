@@ -18,8 +18,10 @@ afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 const NOW = Date.parse('2026-10-14T15:00:00Z');
 const OBSERVED = NOW - 600_000; // ten minutes old
 const adapter = livePricingAdapter as any;
+// B-SYMBOL-CLASS-IDENTITY P6a: the adapter's cache is keyed by (class, symbol); every call names the class.
+const cls = (symbol: string) => (symbol === 'AAPL/USD' ? 'xstock_spot' : 'crypto_spot');
 function seed(symbol: string, source = 'kraken_rest') {
-  adapter.priceCache.set(adapter.normalizeSymbol(symbol), {
+  adapter.priceCache.set(adapter.keyOf(symbol, cls(symbol)), {
     symbol: adapter.normalizeSymbol(symbol), price: 123.45, timestamp: new Date(NOW).toISOString(), source,
     producer: 'kraken_rest_poller', observedAt: OBSERVED, cachedAt: NOW, // receipt just now; observation ten minutes ago
     bid: null, ask: null, sidesCapturedAtMs: null, venueObservedAtMs: null, lastTradePrice: null, lastTradeReceivedAtMs: null,
@@ -35,14 +37,14 @@ describe('P3 — display ages are observation ages', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
     seed('ETH/USD');
-    expect(livePricingAdapter.peekCachedPrice('ETH/USD')!.ageMs).toBe(600_000);
+    expect(livePricingAdapter.peekCachedPrice('ETH/USD', cls('ETH/USD'))!.ageMs).toBe(600_000);
   });
 
   it('the xStock REST gate re-serve keeps its observation time', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
     seed('AAPL/USD', 'kraken_equities_ws');
-    const q = await adapter.fetchLivePrice('AAPL/USD');
+    const q = await adapter.fetchLivePrice('AAPL/USD', cls('AAPL/USD'));
     expect(q.producer).toBe('xstock_rest_gate_reserve');
     expect(q.timestamp).toBe(new Date(OBSERVED).toISOString());
   });
@@ -52,7 +54,7 @@ describe('P3 — display ages are observation ages', () => {
     vi.setSystemTime(NOW);
     seed('SOL/USD');
     vi.spyOn(adapter, 'fetchFromKrakenRest').mockResolvedValue(null);
-    const q = await adapter.fetchLivePrice('SOL/USD');
+    const q = await adapter.fetchLivePrice('SOL/USD', cls('SOL/USD'));
     expect(q.producer).toBe('last_known_good_all_apis_failed');
     expect(q.timestamp).toBe(new Date(OBSERVED).toISOString());
   });
@@ -62,7 +64,7 @@ describe('P3 — display ages are observation ages', () => {
     vi.setSystemTime(NOW);
     seed('ADA/USD');
     vi.spyOn(adapter, 'fetchFromKrakenRest').mockRejectedValue(new Error('boom'));
-    const q = await adapter.fetchLivePrice('ADA/USD');
+    const q = await adapter.fetchLivePrice('ADA/USD', cls('ADA/USD'));
     expect(q.producer).toBe('last_known_good_fetch_exception');
     expect(q.timestamp).toBe(new Date(OBSERVED).toISOString());
   });
@@ -71,10 +73,10 @@ describe('P3 — display ages are observation ages', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
     vi.spyOn(adapter, 'fetchFromKrakenRest').mockResolvedValueOnce({ price: 50, observedAt: OBSERVED, producer: 'kraken_rest_rate_limited_reserve', lastTradePrice: null, lastTradeReceivedAtMs: null });
-    const q = await adapter.fetchLivePrice('DOT/USD');
+    const q = await adapter.fetchLivePrice('DOT/USD', cls('DOT/USD'));
     expect(q.timestamp).toBe(new Date(OBSERVED).toISOString());
     vi.spyOn(adapter, 'fetchFromKrakenRest').mockResolvedValueOnce({ price: 50, observedAt: NOW, producer: 'kraken_rest_poller', lastTradePrice: null, lastTradeReceivedAtMs: null });
-    const q2 = await adapter.fetchLivePrice('DOT/USD');
+    const q2 = await adapter.fetchLivePrice('DOT/USD', cls('DOT/USD'));
     expect(q2.timestamp).toBe(new Date(NOW).toISOString());
   });
 
@@ -83,12 +85,12 @@ describe('P3 — display ages are observation ages', () => {
     vi.setSystemTime(NOW);
     for (const sym of ['NANX/USD', 'AAPL/USD', 'NANY/USD']) {
       seed(sym, sym === 'AAPL/USD' ? 'kraken_equities_ws' : 'kraken_rest');
-      adapter.priceCache.get(adapter.normalizeSymbol(sym)).observedAt = Number.NaN;
+      adapter.priceCache.get(adapter.keyOf(sym, cls(sym))).observedAt = Number.NaN;
     }
-    expect(livePricingAdapter.peekCachedPrice('NANX/USD')).toBeNull(); // the route reads no peek as venue-quiet
+    expect(livePricingAdapter.peekCachedPrice('NANX/USD', cls('NANX/USD'))).toBeNull(); // the route reads no peek as venue-quiet
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const gate = await adapter.fetchLivePrice('AAPL/USD');                // the xStock REST gate
+    const gate = await adapter.fetchLivePrice('AAPL/USD', cls('AAPL/USD'));                // the xStock REST gate
     expect(gate.source).toBe('no_reliable_price');
     // decided AT the gate leg, never by a throw caught one leg down
     expect(errSpy.mock.calls.some((c) => String(c[0]).includes('Live fetch exception'))).toBe(false);
@@ -101,13 +103,13 @@ describe('P3 — display ages are observation ages', () => {
     const exceptions = () => errSpy.mock.calls.filter((c) => String(c[0]).includes('Live fetch exception')).length;
     let e0 = exceptions();
     vi.spyOn(adapter, 'fetchFromKrakenRest').mockResolvedValueOnce(null);  // all-APIs-failed
-    expect((await adapter.fetchLivePrice('NANX/USD')).source).toBe('no_reliable_price');
+    expect((await adapter.fetchLivePrice('NANX/USD', cls('NANX/USD'))).source).toBe('no_reliable_price');
     expect(exceptions()).toBe(e0);
     vi.spyOn(adapter, 'fetchFromKrakenRest').mockRejectedValueOnce(new Error('boom')); // fetch exception (inside the catch)
-    expect((await adapter.fetchLivePrice('NANY/USD')).source).toBe('no_reliable_price');
+    expect((await adapter.fetchLivePrice('NANY/USD', cls('NANY/USD'))).source).toBe('no_reliable_price');
     vi.spyOn(adapter, 'fetchFromKrakenRest').mockResolvedValueOnce({ price: 5, observedAt: Number.NaN, producer: 'kraken_rest_poller', lastTradePrice: null, lastTradeReceivedAtMs: null });
     e0 = exceptions();
-    expect((await adapter.fetchLivePrice('NANZ/USD')).source).toBe('no_reliable_price'); // the REST quote leg, no cache row
+    expect((await adapter.fetchLivePrice('NANZ/USD', cls('NANZ/USD'))).source).toBe('no_reliable_price'); // the REST quote leg, no cache row
     expect(exceptions()).toBe(e0);
   });
 

@@ -48,7 +48,8 @@ import { computeExposureBias, getBiasSummaryForLog } from '../utils/strategyBias
 // threshold changes, ACT scaler logic rewrites.
 // Per Langston C-2: shared global ACT pool UNCHANGED — per-class isolation
 // comes from the bucket structure, not from splitting the ACT scaler.
-import { asValidAssetClass, safeResolveAssetClass, type AssetClass } from '../../shared/asset-classes.js';
+import { asValidAssetClass, type AssetClass } from '../../shared/asset-classes.js';
+import { assetSymbolKey, AssetSymbolKeyRefusal } from '../markets/asset-symbol-key.js';
 
 // B79.0n.RTB: active asset classes that get their own bucket set. Reserved-
 // future classes (equity_spot/equity_futures/commodity_futures/fx_spot)
@@ -338,23 +339,15 @@ class RTBRefreshService {
         currentSignalIds.add(signalKey);
 
         if (!this.lastBucketAssignment.has(signalKey)) {
-          // Resolve assetClass: prefer first-class column, fallback to
-          // resolveAssetClass(symbol, exchange='kraken') for null rows
-          // pre-Phase-3 backfill completion.
-          // P19-B6.5d (OBJ-5): prefer the carried first-class stamp; if absent, SAFE-resolve
-          // (non-throwing) — never the old throwing resolveAssetClass. An unclassifiable
-          // signal on this active RTB bucket path is DROPPED (fail-closed) + the per-pair
-          // classify-fall-through alarm fires via safeResolveAssetClass — it is NEVER masked
-          // as crypto_spot (rule #10 no-silent-fallback). Same for a correctly-classed but
-          // non-RTB-active signal: it DROPS rather than being relabeled crypto_spot (which
-          // would misroute an xStock/perp ticker into the crypto pipe with crypto friction).
-          let assetClass = signal.assetClass as AssetClass | null;
+          // P19-B6.5d (OBJ-5) + B-SYMBOL-CLASS-IDENTITY (row 19, #1024): the row's first-class stamp only.
+          // A signal with no valid stamp on this active RTB bucket path is DROPPED (fail-closed) — never
+          // re-derived from the ticker and never masked as crypto_spot (rule #10 no-silent-fallback). Same for
+          // a correctly-classed but non-RTB-active signal: it DROPS rather than being relabeled crypto_spot
+          // (which would misroute an xStock/perp ticker into the crypto pipe with crypto friction).
+          const assetClass = asValidAssetClass(signal.assetClass);
           if (!assetClass) {
-            assetClass = safeResolveAssetClass(signal.symbol, 'kraken');
-            if (!assetClass) {
-              console.warn(`[P19-B6.5d][RTB][BUCKET_ASSIGN] signalKey=${signalKey} symbol=${signal.symbol} unclassifiable — SKIPPING (no silent crypto_spot default)`);
-              continue;
-            }
+            console.warn(`[P19-B6.5d][RTB][BUCKET_ASSIGN][STAMP_MISSING] signalKey=${signalKey} symbol=${signal.symbol} has no valid asset-class stamp — SKIPPING (not re-derived, no crypto_spot default)`);
+            continue;
           }
           if (!RTB_ACTIVE_CLASSES.includes(assetClass as AssetClass)) {
             console.warn(`[P19-B6.5d][RTB][BUCKET_ASSIGN] signalKey=${signalKey} class=${assetClass} not RTB-active — SKIPPING (no crypto_spot relabel)`);
@@ -382,10 +375,10 @@ class RTBRefreshService {
   private async syncRtbSubscriptionIntent(mode: TradingMode, signals: Array<{ symbol: string; assetClass?: unknown }>): Promise<void> {
     try {
       const crypto = signals
-        .filter(s => (asValidAssetClass(s.assetClass) ?? safeResolveAssetClass(s.symbol, 'kraken')) === 'crypto_spot')
+        .filter(s => asValidAssetClass(s.assetClass) === 'crypto_spot') // stamp only (B-SYMBOL-CLASS-IDENTITY)
         .map(s => s.symbol);
       const { krakenWebSocketAdapter } = await import('../exchanges/kraken/kraken-websocket-adapter.js');
-      krakenWebSocketAdapter.replaceIntentReasonSet(`rtb:${mode}`, crypto);
+      krakenWebSocketAdapter.replaceIntentReasonSet('crypto_spot', `rtb:${mode}`, crypto); // P13: the set is crypto-filtered above
     } catch (err) {
       console.warn(`[OBJ-5][RTB_INTENT_SYNC_FAILED] mode=${mode}:`, err instanceof Error ? err.message : err);
     }
@@ -418,10 +411,6 @@ class RTBRefreshService {
     // Per-class nested structure: signalBuckets.get(class).get(bucketIndex).
     // Refresh-mode iterates all active classes' buckets at this index.
     const bucketKeysAtIndex = new Set<string>();
-    // B-PRICE-FEED-TRUTH I2 P2 (`#1173`): the crypto_spot keys at this index, from the PER-CLASS bucket — the class each
-    // key was filed under from the signal's persisted `asset_class` (DB-enforced: `rtb_signals_asset_class_not_null_chk`),
-    // never re-derived from the symbol (16 USD tickers are both an xStock and a crypto pair).
-    const cryptoKeysAtIndex = new Set<string>();
     // P19-B8.4b: track which funnel classes (crypto_spot|xstock_spot) had signals in this bucket, so the
     // cyclesRun tick after refreshAndRank is per-class (anchor-a). Perp classes are not funnel-graded.
     const _funnelClassesPresent = new Set<FunnelAssetClass>();
@@ -430,7 +419,6 @@ class RTBRefreshService {
       const bucket = perClassBuckets?.get(bucketIndex);
       if (bucket && bucket.size > 0) {
         for (const k of bucket) bucketKeysAtIndex.add(k);
-        if (cls === 'crypto_spot') for (const k of bucket) cryptoKeysAtIndex.add(k);
         if (cls === 'crypto_spot' || cls === 'xstock_spot') _funnelClassesPresent.add(cls);
       }
     }
@@ -447,23 +435,39 @@ class RTBRefreshService {
     // R3: Log bucket activity
     console.log(`[A4.R10R-3.R3][RTBRefresh][BUCKET] bucket=${bucketIndex} size=${bucketSignals.length}`);
 
-    const symbols = bucketSignals.map((s: { symbol: string }) => s.symbol);
-
-    // B-PRICE-FEED-TRUTH I2 P2 (`#1173`, Langston Step-2 r2): ONLY crypto members join the bucket or may be fetched from
-    // Kraken spot REST — one xStock in that request voided it for every member (2 good `readyToBuy` passes in ~28 h,
-    // 2026-10-07). The READ list stays all-class, so an xStock member's feed-written row still counts toward
-    // `validPrices` below exactly as before. Built from `bucketSignals` against `cryptoKeysAtIndex` (C3), never by
-    // splitting a key.
-    const cryptoSymbols = new Set<string>(
-      bucketSignals
-        .filter((s: { symbol: string; strategy: string }) => cryptoKeysAtIndex.has(`${mode}:${s.symbol}:${s.strategy}`))
-        .map((s: { symbol: string }) => s.symbol),
-    );
-    for (const symbol of cryptoSymbols) {
-      priceCache.subscribe(symbol, 'readyToBuy');
+    // B-SYMBOL-CLASS-IDENTITY Step 3 P6b: the price cache is keyed by (asset class, symbol), so every member is read under
+    // the class its signal was FILED under: the row's persisted `asset_class` (DB-enforced:
+    // `rtb_signals_asset_class_not_null_chk`), never re-derived from the ticker (16 USD tickers are both an xStock and a
+    // crypto pair). This replaces the crypto-key set this block used to build from the per-class buckets: the class now
+    // travels with each item, and the cache decides REST eligibility from it (B-PRICE-FEED-TRUTH I2 P2, `#1173`: only
+    // crypto members may be fetched from Kraken spot REST, since one xStock in that request voided it for every member).
+    // A member whose stored class is not a known class has no key, so it is NOT read, and is recorded as `unknown` below.
+    // ⛔ G3a r1 (Langston 1577648738460110991): the key is built ONCE per member, and a member whose symbol the key refuses
+    // (empty, or carrying the separator) is treated exactly like an unknown class — no key, not read, recorded `unknown`,
+    // its reason logged per member. Unguarded, one such row threw out of `refreshBucket` and blinded the WHOLE bucket every
+    // cycle. The universe load (`assertSymbolsRoundTrip`) refuses such a symbol first; this guard is the per-member half.
+    const members = (bucketSignals as Array<{ symbol: string; assetClass?: string | null }>).map((s) => {
+      const assetClass = asValidAssetClass(s.assetClass);
+      let priceKey: string | null = null;
+      if (assetClass !== null) {
+        try {
+          priceKey = assetSymbolKey(assetClass, s.symbol);
+        } catch (err) {
+          if (!(err instanceof AssetSymbolKeyRefusal)) throw err;
+          console.warn(`[RTBRefresh][KEY_REFUSED] mode=${mode} bucket=${bucketIndex} symbol=${JSON.stringify(s.symbol)} class=${assetClass} — not read: ${err.message}`);
+        }
+      }
+      return { symbol: s.symbol, assetClass: priceKey !== null ? assetClass : null, priceKey };
+    });
+    const priceItems = new Map<string, { symbol: string; assetClass: AssetClass }>();
+    for (const m of members) {
+      if (m.priceKey !== null && m.assetClass !== null) priceItems.set(m.priceKey, { symbol: m.symbol, assetClass: m.assetClass });
+    }
+    for (const item of priceItems.values()) {
+      if (item.assetClass === 'crypto_spot') priceCache.subscribe(item.symbol, 'readyToBuy');
     }
 
-    const prices = await priceCache.getBatch('readyToBuy', symbols, { restEligible: cryptoSymbols });
+    const prices = await priceCache.getBatch('readyToBuy', [...priceItems.values()]);
 
     // ⭐⭐ SIDE-AGE PROBE — `rtb_refresh` STAGE. SHADOW, NOTHING GATES ON IT.
     // ⛔ WIRED BECAUSE KYLE ASKED FOR IT EXPLICITLY: *"we also need to make sure that our RTB
@@ -478,13 +482,13 @@ class RTBRefreshService {
     const _rtbFeedWs = priceCache.countSymbolsWithWsMessageSince(_rtbNow - FEED_LIVENESS_WINDOW_MS);
 
     const validPrices = new Map<string, number>();
-    for (const symbol of symbols) {
-      const cached = prices.get(symbol);
+    for (const { symbol, assetClass, priceKey } of members) {
+      const cached = priceKey !== null ? prices.get(priceKey) : undefined;
 
       // ⛔ RECORDED BEFORE THE `price > 0` GATE BELOW, DELIBERATELY. A symbol dropped by that
       // gate is exactly the case worth measuring; recording only the survivors would make the
       // instrument agree with the filter by construction.
-      const _rtbClass = safeResolveAssetClass(symbol, 'kraken') ?? 'unknown';
+      const _rtbClass = assetClass ?? 'unknown';
       recordSideAgeAttempt(
         { lane: 'active', assetClass: _rtbClass },
         {
@@ -501,8 +505,8 @@ class RTBRefreshService {
         },
       );
 
-      if (cached && cached.price > 0) {
-        validPrices.set(symbol, cached.price);
+      if (priceKey !== null && cached && cached.price > 0) {
+        validPrices.set(priceKey, cached.price);
       }
     }
 

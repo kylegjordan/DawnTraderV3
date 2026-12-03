@@ -293,7 +293,7 @@ export class TradingStateSync {
             const amountNum = parseFloat(String(amount) || '0');
             if (amountNum <= 0) continue;
             const symbol = assetMap[asset] || `${asset.replace(/^X/, '')}/USD`;
-            const livePrice = priceCache.getCachedPrice(symbol);
+            const livePrice = priceCache.getCachedPrice(symbol, 'crypto_spot');
             if (livePrice && livePrice.price > 0) cryptoUSD += amountNum * livePrice.price;
           }
           

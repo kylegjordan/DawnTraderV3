@@ -5,6 +5,10 @@
  * ══════════════════════════════════════════════════════════════════════════════
  * 
  * Ultra-lightweight in-memory cache for cost metrics.
+ * - Keyed per INSTRUMENT: assetSymbolKey(assetClass, symbol) (B-SYMBOL-CLASS-IDENTITY P10)
+ * - Single lane: crypto_spot. Its writers are the crypto scanners' ticker reads; a set
+ *   for any other class is REFUSED (counted, warned once, getRefusalCount()).
+ *   xStock friction is measured separately (xstock_spot/friction-sample-store).
  * - TTL: 300 seconds (5 minutes) per Directive 11.4H.4
  * - Pure in-memory (nanosecond lookups)
  * - Clamps values to safe ranges
@@ -25,6 +29,8 @@ import {
   DEFAULT_SLIPPAGE,
   DEFAULT_SPREAD,
 } from '../../config/exchange-defaults.js';
+import { assetSymbolKey } from '../../markets/asset-symbol-key.js';
+import type { AssetClass } from '../../../shared/asset-classes.js';
 
 // P19-B7.2a (#330): the FEE no longer lives in this cache AT ALL. The cache's
 // charter is per-symbol MEASURED microstructure (spread; slippage default) —
@@ -39,13 +45,57 @@ export interface CostMetrics {
   spread: number;
 }
 
+// B-SYMBOL-CLASS-IDENTITY P10: each entry carries the instrument it was measured for, so a
+// reader that needs one class (the AMR friction sample) filters on the stamped class instead
+// of re-deriving it from the ticker, and a coin and a same-ticker xStock can never share a row.
 interface CacheEntry {
   v: CostMetrics;
   t: number;
+  assetClass: AssetClass;
+  symbol: string;
+}
+
+export interface CachedInstrument {
+  assetClass: AssetClass;
+  symbol: string;
 }
 
 const CACHE_TTL_MS = 300_000; // Directive 11.4H.4: Extended to 5 minutes for full coverage
+// keyed by assetSymbolKey(assetClass, symbol)
 const cache = new Map<string, CacheEntry>();
+
+// The one class this cache holds measurements for. Its writers (market-scanner,
+// fx5-scanner) read Kraken spot tickers, which publish crypto pairs only.
+const CACHE_CLASS: AssetClass = 'crypto_spot';
+
+// Refusal counter WITH a reader: the [COST-CACHE][REFUSED] warn (once per distinct input)
+// and getRefusalCount().
+let refusals = 0;
+const refusedInputs = new Set<string>();
+
+function refuse(assetClass: string, symbol: string, reason: string): null {
+  refusals++;
+  const input = `${assetClass}\u0000${symbol}`;
+  if (!refusedInputs.has(input)) {
+    refusedInputs.add(input);
+    console.warn(`[B-SYMBOL-CLASS-IDENTITY][COST-CACHE][REFUSED] class=${assetClass} symbol=${symbol} (total refusals ${refusals}): ${reason}`);
+  }
+  return null;
+}
+
+/** Reader for the refusal counter (B-SYMBOL-CLASS-IDENTITY P10). */
+export function getRefusalCount(): number {
+  return refusals;
+}
+
+/** The instrument key, or null when the input cannot be keyed (a reader never throws). */
+function keyOf(assetClass: AssetClass, symbol: string): string | null {
+  try {
+    return assetSymbolKey(assetClass, symbol);
+  } catch {
+    return null;
+  }
+}
 
 let observabilityInterval: NodeJS.Timeout | null = null;
 
@@ -62,13 +112,15 @@ function pruneExpiredEntries(): void {
   }
 }
 
-export function getCostMetrics(symbol: string): CostMetrics | null {
-  const item = cache.get(symbol);
+export function getCostMetrics(assetClass: AssetClass, symbol: string): CostMetrics | null {
+  const key = keyOf(assetClass, symbol);
+  if (key === null) return null;
+  const item = cache.get(key);
   if (item && !isExpired(item)) {
     return item.v;
   }
   if (item && isExpired(item)) {
-    cache.delete(symbol);
+    cache.delete(key);
   }
   return null;
 }
@@ -90,16 +142,27 @@ const spreadRejectLoggedAt = new Map<string, number>();
  *     state. (Pinned: pre-audit Note-2; whole-write drop on first-write-
  *     crossed is intended — a crossed book taints the entire quote read.)
  *   - ZERO spread stays accepted (locked book = legitimate measurement).
+ * B-SYMBOL-CLASS-IDENTITY P10: the write names its instrument; a class other than
+ * crypto_spot, or an unkeyable input, is refused before anything is cached (returns null).
  */
-export function setCostMetrics(symbol: string, data: Partial<CostMetrics>): CostMetrics | null {
+export function setCostMetrics(assetClass: AssetClass, symbol: string, data: Partial<CostMetrics>): CostMetrics | null {
+  let key: string;
+  try {
+    key = assetSymbolKey(assetClass, symbol);
+  } catch (err) {
+    return refuse(String(assetClass), symbol, err instanceof Error ? err.message : String(err));
+  }
+  if (assetClass !== CACHE_CLASS) {
+    return refuse(assetClass, symbol, `the cost cache holds ${CACHE_CLASS} measurements only — not cached`);
+  }
   let spreadIn = data.spread;
   if (spreadIn !== undefined && spreadIn < 0) {
     const nowTs = Date.now();
-    if (nowTs - (spreadRejectLoggedAt.get(symbol) ?? 0) > SPREAD_REJECT_LOG_INTERVAL_MS) {
+    if (nowTs - (spreadRejectLoggedAt.get(key) ?? 0) > SPREAD_REJECT_LOG_INTERVAL_MS) {
       console.warn(`[CostCache][B-5.1] crossed-quote spread rejected for ${symbol} (${spreadIn}) — non-measurement, not cached`);
-      spreadRejectLoggedAt.set(symbol, nowTs);
+      spreadRejectLoggedAt.set(key, nowTs);
     }
-    const existing = cache.get(symbol);
+    const existing = cache.get(key);
     if (!existing || isExpired(existing)) {
       return null; // first-write-crossed: nothing to retain, nothing fabricated
     }
@@ -112,28 +175,35 @@ export function setCostMetrics(symbol: string, data: Partial<CostMetrics>): Cost
     slippage: Math.min(data.slippage ?? DEFAULT_SLIPPAGE, MAX_COST_BOUND),
     spread: Math.min(spreadIn ?? DEFAULT_SPREAD, MAX_COST_BOUND),
   };
-  cache.set(symbol, { v: clamped, t: Date.now() });
+  cache.set(key, { v: clamped, t: Date.now(), assetClass, symbol });
   return clamped;
 }
 
-export function getOrSetCostMetrics(symbol: string): CostMetrics {
-  const cached = getCostMetrics(symbol);
+// Typed to crypto_spot: the defaults it seeds are the crypto lane's, and every other class
+// is refused by setCostMetrics.
+export function getOrSetCostMetrics(assetClass: 'crypto_spot', symbol: string): CostMetrics {
+  const cached = getCostMetrics(assetClass, symbol);
   if (cached) return cached;
   // B-4.5: DEFAULT_COST_BUNDLE retired (it embedded the static fee).
   // B-5.1: spread here is DEFAULT_SPREAD (≥0) — the negative-reject path is
   // unreachable, so the non-null assertion is sound.
   // P19-B7.2a: no fee seeded — the fee is composed at read time by consumers.
-  return setCostMetrics(symbol, {
+  // B-SYMBOL-CLASS-IDENTITY P10: an unkeyable symbol (empty, or containing the key
+  // separator) is refused by setCostMetrics; this getter must not answer with null as a
+  // CostMetrics, so it answers with the defaults it would have seeded, uncached.
+  return setCostMetrics(assetClass, symbol, {
     slippage: DEFAULT_SLIPPAGE,
     spread: DEFAULT_SPREAD,
-  })!;
+  }) ?? { slippage: DEFAULT_SLIPPAGE, spread: DEFAULT_SPREAD };
 }
 
-export function getCacheTTLRemaining(symbol: string): number {
-  const item = cache.get(symbol);
+export function getCacheTTLRemaining(assetClass: AssetClass, symbol: string): number {
+  const key = keyOf(assetClass, symbol);
+  if (key === null) return 0;
+  const item = cache.get(key);
   if (!item) return 0;
   if (isExpired(item)) {
-    cache.delete(symbol);
+    cache.delete(key);
     return 0;
   }
   const remaining = CACHE_TTL_MS - (Date.now() - item.t);
@@ -145,9 +215,11 @@ export function getCacheSize(): number {
   return cache.size;
 }
 
-export function getAllCachedSymbols(): string[] {
+// B-SYMBOL-CLASS-IDENTITY P10: replaces getAllCachedSymbols (which returned bare keys and
+// left each reader to guess the class from the ticker). Each entry names its own instrument.
+export function getAllCachedEntries(): CachedInstrument[] {
   pruneExpiredEntries();
-  return Array.from(cache.keys());
+  return Array.from(cache.values(), (e) => ({ assetClass: e.assetClass, symbol: e.symbol }));
 }
 
 // P19-B7.2a: getCacheStats reports MEASURED stats only (the cache's charter).
@@ -212,8 +284,10 @@ export function stopObservabilityLoop(): void {
   }
 }
 
-export function setEntryTimestamp(symbol: string, timestamp: number): void {
-  const item = cache.get(symbol);
+export function setEntryTimestamp(assetClass: AssetClass, symbol: string, timestamp: number): void {
+  const key = keyOf(assetClass, symbol);
+  if (key === null) return;
+  const item = cache.get(key);
   if (item) {
     item.t = timestamp;
   }

@@ -49,7 +49,7 @@ describe('F-C1 — the hollow SKIP branch writes nothing to the shared price cac
   });
   it('CONTROL: the two-sided path DOES reach updateCache after the guard (the fence is not vacuous)', () => {
     const guardEnd = src.indexOf("priceSource = 'kraken_equities_ws';", skipEnd);
-    const cacheCall = src.indexOf('livePricingAdapter.updateCache(normalizeToInternalSymbol(position.symbol), currentPrice, \'kraken_equities_ws\'', guardEnd);
+    const cacheCall = src.indexOf('livePricingAdapter.updateCache(normalizeToInternalSymbol(position.symbol), _posClass, currentPrice, \'kraken_equities_ws\'', guardEnd);
     expect(guardEnd).toBeGreaterThan(skipEnd); expect(cacheCall).toBeGreaterThan(guardEnd);
   });
   it('CONTROL: a fixture with updateCache inside the skip branch is caught', () => {

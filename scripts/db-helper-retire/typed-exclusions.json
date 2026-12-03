@@ -42,6 +42,7 @@
     { "path": "server/tests/integration/b-sizing-inc1-guardrails-db.test.ts", "type": "test_fixture", "reason": "isolated database integration test" },
     { "path": "server/tests/integration/b-sizing-inc2b-cooldown-db.test.ts", "type": "test_fixture", "reason": "isolated database integration test" },
     { "path": "server/tests/integration/b-sizing-inc3-db.test.ts", "type": "test_fixture", "reason": "isolated database integration test" },
+    { "path": "server/tests/integration/b-symbol-class-identity-open-key-db.test.ts", "type": "test_fixture", "reason": "isolated database integration test; runs only against a localhost test database and deletes the rows it creates" },
     { "path": "server/tests/integration/b72-dbs-routing-guards-consistency.test.ts", "type": "test_fixture", "reason": "source-marker fence" },
     { "path": "server/tests/integration/f-g-1-ohlc-arrival-guard.test.ts", "type": "test_fixture", "reason": "isolated database integration test" },
     { "path": "server/tests/integration/p19-perpfeed-ohlc-upsert-constraint-fence.test.ts", "type": "test_fixture", "reason": "source-marker fence" },

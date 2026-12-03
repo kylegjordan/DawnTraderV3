@@ -4,7 +4,6 @@
  * ══════════════════════════════════════════════════════════════════════════════
  * 
  * Purpose: Computes LQ (Log-Liquidity), VolNoise, and Correlation from OHLC data.
- * During passive learning, uses cached historical data instead of live feeds.
  * 
  * Schema: metrics-calibration/v1.2
  * 
@@ -34,27 +33,6 @@ export interface IMFThresholdOverrides {
   LQ_MIN: number;
   VN_MAX: number;
   CORR_MAX?: number;
-}
-
-const ohlcCache = new Map<string, { data: OHLCData[]; timestamp: number }>();
-const CACHE_TTL_MS = 5 * 60 * 1000;
-
-export function cacheOHLCData(symbol: string, data: OHLCData[]): void {
-  ohlcCache.set(symbol, { data, timestamp: Date.now() });
-}
-
-export function getCachedOHLCData(symbol: string): OHLCData[] | null {
-  const cached = ohlcCache.get(symbol);
-  if (!cached) return null;
-  if (Date.now() - cached.timestamp > CACHE_TTL_MS) {
-    ohlcCache.delete(symbol);
-    return null;
-  }
-  return cached.data;
-}
-
-export function clearOHLCCache(): void {
-  ohlcCache.clear();
 }
 
 export function calculateLogLiquidity(ohlcData: OHLCData[]): number {
@@ -144,48 +122,6 @@ export function calculateCorrelation(ohlcData: OHLCData[], benchmarkData?: OHLCD
   if (denominator === 0) return 0;
   
   return Math.abs(covariance / denominator);
-}
-
-/**
- * Batch 52: calculateIMFMetrics requires DB-driven thresholds.
- * No fallback defaults — DB is the sole authority (Kyle directive 2026-04-06).
- */
-export async function calculateIMFMetrics(
-  symbol: string,
-  ohlcData: OHLCData[] | null,
-  isPassive: boolean,
-  benchmarkOHLC?: OHLCData[],
-  thresholds?: IMFThresholdOverrides
-): Promise<IMFMetrics> {
-  if (!thresholds || thresholds.LQ_MIN === undefined || thresholds.VN_MAX === undefined) {
-    console.error(`[IMF][FATAL] No DB thresholds provided for ${symbol}. DB is sole authority — no fallbacks.`);
-    return { LQ: 0, VolNoise: 0.5, Correlation: 0.5, passesMetricFilter: false };
-  }
-  const lqMin = thresholds.LQ_MIN;
-  const vnMax = thresholds.VN_MAX;
-  const corrMax = thresholds.CORR_MAX ?? 0.95;
-
-  let data = ohlcData;
-
-  if (isPassive && (!data || data.length === 0)) {
-    data = getCachedOHLCData(symbol);
-  }
-
-  if (!data || data.length < 10) {
-    console.log(`[11.4H.6A][IMF] ${symbol}: Insufficient data (${data?.length || 0} candles) - using defaults`);
-    return { LQ: 0, VolNoise: 0.5, Correlation: 0.5, passesMetricFilter: false };
-  }
-
-  if (!isPassive && data.length >= 10) {
-    cacheOHLCData(symbol, data);
-  }
-
-  const LQ = calculateLogLiquidity(data);
-  const VolNoise = calculateVolNoise(data);
-  const Correlation = calculateCorrelation(data, benchmarkOHLC);
-  const passesMetricFilter = LQ >= lqMin && VolNoise <= vnMax && Correlation <= corrMax;
-
-  return { LQ, VolNoise, Correlation, passesMetricFilter };
 }
 
 /**

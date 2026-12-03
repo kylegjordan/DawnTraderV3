@@ -1035,7 +1035,7 @@ export class Fx5ScannerService {
         
         // Directive 11.4H.3: Populate cost cache with spread data during scanning
         // This ensures friction scores vary based on actual market data
-        setCostMetrics(normalizedSymbol, { spread });
+        setCostMetrics('crypto_spot', normalizedSymbol, { spread });
         
         // Batch 18F+18G: Use pre-fetched OHLC data for ALL IMF metrics.
         // ohlcDataMap provides ~720 60-min candles per symbol: close prices for VN/σ/DI,
@@ -1793,7 +1793,7 @@ export class Fx5ScannerService {
         const sampleSurvivors = classifiedSurvivors.slice(0, 5);
         console.log(`[11.4H.3][SpreadAudit][${mode}] Spread sample from ${eligibleCount} survivors:`);
         for (const surv of sampleSurvivors) {
-          const cachedMetrics = getCostMetrics(surv.symbol);
+          const cachedMetrics = getCostMetrics('crypto_spot', surv.symbol);
           const spread = cachedMetrics?.spread ?? 0.001;
           console.log(`  ${surv.symbol}: spread=${(spread * 100).toFixed(4)}%`);
         }

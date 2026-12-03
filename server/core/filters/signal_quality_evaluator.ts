@@ -43,10 +43,9 @@ import { getPatternPoolGuardrailsForAssetClass } from '../../asset_classes/patte
 //      consumer (test/audit script) imports the const for static reference.
 import { getCachedConstant, getCachedNumberRequired } from '../../services/module-constants-service.js';
 import { entryWindowRefusalAt } from '../trading/entry-window.js'; // B-ENTRY-GATE (#1224) P2
-// B79: xstock_spot weekend-pause + per-asset-class strategy whitelist.
-// safeResolveAssetClass returns null on unknown — we treat null as
-// crypto_spot back-compat to keep existing behavior identical.
-import { asValidAssetClass, safeResolveAssetClass, type AssetClass } from '../../../shared/asset-classes.js';
+// B79: xstock_spot weekend-pause + per-asset-class strategy whitelist. The class
+// comes only from the carried stamp (B-SYMBOL-CLASS-IDENTITY): no resolver here.
+import { asValidAssetClass, type AssetClass } from '../../../shared/asset-classes.js';
 import { isXstockMarketOpenUTC } from '../../asset_classes/xstock_spot/market-hours.js';
 import { isStrategyEnabledForAssetClass } from '../../config/canonical-regime-strategy-map.js';
 
@@ -409,10 +408,13 @@ export async function evaluateSignalQuality(input: SQEInput, options: SQEOptions
   // resolves crypto, silently skipping every xStock gate). asValidAssetClass guards a
   // runtime-missing stamp (a caller that bypassed the REQUIRED type); a truly-absent
   // stamp on this active money gate FAILS CLOSED — no silent crypto_spot default
-  // (Langston OBJ-5, rule #10). The safe-resolve fallback fires the central
-  // classify-fall-through alarm if it too cannot classify.
-  const resolvedAssetClass = asValidAssetClass(input.assetClass) ?? safeResolveAssetClass(input.symbol, 'kraken');
+  // (Langston OBJ-5, rule #10). B-SYMBOL-CLASS-IDENTITY (row 19, #1024): the symbol
+  // fallback is gone — a ticker cannot name its class (DASH/USD is both a coin and an
+  // xStock). A missing or invalid stamp refuses under the existing reason, which now
+  // means exactly that: the signal arrived without a valid class stamp.
+  const resolvedAssetClass = asValidAssetClass(input.assetClass);
   if (resolvedAssetClass === null) {
+    console.warn(`[B-SYMBOL-CLASS-IDENTITY][SQE][STAMP_MISSING] ${canonicalSymbol}: no valid asset-class stamp (${String(input.assetClass)}) — refused, not re-derived from the ticker`);
     return {
       passed: false,
       signalId: input.signalId,

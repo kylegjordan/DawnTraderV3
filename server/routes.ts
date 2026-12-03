@@ -80,7 +80,7 @@ import { DEFAULT_SLIPPAGE as CANONICAL_SLIPPAGE } from './config/exchange-defaul
 import { getFrictionForAssetClass } from './core/math/cost-model.js';
 // B-COST-MATH-CONSOLIDATION: the SINGLE source of trade P&L arithmetic (was inlined at 2 sites here).
 import { computeRealizedPnl, computeOpenPnl } from './core/math/trade-pnl.js';
-import { asValidAssetClass, safeResolveAssetClass } from '../shared/asset-classes.js'; // P19-B6.5d: prefer carried stamp + non-throwing resolve on P/L routes
+import { asValidAssetClass } from '../shared/asset-classes.js'; // P19-B6.5d + B-SYMBOL-CLASS-IDENTITY: the carried stamp only on P/L routes
 import { validateFilterChange, logAdjustmentEvent } from './config/adjustment-registry.js';
 import { getBaselineVersion } from './config/authority-baseline.js';
 
@@ -4353,7 +4353,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
                 'XXRP': 'XRP/USD', 'XRP': 'XRP/USD',
               };
               const symbol = assetMap[asset] || `${asset.replace(/^X/, '')}/USD`;
-              const livePrice = priceCache.getCachedPrice(symbol);
+              const livePrice = priceCache.getCachedPrice(symbol, 'crypto_spot');
               if (livePrice && livePrice.price > 0) {
                 cryptoUSD += amountNum * livePrice.price;
               }
@@ -4877,7 +4877,9 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         // never a fetch (the display chain no longer asks REST). Quiet = we hold no
         // venue-tagged value fresher than the quiet threshold; the row's stored
         // currentPrice keeps rendering, but wearing its honest badge.
-        const _peek = livePricingAdapter.peekCachedPrice(signal.symbol);
+        // B-SYMBOL-CLASS-IDENTITY P6a: the cache is keyed by (class, symbol). No valid class = no peek = quiet.
+        const _peekCls = asValidAssetClass(_cls);
+        const _peek = _peekCls ? livePricingAdapter.peekCachedPrice(signal.symbol, _peekCls) : null;
         // P19-B8.9 (OBJ-5): the ONE shared predicate; no cache entry = quiet by construction.
         const priceVenueQuiet = !_peek || isPriceVenueQuiet(_peek.source, _peek.ageMs);
         const priceAgeMs = _peek ? _peek.ageMs : null;
@@ -8568,16 +8570,17 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
   apiRouter.get('/diagnostics/tec/costs', authenticateToken, async (req: AuthenticatedRequest, res) => {
     try {
       const startTime = performance.now();
-      const { getCostMetrics, getAllCachedSymbols, getCacheTTLRemaining, getOrSetCostMetrics } = await import('./core/cache/cost-cache.js');
+      const { getCostMetrics, getAllCachedEntries, getCacheTTLRemaining, getOrSetCostMetrics } = await import('./core/cache/cost-cache.js');
       // P19-B7.2a (#330): fee from the B-4.5 merge site — the cache serves
-      // measured microstructure only (the symbol cache is crypto-lane-only).
+      // measured microstructure only (the cache holds crypto_spot only and
+      // refuses any other class, B-SYMBOL-CLASS-IDENTITY P10).
       const { computeTotalRoundTripCost, getFrictionForAssetClass } = await import('./core/math/cost-model.js');
       const takerFee = getFrictionForAssetClass('crypto_spot').feeRateTaker;
 
-      const symbols = getAllCachedSymbols();
-      const diagnostics = symbols.map(symbol => {
-        const metrics = getCostMetrics(symbol);
-        const ttl = getCacheTTLRemaining(symbol);
+      const entries = getAllCachedEntries();
+      const diagnostics = entries.map(({ assetClass, symbol }) => {
+        const metrics = getCostMetrics(assetClass, symbol);
+        const ttl = getCacheTTLRemaining(assetClass, symbol);
 
         if (metrics) {
           return {
@@ -8591,7 +8594,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
           };
         }
 
-        const defaults = getOrSetCostMetrics(symbol);
+        const defaults = getOrSetCostMetrics('crypto_spot', symbol);
         return {
           symbol,
           takerFee,
@@ -8599,7 +8602,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
           spread: defaults.spread,
           totalCost: computeTotalRoundTripCost(takerFee, defaults.slippage, defaults.spread),
           source: 'default',
-          ttlRemaining: getCacheTTLRemaining(symbol),
+          ttlRemaining: getCacheTTLRemaining('crypto_spot', symbol),
         };
       });
       
@@ -8627,8 +8630,9 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
       const { getOrSetCostMetrics, getCacheTTLRemaining } = await import('./core/cache/cost-cache.js');
       const { computeTotalRoundTripCost, getFrictionForAssetClass } = await import('./core/math/cost-model.js');
 
-      const metrics = getOrSetCostMetrics(symbol);
-      const ttl = getCacheTTLRemaining(symbol);
+      // The cache is the crypto lane: this endpoint answers for the crypto pair.
+      const metrics = getOrSetCostMetrics('crypto_spot', symbol);
+      const ttl = getCacheTTLRemaining('crypto_spot', symbol);
       const takerFee = getFrictionForAssetClass('crypto_spot').feeRateTaker; // P19-B7.2a: merge-site fee
       const totalCost = computeTotalRoundTripCost(takerFee, metrics.slippage, metrics.spread);
 
@@ -9382,21 +9386,29 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
       const openPositions = await storage.getActiveOpenPositions(mode);
       const wsSubscribed = krakenWebSocketAdapter.getSubscribedSymbols();
       
+      // B-SYMBOL-CLASS-IDENTITY G5b (b): each position is joined to this feed's subscribed set ONLY if its STORED class is
+      // the one this feed carries. An xStock on a coin's ticker used to read LINKED off the coin, and every other xStock
+      // read ORPHANED and turned health 'degraded'; both are now NOT_ON_THIS_FEED and out of the linked/orphaned counts.
+      // Per position, not per symbol: one ticker can be a crypto position (joined) and an xStock position (not).
       const linkageDetails = openPositions.map(pos => {
-        const isSubscribed = wsSubscribed.includes(pos.symbol);
+        const onThisFeed = krakenWebSocketAdapter.splitByCarriedClass('linkage',
+          [{ symbol: pos.symbol, assetClass: pos.assetClass }]).carried.length === 1;
+        const isSubscribed = onThisFeed && wsSubscribed.includes(pos.symbol);
         return {
           positionId: pos.id,
           symbol: pos.symbol,
+          assetClass: pos.assetClass,
           strategy: pos.strategyName,
           openedAt: pos.openedAt,
           isWebSocketSubscribed: isSubscribed,
-          linkageStatus: isSubscribed ? 'LINKED' : 'ORPHANED'
+          linkageStatus: !onThisFeed ? 'NOT_ON_THIS_FEED' : isSubscribed ? 'LINKED' : 'ORPHANED'
         };
       });
-      
+
       const orphanedCount = linkageDetails.filter(d => d.linkageStatus === 'ORPHANED').length;
       const linkedCount = linkageDetails.filter(d => d.linkageStatus === 'LINKED').length;
-      
+      const notOnThisFeedCount = linkageDetails.filter(d => d.linkageStatus === 'NOT_ON_THIS_FEED').length;
+
       res.json({
         ok: true,
         timestamp: new Date().toISOString(),
@@ -9405,8 +9417,9 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         wsSubscribedCount: wsSubscribed.length,
         linkedCount,
         orphanedCount,
+        notOnThisFeedCount,
         health: orphanedCount === 0 ? 'healthy' : 'degraded',
-        linkageDetails: req.query.raw === '1' ? linkageDetails : linkageDetails.filter(d => d.linkageStatus === 'ORPHANED'),
+linkageDetails: req.query.raw === '1' ? linkageDetails : linkageDetails.filter(d => d.linkageStatus === 'ORPHANED'),
         wsSubscribedSymbols: wsSubscribed
       });
     } catch (error: any) {
@@ -9429,7 +9442,10 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
       
       // Get open positions for the current mode
       const openPositions = await storage.getActiveOpenPositions(mode);
-      const positionSymbols = openPositions.map(p => p.symbol);
+      // B-SYMBOL-CLASS-IDENTITY P13 follow-on (G5b FINDING-1): only positions of the class this feed carries are mapped.
+      // An xStock on a coin's ticker would otherwise read as subscribed and ticking off the coin's feed; it is listed instead.
+      const { carried: positionSymbols, refused: otherClassSymbols } = krakenWebSocketAdapter.splitByCarriedClass('subscription_map',
+        openPositions.map(p => ({ symbol: p.symbol, assetClass: p.assetClass })));
       
       // Get subscription map data from adapter
       const subscriptionMap = await krakenWebSocketAdapter.getI7SubscriptionMap(positionSymbols);
@@ -9473,6 +9489,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
           unmappedTicks
         },
         active_positions: subscriptionMap,
+        symbols_not_on_this_feed: otherClassSymbols,
         allSubscribedSymbols: subscribedSymbols,
         allFirstTickSymbols: firstTickSymbols
       });
@@ -9582,13 +9599,13 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         storage.getActiveOpenPositions('paper'),
         storage.getActiveTrades('live')
       ]);
-      const activeSymbols = [...new Set([
-        ...paperPositions.map(t => t.symbol),
-        ...liveTrades.map(t => t.symbol)
-      ])];
-      
-      console.log(`[I7-PERSIST-FIX][COVERAGE] paperPositions=${paperPositions.length} liveTrades=${liveTrades.length} activeSymbols=${activeSymbols.length}`);
-      
+      // B-SYMBOL-CLASS-IDENTITY G5b (b): only positions of the class this feed carries, by each row's STORED class. An
+      // xStock on a coin's ticker would otherwise read as the coin; it is listed under symbols_not_on_this_feed instead.
+      const { carried: activeSymbols, refused: otherClassSymbols } = krakenWebSocketAdapter.splitByCarriedClass('coverage_map',
+        [...paperPositions, ...liveTrades].map(t => ({ symbol: t.symbol, assetClass: t.assetClass })));
+
+      console.log(`[I7-PERSIST-FIX][COVERAGE] paperPositions=${paperPositions.length} liveTrades=${liveTrades.length} activeSymbols=${activeSymbols.length} notOnThisFeed=${otherClassSymbols.length}`);
+
       const coverageMap = await krakenWebSocketAdapter.getI7CoverageMap(activeSymbols);
       const healthStatus = krakenWebSocketAdapter.getSubscriptionHealthStatus();
       
@@ -9607,7 +9624,8 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         description: 'WebSocket subscription coverage status',
         summary,
         symbols: coverageMap,
-        health: healthStatus
+        symbols_not_on_this_feed: otherClassSymbols,
+health: healthStatus
       });
     } catch (error: any) {
       console.error('[I7-WS-F] Error fetching coverage:', error);
@@ -9626,21 +9644,22 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         storage.getActiveOpenPositions('paper'),
         storage.getActiveTrades('live')
       ]);
-      const activeSymbols = [...new Set([
-        ...paperPositions.map(t => t.symbol),
-        ...liveTrades.map(t => t.symbol)
-      ])];
-      
+      // B-SYMBOL-CLASS-IDENTITY G5b (b): only positions of the class this feed carries, by each row's STORED class. An
+      // xStock on a coin's ticker would otherwise read as the coin; it is listed under symbols_not_on_this_feed instead.
+      const { carried: activeSymbols, refused: otherClassSymbols } = krakenWebSocketAdapter.splitByCarriedClass('coverage_audit',
+        [...paperPositions, ...liveTrades].map(t => ({ symbol: t.symbol, assetClass: t.assetClass })));
+
       const auditResults = await krakenWebSocketAdapter.auditWebSocketCoverage(activeSymbols);
-      
+
       res.json({
         ok: true,
         timestamp: new Date().toISOString(),
         phase: '8.8.3-I7-WS-F',
         description: 'WebSocket coverage audit results',
         total_symbols: activeSymbols.length,
+        symbols_not_on_this_feed: otherClassSymbols,
         audit: auditResults
-      });
+});
     } catch (error: any) {
       console.error('[I7-WS-F] Error running audit:', error);
       res.status(500).json({ ok: false, error: 'Failed to run I7-WS-F audit', message: error.message });
@@ -9658,13 +9677,12 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         storage.getActiveOpenPositions('paper'),
         storage.getActiveTrades('live')
       ]);
-      const activeSymbols = [...new Set([
-        ...paperPositions.map(t => t.symbol),
-        ...liveTrades.map(t => t.symbol)
-      ])];
+      // B-SYMBOL-CLASS-IDENTITY P13 follow-on (G5b FINDING-1): each row keeps its stored class; the adapter refuses
+      // any class its feed does not carry, so an xStock on a coin's ticker cannot subscribe the coin.
+      const activePositions = [...paperPositions, ...liveTrades].map(t => ({ symbol: t.symbol, assetClass: t.assetClass }));
       
       krakenWebSocketAdapter.markObj5OperatorSubscription();
-      const result = await krakenWebSocketAdapter.autoSubscribeMissingSymbols(activeSymbols);
+      const result = await krakenWebSocketAdapter.autoSubscribeMissingSymbols(activePositions);
       
       res.json({
         ok: true,
@@ -9690,20 +9708,21 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         storage.getActiveOpenPositions('paper'),
         storage.getActiveTrades('live')
       ]);
-      const activeSymbols = [...new Set([
-        ...paperPositions.map(t => t.symbol),
-        ...liveTrades.map(t => t.symbol)
-      ])];
-      
+      // B-SYMBOL-CLASS-IDENTITY G5b (b): only positions of the class this feed carries, by each row's STORED class. An
+      // xStock on a coin's ticker would otherwise read as the coin; it is listed under symbols_not_on_this_feed instead.
+      const { carried: activeSymbols, refused: otherClassSymbols } = krakenWebSocketAdapter.splitByCarriedClass('validate_map',
+        [...paperPositions, ...liveTrades].map(t => ({ symbol: t.symbol, assetClass: t.assetClass })));
+
       const validationResult = await krakenWebSocketAdapter.validateSymbolMapIntegrity(activeSymbols);
-      
+
       res.json({
         ok: true,
         timestamp: new Date().toISOString(),
         phase: '8.8.3-I7-WS-F',
         description: 'Symbol map validation results',
-        ...validationResult
-      });
+        ...validationResult,
+        symbols_not_on_this_feed: otherClassSymbols
+});
     } catch (error: any) {
       console.error('[I7-WS-F] Error validating map:', error);
       res.status(500).json({ ok: false, error: 'Failed to validate symbol map', message: error.message });
@@ -9772,10 +9791,10 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         storage.getActiveOpenPositions('paper'),
         storage.getActiveTrades('live')
       ]);
-      const allSymbols = [...new Set([
-        ...paperPositions.map(p => p.symbol),
-        ...liveTrades.map(t => t.symbol)
-      ])];
+      // B-SYMBOL-CLASS-IDENTITY P13 follow-on (G5b FINDING-1): the crypto feed's health is read for the class it carries.
+      // An xStock on a coin's ticker would otherwise read as healthy off the coin's subscription; it is listed instead.
+      const { carried: allSymbols, refused: otherClassSymbols } = krakenWebSocketAdapter.splitByCarriedClass('health_read',
+        [...paperPositions, ...liveTrades].map(t => ({ symbol: t.symbol, assetClass: t.assetClass })));
       
       const health = await krakenWebSocketAdapter.getI8CSubscriptionHealth(allSymbols);
       
@@ -9788,7 +9807,8 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
           stale_threshold_ms: 10000,
           audit_interval_ms: 5000
         },
-        ...health
+        ...health,
+        symbols_not_on_this_feed: otherClassSymbols
       });
     } catch (error: any) {
       console.error('[I8C] Error fetching subscription health:', error);
@@ -9812,10 +9832,10 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         storage.getActiveOpenPositions('paper'),
         storage.getActiveTrades('live')
       ]);
-      const allSymbols = [...new Set([
-        ...paperPositions.map(p => p.symbol),
-        ...liveTrades.map(t => t.symbol)
-      ])];
+      // B-SYMBOL-CLASS-IDENTITY P13 follow-on (G5b FINDING-1): only the class the crypto feed carries is subscribed or
+      // audited; an xStock on a coin's ticker is refused (and reported), never sent to the wire as the coin.
+      const { carried: allSymbols, refused: refusedSymbols } = krakenWebSocketAdapter.splitByCarriedClass('force_audit',
+        [...paperPositions, ...liveTrades].map(t => ({ symbol: t.symbol, assetClass: t.assetClass })));
       
       // Subscribe to all symbols (this is what the audit does)
       if (allSymbols.length > 0) {
@@ -9832,6 +9852,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         description: 'Forced subscription audit completed',
         symbols_audited: allSymbols.length,
         symbols_subscribed: allSymbols,
+        symbols_refused_other_class: refusedSymbols,
         health
       });
     } catch (error: any) {
@@ -9928,14 +9949,14 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         storage.getActiveOpenPositions('paper'),
         storage.getActiveTrades('live')
       ]);
-      
-      const activeSymbols = [...new Set([
-        ...paperPositions.map(t => t.symbol),
-        ...liveTrades.map(t => t.symbol)
-      ])];
-      
+
+      // B-SYMBOL-CLASS-IDENTITY G5b (b): only positions of the class this feed carries, by each row's STORED class. An
+      // xStock on a coin's ticker would otherwise read as the coin; it is listed under symbols_not_on_this_feed instead.
+      const { carried: activeSymbols, refused: otherClassSymbols } = krakenWebSocketAdapter.splitByCarriedClass('mapping_status',
+        [...paperPositions, ...liveTrades].map(t => ({ symbol: t.symbol, assetClass: t.assetClass })));
+
       // Get mapping details for each symbol
-      const mappingResults = activeSymbols.map(symbol => getSymbolMappingDetails(symbol));
+const mappingResults = activeSymbols.map(symbol => getSymbolMappingDetails(symbol));
       
       // Summarize results
       const summary = {
@@ -9956,8 +9977,9 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         description: 'Symbol mapping status for all active positions',
         summary,
         symbols: mappingResults,
-        unmappable_details: unmappableList
-      });
+        unmappable_details: unmappableList,
+        symbols_not_on_this_feed: otherClassSymbols
+});
     } catch (error: any) {
       console.error('[I7-MAP-FIX] Error checking symbol mappings:', error);
       res.status(500).json({
@@ -10146,14 +10168,14 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         storage.getActiveOpenPositions('paper'),
         storage.getActiveTrades('live')
       ]);
-      
-      const activeSymbols = [...new Set([
-        ...paperPositions.map(t => t.symbol),
-        ...liveTrades.map(t => t.symbol)
-      ])];
-      
+
+      // B-SYMBOL-CLASS-IDENTITY G5b (b): only positions of the class this feed carries, by each row's STORED class. An
+      // xStock on a coin's ticker would otherwise read as the coin; it is listed under symbols_not_on_this_feed instead.
+      const { carried: activeSymbols, refused: otherClassSymbols } = krakenWebSocketAdapter.splitByCarriedClass('pairs_audit',
+        [...paperPositions, ...liveTrades].map(t => ({ symbol: t.symbol, assetClass: t.assetClass })));
+
       const auditResult = krakenAssetPairsService.auditSymbols(activeSymbols);
-      
+
       // Get tier details for each active symbol (use resolveAny for any format)
       const symbolDetails = activeSymbols.map(symbol => {
         const entry = krakenAssetPairsService.resolveAny(symbol);
@@ -10175,8 +10197,9 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         timestamp: new Date().toISOString(),
         phase: '8.8.3-I7-MAP-AUTO',
         description: 'Audit of active positions mapping coverage',
+        symbols_not_on_this_feed: otherClassSymbols,
         audit: {
-          total_active: auditResult.total,
+total_active: auditResult.total,
           mapped: auditResult.mapped,
           tier1: auditResult.tier1,
           tier2: auditResult.tier2,
@@ -10417,7 +10440,9 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         const now = Date.now();
         
         const positions = await Promise.all(openPositions.map(async (pos: any) => {
-          const priceResult = await livePricingAdapter.getPriceWithFallback(pos.symbol, 5000);
+          // B-SYMBOL-CLASS-IDENTITY P6a: the position's stamp keys the price; no valid stamp = no price.
+          const _pxCls = asValidAssetClass((pos as { assetClass?: unknown }).assetClass);
+          const priceResult = _pxCls ? await livePricingAdapter.getPriceWithFallback(pos.symbol, _pxCls, 5000) : null;
           const sl = pos.stopLoss ? parseFloat(pos.stopLoss) : null;
           const tp = pos.takeProfit ? parseFloat(pos.takeProfit) : null;
           const currentPrice = priceResult?.price ?? null;
@@ -11888,7 +11913,9 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         let priceAgeMs = 0;
         let fallbackType: 'none' | 'rest_fallback' | 'entry_fallback' = 'entry_fallback';
         
-        const liveQuote = await livePricingAdapter.getPriceWithFallback(pos.symbol, 5000);
+        // B-SYMBOL-CLASS-IDENTITY P6a: the position's stamp keys the price; no valid stamp = no price.
+        const _pxCls = asValidAssetClass((pos as { assetClass?: unknown }).assetClass);
+        const liveQuote = _pxCls ? await livePricingAdapter.getPriceWithFallback(pos.symbol, _pxCls, 5000) : null;
         if (liveQuote && liveQuote.price !== null && liveQuote.source !== 'no_reliable_price') {
           currentPrice = liveQuote.price;
           priceSource = liveQuote.source;
@@ -11913,12 +11940,15 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         // Phase 8.8.3-C2: P/L Breakdown for cost transparency
         // Batch 18J: Canonical fee/slippage from exchange-defaults.ts
         const SLIPPAGE_PCT = CANONICAL_SLIPPAGE * 100; // 0.05% from exchange-defaults
-        // P19-B6.5d: prefer the carried position stamp (collision-correct); safe-resolve
-        // fallback so a bad symbol can't throw and 500 the P/L route. A stored position
-        // carries a NOT-NULL asset_class, so the fallback is defensive only.
-        let _pnlPosClass = asValidAssetClass((pos as { assetClass?: unknown }).assetClass) ?? safeResolveAssetClass(pos.symbol, 'kraken');
+        // P19-B6.5d + B-SYMBOL-CLASS-IDENTITY (row 19, #1024): the carried position stamp only — never re-derived
+        // from the ticker. A stored position carries a NOT-NULL asset_class, so the branch below is defensive: it keeps
+        // the P/L route from failing, labels the friction as display-only, and logs the missing stamp loudly.
+        // G2a r2 (Langston point 3): the cleaner alternative is to return the friction line as UNAVAILABLE rather than
+        // priced at crypto_spot. Not taken because that changes what the Dashboard renders, and Kyle froze Dashboard
+        // work on 2026-10-19 unless it breaks paper trading or the VTS; this branch has zero traffic (NOT NULL column).
+        let _pnlPosClass = asValidAssetClass((pos as { assetClass?: unknown }).assetClass);
         if (!_pnlPosClass) {
-          console.warn(`[P19-B6.5d][PNL_FEE] position ${pos.symbol} has no resolvable asset class; using crypto_spot friction for display only`);
+          console.error(`[B-SYMBOL-CLASS-IDENTITY][PNL_FEE][STAMP_MISSING] position ${pos.symbol} (${pos.id}) has no valid asset-class stamp; using crypto_spot friction for display only (no trading decision reads this)`);
           _pnlPosClass = 'crypto_spot';
         }
         const FEE_PCT = getFrictionForAssetClass(_pnlPosClass).feeRateTaker * 100; // B-4.5: DB-governed per-class
@@ -12002,9 +12032,10 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
           volume24h = parseFloat(pos.volume24h.toString());
           volumeBucket = (pos.volumeBucket as 'High' | 'Medium' | 'Low' | 'Very Low') || marketVolumeCache.classifyVolume(volume24h);
         } else {
-          // Fallback: try active filter pool
-          const poolInfo = activeFilterPool.getSymbolVolumeInfo(pos.symbol, 'paper');
-          if (poolInfo.volume24h > 0) {
+          // Fallback: try active filter pool — keyed by the position's class stamp (B-SYMBOL-CLASS-IDENTITY P9);
+          // no valid stamp = no lookup, so the row shows zero rather than another class's volume.
+          const poolInfo = _pxCls ? activeFilterPool.getSymbolVolumeInfo(_pxCls, pos.symbol, 'paper') : null;
+          if (poolInfo && poolInfo.volume24h > 0) {
             volume24h = poolInfo.volume24h;
             volumeBucket = poolInfo.volumeBucket;
           }
@@ -12444,7 +12475,9 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         let priceSource = 'entry_fallback';
         
         // Phase 8.8.3-I6: Use getPriceWithFallback (includes 5s staleness guard + REST fallback)
-        const liveQuote = await livePricingAdapter.getPriceWithFallback(pos.symbol, 5000);
+        // B-SYMBOL-CLASS-IDENTITY P6a: the position's stamp keys the price; no valid stamp = no price.
+        const _pxCls = asValidAssetClass((pos as { assetClass?: unknown }).assetClass);
+        const liveQuote = _pxCls ? await livePricingAdapter.getPriceWithFallback(pos.symbol, _pxCls, 5000) : null;
         let fallbackType: 'none' | 'rest_fallback' | 'entry_fallback' = 'entry_fallback';
         if (liveQuote && liveQuote.price !== null && liveQuote.source !== 'no_reliable_price') {
           currentPrice = liveQuote.price;

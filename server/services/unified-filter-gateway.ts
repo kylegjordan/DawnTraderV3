@@ -220,20 +220,6 @@ class UnifiedFilterGateway {
   }
 
   /**
-   * Check if a symbol is in the active pool
-   */
-  hasSymbol(symbol: string, mode: 'live' | 'paper'): boolean {
-    return activeFilterPool.hasSymbol(symbol, mode);
-  }
-
-  /**
-   * Get volume info for a symbol
-   */
-  getSymbolVolumeInfo(symbol: string, mode: 'live' | 'paper') {
-    return activeFilterPool.getSymbolVolumeInfo(symbol, mode);
-  }
-
-  /**
    * Get pool size
    */
   getPoolSize(mode: 'live' | 'paper'): number {

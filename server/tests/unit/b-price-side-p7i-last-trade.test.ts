@@ -43,12 +43,12 @@ const SYM = 'ZZP7I/USD';
 const adapter = livePricingAdapter as unknown as {
   priceCache: Map<string, any>;
   updateCache: (...a: any[]) => void;
-  getPriceWithFallback: (s: string, ms?: number) => Promise<any>;
-  fetchFromKrakenRest: (s: string) => Promise<any>;
+  getPriceWithFallback: (s: string, c: string, ms?: number) => Promise<any>;
+  fetchFromKrakenRest: (s: string, c: string) => Promise<any>;
 };
 
 afterEach(() => {
-  adapter.priceCache.delete(SYM);
+  adapter.priceCache.delete(livePricingAdapter.keyOf(SYM, 'crypto_spot'));
   restRateLimiter.clearSymbolCooldown(SYM);
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -80,8 +80,8 @@ describe('P-7i — the translator keeps the print apart from the mark (captured 
 describe('P-7i — the live-pricing adapter stores the print and its receipt time', () => {
   it('4. a ticker write stores the print beside the midpoint, and the exit read returns both', async () => {
     const f = ETH_FRAME.data[0];
-    adapter.updateCache(SYM, (f.bid + f.ask) / 2, 'kraken_ws', 'kraken_ws_ticker_mid', f.bid, f.ask, Date.now(), null, f.last);
-    const q = await adapter.getPriceWithFallback(SYM, 2000);
+    adapter.updateCache(SYM, 'crypto_spot', (f.bid + f.ask) / 2, 'kraken_ws', 'kraken_ws_ticker_mid', f.bid, f.ask, Date.now(), null, f.last);
+    const q = await adapter.getPriceWithFallback(SYM, 'crypto_spot', 2000);
     expect(q.price).toBeCloseTo(2576.63, 9);
     expect(q.lastTradePrice).toBe(2576.65);
     expect(typeof q.lastTradeReceivedAtMs).toBe('number');
@@ -90,10 +90,10 @@ describe('P-7i — the live-pricing adapter stores the print and its receipt tim
   it('5. a later write that carries NO print keeps the previous print WITH its original receipt time', () => {
     vi.useFakeTimers();
     vi.setSystemTime(1_700_000_000_000);
-    adapter.updateCache(SYM, 100, 'kraken_ws', 'kraken_ws_ticker_mid', 99, 101, Date.now(), null, 99.5);
+    adapter.updateCache(SYM, 'crypto_spot', 100, 'kraken_ws', 'kraken_ws_ticker_mid', 99, 101, Date.now(), null, 99.5);
     vi.setSystemTime(1_700_000_005_000);
-    adapter.updateCache(SYM, 100.2, 'kraken_ws', 'kraken_ws_book_mid', 99.9, 100.5, Date.now(), null, null);
-    const row = adapter.priceCache.get(SYM);
+    adapter.updateCache(SYM, 'crypto_spot', 100.2, 'kraken_ws', 'kraken_ws_book_mid', 99.9, 100.5, Date.now(), null, null);
+    const row = adapter.priceCache.get(livePricingAdapter.keyOf(SYM, 'crypto_spot'));
     expect(row.price).toBe(100.2);
     expect(row.lastTradePrice).toBe(99.5);
     expect(row.lastTradeReceivedAtMs).toBe(1_700_000_000_000); // not re-stamped by the book write
@@ -103,7 +103,7 @@ describe('P-7i — the live-pricing adapter stores the print and its receipt tim
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const body = { error: [], result: { ZZP7IUSD: { a: ['101', '1', '1.000'], b: ['99', '1', '1.000'], c: ['98.5', '0.1'] } } };
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }));
-    const r = await adapter.fetchFromKrakenRest(SYM);
+    const r = await adapter.fetchFromKrakenRest(SYM, 'crypto_spot');
     expect(r.producer).toBe('kraken_rest_poller');
     expect(r.price).toBe(100);
     expect(r.lastTradePrice).toBe(98.5);
@@ -113,13 +113,13 @@ describe('P-7i — the live-pricing adapter stores the print and its receipt tim
   it('7. a rate-limited re-serve carries the cached print and its ORIGINAL receipt time', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const OLD = 1_600_000_000_000;
-    adapter.priceCache.set(SYM, {
+    adapter.priceCache.set(livePricingAdapter.keyOf(SYM, 'crypto_spot'), {
       symbol: SYM, price: 80, timestamp: new Date(OLD).toISOString(), source: 'kraken_rest', producer: 'kraken_rest_poller',
       observedAt: OLD, cachedAt: Date.now(), bid: null, ask: null, sidesCapturedAtMs: null, venueObservedAtMs: null,
       lastTradePrice: 77, lastTradeReceivedAtMs: OLD,
     });
     restRateLimiter.check(SYM); // arm the cooldown -> the next REST ask is the re-serve
-    const r = await adapter.fetchFromKrakenRest(SYM);
+    const r = await adapter.fetchFromKrakenRest(SYM, 'crypto_spot');
     expect(r.producer).toBe('kraken_rest_rate_limited_reserve');
     expect(r.lastTradePrice).toBe(77);
     expect(r.lastTradeReceivedAtMs).toBe(OLD);
@@ -144,17 +144,17 @@ describe('P-7i r2 — Langston chunk-3 C1 and C2: the pair never splits, and eve
   it('9. ★ C1: an `undefined` print keeps the previous pair and never stamps a receipt time', () => {
     vi.useFakeTimers();
     vi.setSystemTime(1_700_000_000_000);
-    adapter.updateCache(SYM, 100, 'kraken_ws', 'kraken_ws_ticker_mid', 99, 101, Date.now(), null, 99.5);
+    adapter.updateCache(SYM, 'crypto_spot', 100, 'kraken_ws', 'kraken_ws_ticker_mid', 99, 101, Date.now(), null, 99.5);
     vi.setSystemTime(1_700_000_005_000);
-    adapter.updateCache(SYM, 100.1, 'kraken_ws', 'kraken_ws_ticker_mid', 99, 101, Date.now(), null, undefined);
-    const row = adapter.priceCache.get(SYM);
+    adapter.updateCache(SYM, 'crypto_spot', 100.1, 'kraken_ws', 'kraken_ws_ticker_mid', 99, 101, Date.now(), null, undefined);
+    const row = adapter.priceCache.get(livePricingAdapter.keyOf(SYM, 'crypto_spot'));
     expect(row.lastTradePrice).toBe(99.5);
     expect(row.lastTradeReceivedAtMs).toBe(1_700_000_000_000);
   });
 
-  it('10. ★ C1: on a fresh row, a three-argument write (the test-file shape) stores neither half', () => {
-    adapter.updateCache(SYM, 100, 'kraken_ws');
-    const row = adapter.priceCache.get(SYM);
+  it('10. ★ C1: on a fresh row, a write with no sides and no print (the minimal shape) stores neither half', () => {
+    adapter.updateCache(SYM, 'crypto_spot', 100, 'kraken_ws');
+    const row = adapter.priceCache.get(livePricingAdapter.keyOf(SYM, 'crypto_spot'));
     expect(row.lastTradePrice).toBeNull();
     expect(row.lastTradeReceivedAtMs).toBeNull();
   });
@@ -163,10 +163,10 @@ describe('P-7i r2 — Langston chunk-3 C1 and C2: the pair never splits, and eve
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.useFakeTimers();
     vi.setSystemTime(1_700_000_000_000);
-    adapter.updateCache(SYM, 100, 'kraken_ws', 'kraken_ws_ticker_mid', 99, 101, Date.now(), null, 99.5);
+    adapter.updateCache(SYM, 'crypto_spot', 100, 'kraken_ws', 'kraken_ws_ticker_mid', 99, 101, Date.now(), null, 99.5);
     vi.setSystemTime(1_700_000_120_000); // past the seed's 60 s keep-the-real-price window, so the seed writes
-    (livePricingAdapter as unknown as { seedLastKnownGoodPrice: (s: string, p: number) => void }).seedLastKnownGoodPrice(SYM, 98);
-    const row = adapter.priceCache.get(SYM);
+    (livePricingAdapter as unknown as { seedLastKnownGoodPrice: (s: string, c: string, p: number) => void }).seedLastKnownGoodPrice(SYM, 'crypto_spot', 98);
+    const row = adapter.priceCache.get(livePricingAdapter.keyOf(SYM, 'crypto_spot'));
     expect(row.source).toBe('entry_seed'); // control: the seed really wrote the row
     expect(row.lastTradePrice).toBe(99.5);
     expect(row.lastTradeReceivedAtMs).toBe(1_700_000_000_000);
@@ -174,8 +174,8 @@ describe('P-7i r2 — Langston chunk-3 C1 and C2: the pair never splits, and eve
 
   it('12. the seed on a row that never printed stores neither half', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    (livePricingAdapter as unknown as { seedLastKnownGoodPrice: (s: string, p: number) => void }).seedLastKnownGoodPrice(SYM, 98);
-    const row = adapter.priceCache.get(SYM);
+    (livePricingAdapter as unknown as { seedLastKnownGoodPrice: (s: string, c: string, p: number) => void }).seedLastKnownGoodPrice(SYM, 'crypto_spot', 98);
+    const row = adapter.priceCache.get(livePricingAdapter.keyOf(SYM, 'crypto_spot'));
     expect(row.source).toBe('entry_seed');
     expect(row.lastTradePrice).toBeNull();
     expect(row.lastTradeReceivedAtMs).toBeNull();

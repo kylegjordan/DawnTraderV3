@@ -80,23 +80,24 @@ describe('B67.2 — regimePhaseStore.tick', () => {
   });
 
   it('returns 0 on first tick for a new symbol', () => {
-    const age = regimePhaseStore.tick('BTC/USD', 'TREND_FRIENDLY_STABLE', 1000);
+    const age = regimePhaseStore.tick('crypto_spot', 'BTC/USD', 'TREND_FRIENDLY_STABLE', 1000);
     expect(age).toBe(0);
     expect(regimePhaseStore.size()).toBe(1);
   });
 
   it('returns increasing age for same regime on subsequent ticks', () => {
-    regimePhaseStore.tick('BTC/USD', 'TFS', 1000);
-    const age1 = regimePhaseStore.tick('BTC/USD', 'TFS', 1000 + 60_000);
+    regimePhaseStore.tick('crypto_spot', 'BTC/USD', 'TFS', 1000);
+    const age1 = regimePhaseStore.tick('crypto_spot', 'BTC/USD', 'TFS', 1000 + 60_000);
     expect(age1).toBe(60_000);
-    const age2 = regimePhaseStore.tick('BTC/USD', 'TFS', 1000 + 60 * 60_000);
+    const age2 = regimePhaseStore.tick('crypto_spot', 'BTC/USD', 'TFS', 1000 + 60 * 60_000);
     expect(age2).toBe(60 * 60_000);
   });
 
   it('resets to 0 on regime transition (same symbol, different regime)', () => {
-    regimePhaseStore.tick('BTC/USD', 'TFS', 1000);
-    regimePhaseStore.tick('BTC/USD', 'TFS', 1000 + 60_000);
+    regimePhaseStore.tick('crypto_spot', 'BTC/USD', 'TFS', 1000);
+    regimePhaseStore.tick('crypto_spot', 'BTC/USD', 'TFS', 1000 + 60_000);
     const ageAfterTransition = regimePhaseStore.tick(
+      'crypto_spot',
       'BTC/USD',
       'IMPULSE_EXPANSION',
       1000 + 90_000,
@@ -104,6 +105,7 @@ describe('B67.2 — regimePhaseStore.tick', () => {
     expect(ageAfterTransition).toBe(0);
     // Subsequent ticks in the new regime should accrue from the transition moment
     const age2 = regimePhaseStore.tick(
+      'crypto_spot',
       'BTC/USD',
       'IMPULSE_EXPANSION',
       1000 + 120_000,
@@ -112,11 +114,11 @@ describe('B67.2 — regimePhaseStore.tick', () => {
   });
 
   it('tracks multiple symbols independently', () => {
-    regimePhaseStore.tick('BTC/USD', 'TFS', 1000);
-    regimePhaseStore.tick('ETH/USD', 'IE', 1500);
+    regimePhaseStore.tick('crypto_spot', 'BTC/USD', 'TFS', 1000);
+    regimePhaseStore.tick('crypto_spot', 'ETH/USD', 'IE', 1500);
     expect(regimePhaseStore.size()).toBe(2);
-    const btcAge = regimePhaseStore.tick('BTC/USD', 'TFS', 1000 + 60_000);
-    const ethAge = regimePhaseStore.tick('ETH/USD', 'IE', 1500 + 60_000);
+    const btcAge = regimePhaseStore.tick('crypto_spot', 'BTC/USD', 'TFS', 1000 + 60_000);
+    const ethAge = regimePhaseStore.tick('crypto_spot', 'ETH/USD', 'IE', 1500 + 60_000);
     expect(btcAge).toBe(60_000);
     expect(ethAge).toBe(60_000);
   });
@@ -128,7 +130,7 @@ describe('B67.3.5 — regimePhaseStore backfill from OHLC history', () => {
   });
 
   it('legacy tick (no backfill ctx) preserves existing enteredAt=now behavior', () => {
-    const age = regimePhaseStore.tick('BTC/USD', 'TFS', 1000);
+    const age = regimePhaseStore.tick('crypto_spot', 'BTC/USD', 'TFS', 1000);
     expect(age).toBe(0);
   });
 
@@ -140,9 +142,8 @@ describe('B67.3.5 — regimePhaseStore backfill from OHLC history', () => {
       ohlcData: ohlc,
       dbsScore: 0.5,
       regimeConfig: DEFAULT_REGIME_CONFIG,
-      assetClass: 'crypto_spot' as const, // B79.0n.MCE: BackfillContext now requires assetClass.
     };
-    const age = regimePhaseStore.tick('BTC/USD', 'TFS', ohlc[ohlc.length - 1].timestamp + 1, ctx);
+    const age = regimePhaseStore.tick('crypto_spot', 'BTC/USD', 'TFS', ohlc[ohlc.length - 1].timestamp + 1, ctx);
     expect(age).toBe(0); // enteredAt = now → age 0
     expect(warnSpy.calls.some((c) => /insufficient_history/.test(c.join(' ')))).toBe(true);
     warnSpy.restore();
@@ -157,9 +158,8 @@ describe('B67.3.5 — regimePhaseStore backfill from OHLC history', () => {
       ohlcData: ohlc,
       dbsScore: 0.5,
       regimeConfig: DEFAULT_REGIME_CONFIG,
-      assetClass: 'crypto_spot' as const, // B79.0n.MCE: BackfillContext now requires assetClass.
     };
-    const age = regimePhaseStore.tick('BTC/USD', 'TREND_FRIENDLY_STABLE', now, ctx);
+    const age = regimePhaseStore.tick('crypto_spot', 'BTC/USD', 'TREND_FRIENDLY_STABLE', now, ctx);
     expect(age).toBe(12 * 60 * 60 * 1000); // exactly 12h (window cap)
   });
 
@@ -170,13 +170,12 @@ describe('B67.3.5 — regimePhaseStore backfill from OHLC history', () => {
       ohlcData: ohlc,
       dbsScore: 0.5,
       regimeConfig: DEFAULT_REGIME_CONFIG,
-      assetClass: 'crypto_spot' as const, // B79.0n.MCE: BackfillContext now requires assetClass.
     };
-    const age1 = regimePhaseStore.tick('BTC/USD', 'TREND_FRIENDLY_STABLE', now, ctx);
+    const age1 = regimePhaseStore.tick('crypto_spot', 'BTC/USD', 'TREND_FRIENDLY_STABLE', now, ctx);
     expect(age1).toBe(12 * 60 * 60 * 1000);
     // Second tick 1h later, same pair, same regime — should NOT re-backfill;
     // age advances by 1h.
-    const age2 = regimePhaseStore.tick('BTC/USD', 'TREND_FRIENDLY_STABLE', now + 60 * 60 * 1000, ctx);
+    const age2 = regimePhaseStore.tick('crypto_spot', 'BTC/USD', 'TREND_FRIENDLY_STABLE', now + 60 * 60 * 1000, ctx);
     expect(age2).toBe(13 * 60 * 60 * 1000);
   });
 
@@ -187,12 +186,12 @@ describe('B67.3.5 — regimePhaseStore backfill from OHLC history', () => {
       ohlcData: ohlc,
       dbsScore: 0.5,
       regimeConfig: DEFAULT_REGIME_CONFIG,
-      assetClass: 'crypto_spot' as const, // B79.0n.MCE: BackfillContext now requires assetClass.
     };
-    regimePhaseStore.tick('BTC/USD', 'TREND_FRIENDLY_STABLE', now, ctx);
+    regimePhaseStore.tick('crypto_spot', 'BTC/USD', 'TREND_FRIENDLY_STABLE', now, ctx);
     // Pair transitions to STRUCTURAL_TRANSITION — enteredAt should be the
     // transition moment, not a backfill-derived value.
     const ageAtTransition = regimePhaseStore.tick(
+      'crypto_spot',
       'BTC/USD',
       'STRUCTURAL_TRANSITION',
       now + 30 * 60 * 1000,
@@ -261,5 +260,141 @@ describe('B67.2 — applyPhasePreference', () => {
     expect(applyPhasePreference('adaptive_flow', 'EARLY', w, 0.5)).toBe(0.5);
     expect(applyPhasePreference('adaptive_flow', 'PRIME', w, 0.5)).toBe(0.5);
     expect(applyPhasePreference('adaptive_flow', 'LATE', w, 0.5)).toBe(0.5);
+  });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// B-SYMBOL-CLASS-IDENTITY P8 — the store is keyed by (asset class, symbol)
+// ═════════════════════════════════════════════════════════════════════════════
+describe('B-SYMBOL-CLASS-IDENTITY P8 — regimePhaseStore instrument key', () => {
+  beforeEach(() => {
+    regimePhaseStore.clear();
+  });
+
+  it('one ticker in two asset classes holds two independent ages', () => {
+    regimePhaseStore.tick('crypto_spot', 'DASH/USD', 'TFS', 1000);
+    regimePhaseStore.tick('xstock_spot', 'DASH/USD', 'IE', 5000);
+    expect(regimePhaseStore.size()).toBe(2);
+    // A transition on the xStock must not reset the coin's age.
+    expect(regimePhaseStore.tick('xstock_spot', 'DASH/USD', 'ST', 9000)).toBe(0);
+    expect(regimePhaseStore.tick('crypto_spot', 'DASH/USD', 'TFS', 61_000)).toBe(60_000);
+  });
+
+  it('peekAgeMs reads only the asked class', () => {
+    regimePhaseStore.tick('crypto_spot', 'SUI/USD', 'TFS', 1000);
+    expect(regimePhaseStore.peekAgeMs('crypto_spot', 'SUI/USD', 31_000)).toBe(30_000);
+    expect(regimePhaseStore.peekAgeMs('xstock_spot', 'SUI/USD', 31_000)).toBeUndefined();
+  });
+
+  it('two spellings of one coin share one entry', () => {
+    regimePhaseStore.tick('crypto_spot', 'XBT/USD', 'TFS', 1000);
+    expect(regimePhaseStore.peekAgeMs('crypto_spot', 'BTC/USD', 11_000)).toBe(10_000);
+    expect(regimePhaseStore.size()).toBe(1);
+  });
+
+  it('refuses an unknown class or a symbol carrying the key separator', () => {
+    expect(() => regimePhaseStore.tick('not_a_class' as any, 'BTC/USD', 'TFS', 1000)).toThrow(/ASSET_SYMBOL_KEY/);
+    expect(() => regimePhaseStore.tick('crypto_spot', 'BTC|USD', 'TFS', 1000)).toThrow(/ASSET_SYMBOL_KEY/);
+    expect(() => regimePhaseStore.peekAgeMs('not_a_class' as any, 'BTC/USD', 1000)).toThrow(/ASSET_SYMBOL_KEY/);
+    expect(regimePhaseStore.size()).toBe(0);
+  });
+
+  it('hydrate drops pre-P8 bare-ticker entries, counted and logged, and keeps keyed ones', () => {
+    const warnSpy = vi_spy_console_warn();
+    const now = 48 * 60 * 60 * 1000;
+    const fresh = { regime: 'TFS', enteredAt: now - 60_000, lastSeenAt: now - 1000 };
+    const result = regimePhaseStore._hydrateForTests(
+      {
+        'BTC/USD': fresh, // legacy bare ticker — no class, so dropped
+        'DASH/USD': fresh, // legacy bare ticker — dropped, never class-guessed
+        'crypto_spot|ETH/USD': fresh,
+        'xstock_spot|DASH/USD': fresh,
+        'crypto_spot|SOL/USD': { regime: 'TFS', enteredAt: 1, lastSeenAt: 1 }, // stale: last seen >24h before now
+      },
+      now,
+    );
+    expect(result).toEqual({ loaded: 2, expired: 1, legacyDropped: 2, malformed: 0 });
+    expect(regimePhaseStore.peekAgeMs('crypto_spot', 'ETH/USD', now)).toBe(60_000);
+    expect(regimePhaseStore.peekAgeMs('xstock_spot', 'DASH/USD', now)).toBe(60_000);
+    expect(regimePhaseStore.peekAgeMs('crypto_spot', 'DASH/USD', now)).toBeUndefined();
+    expect(regimePhaseStore.peekAgeMs('crypto_spot', 'BTC/USD', now)).toBeUndefined();
+    expect(warnSpy.calls.some((c) => /KEY_MIGRATION\] dropped 2 legacy/.test(c.join(' ')))).toBe(true);
+    warnSpy.restore();
+  });
+
+  it('hydrate logs nothing when there is no legacy entry (negative control)', () => {
+    const warnSpy = vi_spy_console_warn();
+    const now = 48 * 60 * 60 * 1000;
+    const r = regimePhaseStore._hydrateForTests(
+      { 'crypto_spot|ETH/USD': { regime: 'TFS', enteredAt: now - 1, lastSeenAt: now - 1 } },
+      now,
+    );
+    expect(r.legacyDropped).toBe(0);
+    expect(warnSpy.calls.some((c) => /KEY_MIGRATION/.test(c.join(' ')))).toBe(false);
+    warnSpy.restore();
+  });
+
+  it('hydrate throws on a malformed instrument key (corruption, not legacy)', () => {
+    const now = 1000;
+    const e = { regime: 'TFS', enteredAt: 1, lastSeenAt: 1 };
+    expect(() => regimePhaseStore._hydrateForTests({ 'bogus_class|BTC/USD': e }, now)).toThrow(/ASSET_SYMBOL_KEY/);
+    expect(() => regimePhaseStore._hydrateForTests({ '|BTC/USD': e }, now)).toThrow(/ASSET_SYMBOL_KEY/);
+    expect(() => regimePhaseStore._hydrateForTests({ 'crypto_spot|XBT/USD': e }, now)).toThrow(/canonical/);
+  });
+
+  // B-SYMBOL-CLASS-IDENTITY G3b call 9 (Langston): the value axis is counted, staleness is
+  // judged before the key is parsed, and a refusal commits nothing.
+  it('hydrate counts and logs entries with no regime or no finite enteredAt as malformed', () => {
+    const warnSpy = vi_spy_console_warn();
+    const now = 48 * 60 * 60 * 1000;
+    const r = regimePhaseStore._hydrateForTests(
+      {
+        'crypto_spot|ETH/USD': { regime: 'TFS', enteredAt: now - 60_000, lastSeenAt: now - 1000 },
+        'crypto_spot|SOL/USD': { regime: '', enteredAt: now - 60_000, lastSeenAt: now - 1000 } as any,
+        'crypto_spot|ADA/USD': { regime: 'TFS', enteredAt: Number.NaN, lastSeenAt: now - 1000 },
+        'crypto_spot|DOT/USD': null as any,
+      },
+      now,
+    );
+    expect(r).toEqual({ loaded: 1, expired: 0, legacyDropped: 0, malformed: 3 });
+    expect(regimePhaseStore.size()).toBe(1);
+    expect(warnSpy.calls.some((c) => /\[MALFORMED\] dropped 3 persisted entries/.test(c.join(' ')))).toBe(true);
+    warnSpy.restore();
+  });
+
+  it('hydrate logs no MALFORMED line when every value is well formed (negative control)', () => {
+    const warnSpy = vi_spy_console_warn();
+    const now = 48 * 60 * 60 * 1000;
+    const r = regimePhaseStore._hydrateForTests(
+      { 'crypto_spot|ETH/USD': { regime: 'TFS', enteredAt: now - 1, lastSeenAt: now - 1 } },
+      now,
+    );
+    expect(r.malformed).toBe(0);
+    expect(warnSpy.calls.some((c) => /MALFORMED/.test(c.join(' ')))).toBe(false);
+    warnSpy.restore();
+  });
+
+  it('a stale entry with a bad key is expired, not refused (staleness before the key parse)', () => {
+    const now = 48 * 60 * 60 * 1000;
+    const stale = { regime: 'TFS', enteredAt: 1, lastSeenAt: 1 };
+    const r = regimePhaseStore._hydrateForTests({ 'bogus_class|BTC/USD': stale }, now);
+    expect(r).toEqual({ loaded: 0, expired: 1, legacyDropped: 0, malformed: 0 });
+  });
+
+  it('a refused key commits nothing: the good entry before it is absent from the store', () => {
+    const now = 48 * 60 * 60 * 1000;
+    const fresh = { regime: 'TFS', enteredAt: now - 60_000, lastSeenAt: now - 1000 };
+    let message = '';
+    try {
+      regimePhaseStore._hydrateForTests({ 'crypto_spot|ETH/USD': fresh, 'bogus_class|BTC/USD': fresh }, now);
+    } catch (err) {
+      message = err instanceof Error ? err.message : String(err);
+    }
+    expect(message).toMatch(/\[KEY_REFUSED\]/);
+    expect(message).toMatch(/nothing committed/);
+    expect(message).toMatch(/1 staged/);
+    expect(message).toMatch(/ASSET_SYMBOL_KEY/);
+    expect(regimePhaseStore.size()).toBe(0);
+    expect(regimePhaseStore.peekAgeMs('crypto_spot', 'ETH/USD', now)).toBeUndefined();
   });
 });

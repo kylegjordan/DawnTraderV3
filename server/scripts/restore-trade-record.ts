@@ -2,7 +2,7 @@
  * B-CLOSE-WRITER-COSTS P-12 — the operator's invoker for the trade-record restore (Langston Part B BLOCKER-2: the route has
  * no client caller and the shell API tool refuses writes, so without this nobody could run the remedy).
  *
- * When a close is refused because a position's open trade record is MISSING (alert `close-record-unresolved-<mode>-<symbol>`),
+ * When a close is refused because a position's open trade record is MISSING (alert `close-record-unresolved-<mode>-<assetClass>|<symbol>`, B-SYMBOL-CLASS-IDENTITY P11),
  * run on staging, as the deploy user, from the app directory:
  *
  *   npx tsx server/scripts/restore-trade-record.ts <positionId> --by <actor>

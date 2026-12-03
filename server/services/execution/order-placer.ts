@@ -44,16 +44,15 @@ import { referenceFillPrice, closeFillCosts } from '../../core/math/trade-pnl.js
 
 /**
  * Returns the per-class fee percentage (e.g. 0.26 for 0.26%) for a symbol.
- * P19-B6.5d (OBJ-4): an optional carried asset-class stamp is threaded so the fill fee
- * is priced by the order's actual class (collision-correct), not re-derived from the
- * symbol. The engine resolver falls back to symbol-resolution when the stamp is absent.
+ * P19-B6.5d (OBJ-4) + B-SYMBOL-CLASS-IDENTITY P4: the carried asset-class stamp is REQUIRED,
+ * so the fill fee is priced by the order's actual class and never re-derived from the symbol.
  */
-export type FeePercentResolver = (symbol: string, assetClass?: AssetClass) => number;
+export type FeePercentResolver = (symbol: string, assetClass: AssetClass) => number;
 
 export class PaperOrderPlacer implements OrderPlacer {
   /**
    * @param feePercentFor Per-asset-class fee resolver (B-4.5), e.g.
-   *                      `(symbol) => this.feePercentFor(symbol)` from the engine.
+   *                      `(s, ac) => this.feePercentFor(s, ac)` from the engine (the class is required, P4).
    */
   constructor(private readonly feePercentFor: FeePercentResolver) {}
 

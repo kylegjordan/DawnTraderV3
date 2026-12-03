@@ -88,7 +88,7 @@ router.post('/run-passive', requireAuth, async (req: Request, res: Response) => 
     const snapshots: Array<{ symbol: string; price: number; timestamp: number }> = [];
     
     for (const symbol of symbols) {
-      const cached = priceCache.getCachedPrice(symbol);
+      const cached = priceCache.getCachedPrice(symbol, 'crypto_spot');
       if (cached && cached.price > 0) {
         snapshots.push({
           symbol,

@@ -328,7 +328,7 @@ describe('B-EXIT-PROVENANCE — the exit stamp cannot be satisfied by a non-prov
     // which is the entire safety property of the split (B-PRICE-AGE-TRUTH ships provenance only;
     // refusal is carved out and gated on #971).
     const src = code(LPA);
-    const call = src.indexOf('const krakenResult = await this.fetchFromKrakenRest(symbol);');
+    const call = src.indexOf('const krakenResult = await this.fetchFromKrakenRest(symbol, assetClass);');
     expect(call).toBeGreaterThan(-1);
     // ⛔ ROUND 3 FOUND THIS SLICE UNGUARDED **AND MISFIRING**, and the commit that claimed to
     //    harden "both slices" missed it because there are THREE, not two. Its old bound was the
@@ -369,7 +369,8 @@ describe('B-EXIT-PROVENANCE — the exit stamp cannot be satisfied by a non-prov
 
     const seed = (price: unknown) => {
       const a = livePricingAdapter as unknown as { priceCache: Map<string, unknown> };
-      a.priceCache.set(SYM, {
+      // B-SYMBOL-CLASS-IDENTITY P6a: the cache is keyed by (class, symbol).
+      a.priceCache.set(livePricingAdapter.keyOf(SYM, 'crypto_spot'), {
         symbol: SYM, price, timestamp: new Date(OLD_OBSERVED).toISOString(),
         source: 'kraken_rest', producer: 'kraken_rest_poller',
         observedAt: OLD_OBSERVED, cachedAt: Date.now(),
@@ -385,9 +386,9 @@ describe('B-EXIT-PROVENANCE — the exit stamp cannot be satisfied by a non-prov
       restRateLimiter.check(SYM);            // arms the cooldown -> next call is blocked
       const before = restRateLimiter.getStats().blockedCount;
       const a = livePricingAdapter as unknown as {
-        fetchFromKrakenRest: (s: string) => Promise<{ price: number; observedAt: number; producer: string } | null>;
+        fetchFromKrakenRest: (s: string, c: string) => Promise<{ price: number; observedAt: number; producer: string } | null>;
       };
-      const out = await a.fetchFromKrakenRest(SYM);
+      const out = await a.fetchFromKrakenRest(SYM, 'crypto_spot');
       const took = restRateLimiter.getStats().blockedCount > before;
       return { out, took };
     };
@@ -397,7 +398,7 @@ describe('B-EXIT-PROVENANCE — the exit stamp cannot be satisfied by a non-prov
     //    routine CI speed-up and nothing in this repo pins the default. Clean up explicitly
     //    rather than relying on a config value we do not control.
     afterEach(() => {
-      (livePricingAdapter as unknown as { priceCache: Map<string, unknown> }).priceCache.delete(SYM);
+      (livePricingAdapter as unknown as { priceCache: Map<string, unknown> }).priceCache.delete(livePricingAdapter.keyOf(SYM, 'crypto_spot'));
       restRateLimiter.clearSymbolCooldown(SYM);
     });
 
@@ -429,9 +430,9 @@ describe('B-EXIT-PROVENANCE — the exit stamp cannot be satisfied by a non-prov
       seed(77.5);
       restRateLimiter.check(SYM);            // arm the cooldown -> the REST leg will be blocked
       const a = livePricingAdapter as unknown as {
-        fetchLivePrice: (s: string) => Promise<{ source: string; producer: string; observedAt: number | null } | null>;
+        fetchLivePrice: (s: string, c: string) => Promise<{ source: string; producer: string; observedAt: number | null } | null>;
       };
-      const q = await a.fetchLivePrice(SYM);
+      const q = await a.fetchLivePrice(SYM, 'crypto_spot');
       expect(q).not.toBeNull();
       // the actionability property, asserted on the EMITTED value rather than on source text
       expect(q!.source).toBe('kraken_rest');
@@ -469,17 +470,17 @@ describe('B-EXIT-PROVENANCE — the exit stamp cannot be satisfied by a non-prov
     const OLD_OBSERVED = 1_600_000_000_000;
 
     afterEach(() => {
-      (livePricingAdapter as unknown as { priceCache: Map<string, unknown> }).priceCache.delete(SYM);
+      (livePricingAdapter as unknown as { priceCache: Map<string, unknown> }).priceCache.delete(livePricingAdapter.keyOf(SYM, 'crypto_spot'));
       restRateLimiter.clearSymbolCooldown(SYM);
     });
 
     it('a rate-limited re-serve reaches getPriceWithFallback carrying its ORIGINAL age', async () => {
       const a = livePricingAdapter as unknown as {
         priceCache: Map<string, unknown>;
-        fetchPrice: (s: string) => Promise<void>;
-        getPriceWithFallback: (s: string, ms?: number) => Promise<{ observedAt: number | null; producer: string; source: string } | null>;
+        fetchPrice: (s: string, c: string) => Promise<void>;
+        getPriceWithFallback: (s: string, c: string, ms?: number) => Promise<{ observedAt: number | null; producer: string; source: string } | null>;
       };
-      a.priceCache.set(SYM, {
+      a.priceCache.set(livePricingAdapter.keyOf(SYM, 'crypto_spot'), {
         symbol: SYM, price: 555.5, timestamp: new Date(OLD_OBSERVED).toISOString(),
         source: 'kraken_rest', producer: 'kraken_rest_poller',
         observedAt: OLD_OBSERVED, cachedAt: Date.now(),
@@ -487,10 +488,10 @@ describe('B-EXIT-PROVENANCE — the exit stamp cannot be satisfied by a non-prov
 
       restRateLimiter.check(SYM);                 // arm -> the next REST ask is blocked
       const before = restRateLimiter.getStats().blockedCount;
-      await a.fetchPrice(SYM);                    // the REAL cache writer, through :538
+      await a.fetchPrice(SYM, 'crypto_spot');                    // the REAL cache writer, through :538
       expect(restRateLimiter.getStats().blockedCount).toBeGreaterThan(before);  // positive control
 
-      const q = await a.getPriceWithFallback(SYM, 2000);   // exactly what the engine calls
+      const q = await a.getPriceWithFallback(SYM, 'crypto_spot', 2000);   // exactly what the engine calls
       expect(q).not.toBeNull();
       // ⛔ THE ASSERTION THE ENGINE ACTUALLY DEPENDS ON. Mutate :538 to a bare Date.now() and
       //    this is the only test in the repo that goes red.

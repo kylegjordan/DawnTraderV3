@@ -3,7 +3,7 @@
 // Kyle KD-24 (modes are independent) and KD-25 (one position per symbol per mode). What this file pins:
 //   M-1..M-4  the REAL storage methods, run against a recording stand-in for the database; each query's WHERE clause is
 //             rendered to SQL by drizzle's own dialect, so the test reads the query that would be sent — not source text.
-//   M-5       the declared schema: exactly ONE uniqueness rule on the table, (symbol, mode).
+//   M-5       the declared schema: exactly ONE uniqueness rule on the table, (symbol, asset_class, mode) since P15.
 //   M-6       the migration: refuses unless the old rule is exactly unique_symbol_side, swaps it, bounds its lock wait.
 //   M-7       the engine's open insert names `mode` and pins `side: 'buy'` (pre-audit (d): side left the key).
 //   M-8       every getActiveOpenPositions call site passes a TradingMode (P-7) and the unused by-symbol read is gone (OBJ-8).
@@ -60,7 +60,7 @@ beforeEach(() => {
 });
 
 const SRC = (p: string) => readFileSync(resolve(__dirname, '../..', p), 'utf8').replace(/\r\n/g, '\n');
-const OPEN = { symbol: 'BTC/USD', strategyName: 'momentum', side: 'buy', quantity: '1', avgPrice: '100' } as never;
+const OPEN = { symbol: 'BTC/USD', assetClass: 'crypto_spot', strategyName: 'momentum', side: 'buy', quantity: '1', avgPrice: '100' } as never;
 
 describe('B-CLOSE-WRITER-COSTS — open positions carry their mode (KD-24, KD-25)', () => {
   it('M-1 getActiveOpenPositions reads ONLY the asked mode', async () => {
@@ -85,14 +85,16 @@ describe('B-CLOSE-WRITER-COSTS — open positions carry their mode (KD-24, KD-25
   });
 
   it('M-4 a duplicate (23505) returns the winner IN THIS MODE with created=false (#508 compensation)', async () => {
-    cap.insertError = Object.assign(new Error('duplicate key value violates unique constraint "unique_symbol_mode"'), { code: '23505' });
+    // B-SYMBOL-CLASS-IDENTITY P15: the rule is now (symbol, asset_class, mode) and the winner read carries the class.
+    cap.insertError = Object.assign(new Error('duplicate key value violates unique constraint "unique_symbol_class_mode"'), { code: '23505', constraint: 'unique_symbol_class_mode' });
     cap.rows = [{ id: 'pos-winner' }];
     const r = await storage.createActiveOpenPosition('paper', OPEN);
     expect(r).toEqual({ position: { id: 'pos-winner' }, created: false });
     const q = lastWhere();
     expect(q.sql).toMatch(/"active_open_positions"\."symbol" = \$1/);
-    expect(q.sql).toMatch(/"active_open_positions"\."mode" = \$2/);
-    expect(q.params).toEqual(['BTC/USD', 'paper']);
+    expect(q.sql).toMatch(/"active_open_positions"\."asset_class" = \$2/);
+    expect(q.sql).toMatch(/"active_open_positions"\."mode" = \$3/);
+    expect(q.params).toEqual(['BTC/USD', 'crypto_spot', 'paper']);
   });
 
   it('M-4b findOpenTradeRecord fetches 4 so a count under its cap states the cap (Langston inc-1 C-2)', async () => {
@@ -106,7 +108,7 @@ describe('B-CLOSE-WRITER-COSTS — open positions carry their mode (KD-24, KD-25
     expect(cap.limits[cap.limits.length - 1]).toBe(4);
   });
 
-  it('M-5 the schema declares exactly ONE uniqueness rule on the table: (symbol, mode)', () => {
+  it('M-5 the schema declares exactly ONE uniqueness rule on the table: (symbol, asset_class, mode)', () => {
     const src = SRC('../shared/schema.ts');
     const start = src.indexOf('export const activeOpenPositions = pgTable("active_open_positions"');
     const end = src.indexOf('}));', start);
@@ -115,7 +117,9 @@ describe('B-CLOSE-WRITER-COSTS — open positions carry their mode (KD-24, KD-25
     expect(block).toContain('mode: tradingModeEnum("mode").notNull()');
     const rules = block.match(/\b(unique|uniqueIndex)\(/g) ?? [];
     expect(rules).toHaveLength(1);
-    expect(block).toContain('unique("unique_symbol_mode").on(table.symbol, table.mode)');
+    // B-SYMBOL-CLASS-IDENTITY P15 moved the rule from (symbol, mode); M-6 below still pins the 2026-11-05 migration,
+    // which is history and immutable — the P15 migration is pinned in b-symbol-class-identity-p15-open-key.test.ts.
+    expect(block).toContain('unique("unique_symbol_class_mode").on(table.symbol, table.assetClass, table.mode)');
   });
 
   it('M-6 the migration refuses on an unexpected rule set, swaps the rule in one transaction, bounds its lock wait', () => {

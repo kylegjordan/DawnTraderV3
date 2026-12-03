@@ -26,12 +26,13 @@
  *
  * ── State ─────────────────────────────────────────────────────────────────
  *
- * Per-pair regime age tracked by `regimePhaseStore` singleton (this module).
- * In-memory only for v1 (cold-start warmup acceptable). Pattern matches
- * directional-bias-store from B63 Item 16.
+ * Per-instrument regime age tracked by `regimePhaseStore` singleton (this module),
+ * keyed by the shared instrument key assetSymbolKey(assetClass, symbol)
+ * (B-SYMBOL-CLASS-IDENTITY P8) and persisted to disk (B67.2.1 follow-up, below).
+ * Pattern matches directional-bias-store from B63 Item 16.
  *
  * Lifecycle:
- *   regimePhaseStore.tick(symbol, currentRegime, now)  → returns ageMs
+ *   regimePhaseStore.tick(assetClass, symbol, currentRegime, now)  → returns ageMs
  *   computePhase(ageMs, earlyMaxHours, primeMaxHours)  → 'EARLY' | 'PRIME' | 'LATE'
  *   applyPhasePreference(strategy, phase, weights, baseConf)  → modulated confidence
  * ══════════════════════════════════════════════════════════════════════════════
@@ -41,9 +42,17 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { OHLCData, RegimeConfig } from '../../types/market-regime.types';
 import { calculatePairRegime } from './market-regime';
-// B79.0n.MCE: AssetClass threaded through BackfillContext so the backfill
-// walk re-runs calculatePairRegime with the pair's real asset class.
+// B79.0n.MCE: the backfill walk re-runs calculatePairRegime with the pair's real
+// asset class. B-SYMBOL-CLASS-IDENTITY P8: the class is now a tick() argument (one
+// source for both the store key and the backfill), no longer a BackfillContext field.
 import type { AssetClass } from '../../../shared/asset-classes';
+// B-SYMBOL-CLASS-IDENTITY P8: the store is keyed by the ONE instrument key, so one
+// ticker in two asset classes (regime is per class, System Manual B-4.7) holds two ages.
+import {
+  ASSET_SYMBOL_KEY_SEPARATOR,
+  assetSymbolKey,
+  parseAssetSymbolKey,
+} from '../../markets/asset-symbol-key';
 
 export type RegimePhase = 'EARLY' | 'PRIME' | 'LATE';
 
@@ -72,12 +81,8 @@ export interface BackfillContext {
   dbsScore: number;
   /** Resolved regime config from module_constants. */
   regimeConfig: RegimeConfig;
-  /**
-   * B79.0n.MCE: REQUIRED — the pair's asset class. The backfill walk re-runs
-   * `calculatePairRegime`, which now requires an explicit asset class so the
-   * historical re-classification uses the correct per-class regime thresholds.
-   */
-  assetClass: AssetClass;
+  // B-SYMBOL-CLASS-IDENTITY P8: `assetClass` moved from here to tick()'s first
+  // argument, so the key and the backfill walk cannot be handed two different classes.
   /** Optional: number of windows to walk backward (default 12). */
   windowsToWalk?: number;
   /** Optional: window size in ms (default 60min). */
@@ -109,15 +114,35 @@ interface PairPhaseEntry {
  * (which gets wiped on pm2 restart) into /home/deploy/dawntrader/data/. Same
  * path-family as outcomeFeedbackStore + active-portfolio-manager state. The
  * constructor prefers the new path; falls back to legacy /tmp/ for one
- * migration cycle. Unlike outcomeFeedbackStore, there is NO key-shape
- * change — the phase store has always been keyed by `symbol` (asset class
- * doesn't enter the key because symbols don't collide cross-class).
+ * migration cycle.
+ *
+ * B-SYMBOL-CLASS-IDENTITY P8 (2026-12-02): the key changed from the bare ticker
+ * to assetSymbolKey(assetClass, symbol). The note that stood here said symbols
+ * "don't collide cross-class"; that stopped being true when coins and xStocks
+ * began sharing tickers (DASH/USD, SUI/USD). A persisted bare-ticker entry
+ * carries no class, so hydrate DROPS it, counted and logged — a declared
+ * one-time cold start (Langston's P8 condition) — and never assigns a class
+ * guessed from the ticker (#1075). MCE re-backfills each from OHLC on its
+ * first tick; until then the freshness factor reads cold-start neutral.
  */
 const PERSIST_FILE_NEW = '/home/deploy/dawntrader/data/regime-phase-store.json';
 const PERSIST_FILE_LEGACY = '/tmp/regime-phase-store.json';
 const STALE_HARD_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24h: drop entries older than this
 
+/** Counts from one hydrate of persisted state (B-SYMBOL-CLASS-IDENTITY P8 + G3b). */
+interface HydrateCounts {
+  loaded: number;
+  expired: number;
+  legacyDropped: number;
+  malformed: number;
+}
+/** A validated hydrate not yet applied to the live store. */
+interface StagedHydrate extends HydrateCounts {
+  entries: Map<string, PairPhaseEntry>;
+}
+
 class RegimePhaseStore {
+  /** Keyed by assetSymbolKey(assetClass, symbol) — B-SYMBOL-CLASS-IDENTITY P8. */
   private entries: Map<string, PairPhaseEntry> = new Map();
   private dirty: boolean = false;
 
@@ -129,25 +154,10 @@ class RegimePhaseStore {
     const now = Date.now();
     // B79.0n.CONFIDENCE-CHAIN: try NEW persistent path first.
     if (fs.existsSync(PERSIST_FILE_NEW)) {
+      let data: Record<string, PairPhaseEntry>;
       try {
         const raw = fs.readFileSync(PERSIST_FILE_NEW, 'utf-8');
-        const data = JSON.parse(raw) as Record<string, PairPhaseEntry>;
-        let loaded = 0;
-        let expired = 0;
-        for (const [symbol, entry] of Object.entries(data)) {
-          if (entry && entry.regime && Number.isFinite(entry.enteredAt)) {
-            if (entry.lastSeenAt && now - entry.lastSeenAt > STALE_HARD_EXPIRY_MS) {
-              expired++;
-              continue;
-            }
-            this.entries.set(symbol, entry);
-            loaded++;
-          }
-        }
-        console.log(
-          `[B67.2][regimePhaseStore] Loaded ${loaded} pairs from NEW path ${PERSIST_FILE_NEW} (expired ${expired})`,
-        );
-        return;
+        data = JSON.parse(raw) as Record<string, PairPhaseEntry>;
       } catch (err) {
         // HARD-FAIL on corrupt new-path data — no silent fallback to legacy
         // (consistent with outcomeFeedbackStore disposition per Langston Step 2
@@ -159,36 +169,50 @@ class RegimePhaseStore {
           (err instanceof Error ? err.message : String(err)),
         );
       }
+      // B-SYMBOL-CLASS-IDENTITY G3b call 9 (Langston): the JSON parsed, so a refusal here is
+      // a KEY refusal, not unparseable JSON. Still a hard fail (the key is the identity), but
+      // named as what it is. Nothing is committed to the store unless the whole file passes.
+      let staged: StagedHydrate;
+      try {
+        staged = this.stageHydrate(data, now);
+      } catch (err) {
+        throw new Error(
+          `[B67.2][regimePhaseStore][load-key-refused] new-path file at ${PERSIST_FILE_NEW} parsed, ` +
+          `but a persisted instrument key was refused — cowardly refusing to load a partial store or ` +
+          `fall back to legacy /tmp/ data. Manual investigation required. ` +
+          (err instanceof Error ? err.message : String(err)),
+        );
+      }
+      this.commitHydrate(staged);
+      console.log(
+        `[B67.2][regimePhaseStore] Loaded ${staged.loaded} pairs from NEW path ${PERSIST_FILE_NEW} ` +
+          `(expired ${staged.expired}, malformed ${staged.malformed}, legacy dropped ${staged.legacyDropped})`,
+      );
+      return;
     }
 
-    // NEW path absent — fall back to LEGACY /tmp/ once. No re-key needed
-    // (regime-phase-store has always been symbol-keyed; B79.0n.CONFIDENCE-CHAIN
-    // only changes the file path).
+    // NEW path absent — fall back to LEGACY /tmp/ once. Its entries go through the
+    // same hydrate as the new path, so a pre-P8 bare-ticker entry is dropped and
+    // counted here too (B-SYMBOL-CLASS-IDENTITY P8).
     if (fs.existsSync(PERSIST_FILE_LEGACY)) {
       try {
         const raw = fs.readFileSync(PERSIST_FILE_LEGACY, 'utf-8');
         const data = JSON.parse(raw) as Record<string, PairPhaseEntry>;
-        let loaded = 0;
-        let expired = 0;
-        for (const [symbol, entry] of Object.entries(data)) {
-          if (entry && entry.regime && Number.isFinite(entry.enteredAt)) {
-            if (entry.lastSeenAt && now - entry.lastSeenAt > STALE_HARD_EXPIRY_MS) {
-              expired++;
-              continue;
-            }
-            this.entries.set(symbol, entry);
-            loaded++;
-          }
-        }
+        // Staged, then committed only if the whole file passes: a refused key leaves the store
+        // empty (cold start) rather than half-loaded and then persisted truncated to the NEW path
+        // (B-SYMBOL-CLASS-IDENTITY G3b call 9, Langston).
+        const staged = this.stageHydrate(data, now);
+        this.commitHydrate(staged);
         console.log(
-          `[B67.2][regimePhaseStore] Loaded ${loaded} pairs from LEGACY path ${PERSIST_FILE_LEGACY} ` +
-          `(expired ${expired}); will persist to NEW path on next write`,
+          `[B67.2][regimePhaseStore] Loaded ${staged.loaded} pairs from LEGACY path ${PERSIST_FILE_LEGACY} ` +
+          `(expired ${staged.expired}, malformed ${staged.malformed}, legacy dropped ${staged.legacyDropped}); ` +
+          `will persist to NEW path on next write`,
         );
         // Persist immediately to the new path so subsequent boots use it.
         this.saveToDisk();
       } catch (err) {
         console.warn(
-          '[B67.2][regimePhaseStore] Failed to load LEGACY persisted state:',
+          '[B67.2][regimePhaseStore] Failed to load LEGACY persisted state (nothing loaded, cold start):',
           err instanceof Error ? err.message : err,
         );
       }
@@ -200,11 +224,86 @@ class RegimePhaseStore {
     );
   }
 
+  /**
+   * B-SYMBOL-CLASS-IDENTITY P8 + G3b call 9 — validate persisted entries into a STAGED map.
+   * Nothing touches the live store here; commitHydrate applies the result only after the
+   * whole file has passed, so a refusal can never leave a partial store behind.
+   *
+   * Order per entry:
+   *  1. A key without the separator is a pre-P8 bare-ticker entry: it carries no asset
+   *     class, so it is DROPPED and counted (declared one-time cold start, Langston's P8
+   *     condition). The class is never guessed from the ticker (#1075).
+   *  2. A value without a regime or a finite enteredAt is MALFORMED: dropped and counted
+   *     (it was dropped silently before G3b).
+   *  3. An entry last seen more than 24h ago is EXPIRED: dropped and counted — before the
+   *     key is parsed, so an entry that would be discarded anyway cannot refuse the load.
+   *  4. A key WITH the separator that does not parse is not legacy, it is corruption, and
+   *     THROWS: the key is the instrument's identity. On the NEW path that refuses boot
+   *     as [load-key-refused]; on the LEGACY path the whole legacy load is skipped.
+   */
+  private stageHydrate(data: Record<string, PairPhaseEntry>, now: number): StagedHydrate {
+    const staged = new Map<string, PairPhaseEntry>();
+    let expired = 0;
+    let legacyDropped = 0;
+    let malformed = 0;
+    for (const [key, entry] of Object.entries(data)) {
+      if (!key.includes(ASSET_SYMBOL_KEY_SEPARATOR)) {
+        legacyDropped++;
+        continue;
+      }
+      if (!entry || !entry.regime || !Number.isFinite(entry.enteredAt)) {
+        malformed++;
+        continue;
+      }
+      if (entry.lastSeenAt && now - entry.lastSeenAt > STALE_HARD_EXPIRY_MS) {
+        expired++;
+        continue;
+      }
+      try {
+        parseAssetSymbolKey(key); // throws on a malformed or non-canonical instrument key
+      } catch (err) {
+        throw new Error(
+          `[regimePhaseStore][KEY_REFUSED] persisted key ${JSON.stringify(key)} refused ` +
+            `(before refusal: ${staged.size} staged, ${legacyDropped} legacy, ${malformed} malformed, ` +
+            `${expired} expired; nothing committed): ` +
+            (err instanceof Error ? err.message : String(err)),
+        );
+      }
+      staged.set(key, entry);
+    }
+    return { entries: staged, loaded: staged.size, expired, legacyDropped, malformed };
+  }
+
+  /** Apply a fully-validated staged hydrate to the live store, and log what was dropped. */
+  private commitHydrate(staged: StagedHydrate): void {
+    for (const [key, entry] of staged.entries) this.entries.set(key, entry);
+    if (staged.legacyDropped > 0) {
+      console.warn(
+        `[regimePhaseStore][KEY_MIGRATION] dropped ${staged.legacyDropped} legacy bare-symbol entries ` +
+          `— declared one-time cold start (B-SYMBOL-CLASS-IDENTITY P8); each re-backfills from OHLC on its first tick`,
+      );
+    }
+    if (staged.malformed > 0) {
+      console.warn(
+        `[regimePhaseStore][MALFORMED] dropped ${staged.malformed} persisted entries with no regime or ` +
+          `no finite enteredAt (B-SYMBOL-CLASS-IDENTITY G3b); each re-backfills from OHLC on its first tick`,
+      );
+    }
+  }
+
+  /** Test-only: stage and commit an in-memory object exactly as a load does (no disk). */
+  _hydrateForTests(data: Record<string, PairPhaseEntry>, now: number): HydrateCounts {
+    const staged = this.stageHydrate(data, now);
+    this.commitHydrate(staged);
+    const { entries: _entries, ...counts } = staged;
+    return counts;
+  }
+
   private saveToDisk(): void {
     try {
       const data: Record<string, PairPhaseEntry> = {};
-      for (const [symbol, entry] of this.entries) {
-        data[symbol] = entry;
+      for (const [key, entry] of this.entries) {
+        data[key] = entry;
       }
       const dir = path.dirname(PERSIST_FILE_NEW);
       if (!fs.existsSync(dir)) {
@@ -231,12 +330,15 @@ class RegimePhaseStore {
    *   ageMs after a previously larger value indicates transition).
    */
   tick(
+    assetClass: AssetClass,
     symbol: string,
     currentRegime: string,
     now: number,
     backfillCtx?: BackfillContext,
   ): number {
-    const existing = this.entries.get(symbol);
+    // B-SYMBOL-CLASS-IDENTITY P8: one key per instrument; a bad class or symbol refuses here.
+    const key = assetSymbolKey(assetClass, symbol);
+    const existing = this.entries.get(key);
     if (existing && existing.regime === currentRegime) {
       existing.lastSeenAt = now;
       this.dirty = true;
@@ -254,9 +356,9 @@ class RegimePhaseStore {
     // because we missed the actual entry boundary.
     let enteredAt = now;
     if (!existing && backfillCtx) {
-      enteredAt = this.backfillFromHistory(symbol, currentRegime, backfillCtx, now);
+      enteredAt = this.backfillFromHistory(assetClass, symbol, currentRegime, backfillCtx, now);
     }
-    this.entries.set(symbol, {
+    this.entries.set(key, {
       regime: currentRegime,
       enteredAt,
       lastSeenAt: now,
@@ -290,6 +392,7 @@ class RegimePhaseStore {
    *   warning + return `now`. Pair starts as EARLY and accrues age normally.
    */
   private backfillFromHistory(
+    assetClass: AssetClass,
     symbol: string,
     currentRegime: string,
     ctx: BackfillContext,
@@ -332,7 +435,7 @@ class RegimePhaseStore {
              // RegimeConfig.b68_5DbsSlopeMin = 0 means slope=0 admits.
         1.0, // identity macro modifier — backfill is for label, not modulation
         ctx.regimeConfig,
-        ctx.assetClass, // B79.0n.MCE: pair's asset class threaded via BackfillContext.
+        assetClass, // B79.0n.MCE / B-SYMBOL-CLASS-IDENTITY P8: the tick's own class.
       );
       if (result.regime !== currentRegime) {
         // Found the boundary: pair was in a different regime at window w,
@@ -357,23 +460,21 @@ class RegimePhaseStore {
     return enteredAt;
   }
 
-  /** Returns the current entry for a symbol (or undefined). Test/diagnostic only. */
-  peek(symbol: string): PairPhaseEntry | undefined {
-    return this.entries.get(symbol);
-  }
+  // B-SYMBOL-CLASS-IDENTITY P8: peek(symbol) is DELETED — no caller, and its bare-ticker
+  // lookup could never match an instrument-keyed entry (DELETED_COMPONENTS_LOG).
 
   /**
    * B68.4 (cheap-tier bundle, 2026-05-01) — Read-only age accessor.
    *
-   * Returns the symbol's current regime age in milliseconds, OR undefined if
-   * the pair is untracked. Used by signal-orchestrator + vts-runner to
+   * Returns the instrument's current regime age in milliseconds, OR undefined if
+   * it is untracked. B-SYMBOL-CLASS-IDENTITY P8: looked up by (assetClass, symbol). Used by signal-orchestrator + vts-runner to
    * compute the B68.4 freshness factor without requiring a full `tick` (which
    * would mutate state).
    *
    * Caller passes `now` for testability; production passes `Date.now()`.
    */
-  peekAgeMs(symbol: string, now: number): number | undefined {
-    const entry = this.entries.get(symbol);
+  peekAgeMs(assetClass: AssetClass, symbol: string, now: number): number | undefined {
+    const entry = this.entries.get(assetSymbolKey(assetClass, symbol));
     if (!entry) return undefined;
     return now - entry.enteredAt;
   }

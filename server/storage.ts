@@ -314,7 +314,7 @@ export interface IStorage {
   // Trade methods
   getTrades(mode: 'live' | 'paper', filters?: { status?: string; symbol?: string; strategy?: string; limit?: number }): Promise<Trade[]>;
   getActiveTrades(mode: 'live' | 'paper'): Promise<Trade[]>;
-  hasActivePair(symbol: string, mode: 'live' | 'paper'): Promise<boolean>;
+  hasActivePair(symbol: string, assetClass: AssetClass, mode: 'live' | 'paper'): Promise<boolean>;
   createTrade(trade: InsertTrade): Promise<Trade>;
   updateTrade(id: string, updates: Partial<Trade>): Promise<Trade>;
   closeTrade(id: string, exitPrice: number, exitFee: number, exitSlippage: number): Promise<Trade>;
@@ -1588,11 +1588,17 @@ export class DatabaseStorage implements IStorage {
    * Directive 8.8.8: Extended to check paper_sim_positions for paper mode
    * Used for pair-level duplicate validation across active trades
    * 
+   * B-SYMBOL-CLASS-IDENTITY (OBJ-5): the duplicate check matches the open-position key (symbol, asset_class, mode),
+   * the same key the database enforces (unique_symbol_class_mode). One ticker can name two instruments (DASH/USD is
+   * Dash and DoorDash), so a symbol-only check let a held coin block the xStock and the reverse; and the paper branch
+   * read every mode's rows. The class is the caller's validated stamp, never re-derived from the ticker.
+   *
    * @param symbol - The trading pair in BASE/QUOTE format (e.g., 'BTC/USD')
+   * @param assetClass - The instrument's asset class (the caller's validated stamp)
    * @param mode - Trading mode ('paper' or 'live')
-   * @returns true if an open trade exists for this pair
+   * @returns true if an open position or trade exists for this instrument in this mode
    */
-  async hasActivePair(symbol: string, mode: 'live' | 'paper'): Promise<boolean> {
+  async hasActivePair(symbol: string, assetClass: AssetClass, mode: 'live' | 'paper'): Promise<boolean> {
     // Directive 8.8.4-A3.R1: Normalize pair key for consistent comparison
     const normalizedSymbol = symbol.includes('/') 
       ? symbol.split('/').map(s => s.trim().toUpperCase()).join('/')
@@ -1604,11 +1610,15 @@ export class DatabaseStorage implements IStorage {
       const paperResult = await db
         .select({ id: activeOpenPositions.id })
         .from(activeOpenPositions)
-        .where(eq(activeOpenPositions.symbol, normalizedSymbol))
+        .where(and(
+          eq(activeOpenPositions.symbol, normalizedSymbol),
+          eq(activeOpenPositions.assetClass, assetClass),
+          eq(activeOpenPositions.mode, mode),
+        ))
         .limit(1);
       
       if (paperResult.length > 0) {
-        console.log(`[8.8.8][hasActivePair] FOUND open paper position for ${normalizedSymbol}`);
+        console.log(`[8.8.8][hasActivePair] FOUND open paper position for ${normalizedSymbol} (${assetClass})`);
         return true;
       }
     }
@@ -1619,6 +1629,7 @@ export class DatabaseStorage implements IStorage {
       .from(trades)
       .where(and(
         eq(trades.symbol, normalizedSymbol),
+        eq(trades.assetClass, assetClass),
         eq(trades.status, "open"),
         eq(trades.mode, mode)
       ))
@@ -3907,16 +3918,26 @@ export class DatabaseStorage implements IStorage {
       const [result] = await db.insert(activeOpenPositions).values(normalizedPosition).returning();
       return { position: result, created: true };
     } catch (error: any) {
-      // The table's one uniqueness rule is `unique_symbol_mode (symbol, mode)` (B-CLOSE-WRITER-COSTS P-5; before it
-      // the database held `unique_symbol_side (symbol, side)` while the schema declared a symbol-only index it never
-      // had, #1006). 23505 is the reliable signal.
-      if (error?.code === '23505' || error?.message?.includes('unique_symbol_mode') || error?.message?.includes('duplicate key')) {
-        console.log(`[I8E-DB-DEDUP] Duplicate position blocked: ${canonicalSymbol}/${mode} - constraint prevented insert`);
-        // A concurrent open won this symbol's single position slot IN THIS MODE. Return it with created=false
-        // so the caller compensates its own orphaned record (B-PROMOTION-RACE-FIX #508).
+      // The table's one uniqueness rule is `unique_symbol_class_mode (symbol, asset_class, mode)` (B-SYMBOL-CLASS-IDENTITY
+      // P15; before it `unique_symbol_mode (symbol, mode)`, B-CLOSE-WRITER-COSTS P-5). A duplicate is a 23505 ON THAT
+      // RULE and nothing else: pg reports the rule's name on `error.constraint` (drizzle 0.39 passes the pg error
+      // through unwrapped). Any other 23505 — the primary key — is not a lost race and re-throws.
+      const onOpenKey = error?.constraint === 'unique_symbol_class_mode'
+        || (typeof error?.message === 'string' && error.message.includes('unique_symbol_class_mode'));
+      if (error?.code === '23505' && onOpenKey) {
+        console.log(`[I8E-DB-DEDUP] Duplicate position blocked: ${canonicalSymbol}/${normalizedPosition.assetClass}/${mode} - constraint prevented insert`);
+        // A concurrent open won this INSTRUMENT's single position slot IN THIS MODE. Return it with created=false
+        // so the caller compensates its own orphaned record (B-PROMOTION-RACE-FIX #508). Read by the class too:
+        // without it, a coin's lost race could return the xStock open on the same ticker as its winner. Ordered so
+        // the read is deterministic even if a malformed database ever held two.
         const existing = await db.select()
           .from(activeOpenPositions)
-          .where(and(eq(activeOpenPositions.symbol, canonicalSymbol), eq(activeOpenPositions.mode, mode)));
+          .where(and(
+            eq(activeOpenPositions.symbol, canonicalSymbol),
+            eq(activeOpenPositions.assetClass, normalizedPosition.assetClass),
+            eq(activeOpenPositions.mode, mode),
+          ))
+          .orderBy(asc(activeOpenPositions.openedAt), asc(activeOpenPositions.id));
         if (existing.length > 0) {
           console.log(`[I8E-DB-DEDUP] Returning winner position ${existing[0].id} with created=false — caller compensates its orphaned trade record`);
           return { position: existing[0], created: false };

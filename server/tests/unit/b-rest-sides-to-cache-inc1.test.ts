@@ -5,8 +5,13 @@
 // POSITIVE CONTROL: against the code before this increment, the map gives GBP/USD the altname `GBPUSD`, so
 // `normalizeToInternalSymbol('ZGBPZUSD')` is the phantom `ZGBPZ/USD`, `refreshBucket` writes GBP/USD's sides under that
 // phantom, there is no `sidesWriter`, no ledger line and no `rest-write-keys` module — every test below fails.
+//
+// B-SYMBOL-CLASS-IDENTITY P6b: the cache is keyed by (asset class, symbol); every write and read here names `crypto_spot`,
+// and `getBatch` takes items that carry their class. A phantom spelling (`ZGBPZ/USD`) is still its own key, so the
+// phantom checks keep discriminating.
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { priceCache } from '../../services/price-cache.js';
+import { assetSymbolKey } from '../../markets/asset-symbol-key.js';
 import { KRAKEN_SYMBOL_MAP } from '../../markets/kraken-symbol-map.js';
 import { normalizeToInternalSymbol, toKrakenRest } from '../../markets/kraken-symbol-resolver.js';
 import { buildWriteKeyLedger, WriteKeyAccumulator, formatKeyList } from '../../services/market-data/rest-write-keys.js';
@@ -57,7 +62,7 @@ beforeAll(() => {
 });
 
 afterEach(() => {
-  for (const k of ['GBP/USD', 'ZGBPZ/USD', 'BTC/CAD', FAKE]) pc.cache.delete(k);
+  for (const k of ['GBP/USD', 'ZGBPZ/USD', 'BTC/CAD', FAKE]) pc.cache.delete(assetSymbolKey('crypto_spot', k));
   for (const b of pc.buckets) b.symbols.clear();
   pc.writeKeyAcc.getBatch.flushLine(); // I2: the getPrice site is deleted
   pc.venue = realVenue;
@@ -142,15 +147,15 @@ describe('P3 + OBJ-8 through the cache — the refreshBucket pass (the path that
     const before = Date.now();
     await pc.refreshBucket(bucket, before);
 
-    const row = pc.getCachedPrice('GBP/USD');
+    const row = pc.getCachedPrice('GBP/USD', 'crypto_spot');
     expect(row).not.toBeNull();
     expect(row.bid).toBe(1.32447);
     expect(row.ask).toBe(1.32459);
     expect(row.sidesWriter).toBe('rest_poller');
     expect(row.sidesCapturedAtMs).toBeGreaterThanOrEqual(before);
-    expect(pc.getCachedPrice('ZGBPZ/USD')).toBeNull();
-    expect(pc.getCachedPrice('BTC/CAD')?.price).toBe(1.5);
-    expect(pc.getCachedPrice('XXBTZ/CAD')).toBeNull();
+    expect(pc.getCachedPrice('ZGBPZ/USD', 'crypto_spot')).toBeNull();
+    expect(pc.getCachedPrice('BTC/CAD', 'crypto_spot')?.price).toBe(1.5);
+    expect(pc.getCachedPrice('XXBTZ/CAD', 'crypto_spot')).toBeNull();
 
     const line = logs.find(l => l.startsWith('[3n.l][WRITE_KEYS] site=refreshBucket'))!;
     expect(line).toBeDefined();
@@ -167,13 +172,13 @@ describe('P3 + OBJ-8 through the cache — the refreshBucket pass (the path that
 describe('OBJ-10 — each row names the writer of its sides', () => {
   it('8. the WS writer takes its channel name from the caller, only when it states a side; a REST write with no sides carries the name forward', () => {
     // increment 2, P11: the WS writer is named by CHANNEL, from the caller (was the single literal `ws`).
-    pc.updateFromWebSocket(FAKE, 10, 9.9, 10.1, Date.now(), null, 'mid', null, 'ws_ticker');
-    expect(pc.getCachedPrice(FAKE).sidesWriter).toBe('ws_ticker');
-    pc.updateFromRest(FAKE, 10.05, 'mid', null, null);
-    expect(pc.getCachedPrice(FAKE).sidesWriter).toBe('ws_ticker');
-    pc.cache.delete(FAKE);
-    pc.updateFromWebSocket(FAKE, 10, null, null, null, null, 'mid', null, 'ws_ticker'); // a tick with no sides, on a cold row
-    expect(pc.getCachedPrice(FAKE).sidesWriter).toBeNull();
+    pc.updateFromWebSocket(FAKE, 'crypto_spot', 10, 9.9, 10.1, Date.now(), null, 'mid', null, 'ws_ticker');
+    expect(pc.getCachedPrice(FAKE, 'crypto_spot').sidesWriter).toBe('ws_ticker');
+    pc.updateFromRest(FAKE, 'crypto_spot', 10.05, 'mid', null, null);
+    expect(pc.getCachedPrice(FAKE, 'crypto_spot').sidesWriter).toBe('ws_ticker');
+    pc.cache.delete(assetSymbolKey('crypto_spot', FAKE));
+    pc.updateFromWebSocket(FAKE, 'crypto_spot', 10, null, null, null, null, 'mid', null, 'ws_ticker'); // a tick with no sides, on a cold row
+    expect(pc.getCachedPrice(FAKE, 'crypto_spot').sidesWriter).toBeNull();
   });
 
   // I2 P2c: `getPrice` (and its `rest_fetch` writer tag) is deleted; `getBatch` is the one on-demand site.
@@ -183,8 +188,8 @@ describe('OBJ-10 — each row names the writer of its sides', () => {
     pc.venue = fakeVenue([{ internal: FAKE, rest: 'ZZ3NLUSD', key: 'ZZ3NLUSD' }]);
     pc.krakenService.getTicker = vi.fn().mockResolvedValue({ ZZ3NLUSD: tick('9.9', '10.1', '10') });
 
-    await pc.getBatch('vtsSimulation', [FAKE], { restEligible: new Set([FAKE]) });
-    expect(pc.getCachedPrice(FAKE).sidesWriter).toBe('rest_batch');
+    await pc.getBatch('vtsSimulation', [{ symbol: FAKE, assetClass: 'crypto_spot' }]);
+    expect(pc.getCachedPrice(FAKE, 'crypto_spot').sidesWriter).toBe('rest_batch');
 
     pc.logHealthLine();
     expect(logs.some(l => l.includes('site=getBatch calls=1 requested=1 written=1'))).toBe(true);
@@ -199,8 +204,65 @@ describe('OBJ-10 — each row names the writer of its sides', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     pc.venue = fakeVenue([{ internal: FAKE, rest: 'ZZ3NLUSD', key: 'ZZ3NLUSD' }]);
     pc.krakenService.getTicker = vi.fn().mockRejectedValue(new Error('venue down'));
-    await pc.getBatch('vtsSimulation', [FAKE], { restEligible: new Set([FAKE]) });
+    await pc.getBatch('vtsSimulation', [{ symbol: FAKE, assetClass: 'crypto_spot' }]);
     pc.logHealthLine();
     expect(logs.some(l => l.includes('site=getBatch calls=1 requested=1 written=0') && l.includes(`missingDistinct=1[${FAKE}]`))).toBe(true);
+  });
+
+  // B-SYMBOL-CLASS-IDENTITY G3a r1 (Langston 1577648738460110991): one item the key refuses is ONE ineligible item, logged
+  // with its reason — it must not reject the batch for the members beside it.
+  it('11. a refused key is one ineligible item, logged; the rest of the batch is still served', async () => {
+    const logs: string[] = [];
+    const warns: string[] = [];
+    vi.spyOn(console, 'log').mockImplementation((...a: any[]) => { logs.push(a.join(' ')); });
+    vi.spyOn(console, 'warn').mockImplementation((...a: any[]) => { warns.push(a.join(' ')); });
+    pc.venue = fakeVenue([{ internal: FAKE, rest: 'ZZ3NLUSD', key: 'ZZ3NLUSD' }]);
+    pc.krakenService.getTicker = vi.fn().mockResolvedValue({ ZZ3NLUSD: tick('9.9', '10.1', '10') });
+
+    const out = await pc.getBatch('vtsSimulation', [
+      { symbol: 'FOO|BAR', assetClass: 'crypto_spot' },
+      { symbol: FAKE, assetClass: 'crypto_spot' },
+      { symbol: '', assetClass: 'crypto_spot' },
+    ]);
+    expect(out.get(assetSymbolKey('crypto_spot', FAKE))?.price).toBe(10);
+    expect(out.size).toBe(1);
+    expect(warns.filter(w => w.includes('[PriceCache][getBatch][KEY_REFUSED]'))).toHaveLength(2);
+    expect(warns.some(w => w.includes('symbol="FOO|BAR"') && w.includes('contains the key separator'))).toBe(true);
+
+    pc.logHealthLine();
+    expect(logs.some(l => l.includes('site=getBatch calls=1 requested=1 written=1') && l.includes('ineligible=2'))).toBe(true);
+  });
+  // B-SYMBOL-CLASS-IDENTITY G3a r2 (Langston 1577653798019534931, corrections 1 and 2): a REST answer the venue list
+  // resolves to a spelling the key refuses is ONE pair not filed, logged � never a throw out of the whole answer (which
+  // both callers would have disguised as "Error fetching batch").
+  it('12. a refused spelling in a REST answer is one pair not filed, logged; the pairs beside it are filed', () => {
+    const warns: string[] = [];
+    vi.spyOn(console, 'warn').mockImplementation((...a: any[]) => { warns.push(a.join(' ')); });
+    pc.venue = fakeVenue([
+      { internal: 'FOO|BAR', rest: 'ZZBAD', key: 'ZZBAD' },
+      { internal: FAKE, rest: 'ZZ3NLUSD', key: 'ZZ3NLUSD' },
+    ]);
+    const writes: any[] = [];
+    expect(() => pc.fileRestResponse(
+      { ZZBAD: tick('1', '2', '1.5'), ZZ3NLUSD: tick('9.9', '10.1', '10') }, new Map(), 'rest_poller', Date.now(), writes,
+    )).not.toThrow();
+    expect(pc.getCachedPrice(FAKE, 'crypto_spot')?.price).toBe(10);
+    expect(writes).toContainEqual({ responseKey: 'ZZBAD', writtenKeys: [] });
+    expect(writes).toContainEqual({ responseKey: 'ZZ3NLUSD', writtenKeys: [FAKE] });
+    const refused = warns.filter(w => w.includes('[PriceCache][fileRestResponse][KEY_REFUSED]'));
+    expect(refused).toHaveLength(1);
+    expect(refused[0]).toContain('symbol="FOO|BAR"');
+    expect(refused[0]).toContain('contains the key separator');
+  });
+
+  it('13. the sides-writer census counts a refused symbol as `refused`, and adds nothing when there is none', () => {
+    pc.updateFromWebSocket(FAKE, 'crypto_spot', 10, 9.9, 10.1, Date.now(), null, 'mid', null, 'ws_ticker');
+    const clean = pc.sidesWriterCensus([FAKE]);
+    expect(clean).toContain('ws_ticker:1');
+    expect(clean).not.toContain('refused');
+    expect(() => pc.sidesWriterCensus(['FOO|BAR', FAKE])).not.toThrow();
+    const line = pc.sidesWriterCensus(['FOO|BAR', FAKE]);
+    expect(line).toContain('ws_ticker:1');
+    expect(line.endsWith(',refused:1')).toBe(true);
   });
 });

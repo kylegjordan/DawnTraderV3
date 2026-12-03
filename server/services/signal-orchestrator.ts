@@ -37,9 +37,7 @@ import { getCachedNumberRequired } from './module-constants-service.js';
 // ORB gate, NetEV filter) now read the CARRIED crypto-pipe stamp, so the throwing
 // resolveAssetClass top-level import is no longer needed here.
 import { type AssetClass } from '../../shared/asset-classes.js';
-// B79.0n.CONFIDENCE-CHAIN: capture-and-reuse pattern at chain composition entry.
-// safeResolveAssetClass returns null + logs WARN on unresolvable (vs throw).
-import { safeResolveAssetClass } from '../../shared/asset-classes.js';
+// B-SYMBOL-CLASS-IDENTITY (row 19, #1024): the unused safeResolveAssetClass import is removed (no call site here).
 // Phase 8.8.7: FilteredPairsService DEPRECATED - use activeFilterPool instead
 // import { FilteredPairsService } from './filtered-pairs-service';
 import { KrakenService } from '../exchanges/kraken/kraken.js';
@@ -641,7 +639,7 @@ export class SignalOrchestrator {
       // triple keeps its original prices and birth basis.
       const _cbSym = normalizeToInternalSymbol(rawSignal.symbol) || rawSignal.symbol;
       const _cbNow = Date.now();
-      const _cbLegs = cryptoTouchLegs(krakenWebSocketAdapter.getBookForFill(_cbSym), priceCache.getCachedPrice(_cbSym), _cbNow);
+      const _cbLegs = cryptoTouchLegs(krakenWebSocketAdapter.getBookForFill(_cbSym), priceCache.getCachedPrice(_cbSym, 'crypto_spot'), _cbNow);
       const _cbSel = selectTouchPrice(
         {
           book: _cbLegs.book,
@@ -1114,7 +1112,8 @@ export class SignalOrchestrator {
     // the SAME survivor DBS that drove strong-trend routing → coherent with the open-gate
     // strong-trend pWin branch. This call also supplies volume24h (it did before reorg-B3; now read
     // once instead of inline). NULL when the symbol is absent from the pool → kernel defaults.
-    const fx5Data = activeFilterPool.getFX5DataForSymbol(rawSignal.symbol, sizingContext.mode);
+    // B-SYMBOL-CLASS-IDENTITY P9: looked up by the stamped class (validated non-empty above), never the bare ticker.
+    const fx5Data = activeFilterPool.getFX5DataForSymbol(_stampedAssetClass, rawSignal.symbol, sizingContext.mode);
 
     // P19-B8.5h (#560 ≡ #377): CLASS-AWARE DBS-at-queue source. The FX5 pool
     // (getFX5DataForSymbol) has crypto-only write surfaces, so an xStock symbol returns
@@ -1816,7 +1815,7 @@ export class SignalOrchestrator {
 
       // ── B68.4 freshness factor ────────────────────────────────────────
       if (regimeAgeConfig !== null) {
-        const ageMs = regimePhaseStore.peekAgeMs(rawSignal.symbol, Date.now());
+        const ageMs = regimePhaseStore.peekAgeMs(_pairAssetClass, rawSignal.symbol, Date.now()); // B-SYMBOL-CLASS-IDENTITY P8
         const freshness = computeFreshnessFactor(ageMs, regimeAgeConfig, _pairAssetClass);
         modulatedConfChain *= freshness.factor;
         alternateInputs.push({
@@ -1937,7 +1936,10 @@ export class SignalOrchestrator {
       const multiTfConfig = mce.getCurrentMultiTfAgreementConfig();
       if (multiTfConfig !== null && symbolCtx !== null) {
         const ohlc = (rawSignal as any).ohlcData ?? (symbolCtx as any).ohlcData;
-        if (ohlc && Array.isArray(ohlc) && ohlc.length > 0) {
+        // B-SYMBOL-CLASS-IDENTITY P9: ohlc-cache reads Kraken crypto OHLC under a bare ticker, so an xStock
+        // here would be handed a colliding coin's higher-TF candles. Crypto only; an xStock skips the
+        // modulator exactly as it does when no OHLC is attached.
+        if (_pairAssetClass === 'crypto_spot' && ohlc && Array.isArray(ohlc) && ohlc.length > 0) {
           try {
             const { ohlcCache } = await import('./ohlc-cache.js');
             const higherRaw = await ohlcCache.getOHLCData(
@@ -2617,7 +2619,7 @@ export class SignalOrchestrator {
 
       // Batch 18: Use priceCache instead of per-symbol getTicker — these symbols are already
       // in the fx5Snapshot bucket (refreshed every 30s). Eliminates ~N redundant API calls/cycle.
-      const cachedPrice = priceCache.getCachedPrice(symbol);
+      const cachedPrice = priceCache.getCachedPrice(symbol, 'crypto_spot');
       const rawPrice = cachedPrice?.price || 0;
       const currentVolume = cachedPrice?.volume24h || 0;
 
@@ -2791,7 +2793,7 @@ export class SignalOrchestrator {
       // is, but the price cache holds both classes and Kyle asked for the VTS side to be covered.
       {
         const _now = Date.now();
-        const _c = priceCache.getCachedPrice(symbol);
+        const _c = priceCache.getCachedPrice(symbol, _lbClass);
         recordSideAgeAttempt(
           { lane: 'active', assetClass: _lbClass },
           {
@@ -2832,7 +2834,7 @@ export class SignalOrchestrator {
         // the side-age probe keeps its OWN read deliberately, so the two shadows stay independent
         // and a defect in one cannot silently move the other. Three reads became two, on purpose,
         // and the remaining pair is not a leftover to be tidied away.
-        const _lbCache = priceCache.getCachedPrice(symbol);
+        const _lbCache = priceCache.getCachedPrice(symbol, 'crypto_spot');
         {
           const _agBook = _lbBook;
           recordFeedAgreement({

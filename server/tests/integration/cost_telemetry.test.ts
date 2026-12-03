@@ -47,8 +47,8 @@ describe('Directive 11.3C: Persistent Cost Telemetry & Drift Monitoring', () => 
       const { setCostMetrics, clearCostCache, getCacheSize } = await import('../../core/cache/cost-cache.js');
       
       clearCostCache();
-      setCostMetrics('BTC/USD', { slippage: 0.0005, spread: 0.001 });
-      setCostMetrics('ETH/USD', { slippage: 0.0005, spread: 0.001 });
+      setCostMetrics('crypto_spot', 'BTC/USD', { slippage: 0.0005, spread: 0.001 });
+      setCostMetrics('crypto_spot', 'ETH/USD', { slippage: 0.0005, spread: 0.001 });
 
       const cacheSize = getCacheSize();
       expect(cacheSize).toBe(2);

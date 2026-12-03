@@ -6,6 +6,7 @@
  */
 
 import axios from 'axios';
+import type { FeedCarriedSymbol } from '../exchanges/kraken/kraken-websocket-adapter.js';
 import { KRAKEN_SYMBOL_MAP, KrakenPairMapping } from './kraken-symbol-map';
 // P19-B6.5f (reorg-B1): push the live-discovered quote set into the shared recognition SSOT
 // slot (shared/ never imports server/, so the server pushes). Called on every refresh().
@@ -712,7 +713,8 @@ class KrakenAssetPairsService {
    * Audit active symbols for mapping coverage
    * Now supports symbols in any format (compact, internal, REST, WS)
    */
-  auditSymbols(symbols: string[]): {
+  // B-SYMBOL-CLASS-IDENTITY G5b (b): only symbols the WS feed accepted for its own class (see FeedCarriedSymbol).
+  auditSymbols(symbols: ReadonlyArray<FeedCarriedSymbol>): {
     total: number;
     mapped: number;
     tier1: number;
