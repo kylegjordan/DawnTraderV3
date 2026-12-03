@@ -982,3 +982,17 @@ Item A raised `token-watch-store-watch.service` from `MemoryMax=128M` to `256M` 
 - Bound: binds only a oneshot running at needrestart's scan.
 
 **`da2158fb` disposition (Langston, same message):** resolve on the first follow-up terminal exit 0 — `ExecMainExitTimestamp` non-empty AND `ExecMainStatus=0` — evidence = observed exit (unit, timestamp, status) + census + note that the needrestart trigger is not yet removed, so a re-mint on the next unattended-upgrade run is expected, not a regression. Exit 1 on `buckets_behind` or exit 75 (lock contention; `SuccessExitStatus=` empty) ⇒ leave open, fold into P10 Step 9 as a supply question (the 07:01 run took 94 min against an hourly timer). No new row.
+
+## Step 9 — full-run memory read in Langston's shape (memory.events / memory.stat, not MemoryPeak), 2026-12-04 (Infra Claude)
+Frame: Langston `1577993052432113785` — MemoryPeak is clamped at `memory.max`, so it measures the limit, not demand; read the cgroup's own counters instead.
+**Object:** the follow-up unit's cgroup on staging, ONE run: invocation `48a38397260e4b39a1305354d10bbdf2`, started 10:09:17Z, "Deactivated successfully" 11:43:50Z on 2026-12-03 (journal, `journalctl -u token-watch-followup.service`). 2 min 4.9 s CPU over ~94.5 min wall. **Population:** samples of `memory.stat` / `memory.events` taken across that run by the sampler; the sampling interval is not recorded in the output, so peaks below are a lower bound on the true peak, not the peak.
+| counter | value | reading |
+|---|---|---|
+| anon, max sampled | 284,770,304 B (271.6 MiB) = 53% of the 512 MiB MemoryMax | the process's own working memory stays well under the limit |
+| anon / file at last sample 11:43:47Z | 235,360,256 B (224.5 MiB) / 299,692,032 B (285.8 MiB) | the rest of the 512 MiB is page cache |
+| `memory.events` max / oom_kill | 1809 / 0 | the limit is hit often, and nothing was killed |
+| workingset refault_anon / refault_file | 0 / 23,159 | no anon page was evicted and needed back; only file pages refaulted |
+| pgmajfault / pgsteal | 0 / 197,825 pages | reclaim took cache, with no major faults |
+| systemd "memory peak" | 512.0M | equals the cap, as Langston predicted, so it carries no information |
+Control from the same unit earlier in the run (10:21Z snapshot): anon 251 MiB, file 145 MiB, max 1055, refault_anon 0, majfault 0. The `max` count rose 1055 → 1809 while anon stayed under 272 MiB, so the limit hits are cache growth meeting the cap.
+**Step-9 read:** the 512 MiB MemoryMax is adequate for this run. The cap is reached by reclaimable file cache, not by demand; no anon refaults, no major faults, no OOM. One run, not a distribution: the earlier 14/15 runs at "peak = 512M" are the same clamp artifact and say nothing either way. NOT RE-READ by a fresh reader; for Langston at Step 10 entry.
