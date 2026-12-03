@@ -87,3 +87,56 @@ CHANGE-CLASS: architecture
 - **RULED ON REPORTED FACT by Langston** (he cannot read `due/`, `provenance/` or the journals as his account): the 04:39Z prune, the census, the (ii) re-downloads, the (v) pair, the feed-watch maxrss, the store sizes, and the lineage leg's 9,105 copies.
 - OBJ-2's proof output is not in the repo (above).
 - After the prune the lineage gate reads clean because the flagged object is gone, not because its premise was proven (Langston C-2).
+
+---
+
+## Post-close leg (2026-12-02/03, alert `1cc09d63`)
+
+**What happened.** The 05:30Z off-box run exited 1 on 2026-11-29 and 2026-12-02. Each time Backblaze answered an upload with 503, the one retry went back to the same upload URL, got 503 again, and the run stopped. Nothing was lost: the file stayed on the box and the next run moved it.
+
+**What changed.** `65bebff66` + `becd0f3fa`: the upload's one retry takes a new upload URL and token (B2's `b2_upload_file` rule for 5xx, 408 and connection failures); a 429 keeps the URL after a 2 s pause; a 401 `expired_auth_token` re-mints once on the upload and aborts naming the expiry on every other call. Tests T22-T25, 105 passed. Langston Step-4 change `1577567167380066425`; PROCEEDs `1577582855201230848`, `1577587030899171330`. CI `46825324662` at `79ec96d0a`, 4/4 per job.
+
+**Pre-registered criterion** (Change List `:320`, written before the run), as written: "the 2026-12-03 05:30Z timer run. Exit 0 with every due file moved ⇒ resolve `1cc09d63` … Anything else is a FAIL of the criterion written above." **Outcome:** the 2026-12-03 run (05:30:00-05:33:32Z) exited 0; 4 of 4 due files moved (131,897,767 B), 0 kept; the script that ran hashes to the blob at `becd0f3fa`. **PASS.**
+
+**Decision taken on it, by whom:** Infra Claude resolved `1cc09d63` with that evidence and closed the deploy window (`f39068c88`); readback to Langston `1577930152476803163`.
+
+**Honest residual.** Backblaze refused nothing that morning, so the new-URL retry has not met a live 503: it is proven by tests and review only. The store after the run was 7,961,560,634 B, still above the 6 GiB warn line (`6ad4cc9b`, owned by `B-TOKEN-WATCH-FOLLOWUP-MEMORY`).
+
+**Governance files changed by this leg (Step 10 tier ledger):**
+
+CHANGE-CLASS: architecture
+
+| document | verdict | line |
+|---|---|---|
+| batch `SCOPE` | ✅ | dated post-close note above OBJ-2: the leg restores OBJ-1, no objective changed |
+| batch `PRE_AUDIT` | ✅ | dated note on P1's same-URL retry and its fix |
+| `COMPLETION_REPORT` | ✅ | this "Post-close leg" section |
+| `BATCH_CATALOG.md` | ✅ | post-close paragraph after RESULT |
+| `PHASE_HISTORY.md` | ✅ | post-close line under the entry |
+| `SYSTEM_MANUAL.md` | ✅ | cold-tier note: an upload B2 refuses is retried once on a new upload URL, 429 on the same URL |
+| `SYSTEM_IMPACT_MAP.md` | ✅ | OFF-BOX row carries the retry rule |
+| `CHANGES_AND_FIXES.md` | ✅ | FIX-2026-12-03-A |
+| `RUNNING_ISSUES.md` | ✅ | #1132 dated note: cause, fix, 12-03 PASS, retry path unexercised |
+| `POST_AUDIT_ROADMAP.md` | N/A | no roadmap item moves; the leg repairs an existing mechanism |
+| `DELETED_COMPONENTS_LOG.md` | N/A | nothing removed; the same-URL retry was rewritten in place |
+| `ADJUSTMENT_FRAMEWORK.md` | N/A | no trading constant or calibration value touched |
+| `PHASE_19_PLAN.md` | N/A | no row there |
+| `SPRINT_TO_LIVE_PLAN.md` row 5b | ✅ | status cell names the post-close leg and links this section |
+| shared `MEMORY.md` | N/A | checked: its token-watch disk line is still true and names no retry rule |
+| own `MEMORY_CC_INFRA.md` | ✅ | position line: STEP 10 done, NEXT 11 |
+| Langston `MEMORY.md` | ✅ | one line in `00-legacy.md` via `langston-memory-write` |
+| CC_INFRA task list | ✅ | row updated with the post-close leg |
+| CC_A / CC_B / CC_C / PM task lists | N/A | not mine |
+| `STORAGE_POLICY.md` | N/A | move-never-drop unchanged; the retry is mechanism inside §7.6 |
+| `AUTHORITY_BASELINE.md` | N/A | no authority or credential scope changed |
+| `MULTI_ASSET_VTS_EXPANSION_PLAN.md` | N/A | not trading code |
+| `ASSET_CLASS_ONBOARDING_WORKFLOW.md` | N/A | no asset-class learning |
+| `LANGSTON_ARCHITECTURE.md` | N/A | his build is unchanged |
+| `CLAUDE.md` / `CONDUCT.md` / `CLAUDE_MD_RULE_HISTORY.md` | N/A | no rule changed |
+| `MISTAKE_PATTERNS.md` | N/A | no MISTAKE trailer in this leg |
+| `GOVERNANCE_EXCEPTIONS.md` | N/A | no exception claimed |
+| `ALERT_HANDLING_PROTOCOL.md` | N/A | `1cc09d63` was resolved under the protocol as written |
+| `DELIVERY_BOARD_PROTOCOL.md` | N/A | protocol unchanged |
+| `BUILD_METHOD_PLAYBOOK.md` | N/A | descriptive; nothing new about how we build |
+| `CLAUDE_CODE_FEATURE_WATCH.md` | N/A | no model or feature finding |
+| observation / progress report | N/A | the leg's one observation (the 12-03 05:30Z run) is in; no window stays open |

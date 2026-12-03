@@ -162,3 +162,6 @@ The data going off-site is public blockchain data plus the address it came from.
 
 ### 4.4 Plain-language summary
 The study's scheduling index is cleaned up only once the follow-up job has actually read an entry, and then kept a week. A marker records where the job's reading began, so even if it loses its place, nothing unread can be deleted. The no-data alarm becomes its own hourly job that pages someone. It first proves it can see the data, so an unreadable folder raises an alarm rather than a false all-clear. The one thing it can't do yet is close its own alert when the feed recovers; for now the owner closes it by hand.
+
+### Post-close note (2026-12-03) — P1's retry
+P1's upload retried a 5xx on the SAME upload URL, against B2's guidance for `b2_upload_file` (a 5xx, 408 or connection failure means take a new upload URL). It failed the 11-29 and 12-02 runs (alert `1cc09d63`). Fixed by `65bebff66` + `becd0f3fa` (Langston Step-4 change: 429 keeps the URL and the 2 s pause; a 401 `expired_auth_token` re-mints once on the upload only). Installed 12-02 07:29:07Z; the 12-03 05:30Z run passed. Record: Change List §"Step 9 — alert `1cc09d63`".

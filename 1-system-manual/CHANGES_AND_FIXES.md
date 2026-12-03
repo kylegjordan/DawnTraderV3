@@ -4565,3 +4565,15 @@ Deploys `b8ab812de` (chunk A) + `2c986c231` (chunk B); CI green; Step-8 CONFIRME
 **Fix:** `data_lifecycle` hot retention for `xstock_spot_ohlc_1m`, `xstock_perp_ohlc_1m` and `crypto_spot_ohlc_1m` set 365 → 30 at 2026-11-11 08:34Z (OBJ-4), after the Stage A/B archive proofs. No code changed.
 
 **Verified:** the 2026-12-01 production sweep dropped 14 of 14 targets with 104/104 manifests carrying exact evidence and all 14 children absent with controls. The setting was re-read as 30/30/30 at 2026-12-01 10:25Z. Detail: `Change Lists/B_DISK_HEADROOM_CHANGE_LIST.md`.
+
+## FIX-2026-12-03-A — `B-TOKEN-WATCH-STORAGE` post-close (`#1132`, alert `1cc09d63`, Infra Claude): the off-box upload retried a busy Backblaze address instead of taking a new one
+
+**Symptom:** the 05:30Z off-box run exited 1 on 2026-11-29 and 2026-12-02, each time on the run's second upload: HTTP 503, the retry 503 again, abort. Nothing was lost; the aborted file stayed on the box and the next run moved it.
+
+**Root cause:** `_call` retried a 5xx by sleeping 2 s and re-sending to the SAME upload URL. B2's rule for `b2_upload_file` is that a 5xx, 408 or connection failure means take a new upload URL; the URL names one storage pod, and a busy pod stays busy for seconds.
+
+**Fix:** `65bebff66` — the upload's one retry takes a new upload URL and token. `becd0f3fa` — Langston's Step-4 change (Discord `1577567167380066425`): a 429 keeps the URL and the 2 s pause; a 401 `expired_auth_token` re-mints once on the upload and aborts naming the expiry on every other call. Tests T22–T25; 105 passed. Langston PROCEED `1577582855201230848`; CI `46825324662` at `79ec96d0a`, 4/4 per job.
+
+**Verified:** installed 2026-12-02 07:29:07Z (`install_storage.sh`, live hashes = blobs). The 2026-12-03 05:30Z run exited 0, moved 4 files (131,897,767 B), kept 0; the script that ran hashes to the blob at `becd0f3fa`.
+
+**Residual:** B2 refused nothing that morning, so the new-URL retry has not met a live 503 — proven by tests and review only. Record: `Change Lists/B_TOKEN_WATCH_STORAGE_CHANGE_LIST.md` §"Step 9 — alert `1cc09d63`".

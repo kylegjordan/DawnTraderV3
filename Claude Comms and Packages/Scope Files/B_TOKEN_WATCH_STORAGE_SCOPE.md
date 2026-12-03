@@ -79,6 +79,8 @@ change-class: architecture
   - (iv) **mutations, judged by exit code, never by grepping:** corrupted downloaded bytes, and a truncated local `.gz`, each leave the local file in place and exit non-zero;
   - (v) a re-run with nothing to move exits 0 and writes no manifest line.
 
+> **Post-close leg (2026-12-02/03, alert `1cc09d63`):** OBJ-1's upload retry went back to the same B2 upload URL after a 503; `65bebff66` + `becd0f3fa` take a new upload URL instead (429 keeps the URL). No objective changed; the leg restores OBJ-1. Record: Change List §"Step 9 — alert `1cc09d63`".
+
 **OBJ-2: least-privilege credential.**
 - **The key:** the app's B2 key is account-wide. Its capabilities include `deleteFiles`, `deleteBuckets`, `writeKeys` and `bypassGovernance`, with no bucket or prefix restriction (read 2026-11-04 by `b2_authorize_account`, capabilities only). **It is NOT given to token-watch.** A new key is created with it, restricted to:
   - bucket `dt-archive-cold`;

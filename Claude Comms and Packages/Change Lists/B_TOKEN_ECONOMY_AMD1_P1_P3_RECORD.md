@@ -332,3 +332,24 @@ The old guard was **not** backed up by the installer. It can be rebuilt from `2c
    - **The rules record needs the same 644-in-755 treatment as the guard's.** `/root/langston-rules-backup` is `drwx------`, so Langston cannot read its `INSTALLED` record or check the inputs of the `tamper` condition himself. When the rules leg lands, its record goes where he can read it, so that condition becomes verifiable from his side (`1577868947749998684`).
 3. **The first scheduled Langston watch (05:40:47Z).** Capture `guard.log_ok`, `guard.blind` and the offset readback from 24,786. `--status` exits 0 even when the reader is blind (Coltrane; `langston-size-watch:843–856,1045–1056` at `9ef3f9df3`). A `guard.blind` zero covers only path-keyed tools: Bash never reaches the enumeration check (`decide()` returns 0 with no path key), so the readback must state which tools the number covers (Langston, `1577867470281248920` point 6).
 4. **P13: a real index save** under the new guard.
+
+### Step 6 — the 2026-12-03 morning readbacks, and one finding folded into installer fix (b)
+
+Posted `1577930152476803163`; Langston re-derived it from his own side in `1577930876237381704`.
+
+1. **Langston watch, 05:40:48Z: UNDER.** `measured_total` 141,354 against `ceiling_bytes` 143,856; guard-log offset 24,786 → 26,463; `blind []`. The unit exited **1**, which its `SuccessExitStatus=0 1` declares a success. At `langston-size-watch:892-894`, exit 1 with status UNDER means `guard.unenumerated` was non-empty. That field counts new rows since the stored offset, and `:132` calls it "an event: never auto-resolved". Here it was exactly one row: `Read` at 12-02T07:17:20Z. **Coltrane watch, 05:51:18Z:** UNDER, exit 0.
+2. **Alert `1c1f3833-c213-4cb4-9c1b-5213dfcb3950` was resolved at 06:10:30Z by cc-infra.** The refusal it reported ran under the OLD guard. The guard installed at 01:47:14Z (sha256 `dabbbf93…`, equal to the recorded blob) has `READ_ONLY = ("Read", "Grep", "Glob")` at `:46`. A post-install `Read` at 01:53:12Z logged `allowed-read-only`. Langston confirmed the log's size equals the stored offset 26,463, with mtime 01:53, so it has no rows after 01:53:12Z and the resolve cannot re-mint on that row.
+   **Correction:** the resolve evidence says the 82 rows were read "~06:20Z". **They were read at ~06:09Z.** The alert row is frozen, so the correction lives here. Langston cannot read the log (item 4), so he marked my "82 rows, none refused after 07:17:20Z" `RULED ON REPORTED FACT`. It is not load-bearing.
+3. **P13 is still UNPROVEN.** Both `Edit` rows (12-02 07:17:28Z and 12-03 00:04:38Z) predate the install, and the log holds no rows after 01:53:12Z.
+4. **FINDING (Langston, `1577930876237381704`): the account the guard fences can write to the guard's audit log but cannot read it.** `/var/log/langston-index-guard.jsonl` is `root:langston` mode 0620, so Langston (group `langston`) can append to it but cannot read it. The destination can also be overridden through the environment (`LIG_LOG`, `langston-index-guard:33`). The watch checks owner, mode, sha and `lsattr` on the rules target (`:603`), but runs no mode check and no `LIG_LOG` check on `GUARD_LOG`.
+   - **Size:** enforcement is intact. Nothing here unblocks a refused write, and unparseable appends land in `blind`.
+   - **What is exposed is the evidence.** A well-formed forged row cannot be told from a real one. A redirected log would make the watch report `unenumerated []` / `blind []` while index writes go unlogged.
+   **DISPOSITION: folded into my owed installer fix (b), no new slot.** The installer will create the log as `root:root 0644`, or `0640` with a read group that includes Langston so he can verify his own fence. The watch will assert the log's mode and destination beside the rules tamper check.
+
+**Installer fix (b) now holds:**
+- line 101 made conditional;
+- no backup clobber;
+- a guard backup;
+- the backup hashed BEFORE the copy;
+- the real `+a` chown mutation run;
+- the guard-log mode and destination (item 4).
