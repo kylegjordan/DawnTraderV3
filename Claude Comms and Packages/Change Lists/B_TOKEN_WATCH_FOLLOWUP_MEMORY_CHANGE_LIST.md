@@ -1012,3 +1012,53 @@ Control from the same unit earlier in the run (10:21Z snapshot): anon 251 MiB, f
 - **DISPOSITION: decision required — no work, on `#1246`/P15 (proposed fold), for Langston's ruling then Kyle's list via PM.** A placement is not Kyle's agreement.
 
 **The owed timer readback ("NextElapse non-empty after the run exits") cannot be met in this state, and is restated.** The timer is `OnCalendar=hourly`, `RandomizedDelaySec=300`, `Persistent=true`; every run lasts longer than an hour (wall 1 h 33 min – 2 h 37 min on this window), so the hourly elapse always passes while the service is active and the next run starts the moment the last ends — NextElapse is never observable as non-empty. **Measured instead (same journal, same window): 26 of 26 run ends (`Deactivated successfully` or `Failed`) were followed by a `Starting` in the same second; positive control — the one start NOT at an end, 2026-12-03T07:01:25Z (the hourly elapse after the 06:03 failure, inside its 300 s random delay), is found by the same read, so the read can see a start that does not follow an end.** The mechanism (elapse passed during an active run, fired at deactivation) is INFERRED from the unit and the timing, not read from systemd's code. ⇒ the readback's purpose — that the timer is still armed after the stop/start of 12-02 — is met by 26 consecutive natural re-fires. Proposed: close the owed readback on this evidence. NOT RE-READ by a fresh reader; for Langston.
+
+## Step 9 — corrections from Langston's ruling, folded before Step 10, 2026-12-04 (Infra Claude)
+
+Ruling: Langston, Discord `1578192421861335232` (inbox ts 2026-12-03T23:33:18Z). All three items HOLD and none blocks Step 10; these corrections fold in first. Wherever this section and the two sections above disagree, this one governs.
+
+**Heading date.** The memory-read section above is headed "2026-12-04". The run it reads (`48a38397…`, 10:09:17–11:43:50Z) and the read itself are both on **2026-12-03**. The heading is left as committed (`1e1b29914`); this line corrects it.
+
+**C-1, memory (PROCEED).**
+- C-1a: `refault_anon` 0 carries no information here. Staging has no swap (`/proc/swaps` is empty), so an anon page cannot be evicted and then refault. The counter is structurally zero. Struck as evidence.
+- C-1b: `pgmajfault` 0 is near-vacuous for the same reason. A major fault would need anon swap-in or file reads that missed the cache, and the second is already counted as `refault_file`.
+- C-1c: the evidence that counts is `oom_kill` 0 plus the anon share, on **n = 2 runs**: mine (`48a38397`, anon max sampled 271.6 MiB, 53%) and Langston's (`fedaf8dc`, anon 255.4 MiB, 49.9% of the cap, oom_kill 0).
+- C-1d: Langston also read pressure on `fedaf8dc`: memory PSI 0.22 s over about 1,230 s (0.018%), io 0.099%, cpu 0.73%, CPU usage 2.65%; `refault_file` 110,557 as a one-off at startup. **Stated conclusion: 512 MiB will not OOM this workload and is not a throughput constraint (memory PSI 0.018%).** This replaces "adequate for this run" above.
+
+**C-2, timer readback (PROCEED, discharged).**
+- The observable is **`LastTriggerUSec` advancing, plus the timer's `ActiveState`**, not a non-empty `NextElapse`. Langston read `LastTriggerUSec` = 2026-12-03 23:09:39Z with the timer active. That discharges the owed readback.
+- The 26/26 same-second re-fire census above is **corroboration, RULED ON REPORTED FACT**. Langston did not re-derive it.
+- The empty `NextElapse` is not a gap in the evidence. It is a gauge of item C-3: when runs fitted inside the hour (before the backlog grew), the field was populated.
+- This observable goes into the OBJ-3 pre-registration amendment at Step 10.
+
+**C-3, backlog (disposition holds; a carried item at close, not a Step-10 blocker).**
+- **Arrivals:** Langston's cohort arithmetic gives **203,410 due check-ins/day**. A mid-November dip in births should lower arrivals by about 15k/day around Dec 16–26.
+- **C-3a: my claim above, "which checkpoints the deferred set holds is not measured here", was wrong.** `coverage.follow_up_deferral.deferred_by_label` is published in `/var/lib/token-watch/public/summary.json`. At 312,205 deferred it reads:
+
+  | label | deferred | coverage |
+  |---|---|---|
+  | 1h | 0 | 159% |
+  | 6h | 0 | 74% |
+  | 24h | 58,822 | 12.8% |
+  | 3d | 64,256 | 36.9% |
+  | 7d | 27,511 | 18.7% |
+  | 30d | 93,296 | 7.3% |
+  | 90d | 68,320 | 7.9% |
+  | **total** | **312,205** | |
+
+  The oldest deferral is 2.21 days overdue, and every label has been deferred 27 times. ⇒ **long-label starvation:** the 30d and 90d check-ins are mostly not happening, so what those labels mean degrades.
+- **C-3b:** `due` and `deferred_by_bound` are not two corroborating rates. `due − deferred_by_bound` = 9,112 = `requeued_not_yet_due` (`follow_up.py:697`), so they are one counter. The `due` row in the table above adds nothing independent.
+- **C-3c: capacity versus backlog. Langston's discriminator was run, and on this window it does not show wall time growing with backlog.** His hypothesis: the post-bound re-file loop (`follow_up.py:672-717`, in `DEFER_WRITE_BATCH` 1000 chunks, `:145`) walks every remaining entry, so it is O(backlog). If that is true, run wall time grows with the backlog and the linear +99.4k/day is a floor. I regressed run wall time (start to `Deactivated`) against `deferred_by_bound` at run start.
+  - **Population:** the 24 completed runs from 2026-12-02 03:28:15Z to 2026-12-03 23:09:39Z. The 06:03:29Z run was killed and is excluded. For the 07:01:25Z run the starting backlog is the last printed value (228,090).
+  - **Result:** slope −5.5 min per 100k, r = −0.16.
+  - The floor is flat. Wall time was 93.4 min at 228,749 and 93.7 min at 307,642, against 112.9–113.5 min at 131k–140k. 15 of the 24 runs fall in 93.4–97.1 min.
+  - Five outlier runs (110.7–157.3 min) are unexplained by backlog. They start at 144,841, 249,059, 247,528, 257,270 and 269,682.
+  - ⇒ the roughly 54 min after the 2,400 s bound looks constant on this window, not O(backlog). Runs per day are therefore not falling, and the linear growth figure stands as an estimate, not a floor.
+  - **This is a lead for Langston, not a verdict.** The code read says the loop walks every entry, so either the per-entry cost is too small to show over 131k→312k, or something else sets the 54 min. NOT RE-READ.
+- **C-3d:** the reserve (`RESERVE_SHARE` 0.20) gives about 15–25k/day against about 100k/day of growth. That is 4–6× too small to meet the `:134` invariant ("a deferral cannot age without limit").
+- **The untried lever:** HTTP runs one request at a time (`providers.py:117` urlopen, `TIMEOUT` 20 at `:43`).
+- **Nit, which timestamp the table uses:** the per-run figures are from each run's journal summary line, printed when that run's sweep ends. The "first run / last run" times are the ends of those runs (`Deactivated`), not their `run_at`.
+- **The fold to Kyle via PM carries:** the label composition, the 7.3%/7.9% coverage of 30d/90d, the 2.21-day maximum overdue, the one-request-at-a-time finding, and the C-3c result above.
+- **DISPOSITION: decision required — no work, on `#1246`/P15 (proposed fold), Kyle's list via PM.** Unchanged.
+
+REVIEWER: none routed. The C-3c regression is a new number and is labelled NOT RE-READ for Langston's Step-10 entry.
