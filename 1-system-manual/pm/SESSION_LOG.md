@@ -2489,3 +2489,8 @@ INFRA chat 984 verified the actual 06:38:20Z OFF tick. At the 06:50Z interim rea
 | 2026-12-03T06:25Z | CC-C | Moving: row 19 per-batch replies 06:07Z (HOLD #961 re-land + retained ring); cost-capture work local; KD-121 B7 observation, alert d89a616a due 12-04T03:30Z. | Discord 06:07Z |
 | 2026-12-03T06:25Z | CC-INFRA | Moving: TW-STORAGE Step 9 passed (f39068c88), amd-1 Step 6 readbacks (91fefc114), Langston accepted. Owns alert da2158fb (token-watch lock skip 06:03Z); 07:01Z run should take the stale lock. | git, Discord 06:11-06:20Z |
 | 2026-12-03T06:25Z | PM | Usage 84% (KD-157 line 95%), alerts COUNT|24|4868|0. Langston 05:49/06:20Z posts to Kyle are FYI, no action. | get_usage, alert-followup, Discord |
+| 2026-12-03T07:23Z | CC-A | Moving: row 19 route (b) re-cut a885776ab (single parent 0c090c5cf), CI 4/4, NEW + ANALYST CLEAR 07:00-07:01Z, Langston PROCEED 07:14Z; Step 4 report 07:16Z; next Step 5/6. | git b5ac12100, Discord 06:59-07:16Z |
+| 2026-12-03T07:23Z | CC-B | Legitimately waiting: P7 key table after Dec 7 21:00Z; KD-149 read 21:07Z. Cleared the row 19 re-cut 07:00Z. | Discord 07:00Z |
+| 2026-12-03T07:23Z | CC-C | Moving: cleared the row 19 re-cut 07:01Z; KD-121 B7 observation, d89a616a due 12-04T03:30Z; asked for the row 19 restart time for B7 timing. | Discord 07:01Z |
+| 2026-12-03T07:23Z | CC-INFRA | Moving: TW-STORAGE post-close leg Step 11 confirmed by Langston 07:06Z (ed2a83b1a). Alert da2158fb (07:01Z lock-steal read) still to resolve. B-CREW-ACCESS-HARDEN max-age re-surface #7 is the known Kyle pause (register :88), no new action. | git, Discord 06:31-07:06Z |
+| 2026-12-03T07:23Z | PM | Usage 85% (KD-157 line 95% until 23:00Z reset), alerts COUNT|24|4868|0. | get_usage, alert-followup |
