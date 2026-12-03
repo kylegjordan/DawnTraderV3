@@ -1819,7 +1819,7 @@ The offline study considered requiring real movement on both sides of the quote 
 
 **VERIFIED.** Both implementation and evidence refs passed all four CI jobs. P11 reached both real writer arms and produced schema 7/7 plus two distinct paper/VTS proof rows, both canonical. Coltrane independently reproduced the live result and approved the corrected KD-119 technical disposition. KD-121 places the bounded replay proof. Kyle placed both open items on 2026-12-01 (KD-142): typed cost capture is CC-C list row 2, right after the KD-121 replay, and the dormant-code cleanup is on the after-live list behind the row-78 census. The KD-119 no-delete hold lifts only as those placements state. The reviewed schema repair reached the shared branch in the Step 11 rebuild; staging already held it (ledger row applied 2026-11-24). Step 11 awaits completion confirmation.
 
-## B-UNIVERSE-REFRESH-ACTS (CC-A, sprint row 18; Kyle KD-26; `#1018`) — change-class `architecture` — 🟦 **STEP 10 (governance) 2026-12-02; closes at Step 11** (literal A `5ecd7ee24` deployed 2026-11-26 02:32:16Z; R3 `8f97c294e`; Step 8 confirmed by Langston, Discord `1577662356715085915`)
+## B-UNIVERSE-REFRESH-ACTS (CC-A, sprint row 18; Kyle KD-26; `#1018`) — change-class `architecture` — ✅ **CLOSED 2026-12-03 at Step 11** (report `Batch Completion/B_UNIVERSE_REFRESH_ACTS_COMPLETION_REPORT.md`; literal A `5ecd7ee24` deployed 2026-11-26 02:32:16Z; R3 `8f97c294e`; Step 8 confirmed by Langston, Discord `1577662356715085915`)
 
 **WHY.** The nightly crypto universe refresh recomputed which coins clear the volume floor and only LOGGED the difference. A coin that crossed the floor reached the recorder at the next restart; a coin that fell under it stayed subscribed. Ownership moved from Infra Claude to OLD Claude under KD-26.
 
@@ -1827,7 +1827,9 @@ The offline study considered requiring real movement on both sides of the quote 
 
 **VERIFIED.** OBJ-1 rests on KD-34 substitution from a build absent at both refs. OBJ-2, OBJ-3 and OBJ-4 are test-proven only. OBJ-5 is confirmed on its FAIL condition only, with no positive control. OBJ-7 and OBJ-8 are confirmed. The retired crontab line was removed at Step 7 (2026-12-02 12:08:52Z).
 
-**NOT YET DISCHARGED.** OBJ-6: after 03:00Z Dec 3 the retired script's log must still hold exactly its 7 failure blocks (1,392 lines), unchanged since Dec 2 03:00Z. Step 11 follows that read.
+**OBJ-6 DISCHARGED 2026-12-03.** At 04:23:19Z the retired script's log still held exactly its 7 failure blocks (1,392 lines, 174,902 B), unchanged since Dec 2 03:00:02Z; no refresh line in either crontab; the daily partition job in the same root crontab ran at 01:00Z as the positive control.
+
+**LEFT OPEN.** `#1072` / plan row 118: this batch covers its three legs (OBJ-1, OBJ-3, OBJ-4), but closing it awaits Kyle's agreement via PM Claude; row 118 is not edited here.
 
 ## B-VTS-RESTART-REPLAY-PROOF (CC-C, Kyle KD-121; `#1263` KD-119 row 2) — change-class `non_architecture` — 🟨 **IN OBSERVATION after Step 10 2026-12-03 — B7 read at the next restart** (graded ref `ea897b7b2`, Step 4 PROCEED Discord `1577856383078899733`; Step 8 PROCEED Discord `1577883834412826768`; report `Batch Completion/B-VTS-RESTART-REPLAY-PROOF_PROGRESS_REPORT.md`)
 
