@@ -123,7 +123,7 @@ The Step 9 fold (code `021d015d4`, merged at `2b7396593`) changes which invokes 
 
 - **The observation RESTARTS at the install.** `T'` = the install time, recorded here at install. The three readers above are resolved at the install with evidence citing this section, and re-minted at `T'` +3 d, +7 d and +21 d with the same bodies and `T'` in place of `T`.
 - **Why restart rather than argue per criterion:** W's worker occupancy, q5's per-day invoke denominator and q6's parked-self-advance leg all count invokes, and the fold removes exactly the duplicate invokes they would count. Showing any of them insensitive would need the number of double reviews since `T`, and nothing records that. The restart costs the hours between `T` and the install.
-- **Rows between `T` and `T'` are kept and reported, labelled pre-fold, never graded.** At the read for this report (Helsinki task log, rows with `started >= T`): 11 rows, all `reply`; 6 on `task-worker-1`, 5 on `task-worker-2`; 2 self-advances.
+- **Rows between `T` and `T'` are kept and reported, labelled pre-fold, never graded.** The closed interval `[T, T')` = `[2026-11-20T18:36:29Z, 2026-11-21T00:13:33Z)` (Helsinki task log, 1,111-line snapshot sha256 `db7ddc2746ef…`, rows by `started`): **38 rows**, 20 on `task-worker-1` and 18 on `task-worker-2`; 28 text, 8 self-advance, 2 escalated; 36 `reply` and **2 `timeout`** — self-advance `adv-1573430397369581773` (started 20:26:47Z) and text `1573462006424670410` (started 22:23:17Z). The reader's control for the outcome field: the whole log holds 25 `timeout` rows, so it can see one.
 - **Reader rule added by the fold:** a `dropped_not_ready` row is not an invoke. It is left out of q5's per-day invoke count and reported as its own count. It is not a q6 degraded invoke either: the item was never invoked.
 - **`DEPLOY_WINDOWS.jsonl`: no row needed.** That register guards staging app deploys made by `dt-deploy`. This observation lives in the Langston bridge on Helsinki, which no `dt-deploy` touches. The only thing that disturbs it is a bridge install, and that is this batch's own, owner CC-INFRA.
 
@@ -215,16 +215,19 @@ If the batch closes with q1 unrun, the close answers the wait question (W), not 
 
 **Read** 2026-12-03, by Infra Claude, as root on Helsinki, over `/var/log/langston-tasks.jsonl`. Two snapshots, minutes apart, one row apart: the W read saw 1,110 lines (sha256 `b494d8c0ffab…`); the q5/q6 read at 01:34:22Z saw 1,111 (sha256 `db7ddc2746ef…`). The extra row is a 12-03 task, so no 12-02 figure below differs between them.
 
-**The first qualifying day after switch-on is 2026-12-02: 117 `langston_inbound` arrivals** (bar ≥ 80). 11-21 had 17, 11-22 had 60, 11-23 → 11-30 had 0, 12-01 had 55.
+**The first qualifying day of the graded after-window is 2026-12-02: 117 `langston_inbound` arrivals** (bar ≥ 80). 11-21 had 17, 11-22 had 60, 11-23 → 11-30 had 0, 12-01 had 55.
+- **2026-11-20 is named, not skipped.** It had 102 arrivals and the switch-on was at 18:36:29Z that day, so by the arrivals rule alone it qualifies. It is excluded because the Step 9 fold restarted the observation at `T' = 2026-11-21T00:13:33Z` (§6b): everything between `T` and `T'` is pre-fold, reported and never graded. "First qualifying day after switch-on" in this section means the first in the window that restart defines.
 
 **W — population:** text tasks (`kind == "text"`, numeric `posted` and `started`, not `dropped_not_ready`) started in the UTC day; wait = `started − posted`, in minutes.
+- **Day key.** §3's baseline assigned tasks by the UTC day they were **posted** (that key reproduces its 351 / 48 and 11-16's 102 / 34 exactly). For the four days below, the posted key and the started key give identical populations, so the table holds under either. Over the whole after-window they differ by one task (246 posted vs 247 started), which sits at the `T'` boundary.
+- **p90 convention.** Nearest rank, `sorted[ceil(0.9n) − 1]`, the same convention as §3's baseline. It reproduces §3's 11-16 p90 of 47.96 min exactly (interpolation gives 47.93) and its pooled 25.33. §3's replay figure of 5.87 is Langston's model output and has not been re-derived here.
 
 | UTC day | text tasks | median wait | p90 | over 20 min | max | shared-lane share | workers 1 / 2 |
 |---|---:|---:|---:|---:|---:|---:|---|
-| **2026-12-02 (graded)** | **117** | **0.002 min** | 3.768 min | **0** | 12.58 min | 54.7 % | 56 / 61 |
-| 2026-12-01 | 55 | 0.002 | 0.156 | 0 | 11.90 | 58.2 % | 28 / 27 |
-| 2026-11-22 | 59 | 0.002 | 1.733 | 0 | 11.85 | 61.0 % | 29 / 30 |
-| 2026-11-21 | 16 | 0.002 | 0.004 | 0 | 3.08 | 50.0 % | 7 / 9 |
+| **2026-12-02 (graded)** | **117** | **0.002 min** | 3.961 min | **0** | 12.58 min | 54.7 % | 56 / 61 |
+| 2026-12-01 | 55 | 0.002 | 2.719 | 0 | 11.90 | 58.2 % | 28 / 27 |
+| 2026-11-22 | 59 | 0.002 | 2.188 | 0 | 11.85 | 61.0 % | 29 / 30 |
+| 2026-11-21 | 16 | 0.002 | 0.510 | 0 | 3.08 | 50.0 % | 7 / 9 |
 
 - **Criterion, as pre-registered:** "PASS: under 20 min on the first qualifying day after switch-on". **Outcome: 0.002 min on 2026-12-02. W PASS.**
 - **Beside it:** median over the last 7 days `[11-26, 12-03)`, 172 text tasks, is 0.002 min, 0 over 20. Over the whole after-window `[11-21T00:13:33Z, 12-03)`, 247 text tasks, 0 over 20.
@@ -238,6 +241,7 @@ If the batch closes with q1 unrun, the close answers the wait question (W), not 
 | 2026-12-02 | 118 | 1 timeout (`1577579532502704138`) = 0.847 % | 64 | 376.865 s | **NO** | 0 | **NO** | 117 |
 
 - q5: the count leg (more than 3) and the rate leg (more than 5 %) both fail. The duration leg has 64 overlapped invokes (≥ 20), but the mean is 376.865 s, under 600 s.
+- **Definition, used by every overlap figure in this report: two invokes overlap when their intervals intersect strictly**, i.e. `a.started < b.ended AND b.started < a.ended`. When one worker finishes a task and starts the next, it writes `ended == next started`. That is one worker running tasks in sequence, not two at once, and closed intervals would count it as overlap. The choice matters because it decides the ≥ 20 gate on the duration leg. Langston's independent re-derivation got 81 overlapped / 354.653 s with closed intervals, and exactly 64 / 376.865 s with strict ones (`1577863285120958526`).
 - q6: 0 `post_failed`, 0 replies under 40 characters (shortest 1,493), 0 self-advance invokes.
 - Zero `dropped_not_ready` rows across `[11-28T00:13:33Z, 12-03)`; workers 90 / 92. The one-worker flag `/etc/langston/bridge-one-worker` is absent, read at 01:34:22Z.
 - **Reading, per §7's note:** 12-02 is a qualifying day with heavy overlap, so this is a non-fire of a conjunctive stop on exactly the kind of day where that is weaker evidence. **No q5/q6 stop fired.** That is not the same as saying invoke health was clean.
@@ -259,6 +263,7 @@ If the batch closes with q1 unrun, the close answers the wait question (W), not 
 - **Invoke health under concurrency (q5/q6):** no invoke has overlapped before the switch-on, so the day-3 read is the first data of any kind.
 - **W can say a direction only:** the pooled one-worker median is already under the 20-min mark. The tail (over-20 count, p90) carries the real comparison and is reported beside W, ungraded.
 - **The replay assumes unchanged service times,** and concurrency can lengthen them. q5's mean-overlapped-invoke rule is what would show it.
+- **Three of q5/q6's failure outcomes have never been seen live.** Across the whole task log only two `outcome` values have ever been written: `reply` (1,086) and `timeout` (25), counted by Langston at the 1,111-line snapshot (`1577863285120958526`). `bridge_error`, `worker_error` and `post_failed` have never fired, so for those three the only proof that the reader would see one is §6d's synthetic discriminator. That is a test of the reader's logic, not evidence that the bridge writes those values the way the reader expects.
 - **A 7-day after-window may hold no qualifying day.** Only 4 of the 14 baseline-window days qualified. W is then NOT-RUN, not passed (condition 2).
 
 ## 9. Governance files changed so far
