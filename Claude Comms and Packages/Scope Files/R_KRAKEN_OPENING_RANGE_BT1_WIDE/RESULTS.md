@@ -9,7 +9,7 @@ Script: `scripts/analysis/kd179_bt1_wide_opening_range_backtest.py` (this commit
 - de-duplication of minutes across input files;
 - per-session bar counts.
 
-Bar pull: `scripts/analysis/kd179/wide_bars_job.sh` (archive) and `scripts/analysis/kd179/live_bars_*.sql` (live tables). Run 2026-12-03 ~22:15Z by ANALYST Claude. **Exploratory, candle proxy, not decision-grade. NOT REVIEWED YET.**
+Bar pull: `scripts/analysis/kd179/wide_bars_job.sh` (archive) and `scripts/analysis/kd179/live_bars_*.sql` (live tables). Run 2026-12-03 ~22:15Z by ANALYST Claude. **Exploratory, candle proxy, not decision-grade. Reviewed by Langston at `6277feed6` (Discord 1578162773186191441): the four pooled headline rows re-derived from `trades.csv`, receipt accepted as exploratory. The edits he asked for before KD-177 cites it are in this revision (spread bound, TSLA lead, ANT, Dec 3 window, crypto spot wording, flat-range statement).**
 
 ## Inputs (staging, read-only; local files not committed — re-pull with the job and queries and compare)
 | source | what | rows | sha256 (local file) |
@@ -32,15 +32,25 @@ Checks across inputs:
 - **154 weekday mornings, 2026-04-27 .. 2026-12-03.** Excluded US market holidays: 05-25, 06-19, 07-03, 09-07, 11-26.
 - Range: the 15 bars from the New York open. Signal: the first close beyond the range in bars open+15 .. open+59. A: enter at the next minute's open, exit at the close of the 10th held bar. B: stop at the opposite boundary, 1R target, stop checked first, expiry at the close of bar open+89.
 - The BT1 blocks (discovery Nov 2–20, holdout Nov 23–27, forward Nov 30–Dec 3) are reported again below for the tie-out. The headline is all retained history.
+- ⚠️ **The citable window ends Dec 2, the last certified day.** Dec 3 is still under revision (see the tie-out section), so the tables below include Dec 3 as run, and the through-Dec-2 figures are given beside them in that section. Excluding Dec 3 changes no sign and no decision.
 
 ## Fees — each product's own, per side
 | product group | per side | round trip | source |
 |---|---|---|---|
 | xStock spot | 0.10% | 0.20% | `#1010` |
-| crypto spot | 0.80% | 1.60% | `module_constants` / `#1010` |
+| crypto spot | 0.80% | 1.60% | `module_constants` / `#1010` — our current, lowest-volume (Tier-1) account-wide rate |
 | xStock perps and crypto perps | 0.05% | 0.10% | Kraken Futures published default taker fee. ⚠️ **External, NOT RE-READ against the live schedule** (same figure and caveat as KD-178). |
 
-**No spread line.** There are no stored quotes for the older months, so this run has no fee-plus-spread figure. KD-178 measured the perp spread at the fills at about twice spot's, for Nov–Dec only.
+**No spread line.** There are no stored quotes for the older months, so this run has no fee-plus-spread figure.
+
+**Spread bound — why the negative verdict does not rest on the unchecked perp fee** (Langston's point 2):
+- Measured full quoted spread at the fills, `../R_KRAKEN_OPENING_RANGE_BT1_PERP/quotes_at_fills.csv`: PF_SPYXUSD and PF_QQQXUSD only, 135 fills, Nov 2–Dec 3, **median 0.044%, p90 0.074%**, median quote age 2.3 s (re-computed this revision as (ask − bid) / mid).
+- A round trip crosses half the spread twice, i.e. one full spread. **xStock perp gross is +0.021% (A) and +0.023% (B), below one median crossing.** So the xStock perps lose before any fee, and the 0.05% perp fee figure — external and not re-read — does not carry the verdict.
+- Not the same bound for every group, and stated rather than stretched:
+  - **xStock spot:** its own measured median spread is 0.019% (SPY/QQQ, BT1). B gross +0.032% is above one spot crossing, so here the verdict rests on the fee — but that is the repo-sourced 0.10% per side (`#1010`), not an unchecked figure, and gross minus one crossing (≈ +0.013%) is far below it.
+  - **crypto spot:** rests on the repo-sourced 0.80% per side fee.
+  - **crypto perps:** A gross is negative (−0.094%). B gross is +0.009%; no crypto perp spread was measured, so for B the verdict rests on the external 0.05% fee.
+- These spreads are Nov–Dec and two symbols; they are not measured for the older months or the other products.
 **Funding is ignored** on the perps. Every hold ends inside 90 minutes.
 
 ## Which history counts — verification basis, reported apart and never pooled
@@ -123,7 +133,7 @@ Not fetched: a stray 2-row `xstock_perp` object dated 2025-01-15 (unverified).
 
 - **No group is positive after fee on A in any month.**
 - Per product per month: `run_output.txt`, section *"per month, per product, verified only"*.
-- PF_TSLAXUSD after fee is positive in 5 of 9 months on A and 7 of 9 on B.
+- PF_TSLAXUSD after fee is positive in 7 of 9 months on B (and 5 of 9 on A, which is not carried as a lead — see the last section).
 
 ## Per morning — the independent count is mornings, not trades
 One morning's market drives every product, so trades on the same morning are not independent.
@@ -157,6 +167,8 @@ All products together: 1,941 verified trades, with at least one trade on 151 of 
 - **Flat vs normal range, after fee:**
   - all perps pooled: flat A −0.085% / B −0.144% (n 116); normal range A −0.078% / B −0.064% (n 601). The verdict does not change either way.
   - PF_TSLAXUSD: flat n 18, A −0.003% / B −0.159%; normal range n 105, A +0.015% / B +0.148%. **The TSLA perp result comes from the normal-range mornings, not the flat ones.**
+  - Per perp product with flat mornings excluded, after fee A / B: AAPL −0.061% / −0.023%, GOOGL −0.089% / −0.095%, NVDA −0.136% / −0.160%, QQQ −0.094% / −0.136%, SPY −0.094% / −0.104%, TSLA +0.015% / +0.148%.
+  - **Excluding the flat-range trades changes no sign and no decision** — pooled, or for any single perp.
 - **Disposition:** reported for KD-177. No rule was changed (the scope stays the baseline).
 
 ## Tie-out to the earlier receipts
@@ -172,7 +184,16 @@ All products together: 1,941 verified trades, with at least one trade on 151 of 
 | TSLA | +0.107% | +0.095% |
 
 - Because of that, forward-block B after fee moves: SPY −0.315% → −0.320%, QQQ −0.293% → −0.252%.
-- Why: BT1's input held 39,902 rows. The same filter today returns 40,058 (+156), and the Dec 3 hour-15 bars are now complete. Most likely BT1 was pulled before Dec 3's bars had all landed, but **the exact cause is not established.**
+- Why — **cause established (Langston, Discord 1578162773186191441): Dec 3 is a day still under revision.** BT1's input held 39,902 rows; the same filter today returns 40,058 (+156). Dec 3 had 8 xStock bar-certification failures (alert `bbbe4b01`, 755 revisions), and the xStock archive intake fail-stopped at 21:14:47Z with its retry buffer at the 50,000-frame bound (alert `51e2f701`). The +156 rows are that revision landing between the two pulls.
+- **Outcome: working as designed** (bug taxonomy outcome 2) — late-arriving and revised bars are what the intake is built to accept. It is not a defect in either backtest.
+- **Disposition:** the citable window ends **Dec 2**, the last certified day. Dec 3 is not re-run until the preserved buffer drains and Dec 3 is certified (alert `51e2f701`, owner ANALYST Claude).
+- **Through Dec 2 (verified, 1,924 trades), A gross / A after fee / B gross / B after fee:**
+  - xStock spot n 854: +0.017% / −0.183% / +0.035% / −0.165%;
+  - xStock perp n 711: +0.023% / −0.077% / +0.020% / −0.080%;
+  - crypto spot n 259: +0.025% / −1.575% / +0.046% / −1.554%;
+  - crypto perp n 100: −0.076% / −0.176% / +0.053% / −0.047%;
+  - PF_TSLAXUSD n 122: B after fee +0.102%.
+  - Every sign matches the full table; no decision changes.
 - BT1 blocks, B after fee (discovery / holdout / forward):
   - SPY spot +0.094% / −0.746% / −0.320%;
   - QQQ spot −0.123% / −1.217% / −0.252%.
@@ -196,17 +217,18 @@ All products together: 1,941 verified trades, with at least one trade on 151 of 
 - A gross: xStock spot +0.014%, xStock perp +0.021%, crypto spot +0.017%, crypto perp −0.094%.
 - **So the fee decides the result.**
 - After each product's own fee, every pooled group loses on both variants.
-- Crypto spot at 0.80% per side cannot work: 3 of 261 trades win.
+- Crypto spot does not work **at our current fee tier** (0.80% per side): 3 of 261 trades win. This is a statement about that fee, not about crypto spot at any fee.
 - The perps lose least because their fee is the smallest, not because the move is bigger.
 - No group is positive on A after fee in any single month.
 
-**The one positive cluster is TSLA:**
-- PF_TSLAXUSD: A +0.012% after fee; B +0.103% after fee, with 69 of 123 winning;
-- TSLA spot B: +0.020% after fee.
-- **That is one product out of 18, found after looking at all of them, so it is a lead for KD-177 and not an edge.**
+**Positive results, and what they are worth:**
+- **PF_TSLAXUSD B: +0.103% after fee, 69 of 123 winning — carried to KD-177 as a lead, not an edge.** One product out of 18, found after looking at all of them. TSLA's own order book is unmeasured, so whether +0.103% survives the spread is not known.
+- PF_TSLAXUSD A (+0.012% after fee) is **not** carried: it is about a quarter of one median perp crossing (0.044%), so it is zero once the spread is paid.
+- TSLA spot B (+0.020% after fee) is about one spot crossing (0.019%), so it is also zero after spread; not carried.
+- **ANT/USD spot is the largest positive result — n = 7, A +0.132% / B +0.895% after fee — and it is noise at n = 7** (stored from Nov 20 only). Listed so it is not mistaken for an omission.
 
 **Does not show:**
-- whether these trades could actually be filled: no spread for the older months, and no order-book depth;
+- whether these trades could actually be filled: no spread for the older months or for most products, and no order-book depth;
 - funding cost;
 - whether flat perp minutes are real trades (16% of perp trades start from a flat range);
 - anything about the unverified crypto perp months beyond the 17 trades listed;
