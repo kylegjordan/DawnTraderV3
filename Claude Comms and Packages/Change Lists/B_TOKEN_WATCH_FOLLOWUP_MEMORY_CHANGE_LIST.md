@@ -964,3 +964,21 @@ Item A raised `token-watch-store-watch.service` from `MemoryMax=128M` to `256M` 
 - **The row:** `6ad4cc9b-5fae-4030-a7d4-b0e229535a4f`, created 06:00:02.568Z, state active, severity warning, store 7,215,071,763 B (6.72 GiB) against the 6,442,450,944 B line. The previous warn row was resolved 2026-11-15, so this row was minted on the CREATE path — the path the 128M cap killed. Discriminating: under the old cap this run produces no row.
 - **Not established:** the run's memory peak (`MemoryPeak` not set on this unit), so the 256M margin is the 2026-12-01 probe's figure, not today's.
 - **Disposition:** Item A CLOSED. The row is a standing condition owned by Infra Claude, cleared only when the store drops under 6 GiB; it is not acked or resolved. Item B (the lock-reclaim fix) stays at Step 6, riding an app deploy.
+
+## 2026-12-03 — unattended-upgrade/needrestart killed the follow-up mid-run; skip rider PROCEED (Infra Claude)
+
+**Event (staging journal, `token-watch-followup.service`):** 06:03:29Z `Main process exited, code=killed, status=15/TERM` → needrestart's restart of the unit exited `75/TEMPFAIL` the same second (killed run's `periodic.lock` still held) → `unit_failed.py` minted `da2158fb-d229-4fae-972d-443e02ced815` at 06:03:30.829Z. Trigger: the python3.12 unattended upgrade (pid 2658759). Its body replays 11-21→12-01 because the pager copies the unit's last 15 error-priority journal lines, cause-blind.
+**Census, every follow-up exit since 11-21 (journal, unsampled):** 173 exit 0 · 12 exit 1 (11-21→12-01 19:56), each with `errors == error_requeued > 0` = the retried-errors arm retired by P10 Step 9 `e4cb4ab82` · 12-01 22:25:55 exit 1 `buckets_behind:8` + `deferral_age` (before `0650b56f1`) · 2 needrestart kills (11-27 06:12:28, 12-03 06:03:29) · 12-03 07:01:25 run → exit 1 at 08:35:33 on `buckets_behind:3`.
+**Receiver (object: its own journal + `systemctl show`):** two stop/starts in that upgrade, 06:03:29 (listening 06:03:29,799) and 06:03:58 (listening 06:03:58,675); `NRestarts=0`. Two sub-second listen gaps; no evidence of a lost Helius delivery, a lost one not excluded. Langston: RULED ON REPORTED FACT on the ms lines (journal as `deploy` is uid-filtered), structure corroborated.
+
+**Rider — Langston PROCEED (Discord `1577972122288922666`, on r2 `1577970827326922783`; r1 `1577967239167217707` SENT BACK `1577969655610474507`). Installs with the next reviewed Token Watch install, not before.**
+- File `/etc/needrestart/conf.d/50-token-watch.conf` (C2: conf.d survives a package upgrade). **Adds keys only (C1, blocking) — never reassigns `$nrconf{override_rc}`:**
+  ```perl
+  $nrconf{override_rc}->{qr(^token-watch-(birthcap|cold-offbox|feed-watch|followup|store-watch|summary|tier)\.service$)} = 0;
+  $nrconf{override_rc}->{qr(^token-watch-failed@.*\.service$)} = 0;
+  ```
+  `.*` so the bare template and the real instances (`token-watch-failed@token-watch-<x>.service.service`) both match. `receiver` (Type=simple) stays OUT.
+- **Installer assertions, each a refusal:** (1) the token-watch `.service` units with Type=oneshot — template included, its Type read from the unit FILE (C3: `systemctl show` on a template errors / empty under `--value`) — equal the skip set {7 oneshots + `failed@`}; (2) on the MERGED hash (eval needrestart.conf + conf.d/*), the two keys are disjoint over every token-watch name and no other key matches one (`:1092-1096` is hash-order first-match-wins); (3) post-install, all upstream keys present before install survive (43 measured by Langston 12-03).
+- Bound: binds only a oneshot running at needrestart's scan.
+
+**`da2158fb` disposition (Langston, same message):** resolve on the first follow-up terminal exit 0 — `ExecMainExitTimestamp` non-empty AND `ExecMainStatus=0` — evidence = observed exit (unit, timestamp, status) + census + note that the needrestart trigger is not yet removed, so a re-mint on the next unattended-upgrade run is expected, not a regression. Exit 1 on `buckets_behind` or exit 75 (lock contention; `SuccessExitStatus=` empty) ⇒ leave open, fold into P10 Step 9 as a supply question (the 07:01 run took 94 min against an hourly timer). No new row.
