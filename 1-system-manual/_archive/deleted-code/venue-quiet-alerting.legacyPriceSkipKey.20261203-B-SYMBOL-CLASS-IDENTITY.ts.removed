@@ -1,0 +1,33 @@
+// ARCHIVED — NOT COMPILABLE. B-SYMBOL-CLASS-IDENTITY (#1024) P12 follow-up, 2026-12-03, CC-A.
+// Source: server/services/venue-quiet-alerting.ts at 9964fa748. Git history is the authoritative archive.
+// --- :174-194 (the legacy arm, its matcher branch and the bare-key builder) ---
+ *  P12 (Langston's Step-2 PROCEED): rows minted before the cutover carry the bare `price-skip-<mode>-<SYMBOL>` key and would
+ *  otherwise never resolve, freezing their symbol's every future page. The LEGACY arm keeps selecting that shape for ONE
+ *  deploy cycle — matched to an open position by ticker alone, as before (the row carries no class). It is dropped in the
+ *  P12 follow-up once the Step-7 read shows no bare-key row is left (pre-audit §9 row P12). The legacy QUOTE is any quote the
+ *  system recognises, bounded by the shared SSOT (`QUOTE_LEN_MIN`/`QUOTE_LEN_MAX`) — Langston Step-4 BLOCKER-1. */
+export function legacyPriceSkipKeyPattern(mode: string): RegExp {
+  return new RegExp(`^${escapeRegExpLiteral(`price-skip-${mode}-`)}([A-Z0-9.]+/[A-Z0-9]{${QUOTE_LEN_MIN},${QUOTE_LEN_MAX}})$`);
+}
+export interface PriceSkipKeyMatch {
+  /** null only for a legacy bare-ticker key (P12, one deploy cycle). */
+  assetClass: AssetClass | null;
+  symbol: string;
+}
+export function matchPriceSkipKey(mode: string, key: string): PriceSkipKeyMatch | null {
+  const parsed = parseInstrumentAlertKey('price-skip', mode, key);
+  if (parsed) return { assetClass: parsed.assetClass, symbol: parsed.symbol };
+  const legacy = legacyPriceSkipKeyPattern(mode).exec(key);
+  return legacy ? { assetClass: null, symbol: legacy[1] } : null;
+}
+/** The legacy bare key for a symbol — read only, never minted (P12, one deploy cycle). */
+const legacyPriceSkipKey = (mode: string, symbol: string) => `price-skip-${mode}-${symbol}`;
+// --- :321-324 (row loop: the by-ticker branch for a null class) ---
+    if (m) {
+      const positions = m.assetClass === null
+        ? (bySymbol.get(m.symbol.toUpperCase()) ?? []) // legacy bare key (P12, one deploy cycle): by ticker, as before
+        : (byInstrument.get(assetSymbolKey(m.assetClass, m.symbol)) ?? []);
+// --- :407-409 (duration page: the bare key superseded beside the classed key) ---
+          // P12: a held row on the symbol's legacy bare key is superseded the same way, so the cutover leaves one row, not two.
+          const legacyKey = legacyPriceSkipKey(mode, s.symbol);
+          const held = rows.filter((a) => a.dedupe_key === pageKey || a.dedupe_key === legacyKey);
