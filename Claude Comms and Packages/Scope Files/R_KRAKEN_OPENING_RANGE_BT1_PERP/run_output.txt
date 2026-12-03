@@ -1,0 +1,52 @@
+== coverage per block (product-sessions) ==
+discovery sessions=15 product-sessions=30 {'event': 30}
+holdout sessions=4 product-sessions=8 {'event': 8}
+forward-observed sessions=4 product-sessions=8 {'event': 8}
+ATR non-null: 46 of 46
+
+== discovery: events=30 long=19 short=11 ==
+  a_gross    n=30 win=17/30 mean=+0.009% median=+0.040% sum=+0.282% worst=-0.931%
+  a_net_fee  n=30 win=12/30 mean=-0.091% median=-0.060% sum=-2.718% worst=-1.031%
+  a_net_all  n=30 win=10/30 mean=-0.146% median=-0.117% sum=-4.369% worst=-1.182%
+  b_gross    n=30 win=17/30 mean=+0.137% median=+0.127% sum=+4.097% worst=-0.920%
+  b_net_fee  n=30 win=16/30 mean=+0.037% median=+0.027% sum=+1.097% worst=-1.020%
+  b_net_all  n=30 win=13/30 mean=-0.012% median=-0.030% sum=-0.361% worst=-1.060%
+  B exits: {'target': 10, 'expiry': 13, 'stop': 7} same-bar both: 0
+
+== holdout: events=8 long=6 short=2 ==
+  a_gross    n=8 win=3/8 mean=-0.022% median=-0.067% sum=-0.173% worst=-0.312%
+  a_net_fee  n=8 win=2/8 mean=-0.122% median=-0.167% sum=-0.973% worst=-0.412%
+  a_net_all  n=8 win=2/8 mean=-0.162% median=-0.199% sum=-1.295% worst=-0.441%
+  b_gross    n=8 win=1/8 mean=-0.662% median=-0.625% sum=-5.292% worst=-1.221%
+  b_net_fee  n=8 win=0/8 mean=-0.762% median=-0.725% sum=-6.092% worst=-1.321%
+  b_net_all  n=8 win=0/8 mean=-0.804% median=-0.779% sum=-6.429% worst=-1.352%
+  B exits: {'expiry': 6, 'stop': 2} same-bar both: 0
+
+== forward-observed: events=8 long=6 short=2 ==
+  a_gross    n=8 win=5/8 mean=+0.053% median=+0.081% sum=+0.427% worst=-0.275%
+  a_net_fee  n=8 win=4/8 mean=-0.047% median=-0.019% sum=-0.373% worst=-0.375%
+  a_net_all  n=8 win=4/8 mean=-0.082% median=-0.046% sum=-0.653% worst=-0.413%
+  b_gross    n=8 win=3/8 mean=-0.108% median=-0.279% sum=-0.865% worst=-0.628%
+  b_net_fee  n=8 win=3/8 mean=-0.208% median=-0.379% sum=-1.665% worst=-0.728%
+  b_net_all  n=8 win=3/8 mean=-0.243% median=-0.415% sum=-1.945% worst=-0.751%
+  B exits: {'expiry': 4, 'target': 1, 'stop': 3} same-bar both: 0
+
+== ALL: events=46 long=31 short=15 ==
+  a_gross    n=46 win=25/46 mean=+0.012% median=+0.021% sum=+0.536% worst=-0.931%
+  a_net_fee  n=46 win=18/46 mean=-0.088% median=-0.079% sum=-4.064% worst=-1.031%
+  a_net_all  n=46 win=16/46 mean=-0.137% median=-0.117% sum=-6.317% worst=-1.182%
+  b_gross    n=46 win=21/46 mean=-0.045% median=-0.252% sum=-2.060% worst=-1.221%
+  b_net_fee  n=46 win=19/46 mean=-0.145% median=-0.352% sum=-6.660% worst=-1.321%
+  b_net_all  n=46 win=16/46 mean=-0.190% median=-0.392% sum=-8.735% worst=-1.352%
+  B exits: {'target': 11, 'expiry': 23, 'stop': 12} same-bar both: 0
+
+== per product, ALL blocks ==
+PF_QQQXUSD A_net_fee n=23 win=8/23 mean=-0.139% median=-0.178% sum=-3.201% worst=-1.031% | B_net_fee n=23 win=8/23 mean=-0.238% median=-0.559% sum=-5.468% worst=-1.321%
+PF_SPYXUSD A_net_fee n=23 win=10/23 mean=-0.038% median=-0.060% sum=-0.863% worst=-0.452% | B_net_fee n=23 win=11/23 mean=-0.052% median=-0.072% sum=-1.192% worst=-0.781%
+
+== long vs short, ALL ==
+long  A n=31 win=13/31 mean=-0.076% median=-0.072% sum=-2.366% worst=-0.633% | B n=31 win=12/31 mean=-0.252% median=-0.357% sum=-7.812% worst=-1.151%
+short A n=15 win=5/15 mean=-0.113% median=-0.100% sum=-1.698% worst=-1.031% | B n=15 win=7/15 mean=+0.077% median=-0.086% sum=+1.152% worst=-1.321%
+
+== per-session mean net (A, fee-only), one number per morning ==
+sessions with events=23 positive=9 mean=-0.088%

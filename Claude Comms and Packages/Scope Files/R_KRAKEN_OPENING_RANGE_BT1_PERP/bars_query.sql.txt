@@ -1,0 +1,6 @@
+-- bars
+select symbol, to_char(interval_begin at time zone 'UTC','YYYY-MM-DD HH24:MI:SS') as interval_begin, open, high, low, close from public.xstock_perp_ohlc_1m where symbol in ('PF_SPYXUSD','PF_QQQXUSD') and exchange='kraken-futures' and interval_begin >= '2026-11-02' and interval_begin < '2026-12-04' and (interval_begin at time zone 'UTC')::time >= '10:45' and (interval_begin at time zone 'UTC')::time < '16:00' and extract(isodow from interval_begin at time zone 'UTC') between 1 and 5 order by 1,2;
+
+-- completeness + quote-table identity
+select symbol, count(*) filter (where (interval_begin at time zone 'UTC')::time >= '14:30' and (interval_begin at time zone 'UTC')::time < '16:00') as win_bars, count(distinct (interval_begin at time zone 'UTC')::date) as days, count(*) filter (where (interval_begin at time zone 'UTC')::time < '14:30') as pre_bars from public.xstock_perp_ohlc_1m where symbol in ('PF_SPYXUSD','PF_QQQXUSD') and exchange='kraken-futures' and interval_begin >= '2026-11-02' and interval_begin < '2026-12-04' and (interval_begin at time zone 'UTC')::time >= '10:45' and (interval_begin at time zone 'UTC')::time < '16:00' and extract(isodow from interval_begin at time zone 'UTC') between 1 and 5 group by 1 order by 1;
+select distinct asset_class, exchange from public.xstock_perp_ticker_snap where symbol in ('PF_SPYXUSD','PF_QQQXUSD');
