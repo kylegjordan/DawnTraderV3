@@ -4,20 +4,22 @@
     {
       "name": "Claude Old",
       "alias": "CC-A",
-      "session_id": "3ce652e6-e92e-4699-b225-e679f5db9377",
+      "session_id": "66dbb030-b3cb-4448-8086-39344c645007",
       "role_note": "comms / roadmap / governance session",
       "named_by": "Kyle 2026-06-12",
-      "status": "active"
+      "status": "active",
+      "shell_swap": "2026-12-03 (Kyle KD-160, PM Desktop chat 2026-12-03 ~07:5xZ: \"with repointing old, new, I'm fine with that being switched if you can confirm that that's what needs to be done.\") - binding CARRIED from 3ce652e6-e92e-4699-b225-e679f5db9377 to the live conversation 66dbb030-b3cb-4448-8086-39344c645007 (app id local_66dbb030-..., title 'OLD Claude (fork)', folder C:\\DawnTraderV3-old). Measured 2026-12-03 ~07:55Z by PM Claude: transcript 3ce652e6-e92e-4699-b225-e679f5db9377.jsonl last written 2026-11-23T19:49:59Z (60,625,047 B) and the app has no session by that id; 66dbb030-....jsonl is the newest in the old project folder, last written 2026-12-03T07:52:08Z, and the app shows that session running. 3ce652e6-e92e-4699-b225-e679f5db9377 is RETIRED as Claude Old: it must not arm a CC-A watcher."
     },
     {
       "name": "Claude New",
       "alias": "CC-B",
-      "session_id": "f9ed24c3-9a40-4fa7-a9c4-f6c479801602",
+      "session_id": "0fe1c46a-a390-40b1-92b3-b160c6024f60",
       "role_note": "batch-implementation session",
       "named_by": "Kyle 2026-06-12",
       "status": "active",
       "activated": "2026-06-12 (self-registered at naming; session began as the B-5 AMR build session)",
-      "shell_swap": "2026-06-19 (Kyle directive) — name CARRIED from the retired session 7f66d970 (intermittently froze ~311MB) to a fresh shell f9ed24c3, seeded with the last-week transcript + all 116 compaction summaries (re-homed + re-stamped by CC-A, then re-seeded to ~68MB for headroom). 7f66d970 is RETIRED — it must NOT arm a CC-B watcher."
+      "shell_swap": "2026-06-19 (Kyle directive) — name CARRIED from the retired session 7f66d970 (intermittently froze ~311MB) to a fresh shell f9ed24c3, seeded with the last-week transcript + all 116 compaction summaries (re-homed + re-stamped by CC-A, then re-seeded to ~68MB for headroom). 7f66d970 is RETIRED — it must NOT arm a CC-B watcher.",
+      "shell_swap_2": "2026-12-03 (Kyle KD-160, PM Desktop chat 2026-12-03 ~07:5xZ: \"with repointing old, new, I'm fine with that being switched if you can confirm that that's what needs to be done.\") - binding CARRIED from f9ed24c3-9a40-4fa7-a9c4-f6c479801602 to the live conversation 0fe1c46a-a390-40b1-92b3-b160c6024f60 (app id local_0fe1c46a-..., title 'NEW Claude (fork)', folder C:\\DawnTraderV3-new). Measured 2026-12-03 ~07:55Z by PM Claude: transcript f9ed24c3-9a40-4fa7-a9c4-f6c479801602.jsonl last written 2026-11-23T19:49:59Z (108,831,106 B) and the app has no session by that id; 0fe1c46a-....jsonl is the newest in the new project folder, last written 2026-12-03T07:42:14Z. f9ed24c3-9a40-4fa7-a9c4-f6c479801602 is RETIRED as Claude New: it must not arm a CC-B watcher. Infra Claude NOT moved: its live app session local_1a70b6ce writes transcript 644fc5fe (both last active 2026-12-03T07:37:58Z), so its roster id is already correct."
     },
     {
       "name": "Claude Analyst",

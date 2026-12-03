@@ -292,8 +292,8 @@ Kyle’s voice messages are transcribed locally and land in the inbox log as `ki
 
 | Registry name (binding) | Discord display / wake form | Alias | Bound to | Role (descriptive, NOT the binding) |
 |---|---|---|---|---|
-| **Claude Old** | **OLD Claude** | CC-A | session `3ce652e6-…` (roster) | comms / roadmap / governance |
-| **Claude New** | **NEW Claude** | CC-B | session `f9ed24c3-…` (roster) | batch implementation |
+| **Claude Old** | **OLD Claude** | CC-A | session `66dbb030-…` (roster) | comms / roadmap / governance |
+| **Claude New** | **NEW Claude** | CC-B | session `0fe1c46a-…` (roster) | batch implementation |
 | **Claude Analyst** | **ANALYST Claude** | CC-C | session `4dfcc10e-…` (roster) | pricing / VTS / analysis |
 | **Infra Claude** | **Infra Claude** | CC-INFRA | session `644fc5fe-…` (roster) | servers / comms / reviewer infrastructure |
 | **PM Claude** | **PM Claude** | CC-PM | session `994e6488-…` (roster) | coordination / Discord triage / Kyle's decisions; no trading code |
