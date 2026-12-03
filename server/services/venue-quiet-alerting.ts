@@ -32,8 +32,8 @@
  * overnight min 108.
  */
 import { getCachedNumberRequired } from './module-constants-service.js';
-import { QUOTE_LEN_MIN, QUOTE_LEN_MAX, asValidAssetClass, type AssetClass } from '../../shared/asset-classes.js';
-import { assetSymbolKey, escapeRegExpLiteral } from '../markets/asset-symbol-key.js';
+import { asValidAssetClass, type AssetClass } from '../../shared/asset-classes.js';
+import { assetSymbolKey } from '../markets/asset-symbol-key.js';
 import { instrumentAlertKey, instrumentAlertKeyPrefix, parseInstrumentAlertKey } from './instrument-alert-keys.js';
 import { countEquitySymbolsUpdatedSince, EQUITY_TICKING_WINDOW_MS, isEquityTickingCountWarm } from './passive-archive/equity-spot-archiver.js';
 import { isInXstockWeekendClose } from '../asset_classes/xstock_spot/market-hours.js';
@@ -171,27 +171,18 @@ export function classifyKnobError(err: unknown): 'not_warm' | 'unseeded' {
  *  selected by `parseInstrumentAlertKey`, which requires a valid class and the canonical round-trip — so the `unclassed`
  *  fallback key, a hand-composed key and every sibling key are NOT selected and fall to the KEY_UNMATCHED tripwire below.
  *
- *  P12 (Langston's Step-2 PROCEED): rows minted before the cutover carry the bare `price-skip-<mode>-<SYMBOL>` key and would
- *  otherwise never resolve, freezing their symbol's every future page. The LEGACY arm keeps selecting that shape for ONE
- *  deploy cycle — matched to an open position by ticker alone, as before (the row carries no class). It is dropped in the
- *  P12 follow-up once the Step-7 read shows no bare-key row is left (pre-audit §9 row P12). The legacy QUOTE is any quote the
- *  system recognises, bounded by the shared SSOT (`QUOTE_LEN_MIN`/`QUOTE_LEN_MAX`) — Langston Step-4 BLOCKER-1. */
-export function legacyPriceSkipKeyPattern(mode: string): RegExp {
-  return new RegExp(`^${escapeRegExpLiteral(`price-skip-${mode}-`)}([A-Z0-9.]+/[A-Z0-9]{${QUOTE_LEN_MIN},${QUOTE_LEN_MAX}})$`);
-}
+ *  P12 follow-up (pre-audit §9 row P12): the one-cycle LEGACY arm that also selected the bare `price-skip-<mode>-<SYMBOL>`
+ *  key is REMOVED. Its removal condition held at the staging alert store on 2026-12-03 — every bare-key price-skip row was
+ *  resolved, none open. A bare key is now unmatched like any other foreign shape: it is counted by the KEY_UNMATCHED
+ *  tripwire and never resolved by this sweep. */
 export interface PriceSkipKeyMatch {
-  /** null only for a legacy bare-ticker key (P12, one deploy cycle). */
-  assetClass: AssetClass | null;
+  assetClass: AssetClass;
   symbol: string;
 }
 export function matchPriceSkipKey(mode: string, key: string): PriceSkipKeyMatch | null {
   const parsed = parseInstrumentAlertKey('price-skip', mode, key);
-  if (parsed) return { assetClass: parsed.assetClass, symbol: parsed.symbol };
-  const legacy = legacyPriceSkipKeyPattern(mode).exec(key);
-  return legacy ? { assetClass: null, symbol: legacy[1] } : null;
+  return parsed ? { assetClass: parsed.assetClass, symbol: parsed.symbol } : null;
 }
-/** The legacy bare key for a symbol — read only, never minted (P12, one deploy cycle). */
-const legacyPriceSkipKey = (mode: string, symbol: string) => `price-skip-${mode}-${symbol}`;
 export const standingKey = (mode: string) => `venue-quiet-${mode}-xstock_spot`;
 export const stuckKey = (mode: string) => `venue-quiet-resolve-stuck-${mode}`;
 export const configKey = (mode: string, cls: string) => `price-skip-config-${mode}-${cls}`;
@@ -319,9 +310,7 @@ export async function sweepVenueQuiet(args: {
     const createdMs = Date.parse(row.created_at);
     const m = matchPriceSkipKey(mode, key);
     if (m) {
-      const positions = m.assetClass === null
-        ? (bySymbol.get(m.symbol.toUpperCase()) ?? []) // legacy bare key (P12, one deploy cycle): by ticker, as before
-        : (byInstrument.get(assetSymbolKey(m.assetClass, m.symbol)) ?? []);
+      const positions = byInstrument.get(assetSymbolKey(m.assetClass, m.symbol)) ?? [];
       if (positions.length === 0) {
         const ev = typeof row.metadata?.positionId === 'string' ? clearEvidence.positionClosed(row.metadata.positionId as string) : 'NO-EVIDENCE-GIVEN';
         await tryResolve(key, ev); // the position this row was minted for has closed
@@ -404,9 +393,7 @@ export async function sweepVenueQuiet(args: {
           // r6b (Langston r6 BLOCKER-2): a non-terminal row on this key — e.g. an off-session page the member's book-state
           // basis left held — would make `addAlert` return it and write nothing. Resolve it first as SUPERSEDED by this
           // duration page (evidence = the position's uuid); if that resolve fails, do not mint and do not flag — retry next sweep.
-          // P12: a held row on the symbol's legacy bare key is superseded the same way, so the cutover leaves one row, not two.
-          const legacyKey = legacyPriceSkipKey(mode, s.symbol);
-          const held = rows.filter((a) => a.dedupe_key === pageKey || a.dedupe_key === legacyKey);
+          const held = rows.filter((a) => a.dedupe_key === pageKey);
           if (held.length > 0) {
             const before = out.failed;
             for (const k of new Set(held.map((a) => a.dedupe_key as string))) {

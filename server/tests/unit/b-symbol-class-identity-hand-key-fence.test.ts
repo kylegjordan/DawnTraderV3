@@ -10,8 +10,8 @@
 //        `${cls}:${sym}`) at a census site — any file that imports the key module, plus the RTB root.
 // Allowed lines are matched by their exact source text, each must be seen exactly once, so a copy
 // or a moved line still trips the fence. Every allowance below is a line that is NOT a store key:
-//   - venue-quiet-alerting :180/:194 read the PRE-P12 price-skip key so the cutover can retire it
-//     (P12 follow-up deletes both together with the legacy reader);
+//   - (the two venue-quiet-alerting lines that read the PRE-P12 price-skip key were deleted with the
+//     legacy reader in the P12 follow-up, so the family fence (i) now allows nothing);
 //   - instrument-alert-keys / micro-execution: the de-duplication text of a refusal warning;
 //   - ready_to_buy_service: the hourly priced-share log tally, which already carries the class;
 //   - vts-runner: VTS cooldown / setup keys that carry class, symbol AND strategy.
@@ -78,12 +78,7 @@ const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8');
 const importsKeyModule = (src: string) => /from ['"][^'"]*\/asset-symbol-key(\.js)?['"]/.test(src);
 const CENSUS = ALL.filter((f) => f !== KEY_MODULE && (f.startsWith('server/core/rtb/') || importsKeyModule(read(f))));
 
-const ALLOWED_FAMILY: Record<string, string[]> = {
-  'server/services/venue-quiet-alerting.ts': [
-    'return new RegExp(`^${escapeRegExpLiteral(`price-skip-${mode}-`)}([A-Z0-9.]+/[A-Z0-9]{${QUOTE_LEN_MIN},${QUOTE_LEN_MAX}})$`);',
-    'const legacyPriceSkipKey = (mode: string, symbol: string) => `price-skip-${mode}-${symbol}`;',
-  ],
-};
+const ALLOWED_FAMILY: Record<string, string[]> = {};   // P12 follow-up: the two legacy bare-key lines are deleted
 const ALLOWED_PAIR: Record<string, string[]> = {
   'server/core/rtb/ready_to_buy_service.ts': ['const k = `${cls}|${symbol}`;'],
   'server/services/instrument-alert-keys.ts': ['const input = `${family}|${mode}|${String(assetClass)}|${String(symbol)}`;'],
