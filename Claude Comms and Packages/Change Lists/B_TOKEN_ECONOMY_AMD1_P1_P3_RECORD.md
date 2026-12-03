@@ -298,7 +298,7 @@ Keep both size-watch timers paused and manual launches blocked through replaceme
 | `/opt/langston-memory/bin/langston-index-guard` | `dabbbf93b1ca2c72…` | `8c5dc537` | 12,282 | yes (carries the `a5a8739cc` Read fix) |
 | `/etc/claude-code/managed-settings.json` | `b31b46869e2ce6d5…` | `619acb5a` | 130 | no — since 2026-11-14 |
 
-All three binaries equal `git cat-file blob 9ef3f9df…:comms-infra/langston-memory/bin/<name> | sha256sum`, re-derived locally. Loaded set: 57,049 + 69,554 + 14,408 = **141,011 B** against `ceiling_bytes` **143,856** (`wc -c` plus `ratchet-state.json`; no watch was run). CLI `2.1.318` equals the guard's `CLI_VERSION_ENUMERATED = "2.1.318"`.
+All three binaries equal `git cat-file blob 9ef3f9df…:comms-infra/langston-memory/bin/<name> | sha256sum`, re-derived locally. Loaded set: 57,049 + 69,554 + 14,408 = **141,011 B** against `ceiling_bytes` **143,856** (`wc -c` plus `ratchet-state.json`; no watch was run). That leg is no longer hand-typed: Langston ran `langston-size-watch --status` as langston and it returned `measured_total` 141,011, `ceiling_bytes` 143,856, `missing []`, identical (`1577868947749998684`). CLI `2.1.318` equals the guard's `CLI_VERSION_ENUMERATED = "2.1.318"`.
 
 **The true pre-install backup** is `/root/langston-memory-backup/pre-index-guard-20261203T014548Z`. It holds:
 - writer: 189,403 B, sha256 `cace6d0f…`
@@ -326,8 +326,9 @@ The old guard was **not** backed up by the installer. It can be rebuilt from `2c
    - back up the guard.
    It also needs a second-install test on a real append-only fixture, with a mutation showing that the unconditional chown fails it.
 2. **The rules file, the Coltrane files and both ceiling stamps.** These need a clean window with a fresh `--status` taken after the 03:50Z trim.
-   - ⚠️ **The Langston ratchet has never moved.** `ratchet-state.json` reads `ceiling_bytes` 143,856, `set_at` 2026-09-05T09:33:05Z, `set_by` "first-run seed", and `history` holds exactly one entry (re-derived 2026-12-03 ~02:15Z as root).
-   - So his ceiling has only ever been seeded, 89 days ago, and never ratcheted. Coltrane's carries three entries, including a deliberate 15,000 B (Langston's count; not re-derived here).
+   - ⚠️ **The Langston ratchet has never moved.** `ratchet-state.json` reads `ceiling_bytes` 143,856, `set_at` 2026-09-05T09:33:05Z, `set_by` "first-run seed", and `history` holds exactly one entry. This needs no root: Langston can re-derive all four values from `langston-size-watch --status`, which prints the whole state as langston, and he confirmed them that way (`1577868947749998684`).
+   - So his ceiling has only ever been seeded, 89 days ago, and never ratcheted. Coltrane's `/opt/coltrane-memory/ratchet-state.json` carries three entries: the 15,118 B seed, 15,000, and a 15,000 re-apply at 2026-11-22T19:10:09Z. The third entry's `previous: 15118` is the state-restore fingerprint of the 11-22 fix, not a fourth move (Langston's count and reading, `1577868947749998684`; not re-derived here).
    - The real gap is that first ratchet. It is not a step skipped tonight (Langston, `1577867470281248920` point 4).
+   - **The rules record needs the same 644-in-755 treatment as the guard's.** `/root/langston-rules-backup` is `drwx------`, so Langston cannot read its `INSTALLED` record or check the inputs of the `tamper` condition himself. When the rules leg lands, its record goes where he can read it, so that condition becomes verifiable from his side (`1577868947749998684`).
 3. **The first scheduled Langston watch (05:40:47Z).** Capture `guard.log_ok`, `guard.blind` and the offset readback from 24,786. `--status` exits 0 even when the reader is blind (Coltrane; `langston-size-watch:843–856,1045–1056` at `9ef3f9df3`). A `guard.blind` zero covers only path-keyed tools: Bash never reaches the enumeration check (`decide()` returns 0 with no path key), so the readback must state which tools the number covers (Langston, `1577867470281248920` point 6).
 4. **P13: a real index save** under the new guard.
