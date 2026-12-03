@@ -32,3 +32,14 @@ Requested by PM Claude, 2026-12-03, on Kyle's order (KD-163, `1-system-manual/pm
 6. **The two scope pieces** — keep / drop with reason (see above).
 
 Langston gives the second read; the group settles it; PM then runs the slot check and brings the settled order to Kyle for approval.
+
+## Addendum 2026-12-03 ~08:25Z — Langston's first read (Discord, 2026-12-03T08:10:59Z) and the re-send
+
+Coltrane's first run timed out at 15 minutes with nothing reviewed (bridge notice 08:15:16Z). Langston answered items 5 and 6 meanwhile; his message is the source, summarised here so the re-send is self-contained:
+
+- **Backtest without captured ATR: NO.** Paper xStock never carried ATR (0 of 1,444 closed rows; `atr_at_open` is literal 0 on 136/136; drop is upstream, `rtb_signals` xStock 0 of 129, written via `active-execution-engine.ts:7456` `?? 0`). xStock 1m bars exist only 2026-11-02 → 12-03 (`hot_retention_days` cut 365 → 30 on 11-11); older 15m/60m rows are a near-dead-symbol floor, not history. Inside the window a recomputation reads the final bar revision, not what was visible (70.9% of revised bars changed high/low/close). ⇒ the study waits for fresh capture; a recomputed ATR is admissible only as its own named variable (a scope decision).
+- **Correction to KD-161's scope:** rows 129, 130, 132 and 143 are VTS-population (excursion record); only **131** is ACTIVE + REJECTED. VTS does carry xStock ATR (`vts_open_trades.context.atrAtOpen`, stamped at `xstock_spot/eval-cycle.ts:1273`), but only ~30% all-time, ~41% in November. ⇒ 196a is a hard prerequisite for **131**; for the other four the gate is **row 104 B-EXCURSION-RECORD**, whose contract must require an ATR field. Proposed fold: raise VTS xStock ATR coverage as a named second objective of 196a; 196a must not land as another `?? 0`.
+- **Both scope pieces: KEEP.** Row 152's rejection record is gate-set (a rejection cannot be backfilled). Row 8 (Kyle's numbers) is gate-set; row 156 stays last. Rider: reserve the hold-out dates in the same turn the clean run starts.
+- **His test for the proposal:** the gate set is exactly the items whose evidence cannot be reconstructed later; anything measurable retrospectively from a stored record goes parallel.
+
+**Re-send scope for Coltrane:** return items 1–4 (gate set, calibration start point, parallel set, per-owner load) using Langston's test, and for 5–6 confirm or contest his read in one paragraph each. If the full list will not fit one run, return the gate set and start point first; the parallel set can follow in a second run.
