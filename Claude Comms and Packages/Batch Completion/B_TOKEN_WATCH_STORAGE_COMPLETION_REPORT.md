@@ -96,11 +96,11 @@ CHANGE-CLASS: architecture
 
 **What changed.** `65bebff66` + `becd0f3fa`: the upload's one retry takes a new upload URL and token (B2's `b2_upload_file` rule for 5xx, 408 and connection failures); a 429 keeps the URL after a 2 s pause; a 401 `expired_auth_token` re-mints once on the upload and aborts naming the expiry on every other call. Tests T22-T25, 105 passed. Langston Step-4 change `1577567167380066425`; PROCEEDs `1577582855201230848`, `1577587030899171330`. CI `46825324662` at `79ec96d0a`, 4/4 per job.
 
-**Pre-registered criterion** (Change List `:320`, written before the run), as written: "the 2026-12-03 05:30Z timer run. Exit 0 with every due file moved ⇒ resolve `1cc09d63` … Anything else is a FAIL of the criterion written above." **Outcome:** the 2026-12-03 run (05:30:00-05:33:32Z) exited 0; 4 of 4 due files moved (131,897,767 B), 0 kept; the script that ran hashes to the blob at `becd0f3fa`. **PASS.**
+**Pre-registered criterion** (Change List `:313`, committed in `5632816d2` at 2026-12-02T06:55:19Z, 22.6 h before the run, with the same criterion filed in `DEPLOY_WINDOWS.jsonl:80`'s `until_event`; `:320`, added in `50eb38c2d` at 07:33:31Z, restates it), as written: "Resolve `1cc09d63` only on that run's exit 0 with its journal (every due file moved, including the 11-30 follow-up and the November spend journal) plus the 11-29 cause above; then close the window row. A 503 that the new-URL retry also loses is still a FAIL of this criterion, not bad luck." **Outcome:** the 2026-12-03 run (05:30:00-05:33:32Z) exited 0; 4 of 4 due files moved (131,897,767 B), among them `provenance-follow-up-2026-11-30` and `spend-journal-2026-11`, 0 kept; the script that ran hashes to the blob at `becd0f3fa`. **PASS.**
 
 **Decision taken on it, by whom:** Infra Claude resolved `1cc09d63` with that evidence and closed the deploy window (`f39068c88`); readback to Langston `1577930152476803163`.
 
-**Honest residual.** Backblaze refused nothing that morning, so the new-URL retry has not met a live 503: it is proven by tests and review only. The store after the run was 7,961,560,634 B, still above the 6 GiB warn line (`6ad4cc9b`, owned by `B-TOKEN-WATCH-FOLLOWUP-MEMORY`).
+**Honest residual.** Backblaze refused nothing that morning, so the new-URL retry has not met a live 503: it is proven by tests and review only. Its first live exercise will show as the journal line `cold_offbox.py:176` writes, `"<call>: <why>, retrying once with a new upload URL"`. A retry that fails still pages (`token-watch-unit-failed-token-watch-cold-offbox.service` has reached us three times: `cb3faf3e`, `83d36325`, `1cc09d63`), so the only gap is the positive confirmation, not a silent failure (Langston `1577944003238830104`, no work). The store after the run was 7,961,560,634 B, still above the 6 GiB warn line (`6ad4cc9b`, owned by `B-TOKEN-WATCH-FOLLOWUP-MEMORY`).
 
 **Governance files changed by this leg (Step 10 tier ledger):**
 
@@ -117,6 +117,7 @@ CHANGE-CLASS: architecture
 | `SYSTEM_IMPACT_MAP.md` | ✅ | OFF-BOX row carries the retry rule |
 | `CHANGES_AND_FIXES.md` | ✅ | FIX-2026-12-03-A |
 | `RUNNING_ISSUES.md` | ✅ | #1132 dated note: cause, fix, 12-03 PASS, retry path unexercised |
+| `DEPLOY_WINDOWS.jsonl` | ✅ | window opened `:80` (`5632816d2`), closed `:94` (`f39068c88`) once its `until_event` was met |
 | `POST_AUDIT_ROADMAP.md` | N/A | no roadmap item moves; the leg repairs an existing mechanism |
 | `DELETED_COMPONENTS_LOG.md` | N/A | nothing removed; the same-URL retry was rewritten in place |
 | `ADJUSTMENT_FRAMEWORK.md` | N/A | no trading constant or calibration value touched |
@@ -125,7 +126,7 @@ CHANGE-CLASS: architecture
 | shared `MEMORY.md` | N/A | checked: its token-watch disk line is still true and names no retry rule |
 | own `MEMORY_CC_INFRA.md` | ✅ | position line: STEP 10 done, NEXT 11 |
 | Langston `MEMORY.md` | ✅ | one line in `00-legacy.md` via `langston-memory-write` |
-| CC_INFRA task list | ✅ | row updated with the post-close leg |
+| session task list (CC_INFRA, mine) | ✅ | row updated with the post-close leg |
 | CC_A / CC_B / CC_C / PM task lists | N/A | not mine |
 | `STORAGE_POLICY.md` | N/A | move-never-drop unchanged; the retry is mechanism inside §7.6 |
 | `AUTHORITY_BASELINE.md` | N/A | no authority or credential scope changed |
