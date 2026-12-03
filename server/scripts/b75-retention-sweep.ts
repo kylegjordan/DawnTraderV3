@@ -270,6 +270,10 @@ const PLAIN_RETENTION_TABLES: PlainRetentionTableSpec[] = [
   // maker pendings, 3 known) are structurally outside every range predicate
   // (NULL < cutoff is not true) — excluded from aging, and the exclusion is logged.
   { table: 'closed_trades', timestampColumn: 'closed_at', retentionConstantName: 'closed_trades.hot_retention_days', archive: true, extraPredicate: 'closed_at IS NOT NULL', explorationTally: true },
+  // B-COST-ENV-CAPTURE (KD-142) P4: the cost-environment record, one row per asset class every 5 min. It is a PRIMARY
+  // record (nothing else holds the past fee/spread environment), so it is archived-then-removed, never bare-deleted;
+  // the 30-day constant is seeded by the same batch's migration, which lands before this registration runs.
+  { table: 'cost_environment_snapshots', timestampColumn: 'captured_at', retentionConstantName: 'cost_environment_snapshots.hot_retention_days', archive: true },
 ];
 
 const PLAIN_DELETE_BATCH = 5000;
