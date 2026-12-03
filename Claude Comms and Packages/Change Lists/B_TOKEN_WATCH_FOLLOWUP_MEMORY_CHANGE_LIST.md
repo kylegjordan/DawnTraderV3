@@ -997,7 +997,7 @@ Frame: Langston `1577993052432113785` — MemoryPeak is clamped at `memory.max`,
 Control from the same unit earlier in the run (10:21Z snapshot): anon 251 MiB, file 145 MiB, max 1055, refault_anon 0, majfault 0. The `max` count rose 1055 → 1809 while anon stayed under 272 MiB, so the limit hits are cache growth meeting the cap.
 **Step-9 read:** the 512 MiB MemoryMax is adequate for this run. The cap is reached by reclaimable file cache, not by demand; no anon refaults, no major faults, no OOM. One run, not a distribution: the earlier 14/15 runs at "peak = 512M" are the same clamp artifact and say nothing either way. NOT RE-READ by a fresh reader; for Langston at Step 10 entry.
 
-## Step 9 — the deferred backlog over 26 runs, and the owed timer readback restated, 2026-12-03 23:2xZ (Infra Claude)
+## Step 9 — the deferred backlog over 25 runs (26 run ends), and the owed timer readback restated, 2026-12-03 23:2xZ (Infra Claude)
 
 **Object:** `journalctl -u token-watch-followup.service --since "2026-12-02 03:00"` on staging, read as root 2026-12-03 ~23:20Z; every `follow-up {…}` summary line, parsed for `due`, `observed`, `deferred_by_bound`, `buckets_behind`, `sweep_s`, `bounded`. **Population:** the 25 runs that printed a summary between 2026-12-02T03:28:15Z and 2026-12-03T23:09:39Z (the 06:03:29Z run on Dec 3 was killed before its summary — the needrestart entry above — and is not in it). No run was sampled out.
 
