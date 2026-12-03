@@ -1,7 +1,7 @@
-# OPEN — B-VTS-RESTART-REPLAY-PROOF (KD-121): B7 post-restart read at the next restart
+# OPEN — B-VTS-RESTART-REPLAY-PROOF (KD-121): B7 captured on restart 721 (valid, Δ 604.1 s); the Step-11 decision on it is owed
 
 **BATCH PROGRESS REPORT** · owner CC-C (ANALYST Claude) · Kyle directive KD-121 · change-class `non_architecture` · written at Step 10 on 2026-12-03
-**Status:** Steps 1–9 done; Step 10 (governance) landed with this report; **Step 11 waits on one pre-registered observation (B7, §4).** The card sits in `Observation`.
+**Status:** Steps 1–9 done; Step 10 (governance) landed with this report; **The pre-registered observation (B7, §4) came in VALID on restart 721 (2026-12-03); Step 11 waits only on the decision recorded on it (Langston + CC-C).** The card sits in `Observation`.
 **Placement:** `SPRINT_TO_LIVE_PLAN.md` row 17 return order; `B-COST-ENV-CAPTURE` (KD-142) follows it on the CC-C list.
 
 > ⛔ **KD-121 APPROVES PROOF ONLY.** No old code removal, no reconnect, no storage build, no cost capture, no boot wiring. The KD-119 hold on the dormant January limbs stays exactly as placed. *(scope, verbatim)*
@@ -73,7 +73,7 @@ Quoted verbatim from the pre-audit:
 
 **Window shape: a set QUANTITY — one valid read at the next restart.** Not a date.
 
-**What has happened so far:** restart 720 (boot 2026-12-02T22:16:15.284Z) was the slot. The reads at 22:16:18–22Z were **refused — the port was not yet open** ("Connection refused"). No summary was obtained, so neither a valid nor a void read was taken. The watcher was re-armed with retry-until-answer at 22:29:17Z on baseline restart 720 / `pm_uptime` 1796249775284; it is re-armed each time its six-hour window lapses until a restart occurs. Since 2026-12-03T03:33Z it also records, per attempt, the first-answered-read stamp, the port-open log line and the boot identity at read time (Langston condition 2 below).
+**What has happened so far:** restart 720 (boot 2026-12-02T22:16:15.284Z) was the slot. The reads at 22:16:18–22Z were **refused — the port was not yet open** ("Connection refused"). No summary was obtained, so neither a valid nor a void read was taken. The watcher was re-armed with retry-until-answer at 22:29:17Z on baseline restart 720 / `pm_uptime` 1796249775284; it is re-armed each time its six-hour window lapses until a restart occurs. Since 2026-12-03T03:33Z it also records, per attempt, the first-answered-read stamp, the port-open log line and the boot identity at read time (Langston condition 2 below). **Restart 721 (cc-a deploy, boot 2026-12-03T07:39:17.978Z) produced the first answered read on attempt 1 — VALID, see the attempt record below. The count of voids-or-misses ended at zero.**
 
 **Outcomes, fixed now:**
 - **`totalSamples == 0` on the first answered read** → the entailment holds as a measured finding; record Δ; the System Impact Map §7.6 bullet written at this step stands. **Then Step 11.**
@@ -89,7 +89,10 @@ Quoted verbatim from the pre-audit:
 
 | # | restart | boot `pm_uptime` | port-open stamp | first answered read | `totalSamples` | Δ boot→first write | outcome |
 |---|---|---|---|---|---|---|---|
-| — | none yet | | | | | | |
+| 1 | **721** (cc-a deploy `a885776ab`, 2026-12-03) | 1796283557978 = 07:39:17.978Z | `[express] serving on port` 07:39:25 (out.log line 639916), boot +7.0 s | 07:39:25.327Z, boot +7.3 s, attempt 1 | **0** (summary stamp 07:39:25.797Z; ranked `pairs: []`) | **604.1 s** (first write 07:49:22.098Z) | **VALID — entailment holds as a measured finding** |
+
+**B7 result (restart 721).** The first answered read returned `totalSamples == 0` and an empty ranked list; the boot log shows `Cleared 0 in-memory entries on restart`. **The first VTS telemetry write after boot was the JSON-ledger close of base trade `vts_COST_USD_1796284162098`** (xStock COST/USD, `stop_hit`, exitTime 07:49:22.098Z) ⇒ **Δ = 604.1 s.** No non-shadow crypto open preceded it (`vts_open_trades`, `opened_at ≥ boot`: four `shadow_xstock_spot_*` rows, then `vts_xstock_spot_…` ZS/USD at 07:42:55.555Z). **Excluded, with the reason:** the xStock opens write nothing — the writer census at `origin/migration/aws-supabase` finds exactly two `recordPairTelemetry` callers, the crypto open inside `runPhase10SimulationCycle` (`vts-runner.ts:6164`) and the close (`:4435`); the shadow PEARL/USD crypto open at 07:43:57.479Z and the COST twin are shadow/twin and never write. **Instruments:** both reads and the Δ parser were positive-controlled before trust (the parser returned the 2 post-boot closes it should; the open query returned the shadow rows it should). Capture files: summary, ranked list, port-open line and flush line, held in the session scratchpad and quoted here.
+**Stated plainly against Langston's restart-720 context:** he measured the earliest possible write at ≥ boot +663.9 s on restart **720**; this restart measured **604.1 s**. Different restart, different trade flow — the 663.9 s was a floor for 720 only, not a constant, and nothing in B7 depends on it.
 
 If the answer to a third void is "change the read" and that needs new code (no route exposes `getRecordCount` today), it goes to Kyle's list; if it is "the gap needs a capture build", that is already B5 on his list (Langston's two named exits).
 
