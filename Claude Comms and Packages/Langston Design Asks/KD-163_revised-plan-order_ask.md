@@ -80,3 +80,9 @@ The bias is consistent in direction (completed-bars window: 26,826 of 34,880 non
 **5. Paper trades can recover decision-time ATR by join.** Of the 670 paper xStock trades since 11-01, 651 (97.2%) have an evaluation of the same symbol within the 15 minutes before opening; the ATR across that window varies (median max/min 1.056, p90 1.199), so the join needs the strategy and nearest-evaluation key to pick the exact row. Trades June–October join through the archived provenance after restore.
 
 **What it changes for items 5 and (d):** the backtest can use stored decision-time ATR from 2026-06-01 on, for paper and VTS alike, with recomputation needed only for May 2026 (1-minute archive from 05-01) and stated as its own variable with the bias above. 196a is still needed so new trade records carry the value directly.
+
+## Addendum 2026-12-03 ~11:00Z — does the trade-record ATR change anything today? (Kyle's question)
+
+Read via dt-sql 2026-12-03: `module_constants` (module `trailing_exit`) has `break_even_enabled`, `trailing_enabled_active` and `trailing_enabled_vts` all `false` for crypto_spot, crypto_perp, xstock_spot and xstock_perp. The TEC uses ATR only in the break-even trigger (`trailing-exit-controller.ts:1136`, gated on `breakEvenEnabled`) and the trailing stop (:1276, :1292, reachable only through the moonbag ladder, which the path's trailing flag blocks at :515). **So a trade saved with ATR 0 exits exactly as it would with ATR present.** An earlier PM post (Discord 1577987173066735759) said otherwise and was corrected (1577987819585142887).
+
+Consequence for 196a: no exit-behaviour gain today. The study reads decision-time ATR from `signal_eval_provenance` and joins trades to it (addendum 3, point 5). Open question to the group: drop 196a from the pre-study gate and hold it until break-even or trailing is switched on for xStocks? KD-161 placed it, so the answer goes to Kyle.
