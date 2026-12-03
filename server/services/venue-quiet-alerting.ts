@@ -20,7 +20,7 @@
  *     its own key (the market resumed; this symbol did not). r7: the clock also resets when the regular session ends.
  *   - THE CLEAR (#638), off the exit path and driven by a RE-MEASURED condition, never by the in-memory streak (a restart
  *     loses the streak): a `price-skip-<mode>-<assetClass>|<SYMBOL>` row (B-SYMBOL-CLASS-IDENTITY P11; the bare
- *     `price-skip-<mode>-<SYMBOL>` shape is still read for one deploy cycle, P12) resolves once this engine has priced the instrument's position
+ *     `price-skip-<mode>-<SYMBOL>` shape is no longer read — P12 follow-up, see matchPriceSkipKey) resolves once this engine has priced the instrument's position
  *     AFTER the row was minted, or once no position is open on the symbol; the standing record resolves when the class is
  *     not quiet and every member has been priced or closed. Resolves go through `resolveAlertsByDedupeKey` as the machine
  *     actor `active-exit-monitor`, transport `engine`, with the re-measured position's uuid as evidence.
