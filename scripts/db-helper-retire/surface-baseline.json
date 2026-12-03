@@ -522,6 +522,13 @@
       }
     },
     {
+      "path": "server/tests/integration/b-cost-env-capture-db.test.ts",
+      "markers": {
+        "database_url": 2,
+        "node_postgres_constructor": 2
+      }
+    },
+    {
       "path": "server/tests/integration/b-cron-fire-evidence-legacy-clock.test.ts",
       "markers": {
         "database_url": 1,
