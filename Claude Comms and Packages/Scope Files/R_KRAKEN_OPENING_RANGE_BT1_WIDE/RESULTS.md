@@ -45,11 +45,11 @@ Checks across inputs:
 
 **Spread bound — why the negative verdict does not rest on the unchecked perp fee** (Langston's point 2):
 - Measured full quoted spread at the fills, `../R_KRAKEN_OPENING_RANGE_BT1_PERP/quotes_at_fills.csv`: PF_SPYXUSD and PF_QQQXUSD only, 135 fills, Nov 2–Dec 3, **median 0.044%, p90 0.074%**, median quote age 2.3 s (re-computed this revision as (ask − bid) / mid).
-- A round trip crosses half the spread twice, i.e. one full spread. **xStock perp gross is +0.021% (A) and +0.023% (B), below one median crossing.** So the xStock perps lose before any fee, and the 0.05% perp fee figure — external and not re-read — does not carry the verdict.
+- A round trip crosses half the spread twice, i.e. one full spread. **xStock perp gross is +0.021% (A) and +0.023% (B) over full history, +0.023% / +0.020% through Dec 2 — below one median crossing either way.** So the xStock perps lose before any fee, and the 0.05% perp fee figure — external and not re-read — does not carry the verdict.
 - Not the same bound for every group, and stated rather than stretched:
   - **xStock spot:** its own measured median spread is 0.019% (SPY/QQQ, BT1). B gross +0.032% is above one spot crossing, so here the verdict rests on the fee — but that is the repo-sourced 0.10% per side (`#1010`), not an unchecked figure, and gross minus one crossing (≈ +0.013%) is far below it.
   - **crypto spot:** rests on the repo-sourced 0.80% per side fee.
-  - **crypto perps:** A gross is negative (−0.094%). B gross is +0.009%; no crypto perp spread was measured, so for B the verdict rests on the external 0.05% fee.
+  - **crypto perps:** A gross is negative (−0.094%). B gross is +0.009% over full history (n 102) but **+0.053% through Dec 2, the citable window (n 100)**; no crypto perp spread was measured, so for B the verdict rests on the external 0.05% fee. At the citable cut the margin is about six times tighter: a round trip under ~0.053% (≈0.027% per side, about half the published figure) would flip B's sign after fee. It stays negative at the published fee (−0.047%), so no sign and no decision changes. The two Dec 3 trades moved that mean by 0.044 percentage points on n ≈ 100, so this cell is bound by sample size more than by the fee — **the cell in this receipt most likely to be over-read** (Langston, Discord 1578167045189668936).
 - These spreads are Nov–Dec and two symbols; they are not measured for the older months or the other products.
 **Funding is ignored** on the perps. Every hold ends inside 90 minutes.
 
