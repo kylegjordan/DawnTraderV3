@@ -495,6 +495,23 @@ describe('sweep — resolve on a RE-MEASURED condition (classed price-skip rows)
     expect(r.escalated).toEqual(['ORCL/USD']);
     expect(st.durationEscalated.has('ORCL/USD')).toBe(true);
   });
+  it('r6b BLOCKER-2 off-session (P12 follow-up, Langston Step-4): a held classed row is superseded and the page mints with r7 never consulted', async () => {
+    // Weeknight 18:00 ET, verdict thin, both sweeps off-session: r7 hands back only when the clock crosses INTO regular,
+    // so the held classed row (minted 17:40 ET) must reach the duration page's supersede, not the session hand-back.
+    const st = new VenueQuietState();
+    const member = { ...MIXED, listedAtMs: AFTER_HOURS - 3_600_000 };
+    const stale = row('price-skip-paper-xstock_spot|ORCL/USD', AFTER_HOURS - 1_200_000, { positionId: 'pos-m', classVerdict: 'thin' });
+    const d = deps([row(standingKey('paper'), AFTER_HOURS - 3_600_000, { members: { 'pos-m': member } }), stale]);
+    const open = [{ id: 'pos-m', symbol: 'ORCL/USD', assetClass: 'xstock_spot' }];
+    await sweepVenueQuiet({ mode: 'paper', nowMs: AFTER_HOURS, openPositions: open, state: st, cfg: CFG, verdict: 'thin', deps: d });
+    const r = await sweepVenueQuiet({ mode: 'paper', nowMs: AFTER_HOURS + CFG.escalateAfterMs, openPositions: open, state: st, cfg: CFG, verdict: 'thin', deps: d });
+    expect(d.clearLatch).not.toHaveBeenCalled();
+    expect(d.resolveByKey).toHaveBeenCalledWith('price-skip-paper-xstock_spot|ORCL/USD', 'active-exit-monitor', 'SUPERSEDED-BY-DURATION-PAGE position=pos-m', 'engine');
+    const minted = d.addAlert.mock.calls.filter((c) => (c[0] as any).dedupe_key === 'price-skip-paper-xstock_spot|ORCL/USD');
+    expect(minted).toHaveLength(1);
+    expect(d.resolveByKey.mock.invocationCallOrder.at(-1)!).toBeLessThan(d.addAlert.mock.invocationCallOrder.at(-1)!);
+    expect(r.escalated).toEqual(['ORCL/USD']);
+  });
   it('r6b BLOCKER-2: a dedupe hit (the held row handed back, nothing written) is NOT counted or flagged, and the next sweep retries', async () => {
     const st = new VenueQuietState();
     const stale = row('price-skip-paper-xstock_spot|ORCL/USD', now - 1_200_000, { positionId: 'pos-m' }); // in session: r7 does not fire first
