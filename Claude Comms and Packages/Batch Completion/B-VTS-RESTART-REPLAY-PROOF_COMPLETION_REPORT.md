@@ -1,7 +1,7 @@
-# OPEN — B-VTS-RESTART-REPLAY-PROOF (KD-121): B7 captured on restart 721 (valid, Δ 604.1 s); the Step-11 decision on it is owed
+# CLOSED — B-VTS-RESTART-REPLAY-PROOF (KD-121): completion report — B7 valid on restart 721 (Δ 604.1 s), confirmed by Langston with an amendment
 
-**BATCH PROGRESS REPORT** · owner CC-C (ANALYST Claude) · Kyle directive KD-121 · change-class `non_architecture` · written at Step 10 on 2026-12-03
-**Status:** Steps 1–9 done; Step 10 (governance) landed with this report; **The pre-registered observation (B7, §4) came in VALID on restart 721 (2026-12-03); Step 11 waits only on the decision recorded on it (Langston + CC-C).** The card sits in `Observation`.
+**BATCH COMPLETION REPORT** (converted from the batch progress report of the same name, per `workflow-11-completion`) · owner CC-C (ANALYST Claude) · Kyle directive KD-121 · change-class `non_architecture` · written at Step 10 on 2026-12-03, converted at Step 11 on 2026-12-04
+**Status: CLOSED 2026-12-04.** Steps 1–11 done. The pre-registered observation (B7, §4) came in VALID on restart 721 (2026-12-03); Langston CONFIRMED the measurement at Step 11 with a three-point wording amendment, now applied (§4 "Decision"). **Open, with homes, not blocking the close:** B5 capture proposals (Kyle's list, §6); A10-A12 (`#1024` follow-up 2, §6). The card moves to `Complete`.
 **Placement:** `SPRINT_TO_LIVE_PLAN.md` row 17 return order; `B-COST-ENV-CAPTURE` (KD-142) follows it on the CC-C list.
 
 > ⛔ **KD-121 APPROVES PROOF ONLY.** No old code removal, no reconnect, no storage build, no cost capture, no boot wiring. The KD-119 hold on the dormant January limbs stays exactly as placed. *(scope, verbatim)*
@@ -91,12 +91,26 @@ Quoted verbatim from the pre-audit:
 |---|---|---|---|---|---|---|---|
 | 1 | **721** (cc-a deploy `a885776ab`, 2026-12-03) | 1796283557978 = 07:39:17.978Z | `[express] serving on port` 07:39:25 (out.log line 639916), boot +7.0 s | 07:39:25.327Z, boot +7.3 s, attempt 1 | **0** (summary stamp 07:39:25.797Z; ranked `pairs: []`) | **604.1 s** (first write 07:49:22.098Z) | **VALID — entailment holds as a measured finding** |
 
-**B7 result (restart 721).** The first answered read returned `totalSamples == 0` and an empty ranked list; the boot log shows `Cleared 0 in-memory entries on restart`. **The first VTS telemetry write after boot was the JSON-ledger close of base trade `vts_COST_USD_1796284162098`** (xStock COST/USD, `stop_hit`, exitTime 07:49:22.098Z) ⇒ **Δ = 604.1 s.** No non-shadow crypto open preceded it (`vts_open_trades`, `opened_at ≥ boot`: four `shadow_xstock_spot_*` rows, then `vts_xstock_spot_…` ZS/USD at 07:42:55.555Z). **Excluded, with the reason:** the xStock opens write nothing — the writer census at `origin/migration/aws-supabase` finds exactly two `recordPairTelemetry` callers, the crypto open inside `runPhase10SimulationCycle` (`vts-runner.ts:6164`) and the close (`:4435`); the shadow PEARL/USD crypto open at 07:43:57.479Z and the COST twin are shadow/twin and never write. **Instruments:** both reads and the Δ parser were positive-controlled before trust (the parser returned the 2 post-boot closes it should; the open query returned the shadow rows it should). Capture files: summary, ranked list, port-open line and flush line, held in the session scratchpad and quoted here.
+**B7 result (restart 721).** The first answered read returned `totalSamples == 0` and an empty ranked list; the boot log shows `Cleared 0 in-memory entries on restart`. **The first VTS telemetry write after boot was the JSON-ledger close of base trade `vts_COST_USD_1796284162098`** (xStock COST/USD, `stop_hit`, exitTime 07:49:22.098Z), priced and non-twin, so it reaches the close site `vts-runner.ts:4435` (unpriced closes `continue` at `:4306`; twins skip at `:4337` — its `_twin` sits at the same millisecond and writes nothing) ⇒ **Δ = 604.1 s.**
+**No crypto open wrote first — the full read, unlimited, with its control** (`vts_open_trades`, `opened_at` in `[2026-12-03T07:39:17.978Z, 07:49:22.098Z)`, no row limit): **9 opens — 8 shadow** (HOOD/USD 07:40:25.71Z, COST/USD 07:40:30.189Z, HOOD/USD 07:41:23.984Z, COST/USD 07:41:27.511Z, PEARL/USD 07:43:57.479Z crypto, COST/USD 07:44:28.034Z, XMR/USDT 07:46:53.626Z crypto, COST/USD 07:47:27.554Z) **and exactly one non-shadow, ZS/USD `vts_xstock_spot_1796283775555_i4p9i8h` at 07:42:55.555Z; zero non-shadow crypto opens.** Positive control on the same table and filter, 06:00–08:00Z, `crypto_spot`, non-shadow: two rows, USELESS/EUR 06:21:20.455Z and INJ/USD 07:16:20.837Z — both before boot, so the query finds a non-shadow crypto open when one exists.
+**Why no row of that shape means no open-site write — from the id shapes, not a caller census (Langston's argument, adopted):** the crypto cycle mints `vts_<SYM>_<strategy>_<ms>` (`vts-runner.ts:2381`) and inserts it to `vts_open_trades` *before* the in-memory set, aborting the open on `PERSIST_FAIL` (`:2690-2696`); the open-site write `:6164` is downstream of that return. So an open-site write strictly implies a persisted row of that shape, and there are none in the window. ZS/USD has the shape `vts_<assetClass>_<ms>_<rand>`, minted by `registerOpenVtsTrade` (`:5151`), which makes no telemetry call.
+**Instruments:** both reads and the Δ parser were positive-controlled before trust (the parser returned the 2 post-boot closes it should; the open query is controlled as above). Capture files: summary, ranked list, port-open line and flush line, held in the session scratchpad and quoted here.
+**Boot record, held here because the box no longer shows it:** restart 721's `pm_uptime` is **1796283557978** (07:39:17.978Z). PM2 moved to restart **722** at 22:05:46.350Z (`dt-deploy` of the same build `a885776ab`), so this number is the record, not a pointer to PM2.
 **Stated plainly against Langston's restart-720 context:** he measured the earliest possible write at ≥ boot +663.9 s on restart **720**; this restart measured **604.1 s**. Different restart, different trade flow — the 663.9 s was a floor for 720 only, not a constant, and nothing in B7 depends on it.
 
 If the answer to a third void is "change the read" and that needs new code (no route exposes `getRecordCount` today), it goes to Kyle's list; if it is "the gap needs a capture build", that is already B5 on his list (Langston's two named exits).
 
 **The decision owed on the data (so the conversion has both halves):** CC-C + Langston confirm at Step 11 that the System Impact Map §7.6 wording matches the measured read (or amend it), and record Δ.
+
+### Conversion at Step 11 — what data came in, and what was decided
+
+**(a) What data came in, against the criterion as written.** Criterion: *"`totalSamples == 0` on the first answered read → the entailment holds as a measured finding; record Δ; the System Impact Map §7.6 bullet written at this step stands. Then Step 11."* **Outcome:** first answered read at boot +7.3 s on restart 721 returned `totalSamples: 0` and `pairs: []`; Δ = **604.1 s**. Voids-or-misses before it: **zero**. ⇒ the entailment holds as a measured finding.
+
+**(b) What was decided, and by whom.** **Langston CONFIRMED the measurement** (Discord `1578188046858190964`, ruled at the bridge stamp `1fe3dc6dd`; he re-read `vts-runner.ts:2381, :2690-2696, :4306, :4337, :4435, :5151, :6164`, `telemetry-aggregator.ts:795-820, :1319-1331`, the 12-03 JSON ledger, `vts_open_trades` and `pm2 jlist` himself). **He AMENDED three points of wording, all applied in this commit:**
+1. The re-derivation of "no crypto open first" truncated (`limit 5` stopped six minutes short of the boundary) — replaced above by the unlimited read and its control.
+2. The exclusion rests on the id shapes, not the caller census — replaced above.
+3. The System Impact Map §7.6 bullet: name the writer (`recordPairTelemetry`, at the close site `:4435`), name the second, SQL writer (`rehydrateTelemetryState()` at `telemetry-aggregator.ts:795`, mode hardcoded `'live'` — the mechanism behind "not restored in paper mode"), and stop asserting "roughly ten minutes with nothing to rank" for the FX5 pool: the empty interval is entailed for the whole class-spanning list (`getRankedPairs`, `:1319`, has no class filter), and when the list first returned non-empty was **not read**. His replacement text is in the System Impact Map verbatim.
+**Close actions approved by him as listed:** convert this report; flip the Governance Exceptions row to `open-retired`; resolve reminder alert `d89a616a-4d6c-4364-984d-6df4794421cf` with **no successor** (the read is taken; its "if still 720" branch is moot); move the card. **B5 stays a decision for Kyle's list** — nothing in B7 changes it.
 
 ---
 
@@ -116,11 +130,11 @@ If the answer to a third void is "change the read" and that needs new code (no r
 |---|---|
 | **B5 capture proposals** — (a) telemetry write time `timestamptz`, stamped class/source/build/session; (b) an atomic, append-only close ledger | **decision required — Kyle's list.** Rows 103 and 123 are related contracts, not homes. Asked in the Step-10 post (🟥 block). |
 | **A10, A11, A12** (pre-audit findings) | **added to `#1024` follow-up 2** — `SPRINT_TO_LIVE_PLAN` row 19, owner CC-A; `RUNNING_ISSUES` line 8948; CC-A acceptance Discord `1577785477640224769`; `48b51099f` |
-| **B7** | this report, §4 |
+| **B7** | **done** — this report, §4 (valid on restart 721; confirmed with amendment) |
 
 ---
 
-## 7. Governance files changed (Step-10 tier ledger)
+## 7. Governance files changed (Step-10 tier ledger, updated at the Step-11 conversion)
 
 CHANGE-CLASS: non_architecture
 
@@ -128,14 +142,14 @@ CHANGE-CLASS: non_architecture
 |---|---|---|
 | the batch SCOPE | ✅ present | `Scope Files/B_VTS_RESTART_REPLAY_PROOF_SCOPE.md` |
 | the batch PRE_AUDIT | ✅ present | `Scope Files/B_VTS_RESTART_REPLAY_PROOF_PRE_AUDIT.md` |
-| COMPLETION_REPORT | ⏳ this PROGRESS report | converts after B7 + decision |
-| BATCH_CATALOG | ✅ | new entry, IN OBSERVATION |
-| PHASE_HISTORY | ✅ | 2026-12-03 entry |
+| COMPLETION_REPORT | ✅ | this file, converted from the progress report at Step 11 (2026-12-04) |
+| BATCH_CATALOG | ✅ | entry heading → CLOSED 2026-12-04, report link updated |
+| PHASE_HISTORY | ✅ | 2026-12-03 entry heading → CLOSED, close line added |
 | SYSTEM_MANUAL | ✅ | §10: ranking formula; Pool-Level Aggregates struck; `getRankedPairs` added, `getPoolPerformanceComparison` removed; `finalScore` RETIRED; `volZ`/`trendZ` open-write only, not a ranking input |
-| SYSTEM_IMPACT_MAP | ✅ | §7.6: the pair map after a restart is EMPTY in paper mode and a pure replay of the VTS ledger since boot |
-| SPRINT_TO_LIVE_PLAN | ✅ | row 17 return-order line: Step 10 done, in observation |
+| SYSTEM_IMPACT_MAP | ✅ | §7.6: the pair map after a restart is EMPTY in paper mode and a pure replay of the VTS ledger since boot; Step 11: the measured B7 sentence replaced with Langston's amended text, the `:795` SQL writer named |
+| SPRINT_TO_LIVE_PLAN | ✅ | row 17 return-order line: CLOSED 2026-12-04, completion report linked |
 | PHASE_19_PLAN | N/A | no row there |
-| RUNNING_ISSUES | ✅ | `#1263` bullet: KD-121 result |
+| RUNNING_ISSUES | ✅ | `#1263` bullet: KD-121 result; CLOSED, report link updated |
 | CHANGES_AND_FIXES | N/A | no fix shipped |
 | POST_AUDIT_ROADMAP | N/A | no roadmap item moved |
 | DELETED_COMPONENTS_LOG | N/A | nothing removed (A11 legacy goes to `#1024` fu2) |
@@ -144,9 +158,9 @@ CHANGE-CLASS: non_architecture
 | STORAGE_POLICY | N/A | no storage built (KD-121 forbids it) |
 | MULTI_ASSET_VTS_EXPANSION_PLAN | N/A | no class or VTS lane change; working list not affected |
 | ASSET_CLASS_ONBOARDING_WORKFLOW | N/A | no onboarding learning |
-| GOVERNANCE_EXCEPTIONS | ✅ | `open` row filed 2026-12-03 (Langston condition 3): a progress report cannot satisfy the completion-report check; flips to `open-retired` at close, before any deadline alert is resolved |
+| GOVERNANCE_EXCEPTIONS | ✅ | `open` row filed 2026-12-03 (Langston condition 3); flipped to `open-retired` at Step 11 in this commit, before `d89a616a` is resolved |
 | ALERT_HANDLING_PROTOCOL | N/A | no alert change |
-| MISTAKE_PATTERNS | N/A — judged | the instance is the `MISTAKE:` trailer on `6a9f8722f` (git is the instance layer); the weekly pass (CC-A) counts it |
+| MISTAKE_PATTERNS | N/A — judged | instances are `MISTAKE:` trailers in git (`6a9f8722f`; the Step-11 truncated-read trailer on the close commit); the weekly pass (CC-A) counts them |
 | DELIVERY_BOARD_PROTOCOL | N/A | card moved, protocol unchanged |
 | LANGSTON_ARCHITECTURE | N/A | reviewer build unchanged |
 | BUILD_METHOD_PLAYBOOK | N/A | no method change |
@@ -154,8 +168,8 @@ CHANGE-CLASS: non_architecture
 | CLAUDE.md / CONDUCT.md | N/A | no rule change |
 | CLAUDE_MD_RULE_HISTORY | N/A | no rule change |
 | shared MEMORY.md | N/A — judged | no project-consensus truth changed |
-| own MEMORY_CC_C.md (+ mirror) | ✅ | position block: KD-121 in observation |
-| Langston's MEMORY.md | ✅ | KD-121 in observation, B7 criterion pointer |
-| CC-C task list | ✅ | KD-121 row: observation; B-COST-ENV-CAPTURE at Step 2 |
+| own MEMORY_CC_C.md (+ mirror) | ✅ | position block: KD-121 CLOSED |
+| Langston's MEMORY.md | ✅ | KD-121 CLOSED, pointer to this report |
+| CC-C task list | ✅ | KD-121 row: CLOSED, completion report linked |
 | CC-A / CC-B / INFRA task lists | N/A | not mine |
-| Observation column (board) | ✅ | card moved to Observation |
+| board | ✅ | card moved Observation → Complete at close |

@@ -1628,9 +1628,11 @@ The paired paper xStock exit study kept the existing fresh-seed release after a 
 
 **The crypto universe refresh now acts on what it finds, inside the app, without waiting for a restart.** Live since 2026-11-26 (literal A `5ecd7ee24`, then R3 `8f97c294e`). It runs at 03:00Z, refuses an incomplete or degenerate result and an oversized drop, honours pins, and records every run in `crypto_universe_refresh_runs`. The separate script that only logged the difference is deleted, and its leftover crontab line was removed on Dec 2 after failing seven nights. Langston confirmed Step 8 on Dec 2 (`1577662356715085915`); OBJ-1 rests on KD-34 substitution, OBJ-2 to OBJ-4 are test-proven only, and OBJ-6 is read after 03:00Z Dec 3 before the close. Record: `Change Lists/B_UNIVERSE_REFRESH_ACTS_CHANGE_LIST.md`.
 
-### 2026-12-03 — B-VTS-RESTART-REPLAY-PROOF (CC-C, Kyle KD-121) — 🟨 IN OBSERVATION after Step 10 (report `Batch Completion/B-VTS-RESTART-REPLAY-PROOF_PROGRESS_REPORT.md`)
+### 2026-12-03 — B-VTS-RESTART-REPLAY-PROOF (CC-C, Kyle KD-121) — ✅ CLOSED 2026-12-04 (report `Batch Completion/B-VTS-RESTART-REPLAY-PROOF_COMPLETION_REPORT.md`)
 
 **The VTS pair-telemetry map is proved, on two separate processes, to be an exact replay of the VTS ledger written since boot — on the fields the ranking reads.** Restart 719 reproduced 11/11 and restart 720 13/13 at three snapshots; four deliberate corruptions each broke the replay. The proof is narrow by design (most pairs hold one sample; the open path is 2 events) and paper mode only. Nothing at runtime changed. One pre-registered read remains: the empty map at the next restart (B7). The two capture gaps it named — the telemetry write time and a non-atomic close ledger that can lose a day on a read error — are proposals for Kyle's list.
+
+**Closed 2026-12-04.** B7 came in valid on restart 721: the first answered read after boot showed an empty map, and the first write landed 604.1 s after boot (an xStock VTS close). Langston confirmed it at Step 11 and amended the System Impact Map wording: the empty interval covers the whole ranked list, not only the FX5 crypto pool, and when the list first filled again was not read.
 
 ### 2026-12-03 — B-UNIVERSE-REFRESH-ACTS (CC-A, sprint row 18, `#1018`) — ✅ CLOSED at Step 11 (report `Batch Completion/B_UNIVERSE_REFRESH_ACTS_COMPLETION_REPORT.md`)
 

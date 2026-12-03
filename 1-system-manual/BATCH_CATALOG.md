@@ -1843,7 +1843,7 @@ The offline study considered requiring real movement on both sides of the quote 
 
 **LEFT BEFORE STEP 11.** Follow-up 1: drop the legacy bare-key arm of the price-skip reader (its condition is met). Follow-up 2: key the VTS pair-telemetry store by ticker and class, with its own Step-2 addendum and Langston gate (also carries A10/A11/A12). Both are placed on row 19.
 
-## B-VTS-RESTART-REPLAY-PROOF (CC-C, Kyle KD-121; `#1263` KD-119 row 2) — change-class `non_architecture` — 🟨 **IN OBSERVATION after Step 10 2026-12-03 — B7 read at the next restart** (graded ref `ea897b7b2`, Step 4 PROCEED Discord `1577856383078899733`; Step 8 PROCEED Discord `1577883834412826768`; report `Batch Completion/B-VTS-RESTART-REPLAY-PROOF_PROGRESS_REPORT.md`)
+## B-VTS-RESTART-REPLAY-PROOF (CC-C, Kyle KD-121; `#1263` KD-119 row 2) — change-class `non_architecture` — ✅ **CLOSED 2026-12-04** — B7 valid on restart 721 (Δ 604.1 s), Langston Step-11 CONFIRMED with amendment (Discord `1578188046858190964`) (graded ref `ea897b7b2`, Step 4 PROCEED Discord `1577856383078899733`; Step 8 PROCEED Discord `1577883834412826768`; report `Batch Completion/B-VTS-RESTART-REPLAY-PROOF_COMPLETION_REPORT.md`)
 
 **WHY.** Before anyone builds a restore path for the VTS pair-telemetry map (the in-memory map the RTB ranking reads), prove that it is a pure function of the VTS ledger written since boot, and name what a replay cannot rebuild. KD-121 approves proof only: no removal, no reconnect, no storage, no cost capture, no boot wiring; the KD-119 hold stays as placed.
 
