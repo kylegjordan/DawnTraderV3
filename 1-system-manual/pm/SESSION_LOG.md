@@ -2479,3 +2479,8 @@ INFRA chat 984 verified the actual 06:38:20Z OFF tick. At the 06:50Z interim rea
 | 2026-12-03T04:25Z | CC-C | Moving: KD-121 Step 10 done, B7 close criterion approved with conditions folded cce216ed0; B-COST-ENV-CAPTURE Step 2 sent back 04:14Z (3 blockers, 4 changes). Second Kyle decision posted 03:24Z (two VTS replay gaps): carried to Kyle with the KD-159 package after a slot check. | 61c9845f9, 35eb940b2, Discord 03:24Z/04:14Z |
 | 2026-12-03T04:25Z | CC-INFRA | Moving / waiting on timed reads: 05:30Z cold-offbox run, timer readbacks after 05:53Z. | MEMORY_CC_INFRA |
 | 2026-12-03T04:25Z | PM | KD-159 settled list CLOSED by the group: Coltrane accepted Langston's four riders 03:26Z, carried as 661a9e582. Next: Kyle package (ATR 196a order, refused-opportunity coverage, confirmation run, plus ANALYST's two decisions) after pm-slotting. Usage 81%, alerts COUNT only. | Discord 03:26Z |
+| 2026-12-03T05:23Z | CC-A | Moving after nudge 1: row 18 B-UNIVERSE-REFRESH-ACTS Step 11 closed (9ed99fd5d, #1018 closed); row 19 deploy now gated on P10 release. | git log |
+| 2026-12-03T05:23Z | CC-B | Legitimately waiting: B-ENTRY-GATE Step 11 key table after Dec 7 21:00Z. | MEMORY_CC_B |
+| 2026-12-03T05:23Z | CC-C | Moving: B-COST-ENV-CAPTURE Step 2 round 2 dispatched (7adbc5406, 782c9fb72). | git log |
+| 2026-12-03T05:23Z | CC-INFRA | Waiting on timed reads: 05:30Z cold-offbox run, timer readbacks after 05:53Z. | MEMORY_CC_INFRA |
+| 2026-12-03T05:23Z | PM | Usage 82%, alerts COUNT only. KD-159 Kyle package waits on per-owner slot checks. | get_usage, alert-followup |
