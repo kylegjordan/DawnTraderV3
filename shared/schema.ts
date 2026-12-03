@@ -625,6 +625,39 @@ export const moduleConstants = pgTable("module_constants", {
 export type ModuleConstant = typeof moduleConstants.$inferSelect;
 export type InsertModuleConstant = typeof moduleConstants.$inferInsert;
 
+// B-COST-ENV-CAPTURE (KD-142) — one row per asset class every 5 minutes recording the cost environment in force:
+// fees (taker + maker, signed), the spread the system was seeing (p50/p95 + count), the modeled slippage, the
+// engine mode and whether the class was active in it, and the writing build. A value that could not be read is
+// NULL with its *_reason, never 0. The CHECKs (provenance labels, mode/reason pairing, NaN/Infinity refusal,
+// 40-hex build_sha) live in drizzle/migrations/2026-12-03-b-cost-env-capture.sql, which is authoritative.
+// Writer: server/services/cost-environment-writer.ts. Retention: B75 plain lane, 30 days hot.
+export const costEnvironmentSnapshots = pgTable("cost_environment_snapshots", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  capturedAt: timestamp("captured_at", { withTimezone: true }).notNull(),
+  assetClass: text("asset_class").notNull(),
+  tradingMode: text("trading_mode"),
+  modeReason: text("mode_reason"),
+  classActive: boolean("class_active"),
+  feeTakerFrac: numeric("fee_taker_frac"),
+  feeMakerFrac: numeric("fee_maker_frac"),
+  feeProvenance: text("fee_provenance").notNull(),
+  feeReason: text("fee_reason"),
+  spreadP50Frac: numeric("spread_p50_frac"),
+  spreadP95Frac: numeric("spread_p95_frac"),
+  spreadSampleCount: integer("spread_sample_count"),
+  spreadProvenance: text("spread_provenance").notNull(),
+  spreadReason: text("spread_reason"),
+  slippageFrac: numeric("slippage_frac"),
+  slippageProvenance: text("slippage_provenance").notNull(),
+  slippageReason: text("slippage_reason"),
+  buildSha: text("build_sha").notNull(),
+}, (table) => ({
+  classCapturedUniq: unique("cost_env_class_captured_uniq").on(table.assetClass, table.capturedAt),
+}));
+
+export type CostEnvironmentSnapshot = typeof costEnvironmentSnapshots.$inferSelect;
+export type InsertCostEnvironmentSnapshot = typeof costEnvironmentSnapshots.$inferInsert;
+
 // B67.0 — Regime Factor Alternates table for replay-ablation framework.
 // On every signal evaluation, the classifier emits its real decision plus N
 // alternate decisions (one per confidence-modifying factor). Each alternate is

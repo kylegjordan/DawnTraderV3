@@ -22,7 +22,7 @@
  * is dropped (`DROP TABLE`, b75-retention-sweep.ts `dropPartition`), never by a row DELETE. No literal DELETE on either
  * table exists in server/ or scripts/, and the one table-name-variable DELETE that could reach them (b75-retention-sweep
  * `DELETE FROM ${spec.table}`) ranges only over PLAIN_RETENTION_TABLES (xstock_qd_probe_history, vts_open_trades,
- * closed_trades); both tables here are in its PARTITIONED list, the drop lane. An UPDATE does exist
+ * closed_trades, cost_environment_snapshots); both tables here are in its PARTITIONED list, the drop lane. An UPDATE does exist
  * (scripts/b79-0f-collision-backfill.sql, `UPDATE signal_eval_archive SET asset_class = ...`) and is immaterial: it
  * leaves the live-row count unchanged and does not touch `captured_at`, so no row moves between partitions.
  * So a leaf only grows after its last analyse, and `reltuples` reads LOW, never high: on 2026-11-15 all

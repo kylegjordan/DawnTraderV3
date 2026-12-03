@@ -1565,6 +1565,17 @@ app.use((req, res, next) => {
       console.error('[8c] ⚠️ Level-basis funnel file writer startup failed:', error);
     }
 
+    // B-COST-ENV-CAPTURE (KD-142) P3: the cost-environment record, one row per asset class every 5 min into
+    // cost_environment_snapshots. The ONE scheduler of that table. Refuses to start (and raises its own alert) without
+    // a valid dist/BUILD_SHA.
+    try {
+      const { startCostEnvironmentWriter } = await import('./services/cost-environment-writer.js');
+      const outcome = await startCostEnvironmentWriter();
+      console.log(`[COST_ENV_CAPTURE] startup: ${outcome}`);
+    } catch (error) {
+      console.error('[COST_ENV_CAPTURE] ⚠️ Cost-environment writer startup failed:', error);
+    }
+
     // Phase 41F-C: Start Unified Engine Health Monitor (5s heartbeat, auto-recovery)
     try {
       const { healthMonitor } = await import('./services/health-monitor.js');
