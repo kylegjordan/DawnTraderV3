@@ -4577,3 +4577,11 @@ Deploys `b8ab812de` (chunk A) + `2c986c231` (chunk B); CI green; Step-8 CONFIRME
 **Verified:** installed 2026-12-02 07:29:07Z (`install_storage.sh`, live hashes = blobs). The 2026-12-03 05:30Z run exited 0, moved 4 files (131,897,767 B), kept 0; the script that ran hashes to the blob at `becd0f3fa`.
 
 **Residual:** B2 refused nothing that morning, so the new-URL retry has not met a live 503 — proven by tests and review only. Record: `Change Lists/B_TOKEN_WATCH_STORAGE_CHANGE_LIST.md` §"Step 9 — alert `1cc09d63`".
+
+## FIX-2026-12-03-B — `B-SYMBOL-CLASS-IDENTITY` (row 19, `#1024`, CC-A): a coin and an xStock on one ticker shared per-instrument state
+
+**Symptom:** tickers such as CAT, ES, DASH and A name both a coin and an xStock. Per-instrument stores, caches, alert keys and the open-positions uniqueness rule were keyed by ticker alone, and the active pipeline re-derived a missing class from the ticker, so one instrument's price, cost, regime phase or open slot could be read or written as the other's.
+
+**Fix:** one key module (`assetSymbolKey` / `parseAssetSymbolKey`) used by every store the Step-2 census found; the 30 ticker-derived class fallbacks removed, a row with no stamped class refused with a counted warn; feed subscribe and release per instrument; the crypto cost cache refuses other classes; the regime-phase store re-keyed with a one-time legacy-key drop; `active_open_positions` uniqueness moved to (symbol, asset class, mode) (KD-25, migration `2026-12-02-b-symbol-class-identity`). Langston Step 4 G5c PROCEED `1577783140842475755`.
+
+**Verified:** deploy `a885776ab` 2026-12-03 07:39:28Z; every Step-7 check passed (`Scope Files/B_SYMBOL_CLASS_IDENTITY_STEP7_VERIFICATION.md`); Langston Step 8 PROCEED `1577967455026942045`. **Not covered:** paper mode only; no shared ticker was open in both classes in the window, so the separation is test-proven; the VTS pair-telemetry store is still keyed by ticker (follow-up 2, before Step 11). Record: `BATCH_CATALOG.md`.
