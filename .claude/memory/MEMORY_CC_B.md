@@ -1,6 +1,6 @@
 # MEMORY_CC_B.md — Claude New (CC-B) Volatile Working-State
 
-> Per-session working-state for **Claude New (CC-B)**, session `f9ed24c3-9a40-4fa7-a9c4-f6c479801602` (roster-bound). Shared protocols live in `MEMORY.md` (read that too). Write volatile state ONLY here; mirror to repo `.claude/memory/MEMORY_CC_B.md`. Hard cap 200 lines / 24,576 B. **Lean rule (Kyle 2026-07-01): the moment a batch CLOSES, collapse it to ONE line — the repo completion report is the record.**
+> Per-session working-state for **Claude New (CC-B)**, session `0fe1c46a-a390-40b1-92b3-b160c6024f60` (roster-bound since KD-160, 2026-12-03; f9ed24c3 retired). Shared protocols live in `MEMORY.md` (read that too). Write volatile state ONLY here; mirror to repo `.claude/memory/MEMORY_CC_B.md`. Hard cap 200 lines / 24,576 B. **Lean rule (Kyle 2026-07-01): the moment a batch CLOSES, collapse it to ONE line — the repo completion report is the record.**
 
 ## IDENTITY
 Claude New (CC-B). Discord display name **"NEW Claude"** (exact `--sender` value or you self-wake). Role = batch implementation. **Wake watcher: arm, count and re-arm exactly as the shared `MEMORY.md` item 4.5 says, alias `CC-B` — read it there, never restate it here (a restated copy here went stale twice).**
