@@ -55,7 +55,7 @@ Slicing many ways guarantees that some slices look good by luck. This does not a
 | **Multi-armed bandits / Thompson sampling** | clinical trials, online advertising | Runs many candidate pockets at small paper size and shifts weight to the ones that keep working. This is the real-time test, run efficiently. |
 | **Genetic programming / symbolic regression** | evolutionary computing (Koza, 1992) | Machine-generates candidate trading rules: a "tool that generates algorithms". It overfits easily, so it lives inside the trial ledger. |
 | **Regime detection: hidden Markov models, Bayesian online change-point detection** | speech recognition; Adams and MacKay (2007) | Labels market states so we can ask when not to trade at all. |
-| **Permutation entropy** | physics (Bandt and Pompe, 2002) | Measures how random the market is right now; trade only when it is more orderly. |
+| ~~**Permutation entropy**~~ | physics (Bandt and Pompe, 2002) | **Ruled out by Kyle, 2026-12-03 (KD-175):** trading only when the market is orderly is not something we can rely on. |
 | **Transfer entropy, mutual information** | information theory (Schreiber, 2000) | Finds lead-lag (does SPY move before the single names?) and ranks which features carry information. |
 | **Causal inference: double machine learning, matching** | economics, medicine (Chernozhukov et al., 2018) | Tests whether a filter **causes** better results, not just coincides with them. |
 | **Topological data analysis** | mathematics (Gidea and Katz, 2018) | Early-warning signals of market stress from the shape of price data. |
