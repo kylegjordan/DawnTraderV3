@@ -1,7 +1,7 @@
 # R-KRAKEN-OPENING-RANGE — BT1 rules on the xStock perps (KD-178) — results (receipt)
 
 Directive: PM Claude KD-178 (commit `8861208a3`), Kyle-directed. BT1 rules, blocks and variants are **unchanged** from the spot run (`../R_KRAKEN_OPENING_RANGE_BT1/RESULTS.md`, study record `../R_KRAKEN_OPENING_RANGE_BACKTEST_STUDY_RECORD.md` at `5134b79d3`).
-Script: `scripts/analysis/kd178_bt1_perp_opening_range_backtest.py` (this commit) — a copy of `kd130_bt1_opening_range_backtest.py` in which **only `FEE_SIDE` and the output file names differ**. Run 2026-12-03 ~20:30Z by ANALYST Claude. **Exploratory, candle proxy, not decision-grade. Not yet reviewed (Langston).**
+Script: `scripts/analysis/kd178_bt1_perp_opening_range_backtest.py` (this commit) — a copy of `kd130_bt1_opening_range_backtest.py` in which **only `FEE_SIDE` and the output file names differ**. Run 2026-12-03 ~20:30Z by ANALYST Claude. **Exploratory, candle proxy, not decision-grade. Reviewed by Langston at `fca873ac4` (Discord 1578153485759946834): receipt confirmed, every figure re-derived; hand check not independently re-read.**
 
 ## Inputs (staging, `dt-sql`, read-only)
 - Bars: `public.xstock_perp_ohlc_1m`, exchange `kraken-futures`, symbols `PF_SPYXUSD` and `PF_QQQXUSD`, `interval_begin` in [2026-11-02, 2026-12-04), time of day [10:45, 16:00) UTC, Mon–Fri — query in `bars_query.sql.txt`. 15,120 rows; local file sha256 `f0c4b04af52935192fcad2ea64462b2eec3c53041e67634ffad617612a17fb14` (not committed — re-pull with the query and compare).
@@ -51,6 +51,7 @@ ATR non-null on 46 of 46 product-sessions (spot: 18 of 138). Spread known on eve
 
 B after fee by block — PF_SPYXUSD +0.134% (10/15) / −0.527% (0/4) / −0.273%; SPY spot +0.094% / −0.746% / −0.315%; PF_QQQXUSD −0.061% / −0.996% / −0.143%; QQQ spot −0.123% / −1.217% / −0.293% (discovery / holdout / Nov 30–Dec 3).
 Long/short per product (after fee) — PF_SPYXUSD long A −0.037%, B −0.152% (n 15), short A −0.039%, B +0.137% (n 8); PF_QQQXUSD long A −0.114%, B −0.345% (n 16), short A −0.198%, B +0.008% (n 7).
+⚠️ **The per-product rows are NOT matched pairs** (Langston): perp and spot pick different trades (same signal minute on 6 of 23 SPY days, 2 of 21 QQQ days), and QQQ perp n = 23 sits beside spot n = 21. Paired on common days, perp minus spot A gross: SPY mean +0.016%, median +0.014%, perp better on 12 of 23; QQQ mean −0.041% (outlier-driven), median +0.015%; QQQ perp A gross on the 21 common days is −0.017%. **Quote these paired figures for “gross moves are no bigger,” not the unmatched rows.**
 Same-day agreement with spot — SPY: both had an event on 23 days, same side on 22, same signal minute on 6. QQQ: 21 days, same side on 19, same signal minute on 2.
 
 ## Check made before posting
