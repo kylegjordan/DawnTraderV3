@@ -91,6 +91,12 @@ So the family fence (i) now allows no hand-built instrument alert key anywhere i
 - `git grep -n "legacyPriceSkipKey\|legacyPriceSkipKeyPattern" -- . ':!*.md'`: 0 hits; control `matchPriceSkipKey` → 2 in the module, 8 in its test.
 - State written: none (read-only selectors; classed resolve calls unchanged).
 
+## Langston Step-4 ruling (msg 1577983475573723229) and the fold-in
+PROCEED with one required addition (§13 disposition 1, folded in): **one r6b case with `now` off-session (weeknight, `thin`)**, asserting the held classed row is superseded and the page mints with r7 never consulted. Added as `r6b BLOCKER-2 off-session` in `b-venue-quiet-alerting.test.ts`: member listed 17:00 ET, held classed row minted 17:40 ET, sweeps at 18:00 and 18:30 ET (2026-10-07, both off-session), verdict `thin`. Asserts `clearLatch` never called, `SUPERSEDED-BY-DURATION-PAGE position=pos-m` resolved before the single mint on `price-skip-paper-xstock_spot|ORCL/USD`, `escalated = ['ORCL/USD']`. The key is asserted, not the body (THIN wording differs).
+**Mutation-proved:** with r7's `getXstockSession(nowMs) === 'regular'` clause removed (r7 then fires on any off-session-minted row), this test fails; restored, 70/70 pass across the two files. tsc baseline unchanged.
+Recorded for Step 11 from the same ruling: the classed price-skip shape has never appeared in production (0 classed rows at 09:29Z); `KEY_UNMATCHED` is log-only with no reader (no work — `stuckKey` is the escalation path); the pre-existing snapshot double-resolve is benign.
+**Doc-set correction (Langston):** `MEMORY.md` (shared + `MEMORY_CC_A.md` + Langston's) and `SPRINT_TO_LIVE_PLAN.md` row 19 are REQUIRED rows for this class, both landed at Step 11; `PHASE_19_PLAN.md` is `N/A — no row there`.
+
 ## Judgement calls to attack
 1. **Is the removal condition met?** 728 bare rows, all resolved, at 09:29Z, on the store the engine reads. A bare row minted after the cutover would mean a writer still mints the old shape — the Step 3/4 writers are all classed, and the fence (i) now allows zero hand-built keys.
 2. **The r6b timing change.** I moved the stale rows in session rather than changing r7. Is that the right call, or does it hide an interaction you want tested (an off-session classed row held on the page key when the duration page fires)?
