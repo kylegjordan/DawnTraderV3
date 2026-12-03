@@ -58,3 +58,25 @@ Langston's "1m bars only 2026-11-02 → 12-03" covered the live table only. PM m
 | xstock_bar_revision_event | warm | 2026-10-15 → 2026-11-25 | 26.87 M | — |
 
 So about seven months of 1-minute xStock history exist (archive plus live). Questions for the order: (a) the restore step (`b75-rehydrate`) and who runs it; (b) whether the revision events from 10-15 let the as-seen bar be rebuilt for that stretch, narrowing the 70.9% revision gap; (c) STORAGE_POLICY §4.5's within-day completeness caveat for copies made 05-06 → 10-16; (d) how the 1,444 closed paper xStock rows and the crypto paper rows (ATR on 439/441) enter the study next to VTS.
+
+## Addendum 2026-12-03 ~10:30Z — xStock ATR provenance, measured (Kyle's ATR question)
+
+Kyle asked PM to establish with certainty whether decision-time ATR is stored and, if not, how a recomputation compares. Measured via dt-sql 2026-12-03 at origin/migration/aws-supabase `7baa9ce45`.
+
+**1. Decision-time xStock ATR IS stored, on every evaluation.** `signal_eval_provenance.ind_atr` (written at `signal-eval-archiver.ts:426`) is > 0 on 14,206,088 of 14,206,088 xStock evaluation rows in November and 1,702,341 of 1,702,341 in December; the archive manifest holds the table from 2026-06-01 (124 partitions, 85.7 M rows, warm tier, needs restoring to query). `pair_scan_archive.atr_pct` is > 0 on every xStock scan row (archive from 2026-05-01). Langston's "backtest NO" read rested on the trade records only.
+
+**2. Only the trade records drop it.** The xStock dispatch passes ATR in `marketContext` only (`active-dispatch.ts:294`); the signal's metadata copies `sizingContext.atr` only (`signal-orchestrator.ts:1725`, comment :1722-1724 already names this), and the engine writes `atr_at_open: metadata.atr ?? 0` (`active-execution-engine.ts:7456`). Paper xStock closed trades opened since 2026-11-01: 670; `atr_at_open` null 584, zero 86, positive 0. VTS xStock trades since 11-01: 24,366, ATR positive on 9,997 (41%), zero on the rest, across every strategy and every day. Hypothesis (not verified): the zero VTS rows come through the ready-to-buy shadow-trade path, `ready_to_buy_service.ts:2128` → `atrAtOpen: num(meta.atr ?? meta.atrAtOpen)`, which reads the same missing signal-metadata ATR; the eval-cycle path (`eval-cycle.ts:1273`) passes `mceContext.indicators.atr`. `exit_decision_archive.atr_at_exit` is 0 on every row in every class and mode (new finding).
+
+**3. The formula is proven: stored ATR = E3 over the last 14 settled 15-minute bars plus the forming bar.** Object: 908 distinct decisions (distinct forming bar per settled bucket), 8 xStocks, 2026-11-18, settled bars rebuilt from `xstock_spot_ohlc_1m`, forming bar from the provenance row. Recomputed/stored: median 1.0000, exact (< 0.1%) 89.2%, within 5% 93.0%. The misses run high and are consistent with bars revised after the decision.
+
+**4. Recompute without the decision's forming bar (the May case, before provenance).** Object: 35,292 settled 15-minute buckets, 40 xStocks (md5-ordered, > 500 evals in 3 days), 2026-11-03 → 12-03, stored value = min distinct `ind_atr` in the bucket.
+| window | median ratio | within 5% | inside stored min–max |
+|---|---|---|---|
+| completed bars to the settled bucket | 1.044 | 46.5% | 16.8% |
+| plus the next full bar as forming bar | 1.031 | 67.3% | 57.5% |
+| excluding the settled bucket | 1.051 | 31.9% | 10.1% |
+The bias is consistent in direction (completed-bars window: 26,826 of 34,880 non-exact above 1; every one of 39 symbols' medians 1.028–1.080; every week 1.037–1.047), so a fixed correction (÷ ~1.03–1.04) removes the average gap. The spread (p10 0.966, p90 1.162) is not removed: individual values stay several percent off.
+
+**5. Paper trades can recover decision-time ATR by join.** Of the 670 paper xStock trades since 11-01, 651 (97.2%) have an evaluation of the same symbol within the 15 minutes before opening; the ATR across that window varies (median max/min 1.056, p90 1.199), so the join needs the strategy and nearest-evaluation key to pick the exact row. Trades June–October join through the archived provenance after restore.
+
+**What it changes for items 5 and (d):** the backtest can use stored decision-time ATR from 2026-06-01 on, for paper and VTS alike, with recomputation needed only for May 2026 (1-minute archive from 05-01) and stated as its own variable with the bias above. 196a is still needed so new trade records carry the value directly.
