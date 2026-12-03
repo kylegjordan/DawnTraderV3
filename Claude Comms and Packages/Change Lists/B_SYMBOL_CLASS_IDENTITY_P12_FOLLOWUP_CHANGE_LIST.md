@@ -97,6 +97,10 @@ PROCEED with one required addition (§13 disposition 1, folded in): **one r6b ca
 Recorded for Step 11 from the same ruling: the classed price-skip shape has never appeared in production (0 classed rows at 09:29Z); `KEY_UNMATCHED` is log-only with no reader (no work — `stuckKey` is the escalation path); the pre-existing snapshot double-resolve is benign.
 **Doc-set correction (Langston):** `MEMORY.md` (shared + `MEMORY_CC_A.md` + Langston's) and `SPRINT_TO_LIVE_PLAN.md` row 19 are REQUIRED rows for this class, both landed at Step 11; `PHASE_19_PLAN.md` is `N/A — no row there`.
 
+## CI fold-in (test-only, after the Step-4 PROCEED)
+CI Test Suite on `241816d81` (run 47077130225) failed 6 tests in `server/tests/unit/b-venue-quiet-alerting-r7.test.ts`: its B.3 block still minted the bare key (`price-skip-paper-INVH/USD`, and `price-skip-paper-BTC/USD` for the crypto exclusion), which only the deleted legacy arm matched. Fix: those two keys are now classed (`price-skip-paper-xstock_spot|INVH/USD`, `price-skip-paper-crypto_spot|BTC/USD`). No production change. Two "left alone" tests in that block and the crypto exclusion test had been passing vacuously on the bare key; classed, they test the r7 xStock-only, regular-session hand-back again.
+Evidence: the r7 file plus the four related files (`b-venue-quiet-alerting`, `-store`, the hand-key fence, `instrument-alert-keys`) 101/101 pass. Full local `npx vitest run`: the 15 local failures are all files outside this change (DB-backed integration tests, CRLF and environment-dependent unit tests), none importing `venue-quiet-alerting`; CI is the grade.
+
 ## Judgement calls to attack
 1. **Is the removal condition met?** 728 bare rows, all resolved, at 09:29Z, on the store the engine reads. A bare row minted after the cutover would mean a writer still mints the old shape — the Step 3/4 writers are all classed, and the fence (i) now allows zero hand-built keys.
 2. **The r6b timing change.** I moved the stale rows in session rather than changing r7. Is that the right call, or does it hide an interaction you want tested (an off-session classed row held on the page key when the duration page fires)?
