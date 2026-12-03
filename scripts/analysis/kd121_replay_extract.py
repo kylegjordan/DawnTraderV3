@@ -127,9 +127,14 @@ for day in days:
         closes += 1
 
 # Stable sort by time: opens were appended first (DB order), closes in ledger file order, so a
-# same-millisecond tie keeps the order its own source wrote it in. Cross-source ties are counted.
+# same-millisecond tie keeps the order its own source wrote it in. Two tie kinds are counted:
+# cross-source (an open and a close in the same ms) and same-symbol within one source (two writes
+# to ONE pair in the same ms, whose relative order is the source's append order and nothing else).
+# Ties between DIFFERENT symbols in one source are not counted: they touch different map keys.
 events.sort(key=lambda e: e["t"])
 cross = sum(1 for a, b in zip(events, events[1:]) if a["t"] == b["t"] and a["kind"] != b["kind"])
+same_sym = [{"symbol": a["symbol"], "t": a["t"], "kind": a["kind"]}
+            for a, b in zip(events, events[1:]) if a["t"] == b["t"] and a["symbol"] == b["symbol"] and a["kind"] == b["kind"]]
 for e in events:
     e["iso"] = iso(e["t"])
 
@@ -140,7 +145,8 @@ print(json.dumps({
         "window": [iso(boot_ms), iso(end_ms)], "open_population": open_pop,
         "counts": {"events": len(events), "opens": len(events) - closes, "closes": closes,
                    "opens_by_class": opens_by_class},
-        "exclusions": excl, "cross_source_same_ms_ties": cross,
+        "exclusions": excl, "cross_source_same_ms_ties": cross, "same_symbol_same_ms_ties": same_sym,
+        "distinct_ids": len({e["id"] for e in events}),
         "not_reconstructable": ["open volZ/trendZ (never persisted)", "close regimeScore (absent from the ledger)"],
     },
     "events": events,

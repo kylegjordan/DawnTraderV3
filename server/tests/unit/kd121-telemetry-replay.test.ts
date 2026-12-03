@@ -170,9 +170,14 @@ describe('KD-121 — VTS telemetry map is rebuilt exactly by replaying its durab
     const M = fixture.mutations;
 
     it('M1 asset class: one crypto pair relabelled xStock moves the per-class counts', () => {
-      const ev = fixture.events.map(e =>
-        e.symbol === M.M1.symbol ? { ...e, data: { ...e.data, assetClass: M.M1.to } } : e,
-      );
+      let hits = 0;
+      const ev = fixture.events.map(e => {
+        if (e.symbol !== M.M1.symbol) return e;
+        hits++;
+        return { ...e, data: { ...e.data, assetClass: M.M1.to } };
+      });
+      expect(hits).toBeGreaterThan(0);
+      expect(hits).toBe(M.M1.events_relabelled);
       const { svc } = replay(ev, T3);
       expect(compare(svc, snap3, fixture.events).sort()).toEqual([...M.M1.expect_bad].sort());
       for (const cls of CLASSES) {
@@ -188,7 +193,14 @@ describe('KD-121 — VTS telemetry map is rebuilt exactly by replaying its durab
     });
 
     it('M3 open/close success formula: a winning close written with the open formula changes successRate', () => {
-      const ev = fixture.events.map(e => (e.id === M.M3.id ? { ...e, data: { ...e.data, success: false } } : e));
+      // Ids are vts_<SYM>_<exitTime>; a same-symbol same-ms pair shares one (header.duplicate_ids).
+      let hits = 0;
+      const ev = fixture.events.map(e => {
+        if (e.id !== M.M3.id) return e;
+        hits++;
+        return { ...e, data: { ...e.data, success: false } };
+      });
+      expect(hits).toBe(1);
       const { svc } = replay(ev, T3);
       expect(compare(svc, snap3, fixture.events).sort()).toEqual([...M.M3.expect_bad].sort());
       const latest = (svc as any).pairTelemetry.get(M.M3.symbol).at(-1);

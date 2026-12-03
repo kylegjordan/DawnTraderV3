@@ -36,8 +36,27 @@
    "ran": "dffd30c0e",
    "code_read": "26ebb3596",
    "server/services/telemetry-aggregator.ts": "68,408 B at dffd30c0e vs 68,818 B at 26ebb3596; the only hunk is the B-SYMBOL-CLASS-IDENTITY P10 friction source inside getRankedPairs (frictionScore/frictionLabel/frictionColor, outside the assertion surface); recordPairTelemetry is byte-identical",
-   "server/services/vts-runner.ts": "close-site recordPairTelemetry call at :4437 (dffd30c0e) / :4435 (26ebb3596)"
+   "server/services/vts-runner.ts": "close-site recordPairTelemetry call at :4437 (dffd30c0e) / :4435 (26ebb3596)",
+   "execution_ref": "the harness runs the code at the graded ref; telemetry-aggregator.ts (68,818 B, blob 54722f40) and vts-runner.ts (400,412 B, blob 871b58dc) there are byte-identical to 26ebb3596, so code_read_ref is also the execution ref; the only build gap the proof bridges is the P10 friction hunk above"
   },
+  "same_symbol_same_ms_ties": [
+   {
+    "symbol": "HUM/USD",
+    "t": 1796222824255,
+    "kind": "close"
+   },
+   {
+    "symbol": "FTNT/USD",
+    "t": 1796223364309,
+    "kind": "close"
+   }
+  ],
+  "distinct_ids": 179,
+  "duplicate_ids": [
+   "vts_FTNT_USD_1796223364309",
+   "vts_HUM_USD_1796222824255"
+  ],
+  "tie_premise": "2 same-symbol same-ms close pairs (HUM/USD @1796222824255, FTNT/USD @1796223364309) are replayed in the close ledger's append order, standing in for the live call order. Swapping the first changes no asserted field; swapping the second breaks order and score:FTNT/USD (0.4476 -> 0.4041). The base test's exactness at all three snapshots is what verifies this premise; it is not assumed.",
   "builder": "scripts/analysis/kd121_build_fixtures.py from scripts/analysis/kd121_replay_extract.py output",
   "caller_vts_on_every_event": true
  },
@@ -3881,6 +3900,7 @@
    "symbol": "POPCAT/USD",
    "field": "assetClass",
    "to": "xstock_spot",
+   "events_relabelled": 1,
    "expect_at_snap3": {
     "crypto_spot": 7,
     "xstock_spot": 134

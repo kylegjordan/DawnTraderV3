@@ -161,3 +161,13 @@ Ledger does not carry the trade id (base close written as `vts_<SYM>_<exitTime>`
 
 ### Results after round 2
 13/13 local vitest; whole-program `tsc` baseline gate 314 = 314. CI on the pushed ref is in the pointer post.
+
+## STEP-4 PROCEED (msg `1577856383078899733`) AND RIDER F-1, FOLDED IN
+Langston discharged C-1..C-3 and set Review = Approved. F-1 is folded into this batch (no new slot); **no assertion changed.**
+- **Ties.** `cross_source_same_ms_ties: 0` counted kind-crossing ties only. The event list holds **2 same-symbol same-ms close pairs — HUM/USD @1796222824255 and FTNT/USD @1796223364309** — so 181 events carry **179 distinct ids** (`vts_<SYM>_<exitTime>`). Extractor and builder now both count them; the builder asserts the two counts agree and records `same_symbol_same_ms_ties`, `distinct_ids`, `duplicate_ids` in the header.
+- **Premise, stated.** Header `tie_premise`: the two pairs replay in the close ledger's append order, standing in for the live call order. Re-derived locally (temporary test, deleted): swapping HUM/USD changes no asserted field at any snapshot; swapping FTNT/USD breaks `order` and `score:FTNT/USD` (0.4476 → 0.4041) at all three. The base test's exactness is what verifies the premise.
+- **Guards.** M1 now asserts it relabelled exactly `events_relabelled` (1) events; M3 asserts its id hit exactly 1 event, as M4 already did. The builder drops duplicate ids from the M3 candidates and asserts the M4 id is unique; both picks are unchanged (AMZN/USD, TT/USD).
+- **Execution ref (his header sentence).** `telemetry-aggregator.ts` (68,818 B, blob 54722f40) and `vts-runner.ts` (400,412 B, blob 871b58dc) are the same blobs at ea897b7b2 and 26ebb3596, so `code_read_ref` is also the execution ref; the only build gap bridged is the P10 friction hunk. Recorded in `build_delta.execution_ref`.
+- **A12, committed form leads:** 171 xStock closes over 133 symbols, 8 crypto, 141 distinct, 181 events, 4 open-latest (all crypto). The 210/131 counterfactual needs the uncommitted `ev_all.json` and is not load-bearing.
+- **Note kept:** the getTopPairs test is a self-consistency check, never route-fidelity evidence.
+- Regenerated fixtures: `events` array and `snap1-3.json` byte-identical; only the header and M1's new count field changed. 13/13 local vitest.

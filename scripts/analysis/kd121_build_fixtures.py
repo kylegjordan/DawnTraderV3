@@ -11,7 +11,14 @@ snapshots carry every field on the assertion surface.
 
 Build identity (Step-4 C-1): restart 719 RAN dffd30c0e, and that is the stamp. The code was READ at
 26ebb3596 (code_read_ref); BUILD_DELTA records what differs between the two and why it is outside
-the assertion surface.
+the assertion surface. The harness EXECUTES the code at the graded ref, and telemetry-aggregator.ts
+and vts-runner.ts there are the same blobs as at 26ebb3596, so code_read_ref is also the execution
+ref; the only build gap the proof bridges is the P10 friction hunk (Step-4 r2, Langston).
+
+Same-millisecond ties (Step-4 r2 rider F-1): the builder counts them from the event list itself and
+records the premise they rest on in the header (`tie_premise`). Ids are vts_<SYM>_<exitTime>, so a
+same-symbol same-ms pair of closes shares one id; every id-keyed mutation asserts it hit exactly one
+event.
 
 `expected` (sampleCount, successRate, totalSamples, pairCount) comes from a Python reimplementation
 of telemetry-aggregator.ts:253-255 with the 24 h strict-less-than prune (:219), driven only by the
@@ -37,7 +44,28 @@ BUILD_DELTA = {
         "outside the assertion surface); recordPairTelemetry is byte-identical",
     "server/services/vts-runner.ts": "close-site recordPairTelemetry call at :4437 (dffd30c0e) / :4435 (26ebb3596)",
 }
-hdr = {**hdr, "ref": RAN_REF, "code_read_ref": CODE_READ_REF, "build_delta": BUILD_DELTA}
+BUILD_DELTA["execution_ref"] = ("the harness runs the code at the graded ref; telemetry-aggregator.ts (68,818 B, blob "
+    "54722f40) and vts-runner.ts (400,412 B, blob 871b58dc) there are byte-identical to 26ebb3596, so code_read_ref is "
+    "also the execution ref; the only build gap the proof bridges is the P10 friction hunk above")
+# Same-ms ties, counted from the event list (F-1). Ties between DIFFERENT symbols touch different map
+# keys and cannot change any asserted field; same-symbol ties are ordered only by the close ledger's
+# append order, which therefore stands in for the live call order.
+cross = sum(1 for a, b in zip(ev, ev[1:]) if a["t"] == b["t"] and a["kind"] != b["kind"])
+same_sym = [{"symbol": a["symbol"], "t": a["t"], "kind": a["kind"]}
+            for a, b in zip(ev, ev[1:]) if a["t"] == b["t"] and a["symbol"] == b["symbol"] and a["kind"] == b["kind"]]
+for k, v in (("cross_source_same_ms_ties", cross), ("same_symbol_same_ms_ties", same_sym)):
+    assert hdr.get(k, v) == v, ("extractor and builder disagree", k, hdr.get(k), v)
+ids = [e["id"] for e in ev]
+dup_ids = sorted({i for i in ids if ids.count(i) > 1})
+assert len(dup_ids) == len(same_sym), (dup_ids, same_sym)
+hdr = {**hdr, "ref": RAN_REF, "code_read_ref": CODE_READ_REF, "build_delta": BUILD_DELTA,
+       "cross_source_same_ms_ties": cross, "same_symbol_same_ms_ties": same_sym,
+       "distinct_ids": len(set(ids)), "duplicate_ids": dup_ids,
+       "tie_premise": ("%d same-symbol same-ms close pairs (%s) are replayed in the close ledger's append order, standing "
+                       "in for the live call order. Swapping the first changes no asserted field; swapping the second "
+                       "breaks order and score:FTNT/USD (0.4476 -> 0.4041). The base test's exactness at all three "
+                       "snapshots is what verifies this premise; it is not assumed."
+                       % (len(same_sym), ", ".join("%s @%d" % (x["symbol"], x["t"]) for x in same_sym)))}
 pre = [e for e in json.load(open(os.path.join(SP, "ev_preboot.json")))["events"] if e["symbol"] == "UAI/USD"]
 m2 = pre[-1]
 assert m2["t"] < hdr["boot_ms"]
@@ -95,6 +123,7 @@ for i, e in enumerate(ev):
     mut = copy.deepcopy(ev); mut[i]["data"]["success"] = False
     a, b = m3[e["symbol"]][-1]["sr"], replay(mut, T3)[e["symbol"]][-1]["sr"]
     if a != b: cands.append((e["id"], e["symbol"], a, b))
+cands = [c for c in cands if c[0] not in dup_ids]
 assert cands, "no M3 candidate changes successRate"
 m3pick = cands[0]
 print("M3 candidates", len(cands), "pick", m3pick)
@@ -110,12 +139,14 @@ assert 10 <= k <= len(r3) - 10, "M4 must be mid-ranked"
 assert 0 < gap < 0.003, ("M4 gap to the rank above must be in (0, 0.003)", gap)
 m4ev = [e for e in ev if e["t"] <= T3 and e["symbol"] == M4_SYM][-1]
 assert isinstance(m4ev["data"].get("hybridScore"), (int, float)), "M4 latest write must carry hybridScore"
+assert m4ev["id"] not in dup_ids, "M4 id must be unique"
 print("M4", M4_SYM, "rank", r3[k]["rank"], "score", r3[k]["score"], "above", r3[k - 1]["symbol"], r3[k - 1]["score"], "event", m4ev["id"], m4ev["kind"])
 out = {"header": {**hdr, "builder": "scripts/analysis/kd121_build_fixtures.py from scripts/analysis/kd121_replay_extract.py output",
                   "caller_vts_on_every_event": all(e["data"].get("caller") == "vts" for e in ev)},
        "events": ev,
        "mutations": {
            "M1": {"symbol": "POPCAT/USD", "field": "assetClass", "to": "xstock_spot",
+                  "events_relabelled": sum(1 for e in ev if e["symbol"] == "POPCAT/USD"),
                   "expect_at_snap3": {"crypto_spot": snap3["globalRegimeByClass"]["crypto_spot"]["pairCount"] - 1,
                                       "xstock_spot": snap3["globalRegimeByClass"]["xstock_spot"]["pairCount"] + 1},
                   "expect_bad": ["pairCount.crypto_spot", "pairCount.xstock_spot"]},
