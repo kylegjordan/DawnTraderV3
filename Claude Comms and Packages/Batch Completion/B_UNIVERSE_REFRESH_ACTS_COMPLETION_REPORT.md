@@ -6,7 +6,7 @@ change-class: architecture · plan home: `SPRINT_TO_LIVE_PLAN.md` row 18 · `RUN
 
 1. **`#1072` / plan row 118: the fold into this batch is still a PROPOSAL, not a ruling.**
    - This batch's code covers all three `#1072` legs: the frozen symbol set (OBJ-1), the empty-universe start (OBJ-4) and the silently short ticker fetch (OBJ-3).
-   - The proposal was that row 118 is marked "covered by row 18" and `#1072` closes with this batch. Langston supported it, and CC-C had no objection (Discord `1574099964664090715`). PM carried it to Kyle (PM notebook, archive `pm/archive/memory/2026-12.md:33`), but no Kyle ruling is recorded.
+   - The proposal was that row 118 is marked "covered by row 18" and `#1072` closes with this batch. CC-C had no objection (Discord `1574099964664090715`); Langston did not ratify a position on it at Step 11, so it stands only as a proposal to Kyle. PM carried it to Kyle (PM notebook, archive `pm/archive/memory/2026-12.md:33`), but no Kyle ruling is recorded.
    - ⇒ **This report does NOT close `#1072` and does NOT edit row 118.** Owner of the decision: Kyle, via PM Claude. If he agrees, CC-C (row 118's owner) marks the row covered and closes `#1072`, citing this report. If he keeps row 118, it shrinks to whatever this batch does not cover.
 2. **OBJ-2, OBJ-3 and OBJ-4 are proven by tests and code fences only, not by a staging occurrence.**
    - No natural run has yet held a coin we own past a drop, refused a fetch, or started from an empty universe. Each is carried by the unit suites below, never by silence.
@@ -63,7 +63,7 @@ After this batch:
 
 - Step 4: Codex gates A `fecc618de`, B `bd4b0fa16` and C; the R3 code gate, Coltrane PROCEED Nov 27 05:05:20Z.
 - Step 8: Langston CONFIRMED, Discord `1577662356715085915`.
-- Step 11: Langston's confirmation (pending at this commit).
+- Step 11: CONFIRMED by Langston at `9ed99fd5d` (Discord `1577915743301927043`). He re-derived OBJ-6 himself at 05:09:20Z (log sha256 and mtime unchanged; root crontab enumerated, no refresh line; seven consecutive `applied` rows in `crypto_universe_refresh_runs`, Nov 27 to Dec 3) and verified the three CI runs per job. His caveat: "7 error blocks" is a line-match count; the frozen mtime and sha carry the claim.
 
 ## New findings
 
