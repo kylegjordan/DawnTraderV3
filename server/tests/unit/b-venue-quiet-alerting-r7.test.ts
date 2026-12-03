@@ -102,7 +102,7 @@ describe('A.8 BLOCKER-2: the duration clock does not run across the daily close'
 
 describe('B.3 FINDING-1: an off-session row held into the regular session', () => {
   const XS = { id: 'pos-invh', symbol: 'INVH/USD', assetClass: 'xstock_spot' };
-  const KEY = 'price-skip-paper-INVH/USD';
+  const KEY = 'price-skip-paper-xstock_spot|INVH/USD';   // classed (P12 follow-up: a bare key is unmatched)
   const offSession = at('2026-10-12T20:16:54Z');   // 78fe1d30's own instant, after hours
   const nextOpen = at('2026-10-13T13:31:00Z');     // 09:31 ET Tuesday
   it('is superseded and handed back: latch cleared FIRST, then resolved with its own token; the sweep mints nothing', async () => {
@@ -149,7 +149,7 @@ describe('B.3 FINDING-1: an off-session row held into the regular session', () =
     expect(d.clearLatch).toHaveBeenCalledWith('pos-invh');
   });
   it('a crypto position on the same key shape is never handed back', async () => {
-    const d = deps([row('price-skip-paper-BTC/USD', offSession, { positionId: 'pos-btc' })]);
+    const d = deps([row('price-skip-paper-crypto_spot|BTC/USD', offSession, { positionId: 'pos-btc' })]);
     await sweep(nextOpen, [{ id: 'pos-btc', symbol: 'BTC/USD', assetClass: 'crypto_spot' }], new VenueQuietState(), 'quiet', d);
     expect(d.clearLatch).not.toHaveBeenCalled();
   });
