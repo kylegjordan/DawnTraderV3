@@ -211,6 +211,40 @@ If the batch closes with q1 unrun, the close answers the wait question (W), not 
 
 **Withdrawn finding:** no work. The alert-rail silence over 11-23 → 11-30 is the same stopped Langston service as the coverage gap above, not a separate fault.
 
+## 6g. The daily reader on 2026-12-03 — W graded on its first qualifying day (alert `01206ed8`)
+
+**Read** 2026-12-03, by Infra Claude, as root on Helsinki, over `/var/log/langston-tasks.jsonl`. Two snapshots, minutes apart, one row apart: the W read saw 1,110 lines (sha256 `b494d8c0ffab…`); the q5/q6 read at 01:34:22Z saw 1,111 (sha256 `db7ddc2746ef…`). The extra row is a 12-03 task, so no 12-02 figure below differs between them.
+
+**The first qualifying day after switch-on is 2026-12-02: 117 `langston_inbound` arrivals** (bar ≥ 80). 11-21 had 17, 11-22 had 60, 11-23 → 11-30 had 0, 12-01 had 55.
+
+**W — population:** text tasks (`kind == "text"`, numeric `posted` and `started`, not `dropped_not_ready`) started in the UTC day; wait = `started − posted`, in minutes.
+
+| UTC day | text tasks | median wait | p90 | over 20 min | max | shared-lane share | workers 1 / 2 |
+|---|---:|---:|---:|---:|---:|---:|---|
+| **2026-12-02 (graded)** | **117** | **0.002 min** | 3.768 min | **0** | 12.58 min | 54.7 % | 56 / 61 |
+| 2026-12-01 | 55 | 0.002 | 0.156 | 0 | 11.90 | 58.2 % | 28 / 27 |
+| 2026-11-22 | 59 | 0.002 | 1.733 | 0 | 11.85 | 61.0 % | 29 / 30 |
+| 2026-11-21 | 16 | 0.002 | 0.004 | 0 | 3.08 | 50.0 % | 7 / 9 |
+
+- **Criterion, as pre-registered:** "PASS: under 20 min on the first qualifying day after switch-on". **Outcome: 0.002 min on 2026-12-02. W PASS.**
+- **Beside it:** median over the last 7 days `[11-26, 12-03)`, 172 text tasks, is 0.002 min, 0 over 20. Over the whole after-window `[11-21T00:13:33Z, 12-03)`, 247 text tasks, 0 over 20.
+- **Positive control:** the same run reproduces §6e's day-7 window exactly: 75 text tasks, 0 over 20 minutes, shared-lane share 58.7 %.
+- **Direction only, as §8 says:** the one-worker median was already under the mark. The tail is the real comparison: the worst wait on the qualifying day was 12.58 minutes, and no task in the whole after-window waited 20.
+
+**q5/q6 for the new day**, with the §6e reader, same run as the control rows (11-21 and 11-22 reproduce §6d/§6e exactly):
+
+| UTC day | invokes | q5 failure outcomes | overlapped | mean overlapped | q5 stop? | q6 degraded | q6 stop? | arrivals |
+|---|---:|---:|---:|---:|---|---:|---|---:|
+| 2026-12-02 | 118 | 1 timeout (`1577579532502704138`) = 0.847 % | 64 | 376.865 s | **NO** | 0 | **NO** | 117 |
+
+- q5: the count leg (more than 3) and the rate leg (more than 5 %) both fail. The duration leg has 64 overlapped invokes (≥ 20), but the mean is 376.865 s, under 600 s.
+- q6: 0 `post_failed`, 0 replies under 40 characters (shortest 1,493), 0 self-advance invokes.
+- Zero `dropped_not_ready` rows across `[11-28T00:13:33Z, 12-03)`; workers 90 / 92. The one-worker flag `/etc/langston/bridge-one-worker` is absent, read at 01:34:22Z.
+- **Reading, per §7's note:** 12-02 is a qualifying day with heavy overlap, so this is a non-fire of a conjunctive stop on exactly the kind of day where that is weaker evidence. **No q5/q6 stop fired.** That is not the same as saying invoke health was clean.
+
+**What this settles:** W is graded, so the daily chain's reason for existing is gone. No q5/q6 stop fired on any day from switch-on to 2026-12-02. q1 is still NOT RUN (the Coltrane hold above). Under §7 that does not fail the overall test, but the close will say that it answers the wait question, not the quality question.
+**Concurrent event, stated so it is not mistaken for a cause:** the B-TOKEN-ECONOMY P1–P3 bundle installs on the Langston host in the 2026-12-03 01:45–03:45Z window, after every figure above was read.
+
 ## 7. The pre-registered close criterion (quoted from `B_LANGSTON_TWO_WORKERS_PRE_REGISTRATION.md` §4, unchanged)
 
 - **W:** "PASS: under 20 min on the first qualifying day after switch-on"; the 7-day median is reported beside it. Per A-1, a miss is read beside the after-window's shared-lane share.
