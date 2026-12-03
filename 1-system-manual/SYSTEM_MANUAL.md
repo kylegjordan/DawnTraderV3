@@ -3178,27 +3178,39 @@ BTC ↔ XBT   (Kraken uses XBT in WebSocket for Bitcoin)
 **File**: `server/services/telemetry-aggregator.ts`
 **Status**: ACTIVE
 
-The Telemetry Aggregator collects per-pair and per-pool performance data that drives the adaptive scanning feedback loop. It provides ranked pair lists (for Ideal pool selection) and pool-level performance comparisons (for ratio adjustment).
+The Telemetry Aggregator collects per-pair performance data that drives the adaptive scanning feedback loop. It provides ranked pair lists (for Ideal pool selection and `/api/pairs/ranked`). *(The pool-level performance comparison that once fed ratio adjustment was deleted by B-ARM-REMOVAL — see the Active Files Summary table and the struck section below.)*
 
 ### Per-Pair Telemetry
 
 ```typescript
 {
-  finalScore: number;           // Composite performance
+  finalScore: number;           // RETIRED — coalesced to 0 at both writers (#558 A2)
   hybridScore: number;          // Strategy-weighted
   regimeScore: number;          // 0-100 regime-adjusted (Directive 11.4H.4A)
   regimeWeight: number;         // Market regime contribution
   predictiveConfidence: number; // Signal confidence
   successRate: number;          // Win rate
   avgDecayedStrength: number;   // Time-weighted strength
-  volZ: number;                 // Volatility Z-score (50-sample rolling)
-  trendZ: number;               // Momentum Z-score (50-sample rolling)
+  volZ: number;                 // Volatility Z-score (50-sample rolling) — open write only; NOT a ranking input
+  trendZ: number;               // Momentum Z-score (50-sample rolling) — open write only; NOT a ranking input
 }
 ```
 
-### Pool-Level Aggregates (Directive 11.2 R1)
+### Ranking score — the formula (B-VTS-RESTART-REPLAY-PROOF, KD-121, 2026-12-03)
 
-Per pool (Ideal vs Rotational):
+`getCompositeScore(symbol)` takes the symbol's **latest entry in write order** (not the maximum timestamp) and computes
+
+`score = finalScore·0.4 + hybridScore·0.3 + regimeWeight·0.2 + predictiveConfidence·0.1`, clamped to [0, 1].
+
+Weights: `SCANNER_PARAMS.TELEMETRY.SCORE_WEIGHTS` (`server/config/system-guards.ts`). Because `finalScore` is retired and always 0, the live score is the last three terms only. Missing values replay as `hybridScore 0`, `regimeWeight 0`, `predictiveConfidence 0.5`. `successRate`, `volZ`, `trendZ` and `regimeScore` are carried on the entry but are **not** inputs to the score. `getTopPairs` keeps pairs with an entry in the last 24 h, drops scores within 0.001 of 0.5 and scores at or below 0.001, and sorts descending; ties keep the order of each symbol's first write since boot. `MIN_SAMPLES` (3) is declared but **not applied** on this path.
+
+**Writers:** exactly two, both in `vts-runner.ts` — the crypto open write and the all-class close write (`success = netPnl > 0`). Shadow closes and twins never write.
+
+**After a restart (paper mode):** the in-memory map is empty. Boot flushes it and restores only the unrelated `cascadeHistory`; the live-mode rehydrate from `telemetry_history` has nothing to read in paper mode because writes to that table are gated off. The ranking therefore refills only as new VTS opens and closes land. KD-121 proved the map is a pure function of its durable VTS writes on the asserted surface: a committed harness rebuilt it from saved VTS rows and reproduced the live ranked list exactly on two separate processes (restarts 719 and 720). Fields never persisted (open-side `volZ`/`trendZ`, close `regimeScore`) are outside that surface.
+
+### ~~Pool-Level Aggregates (Directive 11.2 R1)~~ — DELETED by B-ARM-REMOVAL
+
+The pool-aggregate limb (`poolAggregates`, `updatePoolAggregate`, `getPoolPerformanceComparison`, `resetPoolAggregates`) no longer exists; only per-pair `entry.pool` tagging survives. Historical content, for reference only — per pool (Ideal vs Rotational):
 - `winRate` — success rate
 - `sampleCount` — number of completed trades
 - `avgFinalScore` — mean final score (= "avgEdge" in ratio computation)
@@ -3208,9 +3220,9 @@ Per pool (Ideal vs Rotational):
 
 | Method | Purpose | Consumer |
 |--------|---------|----------|
-| `getTopPairs(n)` | Return top n pairs ranked by score | AdaptiveScanManager (Ideal pool) |
+| `getTopPairs(n)` | Return top n pairs ranked by the composite score above | AdaptiveScanManager (Ideal pool) |
+| `getRankedPairs(limit)` | Ranked list with per-pair detail (score > 0) | `/api/pairs/ranked`, analytics routes |
 | `getRotationalPairs(n, all)` | Return n exploration pairs | AdaptiveScanManager (Rotational pool) |
-| `getPoolPerformanceComparison()` | Ideal vs Rotational performance | AdaptiveRatioManager |
 | `getAvailableIdealPoolCount()` | Count of available Ideal pairs | M64 underflow protection |
 
 ### Write Guard (M70)

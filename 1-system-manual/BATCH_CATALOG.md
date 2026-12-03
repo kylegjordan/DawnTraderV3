@@ -1828,3 +1828,13 @@ The offline study considered requiring real movement on both sides of the quote 
 **VERIFIED.** OBJ-1 rests on KD-34 substitution from a build absent at both refs. OBJ-2, OBJ-3 and OBJ-4 are test-proven only. OBJ-5 is confirmed on its FAIL condition only, with no positive control. OBJ-7 and OBJ-8 are confirmed. The retired crontab line was removed at Step 7 (2026-12-02 12:08:52Z).
 
 **NOT YET DISCHARGED.** OBJ-6: after 03:00Z Dec 3 the retired script's log must still hold exactly its 7 failure blocks (1,392 lines), unchanged since Dec 2 03:00Z. Step 11 follows that read.
+
+## B-VTS-RESTART-REPLAY-PROOF (CC-C, Kyle KD-121; `#1263` KD-119 row 2) — change-class `non_architecture` — 🟨 **IN OBSERVATION after Step 10 2026-12-03 — B7 read at the next restart** (graded ref `ea897b7b2`, Step 4 PROCEED Discord `1577856383078899733`; Step 8 PROCEED Discord `1577883834412826768`; report `Batch Completion/B-VTS-RESTART-REPLAY-PROOF_PROGRESS_REPORT.md`)
+
+**WHY.** Before anyone builds a restore path for the VTS pair-telemetry map (the in-memory map the RTB ranking reads), prove that it is a pure function of the VTS ledger written since boot, and name what a replay cannot rebuild. KD-121 approves proof only: no removal, no reconnect, no storage, no cost capture, no boot wiring; the KD-119 hold stays as placed.
+
+**WHAT SHIPPED.** Test and analysis only, no runtime file: the replay extractor and coverage check (`scripts/analysis/kd121_*`), a fixture builder, and the committed harness `server/tests/unit/kd121-telemetry-replay.test.ts` with restart-719 fixtures; restart-720 evidence in `Change Lists/B_VTS_RESTART_REPLAY_PROOF_STEP7.md`.
+
+**VERIFIED.** Exact reproduction on two processes: restart 719 11/11, restart 720 13/13 (three snapshots, 52 events = 2 crypto opens + 50 closes, 46 pairs at the last). Four pre-registered mutations each broke the replay. Coverage 377/377 filled closes. UI read 46 pairs on the analytics and goals-engine pages. Width, per Langston: 41 of 46 pairs single-sample, `regimeScore` asserted on CCD/USD only, open path 2 events — a pure function of its durable writes on the asserted surface.
+
+**NOT YET DISCHARGED.** B7, the pre-registered post-restart read (summary `totalSamples == 0` at the first answered read after the next restart, plus Δ boot → first telemetry write); restart 720's read was refused with the port closed. Live mode is unproven and folded into `#1024` follow-up 2. B5 capture proposals (telemetry write time; an atomic close ledger) wait for Kyle's list.
