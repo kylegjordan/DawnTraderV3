@@ -73,12 +73,25 @@ Quoted verbatim from the pre-audit:
 
 **Window shape: a set QUANTITY — one valid read at the next restart.** Not a date.
 
-**What has happened so far:** restart 720 (boot 2026-12-02T22:16:15.284Z) was the slot. The reads at 22:16:18–22Z were **refused — the port was not yet open** ("Connection refused"). No summary was obtained, so neither a valid nor a void read was taken. The watcher was re-armed with retry-until-answer at 22:29:17Z on baseline restart 720 / `pm_uptime` 1796249775284; it is re-armed each time its six-hour window lapses until a restart occurs.
+**What has happened so far:** restart 720 (boot 2026-12-02T22:16:15.284Z) was the slot. The reads at 22:16:18–22Z were **refused — the port was not yet open** ("Connection refused"). No summary was obtained, so neither a valid nor a void read was taken. The watcher was re-armed with retry-until-answer at 22:29:17Z on baseline restart 720 / `pm_uptime` 1796249775284; it is re-armed each time its six-hour window lapses until a restart occurs. Since 2026-12-03T03:33Z it also records, per attempt, the first-answered-read stamp, the port-open log line and the boot identity at read time (Langston condition 2 below).
 
 **Outcomes, fixed now:**
 - **`totalSamples == 0` on the first answered read** → the entailment holds as a measured finding; record Δ; the System Impact Map §7.6 bullet written at this step stands. **Then Step 11.**
 - **`totalSamples > 0`** → **void (late)**, not failed; take the next restart of any origin. ★ **Added at Step 10, before any data: after three consecutive void reads the question goes to Langston for a ruling (accept Δ alone, or change the read) rather than waiting further** — a quantity window must not wait forever.
 - A refused read (port closed) is **not a read**; the watcher retries until the summary answers, and the first answered read is the one that counts.
+
+**★ Langston's Step-10 ruling on this criterion (2026-12-03, Discord 1577889528515919964): APPROVED as pre-registered, the 3-void bound included, with three conditions — all folded here before any data.** His measured context: on restart 720 the port opened at boot +6.7 s and the earliest possible telemetry write is ≥ boot +663.9 s, so with retry-until-answer a void is very unlikely; the real risks are *no read* and *no restart*.
+1. **A scheduled reminder carries the wait, and a missed restart counts.** Alert `d89a616a-4d6c-4364-984d-6df4794421cf` (dedupe `kd121-b7-read-outstanding-20261204`, scheduled 2026-12-04T03:30Z, read back `scheduled`) asks whether the read is still outstanding. Each firing adds the next +24h dated row first, reads it back, then resolves itself (`#1074`). **A restart that happens with no answered read taken is a MISS, counted the same as a void.** Three consecutive voids-or-misses go to Langston on the same terms.
+2. **Every void or miss records its own timing:** boot `pm_uptime`, the `[express] serving on port` stamp, the first-answered-read stamp (none for a miss), and Δ. **A refusal or a missed restart does not reset the count — only a valid read ends it.**
+3. **Open-state row filed** in the Governance Exceptions ledger (`open`, `review_by` 2026-12-10T04:00Z), because a progress report cannot satisfy the completion-report check. At close it flips to `open-retired` before any deadline alert is resolved.
+
+**Attempt record** (one row per restart after 720):
+
+| # | restart | boot `pm_uptime` | port-open stamp | first answered read | `totalSamples` | Δ boot→first write | outcome |
+|---|---|---|---|---|---|---|---|
+| — | none yet | | | | | | |
+
+If the answer to a third void is "change the read" and that needs new code (no route exposes `getRecordCount` today), it goes to Kyle's list; if it is "the gap needs a capture build", that is already B5 on his list (Langston's two named exits).
 
 **The decision owed on the data (so the conversion has both halves):** CC-C + Langston confirm at Step 11 that the System Impact Map §7.6 wording matches the measured read (or amend it), and record Δ.
 
@@ -128,7 +141,7 @@ CHANGE-CLASS: non_architecture
 | STORAGE_POLICY | N/A | no storage built (KD-121 forbids it) |
 | MULTI_ASSET_VTS_EXPANSION_PLAN | N/A | no class or VTS lane change; working list not affected |
 | ASSET_CLASS_ONBOARDING_WORKFLOW | N/A | no onboarding learning |
-| GOVERNANCE_EXCEPTIONS | N/A | no exception taken |
+| GOVERNANCE_EXCEPTIONS | ✅ | `open` row filed 2026-12-03 (Langston condition 3): a progress report cannot satisfy the completion-report check; flips to `open-retired` at close, before any deadline alert is resolved |
 | ALERT_HANDLING_PROTOCOL | N/A | no alert change |
 | MISTAKE_PATTERNS | N/A — judged | the instance is the `MISTAKE:` trailer on `6a9f8722f` (git is the instance layer); the weekly pass (CC-A) counts it |
 | DELIVERY_BOARD_PROTOCOL | N/A | card moved, protocol unchanged |
