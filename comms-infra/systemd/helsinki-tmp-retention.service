@@ -21,10 +21,13 @@ IOSchedulingClass=idle
 # measures nothing a ceiling could be sized from. The only loaded figure is the backlog pass itself: 638.75 s for
 # 27,963 removals = 0.0228 s per entry overall, 0.06 s in the slowest class. In entries, 3600 s allows about 60,000 at
 # the slowest-class rate and about 158,000 at the overall rate (a multiple of the one-off backlog would mislead; that
-# number will not recur). The upper bound neither figure gives: the daily start is 03:17 + up to 120 s and the retry
-# starts at 05:37, a worst-case gap of 8,280 s, and a ceiling above that lets a long pass hold the lock into the retry
-# and page a spurious exit 4. 3600 is 43% of that gap. It is biased high on purpose: too tight costs a half-emptied
-# entry and a class age of delay (below); too loose costs at most an hour of held lock, ended well before 05:37.
+# number will not recur). The upper bound neither figure gives: ON THE OnCalendar SCHEDULE the daily start is 03:17 +
+# up to 120 s and the retry starts at 05:37, a worst-case gap of 8,280 s, and a ceiling above that lets a long pass
+# hold the lock into the retry and page a spurious exit 4. 3600 is 43% of that gap. That bound is the schedule's only:
+# both timers are Persistent=true, so a boot catch-up fires both missed passes seconds apart, the retry finds the lock
+# held and exits 4 whatever the ceiling (Langston 1578480795130142844 C-3; the overlap itself is a proposal for Kyle's
+# list, not handled here). It is biased high on purpose: too tight costs a half-emptied entry and a class age of
+# delay (below); too loose costs at most an hour of held lock, ended well before 05:37 on schedule.
 # STILL OWED, Step 9: re-size against the WORST of the first seven daily runs, not the first one (Langston,
 # 1578435204509466796), timed from the log's start/summary pairs, not the journal. Seven pairs are asserted first: a
 # killed run writes a start and no summary, so a worst-of-seven from the log alone is biased low by construction, and
