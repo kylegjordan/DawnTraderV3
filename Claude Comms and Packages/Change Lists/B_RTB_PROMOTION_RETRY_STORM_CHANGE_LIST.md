@@ -345,3 +345,26 @@ Storage: `deleteRtbSignals` `storage.ts:5117` (interface :851), `deleteRtbSignal
 **10. Residuals carried to Step 10** (none blocks the deploy): (i) the migration runner (`scripts/db-migrate.ts` `applyMigration` :173-202) runs the file, then the `_migrations` insert as a separate query — a crash between the two leaves the change applied but unrecorded; a re-run then fails loud on the guard (never a double apply), and recovery is a manual ledger insert; (ii) B72's non-zero gate (item 6); (iii) the upsert keeps park and attempts but resets `queuedAt` (residual 3); (iv) increment and park keyed by id only (C-4); (v) live-mode money-held paging (gate C flag 2), homed at Step 10.
 
 **Verification in the clone for this commit:** comment-only change; `node scripts/check-tsc-baseline.mjs` 314 = 314.
+
+## GATE C RE-ROLL 2 — Langston CHANGES NEEDED at `8abc6ceb2` (msg `1578305017088311349`), folded in this commit
+
+**C-1-a — a fault stop no longer ends other causes' streaks.** `settlePromotionGlobalStreaks(passCauses, walked)` (`active-execution-engine.ts:5958`): the clear (nothing seen) and the delete-unseen loop now run only when `walked`; the bump-and-alert loop always runs. Calls:
+
+| site | line | `walked` |
+|---|---|---|
+| slot-count read halt (C-1) | :6061 | `false` |
+| pass-level portfolio-state read halt | :6162 | `false` |
+| end of pass | :6435 | `!passFaultStop` |
+
+`let passFaultStop = false` is declared beside `passGlobalCauses` (:6099) and set at the three mid-queue fault stops: both pre-claim park stops (:6281, :6308 — `if (_o === 'stop') { passFaultStop = true; break; }`) and the cooldown-read throw (:6296). The streak comment (:5940-5948) states the rule.
+
+**JUDGEMENT CALL — please rule:** the two CAPACITY breaks, `SLOT_LIMIT` (:6182) and `BUDGET_EXHAUSTED` (:6323), keep the pre-existing walked semantics (they end unseen streaks). They are not faults: the pass stopped because it had no room left, which is the normal end of a full pass. The cost: a pass that fills its slots early never reaches later rows, so a class-wide cause on a later row is not seen and its streak ends. If you want them treated as unwalked, it is two more `passFaultStop = true` lines, and the C-1-a fence below moves from 3 to 5.
+
+**Docs (§17, owed in this batch):** `SYSTEM_MANUAL.md:6021` and `SYSTEM_IMPACT_MAP.md:663` now list the four pass-stopping faults (slot-count read, portfolio-state read, unresolved park setting, cooldown read), say a stopped pass ends no other streak, and the "keyed" parenthetical now names each key source (post-open `outcome.code ?? outcome.stage` / `OTHER:<reason>`; claim refusal by its outcome; the faults by `guardrail_read` / `promotion_setting_unresolved`) — it was only true of the post-open path.
+
+**Tests.**
+- `b-rtb-promotion-retry-storm.test.ts` section 12: the slice anchor (:869), the C-1 halt (:878) and the C-2 park-site regex (:897) follow the new call forms; :900 refuses any bare `if (_o === 'stop') break;`; new `C-1-a` test (:905) fences both `false` sites, the cooldown flag before its `break`, exactly 3 flag sites, the `!passFaultStop` end settle, and the clear/delete living inside `if (walked)` ahead of the bump loop.
+- NEW `b-rtb-promotion-retry-storm-global-streak.test.ts` — behaviour: the real method on a minimal `this`. (1) walked passes end unseen streaks; (2) a `guardrail_read` fault stop leaves a 5-pass `class_paused` streak intact (same `since`) and an empty fault stop ends nothing; (3) `class_paused` interleaved with 20 fault stops alerts once at 20, and the blip itself never alerts; (4) the next walked pass ends the fault cause.
+- **Mutation check:** forcing the guard to `if (walked || true)` (the old unconditional delete) fails tests 2 and 3; restored.
+
+**Verification in the clone:** vitest on the three batch files, 102 passed; `node scripts/check-tsc-baseline.mjs` 314 = 314.
