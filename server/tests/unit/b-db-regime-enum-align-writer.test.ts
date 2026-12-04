@@ -19,7 +19,6 @@ vi.mock('../../services/telemetry-repository.js', async (orig) => {
     saveTelemetryRecord: vi.fn(async (e: { regime: string; symbol: string; mode: string }) => {
       saved.push(e);
     }),
-    loadRecentTelemetry: vi.fn(async () => []),
   };
 });
 
@@ -32,7 +31,7 @@ describe('B-DB-REGIME-ENUM-ALIGN — the telemetry writer persists canonical reg
   let svc: TelemetryAggregatorService;
   beforeEach(() => {
     saved.length = 0;
-    svc = new TelemetryAggregatorService();
+    svc = new TelemetryAggregatorService('crypto_spot');
   });
 
   it('a canonical pairRegime is persisted unchanged, with no warning', async () => {

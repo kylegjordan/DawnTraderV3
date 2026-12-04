@@ -1937,3 +1937,27 @@ Archive: git history is authoritative (this is a field-retirement within live fi
 **LEFT INTENTIONALLY:** `drizzle/migrations/2026-04-22-initial-schema.sql:5916`, `migrations/0001_familiar_pete_wisdom.sql:28` and `migrations/meta/0001_snapshot.json` (applied history; editing them would rewrite what was run), and the generated database map.
 **ARCHIVE:** the batch's rollback migration re-adds the column (`ADD COLUMN missed_refreshes integer DEFAULT 0`); git history holds the field.
 **COMMIT:** this entry rides the commit that carries the migration.
+
+## 2026-12-04 - the telemetry store's dead readers and file writers (`telemetry-aggregator.ts` thirteen members, `telemetry-repository.ts` four readers, the `successRate` field) - B-SYMBOL-CLASS-IDENTITY (#1024) follow-up 2 (rule 18; addendum §2c/§2d, A10, A11), CC-A
+| removed | where (pre-removal, at `5def4acd1`) | what it was |
+|---|---|---|
+| `computeRegimeEntropy()` + private `persistEntropyAudit` | `server/services/telemetry-aggregator.ts:332`, `:395` | entropy audit over the store; wrote `regime_entropy_monitor.json` (mkdir + writeFile) |
+| `writeTelemetrySnapshot()` | `:635` | wrote `logs/telemetry_snapshot_<timestamp>.json` |
+| class method `rehydrateTelemetryState()` | `:788` | read `loadRecentTelemetry` (`:799`) and put each row back with a bare-ticker `this.pairTelemetry.set(record.symbol, …)`, reading `successRate` (`:813`) |
+| `getPairsBySource` / `getSourceMetrics` | `:1094` / `:1120` | per-source views; no caller |
+| `getTimeframeEfficiencyReport` | `:1169` | test callers only (`telemetry-aggregator.test.ts:173,194`) |
+| `getAllPairStats` | `:1278` | test callers only (`telemetry-aggregator.test.ts:28,40,209`, `adaptive-scan-manager.test.ts:140`) |
+| private `inferSignalType` / `inferStrategy` | `:1400` / `:1418` | zero callers; `getRankedPairs` uses the stored values, "no inference fallback" (`:1000`) |
+| `clear()` | `:1441` | A11; its one test (`:207`) now uses `_clearPairTelemetryForTests` |
+| private field `minSamples` | `:131` | never read |
+| the `successRate` field and the `success` write input (A10) | `:83`, `:102`, `:253-255`, `:297`, `:813`, `:1186`, `:1195` | a running success average that no live reader used |
+| `verifyTelemetryChecksum` | `server/services/telemetry-repository.ts:92` | checksum re-check for a read row |
+| `loadRecentTelemetry` | `:132` | the class rehydrate's source |
+| `loadTelemetryBySymbol` | `:161` | ticker-only read; no caller |
+| `getTelemetryStatsByRegime` | `:299` | no caller |
+
+**WHY:** follow-up 2 re-keys the pair telemetry store to the instrument key (`class|ticker`). Every member above either read or wrote that store by bare ticker, or had no caller left, so keeping them meant re-keying code nothing runs. The class rehydrate was the dangerous one: on boot it would have put rows back under a bare ticker, beside the classed keys, merging a coin and an xStock that share a ticker. Under rule 18 each is deleted at the find rather than re-keyed (addendum §2c, §2d; A10 for `successRate`, A11 for `clear()`). The two file writers wrote local JSON files that no reader opened.
+**BLAST RADIUS (§9.5(a-ii)):** `git grep -n <name> -- server shared client scripts` after the change, for each of the 13 removed names: 0 code hits (remaining hits are comments in the two modules, the builder and the tests, and the repository header listing what was removed). Positive control, same instrument: `getCompositeScore\|getPatternTypeForEntry` returns 3 lines in `telemetry-aggregator.ts`, 1 in `kd121-telemetry-replay.test.ts` and 6 in `telemetry-aggregator.test.ts`. A wider sweep (`git grep` over the repo excluding `*.md` and `1-system-manual/_archive`) also hits frozen `attached_assets/Pasted--Directive-*.txt` and three `audit/reports/*.json` files; none is code. Callers forced to change: the import in `telemetry_persistence_sql.test.ts:17` and the `loadRecentTelemetry` mock in `b-db-regime-enum-align-writer.test.ts:22`; the stale `success:` and `successRate:` test inputs are removed too (tests sit outside the tsc include, so nothing else would have flagged them). tsc baseline 314 = 314. **State written:** the two JSON files above stop being written; the boot rehydrate no longer writes the in-memory store. The persisted `telemetry_history` rows are still written by `saveTelemetryBatch`, so the table is now write-only. The cost-telemetry path in `cost-telemetry.ts` is untouched.
+**LEFT INTENTIONALLY:** the module-level `rehydrateTelemetryState(instance)` (`telemetry-aggregator.ts`, called at instance creation; it no longer reads the database); the writer `saveTelemetryBatch` / `saveTelemetryRecord` / `computeTelemetryChecksum` / `shouldPersist` / `getTrueMode`, kept until Kyle decides the writer's future on #1024 (writer removal against B79.0n.TELEMETRY.b); `flushStaleTelemetry`'s clear and `_clearPairTelemetryForTests`; the `success_rate` column in `telemetry_history` (`shared/schema.ts:1113`), now always null for new rows — dropping it belongs to that same decision; the frozen `attached_assets` and `audit/reports` files; comments naming the removed members.
+**ARCHIVE:** `1-system-manual/_archive/deleted-code/telemetry-aggregator.followup2-removed-methods.20261204-B-SYMBOL-CLASS-IDENTITY.ts.removed` and `1-system-manual/_archive/deleted-code/telemetry-repository.followup2-removed-functions.20261204-B-SYMBOL-CLASS-IDENTITY.ts.removed`.
+**COMMIT:** this entry rides the commit that makes the deletion.

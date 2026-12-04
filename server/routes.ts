@@ -714,6 +714,8 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         const placeholders = missingBenchmarks.map((symbol, idx) => ({
           rank: benchmarkPairsFromTelemetry.length + idx + 1,
           symbol,
+          // B-SYMBOL-CLASS-IDENTITY follow-up 2: BENCHMARK_SYMBOLS is the crypto FX5 set.
+          assetClass: 'crypto_spot' as const,
           score: 0,
           signalType: 'Pending',
           strategy: 'Awaiting Scan',

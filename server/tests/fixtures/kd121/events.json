@@ -31,6 +31,7 @@
    "open volZ/trendZ (never persisted)",
    "close regimeScore (absent from the ledger)"
   ],
+  "rebuilt_for": "B-SYMBOL-CLASS-IDENTITY follow-up 2 (#1024): instrument-keyed telemetry store, successRate removed; captures and restart-719 stamp unchanged",
   "code_read_ref": "26ebb3596",
   "build_delta": {
    "ran": "dffd30c0e",
@@ -3906,6 +3907,8 @@
     "xstock_spot": 134
    },
    "expect_bad": [
+    "set",
+    "sampleCount:crypto_spot|POPCAT/USD",
     "pairCount.crypto_spot",
     "pairCount.xstock_spot"
    ]
@@ -3940,16 +3943,6 @@
     "totalSamples"
    ]
   },
-  "M3": {
-   "population": "winning closes <= snap3: 83, of which crypto 0 (4 crypto closes, all losing)",
-   "id": "vts_AMZN_USD_1796213524218",
-   "symbol": "AMZN/USD",
-   "successRate_true": 0.6666666666666666,
-   "successRate_if_open_formula": 0.0,
-   "expect_bad": [
-    "successRate:AMZN/USD"
-   ]
-  },
   "M4": {
    "symbol": "TT/USD",
    "id": "vts_TT_USD_1796223304308",
@@ -3959,7 +3952,7 @@
    "gap_to_rank_above": 0.0009,
    "expect_bad": [
     "order",
-    "score:TT/USD"
+    "score:xstock_spot|TT/USD"
    ]
   }
  }

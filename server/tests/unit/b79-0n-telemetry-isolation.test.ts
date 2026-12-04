@@ -55,6 +55,7 @@ describe('B79.0n.TELEMETRY — Cross-class isolation (T2)', () => {
     // ACT: write to xstock_perp triad's telemetry
     const xstockPerpTriad = getAssetClassInstances(ASSET_CLASSES.XSTOCK_PERP)!;
     xstockPerpTriad.telemetry.recordPairTelemetry('PF_BTCUSD', {
+      assetClass: 'xstock_perp',
       finalScore: 0.75,
       success: true,
       pool: 'ideal',
@@ -85,6 +86,7 @@ describe('B79.0n.TELEMETRY — Cross-class isolation (T2)', () => {
 
     const cryptoPerpTriad = getAssetClassInstances(ASSET_CLASSES.CRYPTO_PERP)!;
     cryptoPerpTriad.telemetry.recordPairTelemetry('BTC/USD:USD', {
+      assetClass: 'crypto_perp',
       finalScore: 0.65,
       success: false,
       pool: 'rotational',
@@ -102,6 +104,7 @@ describe('B79.0n.TELEMETRY — Cross-class isolation (T2)', () => {
     const cryptoPerpTriad = getAssetClassInstances(ASSET_CLASSES.CRYPTO_PERP)!;
 
     xstockPerpTriad.telemetry.recordPairTelemetry('PF_AAPLXUSD', {
+      assetClass: 'xstock_perp',
       finalScore: 0.80, success: true, pool: 'ideal', caller: 'vts',
     });
 

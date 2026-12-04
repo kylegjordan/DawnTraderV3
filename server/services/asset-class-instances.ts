@@ -59,7 +59,7 @@
  *
  * Structural resolution (B79.0n.TELEMETRY 2026-05-26): the persist-timer
  * arming is gated INSIDE getTelemetryAggregator() at the
- * `if (!telemetryPersistTimer)` block. Direct `new TelemetryAggregatorService()`
+ * `if (!telemetryPersistTimer)` block. Direct `new TelemetryAggregatorService(<class>)`
  * construction (which is what bootstrapXstock/CryptoPerpInstances does)
  * SKIPS that arming block entirely. New instances are therefore in-memory
  * only by construction — Variant C per scope Q1 ACK (Langston AGREE
@@ -143,7 +143,8 @@ function bootstrapXstockSpotInstances(): AssetClassInstances {
   // NEW instance, NOT the singleton getTelemetryAggregator() — that getter
   // arms the disk-persist timer + rehydrates from a hardcoded path. We want
   // an isolated in-memory instance with no disk side-effects (Variant C).
-  const telemetry = new TelemetryAggregatorService();
+  // B-SYMBOL-CLASS-IDENTITY follow-up 2: the store is told the class it scans for.
+  const telemetry = new TelemetryAggregatorService('xstock_spot');
   const failureTracker = new PairFailureTracker();
   // B79.0n.ORCHESTRATOR (2026-05-27): ARM construction deleted per POOL skip.
   // AdaptiveScanManager already accepts injected telemetry + failureTracker.
@@ -166,7 +167,7 @@ function bootstrapXstockSpotInstances(): AssetClassInstances {
  * — that zero IS the 48h verify-gate signal.
  */
 function bootstrapXstockPerpInstances(): AssetClassInstances {
-  const telemetry = new TelemetryAggregatorService();
+  const telemetry = new TelemetryAggregatorService('xstock_perp'); // B-SYMBOL-CLASS-IDENTITY follow-up 2
   const failureTracker = new PairFailureTracker();
   // B79.0n.ORCHESTRATOR (2026-05-27): ARM construction deleted per POOL skip.
   const scanManager = new AdaptiveScanManager(telemetry, failureTracker);
@@ -182,7 +183,7 @@ function bootstrapXstockPerpInstances(): AssetClassInstances {
  * as xstock_perp — recordCount stays at 0 until WIRE-IN #16 threads VTS.
  */
 function bootstrapCryptoPerpInstances(): AssetClassInstances {
-  const telemetry = new TelemetryAggregatorService();
+  const telemetry = new TelemetryAggregatorService('crypto_perp'); // B-SYMBOL-CLASS-IDENTITY follow-up 2
   const failureTracker = new PairFailureTracker();
   // B79.0n.ORCHESTRATOR (2026-05-27): ARM construction deleted per POOL skip.
   const scanManager = new AdaptiveScanManager(telemetry, failureTracker);
