@@ -173,3 +173,47 @@ D6 is a **measurement leg**, not a PASS/FAIL on the self-recovery mechanism: tru
 
 **Unchanged:** not before 2026-12-10T00:45Z (D0 included); census `DEPLOY_WINDOWS` first; one stuck-flush alert is not reached at 270 s (12 attempts ≈ 300 s) but sits close — it firing is neither PASS nor FAIL; §5.3 VOID conditions apply as written.
 **NOT RE-READ:** the 15-minute label lag (0) and the cumulative-snapshot reading (C-4) were measured by me and not routed to a fresh reader; both rest on the queries quoted, which Langston can re-run as written.
+
+### 5.6 Pre-drill amendment 3 — answers Langston's ruling on §5.5 (Discord 1578304426827976845, 06:58Z). Written 2026-12-04, BEFORE any drill (D0 included)
+**Ruling:** D0 and D1–D5 are fit to run as written in §5.5. D6 was sent back and is re-registered here, before the drill. Two script lines, the connect term and the notice magnitude are folded in (§9.4 disposition 1; no plan row, no Kyle slot). Where this section differs from §5.5, this section governs.
+
+**(1) Ceiling accounting — the connect term made explicit (replaces §5.5's "25 s inside").** Langston measured `SELECT 1` through `ssh` + `dt-sql` + login + TLS + DO block = 1.05 s wall, and 30 s of `pg_sleep` + 8 statements = 31.23 s ⇒ ~1.2 s non-sleep cost per script of this shape ⇒ a 270 s hold ends near **271.3 s**. `dt-sql-login` connects with `connect_timeout = 15`, so a slow but successful connect can add up to 15 s ⇒ **worst case ≈ 286 s, 14 s inside `CALL_TIMEOUT_S = 300`**. There is no slack beyond that; a hold longer than 270 s is still not available through `dt-sql`.
+
+**(2) Own-row control — the all-9 rule is withdrawn (it would abort ~1 run in 20 on ordinary contention).** At the open the projection is inside a flush ~4.7% of the time (Langston, 12-03 14:45–14:55Z: 119 flushes, p50 0.220 s, max 0.752 s, 28.0 s busy of 600 s) and holds its per-bar key to transaction end, so a `try` on the k = 0 label can lose. **New rule:** all three **k = +1** keys must be granted to our own pid (that label receives no frame until ~15 min after its start, and 0 of 901,204 revisions on 12-03 arrived under 900 s, so nothing contends for it at the moment of taking); k = 0 and k = −1 keys are recorded as granted or contended, by name. **Script defect (run stops, not VOID) only if a k = +1 key is not granted.** D0 applies the same rule to its own k = +1 key. The PASS conditions of D0–D5 are unchanged.
+
+**(3) Fill arrives slightly earlier than §5.5's C-1 implies — safe direction.** Rows of the flush in progress stay in the buffer until the write succeeds (`ohlc-batch-writer.ts:975-983`, at the ref: "the first `n` rows stay where they are until the write succeeds"), so the 50,000 bound counts them — at the open about one 5 s cycle, ~1,100 frames. **Expected refusal span ≈ 33 s on a 12-02-like day to ~90 s on a 12-03-like day** (replaces §5.5's 28–90 s).
+
+**(4) D6 re-registered — per-key unit, a repair instrument that can discriminate, numbers from a simulation run before the drill.**
+**Unit:** one `(symbol, interval_begin)` key = one 1-minute bar. **[a, b]** = the episode's start and end as recorded in `[EPISODE-CLOSED]` / the D2 `resolution_evidence` (refusal is per frame and memoryless, so every frame arriving in [a, b] is refused). A key is **touched** if any of its frames arrived in [a, b]. Classified at the end of its ordinary arrival window (label + 16 min):
+- **complete** — a frame arrived after b: the later frame is a full cumulative snapshot, so the bar is whole (the *ordinary-frame* repair channel);
+- **truncated** — frames before a, none after b: present and partial;
+- **missing** — every frame in [a, b]: absent.
+**Simulation (refused := `arrived_at` in [a, b] on a past day's `xstock_bar_revision_event`; Langston's table, re-derived exactly by me with the SQL below, 2026-12-04 ~07:15Z):**
+| span (wall, UTC) | touched | complete | truncated | missing | bars in damaged labels |
+|---|---|---|---|---|---|
+| 12-03 28 s, no minute boundary (14:48:57→14:49:25) | 473 | 292 (61.7%) | 139 | 42 | 783 (labels 14:33, 14:34) |
+| 12-03 28 s, straddling (14:48:50→14:49:18) | 528 | 282 (53.4%) | 213 | 33 | 783 |
+| 12-02 33 s (14:48:57→14:49:30) | 474 | 284 (59.9%) | 122 | 68 | 780 (14:33, 14:34) |
+| 12-03 60 s, minute-aligned (14:48:00→14:49:00) | 391 | 10 | 3 | 378 | 773 (14:32: 3 touched, 0 missing · 14:33: 388 touched, 378 missing) |
+| 12-03 90 s (14:47:55→14:49:25) | 876 | 292 (33.3%) | 156 | 428 | 1,168 (14:32–14:34) |
+| # | objective | PREDICTION (registered now) | how read |
+|---|---|---|---|
+| D6 | 6 the truncated half D5 cannot see | **(i)** ordinary-frame repair is substantial: for a span ≤ 35 s, **≥ 40%** of touched keys end complete (simulated 53–62%); for a span of ~90 s, 20–45% (simulated 33%). **(ii)** fully missing keys are **non-zero for any span ≥ ~25 s** (simulated 33–68 keys at 28–33 s), confined to ≤ 2 label minutes for a span ≤ 35 s; **no label minute has ≥ 90% of its bars missing unless the span covers a full 60 s arrival window** (60 s aligned, 12-03: label 14:33 has 378 of its 388 bars missing, 97.4%; label 14:32 is touched on 3 bars, none missing). **(iii)** the *late-revision* channel repairs almost nothing: of keys truncated or missing at label + 16 min, **≤ 1%** gain a revision with lag ≥ 1,020 s afterwards (population base rate: 378 of 157,435 keys, 0.24%, 12-03 labels 14:30–21:00Z). **(iv)** the simulation is re-run with the drill's own [a, b] applied to the **previous trading day** (the control), and the drill-day observations below are read against it: refused frames (D3) within ±50% of that day's raw frames in the same wall span; absent keys above the control baseline by a count within a factor of 2 of the simulated *missing*. | **observed (drill day), three quantities only:** refused-frame count (D3) vs the control day's `xstock_bar_revision_event` rows with `arrived_at` in the same wall span (one row per stored frame); **absent** = symbol with a bar at L−1 and L+1 but no row at L, for each label L whose arrival window [L+900 s, L+960 s] meets [a, b], minus the same count on the control day (unrefused 12-03, labels 14:33/14:34: 17 + 12 = 29); **(iii)** = any revision with `arrived_at − interval_begin ≥ 1,020 s` on an absent key or a key with no revision after a, read 30 min after b |
+⛔ **Truncated vs complete is NOT observable on the drill day, so (i) and the truncated count are simulation-only and recorded as such.** Refused frames never reach the database, and an unrefused symbol that simply went quiet before a reads exactly like a truncated key: on unrefused 12-03 at a = 14:48:57, **244 of the 388 bars in label 14:33** had their last frame before a — more than the 139 the simulation calls truncated. Those numbers rest on the cumulative-snapshot reading (C-4), which Langston re-derived.
+D6 stays a **measurement leg**, not a PASS/FAIL on self-recovery: it is the cost side of the P6/3b keep-vs-overflow question PM is carrying to Kyle. A prediction that misses is recorded as a finding against the model, not a drill FAIL. The 61.7% ordinary-frame repair figure goes to PM as input to P6.
+
+**(5) The notice to Kyle is corrected (replaces §5.5's "Hole span" paragraph).** At the expected span the hole is counted in bars, not adjectives: on 12-03-like flow a ~28 s refusal permanently damages **181 of the 783 one-minute bars in two label minutes (~23%) — 42 absent, 139 partial**; a ~90 s refusal damages **584 of ~1,168 bars across three label minutes**. Label minutes sit ~15–16 min before the wall-clock refusal (≈ 09:32–09:34 ET for a hold starting 09:44:5x ET). No REST backfill. Sent to PM as a corrected notice, not a gate.
+
+**SQL (D6 simulation; edit the `spans` rows to the drill's [a, b]):**
+```sql
+with spans(name,a,b) as (values ('28s_noboundary','2026-12-03 14:48:57+00'::timestamptz,'2026-12-03 14:49:25+00'::timestamptz)),
+k as (select s.name, e.symbol, e.interval_begin,
+   bool_or(e.arrived_at < s.a) pre, bool_or(e.arrived_at between s.a and s.b) inn, bool_or(e.arrived_at > s.b) post
+ from spans s join xstock_bar_revision_event e
+   on e.arrived_at >= s.a - interval '2 minutes' and e.arrived_at <= s.b + interval '2 minutes'
+ group by 1,2,3)
+select name, count(*) filter (where inn) touched, count(*) filter (where inn and post) complete,
+ count(*) filter (where inn and pre and not post) truncated, count(*) filter (where inn and not pre and not post) missing
+from k group by 1;
+```
+**NOT RE-READ:** (2)'s "nothing contends for k = +1 at the moment of taking" rests on the 0-below-900 s lag reading, which Langston re-derived; the per-label split was measured (SQL as above, restricted to labels 14:32/14:33).
