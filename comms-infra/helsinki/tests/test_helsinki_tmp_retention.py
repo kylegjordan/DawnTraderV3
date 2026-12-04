@@ -230,6 +230,41 @@ def scenario_daily():
           os.lstat(ctl).st_atime != before, True)
 
 
+# ─────────────────────── B2: the log is appended, never read back ───────────────────────
+
+def scenario_append_only():
+    """Langston condition B: a live pass writes its log without ever opening it for reading. The tool's own `open` is
+    replaced by one that refuses the log path; every other open passes through. Positive control: the same guard does
+    refuse a read of the log, so its silence on the pass is evidence."""
+    import builtins
+    fresh("append-only")
+    write(T("tmpold")); age(T("tmpold"), 31)
+    reads = []
+
+    def guarded_open(path, *a, **k):
+        if os.path.abspath(str(path)) == os.path.abspath(M.LOG):
+            reads.append(path)
+            raise AssertionError("the log was opened for reading")
+        return builtins.open(path, *a, **k)
+
+    M.open = guarded_open
+    try:
+        rc, out = run_quiet([])
+        check("B2: a live pass with log reads refused exits 0", rc, 0)
+        check("B2: ...and opened the log for reading zero times", reads, [])
+        check("B2: ...and still removed the aged entry", os.path.lexists(T("tmpold")), False)
+        check("B2: ...and appended its start, entry and summary lines",
+              [x["kind"] for x in log_lines() if x["kind"] in ("start", "summary")], ["start", "summary"])
+        check("B2: append_line returns nothing (no line number has a reader)", M.append_line({"kind": "probe"}), None)
+        try:
+            guarded_open(M.LOG)
+        except AssertionError:
+            pass
+        check("B2: positive control - the guard does refuse a read of the log", len(reads), 1)
+    finally:
+        del M.open
+
+
 # ─────────────────────────────── B: dry run ───────────────────────────────
 
 def scenario_dry():
@@ -448,6 +483,7 @@ def main():
     try:
         scenario_daily()
         scenario_dry()
+        scenario_append_only()
         scenario_retry()
         scenario_atime()
         scenario_refusals()

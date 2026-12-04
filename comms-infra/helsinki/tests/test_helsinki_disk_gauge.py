@@ -55,6 +55,7 @@ class FakeStore:
         self.rows, self.calls, self.n = [], [], 0
         self.fail_resolve = False
         self.fail_add = False
+        self.resolve_stderr = None      # set: resolve exits 1 with this stderr (a broken transport, not a missing row)
 
     def __call__(self, argv):
         self.calls.append(list(argv))
@@ -75,6 +76,8 @@ class FakeStore:
         if argv[0] == "resolve":
             if self.fail_resolve:
                 return 1, "", "ssh: connect: Connection timed out"
+            if self.resolve_stderr is not None:
+                return 1, "", self.resolve_stderr
             for r in self.rows:
                 if r["id"] == argv[1]:
                     r["state"] = "resolved"
@@ -213,6 +216,19 @@ def t_levels(tmp):
     s.fail_resolve = False
     check("next clear run resolves", m.run(), 0)
     check("retried resolve cleared the row", len(s.active("helsinki-disk-warn")), 0)
+
+    # Langston condition A: a broken transport that ALSO says "not found" is a failed resolve, never "discharged".
+    # A loose match would clear the stored id and leave the live row with nothing that will ever resolve it (#447).
+    disk["bavail"] = int(7.74 * GIB)
+    m.run()
+    wid = state(m)["warn_alert_id"]
+    s.resolve_stderr = "/bin/sh: 1: npm: command not found"
+    disk["bavail"] = W + H + GIB
+    check("transport 'command not found' resolve exits 3", m.run(), 3)
+    check("transport 'command not found' keeps the id", state(m)["warn_alert_id"], wid)
+    check("transport 'command not found' leaves the row active", len(s.active("helsinki-disk-warn")), 1)
+    s.resolve_stderr = None
+    check("next clear run after transport failure resolves", m.run(), 0)
 
     # The level edge, from a clean state: one byte below raises, exactly at the level does not.
     m, s, disk = world(tmp, "edge")
