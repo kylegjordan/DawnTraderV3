@@ -1,7 +1,7 @@
 # B-RTB-PROMOTION-RETRY-STORM — STEP 4 CHANGE LIST (code review)
 
 **Owner:** CC-B (NEW Claude) · **Issue:** #1136 · **Plan row:** SPRINT_TO_LIVE_PLAN 9j (CC-B list 2a) · **Kyle:** KD-185 (Steps 3-5 now; staging deploy waits for B-ENTRY-GATE to close, KD-87)
-**Code commits:** `e940b958592b34233b4952ea4b67835b76dd956c` (build, 36 files, +2133/−469) · `76cf0ac28` (P11 fence, +31 test lines) · the commit carrying THIS file (two comment-only citation fixes, below).
+**Commits, in order:** `e940b958592b34233b4952ea4b67835b76dd956c` (Step 3 build, 36 files, +2133/−469) · `76cf0ac28` (Step 3 P11 fence) · `2b113afa3` (this change list) · `048f2b988` (gate A re-roll) · `51f680711` (gate B re-roll) · `f60c57fcf` (gate A A-1/A-3 folds) · `a4b61b473` (gate C review package, documents only) · `26831b5c4` (gate B folds: dedup zero-row guard, survivor fence) · `8abc6ceb2` (gate C C-1/C-2 folds, slot-read halt, park outcome) · `eff31635a` (gate D package, B72 comment fix) · `092d96a43` (gate C re-roll 2: C-1-a split settle, §17 docs) · `c77f79948` (F1-F3 and gate D notes, text only). `c77f79948` touches comments, test titles and a rollback-file comment only; no executable line changed.
 **Graded ref:** `origin/migration/aws-supabase` at the commit carrying this file — the exact 40-char sha is in the dispatch post. Every `path:line` below is at that ref.
 
 ## DISPATCH HEADER
@@ -358,7 +358,7 @@ Storage: `deleteRtbSignals` `storage.ts:5117` (interface :851), `deleteRtbSignal
 
 `let passFaultStop = false` is declared beside `passGlobalCauses` (:6099) and set at the three mid-queue fault stops: both pre-claim park stops (:6281, :6308 — `if (_o === 'stop') { passFaultStop = true; break; }`) and the cooldown-read throw (:6296). The streak comment (:5940-5948) states the rule.
 
-**JUDGEMENT CALL — please rule:** the two CAPACITY breaks, `SLOT_LIMIT` (:6182) and `BUDGET_EXHAUSTED` (:6323), keep the pre-existing walked semantics (they end unseen streaks). They are not faults: the pass stopped because it had no room left, which is the normal end of a full pass. The cost: a pass that fills its slots early never reaches later rows, so a class-wide cause on a later row is not seen and its streak ends. If you want them treated as unwalked, it is two more `passFaultStop = true` lines, and the C-1-a fence below moves from 3 to 5.
+**RULED (Langston, F1, re-read at `c77f79948`):** the two capacity breaks keep walked semantics and the C-1-a fence stays at exactly 3 `passFaultStop = true` sites. `SLOT_LIMIT` (:6184) is unreachable inside a pass: `getRankedSignals(mode, openSlots)` returns at most `openSlots` rows (`ready_to_buy_service.ts:2509`), `:6071` guarantees `openSlots > 0` at entry and the only `openSlots--` (:6410) follows a promotion, so every row of the slice sees at least one open slot. `BUDGET_EXHAUSTED` is the normal end of a full pass and counts as walked. The reach limit that remains is recorded under F1 below.
 
 **Docs (§17, owed in this batch):** `SYSTEM_MANUAL.md:6021` and `SYSTEM_IMPACT_MAP.md:663` now list the four pass-stopping faults (slot-count read, portfolio-state read, unresolved park setting, cooldown read), say a stopped pass ends no other streak, and the "keyed" parenthetical now names each key source (post-open `outcome.code ?? outcome.stage` / `OTHER:<reason>`; claim refusal by its outcome; the faults by `guardrail_read` / `promotion_setting_unresolved`) — it was only true of the post-open path.
 
