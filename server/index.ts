@@ -298,8 +298,14 @@ app.use((req, res, next) => {
   // and BOTH BEFORE the first exit pass — the VTS start
   // (bootOrchestrator.initialize, below) and the paper-engine resume
   // (resumeActiveEngines, below) — and so also before server.listen: no exit
-  // pass runs and no traffic is accepted while either the per-class config
-  // cache OR the trailing-state map is still hydrating.
+  // pass runs and no traffic is accepted until primeTECConfig has completed
+  // and loadTrailingStates has RETURNED. The two legs fail differently:
+  // primeTECConfig throws and the boot exits; loadTrailingStates catches every
+  // read/parse error itself (trade-safety.ts loadTrailingStates) and returns
+  // normally, so a corrupt or unreadable state file logs
+  // "[9.2][PERSIST] Failed to load trailing states" and boot CONTINUES with an
+  // EMPTY map. The ORDER is guaranteed for both legs; the HARD-FAIL is
+  // guaranteed for the config leg only.
   // B-TEC-PRIME-BOOT-RACE (#1053): until this batch the block sat AFTER both
   // starters, so the first exit passes after a restart could read an unprimed
   // TEC cache and an empty trailing-state map. It now runs straight after the
@@ -309,6 +315,14 @@ app.use((req, res, next) => {
   // race window where a paper-fill could land before its TEC state was
   // restored, causing the engine to either (a) initialize a fresh state at
   // entry price (losing latched flags) or (b) skip the position. Both wrong.
+  // (a) is measured in code: the B80 Option C+ rehydrate seed
+  // (active-execution-engine.ts, tecSeedPE) carries only tradeMode,
+  // ladderRung and originalStopPrice — not breakEvenLatched, targetLatched or
+  // highWaterMark. And because schedulePersistence (5 s debounce) writes
+  // exportAllStates() over the same file that importStates later clears and
+  // reloads from, the old order could overwrite a good file with flag-less
+  // states BEFORE it was read — a permanent loss, not a transient wrong
+  // decision. Mechanism established in code; occurrence NOT measured.
   //
   // No degraded boot, no env-flag override (CLAUDE.md §5 #15 NO PATCHES +
   // §11 NO_FALLBACK). Scope: BATCH_79_TEC_SCOPE.md §1 #4, #5, #15.
@@ -326,8 +340,10 @@ app.use((req, res, next) => {
     loadTrailingStates();
     console.log('[B79.TEC] ✅ Trailing exit states loaded from persistence (pre-listen)');
   } catch (loadErr) {
-    console.error('[TEC_BOOTSTRAP_FAIL] loadTrailingStates threw on boot:', loadErr);
-    console.error('[TEC_BOOTSTRAP_FAIL] Cannot accept traffic without rehydrated trailing states. Exiting.');
+    // Reachable only if the dynamic import itself fails: loadTrailingStates
+    // catches its own read/parse errors and returns (see the header above).
+    console.error('[TEC_BOOTSTRAP_FAIL] trade-safety module failed to load on boot:', loadErr);
+    console.error('[TEC_BOOTSTRAP_FAIL] Cannot run the trailing-state load. Exiting.');
     process.exit(1);
   }
 
