@@ -866,7 +866,7 @@ describe('11. gate B constraint — no rtb_signals insert path lets queued_at de
 // ── 12. gate C — the slot-count halt and the pre-claim park both feed the §8.5 streak ──────────────────────────────────
 describe('12. gate C — C-1 slot-count halt counts as guardrail_read; C-2 the park outcome decides the pass', () => {
   const eng = () => src('server/services/active-execution-engine.ts');
-  const fn = () => { const s = eng(); const i = s.indexOf('private async checkRtbPromotion('); return s.slice(i, s.indexOf('\n  }\n', s.indexOf('this.settlePromotionGlobalStreaks(passGlobalCauses);', i))); };
+  const fn = () => { const s = eng(); const i = s.indexOf('private async checkRtbPromotion('); return s.slice(i, s.indexOf('\n  }\n', s.indexOf('this.settlePromotionGlobalStreaks(passGlobalCauses, !passFaultStop);', i))); };
 
   it('C-1: an unreadable or throwing slot-count read notes guardrail_read, settles the streaks and logs a summary before it returns', () => {
     const f = fn();
@@ -875,7 +875,7 @@ describe('12. gate C — C-1 slot-count halt counts as guardrail_read; C-2 the p
     expect(i).toBeGreaterThan(-1);
     const halt = f.slice(i, f.indexOf('return;', i));
     expect(halt).toContain("this.notePromotionGlobal(slotCauses, slotRestoredGlobal, 'guardrail_read', slotReadFail);");
-    expect(halt).toContain('this.settlePromotionGlobalStreaks(slotCauses);');
+    expect(halt).toContain('this.settlePromotionGlobalStreaks(slotCauses, false);'); // C-1-a: a fault stop bumps, ends nothing
     expect(halt).toContain('[PROMOTION_SUMMARY]');
     // the read itself sits inside the try, so a throw takes the same halt rather than the outer catch
     const tryBlock = f.slice(f.indexOf('let slotReadFail: string | null = null;'), i);
@@ -894,10 +894,29 @@ describe('12. gate C — C-1 slot-count halt counts as guardrail_read; C-2 the p
     expect(park).toContain("if (parked === 'claimed_elsewhere' || parked === 'missing') {");
     expect(park).toContain("bump(preClaimNotDisposed, 'threw');");
     // both pre-claim park sites: stop → break, disposed → discarded, anything else → neither
-    const sites = f.match(/const _o = await _park\([^)]*\);\n\s+if \(_o === 'stop'\) break;\n\s+if \(_o === 'disposed'\) bump\(discarded, /g) ?? [];
+    const sites = f.match(/const _o = await _park\([^)]*\);\n\s+if \(_o === 'stop'\) \{ passFaultStop = true; break; \}\n\s+if \(_o === 'disposed'\) bump\(discarded, /g) ?? [];
     expect(sites.length).toBe(2);
+    // C-1-a: no bare stop-break survives — every park stop marks the pass a fault stop
+    expect(f).not.toMatch(/if \(_o === 'stop'\) break;/);
     // no unconditional discarded bump survives on a PRE_CLAIM_ key
     expect(f).not.toMatch(/await _park\([^)]*\);\n\s+bump\(discarded/);
+  });
+
+  it('C-1-a: only a pass that walked the queue ends unseen streaks — every fault stop settles with walked=false', () => {
+    const f = fn();
+    // the pre-claim state-read halt and the slot halt both pass false
+    expect(f).toContain('this.settlePromotionGlobalStreaks(passGlobalCauses, false);');
+    expect(f).toContain('this.settlePromotionGlobalStreaks(slotCauses, false);');
+    // the cooldown-read throw marks the pass before it breaks
+    const cd = f.slice(f.indexOf("'guardrail_read', `cooldown read threw:"));
+    expect(cd.slice(0, cd.indexOf('break;'))).toContain('passFaultStop = true;');
+    // exactly three sites set the flag (two park stops + the cooldown throw); the end-of-pass settle reads it
+    expect((f.match(/passFaultStop = true;/g) ?? []).length).toBe(3);
+    expect(eng()).toContain('this.settlePromotionGlobalStreaks(passGlobalCauses, !passFaultStop);');
+    // and the settle method runs its clear/delete only inside `if (walked)`, before the bump loop
+    const e = eng();
+    const m = e.slice(e.indexOf('private settlePromotionGlobalStreaks('), e.indexOf('private async raisePromotionGlobalAlert('));
+    expect(m).toMatch(/if \(walked\) \{[\s\S]*this\.promotionGlobalStreak\.clear\(\);[\s\S]*this\.promotionGlobalStreak\.delete\(cause\);[\s\S]*\n    \}\n    for \(const cause of Array\.from\(passCauses\)\)/);
   });
 
   it('C-2: every ParkUnclaimedOutcome is handled — the three non-disposals are named, the rest are disposals', () => {

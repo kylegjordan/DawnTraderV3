@@ -5939,22 +5939,31 @@ export class ActiveExecutionEngine {
   private promotionRerunRequested = false;
   // B-RTB-PROMOTION-RETRY-STORM (#1136) pre-audit §8.5: a class- or engine-wide refusal (RESTORE_GLOBAL) is not charged to any row,
   // so nothing else would notice it repeating forever. Per cause: consecutive passes that saw it, when the episode began,
-  // and whether this episode has already raised its alert. A pass that reaches the state read and sees no global cause
-  // clears every streak; a pass that exits earlier (TCL warm-up, no room, empty queue) observed nothing and leaves them.
-  // The one earlier exit that DOES count is a failed slot-count read (gate C, C-1): it is the gate's own guardrail_read.
+  // and whether this episode has already raised its alert. Only a pass that WALKED the queue settles in full: it bumps the
+  // causes it saw and ends every streak it did not see (nothing it saw means every streak ends). A pass that exits earlier
+  // without a fault (TCL warm-up, no room, empty queue) observed nothing and leaves them. A pass STOPPED BY A FAULT — the
+  // slot-count read (gate C, C-1), the pass-level state read, or a mid-queue stop (an unresolved pre-claim park, a failed
+  // cooldown read) — bumps the one cause it saw and ends nothing: it never reached the rows that would show whether the
+  // other causes still hold, so a recurring blip must not reset them (Langston gate C re-roll, C-1-a). A pass that ends
+  // on capacity (slots full, budget exhausted) counts as walked — the pre-existing end-of-pass settle, unchanged.
   private promotionGlobalStreak = new Map<string, { count: number; since: string; alerted: boolean }>();
   // The first occurrence of each global cause is logged once per process; later passes only count it.
   private promotionGlobalFirstLogged = new Set<string>();
   private static readonly PROMOTION_GLOBAL_ALERT_PASSES = 20;
 
-  /** §8.5: settle the per-cause streaks at the end of a pass that reached the state read. */
-  private settlePromotionGlobalStreaks(passCauses: ReadonlySet<string>): void {
-    if (passCauses.size === 0) {
-      this.promotionGlobalStreak.clear();
-      return;
-    }
-    for (const cause of Array.from(this.promotionGlobalStreak.keys())) {
-      if (!passCauses.has(cause)) this.promotionGlobalStreak.delete(cause);
+  /**
+   * §8.5: settle the per-cause streaks at the end of a pass. `walked` = the pass reached the end of the queue or a capacity
+   * stop: only then are unseen causes ended. A fault stop passes `false`, so it only bumps (and may alert) what it saw.
+   */
+  private settlePromotionGlobalStreaks(passCauses: ReadonlySet<string>, walked: boolean): void {
+    if (walked) {
+      if (passCauses.size === 0) {
+        this.promotionGlobalStreak.clear();
+        return;
+      }
+      for (const cause of Array.from(this.promotionGlobalStreak.keys())) {
+        if (!passCauses.has(cause)) this.promotionGlobalStreak.delete(cause);
+      }
     }
     for (const cause of Array.from(passCauses)) {
       const prev = this.promotionGlobalStreak.get(cause);
@@ -6049,7 +6058,7 @@ export class ActiveExecutionEngine {
           const slotCauses = new Set<string>();
           const slotRestoredGlobal: Record<string, number> = {};
           this.notePromotionGlobal(slotCauses, slotRestoredGlobal, 'guardrail_read', slotReadFail);
-          this.settlePromotionGlobalStreaks(slotCauses);
+          this.settlePromotionGlobalStreaks(slotCauses, false);
           console.log(`[8.8.4-C.14.B][PROMOTION_SUMMARY] mode=${this.mode}, promoted=0, failed=0, claimRefused=0, remainingSlots=unknown, restoredGlobal=${JSON.stringify(slotRestoredGlobal)} (stopped at the slot-count read, before the queue was read)`);
           return;
         }
@@ -6086,6 +6095,8 @@ export class ActiveExecutionEngine {
       let budgetExhausted = 0;
       let sizeMismatch = 0; // positionSizeVerdict's portfolioMismatchDetected (C-4 count)
       const passGlobalCauses = new Set<string>();
+      // §8.5 / C-1-a: set by a mid-queue fault stop, so the end-of-pass settle bumps what it saw and ends nothing.
+      let passFaultStop = false;
       const bump = (o: Record<string, number>, k: string) => { o[k] = (o[k] ?? 0) + 1; };
       const summary = () =>
         `[8.8.4-C.14.B][PROMOTION_SUMMARY] mode=${this.mode}, promoted=${promotedCount}, failed=${failedCount}, claimRefused=${claimRefusedCount}, remainingSlots=${openSlots}` +
@@ -6148,7 +6159,7 @@ export class ActiveExecutionEngine {
         }
         if (globalCause !== null) {
           this.notePromotionGlobal(passGlobalCauses, restoredGlobal, globalCause, globalDetail);
-          this.settlePromotionGlobalStreaks(passGlobalCauses);
+          this.settlePromotionGlobalStreaks(passGlobalCauses, false);
           console.warn(`[B-RTB-PROMOTION-RETRY-STORM][PRE_CLAIM_GATE:${this.mode}] pass stopped before any claim — ${globalCause}`);
           console.log(summary());
           return;
@@ -6267,7 +6278,7 @@ export class ActiveExecutionEngine {
           });
           if (!_stop.ok) {
             const _o = await _park(_stop.code ?? 'NO_STOP_LOSS');
-            if (_o === 'stop') break;
+            if (_o === 'stop') { passFaultStop = true; break; }
             if (_o === 'disposed') bump(discarded, `PRE_CLAIM_${_stop.code ?? 'NO_STOP_LOSS'}`);
             continue;
           }
@@ -6282,6 +6293,7 @@ export class ActiveExecutionEngine {
               lastClosedAt = await storage.getLastClosedAtForSymbol(this.mode, signal.symbol, _gateClass);
             } catch (cdErr) {
               this.notePromotionGlobal(passGlobalCauses, restoredGlobal, 'guardrail_read', `cooldown read threw: ${cdErr instanceof Error ? cdErr.message : String(cdErr)}`);
+              passFaultStop = true;
               break;
             }
             const _cd = evaluateCooldown(cooldownMinutes!, lastClosedAt ? lastClosedAt.getTime() : null, Date.now());
@@ -6293,7 +6305,7 @@ export class ActiveExecutionEngine {
           }
           if (_notional > maxTotalExposureUSD!) {
             const _o = await _park('whole_exposure_cap');
-            if (_o === 'stop') break;
+            if (_o === 'stop') { passFaultStop = true; break; }
             if (_o === 'disposed') bump(discarded, 'PRE_CLAIM_WHOLE_EXPOSURE_CAP');
             continue;
           }
@@ -6420,7 +6432,7 @@ export class ActiveExecutionEngine {
         }
       }
 
-      this.settlePromotionGlobalStreaks(passGlobalCauses);
+      this.settlePromotionGlobalStreaks(passGlobalCauses, !passFaultStop);
       console.log(summary());
     } catch (error) {
       console.error(`[RTB-Promotion:${this.mode}] Error during promotion check:`, error);
