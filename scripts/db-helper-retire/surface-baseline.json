@@ -9,6 +9,12 @@
       }
     },
     {
+      "path": "comms-infra/helsinki/helsinki-tmp-retention",
+      "markers": {
+        "dt_sql": 1
+      }
+    },
+    {
       "path": "comms-infra/laptop/transcript-archive/dt_archive_run.py",
       "markers": {
         "database_url": 1
