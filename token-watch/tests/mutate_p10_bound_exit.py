@@ -38,7 +38,10 @@ MUTANTS = [
     m("(a) the re-file drops the entry the bound stopped on", "(t == st_t and pos < st_pos)",
       "(t == st_t and pos <= st_pos)"),
     m("(a) the re-file skips the tier the bound stopped in", "if t < st_t:", "if t <= st_t:"),
-    m("(a) a not-yet-due entry is counted as deferred", "if due_at and due_at > dnow_iso:", "if False:"),
+    m("(a) a not-yet-due entry is counted as deferred",
+      # anchored with its next line: the Step-9-reopen trim (12-04) carries the same test, counting, not re-filing
+      "if due_at and due_at > dnow_iso:" + NL + "                        batch.append(e)",
+      "if False:" + NL + "                        batch.append(e)"),
     m("(a) a deferred entry is dropped", "                        batch.append(d)" + NL, ""),
     m("(a) the final partial batch is not written", "            if batch:" + NL + "                _append_many(target, batch)",
       "            if False:" + NL + "                _append_many(target, batch)"),

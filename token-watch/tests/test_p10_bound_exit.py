@@ -85,13 +85,20 @@ def stepping(step, fail=()):
 
 
 def run_with(entries, now, token_state, batch_sizes=None):
-    """One run_hour over ONE stubbed bucket holding `entries`."""
+    """One run_hour over ONE real bucket file holding `entries`.
+
+    ⛔ A FILE, NOT A `due_now` STUB (Step 9 reopen, 2026-12-04): a bounded run now trims the lines it re-filed out of
+       the bucket it read, and refuses (exit 1) unless it finds them there -- a stubbed bucket has nothing on disk to
+       trim, so the run would correctly report a trim failure. The trim itself is tested in test_p10_refile_trim.py."""
     SEEN.clear()
+    bucket = now.replace(minute=0, second=0, microsecond=0) - timedelta(hours=1)
+    with open(store.due_path(bucket), "w", encoding="utf-8") as fh:
+        for e in entries:
+            fh.write(json.dumps(e) + chr(10))
     saved = (follow_up.due_now, follow_up._buckets_to_read, follow_up._buckets_too_old,
              follow_up.providers.token_state, follow_up.providers.pool_sol_reserves, follow_up.promote.run,
              follow_up.summary.build, follow_up._monotonic, follow_up._append_many)
-    follow_up.due_now = lambda b: list(entries)
-    follow_up._buckets_to_read = lambda n: [n.replace(minute=0, second=0, microsecond=0) - timedelta(hours=1)]
+    follow_up._buckets_to_read = lambda n: [bucket]
     follow_up._buckets_too_old = lambda n: 0
     follow_up.providers.token_state = token_state
     follow_up.providers.pool_sol_reserves = lambda pair: {"sol": 1.0, "source": "test"}
