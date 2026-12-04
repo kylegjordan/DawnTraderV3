@@ -317,11 +317,23 @@ function noteXstockEpisodeFromFlush(): void {
   openOrContinueXstockEpisode(Date.now());
 }
 
-/** Intake accepted a frame. If an episode is open and still refusing, it has now re-opened. */
-function noteXstockIntakeAccepted(): void {
+/** Intake is open again. If an episode is open and still refusing, it has now re-opened. */
+function noteXstockIntakeReopened(): void {
   if (xstockIntakeEpisode && xstockIntakeEpisode.reopenedAt === null) {
     xstockIntakeEpisode.reopenedAt = Date.now();
   }
+}
+
+/**
+ * C-14 (Langston, Step 4): the END of an interruption is witnessed by the DRAIN, not only by the next frame.
+ * The bound is memoryless, so once a flush has taken the buffer below it the next frame is accepted by
+ * construction. Stamping here means a recovery inside a quiet market (an xStock weekend) settles and resolves
+ * its page on time, instead of holding a critical row — whose body says the writer has not recovered — until
+ * the first frame of the next session. Both conditions are checked explicitly rather than inferred from the
+ * call site: intake must be accepting (not shut for shutdown) and the buffer must be under the bound.
+ */
+function noteXstockIntakeOpenAfterDrain(): void {
+  if (xstockIntakeAccepting && buffers.xstock_spot.length < RETRY_BUFFER_MAX) noteXstockIntakeReopened();
 }
 
 function xstockEpisodeEvidence(ep: XstockIntakeEpisode, endedAt: Date): string {
@@ -350,14 +362,15 @@ export async function settleXstockIntakeEpisode(now: number = Date.now()): Promi
     const resolved = await resolveAlertsByDedupeKey(
       XSTOCK_BUFFER_FAIL_STOP_DEDUPE_KEY, XSTOCK_INTAKE_ACTOR, evidence, 'engine',
     );
-    // A refusal that arrived while the resolve was in flight re-opened the same episode; keep it. The
-    // page it belongs to was just resolved, so raise it again — a continuing interruption must not run
-    // with no active page (the dedupe key admits a fresh row once the old one is resolved).
+    // A refusal that arrived while the resolve was in flight re-opened the same episode; keep it, and raise
+    // the page again UNCONDITIONALLY (C-13, Langston Step 4). `resolveAlertsByDedupeKey` resolves every
+    // non-resolved row on the key, so once it returns NO active page exists on it — whether it resolved one
+    // row or none (none = the page was hand-resolved during the interruption, or its raise failed). Gating
+    // the re-raise on `resolved.length > 0` would leave the latch armed in exactly the pageless case, and
+    // the rest of the interruption would run with no page. The dedupe key admits a fresh row.
     if (xstockIntakeEpisode !== ep || ep.reopenedAt === null) {
-      if (resolved.length > 0) {
-        _xstockBufferFailStopAlerted = false;
-        void alertXstockBufferFailStop();
-      }
+      _xstockBufferFailStopAlerted = false;
+      void alertXstockBufferFailStop();
       return false;
     }
     console.error(
@@ -487,7 +500,7 @@ async function alertXstockBufferFailStop(): Promise<void> {
       body: `The xStock OHLC buffer reached its ${RETRY_BUFFER_MAX}-frame hard bound while a flush was unresolved. `
         + `New OHLC frames are refused while the buffer is full; every previously accepted frame remains buffered, `
         + `and the xStock ticker lane stays live for active exits. No restart is needed: intake re-opens by itself `
-        + `on the first frame the writer accepts once the buffer drains, and this page resolves itself after intake `
+        + `as soon as a flush drains the buffer below its bound, and this page resolves itself after intake `
         + `has stayed open for ${XSTOCK_INTAKE_EPISODE_SETTLE_MS / 60_000} minutes, with the episode record (refused `
         + `count, first and last refused bar, start and end) as its evidence. The refused bars are a counted gap, not a `
         + `silent one. The Step 9 venue-session continuity check fails a session whose saved revisions stop for more `
@@ -796,7 +809,7 @@ export function bufferOhlcBar(assetClass: ArchiveAssetClass, row: InsertEquitySp
   buffers[assetClass].push({ ...row, arrivedAt: new Date() });
   if (assetClass === 'xstock_spot') {
     xstockAvailabilityTelemetry.acceptedInputFrames++;
-    noteXstockIntakeAccepted();
+    noteXstockIntakeReopened();
   }
   return 'accepted';
 }
@@ -1037,6 +1050,7 @@ async function doFlushAssetClass(assetClass: ArchiveAssetClass): Promise<void> {
     if (assetClass === 'xstock_spot') {
       pendingXstockFlush = null;
       clearXstockFlushFailures();
+      noteXstockIntakeOpenAfterDrain();
     }
     // BLOCKER-11: the fault is over, so the NEXT permanent failure is genuinely new and must
     // not be swallowed by a latch set hours ago.
@@ -1062,8 +1076,9 @@ async function doFlushAssetClass(assetClass: ArchiveAssetClass): Promise<void> {
         if (xstockIntakeEpisode) xstockIntakeEpisode.droppedPermanent += n;
         // The drop drains the buffer below the cap and intake reopens. The page latch is re-armed by
         // `clearXstockFlushFailures` only when no episode is open; an open episode owns the latch until
-        // it settles (C-5).
+        // it settles (C-5). The drain itself is the end of the refusal (C-14).
         clearXstockFlushFailures();
+        noteXstockIntakeOpenAfterDrain();
       }
       console.error(
         `[B74][batch-writer] ${assetClass} PERMANENT flush failure after ${elapsedMs} ms (`
