@@ -33,7 +33,36 @@ def sh(*a, env=None):
     return subprocess.run(list(a), check=True, capture_output=True, text=True, env=env).stdout.strip()
 
 
-T = tempfile.mkdtemp(prefix="drift-t-")
+# B-HELSINKI-DISK-RETENTION P3: every directory this run makes under /tmp is removed when the run ends, on a pass, a
+# failure, sys.exit or an uncaught exception (atexit). SIGKILL and SIGTERM skip atexit; the /tmp age pass (P2) covers
+# those. A removal that fails is reported on stderr, never swallowed.
+import atexit as _p3_atexit  # noqa: E402
+import shutil as _p3_shutil  # noqa: E402
+import sys as _p3_sys  # noqa: E402
+import tempfile as _p3_tempfile  # noqa: E402
+_TMP_DIRS = []
+
+
+def _tmpdir(prefix=None):
+    d = _p3_tempfile.mkdtemp(prefix=prefix)
+    _TMP_DIRS.append(d)
+    return d
+
+
+def _tmp_cleanup():
+    for d in _TMP_DIRS:
+        try:
+            _p3_shutil.rmtree(d)
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            _p3_sys.stderr.write("TMP CLEANUP FAILED %s: %s\n" % (d, e))
+
+
+_p3_atexit.register(_tmp_cleanup)
+
+
+T = _tmpdir(prefix="drift-t-")
 fr = os.path.join(T, "fake-runuser")
 open(fr, "w").write("#!/bin/sh" + NL + "shift 2" + NL + 'exec "$@"' + NL)
 os.chmod(fr, 0o755)
@@ -415,7 +444,7 @@ from importlib.machinery import SourceFileLoader  # noqa: E402
 _spec = importlib.util.spec_from_loader("drift_g12", SourceFileLoader("drift_g12", SRC))
 DM = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(DM)
-_root = tempfile.mkdtemp(prefix="drift-g12-")
+_root = _tmpdir(prefix="drift-g12-")
 os.makedirs(_root + "/etc")
 open(_root + "/etc/shadow", "w").write("dtapi:*:1:0:99999:7:::" + NL + "dtmint:*:1:0:99999:7:::" + NL)
 DM.ROOT = _root
@@ -553,7 +582,7 @@ shutil.rmtree(_root)
 #    window and a notice-only deploy are raised to THEIR OWNER and stay OFF the verdict; an unusable register, or a
 #    check that cannot raise, is ON the verdict under its own subject - never check_extra's generic CHECK page. ──
 OBS_SRC = os.environ.get("OBS_SRC") or os.path.join(REPO_SRC, "..", "scripts", "obs-windows.py")
-_wr = tempfile.mkdtemp(prefix="drift-win-")
+_wr = _tmpdir(prefix="drift-win-")
 DM.ROOT = _wr
 for d in ("/usr/local/bin", "/home/deploy/dawntrader", "/var/lib/dt-install-drift"):
     os.makedirs(_wr + d, exist_ok=True)
@@ -908,7 +937,7 @@ _l = [x for x in _BASE if not x.startswith("trustedusercakeys")]
 check("sshd -T: trustedusercakeys NOT PRINTED -> refused, never read as none", _sshd(_l)[0] is None, _sshd(_l))
 DM.SSHD = _real_sshd
 # open_alert_keys reads the store by id, latest row wins - against a real file
-_af = tempfile.mkdtemp(prefix="drift-af-")
+_af = _tmpdir(prefix="drift-af-")
 DM.ROOT = _af
 os.makedirs(_af + "/var/log/dawntrader")
 open(_af + "/var/log/dawntrader/system-alerts.jsonl", "w").write(NL.join(json.dumps(r) for r in [

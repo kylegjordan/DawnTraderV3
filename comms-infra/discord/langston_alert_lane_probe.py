@@ -26,8 +26,37 @@ APPEND = {"fail": False}
 b.dc.rest_send = lambda tok, ch, text, logf, mention_user_id=None: (
     None if SEND["fail"] else (posts.append((text, mention_user_id)), 777)[1])
 b.mirror_event = lambda kind, **f: mirrors.append((kind, f))
+# B-HELSINKI-DISK-RETENTION P3: every directory this run makes under /tmp is removed when the run ends, on a pass, a
+# failure, sys.exit or an uncaught exception (atexit). SIGKILL and SIGTERM skip atexit; the /tmp age pass (P2) covers
+# those. A removal that fails is reported on stderr, never swallowed.
+import atexit as _p3_atexit  # noqa: E402
+import shutil as _p3_shutil  # noqa: E402
+import sys as _p3_sys  # noqa: E402
+import tempfile as _p3_tempfile  # noqa: E402
+_TMP_DIRS = []
+
+
+def _tmpdir(prefix=None):
+    d = _p3_tempfile.mkdtemp(prefix=prefix)
+    _TMP_DIRS.append(d)
+    return d
+
+
+def _tmp_cleanup():
+    for d in _TMP_DIRS:
+        try:
+            _p3_shutil.rmtree(d)
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            _p3_sys.stderr.write("TMP CLEANUP FAILED %s: %s\n" % (d, e))
+
+
+_p3_atexit.register(_tmp_cleanup)
+
+
 import json as _json, tempfile as _tempfile
-_TMP = _tempfile.mkdtemp(prefix="lane-probe-")
+_TMP = _tmpdir(prefix="lane-probe-")
 al.SPOOL_DIR = os.path.join(_TMP, "spool")              # never the live spool
 b.dc.INBOX_LOG = os.path.join(_TMP, "inbox.jsonl")      # never the live inbox
 # ⛔ #1248: never the live bridge log, flags, scratch root or task log (2026-11-06: a run without these wrote 624

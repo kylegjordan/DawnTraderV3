@@ -63,10 +63,39 @@ def substitute(src_path, consts, out_path):
     return out_path
 
 
+# B-HELSINKI-DISK-RETENTION P3: every directory this run makes under /tmp is removed when the run ends, on a pass, a
+# failure, sys.exit or an uncaught exception (atexit). SIGKILL and SIGTERM skip atexit; the /tmp age pass (P2) covers
+# those. A removal that fails is reported on stderr, never swallowed.
+import atexit as _p3_atexit  # noqa: E402
+import shutil as _p3_shutil  # noqa: E402
+import sys as _p3_sys  # noqa: E402
+import tempfile as _p3_tempfile  # noqa: E402
+_TMP_DIRS = []
+
+
+def _tmpdir(prefix=None):
+    d = _p3_tempfile.mkdtemp(prefix=prefix)
+    _TMP_DIRS.append(d)
+    return d
+
+
+def _tmp_cleanup():
+    for d in _TMP_DIRS:
+        try:
+            _p3_shutil.rmtree(d)
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            _p3_sys.stderr.write("TMP CLEANUP FAILED %s: %s\n" % (d, e))
+
+
+_p3_atexit.register(_tmp_cleanup)
+
+
 class Rig:
     def __init__(self, live_env=None, kill=None, verify=None, db_extra=None, account="root"):
         self.account = account
-        self.tmp = tempfile.mkdtemp(prefix="setter-t-")
+        self.tmp = _tmpdir(prefix="setter-t-")
         os.makedirs(self.p("state"), mode=0o700)
         os.makedirs(self.p("etc"), mode=0o750)
         self.db = self.p("db.json")
@@ -221,7 +250,7 @@ r.close()
 src = open(SET_SRC, encoding="utf-8").read()
 old = "SET password = '%(h)s', role = '%(r)s', updated_at"
 check("mutation text found exactly once", src.count(old) == 1)
-mut = os.path.join(tempfile.mkdtemp(), "mutant")
+mut = os.path.join(_tmpdir(prefix="setter-mutant-"), "mutant")
 open(mut, "w", encoding="utf-8").write(src.replace(old, "SET password = '%(h)s', updated_at"))
 r = Rig()
 r.write_setter(mut)

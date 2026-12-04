@@ -20,7 +20,36 @@ REAL_INBOX_IDS, REAL_INBOX_EVIDENCE = gw.inbox_message_ids, b.al.inbox_evidence 
 # with fake ids 1000-1999 into /var/log/discord-langston-bridge.log, a population trap for anyone grepping it).
 # Every path the bridge writes is pointed into a scratch dir BEFORE any scenario, and the end of the run checks the
 # live log and inbox did not grow.
-_SCRATCH = tempfile.mkdtemp(prefix="probe-bridge-")
+# B-HELSINKI-DISK-RETENTION P3: every directory this run makes under /tmp is removed when the run ends, on a pass, a
+# failure, sys.exit or an uncaught exception (atexit). SIGKILL and SIGTERM skip atexit; the /tmp age pass (P2) covers
+# those. A removal that fails is reported on stderr, never swallowed.
+import atexit as _p3_atexit  # noqa: E402
+import shutil as _p3_shutil  # noqa: E402
+import sys as _p3_sys  # noqa: E402
+import tempfile as _p3_tempfile  # noqa: E402
+_TMP_DIRS = []
+
+
+def _tmpdir(prefix=None):
+    d = _p3_tempfile.mkdtemp(prefix=prefix)
+    _TMP_DIRS.append(d)
+    return d
+
+
+def _tmp_cleanup():
+    for d in _TMP_DIRS:
+        try:
+            _p3_shutil.rmtree(d)
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            _p3_sys.stderr.write("TMP CLEANUP FAILED %s: %s\n" % (d, e))
+
+
+_p3_atexit.register(_tmp_cleanup)
+
+
+_SCRATCH = _tmpdir(prefix="probe-bridge-")
 LIVE = [b.LOG_FILE, b.dc.INBOX_LOG, b.TASK_LOG]
 _live_size = {p: (os.path.getsize(p) if os.path.exists(p) else None) for p in LIVE}
 b.LOG_FILE = os.path.join(_SCRATCH, "bridge.log")
