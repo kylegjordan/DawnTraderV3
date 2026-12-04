@@ -79,7 +79,8 @@ export const STAGE_VERDICT = {
   ENGINE_STOPPING: 'RESTORE_GLOBAL',
   FEE_UNPRICED: 'RESTORE_GLOBAL',
   GUARDRAIL_BLOCK: (o: FailOutcome): PromotionVerdict =>
-    // A GUARDRAIL_BLOCK always carries its code (engine :6400). A missing code is treated as a read failure — not charged.
+    // The one GUARDRAIL_BLOCK return (active-execution-engine.ts, executeSimulatedTrade) passes `code: riskCheck.code`,
+    // which can be undefined. A missing code is treated as a read failure — not charged.
     o.code ? GUARDRAIL_CODE_VERDICT[o.code] : 'RESTORE_GLOBAL',
   EV_REJECT: 'RESTORE_CHEAP',
   SIZING_INVALID: 'DISCARD',
