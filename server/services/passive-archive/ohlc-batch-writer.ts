@@ -196,6 +196,202 @@ export const ALERT_RE_ARM_MS = 6 * 60 * 60 * 1000;
 const _permanentAlerted: Record<string, number> = {};
 let _xstockBufferFailStopAlerted = false;
 
+// ══ B-XSTOCK-INTAKE-SELF-RECOVERY (KD-183; Langston Step-2 PROCEED, pre-audit §10 C-5..C-12) ══════
+// Before this batch a bound refusal set an archiver-side latch that skipped EVERY later OHLC frame
+// until a process restart. The bound itself is checked per frame and is memoryless, so the latch was
+// the only thing keeping intake shut after the writer recovered. Intake now re-opens on the first frame
+// the writer accepts again; what the latch used to make durable — "this interruption happened" — moves
+// into an EPISODE RECORD and a page that resolves itself with that record as evidence.
+
+/** The machine actor that resolves the fail-stop page (`ALERT_ACTORS`, C-7). */
+export const XSTOCK_INTAKE_ACTOR = 'xstock-intake-writer';
+/** The fail-stop page's dedupe key — the same key the page has always used. */
+export const XSTOCK_BUFFER_FAIL_STOP_DEDUPE_KEY = 'xstock-bar-availability-buffer-fail-stop';
+/** How long intake must stay open, with no further refusal, before the episode is closed and its page
+ *  resolved. A refusal inside this window continues the SAME episode — no fresh page (C-5: no hysteresis
+ *  on the bound itself; this window only decides when one interruption has ended). */
+export const XSTOCK_INTAKE_EPISODE_SETTLE_MS = 5 * 60_000;
+/** The per-frame refusal log is throttled to the first refusal plus one line per this interval (C-8). */
+export const XSTOCK_INTAKE_REFUSAL_LOG_EVERY_MS = 60_000;
+
+/** What `bufferOhlcBar` did with a frame. Only `accepted` means the frame is held for the writer. */
+export type OhlcIntakeOutcome = 'accepted' | 'bound' | 'shutdown';
+
+/**
+ * xStock intake outcome counters (C-9: every term kept writer-side; the archiver reports through the two
+ * note functions below, because the writer cannot import archiver state without a cycle).
+ * Identity, checked and LOGGED at handoff — never thrown (the existing handoff identity throws, and a new
+ * throw arm here would turn a counting slip into a refused shutdown):
+ *   delivered = acceptedInputFrames + guardRejected + refusedAtBound + refusedShutdown
+ * `droppedPermanent` counts accepted frames later dropped by a PERMANENT flush error; it is a disposal
+ * of already-accepted frames, so it sits outside the intake identity.
+ */
+const xstockIntakeOutcomes = {
+  delivered: 0,
+  guardRejected: 0,
+  refusedAtBound: 0,
+  refusedShutdown: 0,
+  droppedPermanent: 0,
+};
+
+export function getXstockIntakeOutcomes(): Readonly<typeof xstockIntakeOutcomes> {
+  return { ...xstockIntakeOutcomes };
+}
+
+/** The archiver parsed an xStock OHLC frame and is about to judge it. */
+export function noteXstockFrameDelivered(): void {
+  xstockIntakeOutcomes.delivered++;
+}
+
+/** The archiver's frame guard rejected an xStock OHLC frame before it reached the writer. */
+export function noteXstockGuardReject(): void {
+  xstockIntakeOutcomes.guardRejected++;
+}
+
+type XstockFrameRef = { symbol: string; intervalBegin: string };
+
+interface XstockIntakeEpisode {
+  startedAt: Date;
+  refused: number;
+  droppedPermanent: number;
+  first: XstockFrameRef | null;
+  last: XstockFrameRef | null;
+  /** When intake accepted a frame again after the last refusal; null while still refusing. */
+  reopenedAt: number | null;
+  lastLogAt: number;
+  loggedRefused: number;
+}
+
+let xstockIntakeEpisode: XstockIntakeEpisode | null = null;
+let xstockEpisodeSettling = false;
+
+function frameRefOf(row: InsertEquitySpotOhlc1m): XstockFrameRef {
+  const ib = (row as { intervalBegin?: unknown }).intervalBegin;
+  return {
+    symbol: String((row as { symbol?: unknown }).symbol ?? ''),
+    intervalBegin: ib instanceof Date ? ib.toISOString() : String(ib ?? ''),
+  };
+}
+
+function openOrContinueXstockEpisode(now: number): XstockIntakeEpisode {
+  if (!xstockIntakeEpisode) {
+    xstockIntakeEpisode = {
+      startedAt: new Date(now),
+      refused: 0,
+      droppedPermanent: 0,
+      first: null,
+      last: null,
+      reopenedAt: null,
+      lastLogAt: 0,
+      loggedRefused: 0,
+    };
+  } else {
+    // A refusal inside the settle window is the SAME interruption (C-5): no new episode, no new page.
+    xstockIntakeEpisode.reopenedAt = null;
+  }
+  return xstockIntakeEpisode;
+}
+
+/** Record one frame refused at the bound, and log it under the C-8 throttle. */
+function recordXstockBoundRefusal(row: InsertEquitySpotOhlc1m): void {
+  const now = Date.now();
+  const ep = openOrContinueXstockEpisode(now);
+  const ref = frameRefOf(row);
+  ep.refused++;
+  if (!ep.first) ep.first = ref;
+  ep.last = ref;
+  if (ep.lastLogAt === 0 || now - ep.lastLogAt >= XSTOCK_INTAKE_REFUSAL_LOG_EVERY_MS) {
+    const since = ep.refused - ep.loggedRefused;
+    console.error(
+      `[B-XSTOCK-INTAKE-SELF-RECOVERY][REFUSING] xStock buffer at its ${RETRY_BUFFER_MAX}-frame bound; `
+      + `${ep.refused} frame(s) refused this episode (${since} since the last line), last ${ref.symbol} `
+      + `${ref.intervalBegin}. Previously accepted frames are kept; intake re-opens by itself when the writer drains.`,
+    );
+    ep.lastLogAt = now;
+    ep.loggedRefused = ep.refused;
+  }
+}
+
+/** The bound page was raised from the flush path (over-bound branch) rather than at intake. */
+function noteXstockEpisodeFromFlush(): void {
+  openOrContinueXstockEpisode(Date.now());
+}
+
+/** Intake accepted a frame. If an episode is open and still refusing, it has now re-opened. */
+function noteXstockIntakeAccepted(): void {
+  if (xstockIntakeEpisode && xstockIntakeEpisode.reopenedAt === null) {
+    xstockIntakeEpisode.reopenedAt = Date.now();
+  }
+}
+
+function xstockEpisodeEvidence(ep: XstockIntakeEpisode, endedAt: Date): string {
+  const f = ep.first ? `${ep.first.symbol}@${ep.first.intervalBegin}` : 'none';
+  const l = ep.last ? `${ep.last.symbol}@${ep.last.intervalBegin}` : 'none';
+  return `B-XSTOCK-INTAKE-SELF-RECOVERY §10 C-7 server/services/passive-archive/ohlc-batch-writer.ts settleXstockIntakeEpisode `
+    + `episode ${ep.startedAt.toISOString()}..${endedAt.toISOString()} refused=${ep.refused} `
+    + `droppedPermanent=${ep.droppedPermanent} first=${f} last=${l}`;
+}
+
+/**
+ * Close the episode once intake has stayed open for the settle window: resolve the fail-stop page with the
+ * episode record as evidence (machine actor, transport `engine`, C-7), log the summary (C-8), and re-arm
+ * the page latch. Single-flight. If the resolve throws, the episode is kept and the next tick retries —
+ * the page is never silently left behind. Runs from the writer's flush timer.
+ */
+export async function settleXstockIntakeEpisode(now: number = Date.now()): Promise<boolean> {
+  const ep = xstockIntakeEpisode;
+  if (!ep || ep.reopenedAt === null || now - ep.reopenedAt < XSTOCK_INTAKE_EPISODE_SETTLE_MS) return false;
+  if (xstockEpisodeSettling) return false;
+  xstockEpisodeSettling = true;
+  try {
+    const endedAt = new Date(ep.reopenedAt);
+    const evidence = xstockEpisodeEvidence(ep, endedAt);
+    const { resolveAlertsByDedupeKey } = await import('../system-alerts.js');
+    const resolved = await resolveAlertsByDedupeKey(
+      XSTOCK_BUFFER_FAIL_STOP_DEDUPE_KEY, XSTOCK_INTAKE_ACTOR, evidence, 'engine',
+    );
+    // A refusal that arrived while the resolve was in flight re-opened the same episode; keep it. The
+    // page it belongs to was just resolved, so raise it again — a continuing interruption must not run
+    // with no active page (the dedupe key admits a fresh row once the old one is resolved).
+    if (xstockIntakeEpisode !== ep || ep.reopenedAt === null) {
+      if (resolved.length > 0) {
+        _xstockBufferFailStopAlerted = false;
+        void alertXstockBufferFailStop();
+      }
+      return false;
+    }
+    console.error(
+      `[B-XSTOCK-INTAKE-SELF-RECOVERY][EPISODE-CLOSED] ${evidence}; resolved ${resolved.length} page row(s)`,
+    );
+    xstockIntakeEpisode = null;
+    _xstockBufferFailStopAlerted = false;
+    return true;
+  } catch (error) {
+    console.error(
+      '[B-XSTOCK-INTAKE-SELF-RECOVERY] FAILED TO CLOSE intake episode; will retry next tick:',
+      error instanceof Error ? error.message : error,
+    );
+    return false;
+  } finally {
+    xstockEpisodeSettling = false;
+  }
+}
+
+/** TEST SEAM — the current episode, read-only. */
+export function _getXstockIntakeEpisodeForTest(): Readonly<XstockIntakeEpisode> | null {
+  return xstockIntakeEpisode ? { ...xstockIntakeEpisode } : null;
+}
+
+/** TEST SEAM — reset the intake counters and the episode. */
+export function _resetXstockIntakeStateForTest(): void {
+  for (const k of Object.keys(xstockIntakeOutcomes) as (keyof typeof xstockIntakeOutcomes)[]) {
+    xstockIntakeOutcomes[k] = 0;
+  }
+  xstockIntakeEpisode = null;
+  xstockEpisodeSettling = false;
+  _xstockBufferFailStopAlerted = false;
+}
+
 /**
  * R5d (B-XSTOCK-BAR-AVAILABILITY, Langston-approved 2026-11-04): on the xStock lane a server
  * statement timeout in the PROJECTION phase is retained and retried under the SAME flush ID.
@@ -240,8 +436,11 @@ function recordXstockFlushFailure(flushId: string | undefined, detail: string): 
 function clearXstockFlushFailures(): void {
   xstockFlushFailures = null;
   // The fail-stop latch had no clear-on-success (Langston R5d condition 1): a later fail-stop in
-  // the same process would have been silent.
-  _xstockBufferFailStopAlerted = false;
+  // the same process would have been silent. B-XSTOCK-INTAKE-SELF-RECOVERY: while an intake episode
+  // is open the latch belongs to it — a flush success mid-episode is not the end of the interruption,
+  // and clearing here would page a second time for the same one (C-5). The episode's close
+  // (`settleXstockIntakeEpisode`) clears it instead; with no episode open the old rule stands.
+  if (!xstockIntakeEpisode) _xstockBufferFailStopAlerted = false;
 }
 
 async function alertXstockStuckFlush(flushId: string, count: number, detail: string): Promise<void> {
@@ -286,17 +485,25 @@ async function alertXstockBufferFailStop(): Promise<void> {
       severity: 'critical',
       title: 'xStock archive intake fail-stopped at retry-buffer bound',
       body: `The xStock OHLC buffer reached its ${RETRY_BUFFER_MAX}-frame hard bound while a flush was unresolved. `
-        + `The OHLC intake lane was stopped before accepting another frame; every previously accepted frame `
-        + `remains buffered and the xStock ticker lane must remain live for active exits. Repair the writer, drain `
-        + `the preserved buffer, then restart the archive intake. The Step 9 venue-session continuity gate must `
-        + `fail for this interruption.`,
+        + `New OHLC frames are refused while the buffer is full; every previously accepted frame remains buffered, `
+        + `and the xStock ticker lane stays live for active exits. No restart is needed: intake re-opens by itself `
+        + `on the first frame the writer accepts once the buffer drains, and this page resolves itself after intake `
+        + `has stayed open for ${XSTOCK_INTAKE_EPISODE_SETTLE_MS / 60_000} minutes, with the episode record (refused `
+        + `count, first and last refused bar, start and end) as its evidence. The refused bars are a counted gap, not a `
+        + `silent one. The Step 9 venue-session continuity check fails a session whose saved revisions stop for more `
+        + `than 60 seconds, and an unresolved flush long enough to fill this buffer has already stopped them for far `
+        + `longer, so that session fails the check; the refused bars themselves are counted only in the episode record. `
+        + `If this page stays active, `
+        + `the writer has not recovered — read the error log for the flush failure.`,
       metadata: {
         assetClass: 'xstock_spot',
         bufferRows: RETRY_BUFFER_MAX,
         source: 'ohlc-batch-writer',
-        batch: 'B-XSTOCK-BAR-AVAILABILITY',
+        batch: 'B-XSTOCK-INTAKE-SELF-RECOVERY',
+        selfResolves: true,
+        settleMs: XSTOCK_INTAKE_EPISODE_SETTLE_MS,
       },
-      dedupe_key: 'xstock-bar-availability-buffer-fail-stop',
+      dedupe_key: XSTOCK_BUFFER_FAIL_STOP_DEDUPE_KEY,
     });
   } catch (error) {
     _xstockBufferFailStopAlerted = false;
@@ -572,19 +779,26 @@ function releaseSlot(): void {
  * protecting nothing. A producer cannot omit what it does not supply. (Langston, Step 2.)
  * The spread puts the stamp LAST, so a stray `arrivedAt` on a producer row cannot override it.
  */
-export function bufferOhlcBar(assetClass: ArchiveAssetClass, row: InsertEquitySpotOhlc1m): boolean {
-  if (assetClass === 'xstock_spot' && !xstockIntakeAccepting) return false;
+export function bufferOhlcBar(assetClass: ArchiveAssetClass, row: InsertEquitySpotOhlc1m): OhlcIntakeOutcome {
+  if (assetClass === 'xstock_spot' && !xstockIntakeAccepting) {
+    xstockIntakeOutcomes.refusedShutdown++;
+    return 'shutdown';
+  }
   if (assetClass === 'xstock_spot' && buffers[assetClass].length >= RETRY_BUFFER_MAX) {
-    console.error(
-      `[B-XSTOCK-BAR-AVAILABILITY][FAIL-STOP] xStock retry buffer reached ${RETRY_BUFFER_MAX}; `
-      + `refusing new intake without discarding any previously accepted frame`,
-    );
+    // B-XSTOCK-INTAKE-SELF-RECOVERY: the bound is checked per frame and is memoryless. The refusal is
+    // counted into the open episode and logged under the C-8 throttle; no previously accepted frame is
+    // discarded, and the next frame is judged afresh — nothing latches intake shut.
+    xstockIntakeOutcomes.refusedAtBound++;
+    recordXstockBoundRefusal(row);
     void alertXstockBufferFailStop();
-    return false;
+    return 'bound';
   }
   buffers[assetClass].push({ ...row, arrivedAt: new Date() });
-  if (assetClass === 'xstock_spot') xstockAvailabilityTelemetry.acceptedInputFrames++;
-  return true;
+  if (assetClass === 'xstock_spot') {
+    xstockAvailabilityTelemetry.acceptedInputFrames++;
+    noteXstockIntakeAccepted();
+  }
+  return 'accepted';
 }
 
 /** ms since epoch of a row's arrival stamp; `-Infinity` when absent, so an unstamped row never beats a stamped one. */
@@ -841,8 +1055,14 @@ async function doFlushAssetClass(assetClass: ArchiveAssetClass): Promise<void> {
       buf.splice(0, n);
       if (assetClass === 'xstock_spot') {
         pendingXstockFlush = null;
-        // The drop drains the buffer below the cap and intake reopens, so a later fail-stop is a
-        // new episode: reset its latch here too (Langston R5d r2 record item).
+        // B-XSTOCK-INTAKE-SELF-RECOVERY C-6: a PERMANENT error DROPS AND COUNTS — the rows are not
+        // retained. The count lands in the intake outcomes and, when an episode is open, in its record,
+        // so the page's evidence states how many accepted frames this interruption disposed of.
+        xstockIntakeOutcomes.droppedPermanent += n;
+        if (xstockIntakeEpisode) xstockIntakeEpisode.droppedPermanent += n;
+        // The drop drains the buffer below the cap and intake reopens. The page latch is re-armed by
+        // `clearXstockFlushFailures` only when no episode is open; an open episode owns the latch until
+        // it settles (C-5).
         clearXstockFlushFailures();
       }
       console.error(
@@ -873,6 +1093,7 @@ async function doFlushAssetClass(assetClass: ArchiveAssetClass): Promise<void> {
         `[B-XSTOCK-BAR-AVAILABILITY][FAIL-STOP] accepted xStock buffer exceeds `
         + `${RETRY_BUFFER_MAX}; preserved all ${buf.length} rows`,
       );
+      noteXstockEpisodeFromFlush();
       void alertXstockBufferFailStop();
     } else if (buf.length > RETRY_BUFFER_MAX) {
       const excess = buf.length - RETRY_BUFFER_MAX;
@@ -911,6 +1132,9 @@ export function startBatchWriter(): void {
     // post-commit certificate never replays its arrival; this bounded pass certifies the exact
     // committed IDs later and leaves them ineligible if repair still fails.
     await repairPendingXstockCertificates();
+    // B-XSTOCK-INTAKE-SELF-RECOVERY: close a settled intake episode and resolve its page, on the
+    // same cadence (no second scheduler). It never throws; a failed resolve keeps the episode.
+    await settleXstockIntakeEpisode();
   }, BATCH_FLUSH_INTERVAL_MS);
   console.log(`[B74][batch-writer] started (flush every ${BATCH_FLUSH_INTERVAL_MS / 1000}s, max ${MAX_CONCURRENT_INSERTS} concurrent inserts)`);
 }
@@ -994,6 +1218,17 @@ export async function drainArchiveBuffersForShutdown(): Promise<void> {
     pendingFlush: pendingXstockFlush !== null,
     inFlight: inFlight.xstock_spot !== undefined,
   };
+  // B-XSTOCK-INTAKE-SELF-RECOVERY C-9: reconcile the intake outcomes and LOG the result — never throw.
+  // It runs before the handoff proof, which can throw, so the tally is always on record.
+  const outcomes = getXstockIntakeOutcomes();
+  const intakeSum = handoffState.acceptedInputFrames + outcomes.guardRejected
+    + outcomes.refusedAtBound + outcomes.refusedShutdown;
+  console.log(
+    `[B-XSTOCK-INTAKE-SELF-RECOVERY][INTAKE-TALLY] `
+    + (intakeSum === outcomes.delivered ? 'reconciled ' : `MISMATCH (accounted=${intakeSum}) `)
+    + JSON.stringify({ ...outcomes, acceptedInputFrames: handoffState.acceptedInputFrames,
+      openEpisode: xstockIntakeEpisode !== null }),
+  );
   await recordXstockWriterHandoff(handoffState);
   console.log(
     `[B-XSTOCK-BAR-AVAILABILITY][HANDOFF] clean writer handoff `

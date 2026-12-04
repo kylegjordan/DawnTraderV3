@@ -59,7 +59,7 @@ beforeEach(() => {
   _resetOhlcFrameSkipTrackerForTests();
   clearModuleConstantsCache();
   h.addAlert.mockReset().mockResolvedValue({});
-  h.bufferOhlcBar.mockReset();
+  h.bufferOhlcBar.mockReset().mockReturnValue('accepted');
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -262,12 +262,11 @@ describe('producers — the counters (#1029)', () => {
     expect(h.bufferOhlcBar).toHaveBeenCalledTimes(1);
     expect(h.bufferOhlcBar.mock.calls[0][1]).toMatchObject({ symbol: 'AAPL/USD', exchange: 'kraken-equities', close: '2', volume: '0' });
   });
-  it('xStock spot: a bounded-writer refusal stops OHLC intake but keeps ticker marks live', () => {
+  it('xStock spot: a bounded-writer refusal skips only that frame — the next frame is offered again, ticker marks stay live (B-XSTOCK-INTAKE-SELF-RECOVERY)', () => {
     const close = vi.fn();
-    h.bufferOhlcBar.mockReturnValue(false);
+    h.bufferOhlcBar.mockReturnValueOnce('bound');
     _setArchiverStateForTest({
       enabled: true,
-      ohlcIntakeFailStopped: false,
       ws: { close } as any,
       cumulativeOhlcRows: 0,
       ohlcFramesSkipped: 0,
@@ -282,13 +281,14 @@ describe('producers — the counters (#1029)', () => {
       data: [{ symbol: 'AAPL/USD', bid: 1, ask: 2 }],
     }));
 
+    // No latch: the refused frame is not persisted, the second frame reaches the writer and is accepted.
     expect(_getArchiverCountersForTest()).toMatchObject({
-      scanned: 1,
+      scanned: 2,
       skipped: 0,
-      persisted: 0,
+      persisted: 1,
       tickerScanned: 1,
     });
-    expect(h.bufferOhlcBar).toHaveBeenCalledTimes(1);
+    expect(h.bufferOhlcBar).toHaveBeenCalledTimes(2);
     expect(close).not.toHaveBeenCalled();
   });
   it('xStock spot: a symbol-less ticker snap is still scanned', () => {

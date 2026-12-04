@@ -15,7 +15,7 @@ vi.mock('../../db.js', () => ({ db: { execute: vi.fn(), select: vi.fn(), insert:
 vi.mock('../../services/system-alerts.js', () => ({ addAlert: (...a: unknown[]) => { alertSpy(...a); return Promise.resolve({}); } }));
 vi.mock('../../services/passive-archive/ohlc-batch-writer.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../services/passive-archive/ohlc-batch-writer.js')>();
-  return { ...actual, bufferOhlcBar: () => true };
+  return { ...actual, bufferOhlcBar: () => 'accepted' as const };
 });
 vi.mock('../../services/passive-archive/ticker-batch-writer.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../services/passive-archive/ticker-batch-writer.js')>();
