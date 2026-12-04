@@ -62,6 +62,13 @@ MUTANTS = [
     m("the stale-temp sweep removes any .tmp", "if name.endswith(\".tmp\") and TRIM_TMP_MARK in name:",
       "if name.endswith(\".tmp\"):"),
     m("temps are left behind on an abandon", "for p in [tmp] + [pl[1] for pl in plans]:", "for p in []:"),
+    # the counts (Langston Step-4 clear `1578260354109145152`: the pre-fix shape, counted at the read)
+    ("the by-kind counts are taken at the read, not the rename", T,
+     [(FU, "\"lines_removed_not_yet_due\": nyd}" + NL,
+       "\"lines_removed_not_yet_due\": nyd}" + NL + "            _add_counts(out, kinds)" + NL),
+      (FU, "                out[\"buckets_untouched\"] += 1" + NL + "                _add_counts(out, kinds)" + NL,
+       "                out[\"buckets_untouched\"] += 1" + NL),
+      (FU, "            _add_counts(out, kinds)" + NL + "    except _TrimAbort", "    except _TrimAbort")]),
 ]
 files = sorted({f for _n, _t, edits in MUTANTS for f, _a, _b in edits})
 orig = {f: open(f, encoding="utf-8").read() for f in files}
