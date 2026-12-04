@@ -8358,6 +8358,7 @@ MISTAKE: wrong-object [B-LANGSTON-CONTEXT] — quoted the 24,576 B cap at Langst
 
 ⇒ **DISPOSITION — §9.4 (3), its own batch, and DELIBERATELY NOT FOLDED INTO `8a`: folding it would contaminate `8a`'s pre-registered observation window** (Langston's reason, and it is the right one — the window measures boundary-minute exit behaviour and this would add restart-time noise to the same sink).
 `HOME: B-TEC-PRIME-BOOT-RACE, owner CC-B, PHASE_19_PLAN row 2.4h, after 2.4g, beside the engine-resume work (`#520`/`#585`).`
+- ➕ **2026-12-04 (CC-B, Step 1 of `B-TEC-PRIME-BOOT-RACE`):** the row named in the HOME line above is **2.4j**, not 2.4h (`PHASE_19_PLAN.md:574`; 2.4h is `B-EXIT-POLICY-EVALUATOR`). The live placement is sprint row 172 / CC-B list item 2b (KD-82). Re-measured today: 48 lines (24 pairs) across 5 boots, all `crypto_spot` (ALGO/USD, ALGO/USDT, TREAD/USD); at the 06:25 boot the exit loop ran about 2-3 s (two passes at 1500 ms) before the prime completed. Mechanism, provenance and objectives: `Scope Files/B_TEC_PRIME_BOOT_RACE_SCOPE.md`.
 ✅ **Placement accepted rather than pushed back on: the fault is in engine RESUME/PRIME ordering, not in price-side semantics, so it sits with the engine-resume family and not with `3n`.**
 
 ### ⭐ #1052 OPEN 2026-09-12 (CC-C, surfaced by Langston BLOCKER-2 at `3n` OBJ-8 Step 4; re-derived by me at the ref) — `addFamilyPoolSurvivors` HAS ZERO CALLERS, AND `getFamilyPool` IS READ LIVE BY THE ORCHESTRATOR. A DEAD WRITER BESIDE A LIVE READER.
