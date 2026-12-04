@@ -1,0 +1,464 @@
+#!/usr/bin/env python3
+"""helsinki-disk-gauge - B-HELSINKI-DISK-RETENTION (KD-191) OBJ-1, plan item P1.
+
+Hourly, as root, on Helsinki (systemd: helsinki-disk-gauge.timer):
+  1. statvfs("/") -> bavail, bfree, total. bavail is the quantity (pre-audit A-1): Langston and Coltrane cannot use
+     the root reserve, so a gauge on bfree would report ~3 GiB of room their reviews do not have.
+  2. Per-class allocated sizes by an lstat-only walk: directory fds opened O_NOATIME (root holds CAP_FOWNER), no file
+     is ever opened, the walk never leaves the starting st_dev. O_NOATIME matters: getdents through an ordinary fd
+     refreshes directory atime under relatime, and P2's Coltrane rule (Langston C1) reads atime as "last read" once
+     the privacy check stops falsifying it. An hourly walk that refreshed every checkout's atime would undo that.
+     The walk has a time budget; a class it could not finish is marked partial, never reported as complete.
+  3. Appends one "sample" line to LOG (JSON), fsync'd, BEFORE any alert work, so every resolve below can cite the
+     measurement that justifies it as path:line.
+  4. Level rows, level-triggered with hysteresis (pre-audit P1.2-P1.3):
+       warn      bavail < 12,046,114,406 B (15% of total)   -> key helsinki-disk-warn,     severity warning
+       critical  bavail <  4,294,967,296 B (4 GiB)           -> key helsinki-disk-critical, severity critical
+     A row resolves only when bavail is above its level + 1 GiB; in between the row is left as it is.
+  5. A dead-man heartbeat row (C-4), key helsinki-disk-gauge-heartbeat, triggers 6 h out and is re-armed only when
+     less than 3 h remain. If this sampler or its transport dies - or the disk is too full to write the sample - the
+     row comes due off-box and surfaces in every crew session's due-alerts read.
+  6. Appends one "alerts" line recording what the alert calls did.
+
+Exit codes (the unit sets SuccessExitStatus=0 1):
+  0  the run completed; no level row is active.
+  1  the run completed; a level condition (warn or critical) is active. Not a failure of the gauge.
+  3  the run did not complete its job: the sample could not be written, or an alert call failed. The unit shows
+     failed, and the heartbeat is not re-armed past a failure, so the failure also surfaces off-box.
+  4  another run holds the lock.
+"""
+import datetime
+import fcntl
+import json
+import os
+import pwd
+import shlex
+import stat
+import subprocess
+import sys
+import time
+
+LOG = "/var/log/helsinki-disk-gauge.jsonl"
+STATE_DIR = "/opt/helsinki-disk-gauge"
+STATE = os.path.join(STATE_DIR, "state.json")
+LOCK = os.path.join(STATE_DIR, "run.lock")
+ROOT = "/"
+
+WARN_B = 12046114406          # 15% of the 80,307,429,376 B filesystem (A-1)
+CRIT_B = 4294967296           # 4 GiB, about 3x the largest measured single working set (A-2)
+HYST_B = 1073741824           # a level row resolves only above level + 1 GiB
+assert WARN_B > CRIT_B        # the levels cannot invert
+
+HEARTBEAT_KEY = "helsinki-disk-gauge-heartbeat"
+HEARTBEAT_HOURS = 6
+HEARTBEAT_REARM_BELOW_H = 3
+LEVELS = (  # name, threshold, dedupe key, severity, state field
+    ("warn", WARN_B, "helsinki-disk-warn", "warning", "warn_alert_id"),
+    ("critical", CRIT_B, "helsinki-disk-critical", "critical", "critical_alert_id"),
+)
+
+# The classes measured each run. Nested entries are deliberate and labelled (var_log includes var_log_journal).
+# /tmp is split by the owner of each top-level entry, because P2 ages Coltrane's entries and root's differently.
+TMP = "/tmp"
+CLASSES = (
+    ("root_npm", "/root/.npm"),
+    ("root_cache", "/root/.cache"),
+    ("root_openclaw", "/root/.openclaw"),
+    ("langston_projects", "/home/langston/.claude/projects"),
+    ("langston_scratch", "/home/langston/scratch"),
+    ("langston_memory_archive", "/home/langston/.memory-archive"),
+    ("coltrane_codex", "/home/coltrane/.codex"),
+    ("var_log", "/var/log"),
+    ("var_log_journal", "/var/log/journal"),
+    ("var_cache_apt", "/var/cache/apt"),
+    ("backup_mirror", "/srv/dawntrader-backup.git"),
+)
+WALK_BUDGET_S = 180
+TMP_OWNERS = ("coltrane", "root")   # everything else is "other"
+
+STAGING_CMD = "cd /home/deploy/dawntrader && npm run --silent system-alerts --"
+DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC | getattr(os, "O_NOATIME", 0)
+
+
+def utc():
+    return datetime.datetime.now(datetime.timezone.utc)
+
+
+def iso(t=None):
+    return (t or utc()).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def parse_iso(s):
+    return datetime.datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+
+
+def statvfs(path):
+    """The one disk read. Returns bytes, never raises (a failed read is reported, not guessed)."""
+    try:
+        v = os.statvfs(path)
+        return {"bavail": v.f_bavail * v.f_frsize, "bfree": v.f_bfree * v.f_frsize,
+                "total": v.f_blocks * v.f_frsize}
+    except OSError as e:
+        return {"error": "%s: %s" % (type(e).__name__, e)}
+
+
+# ─────────────────────────────── the lstat-only walk ───────────────────────────────
+
+class Budget:
+    def __init__(self, seconds):
+        self.deadline = time.monotonic() + seconds
+
+    def over(self):
+        return time.monotonic() > self.deadline
+
+
+def _new_acc():
+    return {"alloc": 0, "n": 0, "err": 0, "xdev": 0, "partial": False}
+
+
+def _walk_fd(fd, dev, acc, budget):
+    """Walk the directory open at fd. Only fstatat (lstat semantics) on entries; child directories are opened with
+    O_NOATIME|O_NOFOLLOW relative to their parent fd, and only when on the same st_dev. Hard links are counted per
+    link. Sets acc["partial"] when the budget runs out, and stops."""
+    try:
+        it = os.scandir(fd)
+    except OSError:
+        acc["err"] += 1
+        return
+    with it:
+        for e in it:
+            if budget.over():
+                acc["partial"] = True
+                return
+            try:
+                st = e.stat(follow_symlinks=False)
+            except OSError:
+                acc["err"] += 1
+                continue
+            acc["alloc"] += st.st_blocks * 512
+            acc["n"] += 1
+            if stat.S_ISDIR(st.st_mode):
+                if st.st_dev != dev:
+                    acc["xdev"] += 1
+                    continue
+                try:
+                    cfd = os.open(e.name, DIR_FLAGS, dir_fd=fd)
+                except OSError:
+                    acc["err"] += 1
+                    continue
+                try:
+                    _walk_fd(cfd, dev, acc, budget)
+                finally:
+                    os.close(cfd)
+                if acc["partial"]:
+                    return
+
+
+def measure_dir(path, budget, dev=None):
+    """Allocated bytes under path (path's own inode excluded). None if path is absent."""
+    acc = _new_acc()
+    try:
+        fd = os.open(path, DIR_FLAGS)
+    except FileNotFoundError:
+        return None
+    except OSError:
+        acc["err"] += 1
+        return acc
+    try:
+        st = os.fstat(fd)
+        if dev is not None and st.st_dev != dev:
+            acc["xdev"] += 1
+            return acc
+        _walk_fd(fd, st.st_dev, acc, budget)
+    finally:
+        os.close(fd)
+    return acc
+
+
+def owner_name(uid):
+    try:
+        name = pwd.getpwuid(uid).pw_name
+    except KeyError:
+        return "other"
+    return name if name in TMP_OWNERS else "other"
+
+
+def measure_tmp(path, budget, root_dev):
+    """/tmp split by the owner of each top-level entry. Each bucket counts the top-level entry itself plus its tree."""
+    out = {o: _new_acc() for o in TMP_OWNERS + ("other",)}
+    try:
+        fd = os.open(path, DIR_FLAGS)
+    except OSError as e:
+        return {"error": "%s: %s" % (type(e).__name__, e)}
+    try:
+        if os.fstat(fd).st_dev != root_dev:
+            return {"error": "%s is not on the root filesystem" % path}
+        with os.scandir(fd) as it:
+            for e in it:
+                if budget.over():
+                    for a in out.values():
+                        a["partial"] = True
+                    break
+                try:
+                    st = e.stat(follow_symlinks=False)
+                except OSError:
+                    out["other"]["err"] += 1
+                    continue
+                acc = out[owner_name(st.st_uid)]
+                acc["alloc"] += st.st_blocks * 512
+                acc["n"] += 1
+                if stat.S_ISDIR(st.st_mode) and st.st_dev == root_dev:
+                    try:
+                        cfd = os.open(e.name, DIR_FLAGS, dir_fd=fd)
+                    except OSError:
+                        acc["err"] += 1
+                        continue
+                    try:
+                        _walk_fd(cfd, root_dev, acc, budget)
+                    finally:
+                        os.close(cfd)
+                    if acc["partial"]:
+                        for a in out.values():
+                            a["partial"] = True
+                        break
+    finally:
+        os.close(fd)
+    return out
+
+
+def measure_classes(budget_s):
+    budget = Budget(budget_s)
+    try:
+        root_dev = os.stat(ROOT).st_dev
+    except OSError as e:
+        return {"error": "%s: %s" % (type(e).__name__, e)}
+    t0 = time.monotonic()
+    out = {"tmp": measure_tmp(TMP, budget, root_dev)}
+    for name, path in CLASSES:
+        out[name] = measure_dir(path, budget, root_dev)
+    out["walk_s"] = round(time.monotonic() - t0, 1)
+    return out
+
+
+# ─────────────────────────────── state, log, lock ───────────────────────────────
+
+def load_state():
+    try:
+        with open(STATE, encoding="utf-8") as fh:
+            st = json.load(fh)
+        return st if isinstance(st, dict) else {}
+    except FileNotFoundError:
+        return {}
+
+
+def save_state(st):
+    tmp = STATE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(st, fh, indent=1, sort_keys=True)
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(tmp, STATE)
+
+
+def append_line(obj):
+    """Append one JSON line and return its 1-based line number. Raises on any failure (a full disk included)."""
+    try:
+        with open(LOG, encoding="utf-8") as fh:
+            n = sum(1 for _ in fh)
+    except FileNotFoundError:
+        n = 0
+    data = (json.dumps(obj, sort_keys=True) + "\n").encode("utf-8")
+    fd = os.open(LOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_CLOEXEC, 0o644)
+    try:
+        if os.write(fd, data) != len(data):
+            raise OSError("short write to %s" % LOG)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    return n + 1
+
+
+# ─────────────────────────────── the staging alert CLI ───────────────────────────────
+
+def _alerts(argv):
+    """Run the staging alert CLI as langston over his key (langston-size-watch's transport, shlex-quoted: an
+    apostrophe in a body must never close a shell quote). Returns (rc, stdout, stderr). NEVER raises."""
+    inner = STAGING_CMD + " " + " ".join(shlex.quote(a) for a in argv)
+    cmd = ["sudo", "-u", "langston", "ssh", "-o", "ConnectTimeout=25", "-o", "BatchMode=yes", "staging", inner]
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
+        return p.returncode, (p.stdout or ""), (p.stderr or "")
+    except Exception as e:
+        return 255, "", "%s: %s" % (type(e).__name__, e)
+
+
+def _not_found(rc, err, alert_id):
+    """The ONE shape that means the row is gone: exit 1 and the CLI's own `Alert <id> not found` line on stderr.
+    A broken transport also says "not found" ("npm: command not found"), so nothing looser is accepted."""
+    return rc == 1 and ("Alert %s not found" % alert_id) in [x.strip() for x in (err or "").splitlines()]
+
+
+def _alert_add(key, severity, title, body, triggers_at=None):
+    rc, out, err = _alerts(["add", "--triggers-at", triggers_at or iso(), "--category", "health_check",
+                            "--severity", severity, "--dedupe-key", key, "--title", title, "--body", body])
+    if rc != 0:
+        return None, "ADD FAILED rc=%d %s" % (rc, err.strip()[:120])
+    try:
+        new_id = json.loads(out).get("id")
+    except Exception:
+        new_id = None
+    if not new_id:
+        return None, "ADD FAILED: no id in the reply"
+    return new_id, None
+
+
+def _alert_resolve(alert_id, evidence):
+    rc, out, err = _alerts(["resolve", alert_id, "--by", "cc-infra", "--evidence", evidence])
+    if rc == 0:
+        return True, "resolved %s" % alert_id
+    if _not_found(rc, err, alert_id):
+        return True, "%s no longer exists - discharged" % alert_id
+    return False, "RESOLVE FAILED %s rc=%d %s" % (alert_id, rc, err.strip()[:120])
+
+
+def gib(b):
+    return "%.2f GiB" % (b / 1073741824.0)
+
+
+def level_alert(st, level, disk, evidence):
+    """One level, one key, one stored id. Returns (note, failed)."""
+    name, threshold, key, severity, field = level
+    prev = st.get(field)
+    bavail = disk["bavail"]
+    if bavail < threshold:
+        title = "Helsinki disk below its %s level" % name
+        # No apostrophes, by habit: this string's only job is to survive every transport to a phone.
+        body = ("Helsinki root filesystem: %s available to non-root users (bavail %d B of %d B) at %s, below the %s "
+                "level of %s. Langston and Coltrane reviews need this room. The row resolves itself when bavail "
+                "is back above %s. Reader: helsinki-disk-gauge on Helsinki, log %s. Owner CC-INFRA."
+                % (gib(bavail), bavail, disk["total"], iso(), name, gib(threshold), gib(threshold + HYST_B), LOG))
+        new_id, failure = _alert_add(key, severity, title, body)
+        if not new_id:
+            return failure, True        # any stored id is kept; the next run tries again
+        st[field] = new_id
+        save_state(st)                  # persisted before anything else can fail
+        return ("same %s" if new_id == prev else "new %s") % new_id, False
+    if bavail > threshold + HYST_B:
+        if not prev:
+            return "clear", False
+        ok, note = _alert_resolve(prev, evidence)
+        if ok:
+            st[field] = None
+            save_state(st)
+        return note, not ok             # a failed resolve keeps the id; the next clear run retries
+    return ("inside the hysteresis band - %s left as it is" % prev) if prev else "inside the hysteresis band", False
+
+
+def heartbeat(st, evidence, status):
+    """Keep one future-dated row alive. Re-armed only when less than HEARTBEAT_REARM_BELOW_H remain. The prior row is
+    resolved first; a not-found prior counts as discharged; a failed resolve SKIPS the re-arm, because --dedupe-key
+    would collapse the new add onto the still-open row and return its old triggers_at. Returns (note, failed)."""
+    now = utc()
+    prev, fire_at = st.get("heartbeat_alert_id"), st.get("heartbeat_fires_at")
+    if prev and fire_at:
+        try:
+            left_h = (parse_iso(fire_at) - now).total_seconds() / 3600.0
+        except ValueError:
+            left_h = -1.0
+        if left_h >= HEARTBEAT_REARM_BELOW_H:
+            return "kept %s (fires %s)" % (prev, fire_at), False
+    notes = []
+    if prev:
+        ok, note = _alert_resolve(prev, evidence)
+        notes.append(note)
+        if not ok:
+            notes.append("re-arm SKIPPED - dedupe would collapse onto the unresolved row")
+            return "; ".join(notes), True
+        st["heartbeat_alert_id"], st["heartbeat_fires_at"] = None, None
+        save_state(st)
+    fire = iso(now + datetime.timedelta(hours=HEARTBEAT_HOURS))
+    new_id, failure = _alert_add(
+        HEARTBEAT_KEY, "warning", "Helsinki disk gauge has not run",
+        ("Last status before this row was armed: %s. The hourly Helsinki disk gauge did not run, could not write its "
+         "sample, or could not reach the alert store within %dh. Each healthy run keeps this row in the future, so "
+         "this row coming due MEANS THE GAUGE IS DOWN and Helsinki free space has no instrument. Check "
+         "helsinki-disk-gauge.timer and its journal on Helsinki, and df on /. Owner CC-INFRA."
+         % (status, HEARTBEAT_HOURS)),
+        triggers_at=fire)
+    if not new_id:
+        notes.append(failure)
+        return "; ".join(notes), True
+    st["heartbeat_alert_id"], st["heartbeat_fires_at"] = new_id, fire
+    save_state(st)
+    notes.append("armed %s for %s" % (new_id, fire))
+    return "; ".join(notes), False
+
+
+# ─────────────────────────────── the run ───────────────────────────────
+
+def run():
+    os.makedirs(STATE_DIR, mode=0o755, exist_ok=True)
+    lock_fd = os.open(LOCK, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print("another helsinki-disk-gauge run holds %s" % LOCK, file=sys.stderr)
+        os.close(lock_fd)
+        return 4
+    try:
+        return _run_locked()
+    finally:
+        os.close(lock_fd)
+
+
+def _run_locked():
+    st = load_state()
+    ts = iso()
+    disk = statvfs(ROOT)
+    classes = measure_classes(WALK_BUDGET_S)
+    sample = {"kind": "sample", "ts": ts, "disk": disk, "classes": classes,
+              "levels": {"warn_b": WARN_B, "critical_b": CRIT_B, "hysteresis_b": HYST_B}}
+    try:
+        line = append_line(sample)
+    except OSError as e:
+        # Nothing below may claim this run as evidence. The level rows still matter most exactly now (a full disk),
+        # and adding a row needs no evidence, so the levels are still raised; nothing is resolved and the heartbeat
+        # is left alone, so it comes due.
+        print("SAMPLE NOT WRITTEN: %s: %s" % (type(e).__name__, e), file=sys.stderr)
+        if "bavail" in disk:
+            for lv in LEVELS:
+                if disk["bavail"] < lv[1]:
+                    note, _ = level_alert(st, lv, disk, None)
+                    print("%s: %s" % (lv[0], note), file=sys.stderr)
+        return 3
+    evidence = "%s:%d" % (LOG, line)
+    notes, failed, active = {}, False, False
+    if "bavail" in disk:
+        for lv in LEVELS:
+            note, f = level_alert(st, lv, disk, evidence)
+            notes[lv[0]] = note
+            failed = failed or f
+            active = active or disk["bavail"] < lv[1] or (st.get(lv[4]) is not None and disk["bavail"] <= lv[1] + HYST_B)
+        status = "bavail %s" % gib(disk["bavail"])
+    else:
+        notes["levels"] = "not established - %s" % disk.get("error")
+        failed = True
+        status = "statvfs failed"
+    if failed:
+        notes["heartbeat"] = "not touched - this run failed, so the heartbeat is left to come due"
+    else:
+        notes["heartbeat"], failed = heartbeat(st, evidence, status)
+    outcome = {"kind": "alerts", "ts": iso(), "sample_line": line, "notes": notes, "failed": failed}
+    try:
+        append_line(outcome)
+    except OSError as e:
+        print("OUTCOME NOT WRITTEN: %s: %s" % (type(e).__name__, e), file=sys.stderr)
+        failed = True
+    print(json.dumps(outcome, sort_keys=True))
+    if failed:
+        return 3
+    return 1 if active else 0
+
+
+if __name__ == "__main__":
+    sys.exit(run())

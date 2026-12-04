@@ -1,0 +1,14 @@
+[Unit]
+Description=Hourly run of the Helsinki disk gauge
+
+[Timer]
+# HOURLY: P9 PASS (b) needs no gap over 2 h in seven days of samples, and the measured fill rate (pre-audit A-3) can
+# move bavail by over a GiB within a working session.
+OnCalendar=*-*-* *:23:00 UTC
+# :23 shares no minute with the other repo Helsinki timers (:00, :20, :30, :40, :50 at the time of writing).
+Persistent=true
+# Persistent: a run missed while the box was down happens on boot, so a gap in the log is a real gap.
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target
