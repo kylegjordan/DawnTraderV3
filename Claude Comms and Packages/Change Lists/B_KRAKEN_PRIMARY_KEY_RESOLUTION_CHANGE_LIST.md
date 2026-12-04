@@ -158,3 +158,18 @@ An earlier read at 00:30:49Z gave 236/0 and 27/0; the eligible counts grew betwe
 **UI (Claude-in-Chrome, about 00:34Z).** Virtual Simulations → Crypto Filter Diagnostics rendered fully (universe 1,437; 24h 4,249 pairs over 12 scans; last scan 362 pairs at 00:33:55Z; 24 trades opened in 24h). xStock Filter Diagnostics rendered fully (universe 474; 971 pairs over 13 scans; last scan 75 pairs at 00:34:54Z; 518 trades opened in 24h; ablation and factor panels present). No screen reads the new property, so the UI check establishes "renders unchanged", nothing more.
 
 **Not established.** The cohort is two symbols and one graded ladder stage; the counts cover minutes of one process. A restart zeroes both readouts by design (System Manual text owed at Step 10).
+
+## Step 8 — Langston second-pass verification (December 4)
+
+**Verdict: PROCEED** (Discord 1578213705081028619, re-derived 00:51:25Z on the same pid 3336203, restart 723, `BUILD_SHA` and deploy record both `282dbcdeb`; CI 47229200750 4/4). Board Review = Approved, read back.
+
+**Corrections and narrowings carried into the record:**
+1. **OBJ-1 scope of the claim.** At his read: rest_poller 2,715/0, rest_adapter 208/0. The receipt-ordering map holds two of the four REST writers. Correct wording: **rest_poller and rest_adapter graded; rest_batch and rest_engine ungraded for want of opportunity** — not "per REST writer". Instrument reach for rest_batch is entailed (`fileRestResponse` shares one `storeRow`), not observed.
+2. **OBJ-2 is a captured ratio, not a pending one.** The adapter-only cohort only shrinks within a lifetime (a symbol leaves on any non-adapter write or gap and never rejoins). At 00:51Z XRP/USD had taken rest_poller writes and left; ADA/USD had no tracked walks, so the grader returns no grade. The graded ratio stands as captured: **XRP/USD, `active:crypto_spot:active_signal_birth:ladder`, 3/3, 2026-12-04T00:32:09Z, pid 3336203.** A later re-run of `s7_grade.py` returning no grade is expected and is not a regression. My Step-7 phrase "grade pending volume" is withdrawn; nothing is owed on volume.
+3. **What the ratio can say.** On the accept-source axis it is 1.000 by construction, since any non-adapter accept requires a non-adapter write that ejects the symbol. Its only informative content is a refusal rate. That is the pre-audit's P3 method working as designed (bug taxonomy outcome 2). Whether a cold-only ratio is worth re-reading is a scope question for Kyle's list through PM, not folded here.
+4. **JSONL 10-vs-12 settled by a stronger control.** Row count tracks process lifetime, not build: the same sha `a885776ab` produced 14 rows on pid 2760754 and 12 on pid 3248916. The re-cut is excluded as a cause. The later-line falsifier I proposed was not observed at his read and is not needed.
+4b. Invariants on the new build: `attempted = accepted + refused` on 10/10 rows; book and ladder `attempted` equal on all five stages.
+
+MISTAKE: wrong-object [B-KRAKEN-PRIMARY-KEY-RESOLUTION] — Step 7 said "per REST writer" and "grade pending volume"; the map covers 2 of 4 writers and the cohort decays, so the ratio is a captured one-off.
+
+**Step 9:** no objective is unmet, so there is nothing to iterate. Next: Step 10 governance — System Manual restart-zeroes and same-process limits; System Impact Map diagnostic state and the S27 producer and reader census; #1229 judgement-1 placed under disposition 2.
