@@ -98,7 +98,7 @@
 | 163 | #168 | with #681: CI catches a build that crashes on boot |
 | 164 | P19-B12 | the deploy tool's own executable comes from the reviewed code |
 | ~~165~~ | ~~B-VENUE-QUIET-ALERTING~~ | **MOVED 2026-10-06 to CC-B, plan row 3a1, paired with 3a (Kyle).** Not yours any more — written here by CC-B so this list does not carry a stale row. |
-| 172 | B-TEC-PRIME-BOOT-RACE | restarts: the exit loop throws for a tick on open positions |
+| ~~172~~ | ~~B-TEC-PRIME-BOOT-RACE~~ | **moved to CC-B under KD-82 (NEW Claude, 2026-12-04, msg 1578323954513477763).** Not mine any more. |
 | ~~173~~ | ~~B-ENGINE-STOP-DURATION-COLUMN~~ | moved to CC-B (row 2a0) 2026-10-06 — Langston asked the lists be reconciled; `PHASE_19_PLAN` 3n.u4 named CC-B |
 | 174 | #619 | a restore from backup lacks seeded config |
 | 175 | B-DASHBOARD-AUTH-RACE | the portfolio card never recovers from a 401 |
