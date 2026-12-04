@@ -31,7 +31,7 @@ vi.mock('../../storage.js', () => ({
 vi.mock('../../services/trade-safety.js', () => ({ persistTrailingStates: () => undefined }));
 
 import { evaluateTECExit } from '../../services/tec-evaluator.js';
-import { clearTrailingState, primeTECConfig, _testClearEngineConfigCache } from '../../services/trailing-exit-controller.js';
+import { clearTrailingState, getTrailingState, primeTECConfig, _testClearEngineConfigCache } from '../../services/trailing-exit-controller.js';
 import { clearModuleConstantsCache } from '../../services/module-constants-service.js';
 import { clearSymbolState } from '../../services/price-discontinuity-detector.js';
 
@@ -59,11 +59,11 @@ function seedKd36() {
 const START = Date.parse('2026-10-14T15:00:00Z'); // a Wednesday in the US regular session — the xStock venue gate reads Date
 const ENTRY = 100, STOP = 95, TARGET = 110;
 type Mode = 'paper' | 'vts';
-type Tick = { shouldExit: boolean; exitReason: string | null; exitPrice: number | null; deferred: boolean };
+type Tick = { shouldExit: boolean; exitReason: string | null; exitPrice: number | null; deferred: boolean; stateWritten: boolean };
 let seq = 0;
 
 /** Replay one bid path for one trade (fresh trade id, fresh symbol state), ticks 6 s apart. */
-async function replay(mode: Mode, atr: number, bids: number[], symbol = 'NVDAx/USD'): Promise<Tick[]> {
+async function replay(mode: Mode, atr: number, bids: number[], symbol = 'NVDAx/USD', assetClass = 'xstock_spot'): Promise<Tick[]> {
   const tradeId = `kd165-${mode}-${atr}-${++seq}`;
   clearSymbolState(symbol);
   let stopPrice = STOP;
@@ -76,11 +76,11 @@ async function replay(mode: Mode, atr: number, bids: number[], symbol = 'NVDAx/U
         tradeId, symbol, entryPrice: ENTRY, stopPrice, targetPrice: TARGET,
         currentPrice: bids[i] + 0.05, triggerPrice: bids[i], atr,
         holdDurationMs: 60_000 + i * 6_000, maxHoldMs: Infinity,
-        context: { exchange: 'kraken', assetClass: 'xstock_spot', strategy: 'sma_trend_ride', regime: 'strong_bull_trend' },
+        context: { exchange: 'kraken', assetClass, strategy: 'sma_trend_ride', regime: 'strong_bull_trend' },
         useTrailing: true, callerMode: mode, sentinelLane: mode, currentTs,
       });
       stopPrice = d.newStopPrice ?? stopPrice;
-      out.push({ shouldExit: d.shouldExit, exitReason: d.exitReason ?? null, exitPrice: d.exitPrice ?? null, deferred: !!(d as any).priceLevelChecksDeferred });
+      out.push({ shouldExit: d.shouldExit, exitReason: d.exitReason ?? null, exitPrice: d.exitPrice ?? null, deferred: !!(d as any).priceLevelChecksDeferred, stateWritten: getTrailingState(tradeId) !== undefined });
       if (d.shouldExit) break;
     }
   } finally {
@@ -126,8 +126,22 @@ describe('T3 — KD-36: the xStock floor → state-machine flip changes no exit 
         expect(machine.some(t => t.deferred)).toBe(false);
         // KD-36: no break-even, trailing or moonbag reason is reachable on either branch.
         for (const t of [...floor, ...machine]) expect(t.exitReason ?? '').not.toMatch(/break_even|trail|moonbag/i);
+        // Difference (d): the state machine initialises trailing state; the floor never does.
+        expect(machine[0].stateWritten).toBe(true);
+        expect(floor.some(t => t.stateWritten)).toBe(false);
       });
     }
+  }
+
+  // T4 control: crypto paper already carries an ATR and already runs the state machine. On the same paths it must give
+  // the same ticks as the xStock state-machine run, so the xStock flip lands on the path crypto has been running.
+  for (const [name, p] of Object.entries(PATHS)) {
+    it(`control — crypto paper (atr 2) on "${name}" matches the xStock state-machine ticks`, async () => {
+      const crypto = await replay('paper', 2, p.bids, 'SOL/USD', 'crypto_spot');
+      const xstock = await replay('paper', 2, p.bids);
+      expect(outcome(crypto)).toEqual(outcome(xstock));
+      expect(crypto[0].stateWritten).toBe(true);
+    });
   }
 
   it('the ATR_FLOOR warning fires on the old (atr 0) branch and not on the new one — difference (e)', async () => {
