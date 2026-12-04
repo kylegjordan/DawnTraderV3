@@ -120,12 +120,16 @@ export interface RtbRefreshCounters {
   //   • the production exits from rtb_signals, re-enumerated at B-RTB-PROMOTION-RETRY-STORM (#1136, 2026-12-04; first
   //     enumerated at B-RTB-QUEUED-STATUS-SWEEP, row 59g, 2026-10-17). Before #1136 the claim itself deleted the row; now a
   //     claim only HOLDS it, and a failed open charges or parks it instead of removing it. Quoted by statement, not line:
-  //     1. refreshAndRank, duplicate pair       — ready_to_buy_service.ts `await storage.deleteRtbSignals({ mode, id: signal.id });`
+  //     1. refreshAndRank, duplicate pair       — ready_to_buy_service.ts `await storage.deleteRtbSignals({ mode, id: signal.id, queuedAt: new Date(signal.queuedAt) });`
   //     2. refreshAndRank, bulk                 — ready_to_buy_service.ts `const deleted = await storage.deleteRtbSignalsByIds(bulkDeletes);`
   //     3. expireSignal (reEvaluateQueue)       — ready_to_buy_service.ts `const removed = await storage.deleteRtbSignals({`
-  //     4. promoteSignal, stale plan (P11)      — ready_to_buy_service.ts `const removedStale = await storage.deleteRtbSignals({ mode, id: signal.id });`
-  //     5. finalizePromotion, OPENED            — ready_to_buy_service.ts `removed = await storage.deleteRtbSignals({ mode, id: rowId });`
-  //        (its failed delete is retried on the next finalize: `_retryPendingOpenedDeletes`, the same row, not a new exit)
+  //        (scoped to the incarnation it read — `queuedAt` — so a re-issue landing mid-expiry is not removed)
+  //     4. promoteSignal, stale plan (P11)      — ready_to_buy_service.ts `promoteSignal`, its incarnation-scoped stale delete
+  //     5. the promotion disposals, each scoped to the claimed incarnation (`{ mode, id, queuedAt }`), three statements:
+  //        finalizePromotion OPENED; and, where rtb_promotion.park_ms is OFF for the class, a DISCARD / DISCARD_PARTIAL / cap
+  //        hit (finalize) or a pre-claim row refusal (`parkUnclaimed`) — the pre-batch delete (Langston gate B-2(ii)).
+  //        A delete that THROWS is owed and retried on the next finalize (`_retryPendingDeletes`, the same incarnation, not
+  //        a new exit); an owed OPENED delete also parks the row in the DB so it cannot re-rank (gate B-1).
   //     6. clearQueue (reset / stop trading, and POST /active-engine/clear-data, which now routes through it)
   //                                             — ready_to_buy_service.ts `const deleted = await storage.deleteRtbSignals({ mode });`
   //   Whether the old count of eight included the never-reachable `removeSignalBySymbol` write is not recoverable by arithmetic;

@@ -180,3 +180,34 @@ const expired = sql`(${rtbSignals.promotionParkedUntil} IS NOT NULL AND ${rtbSig
 | **LPCP** COSTLY would be inherited by #518 | LPCP_LOW_PRICE / LPCP_MIN_NOTIONAL → DISCARD. |
 | **JC4** change list overstated the residual | Judgement call 4 above corrected. |
 | found while editing | `SYSTEM_MANUAL.md` named the cap setting `rtb_promotion.attempt_cap`; the real key (seeded by the migration, read by `_promotionSetting`) is `rtb_promotion.max_promotion_attempts`. Fixed. |
+
+## GATE B RE-ROLL — Langston CHANGES NEEDED (ruling read at `2b113afa3`)
+Line numbers below are the service (`server/core/rtb/ready_to_buy_service.ts`) at this commit unless named.
+
+| ruling item | change |
+|---|---|
+| **B-1(a)** owed delete still rankable | `getRankedSignals` (`:2405`) now hides rows that are claimed, owe a delete (`pendingDeletes`) or are memory-parked (`memoryParks`), on top of the DB park it already honoured. |
+| **B-1(b)** restart drops the owed delete | A thrown OPENED delete also DB-parks the row (`_park`, `:2088`) when `park_ms` is set, so the refusal survives a restart and a re-issue (C-4). |
+| **B-1(c)** retry deletes a row under a new hold | `_retryPendingDeletes` (`:2154`) skips any row in `claimedRows` (`:2156`), and runs first in `finalizePromotion` (`:1966`). |
+| **B-1(d)** retry eats a re-issued incarnation | `deleteRtbSignals` (`storage.ts:5117`, interface `:851`) takes a `queuedAt` filter; every pending entry stores the row's `queuedAt` and the retry deletes only that incarnation. Outcome split per your trigger note: zero rows removed → `missing` (already gone); a THROWN delete → `delete_pending` (owed). |
+| **B-2(i)** unreadable setting read as OFF | A setting read that THROWS refuses the promotion (`promotion_setting_unresolved`, global cause, row stays queued uncharged; logged `SETTING_UNRESOLVED` `:1929`). A MISSING or non-positive value is still 0 = OFF. `parkUnclaimed` refuses the same way (`unresolved`, `:2108`). |
+| **B-2(ii)** park OFF / cap hit leaves the storm | With `park_ms` OFF there is no park to stop the loop, so DISCARD, DISCARD_PARTIAL and a cap hit DELETE the row (incarnation-scoped) and return `deleted_park_off` — pre-batch behaviour, no row left. A thrown delete on that path is owed like the OPENED case. |
+| **B-2(iii)** a throw from increment/park loses the verdict | A throw from the charge (`_faultPark`) or the park write (`_disposeRow`, `parkUnclaimed`) parks the row in memory (`memoryParks`, `parked_memory`) for `park_ms`, hidden from the ranker and refused by `promoteSignal`, logged at error level and lost on restart. With `park_ms` OFF a charge throw disposes the row instead (delete, `deleted_park_off`). |
+| **B-2(iv)** OFF branch shares the ON token | The OFF disposals have their own outcome token (`deleted_park_off`, log tag `DELETED_PARK_OFF`) in `FinalizeOutcome` and `ParkUnclaimedOutcome`; the engine logs the returned token on its `FINALIZE` / `PRE_CLAIM_PARK` lines (`active-execution-engine.ts:6213`, `:6321`). |
+| **JC6** park enforced only by the ranker | `promoteSignal` (`:1819`) refuses a row that owes a delete (`opened_pending_delete` when the owed delete is an OPENED one, `:1847`) or is parked in memory or in the DB (`parked`), so the park is a property of the row, not of one caller's read. |
+| **JC9** | One variable, `rowId`, through claim → finalize → park. |
+| **JC10** ask | `clearQueue` (`:2668`) logs every claimed row it overlaps before dropping that mode's claim state. |
+| **JC11** | No code change. Pre-audit A-3 DISCARD bullet and P1 row now say PARK for `park_ms`, delete only with park OFF (`deleted_park_off`) — the superseded text is struck through, not removed. |
+| **point 8** dedup could delete the parked twin | The refresh dedup (`:970`-`:1016`) now keeps the copy with a live park (DB or memory) or the higher attempt count, and deletes the other — so a twin can no longer restart at attempts=0 unparked. |
+| found while editing | `finalizePromotion` returned through the full verdict path when the claim was absent or `null` (a refresh-owned or cleared row). It now returns `released` at once and touches nothing. |
+| **Gate D minor** (`rtb_promotion.attempt_cap`) | Already fixed in `048f2b988`; no `attempt_cap` remains at origin. |
+| gate A follow-ups | The `promotion-outcome-class.ts` changes from gate A (DUP_POSITION CHEAP note, `UNSIZED_AT_EXECUTION_PREFIX` doc, `classifyOpenOutcome` default `RESTORE_CHEAP`) ride in this commit. |
+
+**Docs touched:** the pre-audit (JC11), `SYSTEM_MANUAL.md` §19.2 (OPENED and DISCARD rows, the budget paragraph, the claimed paragraph), `SYSTEM_IMPACT_MAP.md` (S32 row now names `pendingDeletes` + `memoryParks` with writers, readers and the restart residual; the §4.3 bullet).
+
+**Residuals — stated, not fixed:**
+1. After a restart, an undeleted OPENED row is covered only by the DB park written at the failure plus the engine's duplicate-position refusal. With `park_ms` OFF **and** a DB fault, only the in-process `pendingDeletes` entry protected it, and a restart loses that (logged at error level when it is written).
+2. `queuedAt` equality assumes millisecond-precision writers on both sides (the column and the stored entry come from the same row read).
+3. An upsert that lands during a hold changes `queuedAt`, so the owed delete then removes 0 rows (`missing`) and the re-issued row stays — the same outcome as pre-batch, where the re-issue also survived.
+
+**Verification in the clone:** `b-rtb-promotion-retry-storm.test.ts` 62/62; the 37 RTB-related test files 457/457; `node scripts/check-tsc-baseline.mjs` 314 = 314. **PREVIOUSLY STATED: 35 in the retry-storm file. NOW: 62. REASON: the gate A and gate B fences.** CI 4/4 is Step 5.

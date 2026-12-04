@@ -11,10 +11,17 @@
  *   RESTORE_GLOBAL  — the refusal is about the ENGINE or its configuration (dry run, stopping, kill switch, a settings or
  *                     guardrail read that failed). Every row would be refused the same way, so it is not charged to this one:
  *                     the claim is released and nothing is counted against the row.
- *   RESTORE_CHEAP   — the market or portfolio state said no before the venue validate (EV, depth, liveness, a duplicate
- *                     position, the shared exposure room). Released, charged 1 attempt.
- *   RESTORE_COSTLY  — the refusal came AFTER the venue validate passed (fill economics, freshness, entry window, the fill
- *                     crossed a level). Released, charged 4 attempts — this is the expensive retry the storm was made of.
+ *   RESTORE_CHEAP   — the refusal is not a property of the row AND the state behind it may change on its own (EV, depth,
+ *                     liveness, the shared exposure room), and it is decided before the venue validate. Released, charged
+ *                     1 attempt.
+ *   RESTORE_COSTLY  — the same kind of refusal, but decided AFTER the venue validate passed (fill economics, freshness,
+ *                     entry window, the fill crossed a level). Released, charged 4 attempts — this is the expensive retry
+ *                     the storm was made of.
+ *
+ * THE CHEAP/COSTLY LINE IS "not a property of the row, may change on its own" + WHERE it was decided (Langston gate A,
+ * A-2). One deliberate exception: DUP_POSITION is CHEAP although it is decided after the paper-only venue validate
+ * (aee :6991-7050 runs first in paper mode; DUP_POSITION returns at :7400/:7763), so its position relative to the
+ * validate is MODE-dependent. It is charged CHEAP because the duplicate clears on its own when the position closes.
  *
  * ONE RULE FOR A MISSING DISCRIMINATOR (Langston Step-4 gate A, CHANGES-2): where a verdict depends on a field the outcome
  * does not carry — a GUARDRAIL_BLOCK with no `code`, an ENTRY_GEOMETRY with no `arm`, a stage the table does not know — the
@@ -88,7 +95,11 @@ export const LEVEL_REBASE_ROW_REASONS: ReadonlySet<string> = new Set(['level_reb
 /** The FILL_ECONOMICS reason prefix the engine writes when the entry-gate settings read fails — configuration, not the row. */
 export const ENTRY_GATE_SETTINGS_UNRESOLVED_PREFIX = 'entry_gate_settings_unresolved';
 
-/** The SIZING_INVALID reason prefix for a signal unsized at execution — the posture multiplier is 0, an engine-wide state. */
+/** The SIZING_INVALID reason prefix for a signal unsized at execution. `positionSizeMultiplier` is a per-(mode, asset
+ *  class) dial (core/governance/strategy-modes.ts:157, applied aee :8295; seeded 1.0 / 1.25 / 0.6 / 0.25, none zero today) — so the
+ *  refusal is not a property of this row: every row of that class is refused alike. A class whose dial is driven to 0
+ *  would refuse every pass uncharged; the bounding instrument is the engine's consecutive-global-pass streak alert
+ *  (`PROMOTION_GLOBAL_ALERT_PASSES`, keyed `outcome.code ?? outcome.stage`). */
 export const UNSIZED_AT_EXECUTION_PREFIX = 'unsized at execution';
 
 type FailOutcome = Extract<ClassifiableOutcome, { opened: false }>;
@@ -103,7 +114,8 @@ export const STAGE_VERDICT = {
     o.code ? GUARDRAIL_CODE_VERDICT[o.code] : 'RESTORE_CHEAP',
   EV_REJECT: 'RESTORE_CHEAP',
   SIZING_INVALID: (o: FailOutcome): PromotionVerdict =>
-    // Unsized AT EXECUTION = the posture multiplier is 0 (engine-wide, every row alike); unsized at arrival = the row.
+    // Unsized AT EXECUTION = the class's posture multiplier (not a property of this row — every row of that class is
+    // refused alike; see UNSIZED_AT_EXECUTION_PREFIX); unsized at arrival = the row.
     o.reason.startsWith(UNSIZED_AT_EXECUTION_PREFIX) ? 'RESTORE_GLOBAL' : 'DISCARD',
   STAMP_MISSING: 'DISCARD',
   INVALID_TARGET: 'DISCARD',
@@ -134,9 +146,9 @@ export const STAGE_VERDICT = {
 
 export function classifyOpenOutcome(o: ClassifiableOutcome): PromotionVerdict {
   if (o.opened) return 'OPENED';
-  const v = STAGE_VERDICT[o.stage] as PromotionVerdict | ((x: FailOutcome) => PromotionVerdict) | undefined;
-  // Unreachable while the `satisfies` table is total; a stage smuggled past the type (an `as any`) takes the
-  // missing-discriminator rule (header).
-  if (v === undefined) return 'RESTORE_CHEAP';
-  return typeof v === 'function' ? v(o) : v;
+  const v = STAGE_VERDICT[o.stage] as PromotionVerdict | ((x: FailOutcome) => PromotionVerdict | undefined) | undefined;
+  // A stage smuggled past the type (an `as any`), or a guardrail code the table does not hold (GUARDRAIL_CODE_VERDICT
+  // returns undefined), takes the missing-discriminator rule (header) — never an undefined verdict (Langston gate A, A-3).
+  const r = typeof v === 'function' ? v(o) : v;
+  return r ?? 'RESTORE_CHEAP';
 }

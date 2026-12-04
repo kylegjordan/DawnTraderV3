@@ -848,7 +848,7 @@ export interface IStorage {
     limit?: number
   }): Promise<RtbSignal[]>;
   getRtbSignalById(id: string): Promise<RtbSignal | undefined>;
-  deleteRtbSignals(filters: { mode: 'live' | 'paper'; id?: string; symbol?: string; strategy?: string; status?: string }): Promise<number>;
+  deleteRtbSignals(filters: { mode: 'live' | 'paper'; id?: string; symbol?: string; strategy?: string; status?: string; queuedAt?: Date }): Promise<number>;
   
   // Directive 8.8.4-A4.R10R-3.T3: Batch RTB operations for concurrent refresh
   updateRtbSignalsBatch(updates: Array<{ id: string; updates: Partial<RtbSignal> }>): Promise<number>;
@@ -5114,7 +5114,7 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
-  async deleteRtbSignals(filters: { mode: 'live' | 'paper'; id?: string; symbol?: string; strategy?: string; status?: string }): Promise<number> {
+  async deleteRtbSignals(filters: { mode: 'live' | 'paper'; id?: string; symbol?: string; strategy?: string; status?: string; queuedAt?: Date }): Promise<number> {
     const conditions = [eq(rtbSignals.mode, filters.mode)];
     
     // A3.R8.4.A: Support deletion by ID for immediate cleanup
@@ -5129,6 +5129,12 @@ export class DatabaseStorage implements IStorage {
     }
     if (filters.status) {
       conditions.push(eq(rtbSignals.status, filters.status));
+    }
+    // B-RTB-PROMOTION-RETRY-STORM (#1136, Langston gate B-1(ii)): delete ONE incarnation of a row. The upsert keeps id
+    // and signalId on conflict and rewrites queuedAt, so `queuedAt` is what tells the copy that opened from a re-issue.
+    // Both writers stamp it from a JS Date (millisecond precision), so equality round-trips.
+    if (filters.queuedAt) {
+      conditions.push(eq(rtbSignals.queuedAt, filters.queuedAt));
     }
     
     const result = await db

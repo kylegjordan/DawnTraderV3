@@ -6,11 +6,14 @@
  *   1. C-3 — the park/claim filter hides a row from the RANKER only; getQueuedSignals still returns it (behaviour + source).
  *   2. C-4 — no upsert or insert writes the two promotion columns (source fences), so a re-issue cannot reset a park.
  *   3. C-5 — every map is total over its union (PromoteOutcome refusals, TradeSafetyResultCode, OPEN_FAIL_STAGES).
- *   4. finalizePromotion — every verdict's disposition, and the hold is released in every case.
- *   5. parkUnclaimed — the pre-claim park (P6).
+ *   4. finalizePromotion — every verdict's disposition (gate B: park where park_ms is set, delete where it is OFF; a throw
+ *      keeps the verdict in memory), and the hold is released in every case — but never a hold this call does not own.
+ *   5. parkUnclaimed — the pre-claim disposal (P6), same park-or-delete rule.
  *   6. A-6 I3 — the lost-race path still records DUP_POSITION.
- *   7. A-8 — clearQueue(mode) sheds that mode's in-memory state only.
+ *   7. A-8 — clearQueue(mode) sheds that mode's in-memory state only, and names the claims it clears under (JC10).
  *   8. P11 — the claim holds the row and deletes nothing except a stale plan; expireSignal skips a held row.
+ *   9. Gate B-1 / B-2 / JC6 — owed deletes (incarnation-scoped, never under a hold), memory parks, unreadable settings, and
+ *      promoteSignal's own park refusal.
  * The affordable-now gate (P6's exposure hoist) is covered in `b-rtb-promotion-retry-storm-affordable-now.test.ts`.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -31,10 +34,15 @@ const store: {
   deletes: string[];
   deleteThrows: boolean;
   deleteZero: boolean;
+  incrementThrows: boolean;
+  parkThrows: boolean;
   increments: Array<{ id: string; weight: number }>;
   attempts: Map<string, number>;
   parks: Array<{ id: string; until: Date }>;
-} = { rows: [], deletes: [], deleteThrows: false, deleteZero: false, increments: [], attempts: new Map(), parks: [] };
+} = {
+  rows: [], deletes: [], deleteThrows: false, deleteZero: false, incrementThrows: false, parkThrows: false,
+  increments: [], attempts: new Map(), parks: [],
+};
 
 vi.mock('../../storage.js', () => ({
   storage: {
@@ -45,15 +53,20 @@ vi.mock('../../storage.js', () => ({
     getActiveTrades: async () => [],
     upsertRtbSignal: async (d: any) => ({ id: 'x', ...d }),
     deleteRtbSignalsByIds: async (ids: string[]) => { store.rows = store.rows.filter((r) => !ids.includes(r.id)); return ids.length; },
-    deleteRtbSignals: async ({ mode, id }: { mode?: string; id?: string }) => {
+    // Honours the gate B-1(ii) incarnation scope: with `queuedAt` given, only the row queued at that instant matches.
+    deleteRtbSignals: async ({ mode, id, queuedAt }: { mode?: string; id?: string; queuedAt?: Date }) => {
       if (store.deleteThrows) throw new Error('delete failed (test)');
       if (store.deleteZero) return 0;
       const before = store.rows.length;
-      store.rows = store.rows.filter((r) => !((id === undefined || r.id === id) && (mode === undefined || r.mode === mode)));
+      store.rows = store.rows.filter((r) => !(
+        (id === undefined || r.id === id) && (mode === undefined || r.mode === mode)
+        && (queuedAt === undefined || new Date(r.queuedAt).getTime() === queuedAt.getTime())
+      ));
       if (id) store.deletes.push(id);
       return before - store.rows.length;
     },
     incrementPromotionAttempts: async (id: string, weight: number) => {
+      if (store.incrementThrows) throw new Error('increment failed (test)');
       store.increments.push({ id, weight });
       if (!store.rows.some((r) => r.id === id)) return null;
       const n = (store.attempts.get(id) ?? 0) + weight;
@@ -61,6 +74,7 @@ vi.mock('../../storage.js', () => ({
       return n;
     },
     parkRtbSignal: async (id: string, until: Date) => {
+      if (store.parkThrows) throw new Error('park failed (test)');
       store.parks.push({ id, until });
       const r = store.rows.find((x) => x.id === id);
       if (!r) return 0;
@@ -72,10 +86,15 @@ vi.mock('../../storage.js', () => ({
 }));
 vi.mock('../../services/context-bridge', () => ({ contextBridge: { broadcast: async () => undefined } }));
 // Controllable module constants: key `${module}.${name}.${assetClass}`. entry_gate.* stays undefined (P11/P7 off).
+// An Error stored as a value makes the read THROW (gate B-2(i): an unreadable setting).
 const constants = new Map<string, unknown>();
 vi.mock('../../services/module-constants-service.js', async (orig) => ({
   ...(await orig<any>()),
-  getCachedConstant: (module: string, name: string, scope: any) => constants.get(`${module}.${name}.${scope?.assetClass ?? '*'}`),
+  getCachedConstant: (module: string, name: string, scope: any) => {
+    const v = constants.get(`${module}.${name}.${scope?.assetClass ?? '*'}`);
+    if (v instanceof Error) throw v;
+    return v;
+  },
 }));
 vi.mock('../../services/data-archive/signal-eval-archiver.js', () => ({ archiveSignalEval: () => undefined }));
 
@@ -127,10 +146,12 @@ async function hold(id: string): Promise<void> {
 
 beforeEach(() => {
   store.rows = []; store.deletes = []; store.deleteThrows = false; store.deleteZero = false;
+  store.incrementThrows = false; store.parkThrows = false;
   store.increments = []; store.attempts = new Map(); store.parks = [];
   constants.clear();
   svc.claimedRows.clear();
-  svc.pendingOpenedDeletes.clear();
+  svc.pendingDeletes.clear();
+  svc.memoryParks.clear();
   svc.signalRefreshStates.clear();
   vi.restoreAllMocks();
 });
@@ -342,12 +363,35 @@ describe('4. finalizePromotion — each verdict, and the hold always released', 
     expect(readyToBuyService.isRowClaimed('a')).toBe(false);
   });
 
-  it('park_ms 0 ⇒ DISCARD degrades to charged (stays rankable)', async () => {
-    setOn(20, 0);
+  // Gate B-2(ii): park_ms OFF means the pre-batch behaviour — the refused row is DELETED, never left rankable uncharged.
+  it.each([0, undefined])('park_ms %s (OFF) ⇒ DISCARD deletes this incarnation, parks nothing, charges nothing', async (parkMs) => {
+    constants.set('rtb_promotion.max_promotion_attempts.crypto_spot', 20);
+    if (parkMs !== undefined) constants.set('rtb_promotion.park_ms.crypto_spot', parkMs);
+    store.rows = [row('a'), row('b')];
+    await hold('a');
+    expect(await readyToBuyService.finalizePromotion('a', 'DISCARD')).toBe('deleted_park_off');
+    expect(store.rows.map((r) => r.id)).toEqual(['b']);
+    expect(store.parks).toEqual([]);
+    expect(store.increments).toEqual([]);
+    expect(readyToBuyService.isRowClaimed('a')).toBe(false);
+  });
+
+  it('reaching the cap with park_ms OFF ⇒ deleted_park_off (gate B-2(ii))', async () => {
+    constants.set('rtb_promotion.max_promotion_attempts.crypto_spot', 20);
+    store.rows = [row('a')];
+    store.attempts.set('a', 16);
+    await hold('a');
+    expect(await readyToBuyService.finalizePromotion('a', 'RESTORE_COSTLY')).toBe('deleted_park_off');
+    expect(store.rows).toEqual([]);
+    expect(store.parks).toEqual([]);
+  });
+
+  it('a DISCARD whose row was re-issued during the open (park OFF) deletes nothing — the new incarnation survives', async () => {
     store.rows = [row('a')];
     await hold('a');
-    expect(await readyToBuyService.finalizePromotion('a', 'DISCARD')).toBe('charged');
-    expect(store.parks).toEqual([]);
+    store.rows = [row('a', 'crypto_spot', { queuedAt: new Date(Date.now() + 5_000) })];
+    expect(await readyToBuyService.finalizePromotion('a', 'DISCARD')).toBe('missing');
+    expect(store.rows.map((r) => r.id)).toEqual(['a']);
   });
 
   it('RESTORE_GLOBAL ⇒ released, nothing charged or parked', async () => {
@@ -377,31 +421,103 @@ describe('4. finalizePromotion — each verdict, and the hold always released', 
     expect(readyToBuyService.isRowClaimed('a')).toBe(false);
   });
 
-  it('OPENED with a zero-row delete ⇒ delete_pending, retried on the next finalize', async () => {
-    store.rows = [row('a'), row('b')];
+  it('OPENED with a zero-row delete ⇒ missing: that incarnation is already gone, nothing is owed', async () => {
+    store.rows = [row('a')];
     await hold('a');
     store.deleteZero = true;
-    expect(await readyToBuyService.finalizePromotion('a', 'OPENED')).toBe('delete_pending');
-    expect(svc.pendingOpenedDeletes.has('a')).toBe(true);
+    expect(await readyToBuyService.finalizePromotion('a', 'OPENED')).toBe('missing');
+    expect(svc.pendingDeletes.has('a')).toBe(false);
     expect(readyToBuyService.isRowClaimed('a')).toBe(false);
-    store.deleteZero = false;
-    await hold('b');
-    expect(await readyToBuyService.finalizePromotion('b', 'RESTORE_GLOBAL')).toBe('released');
-    expect(store.deletes).toContain('a');
-    expect(svc.pendingOpenedDeletes.has('a')).toBe(false);
-    expect(store.rows.map((r) => r.id)).toEqual(['b']);
   });
 
-  it('OPENED with a throwing delete ⇒ delete_pending, kept while the retry also throws', async () => {
+  it('OPENED with a throwing delete (park set) ⇒ delete_pending: DB-parked, owed, refused, retried until it lands', async () => {
+    setOn();
     store.rows = [row('a'), row('b')];
     await hold('a');
     store.deleteThrows = true;
     expect(await readyToBuyService.finalizePromotion('a', 'OPENED')).toBe('delete_pending');
+    expect(svc.pendingDeletes.get('a')).toMatchObject({ mode: 'paper', opened: true });
+    expect(store.parks.map((p) => p.id)).toEqual(['a']); // persisted: a restart still cannot re-open it inside park_ms
+    expect(readyToBuyService.isRowClaimed('a')).toBe(false);
+    // a second promotion of the opened row is refused while the delete is owed
+    expect(await readyToBuyService.promoteSignal('a')).toBe('opened_pending_delete');
+    expect(readyToBuyService.isRowClaimed('a')).toBe(false);
+    // the retry throws too ⇒ kept
     await hold('b');
     expect(await readyToBuyService.finalizePromotion('b', 'RESTORE_GLOBAL')).toBe('released');
-    expect(svc.pendingOpenedDeletes.has('a')).toBe(true);
-    expect(readyToBuyService.isRowClaimed('a')).toBe(false);
+    expect(svc.pendingDeletes.has('a')).toBe(true);
+    // the retry lands ⇒ settled, row gone
+    store.deleteThrows = false;
+    await hold('b');
+    expect(await readyToBuyService.finalizePromotion('b', 'RESTORE_GLOBAL')).toBe('released');
+    expect(svc.pendingDeletes.has('a')).toBe(false);
+    expect(store.rows.map((r) => r.id)).toEqual(['b']);
     expect(readyToBuyService.isRowClaimed('b')).toBe(false);
+  });
+
+  it('OPENED with a throwing delete and park_ms OFF ⇒ delete_pending with no DB park, logged as in-process-only', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    store.rows = [row('a')];
+    await hold('a');
+    store.deleteThrows = true;
+    expect(await readyToBuyService.finalizePromotion('a', 'OPENED')).toBe('delete_pending');
+    expect(store.parks).toEqual([]);
+    expect(svc.pendingDeletes.get('a')).toMatchObject({ opened: true });
+    expect(err.mock.calls.map((c) => String(c[0])).some((m) => m.includes('[DELETE_PENDING]') && m.includes('ONLY THE IN-PROCESS ENTRY'))).toBe(true);
+  });
+
+  // Gate B-2(iii): a charge or park that THROWS keeps the verdict in memory — never a silent uncharged release.
+  it('a throwing charge (park set) ⇒ parked_memory; promoteSignal and the ranker both honour it', async () => {
+    setOn();
+    store.rows = [row('a')];
+    await hold('a');
+    store.incrementThrows = true;
+    expect(await readyToBuyService.finalizePromotion('a', 'RESTORE_CHEAP')).toBe('parked_memory');
+    expect(svc.memoryParks.get('a')).toMatchObject({ mode: 'paper' });
+    expect(store.parks).toEqual([]);
+    expect(readyToBuyService.isRowClaimed('a')).toBe(false);
+    expect(await readyToBuyService.promoteSignal('a')).toBe('parked');
+    expect(readyToBuyService.isRowClaimed('a')).toBe(false);
+  });
+
+  it('a throwing charge with park_ms OFF ⇒ the row is disposed (deleted_park_off)', async () => {
+    constants.set('rtb_promotion.max_promotion_attempts.crypto_spot', 20);
+    store.rows = [row('a')];
+    await hold('a');
+    store.incrementThrows = true;
+    expect(await readyToBuyService.finalizePromotion('a', 'RESTORE_COSTLY')).toBe('deleted_park_off');
+    expect(store.rows).toEqual([]);
+    expect(svc.memoryParks.has('a')).toBe(false);
+  });
+
+  it('a throwing park ⇒ parked_memory', async () => {
+    setOn();
+    store.rows = [row('a')];
+    await hold('a');
+    store.parkThrows = true;
+    expect(await readyToBuyService.finalizePromotion('a', 'DISCARD')).toBe('parked_memory');
+    expect(svc.memoryParks.has('a')).toBe(true);
+    expect(store.rows.map((r) => r.id)).toEqual(['a']);
+  });
+
+  it('an expired memory park is pruned and the row is promotable again', async () => {
+    store.rows = [row('a')];
+    svc.memoryParks.set('a', { mode: 'paper', untilMs: Date.now() - 1, why: 't' });
+    expect(await readyToBuyService.promoteSignal('a')).toBe('claimed');
+    expect(svc.memoryParks.has('a')).toBe(false);
+  });
+
+  // Latent fix (gate B): a NULL hold belongs to an operation still reading (promoteSignal) or to expireSignal/parkUnclaimed.
+  it('finalize on a null hold ⇒ released, no write, and the other operation keeps its hold', async () => {
+    setOn();
+    store.rows = [row('a')];
+    svc.claimedRows.set('a', null);
+    expect(await readyToBuyService.finalizePromotion('a', 'OPENED')).toBe('released');
+    expect(await readyToBuyService.finalizePromotion('a', 'DISCARD')).toBe('released');
+    expect(readyToBuyService.isRowClaimed('a')).toBe(true);
+    expect(store.rows.map((r) => r.id)).toEqual(['a']);
+    expect(store.parks).toEqual([]);
+    expect(store.increments).toEqual([]);
   });
 
   it('a row that was never held ⇒ released, no write of any kind', async () => {
@@ -427,14 +543,57 @@ describe('4. finalizePromotion — each verdict, and the hold always released', 
 });
 
 // ── 5. parkUnclaimed ────────────────────────────────────────────────────────────────────────────────────────────────────
-describe('5. parkUnclaimed — the pre-claim park', () => {
-  it('parks with the class park_ms; missing row ⇒ missing; park_ms 0 ⇒ charged', async () => {
+describe('5. parkUnclaimed — the pre-claim disposal', () => {
+  it('park_ms set ⇒ parks with the class park_ms; a missing row ⇒ missing', async () => {
     constants.set('rtb_promotion.park_ms.crypto_spot', 1_800_000);
     store.rows = [row('a')];
-    expect(await readyToBuyService.parkUnclaimed('a', 'crypto_spot', 'stop refusal')).toBe('parked');
-    expect(await readyToBuyService.parkUnclaimed('gone', 'crypto_spot', 'stop refusal')).toBe('missing');
-    expect(await readyToBuyService.parkUnclaimed('a', 'xstock_spot', 'whole_exposure_cap')).toBe('charged');
+    expect(await readyToBuyService.parkUnclaimed('a', 'paper', 'crypto_spot', 'stop refusal')).toBe('parked');
+    expect(await readyToBuyService.parkUnclaimed('gone', 'paper', 'crypto_spot', 'stop refusal')).toBe('missing');
     expect(store.parks.map((p) => p.id)).toEqual(['a', 'gone']);
+    expect(store.rows.map((r) => r.id)).toEqual(['a']);
+  });
+
+  it('park_ms OFF ⇒ deletes the row (pre-batch behaviour) under a hold it releases; a missing row ⇒ missing', async () => {
+    store.rows = [row('x', 'xstock_spot'), row('y', 'xstock_spot')];
+    expect(await readyToBuyService.parkUnclaimed('x', 'paper', 'xstock_spot', 'whole_exposure_cap')).toBe('deleted_park_off');
+    expect(await readyToBuyService.parkUnclaimed('gone', 'paper', 'xstock_spot', 'whole_exposure_cap')).toBe('missing');
+    expect(store.rows.map((r) => r.id)).toEqual(['y']);
+    expect(store.parks).toEqual([]);
+    expect(readyToBuyService.isRowClaimed('x')).toBe(false);
+    expect(readyToBuyService.isRowClaimed('gone')).toBe(false);
+  });
+
+  it('park_ms OFF and the row is held ⇒ claimed_elsewhere, nothing deleted, the hold untouched', async () => {
+    store.rows = [row('h')];
+    await hold('h');
+    expect(await readyToBuyService.parkUnclaimed('h', 'paper', 'crypto_spot', 'stop refusal')).toBe('claimed_elsewhere');
+    expect(store.rows.map((r) => r.id)).toEqual(['h']);
+    expect(readyToBuyService.isRowClaimed('h')).toBe(true);
+  });
+
+  it('an unreadable park_ms ⇒ unresolved, the row left as it is', async () => {
+    constants.set('rtb_promotion.park_ms.crypto_spot', new Error('read failed (test)'));
+    store.rows = [row('a')];
+    expect(await readyToBuyService.parkUnclaimed('a', 'paper', 'crypto_spot', 'stop refusal')).toBe('unresolved');
+    expect(store.rows.map((r) => r.id)).toEqual(['a']);
+    expect(store.parks).toEqual([]);
+  });
+
+  it('a throwing park ⇒ parked_memory', async () => {
+    constants.set('rtb_promotion.park_ms.crypto_spot', 1_800_000);
+    store.rows = [row('a')];
+    store.parkThrows = true;
+    expect(await readyToBuyService.parkUnclaimed('a', 'paper', 'crypto_spot', 'stop refusal')).toBe('parked_memory');
+    expect(svc.memoryParks.has('a')).toBe(true);
+  });
+
+  it('park_ms OFF and the delete throws ⇒ delete_pending (opened=false); promoteSignal refuses it as parked', async () => {
+    store.rows = [row('a')];
+    store.deleteThrows = true;
+    expect(await readyToBuyService.parkUnclaimed('a', 'paper', 'crypto_spot', 'stop refusal')).toBe('delete_pending');
+    expect(svc.pendingDeletes.get('a')).toMatchObject({ mode: 'paper', opened: false });
+    expect(readyToBuyService.isRowClaimed('a')).toBe(false);
+    expect(await readyToBuyService.promoteSignal('a')).toBe('parked');
   });
 });
 
@@ -453,14 +612,39 @@ describe('7. A-8 — clearQueue(mode) drops that mode\'s refresh entries and pen
     store.rows = [row('p'), { ...row('l'), mode: 'live' }];
     svc.signalRefreshStates.set('paper:sig-p', { isRefreshing: false });
     svc.signalRefreshStates.set('live:sig-l', { isRefreshing: false });
-    svc.pendingOpenedDeletes.set('p-old', { mode: 'paper', signalId: 'sig-p-old' });
-    svc.pendingOpenedDeletes.set('l-old', { mode: 'live', signalId: 'sig-l-old' });
+    const owed = (mode: string, id: string) => ({ mode, signalId: `sig-${id}`, queuedAt: new Date(), opened: true, why: 'test' });
+    svc.pendingDeletes.set('p-old', owed('paper', 'p-old'));
+    svc.pendingDeletes.set('l-old', owed('live', 'l-old'));
+    svc.memoryParks.set('p-mem', { mode: 'paper', untilMs: Date.now() + 60_000, why: 'test' });
+    svc.memoryParks.set('l-mem', { mode: 'live', untilMs: Date.now() + 60_000, why: 'test' });
     expect(await readyToBuyService.clearQueue('paper')).toBe(1);
     expect(svc.signalRefreshStates.has('paper:sig-p')).toBe(false);
     expect(svc.signalRefreshStates.has('live:sig-l')).toBe(true);
-    expect(svc.pendingOpenedDeletes.has('p-old')).toBe(false);
-    expect(svc.pendingOpenedDeletes.has('l-old')).toBe(true);
+    expect(svc.pendingDeletes.has('p-old')).toBe(false);
+    expect(svc.pendingDeletes.has('l-old')).toBe(true);
+    expect(svc.memoryParks.has('p-mem')).toBe(false);
+    expect(svc.memoryParks.has('l-mem')).toBe(true);
     expect(store.rows.map((r) => r.id)).toEqual(['l']);
+  });
+
+  it('JC10: a clear under an in-flight promotion names the claim; the promotion keeps its hold and releases it itself', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    store.rows = [row('p'), row('q')];
+    await hold('p');
+    svc.claimedRows.set('n', null);
+    expect(await readyToBuyService.clearQueue('paper')).toBe(2);
+    const line = warn.mock.calls.map((c) => String(c[0])).find((m) => m.includes('[CLEAR_WITH_CLAIMS]'));
+    expect(line).toContain('mode=paper claimed=1 ids=p nullHolds=1');
+    expect(readyToBuyService.isRowClaimed('p')).toBe(true);
+    expect(await readyToBuyService.finalizePromotion('p', 'RESTORE_CHEAP')).toBe('missing');
+    expect(readyToBuyService.isRowClaimed('p')).toBe(false);
+  });
+
+  it('a clear with no holds logs no CLEAR_WITH_CLAIMS line', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    store.rows = [row('p')];
+    await readyToBuyService.clearQueue('paper');
+    expect(warn.mock.calls.some((c) => String(c[0]).includes('[CLEAR_WITH_CLAIMS]'))).toBe(false);
   });
 });
 // ── 8. P11 — the claim deletes nothing except a stale plan; a held row is never expired from under it ───────────────────
@@ -491,5 +675,100 @@ describe('8. P11 — the claim holds, it does not delete', () => {
     expect(store.deletes).toEqual([]);
     expect(readyToBuyService.isRowClaimed('a')).toBe(true);
     expect(await readyToBuyService.finalizePromotion('a', 'RESTORE_GLOBAL')).toBe('released');
+  });
+});
+
+// ── 9. Gate B-1 / B-2(i) / JC6 — owed deletes, unreadable settings, promoteSignal's own park refusal ────────────────────────
+describe('9. gate B — owed deletes are incarnation-scoped and never run under a hold; settings refuse when unreadable', () => {
+  beforeEach(() => {
+    vi.spyOn(svc, 'passesGeometryFloor').mockReturnValue(true);
+    vi.spyOn(svc, 'computeRankKey').mockReturnValue(1);
+    vi.spyOn(svc, 'captureShadowPool').mockResolvedValue(undefined);
+  });
+  const owed = (r: any, opened = true, queuedAt: Date = r.queuedAt) =>
+    svc.pendingDeletes.set(r.id, { mode: r.mode, signalId: r.signalId, queuedAt, opened, why: 'test' });
+
+  it('B-1(a): the ranker hides an owed row and a memory-parked row, but not a re-issue of an owed row', async () => {
+    const o = row('owed');
+    const re = row('reissued');
+    store.rows = [o, re, row('mem'), row('free')];
+    owed(o);
+    owed(re, true, new Date(re.queuedAt.getTime() - 5_000)); // owed for an EARLIER incarnation
+    svc.memoryParks.set('mem', { mode: 'paper', untilMs: Date.now() + 60_000, why: 'test' });
+    const ranked = (await readyToBuyService.getRankedSignals('paper', 15)).map((r) => r.id).sort();
+    expect(ranked).toEqual(['free', 'reissued']);
+  });
+
+  it('B-1(ii): the retry deletes only the incarnation it was owed for — a re-issued row survives and the entry settles', async () => {
+    const a = row('a');
+    store.rows = [a, row('b')];
+    owed(a, true, new Date(a.queuedAt.getTime() - 5_000));
+    await hold('b');
+    expect(await readyToBuyService.finalizePromotion('b', 'RESTORE_GLOBAL')).toBe('released');
+    expect(store.rows.map((r) => r.id).sort()).toEqual(['a', 'b']);
+    expect(svc.pendingDeletes.has('a')).toBe(false);
+  });
+
+  it('B-1(iii): the retry skips a row another operation holds, and runs once the hold is gone', async () => {
+    const a = row('a');
+    store.rows = [a, row('b')];
+    owed(a, false);
+    svc.claimedRows.set('a', null);
+    await hold('b');
+    expect(await readyToBuyService.finalizePromotion('b', 'RESTORE_GLOBAL')).toBe('released');
+    expect(store.rows.map((r) => r.id).sort()).toEqual(['a', 'b']);
+    expect(svc.pendingDeletes.has('a')).toBe(true);
+    expect(readyToBuyService.isRowClaimed('a')).toBe(true); // the other operation's hold is untouched
+    svc.claimedRows.delete('a');
+    await hold('b');
+    expect(await readyToBuyService.finalizePromotion('b', 'RESTORE_GLOBAL')).toBe('released');
+    expect(store.rows.map((r) => r.id)).toEqual(['b']);
+    expect(svc.pendingDeletes.has('a')).toBe(false);
+  });
+
+  it('B-1: promoteSignal refuses an owed row — opened ⇒ opened_pending_delete, not opened ⇒ parked — and leaves no hold', async () => {
+    const a = row('a');
+    const b = row('b');
+    store.rows = [a, b];
+    owed(a, true);
+    owed(b, false);
+    expect(await readyToBuyService.promoteSignal('a')).toBe('opened_pending_delete');
+    expect(await readyToBuyService.promoteSignal('b')).toBe('parked');
+    expect(readyToBuyService.isRowClaimed('a')).toBe(false);
+    expect(readyToBuyService.isRowClaimed('b')).toBe(false);
+  });
+
+  it('B-1: an owed entry for an EARLIER incarnation does not refuse the re-issued row', async () => {
+    const a = row('a');
+    store.rows = [a];
+    owed(a, true, new Date(a.queuedAt.getTime() - 5_000));
+    expect(await readyToBuyService.promoteSignal('a')).toBe('claimed');
+  });
+
+  it('JC6: promoteSignal refuses a DB-parked row itself (not only the ranker)', async () => {
+    store.rows = [row('a', 'crypto_spot', { promotionParkedUntil: new Date(Date.now() + 600_000) })];
+    expect(await readyToBuyService.promoteSignal('a')).toBe('parked');
+    expect(readyToBuyService.isRowClaimed('a')).toBe(false);
+  });
+
+  it.each([
+    ['park_ms', new Error('read failed (test)')],
+    ['park_ms', -1],
+    ['max_promotion_attempts', 'abc'],
+    ['max_promotion_attempts', Number.POSITIVE_INFINITY],
+  ])('B-2(i): rtb_promotion.%s = %s ⇒ promotion_setting_unresolved, no hold, nothing written', async (name, v) => {
+    constants.set(`rtb_promotion.${name}.crypto_spot`, v);
+    store.rows = [row('a')];
+    expect(await readyToBuyService.promoteSignal('a')).toBe('promotion_setting_unresolved');
+    expect(readyToBuyService.isRowClaimed('a')).toBe(false);
+    expect(store.rows.map((r) => r.id)).toEqual(['a']);
+    expect(store.parks).toEqual([]);
+    expect(store.increments).toEqual([]);
+  });
+
+  it('B-2(i): PROMOTE_REFUSAL_KIND maps the new refusals', () => {
+    expect(PROMOTE_REFUSAL_KIND.promotion_setting_unresolved).toBe('restore_global');
+    expect(PROMOTE_REFUSAL_KIND.opened_pending_delete).toBe('nothing_to_do');
+    expect(PROMOTE_REFUSAL_KIND.parked).toBe('defer');
   });
 });

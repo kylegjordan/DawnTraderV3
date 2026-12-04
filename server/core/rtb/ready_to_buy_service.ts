@@ -488,7 +488,7 @@ interface SignalRefreshState {
   rrFloor: { value: number | null; unresolved: boolean } | null;
 }
 
-/** `B-RTB-REFRESH-LIVE-PRICE` ([C1](b), `#1189`): what `promoteSignal` did; the engine opens only on `'deleted'`. */
+/** `B-RTB-REFRESH-LIVE-PRICE` ([C1](b), `#1189`): what `promoteSignal` did. Since #1136 the engine opens only on `'claimed'`. */
 // B-ENTRY-GATE (#1224) P11: 'stale_plan' (deleted, never opened) and 'plan_age_unresolved' (a bad limit row: not opened,
 // stays queued, loud). Every non-'deleted' outcome is already a refused claim at the engine (`CLAIM_REFUSED`).
 // P7: 'unpriced' — no admissible live ask within the class's promotion_price_max_age_ms; not opened, stays queued.
@@ -496,6 +496,11 @@ interface SignalRefreshState {
 // promotion (hidden from ranking and from every refresh write) until `finalizePromotion` decides its fate from the open's
 // outcome — deleted on OPENED, parked or charged and released otherwise. 'claimed_elsewhere' = another promotion holds it.
 // 'delete_failed' is gone with the delete. Only 'stale_plan' still deletes here (pre-audit §8.6).
+// Langston Step-4 gate B: 'parked' = the row carries a live park (DB `promotion_parked_until`, or the in-memory park a
+// faulted DB write left) — the park is a property of the row, refused here and not only hidden by the ranker (JC6).
+// 'opened_pending_delete' = a trade already OPENED from this row and its delete is still owed — never open it again
+// (B-1). 'promotion_setting_unresolved' = an `rtb_promotion` constant could not be read; refused like P11's unreadable
+// limit, never treated as OFF (B-2(i)).
 export type PromoteOutcome =
   | 'claimed'
   | 'missing'
@@ -503,7 +508,10 @@ export type PromoteOutcome =
   | 'claimed_elsewhere'
   | 'stale_plan'
   | 'plan_age_unresolved'
-  | 'unpriced';
+  | 'unpriced'
+  | 'parked'
+  | 'opened_pending_delete'
+  | 'promotion_setting_unresolved';
 /** Every non-'claimed' outcome, for the engine's `deferredPreClaim{by reason}` counter. */
 export type PromoteRefusal = Exclude<PromoteOutcome, 'claimed'>;
 /** C-5 compile-time exhaustiveness: adding a PromoteOutcome member without classifying it here fails to compile. */
@@ -514,7 +522,24 @@ export const PROMOTE_REFUSAL_KIND = {
   unpriced: 'defer',
   plan_age_unresolved: 'restore_global',
   stale_plan: 'deleted',
+  parked: 'defer',
+  opened_pending_delete: 'nothing_to_do',
+  promotion_setting_unresolved: 'restore_global',
 } as const satisfies Record<PromoteRefusal, 'nothing_to_do' | 'defer' | 'restore_global' | 'deleted'>;
+/** #1136 gate B: what a filled promotion claim holds. `parkMs`/`cap` are 0 when the setting is OFF (absent). */
+interface PromotionClaim {
+  mode: TradingMode;
+  signalId: string;
+  assetClass: string | null;
+  queuedAt: Date;
+  parkMs: number;
+  cap: number;
+}
+/** #1136 gate B-2(i): an rtb_promotion setting read. MISSING (no row) or exactly 0 is OFF; a read that THREW, or a present
+ *  value that is negative, NaN or not finite, is UNREADABLE and refuses the promotion — the P11 posture, never OFF. */
+type PromotionSetting = { kind: 'value'; value: number } | { kind: 'off' } | { kind: 'unreadable'; why: string };
+export type FinalizeOutcome = 'deleted' | 'delete_pending' | 'deleted_park_off' | 'charged' | 'parked' | 'parked_memory' | 'released' | 'missing';
+export type ParkUnclaimedOutcome = 'parked' | 'parked_memory' | 'deleted_park_off' | 'delete_pending' | 'claimed_elsewhere' | 'missing' | 'unresolved';
 /** `B-RTB-REFRESH-LIVE-PRICE` OBJ-3: one shadow row per signal per hour, plus one on a verdict change no sooner than
  *  `RTB_PRICE_SHADOW_CHANGE_MIN_MS` after the last (Langston Step-4 CONDITION 3) — at most 7 rows per signal per hour. */
 const RTB_PRICE_SHADOW_SAMPLE_MS = 3_600_000;
@@ -530,10 +555,19 @@ class ReadyToBuyService {
   // afterwards can update or delete the row while the claim checks run. Released by promoteSignal itself on any refusal;
   // on 'claimed' it is filled and released only by finalizePromotion. While held, the refresh neither updates nor deletes
   // the row, expireSignal skips it, and getRankedSignals does not return it.
-  private readonly claimedRows = new Map<string, { mode: TradingMode; signalId: string; assetClass: string | null } | null>();
-  // Rows whose trade OPENED but whose delete failed: kept queued (the 19F active-symbol guard hides them from ranking) and
-  // retried at the next finalizePromotion (pre-audit §8.6).
-  private readonly pendingOpenedDeletes = new Map<string, { mode: TradingMode; signalId: string }>();
+  // The filled claim carries the row's `queuedAt` (its incarnation — the upsert keeps id/signalId and rewrites queuedAt)
+  // and the two rtb_promotion settings read at claim time, so finalizePromotion decides on the values the claim saw.
+  private readonly claimedRows = new Map<string, PromotionClaim | null>();
+  // Deletes this process OWES and could not complete because the delete THREW (Langston gate B-1, B-2(ii)):
+  //   opened=true  — the row's trade OPENED; the row must never open again. It is also parked in the DB where that write
+  //                  succeeds (persisted, re-issue-proof, survives a restart).
+  //   opened=false — park_ms is OFF and the row was refused (DISCARD / DISCARD_PARTIAL / cap hit), so it is owed a delete.
+  // Every entry is filtered from ranking, refused by promoteSignal, and retried at the next finalizePromotion — deleting only
+  // the incarnation it was owed for (`queuedAt`), and never a row another operation holds (`claimedRows`).
+  private readonly pendingDeletes = new Map<string, { mode: TradingMode; signalId: string; queuedAt: Date; opened: boolean; why: string }>();
+  // In-memory parks (gate B-2(iii)): written when the DB park or the attempt charge THREW, so the verdict is not lost and
+  // the row does not go back into the pool for free. Consulted by the ranker and by promoteSignal; pruned on expiry.
+  private readonly memoryParks = new Map<string, { mode: TradingMode; untilMs: number; why: string }>();
   private readonly _promotionSettingOffLogged = new Set<string>(); // once per constant:class per process
   private engineStartTimes: Map<TradingMode, number> = new Map(); // Phase 8.8.4-C.6: Track engine start for TCL failsafe
   private tclFailsafeTriggered: Map<TradingMode, boolean> = new Map(); // Phase 8.8.4-C.6: Track if failsafe was triggered
@@ -632,15 +666,27 @@ class ReadyToBuyService {
     this.signalRefreshStates.delete(this._refreshKey(mode, signalId));
   }
 
-  /** Pre-audit A-8: shed every in-memory refresh entry and pending opened-delete of a mode whose rows were all deleted. */
+  /** Pre-audit A-8: shed every in-memory refresh entry, owed delete and memory park of a mode whose rows were all deleted. */
   private _dropModeState(mode: TradingMode): void {
     const prefix = `${mode}:`;
     for (const key of Array.from(this.signalRefreshStates.keys())) {
       if (key.startsWith(prefix)) this.signalRefreshStates.delete(key);
     }
-    for (const [rowId, p] of Array.from(this.pendingOpenedDeletes.entries())) {
-      if (p.mode === mode) this.pendingOpenedDeletes.delete(rowId);
+    for (const [rowId, p] of Array.from(this.pendingDeletes.entries())) {
+      if (p.mode === mode) this.pendingDeletes.delete(rowId);
     }
+    for (const [rowId, p] of Array.from(this.memoryParks.entries())) {
+      if (p.mode === mode) this.memoryParks.delete(rowId);
+    }
+  }
+
+  /** Gate B-2(iii): a live in-memory park on this row (expired entries are pruned on read). */
+  private _memoryParked(rowId: string, nowMs: number = Date.now()): boolean {
+    const p = this.memoryParks.get(rowId);
+    if (!p) return false;
+    if (p.untilMs > nowMs) return true;
+    this.memoryParks.delete(rowId);
+    return false;
   }
 
 
@@ -921,40 +967,53 @@ class ReadyToBuyService {
 
       // Directive 8.8.4-A3.R8.5: Deduplicate during refresh
       // Track seen symbol+strategy pairs to prevent duplicates in the pool
-      const seenPairs = new Set<string>();
       const deduplicatedSignals: typeof signals = [];
       let duplicateCount = 0;
-      
+
+      // #1136 Langston gate B point 8: the survivor of a (symbol, strategy) pair is chosen by its promotion budget, not by
+      // arrival order — otherwise the dedup can delete the PARKED copy and the twin restarts at attempts=0, unparked (the
+      // hole C-4 closed at the upsert, one path over). Order: held by a promotion > a live park (DB or in-memory) > more
+      // promotion attempts > first seen. A held row is NEVER deleted, whether or not it survives.
+      const _dedupNowMs = Date.now();
+      const _survivorRank = (s: (typeof signals)[number]): [number, number, number] => {
+        const held = this.claimedRows.has(s.id) ? 1 : 0;
+        const dbParkMs = s.promotionParkedUntil ? new Date(s.promotionParkedUntil).getTime() : 0;
+        const parked = dbParkMs > _dedupNowMs || this._memoryParked(s.id, _dedupNowMs) ? 1 : 0;
+        return [held, parked, s.promotionAttempts ?? 0];
+      };
+      const survivorByPair = new Map<string, (typeof signals)[number]>();
       for (const signal of signals) {
-        // A3.R9.0: Enhanced dedup key includes createdAt timestamp bucket (minute-level)
-        const createdAtBucket = signal.queuedAt 
-          ? new Date(signal.queuedAt).toISOString().substring(0, 16) // YYYY-MM-DDTHH:MM
-          : 'unknown';
         // Directive A3.R9.0.C: Normalize symbol via Kraken Resolver for consistent comparisons
-        const normalizedSymbol = normalizePairKey(signal.symbol);
-        const pairKey = `${normalizedSymbol}:${signal.strategy}`;
-        const fullDedupKey = `${pairKey}:${createdAtBucket}`;
-        
-        if (!seenPairs.has(pairKey)) {
-          seenPairs.add(pairKey);
+        const pairKey = `${normalizePairKey(signal.symbol)}:${signal.strategy}`;
+        const current = survivorByPair.get(pairKey);
+        if (!current) { survivorByPair.set(pairKey, signal); continue; }
+        const a = _survivorRank(signal), b = _survivorRank(current);
+        // Strictly better on the first differing key replaces the incumbent; a tie keeps the first seen.
+        const better = a[0] !== b[0] ? a[0] > b[0] : a[1] !== b[1] ? a[1] > b[1] : a[2] > b[2];
+        if (better) survivorByPair.set(pairKey, signal);
+      }
+
+      for (const signal of signals) {
+        const pairKey = `${normalizePairKey(signal.symbol)}:${signal.strategy}`;
+        if (survivorByPair.get(pairKey) === signal) {
           deduplicatedSignals.push(signal);
-        } else {
-          // B-RTB-PROMOTION-RETRY-STORM P1: a row held by an in-flight promotion is never deleted under it.
-          if (this.claimedRows.has(signal.id)) continue;
-          // Latch BEFORE the awaited delete so a promotion arriving during the await sees 'refreshing' and defers,
-          // instead of claiming a row this delete is about to remove.
-          const _dupState = this.getSignalRefreshState(mode, signal.signalId);
-          _dupState.isRefreshing = true;
-          try {
-            // A3.R9.0: Delete older duplicates immediately (not just mark expired)
-            await storage.deleteRtbSignals({ mode, id: signal.id });
-          } finally {
-            this._dropState(mode, signal.signalId);
-          }
-          duplicateCount++;
-          performanceMonitor.recordQueueRemove(1);
-          console.log(`[A3.R9.2][RTB_DEDUP] Deleted duplicate ${pairKey} id=${signal.id}`);
+          continue;
         }
+        // B-RTB-PROMOTION-RETRY-STORM P1: a row held by an in-flight promotion is never deleted under it.
+        if (this.claimedRows.has(signal.id)) continue;
+        // Latch BEFORE the awaited delete so a promotion arriving during the await sees 'refreshing' and defers,
+        // instead of claiming a row this delete is about to remove.
+        const _dupState = this.getSignalRefreshState(mode, signal.signalId);
+        _dupState.isRefreshing = true;
+        try {
+          // A3.R9.0: Delete older duplicates immediately (not just mark expired). Only the incarnation read here.
+          await storage.deleteRtbSignals({ mode, id: signal.id, queuedAt: new Date(signal.queuedAt) });
+        } finally {
+          this._dropState(mode, signal.signalId);
+        }
+        duplicateCount++;
+        performanceMonitor.recordQueueRemove(1);
+        console.log(`[A3.R9.2][RTB_DEDUP] Deleted duplicate ${pairKey} id=${signal.id}`);
       }
       
       if (duplicateCount > 0) {
@@ -1717,7 +1776,9 @@ class ReadyToBuyService {
       // A3.R9.0: Immediately delete instead of marking expired
       const removed = await storage.deleteRtbSignals({
         mode: signal.mode as 'live' | 'paper',
-        id: signal.id
+        id: signal.id,
+        // Gate B-1(ii): incarnation-scoped — a re-issue that landed after the read above is a new plan, not this one.
+        queuedAt: new Date(signal.queuedAt),
       });
       if (removed > 0) {
         this._dropState(signal.mode as TradingMode, signal.signalId);
@@ -1743,48 +1804,71 @@ class ReadyToBuyService {
    * The hold is taken at ENTRY, before the first await, so a refresh pass that starts while the checks below read cannot
    * delete the row underneath them. A pass that latched BEFORE the hold has either finished its delete (the read returns
    * nothing => 'missing') or still holds its latch (=> 'refreshing'). Every refusal releases the hold here.
-   *  - 'claimed'             held for this promotion: open it, then call finalizePromotion(id, verdict).
-   *  - 'claimed_elsewhere'   another in-flight promotion holds it: do not open.
-   *  - 'missing'             the row is gone: do not open.
-   *  - 'refreshing'          a refresh pass is evaluating it right now: do not open; it stays queued.
-   *  - 'stale_plan'          over the P11 plan-age limit: DELETED here, never opened (the one delete left on this path).
-   *  - 'plan_age_unresolved' a limit row is bad or unreadable: not opened, stays queued (engine-wide, not charged).
-   *  - 'unpriced'            no recent priced pass (P7): not opened, stays queued.
-   * 'deleted' and 'delete_failed' are gone with the delete.
+   *  - 'claimed'                      held for this promotion: open it, then call finalizePromotion(id, verdict).
+   *  - 'claimed_elsewhere'            another in-flight promotion holds it: do not open.
+   *  - 'missing'                      the row is gone: do not open.
+   *  - 'parked'                       the row carries a live park (DB or in-memory), or a refused delete is owed: do not
+   *                                   open (Langston gate B JC6 — the park is a property of the row, not of one caller).
+   *  - 'opened_pending_delete'        a trade already OPENED from this incarnation; its delete is owed: never open again.
+   *  - 'refreshing'                   a refresh pass is evaluating it right now: do not open; it stays queued.
+   *  - 'stale_plan'                   over the P11 plan-age limit: DELETED here, never opened.
+   *  - 'plan_age_unresolved'          a limit row is bad or unreadable: not opened, stays queued (engine-wide, not charged).
+   *  - 'unpriced'                     no recent priced pass (P7): not opened, stays queued.
+   *  - 'promotion_setting_unresolved' an rtb_promotion setting could not be read: not opened, stays queued (gate B-2(i)).
    */
   async promoteSignal(signalId: string): Promise<PromoteOutcome> {
-    if (this.claimedRows.has(signalId)) {
-      console.warn(`[B-RTB-PROMOTION-RETRY-STORM][CLAIMED_ELSEWHERE] id=${signalId} — another promotion holds this row; not opened`);
+    // Gate B JC9: ONE identifier. getRtbSignalById keys on the row id, so the param, the row id and the hold key are one
+    // value; every use below reads `rowId` so a later reader cannot pull them apart.
+    const rowId = signalId;
+    if (this.claimedRows.has(rowId)) {
+      console.warn(`[B-RTB-PROMOTION-RETRY-STORM][CLAIMED_ELSEWHERE] id=${rowId} — another promotion holds this row; not opened`);
       return 'claimed_elsewhere';
     }
-    this.claimedRows.set(signalId, null); // held, row not yet read: synchronous, before the first await
+    if (this._memoryParked(rowId)) {
+      console.warn(`[B-RTB-PROMOTION-RETRY-STORM][PROMOTION_PARKED] id=${rowId} source=memory — parked; not opened`);
+      return 'parked';
+    }
+    this.claimedRows.set(rowId, null); // held, row not yet read: synchronous, before the first await
     let held = false;
     try {
-      const signal = await storage.getRtbSignalById(signalId);
+      const signal = await storage.getRtbSignalById(rowId);
       if (!signal) {
-        console.warn(`[A3.R9.2][RTB] Cannot promote - signal ${signalId} not found`);
+        console.warn(`[A3.R9.2][RTB] Cannot promote - signal ${rowId} not found`);
         return 'missing';
       }
       const normalizedSymbol = normalizePairKey(signal.symbol);
       const oldStatus = signal.status || 'active';
       const mode = signal.mode as TradingMode;
+      const queuedAt = new Date(signal.queuedAt);
+      // Gate B-1: a delete this process owes on THIS incarnation — never open it (opened=true: a trade already exists).
+      const owed = this.pendingDeletes.get(rowId);
+      if (owed && owed.queuedAt.getTime() === queuedAt.getTime()) {
+        console.warn(`[B-RTB-PROMOTION-RETRY-STORM][PROMOTION_REFUSED_DELETE_OWED] id=${rowId} opened=${owed.opened} why=${owed.why} — a delete is owed on this row; not opened`);
+        return owed.opened ? 'opened_pending_delete' : 'parked';
+      }
+      // Gate B JC6: the DB park refuses here too, not only in the ranker's view.
+      const parkedUntilMs = signal.promotionParkedUntil ? new Date(signal.promotionParkedUntil).getTime() : NaN;
+      if (Number.isFinite(parkedUntilMs) && parkedUntilMs > Date.now()) {
+        console.warn(`[B-RTB-PROMOTION-RETRY-STORM][PROMOTION_PARKED] id=${rowId} source=db until=${new Date(parkedUntilMs).toISOString()} — parked; not opened`);
+        return 'parked';
+      }
       if (this.isSignalRefreshing(mode, signal.signalId)) {
-        console.warn(`[B-RTB-REFRESH-LIVE-PRICE][PROMOTION_DEFERRED] symbol=${normalizedSymbol} id=${signalId} — a refresh pass is evaluating it; left queued`);
+        console.warn(`[B-RTB-REFRESH-LIVE-PRICE][PROMOTION_DEFERRED] symbol=${normalizedSymbol} id=${rowId} — a refresh pass is evaluating it; left queued`);
         return 'refreshing';
       }
       const promotionStartMs = Date.now();
       // ⭐ B-ENTRY-GATE (#1224) P11: the stale-plan limit — shipped with NO seeded row, so it is OFF and logs that once per
       // class per process (`server/core/rtb/plan-age-limit.ts` holds the reason of record).
+      const _p11Class = asValidAssetClass(signal.assetClass);
       {
-        const _p11Class = asValidAssetClass(signal.assetClass);
         let _p11Limit: unknown;
         try {
           _p11Limit = getCachedConstant('entry_gate', 'rtb_plan_max_age_ms', { exchange: '*', assetClass: _p11Class ?? '*', strategy: '*', regime: '*' });
         } catch (err) {
-          console.error(`[B-ENTRY-GATE][P11][PLAN_AGE_UNRESOLVED] symbol=${normalizedSymbol} id=${signalId}: ${err instanceof Error ? err.message : String(err)} — not opened, stays queued`);
+          console.error(`[B-ENTRY-GATE][P11][PLAN_AGE_UNRESOLVED] symbol=${normalizedSymbol} id=${rowId}: ${this._err(err)} — not opened, stays queued`);
           return 'plan_age_unresolved';
         }
-        const _p11AgeMs = signal.queuedAt ? Date.now() - new Date(signal.queuedAt).getTime() : Number.NaN;
+        const _p11AgeMs = signal.queuedAt ? Date.now() - queuedAt.getTime() : Number.NaN;
         const _p11 = decidePlanAge({ ageMs: _p11AgeMs, limitMs: _p11Limit });
         if (_p11 === 'off') {
           const k = `${mode}:${_p11Class ?? 'unresolved'}`;
@@ -1793,13 +1877,17 @@ class ReadyToBuyService {
             console.log(`[B-ENTRY-GATE][P11][PLAN_AGE_LIMIT_OFF] mode=${mode} class=${_p11Class ?? 'unresolved'} — no entry_gate.rtb_plan_max_age_ms row; the stale-plan limit is OFF (value withdrawn: age does not separate outcome). Logged once per class per process.`);
           }
         } else if (_p11 === 'invalid_limit' || _p11 === 'age_unknown') {
-          console.error(`[B-ENTRY-GATE][P11][PLAN_AGE_UNRESOLVED] symbol=${normalizedSymbol} id=${signalId} decision=${_p11} limit=${String(_p11Limit)} queuedAt=${String(signal.queuedAt)} — not opened, stays queued`);
+          console.error(`[B-ENTRY-GATE][P11][PLAN_AGE_UNRESOLVED] symbol=${normalizedSymbol} id=${rowId} decision=${_p11} limit=${String(_p11Limit)} queuedAt=${String(signal.queuedAt)} — not opened, stays queued`);
           return 'plan_age_unresolved';
         } else if (_p11 === 'stale') {
-          const removedStale = await storage.deleteRtbSignals({ mode, id: signal.id });
-          this._dropState(mode, signal.signalId);
+          // Incarnation-scoped (gate B-1(ii)): a re-issue that landed after the read is a different plan and is not deleted.
+          const removedStale = await storage.deleteRtbSignals({ mode, id: rowId, queuedAt });
+          if (removedStale > 0) {
+            this._dropState(mode, signal.signalId);
+            performanceMonitor.recordQueueRemove(removedStale);
+          }
           this.logRtbTrace(mode, normalizedSymbol, signal.strategy, oldStatus, 'deleted', 'stale_plan');
-          console.log(`[B-ENTRY-GATE][P11][STALE_PLAN] symbol=${normalizedSymbol} id=${signalId} ageMs=${_p11AgeMs} limitMs=${String(_p11Limit)} removed=${removedStale} — not opened`);
+          console.log(`[B-ENTRY-GATE][P11][STALE_PLAN] symbol=${normalizedSymbol} id=${rowId} ageMs=${_p11AgeMs} limitMs=${String(_p11Limit)} removed=${removedStale} — not opened`);
           return 'stale_plan';
         }
         // ⭐ B-ENTRY-GATE (#1224) P7: promotion needs a PRICED pass recently — a plan the refresh could not price against an
@@ -1809,7 +1897,7 @@ class ReadyToBuyService {
         try {
           _p7Limit = getCachedConstant('entry_gate', 'promotion_price_max_age_ms', { exchange: '*', assetClass: _p11Class ?? '*', strategy: '*', regime: '*' });
         } catch (err) {
-          console.error(`[B-ENTRY-GATE][P7][PRICE_AGE_UNRESOLVED] symbol=${normalizedSymbol} id=${signalId}: ${err instanceof Error ? err.message : String(err)} — not opened, stays queued`);
+          console.error(`[B-ENTRY-GATE][P7][PRICE_AGE_UNRESOLVED] symbol=${normalizedSymbol} id=${rowId}: ${this._err(err)} — not opened, stays queued`);
           return 'plan_age_unresolved';
         }
         if (_p7Limit === undefined) {
@@ -1821,53 +1909,74 @@ class ReadyToBuyService {
         } else {
           const _p7Lim = Number(_p7Limit);
           if (!(Number.isFinite(_p7Lim) && _p7Lim > 0)) {
-            console.error(`[B-ENTRY-GATE][P7][PRICE_AGE_UNRESOLVED] symbol=${normalizedSymbol} id=${signalId} limit=${String(_p7Limit)} — not a positive number; not opened, stays queued`);
+            console.error(`[B-ENTRY-GATE][P7][PRICE_AGE_UNRESOLVED] symbol=${normalizedSymbol} id=${rowId} limit=${String(_p7Limit)} — not a positive number; not opened, stays queued`);
             return 'plan_age_unresolved';
           }
           const _p7At = (signal as any).lastPricedAt ? new Date((signal as any).lastPricedAt).getTime() : Number.NaN;
           const _p7AgeMs = Date.now() - _p7At;
           if (!(Number.isFinite(_p7AgeMs) && _p7AgeMs <= _p7Lim)) {
-            console.log(`[B-ENTRY-GATE][P7][UNPRICED] symbol=${normalizedSymbol} id=${signalId} class=${_p11Class} lastPricedAt=${String((signal as any).lastPricedAt ?? 'never')} ageMs=${Number.isFinite(_p7AgeMs) ? _p7AgeMs : 'never'} limitMs=${_p7Lim} unpricedPasses=${String((signal as any).consecutiveUnpricedPasses ?? 0)} — not opened, stays queued`);
+            console.log(`[B-ENTRY-GATE][P7][UNPRICED] symbol=${normalizedSymbol} id=${rowId} class=${_p11Class} lastPricedAt=${String((signal as any).lastPricedAt ?? 'never')} ageMs=${Number.isFinite(_p7AgeMs) ? _p7AgeMs : 'never'} limitMs=${_p7Lim} unpricedPasses=${String((signal as any).consecutiveUnpricedPasses ?? 0)} — not opened, stays queued`);
             return 'unpriced';
           }
         }
       }
+      // Gate B-2(i): the two rtb_promotion settings are read HERE, before the claim, with P11's posture — an unreadable
+      // setting refuses the promotion (stays queued, engine-wide, uncharged); it never silently disables the protection.
+      const parkSetting = this._promotionSetting('park_ms', signal.assetClass ?? null);
+      const capSetting = this._promotionSetting('max_promotion_attempts', signal.assetClass ?? null);
+      for (const [name, s] of [['park_ms', parkSetting], ['max_promotion_attempts', capSetting]] as const) {
+        if (s.kind === 'unreadable') {
+          console.error(`[B-RTB-PROMOTION-RETRY-STORM][SETTING_UNRESOLVED] symbol=${normalizedSymbol} id=${rowId} rtb_promotion.${name} class=${_p11Class ?? 'unresolved'}: ${s.why} — not opened, stays queued`);
+          return 'promotion_setting_unresolved';
+        }
+      }
       // THE CLAIM: fill the hold. Nothing is deleted; finalizePromotion owns the row from here.
-      this.claimedRows.set(signal.id, { mode, signalId: signal.signalId, assetClass: signal.assetClass ?? null });
+      this.claimedRows.set(rowId, {
+        mode,
+        signalId: signal.signalId,
+        assetClass: signal.assetClass ?? null,
+        queuedAt,
+        parkMs: parkSetting.kind === 'value' ? parkSetting.value : 0,
+        cap: capSetting.kind === 'value' ? capSetting.value : 0,
+      });
       held = true;
-      console.log(`[B-RTB-PROMOTION-RETRY-STORM][PROMOTION_CLAIMED] symbol=${normalizedSymbol} id=${signalId} checks=${Date.now() - promotionStartMs}ms — held for the open`);
+      console.log(`[B-RTB-PROMOTION-RETRY-STORM][PROMOTION_CLAIMED] symbol=${normalizedSymbol} id=${rowId} checks=${Date.now() - promotionStartMs}ms — held for the open`);
       return 'claimed';
     } finally {
-      if (!held) this.claimedRows.delete(signalId);
+      if (!held) this.claimedRows.delete(rowId);
     }
   }
 
   /**
    * B-RTB-PROMOTION-RETRY-STORM (#1136, row 9j) P2 — decide a claimed row's fate from its open's verdict, then release it.
-   * Pre-audit §8.3 / §8.6 (authoritative over §0-§7):
-   *   OPENED          — delete the row. A failed delete keeps it queued (the 19F active-symbol guard hides it from ranking
-   *                     while the position is open) and is retried at the top of every later finalize.
-   *   RESTORE_CHEAP   — charge 1 attempt; at the cap, park.
-   *   RESTORE_COSTLY  — charge 4 attempts; at the cap, park.
-   *   DISCARD / DISCARD_PARTIAL — park now: the refusal is a property of the row, and deleting it would re-mint the same
-   *                     defect on the orchestrator's next issue (median 30 s, §8.1) — #1136 in its original form.
+   * Pre-audit §8.3 / §8.6 (authoritative over §0-§7), as amended by Langston's Step-4 gate B:
+   *   OPENED          — delete THIS incarnation (`queuedAt`). A delete that THREW is owed: the row is parked in the DB
+   *                     (persisted, re-issue-proof) where park_ms is set, held in `pendingDeletes` (refused by promoteSignal,
+   *                     hidden from the ranker) and retried at the next finalize. 0 rows removed = the row is already gone.
+   *   RESTORE_CHEAP   — charge 1 attempt; at the cap, dispose.
+   *   RESTORE_COSTLY  — charge 4 attempts; at the cap, dispose.
+   *   DISCARD / DISCARD_PARTIAL — dispose now: the refusal is a property of the row.
    *   RESTORE_GLOBAL  — no write: an engine-wide refusal is not charged to this row (counted by the engine, §8.5).
-   * The cap and park length are `rtb_promotion.max_promotion_attempts` / `rtb_promotion.park_ms`, per class, fail-closed: a
-   * missing or unreadable row reads as 0 (no cap / no park — today's behaviour, logged once per constant and class).
-   * The hold is ALWAYS released, whatever happens here.
+   * DISPOSE = park for `park_ms` where it is set; with park_ms OFF (no row, or 0), DELETE the row — the pre-batch behaviour,
+   * which bounded the retry at the orchestrator's re-issue instead of the pass cadence (gate B-2(ii)).
+   * A throw from the charge or the park keeps the verdict as an in-memory park the ranker and promoteSignal read (B-2(iii)).
+   * The cap and park length were read when the claim was taken (promoteSignal refuses an unreadable one).
+   * The hold is ALWAYS released by the call that owns it; a call on a row this promotion does not own changes nothing.
    */
-  async finalizePromotion(rowId: string, verdict: PromotionVerdict): Promise<'deleted' | 'delete_pending' | 'charged' | 'parked' | 'released' | 'missing'> {
-    await this._retryPendingOpenedDeletes(rowId);
+  async finalizePromotion(rowId: string, verdict: PromotionVerdict): Promise<FinalizeOutcome> {
+    // Latent fix (gate B): an absent OR null entry is not this promotion's claim — return before the try, so the finally
+    // can never release another operation's hold (expireSignal's, or a promoteSignal still reading).
     const claim = this.claimedRows.get(rowId);
+    if (!claim) return 'released';
     try {
-      if (!claim) return 'released'; // not held by a promotion (or held but never read): nothing to decide
-      const { mode, signalId, assetClass } = claim;
+      await this._retryPendingDeletes();
+      const { mode, signalId, queuedAt } = claim;
       if (verdict === 'OPENED') {
-        let removed = 0;
+        let removed: number;
         try {
-          removed = await storage.deleteRtbSignals({ mode, id: rowId });
+          removed = await storage.deleteRtbSignals({ mode, id: rowId, queuedAt });
         } catch (err) {
-          console.error(`[B-RTB-PROMOTION-RETRY-STORM][OPENED_DELETE_FAILED] id=${rowId}: ${err instanceof Error ? err.message : String(err)} — kept queued, retried on the next finalize`);
+          return await this._owedDelete(rowId, claim, true, `opened; delete threw: ${this._err(err)}`);
         }
         if (removed > 0) {
           this._dropState(mode, signalId);
@@ -1875,42 +1984,108 @@ class ReadyToBuyService {
           console.log(`[B-RTB-PROMOTION-RETRY-STORM][PROMOTED] id=${rowId} — opened; row deleted`);
           return 'deleted';
         }
-        this.pendingOpenedDeletes.set(rowId, { mode, signalId });
-        console.warn(`[B-RTB-PROMOTION-RETRY-STORM][OPENED_DELETE_PENDING] id=${rowId} — opened but the row was not deleted; retried on the next finalize`);
-        return 'delete_pending';
+        // 0 rows: the incarnation that opened is gone (a clear, an expiry) or was re-issued during the open — in which
+        // case the 19F active-symbol guard hides the new plan while the position is open (pre-batch parity).
+        console.warn(`[B-RTB-PROMOTION-RETRY-STORM][OPENED_ROW_ABSENT] id=${rowId} queuedAt=${queuedAt.toISOString()} — opened; no row of that incarnation left to delete`);
+        return 'missing';
       }
       if (verdict === 'RESTORE_GLOBAL') {
         console.log(`[B-RTB-PROMOTION-RETRY-STORM][RESTORED_GLOBAL] id=${rowId} — engine-wide refusal; released, not charged`);
         return 'released';
       }
-      const parkMs = this._promotionSetting('park_ms', assetClass);
       if (verdict === 'DISCARD' || verdict === 'DISCARD_PARTIAL') {
-        return await this._park(rowId, parkMs, `${verdict}`);
+        return await this._disposeRow(rowId, claim, verdict);
       }
       // RESTORE_CHEAP / RESTORE_COSTLY
       const weight = PROMOTION_WEIGHT[verdict];
-      const count = await storage.incrementPromotionAttempts(rowId, weight);
+      let count: number | null;
+      try {
+        count = await storage.incrementPromotionAttempts(rowId, weight);
+      } catch (err) {
+        return await this._faultPark(rowId, claim, `${verdict}; charge threw: ${this._err(err)}`);
+      }
       if (count === null) {
         console.log(`[B-RTB-PROMOTION-RETRY-STORM][RESTORE_MISSING] id=${rowId} verdict=${verdict} — the row is gone; nothing to charge`);
         return 'missing';
       }
-      const cap = this._promotionSetting('max_promotion_attempts', assetClass);
-      if (cap > 0 && count >= cap) {
-        return await this._park(rowId, parkMs, `cap ${count}/${cap}`);
+      if (claim.cap > 0 && count >= claim.cap) {
+        return await this._disposeRow(rowId, claim, `cap ${count}/${claim.cap}`);
       }
-      console.log(`[B-RTB-PROMOTION-RETRY-STORM][RESTORED] id=${rowId} verdict=${verdict} weight=${weight} attempts=${count}/${cap > 0 ? cap : 'uncapped'} — released`);
+      console.log(`[B-RTB-PROMOTION-RETRY-STORM][RESTORED] id=${rowId} verdict=${verdict} weight=${weight} attempts=${count}/${claim.cap > 0 ? claim.cap : 'uncapped'} — released`);
       return 'charged';
     } finally {
       this.claimedRows.delete(rowId);
     }
   }
 
-  /** Park a row for `parkMs`. park_ms = 0 (no row) degrades to today's behaviour: the row stays rankable (§8.3 residual). */
-  private async _park(rowId: string, parkMs: number, why: string): Promise<'parked' | 'charged' | 'missing'> {
-    if (!(parkMs > 0)) {
-      console.warn(`[B-RTB-PROMOTION-RETRY-STORM][PARK_OFF] id=${rowId} reason=${why} — rtb_promotion.park_ms is 0 for this class; not parked, released`);
-      return 'charged';
+  /** Dispose of a refused row (gate B-2(ii)): park it where park_ms is set, otherwise DELETE this incarnation. */
+  private async _disposeRow(rowId: string, claim: PromotionClaim, why: string): Promise<FinalizeOutcome> {
+    if (claim.parkMs > 0) {
+      try {
+        return await this._park(rowId, claim.parkMs, why);
+      } catch (err) {
+        this._memoryPark(rowId, claim.mode, claim.parkMs, `${why}; park threw: ${this._err(err)}`);
+        return 'parked_memory';
+      }
     }
+    let removed: number;
+    try {
+      removed = await storage.deleteRtbSignals({ mode: claim.mode, id: rowId, queuedAt: claim.queuedAt });
+    } catch (err) {
+      return await this._owedDelete(rowId, claim, false, `${why}; park_ms OFF; delete threw: ${this._err(err)}`);
+    }
+    if (removed > 0) {
+      this._dropState(claim.mode, claim.signalId);
+      performanceMonitor.recordQueueRemove(removed);
+      console.log(`[B-RTB-PROMOTION-RETRY-STORM][DELETED_PARK_OFF] id=${rowId} reason=${why} — rtb_promotion.park_ms is OFF for this class; refused row deleted (pre-batch behaviour)`);
+      return 'deleted_park_off';
+    }
+    console.log(`[B-RTB-PROMOTION-RETRY-STORM][DISPOSE_MISSING] id=${rowId} reason=${why} — the row of that incarnation is gone; nothing to delete`);
+    return 'missing';
+  }
+
+  /** Gate B-2(iii): the charge threw, so the verdict is kept in memory where a park is configured, else disposed. */
+  private async _faultPark(rowId: string, claim: PromotionClaim, why: string): Promise<FinalizeOutcome> {
+    if (claim.parkMs > 0) {
+      this._memoryPark(rowId, claim.mode, claim.parkMs, why);
+      return 'parked_memory';
+    }
+    return this._disposeRow(rowId, claim, why);
+  }
+
+  /**
+   * Gate B-1 / B-2(ii): a delete that THREW is owed. Recorded against this incarnation; for an OPENED row the row is also
+   * parked in the DB where park_ms is set, so a restart (which drops this map) still cannot re-open it.
+   */
+  private async _owedDelete(rowId: string, claim: PromotionClaim, opened: boolean, why: string): Promise<FinalizeOutcome> {
+    this.pendingDeletes.set(rowId, { mode: claim.mode, signalId: claim.signalId, queuedAt: claim.queuedAt, opened, why });
+    let dbPark = 'not attempted (park_ms OFF)';
+    if (opened && claim.parkMs > 0) {
+      try {
+        dbPark = await this._park(rowId, claim.parkMs, 'opened; delete owed');
+      } catch (err) {
+        dbPark = `threw: ${this._err(err)}`;
+      }
+    }
+    const onlyMemory = opened && dbPark !== 'parked';
+    const line = `[B-RTB-PROMOTION-RETRY-STORM][DELETE_PENDING] id=${rowId} opened=${opened} queuedAt=${claim.queuedAt.toISOString()} dbPark=${dbPark} why=${why} — owed; refused by promotion, hidden from ranking, retried at the next finalize`;
+    if (onlyMemory) {
+      console.error(`${line}. ONLY THE IN-PROCESS ENTRY protects this opened row: a restart before the retry leaves it to the 19F active-symbol guard alone.`);
+    } else {
+      console.warn(line);
+    }
+    return 'delete_pending';
+  }
+
+  /** Gate B-2(iii): an in-memory park, consulted by the ranker and by promoteSignal; lost on restart, so it is loud. */
+  private _memoryPark(rowId: string, mode: TradingMode, parkMs: number, why: string): void {
+    const untilMs = Date.now() + parkMs;
+    this.memoryParks.set(rowId, { mode, untilMs, why });
+    console.error(`[B-RTB-PROMOTION-RETRY-STORM][MEMORY_PARKED] id=${rowId} until=${new Date(untilMs).toISOString()} why=${why} — the DB write failed; parked in memory only (lost on restart)`);
+  }
+
+  /** Park a row for `parkMs` (> 0, guaranteed by every caller). Throws whatever the write throws; 0 rows = the row is gone. */
+  private async _park(rowId: string, parkMs: number, why: string): Promise<'parked' | 'missing'> {
     const until = new Date(Date.now() + parkMs);
     const n = await storage.parkRtbSignal(rowId, until);
     if (n === 0) {
@@ -1922,50 +2097,110 @@ class ReadyToBuyService {
   }
 
   /**
-   * Park a row the engine refused BEFORE claiming it (pre-audit §8.2/§8.3, P6): a stop-loss refusal, or a notional larger
-   * than the whole exposure cap. Both are properties of the row — every pass would refuse it the same way — so it is parked
-   * like a DISCARD rather than deleted (the refresh owns deletion). No claim is involved, so no hold is released here.
+   * Dispose of a row the engine refused BEFORE claiming it (pre-audit §8.2/§8.3, P6): a stop-loss refusal, or a notional
+   * larger than the whole exposure cap. Both are properties of the row — every pass would refuse it the same way — so it is
+   * disposed like a DISCARD: parked where park_ms is set, deleted where it is OFF (gate B-2(ii)). An unreadable setting
+   * leaves the row as it is ('unresolved', loud); a row another promotion holds is left to that promotion.
    */
-  async parkUnclaimed(rowId: string, assetClass: string | null, why: string): Promise<'parked' | 'charged' | 'missing'> {
-    return this._park(rowId, this._promotionSetting('park_ms', assetClass), why);
+  async parkUnclaimed(rowId: string, mode: TradingMode, assetClass: string | null, why: string): Promise<ParkUnclaimedOutcome> {
+    const setting = this._promotionSetting('park_ms', assetClass);
+    if (setting.kind === 'unreadable') {
+      console.error(`[B-RTB-PROMOTION-RETRY-STORM][SETTING_UNRESOLVED] id=${rowId} rtb_promotion.park_ms: ${setting.why} — pre-claim refusal (${why}) not disposed; row left as it is`);
+      return 'unresolved';
+    }
+    if (setting.kind === 'value') {
+      try {
+        return await this._park(rowId, setting.value, why);
+      } catch (err) {
+        this._memoryPark(rowId, mode, setting.value, `${why}; park threw: ${this._err(err)}`);
+        return 'parked_memory';
+      }
+    }
+    // park_ms OFF: delete — under a hold, scoped to the incarnation read, so a re-issue or an in-flight promotion is safe.
+    if (this.claimedRows.has(rowId)) {
+      console.warn(`[B-RTB-PROMOTION-RETRY-STORM][DISPOSE_SKIPPED_HELD] id=${rowId} reason=${why} — another promotion holds this row; left to it`);
+      return 'claimed_elsewhere';
+    }
+    this.claimedRows.set(rowId, null);
+    try {
+      const row = await storage.getRtbSignalById(rowId);
+      if (!row) return 'missing';
+      const queuedAt = new Date(row.queuedAt);
+      let removed: number;
+      try {
+        removed = await storage.deleteRtbSignals({ mode, id: rowId, queuedAt });
+      } catch (err) {
+        this.pendingDeletes.set(rowId, { mode, signalId: row.signalId, queuedAt, opened: false, why: `${why}; park_ms OFF; delete threw: ${this._err(err)}` });
+        console.warn(`[B-RTB-PROMOTION-RETRY-STORM][DELETE_PENDING] id=${rowId} opened=false queuedAt=${queuedAt.toISOString()} why=${why} — owed; refused by promotion, hidden from ranking, retried at the next finalize`);
+        return 'delete_pending';
+      }
+      if (removed > 0) {
+        this._dropState(mode, row.signalId);
+        performanceMonitor.recordQueueRemove(removed);
+        console.log(`[B-RTB-PROMOTION-RETRY-STORM][DELETED_PARK_OFF] id=${rowId} reason=${why} — rtb_promotion.park_ms is OFF for this class; refused row deleted (pre-batch behaviour)`);
+        return 'deleted_park_off';
+      }
+      return 'missing';
+    } finally {
+      this.claimedRows.delete(rowId);
+    }
   }
 
-  /** Retry deletes left over from an OPENED finalize whose delete failed. The row in hand is skipped (it is being decided). */
-  private async _retryPendingOpenedDeletes(skipRowId: string): Promise<void> {
-    for (const [rowId, p] of Array.from(this.pendingOpenedDeletes.entries())) {
-      if (rowId === skipRowId) continue;
+  /**
+   * Retry every owed delete (gate B-1(ii)/(iii)). Each deletes ONLY the incarnation it was owed for, and a row another
+   * operation holds is skipped — never deleted under an in-flight promotion. A retry that does not throw settles the entry
+   * (0 rows = that incarnation is already gone); one that throws keeps it.
+   */
+  private async _retryPendingDeletes(): Promise<void> {
+    for (const [rowId, p] of Array.from(this.pendingDeletes.entries())) {
+      if (this.claimedRows.has(rowId)) continue;
+      this.claimedRows.set(rowId, null);
       try {
-        const removed = await storage.deleteRtbSignals({ mode: p.mode, id: rowId });
-        this.pendingOpenedDeletes.delete(rowId);
+        const removed = await storage.deleteRtbSignals({ mode: p.mode, id: rowId, queuedAt: p.queuedAt });
+        this.pendingDeletes.delete(rowId);
         if (removed > 0) {
           this._dropState(p.mode, p.signalId);
           performanceMonitor.recordQueueRemove(removed);
         }
-        console.log(`[B-RTB-PROMOTION-RETRY-STORM][OPENED_DELETE_RETRIED] id=${rowId} removed=${removed}`);
+        console.log(`[B-RTB-PROMOTION-RETRY-STORM][DELETE_RETRIED] id=${rowId} opened=${p.opened} removed=${removed}`);
       } catch (err) {
-        console.error(`[B-RTB-PROMOTION-RETRY-STORM][OPENED_DELETE_FAILED] id=${rowId} (retry): ${err instanceof Error ? err.message : String(err)} — kept for the next finalize`);
+        console.error(`[B-RTB-PROMOTION-RETRY-STORM][DELETE_RETRY_FAILED] id=${rowId} opened=${p.opened}: ${this._err(err)} — kept for the next finalize`);
+      } finally {
+        this.claimedRows.delete(rowId);
       }
     }
   }
 
-  /** Read an `rtb_promotion` setting for a class. Missing, unreadable or non-positive ⇒ 0 (OFF), logged once per name:class. */
-  private _promotionSetting(name: 'max_promotion_attempts' | 'park_ms', assetClass: string | null): number {
+  /**
+   * Read an `rtb_promotion` setting for a class (gate B-2(i)). A read that THREW, or a present value that is negative, NaN
+   * or not finite, is UNREADABLE (the caller refuses, like P11). No row, or exactly 0, is OFF — logged once per name:class.
+   */
+  private _promotionSetting(name: 'max_promotion_attempts' | 'park_ms', assetClass: string | null): PromotionSetting {
     const cls = asValidAssetClass(assetClass);
     let raw: unknown;
-    let why = '';
     try {
       raw = getCachedConstant('rtb_promotion', name, { exchange: '*', assetClass: cls ?? '*', strategy: '*', regime: '*' });
     } catch (err) {
-      why = err instanceof Error ? err.message : String(err);
+      return { kind: 'unreadable', why: `read threw: ${this._err(err)}` };
     }
-    const n = Number(raw);
-    if (raw !== undefined && Number.isFinite(n) && n > 0) return n;
+    if (raw !== undefined) {
+      const n = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : Number.NaN;
+      if (!Number.isFinite(n) || n < 0) return { kind: 'unreadable', why: `value ${String(raw)} is not a finite non-negative number` };
+      if (n > 0) return { kind: 'value', value: n };
+    }
     const k = `${name}:${cls ?? 'unresolved'}`;
     if (!this._promotionSettingOffLogged.has(k)) {
       this._promotionSettingOffLogged.add(k);
-      console.warn(`[B-RTB-PROMOTION-RETRY-STORM][SETTING_OFF] rtb_promotion.${name} class=${cls ?? 'unresolved'} value=${String(raw)}${why ? ` error=${why}` : ''} — read as 0 (OFF). Logged once per setting and class per process.`);
+      const effect = name === 'park_ms'
+        ? 'a refused or capped row is DELETED instead of parked (the pre-batch behaviour)'
+        : 'attempts are charged with no cap';
+      console.warn(`[B-RTB-PROMOTION-RETRY-STORM][SETTING_OFF] rtb_promotion.${name} class=${cls ?? 'unresolved'} value=${String(raw)} — OFF: ${effect}. Logged once per setting and class per process.`);
     }
-    return 0;
+    return { kind: 'off' };
+  }
+
+  private _err(err: unknown): string {
+    return err instanceof Error ? err.message : String(err);
   }
 
   /**
@@ -2189,6 +2424,12 @@ class ReadyToBuyService {
       const _nowMs = Date.now();
       validSignals = validSignals.filter(s => {
         if (this.claimedRows.has(s.id)) return false;
+        // Gate B-2(iii): an in-memory park (its DB write failed) hides the row exactly as a DB park does.
+        if (this._memoryParked(s.id, _nowMs)) return false;
+        // Gate B-1(a): a row whose delete is owed on THIS incarnation is never ranked — for an opened row that is the
+        // second-open guard once the 19F active-symbol guard releases at position close.
+        const _owed = this.pendingDeletes.get(s.id);
+        if (_owed && _owed.queuedAt.getTime() === new Date(s.queuedAt).getTime()) return false;
         const _until = s.promotionParkedUntil ? new Date(s.promotionParkedUntil).getTime() : NaN;
         return !(Number.isFinite(_until) && _until > _nowMs);
       });
@@ -2425,6 +2666,19 @@ class ReadyToBuyService {
    * Directive 8.8.4-C.14.D: Actually DELETE records instead of just expiring them
    */
   async clearQueue(mode: TradingMode): Promise<number> {
+    // Gate B JC10: a reset that pulls rows from under in-flight opens leaves a trace. Filled claims of this mode are named;
+    // null holds (a promotion still reading, or an expiry) carry no mode and are counted.
+    {
+      const filled: string[] = [];
+      let nullHolds = 0;
+      for (const [id, c] of Array.from(this.claimedRows.entries())) {
+        if (c === null) nullHolds++;
+        else if (c.mode === mode) filled.push(id);
+      }
+      if (filled.length > 0 || nullHolds > 0) {
+        console.warn(`[B-RTB-PROMOTION-RETRY-STORM][CLEAR_WITH_CLAIMS] mode=${mode} claimed=${filled.length} ids=${filled.join(',') || '-'} nullHolds=${nullHolds} — clearing under in-flight promotions; their finalize will find the row gone`);
+      }
+    }
     // Delete ALL RTB signals for this mode (not just queued ones)
     const deleted = await storage.deleteRtbSignals({ mode });
     // B-RTB-PROMOTION-RETRY-STORM (pre-audit A-8): the mode's in-memory row state goes with its rows. Before this, a

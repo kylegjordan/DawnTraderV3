@@ -6209,7 +6209,7 @@ export class ActiveExecutionEngine {
         {
           const _park = async (why: string) => {
             try {
-              const parked = await readyToBuyService.parkUnclaimed(signal.id, _gateClass, why);
+              const parked = await readyToBuyService.parkUnclaimed(signal.id, this.mode, _gateClass, why);
               console.warn(`[B-RTB-PROMOTION-RETRY-STORM][PRE_CLAIM_PARK:${this.mode}] ${signal.symbol}/${signal.strategy} id=${signal.id} ${why} → ${parked}`);
             } catch (parkErr) {
               console.error(`[B-RTB-PROMOTION-RETRY-STORM][PRE_CLAIM_PARK:${this.mode}] ${signal.symbol} park failed (${why}; row stays queued, unclaimed):`, parkErr instanceof Error ? parkErr.message : parkErr);
@@ -6300,7 +6300,7 @@ export class ActiveExecutionEngine {
           claimRefusedCount++;
           bump(claimRefused, _claim);
           if (_kind === 'restore_global') {
-            this.notePromotionGlobal(passGlobalCauses, restoredGlobal, _claim, 'the queue could not resolve the plan-age setting');
+            this.notePromotionGlobal(passGlobalCauses, restoredGlobal, _claim, _claim === 'promotion_setting_unresolved' ? 'the queue could not resolve an rtb_promotion setting' : 'the queue could not resolve the plan-age setting');
           }
           continue;
         }
@@ -6765,7 +6765,8 @@ export class ActiveExecutionEngine {
     // The blocking backstop is RETIRED on the primary (snapshot) path. Proof of safety
     // (Langston's GO/NO-GO, cited at code): the RTB refresh re-runs every signal
     // through the SQE — where the NetEV admission lives since B8.5a — and DELETES the
-    // row on failure (ready_to_buy_service.ts :946 evaluate / :959 deleteRtbSignals);
+    // row on failure (ready_to_buy_service.ts refreshAndRank: the SQE re-evaluation, then the bulk
+    // `deleteRtbSignalsByIds` — quoted by statement, not line, since #1136 moved them);
     // the only NetEV-negative survivors are exploration-stamped rows, which this gate
     // already passed by design. And this gate reads the SAME stored chosen_net_ev the
     // SQE last passed on — same operand, same standard, no fresher data: strictly

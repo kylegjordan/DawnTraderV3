@@ -28,7 +28,7 @@ describe('P11 — wired at promotion, before the claim delete; no row is seeded'
   it('reads the per-class row with the optional reader and decides before the claim', () => {
     const p = src.indexOf('async promoteSignal(');
     const read = src.indexOf("getCachedConstant('entry_gate', 'rtb_plan_max_age_ms'", p);
-    const claim = src.indexOf('this.claimedRows.set(signal.id, { mode, signalId: signal.signalId', p); // B-RTB-PROMOTION-RETRY-STORM: the claim holds the row; it no longer deletes it
+    const claim = src.indexOf('this.claimedRows.set(rowId, {', p); // B-RTB-PROMOTION-RETRY-STORM: the claim FILLS the hold (a null hold is set earlier); it deletes nothing
     expect(read).toBeGreaterThan(p);
     expect(claim).toBeGreaterThan(read);
     expect(src.slice(read, claim)).toMatch(/return 'stale_plan';/);

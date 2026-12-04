@@ -205,7 +205,7 @@ describe('2. refreshAndRank — the price check inside the refresh', () => {
 // ── 3. the promotion claim ([C1](b) + C7), as B-RTB-PROMOTION-RETRY-STORM (#1136) reshaped it ─────────────────────────────
 // The claim now HOLDS the row (claimedRows) instead of deleting it; the delete moved to finalizePromotion(id, 'OPENED').
 describe('3. promoteSignal — a claim with an outcome; the OPENED finalize deletes', () => {
-  beforeEach(() => { store.rows = []; store.deletes = []; store.updates = []; store.deleteThrows = false; store.deleteZero = false; });
+  beforeEach(() => { store.rows = []; store.deletes = []; store.updates = []; store.deleteThrows = false; store.deleteZero = false; (readyToBuyService as any).pendingDeletes.clear(); (readyToBuyService as any).memoryParks.clear(); });
   it("'claimed' when the row is there and nothing is refreshing it — and the claim deletes NOTHING", async () => {
     store.rows = [row('p1', 'BTC/USD', 'crypto_spot', 100, 95, 110)];
     expect(await readyToBuyService.promoteSignal('p1')).toBe('claimed');
@@ -216,15 +216,14 @@ describe('3. promoteSignal — a claim with an outcome; the OPENED finalize dele
   it("'missing' when a refresh deleted it after selection — the engine must not open it", async () => {
     expect(await readyToBuyService.promoteSignal('gone')).toBe('missing');
   });
-  it("⛔ Step-4 CONDITION 2 (carried): an OPENED delete that removed ZERO rows ⇒ 'delete_pending', never 'deleted'", async () => {
+  it("⛔ Step-4 CONDITION 2 (carried, gate B re-ruled): an OPENED delete that removed ZERO rows ⇒ 'missing', never 'deleted', and nothing is owed", async () => {
     store.rows = [row('p4', 'ADA/USD', 'crypto_spot', 100, 95, 110)];
     expect(await readyToBuyService.promoteSignal('p4')).toBe('claimed');
     store.deleteZero = true;
-    expect(await readyToBuyService.finalizePromotion('p4', 'OPENED')).toBe('delete_pending');
+    // zero rows = this incarnation is already gone (a refresh delete or a re-queue won the race) — there is nothing to retry
+    expect(await readyToBuyService.finalizePromotion('p4', 'OPENED')).toBe('missing');
     store.deleteZero = false;
-    // the next finalize (any row) retries the left-over delete first
-    expect(await readyToBuyService.finalizePromotion('none', 'RESTORE_GLOBAL')).toBe('released');
-    expect(store.deletes.flat()).toEqual(['p4']);
+    expect((readyToBuyService as any).pendingDeletes.has('p4')).toBe(false);
   });
   it("'refreshing' when a refresh pass holds its latch — not deleted, still queued", async () => {
     store.rows = [row('p2', 'ETH/USD', 'crypto_spot', 100, 95, 110)];
@@ -241,8 +240,13 @@ describe('3. promoteSignal — a claim with an outcome; the OPENED finalize dele
     expect(store.updates).toEqual([]); // nothing written to the row (row 59g: updateRtbSignal no longer exists; the batch writer is the only one)
     expect(store.rows.map((r) => r.id)).toEqual(['p3']);
     store.deleteThrows = false;
+    // a finalize with no claim returns at once (gate B); the retry rides the next REAL finalize
     expect(await readyToBuyService.finalizePromotion('none', 'RESTORE_GLOBAL')).toBe('released');
-    expect(store.rows.map((r) => r.id)).toEqual([]);
+    expect(store.rows.map((r) => r.id)).toEqual(['p3']);
+    store.rows.push(row('p3b', 'XRP/USD', 'crypto_spot', 100, 95, 110));
+    expect(await readyToBuyService.promoteSignal('p3b')).toBe('claimed');
+    expect(await readyToBuyService.finalizePromotion('p3b', 'RESTORE_GLOBAL')).toBe('released');
+    expect(store.rows.map((r) => r.id)).toEqual(['p3b']); // the owed delete of p3 landed; p3b was released, not deleted
   });
 });
 
