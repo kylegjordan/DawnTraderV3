@@ -79,3 +79,17 @@ The only ungated `openRow` calls on these keys are the start-time seed (`known`,
 
 ## Not in this diff (by plan)
 No deploy before B-ENTRY-GATE closes (KD-87/185). SIM / System Manual / catalog updates are Step 10.
+
+## Step 4 verdict — Langston PROCEED (msg `1578390713304092781`, 2026-12-04)
+C-1, C-2, C-3 verified at `0cb86c2b8`. Judgement calls 1-3 affirmed; 5 accepted with a correction: the disabled-monitor blind key is the one blind key a human resolve silences for the process life (it mints once, no re-mint timer). Not on the live path (heartbeat measured live, 459 beats, latest 12:39:36Z).
+
+**Carried, with homes:**
+| item | kind | home |
+|---|---|---|
+| F-1 positive control for the 7-day window (`DEPLOY_WINDOWS.jsonl:106`): produce a real `db-unreachable:` row through the real `addAlert` path at or before window open, OR the close states the live mint arm is unexercised and the 7-day zero is not evidence it fires (#661 leg 3) | forward condition | Step 7 / Step 11 of this batch |
+| N-1 stamp `lastResultAt`/`everReported` in the subscriber callback, not on the serialised chain (`:605`), so a stalled handler does not mint a blind row blaming the health monitor | non-blocking | pre-deploy fold at Step 9, re-reviewed with the diff |
+| N-2 module comment: `UNREACH_BLIND_KEY` sits inside `UNREACH_PREFIX` (like `RESTART_BLIND_KEY`, unlike `UNENCRYPTED_BLIND_KEY`); a future prefix sweep must exclude it | non-blocking | same fold |
+| N-3 `log()` in `fire()`'s `if (!e) return` (`:583`) | non-blocking | same fold |
+| J-5 disabled branch: same 30 s re-mint poll as the other blind keys, or a stated limit | non-blocking | same fold (re-mint poll preferred) |
+
+Deploy stays held until B-ENTRY-GATE closes (KD-87/185), so the fold lands before any staging exposure.
