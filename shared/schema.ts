@@ -2300,7 +2300,7 @@ export const rtbSignals = pgTable("rtb_signals", {
   // B-RTB-PROMOTION-RETRY-STORM (#1136) P4: `missed_refreshes` DROPPED - no writer since the per-signal refresh retired
   // (DELETED_COMPONENTS_LOG). The two promotion columns below are written ONLY by the promotion path (claim/finalize),
   // NEVER by the queue upsert - a re-issue keeps its park and its attempt count (C-4; fenced in
-  // b-rtb-admission-newest-wins.test.ts).
+  // b-rtb-promotion-retry-storm.test.ts section 2).
   promotionParkedUntil: timestamp("promotion_parked_until", { withTimezone: true }), // ranker skips the row until then
   promotionAttempts: integer("promotion_attempts").notNull().default(0), // charged failed opens since the last park expiry
   blockReason: varchar("block_reason", { length: 50 }), // Original capacity block: MAX_TRADES, MAX_TOTAL_EXPOSURE, etc.
