@@ -126,3 +126,35 @@ The delivery card is CI + Deploy with External as the blocker. The review write 
 On November 26 at 00:15:50 UTC, Coltrane confirmed `non_architecture` at shared `2dbc2b568f5747dd347155f8bfbc844b72ed9af5` for alert `359913cf-4d47-40cf-b59a-42efad21f5e6`. The checker matched the signal orchestrator, one of 16 paths touched by that commit. Its two changes pass existing symbols to the recorder after selection. The active-execution and VTS changes do the same. The cache commits before assignment credit, and the new readout is opt-in. The class ruling is filed in `GOVERNANCE_EXCEPTIONS.md`.
 
 Step 10 will update the System Manual with the local receipt-clock and same-process limits and the System Impact Map with the diagnostic state and S27 producer and reader census. Carry all other applicable rows into the close ledger, including the Observation N/A above. The governing staging order remains Phase A, OLD readback, then Phase B before Kraken.
+
+## Step 7 — staging verification (CC-C, December 4)
+
+**Deployed object.** Route (b) re-cut `282dbcdeb1cf7902d2c8f9460760694a0c32acfd` (parent `a885776ab`, the serving sha; CI 47229200750 4/4; Langston PROCEED on the single gate, commutation test byte-identical on 14 of 16 paths). `dt-deploy` record: deployed_at 2026-12-04T00:28:27Z, pid 3336203, `--by cc-c`. Diagnostic coverage began at 00:28:23.576Z. Every number below is process-lifetime state of that one pid and resets on the next restart; none of it pools across processes.
+
+**Instrument qualified on the deployed tree.** The batch's focused fixtures ran on staging at the deployed sha: 29 of 29 passed, worktree clean afterwards. This proves the readout can return non-zero counts and gaps before any live zero below is read as evidence.
+
+**OBJ-1 — REST receipt ordering, live.** `GET /api/xstocks/filter-diagnostics?includePriceSourceBySymbol=1`, read at 00:32:09Z (lifetime 00:28:23Z–00:32:09Z):
+
+| REST writer | eligible overwrites | strict inversions |
+|---|---|---|
+| rest_poller | 404 | 0 |
+| rest_adapter | 38 | 0 |
+
+An earlier read at 00:30:49Z gave 236/0 and 27/0; the eligible counts grew between reads while inversions stayed zero. Population: every same-symbol REST overwrite this process accepted, on the local capture clock. The fixture's `<`→`<=` mutation (Step 3) is the positive control that a strict inversion is countable.
+
+**OBJ-2 — Kraken price source by symbol, live (same 00:32:09Z read).**
+- 1,352 covered symbols; no global gaps.
+- Inherited: 1 (ALGO/USD, ws_book). Gapped: 2 (ALGO/USDT, TREAD/USD — `missing_provenance`).
+- Symbols with an assigned writer: rest_poller 77, rest_batch 63, rest_adapter 16, ws_book 11, ws_ticker 11.
+- Adapter-only cohort (no inherited, no gaps, assigned writers exactly {rest_adapter}): 2 symbols, ADA/USD and XRP/USD. 14 symbols with rest_adapter plus another writer are excluded, as the pre-audit's grading method requires.
+- Graded ratio: `active:crypto_spot:active_signal_birth` ladder, rest_adapter accepts / ladder attempts = 3 / 3 = 1.000. Every other (lane, class, stage) is UNGRADED in this window — no cohort symbol walked it. Ungraded is stated as ungraded, not as a pass.
+- Reconciliation: all 10 rows match (per-key book attempts equal ladder attempts for the cohort; zero mismatches).
+- Grader: `s7_grade.py` over the saved JSON, re-derivable by re-running the read and applying the cohort rule above.
+
+**Default contract preserved.** The same endpoint without the opt-in carries no new property, and `levelBasisFunnel` is present with its prior shape.
+
+**JSONL snapshot.** `/var/log/dawntrader/level-basis-funnel.jsonl` keeps one `level_basis_funnel_snapshot` line per 15 minutes. The new build's first line was written at 00:43:25.996Z, 15 minutes after process start (00:28:17.5Z), carrying `buildSha` 282dbcdeb, pid 3336203, restart count 723. Top-level keys are unchanged (`kind`, `lifetime`, `rows`, `snapshotAt`), each row carries the same 16 fields as the last old-build line (00:20:55Z, pid 3248916), and neither new property appears in the line. It holds 10 rows against the old process's 12. The two absent keys are `vts:crypto_spot:vts_entry_fill:book` and `:ladder` (59 attempts each over the old process's 2h15m). A cell is created on its first recorded outcome (`level-basis.ts:508-511` at 282dbcdeb), so no VTS crypto entry fill had been priced in the new process's first 15 minutes; the key set is unchanged.
+
+**UI (Claude-in-Chrome, about 00:34Z).** Virtual Simulations → Crypto Filter Diagnostics rendered fully (universe 1,437; 24h 4,249 pairs over 12 scans; last scan 362 pairs at 00:33:55Z; 24 trades opened in 24h). xStock Filter Diagnostics rendered fully (universe 474; 971 pairs over 13 scans; last scan 75 pairs at 00:34:54Z; 518 trades opened in 24h; ablation and factor panels present). No screen reads the new property, so the UI check establishes "renders unchanged", nothing more.
+
+**Not established.** The cohort is two symbols and one graded ladder stage; the counts cover minutes of one process. A restart zeroes both readouts by design (System Manual text owed at Step 10).
