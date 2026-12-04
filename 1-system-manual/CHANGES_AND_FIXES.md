@@ -1,5 +1,13 @@
 # DawnTrader: Changes, Fixes & Improvements Registry
 
+## FIX-2026-12-04-A — `B-KRAKEN-PRIMARY-KEY-RESOLUTION` (sprint row 14a, `#1146` gap 2, `#1076`; CC-C): nothing counted a REST price write that replaced a newer WebSocket side, and the price-source funnel could not be read per Kraken symbol
+
+**CLASS: `non_architecture`** (Coltrane, 2026-11-26, alert `359913cf`, filed in `GOVERNANCE_EXCEPTIONS.md`). **RISK:** B-REST-SIDES-TO-CACHE (row 14) let REST responses write sides into the price cache, and its Step 8 left two things unmeasured: whether a REST write ever overwrote a newer WebSocket side (`#1146` gap 2, its V4/V9), and the V6 cold-only ratio, which needs the price-source funnel keyed by symbol.
+
+**FIX:** telemetry only; no price, size, routing, write or selection policy changed. (1) `restReceiptOrdering` in the price cache counts, per REST writer, each same-symbol REST write that replaces a WebSocket side with both capture stamps present, and how many were older than the side they replaced (strict inversions). (2) `krakenPriceSourceBySymbol` breaks the existing funnel down by Kraken symbol, crypto only, with its gaps recorded. Both are process-lifetime and read through the diagnostics route. Deployed `282dbcdeb` 2026-12-04T00:28:27Z (CI `47229200750` 4/4).
+
+**Verified:** Step 7 on pid 3336203 at 00:32:09Z: rest_poller 404 eligible / 0 inversions, rest_adapter 38 / 0; the V6 ratio captured once, XRP/USD `active:crypto_spot:active_signal_birth:ladder` 3/3. Langston re-derived at 00:51:25Z on the same pid (2,715 / 0 and 208 / 0) and ruled PROCEED (Discord `1578213705081028619`), narrowing the claim to rest_poller and rest_adapter graded, rest_batch and rest_engine ungraded for want of opportunity. The ratio is 1.000 by construction on the accept-source axis; only its refusal rate is informative. Owed elsewhere: the refusal catch at the cache's key parse before any change to `REVERSE_ASSET_TRANSLATIONS` (`#1229`). Record: `Change Lists/B_KRAKEN_PRIMARY_KEY_RESOLUTION_CHANGE_LIST.md`.
+
 ## FIX-2026-11-27-A — B-AI-BRIEF-OFF (#1264, KD-111/KD-127)
 
 The retired Daily AI Brief no longer runs or produces its daily task errors after deployment `e3a96a812`. The 25-hour Step 7 observation and Coltrane's independent verification are recorded in B_AI_BRIEF_OFF_STEP4_CHANGE_LIST.md. KD-127 accepts the measured historical badge effect, with legacy code removal still scheduled after live.

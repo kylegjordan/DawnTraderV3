@@ -5819,6 +5819,19 @@ Dispatched NLAI actions through the ExecutionPolicyController for approval, then
 
 A REST request carries only pairs Kraken lists (`krakenAssetPairsService.toKrakenRest`); an unlisted symbol is not sent and is counted `unlisted`. Each answer is filed by the venue's own key (`resolveByKrakenKey`); a key it cannot place is not filed and is counted `unresolved` — never filed under a guessed normalisation, which is how a price used to land under a key no reader asks for (a "phantom", `#1146`). Until the pair list has loaded, nothing is sent. The readyToBuy refresh sends Kraken REST only its crypto symbols: one xStock symbol in a REST ticker batch made Kraken reject the whole batch (`#1173`). Record: `Batch Completion/B_PRICE_FEED_TRUTH_COMPLETION_REPORT.md`.
 
+### 16.5 Two telemetry readouts on where crypto prices come from (`B-KRAKEN-PRIMARY-KEY-RESOLUTION`, sprint row 14a, deployed `282dbcdeb` 2026-12-04)
+
+Both are **telemetry only — no gate, sizing, ranking or exit reads them.** Both are read on demand from the authenticated `/api/xstocks/filter-diagnostics` with `?includePriceSourceBySymbol=1`; without the parameter the route returns only the level-basis funnel, as before.
+
+1. **REST-over-WebSocket receipt ordering (`restReceiptOrdering`, `#1146` gap 2).** Counted inside `storeRow` in the price cache: for each REST writer (`rest_poller`, `rest_adapter`, `rest_batch`, `rest_engine`), an **eligible overwrite** is a REST write that replaces a row whose sides were written by the WebSocket (`ws_ticker` or `ws_book`) with both receipt stamps finite; a **strict inversion** is one where the REST row's stamp is OLDER than the WebSocket row it replaced. A carried (sideless) write has no new receipt and is not counted. Only a writer with eligible overwrites is graded; one with none has had no opportunity and is reported ungraded, never as zero inversions.
+2. **Per-symbol price source (`krakenPriceSourceBySymbol`, `#1076`).** A singleton (`kraken-price-source-diagnostics.ts`) that, once the venue pair list has loaded, records which writer stated each crypto symbol's sides and which source the touch-price ladder accepted (`recordWalkOutcomes`), against a copy of the level-basis funnel taken at its start. Rows it cannot attribute are counted as named coverage gaps (`inherited_identity`, `missing_provenance`, `identity_change`, `ambiguous_identity`, `unresolved_write`, `dropped_write`, `unresolved_walk`, `observer_error`); a symbol with a gap is reported untracked, never graded on incomplete coverage. A failure inside the observer is caught and counted (`observer_error`); it can never affect a write or a decision.
+
+**Limits — read these before quoting either number:**
+- **Process-lifetime.** Both live in memory and a restart ZEROES them. A reading is a rate within one process; compare two readings only when the `lifetime` block (build sha, pid, process start) is identical. A deploy ends the window.
+- **Local receipt clock, not venue time.** The inversion test compares two stamps taken on our server when each row arrived (`sidesCapturedAtMs`), so it says which price we RECEIVED later, not which the venue published later.
+- **Crypto only.** Since `P6b` (price cache keyed by instrument) the per-symbol readout sees crypto writes only; an xStock write is outside its population by declaration, because a shared ticker could be mis-attributed to a coin.
+- **Not in the persisted series.** Neither appears in the 15-minute level-basis snapshot file (`level-basis-funnel.jsonl`); they exist only when someone asks the route.
+
 ---
 
 ## 17. Paper Simulation Service

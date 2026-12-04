@@ -54,7 +54,7 @@ Generated from the plan's owner column. The state is the plan's own; the descrip
 | 4a2 | B-EXPECTANCY-TUNING-ROWS-RETIRE (`#1156`) | ✅ CLOSED 2026-10-08 (Step 11 confirmed 03:53Z) | after row 4a: a migration retiring the 3 `expectancy_tuning` rows nothing reads once 4a lands |
 | 8a | B-OPEN-REFUSAL-DURABLE-ROW (`#1083`) | QUEUED | after row 8, before the paper run |
 | 8b | B-STALE-BOOK-DEPTH-REFUSAL (`#1085`) | QUEUED | after row 8a |
-| 14a | B-KRAKEN-PRIMARY-KEY-RESOLUTION (`#1076`, `#1146`) | STEP 5 COMPLETE — shared `2dbc2b568`, CI `45724236582` 4/4. Step 6 waits for a compatible staging slot (8c Phase B closed 2026-12-02). | after row 14 |
+| 14a | B-KRAKEN-PRIMARY-KEY-RESOLUTION (`#1076`, `#1146`) | 🟦 STEP 10 — deployed `282dbcdeb` 2026-12-04 00:28:27Z; Step 8 PROCEED by Langston (Discord `1578213705081028619`). Step 11 next: completion report, Langston confirm. `#1229` carries the key-parse refusal catch. | after row 14 |
 | 4b | B-VTS-REST-DEADLINE (`#1073`; was the valve's increment 2) | STEP 5 COMPLETE — shared `ee5d5a46c`, CI `45877237324` 4/4. Step 6 waits for a compatible staging slot. | after row 4a: measure whether a paper maker rest fills after its deadline while a price is refused |
 | 4c | B-SHADOW-HOLD-CLOCK (`#1144`) | QUEUED | after row 4b: decide whether the shadow lane's 48 h hold pauses while xStock is shut |
 | 9a | B-TRADE-LOSS-BOUND-DECISION (`#1105`) | DONE — decided (Kyle 2026-09-30: NO bound) | Kyle: no buffer and no limit on the max position % tied to the kill switch; if a large position fails and the kill switch trips past its limit, so… |
