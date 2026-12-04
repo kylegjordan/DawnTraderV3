@@ -1,8 +1,8 @@
-# B-DB-REACHABILITY-ALERT — SCOPE (r1)
+# B-DB-REACHABILITY-ALERT — SCOPE (r2)
 
 change-class: non_architecture
 
-**Batch:** `B-DB-REACHABILITY-ALERT` · **Issue:** `#1217` · **Owner:** NEW Claude (CC-B) · **Plan:** `SPRINT_TO_LIVE_PLAN.md` row 59g4, CC-B pre-sprint item 2c (§0a) · **Written:** 2026-12-04, Step 1.
+**Batch:** `B-DB-REACHABILITY-ALERT` · **Issue:** `#1217` · **Owner:** NEW Claude (CC-B) · **Plan:** `SPRINT_TO_LIVE_PLAN.md` row 59g4, CC-B pre-sprint item 2c (§0a) · **Written:** 2026-12-04, Step 1. **r2:** folds Langston's PROCEED conditions C-1…C-4 (msg `1578333255726538863`); withdrawal ruled unavailable (§7).
 **Placement:** Kyle KD-94 (2026-11-16, un-parked: *CC-B pre-sprint item 2c, after item 2b*) · **Start:** Kyle KD-185 (2026-12-03: Step 1 for 2c *as room allows*). **No code deploys before B-ENTRY-GATE closes** (KD-87/KD-185 deploy hold).
 **Why the change-class is non_architecture:** it adds one alert family to an existing in-process monitor and changes nothing on the trading path, the boot order or any decision. The System Impact Map and the System Manual are both judged APPLICABLE (§6) — the class decides which documents are required, not whether these two apply.
 
@@ -20,13 +20,13 @@ change-class: non_architecture
 
 **The 2026-11-16 outage (the measured case):** the database refused connections from about 04:20:40 to 05:20:28 UTC.
 
-**(a) What the health monitor saw — the population and the positive control.** Census of every `error__*.log.gz` in `/var/log/dawntrader` (24 daily files, 2026-11-07 → 2026-11-30) plus the current `error.log`, for the health monitor's DB-failure line `[41F-C][CHECK] Error checking DB:` (`server/services/health-monitor.ts:632`):
+**(a) What the health monitor saw — the population and the positive control.** Census of every `error__*.log.gz` in `/var/log/dawntrader` (**27 rotated files, 2026-11-07 → 2026-12-03**) plus the current `error.log` — **718 / 1 / 0** below — for the health monitor's DB-failure line `[41F-C][CHECK] Error checking DB:` (`server/services/health-monitor.ts:632`):
 | file | lines | content |
 |---|---|---|
 | `error__2026-11-17_00-00-00.log.gz` (holds 11-16) | **718** | `ECONNREFUSED`, first 04:20:43, last 05:20:25 — the outage span to within 3 s at each end |
 | `error__2026-11-12_00-00-00.log.gz` (holds 11-11) | **1** | 19:05:21 `timeout exceeded when trying to connect` — one isolated beat |
-| the other 22 files + current `error.log` | **0** | — |
-⇒ **The probe discriminates:** it fired continuously through the one real outage and once, alone, in 24 days otherwise. That single isolated failure is the false-positive population any threshold must survive (§3 OBJ-1).
+| the other 25 files + current `error.log` | **0** | — |
+⇒ **The probe's catch discriminates:** it fired continuously through the one real outage and once, alone, in the rest of the 27-file window. That single isolated failure is the false-positive population any threshold must survive (§3 OBJ-1).
 
 **(b) What the alert lane got.** Every `system-alerts.jsonl` row created 04:20:40 → 05:21 (4,961 rows read whole, merged by id; **19** in the window):
 - **16 created 04:20:40 → 04:25:25, all promoted together at 04:30:56** by the 15-minute dispatcher — the operator's first push was ~10 minutes after the outage began, as a burst of 16.
@@ -37,7 +37,7 @@ change-class: non_architecture
 
 **Mechanism, at `origin/migration/aws-supabase` (`d6476a9fc`):**
 1. `health-monitor.ts` beats every 5 s (`:177`), enabled unless `ENGINE_HEALTH_MONITOR_ENABLED === 'false'` (`:179`); each beat runs `checkDBHealth()` inside its `Promise.all` (`:313`). Started at `server/index.ts:1609`.
-2. `checkDBHealth` (`:608`) runs `SELECT 1` through the app pool; ok under 1000 ms, slow over 500 ms; its catch logs `:632` and returns `ok:false`. **No `addAlert`/`createAlert` anywhere in the file: 0 matches** (control: the same `git grep` returns 8 `addAlert` lines in `server/db-pool-alerts.ts`).
+2. `checkDBHealth` (`:608`) runs `SELECT 1` through the app pool; ok under 1000 ms, slow over 500 ms; its catch logs `:632` and returns `ok:false`. ⚠️ **`ok:false` has TWO sources, and only one is "not answering":** the catch (`:632`, the query threw) and the success path's latency test (`:618`, `ok = queryTime < 1000` — the database answered, slowly). **The census in (a) counts the catch population only**; the success path logs nothing, so how often the latency leg alone set `ok:false` is **unmeasurable from the logs** and there is no "answered slowly" class in the record. **No `addAlert`/`createAlert` anywhere in the file: 0 matches** (control: the same `git grep` returns 8 `addAlert` lines in `server/db-pool-alerts.ts`).
 3. So the result reaches the heartbeat ring and the UI status panel, and nothing else.
 
 **NOT ESTABLISHED, stated:** whether an outage that ALSO crashes or wedges the app is covered — it is not, by anything in-process (§4 OBJ-5); whether Supabase's own status page paged anyone on 11-16 (outside our lane).
@@ -83,17 +83,20 @@ Intent: **UI visibility within seconds**, not paging; recovery covered queue/eng
 
 ## 4. Objectives (numbered, each with its verification)
 
-**OBJ-1 — ONE root-cause key that says the database is not answering.** A LEVEL key `db-unreachable:<label>` (critical), minted after **N consecutive failed probes**, raised through the `raiseLevel` shape (re-fires fold into the open row's metadata: `fires`, `first_at`, `last_at`). Title in plain words: *"Database not answering on <label>"*. **N is chosen at Step 2 from the census (§1a)** — the bar: 0 fires on the 24-day population's one isolated failure, and a fire within the first minute of the 11-16 shape. *(Recommendation: N = 3, i.e. 15 s.)*
+**OBJ-1 — ONE root-cause key that says the database is not answering.** **"Failed probe" means the probe's CATCH fired (`health-monitor.ts:632`, the query threw) — NOT `DBHealth.ok === false`**, which the latency leg (`:618`) also sets when the database answered slowly (§1 mechanism 2; §5 Q5 decides how the catch is fed to the family). A LEVEL key `db-unreachable:<label>` (critical), minted after **N consecutive failed probes**, raised through the `raiseLevel` shape (re-fires fold into the open row's metadata: `fires`, `first_at`, `last_at`). Title in plain words: *"Database not answering on <label>"*. **N is chosen at Step 2 from the census (§1a)** — the bar: 0 fires on the 27-file window's one isolated failure, and a fire within the first minute of the 11-16 shape. *(Recommendation: N = 3, i.e. 15 s.)*
 - **Verify:** unit tests with fake deps replaying (i) the 11-16 shape (718 consecutive failures) → exactly one row, minted on beat N; (ii) the 11-11 shape (one failure between successes) → zero rows; (iii) alternating fail/ok → zero rows. Step 7: the real probe code run in the clone against a closed local port (a real `ECONNREFUSED`, not a mock) fires the row.
 
-**OBJ-2 — The row carries the cause, not a symptom.** Body and metadata carry the **error class** (refused / authentication / TLS / connect timeout / pool acquire timeout / query timeout / other), the **first error text** and its time, and the folds. **Step 2 decides whether a pool-acquire timeout counts as "not answering"** — the database may be answering a full pool (that is `db-pool-wait` / `db-pool-acquire-timeout`'s job), which bears on whether the probe stays on the app pool or uses its own connection (§5 Q1).
+**OBJ-2 — The row carries the cause, not a symptom.** Fed by the same catch as OBJ-1 (the thrown error object, never the `ok` flag), body and metadata carry the **error class** (refused / authentication / TLS / connect timeout / pool acquire timeout / query timeout / other), the **first error text** and its time, and the folds. **Step 2 decides whether a pool-acquire timeout counts as "not answering"** — the database may be answering a full pool (that is `db-pool-wait` / `db-pool-acquire-timeout`'s job), which bears on whether the probe stays on the app pool or uses its own connection (§5 Q1).
 - **Verify:** unit test per class mapping a real `pg` error shape to its class; the Step-7 run shows `refused` with the real text.
 
 **OBJ-3 — It says when the database is back, with the measured span.** Self-clears after **M consecutive good probes**, through the existing **deferred clear** (a row is not resolved before the dispatcher has promoted it, so the operator never misses a short outage). The resolve records first-failure → first-success span and the failed-beat count.
-- **Verify:** unit tests — clear after M good beats; clear deferred while `fired_at` is null and completed after it is set; span arithmetic on the replay equals 59 min 42 s for the 11-16 timestamps (04:20:43 → 05:20:25).
+- **Verify:** unit tests — clear after M good beats; clear deferred while `fired_at` is null and completed after it is set; span arithmetic on a replay of the 11-16 failures (first failure 04:20:43, **last failure** 05:20:25 — 59 min 42 s apart) followed by synthetic good beats at the 5 s cadence: the recorded span is first failure → first good beat, so the test asserts **59 min 42 s plus the gap to the first synthetic success**. ⚠️ **The real first success on 11-16 is NOT recoverable:** the success path logs nothing (§1 mechanism 2), so 05:20:25 is a last failure, never a recovery time, and the fixture says so.
 
-**OBJ-4 — A blind key, so a probe that stops looking is never silence.** `db-unreachable:blind` (warning) when the probe has produced no result for longer than a stated bound, **including the monitor being switched off** (`ENGINE_HEALTH_MONITOR_ENABLED=false`, `:179`) — that state is read and paged once, not assumed away.
-- **Verify:** unit tests — stalled probe → blind row; probe resumes → blind clears; disabled flag at start → one blind row with the reason.
+**OBJ-4 — A blind key, so a probe that stops looking is never silence.** `db-unreachable:blind` (warning) when the probe has produced no result for longer than a stated bound. **The check CANNOT live inside the heartbeat** — the two ways the heartbeat never runs would silence it too:
+- **(i) monitor disabled:** `start()` returns at `health-monitor.ts:252` when `!enabled` (`:179`, `ENGINE_HEALTH_MONITOR_ENABLED=false`);
+- **(ii) monitor failed to start:** `healthMonitor.start()` (`server/index.ts:1609`) sits in the 41F-C try/catch (`:1612`), which logs and carries on.
+⇒ **WHERE IT RUNS: its own timer inside `startDbPoolAlerts` (`server/db-pool-alerts.ts:247`), the module that already runs its own samplers on its own timers (`:329`, `:353`, `:382`, `:449`) and is started separately at `server/index.ts:672`, independent of the 41F-C block.** It reads the time of the last probe result the monitor publishes; **never-published** (shapes i and ii) and **stopped-publishing** (a stalled beat) both mint the row, and the body names which, reading the env flag so shape (i) says *"switched off"*.
+- **Verify:** unit tests — stalled probe → blind row; probe resumes → blind clears; disabled flag at start → one blind row naming "switched off"; a monitor whose `start()` throws → one blind row naming "never reported".
 
 **OBJ-5 — State what it cannot see, and cross-reference what else will fire.** The body says, in one line, that symptom alerts (archive writers, pool, idle monitor, cron claims) will follow and share this cause; `db-pool-idle-in-tx:blind` is **left unchanged** (it has its own job). The module header records the inherited limit: an outage that crashes or wedges the app is not reported from inside it (the liveness watch's job).
 - **Verify:** Langston reads the body text and the header at the Step-4 ref.
@@ -101,10 +104,10 @@ Intent: **UI visibility within seconds**, not paging; recovery covered queue/eng
 **OBJ-6 — Delivery latency, measured and stated; a decision on it, not a silent change.** Promotion is the dispatcher's 15-minute `fireDue`: on 11-16 the first row waited ~10 min (04:21:04 → 04:30:56). **This batch does not change the shared dispatcher.** Whether a critical database-down row should bypass the 15-minute promotion is a **scheduled review at this batch's Step 2** (§9.4 disposition 4): the pre-audit measures the dispatcher's schedule and the blast radius of a bypass, and either folds a narrow, reviewed change in or returns it to Kyle as a proposal for his list.
 - **Verify:** the pre-audit carries the measurement and the ruling.
 
-**OBJ-7 — Governance.** System Impact Map §9.6 and the `B-DB-POOL-GUARD` family entry gain the new key, its feeder and its limit; System Manual Chapter 7 §15 gains the paging note on the Database row; `RUNNING_ISSUES` `#1217` closes with the record; Tier-1 per `workflow-10-governance` for the declared class.
+**OBJ-7 — Governance.** System Impact Map §9.6 and the `B-DB-POOL-GUARD` family entry gain the new key, its feeder and its limit; System Manual Chapter 7 §15 gains the paging note on the Database row; `RUNNING_ISSUES` `#1217` closes with the record; `SPRINT_TO_LIVE_PLAN.md` row 59g4 updated; `BATCH_CATALOG.md` entry; Langston's `MEMORY.md`; Tier-1 per `workflow-10-governance` for the declared class. **Deploy-window and exception rows, at the moments they bind:** a `DEPLOY_WINDOWS.jsonl` `open` row lands **in the Step-2 commit** (KD-56); a declared-open `GOVERNANCE_EXCEPTIONS` row lands **when the batch enters the 7-day observation** below.
 - **Verify:** the Step-10 tier ledger, every row filled.
 
-**Observation (pre-registered now, before any data):** after deploy, **7 days of normal operation with 0 `db-unreachable:*` rows** other than a real outage (the census base rate: one isolated failure in 24 days, which N = 3 ignores). A fire with the database answering is a FAIL and reopens OBJ-1.
+**Observation (pre-registered now, before any data):** after deploy, **7 days of normal operation with 0 `db-unreachable:*` rows** other than a real outage (the census base rate: one isolated failure in the 27-file window (11-07 → 12-03), which N = 3 ignores). A fire with the database answering is a FAIL and reopens OBJ-1.
 
 ---
 
@@ -113,6 +116,7 @@ Intent: **UI visibility within seconds**, not paging; recovery covered queue/eng
 2. **N and M**, from the census, with the false-positive arithmetic shown.
 3. **The dispatcher bypass** (OBJ-6).
 4. **Where the code lives:** a new family in `db-pool-alerts.ts` fed by the health monitor, or a small sibling module using the same `AlertDeps`. Either way, no second copy of `raiseLevel`/`clear`.
+5. **How the catch reaches the family (C-1):** the catch at `:632` is the feed, not `DBHealth.ok`. Step 2 chooses the seam — a callback/emitter fired from the catch carrying the error object, or a distinct field on the returned result that only the catch sets — and shows the latency-only `ok:false` case producing **no** failed probe.
 
 ## 6. Out of scope
 - What trading does while the database is down — `#1260` / item 2d (B-DB-UNREACHABLE-POSTURE), an options paper. If 2d needs a reachability state to read, 2d's scope names it; nothing speculative is built here.
