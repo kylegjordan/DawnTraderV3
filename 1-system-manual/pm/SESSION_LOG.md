@@ -2582,3 +2582,7 @@ INFRA chat 984 verified the actual 06:38:20Z OFF tick. At the 06:50Z interim rea
 | 2026-12-04T12:4xZ | CC-B | crew check | Moving: B-DB-REACHABILITY-ALERT Step 3 0cb86c2b8, Step 4 PROCEED 12:41Z; #1260 DB-outage options paper r3 d994cbca3 with Langston (gate: ready for Kyle) | git; Discord 12:31-12:41Z | none |
 | 2026-12-04T12:4xZ | CC-C | crew check | Moving: KD-165 Step 4 PROCEED, CI red fixed test-only 74dce4102, Langston ACCEPT 12:39Z; KD-192 settled r5 9542699e3, asks PM slot check for one capture batch (running) | git; Discord 12:34-12:42Z | none |
 | 2026-12-04T12:4xZ | CC-INFRA | crew check | Moving: B-HELSINKI-DISK-RETENTION Step 2 pre-audit ae12c03e2 | git 12:46 local | none |
+| 2026-12-04T13:4xZ | CC-A | crew check | Waiting: row 19 f/u 2 deploy held to Sat 12-05 ~03:00Z; legitimate deploy-window wait | MEMORY_CC_A; git | none |
+| 2026-12-04T13:4xZ | CC-B | crew check | Moving/waiting on Kyle: B-DB-REACHABILITY-ALERT Step 5 CI 4/4 b2f8244da; #1260 DB-outage options paper r4 e0c0f5c4b cleared by Langston, DECISION REQUIRED to Kyle 12:49Z (E1+X1+T2+live confirm) relayed in PM chat | git; Discord 12:49Z, 13:14Z | none |
+| 2026-12-04T13:4xZ | CC-C | crew check | Moving: KD-165 Step 5 CI green 13:14Z; KD-192 capture batch awaits Kyle (PM asked 12:46Z) | Discord 13:14Z | none |
+| 2026-12-04T13:4xZ | CC-INFRA | crew check | Moving: B-HELSINKI-DISK-RETENTION Step 3 (gauge, /tmp retention) b1ec9fa25..c83e4e2bf; FOLLOWUP-MEMORY Step 9 readback fcd5f98e2 | git; Discord 13:30-13:39Z | none |
