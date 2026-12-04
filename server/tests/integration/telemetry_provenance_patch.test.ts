@@ -7,7 +7,8 @@
  * 1. FORCE_PERSIST=true in Paper Mode -> record saved with mode='paper'
  * 2. FORCE_PERSIST=false in Paper Mode -> record not saved
  * 3. MODE=live -> record saved with mode='live'
- * 4. rehydrateTelemetryState() loads only mode='live' records
+ * (Item 4, rehydrateTelemetryState() loading only mode='live' records, is gone: the SQL rehydrate
+ *  path was deleted in B-SYMBOL-CLASS-IDENTITY follow-up 2, #1024 — DELETED_COMPONENTS_LOG.md 2026-12-04.)
  * 
  * This test suite guards against the "Fake Live Data" condition that would
  * pollute production intelligence and corrupt adaptive learning.
@@ -184,8 +185,7 @@ describe('Directive 11.1A1 - Telemetry Provenance Patch', () => {
         finalScore: 0.75,
         hybridScore: 0.80,
         regimeWeight: 0.65,
-        predictiveConfidence: 0.70,
-        successRate: 0.60,
+        predictiveConfidence: 0.70,
         sampleCount: 10,
         timeframe: '1h',
         metadata: { source: 'test' },

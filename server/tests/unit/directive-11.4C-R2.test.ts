@@ -28,7 +28,7 @@ describe('Directive 11.4C-R2 — Top Batch UI Integration & Diagnostics', () => 
     let manager: AdaptiveScanManager;
     
     beforeEach(() => {
-      telemetry = new TelemetryAggregatorService();
+      telemetry = new TelemetryAggregatorService('crypto_spot');
       failureTracker = new PairFailureTracker();
       manager = new AdaptiveScanManager(telemetry, failureTracker);
     });
@@ -72,7 +72,7 @@ describe('Directive 11.4C-R2 — Top Batch UI Integration & Diagnostics', () => 
     let telemetry: TelemetryAggregatorService;
     
     beforeEach(() => {
-      telemetry = new TelemetryAggregatorService();
+      telemetry = new TelemetryAggregatorService('crypto_spot');
     });
     
     it('should return empty array when no telemetry data exists', () => {
@@ -84,6 +84,7 @@ describe('Directive 11.4C-R2 — Top Batch UI Integration & Diagnostics', () => 
     
     it('should return ranked pairs with correct structure (M66)', () => {
       telemetry.recordPairTelemetry('BTCUSD', {
+        assetClass: 'crypto_spot',
         finalScore: 0.85,
         hybridScore: 0.75,
         regimeWeight: 0.6,
@@ -95,7 +96,8 @@ describe('Directive 11.4C-R2 — Top Batch UI Integration & Diagnostics', () => 
       
       expect(ranked.length).toBe(1);
       expect(ranked[0]).toHaveProperty('rank', 1);
-      expect(ranked[0]).toHaveProperty('symbol', 'BTCUSD');
+      expect(ranked[0]).toHaveProperty('symbol', 'BTC/USD'); // internal ticker form
+      expect(ranked[0]).toHaveProperty('assetClass', 'crypto_spot');
       expect(ranked[0]).toHaveProperty('score');
       expect(ranked[0]).toHaveProperty('signalType');
       expect(ranked[0]).toHaveProperty('strategy');
@@ -106,16 +108,19 @@ describe('Directive 11.4C-R2 — Top Batch UI Integration & Diagnostics', () => 
     
     it('should order pairs by score descending', () => {
       telemetry.recordPairTelemetry('LOWPAIR', {
+        assetClass: 'crypto_spot',
         finalScore: 0.3,
         hybridScore: 0.2,
         caller: 'vts',
       });
       telemetry.recordPairTelemetry('HIGHPAIR', {
+        assetClass: 'crypto_spot',
         finalScore: 0.9,
         hybridScore: 0.85,
         caller: 'vts',
       });
       telemetry.recordPairTelemetry('MIDPAIR', {
+        assetClass: 'crypto_spot',
         finalScore: 0.6,
         hybridScore: 0.5,
         caller: 'vts',
@@ -134,7 +139,7 @@ describe('Directive 11.4C-R2 — Top Batch UI Integration & Diagnostics', () => 
     
     it('should respect limit parameter', () => {
       for (let i = 0; i < 50; i++) {
-        telemetry.recordPairTelemetry(`PAIR${i}USD`, {
+        telemetry.recordPairTelemetry(`PAIR${i}USD`, { assetClass: 'crypto_spot',
           finalScore: 0.5 + (i * 0.01),
           hybridScore: 0.4,
           caller: 'vts',
@@ -150,6 +155,7 @@ describe('Directive 11.4C-R2 — Top Batch UI Integration & Diagnostics', () => 
     
     it('should include correct signalType values', () => {
       telemetry.recordPairTelemetry('HYBRIDPAIR', {
+        assetClass: 'crypto_spot',
         finalScore: 0.85,
         hybridScore: 0.7,
         predictiveConfidence: 0.6,
@@ -157,6 +163,7 @@ describe('Directive 11.4C-R2 — Top Batch UI Integration & Diagnostics', () => 
         caller: 'vts',
       });
       telemetry.recordPairTelemetry('QUANTPAIR', {
+        assetClass: 'crypto_spot',
         finalScore: 0.75,
         hybridScore: 0.4,
         predictiveConfidence: 0.3,
@@ -172,11 +179,13 @@ describe('Directive 11.4C-R2 — Top Batch UI Integration & Diagnostics', () => 
     
     it('should include source field with live or simulation value', () => {
       telemetry.recordPairTelemetry('LIVEPAIR', {
+        assetClass: 'crypto_spot',
         finalScore: 0.8,
         source: 'live',
         caller: 'vts',
       });
       telemetry.recordPairTelemetry('SIMPAIR', {
+        assetClass: 'crypto_spot',
         finalScore: 0.7,
         source: 'simulation',
         caller: 'vts',
@@ -205,7 +214,7 @@ describe('Directive 11.4C-R2 — Top Batch UI Integration & Diagnostics', () => 
     // idealPairs/rotationalPairs terminology' — asserts the terminology on a live surface.
 
     it('AdaptiveScanBatch should use idealPairs/rotationalPairs terminology', async () => {
-      const telemetry = new TelemetryAggregatorService();
+      const telemetry = new TelemetryAggregatorService('crypto_spot');
       const failureTracker = new PairFailureTracker();
       const manager = new AdaptiveScanManager(telemetry, failureTracker);
 
@@ -223,7 +232,7 @@ describe('Directive 11.4C-R2 — Top Batch UI Integration & Diagnostics', () => 
     it('should include retry count in console logs', async () => {
       const consoleSpy = vi.spyOn(console, 'log');
 
-      const telemetry = new TelemetryAggregatorService();
+      const telemetry = new TelemetryAggregatorService('crypto_spot');
       const failureTracker = new PairFailureTracker();
       const manager = new AdaptiveScanManager(telemetry, failureTracker);
 

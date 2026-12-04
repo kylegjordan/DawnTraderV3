@@ -99,7 +99,7 @@ describe('Directive 10.8 — Adaptive Scan Manager', () => {
     let manager: AdaptiveScanManager;
 
     beforeEach(() => {
-      telemetry = new TelemetryAggregatorService();
+      telemetry = new TelemetryAggregatorService('crypto_spot');
       failureTracker = new PairFailureTracker();
       manager = new AdaptiveScanManager(telemetry, failureTracker);
     });
@@ -137,8 +137,9 @@ describe('Directive 10.8 — Adaptive Scan Manager', () => {
       });
 
       // recordScanResult no longer writes to telemetry
-      const stats = telemetry.getAllPairStats();
-      expect(stats.has('BTCUSD')).toBe(false);
+      // (B-SYMBOL-CLASS-IDENTITY follow-up 2: getAllPairStats removed, rule 18 — read the store size)
+      expect(telemetry.getPairCount()).toBe(0);
+      expect(telemetry.getRecordCount()).toBe(0);
     });
 
     it('recordScanResult does not record failures (Batch 52: cooldown removed)', () => {
@@ -178,7 +179,7 @@ describe('Directive 10.8 — Adaptive Scan Manager', () => {
 
   describe('Dual-Pool Ratio Compliance', () => {
     it('batch respects 60/40 ideal/rotational split', async () => {
-      const telemetry = new TelemetryAggregatorService();
+      const telemetry = new TelemetryAggregatorService('crypto_spot');
       const failureTracker = new PairFailureTracker();
       const manager = new AdaptiveScanManager(telemetry, failureTracker);
       
@@ -187,6 +188,7 @@ describe('Directive 10.8 — Adaptive Scan Manager', () => {
         const symbol = `PAIR${i}USD`;
         for (let j = 0; j < 5; j++) {
           telemetry.recordPairTelemetry(symbol, {
+            assetClass: 'crypto_spot',
             finalScore: Math.random(),
             hybridScore: Math.random() * 0.5,
             regimeWeight: Math.random() * 0.3,

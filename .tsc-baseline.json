@@ -82,7 +82,7 @@
       "context": "Per-(code, message) baseline (v2, #579). CI fails on any current (file, code, message) count rising above these OR any new message appearing for a (file, code) — closing the pre-fix headroom hole where a new error hid under a stale (file, code) count ceiling.",
       "errors": {
         "TS2322": {
-          "Type '({ rank: number; symbol: string; score: number; signalType: string; strategy: string; pattern: string; regime: string; source: TelemetrySource; lastUpdated: string; frictionScore: number; } | { rank: number; symbol: string; score: number; signalType: string; strategy: string; pattern: string; ": 1,
+          "Type '({ rank: number; symbol: string; assetClass: AssetClass; score: number; signalType: string; strategy: string; pattern: string; regime: string; source: TelemetrySource; lastUpdated: string; frictionScore: number; } | { rank: number; symbol: string; assetClass: \"crypto_spot\"; score: number; sign": 1,
           "Type '\"system:killswitch_cleared\"' is not assignable to type '\"trading_state_changed\" | \"background_jobs_complete\" | \"trade_update\" | \"alerts_updated\" | \"trading_data_updated\" | \"price_updated\" | \"scan_tick\" | \"rtb:cleared\" | \"health_engine\" | \"state_update\" | \"config_update\" | \"chat_update\" | \"guar": 1,
           "Type 'number' is not assignable to type 'string'.": 8,
           "Type '\"active_engine_reset\"' is not assignable to type '\"trading_state_changed\" | \"background_jobs_complete\" | \"trade_update\" | \"alerts_updated\" | \"trading_data_updated\" | \"price_updated\" | \"scan_tick\" | \"rtb:cleared\" | \"health_engine\" | \"state_update\" | \"config_update\" | \"chat_update\" | \"guardrail.": 1,
