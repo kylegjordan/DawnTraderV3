@@ -37,7 +37,7 @@
 | `234985e9e` | +x on the gauge and its test |
 | `b1ec9fa25` | P2+P8: `comms-infra/helsinki/helsinki-tmp-retention`, its test, `comms-infra/helsinki/tmpfiles.d/tmp.conf`, `comms-infra/systemd/helsinki-tmp-retention{,-retry}.{service,timer}`, three install-map rows in `comms-infra/systemd/README.md` |
 | `c83e4e2bf` | +x on the remover and its test |
-| `4ec92ef7b` | CI fix: the remover names `dt-sql` in its docs, so it is registered in `scripts/db-helper-retire/surface-baseline.json` (`{"path":"comms-infra/helsinki/helsinki-tmp-retention","markers":{"dt_sql":1}}`) with a `documentation_marker` entry in `typed-exclusions.json`. Run 47344243365 at `c83e4e2bf` was red on exactly this (remover unclassified). |
+| `4ec92ef7b` | CI fix: the remover's fixture-prefix table holds the string `dt-sql-role-setup-tests-` (a /tmp directory prefix; it runs nothing and opens no login), which the DB-helper scanner reads as a `dt_sql` marker, so it is registered in `scripts/db-helper-retire/surface-baseline.json` (`{"path":"comms-infra/helsinki/helsinki-tmp-retention","markers":{"dt_sql":1}}`) with a `documentation_marker` entry in `typed-exclusions.json`. Run 47344243365 at `c83e4e2bf` was red on exactly this (remover unclassified). |
 
 **CI:** run **47349485865** at `63042551c` (contains every commit above) — **4/4 per job: TypeScript Check (baseline gate) success · Test Suite success · Build success · Docker Build success.** This supersedes 47344243365, the run named in your "send tranche A whenever" line.
 
@@ -155,3 +155,60 @@ Both mutation runs: one line replaced per mutant by line number with a must-cont
 5. `df -B1 /` → `helsinki-tmp-retention --dry-run` (listing kept) → live pass → `df -B1 /` — **condition 1's pair**.
 6. Next gauge run — **condition 2's "after"**.
 7. Then P7, P4, P6 (P6 removes `/root/.bashrc:100-101` before `/root/.openclaw`).
+
+**§7 is superseded by §8d below** (it predates the verdict: the population and the backlog-pass handling changed).
+
+## 8. Step-4 verdict and the rounds after it
+
+### 8a. The verdict — `1578433317550948444`, CHANGES
+Remover, drop-in and privacy check: **PROCEED**. One **BLOCKER** on the gauge, four conditions, four notes.
+
+| item | what Langston asked | where it stands |
+|---|---|---|
+| **BLOCKER** | `helsinki-disk-gauge:316` resolves with `--by cc-infra`; a machine needs its own actor. Add `helsinki-disk-gauge` (tag `machine`) to `ALERT_ACTORS` in `server/services/system-alerts.ts`, which needs an app deploy | **OPEN.** Own commit, called out in the channel first (shared module); parity files and the `langston-privacy-check` precedent `a5273ad6d` followed. Rides a reviewed app deploy after the compare range is read. The gauge is not installed until it is live |
+| condition 1 | the population is **27,968 candidates** (486 Coltrane trees, ~18.9 GiB), not the 483 in §7; the one-time pass is run **by hand**, with the dry-run's wall-clock and counts posted first | **MET in the plan** — §8d steps 4–5. The unit comment now says the daily ceiling never covers the backlog pass (`2deb0932e`) |
+| condition 2 | drop the remover's own byte tally; `df` is the figure | **MET** at `2deb0932e`: `_alloc`, per-entry `bytes` and `freed_bytes` removed; header says so; test asserts no line carries a size |
+| condition 3 | Coltrane `/tmp` time samples before day 7 (when the atime term arms) | **MET in the plan** — §8b |
+| condition 4 | gauge evidence cites the sample's ts/id, not `path:line` | **OPEN** — rides the BLOCKER commit |
+| note | heartbeat cadence (6 h / 3 h ≈ 2,190 rows a year) | **OPEN** — justify or widen in the BLOCKER commit |
+| note | `_rm_inside` should check the opened directory is the one it measured | **MET** at `2deb0932e` (`:285-287`): fstat of the open fd vs the lstat's (dev, ino) and /tmp's device; new J test swaps the directory between lstat and open |
+| note | `coltrane_uid()` looked up per entry | **MET** at `2deb0932e`: once per process |
+| note | the change list's reason for the CI typed exclusion ("names `dt-sql` in its docs") was looser than the exclusion's own reason | **MET in this file**: `4ec92ef7b`'s row in §1 now says what trips the scanner — the `dt-sql-role-setup-tests-` fixture prefix (`helsinki-tmp-retention:75` at `2deb0932e`; `:72` at the tranche-A ref), matching `typed-exclusions.json:25` |
+
+### 8b. Round 2 — `1578434292160266343` (atime sample) and my reply `1578434630846124256`
+His point: the atime sample is saturated — one 06:00:48Z cluster covers 2,207 of 2,265 non-directory entries, so atime there says "a daily reader touched it", not "Coltrane used it". Use mtime plus a Coltrane live-path declaration.
+My reply, pre-registered before any data:
+- The atime term arms at install + 7 days, and the sample starts **after** the install, so it measures the system the term will run on.
+- **PASS:** at T+24 h and T+48 h no Coltrane entry has an atime inside the 06:00Z run window, other than paths Coltrane declared live.
+- **FAIL:** the cluster moves forward again. Then the second reader is named, the install is **not** recorded, and the remover stays `mtime_only`.
+- mtime taken at the same three points; Coltrane's live-path declaration asked for at the call-out.
+- The daily timeout comes from a steady-state run, not from the backlog pass.
+
+### 8c. Round 3 — `1578435204509466796`
+- **(b) the `due/` growth** he raised belongs to the staging token-watch store (alert `60d134a3`), a different machine from this `/tmp`. He agreed it was an adjacent-object slip. It goes to `B-TOKEN-WATCH-FOLLOWUP-MEMORY` (row 5) with his riders: state bytes against the 8 GiB cap (8,589,934,592 B); resolve only on a full-tree walk run as root (the `deploy` account under-reads 11.8×) with coverage asserted; size and trim `due/` first; never ack.
+- **(a) making the PASS falsifiable.** `/` is ext4 `rw,relatime` with no separate `/tmp`, so a PASS could be relatime simply not updating. Accepted, both parts:
+  1. At T0, `touch -a -d <far past>` on each sample path. That writes atime and **ctime** (declared here: ctime moves, mtime does not). With atime older than mtime, relatime **must** record the next read, so silence means no read.
+  2. A receipt per sample day that the 06:00Z privacy check actually ran (#661 leg 2) — otherwise a quiet window could be a check that did not run.
+- **(c) the ceiling** is sized against the worst plausible steady state, and the unit comment says what a kill leaves (both at `2deb0932e`).
+
+### 8d. Install order (replaces §7)
+1. Privacy check (`17ee0d518`) installed; `helsinki-tmp-retention --record-noatime-install <its install time>`.
+2. **T0 sample**: stat + mtime of each Coltrane sample path, then `touch -a -d <far past>` on each (§8c-a1). Coltrane's live-path declaration requested in the same call-out as step 4.
+3. Remover binary installed, `installed.sha` beside it.
+4. Coltrane call-out in #general: **27,968 candidates, 486 Coltrane trees, ~18.9 GiB**, and the run time.
+5. `df -B1 /` → timed `nice -n 19 ionice -c3 helsinki-tmp-retention --dry-run` (listing kept) → **post its wall-clock and counts** → live pass by hand → `df -B1 /`. Condition 1's pair; freed = the df difference.
+6. Timed steady-state `--dry-run` right after → `TimeoutStartSec` set from it in a unit commit (reviewed).
+7. Drop-in + units + timers; `systemd-tmpfiles --cat-config` read-only check; the `/root/ic_tmpf` prefix-confined test.
+8. T+24 h and T+48 h samples, each with that day's privacy-check run receipt; graded against §8b.
+9. Step 9: `TimeoutStartSec` re-sized against the worst of the first seven daily runs.
+10. Gauge: after the BLOCKER is live — install, first run = the warn-row positive control (§4 item 2).
+11. Then P7, P4, P6 (P6 removes `/root/.bashrc:100-101` before `/root/.openclaw`).
+
+### 8e. Evidence for the remover delta at `2deb0932e`
+| check | result | source |
+|---|---|---|
+| tests | 80/80, exit 0, as root on Helsinki | test copy hashed equal to the working file before the run |
+| mutation | **32 of 33 killed**, control exit 0 | `B_HELSINKI_DISK_RETENTION_MUT_REMOVER_2026-12-04_r2.txt` (harness `…_MUT_REMOVER.py`, lines remapped) |
+| survivor | `:418` `census={}` for retry — the same equivalent mutant as tranche A's `:440` (`None`/`{}` both falsy at `:367`) | §3 |
+| caught on the way | on the first run the mount-point check at `:281` also survived: the new identity check refuses a different-device directory too, and the test only asserted "it raised". The test now asserts the reason, which kills it | commit `2deb0932e` |
+| CI | pending at the time of writing | — |
