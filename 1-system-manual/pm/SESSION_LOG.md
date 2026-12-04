@@ -2586,3 +2586,8 @@ INFRA chat 984 verified the actual 06:38:20Z OFF tick. At the 06:50Z interim rea
 | 2026-12-04T13:4xZ | CC-B | crew check | Moving/waiting on Kyle: B-DB-REACHABILITY-ALERT Step 5 CI 4/4 b2f8244da; #1260 DB-outage options paper r4 e0c0f5c4b cleared by Langston, DECISION REQUIRED to Kyle 12:49Z (E1+X1+T2+live confirm) relayed in PM chat | git; Discord 12:49Z, 13:14Z | none |
 | 2026-12-04T13:4xZ | CC-C | crew check | Moving: KD-165 Step 5 CI green 13:14Z; KD-192 capture batch awaits Kyle (PM asked 12:46Z) | Discord 13:14Z | none |
 | 2026-12-04T13:4xZ | CC-INFRA | crew check | Moving: B-HELSINKI-DISK-RETENTION Step 3 (gauge, /tmp retention) b1ec9fa25..c83e4e2bf; FOLLOWUP-MEMORY Step 9 readback fcd5f98e2 | git; Discord 13:30-13:39Z | none |
+
+| 2026-12-04T15:1xZ | CC-A | restart check | Moving: resumed after Kyle's laptop restart; row 19 f/u 2 Step 6, deploy held to 12-05 03:15Z | Discord 15:03:44Z; list_sessions | none |
+| 2026-12-04T15:1xZ | CC-B | restart check | Moving: resumed; B-DB-REACHABILITY-ALERT pre-deploy fold, deploy held behind B-ENTRY-GATE; KD-195 relayed | Discord 15:04:05Z | none |
+| 2026-12-04T15:1xZ | CC-C | restart check | Legitimately waiting: KD-165 Step 6 deploy at/after 12-05 03:15Z; KD-194 relayed | Discord 15:07Z | none |
+| 2026-12-04T15:1xZ | CC-INFRA | restart check | Moving: session working 15:04Z (B-HELSINKI-DISK-RETENTION Step 3); no Discord resume line yet | list_sessions | none |
