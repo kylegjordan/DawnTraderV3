@@ -48,12 +48,15 @@ The `rtb_signals` table is the primary queue for Ready-to-Buy signals.
 | `expired_at` | TIMESTAMP | No | Expiration timestamp |
 | `expires_at` | TIMESTAMP | No | Scheduled expiry (optional) |
 | `last_refreshed_at` | TIMESTAMP | No | Last refresh timestamp |
-| `missed_refreshes` | INTEGER | No | Failed refresh count |
+| `promotion_parked_until` | TIMESTAMPTZ | No | Promotion park: the ranker skips the row until then (B-RTB-PROMOTION-RETRY-STORM) |
+| `promotion_attempts` | INTEGER | Yes (default 0) | Charged failed opens since the last park expiry (B-RTB-PROMOTION-RETRY-STORM) |
 | `block_reason` | VARCHAR(50) | No | Capacity block reason |
 | `promoted_trade_id` | VARCHAR | No | Trade ID if promoted |
 | `metadata` | JSONB | No | Additional signal data |
 
 ### Deprecated Columns (Removed in v1.5.0)
+
+`rtb_signals.missed_refreshes` was dropped by B-RTB-PROMOTION-RETRY-STORM (#1136): no writer since the per-signal refresh retired, and directive 8.8.4-A3.R8 rules out a missed-refresh counter (any failed reconfirmation expires the row).
 
 The following columns have been permanently removed per Directive 11.0F:
 

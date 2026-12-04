@@ -1,0 +1,119 @@
+/**
+ * B-RTB-PROMOTION-RETRY-STORM (#1136, sprint row 9j) — P3: what an open attempt's outcome means for the RTB row.
+ *
+ * The promotion path (`checkRtbPromotion`) claims an RTB row, tries to open it, then hands the outcome here. The verdict
+ * decides what happens to the row (pre-audit §8 r2, §12 r3):
+ *   OPENED          — a trade exists; the row is deleted.
+ *   DISCARD         — the refusal is a property of the ROW itself (a bad stamp, an inverted plan, a venue "no"); retrying
+ *                     repeats it exactly. The row is PARKED (never deleted — the refresh owns deletion) for `park_ms`.
+ *   DISCARD_PARTIAL — the trade insert failed part-way; same disposition as DISCARD, counted apart because a partial
+ *                     write is a fault worth seeing on its own.
+ *   RESTORE_GLOBAL  — the refusal is about the ENGINE or its configuration (dry run, stopping, kill switch, a settings or
+ *                     guardrail read that failed). Every row would be refused the same way, so it is not charged to this one:
+ *                     the claim is released and nothing is counted against the row.
+ *   RESTORE_CHEAP   — the market or portfolio state said no before any fill was priced (EV, depth, liveness, a duplicate
+ *                     position, the shared exposure room). Released, charged 1 attempt.
+ *   RESTORE_COSTLY  — the refusal came AFTER the fill was walked (fill economics, freshness, entry window, the fill crossed
+ *                     a level). Released, charged 4 attempts — this is the expensive retry the storm was made of.
+ *
+ * The map is TOTAL over `OpenFailStage` and over `TradeSafetyResultCode`: a stage or code added later fails to compile here
+ * (the `satisfies Record<...>` tables) and fails the fence test, so nothing can be left unclassified.
+ */
+import type { OpenFailStage } from './rtb-metrics-service';
+import type { TradeSafetyResultCode } from './trade-safety';
+
+export type PromotionVerdict =
+  | 'OPENED'
+  | 'DISCARD'
+  | 'DISCARD_PARTIAL'
+  | 'RESTORE_GLOBAL'
+  | 'RESTORE_CHEAP'
+  | 'RESTORE_COSTLY';
+
+/** The attempt charge per charged verdict (pre-audit §8.2: a cheap refusal 1, a costly one 4). */
+export const PROMOTION_WEIGHT = { RESTORE_CHEAP: 1, RESTORE_COSTLY: 4 } as const;
+
+/** The outcome shape this classifier reads — structurally the engine's `OpenOutcome`. */
+export type ClassifiableOutcome =
+  | { opened: true; tradeId: string }
+  | { opened: false; stage: OpenFailStage; reason: string; code?: TradeSafetyResultCode; arm?: 'maker' | 'taker' };
+
+/**
+ * GUARDRAIL_BLOCK by the guardrail's own result code. The pre-claim gate (P6) refuses most of these before a claim is taken;
+ * these are the BACKSTOP verdicts for a refusal that still reaches the open (a race, or a check that is not hoisted).
+ */
+export const GUARDRAIL_CODE_VERDICT = {
+  KILL_SWITCH: 'RESTORE_GLOBAL',
+  ENGINE_STOPPING: 'RESTORE_GLOBAL',
+  GUARDRAIL_READ_FAIL: 'RESTORE_GLOBAL',
+  MONEY_HELD_UNAVAILABLE: 'RESTORE_GLOBAL',
+  NO_STOP_LOSS: 'DISCARD',
+  INVALID_STOP_LOSS: 'DISCARD',
+  POSITION_LIMIT: 'RESTORE_CHEAP',
+  COOLDOWN: 'RESTORE_CHEAP',
+  MAX_POSITION: 'RESTORE_CHEAP',
+  MAX_TOTAL_EXPOSURE: 'RESTORE_CHEAP',
+  CORRELATION_EXPOSURE: 'RESTORE_CHEAP',
+  // No live emitter: these six are returned only from the dormant LPCP body (trade-safety `checkLowPricedCoinProtection`
+  // returns { ok: true } before reaching them; re-enable-or-delete home #518) or by no code at all. Classified so the map
+  // stays total; the verdicts follow what each code would mean if it were ever emitted.
+  LPCP_LOW_PRICE: 'RESTORE_COSTLY',
+  LPCP_MIN_NOTIONAL: 'RESTORE_COSTLY',
+  FX_CONVERSION_FAILED: 'RESTORE_GLOBAL',
+  PORTFOLIO_RISK: 'RESTORE_CHEAP',
+  INSUFFICIENT_BALANCE: 'RESTORE_CHEAP',
+  MAX_EXPOSURE: 'RESTORE_CHEAP',
+} as const satisfies Record<TradeSafetyResultCode, PromotionVerdict>;
+
+/** `OTHER` reasons that name an engine-wide condition. Every other `OTHER` (AMR, a processSignal error, the catch) is charged. */
+const OTHER_GLOBAL_REASONS: ReadonlySet<string> = new Set(['engine not running', 'no system context / user', 'kill switch tripped']);
+
+/** `LEVEL_REBASE_INVALID` reasons that are properties of the PLAN (row) rather than of the fill. */
+const LEVEL_REBASE_ROW_REASONS: ReadonlySet<string> = new Set(['level_rebase_plan_not_long', 'level_rebase_invalid_inputs']);
+
+type FailOutcome = Extract<ClassifiableOutcome, { opened: false }>;
+
+/** Per-stage verdict: a fixed verdict, or a function of the outcome where one stage carries more than one meaning. */
+export const STAGE_VERDICT = {
+  DRY_RUN: 'RESTORE_GLOBAL',
+  ENGINE_STOPPING: 'RESTORE_GLOBAL',
+  FEE_UNPRICED: 'RESTORE_GLOBAL',
+  GUARDRAIL_BLOCK: (o: FailOutcome): PromotionVerdict =>
+    // A GUARDRAIL_BLOCK always carries its code (engine :6400). A missing code is treated as a read failure — not charged.
+    o.code ? GUARDRAIL_CODE_VERDICT[o.code] : 'RESTORE_GLOBAL',
+  EV_REJECT: 'RESTORE_CHEAP',
+  SIZING_INVALID: 'DISCARD',
+  STAMP_MISSING: 'DISCARD',
+  INVALID_TARGET: 'DISCARD',
+  POLICY_SNAPSHOT_MISSING: 'DISCARD',
+  VALIDATE_REJECTED: 'DISCARD',
+  LEVEL_GEOMETRY_NOT_SIDED: 'DISCARD',
+  DEPTH_GATE: 'RESTORE_CHEAP',
+  LIVENESS_GATE: 'RESTORE_CHEAP',
+  MAKER_MARKETABLE_DROPPED: 'RESTORE_CHEAP',
+  DUP_POSITION: 'RESTORE_CHEAP',
+  CONSUMPTION_FRESHNESS: 'RESTORE_COSTLY',
+  FILL_REJECTED: 'RESTORE_COSTLY',
+  ENTRY_WINDOW: 'RESTORE_COSTLY',
+  STOP_DISTANCE_AT_FILL: 'RESTORE_COSTLY',
+  FILL_ECONOMICS: (o: FailOutcome): PromotionVerdict =>
+    // The settings read for the entry gate failed (engine `entry_gate_settings_unresolved: …`) — config, not this row.
+    o.reason.startsWith('entry_gate_settings_unresolved') ? 'RESTORE_GLOBAL' : 'RESTORE_COSTLY',
+  ENTRY_GEOMETRY: (o: FailOutcome): PromotionVerdict =>
+    // The maker limit comes from the plan itself, so a limit at or through its own stop/target never heals; a taker fill
+    // through a level is the market moving and may.
+    o.arm === 'maker' ? 'DISCARD' : 'RESTORE_COSTLY',
+  LEVEL_REBASE_INVALID: (o: FailOutcome): PromotionVerdict =>
+    LEVEL_REBASE_ROW_REASONS.has(o.reason) ? 'DISCARD' : 'RESTORE_COSTLY',
+  TRADE_INSERT_ERROR: 'DISCARD_PARTIAL',
+  OTHER: (o: FailOutcome): PromotionVerdict =>
+    OTHER_GLOBAL_REASONS.has(o.reason) ? 'RESTORE_GLOBAL' : 'RESTORE_CHEAP',
+} as const satisfies Record<OpenFailStage, PromotionVerdict | ((o: FailOutcome) => PromotionVerdict)>;
+
+export function classifyOpenOutcome(o: ClassifiableOutcome): PromotionVerdict {
+  if (o.opened) return 'OPENED';
+  const v = STAGE_VERDICT[o.stage] as PromotionVerdict | ((x: FailOutcome) => PromotionVerdict) | undefined;
+  // Unreachable while the `satisfies` table is total; a stage smuggled past the type (an `as any`) is charged, never dropped.
+  if (v === undefined) return 'RESTORE_CHEAP';
+  return typeof v === 'function' ? v(o) : v;
+}

@@ -1,0 +1,108 @@
+// ARCHIVED (non-compilable) — B-RTB-PROMOTION-RETRY-STORM (#1136) A-11, 2026-12-04, CC-B.
+// Removed from server/lib/event-bus.ts as it stood at d3ca85b00. Git history is the authoritative archive.
+
+export interface SlotOpenedEvent {
+  mode: TradingMode;
+  symbol: string;
+  strategy: string;
+  tradeId: string;
+  pnl: number;
+  timestamp: string;
+  slotsAvailable: number;
+}
+
+export interface RTBThresholdMetEvent {
+  mode: TradingMode;
+  poolSize: number;
+  threshold: number;
+  timestamp: string;
+}
+
+export interface FailsafeTriggerEvent {
+  mode: TradingMode;
+  elapsedSeconds: number;
+  timestamp: string;
+}
+
+type QueuedEvent = {
+  type: string;
+  payload: any;
+  timestamp: number;
+};
+
+class EventBus extends EventEmitter {
+  private eventQueue: QueuedEvent[] = [];
+  private isProcessing = false;
+  private queueInterval: NodeJS.Timeout | null = null;
+
+  constructor() {
+    super();
+    this.setMaxListeners(50);
+    this.startQueueProcessor();
+  }
+
+  private startQueueProcessor(): void {
+    if (this.queueInterval) return;
+    
+    this.queueInterval = setInterval(async () => {
+      if (this.eventQueue.length > 0 && !this.isProcessing) {
+        this.isProcessing = true;
+        const next = this.eventQueue.shift();
+        if (next) {
+          try {
+            this.emit(next.type, next.payload);
+          } catch (error) {
+            console.error(`[A3.R7][EVENT_BUS] Error processing queued event ${next.type}:`, error);
+          }
+        }
+        this.isProcessing = false;
+      }
+    }, 200);
+    
+    console.log('[A3.R7][EVENT_BUS] Event queue processor started');
+  }
+
+  private queueEvent(type: string, payload: any): void {
+    this.eventQueue.push({ type, payload, timestamp: Date.now() });
+  }
+  // ...
+  emitSlotOpened(event: SlotOpenedEvent): void {
+    console.log(`[TCL][Event] SlotOpened received – promoting new trade (symbol=${event.symbol} slots=${event.slotsAvailable})`);
+    this.logTclTrace('SlotOpened', event);
+    this.queueEvent('SlotOpened', event);
+  }
+
+  emitRTBThresholdMet(event: RTBThresholdMetEvent): void {
+    console.log(`[TCL][Event] RTBThresholdMet received – ${event.poolSize} signals active`);
+    this.logTclTrace('RTBThresholdMet', event);
+    this.emit('RTBThresholdMet', event);
+  }
+
+  emitFailsafeTrigger(event: FailsafeTriggerEvent): void {
+    console.log(`[TCL][Event] FailsafeTrigger triggered after ${event.elapsedSeconds}s idle`);
+    this.logTclTrace('FailsafeTrigger', event);
+    this.emit('FailsafeTrigger', event);
+  }
+  // ...
+  onSlotOpened(handler: (event: SlotOpenedEvent) => void): void {
+    this.on('SlotOpened', handler);
+  }
+
+  onRTBThresholdMet(handler: (event: RTBThresholdMetEvent) => void): void {
+    this.on('RTBThresholdMet', handler);
+  }
+
+  onFailsafeTrigger(handler: (event: FailsafeTriggerEvent) => void): void {
+    this.on('FailsafeTrigger', handler);
+  }
+  // ...
+  offSlotOpened(handler: (event: SlotOpenedEvent) => void): void {
+    this.off('SlotOpened', handler);
+  }
+
+  getQueueStatus(): { queueLength: number; isProcessing: boolean } {
+    return {
+      queueLength: this.eventQueue.length,
+      isProcessing: this.isProcessing
+    };
+  }

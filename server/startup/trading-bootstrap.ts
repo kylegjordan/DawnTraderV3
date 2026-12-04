@@ -43,9 +43,6 @@ export async function bootstrapTradingServices(): Promise<void> {
     eventBus.onTCLActivated((event) => {
       console.log(`[A3.R7][EventListener] TCL_ACTIVATED: mode=${event.mode} reason=${event.reason}`);
     });
-    eventBus.onSlotOpened((event) => {
-      console.log(`[A3.R7][EventListener] SlotOpened: symbol=${event.symbol} slots=${event.slotsAvailable}`);
-    });
     console.log('[A3.R7][Startup] ✅ Event listeners registered');
 
     const modes: TradingMode[] = ['paper', 'live'];
@@ -69,7 +66,6 @@ export async function bootstrapTradingServices(): Promise<void> {
           console.log(`[A3.R7][Startup] TCL watchdog started for ${mode} mode`);
           
           console.log(`[A3.R7][Startup] ✅ All services initialized for ${mode} (engine active=true)`);
-          console.log(`[A3.R7][RTB] TTL logic → conditional expiry mode (≥4 missed refreshes)`);
         } else {
           console.log(`[A3.R7][Startup] ${mode} engine is inactive, skipping timer initialization`);
         }

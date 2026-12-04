@@ -10,14 +10,14 @@
  * 2. Emit TCL_ACTIVATED exactly once after failsafe period (default 2 min)
  * 3. Emit TCL_ACTIVATED when RTB queue reaches threshold signals
  * 4. Track activation state per mode (paper/live)
- * 5. Emit FailsafeTrigger event for diagnostic logging
- * 6. A3.R9.0: TCL synchronization barrier - only query RTB after refresh complete
- * 
- * Event Model (Directive A3.R9.0 Section 4):
- * - SlotOpened: Emitted by Trade Manager when a trade closes
- * - RTBThresholdMet: Emitted when 15 unexpired signals exist in RTB queue
- * - FailsafeTrigger: Internal timer after 120s of inactivity
- * - TCL only activates after RTB.isRefreshComplete = true
+ * 5. Log the failsafe firing (text only; it activates TCL directly)
+ *
+ * Activation model (as built; B-RTB-PROMOTION-RETRY-STORM A-11, 2026-12-04, removed the SlotOpened, RTBThresholdMet and
+ * FailsafeTrigger bus events — nothing subscribed to the last two, and SlotOpened had one log-only subscriber):
+ * - Threshold: checkSignalThresholdLive reads the live pool count and calls activateTCL when it reaches
+ *   TCL_SIGNAL_THRESHOLD; "RTBThresholdMet" survives as a log line only.
+ * - Failsafe: the Central Clock tick handler calls activateTCL after TCL_FAILSAFE_SECONDS.
+ * - Either path emits TCL_ACTIVATED on the event bus (activateTCL). The R9.0 refresh barrier was removed in R9.3-D.
  */
 
 import { eventBus, type TradingMode } from '../../lib/event-bus';
@@ -111,13 +111,6 @@ class TCLWatchdog {
 
       if (ticksElapsed >= TCL_FAILSAFE_SECONDS) {
         console.log(`[A3.R7][TCL_WATCHDOG] FailsafeTrigger fired for ${mode} after ${ticksElapsed}s`);
-        
-        eventBus.emitFailsafeTrigger({
-          mode,
-          elapsedSeconds: ticksElapsed,
-          timestamp: new Date().toISOString()
-        });
-        
         this.activateTCL(mode, '5min', 0);
       }
     };
@@ -215,39 +208,6 @@ class TCLWatchdog {
       
       state.failsafeDisabled = true;
       console.log(`[A3.R9.3][TCL_WATCHDOG] Failsafe permanently disabled for ${mode} (RTBThresholdMet)`);
-    }
-  }
-
-  /**
-   * Check if signal threshold is reached and activate TCL if needed
-   * Directive A3.R7: Permanently disables failsafe after RTBThresholdMet
-   * Directive A3.R8.4: Added 5-second debounce to prevent redundant activation attempts
-   * 
-   * @deprecated Use checkSignalThresholdLive for A3.R8.5 compliance
-   */
-  checkSignalThreshold(mode: TradingMode, currentPoolSize: number): void {
-    const state = this.getState(mode);
-    const now = Date.now();
-    const DEBOUNCE_MS = 5000; // 5 seconds debounce
-
-    // Already active - skip
-    if (state.isActive) {
-      return;
-    }
-    
-    // A3.R8.4: Debounce threshold checks to prevent redundant activations
-    if (now - state.lastThresholdCheckMs < DEBOUNCE_MS) {
-      return; // Skip - too soon since last check
-    }
-    
-    state.lastThresholdCheckMs = now;
-
-    if (currentPoolSize >= TCL_SIGNAL_THRESHOLD) {
-      console.log(`[TCL][Event] RTBThresholdMet received – ${currentPoolSize} signals active`);
-      this.activateTCL(mode, '100signals', currentPoolSize);
-      
-      state.failsafeDisabled = true;
-      console.log(`[A3.R7][TCL_WATCHDOG] Failsafe permanently disabled for ${mode} (RTBThresholdMet)`);
     }
   }
 

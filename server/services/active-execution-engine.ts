@@ -278,13 +278,14 @@ const NO_TRIGGER_STREAK_ALERT_AT = 20;
 // attempt). Single home for `promoted` (the refresh reconfirmed/rejected live in ready_to_buy_service).
 import { recordActiveRtbRefresh } from '../core/observability/active-funnel-tracker.js';
 import { StrategyEngine, type StrategySignal, type TechnicalIndicators } from './strategy-engine';
-import { checkGuardrailRisk, type TradeCandidate, type TradeSafetyResultCode } from './trade-safety';
+import { checkGuardrailRisk, getActivePositions, checkKillSwitch, checkStopLossRequired, assetPositionConflict, evaluateCooldown, positionSizeVerdict, exposureCap, committedExposure, type ActivePosition, type TradeCandidate, type TradeSafetyResultCode } from './trade-safety';
 import { buildSettingsFromGuardrails, getMoneyHeld, MoneyHeldUnavailable } from './guardrail-settings';
 import { randomUUID } from 'node:crypto';
 import type { ActiveOpenPosition, TradingSettings, PriceData, InsertExecutionAttemptAudit } from '@shared/schema';
 import { contextBridge } from './context-bridge';
 import { activeFilterPool, type ActiveFilteredPair } from './active-filter-pool';
-import { validateActivePortfolioValue, nextBookFullLog, type BookFullState, type StrategyType } from './active-position-sizing';
+import { validateActivePortfolioValue, nextBookFullLog, bufferedTradeNotional, type BookFullState, type StrategyType } from './active-position-sizing';
+import { classifyOpenOutcome, type PromotionVerdict } from './promotion-outcome-class';
 // B67.3 follow-up: re-export the cohort-hash function under a clearer name for use
 // at trade-open. Same FNV-1a hash the admission gate uses — keeping a single source.
 import { assignCohortHash as assignCohortHashForPersistence } from './per-underlying-cap';
@@ -319,7 +320,11 @@ import { emitEvReject } from './data-archive/switch-on-evidence-sink.js';
  */
 export type OpenOutcome =
   | { opened: true; tradeId: string }
-  | { opened: false; stage: OpenFailStage; reason: string };
+  // B-RTB-PROMOTION-RETRY-STORM P2: a GUARDRAIL_BLOCK carries the guardrail's own result code,
+  // so the promotion classifier (promotion-outcome-class.ts) can tell a cash refusal from a
+  // config refusal without parsing the reason string. Absent on every other stage. `arm` tells the classifier which entry
+  // arm refused an ENTRY_GEOMETRY (the maker limit is the plan's own; a taker fill is the market).
+  | { opened: false; stage: OpenFailStage; reason: string; code?: TradeSafetyResultCode; arm?: 'maker' | 'taker' };
 /**
  * B-SYMBOL-CLASS-IDENTITY G2b r2 (Langston 1577611012897640470): the fee leaf could not price the
  * carried class — an invalid stamp, or the per-class friction read itself threw. Thrown ONLY by
@@ -340,7 +345,7 @@ import { priceTraceService } from './price-trace-service.js';
 import { marketVolumeCache } from './market-volume-cache.js';
 import { c5FinancialDiagnostics } from './c5-financial-diagnostics.js';
 
-import { readyToBuyService } from '../core/rtb/ready_to_buy_service.js';
+import { readyToBuyService, PROMOTE_REFUSAL_KIND } from '../core/rtb/ready_to_buy_service.js';
 import { tclWatchdog } from '../core/rtb/tcl_watchdog.js';
 import { eventBus, type TCLActivatedEvent, type TradeClosedEvent } from '../lib/event-bus.js';
 import { dataAggregator } from './data-aggregator.js';
@@ -5932,6 +5937,63 @@ export class ActiveExecutionEngine {
   // the same signal (the orphan race). Per-instance (per-mode) booleans; single event loop.
   private promotionInProgress = false;
   private promotionRerunRequested = false;
+  // B-RTB-PROMOTION-RETRY-STORM (#1136) pre-audit §8.5: an engine-wide refusal (RESTORE_GLOBAL) is not charged to any row,
+  // so nothing else would notice it repeating forever. Per cause: consecutive passes that saw it, when the episode began,
+  // and whether this episode has already raised its alert. A pass that reaches the state read and sees no global cause
+  // clears every streak; a pass that exits earlier (TCL warm-up, no room, empty queue) observed nothing and leaves them.
+  private promotionGlobalStreak = new Map<string, { count: number; since: string; alerted: boolean }>();
+  // The first occurrence of each global cause is logged once per process; later passes only count it.
+  private promotionGlobalFirstLogged = new Set<string>();
+  private static readonly PROMOTION_GLOBAL_ALERT_PASSES = 20;
+
+  /** §8.5: settle the per-cause streaks at the end of a pass that reached the state read. */
+  private settlePromotionGlobalStreaks(passCauses: ReadonlySet<string>): void {
+    if (passCauses.size === 0) {
+      this.promotionGlobalStreak.clear();
+      return;
+    }
+    for (const cause of Array.from(this.promotionGlobalStreak.keys())) {
+      if (!passCauses.has(cause)) this.promotionGlobalStreak.delete(cause);
+    }
+    for (const cause of Array.from(passCauses)) {
+      const prev = this.promotionGlobalStreak.get(cause);
+      const streak = prev
+        ? { ...prev, count: prev.count + 1 }
+        : { count: 1, since: new Date().toISOString(), alerted: false };
+      this.promotionGlobalStreak.set(cause, streak);
+      if (!streak.alerted && streak.count >= ActiveExecutionEngine.PROMOTION_GLOBAL_ALERT_PASSES) {
+        streak.alerted = true;
+        void this.raisePromotionGlobalAlert(cause, streak.count, streak.since);
+      }
+    }
+  }
+
+  private async raisePromotionGlobalAlert(cause: string, passes: number, since: string): Promise<void> {
+    try {
+      const { addAlert } = await import('./system-alerts.js');
+      await addAlert({
+        triggers_at: new Date(),
+        category: 'breakage',
+        severity: 'warning',
+        title: `RTB promotion in ${this.mode} mode has been refused engine-wide for ${passes} passes in a row (${cause})`,
+        body: `Since ${since}, every ${this.mode} promotion pass that had a queued signal to try was refused for the same engine-wide reason (${cause}), so no signal could open and no signal was charged for it. Find and fix the cause, then resolve this alert (do not acknowledge it).`,
+        // One alert per cause per episode: a new episode (the streak broke and restarted) carries a new start time.
+        dedupe_key: `rtb-promotion-restore-global:${this.mode}:${cause}:${since}`,
+      });
+    } catch (alertErr) {
+      console.error(`[B-RTB-PROMOTION-RETRY-STORM][RESTORE_GLOBAL_ALERT] alert raise failed for ${cause} (the counters and the log stand):`, alertErr instanceof Error ? alertErr.message : alertErr);
+    }
+  }
+
+  /** §8.5: one engine-wide cause seen in this pass — counted, logged in full the first time per process. */
+  private notePromotionGlobal(passCauses: Set<string>, restoredGlobal: Record<string, number>, cause: string, detail: string): void {
+    passCauses.add(cause);
+    restoredGlobal[cause] = (restoredGlobal[cause] ?? 0) + 1;
+    if (!this.promotionGlobalFirstLogged.has(cause)) {
+      this.promotionGlobalFirstLogged.add(cause);
+      console.error(`[B-RTB-PROMOTION-RETRY-STORM][RESTORE_GLOBAL:${this.mode}] first occurrence this process — cause=${cause}: ${detail}. Later occurrences are counted in PROMOTION_SUMMARY restoredGlobal only.`);
+    }
+  }
 
   /**
    * Phase 8.8.4-B + C.5 + C.12 + C.14.B: Check for RTB Queue Promotion
@@ -5939,6 +6001,9 @@ export class ActiveExecutionEngine {
    * Phase C.12: Uses tclWatchdog for event-driven TCL state management
    * Phase C.14.B: Multi-signal promotion - promotes all eligible signals up to openSlots limit
    * B-PROMOTION-RACE-FIX (#508): single-flight (1b coalescing re-run) — guard below + finally.
+   * B-RTB-PROMOTION-RETRY-STORM (#1136, pre-audit §8 r2 + §12 r3): a PRE-CLAIM GATE (P6) refuses, before any claim, what
+   * the open would refuse on the portfolio's own state; every open outcome is classified (promotion-outcome-class.ts) and
+   * handed back to the RTB queue, which parks, charges or releases the row instead of deleting it on a failed open.
    */
   private async checkRtbPromotion(): Promise<void> {
     const admittingRun = this.paperEntryRun;
@@ -5989,6 +6054,85 @@ export class ActiveExecutionEngine {
       let failedCount = 0;
       let claimRefusedCount = 0; // B-RTB-REFRESH-LIVE-PRICE ([C1](b), #1189): selected, but the queue did not hand it over
 
+      // B-RTB-PROMOTION-RETRY-STORM P7: what happened to each candidate this pass, by reason. Every candidate the loop
+      // considers lands in exactly one of these (or is promoted), so a pass can be reconciled from its summary line.
+      const deferredPreClaim: Record<string, number> = {};
+      const claimRefused: Record<string, number> = {};
+      const restored: Record<string, number> = {};
+      const discarded: Record<string, number> = {};
+      const restoredGlobal: Record<string, number> = {};
+      let budgetExhausted = 0;
+      let sizeMismatch = 0; // positionSizeVerdict's portfolioMismatchDetected (C-4 count)
+      const passGlobalCauses = new Set<string>();
+      const bump = (o: Record<string, number>, k: string) => { o[k] = (o[k] ?? 0) + 1; };
+      const summary = () =>
+        `[8.8.4-C.14.B][PROMOTION_SUMMARY] mode=${this.mode}, promoted=${promotedCount}, failed=${failedCount}, claimRefused=${claimRefusedCount}, remainingSlots=${openSlots}` +
+        `, deferredPreClaim=${JSON.stringify(deferredPreClaim)}, claimRefusedBy=${JSON.stringify(claimRefused)}, restored=${JSON.stringify(restored)}` +
+        `, discarded=${JSON.stringify(discarded)}, restoredGlobal=${JSON.stringify(restoredGlobal)}, budgetExhausted=${budgetExhausted}, sizeMismatch=${sizeMismatch}`;
+
+      // ⛔ B-RTB-PROMOTION-RETRY-STORM P6 — THE PRE-CLAIM GATE, state read ONCE per pass. These are the guardrail checks the
+      // open would make on the PORTFOLIO's state (trade-safety.ts, the same predicates, not copies). Asking them before the
+      // claim means a signal the portfolio cannot take is never claimed, never charged and never churned. The open still
+      // runs the full guardrail set as the backstop (a race, or a check that is not hoisted: LPCP, correlation).
+      // A state read that fails here is engine-wide — every candidate would be refused the same way — so the pass stops
+      // before claiming anything (RESTORE_GLOBAL, §8.5) and no row is charged.
+      let positions: ActivePosition[];
+      let moneyHeld: number;
+      let maxPositionPercent: number;
+      let maxTotalExposurePct: number;
+      let maxTotalExposureUSD: number;
+      let room: number;
+      let cooldownMinutes: number | null;
+      {
+        let globalCause: string | null = null;
+        let globalDetail = '';
+        try {
+          const kill = checkKillSwitch(modeSettings, this.mode);
+          if (!kill.ok) {
+            globalCause = 'kill_switch';
+            globalDetail = kill.reason ?? 'kill switch tripped';
+          }
+          moneyHeld = parseFloat(String(modeSettings.portfolioValue));
+          if (globalCause === null && (!Number.isFinite(moneyHeld) || moneyHeld <= 0)) {
+            globalCause = 'money_held_unavailable';
+            globalDetail = `money held unreadable (raw=${String(modeSettings.portfolioValue)})`;
+          }
+          maxPositionPercent = parseFloat(String((modeSettings as { maxPositionPercent?: unknown }).maxPositionPercent));
+          if (globalCause === null && (!Number.isFinite(maxPositionPercent) || maxPositionPercent <= 0)) {
+            globalCause = 'guardrail_read';
+            globalDetail = `maxPositionPercent unreadable (raw=${String((modeSettings as { maxPositionPercent?: unknown }).maxPositionPercent)})`;
+          }
+          const cap = exposureCap(moneyHeld, (modeSettings as { maxTotalExposurePct?: unknown }).maxTotalExposurePct);
+          positions = await getActivePositions(this.mode);
+          const committed = committedExposure(positions);
+          if (globalCause === null && !cap.ok) {
+            globalCause = 'guardrail_read';
+            globalDetail = `[${cap.tag}] ${cap.detail}`;
+          }
+          if (globalCause === null && !committed.ok) {
+            globalCause = 'guardrail_read';
+            globalDetail = `[${committed.tag}] ${committed.detail}`;
+          }
+          maxTotalExposurePct = cap.ok ? cap.maxTotalExposurePct : Number.NaN;
+          maxTotalExposureUSD = cap.ok ? cap.maxTotalExposureUSD : Number.NaN;
+          // §12 F4: committed exposure counts every active position the guardrail counts, pending maker rows included.
+          room = cap.ok && committed.ok ? cap.maxTotalExposureUSD - committed.currentExposure : Number.NaN;
+          const guardrails = await storage.getGuardrailsV2({ mode: this.mode });
+          const rawCooldown = (guardrails as { symbolCooldownMinutes?: number | null } | undefined)?.symbolCooldownMinutes;
+          cooldownMinutes = rawCooldown ?? null;
+        } catch (readErr) {
+          globalCause = 'guardrail_read';
+          globalDetail = `state read threw: ${readErr instanceof Error ? readErr.message : String(readErr)}`;
+        }
+        if (globalCause !== null) {
+          this.notePromotionGlobal(passGlobalCauses, restoredGlobal, globalCause, globalDetail);
+          this.settlePromotionGlobalStreaks(passGlobalCauses);
+          console.warn(`[B-RTB-PROMOTION-RETRY-STORM][PRE_CLAIM_GATE:${this.mode}] pass stopped before any claim — ${globalCause}`);
+          console.log(summary());
+          return;
+        }
+      }
+
       // B-PROMOTION-RACE-FIX (#508): the SAME-PASS half of the double-promotion. `openPositions`
       // above is a snapshot taken BEFORE this loop and never refreshed, so the guards that read it
       // are blind to opens made EARLIER IN THIS SAME PASS — two same-symbol signals (e.g. consecutive
@@ -6010,6 +6154,7 @@ export class ActiveExecutionEngine {
         // Left in the queue (not failed) — it is re-evaluated next pass like any deferred signal.
         if (promotedSymbolsThisPass.has(signal.symbol)) {
           console.log(`[DUP-OPEN-RACE][${this.mode}] ${signal.symbol}: already open or promoted earlier in this pass — deferring (in-pass duplicate guard)`);
+          bump(deferredPreClaim, 'in_pass_duplicate');
           continue;
         }
 
@@ -6043,11 +6188,80 @@ export class ActiveExecutionEngine {
               });
               if (!gate.allowed) {
                 console.log(`[B-5][RTB][AMR_GATE] DEFER ${signal.symbol}: ${gate.blocks.map(b => b.gate).join(',')} (mode=${gate.mode})`);
+                bump(deferredPreClaim, 'amr_gate');
                 continue;
               }
             } catch (gateErr) {
               console.warn(`[B-5][RTB] AMR gate error (promotion continues): ${gateErr instanceof Error ? gateErr.message : gateErr}`);
             }
+          }
+        }
+
+        // ⛔ B-RTB-PROMOTION-RETRY-STORM P6 — the per-candidate half of the pre-claim gate (pass state read above).
+        // Order follows checkGuardrailRisk's own order for the hoisted checks. A DEFER leaves the row queued and uncharged
+        // (it may pass next pass: the position closes, the cooldown ends); a PARK is a property of the row itself that
+        // will not change by waiting a pass, so the queue parks it for park_ms (never deleted — the refresh owns deletion);
+        // room exhausted ends the pass, because every lower-ranked candidate faces the same smaller room.
+        const _gateClass = asValidAssetClass((signal.metadata as { assetClass?: unknown } | null | undefined)?.assetClass);
+        const _signalNotionalRaw = signal.notional != null ? parseFloat(String(signal.notional)) : Number.NaN;
+        const _signalNotional = Number.isFinite(_signalNotionalRaw) && _signalNotionalRaw > 0 ? _signalNotionalRaw : undefined;
+        const _notional = _signalNotional ?? bufferedTradeNotional(moneyHeld!, maxTotalExposurePct!, maxPositionPercent!);
+        {
+          const _park = async (why: string) => {
+            try {
+              const parked = await readyToBuyService.parkUnclaimed(signal.id, _gateClass, why);
+              console.warn(`[B-RTB-PROMOTION-RETRY-STORM][PRE_CLAIM_PARK:${this.mode}] ${signal.symbol}/${signal.strategy} id=${signal.id} ${why} → ${parked}`);
+            } catch (parkErr) {
+              console.error(`[B-RTB-PROMOTION-RETRY-STORM][PRE_CLAIM_PARK:${this.mode}] ${signal.symbol} park failed (${why}; row stays queued, unclaimed):`, parkErr instanceof Error ? parkErr.message : parkErr);
+            }
+          };
+          const _stop = checkStopLossRequired({
+            symbol: signal.symbol,
+            entryPrice: parseFloat(signal.entryPrice),
+            stopPrice: parseFloat(signal.stopPrice),
+            strategy: signal.strategy,
+          });
+          if (!_stop.ok) {
+            await _park(_stop.code ?? 'NO_STOP_LOSS');
+            bump(discarded, `PRE_CLAIM_${_stop.code ?? 'NO_STOP_LOSS'}`);
+            continue;
+          }
+          if (assetPositionConflict(positions!, signal.symbol)) {
+            console.log(`[B-RTB-PROMOTION-RETRY-STORM][PRE_CLAIM_DEFER:${this.mode}] ${signal.symbol}: position already open (POSITION_LIMIT)`);
+            bump(deferredPreClaim, 'position_limit');
+            continue;
+          }
+          if (cooldownMinutes! !== null) {
+            let lastClosedAt: Date | null;
+            try {
+              lastClosedAt = await storage.getLastClosedAtForSymbol(this.mode, signal.symbol, _gateClass);
+            } catch (cdErr) {
+              this.notePromotionGlobal(passGlobalCauses, restoredGlobal, 'guardrail_read', `cooldown read threw: ${cdErr instanceof Error ? cdErr.message : String(cdErr)}`);
+              break;
+            }
+            const _cd = evaluateCooldown(cooldownMinutes!, lastClosedAt ? lastClosedAt.getTime() : null, Date.now());
+            if (!_cd.ok) {
+              console.log(`[B-RTB-PROMOTION-RETRY-STORM][PRE_CLAIM_DEFER:${this.mode}] ${signal.symbol}: cooldown ${_cd.remainingMinutes}m${_cd.remainingSeconds}s left (COOLDOWN)`);
+              bump(deferredPreClaim, 'cooldown');
+              continue;
+            }
+          }
+          if (_notional > maxTotalExposureUSD!) {
+            await _park('whole_exposure_cap');
+            bump(discarded, 'PRE_CLAIM_WHOLE_EXPOSURE_CAP');
+            continue;
+          }
+          const _size = positionSizeVerdict(moneyHeld!, maxPositionPercent!, _notional, _signalNotional);
+          if (_size.portfolioMismatchDetected) sizeMismatch++;
+          if (_size.wouldBlock) {
+            console.log(`[B-RTB-PROMOTION-RETRY-STORM][PRE_CLAIM_DEFER:${this.mode}] ${signal.symbol}: $${_notional.toFixed(2)} > max position $${_size.maxPositionValue.toFixed(2)} (MAX_POSITION)`);
+            bump(deferredPreClaim, 'max_position');
+            continue;
+          }
+          if (_notional > room!) {
+            console.log(`[B-RTB-PROMOTION-RETRY-STORM][BUDGET_EXHAUSTED:${this.mode}] ${signal.symbol}: $${_notional.toFixed(2)} > room $${room!.toFixed(2)} — pass ends, the rest stay queued uncharged`);
+            budgetExhausted++;
+            break;
           }
         }
 
@@ -6075,32 +6289,47 @@ export class ActiveExecutionEngine {
           console.warn(`[P19-B8.10][RANK_STAMP] rankAtPromote stamp failed for ${signal.symbol} (open proceeds, cell stays absent):`, rankErr instanceof Error ? rankErr.message : rankErr);
         }
 
-        // Directive 8.8.4-A3.R1: RTB removal must precede trade creation to prevent double-activation
-        // Step 1: Remove signal from RTB queue BEFORE attempting trade execution
-        // ⛔ B-RTB-REFRESH-LIVE-PRICE ([C1](b), `#1189`; Langston C3 + C7): the claim RETURNS what happened and the open runs ONLY
-        // on `'deleted'`. This in-memory signal was selected before this point; a refresh may since have rejected and deleted
-        // it (`'missing'`), be evaluating it now (`'refreshing'`), or the delete may have thrown (`'delete_failed'`) — none is
-        // opened, and none is an open attempt. The last two stay queued for the next pass.
+        // B-RTB-PROMOTION-RETRY-STORM P3 (pre-audit §8.6): the claim HOLDS the row (it is no longer deleted up front). The
+        // open runs only on `'claimed'`; every refusal says what it means (PROMOTE_REFUSAL_KIND) and none is an open
+        // attempt or a charge. `plan_age_unresolved` is engine-wide (the plan-age setting could not be read).
         if (admittingRun !== this.paperEntryRun) return;
         const _claim = await readyToBuyService.promoteSignal(signal.id);
-        if (_claim !== 'deleted') {
-          console.warn(`[B-RTB-REFRESH-LIVE-PRICE][CLAIM_REFUSED] ${signal.symbol}/${signal.strategy} id=${signal.id} outcome=${_claim} — not opened`);
+        if (_claim !== 'claimed') {
+          const _kind = PROMOTE_REFUSAL_KIND[_claim];
+          console.warn(`[B-RTB-REFRESH-LIVE-PRICE][CLAIM_REFUSED] ${signal.symbol}/${signal.strategy} id=${signal.id} outcome=${_claim} (${_kind}) — not opened`);
           claimRefusedCount++;
+          bump(claimRefused, _claim);
+          if (_kind === 'restore_global') {
+            this.notePromotionGlobal(passGlobalCauses, restoredGlobal, _claim, 'the queue could not resolve the plan-age setting');
+          }
           continue;
         }
-        console.log(`[8.8.4-A3.R1][PROMOTION_ORDER] RTB signal ${signal.symbol} removed before trade creation`);
-        
-        // Step 2: Execute the promoted signal (create trade)
-        const tradeResult = await this.executePromotedSignal(signal, admittingRun);
+        console.log(`[8.8.4-A3.R1][PROMOTION_ORDER] RTB signal ${signal.symbol} claimed before trade creation`);
 
-        if (tradeResult.success && tradeResult.tradeId) {
+        // Step 2: Execute the promoted signal (create trade), then ALWAYS hand the verdict back to the queue — a throw
+        // here must not leave the claim held, so the finalize sits in `finally`. A throw is charged (never dropped).
+        let outcome: OpenOutcome | null = null;
+        let verdict: PromotionVerdict = 'RESTORE_CHEAP';
+        try {
+          outcome = await this.executePromotedSignal(signal, admittingRun);
+          verdict = classifyOpenOutcome(outcome);
+        } catch (openErr) {
+          console.error(`[B-RTB-PROMOTION-RETRY-STORM][OPEN_THREW:${this.mode}] ${signal.symbol}/${signal.strategy} — charged as RESTORE_CHEAP:`, openErr instanceof Error ? openErr.message : openErr);
+        } finally {
+          try {
+            const _fin = await readyToBuyService.finalizePromotion(signal.id, verdict);
+            console.log(`[B-RTB-PROMOTION-RETRY-STORM][FINALIZE:${this.mode}] ${signal.symbol}/${signal.strategy} id=${signal.id} verdict=${verdict} → ${_fin}`);
+          } catch (finErr) {
+            console.error(`[B-RTB-PROMOTION-RETRY-STORM][FINALIZE:${this.mode}] ${signal.symbol} finalize threw (verdict=${verdict}):`, finErr instanceof Error ? finErr.message : finErr);
+          }
+        }
+
+        if (outcome && outcome.opened) {
           // B-PROMOTION-RACE-FIX (#508): this symbol now holds a position — record it so a LATER
           // signal for the same symbol in THIS pass is deferred by the in-pass guard above (the
           // pre-loop openPositions snapshot cannot know about it).
           promotedSymbolsThisPass.add(signal.symbol);
-
-          // (B-RTB-REFRESH-LIVE-PRICE: the second `promoteSignal(id, tradeId)` call that stood here is removed — the row was
-          // already deleted by the claim above, so it always found nothing and only logged a warning.)
+          room = room! - _notional;
 
           // Step 4: Emit PROMOTION event for diagnostics (after both removal and trade creation succeed)
           eventBus.emitPromotion({
@@ -6108,11 +6337,11 @@ export class ActiveExecutionEngine {
             symbol: signal.symbol,
             strategy: signal.strategy,
             signalId: signal.signalId,
-            tradeId: tradeResult.tradeId,
+            tradeId: outcome.tradeId,
             timestamp: new Date().toISOString(),
           });
           
-          console.log(`[RTB-Promotion:${this.mode}] ✅ Successfully promoted ${signal.symbol}/${signal.strategy} -> Trade ${tradeResult.tradeId}`);
+          console.log(`[RTB-Promotion:${this.mode}] ✅ Successfully promoted ${signal.symbol}/${signal.strategy} -> Trade ${outcome.tradeId}`);
           promotedCount++;
           openSlots--;
           // P19-B8.4b: active-path funnel — signal promoted out of the RTB queue to an open attempt.
@@ -6123,14 +6352,22 @@ export class ActiveExecutionEngine {
             recordActiveRtbRefresh(this.mode, _fProm, { promoted: 1 });
           }
         } else {
-          // Trade execution failed - signal already removed from RTB, log warning
-          console.warn(`[RTB-Promotion:${this.mode}] ⚠️ Failed to execute promoted signal: ${tradeResult.error || 'unknown error'}`);
-          console.warn(`[8.8.4-A3.R1][PROMOTION_ORDER] Signal ${signal.symbol} was removed from RTB but trade failed - signal not restored`);
           failedCount++;
+          const _stage = outcome && !outcome.opened ? outcome.stage : 'OPEN_THREW';
+          console.warn(`[RTB-Promotion:${this.mode}] ⚠️ Promoted signal not opened: ${signal.symbol} stage=${_stage} verdict=${verdict}${outcome && !outcome.opened ? ` reason=${outcome.reason}` : ''}`);
+          if (verdict === 'RESTORE_GLOBAL') {
+            const _cause = outcome && !outcome.opened ? (outcome.code ?? outcome.stage) : 'OPEN_THREW';
+            this.notePromotionGlobal(passGlobalCauses, restoredGlobal, _cause, outcome && !outcome.opened ? outcome.reason : 'open threw');
+          } else if (verdict === 'DISCARD' || verdict === 'DISCARD_PARTIAL') {
+            bump(discarded, _stage);
+          } else {
+            bump(restored, verdict);
+          }
         }
       }
 
-      console.log(`[8.8.4-C.14.B][PROMOTION_SUMMARY] mode=${this.mode}, promoted=${promotedCount}, failed=${failedCount}, claimRefused=${claimRefusedCount}, remainingSlots=${openSlots}`);
+      this.settlePromotionGlobalStreaks(passGlobalCauses);
+      console.log(summary());
     } catch (error) {
       console.error(`[RTB-Promotion:${this.mode}] Error during promotion check:`, error);
     } finally {
@@ -6149,7 +6386,9 @@ export class ActiveExecutionEngine {
   /**
    * Phase 8.8.4-B: Execute a promoted RTB signal
    */
-  private async executePromotedSignal(signal: any, admittingRun: symbol | undefined): Promise<{ success: boolean; tradeId?: string; error?: string }> {
+  // B-RTB-PROMOTION-RETRY-STORM P2: returns the typed OpenOutcome (the stage the open failed at, plus the guardrail
+  // code on a GUARDRAIL_BLOCK) so the promotion loop can classify every failure through promotion-outcome-class.ts.
+  private async executePromotedSignal(signal: any, admittingRun: symbol | undefined): Promise<OpenOutcome> {
     try {
       const entryPrice = parseFloat(signal.entryPrice);
       const stopPrice = parseFloat(signal.stopPrice);
@@ -6158,7 +6397,7 @@ export class ActiveExecutionEngine {
       const targetPrice = signal.targetPrice != null ? parseFloat(signal.targetPrice) : Number.NaN;
       if (!Number.isFinite(targetPrice) || targetPrice <= 0) {
         console.error(`[B-ENTRY-GATE][INVALID_TARGET] ${signal.symbol}/${signal.strategy}: promoted with no valid target (${String(signal.targetPrice)}) — refused, not opened`);
-        return { success: false, error: 'invalid_target' };
+        return { opened: false, stage: 'INVALID_TARGET', reason: 'invalid_target' };
       }
       const quantity = signal.quantity ? parseFloat(signal.quantity) : undefined;
       const notional = signal.notional ? parseFloat(signal.notional) : undefined;
@@ -6228,13 +6467,11 @@ export class ActiveExecutionEngine {
       // brittle trade-count-delta inference (which silently mapped EVERY post-guardrail
       // failure to a generic "no new trade created" and hid the actual stage). The
       // openFailed stage+reason now flow straight through to the promote-loop log.
-      const outcome = await this.processSignal(promotedSignal, admittingRun);
-      if (outcome.opened) {
-        return { success: true, tradeId: outcome.tradeId };
-      }
-      return { success: false, error: `${outcome.stage}: ${outcome.reason}` };
-    } catch (error: any) {
-      return { success: false, error: error.message || 'Exception during promoted signal execution' };
+      return await this.processSignal(promotedSignal, admittingRun);
+    } catch (error: unknown) {
+      // P2: a throw here is classified (OTHER -> RESTORE-CHEAP, charged) rather than silently lost with the row.
+      const msg = error instanceof Error ? error.message : String(error);
+      return { opened: false, stage: 'OTHER', reason: `promoted_signal_exception: ${msg}` };
     }
   }
 
@@ -6255,6 +6492,10 @@ export class ActiveExecutionEngine {
     signal: StrategySignal & { quantity?: number; estimatedValue?: number; signalId?: string; diAtQueue?: number | null; dbsScoreAtQueue?: number | null; chosenEntryMode?: 'taker' | 'maker'; entryFillPolicy?: FillPolicy; chosenNetEv?: number | null; takerNetEv?: number | null },
     settings: TradingSettings,
     admittingRun: symbol | undefined,
+    // B-RTB-PROMOTION-RETRY-STORM (pre-audit A-6): set true immediately before `checkGuardrailRisk`, whose first act is
+    // `recordAttempt`. `processSignal` owns the holder, so a throw that escapes this method after the attempt is counted
+    // can still be closed with its third I3 term (`recordOpenFailed('OTHER')`) there. Optional for direct test callers.
+    i3: { attempted: boolean } = { attempted: false },
   ): Promise<OpenOutcome> {
     // P19-B6.5e: returns a typed OpenOutcome. Every post-guardrail early-exit below
     // records an `openFailed` (so the I3 invariant reconciles) AND returns a labelled
@@ -6324,6 +6565,7 @@ export class ActiveExecutionEngine {
       block_reason: null
     });
 
+    i3.attempted = true; // checkGuardrailRisk records the attempt before anything that can throw (trade-safety.ts)
     const riskCheck = await checkGuardrailRisk(this.mode, tradeCandidate);
 
     if (!riskCheck.ok) {
@@ -6365,18 +6607,23 @@ export class ActiveExecutionEngine {
         }
       });
       
-      // Log rejection
-      await storage.createActiveTradeLog(this.mode, {
-        tradeId: null,
-        positionId: null,
-        eventType: 'trade_rejected',
-        message: `Trade rejected: ${signal.symbol} - ${riskCheck.reason}`,
-        metadata: {
-          signal: tradeCandidate,
-          rejectionReason: riskCheck.reason,
-          code: riskCheck.code
-        }
-      });
+      // Log rejection. B-RTB-PROMOTION-RETRY-STORM (pre-audit A-6): the block is already counted (recordBlock), so a
+      // failed log write must not turn this outcome into an unlabelled OTHER — the promotion path classifies by code.
+      try {
+        await storage.createActiveTradeLog(this.mode, {
+          tradeId: null,
+          positionId: null,
+          eventType: 'trade_rejected',
+          message: `Trade rejected: ${signal.symbol} - ${riskCheck.reason}`,
+          metadata: {
+            signal: tradeCandidate,
+            rejectionReason: riskCheck.reason,
+            code: riskCheck.code
+          }
+        });
+      } catch (logErr: any) {
+        console.error(`[GUARDRAIL_BLOCK][LOG_WRITE_FAILED] ${signal.symbol}: ${logErr?.message ?? logErr}`);
+      }
       
       // Phase 8.8.3-J: Execution Attempt Audit - BLOCKED decision (non-blocking)
       this.logExecutionAttempt({
@@ -6394,7 +6641,7 @@ export class ActiveExecutionEngine {
 
       // P19-B6.5e: guardrail block already counted via checkGuardrailRisk→recordBlock;
       // label the outcome but do NOT recordOpenFailed (would double-count).
-      return { opened: false, stage: 'GUARDRAIL_BLOCK', reason: riskCheck.reason || riskCheck.code || 'guardrail_block' };
+      return { opened: false, stage: 'GUARDRAIL_BLOCK', reason: riskCheck.reason || riskCheck.code || 'guardrail_block', code: riskCheck.code };
     }
 
     // Row `8c`: active crypto must carry exact sided geometry before the EV gate can price it.
@@ -6860,7 +7107,7 @@ export class ActiveExecutionEngine {
       if (_mg !== null) {
         console.error(`[B-ENTRY-GATE][MAKER_GEOMETRY][REFUSED:${this.mode}] ${signal.symbol} strategy=${signal.strategy} limit=${_b72cLimit} stop=${signal.stopPrice} target=${signal.targetPrice} reason=${_mg} — not rested`);
         rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'ENTRY_GEOMETRY', _mg);
-        return { opened: false, stage: 'ENTRY_GEOMETRY', reason: _mg };
+        return { opened: false, stage: 'ENTRY_GEOMETRY', reason: _mg, arm: 'maker' };
       }
       // B-ENTRY-GATE (#1224) P4: a resting maker pays its limit if it fills, so it is judged there, before it rests.
       const _feM = computeFillEconomics({ ..._feInputs, arm: 'maker', fillPrice: _b72cLimit });
@@ -7045,7 +7292,7 @@ export class ActiveExecutionEngine {
         // The refusal above is already counted and logged; an archive failure must never read as "no refusal happened".
         console.error(`[ENTRY_GEOMETRY][ARCHIVE_FAILED] ${signal.symbol}:`, archErr instanceof Error ? archErr.message : archErr);
       }
-      return { opened: false, stage: 'ENTRY_GEOMETRY', reason: _geom };
+      return { opened: false, stage: 'ENTRY_GEOMETRY', reason: _geom, arm: 'taker' };
     }
     // B-ENTRY-GATE (#1224) increment A, P1 + P1b (Kyle KD-10): act on the window computed with the shadow above.
     if (_ewCheaper.belowFloor === true) {
@@ -7158,6 +7405,10 @@ export class ActiveExecutionEngine {
     console.log(`[AJ10.3][TRADE_CREATE_START] symbol=${signal.symbol} | strategy=${signal.strategy} | qty=${quantity.toFixed(8)} | estimatedValue=$${(signal.estimatedValue || 0).toFixed(2)}`);
     
     let settlePaperEntry: (() => void) | undefined;
+    // B-RTB-PROMOTION-RETRY-STORM (pre-audit A-6): set once `recordOpen` has fired. Both inserts have succeeded by then,
+    // so a later throw (the money-held audit read re-throws a non-refusal error) must not ALSO count TRADE_INSERT_ERROR —
+    // that double-counts the attempt — nor report "not opened" for a trade and position that exist.
+    let _openedTradeId: string | null = null;
     try {
       // Directive 10.3: Extract signal type fields for persistence.
       // P19-B3b: signalType/patternType/patternStrength are not first-class on
@@ -7507,6 +7758,8 @@ export class ActiveExecutionEngine {
         } catch (delErr: any) {
           console.error(`[DUP-OPEN-RACE][${this.mode}] failed to delete orphaned record ${trade.id}: ${delErr?.message}`);
         }
+        // B-RTB-PROMOTION-RETRY-STORM (pre-audit A-6): the attempt was counted at the guardrail; close it (I3).
+        rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'DUP_POSITION', `lost concurrent position race; orphaned trade record ${trade.id} deleted`);
         return { opened: false, stage: 'DUP_POSITION', reason: `lost concurrent position race for ${signal.symbol}; orphaned trade record ${trade.id} deleted` };
       }
 
@@ -7658,7 +7911,8 @@ export class ActiveExecutionEngine {
       
       // [8.8.3-I2] Record successful RTB open in central metrics service (source of truth)
       rtbMetricsService.recordOpen(signal.symbol, signal.strategy);
-      
+      _openedTradeId = trade.id;
+
       // [8.8.3-I1] Also record in I1 diagnostics for detailed event history
       i1RtbDiagnostics.recordOpen(signal.symbol, signal.strategy, trade.id);
       i1TradeLifecycleDiagnostics.logOpen(trade.id, signal.symbol, signal.strategy, actualEntryPrice, 'normal');
@@ -7724,6 +7978,11 @@ export class ActiveExecutionEngine {
       }
       return { opened: true, tradeId: trade.id };
     } catch (err: any) {
+      if (_openedTradeId !== null) {
+        // The open is already counted and both rows exist; this throw came from post-open bookkeeping.
+        console.error(`[OPEN][POST_OPEN_THROW] ${signal.symbol} tradeId=${_openedTradeId}: ${err?.message ?? err}`);
+        return { opened: true, tradeId: _openedTradeId };
+      }
       // [27.F.14.DIAG] DIAGNOSTIC: Trade insert failed
       console.error(`[DB] trade_insert_err {symbol:${signal.symbol}, error:${err.message}}`);
       // P19-B6.5e: the trade/position insert threw — count it as a post-guardrail open
@@ -7818,7 +8077,9 @@ export class ActiveExecutionEngine {
     // I3 invariant (attempts === opened + blocked + openFailed) — they only label "did not open + why". The two that
     // DO count (STAMP_MISSING at entry, SIZING_INVALID) record their own recordAttempt immediately before
     // recordOpenFailed: an attempt was made, and an unpaired openFailed would trip [8.8.3-I3][INVARIANT_VIOLATION]
-    // (B-SYMBOL-CLASS-IDENTITY G2a r2, Langston fix A).
+    // (B-SYMBOL-CLASS-IDENTITY G2a r2, Langston fix A). A throw that escapes executeSimulatedTrade AFTER its attempt was
+    // counted is closed in the catch below through `i3` (B-RTB-PROMOTION-RETRY-STORM, pre-audit A-6).
+    const i3 = { attempted: false };
     if (!this.isRunning) {
       // Phase 8.8.3-I7-PM-FOCUS: BLOCK_AFTER_STOP diagnostic
       console.log(`[I7-PM-FOCUS][BLOCK_AFTER_STOP] symbol=${signal.symbol} reason="engine_stopped"`);
@@ -8082,13 +8343,15 @@ export class ActiveExecutionEngine {
       
       console.log(`[8.8.3-F][PROCESS] Processing signal for ${signal.symbol} via guardrails_v2 path`);
       // P19-B6.5e: thread the typed open outcome up to executePromotedSignal.
-      return await this.executeSimulatedTrade(signal, settings, admittingRun);
+      return await this.executeSimulatedTrade(signal, settings, admittingRun, i3);
 
     } catch (error) {
       console.error(`[PaperExecution:${this.mode}] Error processing signal for ${signal.symbol}:`, error);
-      // P19-B6.5e: a setup-stage throw (settings/storage/AMR import) BEFORE the attempt —
-      // not an open-stage openFailed (no recordAttempt fired); label it for the caller.
-      return { opened: false, stage: 'OTHER', reason: `processSignal error: ${error instanceof Error ? error.message : String(error)}` };
+      const reason = `processSignal error: ${error instanceof Error ? error.message : String(error)}`;
+      // P19-B6.5e: a setup-stage throw (settings/storage/AMR import) BEFORE the attempt is not an open-stage openFailed
+      // (no recordAttempt fired); it is only labelled. A throw AFTER the attempt was counted gets its third I3 term.
+      if (i3.attempted) rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'OTHER', reason);
+      return { opened: false, stage: 'OTHER', reason };
     }
   }
   

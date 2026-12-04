@@ -4,14 +4,16 @@ import { join as joinPath } from 'node:path';
 
 /**
  * Global Event Bus for inter-service communication
- * Directive 8.8.4-A3.R7: Enhanced event handling with queue reliability
+ * Directive 8.8.4-A3.R7 origin. Every emit is synchronous: the 200 ms queue processor, which served only SlotOpened, was
+ * removed with SlotOpened, RTBThresholdMet and FailsafeTrigger (B-RTB-PROMOTION-RETRY-STORM A-11, 2026-12-04; see
+ * DELETED_COMPONENTS_LOG).
  * 
  * Used for event-driven architecture across services:
  * - Introspection events (bias detection, confidence drift)
  * - Mitigation events (bias corrections applied)
  * - System events (health checks, status changes)
  * - TCL events (Phase 8.8.4-C.12: event-driven TCL activation)
- * - Directive A3.R7 events: SlotOpened, RTBThresholdMet, FailsafeTrigger
+ * - Trade lifecycle events: TRADE_CLOSED, PROMOTION
  */
 
 export type TradingMode = 'paper' | 'live';
@@ -68,69 +70,10 @@ export interface PromotionEvent {
   assetClass?: string;
 }
 
-export interface SlotOpenedEvent {
-  mode: TradingMode;
-  symbol: string;
-  strategy: string;
-  tradeId: string;
-  pnl: number;
-  timestamp: string;
-  slotsAvailable: number;
-}
-
-export interface RTBThresholdMetEvent {
-  mode: TradingMode;
-  poolSize: number;
-  threshold: number;
-  timestamp: string;
-}
-
-export interface FailsafeTriggerEvent {
-  mode: TradingMode;
-  elapsedSeconds: number;
-  timestamp: string;
-}
-
-type QueuedEvent = {
-  type: string;
-  payload: any;
-  timestamp: number;
-};
-
 class EventBus extends EventEmitter {
-  private eventQueue: QueuedEvent[] = [];
-  private isProcessing = false;
-  private queueInterval: NodeJS.Timeout | null = null;
-
   constructor() {
     super();
     this.setMaxListeners(50);
-    this.startQueueProcessor();
-  }
-
-  private startQueueProcessor(): void {
-    if (this.queueInterval) return;
-    
-    this.queueInterval = setInterval(async () => {
-      if (this.eventQueue.length > 0 && !this.isProcessing) {
-        this.isProcessing = true;
-        const next = this.eventQueue.shift();
-        if (next) {
-          try {
-            this.emit(next.type, next.payload);
-          } catch (error) {
-            console.error(`[A3.R7][EVENT_BUS] Error processing queued event ${next.type}:`, error);
-          }
-        }
-        this.isProcessing = false;
-      }
-    }, 200);
-    
-    console.log('[A3.R7][EVENT_BUS] Event queue processor started');
-  }
-
-  private queueEvent(type: string, payload: any): void {
-    this.eventQueue.push({ type, payload, timestamp: Date.now() });
   }
 
   emitIntrospectionEvent(event: {
@@ -194,24 +137,6 @@ class EventBus extends EventEmitter {
     this.emit('PROMOTION', event);
   }
 
-  emitSlotOpened(event: SlotOpenedEvent): void {
-    console.log(`[TCL][Event] SlotOpened received – promoting new trade (symbol=${event.symbol} slots=${event.slotsAvailable})`);
-    this.logTclTrace('SlotOpened', event);
-    this.queueEvent('SlotOpened', event);
-  }
-
-  emitRTBThresholdMet(event: RTBThresholdMetEvent): void {
-    console.log(`[TCL][Event] RTBThresholdMet received – ${event.poolSize} signals active`);
-    this.logTclTrace('RTBThresholdMet', event);
-    this.emit('RTBThresholdMet', event);
-  }
-
-  emitFailsafeTrigger(event: FailsafeTriggerEvent): void {
-    console.log(`[TCL][Event] FailsafeTrigger triggered after ${event.elapsedSeconds}s idle`);
-    this.logTclTrace('FailsafeTrigger', event);
-    this.emit('FailsafeTrigger', event);
-  }
-
   onTCLActivated(handler: (event: TCLActivatedEvent) => void): void {
     this.on('TCL_ACTIVATED', handler);
   }
@@ -224,18 +149,6 @@ class EventBus extends EventEmitter {
     this.on('PROMOTION', handler);
   }
 
-  onSlotOpened(handler: (event: SlotOpenedEvent) => void): void {
-    this.on('SlotOpened', handler);
-  }
-
-  onRTBThresholdMet(handler: (event: RTBThresholdMetEvent) => void): void {
-    this.on('RTBThresholdMet', handler);
-  }
-
-  onFailsafeTrigger(handler: (event: FailsafeTriggerEvent) => void): void {
-    this.on('FailsafeTrigger', handler);
-  }
-
   offTCLActivated(handler: (event: TCLActivatedEvent) => void): void {
     this.off('TCL_ACTIVATED', handler);
   }
@@ -246,17 +159,6 @@ class EventBus extends EventEmitter {
 
   offPromotion(handler: (event: PromotionEvent) => void): void {
     this.off('PROMOTION', handler);
-  }
-
-  offSlotOpened(handler: (event: SlotOpenedEvent) => void): void {
-    this.off('SlotOpened', handler);
-  }
-
-  getQueueStatus(): { queueLength: number; isProcessing: boolean } {
-    return {
-      queueLength: this.eventQueue.length,
-      isProcessing: this.isProcessing
-    };
   }
 }
 

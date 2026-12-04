@@ -2297,7 +2297,12 @@ export const rtbSignals = pgTable("rtb_signals", {
   // B-ENTRY-GATE (#1224) P7: written ONLY by the refresh, never by the queue upsert (a re-issue keeps the priced history).
   lastPricedAt: timestamp("last_priced_at", { withTimezone: true }), // the last pass with an admissible live ask
   consecutiveUnpricedPasses: integer("consecutive_unpriced_passes").notNull().default(0), // passes since, with none
-  missedRefreshes: integer("missed_refreshes").default(0), // Count of failed refresh attempts
+  // B-RTB-PROMOTION-RETRY-STORM (#1136) P4: `missed_refreshes` DROPPED - no writer since the per-signal refresh retired
+  // (DELETED_COMPONENTS_LOG). The two promotion columns below are written ONLY by the promotion path (claim/finalize),
+  // NEVER by the queue upsert - a re-issue keeps its park and its attempt count (C-4; fenced in
+  // b-rtb-admission-newest-wins.test.ts).
+  promotionParkedUntil: timestamp("promotion_parked_until", { withTimezone: true }), // ranker skips the row until then
+  promotionAttempts: integer("promotion_attempts").notNull().default(0), // charged failed opens since the last park expiry
   blockReason: varchar("block_reason", { length: 50 }), // Original capacity block: MAX_TRADES, MAX_TOTAL_EXPOSURE, etc.
   metadata: jsonb("metadata"), // Original signal data for re-evaluation
   // B79.0n.RTB (2026-05-27, Phase 1): per-class queue partitioning key.

@@ -173,7 +173,7 @@ describe('P4 — the economic test at the price paid, wired at both arms', () =>
     const e = src.indexOf("arm: 'maker', fillPrice: _b72cLimit");
     expect(g).toBeGreaterThan(0);
     expect(e).toBeGreaterThan(g);
-    expect(src).toMatch(/if \(_mg !== null\) \{[\s\S]{0,400}return \{ opened: false, stage: 'ENTRY_GEOMETRY', reason: _mg \}/);
+    expect(src).toMatch(/if \(_mg !== null\) \{[\s\S]{0,400}return \{ opened: false, stage: 'ENTRY_GEOMETRY', reason: _mg, arm: 'maker' \}/);
   });
   it('Step-4 C-5: a window-refused row carries the EV legs too', () => {
     expect(src).toMatch(/reason: _ewRefusal,[\s\S]{0,300}\.\.\.\(_entryShadowRec \?\? \{\}\), \.\.\.\(_fillEconRec \?\? \{\}\)/);
@@ -202,7 +202,7 @@ describe('P5 — the three 2 % target fallbacks are gone (Kyle decision 7)', () 
   it('the ranker ranks a target-less plan last, the shadow pool skips it, the promoted open refuses it', () => {
     expect(rtb).toMatch(/if \(p\.target == null \|\| !Number\.isFinite\(p\.target\)\) return \{ r: -Infinity, pwinFloored: false \}/);
     expect(rtb).toMatch(/const targetPrice = num\(s\.targetPrice\);\s*if \(targetPrice === null\) continue;/);
-    expect(eng).toMatch(/if \(!Number\.isFinite\(targetPrice\) \|\| targetPrice <= 0\) \{[\s\S]{0,300}return \{ success: false, error: 'invalid_target' \}/);
+    expect(eng).toMatch(/if \(!Number\.isFinite\(targetPrice\) \|\| targetPrice <= 0\) \{[\s\S]{0,300}return \{ opened: false, stage: 'INVALID_TARGET', reason: 'invalid_target' \}/);
   });
 });
 

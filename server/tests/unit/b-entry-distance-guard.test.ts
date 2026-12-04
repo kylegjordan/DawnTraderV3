@@ -74,7 +74,7 @@ describe('the wiring, proved at the source (the engine needs its whole graph to 
     const call = at('const _geom = refuseTakerBooking(actualEntryPrice, signal.stopPrice, signal.targetPrice);');
     const fill = at('actualEntryPrice = _openFill.fillPrice;');
     const record = at("rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'ENTRY_GEOMETRY', _geom);");
-    const ret = at("return { opened: false, stage: 'ENTRY_GEOMETRY', reason: _geom };");
+    const ret = at("return { opened: false, stage: 'ENTRY_GEOMETRY', reason: _geom, arm: 'taker' };");
     const firstWrite = at('storage.createClosedTrade(');
     expect(fill).toBeLessThan(call);
     expect(call).toBeLessThan(record);

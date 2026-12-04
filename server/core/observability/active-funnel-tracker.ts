@@ -113,16 +113,21 @@ export interface RtbRefreshCounters {
   // row can leave rtb_signals; see the enumeration below) and refresh-PASS outcomes
   // (what happens to a signal that entered THIS pass's re-evaluation). They are not the same
   // set, and summing them produced an identity that could never hold:
-  //   • `promoted` is counted in active-execution-engine.ts:5380 (`recordActiveRtbRefresh(this.mode, _fProm, { promoted: 1 })`)
-  //     after the claim DELETES the row (exit 4) — a DIFFERENT service, not a pass outcome. Nothing writes status 'promoted'.
+  //   • `promoted` is counted in active-execution-engine.ts (`recordActiveRtbRefresh(this.mode, _fProm, { promoted: 1 })`)
+  //     only when the open SUCCEEDED, after finalizePromotion deleted the row (exit 5) — a DIFFERENT service, not a pass
+  //     outcome. Nothing writes status 'promoted'.
   //   • the unclassifiable drop RETURNS BEFORE `refreshedAttempted` increments — it never enters.
-  //   • the SIX production exits from rtb_signals, enumerated at B-RTB-QUEUED-STATUS-SWEEP (row 59g, 2026-10-17):
-  //     1. refreshAndRank, duplicate pair       — ready_to_buy_service.ts:866  `await storage.deleteRtbSignals({ mode, id: signal.id });`
-  //     2. refreshAndRank, bulk                 — ready_to_buy_service.ts:1193 `const deleted = await storage.deleteRtbSignalsByIds(bulkDeletes);`
-  //     3. expireSignal (reEvaluateQueue)       — ready_to_buy_service.ts:1553 `await storage.deleteRtbSignals({`
-  //     4. promoteSignal, the claim             — ready_to_buy_service.ts:1595 `const removed = await storage.deleteRtbSignals({ mode, id: signal.id });`
-  //     5. clearQueue (reset / stop trading)    — ready_to_buy_service.ts:2049 `const deleted = await storage.deleteRtbSignals({ mode });`
-  //     6. POST /active-engine/clear-data       — routes.ts:11461              `const signalsDeleted = await storage.deleteRtbSignals({ mode });`
+  //   • the production exits from rtb_signals, re-enumerated at B-RTB-PROMOTION-RETRY-STORM (#1136, 2026-12-04; first
+  //     enumerated at B-RTB-QUEUED-STATUS-SWEEP, row 59g, 2026-10-17). Before #1136 the claim itself deleted the row; now a
+  //     claim only HOLDS it, and a failed open charges or parks it instead of removing it. Quoted by statement, not line:
+  //     1. refreshAndRank, duplicate pair       — ready_to_buy_service.ts `await storage.deleteRtbSignals({ mode, id: signal.id });`
+  //     2. refreshAndRank, bulk                 — ready_to_buy_service.ts `const deleted = await storage.deleteRtbSignalsByIds(bulkDeletes);`
+  //     3. expireSignal (reEvaluateQueue)       — ready_to_buy_service.ts `const removed = await storage.deleteRtbSignals({`
+  //     4. promoteSignal, stale plan (P11)      — ready_to_buy_service.ts `const removedStale = await storage.deleteRtbSignals({ mode, id: signal.id });`
+  //     5. finalizePromotion, OPENED            — ready_to_buy_service.ts `removed = await storage.deleteRtbSignals({ mode, id: rowId });`
+  //        (its failed delete is retried on the next finalize: `_retryPendingOpenedDeletes`, the same row, not a new exit)
+  //     6. clearQueue (reset / stop trading, and POST /active-engine/clear-data, which now routes through it)
+  //                                             — ready_to_buy_service.ts `const deleted = await storage.deleteRtbSignals({ mode });`
   //   Whether the old count of eight included the never-reachable `removeSignalBySymbol` write is not recoverable by arithmetic;
   //   this list is re-derived from the code, not decremented.
   // Only ONE new bucket is a genuine refresh-pass outcome. The others were removed rather than

@@ -46,30 +46,35 @@ export type RtbBlockReason =
  * B6.5e every one of these was a silent bare-`return` invisible to the I3 invariant,
  * which is why a sized crypto signal could vanish (`attempts>0 / opened=0 / blocked=0`).
  */
-export type OpenFailStage =
-  | 'DRY_RUN'             // AJ19 dry-run-no-guardrails skip (pre-attempt; NOT recorded)
-  | 'GUARDRAIL_BLOCK'     // guardrail rejection — return label only; already counted via recordBlock, NOT recorded as openFailed
-  | 'EV_REJECT'           // Net-Expectancy gate (11.8B)
-  | 'SIZING_INVALID'      // quantity <= 0 / no valid portfolio value
-  | 'STAMP_MISSING'       // B-SIZING-DEC-RESTORE 2d: a signal reached execution entry with no valid carried class stamp (refused, never re-derived). The old UNCLASSIFIABLE stage (no writer since the class stopped being re-derived) was deleted in B-SYMBOL-CLASS-IDENTITY G2a r2 — DELETED_COMPONENTS_LOG
-  | 'DEPTH_GATE'          // 24/5 book-depth-sufficiency gate (no_book/stale/thin/insufficient)
-  | 'LIVENESS_GATE'       // P19-B6.6 (#236): xStock price-discovery-liveness (flat_last/no_data/sparse/timeout)
-  | 'CONSUMPTION_FRESHNESS' // B-ENTRY-CONSUMPTION-FRESHNESS: gate-passing snapshot expired/invalid before immediate order consumption
-  | 'POLICY_SNAPSHOT_MISSING' // B-CLASS-LEG-FILL-MODE: promoted decision lacks the snapshotted policy/mode and is refused
-  | 'VALIDATE_REJECTED'   // P19-B8.5 (OBJ-8): Kraken validate=true returned a DEFINITIVE order-level rejection — the venue would refuse this order, so paper refuses it too (paper-only leg)
-  | 'FILL_REJECTED'       // depth-walked fill rejected / non-filled / zero qty
-  | 'FEE_UNPRICED'        // B-SYMBOL-CLASS-IDENTITY G2b r2: the fee leaf could not price the carried class (no friction model, or its rate read threw); the open is refused and counted, never booked at fee 0
-  | 'ENTRY_GEOMETRY'      // B-ENTRY-DISTANCE-GUARD (row 59): the taker fill sits at or through the signal's own stop or target (refuseTakerBooking)
-  | 'ENTRY_WINDOW'        // B-ENTRY-GATE (#1224) P1: the taker fill sits more than the worse-side window above the planned entry (KD-10)
-  | 'LEVEL_REBASE_INVALID' // #1250 P1: the xStock taker's stop/target could not be re-based onto the price paid (non-finite or not long)
-  | 'STOP_DISTANCE_AT_FILL' // #1250 P3 (A11): the carried stop sits closer to the price paid than MIN_STOP_DISTANCE_BPS — the plan's own floor, re-checked at the fill
-  | 'LEVEL_GEOMETRY_NOT_SIDED' // row 8c: an active crypto signal reached the open with mid, missing, or malformed birth geometry
-  | 'FILL_ECONOMICS'      // B-ENTRY-GATE (#1224) P4: net EV at the price actually paid, for the arm that fills, is not positive (Reply A)
-  | 'MAKER_MARKETABLE_DROPPED' // P19-B7.2c: maker limit already marketable at placement + stored taker EV not positive → dropped (non-trade)
-  | 'DUP_POSITION'        // duplicate-position guard
-  | 'ENGINE_STOPPING'     // paper run stopped before the first durable entry write
-  | 'TRADE_INSERT_ERROR'  // DB trade/position insert threw
-  | 'OTHER';
+export const OPEN_FAIL_STAGES = [
+  'DRY_RUN', // AJ19 dry-run-no-guardrails skip (pre-attempt; NOT recorded)
+  'GUARDRAIL_BLOCK', // guardrail rejection — return label only; already counted via recordBlock, NOT recorded as openFailed
+  'EV_REJECT', // Net-Expectancy gate (11.8B)
+  'SIZING_INVALID', // quantity <= 0 / no valid portfolio value
+  'STAMP_MISSING', // B-SIZING-DEC-RESTORE 2d: a signal reached execution entry with no valid carried class stamp (refused, never re-derived). The old UNCLASSIFIABLE stage (no writer since the class stopped being re-derived) was deleted in B-SYMBOL-CLASS-IDENTITY G2a r2 — DELETED_COMPONENTS_LOG
+  'DEPTH_GATE', // 24/5 book-depth-sufficiency gate (no_book/stale/thin/insufficient)
+  'LIVENESS_GATE', // P19-B6.6 (#236): xStock price-discovery-liveness (flat_last/no_data/sparse/timeout)
+  'CONSUMPTION_FRESHNESS', // B-ENTRY-CONSUMPTION-FRESHNESS: gate-passing snapshot expired/invalid before immediate order consumption
+  'POLICY_SNAPSHOT_MISSING', // B-CLASS-LEG-FILL-MODE: promoted decision lacks the snapshotted policy/mode and is refused
+  'VALIDATE_REJECTED', // P19-B8.5 (OBJ-8): Kraken validate=true returned a DEFINITIVE order-level rejection — the venue would refuse this order, so paper refuses it too (paper-only leg)
+  'FILL_REJECTED', // depth-walked fill rejected / non-filled / zero qty
+  'FEE_UNPRICED', // B-SYMBOL-CLASS-IDENTITY G2b r2: the fee leaf could not price the carried class (no friction model, or its rate read threw); the open is refused and counted, never booked at fee 0
+  'ENTRY_GEOMETRY', // B-ENTRY-DISTANCE-GUARD (row 59): the taker fill sits at or through the signal's own stop or target (refuseTakerBooking)
+  'ENTRY_WINDOW', // B-ENTRY-GATE (#1224) P1: the taker fill sits more than the worse-side window above the planned entry (KD-10)
+  'LEVEL_REBASE_INVALID', // #1250 P1: the xStock taker's stop/target could not be re-based onto the price paid (non-finite or not long)
+  'STOP_DISTANCE_AT_FILL', // #1250 P3 (A11): the carried stop sits closer to the price paid than MIN_STOP_DISTANCE_BPS — the plan's own floor, re-checked at the fill
+  'LEVEL_GEOMETRY_NOT_SIDED', // row 8c: an active crypto signal reached the open with mid, missing, or malformed birth geometry
+  'FILL_ECONOMICS', // B-ENTRY-GATE (#1224) P4: net EV at the price actually paid, for the arm that fills, is not positive (Reply A)
+  'MAKER_MARKETABLE_DROPPED', // P19-B7.2c: maker limit already marketable at placement + stored taker EV not positive → dropped (non-trade)
+  'DUP_POSITION', // duplicate-position guard
+  'ENGINE_STOPPING', // paper run stopped before the first durable entry write
+  'TRADE_INSERT_ERROR', // DB trade/position insert threw
+  'INVALID_TARGET',     // B-RTB-PROMOTION-RETRY-STORM P2: a promoted signal whose take-profit is missing or not above entry is refused before processSignal (was an untyped `invalid_target` string)
+  'OTHER',
+] as const;
+
+/** P2: the union is derived from OPEN_FAIL_STAGES so the init list below is total by construction. */
+export type OpenFailStage = typeof OPEN_FAIL_STAGES[number];
 
 export interface RtbStats {
   attemptsTotal: number;
@@ -168,11 +173,10 @@ class RtbMetricsService {
       this.stats.blockedByReason[reason] = 0;
     }
     // P19-B6.5e: initialize the open-stage failure breakdown
-    const stages: OpenFailStage[] = [
-      'DRY_RUN', 'EV_REJECT', 'SIZING_INVALID', 'STAMP_MISSING', 'DEPTH_GATE', 'CONSUMPTION_FRESHNESS', 'POLICY_SNAPSHOT_MISSING',
-      'FILL_REJECTED', 'FEE_UNPRICED', 'ENTRY_GEOMETRY', 'MAKER_MARKETABLE_DROPPED', 'DUP_POSITION', 'ENGINE_STOPPING', 'TRADE_INSERT_ERROR', 'OTHER'
-    ];
-    for (const stage of stages) {
+    // B-RTB-PROMOTION-RETRY-STORM P2: derived from OPEN_FAIL_STAGES, so every stage
+    // (LIVENESS_GATE, VALIDATE_REJECTED, ENTRY_WINDOW, ... were missing from the old
+    // hand list) starts at 0 rather than undefined.
+    for (const stage of OPEN_FAIL_STAGES) {
       this.stats.openFailedByStage[stage] = 0;
     }
   }

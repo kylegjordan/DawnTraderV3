@@ -1,0 +1,46 @@
+// ARCHIVED (non-compilable) — B-RTB-PROMOTION-RETRY-STORM (#1136) A-11, 2026-12-04, CC-B.
+// Removed from server/core/rtb/tcl_watchdog.ts as it stood at d3ca85b00: the emitFailsafeTrigger call and the @deprecated checkSignalThreshold.
+
+        eventBus.emitFailsafeTrigger({
+          mode,
+          elapsedSeconds: ticksElapsed,
+          timestamp: new Date().toISOString()
+        });
+  // ...
+  /**
+   * Check if signal threshold is reached and activate TCL if needed
+   * Directive A3.R7: Permanently disables failsafe after RTBThresholdMet
+   * Directive A3.R8.4: Added 5-second debounce to prevent redundant activation attempts
+   * 
+   * @deprecated Use checkSignalThresholdLive for A3.R8.5 compliance
+   */
+  checkSignalThreshold(mode: TradingMode, currentPoolSize: number): void {
+    const state = this.getState(mode);
+    const now = Date.now();
+    const DEBOUNCE_MS = 5000; // 5 seconds debounce
+
+    // Already active - skip
+    if (state.isActive) {
+      return;
+    }
+    
+    // A3.R8.4: Debounce threshold checks to prevent redundant activations
+    if (now - state.lastThresholdCheckMs < DEBOUNCE_MS) {
+      return; // Skip - too soon since last check
+    }
+    
+    state.lastThresholdCheckMs = now;
+
+    if (currentPoolSize >= TCL_SIGNAL_THRESHOLD) {
+      console.log(`[TCL][Event] RTBThresholdMet received – ${currentPoolSize} signals active`);
+      this.activateTCL(mode, '100signals', currentPoolSize);
+      
+      state.failsafeDisabled = true;
+      console.log(`[A3.R7][TCL_WATCHDOG] Failsafe permanently disabled for ${mode} (RTBThresholdMet)`);
+    }
+  }
+
+// And from server/startup/trading-bootstrap.ts (log-only SlotOpened subscriber):
+    eventBus.onSlotOpened((event) => {
+      console.log(`[A3.R7][EventListener] SlotOpened: symbol=${event.symbol} slots=${event.slotsAvailable}`);
+    });
