@@ -165,12 +165,12 @@ Remover, drop-in and privacy check: **PROCEED**. One **BLOCKER** on the gauge, f
 
 | item | what Langston asked | where it stands |
 |---|---|---|
-| **BLOCKER** | `helsinki-disk-gauge:316` resolves with `--by cc-infra`; a machine needs its own actor. Add `helsinki-disk-gauge` (tag `machine`) to `ALERT_ACTORS` in `server/services/system-alerts.ts`, which needs an app deploy | **OPEN.** Own commit, called out in the channel first (shared module); parity files and the `langston-privacy-check` precedent `a5273ad6d` followed. Rides a reviewed app deploy after the compare range is read. The gauge is not installed until it is live |
+| **BLOCKER** | `helsinki-disk-gauge:316` resolves with `--by cc-infra`; a machine needs its own actor. Add `helsinki-disk-gauge` (tag `machine`) to `ALERT_ACTORS` in `server/services/system-alerts.ts`, which needs an app deploy | **MET in code at `2313edf3a`; NOT YET LIVE.** One line in `ALERT_ACTORS` (`helsinki-disk-gauge`, tag `machine`), called out in the channel first (shared module); the gauge's `--by` is now the constant `ACTOR`. No parity-file change is needed: machine actors are absent from the deploy set by construction (`dt-deploy-actor-parity.test.ts` 12/12) and the allowlist suite is 23/23. Live only when a reviewed app deploy carries it (deploy record and compare range read first); the gauge is not installed before then (§8d step 10) |
 | condition 1 | the population is **27,968 candidates** (486 Coltrane trees, ~18.9 GiB), not the 483 in §7; the one-time pass is run **by hand**, with the dry-run's wall-clock and counts posted first | **MET in the plan** — §8d steps 4–5. The unit comment now says the daily ceiling never covers the backlog pass (`2deb0932e`) |
 | condition 2 | drop the remover's own byte tally; `df` is the figure | **MET** at `2deb0932e`: `_alloc`, per-entry `bytes` and `freed_bytes` removed; header says so; test asserts no line carries a size |
 | condition 3 | Coltrane `/tmp` time samples before day 7 (when the atime term arms) | **MET in the plan** — §8b |
-| condition 4 | gauge evidence cites the sample's ts/id, not `path:line` | **OPEN** — rides the BLOCKER commit |
-| note | heartbeat cadence (6 h / 3 h ≈ 2,190 rows a year) | **OPEN** — justify or widen in the BLOCKER commit |
+| condition 4 | gauge evidence cites the sample's ts/id, not `path:line` | **MET** at `2313edf3a`: each sample carries a `uuid4` id; a resolve cites `helsinki-disk-gauge sample id=<id> ts=<ts> in <log> (bavail <n> B)`; the alerts line carries `sample_id`; `append_line` no longer counts lines |
+| note | heartbeat cadence (6 h / 3 h ≈ 2,190 rows a year) | **WIDENED** at `2313edf3a`: 26 h out, re-armed under 2 h left ⇒ one row a day (~365 a year), the `HEARTBEAT_HOURS = 26` precedent of `dt-deploy-notice.py:50` and `langston-size-watch:99`. Stated cost, in the gauge's docstring: a dead gauge surfaces within 26 h, not 6 h |
 | note | `_rm_inside` should check the opened directory is the one it measured | **MET** at `2deb0932e` (`:285-287`): fstat of the open fd vs the lstat's (dev, ino) and /tmp's device; new J test swaps the directory between lstat and open |
 | note | `coltrane_uid()` looked up per entry | **MET** at `2deb0932e`: once per process |
 | note | the change list's reason for the CI typed exclusion ("names `dt-sql` in its docs") was looser than the exclusion's own reason | **MET in this file**: `4ec92ef7b`'s row in §1 now says what trips the scanner — the `dt-sql-role-setup-tests-` fixture prefix (`helsinki-tmp-retention:75` at `2deb0932e`; `:72` at the tranche-A ref), matching `typed-exclusions.json:25` |
@@ -212,3 +212,13 @@ My reply, pre-registered before any data:
 | survivor | `:418` `census={}` for retry — the same equivalent mutant as tranche A's `:440` (`None`/`{}` both falsy at `:367`) | §3 |
 | caught on the way | on the first run the mount-point check at `:281` also survived: the new identity check refuses a different-device directory too, and the test only asserted "it raised". The test now asserts the reason, which kills it | commit `2deb0932e` |
 | CI | pending at the time of writing | — |
+
+### 8f. Evidence for the gauge delta at `2313edf3a`
+| check | result | source |
+|---|---|---|
+| tests | **83 passed, 0 failed, exit 0**, on Helsinki (the test is Linux-only) | `comms-infra/helsinki/tests/test_helsinki_disk_gauge.py` at `2313edf3a` |
+| actor parity | new `t_actor` reads `ALERT_ACTORS` from `system-alerts.ts` itself; positive control `cc-infra` is `roster`; a table it cannot read **fails**, never skips | same file |
+| gauge mutation | **9 of 9 killed**, by exit code: `ACTOR`, `HEARTBEAT_HOURS`, `HEARTBEAT_REARM_BELOW_H`, the re-arm comparison, the `--by` argument, the id length, the sample's `id`, the evidence format, the `sample_id` key | run on Helsinki 12-04 |
+| table mutation | **3 of 3 killed**: actor line dropped, tagged `roster`, table file missing | run on Helsinki 12-04 |
+| app tests | `dt-deploy-actor-parity.test.ts` 12/12, `system-alerts-actor-allowlist.test.ts` 23/23 (local vitest) | — |
+| CI | see §8e | — |
