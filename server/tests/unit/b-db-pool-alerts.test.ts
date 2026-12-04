@@ -9,7 +9,9 @@ import {
   evaluateWaitLevel, nextIdleState, parseIdleRow, evaluateRestart, raiseIncident, startDbPoolAlerts,
   RESTART_PREFIX, RESTART_BLIND_KEY, IDLE_IN_TX_POLL_MS, IDLE_IN_TX_BOUND_S, ACTOR, type AlertDeps, type RestartInputs,
   parseUnencryptedRows, UNENCRYPTED_PREFIX, UNENCRYPTED_BLIND_KEY, type UnencryptedRead,
+  classifyDbError, UNREACH_FIRE_N, UNREACH_CLEAR_M, UNREACH_PREFIX, UNREACH_BLIND_KEY, UNREACH_BLIND_STALE_MS, UNREACH_BLIND_POLL_MS,
 } from '../../db-pool-alerts.js';
+import { publishProbe, subscribeProbe, lastProbe, type ProbeResult } from '../../db-reachability-probe.js';
 import { ALERT_ACTORS } from '../../services/system-alerts.js';
 
 // B-DB-POOL-GUARD P4 (#1239, increment 3b r2): the OBJ-5 pages. Pure evaluators first, then the wiring through a
@@ -491,5 +493,323 @@ describe('B-DB-APP-TLS — (d) unencrypted app connections (KD-100; Langston C-2
       expect(d.rows.get(UNENCRYPTED_BLIND_KEY)!.open).toBe(false);
       mon.stop();
     } finally { vi.useRealTimers(); }
+  });
+});
+
+// ═══ B-DB-REACHABILITY-ALERT (#1217) — (e) the database is not answering. Langston r3 PROCEED 1578369340648980562,
+// conditions C-1 (additive fold), C-2 (the 25 s gate before EVERY openRow), C-3 (pre-audit cites). P-7 test list.
+describe('B-DB-REACHABILITY-ALERT — (e) db-unreachable (#1217)', () => {
+  const BEAT = 5_000;
+  const refused = () => Object.assign(new Error('connect ECONNREFUSED 10.0.0.1:5432'), { code: 'ECONNREFUSED' });
+  const acq = () => new Error(ACQUIRE_TIMEOUT_MESSAGE);
+  let seq = 0;
+  function harness(o: { last?: ProbeResult | null; disabled?: boolean; deps?: ReturnType<typeof memDeps>; seed?: (key: string, d: ReturnType<typeof memDeps>) => void } = {}) {
+    const label = `u${++seq}`;
+    const pool = new FakePool();
+    attachPoolInstrument(pool as unknown as pg.Pool, label, { log: () => {}, intervalMs: 3_600_000 }).stop();
+    attachPoolGuards(pool as unknown as pg.Pool, label);
+    let cb: ((r: ProbeResult) => void) | null = null;
+    const d = o.deps ?? memDeps();
+    const key = `${UNREACH_PREFIX}${label}`;
+    o.seed?.(key, d);
+    const logs: string[] = [];
+    const mon = startDbPoolAlerts({ label, deps: d, flushIntervalMs: 3_600_000, log: (l) => logs.push(l),
+      probe: { subscribe: (fn) => { cb = fn; return () => { cb = null; }; }, last: () => o.last ?? null, disabled: () => o.disabled ?? false } });
+    let at = Date.now();
+    const emit = (r: ProbeResult) => cb?.(r);
+    const beat = async (r: { ok: true; queryMs?: number } | { ok: false; error: unknown }, advance = BEAT) => {
+      at = Math.max(at + 1, Date.now());
+      emit(r.ok ? { ok: true, queryMs: r.queryMs ?? 3, at } : { ok: false, error: r.error, at });
+      await vi.advanceTimersByTimeAsync(advance);
+      return at;
+    };
+    const fails = async (n: number, err: () => unknown = refused) => { const ats: number[] = []; for (let i = 0; i < n; i++) ats.push(await beat({ ok: false, error: err() })); return ats; };
+    const oks = async (n: number, advance = BEAT) => { const ats: number[] = []; for (let i = 0; i < n; i++) ats.push(await beat({ ok: true }, advance)); return ats; };
+    return { label, key, d, mon, emit, beat, fails, oks, logs, subscribed: () => cb !== null };
+  }
+  const withFake = (fn: () => Promise<void>) => async () => { vi.useFakeTimers(); try { await fn(); } finally { vi.useRealTimers(); } };
+
+  // MUTATION (N-1 / N+1 / '>=' in place of '===' on the fire edge): each moves or multiplies the mint and fails here.
+  it('N-1 counted failures raise nothing; the Nth raises ONE critical row; N+k never mints a second', withFake(async () => {
+    const h = harness();
+    const ats = await h.fails(UNREACH_FIRE_N - 1);
+    expect(h.d.rows.has(h.key)).toBe(false);
+    ats.push(...await h.fails(1));
+    const row = h.d.rows.get(h.key)!;
+    expect(row.open).toBe(true);
+    expect(row.metadata).toMatchObject({ source: 'db-pool-alerts', error_class: 'refused', error_code: 'ECONNREFUSED', fires: 1,
+      first_fail_at: new Date(ats[0]).toISOString(), failed_beats: UNREACH_FIRE_N }); // the mint carries the run that fired it
+    expect(String(row.metadata.first_error)).toContain('ECONNREFUSED');
+    await h.fails(12);
+    expect(h.d.log.filter((l) => l === `mint ${h.key}`)).toHaveLength(1);
+    expect(UNREACH_FIRE_N).toBe(3);
+    h.mon.stop();
+  }));
+
+  it('later failing beats fold ADDITIVELY, at most one merge per 25 s (F-15)', withFake(async () => {
+    const d = memDeps();
+    let merges = 0;
+    const orig = d.merge; d.merge = async (id, p) => { merges++; return orig(id, p); };
+    const h = harness({ deps: d });
+    await h.fails(UNREACH_FIRE_N);
+    expect(merges).toBe(0);
+    await h.fails(4);                         // 5..20 s after the mint: inside the gate
+    expect(merges).toBe(0);
+    await h.fails(1);                         // 25 s: one fold carrying all five
+    expect(merges).toBe(1);
+    expect(h.d.rows.get(h.key)!.metadata.failed_beats).toBe(UNREACH_FIRE_N + 5);
+    await h.fails(5);
+    expect(merges).toBe(2);
+    expect(h.d.rows.get(h.key)!.metadata.failed_beats).toBe(UNREACH_FIRE_N + 10);
+    h.mon.stop();
+  }));
+
+  it('an ACQUIRE TIMEOUT is inconclusive: it neither counts toward N nor resets the run, and folds as inconclusive_beats', withFake(async () => {
+    const h = harness();
+    await h.fails(10, acq);
+    expect(h.d.rows.has(h.key)).toBe(false);             // ten pool-full beats alone never page
+    await h.fails(2);
+    await h.fails(3, acq);
+    expect(h.d.rows.has(h.key)).toBe(false);
+    await h.fails(1);                                     // 2 + (3 inconclusive) + 1 = the third counted failure
+    expect(h.d.rows.get(h.key)!.open).toBe(true);
+    expect(h.d.rows.get(h.key)!.metadata).toMatchObject({ inconclusive_beats: 13, failed_beats: UNREACH_FIRE_N }); // the episode's pool-full beats ride the mint
+    await h.fails(5, acq);                                // 25 s after the mint: one fold
+    expect(h.d.rows.get(h.key)!.metadata).toMatchObject({ inconclusive_beats: 18, failed_beats: UNREACH_FIRE_N });
+    h.mon.stop();
+  }));
+
+  it('a slow but GOOD beat (latency only) raises nothing and resets the run', withFake(async () => {
+    const h = harness();
+    await h.fails(2);
+    await h.beat({ ok: true, queryMs: 9_000 });
+    await h.fails(2);
+    expect(h.d.rows.has(h.key)).toBe(false);
+    h.mon.stop();
+  }));
+
+  // MUTATION (M-1 / M+1): moves the resolve one beat and fails here.
+  it('clears after M good beats in a row, merging the closing counts and the span BEFORE the resolve', withFake(async () => {
+    const h = harness();
+    const ats = await h.fails(UNREACH_FIRE_N);
+    await h.fails(2);
+    const okAts = await h.oks(UNREACH_CLEAR_M - 1);
+    expect(h.d.rows.get(h.key)!.open).toBe(true);
+    okAts.push(...await h.oks(1));
+    const row = h.d.rows.get(h.key)!;
+    expect(row.open).toBe(false);
+    expect(h.d.log.at(-1)).toBe(`resolve ${h.key}`);
+    expect(row.metadata).toMatchObject({ failed_beats: UNREACH_FIRE_N + 2, first_ok_at: new Date(okAts[0]).toISOString(), span_ms: okAts[0] - ats[0] });
+    expect(row.metadata.span_inherited).toBeUndefined();
+    expect(UNREACH_CLEAR_M).toBe(6);
+    h.mon.stop();
+  }));
+
+  it('a failure inside the good run restarts the count toward M', withFake(async () => {
+    const h = harness();
+    await h.fails(UNREACH_FIRE_N);
+    await h.oks(UNREACH_CLEAR_M - 1);
+    await h.fails(1);
+    await h.oks(UNREACH_CLEAR_M - 1);
+    expect(h.d.rows.get(h.key)!.open).toBe(true);
+    await h.oks(1);
+    expect(h.d.rows.get(h.key)!.open).toBe(false);
+    h.mon.stop();
+  }));
+
+  it('an UNPROMOTED row defers its clear, then resolves once promoted, carrying the span latched at the first good beat', withFake(async () => {
+    const h = harness({ deps: memDeps({ promote: false }) });
+    const ats = await h.fails(UNREACH_FIRE_N);
+    const okAts = await h.oks(UNREACH_CLEAR_M + 4);
+    expect(h.d.rows.get(h.key)!.open).toBe(true);        // deferred: never resolved before promotion
+    h.d.rows.get(h.key)!.fired = true;                     // the dispatcher promotes it
+    await h.oks(6);
+    const row = h.d.rows.get(h.key)!;
+    expect(row.open).toBe(false);
+    expect(row.metadata).toMatchObject({ first_ok_at: new Date(okAts[0]).toISOString(), span_ms: okAts[0] - ats[0] });
+    h.mon.stop();
+  }));
+
+  // C-2: the 25 s gate sits in front of EVERY openRow — here the deferred-clear retry, counted at the openRow call.
+  it('the deferred-clear retry reads the row at most once per 25 s (C-2, counted at openRow)', withFake(async () => {
+    const d = memDeps({ promote: false });
+    let reads = 0;
+    const h = harness({ deps: d, seed: (key) => { const orig = d.openRow; d.openRow = (k) => { if (k === key) reads++; return orig(k); }; } });
+    await h.fails(UNREACH_FIRE_N);
+    await h.oks(UNREACH_CLEAR_M - 1);
+    const before = reads;
+    await h.oks(30);                                       // 150 s of good beats against an unpromoted row
+    expect(reads - before).toBeLessThanOrEqual(Math.ceil(150_000 / IDLE_IN_TX_POLL_MS) + 1);
+    expect(reads - before).toBeGreaterThanOrEqual(5);
+    h.mon.stop();
+  }));
+
+  it('a beat that STARTED before the newest one is discarded: it never resets a run, and folds as discarded_beats', withFake(async () => {
+    const h = harness();
+    const ats = await h.fails(2);
+    h.emit({ ok: true, queryMs: 2, at: ats[0] - 1 });     // an older good beat finishing late
+    await vi.advanceTimersByTimeAsync(BEAT);
+    await h.fails(1);
+    expect(h.d.rows.get(h.key)!.open).toBe(true);          // the stale OK did not reset the run
+    expect(h.d.rows.get(h.key)!.metadata.discarded_beats).toBe(1); // and it rode the mint as discarded
+    await vi.advanceTimersByTimeAsync(25_000);
+    h.emit({ ok: false, error: refused(), at: ats[0] });   // a stale failure: discarded, folded
+    await vi.advanceTimersByTimeAsync(BEAT);
+    expect(h.d.rows.get(h.key)!.metadata.discarded_beats).toBe(2);
+    h.mon.stop();
+  }));
+
+  // C-1: an inherited row's counters are folded onto ADDITIVELY; first_fail_at/first_error are preserved; no span is
+  // claimed for a row this process did not mint.
+  it('an INHERITED row: 400 + 3 = 403, first_fail_at and first_error kept, span_inherited at the clear (C-1)', withFake(async () => {
+    const h = harness({ seed: (key, d) => { d.rows.set(key, { id: 'pre', open: true, fired: true,
+      metadata: { failed_beats: 400, inconclusive_beats: 7, fires: 1, first_fail_at: '2026-12-01T00:00:00.000Z', first_error: 'old error' } }); } });
+    await h.fails(UNREACH_FIRE_N);
+    await h.oks(UNREACH_CLEAR_M);
+    const row = h.d.rows.get(h.key)!;
+    expect(row.open).toBe(false);
+    expect(h.d.log.filter((l) => l.startsWith('mint'))).toEqual([]);
+    expect(row.metadata).toMatchObject({ failed_beats: 403, inconclusive_beats: 7, fires: 2,
+      first_fail_at: '2026-12-01T00:00:00.000Z', first_error: 'old error', span_inherited: true });
+    expect(row.metadata.span_ms).toBeUndefined();
+    h.mon.stop();
+  }));
+
+  it('a row a person resolves while the database is still down is re-raised at the next fold', withFake(async () => {
+    const h = harness();
+    await h.fails(UNREACH_FIRE_N);
+    h.d.rows.get(h.key)!.open = false;
+    await h.fails(5);
+    expect(h.d.log.filter((l) => l === `mint ${h.key}`)).toHaveLength(2);
+    expect(h.d.rows.get(h.key)!.open).toBe(true);
+    h.mon.stop();
+  }));
+
+  it('a merge that THROWS keeps its deltas for the next fold (nothing is lost)', withFake(async () => {
+    const d = memDeps();
+    let boom = false;
+    const orig = d.merge; d.merge = async (id, p) => { if (boom) throw new Error('db down'); return orig(id, p); };
+    const h = harness({ deps: d });
+    await h.fails(UNREACH_FIRE_N);
+    boom = true;
+    await h.fails(5);                                      // the fold at 25 s throws
+    boom = false;
+    await h.fails(5);                                      // the next fold carries both batches
+    expect(h.d.rows.get(h.key)!.metadata.failed_beats).toBe(UNREACH_FIRE_N + 10);
+    h.mon.stop();
+  }));
+
+  // F-16: without the single-flight chain, the beat that arrives while the mint is in flight finds the key known but
+  // the row absent, treats it as resolved and mints a SECOND time.
+  it('results are handled ONE AT A TIME, in arrival order (F-16 single flight)', withFake(async () => {
+    const d = memDeps();
+    let calls = 0, inFlight = 0, maxInFlight = 0;
+    const orig = d.addAlert;
+    d.addAlert = async (o) => { calls++; inFlight++; maxInFlight = Math.max(maxInFlight, inFlight); await new Promise((r) => setTimeout(r, 30_000)); try { return await orig(o); } finally { inFlight--; } };
+    const h = harness({ deps: d });
+    const t = Date.now();
+    for (let i = 1; i <= UNREACH_FIRE_N; i++) h.emit({ ok: false, error: refused(), at: t + i });
+    await vi.advanceTimersByTimeAsync(26_000);             // the mint is still in flight
+    h.emit({ ok: false, error: refused(), at: t + 10 });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(calls).toBe(1);
+    expect(maxInFlight).toBe(1);
+    h.mon.stop();
+  }));
+
+  it('BLIND: never reported → a warning row; it clears on the first beat result', withFake(async () => {
+    const h = harness();
+    await vi.advanceTimersByTimeAsync(UNREACH_BLIND_STALE_MS + UNREACH_BLIND_POLL_MS + 1);
+    const row = h.d.rows.get(UNREACH_BLIND_KEY)!;
+    expect(row.open).toBe(true);
+    expect(h.d.log).toContain(`mint ${UNREACH_BLIND_KEY}`);
+    await h.oks(1);
+    expect(h.d.rows.get(UNREACH_BLIND_KEY)!.open).toBe(false);
+    h.mon.stop();
+  }));
+
+  it('BLIND: stale (> 2 min since the last result) → a warning row, re-minted if a person resolves it while still stale', withFake(async () => {
+    const h = harness();
+    await h.oks(1);
+    await vi.advanceTimersByTimeAsync(UNREACH_BLIND_STALE_MS + UNREACH_BLIND_POLL_MS);
+    expect(h.d.rows.get(UNREACH_BLIND_KEY)!.open).toBe(true);
+    h.d.rows.get(UNREACH_BLIND_KEY)!.open = false;
+    await vi.advanceTimersByTimeAsync(UNREACH_BLIND_POLL_MS);
+    expect(h.d.log.filter((l) => l === `mint ${UNREACH_BLIND_KEY}`)).toHaveLength(2);
+    h.mon.stop();
+  }));
+
+  it('BLIND: a seeded last result counts as reported (no "never" row while it is fresh)', withFake(async () => {
+    const h = harness({ last: { ok: true, queryMs: 2, at: Date.now() } });
+    await vi.advanceTimersByTimeAsync(UNREACH_BLIND_STALE_MS - UNREACH_BLIND_POLL_MS);
+    expect(h.d.rows.has(UNREACH_BLIND_KEY)).toBe(false);
+    h.mon.stop();
+  }));
+
+  it('BLIND: switched off (ENGINE_HEALTH_MONITOR_ENABLED=false) → one warning row at start, and no stale poll', withFake(async () => {
+    const d = memDeps();
+    let adds: Array<{ dedupe_key: string; body: string }> = [];
+    const orig = d.addAlert; d.addAlert = async (o) => { adds.push({ dedupe_key: o.dedupe_key, body: o.body }); return orig(o); };
+    const h = harness({ deps: d, disabled: true });
+    await vi.advanceTimersByTimeAsync(10 * MIN);
+    adds = adds.filter((a) => a.dedupe_key === UNREACH_BLIND_KEY);
+    expect(adds).toHaveLength(1);
+    expect(adds[0].body).toContain('ENGINE_HEALTH_MONITOR_ENABLED=false');
+    h.mon.stop();
+  }));
+
+  it('stop() unsubscribes from the probe', withFake(async () => {
+    const h = harness();
+    expect(h.subscribed()).toBe(true);
+    h.mon.stop();
+    expect(h.subscribed()).toBe(false);
+  }));
+
+  it('the probe module: a throwing subscriber cannot stop delivery to the others, and lastProbe holds the latest', () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const got: ProbeResult[] = [];
+    const u1 = subscribeProbe(() => { throw new Error('bad subscriber'); });
+    const u2 = subscribeProbe((r) => got.push(r));
+    const r1: ProbeResult = { ok: true, queryMs: 1, at: 1 };
+    const r2: ProbeResult = { ok: false, error: new Error('x'), at: 2 };
+    publishProbe(r1); publishProbe(r2);
+    expect(got).toEqual([r1, r2]);
+    expect(lastProbe()).toBe(r2);
+    expect(err).toHaveBeenCalledTimes(1);                  // logged once per subscriber, not per publish
+    u1(); u2(); err.mockRestore();
+  });
+
+  it('classifyDbError: the class table, the .cause chain, and the cycle guard', () => {
+    const e = (msg: string, code?: string, cause?: unknown) => Object.assign(new Error(msg), code ? { code } : {}, cause ? { cause } : {});
+    const table: Array<[unknown, string]> = [
+      [e(ACQUIRE_TIMEOUT_MESSAGE), 'acquire_timeout'],
+      [e('connect ECONNREFUSED 1.2.3.4:5432', 'ECONNREFUSED'), 'refused'],
+      [e('password authentication failed for user "x"', '28P01'), 'authentication'],
+      [e('no pg_hba.conf entry', '28000'), 'authentication'],
+      [e('Hostname/IP does not match', 'ERR_TLS_CERT_ALTNAME_INVALID'), 'tls'],
+      [e('self-signed certificate in certificate chain', 'SELF_SIGNED_CERT_IN_CHAIN'), 'tls'],
+      [e('The server does not support SSL connections'), 'tls'],
+      [e('Connection terminated due to connection timeout'), 'connect_timeout'],
+      [e('connect ETIMEDOUT', 'ETIMEDOUT'), 'connect_timeout'],
+      [e('Query read timeout'), 'query_timeout'],
+      [e('canceling statement due to statement timeout', '57014'), 'query_timeout'],
+      [e('Connection terminated unexpectedly'), 'terminated'],
+      [e('something else'), 'other'],
+      ['a bare string', 'other'],
+      [e('Failed query: select 1', undefined, e('connect ECONNREFUSED', 'ECONNREFUSED')), 'refused'],
+    ];
+    for (const [err, cls] of table) expect([String((err as Error)?.message ?? err), classifyDbError(err).cls]).toEqual([String((err as Error)?.message ?? err), cls]);
+    const loop = e('outer'); (loop as unknown as { cause: unknown }).cause = loop;
+    expect(classifyDbError(loop).cls).toBe('other');
+    const wrapped = classifyDbError(e('Failed query', undefined, e('connect ECONNREFUSED', 'ECONNREFUSED')));
+    expect(wrapped).toMatchObject({ code: 'ECONNREFUSED', text: 'Failed query ← connect ECONNREFUSED' });
+  });
+
+  it('production wiring: the health monitor publishes every beat, and the alerts module subscribes with the off-switch read', () => {
+    const hm = fs.readFileSync(path.join(__dirname, '../../services/health-monitor.ts'), 'utf8');
+    expect(hm).toContain("publishProbe({ ok: true, queryMs: queryTime, at: beatStartedAt })");
+    expect(hm).toContain("publishProbe({ ok: false, error, at: beatStartedAt })");
+    const al = fs.readFileSync(path.join(__dirname, '../../db-pool-alerts.ts'), 'utf8');
+    expect(al).toContain("probe: { subscribe: subscribeProbe, last: lastProbe, disabled: () => process.env.ENGINE_HEALTH_MONITOR_ENABLED === 'false' }");
   });
 });

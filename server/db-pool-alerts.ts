@@ -1,12 +1,13 @@
 import fs from 'fs';
 import { execFileSync } from 'child_process';
 import pg from 'pg';
-import { subscribePoolFlush, type PoolFlushRecord } from './db-pool-instrument';
+import { subscribePoolFlush, isAcquireTimeout, type PoolFlushRecord } from './db-pool-instrument';
 import { subscribeCheckedOutClientErrors, getPoolGuardCounts } from './db-pool-guards';
+import { subscribeProbe, lastProbe, type ProbeResult } from './db-reachability-probe';
 
 // ─── B-DB-POOL-GUARD P4 — the OBJ-5 pages (#1239, increment 3b r2, Langston PROCEED 2026-11-07) ─────────────────────
 // Plan: `B_DB_POOL_GUARD_PRE_AUDIT.md` "AMENDMENT inc 3b r2" and Langston's PROCEED on it (pid rule replaced; the
-// merge-null fallback; the guard counts in the incident body). Five keys, one machine actor, never acked:
+// merge-null fallback; the guard counts in the incident body). Six key families, one machine actor, never acked:
 //   db-pool-wait:<label>                 LEVEL    — ≥ 3 waits > 1 s, or any wait > 5 s, in 5 min of COVERED time;
 //                                                   clears itself after 10 min of covered time at zero.
 //   db-pool-acquire-timeout:<label>      INCIDENT — pg-pool's acquire timeout; later ones merge into the open row;
@@ -17,7 +18,12 @@ import { subscribeCheckedOutClientErrors, getPoolGuardCounts } from './db-pool-g
 //                                                   counted by CODE, one per incident); a person resolves it.
 //   app-unplanned-restart:<restart_time> INCIDENT per value — the process restart count differs from the dt-deploy
 //                                                   record; EVERY row of the family is resolved at the next deploy.
+//   db-unreachable:<label>               LEVEL CRITICAL — the health monitor's SELECT 1 failed 3 beats in a row (acquire
+//                                                   timeouts excluded: inconclusive); clears after 6 good beats in a row
+//                                                   (B-DB-REACHABILITY-ALERT #1217, section (e)).
 // Each family has a `:blind` key: an instrument that cannot see mints a row, never silence.
+// ⚠️ A critical row reaches a person only when the dispatcher PROMOTES it (its 15-minute fireDue); none of these pages
+// is faster than that.
 // ⚠️ LIMITS, stated: this module lives inside the process it watches, so it cannot report a crash the app never
 // recovers from (crash loop, `pm2 stop`, failed boot — the liveness watch's), nor an event-loop stall (its own timers
 // stall too). A checkout leaked OUTSIDE a transaction (before BEGIN, after COMMIT) is invisible to every key here; only
@@ -230,6 +236,62 @@ export async function raiseIncident(deps: AlertDeps, key: string, severity: 'war
   return 'minted';
 }
 
+// ═══ (e) LEVEL CRITICAL — the database is not answering (B-DB-REACHABILITY-ALERT #1217, Langston r3 PROCEED) ════════
+// Input: the health monitor's 5 s `SELECT 1` beat, published by `db-reachability-probe.ts`. N=3 counted failures in a
+// row fire; M=6 good beats in a row clear (through the deferred `clear`, so never before promotion). An ACQUIRE TIMEOUT is
+// INCONCLUSIVE — the pool was full, the database may be fine (that is the db-pool-acquire-timeout page) — so it neither
+// counts toward N nor resets the run. A beat that STARTED before the newest one already handled is discarded (beats
+// overlap; results arrive in completion order). Its blind key covers: never reported, stale (> 2 min), switched off.
+export type DbErrorClass = 'acquire_timeout' | 'refused' | 'authentication' | 'tls' | 'connect_timeout' | 'query_timeout' | 'terminated' | 'other';
+export const UNREACH_FIRE_N = 3;
+export const UNREACH_CLEAR_M = 6;
+export const UNREACH_BLIND_STALE_MS = 2 * MIN;
+export const UNREACH_BLIND_POLL_MS = 30_000;
+export const UNREACH_PREFIX = 'db-unreachable:';
+export const UNREACH_BLIND_KEY = `${UNREACH_PREFIX}blind`;
+
+/** PURE. Walks `err` and its `.cause` chain (≤ 5 layers, cycle-guarded) and returns the first matching class, in order:
+ *  acquire timeout, refused, authentication, TLS, connect timeout, query timeout, terminated, other. */
+export function classifyDbError(err: unknown): { cls: DbErrorClass; code: string | null; text: string } {
+  const layers: Array<{ e: unknown; code: string; msg: string }> = [];
+  const seen = new Set<unknown>();
+  let cur: unknown = err;
+  while (cur !== undefined && cur !== null && layers.length < 5 && !seen.has(cur)) {
+    seen.add(cur);
+    const o = cur as { code?: unknown; message?: unknown; cause?: unknown };
+    const code = typeof o === 'object' && o.code !== undefined && o.code !== null ? String(o.code) : '';
+    const msg = typeof o === 'object' && typeof o.message === 'string' ? o.message : (typeof cur === 'string' ? cur : '');
+    layers.push({ e: cur, code, msg });
+    cur = typeof o === 'object' ? o.cause : undefined;
+  }
+  const any = (p: (l: { e: unknown; code: string; msg: string }) => boolean) => layers.some(p);
+  let cls: DbErrorClass = 'other';
+  if (any((l) => isAcquireTimeout(l.e))) cls = 'acquire_timeout';
+  else if (any((l) => l.code === 'ECONNREFUSED')) cls = 'refused';
+  else if (any((l) => l.code === '28P01' || l.code === '28000')) cls = 'authentication';
+  else if (any((l) => l.code.startsWith('ERR_TLS_') || l.code.startsWith('ERR_SSL_') || /CERT|SSL/.test(l.code)
+    || /\b(ssl|tls|certificate)\b/i.test(l.msg))) cls = 'tls';
+  else if (any((l) => l.msg === 'Connection terminated due to connection timeout' || l.code === 'ETIMEDOUT')) cls = 'connect_timeout';
+  else if (any((l) => l.msg === 'Query read timeout' || l.code === '57014')) cls = 'query_timeout';
+  else if (any((l) => l.msg === 'Connection terminated unexpectedly')) cls = 'terminated';
+  const code = layers.find((l) => l.code !== '')?.code ?? null;
+  const text = (layers.map((l) => l.msg).filter((m) => m !== '').join(' ← ') || String(err)).slice(0, 500);
+  return { cls, code, text };
+}
+
+function unreachBody(label: string, e: { cls: DbErrorClass; code: string | null; text: string }, firstFailAtMs: number | null): string {
+  const first = firstFailAtMs !== null ? new Date(firstFailAtMs).toISOString() : '?';
+  return `The health monitor's database check (SELECT 1 on pool ${label}, every 5 s) failed ${UNREACH_FIRE_N} times in a row. `
+    + `Class: ${e.cls}${e.code ? ` (code ${e.code})` : ''}. First failing beat started ${first}: ${e.text}. `
+    + `While the database is not answering, expect the symptoms to page separately: archive writers failing, the pool wait and `
+    + `acquire-timeout pages, the idle-transaction monitor going blind, cron claims failing (db-pool-idle-in-tx:blind is `
+    + `unchanged by this page). This row reaches a person when the dispatcher promotes it — up to 15 minutes after it is `
+    + `raised. It clears itself after ${UNREACH_CLEAR_M} good beats in a row, never before promotion, and records the span from the `
+    + `first failing beat to the first good one. Acquire timeouts (pool full) are counted as inconclusive and never fire this page. `
+    + `LIMIT: this check runs inside the app process, so it cannot report a database outage while the app itself is down. `
+    + `Later beats fold into the metadata. B-DB-REACHABILITY-ALERT (#1217).`;
+}
+
 // ═══ runtime ════════════════════════════════════════════════════════════════════════════════════════════════════
 export interface MonitorOptions {
   label: string;
@@ -241,6 +303,9 @@ export interface MonitorOptions {
   idleRead?: () => Promise<IdleRead | IdleFail>;
   /** Run the (d) sample (B-DB-APP-TLS): unencrypted app connections per application_name. */
   unencryptedRead?: () => Promise<UnencryptedRead | IdleFail>;
+  /** The (e) input (B-DB-REACHABILITY-ALERT): the health monitor's beat results, the latest one, and whether the
+   *  health monitor is switched off. */
+  probe?: { subscribe: (fn: (r: ProbeResult) => void) => () => void; last: () => ProbeResult | null; disabled: () => boolean };
   log?: (l: string) => void;
 }
 
@@ -253,9 +318,12 @@ export function startDbPoolAlerts(opts: MonitorOptions): { stop: () => void; onF
   const idleKey = `db-pool-idle-in-tx:${label}`;
   const idleBlindKey = 'db-pool-idle-in-tx:blind';
   const endedKey = `db-pool-idle-in-tx-ended:${label}`;
+  const unreachKey = `${UNREACH_PREFIX}${label}`;
   const flushEvery = opts.flushIntervalMs ?? MIN;
   const timers: NodeJS.Timeout[] = [];
-  const safe = (what: string, p: Promise<unknown>) => p.catch((e) => log(`[B-DB-POOL-GUARD][ALERTS] ${what} failed: ${(e as Error)?.message ?? e}`));
+  // A failure resolves to `undefined` EXPLICITLY — never the logger's return value — because the db-unreachable fold reads
+  // `undefined` as "the merge threw, keep the deltas" (B-DB-REACHABILITY-ALERT C-1).
+  const safe = (what: string, p: Promise<unknown>): Promise<unknown> => p.catch((e) => { log(`[B-DB-POOL-GUARD][ALERTS] ${what} failed: ${(e as Error)?.message ?? e}`); return undefined; });
   let records: PoolFlushRecord[] = [];
   let lastFlushAt = Date.now();
   let idleZeroRun = 0;
@@ -263,7 +331,7 @@ export function startDbPoolAlerts(opts: MonitorOptions): { stop: () => void; onF
   // 25 s and 60 s loops do not re-read the alert file each pass. (A row resolved by a person meanwhile only costs one
   // no-op resolve; a row we think closed is re-minted by addAlert's own dedupe if it is in fact open.)
   const known = new Set<string>();
-  for (const k of [waitKey, waitBlindKey, idleKey, idleBlindKey, RESTART_BLIND_KEY, UNENCRYPTED_BLIND_KEY]) if (deps.openRow(k)) known.add(k);
+  for (const k of [waitKey, waitBlindKey, idleKey, idleBlindKey, RESTART_BLIND_KEY, UNENCRYPTED_BLIND_KEY, unreachKey, UNREACH_BLIND_KEY]) if (deps.openRow(k)) known.add(k);
   // T-C1 (Langston): the unencrypted family's keys are DYNAMIC (one per application_name), so they are seeded from the
   // open rows by prefix — otherwise a restart (the TLS switch is one) would leave the earlier rows open with nothing
   // that could ever clear them.
@@ -276,14 +344,18 @@ export function startDbPoolAlerts(opts: MonitorOptions): { stop: () => void; onF
   // ffb9952e, 79857f58, fired_at null). A self-clearing key therefore does NOT resolve until its row carries fired_at;
   // until then the key stays in `known` and the clear is retried each pass. fired_at is PROMOTION, not delivery: a
   // promotion whose push failed is not re-tried (that residual is on the alert-protocol issue, not here).
-  const clear = async (what: string, key: string) => {
+  // `patch` (B-DB-REACHABILITY-ALERT P-4): merged into the row BEFORE the resolve, so the closing counts and span land on
+  // the row that is resolved. Returns false when the resolve was deferred.
+  const clear = async (what: string, key: string, patch?: (cur: Record<string, unknown>) => Record<string, unknown>): Promise<boolean> => {
     const row = deps.openRow(key);
     if (row && !row.fired_at) {
       if (!pending.has(key)) { pending.add(key); log(`[B-DB-POOL-GUARD][ALERTS] ${key}: condition clear, resolve deferred until the dispatcher promotes the row`); }
-      return;
+      return false;
     }
+    if (row && patch) await safe(`${what} patch`, deps.merge(row.id, patch));
     pending.delete(key); known.delete(key);
     await safe(what, deps.resolveByKey(key));
+    return true;
   };
   // A LEVEL re-firing into its still-open row folds into that row's metadata (fires, last_at, the running worst): the
   // row is a latch until promoted, and without this a page sent up to 15 minutes later would describe only the first
@@ -449,8 +521,137 @@ export function startDbPoolAlerts(opts: MonitorOptions): { stop: () => void; onF
     timers.push(setInterval(() => { void check(); }, 5 * MIN));
   }
 
+  // (e) the database is not answering (B-DB-REACHABILITY-ALERT #1217, Langston r3 PROCEED 1578369340648980562 + C-1..C-3).
+  // Every beat result goes through ONE promise chain (single flight), so two results never interleave their reads and
+  // writes of the state below. Writes to the open row are folded at most once per IDLE_IN_TX_POLL_MS (25 s) — the gate
+  // sits in front of every openRow, in the fold AND in the deferred-clear retry (C-2) — and the deltas are folded
+  // ADDITIVELY onto the row's own counters, subtracted only after a merge that landed (C-1).
+  let unsubProbe: (() => void) | null = null;
+  if (opts.probe) {
+    const probe = opts.probe;
+    type ErrInfo = ReturnType<typeof classifyDbError>;
+    let chain: Promise<void> = Promise.resolve();
+    let newestAt = -Infinity;
+    let failRun = 0;
+    let okRun = 0;
+    let okRunStartAt: number | null = null;
+    let firstOkAt: number | null = null;
+    let firstFailAt: number | null = null;
+    let firstError: ErrInfo | null = null;
+    let lastError: ErrInfo | null = null;
+    let rowFirstFailAt: number | null = null; // set only when THIS process minted the row (else the span is inherited)
+    const d = { failed: 0, inconclusive: 0, discarded: 0, fires: 0 }; // not yet folded onto the row
+    let lastFoldAt = -Infinity;
+    let lastClearTryAt = -Infinity;
+    let lastBlindClearTryAt = -Infinity;
+    const seed = probe.last();
+    let lastResultAt = seed ? seed.at : Date.now();
+    let everReported = seed !== null;
+    const iso = (ms: number | null) => (ms === null || !Number.isFinite(ms) ? null : new Date(ms).toISOString());
+    const zero = () => { d.failed = 0; d.inconclusive = 0; d.discarded = 0; d.fires = 0; };
+    const counted = (cur: Record<string, unknown>, s: typeof d, now: number): Record<string, unknown> => ({
+      ...cur,
+      failed_beats: (Number(cur.failed_beats) || 0) + s.failed,
+      inconclusive_beats: (Number(cur.inconclusive_beats) || 0) + s.inconclusive,
+      discarded_beats: (Number(cur.discarded_beats) || 0) + s.discarded,
+      fires: (Number(cur.fires ?? 1) || 0) + s.fires,
+      first_fail_at: cur.first_fail_at ?? iso(firstFailAt),
+      first_error: cur.first_error ?? firstError?.text ?? null,
+      last_error: lastError?.text ?? cur.last_error ?? null,
+      last_error_class: lastError?.cls ?? cur.last_error_class ?? null,
+      last_at: iso(now),
+    });
+    const fold = async (now: number): Promise<void> => {
+      if (!known.has(unreachKey) || now - lastFoldAt < IDLE_IN_TX_POLL_MS) return;
+      if (d.failed + d.inconclusive + d.discarded + d.fires === 0) return;
+      lastFoldAt = now;
+      const row = deps.openRow(unreachKey);
+      const snap = { ...d };
+      const merged = row ? await safe('fold unreachable', deps.merge(row.id, (cur) => counted(cur, snap, now))) : null;
+      if (merged === undefined) return; // the merge threw: keep the deltas for the next fold
+      if (merged === null) {
+        // the row is gone (a person resolved it): forget it, and re-raise if the database is still not answering
+        known.delete(unreachKey); pending.delete(unreachKey); rowFirstFailAt = null;
+        if (failRun >= UNREACH_FIRE_N) await fire(now);
+        return;
+      }
+      d.failed -= snap.failed; d.inconclusive -= snap.inconclusive; d.discarded -= snap.discarded; d.fires -= snap.fires;
+    };
+    const fire = async (now: number): Promise<void> => {
+      if (known.has(unreachKey)) { d.fires++; await fold(now); return; }
+      const e = firstError ?? lastError;
+      if (!e) return;
+      const nowIso = iso(now);
+      await mint('mint unreachable', { severity: 'critical', title: `Database not answering on ${label}`,
+        body: unreachBody(label, e, firstFailAt), dedupe_key: unreachKey,
+        metadata: { source: 'db-pool-alerts', error_class: e.cls, error_code: e.code, first_error: e.text, first_fail_at: iso(firstFailAt),
+          last_error: lastError?.text ?? null, last_error_class: lastError?.cls ?? null,
+          failed_beats: d.failed, inconclusive_beats: d.inconclusive, discarded_beats: d.discarded, fires: 1, first_at: nowIso, last_at: nowIso } });
+      rowFirstFailAt = firstFailAt;
+      zero();
+      lastFoldAt = now;
+    };
+    const tryClear = async (now: number): Promise<void> => {
+      if (okRun < UNREACH_CLEAR_M || !known.has(unreachKey) || now - lastClearTryAt < IDLE_IN_TX_POLL_MS) return;
+      lastClearTryAt = now;
+      const snap = { ...d };
+      const okAt = firstOkAt;
+      const ffa = rowFirstFailAt;
+      const done = await clear('resolve unreachable', unreachKey, (cur) => ({ ...counted(cur, snap, now), first_ok_at: iso(okAt),
+        ...(ffa !== null && okAt !== null ? { span_ms: okAt - ffa } : { span_inherited: true }) }));
+      if (done) { zero(); rowFirstFailAt = null; firstFailAt = null; firstError = null; lastError = null; }
+    };
+    const handle = async (r: ProbeResult): Promise<void> => {
+      const now = Date.now();
+      lastResultAt = now;
+      everReported = true;
+      if (known.has(UNREACH_BLIND_KEY) && now - lastBlindClearTryAt >= IDLE_IN_TX_POLL_MS) {
+        lastBlindClearTryAt = now;
+        await clear('resolve unreachable blind', UNREACH_BLIND_KEY);
+      }
+      if (r.at < newestAt) { d.discarded++; await fold(now); return; } // an older beat finishing late: never resets a run
+      newestAt = r.at;
+      if (r.ok) {
+        failRun = 0;
+        if (okRun === 0) okRunStartAt = r.at;
+        okRun++;
+        if (okRun === UNREACH_CLEAR_M) firstOkAt = okRunStartAt;
+        if (!known.has(unreachKey)) { zero(); firstFailAt = null; firstError = null; lastError = null; }
+        await tryClear(now);
+        return;
+      }
+      const e = classifyDbError(r.error);
+      if (e.cls === 'acquire_timeout') { d.inconclusive++; await fold(now); return; } // inconclusive: neither counts nor resets
+      okRun = 0; firstOkAt = null; okRunStartAt = null; lastClearTryAt = -Infinity;
+      failRun++;
+      d.failed++;
+      lastError = e;
+      if (firstFailAt === null) { firstFailAt = r.at; firstError = e; }
+      if (failRun === UNREACH_FIRE_N) await fire(now); else await fold(now);
+    };
+    unsubProbe = probe.subscribe((r) => {
+      chain = chain.then(() => handle(r)).catch((e) => log(`[B-DB-REACHABILITY-ALERT] handling a beat result failed: ${(e as Error)?.message ?? e}`));
+    });
+    if (probe.disabled()) {
+      void mint('mint unreachable blind', { severity: 'warning', title: `Database reachability check is switched off on ${label}`,
+        body: `The health monitor is switched off (ENGINE_HEALTH_MONITOR_ENABLED=false), so its database beat never runs and the `
+          + `db-unreachable page cannot fire. Raised once at start. B-DB-REACHABILITY-ALERT (#1217).`, dedupe_key: UNREACH_BLIND_KEY });
+    } else {
+      timers.push(setInterval(() => {
+        if (Date.now() - lastResultAt <= UNREACH_BLIND_STALE_MS) return;
+        // Unguarded, like the other blind keys: addAlert's own dedupe holds the open row.
+        void mint('mint unreachable blind', { severity: 'warning', title: `Database reachability check is blind on ${label}`,
+          body: (everReported
+            ? `The health monitor's database beat has not reported for over ${UNREACH_BLIND_STALE_MS / 1000} s (it runs every 5 s). `
+            : `The health monitor's database beat has never reported since this process started (over ${UNREACH_BLIND_STALE_MS / 1000} s). `)
+            + `While blind, the db-unreachable page cannot fire. Clears on the next beat result. B-DB-REACHABILITY-ALERT (#1217).`,
+          dedupe_key: UNREACH_BLIND_KEY });
+      }, UNREACH_BLIND_POLL_MS));
+    }
+  }
+
   for (const t of timers) t.unref?.();
-  return { stop: () => { timers.forEach(clearInterval); unsubFlush(); unsubGuard(); }, onFlush };
+  return { stop: () => { timers.forEach(clearInterval); unsubFlush(); unsubGuard(); unsubProbe?.(); }, onFlush };
 }
 
 // ═══ production wiring (called once from server/index.ts) ══════════════════════════════════════════════════════
@@ -556,6 +757,7 @@ export async function startProductionDbPoolAlerts(label: string): Promise<void> 
     restartInputs: underPm2 ? productionRestartInputs : undefined,
     idleRead: productionIdleReader(label),
     unencryptedRead: productionUnencryptedReader(),
+    probe: { subscribe: subscribeProbe, last: lastProbe, disabled: () => process.env.ENGINE_HEALTH_MONITOR_ENABLED === 'false' },
   });
-  console.log(`[B-DB-POOL-GUARD][ALERTS] started for pool=${label} (wait, acquire-timeout, idle-in-tx and unencrypted every ${IDLE_IN_TX_POLL_MS / 1000}s, 25P03, restart=${underPm2})`);
+  console.log(`[B-DB-POOL-GUARD][ALERTS] started for pool=${label} (wait, acquire-timeout, idle-in-tx and unencrypted every ${IDLE_IN_TX_POLL_MS / 1000}s, 25P03, db-unreachable, restart=${underPm2})`);
 }
