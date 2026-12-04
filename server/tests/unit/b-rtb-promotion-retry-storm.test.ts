@@ -902,7 +902,7 @@ describe('12. gate C — C-1 slot-count halt counts as guardrail_read; C-2 the p
     expect(f).not.toMatch(/await _park\([^)]*\);\n\s+bump\(discarded/);
   });
 
-  it('C-1-a: only a pass that walked the queue ends unseen streaks — every fault stop settles with walked=false', () => {
+  it('C-1-a: only a pass that walked its candidate slice ends unseen streaks — every fault stop settles with walked=false', () => {
     const f = fn();
     // the pre-claim state-read halt and the slot halt both pass false
     expect(f).toContain('this.settlePromotionGlobalStreaks(passGlobalCauses, false);');

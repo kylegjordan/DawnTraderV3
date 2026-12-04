@@ -23,6 +23,9 @@ ALTER TABLE rtb_signals
   DROP COLUMN promotion_attempts,
   ADD COLUMN missed_refreshes integer DEFAULT 0;
 
+-- The DELETE below filters on the wildcard exchange/strategy/regime; the CHECK at the end does not. A hand-added
+-- non-wildcard rtb_promotion row would survive the DELETE and make the CHECK refuse the rollback: fail-closed, by design
+-- (Langston gate D note).
 DELETE FROM module_constants
  WHERE module_name = 'rtb_promotion' AND exchange = '*' AND strategy = '*' AND regime = '*'
    AND constant_name IN ('max_promotion_attempts', 'park_ms');

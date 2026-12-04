@@ -1,6 +1,6 @@
 /**
  * B-RTB-PROMOTION-RETRY-STORM (#1136, sprint row 9j) — gate C re-roll, C-1-a (Langston): the §8.5 RESTORE_GLOBAL streak
- * settle. Only a pass that WALKED the queue ends the streaks it did not see; a pass stopped by a fault (the slot-count read,
+ * settle. Only a pass that WALKED its candidate slice ends the streaks it did not see; a pass stopped by a fault (the slot-count read,
  * the pass-level state read, an unresolved pre-claim park, a failed cooldown read) bumps — and may alert — the one cause it
  * saw and ends nothing, so a recurring blip cannot reset another cause's streak and suppress its 20-pass alert forever.
  *
