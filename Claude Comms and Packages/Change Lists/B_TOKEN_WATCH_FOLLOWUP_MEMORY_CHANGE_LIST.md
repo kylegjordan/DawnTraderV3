@@ -1143,8 +1143,8 @@ AFTER:
 ```
 
 **Tests (all run on Helsinki against the working tree, then wired into CI).**
-- NEW `tests/test_p10_refile_trim.py`: 31 passed, 0 failed.
-- NEW `tests/mutate_p10_refile_trim.py`: 18 mutants, 18 killed (judged by exit code; each confirmed applied) — over the predicate, the order, every guard, the abandon path and the exit code.
+- NEW `tests/test_p10_refile_trim.py`: 34 passed, 0 failed (31 at `5b042cdd8`; T5a/T5b/T7 added in `e20fa1e81`).
+- NEW `tests/mutate_p10_refile_trim.py`: 19 mutants, 19 killed (judged by exit code; each confirmed applied; 18 at `5b042cdd8`, the counts-at-read mutant added in `688a34d7e`) — over the predicate, the order, every guard, the abandon path and the exit code.
 - `tests/test_p10_bound_exit.py`: 57 passed, 0 failed. **Harness change, made because of the trim:** it now writes a real bucket file instead of stubbing `due_now`, since the trim reads the bucket from disk.
 - `tests/mutate_p10_bound_exit.py`: 39 mutants, 39 killed. **Anchor change, made because of the trim:** mutant (a)'s anchor `if due_at and due_at > dnow_iso:` now occurs twice (the trim counts with the same test), so it is anchored together with its next line `batch.append(e)` and is unique again.
 - The rest of the token-watch CI list passes, except `test_measure_followup_memory.py`, which refused on Helsinki's own disk ("free 1381015552 … under the 10 GiB floor") — environmental to Helsinki, expected to pass in CI.
@@ -1235,3 +1235,5 @@ The census paragraph above is corrected in place. Re-read 2026-12-04T03:37Z from
 4. The next 06:00Z grade with its store figure.
 
 **Out of scope, proposed via PM (not placed):** a retention sweep on `/home/langston/scratch` (owner CC-INFRA) — his own measurement: 4,409,717,373 B over 367 dirs, 1,105,258,760 B older than 7 days; clearing the >7 d set alone leaves Helsinki short of the 10 GiB floor. `DISPOSITION: own batch — proposal for Kyle's list via PM, not placed.`
+
+**Scratch-retention proposal — WITHDRAWN (Langston `1578262232456765451`).** `DISPOSITION: no work — withdrawn, citing comms-infra/discord/discord-langston-bridge.py:1101-1111 and :82.` The bridge already sweeps `scratch/inv-*` older than `SCRATCH_KEEP_S = 7 * 24 * 3600` (the `inv-*`-only glob is mutation-fenced in `mutate_bridge_two_workers.py:28`) — which is why Langston measured 0 aged `inv-*` dirs. The aged 1.11 GB is hand-made fixture/working dirs (75.6% one dir, `fakestore`, 836 MB), not review scratch. And the "10 GiB floor" I cited is not a Helsinki disk-health floor: it is the memory-arm tool's own precondition, `token-watch/tools/measure_followup_memory.py:508` (`free − copy < FLOOR_BYTES` ⇒ REFUSED). Both premises fail, so nothing goes to Kyle's list. C2's re-derivation therefore stays `RULED ON REPORTED FACT` until a box meets that tool's precondition. (Body lines for the test counts were corrected in place in the same commit: 34/0 and 19/19.)
