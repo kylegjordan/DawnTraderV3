@@ -1,9 +1,11 @@
 # B-XSTOCK-ATR-RECORD — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
 
-change-class: architecture · owner: CC-C (ANALYST Claude) · plan: `SPRINT_TO_LIVE_PLAN.md` row 196a · decisions KD-165, KD-169 · scope: `B_XSTOCK_ATR_RECORD_SCOPE.md` r2 (Langston PROCEED `1578346663989223495`) · status: STEP 2 of 11
-facts cited at: `origin/migration/aws-supabase` = `e939087a3` (no change under `server/` since the scope's `ffb9b61c2` re-read); staging reads 2026-12-04 via `dt-sql` (queries q25–q28 in §12).
+change-class: architecture · owner: CC-C (ANALYST Claude) · plan: `SPRINT_TO_LIVE_PLAN.md` row 196a · decisions KD-165, KD-169 · scope: `B_XSTOCK_ATR_RECORD_SCOPE.md` r2 (Langston PROCEED `1578346663989223495`) · status: STEP 2 of 11, r2
+facts cited at: `origin/migration/aws-supabase` = `e939087a3` (no change under `server/` since the scope's `ffb9b61c2` re-read); r2 C-4 lines re-read at `9175184d9` (no `server/` change since `e939087a3`); staging reads 2026-12-04 via `dt-sql` (queries q25–q28 in §12).
 
-**One Langston gate this round:** the 30-minute freshness bound for the at-exit ATR (§7.3). Everything else is presented for his normal Step-2 read.
+**r2 (this revision) answers Langston's Step-2 ruling `1578360929404583977` at `4a003b077`:** PROCEED on 30 min conditioned on C-2; CHANGES-NEEDED on B-1. B-1 → §8 (row filed in this commit); C-1 → §7.3 + §10; C-2 → §7.2 + T6; C-3 → §7.2, P4, P5, T6; C-4 → §7.3 + P3. **One gate this round: is B-1 discharged and are C-1..C-4 folded as you required?**
+
+*(r1's gate, now ruled: the 30-minute freshness bound for the at-exit ATR, §7.3.)*
 
 ---
 
@@ -19,6 +21,9 @@ facts cited at: `origin/migration/aws-supabase` = `e939087a3` (no change under `
 | 6 | the `rtb_signals` persist → rehydrate round trip: `NOT RE-READ` | **verified** — `storage.ts:4996` `upsertRtbSignal` writes `metadata` whole (`:5030`), the read back is a whole-row select (`:5112`); q25: crypto rtb rows carry `atr` 6 / 6, xStock 0 / 102 | the hop keeps whatever key it is handed; xStock is empty because the stamp hands it nothing (§5 hop 2) |
 | 7 | archiver path `server/services/exit-decision-archiver.ts:21-41` | **`server/services/data-archive/exit-decision-archiver.ts:21-42`** | wrong folder in the scope (Langston C-1) |
 | 8 | xStock shadow baseline 4,319 (mine) vs 4,318 (Langston) | unchanged — both are 7-day rolling reads minutes apart | not a delta; listed so the two figures are not read as a conflict |
+| 9 | (r1 §7.3) "ATR on the scan timeframe moves slowly over 30 min, so the value is still the ATR as of the exit" | **struck.** xStock ATR drift at 30 min: p50 5.14 %, p90 20.87 %, p99 45.97 % (Langston's measurement, table in §7.3) | false at the tail; 30 min stands only because the as-of is recorded (C-2) |
+| 10 | (r1 §7.3) `pair_scan_archive` is a *proxy* for an MCE compute, and can be *newer* than the last context (citing `market-scanner.ts:773`) | a scan row is a **persisted witness of a cache write** with the same as-of; q27 is a **lower** bound (drops under-count) and over-states only across restarts; the `:773` exclusion is crypto-only and unsupported for xStock | Langston C-4, re-derived by me at `9175184d9` (§7.3) |
+| 11 | (r1 §8) DEPLOY_WINDOWS: reasoned N/A | **row filed** in `DEPLOY_WINDOWS.jsonl` in this commit | objective 5 reads a count of closes over a window and objective 4 waits ≥ 30 min — a restart or rebuild inside either disturbs the read (Langston B-1) |
 
 ---
 
@@ -156,9 +161,11 @@ Total 3,498, all NULL (0 zero, 0 positive); all time 8,730, 0 non-null. Column: 
 ### 7.2 Source
 A new read-only MCE method `getLastContextAtr(symbol, assetClass): { atr: number; asOf: number } | null` returning `context.indicators.atr` and `context.timestamp` from the cache entry, **ignoring `expiresAt`** (safe because no entry is ever evicted before stop — §5 hop 8). At each exit writer:
 - `atr > 0` and `now − asOf ≤ 30 min` → `atr_at_exit = atr`, `atrAtExitSource = 'mce_context'`, `atrAtExitAsOf = asOf`;
-- older → `atr_at_exit = NULL`, `'mce_context_stale'`, `atrAtExitAsOf` kept;
+- older → `atr_at_exit = NULL`, `'mce_context_stale'`, `atrAtExitAsOf` kept **and the stale value kept in the snapshot as `atrAtExitStaleValue`** (C-3 — the bound stays re-derivable: it can be tightened or widened later with no data gap);
 - no entry → `NULL`, `'mce_no_context'`.
 Both writers also stamp `atrAtOpen` (the engine gains it).
+
+**★ The invariant the PROCEED rests on (C-2):** `atrAtExitAsOf` is non-null **whenever** `atr_at_exit` is non-null. It is enforced in code by building both from the one getter result in one helper (no path sets the value without the as-of), and fenced by test T6 — not left as a convention. If the age could ever be absent beside a present value, 30 min would be unauditable and 5 min would be the correct bound.
 
 ### 7.3 ★ THE ONE GATE — the 30-minute bound
 **Measured warmth (q27, 7 d, proxy = the symbol's last scan in `pair_scan_archive` before the exit):**
@@ -169,9 +176,18 @@ Both writers also stamp `atrAtOpen` (the engine gains it).
 | xStock engine | 103 | 34 | 101 |
 | xStock vts-runner | 1,684 | 471 | 1,543 |
 
-**⚠️ The proxy's limit, stated:** a scan row is a proxy for an MCE compute, not the compute. The MCE computes only for FX5 and xStock scan survivors; the scanner deliberately excludes pairs already queued or traded (`market-scanner.ts:773`), and the RTB refresh computes on its own pure path with no cache write. So an open position's last MCE context can be older than its last scan. The bound plus the two non-fill sources make that visible instead of hiding it.
+**What a `pair_scan_archive` row is (C-4, corrected — r1 had the direction backwards).** `archivePairScan` has one non-test call site, `market-context-engine.ts:1540`, inside `computeContext`, after the cache write at `:1472-1474`, with `capturedAt: now` — the same `now` as `expiresAt`; the cache-hit return at `:1247-1249` never reaches it (all re-read by me at `9175184d9`). So a scan row is a **persisted witness of a cache write carrying the as-of the getter returns**, not a proxy, and the last scan before an exit cannot be newer than the last context. The real limits run the other way: the archiver's queue drops on overflow and catches silently, so rows **under**-count computes (q27 is a lower bound); a restart clears the cache while the table persists, so q27 **over**-states across restarts — a Step-7 expectation (`mce_no_context` after a restart), not a defect. r1's `market-scanner.ts:773` exclusion is in a crypto-only file (0 `xstock` matches at the ref) and is withdrawn for xStock; the same stale citation in the MCE's own comment at `:1056` is corrected in P3.
 
-**Why 30 min:** at 60 s (the cache TTL) the fill would be ~27–44 % on xStock; at 30 min ~92–98 % on xStock, ~64–88 % on crypto — and ATR on the scan timeframe moves slowly over 30 min, so the value is still "the ATR as of the exit" in any calibration sense. Anything older is recorded as stale with its age rather than silently written. **Ask: rule PROCEED on 30 min, or name a different bound.**
+**The error the column admits (C-1 — Langston's measurement, the deciding quantity).** Object: ATR reconstructed as `(atr_pct/100) × currentPrice` from `pair_scan_archive` (the compute that writes the cache); population: `xstock_spot`, 2 d, `atr_pct > 0`, each row paired with the symbol's most recent row Δ earlier; value = relative change.
+| Δ | n | p50 | p90 | p99 |
+|---|---|---|---|---|
+| ≈ 60 s | 6,307 | 0.00 % | 2.48 % | 9.69 % |
+| ≈ 5 min | 232,733 | 0.83 % | 7.75 % | 21.54 % |
+| ≈ 30 min | 233,462 | 5.14 % | 20.87 % | 45.97 % |
+| ≈ 60 min | 229,858 | 10.00 % | 36.64 % | 69.36 % |
+Crypto at 30 min: 2.84 / 9.97 / 25.00 %. xStock recompute gaps p50 208.8 s, crypto 87.6 s — both above the 60 s TTL, which is why the getter must bypass it (P3). The fill 30 min buys over 5 min is thin (36 h of `exit_decision_archive`: engine/xStock 33 → 36 of 36; vts-runner/xStock 389 → 407 of 451) and those extra rows are exactly the high-error ones.
+
+**Why 30 min still stands — one reason only:** the as-of is recorded (C-2) and the stale value is kept (C-3), so any consumer can apply a tighter bound retroactively; a NULLed value could never be recovered. **Recommended default for consumers: filter `now − atrAtExitAsOf ≤ 5 min`.** That warning travels into the System Manual and System Impact Map at Step 10 (§10) so the calibration rows that read this column (KD-161: rows 129–132, 143) inherit it rather than re-derive it.
 
 ### 7.4 Why not `ind_atr`
 A DB read on every exit tick adds a query to a hot path and still has no crypto coverage (28 of 94,907); it stays the spot-check instrument for objective 4 (xStock).
@@ -182,7 +198,7 @@ A DB read on every exit tick adds a query to a hot path and still has no crypto 
 
 - **Objective 6** (friction divergence): xStock gains the volatility term at `active-execution-engine.ts:7863` → `friction-divergence-evaluator.ts:134-138`. Expected effect at today's gap (paper ≈ $824 vs live ≈ $820, 0.5 %): the volatility term widens the tolerance band, so a re-anchor becomes less likely, not more. `#692` named, not changed.
 - **Objective 7** (RTB geometry floor): 0 additional rejections over the 4,112 matched rows (of 11,162); positive control: the 1 row failing today is detected; median stop 3.0 ATR against a 0.10 ATR floor.
-- **DEPLOY_WINDOWS: reasoned N/A.** Every objective reads rows opened after the deploy instant; no read spans a restart-sensitive window. A restart only empties the MCE cache, which shows up as `mce_no_context` and nothing else. Step 7 waits ≥ 30 min after deploy before reading the at-exit fill rate.
+- **DEPLOY_WINDOWS: row filed in this commit** (`1-system-manual/DEPLOY_WINDOWS.jsonl`, batch `B-XSTOCK-ATR-RECORD`, owner cc-c). r1's "reasoned N/A" was wrong (Langston B-1): objective 5 reads a count of closes and `ATR_FLOOR` lines over the window from the deploy instant to the Step-7 read, and objective 4 waits ≥ 30 min after deploy — and a restart empties the MCE cache, depressing the fill rate, which is the argument *for* the row. `disturbs`: any dawntrader restart between this batch's deploy and the objective-4 fill read; any build change between the deploy and the objective-5 `ATR_FLOOR`/close-count read (it mixes builds in the count). `until_event`: both Step-7 reads taken.
 
 ---
 
@@ -192,9 +208,9 @@ A DB read on every exit tick adds a query to a hot path and still has no crypto 
 |---|---|---|
 | P1 | `signal-orchestrator.ts:1725`: `atr: marketContext?.atr ?? sizingContext.atr` (comment updated: the B8.5k exit-neutral claim now cites §6) | §5 hop 2; scope §1 |
 | P2 | `active-execution-engine.ts:7777`: drop the `?? 0` — write the key only when `metadata.atr` is a positive finite number | §5 hop 4 + deletion census |
-| P3 | `market-context-engine.ts`: add read-only `getLastContextAtr` (no cache write, no TTL check) | §5 hop 8, §7.2 |
-| P4 | engine exit archive `:5363`: pass `atrAtExit`, add snapshot keys `atrAtOpen`, `atrAtExitSource`, `atrAtExitAsOf` | §5 hop 7, §7 |
-| P5 | runner exit archive `:3373`: same three keys + `atrAtExit` (it already has `atrAtOpen`) | §5 hop 7, §7 |
+| P3 | `market-context-engine.ts`: add read-only `getLastContextAtr` (no cache write, no TTL check); in the same edit correct the comment at `:1056` — the `market-scanner.ts:773` exclusion is crypto-only (Langston C-4, disposition 1) | §5 hop 8, §7.2, §7.3 |
+| P4 | engine exit archive `:5363`: pass `atrAtExit`, add snapshot keys `atrAtOpen`, `atrAtExitSource`, `atrAtExitAsOf`, `atrAtExitStaleValue` — all built by one shared helper from the one getter result, so the value cannot be set without its as-of (C-2) | §5 hop 7, §7.2 |
+| P5 | runner exit archive `:3373`: the same helper — `atrAtExit` + `atrAtExitSource`, `atrAtExitAsOf`, `atrAtExitStaleValue` (it already has `atrAtOpen`) | §5 hop 7, §7.2 |
 | P6 | runner shadow default `vts-runner.ts:1154` and TEC inputs `:4032`, `:4841`: **kept** — they read absent as 0 for the floor, which is the governed behaviour for a genuinely absent ATR (objective 2) | §5 hop 6 |
 | P7 | no change to the RTB contract (`:203-206`), floor code, KD-36 settings, `sizingContext` | §2, §3 (#581) |
 | T1 | **lane: engine `paper`/`active` (`atr_at_open`)** — orchestrator unit test: xStock signal with `marketContext.atr` and no `sizingContext.atr` stamps `atr`; crypto unchanged | P1 |
@@ -202,14 +218,14 @@ A DB read on every exit tick adds a query to a hot path and still has no crypto 
 | T3 | **lanes: engine (`atr_at_open`) and VTS shadow `'vts'` (`atrAtOpen`)** — TEC table test in each caller's mode with KD-36 settings: same exit price and reason as the floor on a table of crossing ticks; discontinuity tick defers; state written; no break-even/trailing/moonbag reason | §6 |
 | T4 | **controls: VTS-own xStock and crypto paper** — unchanged outputs on the same table | §6 |
 | T5 | MCE getter: fresh / stale / missing → the three sources; expired entry still returned with its as-of | P3, §7.2 |
-| T6 | both archive writers: `atr_at_exit` + snapshot keys written; undefined → NULL, never 0 | P4, P5 |
+| T6 | both archive writers: `atr_at_exit` + snapshot keys written; undefined → NULL, never 0. **Fence (C-2):** for every source case, `atr_at_exit` non-null ⇒ `atrAtExitAsOf` non-null (asserted on fresh, stale, missing and a mutated helper that drops the as-of — the mutant must fail). **C-3:** stale case writes `atr_at_exit` NULL and `atrAtExitStaleValue` = the getter's value | P4, P5 |
 
 No item is `UNAUDITED`.
 
 ---
 
 ## 10. Step 10 owed (named now)
-System Impact Map `:279`, `:143`, `:782` (deploy-instant boundary), `:2394` (stale note); System Manual `:422`, `:12329-12330`, `:13295`+ section, plus the archiver field and the floor's reach; `RUNNING_ISSUES` #972 closed with CC-B; the rest per the class matrix.
+System Impact Map `:279`, `:143`, `:782` (deploy-instant boundary), `:2394` (stale note); System Manual `:422`, `:12329-12330`, `:13295`+ section, plus the archiver field and the floor's reach; **both carry the §7.3 drift table and the recommended 5-minute consumer filter on `atrAtExitAsOf` (C-1), and the corrected meaning of a `pair_scan_archive` row (C-4)**; `RUNNING_ISSUES` #972 closed with **CC-B's explicit ACK recorded in the Step-10 entry** (not only the dispatch notice); `DEPLOY_WINDOWS` row closed after the Step-7 reads; the rest per the class matrix.
 
 ---
 
