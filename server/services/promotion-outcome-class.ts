@@ -8,9 +8,12 @@
  *                     repeats it exactly. The row is PARKED (never deleted — the refresh owns deletion) for `park_ms`.
  *   DISCARD_PARTIAL — the trade insert failed part-way; same disposition as DISCARD, counted apart because a partial
  *                     write is a fault worth seeing on its own.
- *   RESTORE_GLOBAL  — the refusal is about the ENGINE or its configuration (dry run, stopping, kill switch, a settings or
- *                     guardrail read that failed). Every row would be refused the same way, so it is not charged to this one:
- *                     the claim is released and nothing is counted against the row.
+ *   RESTORE_GLOBAL  — the refusal is not a property of this row: every row of its SCOPE is refused alike. The scope is
+ *                     the whole engine (dry run, stopping, kill switch, no system context) or one asset CLASS (an
+ *                     unsized-at-execution posture, a fee read, an entry-gate settings read that failed — those key on the
+ *                     row's class). It is not charged to this row: the claim is released and nothing is counted against it.
+ *                     Its bound is the engine's per-cause streak alert (PROMOTION_GLOBAL_ALERT_PASSES = 20 consecutive
+ *                     passes, active-execution-engine.ts), not the row budget.
  *   RESTORE_CHEAP   — the refusal is not a property of the row AND the state behind it may change on its own (EV, depth,
  *                     liveness, the shared exposure room), and it is decided before the venue validate. Released, charged
  *                     1 attempt.

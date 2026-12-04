@@ -17,8 +17,8 @@
  * The affordable-now gate (P6's exposure hoist) is covered in `b-rtb-promotion-retry-storm-affordable-now.test.ts`.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
 
 vi.mock('../../db.js', () => ({
   db: {
@@ -105,6 +105,7 @@ import {
   UNSIZED_AT_EXECUTION_PREFIX,
 } from '../../services/promotion-outcome-class.js';
 import { OPEN_FAIL_STAGES } from '../../services/rtb-metrics-service.js';
+import { survivorRank, isBetterSurvivor, chooseSurvivors, type SurvivorFacts } from '../../core/rtb/rtb-dedup-survivor.js';
 
 const ROOT = process.cwd();
 const src = (p: string) => readFileSync(join(ROOT, p), 'utf-8').replace(/\r\n/g, '\n');
@@ -254,7 +255,7 @@ describe('3. C-5 — exhaustiveness keyed on the unions', () => {
     // the missing-discriminator rule: no code / no arm / unknown stage ⇒ CHEAP, never parked, never uncharged
     expect(f('GUARDRAIL_BLOCK')).toBe('RESTORE_CHEAP');
     expect(f('ENTRY_GEOMETRY')).toBe('RESTORE_CHEAP');
-    // SIZING_INVALID split: posture multiplier 0 at execution is engine-wide; unsized on arrival is the row
+    // SIZING_INVALID split: posture multiplier 0 at execution is class-wide (a per-(mode, class) dial); unsized on arrival is the row
     expect(f('SIZING_INVALID', 'unsized at execution (quantity=0)')).toBe('RESTORE_GLOBAL');
     expect(f('SIZING_INVALID', 'signal arrived unsized — sizing happens at signal birth')).toBe('DISCARD');
     expect(f('FILL_ECONOMICS', 'entry_gate_settings_unresolved: no row')).toBe('RESTORE_GLOBAL');
@@ -771,5 +772,139 @@ describe('9. gate B — owed deletes are incarnation-scoped and never run under 
     expect(PROMOTE_REFUSAL_KIND.promotion_setting_unresolved).toBe('restore_global');
     expect(PROMOTE_REFUSAL_KIND.opened_pending_delete).toBe('nothing_to_do');
     expect(PROMOTE_REFUSAL_KIND.parked).toBe('defer');
+  });
+});
+
+// ── 10. gate B point 8 — which copy of a duplicate pair survives (pure helper, so the four orderings and the tie are driven) ─
+describe('10. gate B point 8 — the dedup survivor is chosen by promotion budget', () => {
+  const f = (held: boolean, parked: boolean, promotionAttempts: number): SurvivorFacts => ({ held, parked, promotionAttempts });
+
+  it('held beats a live park, even with fewer attempts', () => {
+    expect(isBetterSurvivor(survivorRank(f(true, false, 0)), survivorRank(f(false, true, 19)))).toBe(true);
+    expect(isBetterSurvivor(survivorRank(f(false, true, 19)), survivorRank(f(true, false, 0)))).toBe(false);
+  });
+
+  it('a live park beats more attempts', () => {
+    expect(isBetterSurvivor(survivorRank(f(false, true, 1)), survivorRank(f(false, false, 19)))).toBe(true);
+    expect(isBetterSurvivor(survivorRank(f(false, false, 19)), survivorRank(f(false, true, 1)))).toBe(false);
+  });
+
+  it('more attempts beats fewer', () => {
+    expect(isBetterSurvivor(survivorRank(f(false, false, 5)), survivorRank(f(false, false, 4)))).toBe(true);
+    expect(isBetterSurvivor(survivorRank(f(false, false, 4)), survivorRank(f(false, false, 5)))).toBe(false);
+  });
+
+  it('a full tie is not better: the first seen survives', () => {
+    expect(isBetterSurvivor(survivorRank(f(false, true, 3)), survivorRank(f(false, true, 3)))).toBe(false);
+    const items = [{ id: 'first', k: 'BTC:x' }, { id: 'second', k: 'BTC:x' }];
+    const out = chooseSurvivors(items, (i) => i.k, () => f(false, false, 0));
+    expect(out.get('BTC:x')?.id).toBe('first');
+  });
+
+  it('chooseSurvivors: the parked copy survives whichever order the pair arrives in', () => {
+    const parked = { id: 'p', k: 'ETH:x', facts: f(false, true, 20) };
+    const fresh = { id: 'n', k: 'ETH:x', facts: f(false, false, 0) };
+    for (const order of [[parked, fresh], [fresh, parked]]) {
+      expect(chooseSurvivors(order, (i) => i.k, (i) => i.facts).get('ETH:x')?.id).toBe('p');
+    }
+  });
+
+  it('source: refreshAndRank takes its survivor from chooseSurvivors, and counts a dedup delete only when a row went', () => {
+    const src = readFileSync(join(__dirname, '../../core/rtb/ready_to_buy_service.ts'), 'utf8');
+    expect(src).toContain('const survivorByPair = chooseSurvivors(');
+    expect(src).not.toContain('_survivorRank');
+    const dedup = src.slice(src.indexOf('const survivorByPair = chooseSurvivors('), src.indexOf('[A3.R9.2][RTB_DEDUP] mode='));
+    const guard = dedup.indexOf('if (removed === 0)');
+    expect(guard).toBeGreaterThan(-1);
+    expect(dedup.indexOf('removed = await storage.deleteRtbSignals(')).toBeGreaterThan(-1);
+    expect(dedup.indexOf('duplicateCount++')).toBeGreaterThan(guard);
+    expect(dedup.indexOf('performanceMonitor.recordQueueRemove(1)')).toBeGreaterThan(guard);
+  });
+});
+
+// ── 11. gate B constraint — every rtb_signals insert states queued_at ───────────────────────────────────────────────────
+// The owed and dedup deletes match an incarnation on queued_at by EQUALITY against a JS Date (millisecond). The column
+// defaults to now() (microseconds), so an insert path that let it default would make every incarnation-scoped delete of
+// its rows remove 0 (Langston gate B, re-filed as a constraint). This census holds the population of insert sites to the
+// one known path, and that path to stating the value on both its insert and its conflict update.
+describe('11. gate B constraint — no rtb_signals insert path lets queued_at default', () => {
+  const ROOT = join(__dirname, '../../..');
+  const INSERT_RE = /\.insert\(\s*(?:schema\.)?rtbSignals\b|insert\s+into\s+(?:public\.)?"?rtb_signals"?/gi;
+  function walk(dir: string, out: string[]): void {
+    for (const name of readdirSync(dir)) {
+      if (name === 'node_modules' || name === 'tests' || name === 'dist' || name.startsWith('.')) continue;
+      const p = join(dir, name);
+      if (statSync(p).isDirectory()) walk(p, out);
+      else if (/\.(ts|tsx|js|mjs|cjs)$/.test(name) && !/\.test\./.test(name)) out.push(p);
+    }
+  }
+
+  it('exactly one insert site in server, shared and scripts: storage.upsertRtbSignal', () => {
+    const files: string[] = [];
+    for (const d of ['server', 'shared', 'scripts']) walk(join(ROOT, d), files);
+    expect(files.length).toBeGreaterThan(100); // the walker reached the code, not an empty tree
+    const hits: string[] = [];
+    for (const p of files) {
+      const n = (readFileSync(p, 'utf8').match(INSERT_RE) ?? []).length;
+      for (let i = 0; i < n; i++) hits.push(relative(ROOT, p).split('\\').join('/'));
+    }
+    expect(hits).toEqual(['server/storage.ts']); // positive control: the census must find the known site
+  });
+
+  it('that path states queued_at on the insert (the one caller) and on the conflict update', () => {
+    const storageSrc = readFileSync(join(__dirname, '../../storage.ts'), 'utf8');
+    const upsert = storageSrc.slice(storageSrc.indexOf('async upsertRtbSignal('), storageSrc.indexOf('.returning()', storageSrc.indexOf('async upsertRtbSignal(')));
+    expect(upsert).toContain('.insert(rtbSignals)');
+    expect(upsert).toContain('queuedAt: new Date(),');
+    const svcSrc = readFileSync(join(__dirname, '../../core/rtb/ready_to_buy_service.ts'), 'utf8');
+    expect((svcSrc.match(/storage\.upsertRtbSignal\(/g) ?? []).length).toBe(1);
+    const builder = svcSrc.slice(svcSrc.indexOf('const insertData: InsertRtbSignal = {'), svcSrc.indexOf('storage.upsertRtbSignal(insertData)'));
+    expect(builder).toMatch(/\n\s+queuedAt: now,/);
+  });
+});
+
+// ── 12. gate C — the slot-count halt and the pre-claim park both feed the §8.5 streak ──────────────────────────────────
+describe('12. gate C — C-1 slot-count halt counts as guardrail_read; C-2 the park outcome decides the pass', () => {
+  const eng = () => src('server/services/active-execution-engine.ts');
+  const fn = () => { const s = eng(); const i = s.indexOf('private async checkRtbPromotion('); return s.slice(i, s.indexOf('\n  }\n', s.indexOf('this.settlePromotionGlobalStreaks(passGlobalCauses);', i))); };
+
+  it('C-1: an unreadable or throwing slot-count read notes guardrail_read, settles the streaks and logs a summary before it returns', () => {
+    const f = fn();
+    expect(f.length).toBeGreaterThan(1000); // positive control: the slice reached the function body
+    const i = f.indexOf('[P19-B8.7][GUARDRAIL_READ_FAIL:');
+    expect(i).toBeGreaterThan(-1);
+    const halt = f.slice(i, f.indexOf('return;', i));
+    expect(halt).toContain("this.notePromotionGlobal(slotCauses, slotRestoredGlobal, 'guardrail_read', slotReadFail);");
+    expect(halt).toContain('this.settlePromotionGlobalStreaks(slotCauses);');
+    expect(halt).toContain('[PROMOTION_SUMMARY]');
+    // the read itself sits inside the try, so a throw takes the same halt rather than the outer catch
+    const tryBlock = f.slice(f.indexOf('let slotReadFail: string | null = null;'), i);
+    expect(tryBlock).toContain('modeSettings = await buildSettingsFromGuardrails(this.mode);');
+    expect(tryBlock).toContain('} catch (slotErr) {');
+    // and the halt precedes the queue read, which is why it must count on its own
+    expect(i).toBeLessThan(f.indexOf('readyToBuyService.getRankedSignals('));
+  });
+
+  it('C-2: an unresolved park notes promotion_setting_unresolved and stops the pass; only a real disposal counts as discarded', () => {
+    const f = fn();
+    const park = f.slice(f.indexOf('const _park = async (why: string)'), f.indexOf('const _stop = checkStopLossRequired('));
+    expect(park).toContain("if (parked === 'unresolved') {");
+    expect(park).toContain("this.notePromotionGlobal(passGlobalCauses, restoredGlobal, 'promotion_setting_unresolved',");
+    expect(park).toContain("return 'stop';");
+    expect(park).toContain("if (parked === 'claimed_elsewhere' || parked === 'missing') {");
+    expect(park).toContain("bump(preClaimNotDisposed, 'threw');");
+    // both pre-claim park sites: stop → break, disposed → discarded, anything else → neither
+    const sites = f.match(/const _o = await _park\([^)]*\);\n\s+if \(_o === 'stop'\) break;\n\s+if \(_o === 'disposed'\) bump\(discarded, /g) ?? [];
+    expect(sites.length).toBe(2);
+    // no unconditional discarded bump survives on a PRE_CLAIM_ key
+    expect(f).not.toMatch(/await _park\([^)]*\);\n\s+bump\(discarded/);
+  });
+
+  it('C-2: every ParkUnclaimedOutcome is handled — the three non-disposals are named, the rest are disposals', () => {
+    const svc = src('server/core/rtb/ready_to_buy_service.ts');
+    const union = svc.slice(svc.indexOf('export type ParkUnclaimedOutcome ='), svc.indexOf(';', svc.indexOf('export type ParkUnclaimedOutcome =')));
+    const members = (union.match(/'[a-z_]+'/g) ?? []).map((m) => m.slice(1, -1)).sort();
+    // a new outcome added to the union must be classified here deliberately, not fall through to "disposed"
+    expect(members).toEqual(['claimed_elsewhere', 'delete_pending', 'deleted_park_off', 'missing', 'parked', 'parked_memory', 'unresolved']);
   });
 });

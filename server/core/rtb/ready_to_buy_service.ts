@@ -84,6 +84,7 @@ import { resolveFillPolicy, resolveMakerTakerHaircut } from '../../services/make
 import { repriceAtAsk, type RepriceAtAsk } from '../trading/fill-economics.js'; // B-ENTRY-GATE (#1224) P6
 import { decidePlanAge } from './plan-age-limit.js'; // B-ENTRY-GATE (#1224) P11
 import { PROMOTION_WEIGHT, type PromotionVerdict } from '../../services/promotion-outcome-class.js'; // B-RTB-PROMOTION-RETRY-STORM (#1136) P2
+import { chooseSurvivors } from './rtb-dedup-survivor.js'; // B-RTB-PROMOTION-RETRY-STORM (#1136) gate B point 8
 import { resolveFillEconInputs } from '../../services/fill-econ-inputs.js'; // B-ENTRY-GATE (#1224) P6 — the open's own resolver
 import { STRATEGY_FAMILY_MAP, normalizeStrategy } from '../../config/canonical-regime-strategy-map.js';
 import { getCachedSpread } from '../metrics/cost-metrics.js';
@@ -972,26 +973,20 @@ class ReadyToBuyService {
 
       // #1136 Langston gate B point 8: the survivor of a (symbol, strategy) pair is chosen by its promotion budget, not by
       // arrival order — otherwise the dedup can delete the PARKED copy and the twin restarts at attempts=0, unparked (the
-      // hole C-4 closed at the upsert, one path over). Order: held by a promotion > a live park (DB or in-memory) > more
-      // promotion attempts > first seen. A held row is NEVER deleted, whether or not it survives.
+      // hole C-4 closed at the upsert, one path over). The order and the tie rule live in `rtb-dedup-survivor.ts` (pure,
+      // fenced). A held row is NEVER deleted, whether or not it survives.
       const _dedupNowMs = Date.now();
-      const _survivorRank = (s: (typeof signals)[number]): [number, number, number] => {
-        const held = this.claimedRows.has(s.id) ? 1 : 0;
-        const dbParkMs = s.promotionParkedUntil ? new Date(s.promotionParkedUntil).getTime() : 0;
-        const parked = dbParkMs > _dedupNowMs || this._memoryParked(s.id, _dedupNowMs) ? 1 : 0;
-        return [held, parked, s.promotionAttempts ?? 0];
-      };
-      const survivorByPair = new Map<string, (typeof signals)[number]>();
-      for (const signal of signals) {
+      const survivorByPair = chooseSurvivors(
+        signals,
         // Directive A3.R9.0.C: Normalize symbol via Kraken Resolver for consistent comparisons
-        const pairKey = `${normalizePairKey(signal.symbol)}:${signal.strategy}`;
-        const current = survivorByPair.get(pairKey);
-        if (!current) { survivorByPair.set(pairKey, signal); continue; }
-        const a = _survivorRank(signal), b = _survivorRank(current);
-        // Strictly better on the first differing key replaces the incumbent; a tie keeps the first seen.
-        const better = a[0] !== b[0] ? a[0] > b[0] : a[1] !== b[1] ? a[1] > b[1] : a[2] > b[2];
-        if (better) survivorByPair.set(pairKey, signal);
-      }
+        (s) => `${normalizePairKey(s.symbol)}:${s.strategy}`,
+        (s) => ({
+          held: this.claimedRows.has(s.id),
+          parked: (s.promotionParkedUntil ? new Date(s.promotionParkedUntil).getTime() : 0) > _dedupNowMs
+            || this._memoryParked(s.id, _dedupNowMs),
+          promotionAttempts: s.promotionAttempts ?? 0,
+        }),
+      );
 
       for (const signal of signals) {
         const pairKey = `${normalizePairKey(signal.symbol)}:${signal.strategy}`;
@@ -1005,11 +1000,21 @@ class ReadyToBuyService {
         // instead of claiming a row this delete is about to remove.
         const _dupState = this.getSignalRefreshState(mode, signal.signalId);
         _dupState.isRefreshing = true;
+        let removed = 0;
         try {
           // A3.R9.0: Delete older duplicates immediately (not just mark expired). Only the incarnation read here.
-          await storage.deleteRtbSignals({ mode, id: signal.id, queuedAt: new Date(signal.queuedAt) });
+          removed = await storage.deleteRtbSignals({ mode, id: signal.id, queuedAt: new Date(signal.queuedAt) });
         } finally {
+          // Pre-existing shape, newly reachable now the delete is incarnation-scoped (Langston gate B, left as is on his
+          // ruling): on a zero-row delete this also drops the refresh state of a row that is still there (re-issued). The
+          // next getSignalRefreshState recreates it at its defaults, so that row loses its breach and shadow memory once.
           this._dropState(mode, signal.signalId);
+        }
+        if (removed === 0) {
+          // The incarnation read here was re-issued or removed between the read and the delete: nothing was deleted, so
+          // nothing is counted, recorded or logged as removed (Langston gate B fold 1).
+          console.log(`[A3.R9.2][RTB_DEDUP] duplicate ${pairKey} id=${signal.id} NOT deleted: 0 rows — that incarnation was already re-issued or removed`);
+          continue;
         }
         duplicateCount++;
         performanceMonitor.recordQueueRemove(1);
@@ -1812,7 +1817,7 @@ class ReadyToBuyService {
    *  - 'opened_pending_delete'        a trade already OPENED from this incarnation; its delete is owed: never open again.
    *  - 'refreshing'                   a refresh pass is evaluating it right now: do not open; it stays queued.
    *  - 'stale_plan'                   over the P11 plan-age limit: DELETED here, never opened.
-   *  - 'plan_age_unresolved'          a limit row is bad or unreadable: not opened, stays queued (engine-wide, not charged).
+   *  - 'plan_age_unresolved'          a limit row is bad or unreadable: not opened, stays queued (every row of that class alike, not charged).
    *  - 'unpriced'                     no recent priced pass (P7): not opened, stays queued.
    *  - 'promotion_setting_unresolved' an rtb_promotion setting could not be read: not opened, stays queued (gate B-2(i)).
    */
@@ -1921,7 +1926,7 @@ class ReadyToBuyService {
         }
       }
       // Gate B-2(i): the two rtb_promotion settings are read HERE, before the claim, with P11's posture — an unreadable
-      // setting refuses the promotion (stays queued, engine-wide, uncharged); it never silently disables the protection.
+      // setting refuses the promotion (stays queued, class-wide, uncharged); it never silently disables the protection.
       const parkSetting = this._promotionSetting('park_ms', signal.assetClass ?? null);
       const capSetting = this._promotionSetting('max_promotion_attempts', signal.assetClass ?? null);
       for (const [name, s] of [['park_ms', parkSetting], ['max_promotion_attempts', capSetting]] as const) {
@@ -1956,7 +1961,7 @@ class ReadyToBuyService {
    *   RESTORE_CHEAP   — charge 1 attempt; at the cap, dispose.
    *   RESTORE_COSTLY  — charge 4 attempts; at the cap, dispose.
    *   DISCARD / DISCARD_PARTIAL — dispose now: the refusal is a property of the row.
-   *   RESTORE_GLOBAL  — no write: an engine-wide refusal is not charged to this row (counted by the engine, §8.5).
+   *   RESTORE_GLOBAL  — no write: a class- or engine-wide refusal is not charged to this row (counted by the engine, §8.5).
    * DISPOSE = park for `park_ms` where it is set; with park_ms OFF (no row, or 0), DELETE the row — the pre-batch behaviour,
    * which bounded the retry at the orchestrator's re-issue instead of the pass cadence (gate B-2(ii)).
    * A throw from the charge or the park keeps the verdict as an in-memory park the ranker and promoteSignal read (B-2(iii)).
@@ -1990,7 +1995,7 @@ class ReadyToBuyService {
         return 'missing';
       }
       if (verdict === 'RESTORE_GLOBAL') {
-        console.log(`[B-RTB-PROMOTION-RETRY-STORM][RESTORED_GLOBAL] id=${rowId} — engine-wide refusal; released, not charged`);
+        console.log(`[B-RTB-PROMOTION-RETRY-STORM][RESTORED_GLOBAL] id=${rowId} — class- or engine-wide refusal; released, not charged`);
         return 'released';
       }
       if (verdict === 'DISCARD' || verdict === 'DISCARD_PARTIAL') {

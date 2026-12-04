@@ -262,3 +262,86 @@ Count only: how many candidates this pass hit `portfolioMismatchDetected`. It ch
 - **(j) `affordableNow` is a forecast**, null in live mode and on any unreadable input.
 
 **Verification in the clone at `f60c57fcf`:** `b-rtb-promotion-retry-storm.test.ts` + `b-rtb-promotion-retry-storm-affordable-now.test.ts` 86/86; `node scripts/check-tsc-baseline.mjs` 314 = 314. CI 4/4 is Step 5.
+
+## GATE B FOLDS — Langston PROCEED at `f60c57fcf` (msg `1578298577032192052`), folded in this commit
+
+1. **Dedup survivor (point 8).** The refresh dedup no longer keeps the first copy it sees: `server/core/rtb/rtb-dedup-survivor.ts` (new, pure) chooses held > live park > more attempts > first seen. Fenced by test section 10, both arrival orders.
+2. **Zero-row dedup delete.** When the dedup delete removes 0 rows the copy was not deleted, so `duplicateCount` and `recordQueueRemove(1)` are no longer bumped for it. `_dropState` stays in the `finally` on your ruling.
+3. **`queued_at` constraint (fence, test section 11).** Every `rtb_signals` insert must state `queued_at`: a repo walk asserts the only insert site is `server/storage.ts`, its upsert carries `queuedAt: new Date()`, there is exactly one `storage.upsertRtbSignal(` caller, and its builder sets `queuedAt: now`.
+4. **Recorded interaction:** the survivor can now be the OLDER plan of a pair; `queuedAt` is also the stale-plan limit's input (B-ENTRY-GATE P11), harmless while that limit is unseeded, live the moment a value is seeded. Stated in the module header.
+5. **RESTORE_GLOBAL is class-scoped, not engine-wide (your A-1 follow-through).** The `promotion-outcome-class.ts` header now says every row of its scope is refused alike — the whole engine, or one asset class — and names the bound as the 20-pass streak alert, not the row budget. Ten comment/log/alert-text sites changed from "engine-wide" to "class- or engine-wide" / "class-wide", including the streak alert's title and body. **Two kept as engine-wide because they are:** the portfolio-state read in the engine (one read for the whole mode) and `OTHER_GLOBAL_REASONS` in the outcome class (engine not running, kill switch, no system context).
+6. **Streak key for OTHER.** An `OTHER` outcome carries no `code`, so all three `OTHER_GLOBAL_REASONS` collapsed to one cause; the key is now `OTHER:<reason>`. Bounded: only those three reasons classify as RESTORE_GLOBAL. System Manual and System Impact Map key wording updated to match.
+
+**Verification in the clone:** `b-rtb-promotion-retry-storm.test.ts` 70/70; `node scripts/check-tsc-baseline.mjs` 314 = 314.
+
+## GATE C RE-ROLL — Langston CHANGES NEEDED (msg `1578298916867284993`, read at `a4b61b473`), folded in this commit
+
+Both items fixed in `server/services/active-execution-engine.ts`; every other gate C point stood at PROCEED.
+
+1. **C-1 — the slot-count halt now feeds the streak.** The derived slot count (`floor(100 / max_position_percent_pct)`) is read from the same setting the pre-claim gate's `maxPositionPercent` arm reads, so on that setting's commonest fault the pass stopped at the slot read and never reached the gate — the §8.5 streak and its 20-pass alert were blind to it. The read is now one block: a throw, a non-finite value or a value `<= 0` sets `slotReadFail`, and the halt runs
+   ```ts
+   this.notePromotionGlobal(slotCauses, slotRestoredGlobal, 'guardrail_read', slotReadFail);
+   this.settlePromotionGlobalStreaks(slotCauses);
+   console.log(`[8.8.4-C.14.B][PROMOTION_SUMMARY] mode=..., promoted=0, ... (stopped at the slot-count read, before the queue was read)`);
+   return;
+   ```
+   before `getRankedSignals(`. The streak comment names it as the one earlier exit that counts, and the alert body now reads *"every promotion pass that reached the guardrail read was refused"*.
+2. **C-2 — the pre-claim park follows its outcome.** `_park` returns `'disposed' | 'stop' | 'not_disposed'`:
+   - `'unresolved'` (park_ms unreadable — a class-wide setting fault) notes `promotion_setting_unresolved`, the same RESTORE_GLOBAL cause the claim path raises (gate B-2(i)), and both call sites `break`;
+   - `'claimed_elsewhere'`, `'missing'` and a throw count under a new `preClaimNotDisposed` bucket (printed in the pass summary), never as `discarded`;
+   - `discarded` is bumped only on `'disposed'`.
+   Both sites: `const _o = await _park(...); if (_o === 'stop') break; if (_o === 'disposed') bump(discarded, ...); continue;`. `ParkUnclaimedOutcome` is now imported from the queue, not restated.
+   ⚠️ **Recorded asymmetry, on your ruling:** on a `restore_global` refusal the claim path `continue`s, the park path `break`s. The break is right for the park: `'unresolved'` is a setting every later row hits alike.
+3. **(a) order comment corrected.** The whole-exposure-cap PARK runs before the max-position DEFER, and the comment now says why with both modes' numbers: paper max position 5.00% < whole cap 100.00%; **live max position 30.00% > whole cap 25.00%**, so unhoisted a live over-cap row passes the size check, hits the room `break` every pass and head-of-line-blocks the queue. It also corrects "never deleted" to "deleted where park_ms is OFF for its class (gate B-2(ii))".
+4. **Flag 1 (AJ19) — recorded, not changed.** A comment above `if (_size.wouldBlock)` names the divergence: `checkPositionSizeCap` returns ok on a MAX_POSITION block while the AJ19 diagnostic is in dry-run mode; this gate DEFERs regardless. Latent: the dry-run flag defaults false and lives only in memory.
+5. **Flag 2 (live-mode money-held paging) — recorded for Phase 21.** No Phase-21 record file exists to append to (filename search); it is carried here as a residual and gets a `RUNNING_ISSUES` entry at Step 10, homed to the live-mode work.
+6. **(c) — this batch changes SELECTION, not only frequency.** Today a failed open `continue`s to the next candidate; after this batch a pre-claim PARK removes the row from contention for park_ms and a DEFER leaves it in place uncharged, so which signal opens in a pass can differ from today, not just how often a refused one is retried. Stated here so the Step 7 read compares picks, not only attempt counts.
+
+**Tests (section 12 of `b-rtb-promotion-retry-storm.test.ts`, 3 new):** the C-1 halt fence (note, settle and summary before the return; the read inside the try; the halt before `getRankedSignals(`; a positive control on the slice length); the C-2 park fence (exactly 2 call sites of the stop/break/disposed form, no unconditional `bump(discarded` after `_park`); an exact-members fence on `ParkUnclaimedOutcome` (7 members).
+**Verification in the clone:** 73/73 in this file plus 24/24 in the affordable-now file; `node scripts/check-tsc-baseline.mjs` 314 = 314. **Mutation check:** removing the settle from the C-1 halt, or reverting one park site to the old form, fails 2 of the 3 new tests; restored after.
+
+## GATE D — migration, storage, settings reader, B72, the A-11 census and the docs (graded at the commit that adds this section)
+
+Everything below was read at `origin/migration/aws-supabase` (`8abc6ceb2` plus this commit) or measured on staging with `dt-sql` (read-only). Each absence carries its positive control.
+
+**1. Forward migration** `drizzle/migrations/2026-12-04-b-rtb-promotion-retry-storm.sql` (MANIFEST line 271). One transaction: `BEGIN` :29 · `SET LOCAL lock_timeout = '5s'` :31 · guards :34-48 (both tables exist; the two new columns absent; `missed_refreshes` present — a re-run fails loud, it never applies twice) · `ALTER` :52-55 (add `promotion_parked_until timestamptz`, `promotion_attempts integer NOT NULL DEFAULT 0`; drop `missed_refreshes`) · `INSERT … ON CONFLICT (<primary-key columns>) DO NOTHING` :57-67 (8 rows: `max_promotion_attempts` 20 and `park_ms` 1800000 for crypto_spot, crypto_perp, xstock_spot, xstock_perp) · check block :72-91 (both columns present with their types; `missed_refreshes` gone; exactly 8 positive `rtb_promotion` rows, else RAISE and the transaction rolls back) · `COMMIT` :95.
+- **ON CONFLICT target = the table's primary key**, measured on staging from `pg_index`/`pg_attribute` (not from the schema file).
+- **Pre-deploy state on staging:** `rtb_promotion` rows = **0** (control: `calibration_epoch` in the same table = **8**, so the query reads the table).
+- **CI exercises it:** the CI workflow runs `npm run db:migrate` against a fresh Postgres before the tests (`.github/workflows` CI file :118).
+
+**2. Rollback** `...-rollback.sql`: `BEGIN` :17 · drop both new columns and re-add `missed_refreshes integer DEFAULT 0` :21-24 — the type and default match the staging column read with `information_schema.columns` · delete the 8 `rtb_promotion` rows :26 · delete the `_migrations` ledger row :30 · checks :35-54 · `COMMIT` :58. The rollback file is tracked in git (shared MEMORY correction of 2026-09-21); only the MANIFEST is forward-only.
+
+**3. Dependants of the dropped column.** On staging: **0 views** depend on `rtb_signals` (`pg_depend` joined through `pg_rewrite`; control: the same query returns **28** view-dependency rows across `public`, so it can see views) and **0 user triggers** on `rtb_signals` (`pg_trigger`, `NOT tgisinternal`). `information_schema.view_column_usage` was tried first and dropped as the instrument: it lists only views owned by the current role, so its empty answer could not discriminate. Repo side: `git grep -n missed_refreshes origin/migration/aws-supabase` returns only the migration, the rollback, the DELETED log and the `.removed` archive.
+
+**4. Storage** (`server/storage.ts`): `incrementPromotionAttempts(id, weight)` :5188 (interface :857) is one atomic `UPDATE … RETURNING`: if the row's park has EXPIRED it restarts the count at `weight` and clears the park in the same statement (the "since the last park expiry" reset, `shared/schema.ts:2305`), otherwise it adds `weight`; `null` on 0 rows; `parkRtbSignal(id, until)` :5202 (interface :858) returns the rows updated. **Both key on the row id only (residual C-4, carried):** a row deleted and re-inserted with a new id starts at zero, which is the intended reset; a row whose id survives an upsert keeps its count and park (residual 3).
+
+**5. Settings reader** `_promotionSetting` (`ready_to_buy_service.ts:2183`) returns one of three states: `unreadable` (the TEC read threw, or the value is not a finite integer ≥ 0) → the promotion is refused with `promotion_setting_unresolved` (:503, :515, :528, :1822, :1935) and joins the RESTORE_GLOBAL streak; `off` (no row, or 0) → the cap or park is OFF for that class, logged once per constant and class per process (:572, :2197-2198); `value`. There is no hard-coded fallback.
+
+**6. B72 warm-up** (`server/startup/b72-warmup.ts`, the `rtb_promotion` PREFETCH_MODULES entry). Fixed in this commit: the comment said an unwarmed module would leave the cap and park "OFF forever". That was wrong against item 5 — a throwing read is `unreadable`, which refuses the promotion, so an unwarmed module **halts** promotions; it does not run them uncapped. The comment now says so, and that the boot gate (the zero-row throw below it) only proves the module is non-empty — the migration's own check block is what requires all 8 rows.
+- **Residual, stated:** B72's gate is non-zero only. If a row were later deleted by hand for one class, that class would read `off` (logged once), not refuse. The migration cannot commit a partial seed, so this needs a manual delete after deploy.
+
+**7. A-11 removal census** (`e940b9585`). Removed from `server/lib/event-bus.ts`: the `SlotOpened` / `RTBThresholdMet` / `FailsafeTrigger` interfaces, `QueuedEvent`, `eventQueue`, the 200 ms queue processor, `queueEvent`, and the three `emit…` functions; from `server/core/rtb/tcl_watchdog.ts`: `checkSignalThreshold`; from `server/startup/trading-bootstrap.ts`: the subscriber. `git grep` at the ref for each removed name returns only comments and log-string literals — no emitter, subscriber or reader survives. Controls: the same searches hit the `DELETED_COMPONENTS_LOG.md` entry and the `.removed` archive files, so the instrument sees those names. `logTclTrace` (`event-bus.ts:106`) survives; it writes `logs/tcl_event_trace_<date>.log`, and a search for that file name finds no code reader (state-write census, §9.5(a-ii)).
+
+**8. Deletion record.** `1-system-manual/DELETED_COMPONENTS_LOG.md`: the A-11 entry :1916 (blast radius :1928, archive :1930) and the `missed_refreshes` entry :1933. Both `.removed` files exist under `1-system-manual/_archive/deleted-code/`.
+
+**9. Exit census — refreshed at the ref.** Every way a row leaves `rtb_signals` in `ready_to_buy_service.ts`:
+
+| line | exit |
+|---|---|
+| :1006 | duplicate pair |
+| :1402 | bulk |
+| :1782 | `expireSignal` (defined :1762; sole caller :2227) |
+| :1889 | stale plan |
+| :1982 | finalize OPENED (`_retryPendingDeletes` called at :1977) |
+| :2038 | finalize disposal, park OFF for the class |
+| :2136 | `parkUnclaimed` delete, park OFF for the class |
+| :2159 / :2164 | `_retryPendingDeletes` |
+| :2673 / :2688 | `clearQueue` (callers: `routes.ts` :9295, :11464, :11706; `c14-validation-service.ts:158`; `clear-routines.ts:21`) |
+
+Storage: `deleteRtbSignals` `storage.ts:5117` (interface :851), `deleteRtbSignalsByIds` :5173 (interface :855). The funnel tracker's comment (`server/core/observability/active-funnel-tracker.ts:120-138`) names six exits with exit 5 as three incarnation-scoped statements; it is quoted by statement, not by line.
+
+> **PREVIOUSLY STATED** (EXIT CENSUS, this list :140-150): lines :950, :1338, :1718, :1799, :1868, :1938, :2429, six rows. **NOW:** the table above, nine rows. **REASON:** the gate A-C folds moved every line, and gate B-2(ii) added the two park-OFF disposal statements (:2038, :2136).
+
+**10. Residuals carried to Step 10** (none blocks the deploy): (i) the migration runner (`scripts/db-migrate.ts` `applyMigration` :173-202) runs the file, then the `_migrations` insert as a separate query — a crash between the two leaves the change applied but unrecorded; a re-run then fails loud on the guard (never a double apply), and recovery is a manual ledger insert; (ii) B72's non-zero gate (item 6); (iii) the upsert keeps park and attempts but resets `queuedAt` (residual 3); (iv) increment and park keyed by id only (C-4); (v) live-mode money-held paging (gate C flag 2), homed at Step 10.
+
+**Verification in the clone for this commit:** comment-only change; `node scripts/check-tsc-baseline.mjs` 314 = 314.
