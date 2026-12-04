@@ -1,0 +1,20 @@
+[Unit]
+Description=Helsinki /tmp retention - the one remover for /tmp, per-class ages, held entries skipped (B-HELSINKI-DISK-RETENTION P2+P8, KD-191)
+Documentation=https://github.com/kylegjordan/DawnTraderV3 comms-infra/helsinki/helsinki-tmp-retention
+# The distro's own /tmp aging is switched off by /etc/tmpfiles.d/tmp.conf (comms-infra/helsinki/tmpfiles.d/tmp.conf); this
+# unit is the only thing that ages /tmp. Install the drop-in and this unit together, never one without the other.
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/helsinki-tmp-retention
+# Exit 0 = the pass completed (held entries are not failures). 3 (log unwritable, or a removal failed part-way) and
+# 4 (another run holds the lock) stay failures on purpose, so the OnFailure notice fires for them.
+# The walk reads every entry under /tmp and every process's /proc fd, cwd and maps; it must never compete with a
+# Langston or Coltrane review for disk or CPU.
+Nice=19
+IOSchedulingClass=idle
+# The first application removes ~18.9 GiB across ~480 trees with a /proc census before each one; an hour is a wide
+# margin. A run killed here stops between or inside a removal: what is gone is gone, what is left is re-measured
+# tomorrow - the remover never trusts a previous run's measurement.
+TimeoutStartSec=3600
+# NOT Restart= - the retry pass (helsinki-tmp-retention-retry.timer) and the next daily run are the retries.

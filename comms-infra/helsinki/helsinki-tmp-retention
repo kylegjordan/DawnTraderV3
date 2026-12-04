@@ -1,0 +1,528 @@
+#!/usr/bin/env python3
+"""helsinki-tmp-retention - B-HELSINKI-DISK-RETENTION (KD-191) OBJ-2 + OBJ-8, plan items P2 and P8.
+
+Daily, as root, on Helsinki (systemd: helsinki-tmp-retention.timer). The one remover for /tmp (route (a)): the
+distro's own /tmp aging is switched off by /etc/tmpfiles.d/tmp.conf, because systemd-tmpfiles has no owner or prefix
+selector and respects only a BSD flock - never an open file or a working directory (pre-audit P2, §8 item 4).
+
+WHAT IT REMOVES - each TOP-LEVEL entry of /tmp is one unit, classified by its name and its owner:
+  excluded      systemd-private-*, snap-private-tmp, .X11-unix, .ICE-unix, .XIM-unix, .font-unix, .Test-unix  never
+  coltrane      owned by coltrane                                                    older than 7 days (see AGE)
+  root_fixture  owned by root and named with one of the 20 test-fixture prefixes (A-4)  older than 7 days
+  other         everything else (bare tmp*, singletons, other owners)                   older than 30 days
+AGE is the NEWEST time anywhere in the entry's tree, never the top-level entry's own time: a directory's mtime does
+not move when a file deep inside it changes, so a checkout being written into can carry a month-old top-level mtime.
+  - every class: the newest mtime in the tree must be older than the class age.
+  - coltrane, second term (Langston C1): the newest atime in the tree must ALSO be older than 7 days - but only once
+    the privacy check has opened files O_NOATIME for at least 7 days (recorded with --record-noatime-install).
+    Before that every atime under /tmp was refreshed daily by the privacy check, so the term would mean nothing;
+    the run says which form it applied ("mtime_only" or "mtime_and_atime") in its summary line.
+The walk never changes what it measures: directories are opened O_NOATIME|O_NOFOLLOW, entries are only lstat'd,
+and it never leaves the /tmp filesystem. A tree that holds a mount point, or that cannot be read, is KEPT.
+
+SAFE AT THE MOMENT OF DELETION (P8, OBJ-8):
+  - every process's /proc/<pid>/fd/*, /proc/<pid>/cwd and /proc/<pid>/maps is read; an entry any of them points
+    into is HELD and skipped, with the holders logged. One census before the pass; a second census, the age walk
+    and an identity check (same inode, same mtime) again immediately before each entry is removed.
+  - removal goes through directory fds opened O_NOFOLLOW relative to their parent, on the same st_dev only; a
+    symlink is removed as a link and never followed.
+  - a skipped entry is recorded; `--retry` gives each one ONE more attempt, no sooner than 2 hours after its skip.
+  ⚠️ The census is point-in-time. A checkout read yesterday and due to be read tomorrow has nothing open now - that
+     is what the atime term above is for (Langston C1), not this check.
+
+Usage:
+  helsinki-tmp-retention                       the daily pass (the timer runs this)
+  helsinki-tmp-retention --dry-run             list what the pass would remove and what is held; remove nothing,
+                                               write nothing to the log
+  helsinki-tmp-retention --retry               one more attempt for entries skipped at least 2 hours ago
+  helsinki-tmp-retention --record-noatime-install <YYYY-MM-DDTHH:MM:SSZ>
+                                               record when the O_NOATIME privacy check went live (Step 6)
+
+Exit codes: 0 the run completed (held entries are not failures) · 2 usage · 3 the log could not be written, or a
+removal failed part-way · 4 another run holds the lock.
+"""
+import datetime
+import fcntl
+import json
+import os
+import pwd
+import stat
+import sys
+
+TMP = "/tmp"
+PROC = "/proc"
+LOG = "/var/log/helsinki-tmp-retention.jsonl"
+STATE_DIR = "/opt/helsinki-tmp-retention"
+STATE = os.path.join(STATE_DIR, "state.json")
+LOCK = os.path.join(STATE_DIR, "run.lock")
+
+DAY = 86400
+COLTRANE_AGE_S = 7 * DAY
+FIXTURE_AGE_S = 7 * DAY
+OTHER_AGE_S = 30 * DAY
+ATIME_TERM_AFTER_S = 7 * DAY          # the atime term switches on this long after the O_NOATIME install
+RETRY_AFTER_S = 2 * 3600              # a skipped entry gets its one retry no sooner than this
+
+COLTRANE_USER = "coltrane"
+EXCLUDE_NAMES = frozenset(("snap-private-tmp", ".X11-unix", ".ICE-unix", ".XIM-unix", ".font-unix", ".Test-unix"))
+EXCLUDE_PREFIXES = ("systemd-private-",)
+# The 20 root test-fixture prefixes, pre-audit A-4 (each with its producer line there).
+FIXTURE_PREFIXES = (
+    "dtapi-t-", "setter-t-", "drift-mut-", "drift-t-", "dtapi-mut-", "setter-mut-", "ass-t-", "lmw-owner-",
+    "alert-t-", "lmw-selftest-", "dt-sql-role-setup-tests-", "lane-probe-", "clean-stop-", "probe-bridge-",
+    "drift-win-", "kfw-mut-", "drift-g12-", "token-watch-census-", "token-watch-creator-", "token-watch-p11-",
+)
+assert len(FIXTURE_PREFIXES) == 20 and len(set(FIXTURE_PREFIXES)) == 20
+
+DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC | getattr(os, "O_NOATIME", 0)
+
+
+def utc():
+    return datetime.datetime.now(datetime.timezone.utc)
+
+
+def iso(t=None):
+    return (t or utc()).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def parse_iso(s):
+    return datetime.datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+
+
+def now_s():
+    return utc().timestamp()
+
+
+def coltrane_uid():
+    try:
+        return pwd.getpwnam(COLTRANE_USER).pw_uid
+    except KeyError:
+        return None
+
+
+# ─────────────────────────────── classification and age ───────────────────────────────
+
+def classify(name, st):
+    """(class, age in seconds); age None means never removed."""
+    if name in EXCLUDE_NAMES or name.startswith(EXCLUDE_PREFIXES):
+        return "excluded", None
+    cuid = coltrane_uid()
+    if cuid is not None and st.st_uid == cuid:
+        return "coltrane", COLTRANE_AGE_S
+    if st.st_uid == 0 and name.startswith(FIXTURE_PREFIXES):
+        return "root_fixture", FIXTURE_AGE_S
+    return "other", OTHER_AGE_S
+
+
+def atime_form(state, now):
+    """("mtime_and_atime", why) once the O_NOATIME install is at least ATIME_TERM_AFTER_S old, else ("mtime_only",
+    why). The atime term applies to the coltrane class only."""
+    rec = state.get("noatime_installed_at")
+    if not rec:
+        return "mtime_only", "no O_NOATIME install recorded"
+    try:
+        age = now - parse_iso(rec).timestamp()
+    except ValueError:
+        return "mtime_only", "recorded O_NOATIME install time %r unparseable" % rec
+    if age >= ATIME_TERM_AFTER_S:
+        return "mtime_and_atime", "O_NOATIME installed %s (%.1f d ago)" % (rec, age / DAY)
+    return "mtime_only", "O_NOATIME installed %s, only %.1f d ago" % (rec, age / DAY)
+
+
+def _too_new(st, m_cut, a_cut):
+    if st.st_mtime >= m_cut:
+        return "newer mtime"
+    if a_cut is not None and st.st_atime >= a_cut:
+        return "newer atime"
+    return None
+
+
+def _tree_reason(fd, dev, m_cut, a_cut):
+    """None when every entry under the directory open at fd is older than the cutoffs; else why not. Never opens a
+    file, never follows a link, never leaves dev. Anything it cannot read is a reason to KEEP."""
+    try:
+        with os.scandir(fd) as it:
+            entries = list(it)
+    except OSError as e:
+        return "unreadable: %s" % type(e).__name__
+    for e in entries:
+        try:
+            st = e.stat(follow_symlinks=False)
+        except FileNotFoundError:
+            continue
+        except OSError as ex:
+            return "unreadable: %s" % type(ex).__name__
+        r = _too_new(st, m_cut, a_cut)
+        if r:
+            return r + " inside"
+        if stat.S_ISDIR(st.st_mode):
+            if st.st_dev != dev:
+                return "mount point inside"
+            try:
+                cfd = os.open(e.name, DIR_FLAGS, dir_fd=fd)
+            except FileNotFoundError:
+                continue
+            except OSError as ex:
+                return "unreadable: %s" % type(ex).__name__
+            try:
+                r = _tree_reason(cfd, dev, m_cut, a_cut)
+            finally:
+                os.close(cfd)
+            if r:
+                return r
+    return None
+
+
+def age_reason(tmp_fd, name, st, dev, m_cut, a_cut):
+    """None when the entry is old enough to remove; else why it is kept."""
+    r = _too_new(st, m_cut, a_cut)
+    if r:
+        return r
+    if not stat.S_ISDIR(st.st_mode):
+        return None
+    if st.st_dev != dev:
+        return "mount point"
+    try:
+        fd = os.open(name, DIR_FLAGS, dir_fd=tmp_fd)
+    except OSError as e:
+        return "unreadable: %s" % type(e).__name__
+    try:
+        fst = os.fstat(fd)
+        if (fst.st_dev, fst.st_ino) != (st.st_dev, st.st_ino):
+            return "replaced while reading"
+        return _tree_reason(fd, dev, m_cut, a_cut)
+    finally:
+        os.close(fd)
+
+
+def cutoffs(cls, age, form, now):
+    a_cut = now - COLTRANE_AGE_S if (cls == "coltrane" and form == "mtime_and_atime") else None
+    return now - age, a_cut
+
+
+# ─────────────────────────────── P8: who holds what ───────────────────────────────
+
+def _under(path, tmp_real):
+    """The top-level /tmp entry a path points into, or None."""
+    if path.endswith(" (deleted)"):
+        path = path[:-len(" (deleted)")]
+    if not path.startswith(tmp_real + "/"):
+        return None
+    rest = path[len(tmp_real) + 1:]
+    return rest.split("/", 1)[0] or None
+
+
+def scan_holders(tmp_real):
+    """{top-level name: ["<pid>:<comm>:<fd|cwd|map>", ...]} for every process on the box (this one excluded).
+    A process that exits mid-read is skipped; one that is unreadable for another reason is reported as such."""
+    held = {}
+    me = str(os.getpid())
+
+    def add(name, pid, comm, kind):
+        if name:
+            held.setdefault(name, []).append("%s:%s:%s" % (pid, comm, kind))
+
+    # No process list means no safety check: raise, and the run exits 3 having removed nothing more.
+    pids = [p for p in os.listdir(PROC) if p.isdigit() and p != me]
+    if not pids:
+        raise OSError("no processes listed under %s - the holder check cannot run" % PROC)
+    for pid in pids:
+        base = os.path.join(PROC, pid)
+        try:
+            with open(os.path.join(base, "comm"), encoding="utf-8", errors="replace") as fh:
+                comm = fh.read().strip()
+        except OSError:
+            comm = "?"
+        try:
+            add(_under(os.readlink(os.path.join(base, "cwd")), tmp_real), pid, comm, "cwd")
+        except OSError:
+            pass
+        try:
+            fds = os.listdir(os.path.join(base, "fd"))
+        except OSError:
+            fds = []
+        for fd in fds:
+            try:
+                add(_under(os.readlink(os.path.join(base, "fd", fd)), tmp_real), pid, comm, "fd")
+            except OSError:
+                pass
+        try:
+            with open(os.path.join(base, "maps"), encoding="utf-8", errors="replace") as fh:
+                for line in fh:
+                    parts = line.split(None, 5)
+                    if len(parts) == 6:
+                        add(_under(parts[5].rstrip("\n"), tmp_real), pid, comm, "map")
+        except OSError:
+            pass
+    return held
+
+
+# ─────────────────────────────── removal ───────────────────────────────
+
+def _rm_inside(fd, dev):
+    """Remove everything inside the directory open at fd. Never follows a link, never leaves dev."""
+    with os.scandir(fd) as it:
+        names = [e.name for e in it]
+    for n in names:
+        try:
+            st = os.stat(n, dir_fd=fd, follow_symlinks=False)
+        except FileNotFoundError:
+            continue
+        if stat.S_ISDIR(st.st_mode):
+            if st.st_dev != dev:
+                raise OSError("mount point inside, not removed: %s" % n)
+            cfd = os.open(n, DIR_FLAGS, dir_fd=fd)
+            try:
+                _rm_inside(cfd, dev)
+            finally:
+                os.close(cfd)
+            os.rmdir(n, dir_fd=fd)
+        else:
+            os.unlink(n, dir_fd=fd)
+
+
+def remove_entry(tmp_fd, name, st, dev):
+    if stat.S_ISDIR(st.st_mode):
+        fd = os.open(name, DIR_FLAGS, dir_fd=tmp_fd)
+        try:
+            fst = os.fstat(fd)
+            if (fst.st_dev, fst.st_ino) != (st.st_dev, st.st_ino) or fst.st_dev != dev:
+                raise OSError("replaced before removal")
+            _rm_inside(fd, dev)
+        finally:
+            os.close(fd)
+        os.rmdir(name, dir_fd=tmp_fd)
+    else:
+        os.unlink(name, dir_fd=tmp_fd)
+
+
+def _alloc(tmp_fd, name, st, dev):
+    """Allocated bytes of an entry and its tree, measured before removal (lstat only)."""
+    total = st.st_blocks * 512
+    if not stat.S_ISDIR(st.st_mode):
+        return total
+    stack = []
+    try:
+        stack.append(os.open(name, DIR_FLAGS, dir_fd=tmp_fd))
+    except OSError:
+        return total
+    while stack:
+        fd = stack.pop()
+        try:
+            with os.scandir(fd) as it:
+                for e in it:
+                    try:
+                        s = e.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    total += s.st_blocks * 512
+                    if stat.S_ISDIR(s.st_mode) and s.st_dev == dev:
+                        try:
+                            stack.append(os.open(e.name, DIR_FLAGS, dir_fd=fd))
+                        except OSError:
+                            pass
+        except OSError:
+            pass
+        finally:
+            os.close(fd)
+    return total
+
+
+# ─────────────────────────────── state, log, lock ───────────────────────────────
+
+def load_state():
+    try:
+        with open(STATE, encoding="utf-8") as fh:
+            st = json.load(fh)
+        return st if isinstance(st, dict) else {}
+    except FileNotFoundError:
+        return {}
+
+
+def save_state(st):
+    tmp = STATE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(st, fh, indent=1, sort_keys=True)
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(tmp, STATE)
+
+
+def append_line(obj):
+    """Append one JSON line and return its 1-based line number. Raises on any failure (a full disk included)."""
+    try:
+        with open(LOG, encoding="utf-8") as fh:
+            n = sum(1 for _ in fh)
+    except FileNotFoundError:
+        n = 0
+    data = (json.dumps(obj, sort_keys=True) + "\n").encode("utf-8")
+    fd = os.open(LOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_CLOEXEC, 0o644)
+    try:
+        if os.write(fd, data) != len(data):
+            raise OSError("short write to %s" % LOG)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    return n + 1
+
+
+# ─────────────────────────────── the pass ───────────────────────────────
+
+def _attempt(tmp_fd, tmp_real, dev, name, form, now, dry, census=None):
+    """One entry, end to end. Returns a record {name, class, action, ...}; action is one of removed | would_remove |
+    held | kept | changed | gone | error. `census` is the pass's holder census taken before the first entry; an
+    entry too young to remove is `kept` whatever holds it, so only removal candidates are ever reported held."""
+    try:
+        st = os.stat(name, dir_fd=tmp_fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return {"name": name, "action": "gone"}
+    cls, age = classify(name, st)
+    rec = {"name": name, "class": cls}
+    if age is None:
+        return dict(rec, action="kept", reason="excluded")
+    m_cut, a_cut = cutoffs(cls, age, form, now)
+    why = age_reason(tmp_fd, name, st, dev, m_cut, a_cut)
+    if why:
+        return dict(rec, action="kept", reason=why)
+    if census and name in census:
+        return dict(rec, action="held", holders=census[name][:8], at="census")
+    # P8: a fresh census and the checks again, immediately before the removal.
+    holders = scan_holders(tmp_real).get(name)
+    if holders:
+        return dict(rec, action="held", holders=holders[:8])
+    try:
+        st2 = os.stat(name, dir_fd=tmp_fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return dict(rec, action="gone")
+    if (st2.st_ino, st2.st_mtime_ns, st2.st_mode) != (st.st_ino, st.st_mtime_ns, st.st_mode):
+        return dict(rec, action="changed", reason="entry changed since it was measured")
+    why = age_reason(tmp_fd, name, st2, dev, m_cut, a_cut)
+    if why:
+        return dict(rec, action="changed", reason=why)
+    size = _alloc(tmp_fd, name, st2, dev)
+    rec["bytes"] = size
+    if dry:
+        return dict(rec, action="would_remove")
+    try:
+        remove_entry(tmp_fd, name, st2, dev)
+    except OSError as e:
+        return dict(rec, action="error", reason="%s: %s" % (type(e).__name__, e))
+    return dict(rec, action="removed")
+
+
+def run_pass(state, mode):
+    """mode: "daily" | "dry" | "retry". Returns the exit code."""
+    dry = mode == "dry"
+    now = now_s()
+    form, form_why = atime_form(state, now)
+    tmp_real = os.path.realpath(TMP)
+    tmp_fd = os.open(TMP, DIR_FLAGS)
+    try:
+        dev = os.fstat(tmp_fd).st_dev
+        if mode == "retry":
+            skipped = state.get("skipped", {})
+            due = sorted(n for n, s in skipped.items() if now - parse_iso(s["ts"]).timestamp() >= RETRY_AFTER_S)
+            early = sorted(n for n in skipped if n not in due)
+            names = due
+        else:
+            with os.scandir(tmp_fd) as it:
+                names = sorted(e.name for e in it)
+            early = []
+            before = scan_holders(tmp_real)   # the census before the pass; each entry is re-checked at removal
+        start = {"kind": "start", "ts": iso(), "mode": mode, "form": form, "form_why": form_why,
+                 "entries": len(names), "retry_too_early": early}
+        if dry:
+            print(json.dumps(start, sort_keys=True))
+        else:
+            append_line(start)          # no evidence line, no removal: a failure here exits 3 before anything goes
+        counts, freed, failed, new_skipped = {}, 0, False, {}
+        for name in names:
+            rec = _attempt(tmp_fd, tmp_real, dev, name, form, now, dry, census=None if mode == "retry" else before)
+            a = rec["action"]
+            key = "%s/%s" % (rec.get("class", "?"), a)
+            counts[key] = counts.get(key, 0) + 1
+            if a in ("removed", "would_remove"):
+                freed += rec.get("bytes", 0)
+            if a == "error":
+                failed = True
+            if a in ("held", "changed") and mode != "retry" and rec.get("class") != "excluded":
+                new_skipped[name] = {"ts": iso(), "class": rec.get("class"), "action": a}
+            if a in ("kept", "gone"):
+                continue                # the summary counts these; one line each would bury the removals
+            rec = dict(rec, kind="entry", ts=iso(), mode=mode)
+            if dry:
+                print(json.dumps(rec, sort_keys=True))
+            else:
+                append_line(rec)
+        if not dry:
+            if mode == "retry":
+                for n in names:            # ONE retry each: what is still held now is the next daily pass's to decide
+                    state.get("skipped", {}).pop(n, None)
+            else:
+                state["skipped"] = new_skipped
+            state["last_run"] = {"ts": iso(), "mode": mode, "form": form}
+            save_state(state)
+        summary = {"kind": "summary", "ts": iso(), "mode": mode, "form": form, "counts": counts,
+                   "freed_bytes": freed, "skipped_for_retry": len(new_skipped), "failed": failed}
+        if dry:
+            print(json.dumps(summary, sort_keys=True))
+        else:
+            append_line(summary)
+            print(json.dumps(summary, sort_keys=True))
+        return 3 if failed else 0
+    finally:
+        os.close(tmp_fd)
+
+
+def record_noatime(state, value):
+    try:
+        t = parse_iso(value)
+    except ValueError:
+        print("--record-noatime-install needs YYYY-MM-DDTHH:MM:SSZ, got %r" % value, file=sys.stderr)
+        return 2
+    if t > utc():
+        print("--record-noatime-install: %s is in the future" % value, file=sys.stderr)
+        return 2
+    append_line({"kind": "noatime_install_recorded", "ts": iso(), "value": value,
+                 "previous": state.get("noatime_installed_at")})
+    state["noatime_installed_at"] = value
+    save_state(state)
+    print("recorded O_NOATIME install time %s" % value)
+    return 0
+
+
+def run(argv):
+    if argv == []:
+        mode, value = "daily", None
+    elif argv == ["--dry-run"]:
+        mode, value = "dry", None
+    elif argv == ["--retry"]:
+        mode, value = "retry", None
+    elif len(argv) == 2 and argv[0] == "--record-noatime-install":
+        mode, value = "record", argv[1]
+    else:
+        print(__doc__.split("Usage:")[1].split("Exit codes")[0], file=sys.stderr)
+        return 2
+    os.makedirs(STATE_DIR, mode=0o755, exist_ok=True)
+    lock_fd = os.open(LOCK, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print("another helsinki-tmp-retention run holds %s" % LOCK, file=sys.stderr)
+        os.close(lock_fd)
+        return 4
+    try:
+        state = load_state()
+        if mode == "record":
+            return record_noatime(state, value)
+        try:
+            return run_pass(state, mode)
+        except OSError as e:
+            print("RUN FAILED: %s: %s" % (type(e).__name__, e), file=sys.stderr)
+            return 3
+    finally:
+        os.close(lock_fd)
+
+
+if __name__ == "__main__":
+    sys.exit(run(sys.argv[1:]))

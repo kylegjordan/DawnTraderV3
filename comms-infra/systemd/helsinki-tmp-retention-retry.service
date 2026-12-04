@@ -1,0 +1,14 @@
+[Unit]
+Description=Helsinki /tmp retention - one more attempt for entries the daily pass skipped (B-HELSINKI-DISK-RETENTION P8, KD-191)
+Documentation=https://github.com/kylegjordan/DawnTraderV3 comms-infra/helsinki/helsinki-tmp-retention
+
+[Service]
+Type=oneshot
+# Each skipped entry gets ONE retry, no sooner than 2 h after its skip; the remover enforces both, so an early or
+# repeated start of this unit removes nothing it should not.
+ExecStart=/usr/local/bin/helsinki-tmp-retention --retry
+Nice=19
+IOSchedulingClass=idle
+# Only the entries skipped by today's pass; far smaller than the daily walk.
+TimeoutStartSec=1800
+# NOT Restart= - a still-held entry stays in the record and is measured afresh by tomorrow's pass.

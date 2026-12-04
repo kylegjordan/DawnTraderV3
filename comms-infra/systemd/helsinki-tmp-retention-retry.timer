@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily retry pass of the Helsinki /tmp retention
+
+[Timer]
+# 2 h 20 min after the daily pass (03:17); see helsinki-tmp-retention.timer for the minute choice.
+OnCalendar=*-*-* 05:37:00 UTC
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,17 @@
+[Unit]
+Description=Daily run of the Helsinki /tmp retention pass
+
+[Timer]
+# DAILY: the shortest class age is 7 days, so a daily pass removes an entry at most a day after it is due.
+OnCalendar=*-*-* 03:17:00 UTC
+# 03:17 shares no minute with the other repo Helsinki timers (:00, :20, :23, :30, :40, :50 at the time of writing),
+# and a normal pass ends well before the 06:00Z privacy check. The retry pass at 05:37 is 2 h 20 min later. The
+# remover enforces the 2 h floor itself (RETRY_AFTER_S) per entry, from that entry's own skip time: an entry skipped
+# late in a long pass (the first application) is simply left for the next day's retry, and the next daily pass
+# re-measures it from scratch anyway.
+Persistent=true
+# Persistent: a run missed while the box was down happens on boot.
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target
