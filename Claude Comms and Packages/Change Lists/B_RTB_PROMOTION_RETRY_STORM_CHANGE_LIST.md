@@ -299,3 +299,49 @@ Both items fixed in `server/services/active-execution-engine.ts`; every other ga
 
 **Tests (section 12 of `b-rtb-promotion-retry-storm.test.ts`, 3 new):** the C-1 halt fence (note, settle and summary before the return; the read inside the try; the halt before `getRankedSignals(`; a positive control on the slice length); the C-2 park fence (exactly 2 call sites of the stop/break/disposed form, no unconditional `bump(discarded` after `_park`); an exact-members fence on `ParkUnclaimedOutcome` (7 members).
 **Verification in the clone:** 73/73 in this file plus 24/24 in the affordable-now file; `node scripts/check-tsc-baseline.mjs` 314 = 314. **Mutation check:** removing the settle from the C-1 halt, or reverting one park site to the old form, fails 2 of the 3 new tests; restored after.
+
+## GATE D — migration, storage, settings reader, B72, the A-11 census and the docs (graded at the commit that adds this section)
+
+Everything below was read at `origin/migration/aws-supabase` (`8abc6ceb2` plus this commit) or measured on staging with `dt-sql` (read-only). Each absence carries its positive control.
+
+**1. Forward migration** `drizzle/migrations/2026-12-04-b-rtb-promotion-retry-storm.sql` (MANIFEST line 271). One transaction: `BEGIN` :29 · `SET LOCAL lock_timeout = '5s'` :31 · guards :34-48 (both tables exist; the two new columns absent; `missed_refreshes` present — a re-run fails loud, it never applies twice) · `ALTER` :52-55 (add `promotion_parked_until timestamptz`, `promotion_attempts integer NOT NULL DEFAULT 0`; drop `missed_refreshes`) · `INSERT … ON CONFLICT (<primary-key columns>) DO NOTHING` :57-67 (8 rows: `max_promotion_attempts` 20 and `park_ms` 1800000 for crypto_spot, crypto_perp, xstock_spot, xstock_perp) · check block :72-91 (both columns present with their types; `missed_refreshes` gone; exactly 8 positive `rtb_promotion` rows, else RAISE and the transaction rolls back) · `COMMIT` :95.
+- **ON CONFLICT target = the table's primary key**, measured on staging from `pg_index`/`pg_attribute` (not from the schema file).
+- **Pre-deploy state on staging:** `rtb_promotion` rows = **0** (control: `calibration_epoch` in the same table = **8**, so the query reads the table).
+- **CI exercises it:** the CI workflow runs `npm run db:migrate` against a fresh Postgres before the tests (`.github/workflows` CI file :118).
+
+**2. Rollback** `...-rollback.sql`: `BEGIN` :17 · drop both new columns and re-add `missed_refreshes integer DEFAULT 0` :21-24 — the type and default match the staging column read with `information_schema.columns` · delete the 8 `rtb_promotion` rows :26 · delete the `_migrations` ledger row :30 · checks :35-54 · `COMMIT` :58. The rollback file is tracked in git (shared MEMORY correction of 2026-09-21); only the MANIFEST is forward-only.
+
+**3. Dependants of the dropped column.** On staging: **0 views** depend on `rtb_signals` (`pg_depend` joined through `pg_rewrite`; control: the same query returns **28** view-dependency rows across `public`, so it can see views) and **0 user triggers** on `rtb_signals` (`pg_trigger`, `NOT tgisinternal`). `information_schema.view_column_usage` was tried first and dropped as the instrument: it lists only views owned by the current role, so its empty answer could not discriminate. Repo side: `git grep -n missed_refreshes origin/migration/aws-supabase` returns only the migration, the rollback, the DELETED log and the `.removed` archive.
+
+**4. Storage** (`server/storage.ts`): `incrementPromotionAttempts(id, weight)` :5188 (interface :857) is one atomic `UPDATE … RETURNING`: if the row's park has EXPIRED it restarts the count at `weight` and clears the park in the same statement (the "since the last park expiry" reset, `shared/schema.ts:2305`), otherwise it adds `weight`; `null` on 0 rows; `parkRtbSignal(id, until)` :5202 (interface :858) returns the rows updated. **Both key on the row id only (residual C-4, carried):** a row deleted and re-inserted with a new id starts at zero, which is the intended reset; a row whose id survives an upsert keeps its count and park (residual 3).
+
+**5. Settings reader** `_promotionSetting` (`ready_to_buy_service.ts:2183`) returns one of three states: `unreadable` (the TEC read threw, or the value is not a finite integer ≥ 0) → the promotion is refused with `promotion_setting_unresolved` (:503, :515, :528, :1822, :1935) and joins the RESTORE_GLOBAL streak; `off` (no row, or 0) → the cap or park is OFF for that class, logged once per constant and class per process (:572, :2197-2198); `value`. There is no hard-coded fallback.
+
+**6. B72 warm-up** (`server/startup/b72-warmup.ts`, the `rtb_promotion` PREFETCH_MODULES entry). Fixed in this commit: the comment said an unwarmed module would leave the cap and park "OFF forever". That was wrong against item 5 — a throwing read is `unreadable`, which refuses the promotion, so an unwarmed module **halts** promotions; it does not run them uncapped. The comment now says so, and that the boot gate (the zero-row throw below it) only proves the module is non-empty — the migration's own check block is what requires all 8 rows.
+- **Residual, stated:** B72's gate is non-zero only. If a row were later deleted by hand for one class, that class would read `off` (logged once), not refuse. The migration cannot commit a partial seed, so this needs a manual delete after deploy.
+
+**7. A-11 removal census** (`e940b9585`). Removed from `server/lib/event-bus.ts`: the `SlotOpened` / `RTBThresholdMet` / `FailsafeTrigger` interfaces, `QueuedEvent`, `eventQueue`, the 200 ms queue processor, `queueEvent`, and the three `emit…` functions; from `server/core/rtb/tcl_watchdog.ts`: `checkSignalThreshold`; from `server/startup/trading-bootstrap.ts`: the subscriber. `git grep` at the ref for each removed name returns only comments and log-string literals — no emitter, subscriber or reader survives. Controls: the same searches hit the `DELETED_COMPONENTS_LOG.md` entry and the `.removed` archive files, so the instrument sees those names. `logTclTrace` (`event-bus.ts:106`) survives; it writes `logs/tcl_event_trace_<date>.log`, and a search for that file name finds no code reader (state-write census, §9.5(a-ii)).
+
+**8. Deletion record.** `1-system-manual/DELETED_COMPONENTS_LOG.md`: the A-11 entry :1916 (blast radius :1928, archive :1930) and the `missed_refreshes` entry :1933. Both `.removed` files exist under `1-system-manual/_archive/deleted-code/`.
+
+**9. Exit census — refreshed at the ref.** Every way a row leaves `rtb_signals` in `ready_to_buy_service.ts`:
+
+| line | exit |
+|---|---|
+| :1006 | duplicate pair |
+| :1402 | bulk |
+| :1782 | `expireSignal` (defined :1762; sole caller :2227) |
+| :1889 | stale plan |
+| :1982 | finalize OPENED (`_retryPendingDeletes` called at :1977) |
+| :2038 | finalize disposal, park OFF for the class |
+| :2136 | `parkUnclaimed` delete, park OFF for the class |
+| :2159 / :2164 | `_retryPendingDeletes` |
+| :2673 / :2688 | `clearQueue` (callers: `routes.ts` :9295, :11464, :11706; `c14-validation-service.ts:158`; `clear-routines.ts:21`) |
+
+Storage: `deleteRtbSignals` `storage.ts:5117` (interface :851), `deleteRtbSignalsByIds` :5173 (interface :855). The funnel tracker's comment (`server/core/observability/active-funnel-tracker.ts:120-138`) names six exits with exit 5 as three incarnation-scoped statements; it is quoted by statement, not by line.
+
+> **PREVIOUSLY STATED** (EXIT CENSUS, this list :140-150): lines :950, :1338, :1718, :1799, :1868, :1938, :2429, six rows. **NOW:** the table above, nine rows. **REASON:** the gate A-C folds moved every line, and gate B-2(ii) added the two park-OFF disposal statements (:2038, :2136).
+
+**10. Residuals carried to Step 10** (none blocks the deploy): (i) the migration runner (`scripts/db-migrate.ts` `applyMigration` :173-202) runs the file, then the `_migrations` insert as a separate query — a crash between the two leaves the change applied but unrecorded; a re-run then fails loud on the guard (never a double apply), and recovery is a manual ledger insert; (ii) B72's non-zero gate (item 6); (iii) the upsert keeps park and attempts but resets `queuedAt` (residual 3); (iv) increment and park keyed by id only (C-4); (v) live-mode money-held paging (gate C flag 2), homed at Step 10.
+
+**Verification in the clone for this commit:** comment-only change; `node scripts/check-tsc-baseline.mjs` 314 = 314.

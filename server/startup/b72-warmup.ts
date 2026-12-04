@@ -191,7 +191,9 @@ const PREFETCH_MODULES = [
   // read sync at every crypto signal birth and the VTS level-build shadow. Seeds: 2026-11-08-b-price-side-8c-level-build-knobs.sql.
   'level_basis',
   // B-RTB-PROMOTION-RETRY-STORM (#1136): the per-class promotion cap and park length, read sync in the promotion finalize
-  // (ready_to_buy_service._promotionSetting). Unwarmed, every read would throw and the cap and park would sit OFF forever.
+  // (ready_to_buy_service._promotionSetting). Unwarmed, every read would throw, and a throwing read makes the setting
+  // unreadable, which refuses the promotion (promotion_setting_unresolved): promotions would halt, not run uncapped.
+  // The gate below only proves the module is non-empty; the migration's own check block is what requires all 8 rows.
   // Seeds: 2026-12-04-b-rtb-promotion-retry-storm.sql.
   'rtb_promotion',
   // Future: more Slice 2/3/4 modules added here as source replacements ship.
