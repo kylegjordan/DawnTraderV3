@@ -221,13 +221,13 @@ describe('Directive 11.0E.2 — VTS Data Pipeline Isolation', () => {
     it('should support source field in PairTelemetry', () => {
       const telemetryEntry: PairTelemetry = {
         symbol: 'BTCUSD',
+        assetClass: 'crypto_spot',
         finalScore: 0.75,
         hybridScore: 0.8,
         regimeWeight: 0.9,
         predictiveConfidence: 0.7,
         lastUpdated: Date.now(),
         sampleCount: 5,
-        successRate: 0.6,
         avgDecayedStrength: 0.95,
         pool: 'ideal',
         source: 'simulation',
@@ -239,13 +239,13 @@ describe('Directive 11.0E.2 — VTS Data Pipeline Isolation', () => {
     it('should distinguish simulation from live telemetry', () => {
       const simulationEntry: PairTelemetry = {
         symbol: 'ETHUSD',
+        assetClass: 'crypto_spot',
         finalScore: 0.65,
         hybridScore: 0.7,
         regimeWeight: 0.85,
         predictiveConfidence: 0.6,
         lastUpdated: Date.now(),
         sampleCount: 3,
-        successRate: 0.5,
         avgDecayedStrength: 0.9,
         pool: 'rotational',
         source: 'simulation',
@@ -253,13 +253,13 @@ describe('Directive 11.0E.2 — VTS Data Pipeline Isolation', () => {
       
       const liveEntry: PairTelemetry = {
         symbol: 'ETHUSD',
+        assetClass: 'crypto_spot',
         finalScore: 0.72,
         hybridScore: 0.78,
         regimeWeight: 0.88,
         predictiveConfidence: 0.68,
         lastUpdated: Date.now(),
         sampleCount: 10,
-        successRate: 0.65,
         avgDecayedStrength: 0.92,
         pool: 'ideal',
         source: 'live',
