@@ -73,16 +73,16 @@ owner: Infra Claude · reviewer: Langston · scope: `B_HELSINKI_DISK_RETENTION_S
 | `alert-t-` | 93 | `staging/tests/alert_tests.py:28` |
 | `lmw-selftest-` | 27 | `langston-memory/bin/langston-memory-write:2623` |
 | `dt-sql-role-setup-tests-` | 17 | `staging/tests/dt_sql_role_setup_tests.py:54` (and `dt_sql_tests.py:52`) |
-| `lane-probe-` | 14 | `langston_alert_lane_probe.py:30` |
-| `clean-stop-` | 11 | `test_bridge_clean_stop.py:41` |
-| `probe-bridge-` | 9 | `langston_bridge_recovery_probe.py:23` |
-| `drift-win-` | 7 | `dt-deploy-drift.sh:152`, `staging/tests/drift_tests.py:556` |
-| `kfw-mut-` | 3 | `kraken_fee_ladder_mutation_test.py:359` |
+| `lane-probe-` | 14 | `discord/langston_alert_lane_probe.py:30` |
+| `clean-stop-` | 11 | `discord/test_bridge_clean_stop.py:41` |
+| `probe-bridge-` | 9 | `discord/langston_bridge_recovery_probe.py:23` |
+| `drift-win-` | 7 | `staging/tests/drift_tests.py:556` (corrected 2026-12-04 at Step 3: `discord/dt-deploy-drift.sh:152` makes `dt-drift-XXXXXX` and removes it with `trap ... EXIT` at `:153`, so it is not a producer of this prefix) |
+| `kfw-mut-` | 3 | `scripts/analysis/kraken_fee_ladder_mutation_test.py:359` (repo root) |
 | `drift-g12-` | 2 | `staging/tests/drift_tests.py:418` |
 | `token-watch-census-` | 2 | `token-watch/tests/test_census_correction.py:43` (repo root) |
 | `token-watch-creator-` | 2 | `token-watch/tests/test_creator_stake.py:34` (repo root) |
 | `token-watch-p11-` | 2 | `token-watch/tests/test_p11_cold_census.py:23` (repo root) |
-| singletons | 2,162 (0.035 GiB) | one-off names (`test_address_gates.py:26`, `test-wake-filter-cuts.py:237/:330/:374/:402`, `test-wake-state-unsaved.py:55`, `test-dt-deploy-windows.py:42`, hand runs); **residue, named** |
+| singletons | 2,162 (0.035 GiB) | one-off names (`discord/test_address_gates.py:26`, `test-wake-filter-cuts.py:237/:330/:374/:402`, `test-wake-state-unsaved.py:55`, `test-dt-deploy-windows.py:42`, hand runs); **residue, named** |
 | `systemd-private-*`, X11 dirs | 5 | systemd / X — **excluded from every rule** |
 
 **Reconciliation (closes exactly):** 12,204 + 10,353 + 962 + 928 + 710 + 457 + 265 + 150 + 127 + 93 + 27 + 17 + 14 + 11 + 9 + 7 + 3 (17 rows, 26,337) + 8 (four two-entry prefixes) + 2,162 singletons + 5 excluded = **28,512** = root-owned total. OBJ-3's gate counts this population.
