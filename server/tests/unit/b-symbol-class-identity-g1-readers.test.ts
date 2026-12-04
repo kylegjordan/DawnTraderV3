@@ -91,7 +91,8 @@ describe('B-SYMBOL-CLASS-IDENTITY G1 — the readers match the open-position key
     const tickerGuard = swap(ENGINE, 'existingPositions.find(isSameOpenKey)', 'existingPositions.find(p => p.symbol === signal.symbol)');
     expect(readerFindings(tickerGuard, STORAGE, TEC, RTB)).toEqual(['R-1 find', 'R-1 ticker match']);
     // A ticker-only matcher added BELOW the DUP_GUARD_BLOCK log, still inside the block, is caught (nit b).
-    const lateAnchor = "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'DUP_POSITION'";
+    // #1136 (pre-audit A-6 I3) added a second DUP_POSITION recordOpenFailed on the lost-race path; anchor on the guard's own reason text.
+    const lateAnchor = "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'DUP_POSITION', `duplicate position";
     const lateTickerMatch = swap(ENGINE, lateAnchor, 'existingPositions.filter(p => p.symbol === signal.symbol);\n      ' + lateAnchor);
     expect(readerFindings(lateTickerMatch, STORAGE, TEC, RTB)).toEqual(['R-1 ticker match']);
     // R-2: the any-class same-symbol check.

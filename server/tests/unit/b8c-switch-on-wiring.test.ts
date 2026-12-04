@@ -170,7 +170,7 @@ describe('8c amendment 5 (iv)+(v) — the stamp survives every hop, and its abse
     // B-SYMBOL-CLASS-IDENTITY (row 19, #1024): the open reads the carried stamp only.
     expect(E).toContain("const _cbOpenClass = asValidAssetClass(signal.metadata?.assetClass);");
     const refuse = uniq(E, "if (_cbOpenClass === 'crypto_spot' && levelGeometryStampOf(signal.metadata) !== 'sided') {");
-    expect(refuse).toBeGreaterThan(uniq(E, "return { opened: false, stage: 'GUARDRAIL_BLOCK', reason: riskCheck.reason || riskCheck.code || 'guardrail_block' };"));
+    expect(refuse).toBeGreaterThan(uniq(E, "return { opened: false, stage: 'GUARDRAIL_BLOCK', reason: riskCheck.reason || riskCheck.code || 'guardrail_block', code: riskCheck.code };"));
     expect(refuse).toBeLessThan(uniq(E, 'const expectancyResult = evaluateTradeExpectancy(signal.symbol, {'));
     expect(E).toContain("return { opened: false, stage: 'LEVEL_GEOMETRY_NOT_SIDED', reason: 'level_geometry_not_sided' };");
   });

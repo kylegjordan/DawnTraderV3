@@ -190,6 +190,10 @@ const PREFETCH_MODULES = [
   // B-PRICE-SIDE-BY-JOB row 8c (switch-on): the crypto level-build knobs (age ceiling, spread plausibility, drift reference),
   // read sync at every crypto signal birth and the VTS level-build shadow. Seeds: 2026-11-08-b-price-side-8c-level-build-knobs.sql.
   'level_basis',
+  // B-RTB-PROMOTION-RETRY-STORM (#1136): the per-class promotion cap and park length, read sync in the promotion finalize
+  // (ready_to_buy_service._promotionSetting). Unwarmed, every read would throw and the cap and park would sit OFF forever.
+  // Seeds: 2026-12-04-b-rtb-promotion-retry-storm.sql.
+  'rtb_promotion',
   // Future: more Slice 2/3/4 modules added here as source replacements ship.
 ];
 

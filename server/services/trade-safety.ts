@@ -16,7 +16,7 @@ import {
   getMoneyHeld,
   MoneyHeldUnavailable,
 } from './guardrail-settings';
-import { bufferedTradeNotional } from './active-position-sizing.js';
+import { bufferedTradeNotional, getMaxPositionBufferFactor } from './active-position-sizing.js';
 import { fxConversionService } from './fx-conversion-service.js';
 import { marketDataService } from './market-data';
 import { aj16Diagnostic } from './aj16-rtb-diagnostic';
@@ -82,7 +82,7 @@ export type TradeSafetyResult =
   | { ok: true }
   | { ok: false; code: TradeSafetyResultCode; reason: string };
 
-interface ActivePosition {
+export interface ActivePosition {
   symbol: string;
   quantity: string;
   entryPrice: string;
@@ -94,7 +94,7 @@ interface ActivePosition {
  * Live mode: reads from trades table
  * Paper mode: reads from active_open_positions table
  */
-async function getActivePositions(mode: 'live' | 'paper'): Promise<ActivePosition[]> {
+export async function getActivePositions(mode: 'live' | 'paper'): Promise<ActivePosition[]> {
   if (mode === 'paper') {
     const paperPositions = await storage.getActiveOpenPositions('paper');
     return paperPositions.map(p => ({
@@ -116,7 +116,7 @@ async function getActivePositions(mode: 'live' | 'paper'): Promise<ActivePositio
 /**
  * Normalize symbol for comparison (handles Kraken variants)
  */
-function normalizeSymbol(symbol: string): string {
+export function normalizeSymbol(symbol: string): string {
   let normalized = symbol.replace(/^[XZ]+/, '');
   normalized = normalized.replace(/\/USD|USD|ZUSD|\/ZUSD/g, '');
   if (normalized === 'BT') {
@@ -130,7 +130,7 @@ function normalizeSymbol(symbol: string): string {
  * Guardrail: killSwitchTripped (boolean)
  * Phase 8.8.3-H7: Added audit logging to align with SafetyGuardrails event structure
  */
-function checkKillSwitch(settings: TradingSettings, mode: 'paper' | 'live' = 'paper', symbol?: string): TradeSafetyResult {
+export function checkKillSwitch(settings: TradingSettings, mode: 'paper' | 'live' = 'paper', symbol?: string): TradeSafetyResult {
   if ((settings as any).killSwitchTripped) {
     console.log(`[8.8.3-H7][KILL_SWITCH_BLOCKED] {mode:"${mode}", symbol:"${symbol || 'unknown'}", source:"trade-safety", reason:"kill_switch_tripped"}`);
     return {
@@ -146,7 +146,7 @@ function checkKillSwitch(settings: TradingSettings, mode: 'paper' | 'live' = 'pa
  * Check 2: Stop-Loss Required
  * Every trade must have a valid stop-loss below entry price
  */
-function checkStopLossRequired(trade: TradeCandidate): TradeSafetyResult {
+export function checkStopLossRequired(trade: TradeCandidate): TradeSafetyResult {
   if (!trade.stopPrice || trade.stopPrice === 0) {
     return {
       ok: false,
@@ -178,13 +178,8 @@ async function checkMaxPositionsPerAsset(
   
   const activePositions = await getActivePositions(mode);
   const normalizedSymbol = normalizeSymbol(trade.symbol);
-  
-  const existingPosition = activePositions.find(pos => {
-    const posSymbol = normalizeSymbol(pos.symbol);
-    return posSymbol === normalizedSymbol;
-  });
 
-  if (existingPosition) {
+  if (assetPositionConflict(activePositions, trade.symbol)) {
     console.warn(`[8.8.3-H4][GUARDRAIL_BLOCK] code:POSITION_LIMIT, symbol:${trade.symbol}, existing:true`);
     return {
       ok: false,
@@ -193,6 +188,41 @@ async function checkMaxPositionsPerAsset(
     };
   }
 
+  return { ok: true };
+}
+
+/**
+ * B-RTB-PROMOTION-RETRY-STORM (#1136, pre-audit §8.2/P5) — the PREDICATE of check 3, hoisted so the RTB pre-claim gate
+ * asks the same question without the orchestrator's counters. True when an open position already holds this asset.
+ */
+export function assetPositionConflict(positions: readonly ActivePosition[], symbol: string): boolean {
+  const normalizedSymbol = normalizeSymbol(symbol);
+  return positions.some(pos => normalizeSymbol(pos.symbol) === normalizedSymbol);
+}
+
+/**
+ * B-RTB-PROMOTION-RETRY-STORM (#1136, P5) — the PREDICATE of check 4. `cooldownMinutes` null/undefined/0 = no cooldown;
+ * `lastClosedAtMs` null = the symbol has never closed. Pure; the caller owns the reads and the diagnostics.
+ */
+export type CooldownVerdict =
+  | { ok: true }
+  | { ok: false; remainingMinutes: number; remainingSeconds: number };
+
+export function evaluateCooldown(
+  cooldownMinutes: number | null | undefined,
+  lastClosedAtMs: number | null,
+  nowMs: number,
+): CooldownVerdict {
+  if (cooldownMinutes === null || cooldownMinutes === undefined || cooldownMinutes === 0) return { ok: true };
+  if (lastClosedAtMs === null) return { ok: true };
+  const minutesSinceLastTrade = (nowMs - lastClosedAtMs) / (1000 * 60);
+  if (minutesSinceLastTrade < cooldownMinutes) {
+    return {
+      ok: false,
+      remainingMinutes: Math.ceil(cooldownMinutes - minutesSinceLastTrade),
+      remainingSeconds: Math.ceil((cooldownMinutes - minutesSinceLastTrade) * 60),
+    };
+  }
   return { ok: true };
 }
 
@@ -265,12 +295,10 @@ async function checkSymbolCooldown(
       return { ok: true };
     }
 
-    const currentTime = Date.now();
-    const minutesSinceLastTrade = (currentTime - lastTradeTime) / (1000 * 60);
+    const cooldown = evaluateCooldown(cooldownMinutes, lastTradeTime, Date.now());
 
-    if (minutesSinceLastTrade < cooldownMinutes) {
-      const remainingMinutes = Math.ceil(cooldownMinutes - minutesSinceLastTrade);
-      const remainingSeconds = Math.ceil((cooldownMinutes - minutesSinceLastTrade) * 60);
+    if (!cooldown.ok) {
+      const { remainingMinutes, remainingSeconds } = cooldown;
       console.warn(`[8.8.3-H4][GUARDRAIL_BLOCK] code:COOLDOWN, symbol:${trade.symbol}, remaining:${remainingMinutes}min`);
       
       // [AJ16.2] Log cooldown block
@@ -315,6 +343,35 @@ async function checkSymbolCooldown(
       reason: 'cooldown check failed — the cooldown cannot be verified, refusing',
     };
   }
+}
+
+/**
+ * B-RTB-PROMOTION-RETRY-STORM (#1136, P5/P8, scope C4) — the PREDICATE of check 5. Inputs are already validated (money
+ * held > 0, max position % > 0, position value > 0). `portfolioMismatchDetected` is computed HERE, outside the AJ19
+ * diagnostic gate: inside the gate it published a structural zero whenever the diagnostic was off (scope C4), and the
+ * RTB pre-claim gate counts it for P7. Its meaning is unchanged: the money held differs by more than 5% from the money
+ * held implied by the pre-sized notional (notional ÷ max position % × 100).
+ */
+export interface PositionSizeVerdict {
+  wouldBlock: boolean;
+  positionPercent: number;
+  maxPositionValue: number;
+  portfolioMismatchDetected: boolean;
+}
+
+export function positionSizeVerdict(
+  moneyHeld: number,
+  maxPositionPercent: number,
+  positionValue: number,
+  preComputedNotional?: number,
+): PositionSizeVerdict {
+  const maxPositionValue = (moneyHeld * maxPositionPercent) / 100;
+  const positionPercent = (positionValue / moneyHeld) * 100;
+  const p2Notional = preComputedNotional || undefined;
+  const estimatedP2PortfolioValue = p2Notional && maxPositionPercent > 0 ? (p2Notional / maxPositionPercent) * 100 : undefined;
+  const portfolioMismatchDetected = estimatedP2PortfolioValue !== undefined &&
+    Math.abs(moneyHeld - estimatedP2PortfolioValue) / moneyHeld > 0.05;
+  return { wouldBlock: positionPercent > maxPositionPercent, positionPercent, maxPositionValue, portfolioMismatchDetected };
 }
 
 /**
@@ -365,8 +422,6 @@ async function checkPositionSizeCap(
       reason: 'maxPositionPercent unreadable — position size cap cannot be verified',
     };
   }
-  const maxPositionValue = (portfolioValue * maxPositionPercent) / 100;
-  
   // AJ10.1: Trust pre-computed notional from P2 sizing if available
   // This is the canonical value calculated by active-position-sizing.ts
   let positionValue: number;
@@ -401,8 +456,8 @@ async function checkPositionSizeCap(
     console.log(`[AJ10.1][UNSIZED_CANDIDATE] No pre-sized value for ${trade.symbol}, checked at the fixed-notional size $${positionValue.toFixed(2)}`);
   }
   
-  const positionPercent = (positionValue / portfolioValue) * 100;
-  const wouldBlock = positionPercent > maxPositionPercent;
+  const { wouldBlock, positionPercent, maxPositionValue, portfolioMismatchDetected } =
+    positionSizeVerdict(portfolioValue, maxPositionPercent, positionValue, trade.preComputedNotional);
 
   console.log(`[8.8.3-H4][GUARDRAIL_CHECK] position_size_cap: ${positionPercent.toFixed(1)}% of portfolio ($${portfolioValue.toFixed(2)}), max=${maxPositionPercent}%, source=${sizingSource}`);
 
@@ -417,7 +472,8 @@ async function checkPositionSizeCap(
     current_total_exposure: 0, // Would need open positions to calculate
     calculated_quantity: trade.preComputedNotional ? trade.preComputedNotional / trade.entryPrice : 0,
     calculated_notional: positionValue,
-    buffered_max_notional: maxPositionValue * 0.97, // 3% buffer from active-position-sizing
+    // B-RTB-PROMOTION-RETRY-STORM scope C6: the `* 0.97` literal is gone — the buffer is the sizer's own DB value.
+    buffered_max_notional: maxPositionValue * getMaxPositionBufferFactor(),
     block_reason: wouldBlock ? 'MAX_POSITION' : 'PASS'
   });
 
@@ -425,18 +481,7 @@ async function checkPositionSizeCap(
   if (aj19Diagnostic.isActive()) {
     // Extract P2 sizing data if available from trade metadata
     const p2Notional = trade.preComputedNotional || undefined;
-    
-    // Calculate what P2 portfolio value would have been if sizing was done correctly
-    // P2 notional / maxPositionPct * 100 = estimated P2 portfolio
-    // This helps detect if P3 portfolio is different from P2 sizing assumptions
-    const estimatedP2PortfolioValue = p2Notional && maxPositionPercent > 0 
-      ? (p2Notional / maxPositionPercent) * 100 
-      : undefined;
-    
-    // Check if P3 portfolio differs significantly from P2 estimate (>5% difference)
-    const portfolioMismatchDetected = estimatedP2PortfolioValue !== undefined && 
-      Math.abs(portfolioValue - estimatedP2PortfolioValue) / portfolioValue > 0.05;
-    
+    // The mismatch flag is computed by `positionSizeVerdict` above, outside this gate (scope C4).
     aj19Diagnostic.logCheck({
       cycleId: cycleId || 'unknown',
       symbol: trade.symbol,
@@ -603,8 +648,106 @@ async function checkLowPricedCoinProtection(
  * positions to the `max_open_positions` setting and, when that value was unreadable, silently substituted
  * the `guardrail_defaults` max-open-trades default row (5). The setting is gone; how many can be open is DERIVED
  * from the per-trade share (`deriveSlotCount`), and the cap on committed money is `checkMaxTotalExposure`
- * below (fail-closed), which binds at the same point by construction.
+ * below (fail-closed). The two agree only at the instant the slot count is derived: over any period in
+ * which the pot moves they diverge, and it is the exposure cap that binds (B-RTB-PROMOTION-RETRY-STORM
+ * scope OBJ-7; until 2026-12-04 this read "binds at the same point by construction").
  */
+
+/**
+ * B-RTB-PROMOTION-RETRY-STORM (#1136, P5, pre-audit §8.2 / §12 F4) — the two PREDICATES of check 8, hoisted so the RTB
+ * pre-claim gate computes the SAME shared room ("room left in the pot") the exposure check enforces, from the same
+ * position reader (a pending maker row in `active_open_positions` consumes room exactly as a filled one does).
+ * Pure and silent: each refusal carries the log tag and detail the caller prints, so check 8's log lines are unchanged.
+ */
+export type ExposureCap =
+  | { ok: true; maxTotalExposurePct: number; maxTotalExposureUSD: number }
+  | { ok: false; code: 'GUARDRAIL_READ_FAIL'; reason: string; tag: string; detail: string };
+
+export function exposureCap(moneyHeld: number, maxTotalExposurePctRaw: unknown): ExposureCap {
+  const maxTotalExposurePct = parseFloat(String(maxTotalExposurePctRaw));
+  if (!Number.isFinite(maxTotalExposurePct) || maxTotalExposurePct <= 0) {
+    return {
+      ok: false,
+      code: 'GUARDRAIL_READ_FAIL',
+      reason: 'maxTotalExposurePct unreadable — total exposure cap cannot be verified',
+      tag: 'P19-B8.8',
+      detail: `maxTotalExposurePct unreadable (raw=${String(maxTotalExposurePctRaw)}) — refusing trade, no fallback substitution`,
+    };
+  }
+  return { ok: true, maxTotalExposurePct, maxTotalExposureUSD: moneyHeld * (maxTotalExposurePct / 100) };
+}
+
+export type CommittedExposure =
+  | { ok: true; currentExposure: number }
+  | { ok: false; code: 'GUARDRAIL_READ_FAIL'; reason: string; tag: string; detail: string };
+
+export function committedExposure(positions: readonly ActivePosition[]): CommittedExposure {
+  let currentExposure = 0;
+  for (const pos of positions) {
+    const quantity = pos.quantity == null ? Number.NaN : parseFloat(String(pos.quantity));
+    const priceRaw = pos.entryPrice ?? pos.avgPrice;
+    const entryPrice = priceRaw == null ? Number.NaN : parseFloat(String(priceRaw));
+    if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(entryPrice) || entryPrice <= 0) {
+      return {
+        ok: false,
+        code: 'GUARDRAIL_READ_FAIL',
+        reason: `open position ${pos.symbol} has an unreadable quantity or price — total exposure cannot be verified`,
+        tag: 'B-BALANCE-SESSION-PAIRING',
+        detail: `open position ${pos.symbol} has quantity=${String(pos.quantity)} price=${String(priceRaw)} — refusing, exposure cannot be summed`,
+      };
+    }
+    currentExposure += quantity * entryPrice;
+  }
+  return { ok: true, currentExposure };
+}
+
+/**
+ * B-RTB-PROMOTION-RETRY-STORM (#1136, P9, A-12) — the "about N affordable now" FORECAST the Open Trades card and the
+ * metrics strip show beside the guardrail slot count. Built from the SAME predicates the pre-claim gate uses
+ * (`exposureCap`, `committedExposure` over `getActivePositions`, and `bufferedTradeNotional` for today's ticket), so the
+ * screen cannot disagree with what the engine will try to open.
+ *   affordableNow = floor(max(0, room) ÷ today's ticket) + the open count
+ * It is a FORECAST, not a limit: a signal that carries its own notional, a price move or a close changes it. Any input
+ * that cannot be read (money held refused → null, an unreadable guardrail or position, a ticket that is not positive)
+ * returns null, which the screen renders as "unavailable" — never a substituted zero.
+ */
+export function affordableNowFrom(
+  moneyHeldRaw: unknown,
+  maxTotalExposurePctRaw: unknown,
+  maxPositionPctRaw: unknown,
+  positions: readonly ActivePosition[],
+  ticketOf: (moneyHeld: number, maxTotalExposurePct: number, maxPositionPct: number) => number = bufferedTradeNotional,
+): number | null {
+  if (moneyHeldRaw == null) return null;
+  const moneyHeld = parseFloat(String(moneyHeldRaw));
+  const maxPositionPct = parseFloat(String(maxPositionPctRaw));
+  if (!Number.isFinite(moneyHeld) || moneyHeld <= 0 || !Number.isFinite(maxPositionPct) || maxPositionPct <= 0) return null;
+  const cap = exposureCap(moneyHeld, maxTotalExposurePctRaw);
+  const committed = committedExposure(positions);
+  if (!cap.ok || !committed.ok) return null;
+  let ticket: number;
+  try {
+    ticket = ticketOf(moneyHeld, cap.maxTotalExposurePct, maxPositionPct);
+  } catch {
+    return null;
+  }
+  if (!Number.isFinite(ticket) || ticket <= 0) return null;
+  const room = cap.maxTotalExposureUSD - committed.currentExposure;
+  return Math.floor(Math.max(0, room) / ticket) + positions.length;
+}
+
+export async function affordableNowForecast(
+  mode: 'live' | 'paper',
+  settings: { portfolioValue?: unknown; maxTotalExposurePct?: unknown; maxPositionPercent?: unknown },
+): Promise<number | null> {
+  try {
+    const positions = await getActivePositions(mode);
+    return affordableNowFrom(settings.portfolioValue, settings.maxTotalExposurePct, settings.maxPositionPercent, positions);
+  } catch (err) {
+    console.warn(`[B-RTB-PROMOTION-RETRY-STORM][AFFORDABLE_NOW:${mode}] forecast unavailable — ${err instanceof Error ? err.message : String(err)}`);
+    return null;
+  }
+}
 
 /**
  * Check 8: Max Total Portfolio Exposure
@@ -632,16 +775,12 @@ async function checkMaxTotalExposure(
     // buildSettingsFromGuardrails throws on a missing row and passes the exposure
     // cap raw, so a missing/unreadable field here is a fault. A BLOCKING exposure
     // check may never pass against a substituted cap: refuse loudly (fail-closed).
-    const maxTotalExposurePct = parseFloat(String((settings as any).maxTotalExposurePct));
-    if (!Number.isFinite(maxTotalExposurePct) || maxTotalExposurePct <= 0) {
-      console.error(`[P19-B8.8][GUARDRAIL_READ_FAIL check=MAX_TOTAL_EXPOSURE mode=${mode}] maxTotalExposurePct unreadable (raw=${String((settings as any).maxTotalExposurePct)}) — refusing trade, no fallback substitution`);
-      return {
-        ok: false,
-        code: 'GUARDRAIL_READ_FAIL',
-        reason: 'maxTotalExposurePct unreadable — total exposure cap cannot be verified',
-      };
+    const cap = exposureCap(portfolioBalance, (settings as any).maxTotalExposurePct);
+    if (!cap.ok) {
+      console.error(`[${cap.tag}][GUARDRAIL_READ_FAIL check=MAX_TOTAL_EXPOSURE mode=${mode}] ${cap.detail}`);
+      return { ok: false, code: cap.code, reason: cap.reason };
     }
-    const maxTotalExposureUSD = portfolioBalance * (maxTotalExposurePct / 100);
+    const { maxTotalExposurePct, maxTotalExposureUSD } = cap;
     
     const activePositions = await getActivePositions(mode);
     
@@ -653,17 +792,12 @@ async function checkMaxTotalExposure(
     // Reachability (measured at Step 3): the paper entry path always passes `preComputedNotional`; an unsized candidate
     // arrives only from the manual `/trading/validate` route (which now passes its own estimate) and the Phase-21-gated
     // legacy TradingEngine (live only, never started in paper).
-    let currentExposure = 0;
-    for (const pos of activePositions) {
-      const quantity = pos.quantity == null ? Number.NaN : parseFloat(String(pos.quantity));
-      const priceRaw = pos.entryPrice ?? pos.avgPrice;
-      const entryPrice = priceRaw == null ? Number.NaN : parseFloat(String(priceRaw));
-      if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(entryPrice) || entryPrice <= 0) {
-        console.error(`[B-BALANCE-SESSION-PAIRING][GUARDRAIL_READ_FAIL check=MAX_TOTAL_EXPOSURE mode=${mode}] open position ${pos.symbol} has quantity=${String(pos.quantity)} price=${String(priceRaw)} — refusing, exposure cannot be summed`);
-        return { ok: false, code: 'GUARDRAIL_READ_FAIL', reason: `open position ${pos.symbol} has an unreadable quantity or price — total exposure cannot be verified` };
-      }
-      currentExposure += quantity * entryPrice;
+    const committed = committedExposure(activePositions);
+    if (!committed.ok) {
+      console.error(`[${committed.tag}][GUARDRAIL_READ_FAIL check=MAX_TOTAL_EXPOSURE mode=${mode}] ${committed.detail}`);
+      return { ok: false, code: committed.code, reason: committed.reason };
     }
+    const { currentExposure } = committed;
 
     let tradeNotional: number;
     if (trade.preComputedNotional !== undefined && Number.isFinite(trade.preComputedNotional) && trade.preComputedNotional > 0) {

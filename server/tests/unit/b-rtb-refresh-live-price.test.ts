@@ -202,21 +202,29 @@ describe('2. refreshAndRank — the price check inside the refresh', () => {
   });
 });
 
-// ── 3. the promotion claim ([C1](b) + C7) ──────────────────────────────────────────────────────────────────────────────
-describe('3. promoteSignal — a claim with an outcome', () => {
+// ── 3. the promotion claim ([C1](b) + C7), as B-RTB-PROMOTION-RETRY-STORM (#1136) reshaped it ─────────────────────────────
+// The claim now HOLDS the row (claimedRows) instead of deleting it; the delete moved to finalizePromotion(id, 'OPENED').
+describe('3. promoteSignal — a claim with an outcome; the OPENED finalize deletes', () => {
   beforeEach(() => { store.rows = []; store.deletes = []; store.updates = []; store.deleteThrows = false; store.deleteZero = false; });
-  it("'deleted' when the row is there and nothing is refreshing it", async () => {
+  it("'claimed' when the row is there and nothing is refreshing it — and the claim deletes NOTHING", async () => {
     store.rows = [row('p1', 'BTC/USD', 'crypto_spot', 100, 95, 110)];
-    expect(await readyToBuyService.promoteSignal('p1')).toBe('deleted');
+    expect(await readyToBuyService.promoteSignal('p1')).toBe('claimed');
+    expect(store.deletes.flat()).toEqual([]);
+    expect(await readyToBuyService.finalizePromotion('p1', 'OPENED')).toBe('deleted');
     expect(store.deletes.flat()).toEqual(['p1']);
   });
   it("'missing' when a refresh deleted it after selection — the engine must not open it", async () => {
     expect(await readyToBuyService.promoteSignal('gone')).toBe('missing');
   });
-  it("⛔ Step-4 CONDITION 2: a delete that removed ZERO rows ⇒ 'missing', never 'deleted'", async () => {
+  it("⛔ Step-4 CONDITION 2 (carried): an OPENED delete that removed ZERO rows ⇒ 'delete_pending', never 'deleted'", async () => {
     store.rows = [row('p4', 'ADA/USD', 'crypto_spot', 100, 95, 110)];
+    expect(await readyToBuyService.promoteSignal('p4')).toBe('claimed');
     store.deleteZero = true;
-    expect(await readyToBuyService.promoteSignal('p4')).toBe('missing');
+    expect(await readyToBuyService.finalizePromotion('p4', 'OPENED')).toBe('delete_pending');
+    store.deleteZero = false;
+    // the next finalize (any row) retries the left-over delete first
+    expect(await readyToBuyService.finalizePromotion('none', 'RESTORE_GLOBAL')).toBe('released');
+    expect(store.deletes.flat()).toEqual(['p4']);
   });
   it("'refreshing' when a refresh pass holds its latch — not deleted, still queued", async () => {
     store.rows = [row('p2', 'ETH/USD', 'crypto_spot', 100, 95, 110)];
@@ -225,12 +233,16 @@ describe('3. promoteSignal — a claim with an outcome', () => {
     expect(store.deletes.flat()).toEqual([]);
     (readyToBuyService as any).getSignalRefreshState('paper', 'sig-p2').isRefreshing = false;
   });
-  it("⛔ C7: a delete that throws ⇒ 'delete_failed', and NOTHING is written (no 'promoted' mark, which was invisible and permanent)", async () => {
+  it("⛔ C7: an OPENED delete that throws ⇒ 'delete_pending', NOTHING is written to the row, and the next finalize retries it", async () => {
     store.rows = [row('p3', 'SOL/USD', 'crypto_spot', 100, 95, 110)];
+    expect(await readyToBuyService.promoteSignal('p3')).toBe('claimed');
     store.deleteThrows = true;
-    expect(await readyToBuyService.promoteSignal('p3')).toBe('delete_failed');
+    expect(await readyToBuyService.finalizePromotion('p3', 'OPENED')).toBe('delete_pending');
     expect(store.updates).toEqual([]); // nothing written to the row (row 59g: updateRtbSignal no longer exists; the batch writer is the only one)
     expect(store.rows.map((r) => r.id)).toEqual(['p3']);
+    store.deleteThrows = false;
+    expect(await readyToBuyService.finalizePromotion('none', 'RESTORE_GLOBAL')).toBe('released');
+    expect(store.rows.map((r) => r.id)).toEqual([]);
   });
 });
 
@@ -287,9 +299,9 @@ describe('4. fences on the wiring', () => {
   it('⛔ [C1](a): the finally releases the latch ONLY for a signal not being deleted', () => {
     expect(src(RTB)).toMatch(/if \(!bulkDeletes\.includes\(signal\.id\)\) _refreshState\.isRefreshing = false;/);
   });
-  it('⛔ [C1](b): the engine opens only on a deleted claim, and the dead second promoteSignal call is gone', () => {
+  it('⛔ [C1](b): the engine opens only on a held claim (#1136: claimed, not deleted), and the dead second promoteSignal call is gone', () => {
     const s = src(AEE);
-    expect(s).toMatch(/const _claim = await readyToBuyService\.promoteSignal\(signal\.id\);\n\s*if \(_claim !== 'deleted'\) \{/);
+    expect(s).toMatch(/const _claim = await readyToBuyService\.promoteSignal\(signal\.id\);\n\s*if \(_claim !== 'claimed'\) \{/);
     expect(s).not.toMatch(/promoteSignal\(signal\.id, tradeResult\.tradeId\)/);
     expect(s).not.toMatch(/promoteSignal\(signal\.id, 'pending'\)/);
   });

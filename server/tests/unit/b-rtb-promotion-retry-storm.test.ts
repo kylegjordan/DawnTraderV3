@@ -1,0 +1,424 @@
+/**
+ * B-RTB-PROMOTION-RETRY-STORM (#1136, sprint row 9j) — the claim, the finalize, the park, and the fences.
+ *
+ * Design of record: `Claude Comms and Packages/Scope Files/B_RTB_PROMOTION_RETRY_STORM_PRE_AUDIT.md` §8 (authoritative over
+ * §0-§7), Langston's r2 PROCEED conditions in §9, and the r3 ruling in §12. This file holds:
+ *   1. C-3 — the park/claim filter hides a row from the RANKER only; getQueuedSignals still returns it (behaviour + source).
+ *   2. C-4 — no upsert or insert writes the two promotion columns (source fences), so a re-issue cannot reset a park.
+ *   3. C-5 — every map is total over its union (PromoteOutcome refusals, TradeSafetyResultCode, OPEN_FAIL_STAGES).
+ *   4. finalizePromotion — every verdict's disposition, and the hold is released in every case.
+ *   5. parkUnclaimed — the pre-claim park (P6).
+ *   6. A-6 I3 — the lost-race path still records DUP_POSITION.
+ *   7. A-8 — clearQueue(mode) sheds that mode's in-memory state only.
+ * The affordable-now gate (P6's exposure hoist) is covered in `b-rtb-promotion-retry-storm-affordable-now.test.ts`.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+vi.mock('../../db.js', () => ({
+  db: {
+    select: () => ({ from: () => ({ where: async () => [] }) }),
+    insert: () => ({ values: () => ({ onConflictDoUpdate: async () => undefined }) }),
+    update: () => ({ set: () => ({ where: async () => undefined }) }),
+    execute: async () => ({ rows: [] }),
+  },
+}));
+
+const store: {
+  rows: any[];
+  deletes: string[];
+  deleteThrows: boolean;
+  deleteZero: boolean;
+  increments: Array<{ id: string; weight: number }>;
+  attempts: Map<string, number>;
+  parks: Array<{ id: string; until: Date }>;
+} = { rows: [], deletes: [], deleteThrows: false, deleteZero: false, increments: [], attempts: new Map(), parks: [] };
+
+vi.mock('../../storage.js', () => ({
+  storage: {
+    hasActivePair: async () => false,
+    getRtbSignals: async (f: any) => store.rows.filter((r) => (!f?.status || r.status === f.status) && (!f?.mode || r.mode === f.mode)),
+    getRtbSignalById: async (id: string) => store.rows.find((r) => r.id === id) ?? null,
+    getSystemContext: async () => ({ isEngineActive: true, activeAssetClasses: { crypto_spot: true, xstock_spot: true } }),
+    getActiveTrades: async () => [],
+    upsertRtbSignal: async (d: any) => ({ id: 'x', ...d }),
+    deleteRtbSignalsByIds: async (ids: string[]) => { store.rows = store.rows.filter((r) => !ids.includes(r.id)); return ids.length; },
+    deleteRtbSignals: async ({ mode, id }: { mode?: string; id?: string }) => {
+      if (store.deleteThrows) throw new Error('delete failed (test)');
+      if (store.deleteZero) return 0;
+      const before = store.rows.length;
+      store.rows = store.rows.filter((r) => !((id === undefined || r.id === id) && (mode === undefined || r.mode === mode)));
+      if (id) store.deletes.push(id);
+      return before - store.rows.length;
+    },
+    incrementPromotionAttempts: async (id: string, weight: number) => {
+      store.increments.push({ id, weight });
+      if (!store.rows.some((r) => r.id === id)) return null;
+      const n = (store.attempts.get(id) ?? 0) + weight;
+      store.attempts.set(id, n);
+      return n;
+    },
+    parkRtbSignal: async (id: string, until: Date) => {
+      store.parks.push({ id, until });
+      const r = store.rows.find((x) => x.id === id);
+      if (!r) return 0;
+      r.promotionParkedUntil = until;
+      return 1;
+    },
+    updateRtbSignalsBatch: async (u: any[]) => u.length,
+  },
+}));
+vi.mock('../../services/context-bridge', () => ({ contextBridge: { broadcast: async () => undefined } }));
+// Controllable module constants: key `${module}.${name}.${assetClass}`. entry_gate.* stays undefined (P11/P7 off).
+const constants = new Map<string, unknown>();
+vi.mock('../../services/module-constants-service.js', async (orig) => ({
+  ...(await orig<any>()),
+  getCachedConstant: (module: string, name: string, scope: any) => constants.get(`${module}.${name}.${scope?.assetClass ?? '*'}`),
+}));
+vi.mock('../../services/data-archive/signal-eval-archiver.js', () => ({ archiveSignalEval: () => undefined }));
+
+import { readyToBuyService, PROMOTE_REFUSAL_KIND } from '../../core/rtb/ready_to_buy_service.js';
+import {
+  classifyOpenOutcome, GUARDRAIL_CODE_VERDICT, STAGE_VERDICT, PROMOTION_WEIGHT,
+} from '../../services/promotion-outcome-class.js';
+import { OPEN_FAIL_STAGES } from '../../services/rtb-metrics-service.js';
+
+const ROOT = process.cwd();
+const src = (p: string) => readFileSync(join(ROOT, p), 'utf-8').replace(/\r\n/g, '\n');
+const RTB = 'server/core/rtb/ready_to_buy_service.ts';
+const STO = 'server/storage.ts';
+const AEE = 'server/services/active-execution-engine.ts';
+const TS = 'server/services/trade-safety.ts';
+const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+/** The balanced `{…}` block starting at the first `{` at or after `from`. */
+function block(s: string, from: number): string {
+  const start = s.indexOf('{', from);
+  let depth = 0;
+  for (let i = start; i < s.length; i++) {
+    if (s[i] === '{') depth++;
+    else if (s[i] === '}' && --depth === 0) return s.slice(start, i + 1);
+  }
+  throw new Error('unbalanced block');
+}
+/** Members of a string-literal union `export type <name> = | 'a' | 'b' …;`. */
+function unionMembers(s: string, name: string): string[] {
+  const at = s.indexOf(`export type ${name}`);
+  expect(at, `type ${name} not found`).toBeGreaterThanOrEqual(0);
+  const body = stripComments(s.slice(at, s.indexOf(';', at)));
+  return Array.from(body.matchAll(/'([A-Za-z_]+)'/g)).map((m) => m[1]).sort();
+}
+
+const row = (id: string, cls: 'crypto_spot' | 'xstock_spot' = 'crypto_spot', extra: Record<string, unknown> = {}) => ({
+  id, mode: 'paper', signalId: `sig-${id}`, symbol: `${id.toUpperCase()}/USD`, strategy: 'sma_trend_ride', status: 'reconfirmed',
+  queuedAt: new Date(), entryPrice: '100', stopPrice: '95', targetPrice: '110', confidence: '0.6', assetClass: cls,
+  metadata: { assetClass: cls }, promotionParkedUntil: null, promotionAttempts: 0, ...extra,
+});
+const svc = readyToBuyService as any;
+
+async function hold(id: string): Promise<void> {
+  expect(await readyToBuyService.promoteSignal(id)).toBe('claimed');
+  expect(readyToBuyService.isRowClaimed(id)).toBe(true);
+}
+
+beforeEach(() => {
+  store.rows = []; store.deletes = []; store.deleteThrows = false; store.deleteZero = false;
+  store.increments = []; store.attempts = new Map(); store.parks = [];
+  constants.clear();
+  svc.claimedRows.clear();
+  svc.pendingOpenedDeletes.clear();
+  svc.signalRefreshStates.clear();
+  vi.restoreAllMocks();
+});
+
+// ── 1. C-3 — the ranker hides parked and claimed rows; the queue read does not ──────────────────────────────────────────
+describe('1. C-3 — park/claim filter lives in getRankedSignals only', () => {
+  beforeEach(() => {
+    vi.spyOn(svc, 'passesGeometryFloor').mockReturnValue(true);
+    vi.spyOn(svc, 'computeRankKey').mockReturnValue(1);
+    vi.spyOn(svc, 'captureShadowPool').mockResolvedValue(undefined);
+  });
+
+  it('a future-parked row and a claimed row are absent from the ranking but present in the queue read', async () => {
+    store.rows = [
+      row('free'),
+      row('parked', 'crypto_spot', { promotionParkedUntil: new Date(Date.now() + 600_000) }),
+      row('held'),
+    ];
+    await hold('held');
+    const ranked = (await readyToBuyService.getRankedSignals('paper', 15)).map((r) => r.id);
+    expect(ranked).toEqual(['free']);
+    const queued = (await readyToBuyService.getQueuedSignals('paper')).map((r) => r.id).sort();
+    expect(queued).toEqual(['free', 'held', 'parked']);
+  });
+
+  it('an expired park is rankable again', async () => {
+    store.rows = [row('was', 'crypto_spot', { promotionParkedUntil: new Date(Date.now() - 1_000) })];
+    expect((await readyToBuyService.getRankedSignals('paper', 15)).map((r) => r.id)).toEqual(['was']);
+  });
+
+  it('source: the park filter text is in getRankedSignals and not in getQueuedSignals', () => {
+    const s = src(RTB);
+    const queued = block(s, s.indexOf('async getQueuedSignals('));
+    const ranked = block(s, s.indexOf('async getRankedSignals('));
+    expect(queued).not.toMatch(/promotionParkedUntil|claimedRows/);
+    expect(ranked).toMatch(/s\.promotionParkedUntil/);
+    expect(ranked).toMatch(/this\.claimedRows\.has\(s\.id\)/);
+  });
+});
+
+// ── 2. C-4 — no re-issue writes the promotion columns ───────────────────────────────────────────────────────────────────
+describe('2. C-4 — the promotion columns are in neither the upsert SET nor insertData', () => {
+  it('storage.upsertRtbSignal onConflictDoUpdate set: carries no promotionParkedUntil / promotionAttempts key', () => {
+    const s = src(STO);
+    const fn = s.indexOf('async upsertRtbSignal(');
+    expect(fn).toBeGreaterThanOrEqual(0);
+    const conflict = s.indexOf('onConflictDoUpdate', fn);
+    const set = stripComments(block(s, s.indexOf('set:', conflict)));
+    expect(set).toMatch(/chosenNetEv:/); // positive control: the block read is the real SET
+    expect(set).not.toMatch(/promotionParkedUntil\s*:/);
+    expect(set).not.toMatch(/promotionAttempts\s*:/);
+  });
+
+  it('the RTB insertData object carries neither key', () => {
+    const s = src(RTB);
+    const data = stripComments(block(s, s.indexOf('const insertData: InsertRtbSignal =')));
+    expect(data).toMatch(/blockReason:/); // positive control
+    expect(data).not.toMatch(/promotionParkedUntil\s*:/);
+    expect(data).not.toMatch(/promotionAttempts\s*:/);
+  });
+});
+
+// ── 3. C-5 — every map is total over its union ──────────────────────────────────────────────────────────────────────────
+describe('3. C-5 — exhaustiveness keyed on the unions', () => {
+  it('PROMOTE_REFUSAL_KIND keys = the non-claimed PromoteOutcome members', () => {
+    const members = unionMembers(src(RTB), 'PromoteOutcome');
+    expect(members).toContain('claimed');
+    expect(Object.keys(PROMOTE_REFUSAL_KIND).sort()).toEqual(members.filter((m) => m !== 'claimed'));
+  });
+
+  it('the engine dispatches a refusal through PROMOTE_REFUSAL_KIND[_claim]', () => {
+    const s = src(AEE);
+    expect(s).toMatch(/_claim = await readyToBuyService\.promoteSignal\(signal\.id\)/);
+    expect(s).toMatch(/PROMOTE_REFUSAL_KIND\[_claim\]/);
+  });
+
+  it('GUARDRAIL_CODE_VERDICT keys = the TradeSafetyResultCode members', () => {
+    const codes = unionMembers(src(TS), 'TradeSafetyResultCode');
+    expect(codes.length).toBe(17);
+    expect(Object.keys(GUARDRAIL_CODE_VERDICT).sort()).toEqual(codes);
+  });
+
+  it('STAGE_VERDICT keys = OPEN_FAIL_STAGES', () => {
+    expect(Object.keys(STAGE_VERDICT).sort()).toEqual([...OPEN_FAIL_STAGES].sort());
+  });
+
+  it('classifyOpenOutcome — fixed and function-valued stages', () => {
+    const f = (stage: any, reason = 'x', extra: Record<string, unknown> = {}) => classifyOpenOutcome({ opened: false, stage, reason, ...extra } as any);
+    expect(classifyOpenOutcome({ opened: true, tradeId: 't' })).toBe('OPENED');
+    expect(f('DRY_RUN')).toBe('RESTORE_GLOBAL');
+    expect(f('EV_REJECT')).toBe('RESTORE_CHEAP');
+    expect(f('STAMP_MISSING')).toBe('DISCARD');
+    expect(f('FILL_REJECTED')).toBe('RESTORE_COSTLY');
+    expect(f('TRADE_INSERT_ERROR')).toBe('DISCARD_PARTIAL');
+    expect(f('GUARDRAIL_BLOCK', 'x', { code: 'KILL_SWITCH' })).toBe('RESTORE_GLOBAL');
+    expect(f('GUARDRAIL_BLOCK', 'x', { code: 'INVALID_STOP_LOSS' })).toBe('DISCARD');
+    expect(f('GUARDRAIL_BLOCK', 'x', { code: 'COOLDOWN' })).toBe('RESTORE_CHEAP');
+    expect(f('GUARDRAIL_BLOCK')).toBe('RESTORE_GLOBAL');
+    expect(f('FILL_ECONOMICS', 'entry_gate_settings_unresolved: no row')).toBe('RESTORE_GLOBAL');
+    expect(f('FILL_ECONOMICS', 'worse than cap')).toBe('RESTORE_COSTLY');
+    expect(f('ENTRY_GEOMETRY', 'x', { arm: 'maker' })).toBe('DISCARD');
+    expect(f('ENTRY_GEOMETRY', 'x', { arm: 'taker' })).toBe('RESTORE_COSTLY');
+    expect(f('LEVEL_REBASE_INVALID', 'level_rebase_plan_not_long')).toBe('DISCARD');
+    expect(f('LEVEL_REBASE_INVALID', 'level_rebase_invalid_inputs')).toBe('DISCARD');
+    expect(f('LEVEL_REBASE_INVALID', 'other')).toBe('RESTORE_COSTLY');
+    expect(f('OTHER', 'engine not running')).toBe('RESTORE_GLOBAL');
+    expect(f('OTHER', 'kill switch tripped')).toBe('RESTORE_GLOBAL');
+    expect(f('OTHER', 'AMR said no')).toBe('RESTORE_CHEAP');
+    expect(f('NOT_A_STAGE')).toBe('RESTORE_CHEAP'); // smuggled past the type: charged, never dropped
+    expect(PROMOTION_WEIGHT).toEqual({ RESTORE_CHEAP: 1, RESTORE_COSTLY: 4 });
+  });
+});
+
+// ── 4. finalizePromotion ────────────────────────────────────────────────────────────────────────────────────────────────
+describe('4. finalizePromotion — each verdict, and the hold always released', () => {
+  const PARK = 1_800_000;
+  const setOn = (cap = 20, parkMs = PARK, cls = 'crypto_spot') => {
+    constants.set(`rtb_promotion.max_promotion_attempts.${cls}`, cap);
+    constants.set(`rtb_promotion.park_ms.${cls}`, parkMs);
+  };
+
+  it('RESTORE_CHEAP charges 1, RESTORE_COSTLY charges 4, below the cap ⇒ charged', async () => {
+    setOn();
+    store.rows = [row('a')];
+    await hold('a');
+    expect(await readyToBuyService.finalizePromotion('a', 'RESTORE_CHEAP')).toBe('charged');
+    await hold('a');
+    expect(await readyToBuyService.finalizePromotion('a', 'RESTORE_COSTLY')).toBe('charged');
+    expect(store.increments).toEqual([{ id: 'a', weight: 1 }, { id: 'a', weight: 4 }]);
+    expect(store.parks).toEqual([]);
+    expect(readyToBuyService.isRowClaimed('a')).toBe(false);
+  });
+
+  it('reaching the cap parks the row for park_ms', async () => {
+    setOn(20);
+    store.rows = [row('a')];
+    store.attempts.set('a', 16);
+    await hold('a');
+    const before = Date.now();
+    expect(await readyToBuyService.finalizePromotion('a', 'RESTORE_COSTLY')).toBe('parked');
+    expect(store.parks).toHaveLength(1);
+    expect(store.parks[0].until.getTime()).toBeGreaterThanOrEqual(before + PARK);
+    expect(readyToBuyService.isRowClaimed('a')).toBe(false);
+  });
+
+  it('cap 0 (no row) ⇒ charged, never parked', async () => {
+    constants.set('rtb_promotion.park_ms.crypto_spot', PARK);
+    store.rows = [row('a')];
+    store.attempts.set('a', 1_000);
+    await hold('a');
+    expect(await readyToBuyService.finalizePromotion('a', 'RESTORE_COSTLY')).toBe('charged');
+    expect(store.parks).toEqual([]);
+  });
+
+  it('the cap is read per class', async () => {
+    setOn(20, PARK, 'crypto_spot');
+    setOn(3, PARK, 'xstock_spot');
+    store.rows = [row('x', 'xstock_spot')];
+    store.attempts.set('x', 2);
+    await hold('x');
+    expect(await readyToBuyService.finalizePromotion('x', 'RESTORE_CHEAP')).toBe('parked');
+  });
+
+  it.each(['DISCARD', 'DISCARD_PARTIAL'] as const)('%s parks at once, deletes nothing, charges nothing', async (v) => {
+    setOn();
+    store.rows = [row('a')];
+    await hold('a');
+    expect(await readyToBuyService.finalizePromotion('a', v)).toBe('parked');
+    expect(store.deletes).toEqual([]);
+    expect(store.increments).toEqual([]);
+    expect(store.rows.map((r) => r.id)).toEqual(['a']);
+    expect(readyToBuyService.isRowClaimed('a')).toBe(false);
+  });
+
+  it('park_ms 0 ⇒ DISCARD degrades to charged (stays rankable)', async () => {
+    setOn(20, 0);
+    store.rows = [row('a')];
+    await hold('a');
+    expect(await readyToBuyService.finalizePromotion('a', 'DISCARD')).toBe('charged');
+    expect(store.parks).toEqual([]);
+  });
+
+  it('RESTORE_GLOBAL ⇒ released, nothing charged or parked', async () => {
+    setOn();
+    store.rows = [row('a')];
+    await hold('a');
+    expect(await readyToBuyService.finalizePromotion('a', 'RESTORE_GLOBAL')).toBe('released');
+    expect(store.increments).toEqual([]);
+    expect(store.parks).toEqual([]);
+    expect(readyToBuyService.isRowClaimed('a')).toBe(false);
+  });
+
+  it('a charge on a row that has gone ⇒ missing', async () => {
+    setOn();
+    store.rows = [row('a')];
+    await hold('a');
+    store.rows = [];
+    expect(await readyToBuyService.finalizePromotion('a', 'RESTORE_CHEAP')).toBe('missing');
+    expect(readyToBuyService.isRowClaimed('a')).toBe(false);
+  });
+
+  it('OPENED ⇒ the row is deleted', async () => {
+    store.rows = [row('a')];
+    await hold('a');
+    expect(await readyToBuyService.finalizePromotion('a', 'OPENED')).toBe('deleted');
+    expect(store.rows).toEqual([]);
+    expect(readyToBuyService.isRowClaimed('a')).toBe(false);
+  });
+
+  it('OPENED with a zero-row delete ⇒ delete_pending, retried on the next finalize', async () => {
+    store.rows = [row('a'), row('b')];
+    await hold('a');
+    store.deleteZero = true;
+    expect(await readyToBuyService.finalizePromotion('a', 'OPENED')).toBe('delete_pending');
+    expect(svc.pendingOpenedDeletes.has('a')).toBe(true);
+    expect(readyToBuyService.isRowClaimed('a')).toBe(false);
+    store.deleteZero = false;
+    await hold('b');
+    expect(await readyToBuyService.finalizePromotion('b', 'RESTORE_GLOBAL')).toBe('released');
+    expect(store.deletes).toContain('a');
+    expect(svc.pendingOpenedDeletes.has('a')).toBe(false);
+    expect(store.rows.map((r) => r.id)).toEqual(['b']);
+  });
+
+  it('OPENED with a throwing delete ⇒ delete_pending, kept while the retry also throws', async () => {
+    store.rows = [row('a'), row('b')];
+    await hold('a');
+    store.deleteThrows = true;
+    expect(await readyToBuyService.finalizePromotion('a', 'OPENED')).toBe('delete_pending');
+    await hold('b');
+    expect(await readyToBuyService.finalizePromotion('b', 'RESTORE_GLOBAL')).toBe('released');
+    expect(svc.pendingOpenedDeletes.has('a')).toBe(true);
+    expect(readyToBuyService.isRowClaimed('a')).toBe(false);
+    expect(readyToBuyService.isRowClaimed('b')).toBe(false);
+  });
+
+  it('a row that was never held ⇒ released, no write of any kind', async () => {
+    setOn();
+    store.rows = [row('a')];
+    expect(await readyToBuyService.finalizePromotion('a', 'RESTORE_COSTLY')).toBe('released');
+    expect(store.increments).toEqual([]);
+    expect(store.parks).toEqual([]);
+    expect(store.deletes).toEqual([]);
+  });
+
+  it('a second promotion of a held row is refused as claimed_elsewhere', async () => {
+    store.rows = [row('a')];
+    await hold('a');
+    expect(await readyToBuyService.promoteSignal('a')).toBe('claimed_elsewhere');
+    expect(await readyToBuyService.finalizePromotion('a', 'RESTORE_GLOBAL')).toBe('released');
+  });
+
+  it('a promotion of a row that does not exist leaves no hold behind', async () => {
+    expect(await readyToBuyService.promoteSignal('ghost')).toBe('missing');
+    expect(readyToBuyService.isRowClaimed('ghost')).toBe(false);
+  });
+});
+
+// ── 5. parkUnclaimed ────────────────────────────────────────────────────────────────────────────────────────────────────
+describe('5. parkUnclaimed — the pre-claim park', () => {
+  it('parks with the class park_ms; missing row ⇒ missing; park_ms 0 ⇒ charged', async () => {
+    constants.set('rtb_promotion.park_ms.crypto_spot', 1_800_000);
+    store.rows = [row('a')];
+    expect(await readyToBuyService.parkUnclaimed('a', 'crypto_spot', 'stop refusal')).toBe('parked');
+    expect(await readyToBuyService.parkUnclaimed('gone', 'crypto_spot', 'stop refusal')).toBe('missing');
+    expect(await readyToBuyService.parkUnclaimed('a', 'xstock_spot', 'whole_exposure_cap')).toBe('charged');
+    expect(store.parks.map((p) => p.id)).toEqual(['a', 'gone']);
+  });
+});
+
+// ── 6. A-6 I3 — the lost-race path still records DUP_POSITION ───────────────────────────────────────────────────────────
+describe('6. A-6 I3 — lost concurrent position race keeps its DUP_POSITION record', () => {
+  it('source: recordOpenFailed(..., DUP_POSITION, lost concurrent position race …) and the stage it returns', () => {
+    const s = src(AEE);
+    expect(s).toMatch(/recordOpenFailed\(signal\.symbol, signal\.strategy, 'DUP_POSITION', `lost concurrent position race;/);
+    expect(s).toMatch(/return \{ opened: false, stage: 'DUP_POSITION', reason: `lost concurrent position race for/);
+  });
+});
+
+// ── 7. A-8 — clearQueue sheds only its own mode's state ─────────────────────────────────────────────────────────────────
+describe('7. A-8 — clearQueue(mode) drops that mode\'s refresh entries and pending deletes', () => {
+  it('paper state goes; live state stays', async () => {
+    store.rows = [row('p'), { ...row('l'), mode: 'live' }];
+    svc.signalRefreshStates.set('paper:sig-p', { isRefreshing: false });
+    svc.signalRefreshStates.set('live:sig-l', { isRefreshing: false });
+    svc.pendingOpenedDeletes.set('p-old', { mode: 'paper', signalId: 'sig-p-old' });
+    svc.pendingOpenedDeletes.set('l-old', { mode: 'live', signalId: 'sig-l-old' });
+    expect(await readyToBuyService.clearQueue('paper')).toBe(1);
+    expect(svc.signalRefreshStates.has('paper:sig-p')).toBe(false);
+    expect(svc.signalRefreshStates.has('live:sig-l')).toBe(true);
+    expect(svc.pendingOpenedDeletes.has('p-old')).toBe(false);
+    expect(svc.pendingOpenedDeletes.has('l-old')).toBe(true);
+    expect(store.rows.map((r) => r.id)).toEqual(['l']);
+  });
+});

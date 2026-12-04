@@ -853,6 +853,9 @@ export interface IStorage {
   // Directive 8.8.4-A4.R10R-3.T3: Batch RTB operations for concurrent refresh
   updateRtbSignalsBatch(updates: Array<{ id: string; updates: Partial<RtbSignal> }>): Promise<number>;
   deleteRtbSignalsByIds(ids: string[]): Promise<number>;
+  // B-RTB-PROMOTION-RETRY-STORM (#1136) P4: the promotion path's two columns.
+  incrementPromotionAttempts(id: string, weight: number): Promise<number | null>;
+  parkRtbSignal(id: string, until: Date): Promise<number>;
 }
 
 // Phase 27.F: Canonical metric key generator for goals engine
@@ -5006,7 +5009,8 @@ export class DatabaseStorage implements IStorage {
           // Mechanism: drizzle-orm 0.39.1 `mapUpdateSet` (node_modules/drizzle-orm/utils.js:82) filters
           // `Object.entries(values).filter(([, value]) => value !== void 0)`. Do NOT remove a `?? null` below without reading that.
           // Columns in NEITHER this SET nor the insert, on purpose: finalScore, expiresAt (#558 / R9.3-C residue),
-          // lastRefreshedAt (written elsewhere; it survives a re-issue), missedRefreshes, id. (promotedAt, expiredAt and
+          // lastRefreshedAt (written elsewhere; it survives a re-issue), promotionParkedUntil + promotionAttempts (the
+          // promotion path's own - a re-issue keeps its park, #1136 C-4), id. (promotedAt, expiredAt and
           // promotedTradeId were dropped by row 59g — no writer could reach them.)
           targetPrice: data.targetPrice ?? null,
           quantity: data.quantity ?? null,
@@ -5167,6 +5171,34 @@ export class DatabaseStorage implements IStorage {
       .delete(rtbSignals)
       .where(inArray(rtbSignals.id, ids))
       .returning();
+    return result.length;
+  }
+
+  /**
+   * B-RTB-PROMOTION-RETRY-STORM (#1136) P4: charge a failed open against the row. A park that has EXPIRED resets the count
+   * first (the count restarts at park expiry), so the charge lands on a fresh count and the expired park clears.
+   * Returns the new count, or null when the row is gone.
+   */
+  async incrementPromotionAttempts(id: string, weight: number): Promise<number | null> {
+    const expired = sql`(${rtbSignals.promotionParkedUntil} IS NOT NULL AND ${rtbSignals.promotionParkedUntil} <= now())`;
+    const result = await db
+      .update(rtbSignals)
+      .set({
+        promotionAttempts: sql`CASE WHEN ${expired} THEN ${weight} ELSE ${rtbSignals.promotionAttempts} + ${weight} END`,
+        promotionParkedUntil: sql`CASE WHEN ${expired} THEN NULL ELSE ${rtbSignals.promotionParkedUntil} END`,
+      })
+      .where(eq(rtbSignals.id, id))
+      .returning({ attempts: rtbSignals.promotionAttempts });
+    return result.length > 0 ? Number(result[0].attempts) : null;
+  }
+
+  /** B-RTB-PROMOTION-RETRY-STORM (#1136) P4: park the row - the ranker skips it until `until`. Returns rows written. */
+  async parkRtbSignal(id: string, until: Date): Promise<number> {
+    const result = await db
+      .update(rtbSignals)
+      .set({ promotionParkedUntil: until })
+      .where(eq(rtbSignals.id, id))
+      .returning({ id: rtbSignals.id });
     return result.length;
   }
 

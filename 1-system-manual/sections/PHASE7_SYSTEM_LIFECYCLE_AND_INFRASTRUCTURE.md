@@ -240,7 +240,7 @@ On server restart, checks if trading engines were active (via `isEngineActive` i
 
 ### Startup Order (within this module)
 1. Start Central Clock (idempotent)
-2. Register event listeners (TCL_ACTIVATED, SlotOpened)
+2. Register event listeners (TCL_ACTIVATED; the log-only SlotOpened listener was removed with the event by B-RTB-PROMOTION-RETRY-STORM A-11, 2026-12-04)
 3. For each mode (paper, live):
    - Check `systemContext.isEngineActive`
    - If active: cleanup expired signals → start RTB refresh → set engine start time → start TCL watchdog

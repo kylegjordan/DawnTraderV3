@@ -29,6 +29,8 @@ interface PortfolioSummary {
   // P19-B8.7 Step-9: the engine-enforced cap, already serialized by the summary route since the B8.7 re-key.
   // B-SIZING-DEC-RESTORE obj-4: DERIVED from max_position_percent_pct (floor(100 / p)); no longer a setting.
   maxOpenTrades?: number;
+  // B-RTB-PROMOTION-RETRY-STORM P9: how many trades the money left in the pot affords now (a forecast); null = unavailable.
+  affordableNow?: number | null;
 }
 
 const money = (v: number | undefined) =>
@@ -120,6 +122,9 @@ export function PortfolioMetricsStrip({ mode }: { mode: "paper" | "live" }) {
         <span className="text-muted-foreground">Open Trades / Slots:</span>
         <span className="font-mono font-semibold" data-testid="strip-open-slots">
           {p.openTradesCount ?? 0} / {Number.isFinite(Number(p.maxOpenTrades)) ? Number(p.maxOpenTrades) : "—"}
+        </span>
+        <span className="text-muted-foreground" data-testid="strip-affordable-now">
+          · about {typeof p.affordableNow === "number" ? p.affordableNow : "unavailable"} affordable now
         </span>
       </div>
     </div>

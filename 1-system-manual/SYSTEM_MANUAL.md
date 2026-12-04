@@ -5984,7 +5984,7 @@ netPnlPct = netPnl / (actualEntryPrice × quantity) × 100         ← capital A
 
 **★ CONCURRENCY MODEL — the three triggers are SERIALIZED (B-PROMOTION-RACE-FIX, `#508`, 2026-07-28).** Those three triggers were **unlocked** until this batch: two firing near-simultaneously ran two concurrent `checkRtbPromotion` passes over the SAME pre-loop queue snapshot and promoted+opened the **same signal twice**. Promotion is now **single-flight**: a pass in flight sets `promotionInProgress`; a trigger arriving mid-pass sets `promotionRerunRequested` and returns, and the running pass performs **at most ONE trailing re-run** in its `finally` (so a slot freed mid-pass by TRADE_CLOSED is still acted on immediately, rather than waiting for the next 30s tick). Two invariants are load-bearing and must not be removed:
 - **The latch is released in a `finally` covering EVERY early return** (TCL-warmup, guardrail-read-fail, at-capacity) — otherwise promotion wedges permanently.
-- **The trailing re-run is `isRunning`-guarded.** It is the only trigger without inherent stop-safety (the interval self-guards; both event handlers are unbound in `stop()`). Un-guarded, a trigger arriving mid-pass while `stop()` lands fires a pass on a **stopped** engine that pulls ranked signals, **removes them from the RTB queue** (Directive A3.R1, Step 1), then fails at `processSignal` — and a failed promotion does **not** restore the signal (§19.3). A coordinated deploy restart is exactly that interleaving.
+- **The trailing re-run is `isRunning`-guarded.** It is the only trigger without inherent stop-safety (the interval self-guards; both event handlers are unbound in `stop()`). Un-guarded, a trigger arriving mid-pass while `stop()` lands fires a pass on a **stopped** engine that pulls ranked signals, **claims them** (before 2026-12-04: removed them from the RTB queue, Directive A3.R1), then fails at `processSignal` — *before 2026-12-04 a failed promotion was not restored; since B-RTB-PROMOTION-RETRY-STORM the claim holds the row and `finalizePromotion` restores it uncharged on an engine-stopping refusal (§19.3)*. A coordinated deploy restart is exactly that interleaving.
 
 **The SAME-pass half.** `openPositions` is snapshotted once *before* the loop and never refreshed, so guards reading it are blind to opens made earlier in the same pass — two same-symbol signals (e.g. consecutive gen cycles) both promoted. A per-pass `promotedSymbolsThisPass` Set (seeded from the snapshot, added on each successful promote) now defers the duplicate — it stays queued, is not failed.
 
@@ -5992,30 +5992,42 @@ netPnlPct = netPnl / (actualEntryPrice × quantity) × 100         ← capital A
 
 **The close-record rule (B-CLOSE-WRITER-COSTS, closed 2026-11-14; Kyle KD-17, KD-24).** A close books against exactly ONE record: the unclosed, non-`never_filled` `closed_trades` row with the position's symbol, asset class and mode (`findOpenTradeRecord`; the class is never optional). If there is none, or more than one, the close is REFUSED before it does anything — nothing is archived, learned, cleared or deleted, the position stays open, and a critical alert names it. **A record is never reconstructed from the position** (Langston: its exit fee, slippage and provenance are not on the position, so a reconstruction would invent them). The refusal is unconditional — a kill-switch flatten may book at an observed price, but it cannot book against a record that does not exist. **Modes are independent:** the open-side duplicate guard, the open-positions read and the table's uniqueness rule are all per mode, so a position in paper, live or the VTS has no effect on another mode. **No measured value comes from a column default:** the fee, slippage, cost and P&L columns, `asset_class` and `mode` carry no default on either trade table, so a writer that omits one fails instead of booking a plausible zero; `never_filled` (no fill, so no fee owed) books an explicit 0.
 
-### 19.2 Multi-Signal Promotion (Phase C.14.B)
+### 19.2 Multi-Signal Promotion (Phase C.14.B; claim/finalize since B-RTB-PROMOTION-RETRY-STORM, `#1136`, 2026-12-04)
 
 ```
-checkRtbPromotion()
-  ├── Check TCL active via tclWatchdog
-  ├── Calculate openSlots = maxTrades - openPositions
-  ├── Get rankedSignals (up to openSlots count)
-  └── For each signal:
-        ├── Check FinalScore >= 0.35 (MIN_FINAL_SCORE)
-        ├── Remove from RTB queue FIRST (Directive A3.R1)
-        ├── executePromotedSignal() → processSignal()
-        ├── If success: update signal with tradeId, emit PROMOTION event
-        └── If fail: signal already removed, not restored (⚠ potential issue)
+checkRtbPromotion()                                   single-flight (§19.1)
+  ├── TCL active? (tclWatchdog) · openSlots = maxTrades − openPositions
+  ├── PRE-CLAIM GATE, pass half — portfolio state read ONCE (trade-safety predicates, not copies):
+  │     money held, exposure caps, committed exposure, room. A failed read = RESTORE_GLOBAL → pass stops, nothing charged
+  ├── rankedSignals = getRankedSignals(mode, openSlots)   — parked and claimed rows are NOT candidates
+  └── For each candidate:
+        ├── in-pass duplicate symbol → DEFER (stays queued, uncharged)
+        ├── AMR re-check → DEFER on block
+        ├── PRE-CLAIM GATE, candidate half (checkGuardrailRisk order):
+        │     no stop / whole-exposure cap → PARK (a property of the row; waiting a pass will not change it)
+        │     position already open / cooldown / max-position → DEFER
+        │     notional > room → BUDGET EXHAUSTED: the pass ends, the rest stay queued uncharged
+        ├── promoteSignal(id) → 'claimed' HOLDS the row in memory (nothing deleted); any other outcome = no open, no charge
+        ├── executePromotedSignal() → OpenOutcome → classifyOpenOutcome() → PromotionVerdict
+        └── finalizePromotion(id, verdict)   (in `finally` — a throw is charged RESTORE_CHEAP, never dropped)
 ```
 
-### 19.3 ⚠ Failed Promotion Not Restored
+**The verdict decides the row's fate** (`server/services/promotion-outcome-class.ts`, one exhaustive table per union: `STAGE_VERDICT` over every `OPEN_FAIL_STAGES` stage, `GUARDRAIL_CODE_VERDICT` over every trade-safety result code):
 
-When `executePromotedSignal()` fails, the signal has already been removed from the RTB queue (Step 1 of Directive A3.R1) but is NOT restored. The code explicitly acknowledges this:
+| verdict | meaning | what happens to the row |
+|---|---|---|
+| `OPENED` | a position was opened | deleted (a zero-row delete is retried at the next finalize — `delete_pending`) |
+| `RESTORE_CHEAP` / `RESTORE_COSTLY` | refused for something that may change (book depth, liveness, fill, freshness) | released back to the queue and **charged** weight 1 / 4 against `promotion_attempts` |
+| `RESTORE_GLOBAL` | an engine-wide cause (dry run, stopping, a settings or fee read) — every candidate would fail the same way | released **uncharged**; the pass stops |
+| `DISCARD` / `DISCARD_PARTIAL` | refused for a property of the row (no target, no stamp, sizing, venue rejection, geometry) | **parked** for `park_ms`; never deleted here — the refresh owns deletion |
 
-```
-console.warn('[8.8.4-A3.R1][PROMOTION_ORDER] Signal was removed from RTB but trade failed - signal not restored');
-```
+**The budget.** `promotion_attempts` accumulates the charged weight; at the per-class cap (`rtb_promotion.attempt_cap`, 20 per class) the row is parked instead of released. Cap, weights and `park_ms` (1,800,000) are DB-governed (`module_constants`); a missing or non-positive value reads as 0 = that mechanism OFF, logged once per name and class — never a code default. A parked row is invisible to the ranker until `promotion_parked_until` passes. **The two promotion columns are written only by the claim path** — neither the admission upsert nor the refresh writes them (C-4), so a re-issue does not reset a parked row's budget.
 
-This is a design trade-off to prevent double-activation, but means failed promotions lose signals permanently.
+**While a row is claimed** the refresh neither updates nor deletes it (`claimedRows`), and clear-data routes through `clearQueue`, which drops that mode's claim state.
+
+### 19.3 Failed promotion — restored, charged or parked (was: "not restored", retired 2026-12-04)
+
+*Until 2026-12-04 the row was deleted before the open (Directive 8.8.4-A3.R1, to prevent a double activation) and a failed open did not restore it — this section recorded that as a known hazard. In practice the refresh re-admitted the same setup on its next cycle, so a signal the portfolio could never take was deleted, re-queued, re-promoted and refused again every pass — the retry storm (`#1136`).* The double-activation guard is now the in-memory hold, and every failed open returns a verdict (§19.2): a temporary refusal is restored and charged, an engine-wide one restored uncharged, a refusal that is a property of the row parked. The pre-claim gate keeps the commonest portfolio refusals from ever being claimed. **Each pass logs one summary line** that reconciles every candidate to exactly one outcome (promoted, deferred, parked/discarded, claim-refused, restored, budget-exhausted).
 
 ### 19.4 — B79.0n.RTB: Per-class queue partitioning (2026-05-27)
 
@@ -7671,7 +7683,7 @@ On server restart, checks if trading engines were active (via `isEngineActive` i
 
 ### Startup Order (within this module)
 1. Start Central Clock (idempotent)
-2. Register event listeners (TCL_ACTIVATED, SlotOpened)
+2. Register event listeners (TCL_ACTIVATED; the log-only SlotOpened listener was removed with the event by B-RTB-PROMOTION-RETRY-STORM A-11, 2026-12-04)
 3. For each mode (paper, live):
    - Check `systemContext.isEngineActive`
    - If active: cleanup expired signals → set engine start time → start TCL watchdog. *(Corrected 2026-10-12: this listed "start RTB refresh"; the refresh service is started UNCONDITIONALLY at boot, `server/index.ts:420`, not here and not engine-gated.)*

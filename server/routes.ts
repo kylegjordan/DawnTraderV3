@@ -11458,8 +11458,10 @@ total_active: auditResult.total,
       await storage.deleteAllActiveOpenPositions(mode);
       console.log('[8.8.4-C.11][CLEAR_DATA] Cleared open positions');
       
-      // Clear RTB signals
-      const signalsDeleted = await storage.deleteRtbSignals({ mode });
+      // Clear RTB signals — through the service, so the rows' in-memory refresh state goes with them
+      // (B-RTB-PROMOTION-RETRY-STORM pre-audit A-8; this deleted through storage directly and left that state behind).
+      const { readyToBuyService } = await import('./core/rtb/ready_to_buy_service.js');
+      const signalsDeleted = await readyToBuyService.clearQueue(mode);
       console.log(`[8.8.4-C.11][CLEAR_DATA] Cleared ${signalsDeleted} RTB signals`);
       
       // Clear trade logs
@@ -11896,7 +11898,12 @@ total_active: auditResult.total,
       // Unreadable value → NaN flows to the client, which renders an honest em-dash
       // (never a fabricated cap); the engine side fail-halts admissions separately.
       const { buildSettingsFromGuardrails } = await import('./services/guardrail-settings.js');
-      const maxOpenTrades = Number((await buildSettingsFromGuardrails('paper')).maxOpenTrades);
+      const paperSettings = await buildSettingsFromGuardrails('paper');
+      const maxOpenTrades = Number(paperSettings.maxOpenTrades);
+      // B-RTB-PROMOTION-RETRY-STORM P9 (A-12): a FORECAST of how many trades the money left in the pot affords now,
+      // from the engine's own pre-claim room predicates; null = unavailable (money held refused or a read failed).
+      const { affordableNowForecast } = await import('./services/trade-safety.js');
+      const affordableNow = await affordableNowForecast('paper', paperSettings);
       
       // Phase 8.8.3-I6: Enrich positions with LIVE prices from LivePricingAdapter
       const enrichedPositions = await Promise.all(positions.map(async (pos, index) => {
@@ -12202,6 +12209,7 @@ total_active: auditResult.total,
           systemCount,
           maxOpenTrades,
           slotsAvailable,
+          affordableNow,
           status: systemCount <= maxOpenTrades ? 'OK' : 'OVER_LIMIT'
         },
         portfolio: {
@@ -12516,9 +12524,13 @@ total_active: auditResult.total,
       // buildSettingsFromGuardrails.maxOpenTrades, derived as floor(100 / p) since B-SIZING-DEC-RESTORE obj-4. NaN → honest
       // display fallback client-side, never a fabricated cap.
       const { buildSettingsFromGuardrails } = await import('./services/guardrail-settings.js');
-      const maxOpenTrades = Number((await buildSettingsFromGuardrails(mode)).maxOpenTrades);
+      const modeSettings = await buildSettingsFromGuardrails(mode);
+      const maxOpenTrades = Number(modeSettings.maxOpenTrades);
       const openTradesCount = openPositions.length;
       const slotsAvailable = Math.max(0, maxOpenTrades - openTradesCount);
+      // B-RTB-PROMOTION-RETRY-STORM P9 (A-12): the affordable-now FORECAST beside the slot count; null = unavailable.
+      const { affordableNowForecast } = await import('./services/trade-safety.js');
+      const affordableNow = await affordableNowForecast(mode, modeSettings);
       
       res.json({
         ok: true,
@@ -12535,7 +12547,8 @@ total_active: auditResult.total,
         closedTradesCount, // Step C (#618): from the SQL aggregate; was sessionTrades.length off the capped-100 list
         openTradesCount,
         maxOpenTrades,
-        slotsAvailable
+        slotsAvailable,
+        affordableNow
       });
     } catch (error) {
       console.error('Error fetching portfolio summary:', error);

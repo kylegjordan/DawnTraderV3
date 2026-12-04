@@ -59,6 +59,8 @@ interface IntegrityStatus {
   systemCount: number;
   maxOpenTrades: number;
   slotsAvailable: number;
+  // B-RTB-PROMOTION-RETRY-STORM P9: a FORECAST from the money left in the pot; null = unavailable.
+  affordableNow?: number | null;
   status: 'OK' | 'OVER_LIMIT';
 }
 
@@ -121,7 +123,12 @@ function IntegrityBanner({
           </div>
           <div className="flex items-center gap-2">
             <span className="text-muted-foreground">Guardrail Max:</span>
-            <span className="font-bold">{integrity.maxOpenTrades}</span>
+            <span className="font-bold">{integrity.maxOpenTrades} by design</span>
+            {/* B-RTB-PROMOTION-RETRY-STORM P9 (A-12): the slot count is a design ceiling; the money in the pot can
+                afford fewer. A forecast, not a limit — null renders "unavailable", never a made-up number. */}
+            <span className="text-muted-foreground" data-testid="integrity-affordable-now">
+              · about {typeof integrity.affordableNow === "number" ? integrity.affordableNow : "unavailable"} affordable now
+            </span>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-muted-foreground">Slots Available:</span>
