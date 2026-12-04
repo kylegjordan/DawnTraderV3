@@ -10,6 +10,7 @@
  *   5. parkUnclaimed — the pre-claim park (P6).
  *   6. A-6 I3 — the lost-race path still records DUP_POSITION.
  *   7. A-8 — clearQueue(mode) sheds that mode's in-memory state only.
+ *   8. P11 — the claim holds the row and deletes nothing except a stale plan; expireSignal skips a held row.
  * The affordable-now gate (P6's exposure hoist) is covered in `b-rtb-promotion-retry-storm-affordable-now.test.ts`.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -420,5 +421,35 @@ describe('7. A-8 — clearQueue(mode) drops that mode\'s refresh entries and pen
     expect(svc.pendingOpenedDeletes.has('p-old')).toBe(false);
     expect(svc.pendingOpenedDeletes.has('l-old')).toBe(true);
     expect(store.rows.map((r) => r.id)).toEqual(['l']);
+  });
+});
+// ── 8. P11 — the claim deletes nothing except a stale plan; a held row is never expired from under it ───────────────────
+describe('8. P11 — the claim holds, it does not delete', () => {
+  it('source: promoteSignal has exactly one row delete, and it sits in the stale-plan branch', () => {
+    const s = src(RTB);
+    const body = stripComments(block(s, s.indexOf('async promoteSignal(')));
+    const deletes = Array.from(body.matchAll(/storage\.deleteRtbSignals(ByIds)?\(/g));
+    expect(deletes).toHaveLength(1);
+    const at = deletes[0].index!;
+    const branch = body.lastIndexOf("_p11 === 'stale'", at);
+    expect(branch, 'the only delete must follow the stale-plan test').toBeGreaterThanOrEqual(0);
+    expect(body.slice(branch, at)).not.toMatch(/\}\s*else/);
+  });
+
+  it('a successful claim writes no delete', async () => {
+    store.rows = [row('a')];
+    await hold('a');
+    expect(store.deletes).toEqual([]);
+    expect(store.rows.map((r) => r.id)).toEqual(['a']);
+    expect(await readyToBuyService.finalizePromotion('a', 'RESTORE_GLOBAL')).toBe('released');
+  });
+
+  it('expireSignal on a held row deletes nothing and leaves the hold in place', async () => {
+    store.rows = [row('a')];
+    await hold('a');
+    await readyToBuyService.expireSignal('a', 'ttl');
+    expect(store.deletes).toEqual([]);
+    expect(readyToBuyService.isRowClaimed('a')).toBe(true);
+    expect(await readyToBuyService.finalizePromotion('a', 'RESTORE_GLOBAL')).toBe('released');
   });
 });

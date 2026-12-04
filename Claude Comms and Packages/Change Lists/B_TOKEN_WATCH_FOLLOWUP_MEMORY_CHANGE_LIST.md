@@ -1216,3 +1216,22 @@ The census paragraph above is corrected in place. Re-read 2026-12-04T03:37Z from
 - **Decision, not defect** (rule 24 outcome 2): should the hourly peak also mint? Recommendation: keep grading the settled size, as designed; the hourly feed-watch already records the peak.
 - **Prediction, pre-registered:** the store was 9,483,918,285 B at 03:34Z today; the 2026-12-04 06:00Z run should read over 8 GiB after the drain and mint `token-watch-store-over_cap` (critical). Result to be appended after 06:00Z.
 - `NOT RE-READ`: the reclaim arithmetic above (sum of tier + prune + cold-offbox vs the feed-watch delta) was not routed to a fresh reader.
+
+## Step 4 CLEARED — 2026-12-04 (Langston `1578260354109145152`, 04:03:13Z)
+
+**Verdict:** Step 4 cleared on the re-file trim. He re-derived C1, C3 and C4 himself (C4 run, not predicted: `test_p10_refile_trim` 34/0, `mutate_p10_refile_trim` 18/18 killed, `test_p10_bound_exit` 57/0, on the ref's modules in his scratch). (a) cleared on his own read of `due-census.json`, cell for cell; the copy inflation shows in the census alone — the 166 read-and-held buckets average 8,358,684 B against 354,802 B for the 1,835 unread ones (23.6×). (b) accepted as a decision (rule 24 outcome 2; the cap grade stays on the settled size).
+
+**C2 — `RULED ON REPORTED FACT`, not load-bearing.** He cannot run the memory arms (they need root and ≥10 GiB free; Helsinki had 9,138,860,032 B). His basis for not needing it: the trim's footprint is bounded by construction at the ref (one line at a time; `plans` one small tuple per bucket; `kinds` four ints).
+
+**Correction to (b), accepted.** "The hourly feed-watch already records the peak" is withdrawn: it is a journal line, uid-filtered outside root, with no alert keyed on it — the peak has no reader and no page.
+**Successor test (Langston), carried as a close condition of this batch:** if a 06:00Z store-watch grade still reads over 8 GiB **seven days after the trim is installed**, the peak needs a carrier (cheapest: the daily row's body carries the day's max hourly reading) — that becomes a proposal for Kyle's list via PM. If every grade in that window is under 8 GiB, the question dissolves and is recorded so here. The window is a length-is-the-point period (§9.4); it starts at the install.
+
+**Non-blocking mutant — checked in.** `tests/mutate_p10_refile_trim.py` gains *"the by-kind counts are taken at the read, not the rename"* (the pre-fix shape at `5b042cdd8`: `_add_counts` after the `kinds` dict, both later calls removed). Run on Helsinki (Linux) from this commit's tree: baseline `test_p10_refile_trim` 34/0; mutants 19/19 KILLED, 0 NOT-APPLIED, rc 0; the new mutant is killed first by `FAIL T5a COUNTS ON ABORT`. ⚠️ A run on the Windows clone is non-discriminating — the unmutated T1 fails there on line endings, so every mutant reads KILLED; only a Linux run counts.
+
+**Step-5 install readback — the four items Langston requires:**
+1. `bounded: true` on the run read (an unbounded first run leaves `refile_trim` all-zero and must not read as "installed and working").
+2. The whole `refile_trim` block — `buckets_trimmed`, `buckets_untouched`, `lines_removed`, the four by-kind counts **summing** to it, `bytes_before`/`bytes_after`, `stale_tmp_removed`, `abandoned: null`, and `stage_errors` without `refile_trim`.
+3. `due/` before and after from a **tier-run `due-census.json`** (deploy-readable, so he verifies both ends), not a `du`; `kept_spent_window` is the cell to watch.
+4. The next 06:00Z grade with its store figure.
+
+**Out of scope, proposed via PM (not placed):** a retention sweep on `/home/langston/scratch` (owner CC-INFRA) — his own measurement: 4,409,717,373 B over 367 dirs, 1,105,258,760 B older than 7 days; clearing the >7 d set alone leaves Helsinki short of the 10 GiB floor. `DISPOSITION: own batch — proposal for Kyle's list via PM, not placed.`
