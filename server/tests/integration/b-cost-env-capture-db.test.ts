@@ -139,12 +139,31 @@ describe.skipIf(!DB)('B-COST-ENV-CAPTURE cost_environment_snapshots CHECKs on re
     expect(constraint).toBe('cost_env_class_captured_uniq');
   });
 
-  it('carries exactly the 17 named CHECK/UNIQUE constraints', async () => {
+  it('carries exactly the 17 named CHECK/UNIQUE constraints — the SET, not only the count', async () => {
     const { rows } = await client.query(
-      `SELECT count(*)::int AS n FROM pg_constraint
-        WHERE conrelid = 'public.cost_environment_snapshots'::regclass AND contype IN ('c', 'u')`,
+      `SELECT conname FROM pg_constraint
+        WHERE conrelid = 'public.cost_environment_snapshots'::regclass AND contype IN ('c', 'u')
+        ORDER BY conname COLLATE "C"`,
     );
-    expect(rows[0].n).toBe(17);
+    expect(rows.map((r: { conname: string }) => r.conname)).toEqual([
+      'cost_env_asset_class_chk',
+      'cost_env_build_sha_chk',
+      'cost_env_class_active_chk',
+      'cost_env_class_captured_uniq',
+      'cost_env_fee_maker_finite_chk',
+      'cost_env_fee_provenance_chk',
+      'cost_env_fee_reason_chk',
+      'cost_env_fee_taker_finite_chk',
+      'cost_env_mode_chk',
+      'cost_env_sample_count_chk',
+      'cost_env_slip_provenance_chk',
+      'cost_env_slippage_finite_chk',
+      'cost_env_slippage_reason_chk',
+      'cost_env_spread_p50_finite_chk',
+      'cost_env_spread_p95_finite_chk',
+      'cost_env_spread_provenance_chk',
+      'cost_env_spread_reason_chk',
+    ]);
   });
 
   it('seeds the retention constant the B75 sweep reads: one row, scope *, the jsonb number 30', async () => {

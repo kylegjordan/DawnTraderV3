@@ -178,3 +178,24 @@ Labels: **NOT RE-READ** = a load-bearing claim no fresh reader checked; it rests
 - **Unit:** all `b-cost-env-capture-writer.test.ts` cases pass in the same run.
 - The one `Test Files 1 failed (1)` line in that log belongs to the step **"Enum parity (advisory, not required)"**,
   which is not part of this batch and does not gate the job.
+
+### STEP-4 VERDICT AND FOLD (added 2026-12-04)
+
+**Langston: PROCEED WITH CONDITIONS** (Discord, on the dispatch staged at
+`/home/langston/inbox/B-COST-ENV-CAPTURE/step4_dispatch.md`). Nothing blocks the Step-6 deploy. Folded in one commit:
+
+| # | condition | where it landed |
+|---|---|---|
+| 1 | name the `MAX_COST_BOUND` (0.02) censoring of the crypto spread | writer header: the crypto p50/p95 are percentiles over an upper-tail-truncated population; a p95 of exactly 0.02 means "at or above the ceiling" |
+| 2 | positive control on the never-defaults-to-zero test | unit test: both regexes are shown firing on `y ?? 0` / `y \|\| 0` |
+| 3 | assert the constraint SET, not only the count | integration test: the 17 names, `ORDER BY conname COLLATE "C"`, `toEqual` |
+| 4 | tighten "read-only" | writer header: never INSERTS into the cache; causes the same lazy eviction of an expired entry as any reader |
+| 6 | slippage reason on a failed friction read | `slippage_reason = 'FRICTION_READ_FAILED'` (fees keep `FEE_READ_FAILED`); the migration's reason CHECK constrains presence only, not the value |
+| obs. | "a failed read never blocks the other class's row" | writer header: reads are isolated, but ONE insert carries both rows |
+
+**Carried forward, not code now:**
+- **#11 — Step-11 close condition (named):** a real-PostgreSQL case with two rows straddling the floored retention
+  cutoff, asserting the survivor. The unit harness (`:435`) is fully mocked and does not exercise the DELETE predicate.
+  Step 6 is safe without it: the table is empty, nothing is age-eligible for 30 days, and the cutoff is day-floored.
+- **Condition 5 — Step-10 fold:** the P9 body also asserts the newest `captured_at` is recent.
+- **Condition 1 — Step-10 item:** the same censoring note in the System Manual.
