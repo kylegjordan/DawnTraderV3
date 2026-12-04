@@ -15,7 +15,7 @@ Every code citation is `path:line` at `origin/migration/aws-supabase` as fetched
 | 1 | Scope §0: about **2,376** bars lost on 12-03 (marked NOT RE-READ) | about **2,440** bars | Progress report §4 (`B_XSTOCK_BAR_AVAILABILITY_PROGRESS_REPORT.md:71`): 419 stored rows in the 21:00–21:49Z slots against a mean of 2,858 for the same slots on Dec 1 and Dec 2. The scope used a single reference day (2,795). |
 | 2 | R2prime verdict "12-09" | stored grade **2026-12-10 00:15Z**; event `48fce948` 00:45Z | Langston Step-1 C3; DEPLOY_WINDOWS row for `B-XSTOCK-BAR-AVAILABILITY`. |
 | 3 | 12-03 buffer at the stop "50,000 rows" (unsplit) | **50,000 = 919 stored winners + 49,081 superseded** (456+463 rows; 26,111+22,970 superseded) | Langston's conservation correction on alert `51e2f701`'s buffer readback. |
-| 4 | Scope §3: "Recovery source — not established" (REST untested) | **REFUTED — there is no recovery source.** xStock REST is a dead path (`ACTIVE_PATH_FLOW.md:58`); the DBS backfill rebuilds FROM `xstock_spot_ohlc_1m` (System Impact Map line 1688), so it is circular. | Read at the ref. |
+| 4 | Scope §3: "Recovery source — not established" (REST untested) | **REFUTED — there is no recovery source.** xStock REST is a dead path (`ACTIVE_PATH_FLOW.md:341`, `:345`; `equity-spot-archiver.ts:163-165` — cite corrected per Langston C-12; `:58` was the census-table header); the DBS backfill rebuilds FROM `xstock_spot_ohlc_1m` (System Impact Map line 1688), so it is circular. | Read at the ref. |
 | 5 | Reconnect snapshot depth "not established" | **1 bar per symbol** — measured 2026-12-04T02:18:38Z (probe on `NVDA/USD`; the 12-03 restart's 21:00Z bucket independently shows 228 events on 219 symbols) | Depth probe + progress report §4. |
 
 ⇒ Rows 4 and 5 together make **objective 3a binding**: a frame the intake refuses is gone for good. Nothing downstream can refill it.
@@ -120,7 +120,7 @@ There is **no shed for xStock**: `writer:868-876` preserves and re-alerts instea
 | D | question | answer |
 |---|---|---|
 | D1 | What does "nothing lost" need? | **3a**: every delivered frame reaches a counted outcome: accepted, guard-rejected, refused at the bound, or refused by the fence. No silent skip. **3b**: whether a frame refused at the bound counts as "lost" in Kyle's sense — there is no recovery source, so it is permanent. That is a Kyle call (C1), priced in §7. |
-| D2 | When is it safe to reopen without a refill-refail loop? | Reopen exactly when the writer accepts again. **No hysteresis band is needed, because the buffer can only drain in flush-sized steps** (§3.4): at the bound no frame is pushed, so a successful flush or a PERMANENT drop takes the buffer from 50,000 down to near zero in one step, not one frame at a time. If the database stays down, the buffer stays full, every frame is refused and counted, and nothing loops. Mechanism claim — routed to the fresh reader (§8). |
+| D2 | When is it safe to reopen without a refill-refail loop? | Reopen exactly when the writer accepts again. **No hysteresis band is needed** — conclusion stands, reason corrected per Langston C-5 (§10): the drain is `n = existingXstockFlush?.rawCount ?? buf.length` (`writer:753`), the count **reserved before the buffer grew**, with no lower bound (12-03 measured two splices, 26,567 + 23,433, not one step to near zero). A small reserved flush that fails for minutes can drain a sliver, reopen intake and re-hit the bound. What bounds that is the 5 s flush timer (`writer:37`) plus the next flush reserving the whole buffer. Hence P2 treats re-entry inside one fault as the same episode and P4 mints no fresh page on re-entry inside a short window. If the database stays down, the buffer stays full, every frame is refused and counted, and nothing loops. Mechanism claim — routed to the fresh reader (§8). |
 | D3 | Escalation, given #918 | Restart is ruled out (C2; #918: a restart discards the last flush window). Escalation is the in-process reopen plus a page per episode. The page must not be suppressed by the previous episode's row (§3.6). |
 | D4 | Why was the DB slow? | §3.8: not settleable; the batch does not depend on it. |
 | D5 | R2prime build census | Any deploy before 2026-12-10 00:45Z crosses the R2prime window and must carry `--in-window B-XSTOCK-BAR-AVAILABILITY` (C3). The drill runs after 00:45Z, or under its own DEPLOY_WINDOWS row (C4, §6). |
@@ -235,3 +235,23 @@ The plan has five parts:
 - run the live test after the R2prime verdict on Dec 10.
 
 Kyle's call is whether a few seconds of loss while the database is truly down is acceptable. The plan recommends yes, because the alternative is a new disk store.
+
+---
+
+## 10. LANGSTON'S STEP-2 RULING — PROCEED WITH CONDITIONS C-5 TO C-12 (Discord 1578242337719591003, at `3086780fb`)
+
+Both open items are ruled; Step 3 starts with none open. The plan rows above are amended by this table, which governs where they differ.
+
+| C | ruling | plan change |
+|---|---|---|
+| C-5 | No hysteresis: conclusion stands, reason was wrong (drain is the pre-reserved `rawCount`, `writer:753`, no lower bound). | D2 reason corrected (§4). **P2:** a re-entry to the bound inside one fault is the SAME episode. **P4:** no fresh critical page on a re-entry inside a short window. |
+| C-6 | P3: **drop-and-count**; retention refused (a true PERMANENT fails forever, so retention pins the buffer at the bound and needs a restart — the exact condition KD-183 removes). | **P3 becomes:** keep the existing PERMANENT splice, add `droppedPermanent` (frame count) to the identity and to the episode record. No retention. |
+| C-7 | P4 actor: a **new** machine actor in `ALERT_ACTORS` for `ohlc-batch-writer.ts`, transport `engine`; not `xstock-bar-repair`. `resolution_evidence` is the only durable per-episode record. | **P4:** new actor; evidence carries refused count, first/last refused `(symbol, interval_begin)`, start and end — checked in the Step-4 diff, not prose. |
+| C-8 | Removing the latch makes the per-frame `console.error` at `writer:578` fire once per frame for a whole outage (measured floor 3.91 frames/s off-hours; derived ≈425/s in session). | **P1 adds:** throttle that line — first refusal, periodic, episode summary. |
+| C-9 | P2 must not add a throw arm: `xstock-bar-availability.ts:245-246` throws; archiver state cannot be imported back into the writer (circular). | **P2:** every term writer-side — the archiver reports guard-rejects through a writer-side note function — or the extended reconciliation is reported, never thrown. |
+| C-10 | P5 env-flag drill refused. Drill at the production bound by inducing the real cause: a conflicting lock on the projection target from a separate staging session → PROJECTION TIMEOUT past the 20 s `SET LOCAL` → buffer fills at the real rate → genuine refusal at 50,000 → release → flush succeeds → intake reopens, no restart. | **P5:** env flag struck (no longer UNAUDITED — refused). Step 3 audits the lock target, time-box and kill path. Drill after 2026-12-10T00:45Z. |
+| C-11 | Shrinking the gap to seconds may stop the Step-9 continuity gate failing, which was the latch's stated visibility purpose (`archiver:149-154`). | **P7:** state what the continuity gate does with a short counted gap, so objective 6 ends with no less visibility than before. |
+| C-12 | Cite fix for "xStock REST is a dead path". | Fixed in §0 row 4. |
+
+Langston recorded as RULED ON REPORTED FACT (not load-bearing on this gate): P6's per-minute loss estimate, the 19 s window, §0 row 5's 1-bar reconnect depth, the 2,440-bar figure. P6 is decision-only and with PM for Kyle.
+
