@@ -164,6 +164,8 @@ import { SCORE_WEIGHTS } from '../config/score-weights.config.js';
 import { calculatePairRegime, getRegimeWeight, calculateRegimeScore, getNormalizedRegimeWithDetails } from '../core/metrics/market-regime.js';
 // Phase 13: Market Context Engine for centralized indicator + regime computation
 import { getMarketContextEngine } from './market-context-engine.js';
+// B-XSTOCK-ATR-RECORD (KD-165): the one helper that builds the exit ATR record.
+import { buildAtrAtExitRecord } from './atr-record.js';
 // Phase 14 HF6: StrategyEngine for strategy-specific detect functions
 import { StrategyEngine, type StrategySignal, stampMaxHoldingMs } from './strategy-engine.js';
 import type { PatternInput, GateDisposition } from '../strategies/strategy-helpers.js';
@@ -3370,14 +3372,19 @@ async function archiveVtsExit(
       exitPrice !== null && Number.isFinite(exitPrice) && trade.entryPrice && trade.stopLoss && trade.entryPrice !== trade.stopLoss
         ? (exitPrice - trade.entryPrice) / Math.abs(trade.entryPrice - trade.stopLoss)
         : undefined;
+    // ⛔ `3n.q3` P9 (`#1075`): the CARRIED class — the ticker re-derivation labelled every collision-ticker xStock close
+    // (MET, DASH, CVX, …) `crypto_spot`. The ticker resolver is only the fallback for a missing or invalid stamp.
+    // Resolved ONCE here so the archive row and the P5 MCE read below use the same class.
+    const exitAssetClass = asValidAssetClass(trade.assetClass) ?? vtsResolveClassOrLoggedDefault(trade.symbol);
+    // B-XSTOCK-ATR-RECORD P5 (KD-165): same helper as the engine (P4) — value and as-of from ONE MCE read (C-2).
+    const atrExit = buildAtrAtExitRecord(getMarketContextEngine().getLastContextAtr(trade.symbol, exitAssetClass), trade.atrAtOpen, now);
     archiveExitDecision({
       mode: 'vts', // ITEM-4 step 2 (D1): carried entry-stamp
       tradeId: trade.id,
       symbol: trade.symbol,
       exchange: 'kraken',
-      // ⛔ `3n.q3` P9 (`#1075`): the CARRIED class — the ticker re-derivation labelled every collision-ticker xStock close
-      // (MET, DASH, CVX, …) `crypto_spot`. The ticker resolver is only the fallback for a missing or invalid stamp.
-      assetClass: asValidAssetClass(trade.assetClass) ?? vtsResolveClassOrLoggedDefault(trade.symbol),
+      // ⛔ `3n.q3` P9 (`#1075`): the CARRIED class (resolved above as `exitAssetClass`).
+      assetClass: exitAssetClass,
       source: 'vts-runner',
       strategy: trade.strategy,
       exitReason: mappedReason,
@@ -3386,6 +3393,7 @@ async function archiveVtsExit(
       pnlPct: pnlPercent !== null ? Number(pnlPercent) : undefined,
       rMultiple,
       durationMin,
+      atrAtExit: atrExit.atrAtExit ?? undefined, // archiver maps undefined → SQL NULL (:123), never 0
       regimeAtEntry: trade.regime,
       dbsAtEntry: trade.pairDirectionalBiasScore,
       // B70.2 (2026-05-05) — full closed-trade context per Kyle directive.
@@ -3442,6 +3450,11 @@ async function archiveVtsExit(
         pairIdHash: trade.pairIdHash,
         // ATR at open (B73.1)
         atrAtOpen: trade.atrAtOpen,
+        // B-XSTOCK-ATR-RECORD P5: source, as-of and stale value — jsonb keys, not columns. `atrAtOpen` above is
+        // kept as the runner always wrote it (raw carried value); the helper's normalized copy is not spread here.
+        atrAtExitSource: atrExit.snapshot.atrAtExitSource,
+        atrAtExitAsOf: atrExit.snapshot.atrAtExitAsOf,
+        atrAtExitStaleValue: atrExit.snapshot.atrAtExitStaleValue,
         // ── B-TRADE-RECORD-RETENTION leg 2 (2026-07-30) — entry-mode preservation ──
         // These four live ONLY as typed columns on vts_open_trades (split out of the
         // `context` residue by splitTradeForPersist), and that table's closed rows are

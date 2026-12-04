@@ -291,6 +291,8 @@ import { classifyOpenOutcome, type PromotionVerdict } from './promotion-outcome-
 import { assignCohortHash as assignCohortHashForPersistence } from './per-underlying-cap';
 // B67.2.1: read regime confidence + macro modifier + phase from MCE at trade-open
 import { getMarketContextEngine } from './market-context-engine';
+// B-XSTOCK-ATR-RECORD (KD-165): the one helper that turns an ATR into the open stamp and the exit record.
+import { atrAtOpenStamp, buildAtrAtExitRecord } from './atr-record';
 import { aj16Diagnostic } from './aj16-rtb-diagnostic';
 import { aj17DiagnosticRunner } from './aj17-diagnostic-runner';
 import { aj19bDiagnostic } from './aj19b-lifecycle-diagnostic';
@@ -5360,6 +5362,13 @@ export class ActiveExecutionEngine {
         if (assetClass === null) {
           console.warn(`[B70][ARCH] paper exit-decision archive skipped — unclassifiable ${position.symbol} (no valid asset class)`);
         } else {
+        // B-XSTOCK-ATR-RECORD P4 (KD-165): the ATR at exit and its as-of come from ONE MCE read, built
+        // by the one helper so the value can never be written without its as-of (Langston C-2).
+        const _atrExit = buildAtrAtExitRecord(
+          getMarketContextEngine().getLastContextAtr(position.symbol, assetClass),
+          (position.metadata as Record<string, unknown> | null)?.atr_at_open,
+          Date.now(),
+        );
         archiveExitDecision({
           mode: tradingModeToRunMode(this.mode), // ITEM-4 step 2 (D1): this engine's OWN mode
           tradeId: positionId,
@@ -5374,6 +5383,7 @@ export class ActiveExecutionEngine {
           pnlPct: netPnlPercent,
           rMultiple,
           durationMin: holdDurationMs / 60000,
+          atrAtExit: _atrExit.atrAtExit ?? undefined, // archiver maps undefined → SQL NULL (:123), never 0
           stateSnapshot: {
             mode: this.mode,
             quantity,
@@ -5386,6 +5396,8 @@ export class ActiveExecutionEngine {
             netPnl,
             priceSource,
             sourcePool: (position as any).sourcePool,
+            // P4: atrAtOpen, atrAtExitSource, atrAtExitAsOf, atrAtExitStaleValue — jsonb keys, not columns.
+            ..._atrExit.snapshot,
           },
         });
         } // P19-B4a (C4): end assetClass-present guard
@@ -7774,7 +7786,11 @@ export class ActiveExecutionEngine {
           expectancyEV: expectancyResult.ev, // Directive 11.8B: Net expectancy
           // B65.2 (2026-04-23): volatility snapshot at open, consumed by the
           // trailing-exit engine at every subsequent exit-check cycle.
-          atr_at_open: (signal as any)?.metadata?.atr ?? 0,
+          // B-XSTOCK-ATR-RECORD P2 (KD-165): write the key ONLY when the signal carried a positive
+          // finite ATR. The old `?? 0` stored a literal 0 that every reader (exit check :4254, the
+          // TEC's floor test, storage's carried-key list) already treats as "no ATR" — but a stored 0
+          // reads as a MEASURED zero in any study, which is the record defect this batch removes.
+          ...atrAtOpenStamp((signal as any)?.metadata?.atr),
           // reorg-B3.1 (#378): read the at-queue DI carried on the promoted signal (reorg-B3) so the
           // trailing-exit engine sees the REAL routing-time DI, not the constant 50 that the dead
           // metadata.DI read always produced. Falls back to the legacy metadata.DI then 50 for any
