@@ -21,6 +21,7 @@
 import { EventEmitter } from 'events';
 import { activeOperationQueue, liveOperationQueue } from '../utils/operation-queue.js';
 import { storage } from '../storage.js';
+import { publishProbe } from '../db-reachability-probe.js';
 
 // ========================================
 // Type Definitions
@@ -606,6 +607,9 @@ class HealthMonitor extends EventEmitter {
    * Check database health
    */
   private async checkDBHealth(): Promise<DBHealth> {
+    // B-DB-REACHABILITY-ALERT P-1: the beat-start time, taken BEFORE the query, so the subscriber can discard a
+    // late-arriving older beat. Every beat publishes exactly one result; nothing below changes what this returns.
+    const beatStartedAt = Date.now();
     try {
       const { db } = await import('../db.js');
       
@@ -613,6 +617,7 @@ class HealthMonitor extends EventEmitter {
       const start = Date.now();
       await db.execute('SELECT 1');
       const queryTime = Date.now() - start;
+      publishProbe({ ok: true, queryMs: queryTime, at: beatStartedAt });
 
       const slowQueries = queryTime > 500 ? 1 : 0;
       const ok = queryTime < 1000;
@@ -629,6 +634,7 @@ class HealthMonitor extends EventEmitter {
         details: { lastQueryMs: queryTime },
       };
     } catch (error: any) {
+      publishProbe({ ok: false, error, at: beatStartedAt });
       console.error('[41F-C][CHECK] Error checking DB:', error.message);
       return {
         ok: false,
