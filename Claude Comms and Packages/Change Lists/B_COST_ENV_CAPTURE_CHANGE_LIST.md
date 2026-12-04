@@ -160,3 +160,21 @@ Labels: **NOT RE-READ** = a load-bearing claim no fresh reader checked; it rests
   unreachable**, so in CI it either runs or fails. CI runs `db:migrate` against Postgres 17 before the suite, so the
   test exercises the migrated table, including the migration's own `$check$`. **The Step-5 report will cite the CI log
   line showing it RAN, not skipped.**
+
+### CI EVIDENCE (added 2026-12-04, after the push)
+
+- **CI fix commit `3d27c31c1`** — the first CI run failed the KD-100 direct-connection ledger check, because the new
+  integration test opens its own database connection. Fix: `scripts/db-helper-retire/surface-baseline.json` +7 and
+  `typed-exclusions.json` +1, registering the test as a typed test-only surface. No product code changed.
+- **CI run `47262034363` — success, all 4 jobs green, head `5fb55834e4251fa7f8b3ae892c5484219d40cf42`** (contains
+  `fb3ec4554` and `3d27c31c1`). Job ids: `144804505816`, `144804506169`, `144804506178`, `144804824155`.
+- **Suite summary (Test Suite → Run tests):** `Test Files 499 passed (499)` · `Tests 6750 passed | 3 skipped (6753)`.
+- **The integration test RAN — it was not skipped.** Ten `✓ server/tests/integration/b-cost-env-capture-db.test.ts >
+  B-COST-ENV-CAPTURE cost_environment_snapshots CHECKs on real PostgreSQL > …` lines, including "refuses NaN in every
+  numeric value column", "refuses Infinity …", "refuses -Infinity …", "refuses a second row for the same class at the
+  same moment", "carries exactly the 17 named CHECK/UNIQUE constraints", and "seeds the retention constant the B75
+  sweep reads: one row, scope *, the jsonb number 30". (PREVIOUSLY STATED: 9 tests. NOW: 10. REASON: recount from the
+  CI log.)
+- **Unit:** all `b-cost-env-capture-writer.test.ts` cases pass in the same run.
+- The one `Test Files 1 failed (1)` line in that log belongs to the step **"Enum parity (advisory, not required)"**,
+  which is not part of this batch and does not gate the job.
