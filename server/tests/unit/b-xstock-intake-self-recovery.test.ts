@@ -1,6 +1,6 @@
 // B-XSTOCK-INTAKE-SELF-RECOVERY (KD-183; Langston Step-2 PROCEED, pre-audit §10 C-5..C-11).
-// A fail-stop at the xStock buffer bound must clear by itself: intake re-opens on the first frame the
-// writer accepts again, the interruption is kept as an EPISODE record, and the fail-stop page resolves
+// A fail-stop at the xStock buffer bound must clear by itself: intake re-opens as soon as a flush drains
+// the buffer below its bound (C-14), the interruption is kept as an EPISODE record, and the fail-stop page resolves
 // itself with that record as evidence after intake has stayed open for the settle window.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -95,7 +95,7 @@ const refusalLines = () => errorSpy.mock.calls
   .filter((c: unknown[]) => String(c[0]).includes('[REFUSING]')).length;
 
 describe('B-XSTOCK-INTAKE-SELF-RECOVERY — intake recovers without a restart', () => {
-  it('refuses at the bound, re-opens on the first frame after the drain, and resolves its page after the settle window', async () => {
+  it('refuses at the bound, re-opens when the writer drains, and resolves its page after the settle window', async () => {
     fillToBound('A');
     expect(bufferOhlcBar('xstock_spot', bar('REFUSED1/USD'))).toBe('bound');
     expect(bufferOhlcBar('xstock_spot', bar('REFUSED2/USD'))).toBe('bound');
@@ -147,7 +147,8 @@ describe('B-XSTOCK-INTAKE-SELF-RECOVERY — intake recovers without a restart', 
     const startedAt = _getXstockIntakeEpisodeForTest()!.startedAt.toISOString();
 
     await flushAssetClass('xstock_spot');
-    fillToBound('B'); // the first of these re-opens intake
+    // The drain re-opened intake (C-14); the B frames are then all accepted.
+    fillToBound('B');
     expect(_getXstockIntakeEpisodeForTest()!.reopenedAt).not.toBeNull();
     expect(bufferOhlcBar('xstock_spot', bar('R2/USD'))).toBe('bound');
 
@@ -185,6 +186,46 @@ describe('B-XSTOCK-INTAKE-SELF-RECOVERY — intake recovers without a restart', 
     // The page that was just resolved is raised again for the continuing interruption.
     await vi.waitFor(() => expect(state.addAlert).toHaveBeenCalledTimes(2));
   }, 60_000);
+
+  it('C-13: re-raises the page even when the resolve found NO row to resolve (hand-resolved or never raised)', async () => {
+    fillToBound('A');
+    expect(bufferOhlcBar('xstock_spot', bar('R1/USD'))).toBe('bound');
+    await vi.waitFor(() => expect(state.addAlert).toHaveBeenCalledTimes(1));
+    await flushAssetClass('xstock_spot');
+    fillToBound('B');
+    const reopenedAt = _getXstockIntakeEpisodeForTest()!.reopenedAt!;
+
+    state.resolve.mockImplementationOnce(async () => {
+      expect(bufferOhlcBar('xstock_spot', bar('MID/USD'))).toBe('bound');
+      return []; // no non-resolved row existed on the key
+    });
+    expect(await settleXstockIntakeEpisode(reopenedAt + XSTOCK_INTAKE_EPISODE_SETTLE_MS)).toBe(false);
+    expect(_getXstockIntakeEpisodeForTest()).not.toBeNull();
+    // The continuing interruption is paged; under the old `resolved.length > 0` gate this stayed at 1.
+    await vi.waitFor(() => expect(state.addAlert).toHaveBeenCalledTimes(2));
+  }, 60_000);
+
+  it('C-14: the drain alone ends the refusal — a quiet market settles on time with no further frame', async () => {
+    fillToBound('A');
+    expect(bufferOhlcBar('xstock_spot', bar('R1/USD'))).toBe('bound');
+    await vi.waitFor(() => expect(state.addAlert).toHaveBeenCalledTimes(1));
+
+    // Control arm: a flush that FAILS (transient) leaves the buffer at its bound, and intake has not re-opened.
+    state.write.mockRejectedValueOnce(new Error('connection reset after COMMIT'));
+    await flushAssetClass('xstock_spot');
+    expect(_getXstockIntakeEpisodeForTest()!.reopenedAt).toBeNull();
+    expect(await settleXstockIntakeEpisode(Date.now() + 10 * XSTOCK_INTAKE_EPISODE_SETTLE_MS)).toBe(false);
+
+    // The retry succeeds and drains. No frame arrives afterwards (weekend quiet).
+    const before = Date.now();
+    await flushAssetClass('xstock_spot');
+    const reopenedAt = _getXstockIntakeEpisodeForTest()!.reopenedAt;
+    expect(reopenedAt).not.toBeNull();
+    expect(reopenedAt!).toBeGreaterThanOrEqual(before);
+    expect(await settleXstockIntakeEpisode(reopenedAt! + XSTOCK_INTAKE_EPISODE_SETTLE_MS)).toBe(true);
+    expect(state.resolve).toHaveBeenCalledTimes(1);
+    expect(_getXstockIntakeEpisodeForTest()).toBeNull();
+  }, 30_000);
 
   it('a failed resolve keeps the episode and the next tick retries it', async () => {
     fillToBound('A');
