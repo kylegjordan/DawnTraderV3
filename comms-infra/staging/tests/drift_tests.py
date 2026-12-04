@@ -121,6 +121,12 @@ FILES = {
     "comms-infra/discord/dt-deploy-notice.py": ("/usr/local/bin/dt-deploy-notice", 0o755),
     "comms-infra/systemd/dt-deploy-notice.service": ("/etc/systemd/system/dt-deploy-notice.service", 0o644),
     "comms-infra/systemd/dt-deploy-notice.timer": ("/etc/systemd/system/dt-deploy-notice.timer", 0o644),
+    "comms-infra/helsinki/helsinki-tmp-retention": ("/usr/local/bin/helsinki-tmp-retention", 0o755),
+    "comms-infra/systemd/helsinki-tmp-retention.service": ("/etc/systemd/system/helsinki-tmp-retention.service", 0o644),
+    "comms-infra/systemd/helsinki-tmp-retention.timer": ("/etc/systemd/system/helsinki-tmp-retention.timer", 0o644),
+    "comms-infra/systemd/helsinki-tmp-retention-retry.service": ("/etc/systemd/system/helsinki-tmp-retention-retry.service", 0o644),
+    "comms-infra/systemd/helsinki-tmp-retention-retry.timer": ("/etc/systemd/system/helsinki-tmp-retention-retry.timer", 0o644),
+    "comms-infra/helsinki/tmpfiles.d/tmp.conf": ("/etc/tmpfiles.d/tmp.conf", 0o644),
 }
 for rp in list(FILES) + ["comms-infra/staging/dtmint-authorized_keys"]:
     dst = os.path.join(work, rp)
@@ -145,6 +151,10 @@ shutil.chown(T + "/var/lib/dt-deploy-notice", "langston", "langston")
 os.makedirs(T + "/var/log/dt-deploy-notice")         # B-2: the watcher's LogsDirectory, langston-owned
 os.chmod(T + "/var/log/dt-deploy-notice", 0o755)
 shutil.chown(T + "/var/log/dt-deploy-notice", "langston", "langston")
+os.makedirs(T + "/opt/helsinki-tmp-retention")      # B-HELSINKI-DISK-RETENTION: the remover's state dir
+os.chmod(T + "/opt/helsinki-tmp-retention", 0o755)
+open(T + "/opt/helsinki-tmp-retention/installed.sha", "w").write("0" * 40 + NL)
+os.chmod(T + "/opt/helsinki-tmp-retention/installed.sha", 0o644)
 
 
 def stamp(age=0):
@@ -169,10 +179,18 @@ def systemd(**over):
                     "agent-unit-failure@dt-install-drift.service": {"fragment": SS + "agent-unit-failure@.service"},
                     "dt-deploy-notice.service": {"fragment": SS + "dt-deploy-notice.service"},
                     "dt-deploy-notice.timer": {"fragment": SS + "dt-deploy-notice.timer"},
-                    "agent-unit-failure@dt-deploy-notice.service": {"fragment": SS + "agent-unit-failure@.service"}},
+                    "agent-unit-failure@dt-deploy-notice.service": {"fragment": SS + "agent-unit-failure@.service"},
+                    "helsinki-tmp-retention.service": {"fragment": SS + "helsinki-tmp-retention.service", "dropins": [SS + "helsinki-tmp-retention.service.d/onfailure.conf"]},
+                    "helsinki-tmp-retention.timer": {"fragment": SS + "helsinki-tmp-retention.timer"},
+                    "helsinki-tmp-retention-retry.service": {"fragment": SS + "helsinki-tmp-retention-retry.service", "dropins": [SS + "helsinki-tmp-retention-retry.service.d/onfailure.conf"]},
+                    "helsinki-tmp-retention-retry.timer": {"fragment": SS + "helsinki-tmp-retention-retry.timer"},
+                    "agent-unit-failure@helsinki-tmp-retention.service": {"fragment": SS + "agent-unit-failure@.service"},
+                    "agent-unit-failure@helsinki-tmp-retention-retry.service": {"fragment": SS + "agent-unit-failure@.service"}},
           "timers": {"agent-staging-session.timer": {"is-enabled": "enabled", "is-active": "active"},
                      "dt-install-drift.timer": {"is-enabled": "enabled", "is-active": "active"},
-                     "dt-deploy-notice.timer": {"is-enabled": "enabled", "is-active": "active"}}}
+                     "dt-deploy-notice.timer": {"is-enabled": "enabled", "is-active": "active"},
+                     "helsinki-tmp-retention.timer": {"is-enabled": "enabled", "is-active": "active"},
+                     "helsinki-tmp-retention-retry.timer": {"is-enabled": "enabled", "is-active": "active"}}}
     for k, v in over.items():
         st[k].update(v)
     json.dump(st, open(SYSJ, "w"))
@@ -186,10 +204,11 @@ def install_all():
             os.unlink(dst)
         shutil.copyfile(os.path.join(work, rp), dst)
         os.chmod(dst, mode)
-    d2 = T + "/etc/systemd/system/dt-install-drift.service.d/onfailure.conf"
-    os.makedirs(os.path.dirname(d2), exist_ok=True)
-    shutil.copyfile(os.path.join(work, "comms-infra/systemd/onfailure.conf"), d2)
-    os.chmod(d2, 0o644)
+    for u in ("dt-install-drift", "helsinki-tmp-retention", "helsinki-tmp-retention-retry"):
+        d2 = T + "/etc/systemd/system/%s.service.d/onfailure.conf" % u
+        os.makedirs(os.path.dirname(d2), exist_ok=True)
+        shutil.copyfile(os.path.join(work, "comms-infra/systemd/onfailure.conf"), d2)
+        os.chmod(d2, 0o644)
 
 
 def run(timeout=180):
@@ -262,6 +281,22 @@ os.unlink(T + "/etc/systemd/system/agent-staging-session.timer")
 c, o = run()
 check("a missing file -> MISSING", c == 1 and "MISSING  %s/etc/systemd/system/agent-staging-session.timer" % T in o, o)
 install_all()
+
+# B-HELSINKI-DISK-RETENTION enrolment (Langston 1578469166007058595): the three ways the remover can be quietly undone.
+with open(T + "/etc/tmpfiles.d/tmp.conf", "a") as f:
+    f.write("D /tmp 1777 root root 30d" + NL)          # the distro's own aging handed back
+c, o = run()
+check("KD-191: an edited /etc/tmpfiles.d/tmp.conf -> DRIFT", c == 1 and "DRIFT    %s/etc/tmpfiles.d/tmp.conf differs" % T in o, o)
+install_all()
+systemd(units={"helsinki-tmp-retention.service": {"fragment": SS + "helsinki-tmp-retention.service"}})
+c, o = run()
+check("KD-191: the remover without its OnFailure drop-in -> UNIT", c == 1
+      and "helsinki-tmp-retention.service drop-ins are none" in o, o)
+systemd(timers={"helsinki-tmp-retention-retry.timer": {"is-enabled": "disabled", "is-active": "inactive"}})
+c, o = run()
+check("KD-191: the retry timer disabled -> UNIT", c == 1
+      and "helsinki-tmp-retention-retry.timer is-enabled says 'disabled'" in o, o)
+systemd()
 
 tgt = T + "/usr/local/sbin/dt-install-drift"
 os.unlink(tgt)

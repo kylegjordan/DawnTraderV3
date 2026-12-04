@@ -254,7 +254,8 @@ def scenario_append_only():
         check("B2: ...and opened the log for reading zero times", reads, [])
         check("B2: ...and still removed the aged entry", os.path.lexists(T("tmpold")), False)
         check("B2: ...and appended its start, entry and summary lines",
-              [x["kind"] for x in log_lines() if x["kind"] in ("start", "summary")], ["start", "summary"])
+              [x["kind"] for x in log_lines() if x["kind"] in ("start", "entry", "summary")],
+              ["start", "entry", "summary"])
         check("B2: append_line returns nothing (no line number has a reader)", M.append_line({"kind": "probe"}), None)
         try:
             guarded_open(M.LOG)
