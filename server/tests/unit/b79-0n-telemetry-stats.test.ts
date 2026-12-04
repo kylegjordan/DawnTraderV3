@@ -88,9 +88,11 @@ describe('B79.0n.TELEMETRY — Stats accessor (T5)', () => {
     // Bootstrap then write to xstock_perp; read stats.
     const xstockPerpTriad = getAssetClassInstances(ASSET_CLASSES.XSTOCK_PERP)!;
     xstockPerpTriad.telemetry.recordPairTelemetry('PF_BTCUSD', {
+      assetClass: 'xstock_perp',
       finalScore: 0.5, success: true, pool: 'ideal', caller: 'vts',
     });
     xstockPerpTriad.telemetry.recordPairTelemetry('PF_ETHUSD', {
+      assetClass: 'xstock_perp',
       finalScore: 0.6, success: false, pool: 'rotational', caller: 'vts',
     });
 

@@ -20,10 +20,16 @@ records the premise they rest on in the header (`tie_premise`). Ids are vts_<SYM
 same-symbol same-ms pair of closes shares one id; every id-keyed mutation asserts it hit exactly one
 event.
 
-`expected` (sampleCount, successRate, totalSamples, pairCount) comes from a Python reimplementation
-of telemetry-aggregator.ts:253-255 with the 24 h strict-less-than prune (:219), driven only by the
-event list. It shares an author with the reading of those lines; Langston re-derived it independently
-at Step 4.
+`expected` (sampleCount, totalSamples, pairCount) comes from a Python reimplementation of
+recordPairTelemetry with the 24 h strict-less-than prune, driven only by the event list. It shares an
+author with the reading of those lines; Langston re-derived it independently at Step 4.
+
+B-SYMBOL-CLASS-IDENTITY follow-up 2 (#1024) rebuild: the store is keyed by INSTRUMENT
+(assetClass|ticker), so the replay keys by instrument, every expected perSymbol key and every
+mutation label is an instrument key, and each fixture pair carries its assetClass (taken from the
+event list, which holds one class per ticker; the build refuses otherwise). successRate is gone
+from the store, so it is gone from `expected` and M3 (its only proof) is retired. The raw captures
+and the restart-719 stamp are unchanged; `rebuilt_for` names the code the rebuild targets.
 """
 import json, datetime as dt, os, copy, sys
 SP = sys.argv[1]
@@ -58,7 +64,15 @@ for k, v in (("cross_source_same_ms_ties", cross), ("same_symbol_same_ms_ties", 
 ids = [e["id"] for e in ev]
 dup_ids = sorted({i for i in ids if ids.count(i) > 1})
 assert len(dup_ids) == len(same_sym), (dup_ids, same_sym)
-hdr = {**hdr, "ref": RAN_REF, "code_read_ref": CODE_READ_REF, "build_delta": BUILD_DELTA,
+# One class per ticker in this capture (follow-up 2): the fixture pairs take their class from here.
+clsmap = {}
+for e in ev:
+    c = e["data"]["assetClass"]
+    assert clsmap.setdefault(e["symbol"], c) == c, ("one ticker, two classes", e["symbol"], clsmap[e["symbol"]], c)
+def ikey(cls, sym): return cls + "|" + sym
+hdr = {**hdr, "rebuilt_for": ("B-SYMBOL-CLASS-IDENTITY follow-up 2 (#1024): instrument-keyed telemetry store, "
+                              "successRate removed; captures and restart-719 stamp unchanged"),
+       "ref": RAN_REF, "code_read_ref": CODE_READ_REF, "build_delta": BUILD_DELTA,
        "cross_source_same_ms_ties": cross, "same_symbol_same_ms_ties": same_sym,
        "distinct_ids": len(set(ids)), "duplicate_ids": dup_ids,
        "tie_premise": ("%d same-symbol same-ms close pairs (%s) are replayed in the close ledger's append order, standing "
@@ -75,21 +89,21 @@ def replay(events, T):
     m = {}
     for e in events:
         if e["t"] > T: break
-        now = e["t"]; ex = m.get(e["symbol"], [])
-        rec = [x for x in ex if now - x["lu"] < WIN]
-        s = e["data"].get("success")
-        sr = ((sum(1 for x in rec if x["sr"] > 0.5) + (1 if s else 0)) / (len(rec) + 1)) if s is not None \
-             else (rec[-1]["sr"] if rec else 0.5)
-        rec.append({"lu": now, "sr": sr, "sc": len(rec) + 1, "cls": e["data"]["assetClass"], "kind": e["kind"]})
-        m[e["symbol"]] = rec
+        key = ikey(e["data"]["assetClass"], e["symbol"]); now = e["t"]
+        rec = [x for x in m.get(key, []) if now - x["lu"] < WIN]
+        rec.append({"lu": now, "sc": len(rec) + 1, "kind": e["kind"]})
+        m[key] = rec
     return m
 
 for name, cap in SNAPS:
     d = load_snap(name + ".raw"); T = ms(cap)
     m = replay(ev, T)
-    exp = {s: {"sampleCount": v[-1]["sc"], "successRate": v[-1]["sr"], "latestKind": v[-1]["kind"]}
+    exp = {s: {"sampleCount": v[-1]["sc"], "latestKind": v[-1]["kind"]}
            for s, v in m.items() if T - v[-1]["lu"] < WIN}
-    pairs = [{k: p[k] for k in ("rank", "symbol", "score", "regime", "regimeScore", "source", "lastUpdated") if k in p}
+    unclassed = [p["symbol"] for p in d["pairs"] if p["symbol"] not in clsmap]
+    assert not unclassed, ("snapshot pair with no class in the event list", unclassed)
+    pairs = [{**{k: p[k] for k in ("rank", "symbol") if k in p}, "assetClass": clsmap[p["symbol"]],
+              **{k: p[k] for k in ("score", "regime", "regimeScore", "source", "lastUpdated") if k in p}}
              for p in d["pairs"]]
     snap = {"stamp": {"batch": hdr["batch"], "ref": hdr["ref"], "code_read_ref": CODE_READ_REF, "restart": hdr["restart"], "captured_at": cap,
                       "route": "/api/pairs/ranked?limit=1000 (unfiltered, no pool=benchmark)",
@@ -97,7 +111,7 @@ for name, cap in SNAPS:
                                                     "frictionColor", "isBenchmark", "poolType"]},
             "pairs": pairs,
             "globalRegimeByClass": {k: {"pairCount": v["pairCount"]} for k, v in (d.get("globalRegimeByClass") or {}).items()},
-            "expected": {"source": "Python reimplementation of telemetry-aggregator.ts:253-255, 24 h prune :219 (code read at 26ebb3596, ran dffd30c0e)",
+            "expected": {"source": "Python reimplementation of recordPairTelemetry (instrument-keyed, 24 h strict-less-than prune), driven only by the event list",
                          "totalSamples": sum(len(v) for v in m.values()), "pairCount": len(m), "perSymbol": exp}}
     if name == "snap3":
         sp = os.path.join(SP, "sum3.json")
@@ -113,20 +127,10 @@ for name, cap in SNAPS:
 # Mutation picks, at snap3.
 T3 = ms(SNAPS[2][1]); m3 = replay(ev, T3)
 snap3 = load_snap("snap3.raw"); ranked3 = {p["symbol"] for p in snap3["pairs"]}
-assert "POPCAT/USD" in m3 and m3["POPCAT/USD"][-1]["cls"] == "crypto_spot"
+M1_KEY = ikey("crypto_spot", "POPCAT/USD")
+assert M1_KEY in m3, "M1 must relabel a live crypto instrument"
 assert "UAI/USD" not in ranked3, "M2 symbol must be absent from the live set"
-cands = []
-for i, e in enumerate(ev):
-    # The window holds 4 crypto closes, all losing; the success formula is class-independent
-    # (:253-255; close site vts-runner.ts:4437 at dffd30c0e), so M3 takes a winning close of either class.
-    if e["t"] > T3 or e["kind"] != "close" or not e["data"]["success"]: continue
-    mut = copy.deepcopy(ev); mut[i]["data"]["success"] = False
-    a, b = m3[e["symbol"]][-1]["sr"], replay(mut, T3)[e["symbol"]][-1]["sr"]
-    if a != b: cands.append((e["id"], e["symbol"], a, b))
-cands = [c for c in cands if c[0] not in dup_ids]
-assert cands, "no M3 candidate changes successRate"
-m3pick = cands[0]
-print("M3 candidates", len(cands), "pick", m3pick)
+# M3 (successRate) is retired with the field (follow-up 2): no reader, no store, nothing to prove.
 
 # M4 (Step-4 C-2): one mid-ranked pair's hybridScore +0.01 on its latest write <= snap3. Weight 0.3
 # (SCANNER_PARAMS.TELEMETRY.SCORE_WEIGHTS.HYBRID_SCORE) => composite +0.003, which must clear the gap to
@@ -149,14 +153,13 @@ out = {"header": {**hdr, "builder": "scripts/analysis/kd121_build_fixtures.py fr
                   "events_relabelled": sum(1 for e in ev if e["symbol"] == "POPCAT/USD"),
                   "expect_at_snap3": {"crypto_spot": snap3["globalRegimeByClass"]["crypto_spot"]["pairCount"] - 1,
                                       "xstock_spot": snap3["globalRegimeByClass"]["xstock_spot"]["pairCount"] + 1},
-                  "expect_bad": ["pairCount.crypto_spot", "pairCount.xstock_spot"]},
+                  # Pre-registered (Step-4 C-2, follow-up 2): a relabel now MOVES the instrument, so the
+                  # ranked set and the old key's sampleCount break too; totals are unchanged.
+                  "expect_bad": ["set", "sampleCount:" + M1_KEY, "pairCount.crypto_spot", "pairCount.xstock_spot"]},
            "M2": {"event": m2, "note": "a crypto close from BEFORE boot (restart 719); the live map lost it",
                   "expect_bad": ["pairCount", "pairCount.crypto_spot", "set", "totalSamples"]},
-           "M3": {"population": "winning closes <= snap3: %d, of which crypto 0 (4 crypto closes, all losing)" % sum(1 for e in ev if e["t"] <= T3 and e["kind"] == "close" and e["data"]["success"]),
-                  "id": m3pick[0], "symbol": m3pick[1], "successRate_true": m3pick[2], "successRate_if_open_formula": m3pick[3],
-                  "expect_bad": ["successRate:" + m3pick[1]]},
            "M4": {"symbol": M4_SYM, "id": m4ev["id"], "field": "hybridScore", "delta": 0.01, "rank_at_snap3": r3[k]["rank"],
-                  "gap_to_rank_above": round(gap, 6), "expect_bad": ["order", "score:" + M4_SYM]}}}
+                  "gap_to_rank_above": round(gap, 6), "expect_bad": ["order", "score:" + ikey(clsmap[M4_SYM], M4_SYM)]}}}
 assert out["header"]["caller_vts_on_every_event"]
 json.dump(out, open(os.path.join(OUT, "events.json"), "w", encoding="utf-8", newline="\n"), indent=1)
 print("events", len(ev), "M1", out["mutations"]["M1"]["expect_at_snap3"])

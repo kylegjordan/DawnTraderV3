@@ -2,19 +2,18 @@
  * Directive 11.1A + 11.1A1 — Telemetry Persistence SQL Tests
  * 
  * Validates:
- * 1. SQL-based telemetry persistence (loadRecentTelemetry, saveTelemetryRecord)
+ * 1. SQL-based telemetry persistence (saveTelemetryRecord; the SQL readers were deleted in
+ *    B-SYMBOL-CLASS-IDENTITY follow-up 2, #1024 — DELETED_COMPONENTS_LOG.md 2026-12-04)
  * 2. Regime tagging for telemetry records
- * 3. Checksum computation and verification
+ * 3. Checksum computation (its verifier was deleted with the readers)
  * 4. Environment guard (shouldPersist)
  * 5. True mode provenance (getTrueMode per 11.1A1)
- * 6. Telemetry rehydration
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { SCHEMA_VERSION, SCHEMA_DIRECTIVE, METRIC_ENGINE_VERSION } from '../../config/schema-version.js';
 import { 
   computeTelemetryChecksum, 
-  verifyTelemetryChecksum,
   shouldPersist,
   getTrueMode,
   type MarketRegimeDB,

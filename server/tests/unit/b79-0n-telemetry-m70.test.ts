@@ -5,7 +5,7 @@
  *
  * Directive 11.4C.1 / M70: only VTS may write telemetry. The guard at the
  * top of recordPairTelemetry rejects callers ≠ 'vts'. New per-class
- * instances inherit this guard via `new TelemetryAggregatorService()`
+ * instances inherit this guard via `new TelemetryAggregatorService(<class>)`
  * construction — verify it still works.
  *
  * Additionally verifies the counter integrity invariant from Chunk A:
@@ -45,6 +45,7 @@ describe('B79.0n.TELEMETRY — M70 invariant on new instances (T6)', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     triad.telemetry.recordPairTelemetry('PF_BTCUSD', {
+      assetClass: 'xstock_perp',
       finalScore: 0.5,
       caller: 'fx5', // not 'vts' — M70 guard should reject
     });
@@ -64,6 +65,7 @@ describe('B79.0n.TELEMETRY — M70 invariant on new instances (T6)', () => {
 
     // Blocked write
     triad.telemetry.recordPairTelemetry('PF_BTCUSD', {
+      assetClass: 'xstock_perp',
       finalScore: 0.5,
       caller: 'scanner', // not 'vts'
     });
@@ -81,6 +83,7 @@ describe('B79.0n.TELEMETRY — M70 invariant on new instances (T6)', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     triad.telemetry.recordPairTelemetry('XBT/USD:USD', {
+      assetClass: 'crypto_perp',
       finalScore: 0.5,
       // caller intentionally omitted
     });
@@ -95,6 +98,7 @@ describe('B79.0n.TELEMETRY — M70 invariant on new instances (T6)', () => {
   it('T6 — vts caller IS accepted (sanity check on the positive path)', () => {
     const triad = getAssetClassInstances(ASSET_CLASSES.XSTOCK_PERP)!;
     triad.telemetry.recordPairTelemetry('PF_AAPLXUSD', {
+      assetClass: 'xstock_perp',
       finalScore: 0.7,
       success: true,
       pool: 'ideal',

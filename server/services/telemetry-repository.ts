@@ -11,12 +11,15 @@
  * - Market regime-tagged telemetry records
  * - SHA-256 checksum validation for integrity
  * - Live mode-only persistence with FORCE_PERSIST override for testing
- * - Contextual rehydration by regime (live-mode only per 11.1A1)
+ * - WRITE-ONLY since B-SYMBOL-CLASS-IDENTITY follow-up 2 (#1024, 2026-12-04): every reader
+ *   (loadRecentTelemetry, loadTelemetryBySymbol, getTelemetryStatsByRegime,
+ *   verifyTelemetryChecksum) had no production caller and was deleted under rule 18 —
+ *   DELETED_COMPONENTS_LOG.md, entry 2026-12-04. Whether the writer stays (and gains an
+ *   asset_class column, B79.0n.TELEMETRY.b) or goes is a decision for Kyle on #1024.
  *
  * DIRECTIVE 11.1A1 PROVENANCE FIX:
  * - getTrueMode() always returns actual environment mode (never misrepresents)
  * - FORCE_PERSIST enables writing, but never relabels data as 'live'
- * - Rehydration loads only true live-mode records
  *
  * B-DB-REGIME-ENUM-ALIGN (#1263): the Phase-14 note that stood here said the canonical five
  *   were "now in DB enum" and that toDBRegime() was a safe pass-through. Neither was true: the
@@ -31,9 +34,8 @@
  */
 
 import { db } from '../db.js';
-import { telemetryHistory, marketRegimeEnum, type InsertTelemetryHistory, type TelemetryHistory } from '../../shared/schema.js';
+import { telemetryHistory, marketRegimeEnum, type InsertTelemetryHistory } from '../../shared/schema.js';
 import type { CanonicalRegimeType } from '../config/canonical-regime-strategy-map.js';
-import { eq, desc, and, gte } from 'drizzle-orm';
 import crypto from 'crypto';
 import { SCHEMA_VERSION, SCHEMA_DIRECTIVE, METRIC_ENGINE_VERSION } from '../config/schema-version.js';
 
@@ -53,7 +55,6 @@ export interface TelemetryEntry {
   hybridScore?: number;
   regimeWeight?: number;
   predictiveConfidence?: number;
-  successRate?: number;
   sampleCount?: number;
   timeframe?: '1h' | '15m' | '5m';
   metadata?: Record<string, any>;
@@ -87,22 +88,6 @@ export function computeTelemetryChecksum(entry: TelemetryEntry): string {
 }
 
 /**
- * Verify telemetry record checksum
- */
-export function verifyTelemetryChecksum(record: TelemetryHistory): boolean {
-  if (!record.checksum) return false;
-
-  const expectedChecksum = computeTelemetryChecksum({
-    symbol: record.symbol,
-    mode: record.mode as 'live' | 'paper',
-    regime: record.regime,
-    finalScore: parseFloat(record.finalScore),
-  });
-
-  return record.checksum === expectedChecksum;
-}
-
-/**
  * Check if persistence should be enabled based on environment
  * - Only enabled in live mode by default
  * - Can be overridden with FORCE_PERSIST=true for testing
@@ -123,66 +108,6 @@ export function shouldPersist(): boolean {
  */
 export function getTrueMode(): 'live' | 'paper' {
   return (process.env.MODE as 'live' | 'paper') || 'paper';
-}
-
-/**
- * Load recent telemetry records by regime
- * Used for contextual rehydration after restart
- */
-export async function loadRecentTelemetry(
-  regime: MarketRegimeDB,
-  mode: 'live' | 'paper' = 'live',
-  limit: number = 100
-): Promise<TelemetryHistory[]> {
-  try {
-    const records = await db
-      .select()
-      .from(telemetryHistory)
-      .where(
-        and(
-          eq(telemetryHistory.regime, regime),
-          eq(telemetryHistory.mode, mode)
-        )
-      )
-      .orderBy(desc(telemetryHistory.timestamp))
-      .limit(limit);
-
-    console.log(`[11.1A][TelemetryRepo] Loaded ${records.length} records for regime=${regime}, mode=${mode}`);
-    return records;
-  } catch (error) {
-    console.error('[11.1A][TelemetryRepo] Failed to load telemetry:', error);
-    return [];
-  }
-}
-
-/**
- * Load telemetry by symbol within time window
- */
-export async function loadTelemetryBySymbol(
-  symbol: string,
-  mode: 'live' | 'paper' = 'live',
-  hoursBack: number = 24
-): Promise<TelemetryHistory[]> {
-  try {
-    const cutoff = new Date(Date.now() - hoursBack * 60 * 60 * 1000);
-
-    const records = await db
-      .select()
-      .from(telemetryHistory)
-      .where(
-        and(
-          eq(telemetryHistory.symbol, symbol),
-          eq(telemetryHistory.mode, mode),
-          gte(telemetryHistory.timestamp, cutoff)
-        )
-      )
-      .orderBy(desc(telemetryHistory.timestamp));
-
-    return records;
-  } catch (error) {
-    console.error(`[11.1A][TelemetryRepo] Failed to load telemetry for ${symbol}:`, error);
-    return [];
-  }
 }
 
 /**
@@ -213,7 +138,6 @@ export async function saveTelemetryRecord(entry: TelemetryWriteEntry): Promise<b
       hybridScore: entry.hybridScore?.toFixed(4),
       regimeWeight: entry.regimeWeight?.toFixed(4),
       predictiveConfidence: entry.predictiveConfidence?.toFixed(4),
-      successRate: entry.successRate?.toFixed(4),
       sampleCount: entry.sampleCount ?? 1,
       timeframe: entry.timeframe,
       checksum,
@@ -265,7 +189,6 @@ export async function saveTelemetryBatch(entries: TelemetryWriteEntry[]): Promis
         hybridScore: entry.hybridScore?.toFixed(4),
         regimeWeight: entry.regimeWeight?.toFixed(4),
         predictiveConfidence: entry.predictiveConfidence?.toFixed(4),
-        successRate: entry.successRate?.toFixed(4),
         sampleCount: entry.sampleCount ?? 1,
         timeframe: entry.timeframe,
         checksum: computeTelemetryChecksum(entryWithTrueMode),
@@ -290,51 +213,6 @@ export async function saveTelemetryBatch(entries: TelemetryWriteEntry[]): Promis
   } catch (error) {
     console.error('[11.1A][TelemetryRepo] Failed to batch save telemetry:', error);
     return 0;
-  }
-}
-
-/**
- * Get telemetry statistics by regime
- */
-export async function getTelemetryStatsByRegime(
-  mode: 'live' | 'paper' = 'live',
-  hoursBack: number = 24
-): Promise<Map<MarketRegimeDB, { count: number; avgScore: number }>> {
-  const cutoff = new Date(Date.now() - hoursBack * 60 * 60 * 1000);
-  const stats = new Map<MarketRegimeDB, { count: number; avgScore: number }>();
-
-  try {
-    const records = await db
-      .select()
-      .from(telemetryHistory)
-      .where(
-        and(
-          eq(telemetryHistory.mode, mode),
-          gte(telemetryHistory.timestamp, cutoff)
-        )
-      );
-
-    const grouped = new Map<MarketRegimeDB, { sum: number; count: number }>();
-
-    for (const record of records) {
-      const regime = record.regime;
-      const current = grouped.get(regime) || { sum: 0, count: 0 };
-      current.sum += parseFloat(record.finalScore);
-      current.count++;
-      grouped.set(regime, current);
-    }
-
-    for (const [regime, data] of grouped.entries()) {
-      stats.set(regime, {
-        count: data.count,
-        avgScore: data.sum / data.count,
-      });
-    }
-
-    return stats;
-  } catch (error) {
-    console.error('[11.1A][TelemetryRepo] Failed to get telemetry stats:', error);
-    return stats;
   }
 }
 

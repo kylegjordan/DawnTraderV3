@@ -1,0 +1,132 @@
+// ARCHIVED, NON-COMPILABLE (.removed). Removed from server/services/telemetry-repository.ts
+// by B-SYMBOL-CLASS-IDENTITY (#1024) follow-up 2, rule 18. Blast radius and census:
+// 1-system-manual/DELETED_COMPONENTS_LOG.md (2026-12-04 entry). Git history is authoritative.
+
+// ===== verifyTelemetryChecksum =====
+/**
+ * Verify telemetry record checksum
+ */
+export function verifyTelemetryChecksum(record: TelemetryHistory): boolean {
+  if (!record.checksum) return false;
+
+  const expectedChecksum = computeTelemetryChecksum({
+    symbol: record.symbol,
+    mode: record.mode as 'live' | 'paper',
+    regime: record.regime,
+    finalScore: parseFloat(record.finalScore),
+  });
+
+  return record.checksum === expectedChecksum;
+}
+
+
+// ===== loadRecentTelemetry =====
+/**
+ * Load recent telemetry records by regime
+ * Used for contextual rehydration after restart
+ */
+export async function loadRecentTelemetry(
+  regime: MarketRegimeDB,
+  mode: 'live' | 'paper' = 'live',
+  limit: number = 100
+): Promise<TelemetryHistory[]> {
+  try {
+    const records = await db
+      .select()
+      .from(telemetryHistory)
+      .where(
+        and(
+          eq(telemetryHistory.regime, regime),
+          eq(telemetryHistory.mode, mode)
+        )
+      )
+      .orderBy(desc(telemetryHistory.timestamp))
+      .limit(limit);
+
+    console.log(`[11.1A][TelemetryRepo] Loaded ${records.length} records for regime=${regime}, mode=${mode}`);
+    return records;
+  } catch (error) {
+    console.error('[11.1A][TelemetryRepo] Failed to load telemetry:', error);
+    return [];
+  }
+}
+
+
+// ===== loadTelemetryBySymbol =====
+/**
+ * Load telemetry by symbol within time window
+ */
+export async function loadTelemetryBySymbol(
+  symbol: string,
+  mode: 'live' | 'paper' = 'live',
+  hoursBack: number = 24
+): Promise<TelemetryHistory[]> {
+  try {
+    const cutoff = new Date(Date.now() - hoursBack * 60 * 60 * 1000);
+
+    const records = await db
+      .select()
+      .from(telemetryHistory)
+      .where(
+        and(
+          eq(telemetryHistory.symbol, symbol),
+          eq(telemetryHistory.mode, mode),
+          gte(telemetryHistory.timestamp, cutoff)
+        )
+      )
+      .orderBy(desc(telemetryHistory.timestamp));
+
+    return records;
+  } catch (error) {
+    console.error(`[11.1A][TelemetryRepo] Failed to load telemetry for ${symbol}:`, error);
+    return [];
+  }
+}
+
+
+// ===== getTelemetryStatsByRegime =====
+/**
+ * Get telemetry statistics by regime
+ */
+export async function getTelemetryStatsByRegime(
+  mode: 'live' | 'paper' = 'live',
+  hoursBack: number = 24
+): Promise<Map<MarketRegimeDB, { count: number; avgScore: number }>> {
+  const cutoff = new Date(Date.now() - hoursBack * 60 * 60 * 1000);
+  const stats = new Map<MarketRegimeDB, { count: number; avgScore: number }>();
+
+  try {
+    const records = await db
+      .select()
+      .from(telemetryHistory)
+      .where(
+        and(
+          eq(telemetryHistory.mode, mode),
+          gte(telemetryHistory.timestamp, cutoff)
+        )
+      );
+
+    const grouped = new Map<MarketRegimeDB, { sum: number; count: number }>();
+
+    for (const record of records) {
+      const regime = record.regime;
+      const current = grouped.get(regime) || { sum: 0, count: 0 };
+      current.sum += parseFloat(record.finalScore);
+      current.count++;
+      grouped.set(regime, current);
+    }
+
+    for (const [regime, data] of grouped.entries()) {
+      stats.set(regime, {
+        count: data.count,
+        avgScore: data.sum / data.count,
+      });
+    }
+
+    return stats;
+  } catch (error) {
+    console.error('[11.1A][TelemetryRepo] Failed to get telemetry stats:', error);
+    return stats;
+  }
+}
+

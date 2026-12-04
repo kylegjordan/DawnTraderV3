@@ -103,7 +103,7 @@ async function main(): Promise<void> {
   const pre = await counts();
   console.log(`BUILD ${built} · PRE rows=${pre.rows} n_tup_ins=${fmtIns(pre.ins)}`);
 
-  const svc = new TelemetryAggregatorService();
+  const svc = new TelemetryAggregatorService('crypto_spot');
   // caller must be 'vts': recordPairTelemetry drops every other caller at the M70 guard (telemetry-aggregator.ts
   // ~:205) before any persist. caller is never stored; the B1263-PROOF-* symbols are the discriminator, and this
   // script's own TelemetryAggregatorService instance keeps the app's M70 counters untouched (Langston Step-4 F1).

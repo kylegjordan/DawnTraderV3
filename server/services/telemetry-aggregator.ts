@@ -10,8 +10,13 @@
  * Features:
  * - Rolling 24-hour history window
  * - Weighted composite scoring for pair ranking
- * - Timeframe efficiency reporting for ML calibration
  * - Cascade efficiency tracking
+ *
+ * B-SYMBOL-CLASS-IDENTITY follow-up 2 (#1024): the pair store and the z-score history are
+ * keyed by INSTRUMENT — assetSymbolKey(assetClass, symbol) — never by the bare ticker, so a
+ * ticker that trades as both a crypto and an xStock keeps two records. Each instance carries
+ * the class it scans for (`scanClass`, a required constructor argument), and the scanner
+ * readers return only that class's tickers.
  * 
  * DO NOT MODIFY without architectural review.
  * ══════════════════════════════════════════════════════════════════════════════
@@ -25,15 +30,16 @@ import { getScoreWeightsMetadata, SCORE_WEIGHTS_VERSION } from '../config/score-
 // strategy/regime overrides) happens inside trailing-exit-controller.ts itself.
 import { REGIMES } from '../config/canonical-regime-strategy-map.js';
 // B-4.7 (#162): per-class telemetry records + per-class dominant-regime vote.
-import type { AssetClass } from '../../shared/asset-classes.js';
+import { isValidAssetClass, type AssetClass } from '../../shared/asset-classes.js';
+// B-SYMBOL-CLASS-IDENTITY follow-up 2 (#1024): the one instrument-key builder.
+import { assetSymbolKey, parseAssetSymbolKey } from '../markets/asset-symbol-key.js';
 // P19-B7.2a (#330): fee composed at read time from the B-4.5 merge site (the
 // cost-cache no longer stores fees); class from the pair entry's AT-WRITE
 // stamp (B-4.7 #163 pattern) — pairTelemetry spans BOTH classes.
 import { getFrictionForAssetClass, getCachedCostMetrics } from '../core/math/cost-model.js';
 import { SCHEMA_VERSION, SCHEMA_DIRECTIVE, METRIC_ENGINE_VERSION } from '../config/schema-version.js';
-import { 
-  loadRecentTelemetry, 
-  saveTelemetryRecord, 
+import {
+  saveTelemetryRecord,
   shouldPersist,
   type TelemetryWriteEntry
 } from './telemetry-repository.js';
@@ -45,11 +51,10 @@ import {
 import { adaptiveManager, type TimestampedWeightEntry } from '../core/adaptive-manager.js';
 // HF9: DSS import removed — DSS deleted
 import {
-  getTypeForStrategy,
   getPatternForStrategy,
-  selectPrimaryStrategy,
   normalizeRegime,
-  type CanonicalRegimeType
+  type CanonicalRegimeType,
+  type AssetClassKey
 } from '../config/canonical-regime-strategy-map.js';
 import { getCostMetrics, getOrSetCostMetrics } from '../core/cache/cost-cache.js';
 import { computeMarketFriction } from '../core/metrics/cost-metrics.js';
@@ -67,11 +72,11 @@ export interface PairTelemetry {
   symbol: string;
   /**
    * B-4.7 (#162): stamped AT WRITE by the VTS lanes (M70 single-writer).
-   * Optional only because records rehydrated from pre-B-4.7 disk persists
-   * lack it — such records are EXCLUDED from per-class votes and age out
-   * within the recency window. New writes always carry it.
+   * B-SYMBOL-CLASS-IDENTITY follow-up 2 (#1024): REQUIRED. The disk rehydrate that
+   * produced class-less records is deleted, and recordPairTelemetry refuses a write
+   * without a valid class, so every record in the store carries one.
    */
-  assetClass?: AssetClass;
+  assetClass: AssetClass;
   finalScore: number;
   hybridScore: number;
   regimeWeight: number;
@@ -80,7 +85,6 @@ export interface PairTelemetry {
   lastUpdated: number;
   lastUpdatedIso?: string; // Directive 11.4C.3-B: ISO 8601 timestamp for UI display
   sampleCount: number;
-  successRate: number;
   avgDecayedStrength: number;
   timeframe?: '1h' | '15m' | '5m';
   pairRegime?: CanonicalRegimeType; // Directive 11.4C-R2: Per-pair regime at scan time (#1263: canonical only)
@@ -93,13 +97,6 @@ export interface PairTelemetry {
   trendZ?: number; // Directive 11.7F-B: Trend Z-score (momentum) for drift calculation
   volZHistory?: number[]; // Directive 11.7F-B: Rolling 50-sample volZ history
   trendZHistory?: number[]; // Directive 11.7F-B: Rolling 50-sample trendZ history
-}
-
-export interface TimeframeEfficiency {
-  timeframe: '1h' | '15m' | '5m';
-  avgDecayedStrength: number;
-  sampleCount: number;
-  successRate: number;
 }
 
 export interface CascadeEfficiency {
@@ -124,17 +121,59 @@ export interface PairWithPool {
   score: number;
 }
 
+/**
+ * B-SYMBOL-CLASS-IDENTITY follow-up 2 (#1024): narrow an instrument's class to one
+ * that has a canonical strategy map and a fee row. Any other class is REFUSED with
+ * a named error — never read as crypto (rule 15: no silent fallback). The fee merge
+ * site, getFrictionForAssetClass, already refuses those classes; this refusal fires
+ * first so nothing reads or seeds a cost cache for a class it cannot price.
+ */
+function toSpotClassKey(assetClass: AssetClass): AssetClassKey {
+  if (assetClass === 'crypto_spot' || assetClass === 'xstock_spot') return assetClass;
+  throw new Error(`[B-SYMBOL-CLASS-IDENTITY][Telemetry] no canonical strategy map or fee row for assetClass=${assetClass}`);
+}
+
 export class TelemetryAggregatorService {
+  // B-SYMBOL-CLASS-IDENTITY follow-up 2 (#1024): keyed by assetSymbolKey(assetClass, symbol),
+  // never by the bare ticker. Build every key with assetSymbolKey; never hand-build one.
   private pairTelemetry: Map<string, PairTelemetry[]> = new Map();
   private cascadeHistory: CascadeEfficiency[] = [];
   private readonly historyWindowMs = SCANNER_PARAMS.TELEMETRY.HISTORY_WINDOW_MS;
-  private readonly minSamples = SCANNER_PARAMS.TELEMETRY.MIN_SAMPLES;
   // HF9: DSS instance removed — DSS deleted
   private currentRegime: CanonicalRegimeType = REGIMES.RANGE_BOUND_STABLE;  // HF9: Fixed stale LOW_VOL_CHOP → canonical name
-  private rehydrated = false;
-  
-  // Memory audit: Z-score histories stored per-symbol (not per-entry). Saves ~40MB.
+
+  // Memory audit: Z-score histories stored per-instrument (not per-entry). Saves ~40MB.
+  // Keyed by assetSymbolKey, same as pairTelemetry (#1024 follow-up 2).
   private pairZScoreHistory: Map<string, { volZ: number[]; trendZ: number[] }> = new Map();
+
+  /**
+   * B-SYMBOL-CLASS-IDENTITY follow-up 2 (#1024): the asset class this instance SCANS for.
+   * The scanner readers (getTopPairsWithPool, getAvailableIdealPoolCount,
+   * getRotationalPairsWithPool) return only instruments of this class. Required at
+   * construction, with no default: a default would hand any new construction site the
+   * crypto filter silently (addendum r2 §3a).
+   */
+  private readonly scanClass: AssetClass;
+
+  // #1024 follow-up 2: writes refused because they carried no valid asset class.
+  private _refusedNoClassCount = 0;
+
+  constructor(scanClass: AssetClass) {
+    if (!isValidAssetClass(scanClass)) {
+      throw new Error(`[B-SYMBOL-CLASS-IDENTITY][Telemetry] TelemetryAggregatorService needs a valid scanClass; got ${String(scanClass)}`);
+    }
+    this.scanClass = scanClass;
+  }
+
+  /** The asset class this instance scans for (#1024 follow-up 2). */
+  public getScanClass(): AssetClass {
+    return this.scanClass;
+  }
+
+  /** #1024 follow-up 2: count of writes refused for a missing or invalid asset class. */
+  public getRefusedNoClassCount(): number {
+    return this._refusedNoClassCount;
+  }
 
   // Directive 11.2 R1: Pool-level performance tracking
 
@@ -164,8 +203,9 @@ export class TelemetryAggregatorService {
   }
 
   /**
-   * B79.0n.TELEMETRY: count of unique symbols currently tracked in
-   * pairTelemetry. Pure read of the Map size.
+   * B79.0n.TELEMETRY: count of unique instruments (asset class + symbol) currently
+   * tracked in pairTelemetry. Pure read of the Map size. A ticker carried by two
+   * classes counts twice (#1024 follow-up 2).
    */
   public getPairCount(): number {
     return this.pairTelemetry.size;
@@ -187,7 +227,6 @@ export class TelemetryAggregatorService {
       regimeWeight?: number;
       regimeScore?: number; // Directive 11.4H.4A: Dynamic 0-100 regime score
       predictiveConfidence?: number;
-      success?: boolean;
       decayedStrength?: number;
       timeframe?: '1h' | '15m' | '5m';
       pool?: PoolType; // Directive 11.2 R1: ideal or rotational
@@ -207,13 +246,28 @@ export class TelemetryAggregatorService {
       console.warn(`[11.4C.1][BLOCKED] Telemetry write blocked for ${symbol}: caller="${data.caller || 'unknown'}" (only 'vts' allowed)`);
       return;
     }
+    // B-SYMBOL-CLASS-IDENTITY follow-up 2 (#1024): the store is keyed by instrument, so a
+    // write must name its class. A missing or invalid class, or a symbol the key builder
+    // refuses, is REFUSED and counted — never stored under a bare ticker. TypeScript already
+    // requires the class; this guards untyped callers and runtime values.
+    let key: string;
+    try {
+      if (!isValidAssetClass(data.assetClass)) {
+        throw new Error(`invalid assetClass ${String(data.assetClass)}`);
+      }
+      key = assetSymbolKey(data.assetClass, symbol);
+    } catch (err) {
+      this._refusedNoClassCount++;
+      console.warn(`[B-SYMBOL-CLASS-IDENTITY][Telemetry][REFUSED] write for symbol=${symbol} refused: ${(err as Error).message} (refused so far: ${this._refusedNoClassCount})`);
+      return;
+    }
     const now = Date.now();
     // B79.0n.TELEMETRY: increment observability counters AFTER M70 guard
     // passes. Counters track accepted writes only — blocked writes (non-vts
-    // caller) do NOT increment, preserving the M70 signal integrity.
+    // caller, or refused for no class) do NOT increment, preserving the M70 signal integrity.
     this._recordCount++;
     this._lastWriteAt = now;
-    const existing = this.pairTelemetry.get(symbol) || [];
+    const existing = this.pairTelemetry.get(key) || [];
     
     // Prune old entries outside the history window
     const recent = existing.filter(t => now - t.lastUpdated < this.historyWindowMs);
@@ -226,15 +280,15 @@ export class TelemetryAggregatorService {
     
     // Directive 11.7F-B: Build rolling Z-score history from previous entries
     const MAX_ZSCORE_HISTORY = 50;
-    // Memory audit: Z-score histories stored per-symbol, not per-entry
-    const zHist = this.pairZScoreHistory.get(symbol) ?? { volZ: [], trendZ: [] };
+    // Memory audit: Z-score histories stored per-instrument, not per-entry (#1024: same key)
+    const zHist = this.pairZScoreHistory.get(key) ?? { volZ: [], trendZ: [] };
     if (data.volZ !== undefined) {
       zHist.volZ = [...zHist.volZ.slice(-(MAX_ZSCORE_HISTORY - 1)), data.volZ];
     }
     if (data.trendZ !== undefined) {
       zHist.trendZ = [...zHist.trendZ.slice(-(MAX_ZSCORE_HISTORY - 1)), data.trendZ];
     }
-    this.pairZScoreHistory.set(symbol, zHist);
+    this.pairZScoreHistory.set(key, zHist);
     // Reference the shared history (not copied per entry)
     const newVolZHistory = zHist.volZ;
     const newTrendZHistory = zHist.trendZ;
@@ -250,9 +304,6 @@ export class TelemetryAggregatorService {
       lastUpdated: now,
       lastUpdatedIso: new Date(now).toISOString(), // Directive 11.4C.3-B: ISO 8601 timestamp
       sampleCount: recent.length + 1,
-      successRate: data.success !== undefined 
-        ? (recent.filter(t => t.successRate > 0.5).length + (data.success ? 1 : 0)) / (recent.length + 1)
-        : recent.length > 0 ? recent[recent.length - 1].successRate : 0.5,
       avgDecayedStrength: data.decayedStrength ?? 0,
       timeframe: data.timeframe,
       pool: data.pool ?? 'ideal', // Directive 11.2 R1: Track source pool
@@ -268,7 +319,7 @@ export class TelemetryAggregatorService {
     };
     
     recent.push(entry);
-    this.pairTelemetry.set(symbol, recent);
+    this.pairTelemetry.set(key, recent);
     
     // Directive 11.0E.2: Include source in telemetry log
     console.log(`[11.0E.2][Telemetry] ${symbol} (${entry.pool}/${entry.source}) recorded: finalScore=${data.finalScore.toFixed(2)}, samples=${recent.length}`);
@@ -294,7 +345,6 @@ export class TelemetryAggregatorService {
         hybridScore: data.hybridScore,
         regimeWeight: data.regimeWeight,
         predictiveConfidence: data.predictiveConfidence,
-        successRate: entry.successRate,
         sampleCount: entry.sampleCount,
         timeframe: data.timeframe,
       });
@@ -321,111 +371,6 @@ export class TelemetryAggregatorService {
   // the ARM died — keeping it would hand the wrong metric to whoever builds pool quality next.
   // That work starts from Net Expectancy. `PoolType` SURVIVES (still types `entry.pool`).
 
-
-  /**
-   * Directive 11.4H Task 4: Regime Entropy Monitoring
-   * Directive 11.4H.1 Task 4: Enhanced with null filtering and audit persistence
-   * Calculates Shannon entropy of regime distribution to detect normalization collapse.
-   * Low entropy (<0.2) indicates regime concentration (e.g., all pairs in same regime).
-   * @returns Entropy value 0-1 and regime distribution
-   */
-  computeRegimeEntropy(): { entropy: number; distribution: Record<string, number>; totalPairs: number; validPairs: number } {
-    const regimeCounts: Record<string, number> = {
-      TREND_FRIENDLY_STABLE: 0,
-      HIGH_VOLATILITY_UNSTABLE: 0,
-      RANGE_BOUND_STABLE: 0,
-      IMPULSE_EXPANSION: 0,
-      STRUCTURAL_TRANSITION: 0
-    };
-    
-    let totalPairs = 0;
-    let validPairs = 0;
-    
-    // Directive 11.4H.1 Task 4: Filter null/undefined regimes before entropy computation
-    for (const [symbol, entries] of this.pairTelemetry.entries()) {
-      if (entries.length === 0) continue;
-      totalPairs++;
-      const latest = entries[entries.length - 1];
-      const regime = latest.pairRegime;
-      
-      // Directive 11.4H.1: Skip null/undefined regimes
-      if (!regime || regime === null || regime === undefined) {
-        continue;
-      }
-      
-      if (regimeCounts[regime] !== undefined) {
-        regimeCounts[regime]++;
-        validPairs++;
-      }
-    }
-    
-    if (validPairs === 0) {
-      return { entropy: 0, distribution: regimeCounts, totalPairs, validPairs: 0 };
-    }
-    
-    // Shannon entropy: -sum(p * log2(p))
-    let entropy = 0;
-    const numRegimes = Object.keys(regimeCounts).length;
-    for (const count of Object.values(regimeCounts)) {
-      if (count > 0) {
-        const p = count / validPairs;
-        entropy -= p * Math.log2(p);
-      }
-    }
-    
-    // Normalize to 0-1 range (max entropy = log2(numRegimes))
-    const maxEntropy = Math.log2(numRegimes);
-    const normalizedEntropy = maxEntropy > 0 ? entropy / maxEntropy : 0;
-    
-    // Directive 11.4H.1 Task 4: Enhanced warning trigger with validPairs check
-    if (normalizedEntropy < 0.2 && validPairs > 100) {
-      console.warn(`[Entropy Alert] Low entropy (${normalizedEntropy.toFixed(3)}) — possible normalization collapse`);
-      console.warn(`[11.4H][Regime] Distribution: ${JSON.stringify(regimeCounts)} (validPairs=${validPairs})`);
-      
-      // Directive 11.4H.1 Task 4: Persist entropy metrics to audit log (async, non-blocking)
-      this.persistEntropyAudit(normalizedEntropy, validPairs, regimeCounts);
-    }
-    
-    return { entropy: normalizedEntropy, distribution: regimeCounts, totalPairs, validPairs };
-  }
-  
-  /**
-   * Directive 11.4H.1 Task 4: Persist entropy metrics to audit log
-   */
-  private async persistEntropyAudit(entropy: number, validPairs: number, regimeCounts: Record<string, number>): Promise<void> {
-    try {
-      const fs = await import('fs/promises');
-      const path = await import('path');
-      const auditDir = path.join(process.cwd(), 'audit', 'reports');
-      await fs.mkdir(auditDir, { recursive: true });
-      
-      const auditEntry = {
-        timestamp: new Date().toISOString(),
-        entropy: parseFloat(entropy.toFixed(4)),
-        validPairs,
-        regimeCounts,
-        warning: entropy < 0.2
-      };
-      
-      const auditPath = path.join(auditDir, 'regime_entropy_monitor.json');
-      let history: any[] = [];
-      try {
-        const existing = await fs.readFile(auditPath, 'utf-8');
-        history = JSON.parse(existing);
-      } catch {
-        // File doesn't exist yet
-      }
-      
-      history.push(auditEntry);
-      // Keep last 100 entries
-      if (history.length > 100) history = history.slice(-100);
-      
-      await fs.writeFile(auditPath, JSON.stringify(history, null, 2));
-      console.log(`[11.4H.1][Audit] Entropy persisted to ${auditPath}`);
-    } catch (err) {
-      console.warn('[11.4H.1][Audit] Failed to persist entropy:', err);
-    }
-  }
 
   /**
    * Directive 11.7F-B: Mapping Drift Check with Per-Strategy DriftScores
@@ -609,152 +554,15 @@ export class TelemetryAggregatorService {
   }
 
   /**
-   * Directive 11.4C.1: Flush placeholder/stale in-memory data on restart
-   * Called on service initialization to clear any cached data before rehydrating
-   * This clears in-memory cache only - SQL history remains intact for rehydration
-   * Note: rehydrated flag stays false to allow proper rehydration of live history
+   * Directive 11.4C.1: Flush placeholder/stale in-memory data on restart.
+   * B-SYMBOL-CLASS-IDENTITY follow-up 2: the per-pair store is never reloaded
+   * from SQL (the SQL rehydrate method was removed, rule 18); it refills from
+   * fresh VTS telemetry on this process lifetime only.
    */
   flushStaleTelemetry(): void {
     const beforeCount = this.pairTelemetry.size;
     this.pairTelemetry.clear();
-    // Keep rehydrated=false to allow rehydrateTelemetryState() to run and restore live history
-    console.log(`[11.4C.1][FLUSH] Cleared ${beforeCount} in-memory entries on restart (SQL history preserved)`);
-    console.log(`[11.4C.1][FLUSH] Ready for rehydration from live telemetry + fresh VTS population`);
-  }
-
-  /**
-   * Directive 11.4H.3 Task 3: Write telemetry snapshot to JSON file for entropy audits
-   * Creates a comprehensive snapshot of current telemetry state for regime distribution analysis.
-   * 
-   * Note: Friction/spread values are computed at scan-time from live market data and are
-   * logged separately via the [FrictionAudit] and [GlobalFriction][Audit] log entries.
-   * This snapshot captures telemetry-based metrics: regime, finalScore, pool assignment, etc.
-   * 
-   * Output file: /logs/telemetry_snapshot_<timestamp>.json
-   */
-  async writeTelemetrySnapshot(): Promise<string> {
-    const fs = await import('fs').then(m => m.promises);
-    const path = await import('path');
-    
-    const now = Date.now();
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    
-    interface PairSnapshot {
-      symbol: string;
-      regime: string;
-      finalScore: number;
-      hybridScore: number | null;
-      regimeWeight: number | null;
-      compositeScore: number;
-      pool: string;
-      source: string;
-      sampleCount: number;
-      lastUpdated: string;
-    }
-    
-    const snapshotData: PairSnapshot[] = [];
-    
-    // Collect data from ALL pairs (no truncation)
-    for (const [symbol, entries] of this.pairTelemetry.entries()) {
-      const recent = entries.filter(t => now - t.lastUpdated < this.historyWindowMs);
-      if (recent.length === 0) continue;
-      
-      const latest = recent[recent.length - 1];
-      const compositeScore = this.getCompositeScore(symbol);
-      
-      snapshotData.push({
-        symbol,
-        regime: latest.pairRegime ?? this.currentRegime,
-        finalScore: parseFloat((latest.finalScore ?? 0).toFixed(4)),
-        hybridScore: latest.hybridScore != null ? parseFloat(latest.hybridScore.toFixed(4)) : null,
-        regimeWeight: latest.regimeWeight != null ? parseFloat(latest.regimeWeight.toFixed(4)) : null,
-        compositeScore: parseFloat(compositeScore.toFixed(4)),
-        pool: latest.pool ?? 'ideal',
-        source: latest.source ?? 'simulation',
-        sampleCount: recent.length,
-        lastUpdated: new Date(latest.lastUpdated).toISOString()
-      });
-    }
-    
-    // Calculate regime distribution
-    const regimeDistribution: Record<string, number> = {};
-    for (const entry of snapshotData) {
-      regimeDistribution[entry.regime] = (regimeDistribution[entry.regime] || 0) + 1;
-    }
-    
-    // Calculate pool distribution
-    const poolDistribution: Record<string, number> = { ideal: 0, rotational: 0 };
-    for (const entry of snapshotData) {
-      poolDistribution[entry.pool] = (poolDistribution[entry.pool] || 0) + 1;
-    }
-    
-    // Calculate source distribution
-    const sourceDistribution: Record<string, number> = {};
-    for (const entry of snapshotData) {
-      sourceDistribution[entry.source] = (sourceDistribution[entry.source] || 0) + 1;
-    }
-    
-    // Calculate Shannon entropy for regime distribution
-    const totalPairs = snapshotData.length;
-    let entropy = 0;
-    if (totalPairs > 0) {
-      for (const count of Object.values(regimeDistribution)) {
-        const p = count / totalPairs;
-        if (p > 0) {
-          entropy -= p * Math.log2(p);
-        }
-      }
-    }
-    const regimeCount = Object.keys(regimeDistribution).length || 1;
-    const maxEntropy = Math.log2(regimeCount);
-    const normalizedEntropy = maxEntropy > 0 ? entropy / maxEntropy : 0;
-    
-    // Score statistics
-    const finalScores = snapshotData.map(p => p.finalScore).filter(s => s > 0);
-    const scoreStats = {
-      min: finalScores.length > 0 ? Math.min(...finalScores) : 0,
-      max: finalScores.length > 0 ? Math.max(...finalScores) : 0,
-      avg: finalScores.length > 0 ? parseFloat((finalScores.reduce((a, b) => a + b, 0) / finalScores.length).toFixed(4)) : 0,
-      nonZeroCount: finalScores.length
-    };
-    
-    const snapshot = {
-      timestamp: new Date().toISOString(),
-      directive: '11.4H.3',
-      description: 'Telemetry-based entropy and regime distribution snapshot. For friction/spread data, see [FrictionAudit] logs.',
-      pairCount: totalPairs,
-      entropy: {
-        shannon: parseFloat(entropy.toFixed(4)),
-        normalized: parseFloat(normalizedEntropy.toFixed(4)),
-        maxPossible: parseFloat(maxEntropy.toFixed(4)),
-        regimeCount
-      },
-      regimeDistribution,
-      regimeDistributionPercent: Object.fromEntries(
-        Object.entries(regimeDistribution).map(([k, v]) => [k, parseFloat(((v / Math.max(totalPairs, 1)) * 100).toFixed(1))])
-      ),
-      poolDistribution,
-      sourceDistribution,
-      scoreStats,
-      pairs: snapshotData, // ALL pairs - no truncation
-    };
-    
-    // Ensure logs directory exists
-    const logsDir = path.join(process.cwd(), 'logs');
-    try {
-      await fs.mkdir(logsDir, { recursive: true });
-    } catch (e) {
-      // Directory may already exist
-    }
-    
-    const filePath = path.join(logsDir, `telemetry_snapshot_${timestamp}.json`);
-    await fs.writeFile(filePath, JSON.stringify(snapshot, null, 2));
-    
-    console.log(`[11.4H.3][TelemetrySnapshot] Written ${totalPairs} pairs to ${filePath}`);
-    console.log(`[11.4H.3][TelemetrySnapshot] Entropy: ${normalizedEntropy.toFixed(4)}, Regimes: ${JSON.stringify(regimeDistribution)}`);
-    console.log(`[11.4H.3][TelemetrySnapshot] Pools: ${JSON.stringify(poolDistribution)}, Sources: ${JSON.stringify(sourceDistribution)}`);
-    
-    return filePath;
+    console.log(`[11.4C.1][FLUSH] Cleared ${beforeCount} in-memory entries on restart; the store refills from fresh VTS telemetry`);
   }
 
   /**
@@ -777,56 +585,6 @@ export class TelemetryAggregatorService {
    */
   getCurrentMarketRegime(): CanonicalRegimeType {
     return this.currentRegime;
-  }
-
-  /**
-   * Directive 11.1A + 11.1A1 + 11.2 R1: Rehydrate telemetry state from SQL on startup
-   * CRITICAL: Only loads live-mode records to prevent test data contamination
-   * This ensures adaptive learning operates on verified production data only
-   * Directive 11.2 R1: Now includes pool tracking for segmented performance
-   */
-  async rehydrateTelemetryState(): Promise<number> {
-    if (this.rehydrated) {
-      console.log('[11.1A1][Telemetry] Already rehydrated, skipping');
-      return 0;
-    }
-    
-    // Directive 11.1A1: Always load from 'live' mode only
-    // Paper/staging data must never contaminate production intelligence
-    const mode: 'live' | 'paper' = 'live';
-    
-    try {
-      const records = await loadRecentTelemetry(this.currentRegime, mode, 100);
-      
-      for (const record of records) {
-        const existing = this.pairTelemetry.get(record.symbol) || [];
-        
-        // Directive 11.2 R1: Include pool tracking
-        const entry: PairTelemetry = {
-          symbol: record.symbol,
-          finalScore: parseFloat(record.finalScore),
-          hybridScore: record.hybridScore ? parseFloat(record.hybridScore) : 0,
-          regimeWeight: record.regimeWeight ? parseFloat(record.regimeWeight) : 0,
-          predictiveConfidence: record.predictiveConfidence ? parseFloat(record.predictiveConfidence) : 0.5,
-          lastUpdated: new Date(record.timestamp).getTime(),
-          sampleCount: record.sampleCount ?? 1,
-          successRate: record.successRate ? parseFloat(record.successRate) : 0.5,
-          avgDecayedStrength: 0,
-          timeframe: record.timeframe as '1h' | '15m' | '5m' | undefined,
-          pool: (record.pool as PoolType) ?? 'ideal', // Directive 11.2 R1: Restore pool tracking
-        };
-        
-        existing.push(entry);
-        this.pairTelemetry.set(record.symbol, existing);
-      }
-      
-      this.rehydrated = true;
-      console.log(`[11.2R1][Telemetry] Rehydrated ${records.length} live entries for regime=${this.currentRegime} with pool tracking`);
-      return records.length;
-    } catch (error) {
-      console.error('[11.1A][Telemetry] Failed to rehydrate telemetry:', error);
-      return 0;
-    }
   }
 
   /**
@@ -890,8 +648,12 @@ export class TelemetryAggregatorService {
    * Get composite score for a pair based on weighted telemetry
    * Directive 11.4B.2-R1: Removes minSamples requirement for immediate high-performer promotion (M63)
    */
-  getCompositeScore(symbol: string): number {
-    const entries = this.pairTelemetry.get(symbol);
+  getCompositeScore(assetClass: AssetClass, symbol: string): number {
+    return this.scoreOfEntries(this.pairTelemetry.get(assetSymbolKey(assetClass, symbol)));
+  }
+
+  /** B-SYMBOL-CLASS-IDENTITY follow-up 2: score one instrument's entries (already looked up by instrument key). */
+  private scoreOfEntries(entries: PairTelemetry[] | undefined): number {
     if (!entries || entries.length === 0) {
       return 0; // No data at all
     }
@@ -929,12 +691,15 @@ export class TelemetryAggregatorService {
     const DEFAULT_SCORE = 0.5; // M63: Default/unscored pairs are excluded from Ideal Pool
     const SCORE_TOLERANCE = 0.001; // Floating point tolerance
     
-    for (const [symbol, entries] of this.pairTelemetry.entries()) {
+    for (const [key, entries] of this.pairTelemetry.entries()) {
+      // B-SYMBOL-CLASS-IDENTITY follow-up 2: only this scanner's own class competes for its ideal pool.
+      const { assetClass: keyClass, symbol } = parseAssetSymbolKey(key);
+      if (keyClass !== this.scanClass) continue;
       // Filter to recent entries only
       const recent = entries.filter(t => now - t.lastUpdated < this.historyWindowMs);
       if (recent.length === 0) continue;
-      
-      const score = this.getCompositeScore(symbol);
+
+      const score = this.scoreOfEntries(entries);
       
       // Directive 11.4B.2-R1 (M63): Only include pairs with non-default performanceScore
       // Removes legacy "three-sample" requirement for immediate promotion of high-performers
@@ -969,11 +734,13 @@ export class TelemetryAggregatorService {
     const SCORE_TOLERANCE = 0.001;
     let count = 0;
     
-    for (const [symbol, entries] of this.pairTelemetry.entries()) {
+    for (const [key, entries] of this.pairTelemetry.entries()) {
+      // B-SYMBOL-CLASS-IDENTITY follow-up 2: count only this scanner's own class.
+      if (parseAssetSymbolKey(key).assetClass !== this.scanClass) continue;
       const recent = entries.filter(t => now - t.lastUpdated < this.historyWindowMs);
       if (recent.length === 0) continue;
-      
-      const score = this.getCompositeScore(symbol);
+
+      const score = this.scoreOfEntries(entries);
       const isDefaultScore = Math.abs(score - DEFAULT_SCORE) < SCORE_TOLERANCE;
       if (score !== undefined && !isDefaultScore && score > SCORE_TOLERANCE) {
         count++;
@@ -1013,7 +780,8 @@ export class TelemetryAggregatorService {
     const rotationalCandidates: string[] = [];
     
     for (const symbol of allPairs) {
-      const entries = this.pairTelemetry.get(symbol);
+      // B-SYMBOL-CLASS-IDENTITY follow-up 2: the universe is this scanner's own class.
+      const entries = this.pairTelemetry.get(assetSymbolKey(this.scanClass, symbol));
       
       // Directive 11.4B.2-R1 (M63): Include pairs with no entries, default score, or stale data
       if (!entries || entries.length === 0) {
@@ -1021,9 +789,9 @@ export class TelemetryAggregatorService {
         continue;
       }
       
-      const score = this.getCompositeScore(symbol);
+      const score = this.scoreOfEntries(entries);
       const isDefaultScore = Math.abs(score - DEFAULT_SCORE) < SCORE_TOLERANCE;
-      
+
       // Include pairs with default/unscored performance (M63: performanceScore === 0.5)
       if (isDefaultScore || score < SCORE_TOLERANCE) {
         rotationalCandidates.push(symbol);
@@ -1088,59 +856,6 @@ export class TelemetryAggregatorService {
   }
 
   /**
-   * Directive 11.0E.2: Get pairs filtered by source (simulation/live)
-   * Enables data segregation for ML training and analysis
-   */
-  getPairsBySource(source: TelemetrySource): PairWithPool[] {
-    const now = Date.now();
-    const result: PairWithPool[] = [];
-    
-    for (const [symbol, entries] of this.pairTelemetry.entries()) {
-      const sourceFiltered = entries.filter(t => 
-        t.source === source && 
-        now - t.lastUpdated < this.historyWindowMs
-      );
-      
-      if (sourceFiltered.length > 0) {
-        const lastEntry = sourceFiltered[sourceFiltered.length - 1];
-        result.push({
-          symbol,
-          pool: lastEntry.pool ?? 'ideal',
-          score: lastEntry.finalScore,
-        });
-      }
-    }
-    
-    return result;
-  }
-
-  /**
-   * Directive 11.0E.2: Get aggregate metrics filtered by source
-   */
-  getSourceMetrics(source: TelemetrySource): { count: number; avgFinalScore: number; sampleCount: number } {
-    const pairs = this.getPairsBySource(source);
-    if (pairs.length === 0) {
-      return { count: 0, avgFinalScore: 0, sampleCount: 0 };
-    }
-    
-    let totalScore = 0;
-    let totalSamples = 0;
-    
-    for (const pair of pairs) {
-      const entries = this.pairTelemetry.get(pair.symbol) || [];
-      const sourceFiltered = entries.filter(t => t.source === source);
-      totalScore += sourceFiltered.reduce((sum, e) => sum + e.finalScore, 0);
-      totalSamples += sourceFiltered.length;
-    }
-    
-    return {
-      count: pairs.length,
-      avgFinalScore: totalSamples > 0 ? totalScore / totalSamples : 0,
-      sampleCount: totalSamples,
-    };
-  }
-
-  /**
    * Record cascade efficiency metrics
    */
   recordCascadeEfficiency(global: number, tactical: number, precision: number): void {
@@ -1161,43 +876,6 @@ export class TelemetryAggregatorService {
     }
     
     console.log(`[10.8][Telemetry] Cascade: Global=${global} → Tactical=${tactical} → Precision=${precision}`);
-  }
-
-  /**
-   * Get timeframe efficiency report for ML calibration
-   */
-  getTimeframeEfficiencyReport(): TimeframeEfficiency[] {
-    const now = Date.now();
-    const timeframes: ('1h' | '15m' | '5m')[] = ['1h', '15m', '5m'];
-    const report: TimeframeEfficiency[] = [];
-    
-    for (const tf of timeframes) {
-      let totalStrength = 0;
-      let totalSuccess = 0;
-      let sampleCount = 0;
-      
-      for (const entries of this.pairTelemetry.values()) {
-        const tfEntries = entries.filter(
-          e => e.timeframe === tf && now - e.lastUpdated < this.historyWindowMs
-        );
-        
-        for (const e of tfEntries) {
-          totalStrength += e.avgDecayedStrength;
-          totalSuccess += e.successRate;
-          sampleCount++;
-        }
-      }
-      
-      report.push({
-        timeframe: tf,
-        avgDecayedStrength: sampleCount > 0 ? totalStrength / sampleCount : 0,
-        sampleCount,
-        successRate: sampleCount > 0 ? totalSuccess / sampleCount : 0,
-      });
-    }
-    
-    console.log('[10.8][Telemetry] Timeframe Efficiency Report:', report);
-    return report;
   }
 
   /**
@@ -1273,26 +951,6 @@ export class TelemetryAggregatorService {
   }
 
   /**
-   * Get all pair statistics
-   */
-  getAllPairStats(): Map<string, { score: number; samples: number; lastUpdated: number }> {
-    const stats = new Map<string, { score: number; samples: number; lastUpdated: number }>();
-    
-    for (const [symbol, entries] of this.pairTelemetry.entries()) {
-      if (entries.length > 0) {
-        const latest = entries[entries.length - 1];
-        stats.set(symbol, {
-          score: this.getCompositeScore(symbol),
-          samples: entries.length,
-          lastUpdated: latest.lastUpdated,
-        });
-      }
-    }
-    
-    return stats;
-  }
-
-  /**
    * Directive 11.4C-R2: Get ranked pairs with full metadata for Top Batch UI (M66)
    * Directive 11.4H.3: Added frictionScore from cost cache
    * Returns ordered list with rank, symbol, score, signalType, strategy, pattern, regime, source, frictionScore
@@ -1300,6 +958,7 @@ export class TelemetryAggregatorService {
   getRankedPairs(limit: number = 100): Array<{
     rank: number;
     symbol: string;
+    assetClass: AssetClass; // B-SYMBOL-CLASS-IDENTITY follow-up 2
     score: number;
     signalType: string;
     strategy: string;
@@ -1310,21 +969,24 @@ export class TelemetryAggregatorService {
     frictionScore: number; // Directive 11.4H.3: Friction score from cost cache
   }> {
     const now = Date.now();
-    const scoredPairs: Array<{ 
-      symbol: string; 
-      score: number; 
+    const scoredPairs: Array<{
+      symbol: string;
+      assetClass: AssetClass;
+      score: number;
       entry: PairTelemetry;
     }> = [];
-    
-    for (const [symbol, entries] of this.pairTelemetry.entries()) {
+
+    for (const [key, entries] of this.pairTelemetry.entries()) {
       const recent = entries.filter(t => now - t.lastUpdated < this.historyWindowMs);
       if (recent.length === 0) continue;
-      
-      const score = this.getCompositeScore(symbol);
+
+      // B-SYMBOL-CLASS-IDENTITY follow-up 2: one row per instrument; the class comes from the key.
+      const { assetClass, symbol } = parseAssetSymbolKey(key);
+      const score = this.scoreOfEntries(entries);
       const latest = recent[recent.length - 1];
-      
+
       if (score > 0) {
-        scoredPairs.push({ symbol, score, entry: latest });
+        scoredPairs.push({ symbol, assetClass, score, entry: latest });
       }
     }
     
@@ -1347,13 +1009,10 @@ export class TelemetryAggregatorService {
         pattern = canonicalPattern ?? p.entry.pattern ?? '—';
       }
       
-      // P19-B7.2a: fee from the merge site, class from the entry's AT-WRITE
-      // stamp (the B-4.7 #163 pattern used at inferStrategy — telemetry spans
-      // both classes; crypto fallback covers pre-B-4.7 rehydrated records only).
-      // NOT a hardcode: the fee's class follows the pair's own class (Langston
-      // Step-2 CHANGE-1), so the compose stays correct when B79/B81 lights up
-      // more classes.
-      const _pairClass = p.entry.assetClass === 'xstock_spot' ? 'xstock_spot' as const : 'crypto_spot' as const;
+      // P19-B7.2a: fee from the merge site; the class is the instrument key's
+      // (B-SYMBOL-CLASS-IDENTITY follow-up 2 — every entry is written under a
+      // class-qualified key and a class-less write is refused, so no fallback).
+      const _pairClass = toSpotClassKey(p.assetClass);
       // B-SYMBOL-CLASS-IDENTITY P10: the measurement comes from the pair's own
       // class. An xStock reads the friction-sample store (measured spread, or
       // the module default) — it no longer reads, or seeds, the crypto cost
@@ -1362,7 +1021,7 @@ export class TelemetryAggregatorService {
       let finalCostMetrics: { spread: number; slippage: number };
       if (_pairClass === 'xstock_spot') {
         finalCostMetrics = getCachedCostMetrics(p.symbol, 'xstock_spot');
-      } else {
+      } else { // _pairClass === 'crypto_spot' (the type admits nothing else)
         let costMetrics = getCostMetrics('crypto_spot', p.symbol);
         if (!costMetrics) {
           const canonicalSymbol = toCanonical(p.symbol);
@@ -1377,6 +1036,7 @@ export class TelemetryAggregatorService {
       return {
         rank: index + 1,
         symbol: p.symbol,
+        assetClass: p.assetClass,
         score: parseFloat(p.score.toFixed(4)),
         signalType,
         strategy,
@@ -1394,38 +1054,6 @@ export class TelemetryAggregatorService {
   }
 
   /**
-   * Directive 11.4F.1A: Get signal type from canonical mapping
-   * Uses stored strategy to derive canonical signal type
-   */
-  private inferSignalType(entry: PairTelemetry): string {
-    if (entry.strategy) {
-      return getTypeForStrategy(entry.strategy);
-    }
-    if (entry.hybridScore > 0.5 && entry.predictiveConfidence > 0.5) {
-      return 'HYBRID';
-    } else if (entry.hybridScore > 0.3) {
-      return 'QUANT';
-    } else if (entry.avgDecayedStrength > 0.3) {
-      return 'PATTERN';
-    }
-    return 'HYBRID';
-  }
-
-  /**
-   * Directive 11.4F.1A: Infer strategy from canonical regime-strategy map
-   * Uses normalizeRegime and selectPrimaryStrategy from canonical source (deterministic)
-   */
-  private inferStrategy(entry: PairTelemetry): string {
-    const rawRegime = entry.pairRegime ?? this.currentRegime;
-    const regime = normalizeRegime(rawRegime) as CanonicalRegimeType;
-    // B-4.7 (#163): per-class primary pick — class from the at-write stamp
-    // (crypto fallback covers pre-B-4.7 rehydrated records only; display path).
-    const cls = entry.assetClass === 'xstock_spot' ? 'xstock_spot' : 'crypto_spot';
-    const { strategy } = selectPrimaryStrategy(cls, regime);
-    return strategy;
-  }
-  
-  /**
    * Directive 11.4F.1A: Get pattern type from canonical mapping
    */
   private getPatternTypeForEntry(entry: PairTelemetry): string | null {
@@ -1433,15 +1061,6 @@ export class TelemetryAggregatorService {
       return getPatternForStrategy(entry.strategy);
     }
     return entry.pattern ?? null;
-  }
-
-  /**
-   * Clear all telemetry data
-   */
-  clear(): void {
-    this.pairTelemetry.clear();
-    this.cascadeHistory = [];
-    console.log('[10.8][Telemetry] All telemetry data cleared');
   }
 
   /**
@@ -1619,6 +1238,7 @@ export class TelemetryAggregatorService {
 export interface RankedPairEntry {
   rank: number;
   symbol: string;
+  assetClass: AssetClass; // B-SYMBOL-CLASS-IDENTITY follow-up 2
   score: number;
   signalType: string;
   strategy: string;
@@ -1664,7 +1284,6 @@ function rehydrateTelemetryState(instance: TelemetryAggregatorService): void {
     // limb. A pre-existing on-disk file's leftover `poolAggregates` key is simply ignored by
     // JSON.parse — the state file is module-local (`logs/telemetry_state/aggregator_state.json`),
     // written and read only here, so there is no format contract and no migration.
-    (instance as any).rehydrated = true; // Batch 46: Set rehydrated flag
   } catch (err) {
     console.error('[46][Telemetry] Failed to rehydrate state:', err);
   }
@@ -1672,7 +1291,8 @@ function rehydrateTelemetryState(instance: TelemetryAggregatorService): void {
 
 export function getTelemetryAggregator(): TelemetryAggregatorService {
   if (!telemetryInstance) {
-    telemetryInstance = new TelemetryAggregatorService();
+    // B-SYMBOL-CLASS-IDENTITY follow-up 2: the global singleton is the crypto_spot scanner's store.
+    telemetryInstance = new TelemetryAggregatorService('crypto_spot');
     // Directive 11.4C.1 + 11.4C.3-C: Flush stale placeholder data and clear in-memory cache on restart
     // This prevents stale classifications and ensures only real VTS-generated telemetry is used
     telemetryInstance.flushStaleTelemetry();

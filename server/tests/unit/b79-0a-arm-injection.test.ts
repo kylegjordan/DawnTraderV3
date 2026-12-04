@@ -46,8 +46,8 @@ describe('B79.0a — telemetry instance injection (ARM constructor coverage remo
   });
 
   it('per-instance telemetry is distinct from global singleton', () => {
-    const instance1 = new TelemetryAggregatorService();
-    const instance2 = new TelemetryAggregatorService();
+    const instance1 = new TelemetryAggregatorService('crypto_spot');
+    const instance2 = new TelemetryAggregatorService('crypto_spot');
     const global = getTelemetryAggregator();
     expect(instance1).not.toBe(instance2);
     expect(instance1).not.toBe(global);

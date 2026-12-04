@@ -103,7 +103,7 @@ Restart effect: the store is in-memory and flushed at init (`:617`, `:1678`), so
 | `scripts/b-db-regime-enum-align-proof.ts:106` | the class its proof exercises |
 | tests: `adaptive-scan-manager.test.ts:102`, `:181` · `b-db-regime-enum-align-writer.test.ts:35` · `b79-0a-arm-injection.test.ts:49`, `:50` · `directive-11.4B.2-R1.test.ts:23`, `:114`, `:215` · `directive-11.4C-R2.test.ts:31`, `:75`, `:208`, `:226` · `kd121-telemetry-replay.test.ts:62` · `telemetry-aggregator.test.ts:15` | the class each test means |
 
-Census instrument: `git grep -n "new TelemetryAggregatorService("` at the ref — 18 code sites, listed above; the remaining hits are prose in governance docs and change lists. tsc is the backstop: any site the grep missed fails to compile.
+Census instrument: `git grep -n "new TelemetryAggregatorService("` at the ref — 19 code sites, listed above; the remaining hits are prose in governance docs and change lists. tsc is the backstop: any site the grep missed fails to compile.
 Note, not changed: `AdaptiveScanManager`'s constructor falls back to the singleton when given no telemetry (`adaptive-scan-manager.ts:166-167`); that fallback lands on the `crypto_spot` instance, which is correct for every production caller (`:369` crypto; the three per-class bootstraps pass their own instance).
 
 ## 4. CC-C's A10 / A11 / A12
