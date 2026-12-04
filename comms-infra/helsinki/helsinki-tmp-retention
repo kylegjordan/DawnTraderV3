@@ -329,12 +329,9 @@ def save_state(st):
 
 
 def append_line(obj):
-    """Append one JSON line and return its 1-based line number. Raises on any failure (a full disk included)."""
-    try:
-        with open(LOG, encoding="utf-8") as fh:
-            n = sum(1 for _ in fh)
-    except FileNotFoundError:
-        n = 0
+    """Append one JSON line. Raises on any failure (a full disk included). Never reads the log back: nothing uses a
+    line number, and a count re-read the whole file on every append (Langston condition B, 73.1 s against 19.4 s for
+    28,000 appends on Helsinki)."""
     data = (json.dumps(obj, sort_keys=True) + "\n").encode("utf-8")
     fd = os.open(LOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_CLOEXEC, 0o644)
     try:
@@ -343,7 +340,6 @@ def append_line(obj):
         os.fsync(fd)
     finally:
         os.close(fd)
-    return n + 1
 
 
 # ─────────────────────────────── the pass ───────────────────────────────

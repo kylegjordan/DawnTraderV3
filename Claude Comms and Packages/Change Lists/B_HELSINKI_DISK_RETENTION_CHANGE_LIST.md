@@ -222,3 +222,15 @@ My reply, pre-registered before any data:
 | table mutation | **3 of 3 killed**: actor line dropped, tagged `roster`, table file missing | run on Helsinki 12-04 |
 | app tests | `dt-deploy-actor-parity.test.ts` 12/12, `system-alerts-actor-allowlist.test.ts` 23/23 (local vitest) | — |
 | CI | see §8e | — |
+
+### 8g. Step-4 PROCEED — `1578452063426449541`, with two conditions, both carried out
+Langston cleared both deltas at `a09e6fe7b` (he ran the gauge suite himself, 83/0, and drove the remover's swap refusal with and without the `:286` arm). Two conditions, both disposition (1), no new batch:
+
+| condition | what changed | proof |
+|---|---|---|
+| **A — fence `_not_found` (before the gauge install)** | No change to the gauge: `:298` already matched only the exact `Alert <id> not found` line. What was missing was a test that kills the loose match. `FakeStore.resolve_stderr` added; a resolve that exits 1 with `/bin/sh: 1: npm: command not found` must exit 3, keep the stored id and leave the row active; the next clear run then resolves | suite **87 passed, 0 failed, exit 0**; Langston's mutant (`:298` → `rc == 1 and "not found" in err`) now **exits 1**, failing `transport 'command not found' resolve exits 3` (got 0) and `…keeps the id` (got None) |
+| **B — drop the line count from the remover's `append_line` (before the timed backlog pass)** | `append_line` no longer opens the log for reading and returns nothing; no caller used the number (`:415`, `:432`, `:446`, `:462` at `2deb0932e` all discard it) | new scenario `scenario_append_only`: the tool's own `open` is replaced by one that refuses the log path; a live pass exits 0, opens the log for reading **zero** times, still removes the aged entry and writes its start and summary lines; positive control: the same guard does refuse a direct read. Suite **86/86, exit 0, as root on Helsinki** (output `/root/ic_cond/r.out`, sha256 `20dffd71…`). Mutant restoring the count **exits 1** (`AssertionError: the log was opened for reading`) |
+
+**The "ruled on reported fact" leg Langston named (remover regression coverage).** It is now measured as root: `id -un` = `root`, then the full remover suite at the new blob passed 86/86 with exit 0. Files run were hash-equal to the committed LF blobs (gauge `7e3d48c8…`, remover `185d8747…`, gauge test `5750c7c2…`, remover test `6c74307c…`).
+**Langston's two other gauge survivors** (`>`→`>=` at `:346`, dropping `save_state` at `:344`) are his stated no-work, recorded here only.
+**Step 10 note he gave:** the alert CLI runs as `tsx scripts/system-alerts.ts` from the deployed tree on every call, so the actor gate clears when the **tree** lands, not on the restart. And the bash deploy table is hand-maintained, held to `ALERT_ACTORS` by the parity test — not "absent by construction".
