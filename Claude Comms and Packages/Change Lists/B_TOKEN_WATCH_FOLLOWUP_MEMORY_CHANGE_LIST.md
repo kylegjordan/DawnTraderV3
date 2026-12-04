@@ -1112,7 +1112,7 @@ REVIEWER: none routed; the 34,757 figure is my re-derivation of Langston's numbe
 
 **Why reopened.** 2026-12-04 01:07Z the store read 9,239,533,255 B against the 8 GiB cap. Cause: since `e4cb4ab82` a bounded run re-files every line it did not reach (≈320k) into the next hour's bucket, and since `eebe1ed12` every spent bucket is kept 7 days (`DUE_SPENT_HOT_DAYS`) — so each deferral sits on disk once per run it survives, ≈13 copies a day of ≈67 MB. Posted to Langston + PM `1578217969375387781`; Langston's ruling `1578218950762700941` chose the trim below.
 
-**Census of `due/` on staging before the change** (`/root/ic_census.json`, one pass over every bucket file, positions numbered as `_read` numbers them): 2,022 buckets, 2,056,946,164 B. Of that: kept by the 7-day spent window 1,387,541,484 B; at or after the cursor (not yet consumed) 651,061,631 B; removable by the trim's predicate today 18,321,310 B; sitting before `consumed_from` 21,739 B. ⇒ **the trim stops the growth; it does not by itself give back the 1.39 GB already held in the spent window** — that ages out under the existing 7-day prune, about one day's copies per day. *(Population: the `due/` directory only; the rest of the store is unchanged by this batch.)*
+**Census of `due/` on staging before the change** (*corrected 2026-12-04, Step-4 NOT CLEARED (a) — the source and two class names were wrong; see "Step-4 conditions and the two NOT CLEARED items" below*): source `/var/lib/token-watch/due-census.json`, written 2026-12-04T01:20:41Z by the tier run, which classifies every bucket file by `tier.classify_due_buckets` reading **file names and sizes only** (no line positions are read). 2,022 buckets, 2,056,946,164 B. Of that: `kept_spent_window` (read, younger than now − 7 days, `DUE_SPENT_HOT_DAYS`) 1,387,541,484 B; `kept_after_cursor` (not yet consumed) 651,061,631 B; `removable` (read, older than now − 7 days — **the tier prune's next set, not the trim's predicate**) 18,321,310 B; `kept_before_consumed_from` 21,739 B. ⇒ **the trim stops the growth; it does not by itself give back the 1.39 GB already held in the spent window** — that ages out under the existing 7-day prune, about one day's copies per day. *(Population: the `due/` directory only; the rest of the store is unchanged by this batch.)*
 
 **What changed (code — `token-watch/follow_up.py`, `token-watch/store.py`).**
 - NEW `_trim_refiled(buckets, run_sizes, reserve_set, stopped, dnow_iso, refiled_n, out)`: removes from the buckets the run read exactly the lines its re-file loop copied forward. Same predicate as the re-file loop, on the same positions: `pos not in reserve_set and (t > st_t or (t == st_t and pos >= st_pos))`. Kept and blank lines are written back byte-for-byte.
@@ -1161,3 +1161,58 @@ AFTER:
 - `NOT RE-READ`: the mechanism claim "nothing else appends to a bucket the run reads while it runs" — the size/inode guards refuse if it is false, but the claim itself was not routed to a fresh reader.
 
 **Install:** with the next reviewed Token Watch install; bytes of `due/` measured before and after, and the first trimmed run's `refile_trim` block read back.
+
+## Step-4 conditions and the two NOT CLEARED items — 2026-12-04 (Infra Claude)
+
+Langston's Step-4 ruling `1578244336036876350`: PROCEED on the trim at `5b042cdd8` with four conditions, and two items the trim does not clear.
+
+**Condition 1 — CI on a head containing the trim.** Run `47254145985` on `801ef2e06` (contains `5b042cdd8`; the commits between touch no `token-watch/` file): 4/4 green, read per job. Run `47258702578` on `e20fa1e81` (conditions 3 and 4): read per job at the time of this entry — TypeScript Check, Build, Docker Build success; Test Suite still running (result to be posted with the reply).
+
+**Condition 2 — `test_measure_followup_memory` on Linux with room.** 154 passed / 0 failed on staging (Python 3.12.3, run from `/root/ic_twt`, removed after). It refuses on Helsinki by design (its 10 GiB free-space floor on `/`; Helsinki has ≈9.2 GB free — the `/tmp` build-up, routed to `6ad4cc9b`).
+
+**Condition 3 — the in-memory `due_now` stubs.** A comment at each stub (`test_p4_lock.py` ×2, `test_p5_error_requeue.py`, `test_p7_birth_stamp.py`) at `e20fa1e81`: a BOUNDED run there would find no bucket file, make the trim abandon against `refiled_n > 0`, and exit 1 — the trim working, not a bug; a bounded run needs real bucket files (`test_p10_bound_exit.py`'s harness).
+
+**Condition 4 — counter semantics.** At `e20fa1e81` the by-kind counts (`lines_kept`, `blank_lines_kept`, `lines_removed_deferred`, `lines_removed_not_yet_due`) are added at the RENAME, never at the read; a bucket with nothing to remove is counted when its temp is discarded. On an abort every count describes only buckets actually rewritten (or left as they were), so the by-kind removals always sum to `lines_removed`.
+```
+            removed_total += removed
+            kinds = {"lines_kept": kept, "blank_lines_kept": blank,
+                     "lines_removed_deferred": deferred, "lines_removed_not_yet_due": nyd}
+            if removed:
+                plans.append((path, tmp, st.st_ino, st.st_size, removed, kinds))
+            else:
+                os.unlink(tmp)
+                out["buckets_untouched"] += 1
+                _add_counts(out, kinds)
+...
+            path, ptmp, ino, size, removed, kinds = plans[0]
+...
+            out["lines_removed"] += removed
+            # Counted here, at the rename, never at the read: ...
+            _add_counts(out, kinds)
+```
+New tests in `test_p10_refile_trim.py`: T5a (first rename refused — every count zero), T5b (second rename refused — counts describe bucket A alone and sum to `lines_removed`), T7 (count mismatch — every count zero). Runs on that tree (Helsinki, Linux): `test_p10_refile_trim` 34/0, `mutate_p10_refile_trim` all killed (rc 0), `test_p10_bound_exit` 57/0, `mutate_p10_bound_exit` rc 0, `test_p4_lock` 33/0, `test_p5_error_requeue` 8/0, `test_p7_birth_stamp` 10/0.
+
+### NOT CLEARED (a) — census definitions and reconciliation
+
+The census paragraph above is corrected in place. Re-read 2026-12-04T03:37Z from `/var/lib/token-watch/due-census.json` (`measured_at` 01:20:41Z, `spent_before` 2026-11-27T01, `consumed_from` 2026-08-31T11, `last_bucket` 2026-12-03T23):
+
+| class (`tier.classify_due_buckets`) | buckets | bytes |
+|---|---|---|
+| `kept_spent_window` — read, younger than now − 7 d | 166 | 1,387,541,484 |
+| `kept_after_cursor` — not yet consumed | 1,835 | 651,061,631 |
+| `removable` — read, older than now − 7 d (the tier prune's next set) | 20 | 18,321,310 |
+| `kept_before_consumed_from` | 1 | 21,739 |
+| `kept_unparsed` | 0 | 0 |
+| **total** | **2,022** | **2,056,946,164** |
+
+**Reconciliation with "≈13 copies a day".** The re-file copies began 2026-12-01T23 and grow with the deferred backlog — measured sizes 24.4 → 46.3 → 68.0 → 71.9 MB; 12 copies on 12-02, 13 on 12-03. Daily sums of re-file copies: 12-01 70.1 MB · 12-02 459.2 MB · 12-03 734.6 MB. The 01:20Z spent window therefore held only ≈26 copies (≈1.19 GB of its 1.39 GB); "≈67 MB" in "Why reopened" was the size at that moment, not a mean, and the ≈6.1 GB figure was a 7-day steady-state projection, not a measured holding. Growth of `due/` until the trim is installed ≈0.9 GB/day. *(Population: `due/` only. `due/` measured 2,024 files / 2,199,671,601 B at 03:28Z.)*
+
+### NOT CLEARED (b) — why no `over_cap` row minted
+
+**Neither a misreading nor a blind check: the cap is graded once a day, on the store's size after the daily reclaim, by design.**
+- The only minting path is `ops/store_watch.py` (root, `token-watch-store-watch.timer`, `OnCalendar=*-*-* 06:00:00 UTC`; dedupe keys `token-watch-store-warn` / `token-watch-store-over_cap`). `ops/feed_watch.py` (hourly at :13) logs the size state and never mints from it.
+- Design intent, at the object: the timer's own comment — *"After the off-box upload (05:30), so the reading reflects the day's drain."*; pre-audit P4 — "daily at 06:00 UTC"; origin commit `372bee3ed` (2026-11-04).
+- 2026-12-03, from the journals: feed-watch logged `over_cap` at 04:13Z and 05:13Z (8,685,596,170 B). The follow-up's tail tier run at 05:24:44Z freed 708,867,615 B (2 files moved) and its due prune removed 24 buckets / 12,951,700 B; cold-offbox moved 4 files / 131,897,767 B at 05:30–05:33Z. store_watch at 06:00:00Z read 7.42 GiB (under 8 GiB) and graded `warn` (the standing warn row is `6ad4cc9b`). Feed-watch at 06:13Z read 7,969,202,988 B — a net drop of 716,393,182 B against 853,717,082 B reclaimed (≈137 MB grew in the hour).
+- **Decision, not defect** (rule 24 outcome 2): should the hourly peak also mint? Recommendation: keep grading the settled size, as designed; the hourly feed-watch already records the peak.
+- **Prediction, pre-registered:** the store was 9,483,918,285 B at 03:34Z today; the 2026-12-04 06:00Z run should read over 8 GiB after the drain and mint `token-watch-store-over_cap` (critical). Result to be appended after 06:00Z.
+- `NOT RE-READ`: the reclaim arithmetic above (sum of tier + prune + cold-offbox vs the feed-watch delta) was not routed to a fresh reader.
