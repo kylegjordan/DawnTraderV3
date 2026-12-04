@@ -199,3 +199,37 @@ Labels: **NOT RE-READ** = a load-bearing claim no fresh reader checked; it rests
   Step 6 is safe without it: the table is empty, nothing is age-eligible for 30 days, and the cutoff is day-floored.
 - **Condition 5 — Step-10 fold:** the P9 body also asserts the newest `captured_at` is recent.
 - **Condition 1 — Step-10 item:** the same censoring note in the System Manual.
+
+---
+
+## Step 7 — first-pass verification (CC-C, 2026-12-04 07:36Z)
+
+**Deploy:** `789108a17f8193be1bfe11a124bc4845ee74e28e` by `dt-deploy --by cc-c`, record `deployed_at=2026-12-04T06:26:02Z`, `migrate_ran_at=06:25:48Z`, `restart_time=726`.
+**No restart inside the read:** pm2 `dawntrader` online, `restart_time` 726 (equal to the record), up since 06:25:52.071Z — read 07:34Z.
+
+**Q3 (cadence, pre-audit §9), window = first 60 min after boot, `captured_at < 2026-12-04 07:26:02Z`:**
+
+| asset_class | rows total | first hour | first | last |
+|---|---|---|---|---|
+| xstock_spot | 13 | **12** | 06:31:00.396 | 07:31:00.474 |
+| crypto_spot | 13 | **12** | 06:31:00.396 | 07:31:00.474 |
+
+PASS against P8's ≥12 per class. Control on the count: first capture is one 5-minute tick after boot (06:31:00), and 06:31→07:26 holds exactly 12 ticks, so 12 is the full count with no gap, not a floor that happens to clear.
+
+**Q2 (objectives 1/3/4/7), newest four rows:**
+
+| asset_class | trading_mode | mode_reason | fee_maker_frac | spread_provenance | spread_sample_count | slippage_provenance | build_sha |
+|---|---|---|---|---|---|---|---|
+| xstock_spot | paper | NULL | -0.0002 | measured | 358 | modeled_default | 789108a17… (40 hex) |
+| crypto_spot | paper | NULL | 0.004 | cache_unmarked | 1435 | modeled_default | 789108a17… |
+| crypto_spot | paper | NULL | 0.004 | cache_unmarked | 1435 | modeled_default | 789108a17… |
+| xstock_spot | paper | NULL | -0.0002 | measured | 359 | modeled_default | 789108a17… |
+
+- obj 1: mode is the two-value contract with no reason while an engine is in it; build sha full 40 hex.
+- obj 3: slippage `modeled_default` both classes; xStock `measured` with a sample count; crypto `cache_unmarked` with count > 0 (crypto engine active in paper).
+- obj 4/7: the xStock maker REBATE is kept negative (`-0.0002`), not clamped to zero.
+- obj 5 (retention) is the ~31-day Observation: no row is age-eligible until about 2027-01-03; carried by the P7 exceptions row and the P9 alert, both written at Step 10.
+
+**UI (§9.3): no surface — stated, not skipped.** Scope §1: "Nothing reads it to make a trading decision." The diff `b80e5d7e7..789108a17` touches no file under `client/`, and no route reads `cost_environment_snapshots` (zero routes, Langston Q-L4). There is no page on which this batch can render or fail to render.
+
+**DEPLOY_WINDOWS:** `close` row (`completed`) added in the same commit.
