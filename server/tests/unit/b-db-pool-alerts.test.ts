@@ -746,15 +746,33 @@ describe('B-DB-REACHABILITY-ALERT — (e) db-unreachable (#1217)', () => {
     h.mon.stop();
   }));
 
-  it('BLIND: switched off (ENGINE_HEALTH_MONITOR_ENABLED=false) → one warning row at start, and no stale poll', withFake(async () => {
+  // MUTATION (J-5 reverted to a one-shot mint): the row a person resolved never comes back and the second-mint count fails.
+  it('BLIND: switched off (ENGINE_HEALTH_MONITOR_ENABLED=false) → a warning row at start, never the stale text, re-minted if resolved while still off', withFake(async () => {
     const d = memDeps();
     let adds: Array<{ dedupe_key: string; body: string }> = [];
     const orig = d.addAlert; d.addAlert = async (o) => { adds.push({ dedupe_key: o.dedupe_key, body: o.body }); return orig(o); };
     const h = harness({ deps: d, disabled: true });
     await vi.advanceTimersByTimeAsync(10 * MIN);
     adds = adds.filter((a) => a.dedupe_key === UNREACH_BLIND_KEY);
-    expect(adds).toHaveLength(1);
-    expect(adds[0].body).toContain('ENGINE_HEALTH_MONITOR_ENABLED=false');
+    expect(adds.length).toBeGreaterThan(1);                // polled, not one-shot
+    expect(adds.every((a) => a.body.includes('ENGINE_HEALTH_MONITOR_ENABLED=false'))).toBe(true);
+    expect(h.d.log.filter((l) => l === `mint ${UNREACH_BLIND_KEY}`)).toHaveLength(1); // the dedupe holds ONE open row
+    h.d.rows.get(UNREACH_BLIND_KEY)!.open = false;          // a person resolves it while the monitor is still off
+    await vi.advanceTimersByTimeAsync(UNREACH_BLIND_POLL_MS);
+    expect(h.d.log.filter((l) => l === `mint ${UNREACH_BLIND_KEY}`)).toHaveLength(2);
+    h.mon.stop();
+  }));
+
+  // MUTATION (N-1 reverted: the stamp moved back inside the serialised chain): the stalled handler leaves lastResultAt
+  // old, the stale poll mints a blind row blaming the health monitor, and the has(false) assertion fails.
+  it('BLIND: a stalled handler does not raise a blind row while beats keep arriving (N-1 stamp on arrival)', withFake(async () => {
+    const d = memDeps();
+    const orig = d.addAlert;
+    d.addAlert = async (o) => { if (o.dedupe_key !== UNREACH_BLIND_KEY) await new Promise((r) => setTimeout(r, 10 * MIN)); return orig(o); };
+    const h = harness({ deps: d });
+    await h.fails(UNREACH_FIRE_N);                         // the mint now stalls the chain for 10 minutes
+    for (let i = 0; i < 40; i++) await h.beat({ ok: false, error: refused() });  // 200 s of beats queue behind it
+    expect(h.d.rows.has(UNREACH_BLIND_KEY)).toBe(false);
     h.mon.stop();
   }));
 

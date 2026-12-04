@@ -248,6 +248,8 @@ export const UNREACH_CLEAR_M = 6;
 export const UNREACH_BLIND_STALE_MS = 2 * MIN;
 export const UNREACH_BLIND_POLL_MS = 30_000;
 export const UNREACH_PREFIX = 'db-unreachable:';
+// INSIDE the prefix (like RESTART_BLIND_KEY, unlike UNENCRYPTED_BLIND_KEY): no prefix sweep runs over this family today,
+// but a future one must exclude this key, or it would resolve the blind row along with the per-label rows (Langston N-2).
 export const UNREACH_BLIND_KEY = `${UNREACH_PREFIX}blind`;
 
 /** PURE. Walks `err` and its `.cause` chain (≤ 5 layers, cycle-guarded) and returns the first matching class, in order:
@@ -580,7 +582,7 @@ export function startDbPoolAlerts(opts: MonitorOptions): { stop: () => void; onF
     const fire = async (now: number): Promise<void> => {
       if (known.has(unreachKey)) { d.fires++; await fold(now); return; }
       const e = firstError ?? lastError;
-      if (!e) return;
+      if (!e) { log(`[B-DB-REACHABILITY-ALERT] ${label}: fire reached with no recorded error; not minting`); return; } // unreachable by construction (N-3)
       const nowIso = iso(now);
       await mint('mint unreachable', { severity: 'critical', title: `Database not answering on ${label}`,
         body: unreachBody(label, e, firstFailAt), dedupe_key: unreachKey,
@@ -603,8 +605,6 @@ export function startDbPoolAlerts(opts: MonitorOptions): { stop: () => void; onF
     };
     const handle = async (r: ProbeResult): Promise<void> => {
       const now = Date.now();
-      lastResultAt = now;
-      everReported = true;
       if (known.has(UNREACH_BLIND_KEY) && now - lastBlindClearTryAt >= IDLE_IN_TX_POLL_MS) {
         lastBlindClearTryAt = now;
         await clear('resolve unreachable blind', UNREACH_BLIND_KEY);
@@ -630,12 +630,21 @@ export function startDbPoolAlerts(opts: MonitorOptions): { stop: () => void; onF
       if (failRun === UNREACH_FIRE_N) await fire(now); else await fold(now);
     };
     unsubProbe = probe.subscribe((r) => {
+      // Stamped HERE, on arrival, not inside the serialised chain (Langston N-1): a beat that arrived proves the health
+      // monitor is reporting, so a slow handler must not raise a blind row that blames it.
+      lastResultAt = Date.now();
+      everReported = true;
       chain = chain.then(() => handle(r)).catch((e) => log(`[B-DB-REACHABILITY-ALERT] handling a beat result failed: ${(e as Error)?.message ?? e}`));
     });
     if (probe.disabled()) {
-      void mint('mint unreachable blind', { severity: 'warning', title: `Database reachability check is switched off on ${label}`,
+      // Raised at start and re-raised on the same 30 s poll as the stale case, so a person resolving it while the monitor
+      // is still switched off gets it back; addAlert's own dedupe holds the open row in between (Langston J-5).
+      const mintOff = () => void mint('mint unreachable blind', { severity: 'warning', title: `Database reachability check is switched off on ${label}`,
         body: `The health monitor is switched off (ENGINE_HEALTH_MONITOR_ENABLED=false), so its database beat never runs and the `
-          + `db-unreachable page cannot fire. Raised once at start. B-DB-REACHABILITY-ALERT (#1217).`, dedupe_key: UNREACH_BLIND_KEY });
+          + `db-unreachable page cannot fire. Re-raised if resolved while still switched off. B-DB-REACHABILITY-ALERT (#1217).`,
+        dedupe_key: UNREACH_BLIND_KEY });
+      mintOff();
+      timers.push(setInterval(mintOff, UNREACH_BLIND_POLL_MS));
     } else {
       timers.push(setInterval(() => {
         if (Date.now() - lastResultAt <= UNREACH_BLIND_STALE_MS) return;
