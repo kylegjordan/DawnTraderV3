@@ -256,15 +256,30 @@ BOXES = {
             ("comms-infra/discord/dt-deploy-notice.py", "/usr/local/bin/dt-deploy-notice", 0o755, "root", "root"),
             ("comms-infra/systemd/dt-deploy-notice.service", "/etc/systemd/system/dt-deploy-notice.service", 0o644, "root", "root"),
             ("comms-infra/systemd/dt-deploy-notice.timer", "/etc/systemd/system/dt-deploy-notice.timer", 0o644, "root", "root"),
+            # B-HELSINKI-DISK-RETENTION (KD-191, Langston 1578469166007058595): the one /tmp remover, its two passes, the
+            # OnFailure drop-ins its exit 3/4 rely on, and the tmpfiles drop-in that switches the distro's own /tmp aging
+            # off. An edited or removed tmp.conf silently hands /tmp back to the distro's own 30-day rule
+            # (/usr/lib/tmpfiles.d/tmp.conf, read 12-04), so it is compared like any installed file.
+            ("comms-infra/helsinki/helsinki-tmp-retention", "/usr/local/bin/helsinki-tmp-retention", 0o755, "root", "root"),
+            ("comms-infra/systemd/helsinki-tmp-retention.service", "/etc/systemd/system/helsinki-tmp-retention.service", 0o644, "root", "root"),
+            ("comms-infra/systemd/helsinki-tmp-retention.timer", "/etc/systemd/system/helsinki-tmp-retention.timer", 0o644, "root", "root"),
+            ("comms-infra/systemd/onfailure.conf", "/etc/systemd/system/helsinki-tmp-retention.service.d/onfailure.conf", 0o644, "root", "root"),
+            ("comms-infra/systemd/helsinki-tmp-retention-retry.service", "/etc/systemd/system/helsinki-tmp-retention-retry.service", 0o644, "root", "root"),
+            ("comms-infra/systemd/helsinki-tmp-retention-retry.timer", "/etc/systemd/system/helsinki-tmp-retention-retry.timer", 0o644, "root", "root"),
+            ("comms-infra/systemd/onfailure.conf", "/etc/systemd/system/helsinki-tmp-retention-retry.service.d/onfailure.conf", 0o644, "root", "root"),
+            ("comms-infra/helsinki/tmpfiles.d/tmp.conf", "/etc/tmpfiles.d/tmp.conf", 0o644, "root", "root"),
         ],
         # C-3 (Langston, gate B): the delivery leg gets the same 1-day grace as the deploy guard it serves.
         "pending_days": {"comms-infra/discord/dt-deploy-notice.py": 1},
         "dirs": [("/var/lib/dt-install-drift", 0o755, "root", "root"),
                  ("/var/lib/dt-deploy-notice", 0o755, "langston", "langston"),
                  # B-2: the watcher's LogsDirectory - a wrong owner or mode is a daily PERM line
-                 ("/var/log/dt-deploy-notice", 0o755, "langston", "langston")],
+                 ("/var/log/dt-deploy-notice", 0o755, "langston", "langston"),
+                 # the remover's state, lock and installed.sha
+                 ("/opt/helsinki-tmp-retention", 0o755, "root", "root")],
         "private": [("/root/.ssh/dtmint_ed25519", 0o600, "root", "root"),
-                    ("/var/lib/dt-install-drift/installed.sha", 0o644, "root", "root")],
+                    ("/var/lib/dt-install-drift/installed.sha", 0o644, "root", "root"),
+                    ("/opt/helsinki-tmp-retention/installed.sha", 0o644, "root", "root")],
         "units": {"agent-staging-session.service": (SS + "agent-staging-session.service", [SS + "agent-staging-session.service.d/onfailure.conf"]),
                   "agent-staging-session.timer": (SS + "agent-staging-session.timer", []),
                   "dt-install-drift.service": (SS + "dt-install-drift.service", [SS + "dt-install-drift.service.d/onfailure.conf"]),
@@ -273,8 +288,15 @@ BOXES = {
                   "agent-unit-failure@dt-install-drift.service": (SS + "agent-unit-failure@.service", []),
                   "dt-deploy-notice.service": (SS + "dt-deploy-notice.service", []),
                   "dt-deploy-notice.timer": (SS + "dt-deploy-notice.timer", []),
-                  "agent-unit-failure@dt-deploy-notice.service": (SS + "agent-unit-failure@.service", [])},
-        "timers": ["agent-staging-session.timer", "dt-install-drift.timer", "dt-deploy-notice.timer"],
+                  "agent-unit-failure@dt-deploy-notice.service": (SS + "agent-unit-failure@.service", []),
+                  "helsinki-tmp-retention.service": (SS + "helsinki-tmp-retention.service", [SS + "helsinki-tmp-retention.service.d/onfailure.conf"]),
+                  "helsinki-tmp-retention.timer": (SS + "helsinki-tmp-retention.timer", []),
+                  "helsinki-tmp-retention-retry.service": (SS + "helsinki-tmp-retention-retry.service", [SS + "helsinki-tmp-retention-retry.service.d/onfailure.conf"]),
+                  "helsinki-tmp-retention-retry.timer": (SS + "helsinki-tmp-retention-retry.timer", []),
+                  "agent-unit-failure@helsinki-tmp-retention.service": (SS + "agent-unit-failure@.service", []),
+                  "agent-unit-failure@helsinki-tmp-retention-retry.service": (SS + "agent-unit-failure@.service", [])},
+        "timers": ["agent-staging-session.timer", "dt-install-drift.timer", "dt-deploy-notice.timer",
+                   "helsinki-tmp-retention.timer", "helsinki-tmp-retention-retry.timer"],
         "checks": ["mint_key_pairing", "staging_host_key"],
     },
 }
