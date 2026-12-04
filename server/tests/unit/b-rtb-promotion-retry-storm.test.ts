@@ -82,6 +82,8 @@ vi.mock('../../services/data-archive/signal-eval-archiver.js', () => ({ archiveS
 import { readyToBuyService, PROMOTE_REFUSAL_KIND } from '../../core/rtb/ready_to_buy_service.js';
 import {
   classifyOpenOutcome, GUARDRAIL_CODE_VERDICT, STAGE_VERDICT, PROMOTION_WEIGHT,
+  OTHER_GLOBAL_REASONS, LEVEL_REBASE_REASON_PREFIX, LEVEL_REBASE_ROW_REASONS, ENTRY_GATE_SETTINGS_UNRESOLVED_PREFIX,
+  UNSIZED_AT_EXECUTION_PREFIX,
 } from '../../services/promotion-outcome-class.js';
 import { OPEN_FAIL_STAGES } from '../../services/rtb-metrics-service.js';
 
@@ -91,6 +93,7 @@ const RTB = 'server/core/rtb/ready_to_buy_service.ts';
 const STO = 'server/storage.ts';
 const AEE = 'server/services/active-execution-engine.ts';
 const TS = 'server/services/trade-safety.ts';
+const LRB = 'server/core/trading/level-rebase.ts';
 const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 /** The balanced `{…}` block starting at the first `{` at or after `from`. */
 function block(s: string, from: number): string {
@@ -225,7 +228,14 @@ describe('3. C-5 — exhaustiveness keyed on the unions', () => {
     expect(f('GUARDRAIL_BLOCK', 'x', { code: 'KILL_SWITCH' })).toBe('RESTORE_GLOBAL');
     expect(f('GUARDRAIL_BLOCK', 'x', { code: 'INVALID_STOP_LOSS' })).toBe('DISCARD');
     expect(f('GUARDRAIL_BLOCK', 'x', { code: 'COOLDOWN' })).toBe('RESTORE_CHEAP');
-    expect(f('GUARDRAIL_BLOCK')).toBe('RESTORE_GLOBAL');
+    expect(f('GUARDRAIL_BLOCK', 'x', { code: 'LPCP_LOW_PRICE' })).toBe('DISCARD');
+    expect(f('GUARDRAIL_BLOCK', 'x', { code: 'LPCP_MIN_NOTIONAL' })).toBe('DISCARD');
+    // the missing-discriminator rule: no code / no arm / unknown stage ⇒ CHEAP, never parked, never uncharged
+    expect(f('GUARDRAIL_BLOCK')).toBe('RESTORE_CHEAP');
+    expect(f('ENTRY_GEOMETRY')).toBe('RESTORE_CHEAP');
+    // SIZING_INVALID split: posture multiplier 0 at execution is engine-wide; unsized on arrival is the row
+    expect(f('SIZING_INVALID', 'unsized at execution (quantity=0)')).toBe('RESTORE_GLOBAL');
+    expect(f('SIZING_INVALID', 'signal arrived unsized — sizing happens at signal birth')).toBe('DISCARD');
     expect(f('FILL_ECONOMICS', 'entry_gate_settings_unresolved: no row')).toBe('RESTORE_GLOBAL');
     expect(f('FILL_ECONOMICS', 'worse than cap')).toBe('RESTORE_COSTLY');
     expect(f('ENTRY_GEOMETRY', 'x', { arm: 'maker' })).toBe('DISCARD');
@@ -238,6 +248,36 @@ describe('3. C-5 — exhaustiveness keyed on the unions', () => {
     expect(f('OTHER', 'AMR said no')).toBe('RESTORE_CHEAP');
     expect(f('NOT_A_STAGE')).toBe('RESTORE_CHEAP'); // smuggled past the type: charged, never dropped
     expect(PROMOTION_WEIGHT).toEqual({ RESTORE_CHEAP: 1, RESTORE_COSTLY: 4 });
+  });
+
+  // Langston gate A CHANGES-3: the reason-string couplings are fenced against their producers' source, so a reworded
+  // producer literal fails here instead of silently falling to the default verdict.
+  it('OTHER_GLOBAL_REASONS — each literal is an OTHER return in the engine', () => {
+    const s = src(AEE);
+    expect(OTHER_GLOBAL_REASONS.size).toBe(3);
+    for (const r of OTHER_GLOBAL_REASONS) expect(s).toContain(`return { opened: false, stage: 'OTHER', reason: '${r}' };`);
+  });
+
+  it('LEVEL_REBASE_ROW_REASONS — the engine prefix and the level-rebase reasons they are built from', () => {
+    expect(src(AEE)).toContain("_levelRefusal = { stage: 'LEVEL_REBASE_INVALID', reason: `level_rebase_${_rb.reason}` };");
+    expect(LEVEL_REBASE_REASON_PREFIX).toBe('level_rebase_');
+    const produced = [...src(LRB).matchAll(/return \{ ok: false, reason: '([a-z_]+)' \}/g)].map((m) => m[1]).sort();
+    expect(produced).toEqual(['invalid_inputs', 'non_finite_rebase', 'plan_not_long', 'rebased_not_long']);
+    for (const r of LEVEL_REBASE_ROW_REASONS) {
+      expect(r.startsWith(LEVEL_REBASE_REASON_PREFIX)).toBe(true);
+      expect(produced).toContain(r.slice(LEVEL_REBASE_REASON_PREFIX.length));
+    }
+  });
+
+  it('ENTRY_GATE_SETTINGS_UNRESOLVED_PREFIX — the engine FILL_ECONOMICS settings-read reason starts with it', () => {
+    expect(src(AEE)).toContain(`const why = \`${ENTRY_GATE_SETTINGS_UNRESOLVED_PREFIX}: \${`);
+  });
+
+  it('UNSIZED_AT_EXECUTION_PREFIX — the engine SIZING_INVALID returns: one at execution, one on arrival', () => {
+    const s = src(AEE);
+    expect(s).toContain(`return { opened: false, stage: 'SIZING_INVALID', reason: \`${UNSIZED_AT_EXECUTION_PREFIX} (quantity=\${signal.quantity})\` };`);
+    expect(s).toContain("return { opened: false, stage: 'SIZING_INVALID', reason: 'signal arrived unsized — sizing happens at signal birth' };");
+    expect([...s.matchAll(/stage: 'SIZING_INVALID', reason:/g)].length).toBe(2);
   });
 });
 

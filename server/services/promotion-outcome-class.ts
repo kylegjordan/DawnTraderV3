@@ -11,10 +11,15 @@
  *   RESTORE_GLOBAL  — the refusal is about the ENGINE or its configuration (dry run, stopping, kill switch, a settings or
  *                     guardrail read that failed). Every row would be refused the same way, so it is not charged to this one:
  *                     the claim is released and nothing is counted against the row.
- *   RESTORE_CHEAP   — the market or portfolio state said no before any fill was priced (EV, depth, liveness, a duplicate
+ *   RESTORE_CHEAP   — the market or portfolio state said no before the venue validate (EV, depth, liveness, a duplicate
  *                     position, the shared exposure room). Released, charged 1 attempt.
- *   RESTORE_COSTLY  — the refusal came AFTER the fill was walked (fill economics, freshness, entry window, the fill crossed
- *                     a level). Released, charged 4 attempts — this is the expensive retry the storm was made of.
+ *   RESTORE_COSTLY  — the refusal came AFTER the venue validate passed (fill economics, freshness, entry window, the fill
+ *                     crossed a level). Released, charged 4 attempts — this is the expensive retry the storm was made of.
+ *
+ * ONE RULE FOR A MISSING DISCRIMINATOR (Langston Step-4 gate A, CHANGES-2): where a verdict depends on a field the outcome
+ * does not carry — a GUARDRAIL_BLOCK with no `code`, an ENTRY_GEOMETRY with no `arm`, a stage the table does not know — the
+ * row is charged the CHEAP weight. It never parks (a park needs a known row property) and it never goes uncharged (an
+ * uncharged repeat is the storm).
  *
  * The map is TOTAL over `OpenFailStage` and over `TradeSafetyResultCode`: a stage or code added later fails to compile here
  * (the `satisfies Record<...>` tables) and fails the fence test, so nothing can be left unclassified.
@@ -56,20 +61,35 @@ export const GUARDRAIL_CODE_VERDICT = {
   CORRELATION_EXPOSURE: 'RESTORE_CHEAP',
   // No live emitter: these six are returned only from the dormant LPCP body (trade-safety `checkLowPricedCoinProtection`
   // returns { ok: true } before reaching them; re-enable-or-delete home #518) or by no code at all. Classified so the map
-  // stays total; the verdicts follow what each code would mean if it were ever emitted.
-  LPCP_LOW_PRICE: 'RESTORE_COSTLY',
-  LPCP_MIN_NOTIONAL: 'RESTORE_COSTLY',
+  // stays total; the verdicts follow what each code would mean if it were ever emitted (a low price or a minimum
+  // notional is a property of the row, so DISCARD — Langston gate A).
+  LPCP_LOW_PRICE: 'DISCARD',
+  LPCP_MIN_NOTIONAL: 'DISCARD',
   FX_CONVERSION_FAILED: 'RESTORE_GLOBAL',
   PORTFOLIO_RISK: 'RESTORE_CHEAP',
   INSUFFICIENT_BALANCE: 'RESTORE_CHEAP',
   MAX_EXPOSURE: 'RESTORE_CHEAP',
 } as const satisfies Record<TradeSafetyResultCode, PromotionVerdict>;
 
-/** `OTHER` reasons that name an engine-wide condition. Every other `OTHER` (AMR, a processSignal error, the catch) is charged. */
-const OTHER_GLOBAL_REASONS: ReadonlySet<string> = new Set(['engine not running', 'no system context / user', 'kill switch tripped']);
+/**
+ * The reason strings below are COUPLED to their producers' literals; the fence test reads each producer's source and fails
+ * if a literal here no longer appears there.
+ */
+/** `OTHER` reasons that name an engine-wide condition (active-execution-engine.ts, processSignal). Every other `OTHER` (AMR,
+ *  a processSignal error, the catch) is charged. */
+export const OTHER_GLOBAL_REASONS: ReadonlySet<string> = new Set(['engine not running', 'no system context / user', 'kill switch tripped']);
 
-/** `LEVEL_REBASE_INVALID` reasons that are properties of the PLAN (row) rather than of the fill. */
-const LEVEL_REBASE_ROW_REASONS: ReadonlySet<string> = new Set(['level_rebase_plan_not_long', 'level_rebase_invalid_inputs']);
+/** `LEVEL_REBASE_INVALID` reasons that are properties of the PLAN (row) rather than of the fill: the engine prefixes
+ *  level-rebase.ts's reason with `level_rebase_`. (`invalid_inputs` also covers a non-finite fill price — a fill cause filed
+ *  under a row verdict; flagged by Langston gate A, not split.) */
+export const LEVEL_REBASE_REASON_PREFIX = 'level_rebase_';
+export const LEVEL_REBASE_ROW_REASONS: ReadonlySet<string> = new Set(['level_rebase_plan_not_long', 'level_rebase_invalid_inputs']);
+
+/** The FILL_ECONOMICS reason prefix the engine writes when the entry-gate settings read fails — configuration, not the row. */
+export const ENTRY_GATE_SETTINGS_UNRESOLVED_PREFIX = 'entry_gate_settings_unresolved';
+
+/** The SIZING_INVALID reason prefix for a signal unsized at execution — the posture multiplier is 0, an engine-wide state. */
+export const UNSIZED_AT_EXECUTION_PREFIX = 'unsized at execution';
 
 type FailOutcome = Extract<ClassifiableOutcome, { opened: false }>;
 
@@ -79,11 +99,12 @@ export const STAGE_VERDICT = {
   ENGINE_STOPPING: 'RESTORE_GLOBAL',
   FEE_UNPRICED: 'RESTORE_GLOBAL',
   GUARDRAIL_BLOCK: (o: FailOutcome): PromotionVerdict =>
-    // The one GUARDRAIL_BLOCK return (active-execution-engine.ts, executeSimulatedTrade) passes `code: riskCheck.code`,
-    // which can be undefined. A missing code is treated as a read failure — not charged.
-    o.code ? GUARDRAIL_CODE_VERDICT[o.code] : 'RESTORE_GLOBAL',
+    // Every ok:false guardrail result carries a code today; a missing one takes the missing-discriminator rule (header).
+    o.code ? GUARDRAIL_CODE_VERDICT[o.code] : 'RESTORE_CHEAP',
   EV_REJECT: 'RESTORE_CHEAP',
-  SIZING_INVALID: 'DISCARD',
+  SIZING_INVALID: (o: FailOutcome): PromotionVerdict =>
+    // Unsized AT EXECUTION = the posture multiplier is 0 (engine-wide, every row alike); unsized at arrival = the row.
+    o.reason.startsWith(UNSIZED_AT_EXECUTION_PREFIX) ? 'RESTORE_GLOBAL' : 'DISCARD',
   STAMP_MISSING: 'DISCARD',
   INVALID_TARGET: 'DISCARD',
   POLICY_SNAPSHOT_MISSING: 'DISCARD',
@@ -99,11 +120,11 @@ export const STAGE_VERDICT = {
   STOP_DISTANCE_AT_FILL: 'RESTORE_COSTLY',
   FILL_ECONOMICS: (o: FailOutcome): PromotionVerdict =>
     // The settings read for the entry gate failed (engine `entry_gate_settings_unresolved: …`) — config, not this row.
-    o.reason.startsWith('entry_gate_settings_unresolved') ? 'RESTORE_GLOBAL' : 'RESTORE_COSTLY',
+    o.reason.startsWith(ENTRY_GATE_SETTINGS_UNRESOLVED_PREFIX) ? 'RESTORE_GLOBAL' : 'RESTORE_COSTLY',
   ENTRY_GEOMETRY: (o: FailOutcome): PromotionVerdict =>
     // The maker limit comes from the plan itself, so a limit at or through its own stop/target never heals; a taker fill
-    // through a level is the market moving and may.
-    o.arm === 'maker' ? 'DISCARD' : 'RESTORE_COSTLY',
+    // through a level is the market moving and may. No arm takes the missing-discriminator rule (header).
+    o.arm === 'maker' ? 'DISCARD' : o.arm === 'taker' ? 'RESTORE_COSTLY' : 'RESTORE_CHEAP',
   LEVEL_REBASE_INVALID: (o: FailOutcome): PromotionVerdict =>
     LEVEL_REBASE_ROW_REASONS.has(o.reason) ? 'DISCARD' : 'RESTORE_COSTLY',
   TRADE_INSERT_ERROR: 'DISCARD_PARTIAL',
@@ -114,7 +135,8 @@ export const STAGE_VERDICT = {
 export function classifyOpenOutcome(o: ClassifiableOutcome): PromotionVerdict {
   if (o.opened) return 'OPENED';
   const v = STAGE_VERDICT[o.stage] as PromotionVerdict | ((x: FailOutcome) => PromotionVerdict) | undefined;
-  // Unreachable while the `satisfies` table is total; a stage smuggled past the type (an `as any`) is charged, never dropped.
+  // Unreachable while the `satisfies` table is total; a stage smuggled past the type (an `as any`) takes the
+  // missing-discriminator rule (header).
   if (v === undefined) return 'RESTORE_CHEAP';
   return typeof v === 'function' ? v(o) : v;
 }

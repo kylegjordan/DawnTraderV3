@@ -44,7 +44,7 @@
 | P8 C4 mismatch | engine `positionSizeVerdict` | `sizeMismatch` counter. |
 | P9 `affordableNow` | `trade-safety.ts` `affordableNowFrom` :714, routes, two UI files | how many default-size tickets the room affords; null when unreadable or live. |
 | P10 docs sweep | the docs in the table above | — |
-| P11 tests + fence | `server/tests/unit/b-rtb-promotion-retry-storm.test.ts`, `…-affordable-now.test.ts` | 31/31 local; tsc 314 = baseline 314. |
+| P11 tests + fence | `server/tests/unit/b-rtb-promotion-retry-storm.test.ts`, `…-affordable-now.test.ts` | 59/59 local (35 + 24); tsc 314 = baseline 314. |
 | A-11 removals | `event-bus.ts`, `tcl_watchdog.ts`, `trading-bootstrap.ts` | SlotOpened event, RTBThresholdMet/FailsafeTrigger queue, `checkSignalThreshold` — archived + logged. |
 | P12, P13 | — | deploy turn |
 
@@ -149,14 +149,14 @@ const expired = sql`(${rtbSignals.promotionParkedUntil} IS NOT NULL AND ${rtbSig
 **PREVIOUSLY STATED (pre-audit): "now nine" exits. NOW: six exits plus the OPENED-delete retry. REASON: re-derived from the code at the ref; the pre-audit figure was not.** The funnel-tracker comment (`active-funnel-tracker.ts:121-131`) carries the same six.
 
 ## COMMENT-ONLY FIXES IN THIS COMMIT
-- `promotion-outcome-class.ts:82` cited "engine :6400" for the GUARDRAIL_BLOCK return. Now names the function: the one return is `executeSimulatedTrade` (`active-execution-engine.ts:6644`), passing `code: riskCheck.code`, which can be undefined.
+- `promotion-outcome-class.ts:82` cited "engine :6400" for the GUARDRAIL_BLOCK return. Now names the function: the one return is `executeSimulatedTrade` (`active-execution-engine.ts:6644`), passing `code: riskCheck.code`. *(Superseded by the gate-A re-roll: Langston showed the code is never undefined — `trade-safety.ts:83` requires it on every `ok:false` — so the comment now drops the type claim and a missing code takes the missing-discriminator rule.)*
 - `shared/schema.ts` said the C-4 fence was in `b-rtb-admission-newest-wins.test.ts`; it is section 2 of `b-rtb-promotion-retry-storm.test.ts`.
 
 ## JUDGEMENT CALLS — PLEASE ATTACK THESE
-1. **Classifier mappings** (`promotion-outcome-class.ts`). An undefined stage → RESTORE_CHEAP. A GUARDRAIL_BLOCK with no code → RESTORE_GLOBAL (uncharged). Dormant LPCP-era codes are classified (LPCP_* → COSTLY, FX_CONVERSION_FAILED → GLOBAL, PORTFOLIO_RISK / INSUFFICIENT_BALANCE / MAX_EXPOSURE → CHEAP; home #518) rather than left out, because `satisfies Record<…>` forces totality. TRADE_INSERT_ERROR → DISCARD_PARTIAL. FILL_ECONOMICS splits on the `entry_gate_settings_unresolved` reason prefix (GLOBAL) vs COSTLY.
+1. **Classifier mappings** (`promotion-outcome-class.ts`, re-rolled at gate A). **One rule for a missing discriminator: charged the CHEAP weight, never parked, never uncharged** — applied to a GUARDRAIL_BLOCK with no code, an ENTRY_GEOMETRY with no arm, and an unknown stage. Dormant LPCP-era codes are classified for totality (LPCP_* → DISCARD, both row properties; FX_CONVERSION_FAILED → GLOBAL; PORTFOLIO_RISK / INSUFFICIENT_BALANCE / MAX_EXPOSURE → CHEAP; home #518). SIZING_INVALID splits on the `unsized at execution` prefix (posture multiplier 0 → GLOBAL) vs unsized at arrival (DISCARD). FEE_UNPRICED → GLOBAL (class-scoped config, not the row; new at Step 4, now in the System Manual verdict table). TRADE_INSERT_ERROR → DISCARD_PARTIAL. FILL_ECONOMICS splits on the `entry_gate_settings_unresolved` prefix (GLOBAL) vs COSTLY.
 2. **park_ms OFF** (0 / missing): `_park` returns `'charged'`, so a DISCARD leaves the row rankable. Is "OFF means no park" right, or should a DISCARD with park OFF delete?
 3. **Settings fail closed to 0 = OFF** against the no-fallback rule. Mitigation: B72 warmup throws on a module with zero rows (`b72-warmup.ts:211`) and `rtb_promotion` is listed (`:196`). Residual: a PARTIAL seed (some classes missing) passes warmup and those classes run with cap and park OFF, logged once per name:class.
-4. **OPEN_THREW is charged RESTORE_CHEAP.** If a position was created before the throw, the row is not deleted; only the 19F active-symbol guard keeps it from a second open.
+4. **OPEN_THREW is charged RESTORE_CHEAP.** *(Corrected at gate A.)* A throw AFTER a position exists does not reach it: `_openedTradeId` (`active-execution-engine.ts:7411`, set `:7914`) makes the catch at `:7980-7984` return `{opened:true, tradeId}`, so the row takes the OPENED/delete path. OPEN_THREW fires only with no trade created; the 19F active-symbol guard is the second line, not the only one.
 5. **`room` is reduced by the planned `_notional`, not the fill.**
 6. **An expired park resets the attempts count** to the new weight (H5) — the count restarts at park expiry.
 7. **A throw inside finalize's park or charge**: the hold is released (`finally`) and the row stays rankable and uncharged. `_retryPendingOpenedDeletes` is un-try'd but catches per row, so a storage error cannot escape it; it drops the pending entry after any non-throwing delete, including `removed = 0` (row already gone).
@@ -168,4 +168,15 @@ const expired = sql`(${rtbSignals.promotionParkedUntil} IS NOT NULL AND ${rtbSig
 13. **The `affordableNow` UI** sits only on the paper open-trades tab and the portfolio metrics strip — not the main Dashboard or AI pages (off-limits).
 
 ## VERIFICATION IN THE CLONE
-`npx vitest run` on the two new files: 31/31 pass. `node scripts/check-tsc-baseline.mjs`: 314 = 314. Full-suite failures are environmental only (no local DB for integration tests, missing jsdom, repo-scan tests timing out under full-suite load; each passes alone). CI 4/4 is Step 5.
+`npx vitest run` on the two new files: 59/59 pass (35 in `b-rtb-promotion-retry-storm.test.ts`, 24 in `…-affordable-now.test.ts`). **PREVIOUSLY STATED: 31/31 on the two files. NOW: 59/59. REASON: 31 was the retry-storm file alone; the gate-A fences added 4.** `node scripts/check-tsc-baseline.mjs`: 314 = 314. Full-suite failures are environmental only (no local DB for integration tests, missing jsdom, repo-scan tests timing out under full-suite load; each passes alone). CI 4/4 is Step 5.
+
+## GATE A RE-ROLL — Langston CHANGES NEEDED (Discord `1578266927946535014`)
+| ruling item | change |
+|---|---|
+| **BLOCKER-1** SIZING_INVALID collapsed §5's split | `SIZING_INVALID`: reason starts `unsized at execution` (engine `:6884`, posture multiplier 0) → RESTORE_GLOBAL; otherwise (unsized at arrival, `:8327`) → DISCARD. Prefix exported as `UNSIZED_AT_EXECUTION_PREFIX`. |
+| **CHANGES-2** three missing-discriminator defaults disagreed | One rule in the classifier header; GUARDRAIL_BLOCK no code → CHEAP (was GLOBAL), ENTRY_GEOMETRY no arm → CHEAP (was COSTLY), unknown stage → CHEAP. False type claim removed. |
+| **CHANGES-3** reason-string splits unfenced | `OTHER_GLOBAL_REASONS`, `LEVEL_REBASE_REASON_PREFIX` + `LEVEL_REBASE_ROW_REASONS`, `ENTRY_GATE_SETTINGS_UNRESOLVED_PREFIX`, `UNSIZED_AT_EXECUTION_PREFIX` exported; the fence reads each producer's source (engine, `level-rebase.ts`) and fails if a literal no longer appears there. Mutation-proved: renaming each producer literal turns the fence red. `invalid_inputs` spanning a fill cause is noted in the code comment, not split (Langston: flag only). |
+| **CHANGES-4** FEE_UNPRICED unruled; SIM said GLOBAL stops the pass | Kept the code's behaviour (continue: one class's config fault does not halt another's rows). `SYSTEM_IMPACT_MAP.md` §4.3 and `SYSTEM_MANUAL.md` §17 verdict table now say the pass continues, list the global causes (dry run, stopping, kill switch, unsized at execution, `FEE_UNPRICED`, `entry_gate_settings_unresolved`), and state that only the pre-claim state read or an in-loop cooldown read stops the pass. COSTLY rationale in the header now names the venue validate as the boundary. |
+| **LPCP** COSTLY would be inherited by #518 | LPCP_LOW_PRICE / LPCP_MIN_NOTIONAL → DISCARD. |
+| **JC4** change list overstated the residual | Judgement call 4 above corrected. |
+| found while editing | `SYSTEM_MANUAL.md` named the cap setting `rtb_promotion.attempt_cap`; the real key (seeded by the migration, read by `_promotionSetting`) is `rtb_promotion.max_promotion_attempts`. Fixed. |
