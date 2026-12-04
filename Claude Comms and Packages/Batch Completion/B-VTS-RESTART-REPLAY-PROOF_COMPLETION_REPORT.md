@@ -170,6 +170,6 @@ CHANGE-CLASS: non_architecture
 | shared MEMORY.md | N/A — judged | no project-consensus truth changed |
 | own MEMORY_CC_C.md (+ mirror) | ✅ | position block: KD-121 CLOSED |
 | Langston's MEMORY.md | ✅ | KD-121 CLOSED, pointer to this report |
-| CC-C task list | ✅ | KD-121 row: CLOSED, completion report linked |
-| CC-A / CC-B / INFRA task lists | N/A | not mine |
+| CC-C session task list | ✅ | KD-121 row: CLOSED, completion report linked |
+| CC-A / CC-B / INFRA session task lists | N/A | not mine |
 | board | ✅ | card moved Observation → Complete at close |
