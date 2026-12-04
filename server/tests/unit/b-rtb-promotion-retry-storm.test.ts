@@ -268,6 +268,7 @@ describe('3. C-5 — exhaustiveness keyed on the unions', () => {
     expect(f('OTHER', 'kill switch tripped')).toBe('RESTORE_GLOBAL');
     expect(f('OTHER', 'AMR said no')).toBe('RESTORE_CHEAP');
     expect(f('NOT_A_STAGE')).toBe('RESTORE_CHEAP'); // smuggled past the type: charged, never dropped
+    expect(f('GUARDRAIL_BLOCK', 'x', { code: 'NOT_A_CODE' })).toBe('RESTORE_CHEAP'); // gate A A-3: an unknown code is charged CHEAP
     expect(PROMOTION_WEIGHT).toEqual({ RESTORE_CHEAP: 1, RESTORE_COSTLY: 4 });
   });
 
