@@ -9,7 +9,7 @@
  *     NaN or a negative ⇒ fails); no samples ⇒ NULL + NO_SAMPLES with count 0, never 0 (`?? 0` ⇒ fails);
  *   - xStock spread: OK is converted percent → fraction (drop the /100 ⇒ fails); every other status is NULL with the
  *     status kind as the reason, LOW_VOLUME_THIN keeps its count; a non-finite OK value is SPREAD_NOT_FINITE;
- *   - fees: signed (a negative maker rebate survives — an abs() or a `> 0` filter ⇒ fails); a throw is FEE_READ_FAILED
+ *   - fees: signed (a negative maker rebate survives — an abs() or a `> 0` filter ⇒ fails); a throw is FEE_READ_FAILED (fees) / FRICTION_READ_FAILED (slippage)
  *     on fee AND slippage; non-finite values give FEE_NOT_FINITE / SLIPPAGE_NOT_FINITE;
  *   - one class failing never blocks the other class's row;
  *   - every NULL value carries its reason (the table's pairing CHECKs, asserted over every scenario);
@@ -200,12 +200,12 @@ describe('xStock spread — every status', () => {
 });
 
 describe('fees and slippage', () => {
-  it('a throwing friction read ⇒ FEE_READ_FAILED on fee AND slippage, and the other class is unaffected', async () => {
+  it('a throwing friction read ⇒ FEE_READ_FAILED on fee, FRICTION_READ_FAILED on slippage, and the other class is unaffected', async () => {
     const rows = await buildSnapshotRows(deps({
       getFrictionForAssetClass: (cls) => { if (cls === 'xstock_spot') throw new Error('no model'); return friction(0.008, 0.004, 0.001); },
     }), AT, SHA);
     expect(byClass(rows, 'xstock_spot')).toMatchObject({
-      feeTakerFrac: null, feeMakerFrac: null, feeReason: 'FEE_READ_FAILED', slippageFrac: null, slippageReason: 'FEE_READ_FAILED',
+      feeTakerFrac: null, feeMakerFrac: null, feeReason: 'FEE_READ_FAILED', slippageFrac: null, slippageReason: 'FRICTION_READ_FAILED',
     });
     expect(byClass(rows, 'crypto_spot')).toMatchObject({ feeTakerFrac: 0.008, feeReason: null });
     rows.forEach(assertTableRules);
@@ -252,6 +252,9 @@ describe('structure and wiring (source text)', () => {
   it('never defaults a value to zero', () => {
     expect(code).not.toMatch(/\?\?\s*0\b/);
     expect(code).not.toMatch(/\|\|\s*0\b/);
+    // control: both patterns DO fire on the shapes they guard against, so a pass is not a dead regex
+    expect('const x = y ?? 0;').toMatch(/\?\?\s*0\b/);
+    expect('const x = y || 0;').toMatch(/\|\|\s*0\b/);
   });
   it('ALERT_ACTORS carries the writer as a machine actor', async () => {
     const { ALERT_ACTORS } = await import('../../services/system-alerts.js');

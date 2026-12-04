@@ -12,11 +12,20 @@
  *   - every number passes `Number.isFinite` or is written NULL WITH A REASON; nothing is ever defaulted to 0;
  *   - each component carries a provenance label: fees `configured`, crypto spread `cache_unmarked` (the cost cache
  *     does not mark a measured entry from a defaulted one), xStock spread `measured`, slippage `modeled_default`;
- *   - a failed read of one class never blocks the other class's row.
+ *   - a failed READ of one class never blocks the other class's row: each class's reads are isolated and its row is
+ *     built with NULLs + reasons. Both rows then go in ONE insert, so a constraint violation would lose both — which
+ *     `finite()` and the pairing CHECKs make unreachable, not impossible.
  *
- * ⛔ READ-ONLY OVER WHAT IT MEASURES. It never calls `getOrSetCostMetrics` (which WRITES a default into the cost
+ * ⚠️ THE CRYPTO SPREAD IS A CENSORED QUANTITY. `setCostMetrics` clamps every spread to `MAX_COST_BOUND` (0.02) before
+ * it reaches the cost cache (`server/core/cache/cost-cache.ts`), so `spread_p50_frac`/`spread_p95_frac` for
+ * `crypto_spot` are percentiles over an upper-tail-truncated population. A p95 of exactly 0.02 means "at or above the
+ * ceiling", never "the book was 2% wide". `cache_unmarked` does not disclose this; this note and the System Manual do.
+ *
+ * ⛔ NEVER WRITES WHAT IT MEASURES. It never calls `getOrSetCostMetrics` (which WRITES a default into the cost
  * cache on a miss, so this writer would manufacture the spread it then records) nor
- * `getDefaultCostComponentsForAssetClass`. That is structural: `buildSnapshotRows` sees only `CostEnvDeps`, which
+ * `getDefaultCostComponentsForAssetClass`. It never INSERTS into the cache; like every reader of that map it does
+ * cause the same lazy eviction of an already-expired entry (every accessor treats an expired entry as a miss).
+ * That is structural: `buildSnapshotRows` sees only `CostEnvDeps`, which
  * has no such member, and `loadDefaultDeps` names each function it binds.
  *
  * BUILD IDENTITY: the writer refuses to start without a 40-hex `dist/BUILD_SHA` (dt-deploy writes it at build), and
@@ -171,7 +180,7 @@ export async function buildSnapshotRows(deps: CostEnvDeps, capturedAt: Date, bui
       if (slippage === null) slippageReason = 'SLIPPAGE_NOT_FINITE';
     } catch {
       feeReason = 'FEE_READ_FAILED';
-      slippageReason = 'FEE_READ_FAILED';
+      slippageReason = 'FRICTION_READ_FAILED'; // slippage is the static friction-model value, not a fee read
     }
 
     const spread = cls === 'crypto_spot' ? readCryptoSpread(deps) : readXstockSpread(deps, capturedAt.getTime());
