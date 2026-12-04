@@ -60,8 +60,7 @@ CHANGE-CLASS: non_architecture
 | Shared MEMORY.md | ✅ | One line: the #1229 prerequisite. |
 | MEMORY_CC_C.md | ✅ | Row 14a position. |
 | Langston MEMORY | ✅ | 00-legacy.md: row 14a now counts REST-over-newer-WS (part sha eaa697c018a6). |
-| CC_C_SESSION_TASK_LIST | ✅ | Row 14a status; closes with this report. |
-| CC_A / CC_B / CC_INFRA task lists | N/A — not mine | |
+| T1 · the four session task lists | ✅ mine / N/A — not mine ×3 | `CC_C_SESSION_TASK_LIST.md`: row 14a status, closes with this report. CC_A, CC_B and CC_INFRA lists are not mine to touch. |
 | Observation / progress report | N/A | No observation window; the readouts are standing telemetry. |
 | DEPLOY_WINDOWS | ✅ | Close row at 01:11:28Z. |
 
