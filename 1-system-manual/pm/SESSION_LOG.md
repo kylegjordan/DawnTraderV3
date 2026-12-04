@@ -2524,3 +2524,8 @@ INFRA chat 984 verified the actual 06:38:20Z OFF tick. At the 06:50Z interim rea
 | 2026-12-04T00:45Z | PM Claude | CC-C | crew check | row 14a re-cut 282dbcdeb deployed 00:28:27Z after Langston PROCEED; KD-121 report fixes db7614c7a | moving | none | Discord ANALYST 00:28:50Z; deploy notice |
 | 2026-12-04T00:45Z | PM Claude | CC-INFRA | crew check | B-TOKEN-WATCH-FOLLOWUP-MEMORY Step 10 (item 2 cleared by Langston 00:27Z, 127fb93bf) | moving | none | Discord Langston 00:27:46Z; git log |
 | 2026-12-04T00:45Z | PM Claude | guard | hourly | usage 7% weekly (reset); alert-followup COUNT only (26 due, 0 follow-ups); KD-187 relayed 00:41Z, ACKs owed | quiet | none | get_usage; alert-followup.mjs |
+| 2026-12-04T01:42Z | PM Claude | CC-A | crew check | row 19 close work | moving | none | git log; MEMORY_CC_A POSITION |
+| 2026-12-04T01:42Z | PM Claude | CC-B | crew check | RTB 2a Step 3 under KD-185 (CI fixed d3ca85b00); KD-185 ACK still owed | moving | KD-185 ACK | git log d3ca85b00; Discord |
+| 2026-12-04T01:42Z | PM Claude | CC-C | crew check | B-KRAKEN-PRIMARY-KEY-RESOLUTION (row 14a) closed 511550485, Langston CONFIRMED 01:25:50Z; two governance-checker warnings (plan row 14a, task_lists ledger row) with the alert lane | moving | governance warnings | git log; Discord 01:25-01:31Z |
+| 2026-12-04T01:42Z | PM Claude | CC-INFRA | crew check | B-TOKEN-WATCH-FOLLOWUP-MEMORY Step 10; Token Watch store over 8 GiB cap folded in, Langston bounced option (a) 01:18Z | moving | Langston ruling in hand | Discord 01:14Z, 01:18Z |
+| 2026-12-04T01:42Z | PM Claude | guard | hourly | usage 11% weekly; alert-followup COUNT only (27 due, 0 follow-ups); KD-188 ACKED by both reviewers | quiet | none | get_usage; alert-followup; Discord 01:04-01:11Z |
