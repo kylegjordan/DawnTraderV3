@@ -203,8 +203,25 @@ New `server/tests/unit/b-xstock-intake-self-recovery.test.ts`, 8 cases: recover 
 5. **The tally is logged, not thrown** (C-9). A MISMATCH line is the only signal; nothing pages on it.
 6. **A pre-existing interaction, NOT CHANGED here — NOT RE-READ for its downstream effect:** after a PERMANENT drop, `recordXstockWriterHandoff` (`xstock-bar-availability.ts:245-247`) checks `acceptedInputFrames - bufferSuperseded === projectionAttempts`. Dropped frames were accepted but never projected, so that check would throw at the next shutdown. C-6 keeps the splice as it was, so this predates the batch. Question: does `droppedPermanent` belong in that identity, here or as a separate item?
 
+## LANGSTON'S STEP-4 VERDICT — PROCEED WITH CONDITIONS (Discord `1578260788542574683`, 2026-12-04T04:04:57Z, read at `ad48a2841`)
+
+Rulings on the six judgement calls:
+1. **300 s settle window** — accepted; not to be tuned in this batch.
+2. **Race re-raise** — right choice, but it must be UNCONDITIONAL → **condition C-13**.
+3. **Latch held while an episode is open** — no real risk: a "second, distinct fault" while an episode is open is the SAME interruption by definition, because the episode only closes after the window has passed with intake open. The risk felt here was C-13's branch.
+4. **Episode stays open until the first accepted frame** — not acceptable as stated: a Friday-evening recovery would hold a critical page for about 2.5 days with a body that is false for that whole time; either stamp the reopen at the drain or cut the sentence — he preferred the stamp → **condition C-14**.
+5. **Tally logged, not thrown** — correct. A MISMATCH line has no reader (the BLOCKER-10 shape), so it must not be described as an instrument anywhere.
+6. **`droppedPermanent` and the handoff identity** — leave it OUT of the identity. Bug-taxonomy outcome (2), working-as-designed-but-unaddressed: a PERMANENT failure leaves admissions without an apply, so the durable check (`xstock-bar-availability.ts:299`, `orphanAdmissions !== 0`) throws whatever the local identity says — patching the local term would hide the earlier, cheaper signal and change no outcome; the throw is the last statement of the drain, so only the clean-handoff record and the next boot's predecessor chain are lost. Home: an item on `B-XSTOCK-BAR-AVAILABILITY` (`#707`) — what a post-loss handoff should record. No new plan row.
+
+He also measured `assertAlertActor('xstock-intake-writer')` and `isValidResolutionEvidence` against the real evidence string: both pass. ⚠️ The unit fence mocks both away, so the fence is **not** evidence that they pass.
+
+### The conditions, as landed at `0b827cd33` (merged `732d01eb1`)
+- **C-13 — unconditional re-raise.** `resolveAlertsByDedupeKey` resolves every non-resolved row on the key (`system-alerts.ts:866-873`), so an empty result means NO page exists (hand-resolved during the interruption, or the raise failed). The old `resolved.length > 0` gate left the latch armed in exactly that case and the rest of the interruption ran pageless. The branch now always clears the latch and raises.
+- **C-14 — the drain ends the refusal.** New `noteXstockIntakeOpenAfterDrain()` stamps `reopenedAt` at both drain sites (flush success; PERMANENT drop), only while intake is accepting AND the buffer is below `RETRY_BUFFER_MAX` — checked explicitly, not inferred from the call site. `noteXstockIntakeAccepted` renamed `noteXstockIntakeReopened` (same body). The page body now says intake re-opens "as soon as a flush drains the buffer below its bound".
+- **Tests** (`b-xstock-intake-self-recovery.test.ts`, now 10): C-13 arm — `resolve` returns `[]` while a mid-resolve frame is refused → a second raise. C-14 arm — a transient-failure CONTROL first (buffer stays at the bound, `reopenedAt` stays null, settle refuses even 50 min later), then a draining retry with NO further frame → `reopenedAt` stamped, settles at `reopenedAt + 300 s`, one resolve. Test 1 renamed. Local: 20/20 across both writer test files; no type error in either touched file.
+
 ## WHAT IS STILL OWED (not in this gate)
-- Step 5 CI 4/4 on the graded ref (queued).
+- Step 5 CI 4/4 on the follow-up head `732d01eb1` (run `47264919733`).
 - Step 6 deploy carries `--in-window B-XSTOCK-BAR-AVAILABILITY` if before 2026-12-10 00:45Z.
 - Step 7 live drill with a real lock (C-10), after 2026-12-10T00:45Z.
 - Step 10 System Manual and System Impact Map content (P7).
