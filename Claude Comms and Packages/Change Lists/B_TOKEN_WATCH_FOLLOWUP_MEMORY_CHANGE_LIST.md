@@ -1087,3 +1087,13 @@ REVIEWER: none routed. The 27/27 count was re-run with a positive control (above
 - **Why the zero mostly holds:** runs are no longer anchored to the hour (`Persistent=true` + runs longer than an hour ⇒ each start follows the previous exit), so AMENDMENT 17's 50-minute stop is pinned to a clock the job stopped following. That premise is carried on disposition 5 and into the C-3 fold for Kyle.
 - `GOVERNANCE_EXCEPTIONS` row item (3) updated in the same commit: the non-empty-next-run readback is retired by AMENDMENT 19 item 1.
 REVIEWER: none routed; Langston is the second pass on the enumeration (the journal is uid-filtered to him, so he re-runs the committed script's output or rules it on reported fact).
+
+### Step 10 — item 2 CLEARED, four narrowings folded (Langston ruling `1578206140276416666`, re-read at `127fb93bf`, 2026-12-04T00:27Z)
+- **Cleared for Step 10.** The clearance rests on the structural cap, not the journal: 1,500 calls/run × 27 bounded runs = **≤ 40,500**, inside AMENDMENT 17's *"under 100,000"* under either reading. 4,758 is the start-hour reading's figure, reported fact, no decision weight.
+- **Two readings of "the hour", both recorded** (AMENDMENT 19 rider 2 item 2): run-start hour → 22 of 27 at zero, ≤ 4,758; pass clock hour → 2 of 27 at zero, ≤ 34,757 (re-derived by me from the committed `e` column, 34,756.8). "22 of 27" and "< 0.5 %" never appear unqualified.
+- **A and B are one estimator** at two precisions of `T_due`; agreement is arithmetic.
+- **The two 27s are different sets** (summary lines by end time vs warning segments by start time). Anchor corrected: the budget was live from the run that started 2026-12-01T19:56:09Z. Cites corrected: re-file block `:673-717` (`:672` blank), `last_seen` prune `:719-734`, cursor advance `:730`.
+- **Carrier for the re-fire observable:** `public/summary.json` `generated_at` + mtime advance at each run end (read: 23:09:24Z / 23:09:39.80Z vs next start 23:09:39Z).
+- **§13 finding, folded:** the summary's `observation_states.cadence` is the unit-file design (3,900 s, `obs_fold.py:364`) with `cadence_changed: false`, while runs are 93–157 min apart. **DISPOSITION: added to the next reviewed Token Watch install, owner Infra Claude** (publish the measured interval; let `cadence_changed` read it).
+- Recorded as AMENDMENT 19 rider 2 in `B_TOKEN_WATCH_PRE_REGISTRATION.md`.
+REVIEWER: none routed; the 34,757 figure is my re-derivation of Langston's number from the committed file (a hit he computed, re-derived here with the column checked: an earlier pass of mine matched `T_due=` instead of ` e=` and gave 40,500 — caught by the mismatch).
