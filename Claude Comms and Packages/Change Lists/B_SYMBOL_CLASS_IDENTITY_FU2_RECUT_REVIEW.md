@@ -30,7 +30,7 @@ Rule applied: **keep the serving side; apply only follow-up 2's own edit.**
 | path(s) in `4df40d4ec` / `a9ea042a2` | disposition | reason |
 |---|---|---|
 | `1-system-manual/DELETED_COMPONENTS_LOG.md`, `1-system-manual/RUNNING_ISSUES.md`, the two `_archive/deleted-code/*followup2*.removed` files, the follow-up 2 pre-audit addendum | reset to serving / not added | governance; the shared branch carries them, the deploy tree does not need them |
-| `server/tests/unit/kd121-telemetry-replay.test.ts`, `server/tests/fixtures/kd121/events.json` + `snapshots/snap1-3.json`, `scripts/analysis/kd121_build_fixtures.py` | not added | all five are ABSENT at `789108a17`: they belong to B-VTS-RESTART-REPLAY-PROOF (`17854755c`, `dd739f265`, `d23934833`, none an ancestor of serving). Follow-up 2 only re-keyed their fixtures. Test-only, no runtime effect; the shared branch keeps the re-keyed copies. |
+| `server/tests/unit/kd121-telemetry-replay.test.ts`, `server/tests/fixtures/kd121/events.json` + `snapshots/snap1-3.json`, `scripts/analysis/kd121_build_fixtures.py` | not added | all six are ABSENT at `789108a17`: they belong to B-VTS-RESTART-REPLAY-PROOF (`17854755c`, `dd739f265`, `d23934833`, none an ancestor of serving). Follow-up 2 only re-keyed their fixtures. Test-only, no runtime effect; the shared branch keeps the re-keyed copies. |
 
 No other conflict. Every other path applied cleanly.
 
@@ -58,4 +58,6 @@ What this proves: the re-cut's diff against serving is exactly follow-up 2's rev
 ## Judgement calls to attack
 
 1. **The kd121 omission.** The claim is that nothing on serving reads those fixtures, so leaving them out changes no test that runs against this tree. A reader of the telemetry key format on serving that I did not find would be the failure.
-2. **The patch-id check as the leak test.** It compares hunks per file; a file follow-up 2 touches that serving has *diverged on* elsewhere would still read SAME while running against different surrounding code. tsc and the unit tests are the cover for that; CI is the authority.
+2. **The patch-id check as the leak test.** It compares hunks per file, so a file serving had diverged on would still read SAME. Bounded at Step 4 (Langston PROCEED `1578339577658085449`): 19 of the 21 files are byte-identical between `27e33d6c9` and `a9ea042a2`. The two that are not, `server/routes.ts` and `scripts/b-db-regime-enum-align-proof.ts`, carry a pre-existing divergence whose stable patch-id is identical before and after the cherry-pick, so follow-up 2's hunks there (a two-line `assetClass: 'crypto_spot'` add and a one-line change) are disjoint from other owners' hunks. In `routes.ts` the baseline's message-identity gate embeds the inferred placeholder type, so a divergent surrounding tree would have failed TypeScript Check; it passed (run 47301372346).
+
+**Step-4 outcome:** PROCEED `1578339577658085449`. Attack 1 dissolves: the six kd121 paths do not exist at `789108a17`. Forward note: B-VTS-RESTART-REPLAY-PROOF must not cut a route-(b) re-cut on a pre-follow-up-2 serving sha, or its re-keyed fixtures fail.
