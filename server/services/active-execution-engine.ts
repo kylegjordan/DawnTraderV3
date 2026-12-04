@@ -5939,13 +5939,16 @@ export class ActiveExecutionEngine {
   private promotionRerunRequested = false;
   // B-RTB-PROMOTION-RETRY-STORM (#1136) pre-audit §8.5: a class- or engine-wide refusal (RESTORE_GLOBAL) is not charged to any row,
   // so nothing else would notice it repeating forever. Per cause: consecutive passes that saw it, when the episode began,
-  // and whether this episode has already raised its alert. Only a pass that WALKED the queue settles in full: it bumps the
+  // and whether this episode has already raised its alert. Only a pass that WALKED its candidate slice settles in full: it bumps the
   // causes it saw and ends every streak it did not see (nothing it saw means every streak ends). A pass that exits earlier
   // without a fault (TCL warm-up, no room, empty queue) observed nothing and leaves them. A pass STOPPED BY A FAULT — the
   // slot-count read (gate C, C-1), the pass-level state read, or a mid-queue stop (an unresolved pre-claim park, a failed
   // cooldown read) — bumps the one cause it saw and ends nothing: it never reached the rows that would show whether the
   // other causes still hold, so a recurring blip must not reset them (Langston gate C re-roll, C-1-a). A pass that ends
-  // on capacity (slots full, budget exhausted) counts as walked — the pre-existing end-of-pass settle, unchanged.
+  // on the promotion budget counts as walked — the pre-existing end-of-pass settle, unchanged. "Walked" means walked the slice
+  // getRankedSignals(mode, openSlots) returned, at most openSlots rows, so a slot limit never stops a pass mid-slice. REACH LIMIT
+  // (Langston F1): a class-wide cause sitting only on rows below the slice is seen by no pass, so no restore-global alert is
+  // not evidence that nothing is stuck.
   private promotionGlobalStreak = new Map<string, { count: number; since: string; alerted: boolean }>();
   // The first occurrence of each global cause is logged once per process; later passes only count it.
   private promotionGlobalFirstLogged = new Set<string>();
