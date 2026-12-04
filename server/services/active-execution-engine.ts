@@ -5937,7 +5937,7 @@ export class ActiveExecutionEngine {
   // the same signal (the orphan race). Per-instance (per-mode) booleans; single event loop.
   private promotionInProgress = false;
   private promotionRerunRequested = false;
-  // B-RTB-PROMOTION-RETRY-STORM (#1136) pre-audit §8.5: an engine-wide refusal (RESTORE_GLOBAL) is not charged to any row,
+  // B-RTB-PROMOTION-RETRY-STORM (#1136) pre-audit §8.5: a class- or engine-wide refusal (RESTORE_GLOBAL) is not charged to any row,
   // so nothing else would notice it repeating forever. Per cause: consecutive passes that saw it, when the episode began,
   // and whether this episode has already raised its alert. A pass that reaches the state read and sees no global cause
   // clears every streak; a pass that exits earlier (TCL warm-up, no room, empty queue) observed nothing and leaves them.
@@ -5975,8 +5975,8 @@ export class ActiveExecutionEngine {
         triggers_at: new Date(),
         category: 'breakage',
         severity: 'warning',
-        title: `RTB promotion in ${this.mode} mode has been refused engine-wide for ${passes} passes in a row (${cause})`,
-        body: `Since ${since}, every ${this.mode} promotion pass that had a queued signal to try was refused for the same engine-wide reason (${cause}), so no signal could open and no signal was charged for it. Find and fix the cause, then resolve this alert (do not acknowledge it).`,
+        title: `RTB promotion in ${this.mode} mode has been refused class- or engine-wide for ${passes} passes in a row (${cause})`,
+        body: `Since ${since}, every ${this.mode} promotion pass that had a queued signal to try was refused for the same reason (${cause}). The reason is not a property of any one signal: it refuses every signal of one asset class, or every signal in the engine, alike — so none of them could open and none was charged for it. Find and fix the cause, then resolve this alert (do not acknowledge it).`,
         // One alert per cause per episode: a new episode (the streak broke and restarted) carries a new start time.
         dedupe_key: `rtb-promotion-restore-global:${this.mode}:${cause}:${since}`,
       });
@@ -5985,7 +5985,7 @@ export class ActiveExecutionEngine {
     }
   }
 
-  /** §8.5: one engine-wide cause seen in this pass — counted, logged in full the first time per process. */
+  /** §8.5: one class- or engine-wide (RESTORE_GLOBAL) cause seen in this pass — counted, logged in full the first time per process. */
   private notePromotionGlobal(passCauses: Set<string>, restoredGlobal: Record<string, number>, cause: string, detail: string): void {
     passCauses.add(cause);
     restoredGlobal[cause] = (restoredGlobal[cause] ?? 0) + 1;
@@ -6291,7 +6291,7 @@ export class ActiveExecutionEngine {
 
         // B-RTB-PROMOTION-RETRY-STORM P3 (pre-audit §8.6): the claim HOLDS the row (it is no longer deleted up front). The
         // open runs only on `'claimed'`; every refusal says what it means (PROMOTE_REFUSAL_KIND) and none is an open
-        // attempt or a charge. `plan_age_unresolved` is engine-wide (the plan-age setting could not be read).
+        // attempt or a charge. `plan_age_unresolved` is class-wide (that class's plan-age setting could not be read).
         if (admittingRun !== this.paperEntryRun) return;
         const _claim = await readyToBuyService.promoteSignal(signal.id);
         if (_claim !== 'claimed') {
@@ -6356,7 +6356,12 @@ export class ActiveExecutionEngine {
           const _stage = outcome && !outcome.opened ? outcome.stage : 'OPEN_THREW';
           console.warn(`[RTB-Promotion:${this.mode}] ⚠️ Promoted signal not opened: ${signal.symbol} stage=${_stage} verdict=${verdict}${outcome && !outcome.opened ? ` reason=${outcome.reason}` : ''}`);
           if (verdict === 'RESTORE_GLOBAL') {
-            const _cause = outcome && !outcome.opened ? (outcome.code ?? outcome.stage) : 'OPEN_THREW';
+            // Gate B fold (Langston): an OTHER outcome carries no `code`, and OTHER_GLOBAL_REASONS has three members (engine not
+            // running, kill switch, no system context) — key OTHER by its reason so the streak and its alert name WHICH one.
+            // Bounded: only those three reasons classify as RESTORE_GLOBAL.
+            const _cause = outcome && !outcome.opened
+              ? (outcome.code ?? (outcome.stage === 'OTHER' ? `OTHER:${outcome.reason}` : outcome.stage))
+              : 'OPEN_THREW';
             this.notePromotionGlobal(passGlobalCauses, restoredGlobal, _cause, outcome && !outcome.opened ? outcome.reason : 'open threw');
           } else if (verdict === 'DISCARD' || verdict === 'DISCARD_PARTIAL') {
             bump(discarded, _stage);

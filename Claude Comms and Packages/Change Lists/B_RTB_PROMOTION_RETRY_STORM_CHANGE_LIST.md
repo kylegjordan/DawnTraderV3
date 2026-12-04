@@ -262,3 +262,14 @@ Count only: how many candidates this pass hit `portfolioMismatchDetected`. It ch
 - **(j) `affordableNow` is a forecast**, null in live mode and on any unreadable input.
 
 **Verification in the clone at `f60c57fcf`:** `b-rtb-promotion-retry-storm.test.ts` + `b-rtb-promotion-retry-storm-affordable-now.test.ts` 86/86; `node scripts/check-tsc-baseline.mjs` 314 = 314. CI 4/4 is Step 5.
+
+## GATE B FOLDS — Langston PROCEED at `f60c57fcf` (msg `1578298577032192052`), folded in this commit
+
+1. **Dedup survivor (point 8).** The refresh dedup no longer keeps the first copy it sees: `server/core/rtb/rtb-dedup-survivor.ts` (new, pure) chooses held > live park > more attempts > first seen. Fenced by test section 10, both arrival orders.
+2. **Zero-row dedup delete.** When the dedup delete removes 0 rows the copy was not deleted, so `duplicateCount` and `recordQueueRemove(1)` are no longer bumped for it. `_dropState` stays in the `finally` on your ruling.
+3. **`queued_at` constraint (fence, test section 11).** Every `rtb_signals` insert must state `queued_at`: a repo walk asserts the only insert site is `server/storage.ts`, its upsert carries `queuedAt: new Date()`, there is exactly one `storage.upsertRtbSignal(` caller, and its builder sets `queuedAt: now`.
+4. **Recorded interaction:** the survivor can now be the OLDER plan of a pair; `queuedAt` is also the stale-plan limit's input (B-ENTRY-GATE P11), harmless while that limit is unseeded, live the moment a value is seeded. Stated in the module header.
+5. **RESTORE_GLOBAL is class-scoped, not engine-wide (your A-1 follow-through).** The `promotion-outcome-class.ts` header now says every row of its scope is refused alike — the whole engine, or one asset class — and names the bound as the 20-pass streak alert, not the row budget. Ten comment/log/alert-text sites changed from "engine-wide" to "class- or engine-wide" / "class-wide", including the streak alert's title and body. **Two kept as engine-wide because they are:** the portfolio-state read in the engine (one read for the whole mode) and `OTHER_GLOBAL_REASONS` in the outcome class (engine not running, kill switch, no system context).
+6. **Streak key for OTHER.** An `OTHER` outcome carries no `code`, so all three `OTHER_GLOBAL_REASONS` collapsed to one cause; the key is now `OTHER:<reason>`. Bounded: only those three reasons classify as RESTORE_GLOBAL. System Manual and System Impact Map key wording updated to match.
+
+**Verification in the clone:** `b-rtb-promotion-retry-storm.test.ts` 70/70; `node scripts/check-tsc-baseline.mjs` 314 = 314.
