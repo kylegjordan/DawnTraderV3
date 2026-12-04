@@ -31,7 +31,7 @@ Control: the patch-id instrument returns different hashes for different content 
 
 ## CI on the re-cut head
 
-Run `47237111543` at `354129d17` — TypeScript Check, Build, Docker Build success; Test Suite result stated in the dispatch.
+Run `47237111543` at `354129d17` — all four jobs `success` per job `conclusion` (TypeScript Check (baseline gate), Test Suite, Build, Docker Build); read with `gh run view 47237111543 --json jobs`.
 
 ## Deploy
 
