@@ -2623,3 +2623,7 @@ INFRA chat 984 verified the actual 06:38:20Z OFF tick. At the 06:50Z interim rea
 | 2026-12-04 22:42Z | CC-B | hourly check | legitimately waiting on Kyle via PM (2d #1260 picks, KD-195 answer put 16:42Z) | git log, MEMORY_CC_B POSITION, Discord | none (waiting on Kyle) |
 | 2026-12-04 22:42Z | CC-C | hourly check | legitimately waiting: KD-165 Step 6 deploy at/after 12-05 03:15Z | git log, MEMORY_CC_C POSITION, Discord | none |
 | 2026-12-04 22:42Z | CC-INFRA | hourly check | legitimately waiting: B-HELSINKI-DISK-RETENTION item 8 rides the 12-05 runs (07:28Z census); 60d134a3 grades 12-05/12-08 06:00Z | git log, Discord 20:46Z, Change List §9m | none |
+| 2026-12-04 23:42Z | CC-A | hourly check | legitimately waiting: row 19 follow-up 2 at Step 6, deploy window 12-05 03:15Z | git log (no builder commit since 22:42Z), MEMORY_CC_A POSITION, Discord 22:42-23:42Z (no session posts) | none |
+| 2026-12-04 23:42Z | CC-B | hourly check | legitimately waiting on Kyle via PM (2d #1260 picks, KD-195 answer put 16:42Z) | git log, MEMORY_CC_B POSITION, Discord | none (waiting on Kyle) |
+| 2026-12-04 23:42Z | CC-C | hourly check | legitimately waiting: KD-165 Step 6 deploy at/after 12-05 03:15Z | git log, MEMORY_CC_C POSITION, Discord | none |
+| 2026-12-04 23:42Z | CC-INFRA | hourly check | legitimately waiting: retention item 8 rides the 12-05 runs; 60d134a3 grades 12-05/12-08 06:00Z | git log, Discord | none |
