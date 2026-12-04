@@ -273,3 +273,29 @@ Count only: how many candidates this pass hit `portfolioMismatchDetected`. It ch
 6. **Streak key for OTHER.** An `OTHER` outcome carries no `code`, so all three `OTHER_GLOBAL_REASONS` collapsed to one cause; the key is now `OTHER:<reason>`. Bounded: only those three reasons classify as RESTORE_GLOBAL. System Manual and System Impact Map key wording updated to match.
 
 **Verification in the clone:** `b-rtb-promotion-retry-storm.test.ts` 70/70; `node scripts/check-tsc-baseline.mjs` 314 = 314.
+
+## GATE C RE-ROLL — Langston CHANGES NEEDED (msg `1578298916867284993`, read at `a4b61b473`), folded in this commit
+
+Both items fixed in `server/services/active-execution-engine.ts`; every other gate C point stood at PROCEED.
+
+1. **C-1 — the slot-count halt now feeds the streak.** The derived slot count (`floor(100 / max_position_percent_pct)`) is read from the same setting the pre-claim gate's `maxPositionPercent` arm reads, so on that setting's commonest fault the pass stopped at the slot read and never reached the gate — the §8.5 streak and its 20-pass alert were blind to it. The read is now one block: a throw, a non-finite value or a value `<= 0` sets `slotReadFail`, and the halt runs
+   ```ts
+   this.notePromotionGlobal(slotCauses, slotRestoredGlobal, 'guardrail_read', slotReadFail);
+   this.settlePromotionGlobalStreaks(slotCauses);
+   console.log(`[8.8.4-C.14.B][PROMOTION_SUMMARY] mode=..., promoted=0, ... (stopped at the slot-count read, before the queue was read)`);
+   return;
+   ```
+   before `getRankedSignals(`. The streak comment names it as the one earlier exit that counts, and the alert body now reads *"every promotion pass that reached the guardrail read was refused"*.
+2. **C-2 — the pre-claim park follows its outcome.** `_park` returns `'disposed' | 'stop' | 'not_disposed'`:
+   - `'unresolved'` (park_ms unreadable — a class-wide setting fault) notes `promotion_setting_unresolved`, the same RESTORE_GLOBAL cause the claim path raises (gate B-2(i)), and both call sites `break`;
+   - `'claimed_elsewhere'`, `'missing'` and a throw count under a new `preClaimNotDisposed` bucket (printed in the pass summary), never as `discarded`;
+   - `discarded` is bumped only on `'disposed'`.
+   Both sites: `const _o = await _park(...); if (_o === 'stop') break; if (_o === 'disposed') bump(discarded, ...); continue;`. `ParkUnclaimedOutcome` is now imported from the queue, not restated.
+   ⚠️ **Recorded asymmetry, on your ruling:** on a `restore_global` refusal the claim path `continue`s, the park path `break`s. The break is right for the park: `'unresolved'` is a setting every later row hits alike.
+3. **(a) order comment corrected.** The whole-exposure-cap PARK runs before the max-position DEFER, and the comment now says why with both modes' numbers: paper max position 5.00% < whole cap 100.00%; **live max position 30.00% > whole cap 25.00%**, so unhoisted a live over-cap row passes the size check, hits the room `break` every pass and head-of-line-blocks the queue. It also corrects "never deleted" to "deleted where park_ms is OFF for its class (gate B-2(ii))".
+4. **Flag 1 (AJ19) — recorded, not changed.** A comment above `if (_size.wouldBlock)` names the divergence: `checkPositionSizeCap` returns ok on a MAX_POSITION block while the AJ19 diagnostic is in dry-run mode; this gate DEFERs regardless. Latent: the dry-run flag defaults false and lives only in memory.
+5. **Flag 2 (live-mode money-held paging) — recorded for Phase 21.** No Phase-21 record file exists to append to (filename search); it is carried here as a residual and gets a `RUNNING_ISSUES` entry at Step 10, homed to the live-mode work.
+6. **(c) — this batch changes SELECTION, not only frequency.** Today a failed open `continue`s to the next candidate; after this batch a pre-claim PARK removes the row from contention for park_ms and a DEFER leaves it in place uncharged, so which signal opens in a pass can differ from today, not just how often a refused one is retried. Stated here so the Step 7 read compares picks, not only attempt counts.
+
+**Tests (section 12 of `b-rtb-promotion-retry-storm.test.ts`, 3 new):** the C-1 halt fence (note, settle and summary before the return; the read inside the try; the halt before `getRankedSignals(`; a positive control on the slice length); the C-2 park fence (exactly 2 call sites of the stop/break/disposed form, no unconditional `bump(discarded` after `_park`); an exact-members fence on `ParkUnclaimedOutcome` (7 members).
+**Verification in the clone:** 73/73 in this file plus 24/24 in the affordable-now file; `node scripts/check-tsc-baseline.mjs` 314 = 314. **Mutation check:** removing the settle from the C-1 halt, or reverting one park site to the old form, fails 2 of the 3 new tests; restored after.

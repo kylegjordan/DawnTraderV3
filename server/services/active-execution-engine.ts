@@ -345,7 +345,7 @@ import { priceTraceService } from './price-trace-service.js';
 import { marketVolumeCache } from './market-volume-cache.js';
 import { c5FinancialDiagnostics } from './c5-financial-diagnostics.js';
 
-import { readyToBuyService, PROMOTE_REFUSAL_KIND } from '../core/rtb/ready_to_buy_service.js';
+import { readyToBuyService, PROMOTE_REFUSAL_KIND, type ParkUnclaimedOutcome } from '../core/rtb/ready_to_buy_service.js';
 import { tclWatchdog } from '../core/rtb/tcl_watchdog.js';
 import { eventBus, type TCLActivatedEvent, type TradeClosedEvent } from '../lib/event-bus.js';
 import { dataAggregator } from './data-aggregator.js';
@@ -5941,6 +5941,7 @@ export class ActiveExecutionEngine {
   // so nothing else would notice it repeating forever. Per cause: consecutive passes that saw it, when the episode began,
   // and whether this episode has already raised its alert. A pass that reaches the state read and sees no global cause
   // clears every streak; a pass that exits earlier (TCL warm-up, no room, empty queue) observed nothing and leaves them.
+  // The one earlier exit that DOES count is a failed slot-count read (gate C, C-1): it is the gate's own guardrail_read.
   private promotionGlobalStreak = new Map<string, { count: number; since: string; alerted: boolean }>();
   // The first occurrence of each global cause is logged once per process; later passes only count it.
   private promotionGlobalFirstLogged = new Set<string>();
@@ -5976,7 +5977,7 @@ export class ActiveExecutionEngine {
         category: 'breakage',
         severity: 'warning',
         title: `RTB promotion in ${this.mode} mode has been refused class- or engine-wide for ${passes} passes in a row (${cause})`,
-        body: `Since ${since}, every ${this.mode} promotion pass that had a queued signal to try was refused for the same reason (${cause}). The reason is not a property of any one signal: it refuses every signal of one asset class, or every signal in the engine, alike — so none of them could open and none was charged for it. Find and fix the cause, then resolve this alert (do not acknowledge it).`,
+        body: `Since ${since}, every ${this.mode} promotion pass that reached the guardrail read was refused for the same reason (${cause}). The reason is not a property of any one signal: it refuses every signal of one asset class, or every signal in the engine, alike — so none of them could open and none was charged for it. Find and fix the cause, then resolve this alert (do not acknowledge it).`,
         // One alert per cause per episode: a new episode (the streak broke and restarted) carries a new start time.
         dedupe_key: `rtb-promotion-restore-global:${this.mode}:${cause}:${since}`,
       });
@@ -6024,14 +6025,34 @@ export class ActiveExecutionEngine {
       }
 
       // Phase 8.8.4-C.14.B: Calculate available slots for multi-signal promotion
-      const openPositions = await storage.getActiveOpenPositions(this.mode);
-      const modeSettings = await buildSettingsFromGuardrails(this.mode);
       // P19-B8.7 (OBJ-3): same safe-degrade as the promotion-interval site — no
       // fabricated cap; unreadable → halt this promotion pass loudly, loop survives.
-      const maxTrades = Number(modeSettings.maxOpenTrades);
-      if (!Number.isFinite(maxTrades) || maxTrades <= 0) {
-        console.error(`[P19-B8.7][GUARDRAIL_READ_FAIL:${this.mode}] derived slot count unreadable (${maxTrades}; B-SIZING-DEC-RESTORE: floor(100 / max_position_percent_pct)) — promotion pass HALTED (safe-degrade, no fabricated cap). Seed/repair guardrails_v2.max_position_percent_pct.`);
-        return;
+      // B-RTB-PROMOTION-RETRY-STORM gate C (C-1, Langston): this halt is the pre-claim gate's own `guardrail_read` class —
+      // the slot count is derived from max_position_percent_pct, the same setting the gate's maxPositionPercent arm reads,
+      // so on that setting's commonest fault the pass stops HERE and never reaches the gate. It therefore counts toward the
+      // §8.5 streak (and its 20-pass alert) exactly as the gate's own read failure does; a read that throws is the same.
+      let openPositions!: Awaited<ReturnType<typeof storage.getActiveOpenPositions>>; // assigned, or the block below returns
+      let modeSettings!: Awaited<ReturnType<typeof buildSettingsFromGuardrails>>;
+      let maxTrades!: number;
+      {
+        let slotReadFail: string | null = null;
+        try {
+          openPositions = await storage.getActiveOpenPositions(this.mode);
+          modeSettings = await buildSettingsFromGuardrails(this.mode);
+          maxTrades = Number(modeSettings.maxOpenTrades);
+          if (!Number.isFinite(maxTrades) || maxTrades <= 0) slotReadFail = `derived slot count unreadable (${maxTrades})`;
+        } catch (slotErr) {
+          slotReadFail = `slot-count read threw: ${slotErr instanceof Error ? slotErr.message : String(slotErr)}`;
+        }
+        if (slotReadFail !== null) {
+          console.error(`[P19-B8.7][GUARDRAIL_READ_FAIL:${this.mode}] ${slotReadFail} (B-SIZING-DEC-RESTORE: floor(100 / max_position_percent_pct)) — promotion pass HALTED (safe-degrade, no fabricated cap). Seed/repair guardrails_v2.max_position_percent_pct.`);
+          const slotCauses = new Set<string>();
+          const slotRestoredGlobal: Record<string, number> = {};
+          this.notePromotionGlobal(slotCauses, slotRestoredGlobal, 'guardrail_read', slotReadFail);
+          this.settlePromotionGlobalStreaks(slotCauses);
+          console.log(`[8.8.4-C.14.B][PROMOTION_SUMMARY] mode=${this.mode}, promoted=0, failed=0, claimRefused=0, remainingSlots=unknown, restoredGlobal=${JSON.stringify(slotRestoredGlobal)} (stopped at the slot-count read, before the queue was read)`);
+          return;
+        }
       }
       let openSlots = maxTrades - openPositions.length;
 
@@ -6060,6 +6081,7 @@ export class ActiveExecutionEngine {
       const claimRefused: Record<string, number> = {};
       const restored: Record<string, number> = {};
       const discarded: Record<string, number> = {};
+      const preClaimNotDisposed: Record<string, number> = {}; // gate C (C-2): a pre-claim refusal the park did not dispose of
       const restoredGlobal: Record<string, number> = {};
       let budgetExhausted = 0;
       let sizeMismatch = 0; // positionSizeVerdict's portfolioMismatchDetected (C-4 count)
@@ -6068,7 +6090,7 @@ export class ActiveExecutionEngine {
       const summary = () =>
         `[8.8.4-C.14.B][PROMOTION_SUMMARY] mode=${this.mode}, promoted=${promotedCount}, failed=${failedCount}, claimRefused=${claimRefusedCount}, remainingSlots=${openSlots}` +
         `, deferredPreClaim=${JSON.stringify(deferredPreClaim)}, claimRefusedBy=${JSON.stringify(claimRefused)}, restored=${JSON.stringify(restored)}` +
-        `, discarded=${JSON.stringify(discarded)}, restoredGlobal=${JSON.stringify(restoredGlobal)}, budgetExhausted=${budgetExhausted}, sizeMismatch=${sizeMismatch}`;
+        `, discarded=${JSON.stringify(discarded)}, preClaimNotDisposed=${JSON.stringify(preClaimNotDisposed)}, restoredGlobal=${JSON.stringify(restoredGlobal)}, budgetExhausted=${budgetExhausted}, sizeMismatch=${sizeMismatch}`;
 
       // ⛔ B-RTB-PROMOTION-RETRY-STORM P6 — THE PRE-CLAIM GATE, state read ONCE per pass. These are the guardrail checks the
       // open would make on the PORTFOLIO's state (trade-safety.ts, the same predicates, not copies). Asking them before the
@@ -6198,22 +6220,44 @@ export class ActiveExecutionEngine {
         }
 
         // ⛔ B-RTB-PROMOTION-RETRY-STORM P6 — the per-candidate half of the pre-claim gate (pass state read above).
-        // Order follows checkGuardrailRisk's own order for the hoisted checks. A DEFER leaves the row queued and uncharged
-        // (it may pass next pass: the position closes, the cooldown ends); a PARK is a property of the row itself that
-        // will not change by waiting a pass, so the queue parks it for park_ms (never deleted — the refresh owns deletion);
-        // room exhausted ends the pass, because every lower-ranked candidate faces the same smaller room.
+        // Order follows checkGuardrailRisk's own order for the hoisted checks, with ONE deliberate exception (pre-audit §8.2,
+        // Langston gate C (a)): the whole-exposure-cap PARK runs BEFORE the max-position DEFER. A row over the whole cap can
+        // never open, but it is not always also over max position — in paper it is (max position 5.00% < whole cap 100.00%),
+        // in live it is NOT (max position 30.00% > whole cap 25.00%), so unhoisted a live over-cap row would pass the size check,
+        // hit the room BREAK every pass and head-of-line-block the whole queue. The hoist is load-bearing in both modes.
+        // A DEFER leaves the row queued and uncharged (it may pass next pass: the position closes, the cooldown ends); a PARK is
+        // a property of the row itself that will not change by waiting a pass, so the queue parks it for park_ms, or deletes it
+        // where park_ms is OFF for its class (gate B-2(ii)); room exhausted ends the pass, because every lower-ranked candidate
+        // faces the same smaller room.
         const _gateClass = asValidAssetClass((signal.metadata as { assetClass?: unknown } | null | undefined)?.assetClass);
         const _signalNotionalRaw = signal.notional != null ? parseFloat(String(signal.notional)) : Number.NaN;
         const _signalNotional = Number.isFinite(_signalNotionalRaw) && _signalNotionalRaw > 0 ? _signalNotionalRaw : undefined;
         const _notional = _signalNotional ?? bufferedTradeNotional(moneyHeld!, maxTotalExposurePct!, maxPositionPercent!);
         {
-          const _park = async (why: string) => {
+          // Gate C (C-2, Langston): the park's OUTCOME decides what the pass does. A row is counted as `discarded` only when it
+          // was actually disposed (parked, memory-parked, deleted, or owed a delete). 'unresolved' means park_ms could not be
+          // read — a class-wide setting fault every row would hit alike — so it is the same RESTORE_GLOBAL cause the claim path
+          // raises for it (gate B-2(i)) and the pass stops ('stop'). 'claimed_elsewhere' / 'missing' / a throw leave the row to
+          // its holder or as it was, counted under `preClaimNotDisposed`, never as discarded.
+          const _park = async (why: string): Promise<'disposed' | 'stop' | 'not_disposed'> => {
+            let parked: ParkUnclaimedOutcome;
             try {
-              const parked = await readyToBuyService.parkUnclaimed(signal.id, this.mode, _gateClass, why);
-              console.warn(`[B-RTB-PROMOTION-RETRY-STORM][PRE_CLAIM_PARK:${this.mode}] ${signal.symbol}/${signal.strategy} id=${signal.id} ${why} → ${parked}`);
+              parked = await readyToBuyService.parkUnclaimed(signal.id, this.mode, _gateClass, why);
             } catch (parkErr) {
               console.error(`[B-RTB-PROMOTION-RETRY-STORM][PRE_CLAIM_PARK:${this.mode}] ${signal.symbol} park failed (${why}; row stays queued, unclaimed):`, parkErr instanceof Error ? parkErr.message : parkErr);
+              bump(preClaimNotDisposed, 'threw');
+              return 'not_disposed';
             }
+            console.warn(`[B-RTB-PROMOTION-RETRY-STORM][PRE_CLAIM_PARK:${this.mode}] ${signal.symbol}/${signal.strategy} id=${signal.id} ${why} → ${parked}`);
+            if (parked === 'unresolved') {
+              this.notePromotionGlobal(passGlobalCauses, restoredGlobal, 'promotion_setting_unresolved', `the queue could not resolve rtb_promotion.park_ms for a pre-claim refusal (${why})`);
+              return 'stop';
+            }
+            if (parked === 'claimed_elsewhere' || parked === 'missing') {
+              bump(preClaimNotDisposed, parked);
+              return 'not_disposed';
+            }
+            return 'disposed';
           };
           const _stop = checkStopLossRequired({
             symbol: signal.symbol,
@@ -6222,8 +6266,9 @@ export class ActiveExecutionEngine {
             strategy: signal.strategy,
           });
           if (!_stop.ok) {
-            await _park(_stop.code ?? 'NO_STOP_LOSS');
-            bump(discarded, `PRE_CLAIM_${_stop.code ?? 'NO_STOP_LOSS'}`);
+            const _o = await _park(_stop.code ?? 'NO_STOP_LOSS');
+            if (_o === 'stop') break;
+            if (_o === 'disposed') bump(discarded, `PRE_CLAIM_${_stop.code ?? 'NO_STOP_LOSS'}`);
             continue;
           }
           if (assetPositionConflict(positions!, signal.symbol)) {
@@ -6247,12 +6292,16 @@ export class ActiveExecutionEngine {
             }
           }
           if (_notional > maxTotalExposureUSD!) {
-            await _park('whole_exposure_cap');
-            bump(discarded, 'PRE_CLAIM_WHOLE_EXPOSURE_CAP');
+            const _o = await _park('whole_exposure_cap');
+            if (_o === 'stop') break;
+            if (_o === 'disposed') bump(discarded, 'PRE_CLAIM_WHOLE_EXPOSURE_CAP');
             continue;
           }
           const _size = positionSizeVerdict(moneyHeld!, maxPositionPercent!, _notional, _signalNotional);
           if (_size.portfolioMismatchDetected) sizeMismatch++;
+          // ⚠️ Recorded divergence (Langston gate C, flag 1): checkPositionSizeCap (trade-safety) returns ok on a MAX_POSITION
+          // block while the AJ19 diagnostic is in dry-run mode; this gate DEFERs regardless. Latent — the dry-run flag defaults
+          // false and lives only in memory (aj19-max-position-diagnostic.ts) — named here, not changed in this batch.
           if (_size.wouldBlock) {
             console.log(`[B-RTB-PROMOTION-RETRY-STORM][PRE_CLAIM_DEFER:${this.mode}] ${signal.symbol}: $${_notional.toFixed(2)} > max position $${_size.maxPositionValue.toFixed(2)} (MAX_POSITION)`);
             bump(deferredPreClaim, 'max_position');

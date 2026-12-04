@@ -862,3 +862,49 @@ describe('11. gate B constraint — no rtb_signals insert path lets queued_at de
     expect(builder).toMatch(/\n\s+queuedAt: now,/);
   });
 });
+
+// ── 12. gate C — the slot-count halt and the pre-claim park both feed the §8.5 streak ──────────────────────────────────
+describe('12. gate C — C-1 slot-count halt counts as guardrail_read; C-2 the park outcome decides the pass', () => {
+  const eng = () => src('server/services/active-execution-engine.ts');
+  const fn = () => { const s = eng(); const i = s.indexOf('private async checkRtbPromotion('); return s.slice(i, s.indexOf('\n  }\n', s.indexOf('this.settlePromotionGlobalStreaks(passGlobalCauses);', i))); };
+
+  it('C-1: an unreadable or throwing slot-count read notes guardrail_read, settles the streaks and logs a summary before it returns', () => {
+    const f = fn();
+    expect(f.length).toBeGreaterThan(1000); // positive control: the slice reached the function body
+    const i = f.indexOf('[P19-B8.7][GUARDRAIL_READ_FAIL:');
+    expect(i).toBeGreaterThan(-1);
+    const halt = f.slice(i, f.indexOf('return;', i));
+    expect(halt).toContain("this.notePromotionGlobal(slotCauses, slotRestoredGlobal, 'guardrail_read', slotReadFail);");
+    expect(halt).toContain('this.settlePromotionGlobalStreaks(slotCauses);');
+    expect(halt).toContain('[PROMOTION_SUMMARY]');
+    // the read itself sits inside the try, so a throw takes the same halt rather than the outer catch
+    const tryBlock = f.slice(f.indexOf('let slotReadFail: string | null = null;'), i);
+    expect(tryBlock).toContain('modeSettings = await buildSettingsFromGuardrails(this.mode);');
+    expect(tryBlock).toContain('} catch (slotErr) {');
+    // and the halt precedes the queue read, which is why it must count on its own
+    expect(i).toBeLessThan(f.indexOf('readyToBuyService.getRankedSignals('));
+  });
+
+  it('C-2: an unresolved park notes promotion_setting_unresolved and stops the pass; only a real disposal counts as discarded', () => {
+    const f = fn();
+    const park = f.slice(f.indexOf('const _park = async (why: string)'), f.indexOf('const _stop = checkStopLossRequired('));
+    expect(park).toContain("if (parked === 'unresolved') {");
+    expect(park).toContain("this.notePromotionGlobal(passGlobalCauses, restoredGlobal, 'promotion_setting_unresolved',");
+    expect(park).toContain("return 'stop';");
+    expect(park).toContain("if (parked === 'claimed_elsewhere' || parked === 'missing') {");
+    expect(park).toContain("bump(preClaimNotDisposed, 'threw');");
+    // both pre-claim park sites: stop → break, disposed → discarded, anything else → neither
+    const sites = f.match(/const _o = await _park\([^)]*\);\n\s+if \(_o === 'stop'\) break;\n\s+if \(_o === 'disposed'\) bump\(discarded, /g) ?? [];
+    expect(sites.length).toBe(2);
+    // no unconditional discarded bump survives on a PRE_CLAIM_ key
+    expect(f).not.toMatch(/await _park\([^)]*\);\n\s+bump\(discarded/);
+  });
+
+  it('C-2: every ParkUnclaimedOutcome is handled — the three non-disposals are named, the rest are disposals', () => {
+    const svc = src('server/core/rtb/ready_to_buy_service.ts');
+    const union = svc.slice(svc.indexOf('export type ParkUnclaimedOutcome ='), svc.indexOf(';', svc.indexOf('export type ParkUnclaimedOutcome =')));
+    const members = (union.match(/'[a-z_]+'/g) ?? []).map((m) => m.slice(1, -1)).sort();
+    // a new outcome added to the union must be classified here deliberately, not fall through to "disposed"
+    expect(members).toEqual(['claimed_elsewhere', 'delete_pending', 'deleted_park_off', 'missing', 'parked', 'parked_memory', 'unresolved']);
+  });
+});
