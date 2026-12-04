@@ -211,3 +211,54 @@ Line numbers below are the service (`server/core/rtb/ready_to_buy_service.ts`) a
 3. An upsert that lands during a hold changes `queuedAt`, so the owed delete then removes 0 rows (`missing`) and the re-issued row stays — the same outcome as pre-batch, where the re-issue also survived.
 
 **Verification in the clone:** `b-rtb-promotion-retry-storm.test.ts` 62/62; the 37 RTB-related test files 457/457; `node scripts/check-tsc-baseline.mjs` 314 = 314. **PREVIOUSLY STATED: 35 in the retry-storm file. NOW: 62. REASON: the gate A and gate B fences.** CI 4/4 is Step 5.
+
+## GATE C — the engine pre-claim gate and the room math (P5, P6, P8, P9)
+All line numbers are at `f60c57fcf`. E = `server/services/active-execution-engine.ts`, T = `server/services/trade-safety.ts`. The gate asks the same guardrail predicates the open asks (shared functions, not copies) **before** the claim, so a signal the portfolio cannot take is never claimed, charged or churned. The open still runs the full `checkGuardrailRisk` set as the backstop.
+
+### P5 — the room helpers (T)
+| helper | line | contract |
+|---|---|---|
+| `assetPositionConflict(positions, symbol)` | T:198 | normalised symbol match; also the body of `checkMaxPositionsPerAsset` (T:182), so gate and guardrail cannot drift |
+| `evaluateCooldown(min, lastClosedAtMs, nowMs)` | T:211 | null/undefined/0 minutes = no cooldown; null last close = ok. `checkSymbolCooldown` (T:236) now calls it |
+| `positionSizeVerdict(moneyHeld, maxPct, value, preComputed?)` | T:362 | `wouldBlock = pct > maxPct`, plus `maxPositionValue` and `portfolioMismatchDetected` (estimated portfolio differs from money held by more than 5%) — the Check 5 math moved here unchanged |
+| `exposureCap(moneyHeld, pctRaw)` | ~T:666 | unreadable or ≤ 0 → `ok:false`, `GUARDRAIL_READ_FAIL` (tag P19-B8.8); else cap = moneyHeld × pct / 100 |
+| `committedExposure(positions)` | ~T:684 | Σ quantity × (entryPrice ?? avgPrice); any unreadable value refuses (tag B-BALANCE-SESSION-PAIRING) — never a zero |
+| `affordableNowFrom(...)` / `affordableNowForecast(mode, settings)` | ~T:714 | P9 below |
+
+`checkMaxTotalExposure` (Check 8, ~T:778–795) now composes `exposureCap` + `getActivePositions` + `committedExposure`; its fail-closed catch is unchanged (B-GUARDRAIL-FAIL-CLOSED). Order in `checkGuardrailRisk` (T:853) unchanged: kill → stop-loss → per-asset → cooldown → position size → LPCP → total exposure → correlation.
+
+### P6 — the pass-level gate (E:6079–6133), state read ONCE per pass
+Kill switch → money held (`modeSettings.portfolioValue`, built from `getMoneyHeld` at E:7942–7960, the same basis as Check 8) → `maxPositionPercent` → `exposureCap` (E:6105) + `getActivePositions` (E:6106) + `committedExposure` (E:6107) → room = cap − committed (E:6119) → `getGuardrailsV2` cooldown minutes (null kept as null). **Any unreadable value or a throw is a global cause** (`kill_switch` / `money_held_unavailable` / `guardrail_read`): `notePromotionGlobal` + `settlePromotionGlobalStreaks` (E:6128–6129), `PRE_CLAIM_GATE` warn, summary, return — before any claim, so nothing is charged (pre-audit F6).
+
+### P6 — the per-candidate gate (E:6198–6266)
+Runs after the existing in-pass same-symbol guard (`promotedSymbolsThisPass`, E:6144/:6155, #508). Notional = the signal's own if finite and positive, else `bufferedTradeNotional(moneyHeld, pct, maxPct)` (E:6208).
+| # | check | outcome | why that outcome |
+|---|---|---|---|
+| 1 | `checkStopLossRequired` fails | **PARK** (`_park`, `parkUnclaimed`), counted `discarded.PRE_CLAIM_<code>` | the row itself is malformed; waiting changes nothing |
+| 2 | `assetPositionConflict` | **DEFER** `position_limit` | the position may close |
+| 3 | cooldown still running | **DEFER** `cooldown`; a cooldown read that THROWS → global `guardrail_read` and **break** (E:6239) | the cooldown ends; an unreadable state is engine-wide |
+| 4 | notional > whole exposure cap | **PARK** `whole_exposure_cap` | §8.2 Q-A: no amount of waiting fits it |
+| 5 | `positionSizeVerdict.wouldBlock` | **DEFER** `max_position`; `sizeMismatch++` on a mismatch (E:6255) | §8.2 Q-A: a small-pot refusal can clear as money held grows |
+| 6 | notional > room | **BREAK** — `BUDGET_EXHAUSTED`, `budgetExhausted++` (E:6261) | F1: a lower-ranked row must not jump the queue |
+
+A park that throws logs at error level and the row stays queued, unclaimed (E:6215). On a successful open the room is reduced by the notional (E:6332), so the next candidate in the same pass sees the smaller room.
+
+### P8 — `sizeMismatch` (E:6065, summary E:6071)
+Count only: how many candidates this pass hit `portfolioMismatchDetected`. It changes no decision (C-4).
+
+### P9 — `affordableNow` (T ~:714; routes.ts:11905–11906, :12532–12533; two UI readers)
+`floor(max(0, room) / ticket) + open count`; **null — rendered "unavailable", never 0 — when any input is unreadable, the ticket is not positive, the ticket function throws, or the mode is live** (live money held is null). The forecast reads the same `getActivePositions` the guardrail reads, so a pending maker row reduces it (§12 F4, pre-audit :556). Fenced in `b-rtb-promotion-retry-storm-affordable-now.test.ts` (arithmetic, unreadables, F4, and a source fence on the forecast body).
+
+### Judgement calls — please rule on each
+- **(a) Whole-cap park runs BEFORE the position-size defer**, although the comment says the order follows `checkGuardrailRisk` (where size, check 5, precedes exposure, check 8). Deliberate: a row over the whole cap is also over max position, so in guardrail order it would defer every pass and never park (§8.2). The comment should say "except whole-cap, which is hoisted ahead of size so it can park" — I will fold that wording if you agree.
+- **(b) A small-pot `max_position` row defers every pass.** Uncharged, but one log line per pass while money held stays put. If the row carries its own notional, nothing changes until money held grows. Proposal: keep (it is the §8.2 split you ruled), the log is the cost.
+- **(c) Room exhausted BREAKS rather than continuing**, per F1, even though a lower-ranked row with a smaller signal-carried notional might fit. Selection, not frequency.
+- **(d) A cooldown read that throws becomes a global `guardrail_read` and breaks the pass.** Rows not yet walked stay uncharged; rows already promoted this pass stand.
+- **(e) Cooldown class:** a null class gives `getLastClosedAtForSymbol` the stricter any-class match, the same as the guardrail.
+- **(f) LPCP and correlation are NOT hoisted** (pre-audit §145–146): LPCP is dormant and returns ok unconditionally (home #518); correlation fired 0 times and stays post-claim as RESTORE-CHEAP.
+- **(g) Money-held timing:** read once per pass from the same source as Check 8; a change between the pass read and the open is caught by the open's own Check 8 (RESTORE-CHEAP).
+- **(h) `sizeMismatch` is count-only** (P8).
+- **(i) Room includes pending maker rows** (F4) — the same read as Check 8, so the gate is never looser than the guardrail.
+- **(j) `affordableNow` is a forecast**, null in live mode and on any unreadable input.
+
+**Verification in the clone at `f60c57fcf`:** `b-rtb-promotion-retry-storm.test.ts` + `b-rtb-promotion-retry-storm-affordable-now.test.ts` 86/86; `node scripts/check-tsc-baseline.mjs` 314 = 314. CI 4/4 is Step 5.
