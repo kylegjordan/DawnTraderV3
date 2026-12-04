@@ -25,12 +25,15 @@ The batch changes what happens AFTER the xStock retry buffer fills (refuse → r
 - Command: `L=/var/log/dawntrader/error.log; S=$(grep -n "^2026-12-04 05:18:[2-5]" $L | head -1 | cut -d: -f1); tail -n +$S $L | grep -c INTAKE-SELF-RECOVERY; tail -n +$S $L | grep -c FAIL-STOP; tail -n +$S $L | grep -c EQUITY_MARK`.
 - Note: timestamps in these logs use a space (`2026-12-04 05:18:37 +00:00`), not `T`; an anchor with `T` matches nothing.
 
-### 2c. Bars land, at normal counts, across the restart (objectives 3/5 healthy path)
-- Object: `xstock_spot_ohlc_1m`, population = rows per UTC minute 04:55–05:29 on Dec 4 vs the same minutes on Dec 3 and Dec 2.
-- Kraken delivers an xStock 1-minute bar ~16 min after its interval (measured p50 958 s), so a minute reads 0 until its delivery lag has passed — a zero inside the lag is not a gap.
-- Read at 05:29Z: every minute 04:55–05:13 is at or above the Dec 2/3 count (05:10–05:13 = 48/48/62/67 vs Dec 3 47/53/38/54); 05:14 onward still inside the lag.
-- **§2c-ii, re-read at 05:41:29Z:** every minute 04:55–05:25 is filled, at or above the Dec 2/3 counts — including the restart minutes 05:17/05:18/05:19 = 59/71/59 (Dec 3: 48/57/53 · Dec 2: 45/49/56). 05:26 = 31 and 05:27+ = 0 are inside the delivery lag at read time. **No minute lost across the restart.**
-- Command: `ssh root@188.245.193.8 dt-sql < kd183_s7.sql` (the SQL is inlined in §4).
+### 2c. Bars keep landing across the restart (objectives 3/5 healthy path) — CORRECTED after Langston's Step-8 pass (C-1, C-2, C-3)
+- **The right object is `captured_at` (when our writer stored the row), not `interval_begin` (which minute of the market the bar describes).** Kraken delivers an xStock 1-minute bar at least ~15 min after its interval (minimum ~903 s, p50 958 s), so a restart at 05:18:23Z is invisible in interval minutes 04:55–05:29: those bars were all delivered and written AFTER the restart. Interval-minute counts therefore cannot show restart continuity. The original §2c/§2c-ii used them and said "no minute lost across the restart"; that conclusion is withdrawn as stated.
+- **Object:** `xstock_spot_ohlc_1m`. **Population:** rows grouped by `captured_at` minute, 2026-12-04 05:00–05:49Z (read 05:50Z). Command: `ssh root@188.245.193.8 "dt-sql" < kd183_c1.sql` (SQL in §4).
+- **Result:** every minute 05:00–05:17 holds 32–114 rows (05:17 = 44 rows / 42 symbols); **05:18 = 476 rows / 464 symbols** (the reconnect delivering the latest bar per subscribed symbol); then **every minute 05:19–05:49 holds 43–119 rows**, none empty. The writer kept storing bars minute by minute on both sides of the restart.
+- The 05:18 burst is not double-writing: duplicate `(symbol, interval_begin)` keys stay 0 (§2d).
+- **Withdrawn wording (C-2):** the interval-minute table does NOT show "every minute at or above the Dec 2/3 counts" — 04:57 (55 vs Dec 2 78), 05:04 (56 vs Dec 3 65) and 05:11 (48 vs Dec 3 53 / Dec 2 59) are below. **Withdrawn comparator (C-3):** the Dec 2 / Dec 3 / Dec 4 counts come from unequal symbol populations, so the prior-day columns are context only and carry no weight.
+
+### 2c-scope. What Langston's Step-8 pass confirmed (2026-12-04, Discord 1578287012996456539)
+- A **scoped healthy-path confirm** of objectives 4, 5 and the healthy-path leg of 3. It is **not** the Step-8 pass: objectives 1, 2 and the refusal leg of 3 are unexercised on staging until the C-10 drill (§5).
 
 ### 2d. Nothing double-written (objective 4)
 - Object: `xstock_spot_ohlc_1m`, keys (symbol, interval_begin) with interval_begin ≥ 04:55Z Dec 4: duplicate keys = 0.
@@ -50,14 +53,22 @@ The batch changes what happens AFTER the xStock retry buffer fills (refuse → r
 |---|---|---|
 | 1 | self-reopen with no restart | unit-tested (CI); staging proof = C-10 drill after 12-10 00:45Z |
 | 2 | self-escalation, alerted once, no loop | unit-tested; staging proof = C-10 drill |
-| 3 | nothing lost | healthy path shown (§2c); refusal-path accounting = C-10 drill |
-| 4 | nothing double-written | 0 duplicate keys since 04:55Z (§2d) |
-| 5 | ticker lane stays live | ticker scanned rising, 0 skipped (§2f) |
+| 3 | nothing lost | healthy path shown by `captured_at` (§2c) — Langston scoped confirm; refusal-path accounting = C-10 drill |
+| 4 | nothing double-written | 0 duplicate keys since 04:55Z (§2d) — Langston scoped confirm |
+| 5 | ticker lane stays live | ticker scanned rising, 0 skipped (§2f) — Langston scoped confirm |
 | 6 | a real gap stays visible to the continuity check | unit-tested; no gap occurred to observe |
 | 7 | SIM + System Manual state the recovery contract | Step 10 |
 
 ## 4. SQL used (§2c/§2d)
-See `kd183_s7.sql` text inlined below.
+`kd183_c1.sql` (§2c, the load-bearing read):
+```sql
+select to_char(date_trunc('minute', captured_at),'HH24:MI') as cap_min,
+       count(*) as rows, count(distinct symbol) as symbols
+from xstock_spot_ohlc_1m
+where captured_at >= timestamptz '2026-12-04 05:00Z' and captured_at < timestamptz '2026-12-04 05:50Z'
+group by 1 order by 1;
+```
+`kd183_s7.sql` (the withdrawn interval-minute table, kept so the correction is checkable, plus §2d):
 ```sql
 -- per-minute bars, deploy window today vs same UTC minutes on the two prior days
 select to_char(m,'HH24:MI') as minute,
@@ -78,3 +89,26 @@ select count(*) filter (where winning_revision_id is null) as null_winner, count
   max(captured_at) as last_captured
 from xstock_spot_ohlc_1m where captured_at >= timestamptz '2026-12-04 05:18:23Z';
 ```
+
+## 5. C-10 drill — PRE-REGISTERED before it runs (Langston Step-8 ruling, 2026-12-04, Discord 1578287012996456539)
+Written 2026-12-04, before any drill. **Do not edit §5.1–§5.3 after the drill starts**; a result is recorded in a new §6 against this text as written.
+
+### 5.1 What runs, and what is still owed before it can run
+- **When:** after 2026-12-10T00:45Z (C4/C-10), outside the 11-30 R2prime partition, during the US regular session so the buffer fills in minutes rather than hours. Fill-time basis: 50,000 frames at the measured off-hours floor 3.91 frames/s ≈ 3.6 h; at the derived in-session rate ≈425 frames/s ≈ 2 min (the in-session rate is RULED ON REPORTED FACT in the pre-audit, so the time-box below is set from the drill audit, not from it).
+- **Cause induced (C-10):** a conflicting lock on the projection target held from a separate staging database session → the xStock projection hits its own statement timeout (`PROJECTION TIMEOUT`, retained under the same flush ID per R5d) → the buffer fills at the real arrival rate → genuine refusal at the production 50,000 bound → lock released → flush succeeds → intake re-opens with no restart.
+- ⛔ **OWED BEFORE THE DRILL — a drill audit, to Langston as its own gate:** (a) the exact lock target and mode (candidate: a write-blocking lock on `xstock_spot_ohlc_1m`, which blocks the projection's writes but not readers); (b) which database role can take it — `dt-sql`'s `dt_reader` is read-only and, per PostgreSQL's lock privileges, cannot take a write-conflicting lock (NOT RE-READ — settle in the audit), so the drill needs a governed write-capable path that this batch does not yet have; (c) the hard time-box and the kill path (terminate the lock session); (d) blast radius on paper xStock decisions while bars stop landing for the drill's length.
+
+### 5.2 Predictions — each one separates the new code from the old latch
+The old code latched: once refusing, intake stayed shut until a process restart. Every PASS below is something the old code cannot produce.
+| # | objective | PASS (all must hold) | FAIL |
+|---|---|---|---|
+| D1 | 1 self-reopen | ≥1 `[REFUSING]` line in `error.log` during the lock; after release an `[EPISODE-CLOSED]` line from the **same PID**, pm2 restart count unchanged from its pre-drill value; a row with `captured_at` after the release lands within 5 minutes of release | intake reopens only after a restart, or no `captured_at` row within 5 minutes of release |
+| D2 | 2 alerted once | exactly ONE `xstock-bar-availability-buffer-fail-stop` row minted for the episode; it reaches `resolved` with `resolved_by_claimed` = `xstock-intake-writer` and `resolution_evidence` naming refused count, first and last `(symbol, interval_begin)`, start and end; no second row for the same episode | zero rows, two or more rows, or the row left unresolved after `[EPISODE-CLOSED]` |
+| D3 | 3 nothing lost unaccounted | the refused count in `[EPISODE-CLOSED]` equals the count in `resolution_evidence`; at the next clean shutdown the `[INTAKE-TALLY]` line reads `reconciled` with `openEpisode:false` | any mismatch, a `MISMATCH` tally, or `openEpisode:true` |
+| D4 | 4 nothing double-written | 0 duplicate `(symbol, interval_begin)` keys from 30 min before the lock to 30 min after release; 0 null `winning_revision_id` on rows captured in that span | any duplicate key or null winner |
+| D5 | 6 gap stays visible | the refused interval is reported by the continuity check as stated in the P7 System Manual text (Step 10) | the refused interval reads as continuous |
+
+### 5.3 When the drill is VOID (neither pass nor fail — re-run)
+- The lock is released or killed before the first `[REFUSING]` line (the bound was never reached).
+- Any restart or deploy between the lock and the D3 tally read other than the one clean shutdown that produces the tally (the counters are process-lifetime and are logged only at a clean shutdown, `ohlc-batch-writer.ts` handoff).
+- The drill window overlaps the R2prime partition.
