@@ -1,6 +1,6 @@
 # B-SYMBOL-CLASS-IDENTITY (#1024) — FOLLOW-UP 2 — STEP-4 CHANGE LIST
 
-**Code under review:** `9b58ece8d` on `origin/migration/aws-supabase` ("B-SYMBOL-CLASS-IDENTITY Step 3 (follow-up 2): re-key the telemetry store to class|ticker (#1024)"), parent `d66986136`. Read it as `git diff 9b58ece8d~1 9b58ece8d`. 30 files, all tracked (`git status --porcelain` shows only `.claude/launch.json` untracked, which is local config and not part of the batch).
+**Code under review:** `4df40d4ec` on `origin/migration/aws-supabase` ("B-SYMBOL-CLASS-IDENTITY Step 3 (follow-up 2): re-key the telemetry store to class|ticker (#1024)"), parent `44654c8ae`. Read it as `git diff 4df40d4ec~1 4df40d4ec`. *(Corrected at r1: this line first named `9b58ece8d` / `d66986136`, the pre-rebase local shas, which are not on origin. The content is the same commit rebased.)* **Step-4 r1 fix:** `a9ea042a2` — see §8. 30 files, all tracked (`git status --porcelain` shows only `.claude/launch.json` untracked, which is local config and not part of the batch).
 **Implements:** addendum r2, Langston PROCEED `1578239493226504275`, conditions C-1..C-4.
 
 ## THE DISPATCH HEADER
@@ -186,3 +186,36 @@ Nothing else moved: the event stream, the timestamps, the restart-719 stamp, the
 ## NOT RE-READ
 
 No fresh reader was spawned for this change list. Load-bearing and **NOT RE-READ:** the byte-diff claim in §4 (that only the listed paths changed) — produced by a field-path walk over the old and new fixtures, both at the refs above, so you can rerun it; and the §3 blast-radius greps (stated with their control).
+
+## 8. STEP-4 r1 — LANGSTON CHANGES-NEEDED `1578318643786285078`, BOTH ITEMS
+
+**Fix commit:** `a9ea042a2` on `origin/migration/aws-supabase`. Read it as `git diff a9ea042a2~1 a9ea042a2`. Three files.
+
+**(a) The three M53 literals in `server/tests/unit/directive-11.0E.2.test.ts`.** They omitted the now-required `assetClass` and carried the deleted `successRate`. Test files sit outside the tsc include (`tsconfig.json:3`), so nothing flagged them. M53's subject (PairTelemetry carries `source`) survives, so the probe is re-pointed, not removed. Same hunk three times:
+```
+       const telemetryEntry: PairTelemetry = {
+         symbol: 'BTCUSD',
++        assetClass: 'crypto_spot',
+         finalScore: 0.75,
+ ...
+         sampleCount: 5,
+-        successRate: 0.6,
+         avgDecayedStrength: 0.95,
+```
+(`simulationEntry` ETHUSD `successRate: 0.5`, `liveEntry` ETHUSD `successRate: 0.65` — same change.)
+
+**(b) `SCANNER_PARAMS.TELEMETRY.MIN_SAMPLES` in `server/config/system-guards.ts`.** Its only consumer was the private `minSamples` field deleted in `4df40d4ec`. Deleted at the find (rule 18):
+```
+     HISTORY_WINDOW_MS: 86400000,    // 24-hour history for telemetry
+-    MIN_SAMPLES: 3,                 // Minimum samples for reliable ranking
+   },
+```
+Census: `git grep -n MIN_SAMPLES -- server shared client scripts` at `a9ea042a2` returns two unrelated locals only (`telemetry-aggregator.ts` drift check `= 10`, `calibration_report_service.ts` `= 10`). Positive control, same instrument at `a9ea042a2~1`: it also returns the `system-guards.ts` line. The `DELETED_COMPONENTS_LOG.md` follow-up 2 entry carries a row for the key and the M53 note in its blast-radius paragraph.
+
+**Evidence:** `npx vitest run` on `directive-11.0E.2`, `b-symbol-class-identity-fu2`, `directive-11.4B.2-R1`, `kd121-telemetry-replay` — 4 files, 49 passed. tsc baseline 314 = 314.
+
+**Carries named, not done in this commit:**
+- the fence's `.entries()` destructuring gap — carried as you allowed (non-blocking); its home is the Step-11 owed list.
+- `toSpotClassKey` throw placement — a note on the perp wire-in row, written at Step 10.
+- `PersistedCostRecord` (`cost-telemetry.ts:42-59`) as a dead remnant, and the `telemetry_history.success_rate` column's fate — recorded at Step 10.
+- the System Manual and System Impact Map lines that still describe `MIN_SAMPLES` (3) as "declared but not applied" are rewritten at Step 10.
