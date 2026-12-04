@@ -1897,3 +1897,18 @@ Archive: git history is authoritative (this is a field-retirement within live fi
 **BLAST RADIUS (§9.5(a-ii)):** callers at the parent `52994d33d^`, repo-wide excluding `.md`: `_previous_month` — one (`_drain_previous_month`); `_drain_previous_month` — one (`budget.py:287`, the per-call drain). Both replaced in place. State written: the journal cursor in `state/journal_cursors` — still written, by `_drain_month`, with the same key form, so every reader survives. After: `git grep "_drain_previous_month\|_previous_month" -- token-watch` returns only the replacement's docstring (`budget.py:197`) and the test asserting the old name is gone (`tests/test_p9_journals.py:270`, R3). Positive control, same instrument: `_drain_closed_months` returns its definition and its caller.
 **ARCHIVE:** `1-system-manual/_archive/deleted-code/token-watch.budget._drain_previous_month.20261115-B-TOKEN-WATCH-FOLLOWUP-MEMORY.py.removed` (the two functions as they stood at `52994d33d^`).
 **COMMIT:** the deletion `52994d33d` (P9); this entry rides the Step 10 governance commit.
+
+## 2026-12-04 - the archiver's OHLC intake latch (`ohlcIntakeFailStopped`, `equity-spot-archiver.ts`) - B-XSTOCK-INTAKE-SELF-RECOVERY (KD-183) Step 3 P1 (rule 18; pre-audit §10 C-9), CC-C
+| removed | where (pre-removal, at `5def4acd1`) | what it was |
+|---|---|---|
+| the `ohlcIntakeFailStopped: boolean` state field and its `false` initialiser | `server/services/passive-archive/equity-spot-archiver.ts:45`, `:80` | a one-way latch: once true, every later OHLC frame was skipped until the process restarted |
+| the set site in `parseOhlcBar` | `:149-157` | set the latch when `bufferOhlcBar` refused a frame at the retry bound |
+| the `if (state.ohlcIntakeFailStopped) break;` guard in the OHLC frame loop | `:449` | dropped the rest of the frame batch, uncounted |
+| the boot-only reset in `startEquitySpotArchiver` | `:665` | the latch's only clearing site; reconnect never cleared it |
+| `'ohlcIntakeFailStopped'` in the `_setStateForTest` patch type | `:679` | test seam |
+
+**WHY:** KD-183 (Kyle): the xStock bar intake must recover from a fail-stop without a restart. The latch was the restart dependency: introduced at `4be3426e9` (2026-10-15, B-XSTOCK-BAR-AVAILABILITY Step 9) to make an archive-capacity fault visible to the Step-9 continuity gate while keeping the ticker lane alive, it had one clearing site and that site ran only at boot. The writer now owns the decision per frame (`bufferOhlcBar` returns `accepted` / `bound` / `shutdown`), counts every refusal, opens one episode with one page, and resolves the page itself after the settle window. The archiver only reports through the writer's note functions (C-9: no new throw arm). The continuity gate still sees the gap: pre-audit P7.
+**BLAST RADIUS (§9.5(a-ii)):** `git grep -n "ohlcIntakeFailStopped" -- server shared scripts client` after the change: 0 hits (exit 1). Positive control, same instrument: `noteXstockFrameDelivered` returns 2 lines in `equity-spot-archiver.ts` and 1 in `ohlc-batch-writer.ts`. **State written:** the latch field only, read only by the frame loop removed with it; no surviving reader. Callers: the module and the test seam; the tests that set it (`b-ohlc-frame-guard`, `b-price-staleness-bound`, `b-venue-quiet-alerting-r4-frames`) were rewritten in the same commit.
+**LEFT INTENTIONALLY:** the ticker lane and its counters (unchanged; it never depended on the latch). Mentions in the B-XSTOCK-BAR-AVAILABILITY reports and in this batch's pre-audit are frozen records.
+**ARCHIVE:** `1-system-manual/_archive/deleted-code/equity-spot-archiver.ohlcIntakeFailStopped.20261204-B-XSTOCK-INTAKE-SELF-RECOVERY.ts.removed`.
+**COMMIT:** this entry rides the commit that makes the deletion.

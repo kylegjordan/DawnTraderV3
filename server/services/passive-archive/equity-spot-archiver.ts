@@ -21,7 +21,7 @@
 
 import WebSocket from 'ws';
 import { loadEquitySpotUniverse } from './universe-loader.js';
-import { bufferOhlcBar } from './ohlc-batch-writer.js';
+import { bufferOhlcBar, noteXstockFrameDelivered, noteXstockGuardReject } from './ohlc-batch-writer.js';
 import { bufferTickerSnap } from './ticker-batch-writer.js';
 import { validateOhlcFrame } from './ohlc-frame-validator.js';
 import { noteOhlcFrameAccepted, noteOhlcFrameRejected } from './ohlc-frame-skip-tracker.js';
@@ -41,8 +41,6 @@ interface ArchiverState {
   symbols: string[];
   backoff: BackoffPolicy;
   enabled: boolean;
-  /** Archive-only fail-stop. Ticker processing stays live for active exits. */
-  ohlcIntakeFailStopped: boolean;
   reconnectPending: boolean; // P19-B4a (C3): true between scheduleReconnect() and the next open
   lastMsgAt: number;
   /** #594: DATA-liveness. `lastMsgAt` answers "is the socket talking?" (stamped on ANY frame,
@@ -77,7 +75,6 @@ const state: ArchiverState = {
   symbols: [],
   backoff: makeBackoff(30),
   enabled: true,
-  ohlcIntakeFailStopped: false,
   reconnectPending: false,
   lastMsgAt: 0,
   lastDataMsgAt: 0,
@@ -112,6 +109,8 @@ function parseOhlcBar(data: any): void {
   // *scanned* counts every bar RECEIVED, so it is bumped before the guard (#1029 — it sat after the
   // buffer, so a discarded bar never reached the store ratio's denominator).
   state.cumulativeOhlcRows++;
+  // B-XSTOCK-INTAKE-SELF-RECOVERY C-9: the writer keeps every intake term; the archiver reports into it.
+  noteXstockFrameDelivered();
   // B-OHLC-FRAME-GUARD (#1028): the validator REPLACES the old truthiness check and runs BEFORE the #594
   // data-clock stamp — a rejected bar is not proof of life (pre-audit A14). `volume ?? '0'` is the
   // existing absence default, applied before validation (J6).
@@ -128,12 +127,13 @@ function parseOhlcBar(data: any): void {
   });
   if (!verdict.ok) {
     state.ohlcFramesSkipped++;
+    noteXstockGuardReject();
     noteOhlcFrameRejected('equity-spot', ASSET_CLASS, { symbol: data?.symbol, intervalBegin: data?.interval_begin }, verdict);
     return;
   }
   state.lastDataMsgAt = Date.now(); // #594: DATA-liveness — after the guard, same rule as parseTickerSnap.
   const bar = verdict.row;
-  const accepted = bufferOhlcBar(ASSET_CLASS, {
+  const outcome = bufferOhlcBar(ASSET_CLASS, {
     symbol: bar.symbol,
     assetClass: ASSET_CLASS,
     exchange: 'kraken-equities',
@@ -146,13 +146,11 @@ function parseOhlcBar(data: any): void {
     vwap: bar.vwap,
     tradeCount: bar.tradeCount,
   } as any);
-  if (accepted === false) {
-    // Fail-stop only the OHLC intake lane. This WebSocket is also the sole
-    // xStock ticker source used by active exits; closing it here would turn an
-    // archive-capacity fault into a trading-price outage. The retained OHLC
-    // buffer continues retrying, ticker frames continue updating, and the
-    // archive gap makes the Step 9 continuity gate fail until restart.
-    state.ohlcIntakeFailStopped = true;
+  if (outcome !== 'accepted') {
+    // The writer refused this one frame (buffer at its bound, or shutdown) and has already counted it.
+    // Nothing latches: the next frame is judged afresh, so intake re-opens by itself once the writer
+    // drains (B-XSTOCK-INTAKE-SELF-RECOVERY). This WebSocket stays open either way — it is also the sole
+    // xStock ticker source used by active exits.
     return;
   }
   state.rowsPersistedLastMinute++;
@@ -445,10 +443,7 @@ function handleMessage(raw: WebSocket.RawData, generation?: number): void {
     return;
   }
   if (msg.channel === 'ohlc' && Array.isArray(msg.data)) {
-    for (const bar of msg.data) {
-      if (state.ohlcIntakeFailStopped) break;
-      parseOhlcBar(bar);
-    }
+    for (const bar of msg.data) parseOhlcBar(bar);
   } else if (msg.channel === 'ticker' && Array.isArray(msg.data)) {
     for (const snap of msg.data) parseTickerSnap(snap, msg.type, receipt);
   } else {
@@ -662,7 +657,6 @@ export async function startEquitySpotArchiver(): Promise<void> {
     return;
   }
   state.enabled = true;
-  state.ohlcIntakeFailStopped = false;
   await connect();
 }
 
@@ -676,7 +670,7 @@ export function stopEquitySpotArchiver(): void {
 // P19-B4a (C3) test-only: patch the watchdog-relevant archiver state so unit
 // tests can exercise runStallWatchdogTick without a live socket.
 export function _setArchiverStateForTest(
-  patch: Partial<Pick<ArchiverState, 'enabled' | 'ohlcIntakeFailStopped' | 'reconnectPending' | 'lastMsgAt' | 'lastDataMsgAt' | 'closureSeenAt' | 'ws'
+  patch: Partial<Pick<ArchiverState, 'enabled' | 'reconnectPending' | 'lastMsgAt' | 'lastDataMsgAt' | 'closureSeenAt' | 'ws'
     | 'cumulativeOhlcRows' | 'cumulativeTickerSnaps' | 'ohlcFramesSkipped' | 'rowsPersistedLastMinute'>>,
 ): void {
   Object.assign(state, patch);

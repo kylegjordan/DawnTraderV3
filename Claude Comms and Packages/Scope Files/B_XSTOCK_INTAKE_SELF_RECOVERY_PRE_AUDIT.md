@@ -202,6 +202,7 @@ Each item names the finding it comes from.
 **P7 — Governance content.** *(from §2 row 4, scope §2)*
 - System Manual: a new subsection stating the intake contract — stop at the bound, reopen when the writer accepts, the outcome identity, the episode page and its self-resolve, and the ticker lane staying live. This closes the silence found in §2.
 - System Impact Map: line 538's "fail-stop" gains its return path, and the archiver row gains the counters.
+- **C-11 (added at Step 3): what the Step-9 continuity gate does with the gap.** The gate is unchanged: it measures the largest gap between written bar events in a session and fails the session when that gap exceeds 60 seconds. Under the latch a fail-stop left a gap of about 100 minutes (until a restart), so the session always failed. Now the refusal lasts only until the writer drains below the bound and accepts again. A gap over 60 seconds still fails the session exactly as before. A gap of 60 seconds or less passes the gate, and the refused bars are then visible only in the episode record: the page raised at the first refusal (one per episode, C-5) and its resolve evidence (refused count, PERMANENT drops, first and last refused bar, start and end; C-7). So objective 6 loses no visibility: every refusal still produces a page, and the gate keeps its current threshold. The System Manual subsection states this.
 
 **UNAUDITED items:** the P5 drill-flag mechanism (above). Everything else back-references a finding.
 

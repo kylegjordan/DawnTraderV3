@@ -1,0 +1,43 @@
+// REMOVED 2026-12-04 — B-XSTOCK-INTAKE-SELF-RECOVERY (KD-183) Step 3. Non-compilable archive copy (rule 18).
+// Source: server/services/passive-archive/equity-spot-archiver.ts at 5def4acd1. Introduced 4be3426e9 (2026-10-15).
+// Replaced by the writer-side intake episode in ohlc-batch-writer.ts (bufferOhlcBar outcome + settleXstockIntakeEpisode).
+
+// ---- lines 45,45 ----
+  ohlcIntakeFailStopped: boolean;
+
+// ---- lines 80,80 ----
+  ohlcIntakeFailStopped: false,
+
+// ---- lines 147,157 ----
+    tradeCount: bar.tradeCount,
+  } as any);
+  if (accepted === false) {
+    // Fail-stop only the OHLC intake lane. This WebSocket is also the sole
+    // xStock ticker source used by active exits; closing it here would turn an
+    // archive-capacity fault into a trading-price outage. The retained OHLC
+    // buffer continues retrying, ticker frames continue updating, and the
+    // archive gap makes the Step 9 continuity gate fail until restart.
+    state.ohlcIntakeFailStopped = true;
+    return;
+  }
+
+// ---- lines 446,451 ----
+  }
+  if (msg.channel === 'ohlc' && Array.isArray(msg.data)) {
+    for (const bar of msg.data) {
+      if (state.ohlcIntakeFailStopped) break;
+      parseOhlcBar(bar);
+    }
+
+// ---- lines 660,667 ----
+  if (state.symbols.length === 0) {
+    console.warn('[B74][equity-spot] universe is empty; archiver not started');
+    return;
+  }
+  state.enabled = true;
+  state.ohlcIntakeFailStopped = false;
+  await connect();
+}
+
+// ---- lines 679,679 ----
+  patch: Partial<Pick<ArchiverState, 'enabled' | 'ohlcIntakeFailStopped' | 'reconnectPending' | 'lastMsgAt' | 'lastDataMsgAt' | 'closureSeenAt' | 'ws'

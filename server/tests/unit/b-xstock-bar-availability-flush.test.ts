@@ -103,19 +103,19 @@ describe('xStock logical flush transaction boundary', () => {
     expect(bufferOhlcBar('xstock_spot', {
       symbol: 'PENDING/USD',
       intervalBegin: new Date('2026-10-15T00:00:00Z'),
-    } as any)).toBe(true);
+    } as any)).toBe('accepted');
     await flushAssetClass('xstock_spot');
 
     for (let index = 1; index < RETRY_BUFFER_MAX; index++) {
       expect(bufferOhlcBar('xstock_spot', {
         symbol: `TAIL${index}/USD`,
         intervalBegin: new Date('2026-10-15T00:00:00Z'),
-      } as any)).toBe(true);
+      } as any)).toBe('accepted');
     }
     expect(bufferOhlcBar('xstock_spot', {
       symbol: 'REFUSED/USD',
       intervalBegin: new Date('2026-10-15T00:00:00Z'),
-    } as any)).toBe(false);
+    } as any)).toBe('bound');
 
     await flushAssetClass('xstock_spot');
     await flushAssetClass('xstock_spot');
