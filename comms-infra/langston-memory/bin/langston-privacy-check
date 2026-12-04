@@ -237,6 +237,63 @@ def public_lines(keys, source):
         shutil.rmtree(d, ignore_errors=True)
 
 
+# ★ B-HELSINKI-DISK-RETENTION P2 / pre-audit A-3 C-3: the copy scan reads every file under /tmp once a day as
+#   root, and a plain open() refreshes each one's access time. That is why /tmp's 30-day aging found 26,239 of
+#   26,250 old entries "read in the last 2 days" and removed nothing, and why the /tmp remover could not use
+#   access time as "last really read". Directory listings AND file reads below go through descriptors opened
+#   O_NOATIME (root may set it on any file). Detection is unchanged: same files, same bytes, same classification.
+#   A descriptor the kernel refuses O_NOATIME for (EPERM: neither root nor the owner, so only a non-root run)
+#   is re-opened without it and COUNTED, so a run that did refresh access times says so in its population.
+_NOATIME = getattr(os, "O_NOATIME", 0)
+_DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC
+_FILE_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC
+
+
+def _open_noatime(path, flags, pop):
+    try:
+        return os.open(path, flags | _NOATIME)
+    except PermissionError:
+        if not _NOATIME:
+            raise
+        pop["opened_without_noatime"] += 1
+        return os.open(path, flags)
+
+
+def _walk_noatime(root, pop):
+    """os.walk(root) top-down, followlinks=False, errors ignored - the same (dirpath, dirs, files) triples - but
+    each directory is listed through an O_NOATIME descriptor, so listing it leaves its access time alone.
+    Classification matches os.walk: an entry that is a directory (a symlink to one included) goes in `dirs`,
+    everything else in `files`; a symlinked directory is listed in `dirs` but never descended into."""
+    stack = [root]
+    while stack:
+        top = stack.pop()
+        try:
+            fd = _open_noatime(top, _DIR_FLAGS | (0 if top == root else os.O_NOFOLLOW), pop)
+        except OSError:
+            continue
+        # Classify INSIDE the descriptor's lifetime: an entry the kernel types as a symlink (DT_LNK) is resolved
+        # by is_dir() with fstatat() against THIS descriptor, so after os.close(fd) it fails (or, worse, hits
+        # whatever reused the number) and a symlinked directory would be filed as a plain file.
+        dirs, files = [], []
+        try:
+            with os.scandir(fd) as it:
+                for e in it:
+                    try:
+                        is_dir = e.is_dir()
+                    except OSError:
+                        is_dir = False
+                    (dirs if is_dir else files).append(e.name)
+        except OSError:
+            continue
+        finally:
+            os.close(fd)
+        yield top, dirs, files
+        for d in reversed(dirs):
+            q = os.path.join(top, d)
+            if not os.path.islink(q):
+                stack.append(q)
+
+
 def copies_in(roots, live_memory, reader, public_source=None):
     """Files anywhere under `roots` that share >= SHARED_LINES distinct long lines with the live file,
     and that the READER can read. ⛔ Condition 1: no depth limit, no size limit, and ownership-agnostic -
@@ -251,10 +308,11 @@ def copies_in(roots, live_memory, reader, public_source=None):
     live_real = os.path.realpath(live_memory)
     pop = {"walked": 0, "text_scanned": 0, "skipped_binary": 0, "skipped_unreadable_by_root": 0,
            "skipped_not_regular": 0, "skipped_symlinked_dir": 0, "matched": 0,
-           "matched_not_readable_by_reader": 0, "public_lines": pub_record, "live_key_lines": live_key_lines}
+           "matched_not_readable_by_reader": 0, "opened_without_noatime": 0, "public_lines": pub_record,
+           "live_key_lines": live_key_lines}
     found, seen = [], set()
     for root in roots:
-        for dp, dirs, files in os.walk(root):
+        for dp, dirs, files in _walk_noatime(root, pop):
             # ⛔ FINDING-2: os.walk does not follow a symlinked directory, and it lands in `dirs`, not
             #    `files` - so a copy under one was neither scanned nor counted. It is COUNTED now; it is
             #    still not followed (following would let a link loop or leave the scan root).
@@ -277,7 +335,7 @@ def copies_in(roots, live_memory, reader, public_source=None):
                 if real == live_real:
                     continue
                 try:
-                    with open(p, "rb") as fh:
+                    with os.fdopen(_open_noatime(p, _FILE_FLAGS, pop), "rb") as fh:
                         if b"\0" in fh.read(4096):
                             pop["skipped_binary"] += 1
                             continue
@@ -848,6 +906,32 @@ def self_test():
         rl = evaluate(dict(closed, scan_roots=[linkroot]))
         check("FINDING-2: a symlinked directory is counted", rl["scan"]["population"]["skipped_symlinked_dir"], 1)
         check("FINDING-3: the scan publishes its reach", "LINE-PRESERVING" in rl["scan"]["claim"], True)
+        # B-HELSINKI-DISK-RETENTION C-3: the scan leaves access times alone - files AND directories - and a plain
+        # read of the same kind of aged file would have moved it (the positive control: without it, a filesystem
+        # mounted noatime would pass this check whatever the scan did). The copy is root-only on purpose: a copy
+        # the reader CAN read is opened once more, as the reader, by reads_as(), which cannot use O_NOATIME - that
+        # residual is confined to matched copies, which are findings in their own right.
+        import time
+        aged = mkdir("scan-aged", 0o755)
+        a_files = [make("scan-aged/sub/unrelated.md", 0o644, "nothing shared here" + NL),
+                   make("scan-aged/root-only-copy.md", 0o600, copy_text)]
+        a_dirs = [os.path.join(aged, "sub"), aged]
+        ctl_file = make("aged-control/plain.md", 0o644, "control" + NL)
+        ctl_dir = os.path.join(top, "aged-control")
+        old_a, old_m = time.time() - 10 * 86400, time.time() - 20 * 86400   # older than a day: relatime WOULD refresh
+        for t in a_files + a_dirs + [ctl_file, ctl_dir]:
+            os.utime(t, (old_a, old_m), follow_symlinks=False)
+        ra = evaluate(dict(closed, scan_roots=[aged]))
+        apop = ra["scan"]["population"]
+        check("C-3: the scan left every file and directory access time alone",
+              [t for t in a_files + a_dirs if os.lstat(t).st_atime != old_a], [])
+        check("  ...and it did read them: the root-only copy was matched", apop["matched_not_readable_by_reader"], 1)
+        check("  ...and every descriptor carried O_NOATIME", apop["opened_without_noatime"], 0)
+        with open(ctl_file, "rb") as fh:
+            fh.read()
+        os.listdir(ctl_dir)
+        check("  positive control: a plain read and listing DO move access time",
+              [os.lstat(t).st_atime != old_a for t in (ctl_file, ctl_dir)], [True, True])
         # P-6a.1 (FINDING-9): a 750 fence owned by the owner, but whose group another account holds
         shared = mkdir("shared-group-dir", 0o750)
         os.chown(shared, owner_uid, reader_gid)

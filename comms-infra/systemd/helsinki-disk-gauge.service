@@ -1,0 +1,20 @@
+[Unit]
+Description=Helsinki root filesystem gauge - free space, per-class sizes, level and heartbeat rows (B-HELSINKI-DISK-RETENTION P1, KD-191)
+Documentation=https://github.com/kylegjordan/DawnTraderV3 comms-infra/helsinki/helsinki-disk-gauge
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/helsinki-disk-gauge
+# Exit 1 means the gauge ran correctly and a level row (warn or critical) is active. Without this line every low-disk
+# hour would read FAILED and a real crash would look the same. Exit 3 (sample or alert call failed) and 4 (lock held)
+# stay failures on purpose.
+SuccessExitStatus=0 1
+# The walk covers about a million entries under /tmp every hour; it must never compete with a Langston or Coltrane
+# review for disk or CPU. It also has its own time budget inside the script (WALK_BUDGET_S).
+Nice=19
+IOSchedulingClass=idle
+# Walk budget (180 s) plus up to four alert calls at 180 s each (900 s), plus two minutes of slack. A run killed
+# here leaves the heartbeat row in the future only until it comes due, which is the intended off-box signal.
+TimeoutStartSec=1020
+# NOT Restart= - the next hourly run is the retry; a retrying oneshot would repeat alert calls.
