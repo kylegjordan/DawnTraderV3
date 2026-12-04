@@ -305,7 +305,7 @@ He re-derived byte parity of the six readable files at `9ae917023` and at `de485
 **Also recorded:** the retry unit's ceiling is `TimeoutStartSec=1800` (box and repo; §2g did not state it), so Step 9 re-sizes **two** ceilings. And `D /tmp` plus `systemd-tmpfiles --boot` means a reboot still empties `/tmp` whatever the age field — unchanged from the vendor line — so Coltrane's 7-day promise reads **"7 days or the next reboot."**
 
 ### 9l. Langston C-2 (`1578495489727406191`, ref `54a538c61`) — the harm monitor becomes a per-tree entry census
-**Why the `find` leg is replaced:** it has **no reach over either population today**, measured on the baseline census below (object: every entry under the 1,347 top-level `/tmp` entries kept at 19:38:10Z; population 175,645 entries, walk with `O_NOATIME`, 0 errors):
+**Why the `find` leg is replaced:** it has **no reach over either population today**, measured on the baseline census below (object: every entry under all 1,347 top-level `/tmp` entries — the whole top level, not a filtered subset — at 19:38:10Z; population 175,645 entries, walk with `O_NOATIME`, 0 errors):
 
 | population | entries | mtime > 30 d | all three > 30 d | what blocks the 30-day clean |
 |---|---|---|---|---|
@@ -318,6 +318,58 @@ The 16,895 old-mtime entries (13,717 of them directories) have atimes from 12-03
 1. **07:28:00Z** — list `/tmp` tops into `/root/ic_item7/trees_0728`, stamp `census_0728.time`, walk with `t0walk.py stat` → `census_0728.tsv` (stderr `.err`). Taken after both remover runs (03:17Z, 05:37Z) and six minutes before the distro clean. A walk of this tree took ~1.3 s at 19:38Z.
 2. **07:40:00Z** — walk the **same** top list again → `census_0740.tsv`, then `t0cmp.py census_0728.tsv census_0740.tsv 946684800` → `census_cmp.txt`, then the old `find` → `find30_post.txt`.
 
-**Reading:** `only_before` in `census_cmp.txt` = entries that existed at 07:28 and are gone at 07:40 — the distro clean's deletions inside kept trees, plus anything the tree owners removed themselves in those 12 minutes. Every `only_before` entry is listed by path and attributed. **FAIL = any deleted entry that was > 30 days on all three times at 07:28** (the vendor line's signature). ⚠️ That set is empty at 07:28 on 12-05 (table above), so the FAIL arm **cannot fire on 12-05** — stated here so a clean result is not read as a pass on the shadow. The remover's own deletions (03:17Z, 05:37Z) are read separately: `t0cmp.py census_pre.tsv census_0728.tsv` — tops gone between 19:38Z and 07:28Z, each checked against the remover's log line for that run.
+**Reading:** `only_before` in `census_cmp.txt` = entries that existed at 07:28 and are gone at 07:40 — the distro clean's deletions inside kept trees, plus anything the tree owners removed themselves in those 12 minutes. Every `only_before` entry is listed by path and attributed. **FAIL = any deleted entry that was inside the vendor line's delete set at 07:28** — per type, as §9m settles it: a file with mtime, atime, ctime and btime all > 30 d; a directory with mtime, atime and btime all > 30 d (ctime not used for directories). Read from `census_b_0729.tsv`. With our drop-in in force (`age -`) the 07:34 clean deletes nothing by construction, so `only_before` is tree-owner activity unless the drop-in is gone — that is what this arm tests. ⚠️ That set is empty at 07:28 on 12-05 (table above), so the FAIL arm **cannot fire on 12-05** — stated here so a clean result is not read as a pass on the shadow. The remover's own deletions (03:17Z, 05:37Z) are read separately: `t0cmp.py census_pre.tsv census_0728.tsv` — tops gone between 19:38Z and 07:28Z, each checked against the remover's log line for that run.
 
-**What this still cannot show:** with the delete set at 0 under both lines, a clean 12-05 diff proves no harm, not that the shadow works; the evidence for the shadow is still `--cat-config` + the prefix test (§9j (i)). The census is the monitor that will see a regression once entries age past 30 days on all three times — for the Coltrane trees, not before 2027-01-03.
+**What this still cannot show:** with the delete set at 0 under both lines, a clean 12-05 diff proves no harm, not that the shadow works; the evidence for the shadow is still `--cat-config` + the prefix test (§9j (i)). **The census is a harm monitor, not the regression detector.** It cannot see a reverted drop-in until entries enter the vendor delete set — for the Coltrane trees not before 2027-01-03, for the other kept trees 31 days after whatever is moving their atimes stops (date not established). **The regression detector is `dt-install-drift`**, daily at 05:20:51Z: `tmp.conf` is an enrolled load-bearing row, and an edited `tmp.conf` → DRIFT is fenced (§9h b).
+
+### 9m. Langston PROCEED on C-1/C-2 (`1578498867467522240`, ref `c3db66109`) — five conditions, folded before item 8
+He verified C-1 against the consumer (`dt-unit-failure-alert:38` falls back to `UNIT-FAILED -` on whitespace-only; `drift_tests.py:233` fences it), checked all three timers on the box, and ruled the commit-trailer leg on reported fact only.
+1. **VOID before PASS.** The post service is `;`-chained and `find` sets its exit, so a failed 07:28 walk would read as "no deletions". Before `only_before` is read, all of these must hold, else the window is **VOID**, not clean: `census_0728.err`, `census_0740.err`, `census_b_0729.err` each 0 bytes; all three `.tsv` present with `census_0728.time` / `census_0740.time` stamped; `census_0728.tsv` rows within 175,645 ± 10 % unless the remover's 03:17Z/05:37Z log lines name whole-tree removals that account for the gap; `census_0740.tsv` rows within ± 1 % of `census_0728.tsv`; `census_b_0729.tsv` rows equal to `census_0728.tsv` rows ± 1 %.
+2. **The `find` side read is a different predicate.** `find -mtime +30` matches age ≥ 31 whole days; tmpfiles' `30d` is exact. Re-derived from the census at the 19:33:08Z reference: mtime > 30 d = 17,016; age ≥ 31 d = **16,873**, exactly the 19:33 control count; 143 in the 30–31 day band (Langston's 145 = 17,018 at 19:38Z − 16,873 at 19:33Z, two reference times). The side read is labelled "`find -mtime +30 -atime +30 -ctime +30` (≥ 31 d)" and its 0 is never quoted as the vendor's delete set.
+3. **The atime mover — folded into item 8, no new slot.** For the other kept trees, 16,734 entries already clear mtime + ctime and are held off the vendor line by atime alone, so their arming date is 31 days after the mover stops. Item 8 compares atime `census_pre.tsv` → `census_0728.tsv` for those entries: how many moved overnight, and to what times. No cause is claimed until that and the code behind it are read.
+4. **Regression detector named** — §9l's closing line now says `dt-install-drift` is the detector and the census is a harm monitor (edited in place).
+5. **Directory age term — settled from source, and the census now records btime.** systemd v255 `src/tmpfiles/tmpfiles.c` (upstream tag, read 12-04): `AGE_BY_DEFAULT_FILE = AGE_BY_ATIME | AGE_BY_BTIME | AGE_BY_CTIME | AGE_BY_MTIME`, `AGE_BY_DEFAULT_DIR = AGE_BY_ATIME | AGE_BY_BTIME | AGE_BY_MTIME`, with the comment that ctime is ignored by default for directories "because we change it when deleting"; `needs_cleanup()` returns false on any selected timestamp ≥ cutoff, and btime counts when statx reports it. ⇒ **the blocking term for directories is btime, not ctime**, which matches Langston's measurement (a fresh directory survived on its fresh btime). My all-three m/a/c test was looser than the vendor for directories; §9l's FAIL line is corrected in place to the per-type set. ⚠️ Residual: this is the upstream tag; Ubuntu's `255.4-1ubuntu8.18` patch set was not read.
+   **btime census:** `/root/ic_item7/ic_bwalk.py` (sha256 `1a9ea74c…0ec0e2`, text below) — same `O_NOATIME` walk as `t0walk.py`, plus btime from `statx(2)`. Positive control: `/usr/lib/os-release` btime 2026-01-25 04:15:27.602884624Z, equal to `stat %w`; a fresh scratch tree matched `stat %W` on all three entries. Baseline `census_b_pre.tsv` at 19:52:48Z: 175,645 rows, exit 0, 0-byte stderr, btime reported on every row; **vendor delete set (per type) = 0**; 16,771 entries have btime > 30 d. Third timer `ic-census-btime` at **07:29:00Z** walks `trees_0728` → `census_b_0729.tsv`.
+
+```python
+#!/usr/bin/env python3
+"""btime census for B-HELSINKI-DISK-RETENTION §9l. Same O_NOATIME walk as t0walk.py; adds btime via statx(2).
+Usage: ic_bwalk.py <trees> <out.tsv>   rows: type mtime_ns atime_ns ctime_ns btime_ns(-1 = not reported) path"""
+import ctypes, os, stat, sys
+FL = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NOATIME
+libc = ctypes.CDLL(None, use_errno=True)
+AT_SYMLINK_NOFOLLOW, AT_FDCWD = 0x100, -100
+MASK = 0x7ff | 0x800   # STATX_BASIC_STATS | STATX_BTIME
+def sx(dirfd, name):
+    buf = ctypes.create_string_buffer(256)
+    if libc.statx(ctypes.c_int(dirfd), name.encode("utf-8", "surrogateescape"), ctypes.c_int(AT_SYMLINK_NOFOLLOW), ctypes.c_uint(MASK), buf) != 0:
+        raise OSError(ctypes.get_errno(), "statx")
+    b = buf.raw; u32 = lambda o: int.from_bytes(b[o:o+4], "little"); i64 = lambda o: int.from_bytes(b[o:o+8], "little", signed=True)
+    ts = lambda o: i64(o) * 10**9 + u32(o + 8)
+    mask, mode = u32(0), int.from_bytes(b[28:30], "little")
+    return mode, ts(112), ts(64), ts(96), (ts(80) if mask & 0x800 else -1)
+def walk(top):
+    r = sx(AT_FDCWD, top); yield top, r
+    if not stat.S_ISDIR(r[0]): return
+    stack = [top]
+    while stack:
+        d = stack.pop()
+        try: fd = os.open(d, FL)
+        except OSError as e: print("ERR open %s %s" % (d, type(e).__name__), file=sys.stderr); continue
+        got = []
+        try:
+            with os.scandir(fd) as it:
+                for e in it:
+                    try: got.append((d + "/" + e.name, sx(fd, e.name)))
+                    except OSError as ex: print("ERR statx %s/%s %s" % (d, e.name, ex.errno), file=sys.stderr)
+        finally: os.close(fd)
+        for p, r in got:
+            yield p, r
+            if stat.S_ISDIR(r[0]): stack.append(p)
+def typ(m): return "d" if stat.S_ISDIR(m) else "l" if stat.S_ISLNK(m) else "f" if stat.S_ISREG(m) else "o"
+trees = [l.strip() for l in open(sys.argv[1]) if l.strip()]
+with open(sys.argv[2], "w", encoding="utf-8", errors="surrogateescape") as out:
+    for t in trees:
+        for p, r in walk(t):
+            out.write("%s\t%d\t%d\t%d\t%d\t%s\n" % (typ(r[0]), r[1], r[2], r[3], r[4], p))
+```
