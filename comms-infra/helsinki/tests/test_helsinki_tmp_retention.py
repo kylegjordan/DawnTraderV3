@@ -211,15 +211,13 @@ def scenario_daily():
     check("  ...and the holder names the cwd", any(s.endswith(":cwd") for s in c[0].get("holders", [])) if c else None,
           True)
     check("A: a held entry too young to remove is reported kept, not held", entries(lines, "young-held"), [])
-    check("A: each removal is logged with its bytes",
-          sorted(x["name"] for x in lines if x.get("action") == "removed" and isinstance(x.get("bytes"), int)),
+    check("A: each removal is logged",
+          sorted(x["name"] for x in lines if x.get("action") == "removed"),
           sorted(["tmpold", "drift-t-old", "coltrane-8d", "daemon-31d", "linkdir", "toplink", "linkdir2"]))
-    check("  ...a removed file counts its allocated blocks (a short symlink holds none, so it may log 0)",
-          [x["bytes"] > 0 for x in entries(lines, "tmpold")], [True])
+    check("  ...and no line carries a size: df is the figure (Langston condition 2)",
+          sorted({k for x in lines for k in x if "bytes" in k}), [])
     s = [x for x in lines if x["kind"] == "summary"]
     check("A: one summary line, not failed", [x["failed"] for x in s], [False])
-    check("  ...freed bytes equal the sum of the removals",
-          s[0]["freed_bytes"] if s else None, sum(x.get("bytes", 0) for x in lines if x.get("action") == "removed"))
     check("A: exactly the held candidates are recorded for one retry", sorted(state().get("skipped", {})),
           ["held-cwd", "held-fd"])
     check("A: the summary is printed too", json.loads(out.strip().split(NL)[-1])["kind"] if out.strip() else None,
@@ -378,13 +376,43 @@ def scenario_guards():
         try:
             try:
                 M._rm_inside(fd, wrong)
-                raised = False
-            except OSError:
-                raised = True
+                raised = None
+            except OSError as e:
+                raised = str(e)
         finally:
             os.close(fd)
-        check("J: removal refuses to cross into another filesystem", raised, True)
+        # The reason is checked, not just the refusal: the post-open identity check below ALSO refuses a directory on
+        # another device, so a bare "it raised" could not tell the mount-point check apart from that backstop (the
+        # mount-point mutant survived exactly that way on the first run of this test, 2026-12-04).
+        check("J: removal refuses to cross into another filesystem",
+              (raised or "").startswith("mount point inside"), True)
         check("  ...and leaves that directory in place", os.path.lexists(T("nested/sub/f")), True)
+
+        # A directory INSIDE a tree replaced between its lstat and its open: the open lands on the replacement, and
+        # the post-open identity check must refuse rather than empty it (Langston Step-4 note on _rm_inside).
+        write(T("inner/sub/f")); write(T("inner/keep"))
+        real_open = os.open
+
+        def swap_open(path, flags, mode=0o777, *, dir_fd=None):
+            if path == "sub" and dir_fd is not None:
+                os.open = real_open
+                os.rename(T("inner/sub"), T("inner/sub-orig"))
+                os.mkdir(T("inner/sub")); write(T("inner/sub/g"))
+            return real_open(path, flags, mode, dir_fd=dir_fd)
+        fd = os.open(T("inner"), M.DIR_FLAGS)
+        try:
+            os.open = swap_open
+            try:
+                M._rm_inside(fd, dev)
+                raised = None
+            except OSError as e:
+                raised = str(e)
+        finally:
+            os.open = real_open
+            os.close(fd)
+        check("J: a sub-directory replaced between lstat and open is refused, not emptied",
+              (raised or "").startswith("replaced before removal"), True)
+        check("  ...and the replacement's contents are still there", os.path.isfile(T("inner/sub/g")), True)
 
         real_scan = M.scan_holders
         write(T("drift-t-swap/f")); age(T("drift-t-swap"), 8)

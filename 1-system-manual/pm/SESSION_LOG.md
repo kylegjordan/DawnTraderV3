@@ -2591,3 +2591,7 @@ INFRA chat 984 verified the actual 06:38:20Z OFF tick. At the 06:50Z interim rea
 | 2026-12-04T15:1xZ | CC-B | restart check | Moving: resumed; B-DB-REACHABILITY-ALERT pre-deploy fold, deploy held behind B-ENTRY-GATE; KD-195 relayed | Discord 15:04:05Z | none |
 | 2026-12-04T15:1xZ | CC-C | restart check | Legitimately waiting: KD-165 Step 6 deploy at/after 12-05 03:15Z; KD-194 relayed | Discord 15:07Z | none |
 | 2026-12-04T15:1xZ | CC-INFRA | restart check | Moving: session working 15:04Z (B-HELSINKI-DISK-RETENTION Step 3); no Discord resume line yet | list_sessions | none |
+| 2026-12-04T15:42Z | CC-A | hourly check | Legitimately waiting: row 19 f/u 2 Step 6, deploy window 12-05 03:15Z. KD-194 ACK and R3 timing reply to ANALYST owed (relayed ~15:1xZ, under an hour; chase next check) | MEMORY_CC_A POSITION; Discord to 15:40Z | none |
+| 2026-12-04T15:42Z | CC-B | hourly check | Moving: B-DB-REACHABILITY-ALERT Step 9 pre-deploy fold 3d0bada8a; deploy held behind B-ENTRY-GATE; KD-195 ACKed | git log; MEMORY_CC_B POSITION | none |
+| 2026-12-04T15:42Z | CC-C | hourly check | Moving: KD-194 item 5 r1-r3 (5f5a54250) done, relayed to Kyle 1578434608972832871; KD-165 Step 6 at/after 12-05 03:15Z | git log; Discord 15:33:59Z | none |
+| 2026-12-04T15:42Z | CC-INFRA | hourly check | Moving: B-HELSINKI-DISK-RETENTION Step 4 change list e98c53aad, iterating Langston conditions (15:30-15:38Z) | git log; Discord | none |

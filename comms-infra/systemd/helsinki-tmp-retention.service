@@ -13,8 +13,17 @@ ExecStart=/usr/local/bin/helsinki-tmp-retention
 # Langston or Coltrane review for disk or CPU.
 Nice=19
 IOSchedulingClass=idle
-# The first application removes ~18.9 GiB across ~480 trees with a /proc census before each one; an hour is a wide
-# margin. A run killed here stops between or inside a removal: what is gone is gone, what is left is re-measured
-# tomorrow - the remover never trusts a previous run's measurement.
+# This ceiling is for the DAILY steady-state pass only. The one-time backlog pass (Langston's 12-04 count: 27,968
+# candidates, of which 486 Coltrane trees hold ~18.9 GiB) is run BY HAND at Step 6, never through this unit, so a
+# backlog-sized ceiling is never baked into the daily run (Langston, 1578434292160266343). PROVISIONAL: Step 6 replaces
+# 3600 with a margin over a timed steady-state --dry-run taken right after the backlog pass, and Step 9 re-sizes it
+# against the WORST of the first seven daily runs' journal durations, not the first one (Langston,
+# 1578435204509466796); this comment then cites both.
+# WHAT A KILL HERE LEAVES: every entry removed, held or refused so far already has its own fsync'd line in the log, so
+# the record shows where the run stopped - the pass's start line, those lines, then nothing: no line for the entry in
+# progress and no summary. That entry is left half-emptied. The mtime of every directory it lost a child from moved
+# with each unlink, so the next run reads it as young and keeps it for one more class age before removing the rest.
+# Nothing is resumed; the remover never trusts a previous run's measurement. The unit reads failed and OnFailure=
+# reports it.
 TimeoutStartSec=3600
 # NOT Restart= - the retry pass (helsinki-tmp-retention-retry.timer) and the next daily run are the retries.
