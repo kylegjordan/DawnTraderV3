@@ -1408,7 +1408,45 @@ export function getTECBootstrapStatus(): TECBootstrapResult {
   };
 }
 
-const PRIME_RETRY_DELAYS_MS = [2_000, 4_000, 8_000]; // total 14s budget per class
+/**
+ * B-TEC-PRIME-BOOT-RACE (#1053) OBJ-5 — the runtime boot-order fence.
+ *
+ * server/index.ts calls this immediately before each boot-time starter of an
+ * exit pass: the VTS start (`bootOrchestrator.initialize()`) and the
+ * paper-engine resume (`resumeActiveEngines()`), the latter OUTSIDE the
+ * resume's error-swallowing catch. If the TEC config cache has not been
+ * primed by then, the boot order has regressed: log `[TEC_BOOT_ORDER_FATAL]`
+ * and exit non-zero — the same hard-fail doctrine as `[TEC_BOOTSTRAP_FAIL]`,
+ * no degraded boot. The alert path is the crash loop, which the
+ * out-of-process liveness watchdog pages on.
+ *
+ * Reach (Langston Step-2 ruling): on the shipped build this cannot fire —
+ * `ready` is set only at the end of a successful primeTECConfig, a failed
+ * prime exits first, and nothing outside tests resets it. Its silence is
+ * therefore NOT evidence at verification (#661 leg 3); it guards a future
+ * edit that moves the prime below a starter. It covers the two traced
+ * starters only; a starter launched from a module-load side effect is
+ * outside its reach, and `[TEC_CACHE_MISS_FATAL]` stays the universal
+ * instrument.
+ */
+export function assertTECPrimedBeforeStarter(starter: string): void {
+  if (tecBootstrap.ready) return;
+  console.error(
+    `[TEC_BOOT_ORDER_FATAL] ${starter} reached before primeTECConfig completed ` +
+    `(TEC config cache not primed). The B79.TEC bootstrap must run before every ` +
+    `boot-time exit pass. Exiting.`
+  );
+  process.exit(1);
+}
+
+// B-TEC-PRIME-BOOT-RACE (#1053) P-4: the 14 s is the sum of the three WAITS
+// only. Per class the wall time is those waits plus up to four attempts, and
+// each attempt is bounded by the main pool's own timeouts — connection wait
+// 10 s (`server/db.ts` connectionTimeoutMillis) + query 30 s (`query_timeout`)
+// — so at most ~40 s per attempt and ~174 s per class (transient errors only;
+// a non-transient error throws on attempt 1). That bound DEPENDS on those
+// pool timeouts: if they are ever removed, a per-attempt timeout belongs here.
+const PRIME_RETRY_DELAYS_MS = [2_000, 4_000, 8_000]; // 14 s of waits per class (see above)
 const TRANSIENT_ERROR_PATTERNS = [
   /ECONN/i,
   /ETIMEDOUT/i,
@@ -1461,9 +1499,10 @@ async function primeOneAssetClass(assetClass: AssetClass): Promise<void> {
  * and exits process non-zero. No degraded boot. Same in production AND
  * development per Kyle directive 2026-05-08 (Q3 lock).
  *
- * Retry policy: 3 attempts at 2s/4s/8s = 14s total per class, but ONLY for
- * transient errors (network, timeout, pool exhaustion). Logical errors
- * (missing required key, malformed value) fail immediately.
+ * Retry policy: up to 3 retries after waits of 2s/4s/8s (14 s of waiting per
+ * class, plus up to four pool-bounded attempts — see PRIME_RETRY_DELAYS_MS),
+ * but ONLY for transient errors (network, timeout, pool exhaustion). Logical
+ * errors (missing required key, malformed value) fail immediately.
  */
 export async function primeTECConfig(): Promise<void> {
   tecBootstrap.bootstrapStartedAt = Date.now();

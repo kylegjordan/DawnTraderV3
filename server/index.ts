@@ -293,6 +293,44 @@ app.use((req, res, next) => {
     throw b72Err;
   }
 
+  // ─── B79.TEC: TEC bootstrap sequence (HARD-FAIL gates) ──────────────────
+  // Sequence (Langston Q3 review): primeTECConfig BEFORE loadTrailingStates,
+  // and BOTH BEFORE the first exit pass — the VTS start
+  // (bootOrchestrator.initialize, below) and the paper-engine resume
+  // (resumeActiveEngines, below) — and so also before server.listen: no exit
+  // pass runs and no traffic is accepted while either the per-class config
+  // cache OR the trailing-state map is still hydrating.
+  // B-TEC-PRIME-BOOT-RACE (#1053): until this batch the block sat AFTER both
+  // starters, so the first exit passes after a restart could read an unprimed
+  // TEC cache and an empty trailing-state map. It now runs straight after the
+  // B72 warmup. assertTECPrimedBeforeStarter() before each starter is the
+  // runtime fence; b-tec-prime-boot-race.test.ts is the source-order fence.
+  // The original code had loadTrailingStates inside the listen callback —
+  // race window where a paper-fill could land before its TEC state was
+  // restored, causing the engine to either (a) initialize a fresh state at
+  // entry price (losing latched flags) or (b) skip the position. Both wrong.
+  //
+  // No degraded boot, no env-flag override (CLAUDE.md §5 #15 NO PATCHES +
+  // §11 NO_FALLBACK). Scope: BATCH_79_TEC_SCOPE.md §1 #4, #5, #15.
+  try {
+    const { primeTECConfig } = await import('./services/trailing-exit-controller.js');
+    await primeTECConfig();
+  } catch (tecBootErr) {
+    console.error('[TEC_BOOTSTRAP_FAIL] primeTECConfig threw on boot:', tecBootErr);
+    console.error('[TEC_BOOTSTRAP_FAIL] App must not start with a partial TEC config cache. Exiting.');
+    process.exit(1);
+  }
+
+  try {
+    const { loadTrailingStates } = await import('./services/trade-safety.js');
+    loadTrailingStates();
+    console.log('[B79.TEC] ✅ Trailing exit states loaded from persistence (pre-listen)');
+  } catch (loadErr) {
+    console.error('[TEC_BOOTSTRAP_FAIL] loadTrailingStates threw on boot:', loadErr);
+    console.error('[TEC_BOOTSTRAP_FAIL] Cannot accept traffic without rehydrated trailing states. Exiting.');
+    process.exit(1);
+  }
+
   // P19-B4a (C4 / #228) — register the asset-class classify fall-through escalation
   // hook. When a symbol cannot be classified on the active path,
   // safeResolveAssetClass returns null + fires this hook. The active-vs-passive cut
@@ -352,6 +390,13 @@ app.use((req, res, next) => {
    * B-NEW-54 (2026-06-08): the Python ML microservice was retired; the
    * orchestrator now boots the VTS runner only.
    */
+  // B-TEC-PRIME-BOOT-RACE (#1053) OBJ-5: runtime boot-order fence. The VTS
+  // start below is a boot-time exit-pass starter; refuse to reach it with an
+  // unprimed TEC cache. Deliberately outside any catch.
+  {
+    const { assertTECPrimedBeforeStarter } = await import('./services/trailing-exit-controller.js');
+    assertTECPrimedBeforeStarter('VTS start (bootOrchestrator.initialize)');
+  }
   const { bootOrchestrator } = await import('./core/boot_orchestrator.js');
   await bootOrchestrator.initialize();
   console.log('[BOOT_ORCHESTRATOR][INIT_OK] Boot Orchestrator initialized (VTS runner)');
@@ -509,9 +554,9 @@ app.use((req, res, next) => {
 
   // ⭐ 3n.q8 B-BOOK-STATE-RESTART-DURABLE (#1066): restore the xStock book-state guard's retained spread rings
   // BEFORE resumeActiveEngines() below — that call starts the engines' exit loops, which seed the guard's
-  // chains, so a restore placed any later could let a first seed run unjudged (Step-2 audit A6; the
-  // trailing-state load at the B79.TEC block further down runs AFTER the engines, which is homed on plan
-  // row 3n.c as a hypothesis). The module config cache is warm (B72 warmup above). restoreRingsAtBoot()
+  // chains, so a restore placed any later could let a first seed run unjudged (Step-2 audit A6). The
+  // trailing-state load (the B79.TEC block, straight after the B72 warmup) already ran before this, since
+  // B-TEC-PRIME-BOOT-RACE (#1053). The module config cache is warm (B72 warmup above). restoreRingsAtBoot()
   // never throws and never fails closed: on a whole-store failure the guard runs as it did before 3n.q8
   // and an alert is raised. Snapshots (every 30 s + the shutdown flush) require a proved writer claim.
   try {
@@ -520,6 +565,15 @@ app.use((req, res, next) => {
     startRingSnapshots();
   } catch (ringErr) {
     console.error('[3n.q8][RING_STORE] ring restore/snapshot start failed — the guard runs as before 3n.q8:', ringErr);
+  }
+
+  // B-TEC-PRIME-BOOT-RACE (#1053) OBJ-5: runtime boot-order fence. The resume
+  // below starts the paper engine's exit loops; refuse to reach it with an
+  // unprimed TEC cache. Deliberately OUTSIDE the try below, whose catch logs
+  // and swallows every error.
+  {
+    const { assertTECPrimedBeforeStarter } = await import('./services/trailing-exit-controller.js');
+    assertTECPrimedBeforeStarter('paper-engine resume (resumeActiveEngines)');
   }
 
   // Phase 27.F.8: Reset ActiveEngine service state FIRST (before any other services)
@@ -882,40 +936,11 @@ app.use((req, res, next) => {
   printRoutes(app);
   dumpRoutes(app);
 
-  // ─── B79.TEC: TEC bootstrap sequence (HARD-FAIL gates) ──────────────────
-  // Sequence (Langston Q3 review): primeTECConfig BEFORE loadTrailingStates,
-  // and BOTH BEFORE server.listen so we never accept traffic while either
-  // the per-class config cache OR the trailing-state map is still hydrating.
-  // The original code had loadTrailingStates inside the listen callback —
-  // race window where a paper-fill could land before its TEC state was
-  // restored, causing the engine to either (a) initialize a fresh state at
-  // entry price (losing latched flags) or (b) skip the position. Both wrong.
-  //
-  // No degraded boot, no env-flag override (CLAUDE.md §5 #15 NO PATCHES +
-  // §11 NO_FALLBACK). Scope: BATCH_79_TEC_SCOPE.md §1 #4, #5, #15.
-  try {
-    const { primeTECConfig } = await import('./services/trailing-exit-controller.js');
-    await primeTECConfig();
-  } catch (tecBootErr) {
-    console.error('[TEC_BOOTSTRAP_FAIL] primeTECConfig threw on boot:', tecBootErr);
-    console.error('[TEC_BOOTSTRAP_FAIL] App must not start with a partial TEC config cache. Exiting.');
-    process.exit(1);
-  }
-
-  try {
-    const { loadTrailingStates } = await import('./services/trade-safety.js');
-    loadTrailingStates();
-    console.log('[B79.TEC] ✅ Trailing exit states loaded from persistence (pre-listen)');
-  } catch (loadErr) {
-    console.error('[TEC_BOOTSTRAP_FAIL] loadTrailingStates threw on boot:', loadErr);
-    console.error('[TEC_BOOTSTRAP_FAIL] Cannot accept traffic without rehydrated trailing states. Exiting.');
-    process.exit(1);
-  }
-
   // ─── B79.0g: Rehydrate open VTS trades from vts_open_trades ───
   // Restores the in-memory openVirtualTrades Map so trades survive PM2
   // restarts. Must run AFTER loadTrailingStates (TEC trailing-engine state
-  // already restored) and BEFORE scanner.start (so cycle 1 sees correct
+  // already restored — the B79.TEC block now runs straight after the B72
+  // warmup, B-TEC-PRIME-BOOT-RACE #1053) and BEFORE scanner.start (so cycle 1 sees correct
   // open-trade state). Soft-fail: if persistence layer is down, log loud
   // and continue with empty Map (degraded but not boot-blocking).
   try {
