@@ -1,0 +1,78 @@
+# ARCHIVED, NON-COMPILABLE. token-watch/budget.py lines 189-264 at 52994d33d^ (_previous_month, _drain_previous_month).
+# Replaced by _drain_closed_months + _drain_month in 52994d33d (B-TOKEN-WATCH-FOLLOWUP-MEMORY P9, OBJ-7). See DELETED_COMPONENTS_LOG.md.
+def _previous_month(now: datetime) -> datetime:
+    first = now.astimezone(UTC).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    return first - timedelta(days=1)
+
+
+def _drain_previous_month(now: datetime) -> dict:
+    """Fold anything left in LAST month's journal.
+
+    ⛔ SPEND IS ARCHIVED AND LOGGED, NEVER CHARGED TO THE NEW MONTH — it came
+       out of an allowance that has already reset. Charging it forward would
+       make a new month open pre-spent, which is the very defect the per-month
+       journal was introduced to remove.
+    ✅ INCLUSION TALLIES ARE FOLDED NORMALLY: they belong to a DAY and are the
+       study's weighting denominator, not a billing quantity.
+    """
+    prev = _previous_month(now)
+    path = journal_path(prev)
+    if not os.path.exists(path):
+        return {"drained": 0}
+
+    cursor = load_state("journal_cursors", {})
+    key = _month_key(prev)
+    offset = cursor.get(key, 0)
+    size = os.path.getsize(path)
+    if offset >= size:
+        return {"drained": 0}
+
+    inclusion = load_state("inclusion", {})
+    archive = load_state("closed_months", {})
+    bucket = archive.setdefault(key, {"birth": 0, "follow_up": 0, "liquidity": 0})
+    drained = 0
+    with open(path, "r", encoding="utf-8") as fh:
+        fh.seek(offset)
+        while True:
+            raw = fh.readline()
+            if not raw:
+                break
+            line = raw.strip()
+            if not line:
+                offset = fh.tell()
+                continue
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                if not raw.endswith("\n"):
+                    break
+                offset = fh.tell()
+                continue
+            # valid JSON that is not an object (`123`, `[]`, `null`) is not a spend row: skipped like a complete
+            # unparseable line, never `.get` on it (B-TOKEN-WATCH-FOLLOWUP-MEMORY item, Langston 2026-11-14)
+            if not isinstance(rec, dict):
+                offset = fh.tell()
+                continue
+            k = rec.get("kind")
+            if k in CREDITS and CREDITS[k] > 0:
+                bucket[k] = bucket.get(k, 0) + rec.get("n", 0) * CREDITS[k]
+            day, reason = rec.get("day"), rec.get("reason")
+            if day and reason:
+                inc = inclusion.setdefault(
+                    day, {"launches": 0, "trait_carrier": 0,
+                          "control_sample": 0, "not_sampled": 0})
+                inc["launches"] += 1
+                inc[reason] = inc.get(reason, 0) + 1
+            drained += 1
+            offset = fh.tell()
+
+    cursor[key] = offset
+    save_state("journal_cursors", cursor)
+    save_state("inclusion", inclusion)
+    save_state("closed_months", archive)
+    if drained:
+        LOG.warning("drained %d row(s) from the closed month %s — spend archived, "
+                    "NOT charged to the current month; inclusion tallies folded", drained, key)
+    return {"drained": drained}
+
+

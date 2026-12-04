@@ -1,0 +1,30 @@
+RUN  start 2026-12-01T19:56:09 d=56.16 T_due=40.08 e= 96.24 boundA=   0 boundB=   0 failed
+RUN  start 2026-12-01T22:25:55 d=25.93 T_due=40.39 e= 66.32 boundA=   0 boundB=   0 exit0
+RUN  start 2026-12-02T01:25:18 d=25.31 T_due=40.08 e= 65.39 boundA=   0 boundB=   0 exit0
+RUN  start 2026-12-02T03:28:15 d=28.26 T_due=40.07 e= 68.34 boundA=   0 boundB=   0 exit0
+RUN  start 2026-12-02T05:21:47 d=21.79 T_due=40.08 e= 61.87 boundA=   0 boundB=   0 exit0
+RUN  start 2026-12-02T07:14:40 d=14.67 T_due=40.09 e= 54.76 boundA=   0 boundB=   0 exit0
+RUN  start 2026-12-02T09:52:00 d=52.01 T_due=40.09 e= 92.10 boundA=   0 boundB=   0 exit0
+RUN  start 2026-12-02T11:43:20 d=43.35 T_due=40.09 e= 83.44 boundA=   0 boundB=   0 exit0
+RUN  start 2026-12-02T13:35:16 d=35.27 T_due=40.09 e= 75.36 boundA=   0 boundB=   0 exit0
+RUN  start 2026-12-02T15:08:46 d= 8.77 T_due=40.10 e= 48.87 boundA= 295 boundB= 271 exit0
+RUN  start 2026-12-02T16:45:50 d=45.84 T_due=40.11 e= 85.95 boundA=   0 boundB=   0 exit0
+RUN  start 2026-12-02T18:19:53 d=19.88 T_due=40.11 e= 60.00 boundA=   0 boundB=   0 exit0
+RUN  start 2026-12-02T19:54:57 d=54.96 T_due=40.12 e= 95.08 boundA=   0 boundB=   0 exit0
+RUN  start 2026-12-02T21:29:56 d=29.94 T_due=40.12 e= 70.06 boundA=   0 boundB=   0 exit0
+RUN  start 2026-12-02T23:04:14 d= 4.25 T_due=40.13 e= 44.38 boundA=1380 boundB=1350 exit0
+RUN  start 2026-12-03T00:41:10 d=41.17 T_due=40.11 e= 81.28 boundA=   0 boundB=   0 exit0
+RUN  start 2026-12-03T02:17:50 d=17.84 T_due=40.11 e= 57.95 boundA=   0 boundB=   0 exit0
+RUN  start 2026-12-03T03:51:22 d=51.38 T_due=40.12 e= 91.49 boundA=   0 boundB=   0 exit0
+RUN  start 2026-12-03T07:01:25 d= 1.42 T_due=40.14 e= 41.56 boundA=1500 boundB=1500 failed
+RUN  start 2026-12-03T08:35:33 d=35.56 T_due=40.12 e= 75.68 boundA=   0 boundB=   0 exit0
+RUN  start 2026-12-03T10:09:17 d= 9.29 T_due=40.14 e= 49.43 boundA= 170 boundB= 137 exit0
+RUN  start 2026-12-03T11:43:50 d=43.84 T_due=40.12 e= 83.96 boundA=   0 boundB=   0 exit0
+RUN  start 2026-12-03T13:34:30 d=34.51 T_due=40.12 e= 74.63 boundA=   0 boundB=   0 exit0
+RUN  start 2026-12-03T15:33:11 d=33.19 T_due=40.15 e= 73.34 boundA=   0 boundB=   0 exit0
+RUN  start 2026-12-03T17:44:25 d=44.43 T_due=40.18 e= 84.61 boundA=   0 boundB=   0 exit0
+RUN  start 2026-12-03T20:01:11 d= 1.19 T_due=40.18 e= 41.37 boundA=1500 boundB=1500 exit0
+RUN  start 2026-12-03T21:35:55 d=35.93 T_due=40.15 e= 76.09 boundA=   0 boundB=   0 exit0
+OPEN start 2026-12-03T23:09:39 d= 9.67 T_due=40.16 e= 49.83 boundA=  80 boundB=  41 running
+COMPLETED_BOUNDED_RUNS 27 STARTED_BEFORE_10 5 SUM_BOUND_A 4845 SUM_BOUND_B 4758
+EXIT=0
