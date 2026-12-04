@@ -24,7 +24,7 @@
 
 The sprint order is `1-system-manual/SPRINT_TO_LIVE_PLAN.md` §4, and the observation windows are its §5. This file carried a second, generated copy of both until `B-PLAN-CURRENCY-CHECK` removed it on 2026-09-30, after reconciling it against the plan (the plan's value stood on every divergence: `Claude Comms and Packages/Scope Files/B_PLAN_CURRENCY_CHECK_PRE_AUDIT.md`, findings DL-A6 to DL-A9). The removed copy's Wave 0 GATE heading is not lost: its content lives on as the GATE sentence of the sprint plan's Wave 0 heading, `### Wave 0 — NOW — urgent, cheap, or already in flight`, in form (c) — no sha, no holder, no date — citing the current `deploy-hold` row(s) in `GOVERNANCE_EXCEPTIONS.md` by name, which carry the held commit, the window and its end (`1-system-manual/DELETED_COMPONENTS_LOG.md`, the `B-PLAN-CURRENCY-CHECK` entry).
 
-## After live — 245 after live (+6 moved to the sprint, +5 struck through, listed below)
+## After live — 246 after live (+6 moved to the sprint, +5 struck through, listed below)
 
 > Counting rule: every `- ` line under this heading, less the lines marked ➡️ MOVED to the sprint (6) and the struck-through lines that record a withdrawal, supersession or closure (5). Recounted 2026-10-08: 234 − 6 − 4 = 224 (the weekly census re-counts it since B-AFTERLIVE-TOTAL-RULE, #1180). The theme headings below use the same rule.
 
@@ -280,12 +280,13 @@ The sprint order is `1-system-manual/SPRINT_TO_LIVE_PLAN.md` §4, and the observ
 - #1230 (CC-B) — the Open Trades "Source" column labels — display only — Kyle 2026-11-04 (relayed by OLD Claude): after live
 - B-XSTOCK-REFUSAL-REASON-RECORD (CC-B) — record, per xStock symbol, why the overnight price check refused a price (the reason is computed one line before it is dropped today), to separate our-side causes from thin-market causes; B-ENTRY-GATE Ask B — Kyle 2026-12-01 (KD-145): after live
 
-### Perpetual futures — 6
+### Perpetual futures — 7
 
+- B-PERP-FEED-UNIFIED (CC-C) — record the five missing xStock perps (R3, the list follows Kraken's xStocks category) and move perp recording to Kraken's Unified feed beside v1, retiring v1 after they agree (R2). Capture only, no trading. ⏰ PINNED: R2 must finish before Kraken stops v1 on 2027-03-01; ANALYST's start-by alert 2027-01-11, must-be-done alert 2027-02-15. Kyle 2026-12-04 (KD-194)
 - #144 (CC-C) — perpetual-futures activation checklist — perps come after live
 - #703 (—) — capture six commodity perpetuals as an asset class (CC-C) — perps come after live (W41 homing 2026-10-06)
 - #155 (Infra Claude) — perp reason truncated in a diagnostic endpoint
-- #687 (CC-C) — equity-perp universe file stale — perps are after live (merges into P19-B-PERPFEED)
+- #687 (CC-C) — equity-perp universe file stale — perps are after live (merges into P19-B-PERPFEED) — now carried by B-PERP-FEED-UNIFIED (KD-194)
 - B-FUNNEL-PERP-CLASSES (CC-C) — open: the funnel can only key the two spot classes; perps come after live (an interim alert shipped in F-G-1)
 - B-FUTURES-BAR-FINAL (CC-C) — futures bar finality — perps are post-live, but check whether any live-class signal reads these bars
 
