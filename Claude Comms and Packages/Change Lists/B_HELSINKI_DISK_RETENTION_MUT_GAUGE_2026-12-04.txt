@@ -1,0 +1,30 @@
+line  80 killed (exit 1)    DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXE
+line 131 killed (exit 1)    acc["partial"] = False
+line 134 killed (exit 1)    st = e.stat(follow_symlinks=True)
+line 138 killed (exit 1)    acc["alloc"] += st.st_size
+line 203 killed (exit 1)    st = e.stat(follow_symlinks=True)
+line 207 killed (exit 1)    acc = out["other"]
+line 298 killed (exit 1)    return rc == 1
+line 319 killed (exit 1)    if False:
+line 321 killed (exit 1)    return True, "RESOLVE FAILED %s rc=%d %s" % (alert_id, rc, err.strip()
+line 333 killed (exit 1)    if bavail <= threshold - HYST_B:
+line 342 killed (exit 1)    return failure, False
+line 344 killed (exit 1)    pass
+line 346 killed (exit 1)    if bavail > threshold:
+line 351 killed (exit 1)    pass
+line 353 killed (exit 1)    return note, False
+line 368 killed (exit 1)    if True:
+line 376 killed (exit 1)    pass
+line 387 killed (exit 1)    triggers_at=None)
+line 407 killed (exit 1)    return 0
+line 430 killed (exit 1)    if False:
+line 431 SURVIVED           note, _ = level_alert(st, lv, disk, "x")
+line 433 killed (exit 1)    return 0
+line 441 killed (exit 1)    active = active or disk["bavail"] < lv[1]
+line 447 killed (exit 1)    if False:
+line 449 killed (exit 1)    if True:
+line 450 killed (exit 1)    notes["heartbeat"], failed = heartbeat(st, evidence, status)[0], False
+line 459 killed (exit 1)    return 0
+line 460 killed (exit 1)    return 0
+CONTROL unmutated exit 0
+SURVIVORS 1 of 28: [(431, 'note, _ = level_alert(st, lv, disk, "x")')]
