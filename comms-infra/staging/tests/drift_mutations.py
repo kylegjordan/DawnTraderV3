@@ -127,7 +127,7 @@ MUTATIONS = [
      '    if r.returncode != 0:\n        return "journalctl exit', '    if False:\n        return "journalctl exit'),
     ("drift", "O-3: a missing journalctl becomes a silent zero",
      "        return type(e).__name__\n    if r.returncode", "        return uid, {}\n    if r.returncode"),
-    ("drift", "O-3: any journal line counts as a refusal", '        if ln.startswith("REFUSED exit="):', "        if ln.strip():"),
+    ("drift", "O-3: any journal line counts as a refusal", '        if not isinstance(msg, str) or not msg.startswith("REFUSED exit="):', "        if not isinstance(msg, str):"),
     ("drift", "O-3: refusals are not counted when the register is unreadable",
      "    refusals = read_refusals()\n", "    refusals = read_refusals() if text is not None else (1000, {})\n"),
 ]
