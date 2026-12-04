@@ -93,3 +93,11 @@ C-1, C-2, C-3 verified at `0cb86c2b8`. Judgement calls 1-3 affirmed; 5 accepted 
 | J-5 disabled branch: same 30 s re-mint poll as the other blind keys, or a stated limit | non-blocking | same fold (re-mint poll preferred) |
 
 Deploy stays held until B-ENTRY-GATE closes (KD-87/185), so the fold lands before any staging exposure.
+
+## Step 9 pre-deploy fold — N-1, N-2, N-3, J-5 (`3d0bada8a`, merged in `fa8332ab7`)
+
+All four carried items folded in one commit; Langston re-reviewed the diff at the ref and ruled **PROCEED** (Discord `1578430441231220770`), each item re-read independently. He priced J-5's re-mint poll (the dedupe check reads the whole alert ledger under its lock, 69-80 ms every 30 s while the monitor is off) and asked no change. Tests 55/55 and tsc 314 = 314 are reported fact until CI grades a run containing `3d0bada8a`; runs `47361970951` and `47362905565` were cancelled by newer pushes and do not count.
+
+| item | disposition |
+|---|---|
+| **D-1** (Langston, non-blocking): `mintOff` never re-reads `probe.disabled()` | **No work — withdrawn, citing the code.** The monitor's own switch is read once when its module loads (`server/services/health-monitor.ts:180`, `DEFAULT_CONFIG.enabled`), the one instance is built with no override (`:1501`, `:235`), and nothing in `server/` writes `ENGINE_HEALTH_MONITOR_ENABLED` (`git grep` at `f9ee9bd80`: two readers, no writer). A monitor that starts switched off stays off for the life of the process, so a re-check inside `mintOff` cannot change the outcome. If a runtime switch is ever added, this re-check goes in with it. |
