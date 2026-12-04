@@ -908,6 +908,31 @@ spread = (bestAsk - bestBid) / midPrice
 ```
 Cached for 30 seconds. Falls back to DEFAULT_SPREAD (0.1%) on failure.
 
+### ⚠️ The cost cache holds seeded defaults that look exactly like measurements (`B-COST-ENV-CAPTURE` pre-audit F-a, 2026-12-04)
+
+The in-memory cost cache (`server/services/cost-cache.ts`) has two kinds of writer and **stores them identically.** The scanners write what they read (`fx5-scanner.ts`, `market-scanner.ts`, via `setCostMetrics`). But `getOrSetCostMetrics` (`:184`), on a cache miss, **writes `DEFAULT_SPREAD` / `DEFAULT_SLIPPAGE` into the same cache through the same `setCostMetrics`, under the same key, with a fresh `t: Date.now()` (`:178`)**; six non-test call sites seed this way. Some scanner writes are constants rather than book reads (a hard-coded `0.001` in the FX5 path, `0` in the market scanner). Every value is clamped to `MAX_COST_BOUND` = 0.02 (`server/config/exchange-defaults.ts:27`). Entries expire after 5 minutes (`:63`), and the cache is filled only while gated FX5 cycles run (`trading-state-sync.ts:376-383`).
+⇒ **A cached crypto spread cannot be told apart from a default or a clamped value.** Anything that reads it must say so rather than call it measured. This is the seventh shape of `#976` (provenance lost at a cache boundary); the cache-side fix belongs to `B-PROVENANCE-LOSS-CENSUS` (sprint row 123), not here.
+
+### Cost-environment history — `cost_environment_snapshots` (`B-COST-ENV-CAPTURE`, KD-142, live 2026-12-04 at `789108a17`)
+
+**What it is.** A typed record, every 5 minutes, of the trading costs the system believed in at that moment, one row per class (`crypto_spot`, `xstock_spot`). It exists so a later calibration can see the cost environment a trade lived in, not only today's. **It is history for analysis. Nothing in the trading path reads it**: no route, no ranking, no gate (scope objective 6).
+
+**Writer.** `server/services/cost-environment-writer.ts`, a 5-minute timer started once per process. It reads the build sha from `dist/BUILD_SHA` once; an invalid sha refuses to start and raises the self-clearing alert keyed `cost-env-capture-build-sha` (actor `cost-env-capture`), and a valid start resolves any open one. It reads **only existing sources** and **never calls `getOrSetCostMetrics`**, so the writer cannot itself cause a seeded default. Both class rows go in one insert.
+
+**What each column means — every cost carries a provenance label and, when empty, a reason:**
+
+| component | source | provenance | note |
+|---|---|---|---|
+| fees (taker, maker) | the configured per-class fee schedule | `configured` | a schedule, not a measurement. **Signed:** the xStock maker fee is stored as `-0.0002`, a rebate (scope objective 4). |
+| crypto spread p50 / p95 / sample count | the cost cache above | `cache_unmarked` | the cache cannot separate a measurement from a seeded default. A non-zero count appears only while a crypto engine is active; otherwise `NO_SAMPLES`. |
+| xStock spread p50 / p95 / sample count | the xStock friction sample | `measured`, values only when its status is OK | any other status leaves the values empty with that status as the reason (e.g. `LOW_VOLUME_THIN`). |
+| slippage | the default slippage constant | `modeled_default` | a model input, never observed. |
+| trading mode | which engine is running | — | exactly one active engine names the mode; none, both, or an unreadable context leaves it empty with `NO_ENGINE_ACTIVE`, `BOTH_ENGINES_ACTIVE`, `MODE_CONTEXT_MISSING` or `MODE_READ_FAILED` (scope objective 7: a closed or empty class still writes a row with its reason). |
+
+⛔ **THE CRYPTO p95 IS A CAP, NOT A MEASUREMENT (Step-4 condition 1).** It has been pinned at exactly **0.02, the `MAX_COST_BOUND` clamp, from the first row**: 16 of 16 crypto rows from 06:31 to 07:46Z on 2026-12-04 (sample count 1,435 on each; p50 0.36%–0.41%). The top of the crypto distribution is censored at the ceiling: any cached value at or above 2% reads as 2%, and `cache_unmarked` says nothing about which entries were real. **Never read a crypto p95 from this table as "the spread reached 2%"** — it means "at least one cached value hit the clamp". The xStock p95 on the same rows is unclamped and measured (14.9%–26.1%, overnight session).
+
+**Retention.** Registered with the B75 sweep (`server/scripts/b75-retention-sweep.ts`, `PLAIN_RETENTION_TABLES`) as archive-before-delete on `captured_at`, 30 days hot (`data_lifecycle` constant `cost_environment_snapshots.hot_retention_days`, jsonb number `30`, scope `'*'`). The cutoff is the UTC day-floor of now minus 30 days, so the first rows are archived and deleted at the **2027-01-04T02:15Z** sweep; alert `4a698c60` checks it. ⚠️ **If that constant goes missing, the whole night's sweep aborts for every table**, which is why the migration seeds it before the code registers the table. Policy row: `STORAGE_POLICY.md` §3.
+
 ---
 
 ## 7. Slippage & Fee Model (Paper Trading Realism)
