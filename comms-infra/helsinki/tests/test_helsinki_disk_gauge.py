@@ -16,6 +16,7 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -78,6 +79,7 @@ class FakeStore:
                 if r["id"] == argv[1]:
                     r["state"] = "resolved"
                     r["evidence"] = argv[argv.index("--evidence") + 1]
+                    r["by"] = argv[argv.index("--by") + 1]
                     return 0, json.dumps({"id": r["id"]}), ""
             return 1, "", "Alert %s not found" % argv[1]
         return 2, "", "unknown verb"
@@ -138,7 +140,9 @@ def t_levels(tmp):
     check("healthy run arms the heartbeat", len(s.active("helsinki-disk-gauge-heartbeat")), 1)
     L = lines(m)
     check("healthy run writes sample then alerts line", [x["kind"] for x in L], ["sample", "alerts"])
-    check("alerts line points at its sample line", L[1]["sample_line"], 1)
+    check("sample carries an id", isinstance(L[0].get("id"), str) and len(L[0]["id"]) == 32, True)
+    check("alerts line points at its sample by id", L[1]["sample_id"], L[0]["id"])
+    check("no line number is recorded anywhere", any("sample_line" in x for x in L), False)
 
     # Arrival state (7.74 GiB < warn): warn row, exit 1, no critical.
     disk["bavail"] = int(7.74 * GIB)
@@ -164,14 +168,17 @@ def t_levels(tmp):
           [c for c in s.calls if c[0] == "resolve" and c[1] == state(m)["critical_alert_id"]], [])
     check("critical band exits 1 (warn active)", rc, 1)
 
-    # Above critical + 1 GiB, still below warn: critical resolves with path:line evidence, warn stays.
+    # Above critical + 1 GiB, still below warn: critical resolves citing the sample id + ts, warn stays.
     disk["bavail"] = C + H + GIB
     check("critical cleared, warn active exits 1", m.run(), 1)
     check("critical resolved", len(s.active("helsinki-disk-critical")), 0)
     ev = s.resolved("helsinki-disk-critical")[0]["evidence"]
-    n = len(lines(m)) - 1                     # the sample line of the run just finished
-    check("critical resolve evidence is the sample path:line", ev, "%s:%d" % (m.LOG, n))
-    check("that line is a sample", lines(m)[n - 1]["kind"], "sample")
+    smp = lines(m)[-2]                        # the sample of the run just finished
+    check("that line is a sample", smp["kind"], "sample")
+    check("critical resolve evidence cites the sample id and ts, not path:line", ev,
+          "helsinki-disk-gauge sample id=%s ts=%s in %s (bavail %d B)" % (smp["id"], smp["ts"], m.LOG, C + H + GIB))
+    check("critical resolved by the gauge's own machine actor",
+          s.resolved("helsinki-disk-critical")[0]["by"], "helsinki-disk-gauge")
     check("critical id cleared from state", state(m).get("critical_alert_id"), None)
     check("warn untouched", len(s.active("helsinki-disk-warn")), 1)
 
@@ -228,24 +235,32 @@ def t_heartbeat(tmp):
     fire = datetime.datetime.strptime(hb[0]["triggers_at"], "%Y-%m-%dT%H:%M:%SZ").replace(
         tzinfo=datetime.timezone.utc)
     left = (fire - datetime.datetime.now(datetime.timezone.utc)).total_seconds() / 3600
-    check("heartbeat fires about 6 h out", 5.9 < left <= 6.0, True)
+    check("heartbeat fires about 26 h out", 25.9 < left <= 26.0, True)
     check("heartbeat body names the owner", "Owner CC-INFRA" in hb[0]["body"], True)
     check("heartbeat body has no apostrophe", "'" in hb[0]["body"], False)
 
-    # More than 3 h left: kept, no new add, no resolve.
+    # 2 h or more left: kept, no new add, no resolve.
     n_calls = len(s.calls)
     m.run()
-    check("heartbeat kept while over 3 h remain", s.calls[n_calls:], [])
-
-    # Under 3 h left: prior resolved with evidence, new one armed 6 h out.
+    check("heartbeat kept while over 2 h remain", s.calls[n_calls:], [])
     st = state(m)
-    st["heartbeat_fires_at"] = iso_in(2.5)
+    st["heartbeat_fires_at"] = iso_in(2.2)    # just above the re-arm line: still kept
+    m.save_state(st)
+    n_calls = len(s.calls)
+    m.run()
+    check("heartbeat kept at 2.2 h left", s.calls[n_calls:], [])
+
+    # Under 2 h left: prior resolved with evidence, new one armed 26 h out.
+    st = state(m)
+    st["heartbeat_fires_at"] = iso_in(1.8)
     m.save_state(st)
     old = st["heartbeat_alert_id"]
     check("re-arm run exits 0", m.run(), 0)
     check("prior heartbeat resolved", [r["state"] for r in s.rows if r["id"] == old], ["resolved"])
-    check("prior heartbeat evidence is a sample line",
-          [r["evidence"] for r in s.rows if r["id"] == old][0].startswith(m.LOG + ":"), True)
+    check("prior heartbeat evidence cites a sample id",
+          [r["evidence"] for r in s.rows if r["id"] == old][0].startswith("helsinki-disk-gauge sample id="), True)
+    check("prior heartbeat resolved by the gauge's own machine actor",
+          [r["by"] for r in s.rows if r["id"] == old], ["helsinki-disk-gauge"])
     check("exactly one heartbeat active after re-arm", len(s.active("helsinki-disk-gauge-heartbeat")), 1)
     check("new heartbeat id stored", state(m)["heartbeat_alert_id"] != old, True)
 
@@ -369,13 +384,30 @@ def t_walk(tmp):
     check("tmp split has three buckets", sorted(out), sorted(list(m.TMP_OWNERS) + ["other"]))
 
 
+def t_actor(tmp):
+    """The gauge's --by must be a MACHINE entry in ALERT_ACTORS, or the staging CLI refuses every resolve it makes
+    (B-ALERT-ACTOR-ALLOWLIST #987). Read from the TS table itself; a table that cannot be read FAILS, never skips."""
+    m, s, disk = world(tmp, "actor")
+    ts_path = os.environ.get("GAUGE_ALERTS_TS") or os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "server", "services", "system-alerts.ts")
+    try:
+        src = open(ts_path, encoding="utf-8").read()
+    except OSError as e:
+        check("ALERT_ACTORS readable at %s" % ts_path, "%s" % type(e).__name__, "readable")
+        return
+    entries = re.findall(r"\{ value: '([^']+)',\s*tag: '([^']+)'", src)
+    check("ALERT_ACTORS parsed (positive control: cc-infra is roster)", ("cc-infra", "roster") in entries, True)
+    check("gauge actor is a MACHINE entry in ALERT_ACTORS", (m.ACTOR, "machine") in entries, True)
+    check("gauge actor is not a session name", m.ACTOR.startswith(("cc-", "codex-", "pm-")), False)
+
+
 def main():
     if not sys.platform.startswith("linux"):
         print("SKIP: Linux only")
         return 2
     tmp = tempfile.mkdtemp(prefix="ic_gauge_test_", dir=os.path.expanduser("~"))
     try:
-        for t in (t_levels, t_heartbeat, t_log_unwritable, t_lock, t_walk):
+        for t in (t_levels, t_heartbeat, t_log_unwritable, t_lock, t_walk, t_actor):
             t(tmp)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

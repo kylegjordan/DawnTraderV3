@@ -10,14 +10,18 @@ Hourly, as root, on Helsinki (systemd: helsinki-disk-gauge.timer):
      the privacy check stops falsifying it. An hourly walk that refreshed every checkout's atime would undo that.
      The walk has a time budget; a class it could not finish is marked partial, never reported as complete.
   3. Appends one "sample" line to LOG (JSON), fsync'd, BEFORE any alert work, so every resolve below can cite the
-     measurement that justifies it as path:line.
+     measurement that justifies it. The citation is the sample's own id and ts, NEVER path:line: logrotate renumbers
+     lines, so a line number would point at a different sample after the first rotation (Langston Step-4 cond. 4).
   4. Level rows, level-triggered with hysteresis (pre-audit P1.2-P1.3):
        warn      bavail < 12,046,114,406 B (15% of total)   -> key helsinki-disk-warn,     severity warning
        critical  bavail <  4,294,967,296 B (4 GiB)           -> key helsinki-disk-critical, severity critical
      A row resolves only when bavail is above its level + 1 GiB; in between the row is left as it is.
-  5. A dead-man heartbeat row (C-4), key helsinki-disk-gauge-heartbeat, triggers 6 h out and is re-armed only when
-     less than 3 h remain. If this sampler or its transport dies - or the disk is too full to write the sample - the
-     row comes due off-box and surfaces in every crew session's due-alerts read.
+  5. A dead-man heartbeat row (C-4), key helsinki-disk-gauge-heartbeat, triggers 26 h out and is re-armed only when
+     less than 2 h remain - so ONE row a day (about 365 a year), the precedent of langston-size-watch and
+     dt-deploy-notice, instead of the ~2,190 a year 6 h / 3 h made in a queue every session reads whole each turn
+     (Langston Step-4 note). The cost: a dead gauge surfaces within 26 h, not 6 h. If this sampler or its transport
+     dies - or the disk is too full to write the sample - the row comes due off-box and surfaces in every crew
+     session's due-alerts read.
   6. Appends one "alerts" line recording what the alert calls did.
 
 Exit codes (the unit sets SuccessExitStatus=0 1):
@@ -37,6 +41,7 @@ import stat
 import subprocess
 import sys
 import time
+import uuid
 
 LOG = "/var/log/helsinki-disk-gauge.jsonl"
 STATE_DIR = "/opt/helsinki-disk-gauge"
@@ -50,8 +55,9 @@ HYST_B = 1073741824           # a level row resolves only above level + 1 GiB
 assert WARN_B > CRIT_B        # the levels cannot invert
 
 HEARTBEAT_KEY = "helsinki-disk-gauge-heartbeat"
-HEARTBEAT_HOURS = 6
-HEARTBEAT_REARM_BELOW_H = 3
+HEARTBEAT_HOURS = 26
+HEARTBEAT_REARM_BELOW_H = 2
+ACTOR = "helsinki-disk-gauge"   # its own machine actor in ALERT_ACTORS - never a session name (Langston Step-4 BLOCKER)
 LEVELS = (  # name, threshold, dedupe key, severity, state field
     ("warn", WARN_B, "helsinki-disk-warn", "warning", "warn_alert_id"),
     ("critical", CRIT_B, "helsinki-disk-critical", "critical", "critical_alert_id"),
@@ -261,12 +267,7 @@ def save_state(st):
 
 
 def append_line(obj):
-    """Append one JSON line and return its 1-based line number. Raises on any failure (a full disk included)."""
-    try:
-        with open(LOG, encoding="utf-8") as fh:
-            n = sum(1 for _ in fh)
-    except FileNotFoundError:
-        n = 0
+    """Append one JSON line, fsync'd. Raises on any failure (a full disk included)."""
     data = (json.dumps(obj, sort_keys=True) + "\n").encode("utf-8")
     fd = os.open(LOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_CLOEXEC, 0o644)
     try:
@@ -275,7 +276,6 @@ def append_line(obj):
         os.fsync(fd)
     finally:
         os.close(fd)
-    return n + 1
 
 
 # ─────────────────────────────── the staging alert CLI ───────────────────────────────
@@ -313,7 +313,7 @@ def _alert_add(key, severity, title, body, triggers_at=None):
 
 
 def _alert_resolve(alert_id, evidence):
-    rc, out, err = _alerts(["resolve", alert_id, "--by", "cc-infra", "--evidence", evidence])
+    rc, out, err = _alerts(["resolve", alert_id, "--by", ACTOR, "--evidence", evidence])
     if rc == 0:
         return True, "resolved %s" % alert_id
     if _not_found(rc, err, alert_id):
@@ -416,10 +416,11 @@ def _run_locked():
     ts = iso()
     disk = statvfs(ROOT)
     classes = measure_classes(WALK_BUDGET_S)
-    sample = {"kind": "sample", "ts": ts, "disk": disk, "classes": classes,
+    sample_id = uuid.uuid4().hex
+    sample = {"kind": "sample", "id": sample_id, "ts": ts, "disk": disk, "classes": classes,
               "levels": {"warn_b": WARN_B, "critical_b": CRIT_B, "hysteresis_b": HYST_B}}
     try:
-        line = append_line(sample)
+        append_line(sample)
     except OSError as e:
         # Nothing below may claim this run as evidence. The level rows still matter most exactly now (a full disk),
         # and adding a row needs no evidence, so the levels are still raised; nothing is resolved and the heartbeat
@@ -431,7 +432,8 @@ def _run_locked():
                     note, _ = level_alert(st, lv, disk, None)
                     print("%s: %s" % (lv[0], note), file=sys.stderr)
         return 3
-    evidence = "%s:%d" % (LOG, line)
+    evidence = "helsinki-disk-gauge sample id=%s ts=%s in %s (bavail %s B)" % (
+        sample_id, ts, LOG, disk.get("bavail", "unknown"))
     notes, failed, active = {}, False, False
     if "bavail" in disk:
         for lv in LEVELS:
@@ -448,7 +450,7 @@ def _run_locked():
         notes["heartbeat"] = "not touched - this run failed, so the heartbeat is left to come due"
     else:
         notes["heartbeat"], failed = heartbeat(st, evidence, status)
-    outcome = {"kind": "alerts", "ts": iso(), "sample_line": line, "notes": notes, "failed": failed}
+    outcome = {"kind": "alerts", "ts": iso(), "sample_id": sample_id, "notes": notes, "failed": failed}
     try:
         append_line(outcome)
     except OSError as e:
