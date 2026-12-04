@@ -883,6 +883,11 @@ def due_now(hour: datetime):
     ⛔ DEAD TOKENS ARE NEVER RE-CHECKED (pre-registration §6). Filtering here
        rather than at write time keeps the queue append-only: we never rewrite
        a bucket to remove entries.
+    ⚠️ ONE EXCEPTION SINCE 2026-12-04 (B-TOKEN-WATCH-FOLLOWUP-MEMORY Step 9):
+       a bounded follow-up run removes, from the buckets it read, exactly the
+       lines it re-filed forward -- once the forward copy is fsynced and the
+       cursor is past them (`follow_up._trim_refiled`). Nothing else is
+       rewritten; observed lines stay for the full audit margin.
     """
     # ⛔ DEAD TOKENS ARE NO LONGER FILTERED OUT HERE (Kyle, 2026-09-01).
     #    The pre-registration says dead tokens are never re-checked, and that

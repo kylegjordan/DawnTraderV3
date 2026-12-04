@@ -228,6 +228,10 @@ jobs:
           # P10 Step 9 (Langston 2026-12-01): run bound + counted deferral, exit rule + carriers, fresh clock; + mutants
           python3 token-watch/tests/test_p10_bound_exit.py
           python3 token-watch/tests/mutate_p10_bound_exit.py
+          # P10 Step 9 reopen (Langston 2026-12-04 1578218950762700941): a bounded run drops each re-filed line from the
+          # bucket it read once the forward copy is durable and the cursor is past it; + mutants over every guard
+          python3 token-watch/tests/test_p10_refile_trim.py
+          python3 token-watch/tests/mutate_p10_refile_trim.py
           python3 token-watch/tests/test_birthcap.py
           python3 token-watch/tests/mutate_birthcap.py
           # #1269 (Langston 1577537657658015776): the ops/ boundary and the collector's provider + local-command fences

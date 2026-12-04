@@ -1087,3 +1087,77 @@ REVIEWER: none routed. The 27/27 count was re-run with a positive control (above
 - **Why the zero mostly holds:** runs are no longer anchored to the hour (`Persistent=true` + runs longer than an hour ⇒ each start follows the previous exit), so AMENDMENT 17's 50-minute stop is pinned to a clock the job stopped following. That premise is carried on disposition 5 and into the C-3 fold for Kyle.
 - `GOVERNANCE_EXCEPTIONS` row item (3) updated in the same commit: the non-empty-next-run readback is retired by AMENDMENT 19 item 1.
 REVIEWER: none routed; Langston is the second pass on the enumeration (the journal is uid-filtered to him, so he re-runs the committed script's output or rules it on reported fact).
+
+### Step 10 — item 2 CLEARED, four narrowings folded (Langston ruling `1578206140276416666`, re-read at `127fb93bf`, 2026-12-04T00:27Z)
+- **Cleared for Step 10.** The clearance rests on the structural cap, not the journal: 1,500 calls/run × 27 bounded runs = **≤ 40,500**, inside AMENDMENT 17's *"under 100,000"* under either reading. 4,758 is the start-hour reading's figure, reported fact, no decision weight.
+- **Two readings of "the hour", both recorded** (AMENDMENT 19 rider 2 item 2): run-start hour → 22 of 27 at zero, ≤ 4,758; pass clock hour → 2 of 27 at zero, ≤ 34,757 (re-derived by me from the committed `e` column, 34,756.8). "22 of 27" and "< 0.5 %" never appear unqualified.
+- **A and B are one estimator** at two precisions of `T_due`; agreement is arithmetic.
+- **The two 27s are different sets** (summary lines by end time vs warning segments by start time). Anchor corrected: the budget was live from the run that started 2026-12-01T19:56:09Z. Cites corrected: re-file block `:673-717` (`:672` blank), `last_seen` prune `:719-734`, cursor advance `:730`.
+- **Carrier for the re-fire observable:** `public/summary.json` `generated_at` + mtime advance at each run end (read: 23:09:24Z / 23:09:39.80Z vs next start 23:09:39Z).
+- **§13 finding, folded:** the summary's `observation_states.cadence` is the unit-file design (3,900 s, `obs_fold.py:364`) with `cadence_changed: false`, while runs are 93–157 min apart. **DISPOSITION: added to the next reviewed Token Watch install, owner Infra Claude** (publish the measured interval; let `cadence_changed` read it).
+- Recorded as AMENDMENT 19 rider 2 in `B_TOKEN_WATCH_PRE_REGISTRATION.md`.
+REVIEWER: none routed; the 34,757 figure is my re-derivation of Langston's number from the committed file (a hit he computed, re-derived here with the column checked: an earlier pass of mine matched `T_due=` instead of ` e=` and gave 40,500 — caught by the mismatch).
+
+## Step 11 evidence — OBJ-6 production census and OBJ-7 journals, 2026-12-04 (Infra Claude)
+
+**OBJ-6 — the census against the real bucket.** Run 2026-12-04T00:51:14Z on staging, `/opt/token-watch/tools/census_cold_versions.py` with its default manifest (`/var/lib/token-watch/offbox/cold-offbox-manifest.jsonl`, 133 rows), under `systemd-run --wait --pipe --collect` as `tokenwatch-cold` with `LoadCredential=b2-cold:/etc/token-watch/b2-cold.key`, `MemoryMax=256M`, `ProtectSystem=strict`, `ProtectHome=yes`; the off-box service was inactive. **Exit 1 (findings):** 166 versions listed, 134 under `token-watch/cold/`, 133 manifest rows; orphans **1**, missing 0, mismatched 0, hidden-under-manifest 0, hide markers 0, duplicate manifest rows 0. The other 32 versions are outside `cold/` (30 manifest uploads, newest 2026-12-03T05:33:31Z; 2 proof objects). This is the first run against the production bucket; the scope's done-when (seeded orphan found in a test bucket, clean case reports zero) was met at P11 above.
+
+**The one orphan, and where it came from.** `token-watch/cold/provenance-raw-2026-10-04.jsonl.gz`, 121,968,338 B, file id `…f11514c879179af98_d20261104_m163501…`, uploaded 2026-11-04T16:35:01Z. It is the 63rd file of `B-TOKEN-WATCH-STORAGE`'s first backlog run: that run moved 62 of 86 files, then this file's read-back was refused by the B2 **account download cap** (HTTP 403 `download_cap_exceeded`), the run aborted with the file kept on the box, and the manifest was written with 62 rows (`e27301cc7`, whose fix makes an abort name exactly this kind of unverified upload as an orphan; `cb3faf3e` is that run's failure page). The next scheduled run re-uploaded the kept file and verified it: manifest line 63, file id `…f1105f9d6c6929943_d20261105_m053007…`, `verified_at` 2026-11-05T05:30:18Z. **The two versions are the same bytes:** a read-only listing of that one name (same credential and sandbox, 2026-12-04 ~01:0xZ, exit 0) shows both at 121,968,338 B with `contentSha1` `00338ecc42a81053bb9fa6ffde9558ffdce416eb`, which equals the manifest row's `sha1`. ⇒ The orphan is a byte-identical duplicate of a verified archive, from an abort that is already on the record. Nothing is missing or unverified. *(The unit's journal could not show the 11-04 run: staging's journal begins 2026-11-11T09:34Z, so its empty read for 11-04 is retention, not absence.)*
+
+**Disposition (§9.4):** no defect. Removing it stays the scope's separate recorded step and needs a delete-capable key, which the cold key deliberately is not. Proposed to Langston at Step 11: **leave it** (about 0.12 GB of B2), and record it here as the one known orphan, so a future census reading `orphans 1` with this file id is expected. If a census is ever put on a timer, the accepted-orphan record or a one-time delete goes with that change.
+
+**OBJ-7 — the September and October journals are off the box.** Manifest line 100 `spend-journal-2026-09.jsonl.gz` (13,738,555 B, uncompressed 260,061,405 B) and line 101 `spend-journal-2026-10.jsonl.gz` (14,956,491 B, uncompressed 287,056,325 B), both uploaded 2026-11-16 ~05:31Z; the census above matched every manifest row to exactly one live version with its size and sha1 (missing 0, mismatched 0). August (line 99) and November (line 131, 2026-12-03) went the same way. On the box: only `state/spend-journal-2026-12.jsonl` (a `-maxdepth 3` find under `/var/lib/token-watch`). **The burn monitor still reads the current month:** `budget.journal_path()` names one journal per calendar month; the ledger `state/budget.json` reads `month` 2026-12 with `journal_offset` 24,445,441 against the live journal's 24,520,082 B (it trails by the appends since the last fold), and `closed_months.json` holds 08–11.
+
+## Step 9 reopen — the re-file trim (store over its 8 GiB cap), 2026-12-04 (Infra Claude)
+
+**Why reopened.** 2026-12-04 01:07Z the store read 9,239,533,255 B against the 8 GiB cap. Cause: since `e4cb4ab82` a bounded run re-files every line it did not reach (≈320k) into the next hour's bucket, and since `eebe1ed12` every spent bucket is kept 7 days (`DUE_SPENT_HOT_DAYS`) — so each deferral sits on disk once per run it survives, ≈13 copies a day of ≈67 MB. Posted to Langston + PM `1578217969375387781`; Langston's ruling `1578218950762700941` chose the trim below.
+
+**Census of `due/` on staging before the change** (`/root/ic_census.json`, one pass over every bucket file, positions numbered as `_read` numbers them): 2,022 buckets, 2,056,946,164 B. Of that: kept by the 7-day spent window 1,387,541,484 B; at or after the cursor (not yet consumed) 651,061,631 B; removable by the trim's predicate today 18,321,310 B; sitting before `consumed_from` 21,739 B. ⇒ **the trim stops the growth; it does not by itself give back the 1.39 GB already held in the spent window** — that ages out under the existing 7-day prune, about one day's copies per day. *(Population: the `due/` directory only; the rest of the store is unchanged by this batch.)*
+
+**What changed (code — `token-watch/follow_up.py`, `token-watch/store.py`).**
+- NEW `_trim_refiled(buckets, run_sizes, reserve_set, stopped, dnow_iso, refiled_n, out)`: removes from the buckets the run read exactly the lines its re-file loop copied forward. Same predicate as the re-file loop, on the same positions: `pos not in reserve_set and (t > st_t or (t == st_t and pos >= st_pos))`. Kept and blank lines are written back byte-for-byte.
+- ORDER (Langston's conditions): runs only after the forward append (fsynced by `_append_many`) AND after `_advance_cursor`, and only when `stopped is not None`. Each bucket: temp → fsync → `os.replace` → directory fsync, under `periodic_lock`.
+- GUARDS — it removes nothing unless it can show it is reading what the run read: size equal to the run-start size at open, after read and at rename; same inode at rename; total it would remove == `refiled_n` before ANY rename; lock still held at every rename. Any failure abandons the rest, removes the temps, records `stats["refile_trim"]["abandoned"]`, appends `stage_errors` `refile_trim` ⇒ the run exits 1. Every bucket not yet renamed stands whole (falls to the 7-day prune as before); a bucket already renamed stays trimmed, which is safe because its removed lines' forward copies were durable before the first rename.
+- Stale `<bucket>.trim.<pid>.<hex>.tmp` files from a killed run are removed at the start of the trim step (`_remove_stale_trim_tmps`).
+- `store.due_now` docstring: records the one exception to "never rewrite a bucket".
+- Summary gains `refile_trim` (buckets_trimmed / untouched, lines kept / removed by kind, blank lines kept, stale temps removed, abandoned).
+
+BEFORE (the run, after the cursor advance):
+```
+        _advance_cursor(buckets or [now.replace(minute=0, second=0, microsecond=0)])
+        dead = dead_set()
+```
+AFTER:
+```
+        _advance_cursor(buckets or [now.replace(minute=0, second=0, microsecond=0)])
+        trim = stats["refile_trim"]
+        try:
+            trim["stale_tmp_removed"] = _remove_stale_trim_tmps(os.path.dirname(due_path(now)))
+        except OSError as exc:
+            trim["abandoned"] = "stale temp cleanup: %s" % exc
+        if stopped is not None and trim["abandoned"] is None:
+            _trim_refiled(buckets, run_sizes, reserve_set, stopped, dnow_iso, refiled_n, trim)
+        if trim["abandoned"] is not None:
+            stats["stage_errors"].append("refile_trim")
+        dead = dead_set()
+```
+
+**Tests (all run on Helsinki against the working tree, then wired into CI).**
+- NEW `tests/test_p10_refile_trim.py`: 31 passed, 0 failed.
+- NEW `tests/mutate_p10_refile_trim.py`: 18 mutants, 18 killed (judged by exit code; each confirmed applied) — over the predicate, the order, every guard, the abandon path and the exit code.
+- `tests/test_p10_bound_exit.py`: 57 passed, 0 failed. **Harness change, made because of the trim:** it now writes a real bucket file instead of stubbing `due_now`, since the trim reads the bucket from disk.
+- `tests/mutate_p10_bound_exit.py`: 39 mutants, 39 killed. **Anchor change, made because of the trim:** mutant (a)'s anchor `if due_at and due_at > dnow_iso:` now occurs twice (the trim counts with the same test), so it is anchored together with its next line `batch.append(e)` and is unique again.
+- The rest of the token-watch CI list passes, except `test_measure_followup_memory.py`, which refused on Helsinki's own disk ("free 1381015552 … under the 10 GiB floor") — environmental to Helsinki, expected to pass in CI.
+- `.github/workflows/ci.yml`: the two new files added after `mutate_p10_bound_exit.py`.
+
+**Governance in the same commit:** `STORAGE_POLICY.md` §7.6 hot row (`due/`) and §8 changelog entry.
+
+**Residuals, stated (none blocks; each is the design, not a gap found later):**
+- Lines re-queued by `_observe_one` on an error are not trimmed (a different writer; small, and the 7-day prune still bounds them).
+- A crash after the forward append and before the trim leaves the bucket whole — the duplicate falls to the 7-day prune, as today.
+- A lost or rewound cursor re-reads lines: duplicates, never a loss.
+- A trim abort exits the run 1 and names `refile_trim` in the summary's `stage_errors`; the abandon reason is in `refile_trim.abandoned`.
+- Not mutated: the lock heartbeat inside the trim loop and the cursor-directory fsync.
+- `NOT RE-READ`: the mechanism claim "nothing else appends to a bucket the run reads while it runs" — the size/inode guards refuse if it is false, but the claim itself was not routed to a fresh reader.
+
+**Install:** with the next reviewed Token Watch install; bytes of `due/` measured before and after, and the first trimmed run's `refile_trim` block read back.

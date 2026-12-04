@@ -18,11 +18,15 @@ records the observation, and on death records the class and stops.
 from __future__ import annotations
 
 import heapq
+import json
 import logging
+import os
 import sys
 import time
+import uuid
 from datetime import datetime, timedelta, timezone
 
+from config import harden as _harden
 import promote
 import summary
 import tier
@@ -43,6 +47,7 @@ from store import (
     record_identity,
     record_observation,
     save_state,
+    state_path,
 )
 
 UTC = timezone.utc
@@ -333,9 +338,167 @@ def _positions(buckets):
     ★ RE-STREAMED ONCE PER PASS, AND STABLE BY POSITION. Nothing appends to a bucket this run reads: the receiver
       schedules only into hours after the current one, and this job's own re-files go to `now + 1h`, outside the
       read set. Built on `_entries_across` so the memory tool's patch point still sees every entry.
+    ⛔ `_trim_refiled` NUMBERS THE SAME LINES THE SAME WAY (every non-blank line, in order, across buckets) and
+      removes by these positions -- so a change to how this stream is built is a change to what the trim removes.
     """
     for i, e in enumerate(_entries_across(buckets)):
         yield i, e
+
+
+# ⛔ THE RE-FILE TRIM (B-TOKEN-WATCH-FOLLOWUP-MEMORY Step 9 reopen, Langston 2026-12-04 `1578218950762700941`).
+#    A bounded run re-files every entry it did not reach into the next hour's bucket, and the bucket it read kept the
+#    original line for the 7-day audit margin -- so one entry deferred for days was stored once per hour it was passed
+#    over (~13 copies a day of a ~67 MB backlog), and the store went over its 8 GiB cap. A line is now dropped AT THE
+#    MOMENT IT BECOMES A COPY: once its re-filed twin is fsynced in the forward bucket and the cursor has moved past
+#    the bucket it came from. Lines the run observed (reserve and tier passes) are KEPT for the full margin.
+#    Temp names carry this marker so a crashed trim's leftovers are found and removed by the next run.
+TRIM_TMP_MARK = ".trim."
+
+
+class _TrimAbort(Exception):
+    """A precondition of the trim failed; nothing more is removed this run."""
+
+
+def _fsync_dir(d: str) -> None:
+    fd = os.open(d, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _bucket_sizes(buckets) -> dict:
+    """The run-start size of every bucket this run reads -- the trim's proof the bucket is the one the run read."""
+    out = {}
+    for b in buckets:
+        p = due_path(b)
+        if os.path.exists(p):
+            out[b] = os.path.getsize(p)
+    return out
+
+
+def _remove_stale_trim_tmps(due_dir: str) -> int:
+    """Remove temps a crashed trim left behind. Called under the lock, so no live trim owns one."""
+    n = 0
+    if not os.path.isdir(due_dir):
+        return 0
+    for name in os.listdir(due_dir):
+        if name.endswith(".tmp") and TRIM_TMP_MARK in name:
+            os.unlink(os.path.join(due_dir, name))
+            n += 1
+    return n
+
+
+def _trim_refiled(buckets, run_sizes, reserve_set, stopped, dnow_iso, refiled_n, out) -> None:
+    """Remove from the buckets this run read exactly the lines its re-file copied forward.
+
+    ★ THE SAME PREDICATE AS THE RE-FILE LOOP, ON THE SAME POSITIONS. Positions number every non-blank line of
+      `buckets`, in order, across buckets -- exactly as `_positions` -> `due_now` -> `store._read` number them.
+      A blank line takes no position and is kept verbatim. Kept lines are written back byte-for-byte, in order.
+    ⛔ ORDER, which is what makes a removed line a copy and never the only one (Langston's conditions):
+      (1) the re-file batches were fsynced by `_append_many` before this is called; (2) the cursor was saved
+      past these buckets before this is called; both directories are fsynced here before any rename;
+      (3) each bucket is rewritten temp -> fsync -> `os.replace` -> directory fsync, under `periodic_lock`.
+    ⛔ IT REMOVES NOTHING UNLESS IT CAN PROVE IT IS READING WHAT THE RUN READ:
+      - every bucket's size must equal its run-start size when opened, after it is read, and again at the rename
+        (and the file must still be the one opened);
+      - the total it would remove must equal `refiled_n`, the count the re-file loop wrote, before ANY rename;
+      - the lock must still be held at every rename.
+      Any failure abandons the rest of the trim, removes the temps, and is recorded; the original buckets stand and
+      fall to the 7-day prune as before.
+    """
+    st_t, st_pos = stopped
+    plans = []          # (path, tmp, ino, size, removed)
+    tmp = None
+    pos = -1
+    removed_total = 0
+    try:
+        for b in buckets:
+            path = due_path(b)
+            if not os.path.exists(path):
+                if b in run_sizes:
+                    raise _TrimAbort("bucket %s vanished during the run" % b.strftime("%Y-%m-%dT%H"))
+                continue
+            if b not in run_sizes:
+                raise _TrimAbort("bucket %s appeared during the run" % b.strftime("%Y-%m-%dT%H"))
+            # newline="": the same line splitting as `_read` (universal newlines), with the endings kept as-is, so a
+            # kept line is written back exactly as it was read.
+            with open(path, "r", encoding="utf-8", newline="") as fh:
+                st = os.fstat(fh.fileno())
+                if st.st_size != run_sizes[b]:
+                    raise _TrimAbort("bucket %s changed size during the run" % b.strftime("%Y-%m-%dT%H"))
+                tmp = "%s%s%d.%s.tmp" % (path, TRIM_TMP_MARK, os.getpid(), uuid.uuid4().hex[:8])
+                removed = kept = blank = nyd = deferred = 0
+                with open(tmp, "w", encoding="utf-8", newline="") as wf:
+                    for line in fh:
+                        if not line.strip():
+                            wf.write(line)
+                            blank += 1
+                            continue
+                        pos += 1
+                        if pos % DEFER_WRITE_BATCH == 0:
+                            lock_beat()
+                        e = json.loads(line)
+                        t = _tier(e.get("age"))
+                        if pos not in reserve_set and (t > st_t or (t == st_t and pos >= st_pos)):
+                            due_at = e.get("due_at")
+                            if due_at and due_at > dnow_iso:
+                                nyd += 1
+                            else:
+                                deferred += 1
+                            removed += 1
+                        else:
+                            wf.write(line)
+                            kept += 1
+                    wf.flush()
+                    os.fsync(wf.fileno())
+                if os.fstat(fh.fileno()).st_size != st.st_size:
+                    raise _TrimAbort("bucket %s changed size while trimmed" % b.strftime("%Y-%m-%dT%H"))
+            out["lines_kept"] += kept
+            out["blank_lines_kept"] += blank
+            out["lines_removed_deferred"] += deferred
+            out["lines_removed_not_yet_due"] += nyd
+            removed_total += removed
+            if removed:
+                plans.append((path, tmp, st.st_ino, st.st_size, removed))
+            else:
+                os.unlink(tmp)
+                out["buckets_untouched"] += 1
+            tmp = None
+        if removed_total != refiled_n:
+            raise _TrimAbort("would remove %d lines but the re-file wrote %d" % (removed_total, refiled_n))
+        if plans:
+            # The forward bucket's directory entry and the cursor's rename, durable before the first removal.
+            _fsync_dir(os.path.dirname(plans[0][0]))
+            _fsync_dir(os.path.dirname(state_path("follow_up_cursor")))
+        while plans:
+            path, ptmp, ino, size, removed = plans[0]
+            cur = os.stat(path)
+            if cur.st_ino != ino or cur.st_size != size:
+                raise _TrimAbort("bucket %s changed before its rename" % os.path.basename(path))
+            if not lock_beat():
+                raise _TrimAbort("the periodic lock is no longer held")
+            os.replace(ptmp, path)
+            plans.pop(0)
+            _harden(os.path.dirname(path), path)
+            _fsync_dir(os.path.dirname(path))
+            out["buckets_trimmed"] += 1
+            out["bytes_before"] += size
+            out["bytes_after"] += os.path.getsize(path)
+            out["lines_removed"] += removed
+    except _TrimAbort as why:
+        out["abandoned"] = str(why)
+        LOG.error("re-file trim abandoned, originals kept: %s", why)
+    except Exception as exc:
+        out["abandoned"] = "%s: %s" % (type(exc).__name__, exc)
+        LOG.exception("re-file trim failed, originals kept")
+    finally:
+        for p in [tmp] + [pl[1] for pl in plans]:
+            if p and os.path.exists(p):
+                try:
+                    os.unlink(p)
+                except OSError:
+                    LOG.exception("could not remove trim temp %s", p)
 
 
 def _carriers(stats: dict) -> list:
@@ -406,7 +569,12 @@ def run_hour(now: datetime | None = None) -> dict:
              "buckets_behind": 0, "tombstone_bad_lines": 0, "pages": [],
              # a stage AFTER the sweep that failed (promote, summary, tier): each exits 1 below (Langston C-2 -- the
              # fault used to be logged into its own sub-dict and exit 0; promote has no other carrier at all)
-             "stage_errors": []}
+             "stage_errors": [],
+             # THE RE-FILE TRIM (Step 9 reopen): what it removed, per class, and its bytes before/after -- zeros on a run
+             # that was not bounded; `abandoned` names why a trim stopped (the run then exits 1 via `stage_errors`).
+             "refile_trim": {"buckets_trimmed": 0, "buckets_untouched": 0, "lines_kept": 0, "blank_lines_kept": 0,
+                             "lines_removed": 0, "lines_removed_deferred": 0, "lines_removed_not_yet_due": 0,
+                             "bytes_before": 0, "bytes_after": 0, "stale_tmp_removed": 0, "abandoned": None}}
 
     # 🗑 THE DEAD-MAN'S SWITCH NO LONGER RUNS HERE (B-TOKEN-WATCH-STORAGE
     #    amendment 1, A9). It ran from this sweep until 2026-11-05, and that
@@ -455,6 +623,9 @@ def run_hour(now: datetime | None = None) -> dict:
         #   lock's staleness window. Anything older is left in place and
         #   COUNTED, so the gap is visible rather than silently skipped.
         buckets = _buckets_to_read(now)
+        # ⛔ THE SIZES THE RUN READ, taken before the first read: the re-file trim rewrites a bucket only if it still
+        #    holds exactly these bytes, so a bucket that changed during the run is never rewritten from a stale read.
+        run_sizes = _bucket_sizes(buckets)
         stats["buckets_read"] = len(buckets)
         stats["buckets_skipped_too_old"] = _buckets_too_old(now)
         stats["buckets_behind"] = max(0, len(buckets) - 1) + stats["buckets_skipped_too_old"]
@@ -674,6 +845,10 @@ def run_hour(now: datetime | None = None) -> dict:
         #    carrying `deferrals` (how many runs have passed it over) and `deferred_since` (the first); a not-yet-due
         #    one goes back unchanged, as the never-early check would have sent it. The cursor advances only after
         #    this, so a crash part-way re-reads these buckets: an entry can be duplicated, never lost.
+        #    ★ The line it came from is then REMOVED from the bucket read (`_trim_refiled`, below the cursor advance):
+        #    it is a copy from this point on. `refiled_n` is the count the trim must match before it removes anything.
+        refiled_n = 0
+        dnow_iso = None
         if stopped is not None:
             st_t, st_pos = stopped
             dnow = clk()
@@ -690,6 +865,7 @@ def run_hour(now: datetime | None = None) -> dict:
                     if pos in reserve_set or _tier(e.get("age")) != t or (t == st_t and pos < st_pos):
                         continue
                     stats["due"] += 1
+                    refiled_n += 1
                     lock_beat()
                     due_at = e.get("due_at")
                     if due_at and due_at > dnow_iso:
@@ -728,6 +904,18 @@ def run_hour(now: datetime | None = None) -> dict:
         # hour, and leaving the cursor behind would make every later run
         # re-read it.
         _advance_cursor(buckets or [now.replace(minute=0, second=0, microsecond=0)])
+        # ⛔ THE RE-FILE TRIM -- after the forward append (fsynced by `_append_many`) AND the cursor, never before:
+        #    a line is removed only once its re-filed copy is durable and the bucket it sat in is consumed.
+        trim = stats["refile_trim"]
+        try:
+            trim["stale_tmp_removed"] = _remove_stale_trim_tmps(os.path.dirname(due_path(now)))
+        except OSError as exc:
+            trim["abandoned"] = "stale temp cleanup: %s" % exc
+            LOG.exception("re-file trim: stale temp cleanup failed")
+        if stopped is not None and trim["abandoned"] is None:
+            _trim_refiled(buckets, run_sizes, reserve_set, stopped, dnow_iso, refiled_n, trim)
+        if trim["abandoned"] is not None:
+            stats["stage_errors"].append("refile_trim")
         dead = dead_set()
         before = len(prev)
         prev = {m: v for m, v in prev.items() if m not in dead}
@@ -764,6 +952,7 @@ def run_hour(now: datetime | None = None) -> dict:
             "max_deferrals_by_label": stats["max_deferrals_by_label"],
             "deferred_no_due_at": stats["deferred_no_due_at"], "buckets_behind": stats["buckets_behind"],
             "error_requeued": stats["error_requeued"], "pages": stats["pages"],
+            "refile_trim": stats["refile_trim"],
         })
 
         # ⛔ THE SOCIALS SWEEP (#973). The webhook's creation event carries no
