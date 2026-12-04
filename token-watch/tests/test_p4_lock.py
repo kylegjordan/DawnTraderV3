@@ -189,6 +189,9 @@ def driven_run(n_entries, secs_per_entry):
              follow_up.summary.build)
     store.time = fake
     store.LockHolder.beat = counting_beat
+    # ⚠ IN-MEMORY due_now STUB: no bucket file exists on disk, so if this run is ever BOUNDED the re-file trim finds
+    # nothing to remove against refiled_n > 0, abandons, and the run exits 1 (stage error refile_trim). That is the
+    # trim working, not a bug: a bounded run here needs real bucket files -- see test_p10_bound_exit.py's harness.
     follow_up.due_now = lambda b: [{"mint": "R%d" % i, "age": "1h"} for i in range(n_entries)]
     follow_up._buckets_to_read = lambda now: [datetime(2026, 11, 30, 11, tzinfo=UTC)]
     follow_up._buckets_too_old = lambda now: 0
@@ -296,6 +299,9 @@ calls = []
 saved_b = (follow_up.lock_beat, follow_up.due_now, follow_up._buckets_to_read, follow_up._buckets_too_old,
            follow_up.providers.token_state, follow_up.promote.run, follow_up.summary.build)
 follow_up.lock_beat = lambda: calls.append("f") or True
+# ⚠ IN-MEMORY due_now STUB: no bucket file exists on disk, so if this run is ever BOUNDED the re-file trim finds
+# nothing to remove against refiled_n > 0, abandons, and the run exits 1 (stage error refile_trim). That is the
+# trim working, not a bug: a bounded run here needs real bucket files -- see test_p10_bound_exit.py's harness.
 follow_up.due_now = lambda b: [{"mint": "R%d" % i, "age": "1h"} for i in range(300)]
 follow_up._buckets_to_read = lambda now: [datetime(2026, 11, 30, 11, tzinfo=UTC)]
 follow_up._buckets_too_old = lambda now: 0

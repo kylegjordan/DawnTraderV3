@@ -408,7 +408,7 @@ def _trim_refiled(buckets, run_sizes, reserve_set, stopped, dnow_iso, refiled_n,
       fall to the 7-day prune as before.
     """
     st_t, st_pos = stopped
-    plans = []          # (path, tmp, ino, size, removed)
+    plans = []          # (path, tmp, ino, size, removed, kinds)
     tmp = None
     pos = -1
     removed_total = 0
@@ -454,16 +454,15 @@ def _trim_refiled(buckets, run_sizes, reserve_set, stopped, dnow_iso, refiled_n,
                     os.fsync(wf.fileno())
                 if os.fstat(fh.fileno()).st_size != st.st_size:
                     raise _TrimAbort("bucket %s changed size while trimmed" % b.strftime("%Y-%m-%dT%H"))
-            out["lines_kept"] += kept
-            out["blank_lines_kept"] += blank
-            out["lines_removed_deferred"] += deferred
-            out["lines_removed_not_yet_due"] += nyd
             removed_total += removed
+            kinds = {"lines_kept": kept, "blank_lines_kept": blank,
+                     "lines_removed_deferred": deferred, "lines_removed_not_yet_due": nyd}
             if removed:
-                plans.append((path, tmp, st.st_ino, st.st_size, removed))
+                plans.append((path, tmp, st.st_ino, st.st_size, removed, kinds))
             else:
                 os.unlink(tmp)
                 out["buckets_untouched"] += 1
+                _add_counts(out, kinds)
             tmp = None
         if removed_total != refiled_n:
             raise _TrimAbort("would remove %d lines but the re-file wrote %d" % (removed_total, refiled_n))
@@ -472,7 +471,7 @@ def _trim_refiled(buckets, run_sizes, reserve_set, stopped, dnow_iso, refiled_n,
             _fsync_dir(os.path.dirname(plans[0][0]))
             _fsync_dir(os.path.dirname(state_path("follow_up_cursor")))
         while plans:
-            path, ptmp, ino, size, removed = plans[0]
+            path, ptmp, ino, size, removed, kinds = plans[0]
             cur = os.stat(path)
             if cur.st_ino != ino or cur.st_size != size:
                 raise _TrimAbort("bucket %s changed before its rename" % os.path.basename(path))
@@ -486,6 +485,9 @@ def _trim_refiled(buckets, run_sizes, reserve_set, stopped, dnow_iso, refiled_n,
             out["bytes_before"] += size
             out["bytes_after"] += os.path.getsize(path)
             out["lines_removed"] += removed
+            # Counted here, at the rename, never at the read: on an abort every count describes only buckets that
+            # were actually rewritten (or left as they were), so the by-kind removals always sum to lines_removed.
+            _add_counts(out, kinds)
     except _TrimAbort as why:
         out["abandoned"] = str(why)
         LOG.error("re-file trim abandoned, originals kept: %s", why)
@@ -499,6 +501,11 @@ def _trim_refiled(buckets, run_sizes, reserve_set, stopped, dnow_iso, refiled_n,
                     os.unlink(p)
                 except OSError:
                     LOG.exception("could not remove trim temp %s", p)
+
+
+def _add_counts(out: dict, kinds: dict) -> None:
+    for k, v in kinds.items():
+        out[k] += v
 
 
 def _carriers(stats: dict) -> list:

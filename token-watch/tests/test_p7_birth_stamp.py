@@ -55,6 +55,9 @@ def obs_rows():
 def run_with(entries, now, token_state):
     saved = (follow_up.due_now, follow_up._buckets_to_read, follow_up._buckets_too_old, follow_up.providers.token_state,
              follow_up.promote.run, follow_up.summary.build)
+    # ⚠ IN-MEMORY due_now STUB: no bucket file exists on disk, so if this run is ever BOUNDED the re-file trim finds
+    # nothing to remove against refiled_n > 0, abandons, and the run exits 1 (stage error refile_trim). That is the
+    # trim working, not a bug: a bounded run here needs real bucket files -- see test_p10_bound_exit.py's harness.
     follow_up.due_now = lambda b: list(entries)
     follow_up._buckets_to_read = lambda n: [now.replace(minute=0, second=0, microsecond=0) - timedelta(hours=1)]
     follow_up._buckets_too_old = lambda n: 0

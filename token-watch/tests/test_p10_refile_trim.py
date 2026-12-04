@@ -273,6 +273,9 @@ tr = st["refile_trim"]
 check("T5a first rename refused: both buckets original, abandoned, exit 1, no temp",
       read(PA) == A0 and read(PB) == B0 and tr["buckets_trimmed"] == 0 and "PermissionError" in (tr["abandoned"] or "")
       and follow_up.exit_code(st) == 1 and not temps(), (tr, temps()))
+check("T5a COUNTS ON ABORT: nothing renamed, so every removal and keep count is zero",
+      all(tr[k] == 0 for k in ("lines_removed", "lines_removed_deferred", "lines_removed_not_yet_due",
+                               "lines_kept", "blank_lines_kept")), tr)
 fresh(A0, B0)
 with ReplaceHook(fail_on=2):
     st = run_with(stepping(100))
@@ -282,6 +285,11 @@ check("T5b second rename refused: A trimmed, B original, one bucket counted, exi
       and follow_up.exit_code(st) == 1 and not temps(), (tr, temps()))
 check("T5b nothing lost: B's originals and the forward copies both stand",
       set(mints(PA)) | set(mints(PB)) | set(mints(FWD)) == ALL_MINTS)
+check("T5b COUNTS ON ABORT describe A alone: removals by kind sum to lines_removed = A's removed lines, "
+      "kept = A's kept lines",
+      tr["lines_removed"] > 0
+      and tr["lines_removed_deferred"] + tr["lines_removed_not_yet_due"] == tr["lines_removed"]
+      and tr["lines_removed"] == sum(1 for r in A0.splitlines() if r.strip()) - len(mints(PA)) and tr["lines_kept"] == len(mints(PA)), tr)
 
 print(NL + "=== T6. A CRASHED TRIM'S TEMP IS REMOVED; ANY OTHER .tmp IS NOT")
 fresh(A0, B0)
@@ -318,6 +326,8 @@ try:
     check("T7 abandoned 'would remove 9 lines but the re-file wrote 8', buckets untouched, no temp",
           "would remove 9 lines but the re-file wrote 8" in (out["abandoned"] or "")
           and read(PA) == A0 and read(PB) == B0 and not temps(), out)
+    check("T7 COUNTS ON ABORT: every count (bytes included) is zero",
+          all(out[k] == 0 for k in out if k not in ("abandoned",)), out)
     fresh(A0, B0)
     out = direct(9)
     check("T7 CONTROL: the matching count with the lock held trims both buckets",
