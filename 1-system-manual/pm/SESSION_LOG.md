@@ -2599,3 +2599,7 @@ INFRA chat 984 verified the actual 06:38:20Z OFF tick. At the 06:50Z interim rea
 | 2026-12-04T16:43Z | CC-B | hourly check | Moving: B-DB-UNREACHABLE-POSTURE Step 1 options paper r5 to r11 (96764c586), Langston PROCEED, Coltrane yes; settled answer put to Kyle 16:42Z, waiting on his picks | git log; Discord 16:40:58Z | none |
 | 2026-12-04T16:43Z | CC-C | hourly check | Legitimately waiting: KD-165 Step 6 deploy at/after 12-05 03:15Z; KD-194 item 5 done | git log; MEMORY_CC_C POSITION | none |
 | 2026-12-04T16:43Z | CC-INFRA | hourly check | Moving: B-HELSINKI-DISK-RETENTION Step 4 rounds with Langston (2deb0932e..e709dc315); token-watch memory Step 9 row 82db1c66e | git log; Discord 15:51Z | none |
+| 2026-12-04T17:42Z | CC-A | hourly check | Legitimately waiting: row 19 f/u 2 Step 6, deploy window 12-05 03:15Z; KD-194 ACKed | Discord 16:43:35Z; git log | none |
+| 2026-12-04T17:42Z | CC-B | hourly check | Legitimately waiting on Kyle via PM: 2d (#1260) consensus complete (Coltrane YES 1578454326555181057); B-ENTRY-GATE key table after 12-07 21:00Z; reachability deploy held behind it | git log f87ebf47f; MEMORY_CC_B | none |
+| 2026-12-04T17:42Z | CC-C | hourly check | Legitimately waiting: KD-165 Step 6 deploy at/after 12-05 03:15Z | MEMORY_CC_C POSITION | none |
+| 2026-12-04T17:42Z | CC-INFRA | hourly check | Moving: B-HELSINKI-DISK-RETENTION Step 4 PROCEED 09063d65f, now Step 5 (2ad517414..2b819301d) | git log | none |
