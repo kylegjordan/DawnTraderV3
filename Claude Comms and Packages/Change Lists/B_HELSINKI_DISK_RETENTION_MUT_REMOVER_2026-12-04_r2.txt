@@ -1,0 +1,35 @@
+line  80 killed (exit 1)    DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+line 116 killed (exit 1)    if False:
+line 119 killed (exit 1)    if False:
+line 121 killed (exit 1)    if False:
+line 136 killed (exit 1)    if age < ATIME_TERM_AFTER_S:
+line 142 killed (exit 1)    if False:
+line 144 killed (exit 1)    if False:
+line 159 killed (exit 1)    st = e.stat(follow_symlinks=True)
+line 165 killed (exit 1)    if False:
+line 168 killed (exit 1)    if False:
+line 192 killed (exit 1)    if False:
+line 200 killed (exit 1)    if False:
+line 208 killed (exit 1)    a_cut = now - COLTRANE_AGE_S if form == "mtime_and_atime" else None
+line 236 killed (exit 1)    if False:
+line 246 killed (exit 1)    pass
+line 255 killed (exit 1)    pass
+line 277 killed (exit 1)    st = os.stat(n, dir_fd=fd, follow_symlinks=True)
+line 281 killed (exit 1)    if False:
+line 286 killed (exit 1)    if False:
+line 361 killed (exit 1)    if False:
+line 365 killed (exit 1)    if False:
+line 367 killed (exit 1)    if False:
+line 371 killed (exit 1)    if False:
+line 377 killed (exit 1)    if False:
+line 380 killed (exit 1)    if False:
+line 382 killed (exit 1)    if False:
+line 402 killed (exit 1)    due = sorted(skipped)
+line 415 killed (exit 1)    pass
+line 418 SURVIVED           rec = _attempt(tmp_fd, tmp_real, dev, name, form, now, dry, census=before if mod
+line 424 killed (exit 1)    if a in ("held", "changed") and rec.get("class") != "excluded":
+line 436 killed (exit 1)    pass
+line 459 killed (exit 1)    if False:
+line 489 killed (exit 1)    return 0
+CONTROL unmutated exit 0
+SURVIVORS 1 of 33: [(418, 'rec = _attempt(tmp_fd, tmp_real, dev, name, form, now, dry, census=before if mode != "retry" else {})')]

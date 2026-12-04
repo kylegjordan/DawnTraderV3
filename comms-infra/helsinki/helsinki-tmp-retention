@@ -19,6 +19,9 @@ not move when a file deep inside it changes, so a checkout being written into ca
     the run says which form it applied ("mtime_only" or "mtime_and_atime") in its summary line.
 The walk never changes what it measures: directories are opened O_NOATIME|O_NOFOLLOW, entries are only lstat'd,
 and it never leaves the /tmp filesystem. A tree that holds a mount point, or that cannot be read, is KEPT.
+It does not measure SIZE. What a run freed is read off the filesystem (`df -B1 /` before and after), never summed from
+its own records: a per-entry figure would be a second walk of every removed tree that agrees with df only when
+nothing else writes to / in between (Langston, Step 4, 1578433317550948444 condition 2).
 
 SAFE AT THE MOMENT OF DELETION (P8, OBJ-8):
   - every process's /proc/<pid>/fd/*, /proc/<pid>/cwd and /proc/<pid>/maps is read; an entry any of them points
@@ -93,11 +96,17 @@ def now_s():
     return utc().timestamp()
 
 
+_COLTRANE_UID = []
+
+
 def coltrane_uid():
-    try:
-        return pwd.getpwnam(COLTRANE_USER).pw_uid
-    except KeyError:
-        return None
+    """Resolved once per process: a pass is minutes long and the account does not change inside it."""
+    if not _COLTRANE_UID:
+        try:
+            _COLTRANE_UID.append(pwd.getpwnam(COLTRANE_USER).pw_uid)
+        except KeyError:
+            _COLTRANE_UID.append(None)
+    return _COLTRANE_UID[0]
 
 
 # ─────────────────────────────── classification and age ───────────────────────────────
@@ -273,6 +282,9 @@ def _rm_inside(fd, dev):
                 raise OSError("mount point inside, not removed: %s" % n)
             cfd = os.open(n, DIR_FLAGS, dir_fd=fd)
             try:
+                fst = os.fstat(cfd)
+                if (fst.st_dev, fst.st_ino) != (st.st_dev, st.st_ino) or fst.st_dev != dev:
+                    raise OSError("replaced before removal: %s" % n)
                 _rm_inside(cfd, dev)
             finally:
                 os.close(cfd)
@@ -294,38 +306,6 @@ def remove_entry(tmp_fd, name, st, dev):
         os.rmdir(name, dir_fd=tmp_fd)
     else:
         os.unlink(name, dir_fd=tmp_fd)
-
-
-def _alloc(tmp_fd, name, st, dev):
-    """Allocated bytes of an entry and its tree, measured before removal (lstat only)."""
-    total = st.st_blocks * 512
-    if not stat.S_ISDIR(st.st_mode):
-        return total
-    stack = []
-    try:
-        stack.append(os.open(name, DIR_FLAGS, dir_fd=tmp_fd))
-    except OSError:
-        return total
-    while stack:
-        fd = stack.pop()
-        try:
-            with os.scandir(fd) as it:
-                for e in it:
-                    try:
-                        s = e.stat(follow_symlinks=False)
-                    except OSError:
-                        continue
-                    total += s.st_blocks * 512
-                    if stat.S_ISDIR(s.st_mode) and s.st_dev == dev:
-                        try:
-                            stack.append(os.open(e.name, DIR_FLAGS, dir_fd=fd))
-                        except OSError:
-                            pass
-        except OSError:
-            pass
-        finally:
-            os.close(fd)
-    return total
 
 
 # ─────────────────────────────── state, log, lock ───────────────────────────────
@@ -399,8 +379,6 @@ def _attempt(tmp_fd, tmp_real, dev, name, form, now, dry, census=None):
     why = age_reason(tmp_fd, name, st2, dev, m_cut, a_cut)
     if why:
         return dict(rec, action="changed", reason=why)
-    size = _alloc(tmp_fd, name, st2, dev)
-    rec["bytes"] = size
     if dry:
         return dict(rec, action="would_remove")
     try:
@@ -435,14 +413,12 @@ def run_pass(state, mode):
             print(json.dumps(start, sort_keys=True))
         else:
             append_line(start)          # no evidence line, no removal: a failure here exits 3 before anything goes
-        counts, freed, failed, new_skipped = {}, 0, False, {}
+        counts, failed, new_skipped = {}, False, {}
         for name in names:
             rec = _attempt(tmp_fd, tmp_real, dev, name, form, now, dry, census=None if mode == "retry" else before)
             a = rec["action"]
             key = "%s/%s" % (rec.get("class", "?"), a)
             counts[key] = counts.get(key, 0) + 1
-            if a in ("removed", "would_remove"):
-                freed += rec.get("bytes", 0)
             if a == "error":
                 failed = True
             if a in ("held", "changed") and mode != "retry" and rec.get("class") != "excluded":
@@ -463,7 +439,7 @@ def run_pass(state, mode):
             state["last_run"] = {"ts": iso(), "mode": mode, "form": form}
             save_state(state)
         summary = {"kind": "summary", "ts": iso(), "mode": mode, "form": form, "counts": counts,
-                   "freed_bytes": freed, "skipped_for_retry": len(new_skipped), "failed": failed}
+                   "skipped_for_retry": len(new_skipped), "failed": failed}
         if dry:
             print(json.dumps(summary, sort_keys=True))
         else:
