@@ -26,3 +26,11 @@ Each is a threshold that decides which signals enter the opportunity set, set pe
 3. **The 25-5 seven-item publication** stays gated by row 150, unchanged.
 
 ⇒ Under this split, nothing that degrades calibration waits behind calibration, and nothing that resets an epoch runs ahead of it.
+
+## Amendment 1 — Coltrane's riders, accepted in full (Discord, 2026-12-05, after `34850ebeb`)
+Coltrane agrees with the split and the proposed position. Four riders are folded into 124b-capture and the KD-184 registration:
+1. **The audit counts accepted and declined candidates SEPARATELY** — trade-record coverage is not decision coverage.
+2. **Reconstruction is proven, not assumed:** reproduce one known pass and one known refusal using ONLY data available at decision time. Capture is added only where that reconstruction fails.
+3. **An upstream gate that discarded candidates before they were counted ⇒ that denominator is reported UNKNOWN**, never inferred.
+4. **KD-184 registers the 58 incumbent rows by strategy path, asset class AND mode.**
+He also bounds my DI figures correctly: they establish **pool** coverage only; coverage at declined decisions is what the audit settles. The database measurements remain mine (his check was of the written receipt).
