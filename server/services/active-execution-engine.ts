@@ -558,6 +558,7 @@ import { PaperNoTriggerRail, productionPaperRailDeps, paperRailKey, type PaperRa
 import { getStrategyDependency, type RegimeStability } from '../config/strategy-governance.js';
 import { INTERIM_NO_POSTURE_MODE, type StrategyMode, type StrategyModeOverlay } from '../core/governance/strategy-modes.js';
 import { instrumentAlertKey } from './instrument-alert-keys.js';
+import { withPositionClose } from './execution/position-close-latch.js';
 
 interface ExitCondition {
   // B-CLOSE-WRITER-COSTS P-15 (C-2): the member list lives ONCE, in `trade-close-reason.ts` (`EXIT_CONDITION_TYPES`),
@@ -2483,7 +2484,17 @@ export class ActiveExecutionEngine {
     }
   }
 
+  /**
+   * ⛔ B-DB-UNREACHABLE-POSTURE PL-7 (#1260): the never-filled drop books and deletes the position, so it takes the same
+   * per-position close latch as `closePosition` — a drop and a close of one position never interleave.
+   * ⛔ `dropPendingMakerOnFlatten` calls this and must NOT take the latch itself: the latch is not re-entrant.
+   */
   private async _dropUnfilledMaker(position: any, why: string, evaluatedAtMs?: number, refusalEvidence?: PaperMakerRefusalEvidence): Promise<boolean> {
+    return withPositionClose(this.mode, position.id, () =>
+      ActiveExecutionEngine.prototype._dropUnfilledMakerBody.call(this, position, why, evaluatedAtMs, refusalEvidence));
+  }
+
+  private async _dropUnfilledMakerBody(position: any, why: string, evaluatedAtMs?: number, refusalEvidence?: PaperMakerRefusalEvidence): Promise<boolean> {
     if (this.mode === 'paper' && position.assetClass === 'xstock_spot') {
       const tradeId = position.metadata?.tradeId;
       const action = `was due to be dropped as never filled (${why})`;
@@ -4831,7 +4842,18 @@ export class ActiveExecutionEngine {
     return false;
   }
 
-  private async closePosition(
+  /**
+   * ⛔ B-DB-UNREACHABLE-POSTURE PL-7 (#1260): every close of a position runs under the process-wide close latch
+   * (`execution/position-close-latch.ts`) — one close of a given position at a time, across every engine instance and
+   * the stop flow's orphan close, and never while the hard reset runs. A second closer WAITS, then runs the body,
+   * which re-reads the position and finds it gone. The body is reached through the prototype so a test driving this
+   * method with a fake `this` still runs the real body.
+   */
+  private async closePosition(...args: Parameters<ActiveExecutionEngine['_closePositionBody']>): Promise<void> {
+    return withPositionClose(this.mode, args[0], () => ActiveExecutionEngine.prototype._closePositionBody.apply(this, args));
+  }
+
+  private async _closePositionBody(
     positionId: string,
     exitPrice: number,
     exitCondition: ExitCondition,

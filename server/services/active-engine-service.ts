@@ -21,6 +21,7 @@ import { i1TradeLifecycleDiagnostics } from './i1-trade-lifecycle-diagnostics.js
 import { livePricingAdapter } from './live-pricing-adapter.js';
 import { asValidAssetClass } from '../../shared/asset-classes.js';
 import { resolveFillDepthGateConfig } from './execution/depth-gate-config.js';
+import { withModeShared, withPositionClose } from './execution/position-close-latch.js';
 import { getFrictionForAssetClass } from '../core/math/cost-model.js';
 import { computeRealizedPnl, referenceFillPrice, closeFillCosts } from '../core/math/trade-pnl.js';
 import { rtbMetricsService } from './rtb-metrics-service.js';
@@ -420,6 +421,18 @@ export function getOrchestratorByMode(mode: 'paper' | 'live'): any | null {
  */
 async function closeStaleRecordAtReference(
   mode: 'paper' | 'live', trade: any, position: ActiveOpenPosition | null = null,
+): Promise<'closed' | 'already_closed' | 'left_open'> {
+  // B-DB-UNREACHABLE-POSTURE PL-7 (#1260): with a position in hand this is a close of THAT position, so it shares the
+  // per-position latch with the engine's own close paths. With no position (the record's position is already gone)
+  // there is nothing to latch on, so it takes only the mode gate shared - which keeps it out of a running hard reset;
+  // the database writer guard covers a concurrent booking of the same record.
+  return position
+    ? withPositionClose(mode, position.id, () => closeStaleRecordAtReferenceBody(mode, trade, position))
+    : withModeShared(mode, () => closeStaleRecordAtReferenceBody(mode, trade, position));
+}
+
+async function closeStaleRecordAtReferenceBody(
+  mode: 'paper' | 'live', trade: any, position: ActiveOpenPosition | null,
 ): Promise<'closed' | 'already_closed' | 'left_open'> {
         const guarded = mode === 'paper' && trade.assetClass === 'xstock_spot';
         if (guarded && !position && !hasPaperXstockEntryFill(trade)) {

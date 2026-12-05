@@ -192,6 +192,7 @@ import { eq, desc, asc, and, gte, gt, lte, inArray, sql, isNotNull, isNull } fro
 import type { SQL } from "drizzle-orm";
 import { NON_OUTCOME_CLOSE_REASONS, BOOKED_CLOSE_REASONS } from "./services/trade-close-reason";
 import type { TradeCloseReason } from "./services/trade-close-reason";
+import { withModeExclusive } from "./services/execution/position-close-latch";
 /** A closed_trades write payload whose `closeReason`, when present, is a TradeCloseReason (B-CLOSE-WRITER-COSTS P-15). */
 type ClosedTradeWrite<T> = Omit<T, 'closeReason'> & { closeReason?: TradeCloseReason | null };
 export type RestoredRecordWrite = Omit<InsertClosedTrade, 'mode' | 'closeReason'>;
@@ -5223,7 +5224,11 @@ export class DatabaseStorage implements IStorage {
     console.log(`[B7.A][DB] Starting hard reset for mode=${mode}`);
     
     try {
-      const result = await db.transaction((tx) => resetActiveEngineTables(tx, mode, paperResetPermit));
+      // B-DB-UNREACHABLE-POSTURE PL-7 (#1260): the reset closes every open record of this mode and deletes every
+      // position in one statement, so it takes the mode's close gate EXCLUSIVE - no per-position close is mid-flight
+      // while it runs and none starts until it returns. If closes are still in flight after RESET_GATE_WAIT_MS it
+      // throws CloseGateTimeoutError and changes nothing; the caller rethrows to the operator.
+      const result = await withModeExclusive(mode, () => db.transaction((tx) => resetActiveEngineTables(tx, mode, paperResetPermit)));
       console.log(`[B7.A][DB] Hard reset complete: ${result.closedTrades} trades closed, ${result.clearedPositions} positions cleared`);
       return result;
     } catch (error) {
