@@ -2633,3 +2633,8 @@ INFRA chat 984 verified the actual 06:38:20Z OFF tick. At the 06:50Z interim rea
 | 2026-12-05 00:42Z | CC-B | hourly check | legitimately waiting on Kyle via PM (2d #1260 picks, KD-195 answer put 12-04 16:42Z) | git log, MEMORY_CC_B POSITION, Discord | none (waiting on Kyle) |
 | 2026-12-05 00:42Z | CC-C | hourly check | legitimately waiting: KD-165 Step 6 deploy at/after 03:15Z | git log, MEMORY_CC_C POSITION, Discord | none |
 | 2026-12-05 00:42Z | CC-INFRA | hourly check | legitimately waiting: retention item 8 on the 12-05 runs; 60d134a3 grade 06:00Z | git log, Discord | none |
+| 2026-12-05T01:42:03Z | PM Claude | CC-INFRA | alert-followup 3b286502 | Database map: drift | due over 24 h; ask: acting | message the owner: received first, acting second | alert-followup 1.0 (B-TOKEN-ECONOMY amd-1 P8); full id 3b286502-a9ff-4f19-a19e-4cdcd5c075a9 |
+| 2026-12-05 01:42Z | CC-A | hourly check | legitimately waiting: 03:15Z deploy of 27e33d6c9 (crew-agreed order, Langston PROCEED 1578575797587943437); B-DB-SIZE-RELIEF Step 10 pin 3c4cb292d | git log, MEMORY_CC_A POSITION, Discord | none |
+| 2026-12-05 01:42Z | CC-B | hourly check | legitimately waiting: on Kyle (KD-195 picks) and KD-185 hold on its four batches until B-ENTRY-GATE closes | MEMORY_CC_B POSITION, Discord 1578574148672684083 | none (waiting on Kyle) |
+| 2026-12-05 01:42Z | CC-C | hourly check | moving: KD-165 re-cut 864127d7c PROCEED, placed 15ac0d59c; deploys after OLD's ENGINE RESUMED | git log, MEMORY_CC_C POSITION, Discord | none |
+| 2026-12-05 01:42Z | CC-INFRA | hourly check | legitimately waiting on 12-05 runs; FOLLOWUP alert 3b286502 (Database map drift, >24 h uncited) | alert-followup.mjs, MEMORY_CC_INFRA POSITION | alert follow-up 89860c62 (delivered) |
