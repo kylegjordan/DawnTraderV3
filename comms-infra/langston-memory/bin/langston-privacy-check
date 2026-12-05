@@ -262,8 +262,11 @@ def _open_noatime(path, flags, pop):
 def _walk_noatime(root, pop):
     """os.walk(root) top-down, followlinks=False, errors ignored - the same (dirpath, dirs, files) triples - but
     each directory is listed through an O_NOATIME descriptor, so listing it leaves its access time alone.
-    Classification matches os.walk: an entry that is a directory (a symlink to one included) goes in `dirs`,
-    everything else in `files`; a symlinked directory is listed in `dirs` but never descended into."""
+    Classification is by the ENTRY ITSELF, never its target: a real directory goes in `dirs`, everything else -
+    a symlink included, whatever it points at - goes in `files`, where copies_in() counts and skips it.
+    ⛔ B-HELSINKI-DISK-RETENTION §9r: resolving a link (is_dir() that follows, realpath, readlink) moves the
+    LINK's own access time on relatime, and O_NOATIME cannot prevent it (it applies to descriptors only). The
+    scan must therefore never learn a link's target type - a link is counted, never resolved, never followed."""
     stack = [root]
     while stack:
         top = stack.pop()
@@ -271,15 +274,15 @@ def _walk_noatime(root, pop):
             fd = _open_noatime(top, _DIR_FLAGS | (0 if top == root else os.O_NOFOLLOW), pop)
         except OSError:
             continue
-        # Classify INSIDE the descriptor's lifetime: an entry the kernel types as a symlink (DT_LNK) is resolved
-        # by is_dir() with fstatat() against THIS descriptor, so after os.close(fd) it fails (or, worse, hits
-        # whatever reused the number) and a symlinked directory would be filed as a plain file.
+        # Classify INSIDE the descriptor's lifetime: when d_type is unknown, is_dir() falls back to fstatat()
+        # against THIS descriptor, so after os.close(fd) it fails (or hits whatever reused the number).
+        # follow_symlinks=False: the entry's own type, so a link is never resolved (§9r).
         dirs, files = [], []
         try:
             with os.scandir(fd) as it:
                 for e in it:
                     try:
-                        is_dir = e.is_dir()
+                        is_dir = e.is_dir(follow_symlinks=False)
                     except OSError:
                         is_dir = False
                     (dirs if is_dir else files).append(e.name)
@@ -305,34 +308,41 @@ def copies_in(roots, live_memory, reader, public_source=None):
     live_key_lines = len(keys)
     pub, pub_record = public_lines(keys, public_source)
     keys -= pub
-    live_real = os.path.realpath(live_memory)
+    live_st = os.stat(live_memory)
+    live_ident = (live_st.st_dev, live_st.st_ino)
     pop = {"walked": 0, "text_scanned": 0, "skipped_binary": 0, "skipped_unreadable_by_root": 0,
-           "skipped_not_regular": 0, "skipped_symlinked_dir": 0, "matched": 0,
+           "skipped_not_regular": 0, "skipped_symlink": 0, "matched": 0,
            "matched_not_readable_by_reader": 0, "opened_without_noatime": 0, "public_lines": pub_record,
            "live_key_lines": live_key_lines}
     found, seen = [], set()
     for root in roots:
         for dp, dirs, files in _walk_noatime(root, pop):
-            # ⛔ FINDING-2: os.walk does not follow a symlinked directory, and it lands in `dirs`, not
-            #    `files` - so a copy under one was neither scanned nor counted. It is COUNTED now; it is
-            #    still not followed (following would let a link loop or leave the scan root).
-            pop["skipped_symlinked_dir"] += sum(1 for d in dirs if os.path.islink(os.path.join(dp, d)))
+            # ⛔ FINDING-2: a symlink - to a directory or to a file - is COUNTED, never followed (following
+            #    would let a link loop or leave the scan root) and never RESOLVED (§9r: resolving moves its
+            #    access time). The type check runs on lstat() BEFORE anything is recorded as seen, and the
+            #    seen-key is the entry's own (device, inode): under the old realpath() key a link walked
+            #    before the copy it points at put the copy's path in `seen`, and the copy was then skipped
+            #    as already-seen - a copy hidden by a link to it (§9r, the link-first hole, `a5273ad6d`).
             for f in files:
                 p = os.path.join(dp, f)
-                real = os.path.realpath(p)
-                if real in seen:
-                    continue
-                seen.add(real)
-                pop["walked"] += 1
                 try:
                     st = os.lstat(p)
                 except OSError:
+                    pop["walked"] += 1
                     pop["skipped_unreadable_by_root"] += 1
+                    continue
+                ident = (st.st_dev, st.st_ino)
+                if ident in seen:
+                    continue
+                seen.add(ident)
+                pop["walked"] += 1
+                if stat.S_ISLNK(st.st_mode):
+                    pop["skipped_symlink"] += 1
                     continue
                 if not stat.S_ISREG(st.st_mode):
                     pop["skipped_not_regular"] += 1
                     continue
-                if real == live_real:
+                if ident == live_ident:
                     continue
                 try:
                     with os.fdopen(_open_noatime(p, _FILE_FLAGS, pop), "rb") as fh:
@@ -904,7 +914,18 @@ def self_test():
         linkroot = mkdir("scan-with-link", 0o755)
         os.symlink(outside, os.path.join(linkroot, "linked-dir"))
         rl = evaluate(dict(closed, scan_roots=[linkroot]))
-        check("FINDING-2: a symlinked directory is counted", rl["scan"]["population"]["skipped_symlinked_dir"], 1)
+        check("FINDING-2: a symlinked directory is counted", rl["scan"]["population"]["skipped_symlink"], 1)
+        check("  ...and it was not followed: the copy behind it is not matched", rl["scan"]["population"]["matched"], 0)
+        # §9r link-first hole: a link walked BEFORE the copy it points at must not hide the copy. The link sits
+        # in the scan root and the copy in a subdirectory; the walk yields a directory's files before it
+        # descends, so the link is always reached first.
+        lf = mkdir("scan-link-first", 0o755)
+        lf_copy = make("scan-link-first/sub/the-copy.md", 0o600, copy_text)
+        os.symlink(lf_copy, os.path.join(lf, "a-link-to-the-copy"))
+        rlf = evaluate(dict(closed, scan_roots=[lf]))
+        check("§9r: a link walked before its target does not hide the copy",
+              rlf["scan"]["population"]["matched_not_readable_by_reader"], 1)
+        check("  ...and the link itself is counted, not resolved", rlf["scan"]["population"]["skipped_symlink"], 1)
         check("FINDING-3: the scan publishes its reach", "LINE-PRESERVING" in rl["scan"]["claim"], True)
         # B-HELSINKI-DISK-RETENTION C-3: the scan leaves access times alone - files AND directories - and a plain
         # read of the same kind of aged file would have moved it (the positive control: without it, a filesystem
@@ -916,22 +937,32 @@ def self_test():
         a_files = [make("scan-aged/sub/unrelated.md", 0o644, "nothing shared here" + NL),
                    make("scan-aged/root-only-copy.md", 0o600, copy_text)]
         a_dirs = [os.path.join(aged, "sub"), aged]
+        # §9r: links to a file and to a directory - the scan must count them without resolving either
+        a_links = [os.path.join(aged, "link-to-file"), os.path.join(aged, "link-to-dir")]
+        os.symlink(a_files[0], a_links[0])
+        os.symlink(os.path.join(aged, "sub"), a_links[1])
         ctl_file = make("aged-control/plain.md", 0o644, "control" + NL)
         ctl_dir = os.path.join(top, "aged-control")
         old_a, old_m = time.time() - 10 * 86400, time.time() - 20 * 86400   # older than a day: relatime WOULD refresh
-        for t in a_files + a_dirs + [ctl_file, ctl_dir]:
+        ctl_link = os.path.join(ctl_dir, "control-link")
+        os.symlink(ctl_file, ctl_link)
+        for t in a_files + a_dirs + a_links + [ctl_file, ctl_dir, ctl_link]:
             os.utime(t, (old_a, old_m), follow_symlinks=False)
         ra = evaluate(dict(closed, scan_roots=[aged]))
         apop = ra["scan"]["population"]
         check("C-3: the scan left every file and directory access time alone",
               [t for t in a_files + a_dirs if os.lstat(t).st_atime != old_a], [])
+        check("§9r: ...and every symlink's own access time too (it was counted, never resolved)",
+              [t for t in a_links if os.lstat(t).st_atime != old_a], [])
+        check("  ...and both links were counted", apop["skipped_symlink"], 2)
         check("  ...and it did read them: the root-only copy was matched", apop["matched_not_readable_by_reader"], 1)
         check("  ...and every descriptor carried O_NOATIME", apop["opened_without_noatime"], 0)
         with open(ctl_file, "rb") as fh:
             fh.read()
         os.listdir(ctl_dir)
-        check("  positive control: a plain read and listing DO move access time",
-              [os.lstat(t).st_atime != old_a for t in (ctl_file, ctl_dir)], [True, True])
+        os.path.realpath(ctl_link)
+        check("  positive control: a plain read, a listing and resolving a link DO move access time",
+              [os.lstat(t).st_atime != old_a for t in (ctl_file, ctl_dir, ctl_link)], [True, True, True])
         # P-6a.1 (FINDING-9): a 750 fence owned by the owner, but whose group another account holds
         shared = mkdir("shared-group-dir", 0o750)
         os.chown(shared, owner_uid, reader_gid)
