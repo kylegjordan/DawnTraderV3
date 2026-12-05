@@ -62,6 +62,17 @@ The deploy landed on a Friday, before the xStock weekend close (Saturday 01:00Z)
 - **NOT a discriminator:** `spread_provenance` is the literal `measured` on every xStock return path, including a correct market-closed row, so it is not read as pass/fail (the original "a `measured` label ⇒ FAIL" arm was wrong and is struck).
 - **The crypto rows are writer-liveness, not a control:** both classes go in ONE insert (`cost-environment-writer.ts:255-262`), so their populations are identical and no xStock-only skip path exists. The original "no xStock rows while crypto rows exist" arm is unreachable and is struck.
 
+**RESULT 2026-12-05 03:02Z — PASS (CC-C, read at or after 03:00Z per the amended criterion).** One `dt-sql` read of `cost_environment_snapshots`, `captured_at` between 2026-12-05 01:30Z and 03:00Z, grouped by class:
+
+| class | rows | `MARKET_CLOSED` | both spreads NULL | a 0 spread | `spread_reason` values | `build_sha` | first / last |
+|---|---|---|---|---|---|---|---|
+| xStock | 18 | 18 | 18 | 0 | `MARKET_CLOSED` only | `789108a17f8193be1bfe11a124bc4845ee74e28e` only | 01:31:01Z / 02:56:01Z |
+| crypto (writer liveness) | 18 | 0 | 0 | 0 | NULL only | `789108a17f8193be1bfe11a124bc4845ee74e28e` only | 01:31:01Z / 02:56:01Z |
+
+- Condition 1 holds: 18 of 18 xStock rows carry exactly `MARKET_CLOSED`, both spread values NULL, never 0. Condition 2 holds: one build, `789108a17…`, on every row. Condition 3 holds: 18 of the expected 18 rows (at least 17 required).
+- The NULL count can come out differently: the crypto rows in the same insert read 0 NULL spreads, so the instrument is not one that can only report NULL.
+- Decision (CC-C, as pre-registered): objective 7 PASS; alert `f60f165a` resolved with this commit as evidence; the `DEPLOY_WINDOWS` row 104 is closed. The `GOVERNANCE_EXCEPTIONS` row does NOT retire yet: it needs 3a (alert `4a698c60`, 2027-01-04T03:00Z) too, and 3c is still owed.
+
 ### 3c. Step 11 close condition (Langston, Step 4 #11 / Step 8)
 A real-PostgreSQL test of two rows straddling the retention cutoff (one exported and deleted, one kept), in addition to the existing harness test.
 
@@ -70,7 +81,7 @@ The batch closes only when all three are in AND what was decided on them is reco
 ## 4. What is unproven, stated as unproven
 
 - **Retention has never run on this table.** The first sweep with it registered is 2026-12-05 02:15Z, but no row is age-eligible until 2027-01-04. Falsified by 3a's FAIL.
-- **The weekend no-spread path has not been seen live** (3b). The harness covers it; the live read is owed.
+- ~~**The weekend no-spread path has not been seen live** (3b).~~ **Seen live 2026-12-05: 3b PASS, 18 of 18 rows** (see 3b RESULT).
 - **The crypto spread p95 is censored:** it reads exactly 0.02 (`MAX_COST_BOUND`) on every crypto row so far (16 of 16 in the first hour; 14 of 14 at Langston's read), while p50 reads about 0.36–0.41%. It is the cost ceiling, not a book observation, and `cache_unmarked` says the cache cannot tell a seeded default from a measurement. Recorded in the System Manual; the fix to the cache's missing mark stays at sprint row 123 `B-PROVENANCE-LOSS-CENSUS` (`#976`). Not a defect of this batch.
 - **No-trading-consumer is a census at a ref, not a guarantee.** Langston's census at `a8be4a03b` found zero routes and zero `client/` members; a later batch could add a reader.
 
