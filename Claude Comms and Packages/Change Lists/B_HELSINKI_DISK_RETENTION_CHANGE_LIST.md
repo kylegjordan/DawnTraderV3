@@ -585,3 +585,35 @@ NOT RE-READ: FINDING-6's differing-traversability leg is now exercised by the `:
 NOT RE-READ: no fresh reader was spawned for this change — it implements the reviewer's own specified fix; Langston is the second pass.
 
 **CI (pinned 2026-12-05):** run `47554687562` at head `56e583185` (contains `bc95dc406`), per job: TypeScript Check (baseline gate) success · Test Suite success · Build success · Docker Build success. The earlier run on `bc95dc406` itself (`47554207169`) was cancelled by the newer push, no jobs graded.
+
+### 9v. Langston PROCEED on §9u (`1578856619834347635`) — the fixed privacy check installed, the install re-recorded, both read-backs, fresh T0 (2026-12-05)
+
+**His PROCEED, and what it does not cover.** Re-derived at `2544aafb6` (`bc95dc406` byte-identical, sha256 `7d5101da093ad739…`): the fix lines (`:322`, `:362`, `:367`, `:370`), the FINDING-7 tuples by calling `copies_in()` himself, the `:367 → if True:` mutant failing exactly the two FINDING-7 checks, 110 `check(` sites. **RULED ON REPORTED FACT, outside his PROCEED:** 0 FAIL on the other 108 checks (needs root) and CI (pinned in §9u).
+**His notes, recorded as he asked:**
+- **The two FINDING-7 checks are the SOLE coverage of the alias branch.** The R-2 bucket invariants survive the `if True:` mutant (an alias is not a walked bucket), so nothing else would catch a regression there.
+- **Nit 5 is a discipline, not a mechanism.** The caveats sit at the counter's definition (`:310`, `:313`), but the receipt row (`:584`) carries `population` only, with no notes field: *"every R-1 receipt says so"* means each receipt I write quotes the upper-bound caveat by hand. Nothing enforces it.
+- **Where the fixed branch can fire in production.** `scan_roots()` is `/tmp` plus root's tempdir and `LIVE_MEMORY` is `/home/langston/MEMORY.md`, so the alias branch triggers only on a **same-filesystem** hard link under a scan root. If `/tmp` is its own mount, `st_dev` differs and such a file is an ordinary content match. Narrow — and a total blind spot before.
+
+**Install (Helsinki, 2026-12-05).**
+- Source: `git show bc95dc406:comms-infra/langston-memory/bin/langston-privacy-check`, sha256 `7d5101da093ad739bf5a5f002ec38b1a348e7555b6896fd725d38caf186e05a4`, 0 CR bytes; same hash at `origin/migration/aws-supabase`. Staged `/root/ic_pcfix/install_lpc`, same hash.
+- Service `inactive`, no process before the copy. Backup `/usr/local/bin/langston-privacy-check.pre-finding7-20261205-193338Z` = sha256 `6be64b41…` (the 12-04 install). `install -m 0750 -o root -g root` to a sibling, then `mv`.
+- **Install time 2026-12-05T19:33:38Z** (`/root/ic_inst/lpc_install_time_finding7`). Read back **with both paths asserted present (`test -s`)**: installed file sha256 `7d5101da…` = the blob. `ExecStart` unchanged (`/usr/local/bin/langston-privacy-check`).
+- Self-test from the INSTALLED path, as root: **110 PASS / 0 FAIL, exit 0** (`/root/ic_inst/lpc_selftest_finding7.out`), both FINDING-7 checks among them. This discharges the "other 108" leg he ruled on reported fact, as far as a root run reported by me can.
+
+**R-4 re-record — a DEVIATION from §8b, recorded as one (§9t).** `helsinki-tmp-retention --record-noatime-install 2026-12-05T19:33:38Z`, exit 0.
+- **Read-back 1:** `/opt/helsinki-tmp-retention/state.json` → `"noatime_installed_at": "2026-12-05T19:33:38Z"` (was `2026-12-04T17:15:39Z`). The log gained one line: `kind=noatime_install_recorded, previous=2026-12-04T17:15:39Z, value=2026-12-05T19:33:38Z, ts=19:33:55Z`.
+- **Read-back 2, interim:** a `--dry-run` at 19:34:03Z prints `form: mtime_only`, `form_why: "O_NOATIME installed 2026-12-05T19:33:38Z, only 0.0 d ago"`. **The read-back §9t names — the next DAILY summary — is the 2026-12-06 06:00Z run;** it goes here when it lands.
+- **The access-time term now arms at 2026-12-12T19:33:38Z** (was 2026-12-11T17:15:39Z).
+
+**Fresh T0 (§9s 4(c)) — `/root/ic_inst/t0b/`.**
+- **Population:** every top-level `/tmp` entry owned by `coltrane` holding anything modified in the 7 days before T0 — the §9c selection, unchanged — **183 trees**.
+- **Instrument:** `t0walk.py` (`O_NOATIME` directory descriptors, `lstat` fd-relative), as in §9c; symlinked directories not descended.
+- **Action:** 19:34:21Z → 19:34:31Z, every entry's atime set to 2000-01-01T00:00:00Z, deepest first, mtime passed back unchanged.
+- **Result:** 224,618 entries before and after, 0 only-before, 0 only-after. **224,618 of 224,618 at the far atime, 224,618 of 224,618 mtime unchanged.** Types: files 213,024 · directories 10,992 · symlinks 581 · other 21. All three error files empty.
+- **The old 12-04 T0 is VOID.** This reset overwrote its atimes, so the T+48h old sample due ≈ 12-06 17:23Z is not taken.
+
+**Next.**
+- 12-06 06:00Z daily run: read-back 2, plus that run's R-1 population block (`entries`, `walked`, every bucket, `opened_without_noatime` — **an upper bound, not a count** — and both invariants).
+- **T+24h at or after 2026-12-06T19:34:31Z** and **T+48h at or after 2026-12-07T19:34:31Z**: `t24walk.py /root/ic_inst/t0b/trees`, then grade against the unchanged §8b criterion. Each receipt carries the R-1 block.
+- **On a FAIL**, the access-time term must not arm on this record: a reviewed, logged hand edit removing `noatime_installed_at`, before **2026-12-12T19:33:38Z**, naming the reviewer.
+NOT RE-READ: the install receipts are commands I ran with their outputs quoted; no fresh reader — Langston is the second pass.
