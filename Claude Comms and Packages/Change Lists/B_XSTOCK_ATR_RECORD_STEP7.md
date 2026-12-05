@@ -1,0 +1,31 @@
+# B-XSTOCK-ATR-RECORD (KD-165, row 196a) — Step 7 first-pass verification record (CC-C)
+
+Build under test: `864127d7c896435dedc9c39d2f502f2481b81605`, `dt-deploy` record `deployed_at` 2026-12-05T03:20:57Z, pm2 `restart_time` 728 (Step-6 record: `B_XSTOCK_ATR_RECORD_STEP4.md`, commit `330c828ec`). Every read below re-checked `restart_time` = 728 and `dist/BUILD_SHA` = the sha above at the moment of reading. All database reads via `dt-sql` (`dt_reader`).
+
+## Interim reads, Saturday 2026-12-05 (xStock market shut until ~2026-12-07 01:00Z)
+
+### Objective 4 — `exit_decision_archive`, rows `captured_at > 2026-12-05T03:20:57Z`
+
+Positive control: the table's whole-population `count(*)` / `max(captured_at)` read 9043 / 02:31:58Z at 03:25Z, 9044 / 05:44:51Z at 06:24Z, 9045 / 08:03:51Z at 10:25Z, so the reader sees new rows as they land.
+
+| read at | cell (source × class) | rows | `atr_at_exit` non-null | source `mce_context` | `atr_at_exit` ≠ `atrAtOpen` |
+|---|---|---|---|---|---|
+| 04:24Z | all four | 0 | — | — | — |
+| 10:25Z | vts-runner × crypto_spot | 2 | 2 | 2 | 2 |
+| 10:25Z | active-execution-engine × crypto_spot | 0 | — | — | — |
+| 10:25Z | vts-runner × xstock_spot | 0 (market shut) | — | — | — |
+| 10:25Z | active-execution-engine × xstock_spot | 0 (market shut) | — | — | — |
+
+Row detail (first row): `vts_NEAR_EUR_mean_reversion_1796448052055`, SL_hit, held 23.98 min, `atr_at_exit` 0.1460785714 vs `atrAtOpen` 0.1455142857, `atrAtExitAsOf` 2026-12-05T05:43:51.660Z (60 s before the 05:44:51Z capture), `atrAtExitStaleValue` null.
+
+**Status: PARTIAL.** The vts × crypto cell is filled (2/2, fresh `mce_context`) and meets the discriminator. The other three cells have no post-deploy population yet. The active crypto cell needs a paper crypto exit (8 in the 48 h before deploy; 0 since). Both xStock cells wait for the reopen.
+
+### Objective 1 — opens after deploy
+
+- `vts_open_trades` crypto opened after deploy: 4 of 4 had `context.atrAtOpen > 0` at 04:24Z. This is the crypto control and was already true before the fix.
+- `closed_trades` opened after deploy: 0 rows at 04:24Z and 10:25Z, in either class. All 20 `active_open_positions` rows predate the deploy: 16 xStock with `atr_at_open` 0 (the pre-fix baseline) and 4 crypto with `atr_at_open` > 0.
+- **Status: not yet readable** for xStock.
+
+### Objectives 2, 3, 5, 6, 7
+
+These need xStock opens and closes on this build, so the earliest read is after the 2026-12-07 ~01:00Z reopen. Objective 5 needs closes of xStock positions **opened after deploy**, so it is due after the first such close; the read window stays [03:20:57Z, read] on restart 728. I make no restart or build change of my own before these reads.
