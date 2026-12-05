@@ -583,3 +583,5 @@ NOT RE-READ: FINDING-6's differing-traversability leg is now exercised by the `:
 
 **Next, on PROCEED:** CI run id pinned here, 4/4 per job, on a head containing this commit → install → `--record-noatime-install` → the two R-4 read-backs → fresh T0 → T+24h / T+48h receipts with the R-1 block (upper-bound caveat), before 2026-12-11T17:15:39Z. The 12-10T17:00Z hand-edit fallback stands.
 NOT RE-READ: no fresh reader was spawned for this change — it implements the reviewer's own specified fix; Langston is the second pass.
+
+**CI (pinned 2026-12-05):** run `47554687562` at head `56e583185` (contains `bc95dc406`), per job: TypeScript Check (baseline gate) success · Test Suite success · Build success · Docker Build success. The earlier run on `bc95dc406` itself (`47554207169`) was cancelled by the newer push, no jobs graded.
