@@ -51,6 +51,7 @@ export const OPEN_FAIL_STAGES = [
   'GUARDRAIL_BLOCK', // guardrail rejection — return label only; already counted via recordBlock, NOT recorded as openFailed
   'EV_REJECT', // Net-Expectancy gate (11.8B)
   'SIZING_INVALID', // quantity <= 0 / no valid portfolio value
+  'SETTINGS_STALE', // B-DB-UNREACHABLE-POSTURE PL-1 (#1260): the oldest cached settings are older than active_execution.settings_max_age_ms (or that ceiling is unreadable) — no new position is opened on them (settings-staleness-gate.ts)
   'STAMP_MISSING', // B-SIZING-DEC-RESTORE 2d: a signal reached execution entry with no valid carried class stamp (refused, never re-derived). The old UNCLASSIFIABLE stage (no writer since the class stopped being re-derived) was deleted in B-SYMBOL-CLASS-IDENTITY G2a r2 — DELETED_COMPONENTS_LOG
   'DEPTH_GATE', // 24/5 book-depth-sufficiency gate (no_book/stale/thin/insufficient)
   'LIVENESS_GATE', // P19-B6.6 (#236): xStock price-discovery-liveness (flat_last/no_data/sparse/timeout)

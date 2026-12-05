@@ -61,6 +61,7 @@ import { KrakenService } from '../exchanges/kraken/kraken.js';
 // B72 (2026-05-05): MONITOR_INTERVAL_MS + CONTINUOUS_PROMOTION_INTERVAL_MS
 // moved to module='active_execution'.
 import { getCachedNumberRequired, getCachedConstant, GLOBAL_KEY } from './module-constants-service.js';
+import { readSettingsStaleRefusal } from './settings-staleness-gate.js';
 import {
   VenueQuietState, classVerdict, classifyKnobError, configKey, reasonFamilyOf, familiesOf, joinsStandingRecord, measureXstockTicking,
   NOT_WARM_GRACE_MS, readVenueQuietConfig, standingKey, sweepVenueQuiet, xstockCountColdHoldsEscalation, type ClassVerdict,
@@ -1323,6 +1324,10 @@ export class ActiveExecutionEngine {
    * Runs every 30 seconds to check for RTB promotion when TCL is active
    * Ensures signals are promoted even when no TRADE_CLOSED events occur
    */
+  // B-DB-UNREACHABLE-POSTURE PL-1: whether the promotion loop is currently paused on settings older than the ceiling
+  // (only so the pause and the resume are each logged once).
+  private promotionLoopSettingsStale = false;
+
   private startContinuousPromotionLoop(): void {
     if (this.continuousPromotionInterval) {
       clearInterval(this.continuousPromotionInterval);
@@ -1333,6 +1338,22 @@ export class ActiveExecutionEngine {
 
       const tclActive = tclWatchdog.isActive(this.mode);
       if (!tclActive) return;
+
+      // B-DB-UNREACHABLE-POSTURE PL-1 (#1260, objective 1): settings older than the ceiling ⇒ no promotion this tick,
+      // before any database read. Logged on the change into and out of the state only (the loop ticks every few
+      // seconds). Wording per Langston C3: settings age, never "the database is down".
+      const settingsStale = readSettingsStaleRefusal();
+      if (settingsStale !== null) {
+        if (!this.promotionLoopSettingsStale) {
+          this.promotionLoopSettingsStale = true;
+          console.error(`[B-DB-UNREACHABLE-POSTURE][PROMOTION_LOOP:${this.mode}] promotion paused — ${settingsStale}. Held positions are still managed; promotion resumes on its own once the settings refresh.`);
+        }
+        return;
+      }
+      if (this.promotionLoopSettingsStale) {
+        this.promotionLoopSettingsStale = false;
+        console.log(`[B-DB-UNREACHABLE-POSTURE][PROMOTION_LOOP:${this.mode}] settings back within the ceiling — promotion resumes`);
+      }
 
       const openPositions = await storage.getActiveOpenPositions(this.mode);
       const modeSettings = await buildSettingsFromGuardrails(this.mode);
@@ -6177,6 +6198,13 @@ export class ActiveExecutionEngine {
             globalCause = 'kill_switch';
             globalDetail = kill.reason ?? 'kill switch tripped';
           }
+          // B-DB-UNREACHABLE-POSTURE PL-1 (#1260, objective 1): settings older than the ceiling stop the pass before any
+          // claim — engine-wide, so nothing is taken from the queue and nothing is charged. The open path re-checks.
+          const settingsStale = readSettingsStaleRefusal();
+          if (globalCause === null && settingsStale !== null) {
+            globalCause = 'settings_stale';
+            globalDetail = settingsStale;
+          }
           moneyHeld = parseFloat(String(modeSettings.portfolioValue));
           if (globalCause === null && (!Number.isFinite(moneyHeld) || moneyHeld <= 0)) {
             globalCause = 'money_held_unavailable';
@@ -6760,6 +6788,17 @@ export class ActiveExecutionEngine {
       // P19-B6.5e: guardrail block already counted via checkGuardrailRisk→recordBlock;
       // label the outcome but do NOT recordOpenFailed (would double-count).
       return { opened: false, stage: 'GUARDRAIL_BLOCK', reason: riskCheck.reason || riskCheck.code || 'guardrail_block', code: riskCheck.code };
+    }
+
+    // B-DB-UNREACHABLE-POSTURE PL-1 (#1260, objective 1): no new position on settings older than the ceiling. Checked
+    // here, after the guardrail recorded the attempt, so the I3 pairing holds (attempt → openFailed). The promotion pass
+    // already refuses before any claim; this is the open's own check, for any path that reaches it. The wording names
+    // settings AGE, never a database outage (Langston C3) — the gate cannot tell the two apart.
+    const _settingsStale = readSettingsStaleRefusal();
+    if (_settingsStale !== null) {
+      console.error(`[B-DB-UNREACHABLE-POSTURE][OPEN][SETTINGS_STALE:${this.mode}] ${signal.symbol} strategy=${signal.strategy} — ${_settingsStale}`);
+      rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'SETTINGS_STALE', _settingsStale);
+      return { opened: false, stage: 'SETTINGS_STALE', reason: _settingsStale };
     }
 
     // Row `8c`: active crypto must carry exact sided geometry before the EV gate can price it.

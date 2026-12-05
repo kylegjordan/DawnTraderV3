@@ -313,11 +313,30 @@ export function clearModuleConstantsCache(): void {
  * prefetchModule does; never expires. Throws outside the vitest environment
  * so no production path can reach it.
  */
-export function _seedModuleCacheForTests(moduleName: string, rows: ModuleConstant[]): void {
+export function _seedModuleCacheForTests(moduleName: string, rows: ModuleConstant[], opts?: { lastRefreshedAt?: number }): void {
   if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
     throw new Error('_seedModuleCacheForTests is test-only');
   }
-  cache.set(moduleName, { rows, expiresAt: Number.MAX_SAFE_INTEGER, lastRefreshedAt: Number.MAX_SAFE_INTEGER });
+  // B-DB-UNREACHABLE-POSTURE PL-1 (#1260): `opts.lastRefreshedAt` lets a suite give the entry a REAL refresh time, so
+  // the settings-age gate can be driven stale. Omitted, the entry stays "refreshed in the future" (age 0, never stale).
+  cache.set(moduleName, { rows, expiresAt: Number.MAX_SAFE_INTEGER, lastRefreshedAt: opts?.lastRefreshedAt ?? Number.MAX_SAFE_INTEGER });
+}
+
+/**
+ * B-DB-UNREACHABLE-POSTURE PL-1 (#1260, objective 1): how old the OLDEST cached settings module is — `now` minus the
+ * earliest `lastRefreshedAt` across every cached module, in ms; `null` when nothing is cached yet.
+ *
+ * The background refresher re-reads every cached module once per CACHE_TTL_MS and a successful read stamps
+ * `lastRefreshedAt`; a failed read keeps the old entry and its old stamp (sync readers keep serving it). So during a
+ * database outage this number climbs for every module at once, and the opening gate compares it against
+ * `active_execution.settings_max_age_ms`. The OLDEST module is the honest figure: an open consults many of them.
+ */
+export function getOldestSettingsAgeMs(now: number = Date.now()): number | null {
+  let oldest: number | null = null;
+  for (const entry of Array.from(cache.values())) {
+    if (oldest === null || entry.lastRefreshedAt < oldest) oldest = entry.lastRefreshedAt;
+  }
+  return oldest === null ? null : Math.max(0, now - oldest);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
