@@ -36,7 +36,7 @@ Date column = last dated evidence I could find. "UNKNOWN" = I could not establis
 | B-RULES-1e | Crew tooling rules work. | Step 2, PARKED (after live) | nothing until after live | task list 0a; plan line 110; pre-audit `650dd2209` |
 | B-MEASURE-GATE (legs beyond leg 2) | Further measurement-gate hooks beyond the closed leg 2. | Step 2, PARKED (after live) | nothing until after live | task list 0a (Step 1 approved 2026-08-31; leg 2 closed 2026-09-02) |
 
-Open count: 7; actively worked: 5; parked/waiting: 2
+Unstruck rows: 7 — rows of the 2026-11-05 census, NOT today's open set (see Total)
 
 ## NEW Claude (CC-B)
 
@@ -56,13 +56,13 @@ Open count: 7; actively worked: 5; parked/waiting: 2
 | B-FEED-MISMATCH-FIX (plan 3n.u) | Stop/target fills use the right side of the book. | Step 10 / PAUSED (Kyle 2026-09-30) | the 300-close window, ended 2026-10-10 | progress report `dea5f554a` 2026-09-30 |
 | T-W20C-SCALAR-LEG (plan row 107) | Capture integrity: the parity harness replays recorded history to the same decisions. | Step 1 (scope r1 drafted, never ruled) PARKED | its turn, after B-PAPER-LANE-PROVENANCE | scope `6e97a8f1c` 2026-09-13 |
 
-Open count: 11; actively worked: 2; parked/waiting: 9
+Unstruck rows: 10 — rows of the 2026-11-05 census, NOT today's open set (see Total)
 
 ## ANALYST Claude (CC-C)
 
 | batch id | what it is for | step N of 11 | waiting on | last evidence |
 |---|---|---|---|---|
-| B-XSTOCK-ATR-RECORD (plan row 196a) | Keep the ATR (volatility measure) the xStock path computes on the saved paper position (xStock 0 of 7 carry it, crypto 5 of 5). | Step 1 (scope, change-class architecture, in Langston review 2026-12-04) | Langston scope review; gov-deadline alert `b0ae4bdb` → declared `open` row owed in GOVERNANCE_EXCEPTIONS | SPRINT_TO_LIVE_PLAN row 196a; added by PM 2026-12-05 on Langston's flag |
+| B-XSTOCK-ATR-RECORD (plan row 196a) | Keep the ATR (volatility measure) the xStock path computes on the saved paper position (xStock 0 of 7 carry it, crypto 5 of 5). | Step 7 (deployed `864127d7c` 2026-12-05 03:20:57Z; crypto cells read) | xStock cells after the Sunday 8pm ET reopen (first read 2026-12-07), then Langston Step 8; declared `open` row landed at GOVERNANCE_EXCEPTIONS.md:28, alert `b0ae4bdb` resolved by cc-c 21:42:49Z (`beff90f8d`) | SPRINT_TO_LIVE_PLAN row 196a; added by PM 2026-12-05 on Langston's flag |
 | B-XSTOCK-BAR-AVAILABILITY (#707) | Know whether xStock bars were available when decisions were made. | Step 9 | R6b two-session read (11-05/11-06 US); re-registration plan with Langston | MEMORY_CC_C.md: deployed `10df95fb0` 2026-11-05 04:35Z |
 | B-XSTOCK-BID-TRIGGER-RELAND | xStock trades open and close only where a real trade could. | (4c) Step 7 per memory; (4c) Step 2 per plan; (4b) Step 10 | five complete US sessions from 11-05; C-P5 read 11-16 | (4c) deployed `0abfd7102` 2026-11-05 09:17Z (MEMORY_CC_C.md); plan line 235 |
 | B-BALANCE-SESSION-PAIRING (#618) | Fix sizing reading the $820 anchor against ~$610 held (~34% high). | Step 2 (memory, r3 `0abfd7102`); plan says Step 1 | Langston (Step 2 r3) | git log `0abfd7102` |
@@ -75,7 +75,7 @@ Open count: 11; actively worked: 2; parked/waiting: 9
 | B-VTS-MARK-SIDE (row 3) | VTS xStock prices on the right side (8a-P4c increments 2-3). | UNKNOWN (plan text from 2026-09-30 says "Step 6 with the held release") | UNKNOWN | plan line 253; merge `6eaac010d` 2026-09-30 |
 | B-PRICE-FEED-TRUTH | Price-feed truth fixes I1-I3. | Step 7 (memory, 2026-10-16 block) | I1 gated on a 2026-10-19 window | MEMORY_CC_C.md "(superseded) POSITION 2026-10-16"; no plan row |
 
-Open count: 11; actively worked: 3; parked/waiting: 8
+Unstruck rows: 9 — rows of the 2026-11-05 census, NOT today's open set (see Total)
 (B-VTS-TELEMETRY-AGGREGATES, row 4a, is UNKNOWN: the task list says Step 4 r2 as of 2026-10-17 but the plan row is struck through. Not counted.)
 
 ## Infra Claude (CC-INFRA)
@@ -92,7 +92,7 @@ Open count: 11; actively worked: 3; parked/waiting: 8
 | B-TOKEN-WATCH | Research token endpoint. | Step 7, PAUSED (after live) | Langston round 11; Helius feed not pointed at us | task list; plan line 145 |
 | B-CREW-STATUS-2 (remainder) | Persist derived crew facts at observation time. | PARKED | Kyle (parked 2026-08-26) | task list 0a |
 
-Open count: 9; actively worked: 2; parked/waiting: 7
+Unstruck rows: 9 — rows of the 2026-11-05 census, NOT today's open set (see Total)
 (B-LANGSTON-RELIEF closed 2026-11-05. B-WAKE-LEAD-NAME is CLOSED: completion report exists and plan line 139 says so; see disagreements. B-COLTRANE is a Kyle-directed non-eleven-step interruption and is not counted.)
 
 ## PM Claude (CC-PM)
@@ -101,10 +101,10 @@ Open count: 9; actively worked: 2; parked/waiting: 7
 |---|---|---|---|---|
 | B-PM-CLAUDE | PM Claude's own setup, in ten increments (P1b heartbeat, P1d slot check). | P1d: Step 2 (r5 `ab770a274` at Langston); P1b: Step 8 | Langston on r4/r5; Step 8 for P1b | exception row 2026-11-04T20:53Z (GOVERNANCE_EXCEPTIONS.md:32); MEMORY_PM.md |
 
-Open count: 1; actively worked: 1; parked/waiting: 0
+Unstruck rows: 1 — rows of the 2026-11-05 census, NOT today's open set (see Total)
 
 ## Total
-Open count: 39 (OLD 7, NEW 11, ANALYST 11, INFRA 9, PM 1); actively worked: 13; parked/waiting: 26
+Open count: NOT CURRENT — rebuild owed by PM. Of the 36 unstruck rows (OLD 7, NEW 10, ANALYST 9, INFRA 9, PM 1), 3 were added 2026-12-05 (B-TEC-PRIME-BOOT-RACE, B-DB-REACHABILITY-ALERT, B-XSTOCK-ATR-RECORD); the other 33 are the 2026-11-05 census. By this register's own CLOSED rule, 17 of the 36 have an exact-name completion report (OLD 5, NEW 4, ANALYST 4, INFRA 4), leaving 19. Do not substring-match: B-RULES-1e, B-MEASURE-GATE legs beyond leg 2, the B-TOKEN-WATCH parent and B-CREW-STATUS-2 only match a sibling's report (that gives a false 21). Missing from the register: eight batches now in flight or observation (DB-SIZE-RELIEF, SYMBOL-CLASS-IDENTITY, TOKEN-WATCH-FOLLOWUP-MEMORY, TOKEN-ECONOMY, WORKFLOW-IMPROVE, ALERT-INSERT-CONTRACT, DB-REGIME-ENUM-ALIGN, PRICE-FEED-COVERAGE); B-CRON-MISSED-CATCHUP and B-UNIVERSE-REFRESH-ACTS closed without ever entering it. Langston 2026-12-05 22:15Z (1578897641956311052) and 22:20Z (1578898967079690366).
 
 ## Disagreements between sources
 
