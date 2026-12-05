@@ -557,7 +557,12 @@ async function closeStaleRecordAtReference(
           const result = await storage.closePaperXstockTrade(trade, position, close);
           if (!result.committed) return result.trade?.closedAt ? 'already_closed' : 'left_open';
         } else {
-          await storage.updateClosedTrade(mode, trade.id, close);
+          // ⛔ B-DB-UNREACHABLE-POSTURE PL-7 (#1260): the write only matches an OPEN record, so no row means another writer
+          // booked it between this pass's read and its write — report it as already closed, exactly as the guarded arm does.
+          if (!(await storage.updateClosedTrade(mode, trade.id, close))) {
+            console.warn(`[B-DB-UNREACHABLE-POSTURE][PATH11_ALREADY_BOOKED:${mode}] ${trade.symbol} trade=${trade.id}: record closed by another writer before this pass wrote it — nothing booked`);
+            return 'already_closed';
+          }
         }
 
         // Emit trade lifecycle event for diagnostics
@@ -1280,7 +1285,10 @@ export async function stopActiveEngine(
                         }
                       }
                     }
-                    const _finished = !!_orec && (_orec.closedAt != null || (await closeStaleRecordAtReference('paper', _orec)) === 'closed');
+                    // B-DB-UNREACHABLE-POSTURE PL-7 (#1260): 'already_closed' is finished too — another writer booked the record between
+                    // the read above and the write; that is the same state as `closedAt != null` and the position is an orphan.
+                    const _finishedOutcome = _orec && _orec.closedAt == null ? await closeStaleRecordAtReference('paper', _orec) : undefined;
+                    const _finished = !!_orec && (_orec.closedAt != null || _finishedOutcome === 'closed' || _finishedOutcome === 'already_closed');
                     if (!_finished) {
                       console.error(`[B-CLOSE-WRITER-COSTS][STOP_FLOW] orphan ${orphan.symbol} (${orphan.id}): ${_orec ? 'its record could not be finished' : 'no trade record resolves'} — position KEPT, not deleted`);
                       if (!_orec) {

@@ -687,7 +687,9 @@ export interface IStorage {
   // `_dropUnfilledMaker` and the engine-stop cleanup cast `as any`, and the hard reset's `.set()` is in this file. The real
   // guarantee is the leaf's `Record<TradeCloseReason, …>`: a new REASON is a compile error until it is CLASSED.
   createClosedTrade(mode: TradingMode, trade: ClosedTradeWrite<Omit<InsertClosedTrade, 'mode'>>): Promise<ClosedTrade>;
-  updateClosedTrade(mode: TradingMode, id: string, updates: ClosedTradeWrite<Partial<ClosedTrade>>): Promise<ClosedTrade>;
+  // ⛔ B-DB-UNREACHABLE-POSTURE PL-7 (#1260): writes ONLY a record that is still OPEN and of this mode. A record already
+  // closed (or of the other mode) matches no row and the result is `undefined` — first booker wins. Every caller handles it.
+  updateClosedTrade(mode: TradingMode, id: string, updates: ClosedTradeWrite<Partial<ClosedTrade>>): Promise<ClosedTrade | undefined>;
   transitionPaperXstockPendingMaker(
     position: PaperXstockPositionKey,
     tradeId: string,
@@ -3370,10 +3372,15 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
-  async updateClosedTrade(mode: TradingMode, id: string, updates: ClosedTradeWrite<Partial<ClosedTrade>>): Promise<ClosedTrade> {
+  async updateClosedTrade(mode: TradingMode, id: string, updates: ClosedTradeWrite<Partial<ClosedTrade>>): Promise<ClosedTrade | undefined> {
+    // ⛔ B-DB-UNREACHABLE-POSTURE PL-7 (#1260) — THE PRIMARY GUARD AGAINST A DOUBLE BOOK. A crypto close is two writes with no
+    // transaction between them (this update, then the position delete), so a recovery pass, a stop-flow pass and a cycle
+    // close can each reach the same open record. Matching only `closed_at IS NULL` and this `mode` makes the database the
+    // arbiter: the first writer books, every later writer matches no row and gets `undefined`. The paper xStock path has its
+    // own transactional guard (`closePaperXstockTrade`) and does not come through here.
     const [result] = await db.update(closedTradesTable)
       .set(updates)
-      .where(eq(closedTradesTable.id, id))
+      .where(and(eq(closedTradesTable.id, id), eq(closedTradesTable.mode, mode), isNull(closedTradesTable.closedAt)))
       .returning();
     return result;
   }

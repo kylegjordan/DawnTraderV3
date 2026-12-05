@@ -2540,7 +2540,7 @@ export class ActiveExecutionEngine {
       tradeId = rec.record.id;
     }
     {
-      await storage.updateClosedTrade(this.mode, tradeId, {
+      const _neverFilledBooked = await storage.updateClosedTrade(this.mode, tradeId, {
         closedAt: new Date(),
         // ⛔ B-EXIT-PROVENANCE OBJ-1 EXEMPTION, NAMED HERE RATHER THAN DISCOVERED AT STEP 8.
         // This row is written with NULL exit provenance ON PURPOSE: the order NEVER FILLED, so
@@ -2559,6 +2559,12 @@ export class ActiveExecutionEngine {
         // disposition (including the pre-cutover provenance cut) durably.
         metadata: { ...(position.metadata ?? {}), neverFilledReason: why },
       } as any);
+      // ⛔ B-DB-UNREACHABLE-POSTURE PL-7 (#1260): NO ROW = the record was already closed by another writer. The position is
+      // then an orphan of a closed record — the same state the engine-stop orphan step treats as finished and deletes — so
+      // the delete below still runs; only the booking is skipped, and the skip is logged rather than silent.
+      if (!_neverFilledBooked) {
+        console.warn(`[B-DB-UNREACHABLE-POSTURE][NEVER_FILLED_ALREADY_BOOKED:${this.mode}] ${position.symbol} pos=${position.id} trade=${tradeId}: record already closed by another writer — no never-filled booking; removing the orphaned position`);
+      }
     }
     await storage.deleteActiveOpenPosition(this.mode, position.id);
     // #1222 OBJ-5: the position no longer wants the feed; release only — no unsubscribe here, as before this batch.
@@ -5408,7 +5414,8 @@ export class ActiveExecutionEngine {
         );
       }
     };
-    if (!guardedClose) await emitCloseLearningAndArchive();
+    // B-DB-UNREACHABLE-POSTURE PL-7 (#1260): the crypto close now emits learning AFTER its record write succeeds,
+    // exactly as the guarded xStock path below always has — a close that lost the race books nothing and teaches nothing.
 
     // ★ #620: the PERSISTED net, hoisted to this scope on purpose. The write below lives inside a block
     // while the reconciliation call sits OUTSIDE it, so a const declared in the block is NOT in scope at
@@ -5625,6 +5632,14 @@ export class ActiveExecutionEngine {
         await emitCloseLearningAndArchive();
       } else {
         _persistedTrade = await storage.updateClosedTrade(this.mode, trade.id, close);
+        // ⛔ B-DB-UNREACHABLE-POSTURE PL-7 (#1260): NO ROW = ANOTHER WRITER BOOKED THIS RECORD FIRST (a recovery pass, the
+        // stop flow or an earlier cycle). Book nothing, emit no learning, leave the position to that writer's own cleanup;
+        // if it survives with a closed record, the next tick's unresolved-record refusal reports it loudly.
+        if (!_persistedTrade) {
+          console.warn(`[B-DB-UNREACHABLE-POSTURE][CLOSE_ALREADY_BOOKED:${this.mode}] ${position.symbol} pos=${positionId} trade=${trade.id}: record already closed by another writer — this close booked nothing`);
+          return;
+        }
+        await emitCloseLearningAndArchive();
       }
       // Capture the round-trip value at the OUTER scope (see the hoist above).
       _persistedNetPnl = _persistedTrade?.netPnl != null
