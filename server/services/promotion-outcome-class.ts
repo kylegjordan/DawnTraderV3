@@ -120,6 +120,8 @@ export const STAGE_VERDICT = {
     // Unsized AT EXECUTION = the class's posture multiplier (not a property of this row — every row of that class is
     // refused alike; see UNSIZED_AT_EXECUTION_PREFIX); unsized at arrival = the row.
     o.reason.startsWith(UNSIZED_AT_EXECUTION_PREFIX) ? 'RESTORE_GLOBAL' : 'DISCARD',
+  // B-DB-UNREACHABLE-POSTURE PL-1: settings older than the ceiling refuse every open alike — not this row's fault.
+  SETTINGS_STALE: 'RESTORE_GLOBAL',
   STAMP_MISSING: 'DISCARD',
   INVALID_TARGET: 'DISCARD',
   POLICY_SNAPSHOT_MISSING: 'DISCARD',

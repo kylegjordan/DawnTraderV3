@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
-  isBootRetryableDbError, bootWaitDelayMs, waitForDatabase, withBootRetry,
+  bootWaitDelayMs, waitForDatabase, withBootRetry,
   BOOT_WAIT_ALERT_AFTER_MS, BOOT_WAIT_MAX_MS, type BootWaitDeps,
 } from '../../startup/db-boot-wait';
 
@@ -31,48 +31,6 @@ function fakeDeps(probeResults: Array<unknown | 'ok'>) {
   };
   return { deps, sleeps, raised, logs, get clears() { return clears; }, get probes() { return probes; } };
 }
-
-describe('isBootRetryableDbError — which failures mean "the database is not answering"', () => {
-  it.each([
-    ['refused', err({ code: 'ECONNREFUSED' })],
-    ['connect timeout (pool)', err({ message: 'Connection terminated due to connection timeout' })],
-    ['connect timeout (socket)', err({ code: 'ETIMEDOUT' })],
-    ['terminated', err({ message: 'Connection terminated unexpectedly' })],
-    ['host unreachable', err({ code: 'EHOSTUNREACH' })],
-    ['network unreachable', err({ code: 'ENETUNREACH' })],
-    ['DNS temporary failure', err({ code: 'EAI_AGAIN' })],
-    ['reset', err({ code: 'ECONNRESET' })],
-    ['refused inside an AggregateError', Object.assign(new AggregateError([err({ code: 'ECONNREFUSED' })], 'all addresses failed'))],
-    ['unreachable inside an AggregateError', Object.assign(new AggregateError([err({ code: 'ENETUNREACH' }), err({ code: 'EHOSTUNREACH' })], 'all failed'))],
-    ['refused under a wrapper (cause chain)', new Error('[BOOT] Database verification failed', { cause: err({ code: 'ECONNREFUSED' }) })],
-  ])('retries: %s', (_name, e) => {
-    expect(isBootRetryableDbError(e)).toBe(true);
-  });
-
-  it.each([
-    ['wrong password (28P01) — retrying earns a ban', err({ code: '28P01', message: 'password authentication failed' })],
-    ['auth rejected (28000)', err({ code: '28000' })],
-    ['TLS certificate fault', err({ code: 'SELF_SIGNED_CERT_IN_CHAIN', message: 'self-signed certificate in certificate chain' })],
-    ['TLS handshake', err({ code: 'ERR_TLS_CERT_ALTNAME_INVALID' })],
-    ['wrong host name (ENOTFOUND)', err({ code: 'ENOTFOUND' })],
-    ['a single-tenant violation', new Error('[SingleTenantViolation] Found user_id column in 1 operational table(s).')],
-    ['a missing settings row', new Error('[B72] module_constants row missing: rtb.cadence_ms')],
-    ['a plain SQL error', err({ code: '42P01', message: 'relation "x" does not exist' })],
-    ['undefined', undefined],
-  ])('does NOT retry: %s', (_name, e) => {
-    expect(isBootRetryableDbError(e)).toBe(false);
-  });
-
-  it('authentication inside an AggregateError, next to a refused address, is never retried', () => {
-    const e = new AggregateError([err({ code: 'ECONNREFUSED' }), err({ code: '28P01' })], 'all addresses failed');
-    expect(isBootRetryableDbError(e)).toBe(false);
-  });
-
-  it('authentication beats a network code further down the chain — never retried', () => {
-    const e = err({ code: '28P01', message: 'password authentication failed', cause: err({ code: 'ECONNRESET' }) });
-    expect(isBootRetryableDbError(e)).toBe(false);
-  });
-});
 
 describe('bootWaitDelayMs', () => {
   it('doubles from 2 s and holds at the 30 s ceiling', () => {

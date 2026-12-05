@@ -1788,8 +1788,8 @@ export async function resumeActiveEngines(): Promise<void> {
     // which waits for the database and re-runs this check (server/index.ts, withBootRetry). Every read and
     // write above the start is safe to repeat, and a failed start has already been stopped and cleared.
     if (!paperStarted) {
-      const { isBootRetryableDbError } = await import('../startup/db-boot-wait.js');
-      if (isBootRetryableDbError(error)) throw error;
+      const { isDbConnectionClassError } = await import('../db-outage.js');
+      if (isDbConnectionClassError(error)) throw error;
     }
     console.error('[R9.3.HF-4.FIX] ❌ Error resuming engines:', error);
     // Don't throw - allow server to continue starting

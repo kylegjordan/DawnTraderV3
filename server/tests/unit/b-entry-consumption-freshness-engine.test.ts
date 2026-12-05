@@ -268,6 +268,13 @@ vi.mock('../../services/module-constants-service.js', async (orig) => {
   };
 });
 
+// B-DB-UNREACHABLE-POSTURE PL-1 (#1260): this fixture has no warm settings cache, so the settings-age gate would refuse
+// every open. Its own behaviour is proven in b-db-unreachable-posture-pl1-settings-stale.test.ts; here it stands aside.
+vi.mock('../../services/settings-staleness-gate.js', async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  readSettingsStaleRefusal: () => null,
+}));
+
 import { ActiveExecutionEngine } from '../../services/active-execution-engine.js';
 import { paperEntryPublication } from '../../services/paper-entry-publication.js';
 

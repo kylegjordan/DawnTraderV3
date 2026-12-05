@@ -269,3 +269,4 @@
 2026-11-25-b-price-side-8c-off-removal.sql
 2026-12-03-b-cost-env-capture.sql
 2026-12-04-b-rtb-promotion-retry-storm.sql
+2026-12-05-b-db-unreachable-posture-settings-max-age.sql

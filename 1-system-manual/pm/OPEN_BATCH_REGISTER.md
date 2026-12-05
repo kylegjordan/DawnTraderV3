@@ -104,7 +104,7 @@ Unstruck rows: 9 — rows of the 2026-11-05 census, NOT today's open set (see To
 Unstruck rows: 1 — rows of the 2026-11-05 census, NOT today's open set (see Total)
 
 ## Total
-Open count: NOT CURRENT — rebuild owed by PM. The 36 unstruck rows (OLD 7, NEW 10, ANALYST 9, INFRA 9, PM 1) are a 2026-11-05 census: by this register's own CLOSED rule 13 of them have a completion report (OLD 5, NEW 2, ANALYST 3, INFRA 3, leaving 23), and batches the census excluded as QUEUED are now in flight or observation (DB-SIZE-RELIEF, SYMBOL-CLASS-IDENTITY, TOKEN-WATCH-FOLLOWUP-MEMORY, TOKEN-ECONOMY, WORKFLOW-IMPROVE, ALERT-INSERT-CONTRACT, DB-REGIME-ENUM-ALIGN). Langston 2026-12-05 22:15Z (1578897641956311052).
+Open count: NOT CURRENT — rebuild owed by PM. Of the 36 unstruck rows (OLD 7, NEW 10, ANALYST 9, INFRA 9, PM 1), 3 were added 2026-12-05 (B-TEC-PRIME-BOOT-RACE, B-DB-REACHABILITY-ALERT, B-XSTOCK-ATR-RECORD); the other 33 are the 2026-11-05 census. By this register's own CLOSED rule, 17 of the 36 have an exact-name completion report (OLD 5, NEW 4, ANALYST 4, INFRA 4), leaving 19. Do not substring-match: B-RULES-1e, B-MEASURE-GATE legs beyond leg 2, the B-TOKEN-WATCH parent and B-CREW-STATUS-2 only match a sibling's report (that gives a false 21). Missing from the register: eight batches now in flight or observation (DB-SIZE-RELIEF, SYMBOL-CLASS-IDENTITY, TOKEN-WATCH-FOLLOWUP-MEMORY, TOKEN-ECONOMY, WORKFLOW-IMPROVE, ALERT-INSERT-CONTRACT, DB-REGIME-ENUM-ALIGN, PRICE-FEED-COVERAGE); B-CRON-MISSED-CATCHUP and B-UNIVERSE-REFRESH-ACTS closed without ever entering it. Langston 2026-12-05 22:15Z (1578897641956311052) and 22:20Z (1578898967079690366).
 
 ## Disagreements between sources
 
