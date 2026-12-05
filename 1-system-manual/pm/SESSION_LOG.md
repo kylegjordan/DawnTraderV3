@@ -2648,3 +2648,7 @@ INFRA chat 984 verified the actual 06:38:20Z OFF tick. At the 06:50Z interim rea
 | 2026-12-05 03:42Z | CC-B | hourly check | legitimately waiting: Kyle (KD-195) + KD-185 hold; answered 22b0d8ad as working-as-designed, resolving (1578603595698544734) | Discord, alert-followup COUNT 24/4996/0 | none (follow-up cleared) |
 | 2026-12-05 03:42Z | CC-C | hourly check | moving: B-XSTOCK-ATR-RECORD Step 6 deployed 864127d7c 03:20:57Z (330c828ec), obj-4 read due ~03:51Z; resolved 6f777312 03:22Z; KD-142 3b PASS (72214ede6) | git log, Discord 03:23Z | none (follow-up cleared) |
 | 2026-12-05 03:42Z | CC-INFRA | hourly check | legitimately waiting: 12-05 runs; 3b286502 scheduled | Discord 01:42Z | none |
+| 2026-12-05 04:42Z | CC-A | hourly check | legitimately waiting: read-only after 27e33d6c9 deploy until ANALYST obj-5 | Discord 03:19Z, git log @05342e656 | none |
+| 2026-12-05 04:42Z | CC-B | hourly check | legitimately waiting: Kyle (KD-195) + KD-185 hold | DECISIONS, Discord | none |
+| 2026-12-05 04:42Z | CC-C | hourly check | legitimately waiting: B-XSTOCK-ATR-RECORD Step 7 timed reads after 03:20:57Z deploy; BID-TRIGGER-RELAND re-surface #58 is its preserved parked alert (#961, logged 12-04 04:45Z) | git log, SESSION_LOG 12-04 | none |
+| 2026-12-05 04:42Z | CC-INFRA | hourly check | unclaimed critical alert: token-watch store over 8 GiB cap (escalated 04:02Z, routed 04:06Z 1578623459901051051), no Infra post since 01:42Z | Discord 04:02-04:06Z | PM CHECK c1fa3338 delivered (1 of 2) |
