@@ -44,3 +44,8 @@
 7. Replace M:182 with an accepted comparison against recorded history; define "consistently profitable" (R10).
 8. KD-186 per-item calibration-quality section; settle the bearing PARTLY items.
 9. Row 124b (a)-(c).
+
+## Addendum (Kyle, same conversation, minutes later) — R12 and ask 10
+- **R12 Start from the fact that these strategies work for someone.** Each strategy we calibrate is used by trading firms and retail traders worldwide. For each one, find the conditions and signal attributes under which it is profitable **gross, before our fees**, then net of Kraken's fees. If only fees stand in the way, the strategy is parked with its profitable profile recorded (to turn back on at a lower fee tier, higher volume or another venue), not written off. We trade long only, so short-designed sides stay off. No strategy has 0% wins: the work is to cut enough of the losses that the wins stand out. Kyle: *"If other people are able to make these strategies work, why can't we?"*
+- **How M scores:** MISSING as a stated rule. M uses gross-versus-net only inside worked examples (:53, :140); it does not require a per-strategy gross-then-net decomposition, does not use each strategy's established practice as the starting hypothesis for where it works, and has no "parked, fee-blocked" outcome.
+- **Ask 10:** for every strategy, (a) start from the conditions under which the strategy is known to work in practice; (b) find and record its profitable profile gross of fees, then net; (c) add a "fee-blocked, parked with its profile" verdict alongside keep, revise and retire.
