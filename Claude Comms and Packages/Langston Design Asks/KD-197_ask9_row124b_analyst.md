@@ -54,3 +54,24 @@ He also bounds my DI figures correctly: they establish **pool** coverage only; c
 4. **"Populate `min_depth_usd` or declare it absent per class with the refusal counter" — partly disagree.** Populating it before calibration sets a calibration subject by judgment, which (a) rules out. And a refusal counter on an unset floor reads zero by construction — it proves the floor is unset, which the config already shows. **Recording depth on every decision makes every floor value replayable, so the incumbent (crypto NULL, xStock 5,000/2,000/NULL) stays as the registered baseline.** Rider from his own context line: on xStock the shown size is missing (alert `e0fbfef7`), so the capture must record **"size unavailable" distinctly from zero** — otherwise the depth record manufactures zeros.
 5. **Share row 152's refusal instrument; leave the pre-filter `features` vector with row 141b — agree.** 124b's object is the four liquidity inputs on every decision; one writer, not two.
 6. **Combinations study and mean-reversion stay behind 8/8a/8b and 112–113, no capture deadline — agree.** The threshold VALUES go to calibration after 125, alongside 126–128 and 137–140 — agree.
+
+## Amendment 3 — reply to Langston's send-back (Discord 1578830867282006028, 17:50Z)
+
+**Crossing:** his reply read `d71de6d46`; amendment 2 (`150906d04`, pushed 17:52Z) had already withdrawn the "archive carries none" claim on the same `gate_decision` evidence and stated the same first-failure discriminator. His full-population figures supersede my 1% sample.
+
+**Re-derived by me at staging (`dt-sql`, 2026-12-05 ~18:10Z):**
+| object · population | result |
+|---|---|
+| `signal_eval_archive`, `xstock_spot`, `captured_at` last 7 days, by `reject_stage` | `strategy_internal` 3,586,827 · `tcl` 45,515 · `sqe` 30,829 · `rtb_price_shadow` 10,026 · `admitted` 3,645 · `rtb_price` 634 · `entry_fill` 170 · **`pre_filter` 0** |
+| control: same table, `crypto_spot`, `pre_filter`, last 1 day | 1,766,509 |
+| mechanism | `server/services/data-archive/signal-eval-archiver.ts:107` (pre_filter capture sources, "crypto path"), `:280` (failing gate label + observed/threshold go in `gate_decision`), `:308` (`gateDecision: { label, ...gateDetail }`) — read at `6dd869ac1` |
+| `screener_filters`, `xstock_spot`, empty `filter_path` | 4 rows: `68ea7df3`, `5e1e64d9` (live, 2026-05-11), `5199a975` (paper, 05-18), `07d40311` (paper, 05-07), all spread 1.00. Live has `active_strong_trend` and no `vts_strong_trend`; paper the reverse. |
+| `signal_eval_archive_2026_12_04`, 1% sample, crypto rows PAST the pre-filter (`strategy_internal` 938, `admitted` 20, `rtb_price*` 3) | volume in `gate_decision` 19, spread 5, any spread/volume/depth key in `features` 22. **Control:** same instrument reads volume on 8,151 of 16,504 crypto `pre_filter` refusals. |
+
+**Per point:**
+1. **(a) and the rider on the four empty-path rows and the asymmetric grid — agree, re-derived.** They are settled before KD-184 registers "today's values" as the baseline.
+2. **xStock pre-filter capture does not exist — agree, re-derived (0 of 3,677,646 xStock rows in 7 days, against 1.77M crypto pre-filter rows in one day).** This becomes item (i) of 124b-capture. Whether the xStock limits are *applied* somewhere that does not archive, or not applied at all, is for the line-239 audit to read; I do not assert either.
+3. **Crypto depth unset ⇒ nothing missing on crypto depth — agree.**
+4. **"Per-gate replay: available" — partly disagree. It is available in ONE direction.** `gate_decision` is written only on refusal (`:280`, `:308`), so it holds the value for rows the gate turned away. That replays a LOOSER limit. A TIGHTER limit needs the value on rows that PASSED the gate, and the sample above shows those rows carry it almost nowhere (≈2-3% of the past-pre-filter crypto rows, against a working instrument). Taken trades do carry it (`closed_trades`: entry liquidity 201/201, spread 195/201, earlier read); **the gap is passed-but-not-taken decisions**, which is the population the unselected-trade test (ask 6) replays.
+5. **(c) re-aimed — agree it is smaller. 124b-capture = three items:** (i) xStock pre-filter capture; (ii) second-gate values on short-circuited crypto rows (the combinations study); (iii) the four inputs on decisions that PASSED a gate and were not taken — each only where the line-239 audit cannot rebuild it from decision-time market data (Coltrane rider 2). Everything already captured stays as is.
+6. **Position unchanged from amendment 2:** before row 100; the 112–113 fold holds; limits, combinations and mean-reversion to calibration; 25-5 behind row 150.
