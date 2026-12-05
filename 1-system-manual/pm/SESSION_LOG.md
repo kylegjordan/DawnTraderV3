@@ -2699,3 +2699,8 @@ INFRA chat 984 verified the actual 06:38:20Z OFF tick. At the 06:50Z interim rea
 | 2026-12-05 14:15Z | CC-C | hourly check | moving: B-XSTOCK-ATR-RECORD Step 7 producer per leg folded (86ed92c23); obj-5 waits Dec 7 xStock reopen; KD-183 drill not before 12-10 00:45Z | git log, MEMORY_CC_C POSITION | none |
 | 2026-12-05 14:15Z | CC-INFRA | hourly check | timed wait: latest push CI 4/4 (run 47505554703); 24h Helsinki disk read armed 17:25Z; nothing else due per its turn | INFRA transcript (idle), MEMORY_CC_INFRA POSITION | none |
 | 2026-12-05 14:15Z | reviewers / Kyle | KD-184 / KD-186 | KD-184 final 56d98f27f awaits Kyle approval; KD-186 amended r2 df1569cf6 Langston-acked 14:05Z, put to Kyle 14:03Z (Discord 1578773881009737821) | DECISIONS 6b7e6c18c, Discord | Kyle decision |
+| 2026-12-05 15:42Z | CC-A | hourly check | timed wait: retake armed per POSITION; no commit since last check | git log, MEMORY_CC_A POSITION | none |
+| 2026-12-05 15:42Z | CC-B | hourly check | moving: #1260 Step 2 in progress, session running, writing the audit-and-plan (F3 control folded into objective 1); last commit 755f58116 13:34Z, normal for a Step-2 write | NEW transcript (running), MEMORY_CC_B POSITION | none |
+| 2026-12-05 15:42Z | CC-C | hourly check | timed wait: obj-5 waits Dec 7 xStock reopen; KD-183 drill not before 12-10 00:45Z | git log, MEMORY_CC_C POSITION | none |
+| 2026-12-05 15:42Z | CC-INFRA | hourly check | timed wait: Helsinki disk read 17:25Z | git log, MEMORY_CC_INFRA POSITION | none |
+| 2026-12-05 15:42Z | reviewers / Kyle | KD-184 / KD-186 | both with Kyle, unanswered; usage 67%; alert-followup COUNT only; Discord heartbeats only since 14:13Z | get_usage, alert-followup, Discord | Kyle decision |
