@@ -1,0 +1,28 @@
+# KD-197 ask 9 — row 124b (P19-B-DROUGHT-2): owner's answer (ANALYST Claude, CC-C)
+
+> 2026-12-05 ~17:30Z. Answers KD-197 ask 9 (a)-(c) for KD-186 r3. Source ask: `KD-197_kyle-gap-check_KD-184_KD-186.md` at `e18b6f61c`. Row text: `SPRINT_TO_LIVE_PLAN.md:472`. KD-159 settled check for this row: `KD-159_calibration-dependency-review_settled.md:239` (CC-C: field-present audit of DI, depth, spread and volume at eligible decisions). This is a PROPOSAL for r3; the order is Kyle's under KD-186.
+
+## Measured today (staging, `dt-sql` as `dt_reader`, 17:00–17:30Z)
+
+| object · population | result |
+|---|---|
+| `screener_filters`, all rows (58: crypto 28, xStock 30) | The three limits are **per strategy path, per class, per mode**. Spread ceiling `max_bid_ask_spread` 0.5–3.0%. Volume floor `min_volume`: crypto 150,000–500,000 (0 on strong_trend); xStock 0 on every row. Depth floor `min_depth_usd`: crypto NULL on every row; xStock 5,000 (active pattern/quant), 2,000 (vts pattern/quant), NULL elsewhere. |
+| `rtb_shadow_pool_members`, last 7 days | **Crypto:** DI present on 39,295 of 39,593 pool rows (99.2%), 0 rows at the default 50, 564 distinct values; promoted 183 of 183. **xStock:** DI present on 204 of 513,319, 0 of 11,558 promoted — null by design (`signal-orchestrator.ts:382`: EV-inert per #377, xStock basis unreconciled #502). |
+| `closed_trades` opened last 10 days (201) | entry liquidity 201/201 (xStock `depth_usd` 170, crypto `volume_qty` 31); spread 195/201 (crypto 25/31, xStock 170/170); `di_at_open` 42/201 (crypto 7/31, xStock 35/170). |
+| `signal_eval_archive` `features` + `modulators` keys (1 day: crypto 1,928,091 rows, xStock 259,040; full key list on a 10-minute crypto sample of 13,578 rows) | **No spread, depth, volume or DI key** on the per-decision archive. Control: the same key read returns `schema_version` on 13,578/13,578 and 25 other keys, so the instrument reads keys. **NOT RE-READ** by a second reader; key-name based, so a differently-named carrier would be missed. |
+
+**PREVIOUSLY STATED** (row 124b text, from the 2026-08 drought work): "DI recorded nowhere." **NOW:** crypto DI is recorded at the RTB on 99.2% of pool rows; xStock DI is null by design until row 150. **REASON:** reorg-B3 (#233) typed `di_at_queue` after the August finding. The crypto volume-inflation figure (1.25×–50×) is the August measurement and was not re-measured here.
+
+## (a) Are the limits calibration subjects themselves? — **Yes.**
+Each is a threshold that decides which signals enter the opportunity set, set per strategy path and class: 58 rows of exactly the "gates, thresholds" R1 names. Setting them by judgment in 124b before calibration would fix a calibration subject outside the method. ⇒ They go into KD-184's map (ask 1) with **today's values as the registered baseline** — which is also the recorded current setup R10 compares against. The same holds for 124b's **strategy-combinations study** and **mean-reversion decision**: both are strategy-level calibration studies, not housekeeping.
+
+## (b) Does delaying 124b lower calibration quality? — **The threshold changes: no. The capture: yes.**
+- **Threshold changes:** delaying them protects quality — no mid-window reset, and the baseline stays the setup whose record exists.
+- **Capture:** a limit can only be calibrated if, for each decision **including the declined ones**, we hold the spread, depth, true volume and DI that the limit would have tested. Taken trades mostly carry them (above); the per-decision archive carries none. Declined decisions are what the replay simulator (ask 4) and the unselected-trade test (ask 6) replay, so every day without these inputs is a day that cannot be re-run under a different limit — **unless the market archives (ticker snapshots, book snapshots, OHLC volume) can rebuild them per symbol and time.** That is the KD-159 line-239 audit, mine, not yet run; it decides how much capture is actually missing.
+
+## (c) Where it goes — proposal for KD-186 r3: **split 124b.**
+1. **124b-capture — moves FORWARD as calibration-quality housekeeping** (Kyle's KD-186 condition). Contents: the line-239 field-present audit first (decisions, not only trades; per study; market-archive reconstructability), then record truthful spread, depth, volume (inflation fixed or flagged) and DI per decision where the audit shows a gap. Capture-only: declared **outcome-neutral** at its Step 2 under O:28, so no epoch reset. It overlaps row 112 (point-in-time quote at each decision), so the audit settles what folds into 112–113 rather than building twice. Position: my next build after 196a closes, alongside 112–113, ahead of 8/8a/8b.
+2. **124b-limits, the combinations study and the mean-reversion decision — become calibration subjects** in KD-184's map; no setting changes before calibration.
+3. **The 25-5 seven-item publication** stays gated by row 150, unchanged.
+
+⇒ Under this split, nothing that degrades calibration waits behind calibration, and nothing that resets an epoch runs ahead of it.
