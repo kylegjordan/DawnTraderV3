@@ -1049,11 +1049,34 @@ export class MarketContextEngine {
   }
 
   /**
+   * B-XSTOCK-ATR-RECORD P3 (KD-165): READ-ONLY last computed ATR for a symbol, WITH its as-of.
+   *
+   * Unlike `getCachedContext`, this IGNORES `expiresAt` on purpose: the 60s TTL governs whether a
+   * context may DRIVE a decision, but the exit archive records what the ATR last WAS and when. xStock
+   * recompute gaps run p50 ~209 s (pre-audit §7.3), so a TTL-gated read would miss most exits. Nothing
+   * is evicted before stop (the five internal readers only filter on `expiresAt`; none delete), so an
+   * expired entry is still the last value computed. The caller judges freshness from `asOf` — see
+   * `buildAtrAtExitRecord` in `atr-record.ts`, which is the ONLY place that bound is applied.
+   *
+   * No cache write, no TTL check, no side-effect. Returns null when no entry exists or when the entry
+   * carries no ATR number (a test seed, for instance).
+   */
+  getLastContextAtr(symbol: string, assetClass: AssetClass): { atr: number; asOf: number } | null {
+    const entry = this.cache.get(assetSymbolKey(assetClass, symbol));
+    const ctx = entry?.context;
+    const atr = ctx?.indicators?.atr;
+    const asOf = ctx?.timestamp;
+    if (typeof atr !== 'number' || typeof asOf !== 'number') return null;
+    return { atr, asOf };
+  }
+
+  /**
    * B-REGIME-REFRESH-PIPE (2026-07-21) — PURE regime-inputs compute for the RTB REFRESH path.
    *
    * ═══ WHY THIS EXISTS ═══
-   * The MCE computes regime context ONLY for FX5 survivors + xStock survivors; the scanner
-   * DELIBERATELY excludes queued/traded pairs (market-scanner.ts:773), so a queued pair cycles
+   * The MCE computes regime context ONLY for FX5 survivors + xStock survivors; the CRYPTO scanner
+   * DELIBERATELY excludes queued/traded pairs (market-scanner.ts:773 — crypto only; the xStock
+   * survivor path has no such exclusion, B-XSTOCK-ATR-RECORD C-4), so a queued crypto pair cycles
    * out of the survivor set and its 60s context cache goes cold. The 30s RTB refresh then misses
    * `getCachedContext` and rejects (B-REGIME-INPUTS-LIVE, 6d22a9b63 — live: 54/55 rejecting).
    * The refresh needs FRESH regime for exactly those pairs, which the survivor-only pipe won't

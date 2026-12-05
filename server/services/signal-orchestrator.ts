@@ -1677,11 +1677,16 @@ export class SignalOrchestrator {
         // so it held the last quant symbol's atr). That is fixed at :~1949 (`sizingContext.atr =
         // context.indicators?.atr` per pattern-symbol), so the value is now per-symbol-correct for
         // every consumer. Fed to atr_at_open → Open Trades display, RTB ranking, replay, VTS-parity.
-        // Exit-neutral (B8.5k T1/T2; trailing off). Gated by the ≥2-distinct-atr-per-cycle fence
-        // test (p19-b8-5l). No fail-loud here, and this value CAN be undefined: the reorg-B2 target gate above
-        // (B-ENTRY-GATE P8) reads `marketContext?.atr ?? sizingContext.atr`, so a present marketContext.atr with an
-        // absent sizingContext.atr passes the gate and still stamps undefined here (Langston inc-B Step-4 C-2).
-        atr: sizingContext.atr,
+        // Gated by the ≥2-distinct-atr-per-cycle fence test (p19-b8-5l). No fail-loud here: this value
+        // CAN still be undefined when neither source holds an ATR (the engine then stores no key — P2).
+        // B-XSTOCK-ATR-RECORD P1 (KD-165): resolve exactly as the reorg-B2 target gate above and the
+        // reject stamp at :~1445 do — `marketContext?.atr ?? sizingContext.atr`. active-dispatch builds
+        // no sizingContext.atr, so xStock opens stamped undefined while the gate had passed on
+        // marketContext.atr (Langston inc-B Step-4 C-2). With an ATR present the TEC leaves its floor
+        // branch for its state machine; under KD-36 (break-even/trailing/moonbag off) that exits at the
+        // same stop and target prices and reasons — the stated differences are in the batch pre-audit §6
+        // (B_XSTOCK_ATR_RECORD_PRE_AUDIT.md), which replaces the B8.5k T1/T2 exit-neutral claim here.
+        atr: marketContext?.atr ?? sizingContext.atr,
         // P19-B8.10 (OBJ-4): genesis capture of the display-context fields the VTS
         // records at open (regime / global regime / pair+global friction / pair+
         // global DBS / pattern name / entry-liquidity). KEEP-AS-DATA transit — read

@@ -45,7 +45,10 @@ describe('P19-B8.5l — pattern-path ATR re-stamp (#581 source fix)', () => {
   });
 
   it('OBJ-2: the B8.5k carry is restored at the sized-signal metadata rebuild', () => {
-    expect(src).toMatch(/^\s*atr: sizingContext\.atr,\s*$/m);
+    // B-XSTOCK-ATR-RECORD P1 (KD-165): the carry now resolves `marketContext?.atr` first and keeps
+    // `sizingContext.atr` as the fallback, matching the reorg-B2 gate and the reject stamp. The B8.5l
+    // carry this guard protects is still present (as the fallback) -- pin the exact resolved form.
+    expect(src).toMatch(/^\s*atr: marketContext\?\.atr \?\? sizingContext\.atr,\s*$/m);
   });
 
   it('OBJ-1: the quant-pass stamp is unchanged (still raw mceContext.indicators.atr, per-symbol)', () => {

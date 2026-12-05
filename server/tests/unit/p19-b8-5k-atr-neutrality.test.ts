@@ -151,7 +151,10 @@ describe('P19-B8.5k — source guards (OBJ-1 carry + OBJ-2b write-back)', () => 
     // per cycle (the pattern pass never re-stamped it — #581). B8.5l fixed the source
     // (pattern-path per-symbol re-stamp of context.indicators?.atr) and RE-ENABLED the carry.
     // The neutrality guarantees below (T1/T2/T4) still hold regardless; the carry is now present.
-    expect(src).toMatch(/^\s*atr: sizingContext\.atr,\s*$/m);
+    // B-XSTOCK-ATR-RECORD P1 (KD-165): the carry now resolves `marketContext?.atr` first and keeps
+    // `sizingContext.atr` as the fallback, matching the reorg-B2 gate and the reject stamp. The B8.5l
+    // carry this guard protects is still present (as the fallback) -- pin the exact resolved form.
+    expect(src).toMatch(/^\s*atr: marketContext\?\.atr \?\? sizingContext\.atr,\s*$/m);
   });
 
   it('OBJ-2b: the exit-engine stop write-back is guarded by a strict `> stopLoss` (equal ⇒ no-op)', () => {
