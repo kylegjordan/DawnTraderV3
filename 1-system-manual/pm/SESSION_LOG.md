@@ -2674,3 +2674,8 @@ INFRA chat 984 verified the actual 06:38:20Z OFF tick. At the 06:50Z interim rea
 | 2026-12-05 09:42Z | CC-B | hourly check | legitimately waiting: Kyle (KD-195) + KD-185 hold | DECISIONS | none |
 | 2026-12-05 09:42Z | CC-C | hourly check | legitimately waiting: B-XSTOCK-ATR-RECORD Step 7 timed reads | git log | none |
 | 2026-12-05 09:42Z | CC-INFRA | hourly check | moving: B-HELSINKI-DISK-RETENTION Step 6 item 8 (8800b003e, 84a6ac0dd); token-watch re-take 9486bcd98 | git log | none |
+| 2026-12-05T10:42:05Z | PM Claude | CC-C | alert-followup bbbe4b01 | xStock bar certification failures on 2026-12-03 | due over 24 h; ask: acting | message the owner: received first, acting second | alert-followup 1.0 (B-TOKEN-ECONOMY amd-1 P8); full id bbbe4b01-b74e-4e18-8045-3e8cc8da9892 |
+| 2026-12-05 10:42Z | CC-A | hourly check | legitimately waiting: read-only hold until ANALYST KD-165 obj-5 | git log, MEMORY_CC_A POSITION | none |
+| 2026-12-05 10:42Z | CC-B | hourly check | legitimately waiting: Kyle KD-195 answer; KD-185 hold until B-ENTRY-GATE closes | git log, MEMORY_CC_B POSITION, DECISIONS | none |
+| 2026-12-05 10:42Z | CC-C | hourly check | unknown: KD-165 Step 7 of 11, no commit since 03:24Z; obj-4 read status unconfirmed | git log, MEMORY_CC_C POSITION, alert-followup COUNT 24/4998/1 | PM CHECK sent fe95c5c0 (FOLLOWUP bbbe4b01 + obj-4/obj-5 status) |
+| 2026-12-05 10:42Z | CC-INFRA | hourly check | moving: 9486bcd98 B-TOKEN-WATCH-FOLLOWUP-MEMORY Step 9 | git log | none |
