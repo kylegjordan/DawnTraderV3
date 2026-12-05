@@ -36,7 +36,7 @@ Date column = last dated evidence I could find. "UNKNOWN" = I could not establis
 | B-RULES-1e | Crew tooling rules work. | Step 2, PARKED (after live) | nothing until after live | task list 0a; plan line 110; pre-audit `650dd2209` |
 | B-MEASURE-GATE (legs beyond leg 2) | Further measurement-gate hooks beyond the closed leg 2. | Step 2, PARKED (after live) | nothing until after live | task list 0a (Step 1 approved 2026-08-31; leg 2 closed 2026-09-02) |
 
-Open count: 7; actively worked: 5; parked/waiting: 2
+Unstruck rows: 7 — rows of the 2026-11-05 census, NOT today's open set (see Total)
 
 ## NEW Claude (CC-B)
 
@@ -56,7 +56,7 @@ Open count: 7; actively worked: 5; parked/waiting: 2
 | B-FEED-MISMATCH-FIX (plan 3n.u) | Stop/target fills use the right side of the book. | Step 10 / PAUSED (Kyle 2026-09-30) | the 300-close window, ended 2026-10-10 | progress report `dea5f554a` 2026-09-30 |
 | T-W20C-SCALAR-LEG (plan row 107) | Capture integrity: the parity harness replays recorded history to the same decisions. | Step 1 (scope r1 drafted, never ruled) PARKED | its turn, after B-PAPER-LANE-PROVENANCE | scope `6e97a8f1c` 2026-09-13 |
 
-Open count: 10 (recounted 2026-12-05); active/parked split last derived 2026-11-05, not re-derived
+Unstruck rows: 10 — rows of the 2026-11-05 census, NOT today's open set (see Total)
 
 ## ANALYST Claude (CC-C)
 
@@ -75,7 +75,7 @@ Open count: 10 (recounted 2026-12-05); active/parked split last derived 2026-11-
 | B-VTS-MARK-SIDE (row 3) | VTS xStock prices on the right side (8a-P4c increments 2-3). | UNKNOWN (plan text from 2026-09-30 says "Step 6 with the held release") | UNKNOWN | plan line 253; merge `6eaac010d` 2026-09-30 |
 | B-PRICE-FEED-TRUTH | Price-feed truth fixes I1-I3. | Step 7 (memory, 2026-10-16 block) | I1 gated on a 2026-10-19 window | MEMORY_CC_C.md "(superseded) POSITION 2026-10-16"; no plan row |
 
-Open count: 9 (recounted 2026-12-05); active/parked split last derived 2026-11-05, not re-derived
+Unstruck rows: 9 — rows of the 2026-11-05 census, NOT today's open set (see Total)
 (B-VTS-TELEMETRY-AGGREGATES, row 4a, is UNKNOWN: the task list says Step 4 r2 as of 2026-10-17 but the plan row is struck through. Not counted.)
 
 ## Infra Claude (CC-INFRA)
@@ -92,7 +92,7 @@ Open count: 9 (recounted 2026-12-05); active/parked split last derived 2026-11-0
 | B-TOKEN-WATCH | Research token endpoint. | Step 7, PAUSED (after live) | Langston round 11; Helius feed not pointed at us | task list; plan line 145 |
 | B-CREW-STATUS-2 (remainder) | Persist derived crew facts at observation time. | PARKED | Kyle (parked 2026-08-26) | task list 0a |
 
-Open count: 9; actively worked: 2; parked/waiting: 7
+Unstruck rows: 9 — rows of the 2026-11-05 census, NOT today's open set (see Total)
 (B-LANGSTON-RELIEF closed 2026-11-05. B-WAKE-LEAD-NAME is CLOSED: completion report exists and plan line 139 says so; see disagreements. B-COLTRANE is a Kyle-directed non-eleven-step interruption and is not counted.)
 
 ## PM Claude (CC-PM)
@@ -101,10 +101,10 @@ Open count: 9; actively worked: 2; parked/waiting: 7
 |---|---|---|---|---|
 | B-PM-CLAUDE | PM Claude's own setup, in ten increments (P1b heartbeat, P1d slot check). | P1d: Step 2 (r5 `ab770a274` at Langston); P1b: Step 8 | Langston on r4/r5; Step 8 for P1b | exception row 2026-11-04T20:53Z (GOVERNANCE_EXCEPTIONS.md:32); MEMORY_PM.md |
 
-Open count: 1; actively worked: 1; parked/waiting: 0
+Unstruck rows: 1 — rows of the 2026-11-05 census, NOT today's open set (see Total)
 
 ## Total
-Open count: 36 (OLD 7, NEW 10, ANALYST 9, INFRA 9, PM 1), recounted per section 2026-12-05 (rows minus struck closures); the active/parked split (13/26) dates from 2026-11-05 and was not re-derived
+Open count: NOT CURRENT — rebuild owed by PM. The 36 unstruck rows (OLD 7, NEW 10, ANALYST 9, INFRA 9, PM 1) are a 2026-11-05 census: by this register's own CLOSED rule 13 of them have a completion report (OLD 5, NEW 2, ANALYST 3, INFRA 3, leaving 23), and batches the census excluded as QUEUED are now in flight or observation (DB-SIZE-RELIEF, SYMBOL-CLASS-IDENTITY, TOKEN-WATCH-FOLLOWUP-MEMORY, TOKEN-ECONOMY, WORKFLOW-IMPROVE, ALERT-INSERT-CONTRACT, DB-REGIME-ENUM-ALIGN). Langston 2026-12-05 22:15Z (1578897641956311052).
 
 ## Disagreements between sources
 
