@@ -1,0 +1,128 @@
+[
+ {
+  "t": 1796233325571,
+  "symbol": "DASH/USD",
+  "real_ms": 1795362881329,
+  "id": "vts_DASH_USD_strong_bull_trend_1795362881328",
+  "data": {
+   "assetClass": "crypto_spot",
+   "finalScore": 0,
+   "hybridScore": 0.95,
+   "regimeWeight": 0.6437329700272465,
+   "regimeScore": 64.37329700272466,
+   "predictiveConfidence": 0.09053774883051476,
+   "success": false,
+   "pool": "ideal",
+   "source": "simulation",
+   "pairRegime": "TREND_FRIENDLY_STABLE",
+   "signalType": "QUANT",
+   "strategy": "strong_bull_trend",
+   "caller": "vts"
+  }
+ },
+ {
+  "t": 1796233326571,
+  "symbol": "CVX/USD",
+  "real_ms": 1795720890936,
+  "id": "vts_CVX_USD_strong_bull_trend_1795720890935",
+  "data": {
+   "assetClass": "crypto_spot",
+   "finalScore": 0,
+   "hybridScore": 0.95,
+   "regimeWeight": 0.7047619047619039,
+   "regimeScore": 70.4761904761904,
+   "predictiveConfidence": 0.15446526508353473,
+   "success": false,
+   "pool": "rotational",
+   "source": "simulation",
+   "pairRegime": "TREND_FRIENDLY_STABLE",
+   "signalType": "QUANT",
+   "strategy": "strong_bull_trend",
+   "caller": "vts"
+  }
+ },
+ {
+  "t": 1796233327571,
+  "symbol": "CVX/USD",
+  "real_ms": 1796300947427,
+  "id": "vts_xstock_spot_1796300947427_cer1zqe",
+  "data": {
+   "assetClass": "xstock_spot",
+   "finalScore": 0,
+   "hybridScore": 0.535525098050594,
+   "regimeWeight": 0.614159891598916,
+   "regimeScore": 61.41598915989161,
+   "predictiveConfidence": 0.3448807676044259,
+   "success": false,
+   "pool": "rotational",
+   "source": "simulation",
+   "pairRegime": "TREND_FRIENDLY_STABLE",
+   "signalType": "QUANT",
+   "strategy": "vwap_pullback",
+   "caller": "vts"
+  }
+ },
+ {
+  "t": 1796233328571,
+  "symbol": "DASH/USD",
+  "real_ms": 1796345757101,
+  "id": "vts_xstock_spot_1796345757101_xj6gigg",
+  "data": {
+   "assetClass": "xstock_spot",
+   "finalScore": 0,
+   "hybridScore": 0.6958521918276768,
+   "regimeWeight": 0.5517666727777368,
+   "regimeScore": 55.17666727777369,
+   "predictiveConfidence": 0.209584190038558,
+   "success": false,
+   "pool": "rotational",
+   "source": "simulation",
+   "pairRegime": "IMPULSE_EXPANSION",
+   "signalType": "QUANT",
+   "strategy": "strong_bull_trend",
+   "caller": "vts"
+  }
+ },
+ {
+  "t": 1796233329571,
+  "symbol": "CVX/USD",
+  "real_ms": 1796407705362,
+  "id": "vts_xstock_spot_1796407705362_hpyu3au",
+  "data": {
+   "assetClass": "xstock_spot",
+   "finalScore": 0,
+   "hybridScore": 0.7393194995422641,
+   "regimeWeight": 0.5164818170850702,
+   "regimeScore": 51.648181708507025,
+   "predictiveConfidence": 0.19008804229305976,
+   "success": false,
+   "pool": "rotational",
+   "source": "simulation",
+   "pairRegime": "STRUCTURAL_TRANSITION",
+   "signalType": "HYBRID",
+   "strategy": "pivot_shift",
+   "caller": "vts"
+  }
+ },
+ {
+  "t": 1796233330571,
+  "symbol": "DASH/USD",
+  "real_ms": 1796410079159,
+  "id": "vts_xstock_spot_1796410079159_xdaikok",
+  "data": {
+   "assetClass": "xstock_spot",
+   "finalScore": 0,
+   "hybridScore": 0.7113687472919392,
+   "regimeWeight": 0.4827907052481898,
+   "regimeScore": 48.27907052481898,
+   "predictiveConfidence": 0.36909024028617987,
+   "success": false,
+   "pool": "rotational",
+   "source": "simulation",
+   "pairRegime": "STRUCTURAL_TRANSITION",
+   "signalType": "PATTERN",
+   "strategy": "morning_star",
+   "caller": "vts"
+  }
+ }
+]
