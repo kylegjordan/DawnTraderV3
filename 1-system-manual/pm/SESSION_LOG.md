@@ -2661,3 +2661,8 @@ INFRA chat 984 verified the actual 06:38:20Z OFF tick. At the 06:50Z interim rea
 | 2026-12-05 06:42Z | CC-B | hourly check | legitimately waiting: Kyle (KD-195) + KD-185 hold | DECISIONS, Discord | none |
 | 2026-12-05 06:42Z | CC-C | hourly check | legitimately waiting: B-XSTOCK-ATR-RECORD Step 7 timed reads; ba8b42e2 held to Dec 10 R2prime read (1578647783768989800) | Discord 05:5xZ | none (follow-up cleared) |
 | 2026-12-05 06:42Z | CC-INFRA | hourly check | moving: B-TOKEN-WATCH-FOLLOWUP-MEMORY Step 9 with Langston (9b5949693, 9d35246ef, 36295e4cc) | git log, Discord 05:52-06:12Z | none |
+| 2026-12-05 07:42Z | CC-A | hourly check | legitimately waiting: read-only after 27e33d6c9 until ANALYST obj-5; row 1e close-out queued | git log @aa05b4d71 (no crew commits 06:42-07:42Z) | none |
+| 2026-12-05 07:42Z | CC-B | hourly check | legitimately waiting: Kyle (KD-195) + KD-185 hold | DECISIONS | none |
+| 2026-12-05 07:42Z | CC-C | hourly check | legitimately waiting: B-XSTOCK-ATR-RECORD Step 7 timed reads (deploy 03:20:57Z) | git log, Discord | none |
+| 2026-12-05 07:42Z | CC-INFRA | hourly check | legitimately waiting: B-TOKEN-WATCH-FOLLOWUP-MEMORY Step 9 next daily reading 12-06 06:05Z (Langston 06:12Z) | Discord 06:09-06:12Z | none |
+| 2026-12-05 07:42Z | CC-PM | own batch | B-TOKEN-ECONOMY open >7d re-surface #8 (07:32Z): in Observation, close waits OBJ-2/OBJ-3/P6 flip per CURRENT POSITION | Discord 07:32Z | n/a |
