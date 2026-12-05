@@ -35,7 +35,7 @@ Scope: `B_DB_UNREACHABLE_POSTURE_SCOPE.md` r3 (Langston PROCEED `157876603006983
 | P21 | Control for the outage-hour zero: "53 in the hour before" | 1 in the hour before; 2 / 9 (24 h) / 44 (11-16, max 10 in one hour) by `dt-sql` on paper `closed_trades` | Langston Step 2 flagged the 53; re-derived by `dt-sql` at Step 2 (his read gave 0 for the two hours before, this read gives 2 — the measured figure is recorded); §10 |
 | P22 | 2(b): PASS = no new reason | Admissible = the `TradeCloseReason` union; stop share over exit-monitor reasons only; operator reasons and never_filled reported, never FAIL | Langston Step 2 C1 |
 | P23 | System Manual is silent on a DB outage (§1 source 4) | **System Manual is WRONG, not only silent:** SM:7681 and SM:7699 @2544 say the single-tenant check is "the only startup step that causes a hard crash"; idx:931-938 exits on ANY failure of that step, including a connection failure (`server/startup/invariants.ts:51-57` @2544 rethrows a non-SingleTenant error as `[BOOT] Database verification failed`), and §6 lists twelve more exits | KD-200 SM re-read |
-| P24 | (none) | SM:141 says aee is ~2,308 lines (actual 8,514 @2544); SM:7521 and SIM:1011 say idx is ~1,260 lines (actual 1,751) | KD-200 SM/SIM re-read |
+| P24 | (none) | SM:141 **and SIM:832** (r6, Langston C1) say aee is ~2,308 lines (actual 8,514 @2544); SM:7521 and SIM:1011 say idx is ~1,260 lines (actual 1,751) | KD-200 SM/SIM re-read |
 | P25 | SIM registry read as current (§1 source 3) | SIM:157 (S1 `global.globalPaperPortfolioManager`) and SIM:158 (S1-lock `globalPaperSimOperationLock` + `globalPaperSimBusyFlag`) are **STALE**: zero hits for either in `server/` @2544, with a positive control (`activeOperationQueue` hits routes.ts, active-engine-service.ts, health-monitor.ts and operation-queue.ts; the serialiser now lives at active-engine-service.ts:16/:105). SIM:406 "SIX CLOSE PATHS" counts writers, not entry points, and its cites are stale. SIM:1010-1012 "Only hard-stop: single-tenant DB invariant" is false, as P23 | KD-200 SIM re-read |
 | P26 | Cold book: first warm book seen, else back to Kyle (§5.2) | **Decided by Kyle, KD-198(2):** a stop or target is hit only on a real price for that symbol; no real price at or through the level ⇒ nothing hit, the position stays open and watched, and an alert fires (option (a), keeps 3n.u). KD-202 (no midpoint in any decision) is consistent | KD-198, KD-202 |
 | P27 | X1b price to Kyle (PL-4) | **Approved, outage copy only, KD-198(1)**, on condition the batch defines the file's whole life; defined in PL-4 and §13.4 | KD-198 |
@@ -248,7 +248,7 @@ No xStock with bars crossed its stop or target. **Crypto is UNKNOWN, not clean:*
 
 **PL-8 Plan row 59g4a (objective 7):** updated by hand in `SPRINT_TO_LIVE_PLAN.md` (the checker does not cover it).
 
-**PL-9 Governance folds (Step 10, scope §3):** SIM §6.5 TEC, B79.TEC incl. `:1624`, registry `:67` (charter `:71`) with the §9 state list, §6.1 `:831-840`; System Manual §3.4/§3.5, B72, §17.5 plus a new outage-posture statement (the silence in §1 source 4). **r4 adds:** correct SM:7681/:7699 and SIM:1010-1012 (P23), SM:141/:7521 and SIM:1011 line counts (P24), retire or re-cite SIM:157/:158 and re-cite SIM:406 (P25), add SIM entries for `db-reachability-probe`, `updateClosedTrade`, `resetActiveEngineTables` and the close latch, and annotate RUNNING_ISSUES #126 with the X1b path (P31).
+**PL-9 Governance folds (Step 10, scope §3):** SIM §6.5 TEC, B79.TEC incl. `:1624`, registry `:67` (charter `:71`) with the §9 state list, §6.1 `:831-840`; System Manual §3.4/§3.5, B72, §17.5 plus a new outage-posture statement (the silence in §1 source 4). **r4 adds:** correct SM:7681/:7699 and SIM:1010-1012 (P23), SM:141/:7521 and SIM:832/:1011 line counts (P24), retire or re-cite SIM:157/:158 and re-cite SIM:406 (P25), add SIM entries for `db-reachability-probe`, `updateClosedTrade`, `resetActiveEngineTables` and the close latch, and annotate RUNNING_ISSUES #126 with the X1b path (P31).
 
 **PL-10 Staging exercise — proposal to Kyle, not assumed:** the outage legs are labelled **PROVEN IN TEST, NOT OBSERVED ON STAGING** unless Kyle approves a controlled exercise (block the database port from the app for ~3 minutes in a quiet window with paper positions open). Proposed through PM after Step 4.
 
@@ -271,7 +271,7 @@ KD-200: *"A pre-audit that did not re-read the System Manual or read the System 
 ### 13.1 SIM, per affected component (@2544)
 | component | SIM line | what it says | verdict |
 |---|---|---|---|
-| aee (paper engine) | §6.1 :831 | primary execution engine | current in role; no outage posture — fold (PL-9) |
+| aee (paper engine) | §6.1 :831-832 | "Paper Execution Engine — PRIMARY"; "`server/services/active-execution-engine.ts` (~2,308 lines)" | role current; **the :832 line count is stale (8,514), P24** (r6, Langston C1); no outage posture — fold (PL-9) |
 | TEC | §6.5 :866, :1624 | `primeTECConfig` boot, retry 2s/4s/8s, hard-fail per class | current; outage path not described — fold |
 | boot (idx) | §9.2 :1010-1012 | "~1,260 lines … Only hard-stop: single-tenant DB invariant" | **WRONG** (P23, P24) |
 | trading bootstrap | §9.4 :1022 | bootstrap sequence | no change needed; :891→:1022 drift is #1053's |
@@ -307,7 +307,7 @@ Path: a tick with no real price → `_recordPriceSkip` (aee:918) → threshold `
 | cleared | unlink after the recovery booking, against a re-verified read | new code |
 | boot | load → re-verify → book or discard → unlink | before resume |
 | no outage | never written; does not exist | KD-198 "stays small" |
-| bound | rows ≤ open ≤ `floor(100 / effectivePositionPct)` (active-position-sizing.ts:59-60), enforced at aee:6081/:6096 @`96b8af8b9` (:6103 onward @`906b922de`, which shifted aee by the latch) on `modeSettings.maxOpenTrades` — **the same number only because `guardrail-settings.ts:305` sets `maxOpenTrades: deriveSlotCount(resolveEffectivePositionPct(...))`** (r5, Langston's missing link); open only at :7742 (plus the `storage.ts:4398` implementation); 12-05: paper 20/20, live 3/0 | ≤ ~24 KB (INFERENCE) |
+| bound | rows ≤ open ≤ `floor(100 / effectivePositionPct)` (active-position-sizing.ts:59-60), enforced at aee:6081/:6096 @`96b8af8b9` (:6103 onward @`906b922de`, which shifted aee by the latch) on `modeSettings.maxOpenTrades` — **the same number only because `guardrail-settings.ts:305` sets `maxOpenTrades: deriveSlotCount(resolveEffectivePositionPct(...))`** (r5, Langston's missing link); open only at :7742 (plus the `storage.ts:4398` implementation); 12-05: paper 20/20, live 3/0. **Scope of the bound (r6, Langston C2): a per-pass read-then-act, not a transactional invariant** — `openSlots` is computed once (aee:6096 @`96b8af8b9`), decremented in the loop (:6211), and the insert is a separate await (:7742) with no transaction spanning the decision; a concurrent opener can overshoot by a row or two. "Stays small" holds; this is never to be cited as a proven cap | ≤ ~24 KB (INFERENCE) |
 | residual | no copy before the first write, or for an outage that began while down; lowered slot setting | stated, not solved |
 
 ### 13.5 The three gaps PM sent (G1-G3)
@@ -382,6 +382,14 @@ The bound on restarts: PM2 `max_restarts` 10, `min_uptime` 30 s, `restart_delay`
 - §13.6 answered: no bypass; the negative obligation and its fence are Step-3 work (§13.6).
 - The UNAUDITED five are closed in the item-4 table: none can be a silent non-start. The one internal swallow (`bootstrapTradingServices`) loses only a redundant second start of the TCL watchdog.
 - **Out-of-scope observation, disposition 4 (review at Step 4):** the TCL watchdog has two boot starters (aee:1504 @`906b922de` via idx:602, and trading-bootstrap.ts:65 via :711), and `start()` is not a no-op on a second call — it resets activation state and the failsafe clock (tcl_watchdog.ts:79-92). The two starters are already named in `RTB_REFRESH_AUDIT_2026-07-18.md:22`. Its effect today is a failsafe clock moved later by the seconds between :602 and :711. Carried to Langston to say whether it is already homed; a new row would need Kyle's agreement.
+
+
+### 13.10 r6 — Langston's round-2 reply folded (`1578888214897496217`, 21:38Z, answering the 20:26Z re-poke)
+PROCEED on (a), (b), (c) again; three conditions, all folded here or carried into Step 3:
+- **C1:** SIM:832 carries the same stale `~2,308` as SM:141; added to P24, the §13.1 aee row and PL-9.
+- **C2:** the bound's scope is stated in the §13.4 bound row (per-pass read-then-act, not transactional). Correction to the record: the r4-1 and r4-2 lines attribute the non-atomic caveat to P30, which carries only the re-cite; the caveat now lives in the bound row itself.
+- **C3 (Step-3 obligation, naming):** PL-1's refusal is keyed on settings AGE, so it cannot tell a database outage from our own stall. ⇒ the `SETTINGS_STALE` copy and the X1b file must say "settings older than the ceiling" and "positions not checked" — never assert the database is down. Same rule as the aee price-skip comment block (aee:905-918).
+- Withdrawn: the dispatch line "with the database down that join cannot run" — the whole join path is database-free (Langston, (a)); §13.6 r5 already states it correctly.
 
 ---
 
