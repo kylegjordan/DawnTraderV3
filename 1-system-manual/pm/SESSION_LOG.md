@@ -2666,3 +2666,7 @@ INFRA chat 984 verified the actual 06:38:20Z OFF tick. At the 06:50Z interim rea
 | 2026-12-05 07:42Z | CC-C | hourly check | legitimately waiting: B-XSTOCK-ATR-RECORD Step 7 timed reads (deploy 03:20:57Z) | git log, Discord | none |
 | 2026-12-05 07:42Z | CC-INFRA | hourly check | legitimately waiting: B-TOKEN-WATCH-FOLLOWUP-MEMORY Step 9 next daily reading 12-06 06:05Z (Langston 06:12Z) | Discord 06:09-06:12Z | none |
 | 2026-12-05 07:42Z | CC-PM | own batch | B-TOKEN-ECONOMY open >7d re-surface #8 (07:32Z): in Observation, close waits OBJ-2/OBJ-3/P6 flip per CURRENT POSITION | Discord 07:32Z | n/a |
+| 2026-12-05 08:42Z | CC-A | hourly check | legitimately waiting: read-only after 27e33d6c9 until ANALYST obj-5; feature-watch run logged c31db80b1 | git log @e19f2297a | none |
+| 2026-12-05 08:42Z | CC-B | hourly check | legitimately waiting: Kyle (KD-195) + KD-185 hold | DECISIONS | none |
+| 2026-12-05 08:42Z | CC-C | hourly check | legitimately waiting: B-XSTOCK-ATR-RECORD Step 7 timed reads (deploy 03:20:57Z) | git log, Discord | none |
+| 2026-12-05 08:42Z | CC-INFRA | hourly check | moving: B-HELSINKI-DISK-RETENTION Step 6 item 8 (382cbe7b8..e19f2297a, Langston PROCEED 9p 08:40Z); token-watch re-take e2b26ec29 | git log, Discord 08:34-08:42Z | none |
