@@ -49,3 +49,27 @@
 - **R12 Start from the fact that these strategies work for someone.** Each strategy we calibrate is used by trading firms and retail traders worldwide. For each one, find the conditions and signal attributes under which it is profitable **gross, before our fees**, then net of Kraken's fees. If only fees stand in the way, the strategy is parked with its profitable profile recorded (to turn back on at a lower fee tier, higher volume or another venue), not written off. We trade long only, so short-designed sides stay off. No strategy has 0% wins: the work is to cut enough of the losses that the wins stand out. Kyle: *"If other people are able to make these strategies work, why can't we?"*
 - **How M scores:** MISSING as a stated rule. M uses gross-versus-net only inside worked examples (:53, :140); it does not require a per-strategy gross-then-net decomposition, does not use each strategy's established practice as the starting hypothesis for where it works, and has no "parked, fee-blocked" outcome.
 - **Ask 10:** for every strategy, (a) start from the conditions under which the strategy is known to work in practice; (b) find and record its profitable profile gross of fees, then net; (c) add a "fee-blocked, parked with its profile" verdict alongside keep, revise and retire.
+
+---
+
+## Addendum 2 (Kyle, PM Desktop chat 12-05 ~18:25Z): five clarifications for r3
+
+Kyle's words are quoted. PM's summaries are marked as such.
+
+**A1. The method must be subject-agnostic and built on questions. This is the main point, and he repeated it because he thinks it is not landing.**
+*"It's just a framework and a methodology that mathematicians would use to create predictive models for any problem, topic, subject that has numbers that are difficult to predict."* *"It doesn't know if we're going to ask it about trading, about data for scientific theories, for medical tests... it should be agnostic to the subject."* *"It starts with questions that helps us get to the tests we need to run, the analysis we need to do, and how we build a predictive model."* *"We don't go into this thinking we already have our test method or our analysis method for creating predictive models for strategies or for regimes."* *"We need to think of the things that we would never think of just on our own."* (His own example, which he said is not a request: predicting cards in blackjack.)
+Ask (PM summary): KD-184 must read in two layers.
+- Layer 1 is a general, question-led method for building a predictive model, the kind a statistician would apply to any subject. It holds no trading content and presumes no test. Name the established practice it draws on.
+- Layer 2 is our calibration subjects. Each one's tests are shown as the output of running Layer 1's questions, not written in advance.
+Please say whether r3 already has this shape, and if not, restructure it. A reader must be able to point to the question that produced each test.
+
+**A2. Replay theories from the raw data we hold; don't record every possibility.**
+*"I don't think we start recording every coin that could have traded... We can't record every possible trade that could have happened when we've got 1,500 coins coming through the system, plus another 400 to 500 X stocks... applying all 19 strategies to every one of those every 30 seconds."* *"When we come up with a theory, we don't just have to rely on the trades that we made. We can take the raw data that we have and see what would have happened if we would have traded something that fits within that theory."* That leads either to adjusting a strategy so it stops missing those trades, or to building a new strategy for those situations.
+Ask (PM summary): confirm that every capture requirement in r3, the offered-set capture and 124b-capture included, is the minimum needed where stored prices, bars, volume and books cannot rebuild the decision. Coltrane's "add capture only where reconstruction fails" is the right test; apply it throughout.
+
+**A3. The confidence score.** *"We've got an inverted confidence scoring system, and that needs to be fixed, or maybe completely reconfigured or reimagined and rebuilt and started from scratch... This methodology should help us determine what we do with our confidence scoring issue."*
+Ask (PM summary): make the confidence score an explicit calibration subject in r3 (today it is mapped through roadmap 25-1 to 148a). Rebuild from scratch must be one of the outcomes the method can reach.
+
+**A4. What "before fees" means.** *"There are trades that we have that would make money if we were just selling and covering the cost of slippage... but we lose once Kraken's fees are applied."* Gross profit, in his words, *"covers everything before Kraken's fees."* The reason: a higher Kraken volume tier or a lower-fee exchange could later make those strategies profitable. PM reads this as Langston's middle rung (zero fee, with real spread and slippage), and Kyle said *"if that's what Langston is saying, then we're on the same page."* No change asked unless r3 differs.
+
+**A5. Row 124b capture.** A2 applies here too. The re-aimed three-item audit (xStock pre-filter decisions, later gates skipped on crypto refusals, passed-but-not-taken decisions) only adds capture where reconstruction fails, so it is consistent with A2 as currently written.
