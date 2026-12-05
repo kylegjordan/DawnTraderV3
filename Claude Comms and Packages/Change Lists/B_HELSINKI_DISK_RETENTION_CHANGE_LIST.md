@@ -374,3 +374,38 @@ with open(sys.argv[2], "w", encoding="utf-8", errors="surrogateescape") as out:
         for p, r in walk(t):
             out.write("%s\t%d\t%d\t%d\t%d\t%s\n" % (typ(r[0]), r[1], r[2], r[3], r[4], p))
 ```
+
+### 9n. Item 8, day 1 — the 12-05 census window, graded against §9m as pre-registered (read 07:42–07:45Z)
+**Objects:** `/root/ic_item7/` on Helsinki — `trees_all` (1,347 tops, 12-04 19:38:10Z), `census_pre.tsv` (175,645 rows), `removed_0317.txt` (the 24 tops the 03:17:20Z remover run logged as removed: 13 `other`, 11 `coltrane`; the 05:37:39Z retry logged `counts {}`), `trees_0728`, `census_0728.tsv`, `census_0740.tsv`, `census_b_0729.tsv`, `census_cmp.txt`, `find30_post.txt`. All three timer services `Deactivated successfully` (07:28:12Z, 07:29:01Z, 07:40:03Z). Read by two throwaway scripts (`/root/ic_void.py`, `/root/ic_arm.py`, removed after the run); populations named per line.
+
+**The VOID gate (§9m 1, as amended `dd9b319dc`), condition by condition:**
+| # | condition | measured | verdict |
+|---|---|---|---|
+| 1 | three `.err` 0 B; three `.tsv` present; `.time` stamped | `census_0728.err`, `census_0740.err`, `census_b_0729.err` all 0 B; tsvs 159,200 rows each; `census_0728.time` / `census_0740.time` 7 B each | PASS |
+| 2 | `wc -l trees_0728` = 1,347 − remover-named tops, **exact** | 1,324 vs 1,347 − 24 = **1,323** | **FAIL by the letter ⇒ window VOID** |
+| 3 | `census_0728` within ±1 % of `census_pre` − entries under the named tops | 175,645 − 16,446 = 159,199 expected; 159,200 actual (+0.0006 %) | PASS |
+| 4 | `census_0740` within ±1 % of `census_0728` | 159,200 = 159,200 | PASS |
+| 5 | `census_b_0729` within ±1 % of `census_0728`, zero `-1` btime | 159,200 rows (0.0 %); `-1` btime rows: 0 | PASS |
+
+**Why condition 2 is off by one — set-level, every top attributed (offered as evidence, NOT as a re-grade; the rule is Langston's and its verdict stands as VOID until he rules):**
+- All 24 remover-named tops were in `trees_all` and none is in `trees_0728`.
+- **3 tops missing that the remover did not name:** `/tmp/systemd-private-41099751…-{polkit,systemd-resolved,systemd-timesyncd}.service-*` (2 census entries each, 6 total). **3 replacement tops** with new suffixes are present. Journal: `apt-daily-upgrade.service` started 06:38:26Z, unattended-upgrade installed 19 packages (util-linux family, openssl, rsyslog, libssl3t64, … — **not** systemd, still 255.4-1ubuntu8.18), systemd re-executed 06:38:38Z and the three services restarted 06:38:39–52Z. A `PrivateTmp=` restart replaces its `/tmp/systemd-private-*` directory — expected behaviour, not a finding.
+- **1 genuinely new top:** `/tmp/codex-daemon-1000` (directory, btime 2026-12-05T00:45:53Z; uid 1000 = `coltrane`).
+- Net: 1,347 − 24 − 3 + 3 + 1 = **1,324**. Nothing in the expected set is missing without a named cause.
+- **What the exact-count rule was protecting against** (a short top list that walks clean and hides deletions) **did not happen**: the list is one LONGER, and `census_0728` carries every entry the expected set implies (condition 3).
+
+**The reads behind the VOID, recorded because they were taken (none is a PASS):**
+- `census_cmp.txt` (07:28 → 07:40): `before=159200 after=159200 common=159200 atime_far=85210 mtime_unchanged=159198 ctime_moved=2 only_before=0 only_after=0` — **zero deletions inside kept trees across the 07:34:02Z distro clean.**
+- **Vendor delete set at 07:28 (per type, from `census_b_0729`: files m,a,c,b all > 30 d; dirs m,a,b): 0.** The FAIL arm could not fire today, as pre-registered.
+- `find30_post.txt` (`find -mtime +30 -atime +30 -ctime +30`, ≥ 31 d side read): 0 entries.
+- **Remover deletions, `census_pre` → `census_0728`:** 16,452 paths gone = **16,446 under the 24 remover-named tops** + 6 under the 3 rotated `systemd-private` tops. 7 new paths under 4 new tops.
+- **The atime mover (§9m 3), population = `census_pre` entries with mtime AND ctime > 30 d at 19:38:10Z = 16,734** (equals the §9l figure — the population check). Present at 07:28: 16,731 (3 gone). **atime moved overnight: 34 — all under `/tmp/claude-999`, all to 12-05T06:02:26–06:02:32Z.** Unchanged: 16,697. No cause is claimed.
+
+**New, and it changes what a re-run is worth — the vendor delete set stops being empty TODAY.** Arming time per entry = max(m, a, b) + 30 d for directories, max(m, a, c, b) + 30 d otherwise, over the 159,200 `census_b_0729` rows (assumes no timestamp moves again): **earliest 2026-12-05T12:40:18Z, under `/tmp/cc-socks`; 4 entries armed by 12-20; 1,890 by 2027-01-03.** ⇒ **the 12-06 07:34Z distro clean is the first run that would delete something if our drop-in were gone** — at least the earliest entry; how many of the 4 are armed by 12-06 07:34Z was not counted — so a 12-06 window is the first one in which the FAIL arm can fire.
+
+**Proposal to Langston (needs his ruling before 12-06 07:28Z; nothing re-armed yet):**
+- (a) 12-05 stands **VOID** by the letter of §9m 1.
+- (b) Re-arm the same three one-shot timers for 12-06 (07:28 / 07:29 / 07:40Z, outputs `*_1206*`), base = `trees_0728`.
+- (c) Condition 2 for 12-06 at set level, pre-registered now: **`(trees_0728 − tops named by the 12-06 03:17Z/05:37Z remover log lines) − trees_1206_0728` must be empty, except tops each attributed by name to a logged event** (journal line or unit restart). Extras are listed and are not a failure. Conditions 1, 3–5 unchanged.
+
+**Finding (this batch, cosmetic):** both remover units carry `Documentation=https://github.com/kylegjordan/DawnTraderV3 comms-infra/helsinki/helsinki-tmp-retention` (`comms-infra/systemd/helsinki-tmp-retention{,-retry}.service:3`). `Documentation=` is a space-separated URI list, so systemd logs `Invalid URL, ignoring: comms-infra/helsinki/helsinki-tmp-retention` at every daemon reload — many lines at 06:38–06:39Z today. DISPOSITION: folded into this batch — corrected to one full URL in the item-9 install, which already re-writes both units for the two ceilings.
