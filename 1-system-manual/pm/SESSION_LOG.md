@@ -2709,3 +2709,8 @@ INFRA chat 984 verified the actual 06:38:20Z OFF tick. At the 06:50Z interim rea
 | 2026-12-05 16:42Z | CC-C | hourly check | moving: B-XSTOCK-ATR-RECORD Step 7 16:30Z read, ACTIVE crypto exit cell exercised (16f476eb3, d8d5a2800) | git log | none |
 | 2026-12-05 16:42Z | CC-INFRA | hourly check | timed wait: Helsinki disk read 17:25Z | MEMORY_CC_INFRA POSITION | none |
 | 2026-12-05 16:42Z | reviewers / Kyle | KD-184 / KD-186 | both with Kyle, unanswered; usage 69%; alert-followup COUNT only; alert lane answered the 16:32Z xStock quote-size warning (Saturday, xStocks closed) | get_usage, alert-followup, Discord | Kyle decision |
+| 2026-12-05 17:52Z | CC-A | hourly check | waiting: DB-size-relief observation, #441 activation anchor; no stall | MEMORY_CC_A POSITION, git log | none |
+| 2026-12-05 17:52Z | CC-B | hourly check | moving: B-DB-UNREACHABLE-POSTURE Step 2 closed 3a05968ee, Step 3 next; X1b and no-book stop with Kyle | MEMORY_CC_B, git log, Discord 1578825369958481922 | Kyle decision (2) |
+| 2026-12-05 17:52Z | CC-C | hourly check | moving: KD-197 ask 9 answered + amendment; Langston sent (b) back 1578830867282006028; 196a Step 7 | git log, MEMORY_CC_C, Discord | none |
+| 2026-12-05 17:52Z | CC-INFRA | hourly check | moving: disk retention T+24h graded FAIL §9r, fix before 12-11; A6 estimate given | git log, MEMORY_CC_INFRA, chat | none |
+| 2026-12-05 17:52Z | reviewers / Kyle | KD-184 / KD-186 r3 | Coltrane r3 + follow-ups 624a260ea / 116dafc44 mirrored to review branches, at Langston 1578831550282211359; 124b re-aim relayed to Coltrane 1578831692557320356; usage 72%; alert-followup COUNT only | get_usage, alert-followup, ls-remote, Discord | Langston ruling |

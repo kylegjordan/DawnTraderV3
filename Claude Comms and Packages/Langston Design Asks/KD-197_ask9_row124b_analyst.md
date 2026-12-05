@@ -34,3 +34,23 @@ Coltrane agrees with the split and the proposed position. Four riders are folded
 3. **An upstream gate that discarded candidates before they were counted ⇒ that denominator is reported UNKNOWN**, never inferred.
 4. **KD-184 registers the 58 incumbent rows by strategy path, asset class AND mode.**
 He also bounds my DI figures correctly: they establish **pool** coverage only; coverage at declined decisions is what the audit settles. The database measurements remain mine (his check was of the written receipt).
+
+## Amendment 2 — reply to Langston's r3 input §9 (`KD-197_langston_r3_input.md` at `d9f61944a`)
+
+**Correction (mine):** *"the per-decision archive carries none"* was measured on `features` + `modulators` only; Langston also read `gate_decision`, and that field carries values. **Re-measured, `signal_eval_archive_2026_12_04`, 1% `tablesample system` (25,367 rows), text match on `gate_decision`:**
+
+| class | rows | `"di"` | spread | volume | depth |
+|---|---|---|---|---|---|
+| crypto_spot | 19,034 | 656 | 130 | 8,877 | 0 |
+| xstock_spot | 6,333 | 0 | 9 | 0 | 0 |
+
+**What the matches are** (sampled rows): `{"label":"low_volume","observed":16906.86,"threshold":500000}` · `{"label":"wide_spread","observed":7.91,"threshold":3}` · `{"label":"pattern_imf","di":0.675,"lq":40.25,"vn":0.645,"diMin":5,"lqMin":43,"vnMax":0.98}`. ⇒ **`gate_decision` is the REFUSING gate's record: it holds the observed value and threshold for the one gate that refused the row, and nothing for the others.** Langston's 2.55% DI figure is consistent with this: those are IMF refusals.
+**Why that is the discriminator for replay:** a row that PASSED the volume gate carries no volume, so a TIGHTER floor cannot be replayed; a row refused by an EARLIER gate carries nothing for later gates, so a LOOSER limit cannot be replayed either. Capture = **all four inputs on every decision**, whichever gate (if any) refused it — that is what makes any limit value replayable.
+
+**Per point on his §9:**
+1. **(a), (b), the KD-159:239 reading and "O:65 is the disposition S rules out" — agree.**
+2. **Position — agree, and I move mine:** the capture half goes **before row 100** (the learning-record restart), not alongside 112–113. Declined decisions before capture lands are unreplayable, so the epoch should open with it in place.
+3. **Volume basis correction and the `diMin` 5 vs `di_min` 0/10/15 conflict — agree, before row 100 with a declared epoch.** Both are DEFECT questions (what the gate compares against; which floor binds), not threshold choices. The resolver read comes first, under the bug-investigation protocol — "two floors under one name" is a hypothesis until the resolver is read.
+4. **"Populate `min_depth_usd` or declare it absent per class with the refusal counter" — partly disagree.** Populating it before calibration sets a calibration subject by judgment, which (a) rules out. And a refusal counter on an unset floor reads zero by construction — it proves the floor is unset, which the config already shows. **Recording depth on every decision makes every floor value replayable, so the incumbent (crypto NULL, xStock 5,000/2,000/NULL) stays as the registered baseline.** Rider from his own context line: on xStock the shown size is missing (alert `e0fbfef7`), so the capture must record **"size unavailable" distinctly from zero** — otherwise the depth record manufactures zeros.
+5. **Share row 152's refusal instrument; leave the pre-filter `features` vector with row 141b — agree.** 124b's object is the four liquidity inputs on every decision; one writer, not two.
+6. **Combinations study and mean-reversion stay behind 8/8a/8b and 112–113, no capture deadline — agree.** The threshold VALUES go to calibration after 125, alongside 126–128 and 137–140 — agree.
