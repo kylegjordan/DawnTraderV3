@@ -41,3 +41,19 @@ Since the `864127d7c` deploy (03:20:57Z) there are **zero ACTIVE opens and zero 
 | 5 — xStock closes of positions opened after deploy | owed after reopen | owed after reopen, **and it needs an ACTIVE xStock open on this build first** |
 
 Query key, for every leg: ATR at open is `vts_open_trades.context->>'atrAtOpen'` (VTS), `active_open_positions.metadata->>'atr_at_open'` / `closed_trades.metadata->>'atr_at_open'` (ACTIVE), and `state_snapshot->>'atrAtOpen'` in the exit archive — **never `atr`, which reads as a false zero.** An ACTIVE leg with no post-deploy population at the deciding read is reported **NOT EXERCISED**, never PASS.
+
+## Read 2026-12-05 ~16:30Z (restart 728, `dist/BUILD_SHA` = `864127d7c…`, re-checked at the read)
+
+Positive control: `exit_decision_archive` whole table 9056 rows, `max(captured_at)` 16:01:11Z (was 9045 at 10:25Z).
+
+| cell (source × class), `captured_at > 03:20:57Z` | rows | `atr_at_exit` non-null | source `mce_context` | ≠ `atrAtOpen` |
+|---|---|---|---|---|
+| vts-runner × crypto_spot | 12 | 12 | 12 | 12 |
+| **active-execution-engine × crypto_spot** | **1** | **1** | **1** | **1** |
+| vts-runner × xstock_spot | 0 (market shut) | — | — | — |
+| active-execution-engine × xstock_spot | 0 (market shut) | — | — | — |
+
+**The ACTIVE crypto exit cell is now exercised:** ALGO/USDT, trade `7ee67b3a-…`, TP_target_hit at 16:01:11Z, `atr_at_exit` 0.0048871429 vs `atrAtOpen` 0.0035135714, `atrAtExitAsOf` 1796486395472 = 15:59:55.472Z (76 s before capture), `atrAtExitStaleValue` null. That position opened 2026-12-03 11:51Z, **before** the deploy, so it proves the exit writer on this build, not an open on this build.
+
+**Objective 1, ACTIVE leg (crypto):** one ACTIVE open since deploy — ZEC/USD 16:01:12Z, `active_open_positions.metadata.atr_at_open` = 48.5443 (> 0). Crypto was already > 0 before the fix, so this is the crypto control on the ACTIVE producer; the xStock ACTIVE leg is still owed after the reopen.
+**Instrument note (measured, not a claim of cause):** the ACTIVE objective-1 object is `active_open_positions.metadata.atr_at_open`, not `closed_trades`. Over the last 10 days `closed_trades.metadata.atr_at_open` is present on **0 of 18** still-open rows (crypto 0/4, xStock 0/14) and on **42 of 186** closed rows (crypto 7/27, xStock 35/159), so its absence on a `closed_trades` row cannot grade objective 1. The new ZEC `closed_trades` row (id `632c4b0e-…`) shows it absent, like every other open row in the window.
