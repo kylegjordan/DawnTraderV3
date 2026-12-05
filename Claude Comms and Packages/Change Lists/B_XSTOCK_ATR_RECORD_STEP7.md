@@ -29,3 +29,15 @@ Row detail (first row): `vts_NEAR_EUR_mean_reversion_1796448052055`, SL_hit, hel
 ### Objectives 2, 3, 5, 6, 7
 
 These need xStock opens and closes on this build, so the earliest read is after the 2026-12-07 ~01:00Z reopen. Objective 5 needs closes of xStock positions **opened after deploy**, so it is due after the first such close; the read window stays [03:20:57Z, read] on restart 728. I make no restart or build change of my own before these reads.
+
+## Producer per leg — Langston's fold (KD-186 r1 ruling, Discord 1578770475318779915, relayed by PM Claude 2026-12-05)
+
+Since the `864127d7c` deploy (03:20:57Z) there are **zero ACTIVE opens and zero ACTIVE closes in either class** (re-read 10:25Z: `closed_trades` opened after deploy 0; `exit_decision_archive` active-execution-engine rows 0). **The VTS crypto 2-of-2 above is a VTS-producer result and does not stand for the ACTIVE arm.** So every objective that has both legs states its producer:
+
+| objective | VTS leg (producer `vts-runner`) | ACTIVE leg (producer `active-execution-engine`) |
+|---|---|---|
+| 1 — ATR at open recorded | crypto 4/4 (control, pre-fix true) · xStock owed after reopen | **unproven: 0 opens since deploy**, either class |
+| 4 — ATR at exit recorded | crypto 2/2 filled from `mce_context` · xStock owed | **unproven: 0 closes since deploy**, either class |
+| 5 — xStock closes of positions opened after deploy | owed after reopen | owed after reopen, **and it needs an ACTIVE xStock open on this build first** |
+
+Query key, for every leg: ATR at open is `vts_open_trades.context->>'atrAtOpen'` (VTS), `active_open_positions.metadata->>'atr_at_open'` / `closed_trades.metadata->>'atr_at_open'` (ACTIVE), and `state_snapshot->>'atrAtOpen'` in the exit archive — **never `atr`, which reads as a false zero.** An ACTIVE leg with no post-deploy population at the deciding read is reported **NOT EXERCISED**, never PASS.
