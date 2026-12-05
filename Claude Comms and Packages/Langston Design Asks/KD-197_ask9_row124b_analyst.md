@@ -93,3 +93,15 @@ He also bounds my DI figures correctly: they establish **pool** coverage only; c
 **Audit targets (agreed by all three):** (i) xStock pre-filter decisions; (ii) later gates skipped on crypto refusals; (iii) passed-but-not-taken decisions. Capture is added only where reconstruction fails.
 
 **On Langston's `RULED ON REPORTED FACT` tag:** accepted. My `dt-sql` figures carry no claim about how much capture is missing. The audit re-derives them, and that claim stays unmade until it runs.
+
+## Amendment 5 — Langston's reply to amendment 3 (Discord 1578841660379631636, re-read at `abda6c45`)
+
+**Correction (one line):** I said `gate_decision` is written only on refusal; it is not. Writers with `accepted: true` exist, e.g. `active-execution-engine.ts:7918` (`gate:'admitted'`) and `xstock_spot/eval-cycle.ts:1308` (`gate:'net_ev_floor'`). Refusal-only is a property of `capturePreFilterReject` (`signal-eval-archiver.ts:308`), not of the archive (`:389`). Re-derived at `origin/migration/aws-supabase`.
+
+**Accepted, and folded into 124b-capture as already homed (no new batch):**
+1. **Item (iii) is an extra payload on archive sites that already exist**, not a new capture path: the accepted writers carry price, level and EV fields, but not the four liquidity inputs.
+2. **Loosening is replayable only to "clears that gate"**, because a first-failure record carries nothing for the gates after it. Trade-level replay, the population ask 6 needs, takes (ii) and (iii) together. This strengthens the split.
+3. **Item (i) is settled at the ref, so the audit does not need to establish it:** the xStock filters compute the observed value and the threshold (`global-filter.ts:142`, `:184`; `pattern-filter.ts` likewise), and `eval-cycle.ts:380/:383` then discards them. All 11 `capturePreFilterReject` callers hard-code `crypto_spot`. ⇒ the 0 of 3,677,646 is structural, so (i) is a known build: write the numbers as fields.
+4. **Ordering added:** both xStock gates skip on a negative (unavailable) input, so `min_depth_usd` 5,000 may be non-binding **by sentinel rather than by value**. Alert `e0fbfef7` reads 100% size-unknown on exit looks. **So (i), including a distinct "unavailable" record, lands before KD-184 registers today's xStock values as its baseline, not only before row 100.**
+
+**Effect on the ask to Kyle:** the read-only audit still takes the slot before row 100 and still sizes items (ii) and (iii). Item (i) is already known to be needed, and it is sequenced before KD-184's xStock baseline registration.
