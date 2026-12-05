@@ -2684,3 +2684,8 @@ INFRA chat 984 verified the actual 06:38:20Z OFF tick. At the 06:50Z interim rea
 | 2026-12-05 11:42Z | CC-B | hourly check | legitimately waiting: Kyle KD-195 answer; KD-185 hold until B-ENTRY-GATE closes | git log, MEMORY_CC_B POSITION, DECISIONS | none |
 | 2026-12-05 11:42Z | CC-C | hourly check | moving then timed wait: 136446650 KD-165 Step 7 interim reads; obj-5 after Mon Dec 7 reopen | git log, Discord 1578723868288360479, alert-followup COUNT 24/4998/0 | none |
 | 2026-12-05 11:42Z | CC-INFRA | hourly check | timed observation: B-TOKEN-WATCH-FOLLOWUP-MEMORY Step 9 daily grades (next 12-08, P15 12-12T06:00Z); B-HELSINKI-DISK-RETENTION Step 6 item 8 obs; last commit 9486bcd98 09:41Z | git log, MEMORY_CC_INFRA POSITION | none |
+| 2026-12-05 12:47Z | CC-A | hourly check | moving: KD-196 rows 190/191 edit pushed caf70c0a8; B-SYMBOL-CLASS-IDENTITY Step 6 and B-DB-SIZE-RELIEF Step 10 obs unchanged | git log, Discord OLD ACK 12:46Z, usage 60%, alert-followup COUNT 24/4998/0 | none |
+| 2026-12-05 12:47Z | CC-B | hourly check | moving: #1260 Step 1 scope r12 carrying KD-196 (ACK 12:45:48Z); B-ENTRY-GATE Step 11 binding read after Dec 7 21:00Z | git log, Discord, MEMORY_CC_B POSITION | none |
+| 2026-12-05 12:47Z | CC-C | hourly check | timed wait: KD-165 Step 7 obj-5 after Mon Dec 7 reopen; KD-183 drill not before 12-10 00:45Z | MEMORY_CC_C POSITION, git log | none |
+| 2026-12-05 12:47Z | CC-INFRA | hourly check | timed observation: B-TOKEN-WATCH-FOLLOWUP-MEMORY Step 9 (next grade 12-08) | MEMORY_CC_INFRA POSITION | none |
+| 2026-12-05 12:47Z | reviewers | KD-184 method | chase posted 12:45:23Z (1578754160113885256), Langston picked up 12:46:14Z; reply pending, too soon to re-chase; KD-186 waits on it | Discord inbox | next hourly check |
