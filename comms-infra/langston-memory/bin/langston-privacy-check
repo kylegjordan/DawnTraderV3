@@ -306,7 +306,12 @@ def copies_in(roots, live_memory, reader, public_source=None):
     ★ §9s R-2 (Langston): every directory entry the scan lists lands in EXACTLY ONE bucket, so
     `entries` == `dirs_descended` + `walked` + `skipped_already_seen`, and `walked` == `skipped_unreadable_by_root` +
     `skipped_symlink` + `skipped_not_regular` + `skipped_live_memory` + `skipped_binary` + `text_scanned`.
-    `dirs_unlistable` counts directories (scan roots included) that could not be opened or listed."""
+    `dirs_unlistable` counts directories (scan roots included) that could not be opened or listed;
+    `dirs_descended` counts directories LISTED as entries, including any that then land in `dirs_unlistable`.
+    `live_memory_alias` (§9t FINDING-7) is NOT a walked bucket: it counts hard links to the live file at another
+    path, each of which then lands in a walked bucket (normally `text_scanned`) like any other file.
+    `opened_without_noatime` is an UPPER BOUND on access-time refreshes, not a count: it increments on every
+    refused O_NOATIME, including a retry that then fails to open and so refreshes nothing."""
     with open(live_memory, encoding="utf-8", errors="replace") as fh:
         keys = set(l.strip() for l in fh if len(l.strip()) >= MIN_LINE)
     live_key_lines = len(keys)
@@ -314,9 +319,11 @@ def copies_in(roots, live_memory, reader, public_source=None):
     keys -= pub
     live_st = os.stat(live_memory)
     live_ident = (live_st.st_dev, live_st.st_ino)
+    live_norm = os.path.normpath(live_memory)
     pop = {"entries": 0, "dirs_descended": 0, "dirs_unlistable": 0, "skipped_already_seen": 0,
            "walked": 0, "text_scanned": 0, "skipped_binary": 0, "skipped_unreadable_by_root": 0,
-           "skipped_not_regular": 0, "skipped_symlink": 0, "skipped_live_memory": 0, "matched": 0,
+           "skipped_not_regular": 0, "skipped_symlink": 0, "skipped_live_memory": 0, "live_memory_alias": 0,
+           "matched": 0,
            "matched_not_readable_by_reader": 0, "opened_without_noatime": 0, "public_lines": pub_record,
            "live_key_lines": live_key_lines}
     found, seen = [], set()
@@ -353,8 +360,14 @@ def copies_in(roots, live_memory, reader, public_source=None):
                     pop["skipped_not_regular"] += 1
                     continue
                 if ident == live_ident:
-                    pop["skipped_live_memory"] += 1
-                    continue
+                    # ⛔ §9t FINDING-7 (Langston): the inode is only the TRIGGER. The live file at its own path is
+                    #    skipped; a SECOND NAME for it (a hard link elsewhere in a scan root) is a different path,
+                    #    exposure is per path (FINDING-6), so it is counted as an alias and FALLS THROUGH to the
+                    #    content scan and reads_as() like any copy. normpath, never realpath (§9r: no resolving).
+                    if os.path.normpath(p) == live_norm:
+                        pop["skipped_live_memory"] += 1
+                        continue
+                    pop["live_memory_alias"] += 1
                 try:
                     with os.fdopen(_open_noatime(p, _FILE_FLAGS, pop), "rb") as fh:
                         if b"\0" in fh.read(4096):
@@ -971,6 +984,24 @@ def self_test():
         q = evaluate(dict(closed, live_memory=lm_live, scan_roots=[lm]))["scan"]["population"]
         check("R-2: the live memory inside a scan root is counted as itself, not matched as a copy",
               (q["skipped_live_memory"], q["matched"], buckets(q)), (1, 0, (True, True)))
+        # §9t FINDING-7 (Langston): a HARD LINK to the live file at a second path is the same inode but a different
+        # path, so it is an alias - counted, then content-scanned and reads_as()-checked like any copy. Root-only
+        # first (matched, not flagged), then 0644 (the alias path is flagged; the live file's own path never is).
+        la = mkdir("scan-live-alias", 0o755)
+        la_live = make("scan-live-alias/MEMORY.md", 0o600, copy_text)
+        mkdir("scan-live-alias/sub", 0o755)
+        la_alias = os.path.join(la, "sub", "alias.md")
+        os.link(la_live, la_alias)
+        ra = evaluate(dict(closed, live_memory=la_live, scan_roots=[la]))
+        qa = ra["scan"]["population"]
+        check("FINDING-7: a hard link to the live file is an alias, matched, not skipped (root-only: not flagged)",
+              (qa["skipped_live_memory"], qa["live_memory_alias"], qa["matched"], qa["matched_not_readable_by_reader"],
+               len(ra["findings"]), buckets(qa)), (1, 1, 1, 1, 0, (True, True)))
+        os.chmod(la_live, 0o644)
+        rb = evaluate(dict(closed, live_memory=la_live, scan_roots=[la]))
+        bflag = [f["path"] for f in rb["findings"] if f["kind"] == "readable-copy-of-memory"]
+        check("  ...and once the reader can read it, the ALIAS path is flagged and the live path is not",
+              (bflag, rb["scan"]["population"]["skipped_live_memory"]), ([la_alias], 1))
         rnx = evaluate(dict(closed, scan_roots=[os.path.join(top, "no-such-scan-root")]))
         check("R-2: a scan root that cannot be listed is counted, not silently empty",
               rnx["scan"]["population"]["dirs_unlistable"], 1)

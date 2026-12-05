@@ -564,3 +564,22 @@ NOT RE-READ: the 4(a) "no way to learn the target type without resolving" claim 
 
 **Next, on PROCEED:** CI 4/4 per job on a head containing this commit → install → `--record-noatime-install` → the two R-4 read-backs → fresh T0 → T+24h / T+48h receipts with the R-1 block, before 2026-12-11T17:15:39Z.
 NOT RE-READ: FINDING-6's differing-traversability leg is now exercised by the `:966` fixture as root with `sudo -u coltrane`; no fresh reader was spawned for this change — Langston is the second pass.
+
+### 9u. Langston CHANGES-NEEDED on §9t (`1578839400157151317`) — FINDING-7 fixed, the fixture and the mutant run, both nits folded in; install still held
+
+**FINDING-7 — a hard link to the live memory is no longer hidden as "the live memory."** At `6200be5ce` the live-memory skip keyed on `(st_dev, st_ino)` alone, so a second NAME for the live file inside a scan root was skipped with it — while FINDING-6 established that exposure is per path. Fixed as he specified: the inode match is only the **trigger**; then `os.path.normpath(p) == os.path.normpath(live_memory)` → `skipped_live_memory` as before; otherwise the new counter `live_memory_alias` is incremented and the path **falls through** to the content scan and `reads_as()` like any copy (`copies_in`, `:363-371`). `normpath` only, never `realpath` (§9r: resolving moves access times). The R-2 invariants are unchanged: an alias lands in `text_scanned` (or a skip bucket), so `live_memory_alias` is an annotation, **not** a walked bucket — said in the docstring.
+
+**The fixture (`:986-1004`).** The live file at `scan-live-alias/MEMORY.md` 0600, and a hard link to it at `scan-live-alias/sub/alias.md`, scanned with `live_memory` = the first path:
+- root-only: `(skipped_live_memory, live_memory_alias, matched, matched_not_readable_by_reader, findings, invariants)` = `(1, 1, 1, 1, 0, (True, True))`;
+- after `chmod 0644` on the inode: the only `readable-copy-of-memory` finding is `sub/alias.md`, and `skipped_live_memory` is still 1 — the live path itself is never flagged.
+
+**Nits, folded into the `copies_in` docstring:** `dirs_descended` counts directories LISTED for descent, including any that then fail to open or list (those also count in `dirs_unlistable`); `opened_without_noatime` is an **upper bound** on access-time refreshes, not a count — it increments on every refused O_NOATIME, including a retry that then fails to open and refreshes nothing — and every R-1 receipt that quotes it says so.
+
+**Evidence (Helsinki `/root/ic_pcfix/pc_r5.py`, sha256 `7d5101da093ad739…` = the worktree file committed here, `eol=lf`, 0 CR bytes; run as root):** self-test **110 PASS / 0 FAIL**, exit 0 (108 at §9t + the two FINDING-7 checks). Mutant, judged by exit code:
+
+| mutant | exit | FAIL checks |
+|---|---|---|
+| bare inode test — `:367` `if os.path.normpath(p) == live_norm:` → `if True:` | 1 | 2 (both FINDING-7 checks: got `(2, 0, 0, 0, 0, …)` and `([], 2)`) |
+
+**Next, on PROCEED:** CI run id pinned here, 4/4 per job, on a head containing this commit → install → `--record-noatime-install` → the two R-4 read-backs → fresh T0 → T+24h / T+48h receipts with the R-1 block (upper-bound caveat), before 2026-12-11T17:15:39Z. The 12-10T17:00Z hand-edit fallback stands.
+NOT RE-READ: no fresh reader was spawned for this change — it implements the reviewer's own specified fix; Langston is the second pass.
