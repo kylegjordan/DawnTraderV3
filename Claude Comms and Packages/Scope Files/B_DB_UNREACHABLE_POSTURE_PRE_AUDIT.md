@@ -26,6 +26,8 @@ Scope: `B_DB_UNREACHABLE_POSTURE_SCOPE.md` r3 (Langston PROCEED `157876603006983
 | P14 | aee:2644-2648 comment ("no DB on the exit path") | True **only of the sigma refresh** | §3 |
 | P15 | "718 ECONNREFUSED" (Step 1 figure) | **11,710** in the 11-16 error log. Different objects: 718 was one filtered log, 11,710 the whole error log for the window | §10 |
 | P16 | Outage legs "PROVEN IN TEST, NOT OBSERVED ON STAGING" | Partly **observed** in the 11-16 error log (TEC fail-closed, zero paper closes); the new behaviour remains test-only | §10 |
+| P17 | Eleven distinct exit entry points (r1 of this document) | **Nine distinct.** Numbering kept so the citations hold: paths 4 and 5 are the two stop-flow callers of path 11, not separate entry points | Fresh-reader r2: paths 4 and 5 cited `active-execution-engine.ts` lines that are opening-side code; the real lines are in `active-engine-service.ts` (§2) |
+| P18 | Path 10 (`trading-engine.ts:677`) dead, no live caller | **Live-reachable** (route, command router, client card), but it writes the legacy `trades` table, which holds **0 rows** (2026-12-05) | §2; already on the ledger as #953 / #578 |
 
 ---
 
@@ -33,7 +35,7 @@ Scope: `B_DB_UNREACHABLE_POSTURE_SCOPE.md` r3 (Langston PROCEED `157876603006983
 
 | # | source | read? | what |
 |---|---|---|---|
-| 1 | Code at `c52a79882` | **Read** | aee, tec, tev, idx, storage, order-placer, depth-source, depth-walk, crypto-touch, exit-price-age, equity-spot-archiver, module-constants-service, rtb-metrics-service, health-monitor, db-reachability-probe, trade-safety, ecosystem.config.cjs |
+| 1 | Code at `c52a79882` | **Read** | aee, tec, tev, idx, storage, active-engine-service, trading-engine (legacy), order-placer, depth-source, depth-walk, `server/core/trading/crypto-touch.ts`, `server/core/trading/exit-price-age.ts`, equity-spot-archiver, module-constants-service, rtb-metrics-service, health-monitor, db-reachability-probe, trade-safety, ecosystem.config.cjs |
 | 2 | Logs + database | **Read** | PM2 `error__2026-11-17` (11-16 outage); `dt-sql` reads of `closed_trades`, `crypto_spot_ohlc_1m`, xStock bars |
 | 3 | `SYSTEM_IMPACT_MAP.md` | **Read** | §6.5 TEC, B79.TEC, §6.1, Cross-Cutting registry (table ~:155, S1–S32), :1978-1999 |
 | 4 | `SYSTEM_MANUAL.md` | **Step-1 read only** (§3.4/§3.5, B72, §17.5). Not re-read at Step 2; stated honestly. Silent on DB-outage behaviour — **a governance gap**, folded at Step 10 |
@@ -46,22 +48,22 @@ Provenance (scope §4, re-confirmed): B79.TEC `01fa39912`; SWR `d64cca40d`; B72 
 
 ## 2. ENTRY POINTS FIRST, THEN MUTUAL EXCLUSION
 
-**Exit entry points (eleven, repo-wide, tests excluded; the eleventh added after fresh-reader r1):**
+**Exit entry points (nine distinct, repo-wide, tests excluded; numbered 1-11 so earlier citations hold — 4 and 5 are path 11's callers; P17):**
 1. Monitoring cycle — `setInterval` aee:1564-1567 (first pass :1571) → `monitoringCycle` (try :1909 / catch :1919 / finally :1934) → `checkOpenPositions` :2594.
-2. `_dropUnfilledMaker` (pending entry that never filled).
+2. `_dropUnfilledMaker` aee:2486 (pending entry that never filled; callers aee:2026, :2234, and :2584 in the engine stop). Paper writes go through `transitionPaperXstockPendingMaker` (`storage.ts:3381`) and `transitionPaperCryptoPendingMaker` (`storage.ts:3513`), cancel arm `closeReason: 'never_filled'`. **Both lock:** one transaction, `FOR UPDATE` on the position and the open record, filtered `closed_at IS NULL` (crypto :3526-3542). Live mode writes through `updateClosedTrade` at aee:2543.
 3. Stop flatten — `forceClosePosition` :1747.
-4. Orphan sweep — TRADE_CLOSED listener :1309.
-5. Reconcile — :1336.
+4. *Not a separate entry point* — the stop flow's orphan cleanup in `server/services/active-engine-service.ts` (loop ~:1222-1310): it closes the record through path 11 (`closeStaleRecordAtReference` :1245/:1283), then deletes the position row (`deleteActiveOpenPosition` :1309). *(r1 cited aee:1309, which is `checkRtbPromotion`, opening-side.)*
+5. *Not a separate entry point* — `reconcileIncompleteTrades('paper', …)` called at `active-engine-service.ts:1336` (defined :588), writing through path 11 (:659). *(r1 cited aee:1336, which is in `startContinuousPromotionLoop`, opening-side.)*
 6. Manual close — `routes.ts:12570-12580`.
 7. Close-all — `routes.ts:13128`.
 8. Hard reset.
 9. Kill switch → path 3.
-10. `trading-engine.ts:677` — **dead** (no live caller).
-11. Engine-stop record reconciler — `closeStaleRecordAtReference` (`active-engine-service.ts:421`, write :560 `engine_stop_cleanup`), called from `reconcileIncompleteTrades` :659 and the stop flow's orphan step :1245/:1283. It closes only a record whose position is already gone.
+10. Legacy manual close — `TradingEngine.closeTrade` (`server/services/trading-engine.ts:599`), reached from `POST /api/trades/:id/close` (`routes.ts:4784`), the command router (`server/services/command-router.ts:240`) and the client Active Trades card (`client/src/hooks/use-trading.tsx:254`, used at `active-trades.tsx:27,:48`). It reads and writes the **legacy `trades` table** (`storage.getTrades` :1736, `storage.closeTrade` :1842), not `closed_trades` or the open-positions table. **Measured 2026-12-05 via `dt-sql`: `trades` = 0 rows** (control: `closed_trades` = 2,382 in the same session; row-level security off on both). It cannot reach a paper position, so it is **outside PL-7**; its live-mode hazard is already homed (#578 annotation 2026-09-29, #953 → `B-INTENT-ENTRY-PARITY`, plan row 60, CC-C) and `#573` (mine) owns the card's table. *(r1 wrongly said dead; :677 is `monitorActiveTrades`.)*
+11. Engine-stop record reconciler — `closeStaleRecordAtReference` (`server/services/active-engine-service.ts:421`, write :560 `engine_stop_cleanup`), called from `reconcileIncompleteTrades` :659 (path 5) and the stop flow's orphan step :1245/:1283 (path 4). It closes only a record whose position is already gone.
 
 **Opening entry points:** one insert (`storage.ts:4403` from aee:7727); four triggers — TCL listener :1289, TRADE_CLOSED :1309, `setInterval` :1330, re-run :6461; plus E-FILL `_processPendingMaker` :2004 (sole caller :3463).
 
-**Mutual exclusion:** there is **no mutex** between the cycle and paths 3, 6, 7, 8, 11. `closePosition` re-reads the position first and returns if it is gone (aee:4900-4904), but that is check-then-act, not a lock: two closes that both read before either deletes (crypto deletes at :5790, after the trade write at :5627) both pass. Whether path 11 can overlap an in-flight cycle is **UNAUDITED** — PL-7 settles it before the latch is written. `isCycleRunning` guards only cycle-vs-cycle. Paths 3/6/7/8 can overlap a cycle on the same position. Today the xStock close is protected by `FOR UPDATE` inside one transaction (`storage.ts:3584`); the crypto close (`updateClosedTrade`, `storage.ts:3373`) has **no `closed_at` guard**, so two concurrent crypto closes can both book. The outage makes this worse: a recovery booking (X1) is a new, twelfth entry point and must not race the cycle or a manual close.
+**Mutual exclusion:** there is **no mutex** between the cycle and paths 3, 6, 7, 8, 11 (path 2 is serialised against itself by its row locks, but the cycle's crypto close does not take them). `closePosition` re-reads the position first and returns if it is gone (aee:4900-4904), but that is check-then-act, not a lock: two closes that both read before either deletes (crypto deletes at :5790, after the trade write at :5627) both pass. Whether path 11 can overlap an in-flight cycle is **UNAUDITED** — PL-7 settles it before the latch is written. `isCycleRunning` guards only cycle-vs-cycle. Paths 3/6/7/8 can overlap a cycle on the same position. Today the xStock close is protected by `FOR UPDATE` inside one transaction (`storage.ts:3584`); the crypto close (`updateClosedTrade`, `storage.ts:3373`) has **no `closed_at` guard**, so two concurrent crypto closes can both book. The outage makes this worse: a recovery booking (X1) is a new, tenth distinct entry point and must not race the cycle or a manual close.
 
 ---
 
@@ -82,7 +84,7 @@ Conditional touches: crypto ladder flush :3636 → :1202-1222; `_recordPriceSkip
 **Stop and target source:** read from the position row at aee:3670-3671 and passed at :4321-4322 (`?? -Infinity` / `?? Infinity`); ATR and DI from metadata :4255-4258. The ratcheted stop is written back at :4487-4491. **There is no engine-level position cache**; `lastExitChecks` (:2597/:3746) holds symbol and price only. ⇒ **A memory-only comparison is not possible today**, for three reasons: (a) the list is re-read every cycle; (b) :3689/:4264 are awaited first; (c) nothing iterates `trailingStates` independently. `closePosition` re-reads the row at :4900.
 
 **Live price and its freshness check, per class:**
-- **Crypto:** `CRYPTO_EXIT_PRICE_MAX_AGE_MS` 2000 (`exit-price-age.ts:19`) judged aee:3302-3317; REST fallback :3351-3434 (`priceObservedAtMs` null :3394, age-exempt :3402). Trigger `selectTouchPrice` :3566-3607 over `getBookForFill` :3482 + price cache :3554; `EXIT_TRIGGER_MAX_AGE_MS` 2000 (`crypto-touch.ts:152`), spread 0.02 (:224). Null trigger → `no_transactable_side` (aee:4525-4593). **No DB read.**
+- **Crypto:** `CRYPTO_EXIT_PRICE_MAX_AGE_MS` 2000 (`server/core/trading/exit-price-age.ts:19`) judged aee:3302-3317; REST fallback :3351-3434 (`priceObservedAtMs` null :3394, age-exempt :3402). Trigger `selectTouchPrice` :3566-3607 over `getBookForFill` :3482 + price cache :3554; `EXIT_TRIGGER_MAX_AGE_MS` 2000 (`server/core/trading/crypto-touch.ts:152`), spread 0.02 (:224). Null trigger → `no_transactable_side` (aee:4525-4593). **No DB read.**
 - **xStock:** `getLatestEquityTick` aee:2769 (`equity-spot-archiver.ts:237`, in-memory); knobs :2786-2788 (catch :2789); ceiling :2804-2814; refused :2855-2871; cold :2822-2847; book guard :2888-3239; trigger :2926-2927, :3717-3723. Sigma refresh not awaited :2654. **The ceiling knobs are a settings read** (cached; served stale on failure).
 
 **Pending entries:** handled at :3462-3470 by `_processPendingMaker` — excluded from X1 (objective 2).
@@ -188,7 +190,7 @@ No xStock with bars crossed its stop or target. **Crypto is UNKNOWN, not clean:*
 1. **Value lists:** `OPEN_FAIL_STAGES` (:49-77) vs `STAGE_VERDICT` (:111-147) compared by hand — a new `SETTINGS_STALE` stage needs a row in both; exit reasons `stop_hit`/`target_hit` compared against `closed_trades.close_reason` values in the DB.
 2. **Literal copies:** the 5×60 000 ms TEC ceiling (tec:354-362) is a literal; E1's 360 000 ms is seeded as a setting, not a second literal.
 3. **Properties/fields:** `stop_loss`/`take_profit`/`original_stop_price` read by hand at :3670-3671; `trailingStates` fields :703-755; `lastRefreshedAt` :53-59.
-4. **Sibling producers:** eleven exit entry points and five opening triggers enumerated (§2). One close-writer function per class (`updateClosedTrade` crypto, `closePaperXstockTrade` xStock); `updateClosedTrade`'s callers are aee:5627 (close), :2543 (never-filled drop), `active-engine-service.ts:560` (stop reconciler) and aee:2204 (an entry fill stamp, not a close).
+4. **Sibling producers:** nine distinct exit entry points and five opening triggers enumerated (§2). Close writers on `closed_trades`: `updateClosedTrade` (crypto; callers aee:5627 close, :2543 live never-filled drop, `active-engine-service.ts:560` stop reconciler, aee:2204 an entry fill stamp, not a close), `closePaperXstockTrade` (xStock), and the two paper pending-maker transitions (`storage.ts:3381`, `:3513`, cancel arm `never_filled`; fill arm aee:2154/:2173). A fifth writer, `storage.closeTrade` (:1842), books the legacy `trades` table (path 10).
 5. **Site meaning:** a null depth snapshot means *failed read* at `depth-source.ts` (throw → null), not *empty book*; the plan records it as "book absent", never "no bids".
 6. **Error paths:** every awaited DB call on the exit path traced to its catch (§3, §8).
 7. **Library behaviour:** Node's crash-on-unhandled-rejection default and PM2's `max_restarts` semantics are **general knowledge, not read in repo** — labelled HYP in §6.
@@ -211,7 +213,7 @@ No xStock with bars crossed its stop or target. **Crypto is UNKNOWN, not clean:*
 
 **PL-0 Outage predicate** (§3, §6): a database call fails with a connection-class error (ECONNREFUSED / ETIMEDOUT / pool connect timeout) **or** the reachability probe (`server/db-reachability-probe.ts`, `lastProbe` :36) reports `ok:false` within 15 s. Limit stated: the probe exists only after idx:1650 and is off when `ENGINE_HEALTH_MONITOR_ENABLED=false`, so the connection-class arm is primary.
 
-**PL-1 E1 — refuse an opening on stale settings (objective 1; §7):** add an age accessor over `lastRefreshedAt` (:53-59); seed `active_execution.settings_max_age_ms` = 360 000 (TEC 5 min + 1 min grace; a missing row refuses — no code default); add `SETTINGS_STALE` to `OPEN_FAIL_STAGES` and a `STAGE_VERDICT` row (blind-spot 1); check at aee:1337 (loop) and :6059 (pass). Filter Diagnostics wiring of the new reason: **UNAUDITED** — no open-refusal field exists there today (P6); Langston's call whether it is in this batch.
+**PL-1 E1 — refuse an opening on stale settings (objective 1; §7):** add an age accessor over `lastRefreshedAt` (:53-59); seed `active_execution.settings_max_age_ms` = 360 000 (TEC 5 min + 1 min grace; a missing row refuses — no code default); add `SETTINGS_STALE` to `OPEN_FAIL_STAGES` and a `STAGE_VERDICT` row (blind-spot 1); check at aee:1337 (loop) and :6059 (pass). Note: the async loader `loadModule` (`module-constants-service.ts:116-135`) re-queries after expiry and **throws** on a database failure, with no stale fallback; only the sync readers serve stale. The age check is therefore for the sync readers; async callers already fail during an outage. Filter Diagnostics wiring of the new reason: **UNAUDITED** — no open-refusal field exists there today (P6); Langston's call whether it is in this batch.
 
 **PL-2 X1 — watch held positions from the last good read (objective 2; §3, §4.5, §5):** keep `lastGoodPositions` per (mode, class), pending entries excluded (:3462-3470); during an outage skip :1911, :3689 and :4264 and evaluate from that copy; on a hit write an `outageHits` record carrying the §5.2 list; on recovery book once through `closePosition` using the captured book and settings, with a crypto idempotency key (§2, §5.1 — the crypto writer has no `closed_at` guard). Refuse-and-keep with the critical `close-record-unresolved` alert if the booking cannot honour the record. Cold book: first warm book seen during the outage, else back to Kyle (§5.2).
 
@@ -223,7 +225,7 @@ No xStock with bars crossed its stop or target. **Crypto is UNKNOWN, not clean:*
 
 **PL-6 Loops (objective 6; §8):** catches on the cycle `setInterval` :1564, the opening `setInterval` :1330 and the event-bus listeners; the :1923 log write made best-effort. M-2 reported as NOT FOUND.
 
-**PL-7 Mutual exclusion (§2):** a per-position close latch shared by the cycle, the recovery booking and paths 3/6/7/8/11 (path 11's overlap with a cycle is read first, §2).
+**PL-7 Mutual exclusion (§2):** a per-position close latch shared by the cycle, the recovery booking and paths 2/3/6/7/8/11 (path 11's overlap with a cycle is read first, §2). Path 10 is outside it: it writes a different, empty table (P18).
 
 **PL-8 Plan row 59g4a (objective 7):** updated by hand in `SPRINT_TO_LIVE_PLAN.md` (the checker does not cover it).
 
@@ -236,7 +238,8 @@ ONE open row, owner `cc-b`, until "deploy + up to 21 days of normal operation". 
 
 ## Fresh-reader record
 REVIEWER r1: claim-only · three claims (no rejection handlers in server/; no lock between the exit cycle and other close paths, crypto close unguarded; settings cache serves stale with no accessor) · "what other states are consistent?" · HIT ×3 · re-derived y at `c52a79882`. Changed: an eleventh exit entry point added (engine-stop reconciler, `active-engine-service.ts:421`/:560); the check-then-act re-read at aee:4900-4904 stated; "stale served indefinitely" narrowed to "no cutoff, log-only warning past 5 min"; the sibling-writer line now lists `updateClosedTrade`'s callers. Claim A unchanged (control: `process.on` signal handlers found at `server/index.ts:1749-1750`); limit stated by the reader: only `server/` searched.
-REVIEWER r2: (object round at the pushed ref — recorded in the next commit)
+REVIEWER r2: object at `d4b16028e` · "what other states are consistent?" over §2 and the census lines · HIT ×3 (+1 minor) · re-derived y at `c52a79882`. Changed: paths 4 and 5 re-cited to `active-engine-service.ts` and folded into path 11 (count eleven → nine distinct, P17); path 10 is live-reachable, not dead, and writes the empty legacy `trades` table (P18, measured with a control); the two paper pending-maker transitions added as close writers; bare filenames qualified (minor). One r2 lead **not** confirmed: the crypto transition does take `FOR UPDATE` (`storage.ts:3526-3542`). Added from my own re-read: the async settings loader throws on DB failure (PL-1 note).
+REVIEWER r3: (object round at the pushed ref — recorded with the dispatch)
 
 ---
 
