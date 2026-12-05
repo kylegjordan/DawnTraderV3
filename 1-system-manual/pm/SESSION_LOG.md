@@ -2704,3 +2704,8 @@ INFRA chat 984 verified the actual 06:38:20Z OFF tick. At the 06:50Z interim rea
 | 2026-12-05 15:42Z | CC-C | hourly check | timed wait: obj-5 waits Dec 7 xStock reopen; KD-183 drill not before 12-10 00:45Z | git log, MEMORY_CC_C POSITION | none |
 | 2026-12-05 15:42Z | CC-INFRA | hourly check | timed wait: Helsinki disk read 17:25Z | git log, MEMORY_CC_INFRA POSITION | none |
 | 2026-12-05 15:42Z | reviewers / Kyle | KD-184 / KD-186 | both with Kyle, unanswered; usage 67%; alert-followup COUNT only; Discord heartbeats only since 14:13Z | get_usage, alert-followup, Discord | Kyle decision |
+| 2026-12-05 16:42Z | CC-A | hourly check | timed wait: retake armed per POSITION; no commit since last check | git log, MEMORY_CC_A POSITION | none |
+| 2026-12-05 16:42Z | CC-B | hourly check | moving: #1260 Step 2 audit-and-plan file 29.9 KB, last written 16:40Z, uncommitted with DEPLOY_WINDOWS row; session running | NEW clone working tree, NEW transcript (running) | none |
+| 2026-12-05 16:42Z | CC-C | hourly check | moving: B-XSTOCK-ATR-RECORD Step 7 16:30Z read, ACTIVE crypto exit cell exercised (16f476eb3, d8d5a2800) | git log | none |
+| 2026-12-05 16:42Z | CC-INFRA | hourly check | timed wait: Helsinki disk read 17:25Z | MEMORY_CC_INFRA POSITION | none |
+| 2026-12-05 16:42Z | reviewers / Kyle | KD-184 / KD-186 | both with Kyle, unanswered; usage 69%; alert-followup COUNT only; alert lane answered the 16:32Z xStock quote-size warning (Saturday, xStocks closed) | get_usage, alert-followup, Discord | Kyle decision |
