@@ -54,6 +54,17 @@ try {
   process.exit(1);
 }
 
+// ⛔ B-DB-UNREACHABLE-POSTURE PL-5 (#1260): the boot WAITS for the database before its first read, instead of
+// crashing into PM2's ten-restart budget (server/startup/db-boot-wait.ts). The universe load below does not throw on
+// a lost database — it reports `dbReachable:false` and falls through to the file cache — so the wait has to come
+// first. The cron registrations that follow are NOT retried in-process: a lost database during a cron lane's
+// preparation stops that lane for the rest of the process by design (B-CRON-MISSED-CATCHUP #691), and this wait is
+// what keeps an outage at boot from reaching them. Only a drop inside the moments after this probe answers still
+// reaches them.
+const { waitForDatabase, withBootRetry, productionBootWaitDeps } = await import('./startup/db-boot-wait.js');
+const bootWaitDeps = await productionBootWaitDeps();
+await waitForDatabase('xStock universe load', bootWaitDeps);
+
 // B79.0n.UNIVERSE-DISCOVERY 2026-05-21: 5-layer fallback initialization of the
 // xStock universe. Pre-discovery boot population from xstock_spot_universe DB
 // table; falls through to file cache → bootstrap → fail-fast as documented in
@@ -286,7 +297,8 @@ app.use((req, res, next) => {
   // can resolve cleanly. Hard-fails if a prefetched module is missing rows.
   try {
     const { warmModuleConstantsForSyncCallers } = await import('./startup/b72-warmup.js');
-    await warmModuleConstantsForSyncCallers();
+    // B-DB-UNREACHABLE-POSTURE PL-5 (#1260): a lost database waits and re-runs the warm-up; a missing row still throws.
+    await withBootRetry('settings warm-up (B72)', () => warmModuleConstantsForSyncCallers(), bootWaitDeps);
     console.log('[B72][INIT_OK] module_constants sync-read modules warmed (pre-orchestrator)');
   } catch (b72Err) {
     console.error('[B72] ❌ Module-constants warmup failed:', b72Err);
@@ -599,7 +611,11 @@ app.use((req, res, next) => {
     
     // R9.3.HF-4.FIX: Resume engines that should be running after server restart
     // This ensures Central Clock subscribers (TCL watchdog, FX5 scanner, Stage3 emitter) are rehydrated
-    await resumeActiveEngines();
+    // B-DB-UNREACHABLE-POSTURE PL-5 (#1260): a database lost BEFORE the paper engine starts is rethrown by the
+    // resume and re-run here after the database answers; once the engine has started nothing is rethrown.
+    await withBootRetry('paper-engine resume', async () => {
+      await resumeActiveEngines();
+    }, bootWaitDeps);
   } catch (error) {
     console.error('[ActiveEngineService] ⚠️ Reset failed:', error);
   }
@@ -931,7 +947,9 @@ app.use((req, res, next) => {
   // Phase 2D: Verify single-tenant database invariants before starting server
   try {
     const { assertSingleTenantDB } = await import('./startup/invariants');
-    await assertSingleTenantDB();
+    // B-DB-UNREACHABLE-POSTURE PL-5 (#1260): a lost database waits and re-checks; a SingleTenantViolation, a wrong
+    // password or a TLS fault still reaches the exit below.
+    await withBootRetry('single-tenant check', () => assertSingleTenantDB(), bootWaitDeps);
   } catch (error) {
     console.error('[BOOT] ❌ Single-tenant verification failed:', error);
     process.exit(1);

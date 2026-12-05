@@ -53,6 +53,6 @@ export async function assertSingleTenantDB() {
       throw error;
     }
     console.error("[BOOT] ⚠️  Failed to verify single-tenant invariants:", error);
-    throw new Error(`[BOOT] Database verification failed: ${error}`);
+    throw new Error(`[BOOT] Database verification failed: ${error}`, { cause: error }); // cause kept so the boot wait can classify it (B-DB-UNREACHABLE-POSTURE PL-5, #1260)
   }
 }

@@ -1650,6 +1650,10 @@ export function resetActiveEngineService(): void {
  */
 export async function resumeActiveEngines(): Promise<void> {
   console.log('[R9.3.HF-4.FIX] Checking for engines that should be resumed...');
+  // B-DB-UNREACHABLE-POSTURE PL-5 (#1260): true once the paper manager has started. Before that, a lost
+  // database is rethrown so the boot's retry can wait and re-run this whole check; after it, nothing is
+  // rethrown, so a re-run can never start a second paper engine.
+  let paperStarted = false;
   
   try {
     // Check if paper engine should be running
@@ -1721,6 +1725,7 @@ export async function resumeActiveEngines(): Promise<void> {
           await stopFailedPaperStart(manager);
           throw error;
         }
+        paperStarted = true;
         
         // Set trading mode for live pricing
         livePricingAdapter.setTradingMode('paper');
@@ -1779,6 +1784,13 @@ export async function resumeActiveEngines(): Promise<void> {
     
     console.log('[R9.3.HF-4.FIX] Engine resume check complete');
   } catch (error) {
+    // B-DB-UNREACHABLE-POSTURE PL-5 (#1260): a lost database BEFORE the engine started goes back to the boot,
+    // which waits for the database and re-runs this check (server/index.ts, withBootRetry). Every read and
+    // write above the start is safe to repeat, and a failed start has already been stopped and cleared.
+    if (!paperStarted) {
+      const { isBootRetryableDbError } = await import('../startup/db-boot-wait.js');
+      if (isBootRetryableDbError(error)) throw error;
+    }
     console.error('[R9.3.HF-4.FIX] ❌ Error resuming engines:', error);
     // Don't throw - allow server to continue starting
   }
