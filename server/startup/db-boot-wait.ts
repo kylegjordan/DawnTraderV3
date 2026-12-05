@@ -15,14 +15,10 @@
  *     unchanged, so a real defect (a missing settings row, a single-tenant violation) still stops the boot exactly as
  *     it did before.
  *
- * WHICH ERRORS ARE RETRIED (`isBootRetryableDbError`) — built on `classifyDbError` (db-pool-alerts.ts), the classifier
- * the reachability page already uses, so the two never disagree on what "the database is not answering" means:
- *   - retried: refused, connect timeout, terminated, acquire timeout; and the network codes ECONNREFUSED, ETIMEDOUT,
- *     EHOSTUNREACH, ENETUNREACH, EAI_AGAIN, ECONNRESET found in any layer of the cause chain or inside an
- *     `AggregateError` (the classifier walks only `.cause`, so a multi-address connect failure needs this second walk).
- *   - an authentication or TLS code ANYWHERE in that walk stops the boot, even next to a network code.
- *   - NOT retried: authentication (a retry loop of wrong passwords is how a Supabase ban is earned — #1259), TLS
- *     (a configuration fault, not an outage), ENOTFOUND (a wrong host name does not heal by waiting), and anything else.
+ * WHICH ERRORS ARE RETRIED: exactly the error arm of the batch's one outage predicate, `isDbConnectionClassError`
+ * (server/db-outage.ts, PL-0) — refused, connect timeout, terminated, acquire timeout and the transient network codes;
+ * never authentication (a retry loop of wrong passwords is how a Supabase ban is earned — #1259), never TLS, never
+ * ENOTFOUND, and never anything else. The list lives there and only there.
  *
  * WHY AN UNBOUNDED WAIT IS SAFE: nothing listens until the boot finishes, and the out-of-process liveness watchdog
  * (server/scripts/staging-liveness-watchdog.mjs) only reports — it never restarts. Under PM2 a process that lives
@@ -30,7 +26,8 @@
  *
  * The constants below are OPERATIONAL WAITS (how often to knock on the door), not trading decisions.
  */
-import { classifyDbError, ACTOR as DB_POOL_ACTOR, type DbErrorClass } from '../db-pool-alerts';
+import { classifyDbError, ACTOR as DB_POOL_ACTOR } from '../db-pool-alerts';
+import { isDbConnectionClassError } from '../db-outage';
 
 /** First pause between probes. */
 export const BOOT_WAIT_INITIAL_MS = 2_000;
@@ -40,42 +37,6 @@ export const BOOT_WAIT_MAX_MS = 30_000;
 export const BOOT_WAIT_ALERT_AFTER_MS = 60_000;
 /** The alert's dedupe key — one open row at most, however many restarts happen while the database is down. */
 export const BOOT_WAIT_ALERT_KEY = 'db-boot-wait';
-
-const RETRYABLE_CLASSES: ReadonlySet<DbErrorClass> = new Set<DbErrorClass>(['refused', 'connect_timeout', 'terminated', 'acquire_timeout']);
-const NEVER_RETRY_CLASSES: ReadonlySet<DbErrorClass> = new Set<DbErrorClass>(['authentication', 'tls']);
-// ECONNREFUSED and ETIMEDOUT are here as well as in the classifier because `classifyDbError` walks only the `.cause`
-// chain: a multi-address connect (Node's happy-eyeballs) reports its per-address failures inside an AggregateError's
-// `.errors`, which only `collectCodes` reaches.
-const TRANSIENT_NETWORK_CODES: ReadonlySet<string> = new Set(['ECONNREFUSED', 'ETIMEDOUT', 'EHOSTUNREACH', 'ENETUNREACH', 'EAI_AGAIN', 'ECONNRESET']);
-/** Codes that stop the boot wherever they sit — inside an AggregateError the classifier cannot see them. */
-const isNeverRetryCode = (c: string): boolean => c === '28P01' || c === '28000' || c.startsWith('ERR_TLS_') || c.startsWith('ERR_SSL_') || /CERT|SSL/.test(c);
-
-/** Every error code in `err`, its `.cause` chain and any `AggregateError.errors` — bounded and cycle-guarded. */
-function collectCodes(err: unknown): string[] {
-  const codes: string[] = [];
-  const seen = new Set<unknown>();
-  const stack: unknown[] = [err];
-  while (stack.length > 0 && seen.size < 20) {
-    const cur = stack.pop();
-    if (cur === undefined || cur === null || typeof cur !== 'object' || seen.has(cur)) continue;
-    seen.add(cur);
-    const o = cur as { code?: unknown; cause?: unknown; errors?: unknown };
-    if (o.code !== undefined && o.code !== null) codes.push(String(o.code));
-    if (o.cause !== undefined) stack.push(o.cause);
-    if (Array.isArray(o.errors)) for (const inner of o.errors) stack.push(inner);
-  }
-  return codes;
-}
-
-/** PURE. True only when `err` means "the database is not answering right now" — see the header for the list. */
-export function isBootRetryableDbError(err: unknown): boolean {
-  const { cls } = classifyDbError(err);
-  if (NEVER_RETRY_CLASSES.has(cls)) return false;
-  const codes = collectCodes(err);
-  if (codes.some(isNeverRetryCode)) return false;
-  if (RETRYABLE_CLASSES.has(cls)) return true;
-  return codes.some((c) => TRANSIENT_NETWORK_CODES.has(c));
-}
 
 /** PURE. The pause before probe `attempt` (0-based): 2 s, 4 s, 8 s, 16 s, then 30 s forever. */
 export function bootWaitDelayMs(attempt: number): number {
@@ -110,7 +71,7 @@ export async function waitForDatabase(step: string, deps: BootWaitDeps): Promise
       await deps.clear();
       return;
     } catch (err) {
-      if (!isBootRetryableDbError(err)) throw err;
+      if (!isDbConnectionClassError(err)) throw err;
       const e = classifyDbError(err);
       const delay = bootWaitDelayMs(attempt);
       attempt++;
@@ -143,7 +104,7 @@ export async function withBootRetry<T>(step: string, fn: () => Promise<T>, deps:
     try {
       return await fn();
     } catch (err) {
-      if (!isBootRetryableDbError(err)) throw err;
+      if (!isDbConnectionClassError(err)) throw err;
       const e = classifyDbError(err);
       const delay = bootWaitDelayMs(attempt);
       attempt++;
