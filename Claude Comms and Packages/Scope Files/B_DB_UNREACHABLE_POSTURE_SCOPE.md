@@ -77,7 +77,7 @@ The two §1a boundaries and the two restart cases, shown in code per class. What
 
 ## 6. Observation window (KD-56)
 
-Objectives 1, 2, 3 and 5 are each verified against a normal-operation staging window: 1(b) 24 h, 2(b) exit-reason mix by class, 3(b) `TEC_STALE_FAIL_CLOSED` count, 5(b) the next deploy's boot. **The Step-2 commit carries an `open` row for each of the four in `1-system-manual/DEPLOY_WINDOWS.jsonl` (KD-56, B-DEPLOY-WINDOW-GUARD)**, each with its length, population and pre-registered pass/fail — no rows, Langston sends Step 2 back (`1578759245061431438`, `1578762986892562583`).
+Objectives 1, 2, 3 and 5 are each verified against a normal-operation staging window: 1(b) 24 h, 2(b) exit-reason mix by class, 3(b) `TEC_STALE_FAIL_CLOSED` count, 5(b) the next deploy's boot. **The Step-2 commit carries ONE `open` row for `B-DB-UNREACHABLE-POSTURE` in `1-system-manual/DEPLOY_WINDOWS.jsonl` (KD-56, B-DEPLOY-WINDOW-GUARD), owner `cc-b`, `until_event` + `expected_by` set from the longest of the four, with each window's length, population and pre-registered pass/fail stated inside `detail`** — the register keys windows by batch id, so a second `open` row for the same batch is refused and refuses every deploy (`scripts/obs-windows.py:120-121`, Langston `1578767880445755554`; the sibling `B-DB-REACHABILITY-ALERT` row is the same shape). The 1(b) zero is read as "the check did not misfire on normal settings", never as proof it fires on stale ones (that is 1(a)). No row, Langston sends Step 2 back (`1578759245061431438`, `1578762986892562583`).
 
 ## 7. Carried to Step 10
 
