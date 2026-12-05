@@ -307,7 +307,7 @@ Path: a tick with no real price → `_recordPriceSkip` (aee:918) → threshold `
 | cleared | unlink after the recovery booking, against a re-verified read | new code |
 | boot | load → re-verify → book or discard → unlink | before resume |
 | no outage | never written; does not exist | KD-198 "stays small" |
-| bound | rows ≤ open ≤ `floor(100 / effectivePositionPct)` (active-position-sizing.ts:59-61), enforced at aee:6098-6101, :6210-6213, open only at :7742; 12-05: paper 20/20, live 3/0 | ≤ ~24 KB (INFERENCE) |
+| bound | rows ≤ open ≤ `floor(100 / effectivePositionPct)` (active-position-sizing.ts:59-60), enforced at aee:6081/:6096 @`96b8af8b9` (:6103 onward @`906b922de`, which shifted aee by the latch) on `modeSettings.maxOpenTrades` — **the same number only because `guardrail-settings.ts:305` sets `maxOpenTrades: deriveSlotCount(resolveEffectivePositionPct(...))`** (r5, Langston's missing link); open only at :7742 (plus the `storage.ts:4398` implementation); 12-05: paper 20/20, live 3/0 | ≤ ~24 KB (INFERENCE) |
 | residual | no copy before the first write, or for an outage that began while down; lowered slot setting | stated, not solved |
 
 ### 13.5 The three gaps PM sent (G1-G3)
@@ -316,7 +316,8 @@ Path: a tick with no real price → `_recordPriceSkip` (aee:918) → threshold `
 **G3 census cannot-see lines:** `census --path` on aee reaches it from idx:597 through active-engine-service.ts:9, entry points :1330, :1436, :1503, :1564; its seven cannot-see lines are identical to §12; the `scripts/` line is added by hand (§12). `census --symbol updateClosedTrade` returned rc=2, so its callers were read by hand (PL-7: aee:5627, :2543, :2204; active-engine-service.ts:560, all at `c52a79882`).
 
 ### 13.6 Open question carried to Step 4
-The xStock standing-record join (§13.3). Also carried: PL-6 no-exit backstop; path-11 overlap; the `resolvedConstants` census; the reset gate covers the DB step only (P29); the latch is not re-entrant; `_dropUnfilledMaker` generic arm; `dropPendingMakerOnFlatten` is unlatched; operation queue vs gate; `CircuitBreaker` ×2; NOT_WARM_GRACE_MS; lowered slot setting; the X1b no-copy residual; `halt_resume_gap` after 5 minutes; the X1b path (#126).
+**r5 — the xStock standing-record join is ANSWERED (Langston `1578886313153663041`, read at `96b8af8b9`): no outage bypass.** The join (aee:1033-1071 @`96b8af8b9`) runs with the database down — `addAlert` + `mergeAlertMetadata`, an in-memory count (`equity-spot-archiver.ts:253-259`), cached sync config reads and pure verdict functions. A new reason already falls to family `'other'` (`venue-quiet-alerting.ts:81-85`), which never joins (:94, :95, :102), so an outage reason pages on its own and vetoes a mixed streak's join. **Step-3 obligation, negative:** the new outage reason is NOT added to `isQuietMarketReason` (:68-70) or `isBookStateHoldReason` (:76-78); a fence test asserts `reasonFamilyOf('<new reason>') === 'other'` and the join false on `closed`. Folded into the work in hand (disposition 1).
+Still carried: PL-6 no-exit backstop; path-11 overlap; the `resolvedConstants` census; the reset gate covers the DB step only (P29); the latch is not re-entrant; `_dropUnfilledMaker` generic arm; `dropPendingMakerOnFlatten` is unlatched; operation queue vs gate; `CircuitBreaker` ×2; NOT_WARM_GRACE_MS; lowered slot setting; the X1b no-copy residual; `halt_resume_gap` after 5 minutes; the X1b path (#126).
 
 ### 13.7 Fresh-reader record (r4)
 REVIEWER r4-1: claim-only · "what other states are consistent?" over four claims (emitter DB-free; idx:931 exits on a connection failure; the slot bound; no `unhandledRejection` handler) · HIT ×4 leads (xStock helpers on the escalation path unread; the SINGLE_TENANT early return; :1342 is not the gate and the count is non-atomic; `uncaughtException` unsearched) · re-derived y at `2544aafb6`. Changed: the caveats in §13.3; the gate re-cited (P30); the classifier in PL-5.
@@ -357,11 +358,13 @@ PM Claude listed five audit-skill items not visibly met at `3a05968ee`. Each is 
 | :347 | `loadTrailingStates` import | no (file) | no change |
 | :511 | RTB cadence `getCachedNumberRequired` ×4 classes | cache only | depends on :289 warm, which PL-5 wraps; no change |
 | :699, :703, :707 | `seedEthicalPrinciples`, `syncAllUsers`, `initializePortfolioState` (reads `portfolio_state`), all uncaught | yes | covered by the PL-5 precondition; a drop in between exits, PM2 restarts into the wait. Named, not wrapped. **Step-4 flag** whether to wrap |
-| :543, :711, :719 | `registerRoutes`, `bootstrapTradingServices`, `contextLoader.initialize`, uncaught | **UNAUDITED** for DB reads | same PM2-into-the-wait path if they throw; **UNAUDITED**, Step-4 flag |
+| :543 | `registerRoutes` — r5: its registration-time body (routes.ts:364 to :9670) has two top-level awaits, both dynamic imports (`./services/context-bridge` :376, `./core/diagnostics/trace_service.js` :7202) whose module init is constructors only (context-bridge.ts:68-74 starts an hourly `setInterval` at :399-403; trace_service.ts:53-55 creates a log directory) | no DB at registration | no change |
+| :711 | `bootstrapTradingServices` — r5: **swallows its own DB error** (trading-bootstrap.ts:51-74: the per-mode `storage.getSystemContext(mode)` :52 sits in a catch that only logs, :72-74, and `bootstrapped = true` :77 is set regardless). Not a silent non-start: the TCL watchdog it starts (:65) is also started by the engine's own start (aee:1504, `setEngineStartTime` :1499, both @`906b922de`), reached through `resumeActiveEngines` at :602, which PL-5 wraps; a swallowed read loses only the second, redundant start | yes, swallowed | no change; the swallow is covered by PL-5 at :602 |
+| :719 | `contextLoader.initialize` — r5: its catch logs and **rethrows** (context-loader.ts:35-44; the one DB read is `storage.getAllUsers()` in `persistRecords` :292) | yes | uncaught exit, PM2 restarts into the wait; no change |
 | :937 | the single-tenant check's catch (:931-938); `assertSingleTenantDB` reads the DB (`db.execute`, invariants.ts:24) | yes | PL-5 turns it into the classifier (connection-class → wait and retry; `SingleTenantViolation` → exit) |
 | :944 | EADDRINUSE | no | no change |
-| :1007 | AssetClassInstances pre-warm | **UNAUDITED** | no change planned; Step-4 flag |
-| :1021 | `xstockSpotScanner.start()` | **UNAUDITED** | no change planned; Step-4 flag |
+| :1007 | AssetClassInstances pre-warm — r5 (Langston): explicit `process.exit(1)` in its catch | — | exit, PM2 restarts into the wait; no change |
+| :1021 | `xstockSpotScanner.start()` — r5 (Langston): explicit `process.exit(1)` in its catch | — | exit, PM2 restarts into the wait; no change |
 | :1732, :1745 | graceful shutdown (0) / shutdown error (1) | — | no change |
 The bound on restarts: PM2 `max_restarts` 10, `min_uptime` 30 s, `restart_delay` 5 s. A restart only counts toward the 10 if the process lived under 30 s; a process that waits in `waitForDatabase` for 30 s or more is stable. So unstable restarts need the database to flap faster than about 35 s, ten times in a row.
 
@@ -372,7 +375,13 @@ The bound on restarts: PM2 `max_restarts` 10, `min_uptime` 30 s, `restart_delay`
 - Owners of the new runtime state, all cc-b: `lastGoodPositions`, `outageHits`, the X1b file, the close latch (mode gates + position tails), the settings-age stage.
 
 
-**PL-7 layer 2** (the close latch) stays uncommitted until Langston re-checks this amendment.
+**PL-7 layer 2** (the close latch): cleared by Langston's r4 PROCEED (`1578886313153663041`), committed `906b922de`.
+
+### 13.9 r5 — Langston's r4 PROCEED folded
+- (a), (b), (c) CONFIRMED at `96b8af8b9`; (b)'s missing link `guardrail-settings.ts:305` is now in the §13.4 bound row.
+- §13.6 answered: no bypass; the negative obligation and its fence are Step-3 work (§13.6).
+- The UNAUDITED five are closed in the item-4 table: none can be a silent non-start. The one internal swallow (`bootstrapTradingServices`) loses only a redundant second start of the TCL watchdog.
+- **Out-of-scope observation, disposition 4 (review at Step 4):** the TCL watchdog has two boot starters (aee:1504 @`906b922de` via idx:602, and trading-bootstrap.ts:65 via :711), and `start()` is not a no-op on a second call — it resets activation state and the failsafe clock (tcl_watchdog.ts:79-92). The two starters are already named in `RTB_REFRESH_AUDIT_2026-07-18.md:22`. Its effect today is a failsafe clock moved later by the seconds between :602 and :711. Carried to Langston to say whether it is already homed; a new row would need Kyle's agreement.
 
 ---
 
