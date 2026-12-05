@@ -42,6 +42,8 @@ Open count: 7; actively worked: 5; parked/waiting: 2
 
 | batch id | what it is for | step N of 11 | waiting on | last evidence |
 |---|---|---|---|---|
+| B-TEC-PRIME-BOOT-RACE (#1053, plan row 172) | At boot the paper engine starts checking exits before the TEC settings are loaded, so open positions get no exit decision (stop, target or trailing) on those first passes; fix the order (folds CC-C's 3n.c boot half). | Step 1 (scope r1, change-class architecture) | KD-185: Step 1 as room allows; no deploy before B-ENTRY-GATE closes and item 2a deploys. Gov-deadline alert `9c2394b3` → declared `open` row owed in GOVERNANCE_EXCEPTIONS (Langston 2026-12-05 21:21Z) | SPRINT_TO_LIVE_PLAN row 172; added by PM 2026-12-05 on Langston's flag (1578884808657084520) |
+| B-DB-REACHABILITY-ALERT (#1217, plan row 59g4) | Page someone when the database stops answering. | Step 2 (scope r2 approved by Langston 2026-12-04, msg 1578333255726538863) | pre-audit and plan; gov-deadline alert `d83009ab` → declared `open` row owed in GOVERNANCE_EXCEPTIONS | SPRINT_TO_LIVE_PLAN row 59g4; added by PM 2026-12-05 on Langston's flag |
 | B-CRYPTO-FEED-WATCHDOG (#1232) | The crypto recorder notices a silent connection, reconnects and alerts. | Step 7 / WATCH WINDOW | 48 h watch to 2026-11-06 ~15:47Z (alert `d766f9b3`), then Langston Step 8 | deployed `b8685a453` 2026-11-04 15:47Z; plan row 33a |
 | ~~B-XSTOCK-DBS-TO-STRATEGIES~~ ✅ CLOSED 2026-11-06 (Langston Steps 10-11 12:21Z) (#1235) | xStock strategies receive the direction score; then switch on four xStock strategies still off. | Step 7 (plan) | first US-session read 21:15Z (alert `dbc60600`), then Langston Step 8 | deployed `8636040255` 2026-11-05 05:36Z (plan line 20) |
 | B-ENTRY-GATE (#1224) | Entry refused when the price has moved too far or profit after fees is not positive. | Step 1 (scope r1 sent back 2026-10-21; r2 not yet sent) | queue order: after the watchdog and #1235; Coltrane silent since 10-20 | plan line 32; MEMORY_CC_B.md 11-04 14:40Z entry |
@@ -60,6 +62,7 @@ Open count: 11; actively worked: 2; parked/waiting: 9
 
 | batch id | what it is for | step N of 11 | waiting on | last evidence |
 |---|---|---|---|---|
+| B-XSTOCK-ATR-RECORD (plan row 196a) | Keep the ATR (volatility measure) the xStock path computes on the saved paper position (xStock 0 of 7 carry it, crypto 5 of 5). | Step 1 (scope, change-class architecture, in Langston review 2026-12-04) | Langston scope review; gov-deadline alert `b0ae4bdb` → declared `open` row owed in GOVERNANCE_EXCEPTIONS | SPRINT_TO_LIVE_PLAN row 196a; added by PM 2026-12-05 on Langston's flag |
 | B-XSTOCK-BAR-AVAILABILITY (#707) | Know whether xStock bars were available when decisions were made. | Step 9 | R6b two-session read (11-05/11-06 US); re-registration plan with Langston | MEMORY_CC_C.md: deployed `10df95fb0` 2026-11-05 04:35Z |
 | B-XSTOCK-BID-TRIGGER-RELAND | xStock trades open and close only where a real trade could. | (4c) Step 7 per memory; (4c) Step 2 per plan; (4b) Step 10 | five complete US sessions from 11-05; C-P5 read 11-16 | (4c) deployed `0abfd7102` 2026-11-05 09:17Z (MEMORY_CC_C.md); plan line 235 |
 | B-BALANCE-SESSION-PAIRING (#618) | Fix sizing reading the $820 anchor against ~$610 held (~34% high). | Step 2 (memory, r3 `0abfd7102`); plan says Step 1 | Langston (Step 2 r3) | git log `0abfd7102` |
