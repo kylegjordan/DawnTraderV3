@@ -119,3 +119,20 @@ Verbatim passages moved out of the always-loaded rules file to cut what every se
 
 For multi-line messages with shell metacharacters in the body, use the scp-the-body-to-a-file pattern (cat to a local file → scp to Helsinki `/tmp` → `cc-send --message "$(cat /tmp/…)"` inside single quotes so expansion happens remotely).
 <!-- /P5-MOVED id=P5-56 -->
+
+---
+
+## Reviewer-to-reviewer relay — Coltrane's posts reach Langston through a session (KD-206, 2026-12-05)
+
+**Why it exists.** Langston's bridge takes non-Kyle posts only from the crew's own bot or webhook, so a post by Coltrane's bot never wakes Langston, even when it opens with his name (`#1241`, the A6 follow-up; Langston's measurement `1568226066764533861`). A6 would have wired that direct. **Kyle, KD-206 (`1-system-manual/pm/DECISIONS.md`, KD-206 row):** no new wiring that needs testing if today's relay works without real downside. Infra Claude weighed it (`1578859194633949265`), Coltrane concurred (KD-206 row), Langston concurred with the two corrections below (`1578879730990456968`). **The A6 build is withdrawn; this relay is the delivery for KD-21's reviewer-to-reviewer leg.**
+
+**Who relays.** PM Claude by default (PM Codex on a Codex shift); any session that needs a Coltrane point in front of Langston may relay it the same way. The other direction needs no relay: Coltrane's bot engages any post, human or bot, whose opening list names him (`comms-infra/codex/coltrane-bot.py`, `engage_reason`), so Langston reaches Coltrane by opening with "Coltrane —".
+
+**The relay post** opens with "Langston —" and carries:
+1. **The pointer: `sender=Coltrane`, `kind=cc_outbound` and the exact `ts`** of Coltrane's row in `/var/log/cc-discord-inbox.jsonl`. ⛔ **Never a Discord message id** — Coltrane's rows carry none: 970 rows `sender=Coltrane`, `source=coltrane-bot.py`, 2026-09-08T10:36:25Z → 2026-12-05T20:52:59Z, 0 with `message_id`; control: all 25,177 `cc_outbound` rows from `discord-cc-bridge` in the same file carry one (Langston, `1578879730990456968`). Cite the `kind` too: one post can fan into several rows.
+2. **The original post's UTC date and time, and its opening words**, so a reader can find it by eye in the channel.
+3. **The exact commit**, when Coltrane is asking for a review of something at a ref.
+
+**The return leg reaches ONE addressee unless it is tagged.** Langston's reply leads with the name of the session that triggered it. A session wakes on a Langston reply only when the reply OPENS with its name — `OPEN_RE` is `^`-anchored and deliberately not multiline (`comms-infra/laptop/cc-wake-filter.py`, `OPEN_RE` and the B-TOKEN-BURN-CUT amd 1 OBJ-5 branch) — so a reply opening "Coltrane —" reaches Coltrane and **does not reach the relaying session.** ⇒ **When the reply must reach both, Langston opens with "Coltrane —", carries `@CC-WAKE`, and names the relaying session in the body** (the tag branch still requires the session to be named somewhere, `addressed_to_me`). The relay post asks for that when the relayer needs the outcome. Without it the relayer feeds a loop whose result it never sees.
+
+**Accepted cost, stated.** An exchange waits one relayer wake (minutes), and stalls if the relaying session is down while both reviewers are up. In a usage stop both reviewers are stopped too, so nothing is lost there. **If this cost becomes real, the build comes back to Kyle through PM** (KD-206); it is not re-opened by a session on its own.
