@@ -2670,3 +2670,7 @@ INFRA chat 984 verified the actual 06:38:20Z OFF tick. At the 06:50Z interim rea
 | 2026-12-05 08:42Z | CC-B | hourly check | legitimately waiting: Kyle (KD-195) + KD-185 hold | DECISIONS | none |
 | 2026-12-05 08:42Z | CC-C | hourly check | legitimately waiting: B-XSTOCK-ATR-RECORD Step 7 timed reads (deploy 03:20:57Z) | git log, Discord | none |
 | 2026-12-05 08:42Z | CC-INFRA | hourly check | moving: B-HELSINKI-DISK-RETENTION Step 6 item 8 (382cbe7b8..e19f2297a, Langston PROCEED 9p 08:40Z); token-watch re-take e2b26ec29 | git log, Discord 08:34-08:42Z | none |
+| 2026-12-05 09:42Z | CC-A | hourly check | legitimately waiting: read-only after 27e33d6c9 until ANALYST obj-5 | git log @9486bcd98 | none |
+| 2026-12-05 09:42Z | CC-B | hourly check | legitimately waiting: Kyle (KD-195) + KD-185 hold | DECISIONS | none |
+| 2026-12-05 09:42Z | CC-C | hourly check | legitimately waiting: B-XSTOCK-ATR-RECORD Step 7 timed reads | git log | none |
+| 2026-12-05 09:42Z | CC-INFRA | hourly check | moving: B-HELSINKI-DISK-RETENTION Step 6 item 8 (8800b003e, 84a6ac0dd); token-watch re-take 9486bcd98 | git log | none |
