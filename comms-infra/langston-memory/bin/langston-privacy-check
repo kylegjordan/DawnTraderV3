@@ -273,6 +273,7 @@ def _walk_noatime(root, pop):
         try:
             fd = _open_noatime(top, _DIR_FLAGS | (0 if top == root else os.O_NOFOLLOW), pop)
         except OSError:
+            pop["dirs_unlistable"] += 1
             continue
         # Classify INSIDE the descriptor's lifetime: when d_type is unknown, is_dir() falls back to fstatat()
         # against THIS descriptor, so after os.close(fd) it fails (or hits whatever reused the number).
@@ -287,14 +288,13 @@ def _walk_noatime(root, pop):
                         is_dir = False
                     (dirs if is_dir else files).append(e.name)
         except OSError:
+            pop["dirs_unlistable"] += 1
             continue
         finally:
             os.close(fd)
         yield top, dirs, files
         for d in reversed(dirs):
-            q = os.path.join(top, d)
-            if not os.path.islink(q):
-                stack.append(q)
+            stack.append(os.path.join(top, d))     # `dirs` holds real directories only (is_dir, no follow)
 
 
 def copies_in(roots, live_memory, reader, public_source=None):
@@ -302,7 +302,16 @@ def copies_in(roots, live_memory, reader, public_source=None):
     and that the READER can read. ⛔ Condition 1: no depth limit, no size limit, and ownership-agnostic -
     a 0600 file owned by the reader is readable by it and was invisible to a world-readable filter.
     Every file root reads is content-matched; only the (rare) matches are then read as the reader.
-    Every skip is COUNTED BY REASON, so a zero is published with its population."""
+    Every skip is COUNTED BY REASON, so a zero is published with its population.
+    ★ §9s R-2 (Langston): every directory entry the scan lists lands in EXACTLY ONE bucket, so
+    `entries` == `dirs_descended` + `walked` + `skipped_already_seen`, and `walked` == `skipped_unreadable_by_root` +
+    `skipped_symlink` + `skipped_not_regular` + `skipped_live_memory` + `skipped_binary` + `text_scanned`.
+    `dirs_unlistable` counts directories (scan roots included) that could not be opened or listed;
+    `dirs_descended` counts directories LISTED as entries, including any that then land in `dirs_unlistable`.
+    `live_memory_alias` (§9t FINDING-7) is NOT a walked bucket: it counts hard links to the live file at another
+    path, each of which then lands in a walked bucket (normally `text_scanned`) like any other file.
+    `opened_without_noatime` is an UPPER BOUND on access-time refreshes, not a count: it increments on every
+    refused O_NOATIME, including a retry that then fails to open and so refreshes nothing."""
     with open(live_memory, encoding="utf-8", errors="replace") as fh:
         keys = set(l.strip() for l in fh if len(l.strip()) >= MIN_LINE)
     live_key_lines = len(keys)
@@ -310,8 +319,11 @@ def copies_in(roots, live_memory, reader, public_source=None):
     keys -= pub
     live_st = os.stat(live_memory)
     live_ident = (live_st.st_dev, live_st.st_ino)
-    pop = {"walked": 0, "text_scanned": 0, "skipped_binary": 0, "skipped_unreadable_by_root": 0,
-           "skipped_not_regular": 0, "skipped_symlink": 0, "matched": 0,
+    live_norm = os.path.normpath(live_memory)
+    pop = {"entries": 0, "dirs_descended": 0, "dirs_unlistable": 0, "skipped_already_seen": 0,
+           "walked": 0, "text_scanned": 0, "skipped_binary": 0, "skipped_unreadable_by_root": 0,
+           "skipped_not_regular": 0, "skipped_symlink": 0, "skipped_live_memory": 0, "live_memory_alias": 0,
+           "matched": 0,
            "matched_not_readable_by_reader": 0, "opened_without_noatime": 0, "public_lines": pub_record,
            "live_key_lines": live_key_lines}
     found, seen = [], set()
@@ -319,23 +331,28 @@ def copies_in(roots, live_memory, reader, public_source=None):
         for dp, dirs, files in _walk_noatime(root, pop):
             # ⛔ FINDING-2: a symlink - to a directory or to a file - is COUNTED, never followed (following
             #    would let a link loop or leave the scan root) and never RESOLVED (§9r: resolving moves its
-            #    access time). The type check runs on lstat() BEFORE anything is recorded as seen, and the
-            #    seen-key is the entry's own (device, inode): under the old realpath() key a link walked
-            #    before the copy it points at put the copy's path in `seen`, and the copy was then skipped
-            #    as already-seen - a copy hidden by a link to it (§9r, the link-first hole, `a5273ad6d`).
+            #    access time). The seen-key is the entry's own PATH: under the old realpath() key a link walked
+            #    before the copy it points at put the copy's path in `seen`, and the copy was then skipped as
+            #    already-seen - a copy hidden by a link to it (§9r, the link-first hole, `a5273ad6d`).
+            #    ⛔ §9t FINDING-6 (Langston): NOT (device, inode). Exposure is a property of the PATH - the
+            #    reader reaches a file only through +x on every component - so two hard links to one inode
+            #    can differ in whether the reader can reach them, and each is evaluated on its own path. A
+            #    path is skipped as already-seen only when the walk lists it twice (nested scan roots).
+            pop["entries"] += len(dirs) + len(files)
+            pop["dirs_descended"] += len(dirs)
             for f in files:
                 p = os.path.join(dp, f)
+                if p in seen:
+                    pop["skipped_already_seen"] += 1    # the same path listed again (a scan root inside another)
+                    continue
+                seen.add(p)
+                pop["walked"] += 1
                 try:
                     st = os.lstat(p)
                 except OSError:
-                    pop["walked"] += 1
                     pop["skipped_unreadable_by_root"] += 1
                     continue
                 ident = (st.st_dev, st.st_ino)
-                if ident in seen:
-                    continue
-                seen.add(ident)
-                pop["walked"] += 1
                 if stat.S_ISLNK(st.st_mode):
                     pop["skipped_symlink"] += 1
                     continue
@@ -343,7 +360,14 @@ def copies_in(roots, live_memory, reader, public_source=None):
                     pop["skipped_not_regular"] += 1
                     continue
                 if ident == live_ident:
-                    continue
+                    # ⛔ §9t FINDING-7 (Langston): the inode is only the TRIGGER. The live file at its own path is
+                    #    skipped; a SECOND NAME for it (a hard link elsewhere in a scan root) is a different path,
+                    #    exposure is per path (FINDING-6), so it is counted as an alias and FALLS THROUGH to the
+                    #    content scan and reads_as() like any copy. normpath, never realpath (§9r: no resolving).
+                    if os.path.normpath(p) == live_norm:
+                        pop["skipped_live_memory"] += 1
+                        continue
+                    pop["live_memory_alias"] += 1
                 try:
                     with os.fdopen(_open_noatime(p, _FILE_FLAGS, pop), "rb") as fh:
                         if b"\0" in fh.read(4096):
@@ -926,6 +950,70 @@ def self_test():
         check("§9r: a link walked before its target does not hide the copy",
               rlf["scan"]["population"]["matched_not_readable_by_reader"], 1)
         check("  ...and the link itself is counted, not resolved", rlf["scan"]["population"]["skipped_symlink"], 1)
+        # §9t FINDING-6: a hard link is a second PATH, and exposure is a property of the path, so both names
+        # are evaluated - the copy is matched once per name, and nothing is skipped as already-seen.
+        os.link(lf_copy, os.path.join(lf, "b-hard-link-to-the-copy"))
+        rlf2 = evaluate(dict(closed, scan_roots=[lf]))
+        p2 = rlf2["scan"]["population"]
+        check("FINDING-6: two hard links to one copy are each evaluated on their own path",
+              (p2["matched_not_readable_by_reader"], p2["skipped_already_seen"]), (2, 0))
+        def buckets(q):
+            return (q["entries"] == q["dirs_descended"] + q["walked"] + q["skipped_already_seen"],
+                    q["walked"] == q["skipped_unreadable_by_root"] + q["skipped_symlink"] + q["skipped_not_regular"]
+                    + q["skipped_live_memory"] + q["skipped_binary"] + q["text_scanned"])
+        check("R-2: every listed entry lands in exactly one bucket (entries, then walked)", buckets(p2), (True, True))
+        check("  ...entries: the root's link, hard link and sub/, and sub/'s copy", p2["entries"], 4)
+        # §9s R-2: the already-seen skip is still counted - a scan root nested inside another lists sub/'s copy twice
+        p3 = evaluate(dict(closed, scan_roots=[lf, os.path.join(lf, "sub")]))["scan"]["population"]
+        check("R-2: a path listed twice (nested scan roots) is counted once as already-seen, not dropped",
+              (p3["skipped_already_seen"], p3["matched_not_readable_by_reader"], buckets(p3)), (1, 2, (True, True)))
+        # §9t FINDING-6 (Langston's case): one 0644 copy, two hard links - one under a directory the reader can
+        # traverse, one under a root-only 0700 directory. Only the reachable path is exposed; both are matched.
+        hl = mkdir("scan-hardlinks", 0o755)
+        hl_shut = make("scan-hardlinks/shut/the-copy.md", 0o644, copy_text)
+        mkdir("scan-hardlinks/open", 0o755)
+        os.link(hl_shut, os.path.join(hl, "open", "the-copy.md"))
+        os.chmod(os.path.join(hl, "shut"), 0o700)
+        rh = evaluate(dict(closed, scan_roots=[hl]))
+        hflag = sorted(os.path.relpath(f["path"], hl) for f in rh["findings"] if f["kind"] == "readable-copy-of-memory")
+        check("FINDING-6: of two links to one copy, only the path the reader can reach is flagged; both are matched",
+              (hflag, rh["scan"]["population"]["matched"], rh["scan"]["population"]["matched_not_readable_by_reader"]),
+              (["open/the-copy.md"], 2, 1))
+        lm = mkdir("scan-holds-live", 0o755)
+        lm_live = make("scan-holds-live/MEMORY.md", 0o600, copy_text)
+        q = evaluate(dict(closed, live_memory=lm_live, scan_roots=[lm]))["scan"]["population"]
+        check("R-2: the live memory inside a scan root is counted as itself, not matched as a copy",
+              (q["skipped_live_memory"], q["matched"], buckets(q)), (1, 0, (True, True)))
+        # §9t FINDING-7 (Langston): a HARD LINK to the live file at a second path is the same inode but a different
+        # path, so it is an alias - counted, then content-scanned and reads_as()-checked like any copy. Root-only
+        # first (matched, not flagged), then 0644 (the alias path is flagged; the live file's own path never is).
+        la = mkdir("scan-live-alias", 0o755)
+        la_live = make("scan-live-alias/MEMORY.md", 0o600, copy_text)
+        mkdir("scan-live-alias/sub", 0o755)
+        la_alias = os.path.join(la, "sub", "alias.md")
+        os.link(la_live, la_alias)
+        ra = evaluate(dict(closed, live_memory=la_live, scan_roots=[la]))
+        qa = ra["scan"]["population"]
+        check("FINDING-7: a hard link to the live file is an alias, matched, not skipped (root-only: not flagged)",
+              (qa["skipped_live_memory"], qa["live_memory_alias"], qa["matched"], qa["matched_not_readable_by_reader"],
+               len(ra["findings"]), buckets(qa)), (1, 1, 1, 1, 0, (True, True)))
+        os.chmod(la_live, 0o644)
+        rb = evaluate(dict(closed, live_memory=la_live, scan_roots=[la]))
+        bflag = [f["path"] for f in rb["findings"] if f["kind"] == "readable-copy-of-memory"]
+        check("  ...and once the reader can read it, the ALIAS path is flagged and the live path is not",
+              (bflag, rb["scan"]["population"]["skipped_live_memory"]), ([la_alias], 1))
+        rnx = evaluate(dict(closed, scan_roots=[os.path.join(top, "no-such-scan-root")]))
+        check("R-2: a scan root that cannot be listed is counted, not silently empty",
+              rnx["scan"]["population"]["dirs_unlistable"], 1)
+        real_scandir = os.scandir
+        def failing_scandir(fd):        # the other arm: the directory opens but listing it fails (e.g. EIO)
+            raise OSError(5, "fixture: listing fails after open")
+        os.scandir = failing_scandir
+        try:
+            rsf = evaluate(dict(closed, scan_roots=[lf]))
+        finally:
+            os.scandir = real_scandir
+        check("  ...and so is one that opens but then fails to list", rsf["scan"]["population"]["dirs_unlistable"], 1)
         check("FINDING-3: the scan publishes its reach", "LINE-PRESERVING" in rl["scan"]["claim"], True)
         # B-HELSINKI-DISK-RETENTION C-3: the scan leaves access times alone - files AND directories - and a plain
         # read of the same kind of aged file would have moved it (the positive control: without it, a filesystem
@@ -957,6 +1045,7 @@ def self_test():
         check("  ...and both links were counted", apop["skipped_symlink"], 2)
         check("  ...and it did read them: the root-only copy was matched", apop["matched_not_readable_by_reader"], 1)
         check("  ...and every descriptor carried O_NOATIME", apop["opened_without_noatime"], 0)
+        check("  ...and every listed entry landed in exactly one bucket", buckets(apop), (True, True))
         with open(ctl_file, "rb") as fh:
             fh.read()
         os.listdir(ctl_dir)

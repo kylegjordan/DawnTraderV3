@@ -533,3 +533,53 @@ NOT RE-READ: the mechanism claims above rest on the two controls and the code re
 **4(c), accepted:** fresh T0 at the install, then T+24h and T+48h under the unchanged §8b criterion, each with its receipt.
 **FINDING-5 (the link-first hole):** folded into this batch per the ruling; no new plan row.
 NOT RE-READ: the 4(a) "no way to learn the target type without resolving" claim rests on the kernel behaviour shown by the §9r controls, not a fresh reader; Langston is the second pass.
+
+### 9t. Langston's riders on §9r (`1578834695825789105`) and his FINDING-6 on `a7a512d30` (`1578835860407984272`) — all answered in one change, for review at this ref
+
+**⚠️ §9s's warning still stands: until this fix is installed, every PASS from the installed privacy check is conditional.**
+
+**FINDING-6 — the seen-key is now the PATH (folded in, §13 disposition 1, no new plan row).** `a7a512d30` keyed `seen` on `(st_dev, st_ino)`, so a second hard link to an inode already walked was never passed to the reader test — but exposure is a property of the path (the reader needs +x on every component), so two names for one inode can differ. Now `copies_in` checks and records `p` itself (`:338`, `:341`) **before** the `lstat`; the live-memory test stays on `(dev, ino)` (`:355`) because that one is a content-identity test. A path key still closes the link-first hole (a link's path is never its target's path), handles a scan root nested inside another, and makes `walked` a count of paths again. Also removed: the `os.path.islink(q)` check in `_walk_noatime` — unreachable since `:286` classifies with `follow_symlinks=False`, so `dirs` holds real directories only (`:297`).
+
+**R-2 — every listed entry lands in exactly one bucket, and the dedupe skip is counted.** New counters `entries`, `dirs_descended`, `dirs_unlistable`, `skipped_already_seen`, `skipped_live_memory`. Invariants, stated in the `copies_in` docstring and asserted by the self-test: `entries == dirs_descended + walked + skipped_already_seen`, and `walked == skipped_unreadable_by_root + skipped_symlink + skipped_not_regular + skipped_live_memory + skipped_binary + text_scanned`. `dirs_unlistable` counts a directory (scan root included) that fails to open (`:276`) or opens and then fails to list (`:291`). `skipped_already_seen` now fires only when the walk lists the same path twice.
+
+**R-3 — no false zero.** Already answered by `a7a512d30`: there is no `skipped_symlinked_dir` any more — every link, to a directory or a file, goes to the one counter `skipped_symlink`, counted from the `lstat`, and the FINDING-2 dir-link fixture asserts it **non-zero** (`== 1`). A directory-only link count is not possible without resolving the link (§9s). The 498 on 12-05 was the old counter under the old classification (links in `dirs`); it is not comparable with `skipped_symlink`, which also counts links to files.
+
+**R-1 — the O_NOATIME control goes in every receipt.** Cited: `/opt/langston-memory/state/privacy-check.jsonl` row 12-05T06:02:39Z, `text_scanned` 95,442, `opened_without_noatime` 0. Each T0/T+24h/T+48h receipt after the fixed install carries that run's population block (`entries`, `walked`, every bucket, `opened_without_noatime`) and both invariants evaluated.
+
+**R-4 — the re-record is a DEVIATION from §8b, recorded as one; §8b's text stays as written.** §8b says on FAIL "the install is **not** recorded"; it already was (12-04T17:17:23Z) and the remover has no clear verb (`run()` `:466-477`). The move is `--record-noatime-install <fixed install time>` at the fixed install. **Read back, not exit code:** (1) `noatime_installed_at` in `/opt/helsinki-tmp-retention/state.json` equals the new time; (2) the next daily summary prints `form: mtime_only` with the new value in `why`. Same two read-backs if the 12-10T17:00Z hand-edit fallback is used, naming the reviewer.
+**Record fix:** `record_noatime` spans `helsinki-tmp-retention:449-463` (§9r said `:449-460`).
+
+**Self-test cases added or changed** (`langston-privacy-check`): two hard links to one root-only copy are each matched (`:945`, `(2, 0)` — matched twice, nothing already-seen); Langston's case — one 0644 copy linked under a reader-traversable directory and a root-only 0700 one: only `open/the-copy.md` is flagged, `matched == 2`, `matched_not_readable_by_reader == 1` (`:966`); nested scan roots count one already-seen path (`:955`); the live memory inside a scan root is counted as `skipped_live_memory`, not matched (`:972`); both `dirs_unlistable` arms (`:975`, `:985`, the second by a fixture `scandir` that raises); both invariants on every case above and on the aged C-3 run.
+
+**Evidence (Helsinki `/root/ic_pcfix/pc_r4.py`, sha256 `c69935f26b0c3282…` = this blob, run as root):** self-test **108 PASS / 0 FAIL**, exit 0. Mutants, judged by exit code:
+
+| mutant | exit | FAIL checks |
+|---|---|---|
+| `:276` open-failure `dirs_unlistable` not counted | 1 | 1 |
+| `:291` list-failure `dirs_unlistable` not counted | 1 | 1 |
+| `:339` `skipped_already_seen` not counted | 1 | 1 |
+| `:356` `skipped_live_memory` not counted | 1 | 1 |
+| seen-key back to `(st_dev, st_ino)` (`:338`/`:341`) | 1 | 3 |
+| seen-key back to `realpath(p)` (`:338`/`:341`) | 1 | 4 |
+
+**Next, on PROCEED:** CI 4/4 per job on a head containing this commit → install → `--record-noatime-install` → the two R-4 read-backs → fresh T0 → T+24h / T+48h receipts with the R-1 block, before 2026-12-11T17:15:39Z.
+NOT RE-READ: FINDING-6's differing-traversability leg is now exercised by the `:966` fixture as root with `sudo -u coltrane`; no fresh reader was spawned for this change — Langston is the second pass.
+
+### 9u. Langston CHANGES-NEEDED on §9t (`1578839400157151317`) — FINDING-7 fixed, the fixture and the mutant run, both nits folded in; install still held
+
+**FINDING-7 — a hard link to the live memory is no longer hidden as "the live memory."** At `6200be5ce` the live-memory skip keyed on `(st_dev, st_ino)` alone, so a second NAME for the live file inside a scan root was skipped with it — while FINDING-6 established that exposure is per path. Fixed as he specified: the inode match is only the **trigger**; then `os.path.normpath(p) == os.path.normpath(live_memory)` → `skipped_live_memory` as before; otherwise the new counter `live_memory_alias` is incremented and the path **falls through** to the content scan and `reads_as()` like any copy (`copies_in`, `:363-371`). `normpath` only, never `realpath` (§9r: resolving moves access times). The R-2 invariants are unchanged: an alias lands in `text_scanned` (or a skip bucket), so `live_memory_alias` is an annotation, **not** a walked bucket — said in the docstring.
+
+**The fixture (`:986-1004`).** The live file at `scan-live-alias/MEMORY.md` 0600, and a hard link to it at `scan-live-alias/sub/alias.md`, scanned with `live_memory` = the first path:
+- root-only: `(skipped_live_memory, live_memory_alias, matched, matched_not_readable_by_reader, findings, invariants)` = `(1, 1, 1, 1, 0, (True, True))`;
+- after `chmod 0644` on the inode: the only `readable-copy-of-memory` finding is `sub/alias.md`, and `skipped_live_memory` is still 1 — the live path itself is never flagged.
+
+**Nits, folded into the `copies_in` docstring:** `dirs_descended` counts directories LISTED for descent, including any that then fail to open or list (those also count in `dirs_unlistable`); `opened_without_noatime` is an **upper bound** on access-time refreshes, not a count — it increments on every refused O_NOATIME, including a retry that then fails to open and refreshes nothing — and every R-1 receipt that quotes it says so.
+
+**Evidence (Helsinki `/root/ic_pcfix/pc_r5.py`, sha256 `7d5101da093ad739…` = the worktree file committed here, `eol=lf`, 0 CR bytes; run as root):** self-test **110 PASS / 0 FAIL**, exit 0 (108 at §9t + the two FINDING-7 checks). Mutant, judged by exit code:
+
+| mutant | exit | FAIL checks |
+|---|---|---|
+| bare inode test — `:367` `if os.path.normpath(p) == live_norm:` → `if True:` | 1 | 2 (both FINDING-7 checks: got `(2, 0, 0, 0, 0, …)` and `([], 2)`) |
+
+**Next, on PROCEED:** CI run id pinned here, 4/4 per job, on a head containing this commit → install → `--record-noatime-install` → the two R-4 read-backs → fresh T0 → T+24h / T+48h receipts with the R-1 block (upper-bound caveat), before 2026-12-11T17:15:39Z. The 12-10T17:00Z hand-edit fallback stands.
+NOT RE-READ: no fresh reader was spawned for this change — it implements the reviewer's own specified fix; Langston is the second pass.

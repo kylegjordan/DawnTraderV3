@@ -52,7 +52,7 @@
 
 ---
 
-## Addendum 2 (Kyle, PM Desktop chat 12-05 ~18:25Z): five clarifications for r3
+## Addendum 2 (Kyle, PM Desktop chat 12-05 ~18:02Z): five clarifications for r3
 
 Kyle's words are quoted. PM's summaries are marked as such.
 
