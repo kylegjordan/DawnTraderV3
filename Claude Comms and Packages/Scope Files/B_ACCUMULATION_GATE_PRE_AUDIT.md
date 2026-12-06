@@ -24,7 +24,7 @@
 | 9 | `closed_trades` mutators: none | 8 storage methods + 1 script | Census in §3.1. The earlier statement came from a class-method search that cannot see methods (blind-spot line 3). |
 | 10 | `closed_trades` deleters: 3 | 3 sites, of which **2 can remove a closed row** | `deleteClosedTrade` (declared `storage.ts:4497`) is restricted to `closedAt IS NULL` by its where clause at `:4498-4499`. |
 | 11 | SIM citation for the eval-archive retention: `:2453–2456` | `:2394` | Re-read at the ref. `:2393` is the pair-scan archiver line; `:2394` is the signal-eval archiver line that carries *"90d"* (corrected at Step 2, Langston C-4). |
-| 12 | Kept column defaults: 16 (`SYSTEM_IMPACT_MAP.md:393`) | 16 on the two paper tables, **unchanged**; plus 6 on `vts_open_trades` | SIM:393's 16 is correct for what it covers (`closed_trades` 8 + `active_open_positions` 8). This batch also reads `vts_open_trades`, which carries 6 (`f2_defaults`). The earlier "22, replacing 16" was withdrawn at Step 2 (Langston C-3). |
+| 12 | Kept column defaults: 16 (`SYSTEM_IMPACT_MAP.md:393`) | 16 on the two paper tables, **unchanged**; plus 6 on `vts_open_trades` | SIM:393's 16 is correct for what it covers (`closed_trades` 8 + `active_open_positions` 8). This batch also reads `vts_open_trades`, which carries 6 (`f2_defaults`; a catalog count, unchanged on a 21:55Z re-read). The earlier "22, replacing 16" was withdrawn at Step 2 (Langston C-3). |
 | 13 | VTS closes after the maker deadline: 3 | 7 | The first read caught only the weekend-swept three; the full read (`cov_7`) adds four that closed 10–22 minutes late. |
 | 14 | `phantom_fill_suspect`: "present-by-default, no writer sets true" | **not assessed** on all 2,389 rows | It is the three-state field of B-PHANTOM-FILL-RECONSTRUCT (#741): `reconstruction_basis` NULL means not assessed, and `false` alone does not mean clean (`phantom`). |
 
@@ -183,7 +183,7 @@ Shadow and twin rows are kept as separate lines, never pooled. The `open_at_cut`
 
 ### 3.3 Field states (objective 3, F-2): written, present-by-default, absent
 
-The catalog holds 16 column DEFAULTs on the two paper tables, which is SIM:393's count and stays correct, and 6 more on `vts_open_trades` (`f2_defaults`):
+The catalog holds 16 column DEFAULTs on the two paper tables, which is SIM:393's count and stays correct, and 6 more on `vts_open_trades` (`f2_defaults`). These are catalog DEFAULT rows and reproduced unchanged on a 2026-12-06 21:55Z re-read; only that file's `CALIB` counts are live (§9):
 - `active_open_positions` (8): `calibration_state 'pre_calibration_xstock_2026_05'`, `exchange 'kraken'`, `id`, `last_updated`, `opened_at`, `signal_type 'QUANT'`, `state 'open'`, `trade_mode 'TARGET'`.
 - `closed_trades` (8): `calibration_state`, `exchange 'kraken'`, `id`, `ladder_rungs_hit 0`, `phantom_fill_suspect false`, `record_restored_from_position false`, `signal_type 'QUANT'`, `trade_mode 'TARGET'`.
 - `vts_open_trades` (6): `calibration_state`, `closed false`, `context '{}'`, `inserted_at`, `state 'open'`, `updated_at`.
@@ -207,7 +207,7 @@ The catalog holds 16 column DEFAULTs on the two paper tables, which is SIM:393's
 | xstock_spot | kraken | TARGET | PATTERN | f | 190 |
 | xstock_spot | kraken | TARGET | HYBRID | f | 147 |
 
-*Source: `f2_defaults_ct.csv` — 6 rows, printed whole.*
+*Source: `f2_defaults_ct.csv` — 6 rows, printed whole. Live counts, read 2026-12-06 before 18:27:21Z (Step 2 commit `c6a345da3`); unchanged on the 21:55Z re-read, but not fixed.*
 
 ### 3.4 Provenance producer census (`signal_eval_provenance`)
 
@@ -215,7 +215,7 @@ The catalog holds 16 column DEFAULTs on the two paper tables, which is SIM:393's
 - **Callers that supply `provenance`:** `vts-runner.ts:3154`, `:6051`, `:6145`, and `xstock_spot/eval-cycle.ts`, which builds `_provBase` at `:627` and passes it at `:665`, `:803`, `:921`, `:975`, `:1023`, `:1078`, `:1114` and `:1381`. Every eval-cycle row is stamped mode `'vts'`, source `'vts-runner'` (`:654`, `:658`).
 - **The paper-side and scanner archive calls supply none.** Thirteen call paths were read at the ref: eleven direct `archiveSignalEval` calls in `ready_to_buy_service.ts` (`:1561`, `:2260`, `:2834`), `active-execution-engine.ts` (`:2628`, `:2664`, `:2682`, `:8095`, `:8116`, `:8192`, `:8622`) and `signal-orchestrator.ts:2166`; the refusal capture at `data-archive/refusal-capture.ts:294`; and the `capturePreFilterReject` helper at `signal-eval-archiver.ts:323`, called from `fx5-scanner.ts:1273`, `:1342-1344` and `market-scanner.ts:867`, `:874`, `:881`, `:1022`, `:1030`, `:1038`, `:1046`. None has a top-level `provenance` key. The direct calls' spreads sit inside `gateDecision`. This is a code census at the ref, not a database absence.
 - ⚠️ **xStock is the exception that matters for linking.** The xStock paper signal is born inside the same eval-cycle loop that writes the VTS-stamped provenance rows. `dispatchXstockActiveSignal` is called at `eval-cycle.ts:1428`, and the comment at `:738-746` says so (it cites a stale `:1165` for the call). The dispatch carries no provenance and no key back to the archive row. So for xStock a paper trade's bar provenance exists only as a VTS-stamped row for the same symbol, strategy and cycle. Joining the two is an inference on symbol, strategy and time, not a key join. Crypto paper signals come from the signal orchestrator, whose archive call carries no provenance.
-- **Database corroboration, over a 3-DAY WINDOW ONLY** (`prov_lane`, `now() - interval '3 days'`; the minimum it shows, 12-03 16:55Z, is that window's edge and not the table's start): provenance row counts equal the vts-runner archive counts exactly (crypto 436,653, xStock 943,597).
+- **Database corroboration, over a 3-DAY WINDOW ONLY** (`prov_lane`, `now() - interval '3 days'`; the minimum it shows, 12-03 16:55Z, is that window's edge and not the table's start): provenance row counts equal the vts-runner archive counts exactly (crypto 436,653, xStock 943,597). Read 2026-12-06 between 16:54:31Z (the file's newest row) and 18:27:21Z (Step 2 commit `c6a345da3`). **These counts move with the window, down as well as up** (Langston's ~21:35Z re-run read xStock 756,535), so they cannot be re-derived later; the finding is the equality at one read, not the totals.
 - **What this does not show:** it says nothing about older rows. The whole-table claim rests on the code census, not on the window.
 
 ---
@@ -275,9 +275,9 @@ The catalog holds 16 column DEFAULTs on the two paper tables, which is SIM:393's
 
 | source | access path | first usable | retention | known gaps / interventions |
 |---|---|---|---|---|
-| `closed_trades` (ACTIVE) | `dt-sql` | 2026-07-15 06:18Z (min, n 2,368 at read) | hot 365 days (`ret`, set 08-06 22:35). **Plain archive lane:** export to warm, then age-DELETE at 365 days (`STORAGE_POLICY.md:50`). Registered, not yet exercised; the first row becomes eligible 2027-07-15. | 19 register rows; `deleteAllClosedTrades` ignores mode (cross-ref 21-3d) |
-| `active_open_positions` | `dt-sql` | live rows only | not retained after close | 20 open at the read (crypto 4 / xStock 16) |
-| `vts_open_trades` (VTS) | `dt-sql` | 2026-05-11 00:06Z (min, n 290,738) | closed-GC 365 days (`ret`, set 07-29 23:58). **Archive-before-delete lane** (`b75-retention-sweep.ts:271`, `archive: true`, `closed = true`); the nightly sweep is the only deleter, and the old 90-day hard delete is superseded (`STORAGE_POLICY.md:216`). **Registered, not exercised** (`:200`, `:228`; manifest 0 rows). First eligible 2027-05-11 | weekend suspension; maker-deadline expiries |
+| `closed_trades` (ACTIVE) | `dt-sql` | 2026-07-15 06:18Z (min; n 2,368, read 2026-12-06 after 04:10:07Z, the newest close in that count (§4.5), and before 18:27:21Z (Step 2 commit `c6a345da3`); 2,369 on a 21:55Z re-read) | hot 365 days (`ret`, set 08-06 22:35). **Plain archive lane:** export to warm, then age-DELETE at 365 days (`STORAGE_POLICY.md:50`). Registered, not yet exercised; the first row becomes eligible 2027-07-15. | 19 register rows; `deleteAllClosedTrades` ignores mode (cross-ref 21-3d) |
+| `active_open_positions` | `dt-sql` | live rows only | not retained after close | 20 open at the read (crypto 4 / xStock 16; `f2_defaults` `CALIB`, read 2026-12-06 before 18:27:21Z (Step 2 commit `c6a345da3`), a live count) |
+| `vts_open_trades` (VTS) | `dt-sql` | 2026-05-11 00:06Z (min; n 290,738, read 2026-12-06 before 18:27:21Z (Step 2 commit `c6a345da3`); 290,754 on a 21:55Z re-read) | closed-GC 365 days (`ret`, set 07-29 23:58). **Archive-before-delete lane** (`b75-retention-sweep.ts:271`, `archive: true`, `closed = true`); the nightly sweep is the only deleter, and the old 90-day hard delete is superseded (`STORAGE_POLICY.md:216`). **Registered, not exercised** (`:200`, `:228`; manifest 0 rows). First eligible 2027-05-11 | weekend suspension; maker-deadline expiries |
 | `exit_decision_archive` | `dt-sql` hot; b75-rehydrate warm | hot from 2026-11-01 00:05Z (vts lane, 8,300) | hot 30 days | warm manifest below |
 | `signal_eval_archive` | `dt-sql` hot; b75-rehydrate warm | hot from 2026-11-21 00:00Z | hot 15 days (`STORAGE_POLICY.md:46`) | 199 warm objects across 3 bases |
 | `signal_eval_provenance` | `dt-sql` hot; b75-rehydrate warm | hot from 2026-11-01 00:00Z | hot 30 days (`:47`) | every row VTS-stamped; xStock paper signals share the loop but carry no key to it (§3.4) |
@@ -288,7 +288,7 @@ The catalog holds 16 column DEFAULTs on the two paper tables, which is SIM:393's
 | signal_eval_archive | 2026-11-21 00:00:00.279+00 | 2026-12-06 16:59:30.841+00 |
 | signal_eval_provenance | 2026-11-01 00:00:33.157+00 | 2026-12-06 16:58:54.732+00 |
 
-*Source: `hotmin.csv` — 2 rows, printed whole.*
+*Source: `hotmin.csv` — 2 rows, printed whole. Read 2026-12-06 between 16:59:30Z (newest row) and 18:27:21Z (Step 2 commit `c6a345da3`). The minima are the finding and reproduced unchanged at 21:55Z; the maxima are the read instant and move.*
 
 **O-1 receipts.** The O-4 comparator is in §4.5. The writer census is §3. The "exactly one" statements are: the `createClosedTrade` caller, the `vts_open_trades` deleter and the provenance writer.
 
@@ -833,7 +833,7 @@ The publication closes on `n_with_field = min(w_<required fields>)`. Present-by-
 | SOURCE | VTS xstock_spot | exit_decision_archive |  | exit_decision_archive.hot_retention_days = 30 |  | hot_complete |  | epoch 2026-11-07 19:06:27+00; hot start 2026-11-01T00:05:32.395000+00:00; complete from hot until 2026-12-31T00:00:00+00:00 |
 | SOURCE | archives | warm copy of known-incomplete basis |  |  |  | owed: KD-163 read |  | KD-163 rehydrate read with completeness_basis printed beside the count |
 
-*Source: `p6_states.csv` — 105 rows, printed whole.*
+*Source: `p6_states.csv` — 105 rows, printed whole. Its four FIELD `calibration_state` counts come from `f2_defaults.csv`, a live count read 2026-12-06 before 18:27:21Z (Step 2 commit `c6a345da3`); they grow with every new close and are one read, not a fixed result (§9).*
 - **Rows below the outcome floor** (`below2`): 21 xStock rows, 11-30 → 12-03, TP 8 / SL 13. Printed whole:
 
 | trade_id | symbol | exit_reason | captured_at | closed_at | sh | tw |
@@ -886,6 +886,7 @@ Buying evidence for an underpowered cell (an exploration budget) is row 154 (#64
 - **Folded at Step 4 (Langston PROCEED with conditions, `1579235123444977835`):**
   - **C-1, the missing-field cell is its own state.** VTS crypto `sma_trend_ride` has 1 eligible row and 0 carrying the outcome link (the one unlinked row is an `md_expiry`). Scope rule 5's STRUCTURALLY UNOBSERVED means *no eligible outcome in its window*; this cell has one, so the verdict is `FIELD UNOBSERVED (instrument)` with no rate claim and no projection. It is an instrument gap, not a statement about the strategy. *(Step-3 text gave it STRUCTURALLY UNOBSERVED. PREVIOUSLY STATED: VTS 22 STRUCTURALLY UNOBSERVED. NOW: 21, plus 1 FIELD UNOBSERVED. REASON: C-1.)*
   - **C-2, two rates per observed cell.** `rate_per_30d_from_epoch_start` uses the whole window; `rate_per_30d_from_first_open` uses the days from the cell's own first in-epoch open to the cut. The epoch-start rate understates a cell that started trading mid-epoch; the first-open rate leans high, because its window opens on the very event it counts. The true admissibility rate lies between them, and it needs the row 52 switch-on record, which Part A did not read. **So a projection made from these rates is a bracket, never a date.** Langston's three cases reproduce exactly: ACTIVE `vwap_bounce` 0.73 → 4.29, ACTIVE `support_bounce` 1.10 → 3.82, VTS `defensive_hedge` 1.04 → 8.64. Two further cells differ by 1.53×: ACTIVE xStock `mean_reversion` 2.09 → 3.20 and VTS xStock `mean_reversion` 5.23 → 8.00 (both first opened 2026-11-17 ~16:58Z).
+  - **Step 10 riders (Langston, `1579246151335542988`).** (a) **The bracket is one-sided under a mid-window switch-off.** The lower edge (`rate_per_30d_from_epoch_start`) holds unconditionally; the upper edge assumes the cell stayed admissible from its first in-epoch open to the cut. If a strategy was switched **off** inside the window, its admissible time is shorter than either denominator and the true rate can exceed `rate_per_30d_from_first_open`. Part A did not read the row 52 switch-on/off record, so no cell is shown to be free of this; the record is what would reveal it. (b) **The 21 VTS STRUCTURALLY UNOBSERVED cells coincide with the plan row's "21 have never traded" only numerically.** They are different populations: this count is VTS strategy-by-class cells with no eligible outcome inside the VTS epoch window to the 2026-12-06 cut, while the plan row (`SPRINT_TO_LIVE_PLAN.md:482`) counts active-lane cells, 21 of 38, as measured on 2026-09-28. The same ACTIVE measure here reads 18 of 38. The match is a coincidence and corroborates neither figure.
   - **Rendering.** An observed cell with no registered floor reads `UNDECIDED - floor not registered (owed: the consuming row, 126-154a)`. It is neither MET nor UNDERPOWERED, and it must not read as a pass. The owing row is stated as the range, because each consumer defines its own cell (scope `:101`, §3 item 3), so no single row can be attributed per cell.
 - **No cell is MET or UNDERPOWERED yet, and that is the rule working, not a gap.** Row 125 registers no floor (scope `:101`); each consumer row (126–154a) registers its own at its Step 1/2. Once it does, the projection is a bracket from the two rates: `days_to_floor = (floor − n_with_field) / rate_per_day`, once per rate. No projected date is printed, and none against the KD-159 illustration of 30.
 - **STRUCTURALLY UNOBSERVED carries no projection:** its field-present rate is zero, so a date would divide by zero. It is published as *"no organic path at this configuration"*.
@@ -1143,6 +1144,8 @@ The loop closed on an object round (round 3 of the cap of 3). It decides only wh
 ## §9 EVIDENCE INDEX
 
 **Folder:** `Claude Comms and Packages/Batch Completion/B_ACCUMULATION_GATE_EVIDENCE/`. Every `.csv` sits beside the `.sql` that produced it.
+
+**Live-count files (Step 8 rider).** Seven files read live counts or rolling windows, so their committed values are one read, not a fixed result: the six Langston's Step 8 re-run found moving (`ret`, `f2_defaults`, `pa_r2`, `hotmin`, `prov_lane`, `p4_hot_check`, the last read 19:37:43Z and stated at §4.4), plus `f2_defaults_ct`, whose counts are live although they did not move between reads. Apart from `p4_hot_check`, none carries a read timestamp. Each of those six was read on 2026-12-06 before 18:27:21Z (Step 2 commit `c6a345da3`); the lower bound is the file's newest row where it has one (`pa_r2` 14:02:54Z, `prov_lane` 16:54:31Z, `hotmin` 16:59:30Z; `ret`'s closed-trade count after 04:10:07Z). A re-read of `ret`, `f2_defaults`, `f2_defaults_ct`, `pa_r2` and `hotmin` at 21:55:20Z returned identical catalog, setting and epoch rows; only the counts and the maximum timestamps moved. Every figure this document takes from them carries its read time where it is cited.
 
 | file | what it is |
 |---|---|

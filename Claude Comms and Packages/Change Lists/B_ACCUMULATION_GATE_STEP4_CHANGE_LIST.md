@@ -81,7 +81,7 @@ b as (
    ('ctl_stamp_gap',   'opened between epoch stamp and deploy boundary (control, expect 0)', b.in_gap)
 ```
 
-Result: re-run by id compared cell by cell with the Step-2 predicate run, 20 cells in both, 0 differing values; `ctl_stamp_gap` = 0 in all 20 cells.
+Result: re-run by id compared cell by cell with the Step-2 predicate run, 20 cells in both, 0 differing values. `ctl_stamp_gap` reads 0 in every cell, but the 12 crypto ACTIVE zeros are vacuous (the stamp equals the epoch start at `cell_active.sql:14`, so the gap is empty by construction). The control reaches only the 8 xStock ACTIVE cells and the 24 VTS cells; for xStock ACTIVE the stronger evidence is the earliest in-epoch open, 2026-11-09 15:06:16Z, about 44 h after the deploy boundary. *(Corrected at Step 10, Langston Step 4 C-3; it read "= 0 in all 20 cells".)*
 
 ### 2. The verdict rule — `p7_verdicts.py:55-66` and `p6_states.py:44-49`
 
