@@ -95,10 +95,10 @@ No other number from the scope has moved.
 One live `GET HELIUS_WEBHOOKS_BASE` with the key in the header, **inside a planned OFF window after the 60 s grace** (births ≈ 0, so the meter moves only for the call), with an uncharged usage read before and ≥ 2 minutes after (counter lag, A1). Record: HTTP status, the number of webhooks and their ids/URLs/`active` (no `authHeader` value is printed — the response is filtered before it is written), and the meter delta. **Gate on Step 3:** if the delta is not 100, the charge in the design and the tests changes before any code is written. Result goes to Langston as a receipt.
 
 ### P1 — OBJ-1: a forced re-PUT, once per OFF event *(§1.4; condition 1, condition 3)*
-- In the detector branch, on the first tick with hits for this OFF event: if `calls[today]` is below `birthcap_switch_ceiling(w)` and the hard stop is not reached, call `do_switch("off")` directly (not through `applied = None`), append the record with `reason: "off-retry"`, charge it (`_charge_switch`), count it.
+- In the detector branch, on the first tick with hits for this OFF event: recompute `used = max(switches_on_day(records, today), calls[today])` exactly as `:367` and `:395` do (the log is the count and the state counter only its floor, `:363`; gating on `calls[today]` alone would drop the log leg). If `used < ceiling` and `records is not None` (never switch OFF blind, `:403-404`), call `do_switch("off")` directly (not through `applied = None`), append the record with `reason: "off-retry"`, charge it (`_charge_switch`), count it. **The retry does NOT re-set `off_rate_per_min` (`:409`)** — re-measuring it mid-leak would count the leak itself, raise `thr` and desensitise the detector that triggered the retry.
 - **`off_at` stays the event's identity**, so the page key `birthcap-off-failed-<off_at>` is unchanged (condition 3: keep the first key). Set `off_retry_at = now`; **the retry sets `off_retry_at` only and never rewrites `off_at`.** Hits are then measured from `max(off_at, off_retry_at)` + the 60 s grace, with the same threshold.
 - Hits again after the retry ⇒ OBJ-3, once per event (`off_escalated = off_at`). **Never a third PUT of the same body.**
-- At the ceiling: no retry; the existing breaker page fires instead.
+- At the ceiling: no retry, and **its own critical page `birthcap-off-retry-blocked-<off_at>`**, naming `used` and the ceiling. *(Corrected at Langston's Step-2 ruling `1579238227125080168`: this line read "the existing breaker page fires instead". It cannot — the breaker page `:396-398` sits inside `if applied != want` (`:394`), and in a leak `applied == want == "off"`; the detector's page re-appends one key every tick and is deduped at delivery. Without a key of its own, a leak that cannot be retried would raise no new page at all.)*
 - Cleared when the next ON is confirmed (`off_retry_at`, `off_escalated` reset with `off_at`).
 
 ### P2 — OBJ-2: `not_quiet` on the window row *(§1.5; condition 2)*
@@ -110,8 +110,9 @@ One live `GET HELIUS_WEBHOOKS_BASE` with the key in the header, **inside a plann
 ### P3 — OBJ-3: list, disable ours, page the rest *(§1.8; condition 6)*
 - New `providers.webhook_list()` = `_helius_admin("GET", HELIUS_WEBHOOKS_BASE)`; `tick()` gains a `lister=providers.webhook_list` argument beside `put`/`get` (the test fake injects it).
 - **Blast radius (condition 6, verbatim requirement): "disable only those matching our body's `webhookURL`, page the rest by id".** For each listed webhook whose `webhookURL` equals `BIRTHCAP_WEBHOOK_BODY["webhookURL"]` and is active: a full-body PUT of **our** body with `active: false` (no `authHeader` held; a full PUT keeps the stored one, A3). Any other webhook is **never touched**; its id goes in the page.
-- Each call checked against the ceiling and hard stop before it is made; recorded, charged, counted.
-- Then one critical page `birthcap-off-escalated-<off_at>`: what was disabled, what was left and why, and what is still arriving — the page a person must act on.
+- **A URL-matching webhook is disabled by echoing back ITS OWN listed body with `active: false`, never ours.** `webhook_put` is a full-body PUT (`providers.py:157`): PUTting our body at a matching webhook whose id is not `BIRTHCAP_WEBHOOK_ID` would replace its addresses and types with ours. **Before each such call, its listed body (with `authHeader` removed) is written to provenance**, so the action is reversible and recorded. *(Langston Step-2 narrowing.)*
+- Each call checked against `used` (recomputed as in P1) and the ceiling before it is made; recorded, charged, counted.
+- Then one critical page `birthcap-off-escalated-<off_at>`: what was disabled, what was left and why, and what is still arriving — the page a person must act on. **It fires even when nothing was disabled**, and when the ceiling stopped the list or the disables it names the ceiling as the reason — otherwise the whole chain no-ops silently in the worst state (Langston Step-2 change 2).
 
 ### P4 — OBJ-4: spend-ahead replan *(§1.6; condition 4)*
 - **Placement (condition 4(a)):** in `_hourly_crosscheck`, directly below `usage = usage_fn()` at `:470`, **above** the guards at `:474-475` and `:480-483`, so a missed tick or a restart still runs it.
@@ -122,8 +123,10 @@ One live `GET HELIUS_WEBHOOKS_BASE` with the key in the header, **inside a plann
   - `reserve` is a **cycle-total holdback in credits**, subtracted once from `remaining` in `plan_cycle`; its branches only size it: `rpc × days_left` is the cycle's rpc, `launch × 60/86400` is one minute of launches (counter lag), `0.20 × launch` is one day at 20 % launch-rate error. In November the `0.20 × launch` branch won: **7,054.7**.
 - Guard: only when the usage cycle start equals `plan.cycle_start` (a cycle reset is the existing replan's job).
 - Fire ⇒ `_flag_replan("spend-ahead:<hour>")`; the event lands in `st["replans"]` even when the replan changes nothing.
-- **RECOMMENDATION for Langston — evaluate it at the first cross-check of each UTC day, not every hour.** Reason, measured (§3 condition 4): the daily backstop makes spend lumpy inside a day, so an hourly comparison against a straight line reads that shape as overspend — worst clean excursion **6,231 credits = 88 % of the reserve**. At the day boundary the shape cancels: clean days drift ~+40/day. Detection is no slower on November's event (hourly 11-28T23:00Z; day-boundary 11-29T00:00Z at vendor factor 1.0).
-- **Order: P4 does not ship without P5** (scope dependency).
+- **RECOMMENDATION for Langston — evaluate it at the first cross-check of each UTC day, not every hour.** Reason, measured (§3 condition 4): the daily backstop makes spend lumpy inside a day, so an hourly comparison against a straight line reads that shape as overspend — worst clean excursion **6,231 credits = 88 % of the reserve**. At the day boundary the shape cancels: clean days drift ~+40/day.
+- **RULING (Langston `1579238227125080168`): ADOPTED — evaluate at the day boundary.** His measurement off the committed series: hourly consumes 88.3 % of the reserve on clean data from an arbitrary baseline and 97.7 % from the real post-fire baseline; the day boundary consumes 3.8 % (worst contiguous +269 over the five clean days) and projects to ~1,614 = 22.9 % over a 30-day cycle. A replan re-anchors at an arbitrary hour, so the arbitrary-baseline figure governs.
+- **The price of the recommendation, at the MEASURED meter factor.** At factor 1.0 the day boundary detects November's event 1 h later than hourly (+319 credits). **At the measured factor 0.99 (§9h C1, 0.991) it is 23 h later, and the drift at detection goes 7,387 → 10,204: 2,817 more credits undetected, ≈0.28 % of a cycle.** *(Corrected at the ruling: this line read "Detection is no slower on November's event", which holds only at factor 1.0.)*
+- **Order: P4 does not ship without P5** (scope dependency). **Measured reason for P5-then-P4 (Langston):** on clean days P5 changes nothing (grace births stay counted); on a leak day it lowers `launch`, which lowers the `0.20 × launch` reserve and so tightens this trigger exactly when it is needed.
 
 ### P5 — OBJ-5: count only ON-time births *(§1.7; condition 5 — option 2)*
 - Replace the line count at `:769` with a parse of `first_seen_at`, counting births that fall inside ON intervals built from confirmed `put` records, each extended by the 60 s grace (in-flight deliveries after an OFF are launches from ON time, A5 ~49 s). Divided by `on_fraction` as today.
@@ -133,9 +136,9 @@ One live `GET HELIUS_WEBHOOKS_BASE` with the key in the header, **inside a plann
 
 ### P6 — Tests *(every item above)*
 Extend the `Vendor` fake (`test_birthcap.py:79`) with `list()` and a configurable webhook set; extend the `tick()` helper (`:105`) to pass `lister`. **Every case is driven through `tick()`**, the production entry point:
-- P1: confirmed OFF + post-grace births ⇒ exactly one more OFF PUT, recorded, charged, counted, page key unchanged; still leaking after the retry ⇒ OBJ-3 and no further PUT; ceiling reached ⇒ no retry, breaker page; quiet after the retry ⇒ no escalation.
+- P1: confirmed OFF + post-grace births ⇒ exactly one more OFF PUT, recorded, charged, counted, page key unchanged; still leaking after the retry ⇒ OBJ-3 and no further PUT; ceiling reached ⇒ no retry and the `off-retry-blocked` page (the breaker page does not fire); a log showing more switches than `calls[today]` holds ⇒ the retry is gated on the log count; `off_rate_per_min` is unchanged by the retry; quiet after the retry ⇒ no escalation.
 - P2: a window closed `off-not-quiet` with base < 200 ⇒ `not_quiet: true` (the case a verdict fix would miss); quiet control unchanged; `summed` includes it.
-- P3: two webhooks, one foreign URL ⇒ only ours disabled, foreign id in the page, all calls charged; ceiling reached ⇒ nothing called; the outbound fence (`test_pipeline` §6) admits the list URL and still refuses the planted ones.
+- P3: two webhooks, one foreign URL ⇒ only ours disabled, foreign id in the page, all calls charged; a URL-matching webhook with a foreign id ⇒ its own listed body echoed with `active: false` and its pre-image (no `authHeader`) in provenance before the call; ceiling reached ⇒ nothing called and the `off-escalated` page still fires naming the ceiling; the outbound fence (`test_pipeline` §6) admits the list URL and still refuses the planted ones.
 - P4: meter ahead by more than the reserve ⇒ one `spend-ahead` replan recorded; within the reserve ⇒ none; a cycle reset ⇒ none; a skipped hour or restart still evaluates.
 - P5: a day with planted leaks ⇒ rate equals the leak-free day's; clean control unchanged; `records=None` ⇒ fraction 1.0 path.
 - **Mutation runs:** remove each guarded line by line number, confirm the patch applied, judge by exit code.
@@ -143,8 +146,9 @@ Extend the `Vendor` fake (`test_birthcap.py:79`) with `list()` and a configurabl
 ### P7 — Install and observation *(§1.2)*
 - Manual root install on staging by the reviewed installer, `INSTALLED` updated, every hash checked against the git blob at the installed ref. Stop `token-watch-birthcap.timer` before the copy, start after reload (the owed P10 rider).
 - The owed riders ride this install: the `ExecStartPost` fence in `test_birthcap`, `birthcap_mint` in the install import check (P10, B-TOKEN-WATCH-FOLLOWUP-MEMORY change list).
-- **Observation: one full UTC day** that the installed controller still switches normally (transitions, echoes, zero post-grace births, first ON minute). **This is an observation window ⇒ a `DEPLOY_WINDOWS.jsonl` open row lands in the Step-6 commit** (Langston smaller item); if the batch parks on it, a progress report and a `GOVERNANCE_EXCEPTIONS.md` declared-open row.
+- **Observation: one full UTC day** that the installed controller still switches normally (transitions, echoes, zero post-grace births, first ON minute). **This is an observation window ⇒ its `DEPLOY_WINDOWS.jsonl` open row is filed now, in the Step-2 commit** (`workflow-02-audit-and-plan` DO 5; corrected at the Step-2 ruling from "Step-6 commit"), closed with a reason code when the day is graded; if the batch parks on it, a progress report and a `GOVERNANCE_EXCEPTIONS.md` declared-open row.
 - **The completion report carries verbatim: "the live failure path stays proven by tests only."**
+- **Residual, stated (Langston):** for a foreign webhook the terminal step of OBJ-3 is a human page — the exact leg KD-141 left undecided (the 76-hour unanswered page). The money-stopping leg (our webhook) is automatic, so this bounds the disposition, not the spend.
 
 ### UNAUDITED
 None. Every plan item above points at a finding in §1.
@@ -166,7 +170,7 @@ None. Every plan item above points at a finding in §1.
 5. **OBJ-5 option 2** — P5; the `RecordUnreadable` path stated and tested.
 6. **OBJ-3 BLOCKING — "Cite endpoint and charge, or label it a hypothesis and verify before building."** Endpoint cited (§1.8, §9h `:332`); **charge labelled HYPOTHESIS**, verified by P0 before Step 3. Blast radius: P3, verbatim.
 
-**Smaller items:** `DEPLOY_WINDOWS` open row — P7; installer outside `dt-deploy`'s reach — §1.2; `GOVERNANCE_EXCEPTIONS` declared-open row if parked — P7; the verbatim residual line — P7. All disposition (1), folded.
+**Smaller items:** `DEPLOY_WINDOWS` open row — filed in the Step-2 commit (P7); installer outside `dt-deploy`'s reach — §1.2; `GOVERNANCE_EXCEPTIONS` declared-open row if parked — P7; the verbatim residual line — P7. All disposition (1), folded.
 
 ---
 
@@ -182,6 +186,9 @@ The five leads were folded: §1.4 (the detector re-appends one dedupe key; `birt
 - §3(c) worst clean hourly excursion 6,231 (f 1.0) / 5,409 (f 0.99) = 88 % of the reserve.
 
 ---
+
+## 4a. Step-2 ruling (Langston `1579238227125080168`, at `bc06907ca`)
+PROCEED on both blocking conditions; every `birthcap.py`, `providers.py` and `config.py` cite re-read and resolving; 4(c) replay reproduced to the credit by his own script; the two `NOT RE-READ` §1.6 figures re-read and exact; P4 day-boundary ADOPTED. Three changes before Step 3, all folded above: (1) the `DEPLOY_WINDOWS` open row now, (2) P1's own `off-retry-blocked` page and an `off-escalated` page that fires even when nothing was disabled, (3) P1 gated on `used`, recomputed, and no re-set of `off_rate_per_min`. Plus the P3 own-body echo and pre-image, the P4 measured-factor price, the P5-then-P4 reason and the P7 residual.
 
 ## 5. Plain-language summary
 
