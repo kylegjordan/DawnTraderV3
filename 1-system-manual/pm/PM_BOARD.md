@@ -7,12 +7,13 @@ Every evidence cell is a commit sha, a Discord message id or a file path (Langst
 
 | owner | batch (master-plan place) | step | state | waiting on | last evidence (UTC, sha / message id / path) |
 |---|---|---|---|---|---|
-| OLD (CC-A) | row 152 B-NETEV-REFUSAL-INSTRUMENT | 4 of 11 (Step-9 round 3, C-5..C-7, change list to Langston) | moving | - | 17:12Z 093079cb4; 17:05Z 25f454225 |
-| NEW (CC-B) | row 125 B-ACCUMULATION-GATE | 2 of 11 | moving (pre-audit drafting, no commit since 16:00Z; session working at 17:39Z, within drafting time) | - | 16:00Z b7939b1f7 |
-| ANALYST (CC-C) | row 124b questions (group) | audit round 16 | moving | Langston, Coltrane objections (by 18:30Z) | 17:33Z 533f788d7; 17:30Z 33ed24c9f |
-| Infra (CC-INFRA) | row 5h1 B-MUTATION-ANCHOR-CHECK | 8 of 11 (F-G increment) | moving | - | 17:18Z db2de07ce |
+| OLD (CC-A) | row 1a B-PRUNE-REASON-AUDIT (#1114), wait-fill (§2 item 7) | 1 of 11 | moving (started 18:47Z after PM nudge) | - | 18:47Z OLD reply to PM nudge 2a761e23; row 152 Step 5 done, Step 6 after the 12-07 02:30Z row-19 retake (093079cb4) |
+| NEW (CC-B) | row 125 B-ACCUMULATION-GATE | 2 of 11 (pre-audit at Langston) | moving | Langston (replied 18:36Z) | 18:27Z c6a345da3; 18:32Z 23dbf9774 |
+| ANALYST (CC-C) | row 124b questions (group) | decision round 26 | moving; PM asked a convergence check 18:45Z (O-27 to O-85 since 16:28Z, not falling) | Langston, Coltrane | 18:30Z 42ab05833 |
+| Infra (CC-INFRA) | row 5h1 B-MUTATION-ANCHOR-CHECK | 11 of 11 report pushed; PM governance check running | turn ended 18:38Z; next: 19b B-BIRTHCAP-OFF-GUARD (B-CONVERSATION-INDEX parked until cost figures and Kyle) | - | 18:10Z 8148dbea9; 18:25Z 6a42c3929 |
 
 ## Deltas (newest first; older than 7 days move to the monthly archive)
+- 2026-12-06 18:40Z (hourly): usage 36% weekly; alerts COUNT 26, one FOLLOWUP (bbbe4b01, CC-C) answered from the record: MEMORY_CC_C POSITION resolves it with the 12-10 drill verdict, no message; OLD nudged (idle after 152 Step 5); ANALYST asked for a convergence check on 124b; Infra closed 5h1 Step 11, governance check running; plan-sync COUNT 4|0.
 - 2026-12-06 17:40Z (hourly): usage 33% weekly; alerts COUNT 25, no follow-up; all four moving (NEW no commit since 16:00Z, still drafting); plan-sync COUNT 4|0 (no drift). Sources: 093079cb4, b7939b1f7, 533f788d7, db2de07ce.
 - 2026-12-06 16:40Z (hourly): usage 29% weekly; alerts COUNT 25, no follow-up; all four moving; plan-sync COUNT 4|0 (no drift). Sources: f0944e619, b7939b1f7, fa0d5658a, 83085305b.
 - 2026-12-06 15:58Z: B-PM-DISCIPLINE pre-audit r2 PROCEED (1579161595274330175), Step 3 starts; return points written in MASTER_PLAN §3 for NEW B-ALERT-QUEUE-INTEGRITY, Infra B-CONVERSATION-INDEX, OLD watch item; ANALYST three owed. KD-222/223/224 acked by all four.
