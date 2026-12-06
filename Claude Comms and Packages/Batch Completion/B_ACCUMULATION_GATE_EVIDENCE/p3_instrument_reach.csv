@@ -1,0 +1,16 @@
+column,property,read_by,written_by_updateClosedTrade_callers,note
+id,id,cell_active.sql; p8_cost.sql; p5_controls.sql; active_register.sql; register_candidates.sql,none,no caller writes it
+mode,mode,cell_active.sql; p8_cost.sql; p5_controls.sql; f2_defaults.sql; active_register.sql; register_candidates.sql,none,no caller writes it
+asset_class,assetClass,cell_active.sql; p8_cost.sql; p5_controls.sql; f2_defaults.sql; active_register.sql; register_candidates.sql,none,no caller writes it
+strategy_name,strategyName,cell_active.sql; p8_cost.sql; active_register.sql,none,no caller writes it
+opened_at,openedAt,cell_active.sql; p8_cost.sql; p5_controls.sql; active_register.sql; register_candidates.sql,none,no caller writes it
+closed_at,closedAt,cell_active.sql; p8_cost.sql; p5_controls.sql; active_register.sql; register_candidates.sql,close_position; engine_stop_cleanup; never_filled,written only by the close that books the record
+close_reason,closeReason,cell_active.sql; p8_cost.sql; p5_controls.sql; active_register.sql; register_candidates.sql,close_position; engine_stop_cleanup; never_filled,written only by the close that books the record
+entry_price,entryPrice,p8_cost.sql,none,no caller writes it
+entry_fee,entryFee,p8_cost.sql,close_position; engine_stop_cleanup; never_filled,written only by the close that books the record
+entry_fee_rate,entryFeeRate,cell_active.sql; p8_cost.sql,none,no caller writes it
+total_fee,totalFee,cell_active.sql,close_position; engine_stop_cleanup; never_filled,written only by the close that books the record
+exit_price,exitPrice,cell_active.sql,close_position; engine_stop_cleanup,written only by the close that books the record
+net_pnl,netPnl,cell_active.sql; active_register.sql,close_position; engine_stop_cleanup; never_filled,written only by the close that books the record
+record_restored_from_position,recordRestoredFromPosition,p5_controls.sql,none,no caller writes it
+calibration_state,,f2_defaults.sql,none,not a property of closedTradesTable at the ref (shared/schema.ts:1790-2114): no payload can name it
