@@ -78,9 +78,11 @@ export function readSettingsStaleRefusal(now: number = Date.now()): string | nul
  * by the next process: a new tracker starts believing a row may be open and clears it on its first in-ceiling tick.
  *
  * ⛔ DEFERRED CLEAR (Langston Step-4 Gate A r2, SEND BACK). `addAlert` writes a SCHEDULED row (`fired_at` null); only
- * the out-of-process dispatcher (a separate 15-min timer) promotes it and pushes it to a person. A resolve before that
- * promotion would close a row nobody was ever told about, so a pause just past the hold that cleared on the next tick
- * would page no one. The clear therefore waits until the open row carries `fired_at`: until then it is retried on every
+ * the out-of-process dispatcher (a separate 15-min timer) promotes it and pushes it to a person. The row is visible at
+ * once (the alerts tab and the per-turn check list a scheduled row whose `triggers_at` has passed — `listSurfaceable`
+ * in `system-alerts.ts`); it is the PUSH that waits for promotion. A resolve before then would close a row whose push
+ * never went out, so a pause just past the hold that cleared on the next tick would page no one. `fired_at` is
+ * PROMOTION, not delivery (same wording as `db-pool-alerts.ts`). The clear therefore waits until the open row carries `fired_at`: until then it is retried on every
  * in-ceiling tick and logged once. Same rule as the reachability page's deferred clear (`db-pool-alerts.ts`, the
  * self-clearing keys). A DEFERRED clear is retried; a FAILED one (the read or the resolve throws) is logged and not
  * retried, leaving the row for a person under the queue's own re-surface.
@@ -152,7 +154,7 @@ export class PromotionPauseAlertTracker {
     return ended;
   }
 
-  /** Resolve the open row once a person has been told about it; defer (and retry next tick) while it is still scheduled. */
+  /** Resolve the open row once the dispatcher has promoted it (its push went out); defer (and retry next tick) while it is still scheduled. */
   private async tryClear(): Promise<void> {
     this.clearing = true;
     const tag = `[B-DB-UNREACHABLE-POSTURE][PROMOTION_PAUSE_ALERT:${this.mode}]`;

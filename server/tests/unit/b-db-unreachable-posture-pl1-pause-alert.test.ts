@@ -26,7 +26,7 @@ function harness(mode = 'paper') {
   const logs: string[] = [];
   let raiseImpl: () => Promise<void> = async () => {};
   let resolveImpl: () => Promise<void> = async () => {};
-  // default: an open row a person has already been told about (the dispatcher promoted it)
+  // default: an open row the dispatcher has already promoted (its push went out)
   let openRowImpl: () => Promise<{ fired_at: string | null } | null> = async () => ({ fired_at: '2027-01-01T00:00:00.000Z' });
   const tracker = new PromotionPauseAlertTracker(mode, {
     raise: async (o) => { raised.push(o); await raiseImpl(); },
