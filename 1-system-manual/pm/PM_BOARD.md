@@ -10,7 +10,7 @@ Every evidence cell is a commit sha, a Discord message id or a file path (Langst
 | OLD (CC-A) | row 1a B-PRUNE-REASON-AUDIT (#1114), wait-fill (§2 item 7) | 4 of 11 (r2 at Langston, ae2004bc1; 1c ad2d08979) | waiting | Langston (Step 4 r2) | 22:15Z ad2d08979; 21:50Z b40dce4a5 POSITION; B-REPO-RELOCATE closed 827935386 |
 | NEW (CC-B) | row 125 B-ACCUMULATION-GATE Part A done, OPEN in Observation (Part B after row 100) | 11 of 11 progress report | step boundary, next item owed | - | 22:35Z b19fc065d; turn ended 22:36Z |
 | ANALYST (CC-C) | wait-fill: row 8 B-PAPER-STANDARD-REGISTRATION + row 156 B-PAPER-CONFIRMATION-RUN (§2 item 5); 124b returns 12-07 15:00Z dry run | 1 of 11 (row 8 scope r2 at Langston; 156 scope r1) | moving | Langston (row 8 Step 1) | 22:19Z 610bf1b2d; 22:31Z aabf5ecf1 |
-| Infra (CC-INFRA) | 19b B-BIRTHCAP-OFF-GUARD | 3 of 11 (P0 test call next) | idle since 21:41Z, nudged 22:38Z | - | 21:12Z 5f4a568f2; nudge app msg 3032e1c5 |
+| Infra (CC-INFRA) | 19b B-BIRTHCAP-OFF-GUARD | 3 of 11 (P0 armed, fires 22:50Z in the 22:48-23:08Z OFF window) | waiting (timed P0), then Step 3 | P0 receipt ~23:06Z | 21:12Z 5f4a568f2; 1579266315053564066 |
 
 ## Deltas (newest first; older than 7 days move to the monthly archive)
 - 2026-12-06 22:38Z (hourly): usage 49% weekly; alerts COUNT 27, no follow-up; plan-sync 1 drift (CC-C check 3: row 8 batch name absent from §2) fixed by naming rows 8 and 156 in §2 item 5; Infra idle since 21:41Z after 19b Step 2 PROCEED, nudge 1; NEW closed row 125 Part A into Observation, next item owed (turn ended 22:36Z, watched next hour); OLD 1a r2 at Langston; ANALYST row 8/156 scopes moving. Langston ruled the row 125 class alert himself (1579265598733549651), nothing for Kyle.
