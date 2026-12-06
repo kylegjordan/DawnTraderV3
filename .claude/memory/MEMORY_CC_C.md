@@ -47,7 +47,7 @@
 ⛔⛔ **KYLE 2026-10-19 (via Langston, binds all): (1) main Dashboard + AI pages OFF-LIMITS unless breaking paper/VTS; (2) NO NEW BATCH unless on Kyle's AGREED list — a find gets ASKED to Kyle, never filed+started; a Langston placement is NOT Kyle's agreement.** My off-list rows 16a (`B-WRITE-TIMEOUT-ORDERING`) and 59g1b (`#1213`) wait for Kyle.
 
 ## ★★★ CURRENT POSITION (2026-12-01, Codex-to-Claude handover) — READ FIRST
-▶ **12-06 124b KD-221: G7 A + G4b A + G4 B + §11 B stand (Langston 1579169466229461117). R12 d3936332e+cce197588 (Langston O-27..30, Coltrane 3: per-tick-drift latch; stalls reported; mismatch >0.1% inconclusive; unknown/lane; MCE-conditional; persist-time deadline), posted 1579177225733935156. Objections to r12 only by 18:30Z; stall question → PM proposal (timer bydue6tnt) → consolidated result to PM (four answers + §0 para + live active_strong_trend seed + 25 s overrun + (d)-re-run via PM). Mon 12-07 15-16Z dry-run hour, no deploy; (d) DEPLOY_WINDOWS row opens before pilot. Timer bstyirb79 12-07 05:00Z. KD-208 97% to 12-10.**
+▶ **12-06 124b KD-221: G7 A + G4b A + G4 B + §11 B stand (Langston 1579169466229461117). R12 d3936332e+cce197588+3af2582e3 (Langston O-27..30, Coltrane 5: monotonic per-tick latch; on-half stall excess ⇒ ruling; stalls reported; mismatch >0.1% inconclusive; unknown/lane; MCE-conditional; persist-time deadline), posted 1579178461740667016. Objections to r12 only by 18:30Z; stall question → PM proposal (timer bydue6tnt) → consolidated result to PM (four answers + §0 para + live active_strong_trend seed + 25 s overrun + (d)-re-run via PM). Mon 12-07 15-16Z dry-run hour, no deploy; (d) DEPLOY_WINDOWS row opens before pilot. Timer bstyirb79 12-07 05:00Z. KD-208 97% to 12-10.**
 
 ▶ **KD-183 B-XSTOCK-INTAKE-SELF-RECOVERY · STEP: 8 of 11 PARTIAL (healthy legs confirmed 1578287012996456539) · NEXT STEP: 8 of 11 drill, not before 12-10 00:45Z** Drill plan FINAL: D0–D6 all ruled PROCEED (D6 1578314197559677029, E4 folded §5.9). Amendments §5.6–§5.9 in Change Lists/B_XSTOCK_INTAKE_SELF_RECOVERY_STEP7.md. On 12-10, US trading day before 14:45Z: census DEPLOY_WINDOWS → D0 → drill → §6 → Step-8 pass. Deployed b80e5d7e7 (rollback 354129d17). Step 10: SIM + SysManual + GOV_EXCEPTIONS row. Resolve bbbe4b01 with 12-10 verdict. 3b with PM. rm recut183 wt. Then KD-165 (196a) → KD-164.
 
@@ -101,7 +101,7 @@
 
 
 
-✅ F-G-1/B-OHLC-WRITE-ORDER closed; #705 rehomed to 3b.h-8/#1032. 3n.q7 inc-2 Step 5 done, Step 6 deploy B, Step 10 resolves 4cae3f6e and bf86001f. PAPER-STANDARD r12 approved (2fd667240), §4 is Kyle’s. #1087 dead arm only with qty-zero fix. Never cancel pending shared CI.
+✅ 3n.q7 inc-2 Step 5 done, Step 6 deploy B, Step 10 resolves 4cae3f6e and bf86001f. PAPER-STANDARD r12 approved (2fd667240), §4 is Kyle’s. #1087 dead arm only with qty-zero fix. Never cancel pending shared CI.
 
 ✅ **RATCHET / TRAILING / BREAK-EVEN — OFF in paper AND VTS UNTIL AFTER LIVE (Kyle KD-36, 2026-11-05, via PM Claude). Settled; do not re-ask.** ⛔ **KD-34: technical questions are decided by the owning session + Langston + Coltrane to consensus on a full provenance pack (original intent read first), NOT by Kyle; PM Claude records the decision. KD-35: keep my task list until B-PM-CLAUDE's master list lands.**
 
