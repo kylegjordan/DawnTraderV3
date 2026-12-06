@@ -4,7 +4,12 @@
 --   crypto_spot/vts = 8: KD-19 deploy 6c39f14cb, restart 2026-11-07 15:15:11Z (BATCH_CATALOG.md:1090); stamp 15:14:58.68Z (accum_epoch.csv:6).
 --   xstock_spot/vts = 11: #1250 deploy 1d4be9cf7, process up 2026-11-07 19:06:27Z; stamp 19:06:15.245Z (accum_epoch.csv:9).
 -- OUTCOME LINK: the trade id has at least one exit_decision_archive row (any source; vts-runner source counted separately).
---   Hot reach starts 2026-11-01 (ret.csv), before both boundaries, so an in-epoch row cannot lose its link to expiry here.
+--   Hot reach: exit_decision_archive.hot_retention_days = 30, aged by captured_at (b75-retention-sweep.ts:225), and
+--   dropped one CHILD at a time (sweep-slicing.ts isPartitionEligible :146-152). Both epoch starts sit in the MONTHLY
+--   child exit_decision_archive_2026_11 (2026-11-01 to 2026-12-01, p4_partitions.csv), which becomes eligible at
+--   2026-12-31 00:00Z (rangeStart < first-of-month(now - 30d)). Until then every in-epoch link is hot (p4_hot_states.csv,
+--   which also shows its control flipping at that moment). A run from then on must publish n_linked as
+--   'expired hot, warm read owed'.
 -- UNLINKED rows are classified by the maker deadline (stored without zone, read as UTC as cov_drop.sql does):
 --   md_expiry  = closed within 120 s of the maker deadline;
 --   weekend    = closed >= 120 s after the deadline and a Saturday (UTC) lies between deadline and close;
