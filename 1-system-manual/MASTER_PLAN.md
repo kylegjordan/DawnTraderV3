@@ -21,23 +21,23 @@ Pure recording changes no outcome and resets nothing; any item that changes trad
 
 ## 2. Order per session (built 2026-12-06 from r4, the task lists, memory and git)
 
-Status is as of 2026-12-06 ~13:00Z. EARLY = allowed by section 3. Each session works the **first eligible** item; a dated wait is protected, never a reason to idle.
+Status is as of 2026-12-06 ~20:40Z. EARLY = allowed by section 3. Each session works the **first eligible** item; a dated wait is protected, never a reason to idle.
 
 ### OLD Claude (CC-A)
 1. Row 19 `B-SYMBOL-CLASS-IDENTITY` follow-up 2 — one ticker shared by a coin and an xStock is two instruments. Step 7; read-3 retake 12-07 02:30Z, then Steps 8, 10, 11.
 2. Dated returns protected: `B-DB-SIZE-RELIEF` Step 10 observation (reads Dec 30/31, Jan 4); Opening Range custody (Infra acquires by Dec 9 00:00Z, OLD holds, expiry Dec 11).
-3. Row 152 `B-NETEV-REFUSAL-INSTRUMENT` — record why Net Expectancy refuses a signal, with proof the inputs can be replayed, so fitting never runs on guesses. EARLY. **Step 3** (Langston PROCEED with conditions, `61eaf613d`).
+3. Row 152 `B-NETEV-REFUSAL-INSTRUMENT` — record why Net Expectancy refuses a signal, with proof the inputs can be replayed, so fitting never runs on guesses. EARLY. **Step 5 done** (Step 4 PROCEED `fd12fd9e6`); Step 6 deploy follows row 19's 12-07 02:30Z retake.
 4. Row 119a `B-TICKER-OUTAGE-HOLD` — hold xStock ticker ticks through outages. Waits on NEW's row 119 fix.
 5. `B-VTS-REPLAY-GAPS` — nightly VTS replay stops mislabelling open trades. After 119a.
 6. Row 101m mechanics audit (#522, #235(a)). When row 100's other predecessors clear.
-7. Row 1a `B-PRUNE-REASON-AUDIT` (#1114). First ordinary item to give way.
+7. Row 1a `B-PRUNE-REASON-AUDIT` (#1114). First ordinary item to give way. **Step 3, in work in the wait** (Step 2 PROCEED Langston `1579226245806424074`, folds `72588567f`; OLD `1579237663888773253`).
 8. Rows 126-128 cost studies (after 125); 141a confidence audit then 141b factor capture (lands dark); 152's fit after 125; 154 only where exploration can decide.
 - Also named for OLD by r4, to be confirmed into the piece: xStock ATR history readback prerequisite; rows 169/170/185 replays and archive-cutover qualification; row 19a `B-XSTOCK-VOLUME-CARRY`.
 - Standing with ANALYST: KD-48 weekly four-gate watch.
 
 ### NEW Claude (CC-B)
 1. `B-ENTRY-GATE` KD-149 binding read, after 12-07 21:00Z and before 12-08 09:00Z (Step 11).
-2. Row 125 `B-ACCUMULATION-GATE` — define what data the calibration cells may count. EARLY. **Step 2** (Step 1 PROCEED `2c07b205a`).
+2. Row 125 `B-ACCUMULATION-GATE` — define what data the calibration cells may count. EARLY. **Step 4** (change list with Langston, `a29ba9ddd`).
 3. Staging deploys held in the KD-185 staging order, all at Step 5 done: 2a `B-RTB-PROMOTION-RETRY-STORM` (9j), 2b `B-TEC-PRIME-BOOT-RACE` (172), 2c `B-DB-REACHABILITY-ALERT` (59g4), 2d `B-DB-UNREACHABLE-POSTURE` (59g4a).
 4. `B-PRICE-FEED-COVERAGE` item 3 and the reconnect / paper-close probe. OBJ-5 Step 7.
 5. Item 4 `B-PLAN-PRICE-BASIS` (plan prices on the side we would actually trade; Step 2, waits on ANALYST's A14 receipt), then item 5 `B-BOOK-TRUST-FLEET-GUARD`.
@@ -47,20 +47,21 @@ Status is as of 2026-12-06 ~13:00Z. EARLY = allowed by section 3. Each session w
 
 ### ANALYST Claude (CC-C)
 1. Dated reads protected: 196a `B-XSTOCK-ATR-RECORD` Step 7 (xStock cells after 12-07 reopen); alert `e0fbfef7` read from 12-07 14:30Z; `B-XSTOCK-BAR-AVAILABILITY` grade 12-10 00:15Z then Step 11; KD-183 `B-XSTOCK-INTAKE-SELF-RECOVERY` drill 12-10 after 00:45Z.
-2. Row 124b read-only audit — **done** (r2.2 `943c8a7d9`, Langston PROCEED). Its four open questions are with ANALYST, Langston and Coltrane under KD-221, not Kyle. The 124b batch itself follows 124a.
-3. Row 17 KD-210 xStock sided birth (levels + EV gate), after 196a closes, before KD-164.
-4. Row 8 registration with Langston and 156 Step 1 design; then 8 → 8a → 8b. EARLY.
-5. Rows 112-113 (decision-instant quote, exit price rung); 183b/183b1 (#1154, Step 7 open).
-6. Row 124c forward capture, under its own gates.
-7. Armed: `B-COST-ENV-CAPTURE` read 2027-01-04 (alert `4a698c60`); KD-194 `B-PERP-FEED-UNIFIED` Step 1 by 2027-01-11 (after live).
+2. Row 124b `P19-B-DROUGHT-2` — **Step 2**; the four questions settled by the group (KD-225); pilot dry run 12-07 15:00Z.
+3. `B-XSTOCK-SCAN-STALLS` (KD-226) — find why xStock scans run past their 25-second limit and why the engine freezes for 10 seconds or more. Immediately after 124b closes.
+4. Row 17 KD-210 xStock sided birth (levels + EV gate), after 196a and `B-XSTOCK-SCAN-STALLS` close, before KD-164. Its Step 2 carries a census of every remaining midpoint use that decides a trade (KD-202).
+5. Row 8 registration with Langston and 156 Step 1 design; then 8 → 8a → 8b. EARLY.
+6. Rows 112-113 (decision-instant quote, exit price rung); 183b/183b1 (#1154, Step 7 open).
+7. Row 124c forward capture, under its own gates.
+8. Armed: `B-COST-ENV-CAPTURE` read 2027-01-04 (alert `4a698c60`); KD-194 `B-PERP-FEED-UNIFIED` Step 1 by 2027-01-11 (after live).
 - Also named for ANALYST by r4, to be confirmed into the piece: 124a shadow-only proof, 3b, 4c, 38/65, 4b/62, 9g, 87a.
 
 ### Infra Claude (CC-INFRA)
 1. Protected: `B-TOKEN-WATCH-FOLLOWUP-MEMORY` Step 9, grade 12-12 06:00Z (over-cap tolerated while the disk has room, KD-217; no other time on it).
 2. Protected: `B-HELSINKI-DISK-RETENTION` Step 6, item 9 window 12-11 05:38Z to 12-13 05:54Z.
 3. Protected: `B-TOKEN-WATCH` free-tier capture; `R-KRAKEN-OPENING-RANGE` (19a) Step 2, acquisition by Dec 9 00:00Z. Opening Range is one of the two places the edge-finding method may be used now (KD-216).
-4. 5h1 `B-MUTATION-ANCHOR-CHECK` (KD-214) — **Step 4**.
-5. 19b `B-BIRTHCAP-OFF-GUARD` — next new batch.
+4. 5h1 `B-MUTATION-ANCHOR-CHECK` (KD-214) — **closed** (`ee28c4aa5`).
+5. 19b `B-BIRTHCAP-OFF-GUARD` — **Step 2** (Step 1 PROCEED, Langston `1579219144082198640`).
 6. Row 78 dead-code reachability census. EARLY, first independent slot after 19b starts.
 7. Row 77 `B-LEARNING-SYSTEM-CENSUS`; then rows 20, 27, 30, 71, 93, 95 timed to their consumers.
 8. Row 1m `B-DT-REVIEW-SIDE-BRANCH` — deferred, gives way to 78.
@@ -108,3 +109,5 @@ Status is as of 2026-12-06 ~13:00Z. EARLY = allowed by section 3. Each session w
 - 2026-12-06 ~16:05Z — section 3: ANALYST's return points written (#961 before row 17 after the KD-185 staging order; #1073 straight after #961; #441 Step 3 in OLD's piece), `1579162936272748686`. OLD and ANALYST differ on when OLD builds the #441 watch (after rows 19/19a vs after row 152 Step 3): OLD's stated point recorded, the two asked to settle it.
 - 2026-12-06 ~15:30Z — section 2: PM Claude's own part added with `B-PM-DISCIPLINE`, the eleven-step wrapper Langston required for the KD-222/223 build (`1579139397377589259`).
 - 2026-12-06 ~15:00Z — section 3: added Infra `B-AGENT-INVOKE-FAILURE-NOTICE` and `B-CONVERSATION-INDEX` (in flight, missed when the plan was built) and named ANALYST's retained-ring row as #961 `B-XSTOCK-BID-TRIGGER-RELAND`. Found by the first run of `scripts/pm/plan-sync-check.mjs`; logged in `pm/SYNC_LEDGER.md`.
+- 2026-12-06 ~20:40Z — section 2: status brought current from commits (OLD 152 Step 5 done, 1a in work; NEW 125 Step 4; ANALYST 124b Step 2; Infra 5h1 closed, 19b Step 2). ANALYST item 3 added: `B-XSTOCK-SCAN-STALLS` after 124b, ahead of row 17 (KD-226, Kyle's conditional yes, confirmation recorded). Row 17's Step 2 carries the full midpoint census (KD-202 coverage check).
+- 2026-12-06 ~20:50Z — §2 OLD item 7: row 1a is at Step 3, not Step 2 (OLD's correction `1579237663888773253`).

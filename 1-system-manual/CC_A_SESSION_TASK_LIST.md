@@ -23,7 +23,7 @@
 | 4 | Row 119a `B-TICKER-OUTAGE-HOLD` | QUEUED — waits on CC-B's row 119 `#1032` fix; takes its slot the moment it is eligible | KD-104 |
 | 5 | §0a list 4 `B-VTS-REPLAY-GAPS` | QUEUED — next after those predecessors; its open-trade proof is a release condition for row 152's replay | KD-114, r4 |
 | 6 | Row 101m mechanics audit | QUEUED — when row 100's other predecessors clear | KD-22, r4 |
-| 7 | Row 1a `B-PRUNE-REASON-AUDIT` | QUEUED — the first ordinary item that gives way to row 152 Step 1 | r4 PM check |
+| 7 | Row 1a `B-PRUNE-REASON-AUDIT` | IN WORK, Step 3 (wait-fill) — the first ordinary item that gives way to row 152 | r4 PM check; OLD 1579237663888773253 |
 | 8 | A4: rows 126-128, then 141a → audit-selected 141b before the affected xStock/score/gate studies; row 152's fit after row 125; row 154 opened at 125 only where exploration could resolve a decision | QUEUED | r4 owner row |
 | — | With CC-C: the KD-48 weekly four-gate watch | standing | r4 |
 
