@@ -1,22 +1,202 @@
 SET
-cls,strat,n_booked_all,n_register,n_total,n_total_in_epoch,w_entry_fee_rate,w_total_fee,w_exit_price,w_net_pnl,first_in_epoch
-crypto_spot,defensive_hedge,10,1,9,1,1,1,1,1,2026-09-18 16:49:51.539+00
-crypto_spot,inside_bar_reversal,70,1,69,8,8,8,8,8,2026-09-16 07:01:12.262+00
-crypto_spot,mean_reversion,10,0,10,8,8,8,8,8,2026-09-18 08:30:55.25+00
-crypto_spot,morning_star,219,1,218,86,86,86,86,86,2026-09-17 02:03:13.91+00
-crypto_spot,pivot_shift,60,0,60,8,8,8,8,8,2026-09-16 02:35:12.385+00
-crypto_spot,reverse_impulse,65,0,65,16,16,16,16,16,2026-09-20 00:13:44.821+00
-crypto_spot,sma_trend_ride,63,0,63,21,21,21,21,21,2026-09-19 00:35:39.75+00
-crypto_spot,strong_bull_trend,156,4,152,152,152,152,152,152,2026-09-20 21:43:35.189+00
-crypto_spot,support_bounce,36,0,36,3,3,3,3,3,2026-11-12 21:26:02.469+00
-crypto_spot,volatility_edge,15,0,15,5,5,5,5,5,2026-10-12 11:47:28.665+00
-crypto_spot,vwap_bounce,8,0,8,2,2,2,2,2,2026-11-22 11:37:44.201+00
-crypto_spot,vwap_pullback,11,0,11,6,6,6,6,6,2026-09-20 00:59:16.194+00
-xstock_spot,mean_reversion,4,0,4,2,2,2,2,2,2026-11-17 16:57:55.066+00
-xstock_spot,morning_star,169,2,167,78,78,78,78,78,2026-11-10 15:05:52.594+00
-xstock_spot,pivot_shift,130,1,129,60,60,60,60,60,2026-11-10 15:10:02.346+00
-xstock_spot,range_trade,23,0,23,4,4,4,4,4,2026-11-12 20:15:02.856+00
-xstock_spot,sma_trend_ride,224,0,224,22,22,22,22,22,2026-11-11 13:18:13.253+00
-xstock_spot,strong_bull_trend,216,2,214,197,197,197,197,197,2026-11-09 15:06:16.183+00
-xstock_spot,vwap_bounce,49,0,49,42,42,42,42,42,2026-11-12 21:53:32.607+00
-xstock_spot,vwap_pullback,533,7,526,91,91,91,91,91,2026-11-10 13:38:02.935+00
+cls,strat,metric,predicate,n,first_opened
+crypto_spot,defensive_hedge,n_booked_all,"paper, opened+closed < cut, booked close_reason",10,
+crypto_spot,defensive_hedge,n_register,id in register (19),1,
+crypto_spot,defensive_hedge,n_total,not in register,9,
+crypto_spot,defensive_hedge,n_total_in_epoch,"not in register, opened_at >= deploy boundary",1,
+crypto_spot,defensive_hedge,w_entry_fee_rate,"not in register, in epoch, entry_fee_rate is not null",1,
+crypto_spot,defensive_hedge,w_total_fee,"not in register, in epoch, total_fee is not null",1,
+crypto_spot,defensive_hedge,w_exit_price,"not in register, in epoch, exit_price is not null",1,
+crypto_spot,defensive_hedge,w_net_pnl,"not in register, in epoch, net_pnl is not null",1,
+crypto_spot,defensive_hedge,first_in_epoch,"not in register, in epoch: min(opened_at)",1,2026-09-18 16:49:51.539+00
+crypto_spot,defensive_hedge,ctl_stamp_gap,"opened between epoch stamp and deploy boundary (control, expect 0)",0,
+crypto_spot,inside_bar_reversal,n_booked_all,"paper, opened+closed < cut, booked close_reason",70,
+crypto_spot,inside_bar_reversal,n_register,id in register (19),1,
+crypto_spot,inside_bar_reversal,n_total,not in register,69,
+crypto_spot,inside_bar_reversal,n_total_in_epoch,"not in register, opened_at >= deploy boundary",8,
+crypto_spot,inside_bar_reversal,w_entry_fee_rate,"not in register, in epoch, entry_fee_rate is not null",8,
+crypto_spot,inside_bar_reversal,w_total_fee,"not in register, in epoch, total_fee is not null",8,
+crypto_spot,inside_bar_reversal,w_exit_price,"not in register, in epoch, exit_price is not null",8,
+crypto_spot,inside_bar_reversal,w_net_pnl,"not in register, in epoch, net_pnl is not null",8,
+crypto_spot,inside_bar_reversal,first_in_epoch,"not in register, in epoch: min(opened_at)",8,2026-09-16 07:01:12.262+00
+crypto_spot,inside_bar_reversal,ctl_stamp_gap,"opened between epoch stamp and deploy boundary (control, expect 0)",0,
+crypto_spot,mean_reversion,n_booked_all,"paper, opened+closed < cut, booked close_reason",10,
+crypto_spot,mean_reversion,n_register,id in register (19),0,
+crypto_spot,mean_reversion,n_total,not in register,10,
+crypto_spot,mean_reversion,n_total_in_epoch,"not in register, opened_at >= deploy boundary",8,
+crypto_spot,mean_reversion,w_entry_fee_rate,"not in register, in epoch, entry_fee_rate is not null",8,
+crypto_spot,mean_reversion,w_total_fee,"not in register, in epoch, total_fee is not null",8,
+crypto_spot,mean_reversion,w_exit_price,"not in register, in epoch, exit_price is not null",8,
+crypto_spot,mean_reversion,w_net_pnl,"not in register, in epoch, net_pnl is not null",8,
+crypto_spot,mean_reversion,first_in_epoch,"not in register, in epoch: min(opened_at)",8,2026-09-18 08:30:55.25+00
+crypto_spot,mean_reversion,ctl_stamp_gap,"opened between epoch stamp and deploy boundary (control, expect 0)",0,
+crypto_spot,morning_star,n_booked_all,"paper, opened+closed < cut, booked close_reason",219,
+crypto_spot,morning_star,n_register,id in register (19),1,
+crypto_spot,morning_star,n_total,not in register,218,
+crypto_spot,morning_star,n_total_in_epoch,"not in register, opened_at >= deploy boundary",86,
+crypto_spot,morning_star,w_entry_fee_rate,"not in register, in epoch, entry_fee_rate is not null",86,
+crypto_spot,morning_star,w_total_fee,"not in register, in epoch, total_fee is not null",86,
+crypto_spot,morning_star,w_exit_price,"not in register, in epoch, exit_price is not null",86,
+crypto_spot,morning_star,w_net_pnl,"not in register, in epoch, net_pnl is not null",86,
+crypto_spot,morning_star,first_in_epoch,"not in register, in epoch: min(opened_at)",86,2026-09-17 02:03:13.91+00
+crypto_spot,morning_star,ctl_stamp_gap,"opened between epoch stamp and deploy boundary (control, expect 0)",0,
+crypto_spot,pivot_shift,n_booked_all,"paper, opened+closed < cut, booked close_reason",60,
+crypto_spot,pivot_shift,n_register,id in register (19),0,
+crypto_spot,pivot_shift,n_total,not in register,60,
+crypto_spot,pivot_shift,n_total_in_epoch,"not in register, opened_at >= deploy boundary",8,
+crypto_spot,pivot_shift,w_entry_fee_rate,"not in register, in epoch, entry_fee_rate is not null",8,
+crypto_spot,pivot_shift,w_total_fee,"not in register, in epoch, total_fee is not null",8,
+crypto_spot,pivot_shift,w_exit_price,"not in register, in epoch, exit_price is not null",8,
+crypto_spot,pivot_shift,w_net_pnl,"not in register, in epoch, net_pnl is not null",8,
+crypto_spot,pivot_shift,first_in_epoch,"not in register, in epoch: min(opened_at)",8,2026-09-16 02:35:12.385+00
+crypto_spot,pivot_shift,ctl_stamp_gap,"opened between epoch stamp and deploy boundary (control, expect 0)",0,
+crypto_spot,reverse_impulse,n_booked_all,"paper, opened+closed < cut, booked close_reason",65,
+crypto_spot,reverse_impulse,n_register,id in register (19),0,
+crypto_spot,reverse_impulse,n_total,not in register,65,
+crypto_spot,reverse_impulse,n_total_in_epoch,"not in register, opened_at >= deploy boundary",16,
+crypto_spot,reverse_impulse,w_entry_fee_rate,"not in register, in epoch, entry_fee_rate is not null",16,
+crypto_spot,reverse_impulse,w_total_fee,"not in register, in epoch, total_fee is not null",16,
+crypto_spot,reverse_impulse,w_exit_price,"not in register, in epoch, exit_price is not null",16,
+crypto_spot,reverse_impulse,w_net_pnl,"not in register, in epoch, net_pnl is not null",16,
+crypto_spot,reverse_impulse,first_in_epoch,"not in register, in epoch: min(opened_at)",16,2026-09-20 00:13:44.821+00
+crypto_spot,reverse_impulse,ctl_stamp_gap,"opened between epoch stamp and deploy boundary (control, expect 0)",0,
+crypto_spot,sma_trend_ride,n_booked_all,"paper, opened+closed < cut, booked close_reason",63,
+crypto_spot,sma_trend_ride,n_register,id in register (19),0,
+crypto_spot,sma_trend_ride,n_total,not in register,63,
+crypto_spot,sma_trend_ride,n_total_in_epoch,"not in register, opened_at >= deploy boundary",21,
+crypto_spot,sma_trend_ride,w_entry_fee_rate,"not in register, in epoch, entry_fee_rate is not null",21,
+crypto_spot,sma_trend_ride,w_total_fee,"not in register, in epoch, total_fee is not null",21,
+crypto_spot,sma_trend_ride,w_exit_price,"not in register, in epoch, exit_price is not null",21,
+crypto_spot,sma_trend_ride,w_net_pnl,"not in register, in epoch, net_pnl is not null",21,
+crypto_spot,sma_trend_ride,first_in_epoch,"not in register, in epoch: min(opened_at)",21,2026-09-19 00:35:39.75+00
+crypto_spot,sma_trend_ride,ctl_stamp_gap,"opened between epoch stamp and deploy boundary (control, expect 0)",0,
+crypto_spot,strong_bull_trend,n_booked_all,"paper, opened+closed < cut, booked close_reason",156,
+crypto_spot,strong_bull_trend,n_register,id in register (19),4,
+crypto_spot,strong_bull_trend,n_total,not in register,152,
+crypto_spot,strong_bull_trend,n_total_in_epoch,"not in register, opened_at >= deploy boundary",152,
+crypto_spot,strong_bull_trend,w_entry_fee_rate,"not in register, in epoch, entry_fee_rate is not null",152,
+crypto_spot,strong_bull_trend,w_total_fee,"not in register, in epoch, total_fee is not null",152,
+crypto_spot,strong_bull_trend,w_exit_price,"not in register, in epoch, exit_price is not null",152,
+crypto_spot,strong_bull_trend,w_net_pnl,"not in register, in epoch, net_pnl is not null",152,
+crypto_spot,strong_bull_trend,first_in_epoch,"not in register, in epoch: min(opened_at)",152,2026-09-20 21:43:35.189+00
+crypto_spot,strong_bull_trend,ctl_stamp_gap,"opened between epoch stamp and deploy boundary (control, expect 0)",0,
+crypto_spot,support_bounce,n_booked_all,"paper, opened+closed < cut, booked close_reason",36,
+crypto_spot,support_bounce,n_register,id in register (19),0,
+crypto_spot,support_bounce,n_total,not in register,36,
+crypto_spot,support_bounce,n_total_in_epoch,"not in register, opened_at >= deploy boundary",3,
+crypto_spot,support_bounce,w_entry_fee_rate,"not in register, in epoch, entry_fee_rate is not null",3,
+crypto_spot,support_bounce,w_total_fee,"not in register, in epoch, total_fee is not null",3,
+crypto_spot,support_bounce,w_exit_price,"not in register, in epoch, exit_price is not null",3,
+crypto_spot,support_bounce,w_net_pnl,"not in register, in epoch, net_pnl is not null",3,
+crypto_spot,support_bounce,first_in_epoch,"not in register, in epoch: min(opened_at)",3,2026-11-12 21:26:02.469+00
+crypto_spot,support_bounce,ctl_stamp_gap,"opened between epoch stamp and deploy boundary (control, expect 0)",0,
+crypto_spot,volatility_edge,n_booked_all,"paper, opened+closed < cut, booked close_reason",15,
+crypto_spot,volatility_edge,n_register,id in register (19),0,
+crypto_spot,volatility_edge,n_total,not in register,15,
+crypto_spot,volatility_edge,n_total_in_epoch,"not in register, opened_at >= deploy boundary",5,
+crypto_spot,volatility_edge,w_entry_fee_rate,"not in register, in epoch, entry_fee_rate is not null",5,
+crypto_spot,volatility_edge,w_total_fee,"not in register, in epoch, total_fee is not null",5,
+crypto_spot,volatility_edge,w_exit_price,"not in register, in epoch, exit_price is not null",5,
+crypto_spot,volatility_edge,w_net_pnl,"not in register, in epoch, net_pnl is not null",5,
+crypto_spot,volatility_edge,first_in_epoch,"not in register, in epoch: min(opened_at)",5,2026-10-12 11:47:28.665+00
+crypto_spot,volatility_edge,ctl_stamp_gap,"opened between epoch stamp and deploy boundary (control, expect 0)",0,
+crypto_spot,vwap_bounce,n_booked_all,"paper, opened+closed < cut, booked close_reason",8,
+crypto_spot,vwap_bounce,n_register,id in register (19),0,
+crypto_spot,vwap_bounce,n_total,not in register,8,
+crypto_spot,vwap_bounce,n_total_in_epoch,"not in register, opened_at >= deploy boundary",2,
+crypto_spot,vwap_bounce,w_entry_fee_rate,"not in register, in epoch, entry_fee_rate is not null",2,
+crypto_spot,vwap_bounce,w_total_fee,"not in register, in epoch, total_fee is not null",2,
+crypto_spot,vwap_bounce,w_exit_price,"not in register, in epoch, exit_price is not null",2,
+crypto_spot,vwap_bounce,w_net_pnl,"not in register, in epoch, net_pnl is not null",2,
+crypto_spot,vwap_bounce,first_in_epoch,"not in register, in epoch: min(opened_at)",2,2026-11-22 11:37:44.201+00
+crypto_spot,vwap_bounce,ctl_stamp_gap,"opened between epoch stamp and deploy boundary (control, expect 0)",0,
+crypto_spot,vwap_pullback,n_booked_all,"paper, opened+closed < cut, booked close_reason",11,
+crypto_spot,vwap_pullback,n_register,id in register (19),0,
+crypto_spot,vwap_pullback,n_total,not in register,11,
+crypto_spot,vwap_pullback,n_total_in_epoch,"not in register, opened_at >= deploy boundary",6,
+crypto_spot,vwap_pullback,w_entry_fee_rate,"not in register, in epoch, entry_fee_rate is not null",6,
+crypto_spot,vwap_pullback,w_total_fee,"not in register, in epoch, total_fee is not null",6,
+crypto_spot,vwap_pullback,w_exit_price,"not in register, in epoch, exit_price is not null",6,
+crypto_spot,vwap_pullback,w_net_pnl,"not in register, in epoch, net_pnl is not null",6,
+crypto_spot,vwap_pullback,first_in_epoch,"not in register, in epoch: min(opened_at)",6,2026-09-20 00:59:16.194+00
+crypto_spot,vwap_pullback,ctl_stamp_gap,"opened between epoch stamp and deploy boundary (control, expect 0)",0,
+xstock_spot,mean_reversion,n_booked_all,"paper, opened+closed < cut, booked close_reason",4,
+xstock_spot,mean_reversion,n_register,id in register (19),0,
+xstock_spot,mean_reversion,n_total,not in register,4,
+xstock_spot,mean_reversion,n_total_in_epoch,"not in register, opened_at >= deploy boundary",2,
+xstock_spot,mean_reversion,w_entry_fee_rate,"not in register, in epoch, entry_fee_rate is not null",2,
+xstock_spot,mean_reversion,w_total_fee,"not in register, in epoch, total_fee is not null",2,
+xstock_spot,mean_reversion,w_exit_price,"not in register, in epoch, exit_price is not null",2,
+xstock_spot,mean_reversion,w_net_pnl,"not in register, in epoch, net_pnl is not null",2,
+xstock_spot,mean_reversion,first_in_epoch,"not in register, in epoch: min(opened_at)",2,2026-11-17 16:57:55.066+00
+xstock_spot,mean_reversion,ctl_stamp_gap,"opened between epoch stamp and deploy boundary (control, expect 0)",0,
+xstock_spot,morning_star,n_booked_all,"paper, opened+closed < cut, booked close_reason",169,
+xstock_spot,morning_star,n_register,id in register (19),2,
+xstock_spot,morning_star,n_total,not in register,167,
+xstock_spot,morning_star,n_total_in_epoch,"not in register, opened_at >= deploy boundary",78,
+xstock_spot,morning_star,w_entry_fee_rate,"not in register, in epoch, entry_fee_rate is not null",78,
+xstock_spot,morning_star,w_total_fee,"not in register, in epoch, total_fee is not null",78,
+xstock_spot,morning_star,w_exit_price,"not in register, in epoch, exit_price is not null",78,
+xstock_spot,morning_star,w_net_pnl,"not in register, in epoch, net_pnl is not null",78,
+xstock_spot,morning_star,first_in_epoch,"not in register, in epoch: min(opened_at)",78,2026-11-10 15:05:52.594+00
+xstock_spot,morning_star,ctl_stamp_gap,"opened between epoch stamp and deploy boundary (control, expect 0)",0,
+xstock_spot,pivot_shift,n_booked_all,"paper, opened+closed < cut, booked close_reason",130,
+xstock_spot,pivot_shift,n_register,id in register (19),1,
+xstock_spot,pivot_shift,n_total,not in register,129,
+xstock_spot,pivot_shift,n_total_in_epoch,"not in register, opened_at >= deploy boundary",60,
+xstock_spot,pivot_shift,w_entry_fee_rate,"not in register, in epoch, entry_fee_rate is not null",60,
+xstock_spot,pivot_shift,w_total_fee,"not in register, in epoch, total_fee is not null",60,
+xstock_spot,pivot_shift,w_exit_price,"not in register, in epoch, exit_price is not null",60,
+xstock_spot,pivot_shift,w_net_pnl,"not in register, in epoch, net_pnl is not null",60,
+xstock_spot,pivot_shift,first_in_epoch,"not in register, in epoch: min(opened_at)",60,2026-11-10 15:10:02.346+00
+xstock_spot,pivot_shift,ctl_stamp_gap,"opened between epoch stamp and deploy boundary (control, expect 0)",0,
+xstock_spot,range_trade,n_booked_all,"paper, opened+closed < cut, booked close_reason",23,
+xstock_spot,range_trade,n_register,id in register (19),0,
+xstock_spot,range_trade,n_total,not in register,23,
+xstock_spot,range_trade,n_total_in_epoch,"not in register, opened_at >= deploy boundary",4,
+xstock_spot,range_trade,w_entry_fee_rate,"not in register, in epoch, entry_fee_rate is not null",4,
+xstock_spot,range_trade,w_total_fee,"not in register, in epoch, total_fee is not null",4,
+xstock_spot,range_trade,w_exit_price,"not in register, in epoch, exit_price is not null",4,
+xstock_spot,range_trade,w_net_pnl,"not in register, in epoch, net_pnl is not null",4,
+xstock_spot,range_trade,first_in_epoch,"not in register, in epoch: min(opened_at)",4,2026-11-12 20:15:02.856+00
+xstock_spot,range_trade,ctl_stamp_gap,"opened between epoch stamp and deploy boundary (control, expect 0)",0,
+xstock_spot,sma_trend_ride,n_booked_all,"paper, opened+closed < cut, booked close_reason",224,
+xstock_spot,sma_trend_ride,n_register,id in register (19),0,
+xstock_spot,sma_trend_ride,n_total,not in register,224,
+xstock_spot,sma_trend_ride,n_total_in_epoch,"not in register, opened_at >= deploy boundary",22,
+xstock_spot,sma_trend_ride,w_entry_fee_rate,"not in register, in epoch, entry_fee_rate is not null",22,
+xstock_spot,sma_trend_ride,w_total_fee,"not in register, in epoch, total_fee is not null",22,
+xstock_spot,sma_trend_ride,w_exit_price,"not in register, in epoch, exit_price is not null",22,
+xstock_spot,sma_trend_ride,w_net_pnl,"not in register, in epoch, net_pnl is not null",22,
+xstock_spot,sma_trend_ride,first_in_epoch,"not in register, in epoch: min(opened_at)",22,2026-11-11 13:18:13.253+00
+xstock_spot,sma_trend_ride,ctl_stamp_gap,"opened between epoch stamp and deploy boundary (control, expect 0)",0,
+xstock_spot,strong_bull_trend,n_booked_all,"paper, opened+closed < cut, booked close_reason",216,
+xstock_spot,strong_bull_trend,n_register,id in register (19),2,
+xstock_spot,strong_bull_trend,n_total,not in register,214,
+xstock_spot,strong_bull_trend,n_total_in_epoch,"not in register, opened_at >= deploy boundary",197,
+xstock_spot,strong_bull_trend,w_entry_fee_rate,"not in register, in epoch, entry_fee_rate is not null",197,
+xstock_spot,strong_bull_trend,w_total_fee,"not in register, in epoch, total_fee is not null",197,
+xstock_spot,strong_bull_trend,w_exit_price,"not in register, in epoch, exit_price is not null",197,
+xstock_spot,strong_bull_trend,w_net_pnl,"not in register, in epoch, net_pnl is not null",197,
+xstock_spot,strong_bull_trend,first_in_epoch,"not in register, in epoch: min(opened_at)",197,2026-11-09 15:06:16.183+00
+xstock_spot,strong_bull_trend,ctl_stamp_gap,"opened between epoch stamp and deploy boundary (control, expect 0)",0,
+xstock_spot,vwap_bounce,n_booked_all,"paper, opened+closed < cut, booked close_reason",49,
+xstock_spot,vwap_bounce,n_register,id in register (19),0,
+xstock_spot,vwap_bounce,n_total,not in register,49,
+xstock_spot,vwap_bounce,n_total_in_epoch,"not in register, opened_at >= deploy boundary",42,
+xstock_spot,vwap_bounce,w_entry_fee_rate,"not in register, in epoch, entry_fee_rate is not null",42,
+xstock_spot,vwap_bounce,w_total_fee,"not in register, in epoch, total_fee is not null",42,
+xstock_spot,vwap_bounce,w_exit_price,"not in register, in epoch, exit_price is not null",42,
+xstock_spot,vwap_bounce,w_net_pnl,"not in register, in epoch, net_pnl is not null",42,
+xstock_spot,vwap_bounce,first_in_epoch,"not in register, in epoch: min(opened_at)",42,2026-11-12 21:53:32.607+00
+xstock_spot,vwap_bounce,ctl_stamp_gap,"opened between epoch stamp and deploy boundary (control, expect 0)",0,
+xstock_spot,vwap_pullback,n_booked_all,"paper, opened+closed < cut, booked close_reason",533,
+xstock_spot,vwap_pullback,n_register,id in register (19),7,
+xstock_spot,vwap_pullback,n_total,not in register,526,
+xstock_spot,vwap_pullback,n_total_in_epoch,"not in register, opened_at >= deploy boundary",91,
+xstock_spot,vwap_pullback,w_entry_fee_rate,"not in register, in epoch, entry_fee_rate is not null",91,
+xstock_spot,vwap_pullback,w_total_fee,"not in register, in epoch, total_fee is not null",91,
+xstock_spot,vwap_pullback,w_exit_price,"not in register, in epoch, exit_price is not null",91,
+xstock_spot,vwap_pullback,w_net_pnl,"not in register, in epoch, net_pnl is not null",91,
+xstock_spot,vwap_pullback,first_in_epoch,"not in register, in epoch: min(opened_at)",91,2026-11-10 13:38:02.935+00
+xstock_spot,vwap_pullback,ctl_stamp_gap,"opened between epoch stamp and deploy boundary (control, expect 0)",0,
