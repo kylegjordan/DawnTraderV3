@@ -1302,14 +1302,15 @@ class ReadyToBuyService {
               } else if (!sqeResult.passed) {
                 console.log(`[11.0E][SQE_REVALIDATION_FAIL] symbol=${normalizedSymbol} reason=${sqeResult.reason}`);
                 this.logRtbTrace(mode, normalizedSymbol, signal.strategy, oldStatus, 'deleted', 'SQE_failure');
-                this.logSqeRejection(signal, sqeResult.reason || 'unknown', refreshedFinalScore);
                 // B-NETEV-REFUSAL-INSTRUMENT site B1 (row 152, P-2): the RTB revalidation refusal now writes
                 // one archive row keyed by the queued signal's signalId (the R-4 join key), carrying the
                 // decision fields of the row-125 contract and the calibration epoch, and is COUNTED in the
                 // capture ledger. Called directly (not via _archiveRtbPrice, which is async and uncounted).
                 // The net-EV values are the ones THIS pass judged on: the at-ask re-price when one ran,
                 // else this tick's re-decide, else the stored snapshot - the same precedence sqeInput used.
-                // The text log above stays until ruling R-2's two conditions hold (P-3).
+                // This row is the durable record of a B1 refusal: the text file logs/diagnostics/sqe_rejections.log
+                // was removed under ruling R-2 (P-3) once the archive carried every field it held and the
+                // archive's lifecycle lane was proven (DELETED_COMPONENTS_LOG, 2026-12-06).
                 captureArchivedRefusal({
                   site: 'B1',
                   signalId: signal.signalId,
@@ -1634,23 +1635,6 @@ class ReadyToBuyService {
         JSON.stringify({ timestamp, mode, symbol, strategy, oldStatus, newStatus, trigger }) + '\n');
     } catch (err) {
       this.warnDiagnosticWriteFailedOnce('rtb_refresh_trace', err);
-    }
-  }
-
-  /**
-   * Directive 8.8.4-A3.R2: Log SQE rejection to diagnostic file
-   */
-  private logSqeRejection(signal: RtbSignal, reason: string, finalScore: number): void {
-    // B-ENTRY-GATE (#1224) P9: reconnected (same `require`-in-ESM defect as logRtbTrace above).
-    try {
-      const logDir = joinPath(process.cwd(), 'logs', 'diagnostics');
-      if (!existsSync(logDir)) mkdirSync(logDir, { recursive: true });
-      appendFileSync(joinPath(logDir, 'sqe_rejections.log'), JSON.stringify({
-        timestamp: new Date().toISOString(), symbol: signal.symbol, strategy: signal.strategy,
-        finalScore: finalScore.toFixed(4), reason, signalId: signal.signalId,
-      }) + '\n');
-    } catch (err) {
-      this.warnDiagnosticWriteFailedOnce('sqe_rejections', err);
     }
   }
 
