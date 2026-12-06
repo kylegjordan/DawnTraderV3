@@ -8,9 +8,9 @@ description: PM ONLY - making sure every batch that calibrates, or creates or ch
 Kyle, 2026-12-06: "when we get to a batch where we are calibrating, or we are looking to create thresholds or gates or confidence scores or indexes or any kind of metric that affects our ability to trade, that we are taking it through the framework."
 
 ## The framework, current version
-- Method: `Claude Comms and Packages/Langston Design Asks/KD-184_edge-finding-method_coltrane_r4.md` (r4, consensus under KD-209). Earlier r1-r3 in the same folder are SUPERSEDED.
+- Method: KD-184 edge-finding method r4, `Claude Comms and Packages/Langston Design Asks/KD-184_edge-finding-method_coltrane_r4.md`. It is the current, approved method: KD-209's condition is met (Langston 1578955125953798255, landed `5d11caf57`). r1-r3 in the same folder are earlier rounds.
 - With: `1-system-manual/STUDY_FRAMEWORK.md` for any study.
-- ⚠️ As of 2026-12-06 r4 is not yet in a canonical governance document, and the 2026-11-30 framework review (`pm/reviews/2026-11-30_OPENING_RANGE_AND_CALIBRATION_FRAMEWORK.md`) is not marked superseded. PM_TASK_LIST T13 tracks both; update this section when done.
+- r4's canonical home beside STUDY_FRAMEWORK.md is PM_TASK_LIST T13; repoint this section when it lands.
 
 ## When it applies (any one)
 The batch fits, sets or changes: a calibration value, a threshold, a gate (EV gate, entry gate, filter cut-off), a confidence or probability score, an index, a ranking weight, or any metric the SQE, RTB pool, sizing or exits use. KD-216 exceptions: working out which data to collect, and the preliminary Opening Range and DejaBrew work.

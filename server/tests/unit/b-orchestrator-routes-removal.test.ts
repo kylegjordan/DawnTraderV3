@@ -99,7 +99,10 @@ describe('the page', () => {
     expectUngated(src, 'card-feed-health');
   });
   it('the fence catches a gated card (its minting twin)', () => {
-    const gated = src.replace('<Card data-testid="card-formula-health">', '{formulaAuditData && (<Card data-testid="card-formula-health">');
+    // B-MUTATION-ANCHOR-CHECK P-7: the 1 mutating arm asserts its anchor occurs EXACTLY once.
+    const anchor = '<Card data-testid="card-formula-health">';
+    expect(src.split(anchor).length - 1).toBe(1);
+    const gated = src.replace(anchor, '{formulaAuditData && (<Card data-testid="card-formula-health">');
     expect(gated).not.toBe(src);
     expect(placement(gated, 'card-formula-health').netBraces).toBe(1);
   });

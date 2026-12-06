@@ -66,6 +66,9 @@ Status is as of 2026-12-06 ~13:00Z. EARLY = allowed by section 3. Each session w
 8. Row 1m `B-DT-REVIEW-SIDE-BRANCH` — deferred, gives way to 78.
 - Also named for Infra by r4, to be confirmed into the piece: row 7 storage headroom, rows 162-164, 85.
 
+### PM Claude (CC-PM) — crew tooling only (PM rule 8)
+1. `B-PM-DISCIPLINE` (KD-222, KD-223) — PM works by triggered skills, not memory: records every change of course, checks every scope, audit and close against the step skills without gating anyone, vets problems before Kyle hears them, and the governance table names the database map, master plan and edge-finding method. **Step 2** (scope r2 `Scope Files/B_PM_DISCIPLINE_SCOPE.md` passed Step 1, Langston `1579148797542666271`; pre-audit in progress). Skills and plan-sync check already running (built before the scope; Langston `1579139397377589259`).
+
 ## 3. Interrupted and open batches — every one needs a return point (KD-220)
 
 | session | batch | stopped at | return point |
@@ -101,4 +104,5 @@ Status is as of 2026-12-06 ~13:00Z. EARLY = allowed by section 3. Each session w
 
 ## 4. Change log
 - 2026-12-06 — created by PM under KD-218 from r4 (KD-207, KD-215), KD-213, KD-214, KD-216, KD-217, KD-220, KD-221.
+- 2026-12-06 ~15:30Z — section 2: PM Claude's own part added with `B-PM-DISCIPLINE`, the eleven-step wrapper Langston required for the KD-222/223 build (`1579139397377589259`).
 - 2026-12-06 ~15:00Z — section 3: added Infra `B-AGENT-INVOKE-FAILURE-NOTICE` and `B-CONVERSATION-INDEX` (in flight, missed when the plan was built) and named ANALYST's retained-ring row as #961 `B-XSTOCK-BID-TRIGGER-RELAND`. Found by the first run of `scripts/pm/plan-sync-check.mjs`; logged in `pm/SYNC_LEDGER.md`.

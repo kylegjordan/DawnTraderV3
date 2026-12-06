@@ -171,19 +171,21 @@ describe('B-SYMBOL-CLASS-IDENTITY follow-up 2 — hand-key fence', () => {
   });
 
   it('mutation proof: a bare-ticker access is caught', () => {
+    // B-MUTATION-ANCHOR-CHECK P-7: each of the 3 mutating arms asserts its anchor occurs EXACTLY once.
+    const once = (s: string) => { expect(SRC.split(s).length - 1).toBe(1); return s; };
     const mutated = SRC.replace(
-      'this.pairTelemetry.get(assetSymbolKey(this.scanClass, symbol))',
+      once('this.pairTelemetry.get(assetSymbolKey(this.scanClass, symbol))'),
       'this.pairTelemetry.get(symbol)',
     );
     expect(mutated).not.toBe(SRC); // the replacement landed
     expect(handKeyedAccesses(mutated)).toEqual(['.pairTelemetry.get(symbol']);
 
-    const mutatedZ = SRC.replace('this.pairZScoreHistory.get(key)', 'this.pairZScoreHistory.get(symbol)');
+    const mutatedZ = SRC.replace(once('this.pairZScoreHistory.get(key)'), 'this.pairZScoreHistory.get(symbol)');
     expect(mutatedZ).not.toBe(SRC);
     expect(handKeyedAccesses(mutatedZ)).toEqual(['.pairZScoreHistory.get(symbol']);
 
     // The key variable itself, built from a bare ticker instead of the builder.
-    const mutatedKey = SRC.replace('key = assetSymbolKey(data.assetClass, symbol);', 'key = assetSymbolKey(data.assetClass, symbol); key = symbol;');
+    const mutatedKey = SRC.replace(once('key = assetSymbolKey(data.assetClass, symbol);'), 'key = assetSymbolKey(data.assetClass, symbol); key = symbol;');
     expect(mutatedKey).not.toBe(SRC);
     expect(handKeyedAccesses(mutatedKey)).toEqual(['key reassigned: key = s']);
   });
