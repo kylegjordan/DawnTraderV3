@@ -212,8 +212,7 @@
    "introduced": "b0e26ad47",
    "batch": "B-CREW-ACCESS-HARDEN",
    "ci": null,
-   "base": "comms-infra/laptop/ssh-keyholder",
-   "eol": "crlf"
+   "base": "comms-infra/laptop/ssh-keyholder"
   },
   {
    "id": 12,
@@ -997,6 +996,18 @@
   {
    "path": "server/tests/unit/b-symbol-class-identity-fu2.test.ts",
    "reason": "vitest fence that mutates source text, runs in CI (ci.yml:156 vitest run) and asserts the mutant differs; a ZERO anchor makes the replace a no-op and the test goes red, so drift self-detects (a MULTIPLE does not)"
+  },
+  {
+   "path": "scripts/crew-tooling/mutation-anchor-check.mjs",
+   "reason": "the anchor checker itself: reads anchors and counts them, never mutates source"
+  },
+  {
+   "path": "scripts/crew-tooling/mutation-anchor-extract.py",
+   "reason": "the anchor checker's AST extractor: parses harnesses, never mutates source"
+  },
+  {
+   "path": "scripts/crew-tooling/test-mutation-anchor-check.mjs",
+   "reason": "the anchor checker's proofs: edits fixture copies in a temp dir to prove the checker, not a guard in the repo"
   }
  ],
  "unchecked": [
