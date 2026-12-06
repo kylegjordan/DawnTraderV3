@@ -1,0 +1,38 @@
+/**
+ * B-NETEV-REFUSAL-INSTRUMENT (row 152, roadmap 25-15, #205) — one outcome-resolver pass, on demand.
+ *
+ * The running app already resolves on a timer (server/startup/data-archive-bootstrap.ts → startRefusalOutcomeResolver:
+ * first pass 10 minutes after start, then every 6 hours). This script runs ONE pass of the same function
+ * (runRefusalOutcomePass) from the shell, for Step-7 verification and for a catch-up after an outage, then prints the
+ * pass's counters and exits.
+ *
+ * SAFE ALONGSIDE THE APP'S TIMER: every outcome is inserted ON CONFLICT (signal_id, site, decided_at) DO NOTHING, so a
+ * pass that overlaps the app's pass writes each final outcome at most once; the second writer's row is refused by the
+ * database and shows as "already present" in the log line. Nothing is updated or deleted.
+ *
+ * Usage: npm run netev:refusal-outcome-resolve
+ * CONNECTION: the shared application pool from server/db (no second login); the pool is closed on exit.
+ */
+import { pathToFileURL } from 'node:url';
+import { pool } from '../db';
+import { getRefusalOutcomeStats, runRefusalOutcomePass } from '../services/data-archive/refusal-outcome-resolver';
+
+async function main(): Promise<void> {
+  try {
+    const written = await runRefusalOutcomePass();
+    const s = getRefusalOutcomeStats();
+    console.log(
+      `[NETEV_OUTCOME_RESOLVE] written ${written}; final outcomes by grade ${JSON.stringify(s.rowsByGrade)}; ` +
+        `crossings held back for an unreadable fee rate ${s.feeUnavailableHeld}`,
+    );
+  } finally {
+    await pool.end();
+  }
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  main().catch((err) => {
+    console.error(err instanceof Error ? err.message : err);
+    process.exitCode = 1;
+  });
+}

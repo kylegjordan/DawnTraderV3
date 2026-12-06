@@ -271,3 +271,4 @@
 2026-12-04-b-rtb-promotion-retry-storm.sql
 2026-12-05-b-db-unreachable-posture-settings-max-age.sql
 2026-12-06-b-netev-refusal-instrument.sql
+2026-12-06-b-netev-refusal-outcome.sql

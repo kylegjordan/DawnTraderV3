@@ -178,7 +178,7 @@ describe('B-DB-SIZE-RELIEF Step-9 — Langston Step-4 folds (2026-11-15)', () =>
     expect(src).toMatch(/never by a row DELETE\./);
     // fold-r2 C-1/C-2: the UPDATE that does exist is named and ruled immaterial; the variable-table DELETE is enumerated
     expect(src).toMatch(/An UPDATE does exist/);
-    expect(src).toMatch(/PLAIN_RETENTION_TABLES \(xstock_qd_probe_history, vts_open_trades,\s*\n?\s*\*?\s*closed_trades, cost_environment_snapshots, refusal_capture_ledger\)/);
+    expect(src).toMatch(/PLAIN_RETENTION_TABLES \(xstock_qd_probe_history, vts_open_trades,\s*\n?\s*\*?\s*closed_trades, cost_environment_snapshots, refusal_capture_ledger, refusal_outcome\)/);
   });
 });
 

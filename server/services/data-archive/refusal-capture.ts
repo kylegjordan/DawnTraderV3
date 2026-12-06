@@ -103,6 +103,22 @@ export interface ShadowEvRejectInput {
   sourcePool?: string | null;
   chosenNetEv: number;
   rejectReason?: string | null;
+  /** P-6: the refused signal's own levels, as the promoted row carries them (numeric strings from the
+   *  RTB queue, or numbers). Normalised by `finitePositiveOrNull`; anything else is recorded as null, and
+   *  the outcome resolver then grades the refusal Data-blocked rather than walking a level it never had. */
+  entryPrice?: unknown;
+  stopPrice?: unknown;
+  targetPrice?: unknown;
+}
+
+/** A price as recorded: a finite number above zero, else null. Never coerces '' or null to 0. Exported for the tests. */
+export function finitePositiveOrNull(v: unknown): number | null {
+  if (typeof v === 'number') return Number.isFinite(v) && v > 0 ? v : null;
+  if (typeof v === 'string' && v.trim().length > 0) {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+  return null;
 }
 
 export type RefusalCaptureStatus =
@@ -346,6 +362,9 @@ export function captureShadowEvReject(input: ShadowEvRejectInput): RefusalCaptur
         signalId: input.signalId,
         calibrationEpoch: epochFor(source, input.assetClass, c),
         capturedAt: new Date(now),
+        entryPrice: finitePositiveOrNull(input.entryPrice),
+        stopPrice: finitePositiveOrNull(input.stopPrice),
+        targetPrice: finitePositiveOrNull(input.targetPrice),
       },
       { chosenNetEv: input.chosenNetEv, rejectReason: input.rejectReason ?? null },
     );

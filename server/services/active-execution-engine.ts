@@ -7607,6 +7607,11 @@ export class ActiveExecutionEngine {
           mode: this.mode,
           chosenNetEv: _b72EffectiveNetEv,
           rejectReason: `SHADOW ${_b72ShadowReason}`,
+          // P-6: the promoted row's own levels (the same fields parsed at the top of this function), so the
+          // outcome resolver walks what this refusal judged. Normalised inside the capture; never throws.
+          entryPrice: signal.entryPrice,
+          stopPrice: signal.stopPrice,
+          targetPrice: signal.targetPrice,
         });
         rtbMetricsService.recordEvRejectShadow(signal.symbol, this.mode, _b72EffectiveNetEv);
       }
