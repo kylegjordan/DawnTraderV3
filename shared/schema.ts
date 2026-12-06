@@ -1980,7 +1980,12 @@ export const closedTradesTable = pgTable("closed_trades", {
    *  `flatten_walk_diverged` rows are EXCLUDED from learning capture. NULL on maker fills and on rows not written by
    *  `closePosition` — EXCEPT the stop-time reconciler (`close_reason = 'engine_stop_cleanup'`), which also writes
    *  `synthetic_reference` for a trade row it books at an observed quote. ⛔ Those rows carry NO fee and NO penalty
-   *  (the flatten's do): discriminate on `close_reason`, never on this column alone. */
+   *  (the flatten's do): discriminate on `close_reason`, never on this column alone.
+   *  B-DB-UNREACHABLE-POSTURE PL-2 (#1260) adds `outage_capture_unwarm`: the recovery booking of a stop or target hit
+   *  captured while the database could not be reached, whose captured book was missing or not warm at the hit — booked
+   *  at the captured trigger price less the cold-book penalty, and EXCLUDED from learning capture. A recovery booking
+   *  whose captured book WAS warm walks that book and reads `walk`. (The DB column comment written by the 2026-09-19
+   *  migration predates this arm; this comment is the current list.) */
   exitFillArm: text("exit_fill_arm"),
   /** ★ THE INDEPENDENT WITNESS AT CLOSE (OBJ-3, wired by `#911` 2026-08-27).
    *  Read from the ARCHIVER's ticker snapshot (`getTickerWitness`), NOT from the depth snapshot

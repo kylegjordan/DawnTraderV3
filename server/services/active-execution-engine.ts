@@ -67,7 +67,9 @@ import {
   NOT_WARM_GRACE_MS, readVenueQuietConfig, standingKey, sweepVenueQuiet, xstockCountColdHoldsEscalation, type ClassVerdict,
 } from './venue-quiet-alerting.js';
 // B65.2: centralized exit-decision primitive shared with VTS
-import { evaluateTECExit } from './tec-evaluator';
+import { evaluateTECExit, evaluateTECExitDuringOutage } from './tec-evaluator';
+// B-DB-UNREACHABLE-POSTURE PL-2 (#1260, objective 2): the outage detector shared with the boot and loop guards.
+import { dbOutageActive, isDbOutage } from '../db-outage';
 import { xsExitFrameLine } from './xstock-exit-frame-log.js'; // 3n.q7 increment 1: per-tick xStock exit frame line
 // P19-B4a (C4) + B-SYMBOL-CLASS-IDENTITY (row 19, #1024): every active-path site reads the stamp only
 // (asValidAssetClass); the fee leaf was converted last (P4), so no symbol resolver remains on this file.
@@ -282,6 +284,9 @@ import { StrategyEngine, type StrategySignal, type TechnicalIndicators } from '.
 import { checkGuardrailRisk, getActivePositions, checkKillSwitch, checkStopLossRequired, assetPositionConflict, evaluateCooldown, positionSizeVerdict, exposureCap, committedExposure, type ActivePosition, type TradeCandidate, type TradeSafetyResultCode } from './trade-safety';
 import { buildSettingsFromGuardrails, getMoneyHeld, MoneyHeldUnavailable } from './guardrail-settings';
 import { randomUUID } from 'node:crypto';
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'; // B-DB-UNREACHABLE-POSTURE PL-4
+import { dirname, join } from 'node:path';
+import { homedir } from 'node:os';
 import type { ActiveOpenPosition, TradingSettings, PriceData, InsertExecutionAttemptAudit } from '@shared/schema';
 import { contextBridge } from './context-bridge';
 import { activeFilterPool, type ActiveFilteredPair } from './active-filter-pool';
@@ -531,6 +536,19 @@ export function buildPriceSkipAlertCopy(input: {
       body: `${lead}${share} because this system's own safety check on the order book has not yet confirmed this symbol's book is trustworthy: prices are arriving, and our own check is refusing them${detail ? ` (${detail})` : ''}.${others} It releases on its own once the book's spreads come back to their normal width. If the book looks normal and this persists, the safety check's reference may itself be stale. Check the position's exposure against its stop before dispositioning.`,
     };
   }
+  // B-DB-UNREACHABLE-POSTURE PL-2 (#1260): the fallback exit check (the position list could not be refreshed) found no
+  // real transactable price for this symbol, so it made no stop/target decision. KD-198(2): no real price ⇒ no hit.
+  // ⚠️ C3 (Langston Step-2): the copy names what is KNOWN — the refresh failed and no real price was seen — and never
+  // asserts that the database is down; the same outcome follows a probe failure of our own.
+  if (dominantReason === 'outage_no_real_price') {
+    return {
+      isStaleReject: false,
+      isSelfThrottled: false,
+      dominantReason, dominantCount, totalCounted,
+      title: `Exit checks skipped — fallback check had no real price for ${input.symbol}${titleShare}`,
+      body: `${lead}${share} because the open-position list could not be refreshed, so the position was watched from the last good list, and on those ticks no real tradable price for this symbol was available to compare with its stop and target${detail ? ` (${detail})` : ''}.${others} No stop or target is ever decided without a real price. Checks return to normal on the first good refresh; check the position's exposure against its stop before dispositioning.`,
+    };
+  }
   const cause = isStaleReject
     ? `the most recent mark was older than this symbol's freshness ceiling${detail ? ` (${detail})` : ''}, so it was not trusted for a stop/target decision`
     : `neither the Kraken live feed nor the Kraken direct query returned a usable price (${dominantReason})`;
@@ -568,6 +586,147 @@ interface ExitCondition {
   price?: number;
   reason: string;
   paperXstockPriceExit?: Pick<PaperXstockExitQuote, 'cause' | 'trigger'>;
+}
+
+/**
+ * B-DB-UNREACHABLE-POSTURE PL-2 (#1260, objective 2) — one stop or target hit seen while position checks ran from the
+ * last good position list (the database read failed). Nothing is booked at the moment of the hit: the record is held
+ * here (and in the PL-4 file) and booked ONCE, through `closePosition`, on the first good read after recovery.
+ *
+ * KD-198(2): a hit exists only with the real price for that symbol that reached or crossed the level (`price`), and the
+ * booking uses that captured price. Sizes are a number or null, never coerced to 0 (pre-audit §5.2; alert e0fbfef7).
+ * `snapshot` is the in-memory crypto book at the moment of the hit (≤10 levels per side); xStock depth is a database
+ * read, so in an outage the xStock book is ABSENT and recorded as null.
+ */
+export interface OutageHit {
+  positionId: string;
+  tradeId: string | null;
+  symbol: string;
+  assetClass: string;
+  mode: string;
+  side: string;
+  quantity: number | null;
+  /** `stop_hit` / `target_hit`, or `trailing_stop_hit` when the stop compared was a ratcheted TEC-state stop. */
+  exitCondition: ExitConditionType;
+  level: number;
+  levelSource: 'tec_state' | 'position_row' | 'target';
+  capturedAtMs: number;
+  /** The transactable side that reached or crossed the level (the trigger price) — the booking price. */
+  price: number;
+  /** The mark at the same tick. */
+  mark: number;
+  priceSource: string;
+  /** The handler that produced the captured price, and its venue observation time — the close's `exitProvenance`. */
+  producer: PriceProducer;
+  observedAtMs: number | null;
+  snapshot: { bids: { price: number; qty: number }[]; asks: { price: number; qty: number }[]; ageMs: number } | null;
+  discontinuity: boolean;
+  entryPrice: number | null;
+  stopPrice: number | null;
+  targetPrice: number | null;
+}
+
+/**
+ * B-DB-UNREACHABLE-POSTURE PL-2 — the depth snapshot a recovery booking walks: the book CAPTURED AT THE HIT, carrying
+ * its age AT THE HIT, so `assessWarmth` grades it as it stood when the level was reached. PURE (the clock is passed in).
+ * `null` when nothing was captured (every xStock hit; a crypto hit whose WS book was untrusted), which the paper
+ * placer turns into the captured trigger price worsened by the penalty, stamped `outage_capture_unwarm`.
+ */
+export function outageCaptureDepthSnapshot(hit: OutageHit, nowMonoMs: number): DepthSnapshot | null {
+  const snap = hit.snapshot;
+  if (!snap || snap.bids.length === 0) return null;
+  return {
+    asks: snap.asks.map((l) => ({ price: l.price, qty: l.qty })),
+    bids: snap.bids.map((l) => ({ price: l.price, qty: l.qty })),
+    ageMs: snap.ageMs,
+    ageReadStartedMonoMs: nowMonoMs,
+    ageReadValid: Number.isFinite(snap.ageMs) && snap.ageMs >= 0,
+    source: 'crypto_ws_book',
+  };
+}
+
+/**
+ * ⛔ B-DB-UNREACHABLE-POSTURE PL-4 (#1260, objective 4; KD-198(1)) — THE OUTAGE COPY, which lets a held hit survive a
+ * restart. Its whole life (pre-audit PL-4 / §13.4):
+ *   • WRITTEN at the first outage cycle and on every change to `outageHits` — always a whole overwrite (tmp + rename);
+ *   • CONTENT: the positions open at the last good read (pending maker entries excluded), as a compact record, plus the
+ *     held hits — nothing else;
+ *   • CLEARED (unlinked) once no hit is held and no outage is in progress — i.e. after the recovery booking, which
+ *     re-reads each position before booking it;
+ *   • BOOT: if present, its hits are loaded and booked or discarded against a fresh database read before the first
+ *     monitoring cycle; a hit that cannot be booked yet stays held, and the copy stays until it is.
+ * With no outage the file never exists. One file PER MODE (each engine instance owns its own), so the paper and live
+ * engines never overwrite each other.
+ */
+export const OUTAGE_POSITIONS_FILE_VERSION = 1;
+
+/** PURE. The copy's path for one mode: `DT_OUTAGE_POSITIONS_PATH` (a base path) or `~/.dawntrader-cache/open-positions-outage.json`, with the mode added before `.json`. */
+export function outagePositionsFilePath(mode: string, env: NodeJS.ProcessEnv = process.env, home: string = homedir()): string {
+  const base = env.DT_OUTAGE_POSITIONS_PATH && env.DT_OUTAGE_POSITIONS_PATH.trim() !== ''
+    ? env.DT_OUTAGE_POSITIONS_PATH.trim()
+    : join(home, '.dawntrader-cache', 'open-positions-outage.json');
+  return base.endsWith('.json') ? `${base.slice(0, -'.json'.length)}-${mode}.json` : `${base}-${mode}.json`;
+}
+
+export interface OutagePositionsFile {
+  version: number;
+  mode: string;
+  writtenAtMs: number;
+  outageSinceMs: number | null;
+  positions: { id: string; symbol: string; assetClass: string | null; side: string | null; quantity: number | null; entryPrice: number | null; stopLoss: number | null; takeProfit: number | null }[];
+  hits: OutageHit[];
+}
+
+const numOrNull = (v: unknown): number | null => {
+  const n = typeof v === 'number' ? v : parseFloat(String(v));
+  return v !== null && v !== undefined && Number.isFinite(n) ? n : null;
+};
+
+/** PURE. The whole content of one write. Pending maker entries are excluded (they are not held positions). */
+export function buildOutagePositionsFile(mode: string, positions: any[] | null, hits: Iterable<OutageHit>, outageSinceMs: number | null, nowMs: number): OutagePositionsFile {
+  return {
+    version: OUTAGE_POSITIONS_FILE_VERSION,
+    mode,
+    writtenAtMs: nowMs,
+    outageSinceMs,
+    positions: (positions ?? []).filter((p) => p && p.state !== 'pending').map((p) => ({
+      id: String(p.id),
+      symbol: String(p.symbol),
+      assetClass: p.assetClass ?? null,
+      side: p.side ?? null,
+      quantity: numOrNull(p.quantity),
+      entryPrice: numOrNull(p.entryPrice),
+      stopLoss: numOrNull(p.stopLoss),
+      takeProfit: numOrNull(p.takeProfit),
+    })),
+    hits: [...hits],
+  };
+}
+
+/**
+ * PURE. Read one copy back. Returns the hits to hold, or `null` with a reason when the text is not a copy THIS engine
+ * wrote (wrong version, wrong mode, malformed hit). A hit missing a required field is refused rather than guessed — a
+ * booking from a half-read record would book at a price nobody saw.
+ */
+export function parseOutagePositionsFile(text: string, mode: string): { hits: OutageHit[]; outageSinceMs: number | null } | { refused: string } {
+  let raw: any;
+  try { raw = JSON.parse(text); } catch (e) { return { refused: `not JSON (${e instanceof Error ? e.message : String(e)})` }; }
+  if (!raw || typeof raw !== 'object') return { refused: 'not an object' };
+  if (raw.version !== OUTAGE_POSITIONS_FILE_VERSION) return { refused: `version ${String(raw.version)} is not ${OUTAGE_POSITIONS_FILE_VERSION}` };
+  if (raw.mode !== mode) return { refused: `written by the ${String(raw.mode)} engine, not ${mode}` };
+  if (!Array.isArray(raw.hits)) return { refused: 'no hits list' };
+  const hits: OutageHit[] = [];
+  for (const h of raw.hits) {
+    const ok = h && typeof h.positionId === 'string' && h.positionId !== '' && typeof h.symbol === 'string'
+      && (h.exitCondition === 'stop_hit' || h.exitCondition === 'target_hit' || h.exitCondition === 'trailing_stop_hit')
+      && typeof h.price === 'number' && Number.isFinite(h.price) && h.price > 0
+      && typeof h.capturedAtMs === 'number' && Number.isFinite(h.capturedAtMs) && h.mode === mode
+      && typeof h.producer === 'string' && h.producer !== ''
+      && (h.observedAtMs === null || (typeof h.observedAtMs === 'number' && Number.isFinite(h.observedAtMs)));
+    if (!ok) return { refused: `hit ${h && typeof h.positionId === 'string' ? h.positionId : '(no id)'} is missing a required field` };
+    hits.push(h as OutageHit);
+  }
+  return { hits, outageSinceMs: typeof raw.outageSinceMs === 'number' ? raw.outageSinceMs : null };
 }
 
 /**
@@ -1182,7 +1341,7 @@ export class ActiveExecutionEngine {
       else { _bsm.yields = [...(_bsm.yields ?? []), _stamp].slice(-20); }
       const _merged = { ..._meta, bookState: _bsm };
       (position as any).metadata = _merged;
-      if (ev.kind === 'yield' || ev.streak === 1 || ev.streak % 10 === 0) {
+      if (!this.outageCycle && (ev.kind === 'yield' || ev.streak === 1 || ev.streak % 10 === 0)) {
         await storage.updateActiveOpenPosition(this.mode, position.id, { metadata: _merged } as any);
       }
     } catch (err) {
@@ -1209,6 +1368,9 @@ export class ActiveExecutionEngine {
     const acc = _ladderShadow.get(position.id);
     if (!acc) return;
     if (!force && !_ladderShouldFlush(acc, nowMs)) return;
+    // PL-2: in outage posture the accumulator keeps counting and is flushed on the first good cycle (the stop path's
+    // `force` still tries, and its own catch absorbs a failure).
+    if (!force && this.outageCycle) return;
     try {
       const _meta = ((position.metadata as Record<string, any> | null) ?? {});
       const _merged = { ..._meta, ladderShadow: _ladderSnapshot(acc) };
@@ -1245,6 +1407,22 @@ export class ActiveExecutionEngine {
     evaluatedAt: string;
     triggeredExit: boolean;
   }[] = [];
+  /**
+   * B-DB-UNREACHABLE-POSTURE PL-2 (#1260, objective 2) — the last position list a good database read returned, pending
+   * maker entries excluded (they are not held positions). While the per-cycle read fails with an outage-class error,
+   * `checkOpenPositions` keeps watching THESE positions. Per engine instance (one per mode); refreshed on every good read.
+   */
+  private lastGoodPositions: any[] | null = null;
+  /** PL-2: hits seen during an outage, keyed by position id; the FIRST hit for a position wins. Booked on recovery. */
+  private outageHits: Map<string, OutageHit> = new Map();
+  /** PL-2: when the current outage was first seen by `checkOpenPositions` (null = no outage in progress). */
+  private outageSince: number | null = null;
+  /**
+   * PL-2: true while the CURRENT `checkOpenPositions` cycle runs in outage posture. The two per-position recorders
+   * (`_recordBookStateEvent`, `_ladderFlushIfDue`) keep their in-memory state but skip the position-row write while it
+   * is set — the write would fail or queue behind a dead pool; the accumulated state is written on the first good cycle.
+   */
+  private outageCycle = false;
 
   // Phase 8.8.4-C.12: Event handler references for cleanup
   private tclActivatedHandler: ((event: TCLActivatedEvent) => void) | null = null;
@@ -1286,29 +1464,41 @@ export class ActiveExecutionEngine {
   private bindTCLEventListeners(): void {
     // Handler for TCL_ACTIVATED - triggers first promotion check
     this.tclActivatedHandler = async (event: TCLActivatedEvent) => {
-      if (event.mode !== this.mode) return;
-      console.log(`[8.8.4-C.12][EVENT_RECEIVED] TCL_ACTIVATED for ${this.mode}, reason=${event.reason}`);
-      await this.checkRtbPromotion();
+      try {
+        if (event.mode !== this.mode) return;
+        console.log(`[8.8.4-C.12][EVENT_RECEIVED] TCL_ACTIVATED for ${this.mode}, reason=${event.reason}`);
+        await this.checkRtbPromotion();
+      } catch (err) {
+        // B-DB-UNREACHABLE-POSTURE PL-6 (#1260): the event bus does not await or catch async listeners; a throw here was an
+        // unhandled rejection. Logged; the continuous promotion loop retries promotion on its next tick.
+        console.error(`[B-DB-UNREACHABLE-POSTURE][EVENT:TCL_ACTIVATED:${this.mode}] promotion check failed — the promotion loop retries:`, err instanceof Error ? err.message : err);
+      }
     };
 
     // Handler for TRADE_CLOSED - triggers promotion when capacity freed
     this.tradeClosedHandler = async (event: TradeClosedEvent) => {
-      if (event.mode !== this.mode) return;
-      console.log(`[8.8.4-C.12][EVENT_RECEIVED] TRADE_CLOSED for ${this.mode}, symbol=${event.symbol}`);
+      try {
+        if (event.mode !== this.mode) return;
+        console.log(`[8.8.4-C.12][EVENT_RECEIVED] TRADE_CLOSED for ${this.mode}, symbol=${event.symbol}`);
 
-      // P19-B6: daily loss-budget evaluation on every closed trade. TICK-DEFERRED (setImmediate,
-      // not merely no-await) so it runs AFTER this event frame unwinds + any close-path locks
-      // release — and FIRE-AND-FORGET so it can never block or throw into the close/event path.
-      // The evaluator is gated on isEngineActive (dormant in VTS/passive) and self-guards
-      // re-entrancy via the in-memory killInProgress latch (the kill flatten re-emits TRADE_CLOSED).
-      const _dlbMode = this.mode;
-      setImmediate(() => {
-        void import('./daily-loss-budget.js')
-          .then(({ evaluateDailyLossBudgetOnClose }) => evaluateDailyLossBudgetOnClose(_dlbMode))
-          .catch((err: any) => console.error('[DailyLossBudget] hook dispatch error:', err?.message ?? err));
-      });
+        // P19-B6: daily loss-budget evaluation on every closed trade. TICK-DEFERRED (setImmediate,
+        // not merely no-await) so it runs AFTER this event frame unwinds + any close-path locks
+        // release — and FIRE-AND-FORGET so it can never block or throw into the close/event path.
+        // The evaluator is gated on isEngineActive (dormant in VTS/passive) and self-guards
+        // re-entrancy via the in-memory killInProgress latch (the kill flatten re-emits TRADE_CLOSED).
+        const _dlbMode = this.mode;
+        setImmediate(() => {
+          void import('./daily-loss-budget.js')
+            .then(({ evaluateDailyLossBudgetOnClose }) => evaluateDailyLossBudgetOnClose(_dlbMode))
+            .catch((err: any) => console.error('[DailyLossBudget] hook dispatch error:', err?.message ?? err));
+        });
 
-      await this.checkRtbPromotion();
+        await this.checkRtbPromotion();
+      } catch (err) {
+        // B-DB-UNREACHABLE-POSTURE PL-6 (#1260): the event bus does not await or catch async listeners; a throw here was an
+        // unhandled rejection. Logged; the continuous promotion loop retries promotion on its next tick.
+        console.error(`[B-DB-UNREACHABLE-POSTURE][EVENT:TRADE_CLOSED:${this.mode}] promotion check failed — the promotion loop retries:`, err instanceof Error ? err.message : err);
+      }
     };
 
     eventBus.onTCLActivated(this.tclActivatedHandler);
@@ -1334,52 +1524,58 @@ export class ActiveExecutionEngine {
     }
 
     this.continuousPromotionInterval = setInterval(async () => {
-      if (!this.isRunning) return;
+      try {
+        if (!this.isRunning) return;
 
-      const tclActive = tclWatchdog.isActive(this.mode);
-      if (!tclActive) return;
+        const tclActive = tclWatchdog.isActive(this.mode);
+        if (!tclActive) return;
 
-      // B-DB-UNREACHABLE-POSTURE PL-1 (#1260, objective 1): settings older than the ceiling ⇒ no promotion this tick,
-      // before any database read. Logged on the change into and out of the state only (the loop ticks every few
-      // seconds). Wording per Langston C3: settings age, never "the database is down".
-      const settingsStale = readSettingsStaleRefusal();
-      if (settingsStale !== null) {
-        if (!this.promotionLoopSettingsStale) {
-          this.promotionLoopSettingsStale = true;
-          console.error(`[B-DB-UNREACHABLE-POSTURE][PROMOTION_LOOP:${this.mode}] promotion paused — ${settingsStale}. Held positions are still managed; promotion resumes on its own once the settings refresh.`);
+        // B-DB-UNREACHABLE-POSTURE PL-1 (#1260, objective 1): settings older than the ceiling ⇒ no promotion this tick,
+        // before any database read. Logged on the change into and out of the state only (the loop ticks every few
+        // seconds). Wording per Langston C3: settings age, never "the database is down".
+        const settingsStale = readSettingsStaleRefusal();
+        if (settingsStale !== null) {
+          if (!this.promotionLoopSettingsStale) {
+            this.promotionLoopSettingsStale = true;
+            console.error(`[B-DB-UNREACHABLE-POSTURE][PROMOTION_LOOP:${this.mode}] promotion paused — ${settingsStale}. Held positions are still managed; promotion resumes on its own once the settings refresh.`);
+          }
+          return;
         }
-        return;
-      }
-      if (this.promotionLoopSettingsStale) {
-        this.promotionLoopSettingsStale = false;
-        console.log(`[B-DB-UNREACHABLE-POSTURE][PROMOTION_LOOP:${this.mode}] settings back within the ceiling — promotion resumes`);
-      }
+        if (this.promotionLoopSettingsStale) {
+          this.promotionLoopSettingsStale = false;
+          console.log(`[B-DB-UNREACHABLE-POSTURE][PROMOTION_LOOP:${this.mode}] settings back within the ceiling — promotion resumes`);
+        }
 
-      const openPositions = await storage.getActiveOpenPositions(this.mode);
-      const modeSettings = await buildSettingsFromGuardrails(this.mode);
-      // P19-B8.7 (OBJ-3, Langston safe-degrade constraint): the `|| 15` fallback is
-      // GONE — a failed guardrails read must never silently substitute a concurrency
-      // cap. Unreadable cap → HALT admissions for this tick, loudly, and the loop
-      // stays alive (skip, not throw).
-      const maxTrades = Number(modeSettings.maxOpenTrades);
-      if (!Number.isFinite(maxTrades) || maxTrades <= 0) {
-        console.error(`[P19-B8.7][GUARDRAIL_READ_FAIL:${this.mode}] derived slot count unreadable (${maxTrades}; B-SIZING-DEC-RESTORE: floor(100 / max_position_percent_pct)) — ADMISSIONS HALTED this tick (safe-degrade, no fabricated cap). Seed/repair guardrails_v2.max_position_percent_pct.`);
-        return;
-      }
-      const openSlots = maxTrades - openPositions.length;
+        const openPositions = await storage.getActiveOpenPositions(this.mode);
+        const modeSettings = await buildSettingsFromGuardrails(this.mode);
+        // P19-B8.7 (OBJ-3, Langston safe-degrade constraint): the `|| 15` fallback is
+        // GONE — a failed guardrails read must never silently substitute a concurrency
+        // cap. Unreadable cap → HALT admissions for this tick, loudly, and the loop
+        // stays alive (skip, not throw).
+        const maxTrades = Number(modeSettings.maxOpenTrades);
+        if (!Number.isFinite(maxTrades) || maxTrades <= 0) {
+          console.error(`[P19-B8.7][GUARDRAIL_READ_FAIL:${this.mode}] derived slot count unreadable (${maxTrades}; B-SIZING-DEC-RESTORE: floor(100 / max_position_percent_pct)) — ADMISSIONS HALTED this tick (safe-degrade, no fabricated cap). Seed/repair guardrails_v2.max_position_percent_pct.`);
+          return;
+        }
+        const openSlots = maxTrades - openPositions.length;
 
-      // #698 amendment 5 (Langston, deploy-B Step 8): the promotion step below is skipped while the book is full, and the
-      // `At capacity` line inside it is unreachable from here — so without this a full book reads exactly like a dead loop.
-      const bookLog = nextBookFullLog(this.promotionBookFull, openSlots, openPositions.length, maxTrades, Date.now(),
-        ActiveExecutionEngine.BOOK_FULL_REMINDER_MS);
-      this.promotionBookFull = bookLog.state;
-      if (bookLog.line) console.log(`[698][${this.mode}] ${bookLog.line}`);
+        // #698 amendment 5 (Langston, deploy-B Step 8): the promotion step below is skipped while the book is full, and the
+        // `At capacity` line inside it is unreachable from here — so without this a full book reads exactly like a dead loop.
+        const bookLog = nextBookFullLog(this.promotionBookFull, openSlots, openPositions.length, maxTrades, Date.now(),
+          ActiveExecutionEngine.BOOK_FULL_REMINDER_MS);
+        this.promotionBookFull = bookLog.state;
+        if (bookLog.line) console.log(`[698][${this.mode}] ${bookLog.line}`);
 
-      const rtbCount = await readyToBuyService.getPoolSize(this.mode);
+        const rtbCount = await readyToBuyService.getPoolSize(this.mode);
 
-      if (openSlots > 0 && rtbCount > 0) {
-        console.log(`[8.8.8][TCL_LOOP] ${openSlots} slots free, checking ${rtbCount} RTB signals for promotion`);
-        await this.checkRtbPromotion();
+        if (openSlots > 0 && rtbCount > 0) {
+          console.log(`[8.8.8][TCL_LOOP] ${openSlots} slots free, checking ${rtbCount} RTB signals for promotion`);
+          await this.checkRtbPromotion();
+        }
+      } catch (err) {
+        // B-DB-UNREACHABLE-POSTURE PL-6 (#1260, objective 6): a throw here (a database read failing during an outage) used to
+        // escape the interval callback as an unhandled rejection. The tick is skipped and the next one tries again.
+        console.error(`[B-DB-UNREACHABLE-POSTURE][PROMOTION_LOOP:${this.mode}] promotion tick failed, skipped — next tick retries:`, err instanceof Error ? err.message : err);
       }
     }, this.CONTINUOUS_PROMOTION_INTERVAL_MS);
 
@@ -1575,6 +1771,10 @@ export class ActiveExecutionEngine {
       }
     });
 
+    // B-DB-UNREACHABLE-POSTURE PL-4: hits held by a previous process during an outage are loaded and booked (or kept
+    // held) before the first monitoring cycle. Never throws.
+    await this._recoverOutagePositionsFileAtBoot();
+
     // Number attempts before monitoringCycle can skip one. The first immediate pass is separate.
     const periodMs = this.MONITOR_INTERVAL_MS;
     const epoch = this.mode === 'paper'
@@ -1584,9 +1784,15 @@ export class ActiveExecutionEngine {
     this.paperMakerMonitorEpoch = epoch;
     let callbackNumber = 0;
     this.monitoringInterval = setInterval(async () => {
-      callbackNumber++;
-      const attempt = epoch && { epoch, slot: Math.floor((performance.now() - epoch.monotonicAnchorMs) / periodMs), callbackNumber };
-      await this.monitoringCycle(attempt);
+      try {
+        callbackNumber++;
+        const attempt = epoch && { epoch, slot: Math.floor((performance.now() - epoch.monotonicAnchorMs) / periodMs), callbackNumber };
+        await this.monitoringCycle(attempt);
+      } catch (err) {
+        // B-DB-UNREACHABLE-POSTURE PL-6 (#1260): monitoringCycle catches its own body; this catches anything thrown before
+        // or around it so nothing escapes the interval callback.
+        console.error(`[B-DB-UNREACHABLE-POSTURE][MONITOR:${this.mode}] monitoring tick failed — next tick retries:`, err instanceof Error ? err.message : err);
+      }
     }, periodMs);
 
     // Run initial cycle
@@ -1930,8 +2136,16 @@ export class ActiveExecutionEngine {
     
     try {
       // Phase 8.8.3-I7-PM-FOCUS: Get current open positions count for ENGINE_TICK log
-      const openPositions = await storage.getActiveOpenPositions(this.mode);
-      console.log(`[I7-PM-FOCUS][ENGINE_TICK] mode=${this.mode} positions=${openPositions.length} ts=${new Date().toISOString()}`);
+      // B-DB-UNREACHABLE-POSTURE PL-2 (#1260): this read is only a count for the log line. An outage-class failure must
+      // not abort the cycle before `checkOpenPositions`, which keeps watching held positions from the last good list.
+      let tickCount: number | '?';
+      try {
+        tickCount = (await storage.getActiveOpenPositions(this.mode)).length;
+      } catch (err) {
+        if (!isDbOutage(err)) throw err;
+        tickCount = '?';
+      }
+      console.log(`[I7-PM-FOCUS][ENGINE_TICK] mode=${this.mode} positions=${tickCount} ts=${new Date().toISOString()}`);
       
       // Step 1: Check open positions for exit conditions
       await this.checkOpenPositions(attempt);
@@ -1942,17 +2156,23 @@ export class ActiveExecutionEngine {
       console.error(`[PaperExecution:${this.mode}] Monitoring cycle error:`, error);
       
       // Log error to trade logs (Phase 27.F.15.B.2: Global mode-based)
-      await storage.createActiveTradeLog(this.mode, {
-        tradeId: null,
-        positionId: null,
-        eventType: 'error',
-        message: `Monitoring cycle error: ${error instanceof Error ? error.message : 'Unknown error'}`,
-        metadata: {
-          timestamp: new Date().toISOString(),
-          error: error instanceof Error ? error.stack : undefined,
-          mode: this.mode
-        }
-      });
+      // B-DB-UNREACHABLE-POSTURE PL-6 (#1260, objective 6): best-effort. This is a database write; when the cycle failed
+      // because the database is unreachable it fails too, and a throw from a catch block escapes the interval callback.
+      try {
+        await storage.createActiveTradeLog(this.mode, {
+          tradeId: null,
+          positionId: null,
+          eventType: 'error',
+          message: `Monitoring cycle error: ${error instanceof Error ? error.message : 'Unknown error'}`,
+          metadata: {
+            timestamp: new Date().toISOString(),
+            error: error instanceof Error ? error.stack : undefined,
+            mode: this.mode
+          }
+        });
+      } catch (logErr) {
+        console.error(`[PaperExecution:${this.mode}] Monitoring cycle error log write failed:`, logErr instanceof Error ? logErr.message : logErr);
+      }
     } finally {
       this.isCycleRunning = false;
     }
@@ -2629,21 +2849,86 @@ export class ActiveExecutionEngine {
     }
   }
 
+  /**
+   * B-DB-UNREACHABLE-POSTURE PL-2 (#1260, objective 2) — KEEP WATCHING HELD POSITIONS WHEN THE READ FAILS.
+   * Before: an outage-class failure of the position read threw out of the cycle and NO held position was checked until
+   * the database came back. Now the last good list (pending maker entries excluded) is watched instead, through the
+   * settings-free exit check (`evaluateTECExitDuringOutage`); a hit is HELD, never booked, and booked once on recovery.
+   * A non-outage error is rethrown exactly as before. With no good read yet in this process there is nothing to watch:
+   * returns `null` and the cycle says so (C3: "positions not checked", never "database down").
+   */
+  private _outageFallbackPositions(readErr: unknown): Awaited<ReturnType<typeof storage.getActiveOpenPositions>> | null {
+    if (!isDbOutage(readErr)) throw readErr;
+    if (this.lastGoodPositions === null) {
+      console.error(`[B-DB-UNREACHABLE-POSTURE][PL-2][${this.mode}] open positions not checked this cycle: the position list could not be read and no earlier good list exists in this process (${readErr instanceof Error ? readErr.message : String(readErr)})`);
+      return null;
+    }
+    return this.lastGoodPositions;
+  }
+
+  /**
+   * B-DB-UNREACHABLE-POSTURE PL-2/PL-4 — the per-cycle outage state transition. Marks the cycle as an outage cycle (a
+   * failed read, or the reachability probe failing), refreshes the last good list on a good read, writes the PL-4 copy
+   * at the first outage cycle, books every held hit on the first good cycle (removing the booked positions from this
+   * cycle's list, which was read before the booking), and removes the copy once no hit is held and no outage persists.
+   */
+  private async _outageCycleTransition(
+    openPositions: Awaited<ReturnType<typeof storage.getActiveOpenPositions>>,
+    positionsReadFailed: boolean,
+  ): Promise<Awaited<ReturnType<typeof storage.getActiveOpenPositions>>> {
+    const outage = positionsReadFailed || dbOutageActive();
+    this.outageCycle = outage;
+    if (!positionsReadFailed) {
+      this.lastGoodPositions = openPositions.filter((p) => p.state !== 'pending');
+    }
+    if (outage) {
+      if (this.outageSince === null) {
+        this.outageSince = Date.now();
+        console.warn(`[B-DB-UNREACHABLE-POSTURE][PL-2][${this.mode}] fallback exit checks ON — ${positionsReadFailed ? `the position list could not be read; watching ${openPositions.length} position(s) from the last good list` : 'the reachability probe reports a failure; the position list read still succeeded'}. Hits are held and booked on the first good cycle.`);
+        this._writeOutagePositionsFile(); // PL-4: the copy is first written at the first outage cycle
+      }
+    } else if (this.outageHits.size > 0) {
+      const booked = await this._bookOutageHits();
+      if (booked.size > 0) openPositions = openPositions.filter((p) => !booked.has(p.id));
+    }
+    if (!outage && this.outageHits.size === 0 && this.outageSince !== null) {
+      console.warn(`[B-DB-UNREACHABLE-POSTURE][PL-2][${this.mode}] fallback exit checks OFF after ${Math.round((Date.now() - this.outageSince) / 1000)} s; every held hit is booked.`);
+      this.outageSince = null;
+      this._writeOutagePositionsFile(); // PL-4: no hit held, no outage cycle ⇒ the copy is removed
+    }
+    return openPositions;
+  }
+
   private async checkOpenPositions(attempt?: PaperMakerMonitorAttempt): Promise<void> {
     // I7-ROOT-FIX: Track evaluation timing
     this.lastEvaluateAt = Date.now();
     this.lastExitChecks = [];
-    
-    const openPositions = await storage.getActiveOpenPositions(this.mode);
 
-    if (attempt && attempt.epoch === this.paperMakerMonitorEpoch && this.paperMakerRefusals.size) {
+    // B-DB-UNREACHABLE-POSTURE PL-2: an outage-class read failure watches the last good list instead (see
+    // `_outageFallbackPositions` / `_outageCycleTransition`); any other error still throws.
+    let openPositions: Awaited<ReturnType<typeof storage.getActiveOpenPositions>>;
+    let positionsReadFailed = false;
+    try {
+      openPositions = await storage.getActiveOpenPositions(this.mode);
+    } catch (readErr) {
+      const fallback = this._outageFallbackPositions(readErr);
+      if (fallback === null) return;
+      openPositions = fallback;
+      positionsReadFailed = true;
+    }
+    openPositions = await this._outageCycleTransition(openPositions, positionsReadFailed);
+    const outage = this.outageCycle;
+
+    // Both cleanups below drop state for positions ABSENT from the list. A list that is the last good copy (the read
+    // failed) cannot prove an absence, so they run only on a good read.
+    if (!positionsReadFailed && attempt && attempt.epoch === this.paperMakerMonitorEpoch && this.paperMakerRefusals.size) {
       const pendingIds = new Set(openPositions.filter((position) => position.state === 'pending').map((position) => position.id));
       for (const id of this.paperMakerRefusals.keys()) {
         if (!pendingIds.has(id)) this.paperMakerRefusals.delete(id);
       }
     }
 
-    if (this.xstockExitReplayPolicy && this.xstockReplayRefusals.size > 0) {
+    if (!positionsReadFailed && this.xstockExitReplayPolicy && this.xstockReplayRefusals.size > 0) {
       const openIds = new Set(openPositions.map((position) => position.id));
       for (const positionId of this.xstockReplayRefusals.keys()) {
         if (!openIds.has(positionId)) this.endXstockExitReplayHold(positionId, 'position_removed');
@@ -2734,6 +3019,10 @@ export class ActiveExecutionEngine {
 
     for (const position of openPositions) {
       try {
+        // B-DB-UNREACHABLE-POSTURE PL-2: a position with a held outage hit is decided; it is booked on recovery, never
+        // re-evaluated in the meantime (a later tick must not overwrite the captured price). Inside the try (no
+        // finally) so the body still opens with `try {`, which the 8a-P4b CONDITION-2 fence anchors on.
+        if (this.outageHits.has(position.id)) continue;
         let currentPrice: number;
         let priceSource: string;
         // ── B-EXIT-PROVENANCE P1 (R6-2) — DECLARED HERE, beside `priceSource`, because naming
@@ -3498,6 +3787,9 @@ export class ActiveExecutionEngine {
         // has NO fill, so it never enters the TEC exit path. Fill (honest trade-through)
         // wins over the deadline in the same tick (R2). Handled then `continue`d.
         if ((position as any).state === 'pending') {
+          // PL-2: a pending maker entry is not a held position and its fill or expiry writes the database; in outage
+          // posture it is left untouched until the first good cycle (a fill inside the outage is detected late).
+          if (outage) continue;
           await this._processPendingMaker(position, currentPrice, {
             producer: priceProducer,
             source: priceSource,
@@ -3723,12 +4015,14 @@ export class ActiveExecutionEngine {
         // Phase 8.8.3-I6 B3: Diagnostic logging for P/L calculation
         console.log(`[8.8.3-I6][ENGINE_PNL_CALC] symbol=${position.symbol} entry=${avgPrice} live=${currentPrice} pnl=${pnl.toFixed(4)} pnlPct=${pnlPercent.toFixed(4)}%`);
 
-        // Update position with current P/L
-        await storage.updateActiveOpenPosition(this.mode, position.id, {
-          currentPrice: currentPrice.toString(),
-          unrealizedPnl: pnl.toString(),
-          unrealizedPnlPercent: pnlPercent.toString()
-        });
+        // Update position with current P/L (a database write — skipped in outage posture, B-DB-UNREACHABLE-POSTURE PL-2)
+        if (!outage) {
+          await storage.updateActiveOpenPosition(this.mode, position.id, {
+            currentPrice: currentPrice.toString(),
+            unrealizedPnl: pnl.toString(),
+            unrealizedPnlPercent: pnlPercent.toString()
+          });
+        }
 
         // Check for exit conditions
         // Phase 8.8.3-I7-WS-C: Pass trace ID for Stage 8 logging
@@ -3769,6 +4063,7 @@ export class ActiveExecutionEngine {
               if (!(Number.isFinite(_q) && _q > 0)) { this._noteInvalidQuantity(position, 'trigger'); return 'size_invalid' as const; }
               return xstockSideSize('bid', { bid: xsBid, ask: xsAsk, bidQty: xsBidQty, askQty: xsAskQty }, _q * xsBid);
             })(), releaseEvaluation: xsReleaseEvaluation } : null,
+          outage ? { priceSource, priceProducer, priceObservedAtMs } : null,
         );
 
         if (this.xstockExitReplayPolicy && exitCondition === null && xsRawExitFrame?.frame?.kind === 'update'
@@ -3789,6 +4084,9 @@ export class ActiveExecutionEngine {
           evaluatedAt: new Date(evalStartedAt).toISOString(),
           triggeredExit: exitCondition !== null
         });
+        // B-DB-UNREACHABLE-POSTURE PL-2: in outage posture the exit check above only HOLDS hits; everything below (the
+        // target-rest lifecycle, stop/max-hold closes) writes to the database and runs on the first good cycle instead.
+        if (outage) continue;
 
         // ── P19-B8.6 — MAKER TARGET-EXIT rest lifecycle (paper only) ────────────────────
         // A live rest is evaluated FIRST; placement happens when a fresh target_hit fires
@@ -4014,9 +4312,13 @@ export class ActiveExecutionEngine {
     // Phase 8.8.3-I7-PRICE-FIX (A3): Enhanced EVAL_EXIT aggregate log with price stats
     console.log(`[I7-PRICE-FIX][EVAL_EXIT] cycleId=${this.lastCycleAt} positionsEvaluated=${positionsEvaluated} withWsPrice=${withWsPrice} withRestPrice=${withRestPrice} withoutPrice=${withoutPrice} slHits=${slHits} tpHits=${tpHits} exitEvalInvoked=${this._exitEvalInvoked} exitEvalRefused=${this._noTriggerRefusals} exitEvalNoHit=${this._exitEvalNoHit} exitEvalNoMark=${this._exitEvalNoMark} venueMarkNonFinite=${this._venueMarkNonFinite} exitEvalHit=${this._exitEvalHit} exitEvalResidual=${this._exitEvalInvoked - this._noTriggerRefusals - this._exitEvalNoHit - this._exitEvalHit - this._exitEvalNoMark} noTriggerRefusals=${this._noTriggerRefusals} noTriggerByClass=crypto:${this._exitEvalByClass.crypto.refused}/${this._exitEvalByClass.crypto.invoked},xstock:${this._exitEvalByClass.xstock.refused}/${this._exitEvalByClass.xstock.invoked},other:${this._exitEvalByClass.other.refused}/${this._exitEvalByClass.other.invoked} hollowSkips=${hollowSkips} hollowYields=${hollowYields} unvalidatedRefusals=${unvalidatedRefusals} restTokenExhausted=${restTokenExhausted} restVenueRateLimited=${restVenueRateLimited} restAgeExempt=${restAgeExempt} exitAgeRefused=${exitAgeRefused} ladderAccepted=${ladderAccepted} ladderRefused=${ladderRefused} ladderViaBook=${ladderViaBook} ladderErrors=${ladderErrors} entryFillLooks=${this._entryFillLooks} entryFillRefusedFirstLook=${this._entryFillRefusedFirstLook} entryFillRefusedSteady=${this._entryFillRefusedSteady} xsFrames=${this._xsFramesEmitted}/${this._exitEvalByClass.xstock.invoked} xsFrameClassMismatch=${this._xsFrameClassMismatch} venuePauseEntriesRefusedSinceStart=${this._venuePauseEntriesRefused} coldMarkTicksSinceStart=${this._coldMarkTicks} coldMarkPositionsNow=${[...this._coldMarkPending.values()].filter((c) => !c.expired).length} coldExpiredPositionsNow=${[...this._coldMarkPending.values()].filter((c) => c.expired).length}`);
     // B-VENUE-QUIET-ALERTING (objective 9): the clearing sweep — after the cycle, NOT awaited, throttled to once a minute.
-    void this._runVenueQuietSweep(openPositions.map((p) => ({ id: p.id, symbol: p.symbol, assetClass: p.assetClass })));
-    void this._runReserveRowTripwire(); // row 33 P4 (8g-bis)
-    void this._runNoTriggerRailSweep(); // row 2 (4a) P1b
+    // PL-2: the after-cycle sweeps read and resolve against the database and judge absences from this cycle's list; in
+    // outage posture the list is the last good copy and the database is not answering, so they wait for a good cycle.
+    if (!outage) {
+      void this._runVenueQuietSweep(openPositions.map((p) => ({ id: p.id, symbol: p.symbol, assetClass: p.assetClass })));
+      void this._runReserveRowTripwire(); // row 33 P4 (8g-bis)
+      void this._runNoTriggerRailSweep(); // row 2 (4a) P1b
+    }
     // F-G-2 OBJ-0 (Langston FINDING-2): per-cycle denominator counters, reset after the read-out.
     // ⛔⛔ `8a-P2` F2 — THE PARTITION IS FENCED IN CODE, NOT ASSERTED IN PROSE.
     // `invoked === refused + noMark + noHit + hit` is exact BY EVALUATOR SCOPE. If it ever stops,
@@ -4043,7 +4345,7 @@ export class ActiveExecutionEngine {
     if (this._exitEvalByClass.xstock.invoked > 0 || Object.values(_xz).some((v) => v > 0)) console.warn(`[B-XSTOCK-BID-TRIGGER-RELAND][XS_SIZE] cycleId=${this.lastCycleAt} xsInvoked=${this._exitEvalByClass.xstock.invoked} x1Short=${_xz.x1Short} x1Unknown=${_xz.x1Unknown} ` +
       `x2Short=${_xz.x2Short} x2Unknown=${_xz.x2Unknown} trigShort=${_xz.trigShort} trigUnknown=${_xz.trigUnknown} invalidQty=${_xz.invalidQty} closeCrossedWalks=${_xz.closeCrossedWalks}`);
     this._xsSizeCounts = { x1Short: 0, x1Unknown: 0, x2Short: 0, x2Unknown: 0, trigShort: 0, trigUnknown: 0, invalidQty: 0, closeCrossedWalks: 0 };
-    void this._runXsSizeTripwire();
+    if (!outage) void this._runXsSizeTripwire();
     this._xsFramesEmitted = 0;
     this._xsFrameClassMismatch = 0;
     this._noTriggerRefusals = 0;
@@ -4267,6 +4569,10 @@ export class ActiveExecutionEngine {
       size?: XstockSideSizeVerdict | 'size_invalid' | null;
       releaseEvaluation?: ExitRefusalEvaluation | null;
     } | null = null,
+    // B-DB-UNREACHABLE-POSTURE PL-2 (#1260): non-null ONLY while position checks run in outage posture. The check then
+    // goes through the settings-free `evaluateTECExitDuringOutage`, a hit is HELD in `outageHits` (never booked here) and
+    // this returns null. `priceSource` is the caller's source for the mark, carried onto the held hit.
+    outageCtx: { priceSource: string; priceProducer: PriceProducer; priceObservedAtMs: number | null } | null = null,
   ): Promise<ExitCondition | null> {
     // Phase 8.8.3-I6 B2: Calculate distance to SL/TP using live price
     const distanceToTP = takeProfit ? ((takeProfit - currentPrice) / currentPrice) * 100 : null;
@@ -4296,12 +4602,6 @@ export class ActiveExecutionEngine {
     const volNoiseAtOpen = metadata?.vol_noise_at_open ? parseFloat(metadata.vol_noise_at_open) : 0.3;
 
     if (stopLoss !== null || takeProfit !== null) {
-      // Current open-position count drives the concurrency cap for paper.
-      // Reading size from storage once per exit-check is cheap enough; if
-      // this becomes a hot path we'll cache at the service level.
-      const currentOpenPositions = await storage.getActiveOpenPositions(this.mode);
-      const currentSlotTotal = currentOpenPositions.length;
-
       // B79.TEC (2026-05-08): assetClass MUST come from the position record,
       // not a hardcoded literal. active_open_positions.asset_class has
       // been populated since B69 — we read it directly. If a row somehow
@@ -4348,6 +4648,81 @@ export class ActiveExecutionEngine {
       );
       // xStock: the trigger is the judged bid (or no decision) — the frame line's `on=` and the divergence log read this.
       const xsBidArmed = _trigCls === 'xstock_spot' && exitTrigger.basis !== 'mark';
+
+      // ── B-DB-UNREACHABLE-POSTURE PL-2/PL-3 (#1260, objectives 2-3) — THE OUTAGE ARM ──
+      // Same position, same trigger rule, but the settings-free check: no TEC settings, no database, no state advance.
+      // KD-198(2): a hit needs the real transactable price at or through the level; it is HELD (first hit per position
+      // wins) and booked once, at that captured price, on the first good read. No price ⇒ a price-skip record, no hit.
+      // Returns before every write below (stop write-back, max-hold), all of which need the database.
+      if (outageCtx !== null) {
+        const od = evaluateTECExitDuringOutage({
+          tradeId: position.id,
+          sentinelLane: this.mode,
+          symbol: position.symbol,
+          entryPrice: avgPrice,
+          stopPrice: stopLoss ?? -Infinity,
+          targetPrice: takeProfit ?? Infinity,
+          currentPrice,
+          triggerPrice: exitTrigger.price,
+          atr: atrAtOpen,
+          holdDurationMs: 0,
+          maxHoldMs: Infinity,
+          context: { exchange: 'kraken', assetClass: positionAssetClass, strategy: position.strategyName },
+          useTrailing: true,
+          DI: diAtOpen,
+          volNoise: volNoiseAtOpen,
+          callerMode: this.mode === 'live' ? 'live' : 'paper',
+          sourcePool: (position as any).sourcePool ?? null,
+        });
+        if (od.noDecisionReason) {
+          await this._recordPriceSkip(position, 'outage_no_real_price', od.noDecisionReason);
+          return null;
+        }
+        if (od.priceLevelChecksDeferred || !od.shouldExit || this.outageHits.has(position.id)) return null;
+        const isTarget = od.exitReason === 'target_hit';
+        const level = isTarget ? od.outage.targetUsed! : od.outage.stopUsed;
+        const exitCondition: ExitConditionType = isTarget
+          ? 'target_hit'
+          : od.outage.stopSource === 'tec_state' && existingTecStatePE?.targetLatched === true
+            ? 'trailing_stop_hit'
+            : 'stop_hit';
+        const book = positionAssetClass === 'crypto_spot'
+          ? krakenWebSocketAdapter.getBookForFill(normalizeToInternalSymbol(position.symbol))
+          : null;
+        const qty = parseFloat(String(position.quantity));
+        const hit: OutageHit = {
+          positionId: position.id,
+          tradeId: String(position.id),
+          symbol: position.symbol,
+          assetClass: positionAssetClass,
+          mode: this.mode,
+          side: String(position.side ?? ''),
+          quantity: Number.isFinite(qty) ? qty : null,
+          exitCondition,
+          level,
+          levelSource: isTarget ? 'target' : od.outage.stopSource,
+          capturedAtMs: Date.now(),
+          price: exitTrigger.price as number,
+          mark: currentPrice,
+          priceSource: outageCtx.priceSource,
+          producer: outageCtx.priceProducer,
+          observedAtMs: outageCtx.priceObservedAtMs,
+          snapshot: book ? { bids: book.bids.slice(0, 10), asks: book.asks.slice(0, 10), ageMs: book.ageMs } : null,
+          discontinuity: false,
+          entryPrice: Number.isFinite(avgPrice) ? avgPrice : null,
+          stopPrice: stopLoss,
+          targetPrice: takeProfit,
+        };
+        this.outageHits.set(position.id, hit);
+        console.warn(`[B-DB-UNREACHABLE-POSTURE][PL-2][${this.mode}] ${exitCondition} HELD for ${position.symbol} id=${position.id}: price ${hit.price} reached level ${level} (${hit.levelSource}); booked on the first good read.`);
+        this._writeOutagePositionsFile();
+        return null;
+      }
+
+      // Current open-position count drives the concurrency cap for paper. Read here, after the outage arm returned, so an
+      // outage cycle never makes this read (B-DB-UNREACHABLE-POSTURE PL-2).
+      const currentOpenPositions = await storage.getActiveOpenPositions(this.mode);
+      const currentSlotTotal = currentOpenPositions.length;
 
       const decision = await evaluateTECExit({
         // B80 (2026-05-13): per-trade keying. paper/live positions key by
@@ -4864,6 +5239,133 @@ export class ActiveExecutionEngine {
   }
 
   /**
+   * ⛔ B-DB-UNREACHABLE-POSTURE PL-4 (#1260, objective 4) — keep the outage copy in step with `outageHits`.
+   * Called at the first outage cycle, on every hit change, and after every recovery booking. Writes the whole copy
+   * (tmp + rename) while an outage cycle runs or any hit is held; otherwise removes it — so with no outage the file
+   * never exists. Never throws: a failed write is logged and the in-memory hits still book on recovery (only a restart
+   * DURING the outage would lose them, which is the residual this copy narrows, not one it can close).
+   */
+  private _writeOutagePositionsFile(): void {
+    const path = outagePositionsFilePath(this.mode);
+    try {
+      if (this.outageHits.size === 0 && !this.outageCycle) {
+        rmSync(path, { force: true });
+        return;
+      }
+      mkdirSync(dirname(path), { recursive: true });
+      const body = buildOutagePositionsFile(this.mode, this.lastGoodPositions, this.outageHits.values(), this.outageSince, Date.now());
+      writeFileSync(`${path}.tmp`, JSON.stringify(body));
+      renameSync(`${path}.tmp`, path);
+    } catch (err) {
+      console.error(`[B-DB-UNREACHABLE-POSTURE][PL-4][${this.mode}] outage copy ${path} not written: ${err instanceof Error ? err.message : String(err)} — held hits remain in memory and still book on the first good read.`);
+    }
+  }
+
+  /**
+   * ⛔ B-DB-UNREACHABLE-POSTURE PL-2/PL-4 (#1260, KD-198(2)) — THE RECOVERY BOOKING. Runs on the first good cycle after an
+   * outage (and once at boot when a copy was found). For each held hit: re-read the position; gone ⇒ discard the hit
+   * (it was closed some other way while we could not see it); still open ⇒ book it at the CAPTURED trigger price through
+   * the normal close, carrying the hit so the fill walks the book captured at the hit. The position is re-read after the
+   * close: gone ⇒ booked; still open (the close refused) ⇒ the hit stays held and is retried on the next good cycle.
+   * An outage-class error stops the pass (the database went away again); any other error is logged and that hit retried.
+   * Returns the ids that are no longer open (booked or discarded), so the caller does not evaluate them again this cycle.
+   */
+  private async _bookOutageHits(): Promise<Set<string>> {
+    const settled = new Set<string>();
+    for (const hit of [...this.outageHits.values()]) {
+      try {
+        const before = await storage.getActiveOpenPosition(this.mode, hit.positionId);
+        if (!before) {
+          this.outageHits.delete(hit.positionId);
+          settled.add(hit.positionId);
+          console.warn(`[B-DB-UNREACHABLE-POSTURE][PL-2][${this.mode}] held ${hit.exitCondition} for ${hit.symbol} id=${hit.positionId} discarded: the position is no longer open (closed while the position list could not be read).`);
+          continue;
+        }
+        const capturedIso = new Date(hit.capturedAtMs).toISOString();
+        await this.closePosition(
+          hit.positionId,
+          hit.price,
+          {
+            type: hit.exitCondition,
+            price: hit.price,
+            reason: `${hit.exitCondition === 'target_hit' ? 'Target' : 'Stop'} level ${hit.level} reached at ${hit.price} at ${capturedIso}, while the position list could not be read; booked on recovery`,
+          },
+          hit.priceSource,
+          {
+            outageCapture: hit,
+            // Provenance of the CAPTURED price, as it stood at the hit — not at the recovery booking.
+            exitProvenance: {
+              decisionPrice: hit.price,
+              producer: hit.producer,
+              source: hit.priceSource,
+              observedAtMs: hit.observedAtMs,
+              tickCadenceMs: null,
+              bookMid: hit.snapshot && hit.snapshot.bids[0] && hit.snapshot.asks[0]
+                ? (hit.snapshot.bids[0].price + hit.snapshot.asks[0].price) / 2 : null,
+              bookAgeMs: hit.snapshot ? hit.snapshot.ageMs : null,
+              tickerBid: null,
+              tickerAsk: null,
+            },
+          },
+        );
+        const after = await storage.getActiveOpenPosition(this.mode, hit.positionId);
+        if (!after) {
+          this.outageHits.delete(hit.positionId);
+          settled.add(hit.positionId);
+          console.warn(`[B-DB-UNREACHABLE-POSTURE][PL-2][${this.mode}] held ${hit.exitCondition} for ${hit.symbol} id=${hit.positionId} BOOKED on recovery at the captured price ${hit.price} (captured ${capturedIso}).`);
+        } else {
+          console.warn(`[B-DB-UNREACHABLE-POSTURE][PL-2][${this.mode}] held ${hit.exitCondition} for ${hit.symbol} id=${hit.positionId} still open after the recovery close — the close refused; kept held and retried on the next good cycle.`);
+        }
+      } catch (err) {
+        if (isDbOutage(err)) {
+          console.warn(`[B-DB-UNREACHABLE-POSTURE][PL-2][${this.mode}] recovery booking paused: the database could not be reached again (${err instanceof Error ? err.message : String(err)}); ${this.outageHits.size} hit(s) stay held.`);
+          break;
+        }
+        console.error(`[B-DB-UNREACHABLE-POSTURE][PL-2][${this.mode}] recovery booking of ${hit.symbol} id=${hit.positionId} failed: ${err instanceof Error ? err.message : String(err)} — kept held and retried on the next good cycle.`);
+      }
+    }
+    this._writeOutagePositionsFile();
+    return settled;
+  }
+
+  /**
+   * ⛔ B-DB-UNREACHABLE-POSTURE PL-4 (#1260, objective 4) — BOOT. If an outage copy exists, load its held hits and try
+   * to book them now, against a fresh read of each position. A hit that cannot be booked yet stays held and the normal
+   * cycle books it on the first good read. The copy's position list is NOT used to watch positions: with the database
+   * down at boot nothing is watched until the first good read (stated residual). A copy this engine did not write, or
+   * cannot read, is moved aside (kept for inspection) rather than deleted or guessed at.
+   */
+  private async _recoverOutagePositionsFileAtBoot(): Promise<void> {
+    const path = outagePositionsFilePath(this.mode);
+    let text: string;
+    try {
+      text = readFileSync(path, 'utf8');
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') return;
+      console.error(`[B-DB-UNREACHABLE-POSTURE][PL-4][${this.mode}] outage copy ${path} could not be read at boot: ${err instanceof Error ? err.message : String(err)} — left in place.`);
+      return;
+    }
+    const parsed = parseOutagePositionsFile(text, this.mode);
+    if ('refused' in parsed) {
+      const aside = `${path}.refused-${Date.now()}`;
+      try { renameSync(path, aside); } catch { /* left in place; the message below still names it */ }
+      console.error(`[B-DB-UNREACHABLE-POSTURE][PL-4][${this.mode}] outage copy refused at boot (${parsed.refused}); moved aside to ${aside}. No hit from it is booked.`);
+      return;
+    }
+    for (const hit of parsed.hits) {
+      if (!this.outageHits.has(hit.positionId)) this.outageHits.set(hit.positionId, hit);
+    }
+    if (this.outageSince === null && this.outageHits.size > 0) this.outageSince = parsed.outageSinceMs ?? Date.now();
+    console.warn(`[B-DB-UNREACHABLE-POSTURE][PL-4][${this.mode}] outage copy found at boot: ${parsed.hits.length} held hit(s); booking against a fresh read.`);
+    try {
+      await this._bookOutageHits();
+    } catch (err) {
+      console.error(`[B-DB-UNREACHABLE-POSTURE][PL-4][${this.mode}] boot booking failed: ${err instanceof Error ? err.message : String(err)} — the hits stay held and book on the first good cycle.`);
+    }
+    if (this.outageHits.size === 0) this.outageSince = null;
+  }
+
+  /**
    * ⛔ B-DB-UNREACHABLE-POSTURE PL-7 (#1260): every close of a position runs under the process-wide close latch
    * (`execution/position-close-latch.ts`) — one close of a given position at a time, across every engine instance and
    * the stop flow's orphan close, and never while the hard reset runs. A second closer WAITS, then runs the body,
@@ -4897,6 +5399,12 @@ export class ActiveExecutionEngine {
       paperXstockExitQuote?: PaperXstockExitQuote;
       onPaperXstockCloseCommitted?: (reason: ExitConditionType) => void;
       exitRest?: { restedAtPrice: number; placedAtMs: number | null; outcome: 'fill' | 'convert' };
+      /** B-DB-UNREACHABLE-POSTURE PL-2/PL-4 (KD-198(2)) — set ONLY by `_bookOutageHits`, the one-time recovery booking of
+       *  a level hit while the database was unreachable. The fill walks the book CAPTURED AT THE HIT (crypto; xStock has
+       *  none, its depth being a database read) instead of today's book, and a missing or not-warm captured book books
+       *  the captured trigger price worsened by the penalty, stamped `outage_capture_unwarm` and kept out of learning.
+       *  The ticker witness is read for the record but NOT graded: it is today's, not the hit's. */
+      outageCapture?: OutageHit;
       /** The policy snapshot governing the target rest/action that led to this close. */
       targetExitFillPolicy?: FillPolicy;
       // ── B-EXIT-PROVENANCE P5 — the EXIT stamp, carried on the SAME explicit-payload
@@ -5080,14 +5588,19 @@ export class ActiveExecutionEngine {
       }
       // B-XSTOCK-FEED-SANITY P4: read the book state at THIS instant, before the depth read below — the
       // taker walk proceeds on the ladder as it is (a flatten must close); the row records the verdict.
-      if (_closeClass === 'xstock_spot' && !rawExitFill) {
+      // An outage booking is not a fill at THIS instant (it walks the book captured at the hit), so no book state is stamped.
+      if (_closeClass === 'xstock_spot' && !rawExitFill && !options?.outageCapture) {
         const _bsNow = assessBookStateNow(position.symbol);
         _bsAtFill = _bsNow.ok ? _bsNow.result.state : null; // not-ok = no frame assessed ⇒ NULL, re-cuttable
       }
       // P4 ([C5]): a FLATTEN keeps the pre-P4 read (the last complete row); every other close reads the newest row and
       // refuses below when a side lacks size or price, so the position holds instead of filling on an older book.
-      const _closeSnap = !rawExitFill
-        ? await getDepthSnapshot(position.symbol, _closeClass, { allowLastTwoSided: _isFlatten }) : null;
+      // B-DB-UNREACHABLE-POSTURE PL-2 (KD-198(2)): an outage hit books against the book captured AT THE HIT, never today's.
+      const _outageCap = options?.outageCapture ?? null;
+      const _closeSnap: DepthSnapshot | null = _outageCap
+        ? outageCaptureDepthSnapshot(_outageCap, performance.now())
+        : !rawExitFill
+          ? await getDepthSnapshot(position.symbol, _closeClass, { allowLastTwoSided: _isFlatten }) : null;
       // ⛔ Row 2 increment B (P5; Langston Step-2 BLOCKER-3 and r2 condition 2): `crossed` is deliberately NOT in this refusal
       //   AND changes no fill — the close walks the NEWEST row exactly as before. A substituted older row would have no age
       //   bound (the fallback query has no time predicate, and `assessWarmth` runs after the walk), and refusing would never
@@ -5121,7 +5634,9 @@ export class ActiveExecutionEngine {
           beyondDepthPenaltyBps: _closeCfg?.beyondDepthPenaltyBps,
           // B-FEED-MISMATCH-FIX P2: ONLY a stopped-engine flatten may book a cold book, and only against the
           // OBSERVED price its caller resolved (never an entry price). Everyone else gets `rejected` + C3.
-          coldBookReferencePrice: _isFlatten ? exitPrice : undefined,
+          // B-DB-UNREACHABLE-POSTURE PL-2: an outage hit with no captured book books the CAPTURED trigger price (a real
+          // price at or through the level, KD-198(2)), worsened by the penalty — never a price read after the outage.
+          coldBookReferencePrice: _isFlatten ? exitPrice : _outageCap ? _outageCap.price : undefined,
         });
       } catch (feeErr) {
         if (!(feeErr instanceof FeeUnpricedError)) throw feeErr;
@@ -5191,7 +5706,16 @@ export class ActiveExecutionEngine {
     //    that went stale TOGETHER (both read 0.00 %) — that class is decision-side, `3b.f-c` / `#943`.
     let _learnExcluded = false;
     if (!options?.makerExitFill) {
-      if (!_fillWalkedBook) {
+      if (options?.outageCapture) {
+        // B-DB-UNREACHABLE-POSTURE PL-2: graded on the CAPTURED book's warmth at the hit instant. The witness above is
+        // today's and is not graded — comparing a hit-time walk with a recovery-time witness compares two instants.
+        if (_fillWalkedBook && _fillWarm) {
+          _fillArm = 'walk';
+        } else {
+          _fillArm = 'outage_capture_unwarm';
+          _learnExcluded = true;
+        }
+      } else if (!_fillWalkedBook) {
         _fillArm = 'synthetic_reference'; // only reachable on a flatten — everyone else was rejected above
         _learnExcluded = true;
       } else if (_fillWarm) {

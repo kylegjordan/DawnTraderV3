@@ -79,6 +79,7 @@ import {
   canEnterMoonbag,
   getConcurrentMoonbagCount,
   resolveTECConfig,
+  getTrailingState,
   type TrailingUpdateResult,
   type TrailingStateSeed,
   type CallerMode,
@@ -87,7 +88,7 @@ import {
 // hoisted from TEC to here so we have ONE state-machine advance per logical tick.
 // Result is threaded down to both `tecUpdatePosition` (target-lock decision) and
 // `tecShouldClose` (stop-check decision) as a pre-resolved parameter.
-import { isDiscontinuityActive, type SentinelLane } from './price-discontinuity-detector.js';
+import { isDiscontinuityActive, type SentinelLane, type DiscontinuityResult } from './price-discontinuity-detector.js';
 import type { AssetClass } from '../../shared/asset-classes.js';
 
 export interface TECExitContext {
@@ -559,6 +560,111 @@ export async function evaluateTECExit(input: TECExitInput): Promise<TECExitDecis
     exitReason: null,
     exitPrice: currentPrice,
     resolvedConstants,
+  };
+}
+
+/**
+ * ⛔ B-DB-UNREACHABLE-POSTURE PL-3 (#1260, objective 3) — THE EXIT CHECK USED WHILE THE DATABASE IS DOWN.
+ *
+ * The caller (the active execution engine's outage path, PL-2) calls this INSTEAD OF `evaluateTECExit` only while
+ * `dbOutageActive()` holds. `evaluateTECExit` is byte-unchanged and still serves every non-outage cycle and both VTS
+ * callers, so outside an outage nothing changes.
+ *
+ * Why a separate function: `evaluateTECExit` reads the TEC settings FIRST (`resolveTECConstants`, which throws once the
+ * cache passes its staleness ceiling), and its trailing arm reads the moon-bag settings and advances the state machine.
+ * During an outage none of those can be trusted, but a stop hit and an original-target hit need no setting at all
+ * (pre-audit §4.2 finding). So this arm:
+ *   - reads NO settings and touches NO database (no `resolveTECConfig`, no moon-bag gate, no `tecUpdatePosition`);
+ *   - refuses to decide without a usable mark (`no_usable_mark`, the same guard `evaluateTECExit` applies first) or
+ *     without a real transactable price (`triggerPrice` null / non-finite / ≤ 0 ⇒ `no_transactable_side`);
+ *   - consults the discontinuity detector itself, because skipping the trailing arm means nothing else would (the only
+ *     production consult lives inside that arm) — a deferral means NO booking this tick;
+ *   - takes the stop from the live TEC state when one exists (it may have ratcheted), else the position row's stop;
+ *   - takes the ORIGINAL target, except when the trade is already in moon-bag mode (`targetLatched`): it is past its
+ *     target by construction, so a target comparison would close every moon-bag trade on its first outage tick; its
+ *     ratcheted stop alone governs it;
+ *   - decides a hit only on the REAL transactable price reaching or crossing the level (KD-198(2)) — the trigger, never
+ *     the level itself and never a midpoint — and returns the SAME booking value `evaluateTECExit` returns
+ *     (`currentPrice`). The `8a-P2` invariant holds here too: only the trigger moved, the booking sites did not. The
+ *     paper caller books from its own price and the close path prices the fill (`b-price-side-8a-p1-exit-fence` test 10).
+ * It never advances the TEC state: the high-water mark, break-even latch and rung ladder stay where the last good cycle
+ * left them, which is conservative (no ratchet is ever invented from an outage tick).
+ */
+export interface TECOutageExitDecision extends TECExitDecision {
+  outage: {
+    /** The stop actually compared against. */
+    stopUsed: number;
+    stopSource: 'tec_state' | 'position_row';
+    /** The target compared against, or null when the trade is in moon-bag mode and no target check ran. */
+    targetUsed: number | null;
+    /** The detector's verdict for this tick; null when no detector consult happened (no usable trigger). */
+    discontinuity: DiscontinuityResult | null;
+  };
+}
+
+export function evaluateTECExitDuringOutage(input: TECExitInput): TECOutageExitDecision {
+  const state = getTrailingState(input.tradeId);
+  const stopFromState = state !== undefined && Number.isFinite(state.currentStopPrice) && state.currentStopPrice > 0;
+  const stopUsed = stopFromState ? state!.currentStopPrice : input.stopPrice;
+  const stopSource: 'tec_state' | 'position_row' = stopFromState ? 'tec_state' : 'position_row';
+  const targetUsed = state?.targetLatched === true ? null : input.targetPrice;
+
+  if (input.currentPrice === null || !Number.isFinite(input.currentPrice) || input.currentPrice <= 0) {
+    return {
+      shouldExit: false,
+      exitReason: null,
+      exitPrice: 0,
+      noDecisionReason: 'no_usable_mark',
+      outage: { stopUsed, stopSource, targetUsed, discontinuity: null },
+    };
+  }
+  const currentPrice = input.currentPrice;
+
+  if (input.triggerPrice === null || !Number.isFinite(input.triggerPrice) || input.triggerPrice <= 0) {
+    return {
+      shouldExit: false,
+      exitReason: null,
+      exitPrice: 0,
+      noDecisionReason: 'no_transactable_side',
+      outage: { stopUsed, stopSource, targetUsed, discontinuity: null },
+    };
+  }
+  const triggerPrice = input.triggerPrice;
+
+  const callerMode: CallerMode = input.callerMode ?? 'paper';
+  const tickTs = input.currentTs ?? Date.now();
+  const discontinuity = isDiscontinuityActive(input.symbol, triggerPrice, tickTs, resolveSentinelLane(callerMode, input.sentinelLane));
+  if (discontinuity.active) {
+    return {
+      shouldExit: false,
+      exitReason: null,
+      exitPrice: 0,
+      priceLevelChecksDeferred: true,
+      outage: { stopUsed, stopSource, targetUsed, discontinuity },
+    };
+  }
+
+  if (triggerPrice <= stopUsed) {
+    return {
+      shouldExit: true,
+      exitReason: 'stop_hit',
+      exitPrice: currentPrice,
+      outage: { stopUsed, stopSource, targetUsed, discontinuity },
+    };
+  }
+  if (targetUsed !== null && triggerPrice >= targetUsed) {
+    return {
+      shouldExit: true,
+      exitReason: 'target_hit',
+      exitPrice: currentPrice,
+      outage: { stopUsed, stopSource, targetUsed, discontinuity },
+    };
+  }
+  return {
+    shouldExit: false,
+    exitReason: null,
+    exitPrice: 0,
+    outage: { stopUsed, stopSource, targetUsed, discontinuity },
   };
 }
 

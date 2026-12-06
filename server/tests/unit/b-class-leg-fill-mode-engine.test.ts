@@ -218,6 +218,8 @@ function makeEngine(offline = false) {
     _coldMarkTicks: 0,
     _coldMarkPending: new Map(),
     _spreadBlownSkipAcc: new Map(),
+    // B-DB-UNREACHABLE-POSTURE PL-2: the outage-watch fields (field initializers do not run under Object.create).
+    lastGoodPositions: null, outageHits: new Map(), outageSince: null, outageCycle: false,
     _recordPriceSkip: vi.fn(async () => undefined),
     _recordBookStateEvent: vi.fn(async () => undefined),
     _runVenueQuietSweep: vi.fn(async () => undefined),

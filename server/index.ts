@@ -227,6 +227,8 @@ import { telemetry } from "./services/telemetry-compression";
 
 // Phase 4A-5: Gemini profiler for optimization metrics
 import { profiler } from "./services/gemini-profiler";
+// B-DB-UNREACHABLE-POSTURE PL-6 (#1260): process-level backstop for an unhandled rejection (log, count, one alert).
+import { installUnhandledRejectionBackstop } from "./unhandled-rejection-backstop";
 
 // Phase 34.A + 4A-4 + 4A-5: Enhanced debug logging with telemetry compression and profiling
 app.use((req, res, next) => {
@@ -278,6 +280,9 @@ app.use((req, res, next) => {
 
   next();
 });
+
+// Installed before the boot function so a rejection anywhere in boot reaches it.
+installUnhandledRejectionBackstop();
 
 (async () => {
   /**
@@ -763,6 +768,9 @@ app.use((req, res, next) => {
     memoryLifecycle.initialize().catch((error) => {
       console.error('[Server] Failed to initialize Memory Lifecycle:', error);
     });
+  }).catch((error) => {
+    // B-DB-UNREACHABLE-POSTURE PL-6 (#1260): the module import itself was unterminated.
+    console.error('[Server] Failed to load Memory Lifecycle:', error);
   });
 
   // Start Scheduler Registry with autonomous tasks (async, non-blocking)
@@ -1201,13 +1209,19 @@ app.use((req, res, next) => {
 
     // Phase 4A: Lazy-load non-critical services after 1.5s delay
     setTimeout(async () => {
-      const { lazyLoadServices } = await import('./startup/lazy-loader');
-      await lazyLoadServices();
-      
-      // Phase 4B: Start adaptive profiler after lazy loading
-      const { startAdaptiveProfiler } = await import('./services/gemini-adaptive-profiler');
-      startAdaptiveProfiler();
-      
+      // B-DB-UNREACHABLE-POSTURE PL-6 (#1260, objective 6): these two ran outside any try, so a throw (a database read
+      // failing during an outage) escaped this timer callback as an unhandled rejection and skipped every step below.
+      try {
+        const { lazyLoadServices } = await import('./startup/lazy-loader');
+        await lazyLoadServices();
+
+        // Phase 4B: Start adaptive profiler after lazy loading
+        const { startAdaptiveProfiler } = await import('./services/gemini-adaptive-profiler');
+        startAdaptiveProfiler();
+      } catch (lazyError) {
+        console.error('[Server] Lazy-loaded services or the adaptive profiler failed to start (the steps below still run):', lazyError);
+      }
+
       // Directive 11.7I-03: Regime Archive Scheduler — DEPRECATED 2026-05-05 (Kyle directive).
       // Superseded by B70 unified data archive: pair_scan_archive (per-pair × per-cycle MCE
       // snapshots) + exit_decision_archive (per-trade-close) + regime_factor_alternates

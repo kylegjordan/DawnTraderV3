@@ -175,6 +175,11 @@ function makeEngine(): Stub {
   const eng: Stub = Object.create(proto);
   Object.assign(eng, {
     mode: 'paper',
+    // B-DB-UNREACHABLE-POSTURE PL-2/PL-4 instance state (Object.create skips the field initialisers).
+    lastGoodPositions: null,
+    outageHits: new Map(),
+    outageSince: null,
+    outageCycle: false,
     lastEvaluateAt: 0,
     lastExitChecks: [],
     lastCycleAt: 0,
