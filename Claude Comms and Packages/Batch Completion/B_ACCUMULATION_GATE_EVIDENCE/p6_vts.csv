@@ -1,0 +1,26 @@
+SET
+cls,strat,n_total,n_total_in_epoch,ctl_stamp_gap,n_linked,n_linked_vts_runner,unl_md_expiry,unl_weekend,unl_late,unl_other,linked_w_entry_fee_rate,linked_w_entry_mode,first_in_epoch
+crypto_spot,defensive_hedge,16,1,0,1,1,0,0,0,0,1,1,2026-12-02 23:40:20.146+00
+crypto_spot,dhma,2,0,0,0,0,0,0,0,0,0,0,
+crypto_spot,inside_bar_reversal,1,0,0,0,0,0,0,0,0,0,0,
+crypto_spot,mean_reversion,74,16,0,16,16,0,0,0,0,16,16,2026-11-15 02:53:23.667+00
+crypto_spot,morning_star,1152,151,0,129,129,22,0,0,0,129,129,2026-11-07 17:55:25.82+00
+crypto_spot,pivot_shift,62,4,0,4,4,0,0,0,0,4,4,2026-11-13 07:30:30.578+00
+crypto_spot,range_trade,845,70,0,55,55,15,0,0,0,55,55,2026-11-09 07:31:41.911+00
+crypto_spot,reverse_impulse,728,47,0,35,35,12,0,0,0,35,35,2026-11-07 16:44:34.82+00
+crypto_spot,sma_trend_ride,18,1,0,0,0,1,0,0,0,0,0,2026-12-01 08:37:36.385+00
+crypto_spot,strong_bull_trend,7239,622,0,537,537,85,0,0,0,537,537,2026-11-07 16:29:34.793+00
+crypto_spot,support_bounce,108,0,0,0,0,0,0,0,0,0,0,
+crypto_spot,volatility_edge,25,0,0,0,0,0,0,0,0,0,0,
+crypto_spot,vwap_bounce,13,0,0,0,0,0,0,0,0,0,0,
+crypto_spot,vwap_pullback,1254,57,0,43,43,14,0,0,0,43,43,2026-11-07 18:13:25.834+00
+xstock_spot,inside_bar_reversal,3,0,0,0,0,0,0,0,0,0,0,
+xstock_spot,mean_reversion,25,5,0,5,5,0,0,0,0,5,5,2026-11-17 16:57:37.474+00
+xstock_spot,morning_star,5593,1043,0,995,995,48,0,0,0,995,995,2026-11-09 03:03:31.547+00
+xstock_spot,pivot_shift,2121,580,0,559,559,21,0,0,0,559,559,2026-11-09 08:35:55.197+00
+xstock_spot,range_trade,212,15,0,13,13,2,0,0,0,13,13,2026-11-09 14:28:56.176+00
+xstock_spot,reverse_impulse,20,0,0,0,0,0,0,0,0,0,0,
+xstock_spot,sma_trend_ride,4701,1123,0,905,905,205,3,10,0,905,905,2026-11-09 01:35:52.21+00
+xstock_spot,strong_bull_trend,2490,1902,0,1499,1499,398,0,5,0,1499,1499,2026-11-09 01:58:25.069+00
+xstock_spot,vwap_bounce,1000,465,0,408,408,57,0,0,0,408,408,2026-11-09 01:58:54.706+00
+xstock_spot,vwap_pullback,6597,1153,0,961,961,184,0,8,0,961,961,2026-11-09 02:03:56.484+00

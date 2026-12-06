@@ -1,0 +1,16 @@
+SET
+arm,metric,n
+"reach: all modes, no cut",close_reason=hard_reset,0
+"reach: all modes, no cut",record_restored_from_position is not null,2389
+"reach: all modes, no cut",record_restored_from_position=true,0
+"reach: all modes, no cut",rows,2389
+real,bucket=hard_reset,0
+real,record_restored_from_position=true,0
+real,rows read,2388
+real+hard_reset_copy,bucket=hard_reset,1
+real+hard_reset_copy,record_restored_from_position=true,0
+real+hard_reset_copy,rows read,2389
+real+restored_copy,bucket=hard_reset,0
+real+restored_copy,record_restored_from_position=true,1
+real+restored_copy,rows read,2389
+seed,seed row present,1
