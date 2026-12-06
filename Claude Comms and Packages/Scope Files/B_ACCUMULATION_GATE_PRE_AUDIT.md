@@ -84,7 +84,7 @@ Outputs are in `aids/` in the evidence folder. They were leads. Every census ent
 | method | line (def/update) |
 |---|---|
 | `closeOpenTradesForHardReset` | `:897/:899` |
-| `updateClosedTrade` | `:3376/:3382`. **Row reach is bounded:** its where clause at `:3384` filters on `id`, `mode` and `closedAt IS NULL`, so it can touch only OPEN rows. **Field reach not established:** it takes a partial row, so the census cannot say which fields it can overwrite without enumerating every caller's payload. That is owed at P-3. |
+| `updateClosedTrade` | `:3376/:3382`. **Row reach is bounded:** its where clause at `:3384` filters on `id`, `mode` and `closedAt IS NULL`, so it can touch only OPEN rows. **Field reach, established at P-3 (ref `bbc91fab7`):** it takes a partial row, so its reach is its callers' payloads. There are exactly four non-test calls (`p3_update_reach.py` asserts the count). Every instrument column any of them writes is written only by the close that books an open row; no caller writes an identity, epoch or fee-rate column. Table below. |
 | `transitionPaperXstockPendingMaker` | `:3389/:3436` (writes `never_filled` at `:3432`) |
 | `recordPaperMakerPlacement` | `:3445/:3464` |
 | `recordPaperMakerRefusal` | `:3478/:3499` |
@@ -92,6 +92,33 @@ Outputs are in `aids/` in the evidence folder. They were leads. Every census ent
 | `closePaperXstockTrade` | `:3592/:3629` |
 | `mergeClosedTradeMetadata` | `:3661/:3664`. Its where clause at `:3666` filters on `id` and `mode` only, so it CAN touch a closed row, but only its `metadata`. |
 | `scripts/xstock-hollow-recut.ts:141` | script, `OWNER_HOLD` (KD-100) |
+
+**P-3 result — `updateClosedTrade` field reach (ref `bbc91fab7`; `p3_update_reach.py`, outputs `p3_update_reach.csv`, 91 key rows, and `p3_instrument_reach.csv`):**
+- **Population.** `git grep -n "updateClosedTrade(" bbc91fab7`, tests, markdown and `.removed` excluded, run from the repo top level: four non-comment calls. The script fails if that count changes, so a fifth caller cannot be silently unread. The four payloads: the engine-stop cleanup close in `active-engine-service.ts` (literal `:542-568`, 24 keys); the maker-fill entry stamp in `active-execution-engine.ts` (`:2477-2483`, 5 keys); the never-filled close (`:2888-2906`, 14 keys); the position close (`:6149-6306`, 47 keys plus one conditional `metadata` spread). Each key list was checked against a hand read of the literal.
+- **Rows.** The where clause bounds every one of these writes to an OPEN row (`id`, `mode`, `closedAt IS NULL`), so a write is the booking of the record, never an edit of a booked one.
+- **Fields the instrument reads.** `closed_at`, `close_reason`, `entry_fee`, `total_fee` and `net_pnl` are written by the three closing callers, and `exit_price` by two of them. No caller writes `id`, `mode`, `asset_class`, `strategy_name`, `opened_at`, `entry_price`, `entry_fee_rate` or `record_restored_from_position`. The entry stamp writes no instrument column. `calibration_state` is not a property of the drizzle table definition (`shared/schema.ts:1790-2114`), so no payload can name it.
+- **`metadata`.** `mergeClosedTradeMetadata` can touch a booked row, but only its `metadata`, and no instrument query reads `metadata` (a word search over the six query files finds none; the same search for `net_pnl` finds two in `cell_active.sql`, the control).
+- **Cannot see.** The script reads object literals; a payload built another way (a variable assembled across statements, a spread of a non-literal) would fail its asserts rather than pass silently, and the one spread at the ref is read and asserted by shape. It reads only `updateClosedTrade`; the other UPDATE methods above are cited by line, not enumerated by payload.
+
+| column | property | read_by | written_by_updateClosedTrade_callers | note |
+|---|---|---|---|---|
+| id | id | cell_active.sql; p8_cost.sql; p5_controls.sql; active_register.sql; register_candidates.sql | none | no caller writes it |
+| mode | mode | cell_active.sql; p8_cost.sql; p5_controls.sql; f2_defaults.sql; active_register.sql; register_candidates.sql | none | no caller writes it |
+| asset_class | assetClass | cell_active.sql; p8_cost.sql; p5_controls.sql; f2_defaults.sql; active_register.sql; register_candidates.sql | none | no caller writes it |
+| strategy_name | strategyName | cell_active.sql; p8_cost.sql; active_register.sql | none | no caller writes it |
+| opened_at | openedAt | cell_active.sql; p8_cost.sql; p5_controls.sql; active_register.sql; register_candidates.sql | none | no caller writes it |
+| closed_at | closedAt | cell_active.sql; p8_cost.sql; p5_controls.sql; active_register.sql; register_candidates.sql | close_position; engine_stop_cleanup; never_filled | written only by the close that books the record |
+| close_reason | closeReason | cell_active.sql; p8_cost.sql; p5_controls.sql; active_register.sql; register_candidates.sql | close_position; engine_stop_cleanup; never_filled | written only by the close that books the record |
+| entry_price | entryPrice | p8_cost.sql | none | no caller writes it |
+| entry_fee | entryFee | p8_cost.sql | close_position; engine_stop_cleanup; never_filled | written only by the close that books the record |
+| entry_fee_rate | entryFeeRate | cell_active.sql; p8_cost.sql | none | no caller writes it |
+| total_fee | totalFee | cell_active.sql | close_position; engine_stop_cleanup; never_filled | written only by the close that books the record |
+| exit_price | exitPrice | cell_active.sql | close_position; engine_stop_cleanup | written only by the close that books the record |
+| net_pnl | netPnl | cell_active.sql; active_register.sql | close_position; engine_stop_cleanup; never_filled | written only by the close that books the record |
+| record_restored_from_position | recordRestoredFromPosition | p5_controls.sql | none | no caller writes it |
+| calibration_state |  | f2_defaults.sql | none | not a property of closedTradesTable at the ref (shared/schema.ts:1790-2114): no payload can name it |
+
+*Source: `p3_instrument_reach.csv` — 15 rows, printed whole.*
 
 **`closed_trades` — DELETE (3 sites; only 2 can remove a closed row):**
 - `deleteAllClosedTrades` `storage.ts:4484/:4485`. **It ignores mode.** Callers: `routes.ts:11470`, `:11740`, `c14-validation-service.ts:162`. Already homed as B-MODE-DELETE-SCOPE (`POST_AUDIT_ROADMAP.md:694`, 21-3d). Cross-reference only.
@@ -250,7 +277,7 @@ The catalog holds 16 column DEFAULTs on the two paper tables, which is SIM:393's
 |---|---|---|---|---|
 | `closed_trades` (ACTIVE) | `dt-sql` | 2026-07-15 06:18Z (min, n 2,368 at read) | hot 365 days (`ret`, set 08-06 22:35). **Plain archive lane:** export to warm, then age-DELETE at 365 days (`STORAGE_POLICY.md:50`). Registered, not yet exercised; the first row becomes eligible 2027-07-15. | 19 register rows; `deleteAllClosedTrades` ignores mode (cross-ref 21-3d) |
 | `active_open_positions` | `dt-sql` | live rows only | not retained after close | 20 open at the read (crypto 4 / xStock 16) |
-| `vts_open_trades` (VTS) | `dt-sql` | 2026-05-11 00:06Z (min, n 290,738) | closed-GC 365 days (`ret`, set 07-29 23:58). **A delete, no archive** (`STORAGE_POLICY.md:216/:218`); first eligible 2027-05-11 | weekend suspension; maker-deadline expiries |
+| `vts_open_trades` (VTS) | `dt-sql` | 2026-05-11 00:06Z (min, n 290,738) | closed-GC 365 days (`ret`, set 07-29 23:58). **Archive-before-delete lane** (`b75-retention-sweep.ts:271`, `archive: true`, `closed = true`); the nightly sweep is the only deleter, and the old 90-day hard delete is superseded (`STORAGE_POLICY.md:216`). **Registered, not exercised** (`:200`, `:228`; manifest 0 rows). First eligible 2027-05-11 | weekend suspension; maker-deadline expiries |
 | `exit_decision_archive` | `dt-sql` hot; b75-rehydrate warm | hot from 2026-11-01 00:05Z (vts lane, 8,300) | hot 30 days | warm manifest below |
 | `signal_eval_archive` | `dt-sql` hot; b75-rehydrate warm | hot from 2026-11-21 00:00Z | hot 15 days (`STORAGE_POLICY.md:46`) | 199 warm objects across 3 bases |
 | `signal_eval_provenance` | `dt-sql` hot; b75-rehydrate warm | hot from 2026-11-01 00:00Z | hot 30 days (`:47`) | every row VTS-stamped; xStock paper signals share the loop but carry no key to it (§3.4) |
@@ -293,30 +320,210 @@ The cell schema and the denominator are **frozen at this Step-2 sign-off** (Lang
 
 The publication closes on `n_with_field = min(w_<required fields>)`. Present-by-default and absent fields never count.
 
-| cls | strat | n_booked_all | n_register | n_total | n_total_in_epoch | w_entry_fee_rate | w_total_fee | w_exit_price | w_net_pnl | first_in_epoch |
-|---|---|---|---|---|---|---|---|---|---|---|
-| crypto_spot | defensive_hedge | 10 | 1 | 9 | 1 | 1 | 1 | 1 | 1 | 2026-09-18 16:49:51.539+00 |
-| crypto_spot | inside_bar_reversal | 70 | 1 | 69 | 8 | 8 | 8 | 8 | 8 | 2026-09-16 07:01:12.262+00 |
-| crypto_spot | mean_reversion | 10 | 0 | 10 | 8 | 8 | 8 | 8 | 8 | 2026-09-18 08:30:55.25+00 |
-| crypto_spot | morning_star | 219 | 1 | 218 | 86 | 86 | 86 | 86 | 86 | 2026-09-17 02:03:13.91+00 |
-| crypto_spot | pivot_shift | 60 | 0 | 60 | 8 | 8 | 8 | 8 | 8 | 2026-09-16 02:35:12.385+00 |
-| crypto_spot | reverse_impulse | 65 | 0 | 65 | 16 | 16 | 16 | 16 | 16 | 2026-09-20 00:13:44.821+00 |
-| crypto_spot | sma_trend_ride | 63 | 0 | 63 | 21 | 21 | 21 | 21 | 21 | 2026-09-19 00:35:39.75+00 |
-| crypto_spot | strong_bull_trend | 156 | 4 | 152 | 152 | 152 | 152 | 152 | 152 | 2026-09-20 21:43:35.189+00 |
-| crypto_spot | support_bounce | 36 | 0 | 36 | 3 | 3 | 3 | 3 | 3 | 2026-11-12 21:26:02.469+00 |
-| crypto_spot | volatility_edge | 15 | 0 | 15 | 5 | 5 | 5 | 5 | 5 | 2026-10-12 11:47:28.665+00 |
-| crypto_spot | vwap_bounce | 8 | 0 | 8 | 2 | 2 | 2 | 2 | 2 | 2026-11-22 11:37:44.201+00 |
-| crypto_spot | vwap_pullback | 11 | 0 | 11 | 6 | 6 | 6 | 6 | 6 | 2026-09-20 00:59:16.194+00 |
-| xstock_spot | mean_reversion | 4 | 0 | 4 | 2 | 2 | 2 | 2 | 2 | 2026-11-17 16:57:55.066+00 |
-| xstock_spot | morning_star | 169 | 2 | 167 | 78 | 78 | 78 | 78 | 78 | 2026-11-10 15:05:52.594+00 |
-| xstock_spot | pivot_shift | 130 | 1 | 129 | 60 | 60 | 60 | 60 | 60 | 2026-11-10 15:10:02.346+00 |
-| xstock_spot | range_trade | 23 | 0 | 23 | 4 | 4 | 4 | 4 | 4 | 2026-11-12 20:15:02.856+00 |
-| xstock_spot | sma_trend_ride | 224 | 0 | 224 | 22 | 22 | 22 | 22 | 22 | 2026-11-11 13:18:13.253+00 |
-| xstock_spot | strong_bull_trend | 216 | 2 | 214 | 197 | 197 | 197 | 197 | 197 | 2026-11-09 15:06:16.183+00 |
-| xstock_spot | vwap_bounce | 49 | 0 | 49 | 42 | 42 | 42 | 42 | 42 | 2026-11-12 21:53:32.607+00 |
-| xstock_spot | vwap_pullback | 533 | 7 | 526 | 91 | 91 | 91 | 91 | 91 | 2026-11-10 13:38:02.935+00 |
+| cls | strat | metric | predicate | n | first_opened |
+|---|---|---|---|---|---|
+| crypto_spot | defensive_hedge | n_booked_all | paper, opened+closed < cut, booked close_reason | 10 |  |
+| crypto_spot | defensive_hedge | n_register | id in register (19) | 1 |  |
+| crypto_spot | defensive_hedge | n_total | not in register | 9 |  |
+| crypto_spot | defensive_hedge | n_total_in_epoch | not in register, opened_at >= deploy boundary | 1 |  |
+| crypto_spot | defensive_hedge | w_entry_fee_rate | not in register, in epoch, entry_fee_rate is not null | 1 |  |
+| crypto_spot | defensive_hedge | w_total_fee | not in register, in epoch, total_fee is not null | 1 |  |
+| crypto_spot | defensive_hedge | w_exit_price | not in register, in epoch, exit_price is not null | 1 |  |
+| crypto_spot | defensive_hedge | w_net_pnl | not in register, in epoch, net_pnl is not null | 1 |  |
+| crypto_spot | defensive_hedge | first_in_epoch | not in register, in epoch: min(opened_at) | 1 | 2026-09-18 16:49:51.539+00 |
+| crypto_spot | defensive_hedge | ctl_stamp_gap | opened between epoch stamp and deploy boundary (control, expect 0) | 0 |  |
+| crypto_spot | inside_bar_reversal | n_booked_all | paper, opened+closed < cut, booked close_reason | 70 |  |
+| crypto_spot | inside_bar_reversal | n_register | id in register (19) | 1 |  |
+| crypto_spot | inside_bar_reversal | n_total | not in register | 69 |  |
+| crypto_spot | inside_bar_reversal | n_total_in_epoch | not in register, opened_at >= deploy boundary | 8 |  |
+| crypto_spot | inside_bar_reversal | w_entry_fee_rate | not in register, in epoch, entry_fee_rate is not null | 8 |  |
+| crypto_spot | inside_bar_reversal | w_total_fee | not in register, in epoch, total_fee is not null | 8 |  |
+| crypto_spot | inside_bar_reversal | w_exit_price | not in register, in epoch, exit_price is not null | 8 |  |
+| crypto_spot | inside_bar_reversal | w_net_pnl | not in register, in epoch, net_pnl is not null | 8 |  |
+| crypto_spot | inside_bar_reversal | first_in_epoch | not in register, in epoch: min(opened_at) | 8 | 2026-09-16 07:01:12.262+00 |
+| crypto_spot | inside_bar_reversal | ctl_stamp_gap | opened between epoch stamp and deploy boundary (control, expect 0) | 0 |  |
+| crypto_spot | mean_reversion | n_booked_all | paper, opened+closed < cut, booked close_reason | 10 |  |
+| crypto_spot | mean_reversion | n_register | id in register (19) | 0 |  |
+| crypto_spot | mean_reversion | n_total | not in register | 10 |  |
+| crypto_spot | mean_reversion | n_total_in_epoch | not in register, opened_at >= deploy boundary | 8 |  |
+| crypto_spot | mean_reversion | w_entry_fee_rate | not in register, in epoch, entry_fee_rate is not null | 8 |  |
+| crypto_spot | mean_reversion | w_total_fee | not in register, in epoch, total_fee is not null | 8 |  |
+| crypto_spot | mean_reversion | w_exit_price | not in register, in epoch, exit_price is not null | 8 |  |
+| crypto_spot | mean_reversion | w_net_pnl | not in register, in epoch, net_pnl is not null | 8 |  |
+| crypto_spot | mean_reversion | first_in_epoch | not in register, in epoch: min(opened_at) | 8 | 2026-09-18 08:30:55.25+00 |
+| crypto_spot | mean_reversion | ctl_stamp_gap | opened between epoch stamp and deploy boundary (control, expect 0) | 0 |  |
+| crypto_spot | morning_star | n_booked_all | paper, opened+closed < cut, booked close_reason | 219 |  |
+| crypto_spot | morning_star | n_register | id in register (19) | 1 |  |
+| crypto_spot | morning_star | n_total | not in register | 218 |  |
+| crypto_spot | morning_star | n_total_in_epoch | not in register, opened_at >= deploy boundary | 86 |  |
+| crypto_spot | morning_star | w_entry_fee_rate | not in register, in epoch, entry_fee_rate is not null | 86 |  |
+| crypto_spot | morning_star | w_total_fee | not in register, in epoch, total_fee is not null | 86 |  |
+| crypto_spot | morning_star | w_exit_price | not in register, in epoch, exit_price is not null | 86 |  |
+| crypto_spot | morning_star | w_net_pnl | not in register, in epoch, net_pnl is not null | 86 |  |
+| crypto_spot | morning_star | first_in_epoch | not in register, in epoch: min(opened_at) | 86 | 2026-09-17 02:03:13.91+00 |
+| crypto_spot | morning_star | ctl_stamp_gap | opened between epoch stamp and deploy boundary (control, expect 0) | 0 |  |
+| crypto_spot | pivot_shift | n_booked_all | paper, opened+closed < cut, booked close_reason | 60 |  |
+| crypto_spot | pivot_shift | n_register | id in register (19) | 0 |  |
+| crypto_spot | pivot_shift | n_total | not in register | 60 |  |
+| crypto_spot | pivot_shift | n_total_in_epoch | not in register, opened_at >= deploy boundary | 8 |  |
+| crypto_spot | pivot_shift | w_entry_fee_rate | not in register, in epoch, entry_fee_rate is not null | 8 |  |
+| crypto_spot | pivot_shift | w_total_fee | not in register, in epoch, total_fee is not null | 8 |  |
+| crypto_spot | pivot_shift | w_exit_price | not in register, in epoch, exit_price is not null | 8 |  |
+| crypto_spot | pivot_shift | w_net_pnl | not in register, in epoch, net_pnl is not null | 8 |  |
+| crypto_spot | pivot_shift | first_in_epoch | not in register, in epoch: min(opened_at) | 8 | 2026-09-16 02:35:12.385+00 |
+| crypto_spot | pivot_shift | ctl_stamp_gap | opened between epoch stamp and deploy boundary (control, expect 0) | 0 |  |
+| crypto_spot | reverse_impulse | n_booked_all | paper, opened+closed < cut, booked close_reason | 65 |  |
+| crypto_spot | reverse_impulse | n_register | id in register (19) | 0 |  |
+| crypto_spot | reverse_impulse | n_total | not in register | 65 |  |
+| crypto_spot | reverse_impulse | n_total_in_epoch | not in register, opened_at >= deploy boundary | 16 |  |
+| crypto_spot | reverse_impulse | w_entry_fee_rate | not in register, in epoch, entry_fee_rate is not null | 16 |  |
+| crypto_spot | reverse_impulse | w_total_fee | not in register, in epoch, total_fee is not null | 16 |  |
+| crypto_spot | reverse_impulse | w_exit_price | not in register, in epoch, exit_price is not null | 16 |  |
+| crypto_spot | reverse_impulse | w_net_pnl | not in register, in epoch, net_pnl is not null | 16 |  |
+| crypto_spot | reverse_impulse | first_in_epoch | not in register, in epoch: min(opened_at) | 16 | 2026-09-20 00:13:44.821+00 |
+| crypto_spot | reverse_impulse | ctl_stamp_gap | opened between epoch stamp and deploy boundary (control, expect 0) | 0 |  |
+| crypto_spot | sma_trend_ride | n_booked_all | paper, opened+closed < cut, booked close_reason | 63 |  |
+| crypto_spot | sma_trend_ride | n_register | id in register (19) | 0 |  |
+| crypto_spot | sma_trend_ride | n_total | not in register | 63 |  |
+| crypto_spot | sma_trend_ride | n_total_in_epoch | not in register, opened_at >= deploy boundary | 21 |  |
+| crypto_spot | sma_trend_ride | w_entry_fee_rate | not in register, in epoch, entry_fee_rate is not null | 21 |  |
+| crypto_spot | sma_trend_ride | w_total_fee | not in register, in epoch, total_fee is not null | 21 |  |
+| crypto_spot | sma_trend_ride | w_exit_price | not in register, in epoch, exit_price is not null | 21 |  |
+| crypto_spot | sma_trend_ride | w_net_pnl | not in register, in epoch, net_pnl is not null | 21 |  |
+| crypto_spot | sma_trend_ride | first_in_epoch | not in register, in epoch: min(opened_at) | 21 | 2026-09-19 00:35:39.75+00 |
+| crypto_spot | sma_trend_ride | ctl_stamp_gap | opened between epoch stamp and deploy boundary (control, expect 0) | 0 |  |
+| crypto_spot | strong_bull_trend | n_booked_all | paper, opened+closed < cut, booked close_reason | 156 |  |
+| crypto_spot | strong_bull_trend | n_register | id in register (19) | 4 |  |
+| crypto_spot | strong_bull_trend | n_total | not in register | 152 |  |
+| crypto_spot | strong_bull_trend | n_total_in_epoch | not in register, opened_at >= deploy boundary | 152 |  |
+| crypto_spot | strong_bull_trend | w_entry_fee_rate | not in register, in epoch, entry_fee_rate is not null | 152 |  |
+| crypto_spot | strong_bull_trend | w_total_fee | not in register, in epoch, total_fee is not null | 152 |  |
+| crypto_spot | strong_bull_trend | w_exit_price | not in register, in epoch, exit_price is not null | 152 |  |
+| crypto_spot | strong_bull_trend | w_net_pnl | not in register, in epoch, net_pnl is not null | 152 |  |
+| crypto_spot | strong_bull_trend | first_in_epoch | not in register, in epoch: min(opened_at) | 152 | 2026-09-20 21:43:35.189+00 |
+| crypto_spot | strong_bull_trend | ctl_stamp_gap | opened between epoch stamp and deploy boundary (control, expect 0) | 0 |  |
+| crypto_spot | support_bounce | n_booked_all | paper, opened+closed < cut, booked close_reason | 36 |  |
+| crypto_spot | support_bounce | n_register | id in register (19) | 0 |  |
+| crypto_spot | support_bounce | n_total | not in register | 36 |  |
+| crypto_spot | support_bounce | n_total_in_epoch | not in register, opened_at >= deploy boundary | 3 |  |
+| crypto_spot | support_bounce | w_entry_fee_rate | not in register, in epoch, entry_fee_rate is not null | 3 |  |
+| crypto_spot | support_bounce | w_total_fee | not in register, in epoch, total_fee is not null | 3 |  |
+| crypto_spot | support_bounce | w_exit_price | not in register, in epoch, exit_price is not null | 3 |  |
+| crypto_spot | support_bounce | w_net_pnl | not in register, in epoch, net_pnl is not null | 3 |  |
+| crypto_spot | support_bounce | first_in_epoch | not in register, in epoch: min(opened_at) | 3 | 2026-11-12 21:26:02.469+00 |
+| crypto_spot | support_bounce | ctl_stamp_gap | opened between epoch stamp and deploy boundary (control, expect 0) | 0 |  |
+| crypto_spot | volatility_edge | n_booked_all | paper, opened+closed < cut, booked close_reason | 15 |  |
+| crypto_spot | volatility_edge | n_register | id in register (19) | 0 |  |
+| crypto_spot | volatility_edge | n_total | not in register | 15 |  |
+| crypto_spot | volatility_edge | n_total_in_epoch | not in register, opened_at >= deploy boundary | 5 |  |
+| crypto_spot | volatility_edge | w_entry_fee_rate | not in register, in epoch, entry_fee_rate is not null | 5 |  |
+| crypto_spot | volatility_edge | w_total_fee | not in register, in epoch, total_fee is not null | 5 |  |
+| crypto_spot | volatility_edge | w_exit_price | not in register, in epoch, exit_price is not null | 5 |  |
+| crypto_spot | volatility_edge | w_net_pnl | not in register, in epoch, net_pnl is not null | 5 |  |
+| crypto_spot | volatility_edge | first_in_epoch | not in register, in epoch: min(opened_at) | 5 | 2026-10-12 11:47:28.665+00 |
+| crypto_spot | volatility_edge | ctl_stamp_gap | opened between epoch stamp and deploy boundary (control, expect 0) | 0 |  |
+| crypto_spot | vwap_bounce | n_booked_all | paper, opened+closed < cut, booked close_reason | 8 |  |
+| crypto_spot | vwap_bounce | n_register | id in register (19) | 0 |  |
+| crypto_spot | vwap_bounce | n_total | not in register | 8 |  |
+| crypto_spot | vwap_bounce | n_total_in_epoch | not in register, opened_at >= deploy boundary | 2 |  |
+| crypto_spot | vwap_bounce | w_entry_fee_rate | not in register, in epoch, entry_fee_rate is not null | 2 |  |
+| crypto_spot | vwap_bounce | w_total_fee | not in register, in epoch, total_fee is not null | 2 |  |
+| crypto_spot | vwap_bounce | w_exit_price | not in register, in epoch, exit_price is not null | 2 |  |
+| crypto_spot | vwap_bounce | w_net_pnl | not in register, in epoch, net_pnl is not null | 2 |  |
+| crypto_spot | vwap_bounce | first_in_epoch | not in register, in epoch: min(opened_at) | 2 | 2026-11-22 11:37:44.201+00 |
+| crypto_spot | vwap_bounce | ctl_stamp_gap | opened between epoch stamp and deploy boundary (control, expect 0) | 0 |  |
+| crypto_spot | vwap_pullback | n_booked_all | paper, opened+closed < cut, booked close_reason | 11 |  |
+| crypto_spot | vwap_pullback | n_register | id in register (19) | 0 |  |
+| crypto_spot | vwap_pullback | n_total | not in register | 11 |  |
+| crypto_spot | vwap_pullback | n_total_in_epoch | not in register, opened_at >= deploy boundary | 6 |  |
+| crypto_spot | vwap_pullback | w_entry_fee_rate | not in register, in epoch, entry_fee_rate is not null | 6 |  |
+| crypto_spot | vwap_pullback | w_total_fee | not in register, in epoch, total_fee is not null | 6 |  |
+| crypto_spot | vwap_pullback | w_exit_price | not in register, in epoch, exit_price is not null | 6 |  |
+| crypto_spot | vwap_pullback | w_net_pnl | not in register, in epoch, net_pnl is not null | 6 |  |
+| crypto_spot | vwap_pullback | first_in_epoch | not in register, in epoch: min(opened_at) | 6 | 2026-09-20 00:59:16.194+00 |
+| crypto_spot | vwap_pullback | ctl_stamp_gap | opened between epoch stamp and deploy boundary (control, expect 0) | 0 |  |
+| xstock_spot | mean_reversion | n_booked_all | paper, opened+closed < cut, booked close_reason | 4 |  |
+| xstock_spot | mean_reversion | n_register | id in register (19) | 0 |  |
+| xstock_spot | mean_reversion | n_total | not in register | 4 |  |
+| xstock_spot | mean_reversion | n_total_in_epoch | not in register, opened_at >= deploy boundary | 2 |  |
+| xstock_spot | mean_reversion | w_entry_fee_rate | not in register, in epoch, entry_fee_rate is not null | 2 |  |
+| xstock_spot | mean_reversion | w_total_fee | not in register, in epoch, total_fee is not null | 2 |  |
+| xstock_spot | mean_reversion | w_exit_price | not in register, in epoch, exit_price is not null | 2 |  |
+| xstock_spot | mean_reversion | w_net_pnl | not in register, in epoch, net_pnl is not null | 2 |  |
+| xstock_spot | mean_reversion | first_in_epoch | not in register, in epoch: min(opened_at) | 2 | 2026-11-17 16:57:55.066+00 |
+| xstock_spot | mean_reversion | ctl_stamp_gap | opened between epoch stamp and deploy boundary (control, expect 0) | 0 |  |
+| xstock_spot | morning_star | n_booked_all | paper, opened+closed < cut, booked close_reason | 169 |  |
+| xstock_spot | morning_star | n_register | id in register (19) | 2 |  |
+| xstock_spot | morning_star | n_total | not in register | 167 |  |
+| xstock_spot | morning_star | n_total_in_epoch | not in register, opened_at >= deploy boundary | 78 |  |
+| xstock_spot | morning_star | w_entry_fee_rate | not in register, in epoch, entry_fee_rate is not null | 78 |  |
+| xstock_spot | morning_star | w_total_fee | not in register, in epoch, total_fee is not null | 78 |  |
+| xstock_spot | morning_star | w_exit_price | not in register, in epoch, exit_price is not null | 78 |  |
+| xstock_spot | morning_star | w_net_pnl | not in register, in epoch, net_pnl is not null | 78 |  |
+| xstock_spot | morning_star | first_in_epoch | not in register, in epoch: min(opened_at) | 78 | 2026-11-10 15:05:52.594+00 |
+| xstock_spot | morning_star | ctl_stamp_gap | opened between epoch stamp and deploy boundary (control, expect 0) | 0 |  |
+| xstock_spot | pivot_shift | n_booked_all | paper, opened+closed < cut, booked close_reason | 130 |  |
+| xstock_spot | pivot_shift | n_register | id in register (19) | 1 |  |
+| xstock_spot | pivot_shift | n_total | not in register | 129 |  |
+| xstock_spot | pivot_shift | n_total_in_epoch | not in register, opened_at >= deploy boundary | 60 |  |
+| xstock_spot | pivot_shift | w_entry_fee_rate | not in register, in epoch, entry_fee_rate is not null | 60 |  |
+| xstock_spot | pivot_shift | w_total_fee | not in register, in epoch, total_fee is not null | 60 |  |
+| xstock_spot | pivot_shift | w_exit_price | not in register, in epoch, exit_price is not null | 60 |  |
+| xstock_spot | pivot_shift | w_net_pnl | not in register, in epoch, net_pnl is not null | 60 |  |
+| xstock_spot | pivot_shift | first_in_epoch | not in register, in epoch: min(opened_at) | 60 | 2026-11-10 15:10:02.346+00 |
+| xstock_spot | pivot_shift | ctl_stamp_gap | opened between epoch stamp and deploy boundary (control, expect 0) | 0 |  |
+| xstock_spot | range_trade | n_booked_all | paper, opened+closed < cut, booked close_reason | 23 |  |
+| xstock_spot | range_trade | n_register | id in register (19) | 0 |  |
+| xstock_spot | range_trade | n_total | not in register | 23 |  |
+| xstock_spot | range_trade | n_total_in_epoch | not in register, opened_at >= deploy boundary | 4 |  |
+| xstock_spot | range_trade | w_entry_fee_rate | not in register, in epoch, entry_fee_rate is not null | 4 |  |
+| xstock_spot | range_trade | w_total_fee | not in register, in epoch, total_fee is not null | 4 |  |
+| xstock_spot | range_trade | w_exit_price | not in register, in epoch, exit_price is not null | 4 |  |
+| xstock_spot | range_trade | w_net_pnl | not in register, in epoch, net_pnl is not null | 4 |  |
+| xstock_spot | range_trade | first_in_epoch | not in register, in epoch: min(opened_at) | 4 | 2026-11-12 20:15:02.856+00 |
+| xstock_spot | range_trade | ctl_stamp_gap | opened between epoch stamp and deploy boundary (control, expect 0) | 0 |  |
+| xstock_spot | sma_trend_ride | n_booked_all | paper, opened+closed < cut, booked close_reason | 224 |  |
+| xstock_spot | sma_trend_ride | n_register | id in register (19) | 0 |  |
+| xstock_spot | sma_trend_ride | n_total | not in register | 224 |  |
+| xstock_spot | sma_trend_ride | n_total_in_epoch | not in register, opened_at >= deploy boundary | 22 |  |
+| xstock_spot | sma_trend_ride | w_entry_fee_rate | not in register, in epoch, entry_fee_rate is not null | 22 |  |
+| xstock_spot | sma_trend_ride | w_total_fee | not in register, in epoch, total_fee is not null | 22 |  |
+| xstock_spot | sma_trend_ride | w_exit_price | not in register, in epoch, exit_price is not null | 22 |  |
+| xstock_spot | sma_trend_ride | w_net_pnl | not in register, in epoch, net_pnl is not null | 22 |  |
+| xstock_spot | sma_trend_ride | first_in_epoch | not in register, in epoch: min(opened_at) | 22 | 2026-11-11 13:18:13.253+00 |
+| xstock_spot | sma_trend_ride | ctl_stamp_gap | opened between epoch stamp and deploy boundary (control, expect 0) | 0 |  |
+| xstock_spot | strong_bull_trend | n_booked_all | paper, opened+closed < cut, booked close_reason | 216 |  |
+| xstock_spot | strong_bull_trend | n_register | id in register (19) | 2 |  |
+| xstock_spot | strong_bull_trend | n_total | not in register | 214 |  |
+| xstock_spot | strong_bull_trend | n_total_in_epoch | not in register, opened_at >= deploy boundary | 197 |  |
+| xstock_spot | strong_bull_trend | w_entry_fee_rate | not in register, in epoch, entry_fee_rate is not null | 197 |  |
+| xstock_spot | strong_bull_trend | w_total_fee | not in register, in epoch, total_fee is not null | 197 |  |
+| xstock_spot | strong_bull_trend | w_exit_price | not in register, in epoch, exit_price is not null | 197 |  |
+| xstock_spot | strong_bull_trend | w_net_pnl | not in register, in epoch, net_pnl is not null | 197 |  |
+| xstock_spot | strong_bull_trend | first_in_epoch | not in register, in epoch: min(opened_at) | 197 | 2026-11-09 15:06:16.183+00 |
+| xstock_spot | strong_bull_trend | ctl_stamp_gap | opened between epoch stamp and deploy boundary (control, expect 0) | 0 |  |
+| xstock_spot | vwap_bounce | n_booked_all | paper, opened+closed < cut, booked close_reason | 49 |  |
+| xstock_spot | vwap_bounce | n_register | id in register (19) | 0 |  |
+| xstock_spot | vwap_bounce | n_total | not in register | 49 |  |
+| xstock_spot | vwap_bounce | n_total_in_epoch | not in register, opened_at >= deploy boundary | 42 |  |
+| xstock_spot | vwap_bounce | w_entry_fee_rate | not in register, in epoch, entry_fee_rate is not null | 42 |  |
+| xstock_spot | vwap_bounce | w_total_fee | not in register, in epoch, total_fee is not null | 42 |  |
+| xstock_spot | vwap_bounce | w_exit_price | not in register, in epoch, exit_price is not null | 42 |  |
+| xstock_spot | vwap_bounce | w_net_pnl | not in register, in epoch, net_pnl is not null | 42 |  |
+| xstock_spot | vwap_bounce | first_in_epoch | not in register, in epoch: min(opened_at) | 42 | 2026-11-12 21:53:32.607+00 |
+| xstock_spot | vwap_bounce | ctl_stamp_gap | opened between epoch stamp and deploy boundary (control, expect 0) | 0 |  |
+| xstock_spot | vwap_pullback | n_booked_all | paper, opened+closed < cut, booked close_reason | 533 |  |
+| xstock_spot | vwap_pullback | n_register | id in register (19) | 7 |  |
+| xstock_spot | vwap_pullback | n_total | not in register | 526 |  |
+| xstock_spot | vwap_pullback | n_total_in_epoch | not in register, opened_at >= deploy boundary | 91 |  |
+| xstock_spot | vwap_pullback | w_entry_fee_rate | not in register, in epoch, entry_fee_rate is not null | 91 |  |
+| xstock_spot | vwap_pullback | w_total_fee | not in register, in epoch, total_fee is not null | 91 |  |
+| xstock_spot | vwap_pullback | w_exit_price | not in register, in epoch, exit_price is not null | 91 |  |
+| xstock_spot | vwap_pullback | w_net_pnl | not in register, in epoch, net_pnl is not null | 91 |  |
+| xstock_spot | vwap_pullback | first_in_epoch | not in register, in epoch: min(opened_at) | 91 | 2026-11-10 13:38:02.935+00 |
+| xstock_spot | vwap_pullback | ctl_stamp_gap | opened between epoch stamp and deploy boundary (control, expect 0) | 0 |  |
 
-*Source: `cell_active.csv` — 20 rows, printed whole.*
+*Source: `cell_active.csv` — 200 rows, printed whole.*
 
 | cls | strat | n_total | n_total_in_epoch | w_entry_fee_rate | w_entry_mode | first_in_epoch |
 |---|---|---|---|---|---|---|
@@ -347,7 +554,7 @@ The publication closes on `n_with_field = min(w_<required fields>)`. Present-by-
 
 *Source: `cell_vts.csv` — 24 rows, printed whole.*
 
-- **Register sum:** 19, which matches §4.1. ⚠️ **This dry run excluded by PREDICATE** (`cell_active.sql:15-21`: `close_reason in ('manual_stop','reset')` plus the two ids), while the register is BY ID. Today the two coincide: the predicate rows are exactly the 17 in `active_reg17` (whose predicate also admits `hard_reset` and `engine_stop_cleanup`, 0 each at the cut). They will not stay equal, so P-1 excludes on the register id list (Langston C-2).
+- **Register sum:** 19, which matches §4.1. ⚠️ **This dry run excluded by PREDICATE** (`cell_active.sql:15-21`: `close_reason in ('manual_stop','reset')` plus the two ids), while the register is BY ID. Today the two coincide: the predicate rows are exactly the 17 in `active_reg17` (whose predicate also admits `hard_reset` and `engine_stop_cleanup`, 0 each at the cut). They will not stay equal, so P-1 excludes on the register id list (Langston C-2). **Done at Step 3 (`2f3f61b73`):** the table above is the re-run by id, one row per metric with its predicate printed beside it, `first_in_epoch` now also excludes the register, and a control row `ctl_stamp_gap` counts rows opened between the epoch stamp and the deploy boundary. Compared cell by cell with the Step-2 predicate run: 20 cells in both, 0 differing values, and the control is 0 in all 20.
 - **ACTIVE cells:** every in-epoch row carries all four fields written.
 - **Empty cells:** the 18 (class × strategy) cells absent from the ACTIVE table are absent because no strategy booked there inside the KD-159 frame. They are reported as **zero eligible opportunities**, a separate state, never as zero-with-field.
 - **KD-159 reproduction:**
@@ -421,13 +628,28 @@ The publication closes on `n_with_field = min(w_<required fields>)`. Present-by-
 
 *Source: `manifest_all.csv` — 43 rows, printed whole.*
 
-  - **No trade-table rows are in the manifest.** That means the window has not opened yet, not that the tables are never archived: `closed_trades` is registered on the plain archive lane (`STORAGE_POLICY.md:50`), and registered is not exercised (the rule at `:210`). Its first row reaches 365 days on 2027-07-15. `vts_open_trades` is deleted, not archived (`:216/:218`).
+  - **No trade-table rows are in the manifest.** That means the window has not opened yet, not that the tables are never archived: `closed_trades` is registered on the plain archive lane (`STORAGE_POLICY.md:50`), and registered is not exercised (`:200`, `:228`). Its first row reaches 365 days on 2027-07-15. `vts_open_trades` is on the same archive-before-delete lane (`b75-retention-sweep.ts:271`, `closed = true`; the old hard delete is superseded, `STORAGE_POLICY.md:216`), also registered and not exercised; its first row is eligible 2027-05-11.
   - VTS `exit_decision_archive` objects (`vts_out`):
     - unverified-legacy warm migrated 05-01..06-01 ×1;
     - source-count-matched warm active 09-01..11-01 ×2;
     - unverified-legacy warm active 06-01..09-01 ×3;
     - unverified-legacy cold active 05-01..06-01 ×1.
-- **The trade-table cells are hot-only (C-1).** P-4 adds a fail-closed completeness check: if a hot table's earliest `closed_at` is later than a cell's epoch start, the cell is published as **expired hot, warm read owed**, never as a count. Dates: `closed_trades` becomes incomplete from 2027-07-15; `vts_open_trades` loses rows to the delete from 2027-05-11 and has no warm copy.
+- **The trade-table cells are hot-only (C-1).** P-4 adds a fail-closed completeness check (`p4_hot_check.sql` → `p4_hot_check.py`): for each source a cell reads, hot start = the later of (read time − the `data_lifecycle` key, read under `DATA_LIFECYCLE_SCOPE_SQL`) and the earliest row on the column the sweep ages by (`b75-retention-sweep.ts:225`, `:271`, `:276`). A missing or non-positive key **refuses** (as `parseLifecycleNumber`). If hot start is later than the cell's epoch start, the cell is published as **expired hot, warm read owed**, never as a count. Both trade tables are on the archive-before-delete lane but neither has been exercised, so no warm copy of a trade row has been proven to exist; this batch builds no warm read path for trade tables.
+  - Two different dates, kept apart: a table's **first row becomes eligible for deletion** on 2027-07-15 (`closed_trades`) and 2027-05-11 (`vts_open_trades`); a **cell becomes incomplete** only when its own epoch start leaves hot (the `hot_until` column below).
+  - Read 2026-12-06 19:37:43Z (`p4_hot_check.csv`). All six sources are complete from hot today:
+
+| population | cls | tbl | epoch_start | key_name | key_days | key_edge | data_edge | hot_start | state | hot_until |
+|---|---|---|---|---|---|---|---|---|---|---|
+| ACTIVE | crypto_spot | closed_trades | 2026-09-15 11:59:22+00 | closed_trades.hot_retention_days | 365 | 2025-12-06T19:37:43.498721+00:00 | 2026-07-15T06:18:24.493000+00:00 | 2026-07-15T06:18:24.493000+00:00 | hot_complete | 2027-09-15T11:59:22+00:00 |
+| ACTIVE | xstock_spot | closed_trades | 2026-11-07 19:06:27+00 | closed_trades.hot_retention_days | 365 | 2025-12-06T19:37:43.498721+00:00 | 2026-07-15T06:18:24.493000+00:00 | 2026-07-15T06:18:24.493000+00:00 | hot_complete | 2027-11-07T19:06:27+00:00 |
+| VTS | crypto_spot | vts_open_trades | 2026-11-07 15:15:11+00 | vts_open_trades.closed_gc_retention_days | 365 | 2025-12-06T19:37:43.498721+00:00 | 2026-05-11T00:06:25.984383+00:00 | 2026-05-11T00:06:25.984383+00:00 | hot_complete | 2027-11-07T15:15:11+00:00 |
+| VTS | crypto_spot | exit_decision_archive | 2026-11-07 15:15:11+00 | exit_decision_archive.hot_retention_days | 30 | 2026-11-06T19:37:43.498721+00:00 | 2026-11-01T00:05:32.395000+00:00 | 2026-11-06T19:37:43.498721+00:00 | hot_complete | 2026-12-07T15:15:11+00:00 |
+| VTS | xstock_spot | vts_open_trades | 2026-11-07 19:06:27+00 | vts_open_trades.closed_gc_retention_days | 365 | 2025-12-06T19:37:43.498721+00:00 | 2026-05-11T00:06:25.984383+00:00 | 2026-05-11T00:06:25.984383+00:00 | hot_complete | 2027-11-07T19:06:27+00:00 |
+| VTS | xstock_spot | exit_decision_archive | 2026-11-07 19:06:27+00 | exit_decision_archive.hot_retention_days | 30 | 2026-11-06T19:37:43.498721+00:00 | 2026-11-01T00:05:32.395000+00:00 | 2026-11-06T19:37:43.498721+00:00 | hot_complete | 2026-12-07T19:06:27+00:00 |
+
+*Source: `p4_hot_states.csv` — 6 rows, printed whole.*
+
+  - ⚠️ **Finding, folded into this batch (P-4):** `exit_decision_archive` keeps **30 days** hot and carries the VTS outcome link (`n_with_field`, §4.6). It stops holding the whole VTS epoch at **2026-12-07 15:15:11Z (crypto) and 19:06:27Z (xStock)**. From then on a hot-only run must publish the VTS outcome cells as *expired hot, warm read owed*. The `p6_vts.sql` header claim that an in-epoch row *"cannot lose its link to expiry here"* held only at the read and is corrected. **Consequence for the gate:** the VTS outcome count can be read complete from hot for about one more day; after that it needs the warm read (KD-163 lane), or the gate reads the VTS outcome from a source with a longer horizon. Which of those the gate takes is a Step-4 question for Langston. DISPOSITION: folded into this batch (P-4).
 - **The warm read is OWED, not done.**
   - Warm objects (Supabase Storage `dt-archive`, JSONL.gz) are readable only through `b75-rehydrate.ts`. That tool opens its own direct database connection (`:622`) and storage client (`:644`), which a crew session does not run (KD-96/KD-100).
   - P-4 performs it through the KD-163 authorized lane (`Langston Design Asks/KD-163_coltrane-consolidated-proposal_r1.md:29`; KD-164 `DECISIONS.md:188`) on two objects: one `signal_eval_archive` `source-count-matched` object and one `unverified-legacy` object. Each count is printed beside its `completeness_basis`.
@@ -450,7 +672,7 @@ The publication closes on `n_with_field = min(w_<required fields>)`. Present-by-
 | missing field | `calibration_state` on every row (present-by-default ⇒ not written; real) |
 | zero eligible opportunities | the 18 empty ACTIVE (class × strategy) cells (real) |
 | insufficient observed outcomes | e.g. `crypto_spot/defensive_hedge` ACTIVE, 1 in-epoch row (real) |
-| expired hot, read complete from warm | owed: the `source-count-matched` object at P-4 |
+| expired hot, read complete from warm | owed: the `source-count-matched` object at P-4; the VTS outcome link enters this state on 2026-12-07 (§4.4) |
 | warm copy of known-incomplete basis | owed: the `unverified-legacy` object at P-4, `completeness_basis` printed |
 
 **Linked VTS outcomes.**
@@ -579,7 +801,7 @@ The cells hand to CC-A (rows 126/127/128) with each table's object, population a
 | **P-1** | Commit the extract queries (the `.sql` files in the evidence folder) as the registered instrument. Pin each epoch boundary to its deploy record, not to `updated_at`. **Exclude on the register id list, not a predicate (C-2),** and report any row that matches the manual/reset predicate but is missing from the register as a **register-candidate**. Every `w_<field>` uses `is not null`, `w_exit_price` included (it read `> 0` in the dry run, C-6), and each count prints its predicate beside it. | §4.1 epochs; §4.3 |
 | **P-2** | Create the **ACTIVE register** (19 candidate rows, by id) with an `ADJUSTMENT_FRAMEWORK` row and a Step-10 row. The register is the exclusion's only source; the predicate only nominates candidates (C-2). | §4.1 F-1; §4.3 |
 | **P-3** | Finish the census: establish `updateClosedTrade`'s field reach from every caller's payload. | §3.1 |
-| **P-4** | Retention seam: read horizons through `hot-horizon.ts` (reuse; nothing new). Perform the **warm read** of one `source-count-matched` and one `unverified-legacy` object through the KD-163 authorized rehydrate lane, `completeness_basis` printed beside each count. **Trade-table cells are hot-only (C-1):** a fail-closed check publishes a cell as *expired hot, warm read owed* when the hot table's earliest `closed_at` is later than the cell's epoch start. Named dates: `closed_trades` 2027-07-15 (plain archive lane, `STORAGE_POLICY.md:50`); `vts_open_trades` 2027-05-11 (delete, no warm copy). A trade-table warm path is not built in this batch. | §4.2; §4.4 F-3, F-4 |
+| **P-4** | Retention seam: read horizons through `hot-horizon.ts` (reuse; nothing new). Perform the **warm read** of one `source-count-matched` and one `unverified-legacy` object through the KD-163 authorized rehydrate lane, `completeness_basis` printed beside each count. **Trade-table cells are hot-only (C-1):** a fail-closed check publishes a cell as *expired hot, warm read owed* when the hot table's earliest `closed_at` is later than the cell's epoch start. First rows eligible for deletion: `closed_trades` 2027-07-15 (plain archive lane, `STORAGE_POLICY.md:50`); `vts_open_trades` 2027-05-11 (same lane, `b75-retention-sweep.ts:271`). Both registered, not exercised (`STORAGE_POLICY.md:200`, `:228`). A trade-table warm path is not built in this batch. **Done (`d1f46a687`):** all six sources complete from hot at the 2026-12-06 read; the VTS outcome link (`exit_decision_archive`, 30 days) expires from hot 2026-12-07 15:15:11Z / 19:06:27Z (§4.4). | §4.2; §4.4 F-3, F-4 |
 | **P-5** | Detection proof: keep the O-4 comparator and both controls. Add **positive controls for every zero** (`hard_reset`, `record_restored_from_position`). | §4.5 F-7, F-8 |
 | **P-6** | State table: emit the six states per cell. Apply the VTS outcome link (`exit_decision_archive`) with the maker-deadline and weekend rows classified. | §4.6 |
 | **P-7** | Verdicts: MET / UNDERPOWERED / STRUCTURALLY UNOBSERVED per cell. Langston rules on the rule; anything binding enablement goes to Kyle. | §4.7 F-5 |
