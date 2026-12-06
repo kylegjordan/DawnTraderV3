@@ -3,7 +3,8 @@
  *
  * The loop returns before the RTB promotion pass while settings are stale, so the pass's RESTORE_GLOBAL streak alert
  * can never fire for this cause. `PromotionPauseAlertTracker` raises one alert once the pause has held 15 min and
- * resolves it on the first tick back within the ceiling. Exercised here with injected raise/resolve/clock; the engine
+ * resolves it on the first tick back within the ceiling — once the dispatcher has promoted the row (Gate A r2: a still-
+ * scheduled row defers the clear and it is retried every tick). Exercised here with injected raise/resolve/openRow/clock; the engine
  * wiring is proven by a source fence (the engine cannot be booted in this suite).
  */
 import { describe, it, expect } from 'vitest';
@@ -25,9 +26,12 @@ function harness(mode = 'paper') {
   const logs: string[] = [];
   let raiseImpl: () => Promise<void> = async () => {};
   let resolveImpl: () => Promise<void> = async () => {};
+  // default: an open row a person has already been told about (the dispatcher promoted it)
+  let openRowImpl: () => Promise<{ fired_at: string | null } | null> = async () => ({ fired_at: '2027-01-01T00:00:00.000Z' });
   const tracker = new PromotionPauseAlertTracker(mode, {
     raise: async (o) => { raised.push(o); await raiseImpl(); },
     resolve: async (k) => { resolved.push(k); await resolveImpl(); },
+    openRow: async () => openRowImpl(),
     now: () => now,
     log: (m) => logs.push(m),
   });
@@ -36,6 +40,7 @@ function harness(mode = 'paper') {
     advance: (ms: number) => { now += ms; },
     setRaise: (f: () => Promise<void>) => { raiseImpl = f; },
     setResolve: (f: () => Promise<void>) => { resolveImpl = f; },
+    setOpenRow: (f: () => Promise<{ fired_at: string | null } | null>) => { openRowImpl = f; },
   };
 }
 
@@ -117,13 +122,70 @@ describe('PromotionPauseAlertTracker', () => {
     expect(h.resolved).toHaveLength(1);
   });
 
-  it('a failed resolve is logged, not retried every tick', async () => {
+  it('a FAILED resolve is logged and not retried; a DEFERRED one is retried (Gate A r2)', async () => {
     const h = harness();
     h.setResolve(async () => { throw new Error('locked'); });
-    h.tracker.onFresh(); h.tracker.onFresh(); h.tracker.onFresh();
-    await flush(); await flush();
+    h.tracker.onFresh(); await flush(); await flush();
+    h.tracker.onFresh(); await flush(); await flush();
+    h.tracker.onFresh(); await flush(); await flush();
     expect(h.resolved).toHaveLength(1);
-    expect(h.logs.join('\n')).toMatch(/alert resolve failed .*locked/);
+    expect(h.logs.join('\n')).toMatch(/alert resolve failed .*not retried.*locked/);
+    // a failed READ of the row is a failure too, not a deferral
+    const r = harness();
+    r.setOpenRow(async () => { throw new Error('unreadable'); });
+    r.tracker.onFresh(); await flush(); await flush();
+    r.tracker.onFresh(); await flush(); await flush();
+    expect(r.resolved).toEqual([]);
+    expect(r.logs.filter((l) => /resolve failed .*unreadable/.test(l))).toHaveLength(1);
+  });
+
+  it('a row still SCHEDULED (fired_at null) defers the clear: no resolve, logged once, retried each tick until promoted', async () => {
+    const h = harness();
+    let firedAt: string | null = null;
+    h.setOpenRow(async () => ({ fired_at: firedAt }));
+    for (let i = 0; i < 4; i++) { h.tracker.onFresh(); await flush(); await flush(); }
+    expect(h.resolved).toEqual([]);
+    expect(h.logs.filter((l) => /resolve is deferred until the dispatcher promotes the row/.test(l))).toHaveLength(1);
+    firedAt = '2027-01-01T00:15:00.000Z'; // the dispatcher promoted it and a person was told
+    h.tracker.onFresh(); await flush(); await flush();
+    h.tracker.onFresh(); await flush(); await flush();
+    expect(h.resolved).toEqual([promotionPauseAlertKey('paper')]);
+  });
+
+  it('a pause that clears one tick past the hold is not resolved before anyone was told', async () => {
+    const h = harness();
+    h.tracker.onFresh(); await flush(); h.resolved.length = 0;
+    let firedAt: string | null = null;
+    h.setOpenRow(async () => ({ fired_at: firedAt }));
+    h.tracker.onStale('r'); h.advance(PROMOTION_PAUSE_ALERT_MS); h.tracker.onStale('r');
+    h.advance(30_000);
+    expect(h.tracker.onFresh()).toBe(true);
+    await flush(); await flush();
+    expect(h.raised).toHaveLength(1);
+    expect(h.resolved).toEqual([]);
+    firedAt = '2027-01-01T00:15:00.000Z';
+    h.tracker.onFresh(); await flush(); await flush();
+    expect(h.resolved).toHaveLength(1);
+  });
+
+  it('no open row: nothing to resolve, and the tracker stops checking', async () => {
+    const h = harness();
+    let reads = 0;
+    h.setOpenRow(async () => { reads++; return null; });
+    h.tracker.onFresh(); await flush(); await flush();
+    h.tracker.onFresh(); await flush(); await flush();
+    expect(h.resolved).toEqual([]);
+    expect(reads).toBe(1);
+  });
+
+  it('a fresh process that finds a scheduled row from an earlier one defers too', async () => {
+    const h = harness();
+    h.setOpenRow(async () => ({ fired_at: null }));
+    h.tracker.onFresh(); await flush(); await flush();
+    expect(h.resolved).toEqual([]);
+    h.setOpenRow(async () => ({ fired_at: '2027-01-01T00:15:00.000Z' }));
+    h.tracker.onFresh(); await flush(); await flush();
+    expect(h.resolved).toHaveLength(1);
   });
 
   it('the hold is a fixed 15 minutes (independent of the ceiling, which may itself be unreadable)', () => {
@@ -154,5 +216,10 @@ describe('engine wiring and actor', () => {
     expect(src).toMatch(/this\.mode = mode;\s*this\.promotionPauseTracker = this\.createPromotionPauseTracker\(\);/);
     expect(src).toMatch(/resolveAlertsByDedupeKey\(key, PROMOTION_PAUSE_ALERT_ACTOR, PROMOTION_PAUSE_ALERT_EVIDENCE, 'engine'\)/);
     expect(src).toMatch(/dedupe_key: key,/);
+  });
+
+  it('the engine reads the open row for the deferred clear from the alert file, skipping resolved rows', () => {
+    const src = read('server/services/active-execution-engine.ts');
+    expect(src).toMatch(/openRow: async \(key\) => \{\s*const \{ readAllAlerts \} = await import\('\.\/system-alerts\.js'\);\s*return readAllAlerts\(\)\.find\(\(a\) => a\.dedupe_key === key && a\.state !== 'resolved'\) \?\? null;/);
   });
 });

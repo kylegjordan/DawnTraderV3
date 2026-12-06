@@ -195,6 +195,7 @@ describe('PL-7 layer 2 — the engine close paths go through the latch', () => {
     const dropBody = methodBody(AEE, 'private async _dropUnfilledMakerBody(');
     const closeBody = methodBody(AEE, 'private async _closePositionBody(');
     expect(closeBody.length).toBeGreaterThan(10_000); // the slice reached the large body, not a stub
+    expect(dropBody.length).toBeGreaterThan(1_000); // same check for the drop body (Langston Gate A r2)
     for (const body of [dropBody, closeBody]) expect(body).not.toMatch(REENTRY);
     const staleStart = AES.indexOf('async function closeStaleRecordAtReferenceBody(');
     expect(staleStart).toBeGreaterThan(0);

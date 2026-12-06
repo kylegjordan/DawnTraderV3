@@ -102,7 +102,7 @@ describe('PL-2 — the position read falls back only on an outage', () => {
   it('a non-outage error still throws', () => {
     const catchBlock = blockAfter(tail, '} catch (readErr)');
     expect(catchBlock).toContain('const fallback = this._outageFallbackPositions(readErr);');
-    expect(helper).toContain('if (!isDbOutage(readErr)) throw readErr;');
+    expect(helper).toContain('if (!isDbConnectionClassError(readErr)) throw readErr;');
   });
   it('with no earlier good list it says "not checked" and returns', () => {
     const catchBlock = blockAfter(tail, '} catch (readErr)');
@@ -286,9 +286,12 @@ describe('PL-6 — server boot', () => {
   it('installs the backstop before the boot function runs', () => {
     const install = INDEX.indexOf('installUnhandledRejectionBackstop();');
     const boot = INDEX.indexOf('(async () => {');
-    expect(INDEX).toContain('import { installUnhandledRejectionBackstop } from "./unhandled-rejection-backstop";');
+    expect(INDEX).toContain('import { installUnhandledRejectionBackstop, handleBootFailure } from "./unhandled-rejection-backstop";');
     expect(install).toBeGreaterThan(0);
     expect(boot).toBeGreaterThan(install);
+  });
+  it('the boot function ends in the boot-failure catch (Gate D flag 1): a throw logs, alerts and exits for PM2', () => {
+    expect(INDEX.trimEnd().endsWith('})().catch(handleBootFailure);')).toBe(true);
   });
   it('the lazy-load step is wrapped so the steps after it still run', () => {
     const lazy = INDEX.indexOf("await import('./startup/lazy-loader')");

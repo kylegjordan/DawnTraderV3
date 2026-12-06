@@ -97,8 +97,10 @@ export class PaperOrderPlacer implements OrderPlacer {
    * ⛔ B-FEED-MISMATCH-FIX P1/P2 — A COLD BOOK NO LONGER BOOKS `requestedPrice`. `requestedPrice` is
    * whatever the caller had (a mark on the exit monitor, and until this batch an ENTRY price on a
    * no-price flatten), so the old arm booked a price nobody bid. Now:
-   *   - cold + `coldBookReferencePrice` (a stopped-engine flatten ONLY) → that OBSERVED price worsened by
-   *     the penalty — the engine stamps it `synthetic_reference` and keeps it out of learning capture;
+   *   - cold + `coldBookReferencePrice` → that OBSERVED price worsened by the penalty. Two callers pass one: a
+   *     stopped-engine flatten, and (B-DB-UNREACHABLE-POSTURE PL-2, Langston Step-4 Gate C flag 1) the recovery booking
+   *     of an exit HELD during a database outage, whose reference is the price captured at the hit. The engine stamps
+   *     the flatten `synthetic_reference` and keeps it out of learning capture;
    *   - cold otherwise → `rejected` (`cold_book`) ⇒ the C3 rule leaves the position OPEN and the next exit
    *     cycle retries (bounded by the engine's `cold_refusal_cap`);
    *   - config missing → `rejected` (`no_depth_config`), never a zero-slippage exit — ⚠️ THIS INCLUDES A FLATTEN: with
@@ -135,7 +137,7 @@ export class PaperOrderPlacer implements OrderPlacer {
       fillPrice = referenceFillPrice(req.coldBookReferencePrice, penaltyBps); // B-CLOSE-WRITER-COSTS P-11: the shared form
       closeSplit = { branch: 'cold_reference', walkedQty: 0, extrapolatedQty: req.quantity };
       console.warn(
-        `[PaperOrderPlacer][CLOSE_COLD_BOOK_REFERENCE] ${req.symbol} pos=${req.positionId} — no live bids; flatten booked at observed reference ${req.coldBookReferencePrice}*(1-${penaltyBps}bps)`,
+        `[PaperOrderPlacer][CLOSE_COLD_BOOK_REFERENCE] ${req.symbol} pos=${req.positionId} — no live bids; close booked at observed reference ${req.coldBookReferencePrice}*(1-${penaltyBps}bps)`,
       );
     } else {
       console.warn(

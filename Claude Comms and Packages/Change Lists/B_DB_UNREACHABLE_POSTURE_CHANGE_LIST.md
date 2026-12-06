@@ -1,6 +1,6 @@
 # B-DB-UNREACHABLE-POSTURE (#1260) — Step 4 change list
 
-**READY AT:** `30e65eec2` (code + the §13.6 fence test), on `origin/migration/aws-supabase` once pushed (the push follows CI 4/4 on `b3fcbdd72`). Every `path:line` below is quoted at `30e65eec2` unless a fold block names its own ref. **r2:** Gate A and Gate B folds at the commit after `e78590131` (see the fold blocks).
+**READY AT:** `30e65eec2` (code + the §13.6 fence test), on `origin/migration/aws-supabase` once pushed (the push follows CI 4/4 on `b3fcbdd72`). Every `path:line` below is quoted at `30e65eec2` unless a fold block names its own ref. **r2:** Gate A and Gate B folds at `c1d3d9ab6` (see the fold blocks). **r3:** Gate C and Gate D send-backs plus the Gate A r2 deferred clear, at the commit after `c1d3d9ab6` — see *Gate C fold (r3)*, *Gate D fold (r3)* and *Gate A fold (r3)*. ⚠️ **r3 REMOVES THE PL-0 PROBE ARM** (Gate C FINDING-3): every probe-arm line below (`DB_OUTAGE_PROBE_FRESH_MS`, `probeReportsOutage`, `isDbOutage`, `dbOutageActive`) is marked SUPERSEDED where it stands and is true only at `30e65eec2`/`c1d3d9ab6`.
 
 | # | field | value |
 |---|---|---|
@@ -40,6 +40,7 @@ Local: the seven new suites pass; check-tsc-baseline 314 = 314. Full-suite resid
 ## GATE A — PL-0 outage predicate · PL-1 settings-age gate · PL-5 boot wait
 
 ### PL-0 `server/db-outage.ts` (NEW) — the ONE outage predicate
+> ⚠️ **SUPERSEDED at r3:** `DB_OUTAGE_PROBE_FRESH_MS`, `probeReportsOutage` and `isDbOutage` below are DELETED (Gate C FINDING-3). At r3 the file exports only `isDbConnectionClassError`. The block is kept as the record of what Gates A-C read.
 ```ts
 export const DB_OUTAGE_PROBE_FRESH_MS = 15_000;
 const OUTAGE_CLASSES = new Set<DbErrorClass>(['refused', 'connect_timeout', 'terminated', 'acquire_timeout']);
@@ -65,7 +66,7 @@ export function isDbOutage(err: unknown, now: number = Date.now()): boolean {   
 }
 ```
 - An auth or TLS failure is NEVER an outage (a wrong password must not look like a network blip and be retried into a Supabase ban). `ENOTFOUND` is deliberately not transient.
-- **Stated limit:** the probe arm exists only after the health monitor starts, and not at all with `ENGINE_HEALTH_MONITOR_ENABLED=false`; a null probe is never an outage.
+- ~~**Stated limit:** the probe arm exists only after the health monitor starts, and not at all with `ENGINE_HEALTH_MONITOR_ENABLED=false`; a null probe is never an outage.~~ **Moot at r3 — the probe arm is gone.**
 
 ### PL-1 `server/services/settings-staleness-gate.ts` (NEW) + three engine sites
 ```ts
@@ -105,7 +106,7 @@ Engine sites: `active-execution-engine.ts:1536` (continuous promotion pauses), `
 
 ### Gate A fold (r2) — at the commit that follows `e78590131`
 - **PL-1 pause alert (the SEND BACK).** `settings-staleness-gate.ts` adds `PromotionPauseAlertTracker`: the loop calls `onStale(reason)` on every refused pass and `onFresh()` on every pass in the ceiling (`active-execution-engine.ts:1568-1577` at the fold). After **15 min** paused (`PROMOTION_PAUSE_ALERT_MS`, fixed and deliberately NOT a multiple of the ceiling, because the ceiling row being unreadable is itself one of the feeders) it raises ONE file-queue alert, `breakage`/`warning`, dedupe key `promotion-paused-settings-stale:<mode>`; the first pass back resolves every open row with that key (`resolveAlertsByDedupeKey`, actor `active-promotion-loop`, evidence `#1260`, transport `engine`). The first in-ceiling pass of each process also clears a row an earlier process left open. The file queue is used because it works with the database down. The alert body says the pause is keyed on settings AGE, not proof of an outage, and names the three feeders: the database reachability alerts, a wedged per-module refresh, a missing ceiling row. New canonical machine actor `active-promotion-loop` in `ALERT_ACTORS`. Tests: `b-db-unreachable-posture-pl1-pause-alert.test.ts` (11; the wiring fence fails when the `onFresh` call is removed — mutation run).
-- **PL-0 doc limits** (`db-outage.ts` header): (a) the 15 s probe window is coupled to the pool's 10 s `connectionTimeoutMillis` (`db.ts:100`) — raise that past 15 s and a failing probe can land outside the window, silencing the probe arm; (b) a database that accepts connections and then answers nothing is NOT an outage — it surfaces as `statement_timeout` 25 s / `query_timeout` 30 s (`db.ts:81-82`), and `query_timeout` is deliberately not an outage class.
+- **PL-0 doc limits** (`db-outage.ts` header): ~~(a) the 15 s probe window is coupled to the pool's 10 s `connectionTimeoutMillis` (`db.ts:100`) — raise that past 15 s and a failing probe can land outside the window, silencing the probe arm;~~ **(a) moot at r3, the probe arm is removed;** (b) a database that accepts connections and then answers nothing is NOT an outage — it surfaces as `statement_timeout` 25 s / `query_timeout` 30 s (`db.ts:81-82`), and `query_timeout` is deliberately not an outage class.
 - **PL-5 doc note** (`db-boot-wait.ts` header): all four wait sites run before `server.listen` (`index.ts:1071`), so a boot that waits a long time is paged by the out-of-process liveness watchdog's HTTP check (`staging-liveness-watchdog.mjs:268`, ~10 min debounce) as well as by `db-boot-wait`; that also covers a step stuck on `acquire_timeout`.
 - **Flag 6 → pre-audit item 4:** the flapping-database boundary is now written there (each crash inside PM2's `min_uptime` counts toward its restart limit).
 
@@ -149,6 +150,7 @@ Per-position close latch + per-mode shared/exclusive gate with writer preference
 ## GATE C — PL-2/PL-3/PL-4: watch held positions through an outage, hold hits, book once on recovery
 
 ### PL-2 the cycle — `active-execution-engine.ts:2860-2919`
+> ⚠️ **SUPERSEDED at r3** (Gate C CN-2 and FINDING-3): `isDbOutage(readErr)` is now `isDbConnectionClassError(readErr)` and `const outage = positionsReadFailed || dbOutageActive()` is now `const outage = positionsReadFailed`. See *Gate C fold (r3)*.
 ```ts
   private _outageFallbackPositions(readErr: unknown) {
     if (!isDbOutage(readErr)) throw readErr;                       // any other error still throws
@@ -236,12 +238,49 @@ Loop guards: `active-execution-engine.ts:1466` `tclActivatedHandler`, `:1479` `t
 **Gate D — attack these:**
 1. ⚠️ **BEHAVIOUR CHANGE: the process no longer exits on an unhandled rejection** (Node default). `uncaughtException` is NOT handled and still exits. Is "keep running + critical alert" right for every rejection, or should some still end the process?
 2. **The initial `await this.monitoringCycle()` is not wrapped** — a throw there still fails the start, as before.
-3. **TCL watchdog double start (pre-audit §13.9, disposition 4 — review at Step 4):** pre-existing, not caused by this batch. The watchdog has two boot starters (the engine start, `active-execution-engine.ts:1721` via the resume at `index.ts:614`, and `server/startup/trading-bootstrap.ts:65`), and a second `start()` resets activation state and the failsafe clock (`tcl_watchdog.ts:79-92`); today that moves the failsafe clock later by the seconds between the two. Already named in `RTB_REFRESH_AUDIT_2026-07-18.md:22`. Say whether it is homed; a new row needs Kyle's agreement. Unchanged here.
+3. **TCL watchdog double start (pre-audit §13.9, disposition 4 — review at Step 4):** pre-existing, not caused by this batch. The watchdog has two boot starters (the engine start, `active-execution-engine.ts:1721` via the resume at `index.ts:614`, and `server/startup/trading-bootstrap.ts:65`), and a second `start()` resets activation state and the failsafe clock (`tcl_watchdog.ts:79-92`); today that moves the failsafe clock later by the seconds between the two. ~~Already named in `RTB_REFRESH_AUDIT_2026-07-18.md:22`.~~ **CORRECTED (Langston, Gate D): that citation is Mechanism A's RTB-refresh starter pair, not the watchdog — a line-number collision. NOT homed** (0 matches in `RUNNING_ISSUES.md`). Magnitude also understated: a second `start()` sets `isActive=false`, so if the TCL activated in the gap between the two starts the second start DE-ACTIVATES it. Disposition: a proposal for Kyle's list through PM Claude — no row, nothing in this batch. Unchanged here.
 
 ---
 
 ## Residuals stated (not claimed fixed)
-- Probe arm absent before the health monitor starts / when it is disabled (PL-0).
+- ~~Probe arm absent before the health monitor starts / when it is disabled (PL-0).~~ Moot at r3 — the probe arm is removed.
+- A database that accepts connections and answers nothing is not an outage (PL-0 limit (b)).
+- No timeout on the shared/position side of the latch; only `withModeExclusive` has the 30 s refusal (PL-7, Gate B flag 5).
+- `executionEngine.stop()` throwing (Gate A flag-4 residual).
+- An xStock outage hit can be held back up to the 5-minute discontinuity ceiling (PL-3, Gate C flag 6; stated in the docstring).
+- A stranded hit is retried by `_bookOutageHits` on every good cycle (Gate C flag 5; SIM line owed at Step 10).
 - Boot does not watch positions from the outage copy (PL-4).
 - Latch not re-entrant; reset gate covers the database step only; `_dropUnfilledMaker`, `dropPendingMakerOnFlatten`, the operation queue rely on the primary guard alone (PL-7).
 - `uncaughtException` still ends the process (PL-6).
+
+---
+
+## r3 FOLDS — Langston Gate C (`1578997602089697453`), Gate D (`1578999959343210557`), Gate A r2 re-check
+
+Line numbers in these blocks are at the r3 commit.
+
+### Gate C fold (r3)
+- **BLOCKER-1 — folded STRICTER than asked.** The ask was to refuse a `target_hit` capture when the taker fallback is not permitted or a rest stands. r3 never captures a PAPER target at all: `outageArmCapturesHit(mode, isTarget) = !(isTarget && mode === 'paper')` (`active-execution-engine.ts:652`). Reason in its docstring: on the normal path a paper target always rests first as a maker order (even under `maker_preferred` with no rest up), and that lifecycle needs the database; booking the captured price as a taker would be a fill the normal path never makes. The position stays open and the first good cycle runs the normal rest lifecycle on that cycle's prices. Logged once per position per outage through `outageTargetDeferred` (`:1482`, cleared when an outage starts and ends; site `:4785-4795`). A LIVE target is captured (live closes a target as a taker); stop-class hits are captured in both modes.
+- **BLOCKER-1, second half — the convert stamp.** A paper stop captured while a target rest stands carries `exitRest {restedAtPrice, placedAtMs, outcome:'convert'}` and the saved `targetExitFillPolicy`, read from the last good row (`outageHitRestStamps`, `:662`; spread into the hit at `:4806`/`:4829`), the same stamps the normal stop-during-rest path passes. An unreadable placement time is `null`, never a guess. The copy (`parseOutagePositionsFile`) refuses a hit whose stamp is not whole: a non-`convert` outcome, a non-positive rest price, or a policy outside the two maker policies. `_bookOutageHits` passes both keys to `closePosition` only when present.
+- **CHANGES-2 — `_outageFallbackPositions` uses `isDbConnectionClassError`** (`:2957`).
+- **FINDING-3 — the posture switches only on a failed positions read** (`const outage = positionsReadFailed;`, `:2979`). That left the probe arm with no production caller, so it is DELETED rather than left lingering (rule 18): `DB_OUTAGE_PROBE_FRESH_MS`, `probeReportsOutage`, `isDbOutage`, the `dbOutageActive` use. Never deployed, so no `DELETED_COMPONENTS_LOG` entry. The probe itself still feeds the reachability page (`db-pool-alerts.ts`). Every other PL caller already held an error and used the error arm. The `db-outage.ts` header records the removal and why.
+- **Flag 1 — text:** `order-placer.ts` header names both callers of the cold-reference branch (the stopped-engine flatten and the PL-2 recovery booking); the log line says "close booked", not "flatten booked" (`:140`).
+- **Flag 4 — by design, recorded:** an outage with N held positions raises at most one page per position, each on its own price-skip key (`other` family).
+- **Flag 5 — SIM line owed at Step 10:** a hit that cannot book is retried by `_bookOutageHits` on every good cycle.
+- **Flag 6 — docstring:** `tec-evaluator.ts:582` states that the detector's `gapSeconds` runs from that key's last consult, that a deferral is bounded by the 5-minute ceiling, and that a deferral never invents a booking.
+- **Test note — behavioural tests added:** `b-db-unreachable-posture-gate-cd.test.ts` (new): `outageArmCapturesHit`; `outageHitRestStamps` (5 cases); the copy round-trips a valid stamp and refuses three malformed ones; `_bookOutageHits` (6 cases: stamps and provenance reach `closePosition`; no stamps ⇒ neither key; a position gone ⇒ discarded unclosed; a refused close ⇒ kept; an outage-class error stops the pass; any other error keeps that hit and continues); `_outageFallbackPositions` (3); `_outageCycleTransition` (4: a good read never switches the posture; a failed read starts the outage once and writes the copy; the first good cycle books, drops booked ids and ends the outage; a hit still held keeps it open).
+
+### Gate D fold (r3)
+- **Flag 1 — the terminal boot catch.** `server/index.ts:1787` is now `})().catch(handleBootFailure);` (import `:231`). `reportBootFailureAndExit` (`unhandled-rejection-backstop.ts:131`) logs, writes ONE critical `boot-aborted` alert (category `breakage`, the file queue, no database), and calls `exit(1)` in a `finally`, so the exit runs whatever the alert does; the alert write is bounded at 5 s (`BOOT_FAILURE_ALERT_TIMEOUT_MS`) so a stuck queue-file lock cannot hold a failed boot alive. The boot path is fail-loud again and PM2 restarts it as before; the backstop covers only the post-boot loops. Tests: 4 cases (written ⇒ alert then exit 1; write fails ⇒ logged, exit 1; write hangs ⇒ bounded, exit 1; `addAlert` throwing synchronously ⇒ exit 1).
+- **Flag 2 — PROCEED, nothing to change.**
+- **Flag 3 — code unchanged; write-up corrected above** (citation dropped, de-activation case stated, not homed, proposal to PM Claude).
+
+### Gate A fold (r3) — the deferred clear
+- `addAlert` writes a SCHEDULED row (`fired_at` null) that only the dispatcher's `fire-due` promotes. A resolve before promotion would clear an alert nobody was told about. So the tracker reads the open row (`openRow`, the engine reads it from the alert file and skips resolved rows) and resolves only once `fired_at` is set. A still-scheduled row DEFERS the clear: logged once per wait, retried every in-ceiling tick. A FAILED clear (the row read or the resolve throws) is logged and not retried; the row stays open for a person. No open row ⇒ nothing to resolve and the tracker stops checking. Header: `settings-staleness-gate.ts:80-86`.
+- Reach-limit clauses added there: the alert is keyed on settings age, not proof of an outage.
+- `staging-liveness-watchdog.mjs:348` text corrected.
+- `pl7-latch.test.ts`: the drop-body slice asserts `> 1,000` chars so the fence reaches the real body.
+- Tests: `pl1-pause-alert` +5 (deferred until promoted, then resolved; a pause that clears one tick past the hold is not resolved before anyone was told; no open row stops checking; a fresh process that finds an earlier scheduled row defers too; failed vs deferred) and a source fence on the engine's `openRow`.
+
+### r3 local
+9 posture suites, 182/182. `check-tsc-baseline` 314 = 314.

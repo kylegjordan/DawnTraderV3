@@ -1,12 +1,12 @@
 /**
- * B-DB-UNREACHABLE-POSTURE PL-0 (#1260) — the one outage predicate: the error arm and the probe arm.
- * Pure tests: probe results are passed in; nothing here touches a database.
+ * B-DB-UNREACHABLE-POSTURE PL-0 (#1260) — the one outage predicate (the error arm; the probe arm was removed at
+ * Langston Step-4 Gate C FINDING-3). Pure tests: nothing here touches a database.
  */
-import { describe, it, expect, beforeEach } from 'vitest';
-import {
-  isDbConnectionClassError, probeReportsOutage, dbOutageActive, isDbOutage, DB_OUTAGE_PROBE_FRESH_MS,
-} from '../../db-outage';
-import { publishProbe } from '../../db-reachability-probe';
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import * as outage from '../../db-outage';
+import { isDbConnectionClassError } from '../../db-outage';
 
 const err = (o: { code?: string; message?: string; cause?: unknown; errors?: unknown[] }) => Object.assign(new Error(o.message ?? 'x'), o);
 
@@ -52,41 +52,13 @@ describe('isDbConnectionClassError (the error arm) — which failures mean "the 
   });
 });
 
-describe('probeReportsOutage (the probe arm)', () => {
-  const T = 1_000_000;
-  it('no probe yet, or the monitor is off (null) — not an outage', () => {
-    expect(probeReportsOutage(T, null)).toBe(false);
+describe('the probe arm is gone (Gate C FINDING-3)', () => {
+  it('the module exports the error arm only — no caller can switch a posture on the probe alone', () => {
+    expect(Object.keys(outage).sort()).toEqual(['isDbConnectionClassError']);
   });
-  it('a good beat — not an outage', () => {
-    expect(probeReportsOutage(T, { ok: true, queryMs: 3, at: T - 1000 })).toBe(false);
-  });
-  it('a failed beat that started inside the window — an outage, up to and including the edge', () => {
-    expect(probeReportsOutage(T, { ok: false, error: new Error('x'), at: T - 1 })).toBe(true);
-    expect(probeReportsOutage(T, { ok: false, error: new Error('x'), at: T - DB_OUTAGE_PROBE_FRESH_MS })).toBe(true);
-  });
-  it('a failed beat older than the window — stale, not an outage', () => {
-    expect(probeReportsOutage(T, { ok: false, error: new Error('x'), at: T - DB_OUTAGE_PROBE_FRESH_MS - 1 })).toBe(false);
-  });
-  it('the window is 15 s', () => {
-    expect(DB_OUTAGE_PROBE_FRESH_MS).toBe(15_000);
-  });
-});
-
-describe('dbOutageActive / isDbOutage against the live probe', () => {
-  const T = 2_000_000;
-  beforeEach(() => { publishProbe({ ok: true, queryMs: 1, at: T }); });
-
-  it('a fresh failed beat makes the probe arm fire, and any error then counts as an outage', () => {
-    publishProbe({ ok: false, error: new Error('timeout'), at: T });
-    expect(dbOutageActive(T + 5_000)).toBe(true);
-    expect(isDbOutage(new Error('relation "x" does not exist'), T + 5_000)).toBe(true);
-  });
-  it('with a good beat, only a connection-class error is an outage', () => {
-    expect(dbOutageActive(T + 5_000)).toBe(false);
-    expect(isDbOutage(err({ code: 'ECONNREFUSED' }), T + 5_000)).toBe(true);
-    expect(isDbOutage(err({ code: '42P01' }), T + 5_000)).toBe(false);
-  });
-  it('a wrong password is never an outage by the error arm', () => {
-    expect(isDbOutage(err({ code: '28P01' }), T + 5_000)).toBe(false);
+  it('the engine imports the error arm only and calls no probe-arm reader', () => {
+    const src = readFileSync(join(__dirname, '../../services/active-execution-engine.ts'), 'utf8');
+    expect(src).toContain("import { isDbConnectionClassError } from '../db-outage';");
+    expect(src).not.toMatch(/dbOutageActive|isDbOutage\(/);
   });
 });

@@ -228,7 +228,7 @@ import { telemetry } from "./services/telemetry-compression";
 // Phase 4A-5: Gemini profiler for optimization metrics
 import { profiler } from "./services/gemini-profiler";
 // B-DB-UNREACHABLE-POSTURE PL-6 (#1260): process-level backstop for an unhandled rejection (log, count, one alert).
-import { installUnhandledRejectionBackstop } from "./unhandled-rejection-backstop";
+import { installUnhandledRejectionBackstop, handleBootFailure } from "./unhandled-rejection-backstop";
 
 // Phase 34.A + 4A-4 + 4A-5: Enhanced debug logging with telemetry compression and profiling
 app.use((req, res, next) => {
@@ -281,7 +281,8 @@ app.use((req, res, next) => {
   next();
 });
 
-// Installed before the boot function so a rejection anywhere in boot reaches it.
+// Installed before the boot function. A rejection from the boot function itself goes to its terminal catch at the end
+// of the file (exit 1, PM2 retries); this catches rejections from work the boot started that nothing awaits.
 installUnhandledRejectionBackstop();
 
 (async () => {
@@ -1780,4 +1781,7 @@ installUnhandledRejectionBackstop();
 
   process.on('SIGTERM', () => shutdownHandler('SIGTERM'));
   process.on('SIGINT', () => shutdownHandler('SIGINT'));
-})();
+// Langston Step-4 Gate D flag 1: the boot's terminal catch. Without it a throw from an unguarded boot await would reach
+// the backstop above, which keeps the process alive with nothing listening and PM2 never restarting it. This logs,
+// raises one critical alert and exits 1, so a failed boot stays fail-loud and PM2 retries it as it always did.
+})().catch(handleBootFailure);

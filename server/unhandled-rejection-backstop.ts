@@ -104,3 +104,61 @@ export function installUnhandledRejectionBackstop(): { state: BackstopState } {
   installed = { state };
   return installed;
 }
+
+/**
+ * Langston Step-4 Gate D flag 1 — THE BOOT FUNCTION'S OWN FAILURE PATH.
+ *
+ * The boot in `server/index.ts` is one async function called without a `.catch`. Before the backstop above existed, a
+ * throw from any of its unguarded awaits became an unhandled rejection and Node ended the process, so PM2 restarted it.
+ * With the backstop installed that rejection would be logged and the process KEPT — alive, with `server.listen` never
+ * reached, and PM2 would never restart it. So the boot carries this terminal catch instead: log, raise one critical
+ * alert, and exit with code 1, which keeps the boot path fail-loud and lets PM2 retry it exactly as before. The
+ * backstop then covers only what it was meant to cover — rejections from the loops that run after boot.
+ */
+export const BOOT_FAILURE_DEDUPE_KEY = 'boot-aborted';
+/** The longest the alert write may hold the exit; a stuck queue-file lock must not keep a failed boot alive. */
+export const BOOT_FAILURE_ALERT_TIMEOUT_MS = 5_000;
+
+export interface BootFailureDeps {
+  addAlert: (alert: BackstopAlert) => Promise<unknown>;
+  log: (line: string) => void;
+  exit: (code: number) => void;
+  /** Resolves after `ms`; injected so a test does not wait. */
+  wait: (ms: number) => Promise<void>;
+}
+
+/** Log, alert (bounded by BOOT_FAILURE_ALERT_TIMEOUT_MS), then exit(1) — the exit runs whatever the alert does. */
+export async function reportBootFailureAndExit(err: unknown, deps: BootFailureDeps): Promise<void> {
+  const text = describeRejection(err);
+  try {
+    deps.log(`[CRIT][BOOT] the boot failed and the process will exit for PM2 to restart it: ${text}`);
+    const write = deps.addAlert({
+      severity: 'critical',
+      title: 'DawnTrader failed to boot and exited',
+      body: `A step of the boot threw an error nothing handled, so the process exited with code 1 for PM2 to restart it. `
+        + `If this repeats, PM2 stops restarting after its restart limit and the app stays down. Error: ${text}`,
+      dedupe_key: BOOT_FAILURE_DEDUPE_KEY,
+      metadata: { source: 'boot-failure-catch', batch: 'B-DB-UNREACHABLE-POSTURE', issue: '#1260' },
+    }).then(() => 'written' as const, (alertErr: unknown) => {
+      deps.log(`[CRIT][BOOT] the boot-failure alert could not be written: ${describeRejection(alertErr)}`);
+      return 'failed' as const;
+    });
+    const outcome = await Promise.race([write, deps.wait(BOOT_FAILURE_ALERT_TIMEOUT_MS).then(() => 'timeout' as const)]);
+    if (outcome === 'timeout') deps.log(`[CRIT][BOOT] the boot-failure alert did not finish within ${BOOT_FAILURE_ALERT_TIMEOUT_MS} ms; exiting anyway`);
+  } finally {
+    deps.exit(1);
+  }
+}
+
+/** The production terminal catch for the boot function in `server/index.ts`. */
+export function handleBootFailure(err: unknown): void {
+  void reportBootFailureAndExit(err, {
+    addAlert: async (a) => {
+      const sa = await import('./services/system-alerts');
+      return sa.addAlert({ triggers_at: new Date(), category: 'breakage', ...a });
+    },
+    log: (line) => console.error(line),
+    exit: (code) => process.exit(code),
+    wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  });
+}

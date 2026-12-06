@@ -566,8 +566,8 @@ export async function evaluateTECExit(input: TECExitInput): Promise<TECExitDecis
 /**
  * ⛔ B-DB-UNREACHABLE-POSTURE PL-3 (#1260, objective 3) — THE EXIT CHECK USED WHILE THE DATABASE IS DOWN.
  *
- * The caller (the active execution engine's outage path, PL-2) calls this INSTEAD OF `evaluateTECExit` only while
- * `dbOutageActive()` holds. `evaluateTECExit` is byte-unchanged and still serves every non-outage cycle and both VTS
+ * The caller (the active execution engine's outage path, PL-2) calls this INSTEAD OF `evaluateTECExit` only on a cycle
+ * whose position read failed with a connection-class error (`isDbConnectionClassError`). `evaluateTECExit` is byte-unchanged and still serves every non-outage cycle and both VTS
  * callers, so outside an outage nothing changes.
  *
  * Why a separate function: `evaluateTECExit` reads the TEC settings FIRST (`resolveTECConstants`, which throws once the
@@ -579,6 +579,11 @@ export async function evaluateTECExit(input: TECExitInput): Promise<TECExitDecis
  *     without a real transactable price (`triggerPrice` null / non-finite / ≤ 0 ⇒ `no_transactable_side`);
  *   - consults the discontinuity detector itself, because skipping the trailing arm means nothing else would (the only
  *     production consult lives inside that arm) — a deferral means NO booking this tick;
+ *     ⚠️ LIMIT (Langston Step-4 Gate C, flag 6): the detector's `gapSeconds` is measured from that key's LAST CONSULT,
+ *     not from the venue's last tick. So a stretch in which nothing consulted it — this arm refusing on
+ *     `no_transactable_side`, or the normal path not reaching the trailing arm before the outage began — reads as a
+ *     pause, and a ≥ 0.5 % move across more than 5 min then reports `halt_resume_gap`. The effect is a deferral (no
+ *     booking), bounded by the detector's 5-min hard ceiling: it can delay an outage booking, never invent one.
  *   - takes the stop from the live TEC state when one exists (it may have ratcheted), else the position row's stop;
  *   - takes the ORIGINAL target, except when the trade is already in moon-bag mode (`targetLatched`): it is past its
  *     target by construction, so a target comparison would close every moon-bag trade on its first outage tick; its

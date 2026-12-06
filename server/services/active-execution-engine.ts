@@ -76,7 +76,7 @@ import {
 // B65.2: centralized exit-decision primitive shared with VTS
 import { evaluateTECExit, evaluateTECExitDuringOutage } from './tec-evaluator';
 // B-DB-UNREACHABLE-POSTURE PL-2 (#1260, objective 2): the outage detector shared with the boot and loop guards.
-import { dbOutageActive, isDbOutage } from '../db-outage';
+import { isDbConnectionClassError } from '../db-outage';
 import { xsExitFrameLine } from './xstock-exit-frame-log.js'; // 3n.q7 increment 1: per-tick xStock exit frame line
 // P19-B4a (C4) + B-SYMBOL-CLASS-IDENTITY (row 19, #1024): every active-path site reads the stamp only
 // (asValidAssetClass); the fee leaf was converted last (P4), so no symbol resolver remains on this file.
@@ -631,6 +631,50 @@ export interface OutageHit {
   entryPrice: number | null;
   stopPrice: number | null;
   targetPrice: number | null;
+  /** Langston Step-4 Gate C: a stop-class hit captured while a paper target rest was up — the rest is cancelled by the
+   *  stop close and stamps as a CONVERT (a maker miss for the AC-6 denominator), exactly as the normal stop-during-rest
+   *  path does. Absent on every other hit, and on a copy written before this field existed. */
+  exitRest?: { restedAtPrice: number; placedAtMs: number | null; outcome: 'convert' } | null;
+  /** The persisted target-exit fill policy stamped onto that close, as the normal path stamps it. */
+  targetExitFillPolicy?: FillPolicy | null;
+}
+
+/**
+ * Langston Step-4 Gate C BLOCKER-1 — does the outage arm CAPTURE this hit? PURE. A PAPER target is never captured: the
+ * normal path never closes a fresh paper target as a taker — it RESTS it as a maker sell (a database write), swallows
+ * the hit while a rest stands, and converts to a taker only under `maker_preferred` at the rest's deadline or with no
+ * rest budget. None of that can run without the database, and booking the captured price as a taker would be a fill
+ * the fill policy forbids. So the position stays open and the first good cycle runs the normal rest lifecycle on that
+ * cycle's prices. (Stricter than refusing only `maker_only` or a standing rest: under `maker_preferred` with no rest up
+ * the normal path still rests first, so a taker booking would differ from it too.) Live closes a target as a taker on
+ * the normal path, so a live target IS captured; every stop-class hit is captured in both modes.
+ */
+export function outageArmCapturesHit(mode: string, isTarget: boolean): boolean {
+  return !(isTarget && mode === 'paper');
+}
+
+/**
+ * Langston Step-4 Gate C BLOCKER-1 — the rest stamps a captured hit carries. PURE; reads only the last good row. A
+ * PAPER stop-class hit captured while a target rest stands carries the same CONVERT stamp and saved target policy the
+ * normal stop-during-rest path passes to `closePosition` — the rest is cancelled by the stop close and counts as a maker
+ * miss. Every other hit (a live hit, a target, a paper stop with no rest up) carries neither.
+ */
+export function outageHitRestStamps(
+  position: { exitLimitPrice?: unknown; exitRestPlacedAt?: unknown; targetExitFillPolicy?: unknown },
+  mode: string,
+  isTarget: boolean,
+): { exitRest?: NonNullable<OutageHit['exitRest']>; targetExitFillPolicy?: FillPolicy } {
+  if (mode !== 'paper' || isTarget) return {};
+  const raw = position.exitLimitPrice;
+  const limit = raw != null ? parseFloat(String(raw)) : NaN;
+  const out: { exitRest?: NonNullable<OutageHit['exitRest']>; targetExitFillPolicy?: FillPolicy } = {};
+  if (Number.isFinite(limit)) {
+    const placed = position.exitRestPlacedAt ? new Date(position.exitRestPlacedAt as string | number | Date).getTime() : NaN;
+    out.exitRest = { restedAtPrice: limit, placedAtMs: Number.isFinite(placed) ? placed : null, outcome: 'convert' };
+  }
+  const saved = position.targetExitFillPolicy;
+  if (saved === 'maker_only' || saved === 'maker_preferred') out.targetExitFillPolicy = saved;
+  return out;
 }
 
 /**
@@ -729,7 +773,14 @@ export function parseOutagePositionsFile(text: string, mode: string): { hits: Ou
       && typeof h.price === 'number' && Number.isFinite(h.price) && h.price > 0
       && typeof h.capturedAtMs === 'number' && Number.isFinite(h.capturedAtMs) && h.mode === mode
       && typeof h.producer === 'string' && h.producer !== ''
-      && (h.observedAtMs === null || (typeof h.observedAtMs === 'number' && Number.isFinite(h.observedAtMs)));
+      && (h.observedAtMs === null || (typeof h.observedAtMs === 'number' && Number.isFinite(h.observedAtMs)))
+      // Gate C BLOCKER-1 stamps: optional, but a present one must be whole — it is written onto the closed trade.
+      && (h.exitRest === undefined || h.exitRest === null || (typeof h.exitRest === 'object'
+        && typeof h.exitRest.restedAtPrice === 'number' && Number.isFinite(h.exitRest.restedAtPrice) && h.exitRest.restedAtPrice > 0
+        && (h.exitRest.placedAtMs === null || (typeof h.exitRest.placedAtMs === 'number' && Number.isFinite(h.exitRest.placedAtMs)))
+        && h.exitRest.outcome === 'convert'))
+      && (h.targetExitFillPolicy === undefined || h.targetExitFillPolicy === null
+        || h.targetExitFillPolicy === 'maker_only' || h.targetExitFillPolicy === 'maker_preferred');
     if (!ok) return { refused: `hit ${h && typeof h.positionId === 'string' ? h.positionId : '(no id)'} is missing a required field` };
     hits.push(h as OutageHit);
   }
@@ -1422,6 +1473,13 @@ export class ActiveExecutionEngine {
   private lastGoodPositions: any[] | null = null;
   /** PL-2: hits seen during an outage, keyed by position id; the FIRST hit for a position wins. Booked on recovery. */
   private outageHits: Map<string, OutageHit> = new Map();
+  /**
+   * PL-2 (Langston Step-4 Gate C BLOCKER-1): paper positions whose TARGET was reached during the current outage. A paper
+   * target is never captured as a hit — the normal path rests it as a maker order, which needs the database — so the
+   * position simply stays open and the first good cycle runs the normal rest lifecycle. Held here only to log it once
+   * per position per outage; cleared when the outage starts and ends.
+   */
+  private outageTargetDeferred: Set<string> = new Set();
   /** PL-2: when the current outage was first seen by `checkOpenPositions` (null = no outage in progress). */
   private outageSince: number | null = null;
   /**
@@ -1544,6 +1602,11 @@ export class ActiveExecutionEngine {
       resolve: async (key) => {
         const { resolveAlertsByDedupeKey } = await import('./system-alerts.js');
         await resolveAlertsByDedupeKey(key, PROMOTION_PAUSE_ALERT_ACTOR, PROMOTION_PAUSE_ALERT_EVIDENCE, 'engine');
+      },
+      // The resolve is deferred while this row is still scheduled (fired_at null), so a person is told before it clears.
+      openRow: async (key) => {
+        const { readAllAlerts } = await import('./system-alerts.js');
+        return readAllAlerts().find((a) => a.dedupe_key === key && a.state !== 'resolved') ?? null;
       },
       now: () => Date.now(),
       log: (message) => console.error(message),
@@ -2172,7 +2235,7 @@ export class ActiveExecutionEngine {
       try {
         tickCount = (await storage.getActiveOpenPositions(this.mode)).length;
       } catch (err) {
-        if (!isDbOutage(err)) throw err;
+        if (!isDbConnectionClassError(err)) throw err; // Gate C: a caller holding an error uses the error arm only
         tickCount = '?';
       }
       console.log(`[I7-PM-FOCUS][ENGINE_TICK] mode=${this.mode} positions=${tickCount} ts=${new Date().toISOString()}`);
@@ -2888,7 +2951,10 @@ export class ActiveExecutionEngine {
    * returns `null` and the cycle says so (C3: "positions not checked", never "database down").
    */
   private _outageFallbackPositions(readErr: unknown): Awaited<ReturnType<typeof storage.getActiveOpenPositions>> | null {
-    if (!isDbOutage(readErr)) throw readErr;
+    // Langston Step-4 Gate C: the ERROR arm only — this caller holds the error, so it asks only what that error is. The
+    // predicate first also answered true for ANY error while the probe's 15 s window was open, which would have swallowed
+    // a real defect thrown by this read during a blip into the fallback; that probe arm is now removed (`db-outage.ts`).
+    if (!isDbConnectionClassError(readErr)) throw readErr;
     if (this.lastGoodPositions === null) {
       console.error(`[B-DB-UNREACHABLE-POSTURE][PL-2][${this.mode}] open positions not checked this cycle: the position list could not be read and no earlier good list exists in this process (${readErr instanceof Error ? readErr.message : String(readErr)})`);
       return null;
@@ -2897,8 +2963,8 @@ export class ActiveExecutionEngine {
   }
 
   /**
-   * B-DB-UNREACHABLE-POSTURE PL-2/PL-4 — the per-cycle outage state transition. Marks the cycle as an outage cycle (a
-   * failed read, or the reachability probe failing), refreshes the last good list on a good read, writes the PL-4 copy
+   * B-DB-UNREACHABLE-POSTURE PL-2/PL-4 — the per-cycle outage state transition. Marks the cycle as an outage cycle (the
+   * position read failed with a connection-class error), refreshes the last good list on a good read, writes the PL-4 copy
    * at the first outage cycle, books every held hit on the first good cycle (removing the booked positions from this
    * cycle's list, which was read before the booking), and removes the copy once no hit is held and no outage persists.
    */
@@ -2906,7 +2972,11 @@ export class ActiveExecutionEngine {
     openPositions: Awaited<ReturnType<typeof storage.getActiveOpenPositions>>,
     positionsReadFailed: boolean,
   ): Promise<Awaited<ReturnType<typeof storage.getActiveOpenPositions>>> {
-    const outage = positionsReadFailed || dbOutageActive();
+    // Langston Step-4 Gate C FINDING-3: the posture switches ONLY on this cycle's failed read. It used to switch on the
+    // reachability probe alone as well, which diverted exits — xStock exits out of learning among them — even on a
+    // cycle whose read SUCCEEDED, and no measured failed-beat rate justified that. That switch was the probe arm's only
+    // production consumer, so the arm is removed from `db-outage.ts` rather than left lingering.
+    const outage = positionsReadFailed;
     this.outageCycle = outage;
     if (!positionsReadFailed) {
       this.lastGoodPositions = openPositions.filter((p) => p.state !== 'pending');
@@ -2914,7 +2984,8 @@ export class ActiveExecutionEngine {
     if (outage) {
       if (this.outageSince === null) {
         this.outageSince = Date.now();
-        console.warn(`[B-DB-UNREACHABLE-POSTURE][PL-2][${this.mode}] fallback exit checks ON — ${positionsReadFailed ? `the position list could not be read; watching ${openPositions.length} position(s) from the last good list` : 'the reachability probe reports a failure; the position list read still succeeded'}. Hits are held and booked on the first good cycle.`);
+        this.outageTargetDeferred.clear();
+        console.warn(`[B-DB-UNREACHABLE-POSTURE][PL-2][${this.mode}] fallback exit checks ON — the position list could not be read; watching ${openPositions.length} position(s) from the last good list. Hits are held and booked on the first good cycle.`);
         this._writeOutagePositionsFile(); // PL-4: the copy is first written at the first outage cycle
       }
     } else if (this.outageHits.size > 0) {
@@ -2924,6 +2995,7 @@ export class ActiveExecutionEngine {
     if (!outage && this.outageHits.size === 0 && this.outageSince !== null) {
       console.warn(`[B-DB-UNREACHABLE-POSTURE][PL-2][${this.mode}] fallback exit checks OFF after ${Math.round((Date.now() - this.outageSince) / 1000)} s; every held hit is booked.`);
       this.outageSince = null;
+      this.outageTargetDeferred.clear();
       this._writeOutagePositionsFile(); // PL-4: no hit held, no outage cycle ⇒ the copy is removed
     }
     return openPositions;
@@ -4710,6 +4782,15 @@ export class ActiveExecutionEngine {
         }
         if (od.priceLevelChecksDeferred || !od.shouldExit || this.outageHits.has(position.id)) return null;
         const isTarget = od.exitReason === 'target_hit';
+        // Langston Step-4 Gate C BLOCKER-1: a PAPER target is never captured (`outageArmCapturesHit` carries the reason).
+        // Logged once per position per outage; the set is cleared when an outage starts and when it ends.
+        if (!outageArmCapturesHit(this.mode, isTarget)) {
+          if (!this.outageTargetDeferred.has(position.id)) {
+            this.outageTargetDeferred.add(position.id);
+            console.warn(`[B-DB-UNREACHABLE-POSTURE][PL-2][paper] target reached for ${position.symbol} id=${position.id} at ${exitTrigger.price} during the outage — NOT captured: a paper target rests as a maker order, which needs the database; the position stays open and the first good cycle runs the normal rest lifecycle.`);
+          }
+          return null;
+        }
         const level = isTarget ? od.outage.targetUsed! : od.outage.stopUsed;
         const exitCondition: ExitConditionType = isTarget
           ? 'target_hit'
@@ -4720,6 +4801,9 @@ export class ActiveExecutionEngine {
           ? krakenWebSocketAdapter.getBookForFill(normalizeToInternalSymbol(position.symbol))
           : null;
         const qty = parseFloat(String(position.quantity));
+        // Langston Step-4 Gate C BLOCKER-1: a paper stop captured while a target rest stands carries the convert stamp and
+        // the saved policy (`outageHitRestStamps`), read from the last good row — no database read.
+        const restStamps = outageHitRestStamps(position as any, this.mode, isTarget);
         const hit: OutageHit = {
           positionId: position.id,
           tradeId: String(position.id),
@@ -4742,6 +4826,7 @@ export class ActiveExecutionEngine {
           entryPrice: Number.isFinite(avgPrice) ? avgPrice : null,
           stopPrice: stopLoss,
           targetPrice: takeProfit,
+          ...restStamps,
         };
         this.outageHits.set(position.id, hit);
         console.warn(`[B-DB-UNREACHABLE-POSTURE][PL-2][${this.mode}] ${exitCondition} HELD for ${position.symbol} id=${position.id}: price ${hit.price} reached level ${level} (${hit.levelSource}); booked on the first good read.`);
@@ -5323,6 +5408,10 @@ export class ActiveExecutionEngine {
           hit.priceSource,
           {
             outageCapture: hit,
+            // Langston Step-4 Gate C BLOCKER-1: the stop-during-rest CONVERT stamp and saved target policy, exactly as the
+            // normal path passes them (absent on a copy written before these fields existed, and on every other hit).
+            ...(hit.exitRest ? { exitRest: hit.exitRest } : {}),
+            ...(hit.targetExitFillPolicy ? { targetExitFillPolicy: hit.targetExitFillPolicy } : {}),
             // Provenance of the CAPTURED price, as it stood at the hit — not at the recovery booking.
             exitProvenance: {
               decisionPrice: hit.price,
@@ -5347,7 +5436,7 @@ export class ActiveExecutionEngine {
           console.warn(`[B-DB-UNREACHABLE-POSTURE][PL-2][${this.mode}] held ${hit.exitCondition} for ${hit.symbol} id=${hit.positionId} still open after the recovery close — the close refused; kept held and retried on the next good cycle.`);
         }
       } catch (err) {
-        if (isDbOutage(err)) {
+        if (isDbConnectionClassError(err)) {
           console.warn(`[B-DB-UNREACHABLE-POSTURE][PL-2][${this.mode}] recovery booking paused: the database could not be reached again (${err instanceof Error ? err.message : String(err)}); ${this.outageHits.size} hit(s) stay held.`);
           break;
         }

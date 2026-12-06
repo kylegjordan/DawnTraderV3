@@ -345,7 +345,7 @@ const CHECKS = [
   {
     key: 'http', run: checkHttp,
     title: 'STAGING DOWN — app not responding',
-    body: `The staging app at ${APP_URL} has failed the HTTP check ${DEBOUNCE_TICKS} consecutive ticks (~10 min). The system-alerts dispatcher lives inside the app, so this alert came from the out-of-process watchdog. Investigate + restart; see the deploy runbook.`,
+    body: `The staging app at ${APP_URL} has failed the HTTP check ${DEBOUNCE_TICKS} consecutive ticks (~10 min). This alert came from the out-of-process watchdog, which checks the app from outside it. Investigate + restart; see the deploy runbook.`,
   },
   {
     key: 'pm2', run: checkPm2,

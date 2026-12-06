@@ -76,6 +76,22 @@ export function readSettingsStaleRefusal(now: number = Date.now()): string | nul
  *
  * The dedupe key is per mode, not per episode, so a row left open by a process that restarted mid-pause is resolved
  * by the next process: a new tracker starts believing a row may be open and clears it on its first in-ceiling tick.
+ *
+ * ⛔ DEFERRED CLEAR (Langston Step-4 Gate A r2, SEND BACK). `addAlert` writes a SCHEDULED row (`fired_at` null); only
+ * the out-of-process dispatcher (a separate 15-min timer) promotes it and pushes it to a person. A resolve before that
+ * promotion would close a row nobody was ever told about, so a pause just past the hold that cleared on the next tick
+ * would page no one. The clear therefore waits until the open row carries `fired_at`: until then it is retried on every
+ * in-ceiling tick and logged once. Same rule as the reachability page's deferred clear (`db-pool-alerts.ts`, the
+ * self-clearing keys). A DEFERRED clear is retried; a FAILED one (the read or the resolve throws) is logged and not
+ * retried, leaving the row for a person under the queue's own re-surface.
+ *
+ * ⚠️ LIMITS, stated:
+ *   (a) The tracker is fed only by the promotion loop, which runs only while the engine is running AND the TCL is
+ *       active. A pause therefore does not accumulate across an engine stop, a restart or a TCL-inactive stretch, and a
+ *       row an earlier process raised is not cleared until the TCL is active again in this one.
+ *   (b) The held time is per process: a restart mid-pause starts the 15-min clock again, so a pause interrupted by
+ *       restarts can run longer than the hold before it pages.
+ *   (c) The alert body's reason is the one current at the tick that raised it — a snapshot, not kept up to date.
  */
 export const PROMOTION_PAUSE_ALERT_MS = 15 * 60_000;
 export const PROMOTION_PAUSE_ALERT_ACTOR = 'active-promotion-loop';
@@ -88,6 +104,8 @@ export function promotionPauseAlertKey(mode: string): string {
 export interface PromotionPauseAlertDeps {
   raise(opts: { mode: string; key: string; sinceIso: string; heldMs: number; reason: string }): Promise<void>;
   resolve(key: string): Promise<void>;
+  /** The open (non-resolved) row for `key`, or null. Its `fired_at` says whether a person has been told yet. */
+  openRow(key: string): Promise<{ fired_at: string | null } | null>;
   now(): number;
   log(message: string): void;
 }
@@ -99,6 +117,10 @@ export class PromotionPauseAlertTracker {
   private rowMayBeOpen = true;
   // the in-flight raise, so a resolve on the very next tick waits for the row to exist rather than racing it
   private pendingRaise: Promise<void> = Promise.resolve();
+  // a clear attempt is in flight; ticks during it do not start a second one
+  private clearing = false;
+  // the "deferred until promoted" line is logged once per wait, not once per tick
+  private deferLogged = false;
 
   constructor(private readonly mode: string, private readonly deps: PromotionPauseAlertDeps) {}
 
@@ -111,6 +133,7 @@ export class PromotionPauseAlertTracker {
     if (!this.raised && heldMs >= PROMOTION_PAUSE_ALERT_MS) {
       this.raised = true;
       this.rowMayBeOpen = true;
+      this.deferLogged = false;
       const key = promotionPauseAlertKey(this.mode);
       const sinceIso = new Date(this.pausedSinceMs as number).toISOString();
       this.pendingRaise = this.deps.raise({ mode: this.mode, key, sinceIso, heldMs, reason }).catch((err) => {
@@ -125,13 +148,36 @@ export class PromotionPauseAlertTracker {
     const ended = this.pausedSinceMs !== null;
     this.pausedSinceMs = null;
     this.raised = false;
-    if (this.rowMayBeOpen) {
-      this.rowMayBeOpen = false;
-      const key = promotionPauseAlertKey(this.mode);
-      void this.pendingRaise.then(() => this.deps.resolve(key)).catch((err) => {
-        this.deps.log(`[B-DB-UNREACHABLE-POSTURE][PROMOTION_PAUSE_ALERT:${this.mode}] alert resolve failed (the row stays open for a person): ${err instanceof Error ? err.message : String(err)}`);
-      });
-    }
+    if (this.rowMayBeOpen && !this.clearing) void this.tryClear();
     return ended;
+  }
+
+  /** Resolve the open row once a person has been told about it; defer (and retry next tick) while it is still scheduled. */
+  private async tryClear(): Promise<void> {
+    this.clearing = true;
+    const tag = `[B-DB-UNREACHABLE-POSTURE][PROMOTION_PAUSE_ALERT:${this.mode}]`;
+    const key = promotionPauseAlertKey(this.mode);
+    try {
+      await this.pendingRaise;
+      // a new pause raised while this attempt was waiting owns the row now
+      if (this.raised) return;
+      const row = await this.deps.openRow(key);
+      if (row !== null && !row.fired_at) {
+        if (!this.deferLogged) {
+          this.deferLogged = true;
+          this.deps.log(`${tag} settings are back within the ceiling; the alert's resolve is deferred until the dispatcher promotes the row (retried every tick)`);
+        }
+        return; // rowMayBeOpen stays true: the next in-ceiling tick retries
+      }
+      this.rowMayBeOpen = false;
+      this.deferLogged = false;
+      if (row !== null) await this.deps.resolve(key);
+    } catch (err) {
+      this.rowMayBeOpen = false;
+      this.deferLogged = false;
+      this.deps.log(`${tag} alert resolve failed (the row stays open for a person; not retried): ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      this.clearing = false;
+    }
   }
 }
