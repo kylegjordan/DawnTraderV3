@@ -22,7 +22,9 @@
  * written — it cannot be joined or graded — and the skip is COUNTED in the ledger, so the gap is visible rather than
  * silent. C1 differs on the missing id only (Step-4 C-1): its EV_REJECT row existed before this batch, so it is still
  * written, with signal_id NULL, still counted as `refusedNoSignalId` (the minute reads incomplete), and kept out of
- * grading by the resolver's `signal_id IS NOT NULL` read. A missing stamp is refused at every site, C1 included.
+ * grading by the resolver's `signal_id IS NOT NULL` read. Its written/lost OUTCOME is still charged to C1 (round-2
+ * C-5), so a null-id row that lands reads `written`, never `pending_at_close`: refused and pending do not double-count.
+ * A missing stamp is refused at every site, C1 included.
  *
  * THE CAPTURE LEDGER (`refusal_capture_ledger`, P-5; C-6, C-7): one row per MINUTE per SITE, written for every site
  * every minute including zero-attempt minutes, so a missing row means the process was not running to write it. The
@@ -216,7 +218,11 @@ function siteOfRow(table: string, row: ArchiveRow): RefusalSite | null {
     return isRefusalSite(site) && site !== 'C1' ? site : null;
   }
   if (table === EVIDENCE_TABLE) {
-    return row.proof_type === 'ev_reject' && typeof row.signal_id === 'string' && row.signal_id.length > 0 ? 'C1' : null;
+    // Step-9 round-2 C-5: keyed on proof_type ALONE. A null-id C1 row is still a C1 attempt (counted at capture), so
+    // its written/lost outcome must be charged to C1 too — otherwise it reads as never landing (pending_at_close) and
+    // double-counts against refusedNoSignalId. emitEvReject's only caller is captureShadowEvReject, so every
+    // ev_reject row in this buffer was counted as a C1 attempt.
+    return row.proof_type === 'ev_reject' ? 'C1' : null;
   }
   return null;
 }

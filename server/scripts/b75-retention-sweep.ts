@@ -215,6 +215,10 @@ const B74_TABLES: B75ArchiveTableSpec[] = [
 // plain) aborts the WHOLE night's sweep. That is the safe fail-hard behaviour — and it is why a rollback that restores a
 // table entry must restore its seed row FIRST (B-CLUSTER-BUS-PERSIST-DISPOSITION: run the rollback SQL, then revert the
 // code). Corrected 2026-10-11; it read "a B70 config gap fails ONLY that table's reqNum, never a B74 table".
+// ⚠ DEPENDENCY (B-NETEV-REFUSAL-INSTRUMENT round-2 C-6): the refusal outcome resolver reads net-EV refusals back from
+// signal_eval_archive and switch_on_shadow_evidence over THESE two hot-retention knobs. Each must stay ABOVE 14 days
+// (the resolver's expiry); at 14 or below that source grades SHORT — a refusal that never crosses leaves the database
+// before it can be graded pending/expired (logged [SOURCE_WINDOW_SHORT], shown on /api/analytics/refusal-instrument-status).
 const B70_TABLES: B75ArchiveTableSpec[] = [
   { parent: 'signal_eval_archive',     timestampColumn: 'captured_at', retentionConstantName: 'signal_eval_archive.hot_retention_days' },
   { parent: 'pair_scan_archive',       timestampColumn: 'captured_at', retentionConstantName: 'pair_scan_archive.hot_retention_days' },
