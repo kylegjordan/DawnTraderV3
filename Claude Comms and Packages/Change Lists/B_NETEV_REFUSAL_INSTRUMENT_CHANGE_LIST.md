@@ -25,7 +25,7 @@ Row 152 · roadmap 25-15 · `#205` · owner CC-A (OLD Claude) · written 2026-12
 
 **(iii) Step-2 reference:** the pre-audit above; your ruling PROCEED WITH CONDITIONS, Discord `1579113376208912595`, folded at pre-audit §11 (`61eaf613d`).
 
-**Graded ref:** `origin/migration/aws-supabase` at `a29ea8ed3` (contains all five batch commits). **Full diff, all five commits:** `/home/langston/inbox/B-NETEV-REFUSAL-INSTRUMENT/STEP4_FULL_DIFF_2b4fbea57_to_1a3d26b6b.diff` (3,939 lines, sha256 `581fcf43…7ab71`).
+**Graded ref (round 1):** `origin/migration/aws-supabase` at `a29ea8ed3` (contains all five batch commits; the list itself landed at `9898bb584`, which Langston read — both resolve on the branch). **Round 2 ref: see the Step-9 section at the end.** **Full diff, all five commits:** `/home/langston/inbox/B-NETEV-REFUSAL-INSTRUMENT/STEP4_FULL_DIFF_2b4fbea57_to_1a3d26b6b.diff` (3,939 lines, sha256 `581fcf43…7ab71`).
 
 **One gate:** the diff review. Steps 7 and 10 items are listed at the end only so you can see they are not claimed here.
 
@@ -188,3 +188,25 @@ DELETED `ReadyToBuyService.logSqeRejection` and its one call, the `logs/diagnost
 ## Re-read status
 
 NOT RE-READ by a fresh reader: the claims that capture never changes a caller's decision (hunk 1 and the four call sites), that the stored `complete` cannot disagree with the predicate (hunk 3 plus the table check), and that the insert is write-once (hunk 4). Each cites its line above; Langston is the second pass.
+
+---
+
+## STEP 9 — ROUND 2: LANGSTON'S C-1..C-4 FOLDED (fold commit `f0944e619`, branch head `1df23f89e`)
+
+Ruling being answered: **CHANGES NEEDED**, Discord `1579171070605529293`, read at `9898bb584`. Diff of this round: `git show f0944e619` (6 files, +179 / −23).
+
+| item | the ask | what changed, where (at `f0944e619`) |
+|---|---|---|
+| C-1 | C1 must not suppress the EV_REJECT row that existed before this batch | `refusal-capture.ts` `captureShadowEvReject`: a missing signal id is still COUNTED (`refusedNoSignalId`, minute incomplete) but the row is WRITTEN with `signal_id` NULL; new status `recorded_no_signal_id`. The resolver's C1 reader filters `signal_id IS NOT NULL`, so the row is never graded. A0/A1/B1 still refuse (they are new writes). Header comment updated. |
+| C-2 | a refusal stuck past expiry must be visible | `refusal-outcome-resolver.ts`: `ResolverStats.lastPassUnfinalizedPastExpiry` = past-expiry pending minus this pass's past-expiry finals (`countUnfinalizedPastExpiry`, exported, tested); in the pass log line every pass; `[PAST_EXPIRY_UNFINALIZED]` warning when > 0. Readable on a new authenticated read-only route `GET /api/analytics/refusal-instrument-status` (`server/routes.ts`, after `data-archive-status`): `{capture, resolver}` in-process stats, no DB read. Deliberately not `data-archive-status`, which feeds the Drift Dashboard. Today's only route to a positive count: a Fill-bounded row held for an unreadable fee rate. |
+| C-3 | one shared 15-day window is wrong for the 90-day C1 source | `SOURCE_WINDOW_MS` removed. `SOURCE_RETENTION_CONSTANTS` names `data_lifecycle` `signal_eval_archive.hot_retention_days` (15 on staging) and `switch_on_shadow_evidence.hot_retention_days` (90). Read per pass with no code default; `sourceWindowMsFrom` stops the pass on absent / non-number / ≤ 14 days. C1 downtime margin becomes 76 days, A-sites stay 1. Pruned ticks for an old row grade Data-blocked. |
+| C-4 | the spread at decision must be recoverable | `refusal_outcome.entry_ref_bid numeric` (migration edited in place — **not applied on staging**, verified before the fold); entry-quote read selects `s.bid`; set on the three walked grades, NULL when Data-blocked or no bid. |
+
+**Tests:** capture +2 (C1 null id: written, `emitEvReject` called with `signalId: null`, counted, incomplete — fails on the round-1 code, which returned `refused_no_signal_id`; C1 missing stamp still refused). Resolver +7 (window conversion; refusal of 14, 13.5, 0, −1, NaN, ∞, `'15'`, null, undefined, `{}`; past-expiry count at the exact boundary). **49/49 pass; tsc baseline 314 = 314.**
+
+**Precision notes carried from round 1 (no code change, stated so they are on the record):**
+1. A1's capture now runs one microtask later than the pre-batch log line it replaced; the decision path never awaits it.
+2. A1's `reason` is string-coerced: a refusal that had no reason is recorded as `''` where the old line omitted it.
+3. `epoch_unavailable` and `evaluation_id_null` are counted but sit OUTSIDE the completeness predicate by design (124b has not landed; an epoch miss does not lose the row).
+4. The R-4 partial index attach runs inside the deploy window; Step 6 will run it off-peak (not 14:30–21:00Z).
+5. C1 stamp refusal kept (see C-1): `assetClass` is required in `CommonCtx` and the only C1 call site (`active-execution-engine.ts`, the `_cbOpenClass` pass) is refused upstream when the class is absent.
