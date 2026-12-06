@@ -91,7 +91,7 @@ The codebase is a TypeScript monorepo with a React frontend, Express API server,
 - **Chapter 9**: Frontend & UI Layer (Phase 9) — React pages, components, tab catalog, Walter integration
 
 ### Part V: Quality & Data
-- **Chapter 10**: Testing & Quality Assurance (Phase 10) — Test frameworks, coverage, runtime validation
+- **Chapter 10**: Testing & Quality Assurance (Phase 10) — Test frameworks, CI gates, coverage, runtime validation
 - **Chapter 11**: Database Schema & Migrations (Phase 11) — Schema inventory, migration infrastructure, data access
 - **Operational Model** (standalone) — Development Pipeline & Actor Roles
 
@@ -10486,7 +10486,6 @@ DawnTrader uses a **multi-layered quality assurance architecture** spanning comp
 - **No frontend component tests** — zero `*.test.tsx` or `*.spec.tsx` files exist under `client/`
 - **No @testing-library** — React Testing Library is not installed
 - **No Jest** — not configured, not installed
-- **No CI/CD pipelines** — no `.github/workflows/`, `.gitlab-ci.yml`, or `Jenkinsfile`
 - **No test scripts in package.json** — no `"test"`, `"test:unit"`, or `"test:e2e"` scripts defined
 - **No Prettier** — no `.prettierrc` configuration
 - **No Husky** — no `.husky/` directory or pre-commit hooks
@@ -11080,15 +11079,15 @@ This means:
 - Build pipelines cannot use `npm test`
 - No single command runs the full test suite
 
-### 14.2 No CI/CD Integration
+### 14.2 CI Integration
 
-Without CI/CD pipelines, tests are not automatically run on:
-- Pull requests
-- Merge to main
-- Pre-deployment
-- Scheduled regression runs
+GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `migration/**` (the review branch), `main` and `dawntrader-v4`, and on pull requests into a branch with no `/` in its name. Four jobs are the required gates: TypeScript Check (baseline gate), Test Suite (`npx vitest run`), Build and Docker Build.
 
-Tests only run when a developer manually invokes them.
+The Test Suite job also runs the crew's own tooling tests and checks as separate steps. Most of them fail the job; the few marked `continue-on-error` only warn. The workflow file is the authoritative list of steps. The crew audit aids themselves are described in the System Impact Map §9.16.
+
+Still not run by CI: the Playwright end-to-end tests (no step invokes them) and scheduled regression runs (the workflow has no schedule trigger).
+
+**History:** before Batch 40 (2026-03-30, `02e18f208`, which added the workflow) there was no CI pipeline. Tests ran only when a developer invoked them by hand: not on pull requests, not on merge to `main`, not before a deploy, and never on a schedule.
 
 ### 14.3 Test-Production Coupling
 

@@ -1,0 +1,205 @@
+#!/usr/bin/env node
+// B-MUTATION-ANCHOR-CHECK (row 5h1, KD-214) plan item P-4 — the proofs for mutation-anchor-check.mjs.
+//
+// Every case is judged by the checker's EXIT CODE, never by grepping its output. Every red case
+// is built from a base that is first shown green in the same run, so a red result can only come
+// from the one edit the case makes. Fixtures are copies in a temp dir (each its own `git init`,
+// because discovery reads `git ls-files`); nothing in the repo is changed.
+//
+// Cases: green · red zero · red duplicate (Python and JS — JS String.replace misses a second match) ·
+// red unparseable · red line-number anchor unpinned (and the same anchor pinned: green) · stale pin ·
+// EXCEPTED that applies (green) · EXCEPTED that no longer applies (red) · stale not_harnesses entry ·
+// unlisted harness · declared-count mismatch (C-1) · O-3 positive control on drift_mutations.py ·
+// CRLF target only on the measure-gate harness (20 literal arms EXACTLY-ONCE + its pinned regex) ·
+// C-2: one REAL harness per target-resolution form (fixed · identifier map · per-arm path under a base,
+// in place and restored · the same by scratch copy with a two-edit arm, plus a red on its SECOND edit ·
+// call-site) · C-1: JS single, double and no-substitution template anchors counted, a red on the
+// double-quoted one, and a substitution template UNCHECKED (red unpinned, green pinned).
+//
+// The whole-repo run is NOT here: it is the second CI invocation, advisory until P-6 (a whole-repo
+// case inside this blocking script would make that step's continue-on-error a dead letter).
+//
+// Usage: node scripts/crew-tooling/test-mutation-anchor-check.mjs     exit 0 = every proof held.
+
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = resolve(HERE, '..', '..');
+const CHECK = join(HERE, 'mutation-anchor-check.mjs');
+const REAL = JSON.parse(readFileSync(join(HERE, 'mutation-anchor-manifest.json'), 'utf8'));
+const temps = [];
+
+function fixture(files, manifest) {
+  const dir = mkdtempSync(join(tmpdir(), 'mac-proof-'));
+  temps.push(dir);
+  for (const [p, body] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, p)), { recursive: true });
+    writeFileSync(join(dir, p), body);
+  }
+  const g = (args) => {
+    const r = spawnSync('git', ['-c', 'core.autocrlf=false', ...args], { cwd: dir, encoding: 'utf8' });
+    if (r.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${r.stderr}`);
+  };
+  g(['init', '-q']);
+  g(['add', '-A']);
+  const mpath = join(dir, '..', `${dir.split(/[\\/]/).pop()}.manifest.json`);
+  temps.push(mpath);
+  writeFileSync(mpath, JSON.stringify({ schema: 'mutation-anchor-manifest/1', not_harnesses: [], unchecked: [], excepted: [], ...manifest }));
+  return { dir, mpath };
+}
+
+function check({ dir, mpath }) {
+  const r = spawnSync(process.execPath, [CHECK, '--root', dir, '--manifest', mpath], { encoding: 'utf8', maxBuffer: 64 << 20 });
+  return { code: r.status, out: `${r.stdout || ''}${r.stderr || ''}` };
+}
+
+// replace exactly one occurrence, or refuse: a fixture edit that silently does nothing would make
+// its red case unable to fail
+function edit(text, find, repl) {
+  const n = text.split(find).length - 1;
+  if (n !== 1) throw new Error(`fixture edit expects 1 match of ${JSON.stringify(find.slice(0, 60))}, found ${n}`);
+  return text.replace(find, () => repl);
+}
+
+let pass = 0, fail = 0;
+function expect(name, fx, want) {
+  const r = check(fx);
+  const ok = r.code === want;
+  if (ok) pass++; else fail++;
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}: exit ${r.code}, want ${want}`);
+  if (!ok) console.log(r.out.split('\n').map((l) => `    ${l}`).join('\n'));
+}
+
+// ---- synthetic Python harness (table form) -------------------------------------------------------
+const PY_TARGET = 'def f(a, b):\n    if a > 1:\n        return a\n    return b\n';
+const PY_HARNESS = [
+  'MUTATIONS = [',
+  '    ("guard a", "src/mod.py", "    if a > 1:", "    if True:"),',
+  '    ("guard b", "src/mod.py", "    return b", "    return None"),',
+  ']',
+  '',
+].join('\n');
+const PY_SPEC = { id: 1, harness: 'tools/mutate_demo.py', lang: 'py', container: 'MUTATIONS', forms: [{ find: 2, target: 1 }], declared: 2 };
+const py = (o = {}) => fixture({ 'src/mod.py': o.target ?? PY_TARGET, 'tools/mutate_demo.py': o.harness ?? PY_HARNESS, ...(o.extra || {}) },
+  { harnesses: [{ ...PY_SPEC, ...(o.spec || {}) }], ...(o.manifest || {}) });
+
+expect('green — every anchor matches once', py(), 0);
+expect('red zero — the target line was rewritten', py({ target: edit(PY_TARGET, 'if a > 1:', 'if a >= 1:') }), 1);
+expect('red duplicate — the anchor now matches twice', py({ target: PY_TARGET + 'def g(a):\n    if a > 1:\n        pass\n' }), 1);
+expect('red unparseable — the harness no longer parses', py({ harness: PY_HARNESS + 'MUTATIONS = [(\n' }), 1);
+const LINE_HARNESS = edit(PY_HARNESS, '"    if a > 1:"', '12');
+expect('red line-number anchor, unpinned', py({ harness: LINE_HARNESS }), 1);
+expect('line-number anchor, pinned — green', py({ harness: LINE_HARNESS,
+  manifest: { unchecked: [{ id: 1, line: 2, count: 1, reason: 'anchor is not a string: 12' }] } }), 0);
+expect('red stale pin — a pin that matches no arm', py({
+  manifest: { unchecked: [{ id: 1, line: 9, count: 1, reason: 'anchor is computed at run time: x' }] } }), 1);
+const ZERO_TARGET = edit(PY_TARGET, 'if a > 1:', 'if a >= 1:');
+expect('EXCEPTED that applies — green', py({ target: ZERO_TARGET,
+  manifest: { excepted: [{ id: 1, line: 2, target: 'src/mod.py', status: 'ZERO' }] } }), 0);
+expect('red EXCEPTED that no longer applies — the anchor matches again', py({
+  manifest: { excepted: [{ id: 1, line: 2, target: 'src/mod.py', status: 'ZERO' }] } }), 1);
+expect('red stale not_harnesses entry', py({ manifest: { not_harnesses: [{ path: 'tools/mutate_gone.py', reason: 'gone' }] } }), 1);
+expect('red unlisted harness — discovery finds a mutate_* file not in the manifest',
+  py({ extra: { 'tools/mutate_other.py': 'MUTATIONS = []\n' } }), 1);
+expect('red declared count (C-1) — manifest declares 3, harness has 2', py({ spec: { declared: 3 } }), 1);
+
+// ---- synthetic JS harness ----------------------------------------------------------------------
+const JS_TARGET = 'export function g(x) {\n  if (x > 1) return x;\n  return 0;\n}\n';
+const JS_HARNESS = [
+  'const MUTS = [',
+  "  ['guard x', (s) => s.replace('if (x > 1) return x;', 'return x;')],",
+  "  ['guard zero', (s) => s.replace('  return 0;', '  return 1;')],",
+  '];',
+  '',
+].join('\n');
+const JS_SPEC = { id: 2, harness: 'tools/test-demo.mjs', lang: 'js', container: 'MUTS', declared: 2, target: 'src/g.mjs' };
+const js = (target) => fixture({ 'src/g.mjs': target, 'tools/test-demo.mjs': JS_HARNESS }, { harnesses: [JS_SPEC] });
+expect('JS green', js(JS_TARGET), 0);
+expect('JS red duplicate — String.replace would mutate only the first', js(JS_TARGET + 'export function h(x) {\n  if (x > 1) return x;\n}\n'), 1);
+
+// ---- O-3 positive control: the real drift_mutations.py with its pre-re-aim anchor restored ----------
+const r22 = REAL.harnesses.find((h) => h.id === 22);
+const drift = {};
+for (const p of [r22.harness, ...Object.values(r22.targets)]) drift[p] = readFileSync(join(ROOT, p), 'utf8');
+const realOnly = (spec) => ({ harnesses: [spec], unchecked: (REAL.unchecked || []).filter((p) => p.id === spec.id),
+  excepted: (REAL.excepted || []).filter((e) => e.id === spec.id) });
+const o3 = (harness) => fixture({ ...drift, [r22.harness]: harness }, realOnly(r22));
+expect('O-3 control base — drift_mutations.py at this ref is green', o3(drift[r22.harness]), 0);
+expect('O-3 positive control — the 12-02 anchor restored reads ZERO',
+  o3(edit(drift[r22.harness], '\'        if not isinstance(msg, str) or not msg.startswith("REFUSED exit="):\'',
+    '\'        if ln.startswith("REFUSED exit="):\'')), 1);
+
+// ---- CRLF: the measure-gate target converted to CRLF, the harness left alone --------------------------
+const r47 = REAL.harnesses.find((h) => h.id === 47);
+const mgH = readFileSync(join(ROOT, r47.harness), 'utf8');
+const mgT = readFileSync(join(ROOT, r47.target), 'utf8').replace(/\r\n/g, '\n');
+const mgCrlf = mgT.replace(/\n/g, '\r\n');
+if (!mgCrlf.includes('\r\n') || mgT.includes('\r')) throw new Error('CRLF fixture did not convert the target');
+const mg = (target) => fixture({ [r47.harness]: mgH, [r47.target]: target }, realOnly(r47));
+expect('CRLF base — guard-result-shape target as LF', mg(mgT), 0);
+expect('CRLF — the same target as CRLF, harness unchanged', mg(mgCrlf), 0);
+
+// ---- C-2: every target-resolution form, each on a REAL harness at this ref -----------------------------
+// The harness's runtime mechanics differ (edit the checkout then restore it, or copy the checkout to
+// scratch and edit the copy), but in every form the anchor is counted against the CHECKOUT file the
+// harness reads first; so each fixture carries the harness plus exactly the files the extractor
+// resolves for it, and must come out green. The target list comes from the extractor itself, so a
+// resolution that went wrong would put the wrong file in the fixture and read ZERO, not pass.
+function realTargets(spec) {
+  const mp = join(tmpdir(), `mac-proof-spec-${spec.id}-${process.pid}.json`);
+  temps.push(mp);
+  writeFileSync(mp, JSON.stringify({ schema: 'mutation-anchor-manifest/1', harnesses: [spec] }));
+  const r = spawnSync(process.env.PYTHON || 'python3', ['-I', join(HERE, 'mutation-anchor-extract.py'), ROOT, mp],
+    { encoding: 'utf8', maxBuffer: 64 << 20 });
+  if (r.status !== 0) throw new Error(`extractor exited ${r.status} on #${spec.id}: ${r.stderr}`);
+  const h = JSON.parse(r.stdout).harnesses.find((x) => x.id === spec.id);
+  const out = new Set();
+  for (const a of h.arms) for (const t of a.targets || []) out.add(t);
+  if (!out.size) throw new Error(`#${spec.id}: extractor resolved no target`);
+  return [...out];
+}
+function realCase(id, label, mutate) {
+  const spec = REAL.harnesses.find((h) => h.id === id);
+  const files = {};
+  for (const p of [spec.harness, ...realTargets(spec)]) files[p] = readFileSync(join(ROOT, p), 'utf8');
+  expect(`C-2 ${label} — #${id} ${spec.harness} at this ref`, fixture(files, realOnly(spec)), 0);
+  if (mutate) {
+    const [p, find, repl, why] = mutate;
+    expect(`C-2 ${label} — red: ${why}`, fixture({ ...files, [p]: edit(files[p], find, repl) }, realOnly(spec)), 1);
+  }
+}
+realCase(9, 'fixed target, edited in place and restored');
+realCase(4, 'identifier-mapped targets, edited in place and restored');
+realCase(38, 'per-arm path under the harness base, edited in place and restored');
+realCase(27, 'per-arm path under the harness base, scratch copy, several edits in one arm', [
+  'token-watch/ops/birthcap_mint.py', 'kept = [p for p in failed if now', 'kept = [p for p in failed_pages if now',
+  'the SECOND edit of a two-edit arm (mutate_birthcap.py:137-138) no longer matches']);
+realCase(50, 'call-site form, each helper mapped to its own file');
+
+// ---- C-1: every first-argument quote form a JS harness uses ---------------------------------------------
+const JS_QUOTES = [
+  'const MUTS = [',
+  "  ['single', (s) => s.replace('if (x > 1) return x;', 'return x;')],",
+  '  ["double", (s) => s.replace("  return 0;", "  return 1;")],',
+  '  [`template`, (s) => s.replace(`export function g(x) {`, `export function g(y) {`)],',
+  '];',
+  '',
+].join('\n');
+const jsq = (harness, extra = {}) => fixture({ 'src/g.mjs': JS_TARGET, 'tools/test-demo.mjs': harness },
+  { harnesses: [{ ...JS_SPEC, declared: 3 }], ...extra });
+expect('C-1 JS single, double and no-substitution template anchors all counted', jsq(JS_QUOTES), 0);
+expect('C-1 JS red — the double-quoted anchor no longer matches',
+  fixture({ 'src/g.mjs': edit(JS_TARGET, '  return 0;', '  return -1;'), 'tools/test-demo.mjs': JS_QUOTES },
+    { harnesses: [{ ...JS_SPEC, declared: 3 }] }), 1);
+const JS_SUBST = edit(JS_QUOTES, 's.replace(`export function g(x) {`', 's.replace(`export function ${name}(x) {`');
+expect('C-1 JS red — a template with a substitution is UNCHECKED and unpinned', jsq(JS_SUBST), 1);
+expect('C-1 JS — the same substitution template, pinned as UNCHECKED: green', jsq(JS_SUBST, { unchecked: [{ id: 2, line: 4, count: 1,
+  reason: 'anchor is a template with substitutions: `export function ${name}(x) {`' }] }), 0);
+
+for (const t of temps) rmSync(t, { recursive: true, force: true });
+console.log(`RESULT: ${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

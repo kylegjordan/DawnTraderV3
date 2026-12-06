@@ -1,0 +1,1094 @@
+{
+ "schema": "mutation-anchor-manifest/1",
+ "note": "B-MUTATION-ANCHOR-CHECK (row 5h1, KD-214). One row per mutation harness in the repo. The checker counts every find-anchor in its target; ZERO, MULTIPLE, an unpinned UNCHECKED or a stale pin/exception fails. Add a row when you add a harness: the discovery cross-check refuses an unlisted one.",
+ "harnesses": [
+  {
+   "id": 1,
+   "harness": "comms-infra/codex/mutate_coltrane_failure_notice.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 12,
+   "forms": [
+    {
+     "find": 1
+    }
+   ],
+   "declared": 10,
+   "introduced": "92c602110",
+   "batch": "B-AGENT-INVOKE-FAILURE-NOTICE",
+   "ci": null,
+   "target": "comms-infra/codex/coltrane-bot.py"
+  },
+  {
+   "id": 2,
+   "harness": "comms-infra/discord/mutate_address_list.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 23,
+   "forms": [
+    {
+     "find": 2,
+     "target": 1,
+     "width": 6
+    }
+   ],
+   "declared": 18,
+   "introduced": "29900e378",
+   "batch": "B-WAKE-OPENING-LIST",
+   "ci": null,
+   "base": ""
+  },
+  {
+   "id": 3,
+   "harness": "comms-infra/discord/mutate_alert_owner_route.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 18,
+   "forms": [
+    {
+     "each": true,
+     "find": 1,
+     "target": 0
+    }
+   ],
+   "declared": 52,
+   "introduced": "57415baae",
+   "batch": "B-TOKEN-ECONOMY",
+   "ci": 346,
+   "base": "comms-infra/discord"
+  },
+  {
+   "id": 4,
+   "harness": "comms-infra/discord/mutate_bridge_two_workers.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 16,
+   "forms": [
+    {
+     "find": 1,
+     "target": 0
+    }
+   ],
+   "declared": 16,
+   "introduced": "20c76ff49",
+   "batch": "B-LANGSTON-TWO-WORKERS",
+   "ci": null,
+   "targets": {
+    "BRIDGE": "comms-infra/discord/discord-langston-bridge.py",
+    "QUEUE": "comms-infra/discord/langston_queue.py"
+   }
+  },
+  {
+   "id": 5,
+   "harness": "comms-infra/discord/mutate_failure_notice.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 21,
+   "forms": [
+    {
+     "at": 1,
+     "call": "rep",
+     "find": 1,
+     "target": 0
+    }
+   ],
+   "declared": 15,
+   "introduced": "9b78492c9",
+   "batch": "B-AGENT-INVOKE-FAILURE-NOTICE",
+   "ci": null,
+   "base": "comms-infra/discord"
+  },
+  {
+   "id": 6,
+   "harness": "comms-infra/discord/mutate_langston_lanes.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 14,
+   "forms": [
+    {
+     "each": true,
+     "find": 0,
+     "width": 2
+    }
+   ],
+   "declared": 9,
+   "introduced": "1564186dd",
+   "batch": "B-LANGSTON-TWO-WORKERS",
+   "ci": 340,
+   "target": "comms-infra/discord/langston_queue.py"
+  },
+  {
+   "id": 7,
+   "harness": "comms-infra/langston-memory/bin/mutate_index_guard.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 13,
+   "forms": [
+    {
+     "find": 2,
+     "target": 1
+    }
+   ],
+   "declared": 11,
+   "introduced": "f32b5c9d4",
+   "batch": "B-LANGSTON-CLAUDEMD-RESIDUAL",
+   "ci": null,
+   "targets": {
+    "guard": "comms-infra/langston-memory/bin/langston-index-guard",
+    "writer": "comms-infra/langston-memory/bin/langston-memory-write"
+   }
+  },
+  {
+   "id": 8,
+   "harness": "comms-infra/langston-memory/bin/mutate_memory_fence.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 18,
+   "forms": [
+    {
+     "nest": 1,
+     "find": 1,
+     "target": 0
+    }
+   ],
+   "declared": 14,
+   "introduced": "2a336946a",
+   "batch": "B-LANGSTON-MEMORY-WRITE-FENCE",
+   "ci": null,
+   "base": "comms-infra/langston-memory/bin"
+  },
+  {
+   "id": 9,
+   "harness": "comms-infra/langston-memory/bin/mutate_memory_retry.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 13,
+   "forms": [
+    {
+     "find": 0
+    }
+   ],
+   "declared": 7,
+   "introduced": "d9bb6be23",
+   "batch": "B-LANGSTON-TWO-WORKERS",
+   "ci": null,
+   "target": "comms-infra/langston-memory/bin/langston-memory-write"
+  },
+  {
+   "id": 10,
+   "harness": "comms-infra/langston-memory/bin/mutate_size_watch_alerts.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 25,
+   "forms": [
+    {
+     "find": 2,
+     "target": 1
+    }
+   ],
+   "declared": 35,
+   "introduced": "b427f7558",
+   "batch": "B-SIZE-WATCH-BREACH-ALARM",
+   "ci": null,
+   "targets": {
+    "langston-size-watch": "comms-infra/langston-memory/bin/langston-size-watch",
+    "coltrane-size-watch": "comms-infra/codex/coltrane-size-watch",
+    "langston-memory-write": "comms-infra/langston-memory/bin/langston-memory-write"
+   }
+  },
+  {
+   "id": 11,
+   "harness": "comms-infra/laptop/ssh-keyholder/ps_native_mutations.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 18,
+   "forms": [
+    {
+     "find": 2,
+     "target": 1
+    }
+   ],
+   "declared": 11,
+   "introduced": "b0e26ad47",
+   "batch": "B-CREW-ACCESS-HARDEN",
+   "ci": null,
+   "base": "comms-infra/laptop/ssh-keyholder",
+   "eol": "crlf"
+  },
+  {
+   "id": 12,
+   "harness": "comms-infra/laptop/transcript-archive/mutate_dt_archive.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 24,
+   "forms": [
+    {
+     "at": 1,
+     "call": "replace",
+     "find": 0
+    }
+   ],
+   "declared": 83,
+   "introduced": "9111f261d",
+   "batch": "B-TRANSCRIPT-ARCHIVE",
+   "ci": null,
+   "target": "comms-infra/laptop/transcript-archive/dt_archive.py"
+  },
+  {
+   "id": 13,
+   "harness": "comms-infra/laptop/transcript-archive/mutate_dt_archive_run.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 21,
+   "forms": [
+    {
+     "at": 1,
+     "call": "replace",
+     "find": 0
+    }
+   ],
+   "declared": 23,
+   "introduced": "dc1147734",
+   "batch": "B-TRANSCRIPT-ARCHIVE",
+   "ci": null,
+   "target": "comms-infra/laptop/transcript-archive/dt_archive_run.py"
+  },
+  {
+   "id": 14,
+   "harness": "comms-infra/laptop/transcript-archive/mutate_dt_archive_trigger.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 21,
+   "forms": [
+    {
+     "at": 1,
+     "call": "replace",
+     "find": 0
+    }
+   ],
+   "declared": 32,
+   "introduced": "10beede2e",
+   "batch": "B-TRANSCRIPT-ARCHIVE",
+   "ci": null,
+   "target": "comms-infra/laptop/transcript-archive/dt_archive_trigger.py"
+  },
+  {
+   "id": 15,
+   "harness": "comms-infra/laptop/transcript-archive/mutate_dt_dispatch_census.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 22,
+   "forms": [
+    {
+     "at": 1,
+     "call": "replace",
+     "find": 0
+    }
+   ],
+   "declared": 21,
+   "introduced": "da60cedc0",
+   "batch": "B-TRANSCRIPT-ARCHIVE",
+   "ci": null,
+   "target": "comms-infra/laptop/transcript-archive/dt_dispatch_census.py"
+  },
+  {
+   "id": 16,
+   "harness": "comms-infra/laptop/transcript-archive/mutate_dt_dupes.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 20,
+   "forms": [
+    {
+     "at": 1,
+     "call": "replace",
+     "find": 0
+    }
+   ],
+   "declared": 6,
+   "introduced": "1733c2ee6",
+   "batch": "B-TRANSCRIPT-ARCHIVE",
+   "ci": null,
+   "target": "comms-infra/laptop/transcript-archive/dt_dupes.py"
+  },
+  {
+   "id": 17,
+   "harness": "comms-infra/laptop/transcript-archive/mutate_dt_handoff.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 21,
+   "forms": [
+    {
+     "at": 1,
+     "call": "replace",
+     "find": 0
+    }
+   ],
+   "declared": 25,
+   "introduced": "ac65a3e5e",
+   "batch": "B-TRANSCRIPT-ARCHIVE",
+   "ci": null,
+   "target": "comms-infra/laptop/transcript-archive/dt_handoff.py"
+  },
+  {
+   "id": 18,
+   "harness": "comms-infra/laptop/transcript-archive/mutate_dt_index_recall.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 25,
+   "forms": [
+    {
+     "at": 1,
+     "call": "mut",
+     "find": 1,
+     "target": 0
+    }
+   ],
+   "declared": 33,
+   "introduced": "a74828283",
+   "batch": "B-TRANSCRIPT-ARCHIVE",
+   "ci": null,
+   "base": "comms-infra/laptop/transcript-archive"
+  },
+  {
+   "id": 19,
+   "harness": "comms-infra/laptop/transcript-archive/mutate_dt_secret_hashes.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 22,
+   "forms": [
+    {
+     "at": 1,
+     "call": "replace",
+     "find": 0
+    }
+   ],
+   "declared": 35,
+   "introduced": "845abe68e",
+   "batch": "B-TRANSCRIPT-ARCHIVE",
+   "ci": null,
+   "target": "comms-infra/laptop/transcript-archive/dt_secret_hashes.py"
+  },
+  {
+   "id": 20,
+   "harness": "comms-infra/laptop/transcript-archive/mutate_dt_transcript.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 28,
+   "forms": [
+    {
+     "at": 1,
+     "call": "replace",
+     "find": 0
+    }
+   ],
+   "declared": 59,
+   "introduced": "a221a3129",
+   "batch": "B-TRANSCRIPT-ARCHIVE",
+   "ci": null,
+   "target": "comms-infra/laptop/transcript-archive/dt_transcript.py"
+  },
+  {
+   "id": 21,
+   "harness": "comms-infra/laptop/transcript-archive/mutate_load_handoff.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 23,
+   "forms": [
+    {
+     "at": 1,
+     "call": "replace",
+     "find": 0
+    }
+   ],
+   "declared": 7,
+   "introduced": "ac65a3e5e",
+   "batch": "B-TRANSCRIPT-ARCHIVE",
+   "ci": null,
+   "target": ".claude/hooks/load-handoff.mjs"
+  },
+  {
+   "id": 22,
+   "harness": "comms-infra/staging/tests/drift_mutations.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 18,
+   "forms": [
+    {
+     "find": 2,
+     "target": 0
+    }
+   ],
+   "declared": 73,
+   "introduced": "4659ce6eb",
+   "batch": "B-CREDENTIALS-PRIVATE-REPO",
+   "ci": null,
+   "targets": {
+    "drift": "comms-infra/staging/dt-install-drift",
+    "session": "comms-infra/agent-staging-session",
+    "alert": "comms-infra/staging/dt-unit-failure-alert"
+   }
+  },
+  {
+   "id": 23,
+   "harness": "comms-infra/staging/tests/dt_api_mutations.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 15,
+   "forms": [
+    {
+     "find": 1
+    }
+   ],
+   "declared": 52,
+   "introduced": "bd698603a",
+   "batch": "B-CREDENTIALS-PRIVATE-REPO",
+   "ci": null,
+   "target": "comms-infra/staging/dt-api"
+  },
+  {
+   "id": 24,
+   "harness": "comms-infra/staging/tests/dt_sql_mutations.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 21,
+   "forms": [
+    {
+     "find": 2,
+     "target": 1
+    }
+   ],
+   "declared": 87,
+   "introduced": "18cb46eb2",
+   "batch": "B-DB-READ-TOOL",
+   "ci": 251,
+   "base": "comms-infra/staging"
+  },
+  {
+   "id": 25,
+   "harness": "comms-infra/staging/tests/setter_mutations.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 16,
+   "forms": [
+    {
+     "find": 1
+    }
+   ],
+   "declared": 38,
+   "introduced": "bd698603a",
+   "batch": "B-CREDENTIALS-PRIVATE-REPO",
+   "ci": null,
+   "target": "comms-infra/staging/dt-api-set-crew-password"
+  },
+  {
+   "id": 26,
+   "harness": "scripts/analysis/mutate-wake-kyle-desk.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 22,
+   "forms": [
+    {
+     "at": 1,
+     "call": "replace",
+     "find": 0
+    },
+    {
+     "call": "replace",
+     "find": 0
+    }
+   ],
+   "declared": 12,
+   "introduced": "80712d161",
+   "batch": "(no batch id in subject)",
+   "ci": null,
+   "target": "comms-infra/laptop/cc-wake-filter.py"
+  },
+  {
+   "id": 27,
+   "harness": "token-watch/tests/mutate_birthcap.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 18,
+   "forms": [
+    {
+     "nest": 2,
+     "find": 1,
+     "target": 0
+    }
+   ],
+   "declared": 89,
+   "introduced": "9fc98626e",
+   "batch": "B-TOKEN-WATCH-BIRTH-CAP",
+   "ci": 236,
+   "base": "token-watch"
+  },
+  {
+   "id": 28,
+   "harness": "token-watch/tests/mutate_birthcap_review_export.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 13,
+   "forms": [
+    {
+     "find": 1
+    }
+   ],
+   "declared": 3,
+   "introduced": "387b9fc3f",
+   "batch": "B-TOKEN-WATCH-BIRTH-CAP",
+   "ci": 212,
+   "target": "token-watch/tools/export_birthcap_review.py"
+  },
+  {
+   "id": 29,
+   "harness": "token-watch/tests/mutate_cold_offbox.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 23,
+   "forms": [
+    {
+     "find": 1
+    }
+   ],
+   "declared": 18,
+   "introduced": "372bee3ed",
+   "batch": "B-TOKEN-WATCH-STORAGE",
+   "ci": 245,
+   "target": "token-watch/ops/cold_offbox.py",
+   "match": "line"
+  },
+  {
+   "id": 30,
+   "harness": "token-watch/tests/mutate_creator_stake.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 22,
+   "forms": [
+    {
+     "find": 1
+    }
+   ],
+   "declared": 5,
+   "introduced": "8f125caf3",
+   "batch": "B-TOKEN-WATCH",
+   "ci": null,
+   "target": "token-watch/receiver.py"
+  },
+  {
+   "id": 31,
+   "harness": "token-watch/tests/mutate_due_storage.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 20,
+   "forms": [
+    {
+     "find": 2,
+     "target": 1
+    }
+   ],
+   "declared": 17,
+   "introduced": "eebe1ed12",
+   "batch": "B-TOKEN-WATCH-STORAGE",
+   "ci": 210,
+   "base": "token-watch"
+  },
+  {
+   "id": 32,
+   "harness": "token-watch/tests/mutate_install_history.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 20,
+   "forms": [
+    {
+     "nest": 2,
+     "find": 1,
+     "target": 0
+    }
+   ],
+   "declared": 18,
+   "introduced": "5e6175980",
+   "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
+   "ci": 262,
+   "base": "token-watch"
+  },
+  {
+   "id": 33,
+   "harness": "token-watch/tests/mutate_p10_bound_exit.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 24,
+   "forms": [
+    {
+     "call": "m",
+     "find": 1,
+     "target": 3
+    },
+    {
+     "nest": 2,
+     "find": 1,
+     "target": 0
+    }
+   ],
+   "declared": 39,
+   "introduced": "e4cb4ab82",
+   "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
+   "ci": 230,
+   "base": "token-watch"
+  },
+  {
+   "id": 34,
+   "harness": "token-watch/tests/mutate_p10_refile_trim.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 30,
+   "forms": [
+    {
+     "call": "m",
+     "find": 1,
+     "target": 3
+    },
+    {
+     "nest": 2,
+     "find": 1,
+     "target": 0
+    }
+   ],
+   "declared": 19,
+   "introduced": "5b042cdd8",
+   "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
+   "ci": 234,
+   "base": "token-watch"
+  },
+  {
+   "id": 35,
+   "harness": "token-watch/tests/mutate_p10_tier_tail.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 26,
+   "forms": [
+    {
+     "nest": 2,
+     "find": 1,
+     "target": 0
+    }
+   ],
+   "declared": 14,
+   "introduced": "b1e896945",
+   "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
+   "ci": 227,
+   "base": "token-watch"
+  },
+  {
+   "id": 36,
+   "harness": "token-watch/tests/mutate_p2b2_fixes.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 14,
+   "forms": [
+    {
+     "nest": 2,
+     "find": 1,
+     "target": 0
+    }
+   ],
+   "declared": 20,
+   "introduced": "a09f449c2",
+   "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
+   "ci": null,
+   "base": "token-watch"
+  },
+  {
+   "id": 37,
+   "harness": "token-watch/tests/mutate_p2b_fixes.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 10,
+   "forms": [
+    {
+     "find": 2,
+     "target": 1
+    }
+   ],
+   "declared": 15,
+   "introduced": "6c498b5c7",
+   "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
+   "ci": null,
+   "base": "token-watch"
+  },
+  {
+   "id": 38,
+   "harness": "token-watch/tests/mutate_p4_lock.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 9,
+   "forms": [
+    {
+     "nest": 1,
+     "find": 1,
+     "target": 0
+    }
+   ],
+   "declared": 14,
+   "introduced": "94ad4f7ea",
+   "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
+   "ci": null,
+   "base": "token-watch"
+  },
+  {
+   "id": 39,
+   "harness": "token-watch/tests/mutate_p5_p6_p14.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 15,
+   "forms": [
+    {
+     "nest": 2,
+     "find": 1,
+     "target": 0
+    }
+   ],
+   "declared": 57,
+   "introduced": "6aa9ba832",
+   "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
+   "ci": null,
+   "base": "token-watch"
+  },
+  {
+   "id": 40,
+   "harness": "token-watch/tests/mutate_p7.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 11,
+   "forms": [
+    {
+     "nest": 2,
+     "find": 1,
+     "target": 0
+    }
+   ],
+   "declared": 57,
+   "introduced": "009d4c1c8",
+   "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
+   "ci": null,
+   "base": "token-watch"
+  },
+  {
+   "id": 41,
+   "harness": "token-watch/tests/mutate_pool_liquidity.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 14,
+   "forms": [
+    {
+     "find": 1
+    }
+   ],
+   "declared": 8,
+   "introduced": "2a8e6cf00",
+   "batch": "B-TOKEN-WATCH",
+   "ci": null,
+   "target": "token-watch/providers.py"
+  },
+  {
+   "id": 42,
+   "harness": "token-watch/tests/mutate_sampler.py",
+   "lang": "py",
+   "container": "MUTS",
+   "container_line": 10,
+   "forms": [
+    {
+     "nest": 1,
+     "find": 0
+    }
+   ],
+   "declared": 12,
+   "introduced": "3fc66205e",
+   "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
+   "ci": null,
+   "target": "token-watch/tools/measure_followup_memory.py"
+  },
+  {
+   "id": 43,
+   "harness": "comms-infra/discord/test_dt_deploy_notice.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 289,
+   "forms": [
+    {
+     "find": 1
+    }
+   ],
+   "declared": 11,
+   "introduced": "dd7e4c6f1",
+   "batch": "B-DEPLOY-WINDOW-GUARD",
+   "ci": null,
+   "target": "comms-infra/discord/dt-deploy-notice.py"
+  },
+  {
+   "id": 44,
+   "harness": "scripts/test-obs-windows.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 173,
+   "forms": [
+    {
+     "find": 1
+    }
+   ],
+   "declared": 15,
+   "introduced": "033d7f6da",
+   "batch": "B-DEPLOY-WINDOW-GUARD",
+   "ci": null,
+   "target": "scripts/obs-windows.py"
+  },
+  {
+   "id": 45,
+   "harness": "scripts/analysis/kraken_fee_ladder_mutation_test.py",
+   "lang": "out-of-class",
+   "introduced": "449db11d8",
+   "batch": "B-KRAKEN-FEE-WATCH",
+   "ci": null,
+   "reason": "mutates a parsed payload by object path, not source text; no find-anchor exists to count"
+  },
+  {
+   "id": 46,
+   "harness": "scripts/db-map/tests/mutations.test.mjs",
+   "lang": "out-of-class",
+   "introduced": "dd26901bc",
+   "batch": "B-DB-MAP",
+   "ci": 128,
+   "reason": "anchors are built from module variables at run time or are object paths; no literal source-anchor arm"
+  },
+  {
+   "id": 47,
+   "harness": "scripts/measure-gate/test-guard-result-shape.mjs",
+   "lang": "js",
+   "container": "MUTS",
+   "declared": 21,
+   "introduced": "d1f7754d4",
+   "batch": "B-MEASURE-GATE",
+   "ci": null,
+   "target": ".claude/hooks/guard-result-shape.mjs"
+  },
+  {
+   "id": 48,
+   "harness": "scripts/measure-gate/test-guards-obj23.mjs",
+   "lang": "js",
+   "container": "MUTS",
+   "declared": 20,
+   "introduced": "8bcee9db8",
+   "batch": "B-MEASURE-GATE",
+   "ci": null,
+   "targets": {
+    "FETCH_GUARD": ".claude/hooks/guard-stale-fetch.mjs",
+    "CI_GUARD": ".claude/hooks/guard-ci-cited.mjs"
+   }
+  },
+  {
+   "id": 49,
+   "harness": "scripts/measure-gate/test-guard-measurement-shape.mjs",
+   "lang": "js",
+   "container": "MUTS",
+   "declared": 11,
+   "introduced": "94d50fede",
+   "batch": "B-MEASURE-GATE",
+   "ci": null,
+   "target": ".claude/hooks/guard-measurement-shape.mjs"
+  },
+  {
+   "id": 50,
+   "harness": "scripts/analysis/langston-p2-rename-test.py",
+   "lang": "py",
+   "calls": {
+    "mutant": "comms-infra/langston-memory/bin/langston-memory-write",
+    "reader_mutant": "comms-infra/langston-memory/bin/langston_memory.py"
+   },
+   "declared": 8,
+   "introduced": "3a43d1086",
+   "batch": "B-LANGSTON-CONTEXT",
+   "ci": null
+  }
+ ],
+ "not_harnesses": [
+  {
+   "path": "Claude Comms and Packages/Change Lists/*",
+   "reason": "a Change List copy kept as evidence, not a harness that runs"
+  },
+  {
+   "path": "comms-infra/langston-memory/bin/obj3_normalise.py",
+   "reason": "production code: its .count() != 1 is a uniqueness guard (:160), not a mutation"
+  },
+  {
+   "path": "comms-infra/laptop/transcript-archive/dt_archive_run.py",
+   "reason": "production code: its .count() != 1 is a guard (:62), not a mutation"
+  },
+  {
+   "path": "token-watch/tools/measure_followup_memory.py",
+   "reason": "production tool and row 42's target: its .count(':') != 1 is a parse check (:600)"
+  },
+  {
+   "path": "token-watch/tests/test_mutations.py",
+   "reason": "pre-audit reject: tests the mutation-set mechanics, holds no source anchor"
+  },
+  {
+   "path": "comms-infra/security/reviewer-staging-access/reviewer_staging_access.py",
+   "reason": "pre-audit reject: a bad-input self-test, not a source mutation"
+  },
+  {
+   "path": "scripts/db-helper-retire/tests/validator.test.mjs",
+   "reason": "bad-input validator test run in CI (ci.yml:133); a no-op replace leaves an input the validator accepts, so its check fails red: drift self-detects"
+  },
+  {
+   "path": "scripts/governance-checker/census.test.mjs",
+   "reason": "mutates the PLAN fixture text (:141), not a source anchor"
+  },
+  {
+   "path": "comms-infra/staging/tests/c10_express_variants.js",
+   "reason": "builds request-path variants, not a source anchor"
+  },
+  {
+   "path": "scripts/db-map/tests/fixture.mjs",
+   "reason": "CSV quoting helper (:3), not a mutation"
+  },
+  {
+   "path": "server/tests/integration/b-xstock-bar-availability-gate-read.test.ts",
+   "reason": "vitest test: its .replace builds test input, not a source mutation"
+  },
+  {
+   "path": "server/tests/unit/b-b75-count-gate.test.ts",
+   "reason": "vitest test: its .replace builds test input, not a source mutation"
+  },
+  {
+   "path": "server/tests/unit/b-disk-file-tiering-amendment2.test.ts",
+   "reason": "vitest test: its .replace builds test input, not a source mutation"
+  },
+  {
+   "path": "server/tests/unit/b-price-side-8a-p4c-instrument.test.ts",
+   "reason": "vitest test: its .replace builds test input, not a source mutation"
+  },
+  {
+   "path": "server/tests/unit/b-rest-sides-to-cache-inc1.test.ts",
+   "reason": "vitest test: its .replace builds test input, not a source mutation"
+  },
+  {
+   "path": "server/tests/unit/b-symbol-class-identity-feed-carried-brand.test.ts",
+   "reason": "vitest test: its .replace builds test input, not a source mutation"
+  },
+  {
+   "path": "server/tests/unit/b79-0m-b2-pattern-strategy-constants-fallback.test.ts",
+   "reason": "vitest test: its .replace builds test input, not a source mutation"
+  },
+  {
+   "path": "server/tests/unit/watchdog-alert-queue.test.ts",
+   "reason": "vitest test: its .replace builds test input, not a source mutation"
+  },
+  {
+   "path": "server/tests/unit/b8c-off-removal.test.ts",
+   "reason": "vitest fence that mutates source text, runs in CI (ci.yml:156 vitest run) and asserts the mutant differs; a ZERO anchor makes the replace a no-op and the test goes red, so drift self-detects (a MULTIPLE does not)"
+  },
+  {
+   "path": "server/tests/unit/b-orchestrator-routes-removal.test.ts",
+   "reason": "vitest fence that mutates source text, runs in CI (ci.yml:156 vitest run) and asserts the mutant differs; a ZERO anchor makes the replace a no-op and the test goes red, so drift self-detects (a MULTIPLE does not)"
+  },
+  {
+   "path": "server/tests/unit/b-symbol-class-identity-duplicate-gate.test.ts",
+   "reason": "vitest fence that mutates source text, runs in CI (ci.yml:156 vitest run) and asserts the mutant differs; a ZERO anchor makes the replace a no-op and the test goes red, so drift self-detects (a MULTIPLE does not)"
+  },
+  {
+   "path": "server/tests/unit/b-symbol-class-identity-fu2.test.ts",
+   "reason": "vitest fence that mutates source text, runs in CI (ci.yml:156 vitest run) and asserts the mutant differs; a ZERO anchor makes the replace a no-op and the test goes red, so drift self-detects (a MULTIPLE does not)"
+  }
+ ],
+ "unchecked": [
+  {
+   "id": 20,
+   "line": 29,
+   "count": 6,
+   "reason": "computed at run time by ('shape removed: %s' % k, drop_shape(k))"
+  },
+  {
+   "id": 20,
+   "line": 30,
+   "count": 5,
+   "reason": "computed at run time by ('shape removed: %s' % k, drop_shape(k))"
+  },
+  {
+   "id": 35,
+   "line": 38,
+   "count": 1,
+   "reason": "anchor is computed at run time: _BLOCK + _AFTER"
+  },
+  {
+   "id": 47,
+   "line": 144,
+   "count": 1,
+   "reason": "anchor is a regular expression: /process\\.exit\\(0\\);\\s*$/"
+  },
+  {
+   "id": 48,
+   "line": 310,
+   "count": 1,
+   "reason": "anchor is a regular expression: /process\\.exit\\(0\\);\\s*$/"
+  },
+  {
+   "id": 48,
+   "line": 348,
+   "count": 1,
+   "reason": "anchor is a regular expression: /process\\.exit\\(0\\);\\s*$/"
+  },
+  {
+   "id": 49,
+   "line": 392,
+   "count": 1,
+   "reason": "mutation is built by a helper call: dropShape('worktree-not-ref')"
+  },
+  {
+   "id": 49,
+   "line": 393,
+   "count": 1,
+   "reason": "mutation is built by a helper call: dropShape('truncation-is-not-population')"
+  },
+  {
+   "id": 49,
+   "line": 394,
+   "count": 1,
+   "reason": "mutation is built by a helper call: dropShape('count-from-search')"
+  },
+  {
+   "id": 49,
+   "line": 395,
+   "count": 1,
+   "reason": "anchor is a regular expression: /process\\.exit\\(0\\);\\s*$/"
+  }
+ ],
+ "excepted": [
+  {
+   "id": 37,
+   "line": 50,
+   "target": "token-watch/follow_up.py",
+   "status": "ZERO",
+   "home": "added to B-TOKEN-WATCH-FOLLOWUP-MEMORY (owner CC-INFRA, its Step 9): re-aim and re-prove the mutant kills; broken by e4cb4ab82 (2026-12-01, P10 run bound)"
+  },
+  {
+   "id": 42,
+   "line": 17,
+   "target": "token-watch/tools/measure_followup_memory.py",
+   "status": "ZERO",
+   "home": "added to B-TOKEN-WATCH-FOLLOWUP-MEMORY (owner CC-INFRA, its Step 9): re-aim and re-prove the mutant kills; broken by e4cb4ab82 (2026-12-01, P10 run bound)"
+  },
+  {
+   "id": 50,
+   "line": 446,
+   "target": "comms-infra/langston-memory/bin/langston-memory-write",
+   "status": "MULTIPLE",
+   "home": "added to B-LANGSTON-CONTEXT (owner CC-INFRA, parked in plan section 0 row 8): re-aim before the harness is next run; broken by 3856f06f9 (2026-10-16, B-LANGSTON-RELIEF ledger split)"
+  },
+  {
+   "id": 50,
+   "line": 478,
+   "target": "comms-infra/langston-memory/bin/langston-memory-write",
+   "status": "ZERO",
+   "home": "added to B-LANGSTON-CONTEXT (owner CC-INFRA, parked in plan section 0 row 8): re-aim before the harness is next run; broken by 3856f06f9 (2026-10-16, B-LANGSTON-RELIEF ledger split)"
+  }
+ ]
+}

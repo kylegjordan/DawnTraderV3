@@ -11970,3 +11970,22 @@ HOME: B-DISK-FILE-TIERING, owner CC-A, placed in SPRINT_TO_LIVE_PLAN.md pre-spri
 **Classification (rule 24):** outcome (1), a real gap in the resume path — but it is new work outside row 19's agreed scope (a new caller, a re-review and a redeploy), so it is not folded in. Candidate shapes for the batch that takes it: start the report on the resume path beside the manager start, or move its start/stop inside the paper manager's own start/stop so every path that starts the manager starts it.
 **Effect on row 19:** T-8 and the tick-health half of D-7 in `B_SYMBOL_CLASS_IDENTITY_STEP7_VERIFICATION.md` rest on the compiler fence and `b-symbol-class-identity-feed-carried-brand.test.ts` (STEP-7 AMENDMENT there).
 - DISPOSITION: decision required — no work, on Kyle's 2026-10-19 agreed-list rule; proposed to Kyle's list through PM Claude as a small own batch, owner CC-A if slotted.
+
+### #1271 OPEN 2026-12-06 (CC-INFRA; found at `B-MUTATION-ANCHOR-CHECK` Step 3, first whole-repo run) — THREE MUTATION HARNESSES OUTSIDE CI HOLD FOUR ANCHORS THAT NO LONGER MATCH EXACTLY ONCE
+**Symptom (measured 2026-12-06, first run of `scripts/crew-tooling/mutation-anchor-check.mjs` over all 50 listed harnesses, 1,294 arms):** 4 arms fail; every other arm is EXACTLY-ONCE or a pinned UNCHECKED. Population: the 50 harnesses in `scripts/crew-tooling/mutation-anchor-manifest.json`; discovery over 10,308 tracked files found 50 of 50 listed and 0 unlisted.
+| harness | arm (line) | target | status | broken by |
+|---|---|---|---|---|
+| `token-watch/tests/mutate_p2b_fixes.py` | :50 | `token-watch/follow_up.py` | ZERO | `e4cb4ab82` (2026-12-01, P10 run bound) |
+| `token-watch/tests/mutate_sampler.py` | :17 | `token-watch/tools/measure_followup_memory.py` | ZERO | `e4cb4ab82` |
+| `scripts/analysis/langston-p2-rename-test.py` | :446 | `comms-infra/langston-memory/bin/langston-memory-write` | MULTIPLE | `3856f06f9` (2026-10-16, B-LANGSTON-RELIEF ledger split) |
+| same | :478 | same | ZERO | `3856f06f9` |
+**Reach:** none of the three harnesses runs in CI, so nothing went red; each would now report a kill or a survivor it never tested (a ZERO arm mutates nothing; a MULTIPLE arm mutates only the first match). No runtime code is affected.
+**Classification (rule 24):** outcome (1), real drift — the targets were rewritten by their own batches and the harnesses were not re-aimed. Recorded in the manifest's `excepted` list with these homes, so the CI step stays green on the known four and FAILS on any new break; an exception that stops applying (anchor re-aimed) fails as stale, which forces its removal.
+- DISPOSITION: added to existing batches (disposition 2), owner CC-INFRA for both — rows 37 and 42 to `B-TOKEN-WATCH-FOLLOWUP-MEMORY` Step 9 (re-aim and re-prove the kills); row 50 to `B-LANGSTON-CONTEXT` (re-aim before the harness is next run). No new slot.
+
+### #1272 CLOSED 2026-12-06 (CC-INFRA; found at `B-MUTATION-ANCHOR-CHECK` Step 2, the System Manual read) — THE SYSTEM MANUAL SAID THERE WAS NO CI FOR EIGHT MONTHS AFTER CI WAS ADDED
+**What was wrong:** System Manual Chapter 10 listed *"No CI/CD pipelines — no `.github/workflows/`"* under "What Is NOT Present", and §14.2 "No CI/CD Integration" said tests run only when a developer invokes them. Batch 40 (`02e18f208`, 2026-03-30) added `.github/workflows/ci.yml`; neither passage was updated, so both were false from that date until this fix.
+**How it was found:** `B-MUTATION-ANCHOR-CHECK` adds a CI step, and its Step-2 System Manual read met the contradiction.
+**Fix (this batch, Langston ruling C-4 (b), Discord `1579108512233951343`):** the bullet is removed; §14.2 is rewritten as "CI Integration" with the current fact and Batch 40 as dated history inside it; the Chapter 10 line of the Table of Contents now names the CI gates. Rewritten in the body, not stacked as a correction note.
+**Classification (rule 24):** outcome (1), a real documentation defect; no runtime effect.
+- DISPOSITION: folded into this batch (disposition 1).

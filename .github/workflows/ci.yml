@@ -301,6 +301,17 @@ jobs:
           # B-WORKFLOW-IMPROVE Q10: the step-skill -> shared-contract / archive moves, same blocking rule.
           node scripts/crew-tooling/move-ledger-check.mjs --ledger "Claude Comms and Packages/Change Lists/B_WORKFLOW_IMPROVE_MOVE_LEDGER.json" --dupes
 
+      # B-MUTATION-ANCHOR-CHECK P-5: does every mutation harness's find-anchor still match exactly once
+      # in the file it mutates? The proofs fail the step (a broken checker is not a warning, the
+      # 198e6ddcb precedent); the whole-repo run is advisory (continue-on-error) until P-6 removes it.
+      - name: Mutation anchor check (advisory until its green arm passes) — proofs
+        if: ${{ !cancelled() }}
+        run: node scripts/crew-tooling/test-mutation-anchor-check.mjs
+      - name: Mutation anchor check (advisory until its green arm passes)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: node scripts/crew-tooling/mutation-anchor-check.mjs --ci
+
       # B-PLAN-CURRENCY-CHECK P43 (P30/Q33 form): the weekly census's rule
       # fixtures, pure over text (no git, no network, no files). Its own step
       # and its own `if`, like the two above, so no checker step hides another.
