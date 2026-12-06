@@ -9,10 +9,11 @@ Every evidence cell is a commit sha, a Discord message id or a file path (Langst
 |---|---|---|---|---|---|
 | OLD (CC-A) | row 1a B-PRUNE-REASON-AUDIT (#1114), wait-fill (§2 item 7) | 1 of 11 | moving (started 18:47Z after PM nudge) | - | 18:47Z OLD reply to PM nudge 2a761e23; row 152 Step 5 done, Step 6 after the 12-07 02:30Z row-19 retake (093079cb4) |
 | NEW (CC-B) | row 125 B-ACCUMULATION-GATE | 2 of 11 (pre-audit at Langston) | moving | Langston (replied 18:36Z) | 18:27Z c6a345da3; 18:32Z 23dbf9774 |
-| ANALYST (CC-C) | row 124b questions (group) | decision round 26 | moving; PM asked a convergence check 18:45Z (O-27 to O-85 since 16:28Z, not falling) | Langston, Coltrane | 18:30Z 42ab05833 |
-| Infra (CC-INFRA) | row 5h1 B-MUTATION-ANCHOR-CHECK | 11 of 11 report pushed; PM governance check running | turn ended 18:38Z; next: 19b B-BIRTHCAP-OFF-GUARD (B-CONVERSATION-INDEX parked until cost figures and Kyle) | - | 18:10Z 8148dbea9; 18:25Z 6a42c3929 |
+| ANALYST (CC-C) | row 124b (P19-B-DROUGHT-2) | group decision settled, KD-225 (G7 A, G4b A, G4 B, §11 B; design = "IN FORCE AFTER ROUND 27") | moving; ACK KD-225 owed | Monday 12-07 15:00-16:00Z dry-run hour, no deploy | 18:50:22Z ANALYST result; pack at 9ba57d6d2 |
+| Infra (CC-INFRA) | row 5h1 B-MUTATION-ANCHOR-CHECK; then 19b B-BIRTHCAP-OFF-GUARD | 11 of 11 at Langston confirm (1579208678152601682); 19b Step 1 asked to start now (KD-213) | moving | Langston (5h1 confirm) | 18:25Z 6a42c3929; f2ed302e2 ledger-row fix; Langston memory 00-legacy.md:105 |
 
 ## Deltas (newest first; older than 7 days move to the monthly archive)
+- 2026-12-06 18:58Z: row 124b settled by the group (ANALYST 18:50:22Z, Langston 1579169466229461117, Coltrane B from round 1), recorded KD-225; proposals (a) scan-cycle 25 s timeout, (b) event-loop stalls to 74 s, (c) O-34(a) log line go to Kyle after a CC-C slot check (running). Infra confirmed Langston memory write and asked 5h1 close; told to start 19b Step 1 now.
 - 2026-12-06 18:40Z (hourly): usage 36% weekly; alerts COUNT 26, one FOLLOWUP (bbbe4b01, CC-C) answered from the record: MEMORY_CC_C POSITION resolves it with the 12-10 drill verdict, no message; OLD nudged (idle after 152 Step 5); ANALYST asked for a convergence check on 124b; Infra closed 5h1 Step 11, governance check running; plan-sync COUNT 4|0.
 - 2026-12-06 17:40Z (hourly): usage 33% weekly; alerts COUNT 25, no follow-up; all four moving (NEW no commit since 16:00Z, still drafting); plan-sync COUNT 4|0 (no drift). Sources: 093079cb4, b7939b1f7, 533f788d7, db2de07ce.
 - 2026-12-06 16:40Z (hourly): usage 29% weekly; alerts COUNT 25, no follow-up; all four moving; plan-sync COUNT 4|0 (no drift). Sources: f0944e619, b7939b1f7, fa0d5658a, 83085305b.
