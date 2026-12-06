@@ -125,6 +125,7 @@ for pop, cls, ep, tables in CELLS:
         # POSITIVE CONTROL: the same decision one second before and at hot_until must flip, or the check cannot see
         # the expiry it exists to catch. (data_edge is held at today's value; it can only move later.)
         ctl_before, ctl_at = decide(until - timedelta(seconds=1))[5], decide(until)[5]
+        assert ctl_before == 'hot_complete', f'{t}: control one second before hot_until was not hot_complete'
         assert ctl_at == 'expired_hot_warm_read_owed', f'{t}: control at hot_until did not expire'
         out_rows.append(base + [aging, ep, d['key_name'], d['key_value'], key_edge.isoformat(), data_edge.isoformat(),
                                 hot.isoformat(), state, until.isoformat(), basis, ctl_before, ctl_at])

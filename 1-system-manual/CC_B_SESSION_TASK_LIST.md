@@ -50,7 +50,7 @@
 
 ## ★★ KD-207 r4 WORKING ORDER (Kyle's calibration-first order, landed 2026-12-06 under KD-213; record `Langston Design Asks/KD-186_calibration-first-plan-order_r4.md`)
 1. **`B-ENTRY-GATE` KD-149 binding read** — after 2026-12-07 21:00Z, before 2026-12-08 09:00Z. First.
-2. **Row 125 Step 1 — the extract definition** (desk-only) — ▶ **STARTED 2026-12-06** in the A14 wait on item 4. It can be displaced only by item 4's Step 2 if ANALYST's A14 receipt arrives.
+2. **Row 125 B-ACCUMULATION-GATE, Part A** (desk-only) — ✅ **Steps 1–10 DONE 2026-12-06** (Langston Step-8 PASS `1579251017831284737`); Step 11 = the progress report `B_ACCUMULATION_GATE_PROGRESS_REPORT.md`, card to Observation. **OPEN — Part B waits on row 100**; carried risk: VTS outcome reads turn warm after 2026-12-31 00:00Z (KD-163).
 3. **2a / 2b / 2c / 2d staging returns** — in the ordered staging slots (KD-185 staging lock kept).
 4. **`B-PRICE-FEED-COVERAGE`** item 3, and the separately gated reconnect / paper-close probe.
 5. **Item 4 `B-PLAN-PRICE-BASIS`** (Step 2, waits on A14) → **item 5 `B-BOOK-TRUST-FLEET-GUARD`**.

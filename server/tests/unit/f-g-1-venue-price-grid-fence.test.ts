@@ -179,7 +179,7 @@ describe('F-G-1 OBJ-3 (VTS lane) — evaluateGridForTagging TAGS and never chang
   // MUTATION: have it return the rounded triple in place of the inputs and this fails.
   // ⛔ THE WHOLE POINT: the VTS lane simulates on the NATIVE geometry. If this ever mutated,
   // it would also silently re-price the xStock ACTIVE signal, whose geometry is born in the
-  // same lane (eval-cycle.ts:640-642 feeds dispatchXstockActiveSignal at :1165).
+  // same lane (eval-cycle.ts's strategySignal geometry read feeds its dispatchXstockActiveSignal call).
   it('is pure — the callers prices are untouched', () => {
     const entry = 100.004, stop = 99.001, target = 110.007;
     const t = evaluateGridForTagging(entry, stop, target, 0.01);

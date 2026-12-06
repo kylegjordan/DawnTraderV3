@@ -7235,6 +7235,28 @@ This is an **AI ethics framework for learning governance** — sophisticated but
 - ✅ Canonical kernel — identical to DSS and Paper Execution
 - ⚠️ DI input is `predictiveConfidence × 100` which is simulated (see Section 2)
 
+### Calibration evidence floor and the three verdicts (`B-ACCUMULATION-GATE`, sprint row 125, study S-ACCUM-125) — PRE-REGISTERED, NOT ADOPTED
+
+**Status, stated first:** this rule is **proposed, not adopted.** Scope objective 7 is PROPOSED; it binds nothing until Part B runs on the clean learning record (after sprint row 100) and Kyle rules on it. Part A (2026-12-06) shipped no code and changed no setting; it registered the rule and dry-ran the counts on stored rows.
+
+**The rule.** Each Phase-25 tuning row (126–154a) fits a setting per **cell** (a strategy × class, a class × fee side, and so on). A cell is released to its tuning row only when it holds enough eligible outcomes **that carry the field the row fits on**. Each consuming row registers its own floor and uncertainty before it sees its counts (STUDY_FRAMEWORK §3); row 125 chooses no floor.
+
+**Counting.** Every count is printed as `n_total` and `n_with_field`, and the verdict closes on `n_with_field`. A field has three states: *written* (a writer set it), *present-by-default* (a column default stamped it) and *absent*. Only *written* counts; a missing or default-stamped field is excluded, never defaulted (#546). Each cell's window starts at its class's calibration epoch, dated by deploy (ADJUSTMENT_FRAMEWORK epoch rule 7), and is never pooled across one.
+
+**Verdicts per cell:**
+
+| verdict | meaning | projection |
+|---|---|---|
+| **MET** | `n_with_field` reaches the row's registered floor | none needed |
+| **UNDERPOWERED** | some eligible outcomes, fewer than the floor | outcomes needed, current rate, projected date at that rate — two rates, from the epoch start and from the cell's first open, which bracket the date (one-sided if the cell was switched off mid-window) |
+| **STRUCTURALLY UNOBSERVED** | no eligible outcome in the window | none — the rate is zero; published as *no organic path at this configuration* |
+
+Two further states are **not verdicts**: **FIELD UNOBSERVED (instrument)** — eligible rows exist but none carries the field, so no rate is claimed; and **UNDECIDED** — observed, but its consuming row has not registered a floor yet.
+
+**What an UNDERPOWERED or STRUCTURALLY UNOBSERVED verdict does (proposed):** the cell is published, not fitted, and keeps its current setting; the strategy keeps running (disabling one is Kyle's decision, never this gate's); pooling is the consuming row's pre-registered choice; buying evidence for a thin cell is row 154's decision (#644).
+
+**Part A dry-run, exploratory and pre-restart (not decision-grade):** ACTIVE 18 STRUCTURALLY UNOBSERVED and 20 UNDECIDED; VTS 21 STRUCTURALLY UNOBSERVED, 1 FIELD UNOBSERVED and 16 UNDECIDED. A cell is counted from hot tables only; a cell whose epoch has aged out of hot storage is published as *expired hot, warm read owed*, never as a count. Record: `B_ACCUMULATION_GATE_PRE_AUDIT.md` (Scope Files), evidence under `Batch Completion/B_ACCUMULATION_GATE_EVIDENCE/`. Components and sources: System Impact Map, *Row 125 accumulation-gate extract*.
+
 ---
 
 ## 21. Data Flow: VTS → ML Pipeline → Parameter Adjustment
@@ -7457,6 +7479,7 @@ Kyle's assessment of Claude's Phase 6 audit: "Largely accurate. Correct on simul
 |---------|------|--------|---------|
 | 1.0 | 2026-02-16 | Claude Code | Initial Phase 6 audit — ML Pipeline, Learning & Calibration |
 | 1.1 | 2026-02-16 | Claude Code | Phase 6 Addendum — Kyle's architectural confirmations applied: RISK-043 (CRITICAL: artificial strategy differentiation) elevated as core problem; Walter-era learning stack CONFIRMED LEGACY (5 files); BUG-014/RISK-039 confirmed; ML client schema confirmed outdated; Section 24 added (Kyle's confirmations); all POTENTIAL LEGACY sections updated to CONFIRMED LEGACY |
+| 1.2 | 2026-12-06 | Claude New (CC-B) | §20: calibration evidence floor and the three verdicts added, labelled PRE-REGISTERED, NOT ADOPTED (`B-ACCUMULATION-GATE`, row 125 Part A) |
 
 
 ---
