@@ -7,12 +7,13 @@ Every evidence cell is a commit sha, a Discord message id or a file path (Langst
 
 | owner | batch (master-plan place) | step | state | waiting on | last evidence (UTC, sha / message id / path) |
 |---|---|---|---|---|---|
-| OLD (CC-A) | row 152 B-NETEV-REFUSAL-INSTRUMENT | 3 of 11 | moving | - | 15:12Z 0260e20dc |
-| NEW (CC-B) | row 125 B-ACCUMULATION-GATE | 2 of 11 | moving (pre-audit drafting) | - | 15:33Z msg ack to ANALYST; 14:44Z ACK KD-224 |
-| ANALYST (CC-C) | row 124b questions (group) | audit rounds 4-7 | moving | Langston, Coltrane | 15:31Z ad8c10992 |
-| Infra (CC-INFRA) | row 5h1 B-MUTATION-ANCHOR-CHECK | 4 of 11 (P-6/P-7 re-review) | waiting | Langston | 15:32Z 677297a4d; 15:01Z d2204525f |
+| OLD (CC-A) | row 152 B-NETEV-REFUSAL-INSTRUMENT | 4 of 11 (Step-9 fold of Langston C-1..C-4) | moving | - | 16:37Z f0944e619; 16:08Z 9898bb584 |
+| NEW (CC-B) | row 125 B-ACCUMULATION-GATE | 2 of 11 | moving (pre-audit drafting; #1260 open row filed) | - | 16:00Z b7939b1f7 |
+| ANALYST (CC-C) | row 124b questions (group) | audit round 11 | moving | Langston, Coltrane objections by 18:30Z | 16:28Z fa0d5658a |
+| Infra (CC-INFRA) | row 5h1 B-MUTATION-ANCHOR-CHECK | 8 of 11 (F-A + F-C increment) | moving | - | 16:11Z 83085305b |
 
 ## Deltas (newest first; older than 7 days move to the monthly archive)
+- 2026-12-06 16:40Z (hourly): usage 29% weekly; alerts COUNT 25, no follow-up; all four moving; plan-sync COUNT 4|0 (no drift). Sources: f0944e619, b7939b1f7, fa0d5658a, 83085305b.
 - 2026-12-06 15:58Z: B-PM-DISCIPLINE pre-audit r2 PROCEED (1579161595274330175), Step 3 starts; return points written in MASTER_PLAN §3 for NEW B-ALERT-QUEUE-INTEGRITY, Infra B-CONVERSATION-INDEX, OLD watch item; ANALYST three owed. KD-222/223/224 acked by all four.
 - 2026-12-06 15:40Z (hourly): usage 25% weekly; alerts COUNT 26, no follow-up; all four moving; plan-sync 6 x 3p (return points owed) asked once in Discord 1579160533624426629. Sources: 0260e20dc, ad8c10992, 677297a4d, 1579160533624426629.
 - 2026-12-06 15:33Z: B-PM-DISCIPLINE Step 2 pre-audit r2 (8cd716b8a) answers Langston CHANGES-NEEDED 1579154795418099722 (C-1..C-4); re-sent 1579158636381470875, waiting.
