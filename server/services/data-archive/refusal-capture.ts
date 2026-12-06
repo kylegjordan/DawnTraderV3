@@ -18,8 +18,11 @@
  * lands), the three net-EV readings, the fill policy, the reason, the calibration epoch, the source pool and the
  * admission basis. C1 carries `signal_id` and `calibration_epoch` as columns of its own table.
  *
- * REFUSE, NEVER MISLABEL (C-5): a refusal with no signal id, or no asset-class stamp, is NOT written — it cannot be
- * joined or graded — and the skip is COUNTED in the ledger, so the gap is visible rather than silent.
+ * REFUSE, NEVER MISLABEL (C-5): at A0, A1 and B1 a refusal with no signal id, or no asset-class stamp, is NOT
+ * written — it cannot be joined or graded — and the skip is COUNTED in the ledger, so the gap is visible rather than
+ * silent. C1 differs on the missing id only (Step-4 C-1): its EV_REJECT row existed before this batch, so it is still
+ * written, with signal_id NULL, still counted as `refusedNoSignalId` (the minute reads incomplete), and kept out of
+ * grading by the resolver's `signal_id IS NOT NULL` read. A missing stamp is refused at every site, C1 included.
  *
  * THE CAPTURE LEDGER (`refusal_capture_ledger`, P-5; C-6, C-7): one row per MINUTE per SITE, written for every site
  * every minute including zero-attempt minutes, so a missing row means the process was not running to write it. The
@@ -124,6 +127,8 @@ export function finitePositiveOrNull(v: unknown): number | null {
 export type RefusalCaptureStatus =
   | 'enqueued'
   | 'refused_no_signal_id'
+  /** C1 only: the pre-existing EV_REJECT row is written with signal_id NULL (Step-4 C-1); the minute still reads incomplete. */
+  | 'recorded_no_signal_id'
   | 'stamp_missing'
   | 'kill_switch_off'
   | 'not_enqueued'
@@ -334,12 +339,16 @@ export function captureShadowEvReject(input: ShadowEvRejectInput): RefusalCaptur
     const now = Date.now();
     const c = countersFor(minuteStart(now), 'C1');
     c.attempted++;
-    if (typeof input.signalId !== 'string' || input.signalId.length === 0) {
+    // Step-4 C-1 (Langston 1579171070605529293): C1's EV_REJECT row existed before this batch and was written whether or
+    // not the signal carried an id. Refusing it here would SUPPRESS a pre-existing durable record. So a missing id is
+    // still COUNTED (the minute reads incomplete, the alarm survives) but the row is WRITTEN with signal_id NULL — which
+    // also keeps it out of the outcome walk, because readShadowEvRejects filters `signal_id IS NOT NULL`.
+    const hasSignalId = typeof input.signalId === 'string' && input.signalId.length > 0;
+    if (!hasSignalId) {
       c.refusedNoSignalId++;
       console.warn(
-        `[B-NETEV-REFUSAL-INSTRUMENT][NO_SIGNAL_ID] site=C1 ${input.symbol} ${input.strategy} — refusal not recorded (cannot be joined)`,
+        `[B-NETEV-REFUSAL-INSTRUMENT][NO_SIGNAL_ID] site=C1 ${input.symbol} ${input.strategy} — recorded with no signal id (not joinable, not graded)`,
       );
-      return 'refused_no_signal_id';
     }
     if (typeof input.assetClass !== 'string' || input.assetClass.length === 0) {
       c.stampMissing++;
@@ -359,7 +368,7 @@ export function captureShadowEvReject(input: ShadowEvRejectInput): RefusalCaptur
         regime: input.regime ?? null,
         sourcePool: input.sourcePool ?? null,
         mode: input.mode,
-        signalId: input.signalId,
+        signalId: hasSignalId ? (input.signalId as string) : null,
         calibrationEpoch: epochFor(source, input.assetClass, c),
         capturedAt: new Date(now),
         entryPrice: finitePositiveOrNull(input.entryPrice),
@@ -370,7 +379,7 @@ export function captureShadowEvReject(input: ShadowEvRejectInput): RefusalCaptur
     );
     if (enqueued) {
       c.enqueued++;
-      return 'enqueued';
+      return hasSignalId ? 'enqueued' : 'recorded_no_signal_id';
     }
     return 'not_enqueued';
   } catch (err) {
