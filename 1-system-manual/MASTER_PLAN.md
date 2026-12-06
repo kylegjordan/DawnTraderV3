@@ -30,7 +30,7 @@ Status is as of 2026-12-06 ~20:40Z. EARLY = allowed by section 3. Each session w
 4. Row 119a `B-TICKER-OUTAGE-HOLD` — hold xStock ticker ticks through outages. Waits on NEW's row 119 fix.
 5. `B-VTS-REPLAY-GAPS` — nightly VTS replay stops mislabelling open trades. After 119a.
 6. Row 101m mechanics audit (#522, #235(a)). When row 100's other predecessors clear.
-7. Row 1a `B-PRUNE-REASON-AUDIT` (#1114). First ordinary item to give way. **Step 2, in work in the wait** (`07eaa95dc`).
+7. Row 1a `B-PRUNE-REASON-AUDIT` (#1114). First ordinary item to give way. **Step 3, in work in the wait** (Step 2 PROCEED Langston `1579226245806424074`, folds `72588567f`; OLD `1579237663888773253`).
 8. Rows 126-128 cost studies (after 125); 141a confidence audit then 141b factor capture (lands dark); 152's fit after 125; 154 only where exploration can decide.
 - Also named for OLD by r4, to be confirmed into the piece: xStock ATR history readback prerequisite; rows 169/170/185 replays and archive-cutover qualification; row 19a `B-XSTOCK-VOLUME-CARRY`.
 - Standing with ANALYST: KD-48 weekly four-gate watch.
@@ -110,3 +110,4 @@ Status is as of 2026-12-06 ~20:40Z. EARLY = allowed by section 3. Each session w
 - 2026-12-06 ~15:30Z — section 2: PM Claude's own part added with `B-PM-DISCIPLINE`, the eleven-step wrapper Langston required for the KD-222/223 build (`1579139397377589259`).
 - 2026-12-06 ~15:00Z — section 3: added Infra `B-AGENT-INVOKE-FAILURE-NOTICE` and `B-CONVERSATION-INDEX` (in flight, missed when the plan was built) and named ANALYST's retained-ring row as #961 `B-XSTOCK-BID-TRIGGER-RELAND`. Found by the first run of `scripts/pm/plan-sync-check.mjs`; logged in `pm/SYNC_LEDGER.md`.
 - 2026-12-06 ~20:40Z — section 2: status brought current from commits (OLD 152 Step 5 done, 1a in work; NEW 125 Step 4; ANALYST 124b Step 2; Infra 5h1 closed, 19b Step 2). ANALYST item 3 added: `B-XSTOCK-SCAN-STALLS` after 124b, ahead of row 17 (KD-226, Kyle's conditional yes, confirmation recorded). Row 17's Step 2 carries the full midpoint census (KD-202 coverage check).
+- 2026-12-06 ~20:50Z — §2 OLD item 7: row 1a is at Step 3, not Step 2 (OLD's correction `1579237663888773253`).
