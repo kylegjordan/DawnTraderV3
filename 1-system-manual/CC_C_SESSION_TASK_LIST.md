@@ -19,7 +19,8 @@
 |---|---|---|
 | 1 | Dated reads, protected: row 196a `B-XSTOCK-ATR-RECORD` Step 7 xStock cells after the 2026-12-07 reopen; alert `e0fbfef7` read; `B-XSTOCK-BAR-AVAILABILITY` grade (2026-12-10 00:15Z) then Step 11; KD-183 recovery drill (2026-12-10, after 00:45Z, before 14:45Z) | their dates |
 | 2 | Row 124b READ-ONLY audit — first compatible slot before row 100 (after-124a clause waived for the audit only); returns the scope and cost of any capture shared with rows 112-113 and 152 to Kyle | **STARTED 2026-12-06, in the wait for item 1** |
-| 3 | Row 17 KD-210 increment `xStock sided birth: levels + EV gate` | after row 196a closes, before KD-164's forward xStock study |
+| 2a | `B-XSTOCK-SCAN-STALLS` (KD-226): why xStock scans run past their 25-second limit (128 on 15 of 31 days) and why the engine freezes for 10 s or more (11 on 3 days); folds #99b | immediately after row 124b closes, before item 3 |
+| 3 | Row 17 KD-210 increment `xStock sided birth: levels + EV gate`; its Step 2 carries a census of every remaining midpoint use that decides a trade (KD-202) | after row 196a and item 2a close, before KD-164's forward xStock study |
 | 4 | Row 8 registration with Langston (consistent-profit definition, downside contract) and 156 Step 1 confirmation design, subject to KD-184/188; then 8 → 8a → 8b proof (8a durable fill-stage refusal and 8b stale-book attribution feed row 152) | eligible slot |
 | 5 | Rows 112-113 quote and exit-price provenance; 183b reset/loss accounting (183b1 consumes 87a) — in the post-row-100 capture order | eligible slot |
 | 6 | Row 124c forward capture | waits on Kyle's source and cost decision |
