@@ -92,6 +92,7 @@ import { getNormalizedVolatility as getVolatility } from '../metrics/market-metr
 // B-REGIME-INPUTS-LIVE: the live MCE-backed regime inputs for the refresh path.
 // getVolatility above is now UNUSED by the gate and is OBJ-4's retirement target.
 import { computeRefreshRegimeInputs, recordRegimeInputsMiss } from '../metrics/regime-inputs.js';
+import { captureArchivedRefusal } from '../../services/data-archive/refusal-capture.js'; // B-NETEV-REFUSAL-INSTRUMENT: site B1
 // Phase 14.5: Ranking weights for cross-family signal comparison
 
 // T5: Subscribe to pool size updates from RTB Refresh Service
@@ -1302,6 +1303,41 @@ class ReadyToBuyService {
                 console.log(`[11.0E][SQE_REVALIDATION_FAIL] symbol=${normalizedSymbol} reason=${sqeResult.reason}`);
                 this.logRtbTrace(mode, normalizedSymbol, signal.strategy, oldStatus, 'deleted', 'SQE_failure');
                 this.logSqeRejection(signal, sqeResult.reason || 'unknown', refreshedFinalScore);
+                // B-NETEV-REFUSAL-INSTRUMENT site B1 (row 152, P-2): the RTB revalidation refusal now writes
+                // one archive row keyed by the queued signal's signalId (the R-4 join key), carrying the
+                // decision fields of the row-125 contract and the calibration epoch, and is COUNTED in the
+                // capture ledger. Called directly (not via _archiveRtbPrice, which is async and uncounted).
+                // The net-EV values are the ones THIS pass judged on: the at-ask re-price when one ran,
+                // else this tick's re-decide, else the stored snapshot - the same precedence sqeInput used.
+                // The text log above stays until ruling R-2's two conditions hold (P-3).
+                captureArchivedRefusal({
+                  site: 'B1',
+                  signalId: signal.signalId,
+                  mode: tradingModeToRunMode(mode),
+                  symbol: normalizedSymbol,
+                  exchange: 'kraken',
+                  assetClass: sqeAssetClass,
+                  source: 'rtb-refresh',
+                  strategy: signal.strategy,
+                  rejectStage: 'rtb_revalidate',
+                  finalScore: refreshedFinalScore,
+                  netEv: sqeInput.chosenNetEv ?? null,
+                  netEvTaker: _rpx ? _rpx.takerNetEvAtAsk : (_acq.refreshedMT?.takerNetEV ?? null),
+                  netEvMaker: _rpx ? _rpx.makerNetEVAdjusted : (_acq.refreshedMT?.makerNetEVAdjusted ?? null),
+                  fillPolicy: _rpx ? _rpx.policy : (_acq.refreshedMT?.entryFillPolicy ?? null),
+                  reason: sqeResult.reason || 'unknown',
+                  sourcePool: (signal as any).sourcePool ?? (signal.metadata as any)?.sourcePool ?? null,
+                  admissionBasis: (signal.metadata as any)?.admissionBasis ?? null,
+                  gateDetail: {
+                    gate: 'rtb_revalidate', accepted: false, path: 'rtb-refresh',
+                    rtbQueueId: signal.id,
+                    failures: sqeResult.failures,
+                    repriceRan: _rpx != null,
+                    entryPrice: signal.entryPrice ?? null,
+                    stopPrice: signal.stopPrice ?? null,
+                    targetPrice: signal.targetPrice ?? null,
+                  },
+                });
                 bulkDeletes.push(signal.id);
                 expiredCount++;
                 // P19-B8.4b: failed re-SQE → dropped from the queue during refresh.
