@@ -1,4 +1,4 @@
-# CC-C (ANALYST Claude) — SESSION TASK LIST — as of 2026-12-01
+# CC-C (ANALYST Claude) — SESSION TASK LIST — as of 2026-12-06
 
 > ⛔ **KYLE'S STANDING RULE, 2026-09-05:** every session keeps its own task list.
 > - **It holds:** the batches assigned to this session, the sub-batches already identified, the hotfixes, and the findings still to investigate — in working order.
@@ -10,6 +10,20 @@
 > ⚠️ **Re-derived 2026-09-30** (Langston's `B-PLAN-CURRENCY-CHECK` Step-2 part-3 ruling, finding DL-r3-5, relayed by OLD Claude): the 2026-09-24 version was built from `PHASE_19_PLAN.md` and named 18 rows the sprint plan gives to other sessions (Infra Claude: 18, 19, 25-29, 75, 76, 85, 91, 92; NEW Claude: 119, 121, 123, 137; OLD Claude: 169, 170). The queue below is generated from the plan's owner column, so it names only rows the plan gives to CC-C.
 
 ---
+
+## ▶ KD-207 WORKING ORDER — the calibration-first order (Kyle 2026-12-06; r4 `Langston Design Asks/KD-186_calibration-first-plan-order_r4.md`, ANALYST line and §3 early-work list; written in under KD-213)
+
+| # | item | when |
+|---|---|---|
+| 1 | Dated reads, protected: row 196a `B-XSTOCK-ATR-RECORD` Step 7 xStock cells after the 2026-12-07 reopen; alert `e0fbfef7` read; `B-XSTOCK-BAR-AVAILABILITY` grade (2026-12-10 00:15Z) then Step 11; KD-183 recovery drill (2026-12-10, after 00:45Z, before 14:45Z) | their dates |
+| 2 | Row 124b READ-ONLY audit — first compatible slot before row 100 (after-124a clause waived for the audit only); returns the scope and cost of any capture shared with rows 112-113 and 152 to Kyle | **STARTED 2026-12-06, in the wait for item 1** |
+| 3 | Row 17 KD-210 increment `xStock sided birth: levels + EV gate` | after row 196a closes, before KD-164's forward xStock study |
+| 4 | Row 8 registration with Langston (consistent-profit definition, downside contract) and 156 Step 1 confirmation design, subject to KD-184/188; then 8 → 8a → 8b proof (8a durable fill-stage refusal and 8b stale-book attribution feed row 152) | eligible slot |
+| 5 | Rows 112-113 quote and exit-price provenance; 183b reset/loss accounting (183b1 consumes 87a) — in the post-row-100 capture order | eligible slot |
+| 6 | Row 124c forward capture | waits on Kyle's source and cost decision |
+| 7 | Armed: cost-retention read 2027-01-04 (alert `4a698c60`); KD-194 Step 1 by 2027-01-11 in its own slot | armed |
+
+Everything else in §1 keeps its order and hard prerequisites (r4: within each owner list the existing order stands).
 
 ## 0a. FINISH FIRST — the plan's §0 line for CC-C (Kyle: no sprint work until every session has finished its §0 list)
 
@@ -97,8 +111,8 @@ Generated from the plan's owner column. The state is the plan's own; the descrip
 | 113 | B-EXIT-DECISION-RUNG-STAMP | QUEUED | which price rung an exit used |
 | 118 | #1072 — batch named at Step 1 | QUEUED | the price-history recorder's frozen symbol set |
 | 124a | B-AMR-INPUT-INTEGRITY-ARC (`#600`, `#604` leg A, `#608`, `#609`, `#610`, `#611`, `#612`) | QUEUED | after row 124 |
-| 124b | P19-B-DROUGHT-2 (`PHASE_19_PLAN.md:23`) | QUEUED | after row 124a, before row 125: the drought batch two (DI recorded, spread ceiling, depth floor, volume floor, combinations study, mean-reversion decision) + the 25-5 gate's seven untriggered items, published after row 150 (placed 2026-10-02) |
-| 124c | B-NEWS-ALTDATA-LAYER (STRATEGIC_DIRECTIONS item E) | QUEUED | after row 124b: capture-only first (news + on-chain inputs per decision), the score and its IC test after row 148a (Kyle 2026-10-02) |
+| 124b | P19-B-DROUGHT-2 (`PHASE_19_PLAN.md:23`) | READ-ONLY AUDIT STARTED 2026-12-06 (KD-207: before row 100, after-124a waived for the audit; changes keep their gates) | after row 124a, before row 125: the drought batch two (DI recorded, spread ceiling, depth floor, volume floor, combinations study, mean-reversion decision) + the 25-5 gate's seven untriggered items, published after row 150 (placed 2026-10-02) |
+| 124c | B-NEWS-ALTDATA-LAYER (STRATEGIC_DIRECTIONS item E) | QUEUED — forward capture waits on Kyle's source/cost decision (KD-207) | after row 124b: capture-only first (news + on-chain inputs per decision), the score and its IC test after row 148a (Kyle 2026-10-02) |
 | 135b | B-CONCENTRATION-SCORE-UNITS | QUEUED | after row 135a (Langston 2026-09-30, `B-SIZING-DEC-RESTORE` 2e J1b): the score mixes dollars with a 2.5 cap and is computed once at boot on an empt… |
 | 138a | B-PATTERN-SIZE-CAP-REVIEW (`#1115`) | DONE — decided (Kyle 2026-09-30: cap OFF; removed in B-SIZING-DEC-RESTORE 2e) | SUPERSEDED: |
 | 148c | `#399` (b) fractional Kelly | QUEUED | after rows 148a (B-PWIN-CALIBRATION, CC-A) and 148b: size by fractional Kelly on the calibrated pWin, Kelly and its tight cap together (placed by Langston 2026-10-02) |
@@ -111,7 +125,7 @@ Generated from the plan's owner column. The state is the plan's own; the descrip
 | 192 | B-KRAKEN-FEE-WATCH | QUEUED | notice when the exchange changes fees |
 | 194 | — batch named at Step 1 | QUEUED | after KRAKEN-LIVE-KEY: confirm live fees |
 | 196 | roadmap 21-3b — batch named at Step 1 (with Langston) | QUEUED | the feed-reliability threshold, plus `#1041`: build the parity gate's inputs before its threshold is set (added 2026-11-20 — the plan row was missing from this list) |
-| 196a | B-XSTOCK-ATR-RECORD | QUEUED | KD-105 (Kyle 2026-11-20, option A): the END of my queue, after row 196, before the go-live rows. The xStock path drops ATR before the paper position is saved; a bug investigation first |
+| 196a | B-XSTOCK-ATR-RECORD | STEP 7 of 11 — deployed `864127d7c` 2026-12-05; xStock cells after the 2026-12-07 reopen (KD-207: finish before ATR-dependent forward xStock evidence) | KD-105 (Kyle 2026-11-20, option A): the END of my queue, after row 196, before the go-live rows. The xStock path drops ATR before the paper position is saved; a bug investigation first |
 
 ## THE OTHER LISTS — listed so they can be seen, not touched
 
