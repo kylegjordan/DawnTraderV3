@@ -1,5 +1,7 @@
 # CC-INFRA (Infra Claude) — SESSION TASK LIST — plain language, as of 2026-12-06
 
+> ⛔ **YOUR ORDER COMES FROM `MASTER_PLAN.md` §2, "Infra Claude (CC-INFRA)" (KD-218, Kyle 2026-12-06). PM owns and changes it; where this list and the master plan differ, the master plan wins. Ask PM for any change.**
+
 > 📁 **Lives in `1-system-manual/`** beside the other session lists (`workflow-10-governance` Tier-1 task-list row).
 > ⚠️ **CREATED 2026-09-11 AT `B-WAKE-LEAD-NAME` STEP 10 — IT DID NOT EXIST BEFORE.** Only `CC_A_SESSION_TASK_LIST.md` was in this folder (control: the same listing showed that file), so every earlier close by this session had no list to update.
 > ⛔ **THE PLAN IS THE AUTHORITY; THIS FILE IS THE INDEX.** Every row is derived from `SPRINT_TO_LIVE_PLAN.md` (Kyle 2026-09-28: one list, in order; it replaced the phase plan for ordering). If the two disagree, the plan wins and this file is stale.

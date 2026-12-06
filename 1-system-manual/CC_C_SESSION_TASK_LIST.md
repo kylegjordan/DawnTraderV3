@@ -1,5 +1,7 @@
 # CC-C (ANALYST Claude) — SESSION TASK LIST — as of 2026-12-06
 
+> ⛔ **YOUR ORDER COMES FROM `MASTER_PLAN.md` §2, "ANALYST Claude (CC-C)" (KD-218, Kyle 2026-12-06). PM owns and changes it; where this list and the master plan differ, the master plan wins. Ask PM for any change.**
+
 > ⛔ **KYLE'S STANDING RULE, 2026-09-05:** every session keeps its own task list.
 > - **It holds:** the batches assigned to this session, the sub-batches already identified, the hotfixes, and the findings still to investigate — in working order.
 > - **It is updated:** every time a batch closes, and every time something new is decided and slotted.

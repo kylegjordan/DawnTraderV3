@@ -1,5 +1,7 @@
 # CC-B (NEW Claude) — SESSION TASK LIST — plain language, as of 2026-12-06
 
+> ⛔ **YOUR ORDER COMES FROM `MASTER_PLAN.md` §2, "NEW Claude (CC-B)" (KD-218, Kyle 2026-12-06). PM owns and changes it; where this list and the master plan differ, the master plan wins. Ask PM for any change.**
+
 > **Rebuilt 2026-09-29 from `SPRINT_TO_LIVE_PLAN.md`, which is the authority: if this list and the plan disagree, this list is stale.** The previous version (as of 2026-09-13, with the original 2026-09-01 census) is in git history at `23b4700b2`. Every row points at its record (plan row, `RUNNING_ISSUES` number, alert id); the record is the truth, this file is the index. Kyle 2026-09-05: every slotted task lands here in the same turn.
 
 ## ⛔ OPEN AND STALLED — every batch I have opened and not closed, the step it stalled at, and what it waits on

@@ -1,5 +1,7 @@
 # SPRINT TO LIVE — THE PLAN (governed, Tier 1)
 
+> ⛔ **RETIRED AS THE AUTHORITY FOR ORDER (KD-218, Kyle 2026-12-06).** The canonical order for every session is `1-system-manual/MASTER_PLAN.md`, owned and changed by PM only; where they disagree, the master plan wins. This file stays in place as the record of each row's detail and history, and because crew tools read it by name.
+
 > **Kyle, 2026-09-28.** This document is the working plan from here to live trading. It replaces phase names: one list, in order. **Renamed 2026-09-29 (Kyle): the "push to live" is now the SPRINT TO LIVE; this file was `PUSH_TO_LIVE_PLAN.md`.** It is the **active phase plan** for `CLAUDE.md` §9.4 purposes — a new item's HOME is a placed row here. `PHASE_19_PLAN.md`: nothing new is added there; in-flight rows finish there, and it stays the record for the detail each row links to (Langston, 2026-09-30).
 
 ## 0. Clear the plates first (Kyle, 2026-09-28)

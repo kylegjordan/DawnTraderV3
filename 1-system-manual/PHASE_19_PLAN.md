@@ -1,5 +1,7 @@
 # PHASE_19_PLAN.md — Phase 19: Paper Mode Audit & Debug — nothing new is added here; in-flight rows finish here
 
+> ⛔ **RETIRED AS THE AUTHORITY FOR ORDER (KD-218, Kyle 2026-12-06).** The canonical order for every session is `1-system-manual/MASTER_PLAN.md`, owned and changed by PM only; where they disagree, the master plan wins. This file stays in place as the record of each row's detail and history, and because crew tools read it by name.
+
 > ⛔ **NOTHING NEW IS ADDED HERE; IN-FLIGHT ROWS FINISH HERE** (Langston, R2-Q1 (a), 2026-09-30, `B-PLAN-CURRENCY-CHECK`). The running plan is `SPRINT_TO_LIVE_PLAN.md` (Kyle, 2026-09-28): a new item's HOME is a row there, or a line in `Claude Comms and Packages/Scope Files/PRE_LIVE_SPRINT.md` for work that waits for live. A batch whose row is still in flight here finishes that row here. This file becomes history when its last in-flight row closes; that flip is `B-P19-PLAN-TO-HISTORY` (`#1126`), triggered by that close, with no date.
 >
 > **🔄 RUNNING GOVERNANCE DOCUMENT (Kyle directive 2026-06-12).** Tier-1 during Phase 19, and now for the rows still in flight here: updated after **EVERY Phase-19 batch AND sub-batch** — sequence position, per-item status, decisions taken. Created 2026-06-12 at phase kickoff (Claude New + Kyle planning session). Langston sequence review: **✅ APPROVED 2026-06-12** ("APPROVE the B1→B14 sequence as ordered — no re-sequencing required") with 4 required additions + 3 recommendations, ALL folded in same-day (B7a/B7b split §1, pre-flight checklist §6, disposition table §7, decisions §5).

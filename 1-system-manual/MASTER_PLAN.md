@@ -1,0 +1,101 @@
+# MASTER PLAN — the one canonical order for every session (PM-owned)
+
+> **Authority: KD-218 (Kyle, 2026-12-06): "You own the plans for every one of the sessions. It should come from one master plan that you have, and then you share each piece with each session that belongs to them. And when there are changes, you make those changes."** The order is the calibration-first order agreed by Langston, Coltrane and PM (`Claude Comms and Packages/Langston Design Asks/KD-186_calibration-first-plan-order_r4.md`, "r4"), approved by Kyle as KD-207 and again in full, section-3 early start included, as KD-215.
+>
+> **Who changes it: PM only.** A session that needs a change asks PM; PM edits this file first, then the owner's working order in `CC_<X>_SESSION_TASK_LIST.md`, then tells the owner. A new batch still needs Kyle's agreement (CLAUDE.md §9.4, 2026-10-19), brought as the group's settled recommendation with a slot check.
+>
+> **What the older plans are now.** `SPRINT_TO_LIVE_PLAN.md` (with its §0a pre-sprint table) and `PHASE_19_PLAN.md` are **retired as the authority for order.** They stay where they are, unedited in substance, because each row's history and detail lives there and nine crew tools and several server tests read that file by name (governance checker, slot check, decision reconciler, alert lane, the phone status board). Moving them is a tooling job PM will bring separately. **Where this file and an older plan disagree on order or status, this file wins.** Row ids below are the same row ids used there, so the detail is one search away.
+
+## 1. Why the plan changed (read this first if you are returning, including the Codex crew)
+
+1. **The goal moved to calibration.** Kyle's mission is selection, not frequency: pick and size the single best signal. That needs evidence on whether each limit, floor, score and strategy is any good. Until 2026-12, work was ordered by the sprint and pre-sprint lists, which grew as every find became "more urgent", and calibration kept slipping.
+2. **The rule now (KD-197, r4).** A housekeeping or tooling item goes **before** the first calibration observation or decision whose quality it changes: if leaving it late changes which opportunities are seen, what is measured, the execution assumptions, or comparability, it goes first. A field never captured can cost a whole future session of evidence. Everything else waits until it is needed, or until after live.
+3. **What keeps priority regardless:** open-position safety, faulty closes, hard prerequisites, and returns already booked to a date.
+4. **Early start (r4 section 3, approved KD-215).** An owner at a safe batch boundary may start these rows before the whole crew reaches the old stopping point: 124b audit then 124c capture; 78; 125 Step 1; 152 design and capture proof; 8/8a/8b/156 Step 1; 99/121/101m/100/101/102; 103/104/106/107/107a/108/112/113/114/118/119/120/123. Nothing else starts early.
+5. **The edge-finding method (KD-184) is used at the start of each calibration step** to design that step's tests, not to build every test now (KD-216). Two exceptions: what we must know now to collect the right data, and preliminary work on Opening Range and DejaBrew.
+6. **How the crew works (KD-213):** fix it right the first time; scope and audit done properly; reviewers read the code before staging; **nobody idles on an observation** — while a read is pending, build the next eligible item below.
+7. **Interrupting is allowed, dropping is not (KD-220).** Every interrupted batch has a return point in section 3; PM chases any without one.
+8. **Questions the record answers never go to Kyle (KD-221).** The owner, Langston and Coltrane settle them from the System Manual, the System Impact Map and the history (KD-34).
+
+Pure recording changes no outcome and resets nothing; any item that changes trading policy declares "outcome-neutral" or "epoch-resetting" in its own Step 2 (r4).
+
+## 2. Order per session (built 2026-12-06 from r4, the task lists, memory and git)
+
+Status is as of 2026-12-06 ~13:00Z. EARLY = allowed by section 3. Each session works the **first eligible** item; a dated wait is protected, never a reason to idle.
+
+### OLD Claude (CC-A)
+1. Row 19 `B-SYMBOL-CLASS-IDENTITY` follow-up 2 — one ticker shared by a coin and an xStock is two instruments. Step 7; read-3 retake 12-07 02:30Z, then Steps 8, 10, 11.
+2. Dated returns protected: `B-DB-SIZE-RELIEF` Step 10 observation (reads Dec 30/31, Jan 4); Opening Range custody (Infra acquires by Dec 9 00:00Z, OLD holds, expiry Dec 11).
+3. Row 152 `B-NETEV-REFUSAL-INSTRUMENT` — record why Net Expectancy refuses a signal, with proof the inputs can be replayed, so fitting never runs on guesses. EARLY. **Step 3** (Langston PROCEED with conditions, `61eaf613d`).
+4. Row 119a `B-TICKER-OUTAGE-HOLD` — hold xStock ticker ticks through outages. Waits on NEW's row 119 fix.
+5. `B-VTS-REPLAY-GAPS` — nightly VTS replay stops mislabelling open trades. After 119a.
+6. Row 101m mechanics audit (#522, #235(a)). When row 100's other predecessors clear.
+7. Row 1a `B-PRUNE-REASON-AUDIT` (#1114). First ordinary item to give way.
+8. Rows 126-128 cost studies (after 125); 141a confidence audit then 141b factor capture (lands dark); 152's fit after 125; 154 only where exploration can decide.
+- Also named for OLD by r4, to be confirmed into the piece: xStock ATR history readback prerequisite; rows 169/170/185 replays and archive-cutover qualification; row 19a `B-XSTOCK-VOLUME-CARRY`.
+- Standing with ANALYST: KD-48 weekly four-gate watch.
+
+### NEW Claude (CC-B)
+1. `B-ENTRY-GATE` KD-149 binding read, after 12-07 21:00Z and before 12-08 09:00Z (Step 11).
+2. Row 125 `B-ACCUMULATION-GATE` — define what data the calibration cells may count. EARLY. **Step 2** (Step 1 PROCEED `2c07b205a`).
+3. Staging deploys held in the KD-185 staging order, all at Step 5 done: 2a `B-RTB-PROMOTION-RETRY-STORM` (9j), 2b `B-TEC-PRIME-BOOT-RACE` (172), 2c `B-DB-REACHABILITY-ALERT` (59g4), 2d `B-DB-UNREACHABLE-POSTURE` (59g4a).
+4. `B-PRICE-FEED-COVERAGE` item 3 and the reconnect / paper-close probe. OBJ-5 Step 7.
+5. Item 4 `B-PLAN-PRICE-BASIS` (plan prices on the side we would actually trade; Step 2, waits on ANALYST's A14 receipt), then item 5 `B-BOOK-TRUST-FLEET-GUARD`.
+6. Rows 99 + 121 (epoch fence), 101m, row 100 (learning-record restart), then capture rows 103/104/106-108/114/119-120/123 (EARLY).
+7. Row 125 feeds OLD's 126-128; then 129-134/134a, reachability and ranking.
+- Also named for NEW by r4, to be confirmed into the piece: 2a0j, 3a2, 2a0f, 3c, 3c1 (#647(i), Step 5 done) then 3c2 (#994, Step 2 approved), 164a, 166b/166b1.
+
+### ANALYST Claude (CC-C)
+1. Dated reads protected: 196a `B-XSTOCK-ATR-RECORD` Step 7 (xStock cells after 12-07 reopen); alert `e0fbfef7` read from 12-07 14:30Z; `B-XSTOCK-BAR-AVAILABILITY` grade 12-10 00:15Z then Step 11; KD-183 `B-XSTOCK-INTAKE-SELF-RECOVERY` drill 12-10 after 00:45Z.
+2. Row 124b read-only audit — **done** (r2.2 `943c8a7d9`, Langston PROCEED). Its four open questions are with ANALYST, Langston and Coltrane under KD-221, not Kyle. The 124b batch itself follows 124a.
+3. Row 17 KD-210 xStock sided birth (levels + EV gate), after 196a closes, before KD-164.
+4. Row 8 registration with Langston and 156 Step 1 design; then 8 → 8a → 8b. EARLY.
+5. Rows 112-113 (decision-instant quote, exit price rung); 183b/183b1 (#1154, Step 7 open).
+6. Row 124c forward capture, under its own gates.
+7. Armed: `B-COST-ENV-CAPTURE` read 2027-01-04 (alert `4a698c60`); KD-194 `B-PERP-FEED-UNIFIED` Step 1 by 2027-01-11 (after live).
+- Also named for ANALYST by r4, to be confirmed into the piece: 124a shadow-only proof, 3b, 4c, 38/65, 4b/62, 9g, 87a.
+
+### Infra Claude (CC-INFRA)
+1. Protected: `B-TOKEN-WATCH-FOLLOWUP-MEMORY` Step 9, grade 12-12 06:00Z (over-cap tolerated while the disk has room, KD-217; no other time on it).
+2. Protected: `B-HELSINKI-DISK-RETENTION` Step 6, item 9 window 12-11 05:38Z to 12-13 05:54Z.
+3. Protected: `B-TOKEN-WATCH` free-tier capture; `R-KRAKEN-OPENING-RANGE` (19a) Step 2, acquisition by Dec 9 00:00Z. Opening Range is one of the two places the edge-finding method may be used now (KD-216).
+4. 5h1 `B-MUTATION-ANCHOR-CHECK` (KD-214) — **Step 4**.
+5. 19b `B-BIRTHCAP-OFF-GUARD` — next new batch.
+6. Row 78 dead-code reachability census. EARLY, first independent slot after 19b starts.
+7. Row 77 `B-LEARNING-SYSTEM-CENSUS`; then rows 20, 27, 30, 71, 93, 95 timed to their consumers.
+8. Row 1m `B-DT-REVIEW-SIDE-BRANCH` — deferred, gives way to 78.
+- Also named for Infra by r4, to be confirmed into the piece: row 7 storage headroom, rows 162-164, 85.
+
+## 3. Interrupted and open batches — every one needs a return point (KD-220)
+
+| session | batch | stopped at | return point |
+|---|---|---|---|
+| OLD | `B-SYMBOL-CLASS-IDENTITY` | Step 7 | OLD item 1, 12-07 02:30Z |
+| OLD | `B-DB-SIZE-RELIEF` | Step 10 observation | OLD item 2, Dec 30/31 and Jan 4 |
+| OLD/ANALYST | #441 `B-XSTOCK-SESSION-FRESHNESS` | Step 2 reviewed | **OWED** — neither piece holds Step 3 |
+| OLD | #761 comms outage; #982 alert-verb design | open | **OWED** |
+| OLD | `B-RULES-1e`; `B-MEASURE-GATE` later legs | Step 2 | after live (`PRE_LIVE_SPRINT.md`) |
+| NEW | `B-ENTRY-GATE` | Step 11 | NEW item 1 |
+| NEW | 2a / 2b / 2c / 2d | Step 5 done | NEW item 3, staging order |
+| NEW | #647(i) `B-ALERT-QUEUE-INTEGRITY`, then #994 | Step 5 done / Step 2 approved | **OWED** in NEW's piece (plan rows 3c1, 3c2) |
+| NEW | `B-PRICE-FEED-COVERAGE` OBJ-5 | Step 7 | NEW item 4 |
+| NEW | `B-ENGINE-STOP-DURATION-COLUMN` (2a0) | Step 7 | the paper-reset decision (waiting on Kyle) |
+| NEW | `B-FEED-MISMATCH-FIX` (3n.u) | Step 10 | **OWED** — paused by Kyle 2026-09-30 |
+| NEW | `T-W20C-SCALAR-LEG` (row 107) | scope r1 | NEW item 6 (row 107) |
+| ANALYST | 196a, bar availability, KD-183, cost capture | dated | ANALYST items 1 and 7 |
+| ANALYST | #1191 (KD-128) | Step 3 | **OWED** — needs Coltrane's renewed agreement |
+| ANALYST | retained-ring increment 1 | Step 5 done | **OWED** |
+| ANALYST | #1073 `B-VTS-REST-DEADLINE` (4b) | Step 5 done | named by r4 for ANALYST; **OWED** in the piece |
+| ANALYST | #1154 (183b) | Step 7 | ANALYST item 5 |
+| ANALYST | 8c-OFF-REMOVAL parent | open | **OWED** |
+| Infra | `B-LANGSTON-TWO-WORKERS` | Step 9 | alert `12875bf3`, Dec 12 |
+| Infra | `B-CREDENTIALS-PRIVATE-REPO` (#1023) | OBJ-2 next | **OWED** — its old anchor closed 11-14 |
+| Infra | `B-CREW-ACCESS-HARDEN` | Step 9 | paused by Kyle 2026-10-16 |
+| Infra | `B-LANGSTON-CONTEXT` increment 2 | chunk 1 Step 7 / chunk 2 Step 3 | **OWED** — re-scope, partly overtaken |
+| Infra | `B-TOKEN-WATCH` | Step 7 | after live |
+| Infra | #670, `B-CREW-STATUS-2` | parked | Kyle / after live |
+
+**OWED** means the owner proposes where it resumes, PM records it here and in the owner's piece. A paused-by-Kyle batch resumes only on his word.
+
+## 4. Change log
+- 2026-12-06 — created by PM under KD-218 from r4 (KD-207, KD-215), KD-213, KD-214, KD-216, KD-217, KD-220, KD-221.

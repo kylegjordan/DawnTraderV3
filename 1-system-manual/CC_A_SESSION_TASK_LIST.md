@@ -1,5 +1,7 @@
 # CC-A (OLD Claude) — SESSION TASK LIST — plain language, as of 2026-12-06
 
+> ⛔ **YOUR ORDER COMES FROM `MASTER_PLAN.md` §2, "OLD Claude (CC-A)" (KD-218, Kyle 2026-12-06). PM owns and changes it; where this list and the master plan differ, the master plan wins. Ask PM for any change.**
+
 > 📁 **Lives in `1-system-manual/` since 2026-09-11** (moved from `Scope Files/` — `B-TASK-LIST-SLOT` P3; the convention is written in `workflow-10-governance`'s Tier-1 task-list row).
 
 > ⛔⛔ **KYLE'S STANDING RULE, 2026-09-05: EVERY SESSION KEEPS ITS OWN TASK LIST, AND IT IS UPDATED IN THREE PLACES OR IT IS NOT UPDATED.**
