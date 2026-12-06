@@ -168,11 +168,15 @@ const JS_TEST_RX = /(^|\/)(tests?|__tests__)\/|(^|\/)test-[^/]*$|\.(test|spec)\.
 const JS_CONTENT_RX = /\.replace(All)?\(\s*(['"`]|once\(|[A-Za-z_$][\w$]*\s*,)/;
 export const MANIFEST_SCHEMA = 'mutation-anchor-manifest/1';
 export const BLIND_SPOT = 'a harness that matches none of these patterns is found only by adding it to the manifest';
-// F-G (Langston, Step-4 delta review of 83085305b): a not_harnesses row whose reason rests on a property of the
-// file — a self-asserting fence counts its own anchor — names that property as `requires`, text the file must
-// still contain. Without it the row is re-checked only for being discovered, and deleting the in-file count
-// leaves the row green while the fence loses exactly the MULTIPLE protection this checker exists to give.
-// Presence only: it proves the assertion is still written in the file, not that every mutating arm calls it.
+// F-G (Langston, Step-4 delta review of 83085305b): a not_harnesses row whose reason claims the file asserts
+// its own anchor COUNT (a self-asserting fence) names that assertion as `requires`, text the file must still
+// contain. Without it the row is re-checked only for being discovered, and deleting the in-file count leaves
+// the row green while the fence loses exactly the MULTIPLE protection this checker exists to give.
+// Scope, stated (Langston F-G review): the obligation is keyed on the word `self-asserting` in the reason, so
+// it is opt-in by wording — a reason stating the same count claim in other words is not gated, and rows whose
+// reason rests on some other property of the file (a fixture, a helper) carry no obligation at all.
+// Presence only: it proves the assertion text is still in the file — including inside a comment — not that
+// it runs or that every mutating arm calls it. Closing either needs a TS reader this checker does not have.
 const SELF_ASSERTING_RX = /self-asserting/i;
 const requiredTexts = (x) => (Array.isArray(x.requires) ? x.requires.filter((s) => typeof s === 'string' && s) : []);
 
