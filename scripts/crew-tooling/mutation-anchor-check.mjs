@@ -162,7 +162,11 @@ const PY_CONTENT_RX = /\b(MUTATIONS|MUTANTS)\b|NOT APPLIED|\.count\([^)\n]*\)\s*
 // a JS/TS test file: test-*, *.test.*, *.spec.*, or anything under a tests/ or __tests__/ folder
 const JS_EXT_RX = /\.(m?js|cjs|ts|mts)$/i;
 const JS_TEST_RX = /(^|\/)(tests?|__tests__)\/|(^|\/)test-[^/]*$|\.(test|spec)\.[^/]+$/i;
-const JS_CONTENT_RX = /\.replace(All)?\(\s*['"`]/;   // the JS string-literal `.replace('` shape (P-2)
+// the JS `.replace(` shapes whose first argument is a find-anchor: a string literal (P-2), a call to an
+// exactly-once helper `once(` (the P-7 fences), or a bare identifier followed by a comma (an anchor held in a
+// variable). A member expression (`a.b,`) or any other computed first argument is NOT matched.
+const JS_CONTENT_RX = /\.replace(All)?\(\s*(['"`]|once\(|[A-Za-z_$][\w$]*\s*,)/;
+export const MANIFEST_SCHEMA = 'mutation-anchor-manifest/1';
 export const BLIND_SPOT = 'a harness that matches none of these patterns is found only by adding it to the manifest';
 
 function globToRx(g) {
@@ -205,6 +209,8 @@ export function run(opts) {
   const findings = [];
   const fail = (msg) => findings.push(msg);
   const manifest = JSON.parse(readFileSync(opts.manifest, 'utf8'));
+  // F-C: the manifest names its schema; a manifest of any other shape is refused, never half-read.
+  if (manifest.schema !== MANIFEST_SCHEMA) throw new Error(`manifest schema is ${JSON.stringify(manifest.schema)}, expected ${JSON.stringify(MANIFEST_SCHEMA)}`);
   const specs = manifest.harnesses;
   const py = spawnSync(process.env.PYTHON || 'python3',
     ['-I', join(HERE, 'mutation-anchor-extract.py'), opts.root, opts.manifest],
@@ -232,7 +238,8 @@ export function run(opts) {
 
   for (const s of specs) {
     if ('eol' in s) fail(`#${s.id} ${s.harness}: manifest field "eol" is no longer read — the line ending comes from .gitattributes (F-1); remove it`);
-    if (s.lang === 'out-of-class') { out.push(`#${s.id} ${s.harness}: OUT OF CLASS — ${s.reason}`); continue; }
+    // F-C: there is no out-of-class lane. A file that is not a source-anchor harness goes on not_harnesses.
+    if (s.lang !== 'py' && s.lang !== 'js') { fail(`#${s.id} ${s.harness}: lang ${JSON.stringify(s.lang)} is not py or js — a file with no source anchors belongs on not_harnesses`); continue; }
     const h = byId.get(s.id);
     if (!h || h.error) { fail(`#${s.id} ${s.harness}: harness could not be read — ${h ? h.error : 'no extractor output'}`); continue; }
     if (h.entries !== s.declared) fail(`#${s.id} ${s.harness}: ${h.entries} entries extracted, manifest declares ${s.declared} (C-1)`);
@@ -281,8 +288,7 @@ export function run(opts) {
     out.push(`discovery blind spot: ${BLIND_SPOT}.`);
   }
 
-  const inClass = specs.filter((s) => s.lang !== 'out-of-class').length;
-  const summary = `RESULT: ${specs.length} harnesses (${inClass} in class), ` +
+  const summary = `RESULT: ${specs.length} harnesses, ` +
     `${Object.values(tally).reduce((a, b) => a + b, 0)} arms: ` +
     Object.entries(tally).map(([k, v]) => `${k} ${v}`).join(', ') +
     (d.error ? '' : `; discovery over ${d.files} tracked files: found ${d.listedFound} of ${d.listedTotal} listed, ${d.unlisted.length} unlisted`) +

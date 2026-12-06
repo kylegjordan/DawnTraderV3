@@ -18,7 +18,10 @@
 // C-2: one REAL harness per target-resolution form (fixed · identifier map · per-arm path under a base,
 // in place and restored · the same by scratch copy with a two-edit arm, plus a red on its SECOND edit ·
 // call-site) · C-1: JS single, double and no-substitution template anchors counted, a red on the
-// double-quoted one, and a substitution template UNCHECKED (red unpinned, green pinned).
+// double-quoted one, and a substitution template UNCHECKED (red unpinned, green pinned) · F-A: a JS test
+// whose first `.replace(` argument is `once(` or a bare identifier is discovered (red unlisted, green on
+// not_harnesses), and a member-expression first argument is not (the stated limit, pinned green so a
+// widening shows) · F-C: a harness row whose lang is not py or js (red) · a manifest of another schema (exit 2).
 //
 // The whole-repo run is NOT here: it is the second CI invocation, its own blocking step since P-6
 // (kept separate so a red says which failed: the checker's proofs, or the repo's anchors).
@@ -74,7 +77,8 @@ function edit(text, find, repl) {
 // before it runs (the static typescript import did, at module link time) exits 1 with no output, and
 // every red case below would have read PASS. So a case also requires the output its exit code implies:
 // exit 0 and 1 carry the RESULT: summary line, exit 1 at least one FAIL finding line, exit 2 the
-// "could not run" refusal.
+// "could not run" refusal. No case here passes --ci: under --ci a finding prints
+// "::error::mutation-anchor: ..." with no "FAIL " line, so a future --ci case breaks the exit-1 rule below.
 const SHAPE = {
   0: [/^RESULT: /m],
   1: [/^RESULT: /m, /^FAIL /m],
@@ -235,6 +239,25 @@ const JS_SUBST = edit(JS_QUOTES, 's.replace(`export function g(x) {`', 's.replac
 expect('C-1 JS red — a template with a substitution is UNCHECKED and unpinned', jsq(JS_SUBST), 1);
 expect('C-1 JS — the same substitution template, pinned as UNCHECKED: green', jsq(JS_SUBST, { unchecked: [{ id: 2, line: 4, count: 1,
   reason: 'anchor is a template with substitutions: `export function ${name}(x) {`' }] }), 0);
+
+// ---- F-A: discovery sees the exactly-once helper and the identifier anchor ---------------------------
+// Base: 'JS green' above. Each case adds one JS test file the harness rows do not name.
+const jsx = (extraBody, extra = {}) => fixture({ 'src/g.mjs': JS_TARGET, 'tools/test-demo.mjs': JS_HARNESS,
+  'tests/x.test.mjs': extraBody }, { harnesses: [JS_SPEC], ...extra });
+const ONCE_BODY = "const out = src.replace(once('a'), 'b');\n";
+const IDENT_BODY = "const anchor = 'a';\nconst out = src.replace(anchor, 'b');\n";
+expect('F-A red unlisted — a JS test with .replace(once( is discovered', jsx(ONCE_BODY), 1);
+expect('F-A red unlisted — a JS test with .replace(<identifier>, is discovered', jsx(IDENT_BODY), 1);
+expect('F-A — the identifier-form test listed on not_harnesses: green',
+  jsx(IDENT_BODY, { not_harnesses: [{ path: 'tests/x.test.mjs', reason: 'self-asserting fence' }] }), 0);
+expect('F-A stated limit — a member-expression first argument is not discovered: green',
+  jsx("const out = src.replace(cfg.anchor, 'b');\n"), 0);
+
+// ---- F-C: no out-of-class lane, and the manifest must name its schema -------------------------------
+expect('F-C red — a harness row whose lang is out-of-class',
+  fixture({ 'src/g.mjs': JS_TARGET, 'tools/test-demo.mjs': JS_HARNESS }, { harnesses: [{ ...JS_SPEC, lang: 'out-of-class' }] }), 1);
+expect('F-C — a manifest of another schema is refused: exit 2',
+  fixture({ 'src/g.mjs': JS_TARGET, 'tools/test-demo.mjs': JS_HARNESS }, { harnesses: [JS_SPEC], schema: 'mutation-anchor-manifest/0' }), 2);
 
 // ---- the crash class: typescript cannot be loaded => exit 2, never a finding ---------------------
 // A byte-for-byte copy of the checker (and its Python extractor) in a temp dir with no node_modules
