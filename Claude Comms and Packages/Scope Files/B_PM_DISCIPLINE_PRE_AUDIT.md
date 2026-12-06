@@ -4,7 +4,7 @@ change-class: non_architecture (Langston, Step 1 ruling `1579148797542666271`: `
 owner: PM Claude · reviewer: Langston · plan place: `MASTER_PLAN.md` §2, PM Claude item 1
 STEP: 2 of 11 · NEXT STEP: 3 of 11
 Read at: `origin/migration/aws-supabase` = `6342686bb92e` (fetched 2026-12-06 ~15:20Z). Scope: `B_PM_DISCIPLINE_SCOPE.md` r2 (`f471594a1`), PROCEED with six must-fix items (Langston `1579148797542666271`).
-**Revision r2** (2026-12-06 ~16:25Z): Langston CHANGES-NEEDED `1579154795418099722` on r1 `d06267935`, four document-level items C-1..C-4; r2 changes are §0 rows 7-10, §1 SIM row, §2 T1 row, §4.5, §4.7, §8 and the summary. r2 measurements read at `d06267935`.
+**Revision r2** (2026-12-06 ~15:30Z): Langston CHANGES-NEEDED `1579154795418099722` on r1 `d06267935`, four document-level items C-1..C-4; r2 changes are §0 rows 7-10, §1 SIM row, §2 T1 row, §4.5, §4.7, §8 and the summary. r2 measurements read at `d06267935`.
 
 ## 0. PREVIOUSLY STATED vs NOW
 
