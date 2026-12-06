@@ -1,0 +1,5 @@
+SET
+side,id,symbol,cls,close_reason,opened_at,closed_at
+B_reg_not_pred,8ec14a38-47f9-4c39-a0e9-9f6e29ef2292,MDB/USD,xstock_spot,stop_hit,2026-09-10 14:40:49.054+00,2026-09-19 00:15:00.777+00
+B_reg_not_pred,b2a1dcd3-3696-4e66-9123-6ad3f2544166,ANET/USD,xstock_spot,stop_hit,2026-09-16 14:48:12.592+00,2026-09-19 00:54:18.538+00
+summary,,,,pred_rows=17 reg_ids=19 reg_resolved=19,,

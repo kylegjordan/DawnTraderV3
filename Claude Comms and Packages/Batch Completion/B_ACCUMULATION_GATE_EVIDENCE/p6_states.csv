@@ -1,0 +1,101 @@
+population,cls,strat,n_eligible,with_field_basis,n_with_field,state,illustrative_floor_30,note
+ACTIVE,crypto_spot,vwap_pullback,6,net_pnl is not null,6,observed,< 30: insufficient observed outcomes at the illustration,
+ACTIVE,crypto_spot,abcd_long,0,net_pnl is not null,0,zero_eligible,,no booked paper close in the extract before the cut
+ACTIVE,crypto_spot,sma_trend_ride,21,net_pnl is not null,21,observed,< 30: insufficient observed outcomes at the illustration,
+ACTIVE,crypto_spot,breakout,0,net_pnl is not null,0,zero_eligible,,no booked paper close in the extract before the cut
+ACTIVE,crypto_spot,mean_reversion,8,net_pnl is not null,8,observed,< 30: insufficient observed outcomes at the illustration,
+ACTIVE,crypto_spot,range_trade,0,net_pnl is not null,0,zero_eligible,,no booked paper close in the extract before the cut
+ACTIVE,crypto_spot,vwap_bounce,2,net_pnl is not null,2,observed,< 30: insufficient observed outcomes at the illustration,
+ACTIVE,crypto_spot,liquidity_trap,0,net_pnl is not null,0,zero_eligible,,no booked paper close in the extract before the cut
+ACTIVE,crypto_spot,dhma,0,net_pnl is not null,0,zero_eligible,,no booked paper close in the extract before the cut
+ACTIVE,crypto_spot,morning_star,86,net_pnl is not null,86,observed,>= 30,
+ACTIVE,crypto_spot,inside_bar_reversal,8,net_pnl is not null,8,observed,< 30: insufficient observed outcomes at the illustration,
+ACTIVE,crypto_spot,support_bounce,3,net_pnl is not null,3,observed,< 30: insufficient observed outcomes at the illustration,
+ACTIVE,crypto_spot,pivot_shift,8,net_pnl is not null,8,observed,< 30: insufficient observed outcomes at the illustration,
+ACTIVE,crypto_spot,reverse_impulse,16,net_pnl is not null,16,observed,< 30: insufficient observed outcomes at the illustration,
+ACTIVE,crypto_spot,defensive_hedge,1,net_pnl is not null,1,observed,< 30: insufficient observed outcomes at the illustration,
+ACTIVE,crypto_spot,adaptive_flow,0,net_pnl is not null,0,zero_eligible,,no booked paper close in the extract before the cut
+ACTIVE,crypto_spot,volatility_edge,5,net_pnl is not null,5,observed,< 30: insufficient observed outcomes at the illustration,
+ACTIVE,crypto_spot,strong_bull_trend,152,net_pnl is not null,152,observed,>= 30,
+ACTIVE,crypto_spot,orb,0,net_pnl is not null,0,zero_eligible,,"no booked paper close in the extract before the cut; orb is xstock_spot only (strategy-sync.ts, B79.0d)"
+ACTIVE,xstock_spot,vwap_pullback,91,net_pnl is not null,91,observed,>= 30,
+ACTIVE,xstock_spot,abcd_long,0,net_pnl is not null,0,zero_eligible,,no booked paper close in the extract before the cut
+ACTIVE,xstock_spot,sma_trend_ride,22,net_pnl is not null,22,observed,< 30: insufficient observed outcomes at the illustration,
+ACTIVE,xstock_spot,breakout,0,net_pnl is not null,0,zero_eligible,,no booked paper close in the extract before the cut
+ACTIVE,xstock_spot,mean_reversion,2,net_pnl is not null,2,observed,< 30: insufficient observed outcomes at the illustration,
+ACTIVE,xstock_spot,range_trade,4,net_pnl is not null,4,observed,< 30: insufficient observed outcomes at the illustration,
+ACTIVE,xstock_spot,vwap_bounce,42,net_pnl is not null,42,observed,>= 30,
+ACTIVE,xstock_spot,liquidity_trap,0,net_pnl is not null,0,zero_eligible,,no booked paper close in the extract before the cut
+ACTIVE,xstock_spot,dhma,0,net_pnl is not null,0,zero_eligible,,no booked paper close in the extract before the cut
+ACTIVE,xstock_spot,morning_star,78,net_pnl is not null,78,observed,>= 30,
+ACTIVE,xstock_spot,inside_bar_reversal,0,net_pnl is not null,0,zero_eligible,,no booked paper close in the extract before the cut
+ACTIVE,xstock_spot,support_bounce,0,net_pnl is not null,0,zero_eligible,,no booked paper close in the extract before the cut
+ACTIVE,xstock_spot,pivot_shift,60,net_pnl is not null,60,observed,>= 30,
+ACTIVE,xstock_spot,reverse_impulse,0,net_pnl is not null,0,zero_eligible,,no booked paper close in the extract before the cut
+ACTIVE,xstock_spot,defensive_hedge,0,net_pnl is not null,0,zero_eligible,,no booked paper close in the extract before the cut
+ACTIVE,xstock_spot,adaptive_flow,0,net_pnl is not null,0,zero_eligible,,no booked paper close in the extract before the cut
+ACTIVE,xstock_spot,volatility_edge,0,net_pnl is not null,0,zero_eligible,,no booked paper close in the extract before the cut
+ACTIVE,xstock_spot,strong_bull_trend,197,net_pnl is not null,197,observed,>= 30,
+ACTIVE,xstock_spot,orb,0,net_pnl is not null,0,zero_eligible,,no booked paper close in the extract before the cut
+VTS,crypto_spot,vwap_pullback,57,exit_decision_archive row exists,43,observed,>= 30,"unlinked: md_expiry 14, weekend 0, late 0, other 0"
+VTS,crypto_spot,abcd_long,0,exit_decision_archive row exists,0,zero_eligible,,no closed VTS row before the cut
+VTS,crypto_spot,sma_trend_ride,1,exit_decision_archive row exists,0,missing_field,,"unlinked: md_expiry 1, weekend 0, late 0, other 0"
+VTS,crypto_spot,breakout,0,exit_decision_archive row exists,0,zero_eligible,,no closed VTS row before the cut
+VTS,crypto_spot,mean_reversion,16,exit_decision_archive row exists,16,observed,< 30: insufficient observed outcomes at the illustration,
+VTS,crypto_spot,range_trade,70,exit_decision_archive row exists,55,observed,>= 30,"unlinked: md_expiry 15, weekend 0, late 0, other 0"
+VTS,crypto_spot,vwap_bounce,0,exit_decision_archive row exists,0,zero_eligible,,"13 closed rows, all before the epoch boundary"
+VTS,crypto_spot,liquidity_trap,0,exit_decision_archive row exists,0,zero_eligible,,no closed VTS row before the cut
+VTS,crypto_spot,dhma,0,exit_decision_archive row exists,0,zero_eligible,,"2 closed rows, all before the epoch boundary"
+VTS,crypto_spot,morning_star,151,exit_decision_archive row exists,129,observed,>= 30,"unlinked: md_expiry 22, weekend 0, late 0, other 0"
+VTS,crypto_spot,inside_bar_reversal,0,exit_decision_archive row exists,0,zero_eligible,,"1 closed rows, all before the epoch boundary"
+VTS,crypto_spot,support_bounce,0,exit_decision_archive row exists,0,zero_eligible,,"108 closed rows, all before the epoch boundary"
+VTS,crypto_spot,pivot_shift,4,exit_decision_archive row exists,4,observed,< 30: insufficient observed outcomes at the illustration,
+VTS,crypto_spot,reverse_impulse,47,exit_decision_archive row exists,35,observed,>= 30,"unlinked: md_expiry 12, weekend 0, late 0, other 0"
+VTS,crypto_spot,defensive_hedge,1,exit_decision_archive row exists,1,observed,< 30: insufficient observed outcomes at the illustration,
+VTS,crypto_spot,adaptive_flow,0,exit_decision_archive row exists,0,zero_eligible,,no closed VTS row before the cut
+VTS,crypto_spot,volatility_edge,0,exit_decision_archive row exists,0,zero_eligible,,"25 closed rows, all before the epoch boundary"
+VTS,crypto_spot,strong_bull_trend,622,exit_decision_archive row exists,537,observed,>= 30,"unlinked: md_expiry 85, weekend 0, late 0, other 0"
+VTS,crypto_spot,orb,0,exit_decision_archive row exists,0,zero_eligible,,"no closed VTS row before the cut; orb is xstock_spot only (strategy-sync.ts, B79.0d)"
+VTS,xstock_spot,vwap_pullback,1153,exit_decision_archive row exists,961,observed,>= 30,"unlinked: md_expiry 184, weekend 0, late 8, other 0"
+VTS,xstock_spot,abcd_long,0,exit_decision_archive row exists,0,zero_eligible,,no closed VTS row before the cut
+VTS,xstock_spot,sma_trend_ride,1123,exit_decision_archive row exists,905,observed,>= 30,"unlinked: md_expiry 205, weekend 3, late 10, other 0"
+VTS,xstock_spot,breakout,0,exit_decision_archive row exists,0,zero_eligible,,no closed VTS row before the cut
+VTS,xstock_spot,mean_reversion,5,exit_decision_archive row exists,5,observed,< 30: insufficient observed outcomes at the illustration,
+VTS,xstock_spot,range_trade,15,exit_decision_archive row exists,13,observed,< 30: insufficient observed outcomes at the illustration,"unlinked: md_expiry 2, weekend 0, late 0, other 0"
+VTS,xstock_spot,vwap_bounce,465,exit_decision_archive row exists,408,observed,>= 30,"unlinked: md_expiry 57, weekend 0, late 0, other 0"
+VTS,xstock_spot,liquidity_trap,0,exit_decision_archive row exists,0,zero_eligible,,no closed VTS row before the cut
+VTS,xstock_spot,dhma,0,exit_decision_archive row exists,0,zero_eligible,,no closed VTS row before the cut
+VTS,xstock_spot,morning_star,1043,exit_decision_archive row exists,995,observed,>= 30,"unlinked: md_expiry 48, weekend 0, late 0, other 0"
+VTS,xstock_spot,inside_bar_reversal,0,exit_decision_archive row exists,0,zero_eligible,,"3 closed rows, all before the epoch boundary"
+VTS,xstock_spot,support_bounce,0,exit_decision_archive row exists,0,zero_eligible,,no closed VTS row before the cut
+VTS,xstock_spot,pivot_shift,580,exit_decision_archive row exists,559,observed,>= 30,"unlinked: md_expiry 21, weekend 0, late 0, other 0"
+VTS,xstock_spot,reverse_impulse,0,exit_decision_archive row exists,0,zero_eligible,,"20 closed rows, all before the epoch boundary"
+VTS,xstock_spot,defensive_hedge,0,exit_decision_archive row exists,0,zero_eligible,,no closed VTS row before the cut
+VTS,xstock_spot,adaptive_flow,0,exit_decision_archive row exists,0,zero_eligible,,no closed VTS row before the cut
+VTS,xstock_spot,volatility_edge,0,exit_decision_archive row exists,0,zero_eligible,,no closed VTS row before the cut
+VTS,xstock_spot,strong_bull_trend,1902,exit_decision_archive row exists,1499,observed,>= 30,"unlinked: md_expiry 398, weekend 0, late 5, other 0"
+VTS,xstock_spot,orb,0,exit_decision_archive row exists,0,zero_eligible,,no closed VTS row before the cut
+REJECTED,crypto_spot,A1 SQE birth / Fill-bounded,,,,unavailable_source,,row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists
+REJECTED,crypto_spot,A1 SQE birth / Price-only,,,,unavailable_source,,row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists
+REJECTED,crypto_spot,A1 SQE birth / Unobservable,,,,unavailable_source,,row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists
+REJECTED,crypto_spot,B1 RTB refresh / Fill-bounded,,,,unavailable_source,,row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists
+REJECTED,crypto_spot,B1 RTB refresh / Price-only,,,,unavailable_source,,row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists
+REJECTED,crypto_spot,B1 RTB refresh / Unobservable,,,,unavailable_source,,row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists
+REJECTED,crypto_spot,C1 open gate / Fill-bounded,,,,unavailable_source,,row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists
+REJECTED,crypto_spot,C1 open gate / Price-only,,,,unavailable_source,,row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists
+REJECTED,crypto_spot,C1 open gate / Unobservable,,,,unavailable_source,,row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists
+REJECTED,xstock_spot,A1 SQE birth / Fill-bounded,,,,unavailable_source,,row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists
+REJECTED,xstock_spot,A1 SQE birth / Price-only,,,,unavailable_source,,row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists
+REJECTED,xstock_spot,A1 SQE birth / Unobservable,,,,unavailable_source,,row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists
+REJECTED,xstock_spot,B1 RTB refresh / Fill-bounded,,,,unavailable_source,,row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists
+REJECTED,xstock_spot,B1 RTB refresh / Price-only,,,,unavailable_source,,row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists
+REJECTED,xstock_spot,B1 RTB refresh / Unobservable,,,,unavailable_source,,row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists
+REJECTED,xstock_spot,C1 open gate / Fill-bounded,,,,unavailable_source,,row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists
+REJECTED,xstock_spot,C1 open gate / Price-only,,,,unavailable_source,,row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists
+REJECTED,xstock_spot,C1 open gate / Unobservable,,,,unavailable_source,,row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists
+FIELD calibration_state,crypto_spot/paper,closed_trades,868,value = pre_calibration_xstock_2026_05,0,missing_field (present-by-default),,"every row carries the column DEFAULT; writer census in the pre-audit field table (only writer is exit-strategy-replay-service.ts into exit_strategy_alternates), so it never counts as n_with_field"
+FIELD calibration_state,xstock_spot/paper,closed_trades,1521,value = pre_calibration_xstock_2026_05,0,missing_field (present-by-default),,"every row carries the column DEFAULT; writer census in the pre-audit field table (only writer is exit-strategy-replay-service.ts into exit_strategy_alternates), so it never counts as n_with_field"
+FIELD calibration_state,crypto_spot,vts_open_trades,204197,value = pre_calibration_xstock_2026_05,0,missing_field (present-by-default),,"every row carries the column DEFAULT; writer census in the pre-audit field table (only writer is exit-strategy-replay-service.ts into exit_strategy_alternates), so it never counts as n_with_field"
+FIELD calibration_state,xstock_spot,vts_open_trades,86995,value = pre_calibration_xstock_2026_05,0,missing_field (present-by-default),,"every row carries the column DEFAULT; writer census in the pre-audit field table (only writer is exit-strategy-replay-service.ts into exit_strategy_alternates), so it never counts as n_with_field"
+SOURCE,trade tables,"expired hot, read complete from warm",,,,owed at P-4,,fail-closed check publishes it when the hot table starts after the cell epoch; none today
+SOURCE,archives,warm copy of known-incomplete basis,,,,owed at P-4,,KD-163 rehydrate read with completeness_basis printed beside the count

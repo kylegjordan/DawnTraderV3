@@ -1,0 +1,5 @@
+SET
+arm,id,closed_at,dl,kind
+deadline_after,vts_xstock_spot_1794188482714_i1cjaeg,2026-11-09 02:41:41.124111+00,2026-11-09 03:41:41.124111+00,other
+no_deadline,vts_xstock_spot_1794188482714_i1cjaeg,2026-11-09 02:41:41.124111+00,,other
+real,vts_xstock_spot_1794188482714_i1cjaeg,2026-11-09 02:41:41.124111+00,2026-11-09 02:41:22.713+00,md_expiry
