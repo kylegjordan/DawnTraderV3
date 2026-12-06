@@ -166,7 +166,29 @@ describe('(b) a forced drop is detected', () => {
     h.listeners.get('switch_on_shadow_evidence')!.written([
       { captured_at: new Date(M0 + 10_000), proof_type: 'ev_reject', signal_id: null },
     ]);
-    expect(rowFor(M0, 'C1')).toMatchObject({ attempted: 1, enqueued: 1, refused_no_signal_id: 1, complete: false });
+    // Step-9 round-2 C-5: the landed null-id row is charged to C1 as written, so it is never left pending.
+    expect(rowFor(M0, 'C1')).toMatchObject({
+      attempted: 1, enqueued: 1, written: 1, pending_at_close: 0, refused_no_signal_id: 1, complete: false,
+    });
+  });
+
+  it('a null-id C1 row lost to overflow is charged to C1 as lost, not left pending (round-2 C-5)', () => {
+    expect(
+      captureShadowEvReject({ signalId: undefined, mode: 'paper', symbol: 'ETH/USD', strategy: 's', assetClass: 'crypto', chosenNetEv: -0.1 }),
+    ).toBe('recorded_no_signal_id');
+    h.listeners.get('switch_on_shadow_evidence')!.lost(
+      [{ captured_at: new Date(M0 + 10_000), proof_type: 'ev_reject', signal_id: null }],
+      'overflow',
+    );
+    expect(rowFor(M0, 'C1')).toMatchObject({ attempted: 1, enqueued: 1, written: 0, lost_overflow: 1, pending_at_close: 0 });
+  });
+
+  it('an evidence row of another proof type is not charged to C1 (round-2 C-5 control)', () => {
+    captureArchivedRefusal(refusal()); // any capture registers the outcome listeners
+    h.listeners.get('switch_on_shadow_evidence')!.written([
+      { captured_at: new Date(M0 + 10_000), proof_type: 'fill_policy', signal_id: 'sig-x' },
+    ]);
+    expect(rowFor(M0, 'C1')).toMatchObject({ attempted: 0, written: 0 });
   });
 
   it('C1 with no asset-class stamp is still refused and NOT written', () => {
