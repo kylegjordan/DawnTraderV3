@@ -168,6 +168,13 @@ const JS_TEST_RX = /(^|\/)(tests?|__tests__)\/|(^|\/)test-[^/]*$|\.(test|spec)\.
 const JS_CONTENT_RX = /\.replace(All)?\(\s*(['"`]|once\(|[A-Za-z_$][\w$]*\s*,)/;
 export const MANIFEST_SCHEMA = 'mutation-anchor-manifest/1';
 export const BLIND_SPOT = 'a harness that matches none of these patterns is found only by adding it to the manifest';
+// F-G (Langston, Step-4 delta review of 83085305b): a not_harnesses row whose reason rests on a property of the
+// file — a self-asserting fence counts its own anchor — names that property as `requires`, text the file must
+// still contain. Without it the row is re-checked only for being discovered, and deleting the in-file count
+// leaves the row green while the fence loses exactly the MULTIPLE protection this checker exists to give.
+// Presence only: it proves the assertion is still written in the file, not that every mutating arm calls it.
+const SELF_ASSERTING_RX = /self-asserting/i;
+const requiredTexts = (x) => (Array.isArray(x.requires) ? x.requires.filter((s) => typeof s === 'string' && s) : []);
 
 function globToRx(g) {
   return new RegExp('^' + g.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]*') + '$');
@@ -182,24 +189,35 @@ export function discover(root, manifest) {
   const used = new Set();
   const found = new Set();
   const unlisted = [];
+  const unmet = [];
   for (const f of files) {
     const isPy = f.endsWith('.py'), isJs = JS_EXT_RX.test(f);
     if (!isPy && !isJs) continue;
     let hit = NAME_RX.test(f) ? 'name' : null;
+    let text = null;
     if (!hit && (isPy || JS_TEST_RX.test(f))) {
-      let text = '';
       try { text = readFileSync(join(root, f), 'utf8'); } catch { continue; }
       if (isPy ? PY_CONTENT_RX.test(text) : JS_CONTENT_RX.test(text)) hit = 'content';
     }
     if (!hit) continue;
     if (listed.has(f)) { found.add(f); continue; }
     const rej = rejects.find((x) => x.rx.test(f));
-    if (rej) { used.add(rej.path); continue; }
+    if (rej) {
+      used.add(rej.path);
+      // F-G: the row's stated property is re-verified every run, not only its path
+      const req = requiredTexts(rej);
+      if (req.length) {
+        if (text === null) { try { text = readFileSync(join(root, f), 'utf8'); } catch { text = ''; } }
+        const lf = text.replace(/\r\n/g, '\n');
+        for (const s of req) if (!lf.includes(s)) unmet.push({ path: f, text: s });
+      }
+      continue;
+    }
     unlisted.push({ path: f, by: hit });
   }
   const staleRejects = rejects.filter((x) => !x.path.includes('*') && !used.has(x.path)).map((x) => x.path);
   const missed = [...listed].filter((h) => !found.has(h));
-  return { files: files.length, unlisted, staleRejects, listedFound: found.size, listedTotal: listed.size, missed };
+  return { files: files.length, unlisted, staleRejects, unmet, listedFound: found.size, listedTotal: listed.size, missed };
 }
 
 // ---- main --------------------------------------------------------------------------------------
@@ -279,11 +297,24 @@ export function run(opts) {
   }
   for (const x of excs) if (!x.used) fail(`exception #${x.id}:${x.line} ${x.status} in ${x.target} no longer applies — STALE exception`);
 
+  // F-G: `requires` is a non-empty list of non-empty strings, on an exact row only (a glob row names no one
+  // file whose property it could state); a reason claiming a self-asserting fence must carry it.
+  for (const x of manifest.not_harnesses || []) {
+    if ('requires' in x) {
+      const ok = Array.isArray(x.requires) && x.requires.length > 0 && x.requires.every((s) => typeof s === 'string' && s);
+      if (!ok) fail(`not_harnesses entry ${x.path}: requires must be a non-empty list of non-empty strings (F-G)`);
+      if (x.path.includes('*')) fail(`not_harnesses entry ${x.path}: requires is for an exact row, not a glob (F-G)`);
+    } else if (SELF_ASSERTING_RX.test(x.reason || '')) {
+      fail(`not_harnesses entry ${x.path}: its reason claims a self-asserting fence but it names no requires text to re-verify it (F-G)`);
+    }
+  }
+
   const d = discover(opts.root, manifest);
   if (d.error) fail(`discovery: ${d.error}`);
   else {
     for (const u of d.unlisted) fail(`discovery: ${u.path} looks like a mutation harness (by ${u.by}) but is neither in the manifest nor on not_harnesses`);
     for (const r of d.staleRejects) fail(`discovery: not_harnesses entry ${r} matches no candidate file — STALE`);
+    for (const m of d.unmet) fail(`discovery: not_harnesses entry ${m.path} no longer contains its required text ${JSON.stringify(m.text.slice(0, 90))} — the reason it is not a harness is no longer true (F-G)`);
     for (const m of d.missed) out.push(`discovery: listed harness ${m} is not matched by the search (the manifest still covers it)`);
     out.push(`discovery blind spot: ${BLIND_SPOT}.`);
   }

@@ -985,31 +985,50 @@
   },
   {
    "path": "server/tests/unit/b8c-off-removal.test.ts",
-   "reason": "P-7 self-asserting fence: each mutating arm asserts its anchor occurs exactly once before replacing (found when discovery learned the once( and identifier shapes, F-A)"
+   "reason": "P-7 self-asserting fence: each mutating arm asserts its anchor occurs exactly once before replacing (found when discovery learned the once( and identifier shapes, F-A)",
+   "requires": [
+    "const once = (s: string) => { expect(orchestrator.split(s).length - 1).toBe(1); return s; };"
+   ]
   },
   {
    "path": "server/tests/unit/b-symbol-class-identity-fu2.test.ts",
-   "reason": "P-7 self-asserting fence: each mutating arm asserts its anchor occurs exactly once before replacing (found when discovery learned the once( and identifier shapes, F-A)"
+   "reason": "P-7 self-asserting fence: each mutating arm asserts its anchor occurs exactly once before replacing (found when discovery learned the once( and identifier shapes, F-A)",
+   "requires": [
+    "const once = (s: string) => { expect(SRC.split(s).length - 1).toBe(1); return s; };"
+   ]
   },
   {
    "path": "server/tests/unit/b-symbol-class-identity-duplicate-gate.test.ts",
-   "reason": "P-7 self-asserting fence: each mutating arm asserts its anchor occurs exactly once before replacing (found when discovery learned the once( and identifier shapes, F-A)"
+   "reason": "P-7 self-asserting fence: each mutating arm asserts its anchor occurs exactly once before replacing (found when discovery learned the once( and identifier shapes, F-A)",
+   "requires": [
+    "const once = (src: string, s: string) => { expect(src.split(s).length - 1).toBe(1); return s; };"
+   ]
   },
   {
    "path": "server/tests/unit/b-orchestrator-routes-removal.test.ts",
-   "reason": "P-7 self-asserting fence: each mutating arm asserts its anchor occurs exactly once before replacing (found when discovery learned the once( and identifier shapes, F-A)"
+   "reason": "P-7 self-asserting fence: each mutating arm asserts its anchor occurs exactly once before replacing (found when discovery learned the once( and identifier shapes, F-A)",
+   "requires": [
+    "expect(src.split(anchor).length - 1).toBe(1);"
+   ]
   },
   {
    "path": "server/tests/unit/b-symbol-class-identity-g1-readers.test.ts",
-   "reason": "self-asserting fence: the anchor is asserted to occur exactly once before the replace (found by the identifier shape, F-A) — swap() asserts count(src, from) is 1"
+   "reason": "self-asserting fence: the anchor is asserted to occur exactly once before the replace (found by the identifier shape, F-A) — swap() asserts count(src, from) is 1",
+   "requires": [
+    "const count = (src: string, s: string) => src.split(s).length - 1;",
+    "expect(count(src, from)).toBe(1);"
+   ]
   },
   {
    "path": "server/tests/unit/system-alert-file-lock.test.ts",
-   "reason": "self-asserting fence: the anchor is asserted to occur exactly once before the replace (found by the identifier shape, F-A) — source.split(comparison) has length 2"
+   "reason": "self-asserting fence: the anchor is asserted to occur exactly once before the replace (found by the identifier shape, F-A) — source.split(comparison) has length 2",
+   "requires": [
+    "expect(source.split(comparison)).toHaveLength(2);"
+   ]
   },
   {
    "path": "scripts/governance-checker/poller.test.mjs",
-   "reason": "replaces text in a plan FIXTURE, not in a source file; no source anchor (found by the identifier shape, F-A)"
+   "reason": "replaces text in a plan FIXTURE, not in a source file: the replaced value is H5 = PLAN_LINE.s5Header (:1032) and the text it edits is built by planFixture() (:1034) from that same H5; no source anchor (found by the identifier shape, F-A; reason sharpened by Langston at the Step-4 delta review)"
   },
   {
    "path": "server/tests/integration/b-sizing-legacy-deletion-fence.test.ts",
