@@ -222,6 +222,7 @@ import { applyMakerTakerFillPolicy, decideMakerTaker, entryUrgencyClassForFamily
 import { resolveFillPolicy, resolveMakerTakerHaircut } from './maker-taker-config.js';
 import { rtbMetricsService } from './rtb-metrics-service.js';
 import { emitMakerTaker } from './data-archive/switch-on-evidence-sink.js';
+import { captureArchivedRefusal } from './data-archive/refusal-capture.js'; // B-NETEV-REFUSAL-INSTRUMENT: sites A0 + A1
 // Directive 11.4H Task 1: Symbol normalization at data ingress
 import { normalizeToInternalSymbol } from '../markets/kraken-symbol-resolver.js';
 // Phase 13: Market Context Engine for centralized indicator + regime computation
@@ -1225,6 +1226,36 @@ export class SignalOrchestrator {
         `policy=${_entryFillPolicy} reason=${_mtPolicyDecision.reason} ` +
         `taker=${_mtDecision.takerNetEV.toFixed(6)} maker_adj=${_mtDecision.makerNetEVAdjusted.toFixed(6)}`,
       );
+      // B-NETEV-REFUSAL-INSTRUMENT site A0 (row 152, P-2): the fill-policy refusal happens BEFORE the SQE,
+      // so until now it reached the console only and no refusal record existed for it. One row per
+      // refusal, keyed by the attempt's signalId (minted above at generateSignalId). No arm was chosen,
+      // so net_ev is null by construction; both arms' prices are carried. Capture never throws and
+      // never changes the decision (refusal-capture.ts header).
+      captureArchivedRefusal({
+        site: 'A0',
+        signalId,
+        mode: tradingModeToRunMode(this.mode),
+        symbol: rawSignal.symbol,
+        exchange: 'kraken',
+        assetClass: sizingContext.assetClass,
+        source: 'signal-orchestrator',
+        strategy: strategyId,
+        rejectStage: 'fill_policy',
+        netEv: null,
+        netEvTaker: _mtDecision.takerNetEV,
+        netEvMaker: _mtDecision.makerNetEVAdjusted,
+        fillPolicy: _entryFillPolicy,
+        reason: String(_mtPolicyDecision.reason),
+        sourcePool: rawSignal.metadata?.sourcePool ?? null,
+        admissionBasis: null,
+        gateDetail: {
+          gate: 'fill_policy', accepted: false, path: 'active-signal-orchestrator',
+          hardFloorFired: _mtDecision.hardFloorFired,
+          entryPrice: rawSignal.entryPrice ?? null,
+          targetPrice: rawSignal.targetPrice ?? null,
+          stopPrice: rawSignal.stopPrice ?? null,
+        },
+      });
       return null;
     }
     // ⛔⛔ ROW `8c` AMENDMENT 6 (Langston 22:49Z) — THE HELD FLOOR JUDGES THE LEVELS THAT TRADE. The post-strategy floor
@@ -1363,9 +1394,21 @@ export class SignalOrchestrator {
       // this emit branch only runs when the active orchestrator emits). Langston
       // NO-PATCHES: capture the failing FinalScore (the below-floor score is the
       // most analytically valuable number on the row), NOT null. Fire-and-forget.
+      // B-NETEV-REFUSAL-INSTRUMENT site A1 (row 152, P-2): the same archive row as before, now written
+      // through captureArchivedRefusal so it carries the attempt's signalId (the R-4 join key), the
+      // decision fields of the row-125 contract and the calibration epoch, and is COUNTED in the capture
+      // ledger. Every pre-existing field below is unchanged.
       try {
-        const { archiveSignalEval } = await import('./data-archive/signal-eval-archiver.js');
-        archiveSignalEval({
+        captureArchivedRefusal({
+          site: 'A1',
+          signalId,
+          netEv: _mtPolicyDecision.chosenNetEV,
+          netEvTaker: _mtDecision.takerNetEV,
+          netEvMaker: _mtDecision.makerNetEVAdjusted,
+          fillPolicy: _entryFillPolicy,
+          reason: String(sqeResult.reason ?? ''),
+          sourcePool: rawSignal.metadata?.sourcePool ?? null,
+          admissionBasis: null,
           mode: tradingModeToRunMode(this.mode),
           symbol: rawSignal.symbol,
           exchange: 'kraken',
@@ -1396,7 +1439,7 @@ export class SignalOrchestrator {
           // value cannot partition the ten strategies whose geometry is not one number).
           // Version = the B-NEW-53 per-strategy resolved-constants hash; recordConstantsVersion
           // persists novel sets deduped, so the hash is always dereferenceable.
-          gateDecision: {
+          gateDetail: {
             gate: 'sqe', accepted: false, reason: sqeResult.reason, path: 'active-signal-orchestrator',
             entryPrice: rawSignal.entryPrice ?? null,
             targetPrice: rawSignal.targetPrice ?? null,

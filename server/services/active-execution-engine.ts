@@ -309,7 +309,7 @@ import type { AJ19BCloseBucket } from './aj19b-lifecycle-diagnostic';
 import { rtbMetricsService, type OpenFailStage } from './rtb-metrics-service.js';
 // [11.8B] shadow conversion: pure disposition routing, unit-fenced label integrity.
 import { resolveEvBlockDisposition } from './ev-block-disposition.js';
-import { emitEvReject } from './data-archive/switch-on-evidence-sink.js';
+import { captureShadowEvReject } from './data-archive/refusal-capture.js'; // B-NETEV-REFUSAL-INSTRUMENT: site C1
 
 /**
  * P19-B6.5e: the typed result of an open attempt. Replaces `executeSimulatedTrade`'s
@@ -6054,6 +6054,7 @@ export class ActiveExecutionEngine {
         symbol: signal.symbol,
         strategy: signal.strategy,
         decision: 'BLOCKED',
+        signalId: this.auditSignalId(signal, 'BLOCKED'),
         blockReason: riskCheck.code as any,
         blockDetail: riskCheck.reason,
         entryPrice: signal.entryPrice.toString(),
@@ -6215,17 +6216,20 @@ export class ActiveExecutionEngine {
         const _b72ShadowReason = `chosen ${_b72ChosenMode} NetEV=${_b72EffectiveNetEv.toFixed(6)} (best-of-both non-positive after friction + haircut)`;
         console.warn(`[11.8B][EV_REJECT_SHADOW] ${signal.symbol}: ${_b72ShadowReason} — DRIFT ALARM (SQE passed this signal positive; refresh eviction should have removed it) — shadow-only, NOT blocking (Kyle override 2026-07-16)`);
         // B-EVIDENCE-SINK: the durable alarm record (rate numerator + the offending netEV).
-        emitEvReject(
-          {
-            symbol: signal.symbol,
-            strategy: signal.strategy,
-            assetClass: _cbOpenClass, // the stamp, refused above when absent (B-SYMBOL-CLASS-IDENTITY)
-            regime: (signal.metadata?.regime as string | undefined) ?? null,
-            sourcePool: (signal.metadata?.sourcePool as string | undefined) ?? null,
-            mode: this.mode,
-          },
-          { chosenNetEv: _b72EffectiveNetEv, rejectReason: `SHADOW ${_b72ShadowReason}` },
-        );
+        // B-NETEV-REFUSAL-INSTRUMENT site C1 (row 152, P-2): the same switch_on_shadow_evidence row, now
+        // carrying the signal's signalId (the join key to its outcome) and the calibration epoch, and
+        // COUNTED in the capture ledger. Shadow only: this records, it never blocks the open.
+        captureShadowEvReject({
+          signalId: signal.signalId,
+          symbol: signal.symbol,
+          strategy: signal.strategy,
+          assetClass: _cbOpenClass, // the stamp, refused above when absent (B-SYMBOL-CLASS-IDENTITY)
+          regime: (signal.metadata?.regime as string | undefined) ?? null,
+          sourcePool: (signal.metadata?.sourcePool as string | undefined) ?? null,
+          mode: this.mode,
+          chosenNetEv: _b72EffectiveNetEv,
+          rejectReason: `SHADOW ${_b72ShadowReason}`,
+        });
         rtbMetricsService.recordEvRejectShadow(signal.symbol, this.mode, _b72EffectiveNetEv);
       }
       _b72IsTradeable = true; // shadow: observe, never gate
@@ -7354,6 +7358,7 @@ export class ActiveExecutionEngine {
         riskAmount: (quantity * Math.abs(actualEntryPrice - _carriedStop)).toFixed(2),
         positionSize: quantity.toString(),
         tradeId: trade.id,
+        signalId: this.auditSignalId(signal, 'OPENED'),
       }).catch(err => console.error('[8.8.3-J][AUDIT_ERROR] Failed to log opened execution attempt:', err));
 
       // P19-B6.5e: the position opened — return the typed success outcome (recordOpen
@@ -7431,6 +7436,24 @@ export class ActiveExecutionEngine {
    * Phase 8.8.3-J7.5: Engine-gated - only logs when engine is ACTIVE
    * This matches Filter Insights behavior where metrics only accumulate while trading
    */
+  /**
+   * B-NETEV-REFUSAL-INSTRUMENT P-1 (pre-audit N8): the attempt id this execution audit row carries - the id
+   * `generateSignalId` minted in the signal orchestrator and the RTB row holds (`rtb_signals.signal_id`), carried onto the
+   * promoted signal at the promote path. It is the first hop of the refusal -> `execution_attempt_audit.signal_id` ->
+   * `.trade_id` -> `closed_trades.id` join (Step-2 ruling C-3). Until this batch neither audit write passed it, so the
+   * column existed and was never written.
+   * An absent id is NOT refused here: this row records an attempt that already happened, and refusing it would lose the
+   * attempt from the audit as well as the link. It is written with a NULL id and warned, and the NULL row in
+   * `execution_attempt_audit` IS the durable count (`signal_id IS NULL` after this deploy). The fail-closed refusal of an
+   * absent id (pre-audit section 3.6, ruling C-5) binds the refusal and outcome records, whose whole purpose is the link.
+   */
+  private auditSignalId(signal: { signalId?: string; symbol: string }, decision: 'BLOCKED' | 'OPENED'): string | null {
+    const id = signal.signalId;
+    if (typeof id === 'string' && id.length > 0) return id;
+    console.warn(`[B-NETEV-REFUSAL-INSTRUMENT][AUDIT_SIGNAL_ID_ABSENT] ${signal.symbol} decision=${decision}: no attempt id on the signal; audit row written with signal_id NULL`);
+    return null;
+  }
+
   private async logExecutionAttempt(audit: Omit<InsertExecutionAttemptAudit, 'createdAt'>): Promise<void> {
     // J7.5: Engine-gated logging - skip if engine not running
     if (!this.isRunning) {

@@ -11,6 +11,12 @@
  * NEVER throws into the live decision path. On any failure it degrades — the caller's existing
  * console.log remains the evidence-of-last-resort (OBJ-3 dual-write, retired by the post-paper
  * FinalScore field-kill batch, Flag B). A sink insert cannot add latency to, nor throw into, a trade.
+ *
+ * B-NETEV-REFUSAL-INSTRUMENT (row 152, P-2/P-7): two columns appended, `signal_id` and
+ * `calibration_epoch` (migration 2026-12-06-b-netev-refusal-instrument.sql). They are filled only by
+ * the EV_REJECT proof when it is recorded through `refusal-capture.ts` (site C1), so the refusal can be
+ * joined to its attempt and graded in the epoch it was decided in. `emitEvReject` now returns whether
+ * the row was enqueued, so the capture ledger can count an attempt that never reached the buffer.
  */
 import { enqueueArchiveRow, registerArchiveTable } from './archive-batch-writer.js';
 
@@ -24,6 +30,8 @@ const COLUMNS = [
   'chosen_net_ev', 'reject_reason',
   'chosen_entry_mode', 'taker_net_ev', 'maker_net_ev_adjusted', 'signal_strength',
   'adverse_selection_pct', 'non_fill_cost_pct', 'maker_fill_probability', 'hard_floor_fired',
+  // B-NETEV-REFUSAL-INSTRUMENT — appended last, matching ALTER TABLE ADD COLUMN order.
+  'signal_id', 'calibration_epoch',
 ];
 
 /** Register the sink's table with the batch writer. Idempotent; call once at startup. */
@@ -38,11 +46,17 @@ interface CommonCtx {
   regime?: string | null;
   sourcePool?: string | null;
   mode: string; // 'paper' | 'live'
+  /** B-NETEV-REFUSAL-INSTRUMENT: the attempt id (C1 only). */
+  signalId?: string | null;
+  /** B-NETEV-REFUSAL-INSTRUMENT: the calibration epoch the refusal was decided in (C1 only). */
+  calibrationEpoch?: number | null;
+  /** B-NETEV-REFUSAL-INSTRUMENT: the decision instant, so the row and the ledger agree on its minute. */
+  capturedAt?: Date;
 }
 
 function base(ctx: CommonCtx, proofType: string): Record<string, unknown> {
   return {
-    captured_at: new Date().toISOString(),
+    captured_at: (ctx.capturedAt ?? new Date()).toISOString(),
     evidence_id: undefined, // → SQL DEFAULT (sequence)
     proof_type: proofType,
     symbol: ctx.symbol,
@@ -56,6 +70,8 @@ function base(ctx: CommonCtx, proofType: string): Record<string, unknown> {
     chosen_net_ev: null, reject_reason: null,
     chosen_entry_mode: null, taker_net_ev: null, maker_net_ev_adjusted: null, signal_strength: null,
     adverse_selection_pct: null, non_fill_cost_pct: null, maker_fill_probability: null, hard_floor_fired: null,
+    signal_id: ctx.signalId ?? null,
+    calibration_epoch: ctx.calibrationEpoch ?? null,
   };
 }
 
@@ -76,19 +92,23 @@ export function emitSqeShadow(
   }
 }
 
-/** (ii) EV_REJECT — the 11.8B open-stage net-EV backstop reject (rate numerator, offending netEV). */
+/**
+ * (ii) EV_REJECT — the 11.8B open-stage net-EV backstop reject (rate numerator, offending netEV).
+ * Returns true when the row reached the buffer (B-NETEV-REFUSAL-INSTRUMENT ledger accounting).
+ */
 export function emitEvReject(
   ctx: CommonCtx,
   args: { chosenNetEv: number; rejectReason?: string | null },
-): void {
+): boolean {
   try {
-    enqueueArchiveRow(TABLE, {
+    return enqueueArchiveRow(TABLE, {
       ...base(ctx, 'ev_reject'),
       chosen_net_ev: args.chosenNetEv,
       reject_reason: args.rejectReason ?? null,
     });
   } catch (err) {
     warnDegrade('ev_reject', ctx.symbol, err);
+    return false;
   }
 }
 

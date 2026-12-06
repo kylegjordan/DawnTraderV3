@@ -21,6 +21,14 @@
  *  - 'rtb_price'          — source 'rtb-refresh': a QUEUED signal retired because its live ask was at or through its own stop
  *                           or target (B-RTB-REFRESH-LIVE-PRICE, sprint row 59e)
  *  - 'rtb_price_shadow'   — source 'rtb-refresh': the refresh's sampled price measurement; never a refusal
+ *  - 'fill_policy'        — source 'signal-orchestrator': refused by the class entry fill policy BEFORE the SQE (site A0,
+ *                           B-NETEV-REFUSAL-INSTRUMENT, sprint row 152)
+ *  - 'rtb_revalidate'     — source 'rtb-refresh': a QUEUED signal evicted because the refresh's SQE re-evaluation failed it
+ *                           (site B1, B-NETEV-REFUSAL-INSTRUMENT); carries the refreshed final_score and the SQE reason
+ *
+ * B-NETEV-REFUSAL-INSTRUMENT (row 152): the four Net-EV refusal sites (A0 fill_policy, A1 sqe, B1 rtb_revalidate here;
+ * C1 in switch_on_shadow_evidence) write through `server/services/data-archive/refusal-capture.ts`, which puts the
+ * attempt id at `gate_decision.signalId` and counts every capture per minute per site in `refusal_capture_ledger`.
  */
 
 import { createHash } from 'node:crypto'; // P19-B8.5b: STATIC import — the server bundles as ESM (esbuild --format=esm), where require() throws at runtime (caught + silently nulled every hash until fixed 2026-07-13)
@@ -127,7 +135,23 @@ export type RejectStage =
   // live ask, the adverse move, stop room against the spread — one row per signal per hour or on a verdict change
   // (`rtb_price_shadow`). TS-only: `reject_stage` is free text.
   | 'rtb_price'
-  | 'rtb_price_shadow';
+  | 'rtb_price_shadow'
+  // B-NETEV-REFUSAL-INSTRUMENT (row 152): site A0, the entry fill-policy refusal before the SQE (source
+  // `signal-orchestrator`), and site B1, the refresh's SQE re-evaluation failure (source `rtb-refresh`). TS-only, as above.
+  | 'fill_policy'
+  | 'rtb_revalidate';
+
+/**
+ * B-NETEV-REFUSAL-INSTRUMENT (row 152, P-4): what became of one `archiveSignalEval` call, so a caller that must ACCOUNT
+ * for its captures (the refusal capture ledger) can tell a written-to-buffer row from a deliberately skipped one. Every
+ * pre-existing caller ignores the return, which stays compatible.
+ *  - 'enqueued'        — the row is in the batch writer's buffer (its later write or loss is reported by the writer's
+ *                        outcome listener, `registerArchiveOutcomeListener`)
+ *  - 'kill_switch_off' — `signalEvalEnabled` is off; nothing was captured
+ *  - 'pre_filter_off'  — the pre-filter kill-switch suppressed a pre_filter / strategy_internal row
+ *  - 'not_enqueued'    — the writer refused the row (table not registered); nothing was captured
+ */
+export type ArchiveSignalEvalStatus = 'enqueued' | 'kill_switch_off' | 'pre_filter_off' | 'not_enqueued';
 
 /**
  * B-NEW-53: the EXACT decision-time replay inputs not derivable from the base
@@ -312,16 +336,16 @@ export function capturePreFilterReject(args: {
   }
 }
 
-export function archiveSignalEval(input: SignalEvalArchiveInput): void {
+export function archiveSignalEval(input: SignalEvalArchiveInput): ArchiveSignalEvalStatus {
   const cfg = getArchiveConfig();
-  if (!cfg.signalEvalEnabled) return;
+  if (!cfg.signalEvalEnabled) return 'kill_switch_off';
   // Kill-switch: when pre-filter capture is OFF, only admitted + post-SQE rows
   // make it through. This is the D.2 escape valve for volume worst-case.
   if (
     !cfg.signalEvalPreFilterEnabled &&
     (input.rejectStage === 'pre_filter' || input.rejectStage === 'strategy_internal')
   ) {
-    return;
+    return 'pre_filter_off';
   }
 
   ensureSignalEvalArchiverRegistered();
@@ -343,7 +367,7 @@ export function archiveSignalEval(input: SignalEvalArchiveInput): void {
     input.provenance !== undefined && provenanceCaptureEnabled(input.assetClass);
   const archiveId: number | undefined = wantProvenance ? takeArchiveId() : undefined;
 
-  enqueueArchiveRow(TABLE, {
+  const enqueued = enqueueArchiveRow(TABLE, {
     // undefined → SQL DEFAULT (sequence); a number → app-supplied (links to provenance)
     id: archiveId,
     captured_at: capturedAt,
@@ -431,4 +455,5 @@ export function archiveSignalEval(input: SignalEvalArchiveInput): void {
       settled_window_hash: p.settledWindowHash ?? null,
     });
   }
+  return enqueued ? 'enqueued' : 'not_enqueued';
 }

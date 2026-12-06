@@ -266,3 +266,4 @@
 2026-11-25-b-price-side-8c-off-removal.sql
 2026-12-02-b-symbol-class-identity-open-positions-key.sql
 2026-12-03-b-cost-env-capture.sql
+2026-12-06-b-netev-refusal-instrument.sql

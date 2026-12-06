@@ -2504,7 +2504,7 @@ export const executionAttemptAudit = pgTable("execution_attempt_audit", {
   mode: tradingModeEnum("mode").notNull(),
   symbol: varchar("symbol", { length: 20 }).notNull(),
   strategy: strategyTypeEnum("strategy").notNull(),
-  signalId: varchar("signal_id"), // Optional reference to trading_signals.id for RTB linkage
+  signalId: varchar("signal_id"), // B-NETEV-REFUSAL-INSTRUMENT P-1: the attempt id from generateSignalId (= rtb_signals.signal_id); written on BLOCKED and OPENED; NULL only when the signal carried none (warned). Joins a refusal record to its trade via trade_id.
   decision: executionDecisionEnum("decision").notNull(),
   blockReason: executionBlockReasonEnum("block_reason"), // Only set when decision = BLOCKED
   blockDetail: text("block_detail"), // Human-readable description of why blocked
