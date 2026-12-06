@@ -210,3 +210,30 @@ Ruling being answered: **CHANGES NEEDED**, Discord `1579171070605529293`, read a
 3. `epoch_unavailable` and `evaluation_id_null` are counted but sit OUTSIDE the completeness predicate by design (124b has not landed; an epoch miss does not lose the row).
 4. The R-4 partial index attach runs inside the deploy window; Step 6 will run it off-peak (not 14:30–21:00Z).
 5. C1 stamp refusal kept (see C-1): `assetClass` is required in `CommonCtx` and the only C1 call site (`active-execution-engine.ts`, the `_cbOpenClass` pass) is refused upstream when the class is absent.
+
+---
+
+## STEP 9 — ROUND 3: LANGSTON'S ROUND-2 C-5..C-7 + THE PRICE-ONLY NOTE FOLDED (commit `25f454225`, branch head `02a787da7`)
+
+Ruling being answered: **CHANGES NEEDED**, Discord `1579178720084623574`, read at `350e3aee1`. He confirmed C-1..C-4 discharged. Diff of this round: `git show 25f454225` (6 files, +225 / −30). Lines below are at `02a787da7`.
+
+| item | the ask | what changed, where |
+|---|---|---|
+| C-5 | a null-id C1 row must not read as `pending_at_close` and double-count against `refusedNoSignalId` | `refusal-capture.ts:225` — `siteOfRow` charges an evidence row to C1 on `proof_type === 'ev_reject'` alone. Single-writer evidence: `emitEvReject` (`switch-on-evidence-sink.ts:110`) has exactly one non-test caller, `refusal-capture.ts:369` inside `captureShadowEvReject` (`git grep -n "emitEvReject(" 02a787da7 -- server`, tests excluded: 2 lines, the definition and that call), so every `ev_reject` row in the buffer was counted as a C1 attempt. Header comment updated. |
+| C-6 | fail closed **per source**; prefer measured partial coverage; state the dependency where the knob lives | `refusal-outcome-resolver.ts:258` `sourceWindowFrom` → `full` / `short` (≤ 14 days, with `shortfallDays`) / `unavailable` (absent, non-number, non-finite, ≤ 0). `:270` `readSourceWindow` turns a `getConstant` throw into `unavailable`. `:281` `readSource`: unavailable → `[SOURCE_UNAVAILABLE]`, that source returns no rows, the other is still read (`:725-726`); short → `[SOURCE_WINDOW_SHORT]` warning, still read. Per-pass classification in `stats.lastPassSources` (`:529`, set `:787`), served by the existing `GET /api/analytics/refusal-instrument-status` (`routes.ts:9055`, spread copy of the stats). Dependency comment: `b75-retention-sweep.ts:218`, above `B70_TABLES`. `readCeilingMs` still stops the whole pass on a bad ceiling (one knob, both sources). |
+| C-7 | null the health readings in `timedPass`'s catch | `refusal-outcome-resolver.ts:807` `timedPass` catch nulls `lastPassUnfinalizedPastExpiry` and `lastPassSources` (`:821`). |
+| note | `entry_ref_price` is LAST on Price-only rows | migration header lines 24-25 and the `Outcome.entryRefPrice` doc (`:493`): ASK on Fill-bounded, LAST on Price-only; compute a spread on Fill-bounded rows only. Migration is still unapplied on staging (Langston measured `refusal_outcome` absent), so the in-place edit is safe. |
+
+**Tests (55/55 across the two refusal test files; tsc baseline 314 = 314):**
+- C-5: a null-id C1 row that lands reads `written:1, pending_at_close:0, refused_no_signal_id:1`; one lost to overflow is charged as `lost`; control — a `fill_policy` evidence row is NOT charged to C1.
+- C-6 classification: 15 / 90 / 14.5 → full; 14 → short, shortfall 0; 13.5 → short, shortfall 0.5; 0, −1, NaN, ∞, `'15'`, null, undefined, `{}` → unavailable.
+- C-6 pass level, with `getConstant` mocked per knob and the FROM table of every query recorded: archive knob undefined → only `switch_on_shadow_evidence` queried; shadow knob throws → only `signal_eval_archive` queried; archive at 13 → both read, archive `short`, `shortfallDays: 1`.
+- C-7: one good pass, then a failing timed pass under fake timers → `passFailures` +1, both readings null.
+
+**Mutation checks (each reverted afterwards; the intended tests failed every time):**
+- M1, drop the C-7 nulling → the failed-pass test fails.
+- M2, make `unavailable` throw → both pass-level skip tests fail.
+- M3, require `signal_id` for C1 → both C-5 tests fail.
+- M4, charge every evidence row to C1 → the `fill_policy` control fails.
+
+**Re-read status:** NOT RE-READ by a fresh reader — the single-writer claim behind C-5 and the claim that an unavailable source cannot stop the other source's read. Each cites its line and its test above; Langston is the second pass.
