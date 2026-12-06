@@ -75,12 +75,12 @@ Status is as of 2026-12-06 ~13:00Z. EARLY = allowed by section 3. Each session w
 |---|---|---|---|
 | OLD | `B-SYMBOL-CLASS-IDENTITY` | Step 7 | OLD item 1, 12-07 02:30Z |
 | OLD | `B-DB-SIZE-RELIEF` | Step 10 observation | OLD item 2, Dec 30/31 and Jan 4 |
-| OLD/ANALYST | #441 `B-XSTOCK-SESSION-FRESHNESS` | Step 2 reviewed | **OWED** — neither piece holds Step 3 |
+| ANALYST (OLD builds one item) | #441 `B-XSTOCK-SESSION-FRESHNESS` (plan row 158) | Step 2 reviewed | ANALYST's batch: return point **OWED** from ANALYST. OLD's only piece, the weekly xStock opportunity-loss watch (KD-48), returns after row 19 `B-SYMBOL-CLASS-IDENTITY` and row 19a `B-XSTOCK-VOLUME-CARRY` close, then in ANALYST's order (OLD `1579161397504512154`) |
 | OLD | #761 comms outage; #982 alert-verb design | open | **OWED** |
 | OLD | `B-RULES-1e`; `B-MEASURE-GATE` later legs | Step 2 | after live (`PRE_LIVE_SPRINT.md`) |
 | NEW | `B-ENTRY-GATE` | Step 11 | NEW item 1 |
 | NEW | 2a / 2b / 2c / 2d | Step 5 done | NEW item 3, staging order |
-| NEW | #647(i) `B-ALERT-QUEUE-INTEGRITY`, then #994 | Step 5 done / Step 2 approved | **OWED** in NEW's piece (plan rows 3c1, 3c2) |
+| NEW | #647(i) `B-ALERT-QUEUE-INTEGRITY`, then #994 | Step 5 done / Step 2 approved | NEW item 3 staging order: the next deploy after 2d `B-DB-UNREACHABLE-POSTURE`, re-cut onto what is serving then (its Step 6 slot asked of PM then); #994 follows at Step 3 once #647(i) is verified (plan rows 3c1, 3c2; NEW `1579161242491297915`) |
 | NEW | `B-PRICE-FEED-COVERAGE` OBJ-5 | Step 7 | NEW item 4 |
 | NEW | `B-ENGINE-STOP-DURATION-COLUMN` (2a0) | Step 7 | the paper-reset decision (waiting on Kyle) |
 | NEW | `B-FEED-MISMATCH-FIX` (3n.u) | Step 10 | **OWED** — paused by Kyle 2026-09-30 |
@@ -93,7 +93,7 @@ Status is as of 2026-12-06 ~13:00Z. EARLY = allowed by section 3. Each session w
 | ANALYST | 8c-OFF-REMOVAL parent | open | **OWED** |
 | Infra | `B-LANGSTON-TWO-WORKERS` | Step 9 | alert `12875bf3`, Dec 12 |
 | Infra | `B-AGENT-INVOKE-FAILURE-NOTICE` (KD-50) | Step 7 | its recorded trigger: restart proof on the next authorized natural Langston run |
-| Infra | `B-CONVERSATION-INDEX` (KD-88, KD-102, row 5b) | Step 2 | **OWED** — waits on a source route (`f2b691c35`) |
+| Infra | `B-CONVERSATION-INDEX` (KD-88, KD-102, row 5b) | Step 2 | straight after 5h1 `B-MUTATION-ANCHOR-CHECK` closes, ahead of 19b `B-BIRTHCAP-OFF-GUARD`. Waits on **Kyle's yes** to add the Langston and Coltrane conversations as sources (two cost figures, `Langston Design Asks/B_CONVERSATION_INDEX_INPUTS.md`) (Infra `1579162408167932136`) |
 | Infra | `B-CREDENTIALS-PRIVATE-REPO` (#1023) | OBJ-2 next | **OWED** — its old anchor closed 11-14 |
 | Infra | `B-CREW-ACCESS-HARDEN` | Step 9 | paused by Kyle 2026-10-16 |
 | Infra | `B-LANGSTON-CONTEXT` increment 2 | chunk 1 Step 7 / chunk 2 Step 3 | **OWED** — re-scope, partly overtaken |
@@ -104,5 +104,6 @@ Status is as of 2026-12-06 ~13:00Z. EARLY = allowed by section 3. Each session w
 
 ## 4. Change log
 - 2026-12-06 — created by PM under KD-218 from r4 (KD-207, KD-215), KD-213, KD-214, KD-216, KD-217, KD-220, KD-221.
+- 2026-12-06 ~15:55Z — section 3: return points written for three parked batches, from the owners' replies to the hourly plan-sync ask (`1579160533624426629`): NEW `B-ALERT-QUEUE-INTEGRITY` (`1579161242491297915`), Infra `B-CONVERSATION-INDEX` (`1579162408167932136`; the old "source route `f2b691c35`" wording was PM's error, that commit is an unrelated memory commit), and `B-XSTOCK-SESSION-FRESHNESS` is ANALYST's batch with one OLD item (`1579161397504512154`). ANALYST's three return points still owed.
 - 2026-12-06 ~15:30Z — section 2: PM Claude's own part added with `B-PM-DISCIPLINE`, the eleven-step wrapper Langston required for the KD-222/223 build (`1579139397377589259`).
 - 2026-12-06 ~15:00Z — section 3: added Infra `B-AGENT-INVOKE-FAILURE-NOTICE` and `B-CONVERSATION-INDEX` (in flight, missed when the plan was built) and named ANALYST's retained-ring row as #961 `B-XSTOCK-BID-TRIGGER-RELAND`. Found by the first run of `scripts/pm/plan-sync-check.mjs`; logged in `pm/SYNC_LEDGER.md`.
