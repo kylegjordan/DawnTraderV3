@@ -31,8 +31,12 @@ A by-hand pass on a day the timer did not fire is NOT flagged: it is counted as 
 
 Usage: B_HELSINKI_DISK_RETENTION_PAIRS.py <log> <first-day YYYY-MM-DD> <days>
 Exit 0 = every day complete and clean (worst durations printed). Exit 1 = a unit-failure defect is listed.
-Exit 3 = only human-decides defects are listed. Exit 2 = bad arguments, unreadable log, or a window that ends
-after today (UTC); on the last day, run it only after that day's retry has fired.
+Exit 3 = only human-decides defects are listed. Exit 2 = bad arguments, unreadable log, a window that ends after
+today (UTC), or a window whose last day is today while the log holds no retry summary for today (Langston C-1:
+a MISSING-START there would void the window on a day nothing failed). Self-sourced from the log, no clock cut-off.
+MISSING-START also covers a timer that never fired (no failure state exists): before chasing one, read the timer's
+LastTriggerUSec and the service's ExecMainStatus (Langston N-1). Both timers are Persistent=true, so a day the
+box was down arrives as EXTRA, not MISSING-START.
 """
 import datetime as dt
 import json
@@ -51,12 +55,12 @@ def main(argv):
         print(__doc__.split("Usage:")[1].split("Exit 0")[0].strip(), file=sys.stderr)
         return 2
     path, first, ndays = argv
+    today = dt.datetime.now(dt.timezone.utc).date()
     try:
         day0 = dt.datetime.strptime(first, "%Y-%m-%d").date()
         n = int(ndays)
         if n < 1:
             raise ValueError("days must be at least 1, got %d" % n)
-        today = dt.datetime.now(dt.timezone.utc).date()
         if day0 + dt.timedelta(days=n - 1) > today:
             # a day that has not happened yet is not a unit failure; refuse rather than print MISSING-START
             raise ValueError("window ends %s, after today %s (UTC) - run it once the last day's retry has fired"
@@ -68,6 +72,7 @@ def main(argv):
     days = [day0 + dt.timedelta(days=i) for i in range(n)]
     window = set(days)
     defects, runs, open_start = [], [], None
+    retry_summary_days = set()  # UTC days holding any retry summary line (Langston C-1, 2026-12-06)
     bad, good_days = [], []  # bad: line numbers; good_days: (line number, UTC day) of every parsed record
     for i, raw in enumerate(lines, 1):
         try:
@@ -78,6 +83,8 @@ def main(argv):
             continue
         good_days.append((i, day))
         kind, mode = rec.get("kind"), rec.get("mode")
+        if kind == "summary" and mode == "retry":
+            retry_summary_days.add(day)
         if kind == "start":
             if open_start is not None:
                 runs.append(dict(open_start, end=None))
@@ -90,6 +97,13 @@ def main(argv):
                 defects.append(("ORPHAN-SUMMARY", "line %d mode=%s %s (no open start of that mode)" % (i, mode, rec["ts"])))
     if open_start is not None:
         runs.append(dict(open_start, end=None))
+    if days[-1] == today and today not in retry_summary_days:
+        # the last day is today and its retry has not finished: refuse, never a MISSING-START that voids the window
+        print("cannot start: the window's last day is today (%s UTC) and the log holds no retry summary for it yet - "
+              "run it after today's retry (OnCalendar 05:37 UTC) has finished. Still refusing after 06:08 UTC (05:37 plus "
+              "the retry's 1800 s ceiling) means today's retry was killed or never fired: that is a unit failure - read "
+              "the retry unit's failure state and its OnFailure post" % today, file=sys.stderr)
+        return 2
     for i in bad:
         before = [d for (j, d) in good_days if j < i]
         after = [d for (j, d) in good_days if j > i]
