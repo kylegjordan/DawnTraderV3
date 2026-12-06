@@ -39,7 +39,7 @@
 | C7 | RTB price check | `rtb_price`, `rtb_price_shadow` | first hop carrying `signalId`/`rtbQueueId` |
 | C8 | open / fill | `closed_trades`, `active_open_positions` | trade records |
 
-`capturePreFilterReject` (declared `signal-eval-archiver.ts:288`) has 11 production call sites: `fx5-scanner.ts:1273, 1342-1344` and `market-scanner.ts:867, 874, 881, 1022, 1030, 1038, 1046`. **All 11 hard-code `crypto_spot`** (am.5). **Uncaptured refusing branches: 4** — 2 stablecoin (`:824`, `:1011`) and 2 history (`:889`, `:1052`). So 7 of the 11 market-scanner refusing branches are captured, and all 4 FX5 IMF branches are.
+`capturePreFilterReject` (declared `signal-eval-archiver.ts:288`) has 11 production call sites: `fx5-scanner.ts:1273, 1342-1344` and `market-scanner.ts:867, 874, 881, 1022, 1030, 1038, 1046`. **All 11 hard-code `crypto_spot`** (am.5). **Definition (r2, Langston gate 1):** a *refusing branch* is a gate refusal that carries a threshold. The population is 15 crypto branches (11 market-scanner + 4 FX5 IMF). It deliberately excludes the non-gate skips — `already_active` (`market-scanner.ts:808`, `:817`) and FX5 `excludedByRouting` (`fx5-scanner.ts:1331`) — which are also uncaptured. **Uncaptured refusing branches: 4** — 2 stablecoin (`:824`, `:1011`) and 2 history (`:889`, `:1052`). So 7 of the 11 market-scanner refusing branches are captured, and all 4 FX5 IMF branches are.
 
 **Census, xStock (one pair, one cycle, `eval-cycle.ts`):**
 
@@ -122,7 +122,7 @@ Also a latent code default beside source (2): the orchestrator's VN veto `parseF
 | crypto | live | 14 | 14 | 0 | 2026-04-20 12:58Z | all true | active |
 | crypto | paper | 14 | 14 | 0 | 2026-04-20 01:42Z | all true | active |
 | xStock | live | 15 | 13 | 2 | 2026-06-10 21:02Z | all true | active |
-| xStock | paper | 15 | 13 | 2 | 2026-06-10 21:02Z | all true | active, **pending_layer_3** (one row) |
+| xStock | paper | 15 | 13 | 2 | 2026-06-10 21:02Z | all true | active, **pending_layer_3** (two rows: both NULL-path rows, updated 2026-05-07 and 2026-05-18) |
 
 No row has changed since June 10, so the incumbent did not move during any window this audit reads. xStock carries 15 rows per mode: 13 paths plus 2 NULL-path rows (a `count(distinct filter_path)` drops the NULLs). **Whether the `pending_layer_3` status changes what any gate reads is NOT RE-READ;** it is settled at Step 1 with G3.
 
@@ -319,7 +319,7 @@ OLD's (1) identity field and (2) 8a states are answered at the 8a/8b Step 2 (reg
 | G1–G3 (r2) | **F1** (the default filter path binds the SQE regime-weight floor, §3.3 row 6), **F7** (the bundle's silent `.catch(() => null)` and the three false "unit tests only" comments, §4 item 6) | **folded into G2–G3 at this batch's Step 1** — both are part of the incumbent and are registered, not changed, by this audit |
 | G4b | **F2(b)**: the `'paper'` pin makes the 13 live xStock rows unreachable, so at Phase 21 xStock live mode would trade on paper thresholds (§4 item 5) | **decision required — no work, on this document.** Independent of G4; goes to Kyle via PM as its own item |
 | G7 | the legacy recalibration task (`screener-recalibration-task.ts:58`, `{mode:'paper'}`, user-id coupled, every 4 h from `server/index.ts:781`) writes only `createCalibration` log rows and reads the default filter path | **decision required — no work, on this document.** Off Kyle's agreed list, so asked of Kyle via PM: remove under rule 18 or keep; not filed as a plan row |
-| G8 | a latent VN default (`signal-orchestrator.ts:2267-2268`, `?? '0.93'`; crypto `vn_max` is 0.85, so it does not bind today) | **added to this batch with G2** |
+| G8 | latent defaults that do not bind today: the VN default (`signal-orchestrator.ts:2267-2268`, `?? '0.93'`; crypto `vn_max` is 0.85), and the pattern-lane price defaults (`market-scanner.ts:983` `MAX_PRICE ?? 100_000` with no zero-means-off guard at `:1027`; `:982` `MIN_PRICE ?? minPrice`) — all 28 crypto rows carry `max_price` 99,999,999.99, but a NULL there would refuse the top of the book at 100,000 (Langston, gate 1) | **added to this batch with G2** |
 
 ---
 
