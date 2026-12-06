@@ -131,7 +131,7 @@ All three predate r6 (`3aaf8c70d`), where UNCONFIRMED was introduced; none read 
 - `decideOrphanSweep` (`:184-193`) skips enforceable batches. Outside the window it resolves only if `verify(bid, doc)` is true. `verifyDoc` (`:1241-1250`) is true when the doc is present, N/A-confirmed, or not in the class-required set. Sweep call `:1255-1262`; `enforceableIds` set at `:1238`.
 - `decideStaleOpenAlertDrops` (`:241-243`, tick `:1093`) drops the cache entry only, not the alert.
 **Conclusion:** rider (b) persists at the pin. No other clearing path found inside `scripts/governance-checker/`.
-**Home:** `B-ALERT-LIFECYCLE`, owner CC-C, after live — `Scope Files/PRE_LIVE_SPRINT.md:114`, `PHASE_19_PLAN.md:147` (row 10, `#912` + `#443` + `#508` RIDER-2), `RUNNING_ISSUES.md:10838`. Confirmed; `#511`'s entry gets "verified" with this citation (P-10).
+**Home:** `B-ALERT-LIFECYCLE`, owner CC-C, after live — `Scope Files/PRE_LIVE_SPRINT.md:114`, `PHASE_19_PLAN.md:147` (row 10, `#912` + `#443` + `#508` RIDER-2), `RUNNING_ISSUES.md:10838`. INFERRED, not confirmed: `#511` is not named on the `PRE_LIVE_SPRINT.md:114` row. Its rider (b) persists at the ref; Commit 2 records it as OPEN with this inferred home and asks PM to name `#511` on that row (P-10, as amended by Langston's Step-4 ruling `1579247722912030913`).
 `REVIEWER: claim-only · what states of the world are consistent with the docgap stranding claim · consistent; no other clearing path found in scripts/governance-checker (alertSink, the alerts server's TTL and uses outside that directory NOT checked; an in-window pin-lapse nuance is a lead) · re-derived y (the poller lines above read at the pin)`
 
 ### 2.7 C-2 and C-6 — the objects read, and the reading rule

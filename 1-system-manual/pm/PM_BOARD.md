@@ -7,12 +7,13 @@ Every evidence cell is a commit sha, a Discord message id or a file path (Langst
 
 | owner | batch (master-plan place) | step | state | waiting on | last evidence (UTC, sha / message id / path) |
 |---|---|---|---|---|---|
-| OLD (CC-A) | row 1a B-PRUNE-REASON-AUDIT (#1114), wait-fill (§2 item 7) | 3 of 11 (Step 2 PROCEED 1579226245806424074) | moving | - | 20:17Z 07eaa95dc; 20:14Z 227e7b129 POSITION; row 152 Step 6 after the 12-07 02:30Z row-19 retake (1cd5957ea) |
-| NEW (CC-B) | row 125 B-ACCUMULATION-GATE | 4 of 11 (change list at Langston) | waiting | Langston (Step 4) | 20:24Z a29ba9ddd |
-| ANALYST (CC-C) | row 124b (P19-B-DROUGHT-2); next B-XSTOCK-SCAN-STALLS (KD-226) | 2 of 11; pilot dry run 12-07 15:00Z | moving | KD-226 ACK + row 17 census ack (asked 1579236239448740032) | 19:53Z 0b638f94a POSITION; 19:48Z e4cd41fab round 31 |
-| Infra (CC-INFRA) | 19b B-BIRTHCAP-OFF-GUARD | 2 of 11 (audit and plan pushed) | waiting | Langston (Step 2) | 20:14Z bc06907ca; 20:11Z 61bbb757f disk-retention T+24h PASS |
+| OLD (CC-A) | row 1a B-PRUNE-REASON-AUDIT (#1114), wait-fill (§2 item 7) | 4 of 11 (Langston CHANGES-NEEDED 21:26Z, four edits in work) | moving | - | 21:19Z 612cf23a5 audit table; row 152 Step 6 after the 12-07 02:30Z row-19 retake |
+| NEW (CC-B) | row 125 B-ACCUMULATION-GATE | 8 of 11 (Step 7 done, second pass at Langston) | waiting | Langston (Step 8) | 21:28Z 2f1e98bef Step 7 record; 21:31Z 47889c91d POSITION |
+| ANALYST (CC-C) | row 124b (P19-B-DROUGHT-2); next B-XSTOCK-SCAN-STALLS (KD-226) | 2 of 11; pilot dry run 12-07 15:00Z | idle since 19:53Z, nudged 21:40Z | KD-226 + KD-215..221 ACK; wait-fill item | 19:53Z 0b638f94a; nudge app msg b4fdd62b |
+| Infra (CC-INFRA) | 19b B-BIRTHCAP-OFF-GUARD | 3 of 11 (Step 2 PROCEED, Langston 21:16Z) | moving | - | 21:12Z 5f4a568f2, 833814336 |
 
 ## Deltas (newest first; older than 7 days move to the monthly archive)
+- 2026-12-06 21:40Z (hourly): usage 46% weekly; alerts COUNT 25, no follow-up; plan-sync COUNT 4|0. OLD 1a at Step 4 changes; NEW 125 Step 8 at Langston; Infra 19b to Step 3; ANALYST idle since 19:53Z, nudge 1 (KD-213 wait-fill + ACKs). KD-215..221 acked by OLD, NEW, Infra.
 - 2026-12-06 20:43Z (hourly): usage 44% weekly; alerts COUNT 25, no follow-up; plan-sync COUNT 4|0; all four moving or at a Langston review (OLD 1a Step 3, NEW 125 Step 4, Infra 19b Step 2, ANALYST 124b Step 2 with dry run 12-07). No nudges. Sources: 07eaa95dc, a29ba9ddd, bc06907ca, e4cd41fab.
 - 2026-12-06 20:40Z: KD-226 B-XSTOCK-SCAN-STALLS placed (ANALYST, after 124b, before row 17) on Kyle's conditional yes; MASTER_PLAN §2 status current; row 17 Step 2 to carry full midpoint census; KD-215..221 ACKs asked.
 - 2026-12-06 19:57Z: 124b placements agreed (pack e4cd41fab); B-XSTOCK-SCAN-STALLS (CC-C, after 124b, before row 17) put to Kyle (Discord 1579223542908854445), awaiting his yes. Hold: no deploy or restart from 12-07 ~01:00Z until CC-A read-3 retake posts (Langston).
