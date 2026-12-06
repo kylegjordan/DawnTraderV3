@@ -2,7 +2,7 @@
 
 **Row 125 · study S-ACCUM-125 · change-class: non_architecture · owner CC-B (NEW Claude) · STEP 2 of 11**
 **Scope:** `Claude Comms and Packages/Scope Files/B_ACCUMULATION_GATE_SCOPE.md` r3 (Langston Step-1 PROCEED `1579092341719830645`, F-1…F-9 folded as disposition 1).
-**Code read at:** `cc4fd4de2` and the cited files re-checked as unchanged up to `0f1812b35` (between `cc4fd4de2` and `e9b591b13` only `.claude/memory/MEMORY_CC_C.md` changed; from `e9b591b13` to `5f5be18d1` no file under `server/`, `shared/` or `drizzle/` changed, only `scripts/crew-tooling/mutation-anchor-check.mjs`, and the cited lines of the System Impact Map (:393, :2356, :2393) and `BATCH_CATALOG.md:1075` read the same; from `5f5be18d1` to `0f1812b35` only a PM decision file and `.claude/memory/MEMORY_CC_C.md` changed). The §3.4 provenance census was re-read at `11cb25465`. Every `path:line` below resolves at each of these refs. The audit aids were run at `e9be6fbf3`. They are leads only, and every census line below was re-read in the code at `cc4fd4de2`.
+**Code read at:** `cc4fd4de2` and the cited files re-checked as unchanged up to `0f1812b35` (between `cc4fd4de2` and `e9b591b13` only `.claude/memory/MEMORY_CC_C.md` changed; from `e9b591b13` to `5f5be18d1` no file under `server/`, `shared/` or `drizzle/` changed, only `scripts/crew-tooling/mutation-anchor-check.mjs`, and the cited lines of the System Impact Map (:393, :2356, :2393) and `BATCH_CATALOG.md:1075` read the same; from `5f5be18d1` to `0f1812b35` only a PM decision file and `.claude/memory/MEMORY_CC_C.md` changed). The §3.4 provenance census was re-read at `11cb25465`. **Step-2 corrections (Langston C-1…C-6, msg `1579204835285270589`) re-read at `151b2c706`:** from `0f1812b35` to `151b2c706` no file under `server/`, `shared/` or `drizzle/` changed, nor `SYSTEM_IMPACT_MAP.md` or `STORAGE_POLICY.md`; `BATCH_CATALOG.md` changed and `:1075` reads the same. Every `path:line` below resolves at each of these refs. The audit aids were run at `e9be6fbf3`. They are leads only, and every census line below was re-read in the code at `cc4fd4de2`.
 **Database read:** `dt-sql` only (`dt_reader`, read-only), on 2026-12-06 between about 15:00Z and 17:10Z. Each table names its own cutoff.
 
 > ⛔ **PRE-RESTART · NOT DECISION-GRADE.** Every count here is a dry run on today's corpus. It shows that the instrument works and what shape its output takes. No floor, verdict or consumer decision may be read from these numbers (scope objective 3, the verification column).
@@ -16,15 +16,15 @@
 | 1 | Row 125 at `SPRINT_TO_LIVE_PLAN.md:480` | `:482` | The plan grew by two lines above it. Row 125's grade names in that cell are corrected by OLD in row 152's Step 10 (C-4), and this document does not re-copy them. |
 | 2 | Never-filled API filter at `server/routes.ts:11775–11817` | `:11826` | Re-read at the ref. |
 | 3 | Never-filled storage filter at `server/storage.ts:4302–4320` | `:4296` / `:4317` / `:4324` | Re-read at the ref. |
-| 4 | SIM retention for the eval archive: "90d" | Hot 15 days (`signal_eval_archive`), 30 days (`signal_eval_provenance`, `exit_decision_archive`) | `STORAGE_POLICY.md:46/:47`. The SIM text at `SYSTEM_IMPACT_MAP.md:2393` is stale and is a Step-10 fix (§8). |
+| 4 | SIM retention for the eval archive: "90d" | Hot 15 days (`signal_eval_archive`), 30 days (`signal_eval_provenance`, `exit_decision_archive`) | `STORAGE_POLICY.md:46/:47`. The SIM text at `SYSTEM_IMPACT_MAP.md:2394` (*"(partitioned, 90d retention co-aligned)"*) is stale and is a Step-10 fix (§8). |
 | 5 | `completeness_basis` values: 2 | 3 (`unverified-legacy`, `source-count-matched`, **`gate-deployed-unrecorded`**) | The manifest read (`manifest_all`) shows one `gate-deployed-unrecorded` object (09-16 → 09-17). |
 | 6 | b75 sweep at `:267/:272` | `server/scripts/b75-retention-sweep.ts:271/:276` | Re-read at the ref. The path is under `server/scripts/`. |
 | 7 | REJECTED refusal sites: 3 (A1/B1/C1) | 4 (**A0** added) | The never-filled/maker-deadline refusal at `signal-orchestrator.ts:1256-1263` is a fourth site. |
 | 8 | `vts_open_trades` insert callers: 4 | 5 | `vts-runner.ts:1175, :2689, :5308, :5458` plus the persistence bootstrap at `vts-trade-persistence.ts:427` (called from `vts-runner.ts:1278`). |
 | 9 | `closed_trades` mutators: none | 8 storage methods + 1 script | Census in §3.1. The earlier statement came from a class-method search that cannot see methods (blind-spot line 3). |
 | 10 | `closed_trades` deleters: 3 | 3 sites, of which **2 can remove a closed row** | `deleteClosedTrade` (declared `storage.ts:4497`) is restricted to `closedAt IS NULL` by its where clause at `:4498-4499`. |
-| 11 | SIM citation for the eval-archive retention: `:2453–2456` | `:2393` | Re-read at the ref. |
-| 12 | Kept column defaults: 16 (`SYSTEM_IMPACT_MAP.md:393`) | 22 (`closed_trades` 8, `active_open_positions` 8, `vts_open_trades` 6) | SIM:393 counts the two paper tables; this batch also reads `vts_open_trades` (`f2_defaults`). |
+| 11 | SIM citation for the eval-archive retention: `:2453–2456` | `:2394` | Re-read at the ref. `:2393` is the pair-scan archiver line; `:2394` is the signal-eval archiver line that carries *"90d"* (corrected at Step 2, Langston C-4). |
+| 12 | Kept column defaults: 16 (`SYSTEM_IMPACT_MAP.md:393`) | 16 on the two paper tables, **unchanged**; plus 6 on `vts_open_trades` | SIM:393's 16 is correct for what it covers (`closed_trades` 8 + `active_open_positions` 8). This batch also reads `vts_open_trades`, which carries 6 (`f2_defaults`). The earlier "22, replacing 16" was withdrawn at Step 2 (Langston C-3). |
 | 13 | VTS closes after the maker deadline: 3 | 7 | The first read caught only the weekend-swept three; the full read (`cov_7`) adds four that closed 10–22 minutes late. |
 | 14 | `phantom_fill_suspect`: "present-by-default, no writer sets true" | **not assessed** on all 2,389 rows | It is the three-state field of B-PHANTOM-FILL-RECONSTRUCT (#741): `reconstruction_basis` NULL means not assessed, and `false` alone does not mean clean (`phantom`). |
 
@@ -36,7 +36,7 @@
 |---|---|---|---|
 | 1 | **Code** at the ref | YES | The write, mutate and delete census (§3), the field write sites (§3.3), the provenance producer census (§3.4), the hot-horizon module (§4.4). |
 | 2 | **Database** (`dt-sql`) | YES | Every table in §4 and the evidence index (§9). **Runtime logs: NOT READ.** No claim here rests on runtime behaviour that only a log shows. Every behaviour claim cites a write site and a database row. |
-| 3 | **`SYSTEM_IMPACT_MAP.md`** | YES | `:393` (the defaults kept on `closed_trades`/`active_open_positions`), `:2356` (`vts_open_trades.calibration_state` back-stamp), `:2393` (eval-archive retention, stale). **Silent on the accumulation gate itself and on the REJECTED population**, which is a governance gap (§8). |
+| 3 | **`SYSTEM_IMPACT_MAP.md`** | YES | `:393` (the defaults kept on `closed_trades`/`active_open_positions`), `:2356` (`vts_open_trades.calibration_state` back-stamp), `:2394` (signal-eval archive retention, *"(partitioned, 90d retention co-aligned)"*, stale). **Silent on the accumulation gate itself and on the REJECTED population**, which is a governance gap (§8). |
 | 4 | **`SYSTEM_MANUAL.md`** | YES | **Silent on the gate and on REJECTED as a counted population.** No contradiction with the scope was found. The silence is the finding (§8). |
 | 5 | **Ledger** (`RUNNING_ISSUES`, `BATCH_CATALOG`, completion reports, `POST_AUDIT_ROADMAP`, `SPRINT_TO_LIVE_PLAN`) | YES | `BATCH_CATALOG.md:1075` (#596: MDB and ANET named "FALSE STOPS — NAMED, NOT DELETED"); #1065, #1066; #1059 B-PAPER-LANE-PROVENANCE at `RUNNING_ISSUES.md:10604`; #1195 (completeness_basis); #644 (row 154); #220; `POST_AUDIT_ROADMAP.md:694` (21-3d B-MODE-DELETE-SCOPE); `SPRINT_TO_LIVE_PLAN.md:440` (row 99 says *"closed_trades.calibration_state is a dead column today"*). Every finding in §6 was searched against these first (§9.5(b-ii)). |
 | 6 | **`bridge/canonical/`** | YES | **No coverage.** The pre-governance corpus does not describe an accumulation gate, an evidence floor or the trade tables' outcome predicates. Recorded as a finding of absence (§9.5(b)). |
@@ -84,13 +84,13 @@ Outputs are in `aids/` in the evidence folder. They were leads. Every census ent
 | method | line (def/update) |
 |---|---|
 | `closeOpenTradesForHardReset` | `:897/:899` |
-| `updateClosedTrade` | `:3376/:3382`. **Row reach is bounded:** its where clause at `:3383` filters on `id`, `mode` and `closedAt IS NULL`, so it can touch only OPEN rows. **Field reach not established:** it takes a partial row, so the census cannot say which fields it can overwrite without enumerating every caller's payload. That is owed at P-3. |
+| `updateClosedTrade` | `:3376/:3382`. **Row reach is bounded:** its where clause at `:3384` filters on `id`, `mode` and `closedAt IS NULL`, so it can touch only OPEN rows. **Field reach not established:** it takes a partial row, so the census cannot say which fields it can overwrite without enumerating every caller's payload. That is owed at P-3. |
 | `transitionPaperXstockPendingMaker` | `:3389/:3436` (writes `never_filled` at `:3432`) |
 | `recordPaperMakerPlacement` | `:3445/:3464` |
 | `recordPaperMakerRefusal` | `:3478/:3499` |
 | `transitionPaperCryptoPendingMaker` | `:3521/:3583` (writes `never_filled` at `:3579`) |
 | `closePaperXstockTrade` | `:3592/:3629` |
-| `mergeClosedTradeMetadata` | `:3661/:3664`. Its where clause at `:3665` filters on `id` and `mode` only, so it CAN touch a closed row, but only its `metadata`. |
+| `mergeClosedTradeMetadata` | `:3661/:3664`. Its where clause at `:3666` filters on `id` and `mode` only, so it CAN touch a closed row, but only its `metadata`. |
 | `scripts/xstock-hollow-recut.ts:141` | script, `OWNER_HOLD` (KD-100) |
 
 **`closed_trades` — DELETE (3 sites; only 2 can remove a closed row):**
@@ -156,7 +156,7 @@ Shadow and twin rows are kept as separate lines, never pooled. The `open_at_cut`
 
 ### 3.3 Field states (objective 3, F-2): written, present-by-default, absent
 
-The catalog holds **22 column DEFAULTs across the three tables** (`f2_defaults`). This replaces the scope's "16 kept defaults" (SIM:393), which counted two tables:
+The catalog holds 16 column DEFAULTs on the two paper tables, which is SIM:393's count and stays correct, and 6 more on `vts_open_trades` (`f2_defaults`):
 - `active_open_positions` (8): `calibration_state 'pre_calibration_xstock_2026_05'`, `exchange 'kraken'`, `id`, `last_updated`, `opened_at`, `signal_type 'QUANT'`, `state 'open'`, `trade_mode 'TARGET'`.
 - `closed_trades` (8): `calibration_state`, `exchange 'kraken'`, `id`, `ladder_rungs_hit 0`, `phantom_fill_suspect false`, `record_restored_from_position false`, `signal_type 'QUANT'`, `trade_mode 'TARGET'`.
 - `vts_open_trades` (6): `calibration_state`, `closed false`, `context '{}'`, `inserted_at`, `state 'open'`, `updated_at`.
@@ -248,9 +248,9 @@ The catalog holds **22 column DEFAULTs across the three tables** (`f2_defaults`)
 
 | source | access path | first usable | retention | known gaps / interventions |
 |---|---|---|---|---|
-| `closed_trades` (ACTIVE) | `dt-sql` | 2026-07-15 06:18Z (min, n 2,368 at read) | hot 365 days (`ret`, set 08-06 22:35); never archived (`STORAGE_POLICY.md:216`; first eligible 2027-07-15) | 19 register rows; `deleteAllClosedTrades` ignores mode (cross-ref 21-3d) |
+| `closed_trades` (ACTIVE) | `dt-sql` | 2026-07-15 06:18Z (min, n 2,368 at read) | hot 365 days (`ret`, set 08-06 22:35). **Plain archive lane:** export to warm, then age-DELETE at 365 days (`STORAGE_POLICY.md:50`). Registered, not yet exercised; the first row becomes eligible 2027-07-15. | 19 register rows; `deleteAllClosedTrades` ignores mode (cross-ref 21-3d) |
 | `active_open_positions` | `dt-sql` | live rows only | not retained after close | 20 open at the read (crypto 4 / xStock 16) |
-| `vts_open_trades` (VTS) | `dt-sql` | 2026-05-11 00:06Z (min, n 290,738) | closed-GC 365 days (`ret`, set 07-29 23:58); first eligible 2027-05-11 | weekend suspension; maker-deadline expiries |
+| `vts_open_trades` (VTS) | `dt-sql` | 2026-05-11 00:06Z (min, n 290,738) | closed-GC 365 days (`ret`, set 07-29 23:58). **A delete, no archive** (`STORAGE_POLICY.md:216/:218`); first eligible 2027-05-11 | weekend suspension; maker-deadline expiries |
 | `exit_decision_archive` | `dt-sql` hot; b75-rehydrate warm | hot from 2026-11-01 00:05Z (vts lane, 8,300) | hot 30 days | warm manifest below |
 | `signal_eval_archive` | `dt-sql` hot; b75-rehydrate warm | hot from 2026-11-21 00:00Z | hot 15 days (`STORAGE_POLICY.md:46`) | 199 warm objects across 3 bases |
 | `signal_eval_provenance` | `dt-sql` hot; b75-rehydrate warm | hot from 2026-11-01 00:00Z | hot 30 days (`:47`) | every row VTS-stamped; xStock paper signals share the loop but carry no key to it (§3.4) |
@@ -347,7 +347,7 @@ The publication closes on `n_with_field = min(w_<required fields>)`. Present-by-
 
 *Source: `cell_vts.csv` — 24 rows, printed whole.*
 
-- **Register sum:** 19, which matches §4.1.
+- **Register sum:** 19, which matches §4.1. ⚠️ **This dry run excluded by PREDICATE** (`cell_active.sql:15-21`: `close_reason in ('manual_stop','reset')` plus the two ids), while the register is BY ID. Today the two coincide: the predicate rows are exactly the 17 in `active_reg17` (whose predicate also admits `hard_reset` and `engine_stop_cleanup`, 0 each at the cut). They will not stay equal, so P-1 excludes on the register id list (Langston C-2).
 - **ACTIVE cells:** every in-epoch row carries all four fields written.
 - **Empty cells:** the 18 (class × strategy) cells absent from the ACTIVE table are absent because no strategy booked there inside the KD-159 frame. They are reported as **zero eligible opportunities**, a separate state, never as zero-with-field.
 - **KD-159 reproduction:**
@@ -370,7 +370,7 @@ The publication closes on `n_with_field = min(w_<required fields>)`. Present-by-
 - **Hot horizons** (`STORAGE_POLICY.md:46` 15 days, `:47` 30 days, `:50` 365 days).
   - **F-3 seam:** `signal_eval_archive` keeps 15 days hot and `signal_eval_provenance` keeps 30. So an inner join across them is complete for only 15 days.
   - **This seam already has code:** `server/services/data-archive/hot-horizon.ts` (B-DB-SIZE-RELIEF OBJ-3 P6/F8). It exports `DATA_LIFECYCLE_SCOPE_SQL`, `parseLifecycleNumber` (a finite, positive jsonb number, else null) and `HOT_HORIZON_SQL`, and it **refuses on a missing key**. The b75 sweep's config load and the readers already share it. **P-4 reuses it and builds nothing new.**
-  - `SYSTEM_IMPACT_MAP.md:2393` still says "90d" (§8).
+  - `SYSTEM_IMPACT_MAP.md:2394` still says *"(partitioned, 90d retention co-aligned)"* (§8).
 - **Warm basis (F-4).** The `dt-archive` manifest (`manifest_all`, 42 rows) has three `completeness_basis` values:
 
 | source_table | tier | state | basis | n | mn | mx |
@@ -421,12 +421,13 @@ The publication closes on `n_with_field = min(w_<required fields>)`. Present-by-
 
 *Source: `manifest_all.csv` — 43 rows, printed whole.*
 
-  - **No trade-table rows are in the manifest**, which confirms O-3 (the trade tables are never archived).
+  - **No trade-table rows are in the manifest.** That means the window has not opened yet, not that the tables are never archived: `closed_trades` is registered on the plain archive lane (`STORAGE_POLICY.md:50`), and registered is not exercised (the rule at `:210`). Its first row reaches 365 days on 2027-07-15. `vts_open_trades` is deleted, not archived (`:216/:218`).
   - VTS `exit_decision_archive` objects (`vts_out`):
     - unverified-legacy warm migrated 05-01..06-01 ×1;
     - source-count-matched warm active 09-01..11-01 ×2;
     - unverified-legacy warm active 06-01..09-01 ×3;
     - unverified-legacy cold active 05-01..06-01 ×1.
+- **The trade-table cells are hot-only (C-1).** P-4 adds a fail-closed completeness check: if a hot table's earliest `closed_at` is later than a cell's epoch start, the cell is published as **expired hot, warm read owed**, never as a count. Dates: `closed_trades` becomes incomplete from 2027-07-15; `vts_open_trades` loses rows to the delete from 2027-05-11 and has no warm copy.
 - **The warm read is OWED, not done.**
   - Warm objects (Supabase Storage `dt-archive`, JSONL.gz) are readable only through `b75-rehydrate.ts`. That tool opens its own direct database connection (`:622`) and storage client (`:644`), which a crew session does not run (KD-96/KD-100).
   - P-4 performs it through the KD-163 authorized lane (`Langston Design Asks/KD-163_coltrane-consolidated-proposal_r1.md:29`; KD-164 `DECISIONS.md:188`) on two objects: one `signal_eval_archive` `source-count-matched` object and one `unverified-legacy` object. Each count is printed beside its `completeness_basis`.
@@ -510,8 +511,14 @@ Buying evidence for an underpowered cell (an exploration budget) is row 154 (#64
 
 ### 4.8 Objective 8 — Cost cells for rows 126/127/128 (F-6)
 
-- **Basis:** `entry_fee_rate` and `total_fee`, **sign kept** (an xStock maker fee is a rebate).
-- **Units:** the rate is a fraction of notional, and the fee is in quote currency.
+Three tables, three different populations. Each one states its own object, population and window.
+
+**Basis for all three:** sign kept (an xStock maker fee is a rebate).
+
+**Table 1 — `acc_fee4`: entry fee rate by class.**
+- **Object:** `closed_trades.entry_fee_rate`, a fraction of notional.
+- **Population:** every `closed_trades` row with `closed_at` before 2026-12-06 11:00Z. No mode filter, never-filled rows included: crypto 863, xStock 1,505.
+- **Mode:** every row in this population is `paper` (`acc_mode`: paper crypto 723 + 140 never-filled; paper xStock 1,348 + 157 never-filled; no other mode). So the missing mode filter changes no count here.
 
 | asset_class | entry_fee_rate | first_open | last_open | count |
 |---|---|---|---|---|
@@ -524,21 +531,29 @@ Buying evidence for an underpowered cell (an exploration budget) is row 154 (#64
 
 *Source: `acc_fee4.csv` — 6 rows, printed whole.*
 
-Fee rates by class and leg (`acc_fee3`):
+**Table 2 — `acc_fee3`: fee rate by class and leg, and fee over notional.**
+- **Object (q1):** `entry_fee_rate` by `chosen_entry_mode`. **Population:** the same as table 1.
+- **Object (q2):** `avg(entry_fee / (quantity × entry_price))`, a fraction of notional. **Population:** table 1's population minus never-filled rows (crypto 723, xStock 1,348).
 
-| class | leg | rate × count |
+| class | leg | rate × count (q1) |
 |---|---|---|
 | crypto | maker | 0.004 ×626 |
 | crypto | taker | 0.008 ×237 |
 | xStock | maker | −0.0002 ×420; 0.004 ×38 |
 | xStock | taker | 0.001 ×811; 0.008 ×236 |
 
-Fee over notional:
+Fee over notional (q2):
 - crypto 0.004 ×486 and 0.008 ×237;
 - xStock maker 0.000233 ×301 and taker 0.002578 ×1,047.
 
 - The xStock rows at crypto rates (0.004 / 0.008) predate the xStock fee epoch.
 - **That epoch is taken from row 107a (B-FEE-BASIS-STAMP), not inferred here.**
+
+**Table 3 — `acc_eda5`: VTS round-trip friction.**
+- **Object:** `state_snapshot.grossPnl − state_snapshot.netPnl` on `exit_decision_archive`.
+- **Population:** `source = 'vts-runner'`, `captured_at` from 2026-11-29 11:00Z to 2026-12-06 11:00Z, priced rows only (`jsonb_typeof(netPnl) = 'number'`).
+- **Unit, established at the write site:** round-trip friction as a **fraction of entry price**. `archiveVtsExit` (`vts-runner.ts:3330`) stores the caller's `grossPnl` and `netPnl` at `:3418-3419`. The priced close passes them at `:4566-4567`, computed at `:4332` as `(exitPrice − entryPrice) / entryPrice` and at `:4338` as `grossPnl − friction`. The unpriced close passes nulls (`:3629-3630`), which the population excludes.
+- **Basis is mixed per row.** `friction` comes from `recomposeVtsCloseFriction` (`vts-friction.ts:141-171`): recomposed from the fee, slippage and spread legs when all are present, otherwise the open-time stamped `frictionCost`. The table does not split the two.
 
 | asset_class | cem | count | avg_friction_fraction | mn | mx |
 |---|---|---|---|---|---|
@@ -548,7 +563,7 @@ Fee over notional:
 
 *Source: `acc_eda5.csv` — 3 rows, printed whole.*
 
-The cells hand to CC-A (rows 126/127/128) in the units stated above.
+The cells hand to CC-A (rows 126/127/128) with each table's object, population and window as stated. **Where the ACTIVE population is meant, P-8 adds the `mode = 'paper'` filter and excludes never-filled rows before the hand-off.**
 
 ### 4.9 Objective 9 — KD-159 gap-1 header and the #220 disclosure
 
@@ -561,14 +576,14 @@ The cells hand to CC-A (rows 126/127/128) in the units stated above.
 
 | # | item | falls out of |
 |---|---|---|
-| **P-1** | Commit the extract queries (the `.sql` files in the evidence folder) as the registered instrument. Pin each epoch boundary to its deploy record, not to `updated_at`. | §4.1 epochs; §4.3 |
-| **P-2** | Create the **ACTIVE register** (19 candidate rows, by id) with an `ADJUSTMENT_FRAMEWORK` row and a Step-10 row. | §4.1 F-1 |
+| **P-1** | Commit the extract queries (the `.sql` files in the evidence folder) as the registered instrument. Pin each epoch boundary to its deploy record, not to `updated_at`. **Exclude on the register id list, not a predicate (C-2),** and report any row that matches the manual/reset predicate but is missing from the register as a **register-candidate**. Every `w_<field>` uses `is not null`, `w_exit_price` included (it read `> 0` in the dry run, C-6), and each count prints its predicate beside it. | §4.1 epochs; §4.3 |
+| **P-2** | Create the **ACTIVE register** (19 candidate rows, by id) with an `ADJUSTMENT_FRAMEWORK` row and a Step-10 row. The register is the exclusion's only source; the predicate only nominates candidates (C-2). | §4.1 F-1; §4.3 |
 | **P-3** | Finish the census: establish `updateClosedTrade`'s field reach from every caller's payload. | §3.1 |
-| **P-4** | Retention seam: read horizons through `hot-horizon.ts` (reuse; nothing new). Perform the **warm read** of one `source-count-matched` and one `unverified-legacy` object through the KD-163 authorized rehydrate lane, `completeness_basis` printed beside each count. | §4.4 F-3, F-4 |
+| **P-4** | Retention seam: read horizons through `hot-horizon.ts` (reuse; nothing new). Perform the **warm read** of one `source-count-matched` and one `unverified-legacy` object through the KD-163 authorized rehydrate lane, `completeness_basis` printed beside each count. **Trade-table cells are hot-only (C-1):** a fail-closed check publishes a cell as *expired hot, warm read owed* when the hot table's earliest `closed_at` is later than the cell's epoch start. Named dates: `closed_trades` 2027-07-15 (plain archive lane, `STORAGE_POLICY.md:50`); `vts_open_trades` 2027-05-11 (delete, no warm copy). A trade-table warm path is not built in this batch. | §4.2; §4.4 F-3, F-4 |
 | **P-5** | Detection proof: keep the O-4 comparator and both controls. Add **positive controls for every zero** (`hard_reset`, `record_restored_from_position`). | §4.5 F-7, F-8 |
 | **P-6** | State table: emit the six states per cell. Apply the VTS outcome link (`exit_decision_archive`) with the maker-deadline and weekend rows classified. | §4.6 |
 | **P-7** | Verdicts: MET / UNDERPOWERED / STRUCTURALLY UNOBSERVED per cell. Langston rules on the rule; anything binding enablement goes to Kyle. | §4.7 F-5 |
-| **P-8** | Cost cells to CC-A in stated units, sign kept. xStock fee epoch from row 107a. | §4.8 F-6 |
+| **P-8** | Cost cells to CC-A, sign kept, each with its object, population and window (C-5). Add `mode = 'paper'` and exclude never-filled where the ACTIVE population is meant. xStock fee epoch from row 107a. | §4.8 F-6 |
 | **P-9** | KD-159 gap-1 header and #220 reach on every table. | §4.9 |
 | **P-10** | REJECTED: schema carries site × grade. Report unavailable source. **Deferred to row 152** (B-NETEV-REFUSAL-INSTRUMENT), which owns the record. | §4.3, §4.6 |
 | **P-11** | **F-9:** a `GOVERNANCE_EXCEPTIONS` row declared `open` between Part A and Part B. | scope §8 F-9 |
@@ -585,7 +600,7 @@ No plan item is `UNAUDITED`.
 |---|---|---|---|
 | F-A | `phantom_fill_suspect` is unassessed on every row: `reconstruction_basis` is NULL on all 2,389 (#741 three-state; its F-E pass has not run) | **folded into this batch** (field state, §3.3: counted as not assessed, never as clean; cross-reference B-PHANTOM-FILL-RECONSTRUCT #741, no new issue) | see §6.1 |
 | F-B | 7 VTS closes after the maker deadline, 3 across a weekend (`cov_7`) | **folded into this batch** (classified at P-6) | see §6.1 |
-| F-C | SIM:2393 says "90d"; true hot horizons are 15 and 30 days | **folded into this batch**, Step-10 SIM content fix | see §6.1 |
+| F-C | SIM:2394 says *"(partitioned, 90d retention co-aligned)"*; true hot horizons are 15 and 30 days | **folded into this batch**, Step-10 SIM content fix | see §6.1 |
 | F-D | A third `completeness_basis` value, `gate-deployed-unrecorded` | **folded into this batch** (P-4 prints it); recorded on #1195 at Step 10 | see §6.1 |
 | F-E | `deleteAllClosedTrades` ignores mode | **no work — cross-reference**, already homed at `POST_AUDIT_ROADMAP.md:694` (21-3d B-MODE-DELETE-SCOPE) | see §6.1 |
 | F-F | No ACTIVE outcome register exists | **folded into this batch** (P-2, F-1) | see §6.1 |
@@ -602,6 +617,8 @@ No plan item is `UNAUDITED`.
 - `REVIEWER r2: object · four leads: paper-side count said 13 but listed 11; deleteClosedTrade predicate cited at the declaration; archiveId condition missing; updateClosedTrade row bound missing · all four fixed (§3.1, §3.4, summary row 10) · re-derived y`
 - `REVIEWER r3: object at 0f1812b35 · the r2 corrections, the provenance writer gate, every archiveSignalEval and capturePreFilterReject call site enumerated (24 and 11) · no hit; it noted deleteClosedTrade ignores its mode argument, which this document makes no claim about · no change · re-derived n/a`
 
+- `LANGSTON Step 2 (msg 1579204835285270589): PROCEED with corrections. C-1 closed_trades is on the plain archive lane (STORAGE_POLICY.md:50), registered not exercised; C-2 exclude by register id, not predicate; C-3 SIM:393's 16 is correct, drop the 22; C-5 one population per table and an established unit; C-4 line fixes and the stale :1165 cites; C-6 the w_exit_price predicate. All six re-read at 151b2c706 and folded here; C-4 line fixes applied now, the :1165 sweep at Step 10.`
+
 The loop closed on an object round (round 3 of the cap of 3). It decides only when iteration stopped. The census rests on the cited lines, not on these rounds. Not routed through a reader: the §3.4 database corroboration counts (they are the `prov_lane` CSV, printed whole in the evidence folder).
 
 ---
@@ -615,9 +632,10 @@ The loop closed on an object round (round 3 of the cap of 3). It decides only wh
 ## §8 GOVERNANCE GAPS
 
 1. **`SYSTEM_IMPACT_MAP.md` and `SYSTEM_MANUAL.md` are silent on the accumulation gate and on REJECTED as a counted population.** Step 10 adds a SIM component entry (sources, writers, consumers rows 131/150/152/153) and a System Manual section on the evidence-floor rule and the three verdicts.
-2. **`SYSTEM_IMPACT_MAP.md:2393` "90d" is stale.** Step 10 fixes the content to 15 and 30 days and points to `hot-horizon.ts`.
-3. **SIM:393 says "16 kept defaults"**, but the catalog holds 22 across three tables. Step 10 corrects it.
+2. **`SYSTEM_IMPACT_MAP.md:2394` (*"(partitioned, 90d retention co-aligned)"*) is stale.** Step 10 fixes the content to 15 and 30 days and points to `hot-horizon.ts`.
+3. **SIM:393's 16 stays.** Step 10 adds a third-table line beside it: `vts_open_trades` keeps 6 defaults.
 4. **`ADJUSTMENT_FRAMEWORK`** gains the ACTIVE register row (F-1, P-2).
+5. **Two stale `:1165` cites for the `dispatchXstockActiveSignal` call** (now `eval-cycle.ts:1428`): `server/asset_classes/xstock_spot/eval-cycle.ts:743` and `server/services/vts-runner.ts:1928`. Step 10 sweeps both (C-4).
 
 ---
 
@@ -638,7 +656,7 @@ The loop closed on an object round (round 3 of the cap of 3). It decides only wh
 | `prov_lane` | provenance vs archive, **3-day window** |
 | `cov_cls`, `cov_drop`, `cov_7`, `cov_why` | VTS outcome-link coverage. `cov_why`'s second block is a context-key census kept as an aid, not cited. |
 | `below`, `below2` | rows below the outcome floor |
-| `acc_fee3`, `acc_fee4`, `acc_eda5` | cost cells |
+| `acc_fee3`, `acc_fee4`, `acc_eda5`, `acc_mode` | cost cells; `acc_mode` is the mode × never-filled split of the fee population |
 | `pa_r2` | VTS `calibration_state` by class |
 | `phantom` | `phantom_fill_suspect` × assessed (`reconstruction_basis` not null), per class |
 | `o4/db_ids.sql`, `o4/db_ids.csv`, `o4/api_ids.json`, `o4b/compare.py`, `o4_compare.out` | the registered comparator and both controls |
