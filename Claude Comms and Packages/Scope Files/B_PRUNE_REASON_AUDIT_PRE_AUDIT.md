@@ -102,8 +102,8 @@ change-class: non_architecture
 | plan rows (`SPRINT_TO_LIVE_PLAN.md`) × after-live lines (`PRE_LIVE_SPRINT.md`) | `9d80cd991` | 54 |
 | same | the pin | 34 |
 | same, over the **133** population (`neither3.py`) | `9d80cd991` / the pin | 91 / **66** |
-| `PRE_LIVE_INVENTORY_WORKING.md`'s two bottom sections ("In a session task list" / "An OPEN issue with NO plan row") | — | 45 of 74; 48 of 88 |
-| no lane reply names the item | — | 43 of 74; 45 of 88 |
+| `PRE_LIVE_INVENTORY_WORKING.md`'s two bottom sections ("In a session task list" / "An OPEN issue with NO plan row") | `9d80cd991` (Step-4 pin, Langston `1579230766661902478`) | 45 of 74; 48 of 88 |
+| no lane reply names the item | lane-reply rows at `10df5589e` and `ff9c884b6` (Step-4 pin, same message) | 43 of 74; 45 of 88 |
 
 Control: `#947` is found in the plan at both refs, so the plan reader can hit. WORKING's two bottom sections are the likeliest source of 47 (C-5), and they give 45/48, not 47. **I stop here rather than fit a 47:** ordering does not need it.
 
