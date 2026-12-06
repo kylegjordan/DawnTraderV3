@@ -52,7 +52,9 @@ UID_COLTRANE = pwd.getpwnam("nobody").pw_uid       # stands in for coltrane: the
 UID_OTHER = pwd.getpwnam("daemon").pw_uid
 C1_PREFIXES = ("addr-gates-", "drift-af-", "dt-sql-tests-", "setter-mutant-",   # tranche B, Langston C-1
                "langston-queue-t-",                                          # ...and C-3
-               "gate-t-")                                                    # ...and the C-2 rider
+               "gate-t-",                                                    # ...and the C-2 rider
+               "warn-dedupe-selftest-", "dtn-t-", "dtd-win-",                # item 9 (Langston 1579015716437360683)
+               "token-watch-measure-", "tw-birthcap-review-")
 C1_OLD = tuple(p + "old" for p in C1_PREFIXES)
 C1_YOUNG = tuple(p + "young" for p in C1_PREFIXES)
 CHILDREN = []
@@ -170,7 +172,8 @@ def scenario_daily():
     write(T("drift-t-old/a/f")); age(T("drift-t-old"), 8)
     write(T("drift-t-young/f")); age(T("drift-t-young"), 6)
     write(T("notafixture-8d/f")); age(T("notafixture-8d"), 8)
-    # C-1 (Langston 1578460496141615115): the five producer prefixes added in tranche B, each removed at 8 days
+    # C-1 (Langston 1578460496141615115) and item 9 (1579015716437360683): the eleven producer prefixes added
+    # after the A-4 census, each removed at 8 days
     # and kept at 6 - and a daemon-owned 8-day entry with one of them stays in the 30-day class.
     for p in C1_PREFIXES:
         write(T(p + "old/f")); age(T(p + "old"), 8)

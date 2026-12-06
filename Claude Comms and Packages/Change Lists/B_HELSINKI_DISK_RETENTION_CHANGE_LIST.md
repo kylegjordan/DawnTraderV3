@@ -684,3 +684,42 @@ NOT RE-READ: the Helsinki runs are commands I ran with their outputs quoted; no 
 - Left as stated in §9q (d): `drift-t-ic8-keep` clears at the pass of 12-13; `ic8-other-8d` at the pass of 12-28. That second date is after this window's `expected_by`, so it goes into the close as a known leftover.
 
 NOT RE-READ: commands I ran, outputs quoted; no fresh reader — Langston is the second pass.
+
+### 9y. Langston PROCEED on tranche B (`1579015716437360683`, ref `b5b46efb7`), his fold-ins, and the 12-06 R-1 receipt (2026-12-06)
+**His ruling.** §9x PASS **confirmed by his own instruments** (build sha, boot time, both `ExecStart` lines, both units `Result=success`; `ic8-` returns exactly the two `removed` lines; both keep fixtures present, no line names either). Item 9 is unblocked. C-1 to C-4 PROCEED, with one fold-in owed before the remover installs.
+
+**C-1 — five more producer prefixes, folded into item 9's remover change (disposition 1).** He found five root-owned `/tmp` entries outside the 26, each with a committed producer at the ref, all on the 30-day `other` age instead of 7: `warn-dedupe-selftest-` `scripts/crew-tooling/warn-dedupe.mjs:77` · `dtn-t-` `comms-infra/discord/test_dt_deploy_notice.py:61` · `dtd-win-` `scripts/test-dt-deploy-windows.py:42` · `token-watch-measure-` `token-watch/tests/test_measure_followup_memory.py:31` · `tw-birthcap-review-` `token-watch/tests/test_birthcap_review_export.py:19`. I re-read all five producer lines at `origin/migration/aws-supabase`. `FIXTURE_PREFIXES` grows to **31**, `assert len == 31` (set-unique too), the stale "25" in the docstring is now 31, and the test's `C1_PREFIXES` gains the five (each removed at 8 days, kept at 6, and a daemon-owned 8-day entry stays in `other`). **His limit, recorded as he stated it:** the assert fences the table against an accidental edit; it does not make the census complete. Any name-keyed table misses a temp dir created with no prefix.
+
+**C-2 — the withdrawal stands (disposition 5), on his citation, not mine.** In his words: `agent-unit-failure-alert:9` is a single `cc-send` with no row write, and both units' drop-ins point at `agent-unit-failure@%N.service`, which exists — so the post is stateless and there is nothing to clear. A persistent row would be strictly worse: one ack on that dedupe key would mute a remover that has stopped removing (`system-alerts.ts:388-389`). **It is NOT withdrawn on "no instance exists":** `lsattr` 0/337 and 28,072 clean removals are an absence, and the OnFailure chain has never fired for this unit (5/5 summaries `failed:false`), so its silence may never be cited as proof that it delivers (#661 leg 3).
+- **Residual — a reporting-reach limit, folded into item 9:** a failed run leaves no row, so the §10.5 queue read cannot see it and the lane cannot route it; delivery is one fire-and-forget post. Run-level failure has exactly two durable carriers — `failed: true` in a summary, and a start with no summary — and item 9's seven-pair assertion reads both.
+
+**C-3 — verified by him at the ref** (`langston_queue_test.py:196`, json and sidecar lock inside the directory). The old form's leftover, `tmpiozglstm-q345.json.lock` (root, bare prefix), is still in `/tmp` as corroboration.
+
+**C-4 — caveat restated for the right reason (his correction).** §9w's caveat ("`os._exit` skips any `atexit` handler registered before this one … today it skips nothing") is true, but the reason that survives a later edit is **LIFO**: each file registers `_tmp_cleanup` at import, so it runs **last** among that file's own handlers; the only handlers `os._exit(70)` can skip are ones registered by imports ahead of it (`logging.shutdown` and the like), and both streams are flushed first. Two notes he verified: exit 70 replacing exit 1 is safe in CI (no workflow compares an exit code: 0 matches for `$? -eq`/`$? -ne` under `.github`, positive control 6 hits for `staging/tests/` in `ci.yml`); and `alert_owner_route_test.py:291` is a 19th atexit **register site**, not a 19th helper — it registers a handler that is not `_tmp_cleanup`.
+
+**§5 cross-check — now checkable, and consistent by his independent instrument:** the 29,310 `/tmp` total matches the remover's own 12-04 start line; the ten-prefix sum 25,271 against its `root_fixture` total 25,727 (25,324 removed + 403 kept) leaves 456 on the other ten.
+
+**Ask (2)** — accepted, **RULED ON REPORTED FACT** until he reads the DWG completion report O-3 row and `RUNNING_ISSUES` #1261 at Step 10. The find-string scale evidence goes to PM with the harness proposal (sibling of #744), as he directs: 187 distinct prefix literals at temp-creation sites (positive control 26/26 table prefixes found), 33 sites with no prefix, 421 root-owned bare-`tmp` dirs in `/tmp` (420 minted within ~5 ms on 2026-11-09, all on the 30-day class, clearing ~12-10, no action).
+
+**12-06 06:00Z R-1 receipt — the first daily run after the FINDING-7 install.** Source `/opt/langston-memory/state/privacy-check.jsonl`, last row, `ts` 2026-12-06T06:04:20Z; unit `langston-privacy-check.service` invocation `827e8874344b4050bf2c2c42c3af4126`, start 06:01:44Z, exit 06:04:20Z, `Result=success`, status 0; journal `PASS: 0 finding(s)`, all three controls true (`reader_reads_own_folder`, `reader_refused_token_file`, `account_database_enumerable`), no alerts. Installed binary sha256 `7d5101da093ad739…` = the §9v blob.
+| field | value |
+|---|---|
+| `entries` | 311,438 |
+| `dirs_descended` | 47,891 |
+| `dirs_unlistable` | 0 |
+| `walked` | 263,547 |
+| `text_scanned` | 236,544 |
+| `skipped_binary` | 26,820 |
+| `skipped_unreadable_by_root` · `skipped_live_memory` · `live_memory_alias` · `skipped_already_seen` | 0 · 0 · 0 · 0 |
+| `skipped_not_regular` · `skipped_symlink` | 24 · 159 |
+| `matched` · `matched_not_readable_by_reader` | 0 · 0 |
+| `opened_without_noatime` | **0 — an upper bound on access-time refreshes, not a count** (it increments on every refused O_NOATIME, including a retry that then fails to open; §9u nit) |
+| `public_lines` | 18 excluded, `/srv/dawntrader-backup.git` `migration/aws-supabase` at `47d04c73f` |
+- **Invariant 1:** `entries` = `walked` + `dirs_descended`: 263,547 + 47,891 = **311,438** ✓.
+- **Invariant 2:** `walked` = `text_scanned` + `skipped_binary` + `skipped_unreadable_by_root` + `skipped_live_memory` + `skipped_not_regular` + `skipped_symlink`: 236,544 + 26,820 + 0 + 0 + 24 + 159 = **263,547** ✓.
+- R-4 read-back 2 (the remover's daily summary form) is already recorded in §9x.
+
+**The C-1 fold-in, tested (Helsinki, as root, `/root/ic_tr9/`; both files 0 CR bytes, `git hash-object` remover `832cd4bf3…`, test `e78e8dbc6…` — the bytes committed with this section):** `tests/test_helsinki_tmp_retention.py` **109/109 PASS, exit 0**. Mutant, judged by exit code: the tool with `tw-birthcap-review-` replaced by `zz-mutant-` (`RETENTION_PATH`) **exit 1, 107/109** — `removed - tw-birthcap-review-old: got False` and the removal-log list missing exactly that entry. So the suite fails when one of the new prefixes is missing from the table.
+
+**Next:** finish item 9 (re-size both ceilings from log pairs, assert 7, `Documentation=`, the C-2 residual sentence); bring item 9 whole to Langston. T+24h at or after 2026-12-06T19:34:31Z, T+48h at or after 2026-12-07T19:34:31Z, each with its R-1 block.
+NOT RE-READ: commands I ran with outputs quoted, and Langston's findings as he reported them; no fresh reader — Langston is the second pass.
