@@ -47,7 +47,7 @@
 ⛔⛔ **KYLE 2026-10-19 (via Langston, binds all): (1) main Dashboard + AI pages OFF-LIMITS unless breaking paper/VTS; (2) NO NEW BATCH unless on Kyle's AGREED list — a find gets ASKED to Kyle, never filed+started; a Langston placement is NOT Kyle's agreement.** My off-list rows 16a (`B-WRITE-TIMEOUT-ORDERING`) and 59g1b (`#1213`) wait for Kyle.
 
 ## ★★★ CURRENT POSITION (2026-12-01, Codex-to-Claude handover) — READ FIRST
-▶ **12-06 KD-207 order written 7a84154ff (task list block). 124b audit a8fcaa88b sent: Langston Step-2 read, PM holds Kyle asks until he rules, OLD (3) answered. Timer bstyirb79 12-07 05:00Z. KD-208 97% to 12-10.**
+▶ **12-06 KD-207 order written 7a84154ff (task list block). 124b audit r2 783409a9e (Langston CHANGES-NEEDED answered per point 1579103354691264594; PM told G4b+G7 1579103403303379035, holds Kyle asks until PROCEED). Timer bstyirb79 12-07 05:00Z. KD-208 97% to 12-10.**
 
 ▶ **KD-183 B-XSTOCK-INTAKE-SELF-RECOVERY · STEP: 8 of 11 PARTIAL (healthy legs confirmed 1578287012996456539) · NEXT STEP: 8 of 11 drill, not before 12-10 00:45Z** Drill plan FINAL: D0–D6 all ruled PROCEED (D6 1578314197559677029, E4 folded §5.9). Amendments §5.6–§5.9 in Change Lists/B_XSTOCK_INTAKE_SELF_RECOVERY_STEP7.md. On 12-10, US trading day before 14:45Z: census DEPLOY_WINDOWS → D0 → drill → §6 → Step-8 pass. Deployed b80e5d7e7 (rollback 354129d17). Step 10: SIM + SysManual + GOV_EXCEPTIONS row. Resolve bbbe4b01 with 12-10 verdict. 3b with PM. rm recut183 wt. Then KD-165 (196a) → KD-164.
 
