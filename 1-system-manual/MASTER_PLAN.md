@@ -67,7 +67,7 @@ Status is as of 2026-12-06 ~13:00Z. EARLY = allowed by section 3. Each session w
 - Also named for Infra by r4, to be confirmed into the piece: row 7 storage headroom, rows 162-164, 85.
 
 ### PM Claude (CC-PM) — crew tooling only (PM rule 8)
-1. `B-PM-DISCIPLINE` (KD-222, KD-223) — PM works by triggered skills, not memory: records every change of course, checks every scope, audit and close against the step skills without gating anyone, vets problems before Kyle hears them, and the governance table names the database map, master plan and edge-finding method. **Step 1** (scope `Scope Files/B_PM_DISCIPLINE_SCOPE.md`, with Langston). Skills and plan-sync check already running (built before the scope; Langston `1579139397377589259`).
+1. `B-PM-DISCIPLINE` (KD-222, KD-223) — PM works by triggered skills, not memory: records every change of course, checks every scope, audit and close against the step skills without gating anyone, vets problems before Kyle hears them, and the governance table names the database map, master plan and edge-finding method. **Step 2** (scope r2 `Scope Files/B_PM_DISCIPLINE_SCOPE.md` passed Step 1, Langston `1579148797542666271`; pre-audit in progress). Skills and plan-sync check already running (built before the scope; Langston `1579139397377589259`).
 
 ## 3. Interrupted and open batches — every one needs a return point (KD-220)
 
