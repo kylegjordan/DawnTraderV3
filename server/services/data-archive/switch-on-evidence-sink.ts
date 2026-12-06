@@ -32,6 +32,9 @@ const COLUMNS = [
   'adverse_selection_pct', 'non_fill_cost_pct', 'maker_fill_probability', 'hard_floor_fired',
   // B-NETEV-REFUSAL-INSTRUMENT — appended last, matching ALTER TABLE ADD COLUMN order.
   'signal_id', 'calibration_epoch',
+  // B-NETEV-REFUSAL-INSTRUMENT P-6 — the refused signal's own levels (C1 only), appended last, matching
+  // the ALTER TABLE ADD COLUMN order of migration 2026-12-06-b-netev-refusal-outcome.sql.
+  'entry_price', 'stop_price', 'target_price',
 ];
 
 /** Register the sink's table with the batch writer. Idempotent; call once at startup. */
@@ -52,6 +55,11 @@ interface CommonCtx {
   calibrationEpoch?: number | null;
   /** B-NETEV-REFUSAL-INSTRUMENT: the decision instant, so the row and the ledger agree on its minute. */
   capturedAt?: Date;
+  /** B-NETEV-REFUSAL-INSTRUMENT P-6: the refused signal's entry / stop / target (C1 only), so the outcome
+   *  resolver can walk the same levels the refusal judged. Null when the signal carried none. */
+  entryPrice?: number | null;
+  stopPrice?: number | null;
+  targetPrice?: number | null;
 }
 
 function base(ctx: CommonCtx, proofType: string): Record<string, unknown> {
@@ -72,6 +80,9 @@ function base(ctx: CommonCtx, proofType: string): Record<string, unknown> {
     adverse_selection_pct: null, non_fill_cost_pct: null, maker_fill_probability: null, hard_floor_fired: null,
     signal_id: ctx.signalId ?? null,
     calibration_epoch: ctx.calibrationEpoch ?? null,
+    entry_price: ctx.entryPrice ?? null,
+    stop_price: ctx.stopPrice ?? null,
+    target_price: ctx.targetPrice ?? null,
   };
 }
 

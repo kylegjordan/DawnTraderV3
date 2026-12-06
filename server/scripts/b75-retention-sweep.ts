@@ -279,6 +279,11 @@ const PLAIN_RETENTION_TABLES: PlainRetentionTableSpec[] = [
   // never bare-deleted; the 30-day constant is seeded by the same batch's migration, which lands before this
   // registration runs.
   { table: 'refusal_capture_ledger', timestampColumn: 'minute_start', retentionConstantName: 'refusal_capture_ledger.hot_retention_days', archive: true },
+  // B-NETEV-REFUSAL-INSTRUMENT (row 152, P-6): the frozen refusal outcomes. The source refusal rows leave the live
+  // database at 15 days, so past that this table is the only record of what each refusal would have done: archived-
+  // then-removed, never bare-deleted. The 90-day constant is seeded by the same batch's migration, which lands before
+  // this registration runs.
+  { table: 'refusal_outcome', timestampColumn: 'decided_at', retentionConstantName: 'refusal_outcome.hot_retention_days', archive: true },
 ];
 
 const PLAIN_DELETE_BATCH = 5000;

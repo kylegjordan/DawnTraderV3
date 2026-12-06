@@ -32,6 +32,7 @@ import { ensureExitDecisionArchiverRegistered } from '../services/data-archive/e
 import { registerSwitchOnEvidenceSink } from '../services/data-archive/switch-on-evidence-sink.js';
 import { primeArchiveIdAllocator } from '../services/data-archive/archive-id-allocator.js';
 import { startRefusalCaptureLedger } from '../services/data-archive/refusal-capture.js';
+import { startRefusalOutcomeResolver } from '../services/data-archive/refusal-outcome-resolver.js';
 
 let started = false;
 
@@ -62,6 +63,10 @@ export async function bootstrapDataArchive(): Promise<void> {
     // B-NETEV-REFUSAL-INSTRUMENT (row 152, P-5): the per-minute refusal-capture ledger. After the sinks
     // register, so its outcome listeners attach to tables the writer knows.
     startRefusalCaptureLedger();
+
+    // B-NETEV-REFUSAL-INSTRUMENT (row 152, P-6): the outcome resolver. Its first pass runs 10 minutes after start,
+    // then every 6 hours; it reads the refusal rows the writer above flushes and freezes each final outcome once.
+    startRefusalOutcomeResolver();
 
     started = true;
     console.log(
