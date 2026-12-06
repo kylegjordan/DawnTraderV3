@@ -47,7 +47,7 @@
 ⛔⛔ **KYLE 2026-10-19 (via Langston, binds all): (1) main Dashboard + AI pages OFF-LIMITS unless breaking paper/VTS; (2) NO NEW BATCH unless on Kyle's AGREED list — a find gets ASKED to Kyle, never filed+started; a Langston placement is NOT Kyle's agreement.** My off-list rows 16a (`B-WRITE-TIMEOUT-ORDERING`) and 59g1b (`#1213`) wait for Kyle.
 
 ## ★★★ CURRENT POSITION (2026-12-01, Codex-to-Claude handover) — READ FIRST
-▶ **12-06 KD-207 order written 7a84154ff (task list block). 124b r2 783409a9e: answered Langston per point (1579103354691264594); PM holds Kyle asks +G4b,G7 to PROCEED. Timer bstyirb79 12-07 05:00Z. KD-208 97% to 12-10.**
+▶ **12-06 124b read-only audit DONE: Langston PROCEED both gates (…1989567950869), r2.2 943c8a7d9, plan row 6a39ac154, card Blocked on Kyle; Kyle asks §11/G4/G4b/G7 + OLD eval-id note posted 1579113662847914057. Batch waits on 124a. Timer bstyirb79 12-07 05:00Z. KD-208 97% to 12-10.**
 
 ▶ **KD-183 B-XSTOCK-INTAKE-SELF-RECOVERY · STEP: 8 of 11 PARTIAL (healthy legs confirmed 1578287012996456539) · NEXT STEP: 8 of 11 drill, not before 12-10 00:45Z** Drill plan FINAL: D0–D6 all ruled PROCEED (D6 1578314197559677029, E4 folded §5.9). Amendments §5.6–§5.9 in Change Lists/B_XSTOCK_INTAKE_SELF_RECOVERY_STEP7.md. On 12-10, US trading day before 14:45Z: census DEPLOY_WINDOWS → D0 → drill → §6 → Step-8 pass. Deployed b80e5d7e7 (rollback 354129d17). Step 10: SIM + SysManual + GOV_EXCEPTIONS row. Resolve bbbe4b01 with 12-10 verdict. 3b with PM. rm recut183 wt. Then KD-165 (196a) → KD-164.
 
@@ -70,7 +70,7 @@
 ▶ **#1250 midnight END · STEP: 11 of 11 confirmed at fc0aaa3e2.** 8A_P3 Progress. Parent remains Verify. #677 due Dec 16.
 ▶ **#441 B-XSTOCK-SESSION-FRESHNESS · OLD STEP: 2 of 11 APPROVED.** Coltrane 14:25:06Z on ecc395cbe5. Agreed +6h read and +49h/+54h register dates from first fully covered occurrence (Discord 1575523361344200837). Actual authorized activation and both dates owed before shared; no slot booked.
 ▶ Active-fill alerts `78be13a6` (CHPT), `b0672b57` (NWL), `c3de1862` (CPB): active/unacked by design.
-▶ **KD-19 `B-PRICE-SIDE-BY-JOB` (b)+(c) exit leg DONE — `STEP: 11 of 11` CONFIRMED by Langston 2026-11-13 (record progress report §9.11). Parent stays open (8c, #1250, KD-19 entry leg); at parent close flip its open rows to open-retired BEFORE resolving 1ae9a06b.** Evidence §8 of `Change Lists/B_PRICE_SIDE_BY_JOB_KD19_STEP7.md` at `ae571e113b0f`; alert `7e20ed0f` RESOLVED (its recorded evidence sha is mistyped past char 9 — corrected of record at `9bbc55f06`).
+▶ **KD-19 `B-PRICE-SIDE-BY-JOB` (b)+(c) exit leg DONE — `STEP: 11 of 11` CONFIRMED by Langston 2026-11-13 (record progress report §9.11). Parent stays open (8c, #1250, KD-19 entry leg); at parent close flip its open rows to open-retired BEFORE resolving 1ae9a06b.** Evidence §8 of `Change Lists/B_PRICE_SIDE_BY_JOB_KD19_STEP7.md`; `7e20ed0f` RESOLVED.
 ▶ **#1250 Step 8 PROCEED Nov 21:** corrected read 4db529c28. Mid withdrawn 46c5650ce. Stop freshness owed #961/#959 at row 2 Step 11. Kyle owed 151→108 correction/finding. KD-82 → NEW row 172.
 ▶ **Row 2 remaining:** 4c Step 10 recorded Nov 13 (progress §3f); 3n.q8 stalled-store alert and ring-age pending in increment 1. Preserve e473d7da to parent close.
 
