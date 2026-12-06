@@ -34,7 +34,7 @@ The **"47 found in neither list"** were counted against two lists that OBJ-7 doe
 Step 2:
 - pins one ref and re-derives every count from `scripts/inventory/items_v3.json` and `decisions.json` at that ref;
 - names the object and population of each count;
-- reconciles 88 / 81 / 69+5 / +14 in a table, each difference explained by a named rule; the population is the **110-key predicate** of pre-audit §2.2 (Langston Q3), with membership recorded per key;
+- reconciles 88 / 81 / 69+5 / +14 in a table, each difference explained by a named rule; the population is the **133-key predicate** of pre-audit §2.2 (Langston Q3; 110 at r1, P5 widened to all 39 by Step-2 C-1), with membership recorded per key;
 - names the two lists behind "47" and re-derives that count (done: unreproduced, pre-audit §2.4).
 
 A **control** must show the counting instrument returns a known item (`#947`, whose prune is already known false) before an absence counts. The instrument is a re-implementation of `issues_deep.py`'s matcher, committed with the Step-2 derivation, because the original hard-codes another clone's path (Langston C-3).
@@ -142,7 +142,7 @@ The same rule as a header note in the three scripts that encode the old behaviou
 
 ## 7. RISKS
 
-- **Size.** 110 items (pre-audit Appendix A), each a full-body read. Mitigation: the group-reader-plus-challenger method, with my re-derivation limited to closures. A live finding needs only a home, and a home is cheap to check.
+- **Size.** 133 items (pre-audit Appendix A), each a full-body read. Mitigation: the group-reader-plus-challenger method, with my re-derivation limited to closures. A live finding needs only a home, and a home is cheap to check.
 - **Wrong-object reads.** A reused number, or an item key that maps to a batch rather than an issue. Mitigation: heading-text match plus the item key from `items_v3.json` in every table row.
 - **Proposals pile up for Kyle.** Mitigation: one consolidated PM message, each item one plain line, with my recommendation.
 

@@ -5,7 +5,9 @@ sys.stdout.reconfigure(encoding="utf-8")
 S = sys.argv[1]
 J = lambda f: json.load(open(S + "/" + f, encoding="utf-8"))
 items = J("items_v3.json"); dec = J("decisions.json"); man = J("manual_extra.json"); t88 = J("table88.json")
-RECORD = re.compile(r"\b[0-9a-f]{9,40}\b|_REPORT|COMPLETION|plan row|plan L\d|plan decision log|PHASE_19_PLAN|BATCH_CATALOG|CHANGES_AND_FIXES|POST_AUDIT_ROADMAP|ROADMAP|ruling|ruled|\bKD-\d+|\b1[5-9]\d{17}\b|msg", re.I)
+# P5 (Langston C-1, Step-2 ruling msg 1579226245806424074): EVERY raw-PRUNE key that was decided PRUNE.
+# The earlier RECORD-regex test was not reproducible and is withdrawn. A P5 read is bounded: produce the
+# closing record at the ref, or give the row a full disposition.
 mem = collections.defaultdict(list)
 for i in items:
     if i["bucket"] != "PRUNE": continue
@@ -16,7 +18,7 @@ for i in items:
         b, why, fl = d
         if b == "UNCONFIRMED": mem[k].append(f"P2 decided UNCONFIRMED ({kind})")
         if fl == "verify": mem[k].append(f"P3 verify flag on {b} ({kind})")
-        if b == "PRUNE" and fl != "verify" and not RECORD.search(why): mem[k].append(f"P5 decided PRUNE, decision cites no record ({kind})")
+        if b == "PRUNE": mem[k].append(f"P5 raw PRUNE decided PRUNE ({kind})")
 for m in man:
     if m.get("bucket") == "UNCONFIRMED": mem[m["key"]].append("P4 hand-added UNCONFIRMED")
 # table rows decided since r8 (P6): table rows whose key is no longer undecided
