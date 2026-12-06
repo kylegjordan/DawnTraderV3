@@ -1,24 +1,28 @@
 /**
- * B-ENTRY-GATE (`#1224`) increment A, P9 — the RTB refresh's two diagnostic files write again.
+ * B-ENTRY-GATE (`#1224`) increment A, P9 — the RTB refresh's diagnostic trace writes again.
  *
- * `logRtbTrace` and `logSqeRejection` called `require('fs')` inside an ESM bundle (esbuild `--format=esm`, package
- * `"type": "module"`), so `require` threw into an empty catch and nothing was ever written: staging held no
- * `logs/rtb_refresh_trace_*.log` and no `logs/diagnostics/sqe_rejections.log` on 2026-11-05. They now import `node:fs`.
- * The trace writes STATUS TRANSITIONS only (Directive 8.8.4-A3.R8's intent); an unchanged status is not a line.
+ * `logRtbTrace` called `require('fs')` inside an ESM bundle (esbuild `--format=esm`, package `"type": "module"`), so
+ * `require` threw into an empty catch and nothing was ever written: staging held no `logs/rtb_refresh_trace_*.log` on
+ * 2026-11-05. It now imports `node:fs`. The trace writes STATUS TRANSITIONS only (Directive 8.8.4-A3.R8's intent); an
+ * unchanged status is not a line.
+ *
+ * The second file this test once covered, `logs/diagnostics/sqe_rejections.log`, was REMOVED by B-NETEV-REFUSAL-INSTRUMENT
+ * (row 152) P-3 under ruling R-2: a B1 refusal's durable record is now its signal_eval_archive row, written by
+ * captureArchivedRefusal. The last describe block fences that removal and that the archive write stands in its place.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 const fsCalls = vi.hoisted(() => ({ append: [] as Array<[string, string]>, failNext: false }));
-// Step-4 r3 (Langston): the EXACT two targets and their two directories, nothing broader — a wider predicate could swallow
-// an unrelated logs/ write elsewhere in the import graph and still read green.
+// Step-4 r3 (Langston): the EXACT target and its directory, nothing broader — a wider predicate could swallow an unrelated
+// logs/ write elsewhere in the import graph and still read green. (Row 152 P-3 removed the second target, sqe_rejections.)
 const isDiagLog = vi.hoisted(() => (p: unknown) =>
-  /[\\/]logs([\\/]diagnostics)?$|[\\/]logs[\\/]rtb_refresh_trace_\d{8}\.log$|[\\/]logs[\\/]diagnostics[\\/]sqe_rejections\.log$/.test(String(p)));
+  /[\\/]logs$|[\\/]logs[\\/]rtb_refresh_trace_\d{8}\.log$/.test(String(p)));
 vi.mock('node:fs', async (orig) => {
   const actual = await orig<typeof import('node:fs')>();
   return {
     ...actual,
-    // Only the two diagnostic log targets are faked. Every other path — e.g. a module's own state file read at import
+    // Only the diagnostic trace target is faked. Every other path — e.g. a module's own state file read at import
     // (regime-phase-store) — goes to the real fs, so this fixture cannot tell another module that a missing file exists.
     // (CI run 42028660545 failed to LOAD this file when `existsSync` answered true for everything.)
     existsSync: (p: unknown) => (isDiagLog(p) ? true : actual.existsSync(p as string)),
@@ -54,22 +58,38 @@ describe('P9 — the refresh diagnostics reach the file system under ESM', () =>
     svc.logRtbTrace('paper', 'BTC/USD', 'vwap_pullback', 'reconfirmed', 'reconfirmed', 'refresh');
     expect(fsCalls.append).toHaveLength(0);
   });
-  it('an SQE rejection writes to logs/diagnostics/sqe_rejections.log', () => {
-    svc.logSqeRejection({ symbol: 'ETH/USD', strategy: 'pivot_shift', signalId: 's1' }, 'RegimeWeight 0.29 < 0.3', 0.5);
-    expect(fsCalls.append).toHaveLength(1);
-    expect(fsCalls.append[0][0]).toMatch(/logs[\\/]diagnostics[\\/]sqe_rejections\.log$/);
-    expect(JSON.parse(fsCalls.append[0][1])).toMatchObject({ symbol: 'ETH/USD', reason: 'RegimeWeight 0.29 < 0.3', finalScore: '0.5000' });
-  });
   it('a failed write is warned once, never thrown into the refresh', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     fsCalls.failNext = true;
-    expect(() => svc.logSqeRejection({ symbol: 'X/USD', strategy: 's', signalId: 'x' }, 'r', 0)).not.toThrow();
-    expect(warn.mock.calls.some((c) => String(c[0]).includes('[DIAG_WRITE_FAILED] sqe_rejections'))).toBe(true);
+    expect(() => svc.logRtbTrace('paper', 'X/USD', 's', 'reconfirmed', 'deleted', 'SQE_failure')).not.toThrow();
+    fsCalls.failNext = true;
+    expect(() => svc.logRtbTrace('paper', 'X/USD', 's', 'reconfirmed', 'deleted', 'SQE_failure')).not.toThrow();
+    const failWarns = warn.mock.calls.filter((c) => String(c[0]).includes('[DIAG_WRITE_FAILED] rtb_refresh_trace'));
+    expect(failWarns).toHaveLength(1);
     warn.mockRestore();
   });
   it('no `require(` is left in the module (the defect class)', () => {
     const src = readFileSync(new URL('../../core/rtb/ready_to_buy_service.ts', import.meta.url), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
     expect(src).not.toMatch(/\brequire\(/);
+  });
+});
+
+describe('B-NETEV-REFUSAL-INSTRUMENT P-3 (ruling R-2) — the B1 text file is gone and the archive row stands in its place', () => {
+  const code = readFileSync(new URL('../../core/rtb/ready_to_buy_service.ts', import.meta.url), 'utf8')
+    .replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+
+  it('the text-file writer no longer exists', () => {
+    expect(svc.logSqeRejection).toBeUndefined();
+    expect(code).not.toMatch(/sqe_rejections/);
+    // Positive control: the same stripped source still names the surviving trace file, so an empty read cannot pass.
+    expect(code).toMatch(/rtb_refresh_trace_/);
+  });
+  it('the SQE re-validation failure branch writes the B1 archive row', () => {
+    const at = code.indexOf('[11.0E][SQE_REVALIDATION_FAIL]');
+    expect(at).toBeGreaterThan(-1);
+    const branch = code.slice(at, at + 2500);
+    expect(branch).toMatch(/captureArchivedRefusal\(\{\s*site: 'B1',\s*signalId: signal\.signalId,/);
+    expect(branch).toMatch(/rejectStage: 'rtb_revalidate'/);
   });
 });

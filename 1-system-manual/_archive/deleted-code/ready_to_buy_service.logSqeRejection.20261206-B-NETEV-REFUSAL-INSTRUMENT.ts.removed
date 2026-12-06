@@ -1,0 +1,21 @@
+// REMOVED 2026-12-06 by B-NETEV-REFUSAL-INSTRUMENT (row 152) P-3, ruling R-2. Copied from origin/migration/aws-supabase a7179dc9b:server/core/rtb/ready_to_buy_service.ts. Non-compilable archive copy; git history is authoritative.
+// call site (:1305):
+                this.logSqeRejection(signal, sqeResult.reason || 'unknown', refreshedFinalScore);
+// definition (:1640-1656):
+  /**
+   * Directive 8.8.4-A3.R2: Log SQE rejection to diagnostic file
+   */
+  private logSqeRejection(signal: RtbSignal, reason: string, finalScore: number): void {
+    // B-ENTRY-GATE (#1224) P9: reconnected (same `require`-in-ESM defect as logRtbTrace above).
+    try {
+      const logDir = joinPath(process.cwd(), 'logs', 'diagnostics');
+      if (!existsSync(logDir)) mkdirSync(logDir, { recursive: true });
+      appendFileSync(joinPath(logDir, 'sqe_rejections.log'), JSON.stringify({
+        timestamp: new Date().toISOString(), symbol: signal.symbol, strategy: signal.strategy,
+        finalScore: finalScore.toFixed(4), reason, signalId: signal.signalId,
+      }) + '\n');
+    } catch (err) {
+      this.warnDiagnosticWriteFailedOnce('sqe_rejections', err);
+    }
+  }
+
