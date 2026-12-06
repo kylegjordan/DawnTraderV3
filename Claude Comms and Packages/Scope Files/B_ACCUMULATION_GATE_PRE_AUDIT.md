@@ -871,6 +871,101 @@ Three verdicts per cell (F-5, scope `:78`):
 
 Buying evidence for an underpowered cell (an exploration budget) is row 154 (#644). Anything that binds strategy enablement goes to Kyle as a decision item, not code.
 
+**P-7 result (`p7_verdicts.py` → `p7_verdicts.csv`; dry run on today's corpus, pre-restart, NOT decision-grade).** Composes `p6_states.csv` and the epoch starts in `p4_hot_states.csv`; no database read of its own.
+- **Window:** epoch start (deploy-dated, AF rule 7) to the cut 2026-12-06 11:00Z, the same cut as `cell_active.sql` and `p6_vts.sql`. ACTIVE crypto 81.96 days; ACTIVE xStock 28.66; VTS crypto 28.82; VTS xStock 28.66.
+- **Population:** the 38 cells × 2 populations = 76 rows, nothing dropped (the script asserts 76).
+
+| population | STRUCTURALLY UNOBSERVED | FLOOR NOT REGISTERED |
+|---|---|---|
+| ACTIVE | 18 (all zero eligible) | 20 |
+| VTS | 22 (21 zero eligible, 1 missing field) | 16 |
+
+- **No cell is MET or UNDERPOWERED yet, and that is the rule working, not a gap.** Row 125 registers no floor (scope `:101`); each consumer row (126–154a) registers its own at its Step 1/2. Until it does, an observed cell carries `FLOOR NOT REGISTERED` and its rate per 30 days, so the projection is one division once the floor exists: `days_to_floor = (floor − n_with_field) / rate_per_day`. No projected date is printed, and none against the KD-159 illustration of 30.
+- **STRUCTURALLY UNOBSERVED carries no projection:** its field-present rate is zero, so a date would divide by zero. It is published as *"no organic path at this configuration"*.
+- ⚠️ **Rule application put to Langston at Step 4, not taken as settled:** the scope's rule 5 names *"no eligible outcome in its window"*. The one **missing-field** cell (VTS crypto `sma_trend_ride`: eligible rows exist, none carries the outcome link) is given STRUCTURALLY UNOBSERVED because its field-present rate is also zero. The alternative reading keeps it out of the three verdicts as its own state. Either way no projection is printed.
+- **Part B** re-runs this against the registered floors after row 100 (scope §3 rule 5).
+
+| population | cls | strat | p6_state | n_eligible | n_with_field | window_start | window_days | rate_with_field_per_30d | verdict | projection | note |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| ACTIVE | crypto_spot | vwap_pullback | observed | 6 | 6 | 2026-09-15 11:59:22Z | 81.96 | 2.20 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor |  |
+| ACTIVE | crypto_spot | abcd_long | zero_eligible | 0 | 0 | 2026-09-15 11:59:22Z | 81.96 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no booked paper close in the extract before the cut |
+| ACTIVE | crypto_spot | sma_trend_ride | observed | 21 | 21 | 2026-09-15 11:59:22Z | 81.96 | 7.69 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor |  |
+| ACTIVE | crypto_spot | breakout | zero_eligible | 0 | 0 | 2026-09-15 11:59:22Z | 81.96 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no booked paper close in the extract before the cut |
+| ACTIVE | crypto_spot | mean_reversion | observed | 8 | 8 | 2026-09-15 11:59:22Z | 81.96 | 2.93 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor |  |
+| ACTIVE | crypto_spot | range_trade | zero_eligible | 0 | 0 | 2026-09-15 11:59:22Z | 81.96 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no booked paper close in the extract before the cut |
+| ACTIVE | crypto_spot | vwap_bounce | observed | 2 | 2 | 2026-09-15 11:59:22Z | 81.96 | 0.73 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor |  |
+| ACTIVE | crypto_spot | liquidity_trap | zero_eligible | 0 | 0 | 2026-09-15 11:59:22Z | 81.96 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no booked paper close in the extract before the cut |
+| ACTIVE | crypto_spot | dhma | zero_eligible | 0 | 0 | 2026-09-15 11:59:22Z | 81.96 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no booked paper close in the extract before the cut |
+| ACTIVE | crypto_spot | morning_star | observed | 86 | 86 | 2026-09-15 11:59:22Z | 81.96 | 31.48 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor |  |
+| ACTIVE | crypto_spot | inside_bar_reversal | observed | 8 | 8 | 2026-09-15 11:59:22Z | 81.96 | 2.93 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor |  |
+| ACTIVE | crypto_spot | support_bounce | observed | 3 | 3 | 2026-09-15 11:59:22Z | 81.96 | 1.10 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor |  |
+| ACTIVE | crypto_spot | pivot_shift | observed | 8 | 8 | 2026-09-15 11:59:22Z | 81.96 | 2.93 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor |  |
+| ACTIVE | crypto_spot | reverse_impulse | observed | 16 | 16 | 2026-09-15 11:59:22Z | 81.96 | 5.86 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor |  |
+| ACTIVE | crypto_spot | defensive_hedge | observed | 1 | 1 | 2026-09-15 11:59:22Z | 81.96 | 0.37 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor |  |
+| ACTIVE | crypto_spot | adaptive_flow | zero_eligible | 0 | 0 | 2026-09-15 11:59:22Z | 81.96 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no booked paper close in the extract before the cut |
+| ACTIVE | crypto_spot | volatility_edge | observed | 5 | 5 | 2026-09-15 11:59:22Z | 81.96 | 1.83 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor |  |
+| ACTIVE | crypto_spot | strong_bull_trend | observed | 152 | 152 | 2026-09-15 11:59:22Z | 81.96 | 55.64 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor |  |
+| ACTIVE | crypto_spot | orb | zero_eligible | 0 | 0 | 2026-09-15 11:59:22Z | 81.96 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no booked paper close in the extract before the cut; orb is xstock_spot only (strategy-sync.ts, B79.0d) |
+| ACTIVE | xstock_spot | vwap_pullback | observed | 91 | 91 | 2026-11-07 19:06:27Z | 28.66 | 95.25 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor |  |
+| ACTIVE | xstock_spot | abcd_long | zero_eligible | 0 | 0 | 2026-11-07 19:06:27Z | 28.66 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no booked paper close in the extract before the cut |
+| ACTIVE | xstock_spot | sma_trend_ride | observed | 22 | 22 | 2026-11-07 19:06:27Z | 28.66 | 23.03 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor |  |
+| ACTIVE | xstock_spot | breakout | zero_eligible | 0 | 0 | 2026-11-07 19:06:27Z | 28.66 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no booked paper close in the extract before the cut |
+| ACTIVE | xstock_spot | mean_reversion | observed | 2 | 2 | 2026-11-07 19:06:27Z | 28.66 | 2.09 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor |  |
+| ACTIVE | xstock_spot | range_trade | observed | 4 | 4 | 2026-11-07 19:06:27Z | 28.66 | 4.19 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor |  |
+| ACTIVE | xstock_spot | vwap_bounce | observed | 42 | 42 | 2026-11-07 19:06:27Z | 28.66 | 43.96 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor |  |
+| ACTIVE | xstock_spot | liquidity_trap | zero_eligible | 0 | 0 | 2026-11-07 19:06:27Z | 28.66 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no booked paper close in the extract before the cut |
+| ACTIVE | xstock_spot | dhma | zero_eligible | 0 | 0 | 2026-11-07 19:06:27Z | 28.66 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no booked paper close in the extract before the cut |
+| ACTIVE | xstock_spot | morning_star | observed | 78 | 78 | 2026-11-07 19:06:27Z | 28.66 | 81.64 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor |  |
+| ACTIVE | xstock_spot | inside_bar_reversal | zero_eligible | 0 | 0 | 2026-11-07 19:06:27Z | 28.66 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no booked paper close in the extract before the cut |
+| ACTIVE | xstock_spot | support_bounce | zero_eligible | 0 | 0 | 2026-11-07 19:06:27Z | 28.66 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no booked paper close in the extract before the cut |
+| ACTIVE | xstock_spot | pivot_shift | observed | 60 | 60 | 2026-11-07 19:06:27Z | 28.66 | 62.80 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor |  |
+| ACTIVE | xstock_spot | reverse_impulse | zero_eligible | 0 | 0 | 2026-11-07 19:06:27Z | 28.66 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no booked paper close in the extract before the cut |
+| ACTIVE | xstock_spot | defensive_hedge | zero_eligible | 0 | 0 | 2026-11-07 19:06:27Z | 28.66 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no booked paper close in the extract before the cut |
+| ACTIVE | xstock_spot | adaptive_flow | zero_eligible | 0 | 0 | 2026-11-07 19:06:27Z | 28.66 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no booked paper close in the extract before the cut |
+| ACTIVE | xstock_spot | volatility_edge | zero_eligible | 0 | 0 | 2026-11-07 19:06:27Z | 28.66 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no booked paper close in the extract before the cut |
+| ACTIVE | xstock_spot | strong_bull_trend | observed | 197 | 197 | 2026-11-07 19:06:27Z | 28.66 | 206.20 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor |  |
+| ACTIVE | xstock_spot | orb | zero_eligible | 0 | 0 | 2026-11-07 19:06:27Z | 28.66 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no booked paper close in the extract before the cut |
+| VTS | crypto_spot | vwap_pullback | observed | 57 | 43 | 2026-11-07 15:15:11Z | 28.82 | 44.76 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor | unlinked: md_expiry 14, weekend 0, late 0, other 0 |
+| VTS | crypto_spot | abcd_long | zero_eligible | 0 | 0 | 2026-11-07 15:15:11Z | 28.82 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no closed VTS row before the cut |
+| VTS | crypto_spot | sma_trend_ride | missing_field | 1 | 0 | 2026-11-07 15:15:11Z | 28.82 | 0 | STRUCTURALLY UNOBSERVED | none (eligible rows, none field-present; rate zero) | unlinked: md_expiry 1, weekend 0, late 0, other 0 |
+| VTS | crypto_spot | breakout | zero_eligible | 0 | 0 | 2026-11-07 15:15:11Z | 28.82 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no closed VTS row before the cut |
+| VTS | crypto_spot | mean_reversion | observed | 16 | 16 | 2026-11-07 15:15:11Z | 28.82 | 16.65 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor |  |
+| VTS | crypto_spot | range_trade | observed | 70 | 55 | 2026-11-07 15:15:11Z | 28.82 | 57.25 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor | unlinked: md_expiry 15, weekend 0, late 0, other 0 |
+| VTS | crypto_spot | vwap_bounce | zero_eligible | 0 | 0 | 2026-11-07 15:15:11Z | 28.82 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | 13 closed rows, all before the epoch boundary |
+| VTS | crypto_spot | liquidity_trap | zero_eligible | 0 | 0 | 2026-11-07 15:15:11Z | 28.82 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no closed VTS row before the cut |
+| VTS | crypto_spot | dhma | zero_eligible | 0 | 0 | 2026-11-07 15:15:11Z | 28.82 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | 2 closed rows, all before the epoch boundary |
+| VTS | crypto_spot | morning_star | observed | 151 | 129 | 2026-11-07 15:15:11Z | 28.82 | 134.27 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor | unlinked: md_expiry 22, weekend 0, late 0, other 0 |
+| VTS | crypto_spot | inside_bar_reversal | zero_eligible | 0 | 0 | 2026-11-07 15:15:11Z | 28.82 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | 1 closed rows, all before the epoch boundary |
+| VTS | crypto_spot | support_bounce | zero_eligible | 0 | 0 | 2026-11-07 15:15:11Z | 28.82 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | 108 closed rows, all before the epoch boundary |
+| VTS | crypto_spot | pivot_shift | observed | 4 | 4 | 2026-11-07 15:15:11Z | 28.82 | 4.16 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor |  |
+| VTS | crypto_spot | reverse_impulse | observed | 47 | 35 | 2026-11-07 15:15:11Z | 28.82 | 36.43 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor | unlinked: md_expiry 12, weekend 0, late 0, other 0 |
+| VTS | crypto_spot | defensive_hedge | observed | 1 | 1 | 2026-11-07 15:15:11Z | 28.82 | 1.04 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor |  |
+| VTS | crypto_spot | adaptive_flow | zero_eligible | 0 | 0 | 2026-11-07 15:15:11Z | 28.82 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no closed VTS row before the cut |
+| VTS | crypto_spot | volatility_edge | zero_eligible | 0 | 0 | 2026-11-07 15:15:11Z | 28.82 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | 25 closed rows, all before the epoch boundary |
+| VTS | crypto_spot | strong_bull_trend | observed | 622 | 537 | 2026-11-07 15:15:11Z | 28.82 | 558.93 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor | unlinked: md_expiry 85, weekend 0, late 0, other 0 |
+| VTS | crypto_spot | orb | zero_eligible | 0 | 0 | 2026-11-07 15:15:11Z | 28.82 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no closed VTS row before the cut; orb is xstock_spot only (strategy-sync.ts, B79.0d) |
+| VTS | xstock_spot | vwap_pullback | observed | 1153 | 961 | 2026-11-07 19:06:27Z | 28.66 | 1005.85 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor | unlinked: md_expiry 184, weekend 0, late 8, other 0 |
+| VTS | xstock_spot | abcd_long | zero_eligible | 0 | 0 | 2026-11-07 19:06:27Z | 28.66 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no closed VTS row before the cut |
+| VTS | xstock_spot | sma_trend_ride | observed | 1123 | 905 | 2026-11-07 19:06:27Z | 28.66 | 947.24 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor | unlinked: md_expiry 205, weekend 3, late 10, other 0 |
+| VTS | xstock_spot | breakout | zero_eligible | 0 | 0 | 2026-11-07 19:06:27Z | 28.66 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no closed VTS row before the cut |
+| VTS | xstock_spot | mean_reversion | observed | 5 | 5 | 2026-11-07 19:06:27Z | 28.66 | 5.23 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor |  |
+| VTS | xstock_spot | range_trade | observed | 15 | 13 | 2026-11-07 19:06:27Z | 28.66 | 13.61 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor | unlinked: md_expiry 2, weekend 0, late 0, other 0 |
+| VTS | xstock_spot | vwap_bounce | observed | 465 | 408 | 2026-11-07 19:06:27Z | 28.66 | 427.04 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor | unlinked: md_expiry 57, weekend 0, late 0, other 0 |
+| VTS | xstock_spot | liquidity_trap | zero_eligible | 0 | 0 | 2026-11-07 19:06:27Z | 28.66 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no closed VTS row before the cut |
+| VTS | xstock_spot | dhma | zero_eligible | 0 | 0 | 2026-11-07 19:06:27Z | 28.66 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no closed VTS row before the cut |
+| VTS | xstock_spot | morning_star | observed | 1043 | 995 | 2026-11-07 19:06:27Z | 28.66 | 1041.44 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor | unlinked: md_expiry 48, weekend 0, late 0, other 0 |
+| VTS | xstock_spot | inside_bar_reversal | zero_eligible | 0 | 0 | 2026-11-07 19:06:27Z | 28.66 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | 3 closed rows, all before the epoch boundary |
+| VTS | xstock_spot | support_bounce | zero_eligible | 0 | 0 | 2026-11-07 19:06:27Z | 28.66 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no closed VTS row before the cut |
+| VTS | xstock_spot | pivot_shift | observed | 580 | 559 | 2026-11-07 19:06:27Z | 28.66 | 585.09 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor | unlinked: md_expiry 21, weekend 0, late 0, other 0 |
+| VTS | xstock_spot | reverse_impulse | zero_eligible | 0 | 0 | 2026-11-07 19:06:27Z | 28.66 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | 20 closed rows, all before the epoch boundary |
+| VTS | xstock_spot | defensive_hedge | zero_eligible | 0 | 0 | 2026-11-07 19:06:27Z | 28.66 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no closed VTS row before the cut |
+| VTS | xstock_spot | adaptive_flow | zero_eligible | 0 | 0 | 2026-11-07 19:06:27Z | 28.66 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no closed VTS row before the cut |
+| VTS | xstock_spot | volatility_edge | zero_eligible | 0 | 0 | 2026-11-07 19:06:27Z | 28.66 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no closed VTS row before the cut |
+| VTS | xstock_spot | strong_bull_trend | observed | 1902 | 1499 | 2026-11-07 19:06:27Z | 28.66 | 1568.97 | FLOOR NOT REGISTERED | owed: (registered floor - n_with_field) / rate, once the consuming row registers its floor | unlinked: md_expiry 398, weekend 0, late 5, other 0 |
+| VTS | xstock_spot | orb | zero_eligible | 0 | 0 | 2026-11-07 19:06:27Z | 28.66 |  | STRUCTURALLY UNOBSERVED | none (no eligible outcome in the window) | no closed VTS row before the cut |
+
+*Source: `p7_verdicts.csv` — 76 rows, printed whole.*
+
 ### 4.8 Objective 8 — Cost cells for rows 126/127/128 (F-6)
 
 Three tables, three different populations. Each one states its own object, population and window.
@@ -942,7 +1037,27 @@ The cells hand to CC-A (rows 126/127/128) with each table's object, population a
 ### 4.9 Objective 9 — KD-159 gap-1 header and the #220 disclosure
 
 - **KD-159 reproduction:** crypto 350 / 7 / 52, xStock 1,031 / 10 / 137 (`kd159_recon`, §4.3).
-- Every published table carries the KD-159 gap-1 header. **#220's reach** is restated in that header: which populations it touches and which it does not.
+- Every published table carries the KD-159 gap-1 header below. Part A fills it for the dry run; Part B re-fills it at the decision-grade read, and any field that moved is printed as PREVIOUSLY / NOW / REASON.
+
+**The header, per consumer table (P-9):**
+
+| header field | ACTIVE: `cell_active`, `p8_cost` | VTS: `p6_vts` | `acc_eda5` (VTS friction) | `p6_states`, `p7_verdicts` |
+|---|---|---|---|---|
+| query | `cell_active.sql`, `p8_cost.sql` (same base) | `p6_vts.sql` | `acc_eda5.sql` | `p6_states.py`, `p7_verdicts.py`; compose committed CSVs, no database read of their own |
+| epoch, dated by deploy (AF rule 7) | crypto 2026-09-15 11:59:22Z (8a-P3, `7e3d64c84`); xStock 2026-11-07 19:06:27Z (#1250, `1d4be9cf7`) | crypto 2026-11-07 15:15:11Z (KD-19, `6c39f14cb`); xStock 2026-11-07 19:06:27Z (`1d4be9cf7`) | capture window 2026-11-29 11:00Z to the cut; inside both VTS epochs | inherited from the source rows |
+| settings | `calibration_epoch` live = 2, paper_sim = 2, plus the per-class rows (`accum_epoch`) | same | same | inherited |
+| cut | 2026-12-06 11:00Z | same | same | same |
+| eligible denominator | `closed_trades`, `mode='paper'`, opened at or after the epoch and closed before the cut, booked `close_reason` vocabulary only, id not in the register | `vts_open_trades` closed before the cut, non-shadow, non-twin, opened at or after the epoch | `exit_decision_archive`, `source='vts-runner'`, captured in the window, numeric `netPnl` | as the source |
+| source and join coverage | `closed_trades` hot and complete (`p4_hot_states`): hot until 2027-09-16 crypto, 2027-11-08 xStock | outcome link = an `exit_decision_archive` row exists. **The November child of that archive becomes droppable 2026-12-31 00:00Z; a read after that publishes the cell as expired, warm read owed (KD-163), never as a count** | same archive, same 2026-12-31 edge | carries the P-4 SOURCE rows |
+| resets | the 19-id register excluded by id; `register_candidates.sql` reports drift; real-data `hard_reset` 0 and restored 0 (`p5_controls`) | none applies to this table | none applies | inherited |
+| late arrivals | not applicable: a row counts only once booked | unlinked rows classified md_expiry / weekend / late / other on the 120 s rule (`cov_drop`) | not applicable | carried in each cell's note |
+| exclusions, each with its reason | `never_filled` (not booked vocabulary, trade-close-reason.ts:17); the 19 register ids (reset residue); non-paper (other mode); pre-epoch (other cost basis) | shadow and twin (not an independent outcome); pre-epoch (other cost basis) | non-numeric `netPnl` (no outcome to read) | none of their own |
+| known-eligible and misclassified controls | P-5: each copy-in control returns 1; reach 2,389 rows, all `record_restored_from_position` non-null | the `other` positive control in the unlinked classification (P-6) | the basis cannot be split from this source (vts-runner.ts:4336-4337); published as mixed | not applicable |
+| counts | `n_total_in_epoch` and `n_with_field` per field (`is not null`), with `first_in_epoch` | `n_total_in_epoch`, `n_linked` and the four unlinked buckets | rows per class and entry mode (`chosenEntryMode`) | per cell, 76 rows (38 cells × 2 populations) |
+| serving build and restarts | **at the read: staging serves `864127d7c` (committed 2026-12-05 00:58Z), PM2 restart counter 728. The deploys and restarts INSIDE each window were NOT READ in Part A.** Part B reads them from the `dt-deploy` record and the counter and prints them in this row | same | same | inherited |
+
+**#220's reach:** #220 is the VTS `setNullReason is not defined` stderr anomaly (`RUNNING_ISSUES` #220): a past bad build in which every affected VTS detect call failed, for an undated period. Its count was already frozen and showed no growth when it was found, and the stderr was flushed on 2026-06-11, so the window ended before 2026-06-11. The only log that could have dated it, PM2 stderr, keeps about 14 days, so that evidence is gone. **Every study epoch starts on or after 2026-09-15, so #220 touches none of the four populations.** It is restated here so that no reader of a VTS count has to rule it out again.
+- **Hypothesis, not a finding:** any VTS rows written during that window cannot be told apart by `calibration_state`, because every row carries the column default (`p6_states` FIELD rows). That would matter only for a read that reaches back before 2026-06-11, and none here does.
 
 ---
 
@@ -958,9 +1073,9 @@ The cells hand to CC-A (rows 126/127/128) with each table's object, population a
 | **P-6** | State table: emit the six states per cell. Apply the VTS outcome link (`exit_decision_archive`) with the maker-deadline and weekend rows classified. | §4.6 |
 | **P-7** | Verdicts: MET / UNDERPOWERED / STRUCTURALLY UNOBSERVED per cell. Langston rules on the rule; anything binding enablement goes to Kyle. | §4.7 F-5 |
 | **P-8** | Cost cells to CC-A, sign kept, each with its object, population and window (C-5). Add `mode = 'paper'` and exclude never-filled where the ACTIVE population is meant. xStock fee epoch from row 107a. | §4.8 F-6 |
-| **P-9** | KD-159 gap-1 header and #220 reach on every table. | §4.9 |
+| **P-9** | KD-159 gap-1 header and #220 reach on every table: done for the dry run (the header table); the serving-build and in-window restart row is re-read at Part B. | §4.9 |
 | **P-10** | REJECTED: schema carries site × grade. Report unavailable source. **Deferred to row 152** (B-NETEV-REFUSAL-INSTRUMENT), which owns the record. | §4.3, §4.6 |
-| **P-11** | **F-9:** a `GOVERNANCE_EXCEPTIONS` row declared `open` between Part A and Part B. | scope §8 F-9 |
+| **P-11** | **F-9:** a `GOVERNANCE_EXCEPTIONS` row declared `open` between Part A and Part B, filed at the Part-A close. | scope §8 F-9; this §8 item 6 |
 
 No plan item is `UNAUDITED`.
 
@@ -1010,6 +1125,7 @@ The loop closed on an object round (round 3 of the cap of 3). It decides only wh
 3. **SIM:393's 16 stays.** Step 10 adds a third-table line beside it: `vts_open_trades` keeps 6 defaults.
 4. **`ADJUSTMENT_FRAMEWORK`** gains the ACTIVE register row (F-1, P-2).
 5. **Three stale `:1165` cites for the `dispatchXstockActiveSignal` call** (now `eval-cycle.ts:1428`): `server/asset_classes/xstock_spot/eval-cycle.ts:743`, `server/services/vts-runner.ts:1928` and `server/tests/unit/f-g-1-venue-price-grid-fence.test.ts:182` (the third found by Langston 18:57Z). Step 10 sweeps all three (C-4).
+6. **The gap between Part A and Part B (F-9, P-11).** Part B waits on row 100, and the checker's `non_architecture` doc-set needs a completion report (`config.mjs:141`, filename rule `:116`), so the open batch would mint `gov-staleopen` at 48 h and `gov-openmaxage` at 7 days. **At the Part-A close** (its Step 10/11 commit) a `GOVERNANCE_EXCEPTIONS` row is filed with input-type `open`, in the form its sibling rows use (e.g. `B-DB-UNREACHABLE-POSTURE`, `GOVERNANCE_EXCEPTIONS.md:28`): open since the first Part-A commit, owner CC-B, the reason *waits on row 100, not on work*, the close condition (the Part-B decision-grade read and its verdicts), and *retire this row in place at the Part-B Step 11*. **At the Part-B close** the row flips to `open-retired`, the commit is pushed, and only then is any nag resolved against that commit, in that order, or the key frees and re-mints. Not filed now: Part A is still at Step 3.
 
 ---
 
