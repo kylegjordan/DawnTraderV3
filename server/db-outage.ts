@@ -18,6 +18,15 @@
  * when `ENGINE_HEALTH_MONITOR_ENABLED=false`, and `lastProbe()` is null until its first beat. So the ERROR arm is the
  * primary one; the probe arm only widens the predicate to callers that are not holding an error themselves.
  *
+ * ⚠️ TWO MORE LIMITS, stated (Langston Step-4 Gate A):
+ *   (a) THE 15 s WINDOW IS COUPLED TO THE POOL'S CONNECT TIMEOUT. A failing probe beat ends at the pool's
+ *       `connectionTimeoutMillis` (10 s, `server/db.ts` pool config). Raise that past `DB_OUTAGE_PROBE_FRESH_MS` and a
+ *       beat can fail after its own window has closed, so the probe arm goes quiet during a real outage. Change the
+ *       two together.
+ *   (b) A DATABASE THAT ACCEPTS CONNECTIONS AND THEN ANSWERS NOTHING IS NOT AN OUTAGE HERE. It surfaces as the
+ *       server's `statement_timeout` (25 s) or the client's `query_timeout` (30 s), and neither is an outage class:
+ *       a slow query is not a down database, and treating it as one would pause trading on every heavy read.
+ *
  * Built on `classifyDbError` (db-pool-alerts.ts), the classifier the reachability page already uses, so the page and
  * this predicate never disagree on a class.
  *

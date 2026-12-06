@@ -181,8 +181,26 @@ describe('PL-7 layer 2 — the engine close paths go through the latch', () => {
     expect(AES).toMatch(/withModeShared\(mode, \(\) => closeStaleRecordAtReferenceBody\(mode, trade, position\)\)/);
     expect(STORAGE).toMatch(/withModeExclusive\(mode, \(\) => db\.transaction\(\(tx\) => resetActiveEngineTables\(tx, mode, paperResetPermit\)\)\)/);
     expect(AEE).toMatch(/return withPositionClose\(this\.mode, args\[0\], \(\) => ActiveExecutionEngine\.prototype\._closePositionBody\.apply\(this, args\)\)/);
-    // No body may call back into a latched entry point for the same position (the latch is not re-entrant).
-    const dropBody = AEE.slice(AEE.indexOf('private async _dropUnfilledMakerBody('));
-    expect(dropBody.slice(0, dropBody.indexOf('\n  }\n'))).not.toMatch(/this\.closePosition\(|this\._dropUnfilledMaker\(/);
+    // No latched body may call back into a latched entry point or take the mode gate again (Langston Step-4
+    // Gate B flag 2). The latch is not re-entrant: the same position would deadlock; a nested SHARED acquisition
+    // for a different position would not deadlock, but would make a concurrent hard reset wait out its 30 s and
+    // refuse. All three bodies are fenced, because a future edit to the large close body is where it would slip in.
+    const REENTRY = /this\.closePosition\(|this\._dropUnfilledMaker\(|withPositionClose\(|withModeShared\(|withModeExclusive\(|closeStaleRecordAtReference\(/;
+    const methodBody = (src: string, decl: string) => {
+      const start = src.indexOf(decl);
+      expect(start).toBeGreaterThan(0);
+      const rest = src.slice(start);
+      return rest.slice(0, rest.indexOf('\n  }\n'));
+    };
+    const dropBody = methodBody(AEE, 'private async _dropUnfilledMakerBody(');
+    const closeBody = methodBody(AEE, 'private async _closePositionBody(');
+    expect(closeBody.length).toBeGreaterThan(10_000); // the slice reached the large body, not a stub
+    for (const body of [dropBody, closeBody]) expect(body).not.toMatch(REENTRY);
+    const staleStart = AES.indexOf('async function closeStaleRecordAtReferenceBody(');
+    expect(staleStart).toBeGreaterThan(0);
+    const staleRest = AES.slice(staleStart);
+    const staleBody = staleRest.slice(0, staleRest.indexOf('\n}\n'));
+    expect(staleBody.length).toBeGreaterThan(500);
+    expect(staleBody).not.toMatch(REENTRY);
   });
 });

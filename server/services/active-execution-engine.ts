@@ -61,7 +61,14 @@ import { KrakenService } from '../exchanges/kraken/kraken.js';
 // B72 (2026-05-05): MONITOR_INTERVAL_MS + CONTINUOUS_PROMOTION_INTERVAL_MS
 // moved to module='active_execution'.
 import { getCachedNumberRequired, getCachedConstant, GLOBAL_KEY } from './module-constants-service.js';
-import { readSettingsStaleRefusal } from './settings-staleness-gate.js';
+import {
+  readSettingsStaleRefusal,
+  PromotionPauseAlertTracker,
+  PROMOTION_PAUSE_ALERT_ACTOR,
+  PROMOTION_PAUSE_ALERT_EVIDENCE,
+  SETTINGS_MAX_AGE_MODULE,
+  SETTINGS_MAX_AGE_CONSTANT,
+} from './settings-staleness-gate.js';
 import {
   VenueQuietState, classVerdict, classifyKnobError, configKey, reasonFamilyOf, familiesOf, joinsStandingRecord, measureXstockTicking,
   NOT_WARM_GRACE_MS, readVenueQuietConfig, standingKey, sweepVenueQuiet, xstockCountColdHoldsEscalation, type ClassVerdict,
@@ -1449,6 +1456,7 @@ export class ActiveExecutionEngine {
   // has no approved age budget or forward-sampling registration for #961.
   constructor(mode: 'live' | 'paper', private readonly xstockExitReplayPolicy?: PaperXstockExitReplayPolicy) {
     this.mode = mode;
+    this.promotionPauseTracker = this.createPromotionPauseTracker();
     this.krakenService = new KrakenService();
     this.strategyEngine = new StrategyEngine();
     // P19-B4b.1: inject ONLY the per-class fee resolver — the placer depth-walks the
@@ -1514,9 +1522,33 @@ export class ActiveExecutionEngine {
    * Runs every 30 seconds to check for RTB promotion when TCL is active
    * Ensures signals are promoted even when no TRADE_CLOSED events occur
    */
-  // B-DB-UNREACHABLE-POSTURE PL-1: whether the promotion loop is currently paused on settings older than the ceiling
-  // (only so the pause and the resume are each logged once).
-  private promotionLoopSettingsStale = false;
+  // B-DB-UNREACHABLE-POSTURE PL-1: tracks a promotion-loop pause on settings older than the ceiling — logs the pause and
+  // the resume once each, and (Langston Step-4 Gate A fold) raises a file-queue alert once the pause has held for
+  // PROMOTION_PAUSE_ALERT_MS, resolving it on the first tick back within the ceiling. See settings-staleness-gate.ts.
+  // Built in the constructor (createPromotionPauseTracker), not here: a field initializer runs before `this.mode` is set.
+  private readonly promotionPauseTracker: PromotionPauseAlertTracker;
+
+  private createPromotionPauseTracker(): PromotionPauseAlertTracker {
+    return new PromotionPauseAlertTracker(this.mode, {
+      raise: async ({ key, sinceIso, heldMs, reason }) => {
+        const { addAlert } = await import('./system-alerts.js');
+        await addAlert({
+          triggers_at: new Date(),
+          category: 'breakage',
+          severity: 'warning',
+          title: `RTB promotion in ${this.mode} mode has been paused for ${Math.round(heldMs / 60_000)} min on settings older than the ceiling`,
+          body: `Since ${sinceIso} the ${this.mode} promotion loop has skipped every pass (${reason}). No new position can open until the settings refresh; held positions are still managed. This is keyed on settings AGE, so it does not by itself mean the database is down: check the database reachability alerts, then the settings refresher, then whether the ceiling row ${SETTINGS_MAX_AGE_MODULE}.${SETTINGS_MAX_AGE_CONSTANT} exists. The alert resolves itself when the settings are back within the ceiling.`,
+          dedupe_key: key,
+        });
+      },
+      resolve: async (key) => {
+        const { resolveAlertsByDedupeKey } = await import('./system-alerts.js');
+        await resolveAlertsByDedupeKey(key, PROMOTION_PAUSE_ALERT_ACTOR, PROMOTION_PAUSE_ALERT_EVIDENCE, 'engine');
+      },
+      now: () => Date.now(),
+      log: (message) => console.error(message),
+    });
+  }
 
   private startContinuousPromotionLoop(): void {
     if (this.continuousPromotionInterval) {
@@ -1535,14 +1567,12 @@ export class ActiveExecutionEngine {
         // seconds). Wording per Langston C3: settings age, never "the database is down".
         const settingsStale = readSettingsStaleRefusal();
         if (settingsStale !== null) {
-          if (!this.promotionLoopSettingsStale) {
-            this.promotionLoopSettingsStale = true;
+          if (this.promotionPauseTracker.onStale(settingsStale)) {
             console.error(`[B-DB-UNREACHABLE-POSTURE][PROMOTION_LOOP:${this.mode}] promotion paused — ${settingsStale}. Held positions are still managed; promotion resumes on its own once the settings refresh.`);
           }
           return;
         }
-        if (this.promotionLoopSettingsStale) {
-          this.promotionLoopSettingsStale = false;
+        if (this.promotionPauseTracker.onFresh()) {
           console.log(`[B-DB-UNREACHABLE-POSTURE][PROMOTION_LOOP:${this.mode}] settings back within the ceiling — promotion resumes`);
         }
 

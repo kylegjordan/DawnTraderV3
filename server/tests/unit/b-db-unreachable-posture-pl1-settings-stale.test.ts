@@ -131,7 +131,7 @@ describe('engine call sites (source fences)', () => {
   const aee = stripComments(read('server/services/active-execution-engine.ts'));
 
   it('imports the gate', () => {
-    expect(aee).toMatch(/import \{ readSettingsStaleRefusal \} from '\.\/settings-staleness-gate\.js'/);
+    expect(aee).toMatch(/import \{[^}]*\breadSettingsStaleRefusal\b[^}]*\} from '\.\/settings-staleness-gate\.js'/);
   });
 
   it('promotion loop: checks before its first database read and returns while stale', () => {

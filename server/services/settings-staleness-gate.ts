@@ -57,3 +57,81 @@ export function readSettingsStaleRefusal(now: number = Date.now()): string | nul
   }
   return settingsStaleRefusal(getOldestSettingsAgeMs(now), maxAgeMs, ceilingError);
 }
+
+/**
+ * ⛔ B-DB-UNREACHABLE-POSTURE PL-1 fold (Langston Step-4 Gate A, SEND BACK): A LONG PROMOTION PAUSE PAGES.
+ *
+ * The engine's promotion loop returns BEFORE the RTB promotion pass while settings are older than the ceiling, so the
+ * pass never runs and its RESTORE_GLOBAL streak alert (`PROMOTION_GLOBAL_ALERT_PASSES`) can never fire for this cause.
+ * Before this fold a pause could therefore last indefinitely with one log line and no alert. Two feeders keep it
+ * paused while the database is healthy, which is why it needs its own page: a per-module refresh wedged on its own,
+ * and the ceiling row absent (code deployed before its migration, or the rollback run in the wrong order).
+ *
+ * The tracker raises ONE warning once the pause has held for `PROMOTION_PAUSE_ALERT_MS`, and resolves it on the first
+ * tick back within the ceiling. The alert queue is a file (`system-alerts.ts`), so it works during a database outage.
+ *
+ * The hold is a fixed duration, NOT a multiple read from the ceiling: one feeder is the ceiling itself being
+ * unreadable, and an alert that needs the ceiling to arm would stay silent in exactly that case. 15 min is 2.5× the
+ * seeded 6-min ceiling, so a pause of one missed refresh never pages; settings are then at least 21 min old.
+ *
+ * The dedupe key is per mode, not per episode, so a row left open by a process that restarted mid-pause is resolved
+ * by the next process: a new tracker starts believing a row may be open and clears it on its first in-ceiling tick.
+ */
+export const PROMOTION_PAUSE_ALERT_MS = 15 * 60_000;
+export const PROMOTION_PAUSE_ALERT_ACTOR = 'active-promotion-loop';
+export const PROMOTION_PAUSE_ALERT_EVIDENCE = '#1260';
+
+export function promotionPauseAlertKey(mode: string): string {
+  return `promotion-paused-settings-stale:${mode}`;
+}
+
+export interface PromotionPauseAlertDeps {
+  raise(opts: { mode: string; key: string; sinceIso: string; heldMs: number; reason: string }): Promise<void>;
+  resolve(key: string): Promise<void>;
+  now(): number;
+  log(message: string): void;
+}
+
+export class PromotionPauseAlertTracker {
+  private pausedSinceMs: number | null = null;
+  private raised = false;
+  // true at construction: a row an earlier process raised is cleared on this process's first in-ceiling tick.
+  private rowMayBeOpen = true;
+  // the in-flight raise, so a resolve on the very next tick waits for the row to exist rather than racing it
+  private pendingRaise: Promise<void> = Promise.resolve();
+
+  constructor(private readonly mode: string, private readonly deps: PromotionPauseAlertDeps) {}
+
+  /** One loop tick paused on stale settings. Returns true on the tick the pause began (for the caller's one log line). */
+  onStale(reason: string): boolean {
+    const now = this.deps.now();
+    const began = this.pausedSinceMs === null;
+    if (began) this.pausedSinceMs = now;
+    const heldMs = now - (this.pausedSinceMs as number);
+    if (!this.raised && heldMs >= PROMOTION_PAUSE_ALERT_MS) {
+      this.raised = true;
+      this.rowMayBeOpen = true;
+      const key = promotionPauseAlertKey(this.mode);
+      const sinceIso = new Date(this.pausedSinceMs as number).toISOString();
+      this.pendingRaise = this.deps.raise({ mode: this.mode, key, sinceIso, heldMs, reason }).catch((err) => {
+        this.deps.log(`[B-DB-UNREACHABLE-POSTURE][PROMOTION_PAUSE_ALERT:${this.mode}] alert raise failed (the pause and its log stand): ${err instanceof Error ? err.message : String(err)}`);
+      });
+    }
+    return began;
+  }
+
+  /** One loop tick within the ceiling. Returns true on the tick the pause ended (for the caller's one log line). */
+  onFresh(): boolean {
+    const ended = this.pausedSinceMs !== null;
+    this.pausedSinceMs = null;
+    this.raised = false;
+    if (this.rowMayBeOpen) {
+      this.rowMayBeOpen = false;
+      const key = promotionPauseAlertKey(this.mode);
+      void this.pendingRaise.then(() => this.deps.resolve(key)).catch((err) => {
+        this.deps.log(`[B-DB-UNREACHABLE-POSTURE][PROMOTION_PAUSE_ALERT:${this.mode}] alert resolve failed (the row stays open for a person): ${err instanceof Error ? err.message : String(err)}`);
+      });
+    }
+    return ended;
+  }
+}

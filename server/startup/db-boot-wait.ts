@@ -24,6 +24,13 @@
  * (server/scripts/staging-liveness-watchdog.mjs) only reports — it never restarts. Under PM2 a process that lives
  * 30 s or more is "stable" (`min_uptime`), so a long wait no longer burns the ten-restart budget.
  *
+ * WHO ELSE PAGES (Langston Step-4 Gate A): every wait site runs before `server.listen` in `server/index.ts`, so while
+ * the boot waits the app answers no HTTP. The out-of-process liveness watchdog's HTTP check therefore pages after its
+ * two-tick debounce (~10 min) as well as this module's own alert. That also covers a boot step stuck on a pool
+ * `acquire_timeout` that never reaches a retry.
+ * The limit that remains: a database that FLAPS faster than PM2's `min_uptime` still spends restarts — each crash
+ * inside the first 30 s of a process counts toward `max_restarts` (pre-audit item 4).
+ *
  * The constants below are OPERATIONAL WAITS (how often to knock on the door), not trading decisions.
  */
 import { classifyDbError, ACTOR as DB_POOL_ACTOR } from '../db-pool-alerts';
