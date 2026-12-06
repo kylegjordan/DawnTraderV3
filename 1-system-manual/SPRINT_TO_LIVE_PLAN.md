@@ -528,7 +528,7 @@ Status: `QUEUED` · `IN FLIGHT — Step N` · `BUILT` · `OBSERVATION` · `DONE 
 | # | item | batch / reference | owner | status | report | note |
 |---:|---|---|---|---|---|---|
 | 155 | 25-16 Trade-size / concurrency / win-rate dynamic + starting-balan | roadmap 25-16 — batch named at Step 1 | CC-A (Old Claude) | QUEUED | — | during A5 (Langston F8): the trade-size / concurrency study reads the sizing-correct paper run; only row 195 (the decision) waits in B4 |
-| 156 | 19-11 §19.1 Paper Trading Run The act of actually running paper-ac | roadmap 19-11 — batch named at Step 1 | CC-C (Analyst Claude) + Langston | QUEUED | — | the paper run judged against Kyle's standard |
+| 156 | 19-11 §19.1 Paper Trading Run The act of actually running paper-ac | B-PAPER-CONFIRMATION-RUN | CC-C (Analyst Claude) + Langston | IN FLIGHT — Step 1 (scope `Scope Files/B_PAPER_CONFIRMATION_RUN_SCOPE.md`, change-class non_architecture; design only under KD-215, Step 2 opens when row 8 is registered, row 100 dates are reserved and survivors are frozen) | — | the paper run judged against Kyle's standard |
 
 ### Wave B1 — TRACK B · Safety now — can start immediately, in parallel with Track A
 
