@@ -38,7 +38,7 @@ for l in CC_A CC-INFRA CC_C; do git show "$PIN:$SF/PRE_LIVE_INVENTORY_$l.md" > "
 | 10 | `diff.py <R>` | items_v3, decisions, manual_extra, table88, uc_recomputed | — | name-level table vs recompute: 88 vs 77, common 72 |
 | 11 | `neither.py <R> 9d80cd991` then `neither.py <R> be3322b76` | uc_recomputed, stl_*, pls_* | neither_*.json | neither 54 at `9d80cd991`; neither 34 at the pin; `#947` control hits the plan |
 | 12 | `neither2.py <R>` | uc_recomputed, table88, working_9d, lane_* | — | pin 74: no lane reply 43; r8 table 88: no lane reply 45 |
-| 13 | `neither3.py <R> 9d80cd991` then `neither3.py <R> be3322b76` | population_q3, items_v3, manual_extra, stl_*, pls_* | neither3_*.json | over the 133 population: neither 91 at `9d80cd991`; neither **66** at the pin (plan only 43, after-live only 14, both 10); the 34 of step 11 are a subset; `#947` control hits the plan |
+| 13 | `neither3.py <R> 9d80cd991` then `neither3.py <R> be3322b76` | population_q3, items_v3, manual_extra, stl_*, pls_* | neither3_*.json | over the 133 population: neither 91 of 133 at `9d80cd991`; neither **66** of 133 at the pin, and the other 67 at the pin are named by the plan only (43), the after-live list only (14) or both (10); the 34 of step 11 are a subset; `#947` control hits the plan |
 
 ## 3. Proof this folder reproduces the pre-audit
 
