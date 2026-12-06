@@ -9,7 +9,7 @@
 
 | # | surface | size (2026-08-30) | right instrument | state |
 |---|---|---|---|---|
-| **1** | **TypeScript / JS code** | 1,160 files · 133,372 lines | ✅ **language server** — `typescript-lsp` | ⚠️ **LOADS IN SESSIONS STARTED AFTER 2026-09-11 14:12Z** — before that it never reached one (`#1038`) |
+| **1** | **TypeScript / JS code** | 1,160 files · 133,372 lines | ✅ **`scripts/crew-tooling/code-refs.mjs`** (compiler symbol graph of the working tree; prints no ref, so record the clean checkout's HEAD by hand) | ✅ **the only code search (KD-212, 2026-12-06)** — the `dt-typescript-lsp` add-on is turned off in Kyle's settings; history of the plugin below |
 | **2** | **Governance prose** | **1,944 `.md` · 64.3 MB** | ⛔ **UNSOLVED — see §2** | ⛔ **THE REAL GAP** |
 | **3** | **Git history** | 9,774 commits · 11,366 files ever touched | `git log -S`, **never path-limited** | ✅ adequate, under-used |
 | **4** | **Skills + hooks** | 13 skills · 10 hooks | **read end to end** | ✅ small enough |
@@ -25,7 +25,7 @@
 
 ## 1. CODE — ⚠️ AVAILABLE SINCE 2026-09-11; UNTIL THEN THE TOOL NEVER REACHED A SESSION (`#1038`)
 
-**Instrument:** `typescript-lsp@claude-plugins-official`, installed 2026-08-30. Drives `typescript-language-server` (5.3.0) over the compiler's own symbol graph.
+**Instrument (was, until 2026-12-06, when KD-212 turned it off):** `typescript-lsp@claude-plugins-official`, installed 2026-08-30. Drives `typescript-language-server` (5.3.0) over the compiler's own symbol graph.
 ⛔ **CORRECTED 2026-09-11 (`#1038`): the result below came from a hand-written client talking to the language server directly, NOT from the Claude Code tool. It proves the SERVER answers. Until 2026-09-11 the installed plugin never loaded (no copy in the plugin cache), so no session could do this. Since 14:36Z that day the tool comes from a local plugin, `dt-typescript-lsp@skills-dir` (`~/.claude/skills/dt-typescript-lsp/`), which launches the server via `node` because the official plugin's `.cmd`-shim launch fails a plain spawn on Windows (`#1038`, config recorded there). The END-TO-END re-run through that launch returned the same 65 references in 10 files.**
 ⛔⛔ **WARM-UP TRAP — READ BEFORE TRUSTING A COUNT:** for about the first 10 seconds after the server starts it answers from the ONE open file only (measured: `1s: 2 · 5s: 2 · 10s: 65`). **A first answer of "only references in this file" is NOT evidence of no callers — repeat the query after ~10 seconds.**
 **MEASURED, the discriminating test** (object: `toCanonical`; population: the whole repo at `e16767ef7`):
@@ -38,7 +38,7 @@
 ★ **Both agree on the underlying 10 code files. The right answer was always in the grep output, buried under 60% noise — and the session had to guess its way to it.** ⇒ **that is the failure mode, quantified.**
 ★ **AND THE BLAST-RADIUS POINT: `toCanonical` has 65 references across 10 files including tests, a telemetry service and a diagnostic. `B-SCANNER-EGRESS-NORMALISE` treated it as a one-line change.**
 ⛔ **USE IT FOR: "who calls this", "where is this defined", "what breaks if I change this."** ⛔ **NOT FOR: anything not code — it declares eight extensions and `.md` is not among them.**
-★ **THE RECORDED INSTRUMENT SINCE `B-WORKFLOW-IMPROVE` (2026-11-22): `scripts/crew-tooling/code-refs.mjs`** — the same compiler symbol graph, from the repo's pinned TypeScript, runnable by both crews and at a ref; it re-measured `toCanonical` at 65 references (the count includes the import specifier). The plugin above stays as a per-laptop convenience (scope :148). How far to rely on either: `workflow-02-audit-and-plan`, "THE AUDIT AIDS".
+★ **THE RECORDED INSTRUMENT SINCE `B-WORKFLOW-IMPROVE` (2026-11-22): `scripts/crew-tooling/code-refs.mjs`** — the same compiler symbol graph, from the repo's pinned TypeScript, runnable by both crews on any checkout (it reads the working tree via `--root` and has no `--ref`, so the checkout's HEAD is recorded by hand); it re-measured `toCanonical` at 65 references (the count includes the import specifier). **The plugin is TURNED OFF (KD-212, Kyle, 2026-12-06): it held about 0.8-0.95 GB per session, no rule used it, and an October check found it unused.** How far to rely on either: `workflow-02-audit-and-plan`, "THE AUDIT AIDS".
 
 ## 2. GOVERNANCE PROSE — ⛔ THE REAL GAP, DELIBERATELY LEFT OPEN
 
