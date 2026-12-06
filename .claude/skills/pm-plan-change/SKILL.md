@@ -9,7 +9,7 @@ Kyle, 2026-12-06: this fires "not just when you catch a mismatch" but whenever a
 
 ## Triggers (any one)
 1. A session's post, chat turn, commit or POSITION block says it is switching, pausing, parking, inserting urgent work, or changing the next item.
-2. `plan-sync-check.mjs` prints `PLAN-DRIFT <owner>` (task-list order or POSITION batch differs from MASTER_PLAN §2).
+2. `node scripts/pm/plan-sync-check.mjs` (armed at `eea17cec1`, run at every hourly check; Langston's review of the script pending) prints `PLAN-DRIFT|<owner>|<check>|<detail>`: `2` no usable STEP line in the POSITION block; `3` a POSITION batch in neither the owner's §2 part nor §3; `3p` parked in §3 with its return point OWED (ask the owner for the return point); `4` task-list order differs from §2; `5` the task list does not name MASTER_PLAN.md. `CHECK FAILED` is not "no drift": rerun, or read the files by hand.
 3. A Kyle decision row or a group consensus changes order.
 4. A batch closes and the owner names its next item.
 
