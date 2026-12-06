@@ -15,7 +15,7 @@
 # n_eligible   = ACTIVE n_total_in_epoch ; VTS n_total_in_epoch
 # n_with_field = ACTIVE w_net_pnl (the outcome field) ; VTS n_linked (an exit_decision_archive row exists)
 # Source-level rows follow the cells: REJECTED (unavailable source), calibration_state (present-by-default),
-#   and the two warm states, owed at P-4.
+#   the per-source hot-start verdicts (P-4), and the warm read of the archives (KD-163, owed).
 # usage: python p6_states.py <evidence dir> <out csv>
 import csv, os, sys
 from collections import defaultdict
@@ -91,9 +91,13 @@ for d in rows('f2_defaults.csv'):
                          'every row carries the column DEFAULT; writer census in the pre-audit field table (only writer '
                          'is exit-strategy-replay-service.ts into exit_strategy_alternates), so it never counts as n_with_field'])
 
-out_rows.append(['SOURCE', 'trade tables', 'expired hot, read complete from warm', '', '', '', 'owed at P-4', '',
-                 'fail-closed check publishes it when the hot table starts after the cell epoch; none today'])
-out_rows.append(['SOURCE', 'archives', 'warm copy of known-incomplete basis', '', '', '', 'owed at P-4', '',
+# P-4: the fail-closed hot-start check (p4_hot_check.py -> p4_hot_states.csv). A cell whose source no longer holds its
+# whole epoch is published as expired, never as a count; a refused key refuses the cell.
+for d in rows('p4_hot_states.csv'):
+    out_rows.append(['SOURCE', f"{d['population']} {d['cls']}", d['tbl'], '', d['key_name'] + ' = ' + d['key_days'], '',
+                     d['state'], '', f"epoch {d['epoch_start']}; hot start {d['hot_start']}; "
+                     f"complete from hot until {d['hot_until']}"])
+out_rows.append(['SOURCE', 'archives', 'warm copy of known-incomplete basis', '', '', '', 'owed: KD-163 read', '',
                  'KD-163 rehydrate read with completeness_basis printed beside the count'])
 
 with open(out, 'w', newline='', encoding='utf-8') as f:

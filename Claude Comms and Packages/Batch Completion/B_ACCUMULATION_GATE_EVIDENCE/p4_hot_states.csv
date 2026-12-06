@@ -1,0 +1,7 @@
+population,cls,tbl,epoch_start,key_name,key_days,key_edge,data_edge,hot_start,state,hot_until
+ACTIVE,crypto_spot,closed_trades,2026-09-15 11:59:22+00,closed_trades.hot_retention_days,365,2025-12-06T19:37:43.498721+00:00,2026-07-15T06:18:24.493000+00:00,2026-07-15T06:18:24.493000+00:00,hot_complete,2027-09-15T11:59:22+00:00
+ACTIVE,xstock_spot,closed_trades,2026-11-07 19:06:27+00,closed_trades.hot_retention_days,365,2025-12-06T19:37:43.498721+00:00,2026-07-15T06:18:24.493000+00:00,2026-07-15T06:18:24.493000+00:00,hot_complete,2027-11-07T19:06:27+00:00
+VTS,crypto_spot,vts_open_trades,2026-11-07 15:15:11+00,vts_open_trades.closed_gc_retention_days,365,2025-12-06T19:37:43.498721+00:00,2026-05-11T00:06:25.984383+00:00,2026-05-11T00:06:25.984383+00:00,hot_complete,2027-11-07T15:15:11+00:00
+VTS,crypto_spot,exit_decision_archive,2026-11-07 15:15:11+00,exit_decision_archive.hot_retention_days,30,2026-11-06T19:37:43.498721+00:00,2026-11-01T00:05:32.395000+00:00,2026-11-06T19:37:43.498721+00:00,hot_complete,2026-12-07T15:15:11+00:00
+VTS,xstock_spot,vts_open_trades,2026-11-07 19:06:27+00,vts_open_trades.closed_gc_retention_days,365,2025-12-06T19:37:43.498721+00:00,2026-05-11T00:06:25.984383+00:00,2026-05-11T00:06:25.984383+00:00,hot_complete,2027-11-07T19:06:27+00:00
+VTS,xstock_spot,exit_decision_archive,2026-11-07 19:06:27+00,exit_decision_archive.hot_retention_days,30,2026-11-06T19:37:43.498721+00:00,2026-11-01T00:05:32.395000+00:00,2026-11-06T19:37:43.498721+00:00,hot_complete,2026-12-07T19:06:27+00:00

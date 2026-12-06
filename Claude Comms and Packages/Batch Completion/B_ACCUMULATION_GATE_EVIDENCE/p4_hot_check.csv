@@ -1,0 +1,5 @@
+SET
+tbl,edge_col,data_edge,key_name,key_type,key_value,read_at
+closed_trades,closed_at,2026-07-15 06:18:24.493+00,closed_trades.hot_retention_days,number,365,2026-12-06 19:37:43.498721+00
+vts_open_trades,closed_at (closed = true),2026-05-11 00:06:25.984383+00,vts_open_trades.closed_gc_retention_days,number,365,2026-12-06 19:37:43.498721+00
+exit_decision_archive,captured_at,2026-11-01 00:05:32.395+00,exit_decision_archive.hot_retention_days,number,30,2026-12-06 19:37:43.498721+00
