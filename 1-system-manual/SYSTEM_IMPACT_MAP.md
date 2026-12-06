@@ -1364,7 +1364,7 @@ Kill-switch is **DB-backed per-mode**: `isKillSwitchTripped(mode)` (`guardrail-p
 > | `move-ledger-check.mjs` | proves each moved passage arrived unchanged, once, and left its source | a move ledger JSON | **blocking in CI** for both move ledgers (B-TOKEN-ECONOMY P5, B-WORKFLOW-IMPROVE Q10) |
 > | `skill-cites.mjs` | lists every pinned skill-line citation in the citing corpora and the cited text at a ref | the step skills and the corpora at a ref | the skill file names |
 > | CI step "Enum parity (advisory, not required)" | database enum declarations in the schema against `pg_enum` in the CI database, both directions | `vitest.enum-parity.config.ts` | the CI database migrations; `continue-on-error`, so it never decides the required result |
-> | `dt-typescript-lsp@skills-dir` plugin | the Claude Code code-navigation tool (`#1038`) | `typescript-language-server` | **kept as a convenience; `code-refs.mjs` is the recorded instrument** (scope :148): the plugin is per-laptop and has no ref |
+> | `dt-typescript-lsp@skills-dir` plugin | the Claude Code code-navigation tool (`#1038`) | `typescript-language-server` | **TURNED OFF 2026-12-06 (KD-212); `code-refs.mjs` is the only code search** (scope :148): the plugin was per-laptop, had no ref, and held about 0.8-0.95 GB per session |
 >
 > **Cross-cutting state:** none written; every aid is read-only and prints to stdout. **Blast radius of a change:** `closeout.mjs` follows the checker automatically; `skill-cites.mjs` and `move-ledger-check.mjs` are what prove a skill or rules-file move, so changing them changes what a move can claim. **Not yet delivered:** the governance-prose search index (OBJ-12) waits on sprint row 5b `B-CONVERSATION-INDEX` (`#1262`).
 
