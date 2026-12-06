@@ -1,0 +1,4 @@
+asset_class,cem,count,avg_friction_fraction,mn,mx
+crypto_spot,maker,197,0.012675,0.012500,0.013000
+xstock_spot,maker,768,0.001300,0.001300,0.001300
+xstock_spot,taker,989,0.002501,0.002500,0.003000

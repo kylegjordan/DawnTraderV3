@@ -1,0 +1,55 @@
+CENSUS vts_open_trades at a7179dc9b (working tree)
+table vts_open_trades: no pgTable declaration - NO pgTable declaration in the schema files: the table is reached only by raw SQL (or is declared elsewhere) - the type-aware leg does not apply
+reach (0 reached, 0 not):
+entry points touching the target (0):
+raw SQL (99 lines, 50 with a keyword on the line) - TEXT MATCH - every line naming the table; [sql] marks an SQL keyword or call on the same line (a multi-line query names the table on a line of its own, so unmarked lines are kept). Not type-checked; includes comments; misses a table name built at runtime
+  [sql] server/index.ts:982  // ─── B79.0g: Rehydrate open VTS trades from vts_open_trades ───
+  [sql] server/routes.ts:7687  FROM vts_open_trades
+  [sql] server/routes.ts:7937  FROM vts_open_trades
+  [sql] server/routes/vts.ts:1542  FROM vts_open_trades
+  [sql] server/services/asset-name-resolver.ts:319  SELECT DISTINCT symbol FROM vts_open_trades WHERE asset_class LIKE 'crypto%'
+  [sql] server/services/data-archive/archive-count-estimate.ts:24  * `DELETE FROM ${spec.table}`) ranges only over PLAIN_RETENTION_TABLES (xstock_qd_probe_history, vts_open_trades,
+  [sql] server/services/exit-strategy-replay-service.ts:241  * from vts_open_trades by the ORIGINAL open id (= originalSignalId), NOT the
+  [sql] server/services/exit-strategy-replay-service.ts:256  SELECT calibration_state FROM vts_open_trades WHERE id = ${vtsOpenTradeId} LIMIT 1
+  [sql] server/services/factor-replay-core.ts:66  * canonical-sourced from `vts_open_trades WHERE closed=true`. Trades before
+  [sql] server/services/factor-replay-core.ts:151  * Load closed VTS trades from `vts_open_trades WHERE closed=true` for trades
+  [sql] server/services/factor-replay-core.ts:179  FROM vts_open_trades
+  [sql] server/services/vts-rail-reporting.ts:447  const res = await db.execute(sql`SELECT id, closed, closed_at FROM vts_open_trades WHERE id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`);
+  [sql] server/services/vts-runner.ts:780  // B-NEW-36 (2026-05-20): lifecycle marker hydrated from vts_open_trades.state.
+  [sql] server/services/vts-runner.ts:1242  // B79.0g — rehydrate the in-memory Map from vts_open_trades at server boot.
+  [sql] server/services/vts-trade-persistence.ts:17  * Q1: NEW table `vts_open_trades` — separate from closed_trades to keep
+  [sql] server/services/vts-trade-persistence.ts:30  * Q5: ATOMIC close-time migration — DELETE-from-vts_open_trades +
+  [sql] server/services/vts-trade-persistence.ts:95  // B-NEW-36: lifecycle marker hydrated from the new vts_open_trades.state
+  [sql] server/services/vts-trade-persistence.ts:141  INSERT INTO vts_open_trades (
+  [sql] server/services/vts-trade-persistence.ts:194  UPDATE vts_open_trades
+  [sql] server/services/vts-trade-persistence.ts:205  UPDATE vts_open_trades
+  [sql] server/services/vts-trade-persistence.ts:240  UPDATE vts_open_trades
+  [sql] server/services/vts-trade-persistence.ts:283  UPDATE vts_open_trades
+  [sql] server/services/vts-trade-persistence.ts:344  FROM vts_open_trades
+  [sql] server/services/vts-trade-persistence.ts:406  const existing = await db.execute<{ count: string }>(sql`SELECT COUNT(*) AS count FROM vts_open_trades WHERE closed = false AND ${VTS_OPEN_TRADES_EXCLUDE_SHADOW
+  [sql] scripts/analysis/b1250_step7_five_session.sql:78  from vts_open_trades where asset_class='xstock_spot' and opened_at >= '2026-11-07T19:06:27Z' and opened_at < '2026-11-14T01:00:00Z' and context ? 'levelRebase')
+  [sql] scripts/analysis/b1250_step7_five_session.sql:83  from vts_open_trades where asset_class='xstock_spot' and opened_at >= '2026-11-07T19:06:27Z' and opened_at < '2026-11-14T01:00:00Z' and context->'levelRebase'->
+  [sql] scripts/analysis/b1250_step7_five_session.sql:88  from vts_open_trades where asset_class='xstock_spot' and opened_at >= '2026-11-07T19:06:27Z' and opened_at < '2026-11-14T01:00:00Z' and context ? 'levelRebase')
+  [sql] scripts/analysis/b1250_step9_reread.sql:57  from vts_open_trades where asset_class='xstock_spot' and opened_at >= '2026-11-15T04:22:48Z' and opened_at < '2026-11-21T01:00:00Z' and context ? 'levelRebase')
+  [sql] scripts/analysis/b1250_step9_reread.sql:68  from vts_open_trades where asset_class='xstock_spot' and opened_at >= '2026-11-15T04:22:48Z' and opened_at < '2026-11-21T01:00:00Z' and context ? 'levelRebase'
+  [sql] scripts/analysis/b1250_step9_reread.sql:71  select chosen_entry_mode, entry_fill_policy, count(*) n, count(*) filter (where context ? 'levelRebase') has_rb from vts_open_trades
+  [sql] scripts/analysis/b_xstock_fee_contract_verify.sql:26  FROM vts_open_trades
+  [sql] scripts/analysis/b_xstock_fee_contract_verify.sql:42  FROM vts_open_trades
+  [sql] scripts/analysis/b_xstock_fee_contract_verify.sql:56  SELECT 'vts' AS surface, asset_class, entry_fee_rate FROM vts_open_trades WHERE opened_at >= :'deploy_at'::timestamptz
+  [sql] scripts/analysis/b_xstock_fee_contract_verify.sql:101  SELECT asset_class, chosen_entry_mode, entry_fee_rate, NULL::numeric, opened_at FROM vts_open_trades
+  [sql] scripts/analysis/cohort_composition.sql:147  from vts_open_trades v, bounds
+  [sql] scripts/analysis/cohort_composition_b2.sql:28  --   `S` is drawn from `vts_open_trades`. `eval-cycle.ts:1179` `registerOpenVtsTrade` sits
+  [sql] scripts/analysis/cohort_composition_b2.sql:141  from vts_open_trades v, bounds
+  [sql] scripts/analysis/cohort_composition_b2_decomp.sql:28  --   `S` is drawn from `vts_open_trades`. `eval-cycle.ts:1179` `registerOpenVtsTrade` sits
+  [sql] scripts/analysis/cohort_composition_b2_decomp.sql:65  from vts_open_trades v, bounds
+  [sql] scripts/analysis/ir_ceiling_distribution.sql:64  from vts_open_trades v
+  ... 59 more (--json)
+searched: {"ref":"a7179dc9b (working tree)","typescript_program_files":null,"import_graph_files":1583,"start_files":["server/index.ts"],"server_files_scanned_for_entry_points":698,"entry_point_lines_total":183,"pm2_entries":2,"systemd_unit_files":55,"raw_sql_files_scanned":1146}
+cannot see:
+  - type-aware uses: --path and --table run no language-server search, so readers of the target are seen only as import edges (leg 2) or raw text (--table)
+  - string-keyed access (obj[name], route strings, config keys, JSON)
+  - shell, Python and systemd files are read for entry-point lines only, never as importers
+  - import() with a computed path, and require() of a computed path (no edge in the reach graph)
+  - routes reached by HTTP string (an API path is reach by request, not by import)
+  - systemd units and cron on a host but not in this repo; PM2 runs dist/ build output, mapped back to server/index.ts by assumption
+  - entry points not using .start / setInterval / cron.schedule / cron.createTask / cronRegistry.register (setTimeout chains, event listeners, queue consumers)

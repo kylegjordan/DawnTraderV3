@@ -1,0 +1,75 @@
+{
+  "tool": "code-refs.mjs",
+  "tool_version": "1.0",
+  "root": "C:\\DawnTraderV3-new",
+  "symbol": "closeOutcomeClass",
+  "ts_version": "5.6.3",
+  "tsconfigs": [
+    "tsconfig.json",
+    "server/tsconfig.json",
+    "(test files added)"
+  ],
+  "program_files": 1413,
+  "unresolved_surfaces": [
+    "raw SQL strings (table and column names in sql`...` or text queries)",
+    "string-keyed access (obj[name], route strings, config keys, JSON)",
+    "dynamic import() with a computed path, require() of a computed path",
+    "JavaScript (.mjs/.js/.cjs) anywhere, and shell, Python and systemd files: none is in either TypeScript program. scripts/ holds most of the JavaScript, including the crew tooling itself",
+    "TypeScript outside both tsconfig includes (client/src, shared, server): scripts/ is the largest (about 40 files), then docs/, e2e/, tests/, types/, chaplet/, diagnostics/ and the root config files (drizzle, vite, vitest, playwright, tailwind); and server/legacy and build output, excluded"
+  ],
+  "declaration": {
+    "file": "server/services/trade-close-reason.ts",
+    "line": 60
+  },
+  "counts": {
+    "references_total": 7,
+    "uses": 6,
+    "definitions": 1,
+    "files_total": 3,
+    "files_with_uses": 2
+  },
+  "references": [
+    {
+      "file": "server/services/dashboard-metrics.ts",
+      "line": 13,
+      "is_definition": false,
+      "text": "import { closeOutcomeClass } from './trade-close-reason';"
+    },
+    {
+      "file": "server/services/dashboard-metrics.ts",
+      "line": 154,
+      "is_definition": false,
+      "text": "const cls = closeOutcomeClass(r.closeReason);"
+    },
+    {
+      "file": "server/services/trade-close-reason.ts",
+      "line": 60,
+      "is_definition": true,
+      "text": "export function closeOutcomeClass(reason: string | null | undefined): CloseOutcomeClass | 'unknown' {"
+    },
+    {
+      "file": "server/tests/unit/b-close-writer-costs-outcome-rule.test.ts",
+      "line": 45,
+      "is_definition": false,
+      "text": "TRADE_CLOSE_REASON_CLASS, NON_OUTCOME_CLOSE_REASONS, BOOKED_CLOSE_REASONS, EXIT_CONDITION_TYPES, closeOutcomeClass,"
+    },
+    {
+      "file": "server/tests/unit/b-close-writer-costs-outcome-rule.test.ts",
+      "line": 66,
+      "is_definition": false,
+      "text": "expect(closeOutcomeClass('stop_hit')).toBe('booked');"
+    },
+    {
+      "file": "server/tests/unit/b-close-writer-costs-outcome-rule.test.ts",
+      "line": 67,
+      "is_definition": false,
+      "text": "expect(closeOutcomeClass('never_filled')).toBe('non_outcome');"
+    },
+    {
+      "file": "server/tests/unit/b-close-writer-costs-outcome-rule.test.ts",
+      "line": 69,
+      "is_definition": false,
+      "text": "expect(closeOutcomeClass(r as string | null | undefined)).toBe('unknown');"
+    }
+  ]
+}

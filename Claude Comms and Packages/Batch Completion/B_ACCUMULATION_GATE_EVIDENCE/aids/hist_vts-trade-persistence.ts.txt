@@ -1,0 +1,24 @@
+HISTORY server/services/vts-trade-persistence.ts at origin/migration/aws-supabase (e9be6fbf388a; no fetch performed): 12 commits, 10 attributed to 9 batches, 2 unattributed
+  B-CLASS-LEG-FILL-MODE  [40b438847]  docs: B_CLASS_LEG_FILL_MODE_COMPLETION_REPORT.md, B_CLASS_LEG_FILL_MODE_PRE_AUDIT.md, B_CLASS_LEG_FILL_MODE_SCOPE.md
+  B-VTS-NO-DECISION-VALVE  [b24b755cd]  docs: B_VTS_NO_DECISION_VALVE_COMPLETION_REPORT.md, B_VTS_NO_DECISION_VALVE_PRE_AUDIT.md, B_VTS_NO_DECISION_VALVE_SCOPE.md
+  B-PRICE-SIDE-BY-JOB  [f02e5190f]  docs: B_PRICE_SIDE_BY_JOB_8A_P2_PROGRESS_REPORT.md, B_PRICE_SIDE_BY_JOB_8A_P3_PROGRESS_REPORT.md, B_PRICE_SIDE_BY_JOB_1250_PRE_AUDIT.md, B_PRICE_SIDE_BY_JOB_1250_SCOPE.md, B_PRICE_SIDE_BY_JOB_8A_P3_SCOPE_AUDIT_AND_PLAN.md, B_PRICE_SIDE_BY_JOB_8A_P4A_SCOPE.md, B_PRICE_SIDE_BY_JOB_8A_P4C_MIDNIGHT_END_PRE_AUDIT.md, B_PRICE_SIDE_BY_JOB_8A_P4_SCOPE.md, B_PRICE_SIDE_BY_JOB_8A_SCOPE.md, B_PRICE_SIDE_BY_JOB_8C_OFF_REMOVAL_PRE_AUDIT.md, B_PRICE_SIDE_BY_JOB_8C_OFF_REMOVAL_SCOPE.md, B_PRICE_SIDE_BY_JOB_KD19_PRE_AUDIT.md, B_PRICE_SIDE_BY_JOB_KD19_SCOPE.md, B_PRICE_SIDE_BY_JOB_PRE_AUDIT.md, B_PRICE_SIDE_BY_JOB_SCOPE.md
+  B-TRADE-TIER-REGISTER  [f3d5fa54a]  docs: B_TRADE_TIER_REGISTER_COMPLETION_REPORT.md, B_TRADE_TIER_REGISTER_PRE_AUDIT.md, B_TRADE_TIER_REGISTER_SCOPE.md
+  P19-B7.2d  [127c6d845]  docs: P19_B7_2d_COMPLETION_REPORT.md, P19_B7_2d_PRE_AUDIT.md, P19_B7_2d_SCOPE.md
+  P19-B7.2c  [b48aef51f]  docs: P19_B7_2c_COMPLETION_REPORT.md, P19_B7_2c_PRE_AUDIT.md, P19_B7_2c_SCOPE.md
+  P19-B7.2b  [a9480e4f8]  docs: P19_B7_2b_COMPLETION_REPORT.md, P19_B7_2b_PRE_AUDIT.md, P19_B7_2b_SCOPE.md
+  B-NEW-36  [4a997eae2]  docs: B-NEW-36_COMPLETION_REPORT.md, B_NEW_36_POLL_RECONCILE_COMPLETION_REPORT.md, B_NEW_36_b_COMPLETION_REPORT.md, B-NEW-36_PRE_AUDIT.md, B-NEW-36_SCOPE.md, B_NEW_36_PRE_AUDIT.md, B_NEW_36_SCOPE.md
+  B79.0g  [79774aa51 6542dccb6]  docs: BATCH_79_0g_COMPLETION_REPORT.md, BATCH_79_0g_tx_COMPLETION_REPORT.md, B79_0g_scope_review_rev1_reply.md, B79_0g_tx_pre_audit_review_rev1.md, BATCH_79_0g_SCOPE.md, BATCH_79_0g_tx_PRE_AUDIT.md, BATCH_79_0g_tx_SCOPE.md
+unattributed (2):
+  1c5c8839f 2026-07-03 P19-B-RENAME W3-B1: paper_sim_trades -> closed_trades (atomic bundle; the both-systems closed-trade 
+  f3cbe2d14 2026-06-25 reorg-B4: shadow-trade telemetry layer (selection-quality data engine)
+1-system-manual/RUNNING_ISSUES.md: 6 entries cite vts-trade-persistence.ts
+  :100 - **#599 ✅ RESOLVED 2026-08-06 by `B-TRADE-TIER-REGISTER` (head corrected 2026-09-30 by CC-A, B-PLAN-CURRENCY-CHECK OBJ-8; the RESOLVED line
+  :412 - **#406 — [B-RENAME W3 Deploy-2 finding, Langston Step-8 CONFIRMED 2026-07-03] `closed_trades` has ZERO VTS writers — the vts-trade-persist
+  :474 - **#388 — Shadow rehydration fail-direction: make `rtb_shadow_pairings` authoritative on restart; quarantine ambiguous rows (never default-
+  :609 - **#390 — `rtb_shadow_pool_members` retention sweep (reorg-B4.1, 2026-06-26). HOME: B9 / paper-active turn-on. OPEN (dormant-safe).** reorg
+  :2620 ### #623 OPEN 2026-07-30 (CC-A, Kyle-directed, Langston-ruled) — ★★ B-MEASURE-GATE LEGS 2 + 3: CONVERT MEASUREMENT/PROCESS RULES INTO MECHAN
+  :10367 ### #1075 CLOSED 2026-11-06 — opened 2026-09-22 (CC-C; found while enumerating `3n.q3`'s valve set; a second reader, claim-only, found the c
+1-system-manual/pm/DECISIONS.md: 0 entries cite vts-trade-persistence.ts
+1-system-manual/DELETED_COMPONENTS_LOG.md: 1 entry cite vts-trade-persistence.ts
+  :881 ## 2026-08-06 — B-TRADE-TIER-REGISTER (#599): two deleters removed (rule 18)
+not covered: batch-ids only in commit bodies; issues citing the component by prose name, not file name; history before the first commit of the path; phase-scoped sub-batch ids (e.g. P19-B8.5l): the parent-document fallback matches only B<number> ids; ledger rows are matched by BASENAME, so a duplicated basename (index.ts, types.ts, friction.ts and others) cites every file of that name; former names are proven by one rename (paper-portfolio-manager.ts); multi-hop renames are not tested

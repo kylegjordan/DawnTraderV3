@@ -1,0 +1,12 @@
+asset_class,chosen_entry_mode,entry_fee_rate,count
+crypto_spot,maker,0.004000,626
+crypto_spot,taker,0.008000,237
+xstock_spot,maker,-0.000200,420
+xstock_spot,maker,0.004000,38
+xstock_spot,taker,0.001000,811
+xstock_spot,taker,0.008000,236
+asset_class,chosen_entry_mode,avg_entry_fee_over_notional,count
+crypto_spot,maker,0.004000,486
+crypto_spot,taker,0.008000,237
+xstock_spot,maker,0.000233,301
+xstock_spot,taker,0.002578,1047

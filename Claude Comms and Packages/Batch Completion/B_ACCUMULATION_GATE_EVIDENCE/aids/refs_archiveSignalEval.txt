@@ -1,0 +1,171 @@
+{
+  "tool": "code-refs.mjs",
+  "tool_version": "1.0",
+  "root": "C:\\DawnTraderV3-new",
+  "symbol": "archiveSignalEval",
+  "ts_version": "5.6.3",
+  "tsconfigs": [
+    "tsconfig.json",
+    "server/tsconfig.json",
+    "(test files added)"
+  ],
+  "program_files": 1413,
+  "unresolved_surfaces": [
+    "raw SQL strings (table and column names in sql`...` or text queries)",
+    "string-keyed access (obj[name], route strings, config keys, JSON)",
+    "dynamic import() with a computed path, require() of a computed path",
+    "JavaScript (.mjs/.js/.cjs) anywhere, and shell, Python and systemd files: none is in either TypeScript program. scripts/ holds most of the JavaScript, including the crew tooling itself",
+    "TypeScript outside both tsconfig includes (client/src, shared, server): scripts/ is the largest (about 40 files), then docs/, e2e/, tests/, types/, chaplet/, diagnostics/ and the root config files (drizzle, vite, vitest, playwright, tailwind); and server/legacy and build output, excluded"
+  ],
+  "declaration": {
+    "file": "server/services/data-archive/signal-eval-archiver.ts",
+    "line": 315
+  },
+  "counts": {
+    "references_total": 23,
+    "uses": 22,
+    "definitions": 1,
+    "files_total": 7,
+    "files_with_uses": 7
+  },
+  "references": [
+    {
+      "file": "server/asset_classes/xstock_spot/eval-cycle.ts",
+      "line": 652,
+      "is_definition": false,
+      "text": "const { archiveSignalEval } = await import('../../services/data-archive/signal-eval-archiver.js');"
+    },
+    {
+      "file": "server/asset_classes/xstock_spot/eval-cycle.ts",
+      "line": 721,
+      "is_definition": false,
+      "text": "const { archiveSignalEval } = await import('../../services/data-archive/signal-eval-archiver.js');"
+    },
+    {
+      "file": "server/core/rtb/ready_to_buy_service.ts",
+      "line": 1523,
+      "is_definition": false,
+      "text": "const { archiveSignalEval } = await import('../../services/data-archive/signal-eval-archiver.js');"
+    },
+    {
+      "file": "server/core/rtb/ready_to_buy_service.ts",
+      "line": 2239,
+      "is_definition": false,
+      "text": "const { archiveSignalEval } = await import('../../services/data-archive/signal-eval-archiver.js');"
+    },
+    {
+      "file": "server/core/rtb/ready_to_buy_service.ts",
+      "line": 2795,
+      "is_definition": false,
+      "text": "const { archiveSignalEval } = await import('../../services/data-archive/signal-eval-archiver.js');"
+    },
+    {
+      "file": "server/services/active-execution-engine.ts",
+      "line": 2627,
+      "is_definition": false,
+      "text": "const { archiveSignalEval } = await import('./data-archive/signal-eval-archiver.js');"
+    },
+    {
+      "file": "server/services/active-execution-engine.ts",
+      "line": 2663,
+      "is_definition": false,
+      "text": "const { archiveSignalEval } = await import('./data-archive/signal-eval-archiver.js');"
+    },
+    {
+      "file": "server/services/active-execution-engine.ts",
+      "line": 2681,
+      "is_definition": false,
+      "text": "const { archiveSignalEval } = await import('./data-archive/signal-eval-archiver.js');"
+    },
+    {
+      "file": "server/services/active-execution-engine.ts",
+      "line": 8085,
+      "is_definition": false,
+      "text": "const { archiveSignalEval } = await import('./data-archive/signal-eval-archiver.js');"
+    },
+    {
+      "file": "server/services/active-execution-engine.ts",
+      "line": 8106,
+      "is_definition": false,
+      "text": "const { archiveSignalEval } = await import('./data-archive/signal-eval-archiver.js');"
+    },
+    {
+      "file": "server/services/active-execution-engine.ts",
+      "line": 8182,
+      "is_definition": false,
+      "text": "const { archiveSignalEval } = await import('./data-archive/signal-eval-archiver.js');"
+    },
+    {
+      "file": "server/services/active-execution-engine.ts",
+      "line": 8612,
+      "is_definition": false,
+      "text": "const { archiveSignalEval } = await import('./data-archive/signal-eval-archiver.js');"
+    },
+    {
+      "file": "server/services/data-archive/signal-eval-archiver.ts",
+      "line": 299,
+      "is_definition": false,
+      "text": "archiveSignalEval({"
+    },
+    {
+      "file": "server/services/data-archive/signal-eval-archiver.ts",
+      "line": 315,
+      "is_definition": true,
+      "text": "export function archiveSignalEval(input: SignalEvalArchiveInput): void {"
+    },
+    {
+      "file": "server/services/signal-orchestrator.ts",
+      "line": 1403,
+      "is_definition": false,
+      "text": "const { archiveSignalEval } = await import('./data-archive/signal-eval-archiver.js');"
+    },
+    {
+      "file": "server/services/signal-orchestrator.ts",
+      "line": 2120,
+      "is_definition": false,
+      "text": "const { archiveSignalEval } = await import('./data-archive/signal-eval-archiver.js');"
+    },
+    {
+      "file": "server/services/vts-runner.ts",
+      "line": 3130,
+      "is_definition": false,
+      "text": "const { archiveSignalEval, buildBarProvenance } = await import('./data-archive/signal-eval-archiver.js');"
+    },
+    {
+      "file": "server/services/vts-runner.ts",
+      "line": 6029,
+      "is_definition": false,
+      "text": "const { archiveSignalEval, buildBarProvenance } = await import('./data-archive/signal-eval-archiver.js');"
+    },
+    {
+      "file": "server/services/vts-runner.ts",
+      "line": 6120,
+      "is_definition": false,
+      "text": "const { archiveSignalEval, buildBarProvenance } = await import('./data-archive/signal-eval-archiver.js');"
+    },
+    {
+      "file": "server/tests/unit/p19-b5a-reject-capture.test.ts",
+      "line": 46,
+      "is_definition": false,
+      "text": "archiveSignalEval,"
+    },
+    {
+      "file": "server/tests/unit/p19-b5a-reject-capture.test.ts",
+      "line": 99,
+      "is_definition": false,
+      "text": "archiveSignalEval({"
+    },
+    {
+      "file": "server/tests/unit/p19-b5a-reject-capture.test.ts",
+      "line": 110,
+      "is_definition": false,
+      "text": "archiveSignalEval({"
+    },
+    {
+      "file": "server/tests/unit/p19-b5a-reject-capture.test.ts",
+      "line": 121,
+      "is_definition": false,
+      "text": "archiveSignalEval({"
+    }
+  ]
+}

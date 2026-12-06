@@ -1,0 +1,28 @@
+column_name,data_type,column_default
+id,text,
+symbol,text,
+asset_class,text,
+entry_price,numeric,
+stop_loss,numeric,
+take_profit,numeric,
+position_size,numeric,
+dollar_value,numeric,
+quantity,numeric,
+regime,text,
+signal_type,text,
+strategy,text,
+pool,text,
+opened_at,timestamp with time zone,
+context,jsonb,'{}'::jsonb
+inserted_at,timestamp with time zone,now()
+updated_at,timestamp with time zone,now()
+closed,boolean,false
+closed_at,timestamp with time zone,
+state,character varying,'open'::character varying
+calibration_state,text,'pre_calibration_xstock_2026_05'::text
+chosen_entry_mode,character varying,
+entry_fee_rate,numeric,
+maker_limit_price,numeric,
+maker_deadline,timestamp without time zone,
+entry_fill_policy,character varying,
+maker_placed_at,timestamp with time zone,

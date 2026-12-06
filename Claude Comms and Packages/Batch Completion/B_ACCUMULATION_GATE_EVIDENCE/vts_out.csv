@@ -1,0 +1,11 @@
+SET
+k,constant_name,value,c
+rc,exit_decision_archive.hot_retention_days,30,
+rc,vts_open_trades.closed_gc_retention_days,365,
+hot_min,vts,2026-11-01 00:05:32.395+00,8300
+manifest,unverified-legacy|warm|migrated,2026-05-01..2026-06-01,1
+manifest,source-count-matched|warm|active,2026-09-01..2026-11-01,2
+manifest,unverified-legacy|warm|active,2026-06-01..2026-09-01,3
+manifest,unverified-legacy|cold|active,2026-05-01..2026-06-01,1
+cov7d,false,,353
+cov7d,true,,1959

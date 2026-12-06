@@ -1,0 +1,66 @@
+CENSUS closedTradesTable / closed_trades at a7179dc9b (working tree)
+declared shared/schema.ts:1790; 209 type-aware uses in 8 files
+table closed_trades: closedTradesTable at shared/schema.ts:1790 - type-aware leg runs on the pgTable constant closedTradesTable
+reach (2 reached, 6 not):
+  server/scripts/replay-ablation.ts  NOT REACHED from any start file by a resolvable import - a test, a script run by hand, a string-keyed or computed import, or dead code
+  server/storage.ts  <- server/index.ts:1275 (dynamic import)
+  server/tests/integration/b-killswitch-window.test.ts  NOT REACHED from any start file by a resolvable import - a test, a script run by hand, a string-keyed or computed import, or dead code
+  server/tests/integration/b-loss-window-operator-closes-db.test.ts  NOT REACHED from any start file by a resolvable import - a test, a script run by hand, a string-keyed or computed import, or dead code
+  server/tests/integration/b-vts-rest-deadline-paper-maker-db.test.ts  NOT REACHED from any start file by a resolvable import - a test, a script run by hand, a string-keyed or computed import, or dead code
+  server/tests/integration/b-xstock-paper-trade-transition-db.test.ts  NOT REACHED from any start file by a resolvable import - a test, a script run by hand, a string-keyed or computed import, or dead code
+  server/tests/unit/b-xstock-paper-reset-routes.test.ts  NOT REACHED from any start file by a resolvable import - a test, a script run by hand, a string-keyed or computed import, or dead code
+  shared/schema.ts  <- server/index.ts:695 (dynamic import)
+entry points touching the target (0):
+raw SQL (132 lines, 65 with a keyword on the line) - TEXT MATCH - every line naming the table; [sql] marks an SQL keyword or call on the same line (a multi-line query names the table on a line of its own, so unmarked lines are kept). Not type-checked; includes comments; misses a table name built at runtime
+  [sql] server/core/rtb/ready_to_buy_service.ts:2919  SELECT closed_at FROM closed_trades
+  [sql] server/db-pool-instrument.ts:34  // callers collapse into one key; `sql:select:closed_trades=8115` is every select on that table, not one site.
+  [sql] server/routes.ts:13297  // recentCloses24h: count from closed_trades closed within last 24h.
+  [sql] server/scripts/paper-reset-3000.ts:203  SELECT count(*)::int AS n FROM closed_trades c WHERE c.mode = 'paper' AND c.closed_at IS NULL
+  [sql] server/scripts/paper-reset-3000.ts:208  const rowsBefore = await count(sql`SELECT count(*)::int AS n FROM closed_trades WHERE mode = 'paper' AND opened_at < ${runStart}`);
+  [sql] server/scripts/paper-reset-3000.ts:244  const staleAfter = await count(sql`SELECT count(*)::int AS n FROM closed_trades WHERE mode = 'paper' AND closed_at IS NULL`);
+  [sql] server/scripts/paper-reset-3000.ts:247  SELECT coalesce(close_reason, '(null)') AS reason, count(*)::int AS n FROM closed_trades
+  [sql] server/scripts/paper-reset-3000.ts:318  const rowsAfter = await count(sql`SELECT count(*)::int AS n FROM closed_trades WHERE mode = 'paper' AND opened_at < ${runStart}`);
+  [sql] server/scripts/paper-reset-3000.ts:320  SELECT count(*)::int AS n FROM closed_trades WHERE mode = 'paper' AND close_reason = 'reset' AND closed_at >= ${resetInstant}`);
+  [sql] server/scripts/replay-ablation.ts:47  *   - Active-signal path: join via signal_id → trades / closed_trades on
+  [sql] server/scripts/replay-ablation.ts:119  // Implementation: query `closed_trades` for closed trades, join by
+  [sql] server/scripts/replay-ablation.ts:141  // Join: closed_trades doesn't store signalId today (no
+  [sql] server/services/active-execution-engine.ts:8236  // B65.1-HF2 (2026-04-23): baseCurrency is NOT NULL on closed_trades. Derive from symbol.
+  [sql] server/services/active-execution-engine.ts:8870  * `.trade_id` -> `closed_trades.id` join (Step-2 ruling C-3). Until this batch neither audit write passed it, so the
+  [sql] server/services/execution/exploration-lane.ts:93  + (SELECT count(*)::int FROM closed_trades
+  [sql] server/services/execution/exploration-lane.ts:131  SELECT count(*)::int AS n FROM closed_trades
+  [sql] server/services/market-data/price-basis.ts:6  * `closed_trades.entry_price_producer` / `exit_price_producer`, and `LevelBasis.producer` — from a CLOSED
+  [sql] server/services/reserve-row-tripwire.ts:5  * 2026-09-11 20:33Z, condition 1). A standing invariant on WRITTEN `closed_trades` rows — a different object from 8g's
+  [sql] server/services/reserve-row-tripwire.ts:122  body: `A ${mode} closed trade (${r.id}, close_reason ${r.close_reason ?? 'null'}) exited on the rate-limited re-serve, and its stored row breaks the invariant: 
+  [sql] server/services/reserve-row-tripwire.ts:135  FROM closed_trades
+  [sql] server/services/vts-trade-persistence.ts:17  * Q1: NEW table `vts_open_trades` — separate from closed_trades to keep
+  [sql] server/storage.ts:3987  FROM closed_trades
+  [sql] server/storage.ts:4042  SELECT * FROM closed_trades
+  [sql] scripts/analysis/b-vts-rest-deadline-candidates.sql:31  FROM closed_trades t CROSS JOIN bounds b
+  [sql] scripts/analysis/b1250_exit_book_age.sql:11  from closed_trades where opened_at >= '2026-11-15T04:22:48Z' and opened_at < '2026-11-21T01:00:00Z' and asset_class='xstock_spot' and mode='paper' and chosen_en
+  [sql] scripts/analysis/b1250_exit_book_age.sql:18  from closed_trades where opened_at >= '2026-11-15T04:22:48Z' and opened_at < '2026-11-21T01:00:00Z' and asset_class='xstock_spot' and mode='paper' and chosen_en
+  [sql] scripts/analysis/b1250_step7_five_session.sql:48  from t left join closed_trades c on c.symbol=t.symbol and c.mode='paper' and c.asset_class='xstock_spot' and abs(extract(epoch from c.opened_at-t.captured_at))<
+  [sql] scripts/analysis/b1250_step7_five_session.sql:56  from closed_trades where opened_at >= '2026-11-07T19:06:27Z' and opened_at < '2026-11-14T01:00:00Z' and asset_class='xstock_spot' and mode='paper' group by 1,2;
+  [sql] scripts/analysis/b1250_step7_five_session.sql:62  from t left join closed_trades c on c.symbol=t.symbol and c.mode='paper' and c.asset_class='xstock_spot' and abs(extract(epoch from c.opened_at-t.captured_at))<
+  [sql] scripts/analysis/b1250_step7_five_session.sql:65  from closed_trades where opened_at >= '2026-11-07T19:06:27Z' and opened_at < '2026-11-14T01:00:00Z' and asset_class='xstock_spot' and mode='paper' and chosen_en
+  [sql] scripts/analysis/b1250_step7_five_session.sql:68  select t.symbol, t.captured_at, t.s, t.tp, c.stop_loss, c.original_stop_price, c.take_profit, c.closed_at, c.metadata->>'exitReason' er from t join closed_trade
+  [sql] scripts/analysis/b1250_step7_five_session.sql:70  select coalesce(c.metadata->'levelSpec'->'target'->>'form', 'op:'||(c.metadata->'levelSpec'->'target'->>'op'), 'none') tform, c.metadata->'levelSpec'->'stop'->>
+  [sql] scripts/analysis/b1250_step9_reread.sql:34  from t left join closed_trades c on c.symbol=t.symbol and c.mode='paper' and c.asset_class='xstock_spot' and abs(extract(epoch from c.opened_at-t.captured_at))<
+  [sql] scripts/analysis/b1250_step9_reread.sql:42  from closed_trades c where c.opened_at >= '2026-11-15T04:22:48Z' and c.opened_at < '2026-11-21T01:00:00Z' and c.asset_class='xstock_spot' and c.mode='paper' and
+  [sql] scripts/analysis/b_book_truncate_cadence.sql:3  with pop as (select distinct symbol from closed_trades where closed_at is not null and asset_class='crypto_spot' and closed_at >= '2026-09-29' and close_reason 
+  [sql] scripts/analysis/b_book_truncate_quote_reach.sql:17  from closed_trades
+  [sql] scripts/analysis/b_book_truncate_reset_gate_read.sql:22  from closed_trades
+  [sql] scripts/analysis/b_price_age_truth_terminal_read.sql:17  FROM closed_trades
+  [sql] scripts/analysis/b_price_age_truth_terminal_read.sql:35  FROM closed_trades
+  [sql] scripts/analysis/b_price_age_truth_terminal_read.sql:51  FROM closed_trades
+  ... 92 more (--json)
+searched: {"ref":"a7179dc9b (working tree)","typescript_program_files":1419,"import_graph_files":1583,"start_files":["server/index.ts"],"server_files_scanned_for_entry_points":698,"entry_point_lines_total":183,"pm2_entries":2,"systemd_unit_files":55,"raw_sql_files_scanned":1146}
+cannot see:
+  - raw SQL strings (table and column names in sql`...` or text queries)
+  - string-keyed access (obj[name], route strings, config keys, JSON)
+  - dynamic import() with a computed path, require() of a computed path
+  - JavaScript (.mjs/.js/.cjs) anywhere, and shell, Python and systemd files: none is in either TypeScript program. scripts/ holds most of the JavaScript, including the crew tooling itself
+  - TypeScript outside both tsconfig includes (client/src, shared, server): scripts/ is the largest (about 40 files), then docs/, e2e/, tests/, types/, chaplet/, diagnostics/ and the root config files (drizzle, vite, vitest, playwright, tailwind); and server/legacy and build output, excluded
+  - import() with a computed path, and require() of a computed path (no edge in the reach graph)
+  - routes reached by HTTP string (an API path is reach by request, not by import)
+  - systemd units and cron on a host but not in this repo; PM2 runs dist/ build output, mapped back to server/index.ts by assumption
+  - entry points not using .start / setInterval / cron.schedule / cron.createTask / cronRegistry.register (setTimeout chains, event listeners, queue consumers)

@@ -1,0 +1,135 @@
+HISTORY server/storage.ts at origin/migration/aws-supabase (e9be6fbf388a; no fetch performed): 207 commits, 68 attributed to 34 batches, 139 unattributed
+  B-DB-UNREACHABLE-POSTURE  [906b922de 387038894]  docs: B_DB_UNREACHABLE_POSTURE_PRE_AUDIT.md, B_DB_UNREACHABLE_POSTURE_SCOPE.md
+  B-RTB-PROMOTION-RETRY-STORM  [51f680711 e940b9585]  docs: B_RTB_PROMOTION_RETRY_STORM_PRE_AUDIT.md, B_RTB_PROMOTION_RETRY_STORM_SCOPE.md
+  B-SYMBOL-CLASS-IDENTITY  [a885776ab 1353bf16f 3de722b02 e9a6dadf9]  docs: B_SYMBOL_CLASS_IDENTITY_FOLLOWUP2_PRE_AUDIT_ADDENDUM.md, B_SYMBOL_CLASS_IDENTITY_PRE_AUDIT.md, B_SYMBOL_CLASS_IDENTITY_SCOPE.md
+  B-VTS-REST-DEADLINE  [043cc70b7]  docs: B_VTS_REST_DEADLINE_PRE_AUDIT.md, B_VTS_REST_DEADLINE_SCOPE.md
+  B-XSTOCK-BID-TRIGGER-RELAND  [2d8635ed6]  docs: B_XSTOCK_BID_TRIGGER_RELAND_PROGRESS_REPORT.md, B_XSTOCK_BID_TRIGGER_RELAND_CP5_RETIREMENT_PRE_AUDIT.md, B_XSTOCK_BID_TRIGGER_RELAND_EXIT_FILL_PRE_AUDIT.md, B_XSTOCK_BID_TRIGGER_RELAND_INC2_PRE_AUDIT.md, B_XSTOCK_BID_TRIGGER_RELAND_INC4A_PRE_AUDIT.md, B_XSTOCK_BID_TRIGGER_RELAND_INC4B_PRE_AUDIT.md, B_XSTOCK_BID_TRIGGER_RELAND_INC4C_PRE_AUDIT.md, B_XSTOCK_BID_TRIGGER_RELAND_INCA_PRE_AUDIT.md, B_XSTOCK_BID_TRIGGER_RELAND_INCB_PRE_AUDIT.md, B_XSTOCK_BID_TRIGGER_RELAND_INCC_PRE_AUDIT.md, B_XSTOCK_BID_TRIGGER_RELAND_PRE_AUDIT.md, B_XSTOCK_BID_TRIGGER_RELAND_SCOPE.md
+  B-ALERT-INSERT-CONTRACT  [7714d0fdb]  docs: B_ALERT_INSERT_CONTRACT_COMPLETION_REPORT.md, B_ALERT_INSERT_CONTRACT_PRE_AUDIT.md, B_ALERT_INSERT_CONTRACT_SCOPE.md
+  B-CLOSE-WRITER-COSTS  [72daf9285 5c0a345ab 613d3df7a 493d233a1 b3583659e]  docs: B_CLOSE_WRITER_COSTS_COMPLETION_REPORT.md, B_CLOSE_WRITER_COSTS_PRE_AUDIT.md, B_CLOSE_WRITER_COSTS_SCOPE.md
+  B-PRICE-SIDE-BY-JOB  [5fadd1ad0]  docs: B_PRICE_SIDE_BY_JOB_8A_P2_PROGRESS_REPORT.md, B_PRICE_SIDE_BY_JOB_8A_P3_PROGRESS_REPORT.md, B_PRICE_SIDE_BY_JOB_1250_PRE_AUDIT.md, B_PRICE_SIDE_BY_JOB_1250_SCOPE.md, B_PRICE_SIDE_BY_JOB_8A_P3_SCOPE_AUDIT_AND_PLAN.md, B_PRICE_SIDE_BY_JOB_8A_P4A_SCOPE.md, B_PRICE_SIDE_BY_JOB_8A_P4C_MIDNIGHT_END_PRE_AUDIT.md, B_PRICE_SIDE_BY_JOB_8A_P4_SCOPE.md, B_PRICE_SIDE_BY_JOB_8A_SCOPE.md, B_PRICE_SIDE_BY_JOB_8C_OFF_REMOVAL_PRE_AUDIT.md, B_PRICE_SIDE_BY_JOB_8C_OFF_REMOVAL_SCOPE.md, B_PRICE_SIDE_BY_JOB_KD19_PRE_AUDIT.md, B_PRICE_SIDE_BY_JOB_KD19_SCOPE.md, B_PRICE_SIDE_BY_JOB_PRE_AUDIT.md, B_PRICE_SIDE_BY_JOB_SCOPE.md
+  B-BALANCE-SESSION-PAIRING  [4b54a052b]  docs: B_BALANCE_SESSION_PAIRING_COMPLETION_REPORT.md, B_BALANCE_SESSION_PAIRING_PRE_AUDIT.md, B_BALANCE_SESSION_PAIRING_SCOPE.md
+  B-RTB-QUEUED-STATUS-SWEEP  [7ae6329f6]  docs: B_RTB_QUEUED_STATUS_SWEEP_COMPLETION_REPORT.md, B_RTB_QUEUED_STATUS_SWEEP_PRE_AUDIT.md, B_RTB_QUEUED_STATUS_SWEEP_SCOPE.md
+  B-RTB-ADMISSION-TIEBREAK-LIVE  [b7ab18989 005811335 737ed92b9]  docs: B_RTB_ADMISSION_TIEBREAK_LIVE_COMPLETION_REPORT.md, B_RTB_ADMISSION_TIEBREAK_LIVE_PRE_AUDIT.md, B_RTB_ADMISSION_TIEBREAK_LIVE_SCOPE.md
+  B-LOSS-WINDOW-OPERATOR-CLOSES  [78d85f5d6]  docs: B_LOSS_WINDOW_OPERATOR_CLOSES_PRE_AUDIT.md, B_LOSS_WINDOW_OPERATOR_CLOSES_SCOPE.md
+  B-HEALTH-CHECK-REMOVAL  [3b4df5bf5]  docs: B_HEALTH_CHECK_REMOVAL_COMPLETION_REPORT.md, B_HEALTH_CHECK_REMOVAL_PRE_AUDIT.md, B_HEALTH_CHECK_REMOVAL_SCOPE.md
+  B-SIZING-DEC-RESTORE  [06fa8ba04 4b6845363 7219de4c7 6f97cdc2c 137208180 e41359ee8 1b4b21477 5af3acb49 05715c150]  docs: B_SIZING_DEC_RESTORE_COMPLETION_REPORT.md, B_SIZING_DEC_RESTORE_PRE_AUDIT.md, B_SIZING_DEC_RESTORE_SCOPE.md
+  B-BALANCE-TRUTH  [23f81527a 567385eae 35b38066d 6cea95a0c ea36f7726 229058da8 bf287a6a9 49135e0ca 2441821d8 ea9f49709 e67deebef b066e806d 5c9cc389d]  docs: B_BALANCE_TRUTH_COMPLETION_REPORT.md, B_BALANCE_TRUTH_PRE_AUDIT.md, B_BALANCE_TRUTH_SCOPE.md
+  B-EXIT-PROVENANCE  [6f09f2945]  docs: B_EXIT_PROVENANCE_COMPLETION_REPORT.md, B_EXIT_PROVENANCE_PRE_AUDIT.md, B_EXIT_PROVENANCE_SCOPE.md
+  B-EPOCH-KEYING-PARITY  [60e53fe36]  docs: B_EPOCH_KEYING_PARITY_COMPLETION_REPORT.md, B_EPOCH_KEYING_PARITY_PRE_AUDIT.md, B_EPOCH_KEYING_PARITY_SCOPE.md
+  B-PHANTOM-FILL-RECONSTRUCT  [9813fdb41]  docs: B_PHANTOM_FILL_RECONSTRUCT_COMPLETION_REPORT.md, B_PHANTOM_FILL_RECONSTRUCT_PRE_AUDIT.md, B_PHANTOM_FILL_RECONSTRUCT_SCOPE.md
+  B-TRADE-TIER-REGISTER  [f3d5fa54a]  docs: B_TRADE_TIER_REGISTER_COMPLETION_REPORT.md, B_TRADE_TIER_REGISTER_PRE_AUDIT.md, B_TRADE_TIER_REGISTER_SCOPE.md
+  B-KILLSWITCH-WINDOW  [bd4f2b5d6 f906b3f46]  docs: B_KILLSWITCH_WINDOW_COMPLETION_REPORT.md, B_KILLSWITCH_WINDOW_SCOPE.md
+  B-PROMOTION-RACE-FIX  [7aaac8073 6cf47362c]  docs: B_PROMOTION_RACE_FIX_COMPLETION_REPORT.md, B_PROMOTION_RACE_FIX_PRE_AUDIT.md, B_PROMOTION_RACE_FIX_SCOPE.md
+  B-RANKING-COMPONENT-CAPTURE  [785863921]  docs: B_RANKING_COMPONENT_CAPTURE_COMPLETION_REPORT.md, B_RANKING_COMPONENT_CAPTURE_PRE_AUDIT.md, B_RANKING_COMPONENT_CAPTURE_SCOPE.md
+  P19-B8.5  [347e9534b]  docs: P19_B8_5_PRE_AUDIT.md, P19_B8_5_SWITCH_ON_SCOPE.md
+  P19-B8.2  [3ac778d0c]  docs: P19_B8_2_COMPLETION_REPORT.md, P19_B8_2_PRE_AUDIT.md, P19_B8_2_SCOPE.md
+  P19-B7.2c  [b48aef51f]  docs: P19_B7_2c_COMPLETION_REPORT.md, P19_B7_2c_PRE_AUDIT.md, P19_B7_2c_SCOPE.md
+  B6.8  [ffb737b0c]  docs: parent B6: BATCH_6_SCOPE.md
+  P19-B6.5b  [46fcd4321]  docs: P19_B6_5b_5c_COMPLETION_REPORT.md, P19_B6_5b_PRE_AUDIT.md
+  P19-B3b  [d9b312780]  docs: P19_B3b_COMPLETION_REPORT.md
+  B79.0n.RTB  [8dd10c747]  docs: B79_0n_RTB_COMPLETION_REPORT.md, B79_0n_RTB_PRE_SCOPE_combine_vs_separate.md, B79_0n_RTB_PRE_AUDIT.md, B79_0n_RTB_SCOPE.md
+  B79.0n.STRATEGY  [af99bd5dd]  docs: B79_0n_STRATEGY_COMPLETION_REPORT.md, B79_0n_STRATEGY_PRE_AUDIT.md, B79_0n_STRATEGY_SCOPE.md
+  B-NEW-43  [387b2d327]  docs: B_NEW_43_COMPLETION_REPORT.md, B_NEW_43_PHASE_1_COMPLETION_REPORT.md, B_NEW_43_CI_RECOVERY_PRE_AUDIT.md, B_NEW_43_CI_RECOVERY_SCOPE.md
+  B79.0n.STORAGE  [512429ab9 c8cb22e1c]  docs: B79_0n_STORAGE_COMPLETION_REPORT.md, B79_0n_STORAGE_PRE_AUDIT.md, B79_0n_STORAGE_SCOPE.md
+  B79.0m.a  [0a9d85588]  docs: BATCH_79_0m_a_COMPLETION_REPORT.md, BATCH_79_0m_a_SCOPE.md
+  B55  [f52c87e17]  docs: BATCH_55_COMPLETION_REPORT.md, BATCH_55_SCOPE.md
+unattributed (139):
+  0f28ed2d4 2026-11-06 WIP B-CLOSE-WRITER-COSTS P-14 (code; the default-drop migration ships the deploy after): open record
+  0f8d5fa62 2026-11-06 WIP B-CLOSE-WRITER-COSTS inc 3 Part B r2 (Langston ONE GATE: NOT YET): regime stamps promoted from m
+  1f3335463 2026-11-06 WIP B-CLOSE-WRITER-COSTS inc 3 Part A fold (Langston PROCEED): the 1,410 figure cites his Part A Dis
+  52f9d3f5a 2026-11-05 WIP B-CLOSE-WRITER-COSTS inc 3 Part B changes (Langston 22:30Z): refusals reach the screen (200 + su
+  0ff82cc25 2026-11-05 WIP B-CLOSE-WRITER-COSTS inc 3 Part A changes (Langston 22:21Z): C-1 parity block corrected, scorebo
+  384bb8af2 2026-11-05 WIP (local only) B-CLOSE-WRITER-COSTS inc 3: P-10 both operator routes close through the one chain (
+  b2f2f0f68 2026-11-05 WIP (local only, not for push yet) B-CLOSE-WRITER-COSTS inc 3a: P-15 outcome rule (vocabulary leaf, 
+  94f3869f6 2026-08-20 P19-B-PERPFEED close-out sweep: drop the orphaned feature_snapshots (table+schema+3 storage methods;
+  37a294867 2026-08-18 P19-B-PERPFEED #690 follow-up per Langston PROCEED: dead data-normalization.ts deleted (rule 18a), g
+  1c5c8839f 2026-07-03 P19-B-RENAME W3-B1: paper_sim_trades -> closed_trades (atomic bundle; the both-systems closed-trade 
+  8e5e0f111 2026-07-03 P19-B-RENAME W3-residue: engine-side PaperSim* symbol sweep (the W2-class full-forms residue)
+  e79b3c8d1 2026-07-03 P19-B-RENAME W3-B2: paper_sim_open_positions -> active_open_positions (atomic bundle: ALTER migratio
+  fee0337fd 2026-07-03 P19-B-RENAME W3-B3: paper_sim_sessions -> active_engine_sessions (atomic bundle: ALTER migration + 3
+  79d23e56e 2026-07-03 P19-B-RENAME W3-B4: paper_sim_trade_logs -> active_trade_logs (atomic bundle: ALTER migration + 3 in
+  9fe8ae6ea 2026-07-03 P19-B-RENAME Wave-1: deletions (rule 18, full dispositions)
+  a3d5c4f50 2026-03-19 Update trading platform to use database-driven filter configurations
+  189fe0b2f 2026-02-27 Batch 10: Directive 12.2.8 — Delete 3 orphaned learning services (cognitive-interpreter, event-broke
+  ea958bffe 2026-01-08 Finalize trading system by removing legacy metrics and updating scoring
+  f9f252c89 2026-01-08 Saved progress at the end of the loop
+  46c9a491d 2026-01-02 Update trading system to use new percentage-based risk management
+  9cbc84ccf 2026-01-01 Update trading platform to resolve storage type issues and improve stability
+  e3a4cd8bc 2025-12-30 Improve trading continuity and prevent duplicate signal issues
+  89626f4b5 2025-12-23 Improve trading platform performance by optimizing signal refresh cycles
+  9aafd6381 2025-12-21 Add trace logging to signal upsert operations for auditing
+  a6a5dd72c 2025-12-21 Fix database error preventing trading signals from being processed correctly
+  9df517917 2025-12-20 Remove 60-second delay for signal cleanup upon revalidation failure
+  c49e61cfb 2025-12-18 Fix expiration conflicts by cleaning up old signals before updating
+  e2d9a255c 2025-12-17 Improve trading engine stability by normalizing pair keys and controlling refresh cycles
+  b4a8d4b47 2025-12-17 Add duplicate checking for trading pairs and re-validate signals
+  1a7a91b48 2025-12-15 Improve trading engine reliability and queue management
+  417ac6f97 2025-12-15 Improve trading system with adjusted quality filters and validation session
+  e1056bcd4 2025-12-14 Add a queueing and promotion system for trading signals
+  c71a8c716 2025-12-11 Fix date filtering to correctly account for user timezones
+  f97b454bf 2025-12-11 Improve date filtering accuracy and ensure fees are calculated for manual trades
+  e3ad170a4 2025-12-11 Improve trade history filtering and add sorting to all columns
+  d61bc244c 2025-12-11 Improve trade history filtering and sorting for better data accuracy
+  644530915 2025-12-11 Improve trade history filtering and pagination accuracy
+  611ac7474 2025-12-11 Add comprehensive fee and slippage tracking to trading history
+  cdddee5c2 2025-12-09 Improve WebSocket reliability and add diagnostic endpoint
+  82a2fa6cc 2025-12-09 Ensure trading symbols are stored in a consistent format
+  ... 99 more (use --json for all)
+1-system-manual/RUNNING_ISSUES.md: 39 entries cite storage.ts
+  :78 - **#591 OPEN 2026-07-28 (CC-A; surfaced by the #558 PHASE-B PRE-DROP CENSUS — §9.5(a)+(a-ii)) — SURVIVING READERS OF THE RETIRED `finalScor
+  :146 - **#582 OPEN 2026-07-25 (CC-A; #558 A1 Step-4 deferral — Langston §9.4 condition, HOME NAMED) — THE `finalScore` TELEMETRY-READER SLICE: RE
+  :201 - **#555 ✅ CLOSED 2026-09-30 (CC-A, W40 census 2026-09-30): shipped, deployed and its acceptance observed 2026-07-22 by `B-RANKING-COMPONENT
+  :377 - **#508 CLOSED 2026-07-28 — RESOLVED by `B-PROMOTION-RACE-FIX` (CC-C, `46cba2b9c`; BATCH_CATALOG + `B_PROMOTION_RACE_FIX_COMPLETION_REPORT.
+  :382 - **#505 OPEN 2026-07-15 (Langston Step-4 find on the exploration-lane diff; CC-B fixed FORWARD in the same diff) — HISTORICAL `closed_trade
+  :464 - **#436 — [P19-B8.2 §15 sweep find, 2026-07-05] The legacy-guardrails WRITE path throws at runtime — two live callers hit the deprecated `s
+  :543 - **#484 OPEN 2026-07-10 (CC-B, by trying to adjudicate between Langston's reassurance and CC-B's alarm and discovering NEITHER IS FALSIFIAB
+  :550 - **#483 ★★ ADDENDUM-2 — LANGSTON CORRECTED THE MAGNITUDE USING THE RULE CC-A INSTALLED IN HIS `CLAUDE.md` NINETY MINUTES EARLIER, AND HE WA
+  :551 - **#483 ★ ADDENDUM (CC-A — the component is MINE; verified at both call sites and ENUMERATED from the live queue).** **★ SCOPE CORRECTION, 
+  :552 - **#483 ✅ CLOSED 2026-09-30 (CC-B, filer; closed by `#488`, RESOLVED 2026-07-11 by B-LANGSTON-QUEUE-2 — the [:500] slice is deleted and rev
+  :679 - **#81** (load-test policy, FIRST USE B79.0a) — first execution complete per entry text; policy stays documented. CLOSED.
+  :1624 ### #953 OPEN 2026-08-30 (CC-C; surfaced by a fresh reviewer attacking the draft-1 design, re-derived by me at the ref) — ⛔⛔ A LIVE EXIT ROU
+  :2727 ### #618 OPEN 2026-07-29 (CC-C measured + Langston independently re-read at `80f550f4`; **RETITLED + SEVERITY RESTATED 2026-07-29 — it is NO
+  :2967 ### #214 OPEN 2026-06-10 (item 4 step-6 throughput study, CC find + Langston code-confirm) — `health_engine` broadcast ENGINE block reads th
+  :3631 ### #666 OPEN 2026-08-07 (CC-C, filed at Langston's direction; the forensics in #665 are the argument for it) — **`guardrails_v2` HAS NO WRI
+  :4008 ### #698 CLOSED 2026-10-09 — opened 2026-08-19 (Kyle directive, verbatim intent captured; owner CC-C to scope, Langston to review — a sizing
+  :4808 ### #736 OPEN 2026-08-21 (CC-C; Langston-directed at the Step-F review, homed NOW rather than "Phase 21" at his insistence) — **THREE RAW-SQ
+  :4871 ### #734 OPEN 2026-08-21 (CC-C; found reading the 1,000-row caps for B-BALANCE-TRUTH Step E) — ★★ **THE PORTFOLIO-HEALTH DRAWDOWN GATE HAS R
+  :5258 ### #901 OPEN 2026-08-24 (CC-C; **Langston Step-4 condition 2**, measured by him at the ref) — ★ THE EPOCH **VALUE** STILL HAS TWO HOMES EVE
+  :5719 ### #910 OPEN 2026-08-26 (CC-C; **Langston's condition on the balance-curve hotfix**) — ★ THE EPOCH-READER CENSUS, RUN — AND IT IS NOT "SCOP
+  :5764 ### #917 OPEN 2026-08-27 (CC-C / Claude Analyst) — `asset-capabilities` IS ORPHANED PRE-GOVERNANCE CODE AND ITS TABLE HAS ALWAYS BEEN EMPTY 
+  :6633 ### #965 — THE SCANNER'S "ALREADY HAS AN OPEN POSITION" CHECK READS A TABLE NOTHING WRITES
+  :6812 ### #965 AMENDMENT 1 — ✅ **INVARIANT T2 *IS* ENFORCED. THE SCANNER'S CHECK IS A DEAD REDUNDANT SECOND GATE, NOT THE ENFORCEMENT. SEVERITY DR
+  :8159 ### #1006 OPEN 2026-09-05 (surfaced by the CODEX ADVISOR's first audit; every citation re-derived and the decisive branch MEASURED by CC-B) 
+  :8753 ### #1019 OPEN 2026-09-07 (CC-C) — ⚠️ **THE tsc-BASELINE PUSH GUARD REFUSED A MARKDOWN-ONLY PUSH, THEN PASSED THE IDENTICAL PUSH ON RETRY WI
+  :9271 ### #1039 OPEN 2026-09-11 (CC-A; found verifying `B-CANONICAL-BRIDGE-CHURN` U-1) — ⚠️ **EVERY SCHEDULER-REGISTRY TASK RUNS TWICE AT ITS FIRS
+  :9988 ### #1051 OPEN 2026-09-12 (CC-B, surfaced settling Langston's blocker on the `B-EXIT-POLICY-EVALUATOR` geometry leg) — ⛔⛔ **THE PATTERN POOL
+  :10509 ### #1088 OPEN 2026-09-29 (CC-C, found in `B-SIZING-DEC-RESTORE` Step 3 while reading the kill-switch write path) — **A KILL-SWITCH TRIP IS 
+  :10527 ### #1090 OPEN 2026-09-29 (Langston, `B-SIZING-DEC-RESTORE` Step-4 ruling on increment 1; recorded by CC-C) — **A LIVE ADMIN ROUTE WRITES GU
+  :10546 ### #1092 OPEN 2026-09-29 (CC-INFRA; Langston named the shape at B-CREDENTIALS-PRIVATE-REPO Step-1 F3, and Kyle's password reset MEASURED it
+  :10564 ### #1093 OPEN 2026-09-29 (CC-C; found by the guardrail provenance read Kyle asked for, re-derived at the code and measured) — **THE PAPER S
+  :10748 ### #1113 OPEN 2026-09-29 (Langston, surfaced in the `B-SIZING-DEC-RESTORE` 2d Step-4 confirm read; recorded by CC-C) — **THREE SOURCES DISA
+  :10991 ### #1147 CLOSED 2026-10-07 — opened 2026-10-02 (found by Langston during the `B-PATTERN-ENUM-DRIFT` Step-4 review; re-derived by CC-B) — **
+  :11057 ### #1154 OPEN 2026-10-06 (CC-C; Langston, `B-SIZING-DEC-RESTORE` inc3 r5 Step-4 condition 2) — THE KILL SWITCH'S LOSS COUNT INCLUDES OPERAT
+  :11076 ### #1158 ✅ CLOSED 2026-10-08 (with `#521`) — opened 2026-10-06 — ⚠️ DUPLICATE OF `#521` (2026-07-16, the same finding, homed Phase-20 fix-o
+  :11136 ### #1166 OPEN 2026-10-07 (CC-B; Langston, `B-ENGINE-HEARTBEAT-DEAD-PATHS` Step-4 r2 record item) — THE ENGINE FLAG WRITE IS A BARE UPDATE: 
+  :11183 ### #1174 OPEN 2026-10-07 (CC-C; Langston, `B-LOSS-WINDOW-OPERATOR-CLOSES` Step-4 §13 condition) — THE HARD RESET DELETES EVERY OPEN-POSITIO
+  :11807 ### #1255 CLOSED 2026-11-22 (CC-B; Kyle slotted KD-78, 2026-11-14) — THE ALERT TABLE'S DUPLICATE RULE CRASHES ITS WRITERS: THE FEED-HEALTH C
+  :11912 ### #1264 OPEN 2026-11-22 (PM Claude; found in the `#1263` provenance read) — THE DAILY AI BRIEF HAS FAILED EVERY DAY SINCE THE OCTOBER 2025
+1-system-manual/pm/DECISIONS.md: 0 entries cite storage.ts
+1-system-manual/DELETED_COMPONENTS_LOG.md: 15 entries cite storage.ts
+  :54 ## The RTB `'queued'` status reads, the promotion clean-up, the expired clean-up and three `rtb_signals` columns — DELETED 2026-10-17 (B-RTB
+  :64 ## The RTB same-setup tiebreak, `getQueuedSignal` and `skipSelfCheck` — DELETED 2026-10-17 (B-RTB-ADMISSION-TIEBREAK-LIVE, `#1190`, sprint r
+  :75 ## `system-health-check-task.ts` — the hourly System Health Check — DELETED 2026-10-02 (B-HEALTH-CHECK-REMOVAL, `#1147`; Kyle directed)
+  :292 ## 2026-07-05 — P19-B8.2: balance-policy legacy set (ghost defaults' dead siblings + a dead parallel open path + a live-data ghost row + an 
+  :548 ## 2026-06-17 — Dead RTB capacity-block insertion path (P19-B6.5b)
+  :571 ## 2026-06-17 — Redundant pattern double-emission loop + fabricated `pattern_*` strategy + leftover `cwqi` column (P19-B6.5c)
+  :828 ## 2026-07-22 — three dead ranking-component columns on `rtb_signals` (B-RANKING-COMPONENT-CAPTURE, #555)
+  :881 ## 2026-08-06 — B-TRADE-TIER-REGISTER (#599): two deleters removed (rule 18)
+  :909 ## 2026-08-18 — `FeatureEnrichmentService.saveEnrichedFeatures()` (dead method) — P19-B-PERPFEED fix-on-find (#690)
+  :916 ## 2026-08-18 — `data-normalization.ts` (dead Replit-era service, same defect class as #690) — P19-B-PERPFEED rule-18(a) deletion
+  :1115 ## 2026-09-29 — the legacy sweep — B-SIZING-DEC-RESTORE increment 2d, CC-C
+  :1477 ## 2026-11-05 — the guessing trade-record lookup and the close-anyway path — B-CLOSE-WRITER-COSTS P-1/P-3 (KD-17, KD-24), CC-A
+  :1490 ## 2026-11-05 — the unused by-symbol open-position read — B-CLOSE-WRITER-COSTS OBJ-8 (increment 2), CC-A
+  :1641 ## 2026-11-13 — `storage.getClosedTradesGlobal` — B-CLOSE-WRITER-COSTS P-14b (Langston Step-2 C-2), CC-A
+  :1647 ## 2026-11-14 — `storage.createSystemAlert` and `AlertsService.cleanupOldAlerts` — B-ALERT-INSERT-CONTRACT (`#1255`), CC-B
+not covered: batch-ids only in commit bodies; issues citing the component by prose name, not file name; history before the first commit of the path; phase-scoped sub-batch ids (e.g. P19-B8.5l): the parent-document fallback matches only B<number> ids; ledger rows are matched by BASENAME, so a duplicated basename (index.ts, types.ts, friction.ts and others) cites every file of that name; former names are proven by one rename (paper-portfolio-manager.ts); multi-hop renames are not tested

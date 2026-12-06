@@ -1,0 +1,4 @@
+exit_reason,np,count
+time_stop_unpriced,t,5
+TP_target_hit,f,8
+SL_hit,f,13

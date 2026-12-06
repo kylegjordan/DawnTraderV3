@@ -1,0 +1,1 @@
+select id::text, symbol, asset_class::text, close_reason::text, closed_at from closed_trades where id in ('8ec14a38-47f9-4c39-a0e9-9f6e29ef2292','08ea37e7-d363-4e27-8a30-298e533a6a6f','b2a1dcd3-3696-4e66-9123-6ad3f2544166');

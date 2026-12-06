@@ -1,0 +1,29 @@
+k,t,c,v,n
+CALIB,active_open_positions,crypto_spot,pre_calibration_xstock_2026_05,4
+CALIB,active_open_positions,xstock_spot,pre_calibration_xstock_2026_05,16
+CALIB,closed_trades,crypto_spot/paper,pre_calibration_xstock_2026_05,868
+CALIB,closed_trades,xstock_spot/paper,pre_calibration_xstock_2026_05,1521
+CALIB,vts_open_trades,crypto_spot,pre_calibration_xstock_2026_05,204197
+CALIB,vts_open_trades,xstock_spot,pre_calibration_xstock_2026_05,86995
+DEFAULTS,active_open_positions,calibration_state,'pre_calibration_xstock_2026_05'::text,
+DEFAULTS,active_open_positions,exchange,'kraken'::text,
+DEFAULTS,active_open_positions,id,gen_random_uuid(),
+DEFAULTS,active_open_positions,last_updated,now(),
+DEFAULTS,active_open_positions,opened_at,now(),
+DEFAULTS,active_open_positions,signal_type,'QUANT'::signal_type,
+DEFAULTS,active_open_positions,state,'open'::character varying,
+DEFAULTS,active_open_positions,trade_mode,'TARGET'::character varying,
+DEFAULTS,closed_trades,calibration_state,'pre_calibration_xstock_2026_05'::text,
+DEFAULTS,closed_trades,exchange,'kraken'::text,
+DEFAULTS,closed_trades,id,gen_random_uuid(),
+DEFAULTS,closed_trades,ladder_rungs_hit,0,
+DEFAULTS,closed_trades,phantom_fill_suspect,false,
+DEFAULTS,closed_trades,record_restored_from_position,false,
+DEFAULTS,closed_trades,signal_type,'QUANT'::signal_type,
+DEFAULTS,closed_trades,trade_mode,'TARGET'::character varying,
+DEFAULTS,vts_open_trades,calibration_state,'pre_calibration_xstock_2026_05'::text,
+DEFAULTS,vts_open_trades,closed,false,
+DEFAULTS,vts_open_trades,context,'{}'::jsonb,
+DEFAULTS,vts_open_trades,inserted_at,now(),
+DEFAULTS,vts_open_trades,state,'open'::character varying,
+DEFAULTS,vts_open_trades,updated_at,now(),

@@ -1,0 +1,9 @@
+cls,bucket,n,first_ts,last_ts
+crypto_spot,booked_outcome,716,2026-07-15 06:18:24.493+00,2026-12-06 04:10:07.72+00
+crypto_spot,manual_or_reset(booked),7,2026-10-06 15:45:45.848+00,2026-10-06 15:45:48.593+00
+crypto_spot,never_filled,140,2026-07-15 07:27:46.763+00,2026-12-06 00:34:57.451+00
+crypto_spot,still_open_at_cut,4,2026-12-05 01:01:31.653+00,2026-12-06 15:40:12.9+00
+xstock_spot,booked_outcome,1338,2026-07-16 20:20:26.478+00,2026-12-05 00:25:00.65+00
+xstock_spot,manual_or_reset(booked),10,2026-09-20 03:19:06.182+00,2026-11-13 23:52:37.396+00
+xstock_spot,never_filled,157,2026-07-16 16:26:08.449+00,2026-12-04 16:47:00.356+00
+xstock_spot,still_open_at_cut,16,2026-11-24 15:53:06.857+00,2026-12-04 22:48:40.915+00

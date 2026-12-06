@@ -1,0 +1,93 @@
+{
+  "tool": "code-refs.mjs",
+  "tool_version": "1.0",
+  "root": "C:\\DawnTraderV3-new",
+  "symbol": "insertOpenTrade",
+  "ts_version": "5.6.3",
+  "tsconfigs": [
+    "tsconfig.json",
+    "server/tsconfig.json",
+    "(test files added)"
+  ],
+  "program_files": 1419,
+  "unresolved_surfaces": [
+    "raw SQL strings (table and column names in sql`...` or text queries)",
+    "string-keyed access (obj[name], route strings, config keys, JSON)",
+    "dynamic import() with a computed path, require() of a computed path",
+    "JavaScript (.mjs/.js/.cjs) anywhere, and shell, Python and systemd files: none is in either TypeScript program. scripts/ holds most of the JavaScript, including the crew tooling itself",
+    "TypeScript outside both tsconfig includes (client/src, shared, server): scripts/ is the largest (about 40 files), then docs/, e2e/, tests/, types/, chaplet/, diagnostics/ and the root config files (drizzle, vite, vitest, playwright, tailwind); and server/legacy and build output, excluded"
+  ],
+  "declaration": {
+    "file": "server/services/vts-trade-persistence.ts",
+    "line": 138
+  },
+  "counts": {
+    "references_total": 10,
+    "uses": 9,
+    "definitions": 1,
+    "files_total": 4,
+    "files_with_uses": 4
+  },
+  "references": [
+    {
+      "file": "server/services/vts-runner.ts",
+      "line": 1174,
+      "is_definition": false,
+      "text": "const { insertOpenTrade } = await import('./vts-trade-persistence.js');"
+    },
+    {
+      "file": "server/services/vts-runner.ts",
+      "line": 2688,
+      "is_definition": false,
+      "text": "const { insertOpenTrade } = await import('./vts-trade-persistence.js');"
+    },
+    {
+      "file": "server/services/vts-runner.ts",
+      "line": 5307,
+      "is_definition": false,
+      "text": "const { insertOpenTrade } = await import('./vts-trade-persistence.js');"
+    },
+    {
+      "file": "server/services/vts-runner.ts",
+      "line": 5457,
+      "is_definition": false,
+      "text": "const { insertOpenTrade } = await import('./vts-trade-persistence.js');"
+    },
+    {
+      "file": "server/services/vts-trade-persistence.ts",
+      "line": 138,
+      "is_definition": true,
+      "text": "export async function insertOpenTrade(trade: OpenVirtualTradeRecord): Promise<void> {"
+    },
+    {
+      "file": "server/services/vts-trade-persistence.ts",
+      "line": 427,
+      "is_definition": false,
+      "text": "await insertOpenTrade(corrected);"
+    },
+    {
+      "file": "server/tests/unit/b79-0g-vts-trade-persistence.test.ts",
+      "line": 55,
+      "is_definition": false,
+      "text": "insertOpenTrade,"
+    },
+    {
+      "file": "server/tests/unit/b79-0g-vts-trade-persistence.test.ts",
+      "line": 89,
+      "is_definition": false,
+      "text": "await insertOpenTrade(trade);"
+    },
+    {
+      "file": "server/tests/unit/reorg-b4-shadow-table-isolation.test.ts",
+      "line": 71,
+      "is_definition": false,
+      "text": "import { insertOpenTrade, rehydrateOpenTrades } from '../../services/vts-trade-persistence.js';"
+    },
+    {
+      "file": "server/tests/unit/reorg-b4-shadow-table-isolation.test.ts",
+      "line": 134,
+      "is_definition": false,
+      "text": "await insertOpenTrade(shadowRecord);"
+    }
+  ]
+}
