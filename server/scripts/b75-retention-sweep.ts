@@ -274,6 +274,11 @@ const PLAIN_RETENTION_TABLES: PlainRetentionTableSpec[] = [
   // record (nothing else holds the past fee/spread environment), so it is archived-then-removed, never bare-deleted;
   // the 30-day constant is seeded by the same batch's migration, which lands before this registration runs.
   { table: 'cost_environment_snapshots', timestampColumn: 'captured_at', retentionConstantName: 'cost_environment_snapshots.hot_retention_days', archive: true },
+  // B-NETEV-REFUSAL-INSTRUMENT (row 152, P-5): the refusal capture ledger, one row per refusal site per closed minute.
+  // It is the only record of whether each minute's refusal capture was complete, so it is archived-then-removed,
+  // never bare-deleted; the 30-day constant is seeded by the same batch's migration, which lands before this
+  // registration runs.
+  { table: 'refusal_capture_ledger', timestampColumn: 'minute_start', retentionConstantName: 'refusal_capture_ledger.hot_retention_days', archive: true },
 ];
 
 const PLAIN_DELETE_BATCH = 5000;

@@ -19,6 +19,11 @@
  *  - 1,000-row chunks per insert to stay under Postgres 65,535-param bind limit
  *  - Drizzle-sql tagged inserts so JSONB columns get proper binding
  *  - Try/catch on every flush — failures log + drop, never throw upstream
+ *  - B-NETEV-REFUSAL-INSTRUMENT (row 152, P-4): a flush counts WRITTEN and LOST rows per chunk, so a failure after
+ *    some chunks landed reports what actually landed (the loss line used to name the whole drained set as dropped).
+ *    A per-table OUTCOME LISTENER (`registerArchiveOutcomeListener`) is told which rows were written and which were
+ *    lost, and why (`overflow` | `flush_failed`), so a caller that must account for its captures can. A listener
+ *    never throws into the writer.
  *
  * Reference: BATCH_70_SCOPE.md + BATCH_70_PRE_AUDIT.md §3 (cascade analysis)
  * ═════════════════════════════════════════════════════════════════════════════
@@ -60,11 +65,63 @@ interface TableBuffer {
   defaultOnUndefined: Set<string>;
   overflowDrops: number;
   totalFlushed: number;
+  /** B-NETEV-REFUSAL-INSTRUMENT P-4: rows lost to a failed flush (the failed chunk plus the unattempted rest). */
+  flushFailedRows: number;
   lastFlushAt: number | null;
   lastError: string | null;
 }
 
 const buffers: Map<string, TableBuffer> = new Map();
+
+/** B-NETEV-REFUSAL-INSTRUMENT P-4: why a buffered row never reached the table. */
+export type ArchiveLossCause = 'overflow' | 'flush_failed';
+
+/**
+ * B-NETEV-REFUSAL-INSTRUMENT P-4: told the fate of every row of one table after it was enqueued. `written` receives
+ * the rows of each chunk that inserted; `lost` receives the row shifted out on overflow, or the failed chunk's rows
+ * plus the unattempted remainder of that flush. Rows are passed as enqueued (the listener reads its own keys from
+ * them). Called synchronously on the writer's path, each call guarded: a listener that throws is logged and skipped.
+ */
+export interface ArchiveOutcomeListener {
+  written(rows: ArchiveRow[]): void;
+  lost(rows: ArchiveRow[], cause: ArchiveLossCause): void;
+}
+
+const outcomeListeners: Map<string, ArchiveOutcomeListener[]> = new Map();
+
+/** B-NETEV-REFUSAL-INSTRUMENT P-4: subscribe to one table's written/lost rows. Several listeners per table are allowed. */
+export function registerArchiveOutcomeListener(tableName: string, listener: ArchiveOutcomeListener): void {
+  const list = outcomeListeners.get(tableName);
+  if (list) {
+    if (!list.includes(listener)) list.push(listener);
+  } else {
+    outcomeListeners.set(tableName, [listener]);
+  }
+}
+
+function notifyWritten(tableName: string, rows: ArchiveRow[]): void {
+  const list = outcomeListeners.get(tableName);
+  if (!list || rows.length === 0) return;
+  for (const l of list) {
+    try {
+      l.written(rows);
+    } catch (err) {
+      console.error(`[B70][ARCH] outcome listener (written) threw for table='${tableName}': ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+}
+
+function notifyLost(tableName: string, rows: ArchiveRow[], cause: ArchiveLossCause): void {
+  const list = outcomeListeners.get(tableName);
+  if (!list || rows.length === 0) return;
+  for (const l of list) {
+    try {
+      l.lost(rows, cause);
+    } catch (err) {
+      console.error(`[B70][ARCH] outcome listener (lost) threw for table='${tableName}': ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+}
 let queueMax: number = DEFAULT_QUEUE_MAX;
 
 let activeInserts = 0;
@@ -123,6 +180,7 @@ export function registerArchiveTable(
     defaultOnUndefined: new Set(defaultOnUndefined),
     overflowDrops: 0,
     totalFlushed: 0,
+    flushFailedRows: 0,
     lastFlushAt: null,
     lastError: null,
   });
@@ -140,13 +198,17 @@ export function enqueueArchiveRow(tableName: string, row: ArchiveRow): boolean {
   }
   if (totalBufferedRows() >= queueMax) {
     if (buf.rows.length > 0) {
-      buf.rows.shift();
+      const dropped = buf.rows.shift()!;
       buf.overflowDrops++;
-    }
-    if (buf.overflowDrops % 100 === 1) {
-      console.warn(
-        `[B70][ARCH][OVERFLOW] table='${tableName}' total drops=${buf.overflowDrops}`,
-      );
+      notifyLost(tableName, [dropped], 'overflow');
+      // B-NETEV-REFUSAL-INSTRUMENT C-7: warn on the 1st and every 100th DROP. This sat outside the drop
+      // branch, so an enqueue that dropped nothing re-printed the same warning whenever the count
+      // happened to rest on 1 mod 100. The ledger, not this line, is the count of record.
+      if (buf.overflowDrops % 100 === 1) {
+        console.warn(
+          `[B70][ARCH][OVERFLOW] table='${tableName}' total drops=${buf.overflowDrops}`,
+        );
+      }
     }
   }
   buf.rows.push(row);
@@ -192,14 +254,20 @@ async function insertChunk(
 async function flushTable(tableName: string, buf: TableBuffer): Promise<void> {
   if (buf.rows.length === 0) return;
   const drained = buf.rows.splice(0, buf.rows.length);
+  // B-NETEV-REFUSAL-INSTRUMENT P-4: count per chunk. `written` advances only when a chunk's INSERT returns, so on a
+  // failure the rows already written stay counted as written and only the failed chunk plus the unattempted rest
+  // are counted (and reported) as lost. A slot timeout fails before any chunk: written stays 0, all are lost.
+  let written = 0;
   try {
     await acquireSlot();
     try {
       for (let i = 0; i < drained.length; i += CHUNK_SIZE) {
         const slice = drained.slice(i, i + CHUNK_SIZE);
         await insertChunk(tableName, buf.columns, slice, buf.defaultOnUndefined);
+        written += slice.length;
+        buf.totalFlushed += slice.length;
+        notifyWritten(tableName, slice);
       }
-      buf.totalFlushed += drained.length;
       buf.lastFlushAt = Date.now();
       buf.lastError = null;
     } finally {
@@ -207,10 +275,13 @@ async function flushTable(tableName: string, buf: TableBuffer): Promise<void> {
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
+    const lostRows = drained.slice(written);
     buf.lastError = msg;
+    buf.flushFailedRows += lostRows.length;
     console.error(
-      `[B70][ARCH] flush failed table='${tableName}' (${drained.length} rows dropped): ${msg}`,
+      `[B70][ARCH] flush failed table='${tableName}' (${written} of ${drained.length} rows written, ${lostRows.length} dropped): ${msg}`,
     );
+    notifyLost(tableName, lostRows, 'flush_failed');
   }
 }
 
@@ -247,6 +318,7 @@ export interface ArchiveStats {
   bufferDepth: number;
   overflowDrops: number;
   totalFlushed: number;
+  flushFailedRows: number;
   lastFlushAt: number | null;
   lastError: string | null;
 }
@@ -258,6 +330,7 @@ export function getArchiveStats(): Record<string, ArchiveStats> {
       bufferDepth: buf.rows.length,
       overflowDrops: buf.overflowDrops,
       totalFlushed: buf.totalFlushed,
+      flushFailedRows: buf.flushFailedRows,
       lastFlushAt: buf.lastFlushAt,
       lastError: buf.lastError,
     };
@@ -268,6 +341,7 @@ export function getArchiveStats(): Record<string, ArchiveStats> {
 /** Test-only: reset internal state. */
 export function _resetForTests(): void {
   buffers.clear();
+  outcomeListeners.clear();
   if (flushTimer) {
     clearInterval(flushTimer);
     flushTimer = null;
