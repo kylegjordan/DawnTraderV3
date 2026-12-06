@@ -4,3 +4,5 @@
 
 | UTC | owner | board said | session said | cause | fix | source |
 |---|---|---|---|---|---|---|
+| 2026-12-06 ~15:00Z | CC-INFRA | MASTER_PLAN had no row for `B-AGENT-INVOKE-FAILURE-NOTICE` or `B-CONVERSATION-INDEX` | MEMORY_CC_INFRA: Step 7 and Step 2 | pm-missed (plan built from r4 without Infra's in-flight KD-50/KD-88 batches) | added to MASTER_PLAN section 3 | plan-sync-check first run |
+| 2026-12-06 ~15:00Z | CC-C | section 3 row named only "retained-ring increment 1" | MEMORY_CC_C: #961 `B-XSTOCK-BID-TRIGGER-RELAND` Step 5 done | record-lag (row lacked the batch id) | batch id added to the row | plan-sync-check first run |
