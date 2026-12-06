@@ -982,22 +982,6 @@
    "reason": "vitest test: its .replace builds test input, not a source mutation"
   },
   {
-   "path": "server/tests/unit/b8c-off-removal.test.ts",
-   "reason": "vitest fence that mutates source text, runs in CI (ci.yml:156 vitest run) and asserts the mutant differs; a ZERO anchor makes the replace a no-op and the test goes red, so drift self-detects (a MULTIPLE does not)"
-  },
-  {
-   "path": "server/tests/unit/b-orchestrator-routes-removal.test.ts",
-   "reason": "vitest fence that mutates source text, runs in CI (ci.yml:156 vitest run) and asserts the mutant differs; a ZERO anchor makes the replace a no-op and the test goes red, so drift self-detects (a MULTIPLE does not)"
-  },
-  {
-   "path": "server/tests/unit/b-symbol-class-identity-duplicate-gate.test.ts",
-   "reason": "vitest fence that mutates source text, runs in CI (ci.yml:156 vitest run) and asserts the mutant differs; a ZERO anchor makes the replace a no-op and the test goes red, so drift self-detects (a MULTIPLE does not)"
-  },
-  {
-   "path": "server/tests/unit/b-symbol-class-identity-fu2.test.ts",
-   "reason": "vitest fence that mutates source text, runs in CI (ci.yml:156 vitest run) and asserts the mutant differs; a ZERO anchor makes the replace a no-op and the test goes red, so drift self-detects (a MULTIPLE does not)"
-  },
-  {
    "path": "scripts/crew-tooling/mutation-anchor-check.mjs",
    "reason": "the anchor checker itself: reads anchors and counts them, never mutates source"
   },

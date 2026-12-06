@@ -13,5 +13,6 @@ Every evidence cell is a commit sha, a Discord message id or a file path (Langst
 | Infra (CC-INFRA) | row 5h1 B-MUTATION-ANCHOR-CHECK | 4 of 11 (changes folded) | waiting | Langston | 13:47Z d31622332 |
 
 ## Deltas (newest first; older than 7 days move to the monthly archive)
+- 2026-12-06 ~15:05Z: PM's own batch B-PM-DISCIPLINE (MASTER_PLAN §2 PM item 1) passed Step 1, Langston 1579148797542666271 (scope r2 PROCEEDS, six must-fix items for Step 2); now Step 2 of 11, pre-audit in progress. Source: f471594a1, 1579148797542666271.
 - 2026-12-06 ~15:20Z: evidence cells must be sha / message id / path (Langston fix 9); rows refreshed. Sources: 2b4fbea57, 1579136514900623502, 5a65d05d0, d31622332.
 - 2026-12-06 13:42Z: board created (KD-223). Source: hourly crew check rows in SESSION_LOG.md.
