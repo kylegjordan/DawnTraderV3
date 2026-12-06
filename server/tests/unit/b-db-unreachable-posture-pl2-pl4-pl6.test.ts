@@ -23,7 +23,7 @@ import {
   OUTAGE_POSITIONS_FILE_VERSION,
   type OutageHit,
 } from '../../services/active-execution-engine.js';
-import { reasonFamilyOf, isQuietMarketReason, isBookStateHoldReason } from '../../services/venue-quiet-alerting.js';
+import { reasonFamilyOf, isQuietMarketReason, isBookStateHoldReason, familyJoinsStandingRecord, joinsStandingRecord, familiesOf } from '../../services/venue-quiet-alerting.js';
 import {
   createUnhandledRejectionHandler,
   describeRejection,
@@ -67,6 +67,13 @@ describe('§13.6 — outage_no_real_price stays in the paging family', () => {
     expect(isQuietMarketReason('outage_no_real_price')).toBe(false);
     expect(isBookStateHoldReason('outage_no_real_price')).toBe(false);
     expect(reasonFamilyOf('outage_no_real_price')).toBe('other');
+  });
+  it('never joins the standing record on a closed venue, and vetoes a mixed streak (positive control: quiet-market alone joins)', () => {
+    const now = Date.UTC(2026, 11, 5, 23, 0, 0);
+    expect(familyJoinsStandingRecord('quiet_market', 'closed', now)).toBe(true);
+    expect(familyJoinsStandingRecord(reasonFamilyOf('outage_no_real_price'), 'closed', now)).toBe(false);
+    expect(joinsStandingRecord(familiesOf({ equity_tick_missing: 5 }), 'closed', now)).toBe(true);
+    expect(joinsStandingRecord(familiesOf({ equity_tick_missing: 5, outage_no_real_price: 1 }), 'closed', now)).toBe(false);
   });
 });
 
