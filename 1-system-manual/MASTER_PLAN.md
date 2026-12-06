@@ -93,7 +93,7 @@ Status is as of 2026-12-06 ~13:00Z. EARLY = allowed by section 3. Each session w
 | ANALYST | 8c-OFF-REMOVAL parent | open | **OWED** |
 | Infra | `B-LANGSTON-TWO-WORKERS` | Step 9 | alert `12875bf3`, Dec 12 |
 | Infra | `B-AGENT-INVOKE-FAILURE-NOTICE` (KD-50) | Step 7 | its recorded trigger: restart proof on the next authorized natural Langston run |
-| Infra | `B-CONVERSATION-INDEX` (KD-88, KD-102, row 5b) | Step 2 | straight after 5h1 `B-MUTATION-ANCHOR-CHECK` closes, ahead of 19b `B-BIRTHCAP-OFF-GUARD`. Waits on **Kyle's yes** to add the Langston and Coltrane conversations as sources (two cost figures, `Langston Design Asks/B_CONVERSATION_INDEX_INPUTS.md`) (Infra `1579162408167932136`) |
+| Infra | `B-CONVERSATION-INDEX` (KD-88, KD-102, row 5b) | Step 2 | straight after 5h1 `B-MUTATION-ANCHOR-CHECK` closes, ahead of 19b `B-BIRTHCAP-OFF-GUARD`. Waits on **Kyle's yes** to add the Langston and Coltrane conversations as sources (asked with two cost figures; inputs `Langston Design Asks/B_CONVERSATION_INDEX_INPUTS.md`). If Kyle has not answered when 5h1 closes, it stays parked and 19b goes first (Infra `1579162408167932136`) |
 | Infra | `B-CREDENTIALS-PRIVATE-REPO` (#1023) | OBJ-2 next | **OWED** — its old anchor closed 11-14 |
 | Infra | `B-CREW-ACCESS-HARDEN` | Step 9 | paused by Kyle 2026-10-16 |
 | Infra | `B-LANGSTON-CONTEXT` increment 2 | chunk 1 Step 7 / chunk 2 Step 3 | **OWED** — re-scope, partly overtaken |
