@@ -22,12 +22,15 @@ import {
   GRADE_EXPIRED,
   GRADE_FILL_BOUNDED,
   GRADE_PRICE_ONLY,
+  SOURCE_RETENTION_CONSTANTS,
   candidateMinutes,
+  countUnfinalizedPastExpiry,
   finiteOrNull,
   firstCrossing,
   levelsProblem,
   longRoundTrip,
   lowerBound,
+  sourceWindowMsFrom,
   type Buckets,
   type Tick,
 } from '../../services/data-archive/refusal-outcome-resolver';
@@ -41,7 +44,7 @@ describe('grade strings match the database CHECK verbatim (KD-184 r4 line 215, r
     expect(GRADE_FILL_BOUNDED).toBe('Fill-bounded for economic bound');
     expect(GRADE_EXPIRED).toBe('pending/expired');
   });
-  it('expires at 14 days, inside the 15-day source window', () => {
+  it('expires at 14 days', () => {
     expect(EXPIRY_MS).toBe(14 * 86_400_000);
   });
 });
@@ -194,5 +197,45 @@ describe('candidateMinutes', () => {
   it('treats equality at a level as reaching it', () => {
     expect(candidateMinutes(b, 100 * MIN, 100 * MIN, 99, 1e9)).toEqual([100]);
     expect(candidateMinutes(b, 100 * MIN, 100 * MIN, 0, 101)).toEqual([100]);
+  });
+});
+
+describe('per-source read-back windows (Step-4 C-3)', () => {
+  const DAY = 86_400_000;
+  it('names one data_lifecycle constant per source', () => {
+    expect(SOURCE_RETENTION_CONSTANTS).toEqual({
+      archive: 'signal_eval_archive.hot_retention_days',
+      shadow: 'switch_on_shadow_evidence.hot_retention_days',
+    });
+  });
+  it('converts the staging values to milliseconds', () => {
+    expect(sourceWindowMsFrom('a', 15)).toBe(15 * DAY);
+    expect(sourceWindowMsFrom('s', 90)).toBe(90 * DAY);
+  });
+  it('refuses a window no longer than the 14-day expiry, and anything not a number', () => {
+    for (const bad of [14, 13.5, 0, -1, Number.NaN, Number.POSITIVE_INFINITY, '15', null, undefined, {}]) {
+      expect(() => sourceWindowMsFrom('x', bad)).toThrow(/greater than the 14-day expiry/);
+    }
+  });
+  it('accepts a window just past the expiry', () => {
+    expect(sourceWindowMsFrom('x', 14.5)).toBe(14.5 * DAY);
+  });
+});
+
+describe('countUnfinalizedPastExpiry (Step-4 C-2)', () => {
+  const cutoff = 100 * 86_400_000;
+  const due = cutoff - EXPIRY_MS; // exactly at the expiry boundary: due
+  it('counts pending rows past expiry that this pass did not finalize', () => {
+    const pending = [{ decidedMs: due }, { decidedMs: due - 1 }, { decidedMs: due + 1 }];
+    expect(countUnfinalizedPastExpiry(pending, [], cutoff)).toBe(2);
+  });
+  it('subtracts the past-expiry rows the pass finalized, and ignores finals that were not yet due', () => {
+    const pending = [{ decidedMs: due }, { decidedMs: due - 1 }, { decidedMs: due + 1 }];
+    const finals = [{ p: { decidedMs: due } }, { p: { decidedMs: due + 1 } }];
+    expect(countUnfinalizedPastExpiry(pending, finals, cutoff)).toBe(1);
+  });
+  it('is zero when every due row was finalized', () => {
+    const pending = [{ decidedMs: due }, { decidedMs: due - 5 }];
+    expect(countUnfinalizedPastExpiry(pending, pending.map((p) => ({ p })), cutoff)).toBe(0);
   });
 });

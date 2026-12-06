@@ -13,12 +13,15 @@
 --          decided_at, 'Price-only for movement only' when only a last price was);
 --        - the refusal cannot be priced ('Data-blocked until refusal instrument passes': no quote at or before
 --          decided_at, a quote older than the receipt-age ceiling, missing or inconsistent levels);
---        - neither level was crossed by day 14 ('pending/expired'), inside signal_eval_archive's 15-day hot window.
+--        - neither level was crossed by day 14 ('pending/expired'), inside each source's data_lifecycle hot window.
 --      The grade strings are KD-184 r4 line 215 verbatim (ruling N6); the CHECK holds exactly those plus the
 --      pending/expired state (R-1). signal_id is NOT NULL (C-5). UNIQUE (signal_id, site, decided_at) with inserts
 --      ON CONFLICT DO NOTHING: a duplicate is refused by the database and a drop shows as a missing key (OBJ-5(b)).
 --      The decision fields are COPIED (R-1: copy-and-freeze), so the outcome survives the source row's removal.
 --      entry_ref_receipt_age_ms is our RECEIPT age (C-8): decided_at minus the ticker snapshot's captured_at.
+--      entry_ref_bid is the same snapshot's bid (Step-4 C-4, Langston 1579171070605529293), so the spread at the
+--      decision is recoverable from the frozen row; NULL when Data-blocked or when the snapshot carried no bid.
+--      Each source is read back over its own data_lifecycle hot window (Step-4 C-3), not a shared 15 days.
 --      The id column exists for the B75 plain retention lane, which deletes by id in timestamp order.
 --   3. Seeds two data_lifecycle constants (jsonb NUMBERS, scope '*'), both read with no code default:
 --        refusal_outcome.entry_quote_max_receipt_age_ms = 75000 (C-9). BASIS: crypto ticker snapshot gaps on staging,
@@ -97,6 +100,7 @@ CREATE TABLE refusal_outcome (
   grade                     text        NOT NULL,
   grade_detail              text        NOT NULL,
   entry_ref_price           numeric,
+  entry_ref_bid             numeric,
   entry_ref_receipt_age_ms  bigint,
   entry_ref_max_age_ms      bigint,
   exit_reason               text,
