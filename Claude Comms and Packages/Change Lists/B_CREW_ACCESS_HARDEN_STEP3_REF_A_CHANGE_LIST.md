@@ -310,3 +310,7 @@ Local evidence before dispatch:
 ## Sequencing boundary
 
 Coltrane ruled on 2026-10-14 that Ref A must remain dormant and leave all 39 governed runtime objects plus both direct-command classes unchanged. After exact-ref review, only a disposable encrypted key authorized nowhere may exercise the holder in isolation; the captured service, registry, marker and agent state must be restored afterward. Ref B will bind the exact production fingerprint and contain the complete coherent caller rewiring; it must be reviewed before checkout into any active laptop lane because checkout in this Infra folder is activation.
+
+## Cross-batch note — keyholder line endings (Infra Claude, 2026-12-06, `B-MUTATION-ANCHOR-CHECK` row 11)
+
+`B-MUTATION-ANCHOR-CHECK` (`d2204525f`) attributed the keyholder `*.ps1` files `eol=crlf` in `.gitattributes`, because a mutation harness over them carries anchors with a literal CRLF. The blobs hold 0 CR bytes. **A laptop working copy checked out before the attribute keeps LF** until it is re-checked-out or renormalised; on such a copy the literal-CRLF mutants do not apply, while the anchor checker (which reads the attribute, not the working copy) reads green. Nothing in this batch changes; re-check out the keyholder files before relying on that harness locally. Record: `B_MUTATION_ANCHOR_CHECK_CHANGE_LIST.md` §11.

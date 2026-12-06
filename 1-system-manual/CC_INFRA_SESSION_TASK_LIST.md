@@ -19,7 +19,7 @@
 | 2 | Protect order 5h `B-HELSINKI-DISK-RETENTION` — the Helsinki disk verification, with its priority before the remaining 19a work and the 19a publication and forward-month gates | IN FLIGHT — Step 6; T+24h and T+48h receipts 12-06 and 12-07; item 9 in the 12-11 ~05:38Z → 12-13 05:54Z window | KD-191, KD-207 r4 |
 | 3 | Protect the dated Helsinki reads and the ongoing free-tier capture (order 19 `B-TOKEN-WATCH`, KD-90) | IN FLIGHT — continuous | KD-90, KD-207 r4 |
 | 4 | Protect order 19a `R-KRAKEN-OPENING-RANGE` — the existing Opening Range work | IN FLIGHT — Step 2 | KD-130–139, KD-207 r4 |
-| 5 | Order 5h1 `B-MUTATION-ANCHOR-CHECK` — an automatic check that the mutation-harness test tools still find the code lines they mutate (`#1261`, `#744`); built in 5h's wait, before 19b | STARTED 2026-12-06 — Step 1 (scope) | KD-214 |
+| 5 | Order 5h1 `B-MUTATION-ANCHOR-CHECK` — an automatic check that the mutation-harness test tools still find the code lines they mutate (`#1261`, `#744`); built in 5h's wait, before 19b | IN FLIGHT — Step 10 (governance) 2026-12-06; the check blocks CI since `d2204525f`; Step 11 (completion report, plan row closed) next | KD-214 |
 | 6 | Order 19b `B-BIRTHCAP-OFF-GUARD` — the next new Infra batch (19a has started) | QUEUED — starts once item 5 is built | KD-141, KD-207 r4 |
 | 7 | §4 row 78 — the bounded dead-code reachability census, in the first eligible independent slot after 19b starts, ahead of ordinary tooling | QUEUED — after 19b starts | KD-207 r4 |
 | 8 | §4 row 77 `B-LEARNING-SYSTEM-CENSUS` — return its learning/model-sync receipt to CC-B | QUEUED | KD-207 r4 |
