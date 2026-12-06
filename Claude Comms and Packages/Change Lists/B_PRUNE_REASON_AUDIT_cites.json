@@ -1,0 +1,95 @@
+{
+  "#511": {
+    "verdict": "OPEN-HOMED",
+    "home": "INFERRED: B-ALERT-LIFECYCLE (CC-C), after-live, PRE_LIVE_SPRINT.md:114. #511 is not named on that row; Commit 2 asks PM to name it.",
+    "note": "Main issue closed by 10c87997f. Rider (b) is verified to persist at the ref; it is not discharged by this audit. RI:383's heading already pre-states 'verified by B-PRUNE-REASON-AUDIT' (written at the W40 census before this audit ran); Commit 2 amends it to state what the audit found.",
+    "flags": [],
+    "cite": [
+      {"p": "1-system-manual/RUNNING_ISSUES.md", "l": 383, "q": ["(b) RESIDUAL CHECKER GAP (#508 rider, stays with the checker-hardening home)"]},
+      {"p": "1-system-manual/RUNNING_ISSUES.md", "l": 376, "q": ["Rides the SAME checker-hardening home as #508's rider-1"]},
+      {"p": "1-system-manual/RUNNING_ISSUES.md", "l": 5582, "q": ["HOME: `B-ALERT-LIFECYCLE`, owner CC-C, slotted with the rest of that batch's checker-hardening scope."]},
+      {"p": "Claude Comms and Packages/Scope Files/PRE_LIVE_SPRINT.md", "l": 114, "q": ["B-ALERT-LIFECYCLE (CC-C)"]},
+      {"sha": "10c87997f"}
+    ]
+  },
+  "B-GOV-INTEGRITY-1": {
+    "verdict": "CLOSED-CITED",
+    "note": "Closed per the catalog row. PRE_LIVE_SPRINT.md:116 (B-ALERT-TAXONOMY) carries only #448's residual, not this batch.",
+    "cite": [
+      {"p": "1-system-manual/BATCH_CATALOG.md", "l": 413, "q": ["| B-GOV-INTEGRITY-1", "DONE 2026-07-10.", "Commits c24599cfa+ed2ea6a91+19f80d3b8, CI 4-green 29112674183"]},
+      {"sha": "c24599cfa"}, {"sha": "ed2ea6a91"}, {"sha": "19f80d3b8"}
+    ]
+  },
+  "row:3n.x": {
+    "verdict": "CLOSED-CITED",
+    "note": "Closes on the task-list line plus the two files it says the review became; no completion report exists for this row. C-6 rule 4: no status word is relied on, and a Kyle-owned review row cannot close on its own label. Commit 2 flips PHASE_19_PLAN.md:128.",
+    "flags": ["PHASE_19_PLAN.md:128 row still reads as open; flipped in Commit 2"],
+    "cite": [
+      {"p": "1-system-manual/CC_B_SESSION_TASK_LIST.md", "l": 121, "q": ["the pre-live review, became the Sprint to Live plan itself"]},
+      {"p": "1-system-manual/SPRINT_TO_LIVE_PLAN.md", "l": 1, "q": ["SPRINT TO LIVE — THE PLAN (governed, Tier 1)"]},
+      {"p": "Claude Comms and Packages/Scope Files/PRE_LIVE_SPRINT.md", "l": 21, "q": ["HAND-MAINTAINED SINCE 2026-09-29", "It was first BUILT from `PRE_LIVE_INVENTORY_DRAFT.md`"]},
+      {"p": "1-system-manual/PHASE_19_PLAN.md", "l": 128, "q": ["REVIEW — NECESSARY VS NICE-TO-HAVE FOR LIVE MODE"]}
+    ]
+  },
+  "B-QUEUE-DEBT": {
+    "verdict": "OPEN-NO-HOME",
+    "note": "#482 (the defect) was resolved, but the batch (clear all five, owner CC-B) has no closure record and items (d) and (e) are unanswered at the ref. The inventory's 'withdrawn' label is wrong.",
+    "flags": ["P-7 → PM: items (d) and (e)"],
+    "cite": [
+      {"p": "1-system-manual/RUNNING_ISSUES.md", "l": 570, "q": ["#482 OPEN 2026-07-10", "(d) `1523788213070856269`", "(e) `1524182438547558470`", "CC-B will NOT answer (c)/(d)/(e) from recollection"]}
+    ]
+  },
+  "B-STORAGE-CAP-RUNWAY": {
+    "verdict": "OPEN-HOMED",
+    "home": "INFERRED: B-DB-SIZE-RELIEF (CC-A), stage 00 order 5c (KD-60), via the KD-32 amendment routing the database-size warning through the cold-archive plan, not a separate batch.",
+    "note": "The successor batch was never started; the database-size runway it was for is now carried by KD-32/KD-60. Commit 2 amends #660 to point there.",
+    "flags": [],
+    "cite": [
+      {"p": "1-system-manual/RUNNING_ISSUES.md", "l": 3436, "q": ["successor batch `B-STORAGE-CAP-RUNWAY` (unstarted)", "The options are a plan-tier increase"]},
+      {"p": "1-system-manual/pm/DECISIONS.md", "l": 55, "q": ["is relieved through this same daily-chunk cold-archive plan (OLD Claude, B-STORAGE-HARDEN owner), not a separate batch"]},
+      {"p": "1-system-manual/pm/DECISIONS.md", "l": 83, "q": ["B-DB-SIZE-RELIEF (CC-A, KD-32 A1 then A2) placed in stage 00 at order 5c"]}
+    ]
+  },
+  "#660": {
+    "flags": ["reused number: PRE_LIVE_SPRINT.md:227 '#660 (Kyle) 365-day hot window' is the OTHER #660", "cap-runway twin: INFERRED home B-DB-SIZE-RELIEF (see the B-STORAGE-CAP-RUNWAY row); Commit 2 amends #660"],
+    "cite": [
+      {"p": "1-system-manual/RUNNING_ISSUES.md", "l": 3419, "q": ["PROJECTED CAP BREACH ~2026-09-19 AT THE MEASURED SLOPE"]},
+      {"p": "Claude Comms and Packages/Scope Files/PRE_LIVE_SPRINT.md", "l": 227, "q": ["#660"]}
+    ]
+  },
+  "B-CLAUDEMD-PLACEMENT": {
+    "verdict": "CLOSED-CITED",
+    "note": "The rule exists and names #564. First codified by ab49906dd (2026-07-24); restated by 198e6ddcb (2026-11-19). RI:192's 2026-07-25 update kept #564 open for a §9 placement; the rule landed in §4 instead. Commit 2 writes the dated close on #564.",
+    "flags": [],
+    "cite": [
+      {"p": "CLAUDE.md", "l": 118, "q": ["PLACEMENT RULE (#564): this file holds the OPERATIVE statement"]},
+      {"sha": "ab49906dd", "q": ["CLAUDE.md slim per #564", "codify the placement rule"]},
+      {"sha": "198e6ddcb", "q": ["B-TOKEN-ECONOMY Step-3 P5: CLAUDE.md slimmed"]},
+      {"p": "1-system-manual/RUNNING_ISSUES.md", "l": 192, "q": ["#564 STAYS OPEN"]}
+    ]
+  },
+  "B-REPO-RELOCATE": {
+    "verdict": "OPEN-HOMED",
+    "home": "Langston's Step-11 confirm (owner CC-C). Sent to him as its own ask.",
+    "note": "Work landed and the report exists; it waits on a close. The key's #567 heading is the renumbered #1098.",
+    "flags": ["Kyle-ack conflict: PHASE_19_PLAN.md:346 'awaiting Kyle's acknowledgement to CLOSE' vs Kyle's 2026-09-02 rule that a close needs none"],
+    "cite": [
+      {"p": "1-system-manual/PHASE_19_PLAN.md", "l": 346, "q": ["B-REPO-RELOCATE SUBSTANTIVELY COMPLETE", "awaiting Kyle's acknowledgement to CLOSE"]},
+      {"p": "1-system-manual/RUNNING_ISSUES.md", "l": 186, "q": ["RENUMBERED 2026-09-29 FROM #567"]}
+    ]
+  },
+  "#299": {
+    "verdict": "CLOSED-CITED",
+    "note": "STAGING MEASUREMENT, not a ref read: 2026-12-06T21:13Z, /var/lib/dawntrader is deploy:deploy and the cache file is present. That discharges the precondition (owner and file present), not the function: the fallback was never exercised. B_NAMES_1 report :35 still reads #299 OPEN.",
+    "flags": ["P-7 → PM: the re-provisioning residual (fold the mkdir/chown into provisioning; see #126)"],
+    "cite": [
+      {"p": "1-system-manual/RUNNING_ISSUES.md", "l": 3041, "q": ["/var/lib/dawntrader is deploy:deploy and holds xstock-universe-cache.json", "the re-provisioning note above still applies"]},
+      {"p": "server/asset_classes/xstock_spot/universe-service.ts", "l": 50, "q": ["'/var/lib/dawntrader/xstock-universe-cache.json'"]}
+    ]
+  },
+  "B-REGIME-INPUTS-LIVE": {
+    "cite": [
+      {"p": "1-system-manual/RUNNING_ISSUES.md", "l": 224, "q": ["#546 OPEN 2026-07-20"]}
+    ]
+  }
+}
