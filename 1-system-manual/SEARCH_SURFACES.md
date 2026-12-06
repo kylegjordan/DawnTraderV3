@@ -9,7 +9,7 @@
 
 | # | surface | size (2026-08-30) | right instrument | state |
 |---|---|---|---|---|
-| **1** | **TypeScript / JS code** | 1,160 files · 133,372 lines | ✅ **`scripts/crew-tooling/code-refs.mjs`** (compiler symbol graph of the working tree; record the clean checkout's HEAD) | ✅ **the only code search (KD-212, 2026-12-06)** — the `dt-typescript-lsp` add-on is turned off in Kyle's settings; history of the plugin below |
+| **1** | **TypeScript / JS code** | 1,160 files · 133,372 lines | ✅ **`scripts/crew-tooling/code-refs.mjs`** (compiler symbol graph of the working tree; prints no ref, so record the clean checkout's HEAD by hand) | ✅ **the only code search (KD-212, 2026-12-06)** — the `dt-typescript-lsp` add-on is turned off in Kyle's settings; history of the plugin below |
 | **2** | **Governance prose** | **1,944 `.md` · 64.3 MB** | ⛔ **UNSOLVED — see §2** | ⛔ **THE REAL GAP** |
 | **3** | **Git history** | 9,774 commits · 11,366 files ever touched | `git log -S`, **never path-limited** | ✅ adequate, under-used |
 | **4** | **Skills + hooks** | 13 skills · 10 hooks | **read end to end** | ✅ small enough |
