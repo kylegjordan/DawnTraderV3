@@ -11126,7 +11126,7 @@ The 80+ diagnostic reports in `diagnostic-reports/` represent valuable QA histor
 | Diagnostic reports on disk | 80+ |
 | Test frameworks | 2 (Vitest, Playwright) |
 | Mocking framework usage | None |
-| CI/CD pipelines | **0** |
+| CI/CD pipelines | 1 (GitHub Actions, four required jobs: §14.2); there were none before Batch 40 (2026-03-30) |
 | Test scripts in package.json | **0** |
 | Code coverage reports | **0** (configured but never generated) |
 | Pre-commit hooks | **0** |
