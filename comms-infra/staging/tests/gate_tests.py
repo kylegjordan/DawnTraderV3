@@ -12,12 +12,51 @@ import tempfile
 from contextlib import redirect_stderr, redirect_stdout
 from importlib.machinery import SourceFileLoader
 
+# B-HELSINKI-DISK-RETENTION P3: every directory this run makes under /tmp is removed when the run ends, on a pass, a
+# failure, sys.exit or an uncaught exception (atexit). SIGKILL and SIGTERM skip atexit; the /tmp age pass (P2) covers
+# those. A removal that fails is reported on stderr, never swallowed.
+import atexit as _p3_atexit  # noqa: E402
+import shutil as _p3_shutil  # noqa: E402
+import sys as _p3_sys  # noqa: E402
+import os as _p3_os  # noqa: E402
+import tempfile as _p3_tempfile  # noqa: E402
+_TMP_DIRS = []
+
+
+def _tmpdir(prefix=None):
+    d = _p3_tempfile.mkdtemp(prefix=prefix)
+    _TMP_DIRS.append(d)
+    return d
+
+
+def _tmp_cleanup():
+    failed = 0
+    for d in _TMP_DIRS:
+        try:
+            _p3_shutil.rmtree(d)
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            failed += 1
+            _p3_sys.stderr.write("TMP CLEANUP FAILED %s: %s\n" % (d, e))
+    if failed:
+        # Tranche B C-4 (Langston 1578460496141615115): a failed removal moves the exit code, or nothing reads it.
+        # An atexit handler cannot change the status by raising, so flush and leave with 70: a pass becomes a
+        # failure, and a failing run's own code is replaced by 70 (the line above says why).
+        _p3_sys.stdout.flush()
+        _p3_sys.stderr.flush()
+        _p3_os._exit(70)
+
+
+_p3_atexit.register(_tmp_cleanup)
+
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.environ.get("GATE_SRC") or os.path.join(HERE, "..", "dt-deploy-notice-gate")
 spec = importlib.util.spec_from_loader("gate", SourceFileLoader("gate", SRC))
 G = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(G)
-T = tempfile.mkdtemp(prefix="gate-t-")
+T = _tmpdir(prefix="gate-t-")
 REC = os.path.join(T, "npm-argv.jsonl")
 G.APP, G.NOTICE, G.RECORD = T, os.path.join(T, "notice"), os.path.join(T, "record")
 G.NPM = [sys.executable, "-c", "import json,sys; open(%r,'a').write(json.dumps(sys.argv[1:])+'\\n')" % REC]

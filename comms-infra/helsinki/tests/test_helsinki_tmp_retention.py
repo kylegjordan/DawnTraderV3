@@ -50,6 +50,11 @@ M = load()
 ROOT = os.path.join(os.path.expanduser("~"), "ic-tmpret-test-%d" % os.getpid())
 UID_COLTRANE = pwd.getpwnam("nobody").pw_uid       # stands in for coltrane: the test sets COLTRANE_USER = "nobody"
 UID_OTHER = pwd.getpwnam("daemon").pw_uid
+C1_PREFIXES = ("addr-gates-", "drift-af-", "dt-sql-tests-", "setter-mutant-",   # tranche B, Langston C-1
+               "langston-queue-t-",                                          # ...and C-3
+               "gate-t-")                                                    # ...and the C-2 rider
+C1_OLD = tuple(p + "old" for p in C1_PREFIXES)
+C1_YOUNG = tuple(p + "young" for p in C1_PREFIXES)
 CHILDREN = []
 
 
@@ -165,6 +170,12 @@ def scenario_daily():
     write(T("drift-t-old/a/f")); age(T("drift-t-old"), 8)
     write(T("drift-t-young/f")); age(T("drift-t-young"), 6)
     write(T("notafixture-8d/f")); age(T("notafixture-8d"), 8)
+    # C-1 (Langston 1578460496141615115): the five producer prefixes added in tranche B, each removed at 8 days
+    # and kept at 6 - and a daemon-owned 8-day entry with one of them stays in the 30-day class.
+    for p in C1_PREFIXES:
+        write(T(p + "old/f")); age(T(p + "old"), 8)
+        write(T(p + "young/f")); age(T(p + "young"), 6)
+    write(T("setter-mutant-daemon/f")); age(T("setter-mutant-daemon"), 8, uid=UID_OTHER)
     write(T("coltrane-8d/f")); age(T("coltrane-8d"), 8, uid=UID_COLTRANE)
     write(T("coltrane-6d/f")); age(T("coltrane-6d"), 6, uid=UID_COLTRANE)
     write(T("daemon-31d")); age(T("daemon-31d"), 31, uid=UID_OTHER)
@@ -188,10 +199,10 @@ def scenario_daily():
     lines = log_lines()
     check("A: the daily pass exits 0", rc, 0)
     gone = lambda n: not os.path.lexists(T(n))
-    for n in ("tmpold", "drift-t-old", "coltrane-8d", "daemon-31d", "linkdir", "toplink", "linkdir2"):
+    for n in ("tmpold", "drift-t-old", "coltrane-8d", "daemon-31d", "linkdir", "toplink", "linkdir2") + C1_OLD:
         check("A: removed - %s" % n, gone(n), True)
     for n in ("systemd-private-abc", ".X11-unix", "tmpyoung", "drift-t-young", "notafixture-8d", "coltrane-6d",
-              "daemon-8d", "deep-new", "held-fd", "held-cwd", "young-held"):
+              "daemon-8d", "deep-new", "held-fd", "held-cwd", "young-held", "setter-mutant-daemon") + C1_YOUNG:
         check("A: kept - %s" % n, gone(n), False)
     check("A: a symlink inside a removed tree is removed as a link; its target survives",
           open(outside).read(), "keep me")
@@ -213,7 +224,7 @@ def scenario_daily():
     check("A: a held entry too young to remove is reported kept, not held", entries(lines, "young-held"), [])
     check("A: each removal is logged",
           sorted(x["name"] for x in lines if x.get("action") == "removed"),
-          sorted(["tmpold", "drift-t-old", "coltrane-8d", "daemon-31d", "linkdir", "toplink", "linkdir2"]))
+          sorted(["tmpold", "drift-t-old", "coltrane-8d", "daemon-31d", "linkdir", "toplink", "linkdir2"] + list(C1_OLD)))
     check("  ...and no line carries a size: df is the figure (Langston condition 2)",
           sorted({k for x in lines for k in x if "bytes" in k}), [])
     s = [x for x in lines if x["kind"] == "summary"]

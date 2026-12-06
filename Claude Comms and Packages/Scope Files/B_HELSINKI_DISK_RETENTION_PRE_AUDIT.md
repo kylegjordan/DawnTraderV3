@@ -65,14 +65,14 @@ owner: Infra Claude · reviewer: Langston · scope: `B_HELSINKI_DISK_RETENTION_S
 | `setter-t-` | 10,353 | `staging/tests/setter_tests.py:69` |
 | `drift-mut-` | 962 | `staging/tests/drift_mutations.py:150` |
 | `drift-t-` | 928 | `staging/tests/drift_tests.py:36` |
-| bare `tmp*` | 710 | `tempfile.mkdtemp()` with no prefix: `staging_session_tests.py:37`-family callers and ad-hoc runs; **not attributed to one line** |
+| bare `tmp*` | 710 | `tempfile.mkdtemp()` with no prefix: `staging_session_tests.py:37`-family callers and ad-hoc runs; **not attributed to one line** (corrected 2026-12-06, tranche B C-3: at least 15 of these are not directories but zero-byte `tmp*-q345.json.lock` files left by `discord/langston_queue_test.py`, whose `finally` removed the json and not its lock - see the C-1 addendum below) |
 | `dtapi-mut-` | 457 | `staging/tests/dt_api_mutations.py:101` |
 | `setter-mut-` | 265 | `staging/tests/setter_mutations.py:86` |
 | `ass-t-` | 150 | `staging/tests/staging_session_tests.py:37` |
 | `lmw-owner-` | 127 | `langston-memory/bin/langston-memory-write:2908` |
 | `alert-t-` | 93 | `staging/tests/alert_tests.py:28` |
 | `lmw-selftest-` | 27 | `langston-memory/bin/langston-memory-write:2623` |
-| `dt-sql-role-setup-tests-` | 17 | `staging/tests/dt_sql_role_setup_tests.py:54` (and `dt_sql_tests.py:52`) |
+| `dt-sql-role-setup-tests-` | 17 | `staging/tests/dt_sql_role_setup_tests.py:54` (corrected 2026-12-06, tranche B C-1: this row also named `dt_sql_tests.py:52`, but that line makes `dt-sql-tests-`, a different prefix - see the C-1 addendum below; line numbers are as of `ae12c03e2`) |
 | `lane-probe-` | 14 | `discord/langston_alert_lane_probe.py:30` |
 | `clean-stop-` | 11 | `discord/test_bridge_clean_stop.py:41` |
 | `probe-bridge-` | 9 | `discord/langston_bridge_recovery_probe.py:23` |
@@ -88,6 +88,8 @@ owner: Infra Claude · reviewer: Langston · scope: `B_HELSINKI_DISK_RETENTION_S
 **Reconciliation (closes exactly):** 12,204 + 10,353 + 962 + 928 + 710 + 457 + 265 + 150 + 127 + 93 + 27 + 17 + 14 + 11 + 9 + 7 + 3 (17 rows, 26,337) + 8 (four two-entry prefixes) + 2,162 singletons + 5 excluded = **28,512** = root-owned total. OBJ-3's gate counts this population.
 
 Other owners, outside the 28,512: `langston` 7 entries / 0.16 GiB; `nobody` 77 / 0.01 GiB.
+
+**C-1 addendum (tranche B, 2026-12-06; Langston 1578460496141615115 C-1). The table above is a RESIDUE census: it lists the prefixes found in `/tmp` on 12-03, not every prefix a test can make. A PRODUCER census - every root test that names a temporary-directory prefix - adds four that left no residue that day, so they sit inside the singletons row or nowhere:** `addr-gates-` (`discord/test_address_gates.py:65`), `drift-af-` (`staging/tests/drift_tests.py:985`), `dt-sql-tests-` (`staging/tests/dt_sql_tests.py:91`), `setter-mutant-` (`staging/tests/setter_tests.py:263`); line numbers at the tranche-B commit. **C-3 adds a fifth, from a FILE producer:** `discord/langston_queue_test.py` used `tempfile.mktemp(suffix="-q345.json")` and its `finally` unlinked the json but not the lock beside it (`langston_queue.py` `_lock_path` = path + `.lock`), so every run left one root-owned `tmp*-q345.json.lock`; Langston counted 15 (2026-10-08 to 2026-11-08), all inside the bare `tmp*` row above. The test now puts the queue file inside `TemporaryDirectory(prefix="langston-queue-t-")` (`:196`), so the json, its lock and its archive go together on pass and fail, and a killed run leaves a prefixed directory the remover can age at 7 days. Control on Helsinki 2026-12-06: the new test 102 passed, lock files in `/tmp` 3 before and 3 after; the old test, same run, 3 before and 4 after. **The C-2 rider adds a sixth:** `staging/tests/gate_tests.py` made `gate-t-` directories with no teardown at all (residue 0 on 12-03, so no residue census could see it); it now uses the shared helper (`:59`). The remover's fixture list grows from 20 to 26 prefixes. **The counts and the reconciliation above are unchanged** - they describe the 12-03 walk, and a re-count would describe a different day. Helsinki `/tmp` at 2026-12-06 03:3xZ held, top level by name: `addr-gates-` 1 (root), `drift-af-` 0, `dt-sql-tests-` 1 (root), `setter-mutant-` 1 (root), of 1,346 entries.
 
 ### A-5. Coltrane `/tmp`
 623 entries, 22.46 GiB, in 405 name groups. 31 groups exceed 100 MiB (21.03 GiB); 26 of those are older than 7 days (18.05 GiB). Largest: `b-db-map-step9.8cMNHk` 1.25 GiB. About 52 Chromium/Playwright profile directories, 4 KiB–260 KiB each. Coltrane's units and wrapper set no `TMPDIR` (grep of `/etc/systemd/system/coltrane*`, `/usr/local/bin/coltrane*`: no match), so he uses `/tmp`. A private `TMPDIR` for him is **UNAUDITED** and not proposed.
