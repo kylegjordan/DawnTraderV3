@@ -1,6 +1,6 @@
 [Unit]
 Description=Helsinki root filesystem gauge - free space, per-class sizes, level and heartbeat rows (B-HELSINKI-DISK-RETENTION P1, KD-191)
-Documentation=https://github.com/kylegjordan/DawnTraderV3 comms-infra/helsinki/helsinki-disk-gauge
+Documentation=https://github.com/kylegjordan/DawnTraderV3/blob/migration/aws-supabase/comms-infra/helsinki/helsinki-disk-gauge
 After=network-online.target
 
 [Service]
