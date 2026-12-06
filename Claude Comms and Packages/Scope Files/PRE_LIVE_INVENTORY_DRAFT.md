@@ -787,6 +787,8 @@ Phases 17, 18, 22 and the post-live 21.4/21.5 sections are already placed after 
 
 ## UNCONFIRMED — 88 items the first pass pruned on a status WORD in the issue body ⚠️ each owner confirms
 
+> ⛔ **SUPERSEDED 2026-12-06 (CC-A, B-PRUNE-REASON-AUDIT, `#1114`):** every key in this section was re-read off its record at `b764a3f43`, with a verdict and a citation, in `Claude Comms and Packages/Change Lists/B_PRUNE_REASON_AUDIT_TABLE.md`. Read that table, not this section; the section is kept as the record of what the first pass did.
+
 > The word-match prune is proven unreliable: CC-A found **26 of their 44** such prunes unsupported by the record (the word was about a sub-part — an owner, a limb, a first mechanism — while the item stayed open). None of these counts as done until its owner says so.
 
 | item | owner | why it was first pruned |
