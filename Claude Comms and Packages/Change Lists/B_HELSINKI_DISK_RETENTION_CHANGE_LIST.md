@@ -618,3 +618,108 @@ NOT RE-READ: no fresh reader was spawned for this change — it implements the r
 - **T+24h at or after 2026-12-06T19:34:31Z** and **T+48h at or after 2026-12-07T19:34:31Z**: `t24walk.py /root/ic_inst/t0b/trees`, then grade against the unchanged §8b criterion. Each receipt carries the R-1 block.
 - **On a FAIL**, the access-time term must not arm on this record: a reviewed, logged hand edit removing `noatime_installed_at`, before **2026-12-12T19:33:38Z**, naming the reviewer.
 NOT RE-READ: the install receipts are commands I ran with their outputs quoted; no fresh reader — Langston is the second pass.
+
+### 9w. Tranche B — Langston's four fold-ins on P3 (`1578460496141615115`, ref `2b819301d`), the §5 sum made checkable, and his Ask (2) record (2026-12-06; repo and review only, nothing installed)
+**Install rule, unchanged:** none of this is installed before the 12-06 05:40Z fixture read (§9p/§9q). The remover change rides item 9's install.
+
+**C-1 — the prefix list is now a producer census.** `FIXTURE_PREFIXES` grows from 20 to **26**: Langston's four (`addr-gates-` `test_address_gates.py:65`, `drift-af-` `drift_tests.py:985`, `dt-sql-tests-` `dt_sql_tests.py:91`, `setter-mutant-` `setter_tests.py:263`), plus `langston-queue-t-` (C-3) and `gate-t-` (the C-2 rider below), each with its producer line in the comment above the tuple; `assert len == 26`. The A-4 attribution of `dt_sql_tests.py` is corrected in the pre-audit (row 75: its prefix is `dt-sql-tests-`).
+- **Test, on Helsinki as root, at this tree:** `test_helsinki_tmp_retention.py` **99/99, exit 0** (an old 8-day and a young 6-day entry per new prefix, plus a `setter-mutant-` entry owned by another uid, which must be kept).
+- **Controls, judged by exit code:** origin's 20-prefix remover under the 97-check test: **exit 1, 91/97, 6 FAIL**; a mutant of this remover with only `gate-t-` taken out: **exit 1, 97/99, 2 FAIL** (`gate-t-old` not removed; the removal log lacks it).
+
+**C-2 — the producers P3 did not convert.**
+- **`lmw-owner-` (127) and `lmw-selftest-` (27):** the immutable-file hypothesis is **falsified twice**: §9b's `lsattr` census found 0 of 337, and the installed remover **removed all 154 on 2026-12-04 at about 17:41Z**, class `root_fixture` — one `"action": "removed"` row per entry in `/var/log/helsinki-tmp-retention.jsonl`, searched by the `"name"` field. A directory holding a `chattr +i` file cannot be removed, so 154 removals is presence-evidence, not an absence. (The log holds 0 `"action": "error"` rows in 28,082 lines; that zero has no positive control and does not carry this.) **History:** every residue mtime falls in 2026-09-11 18:30:44–18:33:13Z, before `f25f056ec` (18:36Z, which introduced `lmw-owner-` with `rmtree(..., ignore_errors=True)` teardowns) and two months before `sweep()` arrived in `2a336946a` (2026-11-05). **The cause of that residue is unestablished and the objects are gone.** Today both sites end in `finally: sweep(...)` (`langston-memory-write:2961`, `:2994`). **No change.**
+- **The `_rm_inside` "no clearing instrument" gap — proposed WITHDRAWN (disposition 5).** The remover's failure notice is not an alert row. Its `OnFailure=` comes from the drop-in `onfailure.conf` (installed sha `0dc45113…` = the repo copy; recorded at §9h, line 283), which starts `agent-unit-failure@%N`, and that runs `comms-infra/tools/agent-unit-failure-alert`, which **posts one Discord message per failed run** (`:9`). There is no persistent row to clear: an entry that can never be removed fails each daily run and posts each day, which is the reader the gap asked for. Langston rules on the withdrawal.
+- **`gate_tests.py:20` (`gate-t-`), Langston's rider: converted.** It had no teardown at all; it now uses the shared helper (`gate_tests.py:59`) and its prefix is in the list. **Control, with a private `TMPDIR` on Helsinki:** origin's suite leaves **1** directory behind; the converted suite **16 passed, 0 failed, exit 0**, leaves **0**.
+- **`kfw-mut-` (`scripts/analysis/kraken_fee_ladder_mutation_test.py:359`, 3 left):** already in the 7-day fixture class. Outside this lane; no producer change in this batch.
+- **The singletons — `test-wake-filter-cuts.py` (its `wake*-` prefixes), `test-wake-state-unsaved.py:55`, `test-dt-deploy-windows.py:42`:** laptop-run tests; their Helsinki leftovers fall to the 30-day class, which removes them. This batch's subject is Helsinki `/tmp`, so no change here.
+- **The token-watch tests' tail `rmtree`:** leaks only on a failing run, and every `token-watch-*` prefix is in the 7-day class. No change (Langston: not a leak now).
+
+**C-3 — the file producer.** `discord/langston_queue_test.py:196` now makes `TemporaryDirectory(prefix="langston-queue-t-")` and puts the json (and so the lock beside it) inside, removed in `finally`; the racy `mktemp()` is gone. **Control on Helsinki:** the new test **102 passed, exit 0**, `/tmp/tmp*-q345.json.lock` count **3 → 3**; origin's test **3 → 4**. Pre-audit row 68 (bare `tmp*`) now says at least 15 of those are this test's zero-byte lock files, not directories.
+
+**C-4 — a failed removal now moves the exit code.** All 18 converted files (the 17 plus `gate_tests.py`): when any removal fails, the helper still writes `TMP CLEANUP FAILED`, then flushes and leaves with **exit 70**. A pass becomes a failure, and a failing run's own code is replaced by 70.
+| run (harness built from `drift_tests.py`'s block; `chattr +i` on a file inside one directory) | exit | `TMP CLEANUP FAILED` lines |
+|---|---|---|
+| clean, passing | 0 | 0 |
+| clean, failing | 1 | 0 |
+| immutable, passing | **70** | 1 |
+| immutable, failing | **70** | 1 |
+**Caveat:** `os._exit` skips any `atexit` handler registered before this one. Each of the 18 files registers exactly one (this one), so today it skips nothing.
+
+**§5 — the 25,271 sum, made checkable.** The ten prefixes are line 4 of `/root/ic_p3/run2.sh` (mtime 2026-12-04 15:05:50Z), quoted: `PFX="drift-af- drift-g12- drift-mut- drift-t- drift-win- dtapi-mut- dtapi-t- setter-mut- setter-mutant- setter-t-"`. Each was counted with `ls -1A /tmp | grep -c "^$p"` in the BEFORE walk at about 15:05:50–15:06Z, against a `/tmp` TOTAL of 29,310:
+`drift-af-` 0 · `drift-g12-` 2 · `drift-mut-` 962 · `drift-t-` 928 · `drift-win-` 7 · `dtapi-mut-` 477 · `dtapi-t-` 12,240 · `setter-mut-` 284 · `setter-mutant-` 1 · `setter-t-` 10,370 = **25,271**. (`^setter-mut-` does not match `setter-mutant-`, so no entry is counted twice.)
+
+**Ask (2) — B-DEPLOY-WINDOW-GUARD.** Both record lines written: the completion report's O-3 section now records the vacuous mutant window (`9d49f9ab4` to `2ad517414`) and that the discharge did not re-run the mutation suite; the forward rule (*an edit to a line pinned by a mutation fixture re-runs that fixture's suite in the same turn*) is on `RUNNING_ISSUES` `#1261`, the open entry for the same class (a mutation anchor that stopped matching, in a harness CI does not run). **The lane-wide find-string check is a new plan row, so it goes to Kyle's list through PM Claude, as a sibling of `#744`; not placed here.**
+
+**Forward rule applied to this tranche's own edit (Ask (2), `#1261`).** C-4 added ten lines to each of the three mutation harnesses (`drift_mutations.py`, `setter_mutations.py`, `dt_api_mutations.py`), so all three suites were re-run in the same piece of work, on Helsinki as root. The tree was built with `git -c core.autocrlf=false archive` from HEAD plus the 18 changed files, CR-stripped, git exec bits restored, and `git hash-object` equal to the laptop copy for all 18. Judged by exit code:
+| harness | baseline | result | exit |
+|---|---|---|---|
+| `drift_mutations.py` | drift 133/0, alert 12/0, session 11/0 | **73 applied and killed, 0 problems** | 0 — derived: the harness ends `sys.exit(1 if bad else 0)` (`:203`) with `bad` = the printed problem count; no `TMP CLEANUP FAILED` line in the log; the shell's own exit line was not captured (detached run) |
+| `setter_mutations.py` | 170 passed, 0 failed | **38 applied and killed, 0 problems** | **0** (rc file) |
+| `dt_api_mutations.py` | 397 passed, 0 failed | **52 applied and killed, 0 problems** | **0** (rc file) |
+**Discarded runs, and what they left:** the first attempts used a 1,700 s timeout, and all three hit it (exit 124 each). Those were the harness running out of time, not a failure: every mutant it reached was killed (drift 71, setter 36, dt_api 39), and each baseline passed. An earlier attempt failed only on its environment (Windows tar dropped exec bits, and the archive put CRs in a shebang). The SIGTERM from `timeout` skips `atexit` — the C-4 caveat — so the timed-out runs left directories behind: `/tmp` went from 1,395 to 1,611 entries. Of the entries made 04:00–05:12Z, 177 carry this lane's fixture prefixes (`dtapi-mut-` 40, `drift-mut-` 38, `setter-mut-` 37, `dtapi-t-` 33, `setter-t-` 27, `setter-mutant-` 1, `drift-t-` 1), all in the 7-day class, so the remover clears them at the pass of 12-13. I removed nothing by hand.
+
+NOT RE-READ: the Helsinki runs are commands I ran with their outputs quoted; no fresh reader — Langston is the second pass.
+
+### 9x. The 12-06 fixture read (§9p as amended by §9q) — PASS (read 2026-12-06T05:41:16Z, by `lstat` and the log only)
+**VOID checks — none fires:**
+- **No reboot:** `uptime -s` = 2026-04-09 07:00:02.
+- **Build unchanged (C-1):** `sha256sum /usr/local/bin/helsinki-tmp-retention` = `185d8747a344d673cac7cf32590a481eadea3d6e6c5010a15dcae3555340fcb3`. Both `ExecStart` lines read as on 12-05: `argv[]=/usr/local/bin/helsinki-tmp-retention` and `argv[]=/usr/local/bin/helsinki-tmp-retention --retry`.
+- **Daily pass logged:** `/var/log/helsinki-tmp-retention.jsonl` has the 12-06 daily `start` (03:17:36Z, 1,431 entries) and `summary` (03:17:40Z, `"failed": false`). The retry pass logged `start` and `summary` at 05:37:51Z with 0 entries and `"failed": false`.
+- **Keep-fixture mtimes unchanged:** every surviving path `lstat`s at the mtime in `fix8_created.txt` (epoch 1795768315 = 2026-11-27T08:31:55Z, 1796459515 = 2026-12-05T08:31:55Z), uid 0.
+
+**PASS — each leg:**
+| fixture | expected | log (`grep ic8-` over the whole log) | `lstat` |
+|---|---|---|---|
+| `drift-t-ic8-due` | removed, whole | `"action": "removed", "class": "root_fixture"`, daily, 03:17:39Z | all 3 paths absent |
+| `ic8-other-due` | removed, whole | `"action": "removed", "class": "other"`, daily, 03:17:39Z | both paths absent |
+| `drift-t-ic8-keep` | kept, all four paths | **no line** in either pass (C-2) | all 4 present, mtimes unchanged |
+| `ic8-other-8d` | kept | **no line** in either pass (C-2) | both present, mtimes unchanged |
+
+**Why the silence counts for the keep half (C-2):** the same `grep ic8-` over the same file returned the two `removed` lines, so it can return a fixture name; a line about either keep fixture would match it too. The two keep fixtures are therefore kept because of their age — newest-in-tree for `drift-t-ic8-keep`, the 30-day `other` class for `ic8-other-8d` — which is the behaviour under test.
+
+**R-4 read-back 2 (the daily summary's form):** the 12-06 daily `start` carries `"form": "mtime_only"`, `form_why` `"O_NOATIME installed 2026-12-05T19:33:38Z, only 0.3 d ago"`, as §9v expects.
+
+**Consequences:**
+- The item-9 install is no longer blocked by the fixture read; item 9's own conditions (re-size both ceilings from log pairs, assert 7, `Documentation=`) still apply.
+- Left as stated in §9q (d): `drift-t-ic8-keep` clears at the pass of 12-13; `ic8-other-8d` at the pass of 12-28. That second date is after this window's `expected_by`, so it goes into the close as a known leftover.
+
+NOT RE-READ: commands I ran, outputs quoted; no fresh reader — Langston is the second pass.
+
+### 9y. Langston PROCEED on tranche B (`1579015716437360683`, ref `b5b46efb7`), his fold-ins, and the 12-06 R-1 receipt (2026-12-06)
+**His ruling.** §9x PASS **confirmed by his own instruments** (build sha, boot time, both `ExecStart` lines, both units `Result=success`; `ic8-` returns exactly the two `removed` lines; both keep fixtures present, no line names either). Item 9 is unblocked. C-1 to C-4 PROCEED, with one fold-in owed before the remover installs.
+
+**C-1 — five more producer prefixes, folded into item 9's remover change (disposition 1).** He found five root-owned `/tmp` entries outside the 26, each with a committed producer at the ref, all on the 30-day `other` age instead of 7: `warn-dedupe-selftest-` `scripts/crew-tooling/warn-dedupe.mjs:77` · `dtn-t-` `comms-infra/discord/test_dt_deploy_notice.py:61` · `dtd-win-` `scripts/test-dt-deploy-windows.py:42` · `token-watch-measure-` `token-watch/tests/test_measure_followup_memory.py:31` · `tw-birthcap-review-` `token-watch/tests/test_birthcap_review_export.py:19`. I re-read all five producer lines at `origin/migration/aws-supabase`. `FIXTURE_PREFIXES` grows to **31**, `assert len == 31` (set-unique too), the stale "25" in the docstring is now 31, and the test's `C1_PREFIXES` gains the five (each removed at 8 days, kept at 6, and a daemon-owned 8-day entry stays in `other`). **His limit, recorded as he stated it:** the assert fences the table against an accidental edit; it does not make the census complete. Any name-keyed table misses a temp dir created with no prefix.
+
+**C-2 — the withdrawal stands (disposition 5), on his citation, not mine.** In his words: `agent-unit-failure-alert:9` is a single `cc-send` with no row write, and both units' drop-ins point at `agent-unit-failure@%N.service`, which exists — so the post is stateless and there is nothing to clear. A persistent row would be strictly worse: one ack on that dedupe key would mute a remover that has stopped removing (`system-alerts.ts:388-389`). **It is NOT withdrawn on "no instance exists":** `lsattr` 0/337 and 28,072 clean removals are an absence, and the OnFailure chain has never fired for this unit (5/5 summaries `failed:false`), so its silence may never be cited as proof that it delivers (#661 leg 3).
+- **Residual — a reporting-reach limit, folded into item 9:** a failed run leaves no row, so the §10.5 queue read cannot see it and the lane cannot route it; delivery is one fire-and-forget post. Run-level failure has exactly two durable carriers — `failed: true` in a summary, and a start with no summary — and item 9's seven-pair assertion reads both.
+
+**C-3 — verified by him at the ref** (`langston_queue_test.py:196`, json and sidecar lock inside the directory). The old form's leftover, `tmpiozglstm-q345.json.lock` (root, bare prefix), is still in `/tmp` as corroboration.
+
+**C-4 — caveat restated for the right reason (his correction).** §9w's caveat ("`os._exit` skips any `atexit` handler registered before this one … today it skips nothing") is true, but the reason that survives a later edit is **LIFO**: each file registers `_tmp_cleanup` at import, so it runs **last** among that file's own handlers; the only handlers `os._exit(70)` can skip are ones registered by imports ahead of it (`logging.shutdown` and the like), and both streams are flushed first. Two notes he verified: exit 70 replacing exit 1 is safe in CI (no workflow compares an exit code: 0 matches for `$? -eq`/`$? -ne` under `.github`, positive control 6 hits for `staging/tests/` in `ci.yml`); and `alert_owner_route_test.py:291` is a 19th atexit **register site**, not a 19th helper — it registers a handler that is not `_tmp_cleanup`.
+
+**§5 cross-check — now checkable, and consistent by his independent instrument:** the 29,310 `/tmp` total matches the remover's own 12-04 start line; the ten-prefix sum 25,271 against its `root_fixture` total 25,727 (25,324 removed + 403 kept) leaves 456 on the other ten.
+
+**Ask (2)** — accepted, **RULED ON REPORTED FACT** until he reads the DWG completion report O-3 row and `RUNNING_ISSUES` #1261 at Step 10. The find-string scale evidence goes to PM with the harness proposal (sibling of #744), as he directs: 187 distinct prefix literals at temp-creation sites (positive control 26/26 table prefixes found), 33 sites with no prefix, 421 root-owned bare-`tmp` dirs in `/tmp` (420 minted within ~5 ms on 2026-11-09, all on the 30-day class, clearing ~12-10, no action).
+
+**12-06 06:00Z R-1 receipt — the first daily run after the FINDING-7 install.** Source `/opt/langston-memory/state/privacy-check.jsonl`, last row, `ts` 2026-12-06T06:04:20Z; unit `langston-privacy-check.service` invocation `827e8874344b4050bf2c2c42c3af4126`, start 06:01:44Z, exit 06:04:20Z, `Result=success`, status 0; journal `PASS: 0 finding(s)`, all three controls true (`reader_reads_own_folder`, `reader_refused_token_file`, `account_database_enumerable`), no alerts. Installed binary sha256 `7d5101da093ad739…` = the §9v blob.
+| field | value |
+|---|---|
+| `entries` | 311,438 |
+| `dirs_descended` | 47,891 |
+| `dirs_unlistable` | 0 |
+| `walked` | 263,547 |
+| `text_scanned` | 236,544 |
+| `skipped_binary` | 26,820 |
+| `skipped_unreadable_by_root` · `skipped_live_memory` · `live_memory_alias` · `skipped_already_seen` | 0 · 0 · 0 · 0 |
+| `skipped_not_regular` · `skipped_symlink` | 24 · 159 |
+| `matched` · `matched_not_readable_by_reader` | 0 · 0 |
+| `opened_without_noatime` | **0 — an upper bound on access-time refreshes, not a count** (it increments on every refused O_NOATIME, including a retry that then fails to open; §9u nit) |
+| `public_lines` | 18 excluded, `/srv/dawntrader-backup.git` `migration/aws-supabase` at `47d04c73f` |
+- **Invariant 1:** `entries` = `walked` + `dirs_descended`: 263,547 + 47,891 = **311,438** ✓.
+- **Invariant 2:** `walked` = `text_scanned` + `skipped_binary` + `skipped_unreadable_by_root` + `skipped_live_memory` + `skipped_not_regular` + `skipped_symlink`: 236,544 + 26,820 + 0 + 0 + 24 + 159 = **263,547** ✓.
+- R-4 read-back 2 (the remover's daily summary form) is already recorded in §9x.
+
+**The C-1 fold-in, tested (Helsinki, as root, `/root/ic_tr9/`; both files 0 CR bytes, `git hash-object` remover `832cd4bf3…`, test `e78e8dbc6…` — the bytes committed with this section):** `tests/test_helsinki_tmp_retention.py` **109/109 PASS, exit 0**. Mutant, judged by exit code: the tool with `tw-birthcap-review-` replaced by `zz-mutant-` (`RETENTION_PATH`) **exit 1, 107/109** — `removed - tw-birthcap-review-old: got False` and the removal-log list missing exactly that entry. So the suite fails when one of the new prefixes is missing from the table.
+
+**Next:** finish item 9 (re-size both ceilings from log pairs, assert 7, `Documentation=`, the C-2 residual sentence); bring item 9 whole to Langston. T+24h at or after 2026-12-06T19:34:31Z, T+48h at or after 2026-12-07T19:34:31Z, each with its R-1 block.
+NOT RE-READ: commands I ran with outputs quoted, and Langston's findings as he reported them; no fresh reader — Langston is the second pass.

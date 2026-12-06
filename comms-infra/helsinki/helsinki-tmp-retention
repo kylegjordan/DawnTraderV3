@@ -8,7 +8,7 @@ selector and respects only a BSD flock - never an open file or a working directo
 WHAT IT REMOVES - each TOP-LEVEL entry of /tmp is one unit, classified by its name and its owner:
   excluded      systemd-private-*, snap-private-tmp, .X11-unix, .ICE-unix, .XIM-unix, .font-unix, .Test-unix  never
   coltrane      owned by coltrane                                                    older than 7 days (see AGE)
-  root_fixture  owned by root and named with one of the 20 test-fixture prefixes (A-4)  older than 7 days
+  root_fixture  owned by root and named with one of the 31 test-fixture prefixes (A-4)  older than 7 days
   other         everything else (bare tmp*, singletons, other owners)                   older than 30 days
 AGE is the NEWEST time anywhere in the entry's tree, never the top-level entry's own time: a directory's mtime does
 not move when a file deep inside it changes, so a checkout being written into can carry a month-old top-level mtime.
@@ -69,13 +69,26 @@ RETRY_AFTER_S = 2 * 3600              # a skipped entry gets its one retry no so
 COLTRANE_USER = "coltrane"
 EXCLUDE_NAMES = frozenset(("snap-private-tmp", ".X11-unix", ".ICE-unix", ".XIM-unix", ".font-unix", ".Test-unix"))
 EXCLUDE_PREFIXES = ("systemd-private-",)
-# The 20 root test-fixture prefixes, pre-audit A-4 (each with its producer line there).
+# The 31 root test-fixture prefixes, pre-audit A-4 (each with its producer line there). The first 20 came from the
+# /tmp residue census; the next 4 are producer prefixes that left no residue on the census day (Langston C-1,
+# 1578460496141615115): addr-gates- test_address_gates.py:65, drift-af- drift_tests.py:985,
+# dt-sql-tests- dt_sql_tests.py:91, setter-mutant- setter_tests.py:263. The next is the queue test's own
+# directory, named in tranche B (C-3): langston-queue-t- discord/langston_queue_test.py:196. The next is
+# staging/tests/gate_tests.py:59, gate-t-, which had no teardown at all until tranche B (Langston C-2 rider). The
+# last 5 are committed producer prefixes the table still missed, named in Langston's tranche-B review
+# (1579015716437360683): warn-dedupe-selftest- scripts/crew-tooling/warn-dedupe.mjs:77, dtn-t-
+# comms-infra/discord/test_dt_deploy_notice.py:61, dtd-win- scripts/test-dt-deploy-windows.py:42,
+# token-watch-measure- token-watch/tests/test_measure_followup_memory.py:31, tw-birthcap-review-
+# token-watch/tests/test_birthcap_review_export.py:19. The assert fences the table against an accidental edit;
+# it does not make the census complete (any name-keyed table misses a temp dir made with no prefix).
 FIXTURE_PREFIXES = (
     "dtapi-t-", "setter-t-", "drift-mut-", "drift-t-", "dtapi-mut-", "setter-mut-", "ass-t-", "lmw-owner-",
     "alert-t-", "lmw-selftest-", "dt-sql-role-setup-tests-", "lane-probe-", "clean-stop-", "probe-bridge-",
     "drift-win-", "kfw-mut-", "drift-g12-", "token-watch-census-", "token-watch-creator-", "token-watch-p11-",
+    "addr-gates-", "drift-af-", "dt-sql-tests-", "setter-mutant-", "langston-queue-t-", "gate-t-",
+    "warn-dedupe-selftest-", "dtn-t-", "dtd-win-", "token-watch-measure-", "tw-birthcap-review-",
 )
-assert len(FIXTURE_PREFIXES) == 20 and len(set(FIXTURE_PREFIXES)) == 20
+assert len(FIXTURE_PREFIXES) == 31 and len(set(FIXTURE_PREFIXES)) == 31
 
 DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC | getattr(os, "O_NOATIME", 0)
 

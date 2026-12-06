@@ -190,7 +190,11 @@ ok("C2: a fresh item is not halted", q.item_refire_halt(q.new_item("C2id", "CC-A
 # reloads the queue from disk, so the increment is only real if _self_advance writes it back. This
 # test round-trips through save_queue/load_queue to catch the exact bug Langston caught.
 import tempfile as _tf, os as _osmod
-_tmpf = _tf.mktemp(suffix="-q345.json")
+# B-HELSINKI-DISK-RETENTION tranche B (Langston C-3, 1578460496141615115): the queue file lives inside its own
+# directory, so the sidecar lock (langston_queue._lock_path) and archive go with it on pass AND fail. mktemp()
+# unlinked only the json and left a root-owned <name>.lock behind every run; it is also the racy deprecated call.
+_tmpq = _tf.TemporaryDirectory(prefix="langston-queue-t-")
+_tmpf = _osmod.path.join(_tmpq.name, "q345.json")
 try:
     q.save_queue(_tmpf, [q.new_item("INT1", "CC-A", "x")])
     for _ in range(2):  # simulate two self-advance cycles: load → pick → register_item_refire → save
@@ -201,8 +205,7 @@ try:
     ok("C2 integration: refire count PERSISTS across save/load round-trips", _final[0].get("self_advance_refires") == 2)
     ok("C2 integration: item_refire_halt trips after 2 PERSISTED refires", q.item_refire_halt(_final[0]) is True)
 finally:
-    try: _osmod.unlink(_tmpf)
-    except Exception: pass
+    _tmpq.cleanup()
 
 # ── B-WAKE-SELF-ADVANCE-LEAD (#1177): who a reply is addressed to ───────────────────────────────
 KY = 111  # stands in for CFG["kyle_id"]

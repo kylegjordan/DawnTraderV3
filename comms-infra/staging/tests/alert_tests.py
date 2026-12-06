@@ -31,6 +31,7 @@ def check(name, ok, detail=""):
 import atexit as _p3_atexit  # noqa: E402
 import shutil as _p3_shutil  # noqa: E402
 import sys as _p3_sys  # noqa: E402
+import os as _p3_os  # noqa: E402
 import tempfile as _p3_tempfile  # noqa: E402
 _TMP_DIRS = []
 
@@ -42,13 +43,22 @@ def _tmpdir(prefix=None):
 
 
 def _tmp_cleanup():
+    failed = 0
     for d in _TMP_DIRS:
         try:
             _p3_shutil.rmtree(d)
         except FileNotFoundError:
             pass
         except OSError as e:
+            failed += 1
             _p3_sys.stderr.write("TMP CLEANUP FAILED %s: %s\n" % (d, e))
+    if failed:
+        # Tranche B C-4 (Langston 1578460496141615115): a failed removal moves the exit code, or nothing reads it.
+        # An atexit handler cannot change the status by raising, so flush and leave with 70: a pass becomes a
+        # failure, and a failing run's own code is replaced by 70 (the line above says why).
+        _p3_sys.stdout.flush()
+        _p3_sys.stderr.flush()
+        _p3_os._exit(70)
 
 
 _p3_atexit.register(_tmp_cleanup)
