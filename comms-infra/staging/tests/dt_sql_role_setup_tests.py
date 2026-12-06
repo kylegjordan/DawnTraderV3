@@ -81,7 +81,7 @@ def _tmp_cleanup():
     if failed:
         # Tranche B C-4 (Langston 1578460496141615115): a failed removal moves the exit code, or nothing reads it.
         # An atexit handler cannot change the status by raising, so flush and leave with 70: a pass becomes a
-        # failure, and a failing run's own code is replaced by 70 (the line above says why).
+        # failure, and the code of a failing run is replaced by 70 (the line above says why).
         _p3_sys.stdout.flush()
         _p3_sys.stderr.flush()
         _p3_os._exit(70)

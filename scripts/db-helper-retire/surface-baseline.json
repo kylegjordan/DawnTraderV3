@@ -11,6 +11,12 @@
     {
       "path": "comms-infra/helsinki/helsinki-tmp-retention",
       "markers": {
+        "dt_sql": 3
+      }
+    },
+    {
+      "path": "comms-infra/helsinki/tests/test_helsinki_tmp_retention.py",
+      "markers": {
         "dt_sql": 1
       }
     },
