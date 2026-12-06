@@ -21,7 +21,10 @@
 // double-quoted one, and a substitution template UNCHECKED (red unpinned, green pinned) · F-A: a JS test
 // whose first `.replace(` argument is `once(` or a bare identifier is discovered (red unlisted, green on
 // not_harnesses), and a member-expression first argument is not (the stated limit, pinned green so a
-// widening shows) · F-C: a harness row whose lang is not py or js (red) · a manifest of another schema (exit 2).
+// widening shows) · F-C: a harness row whose lang is not py or js (red) · a manifest of another schema (exit 2) ·
+// F-G: a self-asserting not_harnesses row whose file still holds its `requires` text (green), the same file with
+// the assertion deleted (red), a self-asserting reason with no requires (red), requires on a glob row (red) and
+// an empty requires list (red) — each red also judged on its own F-G message.
 //
 // The whole-repo run is NOT here: it is the second CI invocation, its own blocking step since P-6
 // (kept separate so a red says which failed: the checker's proofs, or the repo's anchors).
@@ -85,14 +88,14 @@ const SHAPE = {
   2: [/could not run/],
 };
 let pass = 0, fail = 0;
-function judge(name, r, want) {
-  const missing = r.code === want ? (SHAPE[want] || []).filter((rx) => !rx.test(r.out)).map(String) : [];
+function judge(name, r, want, also = []) {
+  const missing = r.code === want ? [...(SHAPE[want] || []), ...also].filter((rx) => !rx.test(r.out)).map(String) : [];
   const ok = r.code === want && missing.length === 0;
   if (ok) pass++; else fail++;
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}: exit ${r.code}, want ${want}${missing.length ? `, output lacks ${missing.join(' and ')}` : ''}`);
   if (!ok) console.log(r.out.split('\n').map((l) => `    ${l}`).join('\n'));
 }
-function expect(name, fx, want) { judge(name, check(fx), want); }
+function expect(name, fx, want, also = []) { judge(name, check(fx), want, also); }
 
 // ---- synthetic Python harness (table form) -------------------------------------------------------
 const PY_TARGET = 'def f(a, b):\n    if a > 1:\n        return a\n    return b\n';
@@ -249,7 +252,7 @@ const IDENT_BODY = "const anchor = 'a';\nconst out = src.replace(anchor, 'b');\n
 expect('F-A red unlisted — a JS test with .replace(once( is discovered', jsx(ONCE_BODY), 1);
 expect('F-A red unlisted — a JS test with .replace(<identifier>, is discovered', jsx(IDENT_BODY), 1);
 expect('F-A — the identifier-form test listed on not_harnesses: green',
-  jsx(IDENT_BODY, { not_harnesses: [{ path: 'tests/x.test.mjs', reason: 'self-asserting fence' }] }), 0);
+  jsx(IDENT_BODY, { not_harnesses: [{ path: 'tests/x.test.mjs', reason: 'builds test input, mutates nothing' }] }), 0);
 expect('F-A stated limit — a member-expression first argument is not discovered: green',
   jsx("const out = src.replace(cfg.anchor, 'b');\n"), 0);
 
@@ -258,6 +261,21 @@ expect('F-C red — a harness row whose lang is out-of-class',
   fixture({ 'src/g.mjs': JS_TARGET, 'tools/test-demo.mjs': JS_HARNESS }, { harnesses: [{ ...JS_SPEC, lang: 'out-of-class' }] }), 1);
 expect('F-C — a manifest of another schema is refused: exit 2',
   fixture({ 'src/g.mjs': JS_TARGET, 'tools/test-demo.mjs': JS_HARNESS }, { harnesses: [JS_SPEC], schema: 'mutation-anchor-manifest/0' }), 2);
+
+// ---- F-G: a not_harnesses reason that rests on the file names the text it rests on ------------------
+// Base: 'JS green'. The row's `requires` is re-verified in discovery every run (presence only). Each red must
+// also print its own F-G line, so it cannot pass by going red for some other reason.
+const FG_ASSERT = 'expect(src.split(anchor).length - 1).toBe(1);';
+const SELF_BODY = `const anchor = 'a';\n${FG_ASSERT}\nconst out = src.replace(anchor, 'b');\n`;
+const fgRow = (extra = {}) => ({ not_harnesses: [{ path: 'tests/x.test.mjs', reason: 'self-asserting fence', requires: [FG_ASSERT], ...extra }] });
+expect('F-G — a self-asserting row whose file still holds its required text: green', jsx(SELF_BODY, fgRow()), 0);
+expect('F-G red — the same row after the in-file assertion is deleted', jsx(IDENT_BODY, fgRow()), 1,
+  [/no longer contains its required text .*\(F-G\)/]);
+expect('F-G red — a self-asserting reason that names no requires text',
+  jsx(SELF_BODY, { not_harnesses: [{ path: 'tests/x.test.mjs', reason: 'self-asserting fence' }] }), 1, [/names no requires text .*\(F-G\)/]);
+expect('F-G red — requires on a glob row', jsx(SELF_BODY, { not_harnesses: [
+  { path: 'tests/*.test.mjs', reason: 'builds test input', requires: [FG_ASSERT] }] }), 1, [/requires is for an exact row, not a glob \(F-G\)/]);
+expect('F-G red — an empty requires list', jsx(SELF_BODY, fgRow({ requires: [] })), 1, [/requires must be a non-empty list .*\(F-G\)/]);
 
 // ---- the crash class: typescript cannot be loaded => exit 2, never a finding ---------------------
 // A byte-for-byte copy of the checker (and its Python extractor) in a temp dir with no node_modules
