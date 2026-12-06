@@ -31,15 +31,20 @@
 // Usage: node scripts/crew-tooling/mutation-anchor-check.mjs [--root DIR] [--manifest FILE]
 //                                                             [--ci] [--verbose]
 //   exit 0 = clean · 1 = findings · 2 = the checker itself could not run.
-//   --ci   every finding is ALSO printed as a GitHub ::warning:: annotation; the exit code is
-//          unchanged. The CI step carries `continue-on-error` until P-6 removes it (the proofs in
-//          test-mutation-anchor-check.mjs are blocking from day one: a broken checker is not a warning).
+//   --ci   every finding is ALSO printed as a GitHub ::error:: annotation; the exit code is
+//          unchanged. The CI step is blocking (P-6 removed its `continue-on-error`), as the proofs in
+//          test-mutation-anchor-check.mjs have been from day one: a broken checker is not a warning.
+//   ⛔ typescript is loaded INSIDE a try (not a static import), so a missing or broken typescript is
+//      "could not run" (exit 2) like every other crash. A static import failed at module link time,
+//      before any of this file ran, and node exited 1, which reads as "findings" (Langston, Step-4 re-review).
 
 import { readFileSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+let ts = null;
+let tsLoadError = null;
+try { ts = (await import('typescript')).default; } catch (e) { tsLoadError = e; }
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -195,6 +200,7 @@ export function discover(root, manifest) {
 
 // ---- main --------------------------------------------------------------------------------------
 export function run(opts) {
+  if (!ts) throw new Error(`typescript could not be loaded: ${tsLoadError && tsLoadError.message}`);
   const out = [];
   const findings = [];
   const fail = (msg) => findings.push(msg);
@@ -292,11 +298,11 @@ if (isMain) {
   try { res = run(opts); }
   catch (e) {
     const msg = `mutation-anchor-check could not run: ${e.message}`;
-    if (opts.ci) console.log(`::warning::${msg}`);
+    if (opts.ci) console.log(`::error::${msg}`);
     console.error(msg); process.exit(2);
   }
   for (const l of res.out) console.log(l);
-  for (const f of res.findings) console.log(opts.ci ? `::warning::mutation-anchor: ${f}` : `FAIL ${f}`);
+  for (const f of res.findings) console.log(opts.ci ? `::error::mutation-anchor: ${f}` : `FAIL ${f}`);
   console.log(res.summary);
   process.exit(res.findings.length ? 1 : 0);
 }

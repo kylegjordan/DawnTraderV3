@@ -109,10 +109,13 @@ describe('8c OFF removal', () => {
   it('requires one sided birth seam and catches restored OFF, midpoint, and dropped-stamp mutations', () => {
     const orchestrator = source('server/services/signal-orchestrator.ts');
     expect(() => checkBirthSeam(orchestrator)).not.toThrow();
+    // B-MUTATION-ANCHOR-CHECK P-7: each of the 3 mutating arms asserts its anchor occurs EXACTLY once,
+    // so a ZERO (no-op replace) or a MULTIPLE (replace hits the wrong occurrence) fails here.
+    const once = (s: string) => { expect(orchestrator.split(s).length - 1).toBe(1); return s; };
     const marker = 'const _cb = baseCryptoLevelsAtBirth(';
-    expect(() => checkBirthSeam(orchestrator.replace(marker, 'if (!knobs.sidedEnabled) return null; ' + marker))).toThrow(/OFF/);
-    expect(() => checkBirthSeam(orchestrator.replace('..._cb.stamp', "levelGeometry: 'mid'"))).toThrow(/midpoint/);
-    expect(() => checkBirthSeam(orchestrator.replace('..._cb.stamp', '...{}'))).toThrow(/sided result/);
+    expect(() => checkBirthSeam(orchestrator.replace(once(marker), 'if (!knobs.sidedEnabled) return null; ' + marker))).toThrow(/OFF/);
+    expect(() => checkBirthSeam(orchestrator.replace(once('..._cb.stamp'), "levelGeometry: 'mid'"))).toThrow(/midpoint/);
+    expect(() => checkBirthSeam(orchestrator.replace(once('..._cb.stamp'), '...{}'))).toThrow(/sided result/);
   });
 
   it('retains the midpoint decoder for xStock, VTS and historical records', () => {

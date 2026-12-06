@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // B-MUTATION-ANCHOR-CHECK (row 5h1, KD-214) plan item P-4 — the proofs for mutation-anchor-check.mjs.
 //
-// Every case is judged by the checker's EXIT CODE, never by grepping its output. Every red case
+// Every case is judged by the checker's EXIT CODE plus the output that exit code implies (judge()). Every red case
 // is built from a base that is first shown green in the same run, so a red result can only come
 // from the one edit the case makes. Fixtures are copies in a temp dir (each its own `git init`,
 // because discovery reads `git ls-files`); nothing in the repo is changed.
@@ -20,8 +20,8 @@
 // call-site) · C-1: JS single, double and no-substitution template anchors counted, a red on the
 // double-quoted one, and a substitution template UNCHECKED (red unpinned, green pinned).
 //
-// The whole-repo run is NOT here: it is the second CI invocation, advisory until P-6 (a whole-repo
-// case inside this blocking script would make that step's continue-on-error a dead letter).
+// The whole-repo run is NOT here: it is the second CI invocation, its own blocking step since P-6
+// (kept separate so a red says which failed: the checker's proofs, or the repo's anchors).
 //
 // Usage: node scripts/crew-tooling/test-mutation-anchor-check.mjs     exit 0 = every proof held.
 
@@ -70,14 +70,25 @@ function edit(text, find, repl) {
   return text.replace(find, () => repl);
 }
 
+// Langston, Step-4 re-review finding (b): the exit code alone is not enough. A checker that crashes
+// before it runs (the static typescript import did, at module link time) exits 1 with no output, and
+// every red case below would have read PASS. So a case also requires the output its exit code implies:
+// exit 0 and 1 carry the RESULT: summary line, exit 1 at least one FAIL finding line, exit 2 the
+// "could not run" refusal.
+const SHAPE = {
+  0: [/^RESULT: /m],
+  1: [/^RESULT: /m, /^FAIL /m],
+  2: [/could not run/],
+};
 let pass = 0, fail = 0;
-function expect(name, fx, want) {
-  const r = check(fx);
-  const ok = r.code === want;
+function judge(name, r, want) {
+  const missing = r.code === want ? (SHAPE[want] || []).filter((rx) => !rx.test(r.out)).map(String) : [];
+  const ok = r.code === want && missing.length === 0;
   if (ok) pass++; else fail++;
-  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}: exit ${r.code}, want ${want}`);
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}: exit ${r.code}, want ${want}${missing.length ? `, output lacks ${missing.join(' and ')}` : ''}`);
   if (!ok) console.log(r.out.split('\n').map((l) => `    ${l}`).join('\n'));
 }
+function expect(name, fx, want) { judge(name, check(fx), want); }
 
 // ---- synthetic Python harness (table form) -------------------------------------------------------
 const PY_TARGET = 'def f(a, b):\n    if a > 1:\n        return a\n    return b\n';
@@ -224,6 +235,24 @@ const JS_SUBST = edit(JS_QUOTES, 's.replace(`export function g(x) {`', 's.replac
 expect('C-1 JS red — a template with a substitution is UNCHECKED and unpinned', jsq(JS_SUBST), 1);
 expect('C-1 JS — the same substitution template, pinned as UNCHECKED: green', jsq(JS_SUBST, { unchecked: [{ id: 2, line: 4, count: 1,
   reason: 'anchor is a template with substitutions: `export function ${name}(x) {`' }] }), 0);
+
+// ---- the crash class: typescript cannot be loaded => exit 2, never a finding ---------------------
+// A byte-for-byte copy of the checker (and its Python extractor) in a temp dir with no node_modules
+// on its resolution path, so `import('typescript')` fails exactly as a missing dependency would. The
+// static import this replaced exited 1 with no output; inside run() an undefined ts would have been
+// caught per harness and reported as a finding (exit 1). Positive control: the same fixture through
+// the real checker is green (the first expect above runs it).
+{
+  const iso = mkdtempSync(join(tmpdir(), 'mac-nots-'));
+  temps.push(iso);
+  for (const f of ['mutation-anchor-check.mjs', 'mutation-anchor-extract.py']) writeFileSync(join(iso, f), readFileSync(join(HERE, f)));
+  const fx = py();
+  expect('control — the fixture the isolated copy reads is green through the real checker', fx, 0);
+  const r = spawnSync(process.execPath, [join(iso, 'mutation-anchor-check.mjs'), '--root', fx.dir, '--manifest', fx.mpath], { encoding: 'utf8' });
+  const out = `${r.stdout || ''}${r.stderr || ''}`;
+  judge('crash class — typescript not loadable: exit 2, "could not run", naming typescript', { code: r.status, out }, 2);
+  if (!/typescript could not be loaded/.test(out)) { fail++; console.log('FAIL crash class — the refusal does not name typescript'); }
+}
 
 for (const t of temps) rmSync(t, { recursive: true, force: true });
 console.log(`RESULT: ${pass} passed, ${fail} failed`);

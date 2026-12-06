@@ -67,13 +67,22 @@ describe('B-SYMBOL-CLASS-IDENTITY P17 — the duplicate gate matches the open-po
   });
 
   it('mutation controls: each removed filter is caught', () => {
-    const drop = (src: string, s: string) => { expect(src.includes(s)).toBe(true); return src.replace(s, ''); };
+    // B-MUTATION-ANCHOR-CHECK P-7: each of the 5 mutating arms asserts its anchor occurs EXACTLY once in the
+    // region it mutates (was includes(), which a MULTIPLE passes while replace() hits only the first occurrence).
+    // The three F-1/F-2 filters occur 4, 3 and 1 times in the whole of storage.ts, so those arms are scoped to the
+    // hasActivePair body that gateFindings grades, and the mutated body is spliced back in at its one position.
+    const once = (src: string, s: string) => { expect(src.split(s).length - 1).toBe(1); return s; };
+    const drop = (src: string, s: string) => {
+      const body = once(src, hasActivePairBody(src));
+      const at = src.indexOf(body);
+      return src.slice(0, at) + body.replace(once(body, s), '') + src.slice(at + body.length);
+    };
     expect(gateFindings(drop(STORAGE, 'eq(activeOpenPositions.assetClass, assetClass),'), RTB)).toEqual(['F-1 paper class']);
     expect(gateFindings(drop(STORAGE, 'eq(activeOpenPositions.mode, mode),'), RTB)).toEqual(['F-1 paper mode']);
     expect(gateFindings(drop(STORAGE, 'eq(trades.assetClass, assetClass),'), RTB)).toEqual(['F-2 trades class']);
-    const symbolOnlyGate = RTB.replace('storage.hasActivePair(normalizedSymbol, resolvedAssetClass, input.mode)', 'storage.hasActivePair(normalizedSymbol, input.mode)');
+    const symbolOnlyGate = RTB.replace(once(RTB, 'storage.hasActivePair(normalizedSymbol, resolvedAssetClass, input.mode)'), 'storage.hasActivePair(normalizedSymbol, input.mode)');
     expect(gateFindings(STORAGE, symbolOnlyGate)).toEqual(['F-3 gate call']);
-    const symbolOnlyHolder = RTB.replace(' && p.assetClass === resolvedAssetClass && p.mode === input.mode', '');
+    const symbolOnlyHolder = RTB.replace(once(RTB, ' && p.assetClass === resolvedAssetClass && p.mode === input.mode'), '');
     expect(gateFindings(STORAGE, symbolOnlyHolder)).toEqual(['F-3 holder']);
   });
 });
