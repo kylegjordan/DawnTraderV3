@@ -56,10 +56,19 @@ export type OutcomeGrade =
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
-/** A refusal is followed this long; no crossing by then ⇒ pending/expired. Inside the 15-day source window. */
+/** A refusal is followed this long; no crossing by then ⇒ pending/expired. Inside each source's hot window. */
 export const EXPIRY_MS = 14 * DAY_MS;
-/** signal_eval_archive's hot window: a source row older than this has left the live database. */
-const SOURCE_WINDOW_MS = 15 * DAY_MS;
+/**
+ * Step-4 C-3 (Langston 1579171070605529293): each source is read back over ITS OWN hot-retention window, read from
+ * data_lifecycle — signal_eval_archive (15 days today) and switch_on_shadow_evidence (90 days today) — not one shared
+ * 15-day constant. A row is therefore still visible to a pass for as long as it is in the live database, so resolver
+ * downtime shorter than (window − 14 days) loses nothing, and on the C1 source that margin is 76 days rather than 1.
+ * If the ticks for an old row have been pruned, its entry snapshot is missing and it grades Data-blocked: honest.
+ */
+export const SOURCE_RETENTION_CONSTANTS = {
+  archive: 'signal_eval_archive.hot_retention_days',
+  shadow: 'switch_on_shadow_evidence.hot_retention_days',
+} as const;
 /** Ticks and source rows are read only up to this far behind now, so a late-flushed snapshot cannot reorder a
  *  crossing that was already frozen. The archive writer flushes within seconds; this is a wide margin. */
 const SETTLE_LAG_MS = 15 * MINUTE_MS;
@@ -227,7 +236,24 @@ function intOrNull(v: unknown): number | null {
   return n !== null && Number.isInteger(n) ? n : null;
 }
 
-async function readArchivedRefusals(cutoffMs: number): Promise<Pending[]> {
+/**
+ * Turn a source's data_lifecycle hot-retention value (days) into a read-back window. DB-governed with no code default
+ * (CLAUDE.md §11): an absent or bad value, or one no longer than the 14-day expiry (a row would leave the database
+ * before it could expire), stops the pass. Exported for the tests.
+ */
+export function sourceWindowMsFrom(name: string, v: unknown): number {
+  const days = typeof v === 'number' ? v : Number.NaN;
+  if (!Number.isFinite(days) || days * DAY_MS <= EXPIRY_MS) {
+    throw new Error(`data_lifecycle ${name} is ${JSON.stringify(v)}; must be a number of days greater than the 14-day expiry`);
+  }
+  return days * DAY_MS;
+}
+
+async function readSourceWindowMs(name: string): Promise<number> {
+  return sourceWindowMsFrom(name, await getConstant<unknown>('data_lifecycle', name, GLOBAL_KEY));
+}
+
+async function readArchivedRefusals(cutoffMs: number, windowMs: number): Promise<Pending[]> {
   const res = await pool.query(
     `SELECT s.captured_at::text AS decided_at_text,
             (extract(epoch FROM s.captured_at) * 1000)::float8 AS decided_ms,
@@ -255,7 +281,7 @@ async function readArchivedRefusals(cutoffMs: number): Promise<Pending[]> {
                WHERE o.signal_id = s.gate_decision->>'signalId'
                  AND o.site = CASE s.reject_stage WHEN 'fill_policy' THEN 'A0' WHEN 'sqe' THEN 'A1' ELSE 'B1' END
                  AND o.decided_at = s.captured_at)`,
-    [cutoffMs - SOURCE_WINDOW_MS, cutoffMs],
+    [cutoffMs - windowMs, cutoffMs],
   );
   const out: Pending[] = [];
   for (const r of res.rows) {
@@ -290,7 +316,7 @@ async function readArchivedRefusals(cutoffMs: number): Promise<Pending[]> {
   return out;
 }
 
-async function readShadowEvRejects(cutoffMs: number): Promise<Pending[]> {
+async function readShadowEvRejects(cutoffMs: number, windowMs: number): Promise<Pending[]> {
   const res = await pool.query(
     `SELECT e.captured_at::text AS decided_at_text,
             (extract(epoch FROM e.captured_at) * 1000)::float8 AS decided_ms,
@@ -307,7 +333,7 @@ async function readShadowEvRejects(cutoffMs: number): Promise<Pending[]> {
         AND NOT EXISTS (
               SELECT 1 FROM refusal_outcome o
                WHERE o.signal_id = e.signal_id AND o.site = 'C1' AND o.decided_at = e.captured_at)`,
-    [cutoffMs - SOURCE_WINDOW_MS, cutoffMs],
+    [cutoffMs - windowMs, cutoffMs],
   );
   return res.rows.map((r) => ({
     signalId: String(r.signal_id),
@@ -342,6 +368,8 @@ async function readShadowEvRejects(cutoffMs: number): Promise<Pending[]> {
 interface Quote {
   receiptAgeMs: number;
   ask: number | null;
+  /** Step-4 C-4: the same snapshot's bid, stored as entry_ref_bid so the spread at decision time is recoverable. */
+  bid: number | null;
   last: number | null;
 }
 
@@ -352,10 +380,10 @@ async function readEntryQuotes(table: string, rows: Pending[], ceilingMs: number
     const chunk = rows.slice(off, off + QUOTE_CHUNK);
     const res = await pool.query(
       `SELECT q.ord, (extract(epoch FROM (q.t - s.captured_at)) * 1000)::float8 AS age_ms,
-              s.ask::text AS ask, s.last::text AS last
+              s.ask::text AS ask, s.bid::text AS bid, s.last::text AS last
          FROM unnest($1::text[], $2::timestamptz[]) WITH ORDINALITY AS q(sym, t, ord)
          CROSS JOIN LATERAL (
-              SELECT x.captured_at, x.ask, x.last FROM ${table} x
+              SELECT x.captured_at, x.ask, x.bid, x.last FROM ${table} x
                WHERE x.symbol = q.sym
                  AND x.captured_at <= q.t
                  AND x.captured_at >= q.t - make_interval(secs => $3::float8 / 1000)
@@ -367,6 +395,7 @@ async function readEntryQuotes(table: string, rows: Pending[], ceilingMs: number
       out.set(off + Number(r.ord) - 1, {
         receiptAgeMs: Math.round(Number(r.age_ms)),
         ask: finitePositiveOrNull(r.ask),
+        bid: finitePositiveOrNull(r.bid),
         last: finitePositiveOrNull(r.last),
       });
     }
@@ -412,6 +441,8 @@ interface Outcome {
   grade: OutcomeGrade;
   detail: string;
   entryRefPrice: number | null;
+  /** The entry snapshot's bid (null when Data-blocked, or when the snapshot had none). Step-4 C-4. */
+  entryRefBid: number | null;
   receiptAgeMs: number | null;
   exit: Crossing | null;
   feeRate: number | null;
@@ -419,7 +450,7 @@ interface Outcome {
 }
 
 function blocked(detail: string, receiptAgeMs: number | null = null): Outcome {
-  return { grade: GRADE_DATA_BLOCKED, detail, entryRefPrice: null, receiptAgeMs, exit: null, feeRate: null, econ: null };
+  return { grade: GRADE_DATA_BLOCKED, detail, entryRefPrice: null, entryRefBid: null, receiptAgeMs, exit: null, feeRate: null, econ: null };
 }
 
 export interface ResolverStats {
@@ -433,6 +464,12 @@ export interface ResolverStats {
   feeUnavailableHeld: number;
   lastPassStartedAt: string | null;
   lastPassMs: number | null;
+  /**
+   * Step-4 C-2 (Langston 1579171070605529293): after the last pass, how many refusals were already past their 14-day
+   * expiry and STILL not finalized (today the only route is a Fill-bounded row held for an unreadable fee rate). Above
+   * zero means the pass is not keeping up; it is logged as a warning and readable on the refusal-instrument status route.
+   */
+  lastPassUnfinalizedPastExpiry: number | null;
 }
 
 const stats: ResolverStats = {
@@ -444,7 +481,21 @@ const stats: ResolverStats = {
   feeUnavailableHeld: 0,
   lastPassStartedAt: null,
   lastPassMs: null,
+  lastPassUnfinalizedPastExpiry: null,
 };
+
+/** Refusals read this pass that are past expiry yet not among this pass's finals. Exported for the tests. */
+export function countUnfinalizedPastExpiry(
+  pending: ReadonlyArray<{ decidedMs: number }>,
+  finals: ReadonlyArray<{ p: { decidedMs: number } }>,
+  cutoffMs: number,
+): number {
+  const due = (decidedMs: number) => decidedMs + EXPIRY_MS <= cutoffMs;
+  let n = 0;
+  for (const p of pending) if (due(p.decidedMs)) n++;
+  for (const { p } of finals) if (due(p.decidedMs)) n--;
+  return n;
+}
 
 export function getRefusalOutcomeStats(): ResolverStats {
   return { ...stats, rowsByGrade: { ...stats.rowsByGrade } };
@@ -522,6 +573,7 @@ async function resolveSymbol(
               grade: GRADE_EXPIRED,
               detail: `neither the stop nor the target was crossed on the ${field} within 14 days of decided_at`,
               entryRefPrice: entry,
+              entryRefBid: q.bid,
               receiptAgeMs: q.receiptAgeMs,
               exit: null,
               feeRate: null,
@@ -538,6 +590,7 @@ async function resolveSymbol(
             grade: GRADE_PRICE_ONLY,
             detail: 'no ask at decided_at: entry and walk on last, movement only, no fees',
             entryRefPrice: entry,
+            entryRefBid: q.bid,
             receiptAgeMs: q.receiptAgeMs,
             exit: hit,
             feeRate: null,
@@ -557,6 +610,7 @@ async function resolveSymbol(
           grade: GRADE_FILL_BOUNDED,
           detail: 'entry at the ask; walked and exited on the bid; stop tested before target; taker fee on both legs',
           entryRefPrice: entry,
+          entryRefBid: q.bid,
           receiptAgeMs: q.receiptAgeMs,
           exit: hit,
           feeRate,
@@ -576,7 +630,7 @@ async function insertOutcomes(items: Array<{ p: Pending; o: Outcome }>, ceilingM
       ${p.strategy}, ${p.mode}, ${p.netEv}::numeric, ${p.netEvTaker}::numeric, ${p.netEvMaker}::numeric,
       ${p.fillPolicy}, ${p.reason}, ${p.calibrationEpoch}::integer, ${p.sourcePool}, ${p.admissionBasis},
       ${p.levels.entry}::numeric, ${p.levels.stop}::numeric, ${p.levels.target}::numeric,
-      ${o.grade}, ${o.detail}, ${o.entryRefPrice}::numeric, ${o.receiptAgeMs}::bigint, ${ceilingMs}::bigint,
+      ${o.grade}, ${o.detail}, ${o.entryRefPrice}::numeric, ${o.entryRefBid}::numeric, ${o.receiptAgeMs}::bigint, ${ceilingMs}::bigint,
       ${o.exit ? o.exit.reason : null}, ${o.exit ? o.exit.price : null}::numeric,
       ${o.exit ? o.exit.at : null}::timestamptz, ${o.feeRate}::numeric,
       ${o.econ ? o.econ.gross : null}::numeric, ${o.econ ? o.econ.fees : null}::numeric,
@@ -585,7 +639,7 @@ async function insertOutcomes(items: Array<{ p: Pending; o: Outcome }>, ceilingM
         signal_id, evaluation_id, site, decided_at, symbol, asset_class, strategy, mode,
         net_ev, net_ev_taker, net_ev_maker, fill_policy, reason, calibration_epoch, source_pool, admission_basis,
         entry_price, stop_price, target_price,
-        grade, grade_detail, entry_ref_price, entry_ref_receipt_age_ms, entry_ref_max_age_ms,
+        grade, grade_detail, entry_ref_price, entry_ref_bid, entry_ref_receipt_age_ms, entry_ref_max_age_ms,
         exit_reason, exit_price, exit_at, fee_rate_used, gross, fees, net, frozen_at)
       VALUES ${sql.join(values, sql`, `)}
       ON CONFLICT (signal_id, site, decided_at) DO NOTHING`);
@@ -604,7 +658,12 @@ export async function runRefusalOutcomePass(nowMs: number = Date.now()): Promise
   const cutoffMs = nowMs - SETTLE_LAG_MS;
   const ceilingMs = await readCeilingMs();
 
-  const pending = [...(await readArchivedRefusals(cutoffMs)), ...(await readShadowEvRejects(cutoffMs))];
+  const archiveWindowMs = await readSourceWindowMs(SOURCE_RETENTION_CONSTANTS.archive);
+  const shadowWindowMs = await readSourceWindowMs(SOURCE_RETENTION_CONSTANTS.shadow);
+  const pending = [
+    ...(await readArchivedRefusals(cutoffMs, archiveWindowMs)),
+    ...(await readShadowEvRejects(cutoffMs, shadowWindowMs)),
+  ];
 
   // The fee rate is read per class, from a fresh warm of fee_model. A class whose rate cannot be read holds its
   // Fill-bounded rows back for the next pass (counted); every other grade is still written.
@@ -662,10 +721,15 @@ export async function runRefusalOutcomePass(nowMs: number = Date.now()): Promise
   stats.passesRun++;
   stats.lastPassStartedAt = new Date(started).toISOString();
   stats.lastPassMs = Date.now() - started;
+  const pastExpiry = countUnfinalizedPastExpiry(pending, finals, cutoffMs);
+  stats.lastPassUnfinalizedPastExpiry = pastExpiry;
   console.log(
     `${LOG} pass done: ${pending.length} un-finalized refusals read, ${finals.length} final, ${written} written ` +
-      `(${finals.length - written} already present), ${stats.lastPassMs} ms`,
+      `(${finals.length - written} already present), ${pastExpiry} past expiry still un-finalized, ${stats.lastPassMs} ms`,
   );
+  if (pastExpiry > 0) {
+    console.warn(`${LOG}[PAST_EXPIRY_UNFINALIZED] ${pastExpiry} refusals are past their 14-day expiry and still not graded`);
+  }
   return written;
 }
 

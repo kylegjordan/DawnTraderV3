@@ -55,6 +55,7 @@ import {
   type ArchivedRefusalInput,
 } from '../../services/data-archive/refusal-capture';
 import { archiveSignalEval } from '../../services/data-archive/signal-eval-archiver';
+import { emitEvReject } from '../../services/data-archive/switch-on-evidence-sink';
 
 const MIN = 60_000;
 /** A minute boundary, so every capture below lands in a known minute. */
@@ -96,6 +97,7 @@ beforeEach(() => {
   h.signalEvalEnabled = true;
   h.execute.mockClear();
   vi.mocked(archiveSignalEval).mockClear();
+  vi.mocked(emitEvReject).mockClear();
   _resetRefusalCaptureForTests();
 });
 
@@ -153,6 +155,26 @@ describe('(b) a forced drop is detected', () => {
     expect(captureArchivedRefusal(refusal({ signalId: '' }))).toBe('refused_no_signal_id');
     expect(archiveSignalEval).not.toHaveBeenCalled();
     expect(rowFor(M0, 'A1')).toMatchObject({ attempted: 1, refused_no_signal_id: 1, complete: false });
+  });
+
+  it('C1 with no signal id is still written, with a null id, counted and incomplete (Step-4 C-1)', () => {
+    expect(
+      captureShadowEvReject({ signalId: undefined, mode: 'paper', symbol: 'ETH/USD', strategy: 's', assetClass: 'crypto', chosenNetEv: -0.1 }),
+    ).toBe('recorded_no_signal_id');
+    expect(emitEvReject).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(emitEvReject).mock.calls[0][0]).toMatchObject({ signalId: null });
+    h.listeners.get('switch_on_shadow_evidence')!.written([
+      { captured_at: new Date(M0 + 10_000), proof_type: 'ev_reject', signal_id: null },
+    ]);
+    expect(rowFor(M0, 'C1')).toMatchObject({ attempted: 1, enqueued: 1, refused_no_signal_id: 1, complete: false });
+  });
+
+  it('C1 with no asset-class stamp is still refused and NOT written', () => {
+    expect(
+      captureShadowEvReject({ signalId: 'sig-c1', mode: 'paper', symbol: 'ETH/USD', strategy: 's', assetClass: undefined, chosenNetEv: -0.1 } as never),
+    ).toBe('stamp_missing');
+    expect(emitEvReject).not.toHaveBeenCalled();
+    expect(rowFor(M0, 'C1')).toMatchObject({ stamp_missing: 1, complete: false });
   });
 
   it('a refusal with no asset-class stamp is counted and NOT written', () => {

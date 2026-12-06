@@ -9049,6 +9049,20 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
     }
   });
 
+  // B-NETEV-REFUSAL-INSTRUMENT (Step-4 C-2, Langston 1579171070605529293) — read-only status of the refusal
+  // instrument: the capture ledger counters and the outcome resolver's last pass, including how many refusals are
+  // past the 14-day expiry and still un-finalized. In-process counters only; no database read.
+  apiRouter.get('/analytics/refusal-instrument-status', authenticateToken, async (_req: AuthenticatedRequest, res) => {
+    try {
+      const { getRefusalCaptureStats } = await import('./services/data-archive/refusal-capture.js');
+      const { getRefusalOutcomeStats } = await import('./services/data-archive/refusal-outcome-resolver.js');
+      res.json({ ok: true, data: { capture: getRefusalCaptureStats(), resolver: getRefusalOutcomeStats() } });
+    } catch (error: any) {
+      console.error('[B-NETEV-REFUSAL-INSTRUMENT][refusal-instrument-status] error:', error);
+      res.status(500).json({ ok: false, error: error.message });
+    }
+  });
+
   // B73 — Exit Strategy Ablation comparison endpoint.
   // Reads exit_strategy_alternates table and returns per-variant statistics
   // including Sharpe-like score (paired-diff vs Variant A baseline) for the
