@@ -48,3 +48,16 @@ comms-infra/agent-staging-session text eol=lf
 # LF; this keeps every working copy LF too, so a file copied from a Windows working tree cannot ship CRLF into a
 # systemd unit or a script (seven live modules were found carrying CRLF on 2026-11-04 for exactly that reason).
 token-watch/** text eol=lf
+
+# B-MUTATION-ANCHOR-CHECK F-1 (Langston Step-4, 2026-12-06): a mutation harness whose find-anchor spans a
+# line break only applies against the line ending the working copy actually has, so that line ending is
+# pinned here rather than left to each machine's core.autocrlf. The keyholder scripts run on Windows and
+# their harness matches literal CRLF; the hooks run under node and their harnesses match LF.
+# Kept at the TAIL: attributes are last-match-wins.
+comms-infra/laptop/ssh-keyholder/*.ps1 text eol=crlf
+.claude/hooks/** text eol=lf
+# ...and the LF targets of every other harness whose anchors span a line break (the checker fails any such
+# target left unpinned). These are Python run on the laptop or in CI; LF is what their blobs already hold.
+comms-infra/laptop/transcript-archive/*.py text eol=lf
+comms-infra/laptop/cc-wake-filter.py text eol=lf
+scripts/obs-windows.py text eol=lf

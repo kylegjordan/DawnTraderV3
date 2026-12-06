@@ -1,7 +1,7 @@
-# B-MUTATION-ANCHOR-CHECK — CHANGE LIST (Step 3 → Step 4)
+# B-MUTATION-ANCHOR-CHECK — CHANGE LIST (Step 3 → Step 4, re-landed after CHANGES-NEEDED)
 
 change-class: non_architecture · row 5h1 · KD-214 · owner CC-INFRA
-STEP: 3 of 11 done · NEXT STEP: 4 of 11 (Langston code review at the ref that carries this file)
+STEP: 4 of 11 — CHANGES-NEEDED `1579126729166032977` folded (§10) · NEXT STEP: 4 of 11 re-review at the re-landed sha + fresh CI there, then 5 of 11
 Scope `B_MUTATION_ANCHOR_CHECK_SCOPE.md` r3 (`124c7f53e`, PROCEED `1579097927937167493`) · Pre-audit `B_MUTATION_ANCHOR_CHECK_PRE_AUDIT.md` (`c41da272e`, Step-2 PROCEED `1579108512233951343`, conditions C-1..C-4) · Langston `1579109338222694471`: no gate until the diff is pushed; C-1..C-4 fold here as Step-3 amendments; the first-run stdout is pasted whatever it says.
 
 ---
@@ -18,6 +18,10 @@ Scope `B_MUTATION_ANCHOR_CHECK_SCOPE.md` r3 (`124c7f53e`, PROCEED `1579097927937
 | 6 | P-2 / P-8: the EXCEPTED list starts **empty** (a prediction, Langston scope condition) | **4 entries** — the prediction was wrong | the first whole-repo run found 4 broken arms (§1). Each is a finding with its own disposition (`#1271`), recorded in `excepted` with its home, never silently |
 | 7 | P-4: the **green arm over the whole in-scope population** is one of the proofs | the whole-population green run is the **second CI step** (advisory until P-6); the proofs carry per-form green fixtures built from the real harnesses (C-2) | the proofs must stay blocking and hermetic (temp-dir fixtures); the whole-repo run depends on every other batch's files and is the thing P-6 flips. §5 |
 | 8 | P-4: proofs = 7 cases | **28** cases, all PASS | C-1 (4 JS cases), C-2 (6 real-harness cases), pins and exceptions (6), discovery (2) |
+| 9 | this file §3 at `ee77386aa`: **28** proof cases | **35**, all PASS, exit 0 | Step-4 F-1: the two CRLF cases are replaced by nine F-1 cases (§3, §10) |
+| 10 | §2 at `ee77386aa`: whole-repo run **0 findings over 10,308 files** | **0 findings over 10,314 files**, exit 0; arms unchanged at **1,294** | the files added since by other sessions; and at `ee77386aa` the run in fact reported 3 unlisted harnesses — the checker's own three files — which §2 did not show (next row) |
+| 11 | manifest `not_harnesses`: **22** | **25** | discovery nominated `mutation-anchor-check.mjs`, `mutation-anchor-extract.py` and `test-mutation-anchor-check.mjs` (they carry the patterns they search for); each now rejected with that reason |
+| 12 | manifest row 11: `"eol": "crlf"` | **no `eol` field anywhere** — a row carrying one now FAILS as stale | F-1: a target's line ending is read from `.gitattributes` through git, never asserted by the manifest |
 
 ---
 
@@ -62,14 +66,14 @@ Exit 0.
 #49 scripts/measure-gate/test-guard-measurement-shape.mjs: entries 11/11 · EXACTLY-ONCE 7 · UNCHECKED 4
 #50 scripts/analysis/langston-p2-rename-test.py: entries 8/8 · EXACTLY-ONCE 6 · EXCEPTED 2
 discovery blind spot: a harness that matches none of these patterns is found only by adding it to the manifest.
-RESULT: 50 harnesses (48 in class), 1294 arms: EXACTLY-ONCE 1271, ZERO 0, MULTIPLE 0, UNCHECKED 19, EXCEPTED 4; discovery over 10308 tracked files: found 50 of 50 listed, 0 unlisted; 0 finding(s)
+RESULT: 50 harnesses (48 in class), 1294 arms: EXACTLY-ONCE 1271, ZERO 0, MULTIPLE 0, UNCHECKED 19, EXCEPTED 4; discovery over 10314 tracked files: found 50 of 50 listed, 0 unlisted; 0 finding(s)
 ```
 
-The tracked-file count moved 10,307 → 10,308 between the two runs because the proofs file was added in between.
+Re-run at the re-landed working tree after the F-1 fold (2026-12-06). The tracked-file count was 10,307 at the first run, 10,308 at `ee77386aa` (the proofs file) and 10,314 now (other sessions' files).
 
 ## 3. PROOFS — `node scripts/crew-tooling/test-mutation-anchor-check.mjs`, judged by exit code
 
-Every red case is built from a green base in the same run; every fixture is a temp directory with its own `git init` (`core.autocrlf=false`); nothing in the repo is mutated.
+Every red case is built from a green base in the same run; every fixture is a temp directory with its own `git init` (`core.autocrlf=false`) and a copy of the repo's real `.gitattributes`, so the attribute the checker reads in a fixture is the one it reads in the repo; nothing in the repo is mutated.
 
 ```
 PASS green — every anchor matches once: exit 0, want 0
@@ -88,8 +92,15 @@ PASS JS green: exit 0, want 0
 PASS JS red duplicate — String.replace would mutate only the first: exit 1, want 1
 PASS O-3 control base — drift_mutations.py at this ref is green: exit 0, want 0
 PASS O-3 positive control — the 12-02 anchor restored reads ZERO: exit 1, want 1
-PASS CRLF base — guard-result-shape target as LF: exit 0, want 0
-PASS CRLF — the same target as CRLF, harness unchanged: exit 0, want 0
+PASS F-1 base — guard-result-shape target as LF, attribute lf: exit 0, want 0
+PASS F-1 — the same target written CRLF, attribute still lf: the bytes on disk do not decide: exit 0, want 0
+PASS F-1 red (iv) — target attributed crlf: the :122 LF-only anchor reads ZERO: exit 1, want 1
+PASS F-1 red (iii) — no eol attribute on a target whose anchor spans a line break: exit 1, want 1
+PASS F-1 red — a manifest row still carrying the retired `eol` field: exit 1, want 1
+PASS F-1 — #11 keyholder .ps1 resolve crlf from .gitattributes; the literal-CRLF arms match: exit 0, want 0
+PASS F-1 red — the same .ps1 pinned lf: the literal-CRLF arms read ZERO: exit 1, want 1
+PASS F-1 — #29 match:"line" green at lf: exit 0, want 0
+PASS F-1 — #29 match:"line" with its target attributed crlf: whole lines still counted (split on CRLF or LF): exit 0, want 0
 PASS C-2 fixed target, edited in place and restored — #9 comms-infra/langston-memory/bin/mutate_memory_retry.py at this ref: exit 0, want 0
 PASS C-2 identifier-mapped targets, edited in place and restored — #4 comms-infra/discord/mutate_bridge_two_workers.py at this ref: exit 0, want 0
 PASS C-2 per-arm path under the harness base, edited in place and restored — #38 token-watch/tests/mutate_p4_lock.py at this ref: exit 0, want 0
@@ -100,17 +111,20 @@ PASS C-1 JS single, double and no-substitution template anchors all counted: exi
 PASS C-1 JS red — the double-quoted anchor no longer matches: exit 1, want 1
 PASS C-1 JS red — a template with a substitution is UNCHECKED and unpinned: exit 1, want 1
 PASS C-1 JS — the same substitution template, pinned as UNCHECKED: green: exit 0, want 0
-RESULT: 28 passed, 0 failed
+RESULT: 35 passed, 0 failed
 ```
 
 ## 4. FILES
 
 | file | what |
 |---|---|
-| `scripts/crew-tooling/mutation-anchor-check.mjs` (new, 272 lines) | P-1 entry point: loads the manifest, runs the extractor, counts each anchor in its target (target normalised CRLF→LF, `eol`, `match:"line"`; the anchor is never normalised), reports per harness, applies pins/exceptions, runs discovery, prints the blind spot and the RESULT line. Exit 0 clean · 1 findings · 2 could not run |
+| `scripts/crew-tooling/mutation-anchor-check.mjs` (new, 302 lines) | P-1 entry point: loads the manifest, runs the extractor, counts each anchor in its target (target normalised to the `eol` git reports for it — one batched `git check-attr -z --stdin eol` — and `match:"line"` split on CRLF or LF; the anchor is never normalised), reports per harness, applies pins/exceptions, runs discovery, prints the blind spot and the RESULT line. Exit 0 clean · 1 findings · 2 could not run |
 | `scripts/crew-tooling/mutation-anchor-extract.py` (new, 378 lines) | Python side, run as `python3 -I`: walks the harness `ast` (no import, no execution) for the literal tuples, the `replace(a, b)` helper calls, row 29's whole-line form, and the `calls` call-site form; decodes literals as Python does; anything non-literal → UNCHECKED with reason |
-| `scripts/crew-tooling/mutation-anchor-manifest.json` (new) | P-2, the authority: 50 harness rows (target form, declared arm count, owning batch, introducing commit, CI line or null), `not_harnesses` (22 rejects with reasons), `unchecked` (10 pins, by id+line+count+reason), `excepted` (4, by id+line+target+status, each with its home) |
-| `scripts/crew-tooling/test-mutation-anchor-check.mjs` (new, 205 lines) | P-4 proofs, 28 cases |
+| `scripts/crew-tooling/mutation-anchor-manifest.json` (new) | P-2, the authority: 50 harness rows (target form, declared arm count, owning batch, introducing commit, CI line or null), `not_harnesses` (25 rejects with reasons), `unchecked` (10 pins, by id+line+count+reason), `excepted` (4, by id+line+target+status, each with its home) |
+| `scripts/crew-tooling/test-mutation-anchor-check.mjs` (new, 230 lines) | P-4 proofs, 35 cases |
+| `.gitattributes` (+13) | F-1 (i): `comms-infra/laptop/ssh-keyholder/*.ps1 text eol=crlf`, `.claude/hooks/** text eol=lf`, and lf pins for the three remaining targets whose anchors span a line break (`transcript-archive/*.py`, `cc-wake-filter.py`, `scripts/obs-windows.py`). The blobs are already LF, so no blob changes |
+| `Change Lists/B_TOKEN_WATCH_FOLLOWUP_MEMORY_CHANGE_LIST.md` (+11) | F-2: rows 37/42 named as OPEN AT CLOSE in the receiving batch |
+| `Batch Completion/B_LANGSTON_CONTEXT_PROGRESS_REPORT.md` (+1) and `SPRINT_TO_LIVE_PLAN.md` row 8 | F-2: row 50's two arms named in the receiving batch's record and on its plan row |
 | `.github/workflows/ci.yml` (+11) | P-5: two steps after the move-ledger step (§5) |
 | `1-system-manual/SYSTEM_IMPACT_MAP.md` (+1) | §9.16 row for the checker, after `move-ledger-check.mjs` |
 | `1-system-manual/SYSTEM_MANUAL.md` (+8 −9) | C-4 (b): Chapter 10 "No CI/CD pipelines" bullet removed; §14.2 rewritten as "CI Integration"; ToC line names the CI gates (`#1272`) |
@@ -131,7 +145,7 @@ RESULT: 28 passed, 0 failed
 
 - **`!cancelled()` survives a move-ledger failure in the same job.** A step with no `if` carries the implicit `success()`, which is false once any earlier step in the job has failed, so it would be skipped. `!cancelled()` is true after a failure and false only on cancellation. Both new steps carry it, so a red move-ledger step above them does not hide them. **NOT RE-READ** against a live failing run: the claim rests on GitHub's documented status-function semantics and on the sibling steps in the same job, which use the same form for the same reason; the first CI run at this ref will show it only if something above fails.
 - **Both outputs reach stdout; the first failure cannot mask the second.** They are two steps, not one `run:` with two commands, so a red proofs step cannot stop the whole-repo run, and each step's log holds its own full output. The proofs step is blocking (a broken checker is not a warning — `198e6ddcb` precedent, pre-audit §3.3); the whole-repo step is `continue-on-error` until P-6.
-- **P-6** (a second commit removing `continue-on-error` and renaming to `(blocking)`) follows the first CI run at this ref that shows both steps green, and is reviewed with this diff per the pre-audit.
+- **P-6** (a second commit removing `continue-on-error` and renaming to `(blocking)`) follows the first CI run at the reviewed ref whose whole-repo step has **`outcome: success`** — read from the step, not the job: with `continue-on-error` a failed step reads `outcome: failure` but `conclusion: success`, so the job colour is green whatever the checker did. The P-6 commit cites that run id and the step's `outcome`. **The same flag also swallows exit 2** — a checker that cannot run would show green until P-6. (Langston Step 4, accepted.)
 
 ## 6. STEP-2 CONDITIONS, FOLDED
 
@@ -157,10 +171,10 @@ RESULT: 28 passed, 0 failed
 
 ## 8. JUDGEMENT CALLS THE REVIEWER SHOULD SEE
 
-- **CRLF (scope condition 2, target-only).** The proof uses row 47 (`test-guard-result-shape.mjs` → `guard-result-shape.mjs`). Its arm at `:122` carries `\n` as a **source escape** inside the anchor; the harness is left byte-for-byte unchanged and only the target is converted to CRLF. With target normalisation the run stays 20/20 EXACTLY-ONCE + 1 pinned, exit 0 — the measure-gate instance-1 artefact of `#1261` reproduced and closed. Normalising the anchor too would have hidden a real CR in an anchor; it is deliberately not done.
-- **`scripts/measure-gate/test-hook-selftest.mjs` — reconsidered at Step 3 as the pre-audit promised: still not a harness.** It breaks a fixture by writing a changed settings object or deleting a hook file in a temp clone-shaped directory; it holds no find-anchor to count. The discovery patterns do not match it, so it needs no reject entry.
-- **vitest fences.** Four vitest tests mutate source text and run in CI (`ci.yml:156`); each asserts the mutant differs from the original, so a ZERO anchor (a no-op replace) turns the test red on its own. They are on the reject list with that reason. **The residual is stated in the reason itself: a MULTIPLE anchor does not self-detect there** (the replace mutates the first match and the mutant still differs). Bringing them in would need a TS extractor; not in this scope. Eight further vitest hits build test input with `.replace` and are rejected as not mutations. `scripts/db-helper-retire/tests/validator.test.mjs` is rejected on the same self-detection argument.
-- **Out-of-class rows 45 and 46** print `OUT OF CLASS` with their reason on every run, so they stay visible instead of silently uncounted.
+- **Line endings (scope condition 2) — CORRECTED at Step 4 (F-1).** At `ee77386aa` the checker stripped CRLF from every target and re-added it only where a manifest row said `eol: "crlf"`; nothing measured the checkout, and the CRLF proof's `want 0` on row 47 was a false pass (the harness reads with no newline translation, so its `:122` LF-only anchor does not apply to a CRLF target). **Now:** the property lives on the target and is read from git (`git check-attr eol`); an anchor containing `\r` or `\n` makes its target's line ending load-bearing, and a load-bearing target with no `eol` attribute fails; a manifest `eol` field fails as stale. The anchor is still never normalised (a real CR in an anchor stays visible). The row-47 CRLF case is now red (iv).
+- **`scripts/measure-gate/test-hook-selftest.mjs` — reconsidered at Step 3 as the pre-audit promised: still not a harness.** It breaks a fixture by writing a changed settings object or deleting a hook file in a temp clone-shaped directory; it holds no find-anchor to count. The discovery patterns do not match it, so it needs no reject entry. **And it cannot have one:** the checker fails any non-glob `not_harnesses` path that discovery never nominates (`staleRejects`, `mutation-anchor-check.mjs:191`), so **the manifest structurally cannot record "we looked and it is not one" about a file the patterns do not reach.** That is an enumerator blind spot in the register, not in the checker; the next reader who tries to add it will see the entry fail as STALE.
+- **vitest fences.** Four vitest tests mutate source text and run in CI (`ci.yml:156`); each asserts the mutant differs from the original, so a ZERO anchor (a no-op replace) turns the test red on its own. They are on the reject list with that reason. **The residual is stated in the reason itself: a MULTIPLE anchor does not self-detect there** (the replace mutates the first match and the mutant still differs). Bringing them in would need a TS extractor; not in this scope — the residual and its disposition are in §9. Eight further vitest hits build test input with `.replace` and are rejected as not mutations. `scripts/db-helper-retire/tests/validator.test.mjs` is rejected on the same self-detection argument.
+- **Out-of-class rows 45 and 46** print `OUT OF CLASS` with their reason on every run, so they stay visible instead of silently uncounted. Langston re-read both at Step 4 and confirmed the reasons (row 46's `catalog.sql` arm self-detects a ZERO).
 
 ## 9. HONEST RESIDUAL
 
@@ -168,3 +182,26 @@ RESULT: 28 passed, 0 failed
 - **Blind spot, printed with every result:** a harness that matches none of the discovery patterns is found only by adding it to the manifest.
 - UNCHECKED arms (19 at this ref, 10 pins — several pins cover more than one arm via `count`) are pinned, not counted: a regex, a run-time-computed anchor or a helper-built mutation can drift unseen.
 - The proofs run under the CI runner's Python and Node; no other interpreter version was exercised.
+- **The checker reads a target's line ending from its git attribute, not from how each harness opens the file.** A harness that reads in Python text mode translates CRLF to LF, so on a crlf-attributed target it could apply an LF anchor the checker reports as ZERO (a false red, never a false green). Only row 11 has a crlf target today, and its harness reads binary. Stated, not fenced.
+- **Glob entries in `not_harnesses` are never checked for staleness** — only exact paths are (`:191`).
+- **vitest fences — a MULTIPLE anchor goes unseen by both instruments.** In the four vitest tests on the reject list, a find-anchor that matches twice mutates only the first match; the mutant still differs, the fence passes, and this checker does not count TS anchors. That is the class this checker exists for. **DISPOSITION: (2) added to an existing batch — THIS batch, as item P-7:** each of the four fences (`b8c-off-removal`, `b-orchestrator-routes-removal`, `b-symbol-class-identity-duplicate-gate`, `b-symbol-class-identity-fu2`) gains an exactly-once assertion on its anchor before it mutates, so a MULTIPLE turns that test red on its own, as a ZERO already does. A test-only change inside the four files, no TS extractor; reviewed with the P-6 commit, after this re-review and before Step 10. If Langston rules it outside this batch's scope, it goes to Kyle via PM as a proposed row instead. Until then the residual stands as stated here and on `#1271`.
+- **The four `excepted` arms** carry free-text homes the checker never validates, with no deadline. They are now named in both receiving records (§10 F-2); the exception clears only by going stale and failing, never by going quiet.
+
+
+## 10. STEP-4 CHANGES-NEEDED (`1579126729166032977`) — FOLDED
+
+| Langston item | what changed | where |
+|---|---|---|
+| **F-1 (i)** pin the load-bearing line endings in git | `.gitattributes` +13: keyholder `*.ps1` crlf, `.claude/hooks/**` lf, and lf for the three other targets the predicate found | `.gitattributes` tail |
+| **F-1 (ii)** resolve each TARGET's eol through git; fail on disagreement | `eolAttrs()` — one batched `git check-attr -z --stdin eol` over all targets; a path git cannot answer throws ⇒ exit 2 "could not run". The manifest `eol` field is retired and fails as stale, so there is nothing left to disagree | `mutation-anchor-check.mjs` |
+| **F-1 (iii)** an anchor with `\r`/`\n` makes eol load-bearing; load-bearing must be pinned | `eolLoadBearing()`; a load-bearing target whose attribute is not `lf` or `crlf` is a finding | same |
+| **F-1 (iv)** `:144` becomes red | the row-47 crlf case now expects exit 1 | proofs |
+| **F-1 latent** `match:"line"` + crlf | split on `/\r?\n/`; green proof at crlf | `countAnchor`, proofs |
+| **F-2** name the excepted arms in the RECEIVING records | rows 37/42 → `B_TOKEN_WATCH_FOLLOWUP_MEMORY_CHANGE_LIST.md` "Step 9 — OPEN AT CLOSE"; row 50 → `B_LANGSTON_CONTEXT_PROGRESS_REPORT.md` §4 and `SPRINT_TO_LIVE_PLAN.md` row 8. Each states the arm has not run since it broke and cannot be discharged unexercised (`#661` leg 3) | the three records |
+| **P-6 reads `outcome`**, and exit 2 is swallowed until then | §5 | this file |
+| **(b) vitest MULTIPLE** to §9 with an explicit disposition | §9 | this file |
+| **(c)** rows 45/46 | confirmation recorded | §8 |
+| **(d)** register blind spot | §8 | this file |
+| **Housekeeping** — deadline | declared-`open` row filed in `GOVERNANCE_EXCEPTIONS` at `2ae6fd5c5`; retired in place at Step 11 | — |
+
+**Measured at the re-landed working tree:** proofs 35/35, exit 0; whole repo 1,294 arms, 0 findings, exit 0 (§2, §3). The five new attribute lines cover the targets the (iii) predicate marked load-bearing and that no existing rule reached; proof *F-1 red (iii)* shows an unpinned load-bearing target fails. **NOT RE-READ:** the whole-repo run was not repeated with the new pins removed.
