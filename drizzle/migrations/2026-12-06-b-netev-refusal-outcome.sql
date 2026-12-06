@@ -21,6 +21,8 @@
 --      entry_ref_receipt_age_ms is our RECEIPT age (C-8): decided_at minus the ticker snapshot's captured_at.
 --      entry_ref_bid is the same snapshot's bid (Step-4 C-4, Langston 1579171070605529293), so the spread at the
 --      decision is recoverable from the frozen row; NULL when Data-blocked or when the snapshot carried no bid.
+--      ⚠ entry_ref_price is the ASK only on a 'Fill-bounded' row; on a 'Price-only' row it is LAST. Compute a spread
+--      (entry_ref_price - entry_ref_bid) on Fill-bounded rows only — on a Price-only row that difference is last − bid.
 --      Each source is read back over its own data_lifecycle hot window (Step-4 C-3), not a shared 15 days.
 --      The id column exists for the B75 plain retention lane, which deletes by id in timestamp order.
 --   3. Seeds two data_lifecycle constants (jsonb NUMBERS, scope '*'), both read with no code default:

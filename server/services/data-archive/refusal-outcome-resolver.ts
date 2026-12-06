@@ -237,20 +237,66 @@ function intOrNull(v: unknown): number | null {
 }
 
 /**
- * Turn a source's data_lifecycle hot-retention value (days) into a read-back window. DB-governed with no code default
- * (CLAUDE.md §11): an absent or bad value, or one no longer than the 14-day expiry (a row would leave the database
- * before it could expire), stops the pass. Exported for the tests.
+ * Step-9 round-2 C-6 (Langston 1579178720084623574): fail closed PER SOURCE, and prefer measured partial coverage
+ * over refusing to grade anything. Each source's data_lifecycle hot-retention value (days) is classified, never
+ * defaulted (CLAUDE.md §11):
+ *   - 'unavailable' — absent, not a number, non-finite or not positive, or the read itself failed. THAT source is not
+ *     read this pass (logged [SOURCE_UNAVAILABLE]); the other source is still graded.
+ *   - 'short'       — a window no longer than the 14-day expiry. The source is still read and every crossing inside the
+ *     window is still graded, but a refusal that has not crossed leaves the database before it can expire, so it is
+ *     never graded 'pending/expired' and never counted past expiry. Logged [SOURCE_WINDOW_SHORT] with the shortfall
+ *     (14 − days; 0 at exactly 14 means no margin, so the retention sweep can remove a row at its expiry instant).
+ *   - 'full'        — longer than the expiry: every refusal can reach a final grade.
+ * The classification is recorded per pass in stats.lastPassSources, readable on the refusal-instrument status route.
+ * Exported for the tests.
  */
-export function sourceWindowMsFrom(name: string, v: unknown): number {
+export type SourceWindow =
+  | { status: 'full'; windowMs: number; days: number }
+  | { status: 'short'; windowMs: number; days: number; shortfallDays: number }
+  | { status: 'unavailable'; reason: string };
+
+export function sourceWindowFrom(name: string, v: unknown): SourceWindow {
   const days = typeof v === 'number' ? v : Number.NaN;
-  if (!Number.isFinite(days) || days * DAY_MS <= EXPIRY_MS) {
-    throw new Error(`data_lifecycle ${name} is ${JSON.stringify(v)}; must be a number of days greater than the 14-day expiry`);
+  if (!Number.isFinite(days) || days <= 0) {
+    return { status: 'unavailable', reason: `data_lifecycle ${name} is ${JSON.stringify(v)}; must be a positive number of days` };
   }
-  return days * DAY_MS;
+  const windowMs = days * DAY_MS;
+  if (windowMs <= EXPIRY_MS) {
+    return { status: 'short', windowMs, days, shortfallDays: (EXPIRY_MS - windowMs) / DAY_MS };
+  }
+  return { status: 'full', windowMs, days };
 }
 
-async function readSourceWindowMs(name: string): Promise<number> {
-  return sourceWindowMsFrom(name, await getConstant<unknown>('data_lifecycle', name, GLOBAL_KEY));
+async function readSourceWindow(name: string): Promise<SourceWindow> {
+  let v: unknown;
+  try {
+    v = await getConstant<unknown>('data_lifecycle', name, GLOBAL_KEY);
+  } catch (err) {
+    return { status: 'unavailable', reason: `data_lifecycle ${name} could not be read: ${err instanceof Error ? err.message : String(err)}` };
+  }
+  return sourceWindowFrom(name, v);
+}
+
+/** Read one source under its classified window: skip it when unavailable, flag it when short. */
+async function readSource(
+  key: keyof typeof SOURCE_RETENTION_CONSTANTS,
+  w: SourceWindow,
+  read: (cutoffMs: number, windowMs: number) => Promise<Pending[]>,
+  cutoffMs: number,
+): Promise<Pending[]> {
+  const name = SOURCE_RETENTION_CONSTANTS[key];
+  if (w.status === 'unavailable') {
+    console.error(`${LOG}[SOURCE_UNAVAILABLE] ${key}: not graded this pass — ${w.reason}`);
+    return [];
+  }
+  if (w.status === 'short') {
+    console.warn(
+      `${LOG}[SOURCE_WINDOW_SHORT] ${key}: ${name} is ${w.days} days, not above the 14-day expiry (short by ` +
+        `${w.shortfallDays} days) — crossings are graded, but a refusal that does not cross leaves the database before ` +
+        `it can expire and is never graded pending/expired`,
+    );
+  }
+  return read(cutoffMs, w.windowMs);
 }
 
 async function readArchivedRefusals(cutoffMs: number, windowMs: number): Promise<Pending[]> {
@@ -440,6 +486,10 @@ async function readMinuteTicks(table: string, symbol: string, field: 'bid' | 'la
 interface Outcome {
   grade: OutcomeGrade;
   detail: string;
+  /**
+   * The entry reference: the ASK on a Fill-bounded row, but LAST on a Price-only row (round-2 note). Never compute a
+   * spread from entryRefPrice − entryRefBid unless the grade is Fill-bounded — on a Price-only row it is last − bid.
+   */
   entryRefPrice: number | null;
   /** The entry snapshot's bid (null when Data-blocked, or when the snapshot had none). Step-4 C-4. */
   entryRefBid: number | null;
@@ -470,6 +520,13 @@ export interface ResolverStats {
    * zero means the pass is not keeping up; it is logged as a warning and readable on the refusal-instrument status route.
    */
   lastPassUnfinalizedPastExpiry: number | null;
+  /**
+   * Step-9 round-2 C-6: each source's read-back window as classified on the last pass ('full' | 'short' |
+   * 'unavailable'). The past-expiry count above covers only the sources read, and a 'short' source cannot contribute
+   * to it (its uncrossed rows leave before expiry) — read the two together. Null before the first pass and after a
+   * failed one (C-7).
+   */
+  lastPassSources: Record<keyof typeof SOURCE_RETENTION_CONSTANTS, SourceWindow> | null;
 }
 
 const stats: ResolverStats = {
@@ -482,6 +539,7 @@ const stats: ResolverStats = {
   lastPassStartedAt: null,
   lastPassMs: null,
   lastPassUnfinalizedPastExpiry: null,
+  lastPassSources: null,
 };
 
 /** Refusals read this pass that are past expiry yet not among this pass's finals. Exported for the tests. */
@@ -658,11 +716,14 @@ export async function runRefusalOutcomePass(nowMs: number = Date.now()): Promise
   const cutoffMs = nowMs - SETTLE_LAG_MS;
   const ceilingMs = await readCeilingMs();
 
-  const archiveWindowMs = await readSourceWindowMs(SOURCE_RETENTION_CONSTANTS.archive);
-  const shadowWindowMs = await readSourceWindowMs(SOURCE_RETENTION_CONSTANTS.shadow);
+  // Step-9 round-2 C-6: each source is classified and read on its own; one bad knob never stops the other source.
+  const sources = {
+    archive: await readSourceWindow(SOURCE_RETENTION_CONSTANTS.archive),
+    shadow: await readSourceWindow(SOURCE_RETENTION_CONSTANTS.shadow),
+  };
   const pending = [
-    ...(await readArchivedRefusals(cutoffMs, archiveWindowMs)),
-    ...(await readShadowEvRejects(cutoffMs, shadowWindowMs)),
+    ...(await readSource('archive', sources.archive, readArchivedRefusals, cutoffMs)),
+    ...(await readSource('shadow', sources.shadow, readShadowEvRejects, cutoffMs)),
   ];
 
   // The fee rate is read per class, from a fresh warm of fee_model. A class whose rate cannot be read holds its
@@ -723,9 +784,11 @@ export async function runRefusalOutcomePass(nowMs: number = Date.now()): Promise
   stats.lastPassMs = Date.now() - started;
   const pastExpiry = countUnfinalizedPastExpiry(pending, finals, cutoffMs);
   stats.lastPassUnfinalizedPastExpiry = pastExpiry;
+  stats.lastPassSources = sources;
   console.log(
     `${LOG} pass done: ${pending.length} un-finalized refusals read, ${finals.length} final, ${written} written ` +
-      `(${finals.length - written} already present), ${pastExpiry} past expiry still un-finalized, ${stats.lastPassMs} ms`,
+      `(${finals.length - written} already present), ${pastExpiry} past expiry still un-finalized, ` +
+      `sources archive=${sources.archive.status} shadow=${sources.shadow.status}, ${stats.lastPassMs} ms`,
   );
   if (pastExpiry > 0) {
     console.warn(`${LOG}[PAST_EXPIRY_UNFINALIZED] ${pastExpiry} refusals are past their 14-day expiry and still not graded`);
@@ -752,6 +815,10 @@ async function timedPass(): Promise<void> {
     await runRefusalOutcomePass();
   } catch (err) {
     stats.passFailures++;
+    // Step-9 round-2 C-7: a failed pass must not leave the previous pass's health readings standing — the route would
+    // read healthy while nothing is being graded. Null means "no completed pass to report".
+    stats.lastPassUnfinalizedPastExpiry = null;
+    stats.lastPassSources = null;
     console.error(`${LOG}[PASS_FAILED] nothing un-written is lost; the rows stay un-finalized for the next pass: ${err instanceof Error ? err.message : String(err)}`);
   } finally {
     running = false;

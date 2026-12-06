@@ -1,13 +1,14 @@
 /**
  * B-NETEV-REFUSAL-INSTRUMENT (row 152, roadmap 25-15, #205) Step 3, commit 2 — the outcome resolver's pure pieces.
  *
- * The database-facing pass (runRefusalOutcomePass) is exercised on staging at Step 7; these tests pin the arithmetic
+ * The database-facing pass (runRefusalOutcomePass) is exercised on staging at Step 7; its per-source window handling
+ * and the failed-pass health reset are pinned here against a mocked pool (Step-9 round-2 C-6, C-7). These tests pin the arithmetic
  * and the walk rules it rests on: which levels can be walked, the taker-both-legs round trip, the first crossing
  * (window bounds, stop tested first, missing prices skipped), and the minute-bucket narrowing.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../db', () => ({ pool: {}, db: {} }));
+vi.mock('../../db', () => ({ pool: { query: vi.fn() }, db: { execute: vi.fn() } }));
 vi.mock('../../services/module-constants-service', () => ({
   getConstant: vi.fn(),
   GLOBAL_KEY: {},
@@ -30,10 +31,16 @@ import {
   levelsProblem,
   longRoundTrip,
   lowerBound,
-  sourceWindowMsFrom,
+  getRefusalOutcomeStats,
+  runRefusalOutcomePass,
+  sourceWindowFrom,
+  startRefusalOutcomeResolver,
+  stopRefusalOutcomeResolver,
   type Buckets,
   type Tick,
 } from '../../services/data-archive/refusal-outcome-resolver';
+import { pool } from '../../db';
+import { getConstant } from '../../services/module-constants-service';
 
 const MIN = 60_000;
 
@@ -200,7 +207,7 @@ describe('candidateMinutes', () => {
   });
 });
 
-describe('per-source read-back windows (Step-4 C-3)', () => {
+describe('per-source read-back windows (Step-4 C-3, Step-9 round-2 C-6)', () => {
   const DAY = 86_400_000;
   it('names one data_lifecycle constant per source', () => {
     expect(SOURCE_RETENTION_CONSTANTS).toEqual({
@@ -208,17 +215,104 @@ describe('per-source read-back windows (Step-4 C-3)', () => {
       shadow: 'switch_on_shadow_evidence.hot_retention_days',
     });
   });
-  it('converts the staging values to milliseconds', () => {
-    expect(sourceWindowMsFrom('a', 15)).toBe(15 * DAY);
-    expect(sourceWindowMsFrom('s', 90)).toBe(90 * DAY);
+  it('classifies the staging values as full, in milliseconds', () => {
+    expect(sourceWindowFrom('a', 15)).toEqual({ status: 'full', windowMs: 15 * DAY, days: 15 });
+    expect(sourceWindowFrom('s', 90)).toEqual({ status: 'full', windowMs: 90 * DAY, days: 90 });
+    expect(sourceWindowFrom('x', 14.5)).toEqual({ status: 'full', windowMs: 14.5 * DAY, days: 14.5 });
   });
-  it('refuses a window no longer than the 14-day expiry, and anything not a number', () => {
-    for (const bad of [14, 13.5, 0, -1, Number.NaN, Number.POSITIVE_INFINITY, '15', null, undefined, {}]) {
-      expect(() => sourceWindowMsFrom('x', bad)).toThrow(/greater than the 14-day expiry/);
+  it('grades a window no longer than the 14-day expiry as short, recording the shortfall', () => {
+    expect(sourceWindowFrom('x', 14)).toEqual({ status: 'short', windowMs: 14 * DAY, days: 14, shortfallDays: 0 });
+    expect(sourceWindowFrom('x', 13.5)).toEqual({ status: 'short', windowMs: 13.5 * DAY, days: 13.5, shortfallDays: 0.5 });
+  });
+  it('marks anything not a positive finite number unavailable, never throws', () => {
+    for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, '15', null, undefined, {}]) {
+      const w = sourceWindowFrom('x', bad);
+      expect(w.status).toBe('unavailable');
+      if (w.status === 'unavailable') expect(w.reason).toMatch(/must be a positive number of days/);
     }
   });
-  it('accepts a window just past the expiry', () => {
-    expect(sourceWindowMsFrom('x', 14.5)).toBe(14.5 * DAY);
+});
+
+describe('one pass, per-source fail-closed (Step-9 round-2 C-6) and failed-pass health reset (C-7)', () => {
+  const query = pool.query as unknown as ReturnType<typeof vi.fn>;
+  const constant = getConstant as unknown as ReturnType<typeof vi.fn>;
+  const setKnobs = (knobs: Record<string, unknown>) => {
+    constant.mockImplementation(async (_m: string, name: string) => {
+      const v = knobs[name];
+      if (v instanceof Error) throw v;
+      return v;
+    });
+  };
+  const tablesQueried = () => query.mock.calls.map((c) => String(c[0]).match(/FROM (signal_eval_archive|switch_on_shadow_evidence)/)?.[1]);
+  beforeEach(() => {
+    query.mockReset();
+    query.mockResolvedValue({ rows: [] });
+    constant.mockReset();
+  });
+
+  it('skips only the source whose knob is unavailable; the other is still read and graded', async () => {
+    setKnobs({
+      'refusal_outcome.entry_quote_max_receipt_age_ms': 75000,
+      [SOURCE_RETENTION_CONSTANTS.archive]: undefined,
+      [SOURCE_RETENTION_CONSTANTS.shadow]: 90,
+    });
+    await runRefusalOutcomePass(Date.UTC(2026, 11, 6));
+    expect(tablesQueried()).toEqual(['switch_on_shadow_evidence']);
+    const s = getRefusalOutcomeStats().lastPassSources!;
+    expect(s.archive.status).toBe('unavailable');
+    expect(s.shadow).toEqual({ status: 'full', windowMs: 90 * 86_400_000, days: 90 });
+  });
+
+  it('a knob read that throws makes that source unavailable, not the pass', async () => {
+    setKnobs({
+      'refusal_outcome.entry_quote_max_receipt_age_ms': 75000,
+      [SOURCE_RETENTION_CONSTANTS.archive]: 15,
+      [SOURCE_RETENTION_CONSTANTS.shadow]: new Error('db down'),
+    });
+    await runRefusalOutcomePass(Date.UTC(2026, 11, 6));
+    expect(tablesQueried()).toEqual(['signal_eval_archive']);
+    const s = getRefusalOutcomeStats().lastPassSources!;
+    expect(s.shadow.status).toBe('unavailable');
+    if (s.shadow.status === 'unavailable') expect(s.shadow.reason).toMatch(/could not be read: db down/);
+  });
+
+  it('a short source is still read, and its shortfall is recorded', async () => {
+    setKnobs({
+      'refusal_outcome.entry_quote_max_receipt_age_ms': 75000,
+      [SOURCE_RETENTION_CONSTANTS.archive]: 13,
+      [SOURCE_RETENTION_CONSTANTS.shadow]: 90,
+    });
+    await runRefusalOutcomePass(Date.UTC(2026, 11, 6));
+    expect(tablesQueried()).toEqual(['signal_eval_archive', 'switch_on_shadow_evidence']);
+    expect(getRefusalOutcomeStats().lastPassSources!.archive).toEqual({
+      status: 'short', windowMs: 13 * 86_400_000, days: 13, shortfallDays: 1,
+    });
+  });
+
+  it('a failed timed pass nulls the previous pass health readings and counts the failure', async () => {
+    setKnobs({
+      'refusal_outcome.entry_quote_max_receipt_age_ms': 75000,
+      [SOURCE_RETENTION_CONSTANTS.archive]: 15,
+      [SOURCE_RETENTION_CONSTANTS.shadow]: 90,
+    });
+    await runRefusalOutcomePass(Date.UTC(2026, 11, 6));
+    const before = getRefusalOutcomeStats();
+    expect(before.lastPassSources).not.toBeNull();
+    expect(before.lastPassUnfinalizedPastExpiry).toBe(0);
+
+    query.mockRejectedValue(new Error('connection reset'));
+    vi.useFakeTimers();
+    try {
+      startRefusalOutcomeResolver();
+      await vi.advanceTimersByTimeAsync(10 * MIN);
+      const after = getRefusalOutcomeStats();
+      expect(after.passFailures).toBe(before.passFailures + 1);
+      expect(after.lastPassSources).toBeNull();
+      expect(after.lastPassUnfinalizedPastExpiry).toBeNull();
+    } finally {
+      stopRefusalOutcomeResolver();
+      vi.useRealTimers();
+    }
   });
 });
 
