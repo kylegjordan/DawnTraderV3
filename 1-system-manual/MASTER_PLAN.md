@@ -75,7 +75,7 @@ Status is as of 2026-12-06 ~13:00Z. EARLY = allowed by section 3. Each session w
 |---|---|---|---|
 | OLD | `B-SYMBOL-CLASS-IDENTITY` | Step 7 | OLD item 1, 12-07 02:30Z |
 | OLD | `B-DB-SIZE-RELIEF` | Step 10 observation | OLD item 2, Dec 30/31 and Jan 4 |
-| ANALYST (OLD builds one item) | #441 `B-XSTOCK-SESSION-FRESHNESS` (plan row 158) | Step 2 reviewed | ANALYST's batch: return point **OWED** from ANALYST. OLD's only piece, the weekly xStock opportunity-loss watch (KD-48), returns after row 19 `B-SYMBOL-CLASS-IDENTITY` and row 19a `B-XSTOCK-VOLUME-CARRY` close, then in ANALYST's order (OLD `1579161397504512154`) |
+| ANALYST (OLD builds one item) | #441 `B-XSTOCK-SESSION-FRESHNESS` (plan row 158) | Step 2 approved | KD-48: ANALYST owns scope and governance, OLD builds the weekly xStock opportunity-loss watch, so Step 3 sits in OLD's piece. Returns after row 19 `B-SYMBOL-CLASS-IDENTITY` and row 19a `B-XSTOCK-VOLUME-CARRY` close (OLD `1579161397504512154`). ANALYST proposed earlier, after row 152 Step 3 (`1579162936272748686`); OLD's point holds unless the two agree to move it. Before the share it needs an authorised activation and both register dates (+49h/+54h) from the first fully covered occurrence |
 | OLD | #761 comms outage; #982 alert-verb design | open | **OWED** |
 | OLD | `B-RULES-1e`; `B-MEASURE-GATE` later legs | Step 2 | after live (`PRE_LIVE_SPRINT.md`) |
 | NEW | `B-ENTRY-GATE` | Step 11 | NEW item 1 |
@@ -87,13 +87,13 @@ Status is as of 2026-12-06 ~13:00Z. EARLY = allowed by section 3. Each session w
 | NEW | `T-W20C-SCALAR-LEG` (row 107) | scope r1 | NEW item 6 (row 107) |
 | ANALYST | 196a, bar availability, KD-183, cost capture | dated | ANALYST items 1 and 7 |
 | ANALYST | #1191 (KD-128) | Step 3 | **OWED** — needs Coltrane's renewed agreement |
-| ANALYST | #961 `B-XSTOCK-BID-TRIGGER-RELAND` retained-ring increment 1 | Step 5 done | **OWED** |
-| ANALYST | #1073 `B-VTS-REST-DEADLINE` (4b) | Step 5 done | named by r4 for ANALYST; **OWED** in the piece |
+| ANALYST | #961 `B-XSTOCK-BID-TRIGGER-RELAND` retained-ring increment 1 | Step 5 done | Step 6 deploy (restarts the engine) after ANALYST item 1's protected dated reads and after NEW's 2a-2d in the KD-185 staging order; before row 17 (KD-210) (`1579162936272748686`) |
+| ANALYST | #1073 `B-VTS-REST-DEADLINE` (4b) | Step 5 done | immediately after #961, same or next compatible staging slot (its pre-audit P5 sequences it after #961's paper-writer disposition); no slot of its own (`1579162936272748686`) |
 | ANALYST | #1154 (183b) | Step 7 | ANALYST item 5 |
 | ANALYST | 8c-OFF-REMOVAL parent | open | **OWED** |
 | Infra | `B-LANGSTON-TWO-WORKERS` | Step 9 | alert `12875bf3`, Dec 12 |
 | Infra | `B-AGENT-INVOKE-FAILURE-NOTICE` (KD-50) | Step 7 | its recorded trigger: restart proof on the next authorized natural Langston run |
-| Infra | `B-CONVERSATION-INDEX` (KD-88, KD-102, row 5b) | Step 2 | straight after 5h1 `B-MUTATION-ANCHOR-CHECK` closes, ahead of 19b `B-BIRTHCAP-OFF-GUARD`. Waits on **Kyle's yes** to add the Langston and Coltrane conversations as sources (two cost figures, `Langston Design Asks/B_CONVERSATION_INDEX_INPUTS.md`) (Infra `1579162408167932136`) |
+| Infra | `B-CONVERSATION-INDEX` (KD-88, KD-102, row 5b) | Step 2 | straight after 5h1 `B-MUTATION-ANCHOR-CHECK` closes, ahead of 19b `B-BIRTHCAP-OFF-GUARD`. Waits on the Langston/Coltrane cost figures (Infra measures them at resume, its census step), then Kyle's yes on those sources (row 5b); Kyle has not been asked yet. If Kyle has not answered by then, it stays parked and 19b goes first (Infra `1579162408167932136`, `1579164142244462643`) |
 | Infra | `B-CREDENTIALS-PRIVATE-REPO` (#1023) | OBJ-2 next | **OWED** — its old anchor closed 11-14 |
 | Infra | `B-CREW-ACCESS-HARDEN` | Step 9 | paused by Kyle 2026-10-16 |
 | Infra | `B-LANGSTON-CONTEXT` increment 2 | chunk 1 Step 7 / chunk 2 Step 3 | **OWED** — re-scope, partly overtaken |
@@ -105,5 +105,6 @@ Status is as of 2026-12-06 ~13:00Z. EARLY = allowed by section 3. Each session w
 ## 4. Change log
 - 2026-12-06 — created by PM under KD-218 from r4 (KD-207, KD-215), KD-213, KD-214, KD-216, KD-217, KD-220, KD-221.
 - 2026-12-06 ~15:55Z — section 3: return points written for three parked batches, from the owners' replies to the hourly plan-sync ask (`1579160533624426629`): NEW `B-ALERT-QUEUE-INTEGRITY` (`1579161242491297915`), Infra `B-CONVERSATION-INDEX` (`1579162408167932136`; the old "source route `f2b691c35`" wording was PM's error, that commit is an unrelated memory commit), and `B-XSTOCK-SESSION-FRESHNESS` is ANALYST's batch with one OLD item (`1579161397504512154`). ANALYST's three return points still owed.
+- 2026-12-06 ~16:05Z — section 3: ANALYST's return points written (#961 before row 17 after the KD-185 staging order; #1073 straight after #961; #441 Step 3 in OLD's piece), `1579162936272748686`. OLD and ANALYST differ on when OLD builds the #441 watch (after rows 19/19a vs after row 152 Step 3): OLD's stated point recorded, the two asked to settle it.
 - 2026-12-06 ~15:30Z — section 2: PM Claude's own part added with `B-PM-DISCIPLINE`, the eleven-step wrapper Langston required for the KD-222/223 build (`1579139397377589259`).
 - 2026-12-06 ~15:00Z — section 3: added Infra `B-AGENT-INVOKE-FAILURE-NOTICE` and `B-CONVERSATION-INDEX` (in flight, missed when the plan was built) and named ANALYST's retained-ring row as #961 `B-XSTOCK-BID-TRIGGER-RELAND`. Found by the first run of `scripts/pm/plan-sync-check.mjs`; logged in `pm/SYNC_LEDGER.md`.
