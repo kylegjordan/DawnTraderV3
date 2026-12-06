@@ -1,6 +1,6 @@
 [Unit]
 Description=Helsinki /tmp retention - the one remover for /tmp, per-class ages, held entries skipped (B-HELSINKI-DISK-RETENTION P2+P8, KD-191)
-Documentation=https://github.com/kylegjordan/DawnTraderV3 comms-infra/helsinki/helsinki-tmp-retention
+Documentation=https://github.com/kylegjordan/DawnTraderV3/blob/migration/aws-supabase/comms-infra/helsinki/helsinki-tmp-retention
 # The distro's own /tmp aging is switched off by /etc/tmpfiles.d/tmp.conf (comms-infra/helsinki/tmpfiles.d/tmp.conf); this
 # unit is the only thing that ages /tmp. Install the drop-in and this unit together, never one without the other.
 
@@ -29,9 +29,15 @@ IOSchedulingClass=idle
 # list, not handled here). It is biased high on purpose: too tight costs a half-emptied entry and a class age of
 # delay (below); too loose costs at most an hour of held lock, ended well before 05:37 on schedule.
 # STILL OWED, Step 9: re-size against the WORST of the first seven daily runs, not the first one (Langston,
-# 1578435204509466796), timed from the log's start/summary pairs, not the journal. Seven pairs are asserted first: a
-# killed run writes a start and no summary, so a worst-of-seven from the log alone is biased low by construction, and
-# any start without a summary sends the re-size to the unit's failure state instead.
+# 1578435204509466796), timed from the log's start/summary pairs, not the journal, by B_HELSINKI_DISK_RETENTION_PAIRS.py
+# (Change Lists). It first asserts ONE daily and ONE retry start per UTC day, each with a clean summary. Two failure
+# shapes bias a log-only worst-of-seven low: a killed run writes a start and no summary, and a run that fails BEFORE
+# its start line - the lock held (exit 4), the start line unwritable or /tmp unreadable (exit 3) - writes no line at
+# all, which only a per-day count can see. Either sends the re-size to the unit's failure state instead.
+# A FAILED RUN REACHES NO QUEUE (Langston, C-2 residual, queue 1579013255781945535): it writes no alert row, so the
+# per-turn alert read cannot see it and nothing routes it; its one delivery is OnFailure='s fire-and-forget post, which
+# has never fired for this unit, so its silence is not evidence it delivers. The log's durable carriers are a summary
+# with failed:true, a start with no summary, and - for a run that died before its start - that day's missing start.
 # WHAT A KILL HERE LEAVES: every entry removed, held or refused so far already has its own fsync'd line in the log, so
 # the record shows where the run stopped - the pass's start line, those lines, then nothing: no line for the entry in
 # progress and no summary. That entry is left half-emptied. The mtime of every directory it lost a child from moved

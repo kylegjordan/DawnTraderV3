@@ -1,6 +1,6 @@
 [Unit]
 Description=Helsinki /tmp retention - one more attempt for entries the daily pass skipped (B-HELSINKI-DISK-RETENTION P8, KD-191)
-Documentation=https://github.com/kylegjordan/DawnTraderV3 comms-infra/helsinki/helsinki-tmp-retention
+Documentation=https://github.com/kylegjordan/DawnTraderV3/blob/migration/aws-supabase/comms-infra/helsinki/helsinki-tmp-retention
 
 [Service]
 Type=oneshot
