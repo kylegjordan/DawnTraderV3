@@ -134,6 +134,8 @@ RESULT: 35 passed, 0 failed
 ## 5. CI SHAPE (C-3) — and the two things Langston said he will check
 
 ```yaml
+      # SUPERSEDED BY §11 (P-6, d2204525f): continue-on-error is removed and both steps are named
+      # "Mutation anchor check (blocking)". This block is the Step-3 shape, kept as the record of what was reviewed then.
       - name: Mutation anchor check (advisory until its green arm passes) — proofs
         if: ${{ !cancelled() }}
         run: node scripts/crew-tooling/test-mutation-anchor-check.mjs
@@ -183,8 +185,10 @@ RESULT: 35 passed, 0 failed
 - UNCHECKED arms (19 at this ref, 10 pins — several pins cover more than one arm via `count`) are pinned, not counted: a regex, a run-time-computed anchor or a helper-built mutation can drift unseen.
 - The proofs run under the CI runner's Python and Node; no other interpreter version was exercised.
 - **The checker reads a target's line ending from its git attribute, not from how each harness opens the file.** A harness that reads in Python text mode translates CRLF to LF, so on a crlf-attributed target it could apply an LF anchor the checker reports as ZERO (a false red, never a false green). Only row 11 has a crlf target today, and its harness reads binary. Stated, not fenced.
-- **Glob entries in `not_harnesses` are never checked for staleness** — only exact paths are (`:191`).
+- **Glob entries in `not_harnesses` are never checked for staleness** — only exact paths are (`mutation-anchor-check.mjs:196` at `d2204525f`: `const staleRejects = rejects.filter((x) => !x.path.includes('*') && !used.has(x.path))`; it read `:191` before P-7's commit moved it).
 - **vitest fences — a MULTIPLE anchor went unseen by both instruments (CLOSED by P-7, §11; what is still unreached is at the end of this bullet).** In the four vitest tests then on the reject list, a find-anchor that matches twice mutates only the first match; the mutant still differs, the fence passes, and this checker does not count TS anchors. That is the class this checker exists for. **DISPOSITION: (2) added to an existing batch — THIS batch, as item P-7:** each of the four fences (`b8c-off-removal`, `b-orchestrator-routes-removal`, `b-symbol-class-identity-duplicate-gate`, `b-symbol-class-identity-fu2`) gains an exactly-once assertion on its anchor before it mutates, so a MULTIPLE turns that test red on its own, as a ZERO already does. A test-only change inside the four files, no TS extractor; reviewed with the P-6 commit, after this re-review and before Step 10. Langston ruled it in scope (PROCEED `1579144116846071824`); done in §11. **Still unreached:** this checker reads no TS, so a NEW vitest fence is in view only if it uses a literal-first-argument `.replace(` (then discovery reports it unlisted); a fence that mutates through a helper is found only by hand, and the four P-7 asserts guard only the four files they are in.
+- **`b8c-off-removal`: a MULTIPLE anchor reds through a non-collision, not directly.** Its three `once()` calls sit inside `expect(() => …).toThrow(/OFF/ | /midpoint/ | /sided result/)`, so the `expected N to be 1` assertion error is caught by the outer `toThrow` and reds as a regex mismatch. It is deterministically red only because none of those three regexes can match `expected N to be 1` (Langston, Step 5 PROCEED `1579158576293744651`, item 3).
+- **The blocking arm has never failed a job, and the `::error::` path has no case.** The whole-repo step has only ever run at 0 findings, and no proof invokes `--ci`; the red arms are proved by the suite on synthetic inputs, never by a red Test Suite job. **This green may not be cited as evidence that a real finding fails Test Suite** (Langston item 4).
 - **The four `excepted` arms** carry free-text homes the checker never validates, with no deadline. They are now named in both receiving records (§10 F-2); the exception clears only by going stale and failing, never by going quiet.
 
 
@@ -226,3 +230,28 @@ RESULT: 35 passed, 0 failed
 - **CI at the ref:** run id and both step outcomes are in the Step-4 dispatch for this commit (they cannot be written into the commit they grade).
 
 **Row-11 residual (named on `B-CREW-ACCESS-HARDEN`'s record at Step 10):** the keyholder `*.ps1` blobs hold 0 CR bytes and are now attributed `eol=crlf`. A laptop working copy checked out before the attribute keeps LF until it is re-checked-out or renormalised; on such a copy the literal-CRLF mutants do not apply while this checker (which reads the attribute) reads green.
+
+## 12. STEP-8 FINDINGS F-A + F-C (`1579161135335342141`) — ONE INCREMENT, ONE CI RUN
+
+| item | what changed | where |
+|---|---|---|
+| **F-A** discovery sees the P-7 fences | `JS_CONTENT_RX` matches three first-argument shapes of `.replace(` / `.replaceAll(`: a string literal (P-2), a call to the exactly-once helper `once(`, and a bare identifier followed by a comma (an anchor held in a variable) | `mutation-anchor-check.mjs:168` |
+| **F-A** the fences become exact rows | nine exact `not_harnesses` rows, each one a file the widened pattern now discovers (an exact row that discovery does not hit fails as STALE, so each row is its own positive control) — P-7 self-asserting fence: `b8c-off-removal`, `b-symbol-class-identity-fu2`, `b-symbol-class-identity-duplicate-gate`, `b-orchestrator-routes-removal`; self-asserting by its own count: `b-symbol-class-identity-g1-readers` (`swap()` asserts the count is 1), `system-alert-file-lock` (split length 2); fixture text, not a source file: `governance-checker/poller.test.mjs`; path-stripping, not mutation: `b-sizing-legacy-deletion-fence`, `b79-0n-hygiene-null-reason-import-hygiene` | `mutation-anchor-manifest.json` |
+| **F-C** no out-of-class lane | harness rows 45 (`kraken_fee_ladder_mutation_test.py`) and 46 (`db-map/tests/mutations.test.mjs`) move to `not_harnesses`, each keeping its reason plus "(was harness row N, out-of-class lane retired by F-C)"; a harness row whose `lang` is not `py` or `js` is now a finding; the summary drops "(N in class)" | checker `:242`, `:291`; manifest |
+| **F-C** the schema is asserted | `MANIFEST_SCHEMA = 'mutation-anchor-manifest/1'`; `run()` throws on any other value, so a manifest of another shape exits 2 `could not run` and is never half-read | checker `:169`, `:213` |
+| proofs | six cases: `.replace(once(` unlisted (red) · `.replace(<identifier>,` unlisted (red) · the same listed (green) · a member-expression first argument not discovered (green — the stated limit, pinned so a widening shows) · an `out-of-class` row (red) · a manifest of schema `/0` (exit 2) | `test-mutation-anchor-check.mjs` |
+
+**Correction to Langston's count (re-derived at the code):** three of the four P-7 fences call `.replace(once(...))`; the fourth, `b-orchestrator-routes-removal.test.ts:102-105`, asserts the count inline and then calls `src.replace(anchor, …)` with the anchor in a variable. The `once(` shape alone would have left its exact row STALE; the identifier shape is what reaches it. The same shape also reaches the other five files above, which is why there are nine rows, not four.
+
+**Measured (working tree, 2026-12-06):**
+- **Proofs:** `RESULT: 43 passed, 0 failed`, exit 0 — the 37 before plus the six above.
+- **F-A mutation proof:** `JS_CONTENT_RX` put back to the string-literal shape only; suite exit 1, `RESULT: 40 passed, 3 failed` — the two unlisted cases read exit 0 (`0 unlisted`) and the listed case read STALE. Restored; 43 pass.
+- **Whole repo:** exit 0, `RESULT: 48 harnesses, 1294 arms: EXACTLY-ONCE 1271, ZERO 0, MULTIPLE 0, UNCHECKED 19, EXCEPTED 4; discovery over 10344 tracked files: found 48 of 48 listed, 0 unlisted; 0 finding(s)`.
+
+**PREVIOUSLY STATED: 50 harnesses (48 in class), 21 `not_harnesses` rows. NOW: 48 harnesses, 32 `not_harnesses` rows. REASON: F-C moved rows 45 and 46 to `not_harnesses`; F-A added nine exact rows.** The arm count is unchanged (1,294): rows 45 and 46 never contributed arms.
+
+**Superseded in this file:** §8's "Out-of-class rows 45 and 46 print `OUT OF CLASS` …" (that lane no longer exists). §1-§3 and §11 keep their outputs as run at the time.
+
+**Residuals added:**
+- **Discovery's JS content pattern does not match a member-expression first argument** (`src.replace(cfg.anchor, …)`) or any other computed one. A JS test written that way is found only by its filename or by being listed. The proof pins this as green so a later widening shows as a changed case.
+- **F-D (Langston, Step 8): a JS row's `declared` counts container ENTRIES, not mutating arms.** On the one row where it is set today (id 47) the two are 1:1; a JS harness whose entry makes two edits would read 1 against 2 arms. Recorded here; not changed in this increment.
