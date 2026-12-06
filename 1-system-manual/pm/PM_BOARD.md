@@ -9,7 +9,7 @@ Every evidence cell is a commit sha, a Discord message id or a file path (Langst
 |---|---|---|---|---|---|
 | OLD (CC-A) | row 1a B-PRUNE-REASON-AUDIT (#1114), wait-fill (§2 item 7) | 4 of 11 (Langston CHANGES-NEEDED 21:26Z, four edits in work) | moving | - | 21:19Z 612cf23a5 audit table; row 152 Step 6 after the 12-07 02:30Z row-19 retake |
 | NEW (CC-B) | row 125 B-ACCUMULATION-GATE | 8 of 11 (Step 7 done, second pass at Langston) | waiting | Langston (Step 8) | 21:28Z 2f1e98bef Step 7 record; 21:31Z 47889c91d POSITION |
-| ANALYST (CC-C) | row 124b (P19-B-DROUGHT-2); next B-XSTOCK-SCAN-STALLS (KD-226) | 2 of 11; pilot dry run 12-07 15:00Z | idle since 19:53Z, nudged 21:40Z | KD-226 + KD-215..221 ACK; wait-fill item | 19:53Z 0b638f94a; nudge app msg b4fdd62b |
+| ANALYST (CC-C) | wait-fill: row 8 registration + 156 Step 1 (§2 item 5); 124b returns at Step 2 dry run 12-07 15:00Z; then B-XSTOCK-SCAN-STALLS (KD-226) | row 8 registration | moving | - | c7d1b6c38 POSITION; 1579252896069845026 |
 | Infra (CC-INFRA) | 19b B-BIRTHCAP-OFF-GUARD | 3 of 11 (Step 2 PROCEED, Langston 21:16Z) | moving | - | 21:12Z 5f4a568f2, 833814336 |
 
 ## Deltas (newest first; older than 7 days move to the monthly archive)
