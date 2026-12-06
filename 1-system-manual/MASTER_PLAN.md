@@ -84,11 +84,13 @@ Status is as of 2026-12-06 ~13:00Z. EARLY = allowed by section 3. Each session w
 | NEW | `T-W20C-SCALAR-LEG` (row 107) | scope r1 | NEW item 6 (row 107) |
 | ANALYST | 196a, bar availability, KD-183, cost capture | dated | ANALYST items 1 and 7 |
 | ANALYST | #1191 (KD-128) | Step 3 | **OWED** — needs Coltrane's renewed agreement |
-| ANALYST | retained-ring increment 1 | Step 5 done | **OWED** |
+| ANALYST | #961 `B-XSTOCK-BID-TRIGGER-RELAND` retained-ring increment 1 | Step 5 done | **OWED** |
 | ANALYST | #1073 `B-VTS-REST-DEADLINE` (4b) | Step 5 done | named by r4 for ANALYST; **OWED** in the piece |
 | ANALYST | #1154 (183b) | Step 7 | ANALYST item 5 |
 | ANALYST | 8c-OFF-REMOVAL parent | open | **OWED** |
 | Infra | `B-LANGSTON-TWO-WORKERS` | Step 9 | alert `12875bf3`, Dec 12 |
+| Infra | `B-AGENT-INVOKE-FAILURE-NOTICE` (KD-50) | Step 7 | its recorded trigger: restart proof on the next authorized natural Langston run |
+| Infra | `B-CONVERSATION-INDEX` (KD-88, KD-102, row 5b) | Step 2 | **OWED** — waits on a source route (`f2b691c35`) |
 | Infra | `B-CREDENTIALS-PRIVATE-REPO` (#1023) | OBJ-2 next | **OWED** — its old anchor closed 11-14 |
 | Infra | `B-CREW-ACCESS-HARDEN` | Step 9 | paused by Kyle 2026-10-16 |
 | Infra | `B-LANGSTON-CONTEXT` increment 2 | chunk 1 Step 7 / chunk 2 Step 3 | **OWED** — re-scope, partly overtaken |
@@ -99,3 +101,4 @@ Status is as of 2026-12-06 ~13:00Z. EARLY = allowed by section 3. Each session w
 
 ## 4. Change log
 - 2026-12-06 — created by PM under KD-218 from r4 (KD-207, KD-215), KD-213, KD-214, KD-216, KD-217, KD-220, KD-221.
+- 2026-12-06 ~15:00Z — section 3: added Infra `B-AGENT-INVOKE-FAILURE-NOTICE` and `B-CONVERSATION-INDEX` (in flight, missed when the plan was built) and named ANALYST's retained-ring row as #961 `B-XSTOCK-BID-TRIGGER-RELAND`. Found by the first run of `scripts/pm/plan-sync-check.mjs`; logged in `pm/SYNC_LEDGER.md`.
