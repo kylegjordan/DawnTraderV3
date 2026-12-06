@@ -637,3 +637,24 @@ Actual shared ref `a815ee2453273799b1a7163400b1ea5a50de1aa9` and reviewed C2 div
 Two synthetic Git commits in a temporary object directory used the same tree, with all current shared paths preserved except the 711 reviewed raw generated map paths and the one reviewed historical-validator file. The two-parent fixture (actual shared first, C2 second) selected exact existing C2 as the last manifest writer and kept the reviewed R2 parent and artifact-only fence. The single-parent fixture selected itself and failed the necessary R2 ancestry check. This is an ancestry and scoped-tree control, not an integration or CI result. A two-parent placement would make all 22 C2-only commits reachable, including unrelated unlanded work, even with its changes absent from the resulting tree. No placement is proposed by that fixture alone.
 
 Separate placement review must account for those topic ancestors or approve a separately reviewed source rooted on the actual shared parent and an exact artifact-only child. The latter would need new source and artifact rulings and a separately cleared render from the preserved private catalog capture. Shared, installed baseline and alert `3b286502` retain their existing gates. Scratch Git objects were removed after the control.
+
+### Natural weekly comparison — 2026-12-06 06:38 UTC
+
+The natural weekly service ran 06:38:46–06:39:19 UTC and exited 0. Receipt `/var/lib/dt-db-map/receipts/20261206T063846432Z-drift.json` (957 bytes, SHA-256 `b81ee188d87ba71743a50b0bc04152394c78facd6571b1b6a4e323bddcc2a9ab`) records generation, alert delivery and overall success, with result `drift`. Source ref `f3a7c153aa3023e809fb8e81c70d9e64f763ce77` was the review-branch head at run time. The baseline is unchanged: artifact `6d1b733291482abb538cc9caba049a482527d012`, source `13154e33eb6db72fdfd7100646e4a72b77a09152`, structural SHA-256 `b577920d50dd1f3c8d62bffd4ea1c5a653071c2669994b889de3e7e1f38053df`. Candidate structural SHA-256 `e8265ff33546d8376d369a26dd2deea658cce046ac3e9d95a5c0fe3c51c003c5`, catalog extraction 06:38:59.661419 UTC; the unit journal holds one `dt-sql-login --csv` session in 06:38–06:40.
+
+| Receipt statistic | Nov 29 receipt | Dec 6 receipt | Change |
+| --- | ---: | ---: | ---: |
+| Relations | 707 | 729 | +22 |
+| Columns | 11,706 | 12,124 | +418 |
+| Constraints | 1,613 | 1,691 | +78 |
+| Indexes | 2,234 | 2,304 | +70 |
+| Relations with row-level security | 27 | 27 | 0 |
+| Unknown row estimates | 471 | 466 | −5 |
+| Known physical bytes | 112,802,332,672 | 97,457,127,424 | −15,345,205,248 |
+| Unknown physical sizes | 0 | 0 | 0 |
+
+Both columns are receipt totals; the runner deleted its candidate work directory, so which objects changed, and why the known bytes fell, is not measured here. The reviewed C2 (`3a1850715cb69c17b3729376d603533b86be852b`) was generated from the Nov 29 13:25 capture of 707 relations, so it no longer matches the live catalog either.
+
+Lead for the placement review, a hypothesis and NOT RE-READ: the Nov 29 comparison measured partition rotation on 10 parent tables. If that rotation recurs weekly, any artifact captured at one time drifts by the next weekly run, and placing C2 alone may not reach the "verified match" that resolves the alert. The placement method should settle this before asking for review.
+
+Alert `3b286502-a9ff-4f19-a19e-4cdcd5c075a9` stays active and unacknowledged. The next natural weekly comparison is December 13.
