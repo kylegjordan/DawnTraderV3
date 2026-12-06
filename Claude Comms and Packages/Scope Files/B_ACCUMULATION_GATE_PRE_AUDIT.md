@@ -662,7 +662,31 @@ The publication closes on `n_with_field = min(w_<required fields>)`. Present-by-
 - **Misclassification control, in a COPY:** one row (`d1adea47-cb3b-4cf3-9e01-748138eaad4b`) was copied, its class changed in the copy, and the copy fed through the unchanged comparator. **It reported 1 misclassified.** ✅
 - **Removal control, by predicate:** one row was excluded. **It reported 1 missing.** ✅
 - **Read-instant drift, stated:** the row count moved 2,368 → 2,388 → 2,389 across separate reads that afternoon as trades closed. Every table names its own cutoff, and the comparator pinned both sides to one `closedAt` bound.
-- **Zeros still needing a positive control at P-5:** the `hard_reset` bucket (0), `record_restored_from_position = true` (0), and REJECTED (unavailable, by design).
+- **P-5, positive controls for the two zeros (done, `p5_controls.sql`).** One real paper row (the O-4 seed, present: 1) was copied inside the statement with only the tested field changed, and fed through the bucket predicate copied unchanged from `step0_active.sql`. Nothing was written.
+  - real: `hard_reset` 0, `record_restored_from_position = true` 0, rows read 2,388.
+  - real + a copy with `close_reason = 'hard_reset'`: the bucket returns **1**. ✅
+  - real + a copy with `record_restored_from_position = true`: returns **1**. ✅
+  - Reach, all modes, no cut: 2,389 rows, and 2,389 carry a non-null `record_restored_from_position` (the column is NOT NULL default false, `schema.ts:1838`), so the 0 is a read of a populated field, not of an absent one.
+  - Both zeros now stand on an instrument shown able to return 1. REJECTED stays unavailable by design (row 152).
+
+| arm | metric | n |
+|---|---|---|
+| reach: all modes, no cut | close_reason=hard_reset | 0 |
+| reach: all modes, no cut | record_restored_from_position is not null | 2389 |
+| reach: all modes, no cut | record_restored_from_position=true | 0 |
+| reach: all modes, no cut | rows | 2389 |
+| real | bucket=hard_reset | 0 |
+| real | record_restored_from_position=true | 0 |
+| real | rows read | 2388 |
+| real+hard_reset_copy | bucket=hard_reset | 1 |
+| real+hard_reset_copy | record_restored_from_position=true | 0 |
+| real+hard_reset_copy | rows read | 2389 |
+| real+restored_copy | bucket=hard_reset | 0 |
+| real+restored_copy | record_restored_from_position=true | 1 |
+| real+restored_copy | rows read | 2389 |
+| seed | seed row present | 1 |
+
+*Source: `p5_controls.csv` — 14 rows, printed whole.*
 
 ### 4.6 Objective 6 — Four states plus two warm states
 
@@ -693,7 +717,123 @@ The publication closes on `n_with_field = min(w_<required fields>)`. Present-by-
 
 *Source: `cov_drop.csv` — 8 rows, printed whole.*
 
-- **The VTS outcome link is not yet applied in the cell tables above.** It is P-6.
+- **P-6 applies the VTS outcome link (done, `p6_vts.sql`, `p6_states.py`).** A VTS row counts toward `n_with_field` only if its trade id has an `exit_decision_archive` row. Unlinked in-epoch rows are classified: maker-deadline expiry, weekend, late, other. The `other` column is 0 in every cell; its positive control (`p6_other_ctl.sql`) copies one real maker-deadline row and moves its deadline: real → `md_expiry`, no deadline → `other`, deadline after the close → `other`. ✅
+- **The 38-cell universe** is the 19 canonical strategies × 2 classes, the same 38 the KD-159 receipt used. A cell with no source row is zero eligible, never zero-with-field. Counts on today's corpus, pre-restart, **not decision-grade**:
+  - ACTIVE: 20 observed (13 of them under the illustrative 30), 18 zero eligible.
+  - VTS: 16 observed (5 under 30), 21 zero eligible, **1 missing field**: `crypto_spot/sma_trend_ride`, 1 in-epoch row, unlinked as a maker-deadline expiry.
+  - The 30 is the KD-159 illustration only (scope §4). It is not a registered floor and decides nothing; P-7 applies each consumer row's registered floor.
+- **Source rows follow the cells:** REJECTED per site and grade (unavailable, row 152), `calibration_state` (missing field, present-by-default), the six P-4 hot-start verdicts (all `hot_complete` at the read), and the KD-163 warm read (owed).
+- ⛔ **After 2026-12-31 00:00Z the VTS outcome link is no longer hot-complete** (§4.4). A run from then on publishes `n_linked` as "expired hot, warm read owed" until the KD-163 read is in.
+
+| population | cls | strat | n_eligible | with_field_basis | n_with_field | state | illustrative_floor_30 | note |
+|---|---|---|---|---|---|---|---|---|
+| ACTIVE | crypto_spot | vwap_pullback | 6 | net_pnl is not null | 6 | observed | < 30: insufficient observed outcomes at the illustration |  |
+| ACTIVE | crypto_spot | abcd_long | 0 | net_pnl is not null | 0 | zero_eligible |  | no booked paper close in the extract before the cut |
+| ACTIVE | crypto_spot | sma_trend_ride | 21 | net_pnl is not null | 21 | observed | < 30: insufficient observed outcomes at the illustration |  |
+| ACTIVE | crypto_spot | breakout | 0 | net_pnl is not null | 0 | zero_eligible |  | no booked paper close in the extract before the cut |
+| ACTIVE | crypto_spot | mean_reversion | 8 | net_pnl is not null | 8 | observed | < 30: insufficient observed outcomes at the illustration |  |
+| ACTIVE | crypto_spot | range_trade | 0 | net_pnl is not null | 0 | zero_eligible |  | no booked paper close in the extract before the cut |
+| ACTIVE | crypto_spot | vwap_bounce | 2 | net_pnl is not null | 2 | observed | < 30: insufficient observed outcomes at the illustration |  |
+| ACTIVE | crypto_spot | liquidity_trap | 0 | net_pnl is not null | 0 | zero_eligible |  | no booked paper close in the extract before the cut |
+| ACTIVE | crypto_spot | dhma | 0 | net_pnl is not null | 0 | zero_eligible |  | no booked paper close in the extract before the cut |
+| ACTIVE | crypto_spot | morning_star | 86 | net_pnl is not null | 86 | observed | >= 30 |  |
+| ACTIVE | crypto_spot | inside_bar_reversal | 8 | net_pnl is not null | 8 | observed | < 30: insufficient observed outcomes at the illustration |  |
+| ACTIVE | crypto_spot | support_bounce | 3 | net_pnl is not null | 3 | observed | < 30: insufficient observed outcomes at the illustration |  |
+| ACTIVE | crypto_spot | pivot_shift | 8 | net_pnl is not null | 8 | observed | < 30: insufficient observed outcomes at the illustration |  |
+| ACTIVE | crypto_spot | reverse_impulse | 16 | net_pnl is not null | 16 | observed | < 30: insufficient observed outcomes at the illustration |  |
+| ACTIVE | crypto_spot | defensive_hedge | 1 | net_pnl is not null | 1 | observed | < 30: insufficient observed outcomes at the illustration |  |
+| ACTIVE | crypto_spot | adaptive_flow | 0 | net_pnl is not null | 0 | zero_eligible |  | no booked paper close in the extract before the cut |
+| ACTIVE | crypto_spot | volatility_edge | 5 | net_pnl is not null | 5 | observed | < 30: insufficient observed outcomes at the illustration |  |
+| ACTIVE | crypto_spot | strong_bull_trend | 152 | net_pnl is not null | 152 | observed | >= 30 |  |
+| ACTIVE | crypto_spot | orb | 0 | net_pnl is not null | 0 | zero_eligible |  | no booked paper close in the extract before the cut; orb is xstock_spot only (strategy-sync.ts, B79.0d) |
+| ACTIVE | xstock_spot | vwap_pullback | 91 | net_pnl is not null | 91 | observed | >= 30 |  |
+| ACTIVE | xstock_spot | abcd_long | 0 | net_pnl is not null | 0 | zero_eligible |  | no booked paper close in the extract before the cut |
+| ACTIVE | xstock_spot | sma_trend_ride | 22 | net_pnl is not null | 22 | observed | < 30: insufficient observed outcomes at the illustration |  |
+| ACTIVE | xstock_spot | breakout | 0 | net_pnl is not null | 0 | zero_eligible |  | no booked paper close in the extract before the cut |
+| ACTIVE | xstock_spot | mean_reversion | 2 | net_pnl is not null | 2 | observed | < 30: insufficient observed outcomes at the illustration |  |
+| ACTIVE | xstock_spot | range_trade | 4 | net_pnl is not null | 4 | observed | < 30: insufficient observed outcomes at the illustration |  |
+| ACTIVE | xstock_spot | vwap_bounce | 42 | net_pnl is not null | 42 | observed | >= 30 |  |
+| ACTIVE | xstock_spot | liquidity_trap | 0 | net_pnl is not null | 0 | zero_eligible |  | no booked paper close in the extract before the cut |
+| ACTIVE | xstock_spot | dhma | 0 | net_pnl is not null | 0 | zero_eligible |  | no booked paper close in the extract before the cut |
+| ACTIVE | xstock_spot | morning_star | 78 | net_pnl is not null | 78 | observed | >= 30 |  |
+| ACTIVE | xstock_spot | inside_bar_reversal | 0 | net_pnl is not null | 0 | zero_eligible |  | no booked paper close in the extract before the cut |
+| ACTIVE | xstock_spot | support_bounce | 0 | net_pnl is not null | 0 | zero_eligible |  | no booked paper close in the extract before the cut |
+| ACTIVE | xstock_spot | pivot_shift | 60 | net_pnl is not null | 60 | observed | >= 30 |  |
+| ACTIVE | xstock_spot | reverse_impulse | 0 | net_pnl is not null | 0 | zero_eligible |  | no booked paper close in the extract before the cut |
+| ACTIVE | xstock_spot | defensive_hedge | 0 | net_pnl is not null | 0 | zero_eligible |  | no booked paper close in the extract before the cut |
+| ACTIVE | xstock_spot | adaptive_flow | 0 | net_pnl is not null | 0 | zero_eligible |  | no booked paper close in the extract before the cut |
+| ACTIVE | xstock_spot | volatility_edge | 0 | net_pnl is not null | 0 | zero_eligible |  | no booked paper close in the extract before the cut |
+| ACTIVE | xstock_spot | strong_bull_trend | 197 | net_pnl is not null | 197 | observed | >= 30 |  |
+| ACTIVE | xstock_spot | orb | 0 | net_pnl is not null | 0 | zero_eligible |  | no booked paper close in the extract before the cut |
+| VTS | crypto_spot | vwap_pullback | 57 | exit_decision_archive row exists | 43 | observed | >= 30 | unlinked: md_expiry 14, weekend 0, late 0, other 0 |
+| VTS | crypto_spot | abcd_long | 0 | exit_decision_archive row exists | 0 | zero_eligible |  | no closed VTS row before the cut |
+| VTS | crypto_spot | sma_trend_ride | 1 | exit_decision_archive row exists | 0 | missing_field |  | unlinked: md_expiry 1, weekend 0, late 0, other 0 |
+| VTS | crypto_spot | breakout | 0 | exit_decision_archive row exists | 0 | zero_eligible |  | no closed VTS row before the cut |
+| VTS | crypto_spot | mean_reversion | 16 | exit_decision_archive row exists | 16 | observed | < 30: insufficient observed outcomes at the illustration |  |
+| VTS | crypto_spot | range_trade | 70 | exit_decision_archive row exists | 55 | observed | >= 30 | unlinked: md_expiry 15, weekend 0, late 0, other 0 |
+| VTS | crypto_spot | vwap_bounce | 0 | exit_decision_archive row exists | 0 | zero_eligible |  | 13 closed rows, all before the epoch boundary |
+| VTS | crypto_spot | liquidity_trap | 0 | exit_decision_archive row exists | 0 | zero_eligible |  | no closed VTS row before the cut |
+| VTS | crypto_spot | dhma | 0 | exit_decision_archive row exists | 0 | zero_eligible |  | 2 closed rows, all before the epoch boundary |
+| VTS | crypto_spot | morning_star | 151 | exit_decision_archive row exists | 129 | observed | >= 30 | unlinked: md_expiry 22, weekend 0, late 0, other 0 |
+| VTS | crypto_spot | inside_bar_reversal | 0 | exit_decision_archive row exists | 0 | zero_eligible |  | 1 closed rows, all before the epoch boundary |
+| VTS | crypto_spot | support_bounce | 0 | exit_decision_archive row exists | 0 | zero_eligible |  | 108 closed rows, all before the epoch boundary |
+| VTS | crypto_spot | pivot_shift | 4 | exit_decision_archive row exists | 4 | observed | < 30: insufficient observed outcomes at the illustration |  |
+| VTS | crypto_spot | reverse_impulse | 47 | exit_decision_archive row exists | 35 | observed | >= 30 | unlinked: md_expiry 12, weekend 0, late 0, other 0 |
+| VTS | crypto_spot | defensive_hedge | 1 | exit_decision_archive row exists | 1 | observed | < 30: insufficient observed outcomes at the illustration |  |
+| VTS | crypto_spot | adaptive_flow | 0 | exit_decision_archive row exists | 0 | zero_eligible |  | no closed VTS row before the cut |
+| VTS | crypto_spot | volatility_edge | 0 | exit_decision_archive row exists | 0 | zero_eligible |  | 25 closed rows, all before the epoch boundary |
+| VTS | crypto_spot | strong_bull_trend | 622 | exit_decision_archive row exists | 537 | observed | >= 30 | unlinked: md_expiry 85, weekend 0, late 0, other 0 |
+| VTS | crypto_spot | orb | 0 | exit_decision_archive row exists | 0 | zero_eligible |  | no closed VTS row before the cut; orb is xstock_spot only (strategy-sync.ts, B79.0d) |
+| VTS | xstock_spot | vwap_pullback | 1153 | exit_decision_archive row exists | 961 | observed | >= 30 | unlinked: md_expiry 184, weekend 0, late 8, other 0 |
+| VTS | xstock_spot | abcd_long | 0 | exit_decision_archive row exists | 0 | zero_eligible |  | no closed VTS row before the cut |
+| VTS | xstock_spot | sma_trend_ride | 1123 | exit_decision_archive row exists | 905 | observed | >= 30 | unlinked: md_expiry 205, weekend 3, late 10, other 0 |
+| VTS | xstock_spot | breakout | 0 | exit_decision_archive row exists | 0 | zero_eligible |  | no closed VTS row before the cut |
+| VTS | xstock_spot | mean_reversion | 5 | exit_decision_archive row exists | 5 | observed | < 30: insufficient observed outcomes at the illustration |  |
+| VTS | xstock_spot | range_trade | 15 | exit_decision_archive row exists | 13 | observed | < 30: insufficient observed outcomes at the illustration | unlinked: md_expiry 2, weekend 0, late 0, other 0 |
+| VTS | xstock_spot | vwap_bounce | 465 | exit_decision_archive row exists | 408 | observed | >= 30 | unlinked: md_expiry 57, weekend 0, late 0, other 0 |
+| VTS | xstock_spot | liquidity_trap | 0 | exit_decision_archive row exists | 0 | zero_eligible |  | no closed VTS row before the cut |
+| VTS | xstock_spot | dhma | 0 | exit_decision_archive row exists | 0 | zero_eligible |  | no closed VTS row before the cut |
+| VTS | xstock_spot | morning_star | 1043 | exit_decision_archive row exists | 995 | observed | >= 30 | unlinked: md_expiry 48, weekend 0, late 0, other 0 |
+| VTS | xstock_spot | inside_bar_reversal | 0 | exit_decision_archive row exists | 0 | zero_eligible |  | 3 closed rows, all before the epoch boundary |
+| VTS | xstock_spot | support_bounce | 0 | exit_decision_archive row exists | 0 | zero_eligible |  | no closed VTS row before the cut |
+| VTS | xstock_spot | pivot_shift | 580 | exit_decision_archive row exists | 559 | observed | >= 30 | unlinked: md_expiry 21, weekend 0, late 0, other 0 |
+| VTS | xstock_spot | reverse_impulse | 0 | exit_decision_archive row exists | 0 | zero_eligible |  | 20 closed rows, all before the epoch boundary |
+| VTS | xstock_spot | defensive_hedge | 0 | exit_decision_archive row exists | 0 | zero_eligible |  | no closed VTS row before the cut |
+| VTS | xstock_spot | adaptive_flow | 0 | exit_decision_archive row exists | 0 | zero_eligible |  | no closed VTS row before the cut |
+| VTS | xstock_spot | volatility_edge | 0 | exit_decision_archive row exists | 0 | zero_eligible |  | no closed VTS row before the cut |
+| VTS | xstock_spot | strong_bull_trend | 1902 | exit_decision_archive row exists | 1499 | observed | >= 30 | unlinked: md_expiry 398, weekend 0, late 5, other 0 |
+| VTS | xstock_spot | orb | 0 | exit_decision_archive row exists | 0 | zero_eligible |  | no closed VTS row before the cut |
+| REJECTED | crypto_spot | A1 SQE birth / Fill-bounded |  |  |  | unavailable_source |  | row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists |
+| REJECTED | crypto_spot | A1 SQE birth / Price-only |  |  |  | unavailable_source |  | row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists |
+| REJECTED | crypto_spot | A1 SQE birth / Unobservable |  |  |  | unavailable_source |  | row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists |
+| REJECTED | crypto_spot | B1 RTB refresh / Fill-bounded |  |  |  | unavailable_source |  | row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists |
+| REJECTED | crypto_spot | B1 RTB refresh / Price-only |  |  |  | unavailable_source |  | row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists |
+| REJECTED | crypto_spot | B1 RTB refresh / Unobservable |  |  |  | unavailable_source |  | row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists |
+| REJECTED | crypto_spot | C1 open gate / Fill-bounded |  |  |  | unavailable_source |  | row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists |
+| REJECTED | crypto_spot | C1 open gate / Price-only |  |  |  | unavailable_source |  | row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists |
+| REJECTED | crypto_spot | C1 open gate / Unobservable |  |  |  | unavailable_source |  | row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists |
+| REJECTED | xstock_spot | A1 SQE birth / Fill-bounded |  |  |  | unavailable_source |  | row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists |
+| REJECTED | xstock_spot | A1 SQE birth / Price-only |  |  |  | unavailable_source |  | row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists |
+| REJECTED | xstock_spot | A1 SQE birth / Unobservable |  |  |  | unavailable_source |  | row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists |
+| REJECTED | xstock_spot | B1 RTB refresh / Fill-bounded |  |  |  | unavailable_source |  | row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists |
+| REJECTED | xstock_spot | B1 RTB refresh / Price-only |  |  |  | unavailable_source |  | row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists |
+| REJECTED | xstock_spot | B1 RTB refresh / Unobservable |  |  |  | unavailable_source |  | row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists |
+| REJECTED | xstock_spot | C1 open gate / Fill-bounded |  |  |  | unavailable_source |  | row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists |
+| REJECTED | xstock_spot | C1 open gate / Price-only |  |  |  | unavailable_source |  | row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists |
+| REJECTED | xstock_spot | C1 open gate / Unobservable |  |  |  | unavailable_source |  | row 152 (B-NETEV-REFUSAL-INSTRUMENT) owns the record; nothing counts until it exists |
+| FIELD calibration_state | crypto_spot/paper | closed_trades | 868 | value = pre_calibration_xstock_2026_05 | 0 | missing_field (present-by-default) |  | every row carries the column DEFAULT; writer census in the pre-audit field table (only writer is exit-strategy-replay-service.ts into exit_strategy_alternates), so it never counts as n_with_field |
+| FIELD calibration_state | xstock_spot/paper | closed_trades | 1521 | value = pre_calibration_xstock_2026_05 | 0 | missing_field (present-by-default) |  | every row carries the column DEFAULT; writer census in the pre-audit field table (only writer is exit-strategy-replay-service.ts into exit_strategy_alternates), so it never counts as n_with_field |
+| FIELD calibration_state | crypto_spot | vts_open_trades | 204197 | value = pre_calibration_xstock_2026_05 | 0 | missing_field (present-by-default) |  | every row carries the column DEFAULT; writer census in the pre-audit field table (only writer is exit-strategy-replay-service.ts into exit_strategy_alternates), so it never counts as n_with_field |
+| FIELD calibration_state | xstock_spot | vts_open_trades | 86995 | value = pre_calibration_xstock_2026_05 | 0 | missing_field (present-by-default) |  | every row carries the column DEFAULT; writer census in the pre-audit field table (only writer is exit-strategy-replay-service.ts into exit_strategy_alternates), so it never counts as n_with_field |
+| SOURCE | ACTIVE crypto_spot | closed_trades |  | closed_trades.hot_retention_days = 365 |  | hot_complete |  | epoch 2026-09-15 11:59:22+00; hot start 2026-07-15T06:18:24.493000+00:00; complete from hot until 2027-09-16T00:00:00+00:00 |
+| SOURCE | ACTIVE xstock_spot | closed_trades |  | closed_trades.hot_retention_days = 365 |  | hot_complete |  | epoch 2026-11-07 19:06:27+00; hot start 2026-07-15T06:18:24.493000+00:00; complete from hot until 2027-11-08T00:00:00+00:00 |
+| SOURCE | VTS crypto_spot | vts_open_trades |  | vts_open_trades.closed_gc_retention_days = 365 |  | hot_complete |  | epoch 2026-11-07 15:15:11+00; hot start 2026-05-11T00:06:25.984383+00:00; complete from hot until 2027-11-08T00:00:00+00:00 |
+| SOURCE | VTS crypto_spot | exit_decision_archive |  | exit_decision_archive.hot_retention_days = 30 |  | hot_complete |  | epoch 2026-11-07 15:15:11+00; hot start 2026-11-01T00:05:32.395000+00:00; complete from hot until 2026-12-31T00:00:00+00:00 |
+| SOURCE | VTS xstock_spot | vts_open_trades |  | vts_open_trades.closed_gc_retention_days = 365 |  | hot_complete |  | epoch 2026-11-07 19:06:27+00; hot start 2026-05-11T00:06:25.984383+00:00; complete from hot until 2027-11-08T00:00:00+00:00 |
+| SOURCE | VTS xstock_spot | exit_decision_archive |  | exit_decision_archive.hot_retention_days = 30 |  | hot_complete |  | epoch 2026-11-07 19:06:27+00; hot start 2026-11-01T00:05:32.395000+00:00; complete from hot until 2026-12-31T00:00:00+00:00 |
+| SOURCE | archives | warm copy of known-incomplete basis |  |  |  | owed: KD-163 read |  | KD-163 rehydrate read with completeness_basis printed beside the count |
+
+*Source: `p6_states.csv` — 105 rows, printed whole.*
 - **Rows below the outcome floor** (`below2`): 21 xStock rows, 11-30 → 12-03, TP 8 / SL 13. Printed whole:
 
 | trade_id | symbol | exit_reason | captured_at | closed_at | sh | tw |
@@ -764,18 +904,30 @@ Three tables, three different populations. Each one states its own object, popul
 | xStock | maker | −0.0002 ×420; 0.004 ×38 |
 | xStock | taker | 0.001 ×811; 0.008 ×236 |
 
-Fee over notional (q2):
-- crypto 0.004 ×486 and 0.008 ×237;
-- xStock maker 0.000233 ×301 and taker 0.002578 ×1,047.
+**Table 2b — `p8_cost`: the ACTIVE hand-off cells (P-8, done).** The q2 blend that stood here (xStock maker 0.000233 ×301, taker 0.002578 ×1,047) averaged across two fee schedules and is withdrawn; this table replaces it.
+- **Object:** per class × `chosen_entry_mode` × `entry_fee_rate`, sign kept; count, in-epoch count, first and last open, and `avg(entry_fee / (quantity × entry_price))` with the rows lacking that ratio counted (0 in every cell).
+- **Population:** the SAME base as `cell_active.sql` (CTEs copied verbatim): `closed_trades`, `mode = 'paper'`, opened and closed before 2026-12-06 11:00Z, booked close reasons only (never-filled is not booked, so it is out by construction), register excluded by id.
+- **Result:** every cell's fee over notional equals its stamped rate exactly. The xStock rows at crypto rates (0.004 maker ×31, 0.008 taker ×235) were all opened 07-16 → 09-11, before the xStock epoch, and have **0** in-epoch rows; every in-epoch xStock row is at −0.0002 maker (149) or 0.001 taker (347).
 
-- The xStock rows at crypto rates (0.004 / 0.008) predate the xStock fee epoch.
-- **That epoch is taken from row 107a (B-FEE-BASIS-STAMP), not inferred here.**
+| cls | leg | rate | n_total | n_in_epoch | first_opened | last_opened | fee_over_notional | n_no_ratio |
+|---|---|---|---|---|---|---|---|---|
+| crypto_spot | maker | 0.004000 | 485 | 193 | 2026-07-15 05:58:04.916+00 | 2026-12-06 00:36:57.171+00 | 0.004000 | 0 |
+| crypto_spot | taker | 0.008000 | 231 | 123 | 2026-07-17 07:03:47.931+00 | 2026-10-15 08:49:20.095+00 | 0.008000 | 0 |
+| xstock_spot | maker | -0.000200 | 266 | 149 | 2026-09-15 07:19:25.713+00 | 2026-12-04 17:10:30.607+00 | -0.000200 | 0 |
+| xstock_spot | maker | 0.004000 | 31 | 0 | 2026-07-16 20:21:04.795+00 | 2026-09-09 13:44:17.655+00 | 0.004000 | 0 |
+| xstock_spot | taker | 0.001000 | 804 | 347 | 2026-09-14 01:50:05.65+00 | 2026-12-04 20:36:23.056+00 | 0.001000 | 0 |
+| xstock_spot | taker | 0.008000 | 235 | 0 | 2026-07-16 15:58:21.601+00 | 2026-09-11 13:59:02.927+00 | 0.008000 | 0 |
+
+*Source: `p8_cost.csv` — 6 rows, printed whole.*
+
+- The date where each xStock schedule starts is **not inferred here**. It comes from row 107a (B-FEE-BASIS-STAMP), which is QUEUED in the sprint plan, after row 100. Until it lands, the hand-off states the rate per cell and the open-date span, not a schedule epoch.
 
 **Table 3 — `acc_eda5`: VTS round-trip friction.**
 - **Object:** `state_snapshot.grossPnl − state_snapshot.netPnl` on `exit_decision_archive`.
 - **Population:** `source = 'vts-runner'`, `captured_at` from 2026-11-29 11:00Z to 2026-12-06 11:00Z, priced rows only (`jsonb_typeof(netPnl) = 'number'`).
 - **Unit, established at the write site:** round-trip friction as a **fraction of entry price**. `archiveVtsExit` (`vts-runner.ts:3330`) stores the caller's `grossPnl` and `netPnl` at `:3418-3419`. The priced close passes them at `:4566-4567`, computed at `:4332` as `(exitPrice − entryPrice) / entryPrice` and at `:4338` as `grossPnl − friction`. The unpriced close passes nulls (`:3629-3630`), which the population excludes.
-- **Basis is mixed per row.** `friction` comes from `recomposeVtsCloseFriction` (`vts-friction.ts:141-171`): recomposed from the fee, slippage and spread legs when all are present, otherwise the open-time stamped `frictionCost`. The table does not split the two.
+- **Basis is mixed per row.** `friction` comes from `recomposeVtsCloseFriction` (`vts-friction.ts:141-171`): recomposed from the fee, slippage and spread legs when all are present, otherwise the open-time stamped `frictionCost`. **This table cannot split the two from this source:** the close computes `_closeFr` at `vts-runner.ts:4336` and passes its `basis` to `noteVtsCloseFriction` at `:4337`, and the `stateSnapshot` written to `exit_decision_archive` (`:3401` onward; `grossPnl`/`netPnl` at `:3418-3419`) carries no basis field. The basis is counted per close in `vts-friction-ledger.ts` (a `stamped` close logs `VTS_FRICTION_REFUSED` and raises an alert; by design that count stays 0) and rides the closed-record payloads as `frictionBasis` (`vts-runner.ts:4406`, `:4512`). Whether the store behind those payloads keeps it is **NOT READ** here.
+- **The maker cells are constants, not a distribution.** xStock maker is 768 rows with avg = min = max = 0.001300 exactly; crypto maker spans 0.0125-0.0130. They are published as **constants from stamped or recomposed settings inputs, not an observed distribution** (Langston 18:57Z). Only xStock taker (0.0025-0.0030) varies at all.
 
 | asset_class | cem | count | avg_friction_fraction | mn | mx |
 |---|---|---|---|---|---|
@@ -785,7 +937,7 @@ Fee over notional (q2):
 
 *Source: `acc_eda5.csv` — 3 rows, printed whole.*
 
-The cells hand to CC-A (rows 126/127/128) with each table's object, population and window as stated. **Where the ACTIVE population is meant, P-8 adds the `mode = 'paper'` filter and excludes never-filled rows before the hand-off.**
+The cells hand to CC-A (rows 126/127/128) with each table's object, population and window as stated. **The ACTIVE cells hand off from Table 2b, which carries the `mode = 'paper'` filter and excludes never-filled rows (P-8, done).** Tables 1 and 2 stay as the whole-population context.
 
 ### 4.9 Objective 9 — KD-159 gap-1 header and the #220 disclosure
 
@@ -857,7 +1009,7 @@ The loop closed on an object round (round 3 of the cap of 3). It decides only wh
 2. **`SYSTEM_IMPACT_MAP.md:2394` (*"(partitioned, 90d retention co-aligned)"*) is stale.** Step 10 fixes the content to 15 and 30 days and points to `hot-horizon.ts`.
 3. **SIM:393's 16 stays.** Step 10 adds a third-table line beside it: `vts_open_trades` keeps 6 defaults.
 4. **`ADJUSTMENT_FRAMEWORK`** gains the ACTIVE register row (F-1, P-2).
-5. **Two stale `:1165` cites for the `dispatchXstockActiveSignal` call** (now `eval-cycle.ts:1428`): `server/asset_classes/xstock_spot/eval-cycle.ts:743` and `server/services/vts-runner.ts:1928`. Step 10 sweeps both (C-4).
+5. **Three stale `:1165` cites for the `dispatchXstockActiveSignal` call** (now `eval-cycle.ts:1428`): `server/asset_classes/xstock_spot/eval-cycle.ts:743`, `server/services/vts-runner.ts:1928` and `server/tests/unit/f-g-1-venue-price-grid-fence.test.ts:182` (the third found by Langston 18:57Z). Step 10 sweeps all three (C-4).
 
 ---
 
