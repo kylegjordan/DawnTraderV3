@@ -17,13 +17,15 @@
     "note": "Closed per the catalog row. PRE_LIVE_SPRINT.md:116 (B-ALERT-TAXONOMY) carries only #448's residual, not this batch.",
     "cite": [
       {"p": "1-system-manual/BATCH_CATALOG.md", "l": 413, "q": ["| B-GOV-INTEGRITY-1", "DONE 2026-07-10.", "Commits c24599cfa+ed2ea6a91+19f80d3b8, CI 4-green 29112674183"]},
-      {"sha": "c24599cfa"}, {"sha": "ed2ea6a91"}, {"sha": "19f80d3b8"}
+      {"sha": "c24599cfa"},
+      {"sha": "ed2ea6a91"},
+      {"sha": "19f80d3b8"}
     ]
   },
   "row:3n.x": {
     "verdict": "CLOSED-CITED",
     "note": "Closes on the task-list line plus the two files it says the review became; no completion report exists for this row. C-6 rule 4: no status word is relied on, and a Kyle-owned review row cannot close on its own label. Commit 2 flips PHASE_19_PLAN.md:128.",
-    "flags": ["PHASE_19_PLAN.md:128 row still reads as open; flipped in Commit 2"],
+    "flags": ["PHASE_19_PLAN.md:128 row still reads as open → corrected in Commit 2 (P19:128 flip)"],
     "cite": [
       {"p": "1-system-manual/CC_B_SESSION_TASK_LIST.md", "l": 121, "q": ["the pre-live review, became the Sprint to Live plan itself"]},
       {"p": "1-system-manual/SPRINT_TO_LIVE_PLAN.md", "l": 1, "q": ["SPRINT TO LIVE — THE PLAN (governed, Tier 1)"]},
@@ -42,7 +44,7 @@
   "B-STORAGE-CAP-RUNWAY": {
     "verdict": "OPEN-HOMED",
     "home": "INFERRED: B-DB-SIZE-RELIEF (CC-A), stage 00 order 5c (KD-60), via the KD-32 amendment routing the database-size warning through the cold-archive plan, not a separate batch.",
-    "note": "The successor batch was never started; the database-size runway it was for is now carried by KD-32/KD-60. Commit 2 amends #660 to point there.",
+    "note": "The successor batch was never started; the database-size runway it was for is now carried by KD-32/KD-60. Commit 2's #660 amendment is in the F-2 form (see the #660 row); the B-DISK-HEADROOM citation there bears on this row too.",
     "flags": [],
     "cite": [
       {"p": "1-system-manual/RUNNING_ISSUES.md", "l": 3436, "q": ["successor batch `B-STORAGE-CAP-RUNWAY` (unstarted)", "The options are a plan-tier increase"]},
@@ -51,11 +53,16 @@
     ]
   },
   "#660": {
-    "flags": ["reused number: PRE_LIVE_SPRINT.md:227 '#660 (Kyle) 365-day hot window' is the OTHER #660", "cap-runway twin: INFERRED home B-DB-SIZE-RELIEF (see the B-STORAGE-CAP-RUNWAY row); Commit 2 amends #660"],
+    "flags": ["reused number: PRE_LIVE_SPRINT.md:227 '#660 (Kyle) 365-day hot window' is the OTHER #660 → this row stays OPEN-HOMED for that item", "cap-runway twin → no work — withdrawn under F-2, citing B-DISK-HEADROOM (STL:293 row 6, report :53); the ~41.8 GB sweep figure stays unmeasured"],
     "cite": [
       {"p": "1-system-manual/RUNNING_ISSUES.md", "l": 3419, "q": ["PROJECTED CAP BREACH ~2026-09-19 AT THE MEASURED SLOPE"]},
+      {"p": "1-system-manual/RUNNING_ISSUES.md", "l": 3463, "q": ["is CORRECTED to that watch (not a Kyle decision)", "alert `68c50a33` is re-purposed accordingly"]},
+      {"p": "1-system-manual/RUNNING_ISSUES.md", "l": 3442, "q": ["#663 ✅ CLOSED 2026-09-29 (CC-B; see HOMING PASS 2)"]},
+      {"p": "1-system-manual/SPRINT_TO_LIVE_PLAN.md", "l": 293, "q": ["B-DISK-HEADROOM", "CLOSED 2026-12-01"]},
+      {"p": "Claude Comms and Packages/Batch Completion/B_DISK_HEADROOM_COMPLETION_REPORT.md", "l": 53, "q": ["≈40–53 months against 200 GiB"]},
       {"p": "Claude Comms and Packages/Scope Files/PRE_LIVE_SPRINT.md", "l": 227, "q": ["#660"]}
-    ]
+    ],
+    "note": "The old 'withdrawn' word is an unrelated withdrawn assumption. The 365d item is homed after-live at PLS:227. The CC-B cap-runway twin (RI:3419) was re-homed to #663 as a watch on the Aug 29-31 sweep (RI:3463, alert 68c50a33); #663 CLOSED 2026-09-29 in HOMING PASS 2 (RI:3442) with no measured record that the sweep freed ~41.8 GB. #663 is outside the 133 keys. The breach risk itself is dissolved by B-DISK-HEADROOM's measured headroom (peak 108.620 GiB on 2026-12-01; ≈40–53 months against 200 GiB; STL:293 row 6 CLOSED 2026-12-01, Langston Step 11 1577280250356961321), the same whole-database gauge RI:3419 projected. Commit 2 amends #660 in this form."
   },
   "B-CLAUDEMD-PLACEMENT": {
     "verdict": "CLOSED-CITED",
@@ -72,7 +79,7 @@
     "verdict": "OPEN-HOMED",
     "home": "Langston's Step-11 confirm (owner CC-C). Sent to him as its own ask.",
     "note": "Work landed and the report exists; it waits on a close. The key's #567 heading is the renumbered #1098.",
-    "flags": ["Kyle-ack conflict: PHASE_19_PLAN.md:346 'awaiting Kyle's acknowledgement to CLOSE' vs Kyle's 2026-09-02 rule that a close needs none"],
+    "flags": ["Kyle-ack conflict: PHASE_19_PLAN.md:346 'awaiting Kyle's acknowledgement to CLOSE' vs Kyle's 2026-09-02 rule that a close needs none → resolved: Langston confirmed Step 11 (1579254473870680216); Commit 2 moves this row to CLOSED-CITED; the card and the PHASE_19_PLAN.md:346 flip are ANALYST's"],
     "cite": [
       {"p": "1-system-manual/PHASE_19_PLAN.md", "l": 346, "q": ["B-REPO-RELOCATE SUBSTANTIVELY COMPLETE", "awaiting Kyle's acknowledgement to CLOSE"]},
       {"p": "1-system-manual/RUNNING_ISSUES.md", "l": 186, "q": ["RENUMBERED 2026-09-29 FROM #567"]}
