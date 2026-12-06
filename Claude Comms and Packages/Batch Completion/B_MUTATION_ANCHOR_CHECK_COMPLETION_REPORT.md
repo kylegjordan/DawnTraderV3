@@ -58,7 +58,7 @@ CHANGE-CLASS: non_architecture
 | shared MEMORY.md | N/A | the blocking step explains itself when it fires; file is 6 B under cap |
 | own MEMORY_CC_INFRA.md | ✅ | position block, updated at each step boundary |
 | Langston MEMORY | ✅ | via `langston-memory-write`: two closed lines out, one 5h1 line in (143,903 → 143,836 B) |
-| own task list (CC_INFRA_SESSION_TASK_LIST) | ✅ | row 5 CLOSED at Step 11 |
+| T1 own session task list (`CC_INFRA_SESSION_TASK_LIST.md`) | ✅ | row 5 CLOSED at Step 11 (the `T1` marker added after the checker's `gov-ledgerrow` alert `fc4fea5b`: the row is graded only when its first cell starts with `T1`) |
 | other three task lists | N/A | not mine |
 | Observation column | N/A | no observation window |
 | BUILD_METHOD_PLAYBOOK | N/A | descriptive, no new method |
