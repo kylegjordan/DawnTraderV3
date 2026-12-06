@@ -1,4 +1,4 @@
-# CC-INFRA (Infra Claude) — SESSION TASK LIST — plain language, as of 2026-11-24
+# CC-INFRA (Infra Claude) — SESSION TASK LIST — plain language, as of 2026-12-06
 
 > 📁 **Lives in `1-system-manual/`** beside the other session lists (`workflow-10-governance` Tier-1 task-list row).
 > ⚠️ **CREATED 2026-09-11 AT `B-WAKE-LEAD-NAME` STEP 10 — IT DID NOT EXIST BEFORE.** Only `CC_A_SESSION_TASK_LIST.md` was in this folder (control: the same listing showed that file), so every earlier close by this session had no list to update.
@@ -7,6 +7,24 @@
 
 ---
 
+## 00. ⭐ CURRENT ORDER — KD-207 (KD-186 r4, calibration first), written by the owner under KD-213 on 2026-12-06. THIS SECTION SUPERSEDES THE OLDER QUEUES BELOW WHERE THEY DIFFER.
+
+> Source: `Claude Comms and Packages/Langston Design Asks/KD-186_calibration-first-plan-order_r4.md` (the INFRA row and the early-work list) and `1-system-manual/pm/DECISIONS.md` KD-207, KD-213, KD-214. The plan rows are `SPRINT_TO_LIVE_PLAN.md` §0a orders 5, 5h, 5h1, 19, 19a, 19b and §4 rows 1m, 20, 27, 30, 71, 77, 78, 93, 95; the plan wins where the two differ.
+
+| # | item | status | decision |
+|---|---|---|---|
+| 1 | Protect order 5 `B-TOKEN-WATCH-FOLLOWUP-MEMORY` — the Token Watch follow-up trim (`#1132`) | IN FLIGHT — Step 9; trim installed 2026-12-04; store grades 12-08 and 12-12T06:00Z | KD-207 r4 (protect) |
+| 2 | Protect order 5h `B-HELSINKI-DISK-RETENTION` — the Helsinki disk verification, with its priority before the remaining 19a work and the 19a publication and forward-month gates | IN FLIGHT — Step 6; T+24h and T+48h receipts 12-06 and 12-07; item 9 in the 12-11 ~05:38Z → 12-13 05:54Z window | KD-191, KD-207 r4 |
+| 3 | Protect the dated Helsinki reads and the ongoing free-tier capture (order 19 `B-TOKEN-WATCH`, KD-90) | IN FLIGHT — continuous | KD-90, KD-207 r4 |
+| 4 | Protect order 19a `R-KRAKEN-OPENING-RANGE` — the existing Opening Range work | IN FLIGHT — Step 2 | KD-130–139, KD-207 r4 |
+| 5 | Order 5h1 `B-MUTATION-ANCHOR-CHECK` — an automatic check that the mutation-harness test tools still find the code lines they mutate (`#1261`, `#744`); built in 5h's wait, before 19b | STARTED 2026-12-06 — Step 1 (scope) | KD-214 |
+| 6 | Order 19b `B-BIRTHCAP-OFF-GUARD` — the next new Infra batch (19a has started) | QUEUED — starts once item 5 is built | KD-141, KD-207 r4 |
+| 7 | §4 row 78 — the bounded dead-code reachability census, in the first eligible independent slot after 19b starts, ahead of ordinary tooling | QUEUED — after 19b starts | KD-207 r4 |
+| 8 | §4 row 77 `B-LEARNING-SYSTEM-CENSUS` — return its learning/model-sync receipt to CC-B | QUEUED | KD-207 r4 |
+| 9 | §4 rows 20, 27, 30, 71, 93, 95 — qualify each in time for the identity, scan and absence studies that consume them | QUEUED — timed to the consuming studies | KD-207 r4 |
+| 10 | §4 row 1m `B-DT-REVIEW-SIDE-BRANCH` (`#1138`) — the first ordinary item to check; it gives way to row 78 | QUEUED | KD-207 r4 |
+
+---
 ## 0a. ⛔⛔ OPEN AND STALLED — WORK I STARTED AND HAVE NOT CLOSED
 
 | batch | stalled at | waiting on | note |
@@ -23,7 +41,7 @@
 | ✅ ~~`B-DB-READ-TOOL`~~ (KD-96, `#1259`, plan Infra order 5a0) | **CLOSED 2026-11-19** (Langston CONFIRMED Step 11) | — | report `Batch Completion/B_DB_READ_TOOL_COMPLETION_REPORT.md`; the four follow-ons finish the ban protection |
 | ✅ ~~`B-TOKEN-WATCH-BIRTH-CAP`~~ (KD-90, plan Infra order 5a) | **CLOSED 2026-11-27 — Step 11** | — | Coltrane confirmed `c00388244`; shared report `a1fcd6a3a`, CI `45941919558` 4/4. `Batch Completion/B_TOKEN_WATCH_BIRTH_CAP_COMPLETION_REPORT.md`; both evidence holds continue |
 | ✅ ~~`B-TOKEN-WATCH-LIQ-SHED-HOTFIX`~~ (`#1247`, hotfix) | **CLOSED 2026-11-16** (Langston Review = Approved) | — | note `Batch Completion/B_TOKEN_WATCH_LIQ_SHED_HOTFIX_COMPLETION_NOTE.md`; superseded by BIRTH-CAP's carve 0 at its install |
-| ▶ **`B-TOKEN-WATCH-FOLLOWUP-MEMORY`** (`#1132`, order 5 in my §0a list) | **Step 10** — governance (2026-12-04); P10 has run inside its 512 MiB cap since 2026-11-15 with no memory kill (Step-9 read `1e1b29914`) | Step 11 report + Langston confirm | Item B Step 6 rides a later app deploy; backlog/P15 to Kyle via PM (`#1246`); three riders at the next reviewed Token Watch install; never enable Langston worker 2 |
+| ▶ **`B-TOKEN-WATCH-FOLLOWUP-MEMORY`** (`#1132`, plan §0a Infra order 5) | **Step 9** — reopened 2026-12-04 for the re-file trim; trim `688a34d7e` installed 2026-12-04T10:14:50Z and its first run read back | the store grades of 12-08 and 12-12T06:00Z (the 12-12 grade decides P15), then Step 10, Step 11 and Langston's confirm | Item B Step 6 rides a later app deploy; the needrestart and `#1269` installer riders go as their own reviewed change; never enable Langston worker 2 |
 | ✅ **`B-DISK-HEADROOM`** (plan row 6) | **CLOSED 2026-12-01** — report `Batch Completion/B_DISK_HEADROOM_COMPLETION_REPORT.md` | Langston: Step 11 confirm | headroom band ≈40–53 months vs 200 GiB (≈34–45 vs 186.26); second interval at the Jan 1 peak rides plan row 7; `21cacc38`/`b178ed3d` resolved after the close push |
 | ✅ ~~`B-DB-READONLY-ROLE`~~ (KD-100, plan Infra order 5a1) | **CLOSED 2026-11-24** — Coltrane Step 11 CONFIRMED at `20541a639` | — | report `Batch Completion/B_DB_READONLY_ROLE_COMPLETION_REPORT.md`; `dt_reader` is the database-enforced crew-read boundary |
 | ✅ **`B-DB-MAP`** (KD-101, plan Infra order 5a2) | **CLOSED 2026-11-24** | nothing | Coltrane Step 11 CONFIRMED `77516b4a5`; report `Batch Completion/B_DB_MAP_COMPLETION_REPORT.md`; reviewed R `13154e33e` / C `6d1b73329`; real weekly match verified |
@@ -36,7 +54,7 @@
 | ⏳ **`B-WAKE-LEAD-NAME`** (row 4.51, `#1040`) | **Step 10** — Step 8 confirmed; FINDING-A approved; the FINDING-D hunk is with Langston | Langston's okay on `0df01c687` | then install the folded filter and write the completion report |
 | ⏸ **`B-TOKEN-WATCH`** | **Step 7**, paused | me — Langston round 11 is owed; the Helius feed is not yet pointed at the endpoint | ⛔ the Alchemy switch is NOT cleared (pre-registration amendment 15) |
 | ▶ **`R-KRAKEN-OPENING-RANGE`** (KD-130, KD-132, KD-133, KD-134, plan Infra order 19a) | **Step 2 — research audit and plan**. Workstation capture disabled. | exact Hetzner host, approved recent/warm source reads and combined Kraken headroom/continuity | Keep exact spot, perp and proxy identities separate. Begin with existing database rows and warm archive. Record the first verified server session, any missed dates and the end of the full forward month. Page follows publication review. |
-| ⏳ **`B-BIRTHCAP-OFF-GUARD`** (Kyle KD-141 2026-12-01, plan Infra order 19b) | **not started — QUEUED** | Opening Range 19a has started | the token vendor kept delivering after a confirmed OFF for three nights: (a) re-send OFF and escalate, (b) page on a never-quiet OFF window, (c) disable the key's webhooks on that path, (d) replan on actual spend, (e) keep leak days out of the launch-rate average. Design from B-TOKEN-WATCH-BIRTH-CAP §9i (`cf59d886f`) |
+| ⏳ **`B-BIRTHCAP-OFF-GUARD`** (Kyle KD-141 2026-12-01, plan Infra order 19b) | **not started — QUEUED** (next new Infra batch; 19a has started) | 5h1 `B-MUTATION-ANCHOR-CHECK` built in 5h's wait (KD-214) | the token vendor kept delivering after a confirmed OFF for three nights: (a) re-send OFF and escalate, (b) page on a never-quiet OFF window, (c) disable the key's webhooks on that path, (d) replan on actual spend, (e) keep leak days out of the launch-rate average. Design from B-TOKEN-WATCH-BIRTH-CAP §9i (`cf59d886f`) |
 | ✅ ~~`#974` `B-RULES-1E-LANGSTON-SLIM`~~ | folded 2026-10-20 | — | unparked into `B-LANGSTON-CLAUDEMD-RESIDUAL` (above) |
 | ⏸ **`#670`** crew-status cold hand-off | open | me | warm tier grows unbounded; a policy item, not a capacity one |
 | ⏸ **`B-CREW-STATUS-2`** remainder | parked | **Kyle** (parked 2026-08-26) | ⛔ the costly unbuilt piece: persist derived facts at observation time |
