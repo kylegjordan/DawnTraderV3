@@ -47,7 +47,7 @@
 ⛔⛔ **KYLE 2026-10-19 (via Langston, binds all): (1) main Dashboard + AI pages OFF-LIMITS unless breaking paper/VTS; (2) NO NEW BATCH unless on Kyle's AGREED list — a find gets ASKED to Kyle, never filed+started; a Langston placement is NOT Kyle's agreement.** My off-list rows 16a (`B-WRITE-TIMEOUT-ORDERING`) and 59g1b (`#1213`) wait for Kyle.
 
 ## ★★★ CURRENT POSITION (2026-12-01, Codex-to-Claude handover) — READ FIRST
-▶ **12-06 KD-207 order written 7a84154ff (task list block). FIRST ELIGIBLE = row 124b READ-ONLY audit, STARTED (reg KD-197_ask9; returns 112-113/152 capture scope+cost to Kyle). Timer bstyirb79 → 12-07 05:00Z KD-165 xStock cells. KD-208: 97% to 12-10.**
+▶ **12-06 KD-207 order written 7a84154ff (task list block). FIRST = row 124b READ-ONLY audit, STARTED (reg KD-197_ask9; 112-113/152 capture scope+cost → Kyle). Timer bstyirb79 12-07 05:00Z. KD-208 97% to 12-10.**
 
 ▶ **KD-183 B-XSTOCK-INTAKE-SELF-RECOVERY · STEP: 8 of 11 PARTIAL (healthy legs confirmed 1578287012996456539) · NEXT STEP: 8 of 11 drill, not before 12-10 00:45Z** Drill plan FINAL: D0–D6 all ruled PROCEED (D6 1578314197559677029, E4 folded §5.9). Amendments §5.6–§5.9 in Change Lists/B_XSTOCK_INTAKE_SELF_RECOVERY_STEP7.md. On 12-10, US trading day before 14:45Z: census DEPLOY_WINDOWS → D0 → drill → §6 → Step-8 pass. Deployed b80e5d7e7 (rollback 354129d17). Step 10: SIM + SysManual + GOV_EXCEPTIONS row. Resolve bbbe4b01 with 12-10 verdict. 3b with PM. rm recut183 wt. Then KD-165 (196a) → KD-164.
 
@@ -59,7 +59,7 @@
 ▶ **KD-197 ask 9 (124b)** am.8 c23d0eb92; KD-204 ACK. **KD-202 (mine): no mid in any decision incl. EV gate; xStock birth -> bid/ask in row 17; withdraw SysMan xStock-mid text. ACKed. Order sided birth eval-cycle:862 FIRST, then widen aee:6753 refusal. Code after KD-165, <KD-164.** e0fbfef7 read >=12-07 14:30Z (looks vs open x cadence); am11 c4af70d7d. Stash@{0} keep.
 ▶ 3n.c/#1053: at NEW Claude's B-TEC-PRIME-BOOT-RACE close I edit the 3n.c row once — withdrawal folded (disp. 2) + Langston's narrowed provenance 1578354057079300207 (TRAILING_STATE_FILE trade-safety.ts:1022, importStates :1686).
 ▶ **B-COST-ENV-CAPTURE (KD-142) · STEP: 10 of 11 CONFIRMED (Langston 1578326864886235157 at 399d6fb0f) → Observation · NEXT STEP: 11 of 11.** (1) 3b PASS 12-05 18/18 (72214ede6), f60f165a resolved, window row closed. (2) alert `4a698c60` 2027-01-04T03:00Z retention (DID-NOT-RUN ⇒ +24h alert first). GOV_EXCEPTIONS row 197 retires only after BOTH pass, before resolving 4a698c60. (3) real-PG straddle test. Live 789108a17. rm recutcost wt.
-▶ **Nov 26–27 xStock:** e80d1129 waits; others resolved. #1144 owns 9798d24f.
+▶ Nov 26–27 xStock: e80d1129 waits; #1144 owns 9798d24f.
 ▶ **KD-128 resumed · #1191 STEP: 3 of 11 P4 · NEXT STEP: 3 of 11.** UR-A-1128-0925 unused. Birth Cap+P10 freed 12-02; re-slot needs renewed Coltrane concurrence. Progress Report §3k.6 has fresh checks, OLD GO and readback gates. Replay closed, linked grade inconclusive, both misses and 5%/100 ms gates.
 ▶ **Retained ring inc (1) · STEP: 5 of 11 DONE · NEXT STEP: 6 of 11 after staging clearance.** Shared 5f98bfd17 CI 46166167215 4/4; Coltrane r3 22fef088f. INCA §D; role/rollback/live Discord proof held. #1191 and A14 separate. P-8e docs shared 98970b721.
 ▶ **#1154 Step 7 open.** Proof contract approved with riders `443eca9c8`. Capture implementation, staging and Stage 5 reset held.
