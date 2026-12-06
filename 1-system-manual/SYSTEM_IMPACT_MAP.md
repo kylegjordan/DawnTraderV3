@@ -1352,7 +1352,7 @@ Kill-switch is **DB-backed per-mode**: `isKillSwitchTripped(mode)` (`guardrail-p
 
 ### 9.16 Crew audit tooling (laptop sessions and CI, NOT the app) — Added B-WORKFLOW-IMPROVE (2026-11-22)
 
-> **What it is:** command-line aids under `scripts/crew-tooling/` that a session runs while auditing, plus one advisory CI step. **Nothing here runs on staging or in the app.** They answer WHERE a thing is used or changed, never WHETHER a change is safe; each prints its own "cannot see" lines, and the Step-2 skill (`workflow-02-audit-and-plan`, "THE AUDIT AIDS") is the one home for how far to rely on them. No aid is a gate (Langston, Step-4 gate 1).
+> **What it is:** command-line aids under `scripts/crew-tooling/` that a session runs while auditing, plus one advisory CI step. **Nothing here runs on staging or in the app.** They answer WHERE a thing is used or changed, never WHETHER a change is safe; each prints its own "cannot see" lines, and the Step-2 skill (`workflow-02-audit-and-plan`, "THE AUDIT AIDS") is the one home for how far to rely on them. Since KD-118 (2026-11-23) a code-touching pre-audit must carry an `AUDIT AIDS RUN` section (reversing the 2026-11-20 Step-4 gate-1 ruling); the aids themselves stay leads.
 >
 > | aid | what it does | reads | upstream it depends on |
 > |---|---|---|---|
