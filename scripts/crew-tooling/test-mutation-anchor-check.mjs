@@ -10,7 +10,11 @@
 // red unparseable · red line-number anchor unpinned (and the same anchor pinned: green) · stale pin ·
 // EXCEPTED that applies (green) · EXCEPTED that no longer applies (red) · stale not_harnesses entry ·
 // unlisted harness · declared-count mismatch (C-1) · O-3 positive control on drift_mutations.py ·
-// CRLF target only on the measure-gate harness (20 literal arms EXACTLY-ONCE + its pinned regex) ·
+// F-1 line endings, all from .gitattributes per target (every fixture carries the repo's own
+// .gitattributes unless a case overrides it): the measure-gate target written CRLF but attributed lf is
+// green · the same target attributed crlf reads its LF-only anchor ZERO · no attribute on a target whose
+// anchor spans a line break · a manifest row still carrying the retired `eol` field · the keyholder
+// .ps1 green at crlf and red when pinned lf · a match:"line" target attributed crlf still counted ·
 // C-2: one REAL harness per target-resolution form (fixed · identifier map · per-arm path under a base,
 // in place and restored · the same by scratch copy with a two-edit arm, plus a red on its SECOND edit ·
 // call-site) · C-1: JS single, double and no-substitution template anchors counted, a red on the
@@ -31,12 +35,13 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..', '..');
 const CHECK = join(HERE, 'mutation-anchor-check.mjs');
 const REAL = JSON.parse(readFileSync(join(HERE, 'mutation-anchor-manifest.json'), 'utf8'));
+const GITATTR = readFileSync(join(ROOT, '.gitattributes'), 'utf8');
 const temps = [];
 
 function fixture(files, manifest) {
   const dir = mkdtempSync(join(tmpdir(), 'mac-proof-'));
   temps.push(dir);
-  for (const [p, body] of Object.entries(files)) {
+  for (const [p, body] of Object.entries({ '.gitattributes': GITATTR, ...files })) {
     mkdirSync(dirname(join(dir, p)), { recursive: true });
     writeFileSync(join(dir, p), body);
   }
@@ -133,15 +138,36 @@ expect('O-3 positive control — the 12-02 anchor restored reads ZERO',
   o3(edit(drift[r22.harness], '\'        if not isinstance(msg, str) or not msg.startswith("REFUSED exit="):\'',
     '\'        if ln.startswith("REFUSED exit="):\'')), 1);
 
-// ---- CRLF: the measure-gate target converted to CRLF, the harness left alone --------------------------
+// ---- F-1: the line ending is the target's .gitattributes eol, never the bytes on this disk -------------
 const r47 = REAL.harnesses.find((h) => h.id === 47);
 const mgH = readFileSync(join(ROOT, r47.harness), 'utf8');
 const mgT = readFileSync(join(ROOT, r47.target), 'utf8').replace(/\r\n/g, '\n');
 const mgCrlf = mgT.replace(/\n/g, '\r\n');
 if (!mgCrlf.includes('\r\n') || mgT.includes('\r')) throw new Error('CRLF fixture did not convert the target');
-const mg = (target) => fixture({ [r47.harness]: mgH, [r47.target]: target }, realOnly(r47));
-expect('CRLF base — guard-result-shape target as LF', mg(mgT), 0);
-expect('CRLF — the same target as CRLF, harness unchanged', mg(mgCrlf), 0);
+const mg = (target, attrs, spec = r47) => fixture({ [r47.harness]: mgH, [r47.target]: target,
+  ...(attrs === undefined ? {} : { '.gitattributes': attrs }) }, { ...realOnly(r47), harnesses: [spec] });
+expect('F-1 base — guard-result-shape target as LF, attribute lf', mg(mgT), 0);
+expect('F-1 — the same target written CRLF, attribute still lf: the bytes on disk do not decide', mg(mgCrlf), 0);
+expect('F-1 red (iv) — target attributed crlf: the :122 LF-only anchor reads ZERO',
+  mg(mgT, `${GITATTR}\n${r47.target} text eol=crlf\n`), 1);
+expect('F-1 red (iii) — no eol attribute on a target whose anchor spans a line break', mg(mgT, ''), 1);
+expect('F-1 red — a manifest row still carrying the retired `eol` field', mg(mgT, undefined, { ...r47, eol: 'lf' }), 1);
+function realFiles(spec) {
+  const files = {};
+  for (const p of [spec.harness, ...realTargets(spec)]) files[p] = readFileSync(join(ROOT, p), 'utf8');
+  return files;
+}
+const r11 = REAL.harnesses.find((h) => h.id === 11);
+const kh = realFiles(r11);
+expect('F-1 — #11 keyholder .ps1 resolve crlf from .gitattributes; the literal-CRLF arms match', fixture(kh, realOnly(r11)), 0);
+expect('F-1 red — the same .ps1 pinned lf: the literal-CRLF arms read ZERO', fixture({ ...kh,
+  '.gitattributes': `${GITATTR}\ncomms-infra/laptop/ssh-keyholder/*.ps1 text eol=lf\n` }, realOnly(r11)), 1);
+const r29 = REAL.harnesses.find((h) => h.id === 29);
+if (r29.match !== 'line') throw new Error('#29 is no longer the match:"line" harness');
+const co = realFiles(r29);
+expect('F-1 — #29 match:"line" green at lf', fixture(co, realOnly(r29)), 0);
+expect('F-1 — #29 match:"line" with its target attributed crlf: whole lines still counted (split on CRLF or LF)',
+  fixture({ ...co, '.gitattributes': `${GITATTR}\n${r29.target} text eol=crlf\n` }, realOnly(r29)), 0);
 
 // ---- C-2: every target-resolution form, each on a REAL harness at this ref -----------------------------
 // The harness's runtime mechanics differ (edit the checkout then restore it, or copy the checkout to
@@ -164,8 +190,7 @@ function realTargets(spec) {
 }
 function realCase(id, label, mutate) {
   const spec = REAL.harnesses.find((h) => h.id === id);
-  const files = {};
-  for (const p of [spec.harness, ...realTargets(spec)]) files[p] = readFileSync(join(ROOT, p), 'utf8');
+  const files = realFiles(spec);
   expect(`C-2 ${label} — #${id} ${spec.harness} at this ref`, fixture(files, realOnly(spec)), 0);
   if (mutate) {
     const [p, find, repl, why] = mutate;

@@ -20,8 +20,13 @@
 // (Langston C-1), an unreadable harness or target, a stale pin, and — the discovery cross-check —
 // a tracked file that looks like a mutation harness but is neither listed nor on `not_harnesses`.
 //
-// Normalisation (target only, never the find): CRLF -> LF; then `eol: "crlf"` turns LF -> CRLF
-// (the harness reads a CRLF file in binary); `match: "line"` counts whole lines equal to the find.
+// Line endings (Langston Step-4 F-1). The target is counted with the line ending a checkout of it
+// actually has, which is what `git check-attr eol` says for that path — never a per-harness knob (the
+// manifest's old `eol` field is now a stale-field finding) and never this machine's core.autocrlf.
+// The text is normalised CRLF -> LF, then LF -> CRLF when the attribute is `crlf`. An anchor that
+// contains a line break makes its target's line ending LOAD-BEARING: if that target has no `eol`
+// attribute the count would depend on who checked it out, so the arm FAILS until `.gitattributes`
+// pins it. `match: "line"` counts whole lines equal to the find, splitting on CRLF or LF.
 //
 // Usage: node scripts/crew-tooling/mutation-anchor-check.mjs [--root DIR] [--manifest FILE]
 //                                                             [--ci] [--verbose]
@@ -116,14 +121,30 @@ export function extractJs(root, spec) {
 }
 
 // ---- counting ----------------------------------------------------------------------------------
-export function normaliseTarget(text, spec) {
+export function normaliseTarget(text, eol) {
   let t = text.replace(/\r\n/g, '\n');
-  if (spec.eol === 'crlf') t = t.replace(/\n/g, '\r\n');
+  if (eol === 'crlf') t = t.replace(/\n/g, '\r\n');
   return t;
 }
 
+export const PINNED_EOL = new Set(['lf', 'crlf']);
+export const eolLoadBearing = (find) => /[\r\n]/.test(find);
+
+// `git check-attr -z --stdin eol` over every target, once: path -> lf | crlf | unspecified | unset | set
+export function eolAttrs(root, paths) {
+  const map = new Map();
+  if (!paths.length) return map;
+  const r = spawnSync('git', ['check-attr', '-z', '--stdin', 'eol'],
+    { cwd: root, input: paths.join('\0') + '\0', encoding: 'utf8', maxBuffer: 64 << 20 });
+  if (r.status !== 0) throw new Error(`git check-attr failed: ${(r.stderr || r.error || '').toString().trim()}`);
+  const f = r.stdout.split('\0');
+  for (let i = 0; i + 2 < f.length; i += 3) map.set(f[i], f[i + 2]);
+  for (const p of paths) if (!map.has(p)) throw new Error(`git check-attr returned nothing for ${p}`);
+  return map;
+}
+
 export function countAnchor(target, find, spec) {
-  if (spec.match === 'line') return target.split('\n').filter((l) => l === find).length;
+  if (spec.match === 'line') return target.split(/\r?\n/).filter((l) => l === find).length;
   if (find === '') return Infinity;
   let n = 0, i = 0;
   for (;;) { const j = target.indexOf(find, i); if (j < 0) break; n++; i = j + find.length; }
@@ -199,7 +220,12 @@ export function run(opts) {
     return cache.get(p);
   };
 
+  const allTargets = new Set();
+  for (const h of byId.values()) for (const a of h.arms || []) for (const t of a.targets || []) allTargets.add(t);
+  const eols = eolAttrs(opts.root, [...allTargets]);
+
   for (const s of specs) {
+    if ('eol' in s) fail(`#${s.id} ${s.harness}: manifest field "eol" is no longer read — the line ending comes from .gitattributes (F-1); remove it`);
     if (s.lang === 'out-of-class') { out.push(`#${s.id} ${s.harness}: OUT OF CLASS — ${s.reason}`); continue; }
     const h = byId.get(s.id);
     if (!h || h.error) { fail(`#${s.id} ${s.harness}: harness could not be read — ${h ? h.error : 'no extractor output'}`); continue; }
@@ -215,9 +241,13 @@ export function run(opts) {
       }
       for (const t of a.targets) {
         const text = readTarget(t);
+        const eol = eols.get(t);
+        if (eolLoadBearing(a.find) && !PINNED_EOL.has(eol)) {
+          fail(`#${s.id} ${s.harness}:${a.line} anchor contains a line break but ${t} has eol=${eol} — pin its line ending in .gitattributes (F-1)`);
+        }
         let status, n = 0;
         if (text === null) status = 'ZERO';
-        else { n = countAnchor(normaliseTarget(text, s), a.find, s); status = n === 1 ? 'EXACTLY-ONCE' : n === 0 ? 'ZERO' : 'MULTIPLE'; }
+        else { n = countAnchor(normaliseTarget(text, eol), a.find, s); status = n === 1 ? 'EXACTLY-ONCE' : n === 0 ? 'ZERO' : 'MULTIPLE'; }
         if (status !== 'EXACTLY-ONCE') {
           const x = excs.find((e) => e.id === s.id && e.line === a.line && e.target === t && e.status === status);
           if (x) { x.used = true; status = 'EXCEPTED'; }
