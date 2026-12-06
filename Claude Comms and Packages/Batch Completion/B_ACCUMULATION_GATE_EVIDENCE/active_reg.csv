@@ -1,0 +1,4 @@
+id,symbol,asset_class,close_reason,closed_at
+08ea37e7-d363-4e27-8a30-298e533a6a6f,LOW/USD,xstock_spot,stop_hit,2026-09-19 00:02:47.144+00
+8ec14a38-47f9-4c39-a0e9-9f6e29ef2292,MDB/USD,xstock_spot,stop_hit,2026-09-19 00:15:00.777+00
+b2a1dcd3-3696-4e66-9123-6ad3f2544166,ANET/USD,xstock_spot,stop_hit,2026-09-19 00:54:18.538+00

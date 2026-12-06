@@ -1,0 +1,5 @@
+api rows fetched 2368 totalCount {2368} max closedAt 2026-12-06T04:10:07.720Z
+api extract 2368 db 2368
+cells 20 cells differing 0 id diffs 0
+control misclassified-copy: rows differing from db = 1 ['d1adea47-cb3b-4cf3-9e01-748138eaad4b']
+control removal-by-predicate: missing from api = 1

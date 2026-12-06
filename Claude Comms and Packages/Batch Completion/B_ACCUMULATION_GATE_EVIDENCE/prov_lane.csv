@@ -1,0 +1,13 @@
+t,asset_class,n,mn,mx
+prov,crypto_spot,436653,2026-12-03 16:55:23.725+00,2026-12-06 16:53:54.385+00
+prov,xstock_spot,943597,2026-12-03 16:55:17.972+00,2026-12-05 00:59:54.709+00
+sea,crypto_spot|active-execution-engine|paper_sim,26,2026-12-04 06:29:28.375+00,2026-12-06 15:46:28.407+00
+sea,crypto_spot|fx5-scanner|paper_sim,770609,2026-12-03 16:55:19.911+00,2026-12-06 16:54:31.257+00
+sea,crypto_spot|market-scanner|paper_sim,4544459,2026-12-03 16:55:19.822+00,2026-12-06 16:54:31.155+00
+sea,crypto_spot|rtb-refresh|paper_sim,812,2026-12-03 17:17:51.763+00,2026-12-06 16:53:13.691+00
+sea,crypto_spot|signal-orchestrator|paper_sim,14638,2026-12-03 17:11:26.852+00,2026-12-06 16:54:29.785+00
+sea,crypto_spot|vts-runner|vts,436653,2026-12-03 16:55:23.725+00,2026-12-06 16:53:54.385+00
+sea,xstock_spot|active-execution-engine|paper_sim,90,2026-12-03 17:00:53.466+00,2026-12-04 22:48:40.972+00
+sea,xstock_spot|rtb-refresh|paper_sim,2848,2026-12-03 16:55:17.844+00,2026-12-05 01:00:39.911+00
+sea,xstock_spot|signal-orchestrator|paper_sim,357,2026-12-03 16:55:49.281+00,2026-12-05 00:49:53.848+00
+sea,xstock_spot|vts-runner|vts,943597,2026-12-03 16:55:17.972+00,2026-12-05 00:59:54.709+00

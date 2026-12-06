@@ -1,0 +1,7 @@
+HISTORY server/services/trade-close-reason.ts at origin/migration/aws-supabase (e9be6fbf388a; no fetch performed): 1 commits, 0 attributed to 0 batches, 1 unattributed
+unattributed (1):
+  b2f2f0f68 2026-11-05 WIP (local only, not for push yet) B-CLOSE-WRITER-COSTS inc 3a: P-15 outcome rule (vocabulary leaf, 
+1-system-manual/RUNNING_ISSUES.md: 0 entries cite trade-close-reason.ts
+1-system-manual/pm/DECISIONS.md: 0 entries cite trade-close-reason.ts
+1-system-manual/DELETED_COMPONENTS_LOG.md: 0 entries cite trade-close-reason.ts
+not covered: batch-ids only in commit bodies; issues citing the component by prose name, not file name; history before the first commit of the path; phase-scoped sub-batch ids (e.g. P19-B8.5l): the parent-document fallback matches only B<number> ids; ledger rows are matched by BASENAME, so a duplicated basename (index.ts, types.ts, friction.ts and others) cites every file of that name; former names are proven by one rename (paper-portfolio-manager.ts); multi-hop renames are not tested

@@ -1,0 +1,656 @@
+# B-ACCUMULATION-GATE — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
+
+**Row 125 · study S-ACCUM-125 · change-class: non_architecture · owner CC-B (NEW Claude) · STEP 2 of 11**
+**Scope:** `Claude Comms and Packages/Scope Files/B_ACCUMULATION_GATE_SCOPE.md` r3 (Langston Step-1 PROCEED `1579092341719830645`, F-1…F-9 folded as disposition 1).
+**Code read at:** `cc4fd4de2` and the cited files re-checked as unchanged up to `0f1812b35` (between `cc4fd4de2` and `e9b591b13` only `.claude/memory/MEMORY_CC_C.md` changed; from `e9b591b13` to `5f5be18d1` no file under `server/`, `shared/` or `drizzle/` changed, only `scripts/crew-tooling/mutation-anchor-check.mjs`, and the cited lines of the System Impact Map (:393, :2356, :2393) and `BATCH_CATALOG.md:1075` read the same; from `5f5be18d1` to `0f1812b35` only a PM decision file and `.claude/memory/MEMORY_CC_C.md` changed). The §3.4 provenance census was re-read at `11cb25465`. Every `path:line` below resolves at each of these refs. The audit aids were run at `e9be6fbf3`. They are leads only, and every census line below was re-read in the code at `cc4fd4de2`.
+**Database read:** `dt-sql` only (`dt_reader`, read-only), on 2026-12-06 between about 15:00Z and 17:10Z. Each table names its own cutoff.
+
+> ⛔ **PRE-RESTART · NOT DECISION-GRADE.** Every count here is a dry run on today's corpus. It shows that the instrument works and what shape its output takes. No floor, verdict or consumer decision may be read from these numbers (scope objective 3, the verification column).
+
+---
+
+## §0 PREVIOUSLY STATED → NOW
+
+| # | PREVIOUSLY STATED | NOW | REASON |
+|---|---|---|---|
+| 1 | Row 125 at `SPRINT_TO_LIVE_PLAN.md:480` | `:482` | The plan grew by two lines above it. Row 125's grade names in that cell are corrected by OLD in row 152's Step 10 (C-4), and this document does not re-copy them. |
+| 2 | Never-filled API filter at `server/routes.ts:11775–11817` | `:11826` | Re-read at the ref. |
+| 3 | Never-filled storage filter at `server/storage.ts:4302–4320` | `:4296` / `:4317` / `:4324` | Re-read at the ref. |
+| 4 | SIM retention for the eval archive: "90d" | Hot 15 days (`signal_eval_archive`), 30 days (`signal_eval_provenance`, `exit_decision_archive`) | `STORAGE_POLICY.md:46/:47`. The SIM text at `SYSTEM_IMPACT_MAP.md:2393` is stale and is a Step-10 fix (§8). |
+| 5 | `completeness_basis` values: 2 | 3 (`unverified-legacy`, `source-count-matched`, **`gate-deployed-unrecorded`**) | The manifest read (`manifest_all`) shows one `gate-deployed-unrecorded` object (09-16 → 09-17). |
+| 6 | b75 sweep at `:267/:272` | `server/scripts/b75-retention-sweep.ts:271/:276` | Re-read at the ref. The path is under `server/scripts/`. |
+| 7 | REJECTED refusal sites: 3 (A1/B1/C1) | 4 (**A0** added) | The never-filled/maker-deadline refusal at `signal-orchestrator.ts:1256-1263` is a fourth site. |
+| 8 | `vts_open_trades` insert callers: 4 | 5 | `vts-runner.ts:1175, :2689, :5308, :5458` plus the persistence bootstrap at `vts-trade-persistence.ts:427` (called from `vts-runner.ts:1278`). |
+| 9 | `closed_trades` mutators: none | 8 storage methods + 1 script | Census in §3.1. The earlier statement came from a class-method search that cannot see methods (blind-spot line 3). |
+| 10 | `closed_trades` deleters: 3 | 3 sites, of which **2 can remove a closed row** | `deleteClosedTrade` (declared `storage.ts:4497`) is restricted to `closedAt IS NULL` by its where clause at `:4498-4499`. |
+| 11 | SIM citation for the eval-archive retention: `:2453–2456` | `:2393` | Re-read at the ref. |
+| 12 | Kept column defaults: 16 (`SYSTEM_IMPACT_MAP.md:393`) | 22 (`closed_trades` 8, `active_open_positions` 8, `vts_open_trades` 6) | SIM:393 counts the two paper tables; this batch also reads `vts_open_trades` (`f2_defaults`). |
+| 13 | VTS closes after the maker deadline: 3 | 7 | The first read caught only the weekend-swept three; the full read (`cov_7`) adds four that closed 10–22 minutes late. |
+| 14 | `phantom_fill_suspect`: "present-by-default, no writer sets true" | **not assessed** on all 2,389 rows | It is the three-state field of B-PHANTOM-FILL-RECONSTRUCT (#741): `reconstruction_basis` NULL means not assessed, and `false` alone does not mean clean (`phantom`). |
+
+---
+
+## §1 THE SIX SOURCES — WHICH WERE READ
+
+| # | source | read? | what it gave |
+|---|---|---|---|
+| 1 | **Code** at the ref | YES | The write, mutate and delete census (§3), the field write sites (§3.3), the provenance producer census (§3.4), the hot-horizon module (§4.4). |
+| 2 | **Database** (`dt-sql`) | YES | Every table in §4 and the evidence index (§9). **Runtime logs: NOT READ.** No claim here rests on runtime behaviour that only a log shows. Every behaviour claim cites a write site and a database row. |
+| 3 | **`SYSTEM_IMPACT_MAP.md`** | YES | `:393` (the defaults kept on `closed_trades`/`active_open_positions`), `:2356` (`vts_open_trades.calibration_state` back-stamp), `:2393` (eval-archive retention, stale). **Silent on the accumulation gate itself and on the REJECTED population**, which is a governance gap (§8). |
+| 4 | **`SYSTEM_MANUAL.md`** | YES | **Silent on the gate and on REJECTED as a counted population.** No contradiction with the scope was found. The silence is the finding (§8). |
+| 5 | **Ledger** (`RUNNING_ISSUES`, `BATCH_CATALOG`, completion reports, `POST_AUDIT_ROADMAP`, `SPRINT_TO_LIVE_PLAN`) | YES | `BATCH_CATALOG.md:1075` (#596: MDB and ANET named "FALSE STOPS — NAMED, NOT DELETED"); #1065, #1066; #1059 B-PAPER-LANE-PROVENANCE at `RUNNING_ISSUES.md:10604`; #1195 (completeness_basis); #644 (row 154); #220; `POST_AUDIT_ROADMAP.md:694` (21-3d B-MODE-DELETE-SCOPE); `SPRINT_TO_LIVE_PLAN.md:440` (row 99 says *"closed_trades.calibration_state is a dead column today"*). Every finding in §6 was searched against these first (§9.5(b-ii)). |
+| 6 | **`bridge/canonical/`** | YES | **No coverage.** The pre-governance corpus does not describe an accumulation gate, an evidence floor or the trade tables' outcome predicates. Recorded as a finding of absence (§9.5(b)). |
+
+**Provenance read (history aid + `git log -S`):** `storage.ts` has 207 commits, 68 attributed to 34 batches. The batches that shaped today's predicates are B-CLOSE-WRITER-COSTS (one record per close, no defaults on cost/class/mode), B-VTS-REST-DEADLINE (maker deadline) and B-XSTOCK-BID-TRIGGER-RELAND (xStock pending-maker transitions). Each predicate in §3.2 cites its write site rather than that history.
+
+---
+
+## §2 THE AUDIT AIDS — WHAT WAS RUN, AND WHAT THEY CANNOT SEE
+
+**Run at `e9be6fbf3`:**
+- `census.mjs --table` for `closed_trades`, `vts_open_trades` and `active_open_positions`.
+- `code-refs.mjs` for `createClosedTrade`, `createActiveOpenPosition`, `insertOpenTrade`, `resolveCalibrationState`, `archiveSignalEval`, `closeOutcomeClass` and `getClosedTradesPaginated`.
+- `history.mjs` for `storage.ts`, `signal-eval-archiver.ts`, `trade-close-reason.ts` and `vts-trade-persistence.ts`.
+
+Outputs are in `aids/` in the evidence folder. They were leads. Every census entry in §3 was re-read in the code.
+
+**The census tool's own "cannot see" lines, quoted:**
+> raw SQL strings (table and column names in sql`...` or text queries) · string-keyed access (obj[name], route strings, config keys, JSON) · dynamic import() with a computed path, require() of a computed path · JavaScript (.mjs/.js/.cjs) anywhere, and shell, Python and systemd files · TypeScript outside both tsconfig includes (client/src, shared, server): scripts/ is the largest … · routes reached by HTTP string · systemd units and cron on a host but not in this repo … · entry points not using .start / setInterval / cron.schedule / cron.createTask / cronRegistry.register
+
+**`scripts/` exclusion (stated by hand, because the census output does not state it):** two `scripts/`-side writers were found by `git grep` at the ref. `scripts/xstock-hollow-recut.ts:141` updates `closed_trades`; it is the sole `OWNER_HOLD` under KD-100. The b75 sweep lives at `server/scripts/b75-retention-sweep.ts`, inside the server program.
+
+**The eight blind-spot lines:**
+1. **Two value lists agreeing:** the `closeOutcomeClass` buckets were compared by hand against the stored `close_reason` values (the step-0 predicates in §3.2). Every stored value maps to exactly one bucket. The `hard_reset` bucket is empty today and needs a positive control (P-5).
+2. **Literal copies of a list:** the per-class epoch scopes in `module_constants` were compared by hand against the scope's populations (`accum_epoch`, §4.1). There is no literal copy in the code under study.
+3. **Properties and fields:** the `closed_trades` mutators are class methods, so the symbol mode missed them. They were enumerated by reading `storage.ts` (§3.1). This is PREVIOUSLY/NOW row 9.
+4. **Sibling producers of one label:** `signal_eval_provenance` producers were enumerated by reading every caller that supplies `provenance` (§3.4). The census's table mode is not evidence here.
+5. **What a site means:** each step-0 predicate (closed / booked / never-filled / manual-reset / still-open) is cited to the line that writes the state it reads (§3.2). Counts are stated as before-filter `n_total` with the filtered `n_with_field`.
+6. **Error paths:** N/A. The batch reads stored rows and does not change a code path. A failed write leaves no row, which the extract reports as the source-absent state (objective 6).
+7. **A library's own behaviour:** N/A. The only library behaviour relied on is Postgres column DEFAULTs, and those were read from the catalog (`f2_defaults`), not assumed.
+8. **Files outside the TypeScript programs:** stated above (`scripts/xstock-hollow-recut.ts`, found by `git grep`).
+
+---
+
+## §3 CENSUS — WHO WRITES, MUTATES AND DELETES EACH SOURCE
+
+### 3.1 The trade tables
+
+**`closed_trades` — INSERT (2 sites):**
+- `createClosedTrade` `storage.ts:3352` (insert `:3368/:3372`). **Exactly one caller:** `active-execution-engine.ts:8326`.
+- `restoreOpenTradeRecordForPosition` `storage.ts:4148/:4183` (the restore path; `record_restored_from_position` is true only here).
+
+**`closed_trades` — UPDATE (8 methods + 1 script):**
+
+| method | line (def/update) |
+|---|---|
+| `closeOpenTradesForHardReset` | `:897/:899` |
+| `updateClosedTrade` | `:3376/:3382`. **Row reach is bounded:** its where clause at `:3383` filters on `id`, `mode` and `closedAt IS NULL`, so it can touch only OPEN rows. **Field reach not established:** it takes a partial row, so the census cannot say which fields it can overwrite without enumerating every caller's payload. That is owed at P-3. |
+| `transitionPaperXstockPendingMaker` | `:3389/:3436` (writes `never_filled` at `:3432`) |
+| `recordPaperMakerPlacement` | `:3445/:3464` |
+| `recordPaperMakerRefusal` | `:3478/:3499` |
+| `transitionPaperCryptoPendingMaker` | `:3521/:3583` (writes `never_filled` at `:3579`) |
+| `closePaperXstockTrade` | `:3592/:3629` |
+| `mergeClosedTradeMetadata` | `:3661/:3664`. Its where clause at `:3665` filters on `id` and `mode` only, so it CAN touch a closed row, but only its `metadata`. |
+| `scripts/xstock-hollow-recut.ts:141` | script, `OWNER_HOLD` (KD-100) |
+
+**`closed_trades` — DELETE (3 sites; only 2 can remove a closed row):**
+- `deleteAllClosedTrades` `storage.ts:4484/:4485`. **It ignores mode.** Callers: `routes.ts:11470`, `:11740`, `c14-validation-service.ts:162`. Already homed as B-MODE-DELETE-SCOPE (`POST_AUDIT_ROADMAP.md:694`, 21-3d). Cross-reference only.
+- `deleteClosedTrade`, declared `storage.ts:4497`, delete at `:4498`, where clause `:4499` (`and(eq(id), isNull(closedAt))`). Restricted to `closedAt IS NULL`, so it **cannot** remove a closed row. Caller `active-execution-engine.ts:8571`.
+- b75 sweep `server/scripts/b75-retention-sweep.ts:266/:271/:276/:369`, DELETE at `:2003`.
+
+**`vts_open_trades`:**
+- INSERT via `insertOpenTrade` `vts-trade-persistence.ts:138/:141`. 5 callers: `vts-runner.ts:1175, :2689, :5308, :5458`, and `vts-trade-persistence.ts:427` (the bootstrap, called from `vts-runner.ts:1278`).
+- UPDATE: `markPendingMakerFilled :192`, `markOpenTradeClosed :203`, `markAllXstockWeekendSuspended :235`, `unmarkAllXstockWeekendSuspended :278`.
+- **DELETE: exactly one, the b75 sweep.**
+
+**Never-filled:**
+- Written at `storage.ts:3432` and `:3579`.
+- Read by the API filter at `storage.ts:4317/:4324` and `routes.ts:11826`.
+- The maker deadline that produces it in the VTS is at `vts-runner.ts:2555`.
+- REJECTED site A0: `signal-orchestrator.ts:1256-1263`.
+
+### 3.2 Step-0 predicates (objective 1), each cited to its write site
+
+| bucket | predicate | written at |
+|---|---|---|
+| closed and booked | `closed_at IS NOT NULL`, not never-filled, not manual/reset | `createClosedTrade` `:3352`, `closePaperXstockTrade :3592` |
+| never-filled | the never-filled close reason | `:3432` (xStock), `:3579` (crypto) |
+| manual/reset | manual-stop close reason, or the hard-reset close | `closeOpenTradesForHardReset :897` |
+| still-open (ACTIVE) | row in `active_open_positions` | `createActiveOpenPosition` |
+| still-open (VTS) | `closed = false`, or `state = 'weekend_suspended'` | `insertOpenTrade`, `markAllXstockWeekendSuspended :235` |
+
+| cls | bucket | n | first_ts | last_ts |
+|---|---|---|---|---|
+| crypto_spot | booked_outcome | 716 | 2026-07-15 06:18:24.493+00 | 2026-12-06 04:10:07.72+00 |
+| crypto_spot | manual_or_reset(booked) | 7 | 2026-10-06 15:45:45.848+00 | 2026-10-06 15:45:48.593+00 |
+| crypto_spot | never_filled | 140 | 2026-07-15 07:27:46.763+00 | 2026-12-06 00:34:57.451+00 |
+| crypto_spot | still_open_at_cut | 4 | 2026-12-05 01:01:31.653+00 | 2026-12-06 15:40:12.9+00 |
+| xstock_spot | booked_outcome | 1338 | 2026-07-16 20:20:26.478+00 | 2026-12-05 00:25:00.65+00 |
+| xstock_spot | manual_or_reset(booked) | 10 | 2026-09-20 03:19:06.182+00 | 2026-11-13 23:52:37.396+00 |
+| xstock_spot | never_filled | 157 | 2026-07-16 16:26:08.449+00 | 2026-12-04 16:47:00.356+00 |
+| xstock_spot | still_open_at_cut | 16 | 2026-11-24 15:53:06.857+00 | 2026-12-04 22:48:40.915+00 |
+
+*Source: `step0_active.csv` — 8 rows, printed whole.*
+
+**Reconciliation:** crypto 716 booked + 7 manual/reset = 723 closed non-never-filled. xStock 1338 + 10 = 1348. The `hard_reset` bucket returns **0** today. A zero is not evidence until a positive control shows the extract can return a hard-reset row (P-5).
+
+| cls | st | lifecycle | shadow | twin | n | first_open | last_close |
+|---|---|---|---|---|---|---|---|
+| crypto_spot | closed | closed | f | f | 11537 | 2026-05-10 13:33:01.895+00 | 2026-12-06 10:46:53.342684+00 |
+| crypto_spot | closed | closed | f | t | 2091 | 2026-07-02 19:56:37.589+00 | 2026-10-22 00:08:13.211904+00 |
+| crypto_spot | closed | closed | t | f | 190506 | 2026-07-14 18:44:53.295+00 | 2026-12-06 06:20:53.642922+00 |
+| crypto_spot | closed | open_at_cut | f | f | 5 | 2026-12-05 07:35:52.408+00 | 2026-12-06 16:10:53.700085+00 |
+| crypto_spot | closed | open_at_cut | t | f | 2 | 2026-12-05 21:50:07.488+00 | 2026-12-06 15:51:54.214056+00 |
+| crypto_spot | open | open_at_cut | f | f | 16 | 2026-12-03 10:22:23.144+00 |  |
+| crypto_spot | open | open_at_cut | t | f | 8 | 2026-12-04 23:46:01.098+00 |  |
+| xstock_spot | closed | closed | f | f | 22762 | 2026-05-12 15:08:45.667+00 | 2026-12-05 00:44:58.004148+00 |
+| xstock_spot | closed | closed | f | t | 3385 | 2026-07-03 06:14:37.684+00 | 2026-12-05 00:36:58.147424+00 |
+| xstock_spot | closed | closed | t | f | 60452 | 2026-07-16 13:09:34.989+00 | 2026-12-05 00:59:58.615867+00 |
+| xstock_spot | weekend_suspended | open_at_cut | f | f | 202 | 2026-11-30 16:33:34.893+00 |  |
+| xstock_spot | weekend_suspended | open_at_cut | f | t | 87 | 2026-11-30 20:13:44.162+00 |  |
+| xstock_spot | weekend_suspended | open_at_cut | t | f | 107 | 2026-12-03 12:21:27.938+00 |  |
+
+*Source: `step0_vts.csv` — 13 rows, printed whole.*
+
+Shadow and twin rows are kept as separate lines, never pooled. The `open_at_cut` lifecycle rows were open at the read instant. 396 xStock rows are `weekend_suspended` (202 plain / 87 twin / 107 shadow).
+
+### 3.3 Field states (objective 3, F-2): written, present-by-default, absent
+
+The catalog holds **22 column DEFAULTs across the three tables** (`f2_defaults`). This replaces the scope's "16 kept defaults" (SIM:393), which counted two tables:
+- `active_open_positions` (8): `calibration_state 'pre_calibration_xstock_2026_05'`, `exchange 'kraken'`, `id`, `last_updated`, `opened_at`, `signal_type 'QUANT'`, `state 'open'`, `trade_mode 'TARGET'`.
+- `closed_trades` (8): `calibration_state`, `exchange 'kraken'`, `id`, `ladder_rungs_hit 0`, `phantom_fill_suspect false`, `record_restored_from_position false`, `signal_type 'QUANT'`, `trade_mode 'TARGET'`.
+- `vts_open_trades` (6): `calibration_state`, `closed false`, `context '{}'`, `inserted_at`, `state 'open'`, `updated_at`.
+
+| field | state | discriminator (from the write site) |
+|---|---|---|
+| `calibration_state` (all three tables) | **present-by-default** | **No writer sets it on any of the three tables.** Its only writer is `exit-strategy-replay-service.ts:298/:308/:314`, into `exit_strategy_alternates`. `resolveCalibrationState :250/:256` *reads* the parent's value. Every row carries the default: `active_open_positions` crypto 4 / xStock 16; `closed_trades` crypto/paper 868, xStock/paper 1521; `vts_open_trades` crypto 204,197 / xStock 86,995. ⇒ It is never counted as `n_with_field`, and it cannot serve as an epoch marker. |
+| `phantom_fill_suspect` | **present-by-default, NOT ASSESSED** | A three-state field with `reconstruction_basis` (B-PHANTOM-FILL-RECONSTRUCT, #741, migration `drizzle/migrations/2026-08-23-b-phantom-fill-reconstruct.sql`): (false, NULL) = not assessed, (false, basis) = clean, (true, basis) = contaminated. All 2,389 rows read (false, NULL): crypto 868, xStock 1,521 (`phantom`). **`false` is never read as clean.** The assessment pass (F-E) has not run. |
+| `record_restored_from_position` | written (restore-only) | Set true only by `restoreOpenTradeRecordForPosition`. **0 true** today. |
+| `ladder_rungs_hit` | written | Set on the close path. |
+| `exchange` | present-by-default | `'kraken'` on every row, **xStock included** (§6 F-8). |
+| `trade_mode` | written, with a fallback | `TARGET` comes from the DEFAULT, or from the engine fallback at `active-execution-engine.ts:6139`. Written and fallback cannot be told apart from the row. |
+| `signal_type` | written | Split by type, from the table below. |
+
+| asset_class | exchange | trade_mode | signal_type | record_restored_from_position | n |
+|---|---|---|---|---|---|
+| crypto_spot | kraken | TARGET | QUANT | f | 241 |
+| crypto_spot | kraken | TARGET | PATTERN | f | 465 |
+| crypto_spot | kraken | TARGET | HYBRID | f | 162 |
+| xstock_spot | kraken | TARGET | QUANT | f | 1184 |
+| xstock_spot | kraken | TARGET | PATTERN | f | 190 |
+| xstock_spot | kraken | TARGET | HYBRID | f | 147 |
+
+*Source: `f2_defaults_ct.csv` — 6 rows, printed whole.*
+
+### 3.4 Provenance producer census (`signal_eval_provenance`)
+
+- **Exactly one writer:** `signal-eval-archiver.ts` (`PROVENANCE_TABLE :66`, register `:107`, enqueue `:429`). The write is gated at `:366-367`: `input.provenance !== undefined && provenanceCaptureEnabled(input.assetClass)` (`archive-config.ts:135`). It also needs an archive id: `:368` takes one only when that gate is true, and the row is written only if `wantProvenance && archiveId !== undefined` (`:416`). So coverage can fall short of 100% even with the gate true.
+- **Callers that supply `provenance`:** `vts-runner.ts:3154`, `:6051`, `:6145`, and `xstock_spot/eval-cycle.ts`, which builds `_provBase` at `:627` and passes it at `:665`, `:803`, `:921`, `:975`, `:1023`, `:1078`, `:1114` and `:1381`. Every eval-cycle row is stamped mode `'vts'`, source `'vts-runner'` (`:654`, `:658`).
+- **The paper-side and scanner archive calls supply none.** Thirteen call paths were read at the ref: eleven direct `archiveSignalEval` calls in `ready_to_buy_service.ts` (`:1561`, `:2260`, `:2834`), `active-execution-engine.ts` (`:2628`, `:2664`, `:2682`, `:8095`, `:8116`, `:8192`, `:8622`) and `signal-orchestrator.ts:2166`; the refusal capture at `data-archive/refusal-capture.ts:294`; and the `capturePreFilterReject` helper at `signal-eval-archiver.ts:323`, called from `fx5-scanner.ts:1273`, `:1342-1344` and `market-scanner.ts:867`, `:874`, `:881`, `:1022`, `:1030`, `:1038`, `:1046`. None has a top-level `provenance` key. The direct calls' spreads sit inside `gateDecision`. This is a code census at the ref, not a database absence.
+- ⚠️ **xStock is the exception that matters for linking.** The xStock paper signal is born inside the same eval-cycle loop that writes the VTS-stamped provenance rows. `dispatchXstockActiveSignal` is called at `eval-cycle.ts:1428`, and the comment at `:738-746` says so (it cites a stale `:1165` for the call). The dispatch carries no provenance and no key back to the archive row. So for xStock a paper trade's bar provenance exists only as a VTS-stamped row for the same symbol, strategy and cycle. Joining the two is an inference on symbol, strategy and time, not a key join. Crypto paper signals come from the signal orchestrator, whose archive call carries no provenance.
+- **Database corroboration, over a 3-DAY WINDOW ONLY** (`prov_lane`, `now() - interval '3 days'`; the minimum it shows, 12-03 16:55Z, is that window's edge and not the table's start): provenance row counts equal the vts-runner archive counts exactly (crypto 436,653, xStock 943,597).
+- **What this does not show:** it says nothing about older rows. The whole-table claim rests on the code census, not on the window.
+
+---
+
+## §4 OBJECTIVES 1–9 — WHAT THE AUDIT FOUND
+
+### 4.1 Objective 1 — Step-0 per population, epochs and registers
+
+**Epochs.** These values come from `module_constants`, and their `updated_at` is a LEAD only. AF rule 7 (`ADJUSTMENT_FRAMEWORK.md:605`) dates an epoch by deploy, so P-1 pins each boundary to its deploy record.
+
+| module_name | asset_class | constant_name | value | updated_at | updated_by |
+|---|---|---|---|---|---|
+| calibration_epoch | * | live | 2 | 2026-06-09 22:30:02.969554+00 | b45-fee-epoch-bump |
+| calibration_epoch | * | paper_sim | 2 | 2026-06-09 22:30:02.969554+00 | b45-fee-epoch-bump |
+| calibration_epoch | * | vts | 3 | 2026-06-09 22:30:02.969554+00 | b47-chunkA-regime-epoch-bump |
+| calibration_epoch | crypto_spot | paper_sim | 3 | 2026-09-15 11:59:22.061987+00 | b-price-side-8a-p3 |
+| calibration_epoch | crypto_spot | vts | 8 | 2026-11-07 15:14:58.681889+00 | b-price-side-kd19 |
+| calibration_epoch | xstock_spot | live | 3 | 2026-09-11 20:09:37.088338+00 | b-xstock-fee-contract |
+| calibration_epoch | xstock_spot | paper_sim | 8 | 2026-11-07 19:06:15.245337+00 | b-price-side-1250 |
+| calibration_epoch | xstock_spot | vts | 11 | 2026-11-07 19:06:15.245337+00 | b-price-side-1250 |
+
+*Source: `accum_epoch.csv` — 8 rows, printed whole.*
+
+**Per-field start** = the latest of epoch start, policy deploy and first verified capture. In-epoch counts in §4.3 use the `updated_at` lead and are provisional until P-1.
+
+**Registers.**
+- **VTS:** the rule-8 by-id register (AF rule 8). It is VTS-only.
+- **ACTIVE (F-1):** no register exists today. P-2 creates one, adds an AF row (`scripts/governance-checker/config.mjs:144` names AF in the class doc-set) and a Step-10 row. Today's candidate membership is **19 rows**:
+  - 17 manual/reset closes (`active_reg17`): 8 xStock manual stops 09-20 → 11-13, and 9 resets at 10-06 15:45.
+  - MDB `8ec14a38-47f9-4c39-a0e9-9f6e29ef2292` (#1065) and ANET `b2a1dcd3-3696-4e66-9123-6ad3f2544166` (#1066). Both are already named "FALSE STOPS — NAMED, NOT DELETED (#596)" at `BATCH_CATALOG.md:1075`.
+  - LOW `08ea37e7` is **not** a member.
+  - Excluded n and direction are published per cell (`n_register`, §4.3).
+
+| id | symbol | cls | close_reason | opened_at | closed_at |
+|---|---|---|---|---|---|
+| b58416d3-80b8-4a54-a142-a3755337792d | AMC/USD | xstock_spot | manual_stop | 2026-09-16 16:26:12.355+00 | 2026-09-20 03:19:06.182+00 |
+| 12ac70f2-c4e1-48a1-b4e1-0e2fe4413769 | UL/USD | xstock_spot | manual_stop | 2026-10-30 11:17:56.528+00 | 2026-11-13 23:02:13.747+00 |
+| 08ee5b8b-f0f8-40b6-9c90-c8c1f848cfc9 | ABBV/USD | xstock_spot | manual_stop | 2026-10-30 12:30:28.057+00 | 2026-11-13 23:51:10.958+00 |
+| b88b6b96-10ce-4b04-a401-aef1321171ae | WM/USD | xstock_spot | manual_stop | 2026-10-30 13:55:26.815+00 | 2026-11-13 23:51:28.714+00 |
+| fab72c37-4d22-409d-8783-d2d469bc72b7 | BDX/USD | xstock_spot | manual_stop | 2026-11-05 14:49:24.173+00 | 2026-11-13 23:51:44.37+00 |
+| ecebb860-4567-4e5a-a02a-c1baee42be53 | EPAM/USD | xstock_spot | manual_stop | 2026-11-05 14:55:07.118+00 | 2026-11-13 23:52:00.741+00 |
+| c10258a5-ec0a-49fe-a491-597453101e6b | KKR/USD | xstock_spot | manual_stop | 2026-11-05 16:26:45.37+00 | 2026-11-13 23:52:16.371+00 |
+| b7b4fe04-85fa-4dd9-a31e-1896a05717a6 | AMZN/USD | xstock_spot | manual_stop | 2026-11-05 21:38:01.964+00 | 2026-11-13 23:52:37.396+00 |
+| 1a7648e6-a36e-4bc1-8574-91158e22a945 | EBAY/USD | xstock_spot | reset | 2026-10-06 15:44:39.475+00 | 2026-10-06 15:45:45.303+00 |
+| 8c2f70e2-b6af-4fd6-ad02-cfb6e20509f6 | 0G/USD | crypto_spot | reset | 2026-10-06 15:43:40.406+00 | 2026-10-06 15:45:45.848+00 |
+| 30eb6c86-c4d1-4422-bc4b-c4e03ea2ab7b | ADBE/USD | xstock_spot | reset | 2026-10-06 15:43:39.511+00 | 2026-10-06 15:45:46.289+00 |
+| 17f51891-f3a3-4586-bc97-c0f3726da73e | RENDER/USD | crypto_spot | reset | 2026-10-06 09:57:38.158+00 | 2026-10-06 15:45:46.654+00 |
+| 7c0b9901-0f61-4d17-aa67-078f3156deb8 | PHA/USD | crypto_spot | reset | 2026-09-30 20:42:45.202+00 | 2026-10-06 15:45:47.029+00 |
+| 4a3b2b72-a59d-432d-88c7-7e78f2856d58 | LIGHTER/USD | crypto_spot | reset | 2026-09-30 06:14:58.489+00 | 2026-10-06 15:45:47.442+00 |
+| 66bf664b-4c8c-4a02-980b-d2ce9f203d06 | GRASS/USD | crypto_spot | reset | 2026-09-29 04:54:53.092+00 | 2026-10-06 15:45:47.85+00 |
+| e55d9587-243c-4470-bc8d-d73ad587dcc4 | XDC/USD | crypto_spot | reset | 2026-09-27 22:47:57.804+00 | 2026-10-06 15:45:48.233+00 |
+| 12be1268-9e62-49ed-8205-c90c379b282a | GBP/USD | crypto_spot | reset | 2026-09-23 21:12:31.675+00 | 2026-10-06 15:45:48.593+00 |
+
+*Source: `active_reg17.csv` — 17 rows, printed whole.*
+
+### 4.2 Objective 2 — Source inventory
+
+| source | access path | first usable | retention | known gaps / interventions |
+|---|---|---|---|---|
+| `closed_trades` (ACTIVE) | `dt-sql` | 2026-07-15 06:18Z (min, n 2,368 at read) | hot 365 days (`ret`, set 08-06 22:35); never archived (`STORAGE_POLICY.md:216`; first eligible 2027-07-15) | 19 register rows; `deleteAllClosedTrades` ignores mode (cross-ref 21-3d) |
+| `active_open_positions` | `dt-sql` | live rows only | not retained after close | 20 open at the read (crypto 4 / xStock 16) |
+| `vts_open_trades` (VTS) | `dt-sql` | 2026-05-11 00:06Z (min, n 290,738) | closed-GC 365 days (`ret`, set 07-29 23:58); first eligible 2027-05-11 | weekend suspension; maker-deadline expiries |
+| `exit_decision_archive` | `dt-sql` hot; b75-rehydrate warm | hot from 2026-11-01 00:05Z (vts lane, 8,300) | hot 30 days | warm manifest below |
+| `signal_eval_archive` | `dt-sql` hot; b75-rehydrate warm | hot from 2026-11-21 00:00Z | hot 15 days (`STORAGE_POLICY.md:46`) | 199 warm objects across 3 bases |
+| `signal_eval_provenance` | `dt-sql` hot; b75-rehydrate warm | hot from 2026-11-01 00:00Z | hot 30 days (`:47`) | every row VTS-stamped; xStock paper signals share the loop but carry no key to it (§3.4) |
+| REJECTED (A0/A1/B1/C1) | **none today** | — | — | unavailable source until row 152's record exists |
+
+| tbl | min_ts | max_ts |
+|---|---|---|
+| signal_eval_archive | 2026-11-21 00:00:00.279+00 | 2026-12-06 16:59:30.841+00 |
+| signal_eval_provenance | 2026-11-01 00:00:33.157+00 | 2026-12-06 16:58:54.732+00 |
+
+*Source: `hotmin.csv` — 2 rows, printed whole.*
+
+**O-1 receipts.** The O-4 comparator is in §4.5. The writer census is §3. The "exactly one" statements are: the `createClosedTrade` caller, the `vts_open_trades` deleter and the provenance writer.
+
+**Late arrivals and operator interventions:**
+- the 17 manual/reset rows (above);
+- `weekend_suspended` VTS rows;
+- 7 VTS closes after the maker deadline (`cov_7`). 3 of them crossed the weekend (CDNS / OKLO / HUT, closed 11-30 01:35:32Z, 2,860–2,910 minutes after the deadline). 4 closed 10–22 minutes after it.
+
+| id | symbol | opened_at | maker_deadline | closed_at | min_after_dl |
+|---|---|---|---|---|---|
+| vts_xstock_spot_1795824325050_wziez6s | CDNS/USD | 2026-11-28 00:05:25.05+00 | 2026-11-28 01:05:25.05 | 2026-11-30 01:35:32.206235+00 | 2910 |
+| vts_xstock_spot_1795825196609_8bp80dv | OKLO/USD | 2026-11-28 00:19:56.609+00 | 2026-11-28 01:19:56.609 | 2026-11-30 01:35:32.24139+00 | 2896 |
+| vts_xstock_spot_1795827331973_c79ktdk | HUT/USD | 2026-11-28 00:55:31.973+00 | 2026-11-28 01:55:31.973 | 2026-11-30 01:35:32.27096+00 | 2860 |
+| vts_xstock_spot_1796084460808_103srjf | URI/USD | 2026-12-01 00:21:00.808+00 | 2026-12-01 01:21:00.808 | 2026-12-01 01:35:34.326065+00 | 15 |
+| vts_xstock_spot_1796156045684_cb6husx | FOX/USD | 2026-12-01 20:14:05.684+00 | 2026-12-01 21:14:05.684 | 2026-12-01 21:35:36.624643+00 | 22 |
+| vts_xstock_spot_1796171157278_8ki8ai4 | ASTS/USD | 2026-12-02 00:25:57.278+00 | 2026-12-02 01:25:57.278 | 2026-12-02 01:35:36.869105+00 | 10 |
+| vts_xstock_spot_1796343792367_gvc0lty | ROOT/USD | 2026-12-04 00:23:12.367+00 | 2026-12-04 01:23:12.367 | 2026-12-04 01:35:22.404436+00 | 12 |
+
+*Source: `cov_7.csv` — 7 rows, printed whole.*
+
+### 4.3 Objective 3 — Per-source publication (dry run, pre-restart)
+
+The cell schema and the denominator are **frozen at this Step-2 sign-off** (Langston point 1). A cell is (class × strategy). It carries:
+- `n_booked_all`;
+- `n_register`, the excluded n;
+- `n_total = n_booked_all − n_register`;
+- `n_total_in_epoch`;
+- `w_<field>`, the in-epoch rows where that field is **written**.
+
+The publication closes on `n_with_field = min(w_<required fields>)`. Present-by-default and absent fields never count.
+
+| cls | strat | n_booked_all | n_register | n_total | n_total_in_epoch | w_entry_fee_rate | w_total_fee | w_exit_price | w_net_pnl | first_in_epoch |
+|---|---|---|---|---|---|---|---|---|---|---|
+| crypto_spot | defensive_hedge | 10 | 1 | 9 | 1 | 1 | 1 | 1 | 1 | 2026-09-18 16:49:51.539+00 |
+| crypto_spot | inside_bar_reversal | 70 | 1 | 69 | 8 | 8 | 8 | 8 | 8 | 2026-09-16 07:01:12.262+00 |
+| crypto_spot | mean_reversion | 10 | 0 | 10 | 8 | 8 | 8 | 8 | 8 | 2026-09-18 08:30:55.25+00 |
+| crypto_spot | morning_star | 219 | 1 | 218 | 86 | 86 | 86 | 86 | 86 | 2026-09-17 02:03:13.91+00 |
+| crypto_spot | pivot_shift | 60 | 0 | 60 | 8 | 8 | 8 | 8 | 8 | 2026-09-16 02:35:12.385+00 |
+| crypto_spot | reverse_impulse | 65 | 0 | 65 | 16 | 16 | 16 | 16 | 16 | 2026-09-20 00:13:44.821+00 |
+| crypto_spot | sma_trend_ride | 63 | 0 | 63 | 21 | 21 | 21 | 21 | 21 | 2026-09-19 00:35:39.75+00 |
+| crypto_spot | strong_bull_trend | 156 | 4 | 152 | 152 | 152 | 152 | 152 | 152 | 2026-09-20 21:43:35.189+00 |
+| crypto_spot | support_bounce | 36 | 0 | 36 | 3 | 3 | 3 | 3 | 3 | 2026-11-12 21:26:02.469+00 |
+| crypto_spot | volatility_edge | 15 | 0 | 15 | 5 | 5 | 5 | 5 | 5 | 2026-10-12 11:47:28.665+00 |
+| crypto_spot | vwap_bounce | 8 | 0 | 8 | 2 | 2 | 2 | 2 | 2 | 2026-11-22 11:37:44.201+00 |
+| crypto_spot | vwap_pullback | 11 | 0 | 11 | 6 | 6 | 6 | 6 | 6 | 2026-09-20 00:59:16.194+00 |
+| xstock_spot | mean_reversion | 4 | 0 | 4 | 2 | 2 | 2 | 2 | 2 | 2026-11-17 16:57:55.066+00 |
+| xstock_spot | morning_star | 169 | 2 | 167 | 78 | 78 | 78 | 78 | 78 | 2026-11-10 15:05:52.594+00 |
+| xstock_spot | pivot_shift | 130 | 1 | 129 | 60 | 60 | 60 | 60 | 60 | 2026-11-10 15:10:02.346+00 |
+| xstock_spot | range_trade | 23 | 0 | 23 | 4 | 4 | 4 | 4 | 4 | 2026-11-12 20:15:02.856+00 |
+| xstock_spot | sma_trend_ride | 224 | 0 | 224 | 22 | 22 | 22 | 22 | 22 | 2026-11-11 13:18:13.253+00 |
+| xstock_spot | strong_bull_trend | 216 | 2 | 214 | 197 | 197 | 197 | 197 | 197 | 2026-11-09 15:06:16.183+00 |
+| xstock_spot | vwap_bounce | 49 | 0 | 49 | 42 | 42 | 42 | 42 | 42 | 2026-11-12 21:53:32.607+00 |
+| xstock_spot | vwap_pullback | 533 | 7 | 526 | 91 | 91 | 91 | 91 | 91 | 2026-11-10 13:38:02.935+00 |
+
+*Source: `cell_active.csv` — 20 rows, printed whole.*
+
+| cls | strat | n_total | n_total_in_epoch | w_entry_fee_rate | w_entry_mode | first_in_epoch |
+|---|---|---|---|---|---|---|
+| crypto_spot | defensive_hedge | 16 | 1 | 1 | 1 | 2026-12-02 23:40:20.146+00 |
+| crypto_spot | dhma | 2 | 0 | 0 | 0 |  |
+| crypto_spot | inside_bar_reversal | 1 | 0 | 0 | 0 |  |
+| crypto_spot | mean_reversion | 74 | 16 | 16 | 16 | 2026-11-15 02:53:23.667+00 |
+| crypto_spot | morning_star | 1152 | 151 | 151 | 151 | 2026-11-07 17:55:25.82+00 |
+| crypto_spot | pivot_shift | 62 | 4 | 4 | 4 | 2026-11-13 07:30:30.578+00 |
+| crypto_spot | range_trade | 845 | 70 | 70 | 70 | 2026-11-09 07:31:41.911+00 |
+| crypto_spot | reverse_impulse | 728 | 47 | 47 | 47 | 2026-11-07 16:44:34.82+00 |
+| crypto_spot | sma_trend_ride | 18 | 1 | 1 | 1 | 2026-12-01 08:37:36.385+00 |
+| crypto_spot | strong_bull_trend | 7239 | 622 | 622 | 622 | 2026-11-07 16:29:34.793+00 |
+| crypto_spot | support_bounce | 108 | 0 | 0 | 0 |  |
+| crypto_spot | volatility_edge | 25 | 0 | 0 | 0 |  |
+| crypto_spot | vwap_bounce | 13 | 0 | 0 | 0 |  |
+| crypto_spot | vwap_pullback | 1254 | 57 | 57 | 57 | 2026-11-07 18:13:25.834+00 |
+| xstock_spot | inside_bar_reversal | 3 | 0 | 0 | 0 |  |
+| xstock_spot | mean_reversion | 25 | 5 | 5 | 5 | 2026-11-17 16:57:37.474+00 |
+| xstock_spot | morning_star | 5593 | 1043 | 1043 | 1043 | 2026-11-09 03:03:31.547+00 |
+| xstock_spot | pivot_shift | 2121 | 580 | 580 | 580 | 2026-11-09 08:35:55.197+00 |
+| xstock_spot | range_trade | 212 | 15 | 15 | 15 | 2026-11-09 14:28:56.176+00 |
+| xstock_spot | reverse_impulse | 20 | 0 | 0 | 0 |  |
+| xstock_spot | sma_trend_ride | 4701 | 1123 | 1123 | 1123 | 2026-11-09 01:35:52.21+00 |
+| xstock_spot | strong_bull_trend | 2490 | 1902 | 1902 | 1902 | 2026-11-09 01:58:25.069+00 |
+| xstock_spot | vwap_bounce | 1000 | 465 | 465 | 465 | 2026-11-09 01:58:54.706+00 |
+| xstock_spot | vwap_pullback | 6597 | 1153 | 1153 | 1153 | 2026-11-09 02:03:56.484+00 |
+
+*Source: `cell_vts.csv` — 24 rows, printed whole.*
+
+- **Register sum:** 19, which matches §4.1.
+- **ACTIVE cells:** every in-epoch row carries all four fields written.
+- **Empty cells:** the 18 (class × strategy) cells absent from the ACTIVE table are absent because no strategy booked there inside the KD-159 frame. They are reported as **zero eligible opportunities**, a separate state, never as zero-with-field.
+- **KD-159 reproduction:**
+
+| cls | bucket | n |
+|---|---|---|
+| crypto_spot | booked_outcome | 350 |
+| crypto_spot | manual_or_reset | 7 |
+| crypto_spot | never_filled | 52 |
+| xstock_spot | booked_outcome | 1031 |
+| xstock_spot | manual_or_reset | 10 |
+| xstock_spot | never_filled | 137 |
+
+*Source: `kd159_recon.csv` — 6 rows, printed whole.*
+
+- **REJECTED:** the output schema carries `site ∈ {A0, A1, B1, C1}` × `grade ∈ {Fill-bounded, Price-only, Unobservable}`. Every cell reports **unavailable source** until row 152's record exists. Deferred to row 152 (P-10).
+
+### 4.4 Objective 4 — Retention against the horizon, and the warm read
+
+- **Hot horizons** (`STORAGE_POLICY.md:46` 15 days, `:47` 30 days, `:50` 365 days).
+  - **F-3 seam:** `signal_eval_archive` keeps 15 days hot and `signal_eval_provenance` keeps 30. So an inner join across them is complete for only 15 days.
+  - **This seam already has code:** `server/services/data-archive/hot-horizon.ts` (B-DB-SIZE-RELIEF OBJ-3 P6/F8). It exports `DATA_LIFECYCLE_SCOPE_SQL`, `parseLifecycleNumber` (a finite, positive jsonb number, else null) and `HOT_HORIZON_SQL`, and it **refuses on a missing key**. The b75 sweep's config load and the readers already share it. **P-4 reuses it and builds nothing new.**
+  - `SYSTEM_IMPACT_MAP.md:2393` still says "90d" (§8).
+- **Warm basis (F-4).** The `dt-archive` manifest (`manifest_all`, 42 rows) has three `completeness_basis` values:
+
+| source_table | tier | state | basis | n | mn | mx |
+|---|---|---|---|---|---|---|
+| context_bridge_log | cold | active | unverified-legacy | 3 | 2025-12-01 | 2026-03-01 |
+| context_bridge_log | warm | active | unverified-legacy | 1 | 2026-03-01 | 2026-04-01 |
+| context_bridge_log | warm | migrated | unverified-legacy | 2 | 2026-01-01 | 2026-03-01 |
+| crypto_perp_ohlc_1m | warm | active | gate-deployed-unrecorded | 1 | 2026-09-16 | 2026-09-17 |
+| crypto_perp_ohlc_1m | warm | active | source-count-matched | 50 | 2026-09-17 | 2026-11-06 |
+| crypto_perp_ohlc_1m | warm | active | unverified-legacy | 29 | 2026-08-18 | 2026-09-16 |
+| crypto_perp_ticker_snap | warm | active | gate-deployed-unrecorded | 1 | 2026-09-16 | 2026-09-17 |
+| crypto_perp_ticker_snap | warm | active | source-count-matched | 50 | 2026-09-17 | 2026-11-06 |
+| crypto_perp_ticker_snap | warm | active | unverified-legacy | 29 | 2026-08-18 | 2026-09-16 |
+| crypto_spot_ohlc_1m | warm | active | source-count-matched | 7 | 2026-04-01 | 2026-11-01 |
+| crypto_spot_ticker_snap | warm | active | source-count-matched | 31 | 2026-09-01 | 2026-11-01 |
+| crypto_spot_ticker_snap | warm | active | unverified-legacy | 5 | 2026-04-01 | 2026-09-01 |
+| disk_file.data_aggregates | warm | active | source-count-matched | 215 | 2026-03-30 | 2026-11-01 |
+| disk_file.data_aggregates.hourly | warm | active | source-count-matched | 5138 | 2026-03-30 | 2026-11-01 |
+| disk_file.diagnostic_reports | warm | active | source-count-matched | 1 | 2026-03-30 | 2026-11-04 |
+| disk_file.phase15b_dbs_telemetry | warm | active | source-count-matched | 199 | 2026-04-15 | 2026-11-01 |
+| disk_file.phase15b_dbs_telemetry.consumer_sites | warm | active | source-count-matched | 199 | 2026-04-15 | 2026-11-01 |
+| disk_file.vts_eval_history | warm | active | source-count-matched | 214 | 2026-03-30 | 2026-11-01 |
+| exit_decision_archive | cold | active | unverified-legacy | 1 | 2026-05-01 | 2026-06-01 |
+| exit_decision_archive | warm | active | source-count-matched | 2 | 2026-09-01 | 2026-11-01 |
+| exit_decision_archive | warm | active | unverified-legacy | 3 | 2026-06-01 | 2026-09-01 |
+| exit_decision_archive | warm | migrated | unverified-legacy | 1 | 2026-05-01 | 2026-06-01 |
+| macro_feed_archive | warm | active | source-count-matched | 2 | 2026-09-01 | 2026-11-01 |
+| macro_feed_archive | warm | active | unverified-legacy | 4 | 2026-05-01 | 2026-09-01 |
+| pair_scan_archive | warm | active | source-count-matched | 61 | 2026-09-01 | 2026-11-01 |
+| pair_scan_archive | warm | active | unverified-legacy | 93 | 2026-05-01 | 2026-09-01 |
+| signal_eval_archive | warm | active | gate-deployed-unrecorded | 1 | 2026-09-16 | 2026-09-17 |
+| signal_eval_archive | warm | active | source-count-matched | 65 | 2026-09-17 | 2026-11-21 |
+| signal_eval_archive | warm | active | unverified-legacy | 133 | 2026-05-05 | 2026-09-16 |
+| signal_eval_provenance | warm | active | source-count-matched | 61 | 2026-09-01 | 2026-11-01 |
+| signal_eval_provenance | warm | active | unverified-legacy | 63 | 2026-06-01 | 2026-09-01 |
+| switch_on_shadow_evidence | warm | active | source-count-matched | 2 | 2026-07-01 | 2026-09-01 |
+| xstock_bar_revision_event | warm | active | source-count-matched | 44 | 2026-10-15 | 2026-11-28 |
+| xstock_perp_ohlc_1m | warm | active | source-count-matched | 7 | 2026-04-01 | 2026-11-01 |
+| xstock_perp_ohlc_1m | warm | active | unverified-legacy | 1 | 2025-01-15 | 2025-01-16 |
+| xstock_perp_ticker_snap | warm | active | source-count-matched | 2 | 2026-09-01 | 2026-11-01 |
+| xstock_perp_ticker_snap | warm | active | unverified-legacy | 63 | 2026-04-01 | 2026-09-01 |
+| xstock_spot_ohlc_15m_snapshot | warm | active | source-count-matched | 124 | 2026-05-21 | 2026-11-06 |
+| xstock_spot_ohlc_1m | warm | active | source-count-matched | 26 | 2026-04-01 | 2026-11-01 |
+| xstock_spot_ohlc_60m_snapshot | warm | active | source-count-matched | 137 | 2026-05-06 | 2026-11-06 |
+| xstock_spot_ticker_snap | warm | active | gate-deployed-unrecorded | 1 | 2026-09-16 | 2026-09-17 |
+| xstock_spot_ticker_snap | warm | active | source-count-matched | 50 | 2026-09-17 | 2026-11-06 |
+| xstock_spot_ticker_snap | warm | active | unverified-legacy | 137 | 2026-04-01 | 2026-09-16 |
+
+*Source: `manifest_all.csv` — 43 rows, printed whole.*
+
+  - **No trade-table rows are in the manifest**, which confirms O-3 (the trade tables are never archived).
+  - VTS `exit_decision_archive` objects (`vts_out`):
+    - unverified-legacy warm migrated 05-01..06-01 ×1;
+    - source-count-matched warm active 09-01..11-01 ×2;
+    - unverified-legacy warm active 06-01..09-01 ×3;
+    - unverified-legacy cold active 05-01..06-01 ×1.
+- **The warm read is OWED, not done.**
+  - Warm objects (Supabase Storage `dt-archive`, JSONL.gz) are readable only through `b75-rehydrate.ts`. That tool opens its own direct database connection (`:622`) and storage client (`:644`), which a crew session does not run (KD-96/KD-100).
+  - P-4 performs it through the KD-163 authorized lane (`Langston Design Asks/KD-163_coltrane-consolidated-proposal_r1.md:29`; KD-164 `DECISIONS.md:188`) on two objects: one `signal_eval_archive` `source-count-matched` object and one `unverified-legacy` object. Each count is printed beside its `completeness_basis`.
+
+### 4.5 Objective 5 — Detection proof (F-7, O-4)
+
+- **Registered comparator (F-8, O-4):** the API's closed-trade list against `closed_trades` by id.
+  - api 2,368 = db 2,368, with max `closedAt` 2026-12-06T04:10:07.720Z.
+  - 20 cells, **0 diffs** (`o4_compare.out`, `o4b/compare.py`).
+- **Misclassification control, in a COPY:** one row (`d1adea47-cb3b-4cf3-9e01-748138eaad4b`) was copied, its class changed in the copy, and the copy fed through the unchanged comparator. **It reported 1 misclassified.** ✅
+- **Removal control, by predicate:** one row was excluded. **It reported 1 missing.** ✅
+- **Read-instant drift, stated:** the row count moved 2,368 → 2,388 → 2,389 across separate reads that afternoon as trades closed. Every table names its own cutoff, and the comparator pinned both sides to one `closedAt` bound.
+- **Zeros still needing a positive control at P-5:** the `hard_reset` bucket (0), `record_restored_from_position = true` (0), and REJECTED (unavailable, by design).
+
+### 4.6 Objective 6 — Four states plus two warm states
+
+| state | real or constructed instance today |
+|---|---|
+| unavailable source | REJECTED, every cell (real) |
+| missing field | `calibration_state` on every row (present-by-default ⇒ not written; real) |
+| zero eligible opportunities | the 18 empty ACTIVE (class × strategy) cells (real) |
+| insufficient observed outcomes | e.g. `crypto_spot/defensive_hedge` ACTIVE, 1 in-epoch row (real) |
+| expired hot, read complete from warm | owed: the `source-count-matched` object at P-4 |
+| warm copy of known-incomplete basis | owed: the `unverified-legacy` object at P-4, `completeness_basis` printed |
+
+**Linked VTS outcomes.**
+- 7-day closes with an `exit_decision_archive` row: crypto 197 linked / 36 not; xStock 1,762 / 317 (`cov_cls`, `cov_drop`).
+- Every unlinked row has **no archive row at all** (`cov_why`: `any_arch = f`). So these are not late arrivals.
+- Of the unlinked rows, 36 crypto and 310 xStock closed exactly at the maker deadline, i.e. maker-deadline expiries. The other 7 are `cov_7`.
+
+| cls | linked | em | has_dl | closed_at_dl | count |
+|---|---|---|---|---|---|
+| crypto_spot | f | maker | t | t | 36 |
+| crypto_spot | t | maker | t | f | 196 |
+| crypto_spot | t | maker | t | t | 1 |
+| xstock_spot | f | maker | t | f | 7 |
+| xstock_spot | f | maker | t | t | 310 |
+| xstock_spot | t | maker | t | f | 767 |
+| xstock_spot | t | maker | t | t | 6 |
+| xstock_spot | t | taker | f | f | 989 |
+
+*Source: `cov_drop.csv` — 8 rows, printed whole.*
+
+- **The VTS outcome link is not yet applied in the cell tables above.** It is P-6.
+- **Rows below the outcome floor** (`below2`): 21 xStock rows, 11-30 → 12-03, TP 8 / SL 13. Printed whole:
+
+| trade_id | symbol | exit_reason | captured_at | closed_at | sh | tw |
+|---|---|---|---|---|---|---|
+| vts_xstock_spot_1795797700307_cyru4ib | WDC/USD | TP_target_hit | 2026-11-30 01:35:32.348+00 | 2026-11-30 01:35:32.360334+00 |  |  |
+| vts_xstock_spot_1795797700368_cm5e90w | WDC/USD | TP_target_hit | 2026-11-30 01:35:32.408+00 | 2026-11-30 01:35:32.420654+00 |  |  |
+| vts_xstock_spot_1795627536432_d2tnbhm | MRNA/USD | TP_target_hit | 2026-11-30 14:45:45.271+00 | 2026-11-30 14:45:45.319183+00 |  |  |
+| vts_xstock_spot_1795628316628_9daw55l | LIN/USD | TP_target_hit | 2026-11-30 14:45:45.381+00 | 2026-11-30 14:45:45.394154+00 |  |  |
+| vts_xstock_spot_1795796796287_tchjh66 | HPQ/USD | SL_hit | 2026-11-30 14:45:45.43+00 | 2026-11-30 14:45:45.442573+00 |  |  |
+| vts_xstock_spot_1796009999216_dayvy3x | OKLO/USD | SL_hit | 2026-11-30 14:45:45.466+00 | 2026-11-30 14:45:45.480114+00 |  |  |
+| vts_xstock_spot_1795540169227_0apw6va | CARR/USD | TP_target_hit | 2026-11-30 14:46:38.375+00 | 2026-11-30 14:46:38.920337+00 |  |  |
+| vts_xstock_spot_1795624858976_14fdei9 | WY/USD | SL_hit | 2026-11-30 14:46:38.944+00 | 2026-11-30 14:46:38.957011+00 |  |  |
+| vts_xstock_spot_1795630874053_cjwk75c | IR/USD | TP_target_hit | 2026-11-30 14:46:38.981+00 | 2026-11-30 14:46:38.993711+00 |  |  |
+| vts_xstock_spot_1795794028252_jupejpu | GM/USD | SL_hit | 2026-11-30 14:46:39.056+00 | 2026-11-30 14:46:39.06842+00 |  |  |
+| vts_xstock_spot_1795795442151_ef7maql | JCI/USD | TP_target_hit | 2026-11-30 14:46:39.129+00 | 2026-11-30 14:46:39.141953+00 |  |  |
+| vts_xstock_spot_1795795833889_pf593zv | KR/USD | SL_hit | 2026-11-30 14:46:39.164+00 | 2026-11-30 14:46:39.176431+00 |  |  |
+| vts_xstock_spot_1795801640665_tzzo7rr | ALB/USD | SL_hit | 2026-11-30 14:46:39.232+00 | 2026-11-30 14:46:39.24472+00 |  |  |
+| vts_xstock_spot_1795802601155_ezlu5dc | TRGP/USD | TP_target_hit | 2026-11-30 14:46:39.268+00 | 2026-11-30 14:46:39.279945+00 |  |  |
+| vts_xstock_spot_1795802872692_qnpr0ns | CPB/USD | SL_hit | 2026-11-30 14:46:39.303+00 | 2026-11-30 14:46:39.316152+00 |  |  |
+| vts_xstock_spot_1795624528531_z62yv0f | DXCM/USD | SL_hit | 2026-11-30 14:50:33.408+00 | 2026-11-30 14:50:33.420509+00 |  |  |
+| vts_xstock_spot_1795624528596_i18hbm4 | DXCM/USD | SL_hit | 2026-11-30 14:50:33.484+00 | 2026-11-30 14:50:33.496109+00 |  |  |
+| vts_xstock_spot_1796241562257_w32u6t0 | NOW/USD | SL_hit | 2026-12-02 21:36:05.733+00 | 2026-12-02 21:36:05.745135+00 |  |  |
+| vts_xstock_spot_1796241562288_2ympmex | NOW/USD | SL_hit | 2026-12-02 21:36:05.839+00 | 2026-12-02 21:36:05.853034+00 |  |  |
+| vts_xstock_spot_1796234370227_9wma19y | BILI/USD | SL_hit | 2026-12-03 01:49:19.659+00 | 2026-12-03 01:49:19.764451+00 |  |  |
+| vts_xstock_spot_1796234370262_tim427p | BILI/USD | SL_hit | 2026-12-03 01:49:19.784+00 | 2026-12-03 01:49:19.797438+00 |  |  |
+
+*Source: `below2.csv` — 21 rows, printed whole.*
+
+### 4.7 Objective 7 — The permanently-underpowered cell rule
+
+Three verdicts per cell (F-5, scope `:78`):
+- **MET:** `n_with_field` reaches the registered floor.
+- **UNDERPOWERED:** the cell is observable and below the floor. The projection to the floor is printed.
+- **STRUCTURALLY UNOBSERVED:** the cell cannot accumulate under the current configuration (for example a strategy switched OFF in that class). No projection is printed.
+
+Buying evidence for an underpowered cell (an exploration budget) is row 154 (#644). Anything that binds strategy enablement goes to Kyle as a decision item, not code.
+
+### 4.8 Objective 8 — Cost cells for rows 126/127/128 (F-6)
+
+- **Basis:** `entry_fee_rate` and `total_fee`, **sign kept** (an xStock maker fee is a rebate).
+- **Units:** the rate is a fraction of notional, and the fee is in quote currency.
+
+| asset_class | entry_fee_rate | first_open | last_open | count |
+|---|---|---|---|---|
+| crypto_spot | 0.004000 | 2026-07-15 05:58:04.916+00 | 2026-12-06 00:36:57.171+00 | 626 |
+| crypto_spot | 0.008000 | 2026-07-17 07:03:47.931+00 | 2026-10-15 08:49:20.095+00 | 237 |
+| xstock_spot | -0.000200 | 2026-09-15 07:19:25.713+00 | 2026-12-04 17:10:30.607+00 | 420 |
+| xstock_spot | 0.001000 | 2026-09-14 01:50:05.65+00 | 2026-12-04 20:36:23.056+00 | 811 |
+| xstock_spot | 0.004000 | 2026-07-16 14:57:32.979+00 | 2026-09-09 13:44:17.655+00 | 38 |
+| xstock_spot | 0.008000 | 2026-07-16 15:58:21.601+00 | 2026-09-11 13:59:02.927+00 | 236 |
+
+*Source: `acc_fee4.csv` — 6 rows, printed whole.*
+
+Fee rates by class and leg (`acc_fee3`):
+
+| class | leg | rate × count |
+|---|---|---|
+| crypto | maker | 0.004 ×626 |
+| crypto | taker | 0.008 ×237 |
+| xStock | maker | −0.0002 ×420; 0.004 ×38 |
+| xStock | taker | 0.001 ×811; 0.008 ×236 |
+
+Fee over notional:
+- crypto 0.004 ×486 and 0.008 ×237;
+- xStock maker 0.000233 ×301 and taker 0.002578 ×1,047.
+
+- The xStock rows at crypto rates (0.004 / 0.008) predate the xStock fee epoch.
+- **That epoch is taken from row 107a (B-FEE-BASIS-STAMP), not inferred here.**
+
+| asset_class | cem | count | avg_friction_fraction | mn | mx |
+|---|---|---|---|---|---|
+| crypto_spot | maker | 197 | 0.012675 | 0.012500 | 0.013000 |
+| xstock_spot | maker | 768 | 0.001300 | 0.001300 | 0.001300 |
+| xstock_spot | taker | 989 | 0.002501 | 0.002500 | 0.003000 |
+
+*Source: `acc_eda5.csv` — 3 rows, printed whole.*
+
+The cells hand to CC-A (rows 126/127/128) in the units stated above.
+
+### 4.9 Objective 9 — KD-159 gap-1 header and the #220 disclosure
+
+- **KD-159 reproduction:** crypto 350 / 7 / 52, xStock 1,031 / 10 / 137 (`kd159_recon`, §4.3).
+- Every published table carries the KD-159 gap-1 header. **#220's reach** is restated in that header: which populations it touches and which it does not.
+
+---
+
+## §5 IMPLEMENTATION PLAN — each item back-references its audit finding
+
+| # | item | falls out of |
+|---|---|---|
+| **P-1** | Commit the extract queries (the `.sql` files in the evidence folder) as the registered instrument. Pin each epoch boundary to its deploy record, not to `updated_at`. | §4.1 epochs; §4.3 |
+| **P-2** | Create the **ACTIVE register** (19 candidate rows, by id) with an `ADJUSTMENT_FRAMEWORK` row and a Step-10 row. | §4.1 F-1 |
+| **P-3** | Finish the census: establish `updateClosedTrade`'s field reach from every caller's payload. | §3.1 |
+| **P-4** | Retention seam: read horizons through `hot-horizon.ts` (reuse; nothing new). Perform the **warm read** of one `source-count-matched` and one `unverified-legacy` object through the KD-163 authorized rehydrate lane, `completeness_basis` printed beside each count. | §4.4 F-3, F-4 |
+| **P-5** | Detection proof: keep the O-4 comparator and both controls. Add **positive controls for every zero** (`hard_reset`, `record_restored_from_position`). | §4.5 F-7, F-8 |
+| **P-6** | State table: emit the six states per cell. Apply the VTS outcome link (`exit_decision_archive`) with the maker-deadline and weekend rows classified. | §4.6 |
+| **P-7** | Verdicts: MET / UNDERPOWERED / STRUCTURALLY UNOBSERVED per cell. Langston rules on the rule; anything binding enablement goes to Kyle. | §4.7 F-5 |
+| **P-8** | Cost cells to CC-A in stated units, sign kept. xStock fee epoch from row 107a. | §4.8 F-6 |
+| **P-9** | KD-159 gap-1 header and #220 reach on every table. | §4.9 |
+| **P-10** | REJECTED: schema carries site × grade. Report unavailable source. **Deferred to row 152** (B-NETEV-REFUSAL-INSTRUMENT), which owns the record. | §4.3, §4.6 |
+| **P-11** | **F-9:** a `GOVERNANCE_EXCEPTIONS` row declared `open` between Part A and Part B. | scope §8 F-9 |
+
+No plan item is `UNAUDITED`.
+
+---
+
+## §6 FINDINGS — each with its disposition
+
+> Every finding was searched against the ledger first (§9.5(b-ii)).
+
+| # | finding | DISPOSITION | REVIEWER |
+|---|---|---|---|
+| F-A | `phantom_fill_suspect` is unassessed on every row: `reconstruction_basis` is NULL on all 2,389 (#741 three-state; its F-E pass has not run) | **folded into this batch** (field state, §3.3: counted as not assessed, never as clean; cross-reference B-PHANTOM-FILL-RECONSTRUCT #741, no new issue) | see §6.1 |
+| F-B | 7 VTS closes after the maker deadline, 3 across a weekend (`cov_7`) | **folded into this batch** (classified at P-6) | see §6.1 |
+| F-C | SIM:2393 says "90d"; true hot horizons are 15 and 30 days | **folded into this batch**, Step-10 SIM content fix | see §6.1 |
+| F-D | A third `completeness_basis` value, `gate-deployed-unrecorded` | **folded into this batch** (P-4 prints it); recorded on #1195 at Step 10 | see §6.1 |
+| F-E | `deleteAllClosedTrades` ignores mode | **no work — cross-reference**, already homed at `POST_AUDIT_ROADMAP.md:694` (21-3d B-MODE-DELETE-SCOPE) | see §6.1 |
+| F-F | No ACTIVE outcome register exists | **folded into this batch** (P-2, F-1) | see §6.1 |
+| F-G | b75 sweep is the sole `vts_open_trades` deleter and a `closed_trades` deleter | **no work — cross-reference** to the b75 C-6 ruling; recorded on the existing entry | see §6.1 |
+| F-H | `exchange = 'kraken'` on every xStock row (present-by-default) | **decision required — proposal for Kyle's list**, not slotted; no work in this batch beyond counting it as present-by-default | see §6.1 |
+| F-I | No paper-stamped or paper-keyed `signal_eval_provenance` row (code census §3.4); xStock paper signals are born in the VTS eval loop that writes VTS-stamped rows, with no join key | **no work — cross-reference** to #1059 B-PAPER-LANE-PROVENANCE (`RUNNING_ISSUES.md:10604`, under row 106/107a); the census added to that entry at Step 10 | see §6.1 |
+| F-J | `calibration_state` is never written on the three tables | **no work — cross-reference** to row 99 B-EPOCH-PARITY-FENCE (`SPRINT_TO_LIVE_PLAN.md:440`: *"closed_trades.calibration_state is a dead column today"*) | see §6.1 |
+| F-K | Row 125's grade names at `SPRINT_TO_LIVE_PLAN.md:482` are wrong against KD-184 r4 | **no work here** — OLD corrects them in row 152's Step 10 (C-4) | — |
+| F-L | The warm read needs an authorized rehydrate operator | **folded into this batch** via the KD-163 lane (P-4); the operator is a proposal to Langston, not a new row | see §6.1 |
+
+### 6.1 Fresh-reader record
+
+- `REVIEWER r1: claim-only · census of closed_trades writers, calibration_state writers, signal_eval_provenance producers, phantom_fill_suspect · one hit (the xStock paper signal is born in the VTS eval loop, eval-cycle.ts:1428) · §3.4, its table row and F-I rewritten · re-derived y`
+- `REVIEWER r2: object · four leads: paper-side count said 13 but listed 11; deleteClosedTrade predicate cited at the declaration; archiveId condition missing; updateClosedTrade row bound missing · all four fixed (§3.1, §3.4, summary row 10) · re-derived y`
+- `REVIEWER r3: object at 0f1812b35 · the r2 corrections, the provenance writer gate, every archiveSignalEval and capturePreFilterReject call site enumerated (24 and 11) · no hit; it noted deleteClosedTrade ignores its mode argument, which this document makes no claim about · no change · re-derived n/a`
+
+The loop closed on an object round (round 3 of the cap of 3). It decides only when iteration stopped. The census rests on the cited lines, not on these rounds. Not routed through a reader: the §3.4 database corroboration counts (they are the `prov_lane` CSV, printed whole in the evidence folder).
+
+---
+
+## §7 OBSERVATION WINDOW
+
+**No `DEPLOY_WINDOWS.jsonl` row.** Part A reads stored rows through `dt-sql`. It needs no deploy, no slot, no restart and no staging observation window. The batch's later accumulation reads are registered at Part B.
+
+---
+
+## §8 GOVERNANCE GAPS
+
+1. **`SYSTEM_IMPACT_MAP.md` and `SYSTEM_MANUAL.md` are silent on the accumulation gate and on REJECTED as a counted population.** Step 10 adds a SIM component entry (sources, writers, consumers rows 131/150/152/153) and a System Manual section on the evidence-floor rule and the three verdicts.
+2. **`SYSTEM_IMPACT_MAP.md:2393` "90d" is stale.** Step 10 fixes the content to 15 and 30 days and points to `hot-horizon.ts`.
+3. **SIM:393 says "16 kept defaults"**, but the catalog holds 22 across three tables. Step 10 corrects it.
+4. **`ADJUSTMENT_FRAMEWORK`** gains the ACTIVE register row (F-1, P-2).
+
+---
+
+## §9 EVIDENCE INDEX
+
+**Folder:** `Claude Comms and Packages/Batch Completion/B_ACCUMULATION_GATE_EVIDENCE/`. Every `.csv` sits beside the `.sql` that produced it.
+
+| file | what it is |
+|---|---|
+| `step0_active` / `step0_vts` | Step-0 buckets per population |
+| `cell_active` / `cell_vts` | the frozen cell schema, dry run |
+| `active_reg`, `active_reg17` | ACTIVE register candidates |
+| `kd159_recon` | KD-159 reproduction |
+| `accum_epoch` | epoch constants (`updated_at` = lead) |
+| `f2_defaults`, `f2_defaults_ct` | catalog DEFAULTs; class × default-field split |
+| `ct_cols`, `vts_cols` | column catalogs |
+| `ret`, `hotmin`, `vts_out`, `manifest_all` | retention, hot minima, warm manifest |
+| `prov_lane` | provenance vs archive, **3-day window** |
+| `cov_cls`, `cov_drop`, `cov_7`, `cov_why` | VTS outcome-link coverage. `cov_why`'s second block is a context-key census kept as an aid, not cited. |
+| `below`, `below2` | rows below the outcome floor |
+| `acc_fee3`, `acc_fee4`, `acc_eda5` | cost cells |
+| `pa_r2` | VTS `calibration_state` by class |
+| `phantom` | `phantom_fill_suspect` × assessed (`reconstruction_basis` not null), per class |
+| `o4/db_ids.sql`, `o4/db_ids.csv`, `o4/api_ids.json`, `o4b/compare.py`, `o4_compare.out` | the registered comparator and both controls |
+| `aids/` | audit-aid outputs (leads) |
+
+---
+
+## §10 PLAIN-LANGUAGE SUMMARY
+
+**What the audit found.** We can count today, cleanly and per strategy, how many finished paper trades and VTS trades carry the information a later decision needs. The counting holds up against the trading screen exactly, and it catches a deliberately mislabelled or missing trade. Three things are not usable as they look:
+- one "which era" label on every trade is a stamped default nobody sets;
+- the rejected-signal side has no record yet;
+- older evidence sits in the archive, which needs one authorised read.
+
+**The plan.** Freeze the way we count now, so later floors are measured against a fixed yardstick. Add a short list of paper trades to set aside, matching the one the VTS already has. Prove each "zero" can be non-zero. Do the one archive read through the approved route. Hand the cost figures to the session that needs them. All of this is reading and counting; nothing on the live system changes.

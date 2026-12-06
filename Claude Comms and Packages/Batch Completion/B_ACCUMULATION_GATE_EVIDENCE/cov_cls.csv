@@ -1,0 +1,12 @@
+SET
+cls,linked,n
+crypto_spot,f,36
+crypto_spot,t,197
+xstock_spot,f,317
+xstock_spot,t,1762
+cls,sh,twin,count
+crypto_spot,null,f,233
+crypto_spot,true,f,290
+xstock_spot,null,f,2079
+xstock_spot,null,t,729
+xstock_spot,true,f,4144

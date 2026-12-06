@@ -1,0 +1,65 @@
+CENSUS activeOpenPositions / active_open_positions at a7179dc9b (working tree)
+declared shared/schema.ts:2115; 120 type-aware uses in 8 files
+table active_open_positions: activeOpenPositions at shared/schema.ts:2115 - type-aware leg runs on the pgTable constant activeOpenPositions
+reach (3 reached, 5 not):
+  server/services/passive-archive/crypto-universe-pins.ts  <- server/index.ts:1256 (dynamic import) -> server/startup/passive-archive-bootstrap.ts:31 -> server/services/passive-archive/crypto-spot-archiver.ts:470 (dynamic import)
+  server/storage.ts  <- server/index.ts:1275 (dynamic import)
+  server/tests/integration/b-loss-window-operator-closes-db.test.ts  NOT REACHED from any start file by a resolvable import - a test, a script run by hand, a string-keyed or computed import, or dead code
+  server/tests/integration/b-symbol-class-identity-open-key-db.test.ts  NOT REACHED from any start file by a resolvable import - a test, a script run by hand, a string-keyed or computed import, or dead code
+  server/tests/integration/b-vts-rest-deadline-paper-maker-db.test.ts  NOT REACHED from any start file by a resolvable import - a test, a script run by hand, a string-keyed or computed import, or dead code
+  server/tests/integration/b-xstock-paper-trade-transition-db.test.ts  NOT REACHED from any start file by a resolvable import - a test, a script run by hand, a string-keyed or computed import, or dead code
+  server/tests/unit/b-xstock-paper-reset-routes.test.ts  NOT REACHED from any start file by a resolvable import - a test, a script run by hand, a string-keyed or computed import, or dead code
+  shared/schema.ts  <- server/index.ts:695 (dynamic import)
+entry points touching the target (0):
+raw SQL (40 lines, 24 with a keyword on the line) - TEXT MATCH - every line naming the table; [sql] marks an SQL keyword or call on the same line (a multi-line query names the table on a line of its own, so unmarked lines are kept). Not type-checked; includes comments; misses a table name built at runtime
+  [sql] server/routes.ts:9604  // I7-PERSIST-FIX: Get active symbols from active_open_positions (actual data) + live trades
+  [sql] server/routes.ts:9649  // I7-PERSIST-FIX: Get active symbols from active_open_positions (actual data) + live trades
+  [sql] server/routes.ts:9682  // I7-PERSIST-FIX: Get active symbols from active_open_positions (actual data) + live trades
+  [sql] server/routes.ts:9713  // I7-PERSIST-FIX: Get active symbols from active_open_positions (actual data) + live trades
+  [sql] server/routes.ts:9906  // Get positions from active_open_positions (what the engine uses)
+  [sql] server/routes.ts:11892  // Get open positions from active_open_positions
+  [sql] server/routes.ts:13296  // openPositions: live count from active_open_positions table by mode/class.
+  [sql] server/scripts/paper-reset-3000.ts:204  AND NOT EXISTS (SELECT 1 FROM active_open_positions p WHERE p.symbol = c.symbol)`);
+  [sql] server/services/active-execution-engine.ts:2528  // The write above targets `active_open_positions`, which the census shows is deleted from
+  [sql] server/services/execution/exploration-lane.ts:89  + (SELECT count(*)::int FROM active_open_positions
+  [sql] server/services/paper-no-trigger-clear.ts:15  * ⛔ CLOSED IS A PRESENT ROW SAYING SO, NEVER AN ABSENT ONE: a position missing from `active_open_positions` is not read as
+  [sql] server/services/per-underlying-cap.ts:84  * SELECT on active_open_positions for paper).
+  [sql] server/services/trade-safety.ts:95  * Paper mode: reads from active_open_positions table
+  [sql] scripts/analysis/b-vts-rest-deadline-candidates.sql:17  FROM active_open_positions p CROSS JOIN bounds b
+  [sql] scripts/analysis/b_xstock_fee_contract_verify.sql:18  SELECT asset_class, chosen_entry_mode, entry_fee_rate, opened_at FROM active_open_positions
+  [sql] scripts/analysis/b_xstock_fee_contract_verify.sql:34  SELECT asset_class, chosen_entry_mode, entry_fee_rate, opened_at FROM active_open_positions
+  [sql] scripts/analysis/b_xstock_fee_contract_verify.sql:58  SELECT 'paper open', asset_class, entry_fee_rate FROM active_open_positions WHERE opened_at >= :'deploy_at'::timestamptz
+  [sql] scripts/analysis/b_xstock_fee_contract_verify.sql:70  FROM active_open_positions
+  [sql] scripts/analysis/b_xstock_fee_contract_verify.sql:97  SELECT asset_class, chosen_entry_mode, entry_fee_rate, entry_fee, opened_at FROM active_open_positions
+  [sql] scripts/batch-verify/b-venue-quiet-alerting/exit_leg_sector_ccb.sql:31  SELECT symbol, opened_at, NULL::timestamptz AS closed_at FROM active_open_positions WHERE asset_class = 'xstock_spot'
+  [sql] scripts/batch-verify/b-venue-quiet-alerting/exit_leg_v2_ccb.sql:29  SELECT symbol, opened_at, NULL::timestamptz AS closed_at FROM active_open_positions WHERE asset_class = 'xstock_spot'
+  [sql] scripts/batch-verify/b-venue-quiet-alerting/exit_leg_v3_ccb.sql:27  SELECT symbol, opened_at, NULL::timestamptz AS closed_at FROM active_open_positions WHERE asset_class = 'xstock_spot'
+  [sql] scripts/batch-verify/b-venue-quiet-alerting/open_times_ccb.sql:10  FROM active_open_positions
+  [sql] scripts/batch-verify/b-venue-quiet-alerting/zero_character_ccb.sql:26  SELECT symbol, opened_at, NULL::timestamptz AS closed_at FROM active_open_positions WHERE asset_class = 'xstock_spot'
+        server/routes.ts:9921  active_open_positions: {
+        server/services/active-engine-service.ts:612  // bare symbol. `active_open_positions` has no trade-id column (census 2026-09-19), so a trade reaches its
+        server/services/active-execution-engine.ts:4708  // not a hardcoded literal. active_open_positions.asset_class has
+        server/services/active-execution-engine.ts:4844  // the DB row id (active_open_positions.id).
+        server/services/active-execution-engine.ts:8533  // of only the label. active_open_positions has no columns for these, so they ride
+        server/services/active-portfolio-manager.ts:572  active_open_positions: openPositionsRemaining.length,
+        server/services/i1-trade-lifecycle-diagnostics.ts:51  active_open_positions: number;
+        server/services/i1-trade-lifecycle-diagnostics.ts:280  active_open_positions: number;
+        server/services/price-cache.ts:368  // `active_open_positions` and `vts_open_trades`, both classes present. The venue-list filter below is then the only guard.
+        server/services/signal-orchestrator.ts:1458  // active_open_positions.source_pool / closed_trades.source_pool (measured 9/9 on live opens) —
+        server/services/tec-evaluator.ts:113  * paper/live callers pass active_open_positions.id (DB UUID). Required.
+        server/services/trade-safety.ts:659  * position reader (a pending maker row in `active_open_positions` consumes room exactly as a filled one does).
+        server/services/trailing-exit-controller.ts:787  * active_open_positions.id (DB UUID). Required.
+        server/storage.ts:4557  // ⚠️ THE OPEN-POSITIONS HALF CANNOT BE SCOPED YET: active_open_positions has no mode column.
+        server/utils/signal-id.ts:6  * appear in rtb_signals, active_open_positions.metadata.originalSignalId and
+        scripts/analysis/xstock-blind-time.py:28  `active_open_positions` id, which is deleted at close and cannot be joined back).
+searched: {"ref":"a7179dc9b (working tree)","typescript_program_files":1419,"import_graph_files":1583,"start_files":["server/index.ts"],"server_files_scanned_for_entry_points":698,"entry_point_lines_total":183,"pm2_entries":2,"systemd_unit_files":55,"raw_sql_files_scanned":1146}
+cannot see:
+  - raw SQL strings (table and column names in sql`...` or text queries)
+  - string-keyed access (obj[name], route strings, config keys, JSON)
+  - dynamic import() with a computed path, require() of a computed path
+  - JavaScript (.mjs/.js/.cjs) anywhere, and shell, Python and systemd files: none is in either TypeScript program. scripts/ holds most of the JavaScript, including the crew tooling itself
+  - TypeScript outside both tsconfig includes (client/src, shared, server): scripts/ is the largest (about 40 files), then docs/, e2e/, tests/, types/, chaplet/, diagnostics/ and the root config files (drizzle, vite, vitest, playwright, tailwind); and server/legacy and build output, excluded
+  - import() with a computed path, and require() of a computed path (no edge in the reach graph)
+  - routes reached by HTTP string (an API path is reach by request, not by import)
+  - systemd units and cron on a host but not in this repo; PM2 runs dist/ build output, mapped back to server/index.ts by assumption
+  - entry points not using .start / setInterval / cron.schedule / cron.createTask / cronRegistry.register (setTimeout chains, event listeners, queue consumers)

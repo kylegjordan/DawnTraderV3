@@ -1,0 +1,19 @@
+HISTORY server/services/data-archive/signal-eval-archiver.ts at origin/migration/aws-supabase (e9be6fbf388a; no fetch performed): 13 commits, 10 attributed to 7 batches, 3 unattributed
+  B-DB-POOL-GUARD  [2de102383]  docs: B_DB_POOL_GUARD_COMPLETION_REPORT.md, B_DB_POOL_GUARD_PRE_AUDIT.md, B_DB_POOL_GUARD_SCOPE.md
+  B-RTB-REFRESH-LIVE-PRICE  [40306a0a0]  docs: B_RTB_REFRESH_LIVE_PRICE_COMPLETION_REPORT.md, B_RTB_REFRESH_LIVE_PRICE_PRE_AUDIT.md, B_RTB_REFRESH_LIVE_PRICE_SCOPE.md
+  B-ENTRY-DISTANCE-GUARD  [42f56e063]  docs: B_ENTRY_DISTANCE_GUARD_COMPLETION_REPORT.md, B_ENTRY_DISTANCE_GUARD_PRE_AUDIT.md, B_ENTRY_DISTANCE_GUARD_SCOPE.md
+  P19-B8.5b  [fe5040d47 3aab09d99]  docs: P19_B8_5b_COMPLETION_REPORT.md, P19_B8_5b_PRE_AUDIT.md, P19_B8_5b_SCOPE.md
+  P19-B5a  [1e119531a]  docs: P19_B5a_COMPLETION_REPORT.md, P19_B5a_PRE_AUDIT.md
+  B-NEW-53  [c2573cb93 0350cbc69 b1dbb2c43]  docs: B_NEW_53_1_PRE_AUDIT.md, B_NEW_53_1_SCOPE.md, B_NEW_53_2_PRE_AUDIT.md, B_NEW_53_2_SCOPE.md, B_NEW_53_PRE_AUDIT.md, B_NEW_53_SCOPE.md
+  B70  [0dc7c470b]  docs: BATCH_70_COMPLETION_REPORT.md, BATCH_70_PRE_AUDIT.md, BATCH_70_SCOPE.md
+unattributed (3):
+  11381597e 2026-07-03 P19-B-RENAME Wave-2: paper→active code-identifier renames (files/symbols/routes/events/module keys)
+  e5b91332f 2026-06-10 Item 4 Phase B step-2b: would_admit_v0 bridge (B.3) — Langston Step-4 APPROVE w/ R1+N1 folded
+  becf000dc 2026-06-10 Item 4 Phase B step 2: D1+D1b+D9 contamination fixes + labeled multi-source learning substrate — Lan
+1-system-manual/RUNNING_ISSUES.md: 2 entries cite signal-eval-archiver.ts
+  :146 - **#582 OPEN 2026-07-25 (CC-A; #558 A1 Step-4 deferral — Langston §9.4 condition, HOME NAMED) — THE `finalScore` TELEMETRY-READER SLICE: RE
+  :10108 ### #1063 OPEN 2026-09-13 (CC-B traced it; symptom logged by CC-C 2026-08-01 on `#648`; Langston re-derived the drift and ruled the routing)
+1-system-manual/pm/DECISIONS.md: 0 entries cite signal-eval-archiver.ts
+1-system-manual/DELETED_COMPONENTS_LOG.md: 1 entry cite signal-eval-archiver.ts
+  :1590 ## 2026-11-07 — the stage-attrition cache, its 5-minute refresher and its route — B-DB-POOL-GUARD P5-4 (OBJ-6, #1239), CC-A
+not covered: batch-ids only in commit bodies; issues citing the component by prose name, not file name; history before the first commit of the path; phase-scoped sub-batch ids (e.g. P19-B8.5l): the parent-document fallback matches only B<number> ids; ledger rows are matched by BASENAME, so a duplicated basename (index.ts, types.ts, friction.ts and others) cites every file of that name; former names are proven by one rename (paper-portfolio-manager.ts); multi-hop renames are not tested

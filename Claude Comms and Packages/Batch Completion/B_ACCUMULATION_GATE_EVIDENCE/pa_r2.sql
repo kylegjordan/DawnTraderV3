@@ -1,0 +1,2 @@
+select module_name, asset_class::text, constant_name, value, updated_at, updated_by from module_constants where module_name='calibration_epoch' or constant_name ilike '%calibration_epoch%' order by 1,2,3;
+select 'vts' k, asset_class::text, calibration_state, (closed_at is null) open_, count(*) n, min(opened_at) mn, max(coalesce(closed_at,opened_at)) mx from vts_open_trades group by 1,2,3,4 order by 2,3,4;

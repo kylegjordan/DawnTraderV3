@@ -1,0 +1,7 @@
+cls,bucket,n
+crypto_spot,booked_outcome,350
+crypto_spot,manual_or_reset,7
+crypto_spot,never_filled,52
+xstock_spot,booked_outcome,1031
+xstock_spot,manual_or_reset,10
+xstock_spot,never_filled,137

@@ -1,0 +1,10 @@
+SET
+cls,linked,em,has_dl,closed_at_dl,count
+crypto_spot,f,maker,t,t,36
+crypto_spot,t,maker,t,f,196
+crypto_spot,t,maker,t,t,1
+xstock_spot,f,maker,t,f,7
+xstock_spot,f,maker,t,t,310
+xstock_spot,t,maker,t,f,767
+xstock_spot,t,maker,t,t,6
+xstock_spot,t,taker,f,f,989

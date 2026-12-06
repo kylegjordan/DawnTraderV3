@@ -1,0 +1,7 @@
+asset_class,exchange,trade_mode,signal_type,record_restored_from_position,n
+crypto_spot,kraken,TARGET,QUANT,f,241
+crypto_spot,kraken,TARGET,PATTERN,f,465
+crypto_spot,kraken,TARGET,HYBRID,f,162
+xstock_spot,kraken,TARGET,QUANT,f,1184
+xstock_spot,kraken,TARGET,PATTERN,f,190
+xstock_spot,kraken,TARGET,HYBRID,f,147

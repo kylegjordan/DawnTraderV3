@@ -1,0 +1,6 @@
+module_name,constant_name,asset_class,value,updated_at
+data_lifecycle,vts_open_trades.closed_gc_retention_days,*,365,2026-07-29 23:58:42.758073+00
+data_lifecycle,closed_trades.hot_retention_days,*,365,2026-08-06 22:35:24.945798+00
+t,min,count
+closed_trades,2026-07-15 06:18:24.493+00,2368
+vts_open_trades,2026-05-11 00:06:25.984383+00,290738

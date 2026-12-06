@@ -1,0 +1,26 @@
+SET
+cls,strat,n_total,n_total_in_epoch,w_entry_fee_rate,w_entry_mode,first_in_epoch
+crypto_spot,defensive_hedge,16,1,1,1,2026-12-02 23:40:20.146+00
+crypto_spot,dhma,2,0,0,0,
+crypto_spot,inside_bar_reversal,1,0,0,0,
+crypto_spot,mean_reversion,74,16,16,16,2026-11-15 02:53:23.667+00
+crypto_spot,morning_star,1152,151,151,151,2026-11-07 17:55:25.82+00
+crypto_spot,pivot_shift,62,4,4,4,2026-11-13 07:30:30.578+00
+crypto_spot,range_trade,845,70,70,70,2026-11-09 07:31:41.911+00
+crypto_spot,reverse_impulse,728,47,47,47,2026-11-07 16:44:34.82+00
+crypto_spot,sma_trend_ride,18,1,1,1,2026-12-01 08:37:36.385+00
+crypto_spot,strong_bull_trend,7239,622,622,622,2026-11-07 16:29:34.793+00
+crypto_spot,support_bounce,108,0,0,0,
+crypto_spot,volatility_edge,25,0,0,0,
+crypto_spot,vwap_bounce,13,0,0,0,
+crypto_spot,vwap_pullback,1254,57,57,57,2026-11-07 18:13:25.834+00
+xstock_spot,inside_bar_reversal,3,0,0,0,
+xstock_spot,mean_reversion,25,5,5,5,2026-11-17 16:57:37.474+00
+xstock_spot,morning_star,5593,1043,1043,1043,2026-11-09 03:03:31.547+00
+xstock_spot,pivot_shift,2121,580,580,580,2026-11-09 08:35:55.197+00
+xstock_spot,range_trade,212,15,15,15,2026-11-09 14:28:56.176+00
+xstock_spot,reverse_impulse,20,0,0,0,
+xstock_spot,sma_trend_ride,4701,1123,1123,1123,2026-11-09 01:35:52.21+00
+xstock_spot,strong_bull_trend,2490,1902,1902,1902,2026-11-09 01:58:25.069+00
+xstock_spot,vwap_bounce,1000,465,465,465,2026-11-09 01:58:54.706+00
+xstock_spot,vwap_pullback,6597,1153,1153,1153,2026-11-09 02:03:56.484+00
