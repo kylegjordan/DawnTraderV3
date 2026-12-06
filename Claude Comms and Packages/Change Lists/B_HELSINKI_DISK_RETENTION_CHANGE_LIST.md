@@ -802,3 +802,38 @@ NOT RE-READ: the synthetic and live exit codes are quoted from my own runs; no f
 
 **Next:** on 12-11 after that day's retry summary is in the log: make fold-ins 1 and 4 in the reader, re-test, run it on `2026-12-05 7`, apply the five clauses, commit (reader + ceilings or keeps + fold-in 3 wording), review, install inside the window (12-11 ~05:38Z to 12-13 05:54Z).
 NOT RE-READ: the synthetic and live exit codes are from my own runs; no fresh reader — Langston is the second pass.
+
+### 9zc. §8d step 8 on the fresh T0 — the T+24 h access-time sample, graded against §8b as pre-registered: **PASS** (read 2026-12-06T19:59–20:10Z)
+**The criterion, quoted as pre-registered (§8b), unchanged:** *"PASS: at T+24 h and T+48 h no Coltrane entry has an atime inside the 06:00Z run window, other than paths Coltrane declared live."* No live-path declaration was received; no path is exempt.
+
+**Objects (Helsinki, `/root/ic_inst/`).** T0 = `t0b/after.tsv` (224,618 entries, 183 trees, atime set to 2000-01-01 at 12-05 19:34:21–31Z, §9v). T+24 h = `t24_20261206.tsv` (220,668 rows, walk started 19:59:27Z) + `t24_gone_20261206.txt`, by `t24walk.py` (sha256 `55681e6c…`, the §9r instrument, unchanged). Grader `t24grade2.py` (sha256 `fa5af988…`): joins the two files on path and counts entries whose `atime_ns` lies in `[start, end)`; arguments `t0b/after.tsv t24_20261206.tsv 2026-12-06T06:01:44Z 2026-12-06T06:04:21Z`.
+**The run graded:** the 12-06 `langston-privacy-check.service` run, invocation `827e8874…`, 06:01:44–06:04:20Z, exit 0. **Its R-1 block is §9y's 12-06 receipt** (same run): both invariants hold; `opened_without_noatime` 0, **an upper bound on access-time refreshes, not a count**.
+
+| measure | value |
+|---|---|
+| trees present / in T0 | 151 / 183 |
+| trees gone | 32 — each named exactly once in `/var/log/helsinki-tmp-retention.jsonl`, `"action": "removed"`, class `coltrane`, in the 12-06 03:17Z daily run (its summary: `coltrane/removed: 52`, `form: mtime_only`, `failed: false`) |
+| entries common to T0 and T+24 h | 220,668 (only-T0 3,950, all in gone trees; only-T+24 h 0) |
+| types in the common set | files 209,796 · directories 10,746 · symlinks 106 · other 20 |
+| common entries with atime moved | 21,072 (directories 10,746 · files 10,288 · symlinks 38) |
+| atime hour histogram of those | 12-05T19 10,648 · 12-06T07 10,350 · T08 48 · T15 26 |
+| **inside the run window [06:01:44Z, 06:04:21Z)** | **0** (non-directory 0) |
+| mtime changed | 2 (one non-directory) |
+
+**Grade: PASS**, by the letter.
+- **The instrument can see a hit (positive control).** Same files, same grader: the 12-06T07 hour holds 10,350 moved entries, and 38 symlinks moved outside the window — so a link touched in the window would have been counted.
+- **Thinner than the 12-05 FAIL population, stated so it is not read as more.** The symlinks that failed in §9r were 581 at this T0; 106 remain, because the 32 gone trees held most of them. 106 of 106 links present carry no in-window atime.
+- **No entry carries an atime in the 03Z or 05Z hour**, the remover's 03:17Z daily and 05:37Z retry passes. That matches its code — directories opened `O_NOATIME|O_NOFOLLOW` (`helsinki-tmp-retention:93`), entries only `lstat`'d (`:20`) — but how much of each tree those passes walked is not measured here.
+
+**The out-of-window moves, attributed only where established.**
+- **12-05T19 (10,648), mostly `kd-r3-pm-final-method`** (10,659 moved entries in that tree across all hours): atimes 19:39–19:40Z, after T0, a tree Coltrane was working in. Consistent with his own live use; not attributed by process.
+- ⚠️ **12-06T07 (10,350, directories only) — my own census, the instrument perturbing the object.** My one-shot unit `ic-census-1206-post.service` ran 07:40:01–07:40:08Z (journal); its `post` step ends with `find /tmp -mindepth 1 -mtime +30 -atime +30 -ctime +30`, which lists directories without `O_NOATIME`. The atimes sit at 07:40:06–08Z. **Control** (Helsinki, `/root`, same ext4 `relatime`): a directory and a subdirectory with atime set to 2000-01-01, then that exact `find` → both atimes moved to the run time. The unit is gone (0 `ic-*` units loaded, no `ic-` or census timer).
+  - **Effect on the remover:** `_tree_reason` applies the atime cutoff to every entry, directories included, so once the term arms (2026-12-12T19:33:38Z) a tree holding one of these directories is kept until 2026-12-13T07:40Z (7 days, `COLTRANE_AGE_S`) — at most about 12 hours of delayed reclaim, in the safe direction (keeps, never deletes wrongly).
+  - **Effect on T+48 h — it blinds part of the next sample.** Under `relatime` an access refreshes atime only when atime ≤ mtime/ctime or atime is over 24 h old. Every entry whose atime moved at or after 2026-12-06T06:01:44Z — **10,424 now** (07Z 10,350 + 08Z 48 + 15Z 26), more if Coltrane keeps working — will not record an access during the 12-07 06:00Z run, whatever that run does. The 12-05T19 moves are over 24 h old by then and stay sensitive.
+- **12-06T08/T15 (74):** not attributed.
+
+**Proposal for T+48 h (to Langston — a deviation from the pre-registered method, so it needs his ruling):** before 2026-12-07T05:30Z, re-set to 2000-01-01 the atime of every entry in the 151 present trees with the §9v `t0walk.py` mechanism (`O_NOATIME` descriptors, mtime passed back unchanged), recorded with before/after counts as T0c; then take T+48 h at or after 2026-12-07T19:34:31Z exactly as planned and grade the 12-07 run window against §8b unchanged. This restores the sample's sensitivity to the whole population without moving the window or the criterion. **Without a ruling by 05:30Z** I take T+48 h on the current state and record the directory/file leg as blind for the entries above, by count.
+**Discipline until T+48 h and the arming:** no walk of `/tmp` by me that does not use `O_NOATIME`.
+
+**Next:** Langston's ruling on the T0c proposal → T+48 h at or after 2026-12-07T19:34:31Z with its R-1 block (the 12-07 run) → item 9 on 12-11 (§9zb).
+NOT RE-READ: the census-`find` attribution rests on the timing match and one control, not a fresh reader; the relatime blinding is the kernel's documented rule, not tested on these entries. Langston is the second pass.
