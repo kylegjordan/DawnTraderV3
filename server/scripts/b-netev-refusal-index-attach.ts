@@ -30,6 +30,9 @@
  * STATEMENT_CEILING_MS, before the client gives up at QUERY_CEILING_MS. pg 8.13.1 reads a per-query `query_timeout`
  * from the query config (client.js:521); a value of 0 would fall back to the pool's 30 s, hence the explicit ceiling.
  */
+// dotenv FIRST (before ../db) - the #438 lesson: db.ts throws at module load on a missing DATABASE_URL, and the
+// deploy login shell (su - deploy) does not export it. Step-7 found both row-152 scripts dying at load without this.
+import 'dotenv/config';
 import type pg from 'pg';
 import { pathToFileURL } from 'node:url';
 import { pool } from '../db';
