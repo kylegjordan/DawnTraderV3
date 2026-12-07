@@ -1288,6 +1288,31 @@ check("the floor holds (rule says 2, the plan runs 4): floor_binds True, below_f
 check("a plan that walks below the floor for the 900 s assert says so: below_floor True, floor_binds False",
       below.get("windows", 9) < 4 and below.get("below_floor") is True and below.get("floor_binds") is False, below)
 
+print("== 11b.1 P6: the P5 rate driven through tick() - the plan the controller builds reads the de-leaked rate")
+# The P5 checks above call trailing_launch_rate directly. This drives the production path (pre-audit §2 P6): a tick with
+# no plan reads the switch log itself (`read_switches`) and builds the plan from the rate it gets back.
+
+
+def _p6_rate(write_log):
+    reset(); enable()
+    if write_log:
+        with open(config.BIRTHCAP_SWITCHES, "a", encoding="utf-8") as fh:
+            for r6 in recs:                                     # §11's 7 capped days: ON 18 h, OFF 6 h
+                fh.write(json.dumps(r6) + NL)
+    for d in range(7, 0, -1):                                   # 300 ON-time rows a day + 60 leaked at 08:00 (OFF time)
+        ds = day0 - timedelta(days=d)
+        add_births([ds + timedelta(seconds=i * 50) for i in range(300)]
+                   + [ds + timedelta(hours=8, seconds=i * 30) for i in range(60)])
+    tick(Vendor(cycle=("2026-11-20", "2026-12-20")), day0 + timedelta(seconds=30))
+    return (store.load_state(birthcap.STATE, {}).get("plan") or {}).get("launch_rate_per_day")
+
+
+_p6_with, _p6_without = _p6_rate(True), _p6_rate(False)
+check("through tick(): the plan's launch rate excludes the 60 leaked births a day (400, not 480)",
+      _p6_with == 400.0, _p6_with)
+check("CONTROL through tick(): with an empty switch log the same files plan at the raw 360 (the log removes the leak)",
+      _p6_without == 360.0, _p6_without)
+
 print("== 11c. P4: the spend-ahead replan, once per UTC day (B-BIRTHCAP-OFF-GUARD OBJ-4; Langston 1579238227125080168)")
 # One plan, built so every operand shows: 29,600 births + 2,400 switching + 1,000 rpc = 33,000 credits a day, reserve
 # 5,000, made at 11-27 12:00:30 — so the first check of 11-29 (00:00:30) is EXACTLY 1.5 days later: expected 49,500.
@@ -1520,6 +1545,26 @@ check("a hand-run --mint is not inside the unit's start job: the same 85 s-old r
       tried == ["H0", "H1"] and rc == 0, tried)
 
 os.environ.pop("INVOCATION_ID", None)
+
+print("== 12b. #1269 riders (Langston): the unit runs the tick as tokenwatch and the mint as root, and the installer")
+print("        installs the mint and proves it imports (B-BIRTHCAP-OFF-GUARD P7)")
+_PKG = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_svc = open(os.path.join(_PKG, "systemd", "token-watch-birthcap.service"), encoding="utf-8").read()
+check("rider 1: the birth cap unit ticks as tokenwatch, mints as root (ExecStartPost=+), and a failure pages",
+      "User=tokenwatch" in _svc
+      and "ExecStart=/usr/bin/python3 /opt/token-watch/birthcap.py --tick" in _svc
+      and "ExecStartPost=+/usr/bin/python3 /opt/token-watch/ops/birthcap_mint.py --mint" in _svc
+      and "OnFailure=token-watch-failed@%n.service" in _svc, _svc)
+_inst = open(os.path.join(_PKG, "deploy", "install_storage.sh"), encoding="utf-8").read()
+import re as _re12b  # noqa: E402
+_ops = (_re12b.search(r'^OPS="([^"]*)"', _inst, _re12b.M) or [None, ""])[1].split()
+check("rider 1: the installer installs the mint the unit's ExecStartPost runs (ops/birthcap_mint.py is in OPS)",
+      "ops/birthcap_mint.py" in _ops, _ops)
+_imp = [l for l in _inst.split(NL) if "python3 -c" in l and "import config" in l]
+check("rider 2: the installer's import check imports birthcap_mint too, with ops/ on the path",
+      len(_imp) == 1 and "sys.path.insert(0, 'ops')" in _imp[0]
+      and _re12b.search(r"\bimport config, budget, liveness, birthcap, birthcap_mint\b", _imp[0]) is not None, _imp)
+
 print()
 shutil.rmtree(ROOT, ignore_errors=True)
 print("%d passed, %d failed" % (PASS, FAIL))

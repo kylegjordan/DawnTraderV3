@@ -30,7 +30,7 @@ Status is as of 2026-12-06 ~20:40Z. EARLY = allowed by section 3. Each session w
 4. Row 119a `B-TICKER-OUTAGE-HOLD` — hold xStock ticker ticks through outages. Waits on NEW's row 119 fix.
 5. `B-VTS-REPLAY-GAPS` — nightly VTS replay stops mislabelling open trades. After 119a.
 6. Row 101m mechanics audit (#522, #235(a)). When row 100's other predecessors clear.
-7. Row 1a `B-PRUNE-REASON-AUDIT` (#1114). First ordinary item to give way. **Step 3, in work in the wait** (Step 2 PROCEED Langston `1579226245806424074`, folds `72588567f`; OLD `1579237663888773253`).
+7. Row 1a `B-PRUNE-REASON-AUDIT` (#1114). **CLOSED 12-07** (Step 10 `2ed040ca4`, Step 11 `10d695667`, Langston's confirm, CLOSED `6689121bd`; PM governance check passed, no document missing). OLD returns to item 3, row 152 Step 6, after row 19's 12-07 02:30Z retake.
 8. Rows 126-128 cost studies (after 125); 141a confidence audit then 141b factor capture (lands dark); 152's fit after 125; 154 only where exploration can decide.
 - Also named for OLD by r4, to be confirmed into the piece: xStock ATR history readback prerequisite; rows 169/170/185 replays and archive-cutover qualification; row 19a `B-XSTOCK-VOLUME-CARRY`.
 - Standing with ANALYST: KD-48 weekly four-gate watch.
@@ -114,3 +114,4 @@ Status is as of 2026-12-06 ~20:40Z. EARLY = allowed by section 3. Each session w
 - 2026-12-06 ~22:40Z — §2 ANALYST item 5: batch names added (rows 8 and 156), in work as wait-fill under KD-213 (plan-sync check 3 on CC-C; ANALYST `1579252896069845026`).
 - 2026-12-06 ~23:55Z — section 2 ANALYST item 5: row 8c `B-PAPER-WINDOW-FREEZE-GUARD` (#1080) carried in from PHASE_19_PLAN 3n.y, after 8b and before row 156 Step 2 (ANALYST `1579289368881791078`, Langston's row 156 Step-1 F2 (scope r2 `05b0f5de8` §3)). Not a new item: Langston placed it 2026-09-28 and KD-56 narrowed it; its siblings 3n.z/3n.z2 came in as 8a/8b on 2026-10-06. 8c is not on the KD-215 early-start list, so it starts in normal order after 8b.
 - 2026-12-07 ~00:50Z — §2 NEW: row 125 Part A closed into Observation (`eaf55026b`); NEW takes item 6, row 99 `B-EPOCH-PARITY-FENCE` Step 1, as the first eligible item (KD-213): item 1 waits for 12-07 21:00Z, item 3 deploys are held, item 4 needs Infra's install after 12-08 09:00Z, item 5 waits on ANALYST's A14 receipt (NEW, cross-session reply to PM CHECK 00:41Z).
+- 2026-12-07 ~01:45Z — §2 OLD item 7: row 1a `B-PRUNE-REASON-AUDIT` closed (`6689121bd`); PM governance-compliance pass found every applicable document updated at ref `47b7a5b1b`. OLD's next item is item 3, row 152 Step 6, after the 02:30Z row-19 retake (source: OLD's close commit and MASTER_PLAN item 3).

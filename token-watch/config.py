@@ -465,7 +465,7 @@ BIRTHCAP_PLANNED_OFF = f"{ROOT}/provenance/planned_off.jsonl"
 BIRTHCAP_TRUNCATED = f"{ROOT}/provenance/truncated_days.jsonl"
 BIRTHCAP_ESCALATIONS = f"{ROOT}/provenance/off_escalations.jsonl"  # pre-images of every webhook the OFF escalation disables (B-BIRTHCAP-OFF-GUARD P3)
 SWITCH_CREDITS = 100                 # per create/edit/delete/GET (pre-audit A3)
-# The vendor's LIST-webhooks call (B-BIRTHCAP-OFF-GUARD P0, Langston 1579275176149778433): an UPPER BOUND, n=1, one
+# The vendor LIST-webhooks call (B-BIRTHCAP-OFF-GUARD P0, Langston 1579275176149778433): an UPPER BOUND, n=1, one
 # webhook, one key — the meter moved 100 across the call, so the true price lies in (0, 100]. Never cite a lower bound.
 BIRTHCAP_LIST_CREDITS = 100
 SWITCH_SHARE_MAX = 0.08              # switching <= 8% of the GROSS day allowance (ruling 1, L-11)

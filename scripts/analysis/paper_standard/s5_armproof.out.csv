@@ -1,0 +1,15 @@
+# s5_query.sql r2 with w(s,e) = [2026-11-23T00:00:00Z, 2026-12-07T00:00:00Z) — ARM-SPLIT INSTRUMENT PROOF (a window inside the 15-day archive horizon). Run 2026-12-07. Not a verdict window.
+asset_class,leg,n,adverse,favourable,zero,median_delta_pct,mean_delta_pct,p90_delta_pct,verdict
+crypto_spot,exit,41,39,2,0,0.122720,0.201105,0.628739,INCONCLUSIVE (n<50)
+xstock_spot,entry:arm_unknown,3,0,3,0,-0.223072,-0.906490,-0.100102,"PUBLISHED, NOT GRADED"
+xstock_spot,entry:direct_taker,69,12,53,4,-0.159183,-0.182902,-0.017089,PASS
+xstock_spot,entry:maker_to_taker,88,0,88,0,-0.461795,-0.646805,-0.081377,"PUBLISHED, NOT GRADED"
+xstock_spot,exit,151,63,85,3,-0.060143,-0.005406,0.285469,PASS
+asset_class,taker_entries,entry_ungraded,taker_exits,exit_ungraded,maker_entry_nonzero,maker_exit_nonzero
+crypto_spot,0,0,41,0,0,0
+xstock_spot,160,0,151,0,0,0
+asset_class,policy,policy_updated_at,window_taker_entries,entry_cell
+crypto_spot,maker_only,2026-10-15 16:29:07.129401+00,0,UNEXERCISABLE under the CURRENT policy (no taker entry possible)
+xstock_spot,maker_preferred,2026-10-15 16:29:07.129401+00,160,exercisable
+oldest_admitted_row,newest_admitted_row,admitted_rows
+2026-11-21 09:27:11.172+00,2026-12-07 01:41:29.643+00,347

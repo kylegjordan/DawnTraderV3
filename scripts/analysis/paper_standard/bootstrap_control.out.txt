@@ -1,55 +1,70 @@
-paper-standard bootstrap - input trades_control.out.csv - 144 rows - seed 20261207 - resamples 10000
+paper-standard bootstrap r2 - input trades_control.out.csv - 144 rows - seed 20261207 - resamples 10000
 ====================================================================================================
 SCOPE: crypto_spot   population: 103 closed organic paper rows = 99 filled + 4 never_filled (dropped from every gated stat)
-  closes 2026-09-15T04:37:18.548000+00:00 -> 2026-09-28T14:52:05.880000+00:00 ; span 13.43 days ; days used for S1 = 14.00 (registered window)
-S1  filled 99 (bar >= 150) ; days 14.00 (bar >= 21) -> NOT MET
+  filled rows with no notional: 0
+  closes 2026-09-15T04:37:18.548000+00:00 -> 2026-09-28T14:52:05.880000+00:00 ; span 13.43 days ; days used for S1 = 13.43 (close span - pass --window-days for the registered window)
+S1  filled 99 (bar >= 150) ; days 13.43 (bar >= 21) -> NOT MET
 S2  total realized net $-5.743308 -> <= 0 (FAIL on the total-net leg) ; mean net_pct 0.031616 ; n 99 ; resamples 10000 ; seed 20261207
-  option A  80% lower bound: BCa -0.631158 | percentile -0.660860 | studentized -0.643178  (z0 0.0110, a 0.01652, BCa quantile 0.2095) ; bar > -0.27 ; spread 0.0297 -> FAIL
-  option B  90% lower bound: BCa -0.955036 | percentile -0.992837 | studentized -0.963884  (z0 0.0110, a 0.01652, BCa quantile 0.1087) ; bar > 0.00 ; spread 0.0378 -> FAIL
-S3  removal of the k largest winners, ranked by net_pct (judgement call: by %, the bounded statistic)
-  k=0  A BCa -0.631158 FAIL | B BCa -0.955036 FAIL
-  k=1  A BCa -0.923383 FAIL | B BCa -1.259233 FAIL   <- GATED (k=1)
-  k=2  A BCa -1.158229 FAIL | B BCa -1.475802 FAIL
-  k=3  A BCa -1.368568 FAIL | B BCa -1.686612 FAIL
-  k=5  A BCa -1.664455 FAIL | B BCa -1.960039 FAIL
+  option A  80% lower bound, trade-level: BCa -0.631158 | percentile -0.660860 | studentized -0.643178  (z0 0.0110, a 0.01652, BCa quantile 0.2095) ; spread 0.0297
+            session-block (14 UTC-date sessions): BCa -0.838733 | percentile -0.855841  (z0 0.0055, a 0.01044, BCa quantile 0.2052)
+            gated = min(trade BCa, session BCa) -0.838733 ; bar > -0.27 -> FAIL (total net <= 0; bound alone: FAIL)
+  option B  90% lower bound, trade-level: BCa -0.955036 | percentile -0.992837 | studentized -0.963884  (z0 0.0110, a 0.01652, BCa quantile 0.1087) ; spread 0.0378
+            session-block (14 UTC-date sessions): BCa -1.261025 | percentile -1.285712  (z0 0.0055, a 0.01044, BCa quantile 0.1050)
+            gated = min(trade BCa, session BCa) -1.261025 ; bar > 0.00 -> FAIL (total net <= 0; bound alone: FAIL)
+S3  removal of the k largest winners, ranked by net_pct (the bounded statistic); each cell carries the total-net leg
+  k=0  net without them $-5.743308 | A trade BCa -0.631158 / session BCa -0.838733 -> gated -0.838733 FAIL (total net <= 0; bound alone: FAIL) | B trade BCa -0.955036 / session BCa -1.261025 -> gated -1.261025 FAIL (total net <= 0; bound alone: FAIL)
+  k=1  net without them $-62.154270 | A trade BCa -0.923383 / session BCa -1.226247 -> gated -1.226247 FAIL (total net <= 0; bound alone: FAIL) | B trade BCa -1.259233 / session BCa -1.666855 -> gated -1.666855 FAIL (total net <= 0; bound alone: FAIL)   <- GATED (k=1)
+  k=2  net without them $-105.130878 | A trade BCa -1.158229 / session BCa -1.403188 -> gated -1.403188 FAIL (total net <= 0; bound alone: FAIL) | B trade BCa -1.475802 / session BCa -1.818730 -> gated -1.818730 FAIL (total net <= 0; bound alone: FAIL)
+  k=3  net without them $-116.533820 | A trade BCa -1.368568 / session BCa -1.550950 -> gated -1.550950 FAIL (total net <= 0; bound alone: FAIL) | B trade BCa -1.686612 / session BCa -1.940911 -> gated -1.940911 FAIL (total net <= 0; bound alone: FAIL)
+  k=5  net without them $-144.824387 | A trade BCa -1.664455 / session BCa -1.786437 -> gated -1.786437 FAIL (total net <= 0; bound alone: FAIL) | B trade BCa -1.960039 / session BCa -2.154824 -> gated -2.154824 FAIL (total net <= 0; bound alone: FAIL)
   top-5 winners (by $) sum $156.867445 ; share of net undefined (net <= 0)
-  largest LOSS (by %) removed, published only (a FAIL that flips to PASS stays a FAIL): A BCa -0.316989 FAIL | B BCa -0.629982 FAIL
-  largest loss / mean loss: dollars 7.90x ; percent 4.55x ; trigger > 10x -> no trigger
-S4  peak-to-trough of cumulative realized net $81.619043 = 9.9039% of balance $824.11 (bar <= 8%) -> FAIL ; final cum $-5.743308
+  largest LOSS (by %) removed, published only (a FAIL that flips to PASS stays a FAIL): A trade BCa -0.316989 / session BCa -0.625905 -> gated -0.625905 FAIL | B trade BCa -0.629982 / session BCa -1.071534 -> gated -1.071534 FAIL
+  largest loss / mean loss, % of trade size 4.55x ; trigger > 10x -> no trigger ; (dollars 7.90x, published, never triggers)
+S4  peak-to-trough of cumulative realized net $81.619043 = 9.9039% of balance $824.11 ; limit UNSET -> UNGRADED (limit UNSET - Kyle sets it, §4.2) ; final cum $-5.743308
     kill-switch half: read guardrails_v2.kill_switch_tripped_at (null or before the window start = no trip)
 ====================================================================================================
 SCOPE: xstock_spot   population: 41 closed organic paper rows = 40 filled + 1 never_filled (dropped from every gated stat)
-  closes 2026-09-14T23:21:33.286000+00:00 -> 2026-09-28T19:54:24+00:00 ; span 13.86 days ; days used for S1 = 14.00 (registered window)
-S1  filled 40 (bar >= 100) ; days 14.00 (bar >= 30) -> NOT MET
+  filled rows with no notional: 0
+  closes 2026-09-14T23:21:33.286000+00:00 -> 2026-09-28T19:54:24+00:00 ; span 13.86 days ; days used for S1 = 13.86 (close span - pass --window-days for the registered window)
+S1  filled 40 (bar >= 100) ; days 13.86 (bar >= 30) -> NOT MET
 S2  total realized net $-28.426460 -> <= 0 (FAIL on the total-net leg) ; mean net_pct -0.338194 ; n 40 ; resamples 10000 ; seed 20261207
-  option A  80% lower bound: BCa -0.802143 | percentile -0.741849 | studentized -0.815236  (z0 -0.0436, a -0.03418, BCa quantile 0.1694) ; bar > -0.27 ; spread 0.0734 -> FAIL
-  option B  90% lower bound: BCa -1.047181 | percentile -0.966046 | studentized -1.080788  (z0 -0.0436, a -0.03418, BCa quantile 0.0761) ; bar > 0.00 ; spread 0.1147 -> FAIL
-S3  removal of the k largest winners, ranked by net_pct (judgement call: by %, the bounded statistic)
-  k=0  A BCa -0.802143 FAIL | B BCa -1.047181 FAIL
-  k=1  A BCa -0.976342 FAIL | B BCa -1.251673 FAIL   <- GATED (k=1)
-  k=2  A BCa -1.133374 FAIL | B BCa -1.386263 FAIL
-  k=3  A BCa -1.239499 FAIL | B BCa -1.517456 FAIL
-  k=5  A BCa -1.494664 FAIL | B BCa -1.781757 INCONCLUSIVE (bounds disagree by 0.2908 > 0.27)
+  option A  80% lower bound, trade-level: BCa -0.802143 | percentile -0.741849 | studentized -0.815236  (z0 -0.0436, a -0.03418, BCa quantile 0.1694) ; spread 0.0734
+            session-block (10 UTC-date sessions): BCa -0.610066 | percentile -0.631624  (z0 0.0277, a 0.02372, BCa quantile 0.2204)
+            gated = min(trade BCa, session BCa) -0.802143 ; bar > -0.27 -> FAIL (total net <= 0; bound alone: FAIL)
+  option B  90% lower bound, trade-level: BCa -1.047181 | percentile -0.966046 | studentized -1.080788  (z0 -0.0436, a -0.03418, BCa quantile 0.0761) ; spread 0.1147
+            session-block (10 UTC-date sessions): BCa -0.739517 | percentile -0.769864  (z0 0.0277, a 0.02372, BCa quantile 0.1170)
+            gated = min(trade BCa, session BCa) -1.047181 ; bar > 0.00 -> FAIL (total net <= 0; bound alone: FAIL)
+S3  removal of the k largest winners, ranked by net_pct (the bounded statistic); each cell carries the total-net leg
+  k=0  net without them $-28.426460 | A trade BCa -0.802143 / session BCa -0.610066 -> gated -0.802143 FAIL (total net <= 0; bound alone: FAIL) | B trade BCa -1.047181 / session BCa -0.739517 -> gated -1.047181 FAIL (total net <= 0; bound alone: FAIL)
+  k=1  net without them $-39.464687 | A trade BCa -0.976342 / session BCa -0.856405 -> gated -0.976342 FAIL (total net <= 0; bound alone: FAIL) | B trade BCa -1.251673 / session BCa -1.008582 -> gated -1.251673 FAIL (total net <= 0; bound alone: FAIL)   <- GATED (k=1)
+  k=2  net without them $-46.515291 | A trade BCa -1.133374 / session BCa -0.938818 -> gated -1.133374 FAIL (total net <= 0; bound alone: FAIL) | B trade BCa -1.386263 / session BCa -1.080505 -> gated -1.386263 FAIL (total net <= 0; bound alone: FAIL)
+  k=3  net without them $-52.646808 | A trade BCa -1.239499 / session BCa -1.126285 -> gated -1.239499 FAIL (total net <= 0; bound alone: FAIL) | B trade BCa -1.517456 / session BCa -1.292780 -> gated -1.517456 FAIL (total net <= 0; bound alone: FAIL)
+  k=5  net without them $-59.775596 | A trade BCa -1.494664 / session BCa -1.302664 -> gated -1.494664 FAIL (total net <= 0; bound alone: FAIL) | B trade BCa -1.781757 / session BCa -1.461164 -> gated n/a FAIL (total net <= 0; bound alone: INCONCLUSIVE (trade-level bounds disagree by 0.2908 > 0.27))
   top-5 winners (by $) sum $32.521043 ; share of net undefined (net <= 0)
-  largest LOSS (by %) removed, published only (a FAIL that flips to PASS stays a FAIL): A BCa -0.330796 FAIL | B BCa -0.496021 FAIL
-  largest loss / mean loss: dollars 6.68x ; percent 6.42x ; trigger > 10x -> no trigger
-S4  peak-to-trough of cumulative realized net $41.480391 = 5.0334% of balance $824.11 (bar <= 8%) -> PASS ; final cum $-28.426460
+  largest LOSS (by %) removed, published only (a FAIL that flips to PASS stays a FAIL): A trade BCa -0.330796 / session BCa -0.364462 -> gated -0.364462 FAIL | B trade BCa -0.496021 / session BCa -0.583200 -> gated -0.583200 FAIL
+  largest loss / mean loss, % of trade size 6.42x ; trigger > 10x -> no trigger ; (dollars 6.68x, published, never triggers)
+S4  peak-to-trough of cumulative realized net $41.480391 = 5.0334% of balance $824.11 ; limit UNSET -> UNGRADED (limit UNSET - Kyle sets it, §4.2) ; final cum $-28.426460
     kill-switch half: read guardrails_v2.kill_switch_tripped_at (null or before the window start = no trip)
 ====================================================================================================
 SCOPE: BOOK (all classes; S1 is per class)   population: 144 closed organic paper rows = 139 filled + 5 never_filled (dropped from every gated stat)
-  closes 2026-09-14T23:21:33.286000+00:00 -> 2026-09-28T19:54:24+00:00 ; span 13.86 days ; days used for S1 = 14.00 (registered window)
+  filled rows with no notional: 0
+  closes 2026-09-14T23:21:33.286000+00:00 -> 2026-09-28T19:54:24+00:00 ; span 13.86 days ; days used for S1 = 13.86 (close span - pass --window-days for the registered window)
 S1  no per-class bar for scope 'BOOK (all classes; S1 is per class)' (S1 is per class)
 S2  total realized net $-34.169768 -> <= 0 (FAIL on the total-net leg) ; mean net_pct -0.074804 ; n 139 ; resamples 10000 ; seed 20261207
-  option A  80% lower bound: BCa -0.572402 | percentile -0.578045 | studentized -0.567647  (z0 -0.0015, a 0.01517, BCa quantile 0.2021) ; bar > -0.27 ; spread 0.0104 -> FAIL
-  option B  90% lower bound: BCa -0.816757 | percentile -0.830721 | studentized -0.811938  (z0 -0.0015, a 0.01517, BCa quantile 0.1038) ; bar > 0.00 ; spread 0.0188 -> FAIL
-S3  removal of the k largest winners, ranked by net_pct (judgement call: by %, the bounded statistic)
-  k=0  A BCa -0.572402 FAIL | B BCa -0.816757 FAIL
-  k=1  A BCa -0.771938 FAIL | B BCa -1.006774 FAIL   <- GATED (k=1)
-  k=2  A BCa -0.922091 FAIL | B BCa -1.152429 FAIL
-  k=3  A BCa -1.096343 FAIL | B BCa -1.308862 FAIL
-  k=5  A BCa -1.282869 FAIL | B BCa -1.497329 FAIL
+  option A  80% lower bound, trade-level: BCa -0.572402 | percentile -0.578045 | studentized -0.567647  (z0 -0.0015, a 0.01517, BCa quantile 0.2021) ; spread 0.0104
+            session-block (15 UTC-date sessions): BCa -0.726653 | percentile -0.751354  (z0 0.0128, a 0.01026, BCa quantile 0.2092)
+            gated = min(trade BCa, session BCa) -0.726653 ; bar > -0.27 -> FAIL (total net <= 0; bound alone: FAIL)
+  option B  90% lower bound, trade-level: BCa -0.816757 | percentile -0.830721 | studentized -0.811938  (z0 -0.0015, a 0.01517, BCa quantile 0.1038) ; spread 0.0188
+            session-block (15 UTC-date sessions): BCa -1.024256 | percentile -1.055967  (z0 0.0128, a 0.01026, BCa quantile 0.1075)
+            gated = min(trade BCa, session BCa) -1.024256 ; bar > 0.00 -> FAIL (total net <= 0; bound alone: FAIL)
+S3  removal of the k largest winners, ranked by net_pct (the bounded statistic); each cell carries the total-net leg
+  k=0  net without them $-34.169768 | A trade BCa -0.572402 / session BCa -0.726653 -> gated -0.726653 FAIL (total net <= 0; bound alone: FAIL) | B trade BCa -0.816757 / session BCa -1.024256 -> gated -1.024256 FAIL (total net <= 0; bound alone: FAIL)
+  k=1  net without them $-90.580730 | A trade BCa -0.771938 / session BCa -0.967659 -> gated -0.967659 FAIL (total net <= 0; bound alone: FAIL) | B trade BCa -1.006774 / session BCa -1.269092 -> gated -1.269092 FAIL (total net <= 0; bound alone: FAIL)   <- GATED (k=1)
+  k=2  net without them $-133.557337 | A trade BCa -0.922091 / session BCa -1.097549 -> gated -1.097549 FAIL (total net <= 0; bound alone: FAIL) | B trade BCa -1.152429 / session BCa -1.374976 -> gated -1.374976 FAIL (total net <= 0; bound alone: FAIL)
+  k=3  net without them $-144.960280 | A trade BCa -1.096343 / session BCa -1.206137 -> gated -1.206137 FAIL (total net <= 0; bound alone: FAIL) | B trade BCa -1.308862 / session BCa -1.496484 -> gated -1.496484 FAIL (total net <= 0; bound alone: FAIL)
+  k=5  net without them $-173.250847 | A trade BCa -1.282869 / session BCa -1.374824 -> gated -1.374824 FAIL (total net <= 0; bound alone: FAIL) | B trade BCa -1.497329 / session BCa -1.647279 -> gated -1.647279 FAIL (total net <= 0; bound alone: FAIL)
   top-5 winners (by $) sum $156.867445 ; share of net undefined (net <= 0)
-  largest LOSS (by %) removed, published only (a FAIL that flips to PASS stays a FAIL): A BCa -0.337425 FAIL | B BCa -0.571386 FAIL
-  largest loss / mean loss: dollars 9.13x ; percent 5.63x ; trigger > 10x -> no trigger
-S4  peak-to-trough of cumulative realized net $103.988293 = 12.6183% of balance $824.11 (bar <= 8%) -> FAIL ; final cum $-34.169768
+  largest LOSS (by %) removed, published only (a FAIL that flips to PASS stays a FAIL): A trade BCa -0.337425 / session BCa -0.580337 -> gated -0.580337 FAIL | B trade BCa -0.571386 / session BCa -0.894540 -> gated -0.894540 FAIL
+  largest loss / mean loss, % of trade size 5.63x ; trigger > 10x -> no trigger ; (dollars 9.13x, published, never triggers)
+S4  peak-to-trough of cumulative realized net $103.988293 = 12.6183% of balance $824.11 ; limit UNSET -> UNGRADED (limit UNSET - Kyle sets it, §4.2) ; final cum $-34.169768
     kill-switch half: read guardrails_v2.kill_switch_tripped_at (null or before the window start = no trip)
