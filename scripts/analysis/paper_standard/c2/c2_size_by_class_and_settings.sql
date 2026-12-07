@@ -7,7 +7,7 @@ with t as (select opened_at, asset_class, quantity*entry_price nz from closed_tr
   and opened_at >= '2026-11-19T07:41:46Z' and opened_at < '2026-11-20T21:00:00Z')
 select case when opened_at < (select occurred_at from portfolio_anchor_events where mode='paper' and anchor_version=6)
             then 'before' else 'after' end side, asset_class, count(*) n,
-  round(percentile_cont(0.5) within group (order by nz)::numeric,2) med, min(opened_at), max(opened_at)
+  round(percentile_cont(0.5) within group (order by nz)::numeric,2) med, min(opened_at) first_open, max(opened_at) last_open
 from t group by rollup(1,2) order by 1 desc,2;
 -- LIMITATION: updated_at holds only the latest write per row, so a write inside the window later overwritten is invisible here.
 select module_name, asset_class, constant_name, value, updated_at, updated_by from module_constants
