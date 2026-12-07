@@ -467,6 +467,11 @@ BIRTHCAP_ESCALATIONS = f"{ROOT}/provenance/off_escalations.jsonl"  # pre-images 
 SWITCH_CREDITS = 100                 # per create/edit/delete/GET (pre-audit A3)
 # The vendor LIST-webhooks call (B-BIRTHCAP-OFF-GUARD P0, Langston 1579275176149778433): an UPPER BOUND, n=1, one
 # webhook, one key — the meter moved 100 across the call, so the true price lies in (0, 100]. Never cite a lower bound.
+# ⛔ MEASURED ON THE TOTAL METER, NOT THE BUCKET THE COMPARE READS (Langston gate A P3-4): P0 read the scalar
+#    `creditsUsed` (its probe drops every dict value), while this charge is booked into `switch_charged`, which the ON
+#    window and the hourly cross-check pair against `credits.webhooks`. That a LIST bills the `webhooks` bucket is an
+#    INFERENCE from the PUT (measured there) and the existing GET charge. Bounded: at most 100 per escalation call, on
+#    the census side, so it can mask at most 100 of overbill in the cumulative leg and add at most 100 to |dv - expected|.
 BIRTHCAP_LIST_CREDITS = 100
 SWITCH_SHARE_MAX = 0.08              # switching <= 8% of the GROSS day allowance (ruling 1, L-11)
 BIRTHCAP_W_MAX = 12

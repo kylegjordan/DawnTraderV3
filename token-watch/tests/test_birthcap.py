@@ -79,12 +79,13 @@ def switches():
 class Vendor:
     """Fakes for the three vendor calls. `active` is the webhook's stored state."""
     def __init__(self, active=True, remaining=1_000_000, cycle=("2026-11-27", "2026-12-27"), echo_ok=True,
-                 extra_webhooks=None, list_shape="list", list_error=None, extra_echo_ok=True):
+                 extra_webhooks=None, list_shape="list", list_error=None, extra_echo_ok=True, extra_raw=None):
         self.active, self.remaining, self.cycle, self.echo_ok = active, remaining, cycle, echo_ok
         self.puts, self.gets, self.usage_calls = [], 0, 0
         # P3: the key's OTHER webhooks, the list call, and every PUT made to one of them
         self.extra = {w["webhookID"]: dict(w) for w in (extra_webhooks or [])}
         self.list_shape, self.list_error, self.extra_echo_ok = list_shape, list_error, extra_echo_ok
+        self.extra_raw = [dict(w) for w in (extra_raw or [])]   # listed only: no usable webhookID to key them by
         self.lists, self.extra_puts, self.preimage_first = 0, [], {}
         self.webhooks, self.rpc = 0, 0
         self.put_credits = 0                           # credits each PUT adds to the webhook meter
@@ -122,7 +123,7 @@ class Vendor:
             raise self.list_error
         ours = dict(config.BIRTHCAP_WEBHOOK_BODY, webhookID=config.BIRTHCAP_WEBHOOK_ID, active=self.active,
                     authHeader="Bearer s3cret", wallet="Wours")
-        items = [ours] + [dict(w) for w in self.extra.values()]
+        items = [ours] + [dict(w) for w in self.extra.values()] + [dict(w) for w in self.extra_raw]
         return {"list": items, "dict": {"webhooks": items}, "junk": {"error": "not a list"}}[self.list_shape]
 
 
@@ -336,6 +337,31 @@ r = tick(v, off_time + timedelta(minutes=5))
 check("ceiling reached on the STATE floor alone (log empty): still no retry, still the blocked page",
       not v.puts and "birthcap-off-retry-blocked-%s" % EVENT in keys(r), (v.puts, keys(r)))
 
+
+def log_call(reason, at, kind="put"):
+    """A switch-log record as the tick appends it the moment a call returns (fsync), before the state is saved."""
+    with open(config.BIRTHCAP_SWITCHES, "a") as fh:
+        fh.write(json.dumps({"kind": kind, "requested_at": at.isoformat(), "ok": True, "credits": 100,
+                             "reason": reason}) + NL)
+
+
+# gate A P1-1: THE LOG, NOT STATE, IS THE AUTHORITY FOR "ONCE PER EVENT". A tick killed after its retry PUT returned
+# (log appended) and before its state save leaves the state without `off_retry_at`: the next tick must not PUT again.
+leak_state(); v = Vendor(active=False)
+log_call("off-retry", off_time + timedelta(minutes=5))
+add_births([off_time + timedelta(minutes=7, seconds=i) for i in range(10)])
+r = tick(v, off_time + timedelta(minutes=9))
+st = store.load_state(birthcap.STATE, {})
+check("P1-1: a retry already in the LOG but not in state (killed before the save): NO second PUT, the retry time restored",
+      not v.puts and st.get("off_retry_at") == (off_time + timedelta(minutes=5)).isoformat()
+      and r["action"] != "off-retry", (v.puts, st.get("off_retry_at"), r["action"]))
+leak_state(); v = Vendor(active=False)
+log_call("off-retry", off_time - timedelta(minutes=30))                  # a PREVIOUS event's retry
+add_births([off_time + timedelta(minutes=3, seconds=i) for i in range(10)])
+r = tick(v, off_time + timedelta(minutes=5))
+check("P1-1 control: a retry logged BEFORE this event's off_at belongs to another event — this one still gets its retry",
+      len(v.puts) == 1 and r["action"] == "off-retry", (v.puts, r["action"]))
+
 leak_state(off_retry_at=(off_time + timedelta(minutes=5)).isoformat(), off_escalated=off_time.isoformat())
 v = Vendor(active=False)
 r = tick(v, on_time)
@@ -386,7 +412,10 @@ check("escalation: ONE list call, our own webhook never PUT a third time, only t
 sent = v.extra_puts[0][1] if v.extra_puts else {}
 check("... the duplicate gets ITS OWN listed body echoed with active false — not ours, and no secret or extra field",
       sent == {"webhookURL": OUR_URL, "transactionTypes": ["SWAP"], "accountAddresses": ["DupAddr111"],
-               "webhookType": "enhanced", "txnStatus": "all", "encoding": "jsonParsed", "active": False}, sent)
+               "webhookType": "enhanced", "txnStatus": "all", "active": False}, sent)
+check("... the body is EXACTLY the five known-good keys plus active: the listed `encoding` is not echoed (gate A P3-1)",
+      sorted(sent) == sorted(list(config.BIRTHCAP_WEBHOOK_BODY) + ["active"]) and "encoding" not in sent
+      and len(config.BIRTHCAP_WEBHOOK_BODY) == 5, sorted(sent))
 esc = escalations()
 check("... its pre-image is in provenance BEFORE the call, once, without its authHeader",
       v.preimage_first.get("dup-1111") is True and len(esc) == 1 and esc[0]["webhook_id"] == "dup-1111"
@@ -425,8 +454,20 @@ st = store.load_state(birthcap.STATE, {})
 body = page_body(r, ESC_KEY)
 check("ceiling already reached: NO call at all, and the escalation page still fires naming the ceiling",
       v.lists == 0 and not v.extra_puts and not v.puts and not switches() and ESC_KEY in keys(r)
-      and "STOPPED BY THE DAILY SWITCH CEILING before the list call" in body
-      and st.get("off_escalated") == off_time.isoformat(), (v.lists, keys(r), body))
+      and "STOPPED BY THE DAILY SWITCH CEILING before the list call" in body, (v.lists, keys(r), body))
+check("... and a blocked escalation is NOT marked done: no call was made, so nothing is spent (gate A P3-2)",
+      st.get("off_escalated") != off_time.isoformat(), st.get("off_escalated"))
+_day2 = (T_ESC + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+T_NEXT = next((_day2 + timedelta(minutes=m) for m in range(5, 1440)
+               if birthcap.desired(_day2 + timedelta(minutes=m), full) == "off"), None)
+check("precondition: the plan wants OFF at some minute of the next UTC day (the escalation re-evaluates there)",
+      T_NEXT is not None, T_NEXT)
+add_births([T_NEXT - timedelta(minutes=3) + timedelta(seconds=i) for i in range(10)])
+r = tick(v, T_NEXT)
+st = store.load_state(birthcap.STATE, {})
+check("... the UTC day rolls, the ceiling is clear: the escalation runs then — one list, the duplicate disabled, marked",
+      v.lists == 1 and [w for w, _ in v.extra_puts] == ["dup-1111"] and st.get("off_escalated") == off_time.isoformat(),
+      (v.lists, v.extra_puts, st.get("off_escalated"), r["action"]))
 
 esc_setup(calls={DAY: CEIL - 1}); v = Vendor(active=False, extra_webhooks=[DUP])
 r = tick(v, T_ESC)
@@ -496,6 +537,40 @@ v = Vendor(active=False, extra_webhooks=[DUP])
 r = tick(v, T_ESC)
 check("an event already escalated (restart with the state on disk): no list, no PUT, no escalation page",
       v.lists == 0 and not v.extra_puts and ESC_KEY not in keys(r), (v.lists, keys(r)))
+
+# gate A P1-1, escalation leg: the list call is in the LOG but the tick died before its state save — no second list
+esc_setup(); log_call("off-escalate", T_ESC - timedelta(minutes=1), kind="list")
+v = Vendor(active=False, extra_webhooks=[DUP])
+r = tick(v, T_ESC)
+st = store.load_state(birthcap.STATE, {})
+check("P1-1: an escalation already in the LOG but not in state: no second list, no disable, no page, the mark restored",
+      v.lists == 0 and not v.extra_puts and ESC_KEY not in keys(r) and st.get("off_escalated") == off_time.isoformat(),
+      (v.lists, v.extra_puts, keys(r), st.get("off_escalated")))
+esc_setup(); log_call("off-escalate", off_time - timedelta(minutes=1), kind="list")      # a PREVIOUS event's list
+v = Vendor(active=False, extra_webhooks=[DUP])
+r = tick(v, T_ESC)
+check("P1-1 control: an escalation logged before this event's off_at does not count — this event escalates",
+      v.lists == 1 and [w for w, _ in v.extra_puts] == ["dup-1111"], (v.lists, v.extra_puts))
+
+# gate A P3-1: validate against the KNOWN-GOOD keys — a listing missing one is never sent a partial body
+esc_setup(); v = Vendor(active=False, extra_webhooks=[{k: x for k, x in DUP.items() if k != "txnStatus"}])
+r = tick(v, T_ESC)
+body = page_body(r, ESC_KEY)
+check("P3-1: a duplicate whose listing lacks a known-good field: NO PUT, no provenance row, the page names the field",
+      not v.extra_puts and not v.puts and not escalations() and [x["kind"] for x in switches()] == ["list"]
+      and "dup-1111 (points at our receiver, active; NOT disabled: the vendor's listing lacks txnStatus, and a "
+          "partial PUT is refused)" in body and "Disabled (pointed at our receiver): none." in body, (v.extra_puts, body))
+
+# gate A P3-3: no id, no call — a listed row without a string webhookID is named and never touched
+NOID = {k: x for k, x in DUP.items() if k != "webhookID"}
+for label, raw in (("missing", NOID), ("non-string", dict(NOID, webhookID=1234)), ("empty", dict(NOID, webhookID=""))):
+    esc_setup(); v = Vendor(active=False, extra_raw=[raw])
+    r = tick(v, T_ESC)
+    body = page_body(r, ESC_KEY)
+    check("P3-3: a listed webhook with a %s webhookID pointing at our receiver: no PUT of any kind, named in the page"
+          % label, not v.extra_puts and not v.puts and not escalations() and [x["kind"] for x in switches()] == ["list"]
+          and "(a listed webhook with no webhookID, url=%s, active=True: never touched)" % OUR_URL in body,
+          (v.extra_puts, v.puts, body))
 
 print("== 6d. the new record kinds count against the day's ceiling and fool no reader of the switch log")
 recs6d = [{"kind": "put", "requested": "off", "requested_at": off_time.isoformat(), "ok": True, "credits": 100},
@@ -866,6 +941,9 @@ check("a window opened before the counter existed closes UNPAIRED: no page, swit
                                              for p in r_a["pages"] + r_b["pages"])
       and (st_u.get("cumulative") or {}).get("windows") == 0 and (st_u.get("cumulative") or {}).get("unpaired_windows") == 1,
       (row, st_u.get("cumulative")))
+check("P2-2: the two denominators differ here: `windows` (summed, comparable) is 0 while `kept_windows` (every kept window, "
+      "the denominator of not_quiet_windows) is 1", (st_u.get("cumulative") or {}).get("windows") == 0
+      and (st_u.get("cumulative") or {}).get("kept_windows") == 1, st_u.get("cumulative"))
 r, st1, r2, st2, v = window_run(tail=[timedelta(seconds=20), timedelta(seconds=45)])
 row = (st2.get("windows_checked") or [{}])[-1]
 check("an in-flight tail inside the grace is counted on both sides: clean", row.get("verdict") == "ok" and row.get("births") == 302, row)
@@ -950,6 +1028,43 @@ check("... no second page for it (P2 adds none; a sub-threshold leak raises no P
 check("... counted on the cumulative line and INCLUDED in the summed leg",
       (_st_nq.get("cumulative") or {}).get("not_quiet_windows") == 1 and (_st_nq.get("cumulative") or {}).get("windows") == 1,
       _st_nq.get("cumulative"))
+# P2-1 (gate A): THE WINDOW CARRIES ITS OWN OFF'S LEAK EVIDENCE. The leak detector catches the OFF; before the quiet-max
+# the schedule switches straight back ON, so the window closes `reopened` — the end reason alone would read it as quiet.
+def leak_then_reopen(leak):
+    reset(); enable(); v = Vendor(active=False); v.put_credits = config.SWITCH_CREDITS; v.webhooks = 50_000
+    store.save_state(birthcap.STATE, {"applied": "off", "plan": full})
+    tick(v, W_ON)
+    add_births([W_ON + timedelta(seconds=30 + i * 10) for i in range(300)])
+    v.webhooks += 300
+    tick(v, W_OFF)
+    if leak:
+        add_births([W_OFF + timedelta(seconds=60 + 10 * k) for k in range(30)])   # 6 a minute, every minute: never quiet
+        v.webhooks += 30
+    r_hit = tick(v, W_OFF + timedelta(minutes=3)) if leak else {"pages": []}
+    st_hit = store.load_state(birthcap.STATE, {})
+    _s = dict(st_hit, plan=dict(full, always_on=True, births_allowance_per_day=10 ** 6))
+    _s["plan"].pop("block_s", None)
+    store.save_state(birthcap.STATE, _s)
+    tick(v, W_OFF + (timedelta(minutes=4) if leak else timedelta(seconds=90)))   # control: reopen before the proof time
+    return r_hit, st_hit, store.load_state(birthcap.STATE, {})
+
+
+r_hit, st_hit, st_ro = leak_then_reopen(True)
+check("P2-1 precondition: the leak was caught (off-failed page) and the still-open window carries `leak_at`",
+      any(p["dedupe_key"].startswith("birthcap-off-failed-") for p in r_hit["pages"])
+      and (st_hit.get("window") or {}).get("leak_at") and not st_hit.get("windows_checked"),
+      (r_hit["pages"], st_hit.get("window")))
+row = (st_ro.get("windows_checked") or [{}])[-1]
+check("P2-1: a leaking OFF window the schedule REOPENS before its quiet-max closes `reopened` and is still flagged "
+      "not_quiet, carrying leak_at", row.get("end") == "reopened" and row.get("not_quiet") is True
+      and row.get("leak_at") == (st_hit.get("window") or {}).get("leak_at"), row)
+check("... counted on the cumulative line", (st_ro.get("cumulative") or {}).get("not_quiet_windows") == 1
+      and (st_ro.get("cumulative") or {}).get("kept_windows") == 1, st_ro.get("cumulative"))
+r_hit, st_hit, st_ro = leak_then_reopen(False)
+row = (st_ro.get("windows_checked") or [{}])[-1]
+check("P2-1 control: the same reopen with no leak is `reopened`, not_quiet false, no leak_at",
+      row.get("end") == "reopened" and row.get("not_quiet") is False and "leak_at" not in row
+      and (st_ro.get("cumulative") or {}).get("not_quiet_windows") == 0, row)
 # the control: a quiet OFF closes exactly as before
 r, st1, r2, st2, v = window_run()
 row = (st2.get("windows_checked") or [{}])[-1]
@@ -1564,6 +1679,77 @@ _imp = [l for l in _inst.split(NL) if "python3 -c" in l and "import config" in l
 check("rider 2: the installer's import check imports birthcap_mint too, with ops/ on the path",
       len(_imp) == 1 and "sys.path.insert(0, 'ops')" in _imp[0]
       and _re12b.search(r"\bimport config, budget, liveness, birthcap, birthcap_mint\b", _imp[0]) is not None, _imp)
+
+print("== 12c. P8 (Langston's ruling on the FOLLOWUP-MEMORY rider, 1579327972467282022): install_storage.sh leaves an")
+print("        unchanged file alone and swaps a changed one in whole -- run, not read (C-4)")
+import subprocess as _sp12c  # noqa: E402
+_fn = _inst[_inst.index("swap_in() {"):]
+_fn = _fn[:_fn.index(NL + "}" + NL) + len(NL + "}" + NL)]
+_st = _inst[_inst.index("STALE=$(find"):]
+_st = _st[:_st.index(NL, _st.index('fail "an unfinished swap')) + 1]   # ends on the message, not the test it guards
+check("12c the shipped swap_in installs as root:root 0644 to <target>.new (the half a non-root runner cannot exercise)",
+      _fn.count('install -o root -g root -m 0644 "$1" "$2.new"') == 1 and _fn.count('= "644 0 0" ]') == 1, _fn)
+# A non-root runner cannot give a file to root, so the harness drops the owner from `install` and compares with its
+# own uid/gid. Everything else runs as shipped.
+_fnh = _fn.replace('install -o root -g root -m 0644', 'install -m 0644').replace('= "644 0 0" ]', '= "644 $(id -u) $(id -g)" ]')
+_w12 = tempfile.mkdtemp(prefix="tw-swap-")
+_D, _U, _G = (os.path.join(_w12, d) for d in ("dest", "units", "stage"))
+for _d in (os.path.join(_D, "ops"), _U, _G):
+    os.makedirs(_d)
+_h = os.path.join(_w12, "h.sh")
+with open(_h, "w", encoding="utf-8", newline="") as _fh:
+    _fh.write("set -eu" + NL + 'fail() { echo "FAIL $*" >&2; exit 1; }' + NL
+              + 'DEST="%s"; UNITS="%s"' % (_D.replace("\\", "/"), _U.replace("\\", "/")) + NL + _fnh
+              + 'if [ "$1" = swap ]; then swap_in "$2" "$3"; exit 0; fi' + NL + _st + "echo CLEAN" + NL)
+_BASH = shutil.which("bash") or "bash"   # Windows: the Git bash on PATH, not System32's WSL launcher
+def _run12(*a):
+    r = _sp12c.run([_BASH, _h.replace("\\", "/")] + [x.replace("\\", "/") for x in a], capture_output=True, text=True)
+    return r.returncode, r.stdout, r.stderr
+def _put(p, body, mode=0o644):
+    with open(p, "w", encoding="utf-8", newline="") as fh:
+        fh.write(body)
+    os.chmod(p, mode)
+def _read(p):
+    with open(p, encoding="utf-8", newline="") as fh:
+        return fh.read()
+_sA, _tA = os.path.join(_G, "a.py"), os.path.join(_D, "a.py")
+_put(_sA, "same" + NL); _put(_tA, "same" + NL)
+_i0 = os.stat(_tA).st_ino
+_r = _run12("swap", _sA, _tA)
+check("12c (a) an identical 0644 file is left alone: same inode after swap_in", _r[0] == 0 and os.stat(_tA).st_ino == _i0,
+      (_r, _i0, os.stat(_tA).st_ino))
+_sB, _tB = os.path.join(_G, "b.py"), os.path.join(_D, "ops", "b.py")
+_put(_sB, "new" + NL); _put(_tB, "old" + NL)
+_i0 = os.stat(_tB).st_ino
+_r = _run12("swap", _sB, _tB)
+check("12c (b) a changed file is swapped in whole: new inode, staged bytes", _r[0] == 0 and os.stat(_tB).st_ino != _i0
+      and _read(_tB) == "new" + NL, (_r, _i0, os.stat(_tB).st_ino, _read(_tB)))
+_sN, _tN = os.path.join(_G, "n.service"), os.path.join(_U, "token-watch-n.service")
+_put(_sN, "[Unit]" + NL)
+_r = _run12("swap", _sN, _tN)
+check("12c (b) a file the box does not have yet is installed", _r[0] == 0 and _read(_tN) == "[Unit]" + NL, _r)
+_sC, _tC = os.path.join(_G, "c.py"), os.path.join(_D, "c.py")
+_put(_sC, "same" + NL); _put(_tC, "same" + NL, 0o600)
+if (os.stat(_tC).st_mode & 0o777) != 0o600:
+    print("  SKIP 12c (c) this filesystem cannot hold mode 0600 (Linux CI is the run of record)")
+else:
+    _r = _run12("swap", _sC, _tC)
+    check("12c (c) an identical file whose mode drifted comes back 0644 (mode is part of the match, C-1)",
+          _r[0] == 0 and (os.stat(_tC).st_mode & 0o777) == 0o644, (_r, oct(os.stat(_tC).st_mode)))
+_left = [os.path.join(dp, f) for dp, _dn, fs in os.walk(_w12) for f in fs if f.endswith(".new")]
+check("12c (d) no *.new survives a swap", _left == [], _left)
+_r = _run12("stale")
+check("12c (e) positive control: a tree with no *.new passes the unfinished-swap check", _r[0] == 0 and "CLEAN" in _r[1], _r)
+_put(os.path.join(_U, "other.service.new"), "x")
+_r = _run12("stale")
+check("12c (e) another package's .new under the unit directory is not ours to refuse", _r[0] == 0 and "CLEAN" in _r[1], _r)
+for _p in (os.path.join(_D, "ops", "b.py.new"), os.path.join(_U, "token-watch-n.service.new")):
+    _put(_p, "x")
+    _r = _run12("stale")
+    check("12c (e) a left-over %s refuses the next run before anything is touched (C-3)" % os.path.basename(_p),
+          _r[0] == 1 and "an unfinished swap is on the box" in _r[2] and "CLEAN" not in _r[1], _r)
+    os.remove(_p)
+shutil.rmtree(_w12, ignore_errors=True)
 
 print()
 shutil.rmtree(ROOT, ignore_errors=True)

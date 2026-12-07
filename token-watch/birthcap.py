@@ -262,6 +262,17 @@ def do_switch(target: str, now: datetime, put=providers.webhook_put) -> dict:
     return rec
 
 
+def _event_call_at(records: list[dict], reason: str, off_at: str) -> str | None:
+    """The latest switch-log call made for this OFF event under `reason` ("off-retry" or "off-escalate"), or None.
+    ⛔ THE LOG IS THE AUTHORITY FOR "ONCE", AS IT IS FOR THE COUNT (Langston gate A P1-1): state is saved only at the
+       END of a tick, so a kill between a call and that save would otherwise re-arm the call. Every such call is
+       appended (fsync) the moment it returns, and its `requested_at` is never before the event's own `off_at`."""
+    t0 = _ts(off_at)
+    hits = [str(r["requested_at"]) for r in records
+            if r.get("reason") == reason and r.get("requested_at") and _ts(r["requested_at"]) >= t0]
+    return max(hits, key=_ts) if hits else None
+
+
 def _off_retry(st: dict, now: datetime, put, records: list[dict] | None, today: str, calls: dict, ceiling: int,
                event: str, pages: list, result: dict) -> None:
     """B-BIRTHCAP-OFF-GUARD P1 (OBJ-1): ONE forced re-PUT of the OFF body per OFF event, on the first tick the detector
@@ -294,9 +305,14 @@ def _off_retry(st: dict, now: datetime, put, records: list[dict] | None, today: 
     result["action"] = "off-retry"
 
 
-# The body fields a webhook object carries that a full PUT accepts back. Anything else the vendor lists (webhookID,
-# wallet, project, authHeader...) is server-held and is never echoed: a full PUT keeps the stored authHeader (A3).
-_WEBHOOK_BODY_FIELDS = ("webhookURL", "transactionTypes", "accountAddresses", "webhookType", "txnStatus", "encoding")
+# The body fields a full PUT carries: EXACTLY the known-good body's keys (`BIRTHCAP_WEBHOOK_BODY`, the body our own
+# switches send and A3 measured accepted). Anything else the vendor lists (webhookID, wallet, project, authHeader,
+# encoding...) is server-held or unmeasured and is never echoed: a full PUT keeps the stored authHeader (A3).
+# ⛔ VALIDATED AGAINST THE KNOWN-GOOD SET, NEVER AGAINST ABSENCE (Langston gate A P3-1, the B-DEPLOY-DRIFT-LINE rule): a
+#    listed object missing any of these is NOT disabled — a partial PUT is refused 400 (A3) — it is left, naming the
+#    field. `encoding` is dropped: it was never read off a real response (P0 projected only six fields), and the
+#    pre-image keeps whatever the vendor listed, so a restore loses nothing.
+_WEBHOOK_BODY_FIELDS = tuple(BIRTHCAP_WEBHOOK_BODY)
 
 
 def _escalation_call(kind: str, fn, credits: int, now: datetime, extra: dict) -> tuple[dict, object]:
@@ -321,8 +337,10 @@ def _off_escalate(st: dict, now: datetime, put, lister, records: list[dict] | No
                   ceiling: int, event: str, hits: list, pages: list, result: dict) -> None:
     """B-BIRTHCAP-OFF-GUARD P3 (OBJ-3): births still arriving after the OFF AND its one retry. List the key's webhooks,
     disable every OTHER active webhook pointing at our receiver, and page what is left, by id, with the reason.
-    ⛔ ONCE PER EVENT: `off_escalated` is set to the event's `off_at` BEFORE any call, so a failing list cannot be
-       re-charged every tick.
+    ⛔ ONCE PER EVENT: `off_escalated` is set to the event's `off_at` when the FIRST call is booked, so a failing list
+       cannot be re-charged every tick — and an escalation the ceiling blocks before any call is NOT marked, so it is
+       re-evaluated each tick and runs once the UTC day rolls (Langston gate A P3-2: a blocked call is not a charge).
+       The log carries the same mark (`reason == "off-escalate"`), read back by the tick (P1-1).
     ⛔ ONLY webhooks whose `webhookURL` equals ours are touched (condition 6). Each is disabled by echoing back ITS OWN
        listed body with `active: false` — never ours, which would replace its addresses and types — and its listed
        object (authHeader removed) is written to provenance BEFORE the call, so the action is recorded and reversible.
@@ -332,7 +350,6 @@ def _off_escalate(st: dict, now: datetime, put, lister, records: list[dict] | No
        recorded, charged and counted. The page fires whatever happened, including when nothing could be done."""
     if records is None:
         return                                                # never act on the vendor blind (the switch branch's rule)
-    st["off_escalated"] = st["off_at"]
     our_url = BIRTHCAP_WEBHOOK_BODY["webhookURL"]
     disabled, left, failed = [], [], []
     blocked = None
@@ -341,6 +358,7 @@ def _off_escalate(st: dict, now: datetime, put, lister, records: list[dict] | No
         return max(switches_on_day(records, today), int(calls.get(today, 0)))
 
     def book(rec: dict) -> None:
+        st["off_escalated"] = st["off_at"]                    # a call was made: the event's one escalation is spent
         calls[today] = int(calls.get(today, 0)) + 1
         _append(BIRTHCAP_SWITCHES, rec)
         records.append(rec)
@@ -363,18 +381,26 @@ def _off_escalate(st: dict, now: datetime, put, lister, records: list[dict] | No
 
     for w in items or []:
         wid, active = w.get("webhookID"), w.get("active")
-        if w.get("webhookURL") != our_url:
+        missing = [k for k in _WEBHOOK_BODY_FIELDS if k not in w]
+        if not isinstance(wid, str) or not wid:
+            # ⛔ NO ID, NO CALL (gate A P3-3): the PUT would go to `.../webhooks/None` — a vendor call on a malformed row
+            left.append("(a listed webhook with no webhookID, url=%s, active=%s: never touched)"
+                        % (w.get("webhookURL"), active))
+        elif w.get("webhookURL") != our_url:
             left.append("%s (another receiver, active=%s: never touched)" % (wid, active))
         elif wid == BIRTHCAP_WEBHOOK_ID:
             left.append("%s (ours: the vendor lists it active=%s after an OFF and its retry; not PUT a third time)"
                         % (wid, active))
         elif active is not True:
             left.append("%s (points at our receiver, already active=%s)" % (wid, active))
+        elif missing:
+            left.append("%s (points at our receiver, active; NOT disabled: the vendor's listing lacks %s, and a "
+                        "partial PUT is refused)" % (wid, ", ".join(missing)))
         elif blocked is not None or used() >= ceiling:
             blocked = blocked or "the disables (%d vendor calls today against a ceiling of %d)" % (used(), ceiling)
             left.append("%s (points at our receiver, active; NOT disabled: daily ceiling)" % wid)
         else:
-            body = {k: w[k] for k in _WEBHOOK_BODY_FIELDS if k in w}
+            body = {k: w[k] for k in _WEBHOOK_BODY_FIELDS}
             body["active"] = False
             _append(BIRTHCAP_ESCALATIONS, {"event": event, "at": now.isoformat(), "webhook_id": wid,
                                            "pre_image": {k: v for k, v in w.items() if k != "authHeader"}})
@@ -580,6 +606,15 @@ def tick(now: datetime | None = None, usage_fn=providers.helius_usage, put=provi
         off_at = _ts(st["off_at"])
         event = off_at.strftime("%Y%m%dT%H%M%S")              # ⛔ off_at IS the event's identity; a retry never rewrites it
         thr = max(BIRTHCAP_FAILED_OFF_MIN_ROWS, BIRTHCAP_FAILED_OFF_RATE_SHARE * float(st.get("off_rate_per_min", 0)))
+        if records is not None:
+            # ⛔ "ONCE PER EVENT" IS READ BACK FROM THE LOG (P1-1): a tick killed after its call and before its state
+            #    save left the call in the log but not in state; restore it here so the call is never made twice.
+            if not st.get("off_retry_at"):
+                done = _event_call_at(records, "off-retry", st["off_at"])
+                if done:
+                    st["off_retry_at"] = done
+            if st.get("off_escalated") != st["off_at"] and _event_call_at(records, "off-escalate", st["off_at"]):
+                st["off_escalated"] = st["off_at"]
         # after a retry, only births after the RETRY's own grace count: the leak that triggered it is already answered
         since = max(off_at, _ts(st["off_retry_at"])) if st.get("off_retry_at") else off_at
         hits = failed_off_minutes(st, since, now, thr)
@@ -587,6 +622,11 @@ def tick(now: datetime | None = None, usage_fn=providers.helius_usage, put=provi
             pages.append(_page("birthcap-off-failed-%s" % event, "critical",
                                "Birth cap switch-OFF failed — births still arriving",
                                "off at %s; minutes at or over %.1f rows: %s" % (st["off_at"], thr, ", ".join(hits[:10]))))
+            # ⛔ THE WINDOW CARRIES ITS OWN OFF'S LEAK EVIDENCE (Langston gate A P2-1): a replan that switches back ON
+            #    inside the quiet-max closes this window `reopened`, not `off-not-quiet`, and the leak must still count.
+            w = st.get("window")
+            if w and w.get("off_at") == st["off_at"] and not w.get("leak_at"):
+                w["leak_at"] = now.isoformat()
             if not st.get("off_retry_at"):
                 _off_retry(st, now, put, records, today, calls, ceiling, event, pages, result)
             elif st.get("off_escalated") != st["off_at"]:
@@ -885,7 +925,11 @@ def _window_compare(st: dict, w: dict, now: datetime, web_now: int, cycle_now: s
     #    set BEFORE the verdict branches and orthogonal to them. `verdict` keeps its billing meaning — a leak is billed
     #    correctly, so on billing alone it reads `ok`, and below the 200-credit base it never leaves `small`; a verdict
     #    fix would therefore miss the small window. No page here: the OFF event already pages under P1's key.
-    row["not_quiet"] = end_reason == "off-not-quiet"
+    #    A window whose OFF the leak detector caught (`leak_at`, set in the tick's leak branch) is flagged whatever its
+    #    close: a `reopened` close of a confirmed-leaking OFF is the case the end reason alone misses (gate A P2-1).
+    row["not_quiet"] = end_reason == "off-not-quiet" or bool(w.get("leak_at"))
+    if w.get("leak_at"):
+        row["leak_at"] = w["leak_at"]
     row["reset_test"] = _reset_test(dv, w.get("cycle"), cycle_now)
     if not paired:
         # ⛔ A WINDOW OPENED BEFORE THE SWITCH-CREDIT COUNTER EXISTED (the install of §9e Part B lands mid-window): its
@@ -938,7 +982,11 @@ def _window_compare(st: dict, w: dict, now: datetime, web_now: int, cycle_now: s
                         "reset_windows": sum(1 for r in kept if r.get("verdict") == "reset"),
                         "unpaired_windows": sum(1 for r in kept if r.get("verdict") == "unpaired"),
                         "meter_fault_windows": sum(1 for r in kept if r.get("verdict") in ("frozen", "backwards")),
-                        "not_quiet_windows": sum(1 for r in kept if r.get("not_quiet"))}
+                        # ⛔ TWO DENOMINATORS (gate A P2-2): `windows` counts `summed` (comparable windows only);
+                        #    `not_quiet_windows` counts over EVERY kept window, whose count is `kept_windows`. Never
+                        #    form not_quiet_windows / windows.
+                        "not_quiet_windows": sum(1 for r in kept if r.get("not_quiet")),
+                        "kept_windows": len(kept)}
     if ce >= BIRTHCAP_CUMULATIVE_MIN and (cv - ce) / ce > BIRTHCAP_CUMULATIVE_OVER_SHARE:
         pages.append(_page("birthcap-cumulative-overbill-%s" % now.strftime("%Y-%m-%d"), "critical",
                            "Birth cap: the vendor has billed more than the census over the last 72 h",

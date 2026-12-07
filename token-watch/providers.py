@@ -166,7 +166,8 @@ def webhook_get(webhook_id: str) -> dict:
 
 
 def webhook_list():
-    """Every webhook on the key (B-BIRTHCAP-OFF-GUARD P3). Priced at BIRTHCAP_LIST_CREDITS, an UPPER BOUND (P0). The
+    """Every webhook on the key (B-BIRTHCAP-OFF-GUARD P3). Priced at BIRTHCAP_LIST_CREDITS, an UPPER BOUND (P0) on the
+    TOTAL meter; which bucket it bills is inferred, not measured (see the config comment, gate A P3-4). The
     response is a list of webhook objects; the caller also accepts `{"webhooks": [...]}` and refuses anything else."""
     from config import HELIUS_WEBHOOKS_BASE
     return _helius_admin("GET", HELIUS_WEBHOOKS_BASE)

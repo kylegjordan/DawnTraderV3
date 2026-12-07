@@ -41,7 +41,7 @@ BLOCK = src[start:end]
 CALL_CHECK = src.index(NL + "hist_check" + NL)
 CALL_SEED = src.index(NL + "hist_seed" + NL)
 INSTALL_STEP = src.index("# ── 3. install")
-WRITE_REC = src.index('install -o root -g root -m 0644 "$stage/INSTALLED" "$DEST/INSTALLED"')
+WRITE_REC = src.index('swap_in "$stage/INSTALLED" "$DEST/INSTALLED"')   # P8: the record goes in by swap_in too
 CALL_APPEND = src.index('hist_append "$stage/INSTALLED"' + NL)
 check("H0 the history check and the seed run before anything is installed (Langston P10 note 1)",
       src.index("PREV=$(") < CALL_CHECK < CALL_SEED < INSTALL_STEP and src.count(NL + "hist_seed" + NL) == 1,
@@ -79,7 +79,7 @@ def live_writes(text):
         if l.lstrip().startswith("#"):
             continue
         if (re.search(r'>>?\s*(' + _LIVE + ')', l)
-                or re.search(r'(^|;|&&|\|\||\bdo|\bthen)\s*(install|cp|mv|rm|touch|ln|chmod|chown|tee|truncate|sed\s+-i)\b'
+                or re.search(r'(^|;|&&|\|\||\bdo|\bthen)\s*(install|swap_in|cp|mv|rm|touch|ln|chmod|chown|tee|truncate|sed\s+-i)\b'
                              r'[^|;]*(' + _LIVE + ')', l)
                 or re.search(r'\|\s*tee\b[^|;]*(' + _LIVE + ')', l)):
             out.append(l.strip()[:100])

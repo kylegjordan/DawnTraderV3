@@ -1,7 +1,7 @@
 # B-BIRTHCAP-OFF-GUARD — STEP 4 CHANGE LIST
 
 **READY-AT:** `e967273fdcfddea92b315981fb5c0bab767858fe` (P7, the last code piece; pushed 2026-12-07). Code pieces in order: P1–P3 `72f8b828e`, P5 `61ef462ec`, P4 `275873d40`, P6 `0d154a30d`, CI fix `f29f79a12`, P7 `e967273fd`. Line numbers in each section are at that piece's own commit.
-**CI, per commit (stated in full, red included):** run 47726103956 at `368eb5ae9` (contains P1–P3): TypeScript, Build, Docker green; **Test Suite FAILED** — the mutation-anchor manifest still declared 89 entries for `mutate_birthcap.py`, and one comment apostrophe in `config.py` made the DB-helper validator stop counting its DATABASE_URL marker. It stayed red through P5, P4 and P6 until the fix `f29f79a12` (run 47731413399, 4/4 green). Head run 47733479156 at `7ed72e8e8` (contains the fix): 4/4 green. P7 `e967273fd`: see the run for that push, stated in the Step 4 dispatch.
+**CI, per commit (stated in full, red included):** run 47726103956 at `368eb5ae9` (contains P1–P3): TypeScript, Build, Docker green; **Test Suite FAILED** — the mutation-anchor manifest still declared 89 entries for `mutate_birthcap.py`, and one comment apostrophe in `config.py` made the DB-helper validator stop counting its DATABASE_URL marker. It stayed red through P5, P4 and P6. **The fix `f29f79a12` has no run of its own, and neither has `72f8b828e`** (corrected at gate A): the green of record for P1–P3 is run 47731413399 at the merge `cca07722e504b796eeee564b7c46fbf8e7037b68`, which contains the fix, 4/4 green. Head run 47733479156 at `7ed72e8e8` (contains the fix): 4/4 green. P7 `e967273fd`: run 47738477520 at `b263e0aeb` (contains it), 4/4 green. READY-AT push `bfa074ccb`: run 47739438508, 4/4 green. Gate-A fixes and P8: see §8 and §9, and the run for that push.
 **Nothing is installed.** The live controller is `token-watch/birthcap.py` as installed by B-TOKEN-WATCH-BIRTH-CAP; this batch changes nothing on staging until its P7 install.
 
 ## THE THREE HEADER FIELDS
@@ -241,6 +241,75 @@ Manifest entry #27 (`mutate_birthcap.py`) declared 152 → 155; `mutation-anchor
 - **C1.** Stop `token-watch-birthcap.timer` before the first `install` line and start it after `daemon-reload`. `install` without `-C` rewrites every file in place, so a one-minute birth cap tick could read a half-written file. **Never start the copy at HH:12:00** (the summary tick).
 - **C2.** As a readback, not an assumption: no follow-up run is live and no periodic lock is held, read immediately before the first `install` line.
 - Then `INSTALLED` is updated and every installed hash is checked against the git blob at the installed ref.
-- His rider for this change — make the installer skip or atomically swap unchanged files (`install -C`, or temp + `os.replace`) — **is not in this batch.** The timer stop in C1 covers the birth cap reader for this install. `DISPOSITION: review scheduled at Step 4 — I ask Langston whether it folds here or stays owed to the next reviewed Token Watch install.`
+- His rider for this change — make the installer skip or atomically swap unchanged files (`install -C`, or temp + `os.replace`). `DISPOSITION: folded into this batch as P8 (§8), per Langston's ruling 1579327972467282022 at Step 4 gate 0.` C1 still binds this install: P8 changes how a file goes in, not whether the birth cap tick runs during the copy.
 
 **Observation (pre-audit P7):** one full UTC day after install that the controller still switches normally — transitions, echoes, zero post-grace births, first ON minute. The `DEPLOY_WINDOWS.jsonl` open row was filed in the Step-2 commit.
+
+## 8. P8 — the installer leaves an unchanged file alone and swaps a changed one in whole (Langston's rider, folded at gate 0)
+
+**Ruling:** Discord `1579327972467282022` — fold the `B-TOKEN-WATCH-FOLLOWUP-MEMORY` atomic/skip rider in as P8, with four conditions, and record the transfer in that batch's close ledger and here, "or the rider is discharged in neither". The transfer is recorded in `B_TOKEN_WATCH_FOLLOWUP_MEMORY_CHANGE_LIST.md` (at the rider's line) and on `RUNNING_ISSUES` #1132.
+
+**Why:** a bare `install` over a live file rewrites every file on every run, so a one-minute timer could import a half-written module. Rider 3's timer stop (C1) covers the birth cap reader for one install; P8 makes every later install safe without it.
+
+**What changed (`token-watch/deploy/install_storage.sh`, worktree lines; re-cited at the P8 ref in the dispatch):**
+- **`swap_in()` (:67-72), with its comment (:56-66).** It returns without writing when the live file is byte-identical to the staged one **and** already `644 0 0` — **C-1**, mode and owner are part of the match. It compares with the **live** file, never the previous blob — **C-2** (the box-edit guard ignores carriage returns, so a skip keyed on the blob would leave CRs live and record a hash of bytes the box does not hold). Otherwise it removes any stale `<target>.new`, installs the staged file to `<target>.new` beside the target, and `mv -f`s it over the target — a rename on one filesystem, so a reader opens the old file or the new one, never a partial one. It never renames from the stage (the stage is under `/root`, the targets under `/opt` and `/etc`; a cross-filesystem rename is a copy).
+- **The C-3 refusal (:109-113), at the top of section 2, before anything touches the live tree.** Any `*.new` under `/opt/token-watch` (depth 2, so `ops/` and `tools/` are covered) or any `token-watch-*.new` in `/etc/systemd/system` refuses the run: it is a swap a killed run never finished. The message says each target still holds what it held before, and that the box-edit guard will name any file that run did replace. A failed `find` also refuses.
+  - **Scope choice, for you to rule on:** in `/etc/systemd/system` only `token-watch-*.new` counts, because other packages' units live there and a stranger's `.new` is not ours to refuse on. `swap_in`'s own `rm -f "$2.new"` covers the same file at each target in any case.
+- **Callers:** the file loop and the unit loop (:258-259) and the `INSTALLED` record (:270) now go in by `swap_in`. Untouched as you ruled: `DEST`/`UNITS` stay constants, and `daemon-reload`, the verify block and the :210 remediation text are unchanged.
+
+**Tests (`token-watch/tests/test_birthcap.py` §12c, behavioural — C-4).** §12c cuts `swap_in` and the C-3 block out of the installer text, runs them in a temp tree (owner dropped from `install`, the `644 0 0` match rewritten to the running user's ids), and checks:
+- (a) an identical file keeps its inode — the skip took;
+- (b) a changed file gets a new inode and the staged bytes; a file absent on the box is installed;
+- (c) an identical file at `chmod 600` comes back `644` — mode drift is repaired, not skipped. **Local run: SKIP** — the Windows checkout cannot hold 0600; Linux CI runs it;
+- (d) no `*.new` survives anywhere under the temp tree;
+- (e) **positive control** for C-3: a clean tree prints `CLEAN`; an unrelated `other.service.new` is not refused; `ops/b.py.new` and `token-watch-n.service.new` each make the run exit 1 with "an unfinished swap is on the box".
+- Plus two text checks: the `.new` install line and the `= "644 0 0" ]` match each occur once.
+- `test_install_history.py`: its `INSTALLED`-write anchor now reads the `swap_in` line, and `swap_in` is in its live-write verb list.
+
+**Clean suite:** 222 passed, 0 failed, exit 0 (one SKIP, case (c), above).
+
+**Mutants added (`mutate_birthcap.py`, after the P7 mutants) — your four plus one for the C-3 refusal:**
+1. `P8 C-1: the skip line is dropped (an identical file is rewritten every run)`
+2. `P8 C-1: the skip no longer compares bytes (a changed file is skipped)`
+3. `P8 C-1: the skip no longer checks mode and owner (a drifted mode is left)`
+4. `P8 C-2: the swap copies instead of renaming (the .new survives, the inode is kept)`
+5. `P8 C-3: a left-over .new no longer refuses the next run`
+
+Manifest entry #27 declared 155 → 160; `mutation-anchor-check.mjs --ci` exits 0 (48 harnesses, 0 findings).
+**Result:** local Windows run (8 workers, combined with gate A): 167 of 170 killed; the 3 survivors are the known Windows-only process-group mutants ("after the group kill, communicate() again", "the per-call timeout is not cut", "a timeout kills only the child"), which need POSIX process groups — Linux CI is the run of record. All five P8 mutants KILLED.
+
+## 9. Gate A response — Langston `1579333403613069384` (P1 PROCEED · P2 PROCEED with 2 conditions · P3 NOT CLEARED)
+
+Worktree line numbers below; re-cited at the gate-A ref in the re-dispatch.
+
+**CI pin, corrected as ruled.** `f29f79a12` has no run of its own, and neither has `72f8b828e`. The green of record for P1–P3 is run **47731413399 at the merge `cca07722e504b796eeee564b7c46fbf8e7037b68`**, which contains the fix (4/4). The P7 READY-AT push `bfa074ccb` is run 47739438508, 4/4 green; P7 `e967273fd` is covered by run 47738477520 at `b263e0aeb` (contains it), 4/4 green. The header line above is corrected to say this.
+
+**P1-1 — fixed, the "once" now reads the log as the count does.** `_event_call_at(records, reason, off_at)` (`birthcap.py:265`) returns the `requested_at` of the first logged call with that `reason` whose `requested_at >= off_at`. Before the leak check, the tick restores `off_retry_at` from an `off-retry` call (:611-614) and `off_escalated` from an `off-escalate` call (:616-617). A tick killed between its PUT and its state save therefore cannot re-arm the retry or the escalation.
+- Tests: the retry restored from the log with no state (and its control: an `off-retry` call before this `off_at` does not count); the same pair for the escalation.
+- Mutants: the retry restore disabled; the escalation restore disabled; the `requested_at >= off_at` bound dropped.
+
+**P2-1 — fixed by extending the flag, with one residual stated.** When the leak detector fires for the window's own OFF, the tick writes `leak_at` on the open window (:627-629). `_window_compare` sets `row["not_quiet"]` when `end_reason == "off-not-quiet"` **or** the window carries `leak_at`, and copies `leak_at` onto the row (:930-932). So a leaking OFF cut short by an applied replan (`end = "reopened"`) is counted in `not_quiet_windows`.
+- **Residual (stated, not fixed):** a window that has already closed `off` — a full silent minute after the grace, at or after the 120 s proof time — is gone when births resume later, so that leak is not on any window row. Its carrier is the `birthcap-off-failed-<event>` page, keyed on the same `off_at`, which still fires. OBJ-2 is about a window that never went quiet; this one did.
+- Tests: a leak followed by a replan to ON at off+4m gives `end == "reopened"`, `not_quiet` true, `leak_at` on the row, and `not_quiet_windows == 1`. The control (no leak, replan at off+90 s, before the proof time) gives `reopened`, `not_quiet` false, no `leak_at`, and `not_quiet_windows == 0`.
+- Mutants: `leak_at` never written; the `leak_at` arm of the flag dropped.
+
+**P2-2 — the two denominators are now both on the line.** The cumulative line carries `windows` (the summed, comparable windows), `not_quiet_windows` (counted over every kept window) and a new `kept_windows` (that count). The comment beside them (:986-987) says never to form `not_quiet_windows / windows`.
+- Test: the unpaired-window case, where `windows == 0` and `kept_windows == 1`.
+- Mutant: `kept_windows` counts `summed`.
+
+**P3-1 — fixed: the body is validated against the known-good set, never against absence.** `_WEBHOOK_BODY_FIELDS = tuple(BIRTHCAP_WEBHOOK_BODY)` (:315) — exactly the five keys of the full body. Before any disable, `missing = [k for k in _WEBHOOK_BODY_FIELDS if k not in w]` (:384); a listed webhook missing any of them is **not disabled** and goes to `left`, with the page naming the field and saying that a partial PUT is refused. The body sent is then every one of the five (:403).
+- **`encoding` is dropped.** It is not in `BIRTHCAP_WEBHOOK_BODY` (`config.py:450-456`), it was never read off a real response (P0 projected six fields, not it), and the pre-image written before the call keeps whatever the vendor listed, so a restore loses nothing.
+- Tests: a duplicate missing `txnStatus` is left with the field named and no PUT made; the sent body equals exactly the five keys.
+- Mutants: the missing-field check emptied together with a partial body; `encoding` added back to the field list.
+
+**P3-2 — fixed: a blocked escalation no longer spends the event.** `off_escalated` is set inside `book()` (:360), which runs only when a call is actually made. An escalation blocked by the ceiling makes no call, marks nothing, and runs again once the UTC day rolls.
+- Test: blocked on day 1 (no call, not marked), then escalates on day 2.
+- Mutant: the mark put back before the ceiling check.
+
+**P3-3 — fixed.** A listed item whose `webhookID` is missing, not a string, or empty goes to `left` as "(a listed webhook with no webhookID, url=…, active=…: never touched)" (:385-387). No vendor call is made on it.
+- Tests: the three no-id variants.
+- Mutant: the id check disabled.
+
+**P3-4 — residual stated, as ruled, in both places.** The LIST price was measured on the vendor's TOTAL meter (`creditsUsed`), while the charge is booked into `switch_charged`, which is compared against the `webhooks` bucket. That a LIST bills that bucket is an inference from the PUT (measured) and the existing GET charge. Bound: at most 100 per escalation call, on the census side — it can hide at most 100 of overbill in the cumulative leg and add at most 100 to the window's |dv − expected|, against a base in the thousands. Now written in the `BIRTHCAP_LIST_CREDITS` comment (`config.py:470-474`) and the `webhook_list` docstring (`providers.py:169-171`).
+
+**Suites (local, Windows):** `test_birthcap.py` 239 passed, 0 failed. Mutants: ten gate-A mutants added after the P8 five (manifest #27 declared 160 → 170). Six existing mutants re-anchored because gate A changed their target lines, each to the same behaviour at its new text: "another receiver" (now an `elif` after the no-id branch), "OUR body" (body now takes all five fields), "once per event" (the mark moved into `book()`; the old 4-space anchor matched twice), "not counted against today's calls" (book now opens with the mark), "retry repeats" (the P1-1 restore added a second `if not off_retry_at`), "never-quiet not counted" (the cumulative line gained `kept_windows`). `mutation-anchor-check.mjs --ci` exits 0: 48 harnesses, 1378 arms, 0 findings. **Result:** local Windows run (8 workers): 167 of 170 killed; all ten gate-A mutants and all six re-anchored mutants KILLED; the 3 survivors are the known Windows-only process-group mutants — Linux CI is the run of record.
