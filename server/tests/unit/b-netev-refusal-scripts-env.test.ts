@@ -29,3 +29,17 @@ describe('row-152 operator scripts load the environment before the database pool
     });
   }
 });
+
+// Step 9, second finding. The resolver script's import graph reaches signal_quality_evaluator, which starts the
+// performance monitor's and the data aggregator's intervals at module load. Those keep the event loop alive after
+// pool.end(), so on staging the pass finished and the process never exited. The script must end its own process
+// once main() settles, on success and on failure.
+describe('the row-152 resolver one-shot ends its own process', () => {
+  it('chains process.exit() after main() settles', () => {
+    const text = readFileSync(resolve(process.cwd(), 'server/scripts/b-netev-refusal-outcome-resolve.ts'), 'utf8');
+    const guardAt = text.indexOf('pathToFileURL(process.argv[1]).href === import.meta.url');
+    expect(guardAt).toBeGreaterThanOrEqual(0);
+    const entry = text.slice(guardAt);
+    expect(entry).toMatch(/main\(\)[\s\S]*\.catch\([\s\S]*\.finally\(\(\) => process\.exit\(\)\)/);
+  });
+});
