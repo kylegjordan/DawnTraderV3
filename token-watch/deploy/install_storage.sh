@@ -16,7 +16,7 @@
 #        its message names ONE repair, a sequence, not a choice: restore the files AND the unit files from that sha
 #        (both box-edit guards compare the live tree with it, so a bare re-run refuses), then fix the unit and re-run.
 #    No other CHECK runs between the first write and the record (tests/test_install_history.py fences this list, and
-#    fences that nothing between the seed and step 3 writes the live tree). An I/O failure of step 3 itself (install,
+#    fences that nothing between the seed and step 3 writes the live tree). An I/O failure of step 3 itself (swap_in,
 #    daemon-reload) stops the script under set -eu and leaves the same unrecorded state as (2), with the same repair.
 # ⛔ THE COLLECTOR FILES THE OPS JOBS LOAD ARE PINNED TOO (Step 4 condition 2, r3): the whole IMPORT CLOSURE, not
 #    the direct imports — config.py (the root, the cap and the warn line), tier.py (the one-hour guard), liveness.py
@@ -54,6 +54,22 @@ fail() { echo "FAIL $*" >&2; exit 1; }
 echo "$SHA" | grep -Eq '^[0-9a-f]{40}$' || fail "give the full 40-character sha"
 
 g() { runuser -u deploy -- git -C "$REPO" "$@"; }
+# ⛔ AN UNCHANGED FILE IS LEFT ALONE; A CHANGED ONE IS SWAPPED IN WHOLE (B-BIRTHCAP-OFF-GUARD P8, Langston's ruling on
+#    the B-TOKEN-WATCH-FOLLOWUP-MEMORY rider, Discord 1579327972467282022). A bare `install` over a live file rewrote
+#    every file on every run, so a one-minute timer could import a half-written module. swap_in SKIPS only when the
+#    live file is byte-identical to the staged one AND already 0644 root:root (C-1: mode and owner are part of the
+#    match). It compares with the LIVE file, never the previous blob (C-2): the box-edit guard ignores carriage returns,
+#    so a skip keyed on the previous blob would leave CRs live and record a hash of the staged bytes, not of the box.
+#    Otherwise it installs to <target>.new BESIDE the target and renames it over the target, so a reader opens the old
+#    file or the new one, never a partial one. The stage is under /root and the targets under /opt and /etc, so it
+#    never renames from the stage (a rename across filesystems is a copy). A *.new a killed run left is removed before
+#    each install, and refused at the start of the next run (C-3). tests/test_birthcap.py §12c drives this function.
+swap_in() {   # $1 = the staged file, $2 = the live target
+  if [ -f "$2" ] && cmp -s "$1" "$2" && [ "$(stat -c '%a %u %g' "$2")" = "644 0 0" ]; then return 0; fi
+  rm -f "$2.new"
+  install -o root -g root -m 0644 "$1" "$2.new"
+  mv -f "$2.new" "$2"
+}
 g fetch -q origin migration/aws-supabase
 g merge-base --is-ancestor "$SHA" origin/migration/aws-supabase || fail "$SHA is not on origin/migration/aws-supabase"
 
@@ -90,6 +106,11 @@ for f in $ALL; do g cat-file blob "$SHA:token-watch/$f" > "$stage/$f"; done
 for u in $UNIT_FILES; do g cat-file blob "$SHA:token-watch/systemd/$u" > "$stage/units/$u"; done
 
 # ── 2. check everything before touching the live tree ───────────────────────
+# P8 C-3: a *.new under the live tree is a swap that never finished -- a run killed between swap_in's install and its
+#    rename. The rename is swap_in's last step, so its target still holds what it held before.
+STALE=$(find "$DEST" -maxdepth 2 -name '*.new' && find "$UNITS" -maxdepth 1 -name 'token-watch-*.new') \
+  || fail "cannot search $DEST and $UNITS for an unfinished swap"
+[ -z "$STALE" ] || fail "an unfinished swap is on the box ($(echo $STALE)): a run was killed mid-install. Each target still holds what it held before, so remove the .new files and re-run; the box-edit guard then names any file that run did replace"
 for f in $ALL; do grep -q "$CR" "$stage/$f" && fail "the blob for $f carries a carriage return"; done
 for u in $UNIT_FILES; do grep -q "$CR" "$stage/units/$u" && fail "the blob for $u carries a carriage return"; done
 [ -f "$DEST/INSTALLED" ] || fail "$DEST/INSTALLED is missing: no previous reviewed install to compare the box with"
@@ -234,8 +255,8 @@ for f in $ALL; do python3 -m py_compile "$stage/$f" || fail "$f does not compile
   || fail "the staged tree does not import (a module-level assert in config/budget/liveness/birthcap, or ops/birthcap_mint, failed)"
 # ── 3. install ──────────────────────────────────────────────────────────────
 install -d -o root -g root -m 0755 "$DEST/ops" "$DEST/tools"
-for f in $ALL; do install -o root -g root -m 0644 "$stage/$f" "$DEST/$f"; done
-for u in $UNIT_FILES; do install -o root -g root -m 0644 "$stage/units/$u" "$UNITS/$u"; done
+for f in $ALL; do swap_in "$stage/$f" "$DEST/$f"; done
+for u in $UNIT_FILES; do swap_in "$stage/units/$u" "$UNITS/$u"; done
 systemctl daemon-reload
 for u in token-watch-cold-offbox.service token-watch-store-watch.service token-watch-feed-watch.service token-watch-followup.service token-watch-summary.service token-watch-birthcap.service; do   # a template cannot be verified bare
   systemd-analyze verify "$UNITS/$u" || fail "systemd-analyze rejects $u — files are in place but NOT recorded: INSTALLED still names $PREV, so the next run's guards will report every changed file and unit file as edited on the box. Restore the files AND the unit files from $PREV, then fix the unit and re-run this sha"
@@ -246,7 +267,7 @@ sep=""
 for f in $ALL; do record="$record$sep\"$f\":\"$(sha256sum "$DEST/$f" | cut -d' ' -f1)\""; sep=","; done
 for u in $UNIT_FILES; do record="$record$sep\"systemd/$u\":\"$(sha256sum "$UNITS/$u" | cut -d' ' -f1)\""; done
 echo "$record}}" > "$stage/INSTALLED"
-install -o root -g root -m 0644 "$stage/INSTALLED" "$DEST/INSTALLED"
+swap_in "$stage/INSTALLED" "$DEST/INSTALLED"
 hist_append "$stage/INSTALLED"
 echo "INSTALLED $SHA (declared $ACTOR_DECLARED, via $ACTOR_TRANSPORT). Timers are NOT enabled by this script: enable them after the first runs by hand"
 echo "(pre-audit P10):  systemctl enable --now token-watch-cold-offbox.timer token-watch-store-watch.timer"
