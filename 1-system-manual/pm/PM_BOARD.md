@@ -7,12 +7,13 @@ Every evidence cell is a commit sha, a Discord message id or a file path (Langst
 
 | owner | batch (master-plan place) | step | state | waiting on | last evidence (UTC, sha / message id / path) |
 |---|---|---|---|---|---|
-| OLD (CC-A) | row 1a B-PRUNE-REASON-AUDIT (#1114); row 152 Step 6 after the 12-07 02:30Z row-19 retake | 5 of 11 (CI) | waiting | CI; hold no deploy/restart from ~01:00Z | 598645d17, ba709a920, b9a241032 (T15 answers recorded) |
-| NEW (CC-B) | row 125 B-ACCUMULATION-GATE Part A in Observation; next item owed (KD-213) | 11 of 11 | moving (turn active 23:40Z) | Test Suite red on run 47713925337 (5a01e6ffc), Infra says row-125 LIVE1; rerun 47715357507 in progress | 23:35Z b19fc065d; get_session 23:40:53Z |
-| ANALYST (CC-C) | row 8 B-PAPER-STANDARD-REGISTRATION; row 156 r2 owed; 124b dry run 12-07 15:00-16:00Z | 2 of 11 (row 8 pre-audit at Langston) | waiting | Langston (row 8 Step 2) | 5d1374d6d; ask 1579275860001951887 |
-| Infra (CC-INFRA) | 19b B-BIRTHCAP-OFF-GUARD | 3 of 11 (P0 done; P1 built, commits when CI green) | moving | CI | 3cbee53be; Langston 1579275176149778433 |
+| OLD (CC-A) | row 1a B-PRUNE-REASON-AUDIT (#1114); row 152 Step 6 after the 12-07 02:30Z row-19 retake | 5 of 11 (CI) | waiting | CI; hold no deploy/restart from ~01:00Z until the retake | 598645d17, b9a241032 |
+| NEW (CC-B) | row 125 Part A Step 11 confirmed (in Observation, Part B after row 100); next item asked 00:41Z (KD-213) | step boundary | idle since 00:32Z, PM CHECK delivered | its own next item | 7dca4b4f8, eaf55026b; LIVE1 fix 6763ad4eb |
+| ANALYST (CC-C) | row 8 B-PAPER-STANDARD-REGISTRATION; row 156 r2 (05b0f5de8) at Langston; 8c placed; 124b dry run 12-07 15:00-16:00Z | 3 of 11 (row 8, Step 2 r5 PROCEED with C-1..C-5) | moving | - | 48b2e0c23, 45363917a |
+| Infra (CC-INFRA) | 19b B-BIRTHCAP-OFF-GUARD | 3 of 11 (P1-P3 committed) | moving | CI | 72f8b828e; follow-up on alert 6ad4cc9b queued 00:41Z |
 
 ## Deltas (newest first; older than 7 days move to the monthly archive)
+- 2026-12-07 00:41Z (hourly): usage 54% weekly; alerts COUNT 26, one FOLLOWUP (Infra, 6ad4cc9b token-watch store over 6 GiB, standing) sent; plan-sync COUNT 4|0. Red Test Suite cleared (NEW's LIVE1 fix 6763ad4eb; d1df92120 green). NEW closed row 125 Part A Step 11 and went idle: next item asked (KD-213). Row 8c carried into the sprint plan (db04852cf, ANALYST confirmed).
 - 2026-12-06 23:41Z (hourly): usage 52% weekly; alerts COUNT 27, no follow-up; plan-sync COUNT 4|0; all four moving or at a gate, no nudges. T15 (B) settled (#574 NEW, #634 OLD, #200 row 144a, #511(b) ANALYST). Test Suite red on 5a01e6ffc (run 47713925337), rerun on 6f96d6c65 in progress; NEW's next item and the red test to confirm next hour.
 - 2026-12-06 22:38Z (hourly): usage 49% weekly; alerts COUNT 27, no follow-up; plan-sync 1 drift (CC-C check 3: row 8 batch name absent from §2) fixed by naming rows 8 and 156 in §2 item 5; Infra idle since 21:41Z after 19b Step 2 PROCEED, nudge 1; NEW closed row 125 Part A into Observation, next item owed (turn ended 22:36Z, watched next hour); OLD 1a r2 at Langston; ANALYST row 8/156 scopes moving. Langston ruled the row 125 class alert himself (1579265598733549651), nothing for Kyle.
 - 2026-12-06 21:40Z (hourly): usage 46% weekly; alerts COUNT 25, no follow-up; plan-sync COUNT 4|0. OLD 1a at Step 4 changes; NEW 125 Step 8 at Langston; Infra 19b to Step 3; ANALYST idle since 19:53Z, nudge 1 (KD-213 wait-fill + ACKs). KD-215..221 acked by OLD, NEW, Infra.
