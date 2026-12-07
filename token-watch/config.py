@@ -463,7 +463,11 @@ BIRTHCAP_CONTROLLER_STALE_S = 300          # a minute timer silent this long is 
 BIRTHCAP_SWITCHES = f"{ROOT}/provenance/switches.jsonl"     # the weight record (OBJ-8)
 BIRTHCAP_PLANNED_OFF = f"{ROOT}/provenance/planned_off.jsonl"
 BIRTHCAP_TRUNCATED = f"{ROOT}/provenance/truncated_days.jsonl"
+BIRTHCAP_ESCALATIONS = f"{ROOT}/provenance/off_escalations.jsonl"  # pre-images of every webhook the OFF escalation disables (B-BIRTHCAP-OFF-GUARD P3)
 SWITCH_CREDITS = 100                 # per create/edit/delete/GET (pre-audit A3)
+# The vendor's LIST-webhooks call (B-BIRTHCAP-OFF-GUARD P0, Langston 1579275176149778433): an UPPER BOUND, n=1, one
+# webhook, one key — the meter moved 100 across the call, so the true price lies in (0, 100]. Never cite a lower bound.
+BIRTHCAP_LIST_CREDITS = 100
 SWITCH_SHARE_MAX = 0.08              # switching <= 8% of the GROSS day allowance (ruling 1, L-11)
 BIRTHCAP_W_MAX = 12
 BIRTHCAP_W_MIN = 4                   # below 4 the longest off-block exceeds ~4.5 h of one day
@@ -501,3 +505,6 @@ assert BIRTHCAP_W_MIN <= BIRTHCAP_W_MAX
 # birthcap.plan_cycle refuses such a schedule; this assert pins the constant.
 assert LIVENESS_GAP_SECONDS < 86400 // BIRTHCAP_W_MAX
 assert CREDITS["switch"] == SWITCH_CREDITS, "the ledger and the controller must charge one price per switch"
+# The ledger books EVERY admin call (PUT, GET, LIST) as one `switch` unit; a list priced differently needs its own
+# ledger kind first, or the journal under- or over-charges it silently.
+assert BIRTHCAP_LIST_CREDITS == SWITCH_CREDITS, "a list call is booked as one switch unit: give it its own ledger kind first"
