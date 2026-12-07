@@ -7,12 +7,13 @@ Every evidence cell is a commit sha, a Discord message id or a file path (Langst
 
 | owner | batch (master-plan place) | step | state | waiting on | last evidence (UTC, sha / message id / path) |
 |---|---|---|---|---|---|
-| OLD (CC-A) | row 152 B-NETEV-REFUSAL-INSTRUMENT Step 6 (row 19 CLOSED 19f8e92cb, gov check passed after 20c863e4a) | 6 of 11 (re-cut onto deployed 864127d7c) | moving | - | 1f306ce83, 19f8e92cb, 20c863e4a |
-| NEW (CC-B) | row 99 B-EPOCH-PARITY-FENCE (item 6), then 121 | 3 of 11 (Step 2 PROCEED 1579348450070368339) | moving | - | baf4095ba, d3f5a9232 |
-| ANALYST (CC-C) | row 8 B-PAPER-STANDARD-REGISTRATION; Kyle decision pack (nine settings) next to Kyle; 124b dry run 12-07 15:00-16:00Z | 8 of 11 (Step 7 record c782c58ab) | moving | Langston Step 8 | c782c58ab, 0adf181bc |
-| Infra (CC-INFRA) | 19b B-BIRTHCAP-OFF-GUARD; token-watch follow-up Step 9 | 4 of 11 (gate A fixes + P8 rider pushed) | moving | Langston gate A re-check | f0f6aaf3b |
+| OLD (CC-A) | row 152 B-NETEV-REFUSAL-INSTRUMENT Step 6 (row 19 CLOSED 19f8e92cb) | 6 of 11 (reviewed re-cut 63dd2aba7 placed on review branch) | moving | - | 7733f5544, 5eef3d4ff |
+| NEW (CC-B) | row 99 B-EPOCH-PARITY-FENCE (item 6), then 121 | 3 of 11 (building deploy A; POSITION in MEMORY_CC_B) | moving (no step commit yet this hour) | - | d3f5a9232; MEMORY_CC_B NOW line |
+| ANALYST (CC-C) | row 8 B-PAPER-STANDARD-REGISTRATION Step 10; 196a B-XSTOCK-ATR-RECORD Step 7 done; 124b dry run 12-07 15:00-16:00Z; Kyle decision pack next | 10 of 11 (row 8 governance 7927abc56; PM governance check running) | moving | - | 7927abc56, 755b8d47e, 1fa8dd5c2 |
+| Infra (CC-INFRA) | 19b B-BIRTHCAP-OFF-GUARD; token-watch follow-up Step 9 | 4 of 11 (gate A fixes + P8, change list READY-AT f0f6aaf3b) | waiting | Langston gate A re-check | 8f3b43d72, 05509db7d |
 
 ## Deltas (newest first; older than 7 days move to the monthly archive)
+- 2026-12-07 05:40Z (hourly): usage 71% weekly; alerts COUNT 26, no follow-up; plan-sync COUNT 4|0. OLD row 152 Step 6 re-cut placed (7733f5544); NEW row 99 Step 3 building; ANALYST row 8 Step 10 (7927abc56, PM governance check running) and 196a Step 7 complete (755b8d47e); Infra 19b gate A re-sent (8f3b43d72). All moving, no nudges.
 - 2026-12-07 04:40Z (hourly): usage 68% weekly; alerts COUNT 26, no follow-up; plan-sync COUNT 4|0. OLD closed row 19 (19f8e92cb); the shared MEMORY.md gap PM found is fixed (20c863e4a, added line describes #1024), governance check now passes; OLD on row 152 Step 6. NEW row 99 Step 2 PROCEED, into Step 3. ANALYST row 8 at Step 8. Infra 19b gate A fixes pushed (f0f6aaf3b). All moving, no nudges.
 - 2026-12-07 03:45Z (hourly): usage 65% weekly; alerts COUNT 27, no follow-up; plan-sync COUNT 4|0. OLD row 19 retake PASS, Step 8 PASS, Step 11 CONFIRMED by Langston 03:42Z, close commit owed, then row 152 Step 6; governance check on row 19 running. ANALYST row 8 Step 4 PROCEED and confirmed, into Step 5. Infra 19b gate A part sent back (P3). NEW in Step 2, no push since 02:15Z, watch next hour. No nudges.
 - 2026-12-07 02:39Z (hourly): usage 61% weekly; alerts COUNT 28, four FOLLOWUP lines (CC-A deploy drift d92423ce, 0e066248, c00423a2, 3bb19878) asked of OLD in one PM CHECK; plan-sync COUNT 4|0. NEW row 99 Step 1 PROCEED, into Step 2; ANALYST row 8 Step 4 sent back, iterating; its nine-item Kyle decision pack (d7ba82465) comes to Kyle after Langston's Step 4; Infra 19b P7. OLD at the 02:30Z retake, no post yet. No nudges.
