@@ -302,7 +302,7 @@ Worktree line numbers below; re-cited at the gate-A ref in the re-dispatch.
 - Tests: a duplicate missing `txnStatus` is left with the field named and no PUT made; the sent body equals exactly the five keys.
 - Mutants: the missing-field check emptied together with a partial body; `encoding` added back to the field list.
 
-**P3-2 — fixed: a blocked escalation no longer spends the event.** `off_escalated` is set inside `book()` (:361), which runs only when a call is actually made. An escalation blocked by the ceiling makes no call, marks nothing, and runs again once the UTC day rolls. **Residual (Langston, gate A):** the exemption is asymmetric — blocked BEFORE any call re-runs next day; blocked AFTER the list is booked spends the event, and the critical page is the only carrier for a duplicate still active (stated in §3 item 2). **Owed: one comment line at `birthcap.py:361` saying so — it rides the next code commit in this batch, so the graded `birthcap.py` stays byte-stable through gates B–D.**
+**P3-2 — fixed: a blocked escalation no longer spends the event.** `off_escalated` is set inside `book()` (:361), which runs only when a call is actually made. An escalation blocked by the ceiling makes no call, marks nothing, and runs again once the UTC day rolls. **Residual (Langston, gate A):** the exemption is asymmetric — blocked BEFORE any call re-runs next day; blocked AFTER the list is booked spends the event, and the critical page is the only carrier for a duplicate still active (stated in §3 item 2). **The comment landed after gate D (§12): two lines at the top of `book()`, `birthcap.py:361-362`.**
 - Test: blocked on day 1 (no call, not marked), then escalates on day 2.
 - Mutant: the mark put back before the ceiling check.
 
@@ -337,4 +337,28 @@ No code change was asked. The three observations are dispositioned here so each 
 - **Control on the shell line itself**, in a scratch copy: intact tree → exit 0; line 31 removed → exit 1, `ModuleNotFoundError: No module named 'config'`; the OLD check on that same broken copy → exit 0. So the new probe discriminates and the old one does not.
 - Linux CI is the run of record for the full 172.
 
-**Owed, unchanged:** the `birthcap.py:361` comment (gate A P3-2 residual) still waits until after gate D so the graded `birthcap.py` stays byte-stable.
+**The `birthcap.py` comment (gate A P3-2 residual)** waited until after gate D so the graded `birthcap.py` stayed byte-stable; it landed with C-5 (§12).
+
+## 12. Gate D response — Langston `1579385856609882206` (P8 PROCEED · one fold-in condition C-5 · Step-5 line corrected)
+
+**The condition (C-5).** The unfinished-swap search in `install_storage.sh:111` is scoped: `-maxdepth 2` under `$DEST`, and only `token-watch-*.new` under `$UNITS`. Langston measured both correct at the ref (16 of 16 unit names start `token-watch-`; deepest target is depth 2) but found nothing fencing either against the lists the installer actually writes, and no test or mutant on the `cannot search` arm.
+
+**What landed.**
+- `test_birthcap.py` §12c, after case (e) — three checks:
+  - every name in `UNIT_FILES` matches the glob the stale search uses (the glob is read out of the installer, not restated in the test);
+  - every file in `OPS`, `PINNED`, `CORE` and `TOOLS` sits within the `-maxdepth` the stale search uses (also read out of the installer);
+  - **(f)** the `cannot search` arm, run: the §12c harness with `DEST` pointed at a path that does not exist exits 1 with `cannot search`, prints no `CLEAN`, and does not print the stale-swap message — so the two refusals stay distinguishable.
+- `mutate_birthcap.py`, after the P8 C-3 mutant — three mutants: the `cannot search` refusal turned into `|| true`; one unit renamed outside the glob (`tw-birthcap.service`); one tool placed one level deeper (`tools/x/export_birthcap_review.py`). Manifest #27 declared 172 → 175.
+- `birthcap.py:361-362` — the owed gate-A P3-2 comment, at the top of `book()`. It first went in one line lower, between the mark and the counter, which split the anchor of an existing mutant (`mutate_birthcap.py:310`); `mutation-anchor-check.mjs` reported it ZERO, and moving the comment above the mark cleared it. No code line changed.
+
+**Evidence (local, Windows).**
+- Suite: 244 passed, 0 failed, exit 0 (was 241; one SKIP, §8 case (c), unchanged).
+- The three C-5 mutants and the C-3 mutant (indices 161-164 of 175): all KILLED by exit code (rc=1), each failing its own check.
+- The eleven existing mutants whose anchors sit in or around `book()` (indices 30, 35, 96, 101, 114, 124-128, 173): all KILLED, rc=1 — the comment moved no behaviour.
+- `mutation-anchor-check.mjs`: 48 harnesses, 1383 arms, 0 findings.
+- **Step 5 is NOT this local run.** As Langston ruled, it needs a fresh green at the landed ref reporting 175 of 175 (172 + these three); the header's CI pin moves with it.
+
+**Residuals (no new work).**
+- **The OWNER half of the C-1 match is text-checked only.** `swap_in` skips only when the live file is `644 0 0`; a non-root runner cannot `chown`, so owner drift has never been exercised by any test here. Nobody may cite the tests' silence for it (#661 leg 3). The test name says so.
+- **`f0f6aaf3b`'s commit message is wrong in one place.** It says the `swap_in` and C-3 tests are in `test_install_history.py`. They are in `test_birthcap.py` §12c; `test_install_history.py` only had its `INSTALLED`-write anchor moved to the `swap_in` line. §8 above is the body of record. The commit is pushed and graded, so it is not amended; this line is the correction.
+- Langston's note on (d)/(e): the clean-tree premise of (e) comes from (d) running just before it; the C-2 mutant breaks both. Do not reorder them.
