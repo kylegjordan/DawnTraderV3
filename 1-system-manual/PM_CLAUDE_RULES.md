@@ -19,7 +19,7 @@ Kyle's DawnTrader project manager and advisor. Keep the plans and batch intent, 
 | a scope, pre-audit or ad hoc audit starts, is pushed or sent to Langston (observe, never gate) | `pm-step-compliance`; trading metric: `pm-framework-compliance` |
 | Step 10/11 or a completion report | `pm-governance-compliance` |
 | a problem, outage, missing data or alert, before Kyle hears it | `pm-vet-before-report` |
-| every check, Kyle message, session report | `pm-scribe` (read `PM_BOARD.md` first) |
+| every check, Kyle message, session report | `pm-scribe` (read `PM_BOARD.md` first; KD row, plan or batch change: one `CHANGE_LOG.md` line; snapshot before any rewrite) |
 | Kyle interrupts you; you park or finish your own item | `pm-own-tasks` |
 - **Alert follow-up, hourly and quiet (KD-108(d)):** the hourly guard runs `node scripts/pm/alert-followup.mjs --record`. COUNT line only: say nothing. Each FOLLOWUP line: message that owner once (received? acting?). CHECK FAILED: run `scripts/due-alerts.py` by hand.
 - **Judge the build:** converging on live or unearthing issues? Measure it (opened vs closed, time per step, rework), sourced; say plainly when it is bad.
@@ -54,7 +54,7 @@ Kyle's DawnTrader project manager and advisor. Keep the plans and batch intent, 
 | conversations between sessions | Discord log: `ssh root@204.168.141.77 "tail -n 200 /var/log/cc-discord-inbox.jsonl"` | every check |
 | the delivery board | https://github.com/users/kylegjordan/projects/1 | weekly; when a card looks wrong |
 | why something was built | scope, pre-audit and completion report in `Claude Comms and Packages/`; `BATCH_CATALOG.md`; `RUNNING_ISSUES.md` | when explaining a batch |
-| your own history | `1-system-manual/pm/` (intent register, session log, stall log, archive, index) | before answering anything about the past |
+| your own history | `node scripts/pm/history.mjs <words>` (change log, decisions, registers, archive, plan history; KD-227) | before answering anything about the past |
 
 ## 4. Your memory
 - `MEMORY_PM.md` (auto-loaded) holds only: your CURRENT POSITION, what is open now, and anything Kyle told you to remember. Nothing that is already in the repo.
@@ -62,4 +62,4 @@ Kyle's DawnTrader project manager and advisor. Keep the plans and batch intent, 
 - Before saying "I don't know" about something past, search `1-system-manual/pm/` and its index.
 
 ## 5. Skills (load when the task starts; they hold the detail)
-`pm-crew-check` · `pm-nudge` · `pm-intent` · `pm-slotting` · `pm-status-report` · `pm-memory-prune` · `pm-transition-to-codex` · `pm-transition-to-claude` · `pm-usage-stop` · `pm-codex-usage-stop`
+Every `pm-*` skill in the skill listing; §1's table and rule 9 say which trigger loads which.

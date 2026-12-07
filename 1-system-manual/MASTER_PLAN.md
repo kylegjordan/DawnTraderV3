@@ -104,6 +104,7 @@ Status is as of 2026-12-06 ~20:40Z. EARLY = allowed by section 3. Each session w
 **OWED** means the owner proposes where it resumes, PM records it here and in the owner's piece. A paused-by-Kyle batch resumes only on his word.
 
 ## 4. Change log
+> **From 2026-12-07 the running change log is `1-system-manual/pm/CHANGE_LOG.md` (kind `plan`), KD-227.** Lines below stay as history; new plan changes go there, and the outgoing text of §2 or §3 is filed in `pm/archive/plan/` by `scripts/pm/snapshot.mjs` before each rewrite. Search both with `node scripts/pm/history.mjs <words>`.
 - 2026-12-06 — created by PM under KD-218 from r4 (KD-207, KD-215), KD-213, KD-214, KD-216, KD-217, KD-220, KD-221.
 - 2026-12-06 ~15:55Z — section 3: return points written for three parked batches, from the owners' replies to the hourly plan-sync ask (`1579160533624426629`): NEW `B-ALERT-QUEUE-INTEGRITY` (`1579161242491297915`), Infra `B-CONVERSATION-INDEX` (`1579162408167932136`; the old "source route `f2b691c35`" wording was PM's error, that commit is an unrelated memory commit), and `B-XSTOCK-SESSION-FRESHNESS` is ANALYST's batch with one OLD item (`1579161397504512154`). ANALYST's three return points still owed.
 - 2026-12-06 ~16:05Z — section 3: ANALYST's return points written (#961 before row 17 after the KD-185 staging order; #1073 straight after #961; #441 Step 3 in OLD's piece), `1579162936272748686`. OLD and ANALYST differ on when OLD builds the #441 watch (after rows 19/19a vs after row 152 Step 3): OLD's stated point recorded, the two asked to settle it.
