@@ -1037,6 +1037,14 @@
   {
    "path": "server/tests/unit/b79-0n-hygiene-null-reason-import-hygiene.test.ts",
    "reason": "strips the repo root from a path (file.replace(repoRoot, \"\")); not a mutation (found by the identifier shape, F-A)"
+  },
+  {
+   "path": "server/tests/integration/b-epoch-parity-fence.test.ts",
+   "reason": "self-asserting fence: it mutates an in-memory copy of the getLifetimeScoreboard WHERE clause, never the source file, and asserts each anchor occurs exactly once before replacing: replaceOnce() for the interpolations, countOf(where, anchor) for each P2.2 leg arm (row 99 B-EPOCH-PARITY-FENCE)",
+   "requires": [
+    "if (n !== 1) throw new Error(`[${TAG}] expected exactly one ${what} in the extracted clause, found ${n}`);",
+    "expect(countOf(where, anchor), `anchor of ${name} occurs exactly once`).toBe(1);"
+   ]
   }
  ],
  "unchecked": [
