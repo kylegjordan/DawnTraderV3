@@ -124,9 +124,15 @@ COMMENT ON COLUMN vts_open_trades.calibration_epoch IS
   'Never updated. 0 = unstamped.';
 
 -- 2. The source the VTS row's epoch was resolved against.
+-- The column is added bare and its CHECK NOT VALID (Langston Step-4 R-4): a CHECK added in the same ALTER would verify
+-- every existing row with a scan of vts_open_trades (291,338 rows, 336 MB measured 2026-12-07) while this transaction
+-- holds ACCESS EXCLUSIVE on the three trade tables. NOT VALID skips that scan but is enforced on every insert and
+-- update from this COMMIT on; the existing rows all hold the DEFAULT 'vts'. File A2 runs VALIDATE CONSTRAINT in its own
+-- transaction, where it takes SHARE UPDATE EXCLUSIVE, which does not block readers or writers.
 ALTER TABLE vts_open_trades
-  ADD COLUMN calibration_source text NOT NULL DEFAULT 'vts'
-  CONSTRAINT vts_open_trades_calibration_source_check CHECK (calibration_source IN ('vts', 'paper_sim', 'live'));
+  ADD COLUMN calibration_source text NOT NULL DEFAULT 'vts';
+ALTER TABLE vts_open_trades
+  ADD CONSTRAINT vts_open_trades_calibration_source_check CHECK (calibration_source IN ('vts', 'paper_sim', 'live')) NOT VALID;
 
 COMMENT ON COLUMN vts_open_trades.calibration_source IS
   'B-EPOCH-PARITY-FENCE: the learning source calibration_epoch was resolved against: vts for a VTS trade, paper_sim or '
@@ -366,9 +372,11 @@ BEGIN
   SELECT string_agg(asset_class || '/' || constant_name, ', ') INTO bad FROM module_constants
    WHERE module_name = 'calibration_epoch'
      AND (exchange <> '*' OR strategy <> '*' OR regime <> '*'
-          OR jsonb_typeof(value) <> 'number'
-          OR (value)::text::numeric <> trunc((value)::text::numeric)
-          OR (value)::text::numeric < 1);
+          -- CASE, not OR: SQL does not promise left-to-right evaluation, so the numeric cast must sit behind the type
+          -- test or a non-number value could raise a cast error in place of this exception.
+          OR CASE WHEN jsonb_typeof(value) = 'number'
+                  THEN (value)::text::numeric <> trunc((value)::text::numeric) OR (value)::text::numeric < 1
+                  ELSE true END);
   IF bad IS NOT NULL THEN
     RAISE EXCEPTION 'B-EPOCH-PARITY-FENCE: calibration_epoch rows off the (*,*,*) scope or not a whole number >= 1: %', bad;
   END IF;
@@ -407,7 +415,7 @@ BEGIN
     RAISE EXCEPTION 'B-EPOCH-PARITY-FENCE: ledger end differs from the live epoch: %', bad;
   END IF;
 
-  -- Counts: creations = cells; rows = creations + sum(live - first creation value).
+  -- Count: one creation row per live cell.
   SELECT count(*) INTO n FROM calibration_epoch_boundaries WHERE kind = 'creation';
   IF n <> (SELECT count(*) FROM module_constants WHERE module_name = 'calibration_epoch') THEN
     RAISE EXCEPTION 'B-EPOCH-PARITY-FENCE: expected one creation per cell, found %', n;

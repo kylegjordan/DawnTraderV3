@@ -42,6 +42,25 @@ A trade opened under epoch N and closed after a bump to N+1 feeds the N+1 Welfor
 
 ---
 
+## STEP 4 PART 1 FOLDS (Langston `1579413777915580458`: PROCEED five of six, REVISE R-1 to R-4)
+
+Fold commit on top of `3e49a1eb1`. Unit tests: the six `b-epoch-parity-fence-*` files, 79 pass; mutation-anchor check 0 findings; tsc 314 = baseline.
+
+| item | what changed | where |
+|---|---|---|
+| **R-1** live rows off the `(*,*,*)` scope, duplicate live cells, duplicate ledger rows | The live read now computes `in_scope` (exchange, strategy and regime all `'*'`, NULL-safe) and returns the scope text. An off-scope row is its own break and never takes the cell; a second in-scope row for one cell is a break (the cell compares on its first row, not the last written); a second ledger row with the same cell and `to_epoch` is a break. Before: a `Map.set` per row, so the last row read silently won. | `calibration-epoch-ledger-check.ts` `findLedgerBreaks` section 0, `defaultReadLive`; tests R-1 x3 |
+| **R-2** a connection-class read failure | Rethrown, so `withBootRetry` (`server/index.ts:307`) re-runs the warm-up, using the same predicate it retries on (`isDbConnectionClassError`, `server/db-outage.ts:58`). Any other read failure stays BLIND and alerted. Before: every read failure became BLIND, so a transient outage at boot raised a false blind alert and was never retried. | `checkCalibrationEpochLedger` catch, `defaultIsRetryable`; tests R-2 x2 |
+| **R-3** the clearing edge | Both alert bodies end with `LEDGER_ALERT_CLEARING`: resolve on the first boot that logs "calibration-epoch ledger reconciles to live"; never ack (an ack keeps the dedupe key blocked). | `LEDGER_ALERT_CLEARING`; drift and blind tests assert it |
+| **R-4** the CHECK on `vts_open_trades` (291,338 rows / 336 MB) | Taken as your option (b). File A adds the column bare and the CHECK `NOT VALID` (no scan under the ACCESS EXCLUSIVE transaction; enforced on every write from A's COMMIT). File A2 runs `VALIDATE CONSTRAINT` in its own transaction, FIRST, before either UPDATE takes a row lock, so no row lock is held across the scan; A2's post-check asserts `pg_constraint.convalidated`. The P7.6 source-list test still finds the CHECK (it matches `name CHECK (col IN (...))`, which the new statement keeps). Rollbacks unchanged: A's rollback drops the column, which drops the constraint. | migration A §2, A2 header + VALIDATE + `$check$` |
+| **N-3** | Header now states P7.6 cannot see a rollback file that reverts `module_constants` (the fence reads forward migrations only). | `calibration-epoch-ledger-check.ts` header |
+| **`:366-371` nit** | The P7.4(1) whole-number test is a `CASE WHEN jsonb_typeof(value) = 'number' THEN … ELSE true END`, so the numeric cast can never run on a non-number (SQL does not promise OR order). | migration A P7.4(1) |
+| **N-4 comment** | "rows = creations + sum(...)" removed; the comment now says what the assert checks: one creation row per live cell. | migration A, final DO block |
+| **N-1, N-2** | Carried to Step 6, unchanged: N-2 = state the retention sweep's actual daily schedule and the window chosen, not "check the crontab". | Step 6 |
+
+**Straddling closes:** your third option, quarantine and label, goes to Kyle as a PROPOSAL for his agreed list (owner CC-B), not a slot; no code in deploy A. The straddler rate (closes whose open epoch differs from the epoch at close) is added to deploy A's observation read.
+
+---
+
 ## WHAT CHANGED, BY PLAN ITEM
 
 ### P1 — one filter value for the scoreboard epoch (`server/storage.ts`)

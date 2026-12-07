@@ -31,6 +31,11 @@
 -- (the old shadow open does not write calibration_source, so they take the DEFAULT 'vts'). File B mops those up with
 -- the same mapping and then asserts, permanently, that no shadow row carries 'vts'.
 --
+-- VALIDATE (Langston Step-4 R-4): file A adds vts_open_trades_calibration_source_check NOT VALID so its ACCESS EXCLUSIVE
+-- transaction does not scan 336 MB. It is validated here, FIRST, before either UPDATE takes a row lock: VALIDATE
+-- CONSTRAINT takes SHARE UPDATE EXCLUSIVE, which blocks neither reads nor the old code's writes, and running it before
+-- the UPDATEs means no row lock is held across the scan. Every value A2 writes (paper_sim, live) is in the CHECK.
+--
 -- lock_timeout 5 s: a wedged row lock fails the deploy rather than stalling it.
 -- Rollback: 2026-12-07-b-epoch-parity-fence-a2-shadow-source-rollback.sql — run it BEFORE file A's rollback.
 
@@ -63,6 +68,8 @@ BEGIN
 END
 $guard$;
 
+ALTER TABLE vts_open_trades VALIDATE CONSTRAINT vts_open_trades_calibration_source_check;
+
 -- Closed shadow rows first (no running-code updater).
 UPDATE vts_open_trades
    SET calibration_source = CASE context->>'mode' WHEN 'paper' THEN 'paper_sim' WHEN 'live' THEN 'live' END
@@ -93,6 +100,15 @@ BEGIN
      AND calibration_source <> CASE context->>'mode' WHEN 'paper' THEN 'paper_sim' WHEN 'live' THEN 'live' END;
   IF n <> 0 THEN
     RAISE EXCEPTION 'B-EPOCH-PARITY-FENCE A2: % shadow rows carry a source that does not match their mode', n;
+  END IF;
+  -- And the source CHECK is validated, not merely enforced on new writes.
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+     WHERE conname = 'vts_open_trades_calibration_source_check'
+       AND conrelid = 'public.vts_open_trades'::regclass
+       AND convalidated
+  ) THEN
+    RAISE EXCEPTION 'B-EPOCH-PARITY-FENCE A2: vts_open_trades_calibration_source_check is not validated';
   END IF;
   -- And no non-shadow row was touched.
   SELECT count(*) INTO n FROM vts_open_trades

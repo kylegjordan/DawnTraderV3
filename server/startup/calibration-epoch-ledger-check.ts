@@ -13,8 +13,14 @@
  *      break rather than rounded (`getCalibrationEpoch` refuses such a value anyway, P5.2).
  *
  * WHY IT EXISTS AT BOOT (pre-audit F-1, P7.5): the migration-side static fence (P7.6) reads migration files and cannot
- * see a raw hand UPDATE of module_constants — 4 of the 20 historical bumps were exactly that. A hand bump that skips
- * the ledger shows up here as a live value past the cell's last to_epoch. This is the detector for that class.
+ * see a raw hand UPDATE of module_constants — 4 of the 20 historical bumps were exactly that — nor a rollback file that
+ * reverts module_constants (the fence reads forward migrations only). A hand bump or a rollback that skips the ledger
+ * shows up here as a live value that differs from the cell's last to_epoch. This is the detector for that class.
+ *
+ * SCOPE AND DUPLICATES (Step 4 R-1): the live read computes in SQL whether each calibration_epoch row sits on the
+ * (exchange, strategy, regime) = ('*','*','*') scope. A row off that scope is reported as its own break and kept out of
+ * the cell comparison (so it can neither stand in for, nor overwrite, the real cell); a cell key that appears twice on
+ * either side is reported as a break rather than one row silently replacing the other.
  *
  * WHAT IT DOES ON A BREAK: logs, and raises ONE warning on the operational alert queue (the crew's §10.5 read). It does
  * NOT refuse boot and does NOT write the ledger. Recovery is crew work: a `writer-unrecovered` ledger row citing the
@@ -22,7 +28,13 @@
  * operational queue only, not the website banner — the disposition is a crew action, and no user-facing page should
  * carry a governance-record gap.
  *
- * A check that cannot run is reported as such (a separate "blind" alert), never read as clean.
+ * A check that cannot run is reported as such (a separate "blind" alert), never read as clean. A CONNECTION-class read
+ * failure is NOT blind (Step 4 R-2): it is rethrown so the enclosing withBootRetry('settings warm-up (B72)') waits for
+ * the database and re-runs the step, exactly as for every other boot read. Blind is only for a failure a retry cannot
+ * fix — a missing relation, a parse failure, a permission refusal.
+ *
+ * CLEARING EDGE (Step 4 R-3): both alerts resolve on the first boot that logs "calibration-epoch ledger reconciles to
+ * live". Neither is acknowledged: an ack would hide the next occurrence behind the same dedupe key.
  */
 
 export interface LedgerRow {
@@ -37,6 +49,10 @@ export interface LiveEpochRow {
   constant_name: string;
   asset_class: string;
   value: number | string | null;
+  /** Computed in SQL: exchange, strategy and regime are all '*'. Only `true` counts as on scope. */
+  in_scope: boolean;
+  /** exchange/strategy/regime, for the break line of an off-scope row. */
+  scope: string;
 }
 
 const cellKey = (source: string, assetClass: string) => `${source}|${assetClass}`;
@@ -49,14 +65,35 @@ export function findLedgerBreaks(ledger: readonly LedgerRow[], live: readonly Li
   const breaks: string[] = [];
 
   const byCell = new Map<string, LedgerRow[]>();
+  const ledgerKeys = new Map<string, number>();
   for (const row of ledger) {
     const k = cellKey(row.source, row.asset_class);
     const list = byCell.get(k);
     if (list) list.push(row);
     else byCell.set(k, [row]);
+    const dupKey = `${k}|${row.to_epoch}`;
+    ledgerKeys.set(dupKey, (ledgerKeys.get(dupKey) ?? 0) + 1);
   }
+  // 0. Scope and duplicates (R-1). An off-scope live row is its own break and never enters the cell map; a duplicate
+  //    live cell is a break and the cell is then compared on its FIRST row only, so the report is deterministic.
   const liveCells = new Map<string, LiveEpochRow>();
-  for (const row of live) liveCells.set(cellKey(row.constant_name, row.asset_class), row);
+  const liveDupes = new Map<string, number>();
+  for (const row of live) {
+    const k = cellKey(row.constant_name, row.asset_class);
+    if (row.in_scope !== true) {
+      breaks.push(`cell ${k}: live calibration_epoch row off the (*,*,*) scope (${row.scope}), value ${String(row.value)}`);
+      continue;
+    }
+    if (liveCells.has(k)) liveDupes.set(k, (liveDupes.get(k) ?? 1) + 1);
+    else liveCells.set(k, row);
+  }
+  for (const k of Array.from(liveDupes.keys()).sort()) {
+    breaks.push(`cell ${k}: ${liveDupes.get(k)} live calibration_epoch rows on the (*,*,*) scope, expected one`);
+  }
+  for (const k of Array.from(ledgerKeys.keys()).sort()) {
+    const n = ledgerKeys.get(k)!;
+    if (n > 1) breaks.push(`ledger ${k.replace(/\|([^|]*)$/, ' to_epoch $1')}: ${n} rows, expected one`);
+  }
 
   // 1. Cells, both directions.
   for (const k of Array.from(byCell.keys()).sort()) {
@@ -103,7 +140,14 @@ export interface LedgerCheckDeps {
   readLedger: () => Promise<LedgerRow[]>;
   readLive: () => Promise<LiveEpochRow[]>;
   raiseAlert: (opts: { title: string; body: string; dedupeKey: string; metadata: Record<string, unknown> }) => Promise<void>;
+  /** True for a database-connection failure that withBootRetry re-runs (R-2). Default: the shared outage predicate. */
+  isRetryable?: (err: unknown) => Promise<boolean> | boolean;
 }
+
+/** The sentence both alert bodies carry (R-3): the clearing edge, and why the alert is not acknowledged. */
+export const LEDGER_ALERT_CLEARING =
+  'Resolve on the first boot that logs "calibration-epoch ledger reconciles to live"; do not acknowledge — an ack ' +
+  'would hide the next occurrence behind the same dedupe key.';
 
 export const LEDGER_DRIFT_DEDUPE_KEY = 'calibration-epoch-ledger-drift';
 export const LEDGER_BLIND_DEDUPE_KEY = 'calibration-epoch-ledger-check-blind';
@@ -122,10 +166,16 @@ async function defaultReadLedger(): Promise<LedgerRow[]> {
 async function defaultReadLive(): Promise<LiveEpochRow[]> {
   const { db } = await import('../db.js');
   const { sql } = await import('drizzle-orm');
+  // R-1: the scope test is computed here, in SQL, and every row is returned so an off-scope row is COUNTED as a break
+  // by findLedgerBreaks rather than dropped. The scope columns are NOT NULL in the schema; the coalesce makes a NULL
+  // off scope anyway rather than trusting that.
   const res = await db.execute(sql`
-    SELECT constant_name, asset_class, value::text AS value
+    SELECT constant_name, asset_class, value::text AS value,
+           coalesce(exchange = '*' AND strategy = '*' AND regime = '*', false) AS in_scope,
+           coalesce(exchange, 'NULL') || '/' || coalesce(strategy, 'NULL') || '/' || coalesce(regime, 'NULL') AS scope
       FROM module_constants
      WHERE module_name = 'calibration_epoch'
+     ORDER BY constant_name, asset_class, exchange, strategy, regime
   `);
   return ((res as any).rows ?? []) as LiveEpochRow[];
 }
@@ -143,10 +193,16 @@ async function defaultRaiseAlert(opts: { title: string; body: string; dedupeKey:
   });
 }
 
+async function defaultIsRetryable(err: unknown): Promise<boolean> {
+  const { isDbConnectionClassError } = await import('../db-outage.js');
+  return isDbConnectionClassError(err);
+}
+
 const defaultDeps: LedgerCheckDeps = {
   readLedger: defaultReadLedger,
   readLive: defaultReadLive,
   raiseAlert: defaultRaiseAlert,
+  isRetryable: defaultIsRetryable,
 };
 
 export type LedgerCheckOutcome =
@@ -155,7 +211,8 @@ export type LedgerCheckOutcome =
   | { status: 'blind'; error: string };
 
 /**
- * Runs the check. NEVER throws: every path returns an outcome, and an alert that fails to write is logged.
+ * Runs the check. Throws ONLY a connection-class read failure, so withBootRetry re-runs the warm-up (R-2); every other
+ * path returns an outcome, and an alert that fails to write is logged.
  */
 export async function checkCalibrationEpochLedger(deps: LedgerCheckDeps = defaultDeps): Promise<LedgerCheckOutcome> {
   let ledger: LedgerRow[];
@@ -163,6 +220,7 @@ export async function checkCalibrationEpochLedger(deps: LedgerCheckDeps = defaul
   try {
     [ledger, live] = await Promise.all([deps.readLedger(), deps.readLive()]);
   } catch (err) {
+    if (await (deps.isRetryable ?? defaultIsRetryable)(err)) throw err;
     const error = err instanceof Error ? err.message : String(err);
     console.warn(`[B-EPOCH-PARITY-FENCE][warmup] calibration-epoch ledger check could NOT run (not a clean read): ${error}`);
     try {
@@ -170,7 +228,7 @@ export async function checkCalibrationEpochLedger(deps: LedgerCheckDeps = defaul
         title: 'Calibration-epoch ledger check could not run at boot',
         body:
           `The boot check that compares calibration_epoch_boundaries with the live calibration_epoch settings could not ` +
-          `read one of them: ${error}. Its silence this boot is not a clean result. Boot continued.`,
+          `read one of them: ${error}. Its silence this boot is not a clean result. Boot continued. ${LEDGER_ALERT_CLEARING}`,
         dedupeKey: LEDGER_BLIND_DEDUPE_KEY,
         metadata: { error },
       });
@@ -193,7 +251,8 @@ export async function checkCalibrationEpochLedger(deps: LedgerCheckDeps = defaul
       body:
         `The boundary ledger and the live calibration_epoch settings disagree:\n- ${breaks.join('\n- ')}\n` +
         `Most likely cause: an epoch was changed by hand without a ledger row. Recovery: a writer-unrecovered ledger ` +
-        `row citing the live row, through a reviewed migration (B-EPOCH-PARITY-FENCE pre-audit P7.4/P7.5). Boot continued.`,
+        `row citing the live row, through a reviewed migration (B-EPOCH-PARITY-FENCE pre-audit P7.4/P7.5). Boot continued. ` +
+        LEDGER_ALERT_CLEARING,
       dedupeKey: LEDGER_DRIFT_DEDUPE_KEY,
       metadata: { breaks },
     });
