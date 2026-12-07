@@ -31,6 +31,17 @@
 -- CRYPTO ENTRY (r2): crypto_spot entry_fill_policy has been 'maker_only' since 2026-10-15 (module_constants
 --   maker_taker, statement 3 reads it live) ⇒ ZERO crypto taker entries are possible. That cell reads
 --   UNEXERCISABLE, not PASS and not INCONCLUSIVE; the r14 dry-run PASS (n 69, Sep window) is uninformative for today.
+-- J-1 (r3, Langston Step-4 r2 PROCEED 1579331426438873121): the verdict keys on (asset_class, leg). xStock
+--   entry:direct_taker is UNGRADED on construction: the xStock book is ONE level a side (depth-source.ts:155,:181,:189)
+--   and openFill returns the VWAP over filled levels, a shortfall becoming 'partial', never a worse price
+--   (order-placer.ts:69-91) - so the paper entry fill IS the snapshot ask and the cell holds no crossing cost.
+--   LIMITATION, verbatim: paper xStock entry pays no depth cost by construction; magnitude unmeasurable from paper rows.
+--   xStock carries ONE graded S5(a) cell, exit (closeFill applies beyondDepthPenaltyBps). Crypto entry:direct_taker
+--   stays gradeable (UNEXERCISABLE today under maker_only, statement 3). Statements 5-6 publish what replaces it.
+-- NO PLAN-AGE LIMIT IS IN FORCE: plan-age-limit.ts:8 "SHIPPED WITH NO VALUE"; entry_gate.rtb_plan_max_age_ms is
+--   unseeded and ready_to_buy_service.ts:1902 logs PLAN_AGE_LIMIT_OFF. Intended->fill elapsed is bounded by NO gate;
+--   statement 5 publishes it. The worse-side cap is in R, not price %: adverseR = (fill - intended)/(intended - stop)
+--   (entry-booking.ts:60), refused when adverseR > worseSideFrac (entry-window.ts:21-26).
 -- LIMITATION: leg-notional basis. xStock is spread-only; its depth half is unearned. Committed-opens denominator and the
 --   (b), (b2), (c) buckets DEPEND ON #1083 — not computed here, never reported as zero.
 
@@ -63,7 +74,9 @@ select asset_class, leg, count(*) n,
   round(percentile_cont(0.5) within group (order by delta_pct)::numeric,6) median_delta_pct,
   round(avg(delta_pct)::numeric,6) mean_delta_pct,
   round(percentile_cont(0.9) within group (order by delta_pct)::numeric,6) p90_delta_pct,
-  case when leg not in ('exit','entry:direct_taker') then 'PUBLISHED, NOT GRADED'
+  case when asset_class='xstock_spot' and leg='entry:direct_taker'
+         then 'UNGRADED - paper xStock entry pays no depth cost by construction (J-1)'
+       when leg not in ('exit','entry:direct_taker') then 'PUBLISHED, NOT GRADED'
        when count(*) < 50 then 'INCONCLUSIVE (n<50)'
        when percentile_cont(0.5) within group (order by delta_pct) <= 0.02 then 'PASS' else 'FAIL' end verdict
 from d group by 1,2 order by 1,2;
@@ -102,3 +115,50 @@ from p left join n using (asset_class) order by 1;
 select min(captured_at) oldest_admitted_row, max(captured_at) newest_admitted_row, count(*) admitted_rows
 from signal_eval_archive where source='active-execution-engine' and reject_stage='admitted'
   and captured_at >= now() - interval '40 days';
+
+-- 5. (r3, J-1 replacement publication) Taker-entry drift IN R and intended->fill elapsed, per class x arm, from the
+--    admitted archive row (source 'active-execution-engine', reject_stage 'admitted'). adverseR is the row's own
+--    gate_decision->>'adverseR' (entry-booking.ts:60); elapsed = captured_at - gate_decision->>'planQueuedAt'
+--    (signal.metadata.queuedAt, active-execution-engine.ts:8070-8084). Denominator: n admitted rows of the arm;
+--    each figure states how many of them carried the field. Archive-bounded: 15 days hot (statement 4).
+with w as (select timestamptz '2026-09-14T21:46:59Z' s, timestamptz '2026-09-28T21:46:59Z' e),
+ a as (select asset_class, gate_decision->>'consumptionArm' arm,
+     (gate_decision->>'adverseR')::numeric adverse_r,
+     extract(epoch from (captured_at - (gate_decision->>'planQueuedAt')::timestamptz))/3600.0 elapsed_h
+   from signal_eval_archive, w where source='active-execution-engine' and reject_stage='admitted'
+   and captured_at >= w.s and captured_at < w.e
+   and gate_decision->>'consumptionArm' in ('direct_taker','maker_to_taker'))
+select asset_class, arm, count(*) n,
+  count(adverse_r) n_adverse_r,
+  round(percentile_cont(0.1) within group (order by adverse_r)::numeric,4) adverse_r_p10,
+  round(percentile_cont(0.5) within group (order by adverse_r)::numeric,4) adverse_r_p50,
+  round(percentile_cont(0.9) within group (order by adverse_r)::numeric,4) adverse_r_p90,
+  round(max(adverse_r),4) adverse_r_max,
+  count(elapsed_h) n_elapsed,
+  round(percentile_cont(0.5) within group (order by elapsed_h)::numeric,2) elapsed_h_p50,
+  round(percentile_cont(0.9) within group (order by elapsed_h)::numeric,2) elapsed_h_p90,
+  round(max(elapsed_h)::numeric,2) elapsed_h_max
+from a group by 1,2 order by 1,2;
+
+-- 6. (r3) Worse-side window refusals beside the cap in force, per class, at the three archived sites:
+--    open site  = source 'active-execution-engine', reject_stage 'entry_fill', reason 'entry_window';
+--    SQE birth  = source 'signal-orchestrator', reject_stage 'sqe', reason text containing 'EntryWindow'
+--                 (signal_quality_evaluator.ts:373-384 failure string; signal-orchestrator.ts:1454 archives it);
+--    SQE refresh = source 'rtb-refresh', reject_stage 'rtb_revalidate', same reason text (ready_to_buy_service.ts:1323).
+--    The SQE sites' ENTRY_WINDOW_REFUSE console lines go to out.log only; the archive row is the durable count.
+--    cap_values = distinct entryWindowFrac on the admitted rows of the window (the value the open site applied).
+with w as (select timestamptz '2026-09-14T21:46:59Z' s, timestamptz '2026-09-28T21:46:59Z' e),
+ r as (select asset_class, source, reject_stage, gate_decision->>'reason' reason, gate_decision->>'entryWindowFrac' ewf
+   from signal_eval_archive, w where captured_at >= w.s and captured_at < w.e
+   and asset_class in ('crypto_spot','xstock_spot')
+   and ((source='active-execution-engine' and reject_stage in ('entry_fill','admitted'))
+     or (source='signal-orchestrator' and reject_stage='sqe')
+     or (source='rtb-refresh' and reject_stage='rtb_revalidate')))
+select asset_class,
+  count(*) filter (where source='active-execution-engine' and reject_stage='entry_fill' and reason='entry_window') open_site_refusals,
+  count(*) filter (where source='signal-orchestrator' and reason like '%EntryWindow%') sqe_birth_refusals,
+  count(*) filter (where source='signal-orchestrator') sqe_birth_rows,
+  count(*) filter (where source='rtb-refresh' and reason like '%EntryWindow%') sqe_refresh_refusals,
+  count(*) filter (where source='rtb-refresh') sqe_refresh_rows,
+  string_agg(distinct ewf, ',') filter (where reject_stage='admitted') cap_values
+from r group by 1 order by 1;

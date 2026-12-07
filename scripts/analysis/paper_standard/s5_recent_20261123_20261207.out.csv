@@ -1,0 +1,20 @@
+asset_class,leg,n,adverse,favourable,zero,median_delta_pct,mean_delta_pct,p90_delta_pct,verdict
+crypto_spot,exit,41,39,2,0,0.122720,0.201105,0.628739,INCONCLUSIVE (n<50)
+xstock_spot,entry:arm_unknown,3,0,3,0,-0.223072,-0.906490,-0.100102,"PUBLISHED, NOT GRADED"
+xstock_spot,entry:direct_taker,69,12,53,4,-0.159183,-0.182902,-0.017089,UNGRADED - paper xStock entry pays no depth cost by construction (J-1)
+xstock_spot,entry:maker_to_taker,88,0,88,0,-0.461795,-0.646805,-0.081377,"PUBLISHED, NOT GRADED"
+xstock_spot,exit,151,63,85,3,-0.060143,-0.005406,0.285469,PASS
+asset_class,taker_entries,entry_ungraded,taker_exits,exit_ungraded,maker_entry_nonzero,maker_exit_nonzero
+crypto_spot,0,0,41,0,0,0
+xstock_spot,160,0,151,0,0,0
+asset_class,policy,policy_updated_at,window_taker_entries,entry_cell
+crypto_spot,maker_only,2026-10-15 16:29:07.129401+00,0,UNEXERCISABLE under the CURRENT policy (no taker entry possible)
+xstock_spot,maker_preferred,2026-10-15 16:29:07.129401+00,160,exercisable
+oldest_admitted_row,newest_admitted_row,admitted_rows
+2026-11-22 01:52:43.401+00,2026-12-07 02:41:59.524+00,341
+asset_class,arm,n,n_adverse_r,adverse_r_p10,adverse_r_p50,adverse_r_p90,adverse_r_max,n_elapsed,elapsed_h_p50,elapsed_h_p90,elapsed_h_max
+xstock_spot,direct_taker,75,75,-0.5390,-0.1532,0.0422,0.2414,75,0.06,0.73,2.07
+xstock_spot,maker_to_taker,97,97,-0.6228,-0.2504,-0.0288,-0.0054,97,0.54,22.21,58.78
+asset_class,open_site_refusals,sqe_birth_refusals,sqe_birth_rows,sqe_refresh_refusals,sqe_refresh_rows,cap_values
+crypto_spot,0,0,5916,0,0,
+xstock_spot,0,7,102,0,0,0.25
