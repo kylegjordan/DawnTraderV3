@@ -57,3 +57,44 @@ Positive control: `exit_decision_archive` whole table 9056 rows, `max(captured_a
 
 **Objective 1, ACTIVE leg (crypto):** one ACTIVE open since deploy — ZEC/USD 16:01:12Z, `active_open_positions.metadata.atr_at_open` = 48.5443 (> 0). Crypto was already > 0 before the fix, so this is the crypto control on the ACTIVE producer; the xStock ACTIVE leg is still owed after the reopen.
 **Instrument note (measured, not a claim of cause):** the ACTIVE objective-1 object is `active_open_positions.metadata.atr_at_open`, not `closed_trades`. Over the last 10 days `closed_trades.metadata.atr_at_open` is present on **0 of 18** still-open rows (crypto 0/4, xStock 0/14) and on **42 of 186** closed rows (crypto 7/27, xStock 35/159), so its absence on a `closed_trades` row cannot grade objective 1. The new ZEC `closed_trades` row (id `632c4b0e-…`) shows it absent, like every other open row in the window.
+
+## Read 2026-12-07 05:00:43Z — first xStock session on this build (restart 728, `dist/BUILD_SHA` = `864127d7c…`, re-checked at 05:00Z)
+
+Window for every cell: opened or captured after the deploy instant **2026-12-05T03:20:57Z**, up to the read. Positive control: `exit_decision_archive` 428 rows in 3 days, `max(captured_at)` 04:59:05Z.
+
+**Objective 1 / 3 — ATR at open (> 0 / zero / null):**
+
+| object | class, lane | rows | > 0 | 0 | null |
+|---|---|---|---|---|---|
+| `vts_open_trades.context.atrAtOpen` | xStock own | 12 (9 symbols) | 12 | 0 | 0 |
+| same | **xStock shadow** (`context.shadow='true'`) | **4 (2 symbols)** | **4** | 0 | 0 |
+| same | crypto own / shadow | 127 / 45 | 127 / 45 | 0 | 0 |
+| `active_open_positions.metadata.atr_at_open` | crypto | 4 | 4 | 0 | 0 |
+| same | xStock | 0 | — | — | — |
+| `closed_trades` (ACTIVE, opened after deploy) | xStock | 1 (SNDK `5785ecde…`) | 1 (1.22286) | 0 | 0 |
+
+Shadow xStock baseline before the fix: 4,319 rows, all 0. **The one ACTIVE xStock open (SNDK 01:41:29Z) never filled** — closed 02:41:29Z `never_filled` — so it carried ATR into the order but is not a held position.
+
+**Objective 2 — no fabricated 0:** zero rows with ATR at open = 0, any table, any class, opened after deploy.
+
+**Objective 4 — exit record:**
+
+| cell (`captured_at` after deploy) | rows | `atr_at_exit` non-null | sources seen | ≠ `atrAtOpen` | no value and no source |
+|---|---|---|---|---|---|
+| active × crypto | 7 | 5 | `mce_context`, `mce_context_stale`, `mce_no_context` | 5 | 0 |
+| active × xStock | 2 | 2 | `mce_context` | ungradable — `atrAtOpen` absent on both | 0 |
+| vts × crypto | 46 | 44 | `mce_context`, `mce_context_stale` | 44 | 0 |
+| **vts × xStock** | **12** | **12** | `mce_context` | **12** | 0 |
+
+The two active xStock exits (NKE `2f674348…` 01:28Z, VICI `9cbecbbb…` 01:41Z, both SL_hit) are positions opened **before** the deploy, with no `atrAtOpen` key — they prove the exit writer, not the discriminator.
+
+**Objective 5 — TEC state machine (headline):**
+- `ATR_FLOOR` lines, `error.log` + archives (file named D+1 holds day D; `zcat -f`): 12-05 before 03:20:57Z **40**, 12-05 after **0**, 12-06 **0**, 12-07 to 05:03Z **2** — NKE and VICI above, both pre-deploy opens on `ATR<=0=0`. Instrument shown live by those 42 lines.
+- **For positions opened after the deploy: 0 floor lines — but the ACTIVE population is 0 filled xStock opens, so the ACTIVE leg is NOT EXERCISED, not PASS.**
+- VTS xStock exits: 12 (8 SL_hit, 4 TP_target_hit); 11 were opened before deploy. The one post-deploy open, RBLX `vts_xstock_spot_1796608347304_97czr2t` (opened 12-07 01:52:27Z), hit SL at 59.60 against stored SL 59.64486 — a tick-crossing fill at the stored level. No break-even, trailing or moonbag exit reasons anywhere in the window (KD-36 keeps them off).
+
+**Objective 6 — friction divergence:** re-anchors since deploy **0** (`portfolio_anchor_events`, 7 rows total, latest 2026-11-20 `auto_divergence`; two `auto_divergence` rows prove the table can show one). ⚠️ **The "non-zero xStock volatility term" has no instrument:** `getDivergenceStats()` has no caller, is in-memory, and holds neither class nor sigma. The seam's input is `signal.metadata.atr` (`active-execution-engine.ts`, the B8.2 seam); SNDK's trade row carries 1.22286, consistent with a non-zero term — `NOT DIRECTLY OBSERVED`.
+
+**Objective 7 — RTB `GEO_DROP`:** `console.log` ⇒ `out.log` stream. 0 lines in every `out__*` archive and `out.log` from 2026-11-30 00:01Z to 2026-12-07 05:03Z — **pre-deploy 0/day, post-deploy 0/day, within range.** ⚠️ No known positive in reach (the scope pre-measured 1 floor failure in 4,112 matched rows over 7 days), so this zero is consistent with the criterion but the instrument is not proven live.
+
+**Still owed:** objective 5 ACTIVE leg (needs a filled ACTIVE xStock open on this build); objective 6 term (no instrument — Step 8 question for Langston); Chrome UI check on a trades tab. A restart before the next filled xStock open does not void these reads; it voids nothing already recorded here.
