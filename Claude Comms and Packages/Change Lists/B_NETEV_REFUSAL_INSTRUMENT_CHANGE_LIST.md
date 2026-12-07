@@ -237,3 +237,35 @@ Ruling being answered: **CHANGES NEEDED**, Discord `1579178720084623574`, read a
 - M4, charge every evidence row to C1 → the `fill_policy` control fails.
 
 **Re-read status:** NOT RE-READ by a fresh reader — the single-writer claim behind C-5 and the claim that an unavailable source cannot stop the other source's read. Each cites its line and its test above; Langston is the second pass.
+
+## STEP 6 — RE-CUT ONTO THE DEPLOYED `864127d7c` (procedure: `B_XSTOCK_ATR_RECORD_STEP4.md`, Step 6 re-cut)
+
+**Why a re-cut:** staging runs `864127d7c896435dedc9c39d2f502f2481b81605` (restart 728, CC-C, 2026-12-05T03:20:57Z). The review branch is far ahead of it with other sessions' unreviewed-for-deploy work, so this batch deploys as its six commits on top of what is already live, not as the branch head.
+
+**Candidate:** `63dd2aba7a650a80b374bf67dd1190874e842c04` on `migration/b-netev-refusal-instrument-recut`, = `864127d7c` + six commits, 32 paths, +3198/−84. CI run `47748932315`.
+
+| source (reviewed) | re-cut | patch-id (`--stable`, default context) | added/removed lines, per file |
+|---|---|---|---|
+| `2b4fbea57` | `2daa442aa` | differs — context only | identical in every file |
+| `0260e20dc` | `3572e1418` | differs — context only | identical in every file |
+| `ca1aab07f` | `0663e6f4c` | differs — context only | identical in every file |
+| `17ecaf5cd` | `8fd443ce0` | **same** | — |
+| `f0944e619` | `5bf2d0efc` | **same** | — |
+| `25f454225` | `63dd2aba7` | **same** | — |
+
+**Method, so it can be re-derived:** for each pair and each file of the source commit, the md5 of `git show <c> -- <f> | grep -E '^[-+]' | grep -vE '^(\+\+\+|---) '` compared source against re-cut. **Positive control:** the same comparison on `ready_to_buy_service.ts` between source commits 1 and 3 returns different hashes (`10ccd6f6` vs `6b6f7fe2`), so a clean result is not a blind instrument. Commands run in the re-cut worktree at `63dd2aba7`.
+
+**Where the context moved** (`git diff -U4 <c>^ <c> -- <f> | git patch-id --stable`, per file):
+- `drizzle/migrations/MANIFEST.txt` (commits 1 and 2) and `1-system-manual/DELETED_COMPONENTS_LOG.md` (commit 3): append positions. The source's neighbouring entries belong to batches not on `864127d7c`. **Conflict resolutions:** MANIFEST keeps the base list plus only this batch's two lines (`2026-12-06-b-netev-refusal-instrument.sql`, `2026-12-06-b-netev-refusal-outcome.sql`). DELETED_COMPONENTS_LOG keeps the base plus only this batch's 12-06 `logSqeRejection` entry. Its added lines diff empty against `ca1aab07f`'s added lines; three 12-04 entries from two other batches (B-RTB-PROMOTION-RETRY-STORM, B-SYMBOL-CLASS-IDENTITY follow-up 2) that sat in the conflict hunk were dropped because they are not on the base.
+- `server/services/active-execution-engine.ts` (commit 1): one import-block neighbour. At `864127d7c` the line `import { paperEntryPublication } from './paper-entry-publication.js';` is not yet present (another batch added it). This batch neither adds nor uses it. The other four hunks land on identical code.
+
+**Base drift inside this batch's files:** between `864127d7c` and the reviewed parent `2ae6fd5c5` (`864127d7c` is its ancestor), nine of the 32 paths differ: three governance docs, MANIFEST, `ready_to_buy_service.ts`, `routes.ts`, `active-execution-engine.ts`, `signal-orchestrator.ts`, `shared/schema.ts`. That is other batches' work. Apart from the engine import above, every hunk's context is unchanged, so their changes sit outside the hunks this batch touches. Compile-level dependence on that other work is what CI's TypeScript Check grades on the re-cut.
+
+**Migrations — the new risk this re-cut carries that the ATR re-cut did not:**
+- `scripts/db-migrate.ts` applies MANIFEST entries not yet applied, in MANIFEST order (`listPendingMigrationFiles`), and never refuses on date order. The re-cut applies only this batch's two files. A later branch-head deploy applies the four undeployed ones (`2026-11-24-b-db-regime-enum-align-telemetry-columns`, `2026-11-28-b-xstock-retained-ring-writer-guard`, `2026-12-04-b-rtb-promotion-retry-storm`, `2026-12-05-b-db-unreachable-posture-settings-max-age`) and skips ours.
+- **No object overlap:** ours touch `refusal_capture_ledger`, `refusal_outcome`, `switch_on_shadow_evidence`, an index on `signal_eval_archive`, and three `data_lifecycle` settings. Theirs touch `telemetry_history`, `xstock_book_state_rings` plus its guard, `rtb_signals`, and `module_constants` rows for other modules.
+- **No setting dependency:** the dotted keys the batch code reads (`refusal_capture_ledger.hot_retention_days`, `refusal_outcome.hot_retention_days`, `refusal_outcome.entry_quote_max_receipt_age_ms`) are exactly the three our migrations insert. The re-cut has zero references to `settings_max_age` (the 12-05 key); control: the same `git grep` finds it in three files at the branch head.
+
+**Riders (carried from the ATR re-cut ruling):** (1) a tree-unchanged placement merge onto the review branch BEFORE the deploy, since `dt-deploy` refuses a sha not on the branch; (2) Test Suite `success` on the re-cut first; (3) `--in-window` names every open window from an `obs-windows.py census` at the deploy instant; (4) timing cleared with CC-C (B-XSTOCK-ATR-RECORD restart-sensitive reads) and CC-B (B-RTB-PROMOTION-RETRY-STORM). **Rollback** = `dt-deploy 864127d7c896435dedc9c39d2f502f2481b81605`, plus this batch's two rollback migrations by hand if the tables must go.
+
+**Re-read status:** NOT RE-READ by a fresh reader — the claims that the base drift sits outside every hunk and that no migration dependency exists. Each carries its command above; Langston is the second pass.
