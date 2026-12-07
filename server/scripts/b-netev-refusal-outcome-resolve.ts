@@ -13,6 +13,9 @@
  * Usage: npm run netev:refusal-outcome-resolve
  * CONNECTION: the shared application pool from server/db (no second login); the pool is closed on exit.
  */
+// dotenv FIRST (before ../db) - the #438 lesson: db.ts throws at module load on a missing DATABASE_URL, and the
+// deploy login shell (su - deploy) does not export it. Step-7 found both row-152 scripts dying at load without this.
+import 'dotenv/config';
 import { pathToFileURL } from 'node:url';
 import { pool } from '../db';
 import { getRefusalOutcomeStats, runRefusalOutcomePass } from '../services/data-archive/refusal-outcome-resolver';
