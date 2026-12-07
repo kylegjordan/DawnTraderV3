@@ -50,7 +50,7 @@ Status is as of 2026-12-06 ~20:40Z. EARLY = allowed by section 3. Each session w
 2. Row 124b `P19-B-DROUGHT-2` — **Step 2**; the four questions settled by the group (KD-225); pilot dry run 12-07 15:00Z.
 3. `B-XSTOCK-SCAN-STALLS` (KD-226) — find why xStock scans run past their 25-second limit and why the engine freezes for 10 seconds or more. Immediately after 124b closes.
 4. Row 17 KD-210 xStock sided birth (levels + EV gate), after 196a and `B-XSTOCK-SCAN-STALLS` close, before KD-164. Its Step 2 carries a census of every remaining midpoint use that decides a trade (KD-202).
-5. Row 8 `B-PAPER-STANDARD-REGISTRATION` (registration with Langston) and row 156 `B-PAPER-CONFIRMATION-RUN` Step 1 design; then 8 → 8a → 8b. EARLY. **In work as wait-fill while 124b waits for its 12-07 15:00Z dry run** (scopes `15550702a`, `aabf5ecf1`; ANALYST `1579252896069845026`).
+5. Row 8 `B-PAPER-STANDARD-REGISTRATION` (registration with Langston) and row 156 `B-PAPER-CONFIRMATION-RUN` Step 1 design; then 8 → 8a → 8b → 8c (`B-PAPER-WINDOW-FREEZE-GUARD`, before row 156 Step 2). EARLY. **In work as wait-fill while 124b waits for its 12-07 15:00Z dry run** (scopes `15550702a`, `aabf5ecf1`; ANALYST `1579252896069845026`).
 6. Rows 112-113 (decision-instant quote, exit price rung); 183b/183b1 (#1154, Step 7 open).
 7. Row 124c forward capture, under its own gates.
 8. Armed: `B-COST-ENV-CAPTURE` read 2027-01-04 (alert `4a698c60`); KD-194 `B-PERP-FEED-UNIFIED` Step 1 by 2027-01-11 (after live).
@@ -112,3 +112,4 @@ Status is as of 2026-12-06 ~20:40Z. EARLY = allowed by section 3. Each session w
 - 2026-12-06 ~20:40Z — section 2: status brought current from commits (OLD 152 Step 5 done, 1a in work; NEW 125 Step 4; ANALYST 124b Step 2; Infra 5h1 closed, 19b Step 2). ANALYST item 3 added: `B-XSTOCK-SCAN-STALLS` after 124b, ahead of row 17 (KD-226, Kyle's conditional yes, confirmation recorded). Row 17's Step 2 carries the full midpoint census (KD-202 coverage check).
 - 2026-12-06 ~20:50Z — §2 OLD item 7: row 1a is at Step 3, not Step 2 (OLD's correction `1579237663888773253`).
 - 2026-12-06 ~22:40Z — §2 ANALYST item 5: batch names added (rows 8 and 156), in work as wait-fill under KD-213 (plan-sync check 3 on CC-C; ANALYST `1579252896069845026`).
+- 2026-12-06 ~23:55Z — section 2 ANALYST item 5: row 8c `B-PAPER-WINDOW-FREEZE-GUARD` (#1080) carried in from PHASE_19_PLAN 3n.y, after 8b and before row 156 Step 2 (ANALYST `1579289368881791078`, Langston's row 156 Step-1 F2 (scope r2 `05b0f5de8` §3)). Not a new item: Langston placed it 2026-09-28 and KD-56 narrowed it; its siblings 3n.z/3n.z2 came in as 8a/8b on 2026-10-06. 8c is not on the KD-215 early-start list, so it starts in normal order after 8b.
