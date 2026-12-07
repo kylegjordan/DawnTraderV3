@@ -79,16 +79,18 @@ describe('B-CLOSE-WRITER-COSTS — open positions carry their mode (KD-24, KD-25
   });
 
   it('M-3 the insert carries the METHOD\'s mode, even when the caller\'s own field says otherwise', async () => {
-    const r = await storage.createActiveOpenPosition('live', { ...(OPEN as object), mode: 'paper' } as never);
+    const r = await storage.createActiveOpenPosition('live', { ...(OPEN as object), mode: 'paper' } as never, { carry: { epoch: 1 } });
     expect(r.created).toBe(true);
     expect(cap.inserted[0].mode).toBe('live');
+    // B-EPOCH-PARITY-FENCE P6.5: the stamp is the policy's carry, set after the spread
+    expect(cap.inserted[0].calibrationEpoch).toBe(1);
   });
 
   it('M-4 a duplicate (23505) returns the winner IN THIS MODE with created=false (#508 compensation)', async () => {
     // B-SYMBOL-CLASS-IDENTITY P15: the rule is now (symbol, asset_class, mode) and the winner read carries the class.
     cap.insertError = Object.assign(new Error('duplicate key value violates unique constraint "unique_symbol_class_mode"'), { code: '23505', constraint: 'unique_symbol_class_mode' });
     cap.rows = [{ id: 'pos-winner' }];
-    const r = await storage.createActiveOpenPosition('paper', OPEN);
+    const r = await storage.createActiveOpenPosition('paper', OPEN, { carry: { epoch: 1 } });
     expect(r).toEqual({ position: { id: 'pos-winner' }, created: false });
     const q = lastWhere();
     expect(q.sql).toMatch(/"active_open_positions"\."symbol" = \$1/);

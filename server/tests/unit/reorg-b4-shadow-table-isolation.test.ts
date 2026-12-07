@@ -131,7 +131,7 @@ describe('reorg-B4 BEHAVIORAL — dedupe key survives persist→rehydrate (Langs
     };
 
     // PERSIST — real insertOpenTrade runs splitTradeForPersist; capture the context jsonb param.
-    await insertOpenTrade(shadowRecord);
+    await insertOpenTrade(shadowRecord, { carry: { epoch: 1, source: 'paper_sim' } });
     const insertCall = dbCalls.find((c) => c.text.toUpperCase().includes('INSERT INTO VTS_OPEN_TRADES'));
     expect(insertCall, 'insertOpenTrade should have emitted an INSERT').toBeTruthy();
     // The context jsonb is the JSON-stringified non-core bundle, passed as a param.
@@ -150,10 +150,14 @@ describe('reorg-B4 BEHAVIORAL — dedupe key survives persist→rehydrate (Langs
       position_size: '1', dollar_value: '1', quantity: '0',
       regime: 'IMPULSE_EXPANSION', signal_type: 'SHADOW', strategy: 'vwap_pullback',
       pool: 'rotational', opened_at: new Date(), state: 'open',
+      // B-EPOCH-PARITY-FENCE P6.4: the typed stamp columns the insert above wrote (NOT NULL in the table)
+      calibration_epoch: '1', calibration_source: 'paper_sim',
       context: persistedContext,
     }]);
     const rows = await rehydrateOpenTrades();
     const rehydrated: any = rows[0];
+    expect(rehydrated.calibrationEpoch).toBe(1);
+    expect(rehydrated.calibrationSource).toBe('paper_sim');
 
     // The rehydration re-seed reconstructs the key from the round-tripped fields.
     const rehydrationKey = shadowDedupeKey(rehydrated.mode, rehydrated.signalId, rehydrated.symbol, rehydrated.strategy);

@@ -86,10 +86,17 @@ describe('B79.0g — vts-trade-persistence', () => {
   describe('insertOpenTrade', () => {
     it('issues an INSERT with explicit columns + JSONB context', async () => {
       const trade = makeTrade('BTC/USD', 'crypto_spot');
-      await insertOpenTrade(trade);
+      const stamp = await insertOpenTrade(trade, { carry: { epoch: 2, source: 'vts' } });
       expect(mockExecute).toHaveBeenCalledTimes(1);
       const call = dbCalls[0];
       expect(call.sql).toMatch(/INSERT INTO vts_open_trades/i);
+      // B-EPOCH-PARITY-FENCE P6.4: the carried stamp is written and returned
+      expect(call.sql).toMatch(/calibration_epoch, calibration_source/);
+      expect(stamp).toEqual({ calibrationEpoch: 2, calibrationSource: 'vts' });
+      // the values ride the drizzle template as bound chunks, not as call.params
+      const chunks = (mockExecute.mock.calls[0] as any)[0].queryChunks as unknown[];
+      expect(chunks).toContain(2);
+      expect(chunks).toContain('vts');
     });
   });
 

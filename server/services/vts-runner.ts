@@ -921,6 +921,11 @@ interface OpenVirtualTrade {
   phaseAgeSeconds?: number;
   strategyPhaseWeight?: number;
   regimeConfidenceModulated?: number;
+  // B-EPOCH-PARITY-FENCE (row 99) P6.4: the calibration epoch and the source whose epoch it is, set from the
+  // stamp insertOpenTrade returns (never computed here) and carried through a restart by the rehydrate read.
+  // Optional only because an in-memory trade exists for the instant before its insert resolves; write-once.
+  calibrationEpoch?: number;
+  calibrationSource?: import('../core/metrics/outcome-feedback-store.js').LearningSource;
 }
 
 const openVirtualTrades: Map<string, OpenVirtualTrade> = new Map();
@@ -1171,8 +1176,17 @@ export async function registerOpenShadowTrade(
   // Persist BEFORE Map.set (mirrors registerOpenVtsTrade's ordering) so a failed
   // insert leaves no orphan in-memory shadow and no untracked durable pairing row.
   try {
+    // B-EPOCH-PARITY-FENCE P6.4 (Langston Ask 1, ruled (a)): a shadow row mirrors an active-pipeline decision, so it
+    // takes the epoch of the mode it mirrors. `mode` is typed string here; anything other than paper/live is refused
+    // (never cast), which the catch below turns into an aborted shadow-open.
+    if (input.mode !== 'paper' && input.mode !== 'live') {
+      throw new Error(`shadow open refused: mode '${String(input.mode)}' is neither 'paper' nor 'live'`);
+    }
+    const { tradingModeToRunMode } = await import('./run-mode-controller.js');
     const { insertOpenTrade } = await import('./vts-trade-persistence.js');
-    await insertOpenTrade(shadowTrade as any);
+    const shadowStamp = await insertOpenTrade(shadowTrade as any, { resolve: tradingModeToRunMode(input.mode) });
+    shadowTrade.calibrationEpoch = shadowStamp.calibrationEpoch;
+    shadowTrade.calibrationSource = shadowStamp.calibrationSource;
     const { insertShadowPairing } = await import('./rtb-shadow-store.js');
     await insertShadowPairing({
       id: tradeId,
@@ -2686,7 +2700,9 @@ async function generatePhase10Signal(
   // divergence window between Map.set and the async INSERT outcome.
   try {
     const { insertOpenTrade } = await import('./vts-trade-persistence.js');
-    await insertOpenTrade(openTrade as any);
+    const stamp = await insertOpenTrade(openTrade as any, { resolve: 'vts' }); // B-EPOCH-PARITY-FENCE P6.4
+    openTrade.calibrationEpoch = stamp.calibrationEpoch;
+    openTrade.calibrationSource = stamp.calibrationSource;
   } catch (persistErr) {
     console.error(
       `[B79.0g][PERSIST_FAIL] aborting trade-open for trade=${tradeId} symbol=${symbol} ` +
@@ -5305,7 +5321,9 @@ export async function registerOpenVtsTrade(input: RegisterOpenVtsTradeInput): Pr
   // INSERT before Map.set — Langston B79.0g Step 4 F1.
   try {
     const { insertOpenTrade } = await import('./vts-trade-persistence.js');
-    await insertOpenTrade(openTrade as any);
+    const stamp = await insertOpenTrade(openTrade as any, { resolve: 'vts' }); // B-EPOCH-PARITY-FENCE P6.4
+    openTrade.calibrationEpoch = stamp.calibrationEpoch;
+    openTrade.calibrationSource = stamp.calibrationSource;
   } catch (persistErr) {
     console.error(
       `[B79.0m.b][registerOpenVtsTrade] PERSIST_FAIL trade=${tradeId} symbol=${input.symbol} ` +
@@ -5455,7 +5473,11 @@ export async function maybeOpenTwin(input: MaybeOpenTwinInput): Promise<void> {
       quantity: _twinQty,
     };
     const { insertOpenTrade } = await import('./vts-trade-persistence.js');
-    await insertOpenTrade(twinTrade as any);
+    // B-EPOCH-PARITY-FENCE P6.4: the twin spreads the chosen trade, stamp included; the policy resolves a fresh
+    // stamp at the twin's own insert and the returned value replaces the inherited one.
+    const twinStamp = await insertOpenTrade(twinTrade as any, { resolve: 'vts' });
+    twinTrade.calibrationEpoch = twinStamp.calibrationEpoch;
+    twinTrade.calibrationSource = twinStamp.calibrationSource;
     openVirtualTrades.set(twinId, twinTrade);
     const _twinCount = Array.from(openVirtualTrades.values()).filter((t) => t.mtTwin === true).length;
     // Placement-time honest-rest evidence (Langston #433 rider): for a maker twin,

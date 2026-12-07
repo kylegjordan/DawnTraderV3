@@ -8,6 +8,7 @@ import { db, pool } from '../../db.js';
 import { ActiveExecutionEngine } from '../../services/active-execution-engine.js';
 import { ActivePortfolioManager } from '../../services/active-portfolio-manager.js';
 import { storage } from '../../storage.js';
+import { SEEDED_CALIBRATION_EPOCH, seedCalibrationEpochForTests } from '../helpers/calibration-epoch-fixture.js';
 
 // Gate writes on the connection the repository pool will actually use.
 const { options } = pool as typeof pool & { options: { connectionString?: string } };
@@ -45,6 +46,8 @@ async function withRest(options: { linked: boolean; makerTag?: boolean; initialT
     if (options.initialTrade !== false) await insertTrade(tradeId);
     await db.insert(activeOpenPositions).values({
       ...common, id, mode: 'paper', state: 'pending', avgPrice: '100',
+      // B-EPOCH-PARITY-FENCE P6.4: the position carries its trade record's stamp (both NOT NULL)
+      calibrationEpoch: SEEDED_CALIBRATION_EPOCH,
       metadata: { ...metadata, expectancyScore: 0.74, entryPlan: 'position copy' },
     });
     await run({ id, symbol, quantity: common.quantity, metadata }, tradeId, insertTrade);
@@ -56,6 +59,8 @@ async function withRest(options: { linked: boolean; makerTag?: boolean; initialT
 
 describe('#1073 paper crypto pending maker pair on Postgres', () => {
   beforeAll(async () => {
+    // B-EPOCH-PARITY-FENCE P6.8: createClosedTrade resolves its stamp from the warmed cache and throws when cold
+    seedCalibrationEpochForTests();
     if (!isolated) return;
     try {
       await db.execute(sql`SELECT 1`);

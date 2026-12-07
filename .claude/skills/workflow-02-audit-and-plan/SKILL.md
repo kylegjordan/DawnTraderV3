@@ -10,6 +10,8 @@ description: STEP 2 ONLY of the DawnTrader batch workflow - the Pre-Implementati
 
 For a study or planned evaluation, open [the DawnTrader Study Framework](../../../1-system-manual/STUDY_FRAMEWORK.md) first. Register the plan, evidence record and amendment method before inspecting decision-grade results.
 
+**If the plan row carries the KD-207 r4 per-item rule (`SPRINT_TO_LIVE_PLAN.md` rows 99 and 121 hold it), the pre-audit declares the change `outcome-neutral` or `epoch-resetting`, naming the streams and cells.** A resetting change writes its row into `calibration_epoch_boundaries` inside the bump migration (B-EPOCH-PARITY-FENCE objective 7; a migration fence enforces it). A neutral declaration stays in the pre-audit; the ledger records clocks that moved, not ones that did not.
+
 ## ⛔ THE ORDERING IS THE WHOLE POINT
 **The AUDIT comes FIRST in the document; the PLAN falls out of it.** Under the old two-document way the plan was approved first, so **an audit that overturned the design arrived after the approval was already spent.** This ordering is what let an audit kill a design *before* a plan was built on it.
 

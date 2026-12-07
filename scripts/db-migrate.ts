@@ -39,6 +39,7 @@ import 'dotenv/config';
 // `pg` is a CommonJS package; with ESM (type:module) we need the default import
 // and destructure from it. Named imports fail with "does not provide an export".
 import pg from 'pg';
+import { planMigrateSession } from './db-migrate-session.js';
 const { Client } = pg;
 
 // P19-B1 (2026-06-13): fileURLToPath, NOT URL.pathname — pathname yields
@@ -235,6 +236,30 @@ async function main() {
 
     console.log(`[db-migrate] ${pending.length} pending migration(s):`);
     for (const name of pending) console.log(`  - ${name}`);
+
+    // B-EPOCH-PARITY-FENCE P6.2 cond 4 + P7.2: session settings a migration
+    // may read (deploy sha for the epoch ledger; run start for the two-deploy
+    // same-run guard). The run start is the DATABASE clock, so it compares
+    // against `_migrations.applied_at` (also database time) without skew.
+    const buildShaPath = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '..',
+      'dist',
+      'BUILD_SHA',
+    );
+    const buildShaText = fs.existsSync(buildShaPath) ? fs.readFileSync(buildShaPath, 'utf-8') : null;
+    const { rows: clockRows } = await client.query<{ t: string }>(
+      `SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS t`,
+    );
+    const session = planMigrateSession({
+      appliedCount: applied.size,
+      buildShaText,
+      runStartedAtIso: clockRows[0].t,
+    });
+    for (const [name, value] of session.settings) {
+      await client.query('SELECT set_config($1, $2, false)', [name, value]);
+    }
+    for (const note of session.notes) console.log(`[db-migrate] ${note}`);
 
     for (const name of pending) {
       await applyMigration(client, name);
