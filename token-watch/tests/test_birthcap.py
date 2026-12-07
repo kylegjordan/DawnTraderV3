@@ -1288,6 +1288,97 @@ check("the floor holds (rule says 2, the plan runs 4): floor_binds True, below_f
 check("a plan that walks below the floor for the 900 s assert says so: below_floor True, floor_binds False",
       below.get("windows", 9) < 4 and below.get("below_floor") is True and below.get("floor_binds") is False, below)
 
+print("== 11c. P4: the spend-ahead replan, once per UTC day (B-BIRTHCAP-OFF-GUARD OBJ-4; Langston 1579238227125080168)")
+# One plan, built so every operand shows: 29,600 births + 2,400 switching + 1,000 rpc = 33,000 credits a day, reserve
+# 5,000, made at 11-27 12:00:30 — so the first check of 11-29 (00:00:30) is EXACTLY 1.5 days later: expected 49,500.
+# `full` was planned with 1,000,000 remaining, so the vendor's `remaining` is 1,000,000 - spent.
+P4P = dict(full, planned_at="2026-11-27T12:00:30+00:00", rpc_rate_per_day=1000.0, reserve=5000.0)
+D2 = datetime(2026, 11, 29, 0, 0, 30, tzinfo=UTC)
+check("precondition: the plan's daily operands are 29,600 births + 2,400 switching + 1,000 rpc",
+      (P4P["births_allowance_per_day"], P4P.get("switching_per_day"), P4P["rpc_rate_per_day"]) == (29_600, 2_400, 1000.0),
+      (P4P["births_allowance_per_day"], P4P.get("switching_per_day"), P4P["rpc_rate_per_day"]))
+
+
+def _p4(spent, plan=None, at=D2, extra=None, cycle=("2026-11-27", "2026-12-27")):
+    reset(); enable()
+    v = Vendor(remaining=1_000_000 - spent, cycle=cycle)
+    store.save_state(birthcap.STATE, dict({"applied": "on", "plan": dict(plan or P4P)}, **(extra or {})))
+    tick(v, at)
+    return v, store.load_state(birthcap.STATE, {})
+
+
+v, s = _p4(54_600)
+check("the meter 5,100 credits ahead of the plan (> its 5,000 reserve) at the day's first check: a spend-ahead replan",
+      s.get("replan") == "spend-ahead:2026-11-29T00" and s.get("spend_check", {}).get("verdict") == "fired"
+      and s.get("spend_check", {}).get("expected") == 49_500.0, (s.get("replan"), s.get("spend_check")))
+check("... and with no usage snapshot at all (a fresh state, as after a restart that lost it) it still ran",
+      s.get("usage_snap", {}).get("hour") == "2026-11-29T00", s.get("usage_snap"))
+store.save_state(birthcap.STATE, dict(s, replan="spend-ahead:2026-11-29T00"))
+tick(v, D2 + timedelta(minutes=1))
+s2 = store.load_state(birthcap.STATE, {})
+check("the fired check is recorded in `replans` with its reason, and the replan re-anchors the plan at that tick",
+      (s2.get("replans") or [{}])[-1].get("reason") == "spend-ahead:2026-11-29T00"
+      and s2.get("plan", {}).get("planned_at") == (D2 + timedelta(minutes=1)).isoformat(), (s2.get("replans"), s2.get("plan")))
+def _sa(st):
+    """The spend-ahead pieces of a joined replan reason. This fake vendor does not bill switch PUTs into its meter, so the
+    HOURLY compare may add its own `divergence-hour` piece once it has two whole hours — not this check's business."""
+    return [p for p in str(st.get("replan") or "").split("+") if p.startswith("spend-ahead")]
+
+
+store.save_state(birthcap.STATE, dict(s, replan=False))
+tick(v, D2 + timedelta(hours=1))
+s1 = store.load_state(birthcap.STATE, {})
+check("ONCE A DAY: the next hour, still 5,100+ ahead, does NOT flag again — and is not even re-evaluated",
+      not _sa(s1) and s1.get("spend_check", {}).get("at") == D2.isoformat(), (s1.get("replan"), s1.get("spend_check")))
+store.save_state(birthcap.STATE, dict(s1, replan=False))     # drop the hourly compare's piece so the plan stays put
+tick(v, D2 + timedelta(days=1))
+check("... and the next UTC day's first cross-check evaluates afresh (2.5 days: expected 82,500, so within)",
+      store.load_state(birthcap.STATE, {}).get("spend_check", {}).get("day") == "2026-11-30"
+      and store.load_state(birthcap.STATE, {}).get("spend_check", {}).get("expected") == 82_500.0
+      and not store.load_state(birthcap.STATE, {}).get("replan"), store.load_state(birthcap.STATE, {}).get("spend_check"))
+v, s = _p4(54_400)
+check("4,900 ahead (inside the reserve): no replan, verdict within",
+      not s.get("replan") and s.get("spend_check", {}).get("verdict") == "within", (s.get("replan"), s.get("spend_check")))
+v, s = _p4(54_500)
+check("EXACTLY the reserve ahead (5,000): no replan — the trigger is strictly MORE than the reserve",
+      not s.get("replan") and s.get("spend_check", {}).get("ahead") == 5000.0, (s.get("replan"), s.get("spend_check")))
+P4A = dict(P4P, always_on=True)
+P4A.pop("switching_per_day")
+v, s = _p4(51_000, plan=P4A)
+check("an ALWAYS-ON plan carries no switching_per_day: read as 0 (30,600/day, expected 45,900), and 5,100 ahead fires",
+      s.get("replan") == "spend-ahead:2026-11-29T00" and s.get("spend_check", {}).get("expected") == 45_900.0,
+      (s.get("replan"), s.get("spend_check")))
+_late = datetime(2026, 11, 29, 5, 17, 10, tzinfo=UTC)          # mid-hour, and the last snapshot is 12 hours old
+_el = (_late - datetime(2026, 11, 27, 12, 0, 30, tzinfo=UTC)).total_seconds() / 86400.0
+v, s = _p4(round(33_000 * _el) + 5_100, at=_late,
+           extra={"usage_snap": {"hour": "2026-11-28T17", "at": "2026-11-28T17:40:00+00:00", "webhooks": 0, "rpc": 0,
+                                 "cycle": "2026-11-27"}})
+check("a SKIPPED HOUR (last snapshot 12 h old, this tick mid-hour): the hourly compare is skipped but spend-ahead still runs",
+      s.get("replan") == "spend-ahead:2026-11-29T05" and not s.get("hours"), (s.get("replan"), s.get("hours")))
+v, s = _p4(60_000, cycle=("2026-11-28", "2026-12-28"))
+check("the vendor's cycle is NOT the plan's (a reset the plan has not caught up with): no spend-ahead, verdict other-cycle",
+      not s.get("replan") and s.get("spend_check", {}).get("verdict") == "other-cycle", (s.get("replan"), s.get("spend_check")))
+v, s = _p4(60_000)
+check("... CONTROL: the same 60,000 spent inside the plan's own cycle does fire", s.get("replan") == "spend-ahead:2026-11-29T00",
+      s.get("replan"))
+reset(); enable()
+v = Vendor(remaining=1_000_000 - 56_000)      # at 01:00:30 the plan expects 50,875, so 5,125 ahead: over the reserve
+_good = v.usage
+v.usage = lambda: {k: x for k, x in _good().items() if k != "creditsRemaining"}
+store.save_state(birthcap.STATE, {"applied": "on", "plan": dict(P4P)})
+tick(v, D2)
+s = store.load_state(birthcap.STATE, {})
+check("a usage read with no creditsRemaining: the check fails ALONE — the hour's snapshot is still taken, the day not marked",
+      s.get("usage_snap", {}).get("hour") == "2026-11-29T00" and "spend_check_day" not in s and not s.get("replan"),
+      (s.get("usage_snap"), s.get("spend_check_day"), s.get("replan")))
+v.usage = _good
+tick(v, D2 + timedelta(hours=1))
+check("... and the next hour retries it and fires",
+      _sa(store.load_state(birthcap.STATE, {})) == ["spend-ahead:2026-11-29T01"]
+      and store.load_state(birthcap.STATE, {}).get("spend_check", {}).get("verdict") == "fired",
+      (store.load_state(birthcap.STATE, {}).get("replan"), store.load_state(birthcap.STATE, {}).get("spend_check")))
+
+
 print("== 12. a failed mint does not lose its pages (Langston §13 (i))")
 os.environ["INVOCATION_ID"] = "test-unit-run"                 # as systemd sets it; a hand run is tested below
 reset()

@@ -624,6 +624,12 @@ def _hourly_crosscheck(st: dict, now: datetime, records: list[dict], usage_fn, p
     if snap and snap.get("hour") == hour:
         return
     usage = usage_fn()
+    # ⛔ SPEND-AHEAD (B-BIRTHCAP-OFF-GUARD P4, OBJ-4) — HERE, ABOVE BOTH GUARDS BELOW, so a missed tick, a mid-hour
+    #    snapshot or a restart still runs it. Its own try: a failed check must not cost the hour its snapshot.
+    try:
+        _spend_ahead_check(st, now, usage, hour)
+    except Exception as exc:                                  # noqa: BLE001 — a missed check is logged, retried next hour
+        LOG.error("birthcap: spend-ahead check failed: %s", exc)
     cur = {"hour": hour, "at": now.isoformat(), "webhooks": usage["credits"]["webhooks"], "rpc": usage["credits"]["rpc"],
            "cycle": _cycle_of(usage)}
     st["usage_snap"] = cur
@@ -691,6 +697,43 @@ def _hourly_crosscheck(st: dict, now: datetime, records: list[dict], usage_fn, p
                    "reset_test": reset_test}  # a dirty row with no page != never evaluated (cond. 5)
     for k in sorted(hours)[:-72]:                             # keep three days
         del hours[k]
+
+
+def _spend_ahead_check(st: dict, now: datetime, usage: dict, hour: str) -> None:
+    """Once per UTC day, at its first hourly cross-check: has the vendor meter moved since the plan by more than the
+    plan allowed PLUS the plan's own reserve? Then replan from the meter now, not at the next cycle (OBJ-4).
+
+    All in credits. spent = remaining_at_plan - creditsRemaining (the vendor meter, rpc included); expected = (births
+    allowance + switching + rpc allowance) per day x days since the plan was made; fire when spent - expected > reserve.
+    ⛔ ONCE A DAY, NOT EVERY HOUR (Langston `1579238227125080168`): inside a day the daily backstop makes spend lumpy,
+       and an hourly straight-line compare reads that shape as overspend — 88 % of the reserve on clean data from an
+       arbitrary baseline; at the day boundary the shape cancels (3.8 %). The price: at the measured meter factor 0.99 a
+       November-sized overspend is seen 23 h later (pre-audit §P4).
+    ⛔ NOT ACROSS A CYCLE BOUNDARY: a reset is the cycle replan's job, and the two meters are not comparable.
+    The day is marked only once a verdict is reached, so a read that throws is retried at the next hour."""
+    day = now.strftime("%Y-%m-%d")
+    if st.get("spend_check_day") == day:
+        return
+    plan = st.get("plan") or {}
+    cyc = _cycle_of(usage)
+    if not cyc or datetime.fromisoformat(cyc).replace(tzinfo=UTC).isoformat() != plan.get("cycle_start"):
+        st["spend_check"] = {"day": day, "at": now.isoformat(), "verdict": "other-cycle",
+                             "usage_cycle": cyc, "plan_cycle": plan.get("cycle_start")}
+        st["spend_check_day"] = day
+        return
+    elapsed = (now - _ts(plan["planned_at"])).total_seconds() / 86400.0
+    spent = float(plan["remaining_at_plan"]) - float(usage["creditsRemaining"])
+    per_day = (float(plan["births_allowance_per_day"])
+               + float(plan.get("switching_per_day", 0))   # the always_on and refused plans carry none
+               + float(plan["rpc_rate_per_day"]))
+    expected = per_day * elapsed
+    fired = spent - expected > float(plan["reserve"])
+    st["spend_check"] = {"day": day, "at": now.isoformat(), "spent": round(spent, 1), "expected": round(expected, 1),
+                         "ahead": round(spent - expected, 1), "reserve": plan["reserve"],
+                         "elapsed_days": round(elapsed, 4), "verdict": "fired" if fired else "within"}
+    st["spend_check_day"] = day
+    if fired:
+        _flag_replan(st, "spend-ahead:%s" % hour)
 
 
 def _cycle_of(usage: dict) -> str | None:
