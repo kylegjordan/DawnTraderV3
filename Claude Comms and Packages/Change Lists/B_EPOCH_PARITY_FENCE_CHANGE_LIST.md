@@ -248,5 +248,7 @@ File B drops the DEFAULT 0. These fixtures rely on it today and are fixed in fil
 
 **Deploy A exit criterion (unchanged from Step 2):** a real paper open whose `closed_trades` and `active_open_positions` rows carry the same non-zero stamp; the restore carry either exercised or stated not exercised.
 
+**Deploy A observation also reads the straddler rate (Langston, Part 1 reply `1579413777915580458`):** count closes whose open-time stamp differs from the epoch live at close, per source and asset class, over the observation window. It is the number Kyle's quarantine-or-re-key decision turns on (proposal posted `1579429996638896171`, owner CC-B, not placed). Pre-deploy rows carry stamp 0 and are excluded and counted separately, never classified.
+
 ## LOCAL-ONLY TEST NOTES (not this batch)
 `formula-health-audit-freshness` and `watchdog-alert-queue` time out at 5 s locally and pass at 30 s; `b-disk-file-tiering-amendment1` and `b-tsc-baseline-fix` fail on Windows only. Untouched by this batch; CI on Linux is authoritative.
