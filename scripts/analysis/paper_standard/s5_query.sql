@@ -36,6 +36,7 @@
 --   and openFill returns the VWAP over filled levels, a shortfall becoming 'partial', never a worse price
 --   (order-placer.ts:69-91) - so the paper entry fill IS the snapshot ask and the cell holds no crossing cost.
 --   LIMITATION, verbatim: paper xStock entry pays no depth cost by construction; magnitude unmeasurable from paper rows.
+--   (r4, nit 7) The CSV verdict cell carries ONLY the first clause; the full sentence is the line above and the proposal §3 S5.
 --   xStock carries ONE graded S5(a) cell, exit (closeFill applies beyondDepthPenaltyBps). Crypto entry:direct_taker
 --   stays gradeable (UNEXERCISABLE today under maker_only, statement 3). Statements 5-6 publish what replaces it.
 -- NO PLAN-AGE LIMIT IS IN FORCE: plan-age-limit.ts:8 "SHIPPED WITH NO VALUE"; entry_gate.rtb_plan_max_age_ms is
@@ -140,13 +141,27 @@ select asset_class, arm, count(*) n,
   round(max(elapsed_h)::numeric,2) elapsed_h_max
 from a group by 1,2 order by 1,2;
 
--- 6. (r3) Worse-side window refusals beside the cap in force, per class, at the three archived sites:
+-- 6. (r3, r4) Window refusals beside the cap in force, per class, at the three archived sites:
 --    open site  = source 'active-execution-engine', reject_stage 'entry_fill', reason 'entry_window';
 --    SQE birth  = source 'signal-orchestrator', reject_stage 'sqe', reason text containing 'EntryWindow'
---                 (signal_quality_evaluator.ts:373-384 failure string; signal-orchestrator.ts:1454 archives it);
---    SQE refresh = source 'rtb-refresh', reject_stage 'rtb_revalidate', same reason text (ready_to_buy_service.ts:1323).
+--                 (server/core/filters/signal_quality_evaluator.ts:371/:385 failure strings; signal-orchestrator.ts:1454 archives it);
+--    SQE refresh = source 'rtb-refresh', reject_stage 'rtb_revalidate', same reason text (ready_to_buy_service.ts:1291 evaluates
+--                 with no entryWindowShadow, so refresh is ENFORCED in both classes; :1323 archives it).
+--    (r4, Langston confirm 1579339113084227786 item 1) SQE BIRTH IS ENFORCED ONLY WHERE entry_gate.entry_window_birth_live is
+--      true for the class (resolveBirthEntryWindowMode, signal_quality_evaluator.ts:316-336; signal-orchestrator.ts:1385).
+--      crypto_spot = false (set 2026-11-20T23:25:52Z by b-entry-gate-inc-c), so crypto birth is shadow_off: it logs
+--      ENTRY_WINDOW_SHADOW and pushes NO failure string (:375-377). A crypto birth count of 0 is STRUCTURALLY UNEXERCISABLE,
+--      never a measured zero. xstock_spot = true (live). Statement 7 reads the flag in the same capture.
+--    (r4, item 2) the live arm pushes TWO different EntryWindow strings: the worse-side refusal (:385) and
+--      'EntryWindow: settings_unresolved - refused, never assumed' (:371), an INTERNAL FAULT that belongs to S5(b), gated at
+--      zero. They are counted apart: *_worse_side and *_settings_unresolved; never pooled.
 --    The SQE sites' ENTRY_WINDOW_REFUSE console lines go to out.log only; the archive row is the durable count.
 --    cap_values = distinct entryWindowFrac on the admitted rows of the window (the value the open site applied).
+--      (r4, nit 5, as measured) A BLANK cap_values means NO ADMITTED ROW IN THE WINDOW CARRIES entryWindowFrac, never "no cap".
+--      Only taker entries carry it (xStock [11-23,12-07): 259 admitted, 172 carry it = 75 direct_taker + 97 maker_to_taker);
+--      crypto under maker_only had 66 admitted rows and 0 carrying it. admitted_rows / admitted_with_cap show which.
+--    (r4, nit 6) statement 5's adverseR is RIGHT-CENSORED at the cap (a refused open never fills), so these refusal counts are
+--      published beside the statement-5 quantiles in EVERY capture, never alone.
 with w as (select timestamptz '2026-09-14T21:46:59Z' s, timestamptz '2026-09-28T21:46:59Z' e),
  r as (select asset_class, source, reject_stage, gate_decision->>'reason' reason, gate_decision->>'entryWindowFrac' ewf
    from signal_eval_archive, w where captured_at >= w.s and captured_at < w.e
@@ -156,9 +171,18 @@ with w as (select timestamptz '2026-09-14T21:46:59Z' s, timestamptz '2026-09-28T
      or (source='rtb-refresh' and reject_stage='rtb_revalidate')))
 select asset_class,
   count(*) filter (where source='active-execution-engine' and reject_stage='entry_fill' and reason='entry_window') open_site_refusals,
-  count(*) filter (where source='signal-orchestrator' and reason like '%EntryWindow%') sqe_birth_refusals,
+  count(*) filter (where source='signal-orchestrator' and reason like '%EntryWindow%' and reason not like '%settings_unresolved%') sqe_birth_worse_side,
+  count(*) filter (where source='signal-orchestrator' and reason like '%EntryWindow: settings_unresolved%') sqe_birth_settings_unresolved,
   count(*) filter (where source='signal-orchestrator') sqe_birth_rows,
-  count(*) filter (where source='rtb-refresh' and reason like '%EntryWindow%') sqe_refresh_refusals,
+  count(*) filter (where source='rtb-refresh' and reason like '%EntryWindow%' and reason not like '%settings_unresolved%') sqe_refresh_worse_side,
+  count(*) filter (where source='rtb-refresh' and reason like '%EntryWindow: settings_unresolved%') sqe_refresh_settings_unresolved,
   count(*) filter (where source='rtb-refresh') sqe_refresh_rows,
+  count(*) filter (where reject_stage='admitted') admitted_rows,
+  count(ewf) filter (where reject_stage='admitted') admitted_with_cap,
   string_agg(distinct ewf, ',') filter (where reject_stage='admitted') cap_values
 from r group by 1 order by 1;
+
+-- 7. (r4) The birth-enforcement flag per class, read in the same capture as statement 6 (item 1): a class whose value is not
+--    true has an UNEXERCISABLE SQE-birth refusal site for statement 6, whatever its row count.
+select asset_class, value entry_window_birth_live, updated_at, updated_by
+from module_constants where module_name='entry_gate' and constant_name='entry_window_birth_live' order by 1;

@@ -15,6 +15,9 @@ oldest_admitted_row,newest_admitted_row,admitted_rows
 asset_class,arm,n,n_adverse_r,adverse_r_p10,adverse_r_p50,adverse_r_p90,adverse_r_max,n_elapsed,elapsed_h_p50,elapsed_h_p90,elapsed_h_max
 xstock_spot,direct_taker,75,75,-0.5390,-0.1532,0.0422,0.2414,75,0.06,0.73,2.07
 xstock_spot,maker_to_taker,97,97,-0.6228,-0.2504,-0.0288,-0.0054,97,0.54,22.21,58.78
-asset_class,open_site_refusals,sqe_birth_refusals,sqe_birth_rows,sqe_refresh_refusals,sqe_refresh_rows,cap_values
-crypto_spot,0,0,5916,0,0,
-xstock_spot,0,7,102,0,0,0.25
+asset_class,open_site_refusals,sqe_birth_worse_side,sqe_birth_settings_unresolved,sqe_birth_rows,sqe_refresh_worse_side,sqe_refresh_settings_unresolved,sqe_refresh_rows,admitted_rows,admitted_with_cap,cap_values
+crypto_spot,0,0,0,5916,0,0,0,66,0,
+xstock_spot,0,7,0,102,0,0,0,259,172,0.25
+asset_class,entry_window_birth_live,updated_at,updated_by
+crypto_spot,false,2026-11-20 23:25:52.566436+00,b-entry-gate-inc-c
+xstock_spot,true,2026-11-20 23:25:52.566436+00,b-entry-gate-inc-c
