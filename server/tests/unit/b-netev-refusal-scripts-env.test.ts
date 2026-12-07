@@ -22,7 +22,9 @@ describe('row-152 operator scripts load the environment before the database pool
       const dotenvAt = lines.findIndex((line) => line === "import 'dotenv/config';");
       const dbAt = lines.findIndex((line) => /from '\.\.\/db(\.js)?'/.test(line));
       expect(dbAt).toBeGreaterThanOrEqual(0);
-      expect(dotenvAt).toBeGreaterThanOrEqual(0);
+      // First import, not merely before ../db: any earlier import can reach db transitively
+      // (../storage.js imports ./db at module load), which reproduces the load-time death (Langston, Step 9 review).
+      expect(dotenvAt).toBe(0);
       expect(dotenvAt).toBeLessThan(dbAt);
     });
   }
