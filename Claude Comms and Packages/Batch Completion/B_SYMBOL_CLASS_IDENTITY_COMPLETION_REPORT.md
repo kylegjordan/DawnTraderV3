@@ -111,7 +111,7 @@ CHANGE-CLASS: architecture
 | T1 | PHASE_HISTORY.md | ✅ | New 2026-12-07 entry for follow-ups 1 and 2 in plain language. |
 | T1 | SPRINT_TO_LIVE_PLAN.md (row 19) | ✅ | Status now "Step 10 done 2026-12-07, Step 11 next" with both follow-up deploys and Langston's Step 8 PASS; set to CLOSED with this report linked in the Step 11 commit. |
 | T1 | PHASE_19_PLAN.md (row 3b.h-4) | ✅ | The in-flight row's stale "at Step 4" now reads Step 10 done, Step 11 next; set to CLOSED in the Step 11 commit. |
-| T1 | shared MEMORY.md | N/A | No cross-crew operational truth changed: the rule lives in the System Manual "One instrument key", and the file is at 24,570 of 24,576 B at the ref. |
+| T1 | shared MEMORY.md | ✅ | One-in-one-out (Langston and PM catch, 2026-12-07: this row is REQUIRED in every class, so N/A was wrong): added the cross-crew truth that one instrument is (symbol, asset class), a classless VTS pair-telemetry write is refused and counted, and the open-side guard keys (symbol, class, mode); paid for by cutting item 4.8, which restated 4.6. 100 lines, 24,571 of 24,576 B. |
 | T1 | MEMORY_CC_A.md (truth + mirror) | ✅ | Row-19 position now STEP 10 of 11, NEXT 11, with the Step 11 carries; 23,409 B. |
 | T1 | the batch SCOPE | ✅ | Unchanged at Step 10; follow-up 2's scope lives in its Step-2 addendum r2 (PROCEED 1578239493226504275). |
 | T1 | the batch PRE_AUDIT | ✅ | Unchanged at Step 10; follow-up 2 addendum r2 is the audit of record. |
