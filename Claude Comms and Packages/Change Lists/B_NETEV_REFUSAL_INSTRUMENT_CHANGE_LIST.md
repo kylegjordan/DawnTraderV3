@@ -431,7 +431,7 @@ S-2 changed what a Data-blocked row says as well as whether it carries an age. *
 | snapshot older than the ceiling | **folded into the string above** · age **NULL** — the gap was never observed | `the latest <table> snapshot at or before decided_at is older than the 75000 ms receipt-age ceiling` · age **set, above 75000** — **new** |
 | in-ceiling snapshot with neither ask nor last | `the entry snapshot carries neither an ask nor a last price` · age set | **unchanged** |
 
-- **The split instant:** the S-2 redeploy's `dt-deploy` record time, written here at Step 6: *(filled in at Step 6)*. Rows frozen before it are the 251 already written (all NULL age, all the old combined string); no backfill, because they are insert-once and the gap was never observed (Langston ruling (b)).
+- **The split instant:** the S-2 redeploy's `dt-deploy` record time, written here at Step 6: **`deployed_at=2026-12-07T08:39:45Z`** (`/home/deploy/dawntrader-deploy.record`: `sha=bf656884c9523498dafe1428f7a2ea5bf43d88ba`, `restart_time=730`, `migrate_ran_at=2026-12-07T08:39:29Z`, no pending migrations, `register_sha=18e31a293` with all 12 open windows named in `in_window`, `window_notice=alerted`; previous live `63dd2aba7` at restart 729). The record time is when the assertions passed, so the first row written by the new code is at or after the pm2 restart at 08:39:30Z and no later than 08:39:45Z; the Step-7 read uses rows strictly after 08:39:45Z. Rows frozen before it are the 251 already written (all NULL age, all the old combined string); no backfill, because they are insert-once and the gap was never observed (Langston ruling (b)).
 - **The 251 old rows cannot be split into "never" vs "too old"** after the fact from the outcome table alone; that split exists only from the redeploy on.
 
 ### §13 fold — an xStock Data-blocked majority off-hours is by design, not a defect
@@ -469,3 +469,45 @@ Round-2 fence: run `47769210456` at `5500c4dad`, 4/4 `success` (above). S-2 (`eb
 - **ANALYST Claude (CC-C)**, 08:19:57Z (msg `1579412137279889500`): B-XSTOCK-ATR-RECORD, B-XSTOCK-INTAKE-SELF-RECOVERY, B-XSTOCK-BAR-AVAILABILITY, P19-B-DROUGHT-2: "no read needed before your ~09:00Z restart, and none of my four windows is hurt by it". This covers the two restart-sensitive, non-self-clearing windows Langston named (ATR-RECORD, INTAKE-SELF-RECOVERY). Avoid 15:00–16:00Z (the 124b dry run).
 - **Not asked:** B-BIRTHCAP-OFF-GUARD and B-HELSINKI-DISK-RETENTION (cc-infra), B-VTS-REST-DEADLINE (codex-c). Langston's read of the open windows found none of these restart-sensitive. They are named with `--in-window` like every other open window, so `dt-deploy`'s in-window notice wakes their owners.
 - **Deploy time:** before 14:30Z, which is earlier than both blackouts.
+
+## STEP 7 — RE-CUT 2 READS (CC-A, staging tree `bf656884c`, restart 730, read 2026-12-07 08:40–08:51Z)
+
+Every read below is on the live tree `bf656884c` (`deployed_at 08:39:45Z`). Rows are split on `refusal_outcome.frozen_at` at that instant: a row frozen after it was written by the re-cut code.
+
+- **OPEN ITEM above (both scripts with no preload, on the first tree carrying `2752bfda3` and the exit fix): CLOSED.** Control first: in the `su - deploy` shell, `shell_has_url=` empty and `NODE_OPTIONS=[]`, so nothing is supplied from outside the scripts.
+  - `npm run netev:refusal-index-attach`: rc `0`, `1,594 ms`; 30 partitions "already attached" (the attach is idempotent, `server/scripts/b-netev-refusal-index-attach.ts` `skip_attached`); final line `done: parent signal_eval_archive_signal_id valid=true`.
+  - `npm run netev:refusal-outcome-resolve`: rc `0`, `5,262 ms`, **exited on its own** (no kill). Its line: `pass done: 2325 un-finalized refusals read, 768 final, 768 written (0 already present), 0 past expiry still un-finalized, sources archive=full shadow=full, 4314 ms`; grades Data-blocked `725`, Fill-bounded `43`.
+- **S-2 (the observed gap on Data-blocked rows): verified live.** Population: every `refusal_outcome` row, `dt-sql`, read 08:45–08:52Z.
+
+  | rows | grade | wording in `grade_detail` | `entry_ref_receipt_age_ms` set |
+  |---|---|---|---|
+  | `251` frozen before the split | Data-blocked | old combined form (`… within the 75000 ms receipt-age ceiling`) | `0` of `251` |
+  | `725` frozen after the split (one-shot) | Data-blocked | new form (`… is older than the 75000 ms receipt-age ceiling`) | `725` of `725`, min `75,025` ms, max `101,855,396` ms |
+  | `43` frozen after the split (one-shot) | Fill-bounded | — | ages `832`–`73,187` ms |
+  | `21` frozen at `08:49:48Z` (**the app's own pass**) | Data-blocked | new form `21` of `21`, old form `0` | `21` of `21`, min `78,891` ms, max `230,187` ms |
+
+  `entry_ref_max_age_ms` is `75,000` on every row. After the split: `0` rows with the no-snapshot wording (`no <table> snapshot at or before decided_at`, age NULL) and `0` rows lacking a usable ask. **The age splits the grades cleanly:** every Data-blocked age is above `75,000` and every Fill-bounded age is below it. Table total `1,040` = `251` before + `789` after (`768` one-shot + `21` in-process).
+- **Resolver, in-process pass on the new tree (the warm-up note):** the status route's counters live in the app process and restart at a restart; the first pass runs about 10 minutes after boot, then every 6 hours. Read at 08:46:18Z (before the pass): `passesRun 0`, `ledgerRowsWritten 20`, `openMinutes 3`, every `lastPass*` null. **That is the warm-up, not a fault.** Read at 08:50:25Z (after the pass):
+  - `passesRun 1`, `passFailures 0`, `passesSkippedOverlap 0`, `rowsWritten 21`, `rowsByGrade {"Data-blocked until refusal instrument passes": 21}`, `feeUnavailableHeld 0`;
+  - `lastPassStartedAt 2026-12-07T08:49:46.042Z`, **`lastPassMs 2044`**, `lastPassUnfinalizedPastExpiry 0`;
+  - **`lastPassSources`: archive `full` (`windowMs 1296000000`, 15 days), shadow `full` (`windowMs 7776000000`, 90 days)** — quoted once, as Step 6 owed;
+  - capture: `ledgerRowsWritten 36`, `ledgerWriteFailures 0`, `lateOutcomes 0`, `openMinutes 3`.
+- **Index attach, before and after, same instrument (the app's own timed pass): `20,778 ms` before the attach (pass at `05:57:03Z`) → `2,044 ms` after (pass at `08:49:46Z`).** The pool-guard minute after the pass (`08:50:35Z`) names no resolver hold: its longest hold is the cron job lock (`12,835 ms`), and a search of `error.log` from line 357,600 for `readArchivedRefusals` returns nothing. Positive control for that search: the same pattern finds the pre-attach hold at line 246,879 (`05:57:53Z`, `20,650 ms`). This discharges the in-process figure that the P-8 section above deferred to Step 8.
+- **The status route read from Kyle's Chrome session** (Claude-in-Chrome, the app's own sign-in, 08:50:25Z): HTTP `200`, the body quoted above. **UI: none** — the batch adds no page or panel (judgement unchanged from the first Step 7 section).
+- **Capture ledger at restart 730 (P-8 (d) reproduced):** six minutes per site since the restart. The `08:39` minute is `partial_minute = true`, `complete = false` at all four sites (attempted `0`, closed `08:42:01Z`); `08:40`–`08:44` are complete. A0 attempted / enqueued / written `152 / 152 / 152`, lost `0`; A1, B1, C1 at zero. **Control at the object:** archive A0 rows with `signalId` per minute `08:40`–`08:44` = `9 / 29 / 36 / 38 / 40`, equal to the ledger minute by minute.
+- **The restart edge, as designed:** the old process wrote archive rows at `08:37` (`26`), `08:38` (`20`) and `08:39` (`29`, last at `08:39:31.646Z`). Minutes `08:37` and `08:38` have **no ledger row**, because the old process stopped before its 2-minute close grace. Per the ledger design (C-6, `server/services/data-archive/refusal-capture.ts:29-35`, study record line 37), a missing row means the minute is **not proven complete** and a reader treats it so. The refusals themselves are archived and graded. Not a defect.
+- **`error.log` since 08:39:30Z (`4,291` lines of `356,257` from `00:01:06Z`):** no line carries the batch prefixes (`B-NETEV-REFUSAL-INSTRUMENT`, `NETEV_`) today. The positive control is the `readArchivedRefusals` hit above.
+- **Alert `0ca1808d` (`Database connection waits on dawntrader_main`, warning, first fired `08:41:35Z`) is not caused by this batch.** Its windows are `08:41` (`41` waits over 1 s, longest `1,149 ms`, on the xStock spot ticker snapshot) and `08:47` (`7`, longest `1,035 ms`, same site). The same short waits occur all day: **`20` of the `529` main-pool minutes in today's `error.log` carry a wait over 1 s, and `18` of them precede this restart** (`01:16`–`06:18Z`), all under 5 s. Owner `B-DB-POOL-GUARD`; the alert clears itself after 10 quiet minutes. Not acked.
+
+**Step 7 result:** every item owed at Step 6 is discharged or carried, by name:
+- discharged: the staging sqe files, the logrotate conf, the index attach (plus its before/after), P-8 (a), (b) duplicate, (d), the status route, `lastPassSources`, the no-preload scripts, S-2, the no-UI judgement;
+- carried to Step 8 for Langston: **P-8 (b) forced drop** (proposed discharge above, awaiting his ruling) and **the freeze row (P-9)**.
+
+## STEP 8 — LANGSTON SECOND PASS: PROCEED (Discord `1579424690898739276`, read at `ba26b61bf`, staging tree `bf656884c`)
+
+- **Re-cut 2 reads, re-derived independently:** after the `frozen_at` split at 2026-12-07T08:39:45Z, 746 Data-blocked rows, 746 of 746 carrying the receipt age (min 75,025 ms, max 101,855,396 ms); 43 Fill-bounded (1 stop, 42 target, `fee_rate_used` 0.008, the crypto taker rate); 1,040 rows, 1,040 distinct keys. Ledger after 05:47Z: 760 rows, attempted = enqueued = written = 3,224, 0 lost, 8 partial minutes. The table did not grow 08:52Z–09:00Z; the next app pass is about 14:49Z.
+- **P-8(b) forced drop: DISCHARGED** on his basis — the loss arm is empty by construction, and the readers of the loss path are the same objects as those of the written arm. ⛔ **The completion report must NOT carry "natural loss 0 since deploy" as evidence.**
+- **OBJ-5 release proof: PASSED, with 5(c) held.** The freeze row and amendments A1 (late-loss carve-out to the ledger's completeness sentence) and A2 (stored age is rounded; never a grade proxy) are appended in the study record §6; observations O1/O2 in §4.
+- **Not a finding:** 42 of 43 Fill-bounded rows reaching target is the A4 fit's question.
+- **Late losses** (`lateOutcomes`, `refusal-capture.ts:236-238`: not charged to the closed minute, not persisted): any change to charge or persist them per minute is a **decision for Kyle's list via PM**, not placed by this batch. Named in the completion report.
+- **`RULED ON REPORTED FACT` legs, neither load-bearing for the PROCEED:** the 20,778 ms pre-attach pass time, and the 73/0 counts from the concurrent one-shot run.
