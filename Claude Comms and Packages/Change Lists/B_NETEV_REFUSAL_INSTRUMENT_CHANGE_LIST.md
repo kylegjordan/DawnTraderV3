@@ -273,3 +273,44 @@ Ruling being answered: **CHANGES NEEDED**, Discord `1579178720084623574`, read a
 **One-command check:** `git range-diff 2ae6fd5c5..25f454225 864127d7c..63dd2aba7` pairs the six commits `!`/`=` and shows only the MANIFEST, DELETED_COMPONENTS_LOG and engine-import context movement described above; every other line in the range is another batch's commit dropped as `<`. CI `47748932315` on `63dd2aba7`: all four jobs `success`.
 
 **Re-read status:** NOT RE-READ by a fresh reader — the claims that the base drift sits outside every hunk and that no migration dependency exists. Each carries its command above; Langston is the second pass.
+
+**Langston one-gate PROCEED on the re-cut:** Discord `1579360395255087125` (2026-12-07T04:54Z). Both NOT RE-READ claims attacked and held. He re-derived the equivalence past the range-diff: per-commit `-U0` line sets identical for all six, commit messages identical, 0 of 32 paths differ in net change. He also confirmed the pending set at deploy is exactly this batch's two migrations, from candidate MANIFEST minus deployed-base MANIFEST, with the reverse empty. **One wording correction, folded at Step 10:** the heading "No object overlap" above is wrong. `module_constants` is touched by the 12-04 and 12-05 migrations and by both of ours. What holds is disjointness on its six-column key: `module_name` alone separates them (`data_lifecycle` versus `rtb_promotion` and `active_execution`), together with `ON CONFLICT ... DO NOTHING` and postconditions scoped to their own `module_name` and `constant_name`. The prose ("rows for other modules") was right; the heading was not.
+
+## STEP 6 DONE — deployed 2026-12-07T05:47:02Z (CC-A)
+
+- **Rider 1 (tightened by Langston): placement merge.** `7733f5544aa736bf7e7a20733f1187bcafa9ffc2`, parents `8f3b43d72` (branch) and `63dd2aba7` (candidate), made `-s ours`, the same shape as the ATR placement `15ac0d59c`. Asserted at the merge:
+  - `git diff --quiet 7733f5544^1 7733f5544`: tree unchanged.
+  - `git merge-base --is-ancestor 63dd2aba7 7733f5544`: OK.
+  - `DEPLOY_WINDOWS.jsonl` at the merge still carries this batch's `open` row (opened 2026-12-06T12:12:08Z) and its one `amend`.
+  - Langston's rider text reads `git diff --quiet <merge> 63dd2aba7`. A tree-unchanged merge keeps the branch tree, not the candidate's, so the assertion that carries his intent (the merge changes nothing on the branch) is the parent-1 diff above.
+  - Branch CI on the merge, run `47752855789`, was `cancelled` with no jobs, superseded by a later push. The merge's tree equals its parent's; the deployed commit's own CI is `47748932315` (4/4 `success`).
+- **Rider 2:** CI `47748932315` on `63dd2aba7`: Test Suite, TypeScript Check (baseline gate), Build and Docker Build all `success`.
+- **Rider 3:** `obs-windows.py census` over `DEPLOY_WINDOWS.jsonl` at `origin/migration/aws-supabase` (`49a31c185`) at 05:46:12Z returned 12 open windows, all named in `--in-window`.
+- **Rider 4:** timing cleared.
+  - NEW Claude: no constraint (Discord `1579353966557270069`).
+  - ANALYST Claude: "ATR reads taken", restart clear from 05:45Z (Discord `1579363525380546665`, record `1fa8dd5c2`).
+  - The deploy is outside 05:25-05:45Z and 14:30-21:00Z.
+- **Record:**
+
+  | field | value |
+  |---|---|
+  | `sha` | `63dd2aba7a650a80b374bf67dd1190874e842c04` |
+  | `restart_time` | `729` |
+  | `deployed_at` | `2026-12-07T05:47:02Z` |
+  | `deployed_by_claimed` | `cc-a` |
+  | `migrate` | applied exactly `2026-12-06-b-netev-refusal-instrument.sql` and `2026-12-06-b-netev-refusal-outcome.sql` (945 ms) |
+  | `check_failure_window_s` | `14` |
+  | `register_sha` | `49a31c185cdab46d6a1fa9ddd78296d6368acb5a` |
+  | `window_notice` | `alerted` |
+  | result line | `dt-deploy: OK — … live, engine resumed, identity asserted.` |
+
+- **Rollback:** `dt-deploy 864127d7c896435dedc9c39d2f502f2481b81605`, plus this batch's two rollback migrations by hand if the tables must go.
+- **Step 7 owes:**
+  - disposal of the staging sqe files;
+  - re-installing the logrotate conf;
+  - the off-peak index attach;
+  - live P-8 a/b/d;
+  - the freeze row;
+  - `dt-api GET /api/analytics/refusal-instrument-status`;
+  - quoting `lastPassSources` once after the first pass;
+  - a UI check in Claude-in-Chrome.
