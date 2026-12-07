@@ -24,9 +24,9 @@ Pure recording changes no outcome and resets nothing; any item that changes trad
 Status is as of 2026-12-06 ~20:40Z. EARLY = allowed by section 3. Each session works the **first eligible** item; a dated wait is protected, never a reason to idle.
 
 ### OLD Claude (CC-A)
-1. Row 19 `B-SYMBOL-CLASS-IDENTITY` follow-up 2 — one ticker shared by a coin and an xStock is two instruments. Step 7; read-3 retake 12-07 02:30Z, then Steps 8, 10, 11.
+1. Row 19 `B-SYMBOL-CLASS-IDENTITY` follow-up 2 — one ticker shared by a coin and an xStock is two instruments. **CLOSED 12-07** (Step 11 `19f8e92cb`, on Langston's confirm).
 2. Dated returns protected: `B-DB-SIZE-RELIEF` Step 10 observation (reads Dec 30/31, Jan 4); Opening Range custody (Infra acquires by Dec 9 00:00Z, OLD holds, expiry Dec 11).
-3. Row 152 `B-NETEV-REFUSAL-INSTRUMENT` — record why Net Expectancy refuses a signal, with proof the inputs can be replayed, so fitting never runs on guesses. EARLY. **Step 5 done** (Step 4 PROCEED `fd12fd9e6`); Step 6 deploy follows row 19's 12-07 02:30Z retake.
+3. Row 152 `B-NETEV-REFUSAL-INSTRUMENT` — record why Net Expectancy refuses a signal, with proof the inputs can be replayed, so fitting never runs on guesses. EARLY. **CLOSED 12-07** (Step 11 `5a34782e7`, on Langston's approval). OLD's next item is item 5, `B-VTS-REPLAY-GAPS`, while item 4 waits on NEW's row 119.
 4. Row 119a `B-TICKER-OUTAGE-HOLD` — hold xStock ticker ticks through outages. Waits on NEW's row 119 fix.
 5. `B-VTS-REPLAY-GAPS` — nightly VTS replay stops mislabelling open trades. After 119a.
 6. Row 101m mechanics audit (#522, #235(a)). When row 100's other predecessors clear.
@@ -61,7 +61,7 @@ Status is as of 2026-12-06 ~20:40Z. EARLY = allowed by section 3. Each session w
 2. Protected: `B-HELSINKI-DISK-RETENTION` Step 6, item 9 window 12-11 05:38Z to 12-13 05:54Z.
 3. Protected: `B-TOKEN-WATCH` free-tier capture; `R-KRAKEN-OPENING-RANGE` (19a) Step 2, acquisition by Dec 9 00:00Z. Opening Range is one of the two places the edge-finding method may be used now (KD-216).
 4. 5h1 `B-MUTATION-ANCHOR-CHECK` (KD-214) — **closed** (`ee28c4aa5`).
-5. 19b `B-BIRTHCAP-OFF-GUARD` — **Step 2** (Step 1 PROCEED, Langston `1579219144082198640`).
+5. 19b `B-BIRTHCAP-OFF-GUARD` — **Step 5** (`08256e343`, CI green of record pinned); Step 6 deploy next.
 6. Row 78 dead-code reachability census. EARLY, first independent slot after 19b starts.
 7. Row 77 `B-LEARNING-SYSTEM-CENSUS`; then rows 20, 27, 30, 71, 93, 95 timed to their consumers.
 8. Row 1m `B-DT-REVIEW-SIDE-BRANCH` — deferred, gives way to 78.
@@ -116,3 +116,4 @@ Status is as of 2026-12-06 ~20:40Z. EARLY = allowed by section 3. Each session w
 - 2026-12-06 ~23:55Z — section 2 ANALYST item 5: row 8c `B-PAPER-WINDOW-FREEZE-GUARD` (#1080) carried in from PHASE_19_PLAN 3n.y, after 8b and before row 156 Step 2 (ANALYST `1579289368881791078`, Langston's row 156 Step-1 F2 (scope r2 `05b0f5de8` §3)). Not a new item: Langston placed it 2026-09-28 and KD-56 narrowed it; its siblings 3n.z/3n.z2 came in as 8a/8b on 2026-10-06. 8c is not on the KD-215 early-start list, so it starts in normal order after 8b.
 - 2026-12-07 ~00:50Z — §2 NEW: row 125 Part A closed into Observation (`eaf55026b`); NEW takes item 6, row 99 `B-EPOCH-PARITY-FENCE` Step 1, as the first eligible item (KD-213): item 1 waits for 12-07 21:00Z, item 3 deploys are held, item 4 needs Infra's install after 12-08 09:00Z, item 5 waits on ANALYST's A14 receipt (NEW, cross-session reply to PM CHECK 00:41Z).
 - 2026-12-07 ~01:45Z — §2 OLD item 7: row 1a `B-PRUNE-REASON-AUDIT` closed (`6689121bd`); PM governance-compliance pass found every applicable document updated at ref `47b7a5b1b`. OLD's next item is item 3, row 152 Step 6, after the 02:30Z row-19 retake (source: OLD's close commit and MASTER_PLAN item 3).
+- 2026-12-07 ~16:10Z — §2 OLD item 3: row 152 `B-NETEV-REFUSAL-INSTRUMENT` closed (`5a34782e7`); OLD's next item is item 5 (OLD's POSITION, `MEMORY_CC_A.md`). §2 Infra item 5: 19b at Step 5 (`08256e343`); Also §2 OLD item 1: row 19 closed (`19f8e92cb`). Infra's own POSITION block still names 5h1 Step 4, so Infra updates it at resume (PM evidence check 2026-12-07, PM_TASK_LIST T17).

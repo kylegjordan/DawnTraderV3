@@ -1069,3 +1069,8 @@
 | 2026-12-07T15:16Z | workflow | B-PM-DISCIPLINE OBJ-7 built: one-line reminder naming MASTER_PLAN.md when a session reads PHASE_19_PLAN or SPRINT_TO_LIVE_PLAN from the shell; file-reader hook dropped (104 ms median, over the 100 ms line) | KD-227 | - |
 | 2026-12-07T15:16Z | workflow | Codex: AGENTS.md points every session at MASTER_PLAN.md as the order of work and tells it to open named skills by path; PM Codex reads MASTER_PLAN, the board, task list and history search | KD-227 | - |
 | 2026-12-07T15:16Z | workflow | history.mjs widened: MASTER_PLAN, RUNNING_ISSUES, BATCH_CATALOG searched; --records adds every scope, pre-audit and completion report; --batch filter; yearly roll-over rule for this log | KD-227 | - |
+| 2026-12-07T16:10Z | plan | MASTER_PLAN §2: OLD item 3 row 152 closed (5a34782e7), OLD next item 5; Infra item 5 19b at Step 5 (08256e343); Infra POSITION stale (still 5h1 Step 4) | Kyle 12-07 plan-use check | - |
+| 2026-12-07T16:10Z | workflow | Plan-use evidence and opened-vs-closed analysis: reviews/2026-12-07_PLAN_USE_AND_FLOW.md (OLD, ANALYST work from the plan; NEW through PM; Infra stale memory; 6 return points OWED; batches net +43, issues +89 since 09-28) | Kyle 12-07; PM_TASK_LIST T10, T17 | - |
+| 2026-12-07T16:10Z | workflow | Workflow trim concepts C1-C10 for the crew: reviews/2026-12-07_WORKFLOW_TRIM_CONCEPTS.md (proposals, not decisions) | KD-228; Kyle 12-07 | - |
+| 2026-12-07T16:10Z | workflow | PM handover to PM Codex: handovers/2026-12-07_claude-to-codex_PM.md (what was built, Codex set-up list, Coltrane quick check items) | Kyle 12-07 | - |
+| 2026-12-07T16:10Z | plan | OPEN_BATCH_REGISTER rebuilt from MASTER_PLAN §2/§3 (Langston 1578897641956311052) | KD-220 | - |
