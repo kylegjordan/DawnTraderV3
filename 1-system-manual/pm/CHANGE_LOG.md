@@ -1074,3 +1074,7 @@
 | 2026-12-07T16:10Z | workflow | Workflow trim concepts C1-C10 for the crew: reviews/2026-12-07_WORKFLOW_TRIM_CONCEPTS.md (proposals, not decisions) | KD-228; Kyle 12-07 | - |
 | 2026-12-07T16:10Z | workflow | PM handover to PM Codex: handovers/2026-12-07_claude-to-codex_PM.md (what was built, Codex set-up list, Coltrane quick check items) | Kyle 12-07 | - |
 | 2026-12-07T16:10Z | plan | OPEN_BATCH_REGISTER rebuilt from MASTER_PLAN §2/§3 (Langston 1578897641956311052) | KD-220 | - |
+| 2026-12-07T17:00Z | decision | KD-229 (PM keeps every session's plan) and KD-230 (PM places row 1a's twelve follow-ups; trim concepts to PM Codex; PM closes its list) | Kyle 12-07 ~16:40Z | - |
+| 2026-12-07T17:00Z | plan | KD-229: MASTER_PLAN §1 item 9; each task list's old order blocks replaced by its §2 copy; NEW item 6 and Infra item 5 status corrected; NEW and Infra POSITION blocks given a PLAN line | KD-229 | - |
+| 2026-12-07T18:00Z | placement | Row 1a's twelve follow-ups placed: RUNNING_ISSUES "PM PLACEMENTS 2026-12-07", PRE_LIVE_SPRINT (#299 new line; #754 on B-GATE-GUARD; #690 on B-PERP-FEED-UNIFIED), STL row 141a (+#546), four task lists | KD-230 | - |
+| 2026-12-07T18:00Z | workflow | PM handover §5 (handed items) and §6 (workflow trim for PM Codex with Coltrane) | KD-230 | - |

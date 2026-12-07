@@ -12,13 +12,13 @@ The hourly check (`plan-sync-check.mjs`) printed `COUNT|4|0`: no drift. That che
 | OLD (CC-A) | **working from it** | Task list names MASTER_PLAN (`CC_A_SESSION_TASK_LIST.md:3`); POSITION says "ORDER = MASTER_PLAN.md" (`MEMORY_CC_A.md:14`); closed row 1a (`6689121bd`), then took row 152 as §2 item 3, closed it (`5a34782e7`), names item 5 next |
 | NEW (CC-B) | **following it, through PM, not reading it** | Task list names MASTER_PLAN (`CC_B_SESSION_TASK_LIST.md:3`) but its old 66-row queue headed by SPRINT_TO_LIVE_PLAN is still below (:68); its memory never mentions MASTER_PLAN; it took row 99 because PM recorded it (`cb04f9d38`) |
 | ANALYST (CC-C) | **working from it** | POSITION cites "MASTER_PLAN item 5 … (MASTER_PLAN:53)" (`MEMORY_CC_C.md:51`); moved row 8 → 8a as §2 item 5 while 124b waits (`0f3e367da`, `0adf181bc`) |
-| Infra (CC-INFRA) | **doing the right work, but its memory is stale** | 5h1 closed (`ee28c4aa5`) and 19b Steps 1-5 followed (`e2244d043` … `08256e343`), which is §2 order; but its POSITION still reads "5h1 … STEP 4 of 11" (`MEMORY_CC_INFRA.md:10`, last committed 12-06 16:31Z) and never names MASTER_PLAN |
+| Infra (CC-INFRA) | **doing the right work; its live note is current, its repo copy lagged** | 5h1 closed (`ee28c4aa5`) and 19b Steps 1-6 followed, which is §2 order. Its live POSITION (shared memory folder) reads 19b STEP 6, install aborted clean for the usage stop. *Corrected 12-07 ~17:00Z: this row first read the repo copy (`.claude/memory/MEMORY_CC_INFRA.md`, last pushed 12-06 16:31Z), which still said 5h1 Step 4.* PM synced the copy and added the plan pointer (KD-229) |
 
 **What is not happening:** no session has edited MASTER_PLAN §2 or §3 itself. All seven plan edits on 12-07 were PM's, and OLD's item 3 still said "returns to row 152" after 152 closed (fixed by PM in this change). Six §3 return points are still OWED: OLD #761 and #982; NEW `B-FEED-MISMATCH-FIX`; ANALYST #1191 and the 8c-OFF-REMOVAL parent; Infra `B-CREDENTIALS-PRIVATE-REPO` and `B-LANGSTON-CONTEXT` increment 2.
 
 **What is missing to make use real, not just matching** (PM_TASK_LIST T17):
 1. The POSITION block must name the §2 item number and the next item, and plan-sync-check must refuse one that does not (today it reads only the batch before `STEP:`).
-2. plan-sync-check flags a POSITION whose batch already has a Step 11 or CLOSED commit (would have caught Infra).
+2. plan-sync-check flags a POSITION whose batch already has a Step 11 or CLOSED commit (catches a POSITION left behind after a close).
 3. At close, the owner names its next §2 item in the close commit; PM updates §2 the same hour (PM already does this; the session half is not in `workflow-11-completion`).
 4. Old queues below the order block are removed from NEW's and OLD's task lists (they invite taking order from the old plans).
 5. OWED return points get asked for at resume, owner by owner.

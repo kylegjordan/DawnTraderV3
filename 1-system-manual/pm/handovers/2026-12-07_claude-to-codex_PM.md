@@ -54,3 +54,47 @@ His findings go to the owner of each file (PM for 1, 2, 6; the crew skill owners
 - **Items waiting on Kyle:** the FOR KYLE bundle in `MEMORY_PM.md` CURRENT POSITION (each needs a slot check before it goes to him).
 - **Is the crew actually working from the master plan?** See the 2026-12-07 assessment linked from `PM_TASK_LIST.md` (T17). Matching order is not proof of use: check each session's task list, POSITION block and close commit against §2 and §3 at every hourly check.
 - **Workflow trim concepts** for the crew to discuss: `1-system-manual/pm/reviews/2026-12-07_WORKFLOW_TRIM_CONCEPTS.md` (KD-228, T16).
+
+## 5. Handed to PM Codex (2026-12-07, KD-229, KD-230)
+
+- **KD-229, PM keeps every session's plan.** `MASTER_PLAN.md` is the only order. Each session works its next item from §2 and records only its step. PM makes every order change in the plan, the task lists and the return points. When PM finds a session's POSITION block or task list stale, PM corrects it the same hour and tells the session. This is the one exception to "each session writes only its own file". Each task list's old order blocks were replaced by a copy of its §2 piece.
+- **T3, the 6 return points still OWED** (OLD #761, #982; NEW B-FEED-MISMATCH-FIX; ANALYST #1191, 8c-OFF-REMOVAL parent; Infra B-CREDENTIALS-PRIVATE-REPO, B-LANGSTON-CONTEXT increment 2). Under KD-229 PM sets each one from the records at the first check, and the owner then confirms it. You no longer wait for the owner to propose it.
+- **T6, the FOR KYLE bundle** (17 items in `MEMORY_PM.md`). Each item needs a slot check, then go to Kyle as one bundle with the group's recommendation.
+- **T9, retire the order columns** in the sprint plan (a tooling change touching 9 readers). Do this after Coltrane's check of `plan-sync-check`.
+- **T17, make use of the plan real.** Part 4, the old queues removed from the task lists, is done. Still to do:
+  - (1) `plan-sync-check` refuses a POSITION that does not name its §2 item and next item.
+  - (2) Flag a POSITION whose batch already has a close commit. This would catch a POSITION left behind after a close.
+  - (3) The Step 11 close names the next §2 item.
+  - (5) The OWED return points, which is T3.
+  - Parts (1) to (3) overlap concept C10 below, so take them with Coltrane together.
+- **T15 is done.** The twelve row-1a follow-ups are placed. Their HOME lines are in `RUNNING_ISSUES.md` under "PM PLACEMENTS 2026-12-07", and each owner's task list names its items. Each owner confirms fit at its next boundary; a misfit comes back to PM.
+  - The four record conflicts were already settled in the records: `#574` is CC-B on row 54 in both records; `#634` is CC-A on row 167 since 12-06; `#200` is named on row 144a (CC-A), and whether its premise was falsified is for that row's Step 2; `#511` rider (b) is on the after-live `B-ALERT-LIFECYCLE` line, which ANALYST accepted 12-06.
+- **T11** is still waiting on Kyle: whether to archive the hourly heartbeat sessions in the Claude sidebar.
+
+## 6. Workflow trim: work it with Coltrane (KD-228, KD-230)
+
+Kyle asked that the trim ideas go to PM Codex, to discuss with Coltrane and implement only if they are adopted. The full page is `1-system-manual/pm/reviews/2026-12-07_WORKFLOW_TRIM_CONCEPTS.md`. What it measured on the 12 newest closed batches, at `20014a821`:
+
+- **Step 4, the code review, finds the real bugs.** Steps 1-2 find wrong premises, which is cheap to fix there.
+- **Step 8 found one real defect in 12 batches.** Step 10 caught nothing. Step 11 mostly corrects the record.
+- **Calendar time is mostly waiting** (soaks and timed reads), while review rounds cost tokens. Round counts are high even on small batches.
+
+The ten concepts:
+- C1: one reviewer per batch, with both reviewers only where the risk is real.
+- C2: review depth set by the change-class.
+- C3: merge Steps 1 and 2 into one plan document.
+- C4: CI green deploys, merging Steps 5 and 6.
+- C5: the reviewer reads the Step 7 evidence instead of redoing it.
+- C6: merge Steps 10 and 11 into one close checked by tools.
+- C7: tests first, to cut Step 4 rounds.
+- C8: a reuse search at the start of every plan.
+- C9: cut waits, not checks.
+- C10: the master plan carries the step state.
+
+Trial order:
+1. C3 + C8 + C1.
+2. C6 + C4.
+3. C5 + C7, trialled on two `non_architecture` batches.
+4. C2 + C10.
+
+Measure each trial the same way as the page: rounds, real findings per step, hours per step, and defects after close. **The steps are rules in `CLAUDE.md` and the workflow skills, so any adopted change is a rules change: it goes through the crew's review and Kyle's yes before a step skill is edited.** `#754` mechanism 3 (no front door to the workflow) is now on `B-GATE-GUARD` after live; read it alongside C3.

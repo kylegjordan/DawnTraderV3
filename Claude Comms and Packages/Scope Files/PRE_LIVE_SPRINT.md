@@ -243,7 +243,7 @@ The sprint order is `1-system-manual/SPRINT_TO_LIVE_PLAN.md` §4, and the observ
 - B-EXIT-LINE-IDENTITY (CC-C) — trade id and class on the exit log line, so a close is read by identity
 - B-EXIT-PATH-TYPING (CC-A) — the exit path is untyped
 - B-EXIT-POLICY-EVALUATOR (CC-B) — our expectancy model cannot rank exit alternatives; needs B-OUTCOME-CORPUS-CAPTURE first (not a defect — a missing capability)
-- B-GATE-GUARD (CC-A) — issue-number blocks; ⛔ AFTER B-RULES-CHANGE-CLASS lands (crew tooling; Langston 2026-08-26, restored 2026-09-29, recorded on #744), and it carries the `SCOPE:` trailer on governed-artifact pushes
+- B-GATE-GUARD (CC-A) — issue-number blocks; ⛔ AFTER B-RULES-CHANGE-CLASS lands (crew tooling; Langston 2026-08-26, restored 2026-09-29, recorded on #744), and it carries the `SCOPE:` trailer on governed-artifact pushes · + `#754` mechanism 3 (no front door) and its three legs (PM 2026-12-07, KD-230)
 - B-GATE-WILDCARD-REFUSE (CC-B) — code-side guard behind a migration invariant that already refuses the bad row
 - B-GDRIVE-UNMOUNT (Infra Claude) — placed 2026-08-28, not parked; owner Infra Claude; absorbs #921
 - B-GOV-INTEGRITY-3 (CC-A) — message id spans · carries `#452` `#453` `#492` `#493` `#494` (their homes point here; B-PLAN-CURRENCY-CHECK P15, 2026-09-30)
@@ -282,11 +282,12 @@ The sprint order is `1-system-manual/SPRINT_TO_LIVE_PLAN.md` §4, and the observ
 
 ### Perpetual futures — 7
 
-- B-PERP-FEED-UNIFIED (CC-C) — record the five missing xStock perps (R3, the list follows Kraken's xStocks category) and move perp recording to Kraken's Unified feed beside v1, retiring v1 after they agree (R2). Capture only, no trading. ⏰ PINNED: R2 must finish before Kraken stops v1 on 2027-03-01; ANALYST's start-by alert 2027-01-11, must-be-done alert 2027-02-15. Kyle 2026-12-04 (KD-194)
+- B-PERP-FEED-UNIFIED (CC-C) — record the five missing xStock perps (R3, the list follows Kraken's xStocks category) and move perp recording to Kraken's Unified feed beside v1, retiring v1 after they agree (R2). Capture only, no trading. ⏰ PINNED: R2 must finish before Kraken stops v1 on 2027-03-01; ANALYST's start-by alert 2027-01-11, must-be-done alert 2027-02-15. Kyle 2026-12-04 (KD-194) · + `#690` the alert-wiring options note for formula-audit FAILs, owed by the P19-B-PERPFEED close-out (PM 2026-12-07, KD-230)
 - #144 (CC-C) — perpetual-futures activation checklist — perps come after live
 - #703 (—) — capture six commodity perpetuals as an asset class (CC-C) — perps come after live (W41 homing 2026-10-06)
 - #155 (Infra Claude) — perp reason truncated in a diagnostic endpoint
 - #687 (CC-C) — equity-perp universe file stale — perps are after live (merges into P19-B-PERPFEED) — now carried by B-PERP-FEED-UNIFIED (KD-194)
+- #299 (CC-INFRA) — fold the re-provisioning mkdir/chown into provisioning, so a rebuilt box needs no hand step (PM 2026-12-07, KD-230)
 - B-FUNNEL-PERP-CLASSES (CC-C) — open: the funnel can only key the two spot classes; perps come after live (an interim alert shipped in F-G-1)
 - B-FUTURES-BAR-FINAL (CC-C) — futures bar finality — perps are post-live, but check whether any live-class signal reads these bars
 

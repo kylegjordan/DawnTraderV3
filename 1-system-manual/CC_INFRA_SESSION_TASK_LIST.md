@@ -2,31 +2,30 @@
 
 > ⛔ **YOUR ORDER COMES FROM `MASTER_PLAN.md` §2, "Infra Claude (CC-INFRA)" (KD-218, Kyle 2026-12-06). PM owns and changes it; where this list and the master plan differ, the master plan wins. Ask PM for any change.**
 
+> ★ **KD-229 (Kyle 2026-12-07): PM keeps this list and the master plan.** You work your next item from `MASTER_PLAN.md` §2 and record only your step inside the current batch (your POSITION step line). PM makes every order change, here and in the plan, and corrects a stale POSITION block itself. The older update-in-three-places duty below is now PM's. Tell PM when you close, park or switch.
+> **Placed by PM 2026-12-07 (KD-230), from the row 1a hand-off; full HOME lines in `RUNNING_ISSUES.md` "PM PLACEMENTS 2026-12-07":** `#299` fold the re-provisioning mkdir/chown into provisioning: an after-live line in `PRE_LIVE_SPRINT.md`. Tell PM if one does not fit.
+
 > 📁 **Lives in `1-system-manual/`** beside the other session lists (`workflow-10-governance` Tier-1 task-list row).
 > ⚠️ **CREATED 2026-09-11 AT `B-WAKE-LEAD-NAME` STEP 10 — IT DID NOT EXIST BEFORE.** Only `CC_A_SESSION_TASK_LIST.md` was in this folder (control: the same listing showed that file), so every earlier close by this session had no list to update.
-> ⛔ **THE PLAN IS THE AUTHORITY; THIS FILE IS THE INDEX.** Every row is derived from `SPRINT_TO_LIVE_PLAN.md` (Kyle 2026-09-28: one list, in order; it replaced the phase plan for ordering). If the two disagree, the plan wins and this file is stale.
+> *(Superseded 2026-12-07 by KD-229 and the working-order section below: `MASTER_PLAN.md` holds the order; `SPRINT_TO_LIVE_PLAN.md` holds row detail only.)*
 > **UPDATED IN THREE PLACES, IN THE SAME TURN:** this file → `SPRINT_TO_LIVE_PLAN.md` → `POST_AUDIT_ROADMAP.md` where it is roadmap-level. **When:** every batch close, and every time a batch, sub-batch, hotfix or investigation is slotted.
 
 ---
 
-## 00. ⭐ CURRENT ORDER — KD-207 (KD-186 r4, calibration first), written by the owner under KD-213 on 2026-12-06. THIS SECTION SUPERSEDES THE OLDER QUEUES BELOW WHERE THEY DIFFER.
+## ▶ WORKING ORDER — copied from `MASTER_PLAN.md` §2 "Infra Claude (CC-INFRA)" (PM, 2026-12-07, KD-229)
 
-> Source: `Claude Comms and Packages/Langston Design Asks/KD-186_calibration-first-plan-order_r4.md` (the INFRA row and the early-work list) and `1-system-manual/pm/DECISIONS.md` KD-207, KD-213, KD-214. The plan rows are `SPRINT_TO_LIVE_PLAN.md` §0a orders 5, 5h, 5h1, 19, 19a, 19b and §4 rows 1m, 20, 27, 30, 71, 77, 78, 93, 95; the plan wins where the two differ.
+> The master plan wins if this copy differs. Your rows not yet in §2 stay in `SPRINT_TO_LIVE_PLAN.md` under your owner tag until PM places them. The older order blocks this replaces (calibration-first r4 copy, the 2026-11-04 order, the pre-sprint list and the derived queue) are in git at `f18350544`.
 
-| # | item | status | decision |
-|---|---|---|---|
-| 1 | Protect order 5 `B-TOKEN-WATCH-FOLLOWUP-MEMORY` — the Token Watch follow-up trim (`#1132`) | IN FLIGHT — Step 9; trim installed 2026-12-04; store grades 12-08 and 12-12T06:00Z | KD-207 r4 (protect) |
-| 2 | Protect order 5h `B-HELSINKI-DISK-RETENTION` — the Helsinki disk verification, with its priority before the remaining 19a work and the 19a publication and forward-month gates | IN FLIGHT — Step 6; T+24h and T+48h receipts 12-06 and 12-07; item 9 in the 12-11 ~05:38Z → 12-13 05:54Z window | KD-191, KD-207 r4 |
-| 3 | Protect the dated Helsinki reads and the ongoing free-tier capture (order 19 `B-TOKEN-WATCH`, KD-90) | IN FLIGHT — continuous | KD-90, KD-207 r4 |
-| 4 | Protect order 19a `R-KRAKEN-OPENING-RANGE` — the existing Opening Range work | IN FLIGHT — Step 2 | KD-130–139, KD-207 r4 |
-| 5 | Order 5h1 `B-MUTATION-ANCHOR-CHECK` — an automatic check that the mutation-harness test tools still find the code lines they mutate (`#1261`, `#744`); built in 5h's wait, before 19b | CLOSED 2026-12-06 — report `Claude Comms and Packages/Batch Completion/B_MUTATION_ANCHOR_CHECK_COMPLETION_REPORT.md`; the check blocks CI since `d2204525f`; `#1271` arms homed in row 5 (FOLLOWUP-MEMORY) and `B-LANGSTON-CONTEXT` | KD-214 |
-| 6 | Order 19b `B-BIRTHCAP-OFF-GUARD` — the next new Infra batch (19a has started) | QUEUED — starts once item 5 is built | KD-141, KD-207 r4 |
-| 7 | §4 row 78 — the bounded dead-code reachability census, in the first eligible independent slot after 19b starts, ahead of ordinary tooling | QUEUED — after 19b starts | KD-207 r4 |
-| 8 | §4 row 77 `B-LEARNING-SYSTEM-CENSUS` — return its learning/model-sync receipt to CC-B | QUEUED | KD-207 r4 |
-| 9 | §4 rows 20, 27, 30, 71, 93, 95 — qualify each in time for the identity, scan and absence studies that consume them | QUEUED — timed to the consuming studies | KD-207 r4 |
-| 10 | §4 row 1m `B-DT-REVIEW-SIDE-BRANCH` (`#1138`) — the first ordinary item to check; it gives way to row 78 | QUEUED | KD-207 r4 |
+1. Protected: `B-TOKEN-WATCH-FOLLOWUP-MEMORY` Step 9, grade 12-12 06:00Z (over-cap tolerated while the disk has room, KD-217; no other time on it).
+2. Protected: `B-HELSINKI-DISK-RETENTION` Step 6, item 9 window 12-11 05:38Z to 12-13 05:54Z.
+3. Protected: `B-TOKEN-WATCH` free-tier capture; `R-KRAKEN-OPENING-RANGE` (19a) Step 2, acquisition by Dec 9 00:00Z. Opening Range is one of the two places the edge-finding method may be used now (KD-216).
+4. 5h1 `B-MUTATION-ANCHOR-CHECK` (KD-214) — **closed** (`ee28c4aa5`).
+5. 19b `B-BIRTHCAP-OFF-GUARD` — **Step 5** (`08256e343`, CI green of record pinned); Step 6 deploy next.
+6. Row 78 dead-code reachability census. EARLY, first independent slot after 19b starts.
+7. Row 77 `B-LEARNING-SYSTEM-CENSUS`; then rows 20, 27, 30, 71, 93, 95 timed to their consumers.
+8. Row 1m `B-DT-REVIEW-SIDE-BRANCH` — deferred, gives way to 78.
+- Also named for Infra by r4, to be confirmed into the piece: row 7 storage headroom, rows 162-164, 85.
 
----
 ## 0a. ⛔⛔ OPEN AND STALLED — WORK I STARTED AND HAVE NOT CLOSED
 
 | batch | stalled at | waiting on | note |
@@ -60,71 +59,6 @@
 | ✅ ~~`#974` `B-RULES-1E-LANGSTON-SLIM`~~ | folded 2026-10-20 | — | unparked into `B-LANGSTON-CLAUDEMD-RESIDUAL` (above) |
 | ⏸ **`#670`** crew-status cold hand-off | open | me | warm tier grows unbounded; a policy item, not a capacity one |
 | ⏸ **`B-CREW-STATUS-2`** remainder | parked | **Kyle** (parked 2026-08-26) | ⛔ the costly unbuilt piece: persist derived facts at observation time |
-
----
-
-## 0. ⭐ THE QUEUE — MY ROWS IN `SPRINT_TO_LIVE_PLAN.md` (the authority; re-derived 2026-09-29)
-
-> ⛔ **The order and the text below are COPIED from the sprint plan's row numbers — if they differ, the plan wins.** `PHASE_19_PLAN.md` no longer orders this work (Kyle, 2026-09-28: one list, in order).
-
-**NOW, ahead of the sprint (§0 plate):** `B-CREDENTIALS-PRIVATE-REPO` GB-8 is independently verified. The parent continues at OBJ-2 in plan order. `B-AGENT-INVOKE-FAILURE-NOTICE` and `B-TOKEN-WATCH-FOLLOWUP-MEMORY` retain their recorded verification triggers. `B-DISK-HEADROOM` OBJ-4 set the bars to 30 days on 2026-11-11; the Dec 1 sweep passed Step 9, Langston discharged the months-figure hold, and the batch CLOSED 2026-12-01 (report `Batch Completion/B_DISK_HEADROOM_COMPLETION_REPORT.md`); the Jan 1 second interval rides plan row 7.
-
-| row | item | what it is for |
-|---|---|---|
-| 5 | 12.1 rulings-durability fix | cheap and irreversible if lost: copy Langston's rulings file to a read-only replica |
-| 6 | Months of database headroom | database at 81% (critical): confirm the October 1 move of August to warm storage lands; then (Kyle 2026-09-28) |
-| 7 | Install the context_bridge_log 14-day TTL job | this week: make the retention demonstrably free bytes on a named table - install the missing 14-day job (1.48  |
-| 11 | #521 | wave 0 (Langston F11): nothing notices a dead engine - a silent halt voids every observation window |
-| 12 | Fix duplicated plan ids | a chore, not mechanics (Langston): no two plan items share a number |
-| ~~18~~ | ~~B-UNIVERSE-REFRESH-ACTS~~ | moved to OLD Claude (Kyle KD-26, 2026-11-04) |
-| ~~19~~ | ~~B-SYMBOL-CLASS-IDENTITY~~ | moved to OLD Claude (Kyle KD-26, 2026-11-04), after row 18; closes with KD-25 |
-| 19a (Infra pre-sprint) | R-KRAKEN-OPENING-RANGE | Unattended Hetzner collection, archive reads, backtest and daily summaries, then the read-only study page. Existing independent slot and protected work under KD-134. |
-| 20 | B-RTB-SIGNAL-IDENTITY | after B-SYMBOL-CLASS-IDENTITY |
-| 21 | B-VTS-CLASS-LABEL-INTEGRITY | after B-SYMBOL-CLASS-IDENTITY: correct the mislabelled VTS rows |
-| 22 | B-CLOSED-TRADES-CLASS-BACKFILL | after B-SYMBOL-CLASS-IDENTITY |
-| 23 | #150 | after B-SYMBOL-CLASS-IDENTITY: the RTB asset-class column made NOT NULL after a zero-null soak |
-| 24 | Exclude plain-currency and non-dollar pairs | Kyle's decision: exclude plain currency pairs and non-dollar crypto now |
-| 25 | B-NONFIAT-QUOTE-DENOMINATION | the exclusion itself, if small |
-| 26 | B-QUOTE-ADMISSION-LEGACY-SWEEP | with the exclusion: what the old allowed-pairs list is for |
-| 27 | B-QUOTE-LEG-INTEGRITY | with the exclusion |
-| 28 | B-PRICE-FLOOR-REVIEW | replace the $0.25 floor with a real market-depth test |
-| 29 | B-VENUE-PAIRS-REINIT | a changed exchange price step must not refuse orders |
-| 30 | B-SCAN-BREADTH-DECLINE | why the scanner sees so few pairs — breadth feeds selection |
-| 35 | B-WS-SUBSCRIBE-CLASS-FILTER | the crypto subscribe set is not class-filtered |
-| 71 | #166 | close: the TEC stale-cache fence keeps firing |
-| 73 | B-SCHEDULER-FIRST-TICK | restarts: every scheduled job runs twice after a restart |
-| 74 | #585 | restarts: auto-resume skips a malformed session |
-| 75 | B-STRING-TRUTHINESS-GUARDS | hygiene: guards that treat '0' as true |
-| 76 | B-GUARD-COVERAGE-AUDIT | hygiene: which guards cover which paths |
-| 77 | B-LEARNING-SYSTEM-CENSUS | hygiene: old learning systems still wired |
-| 78 | Dead-code reachability census | hygiene (Langston C6): rules on ALL 22 legacy items - the 5 removals below AND the 17 in the after-live 'Legac |
-| 81 | 16.6 Trailing-Percent Code Purge (added 2026-04-25, Kyle directiv | legacy removal, after the census: the old trailing-percent exit code, so it cannot re-enter a live exit |
-| 83 | B-WS-V1-RESIDUE-SWEEP | legacy removal, after the census: the dead first-generation Kraken price handler |
-| 85 | B-MODE-PREDICATE-SWEEP | hygiene: readers that would mix live and paper P&L |
-| 85a | B-USER-RESOLUTION-PIN (`#1092`) | hygiene: "the first user in the table" is unordered, and a password reset changed who it is (measured 2026-09- |
-| 91 | B-VALIDATE-OBSERVABILITY | paper truth: make validation failures visible |
-| 92 | B-DIAG-READ-INTEGRITY | paper truth: diagnostics that read a status code as data |
-| 93 | B-FILTER-DIAG-XSTOCK | paper truth: the empty xStock decline table |
-| 94 | #664 | paper truth: a hardcoded 'strategies evaluated' |
-| 95 | #419 | paper truth: funnel counts under errors |
-| 96 | #549 | paper truth: Open Trades field gaps |
-| 97 | #561 | paper truth: volume / order book columns in Open Trades |
-| 98 | #547 | paper truth: the Analyst's July findings (owner reads) |
-| 158 | B-SEC-HARDEN | route authorisation (the password rotation moved to B-CREDENTIALS-PRIVATE-REPO, run before the sprint) ⭐ Kyle  |
-| 159 | B-SSH-KEY-CENSUS (investigation) | whose are the two unknown keys |
-| 160 | #615 | the reviewer identity must not read the secrets file |
-| 161 | Coltrane parity: a privacy check like Langston's | before the Coltrane trial: a privacy check like Langston's |
-| 162 | #681 | a deploy must not outrun CI |
-| 163 | #168 | with #681: CI catches a build that crashes on boot |
-| 164 | P19-B12 | the deploy tool's own executable comes from the reviewed code |
-| ~~165~~ | ~~B-VENUE-QUIET-ALERTING~~ | **MOVED 2026-10-06 to CC-B, plan row 3a1, paired with 3a (Kyle).** Not yours any more — written here by CC-B so this list does not carry a stale row. |
-| ~~172~~ | ~~B-TEC-PRIME-BOOT-RACE~~ | **moved to CC-B under KD-82 (NEW Claude, 2026-12-04, msg 1578323954513477763).** Not mine any more. |
-| ~~173~~ | ~~B-ENGINE-STOP-DURATION-COLUMN~~ | moved to CC-B (row 2a0) 2026-10-06 — Langston asked the lists be reconciled; `PHASE_19_PLAN` 3n.u4 named CC-B |
-| 174 | #619 | a restore from backup lacks seeded config |
-| 175 | B-DASHBOARD-AUTH-RACE | the portfolio card never recovers from a 401 |
-| 178 | Resize the staging server one step up before live | before the split (Infra condition): one server size up, a second program needs the memory |
-| 193 | Provision the live Kraken API key | the live key: trade-only, no withdrawals, locked to the server ⭐ Kyle creates the key on Kraken; Infra sets it |
-| 197a | B-TOKEN-WATCH-AUTH (`#1228`) | Kyle-slotted 2026-10-20, near the sprint's end just before the go-live switch: the token-watch summary on staging answers without a login; put the login check on that one route, with a no-login control |
 
 ---
 

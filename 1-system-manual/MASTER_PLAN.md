@@ -16,6 +16,7 @@
 6. **How the crew works (KD-213):** fix it right the first time; scope and audit done properly; reviewers read the code before staging; **nobody idles on an observation** — while a read is pending, build the next eligible item below.
 7. **Interrupting is allowed, dropping is not (KD-220).** Every interrupted batch has a return point in section 3; PM chases any without one.
 8. **Questions the record answers never go to Kyle (KD-221).** The owner, Langston and Coltrane settle them from the System Manual, the System Impact Map and the history (KD-34).
+9. **PM keeps every session's plan (KD-229, Kyle 2026-12-07).** Sessions work from this plan and record only their step inside the current batch. PM makes every order change here, in the task lists and in the return points, and corrects a stale POSITION block itself.
 
 Pure recording changes no outcome and resets nothing; any item that changes trading policy declares "outcome-neutral" or "epoch-resetting" in its own Step 2 (r4).
 
@@ -41,7 +42,7 @@ Status is as of 2026-12-06 ~20:40Z. EARLY = allowed by section 3. Each session w
 3. Staging deploys held in the KD-185 staging order, all at Step 5 done: 2a `B-RTB-PROMOTION-RETRY-STORM` (9j), 2b `B-TEC-PRIME-BOOT-RACE` (172), 2c `B-DB-REACHABILITY-ALERT` (59g4), 2d `B-DB-UNREACHABLE-POSTURE` (59g4a).
 4. `B-PRICE-FEED-COVERAGE` item 3 and the reconnect / paper-close probe. OBJ-5 Step 7. **Held:** needs Infra's install after 12-08 09:00Z and a released restart.
 5. Item 4 `B-PLAN-PRICE-BASIS` (plan prices on the side we would actually trade; Step 2, waits on ANALYST's A14 receipt), then item 5 `B-BOOK-TRUST-FLEET-GUARD`.
-6. Rows 99 + 121 (epoch fence; **row 99 `B-EPOCH-PARITY-FENCE` Step 1 in work from 12-07 ~00:45Z**, 121 follows once 99 defines the epoch stamp), 101m, row 100 (learning-record restart), then capture rows 103/104/106-108/114/119-120/123 (EARLY).
+6. Rows 99 + 121 (epoch fence; **row 99 `B-EPOCH-PARITY-FENCE` Step 5 done (CI 4/4 run 47798048711), Step 6 next; row 121 at Step 2**, 121 follows once 99 defines the epoch stamp), 101m, row 100 (learning-record restart), then capture rows 103/104/106-108/114/119-120/123 (EARLY).
 7. Row 125 feeds OLD's 126-128; then 129-134/134a, reachability and ranking.
 - Also named for NEW by r4, to be confirmed into the piece: 2a0j, 3a2, 2a0f, 3c, 3c1 (#647(i), Step 5 done) then 3c2 (#994, Step 2 approved), 164a, 166b/166b1.
 
@@ -61,7 +62,7 @@ Status is as of 2026-12-06 ~20:40Z. EARLY = allowed by section 3. Each session w
 2. Protected: `B-HELSINKI-DISK-RETENTION` Step 6, item 9 window 12-11 05:38Z to 12-13 05:54Z.
 3. Protected: `B-TOKEN-WATCH` free-tier capture; `R-KRAKEN-OPENING-RANGE` (19a) Step 2, acquisition by Dec 9 00:00Z. Opening Range is one of the two places the edge-finding method may be used now (KD-216).
 4. 5h1 `B-MUTATION-ANCHOR-CHECK` (KD-214) — **closed** (`ee28c4aa5`).
-5. 19b `B-BIRTHCAP-OFF-GUARD` — **Step 5** (`08256e343`, CI green of record pinned); Step 6 deploy next.
+5. 19b `B-BIRTHCAP-OFF-GUARD` — **Step 6** (install aborted clean for the usage stop at 10:40Z, nothing installed; re-run at resume; Infra's POSITION).
 6. Row 78 dead-code reachability census. EARLY, first independent slot after 19b starts.
 7. Row 77 `B-LEARNING-SYSTEM-CENSUS`; then rows 20, 27, 30, 71, 93, 95 timed to their consumers.
 8. Row 1m `B-DT-REVIEW-SIDE-BRANCH` — deferred, gives way to 78.
@@ -117,3 +118,4 @@ Status is as of 2026-12-06 ~20:40Z. EARLY = allowed by section 3. Each session w
 - 2026-12-07 ~00:50Z — §2 NEW: row 125 Part A closed into Observation (`eaf55026b`); NEW takes item 6, row 99 `B-EPOCH-PARITY-FENCE` Step 1, as the first eligible item (KD-213): item 1 waits for 12-07 21:00Z, item 3 deploys are held, item 4 needs Infra's install after 12-08 09:00Z, item 5 waits on ANALYST's A14 receipt (NEW, cross-session reply to PM CHECK 00:41Z).
 - 2026-12-07 ~01:45Z — §2 OLD item 7: row 1a `B-PRUNE-REASON-AUDIT` closed (`6689121bd`); PM governance-compliance pass found every applicable document updated at ref `47b7a5b1b`. OLD's next item is item 3, row 152 Step 6, after the 02:30Z row-19 retake (source: OLD's close commit and MASTER_PLAN item 3).
 - 2026-12-07 ~16:10Z — §2 OLD item 3: row 152 `B-NETEV-REFUSAL-INSTRUMENT` closed (`5a34782e7`); OLD's next item is item 5 (OLD's POSITION, `MEMORY_CC_A.md`). §2 Infra item 5: 19b at Step 5 (`08256e343`); Also §2 OLD item 1: row 19 closed (`19f8e92cb`). Infra's own POSITION block still names 5h1 Step 4, so Infra updates it at resume (PM evidence check 2026-12-07, PM_TASK_LIST T17).
+- 2026-12-07 ~17:00Z — KD-229: PM keeps every session's plan (section 1 item 9). Each task list's old order blocks replaced by its section 2 copy. §2 NEW item 6: row 99 Step 5 done, Step 6 next (`MEMORY_CC_B.md`). §2 Infra item 5: 19b Step 6 started, aborted clean for the usage stop (`MEMORY_CC_INFRA.md`).
