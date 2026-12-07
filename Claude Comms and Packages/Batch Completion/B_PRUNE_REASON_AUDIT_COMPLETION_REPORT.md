@@ -71,7 +71,7 @@ CHANGE-CLASS: non_architecture
 | T1 | shared `MEMORY.md` + `MEMORY_CC_A.md` | ✅ | `#1114` cited-closure truth; position line |
 | T1 | Langston `MEMORY.md` | ✅ | part `00-legacy.md` via `langston-memory-write`, 70591 → 70559 B |
 | T1 | session task lists | ✅ mine / N/A ×3 | `CC_A_SESSION_TASK_LIST.md`; CC-B, CC-C, PM not mine |
-| T1 | observation window | N/A | closes on its own evidence |
+| T1 | observation window | N/A | no window: nothing was deployed, the batch closes on the evidence in this report |
 | T2 | `SYSTEM_MANUAL.md` | N/A (judged) | no architecture, strategy or maths change (C-1) |
 | T2 | `SYSTEM_IMPACT_MAP.md` | N/A (judged) | the `scripts/inventory/` entry rides row 1c (C-1, Step-4 C-4) |
 | T2 | `RUNNING_ISSUES.md` | ✅ | `598645d17` + `b9a241032`: seven head flips, amendments (`#546`, `#574`, `#634`, `#660`, `#1065`, `#326`, `#511`), PM's answers, `#1114` rule |
