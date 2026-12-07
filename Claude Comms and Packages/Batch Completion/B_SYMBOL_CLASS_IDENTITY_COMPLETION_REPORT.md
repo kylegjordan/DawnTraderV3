@@ -2,6 +2,8 @@
 
 change-class: architecture · plan home: `SPRINT_TO_LIVE_PLAN.md` row 19 · issue `#1024` · closing objective KD-25 (Kyle 2026-11-04)
 
+**Status: ✅ CLOSED 2026-12-07 — Langston Step-11 CONFIRMED, Discord 1579342217196077077, with two amendments landed in the close commit (item 6 ruling recorded; carry (b) quote restored in full).**
+
 ## ⚠️ LEFT OPEN — stated first
 
 Nothing in the scope is left undone. These items were found along the way or sit next to the batch; each has an owner and a home.
@@ -13,7 +15,7 @@ Nothing in the scope is left undone. These items were found along the way or sit
 3. **`#1270` — the price-tick health log never starts after a restart.** Observability only; it pre-dates this batch and is why T-8 and the tick_health half of D-7 rest on fences, not on the live log. **Owner:** proposed to Kyle's list through PM (no new row without his agreement). **Closing condition:** Kyle slots or declines it.
 4. **The `telemetry_history` writer — Kyle's decision.** Follow-up 2 removed `successRate` from the live store; the history table's writer still exists. Option (a): remove the writer. Option (b): keep it, with `success_rate` written null. **Owner:** Kyle, through PM. **Closing condition:** his ruling, then the matching change in whichever batch he slots it to.
 5. **`trades.asset_class` still has a database default of `'crypto_spot'` (`shared/schema.ts:794`).** There are no live-mode rows, so nothing is mis-stamped today. **Home:** Phase 21, with the trade-table default work. **Failure condition:** a live-mode row is written that relies on the default.
-6. **`ClassedSymbol` keeps `unknown` in its type (`kraken-websocket-adapter.ts:44`).** Step 4 homed a tighter type with the P12 follow-up; that follow-up shipped as follow-up 1 without it. The Step-4 judgement itself (main change list, "Judgement calls, carried") argues the type should stay `unknown`, because the refusal must reach the runtime check and a tighter type would let the compiler hide the very input the door refuses. **Proposed disposition: no work, citing that judgement — for Langston to rule at Step 11.** The brand `FeedCarriedSymbol` is minted at exactly one site, `splitByCarriedClass`.
+6. **`ClassedSymbol` keeps `unknown` in its type (`kraken-websocket-adapter.ts:44`).** Step 4 homed a tighter type with the P12 follow-up; that follow-up shipped as follow-up 1 without it. The Step-4 judgement itself (main change list, "Judgement calls, carried") argues the type should stay `unknown`, because the refusal must reach the runtime check and a tighter type would let the compiler hide the very input the door refuses. **RULED at Step 11 (Langston, Discord 1579342217196077077): NO WORK — bug-taxonomy outcome (2), §9.4 disposition (5), withdrawn citing this ruling.** Re-derived at the ref: the file is `server/exchanges/kraken/kraken-websocket-adapter.ts`; `carriesClass` (`:3591`) takes `unknown` and validates through `asValidAssetClass`; `FeedCarriedSymbol` has one cast site in `server/`+`shared/` (`:2778`), fenced at `b-symbol-class-identity-hand-key-fence.test.ts:97`. Tightening the type would move the refusal to a cast at the database-row call sites, which deletes the check rather than strengthening it. **The main change list's sentence "the tighter type is homed with the P12 follow-up" is SUPERSEDED by this ruling, not satisfied by follow-up 1** — that homing has no home and needs none.
 7. **`pair_scan_archive` has a two-population boundary at the deploy** (before: one entry per ticker; after: one per instrument). Flagged to the row-119 owner; no work in this batch.
 
 No scaffolding: every objective is live on staging.
@@ -67,7 +69,7 @@ The Step-2 deltas are in the pre-audit §0 (`Scope Files/B_SYMBOL_CLASS_IDENTITY
 
 **Langston's carry (b), verbatim:**
 
-> "What it does not show: two instruments with one ticker side by side in the live store; that case rests on read 1 (offline, real staging opens) alone"
+> "What it does not show: two instruments with one ticker side by side in the live store; that case rests on read 1 (offline, real staging opens) alone, as §4 said it might."
 
 That case rests on read 1 (offline) and the unit case `b-symbol-class-identity-fu2.test.ts`; **read 3 may never be cited for it.** The collision leg being empty is not a failure, but it is the sharpest case the follow-up exists for.
 
