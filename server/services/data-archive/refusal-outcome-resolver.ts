@@ -513,26 +513,28 @@ function blocked(detail: string, receiptAgeMs: number | null = null): Outcome {
   return { grade: GRADE_DATA_BLOCKED, detail, entryRefPrice: null, entryRefBid: null, receiptAgeMs, exit: null, feeRate: null, econ: null };
 }
 
+/** The verdict on one refusal's entry quote: why it is blocked, or the walk it feeds and the price it enters at. */
+export type EntryQuoteVerdict =
+  | { usable: false; detail: string; receiptAgeMs: number | null }
+  | { usable: true; field: 'bid' | 'last'; entry: number; quote: Quote };
+
 /**
- * Why an entry quote cannot be used, or null when it can. A quote older than the ceiling returns its age, so the
- * Data-blocked row records the distance it observed and not only the bound it applied (Step 9 r2 S-2).
+ * Classify an entry quote. A quote older than the ceiling keeps its age, so the Data-blocked row records the distance
+ * it observed and not only the bound it applied (Step 9 r2 S-2). The usable arm carries the validated walk field and
+ * entry price, so the caller needs no cast and the compiler holds the contract (Langston, S-2 review condition 3).
  */
-export function quoteProblem(
-  q: Quote | undefined,
-  ceilingMs: number,
-  table: string,
-): { detail: string; receiptAgeMs: number | null } | null {
-  if (!q) return { detail: `no ${table} snapshot at or before decided_at`, receiptAgeMs: null };
+export function classifyEntryQuote(q: Quote | undefined, ceilingMs: number, table: string): EntryQuoteVerdict {
+  if (!q) return { usable: false, detail: `no ${table} snapshot at or before decided_at`, receiptAgeMs: null };
   if (!q.withinCeiling) {
     return {
+      usable: false,
       detail: `the latest ${table} snapshot at or before decided_at is older than the ${ceilingMs} ms receipt-age ceiling`,
       receiptAgeMs: q.receiptAgeMs,
     };
   }
-  if (q.ask === null && q.last === null) {
-    return { detail: 'the entry snapshot carries neither an ask nor a last price', receiptAgeMs: q.receiptAgeMs };
-  }
-  return null;
+  if (q.ask !== null) return { usable: true, field: 'bid', entry: q.ask, quote: q };
+  if (q.last !== null) return { usable: true, field: 'last', entry: q.last, quote: q };
+  return { usable: false, detail: 'the entry snapshot carries neither an ask nor a last price', receiptAgeMs: q.receiptAgeMs };
 }
 
 export interface ResolverStats {
@@ -619,16 +621,12 @@ async function resolveSymbol(
       out.push({ p, o: blocked(problem) });
       continue;
     }
-    const q = quotes.get(p);
-    const qp = quoteProblem(q, ceilingMs, table);
-    if (qp) {
-      out.push({ p, o: blocked(qp.detail, qp.receiptAgeMs) });
+    const v = classifyEntryQuote(quotes.get(p), ceilingMs, table);
+    if (!v.usable) {
+      out.push({ p, o: blocked(v.detail, v.receiptAgeMs) });
       continue;
     }
-    // quoteProblem returns null only for a present, in-ceiling quote carrying an ask or a last.
-    const quote = q as Quote;
-    if (quote.ask !== null) walks.bid.push({ p, q: quote, entry: quote.ask });
-    else walks.last.push({ p, q: quote, entry: quote.last as number });
+    walks[v.field].push({ p, q: v.quote, entry: v.entry });
   }
 
   for (const field of ['bid', 'last'] as const) {
