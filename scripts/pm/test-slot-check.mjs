@@ -77,10 +77,10 @@ const sectionOf = (text, n) => { const m = new RegExp(`^## ${n}\\..*$([\\s\\S]*?
   const out = fresh('cc-b');
   const r = sc(['--owner', 'CC-B', '--item', 'unparseable control', '--ref', 'HEAD', '--no-fetch', '--out-dir', out]);
   const t = r.status === 0 && recPath(r) ? readFileSync(recPath(r), 'utf8') : '';
-  check("CC_B's task list is emitted verbatim as task-list: UNPARSEABLE (<header row>)", t.includes('task-list: UNPARSEABLE (| batch | step | waiting on |)') && t.includes('| batch | step | waiting on |'), r.stderr + t.slice(0, 200));
+  check("CC_B's working-order section is parsed (KD-229)", t.includes('## 3. Task list (parsed: working-order section') && !t.includes('task-list: UNPARSEABLE'), r.stderr + t.slice(0, 200));
   const rc = sc(['--owner', 'CC-A', '--item', 'parsed control', '--ref', 'HEAD', '--no-fetch', '--out-dir', out]);
   const tc = rc.status === 0 && recPath(rc) ? readFileSync(recPath(rc), 'utf8') : '';
-  check("CC_A's section-00 table is parsed (no UNPARSEABLE line)", tc.includes('## 3. Task list (parsed') && !tc.includes('task-list: UNPARSEABLE'), rc.stderr);
+  check("CC_A's working-order section is parsed (no UNPARSEABLE line)", tc.includes('## 3. Task list (parsed') && !tc.includes('task-list: UNPARSEABLE'), rc.stderr);
 }
 {
   // EMPTY owner: a FIXTURE plan and ledger (every live owner has open rows)
@@ -99,6 +99,8 @@ const sectionOf = (text, n) => { const m = new RegExp(`^## ${n}\\..*$([\\s\\S]*?
   check('owner with nothing open: every one of the five sections prints EMPTY (fixture plan, ledger, task list)', empties.every(Boolean), `${empties}\n${body}`);
   const other = buildSections('CC-B', { planText: plan, ledgerText: ledger, taskText: task }, Date.parse('2026-11-05T12:00:00Z')).body;
   check('control: the same fixture lists the row for its real owner (not blank by accident)', /B-FIX-BEE/.test(sectionOf(other, 1)) && /KD-1 /.test(sectionOf(other, 4)));
+  const noOrder = buildSections('CC-B', { planText: plan, ledgerText: ledger, taskText: ['## Notes', '', '| batch | step | waiting on |', '|---|---|---|'].join('\n') }, 0).body;
+  check('a task list with no order section is emitted verbatim as task-list: UNPARSEABLE (<header row>); section 5 says NOT COMPARABLE', noOrder.includes('task-list: UNPARSEABLE (| batch | step | waiting on |)') && /NOT COMPARABLE/.test(noOrder), noOrder.slice(0, 300));
   const unread = buildSections('CC-A', { planText: { error: 'boom' }, ledgerText: ledger, taskText: task }, 0);
   check('an unreadable plan REFUSES (UNREADABLE), it is not printed as EMPTY', /UNREADABLE/.test(sectionOf(unread.body, 1)) && !/EMPTY/.test(sectionOf(unread.body, 1)) && unread.reasons.length > 0);
 }

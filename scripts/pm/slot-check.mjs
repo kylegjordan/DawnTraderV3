@@ -91,9 +91,20 @@ function firstTableAfter(lines, from) {
 const T = (s, n = 160) => { const x = String(s).replace(/\s+/g, ' ').trim(); return x.length > n ? x.slice(0, n - 1) + '…' : x; };
 const closedStatus = (cell) => cellClosed(cell) || ['done', 'moved'].includes(mapStatus(cell).state);
 
-// Parse CC-A's `## 00.` order table; the other three lists are emitted verbatim, UNPARSEABLE (C3).
+// Parse the task list's order. KD-229 (2026-12-07): every list carries a `## ▶ WORKING ORDER` section, a numbered copy
+// of its MASTER_PLAN §2 piece; an item reads closed when it is marked **CLOSED**. Fallback: CC-A's older `## 00.` order
+// table. Anything else is emitted verbatim, UNPARSEABLE (C3).
 function parseTaskList(owner, text) {
   const lines = text.split(/\r?\n/);
+  const w = lines.findIndex((l) => /^## ▶ WORKING ORDER\b/.test(l));
+  if (w >= 0) {
+    const rows = [];
+    for (let i = w + 1; i < lines.length && !/^## /.test(lines[i]); i++) {
+      const m = /^(\d+)\. (.*)$/.exec(lines[i]);
+      if (m) rows.push({ n: m[1], item: m[2], status: /\*\*CLOSED\b/.test(m[2]) ? 'CLOSED' : 'open', decision: '' });
+    }
+    if (rows.length) return { parsed: true, rows, source: 'working-order section, KD-229' };
+  }
   if (owner === 'CC-A') {
     const h = lines.findIndex((l) => /^## 00\./.test(l));
     if (h >= 0) {
@@ -101,7 +112,7 @@ function parseTaskList(owner, text) {
       const want = ['#', 'item', 'status', 'decision'];
       if (tbl.length >= 2 && JSON.stringify(cellsOf(tbl[0]).map((c) => c.toLowerCase())) === JSON.stringify(want)) {
         const rows = tbl.slice(1).filter((l) => !isSep(l)).map((l) => { const c = cellsOf(l); return { n: c[0], item: c[1] || '', status: c[2] || '', decision: c[3] || '' }; });
-        return { parsed: true, rows };
+        return { parsed: true, rows, source: 'CC-A section 00 order table' };
       }
     }
   }
@@ -155,7 +166,7 @@ export function buildSections(owner, src, nowMs) {
   if (typeof src.taskText !== 'string') bad('3. Task list', 'task list', src.taskText?.error ?? 'no text');
   else {
     tl = parseTaskList(owner, src.taskText);
-    if (tl.parsed) section('3. Task list (parsed: CC-A section 00 order table)', tl.rows.map((r) => `- ${r.n}. ${T(r.item, 140)} — status: ${T(r.status, 80)}${closedStatus(r.status) ? ' [closed]' : ''} — decision: ${T(r.decision, 50)}`));
+    if (tl.parsed) section(`3. Task list (parsed: ${tl.source})`, tl.rows.map((r) => `- ${r.n}. ${T(r.item, 140)} — status: ${T(r.status, 80)}${closedStatus(r.status) ? ' [closed]' : ''} — decision: ${T(r.decision, 50)}`));
     else out.push('## 3. Task list', '', `task-list: UNPARSEABLE (${tl.header})`, '', 'First table, verbatim:', '', ...(tl.verbatim.length ? tl.verbatim : ['(none)']), '');
   }
 
