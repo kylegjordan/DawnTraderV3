@@ -21,6 +21,9 @@ const allowlist = [
   'drizzle/migrations/2026-11-08-b-price-side-8c-level-build-knobs-rollback.sql',
   '1-system-manual/RUNNING_ISSUES.md',
   '1-system-manual/pm/DECISIONS.md',
+  // KD-227: the PM change log copies each DECISIONS row verbatim (KD-91 names the switch).
+  // When it rolls over, its yearly file under pm/archive/changelog/ needs its own entry here.
+  '1-system-manual/pm/CHANGE_LOG.md',
   'Claude Comms and Packages/Change Lists/B_PRICE_SIDE_BY_JOB_8C_CHANGE_LIST.md',
   'Claude Comms and Packages/Scope Files/B_PRICE_FEED_COVERAGE_PRE_AUDIT.md',
   'Claude Comms and Packages/Scope Files/B_PRICE_SIDE_BY_JOB_8C_AUDIT_AND_PLAN.md',
