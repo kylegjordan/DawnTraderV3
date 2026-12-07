@@ -30,10 +30,10 @@ describe('row-152 operator scripts load the environment before the database pool
   }
 });
 
-// Step 9, second finding. The resolver script's import graph reaches signal_quality_evaluator, which starts the
-// performance monitor's and the data aggregator's intervals at module load. Those keep the event loop alive after
-// pool.end(), so on staging the pass finished and the process never exited. The script must end its own process
-// once main() settles, on success and on failure.
+// Step 9, second finding. The resolver script's import graph reaches data-aggregator.ts, whose singleton constructor
+// starts two intervals at module load. Those keep the event loop alive after pool.end(), so on staging the pass
+// finished and the process never exited. The script must end its own process once main() settles, on success and on
+// failure. The regex also pins the no-argument form: process.exit(0) would turn a failed pass into exit 0.
 describe('the row-152 resolver one-shot ends its own process', () => {
   it('chains process.exit() after main() settles', () => {
     const text = readFileSync(resolve(process.cwd(), 'server/scripts/b-netev-refusal-outcome-resolve.ts'), 'utf8');
