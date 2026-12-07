@@ -358,6 +358,8 @@ def _off_escalate(st: dict, now: datetime, put, lister, records: list[dict] | No
         return max(switches_on_day(records, today), int(calls.get(today, 0)))
 
     def book(rec: dict) -> None:
+        # (asymmetric: blocked BEFORE any call re-runs next UTC day; blocked AFTER book() runs spends the event, and the
+        #  critical page is then the only carrier of a duplicate still active -- Langston, gate A P3-2)
         st["off_escalated"] = st["off_at"]                    # a call was made: the event's one escalation is spent
         calls[today] = int(calls.get(today, 0)) + 1
         _append(BIRTHCAP_SWITCHES, rec)

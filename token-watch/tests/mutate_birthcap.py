@@ -378,6 +378,10 @@ MUTANTS = [
      [("deploy/install_storage.sh", 'ops/alert_mint.py ops/birthcap_mint.py ops/cold_offbox.py', 'ops/alert_mint.py ops/cold_offbox.py')]),
     ("P7 rider 2: the import check stops importing birthcap_mint", T,
      [("deploy/install_storage.sh", 'import config, budget, liveness, birthcap, birthcap_mint"', 'import config, budget, liveness, birthcap"')]),
+    ("P7 gate C: the mint drops its own sys.path.insert (imports only from the tree root, fails under its unit)", T,
+     [("ops/birthcap_mint.py", "sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))" + NL, "")]),
+    ("P7 gate C: the installer drops the probe that stands where the unit stands", T,
+     [("deploy/install_storage.sh", '( cd "$stage/ops" && env -u PYTHONPATH', '( cd "$stage" && env -u PYTHONPATH')]),
     # ── B-BIRTHCAP-OFF-GUARD P8: install_storage.sh swap_in + the unfinished-swap refusal (§12c) ──
     ("P8 C-1: the skip line is dropped (an identical file is rewritten every run)", T,
      [("deploy/install_storage.sh", '  if [ -f "$2" ] && cmp -s "$1" "$2" && [ "$(stat -c \'%a %u %g\' "$2")" = "644 0 0" ]; then return 0; fi' + NL, '')]),
@@ -389,6 +393,13 @@ MUTANTS = [
      [("deploy/install_storage.sh", '  mv -f "$2.new" "$2"' + NL, '  cp "$2.new" "$2"' + NL)]),
     ("P8 C-3: a left-over .new no longer refuses the next run", T,
      [("deploy/install_storage.sh", '[ -z "$STALE" ] || fail "an unfinished swap', 'true || fail "an unfinished swap')]),
+    # ── B-BIRTHCAP-OFF-GUARD gate D C-5 (Langston 1579385856609882206): the search scope is fenced, the cannot-search arm run ──
+    ("P8 C-5: an unsearchable tree reads as clean (the cannot-search refusal is dropped)", T,
+     [("deploy/install_storage.sh", '  || fail "cannot search $DEST and $UNITS', '  || true # "cannot search $DEST and $UNITS')]),
+    ("P8 C-5: a unit is named outside the search glob", T,
+     [("deploy/install_storage.sh", "token-watch-tier.timer token-watch-birthcap.service", "token-watch-tier.timer tw-birthcap.service")]),
+    ("P8 C-5: a file is placed deeper than the search reaches", T,
+     [("deploy/install_storage.sh", 'tools/export_birthcap_review.py"', 'tools/x/export_birthcap_review.py"')]),
     # ── B-BIRTHCAP-OFF-GUARD gate A (Langston 1579333372272971827): one mutant per fix ──
     ("gate A P1-1: the retry is not restored from the switch log (a killed tick re-PUTs)", T,
      [("birthcap.py", '                if done:' + NL + '                    st["off_retry_at"] = done', '                if False:' + NL + '                    st["off_retry_at"] = done')]),

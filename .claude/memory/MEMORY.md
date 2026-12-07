@@ -50,7 +50,7 @@
 
 **Langston runtime:** never stated here — two live model sites, switch BOTH (5.5); build record `LANGSTON_ARCHITECTURE.md`.
 
-**★ LANGSTON = STATELESS per-invoke (fresh `claude -p` each message): multi-turn context goes IN the prompt or a staged file, always (CLAUDE.md §6.5).**
+**★ PAPER STANDARD (`B-PAPER-STANDARD-REGISTRATION`, row 8, 2026-12-07):** proposal r17 judges a paper window; capital, anchor and dates fill at row 156's anchor.
 
 **★ TOKEN-WATCH SHARES THE STAGING DISK WITH THE LIVE APP (`#1132`):** its store (`/var/lib/token-watch`, 8 GiB cap; read state live, never here) grows ~96 MB/day, part with no prune path; on staging disk pressure check it first — `SYSTEM_IMPACT_MAP.md` Layer 9.
 
@@ -85,7 +85,6 @@
 **★ xSTOCK BAR AVAILABILITY (`#707`, live `e3a96a8126f0`, 2026-11-24):** the vendor label remains bar identity; exact decision/replay eligibility uses the revision's reader-visible availability carried through aggregates, snapshots and caches. Legacy/overwritten history remains unknown. R2prime is a nonblocking Observation from 2026-11-30T01:00Z to the first due grade 2026-12-10T00:15Z; report `B_XSTOCK_BAR_AVAILABILITY_PROGRESS_REPORT.md`.
 
 **★★ A GUARD ON AN EXTERNAL CONTRACT TESTS FOR THE GOOD SHAPE, NEVER FOR ABSENCE (`B-DEPLOY-DRIFT-LINE`, 2026-09-07):** a 404 rendered as ZERO DRIFT because the error body FILLS the field the guard tested for emptiness. ⛔ **Validate against the known-good set.** Full text + the `#744` two-clause rider: `MISTAKE_PATTERNS.md`.
-
 
 **★ RUNNING_ISSUES numbering: blocks exhausted — grep the max # after `git pull`, take next, commit promptly; collision → newer entry renumbers.**
 

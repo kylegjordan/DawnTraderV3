@@ -268,4 +268,102 @@ Ruling being answered: **CHANGES NEEDED**, Discord `1579178720084623574`, read a
 
 **Riders (carried from the ATR re-cut ruling):** (1) a tree-unchanged placement merge onto the review branch BEFORE the deploy, since `dt-deploy` refuses a sha not on the branch; (2) Test Suite `success` on the re-cut first; (3) `--in-window` names every open window from an `obs-windows.py census` at the deploy instant; (4) timing cleared with CC-C (B-XSTOCK-ATR-RECORD restart-sensitive reads) and CC-B (B-RTB-PROMOTION-RETRY-STORM). **Rollback** = `dt-deploy 864127d7c896435dedc9c39d2f502f2481b81605`, plus this batch's two rollback migrations by hand if the tables must go.
 
+**What the re-cut leaves out, by design:** three batch-named commits in the reviewed range are not cherry-picked: `1a3d26b6b` (the study record, `Scope Files/B_NETEV_REFUSAL_INSTRUMENT_STUDY_RECORD.md`), `9898bb584` and `711a39310` (this change list, rounds 1 and 2). All three touch one markdown file each and no code names either file: `git grep -n B_NETEV_REFUSAL_INSTRUMENT_ 63dd2aba7 -- '*.ts' '*.mjs' '*.js' '*.json'` returns three comment lines, in `refusal-capture.ts:8` and `refusal-outcome-resolver.ts:3-4`, all citing the SCOPE or PRE_AUDIT; none names the STUDY_RECORD or this CHANGE_LIST. Those three hits are the control: the search can find a document name in code. They stay on the review branch, which is where governance reads them.
+
+**One-command check:** `git range-diff 2ae6fd5c5..25f454225 864127d7c..63dd2aba7` pairs the six commits `!`/`=` and shows only the MANIFEST, DELETED_COMPONENTS_LOG and engine-import context movement described above; every other line in the range is another batch's commit dropped as `<`. CI `47748932315` on `63dd2aba7`: all four jobs `success`.
+
 **Re-read status:** NOT RE-READ by a fresh reader — the claims that the base drift sits outside every hunk and that no migration dependency exists. Each carries its command above; Langston is the second pass.
+
+**Langston one-gate PROCEED on the re-cut:** Discord `1579360395255087125` (2026-12-07T04:54Z). Both NOT RE-READ claims attacked and held. He re-derived the equivalence past the range-diff: per-commit `-U0` line sets identical for all six, commit messages identical, 0 of 32 paths differ in net change. He also confirmed the pending set at deploy is exactly this batch's two migrations, from candidate MANIFEST minus deployed-base MANIFEST, with the reverse empty. **One wording correction, folded at Step 10:** the heading "No object overlap" above is wrong. `module_constants` is touched by the 12-04 and 12-05 migrations and by both of ours. What holds is disjointness on its six-column key: `module_name` alone separates them (`data_lifecycle` versus `rtb_promotion` and `active_execution`), together with `ON CONFLICT ... DO NOTHING` and postconditions scoped to their own `module_name` and `constant_name`. The prose ("rows for other modules") was right; the heading was not.
+
+## STEP 6 DONE — deployed 2026-12-07T05:47:02Z (CC-A)
+
+- **Rider 1 (tightened by Langston): placement merge.** `7733f5544aa736bf7e7a20733f1187bcafa9ffc2`, parents `8f3b43d72` (branch) and `63dd2aba7` (candidate), made `-s ours`, the same shape as the ATR placement `15ac0d59c`. Asserted at the merge:
+  - `git diff --quiet 7733f5544^1 7733f5544`: tree unchanged.
+  - `git merge-base --is-ancestor 63dd2aba7 7733f5544`: OK.
+  - `DEPLOY_WINDOWS.jsonl` at the merge still carries this batch's `open` row (opened 2026-12-06T12:12:08Z) and its one `amend`.
+  - Langston's rider text reads `git diff --quiet <merge> 63dd2aba7`. A tree-unchanged merge keeps the branch tree, not the candidate's, so the assertion that carries his intent (the merge changes nothing on the branch) is the parent-1 diff above.
+  - Branch CI on the merge, run `47752855789`, was `cancelled` with no jobs, superseded by a later push. The merge's tree equals its parent's; the deployed commit's own CI is `47748932315` (4/4 `success`).
+- **Rider 2:** CI `47748932315` on `63dd2aba7`: Test Suite, TypeScript Check (baseline gate), Build and Docker Build all `success`.
+- **Rider 3:** `obs-windows.py census` over `DEPLOY_WINDOWS.jsonl` at `origin/migration/aws-supabase` (`49a31c185`) at 05:46:12Z returned 12 open windows, all named in `--in-window`.
+- **Rider 4:** timing cleared.
+  - NEW Claude: no constraint (Discord `1579353966557270069`).
+  - ANALYST Claude: "ATR reads taken", restart clear from 05:45Z (Discord `1579363525380546665`, record `1fa8dd5c2`).
+  - The deploy is outside 05:25-05:45Z and 14:30-21:00Z.
+- **Record:**
+
+  | field | value |
+  |---|---|
+  | `sha` | `63dd2aba7a650a80b374bf67dd1190874e842c04` |
+  | `restart_time` | `729` |
+  | `deployed_at` | `2026-12-07T05:47:02Z` |
+  | `deployed_by_claimed` | `cc-a` |
+  | `migrate` | applied exactly `2026-12-06-b-netev-refusal-instrument.sql` and `2026-12-06-b-netev-refusal-outcome.sql` (945 ms) |
+  | `check_failure_window_s` | `14` |
+  | `register_sha` | `49a31c185cdab46d6a1fa9ddd78296d6368acb5a` |
+  | `window_notice` | `alerted` |
+  | result line | `dt-deploy: OK — … live, engine resumed, identity asserted.` |
+
+- **Rollback:** `dt-deploy 864127d7c896435dedc9c39d2f502f2481b81605`, plus this batch's two rollback migrations by hand if the tables must go.
+- **Step 7 owes:**
+  - disposal of the staging sqe files;
+  - re-installing the logrotate conf;
+  - the off-peak index attach;
+  - live P-8 a/b/d;
+  - the freeze row;
+  - `dt-api GET /api/analytics/refusal-instrument-status`;
+  - quoting `lastPassSources` once after the first pass;
+  - a UI check in Claude-in-Chrome.
+
+## STEP 7 — IN PROGRESS (CC-A, from 2026-12-07T05:48Z)
+
+Done so far, each read on staging after the 05:47:02Z deploy:
+
+- **Status route** `dt-api GET /api/analytics/refusal-instrument-status` answers.
+- **Staging sqe text file**: archived to `/root/evidence/152/` (sha256 prefix `a4218cdb`, 598 lines), then removed from the app tree.
+- **Logrotate conf**: re-installed (sha256 prefix `40c13f8e`), `logrotate -d` rc 0, positive control passed.
+- **Capture ledger (`dt-sql`)**: the 05:47 restart minute is written `partial_minute` and incomplete at all four sites (A0, A1, B1, C1); the 05:48 minute is complete at all four (A0 `11/11/11`). **P-8 (d), a forced incomplete interval shown: evidenced by the restart minute itself.**
+- **Resolver first pass** (status route, read 05:57:35Z): `passesRun 1`, `passFailures 0`, `rowsWritten 0`, `rowsByGrade {}`, `lastPassStartedAt 2026-12-07T05:57:03.293Z`, `lastPassMs 20778`, `lastPassUnfinalizedPastExpiry 0`, `lastPassSources` archive `full` (15 days) and shadow `full` (90 days), `ledgerRowsWritten 32`. Zero rows written is expected this early: an outcome is written only on a crossing or at 14-day expiry, and only after the 15-minute settle lag.
+
+- **Capture completeness, re-read 06:05Z (`dt-sql`, ledger minutes 05:47–06:02, 16 per site):** A0 attempted / enqueued / written `205 / 205 / 205`, lost `0`; 15 complete minutes and 1 partial (the restart minute) per site. **Control at the object:** `signal_eval_archive` holds exactly `205` `fill_policy` rows carrying `signalId` captured in the same window (05:47:00–06:03:00). Ledger and archive agree row for row.
+- **A1, B1, C1 at zero attempts.** Consistent with no live events, not with a broken site: since the deploy the archive holds `0` `sqe` rows carrying `signalId` (the last SQE Net-EV refusal was 01:49:27Z, before the deploy) and `switch_on_shadow_evidence` holds `0` `ev_reject` rows at all. **The 12 `sqe` rows since the deploy without `signalId` are all reason `duplicate_pair_active`** (the pair-exclusivity check at RTB admission), withdrawn from this instrument as F-2 in the pre-audit; the resolver's `signalId` predicate excludes them by design. **A1/B1/C1 capture is therefore unproven live until an event occurs** — stated, not inferred.
+- **`error.log` since 05:47 (`8,642` lines, so the instrument can speak):** the batch's own prefixes produce no warning or error. One line touches the batch: the `B-DB-POOL-GUARD` minute summary at 05:57:53Z names `readArchivedRefusals` as the minute's longest connection hold, `20,650 ms` — the resolver's first pass (`lastPassMs 20778`), reading the archive before its `signalId` index is attached. That minute logged no wait over 1 s.
+- **The `Database connection waits on dawntrader_main` warning at 06:00:53Z (alert `12280560`) is not caused by this batch:** the same alert fired at 04:59:51Z, before the deploy (`2767d786`, 48 waits over 1 s, longest on the xStock spot ticker snapshot write), and the 06:00 window's worst site is the same snapshot family. Owner `B-DB-POOL-GUARD` (`#1239`); Langston triaged it in the alert lane.
+- **Before/after check queued for the index attach:** the resolver pass ran `20,778 ms` with a `20,650 ms` hold on an unindexed read; after the attach, the one-shot resolver's pass time and the pool minute's hold for `readArchivedRefusals` are re-read with the same two instruments.
+- **UI:** none. The batch adds no page or panel; its only read surface is the status route above, which Step 7 reads directly. Stated as the no-UI judgement, not skipped.
+
+Still owed at Step 7: the index attach, P-8 (a) and (b), the warm-up note, the freeze row (P-9).
+
+## STEP 9 — ITERATE: BOTH OPERATOR SCRIPTS DIED AT LOAD ON STAGING (fix `2752bfda3`, merge head `4c28d7cfb`)
+
+- **Symptom (05:53:50Z):** `npm run netev:refusal-index-attach` on staging exited at module load with `Error: DATABASE_URL must be set` (`server/db.ts:10`). `npm run netev:refusal-outcome-resolve` fails the same way.
+- **Cause, measured:** the `su - deploy` login shell does not export `DATABASE_URL` (`shell_has_url=` empty), and neither script loaded `.env` before importing `../db`. With `dotenv/config` loaded first, the variable is present (`after_dotenv_has_url=yes`). The running app is unaffected: it loads the environment itself.
+- **Why CI did not catch it:** the scripts' unit tests mock `../../db`, so the real entry path (the staging deploy shell) was never exercised before deploy. `MISTAKE: instrument-too-narrow [B-NETEV-REFUSAL-INSTRUMENT]`.
+- **Fix:** `import 'dotenv/config';` as the first import of `server/scripts/b-netev-refusal-index-attach.ts` and `server/scripts/b-netev-refusal-outcome-resolve.ts` (the #438 pattern the other operator scripts already use).
+- **Fence:** `server/tests/unit/b-netev-refusal-scripts-env.test.ts` reads both scripts' import lines and requires `dotenv/config` to come before the `../db` import. Mutation-proved: moving the dotenv line below the db import fails it.
+- **Not in this fix — the class is five scripts, not three (Langston's census correction, review `1579378849676926999`):** the class is "reaches the database pool at module load without loading `.env` first". Directly (`from '../db'`): `backup-verify.ts`, `paper-reset-3000.ts`, `seed-expert-corpus.ts`. Transitively, through `../services/fx5-scanner.js` → `../storage.js` → `./db`: `audit_bluechip_inclusion.ts`, `diagnostic-11.4G.ts`. All five are unscheduled one-off tools (`paper-reset-3000` ran successfully on 2026-10-06), so none is touched in row 152. Langston surfaced the general fence (every `server/scripts` file that reaches the pool) for Kyle's list via PM Claude; not placed as a plan row.
+- **Fence tightened in review (Langston, same review):** the env-loading import must be the FIRST import (`expect(dotenvAt).toBe(0)`), not merely before `../db` — an import above it can reach the pool transitively (`../storage.js` imports `./db`) and reproduce the load-time death with the old assertion still green. Mutation-proved: inserting `import { storage } from '../storage.js';` above the dotenv line in the resolver script fails its case while the attach script's case passes.
+- **Langston PROCEED (`1579378849676926999`)**, diff verified at `3c32b7839` against `63dd2aba7`. His `RULED ON REPORTED FACT` on the cause claim (the deploy shell lacks the variable) is not load-bearing: `dotenv` never overrides a variable that is already set, so the fix is correct either way.
+- **Next:** Langston Step-4 review of the two 3-line additions and the fence, CI 4/4 on the head, re-deploy (a restart; it voids the current proof interval), then the index attach and the one-shot resolver to finish Step 7.
+
+## STEP 9 — NO REDEPLOY FOR THE SCRIPT FIX; RUN THE DEPLOYED SCRIPTS WITH THE ENVIRONMENT PRELOADED (CC-A, 2026-12-07 ~06:25Z; dispatch `1579383354321674313`)
+
+- **Why no redeploy:** every sha carrying `2752bfda3` also carries other sessions' runtime work. `git rev-list --count 63dd2aba7..2752bfda3` = `1846`; the deployed `63dd2aba7` is only `6` past `864127d7c`. A restart would also land inside live reads owned by other sessions (B-XSTOCK-ATR-RECORD objective 5 on one build; B-RTB-PROMOTION-RETRY-STORM "no other deploy inside it"). The fix touches two operator scripts the running server never imports.
+- **What runs instead:** the two scripts exactly as reviewed and deployed at `63dd2aba7`, with the environment supplied from outside the module graph — the same effect the in-code fix has from inside it:
+  `su - deploy -c 'cd dawntrader && NODE_OPTIONS="--require dotenv/config" npm run netev:refusal-index-attach'`, then the resolver one-shot (`netev:refusal-outcome-resolve`) twice with the same prefix.
+- **Control (staging, tree at `63dd2aba7`):** `npx tsx -e` printing `!!process.env.DATABASE_URL` → plain `false`, with the preload `true`. The plain arm reproduces the Step-7 death condition, so the probe discriminates.
+- **Before reading for the index attach (06:25:43Z, status route):** `passesRun 1`, `lastPassMs 20778`, `lastPassStartedAt 05:57:03.293Z`, `rowsWritten 0`, `passFailures 0`, `ledgerRowsWritten 144`, `ledgerWriteFailures 0`; sources archive `full` (15 d), shadow `full` (90 d). Pool minute 05:57:53Z: `max_hold_ms 20650` at `readArchivedRefusals`, `wait_gt_1000ms 0`.
+- **Pool alert `12280560`** (waits on `dawntrader_main`, 05:55:53–06:00:53Z, 47 over 1 s, 0 over 5 s, longest 1140 ms at the xStock spot ticker snapshot write): a B-DB-POOL-GUARD page (CC-A's closed batch), self-resolved 06:12:53Z by the pool monitor. Flagged to Langston before the attach.
+- **OPEN ITEM, owned by CC-A, carried to Step 11:** the committed fix (`2752bfda3` + fence `8ba2dffc8`) is not yet verified on a staging tree. Closing condition: run `netev:refusal-outcome-resolve` with NO preload on the first deployed tree that carries `2752bfda3`; it must load and complete a pass. Failure condition: it dies at load as at 05:53:50Z.
+- **Langston approved the no-redeploy path (`1579384153370267732`) with five conditions.** Results, each read on staging:
+  1. **Attach settled at the catalogue (`dt-sql`, `pg_index` / `pg_inherits`):** after the run (re-read ~07:15Z): `30` partitions, `30` attached children, `30` valid, `30` leaf indexes present, parent `signal_eval_archive_signal_id` `indisvalid = true`. The script logged `30` `build_then_attach` lines (`2026_11_22` to `2026_12_21`): populated partitions `3,582`–`18,388 ms` each, the empty future ones `132`–`143 ms`.
+  2. **Pool baseline, then pool during the attach:** baseline minute as recorded above (`wait_gt_1000ms 0`). No pool minute during the attach logged a wait over 1 s.
+  3. **The folded pair for alert `12280560`, corrected:** the alert row's folded figures are `49` waits over 1 s, longest `1280 ms`, at `sql:insert:xstock_perp_ticker_snap`, `fires 5`, `last_at 06:04:53Z`. The body's `47` / `1140 ms` / spot-snapshot figures are the first minting's snapshot, not the folded state. Neither touches this batch's queries.
+  4. **Lock file:** owner `deploy:deploy`, mode `664`, as the attach script expects.
+  5. **The open item below is widened to BOTH scripts.**
+- **Resolver one-shot, three runs (with the preload):** run 1 wrote `160`, run 2 `8`, run 3 `10`; table total `178`, `0` duplicate `(signal_id, site, decided_at)` keys. A sequential re-run never reaches `ON CONFLICT` (each pass reads only refusals with no outcome row), so these runs do not exercise the conflict path; that stays with P-8 (b).
+- **Second finding: the resolver one-shot finished its pass and never exited.** Its import graph (`refusal-capture` → `signal-eval-archiver` → `would-admit-cache` → `signal_quality_evaluator`) loads `performance_monitor.ts` (a 60 s interval at `:193`) and `data-aggregator.ts` (30 s and 15 min intervals, started at `:90-91`, timer at `:292`); none is unref'd, so they hold the event loop after `pool.end()`. Measured on staging with a diagnostic that imports the graph without running a pass, closes the pool and lists the live handles. **Fix:** the entry block chains `.finally(() => process.exit())` after `main()` (no argument, so `process.exitCode = 1` from the catch survives). **Fence:** a second case in `b-netev-refusal-scripts-env.test.ts` requires that chain after the entry guard; mutation-proved (removing the `.finally` fails it). **Staging check:** the fixed file, copied to a scratch path on the staging tree and run with NO preload, loaded, completed a pass and exited `rc 0` in `11.6 s`.
+- **The attach script does not hang:** it imports no engine module and exits on its own; it is not touched.
+- **Grades of the 178:** all `A0`, `crypto_spot`, paper, `maker_only` / `maker_not_positive`, and all `Data-blocked` (no ticker snapshot within the `75,000 ms` ceiling). **That is the population written so far, not the refusal population:** a Data-blocked row is final at once, while a gradable row is written only at its first crossing or at 14-day expiry. **Measured over every refusal since the deploy (`signal_eval_archive`, `fill_policy` with `signalId`, from 05:47:02Z, read ~07:10Z):** `894` refusals, `553` (`61.9%`) with a snapshot within 75 s, `5` with none in 24 h; gap to the last snapshot median `49.1 s`, p90 `308.2 s`. **This answers question 7 with a measurement:** the refusal-conditional gap is much wider than the unconditional p90 `70.5 s` the ceiling was sized from (C-9), because refusals concentrate on thinly quoted symbols. At 75 s about 38% of A0 crypto refusals grade Data-blocked. Langston rules whether the ceiling stands.
+- **CI on `541fe610d`** (the head before these edits): run `47763283833`, all four jobs `success`.
+- **OPEN ITEM, widened (condition 5), owned by CC-A, carried to Step 11:** on the first deployed tree carrying `2752bfda3` and the exit fix, run BOTH `netev:refusal-index-attach` and `netev:refusal-outcome-resolve` with NO preload; each must load, complete and exit on its own. Failure condition: a load-time death as at 05:53:50Z, or a process that does not exit.

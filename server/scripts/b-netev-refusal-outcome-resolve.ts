@@ -13,6 +13,9 @@
  * Usage: npm run netev:refusal-outcome-resolve
  * CONNECTION: the shared application pool from server/db (no second login); the pool is closed on exit.
  */
+// dotenv FIRST (before ../db) - the #438 lesson: db.ts throws at module load on a missing DATABASE_URL, and the
+// deploy login shell (su - deploy) does not export it. Step-7 found both row-152 scripts dying at load without this.
+import 'dotenv/config';
 import { pathToFileURL } from 'node:url';
 import { pool } from '../db';
 import { getRefusalOutcomeStats, runRefusalOutcomePass } from '../services/data-archive/refusal-outcome-resolver';
@@ -31,8 +34,14 @@ async function main(): Promise<void> {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  main().catch((err) => {
-    console.error(err instanceof Error ? err.message : err);
-    process.exitCode = 1;
-  });
+  main()
+    .catch((err) => {
+      console.error(err instanceof Error ? err.message : err);
+      process.exitCode = 1;
+    })
+    // End the process ourselves. This script's import graph (refusal-capture -> signal-eval-archiver ->
+    // would-admit-cache -> signal_quality_evaluator) starts the performance monitor's and the data aggregator's
+    // intervals at module load, and they hold the event loop open after the pool closes. Step 7 found the pass
+    // finished and the process never exited. process.exit() with no argument uses process.exitCode.
+    .finally(() => process.exit());
 }

@@ -1680,6 +1680,20 @@ check("rider 2: the installer's import check imports birthcap_mint too, with ops
       len(_imp) == 1 and "sys.path.insert(0, 'ops')" in _imp[0]
       and _re12b.search(r"\bimport config, budget, liveness, birthcap, birthcap_mint\b", _imp[0]) is not None, _imp)
 
+# gate C condition (Langston 1579374071857291368): the check above runs from the tree root, which puts the root on the
+# path whatever the mint does. The unit runs the mint as a script from ops/, so the installer probes that way too --
+# and this RUNS that composition, so the mint losing its own sys.path.insert is caught here, not at the first tick.
+_probe = [l for l in _inst.split(NL) if 'cd "$stage/ops"' in l]
+check("gate C: the installer also imports the mint standing where the unit stands (from ops/, PYTHONPATH unset)",
+      len(_probe) == 1 and "env -u PYTHONPATH" in _probe[0] and 'python3 -c "import birthcap_mint"' in _probe[0], _probe)
+import subprocess as _sp12b  # noqa: E402
+_env12b = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+_env12b["TOKEN_WATCH_ROOT"] = os.path.join(ROOT, "importcheck12b")
+_r12b = _sp12b.run([sys.executable, "-c", "import birthcap_mint"], cwd=os.path.join(_PKG, "ops"), env=_env12b,
+                   capture_output=True, text=True, timeout=120)
+check("gate C: the mint imports with only ops/ on the path, as its unit runs it (its own sys.path.insert finds the root)",
+      _r12b.returncode == 0, (_r12b.returncode, _r12b.stderr[-300:]))
+
 print("== 12c. P8 (Langston's ruling on the FOLLOWUP-MEMORY rider, 1579327972467282022): install_storage.sh leaves an")
 print("        unchanged file alone and swaps a changed one in whole -- run, not read (C-4)")
 import subprocess as _sp12c  # noqa: E402
@@ -1749,6 +1763,35 @@ for _p in (os.path.join(_D, "ops", "b.py.new"), os.path.join(_U, "token-watch-n.
     check("12c (e) a left-over %s refuses the next run before anything is touched (C-3)" % os.path.basename(_p),
           _r[0] == 1 and "an unfinished swap is on the box" in _r[2] and "CLEAN" not in _r[1], _r)
     os.remove(_p)
+# C-5 (Langston, gate D 1579385856609882206): the unfinished-swap search is scoped -- the unit glob under $UNITS and
+#    -maxdepth under $DEST. Correct while every target sits inside that scope; these fences fail HERE, not silently on
+#    the box, the day a unit is named otherwise or a file is placed deeper.
+import fnmatch as _fm12  # noqa: E402
+_ug = re.search(r"find \"\$UNITS\" -maxdepth 1 -name '([^']+)\.new'", _st)
+_uf = re.search(r'^UNIT_FILES="([^"]*)"', _inst, re.M)
+_un = _uf.group(1).split() if _uf else []
+_uout = [u for u in _un if not (_ug and _fm12.fnmatchcase(u, _ug.group(1)))]
+check("12c C-5 every unit the installer writes is inside the unfinished-swap search glob",
+      _ug is not None and len(_un) > 0 and _uout == [], (_ug and _ug.group(1), len(_un), _uout))
+_dg = re.search(r'find "\$DEST" -maxdepth (\d+) -name', _st)
+_al = []
+for _v in ("OPS", "PINNED", "CORE", "TOOLS"):
+    _m = re.search(r'^%s="([^"]*)"' % _v, _inst, re.M)
+    _al += _m.group(1).split() if _m else [None]
+_dout = [f for f in _al if f is None or not _dg or f.count("/") + 1 > int(_dg.group(1))]
+check("12c C-5 every file the installer writes under the tree is within the search depth",
+      _dg is not None and len(_al) > 0 and _dout == [], (_dg and _dg.group(1), len(_al), _dout))
+with open(_h, encoding="utf-8", newline="") as _fh:
+    _hb = _fh.read()
+_hb2 = _hb.replace('DEST="%s";' % _D.replace("\\", "/"), 'DEST="%s";' % os.path.join(_w12, "absent").replace("\\", "/"))
+_h2 = os.path.join(_w12, "h2.sh")
+with open(_h2, "w", encoding="utf-8", newline="") as _fh:
+    _fh.write(_hb2)
+_r = _sp12c.run([_BASH, _h2.replace("\\", "/"), "stale"], capture_output=True, text=True)
+_r = (_r.returncode, _r.stdout, _r.stderr)
+check("12c (f) a tree that cannot be searched refuses the run, distinguishably from a stale swap (C-3's other arm)",
+      _hb2 != _hb and _r[0] == 1 and "cannot search" in _r[2] and "CLEAN" not in _r[1]
+      and "an unfinished swap is on the box" not in _r[2], _r)
 shutil.rmtree(_w12, ignore_errors=True)
 
 print()
