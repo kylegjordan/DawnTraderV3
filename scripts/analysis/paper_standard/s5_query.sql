@@ -2,6 +2,7 @@
 -- S5(a): booked slippage against the modelled 0.05 % a leg, per class x leg x ARM.
 -- Run: ssh root@188.245.193.8 "dt-sql --csv" < scripts/analysis/paper_standard/s5_query.sql
 -- Window: edit the w(s,e) literals in EVERY statement (dt-sql refuses any backslash, so no psql variables).
+--   (r5, Langston nit 8) Statements 1, 2, 3, 5 and 6 print window_start/window_end, so a partial edit shows in the output.
 --   Values = r12 §2 void window, the control.
 -- Population: as control_population.sql (paper, closed, ORGANIC), TAKER legs only — a maker leg books 0 by construction.
 -- Booked slippage, adverse positive, in dollars: entry_slippage = (fill - intended) x qty
@@ -69,7 +70,7 @@ with w as (select timestamptz '2026-09-14T21:46:59Z' s, timestamptz '2026-09-28T
   select asset_class, 'exit' leg, 100.0*exit_slippage/(quantity*target_exit_price) booked_pct
     from t where exit_fee_mode='taker' and target_exit_price > 0 and quantity > 0 and exit_slippage is not null),
  d as (select asset_class, leg, booked_pct, booked_pct - 0.05 delta_pct from legs)
-select asset_class, leg, count(*) n,
+select asset_class, leg, (select s from w) window_start, (select e from w) window_end, count(*) n,
   count(*) filter (where booked_pct > 0) adverse, count(*) filter (where booked_pct < 0) favourable,
   count(*) filter (where booked_pct = 0) zero,
   round(percentile_cont(0.5) within group (order by delta_pct)::numeric,6) median_delta_pct,
@@ -89,7 +90,7 @@ with w as (select timestamptz '2026-09-14T21:46:59Z' s, timestamptz '2026-09-28T
   and closed_at >= w.s and closed_at < w.e
   and metadata->>'admissionBasis'='organic'
   and close_reason is distinct from 'never_filled')
-select asset_class,
+select asset_class, (select s from w) window_start, (select e from w) window_end,
   count(*) filter (where chosen_entry_mode='taker') taker_entries,
   count(*) filter (where chosen_entry_mode='taker' and (entry_slippage is null or coalesce(intended_entry_price,0) <= 0)) entry_ungraded,
   count(*) filter (where exit_fee_mode='taker') taker_exits,
@@ -107,7 +108,7 @@ with w as (select timestamptz '2026-09-14T21:46:59Z' s, timestamptz '2026-09-28T
  n as (select asset_class, count(*) filter (where chosen_entry_mode='taker') taker_entries
    from closed_trades, w where mode='paper' and closed_at is not null and closed_at >= w.s and closed_at < w.e
    and metadata->>'admissionBasis'='organic' and close_reason is distinct from 'never_filled' group by 1)
-select p.asset_class, p.policy, p.updated_at policy_updated_at, coalesce(n.taker_entries,0) window_taker_entries,
+select p.asset_class, p.policy, (select s from w) window_start, (select e from w) window_end, p.updated_at policy_updated_at, coalesce(n.taker_entries,0) window_taker_entries,
   case when p.policy='maker_only' then 'UNEXERCISABLE under the CURRENT policy (no taker entry possible)'
        else 'exercisable' end entry_cell
 from p left join n using (asset_class) order by 1;
@@ -129,7 +130,7 @@ with w as (select timestamptz '2026-09-14T21:46:59Z' s, timestamptz '2026-09-28T
    from signal_eval_archive, w where source='active-execution-engine' and reject_stage='admitted'
    and captured_at >= w.s and captured_at < w.e
    and gate_decision->>'consumptionArm' in ('direct_taker','maker_to_taker'))
-select asset_class, arm, count(*) n,
+select asset_class, arm, (select s from w) window_start, (select e from w) window_end, count(*) n,
   count(adverse_r) n_adverse_r,
   round(percentile_cont(0.1) within group (order by adverse_r)::numeric,4) adverse_r_p10,
   round(percentile_cont(0.5) within group (order by adverse_r)::numeric,4) adverse_r_p50,
@@ -169,7 +170,7 @@ with w as (select timestamptz '2026-09-14T21:46:59Z' s, timestamptz '2026-09-28T
    and ((source='active-execution-engine' and reject_stage in ('entry_fill','admitted'))
      or (source='signal-orchestrator' and reject_stage='sqe')
      or (source='rtb-refresh' and reject_stage='rtb_revalidate')))
-select asset_class,
+select asset_class, (select s from w) window_start, (select e from w) window_end,
   count(*) filter (where source='active-execution-engine' and reject_stage='entry_fill' and reason='entry_window') open_site_refusals,
   count(*) filter (where source='signal-orchestrator' and reason like '%EntryWindow%' and reason not like '%settings_unresolved%') sqe_birth_worse_side,
   count(*) filter (where source='signal-orchestrator' and reason like '%EntryWindow: settings_unresolved%') sqe_birth_settings_unresolved,
