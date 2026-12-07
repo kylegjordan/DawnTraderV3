@@ -439,3 +439,27 @@ The 75 s ceiling was seeded from crypto gaps (p90 70.5 s). On crypto, Step 7 mea
 
 ### CI for the round-3 code
 Round-2 fence: run `47769210456` at `5500c4dad`, 4/4 `success` (above). S-2 (`ebef565e3`) and Condition 3 (`bc6b27cb7`): graded by the first run at or after `bc6b27cb7` to finish with all four jobs `success`: *(named here before the redeploy)*.
+
+## STEP 6 — RE-CUT 2 ONTO THE DEPLOYED `63dd2aba7` (the S-2 redeploy candidate)
+
+**Why a re-cut again:** staging runs `63dd2aba7` (restart 729). `git diff --stat 63dd2aba7 7733f5544` (the placement merge, whose tree is the branch's) is 830 files, +118,969/−3,318: other sessions' work that has not been deployed. A branch-head deploy would ship it. So the redeploy is again this batch's own changes on top of what is live.
+
+**Candidate:** `bf656884c9523498dafe1428f7a2ea5bf43d88ba` on `migration/b-netev-refusal-instrument-recut` = `63dd2aba7` + five commits, code paths only (governance and memory paths stay on the review branch). 5 paths, +144/−13. No migration, no MANIFEST change, no lockfile change.
+
+| source (reviewed, on the branch) | re-cut | paths carried |
+|---|---|---|
+| `2752bfda3` env-first in both operator scripts | `8f771b356` | `b-netev-refusal-index-attach.ts`, `b-netev-refusal-outcome-resolve.ts`, `b-netev-refusal-scripts-env.test.ts` |
+| `8ba2dffc8` fence: env import first | `308860df9` | `b-netev-refusal-scripts-env.test.ts` |
+| `3794da8d9` one-shot exits on its own | `24a76ba65` | `b-netev-refusal-outcome-resolve.ts`, `b-netev-refusal-scripts-env.test.ts` |
+| `7783dc1ce` S-2: observed gap on Data-blocked rows | `6668534ce` | resolver, resolve script, both tests |
+| `bc6b27cb7` Condition 3: no casts | `bf656884c` | resolver, resolver test |
+
+**Equivalence, by blob id (stronger than a patch-id):** each of the five paths at `bf656884c` has the same blob as at `c701a752c` (the branch head that carries all five source commits): `git rev-parse bf656884c:<f>` = `git rev-parse c701a752c:<f>`, IDENTICAL for all five. **Positive control:** the resolver's blob at `63dd2aba7` differs from `c701a752c`'s, so the comparison can say DIFFERS. **Why identical blobs are the right test:** between `25f454225` (the branch twin of `63dd2aba7`) and `c701a752c`, `git log -- <the five paths>` lists only this batch's commits (`2752bfda3`, `8ba2dffc8`, `3794da8d9`, `7783dc1ce`, `bc6b27cb7`), and the four paths that existed at `63dd2aba7` have the same blob there as at `25f454225`. So no other session's change to these files is being carried or dropped.
+
+**What else the re-cut does not change:** `git diff --name-only 63dd2aba7 bf656884c` lists exactly the five paths. The resolver's imports (`drizzle-orm`, `db.js`, `module-constants-service.js`, `cost-model.js`, `shared/asset-classes.js`, `refusal-capture.js`) all resolve at `63dd2aba7`; compile-level dependence is what CI's TypeScript Check grades on the candidate.
+
+**Restart effect:** a deploy restarts the engine (restart 730). This batch's own warm state: none in-process (the ledger and outcome rows are in the database; the resolver is a one-shot operator script). Other sessions' restart-sensitive windows are cleared with their owners before the deploy (below).
+
+**CI on `bf656884c`:** run `47778143296`: *(per-job result written here before the deploy)*.
+
+**Placement:** as `7733f5544`: a `-s ours` merge of `bf656884c` into the branch so `dt-deploy` finds the sha on `migration/aws-supabase`, asserted tree-unchanged against its first parent.
