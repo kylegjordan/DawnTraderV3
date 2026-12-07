@@ -227,8 +227,11 @@ for f in $ALL; do python3 -m py_compile "$stage/$f" || fail "$f does not compile
 # ⛔ py_compile RUNS NO MODULE-LEVEL ASSERT (Langston, LIQ-SHED-HOTFIX C-3), and config.py's whole defence is import-time
 #    asserts on the credit split. A bad split would install clean and darken births at the next unit start. Import it,
 #    and the modules that check it at import, against the staged tree, under a throwaway root.
-( cd "$stage" && TOKEN_WATCH_ROOT="$stage/importcheck" python3 -c "import config, budget, liveness, birthcap" ) \
-  || fail "the staged tree does not import (a module-level assert in config/budget/liveness/birthcap failed)"
+# B-BIRTHCAP-OFF-GUARD (Langston's #1269 rider 2): ops/birthcap_mint.py too — the birth cap unit's ExecStartPost runs it
+#    as root after every tick, so a mint that cannot import fails every tick's unit and carries no page. It inserts the
+#    tree root itself; ops/ goes first on the path for its sibling alert_mint, as when systemd runs it from ops/.
+( cd "$stage" && TOKEN_WATCH_ROOT="$stage/importcheck" python3 -c "import sys; sys.path.insert(0, 'ops'); import config, budget, liveness, birthcap, birthcap_mint" ) \
+  || fail "the staged tree does not import (a module-level assert in config/budget/liveness/birthcap, or ops/birthcap_mint, failed)"
 # ── 3. install ──────────────────────────────────────────────────────────────
 install -d -o root -g root -m 0755 "$DEST/ops" "$DEST/tools"
 for f in $ALL; do install -o root -g root -m 0644 "$stage/$f" "$DEST/$f"; done
