@@ -314,3 +314,25 @@ Ruling being answered: **CHANGES NEEDED**, Discord `1579178720084623574`, read a
   - `dt-api GET /api/analytics/refusal-instrument-status`;
   - quoting `lastPassSources` once after the first pass;
   - a UI check in Claude-in-Chrome.
+
+## STEP 7 — IN PROGRESS (CC-A, from 2026-12-07T05:48Z)
+
+Done so far, each read on staging after the 05:47:02Z deploy:
+
+- **Status route** `dt-api GET /api/analytics/refusal-instrument-status` answers.
+- **Staging sqe text file**: archived to `/root/evidence/152/` (sha256 prefix `a4218cdb`, 598 lines), then removed from the app tree.
+- **Logrotate conf**: re-installed (sha256 prefix `40c13f8e`), `logrotate -d` rc 0, positive control passed.
+- **Capture ledger (`dt-sql`)**: the 05:47 restart minute is written `partial_minute` and incomplete at all four sites (A0, A1, B1, C1); the 05:48 minute is complete at all four (A0 `11/11/11`). **P-8 (d), a forced incomplete interval shown: evidenced by the restart minute itself.**
+- **Resolver first pass** (status route, read 05:57:35Z): `passesRun 1`, `passFailures 0`, `rowsWritten 0`, `rowsByGrade {}`, `lastPassStartedAt 2026-12-07T05:57:03.293Z`, `lastPassMs 20778`, `lastPassUnfinalizedPastExpiry 0`, `lastPassSources` archive `full` (15 days) and shadow `full` (90 days), `ledgerRowsWritten 32`. Zero rows written is expected this early: an outcome is written only on a crossing or at 14-day expiry, and only after the 15-minute settle lag.
+
+Still owed at Step 7: the index attach, P-8 (a) and (b), PM2 / `error.log` lines, the warm-up note, the UI check or a stated no-UI judgement, the freeze row (P-9).
+
+## STEP 9 — ITERATE: BOTH OPERATOR SCRIPTS DIED AT LOAD ON STAGING (fix `2752bfda3`, merge head `4c28d7cfb`)
+
+- **Symptom (05:53:50Z):** `npm run netev:refusal-index-attach` on staging exited at module load with `Error: DATABASE_URL must be set` (`server/db.ts:10`). `npm run netev:refusal-outcome-resolve` fails the same way.
+- **Cause, measured:** the `su - deploy` login shell does not export `DATABASE_URL` (`shell_has_url=` empty), and neither script loaded `.env` before importing `../db`. With `dotenv/config` loaded first, the variable is present (`after_dotenv_has_url=yes`). The running app is unaffected: it loads the environment itself.
+- **Why CI did not catch it:** the scripts' unit tests mock `../../db`, so the real entry path (the staging deploy shell) was never exercised before deploy. `MISTAKE: instrument-too-narrow [B-NETEV-REFUSAL-INSTRUMENT]`.
+- **Fix:** `import 'dotenv/config';` as the first import of `server/scripts/b-netev-refusal-index-attach.ts` and `server/scripts/b-netev-refusal-outcome-resolve.ts` (the #438 pattern the other operator scripts already use).
+- **Fence:** `server/tests/unit/b-netev-refusal-scripts-env.test.ts` reads both scripts' import lines and requires `dotenv/config` to come before the `../db` import. Mutation-proved: moving the dotenv line below the db import fails it.
+- **Not in this fix:** `backup-verify.ts`, `paper-reset-3000.ts` and `seed-expert-corpus.ts` also lack a dotenv import, but none is scheduled and `paper-reset-3000` ran successfully on 2026-10-06, so there is no evidence they are broken. Not raised as a finding.
+- **Next:** Langston Step-4 review of the two 3-line additions and the fence, CI 4/4 on the head, re-deploy (a restart; it voids the current proof interval), then the index attach and the one-shot resolver to finish Step 7.
