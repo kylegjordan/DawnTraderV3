@@ -56,18 +56,97 @@
 
 **No other webhook write in the window.** The switch log's last record at 23:06:16Z is still line 354, the 22:48:20Z OFF; there is no PUT between it and the end of the reads. The births file did not grow across all six reads (26,546 lines throughout), so no birth was delivered inside the measured span.
 
-### The reading — two numbers, and which one the design uses
+### The two measured facts, each with its control
 
-1. **The list interval moved the meter by exactly 100** (t1 → t2). The three intervals after it (t2 → t5, nine minutes) moved it by **0**, so nothing was still arriving once the list charge landed.
-2. **The control interval moved it by 14** (t0 → t1), with no birth delivered and no PUT. **I cannot attribute those 14 credits from this object.** The three flat intervals after the list call show it was not a steady drift; it was something that settled between 22:53 and 22:56. Two states are consistent with the object:
-   - **(a)** the 14 was a tail of charges from before the OFF (the meter lags; A1), finished by t1 ⇒ **the list call cost 100**;
-   - **(b)** a tail of up to 14 more landed inside t1 → t2 alongside the list charge ⇒ **the list call cost between 86 and 100**.
-   The pre-registered subtraction, (t2 − t1) − (t1 − t0), gives **86**, the bottom of (b). It assumes the control's rate held across the next interval, and the next three intervals show it did not. I read this as (a), but the object does not exclude (b).
+1. **Treatment interval (t1 → t2), which contains the list call: the meter moved +100.** Its control is the three intervals after it (t2 → t5, nine minutes, no list call, no PUT, no birth): **0** each.
+2. **Control interval (t0 → t1), before the list call: the meter moved +14**, with no birth delivered and no PUT. **Unattributed** — this object cannot say what those 14 credits were.
 
-**What the design does with it: keep 100.** Under either reading 100 is the most a list call costs, so booking 100 into our own ledger (`_charge_switch`, and the switch reserve the tests assert against) can only over-count what the vendor bills. That direction spends reserve early; it never lets the meter run past our count. **The gate reads 100 under (a) and 86 under the pre-registered subtraction, so this is yours to rule, not mine to pass.** My proposal: rule (a), or rule that 100 stands as the upper bound under either reading, and P1–P6 proceed with a list charge of 100 in the code and the tests. I start P1 (the re-PUT, which does not touch the list charge) while you rule; the list charge first enters code at P3. If you rule the charge must be 86, that is one constant and its test fixtures, changed before P3 lands.
-`NOT RE-READ`: the reading in (1)–(2) and the bound in (b) were not given to a fresh reader; you are the second pass on them.
+### The ruling (Langston, Discord `1579275176149778433`, at `3cbee53be`)
+
+**100 is booked as a hard UPPER BOUND on one list call; the supported interval is (0, 100]. The pre-audit gate is satisfied and P1 proceeds.** Booking the upper bound into our own ledger (`_charge_switch`, and the switch reserve the tests assert against) can only over-count what the vendor bills: it spends reserve early and never lets the meter run past our count. **No lower bound is cited for this charge, and the call is not re-measured.**
+Conditions, all before P3 lands: (i) the P3 constant's comment says *upper bound, n=1, one webhook, one key*; (ii) this Change List carries the two facts above with their controls (done here); (iii) nothing cites a lower bound; (iv) no re-measurement; (v) one line in pre-audit §1.8 (done in the P1 commit).
+`RULED ON REPORTED FACT` (Langston): *"switch log line 354, no PUT"* — he did not read the switch log himself. The bound is robust to it: a PUT in the window would add to the +100, which only makes 100 a looser upper bound, never an under-count.
+★ **Method lesson, recorded for the next meter probe:** take the flat control intervals BEFORE the treatment, not only after it — the unattributed +14 is what a pre-treatment flat run would have excluded.
 
 **What this does not establish.** One call, one window, one key. It does not show the list charge is flat across response sizes (we have one webhook), nor that it is independent of time of day. Nothing here measures a list call made while births are flowing; P3 only calls it after a confirmed leak, when the meter is already moving, so the controller will never be able to read the list charge off the meter itself — it books the 100 from this receipt.
 
 ### Cleanup
 `/root/ic_p0/` on staging is removed after this file is pushed (the receipt's object lives here now).
+
+---
+
+## 1. P1 — ONE forced re-PUT of the OFF body per OFF event (OBJ-1; pre-audit §2 P1)
+
+**What it fixes.** The live controller never re-sends OFF once it has recorded `applied = "off"`, so a vendor-side OFF that silently failed (the 27 real `birthcap-off-failed` alarms, BIRTH_CAP §9g) leaks births for the rest of the window and only pages. P1 answers the first confirmed leak of an OFF event with exactly one re-PUT of the OFF body.
+
+**Code (`token-watch/birthcap.py`, line numbers at this commit):**
+- **New `_off_retry()` (`:260`).** Called directly from the failed-OFF detector, never by clearing `applied` (that would route through the plan and could re-PUT ON). Gate: `used = max(switches_on_day(log), calls[today])` — the switch log is the count and the state counter its floor, the same rule the breaker uses. At the ceiling it does NOT PUT and raises its own page `birthcap-off-retry-blocked-<event>`. Otherwise one `do_switch("off")`, recorded in the switch log with `reason: "off-retry"`, counted in `calls[today]`, charged through `_charge_switch` (100 credits, the switch charge, unchanged), and stamps `off_retry_at`.
+- **Detector (`:466-478`).** `off_at` stays the event's identity and its page key and is never rewritten; `off_rate_per_min` is NOT re-measured. After a retry, hits are counted from `max(off_at, off_retry_at)` plus the existing grace, so the leak that triggered the retry is not counted again. The retry fires only when `off_retry_at` is unset — once per event.
+- **Confirmed switch clears retry state (`:452-453`).** `off_retry_at` and `off_escalated` are popped on any confirmed switch, so the next OFF event starts clean.
+
+**Design choices, stated so they can be ruled on:**
+1. **A failed retry is not re-sent and adds no new page.** `applied` stays `"off"`; the event's existing `birthcap-off-failed-<event>` page already stands, and a still-leaking event is P3's to escalate, not P1's to retry again.
+2. **The `records is None` guard in `_off_retry` is defensive only** — unreachable through `tick`, because an unreadable switch log already forces `want = "on"`, so `applied == "off"` cannot coexist with it there.
+3. **The P3 hook point** is the `if hits:` branch with `off_retry_at` already set; P3 adds the escalation there, guarded by `off_escalated != off_at`.
+
+**Tests (`token-watch/tests/test_birthcap.py` §6b, 13 checks; suite 155 passed, 0 failed, exit 0):** precondition (the plan wants OFF over the leak); exactly one OFF PUT and no GET; record reason + 100 credits; one switch charge in the journal; `calls[DAY] == 1`; page key and `off_at` unchanged, `off_retry_at` set; `off_rate_per_min` unchanged; quiet inside the retry's grace (no PUT, no page); a second leak re-pages under the SAME key with no third PUT; switch log at the ceiling ⇒ blocked page, no `off_retry_at`; state counter at the ceiling with an empty log ⇒ blocked page; no breaker page; a confirmed ON clears both retry fields.
+
+**Mutants (`token-watch/tests/mutate_birthcap.py`, 13 added):** never retried · retry every tick · re-measure the rate · rewrite `off_at` · state-only gate · log-only gate · blocked page under the off-failed key · retry not counted · not charged · not recorded · hits counted from `off_at` · `off_retry_at` pop removed · `off_escalated` pop removed.
+**Result (local run, exit code 1): 99 of 102 killed; all 13 P1 mutants KILLED.** The 3 survivors are the pre-existing timeout / process-group mutants, which survive on the Windows runner only (no process groups there) and are untouched by this batch: *"after the group kill, communicate() again"*, *"the per-call timeout is not cut"*, *"a timeout kills only the child"*. The "not charged" mutant first survived because the test crashed without a FAIL line; the test now checks the journal exists before reading it, and the re-run kills it. **The CI Test Suite (Linux) is the run of record; its result is stated with the commit's CI.**
+
+---
+
+## 2. P2 — a never-quiet OFF window is flagged, whatever it billed (OBJ-2; pre-audit §2 P2, Langston Step-2 condition 2)
+
+**What it fixes.** A window whose OFF never went quiet (`end = "off-not-quiet"`) was compared and recorded with a verdict that speaks only to billing: a leak is billed correctly, so it reads `ok`; and a window under the 200-credit base never leaves `small`. Nothing in the row said the OFF had failed to hold.
+
+**Code (`token-watch/birthcap.py`, line numbers at this commit):**
+- **`_window_compare` (`:729`):** `row["not_quiet"] = end_reason == "off-not-quiet"`, set **before** the verdict branches and **orthogonal** to them. `verdict` keeps its billing meaning unchanged.
+- **Cumulative (`:782`):** `not_quiet_windows` counted over the kept rows, beside `reset_windows` / `unpaired_windows` / `meter_fault_windows`.
+- **No new page.** The OFF event already pages under P1's key (`birthcap-off-failed-<event>`, then the retry / blocked page); a second page for the same event would be noise.
+
+**Design choices, stated so they can be ruled on:**
+1. **Not-quiet windows STAY in `summed`.** They are billed correctly, so they are neutral to the vendor-vs-census ratio; dropping them would shrink the cumulative leg without making it more right. The count exists so they stay visible after the row scrolls out of the `--status` tail.
+2. **The flag keys on `end_reason`, never on `verdict`** — which is the whole of condition 2: a verdict-keyed fix misses the small window.
+
+**When a small not-quiet window can exist (worked out for the test, recorded because it is not obvious):** an ON window always holds two switches, so its base is ≥ 200 and it is never `small`. A small not-quiet window arises only in a window **adopted** at install/restore — holding only the OFF switch — whose OFF leaks **below** the failed-OFF threshold `max(4, 0.25 × rate)`, so the leak never pages and `_quiet_minute` never finds a birth-free minute before `BIRTHCAP_WINDOW_QUIET_MAX_S`.
+
+**Tests (`token-watch/tests/test_birthcap.py` §10b.1, 7 checks; suite 162 passed, 0 failed, exit 0):** the leaking window (base ≥ 200) keeps verdict `ok` and is flagged; cumulative counts it (1 of 1 window); the adopted-window path is set up and its precondition asserted (`open_reason = "adopt"`); that window is `small`, switch credits 100, base < 200, and flagged; it raises no off-failed, divergence or off-retry page; it is counted and included in `summed`; control — a window that goes quiet ends `off`, is not flagged, verdict `ok`, count 0.
+
+**Mutants (5 added):** never flagged · flag keyed on the billing verdict · flag set on any window not ending at a quiet OFF · not-quiet windows dropped from `summed` · count removed.
+
+**Result (local run, exit code 1): 104 of 107 killed; all 5 P2 mutants KILLED; no mutant NOT-APPLIED.** The 3 survivors are the same pre-existing Windows-only timeout / process-group mutants named under P1. Two fixes on the way there: (a) the *"flag set on any window not ending at a quiet OFF"* mutant first survived — no test held a window cut by the window cap rather than a quiet OFF — so the existing cut-window test (a window with no OFF boundary, cut at two plan blocks) gained one check: a CUT window is not flagged and counts 0; (b) the pre-existing meter-fault mutant reported NOT-APPLIED because P2's edit moved its anchor line — re-anchored to `r.get("verdict") in ("frozen", "backwards")),`, and the re-run applies and kills it. **The CI Test Suite (Linux) is the run of record.**
+
+**⚠️ CORRECTION TO THE PRE-AUDIT (wrong object):** the pre-audit's P2 said the export tool surfaces the flag. **It does not.** `token-watch/tools/export_birthcap_review.py` is a fixed snapshot exporter for the Nov 17–24 OBJ-2 review window: it copies `births/*.jsonl` and `provenance/switches.jsonl` with a manifest and never reads `windows_checked`. **The reader that surfaces the flag is `birthcap.py --status`** — the window rows in its tail (`STATUS_TAIL` = 12) and the new `not_quiet_windows` count in `cumulative`, which survives the tail.
+
+---
+
+## 3. P3 — list, disable duplicates at our receiver, page the rest (OBJ-3; pre-audit §2 P3, Langston Step-2 condition 6)
+
+**What it fixes.** After P1, an OFF event that leaks through its one retry has nothing left to do but page every tick. The likeliest live cause of a leak that survives a confirmed OFF echo is a SECOND webhook on the key pointing at our receiver — the vendor keeps delivering through it whatever we do to ours. P3 answers the first leak after the retry's grace with ONE escalation per event: list the key's webhooks, disable every other active one that points at our receiver, and page what was done and what was left, by id.
+
+**Code (line numbers at this commit):**
+- **`token-watch/providers.py:168` `webhook_list()`** — one `GET` of `HELIUS_WEBHOOKS_BASE` (`config.py:444`) through the existing admin helper, so it goes through the provider fence and the pacer like every other vendor call (fence checks below).
+- **`token-watch/birthcap.py:302` `_escalation_call()`** — one escalation call as a switch-log record (`kind`, `requested_at`, `responded_at`, `ok`, `credits`, `reason: "off-escalate"`). A 4xx is charged **0** (the vendor refused it, A3); any other failure is charged in full.
+- **`token-watch/birthcap.py:320` `_off_escalate()`** — the escalation (behaviour below).
+- **Detector (`:590-594`)** — `elif st.get("off_escalated") != st["off_at"]`: runs only on a tick where the retry has ALREADY happened (never on the retry's own tick — the `elif`), and only once per event.
+- **`:98` `SWITCH_LOG_CALL_KINDS = ("put", "get", "list", "disable")`** — `switches_on_day` counts all four against the day's ceiling. The `on_fraction` and planned-window readers read only our webhook's confirmed ON/OFF records and are unchanged (tested, §6d).
+- **`config.py:466` `BIRTHCAP_ESCALATIONS`** = `provenance/off_escalations.jsonl` — the pre-image of every webhook the escalation disables. **`config.py:470` `BIRTHCAP_LIST_CREDITS = 100`** with the P0 upper-bound comment, and an import-time assert (`:510`) that it equals `SWITCH_CREDITS`, because the list is booked as one switch unit in the ledger — a different price needs its own ledger kind first.
+
+**Design choices, stated so they can be ruled on:**
+1. **Our own webhook is never PUT a third time.** It has had its OFF and its retry; if the vendor still lists it active, the page says so by id and that is the person's case. A third identical PUT is what P1 already rules out.
+2. **`off_escalated` is set to the event's `off_at` BEFORE any call**, so a list that fails or raises cannot be re-charged every tick. A restart with the state on disk does not escalate again (tested). Setting it AFTER the calls instead is not mutated: `_escalation_call` catches every exception, so nothing between the two positions can raise and the two are observationally equivalent under test — the BEFORE position is kept because it stays right if that ever changes. Recorded so the gap in the mutant list is deliberate, not missed.
+3. **Only webhooks whose `webhookURL` equals ours are touched** (condition 6). A webhook pointing anywhere else is listed in the page as "never touched", whatever its state. An already-inactive duplicate is not PUT again.
+4. **A duplicate is disabled by echoing back ITS OWN listed body fields** (`_WEBHOOK_BODY_FIELDS`: `webhookURL`, `transactionTypes`, `accountAddresses`, `webhookType`, `txnStatus`, `encoding`) with `active: false` — never our body, which would overwrite its addresses and types. No `authHeader` and no extra field is sent. **A disable counts as done only when the vendor's echo says `active: false`**; otherwise it is named in the page as failed.
+5. **The pre-image (the listed object, `authHeader` removed) is written to provenance BEFORE the disable call**, so the action is recorded and reversible even if the process dies mid-call. The test's fake vendor checks, at the moment of the disable call, that the pre-image is already on disk.
+6. **The day's count and the ceiling are checked before EVERY call** (the list, then each disable), using the same rule as the breaker: `max(switches_on_day(log), calls[today])`. Each call is then counted, written to the switch log and charged, whatever its result.
+7. **The page `birthcap-off-escalated-<event>` (critical) always fires** — including when the ceiling stopped every call and when the list failed — and states: the minutes still arriving, what was disabled, what was tried and failed, what was left and why, the ceiling if it stopped anything, and where the pre-images are.
+8. **An unrecognised list response** (neither a list of objects nor `{"webhooks": [...]}`) **is recorded as a failed, charged call**, and nothing is disabled on it.
+9. **The list call is booked at 100 credits — the P0 UPPER BOUND** (Langston `1579275176149778433`: true price in (0, 100], n=1, one webhook, one key; no lower bound is ever cited).
+
+**Tests (`token-watch/tests/test_birthcap.py` §6c + §6d, 22 check sites; suite 186 passed, 0 failed, exit 0):** one list, our own webhook not PUT, only the duplicate disabled; the duplicate's OWN body echoed with `active: false`, no secret or extra field; pre-image in provenance once, before the call, without `authHeader`; list and disable recorded under their own kinds (never `put`), ok, 100 credits each; both counted and both charged as `switch`; the page fires critical and names what it did and left, by id; foreign and idle webhooks untouched; the event marked escalated with the off-failed page beside it; a further leak does not escalate again (no second list, PUT or page); ceiling already reached ⇒ no call, page names the ceiling; ceiling reached BY the list ⇒ list made and counted, disable not made, page names the duplicate as not disabled; the `{"webhooks": [...]}` shape accepted; an unrecognised response recorded failed and charged, nothing disabled; a 4xx charged 0, a 5xx charged in full; a disable whose echo still says active counted as failed and named; our own webhook listed active ⇒ still not PUT, named in the page; an event already escalated on disk ⇒ nothing; §6d: `switches_on_day` counts list and disable (4, not 2), `on_fraction` and the planned off windows unchanged by them.
+
+**Fence (`token-watch/tests/test_pipeline.py`, 3 checks, all pass, exit 0):** `webhook_list()` makes exactly ONE `GET` of `HELIUS_WEBHOOKS_BASE` through the provider module; that host is classified (in `RATE_PER_MIN_BY_HOST` or `UNPACED_HOSTS`) and `_pace` admits it; CONTROL — two planted look-alike hosts (`webhooks.planted.example`, `api-mainnet.helius-rpc.com.planted.example`) still raise in `_pace`, so the admission check can fail.
+
+**Mutants (`token-watch/tests/mutate_birthcap.py`, 22 added):** own id re-PUT · a foreign-URL webhook disabled · an inactive duplicate PUT again · OUR body sent instead of the listed one · pre-image keeps `authHeader` · pre-image not written · pre-image written after the call · `off_escalated` not set · the list ignores the ceiling · a disable ignores the ceiling · a 4xx charged · an unrecognised response accepted as ok · echo not checked · list recorded as `put` · disable recorded as `put` · `SWITCH_LOG_CALL_KINDS` shrunk to `("put", "get")` · no page when the ceiling blocks the list · not counted · not charged · not in the switch log · escalation fires on the retry's own tick · escalation repeats every tick.
+**Result:** local run, exit code 1: 126 of 129 killed (8 workers); all 22 P3 mutants KILLED; no mutant NOT APPLIED; the 3 survivors are the pre-existing Windows-only process-group ones ("after the group kill, communicate() again", "the per-call timeout is not cut", "a timeout kills only the child") - CI Test Suite (Linux) is the run of record.

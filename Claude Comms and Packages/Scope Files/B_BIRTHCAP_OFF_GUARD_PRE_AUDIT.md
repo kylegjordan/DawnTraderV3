@@ -86,6 +86,7 @@ No other number from the scope has moved.
 
 - §9h point 1 (`B_TOKEN_WATCH_BIRTH_CAP_CHANGE_LIST.md:332`): *"Vendor list GET, Dec 1 ~09:49Z (one charged call, 100 credits): exactly one webhook on the key. It is ours (`d3f861dd-…`), active, enhanced, CREATE type, 0 addresses."*
 - **The endpoint shape is evidenced** (it returned the webhook objects). **The 100-credit charge is ASSERTED, not metered** — no meter delta was taken; `:356` notes the call was booked into our own `switch_charged`, which is our accounting, not the vendor's. **HYPOTHESIS until §2 item P0 measures it.**
+- **P0 result (Langston ruling `1579275176149778433`, at `3cbee53be`):** one list call moved the meter by at most 100 — booked as an **upper bound, n=1, one webhook, one key**; the interval the object supports is (0,100]. ★ **Method lesson: a unit-price probe on a lagging meter needs its flat control intervals BEFORE the treatment, not only after** — P0's single pre-call control moved +14 and could not be attributed.
 
 ---
 

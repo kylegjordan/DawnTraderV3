@@ -165,6 +165,13 @@ def webhook_get(webhook_id: str) -> dict:
     return _helius_admin("GET", f"{HELIUS_WEBHOOKS_BASE}/{webhook_id}")
 
 
+def webhook_list():
+    """Every webhook on the key (B-BIRTHCAP-OFF-GUARD P3). Priced at BIRTHCAP_LIST_CREDITS, an UPPER BOUND (P0). The
+    response is a list of webhook objects; the caller also accepts `{"webhooks": [...]}` and refuses anything else."""
+    from config import HELIUS_WEBHOOKS_BASE
+    return _helius_admin("GET", HELIUS_WEBHOOKS_BASE)
+
+
 def helius_usage() -> dict:
     """The vendor's own credit counter for this project's cycle (uncharged; pre-audit A1)."""
     from config import HELIUS_USAGE_URL

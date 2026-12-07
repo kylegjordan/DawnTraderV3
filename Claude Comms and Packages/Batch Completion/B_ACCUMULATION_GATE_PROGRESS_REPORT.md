@@ -3,7 +3,7 @@
 > **State: OPEN.** Part A is done through Step 10. Part B, the decision-grade read, starts after sprint row 100 (the clean learning-record restart).
 > When Part B's data is in **and** a decision has been taken on it, this file is **converted** into `B_ACCUMULATION_GATE_COMPLETION_REPORT.md` (workflow-11). It is not rewritten.
 > Sprint row **125** · study **S-ACCUM-125** · change-class **non_architecture** · owner **CC-B (NEW Claude)** · reviewer **Langston**.
-> Governance-checker cover: `GOVERNANCE_EXCEPTIONS.md:28` (declared `open`). Answer the 48-hour backstop with that row and never acknowledge it. At the Part-B close, retire the row in place (`open-retired`), push, and only then resolve any nag.
+> Governance-checker cover: `GOVERNANCE_EXCEPTIONS.md`, the `2026-12-06T23:30:00Z | B-ACCUMULATION-GATE | open` row (declared `open`; cited by key, because a ledger row's line number moves). Class cover: the confirmed `class-override` row beside it (Langston ruling, Discord `1579291966565257279`). Answer the 48-hour backstop with the `open` row and never acknowledge it. At the Part-B close, retire both rows in place (`open-retired`, `class-override-retired`), push, and only then resolve any nag.
 
 ---
 
@@ -19,7 +19,7 @@ Every Phase-25 tuning row (126–154a) fits a setting per **cell**, for example 
 | Pre-implementation audit and implementation plan | `Scope Files/B_ACCUMULATION_GATE_PRE_AUDIT.md` |
 | The registered extract: one committed `.sql` per read, each beside its `.csv`, plus the composers `p3_update_reach.py`, `p4_hot_check.py`, `p6_states.py`, `p7_verdicts.py` | `Batch Completion/B_ACCUMULATION_GATE_EVIDENCE/` |
 | ACTIVE outcome register (19 rows, by id; the exclusion's only source) | `active_register.sql/.csv`; `ADJUSTMENT_FRAMEWORK` row |
-| Step 4 change list (eleven Step 3 commits) | `Change Lists/B_ACCUMULATION_GATE_STEP4_CHANGE_LIST.md` |
+| Step 4 change list (ten Step 3 commits plus the Step 2 C-1..C-6 fold `1df739948`, eleven in all) | `Change Lists/B_ACCUMULATION_GATE_STEP4_CHANGE_LIST.md` |
 | Step 7 reproduction | `Batch Completion/B_ACCUMULATION_GATE_EVIDENCE/STEP7_REPRODUCTION.md` |
 | Cost cells for rows 126/127/128, handed to CC-A | pre-audit §4.8, **Table 2b** (`p8_cost`: `mode = 'paper'`, never-filled excluded). `acc_fee4` and `acc_eda5` are whole-population context. The xStock fee epoch comes from row 107a. |
 
@@ -31,7 +31,7 @@ Every Phase-25 tuning row (126–154a) fits a setting per **cell**, for example 
 |---|---|---|
 | 1 | Scope r1 → r3 | `c7831f45b`, `cc7b993c6`, `2c07b205a`. Langston PROCEED with F-1…F-9 folded, msg `1579092341719830645`. |
 | 2 | Pre-audit and plan | `c6a345da3`; Langston PROCEED with corrections C-1…C-6, msg `1579204835285270589`; folded at `1df739948`. Fresh-reader loop: three rounds, the last an object round at `0f1812b35` (pre-audit §6.1). |
-| 3 | Implementation P-1…P-11 | `2f3f61b73` … `80c23e11a` (eleven commits). Step-2 CI ref `1d812b4c5`. |
+| 3 | Implementation P-1…P-11 | `2f3f61b73` … `80c23e11a` (ten commits; the Step 4 change list covers eleven, adding the Step 2 fold). Step-2 CI ref `1d812b4c5`. |
 | 4 | Langston code review | Change list `a29ba9ddd`. PROCEED with conditions, msg `1579235123444977835`. C-1 (missing-field cell is its own state) and C-2 (two rates per cell) folded at `13ad7c023`. Step 10 riders, msg `1579246151335542988`. |
 | 5 | Push and CI | 4/4 green per job at the Step 4 fold (Step 5 report, Discord `1579244679998742631`). |
 | 6 | Staging deploy | **Not applicable.** Nothing to deploy (scope §8). |
@@ -85,7 +85,7 @@ Every Phase-25 tuning row (126–154a) fits a setting per **cell**, for example 
 
 ## 4. Riders — read these before using any Part A number
 
-1. **Warm-read risk on 2026-12-31 00:00Z (KD-163).** `exit_decision_archive_2026_11` becomes droppable at 2026-12-31 00:00Z. That child holds the VTS epoch start, so after that instant **every VTS outcome read is a warm read**. `closed_trades` stays hot until 2027-09-16 (crypto) and 2027-11-08 (xStock); `vts_open_trades` stays hot until 2027-11-08 (`p4_hot_check.csv`).
+1. **Warm-read risk on 2026-12-31 00:00Z (KD-163).** `exit_decision_archive_2026_11` becomes droppable at 2026-12-31 00:00Z. That child holds the VTS epoch start, so after that instant **every VTS outcome read is a warm read**. An epoch-start row of `closed_trades` stays hot until 2027-09-15 11:59:22Z (crypto) and 2027-11-07 19:06:27Z (xStock); of `vts_open_trades` until 2027-11-07 15:15:11Z (`p4_hot_check.csv`, 365 days). Convention: epoch stamp + retention exactly, never rounded up.
 2. **The bracket is one-sided under a mid-window switch-off.** The lower edge (`rate_per_30d_from_epoch_start`) holds unconditionally. The upper edge (`rate_per_30d_from_first_open`) assumes the cell stayed admissible from its first in-epoch open to the cut. If a strategy was switched off inside the window, the true rate can exceed the upper edge. Part A did not read the row 52 switch record (Langston, msg `1579246151335542988`).
 3. **"21 VTS STRUCTURALLY UNOBSERVED" is not the plan row's "21 have never traded".** The plan row counts **active-lane** cells as measured 2026-09-28. The same ACTIVE measure here is **18**. Different populations and different dates: do not equate them.
 4. **Objective 7 (the permanently-underpowered cell rule) is PROPOSED, not adopted.** It goes to Langston. Anything binding strategy enablement or an exploration budget goes to Kyle as a decision item (scope §3).
@@ -102,7 +102,7 @@ Every Phase-25 tuning row (126–154a) fits a setting per **cell**, for example 
 | In-window **restarts** and the serving build | Not read in Part A. | Part B item 4. |
 | **#220** in-window error count | Not read in Part A. The instrument's reach is stated instead: pm2 stderr keeps about 14 days, and that window closed before 2026-06-11. | Part B item 4. |
 | The **row 52** switch-on/off record | Not read. | Needed to narrow the bracket (rider 2). |
-| The **trade-table restore path** | Never exercised. The manifest holds 0 rows for both trade tables (`STORAGE_POLICY:216`). | First rows age out 2027-05-11 (VTS) and 2027-07-15 (paper). |
+| The **trade-table restore path** | Never exercised. The manifest holds 0 rows for both trade tables (`B_ACCUMULATION_GATE_EVIDENCE/manifest_all.csv`: all of `data_archive_manifest` grouped by `source_table`, 43 data rows, neither `closed_trades` nor `vts_open_trades` present). | First rows age out 2027-05-11 (VTS) and 2027-07-15 (paper). |
 | **F-H** — `exchange = 'kraken'` on every xStock row (present-by-default) | **Decision required.** A proposal for Kyle's list, not slotted (pre-audit §6). | Kyle. |
 
 Other findings F-A…F-L and their dispositions: pre-audit §6.
@@ -111,7 +111,7 @@ Other findings F-A…F-L and their dispositions: pre-audit §6.
 
 ## 6. CI
 
-Step 10 commit `71264767e` is on `migration/aws-supabase`. Its CI run and per-job result are recorded in the Step 10 report (Discord) and are filled in here at conversion.
+Run **47718189778**, head `6763ad4eb` (contains Step 10 `71264767e` and this report's first commit `b19fc065d`): conclusion success, **4/4 per job** — Build · Test Suite · TypeScript Check (baseline gate) · Docker Build. Re-derived independently by Langston from the GitHub API (Discord `1579291966565257279`).
 
 ---
 
@@ -123,7 +123,7 @@ Step 10 commit `71264767e` is on `migration/aws-supabase`. Its CI run and per-jo
 |---|---|---|---|
 | T1 | the batch `SCOPE` | ✅ | r3 at `2c07b205a`, Langston PROCEED. |
 | T1 | the batch `PRE_AUDIT` | ✅ | Audit and plan, Step 2 corrections and Step 4 folds, Step 8 corrections at `87859c469`. |
-| T1 | `COMPLETION_REPORT` | ✅ via this PROGRESS report | Converted at the Part-B close. `GOVERNANCE_EXCEPTIONS.md:28` covers the checker until then. |
+| T1 | `COMPLETION_REPORT` | ✅ via this PROGRESS report | Converted at the Part-B close. The declared-`open` row in `GOVERNANCE_EXCEPTIONS.md` (by key, above) covers the checker until then. |
 | T1 | `BATCH_CATALOG.md` | ✅ | Row 125 entry: Part A done, open on row 100. |
 | T1 | `PHASE_HISTORY.md` | ✅ | Part A recorded. |
 | T1 | `PHASE_19_PLAN.md` | ✅ | Row 125 status. |
@@ -143,6 +143,6 @@ Step 10 commit `71264767e` is on `migration/aws-supabase`. Its CI run and per-jo
 | T2 | `BUILD_METHOD_PLAYBOOK.md` | N/A | Method unchanged. |
 | T2 | `LANGSTON_ARCHITECTURE.md` | N/A | Reviewer build unchanged. |
 | T2 | `CLAUDE.md` / `CONDUCT.md` | N/A | No rule change. |
-| T2 | `GOVERNANCE_EXCEPTIONS.md` | ✅ | Declared-`open` row at `:28` (F-9, P-11). |
+| T2 | `GOVERNANCE_EXCEPTIONS.md` | ✅ | Declared-`open` row (F-9, P-11), cited by key; plus the confirmed `class-override` row (Langston ruling `1579291966565257279`). |
 | T2 | `SPRINT_TO_LIVE_PLAN.md` | ✅ | Row 125 status: Part A done, Observation, waits on row 100. |
 | T2 | `DELETED_COMPONENTS_LOG.md` | N/A | Nothing deleted. |

@@ -245,6 +245,40 @@ for fn in sorted(os.listdir(here)):
 check("★ exactly ONE collector module makes PROVIDER calls",
       outbound_modules == ["providers.py"], outbound_modules)
 
+# ── B-BIRTHCAP-OFF-GUARD P3: the escalation's new vendor call (`providers.webhook_list`) goes through the same fence ──
+# It is driven through providers with `_request` replaced, so no call leaves the process: the request it BUILDS is
+# what is checked — one GET of the webhook-management base, to a host the pacer has classified. The planted host is
+# the control: the same pacer still refuses a host in neither set, so admitting the list URL did not open the fence.
+from config import HELIUS_WEBHOOKS_BASE, RATE_PER_MIN_BY_HOST, UNPACED_HOSTS  # noqa: E402
+import urllib.parse  # noqa: E402
+
+_seen, _saved = [], (providers._request, providers.helius_key)
+providers._request = lambda req: (_seen.append((req.get_method(), req.full_url)), [])[1]
+providers.helius_key = lambda: "test-key"
+try:
+    _listed = providers.webhook_list()
+finally:
+    providers._request, providers.helius_key = _saved
+check("the webhook list is ONE GET of the webhook-management base, through the provider module",
+      _seen == [("GET", HELIUS_WEBHOOKS_BASE)] and _listed == [], _seen)
+_host = urllib.parse.urlsplit(HELIUS_WEBHOOKS_BASE).hostname
+_admitted = True
+try:
+    providers._pace(HELIUS_WEBHOOKS_BASE)
+except Exception as exc:  # noqa: BLE001
+    _admitted = repr(exc)
+check("the list URL's host is classified, and the pacer admits it",
+      _admitted is True and (_host in UNPACED_HOSTS or _host in RATE_PER_MIN_BY_HOST), (_host, _admitted))
+_refused = None
+for _planted in ("https://webhooks.planted.example/v0/webhooks", "https://api-mainnet.helius-rpc.com.planted.example/v0"):
+    try:
+        providers._pace(_planted)
+        _refused = _planted
+    except RuntimeError:
+        pass
+check("CONTROL: the pacer still refuses a planted host (admitting the list URL did not open the fence)",
+      _refused is None, _refused)
+
 # ── THE OTHER HALF: every place the collector STARTS A PROCESS, enumerated by AST and held to a shape ──
 # A site is accepted only as `subprocess.<run|Popen|call|check_call|check_output>([<literal>, ...])` whose
 # literal program is in LOCAL_PROGRAMS, with no `shell=` other than a literal False. Everything that could

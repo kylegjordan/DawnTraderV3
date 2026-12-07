@@ -37,7 +37,7 @@ import liveness
 import providers
 from config import (
     BIRTHCAP_SNAP_OPEN_S, BIRTHCAP_WINDOW_QUIET_MAX_S, BIRTHCAP_WINDOWS_KEEP_S, BIRTHCAP_CUMULATIVE_MIN,
-    BIRTHCAP_CUMULATIVE_OVER_SHARE, BIRTHCAP_OFF_PROOF_S,
+    BIRTHCAP_CUMULATIVE_OVER_SHARE, BIRTHCAP_OFF_PROOF_S, BIRTHCAP_ESCALATIONS, BIRTHCAP_LIST_CREDITS,
     BIRTHCAP_RESULT, BIRTHCAP_STATE_NAME,
     BIRTHCAP_DIVERGENCE_MIN, BIRTHCAP_DIVERGENCE_SHARE, BIRTHCAP_FAILED_OFF_MIN_ROWS,
     BIRTHCAP_FAILED_OFF_RATE_SHARE, BIRTHCAP_OFF_GRACE_S, BIRTHCAP_PHASE_STEP, BIRTHCAP_PLANNED_OFF,
@@ -95,9 +95,14 @@ def _append(path: str, rec: dict) -> None:
         os.fsync(fh.fileno())
 
 
+SWITCH_LOG_CALL_KINDS = ("put", "get", "list", "disable")   # every vendor call the switch log records
+
+
 def switches_on_day(records: list[dict], day: str) -> int:
-    """Calls charged to the vendor on this UTC day (PUTs and the rare GET) — the breaker's count."""
-    return sum(1 for r in records if r.get("kind") in ("put", "get") and str(r.get("requested_at", ""))[:10] == day)
+    """Calls charged to the vendor on this UTC day — the breaker's count. Our own PUTs, the rare GET, and the OFF
+    escalation's LIST and its DISABLEs of other URL-matching webhooks (B-BIRTHCAP-OFF-GUARD P3). The escalation's calls
+    carry their own kinds, never `put`: liveness and the on-time fraction read every ok `put` as OUR webhook switching."""
+    return sum(1 for r in records if r.get("kind") in SWITCH_LOG_CALL_KINDS and str(r.get("requested_at", ""))[:10] == day)
 
 
 # ── the plan: fixed once per credit cycle ────────────────────────────────────────────────────────────────────
@@ -257,8 +262,148 @@ def do_switch(target: str, now: datetime, put=providers.webhook_put) -> dict:
     return rec
 
 
+def _off_retry(st: dict, now: datetime, put, records: list[dict] | None, today: str, calls: dict, ceiling: int,
+               event: str, pages: list, result: dict) -> None:
+    """B-BIRTHCAP-OFF-GUARD P1 (OBJ-1): ONE forced re-PUT of the OFF body per OFF event, on the first tick the detector
+    sees births after the grace. Called directly, never by setting `applied = None` (that would spend a GET first).
+    ⛔ `off_rate_per_min` is NOT re-measured here: mid-leak it would count the leak itself, raise the threshold and
+       desensitise the detector that triggered the retry.
+    ⛔ `off_at` is NOT rewritten: it is the event's identity and its page key. The retry sets `off_retry_at` only.
+    ⛔ A FAILED retry is recorded and NOT re-sent — `applied` stays "off" so the event goes on to its escalation; no
+       third PUT of the same body, ever, for one event."""
+    if records is None:
+        return                                                # never switch OFF blind (the switch branch's own rule)
+    used = max(switches_on_day(records, today), int(calls.get(today, 0)))   # the log is the count, the state its floor
+    if used >= ceiling:
+        # ⛔ ITS OWN KEY: the breaker page sits inside `applied != want`, which a leak never reaches (applied == want ==
+        #    "off"), and the off-failed key repeats every tick — without this a leak that cannot be retried raises no
+        #    new page at all (Langston Step-2 ruling 1579238227125080168).
+        pages.append(_page("birthcap-off-retry-blocked-%s" % event, "critical",
+                           "Birth cap switch-OFF failed and the daily switch ceiling blocks the retry — births still arriving",
+                           "off at %s; %d vendor calls today against a ceiling of %d, so the OFF cannot be re-sent. "
+                           "Check the webhook in the Helius dashboard." % (st["off_at"], used, ceiling)))
+        result["action"] = "off-retry-blocked"
+        return
+    rec = do_switch("off", now, put=put)
+    rec["reason"] = "off-retry"
+    calls[today] = int(calls.get(today, 0)) + 1
+    _append(BIRTHCAP_SWITCHES, rec)
+    records.append(rec)
+    _charge_switch(st, rec, now)
+    st["off_retry_at"] = now.isoformat()
+    result["action"] = "off-retry"
+
+
+# The body fields a webhook object carries that a full PUT accepts back. Anything else the vendor lists (webhookID,
+# wallet, project, authHeader...) is server-held and is never echoed: a full PUT keeps the stored authHeader (A3).
+_WEBHOOK_BODY_FIELDS = ("webhookURL", "transactionTypes", "accountAddresses", "webhookType", "txnStatus", "encoding")
+
+
+def _escalation_call(kind: str, fn, credits: int, now: datetime, extra: dict) -> tuple[dict, object]:
+    """One escalation vendor call as a switch-log record. A 4xx is refused, not charged (A3); any other failure is."""
+    rec = {"kind": kind, "requested_at": now.isoformat(), "credits": credits, "reason": "off-escalate"}
+    rec.update(extra)
+    resp = None
+    try:
+        resp = fn()
+        rec["responded_at"] = _now().isoformat()
+        rec["ok"] = True
+    except Exception as exc:                                  # noqa: BLE001 — a failed call is a recorded call
+        rec["responded_at"] = _now().isoformat()
+        rec["error"] = "%s: %s" % (type(exc).__name__, str(exc)[:300])
+        rec["ok"] = False
+        if getattr(exc, "code", None) and 400 <= int(exc.code) < 500:
+            rec["credits"] = 0
+    return rec, resp
+
+
+def _off_escalate(st: dict, now: datetime, put, lister, records: list[dict] | None, today: str, calls: dict,
+                  ceiling: int, event: str, hits: list, pages: list, result: dict) -> None:
+    """B-BIRTHCAP-OFF-GUARD P3 (OBJ-3): births still arriving after the OFF AND its one retry. List the key's webhooks,
+    disable every OTHER active webhook pointing at our receiver, and page what is left, by id, with the reason.
+    ⛔ ONCE PER EVENT: `off_escalated` is set to the event's `off_at` BEFORE any call, so a failing list cannot be
+       re-charged every tick.
+    ⛔ ONLY webhooks whose `webhookURL` equals ours are touched (condition 6). Each is disabled by echoing back ITS OWN
+       listed body with `active: false` — never ours, which would replace its addresses and types — and its listed
+       object (authHeader removed) is written to provenance BEFORE the call, so the action is recorded and reversible.
+    ⛔ OUR OWN id is never re-PUT here: it has had its OFF and its retry, and a third PUT of the same body is what P1
+       rules out. If the vendor still lists it active, the page says so — that is the person's case to act on.
+    ⛔ Every call is checked against the day's count (log, floored by state) and the ceiling before it is made, then
+       recorded, charged and counted. The page fires whatever happened, including when nothing could be done."""
+    if records is None:
+        return                                                # never act on the vendor blind (the switch branch's rule)
+    st["off_escalated"] = st["off_at"]
+    our_url = BIRTHCAP_WEBHOOK_BODY["webhookURL"]
+    disabled, left, failed = [], [], []
+    blocked = None
+
+    def used() -> int:
+        return max(switches_on_day(records, today), int(calls.get(today, 0)))
+
+    def book(rec: dict) -> None:
+        calls[today] = int(calls.get(today, 0)) + 1
+        _append(BIRTHCAP_SWITCHES, rec)
+        records.append(rec)
+        _charge_switch(st, rec, now)
+
+    items = None
+    if used() >= ceiling:
+        blocked = "the list call (%d vendor calls today against a ceiling of %d)" % (used(), ceiling)
+    else:
+        rec, resp = _escalation_call("list", lister, BIRTHCAP_LIST_CREDITS, now, {"event": event})
+        if rec["ok"]:
+            items = resp.get("webhooks") if isinstance(resp, dict) else resp
+            if not isinstance(items, list) or not all(isinstance(w, dict) for w in items):
+                rec["ok"], rec["error"], items = False, "unrecognised list response: %s" % type(resp).__name__, None
+            else:
+                rec["listed"] = len(items)
+        book(rec)
+        if items is None:
+            failed.append("list: %s" % rec.get("error"))
+
+    for w in items or []:
+        wid, active = w.get("webhookID"), w.get("active")
+        if w.get("webhookURL") != our_url:
+            left.append("%s (another receiver, active=%s: never touched)" % (wid, active))
+        elif wid == BIRTHCAP_WEBHOOK_ID:
+            left.append("%s (ours: the vendor lists it active=%s after an OFF and its retry; not PUT a third time)"
+                        % (wid, active))
+        elif active is not True:
+            left.append("%s (points at our receiver, already active=%s)" % (wid, active))
+        elif blocked is not None or used() >= ceiling:
+            blocked = blocked or "the disables (%d vendor calls today against a ceiling of %d)" % (used(), ceiling)
+            left.append("%s (points at our receiver, active; NOT disabled: daily ceiling)" % wid)
+        else:
+            body = {k: w[k] for k in _WEBHOOK_BODY_FIELDS if k in w}
+            body["active"] = False
+            _append(BIRTHCAP_ESCALATIONS, {"event": event, "at": now.isoformat(), "webhook_id": wid,
+                                           "pre_image": {k: v for k, v in w.items() if k != "authHeader"}})
+            rec, resp = _escalation_call("disable", lambda: put(wid, body), SWITCH_CREDITS, now,
+                                         {"event": event, "webhook_id": wid})
+            if rec["ok"]:
+                rec["echo_active"] = resp.get("active") if isinstance(resp, dict) else None
+                rec["ok"] = rec["echo_active"] is False
+            book(rec)
+            (disabled if rec["ok"] else failed).append(
+                "%s%s" % (wid, "" if rec["ok"] else " (%s)" % (rec.get("error") or "echo active=%s" % rec.get("echo_active"))))
+
+    lines = ["off at %s; the OFF and its one retry did not stop births. Minutes still arriving: %s."
+             % (st["off_at"], ", ".join(hits[:10]) or "none")]
+    lines.append("Disabled (pointed at our receiver): %s." % (", ".join(disabled) or "none"))
+    if failed:
+        lines.append("Tried and failed: %s." % ", ".join(failed))
+    lines.append("Left as they are: %s." % (", ".join(left) or "none listed"))
+    if blocked:
+        lines.append("STOPPED BY THE DAILY SWITCH CEILING before %s." % blocked)
+    lines.append("Pre-images of anything disabled are in provenance/off_escalations.jsonl. Check the webhooks in the "
+                 "Helius dashboard.")
+    pages.append(_page("birthcap-off-escalated-%s" % event, "critical",
+                       "Birth cap switch-OFF still failing after its retry — escalated", " ".join(lines)))
+    result["action"] = "off-escalated"
+
+
 def tick(now: datetime | None = None, usage_fn=providers.helius_usage, put=providers.webhook_put,
-         get=providers.webhook_get) -> dict:
+         get=providers.webhook_get, lister=providers.webhook_list) -> dict:
     now = now or _now()
     st = load_state(STATE, {})
     pages: list[dict] = []
@@ -416,6 +561,9 @@ def tick(now: datetime | None = None, usage_fn=providers.helius_usage, put=provi
             result["action"] = "switched-%s" % want
             if rec.get("ok"):
                 st["applied"], st["applied_at"] = want, now.isoformat()
+                # a confirmed switch, either way, ends the previous OFF event: its retry state goes with it
+                st.pop("off_retry_at", None)
+                st.pop("off_escalated", None)
                 if want == "off":
                     st["off_at"] = now.isoformat()
                     if st.get("window"):
@@ -430,12 +578,20 @@ def tick(now: datetime | None = None, usage_fn=providers.helius_usage, put=provi
     # a switch-OFF that "succeeded" but births keep arriving (C-2 (ii))
     if st.get("applied") == "off" and st.get("off_at"):
         off_at = _ts(st["off_at"])
+        event = off_at.strftime("%Y%m%dT%H%M%S")              # ⛔ off_at IS the event's identity; a retry never rewrites it
         thr = max(BIRTHCAP_FAILED_OFF_MIN_ROWS, BIRTHCAP_FAILED_OFF_RATE_SHARE * float(st.get("off_rate_per_min", 0)))
-        hits = failed_off_minutes(st, off_at, now, thr)
+        # after a retry, only births after the RETRY's own grace count: the leak that triggered it is already answered
+        since = max(off_at, _ts(st["off_retry_at"])) if st.get("off_retry_at") else off_at
+        hits = failed_off_minutes(st, since, now, thr)
         if hits:
-            pages.append(_page("birthcap-off-failed-%s" % off_at.strftime("%Y%m%dT%H%M%S"), "critical",
+            pages.append(_page("birthcap-off-failed-%s" % event, "critical",
                                "Birth cap switch-OFF failed — births still arriving",
                                "off at %s; minutes at or over %.1f rows: %s" % (st["off_at"], thr, ", ".join(hits[:10]))))
+            if not st.get("off_retry_at"):
+                _off_retry(st, now, put, records, today, calls, ceiling, event, pages, result)
+            elif st.get("off_escalated") != st["off_at"]:
+                # still leaking after the retry's own grace: escalate, once per event (P3)
+                _off_escalate(st, now, put, lister, records, today, calls, ceiling, event, hits, pages, result)
 
     # the ON-window compare (the divergence page) and the cumulative leg
     if plan is not None:
@@ -682,6 +838,11 @@ def _window_compare(st: dict, w: dict, now: datetime, web_now: int, cycle_now: s
            "vendor_webhooks": dv, "births": births, "switch_credits": switch_cr if paired else None,
            "share": round(abs(dv - expected) / base, 4) if base else 0.0, "verdict": "small", "paged": False}
     key = opened.strftime("%Y%m%dT%H%M%S")
+    # ⛔ A NEVER-QUIET OFF WINDOW IS NOT OK, WHATEVER IT BILLED (B-BIRTHCAP-OFF-GUARD OBJ-2, Langston Step-2 condition 2):
+    #    set BEFORE the verdict branches and orthogonal to them. `verdict` keeps its billing meaning — a leak is billed
+    #    correctly, so on billing alone it reads `ok`, and below the 200-credit base it never leaves `small`; a verdict
+    #    fix would therefore miss the small window. No page here: the OFF event already pages under P1's key.
+    row["not_quiet"] = end_reason == "off-not-quiet"
     row["reset_test"] = _reset_test(dv, w.get("cycle"), cycle_now)
     if not paired:
         # ⛔ A WINDOW OPENED BEFORE THE SWITCH-CREDIT COUNTER EXISTED (the install of §9e Part B lands mid-window): its
@@ -724,13 +885,17 @@ def _window_compare(st: dict, w: dict, now: datetime, web_now: int, cycle_now: s
     #    census counts, summed over the kept windows. This is what makes not paging a single hour safe.
     # ⛔ A METER FAULT IS EXCLUDED LIKE A RESET AND COUNTED ASIDE (Langston §9e RIDER-1): a frozen window's census-only
     #    births, or a backwards window's negative delta, would otherwise bias the 72 h sum the cumulative leg rests on.
+    # ★ A NOT-QUIET WINDOW STAYS IN `summed` (OBJ-2, decision recorded in the pre-audit P2): its leak is billed
+    #    correctly, so it is neutral to the vendor/census ratio; excluding it would hide real spend from this leg. It is
+    #    COUNTED below so `--status` shows it even after the row scrolls out of the window tail.
     summed = [r for r in kept if r.get("verdict") not in ("reset", "frozen", "backwards", "unpaired")]
     cv = sum(r["vendor_webhooks"] for r in summed)
     ce = sum(r["births"] + r["switch_credits"] for r in summed)
     st["cumulative"] = {"at": now.isoformat(), "vendor": cv, "census": ce, "windows": len(summed),
                         "reset_windows": sum(1 for r in kept if r.get("verdict") == "reset"),
                         "unpaired_windows": sum(1 for r in kept if r.get("verdict") == "unpaired"),
-                        "meter_fault_windows": sum(1 for r in kept if r.get("verdict") in ("frozen", "backwards"))}
+                        "meter_fault_windows": sum(1 for r in kept if r.get("verdict") in ("frozen", "backwards")),
+                        "not_quiet_windows": sum(1 for r in kept if r.get("not_quiet"))}
     if ce >= BIRTHCAP_CUMULATIVE_MIN and (cv - ce) / ce > BIRTHCAP_CUMULATIVE_OVER_SHARE:
         pages.append(_page("birthcap-cumulative-overbill-%s" % now.strftime("%Y-%m-%d"), "critical",
                            "Birth cap: the vendor has billed more than the census over the last 72 h",
