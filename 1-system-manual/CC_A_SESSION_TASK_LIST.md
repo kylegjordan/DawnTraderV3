@@ -17,7 +17,7 @@
 
 | order | item | status | source |
 |---|---|---|---|
-| 1 | `B-SYMBOL-CLASS-IDENTITY` (row 19) follow-up 2 — finish: read-3 retake after the 2026-12-07 weekend reopen, then Steps 8, 10, 11 | IN FLIGHT, Step 7 (retake due 2026-12-07 ~02:30Z, alert `d743b700`; no restart before it) | r4 owner row |
+| 1 | `B-SYMBOL-CLASS-IDENTITY` (row 19) follow-up 2 — finish: Step 11 | IN FLIGHT, Step 10 done 2026-12-07 (read-3 retake PASS, Langston Step 8 PASS `1579329867961344051`) | r4 owner row |
 | 2 | Protect the dated returns: the overnight-restart condition, the `B-DB-SIZE-RELIEF` readings (Dec 30, Dec 31, Jan 4), the `#441` watch | WATCHES — return obligations, never a reason to idle | r4 owner row |
 | 3 | ▶ Row 152 Step 1 — the Net Expectancy refusal-instrument design plus the capture and replay proof that must pass before the REJECTED window opens (CC-C supplies 8a/8b refusal and stale-book attribution) | **STARTED 2026-12-06, in the row-19 wait** — early under r4's §3 exception; the fit stays in A4 after row 125 | r4 §3 exception + CC-A displacement |
 | 4 | Row 119a `B-TICKER-OUTAGE-HOLD` | QUEUED — waits on CC-B's row 119 `#1032` fix; takes its slot the moment it is eligible | KD-104 |
@@ -43,7 +43,7 @@
 | 7 | End-to-end pipeline audit, split (`#522`, `#235`): row 101m mechanics — BEFORE row 100's learning-record restart, once row 100's other prerequisites are done; row 101 observation legs — after the restart, before live; row 101r re-confirmation — Wave B4 | QUEUED | KD-22 |
 | 8 | `B-CLOSE-WRITER-COSTS` (row 72): the close finds its record by symbol + asset class + mode; the open-side duplicate guard per mode (paper never affects live); fees required, readers made honest | ✅ CLOSED 2026-11-14 (Step 8 PROCEED by Langston; Step 11 report `Claude Comms and Packages/Batch Completion/B_CLOSE_WRITER_COSTS_COMPLETION_REPORT.md`; the restore path named unproven) — next on this list: rows 18-19 (KD-26/27) | KD-17, KD-24, KD-27 |
 | 9 | `B-UNIVERSE-REFRESH-ACTS` (row 18, `#1018`): the daily coin-list re-check acts on what it finds | ✅ CLOSED 2026-12-03 — OBJ-6 log read passed 04:23:19Z Dec 3; Step 11 report `Batch Completion/B_UNIVERSE_REFRESH_ACTS_COMPLETION_REPORT.md` confirmed by Langston (`1577915743301927043`); card Complete. `#1072` / row 118 waits for Kyle. | KD-26 |
-| 10 | `B-SYMBOL-CLASS-IDENTITY` (row 19, `#1024`): a ticker shared by a coin and an xStock becomes two instruments; closes with KD-25 (both may be open at once in one mode) | IN FLIGHT — main body deployed `a885776ab` 2026-12-03; follow-up 1 done; follow-up 2 deployed 2026-12-05 03:19:30Z, Step 7 waiting on the read-3 retake (2026-12-07); then Steps 8, 10, 11 | KD-26, KD-25 |
+| 10 | `B-SYMBOL-CLASS-IDENTITY` (row 19, `#1024`): a ticker shared by a coin and an xStock becomes two instruments; closes with KD-25 (both may be open at once in one mode) | IN FLIGHT — main body deployed `a885776ab` 2026-12-03; follow-up 1 done; follow-up 2 deployed 2026-12-05 03:19:30Z, Steps 7, 8 and 10 done 2026-12-07; Step 11 next | KD-26, KD-25 |
 | 11 | `#441` — the weekly xStock opportunity-loss watch, built by me as an item of ANALYST's `B-XSTOCK-SESSION-FRESHNESS` (row 3b.f-c); `B-XSTOCK-FRESHNESS-MONITOR` closes into it | REVIEWED WAIT — Coltrane approved Step 2 at `ecc395cbe511079e6c48a2a002864d1fbd5fbb57`. Shared placement awaits the authorized activation anchor and both reviewed date amendments. Step 3 remains in ANALYST's build order. | KD-48 |
 | 12 | The cold-archive key: replace the account-wide Backblaze key with a bucket-restricted key that cannot delete | DONE under `B-DISK-FILE-TIERING` OBJ-3. The app uses the narrow key `…0003`. The wide key `…0001` was deleted at Backblaze on Nov 22 and its server copy was removed (`3da3c2037`). | KD-32 |
 | 13 | `B-ARCHIVE-NETWORK-RETRY` (`#705`): the price recorders keep a batch when the database refuses or cannot be reached, and alert when an overflowing buffer drops rows | ✅ CLOSED 2026-11-20 (Langston Step 11 CONFIRMED 2026-11-20 (Discord `1573136535203614823`); report `Batch Completion/B_ARCHIVE_NETWORK_RETRY_COMPLETION_REPORT.md`) | KD-97 (plan §0a CC-A item 3) |
@@ -61,7 +61,7 @@
 | batch | stalled at | waiting on | note |
 |---|---|---|---|
 | **`B-UNIVERSE-REFRESH-ACTS`** (row 18) | ✅ CLOSED 2026-12-03 | none — Langston confirmed `1577915743301927043` | report `B_UNIVERSE_REFRESH_ACTS_COMPLETION_REPORT.md` |
-| **`B-SYMBOL-CLASS-IDENTITY`** (row 19) | Step 10, 2026-12-03 | follow-ups 1 and 2, then Step 11 (Langston) | `BATCH_CATALOG.md` entry; Step 7 record `B_SYMBOL_CLASS_IDENTITY_STEP7_VERIFICATION.md` |
+| **`B-SYMBOL-CLASS-IDENTITY`** (row 19) | Step 10 (all parts), 2026-12-07 | Step 11 (Langston) | `BATCH_CATALOG.md` entry; Step 7 record `B_SYMBOL_CLASS_IDENTITY_STEP7_VERIFICATION.md` |
 | **`#441`** (ANALYST's xStock Session Freshness) | Step 2 approved at `ecc395cbe5` | Authorized activation anchor and both reviewed date amendments | Step 3 follows ANALYST's build order |
 | **`B-DB-SIZE-RELIEF`** (stage 00, order 5c) | Observation after Step 10 | Nov 29 06:00 UTC baseline (`6f8a0705`) | Progress Report §3 and §3a |
 | ✅ **`B-GOV-REPORTING`** (sprint plan §0) | **CLOSED 2026-09-29** — Step 4 APPROVED (r8), Step 11 CONFIRMED (20:31Z), both conditions met at r12 | — | Report: `Claude Comms and Packages/Batch Completion/B_GOV_REPORTING_COMPLETION_REPORT.md` |

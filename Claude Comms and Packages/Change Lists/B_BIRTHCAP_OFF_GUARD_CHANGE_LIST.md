@@ -1,7 +1,7 @@
 # B-BIRTHCAP-OFF-GUARD — STEP 4 CHANGE LIST
 
-**READY-AT:** not yet. Step 3 is in progress. This file opens with the P0 receipt (the pre-audit's gate on Step 3); the code sections are added as P1–P6 land, and READY-AT is set when the batch's code is complete at a pushed ref.
-**CI:** to be stated per commit as the code lands.
+**READY-AT:** `e967273fdcfddea92b315981fb5c0bab767858fe` (P7, the last code piece; pushed 2026-12-07). Code pieces in order: P1–P3 `72f8b828e`, P5 `61ef462ec`, P4 `275873d40`, P6 `0d154a30d`, CI fix `f29f79a12`, P7 `e967273fd`. Line numbers in each section are at that piece's own commit.
+**CI, per commit (stated in full, red included):** run 47726103956 at `368eb5ae9` (contains P1–P3): TypeScript, Build, Docker green; **Test Suite FAILED** — the mutation-anchor manifest still declared 89 entries for `mutate_birthcap.py`, and one comment apostrophe in `config.py` made the DB-helper validator stop counting its DATABASE_URL marker. It stayed red through P5, P4 and P6 until the fix `f29f79a12` (run 47731413399, 4/4 green). Head run 47733479156 at `7ed72e8e8` (contains the fix): 4/4 green. P7 `e967273fd`: see the run for that push, stated in the Step 4 dispatch.
 **Nothing is installed.** The live controller is `token-watch/birthcap.py` as installed by B-TOKEN-WATCH-BIRTH-CAP; this batch changes nothing on staging until its P7 install.
 
 ## THE THREE HEADER FIELDS
