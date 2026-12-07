@@ -1,0 +1,13 @@
+side,asset_class,n,med,min,max
+,,103,26.27,2026-11-19 09:08:06.699+00,2026-11-20 20:34:45.535+00
+before,crypto_spot,11,25.19,2026-11-19 11:14:02.181+00,2026-11-20 07:41:46.085+00
+before,xstock_spot,59,25.89,2026-11-19 09:08:06.699+00,2026-11-20 00:38:45.182+00
+before,,70,25.82,2026-11-19 09:08:06.699+00,2026-11-20 07:41:46.085+00
+after,xstock_spot,33,55.54,2026-11-20 13:21:14.699+00,2026-11-20 20:34:45.535+00
+after,,33,55.54,2026-11-20 13:21:14.699+00,2026-11-20 20:34:45.535+00
+module_name,asset_class,constant_name,value,updated_at,updated_by
+entry_gate,xstock_spot,promotion_price_max_age_ms,300000,2026-11-20 23:25:52.508184+00,b-entry-gate-p7-xstock-seed
+entry_gate,xstock_spot,entry_window_birth_live,true,2026-11-20 23:25:52.566436+00,b-entry-gate-inc-c
+entry_gate,crypto_spot,entry_window_birth_live,false,2026-11-20 23:25:52.566436+00,b-entry-gate-inc-c
+mc_rows_total,newest
+1089,2026-12-04 06:25:48.750421+00

@@ -1,7 +1,7 @@
 {
  "#511": {
   "verdict": "OPEN-HOMED",
-  "home": "INFERRED: B-ALERT-LIFECYCLE (CC-C), after-live, PRE_LIVE_SPRINT.md:114. #511 is not named on that row; Commit 2 asks PM to name it.",
+  "home": "B-ALERT-LIFECYCLE (CC-C), after-live, PRE_LIVE_SPRINT.md:114. Inferred at the ref; confirmed 2026-12-06 — ANALYST accepted (1579273765303492710), and the line names #511 rider (b) since the follow-up commit.",
   "note": "Main issue closed by 10c87997f. Rider (b) is verified to persist at the ref; it is not discharged by this audit. RI:383's heading already pre-states 'verified by B-PRUNE-REASON-AUDIT' (written at the W40 census before this audit ran); Commit 2 amends it to state what the audit found.",
   "flags": [],
   "cite": [
