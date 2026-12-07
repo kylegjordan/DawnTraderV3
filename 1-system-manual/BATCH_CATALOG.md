@@ -1833,7 +1833,7 @@ The offline study considered requiring real movement on both sides of the quote 
 
 **LEFT OPEN.** `#1072` / plan row 118: this batch covers its three legs (OBJ-1, OBJ-3, OBJ-4), but closing it awaits Kyle's agreement via PM Claude; row 118 is not edited here.
 
-## B-SYMBOL-CLASS-IDENTITY (CC-A, sprint row 19; Kyle KD-26, KD-25; `#1024`) — change-class `architecture` — 🟦 **AT STEP 10 (all three parts), 2026-12-07 — Step 11 next** (deployed `a885776ab70e071a0a35eaae00fe4f5d01f1190e` 2026-12-03 07:39:28Z, rollback `0c090c5cf`; Step 2 PROCEED Discord `1577448966398943294`; Step 4 G5c PROCEED `1577783140842475755`; Step 8 PROCEED `1577967455026942045`; Step 7 record `Scope Files/B_SYMBOL_CLASS_IDENTITY_STEP7_VERIFICATION.md`)
+## B-SYMBOL-CLASS-IDENTITY (CC-A, sprint row 19; Kyle KD-26, KD-25; `#1024`) — change-class `architecture` — ✅ **CLOSED 2026-12-07** (Step 11 CONFIRMED by Langston `1579342217196077077`; report `Claude Comms and Packages/Batch Completion/B_SYMBOL_CLASS_IDENTITY_COMPLETION_REPORT.md`) (deployed `a885776ab70e071a0a35eaae00fe4f5d01f1190e` 2026-12-03 07:39:28Z, rollback `0c090c5cf`; Step 2 PROCEED Discord `1577448966398943294`; Step 4 G5c PROCEED `1577783140842475755`; Step 8 PROCEED `1577967455026942045`; Step 7 record `Scope Files/B_SYMBOL_CLASS_IDENTITY_STEP7_VERIFICATION.md`)
 
 **WHY.** Several tickers (CAT, ES, DASH, A and others) name both a coin and an xStock. Stores, caches, alert keys and the open-positions rule keyed by ticker alone, and many sites re-derived the class from the ticker, so one instrument's prices, costs, regime phase or open slot could land on the other.
 

@@ -671,7 +671,7 @@ The G5b packet cited `:1221` / `:1287`; both are wrong at the ref. The two orpha
 The `imf-metrics.ts.patch` deletion (his item 5) and the `reconcileIncompleteTrades` fold-in (b) from the G5a record (his item 4).
 
 ### Judgement calls, carried
-- `ClassedSymbol.assetClass` stays `unknown`: the refusal must reach the runtime check, and a tighter type would let tsc hide the very input the door refuses. The tighter type is homed with the P12 follow-up that retires the legacy price-skip reader.
+- `ClassedSymbol.assetClass` stays `unknown`: the refusal must reach the runtime check, and a tighter type would let tsc hide the very input the door refuses. The tighter type is homed with the P12 follow-up that retires the legacy price-skip reader. ⛔ **SUPERSEDED at Step 11 (Langston, Discord 1579342217196077077): no work — the type stays `unknown`; this homing has no home and needs none (completion report, left-open item 6).**
 - The refusal counters (G4 FINDING-2, the G5a counter, and now `splitByCarriedClass`'s refusals, which share `carriesClass`'s count) are decided at **Step 10 as reader-or-delete — not deferred again.** Any reader says it counts one process since boot.
 
 ## G5b condition (b) — FAIL, re-folded (Langston, Discord `1577759120868507731`)
