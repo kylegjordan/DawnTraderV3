@@ -30,7 +30,7 @@
 
 1. **P7.5 is alert-only; the boot check never writes a ledger row.** The pre-audit says a break "becomes a writer-unrecovered row". I read that as: the crew writes that row through a reviewed migration; boot only raises the alert. Boot writing a governance record would make the app an author of its own audit trail. If you meant boot to write it, say so and I fold it.
 2. **The fractional-epoch rule is stricter at boot than in the migration.** The migration casts `::numeric::int` when it reads live values for the back-fill linkage; the boot check and the resolver (P5.2) refuse a fractional value outright. Live has none (the migration's final assert proves every row is a whole number ≥ 1), so the two cannot disagree on today's data — but they are not the same rule.
-3. **`closed_at IS NOT NULL` is pinned as REDUNDANT in the parity fence, not as load-bearing.** Removing it does not change the counted set, because the COALESCE floor is already NULL for a NULL `closed_at`, epoch or not. The fence asserts that redundancy instead of pretending the leg bites.
+3. **`closed_at IS NOT NULL` is pinned as REDUNDANT in the parity fence, not as load-bearing.** Removing it does not change the counted set, because for a NULL `closed_at` the floor COMPARISON `closed_at >= COALESCE(...)` is NULL, and a NULL comparison excludes the row. The floor itself is never NULL: it is the epoch, or `-infinity` when there is none (gloss corrected at Step 4 Part 2, Langston). The fence asserts that redundancy instead of pretending the leg bites.
 4. **The boot ledger check alerts to the operational queue only, never the website banner.** The fix is crew work, and the main Dashboard is off-limits (Kyle 2026-10-19).
 5. **Bootstrap carry defaults: `epoch ?? 0`, `source ?? 'vts'`.** A record with no stamp is honestly unstamped (0), never stamped with today's epoch. The `'vts'` default source applies only to a record that has no stamp at all, which today means a pre-deploy in-memory VTS record.
 
@@ -61,10 +61,21 @@ Fold commit on top of `3e49a1eb1`. Unit tests: the six `b-epoch-parity-fence-*` 
 
 ---
 
+## STEP 4 PART 2 FOLDS (Langston `1579434984194703371`)
+
+| item | what changed | where | test |
+|---|---|---|---|
+| **S-1** | `firstTradeAt` DROPPED from the interface, the return and the SQL. Census: no route, client or service read it (routes read only `epochStartedAt`; the one route that serializes the whole object has no client reading the field). | `server/storage.ts` `getLifetimeScoreboard` + `IStorage` | `b-epoch-parity-fence-folds.test.ts` S-1 x4: no row → null and not explicit with trades present; row → its ISO value; no `firstTradeAt` key; the SQL floors on the epoch row only |
+| **S-2** | No code change. A test pins that the one inline mode mapping in `createClosedTrade` equals `tradingModeToRunMode` for `paper` and `live`, with a derived census of exactly one inline copy, and that `storage.ts` does not import `run-mode-controller`. | test only | S-2 x4 |
+| **S-3** | `createActiveOpenPosition` refuses a carried epoch that is not a whole number ≥ 0, before any insert — the same check `resolveVtsEpochStamp` applies. | `server/storage.ts` `createActiveOpenPosition` | S-3: −1, 1.5, NaN, Infinity throw with nothing inserted; 0 and 6 reach the insert |
+| **gloss** | Judgement call 3 now says the COMPARISON is NULL for a NULL `closed_at`; the floor is `-infinity`, never NULL. | this file | — |
+
+Mutation check, run by hand before the commit: disabling the S-3 check failed all four S-3 refusal tests; changing the inline mapping to `'paper'` failed the S-2 census. Both restored; 13/13 pass.
+
 ## WHAT CHANGED, BY PLAN ITEM
 
 ### P1 — one filter value for the scoreboard epoch (`server/storage.ts`)
-`epochStartedAt` is now the explicit row or null, nothing else. It used to fall back to the first trade, and the two routes that clamp their windows with it clamped at a date the SQL never filters on. The first trade survives as `firstTradeAt`, a display field no filter reads.
+`epochStartedAt` is now the explicit row or null, nothing else. It used to fall back to the first trade, and the two routes that clamp their windows with it clamped at a date the SQL never filters on. The first trade briefly survived as `firstTradeAt`; at Step 4 Part 2 it was DROPPED (Langston S-1): no route, client or service read it, and a returned field with no reader is the BLOCKER-10 shape. A future display batch re-adds it with its reader (the main Dashboard is off-limits under Kyle's 2026-10-19 rule).
 ```ts
 // BEFORE
       epochStartedAt: explicit ? new Date(explicit).toISOString()
@@ -73,8 +84,8 @@ Fold commit on top of `3e49a1eb1`. Unit tests: the six `b-epoch-parity-fence-*` 
 // AFTER
       epochStartedAt: explicit ? new Date(explicit).toISOString() : null,
       epochIsExplicit: !!explicit,
-      firstTradeAt: row.first_trade ? new Date(row.first_trade).toISOString() : null,
 ```
+Step 4 Part 2 removed the `firstTradeAt` line and the SQL's `(SELECT min(closed_at) FROM q) AS first_trade`.
 
 ### P2 — the parity fence (`server/tests/integration/b-epoch-parity-fence.test.ts`)
 Reads `getLifetimeScoreboard`'s q-CTE WHERE out of `storage.ts` at test time (CRLF normalised, comments stripped, three interpolations replaced exactly once each, asserted), runs it in Postgres over a VALUES CTE named `closed_trades` that shadows the real table (no write, no real read), and compares the id set to the routes' TS rule (mode filter → `countedTrades` → `isInObservationEpoch`), with epoch 2026-11-01 and without.
