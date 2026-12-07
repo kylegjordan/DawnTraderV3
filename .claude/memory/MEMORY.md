@@ -57,7 +57,7 @@
 
 **★ LANGSTON'S MEMORY IS FENCED (`B-LANGSTON-MEMORY-WRITE-FENCE`, 2026-11-05):** his memory files are root-owned and immutable — only `langston-memory-write` writes them (recipe: `workflow-10-governance` §10.b). ⛔ **Its exit-7 refusal offers `--allow-growth`; that is NOT a session's to pass without a ruling from Langston or Kyle.**
 
-**★ CLAUDE.md size:** NO-TRIM (#339) holds; depth and evidence move to a named runbook behind a short pointer (#564, CLAUDE.md §4).
+**★ AN ISSUE CLOSES ONLY ON A CITED CLOSURE (`#1114`, 2026-12-07):** a status word in its body never prunes it; its head must agree.
 
 **★ OPERATOR ALERTS ARE REPEAT-SAFE (`#1255`):** `createAlert` upserts on `unique_global_alert`; an acked row re-opens only after a healthy cycle. The app's table, not the staging queue.
 
