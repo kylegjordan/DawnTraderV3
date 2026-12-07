@@ -502,3 +502,12 @@ Every read below is on the live tree `bf656884c` (`deployed_at 08:39:45Z`). Rows
 **Step 7 result:** every item owed at Step 6 is discharged or carried, by name:
 - discharged: the staging sqe files, the logrotate conf, the index attach (plus its before/after), P-8 (a), (b) duplicate, (d), the status route, `lastPassSources`, the no-preload scripts, S-2, the no-UI judgement;
 - carried to Step 8 for Langston: **P-8 (b) forced drop** (proposed discharge above, awaiting his ruling) and **the freeze row (P-9)**.
+
+## STEP 8 — LANGSTON SECOND PASS: PROCEED (Discord `1579424690898739276`, read at `ba26b61bf`, staging tree `bf656884c`)
+
+- **Re-cut 2 reads, re-derived independently:** after the `frozen_at` split at 2026-12-07T08:39:45Z, 746 Data-blocked rows, 746 of 746 carrying the receipt age (min 75,025 ms, max 101,855,396 ms); 43 Fill-bounded (1 stop, 42 target, `fee_rate_used` 0.008, the crypto taker rate); 1,040 rows, 1,040 distinct keys. Ledger after 05:47Z: 760 rows, attempted = enqueued = written = 3,224, 0 lost, 8 partial minutes. The table did not grow 08:52Z–09:00Z; the next app pass is about 14:49Z.
+- **P-8(b) forced drop: DISCHARGED** on his basis — the loss arm is empty by construction, and the readers of the loss path are the same objects as those of the written arm. ⛔ **The completion report must NOT carry "natural loss 0 since deploy" as evidence.**
+- **OBJ-5 release proof: PASSED, with 5(c) held.** The freeze row and amendments A1 (late-loss carve-out to the ledger's completeness sentence) and A2 (stored age is rounded; never a grade proxy) are appended in the study record §6; observations O1/O2 in §4.
+- **Not a finding:** 42 of 43 Fill-bounded rows reaching target is the A4 fit's question.
+- **Late losses** (`lateOutcomes`, `refusal-capture.ts:236-238`: not charged to the closed minute, not persisted): any change to charge or persist them per minute is a **decision for Kyle's list via PM**, not placed by this batch. Named in the completion report.
+- **`RULED ON REPORTED FACT` legs, neither load-bearing for the PROCEED:** the 20,778 ms pre-attach pass time, and the 73/0 counts from the concurrent one-shot run.
