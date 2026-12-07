@@ -1,35 +1,75 @@
--- B-PAPER-STANDARD-REGISTRATION (row 8) P10 — S5(a): booked slippage against the modelled 0.05 % a leg, per class x leg.
+-- B-PAPER-STANDARD-REGISTRATION (row 8) P10, r2 (Langston send-back 1579316955628970017, BLOCKER-1/BLOCKER-2) —
+-- S5(a): booked slippage against the modelled 0.05 % a leg, per class x leg x ARM.
 -- Run: ssh root@188.245.193.8 "dt-sql --csv" < scripts/analysis/paper_standard/s5_query.sql
--- Window: edit the w(s,e) literals (dt-sql refuses any backslash, so no psql variables). Values = r12 §2 void window, the control.
+-- Window: edit the w(s,e) literals in EVERY statement (dt-sql refuses any backslash, so no psql variables).
+--   Values = r12 §2 void window, the control.
 -- Population: as control_population.sql (paper, closed, ORGANIC), TAKER legs only — a maker leg books 0 by construction.
--- Booked slippage, adverse positive, in dollars: entry_slippage = (fill - intended) x qty (order-placer.ts:78);
+-- Booked slippage, adverse positive, in dollars: entry_slippage = (fill - intended) x qty
+--   (server/services/execution/order-placer.ts:79, intendedPrice = signal.entryPrice at active-execution-engine.ts:7964);
 --   exit_slippage = (requested - fill) x qty (trade-pnl.ts:176), requested = target_exit_price.
 -- booked_pct = 100 x slippage / (qty x leg reference): entry ref intended_entry_price, exit ref target_exit_price.
 -- Modelled: 0.0005 a leg = 0.05 % (cost-model.ts:128-139; crypto exchange-defaults.ts:21 via friction.ts:29;
 --   xStock friction.ts:40; perPairOverrides {} in both). delta_pct = booked_pct - 0.05.
--- GATE (r12 S5(a)): median delta_pct <= +0.02 in every cell with n >= 50; a cell with n < 50 reads INCONCLUSIVE.
+-- GATE (r15 S5(a)): median delta_pct <= +0.02 in every GRADED cell with n >= 50; a graded cell with n < 50 reads INCONCLUSIVE.
+--
+-- ENTRY ARM (r2). A taker entry is one of two arms (active-execution-engine.ts:7942; SYSTEM_MANUAL.md:724):
+--   direct_taker   — crossed the book on purpose. GRADED.
+--   maker_to_taker — a maker already marketable at placement, opened as a taker; its fill starts AT OR BELOW intended,
+--                    so its booked slippage is <= 0 BY CONSTRUCTION. PUBLISHED, NEVER GRADED, NEVER POOLED.
+--   arm_unknown    — no admitted archive row matched (below), or the open predates the consumptionArm deploy
+--                    (2026-10-17). PUBLISHED, NEVER GRADED, never read as direct_taker (SYSTEM_MANUAL.md:724).
+--   arm_ambiguous  — more than one admitted row matched. PUBLISHED, NEVER GRADED.
+-- The arm is NOT on closed_trades. It lives only in signal_eval_archive.gate_decision->>'consumptionArm' of the
+--   admitted row (source 'active-execution-engine', reject_stage 'admitted'), which carries no trade id. Join key:
+--   symbol + strategy = strategy_name::text + captured_at within +-30 s of opened_at. Measured 2026-12-07 on xStock
+--   taker opens since the archive horizon: 157 of 157 matched exactly one row, max |dt| 0.43 s.
+-- ⛔ REACH: signal_eval_archive keeps 15 days hot (module_constants 'signal_eval_archive.hot_retention_days').
+--   An open older than that reads arm_unknown however it was made. ⇒ during a window this query is RUN AT LEAST
+--   EVERY 14 DAYS and each output committed (proposal r15 §3 step 12); the window's S5(a) entry cell is the union of
+--   those captures, de-duplicated on trade id. A capture gap shows as arm_unknown rows, never as a smaller n.
+--
+-- CRYPTO ENTRY (r2): crypto_spot entry_fill_policy has been 'maker_only' since 2026-10-15 (module_constants
+--   maker_taker, statement 3 reads it live) ⇒ ZERO crypto taker entries are possible. That cell reads
+--   UNEXERCISABLE, not PASS and not INCONCLUSIVE; the r14 dry-run PASS (n 69, Sep window) is uninformative for today.
 -- LIMITATION: leg-notional basis. xStock is spread-only; its depth half is unearned. Committed-opens denominator and the
 --   (b), (b2), (c) buckets DEPEND ON #1083 — not computed here, never reported as zero.
+
+-- 1. Graded and published cells, with the sign split (adverse = booked > 0, favourable = booked < 0, zero = booked = 0).
 with w as (select timestamptz '2026-09-14T21:46:59Z' s, timestamptz '2026-09-28T21:46:59Z' e),
  t as (select * from closed_trades, w where mode='paper' and closed_at is not null
   and closed_at >= w.s and closed_at < w.e
   and metadata->>'admissionBasis'='organic'
   and close_reason is distinct from 'never_filled'),
+ te as (select t.id, t.asset_class, t.entry_slippage, t.quantity, t.intended_entry_price,
+   (select count(*) from signal_eval_archive a where a.source='active-execution-engine' and a.reject_stage='admitted'
+     and a.symbol=t.symbol and a.strategy=t.strategy_name::text
+     and a.captured_at between t.opened_at - interval '30 seconds' and t.opened_at + interval '30 seconds') nmatch,
+   (select min(a.gate_decision->>'consumptionArm') from signal_eval_archive a where a.source='active-execution-engine' and a.reject_stage='admitted'
+     and a.symbol=t.symbol and a.strategy=t.strategy_name::text
+     and a.captured_at between t.opened_at - interval '30 seconds' and t.opened_at + interval '30 seconds') arm1
+  from t where t.chosen_entry_mode='taker' and t.intended_entry_price > 0 and t.quantity > 0 and t.entry_slippage is not null),
  legs as (
-  select asset_class, 'entry' leg, 100.0*entry_slippage/(quantity*intended_entry_price) booked_pct
-    from t where chosen_entry_mode='taker' and intended_entry_price > 0 and quantity > 0 and entry_slippage is not null
+  select asset_class,
+    'entry:' || case when nmatch = 0 or arm1 is null then 'arm_unknown' when nmatch > 1 then 'arm_ambiguous' else arm1 end leg,
+    100.0*entry_slippage/(quantity*intended_entry_price) booked_pct
+    from te
   union all
   select asset_class, 'exit' leg, 100.0*exit_slippage/(quantity*target_exit_price) booked_pct
     from t where exit_fee_mode='taker' and target_exit_price > 0 and quantity > 0 and exit_slippage is not null),
- d as (select asset_class, leg, booked_pct - 0.05 delta_pct from legs)
+ d as (select asset_class, leg, booked_pct, booked_pct - 0.05 delta_pct from legs)
 select asset_class, leg, count(*) n,
+  count(*) filter (where booked_pct > 0) adverse, count(*) filter (where booked_pct < 0) favourable,
+  count(*) filter (where booked_pct = 0) zero,
   round(percentile_cont(0.5) within group (order by delta_pct)::numeric,6) median_delta_pct,
   round(avg(delta_pct)::numeric,6) mean_delta_pct,
   round(percentile_cont(0.9) within group (order by delta_pct)::numeric,6) p90_delta_pct,
-  case when count(*) < 50 then 'INCONCLUSIVE (n<50)'
+  case when leg not in ('exit','entry:direct_taker') then 'PUBLISHED, NOT GRADED'
+       when count(*) < 50 then 'INCONCLUSIVE (n<50)'
        when percentile_cont(0.5) within group (order by delta_pct) <= 0.02 then 'PASS' else 'FAIL' end verdict
 from d group by 1,2 order by 1,2;
--- Coverage: taker legs that could NOT be graded (null slippage or null/zero reference), shown so a drop is never silent.
+
+-- 2. Coverage: taker legs that could NOT be graded (null slippage or null/zero reference), and maker legs that booked
+--    a nonzero slippage, shown so a drop is never silent.
 with w as (select timestamptz '2026-09-14T21:46:59Z' s, timestamptz '2026-09-28T21:46:59Z' e),
  t as (select * from closed_trades, w where mode='paper' and closed_at is not null
   and closed_at >= w.s and closed_at < w.e
@@ -43,3 +83,22 @@ select asset_class,
   count(*) filter (where chosen_entry_mode='maker' and coalesce(entry_slippage,0) <> 0) maker_entry_nonzero,
   count(*) filter (where exit_fee_mode='maker' and coalesce(exit_slippage,0) <> 0) maker_exit_nonzero
 from t group by 1 order by 1;
+
+-- 3. Entry policy in force AT THE READ, per class, beside the window's taker-entry count. A class whose policy is
+--    'maker_only' with zero taker entries reads UNEXERCISABLE. The policy is read NOW, not at the window: a window
+--    spanning a policy change is split at the change's DEPLOY (ADJUSTMENT_FRAMEWORK epoch rule 7), never pooled.
+with w as (select timestamptz '2026-09-14T21:46:59Z' s, timestamptz '2026-09-28T21:46:59Z' e),
+ p as (select asset_class, value #>> '{}' policy, updated_at from module_constants
+   where module_name='maker_taker' and constant_name='entry_fill_policy'),
+ n as (select asset_class, count(*) filter (where chosen_entry_mode='taker') taker_entries
+   from closed_trades, w where mode='paper' and closed_at is not null and closed_at >= w.s and closed_at < w.e
+   and metadata->>'admissionBasis'='organic' and close_reason is distinct from 'never_filled' group by 1)
+select p.asset_class, p.policy, p.updated_at policy_updated_at, coalesce(n.taker_entries,0) window_taker_entries,
+  case when p.policy='maker_only' then 'UNEXERCISABLE under the CURRENT policy (no taker entry possible)'
+       else 'exercisable' end entry_cell
+from p left join n using (asset_class) order by 1;
+
+-- 4. Arm reach: the oldest and newest admitted archive row still held, so a reader can see which opens could be armed.
+select min(captured_at) oldest_admitted_row, max(captured_at) newest_admitted_row, count(*) admitted_rows
+from signal_eval_archive where source='active-execution-engine' and reject_stage='admitted'
+  and captured_at >= now() - interval '40 days';

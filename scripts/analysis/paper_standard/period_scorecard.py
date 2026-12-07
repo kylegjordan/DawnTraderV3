@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""B-PAPER-STANDARD-REGISTRATION (row 8) P10 - the r4 "consistently profitable" period scorecard.
+"""B-PAPER-STANDARD-REGISTRATION (row 8) P10, r2 - the r4 "consistently profitable" period scorecard.
 
 Source of the rule: Langston Design Asks/KD-184_edge-finding-method_coltrane_r4.md lines 490-492 (r4:490, r4:492).
 Input: the CSV written by trades_export.sql (closed organic paper trades, never_filled rows included).
@@ -16,8 +16,16 @@ PERIODS (r4:490). From --start, a period closes at the EARLIER of the next UTC c
 RETURN. Period return = realized net / starting equity; starting equity = --balance + realized net of all prior periods.
   No flows exist in paper mode today; if one appears it must be adjusted before the run (r4:490), and this tool has
   no flow input - it refuses nothing, so the operator states the absence.
-PERIOD DRAWDOWN. Peak-to-trough of cumulative realized net inside the period, ordered by closed_at, / starting equity.
-ROLLING SIX. For each run of six consecutive COMPLETED periods: >= 4 with positive net; the compounded six-period gain
+PERIOD DRAWDOWN (r2, Langston rider 9). Peak-to-trough of cumulative realized net inside the period, ordered by
+  closed_at, / the ANCHOR capital (--balance) - the same denominator as S4 and decision-pack item 2, so item 7's limit
+  means the same dollars in every period. RETURN stays on the period's own starting equity (compounding).
+EMPTY PERIODS (r2, Langston CN-6). A completed period with ZERO filled closes (a flat month-end) is printed
+  "EMPTY - no evidence" and is LEFT OUT of the rolling-six sequence: absence of trades is not graded as a losing
+  period. The six-window's days are its calendar span (last end - first start), so the cash clause still covers any
+  empty stretch inside it. PERIOD LENGTH IS NOT FIXED: a period is ~20 filled closes, so its length is 20 / the
+  class's close rate (crypto ~5.0 days at 4.00 filled organic closes a day, xStock ~1.37 days at 14.64 a day, over
+  the 14 days to 2026-12-07T00:00Z, proposal r15 §3 S1); the median completed period length is printed beside every rolling verdict.
+ROLLING SIX. For each run of six consecutive COMPLETED, NON-EMPTY periods: >= 4 with positive net; the compounded six-period gain
   over cash above --margin-pct; no period drawdown beyond --dd-limit-pct. Kyle sets the margin, the drawdown limit and
   the profit-share cap (r4:490); an unset parameter is printed UNSET and that clause is not graded.
 CONCENTRATION. For a positive six-period net: each contributor's net / the six-period net, the largest SYMBOL share
@@ -115,11 +123,12 @@ def score_periods(periods, balance):
             dd = max(dd, peak - cum)
         p["net"] = cum
         p["ret"] = cum / equity
-        p["dd"] = dd / equity
+        p["dd"] = dd / balance
         p["nf"] = sum(1 for r in p["rows"] if not r["filled"])
         p["sessions"] = len({r["closed"].date() for r in p["rows"]})
         p["days"] = (p["end"] - p["start"]).total_seconds() / 86400.0
         p["done"] = p["how"] != "OPEN at --end"
+        p["empty"] = p["done"] and p["filled"] == 0
         equity += cum
     return periods
 
@@ -136,8 +145,13 @@ def fmt_pct(x):
 
 
 def rolling(done, args, p):
-    p("ROLLING SIX (r4:490) - completed periods only; overlapping windows share evidence and are NOT independent"
-      " confirmations (r4:492)")
+    p("ROLLING SIX (r4:490) - completed NON-EMPTY periods only; overlapping windows share evidence and are NOT"
+      " independent confirmations (r4:492)")
+    if done:
+        lens = sorted(q["days"] for q in done)
+        mid = len(lens) // 2
+        med = lens[mid] if len(lens) % 2 else (lens[mid - 1] + lens[mid]) / 2
+        p("  median completed period length %.2f days (n %d) -> six periods ~ %.1f days" % (med, len(lens), 6 * med))
     p("  parameters: margin over cash %s · period drawdown limit %s · profit-share cap %s · cash %s a year"
       % (fmt_pct(args.margin_pct), fmt_pct(args.dd_limit_pct), fmt_pct(args.share_cap_pct),
          fmt_pct(args.cash_annual_pct)))
@@ -151,7 +165,7 @@ def rolling(done, args, p):
         for q in w:
             comp *= 1.0 + q["ret"]
         comp = (comp - 1.0) * 100.0
-        days = sum(q["days"] for q in w)
+        days = (w[-1]["end"] - w[0]["start"]).total_seconds() / 86400.0
         cash = None if args.cash_annual_pct is None else ((1 + args.cash_annual_pct / 100.0) ** (days / 365.0) - 1) * 100.0
         over = None if cash is None else comp - cash
         worst_dd = max(q["dd"] for q in w) * 100.0
@@ -224,14 +238,15 @@ def run(rows, label, args, start, end, out):
          sum(1 for r in sub if not r["filled"]), args.balance))
     p("LIMITATION: realized only - open inventory NOT marked; dependence-aware interval NOT computed (r4:492).")
     periods = score_periods(build_periods(rows, start, end), args.balance)
-    p("PERIODS - close at the earlier of UTC month-end or the 20th filled close; ties at the 20th close's instant stay")
+    p("PERIODS - close at the earlier of UTC month-end or the 20th filled close; ties at the 20th close's instant stay;"
+      " drawdown is %% of the ANCHOR capital %.2f" % args.balance)
     for n, q in enumerate(periods, 1):
         p("  P%-2d %s -> %s  %-13s %5.2f days · sessions %d · filled %3d (+%d never_filled) · net %10.6f ·"
           " return %8.4f%% · drawdown %7.4f%%%s" % (
               n, q["start"].strftime("%m-%d %H:%M:%S"), q["end"].strftime("%m-%d %H:%M:%S"), q["how"], q["days"],
               q["sessions"], q["filled"], q["nf"], q["net"], 100.0 * q["ret"], 100.0 * q["dd"],
-              "" if q["done"] else "   <- OPEN, not graded"))
-    rolling([q for q in periods if q["done"]], args, p)
+              "   <- OPEN, not graded" if not q["done"] else ("   <- EMPTY - no evidence, not in the rolling six" if q["empty"] else "")))
+    rolling([q for q in periods if q["done"] and not q["empty"]], args, p)
     attribution(sub, p)
     calendar_view(sub, start, end, args.balance, p)
 
@@ -244,7 +259,7 @@ def main():
     ap.add_argument("--end", required=True, help="end of the record read, ISO-8601 (exclusive)")
     ap.add_argument("--class", dest="cls", help="grade one asset class only")
     ap.add_argument("--margin-pct", type=float, help="six-period compounded gain over cash must exceed this (Kyle sets)")
-    ap.add_argument("--dd-limit-pct", type=float, help="no period drawdown beyond this, %% of starting equity (Kyle sets)")
+    ap.add_argument("--dd-limit-pct", type=float, help="no period drawdown beyond this, %% of the ANCHOR capital --balance (Kyle sets)")
     ap.add_argument("--share-cap-pct", type=float, help="largest symbol / session profit share cap (Kyle sets)")
     ap.add_argument("--cash-annual-pct", type=float, help="cash return, %% a year (unset = clause not graded)")
     args = ap.parse_args()
