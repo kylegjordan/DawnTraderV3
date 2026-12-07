@@ -107,7 +107,7 @@ Langston re-derived the reads at Step 8.
 
 - **S-4, not this batch's.** `UP/USD` had two distinct gate entry prices while its ticker snapshot had been frozen since 2026-12-06 02:46:54Z. The mechanism is a hypothesis. Langston's bound is that 273 of 665 crypto symbols have no snapshot in the last hour, and that count does not separate frozen symbols from symbols rotated out of the scan. Disposition per Langston: CC-B names the home (the feed-liveness discriminator in `#994`). A slot of its own is Kyle's list. Relayed to NEW Claude.
 - **S-5, no work here.** The index-attach runner shares the B75 sweep's lock file. A collision fails safe (`flock -n` exits 1). Recorded on `#979` (B-SHARED-TMP-ISOLATION).
-- **Alert `0ca1808d`** is not caused by this batch: its six database-pool-wait fires all name the xStock ticker-snapshot query (`sql:with:xstock_spot_ticker_snap`). It was acked at 08:57:35Z and is now resolved.
+- **Alert `0ca1808d`** is not caused by this batch: it fired 10 times (08:41:35Z to 08:51:35Z) and its row stores one worst wait site, the xStock ticker-snapshot query (`sql:with:xstock_spot_ticker_snap`, 1,149 ms). The row records no site per fire; across all 194 rows on its dedupe key, 182 carry that same worst site against 9 distinct values. Nothing names the refusal-capture read. The pool monitor cleared it itself at 08:57:35Z (acknowledged and resolved at the same instant).
 
 ## 10. Governance files changed (copied from the Step 10 tier ledger, `531a2a355`)
 
@@ -135,8 +135,8 @@ CHANGE-CLASS: architecture
 | shared MEMORY.md | N/A | no new cross-crew truth |
 | MEMORY_CC_A + mirror | ✅ | position block to Step 10 (Step 11 on close) |
 | Langston's MEMORY | ✅ | 00-legacy part via langston-memory-write, net 0 B (sha ae1099d3) |
-| CC_A task list | ✅ | order 3 status; order 5 carries OBJ-5(c) |
-| other three task lists | N/A | not mine |
+| CC_A session task list | ✅ | order 3 status; order 5 carries OBJ-5(c) |
+| other three session task lists | N/A | not mine |
 | change list | ✅ | S-5 text; "Disjoint on the key" heading per Langston |
 
 ## 11. Honest residual
