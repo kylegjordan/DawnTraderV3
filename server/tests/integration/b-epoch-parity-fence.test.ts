@@ -237,9 +237,13 @@ describe(TAG, () => {
     const truth = { epoch: await runSql(where, EPOCH), none: await runSql(where, null) };
     for (const [name, leg] of Object.entries(SQL_LEGS)) {
       // `closed_at IS NOT NULL` is the first predicate; removing it leaves the clause starting with AND.
+      // Self-asserting: each arm's anchor must occur exactly once in the extracted clause before it is
+      // removed, so a MULTIPLE (the arm strips the wrong occurrence) fails here, not silently.
+      const anchor = name === 'closedNotNull' ? `WHERE ${leg} AND` : leg;
+      expect(countOf(where, anchor), `anchor of ${name} occurs exactly once`).toBe(1);
       const mutated = name === 'closedNotNull'
-        ? where.replace(`WHERE ${leg} AND`, 'WHERE')
-        : where.replace(leg, '');
+        ? where.replace(anchor, 'WHERE')
+        : where.replace(anchor, '');
       expect(mutated, `mutation of ${name} applied`).not.toBe(where);
       const got = { epoch: await runSql(mutated, EPOCH), none: await runSql(mutated, null) };
       const differs = JSON.stringify(got) !== JSON.stringify(truth);
