@@ -98,3 +98,18 @@ The two active xStock exits (NKE `2f674348…` 01:28Z, VICI `9cbecbbb…` 01:41Z
 **Objective 7 — RTB `GEO_DROP`:** `console.log` ⇒ `out.log` stream. 0 lines in every `out__*` archive and `out.log` from 2026-11-30 00:01Z to 2026-12-07 05:03Z — **pre-deploy 0/day, post-deploy 0/day, within range.** ⚠️ No known positive in reach (the scope pre-measured 1 floor failure in 4,112 matched rows over 7 days), so this zero is consistent with the criterion but the instrument is not proven live.
 
 **Still owed:** objective 5 ACTIVE leg (needs a filled ACTIVE xStock open on this build); objective 6 term (no instrument — Step 8 question for Langston); Chrome UI check on a trades tab. A restart before the next filled xStock open does not void these reads; it voids nothing already recorded here.
+
+## UI check 2026-12-07 ~05:10Z — Claude-in-Chrome, Virtual Simulations (`/virtual-simulations`), browser clock Europe/Warsaw (UTC+1)
+
+- **No ATR surface on the trades tabs.** The Closed and Open Trades tables have 30 columns, and none of them carries ATR (header read by script). The UI can therefore show that the affected xStock rows render, but it cannot show the ATR value itself. The ATR evidence stays the database cells above.
+- **Closed Trades** (3,000 rows, last 7 days): the post-deploy RBLX `vts_xstock_spot_1796608347304_97czr2t` renders whole. The row reads 12/07 02:52 → 03:11 local (01:52 → 02:11Z), 19m, STOP LOSS. Entry $60.2802, exit $59.6000, target $61.5509, stop $59.6449, net −$1.89. That matches the stored SL 59.64486 and the 59.60 fill recorded above. The pre-deploy NKE and VICI rows render the same way.
+- **Open Trades**: 358 rows, 283 of them xStock, with 0 rows showing `$--` or `NaN`. Samples PALL (03:21Z), FFIV (03:10Z) and FTNT (02:47Z) render with entry, current, target and stop.
+- **Population check behind the screen, `dt-sql` 05:1xZ:** `vts_open_trades` xStock opened after 2026-12-05T03:20:57Z:
+  - own lane: 5 closed + 7 open = **12**, all `atrAtOpen` > 0, 0 zero or null;
+  - shadow lane: 2 + 2 = **4**, all > 0.
+
+  These are the same 12 and 4 as the 05:00Z read. The other 243 open own-lane rows were opened before the deploy (12-02..12-05) and carried over the weekend. The UI's 283 is a different object (it includes twin rows) and is not compared.
+
+**Step 7 for this batch is complete on what the data allows.** Two legs remain open, and both go to Step 8:
+- objective 5, the ACTIVE leg, is NOT EXERCISED — there has been no filled ACTIVE xStock open on this build;
+- objective 6, the volatility term, has no instrument.
