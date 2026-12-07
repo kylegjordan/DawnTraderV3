@@ -1288,6 +1288,31 @@ check("the floor holds (rule says 2, the plan runs 4): floor_binds True, below_f
 check("a plan that walks below the floor for the 900 s assert says so: below_floor True, floor_binds False",
       below.get("windows", 9) < 4 and below.get("below_floor") is True and below.get("floor_binds") is False, below)
 
+print("== 11b.1 P6: the P5 rate driven through tick() - the plan the controller builds reads the de-leaked rate")
+# The P5 checks above call trailing_launch_rate directly. This drives the production path (pre-audit §2 P6): a tick with
+# no plan reads the switch log itself (`read_switches`) and builds the plan from the rate it gets back.
+
+
+def _p6_rate(write_log):
+    reset(); enable()
+    if write_log:
+        with open(config.BIRTHCAP_SWITCHES, "a", encoding="utf-8") as fh:
+            for r6 in recs:                                     # §11's 7 capped days: ON 18 h, OFF 6 h
+                fh.write(json.dumps(r6) + NL)
+    for d in range(7, 0, -1):                                   # 300 ON-time rows a day + 60 leaked at 08:00 (OFF time)
+        ds = day0 - timedelta(days=d)
+        add_births([ds + timedelta(seconds=i * 50) for i in range(300)]
+                   + [ds + timedelta(hours=8, seconds=i * 30) for i in range(60)])
+    tick(Vendor(cycle=("2026-11-20", "2026-12-20")), day0 + timedelta(seconds=30))
+    return (store.load_state(birthcap.STATE, {}).get("plan") or {}).get("launch_rate_per_day")
+
+
+_p6_with, _p6_without = _p6_rate(True), _p6_rate(False)
+check("through tick(): the plan's launch rate excludes the 60 leaked births a day (400, not 480)",
+      _p6_with == 400.0, _p6_with)
+check("CONTROL through tick(): with an empty switch log the same files plan at the raw 360 (the log removes the leak)",
+      _p6_without == 360.0, _p6_without)
+
 print("== 11c. P4: the spend-ahead replan, once per UTC day (B-BIRTHCAP-OFF-GUARD OBJ-4; Langston 1579238227125080168)")
 # One plan, built so every operand shows: 29,600 births + 2,400 switching + 1,000 rpc = 33,000 credits a day, reserve
 # 5,000, made at 11-27 12:00:30 — so the first check of 11-29 (00:00:30) is EXACTLY 1.5 days later: expected 49,500.

@@ -368,6 +368,9 @@ MUTANTS = [
        '    finally:\n        pass')]),
     ("P4: a fired check does not replan", T,
      [("birthcap.py", '    if fired:\n        _flag_replan(st, "spend-ahead:%s" % hour)', '    if fired:\n        pass')]),
+    # ── B-BIRTHCAP-OFF-GUARD P6: the P5 rate reaches the plan through tick() ──
+    ("P6: tick plans from the raw rate (the switch log is not passed)", T,
+     [("birthcap.py", '            launch = trailing_launch_rate(now, rate_records)', '            launch = trailing_launch_rate(now, None)')]),
 ]
 files = sorted({f for _n, _t, edits in MUTANTS for f, _a, _b in edits})
 orig = {f: open(os.path.join(PKG, f), encoding="utf-8").read() for f in files}
