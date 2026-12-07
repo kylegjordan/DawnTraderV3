@@ -1,0 +1,5 @@
+asset_class,n,filled,net,never_filled,taker_entries,taker_exits,first_close,last_close
+crypto_spot,103,99,-5.743308,4,69,58,2026-09-15 04:37:18.548+00,2026-09-28 14:52:05.88+00
+xstock_spot,41,40,-28.426460,1,39,27,2026-09-14 23:21:33.286+00,2026-09-28 19:54:24+00
+,144,139,-34.169768,5,108,85,2026-09-14 23:21:33.286+00,2026-09-28 19:54:24+00
+admission_basis,asset_class,n,net

@@ -1,0 +1,8 @@
+asset_class,leg,n,median_delta_pct,mean_delta_pct,p90_delta_pct,verdict
+crypto_spot,entry,69,-0.050000,0.176916,0.993970,PASS
+crypto_spot,exit,58,0.067151,0.157148,0.483695,FAIL
+xstock_spot,entry,39,-0.072584,-0.025777,0.055552,INCONCLUSIVE (n<50)
+xstock_spot,exit,27,-0.056993,0.307954,1.900219,INCONCLUSIVE (n<50)
+asset_class,taker_entries,entry_ungraded,taker_exits,exit_ungraded,maker_entry_nonzero,maker_exit_nonzero
+crypto_spot,69,0,58,0,0,0
+xstock_spot,39,0,27,0,0,0

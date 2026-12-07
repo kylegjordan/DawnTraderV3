@@ -1,0 +1,89 @@
+====================================================================================================
+SCOPE BOOK (all classes, one period clock) · window [2026-09-14T21:46:59+00:00, 2026-09-28T21:46:59+00:00) · rows 144 (filled 139, never_filled 5) · starting equity 824.11
+LIMITATION: realized only - open inventory NOT marked; dependence-aware interval NOT computed (r4:492).
+PERIODS - close at the earlier of UTC month-end or the 20th filled close; ties at the 20th close's instant stay
+  P1  09-14 21:46:59 -> 09-16 08:15:02  20th close     1.44 days · sessions 3 · filled  20 (+0 never_filled) · net -25.691153 · return  -3.1174% · drawdown  3.9431%
+  P2  09-16 08:15:02 -> 09-18 13:34:54  20th close     2.22 days · sessions 3 · filled  20 (+0 never_filled) · net  -0.209545 · return  -0.0262% · drawdown  1.9954%
+  P3  09-18 13:34:54 -> 09-19 17:47:31  20th close     1.18 days · sessions 2 · filled  20 (+1 never_filled) · net  -3.499893 · return  -0.4385% · drawdown  1.7735%
+  P4  09-19 17:47:31 -> 09-20 13:39:52  20th close     0.83 days · sessions 2 · filled  20 (+1 never_filled) · net -55.745377 · return  -7.0146% · drawdown  8.5293%
+  P5  09-20 13:39:52 -> 09-23 14:13:15  20th close     3.02 days · sessions 4 · filled  20 (+1 never_filled) · net  24.663448 · return   3.3376% · drawdown  1.6620%
+  P6  09-23 14:13:15 -> 09-26 20:37:07  20th close     3.27 days · sessions 4 · filled  20 (+2 never_filled) · net   0.348986 · return   0.0457% · drawdown  7.2952%
+  P7  09-26 20:37:07 -> 09-28 21:46:59  OPEN at --end  2.05 days · sessions 3 · filled  19 (+0 never_filled) · net  25.963766 · return   3.3985% · drawdown  8.2949%   <- OPEN, not graded
+ROLLING SIX (r4:490) - completed periods only; overlapping windows share evidence and are NOT independent confirmations (r4:492)
+  parameters: margin over cash UNSET · period drawdown limit UNSET · profit-share cap UNSET · cash UNSET a year
+  periods 1-6 (11.95 days): positive 2/6 -> FAIL · compounded -7.2968% over cash UNSET -> UNGRADED · worst period drawdown 8.5293% -> UNGRADED
+    net -60.133534 <= 0: CANNOT QUALIFY; profit shares UNDEFINED. Largest absolute symbol loss GNOT/USD -44.528756
+    window verdict: FAIL
+ATTRIBUTION (r4:490) - whole record, reconciled to this scope's net -34.169768
+  symbol                 91 groups · reconciles YES (diff 0.00e+00) · unknown 0.000000
+      best: QNT/USD 61.8189 · NIL/USD 56.4110 · TREAD/USD 21.5822
+      worst: TRUST/USD -18.6085 · UL/USD -20.7618 · GNOT/USD -44.5288
+  session (UTC date)     15 groups · reconciles YES (diff -2.13e-14) · unknown 0.000000
+      best: 2026-09-27 81.8952 · 2026-09-23 30.8654 · 2026-09-21 23.3258
+      worst: 2026-09-20 -32.5632 · 2026-09-19 -39.5774 · 2026-09-28 -63.3707
+  decision-time regime    5 groups · reconciles YES (diff 0.00e+00) · unknown 0.000000
+      best: HIGH_VOLATILITY_UNSTABLE 1.4738 · RANGE_BOUND_STABLE -0.7823 · IMPULSE_EXPANSION -3.4079
+      worst: IMPULSE_EXPANSION -3.4079 · STRUCTURAL_TRANSITION -9.1981 · TREND_FRIENDLY_STABLE -22.2553
+  strategy               10 groups · reconciles YES (diff 0.00e+00) · unknown 0.000000
+      best: strong_bull_trend 65.2185 · inside_bar_reversal 8.3026 · defensive_hedge 5.5546
+      worst: pivot_shift -23.1358 · vwap_pullback -28.2931 · sma_trend_ride -36.8723
+  asset class             2 groups · reconciles YES (diff -3.55e-14) · unknown 0.000000
+      best: crypto_spot -5.7433 · xstock_spot -28.4265
+SENSITIVITY - fixed-calendar view, UTC months (r4:492)
+  2026-09  filled 139 · net -34.169768 · return -4.1463% (PARTIAL month: 2026-09-14T21:46:59+00:00 -> 2026-09-28T21:46:59+00:00)
+====================================================================================================
+SCOPE crypto_spot · window [2026-09-14T21:46:59+00:00, 2026-09-28T21:46:59+00:00) · rows 103 (filled 99, never_filled 4) · starting equity 824.11
+LIMITATION: realized only - open inventory NOT marked; dependence-aware interval NOT computed (r4:492).
+PERIODS - close at the earlier of UTC month-end or the 20th filled close; ties at the 20th close's instant stay
+  P1  09-14 21:46:59 -> 09-19 06:40:03  20th close     4.37 days · sessions 5 · filled  20 (+0 never_filled) · net  13.694913 · return   1.6618% · drawdown  1.4937%
+  P2  09-19 06:40:03 -> 09-20 02:50:32  20th close     0.84 days · sessions 2 · filled  20 (+1 never_filled) · net -49.574147 · return  -5.9171% · drawdown  6.3051%
+  P3  09-20 02:50:32 -> 09-22 20:00:14  20th close     2.72 days · sessions 3 · filled  20 (+1 never_filled) · net  13.778721 · return   1.7481% · drawdown  3.4912%
+  P4  09-22 20:00:14 -> 09-26 16:47:58  20th close     3.87 days · sessions 5 · filled  20 (+2 never_filled) · net  -6.730303 · return  -0.8392% · drawdown  6.9461%
+  P5  09-26 16:47:58 -> 09-28 21:46:59  OPEN at --end  2.21 days · sessions 3 · filled  19 (+0 never_filled) · net  23.087508 · return   2.9031% · drawdown  7.6251%   <- OPEN, not graded
+ROLLING SIX (r4:490) - completed periods only; overlapping windows share evidence and are NOT independent confirmations (r4:492)
+  parameters: margin over cash UNSET · period drawdown limit UNSET · profit-share cap UNSET · cash UNSET a year
+  PROGRESS - partial record: 4 of 6 completed periods. No rolling six exists; nothing is graded.
+ATTRIBUTION (r4:490) - whole record, reconciled to this scope's net -5.743308
+  symbol                 54 groups · reconciles YES (diff 1.78e-15) · unknown 0.000000
+      best: QNT/USD 61.8189 · NIL/USD 56.4110 · TREAD/USD 21.5822
+      worst: DOG/USD -16.5216 · TRUST/USD -18.6085 · GNOT/USD -44.5288
+  session (UTC date)     14 groups · reconciles YES (diff -2.31e-14) · unknown 0.000000
+      best: 2026-09-27 81.8952 · 2026-09-23 26.0017 · 2026-09-21 20.1007
+      worst: 2026-09-20 -33.4535 · 2026-09-19 -34.1940 · 2026-09-28 -60.6412
+  decision-time regime    4 groups · reconciles YES (diff -3.55e-15) · unknown 0.000000
+      best: HIGH_VOLATILITY_UNSTABLE 1.4738 · IMPULSE_EXPANSION -1.7946 · TREND_FRIENDLY_STABLE -2.4979
+      worst: IMPULSE_EXPANSION -1.7946 · TREND_FRIENDLY_STABLE -2.4979 · STRUCTURAL_TRANSITION -2.9247
+  strategy                9 groups · reconciles YES (diff -4.44e-15) · unknown 0.000000
+      best: strong_bull_trend 65.2185 · inside_bar_reversal 8.3026 · defensive_hedge 5.5546
+      worst: morning_star -11.1615 · pivot_shift -19.5180 · sma_trend_ride -35.2590
+  asset class             1 groups · reconciles YES (diff -3.02e-14) · unknown 0.000000
+      best: crypto_spot -5.7433
+SENSITIVITY - fixed-calendar view, UTC months (r4:492)
+  2026-09  filled  99 · net -5.743308 · return -0.6969% (PARTIAL month: 2026-09-14T21:46:59+00:00 -> 2026-09-28T21:46:59+00:00)
+====================================================================================================
+SCOPE xstock_spot · window [2026-09-14T21:46:59+00:00, 2026-09-28T21:46:59+00:00) · rows 41 (filled 40, never_filled 1) · starting equity 824.11
+LIMITATION: realized only - open inventory NOT marked; dependence-aware interval NOT computed (r4:492).
+PERIODS - close at the earlier of UTC month-end or the 20th filled close; ties at the 20th close's instant stay
+  P1  09-14 21:46:59 -> 09-16 13:43:00  20th close     1.66 days · sessions 3 · filled  20 (+0 never_filled) · net -22.261135 · return  -2.7012% · drawdown  3.5269%
+  P2  09-16 13:43:00 -> 09-28 19:54:24  20th close    12.26 days · sessions 8 · filled  20 (+1 never_filled) · net  -6.165325 · return  -0.7689% · drawdown  1.9552%
+  P3  09-28 19:54:24 -> 09-28 21:46:59  OPEN at --end  0.08 days · sessions 0 · filled   0 (+0 never_filled) · net   0.000000 · return   0.0000% · drawdown  0.0000%   <- OPEN, not graded
+ROLLING SIX (r4:490) - completed periods only; overlapping windows share evidence and are NOT independent confirmations (r4:492)
+  parameters: margin over cash UNSET · period drawdown limit UNSET · profit-share cap UNSET · cash UNSET a year
+  PROGRESS - partial record: 2 of 6 completed periods. No rolling six exists; nothing is graded.
+ATTRIBUTION (r4:490) - whole record, reconciled to this scope's net -28.426460
+  symbol                 37 groups · reconciles YES (diff 0.00e+00) · unknown 0.000000
+      best: DEO/USD 11.0382 · MRVL/USD 6.3552 · NTES/USD 6.1315
+      worst: LOW/USD -5.3525 · IFF/USD -10.2946 · UL/USD -20.7618
+  session (UTC date)     10 groups · reconciles YES (diff -3.55e-15) · unknown 0.000000
+      best: 2026-09-17 9.3015 · 2026-09-23 4.8638 · 2026-09-21 3.2250
+      worst: 2026-09-16 -9.5877 · 2026-09-18 -10.2946 · 2026-09-15 -14.4780
+  decision-time regime    4 groups · reconciles YES (diff 0.00e+00) · unknown 0.000000
+      best: RANGE_BOUND_STABLE -0.7823 · IMPULSE_EXPANSION -1.6133 · STRUCTURAL_TRANSITION -6.2734
+      worst: IMPULSE_EXPANSION -1.6133 · STRUCTURAL_TRANSITION -6.2734 · TREND_FRIENDLY_STABLE -19.7574
+  strategy                5 groups · reconciles YES (diff 0.00e+00) · unknown 0.000000
+      best: morning_star -0.6170 · range_trading -0.7823 · sma_trend_ride -1.6133
+      worst: sma_trend_ride -1.6133 · pivot_shift -3.6178 · vwap_pullback -21.7960
+  asset class             1 groups · reconciles YES (diff -3.55e-15) · unknown 0.000000
+      best: xstock_spot -28.4265
+SENSITIVITY - fixed-calendar view, UTC months (r4:492)
+  2026-09  filled  40 · net -28.426460 · return -3.4494% (PARTIAL month: 2026-09-14T21:46:59+00:00 -> 2026-09-28T21:46:59+00:00)

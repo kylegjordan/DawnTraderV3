@@ -1,0 +1,55 @@
+paper-standard bootstrap - input trades_control.out.csv - 144 rows - seed 20261207 - resamples 10000
+====================================================================================================
+SCOPE: crypto_spot   population: 103 closed organic paper rows = 99 filled + 4 never_filled (dropped from every gated stat)
+  closes 2026-09-15T04:37:18.548000+00:00 -> 2026-09-28T14:52:05.880000+00:00 ; span 13.43 days ; days used for S1 = 14.00 (registered window)
+S1  filled 99 (bar >= 150) ; days 14.00 (bar >= 21) -> NOT MET
+S2  total realized net $-5.743308 -> <= 0 (FAIL on the total-net leg) ; mean net_pct 0.031616 ; n 99 ; resamples 10000 ; seed 20261207
+  option A  80% lower bound: BCa -0.631158 | percentile -0.660860 | studentized -0.643178  (z0 0.0110, a 0.01652, BCa quantile 0.2095) ; bar > -0.27 ; spread 0.0297 -> FAIL
+  option B  90% lower bound: BCa -0.955036 | percentile -0.992837 | studentized -0.963884  (z0 0.0110, a 0.01652, BCa quantile 0.1087) ; bar > 0.00 ; spread 0.0378 -> FAIL
+S3  removal of the k largest winners, ranked by net_pct (judgement call: by %, the bounded statistic)
+  k=0  A BCa -0.631158 FAIL | B BCa -0.955036 FAIL
+  k=1  A BCa -0.923383 FAIL | B BCa -1.259233 FAIL   <- GATED (k=1)
+  k=2  A BCa -1.158229 FAIL | B BCa -1.475802 FAIL
+  k=3  A BCa -1.368568 FAIL | B BCa -1.686612 FAIL
+  k=5  A BCa -1.664455 FAIL | B BCa -1.960039 FAIL
+  top-5 winners (by $) sum $156.867445 ; share of net undefined (net <= 0)
+  largest LOSS (by %) removed, published only (a FAIL that flips to PASS stays a FAIL): A BCa -0.316989 FAIL | B BCa -0.629982 FAIL
+  largest loss / mean loss: dollars 7.90x ; percent 4.55x ; trigger > 10x -> no trigger
+S4  peak-to-trough of cumulative realized net $81.619043 = 9.9039% of balance $824.11 (bar <= 8%) -> FAIL ; final cum $-5.743308
+    kill-switch half: read guardrails_v2.kill_switch_tripped_at (null or before the window start = no trip)
+====================================================================================================
+SCOPE: xstock_spot   population: 41 closed organic paper rows = 40 filled + 1 never_filled (dropped from every gated stat)
+  closes 2026-09-14T23:21:33.286000+00:00 -> 2026-09-28T19:54:24+00:00 ; span 13.86 days ; days used for S1 = 14.00 (registered window)
+S1  filled 40 (bar >= 100) ; days 14.00 (bar >= 30) -> NOT MET
+S2  total realized net $-28.426460 -> <= 0 (FAIL on the total-net leg) ; mean net_pct -0.338194 ; n 40 ; resamples 10000 ; seed 20261207
+  option A  80% lower bound: BCa -0.802143 | percentile -0.741849 | studentized -0.815236  (z0 -0.0436, a -0.03418, BCa quantile 0.1694) ; bar > -0.27 ; spread 0.0734 -> FAIL
+  option B  90% lower bound: BCa -1.047181 | percentile -0.966046 | studentized -1.080788  (z0 -0.0436, a -0.03418, BCa quantile 0.0761) ; bar > 0.00 ; spread 0.1147 -> FAIL
+S3  removal of the k largest winners, ranked by net_pct (judgement call: by %, the bounded statistic)
+  k=0  A BCa -0.802143 FAIL | B BCa -1.047181 FAIL
+  k=1  A BCa -0.976342 FAIL | B BCa -1.251673 FAIL   <- GATED (k=1)
+  k=2  A BCa -1.133374 FAIL | B BCa -1.386263 FAIL
+  k=3  A BCa -1.239499 FAIL | B BCa -1.517456 FAIL
+  k=5  A BCa -1.494664 FAIL | B BCa -1.781757 INCONCLUSIVE (bounds disagree by 0.2908 > 0.27)
+  top-5 winners (by $) sum $32.521043 ; share of net undefined (net <= 0)
+  largest LOSS (by %) removed, published only (a FAIL that flips to PASS stays a FAIL): A BCa -0.330796 FAIL | B BCa -0.496021 FAIL
+  largest loss / mean loss: dollars 6.68x ; percent 6.42x ; trigger > 10x -> no trigger
+S4  peak-to-trough of cumulative realized net $41.480391 = 5.0334% of balance $824.11 (bar <= 8%) -> PASS ; final cum $-28.426460
+    kill-switch half: read guardrails_v2.kill_switch_tripped_at (null or before the window start = no trip)
+====================================================================================================
+SCOPE: BOOK (all classes; S1 is per class)   population: 144 closed organic paper rows = 139 filled + 5 never_filled (dropped from every gated stat)
+  closes 2026-09-14T23:21:33.286000+00:00 -> 2026-09-28T19:54:24+00:00 ; span 13.86 days ; days used for S1 = 14.00 (registered window)
+S1  no per-class bar for scope 'BOOK (all classes; S1 is per class)' (S1 is per class)
+S2  total realized net $-34.169768 -> <= 0 (FAIL on the total-net leg) ; mean net_pct -0.074804 ; n 139 ; resamples 10000 ; seed 20261207
+  option A  80% lower bound: BCa -0.572402 | percentile -0.578045 | studentized -0.567647  (z0 -0.0015, a 0.01517, BCa quantile 0.2021) ; bar > -0.27 ; spread 0.0104 -> FAIL
+  option B  90% lower bound: BCa -0.816757 | percentile -0.830721 | studentized -0.811938  (z0 -0.0015, a 0.01517, BCa quantile 0.1038) ; bar > 0.00 ; spread 0.0188 -> FAIL
+S3  removal of the k largest winners, ranked by net_pct (judgement call: by %, the bounded statistic)
+  k=0  A BCa -0.572402 FAIL | B BCa -0.816757 FAIL
+  k=1  A BCa -0.771938 FAIL | B BCa -1.006774 FAIL   <- GATED (k=1)
+  k=2  A BCa -0.922091 FAIL | B BCa -1.152429 FAIL
+  k=3  A BCa -1.096343 FAIL | B BCa -1.308862 FAIL
+  k=5  A BCa -1.282869 FAIL | B BCa -1.497329 FAIL
+  top-5 winners (by $) sum $156.867445 ; share of net undefined (net <= 0)
+  largest LOSS (by %) removed, published only (a FAIL that flips to PASS stays a FAIL): A BCa -0.337425 FAIL | B BCa -0.571386 FAIL
+  largest loss / mean loss: dollars 9.13x ; percent 5.63x ; trigger > 10x -> no trigger
+S4  peak-to-trough of cumulative realized net $103.988293 = 12.6183% of balance $824.11 (bar <= 8%) -> FAIL ; final cum $-34.169768
+    kill-switch half: read guardrails_v2.kill_switch_tripped_at (null or before the window start = no trip)
