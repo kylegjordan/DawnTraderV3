@@ -32,11 +32,13 @@ import {
   longRoundTrip,
   lowerBound,
   getRefusalOutcomeStats,
+  quoteProblem,
   runRefusalOutcomePass,
   sourceWindowFrom,
   startRefusalOutcomeResolver,
   stopRefusalOutcomeResolver,
   type Buckets,
+  type Quote,
   type Tick,
 } from '../../services/data-archive/refusal-outcome-resolver';
 import { pool } from '../../db';
@@ -331,5 +333,34 @@ describe('countUnfinalizedPastExpiry (Step-4 C-2)', () => {
   it('is zero when every due row was finalized', () => {
     const pending = [{ decidedMs: due }, { decidedMs: due - 5 }];
     expect(countUnfinalizedPastExpiry(pending, pending.map((p) => ({ p })), cutoff)).toBe(0);
+  });
+});
+
+describe('quoteProblem: a blocked row records the gap it observed (Step 9 r2 S-2)', () => {
+  const T = 'crypto_ticker_snapshots';
+  const q = (over: Partial<Quote>): Quote => ({ receiptAgeMs: 40_000, withinCeiling: true, ask: 10, bid: 9.9, last: 10, ...over });
+  it('no snapshot at all: blocked, and the age is NULL because nothing was observed', () => {
+    expect(quoteProblem(undefined, 75_000, T)).toEqual({ detail: `no ${T} snapshot at or before decided_at`, receiptAgeMs: null });
+  });
+  it('a snapshot older than the ceiling: blocked, and the age it observed is kept', () => {
+    const r = quoteProblem(q({ receiptAgeMs: 101_421_000, withinCeiling: false }), 75_000, T);
+    expect(r).toEqual({
+      detail: `the latest ${T} snapshot at or before decided_at is older than the 75000 ms receipt-age ceiling`,
+      receiptAgeMs: 101_421_000,
+    });
+  });
+  it('the ceiling decision is the SQL flag, not the rounded age', () => {
+    expect(quoteProblem(q({ receiptAgeMs: 75_000, withinCeiling: false }), 75_000, T)?.receiptAgeMs).toBe(75_000);
+    expect(quoteProblem(q({ receiptAgeMs: 75_000, withinCeiling: true }), 75_000, T)).toBeNull();
+  });
+  it('in the ceiling with neither ask nor last: blocked with its age', () => {
+    expect(quoteProblem(q({ ask: null, last: null }), 75_000, T)).toEqual({
+      detail: 'the entry snapshot carries neither an ask nor a last price',
+      receiptAgeMs: 40_000,
+    });
+  });
+  it('in the ceiling with an ask, or with only a last: usable', () => {
+    expect(quoteProblem(q({}), 75_000, T)).toBeNull();
+    expect(quoteProblem(q({ ask: null }), 75_000, T)).toBeNull();
   });
 });

@@ -40,8 +40,9 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
       process.exitCode = 1;
     })
     // End the process ourselves. This script's import graph (refusal-capture -> signal-eval-archiver ->
-    // would-admit-cache -> signal_quality_evaluator) starts the performance monitor's and the data aggregator's
-    // intervals at module load, and they hold the event loop open after the pool closes. Step 7 found the pass
-    // finished and the process never exited. process.exit() with no argument uses process.exitCode.
+    // would-admit-cache -> signal_quality_evaluator) loads data-aggregator.ts, whose singleton constructor starts a
+    // 30 s flush and a 15 min aggregate interval at module load (neither unref'd); they hold the event loop open after
+    // the pool closes. Step 7 found the pass finished and the process never exited. process.exit() with no argument
+    // uses process.exitCode, so a failed pass still exits 1.
     .finally(() => process.exit());
 }

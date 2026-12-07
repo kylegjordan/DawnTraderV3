@@ -17,6 +17,9 @@
  *       ask present ⇒ entry at the ask, the walk reads the BID, the exit books at the bid → 'Fill-bounded for economic bound'
  *       no ask, last present ⇒ entry and walk on LAST, no fees → 'Price-only for movement only'
  *       no snapshot inside the ceiling, or neither ask nor last ⇒ 'Data-blocked until refusal instrument passes'
+ *     A snapshot older than the ceiling still reports its age: the Data-blocked row stores the gap it observed in
+ *     entry_ref_receipt_age_ms, so the ceiling can be re-tuned from the rows it blocked (Step 9 r2 S-2, Langston
+ *     1579395126495682561). Only a refusal with NO snapshot at or before decided_at stores a NULL age.
  *   - THE WALK: from decided_at (exclusive) to decided_at + 14 days. The first tick whose walked price is at or below
  *     the stop, or at or above the target, ends it. Stop is tested before target on every tick. Minute buckets of
  *     min/max narrow the search; the crossing itself is always resolved on the ticks of its minute.
@@ -411,28 +414,34 @@ async function readShadowEvRejects(cutoffMs: number, windowMs: number): Promise<
 // Entry quote, walk, freeze
 // ─────────────────────────────────────────────────────────────────────────────
 
-interface Quote {
+export interface Quote {
   receiptAgeMs: number;
+  /** captured_at >= decided_at - ceiling, compared in SQL at full timestamp precision (the bound used before S-2). */
+  withinCeiling: boolean;
   ask: number | null;
   /** Step-4 C-4: the same snapshot's bid, stored as entry_ref_bid so the spread at decision time is recoverable. */
   bid: number | null;
   last: number | null;
 }
 
-/** Latest snapshot at or before each decided_at, inside the ceiling. Map key = index into `rows`. */
+/**
+ * Latest snapshot at or before each decided_at, of ANY age, flagged for whether it is inside the ceiling. No lower
+ * bound in the lateral: the same round trip yields the gate decision and the observed gap (Step 9 r2 S-2). The read
+ * is still one backward index step per row. Map key = index into `rows`.
+ */
 async function readEntryQuotes(table: string, rows: Pending[], ceilingMs: number): Promise<Map<number, Quote>> {
   const out = new Map<number, Quote>();
   for (let off = 0; off < rows.length; off += QUOTE_CHUNK) {
     const chunk = rows.slice(off, off + QUOTE_CHUNK);
     const res = await pool.query(
       `SELECT q.ord, (extract(epoch FROM (q.t - s.captured_at)) * 1000)::float8 AS age_ms,
+              (s.captured_at >= q.t - make_interval(secs => $3::float8 / 1000)) AS within,
               s.ask::text AS ask, s.bid::text AS bid, s.last::text AS last
          FROM unnest($1::text[], $2::timestamptz[]) WITH ORDINALITY AS q(sym, t, ord)
          CROSS JOIN LATERAL (
               SELECT x.captured_at, x.ask, x.bid, x.last FROM ${table} x
                WHERE x.symbol = q.sym
                  AND x.captured_at <= q.t
-                 AND x.captured_at >= q.t - make_interval(secs => $3::float8 / 1000)
                ORDER BY x.captured_at DESC
                LIMIT 1) s`,
       [chunk.map((r) => r.symbol), chunk.map((r) => r.decidedAtText), ceilingMs],
@@ -440,6 +449,7 @@ async function readEntryQuotes(table: string, rows: Pending[], ceilingMs: number
     for (const r of res.rows) {
       out.set(off + Number(r.ord) - 1, {
         receiptAgeMs: Math.round(Number(r.age_ms)),
+        withinCeiling: r.within === true,
         ask: finitePositiveOrNull(r.ask),
         bid: finitePositiveOrNull(r.bid),
         last: finitePositiveOrNull(r.last),
@@ -501,6 +511,28 @@ interface Outcome {
 
 function blocked(detail: string, receiptAgeMs: number | null = null): Outcome {
   return { grade: GRADE_DATA_BLOCKED, detail, entryRefPrice: null, entryRefBid: null, receiptAgeMs, exit: null, feeRate: null, econ: null };
+}
+
+/**
+ * Why an entry quote cannot be used, or null when it can. A quote older than the ceiling returns its age, so the
+ * Data-blocked row records the distance it observed and not only the bound it applied (Step 9 r2 S-2).
+ */
+export function quoteProblem(
+  q: Quote | undefined,
+  ceilingMs: number,
+  table: string,
+): { detail: string; receiptAgeMs: number | null } | null {
+  if (!q) return { detail: `no ${table} snapshot at or before decided_at`, receiptAgeMs: null };
+  if (!q.withinCeiling) {
+    return {
+      detail: `the latest ${table} snapshot at or before decided_at is older than the ${ceilingMs} ms receipt-age ceiling`,
+      receiptAgeMs: q.receiptAgeMs,
+    };
+  }
+  if (q.ask === null && q.last === null) {
+    return { detail: 'the entry snapshot carries neither an ask nor a last price', receiptAgeMs: q.receiptAgeMs };
+  }
+  return null;
 }
 
 export interface ResolverStats {
@@ -588,13 +620,15 @@ async function resolveSymbol(
       continue;
     }
     const q = quotes.get(p);
-    if (!q) {
-      out.push({ p, o: blocked(`no ${table} snapshot at or before decided_at within the ${ceilingMs} ms receipt-age ceiling`) });
+    const qp = quoteProblem(q, ceilingMs, table);
+    if (qp) {
+      out.push({ p, o: blocked(qp.detail, qp.receiptAgeMs) });
       continue;
     }
-    if (q.ask !== null) walks.bid.push({ p, q, entry: q.ask });
-    else if (q.last !== null) walks.last.push({ p, q, entry: q.last });
-    else out.push({ p, o: blocked('the entry snapshot carries neither an ask nor a last price', q.receiptAgeMs) });
+    // quoteProblem returns null only for a present, in-ceiling quote carrying an ask or a last.
+    const quote = q as Quote;
+    if (quote.ask !== null) walks.bid.push({ p, q: quote, entry: quote.ask });
+    else walks.last.push({ p, q: quote, entry: quote.last as number });
   }
 
   for (const field of ['bid', 'last'] as const) {
