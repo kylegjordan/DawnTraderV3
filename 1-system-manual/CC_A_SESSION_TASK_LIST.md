@@ -1,4 +1,4 @@
-# CC-A (OLD Claude) — SESSION TASK LIST — plain language, as of 2026-12-06
+# CC-A (OLD Claude) — SESSION TASK LIST — plain language, as of 2026-12-07
 
 > ⛔ **YOUR ORDER COMES FROM `MASTER_PLAN.md` §2, "OLD Claude (CC-A)" (KD-218, Kyle 2026-12-06). PM owns and changes it; where this list and the master plan differ, the master plan wins. Ask PM for any change.**
 
@@ -19,9 +19,9 @@
 |---|---|---|---|
 | 1 | `B-SYMBOL-CLASS-IDENTITY` (row 19) follow-up 2 — finish: Step 11 | ✅ CLOSED 2026-12-07 — Step 11 CONFIRMED by Langston (`1579342217196077077`); report `Batch Completion/B_SYMBOL_CLASS_IDENTITY_COMPLETION_REPORT.md` | r4 owner row |
 | 2 | Protect the dated returns: the overnight-restart condition, the `B-DB-SIZE-RELIEF` readings (Dec 30, Dec 31, Jan 4), the `#441` watch | WATCHES — return obligations, never a reason to idle | r4 owner row |
-| 3 | ▶ Row 152 Step 1 — the Net Expectancy refusal-instrument design plus the capture and replay proof that must pass before the REJECTED window opens (CC-C supplies 8a/8b refusal and stale-book attribution) | **STARTED 2026-12-06, in the row-19 wait** — early under r4's §3 exception; the fit stays in A4 after row 125 | r4 §3 exception + CC-A displacement |
+| 3 | ▶ Row 152 Step 1 — the Net Expectancy refusal-instrument design plus the capture and replay proof that must pass before the REJECTED window opens (CC-C supplies 8a/8b refusal and stale-book attribution) | **`B-NETEV-REFUSAL-INSTRUMENT` — STEP 10 (governance) 2026-12-07, Step 11 next.** Live `bf656884c`; Langston Step 8 PROCEED (`1579424690898739276`). The instrument is built and proven; window-level accounting (OBJ-5(c)) is held as an item on `B-VTS-REPLAY-GAPS` (order 5, `#1265`). The fit stays in A4 after row 125 | r4 §3 exception + CC-A displacement |
 | 4 | Row 119a `B-TICKER-OUTAGE-HOLD` | QUEUED — waits on CC-B's row 119 `#1032` fix; takes its slot the moment it is eligible | KD-104 |
-| 5 | §0a list 4 `B-VTS-REPLAY-GAPS` | QUEUED — next after those predecessors; its open-trade proof is a release condition for row 152's replay | KD-114, r4 |
+| 5 | §0a list 4 `B-VTS-REPLAY-GAPS` | QUEUED — next after those predecessors; its open-trade proof is a release condition for row 152's replay, and it carries row 152's held OBJ-5(c) window accounting as an item (`#1265`) | KD-114, r4 |
 | 6 | Row 101m mechanics audit | QUEUED — when row 100's other predecessors clear | KD-22, r4 |
 | 7 | Row 1a `B-PRUNE-REASON-AUDIT` | ✅ CLOSED 2026-12-07 — Step 11 CONFIRMED by Langston (1579307946653786153); report `Batch Completion/B_PRUNE_REASON_AUDIT_COMPLETION_REPORT.md` | r4 PM check; OLD 1579237663888773253 |
 | 8 | A4: rows 126-128, then 141a → audit-selected 141b before the affected xStock/score/gate studies; row 152's fit after row 125; row 154 opened at 125 only where exploration could resolve a decision | QUEUED | r4 owner row |

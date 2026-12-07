@@ -340,6 +340,17 @@ NetRewardToRisk = NetEV / DistStop     // (if DistStop > 0)
 - VTS Runner (simulation)
 - Trade Expectancy Gate (execution)
 
+### Every paper Net-EV refusal leaves a record (`B-NETEV-REFUSAL-INSTRUMENT`, row 152, live `bf656884c` 2026-12-07)
+
+The invariant above says what is refused; since 2026-12-07 the paper path also records **each refusal**, so a study can later ask what the market did after it. **Instrument only — the record never changes a decision.** Paper mode only; the VTS refusal sites are out of scope.
+
+- **Where paper refuses on net expectancy (four sites).** **A0** — the signal orchestrator's class/leg entry fill-policy refusal **before** the SQE (the main site since B8.5a; all `maker_not_positive` at registration, about 15-40 thousand a day; see P1c below). **A1** — the SQE refusal; ⚠️ about 99% of its rows are concurrency refusals, not Net-EV, so a Net-EV count must filter on `reason`. **B1** — the RTB refresh's SQE revalidation eviction. **C1** — the active execution engine's paper shadow Net-EV backstop.
+- **One record = one decision at one site in one cycle**, keyed by the attempt id (`signalId`); a pair refused every cycle makes many records and one decision, so a decision count collapses repeats first. A refusal with no attempt id or no asset-class stamp is not written and is counted.
+- **The outcome grade** is written once, later, by the outcome resolver: **Fill-bounded / Price-only / Data-blocked / pending/expired** (KD-184 r4). It reads only price snapshots captured at or before the refusal, and a quote older than the configured receipt-age ceiling grades Data-blocked rather than being used.
+- **A refusal joins to a trade in two hops** (refusal → `execution_attempt_audit` → `closed_trades`), so `execution_attempt_audit` is load-bearing for any refusal-vs-trade study.
+- **Not decision-grade yet across a window:** the every-attempt-in-exactly-one-state accounting waits for row 119a, B-VTS-REPLAY-GAPS (`#1265`/`#1266`) and CC-C's 8a fill-stage interface. Never pool records across a calibration epoch (`ADJUSTMENT_FRAMEWORK` epoch rule 7).
+- Components, tables, cadence and retention: System Impact Map, B70 section, the B-NETEV-REFUSAL-INSTRUMENT sub-entry. Study record: `B_NETEV_REFUSAL_INSTRUMENT_STUDY_RECORD.md`.
+
 ### EV-input provenance — where DI + dbsScore come from at the open-gate (reorg-B3, #233, 2026-06-24)
 
 The kernel's two pWin inputs are **captured at signal-selection time and frozen onto the queued signal**, not recomputed at the open-gate:
@@ -551,6 +562,8 @@ the population reorg-B2.3's floor calibration actually studies.
 **Lifecycle by leg.** Legacy pending entries without policy/placement retire unfilled; legacy target rests without policy clear while their positions remain open. A `maker_only` target rest clears on expiry and leaves the position open for a later target observation or stop; a `maker_preferred` target rest may convert to taker on expiry while preserving its policy through the closed row. Stops always pre-empt the target rest and take. VTS entries use the same policy, strict later-quote rule and durable placement; forbidden or independently inadmissible twins are suppressed. VTS target exits remain immediate and still have no target-rest lifecycle.
 
 **Release/analysis boundary.** The forward migration adds eight nullable/no-default provenance fields and exactly four required policy rows; the live rows were rechecked on 2026-10-15. Deterministic real-engine tests and red mutations are the functional proof; natural fills are follow-up evidence. Outcome analysis crossing the deploy splits on the durable policy stamp, not wall time alone. This batch creates no observation period or deployment hold; separately governed October/November windows continue through reviewed-build handoffs.
+
+**★ A0 IS A NET-EV REFUSAL SITE (`B-NETEV-REFUSAL-INSTRUMENT`, 2026-12-07).** When the class/leg fill policy leaves no admissible arm with positive net EV, the signal orchestrator refuses the signal **before** the SQE (reason `maker_not_positive` for every refusal at registration). That refusal is now recorded (`signal_eval_archive`, `reject_stage='fill_policy'`, with the attempt id) — see §3, "Every paper Net-EV refusal leaves a record". It is the largest of the four paper Net-EV refusal sites; the SQE sign check below sees only what A0 let through.
 
 **★ P19-B8.5a SUPERSEDE (2026-07-13, Kyle-ratified consensus; P1c tightened 2026-10-15): the net-EV ADMISSION lives IN the SQE.** The SQE performs a pure SIGN CHECK on the upstream-computed policy-selected `chosenNetEv` (fed at generation and the one surviving refresh). The historical fail-open-on-absence plus `[11.8B]` taker fallback applied only to pre-policy legacy rows; P1c policy-stamped queue rows must carry a finite selected EV, and both queue validation and promotion now reject absence/non-finite values rather than recomputing or substituting taker economics. Calc-free is preserved: the two-arm calculation and policy overlay run before the SQE; only the pass/fail check lives there. The `[11.8B]` open-gate remains a STILL-BLOCKS drift backstop; a reject there is the `EV_REJECT` gates-drifted alarm. The paragraph below describes the PRE-B8.5a topology and remains historical lineage.
 
