@@ -113,3 +113,18 @@ The two active xStock exits (NKE `2f674348…` 01:28Z, VICI `9cbecbbb…` 01:41Z
 **Step 7 for this batch is complete on what the data allows.** Two legs remain open, and both go to Step 8:
 - objective 5, the ACTIVE leg, is NOT EXERCISED — there has been no filled ACTIVE xStock open on this build;
 - objective 6, the volatility term, has no instrument.
+
+## Step 8 — Langston, objectives 1-4: PROCEED (Discord 1579381611592421477, 2026-12-07T06:18:41Z, read at `0f3e367da7d617da0033f656a2b5c3ca8cf974fa`)
+
+He re-derived every cell himself; none is ruled on reported fact. He confirmed `864127d7c…` is an ancestor of the running `63dd2aba7a65…` and that the ATR path is byte-unchanged between them. **His `Review` field is held until objectives 5-7.**
+
+**Two conditions, binding on the Step-11 report:**
+- **C-1** — the `active-execution-engine` × `xstock_spot` copy-discriminator cell of objective 4 is **UNMEASURED, not passed.** Its only rows (NKE 2026-11-24, VICI 12-04) are pre-deploy opens with no `atrAtOpen`. Successor: **PANW/USD `d2703ce7-54c7-4966-9eb1-5e8b509f715d`'s exit**, or the next post-deploy xStock paper fill that exits on price. No silence from this cell may be cited for it.
+- **C-2** — the objective-4 fill read straddles restart **728 → 729 at 2026-12-07T05:46:52.154Z** (build `63dd2aba7`, deploy by cc-a). The 05:00Z read above said 728 and that no longer holds. Report the fill rate **split at that instant**: pre 67/71 (94.4%), post 2/5 (40%), the post drop being 3 `mce_no_context` rows on `vts-runner` × `crypto_spot` (45/47 → 1/4). xStock cells 17/17 pre, 1/1 post.
+
+**Surfaced, folded into the Step-11 report (disposition 1, no new slot):** on `closed_trades`, `metadata.atr_at_open` survives only on `never_filled` closes (post-deploy 5/5 never_filled vs 0/9 filled-exit or open; pre-deploy crypto 10/10 vs 0/46, xStock 42/42 vs 0/216). Pre-existing and class-symmetric; mechanism unread ⇒ HYPOTHESIS. The key that carries the value on filled closes is `metadata.atr` — KD-169's forward study and KD-164's backtest key on `metadata.atr`.
+
+**Objectives 5-7 — state at 06:2xZ, for the dispatch that follows:**
+- **5, ACTIVE leg:** PANW/USD opened **06:00:28Z** (paper, after restart 729), `atr_at_open` = `atr` = 3.123185714285711, stop 480.58, target 508.69; the engine is evaluating it (121 `[3n.q7][XS_FRAME]` lines in `error.log`). ⚠️ **Its 0 `ATR_FLOOR` lines are NOT evidence:** both emit sites (`tec-evaluator.ts`, inside `if (!input.useTrailing || atrUnavailableForTrailing)`) log only on a stop or target HIT, so an open position emits none on either branch. Instrument live today: 2 lines (NKE 01:28:34Z, VICI 01:41:27Z). **The ACTIVE leg is exercised only at PANW's exit.** The 14 other open xStock paper positions are pre-deploy opens carrying `atr_at_open` = 0 and will take the floor when they exit — expected, not a regression.
+- **6:** the evaluator logs only on a breach (cooldown-suppressed or AUTO RE-ANCHOR) and `getDivergenceStats()` has no caller, so the volatility term has no per-evaluation instrument. What is observable: PANW is the first filled ACTIVE xStock open on this build and its `metadata.atr` is 3.1232, and that is the seam's input (`active-execution-engine.ts:8609` at `0f3e367da`, `atr: Number(signal.metadata.atr ?? 0)`) ⇒ sigma ≈ 64 bps of entry if the seam ran for it. **Whether it ran for PANW is NOT OBSERVED** — a non-breach evaluation leaves no trace. Re-anchors since deploy: 0.
+- **7:** per Langston, the `GEO_DROP` comparison is bounded to a matching session type. Pre-deploy regular sessions Mon 11-30 to Fri 12-04 read 0/day; the first post-deploy regular session is **Mon 12-07 14:30-21:00Z**. Read after it closes.
