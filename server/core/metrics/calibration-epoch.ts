@@ -61,9 +61,12 @@ export function getCalibrationEpoch(source: LearningSource, assetClass?: string)
   const key = assetClass ? { ...WILDCARD_KEY, assetClass } : WILDCARD_KEY;
   const rows = getCachedNumbersForModule('calibration_epoch', key);
   const epoch = rows[source];
-  if (!Number.isFinite(epoch) || epoch < 1) {
+  // B-EPOCH-PARITY-FENCE P5.2: an epoch is a whole number >= 1. A fractional
+  // value is refused here, in the one resolver, rather than in each writer
+  // that stamps a trade row with it. `0` stays reserved for "unstamped".
+  if (!Number.isFinite(epoch) || !Number.isInteger(epoch) || epoch < 1) {
     throw new Error(
-      `[ITEM4][calibration-epoch] no epoch row for source='${source}' — ` +
+      `[ITEM4][calibration-epoch] no valid (whole-number, >= 1) epoch row for source='${source}' — ` +
       `migration 2026-06-10-item4-step2-calibration-epoch.sql not applied or row deleted. ` +
       `No fallback (fail-hard by design).`,
     );

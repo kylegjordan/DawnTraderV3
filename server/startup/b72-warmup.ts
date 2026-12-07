@@ -201,6 +201,24 @@ const PREFETCH_MODULES = [
 
 let started = false;
 
+/**
+ * ITEM-4 boot assertion: all three per-source `calibration_epoch` rows are present and valid.
+ * B-EPOCH-PARITY-FENCE P5.2: whole numbers >= 1 only, the same rule `getCalibrationEpoch` applies,
+ * so boot refuses a fractional row instead of letting each later stamp throw. Exported for its unit test.
+ */
+export function assertCalibrationEpochRows(epochs: Record<string, number>): void {
+  for (const source of ['vts', 'paper_sim', 'live'] as const) {
+    const v = epochs[source];
+    if (!Number.isFinite(v) || !Number.isInteger(v) || v < 1) {
+      throw new Error(
+        `[ITEM4][warmup] calibration_epoch row for source='${source}' missing or invalid — ` +
+        `migration drizzle/migrations/2026-06-10-item4-step2-calibration-epoch.sql ` +
+        `has not been (fully) applied. Apply migration before starting server.`,
+      );
+    }
+  }
+}
+
 export async function warmModuleConstantsForSyncCallers(): Promise<void> {
   if (started) return;
   for (const moduleName of PREFETCH_MODULES) {
@@ -229,16 +247,15 @@ export async function warmModuleConstantsForSyncCallers(): Promise<void> {
     const epochs = getCachedNumbersForModule('calibration_epoch', {
       exchange: '*', assetClass: '*', strategy: '*', regime: '*',
     });
-    for (const source of ['vts', 'paper_sim', 'live'] as const) {
-      if (!Number.isFinite(epochs[source]) || epochs[source] < 1) {
-        throw new Error(
-          `[ITEM4][warmup] calibration_epoch row for source='${source}' missing or invalid — ` +
-          `migration drizzle/migrations/2026-06-10-item4-step2-calibration-epoch.sql ` +
-          `has not been (fully) applied. Apply migration before starting server.`,
-        );
-      }
-    }
+    assertCalibrationEpochRows(epochs);
     console.log(`[ITEM4][warmup] calibration_epoch verified: vts=${epochs.vts} paper_sim=${epochs.paper_sim} live=${epochs.live}`);
+  }
+
+  // B-EPOCH-PARITY-FENCE P7.4 + P7.5: the boundary ledger must reconcile to the live epochs (cells, chain, end = live).
+  // Warn-only by design: a break raises one operational alert and boot continues; the function never throws.
+  {
+    const { checkCalibrationEpochLedger } = await import('./calibration-epoch-ledger-check.js');
+    await checkCalibrationEpochLedger();
   }
 
   // B-4.5 (scope objective 1): fee_model needs more than the generic zero-row

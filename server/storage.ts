@@ -193,9 +193,30 @@ import type { SQL } from "drizzle-orm";
 import { NON_OUTCOME_CLOSE_REASONS, BOOKED_CLOSE_REASONS } from "./services/trade-close-reason";
 import type { TradeCloseReason } from "./services/trade-close-reason";
 import { withModeExclusive } from "./services/execution/position-close-latch";
+import { getCalibrationEpoch } from "./core/metrics/calibration-epoch.js";
 /** A closed_trades write payload whose `closeReason`, when present, is a TradeCloseReason (B-CLOSE-WRITER-COSTS P-15). */
 type ClosedTradeWrite<T> = Omit<T, 'closeReason'> & { closeReason?: TradeCloseReason | null };
-export type RestoredRecordWrite = Omit<InsertClosedTrade, 'mode' | 'closeReason'>;
+/**
+ * B-EPOCH-PARITY-FENCE P6.4/P6.5/P6.9: `calibrationEpoch` is never a caller's to supply or change.
+ * createClosedTrade resolves it; createActiveOpenPosition and the restore writer carry it from the
+ * record or the locked position row; the updaters cannot name it (type) and strip it if a cast smuggles
+ * it in (runtime, `stripCalibrationEpoch`). 0 = unstamped.
+ */
+export type ClosedTradeUpdate = ClosedTradeWrite<Partial<Omit<ClosedTrade, 'calibrationEpoch'>>>;
+export type ActiveOpenPositionUpdate = Partial<Omit<ActiveOpenPosition, 'calibrationEpoch'>>;
+/** P6.7 (ruled (b) carry): the position takes its record's stamp; the engine passes the record it already holds. */
+export type PositionEpochPolicy = { carry: { epoch: number } };
+export type RestoredRecordWrite = Omit<InsertClosedTrade, 'mode' | 'closeReason' | 'calibrationEpoch'>;
+
+/** P6.9 runtime strip: an `as any` spread can carry the field past the type; the updater drops it. */
+export function stripCalibrationEpoch<T extends object>(updates: T): T {
+  if (updates && Object.prototype.hasOwnProperty.call(updates, 'calibrationEpoch')) {
+    const { calibrationEpoch: _dropped, ...rest } = updates as T & { calibrationEpoch?: unknown };
+    console.warn('[storage] calibrationEpoch is write-once (B-EPOCH-PARITY-FENCE P6.9); an update tried to set it and it was dropped');
+    return rest as T;
+  }
+  return updates;
+}
 type RestoreRecordWriteResult =
   | { status: 'inserted'; record: ClosedTrade; pending: boolean }
   | { status: 'exists'; ids: string[] }
@@ -216,7 +237,7 @@ export function hasPaperXstockEntryFill(trade: Pick<ClosedTrade, 'metadata' | 'c
 
 type PaperXstockPositionKey = Pick<ActiveOpenPosition, 'id' | 'symbol' | 'quantity'>;
 type PaperXstockTradeKey = Pick<ClosedTrade, 'id' | 'symbol' | 'quantity'>;
-type PaperXstockCloseWrite = ClosedTradeWrite<Partial<Omit<ClosedTrade, 'id' | 'mode' | 'assetClass' | 'symbol' | 'quantity'>>>
+type PaperXstockCloseWrite = ClosedTradeWrite<Partial<Omit<ClosedTrade, 'id' | 'mode' | 'assetClass' | 'symbol' | 'quantity' | 'calibrationEpoch'>>>
   & { closedAt: Date; closeReason: TradeCloseReason };
 type PaperXstockCloseResult =
   | { committed: true; trade: ClosedTrade }
@@ -687,10 +708,10 @@ export interface IStorage {
   // record ii): of the four reason-writing paths ONE is inside this type (closePosition, already `ExitConditionType`);
   // `_dropUnfilledMaker` and the engine-stop cleanup cast `as any`, and the hard reset's `.set()` is in this file. The real
   // guarantee is the leaf's `Record<TradeCloseReason, …>`: a new REASON is a compile error until it is CLASSED.
-  createClosedTrade(mode: TradingMode, trade: ClosedTradeWrite<Omit<InsertClosedTrade, 'mode'>>): Promise<ClosedTrade>;
+  createClosedTrade(mode: TradingMode, trade: ClosedTradeWrite<Omit<InsertClosedTrade, 'mode' | 'calibrationEpoch'>>): Promise<ClosedTrade>;
   // ⛔ B-DB-UNREACHABLE-POSTURE PL-7 (#1260): writes ONLY a record that is still OPEN and of this mode. A record already
   // closed (or of the other mode) matches no row and the result is `undefined` — first booker wins. Every caller handles it.
-  updateClosedTrade(mode: TradingMode, id: string, updates: ClosedTradeWrite<Partial<ClosedTrade>>): Promise<ClosedTrade | undefined>;
+  updateClosedTrade(mode: TradingMode, id: string, updates: ClosedTradeUpdate): Promise<ClosedTrade | undefined>;
   transitionPaperXstockPendingMaker(
     position: PaperXstockPositionKey,
     tradeId: string,
@@ -719,7 +740,7 @@ export interface IStorage {
   getRealizedPnlTotal(mode: TradingMode): Promise<{ realizedPnl: number; tradeCount: number }>;
   getClosedTradesCount(mode: TradingMode, opts?: { closedOnly?: boolean }): Promise<number>;
   getLifetimeScoreboard(mode: TradingMode, asOf?: Date | null): Promise<{
-    epochStartedAt: string | null; epochIsExplicit: boolean;
+    epochStartedAt: string | null; epochIsExplicit: boolean; firstTradeAt: string | null;
     netPnl: number; timeWeightedReturnPct: number | null; tradeCount: number;
   }>;
   getPortfolioMetricComponents(mode: TradingMode): Promise<{
@@ -754,8 +775,8 @@ export interface IStorage {
   deleteClosedTrade(mode: TradingMode, id: string): Promise<void>; // B-PROMOTION-RACE-FIX (#508): single-row delete for the dup-race orphan compensation
 
   // Open positions
-  createActiveOpenPosition(mode: TradingMode, position: InsertActiveOpenPosition): Promise<{ position: ActiveOpenPosition; created: boolean }>; // B-PROMOTION-RACE-FIX (#508): created=false = I8E dedup-return; caller must compensate its orphaned record
-  updateActiveOpenPosition(mode: TradingMode, id: string, updates: Partial<ActiveOpenPosition>): Promise<ActiveOpenPosition>;
+  createActiveOpenPosition(mode: TradingMode, position: Omit<InsertActiveOpenPosition, 'calibrationEpoch'>, epoch: PositionEpochPolicy): Promise<{ position: ActiveOpenPosition; created: boolean }>; // B-PROMOTION-RACE-FIX (#508): created=false = I8E dedup-return; caller must compensate its orphaned record
+  updateActiveOpenPosition(mode: TradingMode, id: string, updates: ActiveOpenPositionUpdate): Promise<ActiveOpenPosition>;
   getActiveOpenPosition(mode: TradingMode, id: string): Promise<ActiveOpenPosition | undefined>;
   getActiveOpenPositions(mode: TradingMode): Promise<ActiveOpenPosition[]>;
   deleteActiveOpenPosition(mode: TradingMode, id: string): Promise<void>;
@@ -3349,7 +3370,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Paper simulation methods (Milestone 18)
-  async createClosedTrade(mode: TradingMode, trade: ClosedTradeWrite<Omit<InsertClosedTrade, 'mode'>>): Promise<ClosedTrade> {
+  async createClosedTrade(mode: TradingMode, trade: ClosedTradeWrite<Omit<InsertClosedTrade, 'mode' | 'calibrationEpoch'>>): Promise<ClosedTrade> {
     // [I8C-SYMBOL-NORM] Normalize symbol to canonical BASE/QUOTE format
     const canonicalSymbol = normalizeToInternalSymbol(trade.symbol);
     if (trade.symbol !== canonicalSymbol) {
@@ -3361,7 +3382,12 @@ export class DatabaseStorage implements IStorage {
     // One of TWO physical INSERTs into closed_trades (census 2026-08-21 found one site, three
     // callers, all passing a correct mode; B-CLOSE-WRITER-COSTS P-12 added the second,
     // `restoreOpenTradeRecordForPosition`, the atomic restore, which also stamps `mode`).
-    const normalizedTrade = { ...trade, symbol: canonicalSymbol, mode };
+    // B-EPOCH-PARITY-FENCE P6.4: stamp the calibration epoch HERE, after the spread, so no caller can
+    // supply or override it. Resolved for this trade's own run mode (paper -> paper_sim, live -> live; the
+    // same mapping as run-mode-controller's tradingModeToRunMode, inlined because that module imports
+    // storage) and asset class. A cold cache or missing row throws out of this call (P6.6, no fallback).
+    const calibrationEpoch = getCalibrationEpoch(mode === 'paper' ? 'paper_sim' : 'live', trade.assetClass);
+    const normalizedTrade = { ...trade, symbol: canonicalSymbol, mode, calibrationEpoch };
     if (mode === 'paper' && trade.assetClass === 'crypto_spot' && trade.closedAt == null) {
       return db.transaction(async (tx) => {
         await lockOpenTradeRecord(tx, mode, canonicalSymbol, trade.assetClass);
@@ -3373,14 +3399,14 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
-  async updateClosedTrade(mode: TradingMode, id: string, updates: ClosedTradeWrite<Partial<ClosedTrade>>): Promise<ClosedTrade | undefined> {
+  async updateClosedTrade(mode: TradingMode, id: string, updates: ClosedTradeUpdate): Promise<ClosedTrade | undefined> {
     // ⛔ B-DB-UNREACHABLE-POSTURE PL-7 (#1260) — THE PRIMARY GUARD AGAINST A DOUBLE BOOK. A crypto close is two writes with no
     // transaction between them (this update, then the position delete), so a recovery pass, a stop-flow pass and a cycle
     // close can each reach the same open record. Matching only `closed_at IS NULL` and this `mode` makes the database the
     // arbiter: the first writer books, every later writer matches no row and gets `undefined`. The paper xStock path has its
     // own transactional guard (`closePaperXstockTrade`) and does not come through here.
     const [result] = await db.update(closedTradesTable)
-      .set(updates)
+      .set(stripCalibrationEpoch(updates))
       .where(and(eq(closedTradesTable.id, id), eq(closedTradesTable.mode, mode), isNull(closedTradesTable.closedAt)))
       .returning();
     return result;
@@ -3426,7 +3452,7 @@ export class DatabaseStorage implements IStorage {
             neverFilledReason: change.reason,
             paperMakerTerminal: linkedMakerTerminal(position.id, 'cancel', change.evaluatedAtMs, undefined, refusal),
           };
-      const update: ClosedTradeWrite<Partial<ClosedTrade>> = change.kind === 'fill'
+      const update: ClosedTradeUpdate = change.kind === 'fill'
         ? change.stamp
         : {
             closedAt: now, closeReason: 'never_filled',
@@ -3434,7 +3460,7 @@ export class DatabaseStorage implements IStorage {
             totalCost: '0', grossPnl: '0', netPnl: '0', netPnlPercent: '0',
           };
       const [written] = await tx.update(closedTradesTable).set({
-        ...update,
+        ...stripCalibrationEpoch(update),
         metadata: sql`COALESCE(${closedTradesTable.metadata}, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb`,
       }).where(tradeKey).returning({ id: closedTradesTable.id });
       if (!written) throw new Error(`Pending maker trade ${tradeId} changed during its position transition`);
@@ -3573,7 +3599,7 @@ export class DatabaseStorage implements IStorage {
               .map((key) => [key, pendingMetadata?.[key]])),
             tradeId, neverFilledReason: change.reason, paperMakerTerminal: evidence,
           };
-      const update: ClosedTradeWrite<Partial<ClosedTrade>> = change.kind === 'fill'
+      const update: ClosedTradeUpdate = change.kind === 'fill'
         ? change.stamp
         : {
             closedAt: now, closeReason: 'never_filled', exitPrice: null,
@@ -3581,7 +3607,7 @@ export class DatabaseStorage implements IStorage {
             totalCost: '0', grossPnl: '0', netPnl: '0', netPnlPercent: '0',
           };
       const [written] = await tx.update(closedTradesTable).set({
-        ...update,
+        ...stripCalibrationEpoch(update),
         metadata: sql`COALESCE(${closedTradesTable.metadata}, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb`,
       }).where(and(tradeKey, eq(closedTradesTable.id, tradeId))).returning({ id: closedTradesTable.id });
       if (!written) throw new Error(`Pending crypto maker trade ${tradeId} changed during its position transition`);
@@ -3625,7 +3651,7 @@ export class DatabaseStorage implements IStorage {
         if (remaining) return { committed: false, trade: current };
       }
 
-      const { metadata, ...close } = updates;
+      const { metadata, ...close } = stripCalibrationEpoch(updates);
       const [closed] = await tx.update(closedTradesTable).set({
         ...close,
         ...(metadata ? {
@@ -3965,12 +3991,14 @@ export class DatabaseStorage implements IStorage {
    * balance, not starting a fresh experiment. So the epoch is an explicit `module_constants` row
    * (`scoreboard` / `epoch_started_at`), whose `updated_by` column is the audit trail for the
    * deliberate act.
-   * ⚠️ With no explicit row the epoch is the FIRST TRADE. That is NOT a hard-coded fallback of the
-   * kind rule 15 forbids -- it is the correct semantic (score-keeping began when trading began),
-   * `epochIsExplicit` reports which of the two is in force, and the card states the date either way.
+   * ★ B-EPOCH-PARITY-FENCE P1 (row 99): `epochStartedAt` is the FILTER value and is the explicit row
+   * or null -- nothing else. It used to fall back to the first trade, and the two routes that clamp
+   * their windows with it then clamped at a date the SQL above never filters on (with no row the SQL
+   * adds no floor). One filter, one value: no row => no floor on either side. The first trade is still
+   * returned, as `firstTradeAt`, a DISPLAY field that no filter reads. No trades => both null.
    */
   async getLifetimeScoreboard(mode: TradingMode, asOf?: Date | null): Promise<{
-    epochStartedAt: string | null; epochIsExplicit: boolean;
+    epochStartedAt: string | null; epochIsExplicit: boolean; firstTradeAt: string | null;
     netPnl: number; timeWeightedReturnPct: number | null; tradeCount: number;
   }> {
     const res: any = await db.execute(sql`
@@ -4024,9 +4052,9 @@ export class DatabaseStorage implements IStorage {
     const explicit = row.explicit_epoch ?? null;
     const twrRaw = row.twr === null || row.twr === undefined ? null : parseFloat(String(row.twr));
     return {
-      epochStartedAt: explicit ? new Date(explicit).toISOString()
-                     : (row.first_trade ? new Date(row.first_trade).toISOString() : null),
+      epochStartedAt: explicit ? new Date(explicit).toISOString() : null,
       epochIsExplicit: !!explicit,
+      firstTradeAt: row.first_trade ? new Date(row.first_trade).toISOString() : null,
       netPnl: num(row.net_pnl),
       timeWeightedReturnPct: twrRaw === null || !Number.isFinite(twrRaw) ? null : twrRaw * 100,
       tradeCount: Math.trunc(num(row.trade_count)),
@@ -4180,8 +4208,10 @@ export class DatabaseStorage implements IStorage {
       }
       const record = buildRecord(current);
       if (!record) return { status: 'missing_cost' as const };
+      // B-EPOCH-PARITY-FENCE P6.5: the restored record carries the POSITION's stamp, written at the open. Resolving a
+      // fresh one here would stamp a restart-time epoch on a trade opened under the previous one.
       const [inserted] = await tx.insert(closedTradesTable)
-        .values({ ...record, symbol: canonicalSymbol, assetClass, mode })
+        .values({ ...record, symbol: canonicalSymbol, assetClass, mode, calibrationEpoch: current.calibrationEpoch })
         .returning();
       const [updated] = await tx.update(activeOpenPositions)
         .set({ metadata: { ...metadata, tradeId: inserted.id } })
@@ -4396,7 +4426,11 @@ export class DatabaseStorage implements IStorage {
   // compensate (delete its own orphaned trade record). Previously this swallowed the 23505 and
   // returned the winner's row as if it were the caller's own, stranding the loser's closed_trades
   // record with no signal — the second, independent orphan defect.
-  async createActiveOpenPosition(mode: TradingMode, position: InsertActiveOpenPosition): Promise<{ position: ActiveOpenPosition; created: boolean }> {
+  async createActiveOpenPosition(
+    mode: TradingMode,
+    position: Omit<InsertActiveOpenPosition, 'calibrationEpoch'>,
+    epoch: PositionEpochPolicy,
+  ): Promise<{ position: ActiveOpenPosition; created: boolean }> {
     // [I8C-SYMBOL-NORM] Normalize symbol to canonical BASE/QUOTE format
     const canonicalSymbol = normalizeToInternalSymbol(position.symbol);
     if (position.symbol !== canonicalSymbol) {
@@ -4404,7 +4438,9 @@ export class DatabaseStorage implements IStorage {
     }
     // B-CLOSE-WRITER-COSTS P-6: the row carries the mode of the engine that opened it — this method's `mode`
     // argument is the authority, so a caller's own `mode` field can never disagree with it.
-    const normalizedPosition = { ...position, symbol: canonicalSymbol, mode };
+    // B-EPOCH-PARITY-FENCE P6.4/P6.7: the position CARRIES the stamp of the record it opens against -- set after the
+    // spread so no caller field can override it. Never resolved here: one open, one epoch, on both rows.
+    const normalizedPosition = { ...position, symbol: canonicalSymbol, mode, calibrationEpoch: epoch.carry.epoch };
 
     // Phase 8.8.3-I8E: Handle unique constraint violations gracefully
     try {
@@ -4443,9 +4479,10 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  async updateActiveOpenPosition(mode: TradingMode, id: string, updates: Partial<ActiveOpenPosition>): Promise<ActiveOpenPosition> {
+  async updateActiveOpenPosition(mode: TradingMode, id: string, updates: ActiveOpenPositionUpdate): Promise<ActiveOpenPosition> {
+    // B-EPOCH-PARITY-FENCE P6.9: the stamp is write-once; a runtime strip backs the narrowed type.
     const [result] = await db.update(activeOpenPositions)
-      .set({ ...updates, lastUpdated: new Date() })
+      .set({ ...stripCalibrationEpoch(updates), lastUpdated: new Date() })
       .where(eq(activeOpenPositions.id, id))
       .returning();
     return result;

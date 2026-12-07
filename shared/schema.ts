@@ -2103,6 +2103,11 @@ export const closedTradesTable = pgTable("closed_trades", {
   balanceRatioAtOpen: decimal("balance_ratio_at_open", { precision: 12, scale: 6 }),
   anchorBalanceAtOpen: decimal("anchor_balance_at_open", { precision: 20, scale: 2 }),
   anchorVersionAtOpen: integer("anchor_version_at_open"),
+  // B-EPOCH-PARITY-FENCE P6.1/P6.4: the calibration epoch this trade was opened under, read from
+  // module_constants for (run mode, asset class) by storage.createClosedTrade itself — callers cannot
+  // supply it, and no updater writes it (write-once, P6.9). 0 = unstamped (rows before deploy A).
+  // No default here: the database default is deploy A's bridge and file B drops it.
+  calibrationEpoch: integer("calibration_epoch").notNull(),
   metadata: jsonb("metadata"), // Signal details, market context, etc.
 }, (table) => ({
   symbolIdx: index("closed_trades_symbol_idx").on(table.symbol),
@@ -2180,6 +2185,10 @@ export const activeOpenPositions = pgTable("active_open_positions", {
   balanceRatioAtOpen: decimal("balance_ratio_at_open", { precision: 12, scale: 6 }),
   anchorBalanceAtOpen: decimal("anchor_balance_at_open", { precision: 20, scale: 2 }),
   anchorVersionAtOpen: integer("anchor_version_at_open"),
+  // B-EPOCH-PARITY-FENCE P6.1/P6.4/P6.5: the calibration epoch the position was opened under — the
+  // SAME value as its closed_trades record (the engine carries it, P6.7; a restore carries the prior
+  // row's value, P6.5). Set inside storage.createActiveOpenPosition; never updated (P6.9). 0 = unstamped.
+  calibrationEpoch: integer("calibration_epoch").notNull(),
   // Phase 8.8.3-C4: Intended entry price for slippage tracking
   intendedEntryPrice: decimal("intended_entry_price", { precision: 20, scale: 8 }),
   entrySlippage: decimal("entry_slippage", { precision: 20, scale: 8 }),

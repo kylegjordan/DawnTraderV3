@@ -39,6 +39,46 @@
 import { db } from '../db.js';
 import { sql } from 'drizzle-orm';
 import { asValidAssetClass, safeResolveAssetClass, type AssetClass } from '../../shared/asset-classes.js';
+import { getCalibrationEpoch } from '../core/metrics/calibration-epoch.js';
+import type { LearningSource } from '../core/metrics/outcome-feedback-store.js';
+
+/**
+ * B-EPOCH-PARITY-FENCE (row 99) P6.4 -- how a VTS open row gets its calibration stamp. A required, separate
+ * argument to `insertOpenTrade`, so no caller can persist a row without saying where its epoch comes from.
+ *  - `resolve`: a NEW open. The epoch is read now, for the named learning source and the trade's asset class.
+ *    Normal VTS opens resolve `'vts'`; a reorg-B4 shadow trade resolves the source of the mode it shadows
+ *    (paper -> `'paper_sim'`, live -> `'live'`), and `calibration_source` records which, so the two populations
+ *    sharing this table are never read as one learning set.
+ *  - `carry`: a row re-written from an existing record (the boot bootstrap). It keeps the stamp it already had;
+ *    `0` is allowed here and only here, meaning "opened before stamping existed".
+ */
+export type VtsEpochPolicy =
+  | { resolve: LearningSource }
+  | { carry: { epoch: number; source: LearningSource } };
+
+export interface VtsEpochStamp {
+  calibrationEpoch: number;
+  calibrationSource: LearningSource;
+}
+
+const VTS_STAMP_SOURCES: ReadonlySet<string> = new Set<LearningSource>(['vts', 'paper_sim', 'live']);
+
+function resolveVtsEpochStamp(trade: OpenVirtualTradeRecord, policy: VtsEpochPolicy): VtsEpochStamp {
+  if ('resolve' in policy) {
+    if (!VTS_STAMP_SOURCES.has(policy.resolve)) {
+      throw new Error(`[B-EPOCH-PARITY-FENCE] insertOpenTrade: unknown learning source '${String(policy.resolve)}' for trade=${trade.id}`);
+    }
+    return { calibrationEpoch: getCalibrationEpoch(policy.resolve, trade.assetClass), calibrationSource: policy.resolve };
+  }
+  const { epoch, source } = policy.carry;
+  if (!Number.isInteger(epoch) || epoch < 0) {
+    throw new Error(`[B-EPOCH-PARITY-FENCE] insertOpenTrade: carried epoch ${String(epoch)} is not a whole number >= 0 for trade=${trade.id}`);
+  }
+  if (!VTS_STAMP_SOURCES.has(source)) {
+    throw new Error(`[B-EPOCH-PARITY-FENCE] insertOpenTrade: carried source '${String(source)}' is not a learning source for trade=${trade.id}`);
+  }
+  return { calibrationEpoch: epoch, calibrationSource: source };
+}
 
 /**
  * reorg-B4 (2026-06-25) — the CANONICAL shadow-exclusion predicate for every
@@ -96,6 +136,10 @@ export interface OpenVirtualTradeRecord {
   // column. Optional in the structural type because pre-B-NEW-36 in-memory
   // trade records may not carry it; readers default to 'open'.
   state?: VtsOpenTradeState;
+  // B-EPOCH-PARITY-FENCE P6.4: the row's calibration stamp (typed columns, never context JSON). Set on the
+  // in-memory record from `insertOpenTrade`'s return; read back on rehydrate. Absent only before the insert.
+  calibrationEpoch?: number;
+  calibrationSource?: LearningSource;
   // Everything else flows through `context`.
   [key: string]: any;
 }
@@ -116,6 +160,9 @@ function splitTradeForPersist(t: OpenVirtualTradeRecord): { core: any; context: 
     // JSON; the resolve pre-pass reads them every cycle). `state` written at INSERT
     // so a pending row is born 'pending' (previously the DB default 'open' stood).
     state, makerLimitPrice, makerPlacedAt, makerDeadline,
+    // B-EPOCH-PARITY-FENCE P6.4: the stamp has typed columns and is chosen by the insert policy, never by
+    // whatever the record carries -- destructured out by name so it can never land in the context JSON.
+    calibrationEpoch: _calibrationEpoch, calibrationSource: _calibrationSource,
     ...context
   } = t;
   return {
@@ -135,14 +182,18 @@ function splitTradeForPersist(t: OpenVirtualTradeRecord): { core: any; context: 
  * should treat the insert failure as a fatal trade-open error and remove
  * the trade from the Map (no orphan in-memory state).
  */
-export async function insertOpenTrade(trade: OpenVirtualTradeRecord): Promise<void> {
+export async function insertOpenTrade(trade: OpenVirtualTradeRecord, policy: VtsEpochPolicy): Promise<VtsEpochStamp> {
   const { core, context } = splitTradeForPersist(trade);
+  // B-EPOCH-PARITY-FENCE P6.4: resolve (or validate the carried) stamp BEFORE the write; a cold epoch cache or
+  // a bad carry throws here, and every caller already treats an insert failure as "abort this open".
+  const stamp = resolveVtsEpochStamp(trade, policy);
   await db.execute(sql`
     INSERT INTO vts_open_trades (
       id, symbol, asset_class, entry_price, stop_loss, take_profit,
       position_size, dollar_value, quantity, regime, signal_type, strategy,
       pool, opened_at, chosen_entry_mode, entry_fill_policy, entry_fee_rate,
       state, maker_limit_price, maker_placed_at, maker_deadline,
+      calibration_epoch, calibration_source,
       context, inserted_at, updated_at
     ) VALUES (
       ${core.id}, ${core.symbol}, ${core.assetClass},
@@ -155,11 +206,15 @@ export async function insertOpenTrade(trade: OpenVirtualTradeRecord): Promise<vo
       ${core.makerLimitPrice ?? null},
       ${core.makerPlacedAt != null ? new Date(core.makerPlacedAt) : null},
       ${core.makerDeadline != null ? new Date(core.makerDeadline) : null},
+      ${stamp.calibrationEpoch}, ${stamp.calibrationSource},
       ${JSON.stringify(context)}::jsonb,
       NOW(), NOW()
     )
     ON CONFLICT (id) DO NOTHING
   `);
+  // Stated limit: on an id conflict (DO NOTHING) the existing row keeps its own stamp and this return describes
+  // the row we tried to write. Every caller opens with a fresh id, so the branch is not reached in normal flow.
+  return stamp;
 }
 
 /**
@@ -335,12 +390,15 @@ export async function rehydrateOpenTrades(): Promise<OpenVirtualTradeRecord[]> {
     maker_limit_price: string | null;
     maker_placed_at: Date | null;
     maker_deadline: Date | null;
+    calibration_epoch: number | string;
+    calibration_source: string;
     context: Record<string, any>;
   }>(sql`
     SELECT id, symbol, asset_class, entry_price, stop_loss, take_profit,
            position_size, dollar_value, quantity, regime, signal_type, strategy,
            pool, opened_at, state, chosen_entry_mode, entry_fill_policy, entry_fee_rate,
-           maker_limit_price, maker_placed_at, maker_deadline, context
+           maker_limit_price, maker_placed_at, maker_deadline,
+           calibration_epoch, calibration_source, context
     FROM vts_open_trades
     WHERE closed = false
   `);
@@ -381,7 +439,29 @@ export async function rehydrateOpenTrades(): Promise<OpenVirtualTradeRecord[]> {
     makerLimitPrice: r.maker_limit_price != null ? parseFloat(r.maker_limit_price) : undefined,
     makerPlacedAt: r.maker_placed_at != null ? new Date(r.maker_placed_at).getTime() : undefined,
     makerDeadline: r.maker_deadline != null ? new Date(r.maker_deadline).getTime() : undefined,
+    // B-EPOCH-PARITY-FENCE P6.4: the typed stamp columns, AFTER the context spread so the column always wins.
+    // A pre-deploy row reads epoch 0 (unstamped). Its source is the migration's: 'vts' for a VTS row, and for a
+    // shadow row the true source from context.mode (2026-12-07-...-a2-shadow-source.sql; file B mops up the
+    // deploy window). Both columns are NOT NULL and the source is CHECKed, so a value outside them is a broken
+    // read and is refused rather than defaulted.
+    calibrationEpoch: requireStampEpoch(r.calibration_epoch, r.id),
+    calibrationSource: requireStampSource(r.calibration_source, r.id),
   }));
+}
+
+// B-EPOCH-PARITY-FENCE P6.4: rehydrate guards. No default: the database guarantees both values.
+function requireStampEpoch(v: unknown, id: unknown): number {
+  const n = Number(v);
+  if (v == null || !Number.isInteger(n) || n < 0) {
+    throw new Error(`vts_open_trades ${String(id)}: calibration_epoch ${String(v)} is not a whole number >= 0`);
+  }
+  return n;
+}
+function requireStampSource(v: unknown, id: unknown): LearningSource {
+  if (v !== 'vts' && v !== 'paper_sim' && v !== 'live') {
+    throw new Error(`vts_open_trades ${String(id)}: calibration_source ${String(v)} is not a learning source`);
+  }
+  return v;
 }
 
 /**
@@ -424,7 +504,11 @@ export async function bootstrapOpenTradesFromMemory(
       assetClass: reResolved,
     };
     try {
-      await insertOpenTrade(corrected);
+      // B-EPOCH-PARITY-FENCE P6.4: a bootstrap re-writes an existing in-memory record, so it CARRIES that
+      // record's stamp; a record with none is honestly unstamped (0), never stamped with today's epoch.
+      await insertOpenTrade(corrected, {
+        carry: { epoch: trade.calibrationEpoch ?? 0, source: trade.calibrationSource ?? 'vts' },
+      });
       bootstrapped++;
       // F3 fix: also update the in-memory record so cache + DB agree post-
       // bootstrap. The OpenVirtualTrade Map is keyed by id; mutating the

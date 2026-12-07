@@ -80,7 +80,7 @@ describe('B-DB-UNREACHABLE-POSTURE PL-7 — the record write matches only an ope
     expect(body).toContain('Promise<ClosedTrade | undefined>');
     expect(body).toContain('.where(and(eq(closedTradesTable.id, id), eq(closedTradesTable.mode, mode), isNull(closedTradesTable.closedAt)))');
     // the interface carries the same contract, so a caller cannot treat the result as always present
-    expect(STORAGE).toMatch(/updateClosedTrade\(mode: TradingMode, id: string, updates: ClosedTradeWrite<Partial<ClosedTrade>>\): Promise<ClosedTrade \| undefined>;/);
+    expect(STORAGE).toMatch(/updateClosedTrade\(mode: TradingMode, id: string, updates: ClosedTradeUpdate\): Promise<ClosedTrade \| undefined>;/);
   });
 });
 

@@ -10,10 +10,17 @@
  * ⇒ THE SUBJECT IS NOW DERIVED: walk every .ts under server/, apply the rule-shape regex, and assert
  * each match imports the shared predicate. Nothing is listed by name except the ONE declared
  * exception, and that exception carries its reason and its tracking issue.
+ *
+ * B-EPOCH-PARITY-FENCE P4.1 — FIVE SITES ARE DELIBERATELY NOT EPOCH-SCOPED (#910, #618). Each sums realized P&L
+ * over an engine-SESSION or anchor window, never the observation epoch, and clamping any of them would change what it
+ * measures: services/daily-loss-budget.ts:151 (the kill switch's 24h numerator), services/guardrail-settings.ts:92
+ * (the circuit breaker's session numerator) and :213 (money held since the anchor event), routes.ts:12203 (active
+ * positions, session realized P&L) and :12481 (the session summary). Line numbers are at origin/migration/aws-supabase
+ * when this header was written; the guard below pins the SHAPE, not the line.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'fs';
-import { join, relative } from 'path';
+import { join, relative, sep } from 'path';
 
 const SERVER = join(__dirname, '..', '..');
 
@@ -113,5 +120,73 @@ describe('B-EPOCH-READER-CENSUS — the guard on the guard', () => {
     expect(src, 'must not IMPORT the epoch predicate').not.toMatch(/isInObservationEpoch|clampWindowToEpoch/);
     expect(src, 'must not HAND-ROLL an epoch comparison either — that is the copy-per-reader shape')
       .not.toMatch(RULE_SHAPE);
+  });
+});
+
+describe('B-EPOCH-PARITY-FENCE P3.1 — the observation-epoch readers, pinned by identity', () => {
+  // The A3 census at the ref: who reads the observation-epoch start (the `epochStartedAt` field, or the raw
+  // `scoreboard` / `epoch_started_at` row). DERIVED from the tree, compared to the known set — a new reader in a
+  // fifth file fails here until it is reviewed and added with its reason.
+  const KNOWN_READERS = [
+    'routes.ts',                      // balance-curve + trades/analytics, via getLifetimeScoreboard
+    'scripts/paper-reset-3000.ts',    // reads the explicit row directly, then writes it through storage
+    'services/dashboard-metrics.ts',  // the shared predicate, the clamp and computeRollingEarnings
+    'storage.ts',                     // the producer (getLifetimeScoreboard) and the writer (setScoreboardEpoch)
+  ];
+  const READS_EPOCH = /epochStartedAt|epoch_started_at/;
+  const norm = (f: string) => relative(SERVER, f).split(sep).join('/');
+
+  it('★ the files reading the epoch start are EXACTLY the known A3 set', () => {
+    const found = allServerSources().filter(f => READS_EPOCH.test(readFileSync(f, 'utf8'))).map(norm).sort();
+    expect(found).toEqual([...KNOWN_READERS].sort());
+  });
+
+  it('computeRollingEarnings scopes on both legs AND clamps each window', () => {
+    const dm = readFileSync(join(SERVER, 'services', 'dashboard-metrics.ts'), 'utf8');
+    const i = dm.indexOf('export function computeRollingEarnings');
+    expect(i).toBeGreaterThan(-1);
+    const next = dm.indexOf('export function', i + 10);
+    const body = dm.slice(i, next > i ? next : undefined);
+    expect(body).toMatch(/isInObservationEpoch\(t, epochStartedAt\)/);
+    expect(body).toMatch(/clampWindowToEpoch\(since, epochStartedAt\)/);
+  });
+
+  it('every routes.ts call of computeRollingEarnings passes the lifetime epoch', () => {
+    const src = readFileSync(join(SERVER, 'routes.ts'), 'utf8');
+    const calls = src.match(/computeRollingEarnings\([^)]*\)/g) ?? [];
+    expect(calls.length, 'positive control: the routes still call it').toBeGreaterThan(0);
+    expect(calls.filter(c => !/,\s*_epoch\s*\)$/.test(c)), 'a call without the epoch counts pre-epoch trades').toEqual([]);
+  });
+
+  it('both lifetime-epoch routes take the epoch from getLifetimeScoreboard, not a hand read', () => {
+    const src = readFileSync(join(SERVER, 'routes.ts'), 'utf8');
+    expect(src.match(/= _?\w*[Ll]ifetime\.epochStartedAt \?/g) ?? []).toHaveLength(2);
+    expect(src).not.toMatch(/epoch_started_at/);
+  });
+
+  it('paper-reset-3000 reads the explicit row directly, writes through storage, and checks the read-back', () => {
+    const src = readFileSync(join(SERVER, 'scripts', 'paper-reset-3000.ts'), 'utf8');
+    expect(src).toMatch(/module_name = 'scoreboard' AND constant_name = 'epoch_started_at'/);
+    expect(src).toMatch(/storage\.setScoreboardEpoch\(/);
+    expect(src).toMatch(/epoch\.epochStartedAt\.getTime\(\) !== stopReturnedAt\.getTime\(\)/);
+  });
+});
+
+describe('B-EPOCH-PARITY-FENCE P4.1 — the session-window sums stay unscoped (#910, #618)', () => {
+  const SITES: Array<[string, number]> = [
+    ['services/daily-loss-budget.ts', 1],
+    ['services/guardrail-settings.ts', 2],
+    ['routes.ts', 2],
+  ];
+  it.each(SITES)('%s keeps its session-window sums and never passes an epoch to them', (file, min) => {
+    const src = readFileSync(join(SERVER, ...file.split('/')), 'utf8');
+    const calls = src.match(/getRealizedPnlSince\([^)]*\)/g) ?? [];
+    expect(calls.length, 'positive control: the sums are still there').toBeGreaterThanOrEqual(min);
+    expect(calls.filter(c => /[Ee]poch/.test(c))).toEqual([]);
+  });
+  it('guardrail-settings does not import or hand-roll the epoch predicate', () => {
+    const src = readFileSync(join(SERVER, 'services', 'guardrail-settings.ts'), 'utf8');
+    expect(src).not.toMatch(/isInObservationEpoch|clampWindowToEpoch/);
+    expect(src).not.toMatch(RULE_SHAPE);
   });
 });

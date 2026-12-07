@@ -272,3 +272,5 @@
 2026-12-05-b-db-unreachable-posture-settings-max-age.sql
 2026-12-06-b-netev-refusal-instrument.sql
 2026-12-06-b-netev-refusal-outcome.sql
+2026-12-07-b-epoch-parity-fence-a.sql
+2026-12-07-b-epoch-parity-fence-a2-shadow-source.sql

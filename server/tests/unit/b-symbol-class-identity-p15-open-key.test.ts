@@ -76,7 +76,7 @@ describe('B-SYMBOL-CLASS-IDENTITY P15 — the open-position key carries the asse
   it('K-1 a lost race on the class key returns the winner read by symbol, class and mode, in a fixed order', async () => {
     cap.insertError = pgDup(KEY);
     cap.rows = [{ id: 'pos-winner' }];
-    const r = await storage.createActiveOpenPosition('paper', COIN);
+    const r = await storage.createActiveOpenPosition('paper', COIN, { carry: { epoch: 1 } });
     expect(r).toEqual({ position: { id: 'pos-winner' }, created: false });
     const q = lastWhere();
     expect(q.sql).toMatch(/"active_open_positions"\."symbol" = \$1/);
@@ -90,7 +90,7 @@ describe('B-SYMBOL-CLASS-IDENTITY P15 — the open-position key carries the asse
   it('K-2 the class in the winner read is the inserted position\'s own — an xStock race reads an xStock', async () => {
     cap.insertError = pgDup(KEY);
     cap.rows = [{ id: 'pos-x' }];
-    await storage.createActiveOpenPosition('live', XSTOCK);
+    await storage.createActiveOpenPosition('live', XSTOCK, { carry: { epoch: 1 } });
     expect(cap.inserted[0].assetClass).toBe('xstock_spot');
     expect(lastWhere().params).toEqual(['DASH/USD', 'xstock_spot', 'live']);
   });
@@ -99,23 +99,23 @@ describe('B-SYMBOL-CLASS-IDENTITY P15 — the open-position key carries the asse
     const pkey = pgDup('paper_sim_open_positions_pkey');
     cap.insertError = pkey;
     cap.rows = [{ id: 'would-be-misreturned' }];
-    await expect(storage.createActiveOpenPosition('paper', COIN)).rejects.toBe(pkey);
+    await expect(storage.createActiveOpenPosition('paper', COIN, { carry: { epoch: 1 } })).rejects.toBe(pkey);
     expect(cap.wheres).toHaveLength(0);           // no winner read was even attempted
   });
 
   it('K-4 the retired rule\'s name is no longer a duplicate; the message fallback still recognises the new one', async () => {
     const old = pgDup(undefined, 'duplicate key value violates unique constraint "unique_symbol_mode"');
     cap.insertError = old;
-    await expect(storage.createActiveOpenPosition('paper', COIN)).rejects.toBe(old);
+    await expect(storage.createActiveOpenPosition('paper', COIN, { carry: { epoch: 1 } })).rejects.toBe(old);
 
     cap.insertError = pgDup(undefined, `duplicate key value violates unique constraint "${KEY}"`);
     cap.rows = [{ id: 'pos-winner' }];
-    expect(await storage.createActiveOpenPosition('paper', COIN)).toEqual({ position: { id: 'pos-winner' }, created: false });
+    expect(await storage.createActiveOpenPosition('paper', COIN, { carry: { epoch: 1 } })).toEqual({ position: { id: 'pos-winner' }, created: false });
 
     // A 23505 on the key with no surviving winner still re-throws (Langston B-PROMOTION-RACE-FIX refinement 2).
     const orphan = pgDup(KEY);
     cap.insertError = orphan; cap.rows = [];
-    await expect(storage.createActiveOpenPosition('paper', COIN)).rejects.toBe(orphan);
+    await expect(storage.createActiveOpenPosition('paper', COIN, { carry: { epoch: 1 } })).rejects.toBe(orphan);
   });
 
   it('K-5 the schema declares exactly ONE uniqueness rule: (symbol, asset_class, mode)', () => {

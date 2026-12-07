@@ -63,8 +63,8 @@ describe('B-SYMBOL-CLASS-IDENTITY P15 open-position key on Postgres', () => {
   it('D-2 a coin and an xStock on one ticker both open in one mode', async (ctx) => {
     if (!testDbReachable) ctx.skip();
     const symbol = ticker();
-    const coin = track(await storage.createActiveOpenPosition('paper', open(symbol, 'crypto_spot', '30')));
-    const xstock = track(await storage.createActiveOpenPosition('paper', open(symbol, 'xstock_spot', '200')));
+    const coin = track(await storage.createActiveOpenPosition('paper', open(symbol, 'crypto_spot', '30'), { carry: { epoch: 1 } }));
+    const xstock = track(await storage.createActiveOpenPosition('paper', open(symbol, 'xstock_spot', '200'), { carry: { epoch: 1 } }));
     expect(coin.created).toBe(true);
     expect(xstock.created).toBe(true);
     expect(coin.position.id).not.toBe(xstock.position.id);
@@ -75,15 +75,15 @@ describe('B-SYMBOL-CLASS-IDENTITY P15 open-position key on Postgres', () => {
     if (!testDbReachable) ctx.skip();
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const symbol = ticker();
-    const coin = track(await storage.createActiveOpenPosition('paper', open(symbol, 'crypto_spot', '30')));
-    const xstock = track(await storage.createActiveOpenPosition('paper', open(symbol, 'xstock_spot', '200')));
+    const coin = track(await storage.createActiveOpenPosition('paper', open(symbol, 'crypto_spot', '30'), { carry: { epoch: 1 } }));
+    const xstock = track(await storage.createActiveOpenPosition('paper', open(symbol, 'xstock_spot', '200'), { carry: { epoch: 1 } }));
 
-    const coinAgain = await storage.createActiveOpenPosition('paper', open(symbol, 'crypto_spot', '31'));
+    const coinAgain = await storage.createActiveOpenPosition('paper', open(symbol, 'crypto_spot', '31'), { carry: { epoch: 1 } });
     expect(coinAgain.created).toBe(false);
     expect(coinAgain.position.id).toBe(coin.position.id);
     expect(coinAgain.position.assetClass).toBe('crypto_spot');
 
-    const xstockAgain = await storage.createActiveOpenPosition('paper', open(symbol, 'xstock_spot', '201'));
+    const xstockAgain = await storage.createActiveOpenPosition('paper', open(symbol, 'xstock_spot', '201'), { carry: { epoch: 1 } });
     expect(xstockAgain.created).toBe(false);
     expect(xstockAgain.position.id).toBe(xstock.position.id);
     expect(xstockAgain.position.assetClass).toBe('xstock_spot');
@@ -109,8 +109,8 @@ describe('B-SYMBOL-CLASS-IDENTITY P15 open-position key on Postgres', () => {
   it('D-4 the same instrument still holds one slot per mode', async (ctx) => {
     if (!testDbReachable) ctx.skip();
     const symbol = ticker();
-    const paper = track(await storage.createActiveOpenPosition('paper', open(symbol, 'crypto_spot', '30')));
-    const live = track(await storage.createActiveOpenPosition('live', open(symbol, 'crypto_spot', '30')));
+    const paper = track(await storage.createActiveOpenPosition('paper', open(symbol, 'crypto_spot', '30'), { carry: { epoch: 1 } }));
+    const live = track(await storage.createActiveOpenPosition('live', open(symbol, 'crypto_spot', '30'), { carry: { epoch: 1 } }));
     expect(paper.created).toBe(true);
     expect(live.created).toBe(true);
     expect(live.position.mode).toBe('live');
@@ -121,11 +121,11 @@ describe('B-SYMBOL-CLASS-IDENTITY P15 open-position key on Postgres', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const symbol = ticker();
     expect(await storage.hasActivePair(symbol, 'crypto_spot', 'paper')).toBe(false);
-    track(await storage.createActiveOpenPosition('paper', open(symbol, 'crypto_spot', '30')));
+    track(await storage.createActiveOpenPosition('paper', open(symbol, 'crypto_spot', '30'), { carry: { epoch: 1 } }));
     expect(await storage.hasActivePair(symbol, 'crypto_spot', 'paper')).toBe(true);
     expect(await storage.hasActivePair(symbol, 'xstock_spot', 'paper')).toBe(false);
     const other = ticker();
-    track(await storage.createActiveOpenPosition('live', open(other, 'xstock_spot', '200')));
+    track(await storage.createActiveOpenPosition('live', open(other, 'xstock_spot', '200'), { carry: { epoch: 1 } }));
     expect(await storage.hasActivePair(other, 'xstock_spot', 'paper')).toBe(false);
   });
 });

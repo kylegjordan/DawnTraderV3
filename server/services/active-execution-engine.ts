@@ -8557,7 +8557,10 @@ export class ActiveExecutionEngine {
           // reconcile the two sides first.
           regimeAtOpen: _b67_2_1_ctx?.regime.regime ?? null,
         }
-      });
+      // B-EPOCH-PARITY-FENCE P6.7: the position carries the record's stamp (createClosedTrade resolved it above), so
+      // one open has one epoch on both rows. On the created=false dedup-return below the WINNER's row is returned
+      // untouched and our record is deleted -- nothing is carried onto it.
+      }, { carry: { epoch: trade.calibrationEpoch } });
 
       // B-PROMOTION-RACE-FIX (#508): if a concurrent open won this symbol's single position slot,
       // createActiveOpenPosition returned the WINNER's row with created=false (the I8E dedup-return).
