@@ -223,7 +223,7 @@ The pre-audit says the riders owed from `B-TOKEN-WATCH-FOLLOWUP-MEMORY` P10 ride
 
 **Rider 1 — the `ExecStartPost` fence (`test_birthcap.py` §12b).** The birth cap unit runs the tick as `tokenwatch` and the mint as root after it (`ExecStartPost=+`, the `+` is what grants root); a failure pages through `OnFailure=token-watch-failed@%n.service`. §12b reads `systemd/token-watch-birthcap.service` and checks all four lines, then reads `deploy/install_storage.sh` and checks `ops/birthcap_mint.py` is in `OPS`, so the file the unit runs is the file the installer installs.
 
-**Rider 2 — the installer's import check imports the mint (`install_storage.sh:230-234`).** It imported `config, budget, liveness, birthcap` and not `ops/birthcap_mint.py`, which the unit runs as root after every tick. A mint that could not import would install clean and then fail every tick's unit. The check now puts `ops/` first on the path (as systemd does when it runs the file from `ops/`) and imports `birthcap_mint` too. §12b checks the line.
+**Rider 2 — the installer's import check imports the mint (`install_storage.sh:230-234`).** It imported `config, budget, liveness, birthcap` and not `ops/birthcap_mint.py`, which the unit runs as root after every tick. A mint that could not import would install clean and then fail every tick's unit. The check now puts `ops/` first on the path and imports `birthcap_mint` too. §12b checks the line. **Corrected at gate C (§11):** this read *"(as systemd does when it runs the file from `ops/`)"*, and that was wrong — the check runs from the tree root, so the root is on the path whatever the mint does; systemd runs the mint as a script, where only `ops/` is. A second probe that stands where the unit stands now covers that (§11).
 - Run locally against the tree: imports clean, exit 0.
 - **Control:** a scratch copy with `assert False, "planted"` appended to `ops/birthcap_mint.py` fails the same command with `AssertionError: planted`. So the check reaches the mint.
 
@@ -313,3 +313,28 @@ Worktree line numbers below; re-cited at the gate-A ref in the re-dispatch.
 **P3-4 — residual stated, as ruled, in both places.** The LIST price was measured on the vendor's TOTAL meter (`creditsUsed`), while the charge is booked into `switch_charged`, which is compared against the `webhooks` bucket. That a LIST bills that bucket is an inference from the PUT (measured) and the existing GET charge. Bound: at most 100 per escalation call, on the census side — it can hide at most 100 of overbill in the cumulative leg and add at most 100 to the window's |dv − expected|, against a base in the thousands. Now written in the `BIRTHCAP_LIST_CREDITS` comment (`config.py:470-474`) and the `webhook_list` docstring (`providers.py:169-171`).
 
 **Suites (local, Windows):** `test_birthcap.py` 239 passed, 0 failed. Mutants: ten gate-A mutants added after the P8 five (manifest #27 declared 160 → 170). Six existing mutants re-anchored because gate A changed their target lines, each to the same behaviour at its new text: "another receiver" (now an `elif` after the no-id branch), "OUR body" (body now takes all five fields), "once per event" (the mark moved into `book()`; the old 4-space anchor matched twice), "not counted against today's calls" (book now opens with the mark), "retry repeats" (the P1-1 restore added a second `if not off_retry_at`), "never-quiet not counted" (the cumulative line gained `kept_windows`). `mutation-anchor-check.mjs --ci` exits 0: 48 harnesses, 1378 arms, 0 findings. **Result:** local Windows run (8 workers): 167 of 170 killed; all ten gate-A mutants and all six re-anchored mutants KILLED; the 3 survivors are the known Windows-only process-group mutants — Linux CI is the run of record.
+
+## 10. Gate B response — Langston `1579372165923471441` (P4/P5 PROCEED, three observations)
+
+No code change was asked. The three observations are dispositioned here so each has a home:
+- **OBS-1** — one sentence at Step 10 stating the net bias of the P5 span filter on the launch rate is about zero. `DISPOSITION: folded into this batch, Step 10 (System Manual).`
+- **OBS-2** — the Step-6 one-day observation quotes `st["spend_check"]` once and requires it to be `within` or `fired`; any other value goes back to Langston before close. `DISPOSITION: folded into this batch, Step 6 observation.`
+- **OBS-3** — nothing owed. `DISPOSITION: no work — withdrawn, citing 1579372165923471441.`
+- The System Impact Map entry names `_spend_ahead_check` as the P4 replan trigger at Step 10.
+
+## 11. Gate C response — Langston `1579374071857291368` (riders 1 and 3 PROCEED · rider 2 PROCEED with one condition, before the Step-6 install)
+
+**The condition.** The rider-2 check (`install_storage.sh:255`) runs `python3 -c` from the tree root, which puts the root on `sys.path`, so it passes whether or not the mint can find the root on its own. systemd runs `python3 /opt/token-watch/ops/birthcap_mint.py` — a script, so `sys.path[0]` is `ops/` alone and `config`/`store` are reachable only through the mint's own `sys.path.insert` at `ops/birthcap_mint.py:31`. Langston measured both arms (exit 0 vs `ModuleNotFoundError: No module named 'config'`). §7's "as systemd does" was my wrong claim and is corrected there.
+
+**What landed.**
+- `install_storage.sh:257-261` — a second probe beside the first (which stays, for module-level asserts): `( cd "$stage/ops" && env -u PYTHONPATH TOKEN_WATCH_ROOT="$stage/importcheck" python3 -c "import birthcap_mint" )`. From `ops/`, `python3 -c` puts exactly `ops/` first, the way the unit does. The comment above the first check no longer claims it matches the unit.
+- `test_birthcap.py:1683-1695` (§12b) — checks the probe line exists once with `env -u PYTHONPATH`, then RUNS that composition (`cwd=ops/`, PYTHONPATH unset) and requires exit 0.
+- `mutate_birthcap.py:381-384` — two mutants: line 31 of the mint deleted; the probe's `cd "$stage/ops"` turned back into `cd "$stage"`. Manifest #27 declared 170 → 172; `mutation-anchor-check.mjs` 0 findings.
+
+**Evidence (local, Windows).**
+- Suite: 241 passed, 0 failed, exit 0.
+- Both new mutants KILLED by exit code (rc=1), each failing exactly its own gate-C check (run through the harness's own `run_mutant`, indices 155-156 of 172).
+- **Control on the shell line itself**, in a scratch copy: intact tree → exit 0; line 31 removed → exit 1, `ModuleNotFoundError: No module named 'config'`; the OLD check on that same broken copy → exit 0. So the new probe discriminates and the old one does not.
+- Linux CI is the run of record for the full 172.
+
+**Owed, unchanged:** the `birthcap.py:361` comment (gate A P3-2 residual) still waits until after gate D so the graded `birthcap.py` stays byte-stable.

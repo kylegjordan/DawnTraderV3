@@ -1680,6 +1680,20 @@ check("rider 2: the installer's import check imports birthcap_mint too, with ops
       len(_imp) == 1 and "sys.path.insert(0, 'ops')" in _imp[0]
       and _re12b.search(r"\bimport config, budget, liveness, birthcap, birthcap_mint\b", _imp[0]) is not None, _imp)
 
+# gate C condition (Langston 1579374071857291368): the check above runs from the tree root, which puts the root on the
+# path whatever the mint does. The unit runs the mint as a script from ops/, so the installer probes that way too --
+# and this RUNS that composition, so the mint losing its own sys.path.insert is caught here, not at the first tick.
+_probe = [l for l in _inst.split(NL) if 'cd "$stage/ops"' in l]
+check("gate C: the installer also imports the mint standing where the unit stands (from ops/, PYTHONPATH unset)",
+      len(_probe) == 1 and "env -u PYTHONPATH" in _probe[0] and 'python3 -c "import birthcap_mint"' in _probe[0], _probe)
+import subprocess as _sp12b  # noqa: E402
+_env12b = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+_env12b["TOKEN_WATCH_ROOT"] = os.path.join(ROOT, "importcheck12b")
+_r12b = _sp12b.run([sys.executable, "-c", "import birthcap_mint"], cwd=os.path.join(_PKG, "ops"), env=_env12b,
+                   capture_output=True, text=True, timeout=120)
+check("gate C: the mint imports with only ops/ on the path, as its unit runs it (its own sys.path.insert finds the root)",
+      _r12b.returncode == 0, (_r12b.returncode, _r12b.stderr[-300:]))
+
 print("== 12c. P8 (Langston's ruling on the FOLLOWUP-MEMORY rider, 1579327972467282022): install_storage.sh leaves an")
 print("        unchanged file alone and swaps a changed one in whole -- run, not read (C-4)")
 import subprocess as _sp12c  # noqa: E402

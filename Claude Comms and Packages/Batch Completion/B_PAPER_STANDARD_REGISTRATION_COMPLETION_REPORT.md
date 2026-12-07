@@ -49,11 +49,11 @@ Object: `closed_trades`, paper, the pinned window; read by `dt-sql` on staging 2
 
 ### S5 execution-quality cells — no graded cell moved at the nit-8 fold
 `s5_query.sql` captures re-taken at `8f96524d0` on both windows with unchanged values. Control window (`s5_control.out.csv`), n / adverse / favourable / zero:
-- crypto entry 69 / 32 / 32 / 5, median −0.050000 — PUBLISHED, NOT GRADED
+- crypto entry (arm `entry:arm_unknown`) 69 / 32 / 32 / 5, median −0.050000 — PUBLISHED, NOT GRADED
 - crypto exit 58 / 58 / 0 / 0 — **FAIL**
-- xStock entry 39 / 15 / 24 / 0 — PUBLISHED, NOT GRADED
+- xStock entry (arm `entry:arm_unknown`) 39 / 15 / 24 / 0 — PUBLISHED, NOT GRADED
 - xStock exit 27 / 12 / 14 / 1 — **INCONCLUSIVE (n<50)**
-The control window is void (deploys changed prices inside it): these cells test the instrument and judge nothing.
+The entry cells are ungraded because their arm is unknown (`entry:arm_unknown` in the CSV). The control window is void (deploys changed prices inside it): these cells test the instrument and judge nothing.
 
 ## Governance files changed — transcribed from the Step-10 ledger
 
@@ -70,8 +70,7 @@ CHANGE-CLASS: non_architecture
 | shared MEMORY | ✅ | `29a7a2c85`, one-in-one-out: the paper-standard line added, the "Langston = stateless" line (restates CLAUDE.md §6 / §6.5) cut; 24,543 of 24,576 B. Corrected from N/A after PM's check (`1579372190971994174`) |
 | MEMORY_CC_C | ✅ | row 8 at Step 10, next Step 11 |
 | Langston's MEMORY | ✅ | part 00-legacy.md 27a026fabf8c: row-8 section with keep-line (row 156 re-runs the control first); net -3 B under the loaded-set ceiling |
-| CC_C task list | ✅ | item 4: row 8 closed, answers to row 156 |
-| CC_A / CC_B / INFRA task lists | N/A | not mine |
+| T1 session task list — `CC_C_SESSION_TASK_LIST.md` | ✅ mine / N/A ×3 — CC_A, CC_B, INFRA not mine | item 4: row 8 closed, answers to row 156 |
 | row-156 scope (B_PAPER_CONFIRMATION_RUN_SCOPE) | ✅ | §3 two Step-2 inputs: re-run the OBJ-8 control first; Kyle's pack answers |
 | SYSTEM_MANUAL | N/A | no app code, formula, threshold or routing changed; the standard is a measurement rule kept in the proposal |
 | SYSTEM_IMPACT_MAP | N/A | no component, reader or shared state added; tools are offline analysis scripts |
