@@ -740,7 +740,7 @@ export interface IStorage {
   getRealizedPnlTotal(mode: TradingMode): Promise<{ realizedPnl: number; tradeCount: number }>;
   getClosedTradesCount(mode: TradingMode, opts?: { closedOnly?: boolean }): Promise<number>;
   getLifetimeScoreboard(mode: TradingMode, asOf?: Date | null): Promise<{
-    epochStartedAt: string | null; epochIsExplicit: boolean; firstTradeAt: string | null;
+    epochStartedAt: string | null; epochIsExplicit: boolean;
     netPnl: number; timeWeightedReturnPct: number | null; tradeCount: number;
   }>;
   getPortfolioMetricComponents(mode: TradingMode): Promise<{
@@ -3994,11 +3994,14 @@ export class DatabaseStorage implements IStorage {
    * ★ B-EPOCH-PARITY-FENCE P1 (row 99): `epochStartedAt` is the FILTER value and is the explicit row
    * or null -- nothing else. It used to fall back to the first trade, and the two routes that clamp
    * their windows with it then clamped at a date the SQL above never filters on (with no row the SQL
-   * adds no floor). One filter, one value: no row => no floor on either side. The first trade is still
-   * returned, as `firstTradeAt`, a DISPLAY field that no filter reads. No trades => both null.
+   * adds no floor). One filter, one value: no row => no floor on either side. No row => null, trades or not.
+   * The first-trade date it used to fall back to was briefly returned as `firstTradeAt` and is now DROPPED
+   * (row 99 Step 4 Part 2, Langston S-1): no route, client or service read it, and a returned field with no
+   * reader is the shape BLOCKER-10 forbids. Wiring it to a display is main-Dashboard work, off-limits under
+   * Kyle's 2026-10-19 rule; a future display batch re-adds it with its reader.
    */
   async getLifetimeScoreboard(mode: TradingMode, asOf?: Date | null): Promise<{
-    epochStartedAt: string | null; epochIsExplicit: boolean; firstTradeAt: string | null;
+    epochStartedAt: string | null; epochIsExplicit: boolean;
     netPnl: number; timeWeightedReturnPct: number | null; tradeCount: number;
   }> {
     const res: any = await db.execute(sql`
@@ -4037,7 +4040,6 @@ export class DatabaseStorage implements IStorage {
       )
       SELECT
         (SELECT ts FROM epoch)                                        AS explicit_epoch,
-        (SELECT min(closed_at) FROM q)                                AS first_trade,
         (SELECT count(*) FROM q)::int                                 AS trade_count,
         (SELECT COALESCE(sum(p), 0) FROM q)                           AS net_pnl,
         -- Compounded: PROD(1 + p/base) - 1, via exp(sum(ln(...))). The GREATEST guard keeps a
@@ -4054,7 +4056,6 @@ export class DatabaseStorage implements IStorage {
     return {
       epochStartedAt: explicit ? new Date(explicit).toISOString() : null,
       epochIsExplicit: !!explicit,
-      firstTradeAt: row.first_trade ? new Date(row.first_trade).toISOString() : null,
       netPnl: num(row.net_pnl),
       timeWeightedReturnPct: twrRaw === null || !Number.isFinite(twrRaw) ? null : twrRaw * 100,
       tradeCount: Math.trunc(num(row.trade_count)),
@@ -4440,6 +4441,11 @@ export class DatabaseStorage implements IStorage {
     // argument is the authority, so a caller's own `mode` field can never disagree with it.
     // B-EPOCH-PARITY-FENCE P6.4/P6.7: the position CARRIES the stamp of the record it opens against -- set after the
     // spread so no caller field can override it. Never resolved here: one open, one epoch, on both rows.
+    // Row 99 Step 4 Part 2 (Langston S-3): the carried stamp is validated exactly as resolveVtsEpochStamp validates
+    // its carry (vts-trade-persistence.ts), so a malformed carry refuses here instead of reaching the column.
+    if (!Number.isInteger(epoch.carry.epoch) || epoch.carry.epoch < 0) {
+      throw new Error(`[B-EPOCH-PARITY-FENCE] createActiveOpenPosition: carried epoch ${String(epoch.carry.epoch)} is not a whole number >= 0 for ${canonicalSymbol}`);
+    }
     const normalizedPosition = { ...position, symbol: canonicalSymbol, mode, calibrationEpoch: epoch.carry.epoch };
 
     // Phase 8.8.3-I8E: Handle unique constraint violations gracefully
