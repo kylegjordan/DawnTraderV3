@@ -8,7 +8,7 @@ Every evidence cell is a commit sha, a Discord message id or a file path (Langst
 | owner | batch (master-plan place) | step | state | waiting on | last evidence (UTC, sha / message id / path) |
 |---|---|---|---|---|---|
 | OLD (CC-A) | row 1a B-PRUNE-REASON-AUDIT (#1114); row 152 Step 6 after the 12-07 02:30Z row-19 retake | 5 of 11 (CI) | waiting | CI; hold no deploy/restart from ~01:00Z until the retake | 598645d17, b9a241032 |
-| NEW (CC-B) | row 125 Part A Step 11 confirmed (in Observation, Part B after row 100); next item asked 00:41Z (KD-213) | step boundary | idle since 00:32Z, PM CHECK delivered | its own next item | 7dca4b4f8, eaf55026b; LIVE1 fix 6763ad4eb |
+| NEW (CC-B) | row 99 B-EPOCH-PARITY-FENCE (item 6), then 121; row 125 Part A in Observation | 1 of 11 | moving | - | eaf55026b; NEW reply 12-07 ~00:45Z |
 | ANALYST (CC-C) | row 8 B-PAPER-STANDARD-REGISTRATION; row 156 r2 (05b0f5de8) at Langston; 8c placed; 124b dry run 12-07 15:00-16:00Z | 3 of 11 (row 8, Step 2 r5 PROCEED with C-1..C-5) | moving | - | 48b2e0c23, 45363917a |
 | Infra (CC-INFRA) | 19b B-BIRTHCAP-OFF-GUARD | 3 of 11 (P1-P3 committed) | moving | CI | 72f8b828e; follow-up on alert 6ad4cc9b queued 00:41Z |
 

@@ -37,11 +37,11 @@ Status is as of 2026-12-06 ~20:40Z. EARLY = allowed by section 3. Each session w
 
 ### NEW Claude (CC-B)
 1. `B-ENTRY-GATE` KD-149 binding read, after 12-07 21:00Z and before 12-08 09:00Z (Step 11).
-2. Row 125 `B-ACCUMULATION-GATE` — define what data the calibration cells may count. EARLY. **Step 4** (change list with Langston, `a29ba9ddd`).
+2. Row 125 `B-ACCUMULATION-GATE` — define what data the calibration cells may count. EARLY. **Part A Step 11 confirmed, in Observation** (`eaf55026b`); Part B after row 100.
 3. Staging deploys held in the KD-185 staging order, all at Step 5 done: 2a `B-RTB-PROMOTION-RETRY-STORM` (9j), 2b `B-TEC-PRIME-BOOT-RACE` (172), 2c `B-DB-REACHABILITY-ALERT` (59g4), 2d `B-DB-UNREACHABLE-POSTURE` (59g4a).
-4. `B-PRICE-FEED-COVERAGE` item 3 and the reconnect / paper-close probe. OBJ-5 Step 7.
+4. `B-PRICE-FEED-COVERAGE` item 3 and the reconnect / paper-close probe. OBJ-5 Step 7. **Held:** needs Infra's install after 12-08 09:00Z and a released restart.
 5. Item 4 `B-PLAN-PRICE-BASIS` (plan prices on the side we would actually trade; Step 2, waits on ANALYST's A14 receipt), then item 5 `B-BOOK-TRUST-FLEET-GUARD`.
-6. Rows 99 + 121 (epoch fence), 101m, row 100 (learning-record restart), then capture rows 103/104/106-108/114/119-120/123 (EARLY).
+6. Rows 99 + 121 (epoch fence; **row 99 `B-EPOCH-PARITY-FENCE` Step 1 in work from 12-07 ~00:45Z**, 121 follows once 99 defines the epoch stamp), 101m, row 100 (learning-record restart), then capture rows 103/104/106-108/114/119-120/123 (EARLY).
 7. Row 125 feeds OLD's 126-128; then 129-134/134a, reachability and ranking.
 - Also named for NEW by r4, to be confirmed into the piece: 2a0j, 3a2, 2a0f, 3c, 3c1 (#647(i), Step 5 done) then 3c2 (#994, Step 2 approved), 164a, 166b/166b1.
 
@@ -113,3 +113,4 @@ Status is as of 2026-12-06 ~20:40Z. EARLY = allowed by section 3. Each session w
 - 2026-12-06 ~20:50Z — §2 OLD item 7: row 1a is at Step 3, not Step 2 (OLD's correction `1579237663888773253`).
 - 2026-12-06 ~22:40Z — §2 ANALYST item 5: batch names added (rows 8 and 156), in work as wait-fill under KD-213 (plan-sync check 3 on CC-C; ANALYST `1579252896069845026`).
 - 2026-12-06 ~23:55Z — section 2 ANALYST item 5: row 8c `B-PAPER-WINDOW-FREEZE-GUARD` (#1080) carried in from PHASE_19_PLAN 3n.y, after 8b and before row 156 Step 2 (ANALYST `1579289368881791078`, Langston's row 156 Step-1 F2 (scope r2 `05b0f5de8` §3)). Not a new item: Langston placed it 2026-09-28 and KD-56 narrowed it; its siblings 3n.z/3n.z2 came in as 8a/8b on 2026-10-06. 8c is not on the KD-215 early-start list, so it starts in normal order after 8b.
+- 2026-12-07 ~00:50Z — §2 NEW: row 125 Part A closed into Observation (`eaf55026b`); NEW takes item 6, row 99 `B-EPOCH-PARITY-FENCE` Step 1, as the first eligible item (KD-213): item 1 waits for 12-07 21:00Z, item 3 deploys are held, item 4 needs Infra's install after 12-08 09:00Z, item 5 waits on ANALYST's A14 receipt (NEW, cross-session reply to PM CHECK 00:41Z).
