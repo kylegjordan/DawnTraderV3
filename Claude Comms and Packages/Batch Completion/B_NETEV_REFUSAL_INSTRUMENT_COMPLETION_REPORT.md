@@ -15,7 +15,7 @@
 > - **Owner:** CC-A.
 > - **HOME:** B-VTS-REPLAY-GAPS, owner CC-A, placed in SPRINT_TO_LIVE_PLAN at CC-A list row 4, after row 119a (B-TICKER-OUTAGE-HOLD). Ledger entry `RUNNING_ISSUES` `#1265`.
 > - **Closing condition:** once row 119a, B-VTS-REPLAY-GAPS (`#1265`/`#1266`) and CC-C's row 8a fill-stage interface have landed, a window read places every attempt in exactly one state, with the filled/never-filled states coming from 8a's interface.
-> - **Failure condition:** any attempt in a graded window lands in zero states or in two; or 8a's interface cannot attribute filled/never-filled per attempt id. Either way the item reopens at its own Step 2, not this batch.
+> - **Failure condition:** any attempt in a graded window lands in zero states or in two; or 8a's interface cannot attribute filled/never-filled per attempt id. Either way that reopens row 152 at Step 9, as `RUNNING_ISSUES` `#1265` states (the ledger governs).
 > - **Until then, no count of refusals across a window is decision-grade.**
 
 ---
@@ -107,7 +107,7 @@ Langston re-derived the reads at Step 8.
 
 - **S-4, not this batch's.** `UP/USD` had two distinct gate entry prices while its ticker snapshot had been frozen since 2026-12-06 02:46:54Z. The mechanism is a hypothesis. Langston's bound is that 273 of 665 crypto symbols have no snapshot in the last hour, and that count does not separate frozen symbols from symbols rotated out of the scan. Disposition per Langston: CC-B names the home (the feed-liveness discriminator in `#994`). A slot of its own is Kyle's list. Relayed to NEW Claude.
 - **S-5, no work here.** The index-attach runner shares the B75 sweep's lock file. A collision fails safe (`flock -n` exits 1). Recorded on `#979` (B-SHARED-TMP-ISOLATION).
-- **Alert `0ca1808d`** is not caused by this batch and is not acked.
+- **Alert `0ca1808d`** is not caused by this batch: its six database-pool-wait fires all name the xStock ticker-snapshot query (`sql:with:xstock_spot_ticker_snap`). It was acked at 08:57:35Z and is now resolved.
 
 ## 10. Governance files changed (copied from the Step 10 tier ledger, `531a2a355`)
 
@@ -122,6 +122,7 @@ CHANGE-CLASS: architecture
 | PHASE_HISTORY | ✅ | 2026-12-07 plain-language entry |
 | SYSTEM_MANUAL | ✅ | §3 "Every paper Net-EV refusal leaves a record" + P1c "A0 IS A NET-EV REFUSAL SITE" |
 | SYSTEM_IMPACT_MAP | ✅ | B70 sub-entry (4 sites, writer, 2 tables, resolver, status route, execution_attempt_audit load-bearing), row 6 text, B5a "dormant" correction |
+| GOVERNANCE_EXCEPTIONS | N/A | nothing to except; all seven required documents present |
 | CHANGES_AND_FIXES | N/A | new instrument, not a fix; its one deletion (sqe_rejections.log) is in DELETED_COMPONENTS_LOG |
 | RUNNING_ISSUES | ✅ | #979 fifth surface (S-5); #1265 OBJ-5(c) item with HOME line |
 | POST_AUDIT_ROADMAP | ✅ | 25-15 pointer: instrument built, study not run |
