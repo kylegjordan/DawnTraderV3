@@ -7,12 +7,13 @@ Every evidence cell is a commit sha, a Discord message id or a file path (Langst
 
 | owner | batch (master-plan place) | step | state | waiting on | last evidence (UTC, sha / message id / path) |
 |---|---|---|---|---|---|
-| OLD (CC-A) | row 1a B-PRUNE-REASON-AUDIT CLOSED (6689121bd, governance check passed); next row 152 Step 6 after the 02:30Z row-19 retake | step boundary | waiting (timed) | 02:30Z retake; hold no deploy/restart until it posts | 2ed040ca4, 10d695667, 6689121bd |
-| NEW (CC-B) | row 99 B-EPOCH-PARITY-FENCE (item 6), then 121; row 125 Part A in Observation | 1 of 11 | moving | - | 368eb5ae9 POSITION |
-| ANALYST (CC-C) | row 8 B-PAPER-STANDARD-REGISTRATION; row 156 r2 at Langston; 124b dry run 12-07 15:00-16:00Z | 3 of 11 (P2, P6, P7, P10 done) | moving | - | be673348e, 19a9ba7bc |
-| Infra (CC-INFRA) | 19b B-BIRTHCAP-OFF-GUARD | 3 of 11 (P1-P5 committed) | moving | CI | 61ef462ec, 275873d40 |
+| OLD (CC-A) | row 152 B-NETEV-REFUSAL-INSTRUMENT Step 6 after the 02:30Z row-19 retake (row 1a CLOSED 6689121bd) | 6 of 11 (pending retake) | waiting (timed, retake due 02:30Z, not yet posted at 02:39Z) | row-19 retake; 4 deploy-drift alerts asked (PM CHECK 02:39Z) | 6689121bd; PM CHECK 245aef7d |
+| NEW (CC-B) | row 99 B-EPOCH-PARITY-FENCE (item 6), then 121 | 2 of 11 (Step 1 PROCEED, Langston 02:15Z) | moving | - | 178413886; Discord 02:15Z PROCEED |
+| ANALYST (CC-C) | row 8 B-PAPER-STANDARD-REGISTRATION; Kyle decision pack (nine settings) goes to Kyle after Step 4; row 156 r2 at Langston; 124b dry run 12-07 15:00-16:00Z | 4 of 11 (sent back by Langston 02:01Z: 2 blockers, 4 changes) | moving (iterating) | - | e0c14135c, d7ba82465 |
+| Infra (CC-INFRA) | 19b B-BIRTHCAP-OFF-GUARD (P1-P7); token-watch follow-up Step 9 | 3 of 11 | moving | - | e967273fd, 5b15035aa |
 
 ## Deltas (newest first; older than 7 days move to the monthly archive)
+- 2026-12-07 02:39Z (hourly): usage 61% weekly; alerts COUNT 28, four FOLLOWUP lines (CC-A deploy drift d92423ce, 0e066248, c00423a2, 3bb19878) asked of OLD in one PM CHECK; plan-sync COUNT 4|0. NEW row 99 Step 1 PROCEED, into Step 2; ANALYST row 8 Step 4 sent back, iterating; its nine-item Kyle decision pack (d7ba82465) comes to Kyle after Langston's Step 4; Infra 19b P7. OLD at the 02:30Z retake, no post yet. No nudges.
 - 2026-12-07 01:38Z (hourly): usage 57% weekly; alerts COUNT 27, no follow-up; plan-sync COUNT 4|0; all four moving, no nudges. OLD closed row 1a (Step 10 2ed040ca4, Step 11 10d695667, CLOSED 6689121bd); governance-compliance passed (class non_architecture, nothing missing, ref 47b7a5b1b). NEW on row 99 Step 1.
 - 2026-12-07 00:41Z (hourly): usage 54% weekly; alerts COUNT 26, one FOLLOWUP (Infra, 6ad4cc9b token-watch store over 6 GiB, standing) sent; plan-sync COUNT 4|0. Red Test Suite cleared (NEW's LIVE1 fix 6763ad4eb; d1df92120 green). NEW closed row 125 Part A Step 11 and went idle: next item asked (KD-213). Row 8c carried into the sprint plan (db04852cf, ANALYST confirmed).
 - 2026-12-06 23:41Z (hourly): usage 52% weekly; alerts COUNT 27, no follow-up; plan-sync COUNT 4|0; all four moving or at a gate, no nudges. T15 (B) settled (#574 NEW, #634 OLD, #200 row 144a, #511(b) ANALYST). Test Suite red on 5a01e6ffc (run 47713925337), rerun on 6f96d6c65 in progress; NEW's next item and the red test to confirm next hour.

@@ -1421,3 +1421,19 @@ The anchor checker's first whole-repo run found two arms of this batch's own mut
 - **Neither arm has run since it broke.** Population searched: this Change List (last recorded runs of either harness are the P7-era sweeps above, all before 12-01) and `git log` of both harness files (last change `9b2374959`, 2026-11-15). Neither harness is in CI.
 - ⛔ **An arm that has not been exercised cannot be discharged (`#661` leg 3).** The close does NOT say these two mutants are killed. Each must be re-aimed at the current target text, the harness run, and the kill recorded here with its exit code — or the arm deleted with the reason, if the guard it tested no longer exists.
 - **This is an open-at-close item of this batch: Step 11 cannot convert the progress record while either arm is still `excepted` in the manifest.** Removing the manifest exception is part of the same commit as the re-aim.
+
+
+## Step 9 — post-trim `due/` census, 2026-12-07T02:13:09Z, and a correction to the census's source
+**Object:** `due_census.census()` from `token-watch/tools/due_census.py`, imported and run READ-ONLY as `tokenwatch` on staging (no file written), 2026-12-07T02:13:09Z, exit 0. **Population:** the `due/` directory only. **Control:** `du -sb /var/lib/token-watch/due` at the same read gave the same byte total and file count (2,021 files).
+| class | 12-04T12:16:25Z (census-after, above) | 12-07T02:13:09Z |
+|---|---|---|
+| total | 2,009 files, 2,475,476,958 B | 2,021 files, 2,518,063,933 B |
+| `kept_spent_window` | 166 files, 1,812,175,999 B | 167 files, 1,783,599,438 B |
+| `kept_after_cursor` | — | 1,832 files, 703,899,363 B |
+| `removable` | — | 21 files, 30,543,393 B |
+| `kept_before_consumed_from` | — | 1 file, 21,739 B |
+`spent_before` 2026-11-30T02, `last_bucket` 2026-12-07T01.
+- **Read:** `due/` rose 42,586,975 B over ~61.9 h (≈16.5 MB/day), and `kept_spent_window` — the cell Langston named to watch (condition 3, :1234) — fell 28,576,561 B. ⇒ the trim is holding: the spent window is no longer growing. Two points, one instrument; it is a direction, not a rate, and it decides nothing. The P15 decision stays with the 2026-12-12T06:00Z grade.
+- ⛔ **CORRECTION to :1115 and :1283/:1287, which call the 01:20:41Z file "written … by the tier run".** It was not. `/var/lib/token-watch/due-census.json` is written only by `tools/due_census.py`'s `main()`; `tier.py` does not write it, and no unit or timer runs `due_census.py` (read in the tree at `f0f8832ea`: the only files under `token-watch/` naming `due-census` are `tools/due_census.py`, its writer at :28, and `tests/test_due_storage.py`; `tier.py` names the tool once, in a comment at :202, and never writes the file; no unit in `token-watch/systemd/` names `due_census`; and on staging 2026-12-07, no file in `/etc/systemd/system/*.service|*.timer`, `/etc/cron.d/` or `/var/spool/cron/crontabs/` names it — control: the same service glob finds the 10 Token Watch services; the live file's mtime is 2026-12-04 01:20:41Z, owner `tokenwatch`). So the 12-04T01:20:41Z file was a hand run of the tool, and the "before" figure is a hand census nine hours before the install — the numbers stand; only the attribution was wrong. The text at :1115/:1283/:1287 is left as written so the record of what was claimed stays readable; this entry supersedes the attribution.
+- ⇒ **Langston's condition 3 asked for a "tier-run" census; no such census exists.** The 12-12T06:00Z grade's `due/` census will come from running `tools/due_census.py` (its `main()`, which writes the deploy-readable file) at grade time, and the grade will name that run and its time.
+- **Alert `6ad4cc9b` (store above the 6 GiB warn line) is routed to this Step 9 and stays active and unacked;** it resolves only on a files-only store under 6,442,450,944 B at a 06:00Z store-watch mint.

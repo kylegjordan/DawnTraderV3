@@ -1545,6 +1545,26 @@ check("a hand-run --mint is not inside the unit's start job: the same 85 s-old r
       tried == ["H0", "H1"] and rc == 0, tried)
 
 os.environ.pop("INVOCATION_ID", None)
+
+print("== 12b. #1269 riders (Langston): the unit runs the tick as tokenwatch and the mint as root, and the installer")
+print("        installs the mint and proves it imports (B-BIRTHCAP-OFF-GUARD P7)")
+_PKG = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_svc = open(os.path.join(_PKG, "systemd", "token-watch-birthcap.service"), encoding="utf-8").read()
+check("rider 1: the birth cap unit ticks as tokenwatch, mints as root (ExecStartPost=+), and a failure pages",
+      "User=tokenwatch" in _svc
+      and "ExecStart=/usr/bin/python3 /opt/token-watch/birthcap.py --tick" in _svc
+      and "ExecStartPost=+/usr/bin/python3 /opt/token-watch/ops/birthcap_mint.py --mint" in _svc
+      and "OnFailure=token-watch-failed@%n.service" in _svc, _svc)
+_inst = open(os.path.join(_PKG, "deploy", "install_storage.sh"), encoding="utf-8").read()
+import re as _re12b  # noqa: E402
+_ops = (_re12b.search(r'^OPS="([^"]*)"', _inst, _re12b.M) or [None, ""])[1].split()
+check("rider 1: the installer installs the mint the unit's ExecStartPost runs (ops/birthcap_mint.py is in OPS)",
+      "ops/birthcap_mint.py" in _ops, _ops)
+_imp = [l for l in _inst.split(NL) if "python3 -c" in l and "import config" in l]
+check("rider 2: the installer's import check imports birthcap_mint too, with ops/ on the path",
+      len(_imp) == 1 and "sys.path.insert(0, 'ops')" in _imp[0]
+      and _re12b.search(r"\bimport config, budget, liveness, birthcap, birthcap_mint\b", _imp[0]) is not None, _imp)
+
 print()
 shutil.rmtree(ROOT, ignore_errors=True)
 print("%d passed, %d failed" % (PASS, FAIL))

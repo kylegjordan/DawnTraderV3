@@ -216,3 +216,31 @@ The pre-audit asks that **every case is driven through `tick()`, the production 
 
 **Mutant added (`mutate_birthcap.py`, after the P4 block):** `P6: tick plans from the raw rate (the switch log is not passed)`.
 **Result:** 149 of 152 killed; the P6 mutant KILLED (FAIL :: 360.0); the 3 survivors are the pre-existing Windows-only process-group mutants; nothing NOT APPLIED; Linux CI is the run of record.
+
+## 7. P7 — Langston's `#1269` riders, and the install procedure (pre-audit §2 P7)
+
+The pre-audit says the riders owed from `B-TOKEN-WATCH-FOLLOWUP-MEMORY` P10 ride this install. Two are code and land here; the third is a procedure and is written down here for Step 6.
+
+**Rider 1 — the `ExecStartPost` fence (`test_birthcap.py` §12b).** The birth cap unit runs the tick as `tokenwatch` and the mint as root after it (`ExecStartPost=+`, the `+` is what grants root); a failure pages through `OnFailure=token-watch-failed@%n.service`. §12b reads `systemd/token-watch-birthcap.service` and checks all four lines, then reads `deploy/install_storage.sh` and checks `ops/birthcap_mint.py` is in `OPS`, so the file the unit runs is the file the installer installs.
+
+**Rider 2 — the installer's import check imports the mint (`install_storage.sh:230-234`).** It imported `config, budget, liveness, birthcap` and not `ops/birthcap_mint.py`, which the unit runs as root after every tick. A mint that could not import would install clean and then fail every tick's unit. The check now puts `ops/` first on the path (as systemd does when it runs the file from `ops/`) and imports `birthcap_mint` too. §12b checks the line.
+- Run locally against the tree: imports clean, exit 0.
+- **Control:** a scratch copy with `assert False, "planted"` appended to `ops/birthcap_mint.py` fails the same command with `AssertionError: planted`. So the check reaches the mint.
+
+**Clean suite:** 213 passed, 0 failed, exit 0.
+
+**Mutants added (`mutate_birthcap.py`, after the P6 mutant; anchors each occur exactly once):**
+1. `P7 rider 1: the mint runs as tokenwatch (the + is dropped from ExecStartPost)`
+2. `P7 rider 1: the installer stops installing ops/birthcap_mint.py`
+3. `P7 rider 2: the import check stops importing birthcap_mint`
+
+Manifest entry #27 (`mutate_birthcap.py`) declared 152 → 155; `mutation-anchor-check.mjs --ci` exits 0.
+**Result:** 152 of 155 killed; all three P7 mutants KILLED (each fails its §12b check); the 3 survivors are the pre-existing Windows-only process-group mutants; nothing NOT APPLIED; Linux CI is the run of record.
+
+**Rider 3 — the install procedure (Step 6, not code).** Langston's split PROCEED (`1578306186560671766`, FOLLOWUP-MEMORY Change List :1254) set two conditions; both bind this install:
+- **C1.** Stop `token-watch-birthcap.timer` before the first `install` line and start it after `daemon-reload`. `install` without `-C` rewrites every file in place, so a one-minute birth cap tick could read a half-written file. **Never start the copy at HH:12:00** (the summary tick).
+- **C2.** As a readback, not an assumption: no follow-up run is live and no periodic lock is held, read immediately before the first `install` line.
+- Then `INSTALLED` is updated and every installed hash is checked against the git blob at the installed ref.
+- His rider for this change — make the installer skip or atomically swap unchanged files (`install -C`, or temp + `os.replace`) — **is not in this batch.** The timer stop in C1 covers the birth cap reader for this install. `DISPOSITION: review scheduled at Step 4 — I ask Langston whether it folds here or stays owed to the next reviewed Token Watch install.`
+
+**Observation (pre-audit P7):** one full UTC day after install that the controller still switches normally — transitions, echoes, zero post-grace births, first ON minute. The `DEPLOY_WINDOWS.jsonl` open row was filed in the Step-2 commit.
