@@ -1213,6 +1213,59 @@ check("on_fraction reads the measured ON share of a day", abs(birthcap.on_fracti
 check("the launch rate is de-censored: 300 rows at 0.75 ON = 400 launches/day",
       abs(birthcap.trailing_launch_rate(day0, recs) - 400.0) < 1e-6, birthcap.trailing_launch_rate(day0, recs))
 check("without the switch log the rate falls back to the raw rows (300)", abs(birthcap.trailing_launch_rate(day0, None) - 300.0) < 1e-6)
+
+print("== 11b. P5: only births delivered while the feed was ON count toward the launch rate (B-BIRTHCAP-OFF-GUARD)")
+for d in range(7, 0, -1):                                      # the same 7 days, now each with 60 births LEAKED in OFF time
+    ds = day0 - timedelta(days=d)
+    add_births([ds + timedelta(hours=8, seconds=i * 30) for i in range(60)])
+check("a leak through a confirmed OFF does not inflate the rate: still 300 ON rows at 0.75 = 400 (480 if counted)",
+      abs(birthcap.trailing_launch_rate(day0, recs) - 400.0) < 1e-6, birthcap.trailing_launch_rate(day0, recs))
+check("CONTROL: without the switch log the same files read 360 a day - the leak rows are there to be excluded",
+      abs(birthcap.trailing_launch_rate(day0, None) - 360.0) < 1e-6, birthcap.trailing_launch_rate(day0, None))
+
+
+def _one_day(extra_recs, extra_births, raw_lines=()):
+    reset()
+    ds = day0 - timedelta(days=1)
+    rr = [{"kind": "put", "requested": "off", "requested_at": (ds + timedelta(hours=6)).isoformat(), "ok": True}]
+    rr += extra_recs(ds)
+    rr.append({"kind": "put", "requested": "on", "requested_at": (ds + timedelta(hours=12)).isoformat(), "ok": True})
+    rr.sort(key=lambda r: r["requested_at"])
+    add_births([ds + timedelta(seconds=i * 50) for i in range(300)] + extra_births(ds))
+    if raw_lines:
+        with open(os.path.join(config.BIRTHS_DIR, ds.strftime("%Y-%m-%d") + ".jsonl"), "a", encoding="utf-8") as fh:
+            for line in raw_lines:
+                fh.write(line + NL)
+    return birthcap.trailing_launch_rate(day0, rr)
+
+
+none = lambda ds: []
+rate = _one_day(none, lambda ds: [ds + timedelta(hours=6, seconds=30 + i) for i in range(10)]
+                + [ds + timedelta(hours=6, seconds=90 + i) for i in range(10)]
+                + [ds + timedelta(hours=13, seconds=i) for i in range(10)])
+check("births inside the 60 s grace after a confirmed OFF count, births after it do not, births after the ON count: "
+      "(300 + 10 + 10) / 0.75", abs(rate - 320 / 0.75) < 1e-6, rate)
+rate = _one_day(lambda ds: [{"kind": "put", "requested": "off", "ok": True,
+                             "requested_at": (ds + timedelta(hours=6, minutes=5)).isoformat()}],
+                lambda ds: [ds + timedelta(hours=6, minutes=5, seconds=30 + i) for i in range(10)])
+check("an off->off re-PUT (the P1 retry) does not reopen the grace: its 10 births 30 s later are not counted (400)",
+      abs(rate - 400.0) < 1e-6, rate)
+rate = _one_day(lambda ds: [{"kind": "put", "requested": "on", "ok": False,
+                             "requested_at": (ds + timedelta(hours=7)).isoformat()}],
+                lambda ds: [ds + timedelta(hours=8, seconds=i) for i in range(10)])
+check("an UNCONFIRMED put moves nothing: births after a failed ON at 07:00 are still in OFF time (400)",
+      abs(rate - 400.0) < 1e-6, rate)
+rate = _one_day(none, none, raw_lines=("{not json", json.dumps({"mint": "x"}), json.dumps({"first_seen_at": None}),
+                                       json.dumps(["a list"])))
+check("rows with a missing or unparseable first_seen_at are COUNTED (over-count is spend-safe): (300 + 4) / 0.75",
+      abs(rate - 304 / 0.75) < 1e-6, rate)
+check("on_spans: a log with no confirmed switch is one unbounded span (all ON, as on_fraction reads it)",
+      birthcap.on_spans([{"kind": "put", "requested": "off", "requested_at": TT.isoformat(), "ok": False},
+                         {"kind": "list", "requested_at": TT.isoformat(), "ok": True}]) == [(None, None)])
+_sp = birthcap.on_spans([{"kind": "put", "requested": "off", "requested_at": TT.isoformat(), "ok": True},
+                         {"kind": "disable", "requested": "on", "requested_at": (TT + timedelta(hours=1)).isoformat(), "ok": True}])
+check("on_spans: a list/disable record never opens a span (only our own confirmed puts move the state)",
+      _sp == [(None, TT + timedelta(seconds=config.BIRTHCAP_OFF_GRACE_S))], _sp)
 reset(); enable(); v = Vendor()
 st_always = dict(full, always_on=True, births_allowance_per_day=5)
 store.save_state(birthcap.STATE, {"applied": "on", "plan": st_always})

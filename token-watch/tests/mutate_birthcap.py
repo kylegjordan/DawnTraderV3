@@ -319,6 +319,25 @@ MUTANTS = [
      [("birthcap.py", '            elif st.get("off_escalated") != st["off_at"]:', '            if st.get("off_escalated") != st["off_at"]:')]),
     ("the escalation repeats on every leaking tick", T,
      [("birthcap.py", '            elif st.get("off_escalated") != st["off_at"]:', '            elif True:')]),
+    # ── B-BIRTHCAP-OFF-GUARD P5: only births delivered while ON count toward the launch rate ──
+    ("P5: every row counts again (the span filter dropped)", T,
+     [("birthcap.py", '                    rows += counted', '                    rows += 1')]),
+    ("P5: no grace after a confirmed OFF", T,
+     [("birthcap.py", '            spans.append((start, ts + timedelta(seconds=BIRTHCAP_OFF_GRACE_S)))', '            spans.append((start, ts))')]),
+    ("P5: an off->off re-PUT reopens the grace", T,
+     [("birthcap.py", '        if state == "on" and target == "off":', '        if target == "off":')]),
+    ("P5: an unreadable row is dropped, not counted", T,
+     [("birthcap.py", '                        counted = True                          # unreadable: counted (spend-safe, see above)', '                        counted = False')]),
+    ("P5: unconfirmed puts move the span state", T,
+     [("birthcap.py", '        if r.get("kind") != "put" or not r.get("ok"):\n            continue\n        target = r.get("requested", state)', '        if r.get("kind") != "put":\n            continue\n        target = r.get("requested", state)')]),
+    ("P5: list/disable records move the span state", T,
+     [("birthcap.py", '        if r.get("kind") != "put" or not r.get("ok"):\n            continue\n        target = r.get("requested", state)', '        if not r.get("ok"):\n            continue\n        target = r.get("requested", state)')]),
+    ("P5: the open span after the last ON is dropped", T,
+     [("birthcap.py", '    if state == "on":\n        spans.append((start, None))', '    pass')]),
+    ("P5: an off->on does not open a new span", T,
+     [("birthcap.py", '        elif state == "off" and target == "on":\n            start = ts', '        elif state == "off" and target == "on":\n            pass')]),
+    ("P5: the span start is ignored", T,
+     [("birthcap.py", '    return any((a is None or t >= a) and (b is None or t < b) for a, b in spans)', '    return any((b is None or t < b) for a, b in spans)')]),
 ]
 files = sorted({f for _n, _t, edits in MUTANTS for f, _a, _b in edits})
 orig = {f: open(os.path.join(PKG, f), encoding="utf-8").read() for f in files}

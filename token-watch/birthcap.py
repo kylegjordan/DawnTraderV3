@@ -921,18 +921,59 @@ def on_fraction(records: list[dict], day_start: datetime) -> float:
     return on_s / 86400.0
 
 
+def on_spans(records: list[dict]) -> list[tuple[datetime | None, datetime | None]]:
+    """The spans in which a delivered birth counts toward the launch rate (B-BIRTHCAP-OFF-GUARD P5), from the same
+    confirmed switches `on_fraction` reads: ON from each confirmed off->on, to BIRTHCAP_OFF_GRACE_S after each
+    confirmed on->off (the vendor's in-flight deliveries; the same grace the leak detector gives). An off->off re-PUT
+    (the P1 retry) does not move the end — the grace belongs to the transition, not to every PUT. `None` = unbounded.
+    A log with no confirmed switch is one unbounded span: all ON, as `on_fraction` reads it."""
+    spans, state, start = [], "on", None
+    for r in records:
+        if r.get("kind") != "put" or not r.get("ok"):
+            continue
+        target = r.get("requested", state)
+        ts = _ts(r["requested_at"])
+        if state == "on" and target == "off":
+            spans.append((start, ts + timedelta(seconds=BIRTHCAP_OFF_GRACE_S)))
+        elif state == "off" and target == "on":
+            start = ts
+        state = target
+    if state == "on":
+        spans.append((start, None))
+    return spans
+
+
+def _in_spans(t: datetime, spans: list[tuple[datetime | None, datetime | None]]) -> bool:
+    return any((a is None or t >= a) and (b is None or t < b) for a, b in spans)
+
+
 def trailing_launch_rate(now: datetime, records: list[dict] | None = None) -> float:
-    """LAUNCHES per day over the last TRAILING_DAYS complete UTC days: each day's recorded rows divided by that day's
-    measured ON fraction (Langston gate C blocker). Delivered rows alone are censored by the cap itself — they converge
-    on the allowance, which would make the next plan always-on. A day ON under 5 % of the time is skipped; with no
-    readable switch log every day counts as fully ON (an under-estimate; the daily backstop still bounds the spend)."""
+    """LAUNCHES per day over the last TRAILING_DAYS complete UTC days: each day's births delivered while the feed was
+    ON divided by that day's measured ON fraction (Langston gate C blocker). Delivered rows alone are censored by the
+    cap itself — they converge on the allowance, which would make the next plan always-on. A day ON under 5 % of the
+    time is skipped; with no readable switch log every row counts and every day counts as fully ON (an under-estimate;
+    the daily backstop still bounds the spend).
+    B-BIRTHCAP-OFF-GUARD P5: only births whose `first_seen_at` falls in an ON span count (`on_spans`). A leak through a
+    confirmed OFF is delivered in OFF time; counting it against the ON fraction inflated the rate by the leak, so the
+    next plan under-sized the allowance. A row whose `first_seen_at` is missing or unparseable is COUNTED: an over-
+    count raises the rate, which shrinks the next plan's ON time — the spend-safe direction."""
+    spans = on_spans(records) if records is not None else None
     rates = []
     for i in range(1, TRAILING_DAYS + 1):
         day = (now - timedelta(days=i)).replace(hour=0, minute=0, second=0, microsecond=0)
         path = f"{BIRTHS_DIR}/{day.strftime('%Y-%m-%d')}.jsonl"
         if os.path.exists(path):
+            rows = 0
             with open(path, "rb") as fh:
-                rows = sum(1 for _ in fh)
+                for raw in fh:
+                    if spans is None:
+                        rows += 1
+                        continue
+                    try:
+                        counted = _in_spans(_ts(json.loads(raw)["first_seen_at"]), spans)
+                    except (ValueError, KeyError, TypeError, AttributeError):
+                        counted = True                          # unreadable: counted (spend-safe, see above)
+                    rows += counted
             frac = on_fraction(records, day) if records is not None else 1.0
             if frac >= 0.05:
                 rates.append(rows / frac)
