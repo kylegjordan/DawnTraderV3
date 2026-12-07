@@ -21,7 +21,7 @@
 | 2 | Row 124b READ-ONLY audit — first compatible slot before row 100 (after-124a clause waived for the audit only); returns the scope and cost of any capture shared with rows 112-113 and 152 to Kyle | **STARTED 2026-12-06, in the wait for item 1** |
 | 2a | `B-XSTOCK-SCAN-STALLS` (KD-226): why xStock scans run past their 25-second limit (128 on 15 of 31 days) and why the engine freezes for 10 s or more (11 on 3 days); folds #99b | immediately after row 124b closes, before item 3 |
 | 3 | Row 17 KD-210 increment `xStock sided birth: levels + EV gate`; its Step 2 carries a census of every remaining midpoint use that decides a trade (KD-202) | after row 196a and item 2a close, before KD-164's forward xStock study |
-| 4 | Row 8 `B-PAPER-STANDARD-REGISTRATION` (IN WORK, wait-fill 12-06) registration with Langston (consistent-profit definition, downside contract) and 156 `B-PAPER-CONFIRMATION-RUN` Step 1 confirmation design, subject to KD-184/188; then 8 → 8a → 8b proof (8a durable fill-stage refusal and 8b stale-book attribution feed row 152) | eligible slot |
+| 4 | Row 8 `B-PAPER-STANDARD-REGISTRATION` (IN WORK, wait-fill 12-06) registration with Langston (consistent-profit definition, downside contract) and 156 `B-PAPER-CONFIRMATION-RUN` Step 1 confirmation design, subject to KD-184/188; then 8 → 8a → 8b → 8c proof (8a durable fill-stage refusal and 8b stale-book attribution feed row 152) | eligible slot |
 | 5 | Rows 112-113 quote and exit-price provenance; 183b reset/loss accounting (183b1 consumes 87a) — in the post-row-100 capture order | eligible slot |
 | 6 | Row 124c forward capture | waits on Kyle's source and cost decision |
 | 7 | Armed: cost-retention read 2027-01-04 (alert `4a698c60`); KD-194 Step 1 by 2027-01-11 in its own slot | armed |
@@ -71,6 +71,7 @@ Generated from the plan's owner column. The state is the plan's own; the descrip
 | 4a2 | B-EXPECTANCY-TUNING-ROWS-RETIRE (`#1156`) | ✅ CLOSED 2026-10-08 (Step 11 confirmed 03:53Z) | after row 4a: a migration retiring the 3 `expectancy_tuning` rows nothing reads once 4a lands |
 | 8a | B-OPEN-REFUSAL-DURABLE-ROW (`#1083`) | QUEUED | after row 8, before the paper run |
 | 8b | B-STALE-BOOK-DEPTH-REFUSAL (`#1085`) | QUEUED | after row 8a |
+| 8c | B-PAPER-WINDOW-FREEZE-GUARD (`#1080`, ex-3n.y; KD-56 narrowed it to the settings-write path and the anchor-event detector) | QUEUED | after row 8b, before row 156 Step 2 |
 | 14a | B-KRAKEN-PRIMARY-KEY-RESOLUTION (`#1076`, `#1146`) | ✅ CLOSED 2026-12-04 — Step 11 CONFIRMED by Langston (Discord `1578220753944322099`); report `B_KRAKEN_PRIMARY_KEY_RESOLUTION_COMPLETION_REPORT.md`. `#1229` carries the key-parse refusal catch. | after row 14 |
 | 4b | B-VTS-REST-DEADLINE (`#1073`; was the valve's increment 2) | STEP 5 COMPLETE — shared `ee5d5a46c`, CI `45877237324` 4/4. Step 6 waits for a compatible staging slot. | after row 4a: measure whether a paper maker rest fills after its deadline while a price is refused |
 | 4c | B-SHADOW-HOLD-CLOCK (`#1144`) | QUEUED | after row 4b: decide whether the shadow lane's 48 h hold pauses while xStock is shut |
