@@ -3214,7 +3214,7 @@ The Telemetry Aggregator collects per-pair performance data that drives the adap
   regimeScore: number;          // 0-100 regime-adjusted (Directive 11.4H.4A)
   regimeWeight: number;         // Market regime contribution
   predictiveConfidence: number; // Signal confidence
-  successRate: number;          // Win rate
+  // successRate — REMOVED by B-SYMBOL-CLASS-IDENTITY follow-up 2 (A10): no live reader; new telemetry_history rows carry success_rate null
   avgDecayedStrength: number;   // Time-weighted strength
   volZ: number;                 // Volatility Z-score (50-sample rolling) — open write only; NOT a ranking input
   trendZ: number;               // Momentum Z-score (50-sample rolling) — open write only; NOT a ranking input
@@ -3223,15 +3223,24 @@ The Telemetry Aggregator collects per-pair performance data that drives the adap
 
 ### Ranking score — the formula (B-VTS-RESTART-REPLAY-PROOF, KD-121, 2026-12-03)
 
-`getCompositeScore(symbol)` takes the symbol's **latest entry in write order** (not the maximum timestamp) and computes
+`getCompositeScore(assetClass, symbol)` takes the instrument's **latest entry in write order** (not the maximum timestamp) and computes
 
 `score = finalScore·0.4 + hybridScore·0.3 + regimeWeight·0.2 + predictiveConfidence·0.1`, clamped to [0, 1].
 
-Weights: `SCANNER_PARAMS.TELEMETRY.SCORE_WEIGHTS` (`server/config/system-guards.ts`). Because `finalScore` is retired and always 0, the live score is the last three terms only. Missing values replay as `hybridScore 0`, `regimeWeight 0`, `predictiveConfidence 0.5`. `successRate`, `volZ`, `trendZ` and `regimeScore` are carried on the entry but are **not** inputs to the score. `getTopPairs` keeps pairs with an entry in the last 24 h, drops scores within 0.001 of 0.5 and scores at or below 0.001, and sorts descending; ties keep the order of each symbol's first write since boot. `MIN_SAMPLES` (3) is declared but **not applied** on this path.
+Weights: `SCANNER_PARAMS.TELEMETRY.SCORE_WEIGHTS` (`server/config/system-guards.ts`). Because `finalScore` is retired and always 0, the live score is the last three terms only. Missing values replay as `hybridScore 0`, `regimeWeight 0`, `predictiveConfidence 0.5`. `volZ`, `trendZ` and `regimeScore` are carried on the entry but are **not** inputs to the score. `getTopPairs` keeps pairs of its own class with an entry in the last 24 h, drops scores within 0.001 of 0.5 and scores at or below 0.001, and sorts descending; ties keep the order of each symbol's first write since boot. `MIN_SAMPLES` (3) was declared but never applied on this path; follow-up 2 deleted it.
 
-**Writers:** exactly two, both in `vts-runner.ts` — the crypto open write and the all-class close write (`success = netPnl > 0`). Shadow closes and twins never write.
+**Writers:** exactly two, both in `vts-runner.ts` — the crypto open write and the all-class close write, each passing the trade's own class. Shadow closes and twins never write. A write with no valid class is refused and counted, never stored under the bare ticker.
 
-**After a restart (paper mode):** the in-memory map is empty. Boot flushes it and restores only the unrelated `cascadeHistory`; the live-mode rehydrate from `telemetry_history` has nothing to read in paper mode because writes to that table are gated off. The ranking therefore refills only as new VTS opens and closes land. KD-121 proved the map is a pure function of its durable VTS writes on the asserted surface: a committed harness rebuilt it from saved VTS rows and reproduced the live ranked list exactly on two separate processes (restarts 719 and 720). Fields never persisted (open-side `volZ`/`trendZ`, close `regimeScore`) are outside that surface.
+**After a restart:** the in-memory map is empty. Boot flushes it and restores only the unrelated `cascadeHistory`. The live-mode database rehydrate that once read `telemetry_history` back (it had nothing to read in paper mode, where writes to that table are gated off) was deleted by follow-up 2, because it put rows back under the bare ticker. The ranking therefore refills only as new VTS opens and closes land. KD-121 proved the map is a pure function of its durable VTS writes on the asserted surface: a committed harness rebuilt it from saved VTS rows and reproduced the live ranked list exactly on two separate processes (restarts 719 and 720). Fields never persisted (open-side `volZ`/`trendZ`, close `regimeScore`) are outside that surface.
+
+### One instrument per entry (B-SYMBOL-CLASS-IDENTITY follow-up 2, `#1024`, deployed `27e33d6c9` 2026-12-05)
+
+The store holds one entry per INSTRUMENT, keyed by `assetSymbolKey(assetClass, ticker)` (see "One instrument key"), so a coin and an xStock that share a ticker never merge. Rules:
+1. **Every instance is built for one class.** The constructor takes a required `scanClass`, with no default; an invalid class throws. The global instance is the crypto_spot scanner's store; each per-class bootstrap passes its own class.
+2. **A write names its class or is refused.** The key is built from the write's own class; a write without a valid class is counted and logged as refused, never stored under the bare ticker.
+3. **Each scanner reads only its own class.** The ideal-pool count behind the FX5 scanner's `Available=`, the top-pairs list and the rotational-pool list skip every other class. The ranked-pairs list still shows every class, and each row carries its class.
+4. **Pair counts count instruments.** The store's pair count and the summary count instruments, not tickers; only diagnostic readers use them.
+5. **Measured on staging after the deploy:** with 66 crypto and 10 xStock instruments scored, the crypto scanner counted 65 (the crypto set less one coin sitting at the 0.5 default, which the ideal-pool count skips by design); without the class filter it would have counted 75. One ticker held under both classes at once was not seen live; that case is shown offline only.
 
 ### ~~Pool-Level Aggregates (Directive 11.2 R1)~~ — DELETED by B-ARM-REMOVAL
 
@@ -6872,7 +6881,7 @@ Collects and aggregates performance telemetry for adaptive pair selection. The s
 
 ### PairTelemetry Interface
 
-Tracks per-pair: finalScore, hybridScore, regimeWeight, regimeScore, predictiveConfidence, successRate, avgDecayedStrength, pairRegime, pattern, pool, source, signalType, strategy, volZ, trendZ, volZHistory, trendZHistory.
+Tracks per-instrument (class and ticker; B-SYMBOL-CLASS-IDENTITY follow-up 2): finalScore, hybridScore, regimeWeight, regimeScore, predictiveConfidence, avgDecayedStrength, pairRegime, pattern, pool, source, signalType, strategy, volZ, trendZ, volZHistory, trendZHistory.
 
 ### Consumer Chain
 
@@ -6894,7 +6903,7 @@ The telemetry aggregator feeds the **AdaptiveScanManager** with ranked pair list
 
 #### Variant C disk-persist resolution
 
-Per Langston AGREE on scope Q1, the new instances are **in-memory only by construction** — direct `new TelemetryAggregatorService()` bypasses the global singleton's `setInterval(persist, 5min)` arming code path. The persist-timer arming is structurally gated INSIDE `getTelemetryAggregator()` (the global-singleton accessor function in `server/services/telemetry-aggregator.ts`) — direct construction at `server/services/asset-class-instances.ts`'s factory site simply does not invoke that code path. **Variant C is safe by structure, not by policy** — no flag-check, no opt-out path. The 3 factory-managed instances never accidentally write disk state because the persist-timer construct never fires for them.
+Per Langston AGREE on scope Q1, the new instances are **in-memory only by construction** — direct `new TelemetryAggregatorService(<class>)` (the class argument has been required since B-SYMBOL-CLASS-IDENTITY follow-up 2; see "One instrument per entry") bypasses the global singleton's `setInterval(persist, 5min)` arming code path. The persist-timer arming is structurally gated INSIDE `getTelemetryAggregator()` (the global-singleton accessor function in `server/services/telemetry-aggregator.ts`) — direct construction at `server/services/asset-class-instances.ts`'s factory site simply does not invoke that code path. **Variant C is safe by structure, not by policy** — no flag-check, no opt-out path. The 3 factory-managed instances never accidentally write disk state because the persist-timer construct never fires for them.
 
 If a non-crypto_spot active class flips to active trading and the in-memory-only state needs to persist across PM2 restarts, the follow-up sub-batch (**TELEMETRY.b**) parameterizes the disk-path + persist-timer infrastructure at `telemetry-aggregator.ts:1600-1602` by `assetClass`. No SLA today — xstock_spot + xstock_perp + crypto_perp all in dormant or VTS-shadow mode, so cross-restart persistence is not required.
 
@@ -12919,7 +12928,7 @@ The BATCH_82 writer-side rule (thread the typed value from the caller) is extend
 
 **One instrument key — `assetSymbolKey` for every per-instrument store (B-SYMBOL-CLASS-IDENTITY, row 19, `#1024`, deployed `a885776ab` 2026-12-03).** An instrument is a (class, ticker) PAIR, never a ticker: `CAT/USD` is both Caterpillar the xStock and a coin. Rules, in force at the deploy:
 1. **ONE key shape.** `assetSymbolKey(assetClass, symbol)` in `server/markets/asset-symbol-key.ts` builds `${assetClass}|${normalizeToInternalSymbol(symbol)}`; `parseAssetSymbolKey` splits on the first `|` and requires a round-trip. It REFUSES (throws `AssetSymbolKeyRefusal`) on an unknown class, an empty symbol, a symbol containing `|`, or an unusable normalised form. It lives in `server/` so the client never pulls in the Kraken resolver.
-2. **A store keyed by ticker alone is a defect.** Re-keyed by row 19: the price cache, the active-execution engine's and live-pricing adapter's price maps, the MCE context cache, the regime-phase store, the micro-execution price and safety maps, the market-volume cache, the cost cache (each entry now names its class), the RTB refresh's price key, the VTS runner's crypto price maps, the eight per-instrument alert families (`server/services/instrument-alert-keys.ts`) and venue-quiet alerting. The open-position table's uniqueness rule moved to `(symbol, asset_class, mode)` in the same batch.
+2. **A store keyed by ticker alone is a defect.** Re-keyed by row 19: the price cache, the active-execution engine's and live-pricing adapter's price maps, the MCE context cache, the regime-phase store, the micro-execution price and safety maps, the market-volume cache, the cost cache (each entry now names its class), the RTB refresh's price key, the VTS runner's crypto price maps, the eight per-instrument alert families (`server/services/instrument-alert-keys.ts`) and venue-quiet alerting. The open-position table's uniqueness rule moved to `(symbol, asset_class, mode)` in the same batch. **Follow-up 2 (deployed `27e33d6c9` 2026-12-05) re-keyed the VTS pair-telemetry store that ranks pairs for the FX5 scanner;** each scanner's reader now sees only its own class, and a telemetry write with no valid class is refused (Telemetry Aggregator, "One instrument per entry").
 3. **No re-resolve, no fallback.** A key is built from the CARRIED class only. A key the module refuses is a refusal at that site (a counted, logged skip or a refused write), never a guess at the class and never a bare-ticker fallback.
 4. **The normaliser coupling — WEAK FORM ONLY.** The key embeds `normalizeToInternalSymbol`, so a change to the normaliser changes every key. Boot re-parses persisted keys, so drift is caught at boot ONLY for persisted entries still inside their 24-hour `lastSeenAt` expiry; in-memory stores simply rebuild. Anything that tightens `parseAssetSymbolKey` must first migrate the persisted regime-phase file.
 5. **The regime-phase store's boot does not heal itself.** It is a singleton (`server/core/metrics/regime-phase.ts`, `regimePhaseStore`) persisted at `/home/deploy/dawntrader/data/regime-phase-store.json`; a corrupt file throws `[load-corrupt]` and an unparseable key throws `[load-key-refused]`, so a bad file stops boot rather than starting cold. The row-19 deploy started it cold on purpose: 703 of 703 legacy bare-ticker keys were dropped.

@@ -371,6 +371,13 @@ MUTANTS = [
     # ── B-BIRTHCAP-OFF-GUARD P6: the P5 rate reaches the plan through tick() ──
     ("P6: tick plans from the raw rate (the switch log is not passed)", T,
      [("birthcap.py", '            launch = trailing_launch_rate(now, rate_records)', '            launch = trailing_launch_rate(now, None)')]),
+    # ── B-BIRTHCAP-OFF-GUARD P7: Langston's #1269 riders (§12b) ──
+    ("P7 rider 1: the mint runs as tokenwatch (the + is dropped from ExecStartPost)", T,
+     [("systemd/token-watch-birthcap.service", 'ExecStartPost=+/usr/bin/python3', 'ExecStartPost=/usr/bin/python3')]),
+    ("P7 rider 1: the installer stops installing ops/birthcap_mint.py", T,
+     [("deploy/install_storage.sh", 'ops/alert_mint.py ops/birthcap_mint.py ops/cold_offbox.py', 'ops/alert_mint.py ops/cold_offbox.py')]),
+    ("P7 rider 2: the import check stops importing birthcap_mint", T,
+     [("deploy/install_storage.sh", 'import config, budget, liveness, birthcap, birthcap_mint"', 'import config, budget, liveness, birthcap"')]),
 ]
 files = sorted({f for _n, _t, edits in MUTANTS for f, _a, _b in edits})
 orig = {f: open(os.path.join(PKG, f), encoding="utf-8").read() for f in files}

@@ -1,17 +1,18 @@
 ====================================================================================================
 SCOPE BOOK (all classes, one period clock) · window [2026-09-14T21:46:59+00:00, 2026-09-28T21:46:59+00:00) · rows 144 (filled 139, never_filled 5) · starting equity 824.11
 LIMITATION: realized only - open inventory NOT marked; dependence-aware interval NOT computed (r4:492).
-PERIODS - close at the earlier of UTC month-end or the 20th filled close; ties at the 20th close's instant stay
+PERIODS - close at the earlier of UTC month-end or the 20th filled close; ties at the 20th close's instant stay; drawdown is % of the ANCHOR capital 824.11
   P1  09-14 21:46:59 -> 09-16 08:15:02  20th close     1.44 days · sessions 3 · filled  20 (+0 never_filled) · net -25.691153 · return  -3.1174% · drawdown  3.9431%
-  P2  09-16 08:15:02 -> 09-18 13:34:54  20th close     2.22 days · sessions 3 · filled  20 (+0 never_filled) · net  -0.209545 · return  -0.0262% · drawdown  1.9954%
-  P3  09-18 13:34:54 -> 09-19 17:47:31  20th close     1.18 days · sessions 2 · filled  20 (+1 never_filled) · net  -3.499893 · return  -0.4385% · drawdown  1.7735%
-  P4  09-19 17:47:31 -> 09-20 13:39:52  20th close     0.83 days · sessions 2 · filled  20 (+1 never_filled) · net -55.745377 · return  -7.0146% · drawdown  8.5293%
-  P5  09-20 13:39:52 -> 09-23 14:13:15  20th close     3.02 days · sessions 4 · filled  20 (+1 never_filled) · net  24.663448 · return   3.3376% · drawdown  1.6620%
-  P6  09-23 14:13:15 -> 09-26 20:37:07  20th close     3.27 days · sessions 4 · filled  20 (+2 never_filled) · net   0.348986 · return   0.0457% · drawdown  7.2952%
-  P7  09-26 20:37:07 -> 09-28 21:46:59  OPEN at --end  2.05 days · sessions 3 · filled  19 (+0 never_filled) · net  25.963766 · return   3.3985% · drawdown  8.2949%   <- OPEN, not graded
-ROLLING SIX (r4:490) - completed periods only; overlapping windows share evidence and are NOT independent confirmations (r4:492)
+  P2  09-16 08:15:02 -> 09-18 13:34:54  20th close     2.22 days · sessions 3 · filled  20 (+0 never_filled) · net  -0.209545 · return  -0.0262% · drawdown  1.9331%
+  P3  09-18 13:34:54 -> 09-19 17:47:31  20th close     1.18 days · sessions 2 · filled  20 (+1 never_filled) · net  -3.499893 · return  -0.4385% · drawdown  1.7178%
+  P4  09-19 17:47:31 -> 09-20 13:39:52  20th close     0.83 days · sessions 2 · filled  20 (+1 never_filled) · net -55.745377 · return  -7.0146% · drawdown  8.2250%
+  P5  09-20 13:39:52 -> 09-23 14:13:15  20th close     3.02 days · sessions 4 · filled  20 (+1 never_filled) · net  24.663448 · return   3.3376% · drawdown  1.4903%
+  P6  09-23 14:13:15 -> 09-26 20:37:07  20th close     3.27 days · sessions 4 · filled  20 (+2 never_filled) · net   0.348986 · return   0.0457% · drawdown  6.7598%
+  P7  09-26 20:37:07 -> 09-28 21:46:59  OPEN at --end  2.05 days · sessions 3 · filled  19 (+0 never_filled) · net  25.963766 · return   3.3985% · drawdown  7.6896%   <- OPEN, not graded
+ROLLING SIX (r4:490) - completed NON-EMPTY periods only; overlapping windows share evidence and are NOT independent confirmations (r4:492)
+  median completed period length 1.83 days (n 6) -> six periods ~ 11.0 days
   parameters: margin over cash UNSET · period drawdown limit UNSET · profit-share cap UNSET · cash UNSET a year
-  periods 1-6 (11.95 days): positive 2/6 -> FAIL · compounded -7.2968% over cash UNSET -> UNGRADED · worst period drawdown 8.5293% -> UNGRADED
+  periods 1-6 (11.95 days): positive 2/6 -> FAIL · compounded -7.2968% over cash UNSET -> UNGRADED · worst period drawdown 8.2250% -> UNGRADED
     net -60.133534 <= 0: CANNOT QUALIFY; profit shares UNDEFINED. Largest absolute symbol loss GNOT/USD -44.528756
     window verdict: FAIL
 ATTRIBUTION (r4:490) - whole record, reconciled to this scope's net -34.169768
@@ -34,13 +35,14 @@ SENSITIVITY - fixed-calendar view, UTC months (r4:492)
 ====================================================================================================
 SCOPE crypto_spot · window [2026-09-14T21:46:59+00:00, 2026-09-28T21:46:59+00:00) · rows 103 (filled 99, never_filled 4) · starting equity 824.11
 LIMITATION: realized only - open inventory NOT marked; dependence-aware interval NOT computed (r4:492).
-PERIODS - close at the earlier of UTC month-end or the 20th filled close; ties at the 20th close's instant stay
+PERIODS - close at the earlier of UTC month-end or the 20th filled close; ties at the 20th close's instant stay; drawdown is % of the ANCHOR capital 824.11
   P1  09-14 21:46:59 -> 09-19 06:40:03  20th close     4.37 days · sessions 5 · filled  20 (+0 never_filled) · net  13.694913 · return   1.6618% · drawdown  1.4937%
-  P2  09-19 06:40:03 -> 09-20 02:50:32  20th close     0.84 days · sessions 2 · filled  20 (+1 never_filled) · net -49.574147 · return  -5.9171% · drawdown  6.3051%
-  P3  09-20 02:50:32 -> 09-22 20:00:14  20th close     2.72 days · sessions 3 · filled  20 (+1 never_filled) · net  13.778721 · return   1.7481% · drawdown  3.4912%
-  P4  09-22 20:00:14 -> 09-26 16:47:58  20th close     3.87 days · sessions 5 · filled  20 (+2 never_filled) · net  -6.730303 · return  -0.8392% · drawdown  6.9461%
-  P5  09-26 16:47:58 -> 09-28 21:46:59  OPEN at --end  2.21 days · sessions 3 · filled  19 (+0 never_filled) · net  23.087508 · return   2.9031% · drawdown  7.6251%   <- OPEN, not graded
-ROLLING SIX (r4:490) - completed periods only; overlapping windows share evidence and are NOT independent confirmations (r4:492)
+  P2  09-19 06:40:03 -> 09-20 02:50:32  20th close     0.84 days · sessions 2 · filled  20 (+1 never_filled) · net -49.574147 · return  -5.9171% · drawdown  6.4099%
+  P3  09-20 02:50:32 -> 09-22 20:00:14  20th close     2.72 days · sessions 3 · filled  20 (+1 never_filled) · net  13.778721 · return   1.7481% · drawdown  3.3392%
+  P4  09-22 20:00:14 -> 09-26 16:47:58  20th close     3.87 days · sessions 5 · filled  20 (+2 never_filled) · net  -6.730303 · return  -0.8392% · drawdown  6.7598%
+  P5  09-26 16:47:58 -> 09-28 21:46:59  OPEN at --end  2.21 days · sessions 3 · filled  19 (+0 never_filled) · net  23.087508 · return   2.9031% · drawdown  7.3584%   <- OPEN, not graded
+ROLLING SIX (r4:490) - completed NON-EMPTY periods only; overlapping windows share evidence and are NOT independent confirmations (r4:492)
+  median completed period length 3.29 days (n 4) -> six periods ~ 19.7 days
   parameters: margin over cash UNSET · period drawdown limit UNSET · profit-share cap UNSET · cash UNSET a year
   PROGRESS - partial record: 4 of 6 completed periods. No rolling six exists; nothing is graded.
 ATTRIBUTION (r4:490) - whole record, reconciled to this scope's net -5.743308
@@ -63,11 +65,12 @@ SENSITIVITY - fixed-calendar view, UTC months (r4:492)
 ====================================================================================================
 SCOPE xstock_spot · window [2026-09-14T21:46:59+00:00, 2026-09-28T21:46:59+00:00) · rows 41 (filled 40, never_filled 1) · starting equity 824.11
 LIMITATION: realized only - open inventory NOT marked; dependence-aware interval NOT computed (r4:492).
-PERIODS - close at the earlier of UTC month-end or the 20th filled close; ties at the 20th close's instant stay
+PERIODS - close at the earlier of UTC month-end or the 20th filled close; ties at the 20th close's instant stay; drawdown is % of the ANCHOR capital 824.11
   P1  09-14 21:46:59 -> 09-16 13:43:00  20th close     1.66 days · sessions 3 · filled  20 (+0 never_filled) · net -22.261135 · return  -2.7012% · drawdown  3.5269%
-  P2  09-16 13:43:00 -> 09-28 19:54:24  20th close    12.26 days · sessions 8 · filled  20 (+1 never_filled) · net  -6.165325 · return  -0.7689% · drawdown  1.9552%
+  P2  09-16 13:43:00 -> 09-28 19:54:24  20th close    12.26 days · sessions 8 · filled  20 (+1 never_filled) · net  -6.165325 · return  -0.7689% · drawdown  1.9024%
   P3  09-28 19:54:24 -> 09-28 21:46:59  OPEN at --end  0.08 days · sessions 0 · filled   0 (+0 never_filled) · net   0.000000 · return   0.0000% · drawdown  0.0000%   <- OPEN, not graded
-ROLLING SIX (r4:490) - completed periods only; overlapping windows share evidence and are NOT independent confirmations (r4:492)
+ROLLING SIX (r4:490) - completed NON-EMPTY periods only; overlapping windows share evidence and are NOT independent confirmations (r4:492)
+  median completed period length 6.96 days (n 2) -> six periods ~ 41.8 days
   parameters: margin over cash UNSET · period drawdown limit UNSET · profit-share cap UNSET · cash UNSET a year
   PROGRESS - partial record: 2 of 6 completed periods. No rolling six exists; nothing is graded.
 ATTRIBUTION (r4:490) - whole record, reconciled to this scope's net -28.426460

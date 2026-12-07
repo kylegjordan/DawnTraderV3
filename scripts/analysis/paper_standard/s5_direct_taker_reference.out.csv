@@ -1,0 +1,4 @@
+arm,entry_price_source,entry_price_producer,n,fill_above_intended,fill_below_intended,decision_above_intended,decision_below_intended,fill_above_decision,fill_below_decision,med_fill_vs_intended_pct,med_fill_vs_decision_pct
+direct_taker,xstock_ticker_snap,xstock_ticker_snap_walk,69,12,53,0,0,12,53,-0.1092,-0.1092
+maker_to_taker,xstock_ticker_snap,xstock_ticker_snap_walk,88,0,88,0,0,0,88,-0.4118,-0.4118
+,xstock_ticker_snap,xstock_ticker_snap_walk,3,0,3,0,0,0,3,-0.1731,-0.1731
