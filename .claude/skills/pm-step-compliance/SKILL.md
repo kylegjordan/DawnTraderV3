@@ -13,9 +13,9 @@ Kyle, 2026-12-06: "I don't want you to be a bottleneck or sit in between [...] b
 - A session dispatches one to Langston.
 
 ## The check (one pass per document version, cheap model)
-Spawn ONE Agent with `model: sonnet`. Brief: `git fetch -q`, then read the step skill (`.claude/skills/workflow-01-scope/SKILL.md` or `workflow-02-audit-and-plan/SKILL.md`) and the document AT ITS PUSHED REF with `git show origin/migration/aws-supabase:<path>`. Report the 40-character sha read (`git rev-parse origin/migration/aws-supabase`) and the exit code of every read; a read that exits non-zero is `UNREADABLE`, never a list of missing items. Then mark every item the step skill requires `present`, `N/A with reason given`, or `MISSING`, with the line in the document. Under 200 words back.
+Spawn ONE Agent with `model: sonnet`. Brief: `git fetch -q`; take the sha the session dispatched (`--ref <40-char sha>`, from its dispatch message) and read the step skill (`.claude/skills/workflow-01-scope/SKILL.md` or `workflow-02-audit-and-plan/SKILL.md`) and the document AT THAT SHA with `git show <sha>:<path>`. Only if no sha was dispatched, read at `origin/migration/aws-supabase` and say so in the result. Report the 40-character sha read and the exit code of every read; a read that exits non-zero is `UNREADABLE`, never a list of missing items. Then mark every item the step skill requires `present`, `N/A with reason given`, or `MISSING`, with the line in the document. Under 200 words back.
 
-The step skill is the only list of required items; this skill keeps no copy, so it cannot drift from it (Langston 1579139397377589259). For any metric that affects trading, add the framework check (`pm-framework-compliance`).
+The step skill is the only list of required items; this skill keeps no copy, so it cannot drift from it (Langston 1579139397377589259). Grading the ledger by machine is `#1099`, B-GOV-LEDGER-GRADE, CC-A, after live: this skill does not do it. For any metric that affects trading, add the framework check (`pm-framework-compliance`).
 
 ## Acting on it
 - **Caught before dispatch:** tell the session once, listing each MISSING item and the skill line that requires it.

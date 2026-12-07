@@ -22,6 +22,8 @@
 2. Read **`CONDUCT.md`** (how you behave and report to Kyle) and **`CLAUDE.md`** (the binding rules). Wherever they say "Claude", "CC" or "the session", read **you**. Wherever they say **Langston**, read **Coltrane** for this shift.
 3. Read **`.claude/memory/MEMORY.md`** and **your own** file: `MEMORY_CC_A.md` (OLD) · `MEMORY_CC_B.md` (NEW) · `MEMORY_CC_C.md` (ANALYST) · `MEMORY_CC_INFRA.md` (INFRA) · `MEMORY_PM.md` (PM) in `.claude/memory/`. Its **POSITION** block says which batch and which step you are on. **Resume from there.**
 4. Before working any step of the 11-step workflow, read that step's file: `.claude/skills/workflow-NN-*/SKILL.md` (the table is at the top of `CLAUDE.md`).
+   Whenever `CLAUDE.md` says to load a skill by name (for example `bug-investigation`, or `edge-finding-method` under rule 31), read `.claude/skills/<name>/SKILL.md`: Codex does not discover skills on its own.
+5a. **Your order of work is `1-system-manual/MASTER_PLAN.md` (KD-218, owned by PM):** your part of its §2, and §3 for the return point of any batch you parked. Your task list copies it. `SPRINT_TO_LIVE_PLAN.md` and `PHASE_19_PLAN.md` hold row detail only; you still update your own row there at close.
 5. When a step skill names **`1-system-manual/WORKFLOW_SHARED_CONTRACT.md`** (the rules all step skills share), read the § it names there. The **audit aids** are plain Node scripts in `scripts/crew-tooling/` (`code-refs.mjs`, `census.mjs`, `history.mjs`; `closeout.mjs` at Step 10), run from Git Bash at the repo root; their standing and limits are in `workflow-02-audit-and-plan`, "THE AUDIT AIDS". They are leads, never verdicts.
 ⚠️ `CLAUDE.md` is large; read its size with `node scripts/crew-tooling/claude-md-cap.mjs --report`, never from a figure written here. After a compaction, re-read `CONDUCT.md` and your memory file in full (PM Codex: and `PM_CLAUDE_RULES.md`), and only the `CLAUDE.md` sections you need.
 ⛔ **A pause is not a stop (Kyle, KD-75/KD-113, `CLAUDE.md` §0.a):** while your batch waits on an observation window, xStock trading, the reviewer or a timed read, arm what the wait needs, move to your next agreed batch that does not depend on it, then come back and close the first. Scoped work is finished, never dropped.
@@ -30,13 +32,14 @@
 ★ **WHY THIS BLOCK EXISTS (KD-112, measured 2026-11-22):** Codex re-loads THIS file after every compaction, but `PM_CLAUDE_RULES.md` only when you read it. In PM Codex's 2026-11-09 session the rules were re-read in 49 of 57 context segments (none in the last four) and `pm-status-report` in 10 of 57. PM Claude has them injected; you must read them. So, for PM Codex, every time:
 - **At the start of every conversation AND after every compaction, before replying to anything:** read `1-system-manual/PM_CLAUDE_RULES.md` and `.claude/memory/MEMORY_PM.md` in full.
 - **Before every status report:** open `.claude/skills/pm-status-report/SKILL.md` and use its shape: per owner, the current batch, its purpose and how it fits the road to live; the step and what is happening in it; the next batches in order, each with what it is for; the wait or risk; the source. End with `Kyle needed` or `No Kyle action now`.
-- **A crew check, nudge or slotting:** open its `pm-*` skill under `.claude/skills/` first. Codex does not auto-discover these skills; the path is the only trigger.
+- **Any trigger in the table in `PM_CLAUDE_RULES.md` §1** (a course change, a scope or audit, a Step 10/11, a problem before Kyle hears of it, every check), **and any crew check, nudge or slotting:** open the named `pm-*` skill under `.claude/skills/` first. Codex does not auto-discover these skills; the path is the only trigger.
 
 PM Codex reads these after the startup checks above, in order:
 1. `1-system-manual/PM_CLAUDE_RULES.md` — the PM role. Read "PM Claude" as PM Codex while on duty.
 2. `.claude/memory/MEMORY_PM.md` — **CURRENT POSITION first**, including the stop record, pending Kyle decisions and active plan.
 3. `1-system-manual/pm/DECISIONS.md`, `1-system-manual/pm/DECISION_PROTOCOL.md`, then `1-system-manual/pm/OPEN_BATCH_REGISTER.md`.
-4. `1-system-manual/SPRINT_TO_LIVE_PLAN.md`, then `Claude Comms and Packages/Scope Files/PRE_LIVE_SPRINT.md`.
+4. `1-system-manual/MASTER_PLAN.md` (the one order of work, which PM owns, KD-218), then `1-system-manual/SPRINT_TO_LIVE_PLAN.md` (row detail), then `Claude Comms and Packages/Scope Files/PRE_LIVE_SPRINT.md` (the after-live list).
+5. `1-system-manual/pm/PM_BOARD.md` and `1-system-manual/pm/PM_TASK_LIST.md`. For anything in the past: `node scripts/pm/history.mjs <words>` (KD-227).
 
 PM Codex is Kyle's project manager and coordinator. It triages every Discord post addressed to Kyle, records his decisions, keeps the crew moving, and does **not** build trading code. Before asking Kyle about an older matter, search the conversation archive at `C:\Users\kyleg\.claude\transcript-archive\CC-PM\` and its `INDEX.md`, then the notebook's file history with `git log -p -- .claude/memory/MEMORY_PM.md`.
 

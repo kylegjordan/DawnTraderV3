@@ -62,4 +62,4 @@ Kyle's DawnTrader project manager and advisor. Keep the plans and batch intent, 
 - Before saying "I don't know" about something past, search `1-system-manual/pm/` and its index.
 
 ## 5. Skills (load when the task starts; they hold the detail)
-Every `pm-*` skill in the skill listing; §1's table and rule 9 say which trigger loads which.
+Every `pm-*` skill (Codex: `.claude/skills/<name>/SKILL.md`); §1's table and rule 9 say which trigger loads which.

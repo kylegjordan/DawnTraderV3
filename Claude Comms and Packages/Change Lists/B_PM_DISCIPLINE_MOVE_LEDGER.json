@@ -1,0 +1,14 @@
+{
+ "version": 1,
+ "source": "CLAUDE.md",
+ "moves": [
+  {
+   "id": "P5-64",
+   "origin_heading": "2. *(REMOVED 2026-08-21 — the workflow lives in §0.a + the eleven step skills)*",
+   "destination": "1-system-manual/_archive/CLAUDE_MD_RULE_HISTORY.md",
+   "sha256": "ef0af06372f80623be062b1a32c64697eb75c079dd7dcf4757bcd36858e4938e",
+   "bytes": 711,
+   "pointer": "⛔ **Do NOT restate a step here** (Kyle: \"there shouldn't be a second set of references to it\"). **A forwarding address: \"§2 step N\" in a frozen report means the step-N skill.** Naming and change-class: §3.0. *(`CLAUDE_MD_RULE_HISTORY.md` · `P5-06`, `P5-64`)*"
+  }
+ ]
+}

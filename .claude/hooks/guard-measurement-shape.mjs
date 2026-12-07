@@ -302,6 +302,11 @@ const SHAPES = [
 let WD = null;
 try { WD = await import(new URL('../../scripts/crew-tooling/warn-dedupe.mjs', import.meta.url)); } catch { WD = null; }
 const wdUnseen = (sid, kinds) => { try { return WD ? WD.unseen(sid, kinds) : kinds; } catch { return kinds; } };
+// B-PM-DISCIPLINE OBJ-7: one-line old-plan-file note (PHASE_19_PLAN / SPRINT_TO_LIVE_PLAN -> MASTER_PLAN.md).
+// Fail-open: if the helper cannot load, no note.
+let PFN = null;
+try { PFN = await import(new URL('../../scripts/crew-tooling/plan-file-note.mjs', import.meta.url)); } catch { PFN = null; }
+const planNotes = (s) => { try { return PFN ? PFN.planFileNote(s) : []; } catch { return []; } };
 
 function main() {
   let raw = '';
@@ -338,11 +343,14 @@ function main() {
     fired: hits.map((h) => h.id),
   });
 
-  if (!hits.length) return;
-  const showIds = new Set(wdUnseen(payload && payload.session_id, hits.map((h) => h.id)));
+  const plans = planNotes(cmd);
+  if (!hits.length && !plans.length) return;
+  const showIds = new Set(wdUnseen(payload && payload.session_id, [...hits.map((h) => h.id), ...plans.map((n) => n.kind)]));
   const shown = hits.filter((h) => showIds.has(h.id));
-  if (!shown.length) return;
-  const text =
+  const shownPlans = plans.filter((n) => showIds.has(n.kind));
+  if (!shown.length && !shownPlans.length) return;
+  const planText = shownPlans.length ? 'PLAN-FILE NOTE (warn-only): ' + shownPlans.map((n) => n.say).join(' ') : '';
+  const text = !shown.length ? planText + ' ' + ((WD && WD.NOTE) || '') : (planText ? planText + '\n' : '') +
     // ⚠️ SCOPED TO THIS HOOK. r2 said "nothing was blocked", which is a claim about the whole
     // PreToolUse decision — and a SIBLING hook is registered on the same Bash matcher that CAN
     // exit non-zero. This file can only speak for itself. Reader-found.

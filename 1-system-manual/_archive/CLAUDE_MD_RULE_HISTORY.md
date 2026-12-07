@@ -792,3 +792,12 @@ Role, communication style, the plain-language mandate, the two-paragraph default
 
 (Relocated from the shared MEMORY.md 2026-07-25; the content was already here, so this is a pointer index, not a copy.)
 <!-- /P5-MOVED id=P5-63 -->
+
+<!-- P5-MOVED id=P5-64 -->
+### P5-64 — moved from CLAUDE.md, under "2. *(REMOVED 2026-08-21 — the workflow lives in §0.a + the eleven step skills)*" (B-PM-DISCIPLINE, one-in-one-out for rule 31)
+
+⛔ **§2 held the long-form eleven-step workflow. Kyle removed it COMPLETELY: "there shouldn't be a second set of references to it."** Every step's full text moved, VERBATIM, into that step's own skill — see the §0.a table for the addresses; on 2026-11-20 those verbatim blocks were archived to `1-system-manual/_archive/WORKFLOW_SKILL_ORIGINAL_TEXT.md` and each skill's summary now carries the rules (B-WORKFLOW-IMPROVE Q10). **Do NOT restate a step here.**
+**This heading is a forwarding address — `§2` is cited across frozen reports, so a citation to "§2 step N" means the step-N skill.** Batch naming and the change-class declaration moved intact to §3.0. *(`CLAUDE_MD_RULE_HISTORY.md` · `P5-06`)*
+<!-- /P5-MOVED id=P5-64 -->
+
+**Rule 31 origin (B-PM-DISCIPLINE OBJ-5, 2026-12-07):** KD-224 (Kyle, 2026-12-06) asked that every batch which calibrates or sets a trading number runs the approved edge-finding method (KD-184 r4, KD-209) at its start; rule 31 is the always-loaded trigger, the `edge-finding-method` skill holds the detail.

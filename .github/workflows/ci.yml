@@ -300,6 +300,8 @@ jobs:
           node scripts/crew-tooling/move-ledger-check.mjs --dupes
           # B-WORKFLOW-IMPROVE Q10: the step-skill -> shared-contract / archive moves, same blocking rule.
           node scripts/crew-tooling/move-ledger-check.mjs --ledger "Claude Comms and Packages/Change Lists/B_WORKFLOW_IMPROVE_MOVE_LEDGER.json" --dupes
+          # B-PM-DISCIPLINE OBJ-5: the CLAUDE.md section 2 lines moved out to make room for rule 31.
+          node scripts/crew-tooling/move-ledger-check.mjs --ledger "Claude Comms and Packages/Change Lists/B_PM_DISCIPLINE_MOVE_LEDGER.json" --dupes
 
       # B-MUTATION-ANCHOR-CHECK P-5/P-6: does every mutation harness's find-anchor still match exactly
       # once in the file it mutates? Both steps fail the job: the proofs (a broken checker is not a

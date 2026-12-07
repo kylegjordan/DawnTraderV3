@@ -8,6 +8,9 @@
 // Usage
 //   node scripts/pm/history.mjs <word> [<word> ...]       search (every word must match, any case)
 //        [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--kind <kind>] [--no-git] [--limit N]
+//        [--records]                                     also every scope, pre-audit and completion report
+//        [--batch <id>]                                  only lines naming that batch, plus its own files
+//                                                        (implies --records; B-PM-DISCIPLINE, 2026-12-07)
 //   node scripts/pm/history.mjs --add --kind <kind> --what "<what changed>" --source "<KD-n | message id | sha>"
 //        [--link <archive or file path>]                  append one line to the change log
 //   node scripts/pm/history.mjs --at YYYY-MM-DD[THH:MMZ] --file <repo path>
@@ -16,9 +19,15 @@
 //
 // Search reads: CHANGE_LOG.md, DECISIONS.md, INTENT_REGISTER.md, SYNC_LEDGER.md,
 // STALL_AND_DRIFT_LOG.md, OPEN_BATCH_REGISTER.md, PM_TASK_LIST.md, PM_BOARD.md, PM's notebook
-// (.claude/memory/MEMORY_PM.md), every file under pm/archive/,
-// and (unless --no-git) the commit subjects of the plan files. SESSION_LOG.md is searched only
-// with --session-log, because it is about 1 MB of hourly rows.
+// (.claude/memory/MEMORY_PM.md), MASTER_PLAN.md, RUNNING_ISSUES.md, BATCH_CATALOG.md, every file
+// under pm/archive/, and (unless --no-git) the commit subjects of the plan files. SESSION_LOG.md is
+// searched only with --session-log, because it is about 1 MB of hourly rows. --records adds the
+// batch records in Claude Comms and Packages/ (Scope Files/ and Batch Completion/, about 32 MB).
+//
+// Growth: the change log gains about 200 KB a year; whole-file search stays well under a second.
+// When CHANGE_LOG.md passes about 1 MB, PM moves its rows to pm/archive/changelog/<YYYY>.md (searched
+// automatically, being under archive/) and starts a fresh file with the same header. Search is word
+// matching: it finds records, it does not judge them, so narrow with --since, --kind and --batch.
 
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -49,7 +58,24 @@ const SEARCH_FILES = [
   `${PM}/PM_TASK_LIST.md`,
   `${PM}/PM_BOARD.md`,
   '.claude/memory/MEMORY_PM.md',
+  '1-system-manual/MASTER_PLAN.md',
+  '1-system-manual/RUNNING_ISSUES.md',
+  '1-system-manual/BATCH_CATALOG.md',
 ];
+const RECORD_DIRS = ['Claude Comms and Packages/Scope Files', 'Claude Comms and Packages/Batch Completion'];
+
+// A batch id in a file name uses _ where the id uses - (B-PM-DISCIPLINE -> B_PM_DISCIPLINE_SCOPE.md).
+const norm = (s) => String(s).toLowerCase().replace(/_/g, '-');
+
+function listRecords(root) {
+  const out = [];
+  for (const d of RECORD_DIRS) {
+    const base = join(root, d);
+    if (!existsSync(base)) continue;
+    for (const name of readdirSync(base)) if (name.endsWith('.md') && statSync(join(base, name)).isFile()) out.push(`${d}/${name}`);
+  }
+  return out.sort();
+}
 
 function cell(text) {
   return String(text).replace(/\r?\n/g, ' ').replace(/\|/g, '/').trim();
@@ -94,25 +120,29 @@ function dateOf(line, fallback) {
   return m ? m[1] : fallback;
 }
 
-export function search({ root = REPO, words, since, until, kind, git = true, sessionLog = false, limit = 200 }) {
+export function search({ root = REPO, words, since, until, kind, git = true, sessionLog = false, records = false, batch, limit = 200 }) {
   const needles = words.map((w) => w.toLowerCase());
   const files = [...SEARCH_FILES, ...listArchive(root)];
   if (sessionLog) files.push(`${PM}/SESSION_LOG.md`);
+  if (records || batch) files.push(...listRecords(root));
+  const b = batch ? norm(batch) : '';
   const hits = [];
   for (const f of files) {
     const p = join(root, f);
     if (!existsSync(p)) continue;
     let heading = '';
+    const ownFile = b && norm(f.split('/').pop()).includes(b);
     readFileSync(p, 'utf8').split(/\r?\n/).forEach((line, i) => {
       if (line.startsWith('## ')) heading = line;
       const low = line.toLowerCase();
       if (!needles.every((n) => low.includes(n))) return;
+      if (b && !ownFile && !norm(line).includes(b)) return;
       if (kind && f === CHANGE_LOG && !line.includes(`| ${kind} |`)) return;
       if (kind && f !== CHANGE_LOG) return;
       hits.push({ date: dateOf(line, dateOf(heading, '')), where: `${f}:${i + 1}`, text: line.trim() });
     });
   }
-  if (git && !kind) {
+  if (git && !kind && !batch) {
     let log = '';
     try {
       log = execFileSync('git', ['log', '--format=%ad|%h|%s', '--date=short', 'origin/migration/aws-supabase', '--', ...PLAN_FILES], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
@@ -148,7 +178,8 @@ function parseArgs(argv) {
     else if (x === '--self-test') a.selfTest = true;
     else if (x === '--no-git') a.git = false;
     else if (x === '--session-log') a.sessionLog = true;
-    else if (['--kind', '--what', '--source', '--link', '--since', '--until', '--at', '--file', '--limit'].includes(x)) a[x.slice(2)] = argv[++i];
+    else if (x === '--records') a.records = true;
+    else if (['--batch', '--kind', '--what', '--source', '--link', '--since', '--until', '--at', '--file', '--limit'].includes(x)) a[x.slice(2)] = argv[++i];
     else if (x.startsWith('--')) throw new Error(`unknown argument ${x}`);
     else a.words.push(x);
   }
@@ -179,7 +210,16 @@ function selfTest() {
     ok = ok && k.total === 1;
     const at = fileAt({ root: dir, at: '2099-01-01', file: `${PM}/DECISIONS.md` });
     ok = ok && at.text.includes('Alpha widget');
-    console.log(ok ? 'SELF-TEST PASS|add, refuse unknown kind, search 3 sources, kind filter, file-at' : `SELF-TEST FAIL|${JSON.stringify({ line, refused, r, k: k.total })}`);
+    // batch records: not searched by default; --records finds them; --batch keeps only that batch
+    mkdirSync(join(dir, RECORD_DIRS[0]), { recursive: true });
+    writeFileSync(join(dir, RECORD_DIRS[0], 'B_ALPHA_ONE_SCOPE.md'), 'alpha scope line\n');
+    writeFileSync(join(dir, RECORD_DIRS[0], 'B_BETA_SCOPE.md'), 'alpha beta line\nalpha see B-ALPHA-ONE\n');
+    const d0 = search({ root: dir, words: ['alpha'], git: false }).total;
+    const d1 = search({ root: dir, words: ['alpha'], git: false, records: true }).total;
+    const d2 = search({ root: dir, words: ['alpha'], git: false, batch: 'B-ALPHA-ONE' });
+    const okR = d0 === 3 && d1 === 6 && d2.total === 2 && d2.shown.every((h) => /B_ALPHA_ONE|B-ALPHA-ONE/.test(h.where + h.text));
+    ok = ok && okR;
+    console.log(ok ? 'SELF-TEST PASS|add, refuse unknown kind, search 3 sources, kind filter, file-at, records, batch filter' : `SELF-TEST FAIL|${JSON.stringify({ line, refused, r: r.total, k: k.total, d0, d1, d2: d2.total })}`);
     return ok ? 0 : 1;
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -201,9 +241,9 @@ function main() {
     return 0;
   }
   if (a.words.length === 0) throw new Error('give search words, or --add, --at, --self-test');
-  const r = search({ words: a.words, since: a.since, until: a.until, kind: a.kind, git: a.git, sessionLog: a.sessionLog, limit: a.limit });
+  const r = search({ words: a.words, since: a.since, until: a.until, kind: a.kind, git: a.git, sessionLog: a.sessionLog, records: a.records, batch: a.batch, limit: a.limit });
   for (const h of r.shown) console.log(`${h.date || '----------'} | ${h.where} | ${h.text.slice(0, 400)}`);
-  console.log(`COUNT|${r.total} matches|${r.shown.length} shown|${r.files} files searched${a.git && !a.kind ? ' + plan-file commits' : ''}`);
+  console.log(`COUNT|${r.total} matches|${r.shown.length} shown|${r.files} files searched${a.git && !a.kind && !a.batch ? ' + plan-file commits' : ''}${a.batch ? ` (batch ${a.batch})` : ''}`);
   return 0;
 }
 

@@ -55,8 +55,7 @@ Role, style, plain language, canonical terms, the step-report shape and problem-
 
 ## 2. *(REMOVED 2026-08-21 — the workflow lives in §0.a + the eleven step skills)*
 
-⛔ **§2 held the long-form eleven-step workflow. Kyle removed it COMPLETELY: "there shouldn't be a second set of references to it."** Every step's full text moved, VERBATIM, into that step's own skill — see the §0.a table for the addresses; on 2026-11-20 those verbatim blocks were archived to `1-system-manual/_archive/WORKFLOW_SKILL_ORIGINAL_TEXT.md` and each skill's summary now carries the rules (B-WORKFLOW-IMPROVE Q10). **Do NOT restate a step here.**
-**This heading is a forwarding address — `§2` is cited across frozen reports, so a citation to "§2 step N" means the step-N skill.** Batch naming and the change-class declaration moved intact to §3.0. *(`CLAUDE_MD_RULE_HISTORY.md` · `P5-06`)*
+⛔ **Do NOT restate a step here** (Kyle: "there shouldn't be a second set of references to it"). **A forwarding address: "§2 step N" in a frozen report means the step-N skill.** Naming and change-class: §3.0. *(`CLAUDE_MD_RULE_HISTORY.md` · `P5-06`, `P5-64`)*
 
 ---
 
@@ -113,7 +112,7 @@ Two MEMORY.md files, kept in sync:
 
 **★ PRE-GOVERNANCE / ARCHIVED HISTORY — `bridge/canonical/`.** The pre-governance reference corpus that **the step-1 skill’s MANDATORY 1.b and §9.5(b) send EVERY batch to consult** for original intent. ⚠️ **POINTER ONLY — its full description and the NEVER-EDIT caveat live in §9; read them there.** A second description here would be exactly the duplicate-source drift this section exists to prevent.
 
-**Governance (all in `1-system-manual/`):** MASTER_PLAN (order, PM-owned, KD-218), SPRINT_TO_LIVE_PLAN (row detail), BATCH_CATALOG, PHASE_HISTORY, SYSTEM_MANUAL, SYSTEM_IMPACT_MAP, CHANGES_AND_FIXES, POST_AUDIT_ROADMAP, ADJUSTMENT_FRAMEWORK, AUTHORITY_BASELINE, RUNNING_ISSUES, MULTI_ASSET_VTS_EXPANSION_PLAN, ASSET_CLASS_ONBOARDING_WORKFLOW, STORAGE_POLICY, GOVERNANCE_EXCEPTIONS, ALERT_HANDLING_PROTOCOL, DELETED_COMPONENTS_LOG, `_archive/CLAUDE_MD_RULE_HISTORY.md` (this file's companion).
+**Governance (all in `1-system-manual/`):** MASTER_PLAN (order, PM-owned, KD-218), EDGE_FINDING_METHOD + STUDY_FRAMEWORK (KD-184/224), SPRINT_TO_LIVE_PLAN (row detail), BATCH_CATALOG, PHASE_HISTORY, SYSTEM_MANUAL (its Governed Database Map section is the database map), SYSTEM_IMPACT_MAP, CHANGES_AND_FIXES, POST_AUDIT_ROADMAP, ADJUSTMENT_FRAMEWORK, AUTHORITY_BASELINE, RUNNING_ISSUES, MULTI_ASSET_VTS_EXPANSION_PLAN, ASSET_CLASS_ONBOARDING_WORKFLOW, STORAGE_POLICY, GOVERNANCE_EXCEPTIONS, ALERT_HANDLING_PROTOCOL, DELETED_COMPONENTS_LOG, `_archive/CLAUDE_MD_RULE_HISTORY.md` (this file's companion).
 
 **★ RUNBOOKS:** `REPO_TOPOLOGY_AND_SYNC_RUNBOOK.md` · `COMMS_BRIDGE_RUNBOOK.md` · `CLAUDE_CODE_PERMISSION_PROMPT_RUNBOOK.md` · `CLAUDE_CODE_SESSION_TRANSCRIPT_TRIM_RUNBOOK.md` · `CLAUDE_CODE_WAKE_WATCHER_RUNBOOK.md`. **★ PLACEMENT RULE (#564): this file holds the OPERATIVE statement; depth, evidence, histories and repair procedures go to a named runbook or skill behind a short pointer. Nothing is deleted — Kyle ruled NO-TRIM (#339).** Live loaded-set bytes: `~/.claude/instructions-loaded.jsonl`. *(`CLAUDE_MD_RULE_HISTORY.md` · `P5-13`)*
 
@@ -203,6 +202,8 @@ Only ONE `Claude Comms and Packages/` exists — inside the repo; do not create 
     **★ WHERE POSSIBLE, PREFER IMPOSSIBLE OVER INTERCEPTED (Langston):** section 7.1's backup push URL is a deliberately invalid `DISABLED://…` value — *"a push from it fails at git, not at somebody's memory."* That is stronger than a hook: it makes the wrong action impossible rather than caught. **Hooks are the fallback, not the first choice.**
 
 30. **Delegate big reads, not small lookups (B-TOKEN-ECONOMY P4).** A helper starts at tens of thousands of tokens: use one for a big self-contained read with a short answer; do a few-call lookup yourself.
+
+31. **Before you calibrate, or create or change a threshold, gate, strategy or regime setting, index, confidence score or any other trading score, load the `edge-finding-method` skill** (KD-184, KD-224): it points to `EDGE_FINDING_METHOD.md`.
 
 ---
 

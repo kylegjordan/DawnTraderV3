@@ -4,6 +4,8 @@ November 30, 2026 · KD-137 · PM research handoff for INFRA and Coltrane. The b
 
 Use the [DawnTrader Study Framework](../../STUDY_FRAMEWORK.md) for the shared method and records. This note provides the Opening Range and calibration applications.
 
+> **Superseded in part (2026-12-07, B-PM-DISCIPLINE OBJ-5).** The method framing in this note is superseded by the [edge-finding method](../../EDGE_FINDING_METHOD.md) (KD-184 r4, approved under KD-209). Its Opening Range application stays live for plan row 19a (KD-216 exception 2).
+
 ## Start with a claim, then explore why it works
 
 - Reconstruct the public Chart Champions and Deja Brew ideas as documented hypotheses. Tag each rule as sourced, Kyle's description of the friend's setup, or our interpretation. Use public material and existing market data. The friend's private rules are unknown.
