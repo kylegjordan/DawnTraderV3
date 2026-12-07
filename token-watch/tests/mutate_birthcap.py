@@ -378,6 +378,10 @@ MUTANTS = [
      [("deploy/install_storage.sh", 'ops/alert_mint.py ops/birthcap_mint.py ops/cold_offbox.py', 'ops/alert_mint.py ops/cold_offbox.py')]),
     ("P7 rider 2: the import check stops importing birthcap_mint", T,
      [("deploy/install_storage.sh", 'import config, budget, liveness, birthcap, birthcap_mint"', 'import config, budget, liveness, birthcap"')]),
+    ("P7 gate C: the mint drops its own sys.path.insert (imports only from the tree root, fails under its unit)", T,
+     [("ops/birthcap_mint.py", "sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))" + NL, "")]),
+    ("P7 gate C: the installer drops the probe that stands where the unit stands", T,
+     [("deploy/install_storage.sh", '( cd "$stage/ops" && env -u PYTHONPATH', '( cd "$stage" && env -u PYTHONPATH')]),
     # ── B-BIRTHCAP-OFF-GUARD P8: install_storage.sh swap_in + the unfinished-swap refusal (§12c) ──
     ("P8 C-1: the skip line is dropped (an identical file is rewritten every run)", T,
      [("deploy/install_storage.sh", '  if [ -f "$2" ] && cmp -s "$1" "$2" && [ "$(stat -c \'%a %u %g\' "$2")" = "644 0 0" ]; then return 0; fi' + NL, '')]),

@@ -249,10 +249,16 @@ for f in $ALL; do python3 -m py_compile "$stage/$f" || fail "$f does not compile
 #    asserts on the credit split. A bad split would install clean and darken births at the next unit start. Import it,
 #    and the modules that check it at import, against the staged tree, under a throwaway root.
 # B-BIRTHCAP-OFF-GUARD (Langston's #1269 rider 2): ops/birthcap_mint.py too — the birth cap unit's ExecStartPost runs it
-#    as root after every tick, so a mint that cannot import fails every tick's unit and carries no page. It inserts the
-#    tree root itself; ops/ goes first on the path for its sibling alert_mint, as when systemd runs it from ops/.
+#    as root after every tick, so a mint that cannot import fails every tick's unit and carries no page. ops/ goes first
+#    on the path for its sibling alert_mint. This check runs from the tree root, so the root is on the path whatever the
+#    mint does — it covers the module-level asserts, NOT the way the unit runs the mint (the second check below does).
 ( cd "$stage" && TOKEN_WATCH_ROOT="$stage/importcheck" python3 -c "import sys; sys.path.insert(0, 'ops'); import config, budget, liveness, birthcap, birthcap_mint" ) \
   || fail "the staged tree does not import (a module-level assert in config/budget/liveness/birthcap, or ops/birthcap_mint, failed)"
+# ...and once more standing where the unit stands (Langston, gate C 1579374071857291368). systemd runs the mint as a SCRIPT,
+#    so sys.path[0] is ops/ alone and the tree root (config, store) comes only from the mint's own sys.path.insert; the
+#    unit's WorkingDirectory adds nothing. python3 -c run from ops/ puts exactly ops/ first, so it fails if that line goes.
+( cd "$stage/ops" && env -u PYTHONPATH TOKEN_WATCH_ROOT="$stage/importcheck" python3 -c "import birthcap_mint" ) \
+  || fail "ops/birthcap_mint.py does not import the way its unit runs it (from ops/, tree root not on the path)"
 # ── 3. install ──────────────────────────────────────────────────────────────
 install -d -o root -g root -m 0755 "$DEST/ops" "$DEST/tools"
 for f in $ALL; do swap_in "$stage/$f" "$DEST/$f"; done
