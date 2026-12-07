@@ -217,3 +217,38 @@ xStock at k = 5 under option B: INCONCLUSIVE (bounds disagree by 0.29% > 0.27%).
 | row 156 `B-PAPER-CONFIRMATION-RUN` | running the window, tiers 1 and 2, the read | changing a number here |
 | `#1080` (row `3n.y`) | the freeze guard, the write-path stamp, the money-held pair on the anchor notice | the void threshold X |
 | rows 8a / 8b (`#1083`, `#1085`) | the S5 durable rows and liveness counts | the S5 bars |
+
+## 12. STUDY RECORD — PLAN, AMENDMENTS, RUNS (`STUDY_FRAMEWORK.md` §1-§4)
+**Label: CONFIRMATORY for the window row 156 opens; the §10 dry run is NON-CONFIRMATORY** (its results were visible before r14 was written, §3 below).
+
+### 12.1 Plan (§1)
+| field | value |
+|---|---|
+| ID | `B-PAPER-STANDARD-REGISTRATION` (row 8) · owner CC-C · reviewer Langston · version r14 |
+| decision it serves | whether the active paper configuration earns go-live comfort (§1, §7); the decision is Kyle's (§4) |
+| question | does the incumbent, per class and as a book, clear S1-S6 over one clean window? |
+| population and source | paper, closed, ORGANIC admission, by asset class; `closed_trades` read by `dt-sql` (§2; `control_population.sql`). Exploration shown beside, never pooled (S6) |
+| design and controls | prospective window beside the incumbent and cash (tier 3, §7); positive control = the §10 void window, which every instrument must reproduce before a confirmatory read (103 / −5.743308 and 41 / −28.426460) |
+| measures and decision rules | §3 S1-S6 with the §4 options; per-trade bars in % of trade size; periods = UTC month, session = UTC date; void rules §3 step 1 and C1 |
+| trading specifics | fees per class from `fee_model` (receipt §4); spread and fill on the sided price rule; achievable size = money held × 5 % × 0.97; after-cost expectancy is S2; downside is S3/S4; coverage is S1 |
+| freeze | the configuration half froze in the receipt (`B_PAPER_STANDARD_INCUMBENT_RECEIPT.md`, read 2026-12-07T00:15:35Z, commit `45363917a`); starting capital is read AT the anchor into the §9 ledger |
+| run and recovery | row 156 runs it (§11); scripts `scripts/analysis/paper_standard/` at `be673348e`; a void restarts the window per §3 step 6, never splices |
+
+### 12.2 Amendments (§3, append-only)
+| ID | UTC | by | reviewer | from → to | prompting evidence | results already visible | what changes, from when |
+|---|---|---|---|---|---|---|---|
+| A-r14 | 2026-12-07T01:31:50Z (`19a9ba7bc`) | CC-C | Langston, PENDING at Step 4 | r12 (`2fd667240`) → r14 | the $820 reset and the v6 automatic re-anchor (scope OBJ-6 points 4-7) made r12's dollar bars and carve-out target a dead basis | the §10 dry run on the VOID window only; no confirmatory window has opened | bars restated in % of trade size, three corrected numbers (§r14 note), §4 items 5-9, §6-§11; binds from the first window anchor |
+
+### 12.3 Runs (§4)
+| field | DRY-1 |
+|---|---|
+| run ID | `PSR-DRY-1` |
+| UTC | 2026-12-07, data read by `dt-sql` before the `be673348e` commit at 00:50:04Z |
+| plan / amendment | r12 plan, read under A-r14's % rules |
+| code ref | `be673348e` — `control_population.sql`, `trades_export.sql`, `s5_query.sql`, `bootstrap.py`, `period_scorecard.py` |
+| data ref | window [2026-09-14T21:46:59Z, 2026-09-28T21:46:59Z), the literals in each `.sql` |
+| parameters | BCa, 10,000 resamples, seed 20261207 |
+| environment | staging database through `dt_reader`; Python on the laptop |
+| expected | reproduce the positive control exactly |
+| output | `scripts/analysis/paper_standard/*.out.*` |
+| outcome | control reproduced; every gated read on a VOID window — instrument proof, no verdict (§10) |
