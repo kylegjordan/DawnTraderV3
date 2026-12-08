@@ -1079,3 +1079,4 @@
 | 2026-12-07T18:00Z | placement | Row 1a's twelve follow-ups placed: RUNNING_ISSUES "PM PLACEMENTS 2026-12-07", PRE_LIVE_SPRINT (#299 new line; #754 on B-GATE-GUARD; #690 on B-PERP-FEED-UNIFIED), STL row 141a (+#546), four task lists | KD-230 | - |
 | 2026-12-07T18:00Z | workflow | PM handover §5 (handed items) and §6 (workflow trim for PM Codex with Coltrane) | KD-230 | - |
 | 2026-12-08 | decision | KD-231: PM hourly check observe-only; wake-watcher-heartbeat retired, its checks folded into pm-crew-check step 8 (PM rules, pm-crew-check, pm-plan-change, pm-usage-stop, wake-watcher runbook, SIM, PM Codex handover) | KD-231 | - |
+| 2026-12-08 | workflow | KD-231 Codex version written into PM handover §7 (observe, never ask; comms-health form to agree with Coltrane); 2,296 retired heartbeat run sessions archived on Kyle's yes (T11 done) | KD-231 | - |

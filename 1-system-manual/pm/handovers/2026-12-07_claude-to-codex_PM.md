@@ -69,7 +69,7 @@ His findings go to the owner of each file (PM for 1, 2, 6; the crew skill owners
   - Parts (1) to (3) overlap concept C10 below, so take them with Coltrane together.
 - **T15 is done.** The twelve row-1a follow-ups are placed. Their HOME lines are in `RUNNING_ISSUES.md` under "PM PLACEMENTS 2026-12-07", and each owner's task list names its items. Each owner confirms fit at its next boundary; a misfit comes back to PM.
   - The four record conflicts were already settled in the records: `#574` is CC-B on row 54 in both records; `#634` is CC-A on row 167 since 12-06; `#200` is named on row 144a (CC-A), and whether its premise was falsified is for that row's Step 2; `#511` rider (b) is on the after-live `B-ALERT-LIFECYCLE` line, which ANALYST accepted 12-06.
-- **T11** is still waiting on Kyle: whether to archive the hourly heartbeat sessions in the Claude sidebar.
+- **T11** done 2026-12-08: Kyle said yes; the retired heartbeat's old run sessions were archived from the Claude sidebar.
 
 ## 6. Workflow trim: work it with Coltrane (KD-228, KD-230)
 
@@ -98,3 +98,20 @@ Trial order:
 4. C2 + C10.
 
 Measure each trial the same way as the page: rounds, real findings per step, hours per step, and defects after close. **The steps are rules in `CLAUDE.md` and the workflow skills, so any adopted change is a rules change: it goes through the crew's review and Kyle's yes before a step skill is edited.** `#754` mechanism 3 (no front door to the workflow) is now on `B-GATE-GUARD` after live; read it alongside C3.
+
+## 7. How PM works now: observe, never ask (KD-231, Kyle 2026-12-08), and the Codex version
+
+**What Kyle asked for, in his words:** *"go in and you look and review at what they've done in their session and report on that as opposed to asking them ... if they aren't [working], then you nudge them ... I'd rather not have you interrupt them every hour with a bunch of questions"* (it disrupts the work and costs tokens). Then *"Yes, both"*: to the observe-only check, and to folding the hourly heartbeat into PM's own hourly check. Full words: `DECISIONS.md` KD-231.
+
+**What PM Claude changed (commit `1b15f13a0`):** `pm-crew-check` step 5 reads each chat (working or idle, what it last did) and messages nobody; its new "Observe, never ask" section lists the only two reasons to message; its new step 8 carries the heartbeat's comms-health checks; the `wake-watcher-heartbeat` scheduled task is retired and stays off. `PM_CLAUDE_RULES.md` rule 5 and `pm-plan-change` say PM sets return points itself. Langston reviews the fold at resume (PM task T18); if he rejects it, the task comes back.
+
+**The Codex version. Each hourly `pm-codex-crew-heartbeat` run:**
+1. **Read, do not ask.** For each of the four DawnTrader building chats (KD-66; never a Command Center chat), read the current turn: is it working or idle, what did it last do, what did it last say. Add the commits, its POSITION block and Discord. Classify it with `pm-crew-check` (moving, waiting, stalled, drifted, unknown) from that evidence alone.
+2. **Message a chat for only two reasons.** (a) It is idle with eligible work and not waiting on Kyle: one nudge under `pm-nudge`, first line `PM PRIORITY — HANDLE THEN RESUME`. (b) Its chat shows it has not seen something it needs: an alert routed to it, a decision to ACK, a missing close document. Never ask what it is doing, whether it saw something, or where parked work returns.
+3. **Set return points yourself** (KD-229): write them into `MASTER_PLAN.md` §3 and `OPEN_BATCH_REGISTER.md` from the records, and tell the owner inside a message you are sending anyway. Ask only if the records truly do not show the reason.
+4. **Alert follow-up:** `node scripts/pm/alert-followup.mjs --record`. A FOLLOWUP line means one message to the owner, and only if its chat shows no sign of the alert.
+5. **Comms health: agree the Codex form with Coltrane before running it, then record it in `SESSION_LOG.md` and in `pm-codex-crew-heartbeat`.** The Claude form (`pm-crew-check` step 8) is steps 1, 2b, 2c, 3 and 4 of `comms-infra/laptop/scheduled-tasks/wake-watcher-heartbeat/SKILL.md`. What PM Claude expects carries over and what does not, for Coltrane to confirm or correct:
+   - carries over: the Discord bridge is running and its inbox log is recent (step 1; Langston's bridge is off on a Codex shift, so check Coltrane's path instead); the due-alert count from `alert-followup.mjs`'s COUNT line (step 3);
+   - does not carry over: watcher liveness and the daily control script (steps 2b, 2c) watch the Claude wake watchers, which do not run on a Codex shift; and the Discord `Heartbeat` post (step 4) exists to wake those watchers, and nothing on Discord wakes a Codex chat;
+   - open: whether the Codex outbox (`comms-infra/codex-discord-outbox.py`) needs its own liveness check.
+6. **Report to Kyle only** what changed, what is at risk, or what needs him (rule 6). No hourly narration.
