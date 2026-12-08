@@ -27,7 +27,7 @@ Codex runs **no** Claude hooks, **no** Claude scheduled tasks and **no** auto-lo
 
 | Claude mechanism | how it fires on Claude | what PM Codex sets up |
 |---|---|---|
-| Hourly crew check, plan-sync, alert follow-up | guard cron + `wake-watcher-heartbeat` | Extend `pm-codex-crew-heartbeat` (AGENTS.md §3) so each hourly run does: `node scripts/pm/plan-sync-check.mjs`, `node scripts/pm/alert-followup.mjs --record`, `pm-crew-check`, `pm-scribe`. A `CHECK FAILED` line is never "no drift". |
+| Hourly crew check, plan-sync, alert follow-up | guard cron (carries the retired heartbeat's checks, KD-231) | Extend `pm-codex-crew-heartbeat` (AGENTS.md §3) so each hourly run does: `node scripts/pm/plan-sync-check.mjs`, `node scripts/pm/alert-followup.mjs --record`, `pm-crew-check` (observe, never ask: KD-231), `pm-scribe`. A `CHECK FAILED` line is never "no drift". |
 | Rules and memory loaded every turn | `load-own-memory.mjs` hook | Already in AGENTS.md §2a: re-read `PM_CLAUDE_RULES.md` and `MEMORY_PM.md` after every compaction. Add `PM_BOARD.md` and `PM_TASK_LIST.md` to that read order. |
 | Trigger → skill | rules table, skills registered by name | Open each skill by path, `.claude/skills/<name>/SKILL.md`. Confirm the eight new skills in row 3 read correctly for Codex (sender names, `codex-` actors, outbox instead of `cc-send`) and note any wording that only fits Claude. |
 | Old-plan reminder | `guard-measurement-shape.mjs` hook | Nothing: the banner at the top of each old plan carries it. Check both banners are present at the ref. |

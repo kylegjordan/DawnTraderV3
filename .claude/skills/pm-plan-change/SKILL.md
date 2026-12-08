@@ -9,14 +9,14 @@ Kyle, 2026-12-06: this fires "not just when you catch a mismatch" but whenever a
 
 ## Triggers (any one)
 1. A session's post, chat turn, commit or POSITION block says it is switching, pausing, parking, inserting urgent work, or changing the next item.
-2. `node scripts/pm/plan-sync-check.mjs` (armed at `eea17cec1`, run at every hourly check; Langston's review of the script pending) prints `PLAN-DRIFT|<owner>|<check>|<detail>`: `2` no usable STEP line in the POSITION block; `3` a POSITION batch in neither the owner's §2 part nor §3; `3p` parked in §3 with its return point OWED (ask the owner for the return point); `4` task-list order differs from §2; `5` the task list does not name MASTER_PLAN.md. `CHECK FAILED` is not "no drift": rerun, or read the files by hand.
+2. `node scripts/pm/plan-sync-check.mjs` (armed at `eea17cec1`, run at every hourly check; Langston's review of the script pending) prints `PLAN-DRIFT|<owner>|<check>|<detail>`: `2` no usable STEP line in the POSITION block; `3` a POSITION batch in neither the owner's §2 part nor §3; `3p` parked in §3 with its return point OWED (PM sets the return point from the records, KD-229); `4` task-list order differs from §2; `5` the task list does not name MASTER_PLAN.md. `CHECK FAILED` is not "no drift": rerun, or read the files by hand.
 3. A Kyle decision row or a group consensus changes order.
 4. A batch closes and the owner names its next item.
 
 ## Steps, same turn
 1. **Source it.** Quote the message, commit or check line with its UTC time.
 2. **Classify.** `urgent switch` (money, data, live break) · `wait-fill` (owner waiting, takes the next eligible item) · `drift` (no stated reason, or against the agreed order) · `agreed change` (Kyle or group).
-3. **Drift:** ask the owner why, in one message citing MASTER_PLAN §2. Do not edit the plan until the reason is known. A change with no Kyle or group basis that adds a NEW batch is stopped and brought to Kyle (no new batch without his agreed list).
+3. **Drift:** read the owner's chat and commits for the reason; ask once, citing MASTER_PLAN §2, only if they do not show it (KD-231). Do not edit the plan until the reason is known. A change with no Kyle or group basis that adds a NEW batch is stopped and brought to Kyle (no new batch without his agreed list).
 4. **Otherwise update, in this order:**
    - **File the outgoing text first (KD-227):** `node scripts/pm/snapshot.mjs --kind plan --file 1-system-manual/MASTER_PLAN.md --cause <KD-n|message id> --section "<the § heading you are changing>"`, and `--kind register --file 1-system-manual/pm/OPEN_BATCH_REGISTER.md` before a register edit. Anything but `SNAPSHOT OK` means do not edit.
    - `1-system-manual/MASTER_PLAN.md` §2 (the order); then one change-log line: `node scripts/pm/history.mjs --add --kind plan --what "<what moved, from where to where>" --source <KD-n|message id>` (§4 is history only);

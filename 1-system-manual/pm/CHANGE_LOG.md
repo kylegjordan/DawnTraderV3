@@ -1078,3 +1078,4 @@
 | 2026-12-07T17:00Z | plan | KD-229: MASTER_PLAN §1 item 9; each task list's old order blocks replaced by its §2 copy; NEW item 6 and Infra item 5 status corrected; NEW and Infra POSITION blocks given a PLAN line | KD-229 | - |
 | 2026-12-07T18:00Z | placement | Row 1a's twelve follow-ups placed: RUNNING_ISSUES "PM PLACEMENTS 2026-12-07", PRE_LIVE_SPRINT (#299 new line; #754 on B-GATE-GUARD; #690 on B-PERP-FEED-UNIFIED), STL row 141a (+#546), four task lists | KD-230 | - |
 | 2026-12-07T18:00Z | workflow | PM handover §5 (handed items) and §6 (workflow trim for PM Codex with Coltrane) | KD-230 | - |
+| 2026-12-08 | decision | KD-231: PM hourly check observe-only; wake-watcher-heartbeat retired, its checks folded into pm-crew-check step 8 (PM rules, pm-crew-check, pm-plan-change, pm-usage-stop, wake-watcher runbook, SIM, PM Codex handover) | KD-231 | - |
