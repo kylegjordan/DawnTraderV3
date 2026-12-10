@@ -317,6 +317,18 @@
       }
     },
     {
+      "path": "scripts/pm/token-measure/cls.py",
+      "markers": {
+        "dt_sql": 1
+      }
+    },
+    {
+      "path": "scripts/pm/token-measure/clsdef.py",
+      "markers": {
+        "dt_sql": 1
+      }
+    },
+    {
       "path": "scripts/test-dt-deploy-windows.py",
       "markers": {
         "dt_sql": 2

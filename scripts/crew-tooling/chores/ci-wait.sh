@@ -9,6 +9,7 @@
 #   3  no run found for the sha within the timeout (the push may never have reached GitHub)
 #   4  a job concluded neither success nor failure (cancelled, skipped, neutral, timed_out, action_required, stale)
 #   5  the job set on the run differs from the four names (renamed, added or missing job)
+#   6  superseded: the run completed with NO jobs (cancelled in the queue when a newer push replaced it); grade the head
 #   64 usage · 66 gh failed
 # Run selection: only the workflow named CI; of its runs on this sha, the newest (highest id). gh run view returns that
 # run's latest attempt, so a re-run is graded on its re-run. A job with no conclusion yet means still going, never green.
@@ -30,6 +31,7 @@ while :; do
 done
 JOBS=$("$GH" run view "${RUN%% *}" --json jobs --jq '.jobs[] | "\(.name)\t\(.conclusion)"') || chore_fail gh 66 "gh run view failed"
 printf '%s\n' "$JOBS"
+[ -n "$JOBS" ] || chore_fail superseded 6 "run ${RUN%% *} on $SHA ended with no jobs (cancelled in the queue by a newer push): wait on the branch head instead"
 [ "$(cut -f1 <<<"$JOBS" | sort -u)" = "$(printf '%s\n' "${REQ[@]}" | sort)" ] || chore_fail job-set 5 "job set differs from the four: $(cut -f1 <<<"$JOBS" | sort -u | tr '\n' ',')"
 grep -q $'\t''failure$' <<<"$JOBS" && chore_fail red 1 "CI failed on $SHA"
 grep -qv $'\t''success$' <<<"$JOBS" && chore_fail not-success 4 "a job ended neither success nor failure on $SHA"

@@ -26,6 +26,8 @@
     { "path": "comms-infra/helsinki/tests/test_helsinki_tmp_retention.py", "type": "documentation_marker", "reason": "names the /tmp directory prefix dt-sql-tests- as a fixture name in its C-1 prefix tuple; runs nothing and opens no login" },
     { "path": "token-watch/config.py", "type": "documentation_marker", "reason": "a whole-line safety comment names DATABASE_URL while explaining why token-watch storage is local; opens no login" },
     { "path": "scripts/db-map/scanner.mjs", "type": "marker_scanner", "reason": "recognizes connection syntax; regex literals are not execution" },
+    { "path": "scripts/pm/token-measure/cls.py", "type": "marker_scanner", "reason": "classifies transcript commands by name (regex text); opens no login" },
+    { "path": "scripts/pm/token-measure/clsdef.py", "type": "marker_scanner", "reason": "classifies transcript commands by name (regex text); opens no login" },
     { "path": "scripts/db-helper-retire/validate.mjs", "type": "marker_scanner", "reason": "recognizes forbidden connection syntax; opens no login" },
     { "path": "scripts/db-helper-retire/tests/validator.test.mjs", "type": "test_fixture", "reason": "mutation fixtures contain forbidden syntax by design" },
     { "path": "scripts/db-map/tests/connection-control.mjs", "type": "test_fixture", "reason": "creates a fake dt-sql executable and verifies one catalog-tool call" },

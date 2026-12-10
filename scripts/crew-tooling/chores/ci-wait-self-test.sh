@@ -8,7 +8,7 @@ cat > "$W/gh" <<'G'
 #!/usr/bin/env bash
 case "$1 $2" in
   "run list") [ "$CASE" = norun ] && exit 0; [ "$CASE" = running ] && { echo "7 in_progress"; exit 0; }; echo "7 completed";;
-  "run view") N="TypeScript Check (baseline gate)"; C=success
+  "run view") [ "$CASE" = superseded ] && exit 0; N="TypeScript Check (baseline gate)"; C=success
     case "$CASE" in red) C=failure;; cancel) C=cancelled;; skip) C=skipped;; esac
     printf '%s\tsuccess\nTest Suite\t%s\nBuild\tsuccess\n' "$N" "$C"
     [ "$CASE" = extra ] && printf 'Lint\tsuccess\n'
@@ -16,7 +16,7 @@ case "$1 $2" in
 esac
 G
 chmod +x "$W/gh"; export GH="$W/gh"; S=0123456789abcdef0123456789abcdef01234567; F=0
-for c in green:0 red:1 running:2 norun:3 cancel:4 skip:4 extra:5 missing:5; do
+for c in green:0 red:1 running:2 norun:3 cancel:4 skip:4 extra:5 missing:5 superseded:6; do
   CASE=${c%:*}; export CASE; bash ci-wait.sh $S 0 >/dev/null 2>&1; RC=$?
   [ "$RC" = "${c#*:}" ] && echo "PASS $CASE -> $RC" || { echo "FAIL $CASE -> $RC (want ${c#*:})"; F=1; }
 done
