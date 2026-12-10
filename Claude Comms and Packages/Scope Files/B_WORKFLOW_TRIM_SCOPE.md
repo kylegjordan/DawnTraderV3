@@ -1,8 +1,39 @@
-# B-WORKFLOW-TRIM — SCOPE (Step 1), revision r1
+# B-WORKFLOW-TRIM — SCOPE (Step 1), revision r2
 
 change-class: non_architecture
 owner: PM Claude (crew tooling only, no trading code; PM rule 8, KD-103 precedent) · reviewer: Langston · plan place: `MASTER_PLAN.md` §2 PM item 2; `SPRINT_TO_LIVE_PLAN.md` "0 — clear the plates (PM Claude)" row 3
 STEP: 1 of 11 · NEXT STEP: 2 of 11
+
+## r2 — Langston's Step 1 ruling applied (CHANGES-NEEDED, Discord 1580713986775715971)
+- **BLOCKER-1 (OBJ-1).** Agreed on the hazard: `git commit -- <paths>` takes the working-tree copy. Fix kept within rule 25
+  (the path-limited form is the mandated form, and the bare-commit guard blocks the other): `commit-push.sh` refuses when the
+  named files differ from the index (exit 74), so the committed blob is the blob that was read. Proof adds PASS (e) the
+  worktree changed after the read is refused and nothing unread is committed, and PASS (e2) the committed blob equals the
+  blob read at stage. Both pass in a throwaway repo. Langston to rule whether this meets his fix or he holds to the index-only
+  commit (which would need a rule-25 exception).
+- **BLOCKER-2 / OBJ-4: DROPPED** (not PM's: the wake layer is CC-A's and Infra's, it edits the shared memory file, and its
+  move is under T18). `rearm-watcher.sh` deleted. Everything below about OBJ-4 is void.
+- **C-1 (OBJ-2).** `ci-wait.sh` asserts the four job NAMES and refuses a different set; exit 2 = timeout with a run still
+  going, exit 3 = no run found (the push may not have reached GitHub).
+- **C-2 (OBJ-3).** Body goes as `--message "$(cat <file>)"` (cc-send has no read-from-file mode). The remote copy sits in a
+  0700 directory under the sending account's home, not shared /tmp. The sender check is a typo guard on this wrapper only
+  (cc-send does not validate `--sender`; a bridge-side gate would be a scope decision, not this batch). The names are read at
+  run time from the one site in code, `crew-switch.py`'s `claude` list; the Codex rules file listing four is a separate
+  drift, reported to its owner (Infra), not fixed here.
+- **C-3 (OBJ-5).** Every row names what grades it (doc-gap alert, ledger-row alert, plan-line alert, or ungraded: reviewer).
+  The sprint-plan row names the table it found the batch in; a §0/§0a row is graded by the weekly census only, no alert at
+  close. MASTER_PLAN item row added (ungraded). GOVERNANCE_EXCEPTIONS declared-open row added as conditional (a batch
+  entering OBSERVATION on a progress report). PHASE_19 N/A row states it is a conditional doc for the class.
+  **Named prediction for the scratch-ref control, before the run:** a scratch commit that adds `sim` to
+  `CLASS_DOCSET.non_architecture.required` moves `sim` from CONDITIONAL to REQUIRED (doc-gap alert) for B-WORKFLOW-TRIM and
+  changes no other row.
+- **C-4 (OBJ-6).** Each ledger line records the script's blob hash and the clone HEAD, so the version that ran is named.
+- **C-5 (OBJ-7).** Window row `disturbs` follows the Helsinki-only precedent (any staging deploy may land without naming it).
+  Pause detector named: PM's hourly guard reads the run ledger once a day (non-zero exits by stage) and re-runs
+  `mistakes.py` weekly; a breach writes PAUSED into the §0a status cell and goes to Langston. Baseline held as measured
+  before install (pre-audit A7, 1.5% of 9,364 calls).
+- **Magnitude corrected.** The generator removes OMISSION of a required document, not mis-marking: an N/A typed into a
+  REQUIRED row is still the checker's and the reviewer's to catch.
 
 ## Intent (Kyle's words, KD-232)
 *"Yes, add both.  But monitor the savings and mistakes made."* (Desktop, 2026-12-10 ~22:40Z), answering whether to add the chore scripts and the governance checklist generator. Then (Desktop, 2026-12-10 ~22:20Z): *"Don't wait for after the reset. Go ahead and start building now."*
