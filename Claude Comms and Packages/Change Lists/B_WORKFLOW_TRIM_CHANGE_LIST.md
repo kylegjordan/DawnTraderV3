@@ -8,8 +8,8 @@ All files NEW except `clsdef.py` (one branch added). Nothing installed outside t
 | `scripts/crew-tooling/chores/stage.sh` | fetch, behind/mixed-index refusals, add, record: index tree + pathspec list + per-file blobs (`git ls-files -s`) | BLOCKER-1 c1/c2 |
 | `scripts/crew-tooling/chores/commit-push.sh` | set-compared paths (72), index (73), worktree (74), mixed (68), behind (67); rule-25 path-limited commit; per-file blob assert on the NEW commit before push (78, no reset); PUSHED only when `origin/<br>` contains it | BLOCKER-1 c1-c3 |
 | `scripts/crew-tooling/chores/self-test.sh` | cases a, b, b2, c, c2, e, e2, f (change between gate and commit, via a CHORE_SELFTEST-only seam), d, ledger | (e), (e2), c1 |
-| `scripts/crew-tooling/chores/ci-wait.sh` | one exit table (scope OBJ-2); newest CI run on the sha; exact four names; neither-success-nor-failure = 4, never 0 | C-1, C-6 |
-| `scripts/crew-tooling/chores/ci-wait-self-test.sh` | fake gh, eight fixtures: green 0, red 1, running 2, norun 3, cancel 4, skip 4, extra 5, missing 5 | C-6 |
+| `scripts/crew-tooling/chores/ci-wait.sh` | one exit table (scope OBJ-2); newest CI run on the sha; exact four names; neither-success-nor-failure = 4, never 0; a completed run with no jobs = 6 superseded (Step 5 finding) | C-1, C-6 |
+| `scripts/crew-tooling/chores/ci-wait-self-test.sh` | fake gh, nine fixtures: green 0, red 1, running 2, norun 3, cancel 4, skip 4, extra 5, missing 5, superseded 6 | C-6 |
 | `scripts/crew-tooling/chores/post.sh` | sender names read from `crew-switch.py:48`; body via `--message "$(cat)"` from a 0700 dir under the Helsinki account's home, removed after; typo guard only | C-2 |
 | `scripts/crew-tooling/gov-checklist.mjs` | config blob at the ref to a 0700 dir under home, imported, removed; rows name their grader; plan table named; both-lists FLAG | C-3, C-8 |
 | `scripts/pm/token-measure/clsdef.py` | wrappers keep their chain's category | P7 (M-3 re-baseline owed before Step 7) |
@@ -23,3 +23,7 @@ Bug found while applying C-1: the required name list said `TypeScript Check`; th
   (i) scratch commit `176f2365781f019ee44de2bc702f547ece7e404a` made in a throwaway clone and fetched; main worktree config status empty (unedited). Diff of `--ref df59c6db4` vs `--ref 176f2365`: header ref only, plus `sim` CONDITIONAL → REQUIRED. Prediction held.
   (ii) clone at df59c6db4 with the edit in its worktree (`M config.mjs`), `--ref df59c6db4` prints `sim` CONDITIONAL. The working copy is not read.
 - Not live-tested yet: `post.sh` (needs a real post, Step 7), `ci-wait.sh` against real GitHub (Step 5 on this push).
+
+## Step 5 finding, folded in (disposition 1)
+Live use on real GitHub, 2026-12-11: a run cancelled in the queue because a newer push replaced it (concurrency group `ci-<ref>`) completes with zero jobs. `ci-wait.sh` reported that as exit 5 "job set differs from the four: ," which is wrong: nothing about the job set changed. New exit 6 `superseded` for a completed run with no jobs; the message says to wait on the branch head. Self-test case added (nine fixtures, all pass); mutation: deleting the new line turns the case to `FAIL superseded -> 5 (want 6)`.
+Also in Step 5: two Test Suite reds caused by this batch (the sprint-plan row's status word, and the two measurement scripts missing from the database-map register), fixed at 1977831bb.
