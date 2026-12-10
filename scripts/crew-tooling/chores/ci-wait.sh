@@ -9,7 +9,10 @@
 #   3  no run found for the sha within the timeout (the push may never have reached GitHub)
 #   4  a job concluded neither success nor failure (cancelled, skipped, neutral, timed_out, action_required, stale)
 #   5  the job set on the run differs from the four names (renamed, added or missing job)
-#   6  superseded: the run completed with NO jobs (cancelled in the queue when a newer push replaced it); grade the head
+#   6  superseded: the run completed with NO jobs and conclusion cancelled (most often cancelled in the queue by a newer
+#      push; a manual cancel looks the same, so the message says both); grade the head
+#   7  no-jobs: the run completed with NO jobs and any other conclusion (e.g. startup_failure, a bad workflow file at
+#      this sha); read the run, do not move to the head
 #   64 usage · 66 gh failed
 # Run selection: only the workflow named CI; of its runs on this sha, the newest (highest id). gh run view returns that
 # run's latest attempt, so a re-run is graded on its re-run. A job with no conclusion yet means still going, never green.
@@ -21,17 +24,21 @@ GH=${GH:-gh}; command -v "$GH" >/dev/null || GH="/c/Program Files/GitHub CLI/gh.
 REQ=("TypeScript Check (baseline gate)" "Test Suite" "Build" "Docker Build")
 END=$(( $(date +%s) + T ))
 while :; do
-  RUN=$("$GH" run list --commit "$SHA" --workflow CI --json databaseId,status --jq 'sort_by(.databaseId) | last | select(.) | "\(.databaseId) \(.status)"') || chore_fail gh 66 "gh run list failed"
-  [ "${RUN#* }" = completed ] && break
+  RUN=$("$GH" run list --commit "$SHA" --workflow CI --json databaseId,status,conclusion --jq 'sort_by(.databaseId) | last | select(.) | "\(.databaseId) \(.status) \(.conclusion)"') || chore_fail gh 66 "gh run list failed"
+  read -r RID RST RCO <<<"$RUN"
+  [ "${RST:-}" = completed ] && break
   if [ "$(date +%s)" -ge "$END" ]; then
     [ -n "$RUN" ] || chore_fail no-run 3 "no CI run found for $SHA in ${T}s: check the push reached GitHub"
-    chore_fail timeout 2 "CI still running on $SHA after ${T}s: run $RUN"
+    chore_fail timeout 2 "CI still running on $SHA after ${T}s: run $RID $RST"
   fi
   sleep "$POLL"
 done
-JOBS=$("$GH" run view "${RUN%% *}" --json jobs --jq '.jobs[] | "\(.name)\t\(.conclusion)"') || chore_fail gh 66 "gh run view failed"
+JOBS=$("$GH" run view "$RID" --json jobs --jq '.jobs[] | "\(.name)\t\(.conclusion)"') || chore_fail gh 66 "gh run view failed"
 printf '%s\n' "$JOBS"
-[ -n "$JOBS" ] || chore_fail superseded 6 "run ${RUN%% *} on $SHA ended with no jobs (cancelled in the queue by a newer push): wait on the branch head instead"
+if [ -z "$JOBS" ]; then   # the cause is read from the run's conclusion (A-2, Langston 1580733752542232755), never assumed
+  [ "$RCO" = cancelled ] && chore_fail superseded 6 "run $RID on $SHA was cancelled with no jobs (a newer push replaced it in the queue, or a manual cancel): wait on the branch head instead"
+  chore_fail no-jobs 7 "run $RID on $SHA completed with no jobs, conclusion ${RCO:-none}: read the run (a bad workflow file at this sha looks like this); do not move to the head"
+fi
 [ "$(cut -f1 <<<"$JOBS" | sort -u)" = "$(printf '%s\n' "${REQ[@]}" | sort)" ] || chore_fail job-set 5 "job set differs from the four: $(cut -f1 <<<"$JOBS" | sort -u | tr '\n' ',')"
 grep -q $'\t''failure$' <<<"$JOBS" && chore_fail red 1 "CI failed on $SHA"
 grep -qv $'\t''success$' <<<"$JOBS" && chore_fail not-success 4 "a job ended neither success nor failure on $SHA"

@@ -8,8 +8,10 @@ All files NEW except `clsdef.py` (one branch added). Nothing installed outside t
 | `scripts/crew-tooling/chores/stage.sh` | fetch, behind/mixed-index refusals, add, record: index tree + pathspec list + per-file blobs (`git ls-files -s`) | BLOCKER-1 c1/c2 |
 | `scripts/crew-tooling/chores/commit-push.sh` | set-compared paths (72), index (73), worktree (74), mixed (68), behind (67); rule-25 path-limited commit; per-file blob assert on the NEW commit before push (78, no reset); PUSHED only when `origin/<br>` contains it | BLOCKER-1 c1-c3 |
 | `scripts/crew-tooling/chores/self-test.sh` | cases a, b, b2, c, c2, e, e2, f (change between gate and commit, via a CHORE_SELFTEST-only seam), d, ledger | (e), (e2), c1 |
-| `scripts/crew-tooling/chores/ci-wait.sh` | one exit table (scope OBJ-2); newest CI run on the sha; exact four names; neither-success-nor-failure = 4, never 0; a completed run with no jobs = 6 superseded (Step 5 finding) | C-1, C-6 |
-| `scripts/crew-tooling/chores/ci-wait-self-test.sh` | fake gh, nine fixtures: green 0, red 1, running 2, norun 3, cancel 4, skip 4, extra 5, missing 5, superseded 6 | C-6 |
+| `scripts/crew-tooling/chores/ci-wait.sh` | one exit table (scope OBJ-2); newest CI run on the sha; exact four names; neither-success-nor-failure = 4, never 0; a completed run with no jobs: conclusion `cancelled` = 6 superseded, any other conclusion = 7 no-jobs (Step 5 finding; A-2 reads the conclusion) | C-1, C-6, A-2 |
+| `scripts/crew-tooling/chores/ci-wait-self-test.sh` | fake gh, ten fixtures: green 0, red 1, running 2, norun 3, cancel 4, skip 4, extra 5, missing 5, superseded 6, nojobs 7 | C-6, A-2 |
+| `scripts/db-helper-retire/surface-baseline.json`, `typed-exclusions.json` | register the two measurement scripts that carry a database-login marker (`cls.py:9`, `clsdef.py:13`, `dt_sql` 1 each) as `marker_scanner` exclusions, the `scripts/db-map/scanner.mjs` precedent (Step 5 red 2) | control: Test Suite red at 9668fd5fe on this check; marker rule applied to the twelve files' bytes finds exactly these two (Langston A-4) |
+| `1-system-manual/SPRINT_TO_LIVE_PLAN.md` | row 127 status cell `NOT STARTED` → `STEP 4 of 11 — …` (Step 5 red 1) | control: `plan-table.test.mjs` 6/1 (`LIVE2`) with the plan at c0c9ca24c, 7/0 at 1977831bb (Langston A-4) |
 | `scripts/crew-tooling/chores/post.sh` | sender names read from `crew-switch.py:48`; body via `--message "$(cat)"` from a 0700 dir under the Helsinki account's home, removed after; typo guard only | C-2 |
 | `scripts/crew-tooling/gov-checklist.mjs` | config blob at the ref to a 0700 dir under home, imported, removed; rows name their grader; plan table named; both-lists FLAG | C-3, C-8 |
 | `scripts/pm/token-measure/clsdef.py` | wrappers keep their chain's category | P7 (M-3 re-baseline owed before Step 7) |
@@ -18,7 +20,7 @@ All files NEW except `clsdef.py` (one branch added). Nothing installed outside t
 Bug found while applying C-1: the required name list said `TypeScript Check`; the job is `TypeScript Check (baseline gate)` (`ci.yml:36`), so every run would have graded red. Fixed; the job-set check (5) is what would have caught it.
 
 ## Runs (laptop, df59c6db4 tree + these files)
-- `self-test.sh`: 11 PASS, exit 0. `ci-wait-self-test.sh`: 8 PASS.
+- `self-test.sh`: 11 PASS, exit 0. `ci-wait-self-test.sh`: 10 PASS (8 at Step 4; 9 with exit 6; 10 with exit 7).
 - **C-8 control pair.** Prediction stated in scope r2 before the run: moving `sim` from `non_architecture.conditional` to `.required` makes `sim` REQUIRED (doc-gap alert) for B-WORKFLOW-TRIM and changes no other row.
   (i) scratch commit `176f2365781f019ee44de2bc702f547ece7e404a` made in a throwaway clone and fetched; main worktree config status empty (unedited). Diff of `--ref df59c6db4` vs `--ref 176f2365`: header ref only, plus `sim` CONDITIONAL → REQUIRED. Prediction held.
   (ii) clone at df59c6db4 with the edit in its worktree (`M config.mjs`), `--ref df59c6db4` prints `sim` CONDITIONAL. The working copy is not read.
@@ -27,3 +29,8 @@ Bug found while applying C-1: the required name list said `TypeScript Check`; th
 ## Step 5 finding, folded in (disposition 1)
 Live use on real GitHub, 2026-12-11: a run cancelled in the queue because a newer push replaced it (concurrency group `ci-<ref>`) completes with zero jobs. `ci-wait.sh` reported that as exit 5 "job set differs from the four: ," which is wrong: nothing about the job set changed. New exit 6 `superseded` for a completed run with no jobs; the message says to wait on the branch head. Self-test case added (nine fixtures, all pass); mutation: deleting the new line turns the case to `FAIL superseded -> 5 (want 6)`.
 Also in Step 5: two Test Suite reds caused by this batch (the sprint-plan row's status word, and the two measurement scripts missing from the database-map register), fixed at 1977831bb.
+
+## Langston addendum ruling (1580733752542232755), folded in
+- **A-2:** `ci-wait.sh` now reads the run's `conclusion` (`gh run list --json databaseId,status,conclusion`). Zero jobs + `cancelled` = 6 (the message names both causes it cannot tell apart: a newer push, or a manual cancel); zero jobs + anything else (e.g. `startup_failure`) = new exit 7 `no-jobs`, which says read the run and do not move to the head. Tenth fixture `nojobs`. Mutations: every zero-job run treated as superseded → `FAIL nojobs -> 6 (want 7)`; superseded line removed → `FAIL superseded -> 7 (want 6)`; zero-job guard forced on → 6 of 10 FAIL (catches over-firing). Restored: 10 PASS; `self-test.sh` 11 PASS.
+- **A-1:** no sha in this batch had a CI verdict (every run since the first commit was red or cancelled with no jobs). The Step 5 verdict is the run id on a head carrying the whole batch, written here once it is graded.
+- **A-6, for the OBJ-7 re-baseline:** 66 of 98 completed CI runs on the branch, 2026-12-07T04:52Z to 12-10T23:39Z (Langston's GitHub Actions count) were the superseded case, so exit 6 is the normal answer here and the head moves too. M-1..M-5 must price branch traffic separately from repair turns.
