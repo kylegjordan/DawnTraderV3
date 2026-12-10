@@ -365,3 +365,31 @@ No code change was asked. The three observations are dispositioned here so each 
 - **The depth fence is a census of the four lists, not of every `$DEST` target** (Langston, confirm `1579403282458083349`): `swap_in`'s third call writes `$DEST/INSTALLED` (`install_storage.sh:276`), which the fence does not enumerate. Harmless today — a literal at depth 1 — but do not read the fence as covering it.
 
 **Gate D closed.** Langston confirmed C-5 and run 47769210456 as the Step-5 green of record (`1579403282458083349`), re-deriving the fences himself at `ebef565e3` (16/16 units in the glob, 26/26 files within depth 2) and the mutant count by AST (175). He could not read the job log (403), so his 175/175 is derived from the blocking step's success, not quoted from the log.
+
+## 13. Step 6 — the install, the 12-07 abort, and the re-run order
+
+**The C2b ruling (Langston `1579438120318013514`, 12-07 10:03Z) stands.** Stop the seven timers (timers only, never a service), let every run end on its own, then C1, the C2 readback, the install, the restore, with a named restore command and an abort deadline, and verify the follow-up catch-up by `LastTriggerUSec` reaching T4.
+
+**12-07 attempt — aborted before the install.** `/root/ic_s6b.sh` stopped all seven timers and waited on the follow-up run. At 10:40:01Z the PM usage stop (KD-106) sent it TERM; its trap restored all seven timers, the backstop was disarmed, and `INSTALLED` stayed `688a34d7e` with 3 history lines. Nothing was installed. Langston confirmed on 12-10 (`1580679178120859799`) that no review was lost.
+
+**Finding — pausing the birth cap controller left the feed silent and paged it (alert `a7beb59e`, owner CC-INFRA, mine by cause).**
+- The birth cap switched the feed OFF on its plan at 10:02:20Z, then its timer was stopped with the other six. No tick ran until the trap restored it; the 10:40:02Z tick switched the feed ON (`journalctl -u token-watch-birthcap`, 12-07 09:55–11:05Z).
+- Census, `births/2026-12-07.jsonl` by `first_seen_at`, 09:30–12:00Z (3,333 rows): exactly one silence longer than 300 s, **10:03:10.53Z → 10:40:56.20Z, 2,265.7 s**. The `gaps.jsonl` row (`started_at` 10:03:10.53Z, `ended_at` 11:39:55Z, 5,804.8 s, estimate 1,390.7) closes only at the next hourly feed check (`OnUnitActiveSec=3600s`; journal 11:40:02Z "feed recovered after 5805s"), so its end and duration overstate the silence; the census figure is the real one. The feed-watch timer was itself one of the seven paused, so the page fired on its first run after the restore (10:40:02Z reading, alert minted 10:40:06Z).
+- **Why it paged, and why that is correct.** `liveness.planned_windows` (`/opt/token-watch/liveness.py:91-123`) ends an open OFF window at `last_tick + BIRTHCAP_CONTROLLER_STALE_S (300) + BIRTHCAP_RESTART_GRACE_S (90) + 120` = 510 s after the controller's last tick, because a stopped controller cannot be keeping the feed off on purpose (Langston gate B). With the timer stopped after its 10:04:20Z tick, the window closed about 10:12:50Z, so the rest of the silence counted as a real gap. The detector worked as built; the procedure was wrong.
+- **The planned part of the silence is not a loss.** At the plan's duty (`on_s` 5,723.7 of a 7,200 s block) an OFF lasts about 1,476 s, so roughly 25 of the 37.8 minutes would have been silent anyway; the excess is the ~13 minutes after the plan would have switched back ON. ⚠️ That split is from the plan's averages, not from the switch log, and is NOT RE-READ.
+- **Disposition:** folded into this batch, as the re-run order below. `a7beb59e` is resolved with evidence (the census rows above, the restored feed and the gap ledger), never acked; the row keeps the first gap's start, and `gaps.jsonl` shows no later gap.
+
+**The re-run order (`/root/ic_s6c.sh`, narrows C2b's hold, sent to Langston before it runs).**
+1. Fetch, confirm `d9cb93d1d` is on the branch, take the installer from the blob; arm a backstop restore at 2026-12-11 01:45:00Z.
+2. Stop the **six** non-birth-cap timers only; wait until their services are all inactive and the minute is outside 10–13. Abort deadline 2026-12-11 01:30:00Z.
+3. If `/root/ic_s6c.abort` exists (a Langston objection), stop here and restore.
+4. **C1:** wait for a moment just after a birth cap tick (service inactive, second 25–45), then stop the birth cap timer. The controller is paused for about a minute, inside the 510 s the detector allows, so even an OFF feed stays a planned window.
+5. **C2 readback on all seven** (service states, `/proc/locks` on the `periodic.lock` inode, `lslocks`), then the install, then the restore of all seven timers, backstop disarmed.
+6. Catch-up proof: `LastTriggerUSec` of the follow-up timer ≥ T4. The birth cap state (`applied`, `last_tick`) is logged before the pause, after C1, and one tick after the restore.
+Restore command if anything dies: `systemctl start token-watch-birthcap.timer token-watch-followup.timer token-watch-summary.timer token-watch-tier.timer token-watch-cold-offbox.timer token-watch-store-watch.timer token-watch-feed-watch.timer`.
+
+**Alert `a577a4c6` (critical, routed to CC-INFRA by Langston's marker) — the 12-09 20:31Z OFF that did not take.**
+- `provenance/switches.jsonl`: the 20:31:20Z OFF PUT returned **HTTP 500 Internal Server Error** from the vendor (a server-side error, the same class as the 27 resolved in the backstop's §9g). The next tick read the webhook back (`echo_active: true`, 20:32:20Z) and its OFF PUT succeeded (`echo_active: false`, `echo_disabled_at` 20:32:20.806Z). The plan's ON followed at 20:50:20Z.
+- **Births:** the failure kept the feed ON one minute longer; it caused no gap. Census `births/2026-12-09.jsonl` by `first_seen_at`: 40 births between the failed PUT and the good one (20:31:20–20:32:20Z), 28 inside the 120 s in-flight grace after it, **0 from 20:34:20Z to the ON at 20:50:20Z** — the measured switch. Positive control: 192 births in the six minutes before the failure, 29 in the two minutes after the ON.
+- **Credit cost of the failure:** 200 credits — the failed PUT (100) and the read-back GET (100). The hour's `switch_credits` of 400 is those two plus the good OFF and the ON.
+- Resolve with this evidence, never ack (its key is timestamp-stamped and cannot self-clear).
