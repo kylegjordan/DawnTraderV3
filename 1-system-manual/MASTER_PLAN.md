@@ -70,6 +70,7 @@ Status is as of 2026-12-06 ~20:40Z. EARLY = allowed by section 3. Each session w
 
 ### PM Claude (CC-PM) — crew tooling only (PM rule 8)
 1. `B-PM-DISCIPLINE` (KD-222, KD-223) — PM works by triggered skills, not memory: records every change of course, checks every scope, audit and close against the step skills without gating anyone, vets problems before Kyle hears them, and the governance table names the database map, master plan and edge-finding method. **Step 2** (scope r2 `Scope Files/B_PM_DISCIPLINE_SCOPE.md` passed Step 1, Langston `1579148797542666271`; pre-audit in progress). Skills and plan-sync check already running (built before the scope; Langston `1579139397377589259`).
+2. `B-WORKFLOW-TRIM` (KD-232) — two crew-tooling pieces that cut steps without cutting checks: one-command scripts for the routine chains (save and push, wait for CI, post and re-arm the watcher), and a governance checklist generated from the change-class table at the ref so a required document cannot be silently marked not applicable. Kyle's condition: savings and mistakes monitored, a pre-registered observation window, the mistake baseline measured before install. **Not started; Step 1 after T18 (Langston's review of the hourly-check fold) at the 23:00Z resume.** After `B-PM-DISCIPLINE` in this part; displaces no building session.
 
 ## 3. Interrupted and open batches — every one needs a return point (KD-220)
 
