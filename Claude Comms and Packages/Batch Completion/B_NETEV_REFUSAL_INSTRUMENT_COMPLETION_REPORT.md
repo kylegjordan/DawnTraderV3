@@ -135,8 +135,7 @@ CHANGE-CLASS: architecture
 | shared MEMORY.md | N/A | no new cross-crew truth |
 | MEMORY_CC_A + mirror | ✅ | position block to Step 10 (Step 11 on close) |
 | Langston's MEMORY | ✅ | 00-legacy part via langston-memory-write, net 0 B (sha ae1099d3) |
-| CC_A session task list | ✅ | order 3 status; order 5 carries OBJ-5(c) |
-| other three session task lists | N/A | not mine |
+| T1 · session task lists | ✅ mine / N/A ×3 | CC_A: order 3 status, order 5 carries OBJ-5(c); the other three are not mine |
 | change list | ✅ | S-5 text; "Disjoint on the key" heading per Langston |
 
 ## 11. Honest residual
