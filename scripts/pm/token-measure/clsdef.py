@@ -3,6 +3,10 @@ def cat(name,inp):
     s=json.dumps(inp)
     if name=='Bash':
         c=inp.get('command','')
+        # B-WORKFLOW-TRIM OBJ-7: the chore scripts keep their chain's category, so before/after compare like with like
+        if re.search(r'chores/(stage|commit-push)\.sh',c): return 'git save/sync'
+        if re.search(r'chores/ci-wait\.sh',c): return 'CI'
+        if re.search(r'chores/(post|rearm-watcher)\.sh',c): return 'comms (Discord, wake watcher)'
         if re.search(r'cc-send|discord-cc-bridge|cc-discord-inbox|cc-wake',c): return 'comms (Discord, wake watcher)'
         if re.search(r'dt-deploy|pm2 ',c): return 'deploy'
         if re.search(r'gh(\.exe)?"? run|gh run',c): return 'CI'

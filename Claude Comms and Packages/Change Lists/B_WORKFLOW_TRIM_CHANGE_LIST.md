@@ -1,0 +1,25 @@
+# B-WORKFLOW-TRIM — Step 4 change list (code review)
+
+All files NEW except `clsdef.py` (one branch added). Nothing installed outside the tree; nothing touches trading code.
+
+| file | what | Langston condition |
+|---|---|---|
+| `scripts/crew-tooling/chores/_ledger.sh` | run ledger line {ts, script, blob sha of the script, clone, HEAD, exit, stage} | C-4 |
+| `scripts/crew-tooling/chores/stage.sh` | fetch, behind/mixed-index refusals, add, record: index tree + pathspec list + per-file blobs (`git ls-files -s`) | BLOCKER-1 c1/c2 |
+| `scripts/crew-tooling/chores/commit-push.sh` | set-compared paths (72), index (73), worktree (74), mixed (68), behind (67); rule-25 path-limited commit; per-file blob assert on the NEW commit before push (78, no reset); PUSHED only when `origin/<br>` contains it | BLOCKER-1 c1-c3 |
+| `scripts/crew-tooling/chores/self-test.sh` | cases a, b, b2, c, c2, e, e2, f (change between gate and commit, via a CHORE_SELFTEST-only seam), d, ledger | (e), (e2), c1 |
+| `scripts/crew-tooling/chores/ci-wait.sh` | one exit table (scope OBJ-2); newest CI run on the sha; exact four names; neither-success-nor-failure = 4, never 0 | C-1, C-6 |
+| `scripts/crew-tooling/chores/ci-wait-self-test.sh` | fake gh, eight fixtures: green 0, red 1, running 2, norun 3, cancel 4, skip 4, extra 5, missing 5 | C-6 |
+| `scripts/crew-tooling/chores/post.sh` | sender names read from `crew-switch.py:48`; body via `--message "$(cat)"` from a 0700 dir under the Helsinki account's home, removed after; typo guard only | C-2 |
+| `scripts/crew-tooling/gov-checklist.mjs` | config blob at the ref to a 0700 dir under home, imported, removed; rows name their grader; plan table named; both-lists FLAG | C-3, C-8 |
+| `scripts/pm/token-measure/clsdef.py` | wrappers keep their chain's category | P7 (M-3 re-baseline owed before Step 7) |
+| `scripts/pm/token-measure/mistakes.py` | the before-install mistake count (A7); now at the ref for re-derivation | OBJ-7(b) |
+
+Bug found while applying C-1: the required name list said `TypeScript Check`; the job is `TypeScript Check (baseline gate)` (`ci.yml:36`), so every run would have graded red. Fixed; the job-set check (5) is what would have caught it.
+
+## Runs (laptop, df59c6db4 tree + these files)
+- `self-test.sh`: 11 PASS, exit 0. `ci-wait-self-test.sh`: 8 PASS.
+- **C-8 control pair.** Prediction stated in scope r2 before the run: moving `sim` from `non_architecture.conditional` to `.required` makes `sim` REQUIRED (doc-gap alert) for B-WORKFLOW-TRIM and changes no other row.
+  (i) scratch commit `176f2365781f019ee44de2bc702f547ece7e404a` made in a throwaway clone and fetched; main worktree config status empty (unedited). Diff of `--ref df59c6db4` vs `--ref 176f2365`: header ref only, plus `sim` CONDITIONAL → REQUIRED. Prediction held.
+  (ii) clone at df59c6db4 with the edit in its worktree (`M config.mjs`), `--ref df59c6db4` prints `sim` CONDITIONAL. The working copy is not read.
+- Not live-tested yet: `post.sh` (needs a real post, Step 7), `ci-wait.sh` against real GitHub (Step 5 on this push).

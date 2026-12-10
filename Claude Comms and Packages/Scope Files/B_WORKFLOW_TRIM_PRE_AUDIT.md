@@ -54,7 +54,7 @@ Token baseline: tok2.py on the same window (6918c94a3): save/sync 10.8%, CI 2.9%
 | # | item | from |
 |---|---|---|
 | P1 | `stage.sh` + `commit-push.sh` + `self-test.sh` (cases a, b, b2, c, c2, d; all PASS locally) | A3 |
-| P2 | `ci-wait.sh` (exit 0 = four named jobs green, 1 red or missing, 2 timeout) | A2(3) |
+| P2 | `ci-wait.sh`, exit table as in scope OBJ-2 (0 green · 1 failed · 2 timeout · 3 no run · 4 neither · 5 job set) | A2(3) |
 | P3 | `post.sh` (allowed senders, unique remote file, prints the id) | A4 |
 | P4 | (dropped with OBJ-4) | A5 |
 | P5 | `gov-checklist.mjs`, reads the table and the class at the ref, refuses on any failed read | A6 |

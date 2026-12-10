@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# B-WORKFLOW-TRIM OBJ-1 proof: stage.sh + commit-push.sh against a throwaway repo and bare origin.
+# usage: bash scripts/crew-tooling/chores/self-test.sh   -> PASS/FAIL per case, exit 0 only if all pass.
+set -u
+H=$(cd "$(dirname "$0")" && pwd); W=$(mktemp -d); export CHORE_LEDGER="$W/ledger.jsonl"; E="$W/err"
+git init -q --bare "$W/origin.git"; git clone -q "$W/origin.git" "$W/a" 2>"$E"
+cd "$W/a"; git config user.email t@t; git config user.name t; git checkout -q -b main
+echo x > f1; echo y > f2; git add f1 f2; git commit -q -m init; git push -q -u origin main
+F=0; t() { if [ "$2" = "$3" ]; then echo "PASS $1"; else echo "FAIL $1 (exit $2, want $3)"; F=1; fi; }
+echo m > "$W/msg"
+echo x2 > f1; bash "$H/stage.sh" f1 >/dev/null; bash "$H/commit-push.sh" "$W/msg" f1 >/dev/null
+t "a clean run pushes" $? 0
+[ "$(git ls-remote origin main | cut -f1)" = "$(git rev-parse HEAD)" ] && [ "$(git log -1 --name-only --format= HEAD)" = f1 ] && echo "PASS a pushed exactly f1" || { echo "FAIL a content"; F=1; }
+echo y2 > f2; git add f2; echo x3 > f1; bash "$H/stage.sh" f1 >/dev/null 2>"$E"; t "b foreign staged path refused" $? 68
+git reset -q --hard
+bash "$H/stage.sh" f1 >/dev/null 2>"$E"; t "b2 nothing to commit refused" $? 70
+echo x3 > f1; bash "$H/stage.sh" f1 >/dev/null; echo z > f2; git add f2; bash "$H/commit-push.sh" "$W/msg" f1 >/dev/null 2>"$E"; t "c index changed after read refused" $? 73
+git reset -q f2; git checkout -q -- f2
+bash "$H/stage.sh" f1 >/dev/null; echo x4 > f1; bash "$H/commit-push.sh" "$W/msg" f1 >/dev/null 2>"$E"; t "c2 file edited after read refused" $? 74
+git reset -q --hard
+echo READ > f1; bash "$H/stage.sh" f1 >/dev/null; RB=$(git rev-parse :f1); echo SNEAKED > f1
+bash "$H/commit-push.sh" "$W/msg" f1 >/dev/null 2>"$E"; RC=$?
+[ "$(git rev-parse HEAD:f1)" != "$(git hash-object f1)" ] && [ $RC = 74 ] && echo "PASS e worktree changed after read: nothing unread committed" || { echo "FAIL e"; F=1; }
+git checkout -q -- f1; bash "$H/stage.sh" f1 >/dev/null; bash "$H/commit-push.sh" "$W/msg" f1 >/dev/null
+[ "$(git rev-parse HEAD:f1)" = "$RB" ] && echo "PASS e2 committed blob equals the blob that was read" || { echo "FAIL e2"; F=1; }
+echo READ2 > f1; bash "$H/stage.sh" f1 >/dev/null
+CHORE_SELFTEST=1 CHORE_TEST_BETWEEN='echo RACE > f1; git add f1' bash "$H/commit-push.sh" "$W/msg" f1 >/dev/null 2>"$E"; RC=$?
+[ $RC = 78 ] && [ "$(git rev-list --count origin/main..HEAD)" = 1 ] && echo "PASS f change between gate and commit: refused before push" || { echo "FAIL f ($RC)"; F=1; }
+git reset -q --hard origin/main
+git clone -q -b main "$W/origin.git" "$W/b" 2>"$E"; (cd "$W/b"; git config user.email t@t; git config user.name t; echo q > f3; git add f3; git commit -q -m b; git push -q)
+echo x5 > f1; bash "$H/stage.sh" f1 >/dev/null 2>"$E"; t "d behind origin refused" $? 67
+L=$(wc -l < "$CHORE_LEDGER"); [ "$L" -ge 8 ] && echo "PASS ledger has $L lines" || { echo "FAIL ledger $L lines"; F=1; }
+rm -rf "$W"; exit $F
