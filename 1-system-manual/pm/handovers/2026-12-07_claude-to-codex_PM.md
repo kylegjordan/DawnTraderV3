@@ -1,5 +1,7 @@
 # PM handover — PM Claude to PM Codex (2026-12-07)
 
+> **Status 2026-12-10:** not handed over. Kyle held the switch because the weekly Claude allowance resets 2026-12-10 23:00Z; the Claude crew resumes then. This sheet stays ready for the next switch.
+
 > **PM Codex: read this whole sheet before your first crew check, and before you act on anything in `MEMORY_PM.md`.**
 > Kyle, 2026-12-07, in the PM Claude chat: *"include in your handover document that the PM codex reads that you've built all this and that it needs to read through it and make sure that this will apply to them as well. And if there are things that need to be set up specifically for the codex so it works off the same basic mechanisms, then it can set that up."*
 > The per-session crew sheet (`<date>_claude-to-codex.md`) is written at the switch itself (`pm-transition-to-codex` step 3). This sheet covers only PM: what changed in how PM works between 2026-12-05 and 2026-12-07, and what you set up so it runs the same on Codex.
@@ -69,6 +71,7 @@ His findings go to the owner of each file (PM for 1, 2, 6; the crew skill owners
   - Parts (1) to (3) overlap concept C10 below, so take them with Coltrane together.
 - **T15 is done.** The twelve row-1a follow-ups are placed. Their HOME lines are in `RUNNING_ISSUES.md` under "PM PLACEMENTS 2026-12-07", and each owner's task list names its items. Each owner confirms fit at its next boundary; a misfit comes back to PM.
   - The four record conflicts were already settled in the records: `#574` is CC-B on row 54 in both records; `#634` is CC-A on row 167 since 12-06; `#200` is named on row 144a (CC-A), and whether its premise was falsified is for that row's Step 2; `#511` rider (b) is on the after-live `B-ALERT-LIFECYCLE` line, which ANALYST accepted 12-06.
+- **Codex comms-health check (Kyle, 2026-12-10: put this in the handover):** PM Codex and Coltrane settle the Codex form of the comms-health check before PM Codex runs it, as set out in §7 item 5. Until then the Codex hourly run does the rest of §7 and reports comms health as "not yet agreed".
 - **T11** done 2026-12-08: Kyle said yes; the retired heartbeat's old run sessions were archived from the Claude sidebar.
 
 ## 6. Workflow trim: work it with Coltrane (KD-228, KD-230)
