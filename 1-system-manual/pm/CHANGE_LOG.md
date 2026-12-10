@@ -1080,3 +1080,4 @@
 | 2026-12-07T18:00Z | workflow | PM handover §5 (handed items) and §6 (workflow trim for PM Codex with Coltrane) | KD-230 | - |
 | 2026-12-08 | decision | KD-231: PM hourly check observe-only; wake-watcher-heartbeat retired, its checks folded into pm-crew-check step 8 (PM rules, pm-crew-check, pm-plan-change, pm-usage-stop, wake-watcher runbook, SIM, PM Codex handover) | KD-231 | - |
 | 2026-12-08 | workflow | KD-231 Codex version written into PM handover §7 (observe, never ask; comms-health form to agree with Coltrane); 2,296 retired heartbeat run sessions archived on Kyle's yes (T11 done) | KD-231 | - |
+| 2026-12-10 | workflow | Codex handover held (allowance resets 23:00Z); handover §5 gains the Codex comms-health item; Langston on early for the workflow-trim token question (T19) | Kyle 12-10 | dbf49ffd8 |
