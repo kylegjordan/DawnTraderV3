@@ -298,7 +298,7 @@ Resolution: 5-dim `(module_name, exchange, asset_class, strategy, regime)` → `
 | `b74_equity_capture_enabled` | `true` | `(*, *, *, *)` | b74-passive-archive | 2026-05-01T11:36:36.410Z |
 | `b74_partition_lookhead_months` | `12` | `(*, *, *, *)` | b74-passive-archive | 2026-05-01T11:36:36.410Z |
 | `b74_perp_capture_enabled` | `true` | `(*, *, *, *)` | b74-passive-archive | 2026-05-01T11:36:36.410Z |
-| `b74_ticker_snapshot_min_interval_ms` | `1000` | `(*, *, *, *)` | b74-passive-archive | 2026-05-01T11:36:36.410Z |
+| `b74_ticker_snapshot_min_interval_ms` | `4000` | `(*, *, *, *)` | b-storage-harden-wave-d-obj4-stepdown | 2026-07-08T14:48:03.800Z |
 | `b74_ws_reconnect_max_backoff_sec` | `30` | `(*, *, *, *)` | b74-passive-archive | 2026-05-01T11:36:36.410Z |
 
 ### `path_b_sustainability` (2 rows)
