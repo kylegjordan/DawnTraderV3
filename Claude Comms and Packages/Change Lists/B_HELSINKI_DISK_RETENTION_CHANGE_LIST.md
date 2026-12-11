@@ -837,3 +837,30 @@ NOT RE-READ: the synthetic and live exit codes are from my own runs; no fresh re
 
 **Next:** Langston's ruling on the T0c proposal → T+48 h at or after 2026-12-07T19:34:31Z with its R-1 block (the 12-07 run) → item 9 on 12-11 (§9zb).
 NOT RE-READ: the census-`find` attribution rests on the timing match and one control, not a fresh reader; the relatime blinding is the kernel's documented rule, not tested on these entries. Langston is the second pass.
+
+### 9zd. Staging install record repaired — `dt-install-drift` alerts `03d7a84e` / `e6a44885` resolved on a clean run (2026-12-11T02:06Z)
+
+**What fired.** The staging `dt-install-drift` unit failed with two classes: `DRIFT /etc/dawntrader/logrotate-app.conf` (`03d7a84e-052e-40ae-8db4-4212aca33fa1`) and `PENDING-STALE comms-infra/staging/logrotate-dawntrader-app.conf` (`e6a44885-b5da-47f4-8dfe-d82fb95f90c1`). **Cause (Langston measured it himself, `1580767391665627321` §2):** line 10 of `/var/lib/dt-install-drift/installed.sha` dated the conf at `4456f515`, whose conf blob is `276985f7…`; the installed bytes are blob `041be082…` = blob at `ca1aab07f` = blob at HEAD `4d7fd521c`. **The installed file was right; the record's provenance was wrong** — bug taxonomy (1), a record defect, repaired with provenance-true shas. Neither alert was cleared by fiat.
+
+**The fix (`ic_drift.sh`, under Langston PROCEED `1580748108046930091` C-1..C-4 and `1580767391665627321` C-1..C-3, deadline corrected to before 05:15:00Z because `RandomizedDelaySec` re-rolls on re-activation).** Run 02:06:47Z, tag `drift-20261211T020647Z`:
+1. Tagged backups of the record and the checker in `/root` on staging (kept).
+2. Two per-file overrides appended to the record, atomically (temp in the same directory, 0644 root:root, rename): `ca1aab07fab008cdac7d10e8f4179419f519d419 comms-infra/staging/logrotate-dawntrader-app.conf` and `a2e9dc970e2d43a6ec0c7e69805203ae151f055e comms-infra/staging/dt-install-drift`. Overrides are last-wins in file order (checker `:1105`).
+3. The checker swapped from live blob `8ede8b5f` (= blob at `6c5f985e`) to the committed blob `cdf5824e` (= blob at `a2e9dc970` = blob at HEAD), via a 0700 root:root temp and rename. **Per Langston, the swap does not change how staging grades** (the staging box dict is byte-identical between the two copies; the whole 53-line diff is in the `dawntrader-agent` block); its purpose is to stop the checker itself going `PENDING-STALE` under the default `PENDING_DAYS = 7`.
+
+**Readback (all asserted in-script, exit 4 on any miss):**
+
+| check | result |
+|---|---|
+| record mode / owner | `644 root:root`, 3,231 B |
+| checker mode / owner / blob | `700 root:root`, 75,738 B, blob `cdf5824efdbc…`, sha256 `2c6ca974465f…` |
+| record parsed by the new checker's own reader | default `8e165d1d612f…`, 27 overrides, **0 problems**; both new lines read back as their exact shas |
+| tail-2 lines | both 40-hex, both paths present in the checker's `files` list |
+
+**The grading run (hand-started 02:06:48Z).** `systemctl start` rc 0, `Result=success`, `ExecMainStatus=0`, exit 02:06:50Z. The journal shows every enrolled path `OK`, including `/etc/dawntrader/logrotate-app.conf = … at ca1aab07fab0` and `/usr/local/sbin/dt-install-drift = … at a2e9dc970e2d`, and ends `dt-install-drift dawntrader-staging: PASS`. **Positive control for the classes file:** before the fix the same file held exactly the two failing rows (`DRIFT …logrotate-app.conf`, `PENDING-STALE …logrotate-dawntrader-app.conf`); after the run it was readable, had no `CRASH` line (so the run graded rather than died — `main()` writes `CRASH -` first, `:1212`) and held **0 lines**.
+- **C-2 (bytes still match the record after the run):** conf blob `041be08259666cf0f71ed2da312ed6876a429467`, checker blob `cdf5824efdbc2ba693cdcd5b02af82bfee5d09d8` — both as the overrides say.
+- **C-3 (no ack; resolve only on a classes file free of both paths, run named):** resolved `--by cc-infra` at 02:07:19.921Z (`03d7a84e`) and 02:07:21.397Z (`e6a44885`), evidence `dt-install-drift-PASS-20261211T020648Z-classes-empty-record-ca1aab07f+a2e9dc970-checker-cdf5824e-C2-rehash-ok-Langston-1580767391665627321`. Both read back `state=resolved`. (The resolve CLI stamps `acknowledged_at` = `resolved_at` on an unacked row; that is not a separate ack.) No fresh `dt-unit-failure@` row was minted, because the run passed.
+
+**Cleanup.** Removed from staging: `/root/ic_drift.sh`, `/root/ic_dtid_new`, `/root/ic_rdr.py`. Kept until this batch closes: the two `drift-20261211T020647Z` backups and `/root/ic_drift.log`.
+
+**Next:** the 05:15Z scheduled run is the first unattended confirmation; then the `#1004` RUNNING_ISSUES items, then item 9 in its window (12-11 ~05:38Z → 12-13 05:54Z).
+NOT RE-READ: none load-bearing here beyond what Langston measured at `4d7fd521c` and the in-script assertions above.
