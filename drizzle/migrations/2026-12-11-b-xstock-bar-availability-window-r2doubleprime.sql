@@ -6,7 +6,8 @@
 -- Start Wednesday 2026-12-16T01:00:00Z = Tuesday 2026-12-15 20:00 ET (a weekday session open). Re-dated
 -- 2026-12-11 from 2026-12-14T01:00Z by the PM deploy ruling (Discord 1580762745878618113): no deploy
 -- carrying R2'' lands before B-ENTRY-GATE closes (verdict carrier Dec 15 12:00Z), and the window starts
--- after that deploy, so the deploy must complete before 2026-12-16T01:00Z or the window moves again.
+-- after that deploy, so the deploy must complete by 2026-12-16T00:30Z (half an hour before the start, so
+-- the first session's flush head at 01:00-01:01Z is not lost to restart warm-up) or the window moves again.
 -- Read by the R7 runner at start + 9 days + 10 minutes = 2026-12-25T01:10Z, so the first due cron fire is
 -- 2026-12-26T00:15Z, and the read holds SEVEN complete-able venue sessions (ET dates 12-15, 12-16, 12-17,
 -- 12-20, 12-21, 12-22, 12-23) for the five required. The 12-23 session ends 2026-12-24 20:00 ET and spans
