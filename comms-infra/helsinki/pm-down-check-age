@@ -30,6 +30,11 @@ import time
 from datetime import datetime, timezone
 
 BRIDGE = ["/opt/discord-bridges/venv/bin/python3", "/opt/discord-bridges/discord-cc-bridge.py", "send"]
+
+
+def send_cmd(kind, text):
+    """argv list, no shell: the text is one argument whatever it contains."""
+    return BRIDGE + ["--sender", "PM watchdog"] + (["--notify"] if kind == "page" else []) + ["--message", text]
 STALE_S = 90 * 60
 REPEAT_S = 6 * 3600
 FLAG_MAX_S = 8 * 86400
@@ -135,7 +140,7 @@ def main(argv=None):
             if a.fake_send is not None:
                 out, err = (a.fake_send, "") if a.fake_send != "FAIL" else ("", "send FAILED: fake")
             else:
-                cmd = BRIDGE + ["--sender", "PM watchdog"] + (["--notify"] if kind == "page" else []) + ["--message", text]
+                cmd = send_cmd(kind, text)
                 try:
                     p = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
                     out, err = p.stdout, p.stderr

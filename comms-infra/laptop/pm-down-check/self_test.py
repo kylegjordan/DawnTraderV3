@@ -64,9 +64,9 @@ class Lap:
         with open(os.path.join(self.wake, "PM-STOPPED.flag"), "w", encoding="utf-8") as f:
             f.write(f"{stamp} 85%\n")
 
-    def run(self, now=T0, count="CC-PM=1;CC-A=1;CC-B=1;CC-C=1;CC-INFRA=1", send="sent id=42", ro=False):
+    def run(self, now=T0, count="CC-PM=1;CC-A=1;CC-B=1;CC-C=1;CC-INFRA=1", send="sent id=42", ro=False, wait="0"):
         cmd = [sys.executable, A.laptop, "--state-dir", self.state, "--wake-dir", self.wake, "--now", str(now),
-               "--fake-remote", os.path.join(self.d, "remote.json"), "--fake-count", count, "--recheck-wait", "0"]
+               "--fake-remote", os.path.join(self.d, "remote.json"), "--fake-count", count, "--recheck-wait", wait]
         if send is not None:
             cmd += ["--fake-send", send]
         if ro:
@@ -84,6 +84,15 @@ _rc, _out, _err = _m.run([sys.executable, "-c", "import sys; d=sys.stdin.buffer.
 check("W1 probe reaches the remote byte-exact: LF only, no CR", _rc == 0 and _out.strip() == "16 0", f"rc={_rc} out={_out!r} err={_err[-200:]!r}")
 _rc, _out, _err = _m.run([sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'utc x\\r\\ncs crew mode: CLAUDE\\r\\n')"])
 check("W2 remote CRLF output reads back as LF lines", _out == "utc x\ncs crew mode: CLAUDE\n", repr(_out))
+# Langston GO r2 point 3: every case fakes the send, so the bridge command line itself is fenced here.
+_B = "/opt/discord-bridges/venv/bin/python3 /opt/discord-bridges/discord-cc-bridge.py send"
+check("W3 post command: sender PM watchdog, no --notify, body from stdin",
+      _m.send_cmd(False) == _B + ' --sender "PM watchdog" --message "$(cat)"', _m.send_cmd(False))
+check("W3b page command: --notify once, before --message", _m.send_cmd(True) == _B + ' --sender "PM watchdog" --notify --message "$(cat)"', _m.send_cmd(True))
+# Langston GO point 4: the recount length is the point against the arm loop's 30 s reconnect, so fence the default.
+check("W4 recount default is at least 30 s and is what the parser uses",
+      _m.RECHECK_DEFAULT_S >= 30 and _m.parser().parse_args([]).recheck_wait == _m.RECHECK_DEFAULT_S,
+      f"{_m.RECHECK_DEFAULT_S} {_m.parser().parse_args([]).recheck_wait}")
 
 # ---- laptop: duty -------------------------------------------------------------------------------------------
 f = Lap(); o = f.run()
@@ -142,6 +151,12 @@ f = Lap(); f.alive("CC-PM", 2000); f.run(count="CC-PM=unknown"); o = f.run(now=T
 check("L9 census failed: never DEAD, streak reset", "CENSUS-FAILED" in o and "dead_streak=0" in o and "|" not in o, o)
 f = Lap(); f.alive("CC-A", None); f.alive("CC-B", 5000); o = f.run(count="CC-PM=1;CC-B=0,0")
 check("L10 builders: report-only lines, never a page", "CC-A=absent" in o and "CC-B=DEAD" in o and "|" not in o, o)
+import time as _t
+f = Lap()
+for _al in ("CC-A", "CC-B", "CC-C", "CC-INFRA"):
+    f.alive(_al, 5000)
+_s = _t.monotonic(); o = f.run(count="CC-PM=1;CC-A=0,1;CC-B=0,1;CC-C=0,1;CC-INFRA=0,1", wait="3"); _el = _t.monotonic() - _s
+check("L11 stale builders never pay the recount (Langston GO point 1)", _el < 2.5 and o.count("=DEAD") == 4, f"{_el:.1f}s {o}")
 
 # ---- laptop: bridge, inbox, receipt, dedupe, recovery, unreachable, report-only -------------------------------
 f = Lap(cc="inactive"); o = f.run()
@@ -245,6 +260,13 @@ f2 = subprocess.run([sys.executable, A.laptop, "--state-dir", f.state, "--wake-d
                      "--fake-remote", os.path.join(f.d, "remote.json"), "--fake-count", "CC-PM=1", "--recheck-wait",
                      "0", "--report-only", "--tag", "control"], capture_output=True, text=True, encoding="utf-8").stdout
 check("L21 seeded positive control: tagged run produces a WOULD-PAGE", "tag=control" in f2 and "WOULD-PAGE pm-dead" in f2, f2)
+import importlib.machinery
+_hl = importlib.machinery.SourceFileLoader("pmdca", A.helsinki); _hs = importlib.util.spec_from_loader("pmdca", _hl)
+_h = importlib.util.module_from_spec(_hs); _hl.exec_module(_h)
+_HB = ["/opt/discord-bridges/venv/bin/python3", "/opt/discord-bridges/discord-cc-bridge.py", "send"]
+check("H9 Helsinki page command: argv, --notify, text as one argument",
+      _h.send_cmd("page", 'a "b" $(c)') == _HB + ["--sender", "PM watchdog", "--notify", "--message", 'a "b" $(c)'], _h.send_cmd("page", "x"))
+check("H9b Helsinki non-page command: no --notify", _h.send_cmd("post", "x") == _HB + ["--sender", "PM watchdog", "--message", "x"], _h.send_cmd("post", "x"))
 
 print(f"{'ALL PASS' if not FAILS else str(len(FAILS)) + ' FAIL'}")
 sys.exit(1 if FAILS else 0)

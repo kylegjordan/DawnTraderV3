@@ -55,6 +55,7 @@ ALIVE_STALE_S = 900                           # heartbeat step 2b
 INBOX_STALE_S = 3600                          # heartbeat step 1
 REPEAT_S = 6 * 3600                           # one page per condition, repeated every 6 h
 FLAG_MAX_S = 8 * 86400                        # a stop flag older than 8 days is ignored
+RECHECK_DEFAULT_S = 40                         # C-1: must exceed the arm loop's 30 s reconnect sleep
 BUILDERS = ("CC-A", "CC-B", "CC-C", "CC-INFRA")
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 HOME = os.path.expanduser("~")
@@ -151,7 +152,7 @@ def count_readers(a, alias, attempt):
     return v if rc == 0 and v.isdigit() else "unknown"
 
 
-def liveness(a, alias, now):
+def liveness(a, alias, now, recheck=True):
     """Heartbeat step 2b, verdicts: alive | absent | DEAD | STUCK(n) | CENSUS-FAILED. absent and DEAD both feed C-1."""
     p = os.path.join(a.wake_dir, alias + ".json.alive")
     if not os.path.exists(p):
@@ -160,7 +161,7 @@ def liveness(a, alias, now):
     if age <= ALIVE_STALE_S:
         return "alive", age
     n = count_readers(a, alias, 0)
-    if n == "0":
+    if n == "0" and recheck:                   # PM only: builders never page (L20), so they never pay the wait
         if a.recheck_wait:
             time.sleep(a.recheck_wait)
         n = count_readers(a, alias, 1)        # the loop sleeps 30 s between reconnects: 0 once is not dead
@@ -260,13 +261,17 @@ def body(kind, text):
     return b
 
 
+def send_cmd(notify):
+    """The remote command line; the body arrives on stdin so no quoting of the text is ever needed."""
+    return f'{BRIDGE} --sender "{SENDER}"{" --notify" if notify else ""} --message "$(cat)"'
+
+
 def send(a, text, notify):
     """True only with `sent id=` on stdout. Returns (ok, note) where note carries stderr for the run line."""
     if a.fake_send is not None:
         out, err = (a.fake_send, "") if a.fake_send != "FAIL" else ("", "send FAILED: fake")
     else:
-        cmd = f'{BRIDGE} --sender "{SENDER}"{" --notify" if notify else ""} --message "$(cat)"'
-        _, out, err = ssh(cmd, text)
+        _, out, err = ssh(send_cmd(notify), text)
     ok = "sent id=" in out
     return ok, (out.strip() if ok else ("stderr=" + (err or "none").strip().replace("\n", " ")[-160:]))
 
@@ -285,7 +290,7 @@ def toast(text):
     return rc == 0, err.strip()[-160:]
 
 
-def main(argv=None):
+def parser():
     ap = argparse.ArgumentParser()
     ap.add_argument("--report-only", action="store_true")
     ap.add_argument("--state-dir", default=os.path.join(HOME, ".claude", "pm-down-check"))
@@ -294,10 +299,14 @@ def main(argv=None):
     ap.add_argument("--fake-remote")
     ap.add_argument("--fake-count")
     ap.add_argument("--fake-send")
-    ap.add_argument("--recheck-wait", type=float, default=40)
+    ap.add_argument("--recheck-wait", type=float, default=RECHECK_DEFAULT_S)
     ap.add_argument("--no-helsinki-log", action="store_true")
     ap.add_argument("--tag", help="label the run line, e.g. control for a seeded positive control")
-    a = ap.parse_args(argv)
+    return ap
+
+
+def main(argv=None):
+    a = parser().parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")       # the body carries an em dash; a cp1252 pipe would mangle it
     now = a.now if a.now is not None else time.time()
@@ -315,7 +324,7 @@ def main(argv=None):
     pm_duty = remote.get("pm_duty", "unknown") if reach else "unknown"
     flag = flag_state(os.path.join(a.wake_dir, "PM-STOPPED.flag"), now)
     pm = liveness(a, "CC-PM", now)                     # read every run; decided on only when PM is on duty
-    builders = {b: liveness(a, b, now) for b in BUILDERS} if duty == "CLAUDE" else {}
+    builders = {b: liveness(a, b, now, recheck=False) for b in BUILDERS} if duty == "CLAUDE" else {}
     actions, st, legs = decide(remote, duty, flag, pm, builders, prior, now, pm_duty)
 
     out = []

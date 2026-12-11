@@ -43,6 +43,11 @@ mutate laptop   L-M9-ignore-order      'pm = "transition" if names_pm else' 'pm 
 mutate laptop   L-M10-state-unchecked  'or not str(csstate).isdigit() ' ''
 mutate laptop   L-M11-stale-unnamed    'if flag == "stale":   '                'if False:   '
 mutate laptop   L-M12-text-mode-wire   'data = inp.encode("utf-8") if'        'data = inp.replace(chr(10), chr(13) + chr(10)).encode("utf-8") if'
+mutate laptop   L-M13-builder-recount  'recheck=False) for b in BUILDERS'      'recheck=True) for b in BUILDERS'
+mutate laptop   L-M14-notify-always    '{" --notify" if notify else ""}'       '{" --notify"}'
+mutate laptop   L-M15-recheck-zero     'RECHECK_DEFAULT_S = 40 '                'RECHECK_DEFAULT_S = 0 '
+mutate laptop   L-M16-parser-unwired   'default=RECHECK_DEFAULT_S)'             'default=0)'
+mutate helsinki H-M7-notify-always     '(["--notify"] if kind == "page" else [])' '["--notify"]'
 mutate helsinki H-M6-stale-unnamed     "if flag == 'stale' else ''"             "if False else ''"
 mutate helsinki H-M1-stale-window      'STALE_S = 90 * 60'                      'STALE_S = 900 * 60'
 mutate helsinki H-M2-first-stamp       'for line in reversed(tail.splitlines()):' 'for line in tail.splitlines():'

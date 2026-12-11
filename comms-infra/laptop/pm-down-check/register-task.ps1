@@ -33,5 +33,11 @@ Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Pr
 
 $rec = Join-Path $dst 'install-record.txt'
 "$((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')) task='$TaskName' mode=$(if ($Send) {'send'} else {'report-only'}) sha256=$hash" | Add-Content $rec
-Get-ScheduledTask -TaskName $TaskName | Select-Object TaskName, State | Format-Table -AutoSize
+$t = Get-ScheduledTask -TaskName $TaskName
+$rep = $t.Triggers[0].Repetition
+if ($rep.Interval -ne 'PT30M') { throw "trigger repetition did not take: Interval='$($rep.Interval)' (expected PT30M)" }
+$hrHash = (Get-FileHash $hiddenRun -Algorithm SHA256).Hash.ToLower()
+Write-Output "TRIGGER start=$($t.Triggers[0].StartBoundary) interval=$($rep.Interval) duration='$($rep.Duration)' state=$($t.State)"
+Write-Output "CHAIN hidden-run.pyw sha256=$hrHash"
+"$((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')) trigger interval=$($rep.Interval) hidden-run.pyw sha256=$hrHash" | Add-Content $rec
 Write-Output "INSTALLED mode=$(if ($Send) {'send'} else {'report-only'}) sha256=$hash"
