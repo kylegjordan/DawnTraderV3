@@ -32,7 +32,7 @@ Measured on staging through `dt-sql` (`dt_reader`), 2026-12-10 23:00-23:20Z, win
 |---|---|
 | the exact original, `EXPLAIN ANALYZE`, `statement_timeout` 170 s | **canceled at 170 s** (positive control on the mechanism) |
 | original + `interval_begin` bounds, still `count(DISTINCT)` | 45.6 s |
-| **GROUP BY symbol subquery, the IDENTICAL `arrived_at`-only filter** | **3.4 s**, parallel seq scan + hash aggregate; 1,745,520 rows / 606 symbols (1,745,515 as first written; corrected to Langston's re-count, ruling finding 5) |
+| **GROUP BY symbol subquery, the IDENTICAL `arrived_at`-only filter** | **3.4 s**, parallel seq scan + hash aggregate; ≈1.75 M rows, read 2026-12-11T00:15Z / 606 symbols (a decaying population; exact readings 1,745,515 then 1,745,520 then Langston's 1,745,519 differ only by retention ageing; ruling finding 5, Step-4 C-3) |
 
 The other three never-run legs measured 19.5 ms, 111.7 ms and 2.9 ms standalone.
 

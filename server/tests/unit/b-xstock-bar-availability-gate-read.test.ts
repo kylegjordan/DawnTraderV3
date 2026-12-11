@@ -232,9 +232,11 @@ describe('C6 source fences on the gate script', () => {
     expect(gate.match(/BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY/g)).toHaveLength(1);
     expect(gate).toContain('SET LOCAL lock_timeout = ${GATE_READ_BUDGET.lockTimeoutMs}');
   });
-  it('every data statement in the script goes through the budget (only BEGIN, SET LOCAL lock_timeout, COMMIT and ROLLBACK do not)', () => {
+  it('every data statement in the script goes through the budget (only BEGIN, SET LOCAL lock_timeout, COMMIT, ROLLBACK and the crypto control savepoint do not)', () => {
     const raw = [...gate.matchAll(/client\.query\(([^)]{0,60})/g)].map((m) => m[1]);
-    expect(raw.every((arg) => /BEGIN|lock_timeout|COMMIT|ROLLBACK/.test(arg))).toBe(true);
+    // R2'' C-1: the savepoint statements are allowed only by their exact text, never by a bare SAVEPOINT match.
+    const savepoint = /^'(SAVEPOINT|RELEASE SAVEPOINT|ROLLBACK TO SAVEPOINT) crypto_control'$/;
+    expect(raw.every((arg) => savepoint.test(arg) || /BEGIN|lock_timeout|COMMIT|^'ROLLBACK'$/.test(arg))).toBe(true);
   });
   it('every event lookup is bounded by arrived_at or by an explicit id list; the gate itself joins no event table', () => {
     expect(POPULATION_CHUNK_SQL).toContain('WHERE arrived_at >= $3 AND arrived_at < $4');
@@ -266,6 +268,21 @@ describe('C6 source fences on the gate script', () => {
   });
   it('R2prime ruling item 4: the crypto read-instrument control runs second, right after meta', () => {
     expect(GATE_LEGS.slice(0, 2)).toEqual(['meta', 'crypto control']);
+  });
+  it("R2'' C-1: the crypto control ALONE runs in a savepoint; a cancelled control is rolled back and named, the run goes on", () => {
+    // Every savepoint statement in the gate names the crypto control's savepoint, and there are exactly three.
+    expect(gate.match(/SAVEPOINT \w+/g)).toEqual(['SAVEPOINT crypto_control', 'SAVEPOINT crypto_control', 'SAVEPOINT crypto_control']);
+    const block = gate.slice(gate.indexOf("await client.query('SAVEPOINT crypto_control');"), gate.indexOf('populationRead = await'));
+    // The savepoint opens before the control's statement, is released only after it returns, and only then is
+    // the leg recorded as measured.
+    expect(block.indexOf("'crypto control',")).toBeGreaterThan(0);
+    expect(block.indexOf("RELEASE SAVEPOINT crypto_control")).toBeGreaterThan(block.indexOf("'crypto control',"));
+    expect(block.indexOf("measuredLegs.push('crypto control')")).toBeGreaterThan(block.indexOf('RELEASE SAVEPOINT crypto_control'));
+    // Only a budget or lock cancellation is absorbed; anything else is still fatal.
+    expect(block).toMatch(/if \(!\(error instanceof InconclusiveRead\)\) throw error;\s*await client\.query\('ROLLBACK TO SAVEPOINT crypto_control'\);\s*cryptoControlStop = error;/);
+    // The heavy legs are outside the savepoint block.
+    expect(block).not.toContain('measuredLegs.push(\'population\')');
+    expect(gate).toMatch(/positiveControlStop: cryptoControlStop\s*\? \{ leg: cryptoControlStop\.leg, reason: cryptoControlStop\.reason \}\s*: null,/);
   });
   it('carried item (a): EVERY module_constants lookup in the gate carries a scope predicate (counted, not named)', () => {
     const lookups = gate.split('FROM module_constants').slice(1).map((after) => after.slice(0, after.indexOf('LIMIT 1')));
