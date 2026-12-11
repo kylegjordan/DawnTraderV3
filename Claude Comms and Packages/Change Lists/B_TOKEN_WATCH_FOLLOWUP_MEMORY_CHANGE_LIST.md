@@ -1471,3 +1471,9 @@ The anchor checker's first whole-repo run found two arms of this batch's own mut
   - The cause sits with run length: back-to-back follow-up runs of ~95 min and longer leave the 2 h margin thin (`:710-713` already names it as today's margin, not a design margin). That is evidence for the 2026-12-12T06:00Z store grade, which informs `#1246` (P15).
   - Expected: resolving `e355618a` freed `token-watch-unit-failed-token-watch-summary.service`, so the next stale skip re-mints it. That is predicted, and it is never acked.
   - The follow-up's 75s are a separate matter. They come from the TERM / stale-lock path (needrestart rider), not from this function.
+- **`buckets_behind` is a START-of-run cursor lag, and the no-work-skipped leg rests elsewhere (Langston `1580741306576273563`, verified at `debe6c0fb`).** This corrects the 12-08 bullet above.
+  - `follow_up.py:636-638` assigns `buckets_read = len(buckets)` and `buckets_behind = max(0, len(buckets) - 1) + buckets_skipped_too_old` **before** the sweep, off `_buckets_to_read(now)`. So the 12-08 run **began** 3 buckets behind (at 21:29:04Z); "behind when it finished" is the wrong clock.
+  - `buckets_read` is the **planned** list length, so a bounded run can report buckets it never reached as read. The bullet's "four buckets read and caught up" therefore does not support "no due work skipped".
+  - The no-work-skipped conclusion stands on the re-file and cursor ordering instead: `:830-900`, with the cursor advanced only after the fsynced forward append (`:912-923`).
+  - Consequence for the supply input: `buckets_behind` structurally cannot express END-of-run lag, which is the quantity `#1246`/P15 wants. The 12-12 store grade must not read it as one.
+  - Alerts `d65f048d` and `e355618a` are **resolved** (the resolve path stamps `acknowledged_at`; terminal either way). Read the earlier "never ack" lines as "resolved, not separately acked".
