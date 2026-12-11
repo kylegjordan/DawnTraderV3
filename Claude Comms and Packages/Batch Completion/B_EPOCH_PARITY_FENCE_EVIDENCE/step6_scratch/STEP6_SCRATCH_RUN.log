@@ -1,0 +1,240 @@
+===== host dawntrader-agent 2026-12-11T00:55:13Z image postgres:17.6 sha256:00bc86618629af00d2937fdc5a5d63db3ff8450acf52f0636ec813c7f4902929
+===== 0. seed base
+CREATE DATABASE
+exit=0
+ seed rows |                8 |        234 |        6 | PostgreSQL 17.6 (Debian 17.6-2.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+(1 row)
+
+exit=0
+live/*=2
+live/xstock_spot=3
+paper_sim/*=2
+paper_sim/crypto_spot=3
+paper_sim/xstock_spot=8
+vts/*=3
+vts/crypto_spot=8
+vts/xstock_spot=11
+exit=0
+----- fingerprint db base (pre)
+psql:/w/fp.sql:6: ERROR:  column "calibration_source" does not exist
+LINE 6: ...ts sources', coalesce((SELECT string_agg(id||'='||calibratio...
+                                                             ^
+CREATE DATABASE
+exit=0
+CREATE DATABASE
+exit=0
+CREATE DATABASE
+exit=0
+===== 1. NEGATIVE CONTROL 1 — drop one of the 13 guarded _migrations rows
+DELETE 1
+exit=0
+----- fingerprint db nc1 (before)
+psql:/w/fp.sql:6: ERROR:  column "calibration_source" does not exist
+LINE 6: ...ts sources', coalesce((SELECT string_agg(id||'='||calibratio...
+                                                             ^
+----- apply 2026-12-07-b-epoch-parity-fence-a.sql on db nc1
+ERROR:  B-EPOCH-PARITY-FENCE refused: epoch migrations not applied: 2026-09-11-b-xstock-fee-contract.sql
+CONTEXT:  PL/pgSQL function inline_code_block line 43 at RAISE
+BEGIN
+SET
+exit=1
+----- fingerprint db nc1 (after-failed-A)
+psql:/w/fp.sql:6: ERROR:  column "calibration_source" does not exist
+LINE 6: ...ts sources', coalesce((SELECT string_agg(id||'='||calibratio...
+                                                             ^
+===== 2. NEGATIVE CONTROL 2 — bump one live epoch by 1 (vts/xstock_spot 11 -> 12)
+UPDATE 1
+exit=0
+----- fingerprint db nc2 (before)
+psql:/w/fp.sql:6: ERROR:  column "calibration_source" does not exist
+LINE 6: ...ts sources', coalesce((SELECT string_agg(id||'='||calibratio...
+                                                             ^
+----- apply 2026-12-07-b-epoch-parity-fence-a.sql on db nc2
+ERROR:  B-EPOCH-PARITY-FENCE: ledger end differs from the live epoch: vts|xstock_spot live 12 ledger 11
+CONTEXT:  PL/pgSQL function inline_code_block line 65 at RAISE
+BEGIN
+SET
+DO
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+COMMENT
+COMMENT
+COMMENT
+ALTER TABLE
+ALTER TABLE
+COMMENT
+CREATE TABLE
+COMMENT
+CREATE TABLE
+INSERT 0 28
+DO
+ALTER TABLE
+ALTER TABLE
+exit=1
+----- fingerprint db nc2 (after-failed-A)
+psql:/w/fp.sql:6: ERROR:  column "calibration_source" does not exist
+LINE 6: ...ts sources', coalesce((SELECT string_agg(id||'='||calibratio...
+                                                             ^
+===== 3. POSITIVE — A on main
+----- fingerprint db main (pre)
+psql:/w/fp.sql:6: ERROR:  column "calibration_source" does not exist
+LINE 6: ...ts sources', coalesce((SELECT string_agg(id||'='||calibratio...
+                                                             ^
+----- apply 2026-12-07-b-epoch-parity-fence-a.sql on db main
+BEGIN
+SET
+DO
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+COMMENT
+COMMENT
+COMMENT
+ALTER TABLE
+ALTER TABLE
+COMMENT
+CREATE TABLE
+COMMENT
+CREATE TABLE
+INSERT 0 28
+DO
+ALTER TABLE
+NOTICE:  B-EPOCH-PARITY-FENCE: calibration_epoch_boundaries back-filled with 28 rows
+ALTER TABLE
+DO
+COMMIT
+exit=0
+----- runner ledger insert for 2026-12-07-b-epoch-parity-fence-a.sql
+INSERT 0 1
+exit=0
+----- fingerprint db main (after-A)
+FP cols | active_open_positions.calibration_epoch:integer:NO:0 closed_trades.calibration_epoch:integer:NO:0 vts_open_trades.calibration_epoch:integer:NO:0 vts_open_trades.calibration_source:text:NO:'vts'::text vts_open_trades.calibration_state:text:NO:'pre_calibration_xstock_2026_05'::text
+FP boundaries_table | calibration_epoch_boundaries
+FP vts_check | vts_open_trades_calibration_source_check validated=false
+FP migrations | 235 rows, fence rows: 2026-12-07-b-epoch-parity-fence-a.sql
+FP module_constants md5 | 195bed5810e7a52f20c7a525038c65a9
+FP vts sources | n1=vts n2=vts s1=vts s2=vts s3=vts s4=vts
+----- per-cell rows / final epoch
+live/* rows=2 final=2
+live/xstock_spot rows=1 final=3
+paper_sim/crypto_spot rows=1 final=3
+paper_sim/* rows=2 final=2
+paper_sim/xstock_spot rows=6 final=8
+vts/crypto_spot rows=5 final=8
+vts/* rows=3 final=3
+vts/xstock_spot rows=8 final=11
+exit=0
+28
+exit=0
+===== 4. a-rollback
+----- apply 2026-12-07-b-epoch-parity-fence-a-rollback.sql on db main
+BEGIN
+SET
+DROP TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+DELETE 1
+DO
+COMMIT
+exit=0
+----- fingerprint db main (after-a-rollback)
+psql:/w/fp.sql:6: ERROR:  column "calibration_source" does not exist
+LINE 6: ...ts sources', coalesce((SELECT string_agg(id||'='||calibratio...
+                                                             ^
+===== 5. A again
+----- apply 2026-12-07-b-epoch-parity-fence-a.sql on db main
+BEGIN
+SET
+DO
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+COMMENT
+COMMENT
+COMMENT
+ALTER TABLE
+ALTER TABLE
+COMMENT
+CREATE TABLE
+COMMENT
+CREATE TABLE
+INSERT 0 28
+DO
+ALTER TABLE
+NOTICE:  B-EPOCH-PARITY-FENCE: calibration_epoch_boundaries back-filled with 28 rows
+ALTER TABLE
+DO
+COMMIT
+exit=0
+----- runner ledger insert for 2026-12-07-b-epoch-parity-fence-a.sql
+INSERT 0 1
+exit=0
+----- fingerprint db main (after-A-again)
+FP cols | active_open_positions.calibration_epoch:integer:NO:0 closed_trades.calibration_epoch:integer:NO:0 vts_open_trades.calibration_epoch:integer:NO:0 vts_open_trades.calibration_source:text:NO:'vts'::text vts_open_trades.calibration_state:text:NO:'pre_calibration_xstock_2026_05'::text
+FP boundaries_table | calibration_epoch_boundaries
+FP vts_check | vts_open_trades_calibration_source_check validated=false
+FP migrations | 235 rows, fence rows: 2026-12-07-b-epoch-parity-fence-a.sql
+FP module_constants md5 | 195bed5810e7a52f20c7a525038c65a9
+FP vts sources | n1=vts n2=vts s1=vts s2=vts s3=vts s4=vts
+28
+exit=0
+===== 6. A2, then recovery order A2-rollback, A-rollback
+----- apply 2026-12-07-b-epoch-parity-fence-a2-shadow-source.sql on db main
+BEGIN
+SET
+SET
+DO
+ALTER TABLE
+UPDATE 3
+NOTICE:  B-EPOCH-PARITY-FENCE A2: shadow rows by source: paper_sim 4, live 0
+UPDATE 1
+DO
+COMMIT
+exit=0
+----- runner ledger insert for 2026-12-07-b-epoch-parity-fence-a2-shadow-source.sql
+INSERT 0 1
+exit=0
+----- fingerprint db main (after-A2)
+FP cols | active_open_positions.calibration_epoch:integer:NO:0 closed_trades.calibration_epoch:integer:NO:0 vts_open_trades.calibration_epoch:integer:NO:0 vts_open_trades.calibration_source:text:NO:'vts'::text vts_open_trades.calibration_state:text:NO:'pre_calibration_xstock_2026_05'::text
+FP boundaries_table | calibration_epoch_boundaries
+FP vts_check | vts_open_trades_calibration_source_check validated=true
+FP migrations | 236 rows, fence rows: 2026-12-07-b-epoch-parity-fence-a.sql,2026-12-07-b-epoch-parity-fence-a2-shadow-source.sql
+FP module_constants md5 | 195bed5810e7a52f20c7a525038c65a9
+FP vts sources | n1=vts n2=vts s1=paper_sim s2=paper_sim s3=paper_sim s4=paper_sim
+----- apply 2026-12-07-b-epoch-parity-fence-a2-shadow-source-rollback.sql on db main
+BEGIN
+SET
+UPDATE 4
+DELETE 1
+DO
+COMMIT
+exit=0
+----- fingerprint db main (after-A2-rollback)
+FP cols | active_open_positions.calibration_epoch:integer:NO:0 closed_trades.calibration_epoch:integer:NO:0 vts_open_trades.calibration_epoch:integer:NO:0 vts_open_trades.calibration_source:text:NO:'vts'::text vts_open_trades.calibration_state:text:NO:'pre_calibration_xstock_2026_05'::text
+FP boundaries_table | calibration_epoch_boundaries
+FP vts_check | vts_open_trades_calibration_source_check validated=true
+FP migrations | 235 rows, fence rows: 2026-12-07-b-epoch-parity-fence-a.sql
+FP module_constants md5 | 195bed5810e7a52f20c7a525038c65a9
+FP vts sources | n1=vts n2=vts s1=vts s2=vts s3=vts s4=vts
+----- apply 2026-12-07-b-epoch-parity-fence-a-rollback.sql on db main
+BEGIN
+SET
+DROP TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+DELETE 1
+DO
+COMMIT
+exit=0
+----- fingerprint db main (after-a-rollback-2)
+psql:/w/fp.sql:6: ERROR:  column "calibration_source" does not exist
+LINE 6: ...ts sources', coalesce((SELECT string_agg(id||'='||calibratio...
+                                                             ^
+===== done 2026-12-11T00:55:16Z

@@ -1,0 +1,83 @@
+===== proof host dawntrader-agent 2026-12-11T00:56:01Z
+schema_base lines=373 sha=f6befc676f6d54a9
+schema_nc1 lines=373 sha=d92ceb13fe5af142
+schema_nc2 lines=373 sha=be3d1f587871001b
+schema_main lines=373 sha=29180fa9267c9ae0
+----- diff schema base vs nc1
+5c5
+< \restrict No9JS7Pta09mG8xHjLKXfeJoI9cqvgYN40zpvyax4fWiPPnUQ0OtZLcFjycBwuN
+---
+> \restrict kVLBvQMY0QJhTIXe9zEIGFvh31NSxtRv5bnDpVpLeNqOkdt0iU1Lb5rSo0Z4Oc8
+372c372
+< \unrestrict No9JS7Pta09mG8xHjLKXfeJoI9cqvgYN40zpvyax4fWiPPnUQ0OtZLcFjycBwuN
+---
+> \unrestrict kVLBvQMY0QJhTIXe9zEIGFvh31NSxtRv5bnDpVpLeNqOkdt0iU1Lb5rSo0Z4Oc8
+diff_exit=1
+----- diff schema base vs nc2
+5c5
+< \restrict No9JS7Pta09mG8xHjLKXfeJoI9cqvgYN40zpvyax4fWiPPnUQ0OtZLcFjycBwuN
+---
+> \restrict r7yxbkhMpiv2nG733fzGhAn227TjOZvlz5aICoCFlDqAmmoMHI2VzFYRg0C30aM
+372c372
+< \unrestrict No9JS7Pta09mG8xHjLKXfeJoI9cqvgYN40zpvyax4fWiPPnUQ0OtZLcFjycBwuN
+---
+> \unrestrict r7yxbkhMpiv2nG733fzGhAn227TjOZvlz5aICoCFlDqAmmoMHI2VzFYRg0C30aM
+diff_exit=1
+----- diff schema base vs main
+5c5
+< \restrict No9JS7Pta09mG8xHjLKXfeJoI9cqvgYN40zpvyax4fWiPPnUQ0OtZLcFjycBwuN
+---
+> \restrict uoWOiYtufM7RudGSG3W0sgfJhBBBb8XT0PvIw0zpBGAvVHe66IfqxpxZmFYmmpg
+143d142
+<     calibration_state text DEFAULT 'pre_calibration_xstock_2026_05'::text NOT NULL,
+158c157,158
+<     mode public.trading_mode NOT NULL
+---
+>     mode public.trading_mode NOT NULL,
+>     calibration_state text DEFAULT 'pre_calibration_xstock_2026_05'::text NOT NULL
+218d217
+<     calibration_state text DEFAULT 'pre_calibration_xstock_2026_05'::text NOT NULL,
+261a261
+>     calibration_state text DEFAULT 'pre_calibration_xstock_2026_05'::text NOT NULL,
+372c372
+< \unrestrict No9JS7Pta09mG8xHjLKXfeJoI9cqvgYN40zpvyax4fWiPPnUQ0OtZLcFjycBwuN
+---
+> \unrestrict uoWOiYtufM7RudGSG3W0sgfJhBBBb8XT0PvIw0zpBGAvVHe66IfqxpxZmFYmmpg
+diff_exit=1
+----- data base
+migrations 234 md5 ff98c9b21a31e5eb987773e99464d089
+module_constants 8 md5 195bed5810e7a52f20c7a525038c65a9
+vts_open_trades 6 md5 3d28a5b4433e2098bf136da9c50d4bae
+closed_trades 0
+active_open_positions 0
+boundaries_table absent
+exit=0
+----- data nc1
+migrations 233 md5 114e0d2c60a70f201ae6e8c968d21016
+module_constants 8 md5 195bed5810e7a52f20c7a525038c65a9
+vts_open_trades 6 md5 3d28a5b4433e2098bf136da9c50d4bae
+closed_trades 0
+active_open_positions 0
+boundaries_table absent
+exit=0
+----- data nc2
+migrations 234 md5 ff98c9b21a31e5eb987773e99464d089
+module_constants 8 md5 828914d4c66699c9c6958fa9b212c4d9
+vts_open_trades 6 md5 3d28a5b4433e2098bf136da9c50d4bae
+closed_trades 0
+active_open_positions 0
+boundaries_table absent
+exit=0
+----- data main
+migrations 234 md5 ff98c9b21a31e5eb987773e99464d089
+module_constants 8 md5 195bed5810e7a52f20c7a525038c65a9
+vts_open_trades 6 md5 3d28a5b4433e2098bf136da9c50d4bae
+closed_trades 0
+active_open_positions 0
+boundaries_table absent
+exit=0
+----- nc1 missing vs base
+2026-09-11-b-xstock-fee-contract.sql
+0
+----- nc2 bumped cell
+vts/xstock_spot=12
