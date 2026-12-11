@@ -72,6 +72,16 @@ staging order) and B-SYMBOL-CLASS-IDENTITY (49). It would also restart the engin
   post-daily-partition, and that sweep drops ~31 daily partitions per table across six tables), so the DONE-line anchor
   is the only guard used there. A2's failure mode if they still meet is fail-closed (serialization error, whole-file
   rollback, no restart): a lost deploy, not corruption.
+- Gate tightenings, 2026-12-11 (Langston, `1580762674382250208`), both applied at the deploy turn:
+  **R1:** the `DONE` line carries no date and no run_id (`[B75 sweep] DONE — examined=… duration_ms=… held=…`), so
+  yesterday's DONE would satisfy "a DONE line is present" while today's 02:15 sweep is still running. The gate
+  therefore names the DONE line AND its own preceding `[B75 sweep] started at <ISO> run_id=…` line bearing that day's
+  date, both with line numbers (the same pairing the 192-run measurement above used).
+  **R2:** `b75-retention.log` has no `/etc/logrotate.d` entry and one rotation in the corpus (`.log.1` 06-02→11-30,
+  `.log` from 12-01), so its cadence is unestablished. The named DONE/started pair may be read from `.log` **or its
+  rotation, if the file rotated inside the window**; neither found fails the gate closed.
+  The flock-skip line (`skipping this invocation`) has 0 occurrences across both files / 192 runs, so its silence is
+  not cited for anything.
 
 ## 5. Carried to Steps 7-11 (from the Step-4 rounds)
 
