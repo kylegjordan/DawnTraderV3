@@ -198,6 +198,47 @@ The read-7 method as written above, in one `dt-sql` read-only repeatable-read sn
 
 ⚠️ **Not established here:** why crypto VWAP Pullback, with 231 admissions this week, produced no paper open. Admissions are archive events, not picks; the read-2 exposure-cap finding is not re-tested by this query. The six governed setting values were not re-read this week. The weekly read made no settings change.
 
+**WEEKLY READ 9, 2026-12-11 00:21:12.277295Z (alert `65f51e35`, due 2026-12-09 12:00Z; read late because sessions were stopped for the usage limit).**
+
+`B_REACH_BASELINE_ADJUST_EVIDENCE/weekly_read_9.sql`: `weekly_read_8.sql` with the control and the census moved to read 8's timestamp, plus a part E that re-reads the governed settings. One `dt-sql` read-only repeatable-read snapshot. **Control, in the same snapshot:** entries opened before read 8's timestamp, with outcomes limited to closes by that timestamp. This reproduced every opened, filled, winner and net USD figure in the read-8 table exactly, across all thirteen cell-intervals. Every filled terminal row has a non-null return. Every current position counted is in state `open`.
+
+| setting | open-time interval | opened | filled and closed | winners | mean net % | net USD | still open |
+|---|---|---:|---:|---:|---:|---:|---:|
+| strong_bull_trend crypto, reach 6.5 | before reset | 28 | 27 | 10 | −1.2316 | −52.26 | 0 |
+| | reset to 8c | 91 | 77 | 20 | −1.9415 | −62.87 | 0 |
+| | since 8c | 87 | 63 | 19 | −2.9983 | −78.91 | 5 |
+| vwap_bounce crypto, min_rr 1.95 | since 8c (none earlier) | 4 | 3 | 0 | −3.5894 | −5.42 | 0 |
+| vwap_pullback crypto, min_rr 1.95 | reset to 8c (none before) | 1 | 1 | 0 | −6.7246 | −2.63 | 0 |
+| | since 8c | 5 | 4 | 2 | +2.2145 | +3.66 | 0 |
+| strong_bull_trend xStock, reach 6.5 + min_rr 1.95 | since reset (none before) | 311 | 257 | 48 | −0.9412 | −99.75 | 8 |
+| vwap_pullback xStock, reach 6.0 | before reset | 1 | 1 | 0 | −1.1390 | −1.92 | 0 |
+| | since reset | 440 | 385 | 73 | −0.8983 | −132.09 | 3 |
+
+**PREVIOUSLY STATED (read 8) → NOW, and the increment (trades that filled and closed since read 8, about 8.5 days):**
+- strong_bull_trend crypto since 8c: 44 filled, 14 winners, −2.2880 %, −$34.65 → **63 filled, 19 winners, −2.9983 %, −$78.91.** REASON: 19 new fills, 5 winners, −$44.26 between them. Its worst week since 8c.
+- vwap_bounce crypto since 8c: 2 filled, 0 winners, −$3.28 → **3 filled, 0 winners, −$5.42.** REASON: one more stop-out, −$2.14.
+- vwap_pullback crypto: unchanged, no new crypto VWAP Pullback opens again this week.
+- strong_bull_trend xStock since reset: 174 filled, 30 winners, −0.9357 %, −$60.88 → **257 filled, 48 winners, −0.9412 %, −$99.75.** REASON: 83 new fills, 18 winners, −$38.87 between them.
+- vwap_pullback xStock since reset: 356 filled, 66 winners, −0.9207 %, −$123.51 → **385 filled, 73 winners, −0.8983 %, −$132.09.** REASON: 29 new fills, 7 winners, −$8.58 between them.
+
+**Shares of counted opens since the reset:** Strong Bull Trend **178/282 (63.1 %)** of crypto, with 91/128 (71.1 %) before 8c and **87/154 (56.5 %)** after it (read 8: 152/231, 65.8 %; after 8c 61/103, 59.2 %). VWAP Pullback **440/1,301 (33.8 %)** of xStock (read 8: 404/1,107, 36.5 %).
+
+**Governed settings, re-read this week (part E).** All six are unchanged since the batch deploy (`updated_by` `b-reach-baseline-adjust`, 2026-09-20 21:19:29Z): crypto `vwap_bounce` and `vwap_pullback` `min_rr` 1.95; Strong Bull Trend `reach_atr_max` 6.5 on crypto and on xStock; xStock Strong Bull Trend `min_rr` 1.95; xStock VWAP Pullback `reach_atr_max` 6.0. The class wildcards are unchanged (`min_rr` 2.0, `reach_atr_max` 4.0 in both classes).
+
+**Archive census, read 8's timestamp through this snapshot.** No limit. Grouped by mode, class, strategy, stage, gate and the first 60 characters of the reason with numbers collapsed. All 23,434 matching non-VTS rows were `paper_sim`. An admission is an archive event and can repeat within a symbol. A shadow is an observation.
+
+| cell | all matching rows | complete stage and reason counts |
+|---|---:|---|
+| strong_bull_trend crypto | 12,776 | 6,741 fill-policy maker not positive; 3,284 admitted; 1,914 RTB price shadow; 712 duplicate pair; 45 regime weight (SQE); 38 RTB ask at/through stop; 26 friction coverage shadow; 12 regime weight (RTB revalidation); 4 RTB ask at/through target |
+| vwap_bounce crypto | 1,045 | 727 fill-policy maker not positive; 192 admitted; 77 RTB price shadow; 29 duplicate pair; 13 RTB ask at/through stop; 3 RTB ask at/through target; 2 friction coverage shadow; 2 regime weight |
+| vwap_pullback crypto | 1,759 | 1,230 admitted; 366 duplicate pair; 139 fill-policy maker not positive; 23 RTB price shadow; 1 RTB ask at/through target |
+| strong_bull_trend xStock | 6,453 | 5,192 RTB price shadow; 780 admitted; 223 RTB ask at/through stop; 104 friction coverage shadow; 86 RTB ask at/through target; 29 duplicate pair; 16 regime weight (RTB revalidation); 11 Net Expectancy (RTB revalidation, taker); 6 entry-fill ask at/through stop; 2 regime weight (SQE); 2 entry window; 2 fill-policy no admissible arm |
+| vwap_pullback xStock | 1,401 | 1,038 RTB price shadow; 212 admitted; 54 RTB ask at/through stop; 40 friction coverage shadow; 24 RTB ask at/through target; 14 duplicate pair; 6 Net Expectancy (RTB revalidation, taker); 6 regime weight (RTB revalidation); 4 entry-fill stop distance; 2 fill-policy no admissible arm; 1 entry window |
+
+**The census has two new stages and they are new recording, not new behaviour.** The `fill_policy` rows (refused by the class entry fill policy before the SQE) and the `rtb_revalidate` rows begin with B-NETEV-REFUSAL-INSTRUMENT (row 152, `2b4fbea57`, sites A0 and B1). The first `fill_policy` row since November 1 is 2026-12-07 05:47:59.711Z. Read 5 had already established from the log that VWAP Bounce stops at the fill policy on `maker_not_positive` before the archive saw it. **So the census totals are not comparable with read 8's 14,000:** of the 23,434, 7,611 are `fill_policy` and 63 are `rtb_revalidate`, neither recorded before.
+
+⚠️ **Not established here:** why crypto VWAP Pullback, with 1,230 admissions this week, again produced no paper open. Admissions are archive events, not picks, and the read-2 exposure-cap finding is not re-tested by this query. The weekly read made no settings change.
+
 ### (c) Objectives
 | objective | result | evidence |
 |---|---|---|
