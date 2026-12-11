@@ -393,3 +393,40 @@ Restore command if anything dies: `systemctl start token-watch-birthcap.timer to
 - **Births:** the failure kept the feed ON one minute longer; it caused no gap. Census `births/2026-12-09.jsonl` by `first_seen_at`: 40 births between the failed PUT and the good one (20:31:20–20:32:20Z), 28 inside the 120 s in-flight grace after it, **0 from 20:34:20Z to the ON at 20:50:20Z** — the measured switch. Positive control: 192 births in the six minutes before the failure, 29 in the two minutes after the ON.
 - **Credit cost of the failure:** 200 credits — the failed PUT (100) and the read-back GET (100). The hour's `switch_credits` of 400 is those two plus the good OFF and the ON.
 - Resolve with this evidence, never ack (its key is timestamp-stamped and cannot self-clear).
+
+## 14. Step 6 — the install, done 2026-12-11 01:37:32Z
+
+**Result: installed.** `d9cb93d1d338328bce7c7c45afdb7859ca4dca8b` is on staging (previous `688a34d7e`). The run was `/root/ic_s6e.sh` (sha256 `3bfec4ea954d1343…`, same bytes as the scratch copy), as transient unit `ic-s6e`, start 00:08:14Z, end 01:38:28Z, `Result=success`, rc 0. Log `/root/ic_s6e.log`.
+
+**The two runs before it, and why each stopped.**
+- `ic_s6c` (23:29:29Z) was stopped by me at 23:37:34Z to swap in `ic_s6d`, which carried Langston's additions: the enabled-flag assert, the hard instant (last tick + 510 s) printed before the stop, the lock-file and holder-PID check at C2, and the after-restore check that a tick landed after the stop. Its trap restored all seven timers at 23:37:34Z.
+- `ic_s6d` (23:37:34Z) **aborted at C2 on a false positive, 00:04:26Z, before the install.** The lock file was absent (the normal state between runs), so `stat` printed nothing, and the `/proc/locks` check then grepped for `:` with an empty inode — which matches every line. It saw three unrelated locks and refused. `lslocks` showed none, and every service was inactive. The script restored all seven timers at 00:04:26Z, but left its backstop armed (the restore did not disarm it). The birth cap had been paused 00:04:25→00:04:26Z with the feed ON, so no gap.
+- `ic_s6e` fixes both: the `/proc/locks` grep runs only on a real inode, and `restore()` disarms the backstop. The lock verdict is recorded as file age against 30 min (Langston `1580733037388369951`).
+
+**The run, from its log.**
+| point | time (Z) | what was read |
+|---|---|---|
+| six non-birth-cap timers stopped | 00:08:16 | all six `inactive`; birth cap timer `active` |
+| follow-up run ends on its own | 01:36:46 | `Deactivated successfully`; 512.0M peak (its cap — not an OOM) |
+| six services inactive | 01:36:57 | — |
+| hard instant fixed | — | last tick 01:36:20 → hard instant 01:44:50 |
+| **C1** birth cap timer stopped | 01:37:26 | timer and service `inactive`; feed `applied=on` (so a pause cannot leave it silent) |
+| **C2** readback, all seven | 01:37:26 | seven services `inactive`; `lslocks` none; lock file absent → clear |
+| installer | 01:37:32 | exit 0; `INSTALLED d9cb93d1d…`, `history_kept: true`, actor `cc-infra` (claim; transport `unknown`) |
+| restore, all seven timers | 01:37:32 | all seven `active`; backstop disarmed |
+| first birth cap tick after the stop | 01:38:21 | 389 s inside the hard instant; tick `action: None` |
+| follow-up catch-up | 01:37:32 | `LastTriggerUSec` = T4 |
+
+The restore's last line, *"Failed to stop ic-s6e-restore.timer: Unit … not loaded"*, is harmless: `restore()` had already disarmed the backstop a few lines earlier and the script tried a second time.
+
+**Independent readback, 01:39:54Z (`ic_hchk.py`, run on staging and removed).** For every file in the INSTALLED record: sha256 of the live file = sha256 of the blob at `d9cb93d1d` — **42 of 42, 0 mismatches**; the control (a deliberately wrong hash) came back False. `INSTALLED.history` has 4 lines. All seven timers loaded and active. Feed watch shows no wall-clock next run because it is a relative timer (1 h after its last run, 01:37:32Z ⇒ about 02:37Z); that is normal. The `ic-s6e*` units are gone; no lock file.
+
+**What the installer does not do, and what the restore did instead.** The installer prints that it does not enable timers, and that the cold-offbox, store-watch and feed-watch timers are enabled by hand (feed watch only after the A7 drill). The restore did not enable anything new: it started the same seven timers that were running before the install. Nothing was switched on that was off.
+
+**Two unit failures caused by the restore, both raised alerts (state `scheduled` at 01:37Z):**
+- **`6a3f1d56-a38d-4ea4-a67a-1432d6f88cec` — follow-up exit 75 at 01:37:32Z.** Starting all seven timers at once fired the follow-up catch-up and a summary run in the same second. Summary took the shared lock; the follow-up logged *"another periodic job holds the lock — cycle SKIPPED"* and exited 75. A lock race the restore caused, not a code fault. **DISPOSITION: folded into this batch** — resolved with evidence once the next follow-up run exits 0; never acked. **Lesson for any future restore: start the timers one at a time, summary last.**
+- **`0c9976a6-c2ad-4f33-9928-9a7aca26257e` — summary exit 3 at 01:37:44Z.** Summary did publish, then its memory tripwire (exit 3 when peak memory passes 70% of its 384 MiB cap) fired at 279.3 MiB. `summary.py`, its unit, `obs_fold.py` and `follow_up.py` are unchanged between `688a34d7e` and `d9cb93d1d` (`git diff --stat` prints nothing), so the install did not cause it. Real summary builds are rare (the follow-up usually holds the lock at :12), and their peaks have climbed with the data: 234.2 MiB (12-02), 243.5 (12-04), 279.3 (12-11). The tripwire's own comment says raising or removing the cap is a P10/P15 item of B-TOKEN-WATCH-FOLLOWUP-MEMORY. **DISPOSITION: added to B-TOKEN-WATCH-FOLLOWUP-MEMORY**, decided with P15 at its 12-12T06:00Z grade. The alert stays open until then.
+
+**Carried forward from Langston, for any later relaunch of this kind of script (`ic-s6f` template, `1580753983956459662`, `1580761063744348233`):** four guard negative tests sent to him first; an UNREADABLE branch on any file read (record the exit status and the literal value each sample); never read a `ps` exit status off a pipeline. Also: TERM does not unwind the periodic lock (no SIGTERM handler), so a killed job leaves a lock that only ages out after 30 min.
+
+**Cleanup:** `/root/ic_s6c.*`, `/root/ic_s6d.*` and `/root/ic_s6e.*` on staging removed after this record is pushed.
