@@ -48,3 +48,8 @@ Told in plain language before the run opens (Discord + chat): a silent check is 
 - Rider 2: the control runs carry `--no-helsinki-log`, so they never stamp the Helsinki log and never enter leg 5's gap distribution.
 - Rider 3: the trigger repetition is printed in the run-open post.
 - Installed 2026-12-11T01:08:17Z (laptop, after register → unregister → 0 tasks → register) and 01:08:39Z (Helsinki).
+
+## First live run found a wire defect; window not yet open (2026-12-11T01:1xZ)
+- Run 1 (01:09:20Z) logged `duty=DUTY-UNKNOWN pm_duty=unknown`. Cause: `run()` used a text-mode stdin pipe, which on Windows turns each `\n` into `\r\n`; bash on Helsinki rejected `set +e\r` and the `sed` line, so `crew-switch status` never parsed. The self-test fed a fake remote and so never exercised the wire.
+- Fix: bytes on the wire (`pm-down-check.py` `run()`), CRLF output folded to LF. New cases W1 (stdin reaches the remote byte-exact) and W2 (CRLF output reads as LF); new mutation L-M12 (re-introduces the translation) caught by W1. Suite 55 PASS / 0 FAIL, 18 of 18 mutations caught. Live read after the fix: `duty=CLAUDE pm_duty=on orders=0`.
+- The installed copy (194d4080…) stays registered report-only meanwhile; it sends nothing. The 48 h window opens only when Langston has ruled on this delta and the fixed copy is re-registered; its hash is printed then. Runs before that are excluded from every leg.

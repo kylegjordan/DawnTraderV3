@@ -75,10 +75,13 @@ def utc(ts):
 
 
 def run(cmd, inp=None, timeout=60):
+    # Bytes on the wire, never text mode: on Windows a text-mode stdin pipe turns every "\n" into "\r\n", and
+    # bash on Helsinki then rejects "set +e\r" and every probe line (first live run, 2026-12-11T01:09Z: DUTY-UNKNOWN).
     try:
-        p = subprocess.run(cmd, input=inp, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           timeout=timeout, creationflags=NO_WINDOW)
-        return p.returncode, p.stdout, p.stderr
+        data = inp.encode("utf-8") if inp is not None else None
+        p = subprocess.run(cmd, input=data, capture_output=True, timeout=timeout, creationflags=NO_WINDOW)
+        dec = lambda b: (b or b"").decode("utf-8", errors="replace").replace("\r\n", "\n")  # noqa: E731
+        return p.returncode, dec(p.stdout), dec(p.stderr)
     except Exception as e:  # noqa: BLE001 - every failure is reported, never raised
         return 255, "", f"{type(e).__name__}: {e}"
 

@@ -42,6 +42,7 @@ mutate laptop   L-M8-duty-from-mode    'pm = "transition" if names_pm else ("on"
 mutate laptop   L-M9-ignore-order      'pm = "transition" if names_pm else' 'pm = "transition" if False else'
 mutate laptop   L-M10-state-unchecked  'or not str(csstate).isdigit() ' ''
 mutate laptop   L-M11-stale-unnamed    'if flag == "stale":   '                'if False:   '
+mutate laptop   L-M12-text-mode-wire   'data = inp.encode("utf-8") if'        'data = inp.replace(chr(10), chr(13) + chr(10)).encode("utf-8") if'
 mutate helsinki H-M6-stale-unnamed     "if flag == 'stale' else ''"             "if False else ''"
 mutate helsinki H-M1-stale-window      'STALE_S = 90 * 60'                      'STALE_S = 900 * 60'
 mutate helsinki H-M2-first-stamp       'for line in reversed(tail.splitlines()):' 'for line in tail.splitlines():'

@@ -75,6 +75,16 @@ class Lap:
         return (p.stdout or "").strip() + (" STDERR:" + (p.stderr or "").strip() if p.returncode else "")
 
 
+# ---- laptop: the wire (first live run 2026-12-11T01:09Z sent CRLF to bash and read DUTY-UNKNOWN) ----------
+import importlib.util
+_sp = importlib.util.spec_from_file_location("pmdc_wire", A.laptop); _m = importlib.util.module_from_spec(_sp)
+_sp.loader.exec_module(_m)
+_rc, _out, _err = _m.run([sys.executable, "-c", "import sys; d=sys.stdin.buffer.read(); print(len(d), d.count(b'\\r'))"],
+                         "set +e\necho utc\n")
+check("W1 probe reaches the remote byte-exact: LF only, no CR", _rc == 0 and _out.strip() == "16 0", f"rc={_rc} out={_out!r} err={_err[-200:]!r}")
+_rc, _out, _err = _m.run([sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'utc x\\r\\ncs crew mode: CLAUDE\\r\\n')"])
+check("W2 remote CRLF output reads back as LF lines", _out == "utc x\ncs crew mode: CLAUDE\n", repr(_out))
+
 # ---- laptop: duty -------------------------------------------------------------------------------------------
 f = Lap(); o = f.run()
 check("L1 all fine: no action, PM alive", "pm=alive" in o and "|" not in o, o)
