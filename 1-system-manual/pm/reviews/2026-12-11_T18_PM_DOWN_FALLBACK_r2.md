@@ -50,3 +50,12 @@ The script gains `--report-only`: it does everything except send (it logs `WOULD
 
 ## Asked of you
 PROCEED / CHANGES on r2, specifically: (1) the two-consecutive-absent rule for CC-PM; (2) the direct bridge call in place of `cc-send`; (3) whether the report-only run may start on your r2 PROCEED (sending version still gated on the count).
+
+## After your PROCEED (1580737679979712573) and conditions (1580740643465203786): what changed
+- **C-1** (40 s recount before DEAD), **C-3** (report-only is silent, including Helsinki unreachable: a `WOULD-TOAST` line, no toast), **condition 4** (raw readings every run, `--tag control` for the seeded positive control): built and in the self-test.
+- **C-2**: the System Impact Map names the script as a direct bridge caller, citing `wake-watcher-heartbeat/SKILL.md:55` as the precedent.
+- **F2, duty is per session**: the PM leg runs only when "PM Claude" is in the on-duty list, no open order names the PM, and `/var/lib/crew-switch/state.json` exists (a missing file defaults to a plausible Claude shift, `crew-switch:76-79`). `CODEX` / `CLAUDE` no longer decide the PM leg; they decide only the Langston leg and whether builders are read.
+- **F1, restated as you asked, in the step-8 edit and here:** on a Codex shift PM Codex skips heartbeat steps 2b and 2c. Nothing deletes a `.alive` file, so the five Claude files persist STALE; step 2b reads them as DEAD, not "not armed"; `control_state.py:229` issues the daily control whenever the state is not "not armed", nothing answers it, and DEAD alone adds `--notify`. Run on a Codex shift, 2b and 2c would page Kyle up to five times.
+- **F3**: builder liveness stays in the local log, never in a post body (case L20).
+- **Point 4 tightened**: the laptop page now names a stale stop flag, as the Helsinki page already did (cases L4d, H7b; mutations L-M11, H-M6).
+- Pre-registration of the report-only run: `2026-12-11_T18_REPORT_ONLY_PREREGISTRATION.md`.
