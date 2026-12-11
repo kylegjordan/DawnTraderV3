@@ -20,12 +20,12 @@
 - **Weekday span:** the first 24 h from the first run (opens Friday 2026-12-11). **Weekend span:** Saturday 00:00Z → Sunday 23:59Z, reported separately (it overlaps; lines are attributed by their Helsinki stamp).
 - **Every run logs every leg's raw reading** (`raw[cc= lg= age= pm_duty= orders= pm=state/age]`), whether or not it decides on it (condition 4).
 - **Per-leg PASS, each with its denominator:**
-  1. **runs:** laptop runs logged / runs expected while Kyle was logged on (48 per 24 h less logged-off time, from the task history). PASS ≥ 90%.
+  1. **runs:** laptop runs logged / runs expected while Kyle was logged on (48 per 24 h less logged-off and standby time). **Instrument (Langston rider 1, 1580752489920340179):** the Task Scheduler Operational log is OFF on this laptop (`IsEnabled False`, read 2026-12-11T01:08Z) and enabling it needs elevation, so the denominator comes from the System log instead, readable without elevation: Winlogon 7002→7001 = logged off, Kernel-Power 506→507 = standby (positive control 2026-12-11: 3 days held 2× 7001, 2× 7002, 15× 506, 14× 507). Expected runs = 30-min slots outside those spans; `Get-ScheduledTaskInfo` NumberOfMissedRuns is reported beside it as a cross-check. PASS ≥ 90%.
   2. **Helsinki record:** laptop runs that left a stamped Helsinki line / laptop runs that reached Helsinki. PASS = 100%.
   3. **raw reading present** for every leg on every reachable run. PASS = 100%.
   4. **WOULD-PAGE lines:** each listed with its cause, true or false. PASS = every one explained, zero unexplained. **Zero WOULD-PAGE lines in the window is not a pass by itself**; it counts only alongside a positive control that produced one (below).
   5. **Age watch:** Helsinki runs / 96 per 24 h; WOULD-PAGE only for real gaps over 90 min, each matched to a laptop-off interval. The server-side gap distribution (minutes between consecutive stamped lines) is reported in full.
-- **Seeded positive control, inside the window (condition 4):** once on each span, the installed script is run by hand with `--report-only --tag control --state-dir <scratch> --wake-dir <scratch>` where the scratch wake dir holds a CC-PM `.alive` 2 h stale, `--fake-count CC-PM=0,0`, real Helsinki reads, two runs 30 min apart in the fake clock. **Expected first:** run 1 `dead_streak=1`, no WOULD-PAGE; run 2 `WOULD-PAGE pm-dead PM Claude — …`, `tag=control` on both run lines. The tag keeps it out of the per-leg counts.
+- **Seeded positive control, inside the window (condition 4):** once on each span, the installed script is run by hand with `--report-only --no-helsinki-log --tag control --state-dir <scratch> --wake-dir <scratch>` where the scratch wake dir holds a CC-PM `.alive` 2 h stale, `--fake-count CC-PM=0,0`, real Helsinki reads, two runs 30 min apart in the fake clock. **Expected first:** run 1 `dead_streak=1`, no WOULD-PAGE; run 2 `WOULD-PAGE pm-dead PM Claude — …`, `tag=control` on both run lines. The tag keeps it out of the per-leg counts.
 
 ## 4. Forced fires (write paths report-only cannot reach), expected output written first
 Run by hand against the installed copy with scratch `--state-dir`/`--wake-dir`, `--no-helsinki-log`, so nothing real is touched and nothing reaches Discord or the desktop.
@@ -38,7 +38,13 @@ Run by hand against the installed copy with scratch `--state-dir`/`--wake-dir`, 
 | H-F1 | age watch, laptop silent | a fixture log whose last stamp is 91 min old, report-only | `WOULD-PAGE` STALE once; 15 min later nothing; record restored → `WOULD-RECOVER` |
 
 ## 5. What comes back to you
-Every WOULD-* line with its cause, the per-leg counts with denominators, the two control runs, F-1..F-4 and H-F1 outputs against the expectations above, and the gap distribution. You rule on the count before the sending version (`register-task.ps1 -Send`, cron without `--report-only`) is installed.
+Every WOULD-* line with its cause, the trigger as registered (rider 3: start 2026-12-11T01:09:17Z, interval PT30M, duration empty = indefinite, read back from `Get-ScheduledTask` at install), the install hashes (laptop 194d4080…a71c, Helsinki 7949b638…9839, both equal to the blobs at 2ead80841), the per-leg counts with denominators, the two control runs, F-1..F-4 and H-F1 outputs against the expectations above, and the gap distribution. You rule on the count before the sending version (`register-task.ps1 -Send`, cron without `--report-only`) is installed.
 
 ## 6. Kyle
 Told in plain language before the run opens (Discord + chat): a silent check is on his laptop for about two days, it sends nothing, and how to remove it (`unregister-task.ps1`).
+
+## Langston's GO (1580752489920340179), riders applied
+- Rider 1: denominator instrument named above (System log, not the Task Scheduler log).
+- Rider 2: the control runs carry `--no-helsinki-log`, so they never stamp the Helsinki log and never enter leg 5's gap distribution.
+- Rider 3: the trigger repetition is printed in the run-open post.
+- Installed 2026-12-11T01:08:17Z (laptop, after register → unregister → 0 tasks → register) and 01:08:39Z (Helsinki).
