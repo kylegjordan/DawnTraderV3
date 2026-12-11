@@ -50,9 +50,18 @@ staging order) and B-SYMBOL-CLASS-IDENTITY (49). It would also restart the engin
 ## 4. N-2 — the retention sweep's real schedule and the window chosen
 
 - Schedule: root crontab line 5 on staging, `15 2 * * *` (`server/scripts/b75-retention-run.sh`), daily at 02:15 UTC.
-- Measured durations, every run in `b75-retention.log` + `.log.1` (54 runs, all with a DONE line): 337 s to 6,661 s.
-  The longest would hold to about 04:06 UTC.
-- Window chosen: start the deploy outside 02:00-04:30 UTC, AND check at the deploy turn that no
+- Measured durations, AMENDED 2026-12-11 (Langston, `1580758645967421602`). Population: every `DONE` line in
+  `/var/log/dawntrader/b75-retention.log.1` + `b75-retention.log`, runs started 2026-06-02 to 2026-12-10, **192 runs**, each
+  paired with its own `started at` line (192 of 192). Distribution: min 1 s, p50 284 s, p90 926 s, **max 11,059 s (3.07 h)**.
+  It is bimodal: the four longest are all month boundaries, 07-31 11,059 s, 08-31 10,824 s, 10-01 9,573 s,
+  12-01 6,662 s. From the 02:15 start the worst run ends about **05:19 UTC**; an ordinary day's p90 ends about 02:31.
+  The earlier figure (54 runs, 337-6,661 s) was the last 54 `DONE` lines only (re-derived: the last 54 give exactly
+  min 337.8 s, max 6,661.9 s), not every run as it said, and its maximum was its most recent member.
+- Lock-duration risk carried into (c) is **A2, not A**: A's DDL is catalogue-only; A2 runs `VALIDATE CONSTRAINT` over
+  about 336 MB and rewrites about 251k rows (~266 MB), rehearsed on 6 synthetic rows. At Step 7, quote A2's two
+  `UPDATE n` counts against the shadow count re-read immediately before the deploy.
+- Window chosen: start the deploy outside 02:00-04:30 UTC (**outside 02:00-05:30 UTC if the slot falls on the last
+  day of a month or the first day of the next, e.g. 12-31 or 01-01**), AND check at the deploy turn that no
   `b75-retention-sweep` process is running (`pgrep -af b75-retention-sweep` empty). A2's failure mode if they do meet is
   fail-closed (serialization error, whole-file rollback, no restart).
 

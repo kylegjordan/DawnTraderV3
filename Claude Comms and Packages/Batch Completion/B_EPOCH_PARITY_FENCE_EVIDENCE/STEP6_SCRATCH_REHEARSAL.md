@@ -13,7 +13,7 @@ This file covers **(b)**. Part (c), the staging deploy, has not happened and wai
 | scratch server | `postgres:17.6` image `sha256:00bc86618629…`, `PostgreSQL 17.6 (Debian 17.6-2.pgdg13+1) on x86_64` |
 | staging server (read via `dt-sql`) | `show server_version` = 17.6, `aarch64-unknown-linux-gnu` |
 | migration files | read from `origin/migration/aws-supabase` at `0f8546e59`; sha256 on Helsinki equal to the blobs at that ref: A `d593d965…`, a-rollback `6c47b58c…`, A2 `832c9142…`, A2-rollback `ab13753e…` |
-| how each file was sent | as ONE query string (`psql -c "$(cat file)"`), the same simple-query batch `scripts/db-migrate.ts:194` sends with `client.query(sql)`; on success the runner's ledger insert (`:195`, `INSERT INTO _migrations (name) … ON CONFLICT DO NOTHING`) was run as a separate statement, as the runner does |
+| how each file was sent | as ONE query string (`psql -c "$(cat file)"`), the same simple-query batch `scripts/db-migrate.ts:193` sends with `client.query(sql)`; on success the runner's ledger insert (`:194`, `INSERT INTO _migrations (name) … ON CONFLICT DO NOTHING`) was run as a separate statement, as the runner does |
 
 ## The seed — exported from staging through `dt-sql` (read-only), all in `step6_scratch/`
 
