@@ -1,0 +1,9 @@
+module_name,exchange,asset_class,strategy,regime,constant_name,value,updated_at,updated_by
+calibration_epoch,*,*,*,*,live,2,2026-06-09 22:30:02.969554+00,b45-fee-epoch-bump
+calibration_epoch,*,*,*,*,paper_sim,2,2026-06-09 22:30:02.969554+00,b45-fee-epoch-bump
+calibration_epoch,*,*,*,*,vts,3,2026-06-09 22:30:02.969554+00,b47-chunkA-regime-epoch-bump
+calibration_epoch,*,crypto_spot,*,*,paper_sim,3,2026-09-15 11:59:22.061987+00,b-price-side-8a-p3
+calibration_epoch,*,crypto_spot,*,*,vts,8,2026-11-07 15:14:58.681889+00,b-price-side-kd19
+calibration_epoch,*,xstock_spot,*,*,live,3,2026-09-11 20:09:37.088338+00,b-xstock-fee-contract
+calibration_epoch,*,xstock_spot,*,*,paper_sim,8,2026-11-07 19:06:15.245337+00,b-price-side-1250
+calibration_epoch,*,xstock_spot,*,*,vts,11,2026-11-07 19:06:15.245337+00,b-price-side-1250

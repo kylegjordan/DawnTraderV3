@@ -1,0 +1,179 @@
+table_name,column_name,ordinal_position,data_type,udt_name,is_nullable,column_default,character_maximum_length,numeric_precision
+_migrations,name,1,text,text,NO,,,
+_migrations,applied_at,2,timestamp with time zone,timestamptz,NO,now(),,
+_migrations,checksum,3,text,text,YES,,,
+active_open_positions,id,1,character varying,varchar,NO,gen_random_uuid(),,
+active_open_positions,symbol,2,character varying,varchar,NO,,20,
+active_open_positions,strategy_name,3,USER-DEFINED,strategy_type,NO,,,
+active_open_positions,side,4,character varying,varchar,NO,,10,
+active_open_positions,quantity,5,numeric,numeric,NO,,,20
+active_open_positions,avg_price,6,numeric,numeric,NO,,,20
+active_open_positions,current_price,7,numeric,numeric,YES,,,20
+active_open_positions,stop_loss,8,numeric,numeric,YES,,,20
+active_open_positions,take_profit,9,numeric,numeric,YES,,,20
+active_open_positions,unrealized_pnl,10,numeric,numeric,YES,,,20
+active_open_positions,unrealized_pnl_percent,11,numeric,numeric,YES,,,10
+active_open_positions,opened_at,12,timestamp with time zone,timestamptz,YES,now(),,
+active_open_positions,last_updated,13,timestamp with time zone,timestamptz,YES,now(),,
+active_open_positions,confidence,14,numeric,numeric,YES,,,5
+active_open_positions,metadata,15,jsonb,jsonb,YES,,,
+active_open_positions,volume_24h,16,numeric,numeric,YES,,,20
+active_open_positions,volume_bucket,17,character varying,varchar,YES,,20,
+active_open_positions,entry_fee,18,numeric,numeric,YES,,,20
+active_open_positions,intended_entry_price,19,numeric,numeric,YES,,,20
+active_open_positions,entry_slippage,20,numeric,numeric,YES,,,20
+active_open_positions,trade_mode,21,character varying,varchar,YES,'TARGET'::character varying,20,
+active_open_positions,signal_type,22,USER-DEFINED,signal_type,NO,'QUANT'::signal_type,,
+active_open_positions,pattern_type,23,USER-DEFINED,pattern_type,YES,,,
+active_open_positions,pattern_strength,24,numeric,numeric,YES,,,4
+active_open_positions,source_pool,25,character varying,varchar,YES,,20,
+active_open_positions,filter_tier,26,text,text,YES,,,
+active_open_positions,exchange,27,text,text,NO,'kraken'::text,,
+active_open_positions,asset_class,28,text,text,NO,,,
+active_open_positions,calibration_state,29,text,text,NO,'pre_calibration_xstock_2026_05'::text,,
+active_open_positions,chosen_entry_mode,30,character varying,varchar,YES,,8,
+active_open_positions,entry_fee_rate,31,numeric,numeric,YES,,,10
+active_open_positions,state,32,character varying,varchar,YES,'open'::character varying,16,
+active_open_positions,maker_limit_price,33,numeric,numeric,YES,,,20
+active_open_positions,maker_deadline,34,timestamp without time zone,timestamp,YES,,,
+active_open_positions,balance_ratio_at_open,35,numeric,numeric,YES,,,12
+active_open_positions,anchor_balance_at_open,36,numeric,numeric,YES,,,20
+active_open_positions,anchor_version_at_open,37,integer,int4,YES,,,32
+active_open_positions,exit_limit_price,38,numeric,numeric,YES,,,20
+active_open_positions,exit_rest_placed_at,39,timestamp with time zone,timestamptz,YES,,,
+active_open_positions,exit_deadline,40,timestamp with time zone,timestamptz,YES,,,
+active_open_positions,entry_fill_policy,41,character varying,varchar,YES,,20,
+active_open_positions,maker_placed_at,42,timestamp with time zone,timestamptz,YES,,,
+active_open_positions,target_exit_fill_policy,43,character varying,varchar,YES,,20,
+active_open_positions,mode,44,USER-DEFINED,trading_mode,NO,,,
+closed_trades,id,1,character varying,varchar,NO,gen_random_uuid(),,
+closed_trades,symbol,2,character varying,varchar,NO,,20,
+closed_trades,strategy_name,3,USER-DEFINED,strategy_type,NO,,,
+closed_trades,side,4,character varying,varchar,NO,,10,
+closed_trades,quantity,5,numeric,numeric,NO,,,20
+closed_trades,entry_price,6,numeric,numeric,NO,,,20
+closed_trades,exit_price,7,numeric,numeric,YES,,,20
+closed_trades,stop_loss,8,numeric,numeric,YES,,,20
+closed_trades,take_profit,9,numeric,numeric,YES,,,20
+closed_trades,pnl,10,numeric,numeric,YES,,,20
+closed_trades,pnl_percent,11,numeric,numeric,YES,,,10
+closed_trades,fees,12,numeric,numeric,YES,,,20
+closed_trades,slippage,13,numeric,numeric,YES,,,20
+closed_trades,opened_at,14,timestamp with time zone,timestamptz,NO,,,
+closed_trades,closed_at,15,timestamp with time zone,timestamptz,YES,,,
+closed_trades,close_reason,16,character varying,varchar,YES,,50,
+closed_trades,confidence,17,numeric,numeric,YES,,,5
+closed_trades,metadata,18,jsonb,jsonb,YES,,,
+closed_trades,entry_fee,19,numeric,numeric,YES,,,20
+closed_trades,exit_fee,20,numeric,numeric,YES,,,20
+closed_trades,total_fee,21,numeric,numeric,YES,,,20
+closed_trades,intended_entry_price,22,numeric,numeric,YES,,,20
+closed_trades,actual_entry_price,23,numeric,numeric,YES,,,20
+closed_trades,entry_slippage,24,numeric,numeric,YES,,,20
+closed_trades,target_exit_price,25,numeric,numeric,YES,,,20
+closed_trades,actual_exit_price,26,numeric,numeric,YES,,,20
+closed_trades,exit_slippage,27,numeric,numeric,YES,,,20
+closed_trades,total_cost,28,numeric,numeric,YES,,,20
+closed_trades,gross_pnl,29,numeric,numeric,YES,,,20
+closed_trades,net_pnl,30,numeric,numeric,YES,,,20
+closed_trades,net_pnl_percent,31,numeric,numeric,YES,,,10
+closed_trades,signal_type,32,USER-DEFINED,signal_type,NO,'QUANT'::signal_type,,
+closed_trades,pattern_type,33,USER-DEFINED,pattern_type,YES,,,
+closed_trades,pattern_strength,34,numeric,numeric,YES,,,4
+closed_trades,source_pool,35,text,text,YES,,,
+closed_trades,filter_tier,36,text,text,YES,,,
+closed_trades,exchange,37,text,text,NO,'kraken'::text,,
+closed_trades,asset_class,38,text,text,NO,,,
+closed_trades,base_currency,39,character varying,varchar,NO,,10,
+closed_trades,trade_mode,40,character varying,varchar,NO,'TARGET'::character varying,20,
+closed_trades,ladder_rungs_hit,41,integer,int4,NO,0,,32
+closed_trades,original_stop_price,42,numeric,numeric,YES,,,20
+closed_trades,latch_trigger_price,43,numeric,numeric,YES,,,20
+closed_trades,rung_target_history,44,jsonb,jsonb,YES,,,
+closed_trades,pair_id_hash,45,smallint,int2,YES,,,16
+closed_trades,regime_confidence_raw,46,real,float4,YES,,,24
+closed_trades,macro_modifier_value,47,real,float4,YES,,,24
+closed_trades,phase,48,text,text,YES,,,
+closed_trades,phase_age_seconds,49,integer,int4,YES,,,32
+closed_trades,strategy_phase_weight,50,real,float4,YES,,,24
+closed_trades,regime_confidence_modulated,51,real,float4,YES,,,24
+closed_trades,calibration_state,52,text,text,NO,'pre_calibration_xstock_2026_05'::text,,
+closed_trades,chosen_entry_mode,53,character varying,varchar,YES,,8,
+closed_trades,entry_fee_rate,54,numeric,numeric,YES,,,10
+closed_trades,balance_ratio_at_open,55,numeric,numeric,YES,,,12
+closed_trades,anchor_balance_at_open,56,numeric,numeric,YES,,,20
+closed_trades,anchor_version_at_open,57,integer,int4,YES,,,32
+closed_trades,exit_fee_mode,58,character varying,varchar,YES,,8,
+closed_trades,exit_rest_outcome,59,character varying,varchar,YES,,8,
+closed_trades,exit_rested_at_price,60,numeric,numeric,YES,,,20
+closed_trades,exit_rest_duration_ms,61,integer,int4,YES,,,32
+closed_trades,mode,62,USER-DEFINED,trading_mode,NO,,,
+closed_trades,phantom_fill_suspect,63,boolean,bool,NO,false,,
+closed_trades,reconstructed_exit_price,64,numeric,numeric,YES,,,20
+closed_trades,reconstructed_net_pnl,65,numeric,numeric,YES,,,20
+closed_trades,reconstructed_pnl_percent,66,numeric,numeric,YES,,,20
+closed_trades,reconstruction_basis,67,character varying,varchar,YES,,64,
+closed_trades,exit_decision_price,68,numeric,numeric,YES,,,20
+closed_trades,exit_price_producer,69,character varying,varchar,YES,,40,
+closed_trades,exit_price_source,70,character varying,varchar,YES,,40,
+closed_trades,exit_observed_at_ms,71,double precision,float8,YES,,,53
+closed_trades,exit_tick_cadence_ms,72,double precision,float8,YES,,,53
+closed_trades,exit_book_mid,73,numeric,numeric,YES,,,20
+closed_trades,exit_book_age_ms,74,double precision,float8,YES,,,53
+closed_trades,exit_ticker_bid,75,numeric,numeric,YES,,,20
+closed_trades,exit_ticker_ask,76,numeric,numeric,YES,,,20
+closed_trades,entry_price_producer,77,character varying,varchar,YES,,40,
+closed_trades,entry_price_source,78,character varying,varchar,YES,,40,
+closed_trades,entry_decision_price,79,numeric,numeric,YES,,,20
+closed_trades,entry_book_age_ms,80,double precision,float8,YES,,,53
+closed_trades,entry_observed_at_ms,81,double precision,float8,YES,,,53
+closed_trades,exit_fill_depth_age_ms,82,double precision,float8,YES,,,53
+closed_trades,exit_book_state,83,character varying,varchar,YES,,24,
+closed_trades,exit_book_state_at_fill,84,character varying,varchar,YES,,24,
+closed_trades,exit_book_state_basis,85,character varying,varchar,YES,,32,
+closed_trades,exit_fill_book_warmth,86,text,text,YES,,,
+closed_trades,exit_fill_arm,87,text,text,YES,,,
+closed_trades,entry_book_consumption_age_ms,88,double precision,float8,YES,,,53
+closed_trades,entry_fill_policy,89,character varying,varchar,YES,,20,
+closed_trades,target_exit_fill_policy,90,character varying,varchar,YES,,20,
+closed_trades,exit_ticker_captured_at,91,timestamp with time zone,timestamptz,YES,,,
+closed_trades,exit_ticker_age_basis,92,text,text,YES,,,
+closed_trades,record_restored_from_position,93,boolean,bool,NO,false,,
+closed_trades,restored_at,94,timestamp with time zone,timestamptz,YES,,,
+closed_trades,restored_by_claimed,95,text,text,YES,,,
+module_constants,module_name,1,text,text,NO,,,
+module_constants,exchange,2,text,text,NO,'*'::text,,
+module_constants,asset_class,3,text,text,NO,'*'::text,,
+module_constants,strategy,4,text,text,NO,'*'::text,,
+module_constants,regime,5,text,text,NO,'*'::text,,
+module_constants,constant_name,6,text,text,NO,,,
+module_constants,value,7,jsonb,jsonb,NO,,,
+module_constants,updated_at,8,timestamp with time zone,timestamptz,NO,now(),,
+module_constants,updated_by,9,text,text,YES,,,
+vts_open_trades,id,1,text,text,NO,,,
+vts_open_trades,symbol,2,text,text,NO,,,
+vts_open_trades,asset_class,3,text,text,NO,,,
+vts_open_trades,entry_price,4,numeric,numeric,NO,,,20
+vts_open_trades,stop_loss,5,numeric,numeric,NO,,,20
+vts_open_trades,take_profit,6,numeric,numeric,NO,,,20
+vts_open_trades,position_size,7,numeric,numeric,NO,,,20
+vts_open_trades,dollar_value,8,numeric,numeric,NO,,,20
+vts_open_trades,quantity,9,numeric,numeric,NO,,,20
+vts_open_trades,regime,10,text,text,NO,,,
+vts_open_trades,signal_type,11,text,text,NO,,,
+vts_open_trades,strategy,12,text,text,NO,,,
+vts_open_trades,pool,13,text,text,NO,,,
+vts_open_trades,opened_at,14,timestamp with time zone,timestamptz,NO,,,
+vts_open_trades,context,15,jsonb,jsonb,NO,'{}'::jsonb,,
+vts_open_trades,inserted_at,16,timestamp with time zone,timestamptz,NO,now(),,
+vts_open_trades,updated_at,17,timestamp with time zone,timestamptz,NO,now(),,
+vts_open_trades,closed,18,boolean,bool,NO,false,,
+vts_open_trades,closed_at,19,timestamp with time zone,timestamptz,YES,,,
+vts_open_trades,state,20,character varying,varchar,NO,'open'::character varying,32,
+vts_open_trades,calibration_state,21,text,text,NO,'pre_calibration_xstock_2026_05'::text,,
+vts_open_trades,chosen_entry_mode,22,character varying,varchar,YES,,8,
+vts_open_trades,entry_fee_rate,23,numeric,numeric,YES,,,10
+vts_open_trades,maker_limit_price,24,numeric,numeric,YES,,,20
+vts_open_trades,maker_deadline,25,timestamp without time zone,timestamp,YES,,,
+vts_open_trades,entry_fill_policy,26,character varying,varchar,YES,,20,
+vts_open_trades,maker_placed_at,27,timestamp with time zone,timestamptz,YES,,,

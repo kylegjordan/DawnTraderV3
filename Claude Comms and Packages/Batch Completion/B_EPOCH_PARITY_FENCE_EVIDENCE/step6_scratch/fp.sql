@@ -1,0 +1,6 @@
+SELECT 'FP cols' AS k, string_agg(table_name||'.'||column_name||':'||data_type||':'||is_nullable||':'||coalesce(column_default,''), ' ' ORDER BY table_name, column_name) FROM information_schema.columns WHERE table_schema='public' AND table_name IN ('closed_trades','active_open_positions','vts_open_trades') AND column_name IN ('calibration_epoch','calibration_source','calibration_state')
+UNION ALL SELECT 'FP boundaries_table', coalesce(to_regclass('public.calibration_epoch_boundaries')::text,'absent')
+UNION ALL SELECT 'FP vts_check', coalesce((SELECT conname||' validated='||convalidated FROM pg_constraint WHERE conname='vts_open_trades_calibration_source_check'),'absent')
+UNION ALL SELECT 'FP migrations', count(*)||' rows, fence rows: '||coalesce(string_agg(name, ',') FILTER (WHERE name LIKE '%epoch-parity%'),'none') FROM _migrations
+UNION ALL SELECT 'FP module_constants md5', md5(string_agg(m::text, '|' ORDER BY m::text)) FROM module_constants m
+UNION ALL SELECT 'FP vts sources', coalesce((SELECT string_agg(id||'='||calibration_source, ' ' ORDER BY id) FROM vts_open_trades WHERE to_regclass('x') IS NULL AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='vts_open_trades' AND column_name='calibration_source')),'(no column)');

@@ -1,0 +1,10 @@
+tbl,conname,def
+active_open_positions,paper_sim_open_positions_pkey,PRIMARY KEY (id)
+active_open_positions,unique_symbol_class_mode,"UNIQUE (symbol, asset_class, mode)"
+closed_trades,paper_sim_trades_phase_check,"CHECK (((phase IS NULL) OR (phase = ANY (ARRAY['EARLY'::text, 'PRIME'::text, 'LATE'::text]))))"
+closed_trades,paper_sim_trades_pkey,PRIMARY KEY (id)
+closed_trades,paper_sim_trades_trade_mode_chk,"CHECK (((trade_mode)::text = ANY ((ARRAY['TARGET'::character varying, 'TRAILING_TAKE'::character varying])::text[])))"
+module_constants,module_constants_pkey,"PRIMARY KEY (module_name, exchange, asset_class, strategy, regime, constant_name)"
+_migrations,_migrations_pkey,PRIMARY KEY (name)
+vts_open_trades,vts_open_trades_pkey,PRIMARY KEY (id)
+vts_open_trades,vts_open_trades_state_consistency,"CHECK (((((closed = false) AND ((state)::text = ANY ((ARRAY['open'::character varying, 'weekend_suspended'::character varying, 'pending'::character varying])::text[]))) OR ((closed = true) AND ((state)::text = 'closed'::text))) AND (((state)::text <> 'weekend_suspended'::text) OR (asset_class = 'xstock_spot'::text))))"
