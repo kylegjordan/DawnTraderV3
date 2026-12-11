@@ -24,6 +24,7 @@ import {
   type PopulationRead,
   type ReadBudget,
 } from '../../scripts/b-xstock-bar-availability-gate-read.js';
+import { GATE_LEGS } from '../../scripts/b-xstock-bar-availability-capacity-gate.js';
 
 const root = path.resolve(__dirname, '../../..');
 const DAY = 86_400_000;
@@ -246,12 +247,25 @@ describe('C6 source fences on the gate script', () => {
   });
   it('inconclusive is a written verdict with its own exit code; pass and fail have theirs', () => {
     expect(gate).toContain("export const GATE_EXIT = { pass: 0, fatal: 1, fail: 2, inconclusive: 3 } as const;");
-    expect(gate).toMatch(/error instanceof InconclusiveRead[\s\S]{0,700}state: 'inconclusive'[\s\S]{0,400}GATE_EXIT\.inconclusive/);
-    expect(gate).toContain("state: verdict.pass ? 'pass' : 'fail'");
+    // R2prime ruling finding 2: a stopped read no longer writes its own verdict; it records where it
+    // stopped, and ONE verdict path grades only the measured checks.
+    expect(gate).toMatch(/if \(!\(error instanceof InconclusiveRead\)\) throw error;\s*stopped = error;/);
+    expect(gate).toContain('const verdict = classifyPartialVerdict(full.checks, measuredLegs);');
+    expect(gate).toContain('process.exitCode = GATE_EXIT[verdict.state];');
+    expect(gate).not.toContain("state: verdict.pass ? 'pass' : 'fail'");
+    // The only other exit-code write is the fatal catch: a thrown non-inconclusive error is no verdict.
+    expect(gate.match(/process\.exitCode = /g)).toEqual(['process.exitCode = ', 'process.exitCode = ']);
+    expect(gate).toContain('process.exitCode = GATE_EXIT.fatal;');
   });
-  it('R7 condition 1: the PASS/FAIL verdict and the inconclusive verdict both carry runTiming', () => {
-    expect(gate).toContain("verdict: { state: verdict.pass ? 'pass' : 'fail', ...verdict, runTiming: summarizeTimings(budget) }");
-    expect(gate).toMatch(/state: 'inconclusive'[\s\S]{0,120}runTiming: summarizeTimings\(budget\)/);
+  it('R7 condition 1 + R2prime finding 2: the one verdict carries runTiming and where the read stopped', () => {
+    expect(gate).toMatch(/verdict: \{\s*\.\.\.verdict,[\s\S]{0,200}leg: stopped\?\.leg \?\? null,\s*reason: stopped\?\.reason \?\? null,\s*runTiming: summarizeTimings\(budget\),/);
+  });
+  it('R2prime finding 2: every leg is recorded as measured only after its read returns, in GATE_LEGS order', () => {
+    const pushes = [...gate.matchAll(/measuredLegs\.push\('([^']+)'\)/g)].map((m) => m[1]);
+    expect(pushes).toEqual([...GATE_LEGS]);
+  });
+  it('R2prime ruling item 4: the crypto read-instrument control runs second, right after meta', () => {
+    expect(GATE_LEGS.slice(0, 2)).toEqual(['meta', 'crypto control']);
   });
   it('carried item (a): EVERY module_constants lookup in the gate carries a scope predicate (counted, not named)', () => {
     const lookups = gate.split('FROM module_constants').slice(1).map((after) => after.slice(0, after.indexOf('LIMIT 1')));

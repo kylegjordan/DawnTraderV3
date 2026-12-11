@@ -303,16 +303,20 @@ export function buildVerdictAlert(
   const verdict = (ev.verdict ?? {}) as Record<string, unknown>;
   const window = (ev.window ?? {}) as Record<string, unknown>;
   const population = (ev.population ?? {}) as Record<string, unknown>;
-  const sessions = Array.isArray(ev.venueSessions) ? ev.venueSessions as Array<Record<string, unknown>> : [];
-  const dayLabels = Array.isArray(window.completeUtcCalendarDays) ? window.completeUtcCalendarDays as string[] : [];
+  const sessions = Array.isArray(ev.venueSessions) ? ev.venueSessions as Array<Record<string, unknown>> : null;
+  const dayLabels = Array.isArray(window.completeUtcCalendarDays) ? window.completeUtcCalendarDays as string[] : null;
   const checks = (verdict.checks ?? null) as Record<string, boolean> | null;
   const failedChecks = checks ? Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name) : [];
-  // The gate leaves its counts unset on its own inconclusive; a runner downgrade keeps the gate's counts.
-  const gateInconclusive = outcome.state === 'inconclusive' && !outcome.downgrade;
+  // R2prime ruling finding 2 (2026-12-10): a stopped run emits only the legs it measured, on a fail
+  // as well as an inconclusive. A headline count is reported only when the evidence carries it,
+  // and is null otherwise - never a zero standing in for an unread leg.
+  const unmeasuredLegs = Array.isArray(verdict.unmeasuredLegs) ? (verdict.unmeasuredLegs as unknown[]).map(String) : [];
+  const unmeasuredChecks = Array.isArray(verdict.unmeasuredChecks) ? (verdict.unmeasuredChecks as unknown[]).map(String) : [];
+  const unmeasuredNote = unmeasuredLegs.length > 0 ? `; unmeasured legs: ${unmeasuredLegs.join(', ')}` : '';
   const headline = {
-    complete_utc_days: gateInconclusive ? null : dayLabels.length,
-    days_beyond_registered: gateInconclusive ? null : Math.max(0, dayLabels.length - REGISTERED_WINDOW_DAYS),
-    complete_venue_sessions: gateInconclusive ? null : sessions.filter((s) => s.continuity_pass === true).length,
+    complete_utc_days: dayLabels === null ? null : dayLabels.length,
+    days_beyond_registered: dayLabels === null ? null : Math.max(0, dayLabels.length - REGISTERED_WINDOW_DAYS),
+    complete_venue_sessions: sessions === null ? null : sessions.filter((s) => s.continuity_pass === true).length,
     revision_events: count(population.revision_events),
     symbols: count(population.symbols),
     elapsed_seconds: count(window.elapsedSeconds),
@@ -321,10 +325,10 @@ export function buildVerdictAlert(
   const what = outcome.state === 'pass'
     ? 'PASSED'
     : outcome.state === 'fail'
-      ? `FAILED (${failedChecks.length} check(s): ${failedChecks.join(', ') || 'see metadata'})`
+      ? `FAILED (${failedChecks.length} measured check(s): ${failedChecks.join(', ') || 'see metadata'}${unmeasuredNote})`
       : outcome.downgrade
         ? `was INCONCLUSIVE — the gate itself passed, but ${outcome.downgrade.reasons.join('; ')}`
-        : `was INCONCLUSIVE (leg ${String(verdict.leg)}: ${String(verdict.reason)})`;
+        : `was INCONCLUSIVE (leg ${String(verdict.leg)}: ${String(verdict.reason)}${unmeasuredNote})`;
   const unrecognisedNote = ctx.reflogUnrecognised.length > 0
     ? ` The deploy clone's reflog holds ${ctx.reflogUnrecognised.length} entr${ctx.reflogUnrecognised.length === 1 ? 'y' : 'ies'} that is not a dt-deploy and not on the known-good list (listed in metadata).`
     : '';
@@ -349,6 +353,9 @@ export function buildVerdictAlert(
       reviewed_refs_source: 'dt-deploy-reflog',
       checks,
       failed_checks: failedChecks,
+      unmeasured_legs: unmeasuredLegs,
+      unmeasured_checks: unmeasuredChecks,
+      stopped_at: verdict.leg ? { leg: verdict.leg, reason: verdict.reason ?? null } : null,
       reserves: verdict.reserves ?? null,
       inconclusive: outcome.state !== 'inconclusive'
         ? null

@@ -1471,3 +1471,22 @@ The anchor checker's first whole-repo run found two arms of this batch's own mut
   - The cause sits with run length: back-to-back follow-up runs of ~95 min and longer leave the 2 h margin thin (`:710-713` already names it as today's margin, not a design margin). That is evidence for the 2026-12-12T06:00Z store grade, which informs `#1246` (P15).
   - Expected: resolving `e355618a` freed `token-watch-unit-failed-token-watch-summary.service`, so the next stale skip re-mints it. That is predicted, and it is never acked.
   - The follow-up's 75s are a separate matter. They come from the TERM / stale-lock path (needrestart rider), not from this function.
+- **`buckets_behind` is a START-of-run cursor lag, and the no-work-skipped leg rests elsewhere (Langston `1580741306576273563`, verified at `debe6c0fb`).** This corrects the 12-08 bullet above.
+  - `follow_up.py:636-638` assigns `buckets_read = len(buckets)` and `buckets_behind = max(0, len(buckets) - 1) + buckets_skipped_too_old` **before** the sweep, off `_buckets_to_read(now)`. So the 12-08 run **began** 3 buckets behind (at 21:29:04Z); "behind when it finished" is the wrong clock.
+  - `buckets_read` is the **planned** list length, so a bounded run can report buckets it never reached as read. The bullet's "four buckets read and caught up" therefore does not support "no due work skipped".
+  - The no-work-skipped conclusion stands on the re-file and cursor ordering instead: `:830-900`, with the cursor advanced only after the fsynced forward append (`:912-923`).
+  - Consequence for the supply input: `buckets_behind` structurally cannot express END-of-run lag, which is the quantity `#1246`/P15 wants. The 12-12 store grade must not read it as one.
+  - Alerts `d65f048d` and `e355618a` are **resolved** (the resolve path stamps `acknowledged_at`; terminal either way). Read the earlier "never ack" lines as "resolved, not separately acked".
+- **Run-ends against result lines on ONE window (Langston `1580744856819470417`).** The table above and the `stage_errors` leg used different `--until` bounds (23:55Z and 00:10Z), and my post hung both off one window. Re-run as root on staging 2026-12-11 ~00:40Z, both legs on one window: `journalctl -u token-watch-followup.service --since 2026-12-04T10:15:00Z --until 2026-12-11T00:10:00Z`.
+  - **95 `Starting` lines and 94 process ends** (the 95th run started 00:04:25Z and was still running at the bound). The ends: 89 `Deactivated successfully` and 5 `Main process exited` non-zero, made up of 2 `code=killed, status=15/TERM` and 3 `code=exited` (one `status=1`, two `status=75`).
+  - **90 result lines** (lines carrying `'stage_errors'`), first 12-04T11:48:11Z, last 12-11T00:03:46Z. Every result line lies within 5 s of a process end (0 orphans). 89 clean + 1 exit-1 = 90.
+  - **The 4 ends with no result line are the two upgrade events, two invocations each:**
+    - 12-09T06:22:12Z: the run is killed by TERM before it prints. systemd starts a new invocation at once. At 06:22:13Z that invocation logs `another periodic job holds the lock — cycle SKIPPED, not performed` and exits 75. The skip path prints no result line.
+    - 12-10T06:05:02Z: the same pair, all within one second.
+  - **So nothing ended without a result line except by TERM or by a lock-skip.** There is no OOM or other die-before-print end in the window.
+  - **Correction to the table above:** its follow-up row reads "3 runs". That is 3 failure EVENTS, made of 5 invocation ends.
+    - The grep `status=[1-9]` matches only `code=exited` lines, which is how the table counted 3 non-zero exits.
+    - The two TERM kills are `code=killed` lines, which that grep cannot match.
+    - The "TERM then 75" pairs are two different processes (PIDs 3145748 and 3184096 on 12-09), not one process exiting 75 after TERM.
+    - The lock the skip saw was left by the TERMed run, which never released it. That is the stale-lock path the needrestart rider removes.
+  - **For the 12-12 read:** publish run-ends (by kind) beside result lines on the same window, and list every end that has no result line, as here.

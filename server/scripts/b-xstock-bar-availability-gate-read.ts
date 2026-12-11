@@ -25,8 +25,10 @@
  *  - Budget: every statement gets `SET LOCAL statement_timeout` = min(its cap, the remaining
  *    run budget), re-issued before it (SET LOCAL lasts for the transaction, not the statement),
  *    so Postgres cancels rather than the script abandoning a live backend. A cancel or a lock
- *    timeout becomes an InconclusiveRead, never a partial PASS: the caller builds the gate's
- *    inputs only when every leg returned.
+ *    timeout becomes an InconclusiveRead and stops the remaining legs (the transaction is
+ *    aborted). It is never a partial PASS: the caller grades only the checks whose every leg
+ *    returned, so a FAIL measured before the stop stands and an unmeasured check is never graded
+ *    (Langston R2prime ruling finding 2, 2026-12-10).
  */
 import type pg from 'pg';
 import { XSTOCK_SUNDAY_REOPEN_LIVE_MIN_ET } from '../asset_classes/xstock_spot/market-hours.js';

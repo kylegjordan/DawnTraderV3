@@ -6,7 +6,7 @@
 
 - Stored verdict: `/var/log/dawntrader/xstock-bar-availability-verdict-2026-11-30-2026-12-10T00-15-02-449Z.json` on staging; alert `ef6190ce-ed20-4541-b578-848cc28dc239`. Graded at the deployed ref `bf656884c9523498dafe1428f7a2ea5bf43d88ba`.
 - Verdict `inconclusive`, leg `crypto control`, reason `statement timeout (57014)`.
-- `runTiming`: 37 statements, `runElapsedMs` 816,724; `crypto control` 1 statement, 120,062 ms, outcome inconclusive. Every earlier leg's statements completed `ok` (population day chunks 20.6-25.9 s each).
+- `runTiming`: 37 statements, `runElapsedMs` 816,724; `crypto control` 1 statement, 120,062 ms, outcome inconclusive. Every earlier leg's statements completed `ok` (population day chunks 20.6-25.9 s on 8 of 11 days; 1,208, 63 and 258 ms on 12-05, 12-06 and 12-10 - corrected per Langston ruling 1580730206371708969 finding 5).
 - The legs after it (`partitions`, `store sizes`, `archive proof`) never ran in the grade.
 
 **Pre-registered rule (progress report section 5):** "INCONCLUSIVE / NO RESULT … must be repaired or re-run without relabelling it." Not relabelled here.
@@ -32,7 +32,7 @@ Measured on staging through `dt-sql` (`dt_reader`), 2026-12-10 23:00-23:20Z, win
 |---|---|
 | the exact original, `EXPLAIN ANALYZE`, `statement_timeout` 170 s | **canceled at 170 s** (positive control on the mechanism) |
 | original + `interval_begin` bounds, still `count(DISTINCT)` | 45.6 s |
-| **GROUP BY symbol subquery, the IDENTICAL `arrived_at`-only filter** | **3.4 s**, parallel seq scan + hash aggregate; 1,745,515 rows / 606 symbols |
+| **GROUP BY symbol subquery, the IDENTICAL `arrived_at`-only filter** | **3.4 s**, parallel seq scan + hash aggregate; 1,745,520 rows / 606 symbols (1,745,515 as first written; corrected to Langston's re-count, ruling finding 5) |
 
 The other three never-run legs measured 19.5 ms, 111.7 ms and 2.9 ms standalone.
 
