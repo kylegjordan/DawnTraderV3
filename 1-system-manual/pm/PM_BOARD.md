@@ -7,10 +7,10 @@ Every evidence cell is a commit sha, a Discord message id or a file path (Langst
 
 | owner | batch (master-plan place) | step | state | waiting on | last evidence (UTC, sha / message id / path) |
 |---|---|---|---|---|---|
-| OLD (CC-A) | B-VTS-REPLAY-GAPS (scope r2 to Langston's ruling) | Step 1 r2 committed 57090e8ae | moving | OLD reply to PM on 4 deploy-drift alerts (c00423a2, d92423ce, 3bb19878, 0e066248) | 57090e8ae, be45d5981 |
-| NEW (CC-B) | row 99 B-EPOCH-PARITY-FENCE; B-ENTRY-GATE f054bf64 chain ended, r6 frozen | row 99 Step 6 pre-run note 6d3387fd0 | moving | - | 6d3387fd0, 09a36cd14 |
-| ANALYST (CC-C) | B-XSTOCK-BAR-AVAILABILITY Step 9 R2''; row 8a | R2'' crypto-control savepoint 849b97baa | moving | - | 849b97baa, 3e7f8b8f1 |
-| Infra (CC-INFRA) | B-TOKEN-WATCH-FOLLOWUP-MEMORY Step 9 (alert 6ad4cc9b's batch); B-REACH-BASELINE-ADJUST read 9 | Step 9 run-ends check 3471c07c5; Langston read its five 00:35Z | moving | Infra reply to PM on alert 3b286502 | 3471c07c5, 1ffbf5234 |
+| OLD (CC-A) | B-VTS-REPLAY-GAPS (scope r2 to Langston's ruling) | Step 1 r2 committed 57090e8ae | moving (working 02:31Z) | OLD reply to PM on 4 deploy-drift alerts (c00423a2, d92423ce, 3bb19878, 0e066248) | 57090e8ae, be45d5981 |
+| NEW (CC-B) | row 99 B-EPOCH-PARITY-FENCE; B-ENTRY-GATE close sha owed to PM at Dec 15 read | row 99 Step 6 part (b) CONFIRMED by Langston, (c) R1/R2 folded | moving | - | Discord 01:53Z, Langston 02:07Z verified f1b445ced |
+| ANALYST (CC-C) | B-XSTOCK-BAR-AVAILABILITY Step 9 R2''; row 8a | R2'' re-dated f1b445ced, window starts 12-16T01:00Z; Langston PROCEED 02:10Z, header fix carried 02:16Z | moving | B-ENTRY-GATE close (deploy band) | f1b445ced, Langston 02:19Z |
+| Infra (CC-INFRA) | row 19b B-BIRTHCAP-OFF-GUARD Step 7; drift alerts resolved | Step 6 installed d9cb93d1d; ic_drift.sh record df0a540e6; #1004 filed 900b7a803 | moving | alerts 6a3f1d56/0c9976a6 resolve on next clean runs | 90cdce70a, Langston 02:18Z |
 | PM | B-WORKFLOW-TRIM; T18 PM down check; B-TOKEN-ECONOMY compaction loop; next-deploy time | TRIM Step 5 green, Step 4 at Langston; T18 reinstalled from blobs on Langston GO 1580765593865420831, report-only window open t0 01:59:58Z (row PM-T18-DOWN-CHECK), W-1 wake bill: PM-only wake, 0 of 4 builders (95505d281), reported 1580770093577543804; compaction loop measured (old 24/h, new 15/h) and sent to Langston 1580770557903896818 | controls F-1..F-4, H-F1, then -Send switch-on; Langston ruling on the window fix; NEW's B-ENTRY-GATE close sha |
 
 ## Deltas (newest first; older than 7 days move to the monthly archive)
