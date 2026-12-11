@@ -1,0 +1,44 @@
+# T18 PM down check: report-only run, pre-registration
+
+> For Langston. Filed and pushed BEFORE the run opens (your count ruling 1580735239943229537). Design: `2026-12-11_T18_PM_DOWN_FALLBACK_r2.md` (4b1585139), PROCEED 1580737679979712573, conditions 1580740643465203786. Times from the Helsinki clock. No DEPLOY_WINDOWS row: this changes nothing on staging (no staging surface), so no deploy window is opened or named.
+
+## 1. What is installed, and the binding
+- **Laptop:** `register-task.ps1` (no `-Send`) copies `comms-infra/laptop/pm-down-check/pm-down-check.py` to `~/.claude/pm-down-check/`, checks the copy's sha256 equals the repo copy, and registers ONE task, "DawnTrader PM down check", every 30 min, Interactive logon (only while Kyle is logged on), action `pythonw hidden-run.pyw python pm-down-check.py --report-only`. The hash is written to `install-record.txt` and the task description. **The install record is the committed blob at the ref named in the run-open post, hashed at install.**
+- **Helsinki:** `comms-infra/helsinki/pm-down-check-age` → `/usr/local/bin/pm-down-check-age` (sha256 checked against the blob), cron `/etc/cron.d/pm-down-check-age` = `*/15 * * * * root /usr/local/bin/pm-down-check-age --report-only`. `/var/log/pm-down-check.log` is in no logrotate rule (checked 2026-12-11T00:3xZ: no `/etc/logrotate.d` file names it or a `/var/log/*` wildcard).
+- **Order:** register → `unregister-task.ps1` → show `Get-ScheduledTask` finds no task (your rider ii) → register again → first run. All three outputs go in the run-open post.
+
+## 2. What report-only can reach, and what it cannot
+| reachable in report-only (measured by the run) | NOT reachable in report-only (forced fires, section 4) |
+|---|---|
+| Helsinki reach; both bridge states; inbox age; `crew-switch status` parse incl. per-session PM duty, open orders, state-file stat | the post itself (`sent id=` receipt) |
+| CC-PM liveness incl. the 40 s recount; builders' liveness (log only) | the receipt fallback (PAGE-UNSENT + toast) |
+| the C-1 dead streak arithmetic; dedupe and 6 h repeat; recovery only on a leg that ran | stop-flag suppression (no usage stop is planned in the window) |
+| Helsinki age watch: last-stamp age, `absent_since`, episode dedupe | the STUCK branch and absent-twice, unless they happen naturally |
+| the would-page count per leg | |
+
+## 3. The window and PASS
+- **Weekday span:** the first 24 h from the first run (opens Friday 2026-12-11). **Weekend span:** Saturday 00:00Z → Sunday 23:59Z, reported separately (it overlaps; lines are attributed by their Helsinki stamp).
+- **Every run logs every leg's raw reading** (`raw[cc= lg= age= pm_duty= orders= pm=state/age]`), whether or not it decides on it (condition 4).
+- **Per-leg PASS, each with its denominator:**
+  1. **runs:** laptop runs logged / runs expected while Kyle was logged on (48 per 24 h less logged-off time, from the task history). PASS ≥ 90%.
+  2. **Helsinki record:** laptop runs that left a stamped Helsinki line / laptop runs that reached Helsinki. PASS = 100%.
+  3. **raw reading present** for every leg on every reachable run. PASS = 100%.
+  4. **WOULD-PAGE lines:** each listed with its cause, true or false. PASS = every one explained, zero unexplained. **Zero WOULD-PAGE lines in the window is not a pass by itself**; it counts only alongside a positive control that produced one (below).
+  5. **Age watch:** Helsinki runs / 96 per 24 h; WOULD-PAGE only for real gaps over 90 min, each matched to a laptop-off interval. The server-side gap distribution (minutes between consecutive stamped lines) is reported in full.
+- **Seeded positive control, inside the window (condition 4):** once on each span, the installed script is run by hand with `--report-only --tag control --state-dir <scratch> --wake-dir <scratch>` where the scratch wake dir holds a CC-PM `.alive` 2 h stale, `--fake-count CC-PM=0,0`, real Helsinki reads, two runs 30 min apart in the fake clock. **Expected first:** run 1 `dead_streak=1`, no WOULD-PAGE; run 2 `WOULD-PAGE pm-dead PM Claude — …`, `tag=control` on both run lines. The tag keeps it out of the per-leg counts.
+
+## 4. Forced fires (write paths report-only cannot reach), expected output written first
+Run by hand against the installed copy with scratch `--state-dir`/`--wake-dir`, `--no-helsinki-log`, so nothing real is touched and nothing reaches Discord or the desktop.
+| # | fire | inputs | expected |
+|---|---|---|---|
+| F-1 | absent twice | no `CC-PM.json.alive`, `pm_duty=on`, two runs 30 min apart, report-only | run 1: `dead_streak=1`, no page; run 2: `WOULD-PAGE pm-dead` |
+| F-2 | STUCK | `.alive` 2 h stale, `--fake-count CC-PM=1`, report-only; then +6 h | run 1: `WOULD-POST pm-stuck` (no notify); +6 h: `WOULD-PAGE pm-stuck` |
+| F-3 | receipt fallback | send mode, `--fake-send FAIL` (no real toast under a fake send) | `PAGE-UNSENT pm-dead …` then `TOAST shown pm-dead` |
+| F-4 | stop flag | `PM-STOPPED.flag` stamped now, then stamped 9 days ago | fresh: no PM/Langston/inbox legs in the run line; stale: the PM leg runs and the page names "stop flag stale" |
+| H-F1 | age watch, laptop silent | a fixture log whose last stamp is 91 min old, report-only | `WOULD-PAGE` STALE once; 15 min later nothing; record restored → `WOULD-RECOVER` |
+
+## 5. What comes back to you
+Every WOULD-* line with its cause, the per-leg counts with denominators, the two control runs, F-1..F-4 and H-F1 outputs against the expectations above, and the gap distribution. You rule on the count before the sending version (`register-task.ps1 -Send`, cron without `--report-only`) is installed.
+
+## 6. Kyle
+Told in plain language before the run opens (Discord + chat): a silent check is on his laptop for about two days, it sends nothing, and how to remove it (`unregister-task.ps1`).
