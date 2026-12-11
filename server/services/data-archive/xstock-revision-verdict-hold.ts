@@ -25,7 +25,7 @@
  * has its first partition become age-eligible the night its runner first falls due, so a cap of 3 covers
  * three runner-failure nights before the oldest in-window day is released (Langston Step-4 ruling 3).
  * A start later in the UTC day falls due one night LATER than its first partition becomes eligible: the
- * R2' window (2026-11-30T01:00Z, Sunday 20:00 ET) and the R2'' window (2026-12-14T01:00Z, the same shape)
+ * R2' window (2026-11-30T01:00Z, Sunday 20:00 ET) and the R2'' window (2026-12-16T01:00Z, Tuesday 20:00 ET)
  * each hold their first partition for one night in normal operation (an expected `…-sweep-hold` warning,
  * cleared at the next sweep) and the cap covers two runner-failure nights, not three — pre-registered in
  * the R2' pre-audit section and carried to R2''.

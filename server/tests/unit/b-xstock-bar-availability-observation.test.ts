@@ -316,15 +316,16 @@ describe('B-XSTOCK-BAR-AVAILABILITY observation gate', () => {
 
     const constant = /const EXPECTED_GRADED_WINDOW_START = '([^']+)';/.exec(gate)?.[1];
     const row = /SET value = to_jsonb\('([^']+)'::text\)/.exec(r2dp)?.[1];
-    expect(constant).toBe('2026-12-14T01:00:00.000Z');
-    expect(row).toBe('2026-12-14T01:00:00Z');
+    expect(constant).toBe('2026-12-16T01:00:00.000Z');
+    expect(row).toBe('2026-12-16T01:00:00Z');
     expect(new Date(row as string).toISOString()).toBe(constant);
-    // Monday 01:00Z = Sunday 20:00 ET, the venue's week open — the same shape R2' was sent back to.
-    expect(new Date(constant as string).getUTCDay()).toBe(1);
+    // Wednesday 01:00Z = Tuesday 20:00 ET, a weekday session open: re-dated so the window starts after
+    // the deploy that carries it (PM ruling 2026-12-11). Still a session boundary, never mid-session.
+    expect(new Date(constant as string).getUTCDay()).toBe(3);
     expect(new Date(constant as string).getUTCHours()).toBe(1);
     const finalGate = new Date(constant as string).getTime() + 9 * 86_400_000 + 10 * 60_000;
-    expect(new Date(finalGate).toISOString()).toBe('2026-12-23T01:10:00.000Z');
-    expect(gate).toMatch(/--window-start 2026-12-14T01:00:00Z --graded-ref/);
+    expect(new Date(finalGate).toISOString()).toBe('2026-12-25T01:10:00.000Z');
+    expect(gate).toMatch(/--window-start 2026-12-16T01:00:00Z --graded-ref/);
     expect(gate).not.toContain('--window-start 2026-11-30T01:00:00Z');
     expect(r2dp).toContain("constant_name = 'graded_window_start'");
     expect(r2dp).toContain("RAISE EXCEPTION 'graded_window_start: expected exactly 1 row, updated %', n;");

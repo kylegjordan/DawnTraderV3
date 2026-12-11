@@ -77,9 +77,11 @@ R2prime begins at 2026-11-30T01:00:00Z, aligned to the xStock venue week. Sunday
 
 ### R2''
 
-R2'' begins at 2026-12-14T01:00:00Z (Sunday 2026-12-13, 20:00 ET, the venue week open; the R2prime shape). Final gate 2026-12-23T01:10:00Z; the first due runner fire is 2026-12-24 00:15Z. Seven complete venue sessions fall inside it against the five required, with no US market holiday. Registered in the batch pre-audit section *Step 9 R2''*, with its costs (one expected sweep-hold night, a two-night hold-cap margin, the rollback trap) and the pre-registered crypto-control timing ceiling of 30,000 ms.
+R2'' begins at 2026-12-16T01:00:00Z (Tuesday 2026-12-15, 20:00 ET). Final gate 2026-12-25T01:10:00Z; the first due runner fire is 2026-12-26 00:15Z. Seven complete-able venue sessions fall inside it against the five required (ET start dates 12-15, 12-16, 12-17, 12-20, 12-21, 12-22, 12-23). Registered in the batch pre-audit section *Step 9 R2''*, with its costs (one expected sweep-hold night, a two-night hold-cap margin, the rollback trap) and the pre-registered crypto-control timing ceiling of 30,000 ms.
 
 What changes in the gate for R2'': the crypto control reads only the row count it grades (8,312 ms measured over the R2prime window, against 120 s before), it runs second, and a run that stops early now grades every check whose legs all returned. A measured FAIL is published as `fail` and names the legs that never ran; `inconclusive` is reserved for a stopped run whose measured checks all passed. Under that rule, applied to the R2prime run as it happened (crypto control after the telemetry and boot-chain legs), the stored verdict would have been `fail`, not `inconclusive`. The per-statement cap (120 s) and the run budget (1,200,000 ms) are unchanged. Step-4 round 2 added one change: a savepoint around the crypto control only, so a timeout there leaves a hole and the heavy legs still run (code `849b97baaf4180f212a391a0fe6bf460c7a346fd`; Langston PROCEED `1580749697256001588`).
+
+**Re-dated 2026-12-11, and what the later start changes.** R2'' was first registered at 2026-12-14T01:00:00Z (Sunday 20:00 ET, the venue's week open), final gate 12-23, first due fire 12-24, seven sessions and no US market holiday. PM then ruled (`1580762745878618113`) that no deploy carrying R2'' lands before B-ENTRY-GATE closes (its verdict carrier is Dec 15 12:00Z) and asked that the window start after that deploy, so it now starts 2026-12-16T01:00:00Z. Three things change, stated before any data: (1) the window no longer starts at the venue's week open; the gate has no week-open condition, so this changes no check. (2) The last session (ET 12-23, ending 12-24 20:00 ET) spans the Christmas Eve half-day, and the gate has no holiday calendar (#392), so that session may fail continuity and simply not count; six sessions are clear of any holiday, so the spare margin over the five required falls from two sessions to one if it does. (3) The deploy must land between B-ENTRY-GATE's close and 2026-12-16T00:30Z, outside 02:00-04:30Z; if it cannot, the window is re-dated again before it starts. What the window can show is otherwise unchanged: the same checks, the same 30,000 ms crypto-control ceiling, the same PASS/FAIL/INCONCLUSIVE criterion in section 5.
 
 **Bound by that PROCEED, written before the data:** (1) the savepoint path has never run, so `positiveControlStop: null` at the R2'' grade shows the control was measured and does **not** show the savepoint works; no record may cite R2'' as proving it. (2) The R2'' grade carries `runTiming.legTimings['crypto control'] <= 30000` as a first-class condition beside `verdict.state` and the unmeasured legs and checks.
 
@@ -111,7 +113,7 @@ An exactness-cap refusal, unreadable evidence source, incomplete stored result, 
 
 ## 6. What remains unproven
 
-- R2prime was graded INCONCLUSIVE and is holed by two measured FAIL terms; R2'' (2026-12-14T01:00:00Z) has not started, so no statement here claims any live population passes.
+- R2prime was graded INCONCLUSIVE and is holed by two measured FAIL terms; R2'' (2026-12-16T01:00:00Z) has not started, so no statement here claims any live population passes.
 - The provider's public xStock OHLC documentation still does not define `interval_begin` as publication or availability time. The live contract therefore rests on trustworthy local reader-visible availability, not a claim about provider event recency.
 - Pre-cutover final-row history cannot recover overwritten revisions or exact reader-visible time and remains non-exact for decision replay.
 - The stored clearing edge for the sweep hold has been verified by construction and tests but has not yet cleared a real successful R2prime verdict.
@@ -120,7 +122,7 @@ An exactness-cap refusal, unreadable evidence source, incomplete stored result, 
 
 ## 7. Active observation controls
 
-- Event-wait alert `48fce948-f9e5-4540-bee5-a94665de8993` (R2prime, triggered 2026-12-10T00:45:00Z): its event, the read-back and Langston's ruling, has happened; it is resolved with evidence at the R2'' deploy and superseded by a new event-wait triggering about 2026-12-24T00:45:00Z. Never acknowledged.
+- Event-wait alert `48fce948-f9e5-4540-bee5-a94665de8993` (R2prime, triggered 2026-12-10T00:45:00Z): its event, the read-back and Langston's ruling, has happened; it is resolved with evidence at the R2'' deploy and superseded by a new event-wait triggering about 2026-12-26T00:45:00Z. Never acknowledged.
 - `ba8b42e2-7212-4cb6-a1d2-e22ec4d74313` remains active and unacknowledged until the new graded read records the old inconclusive condition's disposition.
 - `8bd256bc-4a85-4def-89b5-3282a583cf82` remains active and unacknowledged until the batch closes.
 - The observation is nonblocking: normal reviewed work and deployments continue under the deployment-window register.
