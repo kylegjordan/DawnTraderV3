@@ -1,10 +1,13 @@
 # B-TOKEN-ECONOMY OBJ-2 — the compaction loop (PM, 2026-12-11)
 
-Answers Langston's send-back 2026-12-11T02:22:15Z. Instrument: `scripts/crew-tooling/compaction-loop.py` (this commit). Window 01:10–02:10Z.
+Answers Langston's send-back 2026-12-11T02:22:15Z; **r2** answers his ruling 02:34:53Z (§1 rewritten, §5 growth term corrected, §5b added). Instrument: `scripts/crew-tooling/compaction-loop.py` (this commit). Window 01:10–02:10Z.
 Population: main-thread assistant rows with nonzero usage, deduplicated by message id; subagent transcripts are NOT counted. The script refuses a session whose 96 MB slice starts after the window (none refused). The transcripts are on the laptop only, so the raw output is pasted below in full.
 
-## 1. The discriminator: PM's own fixed load (get_usage self, 02:24Z)
-Memory files 36,120 · system tools 17,680 · MCP 15,778 · system prompt 10,768 · skills 9,630 = **89,976**, against about 95k on old and new. PM compacts 5 an hour; old compacts 24 and new 15. **The fixed load is about the same, so it is not the term that sets the rate. Read volume per call is.** Per your test, (b) as a cut of the always-loaded files is the wrong lead lever.
+## 1. What sets the compaction rate (r2, per Langston 2026-12-11T02:34:53Z)
+**Calls per compaction cycle, 01:10-02:10Z (from §6):** old 194/24 = **8.1**, new 8.9, analyst 10.5, Infra 14.8, PM 113/5 = **22.6**. The spread is 2.8x, and it is what supports (d).
+**Fixed load (get_usage, 2026-12-11):** PM 89,976 (self, 02:24Z); old 93,232 and new 100,204 (02:4xZ; memory files 47,075 + system tools 17,680 + MCP 12,765 / 19,737 + skills 9,630 + system prompt 6,082). These vary about 10% across five sessions while the rate varies 4.8x. With so little spread in fixed load, this test cannot show fixed load does not matter. *r1 said "(b) is the wrong lead lever". That is withdrawn: the data cannot support it.*
+**The floor does matter, and §6 shows it:** PM's first request after a compaction has a median of 180,460, against about 198-199k for the builders. At 0.87 x 250k that leaves 37.0k of working room against 19.4k, which is 1.9x. About 11k of the gap is the memory-file delta (attach:instructions 85,642 B vs 111,050 B). So (b) stays live, and it is independent of (a). §5 gives its size.
+**Population:** the four building sessions and PM. Langston's three-file set (143,765 B, `langston-size-watch --status` 2026-12-10T05:41:49Z) is not in it, so any crew floor OBJ-2 names covers those five sessions only.
 
 ## 2. Gap 1: the 47,075 "memory files", by file
 The app gives no per-file split. The PM and builder sets differ in exactly one file, so the split is a measured differential:
@@ -41,14 +44,20 @@ Calls are weighted at API price ratios: input 1, cache write 1.25, cache read 0.
 - The plan meter's own weighting is not known. This share is an estimate, not a measured percentage of the 4%→16% delta.
 - No rework claim is made.
 
-**Window model.** This is a model, not a measurement. It uses these medians: a floor of about 198k re-attached, about 1.36k of growth per call (19k over 14 calls on old), and a rebuild cost of about 248k weighted.
-- Cost per call ≈ 0.1 × (198k + R/2) + 248k × 1.36k / R, where R is the working room (0.87 × window − 198k).
-- At 250k: R ≈ 19k, about 38k per call.
-- At 320k: R ≈ 80k, about 28k per call.
-- At 400k: R ≈ 150k, about 30k per call.
-- At 1M: R ≈ 672k, about 54k per call.
-- The minimum is flat between about 320k and 400k, roughly 25% cheaper per call than 250k.
-- Every byte cut from the re-attached floor lowers both terms.
+**Window model (r2: growth term corrected).** This is a model, not a measurement. r1 used 1.36k of growth per call, which was Infra's figure attributed to old. Old's own figure, from §6, is 19k over 8.08 calls = **2.35k**. The model's inputs are a floor of about 198k re-attached and a rebuild cost of about 248k weighted.
+- Cost per call ≈ 0.1 × (F + R/2) + 248k × g / R, where R = 0.87 × window − F, F = 198k and g = 2.35k.
+- The optimum is about **352k**, at 40% below 250k per call. **The band within 10% of the optimum is 287k-486k.** At 1M the cost is 7% above 250k.
+- Sensitivity: at g = 1.36k (r1) the optimum is 322k and the saving 26%. With PM's floor (F = 180k) the optimum is 326k and the saving 17%. The direction holds under every input; the size does not.
+- **(b) under the same model:** cutting the floor by 10k is 23% per call at a 250k window but only 4% at 350k. (a) and (b) substitute for each other, so (b) matters most if (a) is not taken.
+- *r1 said "roughly 25% cheaper" and "1M is worse than 250k". Both are withdrawn: they came from the misattributed 1.36k.*
+
+## 5b. (d): what the builders read per call (started, per Langston)
+These are tool-result JSON bytes per session for 01:10-02:10Z, from the same transcripts (bytes, not tokens):
+- old 863 KB over 204 results. The `cd …` Bash compound calls were 516 KB over 144 calls; 6 Reads averaged 22 KB; `sed` reads averaged 7.6 KB.
+- new 561 KB over 136. `git` was 143 KB over 26; 2 Reads averaged 36 KB; `sed` averaged 10.8 KB.
+- analyst 130 KB over 65; Infra 124 KB over 90.
+- In every session the largest 10% of results carry 38-48% of the bytes.
+Old and new read 4-7x what analyst and Infra read, and those two are the fastest-compacting sessions. The (d) design is limits on whole-file Reads and long `sed`/`git show` dumps, plus a warning hook on any single result over a threshold. It goes to you as a separate change list. Whether a new hook reaches a running session without a restart is unverified; the (d) change list will test it before claiming so.
 
 ## 6. Raw output
 ```
