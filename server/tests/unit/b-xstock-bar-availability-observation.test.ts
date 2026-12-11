@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  CHECK_LEGS,
+  classifyPartialVerdict,
   evaluateCapacityGate,
+  GATE_LEGS,
   isCompleteVenueSession,
   XSTOCK_AVAILABILITY_STORE_SIZE_SQL,
   type CapacityGateInputs,
@@ -277,22 +280,12 @@ describe('B-XSTOCK-BAR-AVAILABILITY observation gate', () => {
     const manifest = fs.readFileSync(path.join(root, 'drizzle/migrations/MANIFEST.txt'), 'utf8');
     const manifestLines = manifest.split(/\r?\n/);
 
-    const constant = /const EXPECTED_GRADED_WINDOW_START = '([^']+)';/.exec(gate)?.[1];
+    // Superseded by R2'' (2026-12-11): the code constant and the usage line moved on and are fenced by the
+    // R2'' test below; R2' stays in the forward chain, so its own row value and its order are still fenced.
     const row = /SET value = to_jsonb\('([^']+)'::text\)/.exec(r2prime)?.[1];
-    expect(constant).toBe('2026-11-30T01:00:00.000Z');
     expect(row).toBe('2026-11-30T01:00:00Z');
-    // The gate compares new Date(row).toISOString() against the literal (capacity-gate.ts, gradedWindowStartMatches):
-    // the literal must be the canonical form of the row, or the gate can never pass.
-    expect(new Date(row as string).toISOString()).toBe(constant);
-    // Step-4 send-back: Monday 01:00Z = Sunday 20:00 ET, the venue's week open (r6 asked for a Monday start).
-    expect(new Date(constant as string).getUTCDay()).toBe(1);
-    expect(new Date(constant as string).getUTCHours()).toBe(1);
-    // ...so the R7 runner's first due fire (00:15Z daily, final gate = start + 9 d 10 min) is a day later than a
-    // midnight start's, and the 12-07 session (ends 2026-12-09T01:00Z) is inside the read: seven sessions, not six.
-    const finalGate = new Date(constant as string).getTime() + 9 * 86_400_000 + 10 * 60_000;
-    expect(new Date(finalGate).toISOString()).toBe('2026-12-09T01:10:00.000Z');
-    // C-1's third place: the documented --window-start usage line moves with the row and the literal.
-    expect(gate).toMatch(/--window-start 2026-11-30T01:00:00Z --graded-ref/);
+    expect(new Date(row as string).getUTCDay()).toBe(1);
+    expect(new Date(row as string).getUTCHours()).toBe(1);
     expect(gate).not.toContain('--window-start 2026-11-30T00:00:00Z');
     expect(gate).not.toContain('--window-start 2026-11-09');
     expect(gate).not.toContain('--window-start 2026-10-16');
@@ -310,5 +303,101 @@ describe('B-XSTOCK-BAR-AVAILABILITY observation gate', () => {
     expect(r2primeAt).toBeGreaterThan(r2At);
     expect(manifest).not.toContain('window-rerun-rollback');
     expect(manifest).not.toContain('window-r2prime-rollback');
+  });
+
+  it("R2'': the third re-run window moves the governed row and the code constant together, in canonical form", () => {
+    const root = process.cwd();
+    const gate = fs.readFileSync(path.join(root, 'server/scripts/b-xstock-bar-availability-capacity-gate.ts'), 'utf8');
+    const r2dp = fs.readFileSync(path.join(
+      root, 'drizzle/migrations/2026-12-11-b-xstock-bar-availability-window-r2doubleprime.sql'), 'utf8');
+    const r2dpRollback = fs.readFileSync(path.join(
+      root, 'drizzle/migrations/2026-12-11-b-xstock-bar-availability-window-r2doubleprime-rollback.sql'), 'utf8');
+    const manifestLines = fs.readFileSync(path.join(root, 'drizzle/migrations/MANIFEST.txt'), 'utf8').split(/\r?\n/);
+
+    const constant = /const EXPECTED_GRADED_WINDOW_START = '([^']+)';/.exec(gate)?.[1];
+    const row = /SET value = to_jsonb\('([^']+)'::text\)/.exec(r2dp)?.[1];
+    expect(constant).toBe('2026-12-14T01:00:00.000Z');
+    expect(row).toBe('2026-12-14T01:00:00Z');
+    expect(new Date(row as string).toISOString()).toBe(constant);
+    // Monday 01:00Z = Sunday 20:00 ET, the venue's week open — the same shape R2' was sent back to.
+    expect(new Date(constant as string).getUTCDay()).toBe(1);
+    expect(new Date(constant as string).getUTCHours()).toBe(1);
+    const finalGate = new Date(constant as string).getTime() + 9 * 86_400_000 + 10 * 60_000;
+    expect(new Date(finalGate).toISOString()).toBe('2026-12-23T01:10:00.000Z');
+    expect(gate).toMatch(/--window-start 2026-12-14T01:00:00Z --graded-ref/);
+    expect(gate).not.toContain('--window-start 2026-11-30T01:00:00Z');
+    expect(r2dp).toContain("constant_name = 'graded_window_start'");
+    expect(r2dp).toContain("RAISE EXCEPTION 'graded_window_start: expected exactly 1 row, updated %', n;");
+    expect(r2dp).toContain("updated_by = 'b-xstock-bar-availability-r2doubleprime'");
+    // The rollback restores R2''s predecessor, R2', not R2.
+    expect(r2dpRollback).toContain("to_jsonb('2026-11-30T01:00:00Z'::text)");
+    expect(r2dpRollback).toContain("updated_by = 'b-xstock-bar-availability-r2doubleprime-rollback'");
+    const r2primeAt = manifestLines.indexOf('2026-11-22-b-xstock-bar-availability-window-r2prime.sql');
+    const r2dpAt = manifestLines.indexOf('2026-12-11-b-xstock-bar-availability-window-r2doubleprime.sql');
+    expect(r2primeAt).toBeGreaterThanOrEqual(0);
+    expect(r2dpAt).toBeGreaterThan(r2primeAt);
+    expect(manifestLines.join('\n')).not.toContain('window-r2doubleprime-rollback');
+  });
+});
+
+describe('B-XSTOCK-BAR-AVAILABILITY partial verdict (Langston R2prime ruling finding 2)', () => {
+  it('CHECK_LEGS names exactly the checks evaluateCapacityGate grades, and only real legs', () => {
+    const checks = Object.keys(evaluateCapacityGate(passingInputs()).checks).sort();
+    expect(Object.keys(CHECK_LEGS).sort()).toEqual(checks);
+    for (const legs of Object.values(CHECK_LEGS)) {
+      expect(legs.length).toBeGreaterThan(0);
+      for (const leg of legs) expect(GATE_LEGS).toContain(leg);
+    }
+  });
+
+  it('every leg measured: the partial verdict equals the full gate, PASS and FAIL', () => {
+    const passing = evaluateCapacityGate(passingInputs());
+    const all = classifyPartialVerdict(passing.checks, GATE_LEGS);
+    expect(all.state).toBe('pass');
+    expect(all.pass).toBe(passing.pass);
+    expect(all.checks).toEqual(passing.checks);
+    expect(all.unmeasuredLegs).toEqual([]);
+
+    const failing = evaluateCapacityGate({ ...passingInputs(), orphanAdmissions: 1 });
+    const failed = classifyPartialVerdict(failing.checks, GATE_LEGS);
+    expect(failed.state).toBe('fail');
+    expect(failed.pass).toBe(failing.pass);
+    expect(failed.failedChecks).toEqual(['durableFlushPopulation']);
+  });
+
+  it('a measured FAIL before the stop publishes fail and names the unmeasured legs — never discarded', () => {
+    // The R2prime shape: orphan admission and a refused handoff measured, then a later leg cancelled.
+    const full = evaluateCapacityGate({ ...passingInputs(), orphanAdmissions: 1, writerChainBreaks: 1 });
+    const measured = GATE_LEGS.slice(0, GATE_LEGS.indexOf('sessions'));
+    const verdict = classifyPartialVerdict(full.checks, measured);
+    expect(verdict.state).toBe('fail');
+    expect(verdict.pass).toBe(false);
+    expect(verdict.failedChecks.sort()).toEqual(['continuousWriterHandoffs', 'durableFlushPopulation']);
+    expect(verdict.unmeasuredLegs).toEqual(['sessions', 'partitions', 'store sizes', 'archive proof']);
+    expect(verdict.unmeasuredChecks).toContain('fiveCompleteVenueSessions');
+    expect(verdict.unmeasuredChecks).toContain('archiveReadbackBeforeDrop');
+    expect(verdict.checks).not.toHaveProperty('capacityAdmission');
+  });
+
+  it('every measured check passed and a leg went unmeasured: inconclusive, never pass', () => {
+    const full = evaluateCapacityGate(passingInputs());
+    for (let n = 0; n < GATE_LEGS.length; n += 1) {
+      const verdict = classifyPartialVerdict(full.checks, GATE_LEGS.slice(0, n));
+      expect(verdict.state).toBe('inconclusive');
+      expect(verdict.pass).toBe(false);
+      expect(verdict.unmeasuredLegs).toEqual(GATE_LEGS.slice(n));
+    }
+  });
+
+  it('an unmeasured leg hides a check its inputs depend on: the failing value of an unmeasured check is not graded', () => {
+    // Defaults fill unread inputs; a check whose leg never returned must not grade on them.
+    const full = evaluateCapacityGate({ ...passingInputs(), cryptoControlRows: 0 });
+    const verdict = classifyPartialVerdict(full.checks, ['meta']);
+    expect(verdict.state).toBe('inconclusive');
+    expect(verdict.unmeasuredChecks).toContain('readInstrumentPositiveControl');
+  });
+
+  it('a check with no declared legs is refused, not silently graded', () => {
+    expect(() => classifyPartialVerdict({ undeclared: true }, GATE_LEGS)).toThrow(/declares no legs/);
   });
 });

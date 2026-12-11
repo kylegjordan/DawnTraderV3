@@ -176,6 +176,27 @@ describe('buildVerdictAlert (C-1 key + one-shot, C-2 checks and headline in meta
     expect(a.metadata?.inconclusive).toEqual({ leg: 'population', reason: 'budget', gate_state: 'inconclusive' });
     expect((a.metadata?.headline as Record<string, unknown>).complete_utc_days).toBeNull();
   });
+  it('R2prime finding 2: a FAIL measured before a stop names the unmeasured legs, and an unread count is null, not zero', () => {
+    const stdout = JSON.stringify({ verdict: {
+      state: 'fail', pass: false, leg: 'sessions', reason: 'statement timeout', runTiming: { totalMs: 2 },
+      checks: { durableFlushPopulation: false, continuousWriterHandoffs: false, population: true },
+      failedChecks: ['durableFlushPopulation', 'continuousWriterHandoffs'],
+      unmeasuredChecks: ['fiveCompleteVenueSessions', 'archiveReadbackBeforeDrop'],
+      unmeasuredLegs: ['sessions', 'partitions', 'store sizes', 'archive proof'],
+    } });
+    const out = classifyGateExit(2, null, stdout);
+    if (out.kind !== 'verdict') throw new Error('expected verdict');
+    const a = buildVerdictAlert(out, ctx);
+    expect(a.severity).toBe('warning');
+    expect(a.metadata?.failed_checks).toEqual(['durableFlushPopulation', 'continuousWriterHandoffs']);
+    expect(a.metadata?.unmeasured_legs).toEqual(['sessions', 'partitions', 'store sizes', 'archive proof']);
+    expect(a.metadata?.unmeasured_checks).toEqual(['fiveCompleteVenueSessions', 'archiveReadbackBeforeDrop']);
+    expect(a.metadata?.stopped_at).toEqual({ leg: 'sessions', reason: 'statement timeout' });
+    expect(a.body).toMatch(/FAILED \(2 measured check\(s\): durableFlushPopulation, continuousWriterHandoffs; unmeasured legs: sessions, partitions, store sizes, archive proof\)/);
+    const headline = a.metadata?.headline as Record<string, unknown>;
+    expect(headline.complete_utc_days).toBeNull();
+    expect(headline.complete_venue_sessions).toBeNull();
+  });
   it('a runner DOWNGRADE keeps the gate counts and names the runner leg and the missing days', () => {
     const cov = hotCoverage(dailyParts('2026-11-26T00:00:00.000Z', 7), START);
     const out = applyRunnerChecks(classifyGateExit(0, null, passEvidence('pass')), cov, []);
