@@ -1,0 +1,3 @@
+# /etc/cron.d/pm-down-check-age - T18 leg (b): page when the laptop PM down check stops reporting.
+# Installed by hand (see comms-infra/laptop/pm-down-check/INSTALL.md). Report-only until Langston rules on the count.
+*/15 * * * * root /usr/local/bin/pm-down-check-age --report-only

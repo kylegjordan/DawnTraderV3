@@ -12,7 +12,10 @@
  * The command prints one JSON evidence object whose `verdict.state` is `pass`, `fail` or
  * `inconclusive`, and exits 0 / 2 / 3 respectively (1 = a fatal error before any verdict).
  * The legs run in GATE_LEGS order and stop at the first statement cancelled by the time budget
- * or a lock timeout, so the measured legs are always a prefix of that order. A check is graded
+ * or a lock timeout, with ONE exception: the crypto control runs inside its own savepoint, so a
+ * cancelled control is rolled back and the heavy legs still run (Langston R2'' Step-4 C-1,
+ * 2026-12-11). The measured legs are the prefix up to the stop, less the crypto control when its
+ * savepoint rolled it back. A check is graded
  * only when every leg it reads (CHECK_LEGS) was measured; an unmeasured check is never graded
  * and so can never pass. `fail` = at least one MEASURED check failed, even if later legs went
  * unmeasured (Langston R2prime ruling finding 2, 2026-12-10: a measured failure is never
@@ -67,7 +70,8 @@ export const GATE_EXIT = { pass: 0, fatal: 1, fail: 2, inconclusive: 3 } as cons
 /**
  * The gate's read legs, in the order main() runs them. The crypto control runs right after meta
  * (Langston R2prime ruling, advised item 4) so the positive control is measured before the heavy legs
- * can spend the run budget. A stopped run has measured a prefix of this list.
+ * can spend the run budget. A stopped run has measured a prefix of this list, less the crypto control
+ * when its own savepoint rolled it back (Langston R2'' Step-4 C-1).
  */
 export const GATE_LEGS = [
   'meta', 'crypto control', 'population', 'unlinked', 'identity', 'telemetry',
@@ -498,11 +502,13 @@ async function main(): Promise<void> {
   });
   await client.connect();
   await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-  // Each leg's result stays null until that leg returned; measuredLegs is always a prefix of GATE_LEGS.
+  // Each leg's result stays null until that leg returned. measuredLegs is a prefix of GATE_LEGS up to
+  // the stop, less the crypto control when its savepoint rolled it back (Langston R2'' Step-4 C-1).
   // A check is graded only from legs that returned (classifyPartialVerdict), so a default below never
   // reaches a graded check (Langston R2prime ruling finding 2).
   const measuredLegs: GateLeg[] = [];
   let stopped: InconclusiveRead | null = null;
+  let cryptoControlStop: InconclusiveRead | null = null;
   let meta: JsonRow | null = null;
   let observedAt: Date | null = null;
   let governedWindowStart: Date | null = null;
@@ -568,17 +574,32 @@ async function main(): Promise<void> {
       // The read instrument's positive control, run before the heavy legs (R2prime ruling item 4). It
       // grades `retained_rows > 0` only, so it reads only that (ruling finding 1). count(*) over arrived_at
       // plans as a parallel seq scan: 8,312 ms under EXPLAIN ANALYZE of this exact statement on 2026-12-11,
-      // over the R2prime window, 1,745,520 rows. The R2prime form's count(DISTINCT symbol) planned as a
+      // over the R2prime window, ≈1.75 M rows read then (a decaying population). The R2prime form's count(DISTINCT symbol) planned as a
       // symbol-ordered index scan over every partition with arrived_at as a row filter and ran past its
       // 120 s cap. There is no arrived_at index, so this speed is a planner choice: pre-registered
       // ceiling 30,000 ms on this leg's legTimings row, read at the R2'' grade (pre-audit R2'').
-      cryptoControl = (await budgetedQuery(client, budget, GATE_READ_BUDGET.otherCapMs, 'crypto control',
-        `SELECT count(*)::bigint AS retained_rows
-           FROM crypto_spot_ohlc_1m
-          WHERE arrived_at >= $1 AND arrived_at < $2`,
-        [windowStart, observedAt],
-      )).rows[0] as JsonRow;
-      measuredLegs.push('crypto control');
+      //
+      // Langston R2'' Step-4 C-1 (2026-12-11): this leg ALONE runs inside a savepoint. It is the only leg
+      // that has ever timed out, and it sits in front of the heavy legs, so a stop here would discard every
+      // heavy-leg measured FAIL (finding 2). A cancelled control rolls back to the savepoint and the run goes
+      // on; readInstrumentPositiveControl then stays ungraded (classifyPartialVerdict is set-based), so the
+      // best a run without it can reach is inconclusive, never pass. lock_timeout was set before the
+      // savepoint and survives the sub-rollback; each statement re-issues its own statement_timeout.
+      await client.query('SAVEPOINT crypto_control');
+      try {
+        cryptoControl = (await budgetedQuery(client, budget, GATE_READ_BUDGET.otherCapMs, 'crypto control',
+          `SELECT count(*)::bigint AS retained_rows
+             FROM crypto_spot_ohlc_1m
+            WHERE arrived_at >= $1 AND arrived_at < $2`,
+          [windowStart, observedAt],
+        )).rows[0] as JsonRow;
+        await client.query('RELEASE SAVEPOINT crypto_control');
+        measuredLegs.push('crypto control');
+      } catch (error) {
+        if (!(error instanceof InconclusiveRead)) throw error;
+        await client.query('ROLLBACK TO SAVEPOINT crypto_control');
+        cryptoControlStop = error;
+      }
 
       populationRead = await readPopulationChunked(client, budget, windowStart, observedAt);
       measuredLegs.push('population');
@@ -898,6 +919,10 @@ async function main(): Promise<void> {
       leg: stopped?.leg ?? null,
       reason: stopped?.reason ?? null,
       runTiming: summarizeTimings(budget),
+      // C-1: a crypto control cancelled inside its savepoint does not stop the run; it is named here.
+      positiveControlStop: cryptoControlStop
+        ? { leg: cryptoControlStop.leg, reason: cryptoControlStop.reason }
+        : null,
     },
   }, null, 2)}\n`);
   process.exitCode = GATE_EXIT[verdict.state];

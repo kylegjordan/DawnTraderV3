@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+r"""pm-down-check-age - Helsinki leg (b) of the PM-down check (T18, Langston r2 PROCEED 1580737679979712573, C-2).
+
+The laptop check appends one line, stamped by THIS server's clock, to /var/log/pm-down-check.log every 30 min while
+Kyle is logged on. This root cron (every 15 min, /etc/cron.d/pm-down-check-age) reads the LAST LINE'S UTC STAMP, never
+the file's mtime: a rotate or truncate that leaves an empty file would reset an mtime and blind this leg for 90 min.
+The log is also kept out of logrotate (no /etc/logrotate.d entry names it).
+
+Decisions:
+  last stamp <= 90 min old               fresh   (recovered line if an episode was open)
+  last stamp  > 90 min old               STALE   -> page once per episode, repeat every 6 h
+  log absent, empty, or no parseable stamp: counted from when THIS WATCH FIRST SAW it so (state `absent_since`).
+     That covers the install order (cron live before the laptop's first run: the laptop writes within 30 min, no page)
+     and a deletion or rotation after install (pages 90 min after the watch first saw no record).
+  stop flag /var/lib/pm-down-check/stopped (written by pm-usage-stop, removed at Resume):
+     stamp <= 8 days old  -> suppressed (SUPPRESSED line, no page; an open episode stays open)
+     older                -> ignored, and the page says "stop flag stale"
+Page: direct bridge call (not cc-send, which falls through to the absent Telegram path when comms-active.env is
+missing, cc-send:14), sender "PM watchdog", opening "PM Claude —", --notify. Sent only with `sent id=` on stdout;
+otherwise PAGE-UNSENT with the bridge's stderr. --report-only writes WOULD-* lines and sends nothing.
+Own log: /var/log/pm-down-check-age.log, one line per run. Stdlib only.
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+
+BRIDGE = ["/opt/discord-bridges/venv/bin/python3", "/opt/discord-bridges/discord-cc-bridge.py", "send"]
+STALE_S = 90 * 60
+REPEAT_S = 6 * 3600
+FLAG_MAX_S = 8 * 86400
+STAMP = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ) ")
+
+
+def utc(ts):
+    return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def parse(tok):
+    return datetime.strptime(tok, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
+
+
+def last_stamp(path):
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2)
+            size = f.tell()
+            f.seek(max(0, size - 8192))
+            tail = f.read().decode("utf-8", "replace")
+    except OSError:
+        return None
+    for line in reversed(tail.splitlines()):
+        m = STAMP.match(line)
+        if m:
+            return parse(m.group(1))
+    return None
+
+
+def flag_state(path, now):
+    if not os.path.exists(path):
+        return "absent"
+    ts = os.path.getmtime(path)
+    try:
+        with open(path, encoding="utf-8") as f:
+            ts = parse((f.read().split() or [""])[0])
+    except (OSError, ValueError):
+        pass
+    return "fresh" if now - ts <= FLAG_MAX_S else "stale"
+
+
+def decide(stamp, flag, prior, now):
+    """Pure. Returns (verdict, action, state). action None | ('page'|'recover', text)."""
+    st = dict(prior)
+    if stamp is None:
+        st.setdefault("absent_since", now)
+        ref, what = st["absent_since"], "no laptop record seen since"
+    else:
+        st.pop("absent_since", None)
+        ref, what = stamp, "the laptop check last ran"
+    age = now - ref
+    stale = age > STALE_S
+    verdict = ("STALE" if stale else "fresh") + ("/no-record" if stamp is None else "") + f" age={int(age)}s"
+    if flag == "fresh":
+        return verdict + " SUPPRESSED(stop flag)", None, st
+    ep = st.get("episode")
+    if stale:
+        text = (f"PM Claude — PM watchdog: {what} {utc(ref)}: the laptop is off, asleep or logged off, so nothing "
+                f"is watching whether PM Claude is up.{' (stop flag stale, ignored.)' if flag == 'stale' else ''}"
+                " Kyle: check the laptop.")
+        if ep is None:
+            st["episode"] = {"since": utc(ref), "last": now}
+            return verdict, ("page", text), st
+        if now - ep["last"] >= REPEAT_S:
+            ep["last"] = now
+            return verdict, ("page", text), st
+        return verdict + " (paged)", None, st
+    if ep is not None:
+        st.pop("episode")
+        return verdict, ("recover", f"PM Claude — PM watchdog: recovered: the laptop check is running again "
+                                    f"(was silent since {ep['since']})."), st
+    return verdict, None, st
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--report-only", action="store_true")
+    ap.add_argument("--log", default="/var/log/pm-down-check.log")
+    ap.add_argument("--state-dir", default="/var/lib/pm-down-check")
+    ap.add_argument("--own-log", default="/var/log/pm-down-check-age.log")
+    ap.add_argument("--now", type=float)
+    ap.add_argument("--fake-send")
+    a = ap.parse_args(argv)
+    now = a.now if a.now is not None else time.time()
+    os.makedirs(a.state_dir, exist_ok=True)
+    sfile = os.path.join(a.state_dir, "state-report-only.json" if a.report_only else "state.json")
+    try:
+        with open(sfile, encoding="utf-8") as f:
+            prior = json.load(f)
+    except (OSError, ValueError):
+        prior = {}
+    flag = flag_state(os.path.join(a.state_dir, "stopped"), now)
+    verdict, action, st = decide(last_stamp(a.log), flag, prior, now)
+    note = ""
+    if action:
+        kind, text = action
+        if "@crew" in text.lower() or "all sessions" in text.lower():
+            raise ValueError("fence: body would wake every session")
+        if a.report_only:
+            note = f" | WOULD-{kind.upper()} {text}"
+        else:
+            if a.fake_send is not None:
+                out, err = (a.fake_send, "") if a.fake_send != "FAIL" else ("", "send FAILED: fake")
+            else:
+                cmd = BRIDGE + ["--sender", "PM watchdog"] + (["--notify"] if kind == "page" else []) + ["--message", text]
+                try:
+                    p = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+                    out, err = p.stdout, p.stderr
+                except Exception as e:  # noqa: BLE001
+                    out, err = "", f"{type(e).__name__}: {e}"
+            if "sent id=" in out:
+                note = f" | {kind.upper()}-SENT {out.strip()}"
+            else:
+                note = f" | PAGE-UNSENT stderr={(err or 'none').strip()[-160:]!r}"
+                if kind == "page" and "episode" in st:   # unsent: no toast here, so retry on the next run
+                    st["episode"]["last"] = now - REPEAT_S
+    mode = "report-only" if a.report_only else "send"
+    with open(a.own_log, "a", encoding="utf-8") as f:
+        f.write(f"{utc(now)} mode={mode} flag={flag} {verdict}{note}\n")
+    with open(sfile, "w", encoding="utf-8") as f:
+        json.dump(st, f)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

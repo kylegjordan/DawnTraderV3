@@ -397,6 +397,22 @@ describe('B-XSTOCK-BAR-AVAILABILITY partial verdict (Langston R2prime ruling fin
     expect(verdict.unmeasuredChecks).toContain('readInstrumentPositiveControl');
   });
 
+  it("R2'' C-1: a hole at the crypto control keeps the heavy legs' measured FAIL, and alone yields inconclusive", () => {
+    const withoutControl = GATE_LEGS.filter((leg) => leg !== 'crypto control');
+    const failing = evaluateCapacityGate({ ...passingInputs(), orphanAdmissions: 1, writerChainBreaks: 1, cryptoControlRows: 0 });
+    const failed = classifyPartialVerdict(failing.checks, withoutControl);
+    expect(failed.state).toBe('fail');
+    expect(failed.failedChecks.sort()).toEqual(['continuousWriterHandoffs', 'durableFlushPopulation']);
+    expect(failed.unmeasuredLegs).toEqual(['crypto control']);
+    expect(failed.unmeasuredChecks).toEqual(['readInstrumentPositiveControl']);
+
+    const passing = evaluateCapacityGate({ ...passingInputs(), cryptoControlRows: 0 });
+    const held = classifyPartialVerdict(passing.checks, withoutControl);
+    expect(held.state).toBe('inconclusive');
+    expect(held.pass).toBe(false);
+    expect(held.checks).not.toHaveProperty('readInstrumentPositiveControl');
+  });
+
   it('a check with no declared legs is refused, not silently graded', () => {
     expect(() => classifyPartialVerdict({ undeclared: true }, GATE_LEGS)).toThrow(/declares no legs/);
   });
