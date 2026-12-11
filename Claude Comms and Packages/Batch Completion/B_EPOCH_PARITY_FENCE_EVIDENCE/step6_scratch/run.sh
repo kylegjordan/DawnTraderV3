@@ -1,6 +1,6 @@
 #!/bin/bash
 # B-EPOCH-PARITY-FENCE Step 6 scratch rehearsal. Each migration file is sent as ONE query string (psql -c), the way
-# scripts/db-migrate.ts:194 sends it with client.query(sql); the runner's ledger insert (:195) follows on success.
+# scripts/db-migrate.ts:193 sends it with client.query(sql); the runner's ledger insert (:194) follows on success.
 C=ccb-bepf-scratch
 q()  { docker exec $C psql -U postgres -X -d "$1" -v ON_ERROR_STOP=1 -c "$2" 2>&1; echo "exit=$?"; }
 qa() { docker exec $C psql -U postgres -X -d "$1" -At -v ON_ERROR_STOP=1 -c "$2" 2>&1; echo "exit=$?"; }

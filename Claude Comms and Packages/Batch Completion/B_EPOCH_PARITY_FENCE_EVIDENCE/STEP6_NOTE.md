@@ -60,10 +60,18 @@ staging order) and B-SYMBOL-CLASS-IDENTITY (49). It would also restart the engin
 - Lock-duration risk carried into (c) is **A2, not A**: A's DDL is catalogue-only; A2 runs `VALIDATE CONSTRAINT` over
   about 336 MB and rewrites about 251k rows (~266 MB), rehearsed on 6 synthetic rows. At Step 7, quote A2's two
   `UPDATE n` counts against the shadow count re-read immediately before the deploy.
-- Window chosen: start the deploy outside 02:00-04:30 UTC (**outside 02:00-05:30 UTC if the slot falls on the last
-  day of a month or the first day of the next, e.g. 12-31 or 01-01**), AND check at the deploy turn that no
-  `b75-retention-sweep` process is running (`pgrep -af b75-retention-sweep` empty). A2's failure mode if they do meet is
-  fail-closed (serialization error, whole-file rollback, no restart).
+- Window chosen, AMENDED 2026-12-11 (Langston, `1580760607462785045`): an avoid-band on START times does not price A2's
+  own duration, which is unmeasured at scale (6 synthetic rows rehearsed against ~251k rows / ~266 MB), and
+  `pgrep` sees only a sweep already running, never one that starts mid-migration. So the rule is anchored to the
+  sweep's own completion, not to a duration estimate: **start the deploy only after that day's sweep has logged its
+  `DONE` line in `b75-retention.log` (read at the deploy turn, naming the line), and no later than 01:00 UTC the next
+  day** (Langston's 01:00-04:30 no-start band, with its upper edge replaced by the logged DONE line); AND
+  `pgrep -af b75-retention-sweep` empty at the deploy turn. The 01:00 edge leaves A2 at least 75 minutes before the next
+  02:15 sweep; that A2 fits in 75 minutes at ~266 MB is NOT measured (stated, not assumed away). This holds on any date, including a month boundary,
+  without leaning on the measured band. On 12-31 / 01-01 specifically the band above is not established (only 12-01 is
+  post-daily-partition, and that sweep drops ~31 daily partitions per table across six tables), so the DONE-line anchor
+  is the only guard used there. A2's failure mode if they still meet is fail-closed (serialization error, whole-file
+  rollback, no restart): a lost deploy, not corruption.
 
 ## 5. Carried to Steps 7-11 (from the Step-4 rounds)
 
