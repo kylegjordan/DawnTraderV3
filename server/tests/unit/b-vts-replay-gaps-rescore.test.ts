@@ -40,7 +40,7 @@ import {
   type IdentityTrade,
   type ReplayContext,
 } from '../../services/factor-replay-core.js';
-import type { ReplayLockClient } from '../../services/replay-lock.js';
+import { withReplayLock, type ReplayLockClient } from '../../services/replay-lock.js';
 
 const NOW = Date.UTC(2026, 11, 13, 12, 0, 0);
 const DAY = 86_400_000;
@@ -249,12 +249,11 @@ describe('warm-archive refusal (P-3.3)', () => {
 });
 
 describe('lock', () => {
-  function lockClient(acquired: boolean): () => ReplayLockClient {
-    return () => ({
-      connect: async () => undefined,
+  function lockClient(acquired: boolean): () => Promise<ReplayLockClient> {
+    return async () => ({
       query: async (text: string) =>
         (text.includes('pg_try_advisory_lock') ? { rows: [{ acquired }] } : { rows: [{ released: true }] }) as any,
-      end: async () => undefined,
+      release: () => undefined,
     });
   }
 
@@ -273,6 +272,41 @@ describe('lock', () => {
     expect(r.lockRefused).toBe(false);
     expect(r.written).toBe(1);
     expect(rescoreExitCode(r)).toBe(0);
+  });
+});
+
+describe('withReplayLock connection handling', () => {
+  function recording(acquired: boolean, released: boolean) {
+    const releases: Array<Error | undefined> = [];
+    const factory = async (): Promise<ReplayLockClient> => ({
+      query: async (text: string) =>
+        (text.includes('pg_try_advisory_lock') ? { rows: [{ acquired }] } : { rows: [{ released }] }) as any,
+      release: (err?: Error) => { releases.push(err); },
+    });
+    return { releases, factory };
+  }
+
+  it('returns the connection to the pool after a clean run', async () => {
+    const c = recording(true, true);
+    const r = await withReplayLock('t', async () => 7, c.factory);
+    expect(r).toEqual({ acquired: true, value: 7 });
+    expect(c.releases).toEqual([undefined]);
+  });
+
+  it('a refused lock runs nothing and returns the connection', async () => {
+    const c = recording(false, true);
+    let ran = false;
+    const r = await withReplayLock('t', async () => { ran = true; }, c.factory);
+    expect(r).toEqual({ acquired: false });
+    expect(ran).toBe(false);
+    expect(c.releases).toEqual([undefined]);
+  });
+
+  it('an unlock that does not return true destroys the connection and throws', async () => {
+    const c = recording(true, false);
+    await expect(withReplayLock('t', async () => 1, c.factory)).rejects.toThrow('advisory unlock returned false');
+    expect(c.releases).toHaveLength(1);
+    expect(c.releases[0]).toBeInstanceOf(Error);
   });
 });
 

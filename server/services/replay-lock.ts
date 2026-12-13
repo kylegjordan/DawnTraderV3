@@ -8,30 +8,30 @@
  * and exits non-zero, so a refusal is visible in the cron log and the caller's exit status.
  *
  * Mechanism: a session-level Postgres advisory lock (`pg_try_advisory_lock(hashtextextended(key, 0))`), the same
- * form as `cron-occurrence-runner.ts` `withJobLock`. It is held on a dedicated connection, not the app pool, so a
- * long run does not hold one of the pool's ten slots, and the pool's 25 s statement bound does not apply to the
- * lock connection (it runs only the lock and unlock statements). The lock is released when the connection closes,
- * so a crashed process cannot leave it held.
+ * form and the same connection source as `cron-occurrence-runner.ts` `withJobLock`: one connection checked out of
+ * the process's own shared pool (`server/db.ts`) and held for the run. No new database login is opened, so the
+ * B-DB-HELPER-RETIRE connection register needs no new entry. Each writer is its own process with its own pool of
+ * ten, so the lock holds one of that process's slots, never one of the app's. The pool's 25 s statement bound
+ * applies only to the lock and unlock statements, which return at once. The lock is released when the session
+ * ends: if the unlock fails, the connection is destroyed rather than returned to the pool, and a crashed process
+ * closes it with everything else.
  */
 
-import pg from 'pg';
+import type pg from 'pg';
+import { pool } from '../db.js';
 
 export const REPLAY_LOCK_KEY = 'b_vts_replay_gaps.replay';
 
 export type ReplayLockResult<T> = { acquired: false } | { acquired: true; value: T };
 
 export interface ReplayLockClient {
-  connect(): Promise<unknown>;
   query<R extends pg.QueryResultRow = any>(text: string, values?: unknown[]): Promise<{ rows: R[] }>;
-  end(): Promise<void>;
+  /** Return the connection to the pool; passing an error destroys it instead, which ends the session and its lock. */
+  release(err?: Error): void;
 }
 
-export function createReplayLockClient(): ReplayLockClient {
-  return new pg.Client({
-    connectionString: process.env.DATABASE_URL,
-    keepAlive: true,
-    application_name: 'dawntrader_replay_lock',
-  });
+export async function checkoutReplayLockClient(): Promise<ReplayLockClient> {
+  return pool.connect();
 }
 
 /**
@@ -41,18 +41,20 @@ export function createReplayLockClient(): ReplayLockClient {
 export async function withReplayLock<T>(
   holder: string,
   work: () => Promise<T>,
-  createClient: () => ReplayLockClient = createReplayLockClient,
+  createClient: () => Promise<ReplayLockClient> = checkoutReplayLockClient,
 ): Promise<ReplayLockResult<T>> {
-  const client = createClient();
-  await client.connect();
+  const client = await createClient();
   let acquired = false;
+  let lockError: Error | undefined;
   let workError: unknown;
   let value: T | undefined;
   try {
-    const lock = await client.query<{ acquired: boolean }>(
-      'SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS acquired',
-      [REPLAY_LOCK_KEY],
-    );
+    const lock = await client
+      .query<{ acquired: boolean }>('SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS acquired', [REPLAY_LOCK_KEY])
+      .catch((err) => {
+        lockError = err instanceof Error ? err : new Error(String(err));
+        throw lockError;
+      });
     acquired = lock.rows[0]?.acquired === true;
     if (!acquired) {
       console.error(`[REPLAY-LOCK][REFUSED] holder=${holder}: another replay writer holds ${REPLAY_LOCK_KEY}`);
@@ -77,7 +79,8 @@ export async function withReplayLock<T>(
         releaseError = err instanceof Error ? err : new Error(String(err));
       }
     }
-    await client.end().catch((err) => console.error(`[REPLAY-LOCK][CLOSE_FAIL] holder=${holder}:`, err));
+    // A failed lock or unlock statement leaves the session's lock state unknown: destroy the connection.
+    client.release(releaseError ?? lockError);
     if (workError !== undefined) throw workError;
     if (releaseError) throw releaseError;
   }

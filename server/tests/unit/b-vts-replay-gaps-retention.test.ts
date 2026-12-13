@@ -47,12 +47,11 @@ vi.mock('../../services/factor-replay-core.js', () => ({ drainPendingVtsRows: h.
 import { runReplayAblation } from '../../scripts/replay-ablation.js';
 import type { ReplayLockClient } from '../../services/replay-lock.js';
 
-function lockClient(acquired: boolean): () => ReplayLockClient {
-  return () => ({
-    connect: async () => undefined,
+function lockClient(acquired: boolean): () => Promise<ReplayLockClient> {
+  return async () => ({
     query: async (text: string) =>
       (text.includes('pg_try_advisory_lock') ? { rows: [{ acquired }] } : { rows: [{ released: true }] }) as any,
-    end: async () => undefined,
+    release: () => undefined,
   });
 }
 const held = { createLockClient: lockClient(true) };

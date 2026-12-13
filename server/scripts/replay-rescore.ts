@@ -337,7 +337,7 @@ export function formatRescoreReport(r: RescoreResult): string[] {
 export async function runReplayRescore(
   opts: { apply: boolean; nowMs?: number },
   deps: RescoreDeps = dbRescoreDeps,
-  createLockClient?: () => ReplayLockClient,
+  createLockClient?: () => Promise<ReplayLockClient>,
 ): Promise<RescoreResult> {
   const nowMs = opts.nowMs ?? Date.now();
   const locked = await withReplayLock('replay-rescore', () => runRescorePasses({ apply: opts.apply, nowMs }, deps), createLockClient);

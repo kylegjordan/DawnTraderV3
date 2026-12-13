@@ -173,7 +173,7 @@ async function raiseRetentionConstantMissingAlert(): Promise<void> {
  * rows where `replay_completed_at IS NULL`. When another replay writer holds the lock nothing runs and
  * `lockRefused` is set; the CLI exits non-zero on it.
  */
-export async function runReplayAblation(opts: { createLockClient?: () => ReplayLockClient } = {}): Promise<ReplayStats> {
+export async function runReplayAblation(opts: { createLockClient?: () => Promise<ReplayLockClient> } = {}): Promise<ReplayStats> {
   console.log('[B67.0][replay-ablation] Starting replay pass');
 
   const stats: ReplayStats = {
