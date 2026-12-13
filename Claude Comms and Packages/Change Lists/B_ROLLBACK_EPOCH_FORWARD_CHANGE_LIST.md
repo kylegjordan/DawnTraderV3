@@ -25,7 +25,7 @@
 
 **PREVIOUSLY STATED:** arm (e) population 35 files / 37 statements (pre-audit row 5, §3.4 `:81`, C-2 `:158`).
 **NOW:** 34 files / 35 statements — 5 carry a count check, 29 LISTED.
-**REASON:** the earlier count took two statements with no `updated_by` in the WHERE: feed-sanity's `book_state` DELETE (not `module_constants` at all) and p4c-inc3's epoch UPDATE. The confidence-chain file carries two keyed statements. The fence now asserts 34 / 5 / 29 by name. Pre-audit text is left as written at Step 2; the delta is recorded here and goes into the Step-10 record.
+**REASON (corrected at Step 4 — Langston, `1581639040887816335`):** the two EPOCH statements left the keyed set — feed-sanity's `calibration_epoch` DELETE and p4c-inc3's epoch UPDATE were both `updated_by`-keyed before P2 and are not after it (37 → 35 statements). Feed-sanity's rollback had no other keyed statement, so the whole file left the population (35 → 34 files); its `book_state` DELETE IS on `module_constants` (`2026-09-03-b-xstock-feed-sanity-rollback.sql:100`) but was never `updated_by`-keyed. The confidence-chain file carries two keyed statements. ~~The earlier REASON here said the `book_state` DELETE was "not `module_constants` at all" — false.~~ Pre-audit text is left as written at Step 2; the delta goes into the Step-10 record.
 
 ## WHAT CHANGED (10 files, +641 / −47)
 
@@ -112,3 +112,21 @@ Populations asserted by name, derived from the walk: 163 rollbacks (159 `-rollba
 2. **Verdict copied, not ruled.** The ledger row copies `kd207_verdict` from the forward row and says so in `citation` ("inference, not a fresh KD-207 ruling"). Acceptable, or does a rollback need its own verdict field value?
 3. **Arm (e) reach.** It proves a count and a RAISE are present in the FILE, not that the count is on the same key as the write. The 29 LISTED files were read by hand at Step 2; the 5 admitted by the check were too.
 4. **The redeploy after rollback does not step the epoch** (forward INSERT is `ON CONFLICT DO NOTHING`; stated in each file's header). Rule 9.4 says a redeploy "bumps again". That is true only for forward files written as +1 UPDATEs; for a creation-row file it is not. Is the header warning enough, or does rule 9.4 need narrowing in this commit?
+
+## STEP-4 FOLD (Step 9) — Langston CHANGES NEEDED `1581639040887816335`, folded in the commit after this list
+
+| item | what changed | where |
+|---|---|---|
+| **C-1** — p4c-inc3's keyed spread-ceiling DELETE was unverified (a re-stamped `updated_by` ⇒ zero rows, file still COMMITs) | post-check counts the row by IDENTITY (`vts_xstock_touch` / `exit_max_spread_fraction` / `xstock_spot`), not stamp, and RAISEs if any remain — so the re-stamped case refuses instead of committing | `2026-09-30-b-price-side-8a-p4c-inc3-rollback.sql`, post-check DO block |
+| **C-2** — arm (e)'s `hasCountCheck` was file-scoped (f2 passed on its epoch guard) | the count must be over `module_constants` and name EVERY `module_name` literal of EVERY keyed write, in one statement; a write naming no literal is never admitted. Five names re-asserted (unchanged); REACH rewritten to say what it still does not prove | `b-rollback-epoch-forward-fence.test.ts` `moduleNamesOf`, `hasCountCheck`, REACH block |
+| attack 2 ask | System Manual states `deployed_at_basis = 'operator-run'` is the machine-readable marker of a COPIED verdict | `SYSTEM_MANUAL.md`, Migration Management, rollback-epoch bullet |
+| attack 4 | rule 9.4 narrowed: a redeploy bumps again only where the forward file is a +1 UPDATE; a creation-row forward file (`ON CONFLICT DO NOTHING` — the 06-10 seed, feed-sanity) moves nothing | `ADJUSTMENT_FRAMEWORK.md` CALIBRATION EPOCHS rule 9.4 |
+| nit | every `DROP TABLE IF EXISTS` of a temp table qualified `pg_temp.` (4 sites) | both rewritten rollbacks |
+| attacks 1, 3 | 1 — ownership clause kept, no narrowing (ruled). 3 — became C-2 | — |
+
+**FOLD PROOF**
+- vitest, both fence files: **39 / 39 pass** (37 + two new C-2 known-text controls; the existing (e) control now counts on `module_name = 'm'`).
+- **Mutation 3** — C-1 post-check removed from p4c-inc3: **2 failed / 27 passed** in the forward fence, both arm (e), and the received set differs by exactly that file (it moves from admitted to unchecked). Restored.
+- C-2 known-text controls: a count on another module (the epoch-guard shape), a count on another table, and a count with no RAISE each return NOT checked; a two-module write with a count naming one returns NOT checked, naming both returns checked; a keyed write naming no module returns NOT checked.
+- tsc baseline: see the dispatch.
+- ⚠️ **STILL NOT EXECUTED against a database.** Langston's observation for commit 2's proof plan: once fence-a and its backfill land, the latest ledger steps are paper_sim/xstock_spot 8 (b-price-side-1250), vts/crypto_spot 8 (b-price-side-kd19), vts/xstock_spot 11 (b-price-side-1250), so the ownership guard refuses BOTH rewritten files on real state. The scratch-copy run therefore needs a SYNTHESIZED ledger and epoch state; on real state only the refusal half is exercised, and **the write half stays UNEXERCISED — no one may later cite that run's silence as proof of the write (#661 leg 3).** Both forward `_migrations` rows are present on staging (09-03 18:17:59Z, 10-06 15:44:53Z).

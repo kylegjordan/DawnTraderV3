@@ -26,9 +26,11 @@
  *     hyphen inside a name ('b-price-side-…') is not read as subtraction. A write that builds the module name at run
  *     time (EXECUTE format(...)) does not match the epoch pattern; the epoch-mention population below is the net for
  *     that — every rollback that names the epoch at all is listed and was read.
- *   - Arm (e) proves a count and a RAISE are PRESENT in the file, not that the count is on the same key as the write.
- *     The four pre-existing files it admits were read by hand (pre-audit A4): each counts its keyed rows, or a wider
- *     set, and raises on any remainder.
+ *   - Arm (e) proves the file RAISEs and that a count over module_constants names the SAME module_name literal as
+ *     each keyed write (Langston Step 4 C-2). It does not prove the count's other predicates match the write's, nor
+ *     that the RAISE sits on that count, nor a count built at run time; a GET DIAGNOSTICS ROW_COUNT check names no
+ *     module and is not admitted. The five files it admits were read by hand (pre-audit A4 for the four pre-existing):
+ *     each counts its keyed rows, or a wider set on the same module, and raises on any remainder.
  *   - Arm (d) proves a ledger INSERT is present, not that the inserted row is right; the ledger's own CHECKs
  *     (from = to - 1 for a bump, deploy_sha only on a runner row) and the boot ledger check carry that.
  *
@@ -124,9 +126,28 @@ const forwardNameOf = (rollbackName: string) => rollbackName.replace(/[-.]rollba
 const KEYED_WRITE = /(DELETE\s+FROM|UPDATE)\s+(public\.)?module_constants\b/i;
 const hasKeyedWrite = (sql: string) =>
   statements(sql).some((st) => KEYED_WRITE.test(st) && /\bWHERE\b[\s\S]*\bupdated_by\b/i.test(st));
+/** The module_name literals a statement names (`module_name = 'x'` or `module_name IN ('x', 'y')`). */
+const moduleNamesOf = (st: string): string[] => {
+  const out: string[] = [];
+  for (const m of st.matchAll(/\bmodule_name\s*=\s*'([^']+)'/gi)) out.push(m[1]);
+  for (const m of st.matchAll(/\bmodule_name\s+IN\s*\(([^)]*)\)/gi)) for (const q of m[1].matchAll(/'([^']+)'/g)) out.push(q[1]);
+  return out;
+};
+/**
+ * Arm (e)'s count check, keyed to the write (Langston Step 4 C-2): the file RAISEs, and EVERY module_name literal of
+ * EVERY updated_by-keyed module_constants write is named again by a `count(` over module_constants in one statement.
+ * A count over some other key (an epoch guard, another module) no longer satisfies it. A keyed write naming no
+ * module_name literal can never be satisfied, so it lands in the unchecked set.
+ */
 const hasCountCheck = (sql: string) => {
-  const s = stripComments(sql);
-  return /RAISE\s+EXCEPTION/i.test(s) && (/\bcount\s*\(/i.test(s) || /\bROW_COUNT\b/i.test(s));
+  if (!/RAISE\s+EXCEPTION/i.test(stripComments(sql))) return false;
+  const sts = statements(sql);
+  const keyed = sts.filter((st) => KEYED_WRITE.test(st) && /\bWHERE\b[\s\S]*\bupdated_by\b/i.test(st));
+  const counts = sts.filter((st) => /\bcount\s*\(/i.test(st) && /\bmodule_constants\b/i.test(st));
+  return keyed.every((st) => {
+    const mods = moduleNamesOf(st);
+    return mods.length > 0 && mods.every((m) => counts.some((c) => moduleNamesOf(c).includes(m)));
+  });
 };
 
 /**
@@ -268,8 +289,26 @@ describe('B-ROLLBACK-EPOCH-FORWARD P3 — the arms on known text (each control m
   it('(e) a keyed delete without a count is caught; with count + RAISE it passes', () => {
     const del = "DELETE FROM module_constants WHERE module_name = 'm' AND updated_by = 'x';";
     expect(hasKeyedWrite(del) && !hasCountCheck(del)).toBe(true);
-    const checked = `${del}\nDO $$ DECLARE n int; BEGIN SELECT count(*) INTO n FROM module_constants WHERE updated_by = 'x'; IF n > 0 THEN RAISE EXCEPTION 'left'; END IF; END $$;`;
+    const checked = `${del}\nDO $$ DECLARE n int; BEGIN SELECT count(*) INTO n FROM module_constants WHERE module_name = 'm'; IF n > 0 THEN RAISE EXCEPTION 'left'; END IF; END $$;`;
     expect(hasCountCheck(checked)).toBe(true);
     expect(hasKeyedWrite("DELETE FROM module_constants WHERE module_name = 'm';")).toBe(false); // not keyed on updated_by
+  });
+  it('(e) C-2: a count on another key does NOT satisfy it — the shape f2 passed on before the fold', () => {
+    const del = "DELETE FROM module_constants WHERE module_name = 'm' AND updated_by = 'x';";
+    const guard = "DO $$ DECLARE n int; BEGIN SELECT count(*) INTO n FROM module_constants WHERE module_name = 'calibration_epoch'; IF n <> 2 THEN RAISE EXCEPTION 'g'; END IF; END $$;";
+    expect(hasCountCheck(`${del}\n${guard}`)).toBe(false);
+    const otherTable = "DO $$ DECLARE n int; BEGIN SELECT count(*) INTO n FROM rtb_signals WHERE module_name = 'm'; IF n > 0 THEN RAISE EXCEPTION 'o'; END IF; END $$;";
+    expect(hasCountCheck(`${del}\n${otherTable}`)).toBe(false);
+    const noRaise = `${del}\nSELECT count(*) FROM module_constants WHERE module_name = 'm';`;
+    expect(hasCountCheck(noRaise)).toBe(false);
+  });
+  it('(e) C-2: a write over two modules needs a count naming each; a write naming no module is never admitted', () => {
+    const del = "DELETE FROM module_constants WHERE module_name IN ('m', 'n') AND updated_by = 'x';";
+    const one = "DO $$ DECLARE k int; BEGIN SELECT count(*) INTO k FROM module_constants WHERE module_name = 'm'; IF k > 0 THEN RAISE EXCEPTION 'l'; END IF; END $$;";
+    expect(hasCountCheck(`${del}\n${one}`)).toBe(false);
+    const both = one.replace("module_name = 'm'", "module_name IN ('m', 'n')");
+    expect(hasCountCheck(`${del}\n${both}`)).toBe(true);
+    const bare = "DELETE FROM module_constants WHERE updated_by = 'x';";
+    expect(hasCountCheck(`${bare}\n${one}`)).toBe(false);
   });
 });
