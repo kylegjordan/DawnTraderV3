@@ -111,7 +111,8 @@ its final: per-date p50 4.24–13.12 bps (median 6.71, sd 2.43, slope +0.11/day)
   recorded high on 8. That is why the first revision must never be read as the bar.
 
 **What this settles for the plan.** On the 105 exact cells the availability variant and the label-time variant take
-the SAME trade; they differ only in WHEN — the availability decision lands ~964 s after the signal bar's label instead
-of 60 s (≈ 904 s later), so the entry price moves. That difference is priced in P6/P7 from quotes, never assumed.
+the SAME trade; they differ only in WHEN — the availability decision lands ~964 s after the signal bar's label (cell p50
+964.0), while the label-time variant decides at the label itself (pre-audit `:232`), so it is ≈ 964 s later and the
+entry price moves. That difference is priced in P6/P7 from quotes, never assumed.
 The other 339 of the 444 xStock spot longs fall on dates with no warm ledger and stay **ASSUMED** at this
 distribution, labelled so wherever graded (Langston (c)).
