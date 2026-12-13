@@ -2,7 +2,17 @@
 
 **Batch:** B-VTS-REPLAY-GAPS (`#1265`, `#1266`; MASTER_PLAN OLD item 5). Owner CC-A (OLD Claude). Change-class: architecture.
 **Plan:** `Claude Comms and Packages/Scope Files/B_VTS_REPLAY_GAPS_PRE_AUDIT.md` §5, P-1 to P-7 (cleared round 3, Discord `1581609328815898697`).
-**Graded ref:** `origin/migration/aws-supabase`. The batch is two commits plus one merge:
+### Dispatch header (workflow-04, three fields)
+
+| # | field | value |
+|---|---|---|
+| i | **DECLARED CHANGE-CLASS** | `architecture` (scope header, `B_VTS_REPLAY_GAPS_SCOPE.md:3`) |
+| ii | **DOC SET FOR `architecture`** | SCOPE — **present**, `Claude Comms and Packages/Scope Files/B_VTS_REPLAY_GAPS_SCOPE.md` · PRE_AUDIT — **present**, `…/Scope Files/B_VTS_REPLAY_GAPS_PRE_AUDIT.md` · COMPLETION_REPORT — **absent, due Step 11** · BATCH_CATALOG — **absent, due Step 10** · PHASE_HISTORY — **absent, due Step 10** · SYSTEM_MANUAL — **absent, due Step 10** (replay labels, stores, units; Factor Calibration population, pre-audit §8) · SYSTEM_IMPACT_MAP — **absent, due Step 10** (B67.0 block, `:2166` `pnl_usd` → `pnl_fraction`, new writers, lock, table, retention spec) · STORAGE_POLICY — **present** (new `correlation_skip_daily` row, commit 2) · DELETED_COMPONENTS_LOG — **present** (duplicate classifier row, commit 1) · CHANGES_AND_FIXES, RUNNING_ISSUES (`#1265`/`#1266`), ADJUSTMENT_FRAMEWORK, POST_AUDIT_ROADMAP — **judged at Step 10** · PHASE_19_PLAN — **N/A, no row there** · SPRINT_TO_LIVE_PLAN — **judged at Step 10** (MASTER_PLAN OLD item 5) · MEMORY files + task list — **due Step 10** |
+| iii | **STEP-2 REFERENCE** | `Claude Comms and Packages/Scope Files/B_VTS_REPLAY_GAPS_PRE_AUDIT.md`, cleared round 3 (Discord `1581609328815898697`) |
+
+**ONE GATE: the code-diff review.** No design ruling is bundled; the four questions in §12 are about the diff as written.
+
+**Graded ref:** `origin/migration/aws-supabase` at or after `e81a1e94c` (this file). The batch is two commits plus one merge:
 
 | commit | what |
 |---|---|
