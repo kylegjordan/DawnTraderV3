@@ -1,0 +1,80 @@
+POOLED crypto_perp fit | bins -300..170 | argmin -10 (3.06 bps) | runner-up 0 (3.98) | edge 29.75/21.73 | INTERIOR | n@argmin 1048
+POOLED crypto_perp test | bins -300..170 | argmin -10 (2.60 bps) | runner-up 0 (3.26) | edge 24.80/18.84 | INTERIOR | n@argmin 813
+POOLED crypto_spot fit | bins -300..170 | argmin 0 (2.82 bps) | runner-up -10 (3.53) | edge 29.97/22.32 | INTERIOR | n@argmin 1999
+POOLED crypto_spot test | bins -300..170 | argmin 0 (2.47 bps) | runner-up -10 (3.11) | edge 26.25/19.78 | INTERIOR | n@argmin 1501
+POOLED xstock_perp fit | bins -300..170 | argmin -10 (8.52 bps) | runner-up -20 (8.81) | edge 25.76/21.89 | INTERIOR | n@argmin 7338
+POOLED xstock_perp test | bins -300..170 | argmin -20 (6.84 bps) | runner-up -10 (7.05) | edge 16.35/15.41 | INTERIOR | n@argmin 5593
+POOLED xstock_spot fit | bins 600..1190 | argmin 900 (5.16 bps) | runner-up 890 (6.03) | edge 43.45/38.72 | INTERIOR | n@argmin 7612
+POOLED xstock_spot test | bins 600..1190 | argmin 890 (4.09 bps) | runner-up 900 (4.25) | edge 33.99/30.97 | INTERIOR | n@argmin 4746
+SYMBOL crypto_perp fit PF_ETHUSD | bins -300..170 | argmin -10 (3.53 bps) | runner-up 0 (4.32) | edge 33.71/24.34 | INTERIOR | n@argmin 521
+SYMBOL crypto_perp fit PF_XBTUSD | bins -300..170 | argmin -10 (2.61 bps) | runner-up 0 (3.63) | edge 25.75/19.16 | INTERIOR | n@argmin 527
+SYMBOL crypto_perp test PF_ETHUSD | bins -300..170 | argmin -10 (2.87 bps) | runner-up 0 (3.51) | edge 26.09/19.99 | INTERIOR | n@argmin 406
+SYMBOL crypto_perp test PF_XBTUSD | bins -300..170 | argmin -10 (2.34 bps) | runner-up 0 (3.02) | edge 23.54/17.70 | INTERIOR | n@argmin 407
+SYMBOL crypto_spot fit BTC/USD | bins -300..170 | argmin 0 (2.67 bps) | runner-up -10 (3.06) | edge 26.44/19.95 | INTERIOR | n@argmin 1099
+SYMBOL crypto_spot fit ETH/USD | bins -300..170 | argmin 0 (2.99 bps) | runner-up -10 (4.09) | edge 34.23/25.13 | INTERIOR | n@argmin 900
+SYMBOL crypto_spot test BTC/USD | bins -300..170 | argmin 0 (2.36 bps) | runner-up -10 (2.73) | edge 24.78/18.42 | INTERIOR | n@argmin 846
+SYMBOL crypto_spot test ETH/USD | bins -300..170 | argmin 0 (2.61 bps) | runner-up -10 (3.61) | edge 28.14/21.58 | INTERIOR | n@argmin 655
+SYMBOL xstock_perp fit PF_AAPLXUSD | bins -300..170 | argmin -50 (8.59 bps) | runner-up -30 (8.66) | edge 15.70/16.15 | INTERIOR | n@argmin 1234
+SYMBOL xstock_perp fit PF_GOOGLXUSD | bins -300..170 | argmin -20 (9.61 bps) | runner-up -30 (9.75) | edge 23.78/21.72 | INTERIOR | n@argmin 1223
+SYMBOL xstock_perp fit PF_NVDAXUSD | bins -300..170 | argmin -10 (7.57 bps) | runner-up 0 (10.78) | edge 51.00/37.81 | INTERIOR | n@argmin 1221
+SYMBOL xstock_perp fit PF_QQQXUSD | bins -300..170 | argmin -30 (7.50 bps) | runner-up -20 (7.58) | edge 19.88/17.25 | INTERIOR | n@argmin 1209
+SYMBOL xstock_perp fit PF_SPYXUSD | bins -300..170 | argmin -30 (4.98 bps) | runner-up -40 (5.21) | edge 13.37/11.75 | INTERIOR | n@argmin 1218
+SYMBOL xstock_perp fit PF_TSLAXUSD | bins -300..170 | argmin -20 (10.51 bps) | runner-up -30 (11.07) | edge 30.58/26.55 | INTERIOR | n@argmin 1223
+SYMBOL xstock_perp test PF_AAPLXUSD | bins -300..170 | argmin -70 (5.79 bps) | runner-up -90 (5.88) | edge 7.17/8.64 | INTERIOR | n@argmin 944
+SYMBOL xstock_perp test PF_GOOGLXUSD | bins -300..170 | argmin -40 (7.87 bps) | runner-up -20 (7.89) | edge 18.92/17.81 | INTERIOR | n@argmin 914
+SYMBOL xstock_perp test PF_NVDAXUSD | bins -300..170 | argmin -10 (5.47 bps) | runner-up -20 (6.41) | edge 33.11/24.98 | INTERIOR | n@argmin 945
+SYMBOL xstock_perp test PF_QQQXUSD | bins -300..170 | argmin -20 (5.09 bps) | runner-up -30 (5.33) | edge 11.43/11.32 | INTERIOR | n@argmin 942
+SYMBOL xstock_perp test PF_SPYXUSD | bins -300..170 | argmin -60 (4.60 bps) | runner-up -120 (4.70) | edge 6.24/8.33 | INTERIOR | n@argmin 928
+SYMBOL xstock_perp test PF_TSLAXUSD | bins -300..170 | argmin -20 (10.24 bps) | runner-up -30 (10.29) | edge 21.21/21.17 | INTERIOR | n@argmin 930
+SYMBOL xstock_spot fit AAPL/USD | bins 600..1190 | argmin 900 (2.53 bps) | runner-up 890 (3.26) | edge 21.65/19.35 | INTERIOR | n@argmin 998
+SYMBOL xstock_spot fit ANT/USD | bins 600..1190 | argmin 900 (11.61 bps) | runner-up 890 (12.78) | edge 119.62/108.74 | INTERIOR | n@argmin 591
+SYMBOL xstock_spot fit GOOGL/USD | bins 600..1190 | argmin 900 (3.97 bps) | runner-up 890 (4.86) | edge 32.02/29.10 | INTERIOR | n@argmin 1011
+SYMBOL xstock_spot fit NVDA/USD | bins 600..1190 | argmin 900 (7.76 bps) | runner-up 890 (8.41) | edge 65.42/56.42 | INTERIOR | n@argmin 1011
+SYMBOL xstock_spot fit QQQ/USD | bins 600..1190 | argmin 900 (3.44 bps) | runner-up 890 (3.94) | edge 25.66/24.49 | INTERIOR | n@argmin 998
+SYMBOL xstock_spot fit SPCX/USD | bins 600..1190 | argmin 900 (6.87 bps) | runner-up 890 (8.23) | edge 54.40/47.52 | INTERIOR | n@argmin 1006
+SYMBOL xstock_spot fit SPY/USD | bins 600..1190 | argmin 900 (2.14 bps) | runner-up 890 (2.61) | edge 17.33/16.67 | INTERIOR | n@argmin 999
+SYMBOL xstock_spot fit TSLA/USD | bins 600..1190 | argmin 900 (5.56 bps) | runner-up 890 (6.91) | edge 42.23/36.20 | INTERIOR | n@argmin 998
+SYMBOL xstock_spot test AAPL/USD | bins 600..1190 | argmin 890 (1.83 bps) | runner-up 900 (2.05) | edge 13.22/11.73 | INTERIOR | n@argmin 586
+SYMBOL xstock_spot test ANT/USD | bins 600..1190 | argmin 890 (9.45 bps) | runner-up 900 (9.95) | edge 83.89/76.88 | INTERIOR | n@argmin 597
+SYMBOL xstock_spot test GOOGL/USD | bins 600..1190 | argmin 900 (3.19 bps) | runner-up 890 (3.51) | edge 29.93/27.18 | INTERIOR | n@argmin 584
+SYMBOL xstock_spot test NVDA/USD | bins 600..1190 | argmin 890 (5.20 bps) | runner-up 900 (5.54) | edge 46.66/40.16 | INTERIOR | n@argmin 587
+SYMBOL xstock_spot test QQQ/USD | bins 600..1190 | argmin 890 (2.25 bps) | runner-up 900 (2.26) | edge 18.10/17.43 | INTERIOR | n@argmin 602
+SYMBOL xstock_spot test SPCX/USD | bins 600..1190 | argmin 890 (4.44 bps) | runner-up 900 (5.07) | edge 33.49/30.84 | INTERIOR | n@argmin 593
+SYMBOL xstock_spot test SPY/USD | bins 600..1190 | argmin 900 (1.42 bps) | runner-up 890 (1.47) | edge 10.73/10.06 | INTERIOR | n@argmin 592
+SYMBOL xstock_spot test TSLA/USD | bins 600..1190 | argmin 890 (4.52 bps) | runner-up 900 (4.57) | edge 35.87/33.82 | INTERIOR | n@argmin 593
+DAYS crypto_perp fit PF_ETHUSD 9 11-17,11-18,11-19,11-20,11-21,11-22,11-23,11-24,11-25
+DAYS crypto_perp fit PF_XBTUSD 9 11-17,11-18,11-19,11-20,11-21,11-22,11-23,11-24,11-25
+DAYS crypto_perp test PF_ETHUSD 7 11-26,11-27,11-28,11-29,11-30,12-01,12-02
+DAYS crypto_perp test PF_XBTUSD 7 11-26,11-27,11-28,11-29,11-30,12-01,12-02
+DAYS crypto_spot fit BTC/USD 9 11-17,11-18,11-19,11-20,11-21,11-22,11-23,11-24,11-25
+DAYS crypto_spot fit ETH/USD 9 11-17,11-18,11-19,11-20,11-21,11-22,11-23,11-24,11-25
+DAYS crypto_spot test BTC/USD 7 11-26,11-27,11-28,11-29,11-30,12-01,12-02
+DAYS crypto_spot test ETH/USD 7 11-26,11-27,11-28,11-29,11-30,12-01,12-02
+DAYS xstock_perp fit PF_AAPLXUSD 9 11-17,11-18,11-19,11-20,11-21,11-22,11-23,11-24,11-25
+DAYS xstock_perp fit PF_GOOGLXUSD 9 11-17,11-18,11-19,11-20,11-21,11-22,11-23,11-24,11-25
+DAYS xstock_perp fit PF_NVDAXUSD 9 11-17,11-18,11-19,11-20,11-21,11-22,11-23,11-24,11-25
+DAYS xstock_perp fit PF_QQQXUSD 9 11-17,11-18,11-19,11-20,11-21,11-22,11-23,11-24,11-25
+DAYS xstock_perp fit PF_SPYXUSD 9 11-17,11-18,11-19,11-20,11-21,11-22,11-23,11-24,11-25
+DAYS xstock_perp fit PF_TSLAXUSD 9 11-17,11-18,11-19,11-20,11-21,11-22,11-23,11-24,11-25
+DAYS xstock_perp test PF_AAPLXUSD 7 11-26,11-27,11-28,11-29,11-30,12-01,12-02
+DAYS xstock_perp test PF_GOOGLXUSD 7 11-26,11-27,11-28,11-29,11-30,12-01,12-02
+DAYS xstock_perp test PF_NVDAXUSD 7 11-26,11-27,11-28,11-29,11-30,12-01,12-02
+DAYS xstock_perp test PF_QQQXUSD 7 11-26,11-27,11-28,11-29,11-30,12-01,12-02
+DAYS xstock_perp test PF_SPYXUSD 7 11-26,11-27,11-28,11-29,11-30,12-01,12-02
+DAYS xstock_perp test PF_TSLAXUSD 7 11-26,11-27,11-28,11-29,11-30,12-01,12-02
+DAYS xstock_spot fit AAPL/USD 7 11-17,11-18,11-19,11-20,11-23,11-24,11-25
+DAYS xstock_spot fit ANT/USD 4 11-20,11-23,11-24,11-25
+DAYS xstock_spot fit GOOGL/USD 7 11-17,11-18,11-19,11-20,11-23,11-24,11-25
+DAYS xstock_spot fit NVDA/USD 7 11-17,11-18,11-19,11-20,11-23,11-24,11-25
+DAYS xstock_spot fit QQQ/USD 7 11-17,11-18,11-19,11-20,11-23,11-24,11-25
+DAYS xstock_spot fit SPCX/USD 7 11-17,11-18,11-19,11-20,11-23,11-24,11-25
+DAYS xstock_spot fit SPY/USD 7 11-17,11-18,11-19,11-20,11-23,11-24,11-25
+DAYS xstock_spot fit TSLA/USD 7 11-17,11-18,11-19,11-20,11-23,11-24,11-25
+DAYS xstock_spot test AAPL/USD 4 11-27,11-30,12-01,12-02
+DAYS xstock_spot test ANT/USD 4 11-27,11-30,12-01,12-02
+DAYS xstock_spot test GOOGL/USD 4 11-27,11-30,12-01,12-02
+DAYS xstock_spot test NVDA/USD 4 11-27,11-30,12-01,12-02
+DAYS xstock_spot test QQQ/USD 4 11-27,11-30,12-01,12-02
+DAYS xstock_spot test SPCX/USD 4 11-27,11-30,12-01,12-02
+DAYS xstock_spot test SPY/USD 4 11-27,11-30,12-01,12-02
+DAYS xstock_spot test TSLA/USD 4 11-27,11-30,12-01,12-02

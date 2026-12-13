@@ -16,7 +16,7 @@
 --
 -- No epoch moves here and no ledger row is written. lock_timeout 5 s, so a wedged ALTER fails the deploy (dt-deploy
 -- then does not restart) instead of stalling.
--- Rollback: 2026-12-13-b-rollback-epoch-forward-basis-check-rollback.sql (it refuses while any 'operator-run' row exists).
+-- Rollback: 2026-12-13-b-epoch-ledger-basis-check-rollback.sql (it refuses while any 'operator-run' row exists).
 
 BEGIN;
 

@@ -11,7 +11,7 @@
 --   bump, or the creation row it made) or a later rollback's bump. One cell owned and another not refuses the whole file:
 --   a later batch's boundary on any cell would be buried.
 -- ★ IT NEEDS the epoch ledger (2026-12-07-b-epoch-parity-fence-a.sql) and its 'operator-run' basis
---   (2026-12-13-b-rollback-epoch-forward-basis-check.sql). Without either it refuses: with no ledger it cannot prove whose
+--   (2026-12-13-b-epoch-ledger-basis-check.sql). Without either it refuses: with no ledger it cannot prove whose
 --   step is latest, so it does not guess.
 -- ★ IT DELETES THE FORWARD MIGRATION'S `_migrations` ROW (column `name`, scripts/db-migrate.ts), so a later redeploy of
 --   the batch runs the forward file again and bumps again. A second run of this file therefore refuses.
@@ -40,7 +40,7 @@ BEGIN
   WHERE c.conrelid = 'public.calibration_epoch_boundaries'::regclass
     AND c.conname = 'calibration_epoch_boundaries_basis_check';
   IF def IS NULL OR position('operator-run' IN def) = 0 THEN
-    RAISE EXCEPTION '[8a-P4b epoch rollback] the epoch ledger does not accept the operator-run basis yet (apply 2026-12-13-b-rollback-epoch-forward-basis-check.sql first), refusing';
+    RAISE EXCEPTION '[8a-P4b epoch rollback] the epoch ledger does not accept the operator-run basis yet (apply 2026-12-13-b-epoch-ledger-basis-check.sql first), refusing';
   END IF;
   SELECT count(*) INTO n FROM _migrations WHERE name = '2026-09-18-b-price-side-8a-p4b-paper-xstock-epoch.sql';
   IF n <> 1 THEN
@@ -97,7 +97,7 @@ CROSS JOIN LATERAL (
 WHERE b.asset_class = 'xstock_spot' AND b.constant_name IN ('paper_sim', 'vts');
 
 UPDATE module_constants
-SET value = to_jsonb((value)::text::numeric + 1), updated_by = 'b-price-side-8a-p4b-rollback'
+SET value = to_jsonb((value)::text::numeric + 1), updated_by = 'b-price-side-8a-p4b-rollback', updated_at = now()
 WHERE module_name = 'calibration_epoch' AND exchange = '*' AND strategy = '*' AND regime = '*'
   AND asset_class = 'xstock_spot' AND constant_name IN ('paper_sim', 'vts');
 

@@ -1,5 +1,5 @@
 -- ═════════════════════════════════════════════════════════════════════════════
--- ROLLBACK for 2026-12-13-b-rollback-epoch-forward-basis-check.sql (B-ROLLBACK-EPOCH-FORWARD, row 121, P7 / C-3).
+-- ROLLBACK for 2026-12-13-b-epoch-ledger-basis-check.sql (B-ROLLBACK-EPOCH-FORWARD, row 121, P7 / C-3).
 --
 -- Puts calibration_epoch_boundaries_basis_check back to fence-a's four values, without 'operator-run'.
 --
@@ -10,6 +10,7 @@
 -- what replaces them; this file never deletes one.
 --
 -- No code writes 'operator-run' rows (only the nine epoch-moving rollback files do), so no deploy order applies.
+-- Run it BEFORE 2026-12-07-b-epoch-parity-fence-a-rollback.sql, which refuses while this file's _migrations row exists.
 -- Removing the _migrations row is part of the rollback, so a later re-apply runs.
 -- ═════════════════════════════════════════════════════════════════════════════
 
@@ -34,7 +35,7 @@ ALTER TABLE calibration_epoch_boundaries DROP CONSTRAINT calibration_epoch_bound
 ALTER TABLE calibration_epoch_boundaries ADD CONSTRAINT calibration_epoch_boundaries_basis_check CHECK (deployed_at_basis IN
   ('runner', 'runner-unstamped', '_migrations.applied_at', 'provenance-unknown-pre-ledger'));
 
-DELETE FROM _migrations WHERE name = '2026-12-13-b-rollback-epoch-forward-basis-check.sql';
+DELETE FROM _migrations WHERE name = '2026-12-13-b-epoch-ledger-basis-check.sql';
 
 DO $check$
 DECLARE
@@ -48,7 +49,7 @@ BEGIN
   IF def IS NULL OR position('operator-run' IN def) > 0 THEN
     RAISE EXCEPTION 'B-ROLLBACK-EPOCH-FORWARD rollback: the basis CHECK is not back to the four values (%)', def;
   END IF;
-  SELECT count(*) INTO n FROM _migrations WHERE name = '2026-12-13-b-rollback-epoch-forward-basis-check.sql';
+  SELECT count(*) INTO n FROM _migrations WHERE name = '2026-12-13-b-epoch-ledger-basis-check.sql';
   IF n <> 0 THEN
     RAISE EXCEPTION 'B-ROLLBACK-EPOCH-FORWARD rollback: the forward migration is still recorded in _migrations';
   END IF;

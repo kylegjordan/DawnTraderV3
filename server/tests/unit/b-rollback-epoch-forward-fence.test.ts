@@ -86,7 +86,7 @@ const EPOCH_MENTION_ROLLBACKS = [
   '2026-12-06-b-netev-refusal-instrument-rollback.sql',          // a calibration_epoch COLUMN, dropped
   '2026-12-07-b-epoch-parity-fence-a-rollback.sql',              // drops the ledger table and the stamp columns
   '2026-12-07-b-epoch-parity-fence-a2-shadow-source-rollback.sql', // filters on the stamp column
-  '2026-12-13-b-rollback-epoch-forward-basis-check-rollback.sql',  // narrows the ledger's basis CHECK back to four
+  '2026-12-13-b-epoch-ledger-basis-check-rollback.sql',  // narrows the ledger's basis CHECK back to four
 ];
 
 /** The nine that move an epoch: every epoch-mention rollback above except the last four. */
@@ -95,7 +95,7 @@ const EPOCH_MOVING_ROLLBACKS = EPOCH_MENTION_ROLLBACKS.slice(0, 9);
 /**
  * Epoch-moving rollbacks exempt from arm (d), the ledger INSERT. Commit 1 listed seven here while the ledger's
  * deployed_at_basis CHECK had no 'operator-run'; commit 2 (P7) widened the CHECK
- * (2026-12-13-b-rollback-epoch-forward-basis-check.sql) and gave all seven their INSERT, so the list is EMPTY.
+ * (2026-12-13-b-epoch-ledger-basis-check.sql) and gave all seven their INSERT, so the list is EMPTY.
  * ⛔ IT STAYS EMPTY: the test below fails on any entry, so a new epoch-moving rollback cannot be admitted without its row.
  */
 const PENDING_LEDGER_INSERT: string[] = [];
@@ -207,7 +207,7 @@ describe('B-ROLLBACK-EPOCH-FORWARD P3 — the rollback population', () => {
       '2026-07-14-p19-b8-5-strategy-gates-crypto-seed.rollback.sql',
       '2026-07-15-p19-b8-5-exploration-lane.rollback.sql',
       '2026-09-03-b-xstock-feed-sanity-rollback.sql',
-      '2026-12-13-b-rollback-epoch-forward-basis-check-rollback.sql',
+      '2026-12-13-b-epoch-ledger-basis-check-rollback.sql',
     ]) expect(names, `the walk does not see ${n}`).toContain(n);
   });
 

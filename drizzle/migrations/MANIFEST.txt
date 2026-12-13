@@ -279,4 +279,4 @@
 2026-12-11-b-xstock-bar-availability-window-r2doubleprime.sql
 2026-12-13-b-vts-replay-gaps-open-trade-wait.sql
 2026-12-13-b-vts-replay-gaps-correlation-skip.sql
-2026-12-13-b-rollback-epoch-forward-basis-check.sql
+2026-12-13-b-epoch-ledger-basis-check.sql

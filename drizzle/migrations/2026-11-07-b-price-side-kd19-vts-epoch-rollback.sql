@@ -10,7 +10,7 @@
 --   bump, or the creation row it made) or a later rollback's bump. One cell owned and another not refuses the whole file:
 --   a later batch's boundary on any cell would be buried.
 -- ★ IT NEEDS the epoch ledger (2026-12-07-b-epoch-parity-fence-a.sql) and its 'operator-run' basis
---   (2026-12-13-b-rollback-epoch-forward-basis-check.sql). Without either it refuses: with no ledger it cannot prove whose
+--   (2026-12-13-b-epoch-ledger-basis-check.sql). Without either it refuses: with no ledger it cannot prove whose
 --   step is latest, so it does not guess.
 -- ★ IT DELETES THE FORWARD MIGRATION'S `_migrations` ROW (column `name`, scripts/db-migrate.ts), so a later redeploy of
 --   the batch runs the forward file again and bumps again. A second run of this file therefore refuses.
@@ -39,7 +39,7 @@ BEGIN
   WHERE c.conrelid = 'public.calibration_epoch_boundaries'::regclass
     AND c.conname = 'calibration_epoch_boundaries_basis_check';
   IF def IS NULL OR position('operator-run' IN def) = 0 THEN
-    RAISE EXCEPTION '[KD-19 epoch rollback] the epoch ledger does not accept the operator-run basis yet (apply 2026-12-13-b-rollback-epoch-forward-basis-check.sql first), refusing';
+    RAISE EXCEPTION '[KD-19 epoch rollback] the epoch ledger does not accept the operator-run basis yet (apply 2026-12-13-b-epoch-ledger-basis-check.sql first), refusing';
   END IF;
   SELECT count(*) INTO n FROM _migrations WHERE name = '2026-11-07-b-price-side-kd19-vts-epoch.sql';
   IF n <> 1 THEN

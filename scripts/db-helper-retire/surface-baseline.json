@@ -311,6 +311,12 @@
       }
     },
     {
+      "path": "scripts/dt-deploy.sh",
+      "markers": {
+        "dt_sql": 13
+      }
+    },
+    {
       "path": "scripts/measure-gate/test-guard-result-shape.mjs",
       "markers": {
         "direct_psql": 4
@@ -331,7 +337,7 @@
     {
       "path": "scripts/test-dt-deploy-windows.py",
       "markers": {
-        "dt_sql": 2
+        "dt_sql": 12
       }
     },
     {
@@ -606,7 +612,7 @@
     {
       "path": "server/tests/integration/b-rollback-epoch-forward-db.test.ts",
       "markers": {
-        "database_url": 2,
+        "database_url": 3,
         "node_postgres_constructor": 2
       }
     },

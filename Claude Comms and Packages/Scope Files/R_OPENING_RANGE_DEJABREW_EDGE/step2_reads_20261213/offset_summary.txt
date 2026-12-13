@@ -1,0 +1,33 @@
+rows 3510
+days_with_data crypto_perp fit 7 ['2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-24', '2026-11-25']
+days_with_data crypto_perp test 5 ['2026-11-26', '2026-11-27', '2026-11-28', '2026-12-01', '2026-12-02']
+days_with_data crypto_spot fit 7 ['2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-24', '2026-11-25']
+days_with_data crypto_spot test 5 ['2026-11-26', '2026-11-27', '2026-11-28', '2026-12-01', '2026-12-02']
+days_with_data xstock_perp fit 7 ['2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-24', '2026-11-25']
+days_with_data xstock_perp test 5 ['2026-11-26', '2026-11-27', '2026-11-28', '2026-12-01', '2026-12-02']
+days_with_data xstock_spot fit 6 ['2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-24', '2026-11-25']
+days_with_data xstock_spot test 3 ['2026-11-27', '2026-12-01', '2026-12-02']
+
+POOLED per class/window: argmin k, bps at argmin, bps at k=0, k=15, n at argmin
+crypto_spot fit argmin 0 bps 7.74 | k0 7.74 k1 15.81 k-1 7.85 k15 56.11 k16 57.38 | n 1260
+crypto_spot test argmin 0 bps 6.4 | k0 6.4 k1 13.52 k-1 6.43 k15 48.92 k16 50.5 | n 900
+crypto_perp fit argmin -1 bps 7.59 | k0 8.5 k1 16.3 k-1 7.59 k15 56.16 k16 57.41 | n 1260
+crypto_perp test argmin -1 bps 6.45 | k0 6.83 k1 13.71 k-1 6.45 k15 48.76 k16 50.31 | n 900
+xstock_perp fit argmin -1 bps 8.95 | k0 12.73 k1 18.91 k-1 8.95 k15 55.82 k16 57.49 | n 1260
+xstock_perp test argmin -1 bps 7.26 | k0 9.98 k1 14.28 k-1 7.26 k15 31.04 k16 31.59 | n 900
+xstock_spot fit argmin 15 bps 8.42 | k0 67.94 k1 65.97 k-1 69.82 k15 8.42 k16 17.67 | n 1080
+xstock_spot test argmin 14 bps 7.27 | k0 50.18 k1 48.98 k-1 51.63 k15 7.95 k16 15.67 | n 540
+
+PER SYMBOL: argmin k (bps) fit vs test, and test bps at the FIT argmin
+crypto_perp PF_ETHUSD fit k -1 8.3 | test k -1 6.83 | test@fitk 6.83
+crypto_perp PF_SOLUSD fit k -1 8.04 | test k -1 6.74 | test@fitk 6.74
+crypto_perp PF_XBTUSD fit k -1 6.43 | test k -1 5.77 | test@fitk 5.77
+crypto_spot BTC/USD fit k -1 6.55 | test k -1 5.69 | test@fitk 5.69
+crypto_spot ETH/USD fit k -1 8.26 | test k 0 6.68 | test@fitk 6.71
+crypto_spot SOL/USD fit k 0 8.04 | test k 0 6.63 | test@fitk 6.63
+xstock_perp PF_NVDAXUSD fit k -1 11.63 | test k -1 7.73 | test@fitk 7.73
+xstock_perp PF_SPYXUSD fit k -1 4.55 | test k -2 4.56 | test@fitk 4.68
+xstock_perp PF_TSLAXUSD fit k -1 10.68 | test k -1 9.37 | test@fitk 9.37
+xstock_spot NVDA/USD fit k 15 12.5 | test k 14 10.45 | test@fitk 11.69
+xstock_spot SPY/USD fit k 15 3.71 | test k 14 2.79 | test@fitk 2.98
+xstock_spot TSLA/USD fit k 15 9.05 | test k 14 8.57 | test@fitk 9.2
