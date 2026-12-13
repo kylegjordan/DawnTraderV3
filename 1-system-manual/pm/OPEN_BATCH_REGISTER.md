@@ -89,6 +89,7 @@ Open rows: 15
 | B-TOKEN-WATCH-FOLLOWUP-MEMORY | Token-watch follow-up runs and memory. | Step 9 · observation | Grade 12-12 06:00Z (INFRA item 1; over-cap tolerated, KD-217) | `423b2eca0` 2026-12-07 |
 | B-HELSINKI-DISK-RETENTION | Helsinki disk retention. | Step 6 (plan) · observation window | Item 9 window 12-11 05:38Z to 12-13 05:54Z (INFRA item 2) | `f3a7c153a` 2026-12-06 (latest Step commit: Step 3) |
 | R-KRAKEN-OPENING-RANGE (19a) | Opening Range research (edge-finding method, KD-216). | Step 2 · active | Acquisition by Dec 9 00:00Z; OLD holds custody, expiry Dec 11 (INFRA item 3) | `a813e885a` 2026-12-03 |
+| R-OPENING-RANGE-DEJABREW-EDGE (19c) | Early edge read on Opening Range and DejaBrew: practitioner baseline, early before-fee signs, read-out for Kyle (KD-236..238). | not started · placed | Infra 5a: in waits now, main item when 19b closes | DECISIONS KD-237 2026-12-13 |
 | B-TOKEN-WATCH | Token-watch free-tier capture / research. | Step 7 · parked (after live) | Return: after live | MASTER_PLAN §3; INFRA item 3 |
 | B-BIRTHCAP-OFF-GUARD (19b) | Birth-cap off guard. | Step 5 · active | Step 6 deploy next (INFRA item 5) | `08256e343` 2026-12-07 |
 | B-LEARNING-SYSTEM-CENSUS (row 77) | Learning-system census. | no Step commit · waiting | INFRA item 7, after row 78 census | MASTER_PLAN §2; no commit subject |

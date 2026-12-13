@@ -200,6 +200,15 @@ jobs:
           bash -n comms-infra/security/fail2ban/verify-live-ban.sh
           bash comms-infra/security/fail2ban/verify-live-ban.sh self-test
 
+      - name: Helsinki /tmp remover tests
+        # B-HELSINKI-DISK-RETENTION item 9 fold-in. Its own step (Langston 1581629273775542283): inside the
+        # access-hardening block a red here would abort that step under bash -e and silently skip the checks after it.
+        # Root because the suite chowns fixtures to other users; every scenario calls fresh() first, which re-points
+        # the tool's paths under $HOME (never the real /tmp).
+        if: ${{ !cancelled() }}
+        run: |
+          sudo python3 comms-infra/helsinki/tests/test_helsinki_tmp_retention.py
+
       - name: Token-watch storage tests
         # B-TOKEN-WATCH-STORAGE (Langston, Step 4 part 2 re-review): the due prune, the feed-watch probe and the
         # installer's fences had no CI carrier. Stdlib only; the suite makes its own store root under tempfile.

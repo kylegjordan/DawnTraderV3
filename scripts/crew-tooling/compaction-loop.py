@@ -16,8 +16,9 @@ start, end = sys.argv[1], sys.argv[2]
 G = collections.Counter()
 for arg in sys.argv[3:]:
     alias, path = arg.split("=", 1)
-    fh = open(path, "rb"); fh.seek(0, 2); n = fh.tell(); fh.seek(max(0, n - 96 * 1024 * 1024))
-    lines = fh.read().decode("utf-8", "replace").split("\n")[1:]
+    fh = open(path, "rb"); fh.seek(0, 2); n = fh.tell(); off = max(0, n - 96 * 1024 * 1024); fh.seek(off)
+    lines = fh.read().decode("utf-8", "replace").split("\n")
+    if off > 0: lines = lines[1:]  # drop the partial first line only when the read starts mid-file (Langston OBJ-2 r2)
     first_ts = None; comps = []; firsts = []; parts = collections.Counter(); seen = set()
     tot = first_cost = sum_lo = sum_hi = 0.0; calls = 0; cur = None
     for l in lines:

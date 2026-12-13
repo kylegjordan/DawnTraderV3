@@ -11554,18 +11554,23 @@ Two separate migration directories exist:
 
 ### Migration Management
 
-- **Primary method**: `drizzle-kit push` (pushes schema directly to database — no migration files generated)
-- **Migration journal**: Only 2 entries tracked in `_journal.json` (0000 and 0001). The 2025 date-based files and all `drizzle/migrations/` files are NOT in the journal
-- **No down migrations**: No rollback files exist. Migrations are forward-only
-- **No migration runner in code**: The server does not run migrations on startup. `drizzle-kit push` is the sole mechanism
-- **`db:push` script**: The only migration-related npm script
+*(Rewritten 2026-12-13, B-ROLLBACK-EPOCH-FORWARD P5, from the code at the ref. The previous text described the pre-B65.1 era: `drizzle-kit push` as the sole mechanism, no rollback files, no runner. All three were false.)*
+
+- **The runner is `scripts/db-migrate.ts`** (`npm run db:migrate`, since B65.1-HF3, 2026-04-23). It replaced `drizzle-kit push` for deployments because the kit's introspector cannot parse the database's PostgreSQL array column defaults. It applies SQL files from `drizzle/migrations/` and records each applied name in the database table `_migrations`, so a re-run applies nothing twice.
+- **Order is `drizzle/migrations/MANIFEST.txt`, required, with no fallback** (B-NEW-43, 2026-05-23). The runner hard-fails if the manifest is missing, if a forward file on disk is absent from it, or if it lists any rollback file. Pending = manifest entries with no `_migrations` row.
+- **The deploy runs it.** `dt-deploy` calls `npm run db:migrate` after the build and before the restart, so new code never starts against a database missing its migration.
+- **Migration files are gitignored and force-added** (`git add -f`). A new forward file gets a manifest line; a rollback file is committed too but never listed.
+- **Rollback files exist and are hand-run.** Named `<forward>-rollback.sql` (four older files use `.rollback.sql`), committed beside their forward file. The runner never applies one. An operator runs it as part of putting back the code it belongs to, in reverse order, and each one deletes its forward file's `_migrations` row, so the forward file would re-apply on a later forward deploy.
+- **A rollback never moves a calibration epoch backward.** Where the forward file raised an epoch, the rollback raises it once more and writes a ledger row, so data from the rolled-back period is never pooled with data from either side of it. That ledger row's `kd207_verdict` is COPIED from the forward bump it reverses, never freshly ruled, and its `deployed_at_basis = 'operator-run'` is the machine-readable marker of that: a reader separating ruled verdicts from copied ones filters on that column, not on the citation text (Langston Step 4, 2026-12-13). The rule is CALIBRATION EPOCHS rule 9 in `ADJUSTMENT_FRAMEWORK.md`; the file-text fence is `server/tests/unit/b-rollback-epoch-forward-fence.test.ts`.
+- **What is not yet enforced (B-ROLLBACK-EPOCH-FORWARD commit 2):** nothing compares the target version's manifest with what the database has applied, so a deploy of an older version over a database that still holds a newer migration is not refused today. Commit 2 adds that refusal to `dt-deploy`.
+- **`migrations/` (the older directory)** holds the Drizzle Kit journal with two entries (`0000`, `0001`) and two 2025 date-named files. It is historical; the runner does not read it. `db:push` (`drizzle-kit push`) still exists as an npm script and is not the deploy path.
 
 ### Migration Concerns
 
-1. **Dual directories**: `migrations/` and `drizzle/migrations/` create confusion about which is canonical
-2. **Untracked migrations**: 7 of 9 migration files are not in the Drizzle Kit journal
-3. **Push-based workflow**: `drizzle-kit push` compares schema.ts to live DB and pushes changes directly — no review step, no staging
-4. **No rollback capability**: Forward-only migrations with no `down()` functions
+1. **Dual directories**: `migrations/` (historical, Drizzle Kit journal) and `drizzle/migrations/` (the runner's, manifest-ordered) — only the second is applied by deploys.
+2. **The schema cannot be rebuilt from the Drizzle Kit journal alone**: it holds two entries; the manifest is the ordered record from staging's `_migrations.applied_at`.
+3. **Backward deploys are unguarded until commit 2** (above).
+4. **Four epoch-moving forward files have no rollback file** (the 2026-06-10 epoch seed, `2026-06-11c-b5-amr-body`, `2026-06-12a-b5-evgap-units-epoch`, `2026-09-02-fg2-obj5c-vts-epoch-bump`). Undoing one is a new forward change, not a rollback.
 5. **162 KB initial migration**: The initial schema DDL is a single massive file, making it hard to audit what was in the original schema vs. what was added later
 
 ---
