@@ -43,7 +43,7 @@ Open rows: 6
 
 | batch id | what it is for | step N of 11 | waiting on | last evidence |
 |---|---|---|---|---|
-| B-VTS-CRYPTO-DI-CARRY (row 99a) | Give crypto VTS trades the real DI from the FX5 scanner. | not started · Step 1 next | Return: NEW item 6, wait-fill from row 103 safe boundary; lands before row 100 | KD-240 2026-12-14 |
+| B-VTS-CRYPTO-DI-CARRY (row 99a) | Give crypto VTS trades the real DI from the FX5 scanner. | not started · Step 1 next | Return: NEW item 6, wait-fill from row 103 safe boundary; lands before row 100 | KD-240 2026-12-13 |
 | B-ENTRY-GATE (#1224) | Entry refused when the price has moved too far or profit after fees is not positive. | Step 11 · observation | Return: NEW item 1, KD-149 binding read after 12-07 21:00Z and before 12-08 09:00Z | `944ced995`, `4c5e406f4` 2026-12-01 |
 | B-ACCUMULATION-GATE (row 125) | Define what data the calibration cells may count. | Step 11 · observation (Part A); Part B waiting | Part B after row 100 (NEW item 2) | `eaf55026b` 2026-12-07 |
 | B-RTB-PROMOTION-RETRY-STORM (2a, row 9j, #1136) | Hold, classify, charge or park a refused promotion. | Step 5 done (plan) · waiting | Return: NEW item 3, KD-185 staging order, held deploy | `84fbe7558` 2026-12-04 (latest Step commit: Step 4) |
