@@ -9,7 +9,9 @@
 -- Read sync via the warmed B72 cache ('calibration_epoch' in PREFETCH_MODULES);
 -- missing row = hard-fail at read (no silent fallback).
 --
--- Rollback: DELETE FROM module_constants WHERE module_name = 'calibration_epoch';
+-- Rollback: none, and never a delete. An epoch only moves forward, rollback included --
+-- see 1-system-manual/ADJUSTMENT_FRAMEWORK.md, CALIBRATION EPOCHS rule 9
+-- (B-ROLLBACK-EPOCH-FORWARD, #1045). Deleting these rows would wipe every epoch.
 
 INSERT INTO module_constants (
   module_name, exchange, asset_class, strategy, regime, constant_name, value, updated_by

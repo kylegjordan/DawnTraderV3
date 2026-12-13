@@ -13,7 +13,7 @@
  *   - It reads migration FILES. A hand UPDATE on the database never passes through a file and is invisible here —
  *     4 of the 20 recorded bumps were exactly that (pre-audit F-1). The boot ledger check (P7.4/P7.5,
  *     startup/calibration-epoch-ledger-check.ts) is the detector for that class.
- *   - The writer pattern is statement-level text: an INSERT or UPDATE of module_constants whose statement text (up to
+ *   - The writer pattern is statement-level text: an INSERT, UPDATE or DELETE of module_constants whose statement text (up to
  *     the next `;`) carries the literal 'calibration_epoch'. A write that builds the module name at run time
  *     (EXECUTE format(...), a parameter) does not match it. To keep that blind spot from passing silently, any file that
  *     names both `module_constants` and the literal 'calibration_epoch' but is NOT classified a writer must be a
@@ -22,10 +22,10 @@
  *     back-fill migration and at boot) proves the chain reconciles to the live values.
  */
 import { describe, expect, it } from 'vitest';
-import { readFileSync, readdirSync } from 'fs';
+import { readFileSync } from 'fs';
 import { join } from 'path';
+import { MIGRATIONS, classify, forwardFiles, stripComments } from '../helpers/epoch-migration-classify';
 
-const MIGRATIONS = join(__dirname, '..', '..', '..', 'drizzle', 'migrations');
 const LEDGER_FILE = '2026-12-07-b-epoch-parity-fence-a.sql';
 
 /** The sixteen forward files that predate the ledger (pre-audit A7.1), FROZEN. */
@@ -63,24 +63,9 @@ const REVIEWED_NON_WRITER_MENTIONS = [
   LEDGER_FILE,
 ];
 
-const stripComments = (sql: string) =>
-  sql.replace(/\r\n/g, '\n').split('\n').map((l) => l.replace(/--.*$/, '')).join('\n');
-
-const WRITES_EPOCH = /(INSERT\s+INTO|UPDATE)\s+(public\.)?module_constants\b[^;]*'calibration_epoch'/i;
-const WRITES_LEDGER = /INSERT\s+INTO\s+(public\.)?calibration_epoch_boundaries\b/i;
-const NAMES_BOTH = (s: string) => /\bmodule_constants\b/.test(s) && /'calibration_epoch'/.test(s);
-
-export function classify(sql: string) {
-  const s = stripComments(sql);
-  return { writesEpoch: WRITES_EPOCH.test(s), writesLedger: WRITES_LEDGER.test(s), namesBoth: NAMES_BOTH(s) };
-}
-
-function forwardFiles(): Array<{ name: string; sql: string }> {
-  return readdirSync(MIGRATIONS)
-    .filter((n) => n.endsWith('.sql') && !n.endsWith('-rollback.sql'))
-    .sort()
-    .map((name) => ({ name, sql: readFileSync(join(MIGRATIONS, name), 'utf8') }));
-}
+// The predicates and the file walk live in ../helpers/epoch-migration-classify.ts (B-ROLLBACK-EPOCH-FORWARD P3), shared
+// with the rollback fence. Two changes came with the move: the writer pattern also matches DELETE (a deleted epoch row
+// is a backward move), and the forward walk now excludes BOTH rollback naming forms, `-rollback.sql` and `.rollback.sql`.
 
 describe('B-EPOCH-PARITY-FENCE P7.6 — every epoch-writing migration writes the ledger', () => {
   it('positive control: the walk finds migrations and the ledger file', () => {
