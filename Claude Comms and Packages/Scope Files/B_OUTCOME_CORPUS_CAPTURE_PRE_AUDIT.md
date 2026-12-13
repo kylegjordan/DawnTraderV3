@@ -96,7 +96,7 @@ Every scheduler or start path that writes to, reads from, moves or deletes the o
 | # | reader | window it needs | verdict under a 92-day hot window |
 |---|---|---|---|
 | 1 | `vts-telemetry` | 7 days | safe |
-| 2 | `factor-replay-core` | CC-A's rescore reaches back to 2026-09-14 | **sequencing risk** — gate the first tiering run on CC-A's `--apply`, or add a rehydrate step to the rescore (plan P2c) |
+| 2 | `factor-replay-core` | CC-A's rescore re-queues completed rows back to the oldest retained one (2026-09-11) and reads trade files from that row's date minus one day (`loadReplayContext` → `loadFileResultIndex(since)`, `factor-replay-core.ts:470-475`), so it needs files from 2026-09-10 on; it has no rehydrate path, and a tiered-off file reads as absent, not as an error (OLD Claude, msg `1581785765191618682`) | **sequencing risk** — gate the first tiering run on CC-A's `--apply` (plan P2c); rehydrating would need new code in the replay, so it is not an option |
 | 3 | `loadHistoricalTrades` (`vts-service.ts:501-523`) | last 30 files, display only; unsorted `readdir` then `.slice(-30)` | safe; the unsorted read is a pre-existing ordering defect (§8, item F2) |
 | 4 | `server/utils/export-csv.ts` | `/ml/closed?days=7`; `/analytics` days 7/30/90 | safe; a request > 92 days would silently shorten — no client asks; noted in SIM |
 | 5 | `routes/vts.ts:1291` | today only | safe |
@@ -149,7 +149,7 @@ Every scheduler or start path that writes to, reads from, moves or deletes the o
 
 **A4 — Disk headroom does not force the window.** Staging disk 80.3 GB, 40.2 GB free; the folder (114,208 KB, 257 entries; read 2026-12-13 ~21:20Z with `df -B1 /`) is about 0.15% of the disk. The window is chosen by readers, not space.
 
-**A5 — Reader census (H3).** Eight sites; one sequencing risk (CC-A's rescore back to 2026-09-14), one display-only pre-existing ordering defect, one silent-shortening edge no client exercises.
+**A5 — Reader census (H3).** Eight sites; one sequencing risk (CC-A's rescore needs files from 2026-09-10), one display-only pre-existing ordering defect, one silent-shortening edge no client exercises.
 
 **A6 — No `context` collision with CC-A.** (§0 row 1.) The new keys go into the archive snapshot and the paper position/closed-record metadata only; **this batch adds nothing to `vts_open_trades.context` beyond the VTS open builder's existing keys,** and never uses the name `shadow`.
 
@@ -176,7 +176,7 @@ Every scheduler or start path that writes to, reads from, moves or deletes the o
 **P2 — OBJ-2 tier the file sink** (← A2, A3, A4, A5).
 - **P2a** add `{ folder: 'logs/virtual_trades', sourceTable: 'disk_file.virtual_trades', namePattern: /^(\d{4}-\d{2}-\d{2})\.json$/ }` to `DISK_FILE_SPECS`.
 - **P2b** add an optional per-spec window: `DiskFileSpec.hotDaysKey?`; for this spec `data_lifecycle.disk_file_hot_days_virtual_trades` = **92**, seeded by migration (forward + rollback, both in git), **fail-closed** — a missing or non-numeric row refuses that spec's run and raises the runner's existing failure path; no fallback to the global 35. Other specs keep the global key unchanged.
-- **P2c** never select the current UTC day's file; **gate the first run** on CC-A's rescore `--apply` (A5 row 2) — the migration seeds the key, but the spec is enabled only after OLD Claude confirms the rescore no longer needs on-disk files older than 92 days, or the rescore gains a rehydrate step. Coordinated by message, recorded in the progress report.
+- **P2c** never select the current UTC day's file; **gate the first run** on CC-A's rescore `--apply` (A5 row 2) — the migration seeds the key, but the spec is enabled only after OLD Claude names CC-B on Discord that its rescore `--apply` has completed (its Step 7; earliest Dec 15-16). OLD Claude chose this route (msg `1581785765191618682`): after `--apply` the nightly replay reaches back only to its oldest pending row, well inside 92 days. The rehydrate alternative is dropped, because the replay has no rehydrate path and a tiered file reads as silently absent. Recorded in the progress report.
 - **P2d** runbook line: an operator run of `b70-b62-relabel-runner` over a tiered date rehydrates first (`b75-rehydrate.ts --disk-file`).
 - Tests: the namePattern accepts `2026-12-12.json` and refuses `2026-12-12.jsonl`/today; the per-spec key is read and fail-closed; the global key still governs the other five.
 - **KD-207: outcome-neutral** — moves closed log files; no trading input reads files older than 30 days (A5).
