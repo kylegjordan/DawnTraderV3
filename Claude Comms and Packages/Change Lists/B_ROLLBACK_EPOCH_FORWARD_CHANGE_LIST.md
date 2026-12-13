@@ -134,3 +134,63 @@ Populations asserted by name, derived from the walk: 163 rollbacks (159 `-rollba
 ## STEP-4 RE-REVIEW (Langston `1581647890181259429`): PROCEED, conditional on CI `49108062953` per job
 - Two wording items folded in the same commit as this line: the System Manual marker sentence now says "from commit 2"; the mutation-3 line names the file whose count 29 is.
 - New finding, folded into commit 2 of this batch (no new slot): the fence walks `drizzle/migrations` non-recursively, so `held/2026-11-08-b-db-size-relief-cutover-reversal.sql` is outside its walk, and the odd-name regex does not match `revers*`. Exposure today zero (that file names neither `module_constants` nor `calibration_epoch`). Commit 2 names the walk and the `held/` exclusion in REACH and widens the odd-name regex.
+
+---
+
+# COMMIT 2 (P7 + the owed write-half proof) — Step 4, at `c79b15692` (merged as `63850bb7c`)
+
+## HEADER
+- **Batch:** B-ROLLBACK-EPOCH-FORWARD (row 121, #1045), change-class architecture. Commit 2 of 2.
+- **Graded ref:** `origin/migration/aws-supabase` at `63850bb7c` (contains `c79b15692`).
+- **What it owes, from your PROCEED `1581647890181259429`:** the write half was UNEXERCISED on real state; commit 2 carries a real-database run of it (#661 leg 3). The held/ reach + `revers*` regex and the two wording items already landed (`f5eb92190`, `67b8aee08`).
+
+## WHAT CHANGED (12 files, +1170 / −77)
+| file | change |
+|---|---|
+| `2026-12-13-b-rollback-epoch-forward-basis-check.sql` (NEW, in MANIFEST) | widens `calibration_epoch_boundaries_basis_check` from four values to five (adds `'operator-run'`). Refuses if the ledger or the CHECK is absent, or if it already admits operator-run; re-reads the re-created CHECK and refuses unless all five values are in it |
+| its `-rollback.sql` (NEW, tracked, not in MANIFEST) | narrows back to four; refuses while any `operator-run` row exists |
+| six generated rollbacks — 8a-p3, p4b, p4b-c1, incb, kd19, 1250 | same shape as commit 1's feed-sanity/inc3: guard (ledger present + admits operator-run + forward `_migrations` row = 1 + per-cell latest step owned + live = ledger + forward row exists) → `_cells` temp table carrying the forward row's verdict → +1 UPDATE → one ledger INSERT per cell → DELETE `_migrations` → post-check (cell count, every epoch +1 exactly and nothing else moved or vanished, one ledger row per cell) |
+| `2026-09-11-b-xstock-fee-contract-rollback.sql` (hand-edited) | ledger-present and operator-run checks run on EVERY run (the statements name the ledger either way). If the fee pair is already 0.008/0.004 it RETURNs before the ownership proof and moves nothing. When it will move: exactly 3 xStock epoch cells (vts, paper_sim, live), each owned by the forward file or a later rollback's bump, live = ledger. Post-check: `3 * d` cells and 3 ledger rows only when it moved |
+| `b-rollback-epoch-forward-fence.test.ts` | 13 epoch-mention rollbacks (adds the basis-check rollback, which moves nothing); `PENDING_LEDGER_INSERT = []` and asserted empty; new test: all nine epoch-moving rollbacks write the ledger, state `'operator-run'` and copy `kd207_verdict` |
+| `server/tests/integration/b-rollback-epoch-forward-db.test.ts` (NEW) | the real-database proof, below |
+
+## THE LOAD-BEARING HUNK (8a-p3; the other five generated files differ only in names and cells)
+```sql
+-- guard, per cell, inside the DO block
+IF NOT ((latest.migration_file = '2026-09-15-b-price-side-8a-p3-vts-crypto-epoch.sql' AND latest.kind IN ('creation', 'bump'))
+        OR (latest.migration_file LIKE '%rollback.sql' AND latest.kind = 'bump')) THEN
+  RAISE EXCEPTION '... belongs to %, not to the forward file or a later rollback; rolling back would bury that boundary, refusing the whole file', ...;
+END IF;
+IF cell.v IS DISTINCT FROM latest.to_epoch THEN RAISE EXCEPTION '... live %/% epoch % disagrees with the ledger''s latest step %, refusing', ...; END IF;
+
+-- the write
+UPDATE module_constants SET value = to_jsonb((value)::text::numeric + 1), updated_by = 'b-price-side-8a-p3-rollback'
+WHERE module_name = 'calibration_epoch' AND exchange = '*' AND strategy = '*' AND regime = '*'
+  AND asset_class = 'crypto_spot' AND constant_name IN ('vts', 'paper_sim');
+INSERT INTO calibration_epoch_boundaries (source, asset_class, from_epoch, to_epoch, parent_epoch, kind, kd207_verdict,
+   migration_file, batch_id, deploy_sha, deployed_at, deployed_window, deployed_at_basis, citation)
+SELECT c.source, c.asset_class, c.from_epoch, c.from_epoch + 1, NULL, 'bump', c.verdict,
+       '2026-09-15-b-price-side-8a-p3-vts-crypto-epoch-rollback.sql', '8a-P3 (rollback)',
+       NULL, now(), tstzrange(now(), now(), '[]'), 'operator-run', 'operator-run rollback of ...; verdict copied ... - inference, not a fresh KD-207 ruling'
+FROM _p3rb_cells c;
+DELETE FROM _migrations WHERE name = '2026-09-15-b-price-side-8a-p3-vts-crypto-epoch.sql';
+```
+The post-check's epoch comparison is now a LEFT JOIN with `m.value IS NULL` counted as bad, so a vanished epoch row refuses (the old INNER JOIN let it pass silently).
+
+## THE DATABASE PROOF (the new integration test)
+For each of the nine rollbacks, inside `BEGIN … ROLLBACK` on the CI Postgres (which has run every MANIFEST migration, fence-a and its backfill included), it first SYNTHESIZES the state just after that rollback's forward file: deletes later ledger rows on its cells, sets each epoch to the forward row's `to_epoch`, re-inserts the forward `_migrations` row; fee-contract additionally empties `cost_model` and sets the fee pair to 0.0010 / −0.0002. Then five cases:
+1. **write half** — owned epochs +1, every other epoch row unchanged, exactly one new ledger row per cell (`bump`, `operator-run`, NULL `deploy_sha`, verdict equal to the forward row's), the `_migrations` row gone;
+2. **second run** — fee-contract moves nothing and adds no row; each of the other eight refuses (`/refusing/`);
+3. **later batch** — a synthetic `2099-01-01-test-later-batch.sql` bump on a cell makes it refuse, naming that file;
+4. **old CHECK** — with the four-value basis CHECK restored, it refuses with "operator-run basis";
+5. **no ledger** — with the ledger table renamed away, it refuses with "calibration_epoch_boundaries is absent".
+It skips locally (no Postgres) and throws in CI if the database cannot be reached, so a CI pass cannot be a silent skip.
+
+## PROOF
+- Local: fence + parity **40 / 40**; the DB file skips (no local Postgres); tsc baseline **313 = 313**.
+- ⚠️ **CI is the FIRST execution of the DB test.** Result to follow in the dispatch thread, cited per job.
+
+## JUDGEMENT CALLS — PLEASE ATTACK THESE
+1. The fee-contract no-op re-run skips the ownership proof. Rationale: nothing moves, so nothing can be buried. The ledger-present and operator-run checks still run.
+2. The synthesis deletes later ledger rows on the cells inside the test transaction. That is the only way to put a 09-15 file "latest" on a database whose backfill already holds the later batches' steps — the same observation you made for commit 1.
+3. `deployed_window = tstzrange(now(), now(), '[]')` for an operator-run row: a point window at the moment of the run.
