@@ -87,7 +87,7 @@ describe('the book-state guard runs BEFORE the exit decision (re-pointed from C-
 describe('C-P3 — the paper entry refusal precedes the depth read', () => {
   const AEE = SRC('services/active-execution-engine.ts');
   const gate = AEE.indexOf('private async _evaluateOpenDepthGate(');
-  const refuse = AEE.indexOf('venue_transition_pause ${_vp.window}`, snapshot: null', gate);
+  const refuse = AEE.indexOf("venue_transition_pause ${_vp.window}`, kind: 'venue_transition_pause', snapshot: null", gate);
   const depth = AEE.indexOf('let snapshot = await getDepthSnapshot(symbol, assetClass);', gate);
   it('the refusal exists inside the gate and comes before getDepthSnapshot', () => {
     expect(gate).toBeGreaterThan(0); expect(refuse).toBeGreaterThan(gate); expect(depth).toBeGreaterThan(refuse);

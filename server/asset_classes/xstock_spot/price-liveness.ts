@@ -68,7 +68,18 @@ export interface LastMoveStats {
   msSinceLastMove: number | null;
 }
 
-export interface LivenessResult { live: boolean; reason: string; }
+/**
+ * B-OPEN-REFUSAL-DURABLE-ROW P4 (#1083): the typed token beside the human `reason`. The refusal row's `stage_kind` is
+ * read from HERE, never parsed out of `reason` (which carries counts and ages after its first word). The seven refusal
+ * kinds are the gate's whole refusal set (pre-audit §9: 7 declared / 7 reachable / 0 conditional); `live` and
+ * `liveness_disabled` are the two passing kinds. Records-only: no gate reads `kind`.
+ */
+export const LIVENESS_REFUSAL_KINDS = [
+  'no_data', 'sparse_snapshots', 'flat_last',
+  'liveness_config_missing', 'liveness_timeout', 'liveness_query_error', 'liveness_error',
+] as const;
+export type LivenessKind = typeof LIVENESS_REFUSAL_KINDS[number] | 'live' | 'liveness_disabled';
+export interface LivenessResult { live: boolean; reason: string; kind: LivenessKind; }
 
 const REQUIRED_KEYS = ['window_ms', 'min_moves', 'min_snaps', 'query_timeout_ms', 'enabled'] as const;
 
@@ -184,16 +195,16 @@ export async function getRecentLastMoveStats(
  */
 export function assessPriceLiveness(stats: LastMoveStats, config: PriceLivenessConfig): LivenessResult {
   if (stats.snapCount <= 0) {
-    return { live: false, reason: 'no_data window had 0 snapshots' };
+    return { live: false, reason: 'no_data window had 0 snapshots', kind: 'no_data' };
   }
   if (stats.snapCount < config.minSnaps) {
-    return { live: false, reason: `sparse_snapshots snaps=${stats.snapCount}<${config.minSnaps}` };
+    return { live: false, reason: `sparse_snapshots snaps=${stats.snapCount}<${config.minSnaps}`, kind: 'sparse_snapshots' };
   }
   if (stats.moveCount < config.minMoves) {
     const ageStr = stats.msSinceLastMove === null ? 'none-in-window' : `${Math.round(stats.msSinceLastMove)}ms`;
-    return { live: false, reason: `flat_last moves=${stats.moveCount}<${config.minMoves} lastMove=${ageStr} window=${config.windowMs}ms` };
+    return { live: false, reason: `flat_last moves=${stats.moveCount}<${config.minMoves} lastMove=${ageStr} window=${config.windowMs}ms`, kind: 'flat_last' };
   }
-  return { live: true, reason: 'live' };
+  return { live: true, reason: 'live', kind: 'live' };
 }
 
 /**
@@ -214,8 +225,8 @@ export async function evaluateXstockPriceLiveness(
   const getStats = deps?.getStats ?? getRecentLastMoveStats;
   try {
     const config = await resolveConfig();
-    if (!config) return { live: false, reason: 'liveness_config_missing' };
-    if (!config.enabled) return { live: true, reason: 'liveness_disabled' }; // kill-switch: gate OFF → pass
+    if (!config) return { live: false, reason: 'liveness_config_missing', kind: 'liveness_config_missing' };
+    if (!config.enabled) return { live: true, reason: 'liveness_disabled', kind: 'liveness_disabled' }; // kill-switch: gate OFF → pass
     let stats: LastMoveStats;
     try {
       stats = await getStats(symbol, config.windowMs, config.queryTimeoutMs);
@@ -223,11 +234,13 @@ export async function evaluateXstockPriceLiveness(
       // Timeout or query error → FAIL-CLOSED (block). Distinguish timeout for telemetry.
       const isTimeout = /timeout/i.test(err?.message ?? '');
       console.error(`[P19-B6.6][PRICE_LIVENESS] ${symbol} stats read ${isTimeout ? 'TIMED OUT' : 'threw'} — fail-closed block:`, err?.message ?? err);
-      return { live: false, reason: isTimeout ? 'liveness_timeout' : 'liveness_query_error' };
+      return isTimeout
+        ? { live: false, reason: 'liveness_timeout', kind: 'liveness_timeout' }
+        : { live: false, reason: 'liveness_query_error', kind: 'liveness_query_error' };
     }
     return assessPriceLiveness(stats, config);
   } catch (err: any) {
     console.error(`[P19-B6.6][PRICE_LIVENESS] ${symbol} unexpected — fail-closed block:`, err?.message ?? err);
-    return { live: false, reason: 'liveness_error' };
+    return { live: false, reason: 'liveness_error', kind: 'liveness_error' };
   }
 }
