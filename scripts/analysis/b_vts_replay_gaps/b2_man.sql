@@ -1,0 +1,1 @@
+select partition_label, tier, state, row_count, min_ts::text, max_ts::text, verified_at is not null verified, hot_partition_dropped_at::text dropped from data_archive_manifest where source_table='exit_decision_archive' order by partition_label;
