@@ -394,6 +394,13 @@ Restore command if anything dies: `systemctl start token-watch-birthcap.timer to
 - **Credit cost of the failure:** 200 credits — the failed PUT (100) and the read-back GET (100). The hour's `switch_credits` of 400 is those two plus the good OFF and the ON.
 - Resolve with this evidence, never ack (its key is timestamp-stamped and cannot self-clear).
 
+**Alert `a22e63f4` (critical, routed to CC-INFRA by Langston's marker `1580907050341236828`) — the 12-11 09:18Z ON that did not take.** Read 2026-12-13 from the controller's own state; the alert was untouched while the laptop was down (12-11 02:44Z → 12-13 09:11Z).
+- `provenance/switches.jsonl` lines 461–464: the 09:18:20.70Z ON PUT **timed out** after 20.7 s (`URLError: <urlopen error timed out>`, no HTTP status — a transport timeout, not a vendor error). The 09:19:20Z read-back GET also timed out. The 09:20:20Z GET read `echo_active: false` and the same tick's ON PUT succeeded (`echo_active: true`, responded 09:20:21.30Z). **Recovery minute: 09:20Z** — two controller ticks, no hand action. The next transitions (10:53:20Z OFF, 11:18:20Z ON) took normally.
+- **Births:** this failure ran the other way from the 12-09 twin — it kept the feed **OFF** two minutes longer than planned, so it **caused a gap**. Census `births/2026-12-11.jsonl` by `first_seen_at` (29,666 rows in the file): **0 births from the failed PUT to the good one (09:18:20.70–09:20:20.38Z)** — the dark window, which reads zero by construction because the feed was off. First birth after the good ON at 09:21:13.01Z. Positive control: 16 births in the two minutes after the ON, 88 in the four after that, 132 in 08:40–08:46Z before the 08:54Z OFF; last birth before the window 08:55:08.45Z (inside the 120 s grace after that OFF). **Births missed: not measured** (a feed that is off records nothing); at the post-ON rate (104 in 6 min) two minutes is on the order of 35 — an estimate, not a count.
+- The gap is under the 300 s silence line, so `gaps.jsonl` has no row for it (file last written 12-07) — consistent, not a miss.
+- **Credit cost of the failure (our ledger's `credits` field):** 300 — the timed-out PUT (100), the timed-out GET (100) and the read-back GET (100). Whether the vendor billed the two timed-out calls is not established.
+- Resolve with this evidence, never ack.
+
 ## 14. Step 6 — the install, done 2026-12-11 01:37:32Z
 
 **Result: installed.** `d9cb93d1d338328bce7c7c45afdb7859ca4dca8b` is on staging (previous `688a34d7e`). The run was `/root/ic_s6e.sh` (sha256 `3bfec4ea954d1343…`, same bytes as the scratch copy), as transient unit `ic-s6e`, start 00:08:14Z, end 01:38:28Z, `Result=success`, rc 0. Log `/root/ic_s6e.log`.
