@@ -98,6 +98,17 @@ Why +100: expiry is the close of bar open+89 = content ≤ signal + 75 min, and 
 so exits need captured up to ≈ +90 min. (An earlier +80 cut was rejected for exactly that reason even though it also
 reproduced the entry coverage.)
 
+> ⚠️ **CORRECTION (appended 2026-12-13, after P5 measured the availability lag).** "+100 covers every exit" holds
+> for the **label-time** variant only. In the **availability** variant (xStock spot) a stop or target seen on bar L
+> is decided at label L + the first-visible lag of L+1 (max 1,024 s on Dec 7–11), so its fill quote is captured up
+> to label + 1,024 + 900 + 10 s. For an exit on the last bar (open+89) that is open + 121.2 min, past this window's
+> end (signal + 100 min) whenever the signal came **< 21.2 min after the open**: 235 of the 444 xStock spot longs
+> (k = 15…21 min). A clock expiry (content open+90 min) is decided by the clock, needs no lag, and is covered for
+> all 444. Entry coverage (this receipt's result) is unaffected. **Disposition: folded into P6** — before any
+> availability-variant exit is priced, re-extract those 235 keys' quotes over [signal + 100 min, open + 125 min]
+> (archive per `p4_job.sh`, hot per `hot_quotes`) and refuse, never mid-fill, any exit still outside.
+> `step3_p5_20261213/P5_NOTES.md` §1 holds the count.
+
 - rows_in 2,918,889 → rows_kept **1,988,383**, keys 989.
 - **Proof:** `p4_cover.py` on (window file + hot_quotes) reproduces `p4_cover989.csv` **byte-identical** (`cmp`,
   staging, 2026-12-13). Checked at [−60,+120], [−2,+80] and [−2,+100]; all identical.
