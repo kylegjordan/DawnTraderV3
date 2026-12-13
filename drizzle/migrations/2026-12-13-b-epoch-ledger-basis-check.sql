@@ -1,4 +1,4 @@
--- B-ROLLBACK-EPOCH-FORWARD (row 121, #1262) commit 2, P7 / C-3: the epoch ledger admits the 'operator-run' basis.
+-- B-ROLLBACK-EPOCH-FORWARD (row 121, #1045) commit 2, P7 / C-3: the epoch ledger admits the 'operator-run' basis.
 -- Scope:     Claude Comms and Packages/Scope Files/B_ROLLBACK_EPOCH_FORWARD_SCOPE.md
 -- Pre-audit: Claude Comms and Packages/Scope Files/B_ROLLBACK_EPOCH_FORWARD_PRE_AUDIT.md (A7, C-3, §5 P7)
 --
