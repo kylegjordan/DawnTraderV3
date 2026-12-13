@@ -61,6 +61,15 @@ const ODD_NAME = /(revert|revers|undo|[-_.]down)/i;
 /** The subdirectories of drizzle/migrations, by name. The walk does not enter them; the subdirectory arm does. */
 const MIGRATION_SUBDIRS = ['held'];
 
+/**
+ * The rollback population, read from disk ONCE for the whole file. Each test used to call rollbackFiles() itself —
+ * some inside a loop — and ~165 file reads per call ran a slow pass past vitest's 5-second
+ * timeout (measured: 1 of 5 local runs, 2026-12-13). The files cannot change during a run, so one read is the same
+ * population every test was already reading.
+ */
+let rollbackCache: ReturnType<typeof rollbackFiles> | undefined;
+const rollbacks = () => (rollbackCache ??= rollbackFiles());
+
 const TOUCHES_EPOCH_OR_CONSTANTS = (sql: string) => /module_constants|calibration_epoch/i.test(stripComments(sql));
 
 /** Every rollback that mentions the epoch at all (any spelling), read by hand. */
@@ -189,11 +198,22 @@ export function epochArmViolations(name: string, sql: string, pendingLedger: rea
 describe('B-ROLLBACK-EPOCH-FORWARD P3 — the rollback population', () => {
   // B-OPEN-REFUSAL-DURABLE-ROW (#1083) +2: 2026-12-07-b-open-refusal-enum-rollback.sql and
   // 2026-12-07-b-open-refusal-durable-row-rollback.sql — neither names the epoch nor writes module_constants on updated_by.
-  it('positive control: the walk finds both naming forms, 161 + 4 = 165 rollbacks', () => {
-    const names = rollbackFiles().map((f) => f.name);
-    expect(names.filter((n) => n.endsWith('-rollback.sql'))).toHaveLength(161);
-    expect(names.filter((n) => n.endsWith('.rollback.sql'))).toHaveLength(4);
-    expect(names).toHaveLength(165);
+  // A FLOOR plus NAMED members, not an exact count. The exact count (161 + 4 = 165 at commit 1) went red the first
+  // time another batch added an ordinary rollback (B-VTS-REPLAY-GAPS, 2026-12-13, two files that never name the
+  // epoch) — a positive control on the walk must not fail on every other session's migration. What it proves is
+  // unchanged: the walk sees both naming forms, and a walk that shrinks below the population it was proved on fails.
+  // A NEW epoch-touching rollback is still caught, by the exact hand-read sets below, which is where that gate lives.
+  it('positive control: the walk finds both naming forms (floor 161 + 4, and named members of each)', () => {
+    const names = rollbacks().map((f) => f.name);
+    expect(names.filter((n) => n.endsWith('-rollback.sql')).length).toBeGreaterThanOrEqual(161);
+    expect(names.filter((n) => n.endsWith('.rollback.sql')).length).toBeGreaterThanOrEqual(4);
+    for (const n of [
+      '2026-07-05-p19-b8-2-balance-policy.rollback.sql',
+      '2026-07-13-p19-b8-5b-provenance-scalars.rollback.sql',
+      '2026-07-14-p19-b8-5-strategy-gates-crypto-seed.rollback.sql',
+      '2026-07-15-p19-b8-5-exploration-lane.rollback.sql',
+      '2026-09-03-b-xstock-feed-sanity-rollback.sql',
+    ]) expect(names, `the walk does not see ${n}`).toContain(n);
   });
 
   it('no reversal file hides under another name (revert / revers* / undo / down)', () => {
@@ -218,25 +238,25 @@ describe('B-ROLLBACK-EPOCH-FORWARD P3 — the rollback population', () => {
     for (const sd of subdirs) walk(join(MIGRATIONS, sd), sd);
     expect(nested.map((f) => f.path)).toEqual(['held/2026-11-08-b-db-size-relief-cutover-reversal.sql']);
     // positive control: the predicate returns true on a top-level rollback known to touch both
-    const control = rollbackFiles().find((f) => f.name === '2026-09-30-b-price-side-8a-p4c-inc3-rollback.sql')!;
+    const control = rollbacks().find((f) => f.name === '2026-09-30-b-price-side-8a-p4c-inc3-rollback.sql')!;
     expect(TOUCHES_EPOCH_OR_CONSTANTS(control.sql)).toBe(true);
     expect(nested.filter((f) => TOUCHES_EPOCH_OR_CONSTANTS(f.sql)).map((f) => f.path)).toEqual([]);
   });
 
   it('★ the epoch-mention set is EXACTLY the twelve read by hand', () => {
-    const derived = rollbackFiles().filter((f) => /calibration_epoch/i.test(stripComments(f.sql))).map((f) => f.name);
+    const derived = rollbacks().filter((f) => /calibration_epoch/i.test(stripComments(f.sql))).map((f) => f.name);
     expect(derived).toEqual([...EPOCH_MENTION_ROLLBACKS].sort());
   });
 
   it('★ the epoch-moving set is EXACTLY the nine (the other three name the epoch and move none)', () => {
-    const derived = rollbackFiles().filter((f) => classify(f.sql).writesEpoch).map((f) => f.name);
+    const derived = rollbacks().filter((f) => classify(f.sql).writesEpoch).map((f) => f.name);
     expect(derived).toEqual([...EPOCH_MOVING_ROLLBACKS].sort());
   });
 });
 
 describe('B-ROLLBACK-EPOCH-FORWARD P3 — arms (a)-(d), (f) on every epoch-moving rollback', () => {
   it.each(EPOCH_MOVING_ROLLBACKS)('%s moves the epoch forward only, guarded, with its _migrations delete', (name) => {
-    const f = rollbackFiles().find((x) => x.name === name)!;
+    const f = rollbacks().find((x) => x.name === name)!;
     expect(f, `${name} not found`).toBeDefined();
     expect(epochArmViolations(name, f.sql, PENDING_LEDGER_INSERT)).toEqual([]);
   });
@@ -244,26 +264,26 @@ describe('B-ROLLBACK-EPOCH-FORWARD P3 — arms (a)-(d), (f) on every epoch-movin
   it('PENDING_LEDGER_INSERT is exactly the seven, and none of them writes the ledger yet (commit 2 empties it)', () => {
     expect(PENDING_LEDGER_INSERT).toHaveLength(7);
     expect(PENDING_LEDGER_INSERT.every((n) => EPOCH_MOVING_ROLLBACKS.includes(n))).toBe(true);
-    const writing = rollbackFiles().filter((f) => PENDING_LEDGER_INSERT.includes(f.name) && classify(f.sql).writesLedger);
+    const writing = rollbacks().filter((f) => PENDING_LEDGER_INSERT.includes(f.name) && classify(f.sql).writesLedger);
     expect(writing.map((f) => f.name), 'these now write the ledger — remove them from PENDING_LEDGER_INSERT').toEqual([]);
   });
 
   it('the two rewritten rollbacks write the ledger themselves (not pending)', () => {
     for (const n of ['2026-09-03-b-xstock-feed-sanity-rollback.sql', '2026-09-30-b-price-side-8a-p4c-inc3-rollback.sql']) {
       expect(PENDING_LEDGER_INSERT).not.toContain(n);
-      expect(classify(rollbackFiles().find((f) => f.name === n)!.sql).writesLedger).toBe(true);
+      expect(classify(rollbacks().find((f) => f.name === n)!.sql).writesLedger).toBe(true);
     }
   });
 });
 
 describe('B-ROLLBACK-EPOCH-FORWARD P3 — arm (e), keyed module_constants writes', () => {
   it('★ every rollback with an updated_by-keyed module_constants write has a count check, or is LISTED', () => {
-    const unchecked = rollbackFiles().filter((f) => hasKeyedWrite(f.sql) && !hasCountCheck(f.sql)).map((f) => f.name);
+    const unchecked = rollbacks().filter((f) => hasKeyedWrite(f.sql) && !hasCountCheck(f.sql)).map((f) => f.name);
     expect(unchecked).toEqual([...KEYED_WRITE_LISTED].sort());
   });
 
   it('positive control: the keyed-write population is 34 files, 29 LISTED + 5 with a count check', () => {
-    const keyed = rollbackFiles().filter((f) => hasKeyedWrite(f.sql));
+    const keyed = rollbacks().filter((f) => hasKeyedWrite(f.sql));
     expect(keyed).toHaveLength(34);
     expect(keyed.filter((f) => hasCountCheck(f.sql)).map((f) => f.name)).toEqual([
       '2026-05-26-b79-0n-scoring-perclass-seed-rollback.sql',
