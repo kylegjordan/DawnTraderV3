@@ -35,6 +35,14 @@ export interface DiskFileSpec {
   sourceTable: string;
   /** the file-name shape; group 1 = YYYY-MM-DD, optional group 2 = HH */
   namePattern: RegExp;
+  /**
+   * B-OUTCOME-CORPUS-CAPTURE P2b: this folder's own hot window, read from module_constants
+   * `data_lifecycle.<hotDaysKey>`. Absent → the global `disk_file_hot_days`. Present but missing or
+   * not a positive number in the table → THIS folder is skipped for the run (never the global 35).
+   */
+  hotDaysKey?: string;
+  /** P2e: keep every file the VTS factor replay or re-score could still read (`vts-replay-floor.ts`). */
+  replayFloorGuard?: true;
 }
 
 /** The folders this batch tiers (pre-audit §3 A-C). Each folder's name shape differs — so the
@@ -45,6 +53,11 @@ export const DISK_FILE_SPECS: readonly DiskFileSpec[] = [
   { folder: 'logs/vts_eval_history',                      sourceTable: 'disk_file.vts_eval_history',                      namePattern: /^(\d{4}-\d{2}-\d{2})\.json$/ },
   { folder: 'logs/data_aggregates',                       sourceTable: 'disk_file.data_aggregates',                       namePattern: /^passive_(\d{4}-\d{2}-\d{2})\.json$/ },
   { folder: 'logs/data_aggregates/hourly',                sourceTable: 'disk_file.data_aggregates.hourly',                namePattern: /^passive_(\d{4}-\d{2}-\d{2})T(\d{2})\.json$/ },
+  // B-OUTCOME-CORPUS-CAPTURE P2a: the VTS trade logs (one JSON array per UTC day, rewritten on every trade by
+  // `vts-service.ts` logTrade). Its own 92-day window (P2b) and the replay floor (P2e); the shape refuses the
+  // `.bak` copies and anything that is not exactly `YYYY-MM-DD.json`.
+  { folder: 'logs/virtual_trades',                        sourceTable: 'disk_file.virtual_trades',                        namePattern: /^(\d{4}-\d{2}-\d{2})\.json$/,
+    hotDaysKey: 'disk_file_hot_days_virtual_trades', replayFloorGuard: true },
 ];
 
 export interface NameBounds {
@@ -75,6 +88,86 @@ export function isOlderThanHotWindow(bounds: NameBounds, nowMs: number, hotDays:
   const todayStart = Math.floor(nowMs / DAY_MS) * DAY_MS;
   const nameDayStart = Math.floor(bounds.start.getTime() / DAY_MS) * DAY_MS;
   return todayStart - nameDayStart > hotDays * DAY_MS;
+}
+
+/**
+ * P2b: the hot window a folder runs with, or `'missing_key'` when its own key is absent or not a positive
+ * finite number — the caller then skips THIS folder only (no fallback to the global window).
+ */
+export function specHotDays(spec: DiskFileSpec, globalHotDays: number, constants: ReadonlyMap<string, unknown>): number | 'missing_key' {
+  if (spec.hotDaysKey === undefined) return globalHotDays;
+  const v = constants.get(spec.hotDaysKey);
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 'missing_key';
+}
+
+/**
+ * Whether one file may be selected: (P2c) its name day is before today (UTC) — the current day's file is still
+ * being written and is never selected, whatever the window; it is older than its folder's hot window; and (P2e)
+ * when the folder carries a replay floor, its name day is before that floor day.
+ */
+export function isSelectable(bounds: NameBounds, nowMs: number, hotDays: number, floorDayMs: number | null): boolean {
+  const todayStart = Math.floor(nowMs / DAY_MS) * DAY_MS;
+  const nameDayStart = Math.floor(bounds.start.getTime() / DAY_MS) * DAY_MS;
+  if (nameDayStart >= todayStart) return false;
+  if (!isOlderThanHotWindow(bounds, nowMs, hotDays)) return false;
+  return floorDayMs === null || nameDayStart < floorDayMs;
+}
+
+/** One folder's settings for one run (B-OUTCOME-CORPUS-CAPTURE P2b/P2e). */
+export interface SpecWindow {
+  spec: DiskFileSpec;
+  hotDays: number;
+  /** first UTC day the replay floor keeps on disk; null = no floor constraint */
+  floorDayMs: number | null;
+}
+
+export interface SpecWindowPlan {
+  windows: SpecWindow[];
+  /** `<folder short name>:<reason>` for each folder skipped this run — named on the DONE line */
+  skipped: string[];
+  /** `<folder short name>:<YYYY-MM-DD | none>` — the floor each guarded folder used, every run */
+  floors: string[];
+  /** one line per skip, for the run log */
+  warnings: string[];
+}
+
+const shortName = (spec: DiskFileSpec): string => spec.sourceTable.slice(DISK_FILE_SOURCE_PREFIX.length);
+
+/**
+ * Each folder's window for this run. A folder whose own window key is missing (P2b) or whose replay floor cannot be
+ * read (P2e — the read throws, or returns something that is not a timestamp) is SKIPPED and named; every other folder
+ * runs exactly as before. `readReplayFloorDay` is called once per guarded folder and returns the first kept day (or
+ * null for no constraint); the runner supplies it over the database.
+ */
+export async function planSpecWindows(
+  specs: readonly DiskFileSpec[],
+  globalHotDays: number,
+  constants: ReadonlyMap<string, unknown>,
+  readReplayFloorDay: () => Promise<number | null>,
+): Promise<SpecWindowPlan> {
+  const plan: SpecWindowPlan = { windows: [], skipped: [], floors: [], warnings: [] };
+  for (const spec of specs) {
+    const hotDays = specHotDays(spec, globalHotDays, constants);
+    if (hotDays === 'missing_key') {
+      plan.warnings.push(`WARN ${spec.folder}: data_lifecycle.${spec.hotDaysKey} is missing or not a positive number — folder skipped this run (no fallback to disk_file_hot_days)`);
+      plan.skipped.push(`${shortName(spec)}:missing_key`);
+      continue;
+    }
+    let floorDayMs: number | null = null;
+    if (spec.replayFloorGuard) {
+      try {
+        floorDayMs = await readReplayFloorDay();
+        if (floorDayMs !== null && !Number.isFinite(floorDayMs)) throw new Error(`replay floor is not a finite day: ${floorDayMs}`);
+      } catch (err) {
+        plan.warnings.push(`WARN ${spec.folder}: replay floor read failed — folder skipped this run: ${err instanceof Error ? err.message : String(err)}`);
+        plan.skipped.push(`${shortName(spec)}:floor_read_failed`);
+        continue;
+      }
+      plan.floors.push(`${shortName(spec)}:${floorDayMs === null ? 'none' : new Date(floorDayMs).toISOString().slice(0, 10)}`);
+    }
+    plan.windows.push({ spec, hotDays, floorDayMs });
+  }
+  return plan;
 }
 
 export interface Candidate {

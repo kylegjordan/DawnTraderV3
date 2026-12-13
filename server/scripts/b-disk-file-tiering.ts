@@ -35,9 +35,10 @@ import { recordExactArchiveEvidence } from '../services/data-archive/exact-archi
 import { PROVEN_BASIS } from '../services/data-archive/archive-completeness.js';
 import {
   DISK_FILE_CURSOR_CONTRACT, DISK_FILE_FORMAT, DISK_FILE_SPECS,
-  boundsFromName, digestFile, digestGunzipped, gzipFile, isOlderThanHotWindow, planRun, warmObjectPath,
-  type Candidate, type DiskFileSpec, type NameBounds,
+  boundsFromName, digestFile, digestGunzipped, gzipFile, isSelectable, planRun, planSpecWindows,
+  warmObjectPath, type Candidate, type DiskFileSpec, type NameBounds, type SpecWindow,
 } from '../services/data-archive/disk-file-tiering.js';
+import { VTS_REPLAY_FLOOR_SQL, replayFloorDayMs, timestampMs } from '../services/data-archive/vts-replay-floor.js';
 
 const { Client } = pg;
 // Not /tmp: in a world-writable sticky /tmp another uid holding this path would make every later run
@@ -56,6 +57,8 @@ interface Cfg {
   runCapBytes: number;
   backlogFreeBytes: number;
   freeFloorBytes: number;
+  /** every `data_lifecycle` row, for a folder's own window key (P2b) — read per folder, never through `num()` */
+  constants: ReadonlyMap<string, unknown>;
 }
 
 function log(msg: string): void {
@@ -82,6 +85,7 @@ async function loadConfig(client: pg.Client): Promise<Cfg> {
     runCapBytes: num('disk_file_run_cap_bytes'),
     backlogFreeBytes: num('disk_file_backlog_free_bytes'),
     freeFloorBytes: num('disk_file_free_floor_bytes'),
+    constants: map,
   };
 }
 
@@ -252,10 +256,10 @@ async function tidy(client: pg.Client, appRoot: string): Promise<{ temps: number
   return { temps, finished };
 }
 
-function listCandidates(appRoot: string, cfg: Cfg, nowMs: number): { candidates: Candidate[]; foldersSeen: number } {
+function listCandidates(appRoot: string, windows: readonly SpecWindow[], nowMs: number): { candidates: Candidate[]; foldersSeen: number } {
   const candidates: Candidate[] = [];
   let foldersSeen = 0;
-  for (const spec of DISK_FILE_SPECS) {
+  for (const { spec, hotDays, floorDayMs } of windows) {
     const dir = path.join(appRoot, spec.folder);
     let names: string[];
     try { names = fs.readdirSync(dir); } catch (err) {
@@ -265,7 +269,7 @@ function listCandidates(appRoot: string, cfg: Cfg, nowMs: number): { candidates:
     foldersSeen++;
     for (const name of names) {
       const bounds = boundsFromName(spec, name);
-      if (!bounds || !isOlderThanHotWindow(bounds, nowMs, cfg.hotDays)) continue;
+      if (!bounds || !isSelectable(bounds, nowMs, hotDays, floorDayMs)) continue;
       const p = path.join(dir, name);
       const st = fs.statSync(p);
       if (st.isFile()) candidates.push({ spec, name, path: p, bytes: st.size, bounds });
@@ -317,6 +321,8 @@ async function main(): Promise<void> {
     const traceIdx = process.argv.indexOf('--trace');
     let take: Candidate[];
     let stoppedBy = 'none';
+    let skippedSpecs: string[] = [];
+    let replayFloors: string[] = [];
     if (traceIdx > 0) {
       const rel = process.argv[traceIdx + 1];
       if (!rel) throw new Error('--trace needs a path');
@@ -326,7 +332,16 @@ async function main(): Promise<void> {
       if (freeStart - st.size < cfg.freeFloorBytes) throw new Error(`--trace refused: free ${freeStart} minus ${st.size} is under the floor ${cfg.freeFloorBytes}`);
       take = [{ spec: TRACE_SPEC, name: path.basename(p), path: p, bytes: st.size, bounds: traceBounds(p, st.mtimeMs) }];
     } else {
-      const { candidates, foldersSeen } = listCandidates(appRoot, cfg, nowMs);
+      const resolved = await planSpecWindows(DISK_FILE_SPECS, cfg.hotDays, cfg.constants, async () => {
+        const r = await client.query(VTS_REPLAY_FLOOR_SQL);
+        const row = r.rows[0] as { pending_min: unknown; old_label_min: unknown } | undefined;
+        if (!row) throw new Error('replay floor read returned no row');
+        return replayFloorDayMs(timestampMs(row.pending_min), timestampMs(row.old_label_min));
+      });
+      for (const w of resolved.warnings) log(w);
+      skippedSpecs = resolved.skipped;
+      replayFloors = resolved.floors;
+      const { candidates, foldersSeen } = listCandidates(appRoot, resolved.windows, nowMs);
       if (foldersSeen === 0) throw new Error(`none of the ${DISK_FILE_SPECS.length} folders exist under ${appRoot} — wrong working directory?`);
       const plan = planRun(candidates, { freeBytes: freeStart, backlogFreeBytes: cfg.backlogFreeBytes, runCapBytes: cfg.runCapBytes, freeFloorBytes: cfg.freeFloorBytes });
       take = plan.take;
@@ -348,7 +363,9 @@ async function main(): Promise<void> {
         log(`FAILED ${c.spec.sourceTable}/${c.name}: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
-    log(`DONE moved=${moved} failed=${failed} freed_bytes=${freed} free_after=${freeBytes()} stopped_by=${stoppedBy} hot_days=${cfg.hotDays}`);
+    // New fields go AFTER `failed=`: archival-health parses `DONE moved=\d+ failed=(\d+)` (b-storage-archival-health.ts).
+    log(`DONE moved=${moved} failed=${failed} freed_bytes=${freed} free_after=${freeBytes()} stopped_by=${stoppedBy} hot_days=${cfg.hotDays}`
+      + ` skipped_specs=${skippedSpecs.join(',') || 'none'} replay_floor=${replayFloors.join(',') || 'none'}`);
   } finally {
     await client.end().catch(() => {});
     try { fs.unlinkSync(LOCK_FILE); } catch { /* already gone */ }

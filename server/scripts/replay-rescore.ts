@@ -51,6 +51,7 @@ import {
   type ReplayRunCounts,
 } from '../services/factor-replay-core.js';
 import { withReplayLock, type ReplayLockClient } from '../services/replay-lock.js';
+import { VTS_RESCORE_OLD_LABEL_PREDICATE } from '../services/data-archive/vts-replay-floor.js';
 
 /** The two old labels this script re-decides. */
 export const RESCORE_OLD_LABELS = ['admitted_breakeven', 'unreplayable_real_rejected'] as const;
@@ -219,10 +220,9 @@ export async function runRescorePasses(opts: { apply: boolean; nowMs: number }, 
 
 // ── Database-backed dependencies ──────────────────────────────────────────────
 
-const OLD_LABEL_FILTER: SQL = sql`(
-  (replay_outcome->>'outcome' = 'admitted_breakeven' AND replay_outcome->>'source' = 'db')
-  OR replay_outcome->>'outcome' = 'unreplayable_real_rejected'
-)`;
+// One text, shared with the disk-file job's replay floor (B-OUTCOME-CORPUS-CAPTURE P2e), so the guard that keeps the
+// VTS trade-log files on disk protects exactly the population this re-score selects. A constant: no input reaches it.
+const OLD_LABEL_FILTER: SQL = sql.raw(VTS_RESCORE_OLD_LABEL_PREDICATE);
 
 export const dbRescoreDeps: RescoreDeps = {
   async selectBatch(cursor, limit) {
