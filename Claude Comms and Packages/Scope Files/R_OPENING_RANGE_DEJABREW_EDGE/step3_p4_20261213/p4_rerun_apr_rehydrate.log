@@ -1,0 +1,5 @@
+[B75 rehydrate] table=xstock_perp_ticker_snap window=2026-04-01..2026-04-30 → /home/deploy/ic19c_p4/rerun_apr
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-04 (warm): rows(unproven)=36203 completeness=unverified-legacy bytes=430481 checksum=OK → /home/deploy/ic19c_p4/rerun_apr/xstock_perp_ticker_snap_2026-04.jsonl.gz
+[B75 rehydrate] WARNING: 2026-04 (2026-04-30T22:39:56.748Z → 2026-04-30T23:59:59.932Z, unverified-legacy) is NOT proven complete — rows may be missing inside it (#1195)
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=0 rows_unproven=36203 rows_checksum_mismatch=0 unproven_objects=1 mismatched_objects=0 total_bytes=430481
