@@ -162,9 +162,9 @@ Every large perp cluster is a deploy minute (07:39, 11:44–45, 22:15–16, 06:2
 | PF_NVDAXUSD | −10 s (7.57; next 10.78) | −10 s (5.47) | −20 s (6.41) | 5.47 | 0 | 62 | filled |
 | PF_QQQXUSD | −30 s (7.50) | −20 s (5.09) | −30 s (5.33) | 5.45 | 1 | 79 | filled |
 | PF_TSLAXUSD | −20 s (10.51) | −20 s (10.24) | −30 s (10.29) | 11.00 | 1 | 62 | filled |
-| PF_GOOGLXUSD | −20 s (9.61) | −40 s (7.87) | −20 s (7.89) | 8.33 | 3 | 53 | **uncovered** |
-| PF_SPYXUSD | −30 s (4.98) | −60 s (4.60) | −120 s (4.70) | 5.50 | 5 | 62 | **uncovered** |
-| PF_AAPLXUSD | −50 s (8.59) | −70 s (5.79) | −90 s (5.88) | 6.52 | 6 | 53 | **uncovered** |
+| PF_GOOGLXUSD | −20 s (9.61) | −40 s (7.87) | −20 s (7.89) | 8.33 | 3 | 53 | ~~uncovered~~ (struck in r4 — 0.11) |
+| PF_SPYXUSD | −30 s (4.98) | −60 s (4.60) | −120 s (4.70) | 5.50 | 5 | 62 | ~~uncovered~~ (struck in r4 — 0.11) |
+| PF_AAPLXUSD | −50 s (8.59) | −70 s (5.79) | −90 s (5.88) | 6.52 | 6 | 53 | ~~uncovered~~ (struck in r4 — 0.11) |
 
 **Reading.** The pooled xStock perp −10/−20 s is carried by PF_NVDAXUSD, the only sharp curve. PF_SPYXUSD, PF_AAPLXUSD and PF_GOOGLXUSD have flat curves (runner-ups within 0.02–0.10 bps of the minimum, tens of seconds away), so **their content offset is not identified at 10 s**. ~~A per-symbol re-freeze would not rescue them: their own fit argmins also miss their test argmins by 2–3 bins.~~ **[Struck in r4: that argument counted bins; in bps the per-symbol fit offset lands within 0.49 bps of each test minimum.]** ~~⇒ Disposition (Langston's second option, applied by the Part 2 residual rule as written): their rung-2 trades are uncovered — 168 of 371 xStock perp longs (45.3%); PF_SPYXUSD alone 62 (16.7%). Rungs 1 and 3 are unaffected in coverage (rung 3 uses the rung-2 fills, so it inherits the same uncovered band). Proposed, for Langston to accept or strike: report those 168 as a separate sensitivity band filled at the class offset, shown and never graded or pooled.~~ **[r3 disposition struck in r4 — see below.]**
 
