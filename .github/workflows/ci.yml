@@ -187,9 +187,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           python3 comms-infra/crew-switch/test_crew_switch.py
-          # B-HELSINKI-DISK-RETENTION item 9 fold-in (Langston): the remover's suite. Root because it chowns fixtures
-          # to other users; every path it writes is under $HOME (never /tmp), and the holder cases read the real /proc.
-          sudo python3 comms-infra/helsinki/tests/test_helsinki_tmp_retention.py
           python3 comms-infra/codex/test_coltrane_reviewer_role.py
           python3 comms-infra/laptop/ssh-keyholder/test_ssh_keyholder.py
           python3 comms-infra/laptop/ssh-keyholder/test_verify_caller_census.py
@@ -202,6 +199,15 @@ jobs:
           bash -n comms-infra/security/fail2ban/emit-invalid-ssh-attempts.sh
           bash -n comms-infra/security/fail2ban/verify-live-ban.sh
           bash comms-infra/security/fail2ban/verify-live-ban.sh self-test
+
+      - name: Helsinki /tmp remover tests
+        # B-HELSINKI-DISK-RETENTION item 9 fold-in. Its own step (Langston 1581629273775542283): inside the
+        # access-hardening block a red here would abort that step under bash -e and silently skip the checks after it.
+        # Root because the suite chowns fixtures to other users; every scenario calls fresh() first, which re-points
+        # the tool's paths under $HOME (never the real /tmp).
+        if: ${{ !cancelled() }}
+        run: |
+          sudo python3 comms-infra/helsinki/tests/test_helsinki_tmp_retention.py
 
       - name: Token-watch storage tests
         # B-TOKEN-WATCH-STORAGE (Langston, Step 4 part 2 re-review): the due prune, the feed-watch probe and the
