@@ -14,8 +14,8 @@
  *   (a) an epoch write in a rollback is an UPDATE that adds 1, with no subtraction anywhere in the statement;
  *   (b) no rollback DELETEs a calibration_epoch row;
  *   (c) an epoch-moving rollback contains RAISE EXCEPTION (its ownership and before-image guards);
- *   (d) an epoch-moving rollback inserts its own ledger row — except the seven listed in PENDING_LEDGER_INSERT, whose
- *       inserts arrive in commit 2 (P7) once the ledger's basis CHECK admits 'operator-run';
+ *   (d) an epoch-moving rollback inserts its own ledger row, basis 'operator-run' (commit 2 widened the basis CHECK
+ *       and emptied PENDING_LEDGER_INSERT; it must stay empty);
  *   (e) a rollback that DELETEs or UPDATEs module_constants keyed on `updated_by` carries a row-count check that can
  *       RAISE, or is LISTED below as a reviewed pre-existing file (pre-audit A4);
  *   (f) an epoch-moving rollback deletes its forward file's `_migrations` row.
@@ -86,25 +86,19 @@ const EPOCH_MENTION_ROLLBACKS = [
   '2026-12-06-b-netev-refusal-instrument-rollback.sql',          // a calibration_epoch COLUMN, dropped
   '2026-12-07-b-epoch-parity-fence-a-rollback.sql',              // drops the ledger table and the stamp columns
   '2026-12-07-b-epoch-parity-fence-a2-shadow-source-rollback.sql', // filters on the stamp column
+  '2026-12-13-b-rollback-epoch-forward-basis-check-rollback.sql',  // narrows the ledger's basis CHECK back to four
 ];
 
-/** The nine that move an epoch: every epoch-mention rollback above except the last three. */
+/** The nine that move an epoch: every epoch-mention rollback above except the last four. */
 const EPOCH_MOVING_ROLLBACKS = EPOCH_MENTION_ROLLBACKS.slice(0, 9);
 
 /**
- * Epoch-moving rollbacks whose ledger INSERT arrives in commit 2 (P7). They already bump forward (+1); the ledger's
- * deployed_at_basis CHECK has no 'operator-run' yet, so their INSERT cannot be written until P7 widens it.
- * ⛔ COMMIT 2 EMPTIES THIS LIST. The test below fails if a listed file starts writing the ledger, so it cannot go stale.
+ * Epoch-moving rollbacks exempt from arm (d), the ledger INSERT. Commit 1 listed seven here while the ledger's
+ * deployed_at_basis CHECK had no 'operator-run'; commit 2 (P7) widened the CHECK
+ * (2026-12-13-b-rollback-epoch-forward-basis-check.sql) and gave all seven their INSERT, so the list is EMPTY.
+ * ⛔ IT STAYS EMPTY: the test below fails on any entry, so a new epoch-moving rollback cannot be admitted without its row.
  */
-const PENDING_LEDGER_INSERT = [
-  '2026-09-11-b-xstock-fee-contract-rollback.sql',
-  '2026-09-15-b-price-side-8a-p3-vts-crypto-epoch-rollback.sql',
-  '2026-09-18-b-price-side-8a-p4b-paper-xstock-epoch-rollback.sql',
-  '2026-09-19-b-price-side-8a-p4b-c1-paper-xstock-epoch-rollback.sql',
-  '2026-10-17-b-xstock-bid-trigger-reland-incb-epoch-rollback.sql',
-  '2026-11-07-b-price-side-kd19-vts-epoch-rollback.sql',
-  '2026-11-08-b-price-side-1250-xstock-epoch-rollback.sql',
-];
+const PENDING_LEDGER_INSERT: string[] = [];
 
 /**
  * Arm (e) LISTED — pre-existing rollbacks with an updated_by-keyed module_constants DELETE and no row-count check
@@ -213,6 +207,7 @@ describe('B-ROLLBACK-EPOCH-FORWARD P3 — the rollback population', () => {
       '2026-07-14-p19-b8-5-strategy-gates-crypto-seed.rollback.sql',
       '2026-07-15-p19-b8-5-exploration-lane.rollback.sql',
       '2026-09-03-b-xstock-feed-sanity-rollback.sql',
+      '2026-12-13-b-rollback-epoch-forward-basis-check-rollback.sql',
     ]) expect(names, `the walk does not see ${n}`).toContain(n);
   });
 
@@ -243,12 +238,12 @@ describe('B-ROLLBACK-EPOCH-FORWARD P3 — the rollback population', () => {
     expect(nested.filter((f) => TOUCHES_EPOCH_OR_CONSTANTS(f.sql)).map((f) => f.path)).toEqual([]);
   });
 
-  it('★ the epoch-mention set is EXACTLY the twelve read by hand', () => {
+  it('★ the epoch-mention set is EXACTLY the thirteen read by hand', () => {
     const derived = rollbacks().filter((f) => /calibration_epoch/i.test(stripComments(f.sql))).map((f) => f.name);
     expect(derived).toEqual([...EPOCH_MENTION_ROLLBACKS].sort());
   });
 
-  it('★ the epoch-moving set is EXACTLY the nine (the other three name the epoch and move none)', () => {
+  it('★ the epoch-moving set is EXACTLY the nine (the other four name the epoch and move none)', () => {
     const derived = rollbacks().filter((f) => classify(f.sql).writesEpoch).map((f) => f.name);
     expect(derived).toEqual([...EPOCH_MOVING_ROLLBACKS].sort());
   });
@@ -261,17 +256,16 @@ describe('B-ROLLBACK-EPOCH-FORWARD P3 — arms (a)-(d), (f) on every epoch-movin
     expect(epochArmViolations(name, f.sql, PENDING_LEDGER_INSERT)).toEqual([]);
   });
 
-  it('PENDING_LEDGER_INSERT is exactly the seven, and none of them writes the ledger yet (commit 2 empties it)', () => {
-    expect(PENDING_LEDGER_INSERT).toHaveLength(7);
-    expect(PENDING_LEDGER_INSERT.every((n) => EPOCH_MOVING_ROLLBACKS.includes(n))).toBe(true);
-    const writing = rollbacks().filter((f) => PENDING_LEDGER_INSERT.includes(f.name) && classify(f.sql).writesLedger);
-    expect(writing.map((f) => f.name), 'these now write the ledger — remove them from PENDING_LEDGER_INSERT').toEqual([]);
+  it('PENDING_LEDGER_INSERT is empty (commit 2 gave the seven their INSERT)', () => {
+    expect(PENDING_LEDGER_INSERT).toEqual([]);
   });
 
-  it('the two rewritten rollbacks write the ledger themselves (not pending)', () => {
-    for (const n of ['2026-09-03-b-xstock-feed-sanity-rollback.sql', '2026-09-30-b-price-side-8a-p4c-inc3-rollback.sql']) {
-      expect(PENDING_LEDGER_INSERT).not.toContain(n);
-      expect(classify(rollbacks().find((f) => f.name === n)!.sql).writesLedger).toBe(true);
+  it('every one of the nine epoch-moving rollbacks writes the ledger itself, with the operator-run basis', () => {
+    for (const n of EPOCH_MOVING_ROLLBACKS) {
+      const sql = rollbacks().find((f) => f.name === n)!.sql;
+      expect(classify(sql).writesLedger, `${n} writes no ledger row`).toBe(true);
+      expect(stripComments(sql), `${n} does not state the operator-run basis`).toMatch(/'operator-run'/);
+      expect(stripComments(sql), `${n} does not copy a verdict from the forward file's row`).toMatch(/kd207_verdict/);
     }
   });
 });

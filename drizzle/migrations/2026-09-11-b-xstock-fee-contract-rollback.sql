@@ -21,6 +21,14 @@
 --   outcomes booked under the restored ones must never share an epoch (calibration-epoch.ts: aggregates reset on
 --   mismatch). A re-run that changes nothing moves nothing. Epochs only ever step FORWARD — stepping one back would
 --   re-join pre-change and post-change outcomes.
+-- ★ One ledger row per stepped cell records the step (B-ROLLBACK-EPOCH-FORWARD, #1045; ADJUSTMENT_FRAMEWORK CALIBRATION
+--   EPOCHS rule 9): kind 'bump', verdict copied from the forward file's own row for that cell, basis 'operator-run'.
+-- ★ WHEN IT WILL STEP THE EPOCHS, IT REFUSES unless the epoch ledger proves the latest step on EVERY xStock cell (vts,
+--   paper_sim, live) is the forward file's own row (the vts and paper_sim bumps, the live creation) or a later rollback's
+--   bump. A re-run that changes nothing moves no epoch and needs no proof.
+-- ★ IT NEEDS the epoch ledger (2026-12-07-b-epoch-parity-fence-a.sql) and its 'operator-run' basis
+--   (2026-12-13-b-rollback-epoch-forward-basis-check.sql) on EVERY run, because the statements below name the ledger
+--   whether or not they write to it. Without either it refuses.
 
 BEGIN;
 
@@ -58,6 +66,80 @@ SELECT constant_name, asset_class, (value)::text::numeric AS v
 FROM module_constants
 WHERE module_name = 'calibration_epoch' AND exchange = '*' AND strategy = '*' AND regime = '*';
 
+-- GUARD: the ledger exists and accepts the operator-run basis; when this run steps the epochs, it also proves the latest
+-- step on every xStock cell is the forward file's own.
+DO $$
+DECLARE
+  def    text;
+  n      int;
+  cell   record;
+  latest record;
+BEGIN
+  IF to_regclass('public.calibration_epoch_boundaries') IS NULL THEN
+    RAISE EXCEPTION '[b-xstock-fee-contract rollback] the epoch ledger calibration_epoch_boundaries is absent; without it this file cannot prove the latest steps are its own (apply 2026-12-07-b-epoch-parity-fence-a.sql first), refusing';
+  END IF;
+  SELECT pg_get_constraintdef(c.oid) INTO def
+  FROM pg_constraint c
+  WHERE c.conrelid = 'public.calibration_epoch_boundaries'::regclass
+    AND c.conname = 'calibration_epoch_boundaries_basis_check';
+  IF def IS NULL OR position('operator-run' IN def) = 0 THEN
+    RAISE EXCEPTION '[b-xstock-fee-contract rollback] the epoch ledger does not accept the operator-run basis yet (apply 2026-12-13-b-rollback-epoch-forward-basis-check.sql first), refusing';
+  END IF;
+  IF NOT (SELECT changed FROM _bxfc_rb_fee_changed) THEN
+    RETURN;
+  END IF;
+  SELECT count(*) INTO n FROM _bxfc_rb_epoch_before WHERE asset_class = 'xstock_spot' AND constant_name IN ('vts', 'paper_sim', 'live');
+  IF n <> 3 THEN
+    RAISE EXCEPTION '[b-xstock-fee-contract rollback] expected the xstock_spot vts, paper_sim and live epoch rows, found %', n;
+  END IF;
+  FOR cell IN
+    SELECT constant_name, asset_class, v FROM _bxfc_rb_epoch_before
+    WHERE asset_class = 'xstock_spot' AND constant_name IN ('vts', 'paper_sim', 'live')
+    ORDER BY constant_name, asset_class
+  LOOP
+    SELECT l.kind, l.migration_file, l.to_epoch INTO latest
+    FROM calibration_epoch_boundaries l
+    WHERE l.source = cell.constant_name AND l.asset_class = cell.asset_class
+    ORDER BY l.to_epoch DESC
+    LIMIT 1;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION '[b-xstock-fee-contract rollback] the ledger holds no step for %/%, refusing', cell.constant_name, cell.asset_class;
+    END IF;
+    IF latest.migration_file IS NULL THEN
+      RAISE EXCEPTION '[b-xstock-fee-contract rollback] the latest step on %/% (to_epoch %) has unknown provenance, refusing', cell.constant_name, cell.asset_class, latest.to_epoch;
+    END IF;
+    IF NOT ((latest.migration_file = '2026-09-11-b-xstock-fee-contract.sql' AND latest.kind IN ('creation', 'bump'))
+            OR (latest.migration_file LIKE '%rollback.sql' AND latest.kind = 'bump')) THEN
+      RAISE EXCEPTION '[b-xstock-fee-contract rollback] the latest step on %/% (to_epoch %, kind %) belongs to %, not to the forward file or a later rollback; rolling back would bury that boundary, refusing the whole file', cell.constant_name, cell.asset_class, latest.to_epoch, latest.kind, latest.migration_file;
+    END IF;
+    IF cell.v IS DISTINCT FROM latest.to_epoch THEN
+      RAISE EXCEPTION '[b-xstock-fee-contract rollback] the live %/% epoch % disagrees with the ledger''s latest step %, refusing', cell.constant_name, cell.asset_class, cell.v, latest.to_epoch;
+    END IF;
+    SELECT count(*) INTO n FROM calibration_epoch_boundaries
+    WHERE source = cell.constant_name AND asset_class = cell.asset_class AND migration_file = '2026-09-11-b-xstock-fee-contract.sql';
+    IF n = 0 THEN
+      RAISE EXCEPTION '[b-xstock-fee-contract rollback] the ledger holds no row of the forward file for %/% to copy the verdict from, refusing', cell.constant_name, cell.asset_class;
+    END IF;
+  END LOOP;
+END $$;
+
+-- The cells this run steps (none when the fee pair is already restored), their epoch before, and the verdict and epoch
+-- of the forward file's own ledger row.
+DROP TABLE IF EXISTS pg_temp._bxfc_rb_cells;
+CREATE TEMP TABLE _bxfc_rb_cells ON COMMIT DROP AS
+SELECT b.constant_name AS source, b.asset_class, b.v AS from_epoch, f.kd207_verdict AS verdict, f.to_epoch AS forward_to
+FROM _bxfc_rb_epoch_before b
+CROSS JOIN LATERAL (
+  SELECT l.kd207_verdict, l.to_epoch
+  FROM calibration_epoch_boundaries l
+  WHERE l.source = b.constant_name AND l.asset_class = b.asset_class
+    AND l.migration_file = '2026-09-11-b-xstock-fee-contract.sql'
+  ORDER BY l.to_epoch DESC
+  LIMIT 1
+) f
+WHERE b.asset_class = 'xstock_spot' AND b.constant_name IN ('vts', 'paper_sim', 'live')
+  AND (SELECT changed FROM _bxfc_rb_fee_changed);
+
 INSERT INTO module_constants (module_name, exchange, asset_class, strategy, regime, constant_name, value, updated_by) VALUES
   ('cost_model', '*',      '*', '*', '*', 'default_avg_return', '0.005'::jsonb,  'b72-step3-commit-b'),
   ('cost_model', 'kraken', '*', '*', '*', 'default_taker_fee',  '0.0026'::jsonb, 'b72-step3-commit-b'),
@@ -85,6 +167,17 @@ SET value = to_jsonb((mc.value)::text::numeric + 1), updated_by = 'b-xstock-fee-
 WHERE mc.module_name = 'calibration_epoch' AND mc.exchange = '*' AND mc.strategy = '*' AND mc.regime = '*'
   AND mc.asset_class = 'xstock_spot' AND mc.constant_name IN ('vts', 'paper_sim', 'live')
   AND (SELECT changed FROM _bxfc_rb_fee_changed);
+
+INSERT INTO calibration_epoch_boundaries
+  (source, asset_class, from_epoch, to_epoch, parent_epoch, kind, kd207_verdict, migration_file, batch_id,
+   deploy_sha, deployed_at, deployed_window, deployed_at_basis, citation)
+SELECT c.source, c.asset_class, c.from_epoch, c.from_epoch + 1, NULL, 'bump', c.verdict,
+       '2026-09-11-b-xstock-fee-contract-rollback.sql', 'B-XSTOCK-FEE-CONTRACT (rollback)',
+       NULL, now(), tstzrange(now(), now(), '[]'), 'operator-run',
+       'operator-run rollback of 2026-09-11-b-xstock-fee-contract.sql; verdict copied from the forward file''s row ('
+         || c.source || ', ' || c.asset_class || ', to_epoch = ' || c.forward_to
+         || ') - inference, not a fresh KD-207 ruling'
+FROM _bxfc_rb_cells c;
 
 DELETE FROM _migrations WHERE name = '2026-09-11-b-xstock-fee-contract.sql';
 
@@ -131,6 +224,19 @@ BEGIN
       RAISE EXCEPTION '[b-xstock-fee-contract rollback] epoch %/% moved % -> % (only xStock vts, paper_sim and live may move)', r.constant_name, r.asset_class, r.pre, r.post;
     END IF;
   END LOOP;
+
+  -- Ledger: one row per stepped cell when the epochs moved, none otherwise.
+  SELECT count(*) INTO n FROM _bxfc_rb_cells;
+  IF n <> 3 * d THEN RAISE EXCEPTION '[b-xstock-fee-contract rollback] expected % epoch cell(s) to step, found %', 3 * d, n; END IF;
+  IF d = 1 THEN
+    SELECT count(*) INTO n
+    FROM _bxfc_rb_cells c
+    JOIN calibration_epoch_boundaries l
+      ON l.source = c.source AND l.asset_class = c.asset_class AND l.to_epoch = c.from_epoch + 1
+     AND l.from_epoch = c.from_epoch AND l.kind = 'bump' AND l.deployed_at_basis = 'operator-run'
+     AND l.migration_file = '2026-09-11-b-xstock-fee-contract-rollback.sql';
+    IF n <> 3 THEN RAISE EXCEPTION '[b-xstock-fee-contract rollback] expected 3 ledger row(s) recording the steps, found %', n; END IF;
+  END IF;
 END $$;
 
 COMMIT;
