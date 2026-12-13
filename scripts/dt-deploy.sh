@@ -6,6 +6,18 @@
 # Pre-audit: B_DEPLOY_LOCK_PRE_AUDIT.md (Step-2 APPROVED)
 #
 # Usage:  dt-deploy <full-40-char-sha> --by <session> [--in-window <batch,...>] [--pre-restart '<npm script>']
+#                   [--allow-unmatched <migration.sql> ... --reason '<text>']
+#
+# MIGRATION CHECK (B-ROLLBACK-EPOCH-FORWARD P6, #1045): a deploy to an OLDER sha leaves every migration the live
+# database has applied in place, with code that does not expect it. Before the tree is touched, the TARGET sha's
+# drizzle/migrations/MANIFEST.txt is compared with the live _migrations table (read through dt-sql as dt_reader).
+# An applied migration missing from the target manifest - and not on the checked-in orphan list - REFUSES (exit 7),
+# naming each one and its rollback file. --allow-unmatched <name> (repeatable, no wildcard) with ONE --reason lets
+# a named migration through and is recorded in the deploy record; a migration that moved a calibration epoch (named
+# in calibration_epoch_boundaries.migration_file) can NEVER be overridden - its rollback file must run. A read that
+# produced no answer REFUSES with exit 8 and per-cause text; only dt-sql BUSY (5) is retried. A dt-sql LOCK therefore
+# blocks EVERY deploy until someone runs 'dt-sql --unlock --by <actor>' after finding why it locked - fail-closed,
+# deliberately.
 #
 # --in-window (B-DEPLOY-WINDOW-GUARD, #1249): other batches run pre-registered OBSERVATION WINDOWS on staging, and a
 # deploy restarts the app inside them. The register 1-system-manual/DEPLOY_WINDOWS.jsonl is read AT THE BRANCH HEAD
@@ -31,6 +43,8 @@
 #   B-DEPLOY-WINDOW-GUARD inserts two steps: the REGISTER CHECK right after the sha-on-branch check, and the
 #   NOTICE + in-window ALERT right after the dirty-worktree check, immediately before the reset (Langston C-13:
 #   a dirty-tree refusal must never wake anyone for a deploy that was never going to start).
+#   B-ROLLBACK-EPOCH-FORWARD P6 inserts the MIGRATION CHECK right after the dirty-worktree check, before the NOTICE
+#   and the reset (pre-audit P6: the insertion point is load-bearing - see the block).
 #
 # The lock (OBJ-2/3/4): /home/deploy/dawntrader-deploy.lock — OUTSIDE the repo
 # so no reset can touch the lock protecting it. mkdir is the atomic primitive.
@@ -57,6 +71,11 @@ OBS_WINDOWS="/usr/local/bin/dt-obs-windows"
 NOTICE="/home/deploy/dawntrader-deploy.notice"
 # C-21: the in-window alert mint gives up after this; -k kills a child that ignores SIGTERM (Langston, gate A).
 MINT_TIMEOUT_S="60"
+# B-ROLLBACK-EPOCH-FORWARD P6: the migration check's read path, orphan list (read at the BRANCH HEAD, so a backward
+# target that predates the file still has one) and the pause between dt-sql BUSY retries.
+DT_SQL="/usr/local/bin/dt-sql"
+ORPHAN_LIST_PATH="scripts/dt-deploy-allowed-orphans.txt"
+DT_SQL_BUSY_WAIT_S="5"
 # ── END CONSTANTS ──
 LIVENESS_URL="http://localhost:5000/api/health/liveness"
 
@@ -64,7 +83,10 @@ SHA="${1:-}"
 PRE_RESTART=""
 BY=""
 IN_WINDOW_ARG=""
-USAGE="Usage: dt-deploy <full-40-char-sha> --by <cc-a|cc-b|cc-c|cc-infra|codex-a|codex-b|codex-c|codex-infra|kyle|langston|coltrane> [--in-window <batch,...>] [--pre-restart '<npm script>']"
+ALLOW_UNMATCHED=()
+REASON=""
+REASON_SET=""
+USAGE="Usage: dt-deploy <full-40-char-sha> --by <cc-a|cc-b|cc-c|cc-infra|codex-a|codex-b|codex-c|codex-infra|kyle|langston|coltrane> [--in-window <batch,...>] [--pre-restart '<npm script>'] [--allow-unmatched <migration.sql> ... --reason '<text>']"
 shift $(( $# > 0 ? 1 : 0 ))
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -84,12 +106,23 @@ while [ $# -gt 0 ]; do
                    case "$2" in -*) echo "dt-deploy: REFUSED — --in-window value looks like a flag (${#2} chars, not echoed). $USAGE" >&2; exit 1 ;; esac
                    [ -z "$IN_WINDOW_ARG" ] || { echo "dt-deploy: REFUSED — duplicate --in-window." >&2; exit 1; }
                    IN_WINDOW_ARG="$2"; shift 2 ;;
+    # B-ROLLBACK-EPOCH-FORWARD P6: repeatable, one exact migration file name each, never a pattern. No value is echoed.
+    --allow-unmatched)
+                   [ $# -ge 2 ] || { echo "dt-deploy: REFUSED — --allow-unmatched needs a value. $USAGE" >&2; exit 1; }
+                   case "$2" in -*) echo "dt-deploy: REFUSED — --allow-unmatched value looks like a flag (${#2} chars, not echoed). $USAGE" >&2; exit 1 ;; esac
+                   [[ "$2" =~ ^[0-9A-Za-z._-]+\.sql$ ]] || { echo "dt-deploy: REFUSED — --allow-unmatched takes ONE exact migration file name ending .sql (letters, digits, '.', '_', '-'; no wildcard); got ${#2} chars, not echoed." >&2; exit 1; }
+                   for _A in "${ALLOW_UNMATCHED[@]}"; do [ "$_A" != "$2" ] || { echo "dt-deploy: REFUSED — the same --allow-unmatched name is given twice." >&2; exit 1; }; done
+                   ALLOW_UNMATCHED+=("$2"); shift 2 ;;
+    --reason)      [ $# -ge 2 ] || { echo "dt-deploy: REFUSED — --reason needs a value. $USAGE" >&2; exit 1; }
+                   case "$2" in -*) echo "dt-deploy: REFUSED — --reason value looks like a flag (${#2} chars, not echoed). $USAGE" >&2; exit 1 ;; esac
+                   [ -z "$REASON_SET" ] || { echo "dt-deploy: REFUSED — duplicate --reason." >&2; exit 1; }
+                   REASON="$2"; REASON_SET=1; shift 2 ;;
     # B-DEPLOY-ACTOR-ALLOWLIST P2: the '=' form of a KNOWN flag fell to the
     # catch-all below, which echoed the WHOLE RAW TOKEN — the fourth echo site,
     # found at Step 2 and absent from the original three. Named here so the
     # message stays useful without carrying a user value: ${1%%=*} is the flag
     # name only, everything from the first '=' stripped.
-    --by=*|--pre-restart=*|--in-window=*)
+    --by=*|--pre-restart=*|--in-window=*|--allow-unmatched=*|--reason=*)
                    echo "dt-deploy: REFUSED — ${1%%=*} takes a SPACE-separated value, not '='. $USAGE" >&2; exit 1 ;;
     *)             echo "dt-deploy: REFUSED — unrecognised argument (${#1} chars, not echoed). $USAGE" >&2; exit 1 ;;
   esac
@@ -192,6 +225,17 @@ BY_CANON="${DEPLOY_ACTORS[$BY_KEY]:-}"
 # advertised until now, therefore lands in the record as 'kyle'.
 BY="$BY_CANON"
 
+# ── B-ROLLBACK-EPOCH-FORWARD P6: an override needs its reason, and a reason needs an override ────────────────────
+# The reason is written into the record and a journal line, both read by splitting at '=' and at line ends, so it
+# may hold neither; it must be printable text, 10-300 characters. Never echoed.
+if [ ${#ALLOW_UNMATCHED[@]} -gt 0 ] && [ -z "$REASON_SET" ]; then fail "--allow-unmatched needs --reason '<text>': an override with no stated reason is not recorded. $USAGE"; fi
+if [ -n "$REASON_SET" ] && [ ${#ALLOW_UNMATCHED[@]} -eq 0 ]; then fail "--reason is given without --allow-unmatched: there is nothing for it to explain. $USAGE"; fi
+if [ -n "$REASON_SET" ]; then
+  { [ ${#REASON} -ge 10 ] && [ ${#REASON} -le 300 ]; } || fail "--reason must be 10 to 300 characters (got ${#REASON}, not echoed)."
+  case "$REASON" in *=*|*$'\n'*|*$'\r'*) fail "--reason may not contain '=' or a line break (${#REASON} chars, not echoed): the record and the journal are read by splitting on them." ;; esac
+  ( LC_ALL=C; [[ "$REASON" =~ ^[[:print:]]+$ ]] ) || fail "--reason must be printable text (${#REASON} chars, not echoed)."
+fi
+
 # ── THE LOCK (OBJ-2/3/4) — atomic mkdir; refuse, never queue ─────────────────
 if ! mkdir "$LOCK_DIR" 2>/dev/null; then
   HOLDER=$(cat "$LOCK_DIR/holder" 2>/dev/null || echo "unknown")
@@ -293,6 +337,118 @@ if [ -n "$DIRTY" ]; then
   echo "$DIRTY" >&2
   echo "Disposition is a human call: commit it, stash it, or name it disposable — then rerun." >&2
   exit 3
+fi
+
+# ── B-ROLLBACK-EPOCH-FORWARD P6 (#1045): THE MIGRATION CHECK — the TARGET's manifest against the LIVE database ───
+# ⛔ THE INSERTION POINT IS LOAD-BEARING. Do not move this block below the NOTICE or the reset:
+#   - the fetch above is done, so "$SHA:drizzle/migrations/MANIFEST.txt" resolves at the commit being deployed (the
+#     worktree still holds the PREVIOUSLY deployed sha, whose manifest is the code being LEFT, not the code arriving);
+#   - it refuses BEFORE the in-window NOTICE tells owners a deploy is starting and BEFORE the reset moves the tree,
+#     so a refused deploy wakes nobody and touches nothing (the C-13 rule the dirty-tree check already follows).
+# Exit 7 = a FINDING: an applied migration the target does not carry. Exit 8 = the INSTRUMENT: the read produced no
+# answer. They are kept apart so a refusal names the real next action (Langston BLOCKER-1).
+mig_refuse() {  # $1 exit code, $2 text
+  echo "dt-deploy: REFUSED — $2" >&2
+  logger -t dt-deploy -p user.warning -- "REFUSED exit=$1 migration_check sha=$SHA reason=$2" >/dev/null 2>&1 || true
+  exit "$1"
+}
+# The manifest grammar db-migrate reads (scripts/db-migrate.ts): one name per line, trimmed, blanks and '#' skipped.
+manifest_names() { tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | grep -vE '^(#|$)' || true; }
+TARGET_MANIFEST=$(git show "$SHA:drizzle/migrations/MANIFEST.txt") \
+  || mig_refuse 8 "drizzle/migrations/MANIFEST.txt cannot be read at the target $SHA, so its migrations cannot be compared with the database. Nothing was touched."
+TARGET_NAMES=$(printf '%s\n' "$TARGET_MANIFEST" | manifest_names)
+[ -n "$TARGET_NAMES" ] || mig_refuse 8 "the manifest at the target $SHA names no migration. Nothing was touched."
+ORPHAN_TEXT=$(git show "$BRANCH:$ORPHAN_LIST_PATH") \
+  || mig_refuse 8 "the orphan list $ORPHAN_LIST_PATH cannot be read at $BRANCH. Fail-closed: restore it by a commit to the branch (no deploy needed)."
+ORPHAN_NAMES=$(printf '%s\n' "$ORPHAN_TEXT" | manifest_names)
+
+DTSQL_ERR="$LOCK_DIR/dtsql.err"
+dtsql_read() {  # $1 = SQL with no backslash; prints the rows; any failure is exit 8 with the cause dt-sql gave
+  [ -x "$DT_SQL" ] || mig_refuse 8 "$DT_SQL is not installed, so the database's applied migrations cannot be read. Nothing was touched."
+  local attempt=1 out rc
+  while :; do
+    set +e
+    out=$(printf '%s\n' "$1" | "$DT_SQL" 2>"$DTSQL_ERR")
+    rc=$?
+    set -e
+    [ "$rc" -ne 0 ] || { printf '%s\n' "$out"; return 0; }
+    # BUSY ONLY is retried: dt-sql runs one call at a time and never queues, and about one deploy in forty meets a
+    # read in flight (Langston, the dt-sql log). Every other exit is single-attempt - 3 and 4 above all.
+    if [ "$rc" -eq 5 ] && [ "$attempt" -lt 3 ]; then attempt=$((attempt + 1)); sleep "$DT_SQL_BUSY_WAIT_S"; continue; fi
+    break
+  done
+  sed 's/^/    dt-sql: /' "$DTSQL_ERR" >&2 || true
+  case "$rc" in
+    5) mig_refuse 8 "the database read was BUSY on all 3 attempts (another dt-sql call was running each time). Rerun in a few seconds. Nothing was touched." ;;
+    4) mig_refuse 8 "dt-sql is LOCKED, so the applied migrations cannot be read - and EVERY deploy refuses until it is unlocked. Run 'dt-sql --status' to see which arm locked it, find out why, then 'dt-sql --unlock --by <actor>'. Nothing was touched." ;;
+    3) mig_refuse 8 "the database refused the connection (dt-sql exit 3: the address may be banned). Do NOT retry - find out why first. Nothing was touched." ;;
+    6) mig_refuse 8 "the database transport check failed (dt-sql exit 6: the TLS check; dt-sql has raised a critical alert). Nothing was touched." ;;
+    1) mig_refuse 8 "the migration-check query failed inside the database (dt-sql exit 1; its error is above). Nothing was touched." ;;
+    2) mig_refuse 8 "dt-sql refused the call before any login (exit 2: usage, its own rules, or sudo; its reason is above). Nothing was touched." ;;
+    *) mig_refuse 8 "dt-sql exited $rc, which this check does not know. Nothing was touched." ;;
+  esac
+}
+MIG_NAME_RE='[0-9A-Za-z._-]+\.sql'
+# One read: does the epoch ledger exist, and every applied migration. The answer must have the GOOD SHAPE - one L
+# line and at least one M line, nothing else - or it is not an answer (a guard on an external contract tests for the
+# good shape, never for absence: B-DEPLOY-DRIFT-LINE).
+# dtsql_read runs in a command substitution, so its refusal ends only that subshell: '|| exit' carries its code out.
+APPLIED_OUT=$(dtsql_read "select 'L ' || coalesce(to_regclass('public.calibration_epoch_boundaries')::text, '-') union all select 'M ' || name from _migrations") || exit $?
+APPLIED_OUT=$(tr -d '\r' <<< "$APPLIED_OUT")
+grep -qvE "^(L [A-Za-z0-9_.-]+|M $MIG_NAME_RE)\$" <<< "$APPLIED_OUT" \
+  && mig_refuse 8 "the applied-migrations read returned a line of an unexpected shape, so it is not trusted. Nothing was touched."
+[ "$(printf '%s\n' "$APPLIED_OUT" | grep -cE '^L ' || true)" = 1 ] \
+  || mig_refuse 8 "the applied-migrations read did not report the epoch ledger exactly once, so it is not trusted. Nothing was touched."
+APPLIED_NAMES=$(printf '%s\n' "$APPLIED_OUT" | sed -n 's/^M //p')
+[ -n "$APPLIED_NAMES" ] || mig_refuse 8 "the database reports no applied migration at all, which cannot be true of this database. Nothing was touched."
+LEDGER=$(printf '%s\n' "$APPLIED_OUT" | sed -n 's/^L //p')
+
+UNMATCHED=$(LC_ALL=C comm -23 <(printf '%s\n' "$APPLIED_NAMES" | LC_ALL=C sort -u) \
+                              <(printf '%s\n%s\n' "$TARGET_NAMES" "$ORPHAN_NAMES" | grep -v '^$' | LC_ALL=C sort -u))
+MIG_CHECK=pass
+ALLOWED_LIST=none
+ALLOWED_REASON=none
+if [ -n "$UNMATCHED" ]; then
+  while read -r U; do
+    MIG_BASE=${U%.sql}; RB="none at the branch head"
+    for C in "$MIG_BASE-rollback.sql" "$MIG_BASE.rollback.sql"; do
+      if git rev-parse --verify --quiet "$BRANCH:drizzle/migrations/$C" >/dev/null; then RB="$C"; break; fi
+    done
+    echo "dt-deploy: unmatched migration: $U — rollback file: $RB" >&2
+    logger -t dt-deploy -p user.warning -- "UNMATCHED migration_check sha=$SHA name=$U rollback=$RB" >/dev/null 2>&1 || true
+  done <<< "$UNMATCHED"
+  [ ${#ALLOW_UNMATCHED[@]} -gt 0 ] || mig_refuse 7 "the database has applied migration(s) that the target $SHA does not carry (listed above). Deploying it would leave their effects in place under code that does not expect them. Run each one's rollback file first, or name each with --allow-unmatched <name> plus --reason '<text>'. A migration that moved a calibration epoch cannot be overridden. Nothing was touched."
+  for A in "${ALLOW_UNMATCHED[@]}"; do
+    grep -qxF -- "$A" <<< "$UNMATCHED" \
+      || mig_refuse 7 "an --allow-unmatched name (${#A} chars, not echoed) is not one of the unmatched migrations listed above. Name exactly those. Nothing was touched."
+  done
+  while read -r U; do
+    _COVERED=""
+    for A in "${ALLOW_UNMATCHED[@]}"; do [ "$A" != "$U" ] || _COVERED=1; done
+    [ -n "$_COVERED" ] || mig_refuse 7 "unmatched migration $U is not named by --allow-unmatched. Every unmatched migration must be named, one flag each. Nothing was touched."
+  done <<< "$UNMATCHED"
+  # No override for an epoch-moving migration: the set is what the epoch ledger says moved an epoch. Without the
+  # ledger that set cannot be known, so the override is refused rather than guessed.
+  [ "$LEDGER" != "-" ] || mig_refuse 7 "the calibration epoch ledger does not exist in the database, so it cannot be shown that the overridden migration(s) never moved an epoch. Run their rollback files instead of overriding. Nothing was touched."
+  EPOCH_OUT=$(dtsql_read "select 'C' union all select distinct 'E ' || migration_file from calibration_epoch_boundaries where migration_file is not null") || exit $?
+  EPOCH_OUT=$(tr -d '\r' <<< "$EPOCH_OUT")
+  grep -qvE "^(C|E $MIG_NAME_RE)\$" <<< "$EPOCH_OUT" \
+    && mig_refuse 8 "the epoch-ledger read returned a line of an unexpected shape, so it is not trusted. Nothing was touched."
+  [ "$(printf '%s\n' "$EPOCH_OUT" | grep -cxF C || true)" = 1 ] \
+    || mig_refuse 8 "the epoch-ledger read did not return its marker line exactly once, so it is not trusted. Nothing was touched."
+  for A in "${ALLOW_UNMATCHED[@]}"; do
+    if grep -qxF -- "E $A" <<< "$EPOCH_OUT"; then
+      mig_refuse 7 "unmatched migration $A moved a calibration epoch (it is in the epoch ledger), so it cannot be overridden. Run its rollback file, then deploy. Nothing was touched."
+    fi
+  done
+  MIG_CHECK=overridden
+  ALLOWED_LIST=$(IFS=,; echo "${ALLOW_UNMATCHED[*]}")
+  ALLOWED_REASON="$REASON"
+  logger -t dt-deploy -p user.notice -- "OVERRIDE migration_check sha=$SHA by=$BY allowed_unmatched=$ALLOWED_LIST reason=$ALLOWED_REASON" >/dev/null 2>&1 || true
+  echo "dt-deploy: migration check: OVERRIDDEN for $ALLOWED_LIST (by $BY, reason recorded)"
+else
+  [ ${#ALLOW_UNMATCHED[@]} -eq 0 ] || mig_refuse 7 "--allow-unmatched was given but no migration is unmatched, so there is nothing to override. Drop the flag. Nothing was touched."
+  echo "dt-deploy: migration check: pass (every applied migration is in the target manifest or the orphan list)"
 fi
 
 # ── B-DEPLOY-WINDOW-GUARD: TELL THE OWNERS BEFORE THE TREE MOVES (Langston BLOCKER-1, C-12, C-13) ─────────────
@@ -418,6 +574,9 @@ register_sha=$REGISTER_SHA
 register_blob=$REGISTER_BLOB
 in_window=$IN_WINDOW
 window_notice=$WINDOW_NOTICE
+migration_check=$MIG_CHECK
+allowed_unmatched=$ALLOWED_LIST
+allowed_unmatched_reason=$ALLOWED_REASON
 EOF
 echo "dt-deploy: OK — $SHA live, engine resumed, identity asserted."
 # Langston (Step-4b): this script BOUNDS the window, it does not measure the
