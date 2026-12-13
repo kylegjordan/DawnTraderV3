@@ -13,6 +13,9 @@
 # (including .sql). Blank lines and lines starting with '#' are ignored.
 # Adding a name here is a reviewed change, never a deploy-time workaround: the
 # one-off route for a deliberate rollback is --allow-unmatched <name> --reason.
+# A name may NEVER be added for a migration that moved a calibration epoch: check
+# calibration_epoch_boundaries.migration_file first. dt-deploy also refuses (exit 7)
+# any name here that the epoch ledger lists, wherever that ledger exists.
 
 2026-04-29-b67-1-restore-shadow-flag.sql
 2026-05-19-b-new-35-phase1-dedup-xstock-spot-rev6.sql
