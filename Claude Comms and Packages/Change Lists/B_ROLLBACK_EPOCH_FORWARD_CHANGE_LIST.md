@@ -245,3 +245,109 @@ DROP TABLE calibration_epoch_boundaries;
 | **note** | `2026-09-15-b-price-side-8a-p3-vts-crypto-epoch-rollback.sql:101`, `2026-09-18-b-price-side-8a-p4b-paper-xstock-epoch-rollback.sql:100` | the epoch UPDATE also sets `updated_at = now()`, as the other seven do (generator drift; not a provenance claim — `deployed_window` dates a cell, fence-a `:183`) |
 
 Attack 1's record line, as Langston asked: **a re-run of the fee-contract rollback after a no-op first run validates nothing — it writes no epoch and no ledger row, so it is not a live-vs-ledger check.**
+
+---
+
+# COMMIT 2d (P8 — the boot ledger check after a deliberate fence-a rollback) — Step 4, at `53bf8782e` + CI fix `b7d811598`
+
+## HEADER
+- **Batch:** B-ROLLBACK-EPOCH-FORWARD (row 121, #1045), change-class architecture. P8 of the plan (pre-audit §5, ← A6 / C-4). Step-2 reference: `Claude Comms and Packages/Scope Files/B_ROLLBACK_EPOCH_FORWARD_PRE_AUDIT.md`.
+- **Class doc set at this commit:** SCOPE ✅ (exists) · PRE_AUDIT ✅ (exists) · SYSTEM_IMPACT_MAP — content lands with P6 below (#649 entry) and the boot-check line at Step 10 · SYSTEM_MANUAL — Step 10 · BATCH_CATALOG / PHASE_HISTORY / COMPLETION_REPORT — Step 10/11.
+
+## WHAT CHANGED (3 files)
+| file | change |
+|---|---|
+| `server/startup/calibration-epoch-ledger-check.ts` | reads moved into `ledgerReadsFor(executor)`; reads run `allSettled`; a connection-class failure on either is rethrown first (R-2 unchanged); ONLY when the LEDGER read fails with SQLSTATE 42P01 and the live read succeeded, ask `_migrations` for `2026-12-07-b-epoch-parity-fence-a.sql`: absent ⇒ log only, new outcome `ledger-rolled-back`, no alert; present or the read fails ⇒ blind as before with the reason appended |
+| `server/tests/unit/b-rollback-epoch-forward-boot-check.test.ts` (new) | 9 cases, below |
+| `server/tests/integration/b-rollback-epoch-forward-db.test.ts` | the SQLSTATE proof on a real dropped table, and the check run end to end over the shipped query text |
+| `scripts/db-helper-retire/surface-baseline.json` (CI fix `b7d811598`) | the DB test's third `DATABASE_URL` mention registered (the C-1 guard added it) |
+
+## THE HUNK (the decision)
+```ts
+const [ledgerRes, liveRes] = await Promise.allSettled([deps.readLedger(), deps.readLive()]);
+for (const r of [ledgerRes, liveRes]) {
+  if (r.status === 'rejected' && (await isRetryable(r.reason))) throw r.reason;   // R-2 first
+}
+if (ledgerRes.status === 'rejected' || liveRes.status === 'rejected') {
+  ...
+  if (ledgerRes.status === 'rejected' && liveRes.status === 'fulfilled' && sqlStateOf(ledgerRes.reason) === '42P01') {
+    let applied: boolean | null = null;
+    try { applied = await (deps.readFenceAApplied ?? defaultReadFenceAApplied)(); }
+    catch (fenceErr) { if (await isRetryable(fenceErr)) throw fenceErr; error += `; and the _migrations read ... failed: ...`; }
+    if (applied === false) { console.log('... fence-a was rolled back on purpose ...'); return { status: 'ledger-rolled-back' }; }
+    if (applied === true) error += `; ... is still recorded in _migrations, so the table was not removed by its rollback`;
+  }
+  // blind path unchanged: warn + raiseAlert(LEDGER_BLIND_DEDUPE_KEY)
+}
+```
+`sqlStateOf` reads the thrown error's own `code` (five chars `[0-9A-Z]`). drizzle-orm 0.39.1's node-postgres session passes the pg rejection through unwrapped; `db-pool-instrument` rethrows it as is — **proved, not assumed: the DB test drives drizzle over the open transaction's client against a dropped table and asserts `code === '42P01'`.**
+
+## TESTS
+**Unit (9):** fence-a not recorded ⇒ rolled-back, no alert · still recorded ⇒ blind, body says so · `_migrations` read fails ⇒ blind with both errors · connection-class on that read ⇒ rethrown · 42P01 on the LIVE read ⇒ blind, `_migrations` not asked · 42P01 on ledger while live ALSO fails ⇒ blind · other SQLSTATE ⇒ blind, not asked · connection-class on either read rethrown before any 42P01 reading · `sqlStateOf` shape.
+**DB (CI Postgres, BEGIN … ROLLBACK):** documented rollback order ⇒ `ledger-rolled-back`; table dropped by hand with fence-a still recorded ⇒ `blind`; intact database ⇒ `reconciled` (positive control).
+
+## JUDGEMENT CALLS — PLEASE ATTACK
+- **The rolled-back outcome raises NO alert, only a log line.** The rollback is a deliberate operator act already journalled by the rollback file; the boot check says plainly it is "not a clean result" and that there is nothing to compare until fence-a is re-applied. A stale blind alert would be the wrong record of a deliberate act.
+- **Only the ledger read's 42P01 is interpreted** — that query names one relation, so the code cannot mean anything else; the live read names `module_constants`, whose absence stays blind.
+
+---
+
+# COMMIT 2e (P6 — dt-deploy refuses a deploy that would leave an applied migration behind) — Step 4, at `eec6f0845` (merged `06bc3c5e5`)
+
+## HEADER
+- **Batch:** B-ROLLBACK-EPOCH-FORWARD (row 121, #1045), change-class architecture. P6 of the plan (pre-audit §5, folded per Step-2 ruling `1581611148019765260`). Step-2 reference: the pre-audit path above.
+- **Class doc set at this commit:** SYSTEM_IMPACT_MAP ✅ (#649 dt-deploy entry gains the migration-check paragraph) · the rest as above.
+- **NOT INSTALLED.** dt-deploy does not install itself (#1004); hand install with a sha256 match to this blob only when the R2'' deploy hold allows. Sandbox blob sha256 `9d59257d068bfc9ef19b1409ea5de2a0fc9a274758302b932298726579cfdfba`.
+
+## WHAT CHANGED (6 files, +314 / −7)
+| file | change |
+|---|---|
+| `scripts/dt-deploy.sh` (+163) | the migration check, placed after the dirty-tree refusal (exit 3) and before the in-window NOTICE and the reset |
+| `scripts/dt-deploy-allowed-orphans.txt` (new) | the two applied migrations deliberately in no manifest: `2026-04-29-b67-1-restore-shadow-flag.sql`, `2026-05-19-b-new-35-phase1-dedup-xstock-spot-rev6.sql`; read at the BRANCH head (fixable by a commit, no deploy) |
+| `scripts/test-dt-deploy-windows.py` (+130) | MANIFEST/orphan fixtures, a fake dt-sql (stdin; BUSY / rc / applied / epoch knobs), the MIG cases; line endings normalized to LF |
+| `scripts/db-helper-retire/surface-baseline.json`, `typed-exclusions.json` | dt-deploy.sh registered `governed_dt_sql_consumer`, dt_sql 13; harness dt_sql 2 → 12 (the fake's own mentions) |
+| `1-system-manual/SYSTEM_IMPACT_MAP.md` (+1) | the migration-check paragraph |
+
+## THE LOAD-BEARING HUNKS
+**Exit 7 vs exit 8 — finding vs instrument:**
+```bash
+TARGET_MANIFEST=$(git show "$SHA:drizzle/migrations/MANIFEST.txt") \
+  || mig_refuse 8 "drizzle/migrations/MANIFEST.txt cannot be read at the target $SHA ..."
+ORPHAN_TEXT=$(git show "$BRANCH:$ORPHAN_LIST_PATH") || mig_refuse 8 "the orphan list ... cannot be read at $BRANCH ..."
+```
+**dt-sql: BUSY only is retried (3 attempts); every other exit is single-attempt and named:**
+```bash
+if [ "$rc" -eq 5 ] && [ "$attempt" -lt 3 ]; then attempt=$((attempt + 1)); sleep "$DT_SQL_BUSY_WAIT_S"; continue; fi
+...
+case "$rc" in 5) ... BUSY on all 3 attempts ;; 4) ... LOCKED ... EVERY deploy refuses until it is unlocked ;;
+  3) ... address may be banned. Do NOT retry ;; 6) ... TLS check ;; 1) ... query failed ;; 2) ... refused before any login ;; *) ... ;; esac
+```
+**One read, good-shape guard (one `L` line, ≥1 `M` line, nothing else):**
+```bash
+APPLIED_OUT=$(dtsql_read "select 'L ' || coalesce(to_regclass('public.calibration_epoch_boundaries')::text, '-') union all select 'M ' || name from _migrations") || exit $?
+grep -qvE "^(L [A-Za-z0-9_.-]+|M $MIG_NAME_RE)\$" <<< "$APPLIED_OUT" && mig_refuse 8 "... a line of an unexpected shape ..."
+[ "$(printf '%s\n' "$APPLIED_OUT" | grep -cE '^L ' || true)" = 1 ] || mig_refuse 8 "... did not report the epoch ledger exactly once ..."
+[ -n "$APPLIED_NAMES" ] || mig_refuse 8 "the database reports no applied migration at all ..."
+UNMATCHED=$(LC_ALL=C comm -23 <(applied | sort -u) <(target + orphans | sort -u))
+```
+**The override — every unmatched named, every name unmatched, refused without the ledger, refused for an epoch mover:**
+```bash
+[ ${#ALLOW_UNMATCHED[@]} -gt 0 ] || mig_refuse 7 "... Run each one's rollback file first, or name each with --allow-unmatched <name> plus --reason ..."
+for A in ...; do grep -qxF -- "$A" <<< "$UNMATCHED" || mig_refuse 7 "an --allow-unmatched name ... is not one of the unmatched ..."; done
+while read -r U; do ... [ -n "$_COVERED" ] || mig_refuse 7 "unmatched migration $U is not named by --allow-unmatched ..."; done
+[ "$LEDGER" != "-" ] || mig_refuse 7 "the calibration epoch ledger does not exist ... Run their rollback files instead of overriding."
+EPOCH_OUT=$(dtsql_read "select 'C' union all select distinct 'E ' || migration_file from calibration_epoch_boundaries where migration_file is not null") || exit $?
+# marker 'C' exactly once, shape-checked; any 'E <name>' match on an allowed name => mig_refuse 7 "... moved a calibration epoch ... cannot be overridden"
+```
+Recorded: `migration_check=pass|overridden`, `allowed_unmatched=`, `allowed_unmatched_reason=`; an override is journalled at `user.notice`; each unmatched name is printed with its rollback file at the branch head (`-rollback.sql` or `.rollback.sql`, else "none").
+
+## PROOF
+- Linux harness on the exact staged blobs (Helsinki sandbox, removed after): **87 passed, 0 failed**. Mutation: every `mig_refuse 7` → `true` gives **79 passed, 8 failed**, so the exit-7 cases discriminate.
+- `node scripts/db-helper-retire/validate.mjs` rc 0; `validator.test.mjs` 30/30; `dt-deploy-actor-parity.test.ts` 12/12.
+- CI: cited in the dispatch (run whose head contains `eec6f0845`, per job).
+
+## JUDGEMENT CALLS — PLEASE ATTACK
+1. **The insertion point.** After exit 3 (dirty tree), before the in-window NOTICE and the reset: a refusal touches nothing and wakes nobody (the C-13 rule). The target manifest is read at `$SHA` after the fetch, not from the worktree (which holds the code being LEFT).
+2. **BUSY-only retry.** dt-sql runs one call at a time and never queues; LOCKED (4) and banned (3) must never be retried — a retry on 3 risks the Supabase ban (#1259).
+3. **Override refused when the ledger table is absent.** Without the ledger the set of epoch-moving migrations cannot be known, so the override is refused rather than guessed. Cost: after a fence-a rollback, every unmatched migration must be rolled back, never overridden.
+4. **The orphan list is read at the branch head, not the target** — so a newly found orphan is fixed by a commit, without needing to deploy that commit first.
