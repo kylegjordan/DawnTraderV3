@@ -215,4 +215,29 @@ describe('5. source fences — the record sites, LIVENESS and the counters', () 
     expect(gate).not.toContain('readXstockFeedReadings(');
     expect(gate).not.toContain('countTrustedBooksUpdatedSince');
   });
+  it('the gate has exactly ONE pass arm, so every pass reads the ages stamped beside it (Step-4 residual)', () => {
+    const start = AEE.indexOf('private async _evaluateOpenDepthGate(');
+    const end = AEE.indexOf('private get MONITOR_INTERVAL_MS()', start);
+    expect(start).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(start); // CONTROL: the slice ends at the next member, never at end of file
+    const gate = AEE.slice(start, end);
+    expect(gate.match(/pass: true/g)).toHaveLength(1);
+    expect(gate.match(/pass: false/g)!.length).toBeGreaterThan(5); // CONTROL: the slice holds the refusal arms too
+  });
+});
+
+describe('6. the two millisecond-age columns that carry fractions are doubles (Step-4 BLOCKER-1)', () => {
+  const SCHEMA = read('shared/schema.ts');
+  const MIG = read('drizzle/migrations/2026-12-13-b-stale-book-depth-refusal.sql');
+  it('book_age_ms and book_row_age_ms: doublePrecision in the schema and double precision in the migration', () => {
+    expect(SCHEMA).toContain('bookAgeMs: doublePrecision("book_age_ms")');
+    expect(SCHEMA).toContain('bookRowAgeMs: doublePrecision("book_row_age_ms")');
+    expect(MIG).toMatch(/ADD COLUMN book_age_ms +double precision,/);
+    expect(MIG).toMatch(/ADD COLUMN book_row_age_ms +double precision,/);
+  });
+  it('CONTROL: the integral columns stay as they were (the fix is not widened)', () => {
+    expect(MIG).toMatch(/ADD COLUMN book_tick_age_ms +bigint,/);
+    expect(MIG).toMatch(/ADD COLUMN book_gap_expected_ms +bigint,/);
+    expect(SCHEMA).toContain('bookTickAgeMs: bigint("book_tick_age_ms"');
+  });
 });

@@ -411,7 +411,11 @@ export type OpenGateAges = { bookAgeMs: number | null; bookRowAgeMs: number | nu
  * as long as that snapshot — no growth, no cleanup. Records-only; nothing decides on it.
  */
 const _gateAgesBySnapshot = new WeakMap<DepthSnapshot, OpenGateAges>();
-/** The ages a depth-gate result carried, from either arm (`undefined` = the gate refused before reading a book). */
+/**
+ * The ages a depth-gate result carried, from either arm. `undefined` = the arm carries no ages: every refusal before
+ * warmth — config missing, venue pause, `depth_verdict` and the three `cold_tick` kinds (the last two DO read a book).
+ * Neither of those two kinds is in an attach set today; an increment that adds one must assign `_ages` above its return.
+ */
 export function depthGateAges(gate: OpenDepthGateResult): OpenGateAges | undefined {
   if (!gate.pass) return gate.ages;
   return _gateAgesBySnapshot.get(gate.snapshot);

@@ -6,8 +6,10 @@
 -- reads NULL in each, never a fabricated value, and a nullable column with no default is a catalogue change only (no
 -- table rewrite). RECORD-ONLY: no gate reads any of them. Written by the promotion choke-point writer on depth refusals
 -- (stale_book / no_book / thin_book), the consumption-freshness audit and the OPENED row (the control population).
---   book_age_ms                bigint   the age the depth gate judged (xStock: the merged row/tick age it already uses)
---   book_row_age_ms            bigint   xStock only: now − the depth row's own stamp
+--   book_age_ms                double precision  the age the depth gate judged (xStock: the merged row/tick age it already uses)
+--   book_row_age_ms            double precision  xStock only: now − the depth row's own stamp
+--     (both carry fractional ms on xStock — the row age is a DB epoch read — so they are doubles, as entry_book_age_ms;
+--      a fractional value into bigint is refused by Postgres and would drop the whole audit row)
 --   book_tick_age_ms           bigint   xStock only: now − the symbol's last ticker update receipt
 --   book_gap_expected_ms       bigint   p95 of the symbol's last 64 in-epoch inter-arrival gaps; NULL under 8 samples
 --   book_gap_samples           integer  gaps in that ring
@@ -30,8 +32,8 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 
 ALTER TABLE execution_attempt_audit
-  ADD COLUMN book_age_ms                bigint,
-  ADD COLUMN book_row_age_ms            bigint,
+  ADD COLUMN book_age_ms                double precision,
+  ADD COLUMN book_row_age_ms            double precision,
   ADD COLUMN book_tick_age_ms           bigint,
   ADD COLUMN book_gap_expected_ms       bigint,
   ADD COLUMN book_gap_samples           integer,
