@@ -27,6 +27,16 @@ open + 125 min to leave room.
 235 keys' quotes over [signal + 100 min, open + 125 min] and refuse (never mid-fill) any exit still outside. The P4
 receipt §5 carries the correction.
 
+> ⚠️ **CORRECTION (appended 2026-12-13, P6 design).** This section counted only the signal + 100 min cut. **Both P4
+> extractors also cut captured time at 16:00Z daily** (`step3_p4_20261213/p4_filter.py` drops `hm >= 16*60`;
+> `hot_quotes_split.sql` reads `< 16:00:00`). On EST dates (from 2026-11-02, open 14:30Z) 16:00Z is open + 90 min, so
+> the table's first and third rows are wrong there: a clock expiry needs open + 105.2 min and a label-time exit
+> open + 104.2 min, both past 16:00Z. **PREVIOUSLY STATED: 235 of 444 xStock spot longs exposed; clock expiry 0 of 444.
+> NOW: 304 of 444 xStock spot longs exposed (229 EDT by signal + 100, 75 EST by 16:00Z), and 93 more in the other three
+> groups (xStock perp 64, crypto spot 14, crypto perp 15) — 397 of 989. REASON: the 16:00Z extractor cut was not in the
+> count.** The 1,024 s bound is also superseded: the 29 ledger dates are read (§3), `dec_max` max 1,022.9 s (10-23),
+> under it; open + 125 min stands. P6 key list and design: `step3_p6_20261213/P6_NOTES.md`.
+
 ## 2. Record correction — commit `50a553daf`
 
 `50a553daf` carries the wrong commit message: it repeats `4e78eae24`'s subject ("P4 receipt (978/989 rung-2
