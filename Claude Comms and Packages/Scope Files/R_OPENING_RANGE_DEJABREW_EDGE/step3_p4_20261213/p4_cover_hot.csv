@@ -1,0 +1,990 @@
+group,tbl,sym,date,signal_t,quote_source,decision_instant,offset_s,covered,gap_s,class_arm_offset_s,class_arm_covered,class_arm_gap_s
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-05-01,2026-05-01 13:50:00,none,2026-05-01 13:50:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-05-05,2026-05-05 14:21:00,none,2026-05-05 14:21:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-05-06,2026-05-06 13:46:00,none,2026-05-06 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-05-07,2026-05-07 13:58:00,none,2026-05-07 13:58:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-05-08,2026-05-08 13:45:00,none,2026-05-08 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-05-15,2026-05-15 14:12:00,none,2026-05-15 14:12:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-05-20,2026-05-20 13:45:00,none,2026-05-20 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-05-21,2026-05-21 13:52:00,none,2026-05-21 13:52:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-05-22,2026-05-22 14:11:00,none,2026-05-22 14:11:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-05-26,2026-05-26 14:14:00,none,2026-05-26 14:14:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-05-27,2026-05-27 13:56:00,none,2026-05-27 13:56:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-05-28,2026-05-28 13:46:00,none,2026-05-28 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-06-02,2026-06-02 14:22:00,none,2026-06-02 14:22:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-06-05,2026-06-05 13:49:00,none,2026-06-05 13:49:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-06-11,2026-06-11 13:52:00,none,2026-06-11 13:52:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-06-15,2026-06-15 13:57:00,none,2026-06-15 13:57:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-06-16,2026-06-16 13:51:00,none,2026-06-16 13:51:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-06-22,2026-06-22 14:00:00,none,2026-06-22 14:00:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-06-23,2026-06-23 13:45:00,none,2026-06-23 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-06-26,2026-06-26 14:08:00,none,2026-06-26 14:08:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-06-30,2026-06-30 13:52:00,none,2026-06-30 13:52:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-07-02,2026-07-02 13:47:00,none,2026-07-02 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-07-06,2026-07-06 14:16:00,none,2026-07-06 14:16:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-07-09,2026-07-09 14:25:00,none,2026-07-09 14:25:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-07-13,2026-07-13 13:48:00,none,2026-07-13 13:48:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-07-16,2026-07-16 13:46:00,none,2026-07-16 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-07-24,2026-07-24 13:45:00,none,2026-07-24 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-07-27,2026-07-27 14:16:00,none,2026-07-27 14:16:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-07-29,2026-07-29 13:45:00,none,2026-07-29 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-08-04,2026-08-04 13:47:00,none,2026-08-04 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-08-06,2026-08-06 13:56:00,none,2026-08-06 13:56:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-08-07,2026-08-07 14:23:00,none,2026-08-07 14:23:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-08-13,2026-08-13 14:06:00,none,2026-08-13 14:06:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-08-19,2026-08-19 13:46:00,none,2026-08-19 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-08-24,2026-08-24 14:00:00,none,2026-08-24 14:00:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-08-26,2026-08-26 13:53:00,none,2026-08-26 13:53:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-09-01,2026-09-01 13:45:00,none,2026-09-01 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-09-03,2026-09-03 14:13:00,none,2026-09-03 14:13:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-09-09,2026-09-09 13:50:00,none,2026-09-09 13:50:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-09-11,2026-09-11 14:28:00,none,2026-09-11 14:28:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-09-14,2026-09-14 13:55:00,none,2026-09-14 13:55:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-09-21,2026-09-21 13:49:00,none,2026-09-21 13:49:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-09-24,2026-09-24 13:57:00,none,2026-09-24 13:57:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-09-30,2026-09-30 13:49:00,none,2026-09-30 13:49:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-10-02,2026-10-02 14:08:00,none,2026-10-02 14:08:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-10-09,2026-10-09 13:46:00,none,2026-10-09 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-10-12,2026-10-12 14:08:00,none,2026-10-12 14:08:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-10-19,2026-10-19 13:58:00,none,2026-10-19 13:58:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-10-21,2026-10-21 13:56:00,none,2026-10-21 13:56:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-11-03,2026-11-03 14:48:00,none,2026-11-03 14:48:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-11-04,2026-11-04 14:48:00,none,2026-11-04 14:48:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-11-06,2026-11-06 14:51:00,none,2026-11-06 14:51:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-11-09,2026-11-09 15:24:00,none,2026-11-09 15:24:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-11-11,2026-11-11 14:45:00,none,2026-11-11 14:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-11-12,2026-11-12 14:55:00,none,2026-11-12 14:55:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-11-17,2026-11-17 14:45:00,hot,2026-11-17 14:45:00,900,Y,2.371,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-11-18,2026-11-18 14:56:00,hot,2026-11-18 14:56:00,900,Y,0.402,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-11-23,2026-11-23 15:20:00,hot,2026-11-23 15:20:00,900,Y,2.394,,,
+xStock spot,xstock_spot_ticker_snap,AAPL/USD,2026-11-24,2026-11-24 14:46:00,hot,2026-11-24 14:46:00,900,Y,2.521,,,
+xStock spot,xstock_spot_ticker_snap,ANT/USD,2026-11-20,2026-11-20 14:46:00,hot,2026-11-20 14:46:00,900,Y,0.160,,,
+xStock spot,xstock_spot_ticker_snap,ANT/USD,2026-11-25,2026-11-25 15:01:00,hot,2026-11-25 15:01:00,900,Y,2.855,,,
+xStock spot,xstock_spot_ticker_snap,ANT/USD,2026-11-27,2026-11-27 15:12:00,hot,2026-11-27 15:12:00,900,Y,1.005,,,
+xStock spot,xstock_spot_ticker_snap,ANT/USD,2026-12-01,2026-12-01 14:45:00,hot,2026-12-01 14:45:00,900,Y,1.556,,,
+xStock spot,xstock_spot_ticker_snap,ANT/USD,2026-12-02,2026-12-02 14:50:00,hot,2026-12-02 14:50:00,900,Y,2.987,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-05-01,2026-05-01 13:58:00,none,2026-05-01 13:58:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-05-06,2026-05-06 13:46:00,none,2026-05-06 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-05-08,2026-05-08 13:45:00,none,2026-05-08 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-05-13,2026-05-13 13:51:00,none,2026-05-13 13:51:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-05-14,2026-05-14 13:45:00,none,2026-05-14 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-05-15,2026-05-15 13:49:00,none,2026-05-15 13:49:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-05-18,2026-05-18 13:51:00,none,2026-05-18 13:51:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-05-26,2026-05-26 13:59:00,none,2026-05-26 13:59:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-05-27,2026-05-27 14:01:00,none,2026-05-27 14:01:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-06-02,2026-06-02 14:07:00,none,2026-06-02 14:07:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-06-04,2026-06-04 13:53:00,none,2026-06-04 13:53:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-06-05,2026-06-05 14:14:00,none,2026-06-05 14:14:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-06-10,2026-06-10 13:57:00,none,2026-06-10 13:57:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-06-23,2026-06-23 13:48:00,none,2026-06-23 13:48:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-06-25,2026-06-25 14:03:00,none,2026-06-25 14:03:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-06-29,2026-06-29 14:08:00,none,2026-06-29 14:08:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-07-02,2026-07-02 13:54:00,none,2026-07-02 13:54:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-07-07,2026-07-07 13:48:00,none,2026-07-07 13:48:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-07-14,2026-07-14 13:45:00,none,2026-07-14 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-07-20,2026-07-20 13:45:00,none,2026-07-20 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-07-22,2026-07-22 14:01:00,none,2026-07-22 14:01:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-07-24,2026-07-24 13:48:00,none,2026-07-24 13:48:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-07-27,2026-07-27 13:55:00,none,2026-07-27 13:55:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-07-31,2026-07-31 14:02:00,none,2026-07-31 14:02:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-08-03,2026-08-03 13:45:00,none,2026-08-03 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-08-04,2026-08-04 13:52:00,none,2026-08-04 13:52:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-08-13,2026-08-13 14:17:00,none,2026-08-13 14:17:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-08-18,2026-08-18 14:20:00,none,2026-08-18 14:20:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-08-21,2026-08-21 14:17:00,none,2026-08-21 14:17:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-08-24,2026-08-24 13:59:00,none,2026-08-24 13:59:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-08-27,2026-08-27 13:45:00,none,2026-08-27 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-08-28,2026-08-28 13:51:00,none,2026-08-28 13:51:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-09-01,2026-09-01 13:47:00,none,2026-09-01 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-09-02,2026-09-02 13:53:00,none,2026-09-02 13:53:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-09-10,2026-09-10 14:25:00,none,2026-09-10 14:25:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-09-14,2026-09-14 13:47:00,none,2026-09-14 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-09-21,2026-09-21 14:08:00,none,2026-09-21 14:08:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-09-22,2026-09-22 13:47:00,none,2026-09-22 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-09-24,2026-09-24 14:09:00,none,2026-09-24 14:09:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-09-30,2026-09-30 13:49:00,none,2026-09-30 13:49:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-10-02,2026-10-02 14:01:00,none,2026-10-02 14:01:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-10-05,2026-10-05 13:45:00,none,2026-10-05 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-10-12,2026-10-12 13:45:00,none,2026-10-12 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-10-13,2026-10-13 13:54:00,none,2026-10-13 13:54:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-10-14,2026-10-14 13:47:00,none,2026-10-14 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-10-15,2026-10-15 13:47:00,none,2026-10-15 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-10-19,2026-10-19 14:18:00,none,2026-10-19 14:18:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-10-20,2026-10-20 14:07:00,none,2026-10-20 14:07:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-10-23,2026-10-23 13:45:00,none,2026-10-23 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-11-02,2026-11-02 14:48:00,none,2026-11-02 14:48:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-11-04,2026-11-04 14:53:00,none,2026-11-04 14:53:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-11-10,2026-11-10 14:58:00,none,2026-11-10 14:58:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-11-12,2026-11-12 14:59:00,none,2026-11-12 14:59:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-11-20,2026-11-20 14:54:00,hot,2026-11-20 14:54:00,900,Y,4.206,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-11-25,2026-11-25 14:53:00,hot,2026-11-25 14:53:00,900,Y,2.357,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-11-30,2026-11-30 15:12:00,hot,2026-11-30 15:12:00,900,Y,0.285,,,
+xStock spot,xstock_spot_ticker_snap,GOOGL/USD,2026-12-01,2026-12-01 14:48:00,hot,2026-12-01 14:48:00,900,Y,2.158,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-05-05,2026-05-05 13:46:00,none,2026-05-05 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-05-06,2026-05-06 13:45:00,none,2026-05-06 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-05-07,2026-05-07 13:52:00,none,2026-05-07 13:52:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-05-08,2026-05-08 13:46:00,none,2026-05-08 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-05-11,2026-05-11 13:46:00,none,2026-05-11 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-05-14,2026-05-14 14:22:00,none,2026-05-14 14:22:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-05-20,2026-05-20 14:14:00,none,2026-05-20 14:14:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-05-29,2026-05-29 13:49:00,none,2026-05-29 13:49:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-06-01,2026-06-01 14:16:00,none,2026-06-01 14:16:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-06-02,2026-06-02 13:45:00,none,2026-06-02 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-06-11,2026-06-11 13:46:00,none,2026-06-11 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-06-12,2026-06-12 14:17:00,none,2026-06-12 14:17:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-06-17,2026-06-17 13:51:00,none,2026-06-17 13:51:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-06-18,2026-06-18 13:52:00,none,2026-06-18 13:52:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-06-23,2026-06-23 13:47:00,none,2026-06-23 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-06-26,2026-06-26 13:51:00,none,2026-06-26 13:51:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-07-01,2026-07-01 14:11:00,none,2026-07-01 14:11:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-07-02,2026-07-02 13:59:00,none,2026-07-02 13:59:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-07-06,2026-07-06 13:50:00,none,2026-07-06 13:50:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-07-07,2026-07-07 14:02:00,none,2026-07-07 14:02:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-07-08,2026-07-08 13:45:00,none,2026-07-08 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-07-17,2026-07-17 14:05:00,none,2026-07-17 14:05:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-07-22,2026-07-22 13:51:00,none,2026-07-22 13:51:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-07-30,2026-07-30 13:50:00,none,2026-07-30 13:50:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-08-03,2026-08-03 13:53:00,none,2026-08-03 13:53:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-08-05,2026-08-05 14:10:00,none,2026-08-05 14:10:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-08-07,2026-08-07 14:27:00,none,2026-08-07 14:27:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-08-12,2026-08-12 13:48:00,none,2026-08-12 13:48:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-08-25,2026-08-25 13:45:00,none,2026-08-25 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-08-27,2026-08-27 14:13:00,none,2026-08-27 14:13:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-08-31,2026-08-31 14:08:00,none,2026-08-31 14:08:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-09-01,2026-09-01 14:06:00,none,2026-09-01 14:06:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-09-02,2026-09-02 13:58:00,none,2026-09-02 13:58:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-09-03,2026-09-03 13:48:00,none,2026-09-03 13:48:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-09-04,2026-09-04 13:47:00,none,2026-09-04 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-09-11,2026-09-11 13:55:00,none,2026-09-11 13:55:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-09-14,2026-09-14 14:07:00,none,2026-09-14 14:07:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-09-16,2026-09-16 13:47:00,none,2026-09-16 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-09-17,2026-09-17 13:56:00,none,2026-09-17 13:56:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-09-18,2026-09-18 14:10:00,none,2026-09-18 14:10:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-09-21,2026-09-21 13:45:00,none,2026-09-21 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-09-30,2026-09-30 14:00:00,none,2026-09-30 14:00:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-10-01,2026-10-01 13:50:00,none,2026-10-01 13:50:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-10-02,2026-10-02 13:58:00,none,2026-10-02 13:58:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-10-07,2026-10-07 14:09:00,none,2026-10-07 14:09:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-10-08,2026-10-08 14:06:00,none,2026-10-08 14:06:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-10-13,2026-10-13 14:00:00,none,2026-10-13 14:00:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-10-16,2026-10-16 14:18:00,none,2026-10-16 14:18:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-10-19,2026-10-19 14:23:00,none,2026-10-19 14:23:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-10-20,2026-10-20 14:11:00,none,2026-10-20 14:11:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-10-23,2026-10-23 13:47:00,none,2026-10-23 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-11-02,2026-11-02 15:21:00,none,2026-11-02 15:21:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-11-04,2026-11-04 14:46:00,none,2026-11-04 14:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-11-06,2026-11-06 14:46:00,none,2026-11-06 14:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-11-09,2026-11-09 14:46:00,none,2026-11-09 14:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-11-12,2026-11-12 14:52:00,none,2026-11-12 14:52:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-11-23,2026-11-23 14:57:00,hot,2026-11-23 14:57:00,900,Y,1.562,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-11-25,2026-11-25 14:58:00,hot,2026-11-25 14:58:00,900,Y,3.355,,,
+xStock spot,xstock_spot_ticker_snap,NVDA/USD,2026-12-01,2026-12-01 14:56:00,hot,2026-12-01 14:56:00,900,Y,2.196,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-05-01,2026-05-01 13:50:00,none,2026-05-01 13:50:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-05-04,2026-05-04 13:59:00,none,2026-05-04 13:59:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-05-05,2026-05-05 13:45:00,none,2026-05-05 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-05-06,2026-05-06 13:54:00,none,2026-05-06 13:54:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-05-08,2026-05-08 13:45:00,none,2026-05-08 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-05-14,2026-05-14 13:45:00,none,2026-05-14 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-05-20,2026-05-20 13:46:00,none,2026-05-20 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-05-21,2026-05-21 13:54:00,none,2026-05-21 13:54:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-05-26,2026-05-26 13:45:00,none,2026-05-26 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-05-29,2026-05-29 13:45:00,none,2026-05-29 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-06-02,2026-06-02 13:53:00,none,2026-06-02 13:53:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-06-09,2026-06-09 13:45:00,none,2026-06-09 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-06-10,2026-06-10 13:47:00,none,2026-06-10 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-06-11,2026-06-11 13:45:00,none,2026-06-11 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-06-15,2026-06-15 13:45:00,none,2026-06-15 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-06-16,2026-06-16 13:46:00,none,2026-06-16 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-06-18,2026-06-18 14:23:00,none,2026-06-18 14:23:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-06-22,2026-06-22 13:58:00,none,2026-06-22 13:58:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-06-23,2026-06-23 13:47:00,none,2026-06-23 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-06-26,2026-06-26 13:56:00,none,2026-06-26 13:56:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-06-29,2026-06-29 13:45:00,none,2026-06-29 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-06-30,2026-06-30 13:51:00,none,2026-06-30 13:51:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-07-01,2026-07-01 13:59:00,none,2026-07-01 13:59:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-07-02,2026-07-02 13:50:00,none,2026-07-02 13:50:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-07-06,2026-07-06 13:45:00,none,2026-07-06 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-07-08,2026-07-08 13:46:00,none,2026-07-08 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-07-09,2026-07-09 13:45:00,none,2026-07-09 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-07-17,2026-07-17 14:00:00,none,2026-07-17 14:00:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-07-22,2026-07-22 13:45:00,none,2026-07-22 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-07-30,2026-07-30 13:45:00,none,2026-07-30 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-08-03,2026-08-03 13:55:00,none,2026-08-03 13:55:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-08-04,2026-08-04 13:45:00,none,2026-08-04 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-08-05,2026-08-05 13:48:00,none,2026-08-05 13:48:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-08-06,2026-08-06 13:46:00,none,2026-08-06 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-08-10,2026-08-10 14:06:00,none,2026-08-10 14:06:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-08-13,2026-08-13 13:45:00,none,2026-08-13 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-08-14,2026-08-14 13:48:00,none,2026-08-14 13:48:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-08-25,2026-08-25 13:46:00,none,2026-08-25 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-08-26,2026-08-26 13:45:00,none,2026-08-26 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-08-27,2026-08-27 13:45:00,none,2026-08-27 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-09-01,2026-09-01 13:49:00,none,2026-09-01 13:49:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-09-03,2026-09-03 13:50:00,none,2026-09-03 13:50:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-09-04,2026-09-04 13:53:00,none,2026-09-04 13:53:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-09-09,2026-09-09 13:52:00,none,2026-09-09 13:52:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-09-10,2026-09-10 14:24:00,none,2026-09-10 14:24:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-09-11,2026-09-11 13:46:00,none,2026-09-11 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-09-14,2026-09-14 13:45:00,none,2026-09-14 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-09-16,2026-09-16 13:45:00,none,2026-09-16 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-09-17,2026-09-17 14:27:00,none,2026-09-17 14:27:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-09-21,2026-09-21 13:45:00,none,2026-09-21 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-09-22,2026-09-22 13:50:00,none,2026-09-22 13:50:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-09-24,2026-09-24 13:47:00,none,2026-09-24 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-09-25,2026-09-25 13:52:00,none,2026-09-25 13:52:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-09-30,2026-09-30 13:59:00,none,2026-09-30 13:59:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-10-02,2026-10-02 13:46:00,none,2026-10-02 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-10-05,2026-10-05 14:20:00,none,2026-10-05 14:20:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-10-06,2026-10-06 14:08:00,none,2026-10-06 14:08:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-10-13,2026-10-13 13:49:00,none,2026-10-13 13:49:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-10-14,2026-10-14 13:47:00,none,2026-10-14 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-10-20,2026-10-20 13:58:00,none,2026-10-20 13:58:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-10-21,2026-10-21 14:02:00,none,2026-10-21 14:02:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-10-23,2026-10-23 13:47:00,none,2026-10-23 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-10-26,2026-10-26 14:17:00,none,2026-10-26 14:17:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-10-30,2026-10-30 13:58:00,none,2026-10-30 13:58:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-11-02,2026-11-02 15:12:00,none,2026-11-02 15:12:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-11-04,2026-11-04 14:46:00,none,2026-11-04 14:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-11-06,2026-11-06 14:45:00,none,2026-11-06 14:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-11-09,2026-11-09 14:46:00,none,2026-11-09 14:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-11-10,2026-11-10 14:54:00,none,2026-11-10 14:54:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-11-20,2026-11-20 14:54:00,hot,2026-11-20 14:54:00,900,Y,3.917,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-11-23,2026-11-23 15:24:00,hot,2026-11-23 15:24:00,900,Y,2.383,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-11-24,2026-11-24 14:45:00,hot,2026-11-24 14:45:00,900,Y,3.524,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-11-25,2026-11-25 14:58:00,hot,2026-11-25 14:58:00,900,Y,3.555,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-12-01,2026-12-01 14:47:00,hot,2026-12-01 14:47:00,900,Y,1.355,,,
+xStock spot,xstock_spot_ticker_snap,QQQ/USD,2026-12-02,2026-12-02 14:48:00,hot,2026-12-02 14:48:00,900,Y,3.190,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-06-16,2026-06-16 13:47:00,none,2026-06-16 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-06-23,2026-06-23 13:56:00,none,2026-06-23 13:56:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-06-24,2026-06-24 14:04:00,none,2026-06-24 14:04:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-06-26,2026-06-26 14:13:00,none,2026-06-26 14:13:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-06-30,2026-06-30 14:26:00,none,2026-06-30 14:26:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-07-02,2026-07-02 13:49:00,none,2026-07-02 13:49:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-07-21,2026-07-21 13:47:00,none,2026-07-21 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-07-22,2026-07-22 13:59:00,none,2026-07-22 13:59:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-07-30,2026-07-30 13:49:00,none,2026-07-30 13:49:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-08-03,2026-08-03 13:45:00,none,2026-08-03 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-08-05,2026-08-05 13:57:00,none,2026-08-05 13:57:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-08-06,2026-08-06 14:15:00,none,2026-08-06 14:15:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-08-07,2026-08-07 13:50:00,none,2026-08-07 13:50:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-08-12,2026-08-12 13:47:00,none,2026-08-12 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-08-17,2026-08-17 13:49:00,none,2026-08-17 13:49:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-08-25,2026-08-25 14:00:00,none,2026-08-25 14:00:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-08-26,2026-08-26 13:53:00,none,2026-08-26 13:53:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-08-28,2026-08-28 14:17:00,none,2026-08-28 14:17:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-09-01,2026-09-01 13:46:00,none,2026-09-01 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-09-03,2026-09-03 13:45:00,none,2026-09-03 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-09-10,2026-09-10 13:45:00,none,2026-09-10 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-09-14,2026-09-14 14:08:00,none,2026-09-14 14:08:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-09-16,2026-09-16 13:46:00,none,2026-09-16 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-09-17,2026-09-17 14:10:00,none,2026-09-17 14:10:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-09-21,2026-09-21 13:58:00,none,2026-09-21 13:58:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-09-22,2026-09-22 13:52:00,none,2026-09-22 13:52:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-09-30,2026-09-30 13:49:00,none,2026-09-30 13:49:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-10-02,2026-10-02 13:45:00,none,2026-10-02 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-10-05,2026-10-05 13:45:00,none,2026-10-05 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-10-06,2026-10-06 13:46:00,none,2026-10-06 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-10-12,2026-10-12 13:55:00,none,2026-10-12 13:55:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-10-20,2026-10-20 14:15:00,none,2026-10-20 14:15:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-10-21,2026-10-21 13:48:00,none,2026-10-21 13:48:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-10-23,2026-10-23 14:01:00,none,2026-10-23 14:01:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-10-27,2026-10-27 13:56:00,none,2026-10-27 13:56:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-10-29,2026-10-29 13:45:00,none,2026-10-29 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-11-02,2026-11-02 15:27:00,none,2026-11-02 15:27:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-11-03,2026-11-03 15:02:00,none,2026-11-03 15:02:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-11-04,2026-11-04 14:46:00,none,2026-11-04 14:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-11-09,2026-11-09 14:49:00,none,2026-11-09 14:49:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-11-10,2026-11-10 14:51:00,none,2026-11-10 14:51:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-11-18,2026-11-18 15:14:00,hot,2026-11-18 15:14:00,900,Y,2.466,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-11-20,2026-11-20 14:55:00,hot,2026-11-20 14:55:00,900,Y,3.520,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-11-30,2026-11-30 14:50:00,hot,2026-11-30 14:50:00,900,Y,3.689,,,
+xStock spot,xstock_spot_ticker_snap,SPCX/USD,2026-12-02,2026-12-02 14:45:00,hot,2026-12-02 14:45:00,900,Y,3.998,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-05-01,2026-05-01 13:50:00,none,2026-05-01 13:50:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-05-04,2026-05-04 13:47:00,none,2026-05-04 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-05-05,2026-05-05 13:45:00,none,2026-05-05 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-05-06,2026-05-06 13:54:00,none,2026-05-06 13:54:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-05-08,2026-05-08 13:45:00,none,2026-05-08 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-05-11,2026-05-11 13:45:00,none,2026-05-11 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-05-14,2026-05-14 13:47:00,none,2026-05-14 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-05-18,2026-05-18 13:52:00,none,2026-05-18 13:52:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-05-20,2026-05-20 13:45:00,none,2026-05-20 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-05-21,2026-05-21 13:52:00,none,2026-05-21 13:52:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-05-26,2026-05-26 13:45:00,none,2026-05-26 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-05-28,2026-05-28 14:00:00,none,2026-05-28 14:00:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-05-29,2026-05-29 13:45:00,none,2026-05-29 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-06-02,2026-06-02 14:04:00,none,2026-06-02 14:04:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-06-04,2026-06-04 13:58:00,none,2026-06-04 13:58:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-06-09,2026-06-09 13:45:00,none,2026-06-09 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-06-10,2026-06-10 13:48:00,none,2026-06-10 13:48:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-06-11,2026-06-11 13:46:00,none,2026-06-11 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-06-15,2026-06-15 13:48:00,none,2026-06-15 13:48:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-06-22,2026-06-22 13:59:00,none,2026-06-22 13:59:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-06-23,2026-06-23 13:47:00,none,2026-06-23 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-06-24,2026-06-24 13:51:00,none,2026-06-24 13:51:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-06-26,2026-06-26 13:56:00,none,2026-06-26 13:56:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-06-29,2026-06-29 13:45:00,none,2026-06-29 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-06-30,2026-06-30 13:51:00,none,2026-06-30 13:51:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-07-01,2026-07-01 13:59:00,none,2026-07-01 13:59:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-07-02,2026-07-02 13:47:00,none,2026-07-02 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-07-06,2026-07-06 14:23:00,none,2026-07-06 14:23:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-07-08,2026-07-08 13:46:00,none,2026-07-08 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-07-09,2026-07-09 13:45:00,none,2026-07-09 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-07-14,2026-07-14 13:45:00,none,2026-07-14 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-07-17,2026-07-17 13:47:00,none,2026-07-17 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-07-21,2026-07-21 14:27:00,none,2026-07-21 14:27:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-07-22,2026-07-22 13:45:00,none,2026-07-22 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-07-24,2026-07-24 13:49:00,none,2026-07-24 13:49:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-07-30,2026-07-30 13:45:00,none,2026-07-30 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-08-03,2026-08-03 13:47:00,none,2026-08-03 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-08-04,2026-08-04 13:45:00,none,2026-08-04 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-08-06,2026-08-06 13:46:00,none,2026-08-06 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-08-07,2026-08-07 13:52:00,none,2026-08-07 13:52:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-08-10,2026-08-10 14:01:00,none,2026-08-10 14:01:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-08-13,2026-08-13 13:46:00,none,2026-08-13 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-08-14,2026-08-14 14:05:00,none,2026-08-14 14:05:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-08-26,2026-08-26 13:45:00,none,2026-08-26 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-08-27,2026-08-27 13:45:00,none,2026-08-27 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-08-28,2026-08-28 14:00:00,none,2026-08-28 14:00:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-09-01,2026-09-01 14:01:00,none,2026-09-01 14:01:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-09-02,2026-09-02 13:59:00,none,2026-09-02 13:59:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-09-03,2026-09-03 13:50:00,none,2026-09-03 13:50:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-09-10,2026-09-10 13:46:00,none,2026-09-10 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-09-11,2026-09-11 13:59:00,none,2026-09-11 13:59:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-09-14,2026-09-14 13:45:00,none,2026-09-14 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-09-16,2026-09-16 13:46:00,none,2026-09-16 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-09-21,2026-09-21 13:45:00,none,2026-09-21 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-09-24,2026-09-24 13:46:00,none,2026-09-24 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-09-25,2026-09-25 13:54:00,none,2026-09-25 13:54:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-09-30,2026-09-30 13:54:00,none,2026-09-30 13:54:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-10-02,2026-10-02 13:45:00,none,2026-10-02 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-10-05,2026-10-05 14:05:00,none,2026-10-05 14:05:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-10-06,2026-10-06 13:46:00,none,2026-10-06 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-10-08,2026-10-08 13:49:00,none,2026-10-08 13:49:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-10-14,2026-10-14 13:47:00,none,2026-10-14 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-10-20,2026-10-20 13:52:00,none,2026-10-20 13:52:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-10-23,2026-10-23 13:52:00,none,2026-10-23 13:52:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-10-26,2026-10-26 13:55:00,none,2026-10-26 13:55:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-10-29,2026-10-29 13:45:00,none,2026-10-29 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-11-02,2026-11-02 14:45:00,none,2026-11-02 14:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-11-03,2026-11-03 15:16:00,none,2026-11-03 15:16:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-11-04,2026-11-04 14:46:00,none,2026-11-04 14:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-11-06,2026-11-06 14:45:00,none,2026-11-06 14:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-11-09,2026-11-09 14:49:00,none,2026-11-09 14:49:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-11-10,2026-11-10 14:56:00,none,2026-11-10 14:56:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-11-12,2026-11-12 14:51:00,none,2026-11-12 14:51:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-11-20,2026-11-20 14:47:00,hot,2026-11-20 14:47:00,900,Y,4.029,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-11-23,2026-11-23 15:20:00,hot,2026-11-23 15:20:00,900,Y,0.591,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-11-24,2026-11-24 14:45:00,hot,2026-11-24 14:45:00,900,Y,1.427,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-11-25,2026-11-25 15:03:00,hot,2026-11-25 15:03:00,900,Y,3.757,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-12-01,2026-12-01 14:48:00,hot,2026-12-01 14:48:00,900,Y,1.954,,,
+xStock spot,xstock_spot_ticker_snap,SPY/USD,2026-12-02,2026-12-02 14:47:00,hot,2026-12-02 14:47:00,900,Y,0.194,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-05-01,2026-05-01 14:27:00,none,2026-05-01 14:27:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-05-04,2026-05-04 14:02:00,none,2026-05-04 14:02:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-05-06,2026-05-06 13:49:00,none,2026-05-06 13:49:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-05-08,2026-05-08 13:45:00,none,2026-05-08 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-05-28,2026-05-28 14:13:00,none,2026-05-28 14:13:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-06-02,2026-06-02 14:19:00,none,2026-06-02 14:19:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-06-03,2026-06-03 13:45:00,none,2026-06-03 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-06-08,2026-06-08 13:52:00,none,2026-06-08 13:52:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-06-11,2026-06-11 14:00:00,none,2026-06-11 14:00:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-06-16,2026-06-16 13:49:00,none,2026-06-16 13:49:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-06-22,2026-06-22 13:45:00,none,2026-06-22 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-06-26,2026-06-26 13:56:00,none,2026-06-26 13:56:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-06-29,2026-06-29 13:46:00,none,2026-06-29 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-06-30,2026-06-30 14:03:00,none,2026-06-30 14:03:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-07-01,2026-07-01 14:05:00,none,2026-07-01 14:05:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-07-06,2026-07-06 13:49:00,none,2026-07-06 13:49:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-07-09,2026-07-09 14:01:00,none,2026-07-09 14:01:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-07-17,2026-07-17 14:15:00,none,2026-07-17 14:15:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-07-21,2026-07-21 13:59:00,none,2026-07-21 13:59:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-07-22,2026-07-22 13:46:00,none,2026-07-22 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-07-30,2026-07-30 14:03:00,none,2026-07-30 14:03:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-08-03,2026-08-03 13:55:00,none,2026-08-03 13:55:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-08-05,2026-08-05 13:47:00,none,2026-08-05 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-08-06,2026-08-06 13:53:00,none,2026-08-06 13:53:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-08-07,2026-08-07 13:45:00,none,2026-08-07 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-08-10,2026-08-10 13:48:00,none,2026-08-10 13:48:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-08-11,2026-08-11 14:00:00,none,2026-08-11 14:00:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-08-13,2026-08-13 13:53:00,none,2026-08-13 13:53:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-08-14,2026-08-14 13:47:00,none,2026-08-14 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-08-17,2026-08-17 13:48:00,none,2026-08-17 13:48:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-08-21,2026-08-21 13:58:00,none,2026-08-21 13:58:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-08-25,2026-08-25 13:46:00,none,2026-08-25 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-08-26,2026-08-26 13:45:00,none,2026-08-26 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-08-27,2026-08-27 13:45:00,none,2026-08-27 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-08-31,2026-08-31 13:45:00,none,2026-08-31 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-09-03,2026-09-03 13:46:00,none,2026-09-03 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-09-08,2026-09-08 14:21:00,none,2026-09-08 14:21:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-09-10,2026-09-10 13:45:00,none,2026-09-10 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-09-16,2026-09-16 13:47:00,none,2026-09-16 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-09-17,2026-09-17 14:07:00,none,2026-09-17 14:07:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-09-18,2026-09-18 13:45:00,none,2026-09-18 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-09-21,2026-09-21 13:52:00,none,2026-09-21 13:52:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-09-23,2026-09-23 13:46:00,none,2026-09-23 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-09-24,2026-09-24 13:45:00,none,2026-09-24 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-10-02,2026-10-02 14:02:00,none,2026-10-02 14:02:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-10-05,2026-10-05 13:45:00,none,2026-10-05 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-10-09,2026-10-09 13:47:00,none,2026-10-09 13:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-10-13,2026-10-13 13:45:00,none,2026-10-13 13:45:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-10-19,2026-10-19 13:50:00,none,2026-10-19 13:50:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-10-20,2026-10-20 13:59:00,none,2026-10-20 13:59:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-10-21,2026-10-21 13:48:00,none,2026-10-21 13:48:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-10-22,2026-10-22 13:46:00,none,2026-10-22 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-10-26,2026-10-26 13:51:00,none,2026-10-26 13:51:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-10-30,2026-10-30 13:46:00,none,2026-10-30 13:46:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-11-04,2026-11-04 14:47:00,none,2026-11-04 14:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-11-06,2026-11-06 14:48:00,none,2026-11-06 14:48:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-11-09,2026-11-09 14:47:00,none,2026-11-09 14:47:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-11-10,2026-11-10 15:14:00,none,2026-11-10 15:14:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-11-11,2026-11-11 15:12:00,none,2026-11-11 15:12:00,900,N,no quote,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-11-17,2026-11-17 14:46:00,hot,2026-11-17 14:46:00,900,Y,0.943,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-11-20,2026-11-20 14:53:00,hot,2026-11-20 14:53:00,900,Y,1.164,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-11-23,2026-11-23 14:56:00,hot,2026-11-23 14:56:00,900,Y,2.575,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-11-27,2026-11-27 15:24:00,hot,2026-11-27 15:24:00,900,Y,1.904,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-12-01,2026-12-01 14:53:00,hot,2026-12-01 14:53:00,900,Y,0.601,,,
+xStock spot,xstock_spot_ticker_snap,TSLA/USD,2026-12-02,2026-12-02 15:12:00,hot,2026-12-02 15:12:00,900,Y,3.546,,,
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-04-30,2026-04-30 14:10:00,none,2026-04-30 14:11:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-05-06,2026-05-06 13:48:00,none,2026-05-06 13:49:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-05-07,2026-05-07 14:10:00,none,2026-05-07 14:11:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-05-12,2026-05-12 13:59:00,none,2026-05-12 14:00:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-05-13,2026-05-13 14:15:00,none,2026-05-13 14:16:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-05-20,2026-05-20 13:45:00,none,2026-05-20 13:46:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-05-21,2026-05-21 13:47:00,none,2026-05-21 13:48:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-05-22,2026-05-22 14:10:00,none,2026-05-22 14:11:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-05-26,2026-05-26 14:14:00,none,2026-05-26 14:15:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-05-27,2026-05-27 13:56:00,none,2026-05-27 13:57:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-05-28,2026-05-28 14:13:00,none,2026-05-28 14:14:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-06-05,2026-06-05 14:08:00,none,2026-06-05 14:09:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-06-18,2026-06-18 14:03:00,none,2026-06-18 14:04:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-06-23,2026-06-23 13:45:00,none,2026-06-23 13:46:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-06-24,2026-06-24 13:49:00,none,2026-06-24 13:50:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-06-30,2026-06-30 13:51:00,none,2026-06-30 13:52:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-07-02,2026-07-02 13:46:00,none,2026-07-02 13:47:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-07-13,2026-07-13 13:49:00,none,2026-07-13 13:50:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-07-14,2026-07-14 14:01:00,none,2026-07-14 14:02:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-07-15,2026-07-15 13:45:00,none,2026-07-15 13:46:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-07-16,2026-07-16 13:53:00,none,2026-07-16 13:54:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-07-24,2026-07-24 13:48:00,none,2026-07-24 13:49:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-07-29,2026-07-29 13:47:00,none,2026-07-29 13:48:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-08-04,2026-08-04 13:56:00,none,2026-08-04 13:57:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-08-07,2026-08-07 14:08:00,none,2026-08-07 14:09:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-08-10,2026-08-10 13:56:00,none,2026-08-10 13:57:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-08-13,2026-08-13 13:57:00,none,2026-08-13 13:58:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-08-18,2026-08-18 14:01:00,none,2026-08-18 14:02:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-08-19,2026-08-19 13:46:00,none,2026-08-19 13:47:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-08-24,2026-08-24 14:09:00,none,2026-08-24 14:10:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-08-26,2026-08-26 13:54:00,none,2026-08-26 13:55:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-08-27,2026-08-27 13:53:00,none,2026-08-27 13:54:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-09-01,2026-09-01 13:45:00,none,2026-09-01 13:46:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-09-03,2026-09-03 13:47:00,none,2026-09-03 13:48:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-09-09,2026-09-09 13:50:00,none,2026-09-09 13:51:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-09-11,2026-09-11 14:29:00,none,2026-09-11 14:30:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-09-21,2026-09-21 13:49:00,none,2026-09-21 13:50:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-09-24,2026-09-24 13:58:00,none,2026-09-24 13:59:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-09-28,2026-09-28 13:51:00,none,2026-09-28 13:52:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-09-30,2026-09-30 13:51:00,none,2026-09-30 13:52:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-10-02,2026-10-02 14:07:00,none,2026-10-02 14:08:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-10-12,2026-10-12 13:58:00,none,2026-10-12 13:59:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-10-19,2026-10-19 13:59:00,none,2026-10-19 14:00:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-10-21,2026-10-21 13:57:00,none,2026-10-21 13:58:00,-50,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-11-03,2026-11-03 14:45:00,hot,2026-11-03 14:46:00,-50,Y,1.946,-10,Y,8.213
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-11-04,2026-11-04 14:46:00,hot,2026-11-04 14:47:00,-50,Y,3.296,-10,Y,4.692
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-11-06,2026-11-06 14:51:00,hot,2026-11-06 14:52:00,-50,Y,3.483,-10,Y,3.714
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-11-09,2026-11-09 15:24:00,hot,2026-11-09 15:25:00,-50,Y,1.840,-10,Y,1.843
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-11-12,2026-11-12 14:55:00,hot,2026-11-12 14:56:00,-50,Y,3.638,-10,Y,2.181
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-11-17,2026-11-17 14:47:00,hot,2026-11-17 14:48:00,-50,Y,0.259,-10,Y,3.297
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-11-18,2026-11-18 14:45:00,hot,2026-11-18 14:46:00,-50,Y,4.127,-10,Y,2.878
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-11-23,2026-11-23 14:55:00,hot,2026-11-23 14:56:00,-50,Y,0.713,-10,Y,1.092
+xStock perp,xstock_perp_ticker_snap,PF_AAPLXUSD,2026-11-24,2026-11-24 14:45:00,hot,2026-11-24 14:46:00,-50,Y,1.969,-10,Y,1.528
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-05-05,2026-05-05 13:56:00,none,2026-05-05 13:57:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-05-06,2026-05-06 14:20:00,none,2026-05-06 14:21:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-05-15,2026-05-15 13:56:00,none,2026-05-15 13:57:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-05-18,2026-05-18 13:54:00,none,2026-05-18 13:55:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-05-26,2026-05-26 13:59:00,none,2026-05-26 14:00:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-05-27,2026-05-27 14:08:00,none,2026-05-27 14:09:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-06-02,2026-06-02 14:06:00,none,2026-06-02 14:07:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-06-04,2026-06-04 14:26:00,none,2026-06-04 14:27:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-06-12,2026-06-12 14:06:00,none,2026-06-12 14:07:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-06-15,2026-06-15 13:50:00,none,2026-06-15 13:51:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-06-24,2026-06-24 14:28:00,none,2026-06-24 14:29:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-06-29,2026-06-29 13:54:00,none,2026-06-29 13:55:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-07-02,2026-07-02 13:53:00,none,2026-07-02 13:54:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-07-09,2026-07-09 14:01:00,none,2026-07-09 14:02:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-07-14,2026-07-14 14:00:00,none,2026-07-14 14:01:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-07-15,2026-07-15 14:11:00,none,2026-07-15 14:12:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-07-20,2026-07-20 14:29:00,none,2026-07-20 14:30:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-07-22,2026-07-22 14:04:00,none,2026-07-22 14:05:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-07-24,2026-07-24 13:50:00,none,2026-07-24 13:51:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-07-27,2026-07-27 14:10:00,none,2026-07-27 14:11:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-07-31,2026-07-31 13:48:00,none,2026-07-31 13:49:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-08-03,2026-08-03 13:46:00,none,2026-08-03 13:47:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-08-04,2026-08-04 13:55:00,none,2026-08-04 13:56:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-08-13,2026-08-13 14:02:00,none,2026-08-13 14:03:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-08-18,2026-08-18 13:45:00,none,2026-08-18 13:46:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-08-21,2026-08-21 14:18:00,none,2026-08-21 14:19:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-08-24,2026-08-24 13:52:00,none,2026-08-24 13:53:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-08-28,2026-08-28 14:03:00,none,2026-08-28 14:04:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-09-02,2026-09-02 14:04:00,none,2026-09-02 14:05:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-09-10,2026-09-10 14:20:00,none,2026-09-10 14:21:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-09-14,2026-09-14 13:48:00,none,2026-09-14 13:49:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-09-21,2026-09-21 14:12:00,none,2026-09-21 14:13:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-09-22,2026-09-22 13:47:00,none,2026-09-22 13:48:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-09-24,2026-09-24 14:10:00,none,2026-09-24 14:11:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-09-30,2026-09-30 13:47:00,none,2026-09-30 13:48:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-10-02,2026-10-02 13:45:00,none,2026-10-02 13:46:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-10-05,2026-10-05 13:47:00,none,2026-10-05 13:48:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-10-12,2026-10-12 13:45:00,none,2026-10-12 13:46:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-10-13,2026-10-13 13:54:00,none,2026-10-13 13:55:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-10-14,2026-10-14 13:47:00,none,2026-10-14 13:48:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-10-15,2026-10-15 13:50:00,none,2026-10-15 13:51:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-10-19,2026-10-19 14:14:00,none,2026-10-19 14:15:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-10-20,2026-10-20 14:10:00,none,2026-10-20 14:11:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-10-23,2026-10-23 13:46:00,none,2026-10-23 13:47:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-10-27,2026-10-27 13:46:00,none,2026-10-27 13:47:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-11-02,2026-11-02 14:45:00,hot,2026-11-02 14:46:00,-20,Y,7.713,-10,Y,2.433
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-11-04,2026-11-04 14:53:00,hot,2026-11-04 14:54:00,-20,Y,1.876,-10,Y,0.421
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-11-10,2026-11-10 14:59:00,hot,2026-11-10 15:00:00,-20,Y,0.297,-10,Y,2.523
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-11-12,2026-11-12 14:53:00,hot,2026-11-12 14:54:00,-20,Y,3.395,-10,Y,1.632
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-11-20,2026-11-20 14:45:00,hot,2026-11-20 14:46:00,-20,Y,2.953,-10,Y,1.651
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-11-25,2026-11-25 14:53:00,hot,2026-11-25 14:54:00,-20,Y,1.104,-10,Y,0.282
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-11-30,2026-11-30 15:14:00,hot,2026-11-30 15:15:00,-20,Y,0.850,-10,Y,2.943
+xStock perp,xstock_perp_ticker_snap,PF_GOOGLXUSD,2026-12-01,2026-12-01 14:49:00,hot,2026-12-01 14:50:00,-20,Y,0.917,-10,Y,4.028
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-05-06,2026-05-06 13:53:00,none,2026-05-06 13:54:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-05-07,2026-05-07 14:06:00,none,2026-05-07 14:07:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-05-08,2026-05-08 13:49:00,none,2026-05-08 13:50:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-05-11,2026-05-11 13:50:00,none,2026-05-11 13:51:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-05-12,2026-05-12 13:45:00,none,2026-05-12 13:46:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-05-14,2026-05-14 13:45:00,none,2026-05-14 13:46:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-05-28,2026-05-28 14:20:00,none,2026-05-28 14:21:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-05-29,2026-05-29 13:45:00,none,2026-05-29 13:46:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-06-01,2026-06-01 14:15:00,none,2026-06-01 14:16:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-06-02,2026-06-02 13:46:00,none,2026-06-02 13:47:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-06-10,2026-06-10 13:49:00,none,2026-06-10 13:50:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-06-11,2026-06-11 14:10:00,none,2026-06-11 14:11:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-06-12,2026-06-12 14:21:00,none,2026-06-12 14:22:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-06-18,2026-06-18 13:52:00,none,2026-06-18 13:53:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-06-23,2026-06-23 14:02:00,none,2026-06-23 14:03:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-06-29,2026-06-29 13:46:00,none,2026-06-29 13:47:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-07-02,2026-07-02 13:48:00,none,2026-07-02 13:49:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-07-06,2026-07-06 13:48:00,none,2026-07-06 13:49:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-07-07,2026-07-07 13:54:00,none,2026-07-07 13:55:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-07-08,2026-07-08 13:45:00,none,2026-07-08 13:46:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-07-10,2026-07-10 13:46:00,none,2026-07-10 13:47:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-07-17,2026-07-17 14:07:00,none,2026-07-17 14:08:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-07-22,2026-07-22 13:51:00,none,2026-07-22 13:52:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-07-23,2026-07-23 13:45:00,none,2026-07-23 13:46:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-07-30,2026-07-30 13:59:00,none,2026-07-30 14:00:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-08-03,2026-08-03 13:59:00,none,2026-08-03 14:00:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-08-04,2026-08-04 13:46:00,none,2026-08-04 13:47:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-08-05,2026-08-05 14:05:00,none,2026-08-05 14:06:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-08-07,2026-08-07 13:51:00,none,2026-08-07 13:52:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-08-12,2026-08-12 13:51:00,none,2026-08-12 13:52:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-08-25,2026-08-25 13:48:00,none,2026-08-25 13:49:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-08-26,2026-08-26 13:46:00,none,2026-08-26 13:47:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-08-27,2026-08-27 14:28:00,none,2026-08-27 14:29:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-08-31,2026-08-31 14:00:00,none,2026-08-31 14:01:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-09-01,2026-09-01 13:49:00,none,2026-09-01 13:50:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-09-02,2026-09-02 13:51:00,none,2026-09-02 13:52:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-09-03,2026-09-03 13:49:00,none,2026-09-03 13:50:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-09-04,2026-09-04 13:49:00,none,2026-09-04 13:50:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-09-11,2026-09-11 13:55:00,none,2026-09-11 13:56:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-09-14,2026-09-14 13:49:00,none,2026-09-14 13:50:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-09-15,2026-09-15 13:46:00,none,2026-09-15 13:47:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-09-16,2026-09-16 13:48:00,none,2026-09-16 13:49:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-09-17,2026-09-17 13:55:00,none,2026-09-17 13:56:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-09-18,2026-09-18 13:53:00,none,2026-09-18 13:54:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-09-21,2026-09-21 13:45:00,none,2026-09-21 13:46:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-09-30,2026-09-30 13:48:00,none,2026-09-30 13:49:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-10-01,2026-10-01 13:45:00,none,2026-10-01 13:46:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-10-02,2026-10-02 13:59:00,none,2026-10-02 14:00:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-10-07,2026-10-07 13:59:00,none,2026-10-07 14:00:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-10-13,2026-10-13 14:00:00,none,2026-10-13 14:01:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-10-16,2026-10-16 14:21:00,none,2026-10-16 14:22:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-10-20,2026-10-20 14:10:00,none,2026-10-20 14:11:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-10-23,2026-10-23 13:48:00,none,2026-10-23 13:49:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-10-26,2026-10-26 13:45:00,none,2026-10-26 13:46:00,-10,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-11-02,2026-11-02 15:19:00,hot,2026-11-02 15:20:00,-10,Y,2.135,-10,Y,2.135
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-11-04,2026-11-04 14:45:00,hot,2026-11-04 14:46:00,-10,Y,1.285,-10,Y,1.285
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-11-06,2026-11-06 14:46:00,hot,2026-11-06 14:47:00,-10,Y,3.483,-10,Y,3.483
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-11-09,2026-11-09 14:47:00,hot,2026-11-09 14:48:00,-10,Y,1.841,-10,Y,1.841
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-11-12,2026-11-12 14:51:00,hot,2026-11-12 14:52:00,-10,Y,1.999,-10,Y,1.999
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-11-23,2026-11-23 14:57:00,hot,2026-11-23 14:58:00,-10,Y,3.467,-10,Y,3.467
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-11-25,2026-11-25 14:57:00,hot,2026-11-25 14:58:00,-10,Y,0.536,-10,Y,0.536
+xStock perp,xstock_perp_ticker_snap,PF_NVDAXUSD,2026-12-01,2026-12-01 14:56:00,hot,2026-12-01 14:57:00,-10,Y,2.284,-10,Y,2.284
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-05-05,2026-05-05 14:26:00,none,2026-05-05 14:27:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-05-07,2026-05-07 14:07:00,none,2026-05-07 14:08:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-05-08,2026-05-08 13:45:00,none,2026-05-08 13:46:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-05-11,2026-05-11 13:51:00,none,2026-05-11 13:52:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-05-14,2026-05-14 13:49:00,none,2026-05-14 13:50:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-05-15,2026-05-15 13:56:00,none,2026-05-15 13:57:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-05-20,2026-05-20 14:22:00,none,2026-05-20 14:23:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-05-26,2026-05-26 13:46:00,none,2026-05-26 13:47:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-05-29,2026-05-29 13:53:00,none,2026-05-29 13:54:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-06-02,2026-06-02 14:11:00,none,2026-06-02 14:12:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-06-10,2026-06-10 14:13:00,none,2026-06-10 14:14:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-06-11,2026-06-11 14:12:00,none,2026-06-11 14:13:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-06-15,2026-06-15 14:07:00,none,2026-06-15 14:08:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-06-17,2026-06-17 14:27:00,none,2026-06-17 14:28:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-06-23,2026-06-23 13:52:00,none,2026-06-23 13:53:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-06-26,2026-06-26 14:01:00,none,2026-06-26 14:02:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-06-30,2026-06-30 13:51:00,none,2026-06-30 13:52:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-07-01,2026-07-01 14:09:00,none,2026-07-01 14:10:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-07-02,2026-07-02 14:01:00,none,2026-07-02 14:02:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-07-06,2026-07-06 14:14:00,none,2026-07-06 14:15:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-07-08,2026-07-08 13:53:00,none,2026-07-08 13:54:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-07-09,2026-07-09 13:55:00,none,2026-07-09 13:56:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-07-16,2026-07-16 14:09:00,none,2026-07-16 14:10:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-07-17,2026-07-17 13:59:00,none,2026-07-17 14:00:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-07-20,2026-07-20 13:45:00,none,2026-07-20 13:46:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-07-22,2026-07-22 13:45:00,none,2026-07-22 13:46:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-07-23,2026-07-23 13:46:00,none,2026-07-23 13:47:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-07-30,2026-07-30 13:45:00,none,2026-07-30 13:46:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-08-03,2026-08-03 13:49:00,none,2026-08-03 13:50:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-08-04,2026-08-04 13:55:00,none,2026-08-04 13:56:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-08-05,2026-08-05 13:45:00,none,2026-08-05 13:46:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-08-06,2026-08-06 13:50:00,none,2026-08-06 13:51:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-08-07,2026-08-07 13:55:00,none,2026-08-07 13:56:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-08-10,2026-08-10 13:47:00,none,2026-08-10 13:48:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-08-12,2026-08-12 14:11:00,none,2026-08-12 14:12:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-08-13,2026-08-13 13:46:00,none,2026-08-13 13:47:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-08-14,2026-08-14 13:46:00,none,2026-08-14 13:47:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-08-26,2026-08-26 14:03:00,none,2026-08-26 14:04:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-08-27,2026-08-27 14:17:00,none,2026-08-27 14:18:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-09-01,2026-09-01 13:50:00,none,2026-09-01 13:51:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-09-02,2026-09-02 14:09:00,none,2026-09-02 14:10:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-09-03,2026-09-03 13:50:00,none,2026-09-03 13:51:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-09-04,2026-09-04 14:00:00,none,2026-09-04 14:01:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-09-09,2026-09-09 13:54:00,none,2026-09-09 13:55:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-09-10,2026-09-10 13:49:00,none,2026-09-10 13:50:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-09-11,2026-09-11 13:46:00,none,2026-09-11 13:47:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-09-14,2026-09-14 13:47:00,none,2026-09-14 13:48:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-09-16,2026-09-16 14:02:00,none,2026-09-16 14:03:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-09-21,2026-09-21 13:58:00,none,2026-09-21 13:59:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-09-22,2026-09-22 13:58:00,none,2026-09-22 13:59:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-09-24,2026-09-24 14:12:00,none,2026-09-24 14:13:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-09-30,2026-09-30 14:05:00,none,2026-09-30 14:06:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-10-02,2026-10-02 13:45:00,none,2026-10-02 13:46:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-10-05,2026-10-05 13:45:00,none,2026-10-05 13:46:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-10-06,2026-10-06 14:19:00,none,2026-10-06 14:20:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-10-07,2026-10-07 14:25:00,none,2026-10-07 14:26:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-10-13,2026-10-13 14:06:00,none,2026-10-13 14:07:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-10-14,2026-10-14 13:48:00,none,2026-10-14 13:49:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-10-20,2026-10-20 14:01:00,none,2026-10-20 14:02:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-10-21,2026-10-21 13:50:00,none,2026-10-21 13:51:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-10-22,2026-10-22 13:58:00,none,2026-10-22 13:59:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-10-23,2026-10-23 13:45:00,none,2026-10-23 13:46:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-10-27,2026-10-27 13:45:00,none,2026-10-27 13:46:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-10-30,2026-10-30 13:58:00,none,2026-10-30 13:59:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-11-02,2026-11-02 15:14:00,hot,2026-11-02 15:15:00,-30,Y,2.645,-10,Y,0.136
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-11-03,2026-11-03 14:46:00,hot,2026-11-03 14:47:00,-30,Y,4.598,-10,Y,0.005
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-11-04,2026-11-04 14:45:00,hot,2026-11-04 14:46:00,-30,Y,4.412,-10,Y,1.283
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-11-06,2026-11-06 14:46:00,hot,2026-11-06 14:47:00,-30,Y,0.177,-10,Y,2.332
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-11-09,2026-11-09 14:45:00,hot,2026-11-09 14:46:00,-30,Y,1.289,-10,Y,0.604
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-11-10,2026-11-10 14:55:00,hot,2026-11-10 14:56:00,-30,Y,1.113,-10,Y,0.129
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-11-12,2026-11-12 14:53:00,hot,2026-11-12 14:54:00,-30,Y,2.047,-10,Y,3.646
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-11-16,2026-11-16 14:45:00,hot,2026-11-16 14:46:00,-30,Y,1.319,-10,Y,4.766
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-11-19,2026-11-19 14:49:00,hot,2026-11-19 14:50:00,-30,Y,1.223,-10,Y,2.578
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-11-20,2026-11-20 14:54:00,hot,2026-11-20 14:55:00,-30,Y,1.645,-10,Y,4.469
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-11-23,2026-11-23 15:21:00,hot,2026-11-23 15:22:00,-30,Y,1.158,-10,Y,4.062
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-11-24,2026-11-24 14:46:00,hot,2026-11-24 14:47:00,-30,Y,0.485,-10,Y,3.304
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-11-25,2026-11-25 15:00:00,hot,2026-11-25 15:01:00,-30,Y,2.799,-10,Y,3.765
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-12-01,2026-12-01 14:48:00,hot,2026-12-01 14:49:00,-30,Y,0.908,-10,Y,1.841
+xStock perp,xstock_perp_ticker_snap,PF_QQQXUSD,2026-12-02,2026-12-02 14:48:00,hot,2026-12-02 14:49:00,-30,Y,0.884,-10,Y,2.883
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-05-05,2026-05-05 14:15:00,none,2026-05-05 14:16:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-05-11,2026-05-11 14:01:00,none,2026-05-11 14:02:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-05-14,2026-05-14 14:02:00,none,2026-05-14 14:03:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-05-18,2026-05-18 14:26:00,none,2026-05-18 14:27:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-05-19,2026-05-19 14:00:00,none,2026-05-19 14:01:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-05-20,2026-05-20 14:16:00,none,2026-05-20 14:17:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-05-22,2026-05-22 13:53:00,none,2026-05-22 13:54:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-05-26,2026-05-26 13:48:00,none,2026-05-26 13:49:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-05-28,2026-05-28 13:53:00,none,2026-05-28 13:54:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-05-29,2026-05-29 13:48:00,none,2026-05-29 13:49:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-06-02,2026-06-02 14:15:00,none,2026-06-02 14:16:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-06-09,2026-06-09 14:09:00,none,2026-06-09 14:10:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-06-11,2026-06-11 13:55:00,none,2026-06-11 13:56:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-06-15,2026-06-15 13:48:00,none,2026-06-15 13:49:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-06-22,2026-06-22 14:21:00,none,2026-06-22 14:22:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-06-23,2026-06-23 14:05:00,none,2026-06-23 14:06:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-06-24,2026-06-24 14:15:00,none,2026-06-24 14:16:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-06-30,2026-06-30 13:46:00,none,2026-06-30 13:47:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-07-01,2026-07-01 13:47:00,none,2026-07-01 13:48:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-07-08,2026-07-08 13:48:00,none,2026-07-08 13:49:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-07-09,2026-07-09 13:49:00,none,2026-07-09 13:50:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-07-17,2026-07-17 14:09:00,none,2026-07-17 14:10:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-07-21,2026-07-21 14:04:00,none,2026-07-21 14:05:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-07-30,2026-07-30 13:46:00,none,2026-07-30 13:47:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-08-03,2026-08-03 13:46:00,none,2026-08-03 13:47:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-08-04,2026-08-04 13:50:00,none,2026-08-04 13:51:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-08-06,2026-08-06 14:12:00,none,2026-08-06 14:13:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-08-07,2026-08-07 13:55:00,none,2026-08-07 13:56:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-08-10,2026-08-10 13:51:00,none,2026-08-10 13:52:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-08-13,2026-08-13 13:48:00,none,2026-08-13 13:49:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-08-27,2026-08-27 13:45:00,none,2026-08-27 13:46:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-09-01,2026-09-01 14:25:00,none,2026-09-01 14:26:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-09-02,2026-09-02 14:23:00,none,2026-09-02 14:24:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-09-10,2026-09-10 13:50:00,none,2026-09-10 13:51:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-09-11,2026-09-11 14:01:00,none,2026-09-11 14:02:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-09-21,2026-09-21 13:52:00,none,2026-09-21 13:53:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-09-24,2026-09-24 14:04:00,none,2026-09-24 14:05:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-09-25,2026-09-25 13:58:00,none,2026-09-25 13:59:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-10-02,2026-10-02 13:48:00,none,2026-10-02 13:49:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-10-05,2026-10-05 13:45:00,none,2026-10-05 13:46:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-10-06,2026-10-06 13:46:00,none,2026-10-06 13:47:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-10-08,2026-10-08 13:55:00,none,2026-10-08 13:56:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-10-13,2026-10-13 14:10:00,none,2026-10-13 14:11:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-10-14,2026-10-14 13:49:00,none,2026-10-14 13:50:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-10-20,2026-10-20 13:50:00,none,2026-10-20 13:51:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-10-22,2026-10-22 14:01:00,none,2026-10-22 14:02:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-10-23,2026-10-23 13:46:00,none,2026-10-23 13:47:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-10-26,2026-10-26 13:55:00,none,2026-10-26 13:56:00,-30,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-11-02,2026-11-02 15:01:00,hot,2026-11-02 15:02:00,-30,Y,2.132,-10,Y,0.138
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-11-03,2026-11-03 14:46:00,hot,2026-11-03 14:47:00,-30,Y,3.938,-10,Y,1.687
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-11-04,2026-11-04 14:46:00,hot,2026-11-04 14:47:00,-30,Y,0.511,-10,Y,4.692
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-11-06,2026-11-06 14:46:00,hot,2026-11-06 14:47:00,-30,Y,1.481,-10,Y,3.748
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-11-09,2026-11-09 14:48:00,hot,2026-11-09 14:49:00,-30,Y,2.788,-10,Y,1.619
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-11-10,2026-11-10 14:56:00,hot,2026-11-10 14:57:00,-30,Y,1.973,-10,Y,1.315
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-11-12,2026-11-12 14:46:00,hot,2026-11-12 14:47:00,-30,Y,1.262,-10,Y,3.654
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-11-17,2026-11-17 15:01:00,hot,2026-11-17 15:02:00,-30,Y,5.025,-10,Y,1.033
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-11-20,2026-11-20 14:47:00,hot,2026-11-20 14:48:00,-30,Y,2.536,-10,Y,0.485
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-11-23,2026-11-23 15:17:00,hot,2026-11-23 15:18:00,-30,Y,1.110,-10,Y,0.253
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-11-24,2026-11-24 14:46:00,hot,2026-11-24 14:47:00,-30,Y,0.485,-10,Y,2.458
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-11-25,2026-11-25 15:04:00,hot,2026-11-25 15:05:00,-30,Y,3.392,-10,Y,0.926
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-12-01,2026-12-01 14:50:00,hot,2026-12-01 14:51:00,-30,Y,0.190,-10,Y,2.067
+xStock perp,xstock_perp_ticker_snap,PF_SPYXUSD,2026-12-02,2026-12-02 14:47:00,hot,2026-12-02 14:48:00,-30,Y,0.881,-10,Y,2.882
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-05-04,2026-05-04 14:06:00,none,2026-05-04 14:07:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-05-05,2026-05-05 13:45:00,none,2026-05-05 13:46:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-05-06,2026-05-06 13:51:00,none,2026-05-06 13:52:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-05-08,2026-05-08 14:11:00,none,2026-05-08 14:12:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-05-22,2026-05-22 14:26:00,none,2026-05-22 14:27:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-06-04,2026-06-04 14:15:00,none,2026-06-04 14:16:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-06-11,2026-06-11 14:09:00,none,2026-06-11 14:10:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-06-22,2026-06-22 14:07:00,none,2026-06-22 14:08:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-06-26,2026-06-26 13:52:00,none,2026-06-26 13:53:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-06-29,2026-06-29 13:46:00,none,2026-06-29 13:47:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-06-30,2026-06-30 13:51:00,none,2026-06-30 13:52:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-07-01,2026-07-01 13:56:00,none,2026-07-01 13:57:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-07-06,2026-07-06 13:45:00,none,2026-07-06 13:46:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-07-09,2026-07-09 13:45:00,none,2026-07-09 13:46:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-07-21,2026-07-21 13:54:00,none,2026-07-21 13:55:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-07-22,2026-07-22 13:52:00,none,2026-07-22 13:53:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-07-28,2026-07-28 13:50:00,none,2026-07-28 13:51:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-07-30,2026-07-30 13:51:00,none,2026-07-30 13:52:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-08-03,2026-08-03 14:06:00,none,2026-08-03 14:07:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-08-05,2026-08-05 13:47:00,none,2026-08-05 13:48:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-08-06,2026-08-06 13:47:00,none,2026-08-06 13:48:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-08-07,2026-08-07 13:47:00,none,2026-08-07 13:48:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-08-10,2026-08-10 13:45:00,none,2026-08-10 13:46:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-08-11,2026-08-11 13:51:00,none,2026-08-11 13:52:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-08-13,2026-08-13 13:50:00,none,2026-08-13 13:51:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-08-14,2026-08-14 13:50:00,none,2026-08-14 13:51:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-08-19,2026-08-19 14:20:00,none,2026-08-19 14:21:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-08-21,2026-08-21 13:58:00,none,2026-08-21 13:59:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-08-25,2026-08-25 13:52:00,none,2026-08-25 13:53:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-08-26,2026-08-26 13:53:00,none,2026-08-26 13:54:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-08-27,2026-08-27 14:13:00,none,2026-08-27 14:14:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-08-31,2026-08-31 13:49:00,none,2026-08-31 13:50:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-09-03,2026-09-03 13:49:00,none,2026-09-03 13:50:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-09-08,2026-09-08 14:22:00,none,2026-09-08 14:23:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-09-09,2026-09-09 13:46:00,none,2026-09-09 13:47:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-09-10,2026-09-10 13:48:00,none,2026-09-10 13:49:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-09-16,2026-09-16 13:45:00,none,2026-09-16 13:46:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-09-17,2026-09-17 14:02:00,none,2026-09-17 14:03:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-09-21,2026-09-21 13:52:00,none,2026-09-21 13:53:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-09-23,2026-09-23 13:46:00,none,2026-09-23 13:47:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-09-24,2026-09-24 13:46:00,none,2026-09-24 13:47:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-10-02,2026-10-02 14:03:00,none,2026-10-02 14:04:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-10-05,2026-10-05 13:45:00,none,2026-10-05 13:46:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-10-09,2026-10-09 13:45:00,none,2026-10-09 13:46:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-10-13,2026-10-13 14:27:00,none,2026-10-13 14:28:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-10-19,2026-10-19 13:50:00,none,2026-10-19 13:51:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-10-20,2026-10-20 14:01:00,none,2026-10-20 14:02:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-10-21,2026-10-21 13:48:00,none,2026-10-21 13:49:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-10-22,2026-10-22 13:49:00,none,2026-10-22 13:50:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-10-26,2026-10-26 13:46:00,none,2026-10-26 13:47:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-10-27,2026-10-27 13:46:00,none,2026-10-27 13:47:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-10-30,2026-10-30 13:50:00,none,2026-10-30 13:51:00,-20,N,no quote,-10,N,no quote
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-11-04,2026-11-04 14:47:00,hot,2026-11-04 14:48:00,-20,Y,0.248,-10,Y,0.890
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-11-06,2026-11-06 14:46:00,hot,2026-11-06 14:47:00,-20,Y,1.481,-10,Y,3.748
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-11-09,2026-11-09 14:46:00,hot,2026-11-09 14:47:00,-20,Y,2.504,-10,Y,0.858
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-11-11,2026-11-11 15:02:00,hot,2026-11-11 15:03:00,-20,Y,0.916,-10,Y,3.961
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-11-17,2026-11-17 14:49:00,hot,2026-11-17 14:50:00,-20,Y,3.029,-10,Y,2.589
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-11-20,2026-11-20 14:51:00,hot,2026-11-20 14:52:00,-20,Y,0.585,-10,Y,4.321
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-11-23,2026-11-23 14:56:00,hot,2026-11-23 14:57:00,-20,Y,0.525,-10,Y,2.882
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-11-27,2026-11-27 15:29:00,hot,2026-11-27 15:30:00,-20,Y,1.121,-10,Y,3.122
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-12-01,2026-12-01 14:45:00,hot,2026-12-01 14:46:00,-20,Y,3.965,-10,Y,5.122
+xStock perp,xstock_perp_ticker_snap,PF_TSLAXUSD,2026-12-02,2026-12-02 15:05:00,hot,2026-12-02 15:06:00,-20,Y,0.886,-10,Y,0.206
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-05-01,2026-05-01 13:53:00,none,2026-05-01 13:54:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-05-05,2026-05-05 13:48:00,none,2026-05-05 13:49:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-05-11,2026-05-11 14:05:00,none,2026-05-11 14:06:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-05-12,2026-05-12 13:45:00,none,2026-05-12 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-05-14,2026-05-14 13:49:00,none,2026-05-14 13:50:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-05-26,2026-05-26 13:46:00,none,2026-05-26 13:47:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-05-29,2026-05-29 13:47:00,none,2026-05-29 13:48:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-06-04,2026-06-04 14:01:00,none,2026-06-04 14:02:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-06-08,2026-06-08 13:53:00,none,2026-06-08 13:54:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-06-10,2026-06-10 13:49:00,none,2026-06-10 13:50:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-06-11,2026-06-11 13:45:00,none,2026-06-11 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-06-12,2026-06-12 14:01:00,none,2026-06-12 14:02:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-06-16,2026-06-16 13:49:00,none,2026-06-16 13:50:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-06-22,2026-06-22 13:46:00,none,2026-06-22 13:47:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-06-23,2026-06-23 13:48:00,none,2026-06-23 13:49:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-06-26,2026-06-26 13:50:00,none,2026-06-26 13:51:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-06-30,2026-06-30 14:00:00,none,2026-06-30 14:01:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-07-01,2026-07-01 13:45:00,none,2026-07-01 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-07-02,2026-07-02 14:01:00,none,2026-07-02 14:02:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-07-06,2026-07-06 13:45:00,none,2026-07-06 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-07-07,2026-07-07 13:45:00,none,2026-07-07 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-07-09,2026-07-09 13:45:00,none,2026-07-09 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-07-10,2026-07-10 13:46:00,none,2026-07-10 13:47:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-07-17,2026-07-17 13:57:00,none,2026-07-17 13:58:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-07-21,2026-07-21 13:49:00,none,2026-07-21 13:50:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-07-22,2026-07-22 13:45:00,none,2026-07-22 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-07-24,2026-07-24 13:45:00,none,2026-07-24 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-07-29,2026-07-29 13:48:00,none,2026-07-29 13:49:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-07-30,2026-07-30 13:45:00,none,2026-07-30 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-08-03,2026-08-03 13:48:00,none,2026-08-03 13:49:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-08-05,2026-08-05 13:53:00,none,2026-08-05 13:54:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-08-06,2026-08-06 13:47:00,none,2026-08-06 13:48:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-08-11,2026-08-11 14:15:00,none,2026-08-11 14:16:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-08-12,2026-08-12 13:45:00,none,2026-08-12 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-08-13,2026-08-13 14:12:00,none,2026-08-13 14:13:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-08-18,2026-08-18 13:50:00,none,2026-08-18 13:51:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-08-19,2026-08-19 14:05:00,none,2026-08-19 14:06:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-08-20,2026-08-20 14:12:00,none,2026-08-20 14:13:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-08-21,2026-08-21 13:45:00,none,2026-08-21 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-08-26,2026-08-26 13:45:00,none,2026-08-26 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-08-28,2026-08-28 13:54:00,none,2026-08-28 13:55:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-09-01,2026-09-01 13:47:00,none,2026-09-01 13:48:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-09-02,2026-09-02 14:21:00,none,2026-09-02 14:22:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-09-03,2026-09-03 13:45:00,none,2026-09-03 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-09-04,2026-09-04 13:46:00,none,2026-09-04 13:47:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-09-10,2026-09-10 13:52:00,none,2026-09-10 13:53:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-09-11,2026-09-11 13:47:00,none,2026-09-11 13:48:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-09-14,2026-09-14 13:46:00,none,2026-09-14 13:47:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-09-16,2026-09-16 13:47:00,none,2026-09-16 13:48:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-09-17,2026-09-17 13:56:00,none,2026-09-17 13:57:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-09-18,2026-09-18 13:45:00,none,2026-09-18 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-09-21,2026-09-21 13:46:00,none,2026-09-21 13:47:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-09-22,2026-09-22 13:56:00,none,2026-09-22 13:57:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-09-23,2026-09-23 14:01:00,none,2026-09-23 14:02:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-09-24,2026-09-24 14:07:00,none,2026-09-24 14:08:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-09-29,2026-09-29 13:53:00,none,2026-09-29 13:54:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-10-01,2026-10-01 13:47:00,none,2026-10-01 13:48:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-10-05,2026-10-05 13:47:00,none,2026-10-05 13:48:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-10-06,2026-10-06 13:46:00,none,2026-10-06 13:47:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-10-08,2026-10-08 14:11:00,none,2026-10-08 14:12:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-10-09,2026-10-09 14:19:00,none,2026-10-09 14:20:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-10-12,2026-10-12 13:50:00,none,2026-10-12 13:51:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-10-14,2026-10-14 13:47:00,none,2026-10-14 13:48:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-10-20,2026-10-20 13:45:00,none,2026-10-20 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-10-21,2026-10-21 13:47:00,none,2026-10-21 13:48:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-10-26,2026-10-26 14:19:00,none,2026-10-26 14:20:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-10-29,2026-10-29 13:58:00,none,2026-10-29 13:59:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-11-04,2026-11-04 14:49:00,hot,2026-11-04 14:50:00,0,Y,2.319,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-11-06,2026-11-06 14:50:00,hot,2026-11-06 14:51:00,0,Y,1.914,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-11-09,2026-11-09 14:47:00,hot,2026-11-09 14:48:00,0,Y,0.964,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-11-10,2026-11-10 14:59:00,hot,2026-11-10 15:00:00,0,Y,2.592,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-11-25,2026-11-25 15:01:00,hot,2026-11-25 15:02:00,0,Y,0.637,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-12-01,2026-12-01 14:46:00,hot,2026-12-01 14:47:00,0,Y,0.240,,,
+crypto spot,crypto_spot_ticker_snap,BTC/USD,2026-12-02,2026-12-02 14:50:00,hot,2026-12-02 14:51:00,0,Y,3.089,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-05-01,2026-05-01 13:54:00,none,2026-05-01 13:55:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-05-05,2026-05-05 13:48:00,none,2026-05-05 13:49:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-05-08,2026-05-08 14:02:00,none,2026-05-08 14:03:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-05-20,2026-05-20 13:47:00,none,2026-05-20 13:48:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-05-21,2026-05-21 13:54:00,none,2026-05-21 13:55:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-05-26,2026-05-26 13:45:00,none,2026-05-26 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-05-29,2026-05-29 13:47:00,none,2026-05-29 13:48:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-06-04,2026-06-04 14:08:00,none,2026-06-04 14:09:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-06-09,2026-06-09 13:51:00,none,2026-06-09 13:52:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-06-12,2026-06-12 14:07:00,none,2026-06-12 14:08:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-06-23,2026-06-23 13:48:00,none,2026-06-23 13:49:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-06-26,2026-06-26 13:51:00,none,2026-06-26 13:52:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-06-30,2026-06-30 13:59:00,none,2026-06-30 14:00:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-07-01,2026-07-01 13:45:00,none,2026-07-01 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-07-02,2026-07-02 13:47:00,none,2026-07-02 13:48:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-07-06,2026-07-06 13:45:00,none,2026-07-06 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-07-07,2026-07-07 13:45:00,none,2026-07-07 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-07-09,2026-07-09 13:51:00,none,2026-07-09 13:52:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-07-10,2026-07-10 13:46:00,none,2026-07-10 13:47:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-07-17,2026-07-17 13:56:00,none,2026-07-17 13:57:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-07-21,2026-07-21 13:54:00,none,2026-07-21 13:55:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-07-22,2026-07-22 13:46:00,none,2026-07-22 13:47:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-07-30,2026-07-30 13:45:00,none,2026-07-30 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-08-03,2026-08-03 13:51:00,none,2026-08-03 13:52:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-08-05,2026-08-05 13:49:00,none,2026-08-05 13:50:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-08-06,2026-08-06 13:47:00,none,2026-08-06 13:48:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-08-18,2026-08-18 14:03:00,none,2026-08-18 14:04:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-08-21,2026-08-21 13:45:00,none,2026-08-21 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-08-26,2026-08-26 13:45:00,none,2026-08-26 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-08-27,2026-08-27 14:05:00,none,2026-08-27 14:06:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-08-28,2026-08-28 13:48:00,none,2026-08-28 13:49:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-09-01,2026-09-01 14:06:00,none,2026-09-01 14:07:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-09-02,2026-09-02 13:45:00,none,2026-09-02 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-09-03,2026-09-03 14:11:00,none,2026-09-03 14:12:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-09-04,2026-09-04 13:46:00,none,2026-09-04 13:47:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-09-08,2026-09-08 14:11:00,none,2026-09-08 14:12:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-09-10,2026-09-10 13:48:00,none,2026-09-10 13:49:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-09-11,2026-09-11 13:45:00,none,2026-09-11 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-09-17,2026-09-17 13:53:00,none,2026-09-17 13:54:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-09-18,2026-09-18 13:45:00,none,2026-09-18 13:46:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-09-21,2026-09-21 13:51:00,none,2026-09-21 13:52:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-09-24,2026-09-24 14:25:00,none,2026-09-24 14:26:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-10-01,2026-10-01 13:47:00,none,2026-10-01 13:48:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-10-05,2026-10-05 13:47:00,none,2026-10-05 13:48:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-10-07,2026-10-07 13:51:00,none,2026-10-07 13:52:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-10-12,2026-10-12 13:48:00,none,2026-10-12 13:49:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-10-20,2026-10-20 13:49:00,none,2026-10-20 13:50:00,0,N,no quote,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-11-04,2026-11-04 14:47:00,hot,2026-11-04 14:48:00,0,Y,3.590,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-11-09,2026-11-09 14:47:00,hot,2026-11-09 14:48:00,0,Y,0.575,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-11-10,2026-11-10 15:00:00,hot,2026-11-10 15:01:00,0,Y,2.804,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-11-11,2026-11-11 15:12:00,hot,2026-11-11 15:13:00,0,Y,1.334,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-11-25,2026-11-25 14:57:00,hot,2026-11-25 14:58:00,0,Y,1.665,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-12-01,2026-12-01 14:47:00,hot,2026-12-01 14:48:00,0,Y,0.953,,,
+crypto spot,crypto_spot_ticker_snap,ETH/USD,2026-12-02,2026-12-02 14:51:00,hot,2026-12-02 14:52:00,0,Y,3.798,,,
+crypto perp,crypto_perp_ticker_snap,PF_ETHUSD,2026-09-17,2026-09-17 13:53:00,none,2026-09-17 13:54:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_ETHUSD,2026-09-18,2026-09-18 13:46:00,none,2026-09-18 13:47:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_ETHUSD,2026-09-21,2026-09-21 13:51:00,none,2026-09-21 13:52:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_ETHUSD,2026-09-24,2026-09-24 14:21:00,none,2026-09-24 14:22:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_ETHUSD,2026-10-01,2026-10-01 13:47:00,none,2026-10-01 13:48:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_ETHUSD,2026-10-05,2026-10-05 13:47:00,none,2026-10-05 13:48:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_ETHUSD,2026-10-07,2026-10-07 13:50:00,none,2026-10-07 13:51:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_ETHUSD,2026-10-12,2026-10-12 13:54:00,none,2026-10-12 13:55:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_ETHUSD,2026-10-20,2026-10-20 13:49:00,none,2026-10-20 13:50:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_ETHUSD,2026-10-21,2026-10-21 14:26:00,none,2026-10-21 14:27:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_ETHUSD,2026-10-23,2026-10-23 14:01:00,none,2026-10-23 14:02:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_ETHUSD,2026-10-29,2026-10-29 14:17:00,none,2026-10-29 14:18:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_ETHUSD,2026-11-02,2026-11-02 15:11:00,none,2026-11-02 15:12:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_ETHUSD,2026-11-04,2026-11-04 14:47:00,none,2026-11-04 14:48:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_ETHUSD,2026-11-09,2026-11-09 14:47:00,none,2026-11-09 14:48:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_ETHUSD,2026-11-10,2026-11-10 15:00:00,none,2026-11-10 15:01:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_ETHUSD,2026-11-11,2026-11-11 15:12:00,none,2026-11-11 15:13:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_ETHUSD,2026-11-25,2026-11-25 14:57:00,hot,2026-11-25 14:58:00,-10,Y,6.154,,,
+crypto perp,crypto_perp_ticker_snap,PF_ETHUSD,2026-12-01,2026-12-01 14:47:00,hot,2026-12-01 14:48:00,-10,Y,9.018,,,
+crypto perp,crypto_perp_ticker_snap,PF_ETHUSD,2026-12-02,2026-12-02 14:51:00,hot,2026-12-02 14:52:00,-10,N,10.914,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-09-17,2026-09-17 13:56:00,none,2026-09-17 13:57:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-09-18,2026-09-18 13:45:00,none,2026-09-18 13:46:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-09-21,2026-09-21 13:45:00,none,2026-09-21 13:46:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-09-22,2026-09-22 13:55:00,none,2026-09-22 13:56:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-09-23,2026-09-23 14:01:00,none,2026-09-23 14:02:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-09-24,2026-09-24 14:07:00,none,2026-09-24 14:08:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-09-28,2026-09-28 13:47:00,none,2026-09-28 13:48:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-09-29,2026-09-29 13:54:00,none,2026-09-29 13:55:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-10-01,2026-10-01 13:47:00,none,2026-10-01 13:48:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-10-05,2026-10-05 13:47:00,none,2026-10-05 13:48:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-10-06,2026-10-06 13:50:00,none,2026-10-06 13:51:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-10-08,2026-10-08 14:11:00,none,2026-10-08 14:12:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-10-09,2026-10-09 14:19:00,none,2026-10-09 14:20:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-10-12,2026-10-12 13:48:00,none,2026-10-12 13:49:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-10-14,2026-10-14 13:47:00,none,2026-10-14 13:48:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-10-20,2026-10-20 13:45:00,none,2026-10-20 13:46:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-10-21,2026-10-21 13:47:00,none,2026-10-21 13:48:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-10-26,2026-10-26 14:20:00,none,2026-10-26 14:21:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-10-29,2026-10-29 13:58:00,none,2026-10-29 13:59:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-11-04,2026-11-04 14:49:00,none,2026-11-04 14:50:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-11-06,2026-11-06 14:50:00,none,2026-11-06 14:51:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-11-09,2026-11-09 14:47:00,none,2026-11-09 14:48:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-11-10,2026-11-10 14:59:00,none,2026-11-10 15:00:00,-10,N,no quote,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-11-25,2026-11-25 15:01:00,hot,2026-11-25 15:02:00,-10,Y,5.070,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-12-01,2026-12-01 14:47:00,hot,2026-12-01 14:48:00,-10,Y,7.596,,,
+crypto perp,crypto_perp_ticker_snap,PF_XBTUSD,2026-12-02,2026-12-02 14:51:00,hot,2026-12-02 14:52:00,-10,N,10.549,,,

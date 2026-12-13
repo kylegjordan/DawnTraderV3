@@ -43,10 +43,6 @@ The freeze is registered (19c-FREEZE-1, 2026-12-13T15:35:21Z), so any change is 
 
 Results visible when this was written: none beyond what §F already lists — no rung-2 or rung-3 return exists for any symbol, and no holdout outcome has been computed. The gap was found by a date census and a re-run of the discovery script; neither reads a holdout date's outcome.
 
-## 5. Clean-up
-
-Staging working folder `/home/deploy/ic_19c_p2/` (the script copy, its output and run log) is removed after this commit. ANALYST's `/home/deploy/kd179/` stays for P4/P6 reuse and is removed at the study's close.
-
 ## 5. Correction (2026-12-13 ~17:00Z, after Langston `1581716187249778789`): the 16 sessions re-derive from the warm archive
 
 **Live table first (his time-critical ask).** `crypto_perp_ohlc_1m` hot at 16:56Z: min `interval_begin` 2026-11-13 00:00, max 2026-12-13 16:55, 8,133,572 rows. Nov 3–12 were already out of hot; nothing could be pulled live.
@@ -64,3 +60,6 @@ Staging working folder `/home/deploy/ic_19c_p2/` (the script copy, its output an
 
 Results visible when this was written: none beyond §2 — no rung-2/3 return, no holdout outcome. Staging copies under `/home/deploy/ic19c_p2b/` are deleted after this receipt lands.
 
+## 6. Clean-up
+
+Staging working folder `/home/deploy/ic_19c_p2/` (the script copy, its output and run log) is removed after this commit. ANALYST's `/home/deploy/kd179/` stays for P4/P6 reuse and is removed at the study's close.
