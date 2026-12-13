@@ -2558,7 +2558,7 @@ function AblationComparisonSection() {
                 <strong>Reading:</strong> "Real Admit / Alt Reject" = how many trades the alternate would have prevented; "$ Saved if Alt Active" = average loss avoided per such trade. "Unscorable" = rows the replay finished but could not score (no matching trade, never filled, closed without a price, or result unavailable).
               </div>
               <div className="text-amber-600 dark:text-amber-500">
-                <strong>Pre-B67.5 note:</strong> No downstream consumer gates on confidence value yet, so the alternate decision admits the same trades as reality. "Both Admit" will equal "Replayed" until Kelly sizing and admission gates wire on confidence (B67.5). This panel is collecting substrate data — the per-factor predictive analysis (does each lever add lift?) lives in the <strong>Factor Calibration</strong> panel above.
+                <strong>Pre-B67.5 note:</strong> No downstream consumer gates on confidence value yet, so the alternate decision admits the same trades as reality. So "Both Admit" counts every replayed row that has a scored result, and the replayed rows with no result to score are counted under "Unscorable" instead; this holds until Kelly sizing and admission gates wire on confidence (B67.5). This panel is collecting substrate data — the per-factor predictive analysis (does each lever add lift?) lives in the <strong>Factor Calibration</strong> panel above.
               </div>
             </div>
           </div>
