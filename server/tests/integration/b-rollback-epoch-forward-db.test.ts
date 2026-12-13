@@ -1,7 +1,15 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
+import { sql, type SQL } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import {
+  checkCalibrationEpochLedger,
+  ledgerReadsFor,
+  sqlStateOf,
+  type LedgerSqlExecutor,
+} from '../../startup/calibration-epoch-ledger-check.js';
 
 // B-ROLLBACK-EPOCH-FORWARD (#1045) commit 2 — the nine epoch-moving rollbacks, EXECUTED against a real Postgres.
 //
@@ -315,6 +323,102 @@ describe.skipIf(!DB)('B-ROLLBACK-EPOCH-FORWARD — the nine epoch-moving rollbac
         await client.query(body(FENCE_A_RB));
         expect(await tableExists()).toBe(false);
         expect(await migrationRows('2026-12-07-b-epoch-parity-fence-a.sql')).toBe(0);
+      } finally {
+        await client.query('ROLLBACK');
+      }
+    });
+  });
+  // P8 (pre-audit A6 / C-4): after fence-a's rollback the boot check's ledger read fails. The check reads the SQLSTATE
+  // from the thrown error's own `code` field; this drives a REAL dropped table through drizzle's node-postgres
+  // execute (the code path the app's `db` uses) and asserts that field, then runs the check end to end over the
+  // same reads (ledgerReadsFor — the shipped query text) inside the transaction.
+  describe('the boot check after fence-a\'s rollback (P8)', () => {
+    const FENCE_A = '2026-12-07-b-epoch-parity-fence-a.sql';
+    const rollBackFenceA = async () => {
+      await client.query(body('2026-12-07-b-epoch-parity-fence-a2-shadow-source-rollback.sql'));
+      await client.query(body('2026-12-13-b-epoch-ledger-basis-check-rollback.sql'));
+      await client.query(body('2026-12-07-b-epoch-parity-fence-a-rollback.sql'));
+    };
+    /** drizzle over the open transaction's client; each statement in its own savepoint and run one at a time, so a
+     *  failed read does not abort the transaction for the next (the app's pool runs each read on its own connection). */
+    const txExecutor = (): LedgerSqlExecutor => {
+      const d = drizzle({ client });
+      let chain: Promise<unknown> = Promise.resolve();
+      return {
+        execute: (q: SQL) => {
+          const run = chain.then(async () => {
+            await client.query('SAVEPOINT p8_read');
+            try {
+              const r = await d.execute(q);
+              await client.query('RELEASE SAVEPOINT p8_read');
+              return r;
+            } catch (e) {
+              await client.query('ROLLBACK TO SAVEPOINT p8_read');
+              throw e;
+            }
+          });
+          chain = run.catch(() => {});
+          return run;
+        },
+      };
+    };
+
+    it('the real error: drizzle execute on the dropped ledger rejects with code 42P01 on the thrown object', async () => {
+      await client.query('BEGIN');
+      try {
+        await rollBackFenceA();
+        let caught: unknown;
+        await client.query('SAVEPOINT p8_shape');
+        try {
+          await drizzle({ client }).execute(sql`SELECT source FROM calibration_epoch_boundaries`);
+        } catch (e) {
+          caught = e;
+        }
+        await client.query('ROLLBACK TO SAVEPOINT p8_shape');
+        expect(caught, 'the read must fail once the table is dropped').toBeInstanceOf(Error);
+        expect((caught as { code?: unknown }).code).toBe('42P01');
+        expect(sqlStateOf(caught)).toBe('42P01');
+      } finally {
+        await client.query('ROLLBACK');
+      }
+    });
+
+    it('after the documented rollback order: ledger-rolled-back, no alert', async () => {
+      await client.query('BEGIN');
+      try {
+        await rollBackFenceA();
+        expect(await migrationRows(FENCE_A)).toBe(0);
+        const raiseAlert = vi.fn(async () => {});
+        const out = await checkCalibrationEpochLedger({ ...ledgerReadsFor(txExecutor()), raiseAlert });
+        expect(out).toEqual({ status: 'ledger-rolled-back' });
+        expect(raiseAlert).not.toHaveBeenCalled();
+      } finally {
+        await client.query('ROLLBACK');
+      }
+    });
+
+    it('NEGATIVE CONTROL: the table dropped by hand while fence-a is still recorded stays blind', async () => {
+      await client.query('BEGIN');
+      try {
+        expect(await migrationRows(FENCE_A)).toBe(1);
+        await client.query('DROP TABLE calibration_epoch_boundaries CASCADE');
+        const raiseAlert = vi.fn(async () => {});
+        const out = await checkCalibrationEpochLedger({ ...ledgerReadsFor(txExecutor()), raiseAlert });
+        expect(out.status).toBe('blind');
+        expect(raiseAlert).toHaveBeenCalledTimes(1);
+        expect((raiseAlert.mock.calls[0] as any)[0].body).toContain(`${FENCE_A} is still recorded in _migrations`);
+      } finally {
+        await client.query('ROLLBACK');
+      }
+    });
+
+    it('POSITIVE CONTROL: the same reads on the intact migrated database reconcile', async () => {
+      await client.query('BEGIN');
+      try {
+        const raiseAlert = vi.fn(async () => {});
+        const out = await checkCalibrationEpochLedger({ ...ledgerReadsFor(txExecutor()), raiseAlert });
+        expect(out.status).toBe('reconciled');
+        expect(raiseAlert).not.toHaveBeenCalled();
       } finally {
         await client.query('ROLLBACK');
       }
