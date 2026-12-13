@@ -953,3 +953,15 @@ NOT RE-READ: none load-bearing beyond in-script assertions and journal lines quo
 **Helsinki files:** added `/root/ic_i9/dryrun.{out,err}` (kept to close), `/root/ic_dt/` (test tree, removed after this section's install). Staging `/root/ic_rt/` (portability run) removed.
 
 NOT RE-READ: the "nothing reads it" absence rests on the `git grep` above (positive control: the same grep finds the two enrolment/fixture hits); Langston is the second pass.
+
+## 9zh. Langston's review of §9zg, and the FINDING-1 fix (Infra Claude, 2026-12-13)
+
+**Ruling (`1581629273775542283`, at `c78d5e54a`):** PROCEED on fold-in (2) (installed.sha retirement) and the §9zg record; CHANGES-NEEDED on fold-in (1b). He widened the "nothing reads it" absence repo-wide (`dt-review grep @c78d5e54a 'installed\.sha'`, ~50 hits, zero code references to `/opt/helsinki-tmp-retention/installed.sha`) and confirmed that all seven scenarios call `fresh()` first, so a root run cannot reach the real `/tmp`.
+
+**FINDING-1, fixed here:** the remover suite sat 2nd of 14 commands in the "Access-hardening tool tests" `run: |` block, which Actions runs under `bash -e`; a red there would abort the step and skip the 12 checks after it, with nothing saying so. It now has its own step, "Helsinki /tmp remover tests", with `if: ${{ !cancelled() }}`, the same pattern as "Token-watch storage tests". The access-hardening block is back to its pre-§9zg contents.
+
+**FINDING-2, pre-registered disposition (not a code change):** the likeliest first red is the positive control `A: positive control - a plain listing of an aged directory moves its access time`, which tests the runner's atime behaviour (holds under `relatime`, fails under `noatime`). If that is the red, it is a test-environment issue: gate the control on `/proc/mounts` for the fixture's filesystem and skip it where atime is off. The tool and its `O_NOATIME` assertion are not weakened or dropped.
+
+**Binding condition on landing (shared CI surface):** if the first run whose head contains this commit is red in "Helsinki /tmp remover tests", the next push reverts that step only (keeping the two repo-only changes from §9zg), and it re-lands after the portability fix. C-1 reads "a 4/4 run whose head contains this commit"; a pending or cancelled run is not that run.
+
+**Install order unchanged from §9zg**, held until 4/4. **Step-10 ask:** a `DELETED_COMPONENTS_LOG.md` entry for the retired `/opt/helsinki-tmp-retention/installed.sha`, with the enrolment removal, the repo-wide census above and the rollback copy in `/root/ic_i9/bak/`, same form as the 11-24 remover retirement entry. Written at install, when the file is actually removed.
