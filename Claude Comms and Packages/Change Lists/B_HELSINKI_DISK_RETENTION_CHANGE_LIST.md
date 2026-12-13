@@ -864,3 +864,34 @@ NOT RE-READ: the census-`find` attribution rests on the timing match and one con
 
 **Next:** the 05:15Z scheduled run is the first unattended confirmation; then the `#1004` RUNNING_ISSUES items, then item 9 in its window (12-11 ~05:38Z → 12-13 05:54Z).
 NOT RE-READ: none load-bearing here beyond what Langston measured at `4d7fd521c` and the in-script assertions above.
+
+### 9ze. Item 9 read on 2026-12-13: seven pairs PASS, both ceilings KEPT by the rule, fold-ins 1 and 4 made; the install window was missed during a laptop outage (2026-12-13; repo only, nothing installed)
+**The window was missed, and why.** §9z planned the read and the install for 12-11 after the retry, inside **12-11 ~05:38Z to 12-13 05:54Z**. Kyle's laptop restarted on 12-12 and the Claude sessions were not running again until 12-13; I resumed after 05:54Z. Nothing was read, committed or installed in the window. Helsinki itself was not affected: `uptime -s` 2026-04-09 07:00:02, `last -x reboot` shows no boot since, so the seven pairs below ran on schedule. **What the window's close actually is:** §9z defines it as "the first drift `PENDING-STALE`" and dates it 12-13T05:54:04Z. The 12-13 drift run (05:23:39Z, `dt-install-drift: PASS`) printed `PENDING` for the remover, `helsinki-tmp-retention.service` and `-retry.service`, each "7.0 days ago" from install `9ae917023f2e`. The next run is **2026-12-14 05:22:44Z** (`systemctl list-timers`), where those paths are past `PENDING_DAYS` 7. So the date in §9z has passed, and the first `PENDING-STALE` event has not happened yet. Which of the two binds is Langston's call (proposal below), not mine.
+
+**The read.** Reader at this commit (`git hash-object` `cd3c97f3bee4…`; the LF copy `/root/ic_pairs2.py` on Helsinki, sha256 `ce4346971373…`, same value on both sides), on `/var/log/helsinki-tmp-retention.jsonl`, `2026-12-05 7` → **exit 0**, `RESULT PASS - 7 day(s) from 2026-12-05, one daily and one retry pair each, none failed`. The pre-fold-in reader (`/root/ic_pairs.py`, sha256 `7dde7a085c5a…`) gave the same 14 lines and exit 0 before the edit.
+| day | daily start → summary | s | entries | retry s | retry entries |
+|---|---|---|---|---|---|
+| 12-05 | 03:17:18Z → 03:17:20Z | 2 | 1,348 | 0 | 0 |
+| 12-06 | 03:17:36Z → 03:17:40Z | 4 | 1,431 | 0 | 0 |
+| 12-07 | 03:18:23Z → 03:18:27Z | 4 | 1,671 | 0 | 0 |
+| 12-08 | 03:18:39Z → 03:18:40Z | 1 | 1,632 | 0 | 0 |
+| 12-09 | 03:17:59Z → 03:18:00Z | 1 | 1,559 | 0 | 0 |
+| 12-10 | 03:18:57Z → 03:19:17Z | **20** | 1,548 | 0 | 0 |
+| 12-11 | 03:18:40Z → 03:18:41Z | 1 | 840 | 0 | 0 |
+`WORST daily 20 s (run started 2026-12-10T03:18:57Z, entries=1548; 1-s log resolution)` · `WORST retry UNMEASURED`. All 14 summaries `failed=False`.
+
+**The rule, applied as written in §9zb (not re-derived):**
+- **Daily — clause 3: KEPT at 3600, recorded as re-sized-and-kept, worst 20 s** (at or below 360 s, 10% of 3600).
+- **Retry — clause 2: UNMEASURED-AND-KEPT at 1800** (no retry in the seven days had `entries > 0`; a 0-entry run times start-up, not the walk).
+- Clause 4 not reached. **Fold-in 3, in the words Langston asked for: the rule never re-sizes anything automatically — each ceiling is either KEPT (clauses 2, 3) or handed to Langston (clause 4).** Both were kept.
+- So no `TimeoutStartSec=` value changes. Both unit comments now record the result (`helsinki-tmp-retention.service:31-35`, `helsinki-tmp-retention-retry.service:13-14`); the daily's "STILL OWED, Step 9" line is replaced by the kept figure.
+
+**Fold-ins 1 and 4, made in the reader (`B_HELSINKI_DISK_RETENTION_PAIRS.py`):**
+1. **N-1 corrected** (docstring `:37-42`, `MISSING-START` text `:121-123`): a down day reads `MISSING-START` (daily and retry) because on a boot catch-up both Persistent timers fire seconds apart and the retry finds the lock held, exits 4, writes no line; the recovery day's retry can read `MISSING-START` too; `EXTRA` is the unlikely outcome. The defect text now sends the reader to `LastTriggerUSec`, `ExecMainStatus`, the `OnFailure` post **and** whether the box was down.
+4. **Worst lines moved above the defect returns** (`:141-148`), so exit 1 and exit 3 print them too (as information, never a re-size); the docstring's first paragraph (`:6-7`) says so.
+**Re-test, judged by exit code** (synthetic logs built on Helsinki from the real 12-05/12-06 lines, run as `2026-12-05 2`, then removed): clean → **0** with both WORST lines; a duplicated 12-06 daily → **3** `EXTRA` **and both WORST lines printed** (fold-in 4's positive control: the old reader printed none on exit 3); the 12-06 retry lines removed → **1** `MISSING-START` with the new text **and both WORST lines printed**. Live `2026-12-05 7` → 0 as above.
+
+**Proposal for Langston — the install.** Item 9's install is the three files whose clocks are running: the remover (C-1 five prefixes, `ba4306380`; tranche-B fold-ins `b5b46efb7`) and both units (`Documentation=` `43454c5c2`, and this commit's comments), all at this commit, by the §9 form (`git show <ref>:<path>` → `/root/ic_*`, hash parity, copy, `daemon-reload`, `systemd-analyze verify`, `installed.sha` lines for the three paths moved to the ref, `dt-install-drift` run by hand reading PASS with no `PENDING` for them). **Proposed timing: after your review, and before the 2026-12-14 03:17Z daily pass** — so the first pass under the new remover is a scheduled one, and the install lands before the 05:22:44Z drift run would raise `PENDING-STALE`. If you rule that §9z's date binds and the window is closed, the alternative is a fresh window stated by you, and the 12-14 05:22Z `PENDING-STALE` is expected: routed to me, never acked, resolved on the PASS run after the install.
+NOT RE-READ: the rule application is arithmetic against §9zb's text; the "first PENDING-STALE is the 12-14 run" reading is a mechanism claim from `PENDING_DAYS` and the 12-13 journal, not routed to a fresh reader — Langston is the second pass.
+
+**Next:** Langston rules on the fold-ins, the rule application and the window; then the install, then items 10 and 11.

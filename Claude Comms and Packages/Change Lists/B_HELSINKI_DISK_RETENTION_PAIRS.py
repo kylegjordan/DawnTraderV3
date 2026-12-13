@@ -3,8 +3,8 @@
 
 Reads /var/log/helsinki-tmp-retention.jsonl (0644, so Langston can run it as himself) and, for each UTC day in the
 window, requires EXACTLY ONE "daily" start and EXACTLY ONE "retry" start, each followed by its summary with
-failed=false. Only then does it print the worst duration per mode, which is what the two TimeoutStartSec ceilings
-are re-sized against.
+failed=false. It prints the worst duration per mode on every completed read (exit 0, 1 or 3); only on exit 0 is that
+worst what the two TimeoutStartSec ceilings are judged against.
 
 Why per DAY and not just per pair: a run that fails BEFORE its start line leaves no line at all - the lock held
 (exit 4, helsinki-tmp-retention run():494-498), the start-line write failing (exit 3, run_pass():424), or an OSError
@@ -35,8 +35,11 @@ Exit 3 = only human-decides defects are listed. Exit 2 = bad arguments, unreadab
 today (UTC), or a window whose last day is today while the log holds no retry summary for today (Langston C-1:
 a MISSING-START there would void the window on a day nothing failed). Self-sourced from the log, no clock cut-off.
 MISSING-START also covers a timer that never fired (no failure state exists): before chasing one, read the timer's
-LastTriggerUSec and the service's ExecMainStatus (Langston N-1). Both timers are Persistent=true, so a day the
-box was down arrives as EXTRA, not MISSING-START.
+LastTriggerUSec and the service's ExecMainStatus, AND whether the box was down (Langston N-1, corrected in his
+1579048924763787325). Both timers are Persistent=true, so on a boot catch-up they fire seconds apart: the retry finds
+the lock held, exits 4 and writes no line (helsinki-tmp-retention.service:27-28; his C-3 1578480795130142844). So a
+day the box was down reads MISSING-START (daily and retry), the recovery day's retry can read MISSING-START too, and
+EXTRA is the unlikely outcome.
 """
 import datetime as dt
 import json
@@ -116,7 +119,8 @@ def main(argv):
             mine = [r for r in runs if r["mode"] == mode and ts(r["start"]).date() == day]
             if not mine:
                 defects.append(("MISSING-START", "%s %s: no line at all - it failed before its start line or never "
-                                "fired; read the unit's failure state and its OnFailure post" % (day, mode)))
+                                "fired, or the box was down; read the timer's LastTriggerUSec, the service's ExecMainStatus and its OnFailure "
+                                "post, and check whether the box was down (uptime, last -x)" % (day, mode)))
                 continue
             if len(mine) > 1:
                 defects.append(("EXTRA", "%s %s: %d starts (%s) - a by-hand or boot catch-up run; a human decides"
@@ -134,6 +138,14 @@ def main(argv):
                 ent = r["entries"]
                 if isinstance(ent, int) and ent > 0 and (mode not in worst or secs > worst[mode][0]):
                     worst[mode] = (secs, r["start"], ent)
+    # worsts print BEFORE the defect returns, so a window Langston and the owner decide to keep needs no re-run
+    # (Langston fold-in 4, 1579048924763787325). On exit 1 or 3 they are information only, never a re-size.
+    for mode in MODES:
+        if mode in worst:
+            print("WORST %s %.0f s (run started %s, entries=%d; 1-s log resolution)" % ((mode,) + worst[mode]))
+        else:
+            print("WORST %s UNMEASURED - no %s run in the window had entries > 0; its ceiling may not be called "
+                  "re-sized" % (mode, mode))
     for cls, text in defects:
         print("DEFECT %s %s" % (cls, text))
     if any(cls in UNIT_FAILURE for cls, _ in defects):
@@ -144,12 +156,6 @@ def main(argv):
         print("RESULT HUMAN - %d defect(s) over %d day(s) from %s, none a unit failure; no unit failure state exists "
               "to read - Langston and the owner decide whether the window stands" % (len(defects), n, day0))
         return 3
-    for mode in MODES:
-        if mode in worst:
-            print("WORST %s %.0f s (run started %s, entries=%d; 1-s log resolution)" % ((mode,) + worst[mode]))
-        else:
-            print("WORST %s UNMEASURED - no %s run in the window had entries > 0; its ceiling may not be called "
-                  "re-sized" % (mode, mode))
     print("RESULT PASS - %d day(s) from %s, one daily and one retry pair each, none failed" % (n, day0))
     return 0
 

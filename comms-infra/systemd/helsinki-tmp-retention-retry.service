@@ -10,5 +10,7 @@ ExecStart=/usr/local/bin/helsinki-tmp-retention --retry
 Nice=19
 IOSchedulingClass=idle
 # Only the entries skipped by today's pass; far smaller than the daily walk.
+# UNMEASURED-AND-KEPT (read 2026-12-13, Change List 9ze): all seven retries from 2026-12-05 to 12-11 had 0 entries,
+# and a 0-entry run times start-up, not a walk, so nothing here can be called re-sized (9zb clause 2).
 TimeoutStartSec=1800
 # NOT Restart= - a still-held entry stays in the record and is measured afresh by tomorrow's pass.
