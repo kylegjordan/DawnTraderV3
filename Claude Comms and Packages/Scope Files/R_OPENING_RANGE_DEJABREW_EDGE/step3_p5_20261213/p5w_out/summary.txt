@@ -1,0 +1,19 @@
+objects: 47, not OK: none; accepted revision rows kept: 239570; rejected skipped: 0; duplicate (same seq, same payload) dropped: 0
+ledger dates: 29; FULL (91 bars for every symbol present): 29; not FULL: none
+symbols absent (no rows in window), by date: 2026-10-15:ANT/USD, 2026-10-16:ANT/USD, 2026-10-19:ANT/USD, 2026-10-20:ANT/USD, 2026-10-21:ANT/USD, 2026-10-22:ANT/USD, 2026-10-23:ANT/USD, 2026-10-26:ANT/USD, 2026-10-27:ANT/USD, 2026-10-29:ANT/USD, 2026-10-30:ANT/USD, 2026-11-02:ANT/USD, 2026-11-03:ANT/USD, 2026-11-04:ANT/USD, 2026-11-06:ANT/USD, 2026-11-09:ANT/USD, 2026-11-10:ANT/USD, 2026-11-11:ANT/USD, 2026-11-12:ANT/USD, 2026-11-17:ANT/USD, 2026-11-18:ANT/USD
+ties (next first-visible == this last-visible, all revisions) over FULL dates: 13895 of 18990 pairs; within-1s(nr, incl ties): 14045
+three clocks over FULL dates: rows 239570; visible_by-created_at min 0.077 max 42.101 neg 0; created_at-arrived_at min 0.13 max 49.013 neg 0
+dec_p50 over FULL dates: min 962.0 p50 964.5 max 978.0 sd 3.54; OLS slope per calendar day -0.143
+dec_p99 over FULL dates: min 963.8 p50 972.7 max 1012.5 sd 10.53; OLS slope per calendar day -0.389
+dec_max over FULL dates: min 966.6 p50 973.4 max 1022.9 sd 11.4; OLS slope per calendar day -0.38
+fv_p50 over FULL dates: min 902.1 p50 904.5 max 918.0 sd 3.53; OLS slope per calendar day -0.143
+bps_p50 over FULL dates: min 4.24 p50 6.7 max 13.12 sd 2.39; OLS slope per calendar day 0.109
+viol_nr total over FULL dates: 11; viol_all total: 290
+EDT 13:30Z open: 11 dates, dec_p50 median 966.9
+EST 14:30Z open: 18 dates, dec_p50 median 963.7
+cells: 105; graded (all 15 range bars + window present): 105; control (final-value rule reproduces recorded signal bar and range high): 105 of 105; ungraded by reason: {}
+first-vs-final signal: {'EARLIER': 42, 'SAME': 21, 'LATER': 41, 'NO-SIGNAL/SIGNAL': 1}
+signal-bar FIRST-visible close crosses recorded range high: {'False': 97, 'True': 8}
+AVAILABILITY variant (every bar read as of first-visible of bar k+1) vs final: {'SAME': 105}
+AVAILABILITY variant: signal bar read is that bar's final revision: {'True': 104, 'False': 1}
+signal-bar first-vs-final close bps: n 105 p50 16.73 p90 46.13 max 86.82
