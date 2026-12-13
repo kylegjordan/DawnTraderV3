@@ -153,6 +153,13 @@ class RtbMetricsService {
 
   private bySymbol: Record<string, { attempts: number; opened: number; blocked: number; byReason: Record<string, number> }> = {};
   private byStrategy: Record<string, { attempts: number; opened: number; blocked: number }> = {};
+
+  // B-OPEN-REFUSAL-DURABLE-ROW (#1083, pre-audit §6(i)): promotion audit rows the one writer
+  // (`writePromotionAttemptRow`) failed to insert, keyed `${decision}|${attempted}` (attempted ∈
+  // true|false|null). It lives HERE, beside openFailedTotal, because the §6(i) open-failed identity adds
+  // `lost(REFUSED|true)` back to A and `lost(·|null)` to N — so it must share the counter's object and its
+  // reset window (cleared in reset()), and leave the process through getSummary() (Step-4 FINDING-1).
+  private promotionAuditLost: Record<string, number> = {};
   
   // Phase 8.8.3-I3: 60-second periodic invariant check
   private invariantCheckInterval: ReturnType<typeof setInterval> | null = null;
@@ -251,6 +258,13 @@ class RtbMetricsService {
     }
 
     console.log(`[8.8.3-I3][OPEN_FAILED] stage=${stage} symbol=${symbol} strategy=${strategy} reason=${reason} timestamp=${Date.now()}`);
+  }
+
+  /** B-OPEN-REFUSAL-DURABLE-ROW (#1083): count one lost promotion audit row; returns its key. */
+  recordPromotionAuditLost(decision: string, attempted: boolean | null): string {
+    const key = `${decision}|${attempted === null ? 'null' : String(attempted)}`;
+    this.promotionAuditLost[key] = (this.promotionAuditLost[key] ?? 0) + 1;
+    return key;
   }
 
   /** P19-B8.5 (OBJ-8): count a venue-validate SKIP (ambiguity resolved OPEN). */
@@ -532,6 +546,8 @@ class RtbMetricsService {
     // P19-B7.2 (OBJ-6): maker/taker decision watch — makerPickRate is the too-loose-haircut early warning.
     makerPickProof: { totalSamples: number; makerCount: number; takerCount: number; makerPickRate: number | null; hardFloorCount: number };
     recentMakerTakerSamples: MakerTakerDecisionSample[];
+    // B-OPEN-REFUSAL-DURABLE-ROW (#1083): the §6(i) add-back term, same reset window as totals.openFailed.
+    promotionAuditLost: Record<string, number>;
   } {
     // P19-B6.5e: invariant is now attemptsTotal === openedTotal + blockedTotal + openFailedTotal
     const { attemptsTotal, openedTotal, blockedTotal, openFailedTotal } = this.stats;
@@ -574,6 +590,7 @@ class RtbMetricsService {
       // calibration = the haircut is too loose (Langston Step-2 item 1). Zero until paper-active.
       makerPickProof: this.getMakerPickProof(),
       recentMakerTakerSamples: this.makerTakerSamples.slice(-25),
+      promotionAuditLost: { ...this.promotionAuditLost },
     };
   }
 
@@ -596,6 +613,7 @@ class RtbMetricsService {
     this.bySymbol = {};
     this.byStrategy = {};
     this.evInputSamples = []; // reorg-B3 (#233, OBJ-4): clear the EV-input proof buffer on session reset
+    this.promotionAuditLost = {}; // B-OPEN-REFUSAL-DURABLE-ROW (#1083): zeroed WITH the counter it reconciles against
     console.log(`[8.8.3-I2][RTB_METRICS_RESET] Session reset at ${this.stats.sessionStart.toISOString()}`);
   }
 
