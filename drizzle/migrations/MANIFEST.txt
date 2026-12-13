@@ -277,3 +277,5 @@
 2026-12-07-b-open-refusal-enum.sql
 2026-12-07-b-open-refusal-durable-row.sql
 2026-12-11-b-xstock-bar-availability-window-r2doubleprime.sql
+2026-12-13-b-vts-replay-gaps-open-trade-wait.sql
+2026-12-13-b-vts-replay-gaps-correlation-skip.sql

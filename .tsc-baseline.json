@@ -4,8 +4,8 @@
   "frozen_at_commit": "d3e643032",
   "frozen_at_iso": "2026-09-02T08:15:35.574Z",
   "frozen_by_batch": "B-TSC-BASELINE-FIX (#579 — message-identity gate)",
-  "total_errors": 314,
-  "file_count": 42,
+  "total_errors": 313,
+  "file_count": 41,
   "files": [
     {
       "path": "client/src/components/alerts/alert-banner.tsx",
@@ -180,16 +180,6 @@
           "Argument of type '{ symbol: string; assetClass: string; regime: string; strategy: string; signalType: string; patternType: string | null; pool: string; sourcePool: string; dollarValue: number; quantity: number; entryPrice: number; exitPrice: null; target: number; stopLoss: number; currentPrice: numb": 1,
           "Argument of type '{ symbol: string; assetClass: string; regime: string; strategy: string; signalType: string; patternType: string | null; pool: string; sourcePool: string; dollarValue: number; quantity: number; entryPrice: number; exitPrice: number; target: number; stopLoss: number; resultType: stri": 1,
           "Argument of type 'string | null' is not assignable to parameter of type 'string'.": 40
-        }
-      }
-    },
-    {
-      "path": "server/scripts/replay-ablation.ts",
-      "phase_tag": "TBD (audit pending)",
-      "context": "Per-(code, message) baseline (v2, #579). CI fails on any current (file, code, message) count rising above these OR any new message appearing for a (file, code) — closing the pre-fix headroom hole where a new error hid under a stale (file, code) count ceiling.",
-      "errors": {
-        "TS2345": {
-          "Argument of type '{}' is not assignable to parameter of type 'ResolutionKey'.": 1
         }
       }
     },
@@ -641,6 +631,6 @@
       }
     }
   ],
-  "last_synced_at_iso": "2026-11-22T15:32:51.000Z",
-  "last_synced_by_batch": "B-DB-REGIME-ENUM-ALIGN"
+  "last_synced_at_iso": "2026-12-13T12:28:41.050Z",
+  "last_synced_by_batch": "B-VTS-REPLAY-GAPS"
 }

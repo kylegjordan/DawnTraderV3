@@ -67,7 +67,7 @@ const mockExecute = vi.fn(async (q: any) => {
 
 vi.mock('../../db.js', () => ({ db: { execute: (q: any) => mockExecute(q) } }));
 
-import { loadClosedVtsTradesFromDb, tradeIndexKey } from '../../services/factor-replay-core.js';
+import { loadTradeIdentityIndex } from '../../services/factor-replay-core.js';
 import { insertOpenTrade, rehydrateOpenTrades } from '../../services/vts-trade-persistence.js';
 import { shadowDedupeKey } from '../../services/vts-runner.js';
 
@@ -76,9 +76,8 @@ const SHADOW_PREDICATE = "(context->>'shadow') IS DISTINCT FROM 'true'";
 describe('reorg-B4 BEHAVIORAL — shadow rows absent from the ablation feed (Langston gate #1)', () => {
   beforeEach(() => { dbCalls.length = 0; mockExecute.mockClear(); });
 
-  it('a seeded shadow closed row does NOT appear in loadClosedVtsTradesFromDb output', async () => {
-    // The loader keys its index by (asset class, symbol, strategy) — `tradeIndexKey`, B-XSTOCK-CORRELATION-COLLECT P-6 — so the
-    // real + shadow rows must differ in symbol/strategy to be distinguishable.
+  it('a seeded shadow row does NOT appear in loadTradeIdentityIndex output', async () => {
+    // B-VTS-REPLAY-GAPS P-1.2: the identity index is keyed by trade id (byId), open AND closed rows, shadow excluded.
     const realRow = {
       id: 'real-1', symbol: 'BTC/USD', strategy: 'breakout', regime: 'IMPULSE_EXPANSION',
       pool: 'rotational', asset_class: 'crypto_spot',
@@ -89,9 +88,6 @@ describe('reorg-B4 BEHAVIORAL — shadow rows absent from the ablation feed (Lan
       ...realRow, id: 'shadow-1', symbol: 'ETH/USD', strategy: 'vwap_pullback',
       context: { shadow: true },
     };
-    const REAL_KEY = tradeIndexKey('crypto_spot', 'BTC/USD', 'breakout');
-    const SHADOW_KEY = tradeIndexKey('crypto_spot', 'ETH/USD', 'vwap_pullback');
-
     // The mock stands in for the DB: it applies the shadow filter IFF the emitted
     // query actually carries the exclusion predicate. So the test passes only
     // because the live query carries it — drop the predicate from the query and the
@@ -99,11 +95,11 @@ describe('reorg-B4 BEHAVIORAL — shadow rows absent from the ablation feed (Lan
     selectRowsProvider = (text: string) =>
       text.includes(SHADOW_PREDICATE) ? [realRow] : [realRow, shadowRow];
 
-    const index = await loadClosedVtsTradesFromDb(new Date('2026-05-11T00:00:00Z'));
+    const index = await loadTradeIdentityIndex(new Date('2026-05-11T00:00:00Z'));
 
-    // Behavioral outcome: the shadow's natural key is ABSENT, the real one present.
-    expect(index.has(SHADOW_KEY)).toBe(false);
-    expect(index.has(REAL_KEY)).toBe(true);
+    // Behavioral outcome: the shadow trade is ABSENT, the real one present.
+    expect(index.byId.has('shadow-1')).toBe(false);
+    expect(index.byId.has('real-1')).toBe(true);
     // And prove the emitted query genuinely carried the exclusion (not a vacuous pass).
     const feedQuery = dbCalls.find((c) => c.text.toUpperCase().includes('FROM VTS_OPEN_TRADES'));
     expect(feedQuery?.text).toContain(SHADOW_PREDICATE);

@@ -282,6 +282,8 @@ import {
   computePairCorrelation,
   resolveCorrelationInputs,
 } from '../core/metrics/pair-correlation.js';
+// B-VTS-REPLAY-GAPS (P-4.1): every pair-correlation skip is counted (S6a, S6b, S6c, S8 below).
+import { recordCorrelationSkip } from './correlation-skip-recorder.js';
 // B68.1 (2026-05-03): multi-TF agreement as 7th and final B68.x chain modulator.
 // Higher-TF (240-min / 4h) regime classification reuses calculatePairRegime
 // unchanged. Higher-TF OHLC fetched at this hook from ohlcCache (new cache key
@@ -1982,39 +1984,62 @@ export class SignalOrchestrator {
       // per-class map skips the factor (factor 1.0, nothing pushed) instead of borrowing crypto's apply-on config.
       // The reference comes from the store that holds the reference's class (resolveCorrelationInputs); the factor is
       // multiplied in only when the class applies it.
+      // B-VTS-REPLAY-GAPS (P-4.1): each skip is counted (S6a series short, S6b interval unsupported, S6c config null,
+      // S8 no market context for the symbol). S6b no longer throws into the catch below, so the catch now holds only
+      // real compute failures. The cases in which a factor reaches modulatedConfChain are unchanged.
       const pairCorrelationConfig = mce.getPairCorrelationConfigForClass(_pairAssetClass);
       if (pairCorrelationConfig !== null && symbolCtx !== null) {
         const ohlc = (rawSignal as any).ohlcData ?? (symbolCtx as any).ohlcData;
         if (ohlc && Array.isArray(ohlc) && ohlc.length >= pairCorrelationConfig.minSamples) {
           try {
             const inputs = await resolveCorrelationInputs(_pairAssetClass, ohlc, pairCorrelationConfig);
-            if ('skip' in inputs) throw new Error(inputs.skip);
-            const result = computePairCorrelation(
-              rawSignal.symbol,
-              inputs.pair,
-              inputs.ref,
-              pairCorrelationConfig,
-              _pairAssetClass,
-            );
-            if (pairCorrelationConfig.applyFactor) modulatedConfChain *= result.factor;
-            alternateInputs.push({
-              kind: 'b68_3', result, config: pairCorrelationConfig, assetClass: _pairAssetClass,
-              applied: pairCorrelationConfig.applyFactor, intervalMinutes: inputs.intervalMinutes, alignedByTimestamp: inputs.alignedByTimestamp,
-            });
-            console.log(
-              `[B68.3][correlation] pair=${rawSignal.symbol} corr=${result.correlationToBtc.toFixed(3)} ` +
-                `decorr=${result.decorrelationScore.toFixed(3)} factor=${result.factor.toFixed(4)} ` +
-                `label=${result.label}`,
-            );
+            if ('skip' in inputs) {
+              recordCorrelationSkip({
+                site: 'signal_orchestrator', symbol: rawSignal.symbol, assetClass: _pairAssetClass,
+                reason: 'interval_unsupported', intervalMinutes: inputs.intervalMinutes,
+              });
+            } else {
+              const result = computePairCorrelation(
+                rawSignal.symbol,
+                inputs.pair,
+                inputs.ref,
+                pairCorrelationConfig,
+                _pairAssetClass,
+              );
+              if (pairCorrelationConfig.applyFactor) modulatedConfChain *= result.factor;
+              alternateInputs.push({
+                kind: 'b68_3', result, config: pairCorrelationConfig, assetClass: _pairAssetClass,
+                applied: pairCorrelationConfig.applyFactor, intervalMinutes: inputs.intervalMinutes, alignedByTimestamp: inputs.alignedByTimestamp,
+              });
+              console.log(
+                `[B68.3][correlation] pair=${rawSignal.symbol} corr=${result.correlationToBtc.toFixed(3)} ` +
+                  `decorr=${result.decorrelationScore.toFixed(3)} factor=${result.factor.toFixed(4)} ` +
+                  `label=${result.label}`,
+              );
+            }
           } catch (err) {
             console.error(
               '[B68.3][orchestrator] pair correlation emit failed:',
               err instanceof Error ? err.message : err,
             );
           }
+        } else {
+          recordCorrelationSkip({
+            site: 'signal_orchestrator', symbol: rawSignal.symbol, assetClass: _pairAssetClass,
+            reason: 'series_short', intervalMinutes: null,
+          });
         }
       } else if (pairCorrelationConfig === null) {
         console.warn(`[B68.3][orchestrator] pair correlation config null for class=${_pairAssetClass} — factor skipped (cold start or class not loaded; no fallback)`);
+        recordCorrelationSkip({
+          site: 'signal_orchestrator', symbol: rawSignal.symbol, assetClass: _pairAssetClass,
+          reason: 'config_null', intervalMinutes: null,
+        });
+      } else {
+        recordCorrelationSkip({
+          site: 'signal_orchestrator', symbol: rawSignal.symbol, assetClass: _pairAssetClass,
+          reason: 'symbol_ctx_null', intervalMinutes: null,
+        });
       }
 
       // ── B68.1 multi-TF agreement (7th chain modulator, 2026-05-03) ────

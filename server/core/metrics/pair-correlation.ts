@@ -154,19 +154,29 @@ export function alignByTimestamp(pair: OHLCData[], ref: OHLCData[]): { pair: OHL
   return out;
 }
 
+/** The skip half of resolveCorrelationInputs' result: why, and the interval that was read (null = unreadable). */
+export interface CorrelationSkipResult {
+  skip: string;
+  intervalMinutes: number | null;
+}
+
 /**
  * P-1: the one function every call site uses (signal orchestrator, crypto VTS runner, xStock VTS eval cycle), so the
  * three cannot drift. Returns `{ skip }` when an xStock pair series has no readable 15- or 60-minute interval.
+ * B-VTS-REPLAY-GAPS (P-4.1): the skip carries the interval it read (null = unreadable), so each call site counts the
+ * skip with it (correlation-skip-recorder.ts) instead of re-inferring it.
  */
 export async function resolveCorrelationInputs(
   assetClass: AssetClass,
   pairOhlc: OHLCData[],
   config: PairCorrelationConfig,
   sources: CorrelationReferenceSources = defaultReferenceSources,
-): Promise<CorrelationInputs | { skip: string }> {
+): Promise<CorrelationInputs | CorrelationSkipResult> {
   if (assetClass === 'xstock_spot') {
     const interval = inferIntervalMinutes(pairOhlc);
-    if (interval !== 15 && interval !== 60) return { skip: `xStock pair series interval ${interval ?? 'unreadable'} is not 15 or 60 minutes` };
+    if (interval !== 15 && interval !== 60) {
+      return { skip: `xStock pair series interval ${interval ?? 'unreadable'} is not 15 or 60 minutes`, intervalMinutes: interval };
+    }
     const refBars = await sources.xstock(config.btcReferenceSymbol, interval);
     const aligned = alignByTimestamp(pairOhlc, refBars);
     return {

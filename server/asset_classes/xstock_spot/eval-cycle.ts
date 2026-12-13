@@ -39,6 +39,8 @@
 
 import { getMarketContextEngine } from '../../services/market-context-engine.js';
 import { buildB68_3Alternate, computePairCorrelation, resolveCorrelationInputs } from '../../core/metrics/pair-correlation.js';
+// B-VTS-REPLAY-GAPS (P-4.1): every pair-correlation skip is counted (S1 and S7 below; S2 stays an error).
+import { recordCorrelationSkip } from '../../services/correlation-skip-recorder.js';
 import { emitAblationRecord } from '../../services/factor-ablation-emitter.js';
 import { recordNormalizerAtr } from '../../strategies/guard-eval-tracker.js'; // #371
 // B-XSTOCK-GLOBALS (Kyle-raised 2026-06-18): the per-class GLOBAL market-structure
@@ -1391,16 +1393,27 @@ export async function evaluateXstockPairForVTS(
         // B-XSTOCK-CORRELATION-COLLECT (row 105, Kyle KD-14) P-5: RECORD this trade's correlation to the xStock reference
         // (SPY/USD), never apply it — this path has no confidence chain (`chain_modulated_confidence: null` below), so
         // the chain-final confidence IS the regime confidence and the factor never enters it (factor_applied=false).
-        // The record names its strategy and a real decision with a confidence, or the nightly replay can never match it
-        // to its trade (factor-replay-core.ts returns null for a null strategy) and calibration never sees it.
+        // The record names its strategy and a real decision with a confidence, so calibration can group and score it.
+        // B-VTS-REPLAY-GAPS (2026-12-13): the nightly replay matches it to its trade by `vtsTradeId` exactly
+        // (factor-replay-core.ts), so the match itself no longer depends on the strategy.
         // Best-effort: a failure here is logged and never touches the trade.
         if (tradeId) {
           try {
             const pcCfg = getMarketContextEngine().getPairCorrelationConfigForClass(ASSET_CLASS);
-            if (pcCfg !== null && pcCfg.computeCorrelationEnabled) {
+            // B-VTS-REPLAY-GAPS (P-4.1): S7 was a silent fall-through; it is now counted under one of two reasons, so a
+            // class with no config is told apart from a class whose config turns the compute off.
+            if (pcCfg === null) {
+              recordCorrelationSkip({ site: 'xstock_eval_cycle', symbol, assetClass: ASSET_CLASS, reason: 'config_null', intervalMinutes: null });
+            } else if (!pcCfg.computeCorrelationEnabled) {
+              recordCorrelationSkip({ site: 'xstock_eval_cycle', symbol, assetClass: ASSET_CLASS, reason: 'compute_disabled', intervalMinutes: null });
+            } else {
               const inputs = await resolveCorrelationInputs(ASSET_CLASS, ohlc, pcCfg);
               if ('skip' in inputs) {
                 console.warn(`[B-XSTOCK-CORRELATION-COLLECT][SKIP] ${symbol}: ${inputs.skip}`);
+                recordCorrelationSkip({
+                  site: 'xstock_eval_cycle', symbol, assetClass: ASSET_CLASS, reason: 'interval_unsupported',
+                  intervalMinutes: inputs.intervalMinutes,
+                });
               } else {
                 const pcResult = computePairCorrelation(symbol, inputs.pair, inputs.ref, pcCfg, ASSET_CLASS);
                 const realConfidence = mceContext.regime.confidence;
