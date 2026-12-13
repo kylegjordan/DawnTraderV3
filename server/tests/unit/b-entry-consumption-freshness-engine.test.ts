@@ -44,7 +44,6 @@ const h = vi.hoisted(() => ({
   seedLastKnownGoodPrice: vi.fn(),
   logOpen: vi.fn(async () => undefined),
   lifecycleOpen: vi.fn(),
-  logExecutionAttempt: vi.fn(async () => undefined),
 }));
 
 vi.mock('../../services/trade-safety.js', async (orig) => ({
@@ -326,7 +325,6 @@ function makeEngine(): Stub {
     orderPlacer: { openOrder: h.openOrder, closeOrder: vi.fn() },
     krakenService: { addOrder: h.addOrder },
     _evaluateOpenDepthGate: vi.fn(async () => h.gate),
-    logExecutionAttempt: h.logExecutionAttempt,
   });
   expect(eng.executeSimulatedTrade).toBe(proto.executeSimulatedTrade);
   return eng;
@@ -500,7 +498,9 @@ describe('B-ENTRY-CONSUMPTION-FRESHNESS — ActiveExecutionEngine production sea
 
     const result = await execute(makeEngine(), signal('taker'));
 
-    expect(result).toEqual({ opened: true, tradeId: 'trade-1' });
+    // B-OPEN-REFUSAL-DURABLE-ROW P3: a success now also carries the OPENED audit payload; no post-open error.
+    expect(result).toMatchObject({ opened: true, tradeId: 'trade-1' });
+    expect(result).not.toHaveProperty('postOpenError');
     expect(h.openOrder).toHaveBeenCalledTimes(1);
     expect(h.openOrder.mock.calls[0][0].bookAsks).toBe(capturedAsks);
     const passLogIndex = vi.mocked(console.log).mock.calls.findIndex(
@@ -524,7 +524,9 @@ describe('B-ENTRY-CONSUMPTION-FRESHNESS — ActiveExecutionEngine production sea
 
     const result = await execute(makeEngine(), signal('maker'));
 
-    expect(result).toEqual({ opened: true, tradeId: 'trade-1' });
+    // B-OPEN-REFUSAL-DURABLE-ROW P3: a success now also carries the OPENED audit payload; no post-open error.
+    expect(result).toMatchObject({ opened: true, tradeId: 'trade-1' });
+    expect(result).not.toHaveProperty('postOpenError');
     expect(h.openOrder).not.toHaveBeenCalled();
     expect(h.createClosedTrade).toHaveBeenCalledTimes(1);
     expect(h.createClosedTrade.mock.calls[0][1].entryBookConsumptionAgeMs).toBeNull();

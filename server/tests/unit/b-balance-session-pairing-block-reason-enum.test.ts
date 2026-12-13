@@ -70,6 +70,8 @@ describe('execution_block_reason holds every guardrail result code', () => {
   });
   it('the one writer passes the guardrail result code into the column', () => {
     const aee = read('server/services/active-execution-engine.ts');
-    expect((aee.match(/blockReason: riskCheck\.code as any,/g) ?? []).length).toBe(1);
+    // B-OPEN-REFUSAL-DURABLE-ROW P3: the cast is now typed to the column's own enum (no `as any`); the fence's object,
+    // one writer passing the guardrail result code into the column, is unchanged.
+    expect((aee.match(/blockReason: riskCheck\.code as InsertExecutionAttemptAudit\['blockReason'\],/g) ?? []).length).toBe(1);
   });
 });

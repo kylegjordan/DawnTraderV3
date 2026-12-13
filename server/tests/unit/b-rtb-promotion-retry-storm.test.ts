@@ -278,7 +278,8 @@ describe('3. C-5 — exhaustiveness keyed on the unions', () => {
   it('OTHER_GLOBAL_REASONS — each literal is an OTHER return in the engine', () => {
     const s = src(AEE);
     expect(OTHER_GLOBAL_REASONS.size).toBe(3);
-    for (const r of OTHER_GLOBAL_REASONS) expect(s).toContain(`return { opened: false, stage: 'OTHER', reason: '${r}' };`);
+    // B-OPEN-REFUSAL-DURABLE-ROW P2: each global refusal now states it never entered processSignal (attempted: false).
+    for (const r of OTHER_GLOBAL_REASONS) expect(s).toContain(`return { opened: false, stage: 'OTHER', reason: '${r}', attempted: false };`);
   });
 
   it('LEVEL_REBASE_ROW_REASONS — the engine prefix and the level-rebase reasons they are built from', () => {
@@ -299,7 +300,7 @@ describe('3. C-5 — exhaustiveness keyed on the unions', () => {
   it('UNSIZED_AT_EXECUTION_PREFIX — the engine SIZING_INVALID returns: one at execution, one on arrival', () => {
     const s = src(AEE);
     expect(s).toContain(`return { opened: false, stage: 'SIZING_INVALID', reason: \`${UNSIZED_AT_EXECUTION_PREFIX} (quantity=\${signal.quantity})\` };`);
-    expect(s).toContain("return { opened: false, stage: 'SIZING_INVALID', reason: 'signal arrived unsized — sizing happens at signal birth' };");
+    expect(s).toContain("return { opened: false, stage: 'SIZING_INVALID', reason: 'signal arrived unsized — sizing happens at signal birth', attempted: true };");
     expect([...s.matchAll(/stage: 'SIZING_INVALID', reason:/g)].length).toBe(2);
   });
 });

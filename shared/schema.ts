@@ -216,7 +216,10 @@ export const behavioralTriggerTypeEnum = pgEnum("behavioral_trigger_type", ["ada
 export const learningModeEnum = pgEnum("learning_mode", ["slow", "normal", "aggressive", "disabled"]);
 
 // Phase 8.8.3-J: Execution Attempt Audit Enums
-export const executionDecisionEnum = pgEnum("execution_decision", ["OPENED", "BLOCKED"]);
+// B-OPEN-REFUSAL-DURABLE-ROW P6 (#1083): REFUSED = a committed promotion that did not open for any reason other than the
+// guardrail (BLOCKED keeps its exact meaning). Added by 2026-12-07-b-open-refusal-enum.sql (its own file: ALTER TYPE …
+// ADD VALUE cannot share a transaction with a statement that uses the new value).
+export const executionDecisionEnum = pgEnum("execution_decision", ["OPENED", "BLOCKED", "REFUSED"]);
 export const executionBlockReasonEnum = pgEnum("execution_block_reason", [
   "KILL_SWITCH",
   "NO_STOP_LOSS",
@@ -2535,6 +2538,22 @@ export const executionAttemptAudit = pgTable("execution_attempt_audit", {
   riskAmount: decimal("risk_amount", { precision: 20, scale: 2 }),
   positionSize: decimal("position_size", { precision: 20, scale: 8 }),
   tradeId: varchar("trade_id"), // Set only when decision = OPENED, references closed_trades.id
+  // B-OPEN-REFUSAL-DURABLE-ROW P6 (#1083): one row per committed promotion, written once at the promotion choke point
+  // (active-execution-engine.ts, recordPromotionAttemptRow). All nullable, no default — a pre-batch row reads NULL, never a
+  // fabricated value. Added by 2026-12-07-b-open-refusal-durable-row.sql.
+  openFailStage: text("open_fail_stage"), // the OpenOutcome stage, or OPEN_THREW when the open threw with no outcome
+  stageKind: text("stage_kind"), // the gate's typed refusal token (DEPTH_GATE / LIVENESS_GATE / CONSUMPTION_FRESHNESS)
+  attempted: boolean("attempted"), // did checkGuardrailRisk count an attempt? NULL = unknowable (a throw escaped)
+  rtbRowId: text("rtb_row_id"), // the rtb_signals row id the promotion claimed — the per-opportunity key
+  promotionVerdict: text("promotion_verdict"), // the verdict handed to finalizePromotion
+  finalizeResult: text("finalize_result"), // what finalizePromotion returned; NULL when it threw
+  assetClass: text("asset_class"), // the carried class stamp; NULL when the signal carried none
+  errorText: text("error_text"), // the thrown message on OPEN_THREW
+  frameAgeMs: bigint("frame_age_ms", { mode: "number" }), // xStock: now − last equities frame time; NULL off the attach set
+  updateAgeMs: bigint("update_age_ms", { mode: "number" }), // xStock: now − last ticker UPDATE receipt for the symbol
+  cohortT: integer("cohort_t"), // xStock: symbols updated in the trailing 60 s; NULL until the count is warm
+  cohortWarm: boolean("cohort_warm"), // xStock: has a full 60 s passed since the first update frame this process?
+  feedReadEnabled: boolean("feed_read_enabled"), // xStock: book-state feed_read_enabled at the refusal
 }, (table) => ({
   createdAtIdx: index("execution_attempt_audit_created_at_idx").on(table.createdAt),
   modeIdx: index("execution_attempt_audit_mode_idx").on(table.mode),

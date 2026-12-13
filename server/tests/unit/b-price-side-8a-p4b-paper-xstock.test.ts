@@ -46,7 +46,13 @@ describe('8a-P4b — J1: the sides are captured once, from the frame the guard j
     expect(entryGateStart).toBeGreaterThan(0);
     expect(entryGateEnd).toBeGreaterThan(entryGateStart);
     expect((AEE.slice(entryGateStart, entryGateEnd).match(/getLatestEquityTick\(/g) ?? []).length).toBe(1);
-    expect(count(/getLatestEquityTick\(/g)).toBe(2);
+    // B-OPEN-REFUSAL-DURABLE-ROW P5: the third read is the audit-only feed-readings helper (frame age for the durable
+    // row; it decides nothing). The exit loop and the entry gate still read once each.
+    const feedStart = AEE.indexOf('export function readXstockFeedReadings(');
+    const feedEnd = AEE.indexOf('\n}\n', feedStart);
+    expect(feedStart).toBeGreaterThan(0);
+    expect((AEE.slice(feedStart, feedEnd).match(/getLatestEquityTick\(/g) ?? []).length).toBe(1);
+    expect(count(/getLatestEquityTick\(/g)).toBe(3);
   });
 
   it('the validated capture sits AFTER the unvalidated refusal, so only an admitted frame is captured', () => {
@@ -191,7 +197,7 @@ describe('8a-P4b — P5: the 8a-P3 series is not moved; placements are a new lin
   it('MAKER_RESTED still prints in the placement path, BEFORE the inserts', () => {
     const rested = AEE.indexOf('[8a-P3][MAKER_RESTED:');
     const placed = AEE.indexOf('[8a-P4b][MAKER_PLACED:');
-    const opened = AEE.indexOf('return { opened: true, tradeId: trade.id };');
+    const opened = AEE.indexOf('return { opened: true, tradeId: trade.id, audit: _openedAudit };');
     expect(rested).toBeGreaterThan(0);
     expect(placed).toBeGreaterThan(rested);
     expect(opened).toBeGreaterThan(placed);

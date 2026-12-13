@@ -819,7 +819,7 @@ export interface IStorage {
   createExecutionAttemptAudit(audit: InsertExecutionAttemptAudit): Promise<ExecutionAttemptAudit>;
   getExecutionAttemptAudits(mode: 'live' | 'paper', filters?: { 
     limit?: number; 
-    decision?: 'OPENED' | 'BLOCKED';
+    decision?: 'OPENED' | 'BLOCKED' | 'REFUSED';
     symbol?: string;
     strategy?: string;
   }): Promise<ExecutionAttemptAudit[]>;
@@ -831,6 +831,8 @@ export interface IStorage {
     last24hAttempts: number;
     last24hOpened: number;
     last24hBlocked: number;
+    refused: number;
+    last24hRefused: number;
   }>;
   
 
@@ -4741,7 +4743,7 @@ export class DatabaseStorage implements IStorage {
   
   async getExecutionAttemptAudits(mode: 'live' | 'paper', filters?: { 
     limit?: number; 
-    decision?: 'OPENED' | 'BLOCKED';
+    decision?: 'OPENED' | 'BLOCKED' | 'REFUSED';
     symbol?: string;
     strategy?: string;
   }): Promise<ExecutionAttemptAudit[]> {
@@ -4773,6 +4775,8 @@ export class DatabaseStorage implements IStorage {
     last24hAttempts: number;
     last24hOpened: number;
     last24hBlocked: number;
+    refused: number;
+    last24hRefused: number;
     isSessionActive: boolean;
   }> {
     // Phase 8.8.3-AJ8: Session-based metrics - reset when engine stops
@@ -4787,6 +4791,8 @@ export class DatabaseStorage implements IStorage {
         last24hAttempts: 0,
         last24hOpened: 0,
         last24hBlocked: 0,
+        refused: 0,
+        last24hRefused: 0,
         isSessionActive: false
       };
     }
@@ -4799,9 +4805,14 @@ export class DatabaseStorage implements IStorage {
         gte(executionAttemptAudit.createdAt, sessionStart)
       ));
     
-    const totalAttempts = allAudits.length;
+    // B-OPEN-REFUSAL-DURABLE-ROW P7 (#1083, pre-audit binding 1): REFUSED rows (a committed promotion that did not open
+    // for a non-guardrail reason) are counted BESIDE the attempt totals, never inside them. totalAttempts and
+    // last24hAttempts keep their pre-batch meaning — OPENED + BLOCKED — because routes.ts divides opened and blocked by
+    // totalAttempts; counting REFUSED there would lower both rates with no change in behaviour.
     const opened = allAudits.filter(a => a.decision === 'OPENED').length;
     const blocked = allAudits.filter(a => a.decision === 'BLOCKED').length;
+    const refused = allAudits.filter(a => a.decision === 'REFUSED').length;
+    const totalAttempts = opened + blocked;
     
     // Group blocked by reason
     const blockedByReason: Record<string, number> = {};
@@ -4817,11 +4828,12 @@ export class DatabaseStorage implements IStorage {
     const last24h = new Date(now.getTime() - 24 * 60 * 60 * 1000);
     const effectiveLast24h = last24h > sessionStart ? last24h : sessionStart;
     const last24hAudits = allAudits.filter(a => new Date(a.createdAt) >= effectiveLast24h);
-    const last24hAttempts = last24hAudits.length;
     const last24hOpened = last24hAudits.filter(a => a.decision === 'OPENED').length;
     const last24hBlocked = last24hAudits.filter(a => a.decision === 'BLOCKED').length;
+    const last24hRefused = last24hAudits.filter(a => a.decision === 'REFUSED').length;
+    const last24hAttempts = last24hOpened + last24hBlocked;
     
-    console.log(`[AJ8][METRICS] Session active since ${sessionStart.toISOString()}, metrics: attempts=${totalAttempts}, opened=${opened}, blocked=${blocked}`);
+    console.log(`[AJ8][METRICS] Session active since ${sessionStart.toISOString()}, metrics: attempts=${totalAttempts}, opened=${opened}, blocked=${blocked}, refused=${refused}`);
     
     return {
       totalAttempts,
@@ -4831,6 +4843,8 @@ export class DatabaseStorage implements IStorage {
       last24hAttempts,
       last24hOpened,
       last24hBlocked,
+      refused,
+      last24hRefused,
       isSessionActive: true
     };
   }
