@@ -25,7 +25,7 @@
 
 BEGIN;
 
-DROP TABLE IF EXISTS _xfsrb_epoch_before;
+DROP TABLE IF EXISTS pg_temp._xfsrb_epoch_before;
 CREATE TEMP TABLE _xfsrb_epoch_before ON COMMIT DROP AS
 SELECT asset_class, constant_name, (value)::text::numeric AS v
 FROM module_constants
@@ -83,7 +83,7 @@ BEGIN
 END $$;
 
 -- The cell this file steps, its epoch before, and the verdict and epoch of the forward file's own ledger row.
-DROP TABLE IF EXISTS _xfsrb_cells;
+DROP TABLE IF EXISTS pg_temp._xfsrb_cells;
 CREATE TEMP TABLE _xfsrb_cells ON COMMIT DROP AS
 SELECT b.constant_name AS source, b.asset_class, b.v AS from_epoch, f.kd207_verdict AS verdict, f.to_epoch AS forward_to
 FROM _xfsrb_epoch_before b

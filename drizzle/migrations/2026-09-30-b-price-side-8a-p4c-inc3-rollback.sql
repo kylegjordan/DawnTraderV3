@@ -18,7 +18,7 @@
 
 BEGIN;
 
-DROP TABLE IF EXISTS _inc3rb_epoch_before;
+DROP TABLE IF EXISTS pg_temp._inc3rb_epoch_before;
 CREATE TEMP TABLE _inc3rb_epoch_before ON COMMIT DROP AS
 SELECT asset_class, constant_name, (value)::text::numeric AS v
 FROM module_constants
@@ -82,7 +82,7 @@ BEGIN
 END $$;
 
 -- The cells this file steps, their epoch before, and the verdict and epoch of the forward file's own ledger row.
-DROP TABLE IF EXISTS _inc3rb_cells;
+DROP TABLE IF EXISTS pg_temp._inc3rb_cells;
 CREATE TEMP TABLE _inc3rb_cells ON COMMIT DROP AS
 SELECT b.constant_name AS source, b.asset_class, b.v AS from_epoch, f.kd207_verdict AS verdict, f.to_epoch AS forward_to
 FROM _inc3rb_epoch_before b
@@ -144,6 +144,11 @@ BEGIN
    AND l.from_epoch = c.from_epoch AND l.kind = 'bump' AND l.deployed_at_basis = 'operator-run'
    AND l.migration_file = '2026-09-30-b-price-side-8a-p4c-inc3-rollback.sql';
   IF n <> 2 THEN RAISE EXCEPTION '[8a-P4c inc3 rollback] expected two ledger rows recording the steps, found %', n; END IF;
+  -- The spread-ceiling row is gone, keyed on its identity, not its stamp: a later write that re-stamped updated_by
+  -- would make the keyed DELETE above match nothing, and this refuses instead of committing (Langston Step 4 C-1).
+  SELECT count(*) INTO n FROM module_constants
+   WHERE module_name = 'vts_xstock_touch' AND constant_name = 'exit_max_spread_fraction' AND asset_class = 'xstock_spot';
+  IF n <> 0 THEN RAISE EXCEPTION '[8a-P4c inc3 rollback] % xStock spread-ceiling row(s) remain after the DELETE', n; END IF;
 END $$;
 
 COMMIT;
