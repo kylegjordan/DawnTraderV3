@@ -83,6 +83,13 @@ def commit(register_text, msg):
     return sh("git", "rev-parse", "HEAD", cwd=work)
 
 
+# B-ROLLBACK-EPOCH-FORWARD P6: every target carries a manifest, and the branch head an orphan list.
+os.makedirs(work + "/drizzle/migrations")
+os.makedirs(work + "/scripts")
+MANIFEST_TEXT = "# manifest\n2026-01-01-a.sql\n  2026-01-02-b.sql  \n\n"
+ORPHAN_TEXT = "# orphans\n2026-01-00-orphan.sql\n"
+open(work + "/drizzle/migrations/MANIFEST.txt", "w").write(MANIFEST_TEXT)
+open(work + "/scripts/dt-deploy-allowed-orphans.txt", "w").write(ORPHAN_TEXT)
 BASE = commit(H + "\n", "base: an empty register")
 sh("git", "clone", "-q", "--bare", work, bare)
 sh("git", "clone", "-q", "-b", "migration/aws-supabase", bare, app)
@@ -108,12 +115,30 @@ for f in ("dt-sql", "node"):
     open(fake + "/" + f, "w").write('#!/bin/sh\necho "%s called" >> "%s/guard.log"\nexit 1\n' % (f, T))
 for f in ("npm", "pm2", "logger", "dt-sql", "node"):
     os.chmod(fake + "/" + f, 0o755)
+# P6: the migration check's reader. OFF the PATH (the PATH dt-sql above is the 8c tripwire and must stay silent).
+# Answers by query: the applied-migrations read names _migrations; the epoch read does not. Every call is logged.
+DTSQL = T + "/dt-sql-fake"
+open(DTSQL, "w").write("""#!/bin/sh
+q=$(cat)
+echo call >> "%s/dtsql.log"
+if [ -n "$FAKE_DTSQL_BUSY" ]; then
+  n=$(cat "%s/busy.n" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "%s/busy.n"
+  if [ "$n" -le "$FAKE_DTSQL_BUSY" ]; then echo "dt-sql: busy" >&2; exit 5; fi
+fi
+if [ -n "$FAKE_DTSQL_RC" ]; then echo "dt-sql: fake failure $FAKE_DTSQL_RC" >&2; exit "$FAKE_DTSQL_RC"; fi
+case "$q" in
+  *_migrations*) printf '%%b\\n' "${FAKE_DTSQL_APPLIED:-L public.calibration_epoch_boundaries\\nM 2026-01-01-a.sql\\nM 2026-01-02-b.sql}" ;;
+  *) printf '%%b\\n' "${FAKE_DTSQL_EPOCH-C}" ;;
+esac
+""" % (T, T, T))
+os.chmod(DTSQL, 0o755)
 obs = T + "/dt-obs-windows"
 shutil.copyfile(A.obs_windows, obs)
 os.chmod(obs, 0o755)
 consts = {"APP_DIR": app, "LOCK_DIR": T + "/lock", "RECORD": T + "/record", "BRANCH": "origin/migration/aws-supabase",
           "REGISTER_PATH": "1-system-manual/DEPLOY_WINDOWS.jsonl", "OBS_WINDOWS": obs, "NOTICE": T + "/notice",
-          "MINT_TIMEOUT_S": "1"}
+          "MINT_TIMEOUT_S": "1", "DT_SQL": DTSQL, "ORPHAN_LIST_PATH": "scripts/dt-deploy-allowed-orphans.txt",
+          "DT_SQL_BUSY_WAIT_S": "0"}
 shipped = [ln.split("=", 1)[0] for ln in src[a:b].splitlines() if "=" in ln and not ln.startswith("#")]
 check("the harness sets exactly the shipped constants", set(shipped) == set(consts), shipped)
 tested = T + "/dt-deploy"
@@ -149,16 +174,16 @@ def push(register_text, msg):
 
 
 def case(label, register_text, extra, want_rc, want_text, head_moves=False, notices=0, npm_rc="1", dirty=False,
-         absent=None):
+         absent=None, env=None):
     sh("git", "reset", "-q", "--hard", BASE, cwd=app)
-    for f in ("notice",):
+    for f in ("notice", "dtsql.log", "busy.n", "logger.log"):
         if os.path.exists(T + "/" + f):
             os.unlink(T + "/" + f)
     sha = push(register_text, label)
     if dirty:
         open(app + "/f.txt", "a").write("dirty\n")
     before = head()
-    rc, out = deploy(sha, *extra, npm_rc=npm_rc)
+    rc, out = deploy(sha, *extra, npm_rc=npm_rc, gate_env=env)
     if dirty:
         sh("git", "checkout", "-q", "--", "f.txt", cwd=app)
     moved = head() != before
@@ -284,6 +309,103 @@ _el = _t.time() - _t0
 check("C-21: a mint that hangs 30 s is cut off (timeout 1 s here) -> notice-only, and the run does not wait it out",
       "IN-WINDOW ALERT NOT RAISED" in out and bool(notice_lines()) and "window_notice=notice-only" in notice_lines()[0]
       and _el < 25, "elapsed %.1fs rc=%s\n%s" % (_el, rc, out))
+# ── B-ROLLBACK-EPOCH-FORWARD P6: the applied-migrations check (after the dirty tree, before any notice or reset) ──
+def dtsql_calls():
+    return len(open(T + "/dtsql.log").read().splitlines()) if os.path.exists(T + "/dtsql.log") else 0
+
+
+def logged():
+    return open(T + "/logger.log").read() if os.path.exists(T + "/logger.log") else ""
+
+
+REASON = ["--reason", "rollback file lost with the laptop"]
+X = "2026-02-02-x.sql"
+EXTRA_APPLIED = "L public.calibration_epoch_boundaries\\nM 2026-01-01-a.sql\\nM 2026-01-02-b.sql\\nM " + X
+out = case("MIG pass: every applied migration is in the target manifest", H + "\n", [], 1, "migration check: pass",
+           head_moves=True)
+check("MIG pass: ONE read (no override, so the epoch ledger is never consulted)",
+      dtsql_calls() == 1, "calls=%s" % dtsql_calls())
+case("MIG pass: an applied migration on the orphan list is allowed", H + "\n", [], 1, "migration check: pass",
+     head_moves=True, env={"FAKE_DTSQL_APPLIED": EXTRA_APPLIED.replace(X, "2026-01-00-orphan.sql")})
+out = case("MIG refuse: an applied migration the target lacks -> exit 7, nothing touched", H + "\n", [], 7,
+           "applied migration(s) that the target", env={"FAKE_DTSQL_APPLIED": EXTRA_APPLIED})
+check("MIG refuse: ... it names the migration and says no rollback file exists at the branch head",
+      "unmatched migration: " + X + " — rollback file: none at the branch head" in out
+      and "UNMATCHED migration_check" in logged() and "REFUSED exit=7 migration_check" in logged(), out + logged())
+out = case("MIG override: named + reason -> OVERRIDDEN, the deploy proceeds", H + "\n", ["--allow-unmatched", X] + REASON,
+           1, "migration check: OVERRIDDEN for " + X, head_moves=True, env={"FAKE_DTSQL_APPLIED": EXTRA_APPLIED})
+check("MIG override: ... two reads (applied + epoch ledger), and the override is journalled with actor and reason",
+      dtsql_calls() == 2 and "OVERRIDE migration_check" in logged() and "by=cc-infra" in logged()
+      and "reason=rollback file lost with the laptop" in logged(), "calls=%s\n%s" % (dtsql_calls(), logged()))
+case("MIG override refused: the migration moved an epoch -> exit 7", H + "\n", ["--allow-unmatched", X] + REASON, 7,
+     "moved a calibration epoch", env={"FAKE_DTSQL_APPLIED": EXTRA_APPLIED, "FAKE_DTSQL_EPOCH": "C\\nE " + X})
+case("MIG override refused: a name that is not unmatched -> exit 7, not echoed", H + "\n",
+     ["--allow-unmatched", "2026-09-09-other.sql"] + REASON, 7, "not one of the unmatched migrations",
+     env={"FAKE_DTSQL_APPLIED": EXTRA_APPLIED}, absent="2026-09-09-other.sql")
+case("MIG override refused: a second unmatched migration left unnamed -> exit 7", H + "\n",
+     ["--allow-unmatched", X] + REASON, 7, "unmatched migration 2026-02-03-y.sql is not named",
+     env={"FAKE_DTSQL_APPLIED": EXTRA_APPLIED + "\\nM 2026-02-03-y.sql"})
+case("MIG override refused: the epoch ledger does not exist -> exit 7", H + "\n", ["--allow-unmatched", X] + REASON, 7,
+     "epoch ledger does not exist", env={"FAKE_DTSQL_APPLIED": EXTRA_APPLIED.replace("public.calibration_epoch_boundaries", "-")})
+case("MIG override refused: nothing is unmatched -> exit 7", H + "\n", ["--allow-unmatched", X] + REASON, 7,
+     "nothing to override")
+case("MIG epoch read of an unexpected shape -> exit 8", H + "\n", ["--allow-unmatched", X] + REASON, 8,
+     "epoch-ledger read returned a line of an unexpected shape",
+     env={"FAKE_DTSQL_APPLIED": EXTRA_APPLIED, "FAKE_DTSQL_EPOCH": "C\\nsurprise"})
+case("MIG epoch read without its marker -> exit 8", H + "\n", ["--allow-unmatched", X] + REASON, 8,
+     "did not return its marker line exactly once", env={"FAKE_DTSQL_APPLIED": EXTRA_APPLIED, "FAKE_DTSQL_EPOCH": "E 2026-03-03-z.sql"})
+case("MIG epoch read with the marker twice -> exit 8", H + "\n", ["--allow-unmatched", X] + REASON, 8,
+     "did not return its marker line exactly once", env={"FAKE_DTSQL_APPLIED": EXTRA_APPLIED, "FAKE_DTSQL_EPOCH": "C\\nC"})
+case("MIG epoch read that is empty -> exit 8 (no line is the marker)", H + "\n", ["--allow-unmatched", X] + REASON, 8,
+     "unexpected shape", env={"FAKE_DTSQL_APPLIED": EXTRA_APPLIED, "FAKE_DTSQL_EPOCH": ""})
+# every dt-sql exit is its own refusal; only BUSY (5) is retried, three attempts in all
+for rc_, text in (("4", "dt-sql is LOCKED"), ("3", "Do NOT retry"), ("6", "transport check failed"),
+                  ("1", "failed inside the database"), ("2", "refused the call before any login"),
+                  ("9", "dt-sql exited 9")):
+    case("MIG dt-sql exit %s -> exit 8, one attempt" % rc_, H + "\n", [], 8, text, env={"FAKE_DTSQL_RC": rc_})
+    check("MIG dt-sql exit %s: ... never retried" % rc_, dtsql_calls() == 1, "calls=%s" % dtsql_calls())
+case("MIG dt-sql BUSY on all 3 attempts -> exit 8", H + "\n", [], 8, "BUSY on all 3 attempts", env={"FAKE_DTSQL_BUSY": "9"})
+check("MIG BUSY: ... exactly three attempts", dtsql_calls() == 3, "calls=%s" % dtsql_calls())
+case("MIG dt-sql BUSY twice then answers -> pass", H + "\n", [], 1, "migration check: pass", head_moves=True,
+     env={"FAKE_DTSQL_BUSY": "2"})
+for label, applied, text in (
+        ("a line of an unexpected shape", "L public.calibration_epoch_boundaries\\nM 2026-01-01-a.sql\\nhello",
+         "unexpected shape"),
+        ("a name without .sql", "L public.calibration_epoch_boundaries\\nM 2026-01-01-a", "unexpected shape"),
+        ("two ledger lines", "L x\\nL y\\nM 2026-01-01-a.sql", "exactly once"),
+        ("no ledger line", "M 2026-01-01-a.sql", "exactly once"),
+        ("no applied migration", "L public.calibration_epoch_boundaries", "no applied migration")):
+    case("MIG applied read with %s -> exit 8" % label, H + "\n", [], 8, text, env={"FAKE_DTSQL_APPLIED": applied})
+os.chmod(DTSQL, 0o644)
+case("MIG dt-sql not installed -> exit 8", H + "\n", [], 8, "is not installed, so the database")
+os.chmod(DTSQL, 0o755)
+# the manifest and the orphan list are read at their refs, never from the worktree
+os.unlink(work + "/drizzle/migrations/MANIFEST.txt")
+case("MIG the target carries no manifest -> exit 8", H + "\n", [], 8, "MANIFEST.txt cannot be read at the target")
+open(work + "/drizzle/migrations/MANIFEST.txt", "w").write("# only comments\n\n")
+case("MIG the target's manifest names nothing -> exit 8", H + "\n", [], 8, "names no migration")
+open(work + "/drizzle/migrations/MANIFEST.txt", "w").write(MANIFEST_TEXT)
+os.unlink(work + "/scripts/dt-deploy-allowed-orphans.txt")
+case("MIG the orphan list is missing at the branch head -> exit 8", H + "\n", [], 8, "orphan list")
+open(work + "/scripts/dt-deploy-allowed-orphans.txt", "w").write(ORPHAN_TEXT)
+# a rollback file at the branch head is named in the refusal
+open(work + "/drizzle/migrations/2026-02-02-x-rollback.sql", "w").write("SELECT 1;\n")
+out = case("MIG refuse names the rollback file the branch carries", H + "\n", [], 7, "rollback file: 2026-02-02-x-rollback.sql",
+           env={"FAKE_DTSQL_APPLIED": EXTRA_APPLIED})
+os.unlink(work + "/drizzle/migrations/2026-02-02-x-rollback.sql")
+# argument refusals: exit 1, before the lock, the database never read
+for label, extra, text in (
+        ("--allow-unmatched= form", ["--allow-unmatched=" + X] + REASON, "SPACE-separated"),
+        ("--reason= form", ["--allow-unmatched", X, "--reason=rollback file lost"], "SPACE-separated"),
+        ("an override without a reason", ["--allow-unmatched", X], "needs --reason"),
+        ("a reason without an override", REASON, "without --allow-unmatched"),
+        ("a reason too short", ["--allow-unmatched", X, "--reason", "short"], "10 to 300 characters"),
+        ("a reason with '='", ["--allow-unmatched", X, "--reason", "because a=b happened"], "may not contain '='"),
+        ("a name that is not a .sql file", ["--allow-unmatched", "x.txt"] + REASON, "ONE exact migration file name"),
+        ("the same name twice", ["--allow-unmatched", X, "--allow-unmatched", X] + REASON, "given twice")):
+    case("MIG args: %s -> exit 1" % label, H + "\n", extra, 1, text)
+    check("MIG args: %s: ... the database was never read" % label, dtsql_calls() == 0, "calls=%s" % dtsql_calls())
+
 # the helper absent -> exit 4
 os.rename(obs, obs + ".gone")
 case("the parser not installed -> exit 4", H + "\n", [], 4, "is not installed")
