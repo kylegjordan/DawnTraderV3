@@ -126,7 +126,11 @@ Populations asserted by name, derived from the walk: 163 rollbacks (159 `-rollba
 
 **FOLD PROOF**
 - vitest, both fence files: **39 / 39 pass** (37 + two new C-2 known-text controls; the existing (e) control now counts on `module_name = 'm'`).
-- **Mutation 3** — C-1 post-check removed from p4c-inc3: **2 failed / 27 passed** in the forward fence, both arm (e), and the received set differs by exactly that file (it moves from admitted to unchecked). Restored.
+- **Mutation 3** — C-1 post-check removed from p4c-inc3: **2 failed / 27 passed** in `b-rollback-epoch-forward-fence.test.ts` (29 is that file's test count; the 39 total adds the parity fence's 10), both arm (e), and the received set differs by exactly that file (it moves from admitted to unchecked). Restored.
 - C-2 known-text controls: a count on another module (the epoch-guard shape), a count on another table, and a count with no RAISE each return NOT checked; a two-module write with a count naming one returns NOT checked, naming both returns checked; a keyed write naming no module returns NOT checked.
 - tsc baseline: see the dispatch.
 - ⚠️ **STILL NOT EXECUTED against a database.** Langston's observation for commit 2's proof plan: once fence-a and its backfill land, the latest ledger steps are paper_sim/xstock_spot 8 (b-price-side-1250), vts/crypto_spot 8 (b-price-side-kd19), vts/xstock_spot 11 (b-price-side-1250), so the ownership guard refuses BOTH rewritten files on real state. The scratch-copy run therefore needs a SYNTHESIZED ledger and epoch state; on real state only the refusal half is exercised, and **the write half stays UNEXERCISED — no one may later cite that run's silence as proof of the write (#661 leg 3).** Both forward `_migrations` rows are present on staging (09-03 18:17:59Z, 10-06 15:44:53Z).
+
+## STEP-4 RE-REVIEW (Langston `1581647890181259429`): PROCEED, conditional on CI `49108062953` per job
+- Two wording items folded in the same commit as this line: the System Manual marker sentence now says "from commit 2"; the mutation-3 line names the file whose count 29 is.
+- New finding, folded into commit 2 of this batch (no new slot): the fence walks `drizzle/migrations` non-recursively, so `held/2026-11-08-b-db-size-relief-cutover-reversal.sql` is outside its walk, and the odd-name regex does not match `revers*`. Exposure today zero (that file names neither `module_constants` nor `calibration_epoch`). Commit 2 names the walk and the `held/` exclusion in REACH and widens the odd-name regex.
