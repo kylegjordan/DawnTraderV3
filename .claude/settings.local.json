@@ -313,6 +313,6 @@
     ]
   },
   "defaultMode": "bypassPermissions",
-  "autoCompactWindow": 250000,
+  "autoCompactWindow": 350000,
   "idleCompaction": false
 }
