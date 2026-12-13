@@ -249,6 +249,51 @@ If the batch closes with q1 unrun, the close answers the wait question (W), not 
 **What this settles:** W is graded, so the daily chain's reason for existing is gone. No q5/q6 stop fired on any day from switch-on to 2026-12-02. q1 is still NOT RUN (the Coltrane hold above). Under §7 that does not fail the overall test, but the close will say that it answers the wait question, not the quality question.
 **Concurrent event, stated so it is not mistaken for a cause:** the B-TOKEN-ECONOMY P1–P3 bundle installs on the Langston host in the 2026-12-03 01:45–03:45Z window, after every figure above was read.
 
+## 6h. Day-21 read: q4 later-caught misses (alert `12875bf3`) — read 2026-12-13, reported, not graded
+
+**Late:** due 2026-12-12T00:13:33Z, read 2026-12-13 after the laptop restart. q4 is reported, not graded (pre-registration §4 row q4, and §7 here), so nothing in the close criterion waits on it.
+
+**The quantity, as pre-registered:** "later-caught misses: a defect found at Step 7+ or after close in work a gate passed | gates in both windows".
+
+**Windows.**
+- BEFORE gates: Langston Step-2/Step-4 pass verdicts dated 11-04 or 11-05, the same baseline-rule days as the q1 sample (§5). Follow-up read to 2026-11-27.
+- AFTER gates: pass verdicts from `T'` = 2026-11-21T00:13:33Z to the read time 2026-12-12T00:13:33Z. Follow-up read over the same span.
+
+**Instrument 1: Langston's own later rulings** (`/var/log/cc-discord-inbox.jsonl` on Helsinki, `kind == "langston_outbound"`).
+- Gates, both windows, by a keyword rule: a ruling word (PROCEED, APPROVED, DISCHARGED, CHANGES / CHANGES NEEDED, SEND BACK / SENT BACK) plus a Step-2/Step-4 word (Step 2, Step 4, pre-audit, code review, diff review). Pass verdicts:
+  - BEFORE: **75**;
+  - AFTER: **171**.
+  A row counts as a pass when the FIRST ruling word in it is PROCEED, APPROVED or DISCHARGED. These are keyword counts, an upper bound, not the hand-classified population §5 uses. A verdict puts up to six batch ids it names (sorted) into its window's batch set; that set is 53 ids BEFORE and 107 AFTER, and it also holds some non-batch tokens the id pattern matches (for example `BLOCKER-1`), which only widen it.
+- Later rulings: in the first 1,500 characters, a late-stage word (Step 7, 8, 9 or 11; post-close; after close; reopen) and a negative word (CHANGES, SEND BACK / SENT BACK, NOT CONFIRMED, NOT VERIFIED, FAIL, REJECT, defect, regression, broke, wrong), on a batch in that window's set, dated inside the follow-up span.
+  - Candidates: **15 BEFORE, 13 AFTER**.
+  - One ruling, `1574059564003754106`, falls in both spans. Its gates passed on 11-05 (`1567830296206901349`, `1567846333862121483`), so it counts as BEFORE.
+  - I read each candidate by hand and classified it.
+
+| window | later-caught miss in gated work | ruling | what was caught |
+|---|---|---|---|
+| BEFORE | spec | `1574059564003754106` (11-22, Step 8) | B-XSTOCK-CORRELATION-COLLECT: the pre-registered denominator ruling was "VOID AS SPECIFIED"; two body corrections; one new finding |
+| BEFORE | document | `1568024554180452366` (11-05, Step 8) | B-VTS-NO-DECISION-VALVE: (f)'s attribution sent back, two change-list corrections; "Not a bounce of the result" |
+| BEFORE | document | `1568038842471288833` (11-05, Step 11) | B-CLOSE-WRITER-COSTS: one word wrong at six sites |
+| BEFORE | document | `1568249931809030237` (11-06, Step 11) | B-BOOK-STATE-RESTART-DURABLE: one cell in the running plan to flip |
+| AFTER | — | — | none found |
+
+- **The other candidates are not misses:**
+  - Step-2 or Step-4 CHANGES caught at the gate itself, which is the gate working;
+  - Step-8 PROCEEDs that list only non-failures (for example B-NEW-40, `1573704029442412579`);
+  - a register recount (`1578897641956311052`), which is not the batch's own work.
+- **Result: BEFORE has 4 later-caught misses (1 spec, 3 document, 0 code) against 75 pass verdicts. AFTER has 0 against 171.**
+- **Positive control:** the same rule returns the BEFORE rows above, so it can see a later-caught ruling. The AFTER zero comes from an instrument shown able to return one.
+
+**Instrument 2: `MISTAKE:` trailers** (rule 28.a). These are commits on `origin/migration/aws-supabase` whose `[batch-id]` is in that window's gated set.
+- Candidates, unclassified: **144** dated 11-04 to 11-26, and **166** dated 11-21 to 12-12.
+- **Not used for the count.** A trailer records a session's own wrong claim (a citation, a count, a word) and does not say which step found it. Most are not defects in gated work. Counting them would answer a different question.
+
+**What this does not establish:**
+- **Censoring.** BEFORE gates have had 21 days or more to surface a later catch. An AFTER gate passed late in the window has had only days, and many AFTER batches have not reached Step 7 yet. An AFTER zero at day +21 is therefore weaker than a BEFORE count.
+- **Different work.** The two windows hold different batches with a different mix. A difference in counts is not an effect of the second worker.
+- **Reach.** Neither instrument sees a defect a session found after close if that session neither drew a Langston ruling nor wrote a trailer. Instrument 1 also misses a ruling whose late-stage or negative word falls after its first 1,500 characters.
+- **`NOT RE-READ`:** the classification is mine, from each ruling's own text. q4 changes no decision, so it was not given a fresh reader. Langston can re-derive it from the message ids and the two rules above.
+
 ## 7. The pre-registered close criterion (quoted from `B_LANGSTON_TWO_WORKERS_PRE_REGISTRATION.md` §4, unchanged)
 
 - **W:** "PASS: under 20 min on the first qualifying day after switch-on"; the 7-day median is reported beside it. Per A-1, a miss is read beside the after-window's shared-lane share.
