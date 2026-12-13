@@ -299,6 +299,11 @@ const PLAIN_RETENTION_TABLES: PlainRetentionTableSpec[] = [
   // archived-then-removed, never bare-deleted. The 45-day constant is seeded by the same batch's migration
   // (2026-12-07-b-open-refusal-durable-row.sql), which db:migrate applies before this registration runs.
   { table: 'execution_attempt_audit', timestampColumn: 'created_at', retentionConstantName: 'execution_attempt_audit.hot_retention_days', archive: true },
+  // B-OUTCOME-CORPUS-CAPTURE (row 103, P4e): the outcome-corpus capture ledger, one row per site per closed minute.
+  // It is the only record of whether each minute's exit records and closed-trade at-open merges were all kept, so it is
+  // archived-then-removed, never bare-deleted; the 30-day constant is seeded by the same batch's migration
+  // (2026-12-14-b-outcome-corpus-capture-ledger.sql), which db:migrate applies before this registration runs.
+  { table: 'outcome_corpus_capture_ledger', timestampColumn: 'minute_start', retentionConstantName: 'outcome_corpus_capture_ledger.hot_retention_days', archive: true },
 ];
 
 const PLAIN_DELETE_BATCH = 5000;
