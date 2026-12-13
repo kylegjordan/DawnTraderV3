@@ -47,6 +47,7 @@
     { "path": "server/tests/integration/b-expectancy-tuning-rows-retire.test.ts", "type": "test_fixture", "reason": "isolated database integration test" },
     { "path": "server/tests/integration/b-killswitch-window.test.ts", "type": "test_fixture", "reason": "isolated database integration test" },
     { "path": "server/tests/integration/b-loss-window-operator-closes-db.test.ts", "type": "test_fixture", "reason": "isolated database integration test" },
+    { "path": "server/tests/integration/b-rollback-epoch-forward-db.test.ts", "type": "test_fixture", "reason": "isolated database integration test" },
     { "path": "server/tests/integration/b-sizing-inc1-guardrails-db.test.ts", "type": "test_fixture", "reason": "isolated database integration test" },
     { "path": "server/tests/integration/b-sizing-inc2b-cooldown-db.test.ts", "type": "test_fixture", "reason": "isolated database integration test" },
     { "path": "server/tests/integration/b-sizing-inc3-db.test.ts", "type": "test_fixture", "reason": "isolated database integration test" },
