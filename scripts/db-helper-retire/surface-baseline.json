@@ -209,6 +209,12 @@
       }
     },
     {
+      "path": "scripts/analysis/b8b/stale_book_refusals.ts",
+      "markers": {
+        "dt_sql": 3
+      }
+    },
+    {
       "path": "scripts/analysis/b_price_side_alias_census.sh",
       "markers": {
         "dt_sql": 2
