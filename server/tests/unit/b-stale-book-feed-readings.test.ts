@@ -239,5 +239,6 @@ describe('6. the two millisecond-age columns that carry fractions are doubles (S
     expect(MIG).toMatch(/ADD COLUMN book_tick_age_ms +bigint,/);
     expect(MIG).toMatch(/ADD COLUMN book_gap_expected_ms +bigint,/);
     expect(SCHEMA).toContain('bookTickAgeMs: bigint("book_tick_age_ms"');
+    expect(SCHEMA).toContain('bookGapExpectedMs: bigint("book_gap_expected_ms"');
   });
 });
