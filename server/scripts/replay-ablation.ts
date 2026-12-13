@@ -64,6 +64,7 @@ import { db } from '../db.js';
 import { regimeFactorAlternates } from '../../shared/schema.js';
 import { eq, and, isNull, lt, sql, count, gte } from 'drizzle-orm';
 import { getConstant } from '../services/module-constants-service.js';
+import { addAlert } from '../services/system-alerts.js';
 
 // B-XSTOCK-CORRELATION-COLLECT (2026-11-05): the module-level legacy `buildVtsTradeIndex` + `findVtsTradeByNaturalKey`
 // (B67.0.1) were removed — unused since B-NEW-33 moved matching to services/factor-replay-core.ts (the block below
@@ -74,7 +75,31 @@ interface ReplayStats {
   pendingVtsTradeRows: number;
   rowsReplayed: number;
   rowsRetentionDeleted: number;
+  /** B-VTS-REPLAY-GAPS P-5.1: the retention setting had no row, so the delete was skipped. */
+  retentionSkippedNoConstant: boolean;
   errors: number;
+}
+
+/**
+ * B-VTS-REPLAY-GAPS P-5.1 — the retention setting has no row. One live alert
+ * (dedupe key) until someone re-seeds the row and resolves it.
+ */
+async function raiseRetentionConstantMissingAlert(): Promise<void> {
+  try {
+    await addAlert({
+      triggers_at: new Date(),
+      category: 'breakage',
+      severity: 'warning',
+      title: 'Factor ablation retention setting missing from module_constants',
+      body:
+        'The setting ablation_framework.b67_0_alternates_retention_days has no row, so the nightly replay skipped ' +
+        'deleting old factor ablation rows (a missing window is never guessed). Re-seed the row, then RESOLVE this alert.',
+      metadata: { source: 'replay-ablation', batch: 'B-VTS-REPLAY-GAPS', constant: 'b67_0_alternates_retention_days' },
+      dedupe_key: 'ablation-retention-constant-missing',
+    });
+  } catch (alertErr) {
+    console.error('[B67.0][replay-ablation] failed to raise the missing-retention alert:', alertErr);
+  }
 }
 
 /**
@@ -89,6 +114,7 @@ export async function runReplayAblation(): Promise<ReplayStats> {
     pendingVtsTradeRows: 0,
     rowsReplayed: 0,
     rowsRetentionDeleted: 0,
+    retentionSkippedNoConstant: false,
     errors: 0,
   };
 
@@ -256,20 +282,30 @@ export async function runReplayAblation(): Promise<ReplayStats> {
     }
 
     // ── Step 4: enforce retention policy ──
-    const retentionDays =
-      (await getConstant<number>('ablation_framework', 'b67_0_alternates_retention_days', {})) ?? 90;
-    const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
-
-    const deleteResult = await db
-      .delete(regimeFactorAlternates)
-      .where(lt(regimeFactorAlternates.evaluatedAt, cutoff))
-      .returning({ id: regimeFactorAlternates.id });
-    stats.rowsRetentionDeleted = deleteResult.length;
-
-    if (stats.rowsRetentionDeleted > 0) {
-      console.log(
-        `[B67.0][replay-ablation] Retention sweep deleted ${stats.rowsRetentionDeleted} rows older than ${retentionDays}d`,
+    // B-VTS-REPLAY-GAPS P-5.1: a missing setting is never defaulted. A delete
+    // run on a guessed window is irreversible, so a missing row raises an alert
+    // and skips the delete; the rest of the pass is unaffected.
+    const retentionDays = await getConstant<number>('ablation_framework', 'b67_0_alternates_retention_days', {});
+    if (retentionDays === undefined) {
+      stats.retentionSkippedNoConstant = true;
+      console.error(
+        '[B67.0][replay-ablation] module_constants ablation_framework.b67_0_alternates_retention_days is MISSING; retention delete SKIPPED',
       );
+      await raiseRetentionConstantMissingAlert();
+    } else {
+      const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
+
+      const deleteResult = await db
+        .delete(regimeFactorAlternates)
+        .where(lt(regimeFactorAlternates.evaluatedAt, cutoff))
+        .returning({ id: regimeFactorAlternates.id });
+      stats.rowsRetentionDeleted = deleteResult.length;
+
+      if (stats.rowsRetentionDeleted > 0) {
+        console.log(
+          `[B67.0][replay-ablation] Retention sweep deleted ${stats.rowsRetentionDeleted} rows older than ${retentionDays}d`,
+        );
+      }
     }
   } catch (err) {
     stats.errors++;

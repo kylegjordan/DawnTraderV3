@@ -22,7 +22,10 @@
  *   record). This emitter does NOT handle B67.3.
  *
  * - Emit is gated on `module_constants.ablation_framework.b67_0_ablation_emit_enabled`.
- *   Default `true`. Setting to `false` disables emit globally without code change.
+ *   Setting it to `false` disables emit globally without code change. If the
+ *   row is MISSING, emit continues and one system alert is raised per process
+ *   (B-VTS-REPLAY-GAPS P-5.2) — a missing setting is reported, never defaulted
+ *   in silence.
  *
  * - Emit is fire-and-forget. We intentionally do NOT await persistence in the
  *   hot path because any DB latency on the classifier's per-pair cycle would
@@ -43,6 +46,7 @@
 import { db } from '../db.js';
 import { regimeFactorAlternates, type InsertRegimeFactorAlternate } from '../../shared/schema.js';
 import { getConstant, GLOBAL_KEY } from './module-constants-service.js';
+import { addAlert } from './system-alerts.js';
 // BATCH_82 (2026-05-14): AssetClass enum import for the required `assetClass`
 // parameter threaded through emitAblationRecord(). Caller MUST resolve and pass
 // — no default, no silent fallback (CLAUDE.md §11 + §5 #15 NO PATCHES).
@@ -187,6 +191,48 @@ export function emitAblationRecord(
   });
 }
 
+/**
+ * B-VTS-REPLAY-GAPS P-5.2 — the emit flag's row is missing.
+ *
+ * Emit continues (the caller does not return), and this raises ONE system
+ * alert per process. The latch is per process, not per symbol, so a dropped
+ * row on a busy cycle produces one alert, never one per pair (the `#679`
+ * treadmill). The dedupe key also holds it to one live row across restarts
+ * until someone resolves it. Fire-and-forget like the emit itself: an alert
+ * failure is logged and never blocks a trading decision.
+ */
+const EMIT_FLAG_MISSING_DEDUPE_KEY = 'ablation-emit-flag-missing';
+let emitFlagMissingAlerted = false;
+
+function alertEmitFlagMissingOnce(): void {
+  if (emitFlagMissingAlerted) return;
+  emitFlagMissingAlerted = true;
+  console.error(
+    '[B67.0][ablation-emitter] module_constants ablation_framework.b67_0_ablation_emit_enabled is MISSING; emit continues and one alert is raised',
+  );
+  void addAlert({
+    triggers_at: new Date(),
+    category: 'breakage',
+    severity: 'warning',
+    title: 'Factor ablation emit flag missing from module_constants',
+    body:
+      'The setting ablation_framework.b67_0_ablation_emit_enabled has no row. Factor ablation records are still ' +
+      'being written (a missing row is reported, never read as off). Re-seed the row, then RESOLVE this alert.',
+    metadata: { source: 'factor-ablation-emitter', batch: 'B-VTS-REPLAY-GAPS', constant: 'b67_0_ablation_emit_enabled' },
+    dedupe_key: EMIT_FLAG_MISSING_DEDUPE_KEY,
+  }).catch((err) => {
+    console.error(
+      '[B67.0][ablation-emitter] failed to raise the missing-flag alert:',
+      err instanceof Error ? err.message : err,
+    );
+  });
+}
+
+/** Test seam: clear the once-per-process latch. */
+export function __resetEmitFlagMissingLatchForTests(): void {
+  emitFlagMissingAlerted = false;
+}
+
 async function persistRecord(
   source: AblationSource,
   pairSymbol: string,
@@ -195,10 +241,10 @@ async function persistRecord(
   assetClass: AssetClass,
   strategy: string | null,
 ): Promise<void> {
-  // Gate on module_constants flag. If disabled, skip silently. Default `true`
-  // when the row is missing to preserve "deploy lights-on" behavior; the
-  // migration seeds the row explicitly so this fallback is only relevant if
-  // someone hand-edits / drops the row.
+  // Gate on module_constants flag. `false` disables emit. A MISSING row is not
+  // a silent default (B-VTS-REPLAY-GAPS P-5.2, Langston Step-2 answer 2): it
+  // raises one alert per process and emit continues, because stopping the
+  // learning feed on a dropped row would lose data no later read can recover.
   //
   // NOTE (Langston review breadcrumb 2026-04-28): the empty resolution key `{}`
   // means the emit toggle is GLOBAL only — there's no per-(exchange, asset_class,
@@ -213,6 +259,9 @@ async function persistRecord(
   );
   if (enabled === false) {
     return;
+  }
+  if (enabled === undefined) {
+    alertEmitFlagMissingOnce();
   }
 
   // Bulk insert: one row per (source, factor). The classifier already has a
