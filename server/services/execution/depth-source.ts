@@ -82,7 +82,7 @@ export function applyXstockEntryTickAge(
   snapshot: DepthSnapshot,
   tick: { tsMs: number; observed: boolean } | null,
   nowMs: number = Date.now(), // the clock lives HERE, not in the gate: the gate is clock-free by fence (Kyle 2026-09-03)
-): { ok: true; snapshot: DepthSnapshot } | { ok: false; reason: string; kind: ColdTickKind } {
+): { ok: true; snapshot: DepthSnapshot; rowAgeMs: number; tickAgeMs: number } | { ok: false; reason: string; kind: ColdTickKind } {
   if (!tick) return { ok: false, reason: 'cold_tick absent', kind: 'cold_tick:absent' };
   if (tick.observed !== true) return { ok: false, reason: 'cold_tick observed=false', kind: 'cold_tick:observed_false' };
   const tickAgeMs = nowMs - tick.tsMs;
@@ -91,8 +91,10 @@ export function applyXstockEntryTickAge(
   // tick's here — and the consumption check later re-adds elapsed time from that anchor. Both effects OVER-state age: the
   // tick gets a head start in this `max`, and that latency is counted again at consumption. Fail-closed by construction; do
   // not "fix" it toward a younger age (Langston Step-4 review, increment 0).
-  if (tickAgeMs <= snapshot.ageMs) return { ok: true, snapshot };
-  return { ok: true, snapshot: { ...snapshot, ageMs: tickAgeMs } };
+  // B-STALE-BOOK-DEPTH-REFUSAL P-5 (#1085): the two ages ride beside the merged snapshot, records-only — the open-refusal row
+  // keeps both, so a refusal can say WHICH clock was old. The merge itself is unchanged.
+  if (tickAgeMs <= snapshot.ageMs) return { ok: true, snapshot, rowAgeMs: snapshot.ageMs, tickAgeMs };
+  return { ok: true, snapshot: { ...snapshot, ageMs: tickAgeMs }, rowAgeMs: snapshot.ageMs, tickAgeMs };
 }
 
 /**

@@ -1,0 +1,15 @@
+sessions old 2391 new 2391 same keys True
+identical in every field: 2367
+1 crypto perp live-table 2026-11-03 event->event
+1 crypto perp live-table 2026-11-03 no_event->no_event
+2 crypto perp live-table 2026-11-04 event->event
+2 crypto perp live-table 2026-11-05 event->event
+2 crypto perp live-table 2026-11-06 event->event
+2 crypto perp live-table 2026-11-09 event->event
+2 crypto perp live-table 2026-11-10 event->event
+1 crypto perp live-table 2026-11-11 event->event
+1 crypto perp live-table 2026-11-11 no_event->no_event
+1 crypto perp live-table 2026-11-12 event->event
+1 crypto perp live-table 2026-11-12 no_event->no_event
+2 crypto perp live-table 2026-12-03 event->event
+6 xStock perp live-table 2026-12-03 event->event

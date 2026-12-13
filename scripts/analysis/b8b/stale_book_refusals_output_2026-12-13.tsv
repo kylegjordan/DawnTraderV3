@@ -1,0 +1,107 @@
+# B-STALE-BOOK-DEPTH-REFUSAL OBJ-1 · ref c79f64b50c36cefdfa562df18e455847471a2cca · script blob b87bb3f10c9916dd88bf0193dbda3acc2bf1bc19 · run 2026-12-13T16:54:12.258Z · extract scripts/analysis/b8b/population_extract_2026-12-13.tsv
+# registered {"HOURS_OLD_MS":1800000,"ALIVE_WINDOW_MS":10000,"ALIVE_MIN_OTHER_SYMBOLS":1,"RECONNECT_WINDOW_MS":120000,"RECORDER_COVERAGE_MS":600000,"EPISODE_JOIN_MS":1800000,"EPISODE_SAME_BOOK_SLACK_MS":1000,"CLOSE_NEAR_FREEZE_MS":600000,"TRAIN_END":"2026-11-20T00:00:00Z","FIX_DEPLOY":"2026-11-24T00:02:41Z","EXPECT_CRYPTO_STALE":25,"EXPECT_XSTOCK_STALE":70,"EXPECT_HOURS_OLD_TRAIN":12,"EXPECT_CRYPTO_SHORT":13}
+# extract lines 1706 · depth-gate refusals 303 · stale_book crypto 25 xStock 70 · spot reconnect lines 1022
+# positive control: crypto > 30 min before 2026-11-20T00:00:00Z = 12 (expect 12); crypto <= 30 min = 13 (expect 13)
+# measurement (not a credit to the fix): crypto stale_book > 30 min after 2026-11-24T00:02:41Z = 0
+idx	refused_at	class	symbol	age_ms	freeze_at	hours_old	split	episode	episode_reasons	nearest_spot_reconnect_s	other_symbols_live_10s	recorder_covered	own_recorder_rows_in_gap	open_paper_positions	closes_near_freeze	cell
+0	2026-11-13T07:30:03.000Z	crypto_spot	APR/USD	5239	2026-11-13T07:29:57.761Z	n	train	0	stale_book	-467.8	36	y	0	0	0	old_book_feed_alive
+1	2026-11-13T07:30:33.000Z	crypto_spot	APR/USD	10408	2026-11-13T07:30:22.592Z	n	train	1	stale_book	-492.6	37	y	0	0	0	old_book_feed_alive
+2	2026-11-15T03:49:18.000Z	crypto_spot	JUP/USD	8319	2026-11-15T03:49:09.681Z	n	train	2	stale_book	-16250.7	26	y	0	0	0	old_book_feed_alive
+3	2026-11-15T11:57:54.000Z	crypto_spot	DNA/USD	5201	2026-11-15T11:57:48.799Z	n	train	3	stale_book	-45569.8	28	y	0	0	0	old_book_feed_alive
+16	2026-11-17T07:55:24.000Z	xstock_spot	VCX/USD	780654	2026-11-17T07:42:23.346Z	n	train	20	stale_book	13603.7	66	y	1	0	0	old_book_feed_alive
+17	2026-11-17T08:26:38.000Z	xstock_spot	EIX/USD	1916225	2026-11-17T07:54:41.775Z	y	train	21	stale_book	12865.2	115	y	1	0	0	old_book_feed_alive
+18	2026-11-17T08:26:51.000Z	xstock_spot	CHD/USD	3610295	2026-11-17T07:26:40.705Z	y	train	23	stale_book	14546.3	117	y	1	0	0	old_book_feed_alive
+19	2026-11-17T08:27:21.000Z	xstock_spot	PCG/USD	741122	2026-11-17T08:14:59.878Z	n	train	24	stale_book	11647.1	116	y	1	0	0	old_book_feed_alive
+20	2026-11-17T08:27:51.000Z	xstock_spot	LULU/USD	657753	2026-11-17T08:16:53.247Z	n	train	26	stale_book	11533.8	114	y	1	0	0	old_book_feed_alive
+21	2026-11-17T08:55:22.000Z	xstock_spot	TAL/USD	4949538	2026-11-17T07:32:52.462Z	y	train	29	stale_book	14174.5	114	y	1	0	0	old_book_feed_alive
+23	2026-11-17T08:56:21.000Z	xstock_spot	HUM/USD	321709	2026-11-17T08:50:59.291Z	n	train	33	stale_book	9487.7	100	y	1	0	0	old_book_feed_alive
+24	2026-11-17T08:56:51.000Z	xstock_spot	PG/USD	30359	2026-11-17T08:56:20.641Z	n	train	36	stale_book	9166.4	82	y	1	0	0	old_book_feed_alive
+25	2026-11-17T08:57:21.000Z	xstock_spot	IRM/USD	11496209	2026-11-17T05:45:44.791Z	y	train	37	stale_book	20602.2	86	y	1	0	0	old_book_feed_alive
+26	2026-11-17T08:57:51.000Z	xstock_spot	WST/USD	5624189	2026-11-17T07:24:06.811Z	y	train	38	stale_book	14700.2	89	y	1	0	0	old_book_feed_alive
+27	2026-11-17T08:58:21.000Z	xstock_spot	OMC/USD	5119813	2026-11-17T07:33:01.187Z	y	train	39	stale_book	14165.8	100	y	1	0	0	old_book_feed_alive
+28	2026-11-17T08:58:51.000Z	xstock_spot	CMCSA/USD	3795732	2026-11-17T07:55:35.268Z	y	train	40	stale_book	12811.7	100	y	1	0	0	old_book_feed_alive
+30	2026-11-17T09:00:21.000Z	xstock_spot	SO/USD	770480	2026-11-17T08:47:30.520Z	n	train	17	stale_book	9696.5	96	y	1	0	0	old_book_feed_alive
+31	2026-11-17T09:00:51.000Z	xstock_spot	CB/USD	948976	2026-11-17T08:45:02.024Z	n	train	42	stale_book	9845.0	103	y	1	0	0	old_book_feed_alive
+32	2026-11-17T09:01:51.000Z	xstock_spot	CAG/USD	351331	2026-11-17T08:55:59.669Z	n	train	43	stale_book	9187.3	88	y	1	0	0	old_book_feed_alive
+33	2026-11-17T10:31:21.000Z	xstock_spot	SBUX/USD	33930	2026-11-17T10:30:47.070Z	n	train	44	stale_book	3499.9	91	y	1	0	0	old_book_feed_alive
+34	2026-11-17T13:10:22.000Z	crypto_spot	ATOM/USD	40571041	2026-11-17T01:54:10.959Z	y	train	45	stale_book	7754.0	33	y	369	0	0	old_book_feed_alive
+47	2026-11-17T21:20:23.000Z	crypto_spot	PEAQ/USD	18975092	2026-11-17T16:04:07.908Z	y	train	63	stale_book	-971.9	102	y	99	0	0	old_book_feed_alive
+50	2026-11-18T10:40:55.000Z	crypto_spot	SENT/USD	7059080	2026-11-18T08:43:15.920Z	y	train	67	stale_book	521.1	22	y	260	0	0	old_book_feed_alive
+51	2026-11-18T10:41:25.000Z	xstock_spot	WDC/USD	15256	2026-11-18T10:41:09.744Z	n	train	68	stale_book	1943.3	86	y	2	0	0	old_book_feed_alive
+52	2026-11-18T12:57:55.000Z	crypto_spot	TRUST/USD	9552842	2026-11-18T10:18:42.158Z	y	train	70	stale_book	-1093.2	26	y	64	0	0	old_book_feed_alive
+54	2026-11-18T15:38:56.000Z	crypto_spot	INJ/USD	44670420	2026-11-18T03:14:25.580Z	y	train	73	stale_book	-8469.6	40	y	792	0	0	old_book_feed_alive
+55	2026-11-18T15:42:26.000Z	crypto_spot	VVV/USD	37988472	2026-11-18T05:09:17.528Z	y	train	74	stale_book	1671.5	51	y	767	0	0	old_book_feed_alive
+56	2026-11-18T15:42:26.000Z	crypto_spot	XDC/USD	25148665	2026-11-18T08:43:17.335Z	y	train	75	stale_book	519.7	51	y	355	0	0	old_book_feed_alive
+57	2026-11-18T15:44:26.000Z	crypto_spot	STX/USD	44999403	2026-11-18T03:14:26.597Z	y	train	76	stale_book	-8470.6	37	y	233	0	0	old_book_feed_alive
+58	2026-11-18T15:45:56.000Z	crypto_spot	XDC/USDC	25359401	2026-11-18T08:43:16.599Z	y	train	77	stale_book	520.4	45	y	79	0	0	old_book_feed_alive
+114	2026-11-18T21:35:26.000Z	xstock_spot	GME/USD	19539	2026-11-18T21:35:06.461Z	n	train	96	stale_book	13782.5	95	y	1	0	0	old_book_feed_alive
+118	2026-11-19T05:02:57.000Z	xstock_spot	HUT/USD	324078	2026-11-19T04:57:32.922Z	n	train	153	stale_book	-12763.9	74	y	1	0	0	old_book_feed_alive
+119	2026-11-19T05:03:57.000Z	xstock_spot	ANET/USD	16873	2026-11-19T05:03:40.127Z	n	train	158	stale_book	-13131.1	67	y	1	0	0	old_book_feed_alive
+120	2026-11-19T15:46:52.000Z	crypto_spot	USELESS/USD	22174836	2026-11-19T09:37:17.164Z	y	train	162	stale_book	1096.8	45	y	313	0	0	old_book_feed_alive
+121	2026-11-19T15:51:14.000Z	crypto_spot	CHIP/USD	39802329	2026-11-19T04:47:51.671Z	y	train	163	stale_book	18462.3	48	y	478	0	0	old_book_feed_alive
+122	2026-11-19T15:51:28.000Z	crypto_spot	TRUST/USD	2198269	2026-11-19T15:14:49.731Z	y	train	71	stale_book	39.3	47	y	129	0	0	subscription_loss_at_logged_reconnect
+134	2026-11-19T21:38:17.000Z	xstock_spot	GILD/USD	72729	2026-11-19T21:37:04.271Z	n	train	171	stale_book	13169.7	121	y	1	0	0	old_book_feed_alive
+135	2026-11-19T21:55:04.000Z	xstock_spot	DXCM/USD	780457	2026-11-19T21:42:03.543Z	n	train	172	stale_book	12870.5	128	y	1	0	0	old_book_feed_alive
+136	2026-11-19T22:04:42.000Z	xstock_spot	AEP/USD	85297	2026-11-19T22:03:16.703Z	n	train	175	stale_book	11597.3	110	y	1	0	0	old_book_feed_alive
+137	2026-11-19T22:04:43.000Z	xstock_spot	MDLZ/USD	303629	2026-11-19T21:59:39.371Z	n	train	176	stale_book	11814.6	106	y	1	0	0	old_book_feed_alive
+138	2026-11-19T22:04:59.000Z	xstock_spot	TAL/USD	1967788	2026-11-19T21:32:11.212Z	y	train	31	stale_book	13462.8	121	y	1	0	0	old_book_feed_alive
+139	2026-11-19T22:05:00.000Z	xstock_spot	DHR/USD	978626	2026-11-19T21:48:41.374Z	n	train	177	stale_book	12472.6	124	y	1	0	0	old_book_feed_alive
+140	2026-11-19T22:05:29.000Z	xstock_spot	AZO/USD	577535	2026-11-19T21:55:51.465Z	n	train	141	stale_book	12042.5	111	y	1	0	0	old_book_feed_alive
+141	2026-11-19T22:05:30.000Z	xstock_spot	JD/USD	32257	2026-11-19T22:04:57.743Z	n	train	178	stale_book	11496.3	108	y	0	0	0	old_book_feed_alive
+142	2026-11-19T22:05:59.000Z	xstock_spot	OKE/USD	363223	2026-11-19T21:59:55.777Z	n	train	180	stale_book	11798.2	101	y	1	0	0	old_book_feed_alive
+145	2026-11-20T13:34:14.000Z	xstock_spot	ZS/USD	29996	2026-11-20T13:33:44.004Z	n	validation	89	stale_book	6959.0	131	y	1	0	0	old_book_feed_alive
+149	2026-11-20T23:32:02.000Z	crypto_spot	QCAD/USD	120111	2026-11-20T23:30:01.889Z	n	validation	183	stale_book+thin_book	-2078.9	34	y	0	0	0	old_book_feed_alive
+152	2026-11-23T05:46:46.000Z	xstock_spot	RBLX/USD	19049	2026-11-23T05:46:26.951Z	n	validation	184	stale_book	-4487.0	85	y	1	0	0	old_book_feed_alive
+154	2026-11-23T10:27:46.000Z	xstock_spot	ARM/USD	15287	2026-11-23T10:27:30.713Z	n	validation	52	stale_book	-21350.7	162	y	1	0	0	old_book_feed_alive
+164	2026-11-24T10:29:48.000Z	xstock_spot	PLTR/USD	48700	2026-11-24T10:28:59.300Z	n	validation	114	stale_book	-7853.3	105	y	1	0	0	old_book_feed_alive
+165	2026-11-24T10:57:36.000Z	crypto_spot	LCX/USD	35252	2026-11-24T10:57:00.748Z	n	validation	197	stale_book	-6684.7	116	y	0	0	0	old_book_feed_alive
+166	2026-11-24T11:40:36.000Z	xstock_spot	RBLX/USD	67387	2026-11-24T11:39:28.613Z	n	validation	186	stale_book	-12082.6	91	y	1	0	0	old_book_feed_alive
+167	2026-11-24T11:52:06.000Z	crypto_spot	LCX/USD	18314	2026-11-24T11:51:47.686Z	n	validation	198	stale_book	6761.3	47	y	0	0	0	old_book_feed_alive
+177	2026-11-25T14:29:39.000Z	xstock_spot	BILI/USD	32528	2026-11-25T14:29:06.472Z	n	validation	209	stale_book	-3465.5	143	y	1	0	0	old_book_feed_alive
+178	2026-11-25T14:33:09.000Z	xstock_spot	PINS/USD	67717	2026-11-25T14:32:01.283Z	n	validation	211	stale_book	-3640.3	146	y	1	0	0	old_book_feed_alive
+188	2026-11-25T21:38:40.000Z	xstock_spot	TEAM/USD	85393	2026-11-25T21:37:14.607Z	n	validation	219	stale_book	1893.4	96	y	1	0	0	old_book_feed_alive
+189	2026-11-25T21:39:10.000Z	xstock_spot	LI/USD	21062	2026-11-25T21:38:48.938Z	n	validation	220	stale_book	1799.1	91	y	1	0	0	old_book_feed_alive
+190	2026-11-25T21:39:40.000Z	xstock_spot	ALNY/USD	40521	2026-11-25T21:38:59.479Z	n	validation	222	stale_book	1788.5	94	y	1	0	0	old_book_feed_alive
+192	2026-11-27T10:56:45.000Z	xstock_spot	TTWO/USD	88187	2026-11-27T10:55:16.813Z	n	validation	224	stale_book	-35389.8	96	y	1	0	0	old_book_feed_alive
+197	2026-11-28T16:59:04.000Z	crypto_spot	CSPR/USD	10614	2026-11-28T16:58:53.386Z	n	validation	229	stale_book	-25786.4	26	y	0	0	0	old_book_feed_alive
+201	2026-12-02T02:30:18.000Z	xstock_spot	AMAT/USD	18212	2026-12-02T02:29:59.788Z	n	validation	233	stale_book	-2903.8	93	y	2	0	0	old_book_feed_alive
+228	2026-12-03T01:37:52.000Z	xstock_spot	HUT/USD	78367	2026-12-03T01:36:33.633Z	n	validation	156	stale_book	17514.4	98	y	1	0	0	old_book_feed_alive
+229	2026-12-03T04:41:25.000Z	xstock_spot	OKLO/USD	46136	2026-12-03T04:40:38.864Z	n	validation	242	stale_book	6469.1	75	y	1	0	0	old_book_feed_alive
+230	2026-12-03T07:18:53.000Z	xstock_spot	ZS/USD	33943	2026-12-03T07:18:19.057Z	n	validation	91	stale_book	512.9	86	y	1	0	0	old_book_feed_alive
+231	2026-12-03T10:43:55.000Z	xstock_spot	SHEL/USD	30259	2026-12-03T10:43:24.741Z	n	validation	248	stale_book	1462.3	103	y	1	0	0	old_book_feed_alive
+232	2026-12-03T11:53:25.000Z	xstock_spot	NVT/USD	28446	2026-12-03T11:52:56.554Z	n	validation	249	stale_book	-2709.6	145	y	1	0	0	old_book_feed_alive
+233	2026-12-03T12:36:25.000Z	xstock_spot	ANET/USD	22599	2026-12-03T12:36:02.401Z	n	validation	160	stale_book	-5295.4	137	y	1	0	0	old_book_feed_alive
+234	2026-12-03T12:51:25.000Z	xstock_spot	NRG/USD	42163	2026-12-03T12:50:42.837Z	n	validation	250	stale_book	-6175.8	174	y	1	0	0	old_book_feed_alive
+235	2026-12-03T13:02:55.000Z	xstock_spot	FFIV/USD	41967	2026-12-03T13:02:13.033Z	n	validation	136	stale_book	-6866.0	188	y	1	0	0	old_book_feed_alive
+240	2026-12-04T07:02:28.000Z	xstock_spot	FTNT/USD	60721	2026-12-04T07:01:27.279Z	n	validation	149	stale_book	11538.7	91	y	1	0	0	old_book_feed_alive
+241	2026-12-04T11:03:29.000Z	xstock_spot	ZS/USD	38187	2026-12-04T11:02:50.813Z	n	validation	92	stale_book	323.2	69	y	1	0	0	old_book_feed_alive
+242	2026-12-04T13:47:29.000Z	xstock_spot	FFIV/USD	85883	2026-12-04T13:46:03.117Z	n	validation	137	stale_book	2083.9	145	y	1	0	0	old_book_feed_alive
+262	2026-12-05T00:14:01.000Z	xstock_spot	BHC/USD	61115	2026-12-05T00:12:59.885Z	n	validation	94	stale_book	-25524.9	69	y	1	0	0	old_book_feed_alive
+263	2026-12-05T00:47:31.000Z	xstock_spot	EXPE/USD	65230	2026-12-05T00:46:25.770Z	n	validation	264	stale_book	-27530.8	68	y	1	0	0	old_book_feed_alive
+265	2026-12-07T01:28:58.000Z	crypto_spot	TEL/USD	9380	2026-12-07T01:28:48.620Z	n	validation	266	stale_book	78120.4	29	y	0	0	0	old_book_feed_alive
+268	2026-12-07T12:13:42.000Z	xstock_spot	RBLX/USD	24533	2026-12-07T12:13:17.467Z	n	validation	189	stale_book	23828.5	196	y	1	0	0	old_book_feed_alive
+269	2026-12-07T12:57:18.000Z	xstock_spot	FFIV/USD	27237	2026-12-07T12:56:50.763Z	n	validation	139	stale_book	21215.2	214	y	1	0	0	old_book_feed_alive
+270	2026-12-07T13:56:12.000Z	crypto_spot	LCX/USD	11545	2026-12-07T13:56:00.455Z	n	validation	199	stale_book	33288.5	39	y	0	0	0	old_book_feed_alive
+271	2026-12-07T23:37:32.000Z	xstock_spot	CRM/USD	85202	2026-12-07T23:36:06.798Z	n	validation	268	stale_book	-292.8	67	y	1	0	0	old_book_feed_alive
+272	2026-12-08T00:45:44.000Z	xstock_spot	RGEN/USD	43138	2026-12-08T00:45:00.862Z	n	validation	269	stale_book	-4426.9	67	y	1	0	0	old_book_feed_alive
+273	2026-12-08T09:04:46.000Z	crypto_spot	XTEN/USD	9958	2026-12-08T09:04:36.042Z	n	validation	270	stale_book	974.0	35	y	0	0	0	old_book_feed_alive
+274	2026-12-08T09:08:16.000Z	xstock_spot	BIDU/USD	25306	2026-12-08T09:07:50.694Z	n	validation	271	stale_book	-4543.7	120	y	1	0	0	old_book_feed_alive
+275	2026-12-08T09:08:46.000Z	xstock_spot	BIDU/USD	22430	2026-12-08T09:08:23.570Z	n	validation	272	stale_book	-4576.6	85	y	1	0	0	old_book_feed_alive
+278	2026-12-09T02:28:19.000Z	xstock_spot	SNOW/USD	70300	2026-12-09T02:27:08.700Z	n	validation	275	stale_book	50627.3	66	y	1	0	0	old_book_feed_alive
+279	2026-12-09T04:10:07.000Z	xstock_spot	RBLX/USD	157677	2026-12-09T04:07:29.323Z	n	validation	190	stale_book	44606.7	56	y	1	0	0	old_book_feed_alive
+280	2026-12-09T04:31:19.000Z	xstock_spot	FTNT/USD	42139	2026-12-09T04:30:36.861Z	n	validation	150	stale_book	43219.1	56	y	1	0	0	old_book_feed_alive
+281	2026-12-09T11:18:50.000Z	crypto_spot	Q/USD	5885	2026-12-09T11:18:44.115Z	n	validation	276	stale_book	19985.9	45	y	0	0	0	old_book_feed_alive
+282	2026-12-09T12:20:50.000Z	xstock_spot	CHTR/USD	26944	2026-12-09T12:20:23.056Z	n	validation	217	stale_book	15032.9	103	y	1	0	0	old_book_feed_alive
+283	2026-12-09T13:16:20.000Z	xstock_spot	SHOP/USD	48429	2026-12-09T13:15:31.571Z	n	validation	278	stale_book	11724.4	94	y	1	0	0	old_book_feed_alive
+284	2026-12-09T14:04:50.000Z	xstock_spot	DE/USD	62701	2026-12-09T14:03:47.299Z	n	validation	280	stale_book	8828.7	140	y	1	0	0	old_book_feed_alive
+285	2026-12-09T14:51:50.000Z	crypto_spot	Q/USD	5111	2026-12-09T14:51:44.889Z	n	validation	277	stale_book	7205.1	58	y	0	0	0	old_book_feed_alive
+286	2026-12-10T02:12:23.000Z	xstock_spot	CLSK/USD	28848	2026-12-10T02:11:54.152Z	n	validation	240	stale_book	-11904.2	126	y	1	0	0	old_book_feed_alive
+290	2026-12-11T05:26:30.000Z	xstock_spot	JD/USD	60110	2026-12-11T05:25:29.890Z	n	validation	179	stale_book	-1468.9	70	y	1	0	0	old_book_feed_alive
+301	2026-12-11T22:07:02.000Z	xstock_spot	PLTR/USD	26453	2026-12-11T22:06:35.547Z	n	validation	116	stale_book	23431.5	67	y	1	0	0	old_book_feed_alive
+302	2026-12-11T23:52:58.000Z	xstock_spot	RIVN/USD	57171	2026-12-11T23:52:00.829Z	n	validation	214	stale_book	17106.2	53	y	2	0	0	old_book_feed_alive
+# cells (class|age side|cell = count), 95 rows = census 95; 95 episodes
+#   crypto_spot|hours_old|old_book_feed_alive = 11
+#   crypto_spot|hours_old|subscription_loss_at_logged_reconnect = 1
+#   crypto_spot|short|old_book_feed_alive = 13
+#   xstock_spot|hours_old|old_book_feed_alive = 8
+#   xstock_spot|short|old_book_feed_alive = 62

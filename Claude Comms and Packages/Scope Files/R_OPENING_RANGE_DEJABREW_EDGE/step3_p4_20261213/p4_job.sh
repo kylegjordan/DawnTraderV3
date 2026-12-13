@@ -4,13 +4,16 @@
 # and per symbol the opening-window bid/ask share (p4_filter.py). Keeps quotes only for signal (symbol, date)
 # keys, then deletes the restored object. Writes no table. Run on staging as deploy:
 #   nohup setsid bash /home/deploy/ic19c_p4/p4_job.sh > /dev/null 2>&1 &
-set -u
+set -u -o pipefail
 cd /home/deploy/dawntrader
 W=/home/deploy/ic19c_p4; OUT=$W/raw; LOG=$W/job.log
 mkdir -p "$OUT"; chmod 0700 "$W" "$OUT"
 [ -e $W/quotes.csv ] || echo "table,label,exchange,symbol,captured_at,bid,ask,bid_qty,ask_qty,last" > $W/quotes.csv
 [ -e $W/symstats.csv ] || echo "table,label,symbol,window_rows,bidask_rows" > $W/symstats.csv
 [ -e $W/objects.csv ] || echo "table,label,file,checksum_ok,completeness_basis,manifest_rows,lines_read,days_present,days_in_label" > $W/objects.csv
+# Langston 1581716187249778789 item 5: the filter exit code and the stream exit codes are recorded per object, and an
+# object whose filter or stream failed, or whose lines read differ from its manifest rows, is INSTRUMENT-FAILED.
+[ -e $W/instrument.csv ] || echo "table,label,filter_rc,stream_rc,lines_read,manifest_rows,instrument" > $W/instrument.csv
 echo "$(date -u +%FT%TZ) START" >> $LOG
 tail -n +2 $W/p4_need.csv | while IFS=, read -r t label from to mrows bytes basis; do
   grep -q "^$t,$label," $W/objects.csv && continue        # resumable
@@ -30,9 +33,12 @@ tail -n +2 $W/p4_need.csv | while IFS=, read -r t label from to mrows bytes basi
     fp=$!
     nice -n 19 zcat "$f" | tee $fifo | grep -oE '"captured_at": ?"[0-9]{4}-[0-9]{2}-[0-9]{2}' | grep -oE '[0-9-]{10}$' \
       | awk '{c[$0]++} END {for (k in c) print k, c[k]}' | sort > $W/days_${t}_${lab}.txt
-    wait $fp; rm -f $fifo
+    src="${PIPESTATUS[*]}"
+    wait $fp; frc=$?; rm -f $fifo
     lines=$(awk '{s+=$2} END {print s+0}' $W/days_${t}_${lab}.txt)
     dp=$(awk -v a="$from" -v b="$to" '$1>=a && $1<=b && $2>0' $W/days_${t}_${lab}.txt | wc -l)
+    st=OK; [ "$frc" = 0 ] && [ "$src" = "0 0 0 0 0 0" ] && [ "$lines" = "$mrows" ] || st=INSTRUMENT-FAILED
+    echo "$t,$lab,$frc,${src// /-},$lines,$mrows,$st" >> $W/instrument.csv
   else lines=0; dp=0; fi
   [ -e "$f" ] && fn=$(basename "$f") || fn=NONE
   echo "$t,$lab,$fn,$ck,$basis,$mrows,$lines,$dp,$days" >> $W/objects.csv

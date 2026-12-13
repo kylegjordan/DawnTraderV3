@@ -1,0 +1,46 @@
+2026-12-13T16:58:32Z START
+[B75 rehydrate] table=crypto_perp_ohlc_1m window=2026-11-03..2026-11-12 → /home/deploy/ic19c_p2b/raw
+[B75 rehydrate] manifest matches: warm=10 cold=0 labels=10
+[B75 rehydrate] 2026-11-03 (warm): rows=264907 completeness=source-count-matched bytes=9175665 checksum=OK → /home/deploy/ic19c_p2b/raw/crypto_perp_ohlc_1m_2026-11-03.jsonl.gz
+[B75 rehydrate] 2026-11-04 (warm): rows=264960 completeness=source-count-matched bytes=9391918 checksum=OK → /home/deploy/ic19c_p2b/raw/crypto_perp_ohlc_1m_2026-11-04.jsonl.gz
+[B75 rehydrate] 2026-11-05 (warm): rows=264960 completeness=source-count-matched bytes=8801161 checksum=OK → /home/deploy/ic19c_p2b/raw/crypto_perp_ohlc_1m_2026-11-05.jsonl.gz
+[B75 rehydrate] 2026-11-06 (warm): rows=264953 completeness=source-count-matched bytes=9127226 checksum=OK → /home/deploy/ic19c_p2b/raw/crypto_perp_ohlc_1m_2026-11-06.jsonl.gz
+[B75 rehydrate] 2026-11-07 (warm): rows=264960 completeness=source-count-matched bytes=9210050 checksum=OK → /home/deploy/ic19c_p2b/raw/crypto_perp_ohlc_1m_2026-11-07.jsonl.gz
+[B75 rehydrate] 2026-11-08 (warm): rows=264960 completeness=source-count-matched bytes=8001125 checksum=OK → /home/deploy/ic19c_p2b/raw/crypto_perp_ohlc_1m_2026-11-08.jsonl.gz
+[B75 rehydrate] 2026-11-09 (warm): rows=264668 completeness=source-count-matched bytes=9173322 checksum=OK → /home/deploy/ic19c_p2b/raw/crypto_perp_ohlc_1m_2026-11-09.jsonl.gz
+[B75 rehydrate] 2026-11-10 (warm): rows=264960 completeness=source-count-matched bytes=9341818 checksum=OK → /home/deploy/ic19c_p2b/raw/crypto_perp_ohlc_1m_2026-11-10.jsonl.gz
+[B75 rehydrate] 2026-11-11 (warm): rows=264960 completeness=source-count-matched bytes=9307106 checksum=OK → /home/deploy/ic19c_p2b/raw/crypto_perp_ohlc_1m_2026-11-11.jsonl.gz
+[B75 rehydrate] 2026-11-12 (warm): rows=264960 completeness=source-count-matched bytes=9355427 checksum=OK → /home/deploy/ic19c_p2b/raw/crypto_perp_ohlc_1m_2026-11-12.jsonl.gz
+[B75 rehydrate] DONE downloaded=10 skipped_cold=0 rows_proven=2649248 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=90884818
+2026-12-13T16:58:40Z rehydrate rc=0
+COMPLETENESS crypto_perp_ohlc_1m_2026-11-03.jsonl.gz {"table":"crypto_perp_ohlc_1m","partition_label":"2026-11-03","tier":"warm","provider_file_id":null,"version_bound":true,"completeness_basis":"source-count-matched","proven":true,"checksum_ok":true,"row_count":264907,"row_count_meaning":"source=exported=downloaded,storedasevidence(data_archive_exact_evidence)","min_ts":"2026-11-03T00:00:00.000Z","max_ts":"2026-11-03T23:59:00.000Z","snapshot_selector":null,"other_objects":[]}
+EOF named_rows=2880 kept=750
+2026-12-13T16:58:41Z done crypto_perp_ohlc_1m_2026-11-03.jsonl.gz rc=0 0 0
+COMPLETENESS crypto_perp_ohlc_1m_2026-11-04.jsonl.gz {"table":"crypto_perp_ohlc_1m","partition_label":"2026-11-04","tier":"warm","provider_file_id":null,"version_bound":true,"completeness_basis":"source-count-matched","proven":true,"checksum_ok":true,"row_count":264960,"row_count_meaning":"source=exported=downloaded,storedasevidence(data_archive_exact_evidence)","min_ts":"2026-11-04T00:00:00.000Z","max_ts":"2026-11-04T23:59:00.000Z","snapshot_selector":null,"other_objects":[]}
+EOF named_rows=2880 kept=750
+2026-12-13T16:58:41Z done crypto_perp_ohlc_1m_2026-11-04.jsonl.gz rc=0 0 0
+COMPLETENESS crypto_perp_ohlc_1m_2026-11-05.jsonl.gz {"table":"crypto_perp_ohlc_1m","partition_label":"2026-11-05","tier":"warm","provider_file_id":null,"version_bound":true,"completeness_basis":"source-count-matched","proven":true,"checksum_ok":true,"row_count":264960,"row_count_meaning":"source=exported=downloaded,storedasevidence(data_archive_exact_evidence)","min_ts":"2026-11-05T00:00:00.000Z","max_ts":"2026-11-05T23:59:00.000Z","snapshot_selector":null,"other_objects":[]}
+EOF named_rows=2880 kept=750
+2026-12-13T16:58:42Z done crypto_perp_ohlc_1m_2026-11-05.jsonl.gz rc=0 0 0
+COMPLETENESS crypto_perp_ohlc_1m_2026-11-06.jsonl.gz {"table":"crypto_perp_ohlc_1m","partition_label":"2026-11-06","tier":"warm","provider_file_id":null,"version_bound":true,"completeness_basis":"source-count-matched","proven":true,"checksum_ok":true,"row_count":264953,"row_count_meaning":"source=exported=downloaded,storedasevidence(data_archive_exact_evidence)","min_ts":"2026-11-06T00:00:00.000Z","max_ts":"2026-11-06T23:59:00.000Z","snapshot_selector":null,"other_objects":[]}
+EOF named_rows=2880 kept=750
+2026-12-13T16:58:43Z done crypto_perp_ohlc_1m_2026-11-06.jsonl.gz rc=0 0 0
+COMPLETENESS crypto_perp_ohlc_1m_2026-11-07.jsonl.gz {"table":"crypto_perp_ohlc_1m","partition_label":"2026-11-07","tier":"warm","provider_file_id":null,"version_bound":true,"completeness_basis":"source-count-matched","proven":true,"checksum_ok":true,"row_count":264960,"row_count_meaning":"source=exported=downloaded,storedasevidence(data_archive_exact_evidence)","min_ts":"2026-11-07T00:00:00.000Z","max_ts":"2026-11-07T23:59:00.000Z","snapshot_selector":null,"other_objects":[]}
+EOF named_rows=2880 kept=0
+2026-12-13T16:58:44Z done crypto_perp_ohlc_1m_2026-11-07.jsonl.gz rc=0 0 0
+COMPLETENESS crypto_perp_ohlc_1m_2026-11-08.jsonl.gz {"table":"crypto_perp_ohlc_1m","partition_label":"2026-11-08","tier":"warm","provider_file_id":null,"version_bound":true,"completeness_basis":"source-count-matched","proven":true,"checksum_ok":true,"row_count":264960,"row_count_meaning":"source=exported=downloaded,storedasevidence(data_archive_exact_evidence)","min_ts":"2026-11-08T00:00:00.000Z","max_ts":"2026-11-08T23:59:00.000Z","snapshot_selector":null,"other_objects":[]}
+EOF named_rows=2880 kept=0
+2026-12-13T16:58:44Z done crypto_perp_ohlc_1m_2026-11-08.jsonl.gz rc=0 0 0
+COMPLETENESS crypto_perp_ohlc_1m_2026-11-09.jsonl.gz {"table":"crypto_perp_ohlc_1m","partition_label":"2026-11-09","tier":"warm","provider_file_id":null,"version_bound":true,"completeness_basis":"source-count-matched","proven":true,"checksum_ok":true,"row_count":264668,"row_count_meaning":"source=exported=downloaded,storedasevidence(data_archive_exact_evidence)","min_ts":"2026-11-09T00:00:00.000Z","max_ts":"2026-11-09T23:59:00.000Z","snapshot_selector":null,"other_objects":[]}
+EOF named_rows=2880 kept=750
+2026-12-13T16:58:45Z done crypto_perp_ohlc_1m_2026-11-09.jsonl.gz rc=0 0 0
+COMPLETENESS crypto_perp_ohlc_1m_2026-11-10.jsonl.gz {"table":"crypto_perp_ohlc_1m","partition_label":"2026-11-10","tier":"warm","provider_file_id":null,"version_bound":true,"completeness_basis":"source-count-matched","proven":true,"checksum_ok":true,"row_count":264960,"row_count_meaning":"source=exported=downloaded,storedasevidence(data_archive_exact_evidence)","min_ts":"2026-11-10T00:00:00.000Z","max_ts":"2026-11-10T23:59:00.000Z","snapshot_selector":null,"other_objects":[]}
+EOF named_rows=2880 kept=750
+2026-12-13T16:58:46Z done crypto_perp_ohlc_1m_2026-11-10.jsonl.gz rc=0 0 0
+COMPLETENESS crypto_perp_ohlc_1m_2026-11-11.jsonl.gz {"table":"crypto_perp_ohlc_1m","partition_label":"2026-11-11","tier":"warm","provider_file_id":null,"version_bound":true,"completeness_basis":"source-count-matched","proven":true,"checksum_ok":true,"row_count":264960,"row_count_meaning":"source=exported=downloaded,storedasevidence(data_archive_exact_evidence)","min_ts":"2026-11-11T00:00:00.000Z","max_ts":"2026-11-11T23:59:00.000Z","snapshot_selector":null,"other_objects":[]}
+EOF named_rows=2880 kept=750
+2026-12-13T16:58:46Z done crypto_perp_ohlc_1m_2026-11-11.jsonl.gz rc=0 0 0
+COMPLETENESS crypto_perp_ohlc_1m_2026-11-12.jsonl.gz {"table":"crypto_perp_ohlc_1m","partition_label":"2026-11-12","tier":"warm","provider_file_id":null,"version_bound":true,"completeness_basis":"source-count-matched","proven":true,"checksum_ok":true,"row_count":264960,"row_count_meaning":"source=exported=downloaded,storedasevidence(data_archive_exact_evidence)","min_ts":"2026-11-12T00:00:00.000Z","max_ts":"2026-11-12T23:59:00.000Z","snapshot_selector":null,"other_objects":[]}
+EOF named_rows=2880 kept=750
+2026-12-13T16:58:47Z done crypto_perp_ohlc_1m_2026-11-12.jsonl.gz rc=0 0 0
+2026-12-13T16:58:47Z END

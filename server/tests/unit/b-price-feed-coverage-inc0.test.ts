@@ -62,7 +62,10 @@ describe('applyXstockEntryTickAge — the ENTRY depth snapshot carries one hones
   it('a DB row older than the tick ⇒ the snapshot is returned unchanged (never looser than today)', () => {
     const s = snap(9_000);
     const r = applyXstockEntryTickAge(s, tick(2_000), NOW);
-    expect(r).toEqual({ ok: true, snapshot: s });
+    // B-STALE-BOOK-DEPTH-REFUSAL P-5: the ok result now also carries both raw ages (records-only). Still the SAME snapshot
+    // object, unchanged — the assertion is strictly stronger than before, not looser.
+    expect(r).toEqual({ ok: true, snapshot: s, rowAgeMs: 9_000, tickAgeMs: 2_000 });
+    expect((r as any).snapshot).toBe(s);
   });
   it('ageReadValid is untouched — an unreadable DB age still fails closed at the consumption check', () => {
     const r = applyXstockEntryTickAge(snap(0, { ageReadValid: false }), tick(500), NOW);

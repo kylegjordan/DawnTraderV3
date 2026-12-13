@@ -211,3 +211,36 @@ export function isXstockVenueTransitionPause(now: Date = new Date()): { paused: 
   if (inside(PAUSE_2015)) return { paused: true, window: '20:15' };
   return { paused: false, window: null };
 }
+
+/**
+ * B-STALE-BOOK-DEPTH-REFUSAL (row 8b, #1085) increment 1 — THE xSTOCK VENUE SESSION AT AN INSTANT, a RECORDED reading.
+ *
+ * WHAT. Which Kraken xStock session `now` falls in, so a refusal row can say whether a quiet book was quiet at 03:00 ET or
+ * at 11:00 ET (pre-audit `B_STALE_BOOK_DEPTH_REFUSAL_PRE_AUDIT.md` §6.4, Langston Step-3 item 7). ⛔ RECORD-ONLY: no gate
+ * reads it. Built only from this file's own helpers, in precedence order:
+ *   weekend close (`isInXstockWeekendClose`) → `weekend_closed`;
+ *   a venue handoff minute (`isXstockVenueTransitionPause`) → `transition_pause`;
+ *   inside [rthOpenMinEt, rthCloseMinEt) (`isXstockLiquidFillWindowET`) → `regular`;
+ *   04:00-20:00 ET otherwise → `extended`; 20:00-04:00 ET → `overnight`.
+ * THE REGULAR-SESSION BOUNDS ARE THE CALLER'S, never hard-coded here: it passes them from `resolveXstockFillSafetyConfig()`
+ * (`fill-safety-config.ts`), and passes `null` when that is unresolved — which returns `null`, never a default.
+ * NOT modelled: US holidays and half-days (`#392`, row 166b1) — a holiday reads as its weekday session, and the value says
+ * nothing about whether the venue was open.
+ */
+export type XstockVenueSession = 'regular' | 'extended' | 'overnight' | 'transition_pause' | 'weekend_closed';
+const EXTENDED_OPEN_MIN_ET = 4 * 60;
+const EXTENDED_CLOSE_MIN_ET = 20 * 60;
+
+export function classifyXstockVenueSession(
+  now: Date,
+  rthOpenMinEt: number | null | undefined,
+  rthCloseMinEt: number | null | undefined,
+): XstockVenueSession | null {
+  if (!Number.isFinite(rthOpenMinEt) || !Number.isFinite(rthCloseMinEt)) return null;
+  if (isInXstockWeekendClose(now)) return 'weekend_closed';
+  if (isXstockVenueTransitionPause(now).paused) return 'transition_pause';
+  if (isXstockLiquidFillWindowET(rthOpenMinEt as number, rthCloseMinEt as number, now)) return 'regular';
+  const { hour, minute } = getETParts(now);
+  const m = hour * 60 + minute;
+  return m >= EXTENDED_OPEN_MIN_ET && m < EXTENDED_CLOSE_MIN_ET ? 'extended' : 'overnight';
+}
