@@ -1,0 +1,21 @@
+19c P4 - one-off re-read of xstock_perp_ticker_snap 2026-04 under the seen= filter (p4_filter.py v2, sha d1953e97...)
+Run 2026-12-13 ~17:31Z on staging as deploy, into its own dir /home/deploy/ic19c_p4x (deleted after); appended nothing to
+quotes.csv, symstats.csv or objects.csv. Script: same rehydrate call as p4_job.sh, then the job's grep -F of the six named
+products piped into p4_filter.py with throwaway outputs.
+
+rehydrate rc=0; manifest warm=1 cold=0; rows(unproven)=36203; completeness=unverified-legacy; checksum=OK; bytes=430481
+object sha256 dfcc45f543b1d4b77b455a52a0c6ef2694db72086fd6336b388e3c7cfa39401b
+lines=36203 (= manifest rows)
+first 2026-04-30T22:39:56.748Z  last 2026-04-30T23:59:59.932Z
+per_symbol PF_AAPLXUSD 3526, PF_CRCLXUSD 3585, PF_GLDXUSD 3646, PF_GOOGLXUSD 3622, PF_HOODXUSD 3611, PF_MSTRXUSD 3711,
+           PF_NVDAXUSD 3537, PF_QQQXUSD 3669, PF_SPYXUSD 3712, PF_TSLAXUSD 3584
+filter: seen=21650 kept=0; pipestatus 0 0 0 0 (zcat, grep, python, grep-of-stderr)
+control: seen equals the sum of the six signal symbols' per_symbol counts (3526+3622+3537+3669+3712+3584 = 21650), so
+the filter read every line of those symbols and kept none.
+symstats: all six signal symbols window_rows 0, both_sides 0; quotes rows written 0.
+
+Reading: the object holds only 22:39:56Z..23:59:59Z of 04-30, after the 13:30-16:00Z opening window, so its one signal
+key (PF_AAPLXUSD 2026-04-30) has no opening-window quote in the archive. Status NO-WINDOW-ROWS (a coverage outcome),
+not INSTRUMENT-FAILED. Posthoc still prints INSTRUMENT-FAILED for it because the main run predates seen=; this file is
+the evidence that settles it. The unverified-legacy flag means rows may be missing inside the stated range (#1195); it
+does not widen the range.
