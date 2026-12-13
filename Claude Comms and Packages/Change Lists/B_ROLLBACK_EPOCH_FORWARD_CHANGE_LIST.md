@@ -194,3 +194,42 @@ It skips locally (no Postgres) and throws in CI if the database cannot be reache
 1. The fee-contract no-op re-run skips the ownership proof. Rationale: nothing moves, so nothing can be buried. The ledger-present and operator-run checks still run.
 2. The synthesis deletes later ledger rows on the cells inside the test transaction. That is the only way to put a 09-15 file "latest" on a database whose backfill already holds the later batches' steps — the same observation you made for commit 1.
 3. `deployed_window = tstzrange(now(), now(), '[]')` for an operator-run row: a point window at the moment of the run.
+
+---
+
+# COMMIT 2b (P9 — the ledger-drop guard) — Step 4
+
+## HEADER
+- **Batch:** B-ROLLBACK-EPOCH-FORWARD (row 121, #1045), change-class architecture. P9 of the plan (pre-audit §5, ← A7).
+- **Graded ref:** `origin/migration/aws-supabase` at the sha in the dispatch.
+
+## WHAT CHANGED (3 files)
+| file | change |
+|---|---|
+| `2026-12-07-b-epoch-parity-fence-a-rollback.sql` | a `DO $guard$` block BEFORE the `DROP TABLE`: (1) refuses while any `deployed_at_basis = 'operator-run'` row exists (the plan's P9); (2) refuses while `2026-12-13-b-epoch-ledger-basis-check.sql` is still in `_migrations`. Header names both and the export command |
+| `2026-12-13-b-epoch-ledger-basis-check-rollback.sql` | one header line: run it BEFORE fence-a's rollback |
+| `b-rollback-epoch-forward-db.test.ts` | three new cases on the real database, below |
+
+## THE HUNK
+```sql
+DO $guard$
+DECLARE n int;
+BEGIN
+  IF to_regclass('public.calibration_epoch_boundaries') IS NOT NULL THEN
+    SELECT count(*) INTO n FROM calibration_epoch_boundaries WHERE deployed_at_basis = 'operator-run';
+    IF n <> 0 THEN RAISE EXCEPTION '... % operator-run ledger row(s) exist; export them first ...', n; END IF;
+  END IF;
+  SELECT count(*) INTO n FROM _migrations WHERE name = '2026-12-13-b-epoch-ledger-basis-check.sql';
+  IF n <> 0 THEN RAISE EXCEPTION '... basis-check.sql is still applied; run ...basis-check-rollback.sql first'; END IF;
+END $guard$;
+DROP TABLE calibration_epoch_boundaries;
+```
+
+## TESTS (CI Postgres, each inside BEGIN … ROLLBACK)
+1. **operator-run row present** — feed-sanity's shipped rollback writes one; fence-a's rollback refuses with the operator-run message; under a savepoint the ledger table still exists.
+2. **basis-check still applied** — on the migrated database (asserted: 0 operator-run rows, basis-check row present) it refuses naming the basis-check rollback.
+3. **positive control** — A2's rollback, then basis-check's, then fence-a's (the documented order): it runs, the ledger table is gone, fence-a's `_migrations` row is gone. ★ First execution of fence-a's rollback in CI (row 99 Step 6 ran it on a scratch copy).
+
+## JUDGEMENT CALL — PLEASE ATTACK
+- **Guard (2) is beyond the plan's P9 text** (folded, disposition 1). Without it, dropping the ledger takes basis-check's widened CHECK with it while basis-check's `_migrations` row stays, so a re-apply of fence-a recreates the four-value CHECK and skips basis-check; every one of the nine rollbacks then refuses ("operator-run basis"). Fail-closed, not silent, but a broken re-apply. The guard makes the right order the only one that runs.
+- The positive control takes ACCESS EXCLUSIVE locks on `closed_trades`, `active_open_positions` and `vts_open_trades` for the length of one transaction while other DB test files run in parallel; the file's own `lock_timeout = '5s'` bounds the wait.

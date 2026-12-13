@@ -255,4 +255,59 @@ describe.skipIf(!DB)('B-ROLLBACK-EPOCH-FORWARD — the nine epoch-moving rollbac
       });
     });
   }
+
+  // P9 (pre-audit A7): fence-a's rollback drops the ledger table. It must refuse while the table holds a row only a
+  // hand-run rollback wrote, and while the basis-check migration that widened the table's CHECK is still applied.
+  describe('2026-12-07-b-epoch-parity-fence-a-rollback.sql — the ledger-drop guard', () => {
+    const FENCE_A_RB = '2026-12-07-b-epoch-parity-fence-a-rollback.sql';
+    const BASIS = '2026-12-13-b-epoch-ledger-basis-check.sql';
+    const operatorRunRows = async (): Promise<number> => Number((await client.query(
+      `SELECT count(*)::int AS n FROM calibration_epoch_boundaries WHERE deployed_at_basis = 'operator-run'`)).rows[0].n);
+    const tableExists = async (): Promise<boolean> =>
+      (await client.query(`SELECT to_regclass('public.calibration_epoch_boundaries') IS NOT NULL AS e`)).rows[0].e;
+
+    it('REFUSES while an operator-run ledger row exists, and drops nothing', async () => {
+      const sql = body(FENCE_A_RB);
+      const c = CASES[0];
+      await client.query('BEGIN');
+      try {
+        await synthesize(c);
+        await client.query(body(c.rollback)); // writes one operator-run row through the shipped rollback itself
+        expect(await operatorRunRows()).toBeGreaterThan(0);
+        await client.query('SAVEPOINT guard');
+        await expect(client.query(sql)).rejects.toThrow(/operator-run ledger row\(s\) exist/);
+        await client.query('ROLLBACK TO SAVEPOINT guard');
+        expect(await tableExists()).toBe(true);
+      } finally {
+        await client.query('ROLLBACK');
+      }
+    });
+
+    it('REFUSES while the basis-check migration is still applied (its rollback runs first)', async () => {
+      const sql = body(FENCE_A_RB);
+      await client.query('BEGIN');
+      try {
+        expect(await operatorRunRows(), 'the migrated CI database holds no operator-run row').toBe(0);
+        expect(await migrationRows(BASIS), `${BASIS} is applied on the migrated CI database`).toBe(1);
+        await expect(client.query(sql)).rejects.toThrow(/basis-check\.sql is still applied/);
+      } finally {
+        await client.query('ROLLBACK');
+      }
+    });
+
+    it('POSITIVE CONTROL: with no operator-run row and the A2 and basis-check rollbacks done, it runs and drops the ledger', async () => {
+      await client.query('BEGIN');
+      try {
+        // the documented order: deploy A2's rollback runs before fence-a's (its header), basis-check's before fence-a's (P9)
+        await client.query(body('2026-12-07-b-epoch-parity-fence-a2-shadow-source-rollback.sql'));
+        await client.query(body('2026-12-13-b-epoch-ledger-basis-check-rollback.sql'));
+        expect(await migrationRows(BASIS)).toBe(0);
+        await client.query(body(FENCE_A_RB));
+        expect(await tableExists()).toBe(false);
+        expect(await migrationRows('2026-12-07-b-epoch-parity-fence-a.sql')).toBe(0);
+      } finally {
+        await client.query('ROLLBACK');
+      }
+    });
+  });
 });
