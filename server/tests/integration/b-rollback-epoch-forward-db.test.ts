@@ -309,9 +309,8 @@ describe.skipIf(!DB)('B-ROLLBACK-EPOCH-FORWARD — the nine epoch-moving rollbac
         await client.query('BEGIN');
         try {
           const cell = (await client.query(
-            `SELECT source, asset_class, kd207_verdict, max(to_epoch)::int AS top
-               FROM calibration_epoch_boundaries GROUP BY source, asset_class, kd207_verdict
-              ORDER BY source, asset_class LIMIT 1`)).rows[0];
+            `SELECT DISTINCT ON (source, asset_class) source, asset_class, kd207_verdict, to_epoch AS top
+               FROM calibration_epoch_boundaries ORDER BY source, asset_class, to_epoch DESC LIMIT 1`)).rows[0];
           expect(cell, 'the migrated CI database holds at least one ledger cell').toBeTruthy();
           await client.query(
             `INSERT INTO calibration_epoch_boundaries
