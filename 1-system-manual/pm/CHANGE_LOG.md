@@ -1085,3 +1085,4 @@
 | 2026-12-10T22:15Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § PM Claude (CC-PM) — crew tooling only (PM rule 8) | KD-232 | 1-system-manual/pm/archive/plan/2026-12.md (7a97f1edc) |
 | 2026-12-10 | plan | MASTER_PLAN §2 PM item 2 and SPRINT_TO_LIVE_PLAN 'clear the plates (PM Claude)' row 3: B-WORKFLOW-TRIM placed after B-PM-DISCIPLINE, Step 1 after T18 at the resume; Langston's HOME, observation-window and baseline-before-install conditions written into the row (1580709435729387591) | KD-232 | - |
 | 2026-12-11 | resume | Usage stop of 2026-12-07 lifted at the weekly reset; crew resumed on recorded batches; Langston on | Kyle 12-10 | MEMORY_PM CURRENT POSITION |
+| 2026-12-13 | decision | KD-233: Kyle approves the ~350k session window (B-TOKEN-ECONOMY OBJ-2 (a)+(d)); lands after Infra's CC-INFRA id diff and PM's compaction-loop.py fix clear Langston's last condition | DECISIONS.md KD-233 | - |
