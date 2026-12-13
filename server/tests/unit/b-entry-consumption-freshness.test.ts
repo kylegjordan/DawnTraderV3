@@ -169,7 +169,8 @@ describe('the production seam and durable contract', () => {
   it('one final guard dominates the active engine openOrder call with no await, config reread, or PASS log before it', () => {
     expect(engine.match(/this\.orderPlacer\.openOrder\(/g)).toHaveLength(1); // positive control: sole active-engine boundary exists
     const guard = engine.indexOf('const _consumption = assessConsumptionFreshness(_gate.snapshot, _gate.warmthMaxAgeMs);');
-    const block = engine.indexOf("return { opened: false, stage: 'CONSUMPTION_FRESHNESS'", guard);
+    // B-OPEN-REFUSAL-DURABLE-ROW P5: the refusal return is now multi-line (it carries the xStock feed readings).
+    const block = engine.indexOf("opened: false, stage: 'CONSUMPTION_FRESHNESS', reason: _consumption.reason,", guard);
     const order = engine.indexOf('const _openFillPromise = this.orderPlacer.openOrder({', guard);
     const passLog = engine.indexOf('[CONSUMPTION_PASS]', guard);
     // B-SYMBOL-CLASS-IDENTITY G2b r2: the await now assigns a `let` declared before the fee-refusal try,

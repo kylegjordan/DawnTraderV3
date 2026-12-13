@@ -28,7 +28,8 @@ describe('#1250 — argument provenance, per call site', () => {
   });
   it('both durable writes, the audit and the admitted archive read the CARRIED levels', () => {
     expect((E.match(/stopLoss: _carriedStop\.toString\(\), \/\/ #1250/g) ?? []).length).toBe(2);
-    expect(E).toContain("decision: 'OPENED',\n        entryPrice: actualEntryPrice.toString(),\n        stopPrice: _carriedStop.toString(),");
+    // B-OPEN-REFUSAL-DURABLE-ROW P3: the OPENED audit write moved into the `_openedAudit` payload the choke-point writer books.
+    expect(E).toContain("_openedAudit = {\n        entryPrice: actualEntryPrice.toString(),\n        stopPrice: _carriedStop.toString(),");
     expect(E).toContain('riskAmount: (quantity * Math.abs(actualEntryPrice - _carriedStop)).toFixed(2)');
     expect(E).toContain('entryPrice: actualEntryPrice, stopPrice: _carriedStop, targetPrice: _carriedTarget, ...(_levelRec ?? {}),');
     expect((E.match(/takeProfit: _carriedTarget\.toString\(\),/g) ?? []).length).toBe(2);

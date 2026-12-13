@@ -274,6 +274,8 @@
 2026-12-06-b-netev-refusal-outcome.sql
 2026-12-07-b-epoch-parity-fence-a.sql
 2026-12-07-b-epoch-parity-fence-a2-shadow-source.sql
+2026-12-07-b-open-refusal-enum.sql
+2026-12-07-b-open-refusal-durable-row.sql
 2026-12-11-b-xstock-bar-availability-window-r2doubleprime.sql
 2026-12-13-b-vts-replay-gaps-open-trade-wait.sql
 2026-12-13-b-vts-replay-gaps-correlation-skip.sql

@@ -333,13 +333,25 @@ import { captureShadowEvReject } from './data-archive/refusal-capture.js'; // B-
  * Every post-guardrail early-exit now returns a labelled `{opened:false, stage, reason}`,
  * so a sized signal can NEVER again vanish unaccounted (the I3 invariant reconciles).
  */
+// B-OPEN-REFUSAL-DURABLE-ROW (#1083) P1: what an outcome carries to the ONE writer at the promotion choke point.
+// `attempted`: did this outcome follow a counted attempt (`recordAttempt`) — `false` pre-attempt, `true` after, `null` only
+// where it is unknowable (a throw escaping `processSignal`, pre-audit §6(iii)). `stageKind`: the producer's typed kind
+// beside its reason (never parsed from the reason). `audit`: the row fields only the producing site holds (guardrail
+// code/detail, sizing, the xStock readings); column types flow from the schema.
+export type OpenAuditPayload = Partial<Pick<InsertExecutionAttemptAudit,
+  'blockReason' | 'blockDetail' | 'entryPrice' | 'stopPrice' | 'targetPrice' | 'confidence' | 'portfolioValue' |
+  'riskAmount' | 'positionSize' | 'frameAgeMs' | 'updateAgeMs' | 'cohortT' | 'cohortWarm' | 'feedReadEnabled'>>;
 export type OpenOutcome =
-  | { opened: true; tradeId: string }
+  // B-OPEN-REFUSAL-DURABLE-ROW P9 (#1083, pre-audit §11): `postOpenError` marks an open that threw AFTER both rows existed
+  // (POST_OPEN_THROW) — still OPENED, and its message lands in the row's `error_text` so the S5 query can print the
+  // diagnostic line §11 asks for. Absent on every clean open.
+  | { opened: true; tradeId: string; attempted?: boolean | null; audit?: OpenAuditPayload; postOpenError?: string }
   // B-RTB-PROMOTION-RETRY-STORM P2: a GUARDRAIL_BLOCK carries the guardrail's own result code,
   // so the promotion classifier (promotion-outcome-class.ts) can tell a cash refusal from a
   // config refusal without parsing the reason string. Absent on every other stage. `arm` tells the classifier which entry
   // arm refused an ENTRY_GEOMETRY (the maker limit is the plan's own; a taker fill is the market).
-  | { opened: false; stage: OpenFailStage; reason: string; code?: TradeSafetyResultCode; arm?: 'maker' | 'taker' };
+  | { opened: false; stage: OpenFailStage; reason: string; code?: TradeSafetyResultCode; arm?: 'maker' | 'taker';
+      attempted?: boolean | null; stageKind?: string; audit?: OpenAuditPayload };
 /**
  * B-SYMBOL-CLASS-IDENTITY G2b r2 (Langston 1577611012897640470): the fee leaf could not price the
  * carried class — an invalid stamp, or the per-class friction read itself threw. Thrown ONLY by
@@ -361,6 +373,116 @@ export type DepthGateRefusalKind =
   | 'depth_gate_config_missing' | 'venue_transition_pause' | 'depth_verdict' | ColdTickKind
   | Exclude<WarmthKind, 'warm'> | 'insufficient_depth'
   | `one_sided_book:${Exclude<WarmthKind, 'warm'>}` | `hollow_book:${string}` | 'implausible_spread_entry';
+/**
+ * B-OPEN-REFUSAL-DURABLE-ROW P5 (#1083, pre-audit §9 binding 3): the depth-gate kinds whose open-refusal row carries the
+ * three xStock feed readings. In: `stale_book`, `no_book` (Langston J1) and the hollow kinds that ask a feed-or-market
+ * question (`absent_bid`, `absent_ask`, `spread_blown`). Out: the reference-relative hollow kinds (`bid_collapsed`,
+ * `ask_spiked`, `mark_deviation`) and `feed_burst` on its own (binding 2). A judgement call named for Langston.
+ */
+const FEED_READING_DEPTH_KINDS: ReadonlySet<string> = new Set([
+  'stale_book', 'no_book', 'hollow_book:absent_bid', 'hollow_book:absent_ask', 'hollow_book:spread_blown',
+]);
+export function depthKindTakesFeedReadings(kind: DepthGateRefusalKind): boolean {
+  return FEED_READING_DEPTH_KINDS.has(kind);
+}
+
+/**
+ * B-OPEN-REFUSAL-DURABLE-ROW P5 (#1083, pre-audit §9 binding 3): the three xStock feed readings recorded on an attached
+ * refusal row and, as the control, on an OPENED xStock row. Read-only module reads; reading them changes no gate input.
+ *  1. frame age  = now − `raw.atMs` (when a frame last arrived);
+ *  2. update age = now − the symbol's last ticker UPDATE receipt (when the quote last changed);
+ *  3. cohort T   = distinct symbols updated in the trailing 60 s — recorded only once that count is warm, else NULL with
+ *     `cohortWarm=false` (a distinct-symbol count, so one chatty name cannot hold it up — the #994 discriminator).
+ * ⛔ An absent input writes NULL, never `now − 0` (#546). `feedReadEnabled` is recorded on hollow-book rows only; a
+ * missing book-state row (its read throws, rule 15) records NULL and warns — the row is never refused for it.
+ */
+export function readXstockFeedReadings(symbol: string, hollow: boolean, nowMs: number = Date.now()): OpenAuditPayload {
+  const tick = getLatestEquityTick(symbol);
+  const atMs = tick?.raw?.atMs;
+  const updateAtMs = getEquityTickerUpdateAtMs(symbol);
+  const warm = isEquityTickingCountWarm(nowMs);
+  const out: OpenAuditPayload = {
+    frameAgeMs: typeof atMs === 'number' && Number.isFinite(atMs) ? Math.max(0, nowMs - atMs) : null,
+    updateAgeMs: updateAtMs === null ? null : Math.max(0, nowMs - updateAtMs),
+    cohortWarm: warm,
+    cohortT: warm ? countEquitySymbolsUpdatedSince(nowMs - EQUITY_TICKING_WINDOW_MS) : null,
+  };
+  if (hollow) {
+    try {
+      out.feedReadEnabled = resolveBookStateConfigSync().feedReadEnabled;
+    } catch (e) {
+      console.warn(`[B-OPEN-REFUSAL-DURABLE-ROW][FEED_READ_ENABLED_UNREAD] ${symbol}: ${e instanceof Error ? e.message : String(e)} — recorded NULL`);
+      out.feedReadEnabled = null;
+    }
+  }
+  return out;
+}
+
+/**
+ * B-OPEN-REFUSAL-DURABLE-ROW P2 (#1083, pre-audit §6(i)): rows the one writer failed to insert, keyed
+ * `${decision}|${attempted}` (attempted ∈ true|false|null). Process-wide like the counter it reconciles against
+ * (`rtbMetricsService` has no mode key), and reset only by a restart. The identity adds back `lost(REFUSED,true)` to A and
+ * `lost(·,null)` to N.
+ */
+const promotionAuditLost = new Map<string, number>();
+export function getPromotionAuditLost(): Record<string, number> {
+  return Object.fromEntries(promotionAuditLost);
+}
+
+/**
+ * B-OPEN-REFUSAL-DURABLE-ROW P2 (#1083): the row for one committed promotion, as a pure function of what the choke point
+ * holds. Decision map (scope BLOCKER-1): opened → OPENED; GUARDRAIL_BLOCK → BLOCKED with `block_reason` exactly as before;
+ * every other outcome → REFUSED with `block_reason` NULL and the stage in `open_fail_stage`. No outcome (the open threw)
+ * → REFUSED, stage `OPEN_THREW`, attempted NULL, stage_kind NULL; a throw AFTER an outcome (the classifier) writes from
+ * the real outcome with the RESTORE_CHEAP verdict it was charged. A REFUSED row carries the outcome's human reason in
+ * `block_detail` (text, never a key — the key is `stage_kind`). An absent attempt id writes NULL and warns.
+ */
+export function buildPromotionAttemptRow(
+  mode: 'paper' | 'live', signal: any, outcome: OpenOutcome | null, verdict: PromotionVerdict,
+  finalizeResult: string | null, openThrew: unknown,
+): InsertExecutionAttemptAudit {
+  const decision: 'OPENED' | 'BLOCKED' | 'REFUSED' =
+    outcome === null ? 'REFUSED' : outcome.opened ? 'OPENED' : outcome.stage === 'GUARDRAIL_BLOCK' ? 'BLOCKED' : 'REFUSED';
+  const rawId = signal?.signalId;
+  const signalId = typeof rawId === 'string' && rawId.length > 0 ? rawId : null;
+  if (signalId === null) {
+    console.warn(`[B-OPEN-REFUSAL-DURABLE-ROW][AUDIT_SIGNAL_ID_ABSENT] ${signal?.symbol} decision=${decision}: no attempt id on the signal; audit row written with signal_id NULL`);
+  }
+  const audit: OpenAuditPayload = outcome?.audit ?? {};
+  const row: InsertExecutionAttemptAudit = {
+    mode,
+    symbol: signal.symbol,
+    strategy: signal.strategy,
+    signalId,
+    decision,
+    ...audit,
+    rtbRowId: signal?.id == null ? null : String(signal.id),
+    promotionVerdict: verdict,
+    finalizeResult,
+    assetClass: asValidAssetClass(signal?.metadata?.assetClass),
+    errorText: openThrew === undefined ? null : (openThrew instanceof Error ? openThrew.message : String(openThrew)),
+  };
+  if (outcome === null) {
+    row.openFailStage = 'OPEN_THREW';
+    row.stageKind = null;
+    row.attempted = null;
+  } else if (outcome.opened) {
+    row.tradeId = outcome.tradeId;
+    row.openFailStage = null;
+    row.attempted = outcome.attempted ?? null;
+    if (row.errorText == null && outcome.postOpenError !== undefined) row.errorText = outcome.postOpenError;
+  } else {
+    row.openFailStage = outcome.stage;
+    row.stageKind = outcome.stageKind ?? null;
+    row.attempted = outcome.attempted ?? null;
+    if (decision === 'REFUSED') {
+      row.blockReason = null;
+      row.blockDetail = outcome.reason;
+    }
+  }
+  return row;
+}
+
 type OpenDepthGateResult =
   | { pass: false; reason: string; kind: DepthGateRefusalKind; snapshot: DepthSnapshot | null; warmthMaxAgeMs: null }
   | { pass: true; reason: 'ok'; snapshot: DepthSnapshot; warmthMaxAgeMs: number };
@@ -407,6 +529,7 @@ import { isInCryptoRecorderUniverse, isCryptoRecorderSymbolConnectionLive } from
 // P19-B6.6 (#236): xStock price-discovery-liveness — the 2nd half of the fill-time
 // "is the book real?" guard, called at the open seam AFTER the depth gate passes.
 import { evaluateXstockPriceLiveness } from '../asset_classes/xstock_spot/price-liveness.js';
+import { resolveBookStateConfigSync } from '../asset_classes/xstock_spot/book-state-config.js';
 // B-4.5: fees are DB-governed per asset class — resolved per symbol at the
 // fill sites via the single cost-model merge (no static fee field).
 import { getFrictionForAssetClass } from '../core/math/cost-model.js';
@@ -434,7 +557,10 @@ import {
 // `8a-P3` — the crypto touch readers, now ONE shared module (`B-RTB-REFRESH-LIVE-PRICE`, Langston C8: this engine's and the
 // VTS's copies were identical in content); the book read is IN-MEMORY, not a venue call.
 import { CRYPTO_TOUCH_READERS } from './execution/crypto-touch-readers.js';
-import { getLatestEquityTick, isCurrentEquityTickerFrame, type EquityTickRaw } from './passive-archive/equity-spot-archiver.js'; // P19-B8.5 xstock marks — the equities-feed venue leg
+import {
+  getLatestEquityTick, isCurrentEquityTickerFrame, type EquityTickRaw,
+  getEquityTickerUpdateAtMs, isEquityTickingCountWarm, countEquitySymbolsUpdatedSince, EQUITY_TICKING_WINDOW_MS,
+} from './passive-archive/equity-spot-archiver.js'; // P19-B8.5 xstock marks — the equities-feed venue leg
 import {
   gradePaperXstockExitQuote,
   type PaperXstockExitFillProof,
@@ -7108,19 +7234,28 @@ export class ActiveExecutionEngine {
         // here must not leave the claim held, so the finalize sits in `finally`. A throw is charged (never dropped).
         let outcome: OpenOutcome | null = null;
         let verdict: PromotionVerdict = 'RESTORE_CHEAP';
+        // B-OPEN-REFUSAL-DURABLE-ROW P2 (pre-audit §6(iii)): hoisted so the one writer below can read them — `_fin` is
+        // block-scoped and absent when finalize throws (⇒ finalize_result NULL); the throw is recorded as error_text.
+        let finalizeResult: string | null = null;
+        let openThrew: unknown = undefined;
         try {
           outcome = await this.executePromotedSignal(signal, admittingRun);
           verdict = classifyOpenOutcome(outcome);
         } catch (openErr) {
+          openThrew = openErr;
           console.error(`[B-RTB-PROMOTION-RETRY-STORM][OPEN_THREW:${this.mode}] ${signal.symbol}/${signal.strategy} — charged as RESTORE_CHEAP:`, openErr instanceof Error ? openErr.message : openErr);
         } finally {
           try {
             const _fin = await readyToBuyService.finalizePromotion(signal.id, verdict);
+            finalizeResult = String(_fin);
             console.log(`[B-RTB-PROMOTION-RETRY-STORM][FINALIZE:${this.mode}] ${signal.symbol}/${signal.strategy} id=${signal.id} verdict=${verdict} → ${_fin}`);
           } catch (finErr) {
             console.error(`[B-RTB-PROMOTION-RETRY-STORM][FINALIZE:${this.mode}] ${signal.symbol} finalize threw (verdict=${verdict}):`, finErr instanceof Error ? finErr.message : finErr);
           }
         }
+        // B-OPEN-REFUSAL-DURABLE-ROW P2 (#1083): ONE durable row per committed promotion, whatever happened — written here,
+        // after the claim is handed back and before the outcome branch, and nowhere else. Never throws into the promotion.
+        await this.recordPromotionAttemptRow(signal, outcome, verdict, finalizeResult, openThrew);
 
         if (outcome && outcome.opened) {
           // B-PROMOTION-RACE-FIX (#508): this symbol now holds a position — record it so a LATER
@@ -7191,7 +7326,33 @@ export class ActiveExecutionEngine {
    */
   // B-RTB-PROMOTION-RETRY-STORM P2: returns the typed OpenOutcome (the stage the open failed at, plus the guardrail
   // code on a GUARDRAIL_BLOCK) so the promotion loop can classify every failure through promotion-outcome-class.ts.
+  /**
+   * B-OPEN-REFUSAL-DURABLE-ROW P2 (#1083): the single `execution_attempt_audit` writer. Replaces the two inner writes
+   * (guardrail BLOCKED, OPENED) and the engine-gated `logExecutionAttempt` (P3). Non-throwing: a failed insert is
+   * counted in `promotionAuditLost` by (decision, attempted) so the open-failed identity can add back exactly the lost
+   * refused-attempted rows (pre-audit §6(i)). No not-running skip — a promotion that completes after `stop()` began is a
+   * real outcome (§6, "Lost writes").
+   */
+  private async recordPromotionAttemptRow(
+    signal: any, outcome: OpenOutcome | null, verdict: PromotionVerdict, finalizeResult: string | null, openThrew: unknown,
+  ): Promise<void> {
+    let row: InsertExecutionAttemptAudit | null = null;
+    try {
+      row = buildPromotionAttemptRow(this.mode, signal, outcome, verdict, finalizeResult, openThrew);
+      await storage.createExecutionAttemptAudit(row);
+    } catch (err) {
+      const decision = row?.decision ?? (outcome === null ? 'REFUSED' : outcome.opened ? 'OPENED' : outcome.stage === 'GUARDRAIL_BLOCK' ? 'BLOCKED' : 'REFUSED');
+      const attempted = row ? row.attempted : null;
+      const key = `${decision}|${attempted === undefined ? 'null' : String(attempted)}`;
+      promotionAuditLost.set(key, (promotionAuditLost.get(key) ?? 0) + 1);
+      console.error(`[B-OPEN-REFUSAL-DURABLE-ROW][AUDIT_ROW_LOST:${this.mode}] ${signal?.symbol} decision=${decision} attempted=${attempted ?? 'null'} — counted lost (${key}):`, err instanceof Error ? err.message : err);
+    }
+  }
+
   private async executePromotedSignal(signal: any, admittingRun: symbol | undefined): Promise<OpenOutcome> {
+    // B-OPEN-REFUSAL-DURABLE-ROW P1 (pre-audit §6(iii)): set immediately before `processSignal` is entered, so the catch
+    // below can tell a pre-attempt throw (attempted=false) from one that escaped `processSignal` (attempted=null).
+    let enteredProcessSignal = false;
     try {
       const entryPrice = parseFloat(signal.entryPrice);
       const stopPrice = parseFloat(signal.stopPrice);
@@ -7200,7 +7361,7 @@ export class ActiveExecutionEngine {
       const targetPrice = signal.targetPrice != null ? parseFloat(signal.targetPrice) : Number.NaN;
       if (!Number.isFinite(targetPrice) || targetPrice <= 0) {
         console.error(`[B-ENTRY-GATE][INVALID_TARGET] ${signal.symbol}/${signal.strategy}: promoted with no valid target (${String(signal.targetPrice)}) — refused, not opened`);
-        return { opened: false, stage: 'INVALID_TARGET', reason: 'invalid_target' };
+        return { opened: false, stage: 'INVALID_TARGET', reason: 'invalid_target', attempted: false };
       }
       const quantity = signal.quantity ? parseFloat(signal.quantity) : undefined;
       const notional = signal.notional ? parseFloat(signal.notional) : undefined;
@@ -7270,11 +7431,15 @@ export class ActiveExecutionEngine {
       // brittle trade-count-delta inference (which silently mapped EVERY post-guardrail
       // failure to a generic "no new trade created" and hid the actual stage). The
       // openFailed stage+reason now flow straight through to the promote-loop log.
+      enteredProcessSignal = true;
       return await this.processSignal(promotedSignal, admittingRun);
     } catch (error: unknown) {
       // P2: a throw here is classified (OTHER -> RESTORE-CHEAP, charged) rather than silently lost with the row.
+      // B-OPEN-REFUSAL-DURABLE-ROW P1 (pre-audit §6(iii)): before `processSignal` no attempt can have been counted (false);
+      // a throw escaping it may fall before or after its `recordOpenFailed`, so it is unknowable (null — the identity's
+      // bound term N, never added to either side).
       const msg = error instanceof Error ? error.message : String(error);
-      return { opened: false, stage: 'OTHER', reason: `promoted_signal_exception: ${msg}` };
+      return { opened: false, stage: 'OTHER', reason: `promoted_signal_exception: ${msg}`, attempted: enteredProcessSignal ? null : false };
     }
   }
 
@@ -7428,24 +7593,21 @@ export class ActiveExecutionEngine {
         console.error(`[GUARDRAIL_BLOCK][LOG_WRITE_FAILED] ${signal.symbol}: ${logErr?.message ?? logErr}`);
       }
       
-      // Phase 8.8.3-J: Execution Attempt Audit - BLOCKED decision (non-blocking)
-      this.logExecutionAttempt({
-        mode: this.mode,
-        symbol: signal.symbol,
-        strategy: signal.strategy,
-        decision: 'BLOCKED',
-        signalId: this.auditSignalId(signal, 'BLOCKED'),
-        blockReason: riskCheck.code as any,
-        blockDetail: riskCheck.reason,
-        entryPrice: signal.entryPrice.toString(),
-        stopPrice: signal.stopPrice.toString(),
-        targetPrice: signal.targetPrice.toString(),
-        confidence: (signal.confidence * 100).toString(),
-      }).catch(err => console.error('[8.8.3-J][AUDIT_ERROR] Failed to log blocked execution attempt:', err));
-
       // P19-B6.5e: guardrail block already counted via checkGuardrailRisk→recordBlock;
       // label the outcome but do NOT recordOpenFailed (would double-count).
-      return { opened: false, stage: 'GUARDRAIL_BLOCK', reason: riskCheck.reason || riskCheck.code || 'guardrail_block', code: riskCheck.code };
+      // B-OPEN-REFUSAL-DURABLE-ROW P3 (pre-audit §7): the BLOCKED audit row is no longer written here; the same columns
+      // and values ride on the outcome to the one writer at the promotion choke point. `BLOCKED` means what it meant.
+      return {
+        opened: false, stage: 'GUARDRAIL_BLOCK', reason: riskCheck.reason || riskCheck.code || 'guardrail_block', code: riskCheck.code,
+        audit: {
+          blockReason: riskCheck.code as InsertExecutionAttemptAudit['blockReason'],
+          blockDetail: riskCheck.reason,
+          entryPrice: signal.entryPrice.toString(),
+          stopPrice: signal.stopPrice.toString(),
+          targetPrice: signal.targetPrice.toString(),
+          confidence: (signal.confidence * 100).toString(),
+        },
+      };
     }
 
     // B-DB-UNREACHABLE-POSTURE PL-1 (#1260, objective 1): no new position on settings older than the ceiling. Checked
@@ -7732,7 +7894,12 @@ export class ActiveExecutionEngine {
       recordDepthGateBlock(_openClass, _gate.reason); // fine-grained per-class counter (unchanged)
       // P19-B6.5e: ALSO fold into the I3 invariant so the open no longer vanishes from attempts=opened+blocked+openFailed.
       rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'DEPTH_GATE', _gate.reason);
-      return { opened: false, stage: 'DEPTH_GATE', reason: _gate.reason };
+      return {
+        opened: false, stage: 'DEPTH_GATE', reason: _gate.reason, stageKind: _gate.kind,
+        // P5: the feed readings ride only the xStock attach-set kinds; crypto and the out-set kinds carry none (NULL).
+        ...(_openClass === 'xstock_spot' && depthKindTakesFeedReadings(_gate.kind)
+          ? { audit: readXstockFeedReadings(signal.symbol, _gate.kind.startsWith('hollow_book:')) } : {}),
+      };
     }
 
     // P19-B6.6 (#236): price-discovery-LIVENESS — the 2nd half of the fill-time "is the
@@ -7749,7 +7916,8 @@ export class ActiveExecutionEngine {
         console.warn(`[P19-B6.6][LIVENESS_BLOCK:${this.mode}] ${signal.symbol} (${_openClass}) ${_live.reason} — skipping open`);
         recordDepthGateBlock(_openClass, _live.reason); // distinct reason bucket from the depth gate
         rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'LIVENESS_GATE', _live.reason);
-        return { opened: false, stage: 'LIVENESS_GATE', reason: _live.reason };
+        // P5: every liveness token is in the attach set (xStock-only gate).
+        return { opened: false, stage: 'LIVENESS_GATE', reason: _live.reason, stageKind: _live.kind, audit: readXstockFeedReadings(signal.symbol, false) };
       }
     }
 
@@ -7963,7 +8131,10 @@ export class ActiveExecutionEngine {
         `arm=${_consumptionArm} gateAgeMs=${_gate.snapshot.ageMs} elapsedMs=${_consumption.elapsedMs ?? 'invalid'} ` +
         `ageMs=${_consumption.ageMs ?? 'invalid'} limitMs=${_gate.warmthMaxAgeMs} reason=${_consumption.kind}`,
       );
-      return { opened: false, stage: 'CONSUMPTION_FRESHNESS', reason: _consumption.reason };
+      return {
+        opened: false, stage: 'CONSUMPTION_FRESHNESS', reason: _consumption.reason, stageKind: _consumption.kind,
+        ...(_openClass === 'xstock_spot' ? { audit: readXstockFeedReadings(signal.symbol, false) } : {}),
+      };
     }
     _entryBookConsumptionAgeMs = _consumption.ageMs;
     // Invoke the port before PASS logging: a future live placer may submit synchronously
@@ -8233,6 +8404,9 @@ export class ActiveExecutionEngine {
     // so a later throw (the money-held audit read re-throws a non-refusal error) must not ALSO count TRADE_INSERT_ERROR —
     // that double-counts the attempt — nor report "not opened" for a trade and position that exist.
     let _openedTradeId: string | null = null;
+    // B-OPEN-REFUSAL-DURABLE-ROW P1/P3 (pre-audit §7): the OPENED row's sizing, set the moment the open is counted so a
+    // later post-open throw (POST_OPEN_THROW) carries it too; `portfolioValue` is filled after the money-held read.
+    let _openedAudit: OpenAuditPayload | undefined;
     try {
       // Directive 10.3: Extract signal type fields for persistence.
       // P19-B3b: signalType/patternType/patternStrength are not first-class on
@@ -8743,6 +8917,19 @@ export class ActiveExecutionEngine {
       // [8.8.3-I2] Record successful RTB open in central metrics service (source of truth)
       rtbMetricsService.recordOpen(signal.symbol, signal.strategy);
       _openedTradeId = trade.id;
+      _openedAudit = {
+        entryPrice: actualEntryPrice.toString(),
+        stopPrice: _carriedStop.toString(),
+        targetPrice: _carriedTarget.toString(),
+        confidence: (signal.confidence * 100).toString(),
+        portfolioValue: null,
+        // §17 P-2 / §17.4 C3: the dollars this position risks, a measurement, not a setting. TAKER open: the FILLED
+        // quantity (`quantity` is re-set to the fill's quantity after the depth-walk, so a partial fill is not
+        // overstated) × |fill price − stop|. MAKER left resting at its limit: nothing has filled yet, so it is the
+        // requested, lot-rounded quantity × |limit − stop| — the risk IF it fills (`actualEntryPrice` is the limit).
+        riskAmount: (quantity * Math.abs(actualEntryPrice - _carriedStop)).toFixed(2),
+        positionSize: quantity.toString(),
+      };
 
       // [8.8.3-I1] Also record in I1 diagnostics for detailed event history
       i1RtbDiagnostics.recordOpen(signal.symbol, signal.strategy, trade.id);
@@ -8777,26 +8964,13 @@ export class ActiveExecutionEngine {
         console.warn(`[B-BALANCE-SESSION-PAIRING][AUDIT_MONEY_HELD_NULL] ${signal.symbol}: ${e.reason}`);
         portfolioValue = null;
       }
-      // Phase 8.8.3-J: Execution Attempt Audit - OPENED decision (non-blocking)
-      this.logExecutionAttempt({
-        mode: this.mode,
-        symbol: signal.symbol,
-        strategy: signal.strategy,
-        decision: 'OPENED',
-        entryPrice: actualEntryPrice.toString(),
-        stopPrice: _carriedStop.toString(),
-        targetPrice: _carriedTarget.toString(),
-        confidence: (signal.confidence * 100).toString(),
+      // B-OPEN-REFUSAL-DURABLE-ROW P3: the OPENED row is written by the choke-point writer from `_openedAudit`.
+      _openedAudit = {
+        ..._openedAudit,
         portfolioValue: portfolioValue === null ? null : portfolioValue.toString(),
-        // §17 P-2 / §17.4 C3: the dollars this position risks, a measurement, not a setting. TAKER open: the FILLED
-        // quantity (`quantity` is re-set to the fill's quantity after the depth-walk, so a partial fill is not
-        // overstated) × |fill price − stop|. MAKER left resting at its limit: nothing has filled yet, so it is the
-        // requested, lot-rounded quantity × |limit − stop| — the risk IF it fills (`actualEntryPrice` is the limit).
-        riskAmount: (quantity * Math.abs(actualEntryPrice - _carriedStop)).toFixed(2),
-        positionSize: quantity.toString(),
-        tradeId: trade.id,
-        signalId: this.auditSignalId(signal, 'OPENED'),
-      }).catch(err => console.error('[8.8.3-J][AUDIT_ERROR] Failed to log opened execution attempt:', err));
+        // P5: the OPENED xStock row carries the same three readings as the control (pre-audit §9 binding 3).
+        ...(_openClass === 'xstock_spot' ? readXstockFeedReadings(signal.symbol, false) : {}),
+      };
 
       // P19-B6.5e: the position opened — return the typed success outcome (recordOpen
       // already fired at :2574). This replaces executePromotedSignal's trade-count-delta inference.
@@ -8808,12 +8982,12 @@ export class ActiveExecutionEngine {
       if (_b72cPendingMaker) {
         console.log(`[8a-P4b][MAKER_PLACED:${this.mode}] ${signal.symbol} (${_openClass}): limit=${_b72cLimit} ask=${_b72cRestAsk ?? 'none'} tradeId=${trade.id}`);
       }
-      return { opened: true, tradeId: trade.id };
+      return { opened: true, tradeId: trade.id, audit: _openedAudit };
     } catch (err: any) {
       if (_openedTradeId !== null) {
         // The open is already counted and both rows exist; this throw came from post-open bookkeeping.
         console.error(`[OPEN][POST_OPEN_THROW] ${signal.symbol} tradeId=${_openedTradeId}: ${err?.message ?? err}`);
-        return { opened: true, tradeId: _openedTradeId };
+        return { opened: true, tradeId: _openedTradeId, audit: _openedAudit, postOpenError: String(err?.message ?? err) };
       }
       // [27.F.14.DIAG] DIAGNOSTIC: Trade insert failed
       console.error(`[DB] trade_insert_err {symbol:${signal.symbol}, error:${err.message}}`);
@@ -8874,46 +9048,6 @@ export class ActiveExecutionEngine {
   }
 
   /**
-   * Phase 8.8.3-J: Log execution attempt to audit table (non-blocking)
-   * Records every P3 decision (execution_attempt → OPENED or BLOCKED)
-   * 
-   * Phase 8.8.3-J7.5: Engine-gated - only logs when engine is ACTIVE
-   * This matches Filter Insights behavior where metrics only accumulate while trading
-   */
-  /**
-   * B-NETEV-REFUSAL-INSTRUMENT P-1 (pre-audit N8): the attempt id this execution audit row carries - the id
-   * `generateSignalId` minted in the signal orchestrator and the RTB row holds (`rtb_signals.signal_id`), carried onto the
-   * promoted signal at the promote path. It is the first hop of the refusal -> `execution_attempt_audit.signal_id` ->
-   * `.trade_id` -> `closed_trades.id` join (Step-2 ruling C-3). Until this batch neither audit write passed it, so the
-   * column existed and was never written.
-   * An absent id is NOT refused here: this row records an attempt that already happened, and refusing it would lose the
-   * attempt from the audit as well as the link. It is written with a NULL id and warned, and the NULL row in
-   * `execution_attempt_audit` IS the durable count (`signal_id IS NULL` after this deploy). The fail-closed refusal of an
-   * absent id (pre-audit section 3.6, ruling C-5) binds the refusal and outcome records, whose whole purpose is the link.
-   */
-  private auditSignalId(signal: { signalId?: string; symbol: string }, decision: 'BLOCKED' | 'OPENED'): string | null {
-    const id = signal.signalId;
-    if (typeof id === 'string' && id.length > 0) return id;
-    console.warn(`[B-NETEV-REFUSAL-INSTRUMENT][AUDIT_SIGNAL_ID_ABSENT] ${signal.symbol} decision=${decision}: no attempt id on the signal; audit row written with signal_id NULL`);
-    return null;
-  }
-
-  private async logExecutionAttempt(audit: Omit<InsertExecutionAttemptAudit, 'createdAt'>): Promise<void> {
-    // J7.5: Engine-gated logging - skip if engine not running
-    if (!this.isRunning) {
-      console.log(`[8.8.3-J7][AUDIT_SKIP] Engine not running - skipping execution audit for ${audit.symbol}`);
-      return;
-    }
-    
-    try {
-      await storage.createExecutionAttemptAudit(audit);
-      console.log(`[8.8.3-J][AUDIT] Execution attempt logged: ${audit.decision} for ${audit.symbol}`);
-    } catch (err) {
-      console.error(`[8.8.3-J][AUDIT_ERROR] Failed to log execution attempt:`, err);
-    }
-  }
-
-  /**
    * Phase 37/B6: Process external signal from SignalOrchestrator
    * Public method for SignalOrchestrator to submit signals for execution
    * 
@@ -8934,7 +9068,7 @@ export class ActiveExecutionEngine {
       // Phase 8.8.3-I7-PM-FOCUS: BLOCK_AFTER_STOP diagnostic
       console.log(`[I7-PM-FOCUS][BLOCK_AFTER_STOP] symbol=${signal.symbol} reason="engine_stopped"`);
       console.log(`[PaperExecution:${this.mode}] Cannot process signal - engine not running`);
-      return { opened: false, stage: 'OTHER', reason: 'engine not running' };
+      return { opened: false, stage: 'OTHER', reason: 'engine not running', attempted: false };
     }
 
     // Directive 8.8.4-C.3: Signal origin validation
@@ -8974,14 +9108,14 @@ export class ActiveExecutionEngine {
       const systemContext = await storage.getSystemContext(this.mode);
       if (!systemContext || !systemContext.lastStartedBy) {
         console.error(`[PaperExecution:${this.mode}] No system context or user for ${this.mode} mode`);
-        return { opened: false, stage: 'OTHER', reason: 'no system context / user' };
+        return { opened: false, stage: 'OTHER', reason: 'no system context / user', attempted: false };
       }
 
       const settings = await buildSettingsFromGuardrails(this.mode, systemContext.lastStartedBy);
       
       if (settings.killSwitchTripped) {
         console.log(`[8.8.3-F][RISK_REJECT] Kill switch tripped - signal rejected for ${signal.symbol}`);
-        return { opened: false, stage: 'OTHER', reason: 'kill switch tripped' };
+        return { opened: false, stage: 'OTHER', reason: 'kill switch tripped', attempted: false };
       }
 
       // ══════════════════════════════════════════════════════════════════════════════
@@ -9040,7 +9174,7 @@ export class ActiveExecutionEngine {
         console.error(`[B-SIZING-DEC-RESTORE][STAMP_MISSING_REFUSED] ${signal.symbol}: no valid asset-class stamp at execution entry (${String(signal.metadata?.assetClass)}) — refused, not re-derived from the ticker`);
         rtbMetricsService.recordAttempt(signal.symbol, signal.strategy); // I3 pairing — see the method header
         rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'STAMP_MISSING', 'no valid asset-class stamp at execution entry');
-        return { opened: false, stage: 'STAMP_MISSING', reason: 'no valid asset-class stamp at execution entry — refused, not re-derived' };
+        return { opened: false, stage: 'STAMP_MISSING', reason: 'no valid asset-class stamp at execution entry — refused, not re-derived', attempted: true };
       }
       const _amrClass = _amrStamp;
       // The class is the validated stamp (refused above when absent), so the AMR posture read and gate below run unconditionally.
@@ -9083,7 +9217,7 @@ export class ActiveExecutionEngine {
       });
       if (!gate.allowed) {
         console.log(`[B-5][Paper][AMR_GATE] BLOCK ${signal.symbol}: ${gate.blocks.map(b => b.gate).join(',')} (mode=${gate.mode})`);
-        return { opened: false, stage: 'OTHER', reason: `AMR execution-entry gate block: ${gate.blocks.map(b => b.gate).join(',')}` };
+        return { opened: false, stage: 'OTHER', reason: `AMR execution-entry gate block: ${gate.blocks.map(b => b.gate).join(',')}`, attempted: false };
       }
       
       // 11.7S: Check if signal meets confidence floor for current mode
@@ -9174,7 +9308,7 @@ export class ActiveExecutionEngine {
         } catch (alertErr) {
           console.error('[B-SIZING-DEC-RESTORE][UNSIZED_SIGNAL_REFUSED] alert raise failed (the loud log above stands):', alertErr instanceof Error ? alertErr.message : alertErr);
         }
-        return { opened: false, stage: 'SIZING_INVALID', reason: 'signal arrived unsized — sizing happens at signal birth' };
+        return { opened: false, stage: 'SIZING_INVALID', reason: 'signal arrived unsized — sizing happens at signal birth', attempted: true };
       }
 
       // Note: Directive 11.7R-E hard governance filter applied before sizing (lines 2134-2160)
@@ -9193,7 +9327,9 @@ export class ActiveExecutionEngine {
       
       console.log(`[8.8.3-F][PROCESS] Processing signal for ${signal.symbol} via guardrails_v2 path`);
       // P19-B6.5e: thread the typed open outcome up to executePromotedSignal.
-      return await this.executeSimulatedTrade(signal, settings, admittingRun, i3);
+      // B-OPEN-REFUSAL-DURABLE-ROW P1: every outcome of the open carries whether an attempt was counted before it.
+      const _r = await this.executeSimulatedTrade(signal, settings, admittingRun, i3);
+      return { ..._r, attempted: i3.attempted };
 
     } catch (error) {
       console.error(`[PaperExecution:${this.mode}] Error processing signal for ${signal.symbol}:`, error);
@@ -9201,7 +9337,7 @@ export class ActiveExecutionEngine {
       // P19-B6.5e: a setup-stage throw (settings/storage/AMR import) BEFORE the attempt is not an open-stage openFailed
       // (no recordAttempt fired); it is only labelled. A throw AFTER the attempt was counted gets its third I3 term.
       if (i3.attempted) rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'OTHER', reason);
-      return { opened: false, stage: 'OTHER', reason };
+      return { opened: false, stage: 'OTHER', reason, attempted: i3.attempted };
     }
   }
   

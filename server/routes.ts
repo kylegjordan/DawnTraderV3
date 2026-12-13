@@ -16435,7 +16435,7 @@ Provide specific, actionable recommendations.`,
       const limit = Math.min(parseInt(req.query.limit as string) || 100, 500);
       const symbol = req.query.symbol as string | undefined;
       const strategy = req.query.strategy as string | undefined;
-      const decision = req.query.decision as 'BLOCKED' | 'OPENED' | undefined;
+      const decision = req.query.decision as 'BLOCKED' | 'OPENED' | 'REFUSED' | undefined;
 
       const attempts = await storage.getExecutionAttemptAudits(mode, { limit, symbol, strategy, decision });
       

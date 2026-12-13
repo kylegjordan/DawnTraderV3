@@ -228,7 +228,7 @@ describe('P11 — the null contract, by VALUE: every non-test file that names `p
     'server/services/active-position-sizing.ts': [17, 'ONE HOP: destructured at :188; unreachable with a refused value (P12)'],
     'server/services/trade-safety.ts': [18, 'settings readers: the position-size cap refuses on null; the dormant LPCP body never runs. #1136: the cap math moved into the pure positionSizeVerdict(moneyHeld, ...) (4 out, 1 call in), and affordableNow reads settings.portfolioValue (2 in) and refuses a non-finite or non-positive value'],
     'server/services/pre-execution-validator.ts': [7, 'settings reader: throws on == null (:104)'],
-    'server/services/active-execution-engine.ts': [11, 'audit row (null-safe) and the dry-run diagnostic (null stays absent). #1136: the promotion global-cause read (2) refuses a non-finite or non-positive value as money_held_unavailable'],
+    'server/services/active-execution-engine.ts': [14, 'audit row (null-safe) and the dry-run diagnostic (null stays absent). #1136: the promotion global-cause read (2) refuses a non-finite or non-positive value as money_held_unavailable. B-OPEN-REFUSAL-DURABLE-ROW (+3): the OpenAuditPayload type key, one comment, and the OPENED payload initialised to null before the money-held read fills it (a refusal still records NULL)'],
     'server/services/aj19-max-position-diagnostic.ts': [1, 'optional diagnostic field; receives undefined on a refusal'],
     'server/services/daily-loss-budget.ts': [14, 'the kill switch: getPortfolioBalanceV2, session-paired (Kyle, #632) — not money held'],
     'server/services/command-router.ts': [3, 'dead code (#136)'],

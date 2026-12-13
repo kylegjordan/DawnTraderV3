@@ -368,33 +368,28 @@ async function stopFailedPaperStart(manager: ActivePortfolioManager): Promise<vo
 }
 
 /**
- * Phase 8.8.3-B7.A: Get engine instance by mode for direct reset
- * Used by ActiveSessionResetService when no manager is available
+ * Phase 8.8.3-B7.A: Get the engine instance of THIS mode's manager (session reset, diagnostics).
+ * B-OPEN-REFUSAL-DURABLE-ROW (#1083, pre-audit §12): the lookup is keyed by `mode`. It used to call the
+ * manager getter with no mode (default 'paper'), so a live caller with no live manager received the PAPER
+ * engine. The `global.globalPaperEngine` fallback is deleted: nothing writes that property (routes.ts holds a
+ * module-local const of that name). No manager for the mode => null.
  */
 export function getEngineByMode(mode: 'paper' | 'live'): any | null {
-  const manager = getGlobalActiveEngineManager();
+  const manager = getGlobalActiveEngineManager(mode);
   if (manager && typeof manager.getEngine === 'function') {
     return manager.getEngine();
-  }
-  // Try to get engine from global scope if manager doesn't expose it
-  if (mode === 'paper' && (global as any).globalPaperEngine) {
-    return (global as any).globalPaperEngine;
   }
   return null;
 }
 
 /**
- * Phase 8.8.3-B7.A: Get orchestrator instance by mode for direct reset
- * Used by ActiveSessionResetService when no manager is available
+ * Phase 8.8.3-B7.A: Get the orchestrator of THIS mode's manager. Same #1083 §12 correction as getEngineByMode:
+ * keyed by `mode`, and the never-written `global.globalPaperOrchestrator` fallback is deleted.
  */
 export function getOrchestratorByMode(mode: 'paper' | 'live'): any | null {
-  const manager = getGlobalActiveEngineManager();
+  const manager = getGlobalActiveEngineManager(mode);
   if (manager && typeof manager.getOrchestrator === 'function') {
     return manager.getOrchestrator();
-  }
-  // Try to get orchestrator from global scope if manager doesn't expose it
-  if (mode === 'paper' && (global as any).globalPaperOrchestrator) {
-    return (global as any).globalPaperOrchestrator;
   }
   return null;
 }

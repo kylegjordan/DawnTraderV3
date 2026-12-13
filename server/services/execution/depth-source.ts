@@ -7,8 +7,14 @@
  * fill + the 24/5 depth-sufficiency gate (#295). Per asset class:
  *   - crypto_spot: the LIVE Kraken WS v2 mini-book (depth=10) via the active adapter
  *     `krakenWebSocketAdapter.getBookForFill` — full 10-level ladder + book age.
- *   - xstock_spot: the latest `xstock_spot_ticker_snap` top-of-book (1 level) — the
- *     same ask/bid sizes that already feed the xStock LQ gates — + captured_at age.
+ *   - xstock_spot: the NEWEST `xstock_spot_ticker_snap` row for the symbol, whatever it holds
+ *     (1 level, + captured_at age), with a per-side `verdict` (ok / qty_absent / price_absent)
+ *     and a `crossed` flag — since B-XSTOCK-BID-TRIGGER-RELAND increment A (546cda86e, 2026-10-10).
+ *     The entry depth gate refuses a newest row that is not two-sided. Only a caller passing
+ *     `allowLastTwoSided` (the operator flatten and the portfolio manager's flatten price read)
+ *     falls back to the last complete, uncrossed row. See `getDepthSnapshot`.
+ *     (Header corrected by B-OPEN-REFUSAL-DURABLE-ROW OBJ-6(a); it used to say "the latest
+ *     top-of-book", which read as the last complete row.)
  *
  * Returns `null` when no usable book exists (caller fails-closed). The assessors are
  * PURE (testable) and carry a `reason` string for the loud-block telemetry.

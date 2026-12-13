@@ -238,6 +238,13 @@ export function getLatestEquityTick(symbol: string): EquityTick | null {
   return latestEquityTick.get(symbol.toUpperCase()) ?? null;
 }
 
+/** B-OPEN-REFUSAL-DURABLE-ROW (#1083) P5: when this process last received a ticker UPDATE for one internal symbol
+ *  ('BIIB/USD') — the same receipt clock `T` counts — or null when none has arrived since the process started. Read-only.
+ *  ⛔ null is NOT "just now": the caller writes an absent reading as NULL, never `now − 0`. */
+export function getEquityTickerUpdateAtMs(symbol: string): number | null {
+  return lastTickerUpdateAt.get(symbol.toUpperCase()) ?? null;
+}
+
 /**
  * B-VENUE-QUIET-ALERTING (#526/#994, row 3a1): `T` — how many xStock symbols received a ticker UPDATE (a venue change, never a
  * replayed `snapshot` — r4) in the trailing `windowMs` (receipt time of that update, not the mark time: a quiet market slows the whole universe's frames

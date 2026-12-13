@@ -202,7 +202,7 @@ describe('P5 — the three 2 % target fallbacks are gone (Kyle decision 7)', () 
   it('the ranker ranks a target-less plan last, the shadow pool skips it, the promoted open refuses it', () => {
     expect(rtb).toMatch(/if \(p\.target == null \|\| !Number\.isFinite\(p\.target\)\) return \{ r: -Infinity, pwinFloored: false \}/);
     expect(rtb).toMatch(/const targetPrice = num\(s\.targetPrice\);\s*if \(targetPrice === null\) continue;/);
-    expect(eng).toMatch(/if \(!Number\.isFinite\(targetPrice\) \|\| targetPrice <= 0\) \{[\s\S]{0,300}return \{ opened: false, stage: 'INVALID_TARGET', reason: 'invalid_target' \}/);
+    expect(eng).toMatch(/if \(!Number\.isFinite\(targetPrice\) \|\| targetPrice <= 0\) \{[\s\S]{0,300}return \{ opened: false, stage: 'INVALID_TARGET', reason: 'invalid_target', attempted: false \}/);
   });
 });
 

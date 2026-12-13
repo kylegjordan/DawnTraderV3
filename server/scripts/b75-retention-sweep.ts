@@ -293,6 +293,12 @@ const PLAIN_RETENTION_TABLES: PlainRetentionTableSpec[] = [
   // it is archived-then-removed, never bare-deleted; the 90-day constant is seeded by the same batch's migration, which
   // lands before this registration runs.
   { table: 'correlation_skip_daily', timestampColumn: 'day_start', retentionConstantName: 'correlation_skip_daily.hot_retention_days', archive: true },
+  // B-OPEN-REFUSAL-DURABLE-ROW (row 8a, #1083, P8): the promotion-attempt record — one row per committed promotion's
+  // open attempt (OPENED / BLOCKED / REFUSED). The paper-standard capture (scripts/analysis/paper_standard/s5_query.sql)
+  // reads it at least every 14 days and keeps each output, so 45 days is three capture intervals of margin; it is
+  // archived-then-removed, never bare-deleted. The 45-day constant is seeded by the same batch's migration
+  // (2026-12-07-b-open-refusal-durable-row.sql), which db:migrate applies before this registration runs.
+  { table: 'execution_attempt_audit', timestampColumn: 'created_at', retentionConstantName: 'execution_attempt_audit.hot_retention_days', archive: true },
 ];
 
 const PLAIN_DELETE_BATCH = 5000;

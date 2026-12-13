@@ -170,11 +170,13 @@ export function epochArmViolations(name: string, sql: string, pendingLedger: rea
 }
 
 describe('B-ROLLBACK-EPOCH-FORWARD P3 — the rollback population', () => {
-  it('positive control: the walk finds both naming forms, 159 + 4 = 163 rollbacks', () => {
+  // B-OPEN-REFUSAL-DURABLE-ROW (#1083) +2: 2026-12-07-b-open-refusal-enum-rollback.sql and
+  // 2026-12-07-b-open-refusal-durable-row-rollback.sql — neither names the epoch nor writes module_constants on updated_by.
+  it('positive control: the walk finds both naming forms, 161 + 4 = 165 rollbacks', () => {
     const names = rollbackFiles().map((f) => f.name);
-    expect(names.filter((n) => n.endsWith('-rollback.sql'))).toHaveLength(159);
+    expect(names.filter((n) => n.endsWith('-rollback.sql'))).toHaveLength(161);
     expect(names.filter((n) => n.endsWith('.rollback.sql'))).toHaveLength(4);
-    expect(names).toHaveLength(163);
+    expect(names).toHaveLength(165);
   });
 
   it('no reversal file hides under another name (revert / undo / down)', () => {
