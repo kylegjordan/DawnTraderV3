@@ -31,6 +31,7 @@ import { makeBackoff, type BackoffPolicy } from './reconnect-policy.js';
 import { addAlert } from '../system-alerts.js';
 import { isInXstockWeekendClose, isXstockLiquidFillWindowET, isXstockVenueTransitionPause } from '../../asset_classes/xstock_spot/market-hours.js';
 import { resolveXstockFillSafetyConfig } from '../../asset_classes/xstock_spot/fill-safety-config.js';
+import { BookGapRings, type GapStats } from '../execution/book-gap-ring.js'; // B-STALE-BOOK-DEPTH-REFUSAL P-4
 
 const WS_URL = 'wss://ws-equities.kraken.com';
 // B69: renamed from 'equity_spot' → 'xstock_spot' (tokenized equity, not real equity)
@@ -227,6 +228,13 @@ const lastTickerUpdateAt = new Map<string, number>();
  *  FLAPS — back to 0 each minute, rising as frames arrive — and can never LATCH warm: a count reset in the same instant it
  *  is read cannot express "a full window has passed since the first update frame". It is a count, not a clock. */
 let firstTickerUpdateAtMs: number | null = null;
+/** B-STALE-BOOK-DEPTH-REFUSAL (row 8b, #1085) P-4 — term 2 for xStock: each symbol's OWN expected gap between ticker UPDATES,
+ *  written beside the ONE `lastTickerUpdateAt` stamp (same clock, same polarity: a replayed `snapshot` never stamps).
+ *  Epoch A = `equitySocketGeneration` (bumped once per socket, `connect()`), so a gap straddling a reconnect is dropped; epoch B
+ *  = a per-symbol episode counter bumped on every `snapshot` frame (the venue sends one per subscribe), so a gap across a
+ *  re-subscribe on the same socket is dropped too. Record-only: no gate reads it. */
+const equityTickGapRings = new BookGapRings('xstock-ticker');
+const equityTickEpoch = new Map<string, number>();
 
 /** Is `T` a reading yet? True once a full `EQUITY_TICKING_WINDOW_MS` has passed since this process's first `update` frame. */
 export function isEquityTickingCountWarm(nowMs: number): boolean {
@@ -275,9 +283,22 @@ export function getEquityTickerUpdateAges(nowMs: number): { symbol: string; ageM
   return out;
 }
 
+/** B-STALE-BOOK-DEPTH-REFUSAL P-4: one xStock symbol's expected ticker-update gap (term 2). Never throws. */
+export function getEquityTickGapStats(symbol: string): GapStats {
+  return equityTickGapRings.stats(symbol.toUpperCase());
+}
+
+/** B-STALE-BOOK-DEPTH-REFUSAL P-6: `feed_symbols_seen` for xStock — distinct symbols that have sent at least one ticker UPDATE
+ *  since this process started. Monotone: only `_resetTickerUpdateClockForTests` clears the map (Langston r2 condition 2). */
+export function countEquitySymbolsSeen(): number {
+  return lastTickerUpdateAt.size;
+}
+
 /** Test-only: the per-symbol update clock. */
 export function _resetTickerUpdateClockForTests(): void {
   lastTickerUpdateAt.clear();
+  equityTickGapRings.resetForTest();
+  equityTickEpoch.clear();
   firstTickerUpdateAtMs = null;
   state.tickerSnapsByType60s = { update: 0, snapshot: 0, other: 0 };
 }
@@ -335,6 +356,9 @@ function parseTickerSnap(data: any, frameType?: string, receipt?: { generation: 
     if (frameType === 'update') {
       lastTickerUpdateAt.set(_sym, _now);
       if (firstTickerUpdateAtMs === null) firstTickerUpdateAtMs = _now;
+      equityTickGapRings.record(_sym, _now, receipt?.generation ?? equitySocketGeneration, equityTickEpoch.get(_sym) ?? 0);
+    } else if (frameType === 'snapshot') {
+      equityTickEpoch.set(_sym, (equityTickEpoch.get(_sym) ?? 0) + 1);
     }
     // B-EXIT-BOOK-AGE-STAMP P1: one predicate, one home. `_bid`/`_ask` are NaN when a side is
     // absent here (not 0 as on the crypto side) and `markKindOf` handles both — NaN > 0 is false.

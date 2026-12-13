@@ -57,6 +57,15 @@ const _CACHE_TTL_MS = 60_000;
 export function _testClearFillSafetyCache(): void { _cache = null; }
 
 /**
+ * B-STALE-BOOK-DEPTH-REFUSAL P-6 (#1085): the cached config WITHOUT a read — for a synchronous RECORDS-ONLY reader (the
+ * open-refusal row's `xstock_venue_session`). Returns the last resolved value while it is inside its TTL, else null; a null
+ * means the caller records NULL, never a default (rule 15). It never triggers or awaits a DB read and drives no decision.
+ */
+export function peekXstockFillSafetyConfigCached(nowMs: number = Date.now()): XstockFillSafetyConfig | null {
+  return _cache && nowMs < _cache.expiresAt ? _cache.value : null;
+}
+
+/**
  * Resolve the xStock fill-safety config from module_constants. Returns `null`
  * (fail-closed) if the row set is missing/incomplete or the lookup throws.
  * Both hits and the fail-closed null are cached (short TTL on null) so the hot

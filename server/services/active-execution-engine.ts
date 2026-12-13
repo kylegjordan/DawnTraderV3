@@ -340,7 +340,11 @@ import { captureShadowEvReject } from './data-archive/refusal-capture.js'; // B-
 // code/detail, sizing, the xStock readings); column types flow from the schema.
 export type OpenAuditPayload = Partial<Pick<InsertExecutionAttemptAudit,
   'blockReason' | 'blockDetail' | 'entryPrice' | 'stopPrice' | 'targetPrice' | 'confidence' | 'portfolioValue' |
-  'riskAmount' | 'positionSize' | 'frameAgeMs' | 'updateAgeMs' | 'cohortT' | 'cohortWarm' | 'feedReadEnabled'>>;
+  'riskAmount' | 'positionSize' | 'frameAgeMs' | 'updateAgeMs' | 'cohortT' | 'cohortWarm' | 'feedReadEnabled' |
+  // B-STALE-BOOK-DEPTH-REFUSAL P-2/P-6 (#1085): the three staleness terms, records-only (pre-audit §6).
+  'bookAgeMs' | 'bookRowAgeMs' | 'bookTickAgeMs' | 'bookGapExpectedMs' | 'bookGapSamples' | 'bookGapExcluded' |
+  'feedLiveSymbolsShort' | 'feedLiveWindowShortMs' | 'feedLiveSymbolsLong' | 'feedLiveWindowLongMs' |
+  'feedTrackedTrustedBooks' | 'feedSymbolsSeen' | 'bookTrustState' | 'xstockVenueSession'>>;
 export type OpenOutcome =
   // B-OPEN-REFUSAL-DURABLE-ROW P9 (#1083, pre-audit §11): `postOpenError` marks an open that threw AFTER both rows existed
   // (POST_OPEN_THROW) — still OPENED, and its message lands in the row's `error_text` so the S5 query can print the
@@ -385,6 +389,71 @@ const FEED_READING_DEPTH_KINDS: ReadonlySet<string> = new Set([
 export function depthKindTakesFeedReadings(kind: DepthGateRefusalKind): boolean {
   return FEED_READING_DEPTH_KINDS.has(kind);
 }
+/**
+ * B-STALE-BOOK-DEPTH-REFUSAL P-7 (#1085, pre-audit §5.4): the CRYPTO depth-gate kinds whose refusal row carries the crypto
+ * feed readings — the three warmth kinds, i.e. the ones that ask "is this book quiet or dead?". The set is widened BY CLASS
+ * (a second set), never by editing the xStock set above or the kind list. Records-only.
+ */
+const CRYPTO_FEED_READING_DEPTH_KINDS: ReadonlySet<string> = new Set(['stale_book', 'no_book', 'thin_book']);
+export function cryptoDepthKindTakesFeedReadings(kind: DepthGateRefusalKind): boolean {
+  return CRYPTO_FEED_READING_DEPTH_KINDS.has(kind);
+}
+
+/**
+ * B-STALE-BOOK-DEPTH-REFUSAL P-5 (#1085, pre-audit §6 term 1): the ages the depth gate actually judged, carried OUT of the
+ * gate for the record. `bookAgeMs` is the age warmth was assessed on (for xStock the larger of the two after the merge);
+ * `bookRowAgeMs` / `bookTickAgeMs` are its xStock parts (NULL for crypto, which has one age). Records-only.
+ */
+export type OpenGateAges = { bookAgeMs: number | null; bookRowAgeMs: number | null; bookTickAgeMs: number | null };
+/**
+ * The pass arm's ages ride beside its snapshot rather than on the result literal: the pass literal is fenced byte-identical
+ * (`b-price-feed-coverage-inc0.test.ts`). A WeakMap keyed on the snapshot object the gate returns, so an entry lives exactly
+ * as long as that snapshot — no growth, no cleanup. Records-only; nothing decides on it.
+ */
+const _gateAgesBySnapshot = new WeakMap<DepthSnapshot, OpenGateAges>();
+/** The ages a depth-gate result carried, from either arm (`undefined` = the gate refused before reading a book). */
+export function depthGateAges(gate: OpenDepthGateResult): OpenGateAges | undefined {
+  if (!gate.pass) return gate.ages;
+  return _gateAgesBySnapshot.get(gate.snapshot);
+}
+/**
+ * B-STALE-BOOK-DEPTH-REFUSAL P-6 (#1085, pre-audit §6 term 3): the two feed-liveness windows per class. Each row records
+ * the window length beside the count (`feed_live_window_*_ms`), so a later change to one of these is visible in the data
+ * rather than silently re-meaning the column. The xStock LONG window is `EQUITY_TICKING_WINDOW_MS` (the cohort's own).
+ */
+const XSTOCK_FEED_LIVE_SHORT_MS = 15_000;
+const CRYPTO_FEED_LIVE_SHORT_MS = 10_000;
+const CRYPTO_FEED_LIVE_LONG_MS = 60_000;
+/**
+ * B-STALE-BOOK-DEPTH-REFUSAL P-6 (#1085, pre-audit §6 term 2): one symbol's expected inter-arrival from its gap ring. A
+ * throwing read records NULL on all three fields and warns — the row is never refused for it (records-only).
+ */
+function readGapStats(
+  cls: 'crypto' | 'xstock', symbol: string, read: () => GapStats,
+): Pick<OpenAuditPayload, 'bookGapExpectedMs' | 'bookGapSamples' | 'bookGapExcluded'> {
+  try {
+    const s = read();
+    return { bookGapExpectedMs: s.expectedMs, bookGapSamples: s.samples, bookGapExcluded: s.excluded };
+  } catch (e) {
+    console.warn(`[B-STALE-BOOK-DEPTH-REFUSAL][GAP_STATS_UNREAD] ${cls} ${symbol}: ${e instanceof Error ? e.message : String(e)} — recorded NULL`);
+    return { bookGapExpectedMs: null, bookGapSamples: null, bookGapExcluded: null };
+  }
+}
+/**
+ * B-STALE-BOOK-DEPTH-REFUSAL P-6 (#1085, pre-audit §6.3): the venue session at the row's instant, from the CACHED
+ * fill-safety window only — never a DB read on the open path. No cached config, or a classifier throw, records NULL
+ * (rule 15: never a default window). Records-only: no gate reads it, and the entry gate itself stays clock-free.
+ */
+function readXstockVenueSession(symbol: string, nowMs: number): string | null {
+  const cfg = peekXstockFillSafetyConfigCached(nowMs);
+  if (!cfg) return null;
+  try {
+    return classifyXstockVenueSession(new Date(nowMs), cfg.liquidFillWindowOpenMinEt, cfg.liquidFillWindowCloseMinEt);
+  } catch (e) {
+    console.warn(`[B-STALE-BOOK-DEPTH-REFUSAL][VENUE_SESSION_UNREAD] ${symbol}: ${e instanceof Error ? e.message : String(e)} — recorded NULL`);
+    return null;
+  }
+}
 
 /**
  * B-OPEN-REFUSAL-DURABLE-ROW P5 (#1083, pre-audit §9 binding 3): the three xStock feed readings recorded on an attached
@@ -396,16 +465,33 @@ export function depthKindTakesFeedReadings(kind: DepthGateRefusalKind): boolean 
  * ⛔ An absent input writes NULL, never `now − 0` (#546). `feedReadEnabled` is recorded on hollow-book rows only; a
  * missing book-state row (its read throws, rule 15) records NULL and warns — the row is never refused for it.
  */
-export function readXstockFeedReadings(symbol: string, hollow: boolean, nowMs: number = Date.now()): OpenAuditPayload {
+export function readXstockFeedReadings(
+  symbol: string, hollow: boolean, nowMs: number = Date.now(), ages?: OpenGateAges,
+): OpenAuditPayload {
   const tick = getLatestEquityTick(symbol);
   const atMs = tick?.raw?.atMs;
   const updateAtMs = getEquityTickerUpdateAtMs(symbol);
   const warm = isEquityTickingCountWarm(nowMs);
+  const cohortT = warm ? countEquitySymbolsUpdatedSince(nowMs - EQUITY_TICKING_WINDOW_MS) : null;
   const out: OpenAuditPayload = {
     frameAgeMs: typeof atMs === 'number' && Number.isFinite(atMs) ? Math.max(0, nowMs - atMs) : null,
     updateAgeMs: updateAtMs === null ? null : Math.max(0, nowMs - updateAtMs),
     cohortWarm: warm,
-    cohortT: warm ? countEquitySymbolsUpdatedSince(nowMs - EQUITY_TICKING_WINDOW_MS) : null,
+    cohortT,
+    // B-STALE-BOOK-DEPTH-REFUSAL P-6 (#1085, pre-audit §6): term 1 = the ages the gate judged (row, tick, and the larger it
+    // used); term 2 = this symbol's own expected ticker-update gap; term 3 = distinct symbols updated over 15 s and 60 s.
+    // The LONG count IS `cohortT` (same function, same window, same warm gate) — Step 7 asserts equality on every row. No
+    // second tick read (the single-read fence). Records-only: nothing here is a gate input.
+    bookAgeMs: ages?.bookAgeMs ?? null,
+    bookRowAgeMs: ages?.bookRowAgeMs ?? null,
+    bookTickAgeMs: ages?.bookTickAgeMs ?? null,
+    feedLiveSymbolsShort: warm ? countEquitySymbolsUpdatedSince(nowMs - XSTOCK_FEED_LIVE_SHORT_MS) : null,
+    feedLiveWindowShortMs: XSTOCK_FEED_LIVE_SHORT_MS,
+    feedLiveSymbolsLong: cohortT,
+    feedLiveWindowLongMs: EQUITY_TICKING_WINDOW_MS,
+    feedSymbolsSeen: countEquitySymbolsSeen(),
+    ...readGapStats('xstock', symbol, () => getEquityTickGapStats(symbol)),
+    xstockVenueSession: readXstockVenueSession(symbol, nowMs),
   };
   if (hollow) {
     try {
@@ -416,6 +502,43 @@ export function readXstockFeedReadings(symbol: string, hollow: boolean, nowMs: n
     }
   }
   return out;
+}
+
+/**
+ * B-STALE-BOOK-DEPTH-REFUSAL P-6/P-8 (#1085, pre-audit §6): the crypto feed readings recorded on an attached crypto row and,
+ * as the control, on every OPENED crypto row. Read-only adapter reads; reading them changes no gate input.
+ *  term 1 = the age the gate judged (`bookAgeMs`; crypto has one age, so the xStock row/tick parts are NULL);
+ *  term 2 = this symbol's own expected book gap (p95 of its ring, NULL under 8 samples);
+ *  term 3 = distinct symbols holding a TRUSTED book stamped inside 10 s and 60 s, read in ONE call off one `now`, with the
+ *           trusted books held as the denominator — a zero denominator is "no books held", never "feed dead" (§6.3).
+ * `bookTrustState` is on every crypto row (P-8). Each read is caught on its own: a throw records NULL and warns, and the
+ * row is never refused for it. The xStock-only columns are absent here, so they write NULL.
+ */
+export function readCryptoFeedReadings(symbol: string, ages?: OpenGateAges, nowMs: number = Date.now()): OpenAuditPayload {
+  let live: { liveShort: number; liveLong: number; trustedBooks: number } | null = null;
+  try {
+    live = krakenWebSocketAdapter.countTrustedBooksUpdatedSince(nowMs - CRYPTO_FEED_LIVE_SHORT_MS, nowMs - CRYPTO_FEED_LIVE_LONG_MS);
+  } catch (e) {
+    console.warn(`[B-STALE-BOOK-DEPTH-REFUSAL][FEED_LIVE_UNREAD] ${symbol}: ${e instanceof Error ? e.message : String(e)} — recorded NULL`);
+  }
+  let trust: string | null = null;
+  try {
+    trust = krakenWebSocketAdapter.getBookTrustState(symbol);
+  } catch (e) {
+    console.warn(`[B-STALE-BOOK-DEPTH-REFUSAL][TRUST_STATE_UNREAD] ${symbol}: ${e instanceof Error ? e.message : String(e)} — recorded NULL`);
+  }
+  return {
+    bookAgeMs: ages?.bookAgeMs ?? null,
+    bookRowAgeMs: null,
+    bookTickAgeMs: null,
+    feedLiveSymbolsShort: live ? live.liveShort : null,
+    feedLiveWindowShortMs: CRYPTO_FEED_LIVE_SHORT_MS,
+    feedLiveSymbolsLong: live ? live.liveLong : null,
+    feedLiveWindowLongMs: CRYPTO_FEED_LIVE_LONG_MS,
+    feedTrackedTrustedBooks: live ? live.trustedBooks : null,
+    ...readGapStats('crypto', symbol, () => krakenWebSocketAdapter.getBookGapStats(symbol)),
+    bookTrustState: trust,
+  };
 }
 
 /**
@@ -499,7 +622,7 @@ export function buildPromotionAttemptRow(
 }
 
 type OpenDepthGateResult =
-  | { pass: false; reason: string; kind: DepthGateRefusalKind; snapshot: DepthSnapshot | null; warmthMaxAgeMs: null }
+  | { pass: false; reason: string; kind: DepthGateRefusalKind; snapshot: DepthSnapshot | null; warmthMaxAgeMs: null; ages?: OpenGateAges }
   | { pass: true; reason: 'ok'; snapshot: DepthSnapshot; warmthMaxAgeMs: number };
 import { normalizeToInternalSymbol, getKrakenRestPair } from '../markets/kraken-symbol-resolver.js';
 import { priceTraceService } from './price-trace-service.js';
@@ -538,6 +661,7 @@ import {
   type ColdTickKind,
   type WarmthKind,
 } from './execution/depth-source.js';
+import type { GapStats } from './execution/book-gap-ring.js';
 // B-CRYPTO-FEED-WATCHDOG (#1232, P7): a crypto witness grades a close only when VOUCHED by a live recorder connection.
 import { decideWitnessVouch, type WitnessVouch } from '../core/trading/witness-vouch.js';
 import { isInCryptoRecorderUniverse, isCryptoRecorderSymbolConnectionLive } from './passive-archive/crypto-spot-archiver.js';
@@ -575,6 +699,7 @@ import { CRYPTO_TOUCH_READERS } from './execution/crypto-touch-readers.js';
 import {
   getLatestEquityTick, isCurrentEquityTickerFrame, type EquityTickRaw,
   getEquityTickerUpdateAtMs, isEquityTickingCountWarm, countEquitySymbolsUpdatedSince, EQUITY_TICKING_WINDOW_MS,
+  getEquityTickGapStats, countEquitySymbolsSeen,
 } from './passive-archive/equity-spot-archiver.js'; // P19-B8.5 xstock marks — the equities-feed venue leg
 import {
   gradePaperXstockExitQuote,
@@ -597,7 +722,8 @@ import { readXstockMarkStalenessConfig, readXstockSigmaCacheConfig, readXstockCo
 // label site calls; the comparator advances ONLY here, after a two_sided verdict at the decision site.
 import { assessBookStateNow, advanceBookStateComparator, clearBookStateComparator, takeChainRefusalBasis, readThresholdBasis, readBookStateComparator, readRiLastMiss, type BookStateNow } from '../asset_classes/xstock_spot/book-state-tracker.js';
 import { resolveEntryYardstick, judgeEntrySpread } from '../asset_classes/xstock_spot/entry-spread-plausibility.js';
-import { isXstockVenueTransitionPause } from '../asset_classes/xstock_spot/market-hours.js';
+import { isXstockVenueTransitionPause, classifyXstockVenueSession } from '../asset_classes/xstock_spot/market-hours.js';
+import { peekXstockFillSafetyConfigCached } from '../asset_classes/xstock_spot/fill-safety-config.js';
 import { newExitRefusalTally, noteRefusal, noteRelease, snapshotExitRefusal, type ExitRefusalEvaluation, type ExitRefusalKind, type ExitRefusalTally } from './exit-refusal-tally.js';
 import { hollowCauseIsReferenceRelative, type BookState } from '../asset_classes/xstock_spot/book-state.js';
 import { getCachedSigma, ensureSigmaFresh, type SigmaCacheConfig } from '../asset_classes/xstock_spot/sigma-rate-cache.js';
@@ -1048,18 +1174,25 @@ export class ActiveExecutionEngine {
     // CARRIES becomes the larger of the row's and the tick's — so warmth below, the consumption check before `openOrder` and
     // `entry_book_age_ms` read one honest age. Crypto is byte-for-byte unchanged. No counter here: the open-path caller is the
     // only writer of `recordDepthGateBlock` for this gate's reasons (the double-increment trap noted below).
+    // B-STALE-BOOK-DEPTH-REFUSAL P-5 (#1085): the xStock row and tick ages are kept beside the merged one. Records-only.
+    let _rowAgeMs: number | null = null;
+    let _tickAgeMs: number | null = null;
     if (assetClass === 'xstock_spot' && snapshot) {
       const _tickAge = applyXstockEntryTickAge(snapshot, getLatestEquityTick(symbol));
       if (!_tickAge.ok) return { pass: false, reason: _tickAge.reason, kind: _tickAge.kind, snapshot: null, warmthMaxAgeMs: null };
       snapshot = _tickAge.snapshot;
+      _rowAgeMs = _tickAge.rowAgeMs;
+      _tickAgeMs = _tickAge.tickAgeMs;
     }
+    // P-5: the age warmth judges below (the merged one for xStock), carried out on every later refusal and on the pass.
+    const _ages: OpenGateAges = { bookAgeMs: snapshot ? snapshot.ageMs : null, bookRowAgeMs: _rowAgeMs, bookTickAgeMs: _tickAgeMs };
     const warmth = assessWarmth(snapshot, 'asks', config);
-    if (!warmth.warm) return { pass: false, reason: warmth.reason, kind: warmth.kind, snapshot: null, warmthMaxAgeMs: null };
+    if (!warmth.warm) return { pass: false, reason: warmth.reason, kind: warmth.kind, snapshot: null, warmthMaxAgeMs: null, ages: _ages };
     // Unreachable: `assessWarmth` returns `no_book` for a null snapshot, so this arm is the type guard only, and a null
     // snapshot is a missing book by definition.
-    if (!snapshot) return { pass: false, reason: warmth.reason, kind: 'no_book', snapshot: null, warmthMaxAgeMs: null };
+    if (!snapshot) return { pass: false, reason: warmth.reason, kind: 'no_book', snapshot: null, warmthMaxAgeMs: null, ages: _ages };
     const suff = assessSufficiency(snapshot, 'asks', orderNotional, config);
-    if (!suff.sufficient) return { pass: false, reason: suff.reason, kind: 'insufficient_depth', snapshot, warmthMaxAgeMs: null };
+    if (!suff.sufficient) return { pass: false, reason: suff.reason, kind: 'insufficient_depth', snapshot, warmthMaxAgeMs: null, ages: _ages };
     // ── B-XSTOCK-FEED-SANITY P9 (`#992`) — THE ENTRY SEAM READS BOTH SIDES, ON KYLE'S RULING. ────────
     // KYLE, 2026-09-03: ONE entry standard applied identically at every hour — *"hold the same standards
     // and protections … if those are not met, then we just don't enter trades in those hours for xStocks
@@ -1080,7 +1213,7 @@ export class ActiveExecutionEngine {
     // one per-reason counter Step 8 reads to say whether this gate fires (Langston Step-4 BLOCKER-1).
     if (assetClass === 'xstock_spot') {
       const bidWarmth = assessWarmth(snapshot, 'bids', config);
-      if (!bidWarmth.warm) return { pass: false, reason: `one_sided_book ${bidWarmth.reason}`, kind: `one_sided_book:${bidWarmth.kind}`, snapshot, warmthMaxAgeMs: null };
+      if (!bidWarmth.warm) return { pass: false, reason: `one_sided_book ${bidWarmth.reason}`, kind: `one_sided_book:${bidWarmth.kind}`, snapshot, warmthMaxAgeMs: null, ages: _ages };
       // The same predicate the exit guard uses, on the same live tick: the pair's own recent quotes only —
       // never a second venue, never the clock, never the session. `unknown` (no comparator yet) and a guard
       // that did not run both PASS: this seam may refuse an entry, never invent one from an absence (`#546`).
@@ -1128,7 +1261,7 @@ export class ActiveExecutionEngine {
           (!_noUsableRef || !hollowCauseIsReferenceRelative(bs.result.reasons))) {
         const _why = `hollow_book ${bs.result.reasons.join('|')}`;
         console.warn(`[B-XSTOCK-FEED-SANITY][ENTRY_GATE] ${symbol}: entry refused — ${_why} inputs=${JSON.stringify(bs.result.inputs)}`);
-        return { pass: false, reason: _why, kind: `hollow_book:${bs.result.decisive}`, snapshot, warmthMaxAgeMs: null };
+        return { pass: false, reason: _why, kind: `hollow_book:${bs.result.decisive}`, snapshot, warmthMaxAgeMs: null, ages: _ages };
       }
       // ⛔⛔ B-XSTOCK-BID-TRIGGER-RELAND increment A, P3 — THE UNHELD-NAME ARM (`entry-spread-plausibility.ts`). Above, a
       // symbol with no comparator reaches only the absent-side arms; here its CURRENT spread (the live tick, the same
@@ -1146,7 +1279,7 @@ export class ActiveExecutionEngine {
             if (_j.refuse) {
               const _why = `implausible_spread_entry spread=${_spread.toFixed(5)} threshold=${_j.threshold.toFixed(5)} yardstick=${_ys.median.toFixed(5)} basis=${_ys.basis}`;
               console.warn(`[B-XSTOCK-BID-TRIGGER-RELAND][ENTRY_GATE] ${symbol}: entry refused — ${_why} n=${_ys.n}`);
-              return { pass: false, reason: _why, kind: 'implausible_spread_entry', snapshot, warmthMaxAgeMs: null };
+              return { pass: false, reason: _why, kind: 'implausible_spread_entry', snapshot, warmthMaxAgeMs: null, ages: _ages };
             }
           } else {
             // Fail-OPEN on absence (#546), labelled — never a silent pass.
@@ -1155,6 +1288,7 @@ export class ActiveExecutionEngine {
         }
       }
     }
+    _gateAgesBySnapshot.set(snapshot, _ages);
     return { pass: true, reason: 'ok', snapshot, warmthMaxAgeMs: config.warmthMaxAgeMs };
   }
   // B72: monitoring interval read at setInterval start from module='active_execution'.
@@ -7895,9 +8029,12 @@ export class ActiveExecutionEngine {
       rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'DEPTH_GATE', _gate.reason);
       return {
         opened: false, stage: 'DEPTH_GATE', reason: _gate.reason, stageKind: _gate.kind,
-        // P5: the feed readings ride only the xStock attach-set kinds; crypto and the out-set kinds carry none (NULL).
+        // P5: the feed readings ride only the attach-set kinds of each class; the out-set kinds carry none (NULL).
+        // B-STALE-BOOK-DEPTH-REFUSAL P-7: crypto's warmth kinds now attach too, and both readers get the ages the gate judged.
         ...(_openClass === 'xstock_spot' && depthKindTakesFeedReadings(_gate.kind)
-          ? { audit: readXstockFeedReadings(signal.symbol, _gate.kind.startsWith('hollow_book:')) } : {}),
+          ? { audit: readXstockFeedReadings(signal.symbol, _gate.kind.startsWith('hollow_book:'), Date.now(), depthGateAges(_gate)) }
+          : _openClass === 'crypto_spot' && cryptoDepthKindTakesFeedReadings(_gate.kind)
+            ? { audit: readCryptoFeedReadings(signal.symbol, depthGateAges(_gate)) } : {}),
       };
     }
 
@@ -8132,7 +8269,9 @@ export class ActiveExecutionEngine {
       );
       return {
         opened: false, stage: 'CONSUMPTION_FRESHNESS', reason: _consumption.reason, stageKind: _consumption.kind,
-        ...(_openClass === 'xstock_spot' ? { audit: readXstockFeedReadings(signal.symbol, false) } : {}),
+        // B-STALE-BOOK-DEPTH-REFUSAL P-7: the gate's ages on both classes; crypto now attaches too.
+        ...(_openClass === 'xstock_spot' ? { audit: readXstockFeedReadings(signal.symbol, false, Date.now(), depthGateAges(_gate)) }
+          : _openClass === 'crypto_spot' ? { audit: readCryptoFeedReadings(signal.symbol, depthGateAges(_gate)) } : {}),
       };
     }
     _entryBookConsumptionAgeMs = _consumption.ageMs;
@@ -8968,7 +9107,9 @@ export class ActiveExecutionEngine {
         ..._openedAudit,
         portfolioValue: portfolioValue === null ? null : portfolioValue.toString(),
         // P5: the OPENED xStock row carries the same three readings as the control (pre-audit §9 binding 3).
-        ...(_openClass === 'xstock_spot' ? readXstockFeedReadings(signal.symbol, false) : {}),
+        // B-STALE-BOOK-DEPTH-REFUSAL P-7: the control population on both classes, with the ages the gate passed on.
+        ...(_openClass === 'xstock_spot' ? readXstockFeedReadings(signal.symbol, false, Date.now(), depthGateAges(_gate))
+          : _openClass === 'crypto_spot' ? readCryptoFeedReadings(signal.symbol, depthGateAges(_gate)) : {}),
       };
 
       // P19-B6.5e: the position opened — return the typed success outcome (recordOpen

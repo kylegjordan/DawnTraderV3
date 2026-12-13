@@ -2554,6 +2554,22 @@ export const executionAttemptAudit = pgTable("execution_attempt_audit", {
   cohortT: integer("cohort_t"), // xStock: symbols updated in the trailing 60 s; NULL until the count is warm
   cohortWarm: boolean("cohort_warm"), // xStock: has a full 60 s passed since the first update frame this process?
   feedReadEnabled: boolean("feed_read_enabled"), // xStock: book-state feed_read_enabled at the refusal
+  // B-STALE-BOOK-DEPTH-REFUSAL P-3 (row 8b, #1085): the recorded depth-refusal readings — RECORD-ONLY, no gate reads them.
+  // All nullable, no default. Added by 2026-12-13-b-stale-book-depth-refusal.sql. Pre-audit §6 / §14 P-2.
+  bookAgeMs: bigint("book_age_ms", { mode: "number" }), // the age the depth gate judged (xStock: the merged row/tick age)
+  bookRowAgeMs: bigint("book_row_age_ms", { mode: "number" }), // xStock: now − the depth row's own stamp
+  bookTickAgeMs: bigint("book_tick_age_ms", { mode: "number" }), // xStock: now − the symbol's last ticker update receipt
+  bookGapExpectedMs: bigint("book_gap_expected_ms", { mode: "number" }), // p95 of the last 64 in-epoch gaps; NULL < 8 samples
+  bookGapSamples: integer("book_gap_samples"), // gaps in the ring
+  bookGapExcluded: integer("book_gap_excluded"), // gaps dropped since start for straddling an epoch change
+  feedLiveSymbolsShort: integer("feed_live_symbols_short"), // distinct symbols stamped in the short window (crypto: trusted only)
+  feedLiveWindowShortMs: integer("feed_live_window_short_ms"), // that window's length (crypto 10000, xStock 15000)
+  feedLiveSymbolsLong: integer("feed_live_symbols_long"), // distinct symbols stamped in the long window
+  feedLiveWindowLongMs: integer("feed_live_window_long_ms"), // that window's length (60000)
+  feedTrackedTrustedBooks: integer("feed_tracked_trusted_books"), // crypto only: trusted books held now (the denominator)
+  feedSymbolsSeen: integer("feed_symbols_seen"), // xStock only: symbols seen since process start (monotone; never pooled)
+  bookTrustState: text("book_trust_state"), // crypto only: the adapter trust state for the symbol
+  xstockVenueSession: text("xstock_venue_session"), // xStock only: regular | extended | overnight | transition_pause | weekend_closed
 }, (table) => ({
   createdAtIdx: index("execution_attempt_audit_created_at_idx").on(table.createdAt),
   modeIdx: index("execution_attempt_audit_mode_idx").on(table.mode),

@@ -30,6 +30,7 @@ import * as fs from 'fs';
 import { snapshotObj5, type Obj5ReconnectRecorder, type Obj5Work } from './obj5-reconnect-recorder.js';
 import { createObj5HostRecorder } from './obj5-reconnect-host.js';
 import { asValidAssetClass, type AssetClass } from '../../../shared/asset-classes.js'; // B-SYMBOL-CLASS-IDENTITY P13
+import { BookGapRings, type GapStats } from '../../services/execution/book-gap-ring.js'; // B-STALE-BOOK-DEPTH-REFUSAL P-4
 
 /**
  * B-SYMBOL-CLASS-IDENTITY (row 19, #1024) P13 — the ONE asset class this feed carries. The adapter speaks Kraken's
@@ -456,6 +457,20 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   // for the depth-walked fill warmth gate (distinct from symbolStats.lastUpdate which
   // can conflate ticker + book channels).
   private bookUpdatedAt = new Map<string, number>();
+  // ⛔ B-STALE-BOOK-DEPTH-REFUSAL (row 8b, #1085) P-4 — RECORD-ONLY, never a gate input (pre-audit §6.2). The per-symbol ring of
+  // book inter-arrival gaps, written beside the ONE `bookUpdatedAt` stamp. A gap enters it only when BOTH stamps fall in the same
+  // connection epoch AND the same per-symbol book epoch; a gap straddling either is dropped and counted (`excluded`).
+  //   - connection epoch: bumped in `start`, `handleOpen` (every reconnect path reaches it) and `softResubscribeAll`.
+  //   - per-symbol book epoch: bumped at every boundary of one symbol's book episode — snapshot install (every new book starts
+  //     there), the book subscribe, `unsubscribeFromSymbols` (Langston Step-2 r2 condition 3: a position close cancels the book
+  //     mid-connection and the stamp survives it), and both trust transitions. Without it the whole unsubscribed stretch would
+  //     enter the ring as one gap and inflate the expected gap — the direction that passes a dead book.
+  private readonly bookGapRings = new BookGapRings('kraken-book');
+  private bookConnEpoch = 0;
+  private readonly bookEpoch = new Map<string, number>();
+  private bumpBookEpoch(symbol: string): void {
+    this.bookEpoch.set(symbol, (this.bookEpoch.get(symbol) ?? 0) + 1);
+  }
   // ⛔⛔ B-BOOK-CHECKSUM-CIRCUIT-BREAKER (#1220; Kyle 2026-10-20: "when we can properly and reliably check and confirm that,
   // then we can stop the requests for that symbol straight away"). Per-symbol book TRUST, in its OWN map that NO reset path
   // clears (`stop`, `softResubscribeAll`, a reconnect): a reset that forgot a confirmed-bad book would re-subscribe it and
@@ -661,6 +676,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   }
 
   async start(): Promise<void> {
+    this.bookConnEpoch++; // B-STALE-BOOK-DEPTH-REFUSAL P-4: connection epoch
     // Phase 8.8.3-I7-WS-DEBUG: Verify krakenAssetPairsService initialization
     const assetPairsReady = krakenAssetPairsService.isReady();
     const assetPairsSummary = krakenAssetPairsService.getSummary();
@@ -787,6 +803,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
 
   private handleOpen(): void {
     console.log(`[${this.MODULE_NAME}] WebSocket connected`);
+    this.bookConnEpoch++; // B-STALE-BOOK-DEPTH-REFUSAL P-4: connection epoch (every reconnect path reaches here)
     
     // Phase 8.8.3-I8C: Detect reconnect scenario
     const wasReconnect = this.i8cIsReconnecting;
@@ -1384,6 +1401,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       if (isSnapshot || !this.orderBooks.has(internalSymbol)) {
         // A snapshot is the AUTHORITATIVE state: replace, never merge.
         this.orderBooks.set(internalSymbol, { bids: new Map(), asks: new Map() });
+        this.bumpBookEpoch(internalSymbol); // B-STALE-BOOK-DEPTH-REFUSAL P-4: a new book episode starts here
         this.bookRaw.set(internalSymbol, { bids: new Map(), asks: new Map() });
       }
       const book = this.orderBooks.get(internalSymbol)!;
@@ -1448,7 +1466,10 @@ export class KrakenWebSocketAdapter extends EventEmitter {
 
       // P19-B4b.1: stamp book-specific freshness on every applied delta (before the
       // BBO-validity continue below, so a transiently one-sided book still records its age).
-      this.bookUpdatedAt.set(internalSymbol, Date.now());
+      const _stampMs = Date.now();
+      this.bookUpdatedAt.set(internalSymbol, _stampMs);
+      // B-STALE-BOOK-DEPTH-REFUSAL P-4: record-only; `record` never throws.
+      this.bookGapRings.record(internalSymbol, _stampMs, this.bookConnEpoch, this.bookEpoch.get(internalSymbol) ?? 0);
 
       // 8.9.4-Patch: Compute best bid/ask from stateful mini-book
       const bestBid = book.bids.size > 0 ? Math.max(...book.bids.keys()) : 0;
@@ -1903,6 +1924,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       symbols.forEach(s => {
         this.subscribedSymbols.delete(s);
         this.pendingSubscriptions.delete(s);
+        this.bumpBookEpoch(normalizeToInternalSymbol(s)); // B-STALE-BOOK-DEPTH-REFUSAL P-4
       });
       return;
     }
@@ -1927,6 +1949,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       symbols.forEach(s => {
         this.subscribedSymbols.delete(s);
         this.pendingSubscriptions.delete(s);
+        this.bumpBookEpoch(normalizeToInternalSymbol(s)); // B-STALE-BOOK-DEPTH-REFUSAL P-4 (Langston r2 condition 3)
       });
       // (Langston Step-4 finding, 2026-09-11) The book send runs AFTER the local cleanup: Kraken has already been told to
       // drop the ticker, so a throw in the book send must not leave us believing we are still subscribed. The send reads
@@ -1981,6 +2004,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       named.push(normalizeToInternalSymbol(internal));
     }
     if (pairs.length === 0) return;
+    for (const n of named) this.bumpBookEpoch(n); // B-STALE-BOOK-DEPTH-REFUSAL P-4: a book subscribe opens a new episode
     const now = Date.now();
     for (const [id, p] of this.pendingBookSubscribes) {
       if (now - p.sentAtMs > 60_000) this.pendingBookSubscribes.delete(id);
@@ -3196,6 +3220,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     };
     
     try {
+      this.bumpBookEpoch(normalizeToInternalSymbol(symbol)); // B-STALE-BOOK-DEPTH-REFUSAL P-4: a book subscribe opens a new episode
       this.ws.send(JSON.stringify(subscribeMessage));
       data.currentChannel = 'book';
     } catch (error) {
@@ -4256,6 +4281,27 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     return this.bookTrust.get(symbol)?.state ?? 'trusted';
   }
 
+  /** B-STALE-BOOK-DEPTH-REFUSAL P-4 — the symbol's expected book gap (p95 of its ring). RECORD-ONLY; never throws. */
+  getBookGapStats(symbol: string): GapStats {
+    return this.bookGapRings.stats(symbol);
+  }
+
+  /**
+   * B-STALE-BOOK-DEPTH-REFUSAL P-4 — feed liveness as DISTINCT-SYMBOL COUNTS over two windows, read in ONE call off one `now`
+   * (pre-audit §6.3; Langston r2 condition 1). Counts only books that are HELD and TRUSTED, so an untrusted symbol whose stamp
+   * is old cannot read as a quiet live one. `trustedBooks` is the denominator. Record-only.
+   */
+  countTrustedBooksUpdatedSince(shortSinceMs: number, longSinceMs: number): { liveShort: number; liveLong: number; trustedBooks: number } {
+    let liveShort = 0, liveLong = 0, trustedBooks = 0;
+    for (const [sym, at] of this.bookUpdatedAt) {
+      if (!this.orderBooks.has(sym) || !this.isBookTrusted(sym)) continue;
+      trustedBooks++;
+      if (at >= longSinceMs) liveLong++;
+      if (at >= shortSinceMs) liveShort++;
+    }
+    return { liveShort, liveLong, trustedBooks };
+  }
+
   /**
    * One disagreeing checksum. A TRUSTED symbol becomes suspect and gets ONE book-only resync — unless it re-desynced within
    * the window of its last restore, which confirms it. A SUSPECT symbol only reaches here on a SNAPSHOT (its deltas are
@@ -4413,6 +4459,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   }
 
   private confirmBookUntrusted(symbol: string, rec: BookTrustRecord, reason: string): void {
+    this.bumpBookEpoch(symbol); // B-STALE-BOOK-DEPTH-REFUSAL P-4: trust transition
     this.clearBookResync(symbol);
     rec.state = 'untrusted';
     rec.reason = reason;
@@ -4449,6 +4496,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   private restoreBookTrust(symbol: string, ours: number): void {
     const rec = this.bookTrust.get(symbol);
     if (!rec) return;
+    this.bumpBookEpoch(symbol); // B-STALE-BOOK-DEPTH-REFUSAL P-4: trust transition
     const wasUntrusted = rec.state === 'untrusted';
     const recheck = rec.recheck;
     this.clearBookResync(symbol);
@@ -4590,6 +4638,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     const work = this.obj5?.begin('soft_resubscribe');
     console.warn('[9.0] Triggering Safe Resubscribe...');
     this.resubscribeEvents++;
+    this.bookConnEpoch++; // B-STALE-BOOK-DEPTH-REFUSAL P-4: connection epoch
 
     // 1. Force Close WebSocket
     if (this.ws) {
