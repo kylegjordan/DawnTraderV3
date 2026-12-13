@@ -1,0 +1,23 @@
+cls symbol | fit_argmin | test@class(off) | test@ownfit | test_min(argmin) | resid@class bps (bins) | resid@ownfit bps (bins) | ownfit beats class?
+crypto_perp PF_ETHUSD | -10 | 2.87 (-10) | 2.87 | 2.87 (-10) | 0.00 (0) | 0.00 (0) | same
+crypto_perp PF_XBTUSD | -10 | 2.34 (-10) | 2.34 | 2.34 (-10) | 0.00 (0) | 0.00 (0) | same
+crypto_spot BTC/USD | 0 | 2.36 (0) | 2.36 | 2.36 (0) | 0.00 (0) | 0.00 (0) | same
+crypto_spot ETH/USD | 0 | 2.61 (0) | 2.61 | 2.61 (0) | 0.00 (0) | 0.00 (0) | same
+xstock_perp PF_AAPLXUSD | -50 | 6.52 (-10) | 6.17 | 5.79 (-70) | 0.74 (6) | 0.39 (2) | YES
+xstock_perp PF_GOOGLXUSD | -20 | 8.33 (-10) | 7.89 | 7.87 (-40) | 0.46 (3) | 0.01 (2) | YES
+xstock_perp PF_NVDAXUSD | -10 | 5.47 (-10) | 5.47 | 5.47 (-10) | 0.00 (0) | 0.00 (0) | same
+xstock_perp PF_QQQXUSD | -30 | 5.45 (-10) | 5.33 | 5.09 (-20) | 0.36 (1) | 0.25 (1) | YES
+xstock_perp PF_SPYXUSD | -30 | 5.50 (-10) | 5.09 | 4.60 (-60) | 0.90 (5) | 0.49 (3) | YES
+xstock_perp PF_TSLAXUSD | -20 | 11.00 (-10) | 10.24 | 10.24 (-20) | 0.76 (1) | 0.00 (0) | YES
+xstock_spot AAPL/USD | 900 | 2.05 (900) | 2.05 | 1.83 (890) | 0.22 (1) | 0.22 (1) | same
+xstock_spot ANT/USD | 900 | 9.95 (900) | 9.95 | 9.45 (890) | 0.50 (1) | 0.50 (1) | same
+xstock_spot GOOGL/USD | 900 | 3.19 (900) | 3.19 | 3.19 (900) | 0.00 (0) | 0.00 (0) | same
+xstock_spot NVDA/USD | 900 | 5.54 (900) | 5.54 | 5.20 (890) | 0.34 (1) | 0.34 (1) | same
+xstock_spot QQQ/USD | 900 | 2.26 (900) | 2.26 | 2.25 (890) | 0.02 (1) | 0.02 (1) | same
+xstock_spot SPCX/USD | 900 | 5.07 (900) | 5.07 | 4.44 (890) | 0.64 (1) | 0.64 (1) | same
+xstock_spot SPY/USD | 900 | 1.42 (900) | 1.42 | 1.42 (900) | 0.00 (0) | 0.00 (0) | same
+xstock_spot TSLA/USD | 900 | 4.57 (900) | 4.57 | 4.52 (890) | 0.05 (1) | 0.05 (1) | same
+WORST resid@ownfit crypto_perp: 0.00 bps
+WORST resid@ownfit crypto_spot: 0.00 bps
+WORST resid@ownfit xstock_perp: 0.49 bps
+WORST resid@ownfit xstock_spot: 0.64 bps
