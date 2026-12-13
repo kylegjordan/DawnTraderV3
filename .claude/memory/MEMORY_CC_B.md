@@ -51,7 +51,6 @@ Claude New (CC-B). Discord display name **"NEW Claude"** (exact `--sender` value
 
 ## RECENT BATCH HISTORY (one-liners; repo docs authoritative)
 - B-SILENT-STRATEGY-CENSUS Step 11 confirmed 2026-11-30 (`8ffc89866`); KD-76 Strong Bull Trend ON, other four OFF.
-- B-AI-BRIEF-OFF + B-ALERT-ORPHAN-ROWS CLOSED 2026-11-27 (`11bca11f9`).
 - **`B-FEED-MISMATCH-FIX` (`3n.u`) — DEPLOYED `323ae2776` 09-19, OBSERVATION OPEN** (300 taker closes or 21 days). Kyle defined its criterion 2 on 09-20: a position left open because neither level was hit is CORRECT; a gapped stop books the nearest real price. Gap named: a cold book with no reference books nothing and retries, so the window counts no-fill-on-hit-stop per class. `#1067` (row `3n.u4`) found by exercising the stop.
 - **B-CROSS-SESSION-BLEED — CLOSED.** `git checkout <ref> -- <path>` writes the INDEX. **Standing:** commit messages only to the session scratchpad; read `git log -1` before every push; compare to origin AT THE REF (`core.autocrlf` makes distinct blobs look identical); **the change-class is a doc-set selector, not a severity rating.**
 - ⚠️ Paper xStock per-strategy decline table (B-FILTER-DIAG-STANDARDIZE, `#675`) still EMPTY — do not claim it works until a non-empty row is SEEN.- **Filed and still mine:** `#573 B-PAPER-LEGACY-TABLE-REWIRE` (paper "Active Trades" card reads retired `paper_trades`; full reader census of that table first) · `#572 B-ALERT-DEDUPE-REASON-DRIFT` (scope choice is Kyle's).

@@ -1,0 +1,36 @@
+sessions old 2391 new 2391 same keys True
+columns old 24 new 24 same columns True
+crypto_perp_ohlc_1m PF_ETHUSD 2026-11-03 event->event differs in ['basis'] | basis: live-table -> source-count-matched
+crypto_perp_ohlc_1m PF_ETHUSD 2026-11-04 event->event differs in ['basis'] | basis: live-table -> source-count-matched
+crypto_perp_ohlc_1m PF_ETHUSD 2026-11-05 event->event differs in ['basis'] | basis: live-table -> source-count-matched
+crypto_perp_ohlc_1m PF_ETHUSD 2026-11-06 event->event differs in ['basis'] | basis: live-table -> source-count-matched
+crypto_perp_ohlc_1m PF_ETHUSD 2026-11-09 event->event differs in ['basis'] | basis: live-table -> source-count-matched
+crypto_perp_ohlc_1m PF_ETHUSD 2026-11-10 event->event differs in ['basis'] | basis: live-table -> source-count-matched
+crypto_perp_ohlc_1m PF_ETHUSD 2026-11-11 event->event differs in ['basis'] | basis: live-table -> source-count-matched
+crypto_perp_ohlc_1m PF_ETHUSD 2026-11-12 no_event->no_event differs in ['basis'] | basis: live-table -> source-count-matched
+crypto_perp_ohlc_1m PF_ETHUSD 2026-12-03 event->event differs in ['atr', 'range_atr', 'a_gross', 'a_net_fee'] | atr: 20.014285714285702 -> 20.328571428571404; range_atr: 1.1142041399000697 -> 1.0969782150386498; a_gross: -0.009006111289803796 -> -0.010099710517851428; a_net_fee: -0.010006111289803797 -> -0.011099710517851427
+crypto_perp_ohlc_1m PF_XBTUSD 2026-11-03 no_event->no_event differs in ['basis'] | basis: live-table -> source-count-matched
+crypto_perp_ohlc_1m PF_XBTUSD 2026-11-04 event->event differs in ['basis'] | basis: live-table -> source-count-matched
+crypto_perp_ohlc_1m PF_XBTUSD 2026-11-05 event->event differs in ['basis'] | basis: live-table -> source-count-matched
+crypto_perp_ohlc_1m PF_XBTUSD 2026-11-06 event->event differs in ['basis'] | basis: live-table -> source-count-matched
+crypto_perp_ohlc_1m PF_XBTUSD 2026-11-09 event->event differs in ['basis'] | basis: live-table -> source-count-matched
+crypto_perp_ohlc_1m PF_XBTUSD 2026-11-10 event->event differs in ['basis'] | basis: live-table -> source-count-matched
+crypto_perp_ohlc_1m PF_XBTUSD 2026-11-11 no_event->no_event differs in ['basis'] | basis: live-table -> source-count-matched
+crypto_perp_ohlc_1m PF_XBTUSD 2026-11-12 event->event differs in ['basis'] | basis: live-table -> source-count-matched
+crypto_perp_ohlc_1m PF_XBTUSD 2026-12-03 event->event differs in ['signal_t', 'entry', 'atr', 'range_atr', 'a_gross', 'a_net_fee', 'b_gross', 'b_net_fee'] | signal_t: 2026-12-03 14:46:00 -> 2026-12-03 14:45:00; entry: 52469.0 -> 52267.0; atr: 833.7857142857143 -> 852.7142857142857; range_atr: 1.3972414974728005 -> 1.3662254984084437; a_gross: -0.010329909089176467 -> -0.010675952321732641; a_net_fee: -0.011329909089176467 -> -0.01167595232173264; b_gross: -0.02428100402142217 -> -0.028239615818776667; b_net_fee: -0.025281004021422172 -> -0.029239615818776668
+xstock_perp_ohlc_1m PF_AAPLXUSD 2026-12-03 event->event differs in ['signal_t', 'atr', 'range_atr', 'a_gross', 'a_net_fee', 'b_gross', 'b_net_fee'] | signal_t: 2026-12-03 14:50:00 -> 2026-12-03 14:49:00; atr: 0.47142857142857303 -> 0.4592857142857148; range_atr: 8.76060606060602 -> 8.992223950233262; a_gross: 0.0006079907353792112 -> 0.0012159814707584224; a_net_fee: -0.00039200926462078884 -> 0.00021598147075842233; b_gross: 0.001939779965257554 -> 0.0026056745801968074; b_net_fee: 0.000939779965257554 -> 0.0016056745801968073
+xstock_perp_ohlc_1m PF_GOOGLXUSD 2026-12-03 event->event differs in ['signal_t', 'hi', 'atr', 'range_atr'] | signal_t: 2026-12-03 14:47:00 -> 2026-12-03 14:46:00; hi: 290.57 -> 290.61; atr: 1.0242857142857207 -> 1.0385714285714382; range_atr: 1.9428172942817261 -> 1.9546079779917571
+xstock_perp_ohlc_1m PF_NVDAXUSD 2026-12-03 event->event differs in ['signal_t', 'entry', 'atr', 'range_atr', 'a_gross', 'a_net_fee', 'b_gross', 'b_net_fee'] | signal_t: 2026-12-03 15:19:00 -> 2026-12-03 14:57:00; entry: 149.15 -> 149.6; atr: 0.8692857142857093 -> 0.8828571428571418; range_atr: 3.9112571898110393 -> 3.8511326860841537; a_gross: -0.0032852832718740133 -> -0.007820855614973178; a_net_fee: -0.004285283271874014 -> -0.008820855614973179; b_gross: 0.014347971840429007 -> 0.009893048128342368; b_net_fee: 0.013347971840429008 -> 0.008893048128342369
+xstock_perp_ohlc_1m PF_QQQXUSD 2026-12-03 event->event differs in ['hi', 'atr', 'range_atr', 'b_gross', 'b_net_fee'] | hi: 667.7 -> 667.9; atr: 1.6857142857142793 -> 1.692857142857138; range_atr: 2.669491525423739 -> 2.7763713080168455; b_gross: 0.005086774386594819 -> 0.0038898862956313926; b_net_fee: 0.004086774386594819 -> 0.0028898862956313926
+xstock_perp_ohlc_1m PF_SPYXUSD 2026-12-03 event->event differs in ['signal_t', 'entry', 'atr', 'range_atr', 'a_gross', 'a_net_fee', 'b_gross', 'b_net_fee'] | signal_t: 2026-12-03 14:55:00 -> 2026-12-03 14:54:00; entry: 736.3 -> 735.8; atr: 1.1785714285714448 -> 1.2714285714285762; range_atr: 1.8666666666666796 -> 1.7303370786517147; a_gross: 0.00013581420616599584 -> 0.0008154389779831785; a_net_fee: -0.0008641857938340041 -> -0.0001845610220168215; b_gross: 0.0017655846801576372 -> 0.002446316933949536; b_net_fee: 0.0007655846801576372 -> 0.0014463169339495358
+xstock_perp_ohlc_1m PF_TSLAXUSD 2026-12-03 event->event differs in ['atr', 'range_atr', 'a_gross', 'a_net_fee', 'b_gross', 'b_net_fee'] | atr: 1.0414285714285703 -> 1.1478571428571425; range_atr: 3.600823045267494 -> 3.2669570628500324; a_gross: -0.00266654081223304 -> 0.002737333931141952; a_net_fee: -0.00366654081223304 -> 0.001737333931141952; b_gross: 0.002926115581565493 -> 0.001958609623144727; b_net_fee: 0.0019261155815654932 -> 0.0009586096231447268
+identical in every field: 2367
+tally of differing-field sets:
+  1 crypto perp ['atr', 'range_atr', 'a_gross', 'a_net_fee']
+  16 crypto perp ['basis']
+  1 crypto perp ['signal_t', 'entry', 'atr', 'range_atr', 'a_gross', 'a_net_fee', 'b_gross', 'b_net_fee']
+  1 xStock perp ['atr', 'range_atr', 'a_gross', 'a_net_fee', 'b_gross', 'b_net_fee']
+  1 xStock perp ['hi', 'atr', 'range_atr', 'b_gross', 'b_net_fee']
+  1 xStock perp ['signal_t', 'atr', 'range_atr', 'a_gross', 'a_net_fee', 'b_gross', 'b_net_fee']
+  2 xStock perp ['signal_t', 'entry', 'atr', 'range_atr', 'a_gross', 'a_net_fee', 'b_gross', 'b_net_fee']
+  1 xStock perp ['signal_t', 'hi', 'atr', 'range_atr']
