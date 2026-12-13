@@ -487,19 +487,15 @@ export interface AblationFactorStats {
   totalRows: number;
   pendingReplay: number;
   replayed: number;
+  /** Replayed rows with no scored result (any 'unreplayable_*' label). */
   unreplayable: number;
-  /** Where both real & alternate ADMIT — outcome unchanged. Always ~equal. */
+  /** Where both real & alternate ADMIT and the row has a scored result — outcome unchanged. */
   bothAdmitCount: number;
   /** Where real ADMIT, alternate REJECT — counterfactual is no-trade. */
   realAdmitAltRejectCount: number;
   realAdmitAltRejectAvgPnlUsdLost: number; // sum of (-realPnl) across these rows / count
   /** Where both REJECT — both produce no trade. */
   bothRejectCount: number;
-  /**
-   * Where real REJECTED but alternate would have ADMITTED. These can't be
-   * replayed (no actual trade exists). Counted for analyst awareness.
-   */
-  realRejectAltAdmitCount: number;
 }
 
 export interface AblationComparisonResponse {
@@ -536,24 +532,31 @@ export async function computeAblationComparison(
       COUNT(*)::int AS "totalRows",
       SUM(CASE WHEN replay_completed_at IS NULL THEN 1 ELSE 0 END)::int AS "pendingReplay",
       SUM(CASE WHEN replay_completed_at IS NOT NULL THEN 1 ELSE 0 END)::int AS "replayed",
-      -- 'unreplayable' is a forward-looking catch-all for any alternateOutcome
-      -- prefixed 'unreplayable_*'. Today only one variant exists
-      -- ('unreplayable_real_rejected'); future outcome types may add more.
-      -- LIKE-prefix match keeps this field meaningful as the taxonomy grows.
+      -- 'unreplayable' counts every terminal row that carries no scored result:
+      -- any outcome prefixed 'unreplayable_*'. B-VTS-REPLAY-GAPS (2026-12-13):
+      -- the VTS labels are unreplayable_no_trade / _never_filled /
+      -- _closed_unpriced / _result_unavailable (services/factor-replay-core.ts);
+      -- the active-signal path writes unreplayable_active_no_signal_id_join; the
+      -- retired unreplayable_real_rejected survives only on rows the one-off
+      -- re-score has not yet relabelled. LIKE-prefix keeps the count whole.
       -- B67.0.1 (2026-04-30): the replay-ablation script writes outcomes via
       -- 'outcome' + notes='pre_b67_5_both_admit' (admit/admit case pre-Kelly
       -- wiring), not alternateOutcome/'admit_admit_no_delta'. Aligning the
       -- aggregator to actual emitter shape per Kyle observation that UI
       -- showed 0 counts despite replays succeeding.
       SUM(CASE WHEN replay_outcome->>'outcome' LIKE 'unreplayable_%' THEN 1 ELSE 0 END)::int AS "unreplayable",
-      SUM(CASE WHEN replay_outcome->>'notes' = 'pre_b67_5_both_admit' THEN 1 ELSE 0 END)::int AS "bothAdmitCount",
+      -- B-VTS-REPLAY-GAPS F2 (2026-12-13): every VTS row the replay now writes carries
+      -- notes='pre_b67_5_both_admit' (the admission relationship), including rows with no
+      -- scored result; before, an unmatched row carried its diagnostic in notes instead.
+      -- The 'admitted_%' predicate keeps this column what it always counted: scored rows.
+      SUM(CASE WHEN replay_outcome->>'notes' = 'pre_b67_5_both_admit'
+                AND replay_outcome->>'outcome' LIKE 'admitted_%' THEN 1 ELSE 0 END)::int AS "bothAdmitCount",
       SUM(CASE WHEN replay_outcome->>'notes' = 'alternate_would_have_rejected' THEN 1 ELSE 0 END)::int AS "realAdmitAltRejectCount",
       SUM(CASE WHEN replay_outcome->>'notes' = 'reject_reject_no_delta' THEN 1 ELSE 0 END)::int AS "bothRejectCount",
-      -- realRejectAltAdmitCount specifically counts the real-rejected-but-
-      -- alternate-would-admit case. Today this overlaps with 'unreplayable'
-      -- (it's the only unreplayable variant) but the two fields stay separate
-      -- so the meaning is explicit and survives future outcome additions.
-      SUM(CASE WHEN replay_outcome->>'outcome' = 'unreplayable_real_rejected' THEN 1 ELSE 0 END)::int AS "realRejectAltAdmitCount",
+      -- B-VTS-REPLAY-GAPS F2 (2026-12-13): realRejectAltAdmitCount was REMOVED. It counted
+      -- 'unreplayable_real_rejected', which never meant "real rejected": it was stamped on
+      -- every VTS record with no closed-trade match (#1265), no writer emits it any more, and
+      -- the re-score relabels the rest. Rows with no scored result are the 'unreplayable' count.
       AVG(CASE WHEN replay_outcome->>'notes' = 'alternate_would_have_rejected'
                THEN -COALESCE((replay_outcome->>'pnlDeltaUsd')::numeric, 0)
                ELSE NULL END)::float AS "realAdmitAltRejectAvgPnlUsdLost"
@@ -583,7 +586,6 @@ export async function computeAblationComparison(
     bothAdmitCount: number;
     realAdmitAltRejectCount: number;
     bothRejectCount: number;
-    realRejectAltAdmitCount: number;
     realAdmitAltRejectAvgPnlUsdLost: number | null;
   }>;
 
@@ -597,7 +599,6 @@ export async function computeAblationComparison(
     realAdmitAltRejectCount: r.realAdmitAltRejectCount,
     realAdmitAltRejectAvgPnlUsdLost: r.realAdmitAltRejectAvgPnlUsdLost ?? 0,
     bothRejectCount: r.bothRejectCount,
-    realRejectAltAdmitCount: r.realRejectAltAdmitCount,
   }));
 
   const totalRows = factors.reduce((sum, f) => sum + f.totalRows, 0);

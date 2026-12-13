@@ -1825,7 +1825,6 @@ interface AblationFactorStats {
   realAdmitAltRejectCount: number;
   realAdmitAltRejectAvgPnlUsdLost: number;
   bothRejectCount: number;
-  realRejectAltAdmitCount: number;
 }
 
 interface AblationComparisonData {
@@ -2529,7 +2528,7 @@ function AblationComparisonSection() {
                     <th className="px-2 py-2 text-right">Both Admit</th>
                     <th className="px-2 py-2 text-right">Real Admit / Alt Reject</th>
                     <th className="px-2 py-2 text-right">Avg $ Saved if Alt Active</th>
-                    <th className="px-2 py-2 text-right">Real Reject / Alt Admit</th>
+                    <th className="px-2 py-2 text-right">Unscorable</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2546,8 +2545,8 @@ function AblationComparisonSection() {
                           ? `$${f.realAdmitAltRejectAvgPnlUsdLost.toFixed(2)}`
                           : '—'}
                       </td>
-                      <td className="px-2 py-2 text-right text-muted-foreground" title="Cannot replay without forward-simulation harness">
-                        {f.realRejectAltAdmitCount}
+                      <td className="px-2 py-2 text-right text-muted-foreground" title="Replayed, but no result could be scored: no matching trade, never filled, closed without a price, or result unavailable">
+                        {f.unreplayable}
                       </td>
                     </tr>
                   ))}
@@ -2556,7 +2555,7 @@ function AblationComparisonSection() {
             </div>
             <div className="text-xs text-muted-foreground space-y-1">
               <div>
-                <strong>Reading:</strong> "Real Admit / Alt Reject" = how many trades the alternate would have prevented; "$ Saved if Alt Active" = average loss avoided per such trade. "Real Reject / Alt Admit" = trades the alternate would have admitted (cannot replay forward; counted for awareness only).
+                <strong>Reading:</strong> "Real Admit / Alt Reject" = how many trades the alternate would have prevented; "$ Saved if Alt Active" = average loss avoided per such trade. "Unscorable" = rows the replay finished but could not score (no matching trade, never filled, closed without a price, or result unavailable).
               </div>
               <div className="text-amber-600 dark:text-amber-500">
                 <strong>Pre-B67.5 note:</strong> No downstream consumer gates on confidence value yet, so the alternate decision admits the same trades as reality. "Both Admit" will equal "Replayed" until Kelly sizing and admission gates wire on confidence (B67.5). This panel is collecting substrate data — the per-factor predictive analysis (does each lever add lift?) lives in the <strong>Factor Calibration</strong> panel above.

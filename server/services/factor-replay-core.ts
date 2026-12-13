@@ -523,7 +523,7 @@ export async function drainPendingVtsRows(opts: {
       ? sql`AND (evaluated_at, id) > (${cursor.at}::timestamptz, ${cursor.id})`
       : sql``;
     const result: any = await db.execute(sql`
-      SELECT id, asset_class, pair_symbol, strategy, evaluated_at, vts_trade_id
+      SELECT id, asset_class, pair_symbol, strategy, evaluated_at, evaluated_at::text AS cursor_at, vts_trade_id
       FROM regime_factor_alternates
       WHERE source_type = 'vts_trade' AND replay_completed_at IS NULL ${after}
       ORDER BY evaluated_at ASC, id ASC
@@ -537,7 +537,9 @@ export async function drainPendingVtsRows(opts: {
     }));
     res.selected += rows.length;
     const last = raw[raw.length - 1];
-    cursor = { at: new Date(last.evaluated_at).toISOString(), id: Number(last.id) };
+    // F3 (Langston Step 4): the cursor carries Postgres's own text form of the timestamp, which keeps
+    // its microseconds. A JS Date keeps only milliseconds, so the boundary row would re-enter the next batch.
+    cursor = { at: String(last.cursor_at), id: Number(last.id) };
 
     const ctx = await loadReplayContext(rows, { nowMs: opts.nowMs, openTradeWaitDays: opts.openTradeWaitDays, logsDir: opts.logsDir });
     res.filesRead = Math.max(res.filesRead, ctx.filesRead);

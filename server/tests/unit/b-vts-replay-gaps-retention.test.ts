@@ -18,6 +18,7 @@ const h = vi.hoisted(() => ({
   deleteWhere: vi.fn(),
   pendingRows: [] as Array<{ sourceType: string; cnt: number }>,
   drain: vi.fn(),
+  deletedRows: [] as Array<{ id: number; sourceType: string | null; replayCompletedAt: Date | null }>,
 }));
 
 vi.mock('../../db.js', () => {
@@ -31,7 +32,7 @@ vi.mock('../../db.js', () => {
       select: () => selectChain,
       delete: () => {
         h.deleteCalls++;
-        return { where: (w: unknown) => { h.deleteWhere(w); return { returning: async () => [{ id: 1 }, { id: 2 }] }; } };
+        return { where: (w: unknown) => { h.deleteWhere(w); return { returning: async () => h.deletedRows }; } };
       },
     },
   };
@@ -63,6 +64,10 @@ beforeEach(() => {
   h.deleteCalls = 0;
   h.pendingRows = [];
   h.drain.mockReset();
+  h.deletedRows = [
+    { id: 1, sourceType: 'vts_trade', replayCompletedAt: new Date('2026-09-01T00:00:00Z') },
+    { id: 2, sourceType: 'vts_trade', replayCompletedAt: new Date('2026-09-02T00:00:00Z') },
+  ];
 });
 
 describe('B-VTS-REPLAY-GAPS P-5.1 — retention setting', () => {
@@ -92,6 +97,26 @@ describe('B-VTS-REPLAY-GAPS P-5.1 — retention setting', () => {
     const stats = await runReplayAblation(held);
     expect(stats.errors).toBe(0);
     expect(h.deleteCalls).toBe(0);
+  });
+
+  // F1 (Langston Step 4): rows deleted while still pending are counted exactly, by source, and alerted once.
+  it('rows deleted while pending: counted by source, one alert; scored rows raise none', async () => {
+    h.getConstant.mockResolvedValue(90);
+    h.deletedRows = [
+      { id: 1, sourceType: 'vts_trade', replayCompletedAt: null },
+      { id: 2, sourceType: 'vts_trade', replayCompletedAt: new Date('2026-09-02T00:00:00Z') },
+      { id: 3, sourceType: 'active_signal', replayCompletedAt: null },
+      { id: 4, sourceType: 'vts_trade', replayCompletedAt: null },
+    ];
+    const stats = await runReplayAblation(held);
+    expect(stats.rowsRetentionDeleted).toBe(4);
+    expect(stats.rowsRetentionDeletedPending).toBe(3);
+    expect(stats.rowsRetentionDeletedPendingBySource).toEqual({ vts_trade: 2, active_signal: 1 });
+    expect(stats.errors).toBe(0);
+    expect(h.addAlert).toHaveBeenCalledTimes(1);
+    const alert = h.addAlert.mock.calls[0][0];
+    expect(alert.dedupe_key).toBe('ablation-retention-deleted-pending');
+    expect(alert.metadata.count).toBe(3);
   });
 });
 

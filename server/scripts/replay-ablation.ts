@@ -79,6 +79,9 @@ interface ReplayStats {
   pendingVtsTradeRows: number;
   rowsReplayed: number;
   rowsRetentionDeleted: number;
+  /** B-VTS-REPLAY-GAPS F1: of the rows the retention sweep deleted, how many had never been scored. */
+  rowsRetentionDeletedPending: number;
+  rowsRetentionDeletedPendingBySource: Record<string, number>;
   /** B-VTS-REPLAY-GAPS P-5.1: the retention setting had no row, so the delete was skipped. */
   retentionSkippedNoConstant: boolean;
   /** B-VTS-REPLAY-GAPS P-3.2: another replay writer held the lock, so nothing ran. */
@@ -178,6 +181,8 @@ export async function runReplayAblation(opts: { createLockClient?: () => ReplayL
     pendingVtsTradeRows: 0,
     rowsReplayed: 0,
     rowsRetentionDeleted: 0,
+    rowsRetentionDeletedPending: 0,
+    rowsRetentionDeletedPendingBySource: {},
     retentionSkippedNoConstant: false,
     lockRefused: false,
     vtsSkippedNoWaitConstant: false,
@@ -332,16 +337,54 @@ async function runReplayPass(stats: ReplayStats): Promise<void> {
     } else {
       const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
 
+      // B-VTS-REPLAY-GAPS F1 (Langston Step 4, 2026-12-13): the delete has no replay-state predicate, so a row
+      // still pending past the window is deleted with no outcome. Pending rows are deliberately NOT excluded
+      // (a record that can never resolve would then be kept forever); instead the delete returns each row's
+      // replay state in the same statement, so the count of rows deleted while pending is exact, and a
+      // non-zero count raises one alert per kind until someone reads it and resolves it.
       const deleteResult = await db
         .delete(regimeFactorAlternates)
         .where(lt(regimeFactorAlternates.evaluatedAt, cutoff))
-        .returning({ id: regimeFactorAlternates.id });
+        .returning({
+          id: regimeFactorAlternates.id,
+          sourceType: regimeFactorAlternates.sourceType,
+          replayCompletedAt: regimeFactorAlternates.replayCompletedAt,
+        });
       stats.rowsRetentionDeleted = deleteResult.length;
+      for (const row of deleteResult) {
+        if (row.replayCompletedAt !== null) continue;
+        stats.rowsRetentionDeletedPending++;
+        const key = row.sourceType ?? 'unknown';
+        stats.rowsRetentionDeletedPendingBySource[key] = (stats.rowsRetentionDeletedPendingBySource[key] ?? 0) + 1;
+      }
 
       if (stats.rowsRetentionDeleted > 0) {
         console.log(
-          `[B67.0][replay-ablation] Retention sweep deleted ${stats.rowsRetentionDeleted} rows older than ${retentionDays}d`,
+          `[B67.0][replay-ablation] Retention sweep deleted ${stats.rowsRetentionDeleted} rows older than ${retentionDays}d ` +
+            `(deleted_while_pending=${stats.rowsRetentionDeletedPending} by_source=${JSON.stringify(stats.rowsRetentionDeletedPendingBySource)})`,
         );
+      }
+      if (stats.rowsRetentionDeletedPending > 0) {
+        await raiseAlertSafely({
+          triggers_at: new Date(),
+          category: 'breakage',
+          severity: 'warning',
+          title: `Factor ablation rows deleted while still pending (${stats.rowsRetentionDeletedPending})`,
+          body:
+            `The nightly retention sweep deleted ${stats.rowsRetentionDeletedPending} factor ablation row(s) older than ` +
+            `${retentionDays} days (ablation_framework.b67_0_alternates_retention_days) that had never been scored. ` +
+            'Their outcome is lost. A record pending that long means its trade stayed open, its match stayed ambiguous, ' +
+            'or the replay did not run: check the held-record alerts and the replay log, then RESOLVE this alert.',
+          metadata: {
+            source: 'replay-ablation',
+            batch: 'B-VTS-REPLAY-GAPS',
+            issue: '#1265',
+            count: stats.rowsRetentionDeletedPending,
+            by_source: stats.rowsRetentionDeletedPendingBySource,
+            retention_days: retentionDays,
+          },
+          dedupe_key: 'ablation-retention-deleted-pending',
+        });
       }
     }
   } catch (err) {

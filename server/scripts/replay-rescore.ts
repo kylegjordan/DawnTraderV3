@@ -65,6 +65,8 @@ export const OFF_HOT_MARGIN_MS = 86_400_000;
 
 export interface RescoreRow extends PendingVtsRow {
   old_label: RescoreOldLabel;
+  /** Postgres's text form of `evaluated_at`, microseconds kept: the keyset cursor (F3, Langston Step 4). */
+  cursor_at: string;
 }
 
 /** One planned write: a new outcome, or `null` to put the row back to pending. */
@@ -89,6 +91,11 @@ export interface RescoreResult {
   selected: number;
   /** Old label → asset class → count, over the selected rows. */
   before: Record<string, Record<string, number>>;
+  /**
+   * `admitted_breakeven` rows whose source is NOT 'db' — real results this re-score leaves alone — source → asset
+   * class → count (Langston Step 4: printed beside BEFORE so the untouched remainder is visible).
+   */
+  breakevenKept: Record<string, Record<string, number>>;
   after: ReplayRunCounts;
   plannedWrites: number;
   plannedResets: number;
@@ -105,6 +112,8 @@ export interface RescoreDeps {
   loadContext(rows: PendingVtsRow[], nowMs: number, openTradeWaitDays: number): Promise<ReplayContext & { filesRead: number; filesUnreadable: string[] }>;
   loadOffHotIntervals(): Promise<OffHotInterval[]>;
   readOpenTradeWaitDays(): Promise<number | undefined>;
+  /** Count `admitted_breakeven` VTS rows whose source is not 'db', source → asset class → count. */
+  countBreakevenKept(): Promise<Record<string, Record<string, number>>>;
   /** Apply one chunk in one transaction; returns the number of rows updated. Throws to roll back. */
   writeChunk(chunk: RescoreWrite[]): Promise<number>;
 }
@@ -152,8 +161,9 @@ export async function runRescorePasses(opts: { apply: boolean; nowMs: number }, 
     throw new Error('module_constants ablation_framework.b67_0_open_trade_wait_days is MISSING — refusing to re-score (a missing wait is never guessed)');
   }
   const intervals = await deps.loadOffHotIntervals();
+  const breakevenKept = await deps.countBreakevenKept();
   const res: RescoreResult = {
-    apply: opts.apply, lockRefused: false, refusedOffHot: false, selected: 0, before: {}, after: emptyReplayCounts(),
+    apply: opts.apply, lockRefused: false, refusedOffHot: false, selected: 0, before: {}, breakevenKept, after: emptyReplayCounts(),
     plannedWrites: 0, plannedResets: 0, written: 0, offHotRisk: 0, offHotSamples: [], intervals, filesRead: 0, filesUnreadable: [],
   };
 
@@ -163,7 +173,7 @@ export async function runRescorePasses(opts: { apply: boolean; nowMs: number }, 
       const rows = await deps.selectBatch(cursor, RESCORE_READ_BATCH);
       if (rows.length === 0) break;
       const last = rows[rows.length - 1];
-      cursor = { at: new Date(last.evaluated_at).toISOString(), id: last.id };
+      cursor = { at: last.cursor_at, id: last.id };
       const ctx = await deps.loadContext(rows, opts.nowMs, waitDays);
       const writes: RescoreWrite[] = [];
       for (const row of rows) {
@@ -218,7 +228,7 @@ export const dbRescoreDeps: RescoreDeps = {
   async selectBatch(cursor, limit) {
     const after: SQL = cursor ? sql`AND (evaluated_at, id) > (${cursor.at}::timestamptz, ${cursor.id})` : sql``;
     const result: any = await db.execute(sql`
-      SELECT id, asset_class, pair_symbol, strategy, evaluated_at, vts_trade_id, replay_outcome->>'outcome' AS old_label
+      SELECT id, asset_class, pair_symbol, strategy, evaluated_at, evaluated_at::text AS cursor_at, vts_trade_id, replay_outcome->>'outcome' AS old_label
       FROM regime_factor_alternates
       WHERE source_type = 'vts_trade' AND replay_completed_at IS NOT NULL AND ${OLD_LABEL_FILTER} ${after}
       ORDER BY evaluated_at ASC, id ASC
@@ -228,6 +238,7 @@ export const dbRescoreDeps: RescoreDeps = {
     return raw.map((r) => ({
       id: Number(r.id), asset_class: r.asset_class, pair_symbol: r.pair_symbol, strategy: r.strategy ?? null,
       evaluated_at: r.evaluated_at, vts_trade_id: r.vts_trade_id ?? null, old_label: r.old_label as RescoreOldLabel,
+      cursor_at: String(r.cursor_at),
     }));
   },
   loadContext(rows, nowMs, openTradeWaitDays) {
@@ -249,6 +260,20 @@ export const dbRescoreDeps: RescoreDeps = {
   },
   readOpenTradeWaitDays() {
     return getConstant<number>('ablation_framework', 'b67_0_open_trade_wait_days', GLOBAL_KEY);
+  },
+  async countBreakevenKept() {
+    const result: any = await db.execute(sql`
+      SELECT coalesce(replay_outcome->>'source', 'none') AS source, asset_class, count(*)::int AS n
+      FROM regime_factor_alternates
+      WHERE source_type = 'vts_trade' AND replay_completed_at IS NOT NULL
+        AND replay_outcome->>'outcome' = 'admitted_breakeven'
+        AND replay_outcome->>'source' IS DISTINCT FROM 'db'
+      GROUP BY 1, 2
+    `);
+    const raw: any[] = result?.rows ?? result;
+    const out: Record<string, Record<string, number>> = {};
+    for (const r of raw) (out[String(r.source)] ??= {})[String(r.asset_class)] = Number(r.n);
+    return out;
   },
   async writeChunk(part) {
     return db.transaction(async (tx) => {
@@ -284,6 +309,11 @@ export function formatRescoreReport(r: RescoreResult): string[] {
     const total = Object.values(per).reduce((a, b) => a + b, 0);
     lines.push(`  ${label}: total=${total} ${Object.entries(per).map(([c, n]) => `${c}=${n}`).join(' ')}`.trimEnd());
   }
+  const keptTotal = Object.values(r.breakevenKept).reduce((a, per) => a + Object.values(per).reduce((x, y) => x + y, 0), 0);
+  lines.push(`[VTS-RESCORE] NOT SELECTED — admitted_breakeven with source<>'db' (left as written): total=${keptTotal}`);
+  for (const [src, per] of Object.entries(r.breakevenKept).sort()) {
+    lines.push(`  source=${src}: ${Object.entries(per).sort().map(([c, n]) => `${c}=${n}`).join(' ')}`);
+  }
   lines.push('[VTS-RESCORE] AFTER (new decision by asset class):');
   const classes = Object.keys(r.after.byClass).sort();
   for (const label of VTS_REPLAY_TERMINAL_LABELS) {
@@ -313,7 +343,7 @@ export async function runReplayRescore(
   const locked = await withReplayLock('replay-rescore', () => runRescorePasses({ apply: opts.apply, nowMs }, deps), createLockClient);
   if (!locked.acquired) {
     return {
-      apply: opts.apply, lockRefused: true, refusedOffHot: false, selected: 0, before: {}, after: emptyReplayCounts(),
+      apply: opts.apply, lockRefused: true, refusedOffHot: false, selected: 0, before: {}, breakevenKept: {}, after: emptyReplayCounts(),
       plannedWrites: 0, plannedResets: 0, written: 0, offHotRisk: 0, offHotSamples: [], intervals: [], filesRead: 0, filesUnreadable: [],
     };
   }

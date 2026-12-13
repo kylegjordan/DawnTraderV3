@@ -64,6 +64,7 @@ function rrow(id: number, tradeId: string | null, oldLabel: RescoreRow['old_labe
   return {
     id, asset_class: 'crypto_spot', pair_symbol: 'BTC/USD', strategy: 'breakout',
     evaluated_at: new Date(evalMs).toISOString(), vts_trade_id: tradeId, old_label: oldLabel,
+    cursor_at: new Date(evalMs).toISOString(),
   };
 }
 
@@ -79,6 +80,7 @@ interface Fixture {
   intervals?: OffHotInterval[];
   waitDays?: number | undefined;
   shortWrite?: boolean;
+  breakevenKept?: Record<string, Record<string, number>>;
 }
 
 function deps(fx: Fixture): RescoreDeps & { written: RescoreWrite[][]; selects: number } {
@@ -88,7 +90,7 @@ function deps(fx: Fixture): RescoreDeps & { written: RescoreWrite[][]; selects: 
     async selectBatch(cursor: { at: string; id: number } | null, limit: number) {
       state.selects += 1;
       const after = cursor
-        ? sorted.filter((r) => new Date(r.evaluated_at).toISOString() > cursor.at || (new Date(r.evaluated_at).toISOString() === cursor.at && r.id > cursor.id))
+        ? sorted.filter((r) => r.cursor_at > cursor.at || (r.cursor_at === cursor.at && r.id > cursor.id))
         : sorted;
       return after.slice(0, limit);
     },
@@ -100,6 +102,7 @@ function deps(fx: Fixture): RescoreDeps & { written: RescoreWrite[][]; selects: 
     },
     async loadOffHotIntervals() { return fx.intervals ?? []; },
     async readOpenTradeWaitDays() { return 'waitDays' in fx ? fx.waitDays : 10; },
+    async countBreakevenKept() { return fx.breakevenKept ?? {}; },
     async writeChunk(part: RescoreWrite[]) {
       state.written.push(part);
       return fx.shortWrite ? part.length - 1 : part.length;
@@ -125,6 +128,7 @@ describe('dry run', () => {
       rows: [rrow(1, T_WON), rrow(2, T_OPEN, 'unreplayable_real_rejected'), rrow(3, null, 'unreplayable_real_rejected')],
       trades: [trade(T_WON), trade(T_OPEN, { closed: false, closedAtMs: null })],
       files: new Map([[T_WON, fileResult({ netProfit: 0.02 })]]),
+      breakevenKept: { file: { crypto_spot: 4, xstock_spot: 9 }, archive_hot: { xstock_spot: 2 } },
     });
     const r = await runRescorePasses({ apply: false, nowMs: NOW }, d);
     expect(d.written).toEqual([]);
@@ -138,6 +142,10 @@ describe('dry run', () => {
     expect(r.written).toBe(0);
     const report = formatRescoreReport(r).join('\n');
     expect(report).toMatch(/DRY RUN/);
+    // Langston Step 4: the breakeven rows this re-score leaves alone are printed beside BEFORE.
+    expect(report).toContain("NOT SELECTED — admitted_breakeven with source<>'db' (left as written): total=15");
+    expect(report).toContain('  source=file: crypto_spot=4 xstock_spot=9');
+    expect(report.indexOf('NOT SELECTED')).toBeLessThan(report.indexOf('AFTER'));
     for (const label of ['admitted_won', 'admitted_lost', 'admitted_breakeven', 'unreplayable_no_trade', 'unreplayable_never_filled', 'unreplayable_closed_unpriced', 'unreplayable_result_unavailable']) {
       expect(report).toContain(`  ${label}: total=`);
     }
@@ -165,6 +173,22 @@ describe('apply', () => {
     const r = await runRescorePasses({ apply: true, nowMs: NOW }, d);
     expect(d.written.map((c) => c.length)).toEqual([RESCORE_WRITE_CHUNK, RESCORE_WRITE_CHUNK, 500]);
     expect(r.written).toBe(2500);
+  });
+
+  // F3 (Langston Step 4): rows that share a millisecond but differ in microseconds sit on the batch boundary.
+  // The cursor must carry the database's microsecond text verbatim, so no boundary row is decided twice.
+  it('keyset cursor keeps microseconds: the boundary row is not re-read', async () => {
+    const rows = Array.from({ length: 5003 }, (_, i) => ({
+      ...rrow(i + 1, null, 'unreplayable_real_rejected', NOW - 3 * DAY),
+      cursor_at: `2026-12-10 00:00:00.000${String(100 + i).padStart(4, '0')}+00`,
+    }));
+    const d = deps({ rows, trades: [] });
+    const seen: Array<{ at: string; id: number } | null> = [];
+    const inner = d.selectBatch.bind(d);
+    d.selectBatch = async (cursor, limit) => { seen.push(cursor); return inner(cursor, limit); };
+    const r = await runRescorePasses({ apply: false, nowMs: NOW }, d);
+    expect(r.selected).toBe(5003);
+    expect(seen[1]).toEqual({ at: rows[4999].cursor_at, id: 5000 });
   });
 
   it('stops when a chunk updates fewer rows than planned', async () => {
