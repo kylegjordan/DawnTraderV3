@@ -233,3 +233,15 @@ DROP TABLE calibration_epoch_boundaries;
 ## JUDGEMENT CALL — PLEASE ATTACK
 - **Guard (2) is beyond the plan's P9 text** (folded, disposition 1). Without it, dropping the ledger takes basis-check's widened CHECK with it while basis-check's `_migrations` row stays, so a re-apply of fence-a recreates the four-value CHECK and skips basis-check; every one of the nine rollbacks then refuses ("operator-run basis"). Fail-closed, not silent, but a broken re-apply. The guard makes the right order the only one that runs.
 - The positive control takes ACCESS EXCLUSIVE locks on `closed_trades`, `active_open_positions` and `vts_open_trades` for the length of one transaction while other DB test files run in parallel; the file's own `lock_timeout = '5s'` bounds the wait.
+
+---
+
+## COMMIT 2c — Langston's commit-2 CHANGES NEEDED (msg `1581691505070841887`) — folded
+
+| item | file | change |
+|---|---|---|
+| **C-1** | `server/tests/integration/b-rollback-epoch-forward-db.test.ts` | the local-test-database regex the sibling writing suites carry (`b-killswitch-window.test.ts:57-59`, `b-alert-insert-contract-db.test.ts:30`), checked BEFORE the reachability probe: a non-test or unset `DATABASE_URL` logs a refusal and the suite skips; under `CI` it throws instead, naming which arm failed (not the test database / unreachable) |
+| **C-2** | `drizzle/migrations/2026-09-11-b-xstock-fee-contract-rollback.sql` | the three remaining `DROP TABLE IF EXISTS` (`:35`, `:55`, `:63`) are `pg_temp.`-qualified, matching `:128` and the other eight files |
+| **note** | `2026-09-15-b-price-side-8a-p3-vts-crypto-epoch-rollback.sql:101`, `2026-09-18-b-price-side-8a-p4b-paper-xstock-epoch-rollback.sql:100` | the epoch UPDATE also sets `updated_at = now()`, as the other seven do (generator drift; not a provenance claim — `deployed_window` dates a cell, fence-a `:183`) |
+
+Attack 1's record line, as Langston asked: **a re-run of the fee-contract rollback after a no-op first run validates nothing — it writes no epoch and no ledger row, so it is not a live-vs-ledger check.**

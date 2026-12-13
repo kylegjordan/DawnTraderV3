@@ -61,12 +61,22 @@ function body(file: string): string {
 }
 
 const url = process.env.DATABASE_URL ?? '';
+// This suite DELETEs ledger rows, rewrites live calibration_epoch values, empties cost_model and INSERTs _migrations
+// rows (all inside BEGIN ... ROLLBACK). vitest.config.ts injects the local test URL into every run; this check is the
+// guard for a direct, non-vitest invocation, and the same pattern the sibling writing suites use
+// (b-killswitch-window.test.ts, b-alert-insert-contract-db.test.ts). An unset URL refuses too.
+const isTestDb = /^postgres(ql)?:\/\/[^@]*@(localhost|127\.0\.0\.1|postgres)(:\d+)?\/test(\?|$)/.test(url);
+if (!isTestDb) {
+  console.warn('[B-ROLLBACK-EPOCH-FORWARD] REFUSING TO RUN: DATABASE_URL is not a local test database; this suite rewrites epochs and the ledger. Skipped.');
+}
 async function reachable(): Promise<boolean> {
   const c = new pg.Client({ connectionString: url, connectionTimeoutMillis: 2000 });
   try { await c.connect(); await c.end(); return true; } catch { return false; }
 }
-const DB = await reachable();
-if (process.env.CI && !DB) throw new Error('B-ROLLBACK-EPOCH-FORWARD integration: the CI database at DATABASE_URL is unreachable');
+const DB = isTestDb && await reachable();
+if (process.env.CI && !DB) {
+  throw new Error(`B-ROLLBACK-EPOCH-FORWARD integration: the CI database at DATABASE_URL is ${isTestDb ? 'unreachable' : 'not the local test database'}`);
+}
 
 describe.skipIf(!DB)('B-ROLLBACK-EPOCH-FORWARD — the nine epoch-moving rollbacks against a synthesized ledger', () => {
   const client = new pg.Client({ connectionString: url });

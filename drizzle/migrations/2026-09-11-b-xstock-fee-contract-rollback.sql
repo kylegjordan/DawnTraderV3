@@ -32,7 +32,7 @@
 
 BEGIN;
 
-DROP TABLE IF EXISTS _bxfc_rb_fee_before;
+DROP TABLE IF EXISTS pg_temp._bxfc_rb_fee_before;
 CREATE TEMP TABLE _bxfc_rb_fee_before ON COMMIT DROP AS
 SELECT constant_name, (value)::text::numeric AS v
 FROM module_constants
@@ -52,7 +52,7 @@ BEGIN
   END IF;
 END $$;
 
-DROP TABLE IF EXISTS _bxfc_rb_fee_changed;
+DROP TABLE IF EXISTS pg_temp._bxfc_rb_fee_changed;
 CREATE TEMP TABLE _bxfc_rb_fee_changed ON COMMIT DROP AS
 SELECT EXISTS (
   SELECT 1 FROM _bxfc_rb_fee_before f
@@ -60,7 +60,7 @@ SELECT EXISTS (
      OR (f.constant_name = 'spot_maker_fee' AND f.v IS DISTINCT FROM 0.004)
 ) AS changed;
 
-DROP TABLE IF EXISTS _bxfc_rb_epoch_before;
+DROP TABLE IF EXISTS pg_temp._bxfc_rb_epoch_before;
 CREATE TEMP TABLE _bxfc_rb_epoch_before ON COMMIT DROP AS
 SELECT constant_name, asset_class, (value)::text::numeric AS v
 FROM module_constants
