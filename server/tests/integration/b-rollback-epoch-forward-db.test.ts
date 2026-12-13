@@ -301,6 +301,37 @@ describe.skipIf(!DB)('B-ROLLBACK-EPOCH-FORWARD — the nine epoch-moving rollbac
       }
     });
 
+    // C-1 (Langston, Step 4 r1): 'runner' and 'runner-unstamped' rows are the record of a LATER epoch-moving migration,
+    // which fence-a's frozen back-fill never re-derives — the guard refuses on them exactly as on 'operator-run'.
+    for (const basis of ['runner', 'runner-unstamped'] as const) {
+      it(`REFUSES while a '${basis}' ledger row exists (a re-apply cannot re-derive it), and drops nothing`, async () => {
+        const sql = body(FENCE_A_RB);
+        await client.query('BEGIN');
+        try {
+          const cell = (await client.query(
+            `SELECT source, asset_class, kd207_verdict, max(to_epoch)::int AS top
+               FROM calibration_epoch_boundaries GROUP BY source, asset_class, kd207_verdict
+              ORDER BY source, asset_class LIMIT 1`)).rows[0];
+          expect(cell, 'the migrated CI database holds at least one ledger cell').toBeTruthy();
+          await client.query(
+            `INSERT INTO calibration_epoch_boundaries
+               (source, asset_class, from_epoch, to_epoch, parent_epoch, kind, kd207_verdict, migration_file, batch_id,
+                deploy_sha, deployed_at, deployed_window, deployed_at_basis, citation)
+             VALUES ($1, $2, $3, $3 + 1, NULL, 'bump', $4, '2099-01-01-test-later-batch.sql', 'TEST-LATER',
+                     $5, now(), tstzrange(now(), now(), '[]'), $6, 'synthesized later runner step (test)')`,
+            [cell.source, cell.asset_class, cell.top, cell.kd207_verdict,
+             basis === 'runner' ? 'a'.repeat(40) : null, basis]);
+          expect(await operatorRunRows(), 'no operator-run row: this case isolates the runner basis').toBe(0);
+          await client.query('SAVEPOINT guard');
+          await expect(client.query(sql)).rejects.toThrow(/runner, runner-unstamped or operator-run ledger row\(s\) exist/);
+          await client.query('ROLLBACK TO SAVEPOINT guard');
+          expect(await tableExists()).toBe(true);
+        } finally {
+          await client.query('ROLLBACK');
+        }
+      });
+    }
+
     it('REFUSES while the basis-check migration is still applied (its rollback runs first)', async () => {
       const sql = body(FENCE_A_RB);
       await client.query('BEGIN');
@@ -313,7 +344,26 @@ describe.skipIf(!DB)('B-ROLLBACK-EPOCH-FORWARD — the nine epoch-moving rollbac
       }
     });
 
-    it('POSITIVE CONTROL: with no operator-run row and the A2 and basis-check rollbacks done, it runs and drops the ledger', async () => {
+    // C-2 (Langston, Step 4 r1): this file drops the column A2 wrote; with A2 still recorded a re-apply would skip A2
+    // and leave the shadow rows on 'vts', so the guard refuses until A2's own rollback has run.
+    it('REFUSES while the A2 shadow-source migration is still applied (its rollback runs first)', async () => {
+      const sql = body(FENCE_A_RB);
+      const A2 = '2026-12-07-b-epoch-parity-fence-a2-shadow-source.sql';
+      await client.query('BEGIN');
+      try {
+        await client.query(body('2026-12-13-b-epoch-ledger-basis-check-rollback.sql'));
+        expect(await migrationRows(BASIS)).toBe(0);
+        expect(await migrationRows(A2), `${A2} is applied on the migrated CI database`).toBe(1);
+        await client.query('SAVEPOINT guard');
+        await expect(client.query(sql)).rejects.toThrow(/fence-a2-shadow-source\.sql is still applied/);
+        await client.query('ROLLBACK TO SAVEPOINT guard');
+        expect(await tableExists()).toBe(true);
+      } finally {
+        await client.query('ROLLBACK');
+      }
+    });
+
+    it('POSITIVE CONTROL: with no runner, runner-unstamped or operator-run row and the A2 and basis-check rollbacks done, it runs and drops the ledger', async () => {
       await client.query('BEGIN');
       try {
         // the documented order: deploy A2's rollback runs before fence-a's (its header), basis-check's before fence-a's (P9)

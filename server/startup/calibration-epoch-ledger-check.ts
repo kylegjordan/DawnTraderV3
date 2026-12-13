@@ -37,7 +37,9 @@
  * so after it this read fails with SQLSTATE 42P01 (undefined_table). That alone cannot tell a deliberate rollback from
  * a table lost by accident, so on 42P01 from the LEDGER read (the only relation that query names) the check asks
  * `_migrations` whether `2026-12-07-b-epoch-parity-fence-a.sql` is still recorded. Absent ⇒ the rollback ran (it deletes
- * its own forward row): log only, outcome `ledger-rolled-back`, no alert. Present, or that read fails ⇒ blind, as
+ * its own forward row) OR fence-a was never applied on this database (a fresh database, a dump restored from before
+ * it) — the two read identically here, so the log names both (Langston N-1): log only, outcome `ledger-rolled-back`,
+ * no alert. Present, or that read fails ⇒ blind, as
  * before. The code is read from the thrown error's own `code` field: drizzle-orm 0.39.1's node-postgres session
  * passes the pg client's rejection through unwrapped (`node-postgres/session.js` NodePgPreparedQuery.execute →
  * `client.query`), and the pool instrument rethrows it as is (`db-pool-instrument.ts`). The integration suite drives a
@@ -285,7 +287,8 @@ export async function checkCalibrationEpochLedger(deps: LedgerCheckDeps = defaul
       if (applied === false) {
         console.log(
           `[B-EPOCH-PARITY-FENCE][warmup] calibration-epoch ledger check skipped: the ledger table is absent and ` +
-          `${FENCE_A_MIGRATION} is not in _migrations (fence-a was rolled back on purpose). Not a clean result: ` +
+          `${FENCE_A_MIGRATION} is not in _migrations (table absent and fence-a not recorded: rolled back, or never ` +
+          `applied on this database, e.g. a dump restored from before it). Not a clean result: ` +
           `there is no ledger to compare until fence-a is re-applied.`,
         );
         return { status: 'ledger-rolled-back' };

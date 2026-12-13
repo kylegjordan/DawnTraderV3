@@ -5,9 +5,13 @@
 --
 -- ⛔ IT REFUSES WHILE ANY 'operator-run' ROW EXISTS. Each such row is the only record that a hand-run rollback moved a
 -- calibration epoch forward; the narrower CHECK cannot hold it, and deleting it would leave that bump with no ledger
--- row (the boot ledger check then reports the cell's live epoch as having no boundary). Export the rows first
--- (dt-sql --csv -c "select * from calibration_epoch_boundaries where deployed_at_basis = 'operator-run'") and decide
--- what replaces them; this file never deletes one.
+-- row (the boot ledger check then reports the cell's live epoch as having no boundary). This file never deletes one.
+-- TO PROCEED: export them
+--   (dt-sql --csv -c "select * from calibration_epoch_boundaries where deployed_at_basis = 'operator-run'"),
+-- keep the export with the rollback record, then DELETE THE EXPORTED ROWS BY HAND
+--   (delete from calibration_epoch_boundaries where deployed_at_basis = 'operator-run'),
+-- and re-run this file. Expect the boot ledger check to raise its blind alert for each cell that loses its row until
+-- the epoch is put back or the ledger rebuilt; the export is then the only record of those bumps.
 --
 -- No code writes 'operator-run' rows (only the nine epoch-moving rollback files do), so no deploy order applies.
 -- Run it BEFORE 2026-12-07-b-epoch-parity-fence-a-rollback.sql, which refuses while this file's _migrations row exists.
@@ -27,7 +31,7 @@ BEGIN
   END IF;
   SELECT count(*) INTO n FROM calibration_epoch_boundaries WHERE deployed_at_basis = 'operator-run';
   IF n <> 0 THEN
-    RAISE EXCEPTION 'B-ROLLBACK-EPOCH-FORWARD rollback refused: % operator-run ledger row(s) exist; export them first (see this file''s header), this rollback never deletes one', n;
+    RAISE EXCEPTION 'B-ROLLBACK-EPOCH-FORWARD rollback refused: % operator-run ledger row(s) exist; export them, delete the exported rows by hand, then re-run (this file''s header)', n;
   END IF;
 END $guard$;
 
