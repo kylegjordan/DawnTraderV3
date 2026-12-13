@@ -10,8 +10,14 @@
 --   (dt-sql --csv -c "select * from calibration_epoch_boundaries where deployed_at_basis = 'operator-run'"),
 -- keep the export with the rollback record, then DELETE THE EXPORTED ROWS BY HAND
 --   (delete from calibration_epoch_boundaries where deployed_at_basis = 'operator-run'),
--- and re-run this file. Expect the boot ledger check to raise its blind alert for each cell that loses its row until
--- the epoch is put back or the ledger rebuilt; the export is then the only record of those bumps.
+-- and re-run this file. The export is then the only record of those bumps. This file narrows a CHECK and never drops
+-- the table, so the boot ledger check still reads the ledger: a deleted top-of-chain row leaves the live epoch above
+-- the ledger's end, which it reports as DRIFT - ONE alert titled "Calibration-epoch ledger does not reconcile to live
+-- settings" (key calibration-epoch-ledger-drift) listing every broken cell. ⚠ DO NOT treat a missing alert as a clean
+-- deletion: while any unresolved row already holds that key, the new one is suppressed - and a hand-moved epoch, the
+-- usual reason to be here, is exactly what raises that key. Recover by the route that alert names: a writer-unrecovered
+-- ledger row citing the live row, through a reviewed migration. NEVER lower the epoch to match (ADJUSTMENT_FRAMEWORK
+-- rule 9).
 --
 -- No code writes 'operator-run' rows (only the nine epoch-moving rollback files do), so no deploy order applies.
 -- Run it BEFORE 2026-12-07-b-epoch-parity-fence-a-rollback.sql, which refuses while this file's _migrations row exists.

@@ -312,6 +312,9 @@ describe.skipIf(!DB)('B-ROLLBACK-EPOCH-FORWARD — the nine epoch-moving rollbac
             `SELECT DISTINCT ON (source, asset_class) source, asset_class, kd207_verdict, to_epoch AS top
                FROM calibration_epoch_boundaries ORDER BY source, asset_class, to_epoch DESC LIMIT 1`)).rows[0];
           expect(cell, 'the migrated CI database holds at least one ledger cell').toBeTruthy();
+          expect(Number((await client.query(`SELECT count(*)::int AS n FROM calibration_epoch_boundaries
+             WHERE deployed_at_basis IN ('runner', 'runner-unstamped', 'operator-run')`)).rows[0].n),
+            'the migrated CI database holds no row of a protected basis before the insert').toBe(0);
           await client.query(
             `INSERT INTO calibration_epoch_boundaries
                (source, asset_class, from_epoch, to_epoch, parent_epoch, kind, kd207_verdict, migration_file, batch_id,
@@ -330,6 +333,20 @@ describe.skipIf(!DB)('B-ROLLBACK-EPOCH-FORWARD — the nine epoch-moving rollbac
         }
       });
     }
+
+    // Langston r2 (folded): the guard protects every admitted basis the frozen back-fill does not write. Bind the two
+    // lists so a sixth basis added to the CHECK fails here instead of being dropped silently by the rollback.
+    it('protects exactly the admitted bases minus the two fence-a\'s back-fill writes', async () => {
+      const def: string = (await client.query(
+        `SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conname = 'calibration_epoch_boundaries_basis_check'`)).rows[0].d;
+      const admitted = [...def.matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
+      expect(admitted, 'the migrated CI database admits the operator-run basis').toContain('operator-run');
+      const guard = /WHERE deployed_at_basis IN \(([^)]*)\)/.exec(body(FENCE_A_RB));
+      expect(guard, 'the fence-a rollback carries its basis guard').toBeTruthy();
+      const protectedSet = [...guard![1].matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
+      const backfilled = ['_migrations.applied_at', 'provenance-unknown-pre-ledger'];
+      expect(protectedSet).toEqual(admitted.filter((b) => !backfilled.includes(b)));
+    });
 
     it('REFUSES while the basis-check migration is still applied (its rollback runs first)', async () => {
       const sql = body(FENCE_A_RB);
