@@ -1,233 +1,291 @@
 /**
  * ══════════════════════════════════════════════════════════════════════════════
- * B-NEW-33 — Factor replay core tests
+ * Factor replay core — identity matching and scoring (B-VTS-REPLAY-GAPS, #1265)
  * ══════════════════════════════════════════════════════════════════════════════
  *
- * Tests the four pure functions in `factor-replay-core.ts`:
- *   - findMatchingTrade: dual-source priority + tolerance window + closest-tiebreak
- *   - findNearestForDiagnostic: cross-source nearest-entry lookup
- *   - computeReplayOutcomeFromTrade: outcome payload shape
- *   - buildUnmatchedReplayOutcome: unreplayable payload shape
- *
- * `loadClosedVtsTradesFromDb` and `buildVtsTradeIndex` are integration-tested
- * (DB + file system) — covered in staging Step 7 verification, not unit.
+ * Rewritten 2026-12-13 for the identity matcher. The old time-window matcher
+ * (`findMatchingTrade`, `findNearestForDiagnostic`, `computeReplayOutcomeFromTrade`,
+ * `buildUnmatchedReplayOutcome`) is gone; these tests cover what replaced it:
+ *   - findTradeByIdentity: trade id, vsig time key, open / closed / none / ambiguous
+ *   - addFileRecord: keyed on every id a file record can carry, twin skipped, conflicts flagged
+ *   - decideReplayOutcome: the precedence (file → hot archive → never filled → unavailable),
+ *     the open-trade wait bound, and pnl_fraction in one unit
+ *   - classifyTradeOutcome: ±0.005 fraction thresholds
+ *   - tallyDecision: per-label, per-source and per-class counts
+ * The DB and file loaders are exercised at Step 7 and by the dry-run counts.
  * ══════════════════════════════════════════════════════════════════════════════
  */
 
 import { describe, it, expect } from 'vitest';
-import { tradeIndexKey,
-  findMatchingTrade,
-  findNearestForDiagnostic,
-  computeReplayOutcomeFromTrade,
-  buildUnmatchedReplayOutcome,
+import {
+  tradeIdMs,
+  vsigMs,
+  buildTradeIdentityIndex,
+  findTradeByIdentity,
+  addFileRecord,
+  decideReplayOutcome,
+  hotLookupCandidates,
   classifyTradeOutcome,
-  type VtsTradeIndex,
+  emptyReplayCounts,
+  tallyDecision,
+  VTS_REPLAY_TERMINAL_LABELS,
+  type IdentityTrade,
+  type PendingVtsRow,
+  type FileResultIndex,
+  type HotArchiveResult,
+  type ReplayContext,
 } from '../../services/factor-replay-core.js';
 
-function mkTrade(overrides: Record<string, any> = {}) {
+const NOW = Date.UTC(2026, 11, 13, 12, 0, 0);
+const DAY = 86_400_000;
+
+function trade(over: Partial<IdentityTrade> & { id: string }): IdentityTrade {
   return {
-    id: 'vts_TEST_USD_123',
-    status: 'closed',
-    strategy: 'mean_reversion',
-    signal: { symbol: 'TEST/USD', strategy: 'mean_reversion' },
-    netProfit: 0.012, // 1.2% win
-    exitReason: 'target_hit',
-    tradeMode: 'TARGET',
-    ladderRungsHit: 0,
-    regime: 'TREND_FRIENDLY_STABLE',
-    phase: 'EARLY',
-    ...overrides,
+    symbol: 'BTC/USD', strategy: 'breakout', assetClass: 'crypto_spot', closed: true,
+    openedAtMs: NOW - 2 * DAY, closedAtMs: NOW - DAY, idMs: tradeIdMs(over.id), ...over,
   };
 }
 
-function mkIndex(entries: Array<{ symbol: string; strategy: string; entryTime: number; source: 'db' | 'jsonl'; trade?: any }>): VtsTradeIndex {
-  const idx: VtsTradeIndex = new Map();
-  for (const e of entries) {
-    const key = tradeIndexKey('crypto_spot', e.symbol, e.strategy);
-    const list = idx.get(key) ?? [];
-    list.push({ entryTime: e.entryTime, trade: e.trade ?? mkTrade({ entryTime: e.entryTime }), source: e.source });
-    idx.set(key, list);
-  }
-  return idx;
+function row(over: Partial<PendingVtsRow> = {}): PendingVtsRow {
+  return {
+    id: 1, asset_class: 'crypto_spot', pair_symbol: 'BTC/USD', strategy: 'breakout',
+    evaluated_at: new Date(NOW - DAY).toISOString(), vts_trade_id: null, ...over,
+  };
 }
 
-describe('findMatchingTrade', () => {
-  it('returns null when no entries for (symbol, strategy)', () => {
-    const dbIdx = mkIndex([]);
-    const jsonlIdx = mkIndex([]);
-    const result = findMatchingTrade(dbIdx, jsonlIdx, 'crypto_spot', 'BTC/USD', 'breakout', 1700000000000);
-    expect(result).toBeNull();
+function ctx(trades: IdentityTrade[], files: FileResultIndex = new Map(), hot = new Map<string, HotArchiveResult>(), waitDays = 10): ReplayContext {
+  return { identity: buildTradeIdentityIndex(trades), files, hot, nowMs: NOW, openTradeWaitDays: waitDays };
+}
+
+const CRYPTO_ID = 'vts_BTC/USD_breakout_1765540000000';
+
+describe('id stamps', () => {
+  it('reads the trailing ms of a crypto trade id, and the ms of a vsig_p10 record id', () => {
+    expect(tradeIdMs(CRYPTO_ID)).toBe(1765540000000);
+    expect(tradeIdMs('vts_xstock_spot_1765540000000_ab12')).toBeNull();
+    expect(vsigMs('vsig_p10_1765540000000_x')).toBe(1765540000000);
+    expect(vsigMs('vsig_other_1')).toBeNull();
+    expect(vsigMs(CRYPTO_ID)).toBeNull();
+  });
+});
+
+describe('findTradeByIdentity', () => {
+  it('no vts_trade_id → none', () => {
+    const m = findTradeByIdentity(buildTradeIdentityIndex([]), row());
+    expect(m.state).toBe('none');
   });
 
-  it('returns null for null strategy', () => {
-    const dbIdx = mkIndex([{ symbol: 'BTC/USD', strategy: 'any', entryTime: 1700000000000, source: 'db' }]);
-    const jsonlIdx = mkIndex([]);
-    const result = findMatchingTrade(dbIdx, jsonlIdx, 'crypto_spot', 'BTC/USD', null, 1700000000000);
-    expect(result).toBeNull();
+  it('a trade id that exists and is closed → closed, by id', () => {
+    const m = findTradeByIdentity(buildTradeIdentityIndex([trade({ id: CRYPTO_ID })]), row({ vts_trade_id: CRYPTO_ID }));
+    expect(m).toMatchObject({ state: 'closed', matchKind: 'id' });
   });
 
-  it('returns DB match when within ±5min tolerance', () => {
-    const target = 1700000000000;
-    const dbIdx = mkIndex([{ symbol: 'BTC/USD', strategy: 'breakout', entryTime: target + 30_000, source: 'db' }]);
-    const jsonlIdx = mkIndex([]);
-    const result = findMatchingTrade(dbIdx, jsonlIdx, 'crypto_spot', 'BTC/USD', 'breakout', target);
-    expect(result?.source).toBe('db');
-    expect(result?.entryTime).toBe(target + 30_000);
+  it('a trade id that exists and is open → open', () => {
+    const m = findTradeByIdentity(buildTradeIdentityIndex([trade({ id: CRYPTO_ID, closed: false, closedAtMs: null })]), row({ vts_trade_id: CRYPTO_ID }));
+    expect(m.state).toBe('open');
   });
 
-  it('prefers DB over JSONL when both have a match', () => {
-    const target = 1700000000000;
-    const dbIdx = mkIndex([{ symbol: 'BTC/USD', strategy: 'breakout', entryTime: target + 30_000, source: 'db' }]);
-    const jsonlIdx = mkIndex([{ symbol: 'BTC/USD', strategy: 'breakout', entryTime: target + 10_000, source: 'jsonl' }]);
-    const result = findMatchingTrade(dbIdx, jsonlIdx, 'crypto_spot', 'BTC/USD', 'breakout', target);
-    expect(result?.source).toBe('db');
-    // Even though JSONL had a closer match (10s vs 30s), DB wins by priority.
+  it('a trade id with no trade → none (persist precedes emit, so this is real)', () => {
+    const m = findTradeByIdentity(buildTradeIdentityIndex([]), row({ vts_trade_id: CRYPTO_ID }));
+    expect(m).toMatchObject({ state: 'none', matchKind: 'id', reason: 'no_trade_with_this_id' });
   });
 
-  it('falls back to JSONL when DB has no match', () => {
-    const target = 1700000000000;
-    const dbIdx = mkIndex([]);
-    const jsonlIdx = mkIndex([{ symbol: 'BTC/USD', strategy: 'breakout', entryTime: target + 15_000, source: 'jsonl' }]);
-    const result = findMatchingTrade(dbIdx, jsonlIdx, 'crypto_spot', 'BTC/USD', 'breakout', target);
-    expect(result?.source).toBe('jsonl');
+  it('a trade whose class or symbol disagrees with the record → ambiguous, never matched', () => {
+    const idx = buildTradeIdentityIndex([trade({ id: CRYPTO_ID, assetClass: 'xstock_spot' })]);
+    const m = findTradeByIdentity(idx, row({ vts_trade_id: CRYPTO_ID }));
+    expect(m.state).toBe('ambiguous');
   });
 
-  it('rejects entries outside ±5min tolerance', () => {
-    const target = 1700000000000;
-    const dbIdx = mkIndex([{ symbol: 'BTC/USD', strategy: 'breakout', entryTime: target + 6 * 60 * 1000, source: 'db' }]);
-    const jsonlIdx = mkIndex([]);
-    const result = findMatchingTrade(dbIdx, jsonlIdx, 'crypto_spot', 'BTC/USD', 'breakout', target);
-    expect(result).toBeNull();
+  it('a vsig_p10 record matches the one trade stamped within 5 s before it', () => {
+    const t = trade({ id: 'vts_BTC/USD_breakout_1765540000000' });
+    const m = findTradeByIdentity(buildTradeIdentityIndex([t]), row({ vts_trade_id: 'vsig_p10_1765540003000_q' }));
+    expect(m).toMatchObject({ state: 'closed', matchKind: 'time_key' });
   });
 
-  it('closest-by-time tiebreak within DB index', () => {
-    const target = 1700000000000;
-    const dbIdx = mkIndex([
-      { symbol: 'BTC/USD', strategy: 'breakout', entryTime: target - 60_000, source: 'db' },
-      { symbol: 'BTC/USD', strategy: 'breakout', entryTime: target + 10_000, source: 'db' },
-      { symbol: 'BTC/USD', strategy: 'breakout', entryTime: target + 100_000, source: 'db' },
+  it('a vsig_p10 record with a trade stamped AFTER it, or more than 5 s before, → none', () => {
+    const idx = buildTradeIdentityIndex([trade({ id: 'vts_BTC/USD_breakout_1765540000000' })]);
+    expect(findTradeByIdentity(idx, row({ vts_trade_id: 'vsig_p10_1765539999000_q' })).state).toBe('none');
+    expect(findTradeByIdentity(idx, row({ vts_trade_id: 'vsig_p10_1765540006000_q' })).state).toBe('none');
+  });
+
+  it('a vsig_p10 record with two trades in its window → ambiguous with both candidates', () => {
+    const idx = buildTradeIdentityIndex([
+      trade({ id: 'vts_BTC/USD_breakout_1765540000000' }),
+      trade({ id: 'vts_BTC/USD_breakout_1765540002000' }),
     ]);
-    const jsonlIdx = mkIndex([]);
-    const result = findMatchingTrade(dbIdx, jsonlIdx, 'crypto_spot', 'BTC/USD', 'breakout', target);
-    expect(result?.entryTime).toBe(target + 10_000); // closest, 10s delta
+    const m = findTradeByIdentity(idx, row({ vts_trade_id: 'vsig_p10_1765540003000_q' }));
+    expect(m.state).toBe('ambiguous');
+    if (m.state === 'ambiguous') expect(m.candidates).toHaveLength(2);
   });
 
-  it('boundary case: exactly at ±5min still matches', () => {
-    const target = 1700000000000;
-    const dbIdx = mkIndex([{ symbol: 'BTC/USD', strategy: 'breakout', entryTime: target + 5 * 60 * 1000, source: 'db' }]);
-    const jsonlIdx = mkIndex([]);
-    const result = findMatchingTrade(dbIdx, jsonlIdx, 'crypto_spot', 'BTC/USD', 'breakout', target);
-    expect(result).not.toBeNull();
-  });
-});
-
-describe('findNearestForDiagnostic', () => {
-  it('returns null when no entries for (symbol, strategy)', () => {
-    const result = findNearestForDiagnostic(mkIndex([]), mkIndex([]), 'crypto_spot', 'BTC/USD', 'breakout', 1700000000000);
-    expect(result).toBeNull();
+  it('a vsig_p10 time key never crosses asset class', () => {
+    const idx = buildTradeIdentityIndex([trade({ id: 'vts_BTC/USD_breakout_1765540000000', assetClass: 'xstock_spot' })]);
+    expect(findTradeByIdentity(idx, row({ vts_trade_id: 'vsig_p10_1765540003000_q' })).state).toBe('none');
   });
 
-  it('returns nearest across both indexes regardless of tolerance', () => {
-    const target = 1700000000000;
-    const dbIdx = mkIndex([{ symbol: 'BTC/USD', strategy: 'breakout', entryTime: target + 10 * 60 * 1000, source: 'db' }]);
-    const jsonlIdx = mkIndex([{ symbol: 'BTC/USD', strategy: 'breakout', entryTime: target + 2 * 60 * 1000, source: 'jsonl' }]);
-    const result = findNearestForDiagnostic(dbIdx, jsonlIdx, 'crypto_spot', 'BTC/USD', 'breakout', target);
-    expect(result?.source).toBe('jsonl');
-    expect(result?.delta).toBe(2 * 60 * 1000);
+  it('an unrecognised vsig_ form → ambiguous (held), never guessed', () => {
+    const m = findTradeByIdentity(buildTradeIdentityIndex([]), row({ vts_trade_id: 'vsig_x_1' }));
+    expect(m).toMatchObject({ state: 'ambiguous', reason: 'unrecognised_vsig_form' });
   });
 });
 
-describe('classifyTradeOutcome', () => {
-  it('admitted_won for pnl ≥ 0.005 (0.5% fraction)', () => {
+describe('addFileRecord', () => {
+  it('keys a record on its id, originalTradeId and signal id; skips the MT twin', () => {
+    const idx: FileResultIndex = new Map();
+    addFileRecord(idx, { id: 'a', originalTradeId: 'b', signal: { id: 'c' }, netProfit: 0.01 });
+    addFileRecord(idx, { id: 'twin', mtTwin: true, netProfit: 0.5 });
+    expect([...idx.keys()].sort()).toEqual(['a', 'b', 'c']);
+    expect(idx.get('b')?.netProfit).toBe(0.01);
+  });
+
+  it('a net result outranks never-filled; two different net results flag a conflict', () => {
+    const idx: FileResultIndex = new Map();
+    addFileRecord(idx, { id: 'a', neverFilled: true });
+    addFileRecord(idx, { id: 'a', netProfit: 0.01 });
+    expect(idx.get('a')?.kind).toBe('net_profit');
+    addFileRecord(idx, { id: 'a', netProfit: -0.02 });
+    expect(idx.get('a')?.conflict).toBe(true);
+  });
+});
+
+describe('classifyTradeOutcome (fraction thresholds)', () => {
+  it('±0.005 bounds', () => {
     expect(classifyTradeOutcome(0.005)).toBe('admitted_won');
-    expect(classifyTradeOutcome(0.012)).toBe('admitted_won');
-  });
-  it('admitted_lost for pnl ≤ -0.005', () => {
+    expect(classifyTradeOutcome(0.006)).toBe('admitted_won');
     expect(classifyTradeOutcome(-0.005)).toBe('admitted_lost');
-    expect(classifyTradeOutcome(-0.03)).toBe('admitted_lost');
-  });
-  it('admitted_breakeven for |pnl| < 0.005', () => {
-    expect(classifyTradeOutcome(0.001)).toBe('admitted_breakeven');
-    expect(classifyTradeOutcome(-0.003)).toBe('admitted_breakeven');
+    expect(classifyTradeOutcome(0.004)).toBe('admitted_breakeven');
     expect(classifyTradeOutcome(0)).toBe('admitted_breakeven');
   });
 });
 
-describe('computeReplayOutcomeFromTrade', () => {
-  it('produces shape with all expected fields', () => {
-    const trade = mkTrade({ netProfit: 0.012, exitReason: 'target_hit' });
-    const outcome = computeReplayOutcomeFromTrade(trade, 'vsig_p10_123', 'db');
-    expect(outcome.outcome).toBe('admitted_won');
-    expect(outcome.pnl_usd).toBe(0.012);
-    expect(outcome.exit_reason).toBe('target_hit');
-    expect(outcome.vts_trade_id).toBe('vsig_p10_123');
-    expect(outcome.vts_jsonl_trade_id).toBe('vts_TEST_USD_123');
-    expect(outcome.regime_at_entry).toBe('TREND_FRIENDLY_STABLE');
-    expect(outcome.phase_at_entry).toBe('EARLY');
-    expect(outcome.notes).toBe('pre_b67_5_both_admit');
-    expect(outcome.source).toBe('db');
+describe('decideReplayOutcome', () => {
+  const closed = trade({ id: CRYPTO_ID });
+
+  it('none → writes unreplayable_no_trade with nulls, never a zero', () => {
+    const d = decideReplayOutcome(row({ vts_trade_id: CRYPTO_ID }), ctx([]));
+    expect(d.kind).toBe('write');
+    if (d.kind === 'write') {
+      expect(d.outcome.outcome).toBe('unreplayable_no_trade');
+      expect(d.outcome.pnl_fraction).toBeNull();
+    }
   });
 
-  it('handles missing netProfit gracefully', () => {
-    const trade = mkTrade({ netProfit: null });
-    const outcome = computeReplayOutcomeFromTrade(trade, 'vsig_x', 'jsonl');
-    expect(outcome.outcome).toBe('admitted_breakeven'); // netPnl=0
-    expect(outcome.pnl_usd).toBe(0);
+  it('open inside the wait bound → pending trade_open; past it → pending trade_open_past_bound', () => {
+    const open = trade({ id: CRYPTO_ID, closed: false, closedAtMs: null });
+    const young = decideReplayOutcome(row({ vts_trade_id: CRYPTO_ID, evaluated_at: new Date(NOW - 2 * DAY).toISOString() }), ctx([open]));
+    const old = decideReplayOutcome(row({ vts_trade_id: CRYPTO_ID, evaluated_at: new Date(NOW - 11 * DAY).toISOString() }), ctx([open]));
+    expect(young).toMatchObject({ kind: 'pending', reason: 'trade_open' });
+    expect(old).toMatchObject({ kind: 'pending', reason: 'trade_open_past_bound' });
+  });
+
+  it('ambiguous → pending ambiguous, nothing written', () => {
+    const d = decideReplayOutcome(row({ vts_trade_id: 'vsig_x_1' }), ctx([]));
+    expect(d).toMatchObject({ kind: 'pending', reason: 'ambiguous' });
+  });
+
+  it('closed with a file result → scored from the file, pnl_fraction = netProfit', () => {
+    const files: FileResultIndex = new Map();
+    addFileRecord(files, { id: CRYPTO_ID, netProfit: 0.006, exitReason: 'target_hit' });
+    const d = decideReplayOutcome(row({ vts_trade_id: CRYPTO_ID }), ctx([closed], files));
+    expect(d.kind === 'write' && d.outcome).toMatchObject({ outcome: 'admitted_won', pnl_fraction: 0.006, pnl_raw_unit: 'fraction', source: 'file' });
+  });
+
+  it('closed, no file, one hot-archive row → percent converted to a fraction (0.4% → 0.004 breakeven)', () => {
+    const hot = new Map<string, HotArchiveResult>([[CRYPTO_ID, { rows: 1, pnlPct: 0.4, exitReason: 'stop' }]]);
+    const d = decideReplayOutcome(row({ vts_trade_id: CRYPTO_ID }), ctx([closed], new Map(), hot));
+    expect(d.kind === 'write' && d.outcome).toMatchObject({ outcome: 'admitted_breakeven', pnl_fraction: 0.004, pnl_raw: 0.4, pnl_raw_unit: 'percent', source: 'archive_hot' });
+  });
+
+  it('a file result beats the hot archive when both exist', () => {
+    const files: FileResultIndex = new Map();
+    addFileRecord(files, { id: CRYPTO_ID, netProfit: -0.01 });
+    const hot = new Map<string, HotArchiveResult>([[CRYPTO_ID, { rows: 1, pnlPct: 2, exitReason: null }]]);
+    const d = decideReplayOutcome(row({ vts_trade_id: CRYPTO_ID }), ctx([closed], files, hot));
+    expect(d.kind === 'write' && d.outcome.source).toBe('file');
+  });
+
+  it('conflicting files fall through to the hot archive', () => {
+    const files: FileResultIndex = new Map();
+    addFileRecord(files, { id: CRYPTO_ID, netProfit: 0.01 });
+    addFileRecord(files, { id: CRYPTO_ID, netProfit: -0.01 });
+    const hot = new Map<string, HotArchiveResult>([[CRYPTO_ID, { rows: 1, pnlPct: -0.6, exitReason: null }]]);
+    const d = decideReplayOutcome(row({ vts_trade_id: CRYPTO_ID }), ctx([closed], files, hot));
+    expect(d.kind === 'write' && d.outcome).toMatchObject({ outcome: 'admitted_lost', source: 'archive_hot' });
+  });
+
+  it('a hot-archive row with no pnl → unreplayable_closed_unpriced', () => {
+    const hot = new Map<string, HotArchiveResult>([[CRYPTO_ID, { rows: 1, pnlPct: null, exitReason: 'x' }]]);
+    const d = decideReplayOutcome(row({ vts_trade_id: CRYPTO_ID }), ctx([closed], new Map(), hot));
+    expect(d.kind === 'write' && d.outcome.outcome).toBe('unreplayable_closed_unpriced');
+  });
+
+  it('a never-filled file record → unreplayable_never_filled', () => {
+    const files: FileResultIndex = new Map();
+    addFileRecord(files, { id: CRYPTO_ID, neverFilled: true });
+    const d = decideReplayOutcome(row({ vts_trade_id: CRYPTO_ID }), ctx([closed], files));
+    expect(d.kind === 'write' && d.outcome.outcome).toBe('unreplayable_never_filled');
+  });
+
+  it('closed with nothing anywhere → unreplayable_result_unavailable with its reason', () => {
+    const d = decideReplayOutcome(row({ vts_trade_id: CRYPTO_ID }), ctx([closed]));
+    expect(d.kind === 'write' && d.outcome).toMatchObject({ outcome: 'unreplayable_result_unavailable', unavailable_reason: 'absent_from_files_and_hot_archive' });
+    const hot = new Map<string, HotArchiveResult>([[CRYPTO_ID, { rows: 2, pnlPct: 1, exitReason: null }]]);
+    const d2 = decideReplayOutcome(row({ vts_trade_id: CRYPTO_ID }), ctx([closed], new Map(), hot));
+    expect(d2.kind === 'write' && d2.outcome.unavailable_reason).toBe('hot_archive_has_2_rows');
+  });
+
+  it('every written label is a terminal label; no unreplayable_real_rejected for VTS rows', () => {
+    expect(VTS_REPLAY_TERMINAL_LABELS).not.toContain('unreplayable_real_rejected');
+    const d = decideReplayOutcome(row({ vts_trade_id: CRYPTO_ID }), ctx([closed]));
+    if (d.kind === 'write') expect(VTS_REPLAY_TERMINAL_LABELS).toContain(d.outcome.outcome);
   });
 });
 
-describe('buildUnmatchedReplayOutcome', () => {
-  it('marks as unreplayable_real_rejected with diagnostics', () => {
-    const outcome = buildUnmatchedReplayOutcome({
-      reason: 'no closed trade for (symbol, strategy) — likely rejected pre-trade-open',
-      sourcesTried: ['db', 'jsonl'],
-    });
-    expect(outcome.outcome).toBe('unreplayable_real_rejected');
-    expect(outcome.notes).toContain('no closed trade');
-    expect(outcome.sources_tried).toEqual(['db', 'jsonl']);
-    expect(outcome.near_miss_ms).toBeNull();
-    expect(typeof outcome.marked_unreplayable_at).toBe('string');
-  });
-
-  it('includes near-miss delta when provided', () => {
-    const outcome = buildUnmatchedReplayOutcome({
-      reason: 'nearest was 8min away',
-      sourcesTried: ['db', 'jsonl'],
-      nearMissMs: 480_000,
-    });
-    expect(outcome.near_miss_ms).toBe(480_000);
+describe('hotLookupCandidates', () => {
+  it('asks the archive only for closed trades without a usable file result', () => {
+    const a = 'vts_BTC/USD_breakout_1765540000000';
+    const b = 'vts_BTC/USD_breakout_1765550000000';
+    const files: FileResultIndex = new Map();
+    addFileRecord(files, { id: a, netProfit: 0.01 });
+    const ids = hotLookupCandidates(
+      [row({ vts_trade_id: a }), row({ id: 2, vts_trade_id: b }), row({ id: 3, vts_trade_id: 'nope' })],
+      buildTradeIdentityIndex([trade({ id: a }), trade({ id: b })]),
+      files,
+    );
+    expect(ids).toEqual([b]);
   });
 });
 
-// ────────────────────────────────────────────────────────────────────────────
-// Negative-control test (Langston condition 3) — verdict math on synthetic
-// random-noise data should produce INCONCLUSIVE for all "factors". This is
-// imported from the CLI's analyzeFactorRows function via dynamic import (the
-// CLI module has a top-level main() so we need to test the pure analysis
-// function specifically). We reimplement the same chi-square + tertile logic
-// directly here to keep the unit test self-contained.
-// ────────────────────────────────────────────────────────────────────────────
+describe('tallyDecision', () => {
+  it('counts labels, sources and per-class buckets, pending included', () => {
+    const counts = emptyReplayCounts();
+    const files: FileResultIndex = new Map();
+    addFileRecord(files, { id: CRYPTO_ID, netProfit: 0.01 });
+    const c = ctx([trade({ id: CRYPTO_ID })], files);
+    tallyDecision(counts, decideReplayOutcome(row({ vts_trade_id: CRYPTO_ID }), c), 'crypto_spot');
+    tallyDecision(counts, decideReplayOutcome(row({ vts_trade_id: 'vsig_x_1' }), c), 'xstock_spot');
+    expect(counts.byLabel).toEqual({ admitted_won: 1 });
+    expect(counts.bySource).toEqual({ file: 1 });
+    expect(counts.pending.ambiguous).toBe(1);
+    expect(counts.byClass).toEqual({ crypto_spot: { admitted_won: 1 }, xstock_spot: { 'pending:ambiguous': 1 } });
+  });
+});
 
+// Negative control (B-NEW-33, Langston condition 3): random outcomes give a small tertile spread.
 describe('negative-control verdict math', () => {
-  it('synthetic noise produces near-zero spread and lift', () => {
-    // 1000 rows; alt_conf = real_conf + small noise; outcomes random.
-    const rows: any[] = [];
+  it('synthetic noise produces near-zero spread', () => {
+    const rows: Array<{ real_conf: number; outcome: string }> = [];
     let seed = 42;
-    function rand() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
+    const rand = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
     for (let i = 0; i < 1000; i++) {
       const realConf = rand();
-      const altConf = Math.max(0, Math.min(1, realConf + (rand() - 0.5) * 0.02));
       const r = rand();
-      const outcome = r < 0.3 ? 'admitted_won' : r < 0.8 ? 'admitted_lost' : 'admitted_breakeven';
-      rows.push({ real_conf: realConf, alt_conf: altConf, outcome });
+      rows.push({ real_conf: realConf, outcome: r < 0.3 ? 'admitted_won' : r < 0.8 ? 'admitted_lost' : 'admitted_breakeven' });
     }
-    // Tertile by real_conf
     const sorted = [...rows].sort((a, b) => a.real_conf - b.real_conf);
     const third = Math.floor(sorted.length / 3);
-    const lowWR = sorted.slice(0, third).filter(r => r.outcome === 'admitted_won').length / third;
-    const highWR = sorted.slice(2 * third).filter(r => r.outcome === 'admitted_won').length / (sorted.length - 2 * third);
-    const spreadPp = (highWR - lowWR) * 100;
-    // With random outcomes the high-low spread is small (±5pp typical).
-    expect(Math.abs(spreadPp)).toBeLessThan(10);
+    const lowWR = sorted.slice(0, third).filter((r) => r.outcome === 'admitted_won').length / third;
+    const highWR = sorted.slice(2 * third).filter((r) => r.outcome === 'admitted_won').length / (sorted.length - 2 * third);
+    expect(Math.abs((highWR - lowWR) * 100)).toBeLessThan(10);
   });
 });

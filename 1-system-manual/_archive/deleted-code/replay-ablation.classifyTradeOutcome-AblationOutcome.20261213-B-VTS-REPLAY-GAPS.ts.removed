@@ -1,0 +1,38 @@
+// REMOVED 2026-12-13 by B-VTS-REPLAY-GAPS P-6 (CC-A). Source: server/scripts/replay-ablation.ts at 1c4ac4a79, the block
+// after runReplayAblation(). Non-compilable archive copy; git history is authoritative. See DELETED_COMPONENTS_LOG.md.
+
+/**
+ * Outcome classification helper used by future B67.1+ replay implementations.
+ * Threshold of $0.50 for "breakeven" matches the existing B65.4.1 break-even-
+ * stop semantics (small protective exit ≈ 0).
+ *
+ * Exported for downstream factor producers that wire in their own outcome
+ * computation while keeping classification consistent across the framework.
+ */
+export function classifyTradeOutcome(
+  pnl: number,
+): 'admitted_won' | 'admitted_lost' | 'admitted_breakeven' {
+  // 2026-05-01 (B67.4 calibration window verification): VirtualTrade.netProfit
+  // is stored as a FRACTION (0.005 = 0.5% return), NOT dollars. Pre-fix the
+  // threshold was `>= 0.5` (interpreted as $0.50) which never fired — every
+  // trade landed in `admitted_breakeven`, collapsing tertile-WR analysis to
+  // 0% across the board. Fix: 0.5% return is the meaningful-win threshold,
+  // matching the gross/net log lines in vts-service.ts:335 which print
+  // `(netProfit * 100).toFixed(3)%`.
+  if (pnl >= 0.005) return 'admitted_won';
+  if (pnl <= -0.005) return 'admitted_lost';
+  return 'admitted_breakeven';
+}
+
+/**
+ * Discrete outcome buckets the replay records when fully wired. Exported so
+ * downstream factor implementations stay aligned on the taxonomy.
+ */
+export type AblationOutcome =
+  | 'admitted_won'
+  | 'admitted_lost'
+  | 'admitted_breakeven'
+  | 'rejected'
+  | 'rejected_no_trade'
+  | 'unreplayable_real_rejected';
+

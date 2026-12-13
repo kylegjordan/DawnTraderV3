@@ -682,7 +682,9 @@ export interface FactorCalibrationStats {
 export interface TertileBucket {
   n: number;
   avgConfidence: number;
-  avgPnlUsd: number;
+  /** Mean trade result as a FRACTION of entry (0.006 = +0.6%), over the rows that carry one; null when none do.
+   *  B-VTS-REPLAY-GAPS P-2.3 (#1265): the stored key was `pnl_usd` but always held a fraction. */
+  avgPnlFraction: number | null;
   winRatePct: number;
 }
 
@@ -692,7 +694,13 @@ export interface FactorCalibrationResponse {
   windowEnd: string;
   factors: FactorCalibrationStats[];
   minNPerBucket: number;            // threshold for isDecisionGrade gate
+  /** Every replayed row in the window that passes the version and confidence filters, scored or not. */
   totalReplayed: number;
+  /** The denominator of every tertile: rows whose outcome is `admitted_*`, i.e. carry a real trade result
+   *  (B-VTS-REPLAY-GAPS P-2.5, #1265; breakeven included). */
+  scoredRows: number;
+  /** Replayed rows left out because they carry no result (`unreplayable_*` and any other non-admitted label). */
+  excludedNoResultRows: number;
 }
 
 const MIN_N_PER_BUCKET = 150;       // Langston calibration check threshold (cc-inbox #856)
@@ -1316,19 +1324,21 @@ interface RawCalibrationRow {
   factorName: string;
   realConfidence: number;
   altConfidence: number;
-  pnlUsd: number;
+  /** `replay_outcome.pnl_fraction`; null when the row carries none (no default — a missing value is a state). */
+  pnlFraction: number | null;
   outcome: string;
 }
 
 function bucketWinRate(rows: RawCalibrationRow[]): TertileBucket {
   if (rows.length === 0) {
-    return { n: 0, avgConfidence: 0, avgPnlUsd: 0, winRatePct: 0 };
+    return { n: 0, avgConfidence: 0, avgPnlFraction: null, winRatePct: 0 };
   }
   const wins = rows.filter(r => r.outcome === 'admitted_won').length;
+  const priced = rows.filter((r): r is RawCalibrationRow & { pnlFraction: number } => r.pnlFraction !== null);
   return {
     n: rows.length,
     avgConfidence: rows.reduce((s, r) => s + r.realConfidence, 0) / rows.length,
-    avgPnlUsd: rows.reduce((s, r) => s + r.pnlUsd, 0) / rows.length,
+    avgPnlFraction: priced.length > 0 ? priced.reduce((s, r) => s + r.pnlFraction, 0) / priced.length : null,
     winRatePct: (wins / rows.length) * 100,
   };
 }
@@ -1371,7 +1381,7 @@ export async function computeFactorCalibration(
       factor_name AS "factorName",
       (real_decision->>'confidence')::float AS "realConfidence",
       (alternate_decision->>'confidence')::float AS "altConfidence",
-      COALESCE((replay_outcome->>'pnl_usd')::float, 0) AS "pnlUsd",
+      (replay_outcome->>'pnl_fraction')::float AS "pnlFraction",
       COALESCE(replay_outcome->>'outcome', '') AS "outcome"
     FROM regime_factor_alternates
     WHERE evaluated_at >= ${windowStart}
@@ -1399,7 +1409,11 @@ export async function computeFactorCalibration(
     ORDER BY factor_name, evaluated_at
   `);
 
-  const dataRows = (Array.isArray(rows) ? rows : (rows as { rows?: unknown[] }).rows ?? []) as RawCalibrationRow[];
+  const replayedRows = (Array.isArray(rows) ? rows : (rows as { rows?: unknown[] }).rows ?? []) as RawCalibrationRow[];
+  // B-VTS-REPLAY-GAPS P-2.5 (#1265): only a row with a real trade result can say whether confidence predicted the
+  // outcome. `unreplayable_*` rows used to sit in the tertiles as silent non-wins; they are counted and left out.
+  const dataRows = replayedRows.filter(r => r.outcome.startsWith('admitted_'));
+  const excludedNoResultRows = replayedRows.length - dataRows.length;
 
   // Group by factor.
   const byFactor = new Map<string, RawCalibrationRow[]>();
@@ -1461,7 +1475,9 @@ export async function computeFactorCalibration(
     windowEnd: windowEnd.toISOString(),
     factors,
     minNPerBucket: MIN_N_PER_BUCKET,
-    totalReplayed: dataRows.length,
+    totalReplayed: replayedRows.length,
+    scoredRows: dataRows.length,
+    excludedNoResultRows,
   };
 }
 
