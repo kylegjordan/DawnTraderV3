@@ -1,0 +1,12 @@
+SET
+source_table,tier,state,completeness_basis,n,lo,hi,readback_rows
+crypto_perp_ticker_snap,warm,active,gate-deployed-unrecorded,1,2026-09-16,2026-09-16,0
+crypto_perp_ticker_snap,warm,active,source-count-matched,57,2026-09-17,2026-11-12,0
+crypto_perp_ticker_snap,warm,active,unverified-legacy,29,2026-08-18,2026-09-15,0
+crypto_spot_ticker_snap,warm,active,source-count-matched,31,2026-09-01,2026-10,0
+crypto_spot_ticker_snap,warm,active,unverified-legacy,5,2026-04,2026-08,0
+xstock_perp_ticker_snap,warm,active,source-count-matched,2,2026-09,2026-10,0
+xstock_perp_ticker_snap,warm,active,unverified-legacy,63,2026-04,2026-08,0
+xstock_spot_ticker_snap,warm,active,gate-deployed-unrecorded,1,2026-09-16,2026-09-16,0
+xstock_spot_ticker_snap,warm,active,source-count-matched,57,2026-09-17,2026-11-12,0
+xstock_spot_ticker_snap,warm,active,unverified-legacy,137,2026-04,2026-09-15,0
