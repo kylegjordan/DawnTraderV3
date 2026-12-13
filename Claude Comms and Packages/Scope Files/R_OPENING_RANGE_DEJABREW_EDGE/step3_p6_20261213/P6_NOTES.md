@@ -20,10 +20,10 @@ open + 91.2 min captured) falls inside P6's EST windows, which start at 16:00Z.
 
 | group | need | why |
 |---|---|---|
-| xStock spot | open + 125 min | availability variant: the last bar's stop/target is decided up to label open+89 + 1,022.9 s (measured `dec_max`, P5_NOTES §3) + 900 s capture offset + 10 s fill window = open + 121.2 min; 125 leaves room. Covers the label-time expiry (open + 105.2 min) too. |
+| xStock spot | open + 125 min | availability variant: the last bar's stop/target is decided up to label open+89 + 1,022.9 s (measured `dec_max`, P5_NOTES §3) + 900 s capture offset + 10 s fill window = open + 121.2 min. Stated as a tolerance (Langston `1581797703073923114`): open + 125 tolerates a decision lag of 1,250 s (125 min − label open+89 − 900 s − 10 s), 227 s above the measured max, which covers any backward drift AMD-4's slope implies. Covers the label-time expiry (open + 105.2 min) too. |
 | xStock perp, crypto spot, crypto perp | open + 95 min | expiry fills at the content close of bar open+89 = open + 90 min, within 10 s; their capture offsets are 0 or negative (−10 to −50 s). |
 
-P4 held each key over [signal − 2 min, min(signal + 100 min, 16:00Z)). A key is **exposed** when need > held end;
+P4 held each key over [signal − 2 min, min(signal + 100 min, 16:00Z)], inclusive at signal + 100 (`p4_window.py:27`, `a <= c <= b`) and exclusive at 16:00Z (`p4_filter.py:24`, `hm >= 16*60` dropped; the hot SQL reads `< 16:00:00`). A key is **exposed** when need > held end;
 its P6 window is [held end, need], bounds inclusive to the whole second (`p6_keys.py`).
 
 ## 2. The key list — `p6_keys.csv` (from `step3_p4_20261213/p4_cover989.csv`, 989 longs)
@@ -68,8 +68,10 @@ xStock spot (AAPL/USD 11-17) 508 — the live tables still hold those windows. R
 
 ## 5. Merge and refusal
 
-P6 rows join P4's (`quotes.csv` + `hot_quotes.csv.gz`) on (table, symbol, captured_at); P4's window ends exclusive and
-P6's starts inclusive at the same second, and the merge de-duplicates on that key anyway. **After the merge P7 refuses —
+P6 rows join P4's (`quotes.csv` + `hot_quotes.csv.gz`) on (table, symbol, captured_at). P4's 16:00Z cut is exclusive, but its
+signal + 100 cut is inclusive (`p4_window.py:27`), so the 229 signal + 100 archive keys overlap P6 by that second's rows:
+the same row on both sides. **De-duplicating on (table, symbol, captured_at) is therefore a requirement of the merge**
+(Langston `1581797703073923114`). **After the merge P7 refuses —
 never mid-fills — any exit whose required quote still lies outside the held window.** Each refusal is counted per
 group and per variant in the P6 receipt.
 
