@@ -180,3 +180,14 @@ One commit on top of the three above (sha in the round-2 dispatch). Every item b
 | **Breakeven rows the re-score does not touch** | **Added to the dry-run report.** A new line beside BEFORE prints `admitted_breakeven` rows whose source is not `db` (left as written), by source and asset class, so the untouched remainder is visible next to the selected set. | `server/scripts/replay-rescore.ts` (`countBreakevenKept`, `formatRescoreReport`); test asserts the line, its total and its position before AFTER |
 
 Checks on this commit: vitest on the three replay test files 50/50; `check-tsc-baseline` OK at 313 (no change, no sync needed).
+
+## 14. Round 2 folds (Langston PROCEED, Discord, 2026-12-13T13:49Z)
+
+Two folds he made conditions of the Step-5 push; both in the commit named in the fold notice.
+
+| fold | disposition | where |
+|---|---|---|
+| **1** the amber Pre-B67.5 note still said Both Admit equals Replayed | **Rewritten.** After F2, Both Admit counts only scored rows (the admitted_* predicate at the aggregator), so the note now says the replayed rows with no result to score are counted under Unscorable instead. | `client/src/pages/analytics.tsx` (the Pre-B67.5 note) |
+| **2** F3 fenced only on the re-score drain | **Mirrored onto `drainPendingVtsRows`, the 04:00 path.** The test drives the real function against a fake database that compares timestamps at microsecond precision: 5,003 rows, batch boundary inside one millisecond. It asserts the second select carries the boundary row text verbatim and every row is selected and written once. Two controls: the fixture boundary shares a millisecond, and the fake re-reads rows for a millisecond cursor. Hand mutation proof: a Date-ISO cursor fails the test. Listed on the mutation-anchor `not_harnesses` (its replace calls reshape fixture strings). | `server/tests/unit/b-vts-replay-gaps-drain-keyset.test.ts`; `scripts/crew-tooling/mutation-anchor-manifest.json` |
+
+Checks: vitest on the six replay test files 90/90; `validate.mjs` clean; `mutation-anchor-check --ci` 0 findings; `check-tsc-baseline` OK at 313.
