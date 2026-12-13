@@ -33,9 +33,22 @@
  * the database and re-runs the step, exactly as for every other boot read. Blind is only for a failure a retry cannot
  * fix — a missing relation, a parse failure, a permission refusal.
  *
+ * ROLLED BACK ON PURPOSE (B-ROLLBACK-EPOCH-FORWARD P8, pre-audit A6 / C-4): fence-a's rollback DROPs the ledger table,
+ * so after it this read fails with SQLSTATE 42P01 (undefined_table). That alone cannot tell a deliberate rollback from
+ * a table lost by accident, so on 42P01 from the LEDGER read (the only relation that query names) the check asks
+ * `_migrations` whether `2026-12-07-b-epoch-parity-fence-a.sql` is still recorded. Absent ⇒ the rollback ran (it deletes
+ * its own forward row): log only, outcome `ledger-rolled-back`, no alert. Present, or that read fails ⇒ blind, as
+ * before. The code is read from the thrown error's own `code` field: drizzle-orm 0.39.1's node-postgres session
+ * passes the pg client's rejection through unwrapped (`node-postgres/session.js` NodePgPreparedQuery.execute →
+ * `client.query`), and the pool instrument rethrows it as is (`db-pool-instrument.ts`). The integration suite drives a
+ * real dropped table through drizzle and asserts that field (`b-rollback-epoch-forward-db.test.ts`, "the boot check
+ * after fence-a's rollback").
+ *
  * CLEARING EDGE (Step 4 R-3): both alerts resolve on the first boot that logs "calibration-epoch ledger reconciles to
  * live". Neither is acknowledged: an ack would hide the next occurrence behind the same dedupe key.
  */
+
+import { sql, type SQL } from 'drizzle-orm';
 
 export interface LedgerRow {
   source: string;
@@ -142,6 +155,18 @@ export interface LedgerCheckDeps {
   raiseAlert: (opts: { title: string; body: string; dedupeKey: string; metadata: Record<string, unknown> }) => Promise<void>;
   /** True for a database-connection failure that withBootRetry re-runs (R-2). Default: the shared outage predicate. */
   isRetryable?: (err: unknown) => Promise<boolean> | boolean;
+  /** P8: is fence-a's forward file still recorded in `_migrations`? Asked only when the ledger read fails with 42P01. */
+  readFenceAApplied?: () => Promise<boolean>;
+}
+
+/** The forward migration that creates the ledger; its rollback deletes this `_migrations` row (P8). */
+export const FENCE_A_MIGRATION = '2026-12-07-b-epoch-parity-fence-a.sql';
+
+/** PURE. The SQLSTATE on a thrown pg error, read from its own `code` field (see the header), or null. */
+export function sqlStateOf(err: unknown): string | null {
+  if (err === null || typeof err !== 'object') return null;
+  const code = (err as { code?: unknown }).code;
+  return typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code) ? code : null;
 }
 
 /** The sentence both alert bodies carry (R-3): the clearing edge, and why the alert is not acknowledged. */
@@ -152,33 +177,53 @@ export const LEDGER_ALERT_CLEARING =
 export const LEDGER_DRIFT_DEDUPE_KEY = 'calibration-epoch-ledger-drift';
 export const LEDGER_BLIND_DEDUPE_KEY = 'calibration-epoch-ledger-check-blind';
 
-async function defaultReadLedger(): Promise<LedgerRow[]> {
-  const { db } = await import('../db.js');
-  const { sql } = await import('drizzle-orm');
-  const res = await db.execute(sql`
-    SELECT source, asset_class, kind, from_epoch, to_epoch
-      FROM calibration_epoch_boundaries
-     ORDER BY source, asset_class, to_epoch
-  `);
-  return ((res as any).rows ?? []) as LedgerRow[];
+/** The executor the three reads need: drizzle's `db.execute`, or any drizzle instance over one pg client (the
+ * integration suite builds one over its open transaction so the read sees a table dropped inside it). */
+export interface LedgerSqlExecutor {
+  execute: (query: SQL) => Promise<unknown>;
 }
 
-async function defaultReadLive(): Promise<LiveEpochRow[]> {
-  const { db } = await import('../db.js');
-  const { sql } = await import('drizzle-orm');
-  // R-1: the scope test is computed here, in SQL, and every row is returned so an off-scope row is COUNTED as a break
-  // by findLedgerBreaks rather than dropped. The scope columns are NOT NULL in the schema; the coalesce makes a NULL
-  // off scope anyway rather than trusting that.
-  const res = await db.execute(sql`
-    SELECT constant_name, asset_class, value::text AS value,
-           coalesce(exchange = '*' AND strategy = '*' AND regime = '*', false) AS in_scope,
-           coalesce(exchange, 'NULL') || '/' || coalesce(strategy, 'NULL') || '/' || coalesce(regime, 'NULL') AS scope
-      FROM module_constants
-     WHERE module_name = 'calibration_epoch'
-     ORDER BY constant_name, asset_class, exchange, strategy, regime
-  `);
-  return ((res as any).rows ?? []) as LiveEpochRow[];
+/** The three default reads over a given executor. The boot path binds them to the app's `db` (below). */
+export function ledgerReadsFor(exec: LedgerSqlExecutor): Pick<Required<LedgerCheckDeps>, 'readLedger' | 'readLive' | 'readFenceAApplied'> {
+  return {
+    async readLedger() {
+      const res = await exec.execute(sql`
+        SELECT source, asset_class, kind, from_epoch, to_epoch
+          FROM calibration_epoch_boundaries
+         ORDER BY source, asset_class, to_epoch
+      `);
+      return ((res as any).rows ?? []) as LedgerRow[];
+    },
+    async readLive() {
+      // R-1: the scope test is computed here, in SQL, and every row is returned so an off-scope row is COUNTED as a
+      // break by findLedgerBreaks rather than dropped. The scope columns are NOT NULL in the schema; the coalesce
+      // makes a NULL off scope anyway rather than trusting that.
+      const res = await exec.execute(sql`
+        SELECT constant_name, asset_class, value::text AS value,
+               coalesce(exchange = '*' AND strategy = '*' AND regime = '*', false) AS in_scope,
+               coalesce(exchange, 'NULL') || '/' || coalesce(strategy, 'NULL') || '/' || coalesce(regime, 'NULL') AS scope
+          FROM module_constants
+         WHERE module_name = 'calibration_epoch'
+         ORDER BY constant_name, asset_class, exchange, strategy, regime
+      `);
+      return ((res as any).rows ?? []) as LiveEpochRow[];
+    },
+    async readFenceAApplied() {
+      const res = await exec.execute(sql`SELECT count(*)::int AS n FROM _migrations WHERE name = ${FENCE_A_MIGRATION}`);
+      const n = Number(((res as any).rows ?? [])[0]?.n);
+      if (!Number.isInteger(n)) throw new Error(`_migrations count for ${FENCE_A_MIGRATION} is not a whole number`);
+      return n > 0;
+    },
+  };
 }
+
+async function appReads() {
+  const { db } = await import('../db.js');
+  return ledgerReadsFor(db as unknown as LedgerSqlExecutor);
+}
+async function defaultReadLedger(): Promise<LedgerRow[]> { return (await appReads()).readLedger(); }
+async function defaultReadLive(): Promise<LiveEpochRow[]> { return (await appReads()).readLive(); }
+async function defaultReadFenceAApplied(): Promise<boolean> { return (await appReads()).readFenceAApplied(); }
 
 async function defaultRaiseAlert(opts: { title: string; body: string; dedupeKey: string; metadata: Record<string, unknown> }): Promise<void> {
   const { addAlert } = await import('../services/system-alerts.js');
@@ -203,25 +248,51 @@ const defaultDeps: LedgerCheckDeps = {
   readLive: defaultReadLive,
   raiseAlert: defaultRaiseAlert,
   isRetryable: defaultIsRetryable,
+  readFenceAApplied: defaultReadFenceAApplied,
 };
 
 export type LedgerCheckOutcome =
   | { status: 'reconciled'; cells: number }
   | { status: 'drift'; breaks: string[] }
-  | { status: 'blind'; error: string };
+  | { status: 'blind'; error: string }
+  | { status: 'ledger-rolled-back' };
 
 /**
  * Runs the check. Throws ONLY a connection-class read failure, so withBootRetry re-runs the warm-up (R-2); every other
  * path returns an outcome, and an alert that fails to write is logged.
  */
 export async function checkCalibrationEpochLedger(deps: LedgerCheckDeps = defaultDeps): Promise<LedgerCheckOutcome> {
-  let ledger: LedgerRow[];
-  let live: LiveEpochRow[];
-  try {
-    [ledger, live] = await Promise.all([deps.readLedger(), deps.readLive()]);
-  } catch (err) {
-    if (await (deps.isRetryable ?? defaultIsRetryable)(err)) throw err;
-    const error = err instanceof Error ? err.message : String(err);
+  const isRetryable = deps.isRetryable ?? defaultIsRetryable;
+  const [ledgerRes, liveRes] = await Promise.allSettled([deps.readLedger(), deps.readLive()]);
+  // R-2: a connection-class failure on either read is rethrown for withBootRetry, before any other reading of it.
+  for (const r of [ledgerRes, liveRes]) {
+    if (r.status === 'rejected' && (await isRetryable(r.reason))) throw r.reason;
+  }
+
+  if (ledgerRes.status === 'rejected' || liveRes.status === 'rejected') {
+    const failed = ledgerRes.status === 'rejected' ? ledgerRes.reason : (liveRes as PromiseRejectedResult).reason;
+    let error = failed instanceof Error ? failed.message : String(failed);
+
+    // P8: the ledger table is missing and the live read worked — ask whether fence-a was rolled back on purpose.
+    if (ledgerRes.status === 'rejected' && liveRes.status === 'fulfilled' && sqlStateOf(ledgerRes.reason) === '42P01') {
+      let applied: boolean | null = null;
+      try {
+        applied = await (deps.readFenceAApplied ?? defaultReadFenceAApplied)();
+      } catch (fenceErr) {
+        if (await isRetryable(fenceErr)) throw fenceErr;
+        error += `; and the _migrations read for ${FENCE_A_MIGRATION} failed: ${fenceErr instanceof Error ? fenceErr.message : String(fenceErr)}`;
+      }
+      if (applied === false) {
+        console.log(
+          `[B-EPOCH-PARITY-FENCE][warmup] calibration-epoch ledger check skipped: the ledger table is absent and ` +
+          `${FENCE_A_MIGRATION} is not in _migrations (fence-a was rolled back on purpose). Not a clean result: ` +
+          `there is no ledger to compare until fence-a is re-applied.`,
+        );
+        return { status: 'ledger-rolled-back' };
+      }
+      if (applied === true) error += `; ${FENCE_A_MIGRATION} is still recorded in _migrations, so the table was not removed by its rollback`;
+    }
+
     console.warn(`[B-EPOCH-PARITY-FENCE][warmup] calibration-epoch ledger check could NOT run (not a clean read): ${error}`);
     try {
       await deps.raiseAlert({
@@ -237,6 +308,8 @@ export async function checkCalibrationEpochLedger(deps: LedgerCheckDeps = defaul
     }
     return { status: 'blind', error };
   }
+  const ledger = ledgerRes.value;
+  const live = liveRes.value;
 
   const breaks = findLedgerBreaks(ledger, live);
   if (breaks.length === 0) {

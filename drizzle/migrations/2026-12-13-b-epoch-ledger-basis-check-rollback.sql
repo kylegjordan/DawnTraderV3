@@ -10,6 +10,7 @@
 -- what replaces them; this file never deletes one.
 --
 -- No code writes 'operator-run' rows (only the nine epoch-moving rollback files do), so no deploy order applies.
+-- Run it BEFORE 2026-12-07-b-epoch-parity-fence-a-rollback.sql, which refuses while this file's _migrations row exists.
 -- Removing the _migrations row is part of the rollback, so a later re-apply runs.
 -- ═════════════════════════════════════════════════════════════════════════════
 

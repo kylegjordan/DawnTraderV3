@@ -15,11 +15,36 @@
 -- inserted is not). calibration_state comes back on closed_trades and active_open_positions with its former default;
 -- no writer ever set it (pre-audit A9), so the default is the value every row held.
 -- Removing the ledger row is part of the rollback, so a later re-apply runs: DELETE FROM _migrations below.
+--
+-- ⛔ IT REFUSES IN TWO CASES (B-ROLLBACK-EPOCH-FORWARD, row 121, P9), BEFORE ANYTHING IS DROPPED:
+--  (1) ANY ledger row with deployed_at_basis = 'operator-run' exists. Each is the only record that a hand-run rollback
+--      moved a calibration epoch forward, and the back-fill on re-apply re-derives only from _migrations and
+--      module_constants, so dropping the table would lose it silently. Export them first
+--      (dt-sql --csv -c "select * from calibration_epoch_boundaries where deployed_at_basis = 'operator-run'").
+--  (2) 2026-12-13-b-epoch-ledger-basis-check.sql is still recorded in _migrations. Run its rollback FIRST: dropping
+--      the table here takes that file's widened CHECK with it, and a re-apply of this batch would then skip it, leaving
+--      a ledger the nine epoch-moving rollbacks refuse to write.
 -- ═════════════════════════════════════════════════════════════════════════════
 
 BEGIN;
 
 SET LOCAL lock_timeout = '5s';
+
+DO $guard$
+DECLARE
+  n int;
+BEGIN
+  IF to_regclass('public.calibration_epoch_boundaries') IS NOT NULL THEN
+    SELECT count(*) INTO n FROM calibration_epoch_boundaries WHERE deployed_at_basis = 'operator-run';
+    IF n <> 0 THEN
+      RAISE EXCEPTION 'B-EPOCH-PARITY-FENCE rollback refused: % operator-run ledger row(s) exist; export them first (see this file''s header), this rollback never drops one', n;
+    END IF;
+  END IF;
+  SELECT count(*) INTO n FROM _migrations WHERE name = '2026-12-13-b-epoch-ledger-basis-check.sql';
+  IF n <> 0 THEN
+    RAISE EXCEPTION 'B-EPOCH-PARITY-FENCE rollback refused: 2026-12-13-b-epoch-ledger-basis-check.sql is still applied; run 2026-12-13-b-epoch-ledger-basis-check-rollback.sql first';
+  END IF;
+END $guard$;
 
 DROP TABLE calibration_epoch_boundaries;
 

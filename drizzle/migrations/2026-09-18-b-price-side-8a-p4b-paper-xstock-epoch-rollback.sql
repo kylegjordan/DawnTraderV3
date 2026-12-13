@@ -97,7 +97,7 @@ CROSS JOIN LATERAL (
 WHERE b.asset_class = 'xstock_spot' AND b.constant_name IN ('paper_sim', 'vts');
 
 UPDATE module_constants
-SET value = to_jsonb((value)::text::numeric + 1), updated_by = 'b-price-side-8a-p4b-rollback'
+SET value = to_jsonb((value)::text::numeric + 1), updated_by = 'b-price-side-8a-p4b-rollback', updated_at = now()
 WHERE module_name = 'calibration_epoch' AND exchange = '*' AND strategy = '*' AND regime = '*'
   AND asset_class = 'xstock_spot' AND constant_name IN ('paper_sim', 'vts');
 
