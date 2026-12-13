@@ -895,3 +895,61 @@ NOT RE-READ: none load-bearing here beyond what Langston measured at `4d7fd521c`
 NOT RE-READ: the rule application is arithmetic against §9zb's text; the "first PENDING-STALE is the 12-14 run" reading is a mechanism claim from `PENDING_DAYS` and the 12-13 journal, not routed to a fresh reader — Langston is the second pass.
 
 **Next:** Langston rules on the fold-ins, the rule application and the window; then the install, then items 10 and 11.
+
+### 9zf. Item 9 INSTALLED at `106d010f6` inside Langston's fresh window (2026-12-13T10:45Z), C-1/C-2/C-3 met; the §9zd record corrected
+
+**Ruling carried out:** Langston `1581612927960621118` — PROCEED on the read, the rule application and fold-ins 1 and 4 at `106d010f6`; old window closed 2026-12-13T05:54:04Z; **fresh window now → 2026-12-14T03:17:00Z** (the daily remover timer); conditions C-1..C-3.
+
+**C-1 (a 4/4-green CI run whose head contains `106d010f6`):** run `49094625931` at `106d010f6` itself — Test Suite, TypeScript Check (baseline gate), Build, Docker Build all `success` per job. (Also `49095228808` at descendant `dbd009adc`, 4/4 per job.)
+
+**The install (`/root/ic_i9.sh`, tag `i9-20261213T104539Z`, every step asserted in-script, exit 4 on any miss; log kept at `/root/ic_i9.log`):**
+1. Preconditions: both retention services `inactive`; mirror `/srv/dawntrader-backup.git` head `e2123449f120`; for each path the live blob equals the recorded old blob, and the blob at `106d010f6` **equals** the blob at the mirror head (so the install is also current, not only reviewed); `git show 106d010f6:<path>` copy re-hashed to the same blob.
+2. **Positive control for the PENDING reading, same instrument:** the 12-13 05:23Z Helsinki drift run printed exactly **3** `PENDING` lines — these three paths, each "7.0 days ago" from `9ae917023f2e`.
+3. Tagged backups of the three files and the record in `/root/ic_i9/bak/` (kept to batch close).
+4. Copy into place via a temp in the same directory and rename:
+
+| path | old blob | new blob = blob at `106d010f6` | mode | sha256 |
+|---|---|---|---|---|
+| `/usr/local/bin/helsinki-tmp-retention` | `c93e8102032f` | `832cd4bf3b3a` | 755 root:root | `892eaee104a9…` |
+| `/etc/systemd/system/helsinki-tmp-retention.service` | `3119c43ea6eb` | `087f1dd44875` | 644 root:root | `af2a6a79432b…` |
+| `/etc/systemd/system/helsinki-tmp-retention-retry.service` | `a0b8f4bb833b` | `1e294873c397` | 644 root:root | `3b5c10482765…` |
+
+5. `daemon-reload` rc 0; `systemd-analyze verify` on both units rc 0 (it printed only the pre-existing `Invalid URL` notices for the relative `Documentation=` lines of seven `langston-*` and two `coltrane-*` units — not these two, not new). Loaded values: daily `TimeoutStartSec=1h`, retry `30min`, `NeedDaemonReload=no` on both — the kept ceilings.
+6. Timers after the reload: remover **2026-12-14 03:18:06Z**, retry 05:37:55Z, `dt-install-drift` **re-rolled to 05:15:23Z** (from 05:22:44Z — the re-roll you predicted). The install landed ~16.5 h before the remover's next pass, so **its first pass under the new binary is a scheduled one**.
+7. Record: the three lines for these paths moved from `9ae917023…` to `106d010f6f7636155e7ebf61d94de369ed9b0a44`, atomically (temp in the same directory, fsync, 0644 root:root, rename). Both timer lines stay at `9ae917023…` (their blobs did not change).
+
+**C-2 — the record read back through the checker's own reader** (the live `/usr/local/sbin/dt-install-drift`, blob `cdf5824e…` = blob at the branch head, loaded as a module, `read_installed_shas(BOXES[hostname])`): `default 8e165d1d612f, 10 overrides, problems 0`; the three overrides read back as `106d010f6f76…` exactly. **The grading run, hand-started 10:45:40Z:** `systemctl start` rc 0, `Result=success`, `ExecMainStatus=0`, exit 10:45:41Z. Journal: all seven retention paths `OK` (the three at `106d010f6f76`, both timers at `9ae917023f2e`, both `onfailure.conf` at `8e165d1d612f`), ending `dt-install-drift dawntrader-agent: PASS`. **`PENDING` lines in this run: 0**, against 3 in the control run above; every non-`OK` journal line of the run (143) is a `pam_unix` session line, the header, the `PASS` line or a systemd start/stop line. `/run/dt-install-drift.classes` is 1 byte, a single newline — no class. After the run the three files still hash to the new blobs and the reader still reads 0 problems.
+
+**C-3 — no ack anywhere.** No alert was acked or resolved by this install; none was minted (the run passed). If anything item-9-shaped fires at the 12-14 runs it is routed to me and resolved only on a named PASS run.
+
+**Langston's nit, carried to the completion report:** on exit 3 the reader's WORST lines may include the run being excluded — keep "information only", and never copy an exit-3 WORST into a unit comment without re-running on the decided window.
+
+**§9zd record corrections (Langston `1581612927960621118`, re-derived here from the staging journal):**
+- **What I said in the dispatch was an adjacent-object join.** The staging run on 12-13 exited **05:15:21Z** `PASS`. The **05:23:39Z** run, and the three `PENDING` lines, are **Helsinki's** (`dawntrader-agent`) — §9ze reports them correctly as Helsinki's; pairing them with the staging run was wrong.
+- **The first unattended staging pass was 12-11 05:18Z, not a future one** (§9zd's "Next" line was written before it ran). **Three consecutive unattended passes, all three now read directly** from `journalctl -u dt-install-drift` on staging: **12-11 05:18:47Z PASS · 12-12 05:15:19Z PASS · 12-13 05:15:21Z PASS**, each followed by "Deactivated successfully". **Positive control, same command:** it shows the 12-10 05:19:33Z `FAIL (2 problems)` run (the one that minted `03d7a84e`/`e6a44885`) and the 12-11 02:06:50Z hand-started PASS. **PREVIOUSLY STATED (Langston's form): one pass directly measured, two inferred from zero install-drift / `dt-unit-failure@` rows since 12-10 among 5,273 queue rows. NOW: all three read from the journal; the queue read 5,274 rows at ~10:47Z. REASON: the journal reaches back to 12-10, so the indirect leg is not needed.**
+
+**Helsinki files:** removed `/root/ic_i9.sh`, `/root/ic_i9rec.py`; kept to batch close `/root/ic_i9/` (backups + staged copies) and `/root/ic_i9.log`.
+
+NOT RE-READ: none load-bearing beyond in-script assertions and journal lines quoted above; Langston is the second pass.
+
+**Next:** Langston confirms the install; the 12-14 03:18Z remover pass and the 05:15Z drift run are read as the first unattended confirmation; then items 10 and 11.
+
+### 9zg. Langston's item-9 fold-ins (`1581625596553986081`): the dry run on the installed copy, the remover suite into CI, the stale `installed.sha` retired (2026-12-13; dry run measured on Helsinki, the rest repo and review only)
+
+**Fold-in (1a) â€” `helsinki-tmp-retention --dry-run` on the INSTALLED copy, before the first real pass (12-14 03:18:06Z).** Run 2026-12-13T10:56:25Z as root, `/usr/local/bin/helsinki-tmp-retention --dry-run`, stdout to `/root/ic_i9/dryrun.out`, stderr to `/root/ic_i9/dryrun.err`.
+- **Object:** the installed binary. `git hash-object /usr/local/bin/helsinki-tmp-retention` = `832cd4bf3b3a927a2918a95d02ad662f08c99d40` = `git rev-parse 106d010f6:comms-infra/helsinki/helsinki-tmp-retention` (same surface both sides: git's blob hash).
+- **Result:** exit **0**, **5 s**, stderr **0** lines, stdout 272 lines = 1 `start` + 270 `entry` + 1 `summary`. Start: `entries 671, form mtime_and_atime, form_why "O_NOATIME installed 2026-12-05T19:33:38Z (7.6 d ago)", retry_too_early []`. Summary counts: `root_fixture/would_remove 267 Â· coltrane/would_remove 3 Â· coltrane/kept 28 Â· excluded/kept 5 Â· other/kept 368`, `failed false`, `skipped_for_retry 0`. Entry lines (population: all 270 entry lines in the file): 267 `root_fixture`/`would_remove` + 3 `coltrane`/`would_remove`, nothing else. The 267 root fixtures are leftover test directories (`drift-mut-*`, `addr-gates-*` â€¦, read from the entry names only; /tmp contents not read).
+- **It wrote nothing (read after the run):** `/var/log/helsinki-tmp-retention.jsonl` last line is still the 05:38:09Z `retry` summary, mtime 05:38:09.491Z, 4,043,680 B; `/opt/helsinki-tmp-retention/state.json` mtime 05:38:09.489Z (both predate the dry run by 5 h 18 m). Matches the code at `106d010f6`: dry mode prints instead of `append_line`, skips `save_state`, returns `would_remove` before `remove_entry`.
+- **PREVIOUSLY STATED (Langston, and my handover note): "~10 min at the item-5 rate". NOW: 5 s. REASON: measured; 671 entries, and no holder census was slow today. It decides nothing â€” the real pass also removes.**
+
+**Fold-in (1b) â€” the remover suite now runs in CI.** `.github/workflows/ci.yml`, job `test`, step "Access-hardening tool tests": `sudo python3 comms-infra/helsinki/tests/test_helsinki_tmp_retention.py`. **`sudo` because** the suite refuses unless root (`test_helsinki_tmp_retention.py:495-496`: it chowns fixtures to `nobody`/`daemon`); every path it writes is under `$HOME`, never /tmp. **Portability read before pushing:** the same file at `HEAD` passed **109/109, exit 0** as root on staging (Ubuntu 24.04.3, Python 3.12.3, `HOME=/root/ic_rt/home`) and on Helsinki. Not run on a GitHub runner yet â€” the first CI run is that proof.
+
+**Fold-in (2) â€” `/opt/helsinki-tmp-retention/installed.sha` is retired; the one record is `dt-install-drift`'s (Â§15, Langston's preference).** The file reads `2b819301dbffb114466b800ace5510bc8f131f04` / `2b819301â€¦ comms-infra/helsinki/helsinki-tmp-retention` (126 B, written 12-04 17:23:51Z), which is stale since `106d010f6`. **Nothing reads it:** `git grep installed.sha -- comms-infra` names exactly two references to this path â€” the checker's mode/owner enrolment `dt-install-drift:282` and the test fixture `drift_tests.py:166-167` â€” and the remover never opens it (`STATE_DIR` holds `state.json` and `run.lock`). **So deleting the file alone would raise `MISSING` on the next drift run.** The change: drop the `private` entry and fix the comment at `dt-install-drift:278`; drop the two fixture lines.
+- **Test:** `drift_tests.py` on Helsinki against the edited tree: **134 passed, 0 failed**. **Control:** the same new tests with `DRIFT_SRC` pointed at the checker at `HEAD` (still enrolling the file the fixture no longer creates): **128 passed, 6 failed**, first fail "clean install: exit 0, PASS, every file OK" â€” so the suite does see the enrolment.
+- **Install order, after review + 4/4 CI:** (i) install the new `dt-install-drift` on **both boxes** (the checker is one script and staging runs it too — left alone, staging's copy reads as `PENDING` against the new blob), hash = blob at the reviewed sha, and append `<sha> comms-infra/staging/dt-install-drift` to each box's `/var/lib/dt-install-drift/installed.sha`; (ii) only then `rm /opt/helsinki-tmp-retention/installed.sha` (a copy kept in `/root/ic_i9/bak/`); (iii) run `dt-install-drift` by hand â†’ expect `PASS`, empty classes file. Doing (ii) before (i) would page.
+
+**Nit (3):** the Helsinki drift timer's next run is **12-14 05:21:26Z**, not 05:15:23Z (read-site: `systemctl list-timers dt-install-drift.timer`; it moves daily, so the completion report quotes a read, never a carried figure).
+
+**Helsinki files:** added `/root/ic_i9/dryrun.{out,err}` (kept to close), `/root/ic_dt/` (test tree, removed after this section's install). Staging `/root/ic_rt/` (portability run) removed.
+
+NOT RE-READ: the "nothing reads it" absence rests on the `git grep` above (positive control: the same grep finds the two enrolment/fixture hits); Langston is the second pass.

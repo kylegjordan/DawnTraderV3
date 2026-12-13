@@ -163,8 +163,6 @@ os.chmod(T + "/var/log/dt-deploy-notice", 0o755)
 shutil.chown(T + "/var/log/dt-deploy-notice", "langston", "langston")
 os.makedirs(T + "/opt/helsinki-tmp-retention")      # B-HELSINKI-DISK-RETENTION: the remover's state dir
 os.chmod(T + "/opt/helsinki-tmp-retention", 0o755)
-open(T + "/opt/helsinki-tmp-retention/installed.sha", "w").write("0" * 40 + NL)
-os.chmod(T + "/opt/helsinki-tmp-retention/installed.sha", 0o644)
 
 
 def stamp(age=0):

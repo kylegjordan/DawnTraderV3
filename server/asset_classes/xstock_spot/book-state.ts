@@ -170,8 +170,7 @@ export function hollowCauseIsReferenceRelative(reasons: readonly string[]): bool
   return reasons.length > 0 && BOOK_STATE_REFERENCE_RELATIVE_REASONS.has(reasons[reasons.length - 1]);
 }
 
-export interface BookStateResult {
-  state: BookState;
+interface BookStateResultBase {
   /** Every reason that fired, in evaluation order; a `two_sided` verdict carries the checks
    *  that passed. Reasons are the telemetry (scope constraint 4) and never a number. */
   reasons: string[];
@@ -186,6 +185,17 @@ export interface BookStateResult {
     feedStubFraction: number | null; feedCohortN: number | null;
   };
 }
+
+/** B-OPEN-REFUSAL-DURABLE-ROW P4 (#1083): `decisive` is, on a `hollow` verdict, the token that DECIDED it, the one pushed
+ *  immediately before the hollow return; `null` on every other verdict. Explicit because `reasons` can carry feed telemetry
+ *  (`feed_read_unavailable`, `feed_read_inert`, `feed_quiet`) ahead of the deciding token, so array position is not the
+ *  contract the record keys on. The union makes it non-null on `hollow` BY TYPE, so a reader narrowing on
+ *  `state === 'hollow'` needs no fallback. The open-refusal row's `stage_kind` (`hollow_book:<decisive>`) reads it.
+ *  Records-only: no gate reads it. */
+export type BookStateResult = BookStateResultBase & (
+  | { state: 'hollow'; decisive: string }
+  | { state: Exclude<BookState, 'hollow'>; decisive: null }
+);
 
 const fin = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v);
 const pos = (v: number | null | undefined): v is number => fin(v) && v > 0;
@@ -230,13 +240,13 @@ export function assessBookState(input: BookStateInput, cfg: BookStateConfig): Bo
   // that is exactly the mark this guard exists to refuse.
   if (!pos(bid)) {
     reasons.push('absent_bid');
-    return { state: 'hollow', reasons, inputs };
+    return { state: 'hollow', reasons, inputs, decisive: 'absent_bid' };
   }
   if (!pos(ask)) {
     // One-sided on the ASK side: nothing to sell into is not a hollow BID, but it is not a two-sided
     // book either. The exit path cannot take a stop/target decision on a bid alone.
     reasons.push('absent_ask');
-    return { state: 'hollow', reasons, inputs };
+    return { state: 'hollow', reasons, inputs, decisive: 'absent_ask' };
   }
 
   // (0-b) Row 2 objective 6 — THE SPREAD ITSELF HAS BLOWN OUT, judged ABSOLUTELY and BEFORE any comparator is consulted.
@@ -251,14 +261,14 @@ export function assessBookState(input: BookStateInput, cfg: BookStateConfig): Bo
   // opened back above the stop (script `scripts/analysis/xstock-wide-book-stop-vs-next-open.py`).
   if (cfg.spreadBlownEnabled && spreadFrac !== null && spreadFrac > cfg.riAbsSpreadCeilingPct / 100) {
     reasons.push('spread_blown');
-    return { state: 'hollow', reasons, inputs };
+    return { state: 'hollow', reasons, inputs, decisive: 'spread_blown' };
   }
 
   // No comparator yet (first frames after boot, or a symbol never seen two-sided): undecidable.
   // The caller treats `unknown` as ACTIONABLE (there is nothing to withhold on) and LABELS it.
   if (priorMid === null || priorBid === null || priorAsk === null) {
     reasons.push('no_comparator');
-    return { state: 'unknown', reasons, inputs };
+    return { state: 'unknown', reasons, inputs, decisive: null };
   }
 
   // (i) SINGLE-SIDE DEPARTURE, SYMMETRIC AND RELATIVE.
@@ -303,11 +313,11 @@ export function assessBookState(input: BookStateInput, cfg: BookStateConfig): Bo
 
   if (bidDep > threshold && askHeld && lastHeld) {
     reasons.push('bid_collapsed');
-    return { state: 'hollow', reasons, inputs };
+    return { state: 'hollow', reasons, inputs, decisive: 'bid_collapsed' };
   }
   if (askDep > threshold && bidHeld && lastHeld) {
     reasons.push('ask_spiked');
-    return { state: 'hollow', reasons, inputs };
+    return { state: 'hollow', reasons, inputs, decisive: 'ask_spiked' };
   }
 
   // (ii) FEED HEALTH — gate-only, inert by knob, inert below the cohort floor (F1–F4).
@@ -318,7 +328,7 @@ export function assessBookState(input: BookStateInput, cfg: BookStateConfig): Bo
       reasons.push('feed_read_inert');
     } else if (feedStub >= cfg.feedStubFractionF) {
       reasons.push('feed_burst');
-      return { state: 'hollow', reasons, inputs };
+      return { state: 'hollow', reasons, inputs, decisive: 'feed_burst' };
     } else {
       reasons.push('feed_quiet');
     }
@@ -335,9 +345,9 @@ export function assessBookState(input: BookStateInput, cfg: BookStateConfig): Bo
     Math.abs(ask - priorAsk) / priorAsk > cfg.otherSideHoldPct / 100;
   if (Math.abs(midDep) > cfg.ownMarkDeviationDPct / 100 && !bothMovedTogether) {
     reasons.push('mark_deviation');
-    return { state: 'hollow', reasons, inputs };
+    return { state: 'hollow', reasons, inputs, decisive: 'mark_deviation' };
   }
 
   reasons.push('two_sided');
-  return { state: 'two_sided', reasons, inputs };
+  return { state: 'two_sided', reasons, inputs, decisive: null };
 }

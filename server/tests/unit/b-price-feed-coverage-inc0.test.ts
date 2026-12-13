@@ -48,10 +48,10 @@ const snap = (ageMs: number, over: Partial<DepthSnapshot> = {}): DepthSnapshot =
 
 describe('applyXstockEntryTickAge — the ENTRY depth snapshot carries one honest age', () => {
   it('no tick ⇒ refused cold_tick (its own reason, never stale_book)', () => {
-    expect(applyXstockEntryTickAge(snap(0), null, NOW)).toEqual({ ok: false, reason: 'cold_tick absent' });
+    expect(applyXstockEntryTickAge(snap(0), null, NOW)).toEqual({ ok: false, reason: 'cold_tick absent', kind: 'cold_tick:absent' });
   });
   it('THE DEFECT CASE: a replay row reads 0 ms, the tick is unobserved ⇒ refused cold_tick', () => {
-    expect(applyXstockEntryTickAge(snap(0), tick(3, false), NOW)).toEqual({ ok: false, reason: 'cold_tick observed=false' });
+    expect(applyXstockEntryTickAge(snap(0), tick(3, false), NOW)).toEqual({ ok: false, reason: 'cold_tick observed=false', kind: 'cold_tick:observed_false' });
   });
   it('a replay row reads 0 ms on a book last CHANGED 15.68 h ago ⇒ the carried age becomes the tick age', () => {
     const old = 15.68 * 3_600_000;
@@ -69,7 +69,7 @@ describe('applyXstockEntryTickAge — the ENTRY depth snapshot carries one hones
     expect((r as any).snapshot.ageReadValid).toBe(false);
   });
   it('a tick with an invalid age ⇒ refused', () => {
-    expect(applyXstockEntryTickAge(snap(0), tick(-1), NOW)).toEqual({ ok: false, reason: 'cold_tick tick_age_invalid' });
+    expect(applyXstockEntryTickAge(snap(0), tick(-1), NOW)).toEqual({ ok: false, reason: 'cold_tick tick_age_invalid', kind: 'cold_tick:tick_age_invalid' });
   });
 });
 
@@ -122,7 +122,7 @@ describe('the engine seam — wired once, xStock only, before warmth, with no co
     expect(body).not.toMatch(/recordDepthGateBlock\(/);
   });
   it('the REFUSAL arm returns a non-passing gate on the helper\'s reason (a dead `if (!ok) {}` must fail here — M5)', () => {
-    expect(body).toMatch(/if \(!_tickAge\.ok\) return \{ pass: false, reason: _tickAge\.reason, snapshot: null, warmthMaxAgeMs: null \};/);
+    expect(body).toMatch(/if \(!_tickAge\.ok\) return \{ pass: false, reason: _tickAge\.reason, kind: _tickAge\.kind, snapshot: null, warmthMaxAgeMs: null \};/);
   });
   it('exactly one call site of applyXstockEntryTickAge in the engine', () => {
     expect(src.split('applyXstockEntryTickAge(').length - 1).toBe(1);

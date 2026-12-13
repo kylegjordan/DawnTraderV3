@@ -68,15 +68,19 @@ export interface DepthSnapshot {
  * block, and read `getDepthSnapshot` unchanged. `ageReadValid` is untouched: an unreadable DB age still fails CLOSED at the
  * consumption check (the clamp above is deliberate).
  */
+/** B-OPEN-REFUSAL-DURABLE-ROW P4 (#1083): the typed token for each `cold_tick` refusal, beside the human `reason`.
+ *  The open-refusal row records it as `stage_kind`. Records-only: no gate reads it. */
+export type ColdTickKind = 'cold_tick:absent' | 'cold_tick:observed_false' | 'cold_tick:tick_age_invalid';
+
 export function applyXstockEntryTickAge(
   snapshot: DepthSnapshot,
   tick: { tsMs: number; observed: boolean } | null,
   nowMs: number = Date.now(), // the clock lives HERE, not in the gate: the gate is clock-free by fence (Kyle 2026-09-03)
-): { ok: true; snapshot: DepthSnapshot } | { ok: false; reason: string } {
-  if (!tick) return { ok: false, reason: 'cold_tick absent' };
-  if (tick.observed !== true) return { ok: false, reason: 'cold_tick observed=false' };
+): { ok: true; snapshot: DepthSnapshot } | { ok: false; reason: string; kind: ColdTickKind } {
+  if (!tick) return { ok: false, reason: 'cold_tick absent', kind: 'cold_tick:absent' };
+  if (tick.observed !== true) return { ok: false, reason: 'cold_tick observed=false', kind: 'cold_tick:observed_false' };
   const tickAgeMs = nowMs - tick.tsMs;
-  if (!(Number.isFinite(tickAgeMs) && tickAgeMs >= 0)) return { ok: false, reason: 'cold_tick tick_age_invalid' };
+  if (!(Number.isFinite(tickAgeMs) && tickAgeMs >= 0)) return { ok: false, reason: 'cold_tick tick_age_invalid', kind: 'cold_tick:tick_age_invalid' };
   // ⚠️ The two ages are anchored at different instants — the row's at `ageReadStartedMonoMs` (before the DB round-trip), the
   // tick's here — and the consumption check later re-adds elapsed time from that anchor. Both effects OVER-state age: the
   // tick gets a head start in this `max`, and that latency is counted again at consumption. Fail-closed by construction; do
@@ -269,7 +273,11 @@ export async function getTickerWitness(
  *  carries measurements inline (`stale_book age=7231ms>5000ms`), so a consumer that persists or branches on the
  *  verdict must read `kind`, never split `reason`. */
 export type WarmthKind = 'warm' | 'no_book' | 'stale_book' | 'thin_book';
-export interface WarmthResult { warm: boolean; kind: WarmthKind; reason: string; }
+/** Discriminated on `warm` (B-OPEN-REFUSAL-DURABLE-ROW P4, #1083), so a refusal arm narrowing on `!warm` reads a
+ *  non-`warm` kind by type, the way `ConsumptionFreshnessResult` already does. Shape-only: every return is unchanged. */
+export type WarmthResult =
+  | { warm: true; kind: 'warm'; reason: 'warm' }
+  | { warm: false; kind: Exclude<WarmthKind, 'warm'>; reason: string };
 
 export type ConsumptionFreshnessKind = 'fresh' | 'stale_at_consumption' | 'consumption_clock_invalid';
 export type ConsumptionFreshnessResult =

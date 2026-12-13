@@ -352,8 +352,17 @@ export class FeeUnpricedError extends Error {
 }
 /** The close-refusal reason both close legs pass when the fee leaf cannot price the class (`_countCloseRefusal`). */
 export const CLOSE_REFUSAL_FEE_UNPRICED = 'fee_unpriced';
+/**
+ * B-OPEN-REFUSAL-DURABLE-ROW P4 (#1083): the typed token for every depth-gate refusal, beside the human `reason`
+ * (which carries numbers and is never a key). The open-refusal row records it as `stage_kind`; a hollow book records the
+ * DECIDING token (`BookStateResult.decisive`), never `reasons[0]`. Records-only: no gate reads `kind`.
+ */
+export type DepthGateRefusalKind =
+  | 'depth_gate_config_missing' | 'venue_transition_pause' | 'depth_verdict' | ColdTickKind
+  | Exclude<WarmthKind, 'warm'> | 'insufficient_depth'
+  | `one_sided_book:${Exclude<WarmthKind, 'warm'>}` | `hollow_book:${string}` | 'implausible_spread_entry';
 type OpenDepthGateResult =
-  | { pass: false; reason: string; snapshot: DepthSnapshot | null; warmthMaxAgeMs: null }
+  | { pass: false; reason: string; kind: DepthGateRefusalKind; snapshot: DepthSnapshot | null; warmthMaxAgeMs: null }
   | { pass: true; reason: 'ok'; snapshot: DepthSnapshot; warmthMaxAgeMs: number };
 import { normalizeToInternalSymbol, getKrakenRestPair } from '../markets/kraken-symbol-resolver.js';
 import { priceTraceService } from './price-trace-service.js';
@@ -389,6 +398,8 @@ import {
   recordDepthGateEvaluation,
   applyXstockEntryTickAge,
   type DepthSnapshot,
+  type ColdTickKind,
+  type WarmthKind,
 } from './execution/depth-source.js';
 // B-CRYPTO-FEED-WATCHDOG (#1232, P7): a crypto witness grades a close only when VOUCHED by a live recorder connection.
 import { decideWitnessVouch, type WitnessVouch } from '../core/trading/witness-vouch.js';
@@ -873,7 +884,7 @@ export class ActiveExecutionEngine {
     orderNotional: number,
   ): Promise<OpenDepthGateResult> {
     const config = await resolveFillDepthGateConfig(assetClass);
-    if (!config) return { pass: false, reason: 'depth_gate_config_missing', snapshot: null, warmthMaxAgeMs: null };
+    if (!config) return { pass: false, reason: 'depth_gate_config_missing', kind: 'depth_gate_config_missing', snapshot: null, warmthMaxAgeMs: null };
     // ⛔ row 2 increment C (C-P3): inside a venue-transition pause an xStock entry is refused before any book is read —
     // the book at those minutes is the transient the pause exists for (pre-audit A1). Its own reason code.
     if (assetClass === 'xstock_spot') {
@@ -881,7 +892,7 @@ export class ActiveExecutionEngine {
       if (_vp.paused) {
         this._venuePauseEntriesRefused++;
         console.warn(`[B-XSTOCK-BID-TRIGGER-RELAND][ENTRY_GATE] ${symbol}: entry refused — venue_transition_pause ${_vp.window}`);
-        return { pass: false, reason: `venue_transition_pause ${_vp.window}`, snapshot: null, warmthMaxAgeMs: null };
+        return { pass: false, reason: `venue_transition_pause ${_vp.window}`, kind: 'venue_transition_pause', snapshot: null, warmthMaxAgeMs: null };
       }
     }
     let snapshot = await getDepthSnapshot(symbol, assetClass);
@@ -889,7 +900,7 @@ export class ActiveExecutionEngine {
     // reason code (`depth_verdict`), separate from P3's `implausible_spread_entry` so Step 8 can count each.
     if (snapshot?.verdict && (snapshot.verdict.bid !== 'ok' || snapshot.verdict.ask !== 'ok' || snapshot.verdict.crossed)) {
       // Row 2 increment B (P5): a crossed book refuses here too, under the same reason code with `crossed=true`.
-      return { pass: false, reason: `depth_verdict bid=${snapshot.verdict.bid} ask=${snapshot.verdict.ask} crossed=${snapshot.verdict.crossed}`, snapshot: null, warmthMaxAgeMs: null };
+      return { pass: false, reason: `depth_verdict bid=${snapshot.verdict.bid} ask=${snapshot.verdict.ask} crossed=${snapshot.verdict.crossed}`, kind: 'depth_verdict', snapshot: null, warmthMaxAgeMs: null };
     }
     // B-PRICE-FEED-COVERAGE increment 0 (`#1222`, P0-2): the xStock snapshot's DB age reads a venue REPLAY of a frozen book as
     // ≈ 0 ms. On this ENTRY path only, an absent or unobserved in-memory tick refuses (`cold_tick`), and the age the snapshot
@@ -898,13 +909,16 @@ export class ActiveExecutionEngine {
     // only writer of `recordDepthGateBlock` for this gate's reasons (the double-increment trap noted below).
     if (assetClass === 'xstock_spot' && snapshot) {
       const _tickAge = applyXstockEntryTickAge(snapshot, getLatestEquityTick(symbol));
-      if (!_tickAge.ok) return { pass: false, reason: _tickAge.reason, snapshot: null, warmthMaxAgeMs: null };
+      if (!_tickAge.ok) return { pass: false, reason: _tickAge.reason, kind: _tickAge.kind, snapshot: null, warmthMaxAgeMs: null };
       snapshot = _tickAge.snapshot;
     }
     const warmth = assessWarmth(snapshot, 'asks', config);
-    if (!warmth.warm || !snapshot) return { pass: false, reason: warmth.reason, snapshot: null, warmthMaxAgeMs: null };
+    if (!warmth.warm) return { pass: false, reason: warmth.reason, kind: warmth.kind, snapshot: null, warmthMaxAgeMs: null };
+    // Unreachable: `assessWarmth` returns `no_book` for a null snapshot, so this arm is the type guard only, and a null
+    // snapshot is a missing book by definition.
+    if (!snapshot) return { pass: false, reason: warmth.reason, kind: 'no_book', snapshot: null, warmthMaxAgeMs: null };
     const suff = assessSufficiency(snapshot, 'asks', orderNotional, config);
-    if (!suff.sufficient) return { pass: false, reason: suff.reason, snapshot, warmthMaxAgeMs: null };
+    if (!suff.sufficient) return { pass: false, reason: suff.reason, kind: 'insufficient_depth', snapshot, warmthMaxAgeMs: null };
     // ── B-XSTOCK-FEED-SANITY P9 (`#992`) — THE ENTRY SEAM READS BOTH SIDES, ON KYLE'S RULING. ────────
     // KYLE, 2026-09-03: ONE entry standard applied identically at every hour — *"hold the same standards
     // and protections … if those are not met, then we just don't enter trades in those hours for xStocks
@@ -925,7 +939,7 @@ export class ActiveExecutionEngine {
     // one per-reason counter Step 8 reads to say whether this gate fires (Langston Step-4 BLOCKER-1).
     if (assetClass === 'xstock_spot') {
       const bidWarmth = assessWarmth(snapshot, 'bids', config);
-      if (!bidWarmth.warm) return { pass: false, reason: `one_sided_book ${bidWarmth.reason}`, snapshot, warmthMaxAgeMs: null };
+      if (!bidWarmth.warm) return { pass: false, reason: `one_sided_book ${bidWarmth.reason}`, kind: `one_sided_book:${bidWarmth.kind}`, snapshot, warmthMaxAgeMs: null };
       // The same predicate the exit guard uses, on the same live tick: the pair's own recent quotes only —
       // never a second venue, never the clock, never the session. `unknown` (no comparator yet) and a guard
       // that did not run both PASS: this seam may refuse an entry, never invent one from an absence (`#546`).
@@ -973,7 +987,7 @@ export class ActiveExecutionEngine {
           (!_noUsableRef || !hollowCauseIsReferenceRelative(bs.result.reasons))) {
         const _why = `hollow_book ${bs.result.reasons.join('|')}`;
         console.warn(`[B-XSTOCK-FEED-SANITY][ENTRY_GATE] ${symbol}: entry refused — ${_why} inputs=${JSON.stringify(bs.result.inputs)}`);
-        return { pass: false, reason: _why, snapshot, warmthMaxAgeMs: null };
+        return { pass: false, reason: _why, kind: `hollow_book:${bs.result.decisive}`, snapshot, warmthMaxAgeMs: null };
       }
       // ⛔⛔ B-XSTOCK-BID-TRIGGER-RELAND increment A, P3 — THE UNHELD-NAME ARM (`entry-spread-plausibility.ts`). Above, a
       // symbol with no comparator reaches only the absent-side arms; here its CURRENT spread (the live tick, the same
@@ -991,7 +1005,7 @@ export class ActiveExecutionEngine {
             if (_j.refuse) {
               const _why = `implausible_spread_entry spread=${_spread.toFixed(5)} threshold=${_j.threshold.toFixed(5)} yardstick=${_ys.median.toFixed(5)} basis=${_ys.basis}`;
               console.warn(`[B-XSTOCK-BID-TRIGGER-RELAND][ENTRY_GATE] ${symbol}: entry refused — ${_why} n=${_ys.n}`);
-              return { pass: false, reason: _why, snapshot, warmthMaxAgeMs: null };
+              return { pass: false, reason: _why, kind: 'implausible_spread_entry', snapshot, warmthMaxAgeMs: null };
             }
           } else {
             // Fail-OPEN on absence (#546), labelled — never a silent pass.

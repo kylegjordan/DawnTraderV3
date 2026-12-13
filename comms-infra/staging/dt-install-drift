@@ -275,11 +275,11 @@ BOXES = {
                  ("/var/lib/dt-deploy-notice", 0o755, "langston", "langston"),
                  # B-2: the watcher's LogsDirectory - a wrong owner or mode is a daily PERM line
                  ("/var/log/dt-deploy-notice", 0o755, "langston", "langston"),
-                 # the remover's state, lock and installed.sha
+                 # the remover's state and lock (its own installed.sha was retired 2026-12-13: the record of what was
+                 # installed is THIS checker's /var/lib/dt-install-drift/installed.sha, one record, not two)
                  ("/opt/helsinki-tmp-retention", 0o755, "root", "root")],
         "private": [("/root/.ssh/dtmint_ed25519", 0o600, "root", "root"),
-                    ("/var/lib/dt-install-drift/installed.sha", 0o644, "root", "root"),
-                    ("/opt/helsinki-tmp-retention/installed.sha", 0o644, "root", "root")],
+                    ("/var/lib/dt-install-drift/installed.sha", 0o644, "root", "root")],
         "units": {"agent-staging-session.service": (SS + "agent-staging-session.service", [SS + "agent-staging-session.service.d/onfailure.conf"]),
                   "agent-staging-session.timer": (SS + "agent-staging-session.timer", []),
                   "dt-install-drift.service": (SS + "dt-install-drift.service", [SS + "dt-install-drift.service.d/onfailure.conf"]),
