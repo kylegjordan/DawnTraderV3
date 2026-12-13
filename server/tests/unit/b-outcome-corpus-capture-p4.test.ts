@@ -237,8 +237,15 @@ describe('skipped, pending, zero and partial minutes', () => {
     startOutcomeCorpusLedger(M0 + 10_000);
     expect(() => tickOutcomeCorpusLedger(M0 + 3 * MIN)).not.toThrow();
     await flush();
-    expect(getOutcomeCorpusLedgerStats()).toMatchObject({ ledgerRowsWritten: 0, ledgerWriteFailures: 1 });
+    // the tick closes M0 only (2-minute grace): 1 minute x 3 sites = 3 rows lost, so a missing row is told apart from downtime
+    expect(getOutcomeCorpusLedgerStats()).toMatchObject({ ledgerRowsWritten: 0, ledgerWriteFailures: 1, ledgerRowsLost: 3 });
     errSpy.mockRestore();
+  });
+
+  it('an attempt whose capture time is not a real time is counted as unplaceable, not lost in a minute that never closes', () => {
+    startOutcomeCorpusLedger(M0 + 10_000);
+    recordExitArchiveAttempt('active-execution-engine', Number.NaN, 'enqueued');
+    expect(getOutcomeCorpusLedgerStats()).toMatchObject({ unplaceableOutcomes: 1, openMinutes: 0 });
   });
 
   it('an outcome for a minute already closed is counted as late, not written into a closed row', () => {

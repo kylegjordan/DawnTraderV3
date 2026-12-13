@@ -27,8 +27,10 @@
  * archive's own kill switch turned away. A minute is closed after a grace period; anything still unresolved then is
  * `pending_at_close`. A minute is COMPLETE only when every attempt was written (or, at the merge site, deliberately
  * skipped), nothing was lost or pending, the kill switch never turned one away, and the process was up all minute.
- * A row is written for every site every minute, zero minutes included, so a MISSING row means the process was not
- * running to write it.
+ * A row is written for every site every minute, zero minutes included, so a MISSING row means one of two things: the
+ * process was not running to write it, or its ledger insert failed. A failed insert is not retried; its rows are
+ * counted (`ledgerRowsLost`) and logged as LEDGER_WRITE_FAILED, so the two causes can be told apart. An attempt whose
+ * capture time is not a real time cannot be placed in a minute; it is counted (`unplaceableOutcomes`), never dropped.
  *
  * ISOLATION: every entry point is synchronous, wrapped in try/catch, and never throws into the exit path. The ledger
  * write is a fire-and-forget insert, ON CONFLICT DO NOTHING; a failed ledger write is counted
@@ -80,6 +82,8 @@ let listenersRegistered = false;
 let ledgerWriteFailures = 0;
 let ledgerRowsWritten = 0;
 let lateOutcomes = 0;
+let ledgerRowsLost = 0;
+let unplaceableOutcomes = 0;
 
 function minuteStart(ms: number): number {
   return Math.floor(ms / MINUTE_MS) * MINUTE_MS;
@@ -109,6 +113,11 @@ function isClosed(minuteMs: number): boolean {
 
 /** The counters for `site` in the minute containing `ms`, or null (and a late outcome counted) when it is closed. */
 function openCounters(ms: number, site: OutcomeCorpusSite): MinuteCounters | null {
+  if (!Number.isFinite(ms)) {
+    // a NaN key would open a minute the tick never reaches, so the count would vanish
+    unplaceableOutcomes++;
+    return null;
+  }
   const m = minuteStart(ms);
   if (isClosed(m)) {
     lateOutcomes++;
@@ -294,6 +303,7 @@ export function tickOutcomeCorpusLedger(nowMs: number = Date.now()): void {
       })
       .catch((err) => {
         ledgerWriteFailures++;
+        ledgerRowsLost += rows.length;
         console.error(
           `[B-OUTCOME-CORPUS-CAPTURE][LEDGER_WRITE_FAILED] ${rows.length} row(s): ${err instanceof Error ? err.message : String(err)}`,
         );
@@ -322,10 +332,12 @@ export function stopOutcomeCorpusLedger(): void {
 export function getOutcomeCorpusLedgerStats(): {
   ledgerRowsWritten: number;
   ledgerWriteFailures: number;
+  ledgerRowsLost: number;
   lateOutcomes: number;
+  unplaceableOutcomes: number;
   openMinutes: number;
 } {
-  return { ledgerRowsWritten, ledgerWriteFailures, lateOutcomes, openMinutes: minutes.size };
+  return { ledgerRowsWritten, ledgerWriteFailures, ledgerRowsLost, lateOutcomes, unplaceableOutcomes, openMinutes: minutes.size };
 }
 
 export function _resetOutcomeCorpusLedgerForTests(): void {
@@ -337,4 +349,6 @@ export function _resetOutcomeCorpusLedgerForTests(): void {
   ledgerWriteFailures = 0;
   ledgerRowsWritten = 0;
   lateOutcomes = 0;
+  ledgerRowsLost = 0;
+  unplaceableOutcomes = 0;
 }
