@@ -8,12 +8,13 @@ Every evidence cell is a commit sha, a Discord message id or a file path (Langst
 | owner | batch (master-plan place) | step | state | waiting on | last evidence (UTC, sha / message id / path) |
 |---|---|---|---|---|---|
 | OLD (CC-A) | B-VTS-REPLAY-GAPS (MASTER_PLAN OLD item 5) | STEP 5 of 11 green; Step 6 deploy behind the B-ENTRY-GATE hold (KD-185, 12-15 12:00Z) | waiting on deploy window | deploy window | 16:43Z 22f6e7ac5 |
-| NEW (CC-B) | row 121 B-ROLLBACK-EPOCH-FORWARD (KD-207 r4, with row 99) | commit 2 Step 4 folds (P6 F-1, F-2) | moving | Langston Step 4; deploy after B-ENTRY-GATE close | 19:10Z a59b27f40 |
+| NEW (CC-B) | row 121 B-ROLLBACK-EPOCH-FORWARD Step 4 confirmed, Steps 6-11 held (KD-185); wait-fill row 103 B-OUTCOME-CORPUS-CAPTURE (KD-215 early start) | 103 STEP 1, Langston clearance items folded | moving | Langston Step 1; row 121 deploy after B-ENTRY-GATE close | 20:24Z 6834c04ad |
 | ANALYST (CC-C) | rows 8a + 8b (B-STALE-BOOK-DEPTH-REFUSAL #1085); 124b and KD-183 drill Mon 12-14 | 8b STEP 5 done (CI 49145130733 4/4, 39e08ee94); Step 6 shared slot with 8a | waiting on PM to name the slot after row 9j clears | PM slot after 9j | Discord 1581745950354047189 |
-| Infra (CC-INFRA) | row 19b Step 7 obs; row 19c R-OPENING-RANGE-DEJABREW-EDGE; KD-235 trial design | 19c STEP 3 P5 prep | moving | Kyle on KD-235 | 19:16Z cad441594 |
+| Infra (CC-INFRA) | row 19b Step 7 obs; row 19c R-OPENING-RANGE-DEJABREW-EDGE; KD-235 trial design; alert 46682afc KD-217 grade to resolve (Langston 1581764764151975967) | 19c STEP 3 P5 | moving | Kyle on KD-235 | 20:03Z d0119a972 |
 | PM | KD-235 to Kyle; B-WORKFLOW-TRIM; T18 | slot check 20261213T131744Z_CC-INFRA (uncommitted, rides KD row); row 19c CI fix a7a88b48f | - | Kyle KD-235; CI on head (runs cancelled by newer pushes) | Discord 1581662188488364033 |
 
 ## Deltas (newest first; older than 7 days move to the monthly archive)
+- 2026-12-13 ~20:30Z: NEW wait-fill row 103 Step 1 (77693f9e1); Langston routed alert 46682afc back to Infra, FYI to Kyle only (KD-217 holds). Sources: commits above.
 - 2026-12-13 ~17:30Z: OLD B-VTS-REPLAY-GAPS Step 5 green (deploy waits for the B-ENTRY-GATE hold); ANALYST 8b at Step 4; NEW commit 2 re-review. Sources: commits above.
 - 2026-12-13 ~16:30Z: ANALYST 8b and Infra 19c reached Step 3; Infra proposed a CI-eviction batch (1581698803462053979), held for slot check then Kyle. Sources: commits above.
 - 2026-12-13 ~15:30Z: ANALYST row 8a Step 5 green, row 8b to Step 2; NEW commit 1 green, commit 2 at Step 4; Infra 19c pre-audit r3; OLD waiting on queued CI. Sources: commits above, OLD chat.
