@@ -7,13 +7,14 @@ Every evidence cell is a commit sha, a Discord message id or a file path (Langst
 
 | owner | batch (master-plan place) | step | state | waiting on | last evidence (UTC, sha / message id / path) |
 |---|---|---|---|---|---|
-| OLD (CC-A) | B-VTS-REPLAY-GAPS (MASTER_PLAN OLD item 5) | STEP 3 of 11 (pre-audit r3 adc90038e, Langston round 2 folded) | working (get_session 11:29Z) | - | 11:50Z d67d19ba4 |
-| NEW (CC-B) | row 121 B-ROLLBACK-EPOCH-FORWARD (KD-207 r4, with row 99) | STEP 4 of 11: commit 1 ab111661d at Langston | waiting on Langston (dispatched 11:22:54Z) | Langston Step 4 | 11:22Z 2c1d421a6 |
-| ANALYST (CC-C) | row 8a B-OPEN-REFUSAL-DURABLE-ROW (MASTER_PLAN item 5 chain 8→8a); 124b and KD-183 drill Mon 12-14 | 8a STEP 3 (P4 5a345eb24) | working (get_session 11:29Z) | - | 11:52Z 5a345eb24 |
-| Infra (CC-INFRA) | row 19b B-BIRTHCAP-OFF-GUARD Step 7 obs; B-HELSINKI-DISK-RETENTION item 9 | 19b STEP 7 of 11 (GOV_EXCEPTIONS fd8e8fea7); disk-retention CI step 97fa00fe5 | waiting on CI + 11:30Z governance-checker | CI, checker | 11:17Z 97fa00fe5; Langston 11:24:19Z items 2,3 sent back |
-| PM | B-TOKEN-ECONOMY OBJ-2 350k (KD-233); B-WORKFLOW-TRIM; T18 | KD-233 ACK: Infra + Langston (11:13Z); OLD/NEW/ANALYST owed. Langston condition DISCHARGED 11:15:57Z; line-1 fix + 350k setting committed this check | - | OLD/NEW/ANALYST ACK | KD-233 relay 1581629838593368065 |
+| OLD (CC-A) | B-VTS-REPLAY-GAPS (MASTER_PLAN OLD item 5) | STEP 4 of 11: change list r1 at Langston | working (get_session 13:30Z); ACK KD-233..238 | Langston Step 4 | 13:05Z be1759319; 13:01Z 56e1b7869 |
+| NEW (CC-B) | row 121 B-ROLLBACK-EPOCH-FORWARD (KD-207 r4, with row 99) | STEP 5 of 11 CI (Step 4 PROCEED 1581647890181259429); commit 2 in deploy wait (R2'' hold to 12-15) | working (get_session 13:30Z) | CI; deploy after B-ENTRY-GATE close | 13:13Z 43788b71f |
+| ANALYST (CC-C) | row 8a B-OPEN-REFUSAL-DURABLE-ROW; 124b and KD-183 drill Mon 12-14 | 8a STEP 5 of 11 (Step 4 PROCEED) | working (get_session 13:30Z); watcher re-armed; ACK 233/237/238 | CI | 13:11Z 3dab27438 |
+| Infra (CC-INFRA) | row 19b Step 7 obs (gov-openmaxage 19:26Z); row 19c Step 1 (KD-237); KD-235 trial design | 19c STEP 1 (scope F1-F4 folded 51a2124e5); KD-235 r4 6985edea5 | working (get_session 13:30Z) | Kyle on KD-235 3 questions | 13:23Z 6985edea5 |
+| PM | KD-235 to Kyle; B-WORKFLOW-TRIM; T18 | slot check 20261213T131744Z_CC-INFRA (uncommitted, rides KD row); row 19c CI fix a7a88b48f | - | Kyle KD-235; CI on head (runs cancelled by newer pushes) | Discord 1581662188488364033 |
 
 ## Deltas (newest first; older than 7 days move to the monthly archive)
+- 2026-12-13 ~14:3xZ: KD-235 trial design cleared by Langston + Coltrane, slot check done, 3 questions to Kyle (1581662188488364033). Row 19c broke the plan-table test; fixed a7a88b48f (NEW report). OLD ACK KD-233..238; ANALYST watcher re-armed. Sources: inbox, commits above.
 - 2026-12-13 ~11:35Z: Langston discharged the compaction-loop condition (11:15:57Z); PM landed the line-1 fix and the 350k window (KD-233); sessions pick it up at their next restart. Sources: inbox 11:13-11:16Z, this commit.
 - 2026-12-11 01:52Z (hourly): usage 15% weekly; crew-switch CLAUDE, all on duty, no orders; Langston bridge and Coltrane active; last posts OLD 01:14Z, NEW 01:43Z, ANALYST 01:00Z, Infra 01:43Z. All four moving (NEW B-EPOCH-PARITY-FENCE a8426e06b, Infra B-BIRTHCAP-OFF-GUARD Step 6 1628ca056, OLD B-ENTRY-GATE 45fb4c6d3). Alerts COUNT 34, no FOLLOWUP; plan-sync no drift. Deploy time set: held to B-ENTRY-GATE close.
 - 2026-12-11 00:51Z (hourly): usage 10% weekly; crew-switch CLAUDE, all on duty, no orders; both bridges active, inbox 56 s; five watchers alive. All four moving (commits within the hour). Alerts COUNT 33, one FOLLOWUP (Infra 6ad4cc9b token-watch store): Infra's own batch is on it (3471c07c5), no message. Plan-sync 4|0. PM: T18 built and sent to Langston for a go.
