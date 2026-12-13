@@ -4,6 +4,9 @@
  * A missing `ablation_framework.b67_0_alternates_retention_days` row is never
  * defaulted (it was `?? 90`): the delete is skipped, one alert is raised, and
  * the pass completes. A present row deletes as before.
+ *
+ * P-3.2: the pass runs under the replay lock; a refused lock runs nothing.
+ * P-1.4: a missing open-trade wait setting skips the VTS pass with one alert.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -13,11 +16,16 @@ const h = vi.hoisted(() => ({
   addAlert: vi.fn(),
   deleteCalls: 0,
   deleteWhere: vi.fn(),
+  pendingRows: [] as Array<{ sourceType: string; cnt: number }>,
+  drain: vi.fn(),
 }));
 
 vi.mock('../../db.js', () => {
   // Step 1 (pending counts) resolves to no rows, so the replay steps are idle.
-  const selectChain = { from: () => selectChain, where: () => selectChain, groupBy: async () => [] };
+  const selectChain = {
+    from: () => selectChain, where: () => selectChain, groupBy: async () => h.pendingRows,
+    orderBy: () => selectChain, limit: async () => [],
+  };
   return {
     db: {
       select: () => selectChain,
@@ -28,22 +36,39 @@ vi.mock('../../db.js', () => {
     },
   };
 });
-vi.mock('../../services/module-constants-service.js', () => ({ getConstant: h.getConstant }));
+vi.mock('../../services/module-constants-service.js', () => ({
+  getConstant: h.getConstant,
+  GLOBAL_KEY: { exchange: '*', assetClass: '*', strategy: '*', regime: '*' },
+}));
 vi.mock('../../services/system-alerts.js', () => ({ addAlert: h.addAlert }));
+vi.mock('../../services/factor-replay-core.js', () => ({ drainPendingVtsRows: h.drain }));
 
 import { runReplayAblation } from '../../scripts/replay-ablation.js';
+import type { ReplayLockClient } from '../../services/replay-lock.js';
+
+function lockClient(acquired: boolean): () => ReplayLockClient {
+  return () => ({
+    connect: async () => undefined,
+    query: async (text: string) =>
+      (text.includes('pg_try_advisory_lock') ? { rows: [{ acquired }] } : { rows: [{ released: true }] }) as any,
+    end: async () => undefined,
+  });
+}
+const held = { createLockClient: lockClient(true) };
 
 beforeEach(() => {
   h.getConstant.mockReset();
   h.addAlert.mockReset().mockResolvedValue({});
   h.deleteWhere.mockReset();
   h.deleteCalls = 0;
+  h.pendingRows = [];
+  h.drain.mockReset();
 });
 
 describe('B-VTS-REPLAY-GAPS P-5.1 — retention setting', () => {
   it('row MISSING: no delete, one alert, the pass completes without an error', async () => {
     h.getConstant.mockResolvedValue(undefined);
-    const stats = await runReplayAblation();
+    const stats = await runReplayAblation(held);
     expect(h.deleteCalls).toBe(0);
     expect(stats.retentionSkippedNoConstant).toBe(true);
     expect(stats.rowsRetentionDeleted).toBe(0);
@@ -54,7 +79,7 @@ describe('B-VTS-REPLAY-GAPS P-5.1 — retention setting', () => {
 
   it('row present: deletes as before and raises no alert', async () => {
     h.getConstant.mockResolvedValue(90);
-    const stats = await runReplayAblation();
+    const stats = await runReplayAblation(held);
     expect(h.deleteCalls).toBe(1);
     expect(stats.rowsRetentionDeleted).toBe(2);
     expect(stats.retentionSkippedNoConstant).toBe(false);
@@ -64,8 +89,65 @@ describe('B-VTS-REPLAY-GAPS P-5.1 — retention setting', () => {
   it('an alert failure does not fail the pass', async () => {
     h.getConstant.mockResolvedValue(undefined);
     h.addAlert.mockRejectedValue(new Error('alert store down'));
-    const stats = await runReplayAblation();
+    const stats = await runReplayAblation(held);
     expect(stats.errors).toBe(0);
     expect(h.deleteCalls).toBe(0);
+  });
+});
+
+describe('B-VTS-REPLAY-GAPS P-3.2 / P-1.4 — lock and open-trade wait setting', () => {
+  it('lock refused: nothing runs, lockRefused is set', async () => {
+    h.getConstant.mockResolvedValue(90);
+    const stats = await runReplayAblation({ createLockClient: lockClient(false) });
+    expect(stats.lockRefused).toBe(true);
+    expect(h.deleteCalls).toBe(0);
+    expect(h.drain).not.toHaveBeenCalled();
+  });
+
+  it('wait setting MISSING with pending VTS rows: no drain, one alert, VTS skipped', async () => {
+    h.pendingRows = [{ sourceType: 'vts_trade', cnt: 3 }];
+    h.getConstant.mockImplementation(async (_m: string, name: string) =>
+      (name === 'b67_0_open_trade_wait_days' ? undefined : 90));
+    const stats = await runReplayAblation(held);
+    expect(h.drain).not.toHaveBeenCalled();
+    expect(stats.vtsSkippedNoWaitConstant).toBe(true);
+    expect(stats.errors).toBe(0);
+    expect(h.addAlert).toHaveBeenCalledTimes(1);
+    expect(h.addAlert.mock.calls[0][0].dedupe_key).toBe('ablation-open-trade-wait-constant-missing');
+  });
+
+  it('wait setting present: drains with it, counts written, alerts on held records', async () => {
+    h.pendingRows = [{ sourceType: 'vts_trade', cnt: 3 }];
+    h.getConstant.mockImplementation(async (_m: string, name: string) =>
+      (name === 'b67_0_open_trade_wait_days' ? 10 : 90));
+    h.drain.mockResolvedValue({
+      selected: 3, written: 1, writeMissed: 0,
+      counts: { byLabel: { won: 1 }, pending: { trade_open: 0, trade_open_past_bound: 1, ambiguous: 1 }, bySource: { file: 1 }, byClass: {} },
+      samples: { trade_open_past_bound: [{ rowId: 1, vtsTradeId: 'a', detail: 'x' }], ambiguous: [{ rowId: 2, vtsTradeId: 'b', detail: 'y' }] },
+      filesRead: 1, filesUnreadable: [],
+    });
+    const stats = await runReplayAblation(held);
+    expect(h.drain).toHaveBeenCalledTimes(1);
+    expect(h.drain.mock.calls[0][0].openTradeWaitDays).toBe(10);
+    // The setting is seeded as one global row, so it is read at the global key (a narrower key would miss it).
+    expect(h.getConstant).toHaveBeenCalledWith('ablation_framework', 'b67_0_open_trade_wait_days',
+      { exchange: '*', assetClass: '*', strategy: '*', regime: '*' });
+    expect(h.drain.mock.calls[0][0].dryRun).toBe(false);
+    expect(stats.rowsReplayed).toBe(1);
+    expect(stats.errors).toBe(0);
+    const keys = h.addAlert.mock.calls.map((c) => c[0].dedupe_key).sort();
+    expect(keys).toEqual(['vts-replay-ambiguous', 'vts-replay-open-past-bound']);
+  });
+
+  it('a write that finds the row already stamped counts as an error', async () => {
+    h.pendingRows = [{ sourceType: 'vts_trade', cnt: 1 }];
+    h.getConstant.mockResolvedValue(10);
+    h.drain.mockResolvedValue({
+      selected: 1, written: 0, writeMissed: 1,
+      counts: { byLabel: {}, pending: { trade_open: 0, trade_open_past_bound: 0, ambiguous: 0 }, bySource: {}, byClass: {} },
+      samples: { trade_open_past_bound: [], ambiguous: [] }, filesRead: 0, filesUnreadable: [],
+    });
+    const stats = await runReplayAblation(held);
+    expect(stats.errors).toBe(1);
   });
 });

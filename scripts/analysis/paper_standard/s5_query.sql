@@ -220,8 +220,12 @@ from module_constants where module_name='entry_gate' and constant_name='entry_wi
 --      OPEN_THREW (the open threw with no outcome; attempted NULL) → (b), and its own COVERAGE line.
 --      OPENED whose trade closed 'never_filled' (closed_trades, joined on trade_id) → (b2) maker deadline drop;
 --        an open still resting at the read is OPENED, so re-run after the window's last maker deadline.
---      CONSUMPTION_FRESHNESS → (b2), PROVISIONAL (pre-audit §11 judgement call). It carries no mode branch of its own; this
---        query reads mode = 'paper' only.
+--      CONSUMPTION_FRESHNESS → (b), RE-RULED at Step 4 (pre-audit §18.5): it carries NO mode condition — the call
+--        (aee assessConsumptionFreshness(_gate.snapshot, _gate.warmthMaxAgeMs)) and depth-source.ts assessConsumptionFreshness
+--        take no mode, and the site has no mode branch — so it is not a paper-side execution model and is NOT (b2). Both its
+--        kinds decide on OUR state: stale_at_consumption = our gate-time snapshot aged past the warmth limit across our own
+--        elapsed time; consumption_clock_invalid = our clock/snapshot read invalid. Neither is the market, so not (c).
+--        Same class as DEPTH_GATE stale_book, ruled (b) (fail-closed: zero or each root-caused).
 --      (c) cites its line in pre-audit §9 and is mode-agnostic: flat_last; hollow_book:absent_bid / absent_ask; crypto
 --        insufficient_depth and thin_book. xStock insufficient_depth / thin_book are NOT ruled (c): they read UNRULED.
 --      stale_book and no_book stay (b) UNTIL #1085 (row 8b) settles which part is market and which is ours.
@@ -259,8 +263,8 @@ with w as (select timestamptz '2026-09-14T21:46:59Z' s, timestamptz '2026-09-28T
        and block_detail in ('level_rebase_non_finite_rebase','level_rebase_rebased_not_long') then 'b2'
      when open_fail_stage = 'VALIDATE_REJECTED'
        and (block_detail = 'VPG: rounded size below venue minimum' or block_detail like 'venue validate rejected:%') then 'b2'
-     when open_fail_stage in ('FILL_REJECTED','MAKER_MARKETABLE_DROPPED','ENTRY_GEOMETRY','STOP_DISTANCE_AT_FILL',
-       'CONSUMPTION_FRESHNESS') then 'b2'
+     when open_fail_stage = 'CONSUMPTION_FRESHNESS' then 'b'
+     when open_fail_stage in ('FILL_REJECTED','MAKER_MARKETABLE_DROPPED','ENTRY_GEOMETRY','STOP_DISTANCE_AT_FILL') then 'b2'
      when open_fail_stage in ('DUP_POSITION','ENGINE_STOPPING') then 'published'
      when open_fail_stage = 'DEPTH_GATE'
        and (stage_kind in ('depth_gate_config_missing','stale_book','no_book') or stage_kind like 'one_sided_book:%') then 'b'

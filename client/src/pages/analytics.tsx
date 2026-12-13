@@ -2251,7 +2251,7 @@ function DataArchiveSection() {
 interface TertileBucketUI {
   n: number;
   avgConfidence: number;
-  avgPnlUsd: number;
+  avgPnlFraction: number | null;
   winRatePct: number;
 }
 
@@ -2284,6 +2284,8 @@ interface FactorCalibrationData {
   factors: FactorCalibrationStatsUI[];
   minNPerBucket: number;
   totalReplayed: number;
+  scoredRows: number;
+  excludedNoResultRows: number;
 }
 
 // B79.0i.b: exported + accepts optional endpointBase prop so xstocks-tab can
@@ -2356,10 +2358,18 @@ export function FactorCalibrationSection({
             </div>
           </div>
         )}
+        {d && d.factors.length === 0 && d.totalReplayed > 0 && (
+          <div className="text-sm text-muted-foreground p-4 bg-muted/30 rounded-md" data-testid="factor-calibration-no-result-state">
+            <div className="font-medium mb-2">{d.totalReplayed} replayed rows in this window, none with a trade result yet.</div>
+            <div className="text-xs">
+              Rows whose trade could not be scored ({d.excludedNoResultRows}) are counted here and left out of the analysis.
+            </div>
+          </div>
+        )}
         {d && d.factors.length > 0 && (
           <div className="space-y-4">
             <div className="text-xs text-muted-foreground">
-              Window: <span className="font-mono">{d.window.replace('rolling_', '')}</span> · Replayed factor rows: <span className="font-mono">{d.totalReplayed}</span> · Decision-grade threshold: n ≥ <span className="font-mono">{d.minNPerBucket}</span> per tertile bucket
+              Window: <span className="font-mono">{d.window.replace('rolling_', '')}</span> · Replayed factor rows: <span className="font-mono">{d.totalReplayed}</span> · With a trade result (analysed): <span className="font-mono" data-testid="factor-calibration-scored">{d.scoredRows}</span> · No result (left out): <span className="font-mono" data-testid="factor-calibration-excluded">{d.excludedNoResultRows}</span> · Decision-grade threshold: n ≥ <span className="font-mono">{d.minNPerBucket}</span> per tertile bucket
             </div>
 
             {/* View 1: Confidence shift distribution */}

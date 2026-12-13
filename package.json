@@ -12,6 +12,7 @@
     "db:migrate": "tsx scripts/db-migrate.ts",
     "db:b69-retag": "psql $DATABASE_URL -f drizzle/migrations/2026-05-03-b69-asset-class-retag.sql",
     "b67:replay-ablation": "tsx server/scripts/replay-ablation.ts",
+    "vts:replay-rescore": "tsx server/scripts/replay-rescore.ts",
     "b-new-33:factor-backtest": "tsx scripts/b-new-33-factor-backtest.ts",
     "b-new-33:parity-check": "tsx scripts/b-new-33-parity-check.ts",
     "b-new-36:cohort-diagnostic": "tsx scripts/b-new-36-cohort-diagnostic.ts",
