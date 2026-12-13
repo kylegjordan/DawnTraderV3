@@ -312,6 +312,8 @@ import {
   computePairCorrelation,
   resolveCorrelationInputs,
 } from '../core/metrics/pair-correlation.js';
+// B-VTS-REPLAY-GAPS (P-4.1): every pair-correlation skip is counted (S3, S4, S5 below).
+import { recordCorrelationSkip } from './correlation-skip-recorder.js';
 // B68.1 (2026-05-03): multi-TF agreement as 7th and final B68.x chain modulator.
 import {
   computeMultiTfAgreement,
@@ -2838,10 +2840,12 @@ async function generatePhase10Signal(
   console.log(`[11.0E.1][VTS] Trade: ${symbol} regime=${regime} signalType=${signalType} strategy=${strategy} entryMode=${_vtsPolicyDecision.chosenMode} netEV=${_vtsPolicyDecision.chosenNetEV.toFixed(6)} pool=${pool} sourcePool=${sourcePool ?? 'quant'} context=${isMultiStrategy ? 'VTS_MULTI' : 'VTS'}`);
 
   // B67.0 — Factor ablation emit hook (VTS path mirror).
-  // Today fires with empty alternates and no-ops (no factors deployed). When
-  // B67.1+ producers ship, each adds its FactorAlternate here. signal.id is
-  // the synthetic VTS string trade id (vsig_p10_*) — the schema's
-  // sourceType='vts_trade' branch carries this in vts_trade_id (TEXT).
+  // Each B67.1+ producer adds its FactorAlternate here. The record carries the
+  // VTS TRADE id (`tradeId`, vts_<symbol>_<strategy>_<ms>) in vts_trade_id, so
+  // the nightly replay matches it to its own trade by identity
+  // (B-VTS-REPLAY-GAPS P-1.1, #1265). signal.id (vsig_p10_*) is the signal, not
+  // the trade; records written before this change carry it and are matched by
+  // the replay's time-and-key window instead.
   // B67.1 + B67.2 — VTS path mirror of the orchestrator alternates. Always
   // emit per Kyle directive 2026-04-29 (no shadow theater). Defensive null
   // checks only for the cold-start race window.
@@ -2970,39 +2974,50 @@ async function generatePhase10Signal(
     // computePairCorrelation (factor=1.0 + SELF_REFERENCE flag).
     // B-XSTOCK-CORRELATION-COLLECT (P-1, P-3): no fallback to another class's config; class-routed reference; the
     // factor multiplies in only when the class applies it (crypto: the wildcard row, apply on — unchanged).
+    // B-VTS-REPLAY-GAPS (P-4.1): each skip is counted (S3 config null, S4 series short, S5 interval unsupported). S5
+    // no longer throws into the catch below, so the catch now holds only real compute failures. The cases in which a
+    // factor reaches _modulatedConfChain are unchanged. (The second config-null warning that stood after this block
+    // was the same condition logged twice per cycle; S3 counts it once.)
     const _pairCorrelationConfig = _mce.getPairCorrelationConfigForClass(_assetClass);
     if (_pairCorrelationConfig === null) {
       console.warn(`[B68.3][vts-runner] pair correlation config null for class=${_assetClass} — factor skipped (cold start or class not loaded; no fallback)`);
+      recordCorrelationSkip({ site: 'vts_runner', symbol, assetClass: _assetClass, reason: 'config_null', intervalMinutes: null });
     }
     if (_pairCorrelationConfig !== null && ohlcData && ohlcData.length >= _pairCorrelationConfig.minSamples) {
       try {
         const inputs = await resolveCorrelationInputs(_assetClass, ohlcData, _pairCorrelationConfig);
-        if ('skip' in inputs) throw new Error(inputs.skip);
-        const result = computePairCorrelation(
-          symbol,
-          inputs.pair,
-          inputs.ref,
-          _pairCorrelationConfig,
-          _assetClass,
-        );
-        if (_pairCorrelationConfig.applyFactor) _modulatedConfChain *= result.factor;
-        _alternateInputs.push({
-          kind: 'b68_3', result, config: _pairCorrelationConfig, assetClass: _assetClass,
-          applied: _pairCorrelationConfig.applyFactor, intervalMinutes: inputs.intervalMinutes, alignedByTimestamp: inputs.alignedByTimestamp,
-        });
-        console.log(
-          `[B68.3][correlation] pair=${symbol} corr=${result.correlationToBtc.toFixed(3)} ` +
-            `decorr=${result.decorrelationScore.toFixed(3)} factor=${result.factor.toFixed(4)} ` +
-            `label=${result.label}`,
-        );
+        if ('skip' in inputs) {
+          recordCorrelationSkip({
+            site: 'vts_runner', symbol, assetClass: _assetClass, reason: 'interval_unsupported',
+            intervalMinutes: inputs.intervalMinutes,
+          });
+        } else {
+          const result = computePairCorrelation(
+            symbol,
+            inputs.pair,
+            inputs.ref,
+            _pairCorrelationConfig,
+            _assetClass,
+          );
+          if (_pairCorrelationConfig.applyFactor) _modulatedConfChain *= result.factor;
+          _alternateInputs.push({
+            kind: 'b68_3', result, config: _pairCorrelationConfig, assetClass: _assetClass,
+            applied: _pairCorrelationConfig.applyFactor, intervalMinutes: inputs.intervalMinutes, alignedByTimestamp: inputs.alignedByTimestamp,
+          });
+          console.log(
+            `[B68.3][correlation] pair=${symbol} corr=${result.correlationToBtc.toFixed(3)} ` +
+              `decorr=${result.decorrelationScore.toFixed(3)} factor=${result.factor.toFixed(4)} ` +
+              `label=${result.label}`,
+          );
+        }
       } catch (err) {
         console.error(
           '[B68.3][vts-runner] pair correlation emit failed:',
           err instanceof Error ? err.message : err,
         );
       }
-    } else if (_pairCorrelationConfig === null) {
-      console.warn('[B68.3][vts-runner] pair correlation config null at ablation hook — cold-start race');
+    } else if (_pairCorrelationConfig !== null) {
+      recordCorrelationSkip({ site: 'vts_runner', symbol, assetClass: _assetClass, reason: 'series_short', intervalMinutes: null });
     }
 
     // ── B68.1 multi-TF agreement (7th chain modulator, 2026-05-03) ────
@@ -3116,7 +3131,7 @@ async function generatePhase10Signal(
   // class, never a crypto_spot mislabel-by-construction (Langston's #230 hard-skip call).
   const _assetClassForAblation = _assetClass; // P19-B3a #139 / P19-B4a (C4)
   emitAblationRecord(
-    { kind: 'vts_trade', vtsTradeId: signal.id },
+    { kind: 'vts_trade', vtsTradeId: tradeId },
     symbol,
     {
       regimeLabel: _regimeLabelForEmit,
@@ -4493,9 +4508,10 @@ async function resolveOpenVirtualTrades(): Promise<{
     // Directive 11.6C: Persist to legacy VTS storage and ML pipeline
     try {
       const result = await vtsService.persistRealPriceTrade({
-        // B67.0 follow-up: thread the original VTS signal id (matches the
-        // vts_trade_id stored on ablation rows at emit time) so the
-        // replay-ablation job can join JSONL outcomes back to ablation rows.
+        // B67.0 follow-up: thread the trade's own id into its trade file. It is the
+        // same id the ablation record stores as `vts_trade_id`; since B-VTS-REPLAY-GAPS
+        // the nightly replay (services/factor-replay-core.ts) matches each record to
+        // its trade by that id and reads the trade's result from this file.
         originalSignalId: trade.id,
         symbol: trade.symbol,
         entryTime: trade.openedAt,

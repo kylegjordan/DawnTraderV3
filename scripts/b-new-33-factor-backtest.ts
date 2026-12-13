@@ -5,10 +5,13 @@
  *
  * Invokable via `npm run b-new-33:factor-backtest`. Three-phase pipeline:
  *
- *   PHASE 1: drain — process ALL pending crypto_spot ablation rows (no 5000
- *            limit). For each row, try DB canonical source then JSONL fallback;
- *            mark matched rows with full replay_outcome; mark unmatched rows
- *            with `unreplayable_real_rejected` so the nightly cron skips them.
+ *   PHASE 1: drain — score every pending VTS learning record with the SAME
+ *            drain the nightly replay runs (`drainPendingVtsRows`, all asset
+ *            classes), under the shared replay lock so it can never race the
+ *            nightly job. Each record is matched to its own trade by identity;
+ *            open or ambiguous matches stay pending (B-VTS-REPLAY-GAPS, #1265).
+ *            The open-trade wait is read from module_constants and never
+ *            defaulted: missing, the tool refuses.
  *
  *   PHASE 2: analyze — read all replay-completed rows per factor (10 factors).
  *            Tertile-split on `real_decision.confidence`. Compute WR per tertile,
@@ -21,12 +24,14 @@
  *            file at `Claude Comms and Packages/Batch Completion/B-NEW-33_VERDICTS.md`.
  *
  * Flags:
- *   --dry-run             — analyze only, no DB writes
+ *   --dry-run             — score in memory and analyze; no DB writes
  *   --dry-run-synthetic   — generate 1000 synthetic rows with random
  *                            alt-confidence noise (negative-control test);
  *                            should produce INCONCLUSIVE for all factors
- *   --chunk-size <N>      — batch size for UPDATE statements (default 1000)
- *   --asset-class <NAME>  — default 'crypto_spot'
+ *   --chunk-size <N>      — rows read per drain batch (default 1000)
+ *   --asset-class <NAME>  — class analysed in Phases 2-3; default 'crypto_spot'
+ *
+ * Exit codes: 0 success · 1 error, lock refused, or wait setting missing.
  *
  * Reference: B-NEW-33 scope + pre-audit (Langston APPROVE 2026-05-15).
  * ══════════════════════════════════════════════════════════════════════════════
@@ -37,14 +42,9 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { db } from '../server/db.js';
 import { sql } from 'drizzle-orm';
-import {
-  buildVtsTradeIndex,
-  loadClosedVtsTradesFromDb,
-  findMatchingTrade,
-  findNearestForDiagnostic,
-  computeReplayOutcomeFromTrade,
-  buildUnmatchedReplayOutcome,
-} from '../server/services/factor-replay-core.js';
+import { drainPendingVtsRows, type VtsDrainResult } from '../server/services/factor-replay-core.js';
+import { withReplayLock } from '../server/services/replay-lock.js';
+import { getConstant, GLOBAL_KEY } from '../server/services/module-constants-service.js';
 
 // ────────────────────────────────────────────────────────────────────────────
 // CLI args
@@ -65,111 +65,47 @@ const MIN_SPREAD_PP = 7;
 const MAX_P_VALUE = 0.05;
 
 // ────────────────────────────────────────────────────────────────────────────
-// Phase 1 — drain pending rows
+// Phase 1 — drain pending rows (the nightly drain, under the shared lock)
 // ────────────────────────────────────────────────────────────────────────────
-async function drainPendingRows(): Promise<{ matched: number; unmatched: number; total: number }> {
-  console.log(`\n[B-NEW-33] Phase 1: drain pending ablation rows (asset_class=${assetClass})`);
 
-  // Load all pending VTS-trade rows. NO 5000 limit (the structural cron bug).
-  const pendingResult: any = await db.execute(sql`
-    SELECT id, pair_symbol, strategy, evaluated_at, vts_trade_id
-    FROM regime_factor_alternates
-    WHERE source_type = 'vts_trade'
-      AND replay_completed_at IS NULL
-      AND asset_class = ${assetClass}
-    ORDER BY evaluated_at ASC
-  `);
-  const pendingRows: any[] = (pendingResult as any).rows ?? pendingResult;
-  console.log(`[B-NEW-33] Pending rows: ${pendingRows.length}`);
+interface DrainStats {
+  ran: boolean;
+  result: VtsDrainResult | null;
+}
 
-  if (pendingRows.length === 0) {
-    return { matched: 0, unmatched: 0, total: 0 };
-  }
-
-  // Build the dual-source index. DB primary, JSONL fallback.
-  console.log(`[B-NEW-33] Building DB index (vts_open_trades WHERE closed=true since 2026-05-11)...`);
-  const dbIndex = await loadClosedVtsTradesFromDb();
-  const dbCount = Array.from(dbIndex.values()).reduce((s, l) => s + l.length, 0);
-  console.log(`[B-NEW-33]   DB index: ${dbCount} closed trades, ${dbIndex.size} (symbol|strategy) buckets`);
-
-  console.log(`[B-NEW-33] Building JSONL index (last 30 days)...`);
-  const jsonlIndex = await buildVtsTradeIndex(30);
-  const jsonlCount = Array.from(jsonlIndex.values()).reduce((s, l) => s + l.length, 0);
-  console.log(`[B-NEW-33]   JSONL index: ${jsonlCount} closed trades, ${jsonlIndex.size} (symbol|strategy) buckets`);
-
-  let matched = 0;
-  let unmatched = 0;
-  const matchedUpdates: Array<{ id: number; outcome: Record<string, any> }> = [];
-  const unmatchedUpdates: Array<{ id: number; outcome: Record<string, any> }> = [];
-
-  for (const row of pendingRows) {
-    const evaluatedAtMs = new Date(row.evaluated_at).getTime();
-    const entry = findMatchingTrade(
-      dbIndex,
-      jsonlIndex,
-      assetClass,
-      row.pair_symbol,
-      row.strategy,
-      evaluatedAtMs,
+async function readOpenTradeWaitDays(): Promise<number> {
+  const waitDays = await getConstant<number>('ablation_framework', 'b67_0_open_trade_wait_days', GLOBAL_KEY);
+  if (typeof waitDays !== 'number' || !Number.isFinite(waitDays) || waitDays <= 0) {
+    throw new Error(
+      'module_constants ablation_framework.b67_0_open_trade_wait_days is missing or not a positive number; ' +
+        'refusing to drain (a missing wait is never guessed)',
     );
-
-    if (entry) {
-      const outcome = computeReplayOutcomeFromTrade(entry.trade, row.vts_trade_id, entry.source);
-      matchedUpdates.push({ id: row.id, outcome });
-      matched++;
-    } else {
-      // Diagnostic: is there a near-miss outside tolerance? If so we know the
-      // signal-to-trade relationship exists but timing is off. If no near-miss
-      // exists at all, the signal likely was rejected pre-trade-open.
-      const nearest = findNearestForDiagnostic(
-        dbIndex,
-        jsonlIndex,
-        assetClass,
-        row.pair_symbol,
-        row.strategy,
-        evaluatedAtMs,
-      );
-      const outcome = buildUnmatchedReplayOutcome({
-        reason: nearest
-          ? `no trade within ±5min; nearest in ${nearest.source} was ${nearest.delta}ms away`
-          : 'no closed trade for (symbol, strategy) — likely rejected pre-trade-open',
-        sourcesTried: ['db', 'jsonl'],
-        nearMissMs: nearest?.delta,
-      });
-      unmatchedUpdates.push({ id: row.id, outcome });
-      unmatched++;
-    }
   }
+  return waitDays;
+}
 
-  console.log(`[B-NEW-33] Match results: matched=${matched} unmatched=${unmatched}`);
-
-  if (dryRun) {
-    console.log(`[B-NEW-33] --dry-run: skipping DB writes`);
-    return { matched, unmatched, total: pendingRows.length };
+async function drainPendingRows(): Promise<DrainStats> {
+  console.log(`\n[B-NEW-33] Phase 1: drain pending VTS learning records (all asset classes, nightly drain)`);
+  const waitDays = await readOpenTradeWaitDays();
+  const locked = await withReplayLock('b-new-33', () =>
+    drainPendingVtsRows({ nowMs: Date.now(), openTradeWaitDays: waitDays, dryRun, batchSize: chunkSize }),
+  );
+  if (!locked.acquired) {
+    throw new Error('another replay writer holds the replay lock; refusing to drain (re-run when it finishes)');
   }
-
-  // Chunked UPDATE pass. Per Langston SIM blast-radius note: 1000-row chunks
-  // bound transaction time to <30s.
-  console.log(`[B-NEW-33] Writing ${matched + unmatched} updates in chunks of ${chunkSize}...`);
-  const allUpdates = [...matchedUpdates, ...unmatchedUpdates];
-  for (let i = 0; i < allUpdates.length; i += chunkSize) {
-    const chunk = allUpdates.slice(i, i + chunkSize);
-    await Promise.all(
-      chunk.map((u) =>
-        db.execute(sql`
-          UPDATE regime_factor_alternates
-          SET replay_outcome = ${JSON.stringify(u.outcome)}::jsonb,
-              replay_completed_at = NOW()
-          WHERE id = ${u.id}
-        `),
-      ),
-    );
-    if ((i / chunkSize) % 5 === 0) {
-      console.log(`[B-NEW-33]   chunk ${Math.floor(i / chunkSize) + 1}/${Math.ceil(allUpdates.length / chunkSize)} done`);
-    }
+  const r = locked.value;
+  console.log(
+    `[B-NEW-33] Drain: selected=${r.selected} written=${r.written} writeMissed=${r.writeMissed} ` +
+      `pending(open=${r.counts.pending.trade_open}, past_bound=${r.counts.pending.trade_open_past_bound}, ` +
+      `ambiguous=${r.counts.pending.ambiguous})${dryRun ? ' [dry-run: nothing written]' : ''}`,
+  );
+  if (r.filesUnreadable.length > 0) {
+    console.warn(`[B-NEW-33] ${r.filesUnreadable.length} trade file(s) unreadable: ${r.filesUnreadable.join(', ')}`);
   }
-
-  return { matched, unmatched, total: pendingRows.length };
+  if (!dryRun && r.writeMissed > 0) {
+    throw new Error(`${r.writeMissed} write(s) matched no still-pending row under the lock; investigate before trusting the run`);
+  }
+  return { ran: true, result: r };
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -380,10 +316,7 @@ function erfc(x: number): number {
 // Phase 3 — Markdown verdict report
 // ────────────────────────────────────────────────────────────────────────────
 
-function renderReport(
-  analyses: FactorAnalysis[],
-  drainStats: { matched: number; unmatched: number; total: number },
-): string {
+function renderReport(analyses: FactorAnalysis[], drainStats: DrainStats): string {
   const lines: string[] = [];
   lines.push(`# B-NEW-33 — Crypto Factor Calibration Verdicts`);
   lines.push('');
@@ -392,9 +325,17 @@ function renderReport(
   lines.push(`**Decision-grade gates:** n ≥ ${MIN_N_PER_BUCKET} per tertile bucket AND |spread| ≥ ${MIN_SPREAD_PP}pp AND p < ${MAX_P_VALUE}`);
   lines.push('');
   lines.push('## Drain stats (Phase 1)');
-  lines.push(`- Pending rows processed: **${drainStats.total}**`);
-  lines.push(`- Matched (replay outcome computed): **${drainStats.matched}**`);
-  lines.push(`- Unmatched (marked unreplayable_real_rejected): **${drainStats.unmatched}**`);
+  const r = drainStats.result;
+  if (!drainStats.ran || !r) {
+    lines.push('- Drain not run (synthetic negative control).');
+  } else {
+    lines.push(`- Pending records read: **${r.selected}**`);
+    lines.push(`- Outcomes written: **${r.written}**${dryRun ? ' (dry run: none written)' : ''}`);
+    lines.push(
+      `- Still pending: open **${r.counts.pending.trade_open}**, open past the wait **${r.counts.pending.trade_open_past_bound}**, ambiguous **${r.counts.pending.ambiguous}**`,
+    );
+    for (const [label, n] of Object.entries(r.counts.byLabel).sort()) lines.push(`- ${label}: **${n}**`);
+  }
   lines.push('');
   lines.push('## Per-factor verdicts');
   lines.push('');
@@ -456,7 +397,7 @@ async function main() {
   console.log(`[B-NEW-33] Mode: ${dryRunSynthetic ? 'SYNTHETIC NEGATIVE-CONTROL' : dryRun ? 'DRY-RUN (no writes)' : 'LIVE (writes to DB)'}`);
 
   let analyses: FactorAnalysis[];
-  let drainStats = { matched: 0, unmatched: 0, total: 0 };
+  let drainStats: DrainStats = { ran: false, result: null };
 
   if (dryRunSynthetic) {
     analyses = runSyntheticNegativeControl();

@@ -48,10 +48,12 @@
  *     the trade record's signal_id field. Wires in when active paper trading
  *     produces ablation rows.
  *
- *   - VTS path: VTS trade outcomes live in `logs/virtual_trades/` JSONL
- *     files, not in a relational table. The replay job needs a JSONL reader
- *     for this path. Logic deferred to a B67.1+ task; placeholder logs the
- *     row count and skips outcome computation.
+ *   - VTS path (B-VTS-REPLAY-GAPS, #1265, 2026-12-13): each record is matched to
+ *     ITS OWN trade by identity (`vts_trade_id`) and scored with that trade's real
+ *     result, by `drainPendingVtsRows` in `services/factor-replay-core.ts` (shared
+ *     with the one-off re-score and the factor backtest). A record whose trade is
+ *     still open, or whose match is ambiguous, stays pending; the labels and the
+ *     result precedence are documented at the top of that module.
  *
  * Schedule: nightly cron at 04:00 UTC. Wired into PM2 via package.json
  * script `npm run b67:replay-ablation` (cron entry added at deploy time).
@@ -62,9 +64,11 @@
 import 'dotenv/config';
 import { db } from '../db.js';
 import { regimeFactorAlternates } from '../../shared/schema.js';
-import { eq, and, isNull, lt, sql, count, gte } from 'drizzle-orm';
-import { getConstant } from '../services/module-constants-service.js';
+import { eq, and, isNull, lt, count, asc } from 'drizzle-orm';
+import { getConstant, GLOBAL_KEY } from '../services/module-constants-service.js';
 import { addAlert } from '../services/system-alerts.js';
+import { drainPendingVtsRows, type VtsDrainResult } from '../services/factor-replay-core.js';
+import { withReplayLock, type ReplayLockClient } from '../services/replay-lock.js';
 
 // B-XSTOCK-CORRELATION-COLLECT (2026-11-05): the module-level legacy `buildVtsTradeIndex` + `findVtsTradeByNaturalKey`
 // (B67.0.1) were removed — unused since B-NEW-33 moved matching to services/factor-replay-core.ts (the block below
@@ -77,7 +81,70 @@ interface ReplayStats {
   rowsRetentionDeleted: number;
   /** B-VTS-REPLAY-GAPS P-5.1: the retention setting had no row, so the delete was skipped. */
   retentionSkippedNoConstant: boolean;
+  /** B-VTS-REPLAY-GAPS P-3.2: another replay writer held the lock, so nothing ran. */
+  lockRefused: boolean;
+  /** B-VTS-REPLAY-GAPS P-1.4: the open-trade wait setting had no row, so the VTS pass was skipped. */
+  vtsSkippedNoWaitConstant: boolean;
+  /** B-VTS-REPLAY-GAPS: the VTS pass result (labels written, records held pending and why). */
+  vts: VtsDrainResult | null;
   errors: number;
+}
+
+async function raiseAlertSafely(alert: Parameters<typeof addAlert>[0]): Promise<void> {
+  try {
+    await addAlert(alert);
+  } catch (alertErr) {
+    console.error(`[B67.0][replay-ablation] failed to raise alert ${alert.dedupe_key}:`, alertErr);
+  }
+}
+
+/**
+ * B-VTS-REPLAY-GAPS P-1.3 — records held pending that need a person: a trade still open past the
+ * wait setting, an ambiguous identity match, or trade files that could not be read. One live alert per
+ * kind (dedupe key) until it is resolved.
+ */
+async function raiseVtsHeldAlerts(vts: VtsDrainResult, waitDays: number): Promise<void> {
+  const meta = { source: 'replay-ablation', batch: 'B-VTS-REPLAY-GAPS', issue: '#1265' };
+  if (vts.counts.pending.trade_open_past_bound > 0) {
+    await raiseAlertSafely({
+      triggers_at: new Date(),
+      category: 'breakage',
+      severity: 'warning',
+      title: `VTS learning records held: trade still open after ${waitDays} days`,
+      body:
+        `${vts.counts.pending.trade_open_past_bound} VTS learning record(s) point at a trade that is still open more than ` +
+        `${waitDays} days (ablation_framework.b67_0_open_trade_wait_days) after the record was written. They stay pending ` +
+        'and are re-read every night. A VTS trade open that long is itself unusual: check the trade, then RESOLVE this alert.',
+      metadata: { ...meta, count: vts.counts.pending.trade_open_past_bound, samples: vts.samples.trade_open_past_bound },
+      dedupe_key: 'vts-replay-open-past-bound',
+    });
+  }
+  if (vts.counts.pending.ambiguous > 0) {
+    await raiseAlertSafely({
+      triggers_at: new Date(),
+      category: 'breakage',
+      severity: 'warning',
+      title: 'VTS learning records held: ambiguous trade match',
+      body:
+        `${vts.counts.pending.ambiguous} VTS learning record(s) matched more than one trade, a trade of another class or symbol, ` +
+        'or carry an id form the matcher does not know. They stay pending and are never guessed. Read the samples, then RESOLVE.',
+      metadata: { ...meta, count: vts.counts.pending.ambiguous, samples: vts.samples.ambiguous },
+      dedupe_key: 'vts-replay-ambiguous',
+    });
+  }
+  if (vts.filesUnreadable.length > 0) {
+    await raiseAlertSafely({
+      triggers_at: new Date(),
+      category: 'breakage',
+      severity: 'warning',
+      title: 'VTS trade files unreadable during the nightly replay',
+      body:
+        `${vts.filesUnreadable.length} VTS trade file(s) could not be read, so records whose result lives only there were scored ` +
+        'from the exit archive or left unavailable. Check the files, then RESOLVE.',
+      metadata: { ...meta, files: vts.filesUnreadable.slice(0, 50) },
+      dedupe_key: 'vts-replay-files-unreadable',
+    });
+  }
 }
 
 /**
@@ -85,8 +152,7 @@ interface ReplayStats {
  * (dedupe key) until someone re-seeds the row and resolves it.
  */
 async function raiseRetentionConstantMissingAlert(): Promise<void> {
-  try {
-    await addAlert({
+  await raiseAlertSafely({
       triggers_at: new Date(),
       category: 'breakage',
       severity: 'warning',
@@ -96,17 +162,15 @@ async function raiseRetentionConstantMissingAlert(): Promise<void> {
         'deleting old factor ablation rows (a missing window is never guessed). Re-seed the row, then RESOLVE this alert.',
       metadata: { source: 'replay-ablation', batch: 'B-VTS-REPLAY-GAPS', constant: 'b67_0_alternates_retention_days' },
       dedupe_key: 'ablation-retention-constant-missing',
-    });
-  } catch (alertErr) {
-    console.error('[B67.0][replay-ablation] failed to raise the missing-retention alert:', alertErr);
-  }
+  });
 }
 
 /**
- * Run a single replay pass. Idempotent: only processes rows where
- * `replay_completed_at IS NULL`.
+ * Run a single replay pass under the replay lock (B-VTS-REPLAY-GAPS P-3.2). Idempotent: only processes
+ * rows where `replay_completed_at IS NULL`. When another replay writer holds the lock nothing runs and
+ * `lockRefused` is set; the CLI exits non-zero on it.
  */
-export async function runReplayAblation(): Promise<ReplayStats> {
+export async function runReplayAblation(opts: { createLockClient?: () => ReplayLockClient } = {}): Promise<ReplayStats> {
   console.log('[B67.0][replay-ablation] Starting replay pass');
 
   const stats: ReplayStats = {
@@ -115,9 +179,28 @@ export async function runReplayAblation(): Promise<ReplayStats> {
     rowsReplayed: 0,
     rowsRetentionDeleted: 0,
     retentionSkippedNoConstant: false,
+    lockRefused: false,
+    vtsSkippedNoWaitConstant: false,
+    vts: null,
     errors: 0,
   };
 
+  let locked;
+  try {
+    locked = await withReplayLock('replay-ablation', () => runReplayPass(stats), opts.createLockClient);
+  } catch (err) {
+    stats.errors++;
+    console.error('[B67.0][replay-ablation] Error:', err instanceof Error ? err.message : err);
+    return stats;
+  }
+  if (!locked.acquired) {
+    stats.lockRefused = true;
+    console.error('[B67.0][replay-ablation] REFUSED: another replay writer holds the lock; nothing ran');
+  }
+  return stats;
+}
+
+async function runReplayPass(stats: ReplayStats): Promise<void> {
   try {
     // ── Step 1: count pending rows by source_type ──
     const pendingCounts = await db
@@ -142,12 +225,11 @@ export async function runReplayAblation(): Promise<ReplayStats> {
     );
 
     // ── Step 2: replay active-signal rows ──
-    // Implementation: query `closed_trades` for closed trades, join by
-    // signalId. Currently active trading is OFF (closed_trades has 0 rows
-    // total) so this loop runs but processes nothing. When active trading
-    // turns back on this path becomes hot. The lookup logic is implemented
-    // here for forward-compat — the logic itself doesn't care whether the
-    // table is empty.
+    // `closed_trades` carries no signal id, so an active-signal row cannot be joined to its trade: every one is
+    // labelled `unreplayable_active_no_signal_id_join`. B-VTS-REPLAY-GAPS P-6 (2026-12-13): the comment here said
+    // active trading was off with 0 closed trades — no longer true (paper-mode active trading is on). Read
+    // 2026-12-13, the table held NO `active_signal` rows at all (all 58,601 were `vts_trade`), so this pass has had
+    // no input in the retained window; why active trading emits none is a proposal for Kyle's list, not this batch.
     if (stats.pendingActiveSignalRows > 0) {
       try {
         const { closedTradesTable } = await import('../../shared/schema.js');
@@ -160,7 +242,8 @@ export async function runReplayAblation(): Promise<ReplayStats> {
               isNull(regimeFactorAlternates.replayCompletedAt),
             ),
           )
-          .limit(5000); // bounded per pass
+          .orderBy(asc(regimeFactorAlternates.evaluatedAt), asc(regimeFactorAlternates.id))
+          .limit(5000); // bounded per pass, oldest first
 
         for (const row of pendingActiveRows) {
           if (row.signalId === null) continue;
@@ -186,95 +269,49 @@ export async function runReplayAblation(): Promise<ReplayStats> {
       }
     }
 
-    // ── Step 3: replay VTS-trade rows ──
-    // B-NEW-33 (2026-05-15) refactor: uses `factor-replay-core.ts` for the
-    // matching logic (shared with the one-shot CLI `b-new-33:factor-backtest`).
-    // Dual canonical source: `vts_open_trades WHERE closed=true` (post-
-    // B79.0g-tx canonical) PRIMARY, JSONL files FALLBACK for pre-cutoff
-    // trades. Unmatched rows are MARKED `unreplayable_real_rejected` so
-    // subsequent runs skip them (the structural fix for the pre-B-NEW-33
-    // pending-row pileup that produced matched=0/5000 nightly).
+    // ── Step 3: replay VTS-trade rows (B-VTS-REPLAY-GAPS, #1265) ──
+    // Each record is matched to its own trade by identity and scored with that trade's real result
+    // (`drainPendingVtsRows`, services/factor-replay-core.ts). Records whose trade is still open, or whose
+    // match is ambiguous, are left pending and re-read on the next pass; nothing is stamped terminal on a
+    // guess. The open-trade wait setting is never defaulted: missing, the VTS pass is skipped with an alert.
     if (stats.pendingVtsTradeRows > 0) {
       try {
-        const { loadClosedVtsTradesFromDb, findMatchingTrade, findNearestForDiagnostic, computeReplayOutcomeFromTrade, buildUnmatchedReplayOutcome } = await import('../services/factor-replay-core.js');
-        const { buildVtsTradeIndex } = await import('../services/factor-replay-core.js');
-
-        const dbIndex = await loadClosedVtsTradesFromDb();
-        const dbCount = Array.from(dbIndex.values()).reduce((s, l) => s + l.length, 0);
-        const jsonlIndex = await buildVtsTradeIndex(14);
-        const jsonlCount = Array.from(jsonlIndex.values()).reduce((s, l) => s + l.length, 0);
-        console.log(
-          `[B67.0][replay-ablation] Indexes loaded: db=${dbCount} jsonl=${jsonlCount} (post-B-NEW-33 dual-source)`,
-        );
-
-        // Load pending VTS rows. Cron stays bounded at 5000 per pass to keep
-        // run-time predictable on the nightly schedule; the CLI tool handles
-        // the unbounded drain on demand.
-        const pendingVtsRows = await db
-          .select()
-          .from(regimeFactorAlternates)
-          .where(
-            and(
-              eq(regimeFactorAlternates.sourceType, 'vts_trade'),
-              isNull(regimeFactorAlternates.replayCompletedAt),
-            ),
-          )
-          .limit(5000);
-
-        let matched = 0;
-        let unmatched = 0;
-        for (const row of pendingVtsRows) {
-          const evaluatedAtMs = row.evaluatedAt instanceof Date
-            ? row.evaluatedAt.getTime()
-            : Number(row.evaluatedAt);
-          const entry = findMatchingTrade(
-            dbIndex,
-            jsonlIndex,
-            row.assetClass,
-            row.pairSymbol,
-            row.strategy,
-            evaluatedAtMs,
+        const waitDays = await getConstant<number>('ablation_framework', 'b67_0_open_trade_wait_days', GLOBAL_KEY);
+        if (waitDays === undefined) {
+          stats.vtsSkippedNoWaitConstant = true;
+          console.error(
+            '[B67.0][replay-ablation] module_constants ablation_framework.b67_0_open_trade_wait_days is MISSING; VTS replay SKIPPED',
           );
-          if (!entry) {
-            // No match in either source. Mark as unreplayable so we don't
-            // re-fetch this row on tomorrow's run. Old behavior left the row
-            // pending forever and the pipeline got stuck on stale rows.
-            const nearest = findNearestForDiagnostic(
-              dbIndex,
-              jsonlIndex,
-              row.assetClass,
-              row.pairSymbol,
-              row.strategy,
-              evaluatedAtMs,
+          await raiseAlertSafely({
+            triggers_at: new Date(),
+            category: 'breakage',
+            severity: 'warning',
+            title: 'VTS replay open-trade wait setting missing from module_constants',
+            body:
+              'The setting ablation_framework.b67_0_open_trade_wait_days has no row, so the nightly replay skipped scoring VTS ' +
+              'learning records (a missing wait is never guessed). Re-seed the row, then RESOLVE this alert.',
+            metadata: { source: 'replay-ablation', batch: 'B-VTS-REPLAY-GAPS', constant: 'b67_0_open_trade_wait_days' },
+            dedupe_key: 'ablation-open-trade-wait-constant-missing',
+          });
+        } else {
+          const vts = await drainPendingVtsRows({ nowMs: Date.now(), openTradeWaitDays: waitDays, dryRun: false });
+          stats.vts = vts;
+          stats.rowsReplayed += vts.written;
+          if (vts.writeMissed > 0) {
+            // Under the lock no other writer can stamp a row between our read and our write.
+            stats.errors++;
+            console.error(
+              `[B67.0][replay-ablation] VTS replay: ${vts.writeMissed} write(s) found the row already stamped; a writer ran outside the replay lock`,
             );
-            const outcome = buildUnmatchedReplayOutcome({
-              reason: nearest
-                ? `no trade within ±5min; nearest in ${nearest.source} was ${nearest.delta}ms away`
-                : 'no closed trade for (symbol, strategy) — likely rejected pre-trade-open',
-              sourcesTried: ['db', 'jsonl'],
-              nearMissMs: nearest?.delta,
-            });
-            await db
-              .update(regimeFactorAlternates)
-              .set({ replayOutcome: outcome as any, replayCompletedAt: new Date() })
-              .where(eq(regimeFactorAlternates.id, row.id));
-            unmatched++;
-            stats.rowsReplayed++;
-            continue;
           }
-
-          // Matched. Build the replay-outcome payload via shared core.
-          const outcome = computeReplayOutcomeFromTrade(entry.trade, row.vtsTradeId, entry.source);
-          await db
-            .update(regimeFactorAlternates)
-            .set({ replayOutcome: outcome as any, replayCompletedAt: new Date() })
-            .where(eq(regimeFactorAlternates.id, row.id));
-          matched++;
-          stats.rowsReplayed++;
+          console.log(
+            `[B67.0][replay-ablation] VTS replay: selected=${vts.selected} written=${vts.written} ` +
+              `held_open=${vts.counts.pending.trade_open} held_open_past_bound=${vts.counts.pending.trade_open_past_bound} ` +
+              `held_ambiguous=${vts.counts.pending.ambiguous} labels=${JSON.stringify(vts.counts.byLabel)} ` +
+              `by_class=${JSON.stringify(vts.counts.byClass)} files_read=${vts.filesRead} files_unreadable=${vts.filesUnreadable.length}`,
+          );
+          await raiseVtsHeldAlerts(vts, waitDays);
         }
-        console.log(
-          `[B67.0][replay-ablation] VTS replay: matched=${matched} unmatched=${unmatched} (unmatched are marked unreplayable_real_rejected; cron will skip on subsequent runs)`,
-        );
       } catch (err) {
         console.error('[B67.0][replay-ablation] VTS replay error:', err instanceof Error ? err.message : err);
         stats.errors++;
@@ -285,7 +322,7 @@ export async function runReplayAblation(): Promise<ReplayStats> {
     // B-VTS-REPLAY-GAPS P-5.1: a missing setting is never defaulted. A delete
     // run on a guessed window is irreversible, so a missing row raises an alert
     // and skips the delete; the rest of the pass is unaffected.
-    const retentionDays = await getConstant<number>('ablation_framework', 'b67_0_alternates_retention_days', {});
+    const retentionDays = await getConstant<number>('ablation_framework', 'b67_0_alternates_retention_days', GLOBAL_KEY);
     if (retentionDays === undefined) {
       stats.retentionSkippedNoConstant = true;
       console.error(
@@ -315,44 +352,11 @@ export async function runReplayAblation(): Promise<ReplayStats> {
   console.log(
     `[B67.0][replay-ablation] Done. pending_active=${stats.pendingActiveSignalRows} pending_vts=${stats.pendingVtsTradeRows} replayed=${stats.rowsReplayed} retention_deleted=${stats.rowsRetentionDeleted} errors=${stats.errors}`,
   );
-
-  return stats;
 }
 
-/**
- * Outcome classification helper used by future B67.1+ replay implementations.
- * Threshold of $0.50 for "breakeven" matches the existing B65.4.1 break-even-
- * stop semantics (small protective exit ≈ 0).
- *
- * Exported for downstream factor producers that wire in their own outcome
- * computation while keeping classification consistent across the framework.
- */
-export function classifyTradeOutcome(
-  pnl: number,
-): 'admitted_won' | 'admitted_lost' | 'admitted_breakeven' {
-  // 2026-05-01 (B67.4 calibration window verification): VirtualTrade.netProfit
-  // is stored as a FRACTION (0.005 = 0.5% return), NOT dollars. Pre-fix the
-  // threshold was `>= 0.5` (interpreted as $0.50) which never fired — every
-  // trade landed in `admitted_breakeven`, collapsing tertile-WR analysis to
-  // 0% across the board. Fix: 0.5% return is the meaningful-win threshold,
-  // matching the gross/net log lines in vts-service.ts:335 which print
-  // `(netProfit * 100).toFixed(3)%`.
-  if (pnl >= 0.005) return 'admitted_won';
-  if (pnl <= -0.005) return 'admitted_lost';
-  return 'admitted_breakeven';
-}
-
-/**
- * Discrete outcome buckets the replay records when fully wired. Exported so
- * downstream factor implementations stay aligned on the taxonomy.
- */
-export type AblationOutcome =
-  | 'admitted_won'
-  | 'admitted_lost'
-  | 'admitted_breakeven'
-  | 'rejected'
-  | 'rejected_no_trade'
-  | 'unreplayable_real_rejected';
+// B-VTS-REPLAY-GAPS P-6 (2026-12-13): the duplicate `classifyTradeOutcome` and the `AblationOutcome` type that
+// stood here were removed — no importer; the one classifier is `classifyTradeOutcome` in
+// services/factor-replay-core.ts. Archived in DELETED_COMPONENTS_LOG.md.
 
 // CLI entry — invoked by `npm run b67:replay-ablation`.
 const isMain = import.meta.url === `file://${process.argv[1]?.replace(/\\/g, '/')}`;
@@ -360,7 +364,7 @@ if (isMain) {
   runReplayAblation()
     .then((stats) => {
       console.log('[B67.0][replay-ablation] Stats:', stats);
-      process.exit(stats.errors > 0 ? 1 : 0);
+      process.exit(stats.errors > 0 || stats.lockRefused ? 1 : 0);
     })
     .catch((err) => {
       console.error('[B67.0][replay-ablation] Fatal error:', err);

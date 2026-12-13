@@ -10,7 +10,7 @@ import {
   type CorrelationReferenceSources,
   type PairCorrelationConfig,
 } from '../../core/metrics/pair-correlation.js';
-import { findMatchingTrade, tradeIndexKey, type VtsTradeIndex } from '../../services/factor-replay-core.js';
+import { buildTradeIdentityIndex, findTradeByIdentity, type IdentityTrade, type PendingVtsRow } from '../../services/factor-replay-core.js';
 import { spearmanRankCorrelation } from '../../strategies/strategy-helpers.js';
 import type { OHLCData } from '../../types/market-regime.types.js';
 
@@ -66,6 +66,8 @@ describe('P-1 the reference comes from the store that holds its class', () => {
     const r = await resolveCorrelationInputs('xstock_spot', fiveMin, CFG, sources);
     expect('skip' in r).toBe(true);
     expect(calls).toEqual([]);
+    // B-VTS-REPLAY-GAPS P-4.1: the skip carries the interval it read, so the skip counter records WHICH interval failed
+    if ('skip' in r) expect(r.intervalMinutes).toBe(5);
   });
   it('inferIntervalMinutes reads the median spacing', () => {
     expect(inferIntervalMinutes(bars([0, 1, 2, 4, 5], 0))).toBe(15);
@@ -147,19 +149,26 @@ describe('P-3 the two older call sites: no borrowed config, factor multiplied on
   }
 });
 
-describe('P-6 the nightly replay matches a record to a trade of the SAME asset class', () => {
-  const entry = (cls: string, t: number) => ({ entryTime: t, trade: { id: `${cls}-trade`, assetClass: cls }, source: 'db' as const });
-  it('an xStock DASH/USD record does not take the crypto DASH/USD trade', () => {
-    const db: VtsTradeIndex = new Map([[tradeIndexKey('crypto_spot', 'DASH/USD', 'breakout'), [entry('crypto_spot', 1_000_000)]]]);
-    expect(findMatchingTrade(db, new Map(), 'xstock_spot', 'DASH/USD', 'breakout', 1_000_000)).toBeNull();
-    expect(findMatchingTrade(db, new Map(), 'crypto_spot', 'DASH/USD', 'breakout', 1_000_000)?.trade.id).toBe('crypto_spot-trade');
+describe('P-6 the nightly replay matches a record to a trade of the SAME asset class (B-VTS-REPLAY-GAPS identity matcher)', () => {
+  const MS = 1_790_000_000_000;
+  const trade = (cls: string, id: string): IdentityTrade =>
+    ({ id, symbol: 'DASH/USD', strategy: 'breakout', assetClass: cls, closed: true, openedAtMs: MS, closedAtMs: MS + 1, idMs: MS });
+  const rec = (cls: string, vid: string): PendingVtsRow =>
+    ({ id: 1, asset_class: cls, pair_symbol: 'DASH/USD', strategy: 'breakout', evaluated_at: new Date(MS), vts_trade_id: vid });
+  it('an xStock DASH/USD record does not take the crypto DASH/USD trade (time key)', () => {
+    const idx = buildTradeIdentityIndex([trade('crypto_spot', `vts_DASH_USD_breakout_${MS}`)]);
+    expect(findTradeByIdentity(idx, rec('xstock_spot', `vsig_p10_${MS}_x`)).state).toBe('none');
+    const m = findTradeByIdentity(idx, rec('crypto_spot', `vsig_p10_${MS}_x`));
+    expect(m.state === 'closed' && m.trade.id).toBe(`vts_DASH_USD_breakout_${MS}`);
+  });
+  it('an id match whose trade is the other class is held as ambiguous, never taken', () => {
+    const idx = buildTradeIdentityIndex([trade('crypto_spot', 'vts_crypto_spot_1_a')]);
+    expect(findTradeByIdentity(idx, rec('xstock_spot', 'vts_crypto_spot_1_a')).state).toBe('ambiguous');
   });
   it('with both present, each class gets its own', () => {
-    const db: VtsTradeIndex = new Map([
-      [tradeIndexKey('crypto_spot', 'DASH/USD', 'breakout'), [entry('crypto_spot', 1_000_000)]],
-      [tradeIndexKey('xstock_spot', 'DASH/USD', 'breakout'), [entry('xstock_spot', 1_000_000)]],
-    ]);
-    expect(findMatchingTrade(db, new Map(), 'xstock_spot', 'DASH/USD', 'breakout', 1_000_000)?.trade.id).toBe('xstock_spot-trade');
+    const idx = buildTradeIdentityIndex([trade('crypto_spot', `vts_DASH_USD_breakout_${MS}`), trade('xstock_spot', `vts_DASH_USD_breakout_${MS - 1}`)]);
+    const m = findTradeByIdentity(idx, rec('xstock_spot', `vsig_p10_${MS}_x`));
+    expect(m.state === 'closed' && m.trade.id).toBe(`vts_DASH_USD_breakout_${MS - 1}`);
   });
 });
 

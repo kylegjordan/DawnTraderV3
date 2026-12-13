@@ -22,6 +22,12 @@
  *
  * REACH, STATED:
  *   - It reads FILES. A rollback typed by hand into a database session never passes through here.
+ *   - The walk (`migrationFiles`) is TOP-LEVEL ONLY: a non-recursive readdir of drizzle/migrations, the same reach as
+ *     the runner (`scripts/db-migrate.ts`). Files in a subdirectory are NOT graded by the arms below. The subdirectory
+ *     arm covers them instead: the set of subdirectories is pinned by name (today exactly `held/`, which holds one
+ *     reversal file parked there on purpose), and every file under one must name neither `module_constants` nor
+ *     `calibration_epoch`. A new subdirectory, or an epoch-touching file in one, fails until someone reads it
+ *     (Langston Step 4 re-review, 2026-12-13).
  *   - Every check is statement text after `--` comments are stripped. Arm (a) also blanks string literals, so a
  *     hyphen inside a name ('b-price-side-…') is not read as subtraction. A write that builds the module name at run
  *     time (EXECUTE format(...)) does not match the epoch pattern; the epoch-mention population below is the net for
@@ -41,10 +47,21 @@
  *   - 2026-06-12a-b5-evgap-units-epoch.sql
  *   - 2026-09-02-fg2-obj5c-vts-epoch-bump.sql
  */
+import { readdirSync, readFileSync } from 'fs';
+import { join } from 'path';
 import { describe, expect, it } from 'vitest';
 import {
-  WRITES_EPOCH, WRITES_LEDGER, classify, isRollbackName, migrationFiles, rollbackFiles, stripComments, stripStrings,
+  MIGRATIONS, WRITES_EPOCH, WRITES_LEDGER, classify, isRollbackName, migrationFiles, rollbackFiles, stripComments,
+  stripStrings,
 } from '../helpers/epoch-migration-classify';
+
+/** A reversal file under a name `isRollbackName` does not recognise. */
+const ODD_NAME = /(revert|revers|undo|[-_.]down)/i;
+
+/** The subdirectories of drizzle/migrations, by name. The walk does not enter them; the subdirectory arm does. */
+const MIGRATION_SUBDIRS = ['held'];
+
+const TOUCHES_EPOCH_OR_CONSTANTS = (sql: string) => /module_constants|calibration_epoch/i.test(stripComments(sql));
 
 /** Every rollback that mentions the epoch at all (any spelling), read by hand. */
 const EPOCH_MENTION_ROLLBACKS = [
@@ -179,9 +196,31 @@ describe('B-ROLLBACK-EPOCH-FORWARD P3 — the rollback population', () => {
     expect(names).toHaveLength(165);
   });
 
-  it('no reversal file hides under another name (revert / undo / down)', () => {
-    const odd = migrationFiles().map((f) => f.name).filter((n) => !isRollbackName(n) && /(revert|undo|[-_.]down)\b/i.test(n));
+  it('no reversal file hides under another name (revert / revers* / undo / down)', () => {
+    // `revers` added after Langston's re-review: the repo's own reversal file is named `…-cutover-reversal.sql`, and
+    // the old pattern did not match it. `restore` is deliberately NOT in the pattern: a forward file restores columns.
+    expect(ODD_NAME.test('2026-11-08-b-db-size-relief-cutover-reversal.sql')).toBe(true);   // known-positive control
+    expect(ODD_NAME.test('2026-11-05-b-close-writer-costs-restore-columns.sql')).toBe(false);
+    const odd = migrationFiles().map((f) => f.name).filter((n) => !isRollbackName(n) && ODD_NAME.test(n));
     expect(odd).toEqual([]);
+  });
+
+  it('★ subdirectories: exactly the named set, and no file in one touches module_constants or the epoch', () => {
+    const subdirs = readdirSync(MIGRATIONS, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+    expect(subdirs).toEqual([...MIGRATION_SUBDIRS].sort());
+    const nested: Array<{ path: string; sql: string }> = [];
+    const walk = (dir: string, rel: string) => {
+      for (const d of readdirSync(dir, { withFileTypes: true })) {
+        if (d.isDirectory()) walk(join(dir, d.name), `${rel}/${d.name}`);
+        else nested.push({ path: `${rel}/${d.name}`, sql: readFileSync(join(dir, d.name), 'utf8') });
+      }
+    };
+    for (const sd of subdirs) walk(join(MIGRATIONS, sd), sd);
+    expect(nested.map((f) => f.path)).toEqual(['held/2026-11-08-b-db-size-relief-cutover-reversal.sql']);
+    // positive control: the predicate returns true on a top-level rollback known to touch both
+    const control = rollbackFiles().find((f) => f.name === '2026-09-30-b-price-side-8a-p4c-inc3-rollback.sql')!;
+    expect(TOUCHES_EPOCH_OR_CONSTANTS(control.sql)).toBe(true);
+    expect(nested.filter((f) => TOUCHES_EPOCH_OR_CONSTANTS(f.sql)).map((f) => f.path)).toEqual([]);
   });
 
   it('★ the epoch-mention set is EXACTLY the twelve read by hand', () => {
