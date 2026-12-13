@@ -53,7 +53,8 @@ export class BookGapRings {
 
   /**
    * Record a freshness stamp for `symbol` at `nowMs`, taken in epochs (`epochA`, `epochB`). Never throws.
-   * The first stamp of a symbol (or the first after `forget`) only seeds `last`; a gap needs two stamps.
+   * The first stamp of a symbol only seeds `last`; a gap needs two stamps. Slots are never pruned: they are bounded by the
+   * symbol universe the feed subscribes to.
    */
   record(symbol: string, nowMs: number, epochA: number, epochB: number): void {
     let slot: Slot | undefined;

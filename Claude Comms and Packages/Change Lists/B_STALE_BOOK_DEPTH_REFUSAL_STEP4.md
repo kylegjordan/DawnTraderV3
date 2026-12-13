@@ -129,3 +129,46 @@ xstockVenueSession: readXstockVenueSession(symbol, nowMs),
 
 - The §6.2 no-bump completeness claim (judgement call 2).
 - The §5.5 crypto reading in the pre-audit.
+
+---
+
+## r2 — Step-4 fixes for Langston's CHANGES NEEDED (Discord 1581724560452223147, verified at 705a4c439)
+
+**Re-gate ask: BLOCKER-1 only.** Everything else below is recorded, not re-asked.
+
+### BLOCKER-1 — the two fractional ms-age columns are now doubles (accepted as ruled; your preferred option)
+`shared/schema.ts` (execution_attempt_audit):
+```diff
+-  bookAgeMs: bigint("book_age_ms", { mode: "number" }), // the age the depth gate judged (xStock: the merged row/tick age)
+-  bookRowAgeMs: bigint("book_row_age_ms", { mode: "number" }), // xStock: now − the depth row's own stamp
++  bookAgeMs: doublePrecision("book_age_ms"), // ... Fractional ms on xStock, so a double, as `entry_book_age_ms`
++  bookRowAgeMs: doublePrecision("book_row_age_ms"), // xStock: now − the depth row's own stamp (fractional ms, from the DB epoch read)
+```
+`drizzle/migrations/2026-12-13-b-stale-book-depth-refusal.sql` (not deployed anywhere, so the edit is free):
+```diff
+-  ADD COLUMN book_age_ms                bigint,
+-  ADD COLUMN book_row_age_ms            bigint,
++  ADD COLUMN book_age_ms                double precision,
++  ADD COLUMN book_row_age_ms            double precision,
+```
+Header comment updated to say why. **Not widened:** `book_tick_age_ms` (`nowMs - tick.tsMs`) and `book_gap_expected_ms` (nearest-rank p95 = a ring element, `book-gap-ring.ts:127-131`) stay `bigint`. The rollback file drops columns by name and is type-blind, so it is unchanged. The 14-column count check is unchanged.
+New fence, `b-stale-book-feed-readings.test.ts` §6: both columns double in schema AND migration, plus a control that the two integral columns stay bigint.
+
+### Your residual on the WeakMap — added
+§5 new test: the gate body, sliced from `_evaluateOpenDepthGate(` to the next member (`private get MONITOR_INTERVAL_MS()`), holds exactly ONE `pass: true`; controls: the end index is found (never a slice to end of file) and the slice holds more than five `pass: false` arms.
+
+### FINDING-2 — took the comment option, stated for increment 2
+`depthGateAges` doc now says `undefined` = the arm carries no ages, and names the arms: config missing, venue pause, `depth_verdict` and the three `cold_tick` kinds, noting the last two DO read a book, and that an increment adding either kind to an attach set must assign `_ages` above its return. Reason for the comment over the assignment: neither kind is attached, so assigned ages would be written nowhere today; the obligation is now on the line increment 2 must edit.
+
+### FINDING-3 — fixed
+`book-gap-ring.ts` doc: the non-existent `forget` is gone; it now says slots are never pruned and are bounded by the symbol universe the feed subscribes to.
+
+### Recorded, no change owed
+- **Epoch completeness:** NOT RE-READ label removed on your mechanism argument (single stamp site, unreachable while not trusted). **The epoch test does NOT exercise the two trust-transition bumps** (`confirmBookUntrusted`, `restoreBookTrust`): no precision is set, so the checksum is skipped and the book never leaves `trusted`. They are structurally redundant; silence from that test is not evidence they fire.
+- **Judgement call 6:** discharged on structure (one `subscribe()` call site inside `connect`, generation bumped in the same function); the one-snapshot-per-subscribe claim is not relied on.
+- **Step 7 owes:** the NULL rate on `xstock_venue_session` per class. If high, the fix is a cadenced warm of the fill-safety resolver, never a DB read on the open path; increment 2 needs it before leaning on that column.
+
+### Checks after the fix (local, at the commit below)
+- tsc 313 (baseline 313).
+- `server/tests/unit/b-stale-book-*` 5 files 58 tests pass; `b-price-feed-coverage-inc0` + `b-open-refusal-durable-row` pass.
+- CI is the authority at Step 5.

@@ -2556,8 +2556,8 @@ export const executionAttemptAudit = pgTable("execution_attempt_audit", {
   feedReadEnabled: boolean("feed_read_enabled"), // xStock: book-state feed_read_enabled at the refusal
   // B-STALE-BOOK-DEPTH-REFUSAL P-3 (row 8b, #1085): the recorded depth-refusal readings — RECORD-ONLY, no gate reads them.
   // All nullable, no default. Added by 2026-12-13-b-stale-book-depth-refusal.sql. Pre-audit §6 / §14 P-2.
-  bookAgeMs: bigint("book_age_ms", { mode: "number" }), // the age the depth gate judged (xStock: the merged row/tick age)
-  bookRowAgeMs: bigint("book_row_age_ms", { mode: "number" }), // xStock: now − the depth row's own stamp
+  bookAgeMs: doublePrecision("book_age_ms"), // the age the depth gate judged (xStock: the merged row/tick age). Fractional ms on xStock, so a double, as `entry_book_age_ms`
+  bookRowAgeMs: doublePrecision("book_row_age_ms"), // xStock: now − the depth row's own stamp (fractional ms, from the DB epoch read)
   bookTickAgeMs: bigint("book_tick_age_ms", { mode: "number" }), // xStock: now − the symbol's last ticker update receipt
   bookGapExpectedMs: bigint("book_gap_expected_ms", { mode: "number" }), // p95 of the last 64 in-epoch gaps; NULL < 8 samples
   bookGapSamples: integer("book_gap_samples"), // gaps in the ring
