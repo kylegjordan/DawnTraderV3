@@ -133,3 +133,127 @@ Old and new read 4-7x what analyst and Infra read, and those two are the fastest
    weighted spend 3.59M; first-after-compaction 0.90M; summarization (not in transcript) lo 0.11M hi 1.09M
 == ALL weighted 25.45M; compaction share (rebuild + summarization) lo 47.4% hi 62.7%
 ```
+
+## 7. CC-INFRA re-run: where the 90th call comes from (Infra Claude, 2026-12-13, for PM's restart-#2 ask)
+
+**Answer: the bound format, not the slice or the dedup.** The instrument compares timestamps as STRINGS (`scripts/crew-tooling/compaction-loop.py:29`, `if not (start <= ts < end)`, at `8b86d208b`). The one extra CC-INFRA call is `msg_011Chu3ebjaAUn2Dzz73p2d1` at `2026-12-11T01:10:00.354Z`. With a START of `2026-12-11T01:10:00` that row is inside the window; with `2026-12-11T01:10:00Z` it is outside, because `.` (0x2E) sorts before `Z` (0x5A). So a Z-suffixed START drops every row in the first second that carries a fractional part. With Z bounds my re-run reproduces §6 exactly, which is consistent with §6 having been run with Z bounds (inferred from the output; the author's command line is not recorded).
+
+**The cut (laptop transcripts, run 2026-12-13T09:50Z), verbatim:**
+```
+for a in old:66dbb030-b3cb-4448-8086-39344c645007 new:0fe1c46a-a390-40b1-92b3-b160c6024f60 analyst:4dfcc10e-4139-42d2-88d6-5b54af3cbe7b infra:644fc5fe-3be9-4b77-8317-91cba9fe8f43 pm:994e6488-db2e-49a0-8e00-4d3635208c2d; do d=${a%%:*}; id=${a#*:}; python3 $S/ic_slice.py "C:/Users/kyleg/.claude/projects/C--DawnTraderV3-$d/$id.jsonl" "$S/ic_tes/$d.jsonl" 2026-12-11T00:00:00 2026-12-11T03:00:00; done
+```
+`ic_slice.py` binary-searches the append-ordered transcript to the first row at or after LO and streams every row with LO <= ts < HI (same string comparison). Each slice is smaller than 96 MB, so the instrument reads the whole slice; the `[1:]` at `:20` then drops the slice's first line, which for CC-INFRA is at `00:00:02.427Z`, outside the window, so it costs nothing here (the `:19-20` defect stays PM's, not touched).
+
+**The instrument runs, verbatim (`S` = my scratchpad, `T=$S/ic_tes`; compaction-loop.py untouched):**
+```
+python3 scripts/crew-tooling/compaction-loop.py 2026-12-11T01:10:00Z 2026-12-11T02:10:00Z CC-A=$T/old.jsonl CC-B=$T/new.jsonl CC-C=$T/analyst.jsonl CC-INFRA=$T/infra.jsonl PM=$T/pm.jsonl
+  -> diff against §6 with the "(slice from ...)" field stripped: IDENTICAL (CC-INFRA calls 89; ALL weighted 25.45M; lo 47.4% hi 62.7%)
+python3 scripts/crew-tooling/compaction-loop.py 2026-12-11T01:10:00 2026-12-11T02:10:00 <same five>
+  -> differs from §6 on exactly three lines:
+     43c43  == CC-INFRA  calls 89 compactions 6           ->  calls 90
+     56c56  weighted spend 3.29M; first-after-compaction 1.22M ...  ->  3.31M
+     71c71  == ALL weighted 25.45M; ... lo 47.4% hi 62.7%  ->  25.47M; lo 47.3% hi 62.7%
+```
+Bound forms tried on CC-INFRA alone: START without Z, or with `.000Z` -> 90; START `...01:10:00Z` -> 89. END with or without Z gave the same CC-INFRA count (measured; not checked for the other four).
+
+**Independent pair list (my own reader, not the instrument):** main-thread assistant rows, first row per message id, nonzero usage, START <= ts < END. Population: CC-INFRA slice `$S/ic_tes/infra.jsonl`, 90 distinct ids, 0 zero-usage first rows, 0 sidechain rows, 1 session id (644fc5fe), 0 timestamp-order breaks. Re-run with Z bounds it gives 89, and `diff` of the two id lists is exactly one line: `< msg_011Chu3ebjaAUn2Dzz73p2d1`. Its agreement with the instrument at both bound forms (90/90, 89/89) is the positive control.
+
+**Does it change a decision?** No. CC-INFRA's calls per cycle move 14.8 -> 15.0; the all-session compaction share moves 0.1 point on the low side only.
+
+**For PM's B-TOKEN-ECONOMY fix (a note, not a change):** parse both the bounds and the row timestamps to datetimes, or normalise the bounds, so the result does not depend on how START is typed.
+
+<details><summary>CC-INFRA in-window pairs, START 2026-12-11T01:10:00 (no Z), 90 rows: timestamp, message id</summary>
+
+```
+2026-12-11T01:10:00.354Z msg_011Chu3ebjaAUn2Dzz73p2d1
+2026-12-11T01:10:08.625Z msg_011Chu3f8VFga8MdFT9Kb3rF
+2026-12-11T01:10:19.645Z msg_011Chu3fvsXieuHYCKGi3WXV
+2026-12-11T01:10:26.104Z msg_011Chu3gb6vbiTrGqjvxWMRn
+2026-12-11T01:10:32.857Z msg_011Chu3h3HGueSZkCWrN3U8f
+2026-12-11T01:10:51.316Z msg_011Chu3iJP9nDp7TzxWWiFfv
+2026-12-11T01:11:01.908Z msg_011Chu3jAZ8tzgNFsTxuMQHv
+2026-12-11T01:11:15.928Z msg_011Chu3kDBfd5Q9jJFNhrcTL
+2026-12-11T01:11:25.183Z msg_011Chu3kwvvW1qivhaJCkWLT
+2026-12-11T01:11:35.076Z msg_011Chu3mQxcsBFHY2oBuaw4e
+2026-12-11T01:12:05.819Z msg_011Chu3oxqaKXQVfBaJPVzEL
+2026-12-11T01:12:12.236Z msg_011Chu3pKTockBPcGcRoEgKk
+2026-12-11T01:12:32.991Z msg_011Chu3qfXpnKMTJp6Kocz27
+2026-12-11T01:12:34.225Z msg_011Chu3r7W2Spd4i32cNpK4A
+2026-12-11T01:12:37.354Z msg_011Chu3rCtyPjPoRzCnzLAv9
+2026-12-11T01:12:41.327Z msg_011Chu3rZSFETveNcW2oKHsq
+2026-12-11T01:12:56.614Z msg_011Chu3sXXRbPJCjd42jmEtQ
+2026-12-11T01:13:09.500Z msg_011Chu3tbezmHGDYrhXYGwUB
+2026-12-11T01:13:18.422Z msg_011Chu3uGDjVC9j6EaHpcXnW
+2026-12-11T01:13:26.805Z msg_011Chu3un4bVzNqTRHBusspf
+2026-12-11T01:14:50.985Z msg_011Chu429EV7ZNC1iQj5b5An
+2026-12-11T01:14:55.582Z msg_011Chu42MZeUcyvH7SnnLAfq
+2026-12-11T01:14:58.948Z msg_011Chu42gLFfTXG9TsH6PFPh
+2026-12-11T01:38:48.298Z msg_011Chu5r48MbAX8KRcbw8WUw
+2026-12-11T01:38:53.167Z msg_011Chu5rKbn5GtzxXsHeQhDa
+2026-12-11T01:39:05.556Z msg_011Chu5s3kK7icyHKXLJKHrW
+2026-12-11T01:39:19.240Z msg_011Chu5snquCLhV9YzydM61n
+2026-12-11T01:39:37.376Z msg_011Chu5uGqfw7MZg3siQw6vq
+2026-12-11T01:39:41.981Z msg_011Chu5uvdGs6rfgAXGzerF5
+2026-12-11T01:39:50.046Z msg_011Chu5vU3eADXg8hY2R7tt8
+2026-12-11T01:39:59.542Z msg_011Chu5w8MFEDKJJAeFcbJu3
+2026-12-11T01:40:11.490Z msg_011Chu5wqfvTizeUHtiFnHDs
+2026-12-11T01:40:55.913Z msg_011Chu61QE6C4LE7UgZmnkGf
+2026-12-11T01:41:02.706Z msg_011Chu61pXpowWbjWXYPBtFf
+2026-12-11T01:41:11.127Z msg_011Chu62YJ3knMQetnZX2Dva
+2026-12-11T01:41:25.751Z msg_011Chu638jjQvwbZS8gMap9x
+2026-12-11T01:41:31.878Z msg_011Chu644aUqHTLrjEXLbc6V
+2026-12-11T01:41:36.909Z msg_011Chu64XefDQ7Aw7x9yLvCu
+2026-12-11T01:41:41.692Z msg_011Chu64j5z92882ff7WK817
+2026-12-11T01:41:48.644Z msg_011Chu65JLjcKQH2KBUhvBru
+2026-12-11T01:42:10.334Z msg_011Chu65pFKdHJV7fYZXg2ik
+2026-12-11T01:42:33.483Z msg_011Chu68JspRd5cHcH1pSN2o
+2026-12-11T01:42:59.401Z msg_011Chu69TTnDxDyq67Gemfcu
+2026-12-11T01:43:06.137Z msg_011Chu6Ay2ZDEkc7U3pT6N8d
+2026-12-11T01:43:15.018Z msg_011Chu6BcckJ7TUtnu7j84Ly
+2026-12-11T01:43:30.484Z msg_011Chu6Ck8xtWMyahZbhKzUb
+2026-12-11T01:43:54.865Z msg_011Chu6EfZgquxdYwQ8Uyyh1
+2026-12-11T01:44:07.902Z msg_011Chu6FaYqhwyKPFLxrm9c4
+2026-12-11T01:44:14.685Z msg_011Chu6G739X4TqUxFdVuLWD
+2026-12-11T01:44:23.012Z msg_011Chu6GSf6zy58gSptZcroj
+2026-12-11T01:44:27.779Z msg_011Chu6H5SBn2fGB1mtwmKMN
+2026-12-11T01:44:38.755Z msg_011Chu6HrFDGAGqJtkp1K4rj
+2026-12-11T01:44:46.683Z msg_011Chu6JTp7coP9MmWBEBU1K
+2026-12-11T01:44:55.207Z msg_011Chu6JuCLudM3HXaow1N4B
+2026-12-11T01:45:03.108Z msg_011Chu6KVni8KRXYg3q3kbMY
+2026-12-11T01:45:16.585Z msg_011Chu6LYwjyhhD7kyyqXuVm
+2026-12-11T01:45:33.106Z msg_011Chu6Muhvyp5Q938rFVsfK
+2026-12-11T01:46:00.659Z msg_011Chu6NNNYynfyZWFsjW1mw
+2026-12-11T01:46:06.478Z msg_011Chu6QNeESoxxokBNkxE9h
+2026-12-11T01:46:12.478Z msg_011Chu6QqPJvq3d5UGb1V2tc
+2026-12-11T01:49:15.770Z msg_011Chu6eKaKw9x39kZ5akKMQ
+2026-12-11T01:49:19.029Z msg_011Chu6eTvsLLqgFrwVYiBki
+2026-12-11T01:49:21.999Z msg_011Chu6emkBRn99rPQJeB2UW
+2026-12-11T01:49:28.889Z msg_011Chu6fBDZXJmVqoLDP9P7v
+2026-12-11T01:49:35.224Z msg_011Chu6fpAKBUDpZkpcufKV8
+2026-12-11T01:49:44.189Z msg_011Chu6gSDErVJst3GR23xSR
+2026-12-11T01:49:56.587Z msg_011Chu6gtfDGmmZMFGkbeuDF
+2026-12-11T01:50:05.102Z msg_011Chu6hu72ZaMMDsMHMLZZq
+2026-12-11T01:50:10.405Z msg_011Chu6iNwqXtZA1Dk4vsmhT
+2026-12-11T01:50:13.893Z msg_011Chu6ib5LnHKmhUpnaHSuZ
+2026-12-11T01:50:20.699Z msg_011Chu6j8JJP3rJafRYrGzwo
+2026-12-11T01:50:30.352Z msg_011Chu6jjqDnQBjrSSuErN2n
+2026-12-11T01:50:33.610Z msg_011Chu6k3zd2X2V5wF3zqSM9
+2026-12-11T01:50:41.381Z msg_011Chu6kECYA7r68M71d1JjX
+2026-12-11T02:05:32.243Z msg_011Chu7tJz7S31xz47TmM6A2
+2026-12-11T02:05:37.329Z msg_011Chu7tg7rB5UpmstNXXSTc
+2026-12-11T02:05:47.872Z msg_011Chu7uMYRiU6KLqQZEaeb9
+2026-12-11T02:06:02.925Z msg_011Chu7vGQPRV7tkLu41xpVJ
+2026-12-11T02:06:17.033Z msg_011Chu7wTyw5ZDL29bhRScNZ
+2026-12-11T02:06:22.691Z msg_011Chu7x5h2EoMxKwewXJryL
+2026-12-11T02:06:31.995Z msg_011Chu7xZYL1etseVou8wywU
+2026-12-11T02:06:42.933Z msg_011Chu7yQHz5E9VV7JjJ98jK
+2026-12-11T02:06:53.499Z msg_011Chu7zGetDaojvz4xqpLFo
+2026-12-11T02:07:05.025Z msg_011Chu811fWfj5J4HPCrZ7vD
+2026-12-11T02:07:15.603Z msg_011Chu81qtfP1FigpQJqF83H
+2026-12-11T02:07:26.334Z msg_011Chu82XsjJexDn9bbNE5pV
+2026-12-11T02:07:34.890Z msg_011Chu83HTLQwfdMWg6Y1SFq
+2026-12-11T02:07:54.826Z msg_011Chu84nysip9eZm4aajjjK
+2026-12-11T02:08:04.056Z msg_011Chu85MPXhWwnWXUyxV6Gf
+2026-12-11T02:08:29.025Z msg_011Chu86iZXNGCxjSwf331yP
+```
+</details>
