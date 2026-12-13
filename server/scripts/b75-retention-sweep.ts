@@ -288,6 +288,11 @@ const PLAIN_RETENTION_TABLES: PlainRetentionTableSpec[] = [
   // then-removed, never bare-deleted. The 90-day constant is seeded by the same batch's migration, which lands before
   // this registration runs.
   { table: 'refusal_outcome', timestampColumn: 'decided_at', retentionConstantName: 'refusal_outcome.hot_retention_days', archive: true },
+  // B-VTS-REPLAY-GAPS (#1266, P-4.2): the pair-correlation skip counts, one row per UTC day per (site, asset class,
+  // symbol, reason). The only record of how often each census point skipped the factor (the log lines rotate away), so
+  // it is archived-then-removed, never bare-deleted; the 90-day constant is seeded by the same batch's migration, which
+  // lands before this registration runs.
+  { table: 'correlation_skip_daily', timestampColumn: 'day_start', retentionConstantName: 'correlation_skip_daily.hot_retention_days', archive: true },
 ];
 
 const PLAIN_DELETE_BATCH = 5000;
