@@ -347,6 +347,9 @@ fi
 #     so a refused deploy wakes nobody and touches nothing (the C-13 rule the dirty-tree check already follows).
 # Exit 7 = a FINDING: an applied migration the target does not carry. Exit 8 = the INSTRUMENT: the read produced no
 # answer. They are kept apart so a refusal names the real next action (Langston BLOCKER-1).
+# ⚠ UNTIL FENCE-A IS APPLIED THERE IS NO OVERRIDE AT ALL (true on staging 2026-12-13: calibration_epoch_boundaries does
+#   not exist). With no epoch ledger, --allow-unmatched always refuses, so every unmatched migration goes through its
+#   rollback file first, and the orphan-list epoch check below cannot run (Langston, P6 Step 4 judgement call 3).
 mig_refuse() {  # $1 exit code, $2 text
   echo "dt-deploy: REFUSED — $2" >&2
   logger -t dt-deploy -p user.warning -- "REFUSED exit=$1 migration_check sha=$SHA reason=$2" >/dev/null 2>&1 || true
@@ -403,6 +406,25 @@ APPLIED_NAMES=$(printf '%s\n' "$APPLIED_OUT" | sed -n 's/^M //p')
 [ -n "$APPLIED_NAMES" ] || mig_refuse 8 "the database reports no applied migration at all, which cannot be true of this database. Nothing was touched."
 LEDGER=$(printf '%s\n' "$APPLIED_OUT" | sed -n 's/^L //p')
 
+# The epoch ledger is read on EVERY deploy where it exists, not only on an override (Langston F-1): an orphan-list name
+# is unioned into the allowed side below and so never reaches the override path, which made the list a second door
+# around the rule that an epoch-moving migration is never let through without its rollback. One extra read per deploy.
+EPOCH_OUT=""
+if [ "$LEDGER" != "-" ]; then
+  EPOCH_OUT=$(dtsql_read "select 'C' union all select distinct 'E ' || migration_file from calibration_epoch_boundaries where migration_file is not null") || exit $?
+  EPOCH_OUT=$(tr -d '\r' <<< "$EPOCH_OUT")
+  grep -qvE "^(C|E $MIG_NAME_RE)\$" <<< "$EPOCH_OUT" \
+    && mig_refuse 8 "the epoch-ledger read returned a line of an unexpected shape, so it is not trusted. Nothing was touched."
+  [ "$(printf '%s\n' "$EPOCH_OUT" | grep -cxF C || true)" = 1 ] \
+    || mig_refuse 8 "the epoch-ledger read did not return its marker line exactly once, so it is not trusted. Nothing was touched."
+  while read -r O; do
+    [ -n "$O" ] || continue
+    if grep -qxF -- "E $O" <<< "$EPOCH_OUT"; then
+      mig_refuse 7 "orphan-list name $O moved a calibration epoch (it is in the epoch ledger), so it may not be treated as matched. Remove it from $ORPHAN_LIST_PATH by a reviewed commit and run its rollback file. Nothing was touched."
+    fi
+  done <<< "$ORPHAN_NAMES"
+fi
+
 UNMATCHED=$(LC_ALL=C comm -23 <(printf '%s\n' "$APPLIED_NAMES" | LC_ALL=C sort -u) \
                               <(printf '%s\n%s\n' "$TARGET_NAMES" "$ORPHAN_NAMES" | grep -v '^$' | LC_ALL=C sort -u))
 MIG_CHECK=pass
@@ -430,12 +452,8 @@ if [ -n "$UNMATCHED" ]; then
   # No override for an epoch-moving migration: the set is what the epoch ledger says moved an epoch. Without the
   # ledger that set cannot be known, so the override is refused rather than guessed.
   [ "$LEDGER" != "-" ] || mig_refuse 7 "the calibration epoch ledger does not exist in the database, so it cannot be shown that the overridden migration(s) never moved an epoch. Run their rollback files instead of overriding. Nothing was touched."
-  EPOCH_OUT=$(dtsql_read "select 'C' union all select distinct 'E ' || migration_file from calibration_epoch_boundaries where migration_file is not null") || exit $?
-  EPOCH_OUT=$(tr -d '\r' <<< "$EPOCH_OUT")
-  grep -qvE "^(C|E $MIG_NAME_RE)\$" <<< "$EPOCH_OUT" \
-    && mig_refuse 8 "the epoch-ledger read returned a line of an unexpected shape, so it is not trusted. Nothing was touched."
-  [ "$(printf '%s\n' "$EPOCH_OUT" | grep -cxF C || true)" = 1 ] \
-    || mig_refuse 8 "the epoch-ledger read did not return its marker line exactly once, so it is not trusted. Nothing was touched."
+  # EPOCH_OUT was read and shape-checked above, on every deploy where the ledger exists.
+  [ -n "$EPOCH_OUT" ] || mig_refuse 8 "the epoch ledger exists but was not read before the override, so the override cannot be checked. Nothing was touched."
   for A in "${ALLOW_UNMATCHED[@]}"; do
     if grep -qxF -- "E $A" <<< "$EPOCH_OUT"; then
       mig_refuse 7 "unmatched migration $A moved a calibration epoch (it is in the epoch ledger), so it cannot be overridden. Run its rollback file, then deploy. Nothing was touched."

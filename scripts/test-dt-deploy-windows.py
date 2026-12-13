@@ -323,8 +323,23 @@ X = "2026-02-02-x.sql"
 EXTRA_APPLIED = "L public.calibration_epoch_boundaries\\nM 2026-01-01-a.sql\\nM 2026-01-02-b.sql\\nM " + X
 out = case("MIG pass: every applied migration is in the target manifest", H + "\n", [], 1, "migration check: pass",
            head_moves=True)
-check("MIG pass: ONE read (no override, so the epoch ledger is never consulted)",
-      dtsql_calls() == 1, "calls=%s" % dtsql_calls())
+check("MIG pass: TWO reads (the epoch ledger exists, so it is read on every deploy to check the orphan list)",
+      dtsql_calls() == 2, "calls=%s" % dtsql_calls())
+case("MIG pass: no epoch ledger -> ONE read (the orphan-list epoch check cannot run)", H + "\n", [], 1,
+     "migration check: pass", head_moves=True,
+     env={"FAKE_DTSQL_APPLIED": "L -\\nM 2026-01-01-a.sql\\nM 2026-01-02-b.sql"})
+check("MIG pass, no ledger: ... exactly one read", dtsql_calls() == 1, "calls=%s" % dtsql_calls())
+# Langston F-1: the orphan list is a second door into the allowed side; it carries the same epoch rule as the override.
+case("MIG refuse: an orphan-list name the epoch ledger lists -> exit 7, nothing touched", H + "\n", [], 7,
+     "orphan-list name 2026-01-00-orphan.sql moved a calibration epoch",
+     env={"FAKE_DTSQL_EPOCH": "C\\nE 2026-01-00-orphan.sql"})
+case("MIG refuse: ... even when that orphan is applied and would otherwise pass", H + "\n", [], 7,
+     "may not be treated as matched", env={"FAKE_DTSQL_APPLIED": EXTRA_APPLIED.replace(X, "2026-01-00-orphan.sql"),
+                                           "FAKE_DTSQL_EPOCH": "C\\nE 2026-01-00-orphan.sql"})
+case("MIG pass: the epoch ledger names a migration that is not an orphan -> no orphan refusal", H + "\n", [], 1,
+     "migration check: pass", head_moves=True, env={"FAKE_DTSQL_EPOCH": "C\\nE 2026-01-01-a.sql"})
+case("MIG epoch read of an unexpected shape, no override -> exit 8 (read on every deploy)", H + "\n", [], 8,
+     "epoch-ledger read returned a line of an unexpected shape", env={"FAKE_DTSQL_EPOCH": "C\\nsurprise"})
 case("MIG pass: an applied migration on the orphan list is allowed", H + "\n", [], 1, "migration check: pass",
      head_moves=True, env={"FAKE_DTSQL_APPLIED": EXTRA_APPLIED.replace(X, "2026-01-00-orphan.sql")})
 out = case("MIG refuse: an applied migration the target lacks -> exit 7, nothing touched", H + "\n", [], 7,

@@ -341,9 +341,10 @@ describe.skipIf(!DB)('B-ROLLBACK-EPOCH-FORWARD — the nine epoch-moving rollbac
         `SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conname = 'calibration_epoch_boundaries_basis_check'`)).rows[0].d;
       const admitted = [...def.matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
       expect(admitted, 'the migrated CI database admits the operator-run basis').toContain('operator-run');
-      const guard = /WHERE deployed_at_basis IN \(([^)]*)\)/.exec(body(FENCE_A_RB));
-      expect(guard, 'the fence-a rollback carries its basis guard').toBeTruthy();
-      const protectedSet = [...guard![1].matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
+      // Langston F-2: bind ALL matches, not the first, so a second guard added later cannot pass this vacuously.
+      const guards = [...body(FENCE_A_RB).matchAll(/WHERE deployed_at_basis IN \(([^)]*)\)/g)];
+      expect(guards.length, 'the fence-a rollback carries exactly one basis guard').toBe(1);
+      const protectedSet = [...guards[0][1].matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
       const backfilled = ['_migrations.applied_at', 'provenance-unknown-pre-ledger'];
       expect(protectedSet).toEqual(admitted.filter((b) => !backfilled.includes(b)));
     });
