@@ -27,7 +27,7 @@
 --   paper_sim, live) is the forward file's own row (the vts and paper_sim bumps, the live creation) or a later rollback's
 --   bump. A re-run that changes nothing moves no epoch and needs no proof.
 -- ★ IT NEEDS the epoch ledger (2026-12-07-b-epoch-parity-fence-a.sql) and its 'operator-run' basis
---   (2026-12-13-b-rollback-epoch-forward-basis-check.sql) on EVERY run, because the statements below name the ledger
+--   (2026-12-13-b-epoch-ledger-basis-check.sql) on EVERY run, because the statements below name the ledger
 --   whether or not they write to it. Without either it refuses.
 
 BEGIN;
@@ -83,7 +83,7 @@ BEGIN
   WHERE c.conrelid = 'public.calibration_epoch_boundaries'::regclass
     AND c.conname = 'calibration_epoch_boundaries_basis_check';
   IF def IS NULL OR position('operator-run' IN def) = 0 THEN
-    RAISE EXCEPTION '[b-xstock-fee-contract rollback] the epoch ledger does not accept the operator-run basis yet (apply 2026-12-13-b-rollback-epoch-forward-basis-check.sql first), refusing';
+    RAISE EXCEPTION '[b-xstock-fee-contract rollback] the epoch ledger does not accept the operator-run basis yet (apply 2026-12-13-b-epoch-ledger-basis-check.sql first), refusing';
   END IF;
   IF NOT (SELECT changed FROM _bxfc_rb_fee_changed) THEN
     RETURN;
