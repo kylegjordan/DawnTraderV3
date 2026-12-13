@@ -63,7 +63,8 @@ Status is as of 2026-12-06 ~20:40Z. EARLY = allowed by section 3. Each session w
 3. Protected: `B-TOKEN-WATCH` free-tier capture; `R-KRAKEN-OPENING-RANGE` (19a) Step 2, acquisition by Dec 9 00:00Z. Opening Range is one of the two places the edge-finding method may be used now (KD-216).
 4. 5h1 `B-MUTATION-ANCHOR-CHECK` (KD-214) — **closed** (`ee28c4aa5`).
 5. 19b `B-BIRTHCAP-OFF-GUARD` — **Step 6** (install aborted clean for the usage stop at 10:40Z, nothing installed; re-run at resume; Infra's POSITION).
-6. Row 78 dead-code reachability census. EARLY, first independent slot after 19b starts.
+5a. Row 19c `R-OPENING-RANGE-DEJABREW-EDGE` (KD-236, KD-237, KD-238) — early edge read on Opening Range and DejaBrew: practitioner baseline first, then early signs of a before-fee selection edge with the edge-finding method, and a plain-language read-out for Kyle. Starts now in waits; Infra's main item the moment 19b closes, ahead of row 78. Deep work stays in the calibration section. Research only.
+6. Row 78 dead-code reachability census. EARLY, after 5a.
 7. Row 77 `B-LEARNING-SYSTEM-CENSUS`; then rows 20, 27, 30, 71, 93, 95 timed to their consumers.
 8. Row 1m `B-DT-REVIEW-SIDE-BRANCH` — deferred, gives way to 78.
 - Also named for Infra by r4, to be confirmed into the piece: row 7 storage headroom, rows 162-164, 85.

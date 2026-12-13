@@ -1090,3 +1090,6 @@
 | 2026-12-13 | decision | KD-234: every strategy study presumes a before-fee edge exists (firms and retail use these strategies); outcomes are works / fee-blocked / not yet found, never "cannot work"; Coltrane + Langston fold it into EDGE_FINDING_METHOD | DECISIONS.md KD-234 | - |
 | 2026-12-13 | decision | KD-235: Kyle open to a 1-2 batch open-weight builder trial; group designs model, cost cap, review path, batches; back to Kyle slotted | DECISIONS.md KD-235 | - |
 | 2026-12-13 | decision | KD-236: method-based Opening Range + DejaBrew study to be placed in the plan (none placed; 19a is backtest/observation only); owner pending | DECISIONS.md KD-236 | - |
+| 2026-12-13 | decision | KD-237: row 19c R-OPENING-RANGE-DEJABREW-EDGE placed, Infra 5a (in waits now, main item when 19b closes, ahead of row 78) | DECISIONS.md KD-237 | - |
+| 2026-12-13 | decision | KD-238: every strategy study first sets a practitioner baseline (adds to KD-234) | DECISIONS.md KD-238 | - |
+| 2026-12-13 | plan | MASTER_PLAN Infra 5a inserted (row 19c); row 78 now after 5a; Infra task list, SPRINT row 19c, register row, intent entry | KD-237 | - |
