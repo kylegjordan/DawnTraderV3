@@ -281,7 +281,7 @@ If the batch closes with q1 unrun, the close answers the wait question (W), not 
   - Step-2 or Step-4 CHANGES caught at the gate itself, which is the gate working;
   - Step-8 PROCEEDs that list only non-failures (for example B-NEW-40, `1573704029442412579`);
   - a register recount (`1578897641956311052`), which is not the batch's own work.
-- **Result: BEFORE has 4 later-caught misses (1 spec, 3 document, 0 code) against 75 pass verdicts. AFTER has 0 against 171.**
+- **Result, two raw counts and not a rate:** BEFORE gated work has **4** later-caught misses (1 spec, 3 document, 0 code) and AFTER gated work has **0**, and that AFTER zero is censored, because an AFTER gate passed late in the window has had only days to surface a later catch while every BEFORE gate has had 21 days or more. The 75 and 171 above are keyword upper bounds on the gates, drawn by a broader rule than the candidate rule that produced these counts, so neither count is divided by them and the pair is not an improvement figure (Langston, `1581612927960621118` item 3, condition (i)).
 - **Positive control:** the same rule returns the BEFORE rows above, so it can see a later-caught ruling. The AFTER zero comes from an instrument shown able to return one.
 
 **Instrument 2: `MISTAKE:` trailers** (rule 28.a). These are commits on `origin/migration/aws-supabase` whose `[batch-id]` is in that window's gated set.
