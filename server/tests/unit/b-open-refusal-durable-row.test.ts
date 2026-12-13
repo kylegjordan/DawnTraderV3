@@ -22,9 +22,10 @@ import {
   buildPromotionAttemptRow,
   depthKindTakesFeedReadings,
   readXstockFeedReadings,
-  getPromotionAuditLost,
+  writePromotionAttemptRow,
   type OpenOutcome,
 } from '../../services/active-execution-engine.js';
+import { rtbMetricsService } from '../../services/rtb-metrics-service.js';
 import { assessBookState, type BookStateConfig } from '../../asset_classes/xstock_spot/book-state.js';
 import { storage } from '../../storage.js';
 import { db } from '../../db.js';
@@ -256,9 +257,8 @@ describe('7. source fences', () => {
     expect(engine).toContain("stage: 'INVALID_TARGET', reason: 'invalid_target', attempted: false");
   });
 
-  it('a lost row is counted by decision and attempted, never dropped silently', () => {
-    expect(typeof getPromotionAuditLost()).toBe('object');
-    expect(engine).toMatch(/promotionAuditLost\.set\(/);
+  it('the choke point writes through the one non-throwing writer', () => {
+    expect(engine).toContain('await writePromotionAttemptRow(this.mode, signal, outcome, verdict, finalizeResult, openThrew);');
     expect(engine).toContain('AUDIT_ROW_LOST');
   });
 
@@ -275,5 +275,45 @@ describe('7. source fences', () => {
   it('the declared enum and the enum migration both carry REFUSED', () => {
     expect(read('shared/schema.ts')).toMatch(/pgEnum\("execution_decision",\s*\["OPENED",\s*"BLOCKED",\s*"REFUSED"\]\)/);
     expect(read('drizzle/migrations/2026-12-07-b-open-refusal-enum.sql')).toMatch(/ALTER TYPE execution_decision ADD VALUE IF NOT EXISTS 'REFUSED'/);
+  });
+});
+
+describe('8. writePromotionAttemptRow — a failed write never reaches the promotion loop, and is counted where it can be read', () => {
+  // Step-4 FINDING-1 + the behavioural case for the non-throwing property (a mutation moving the await outside the
+  // try would reject here). The count must leave the process through getSummary(), which the diagnostics route
+  // returns verbatim, and reset with the counter it reconciles against.
+  const refused: OpenOutcome = { opened: false, stage: 'FILL_REJECTED' as any, reason: 'r', attempted: true } as any;
+
+  it('an insert that rejects resolves, and is counted under (REFUSED|true) in getSummary()', async () => {
+    rtbMetricsService.reset();
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(storage, 'createExecutionAttemptAudit').mockRejectedValue(new Error('db down'));
+    await expect(writePromotionAttemptRow('paper', SIGNAL, refused, 'CONSUMED' as any, 'true', undefined)).resolves.toBeUndefined();
+    expect(rtbMetricsService.getSummary().promotionAuditLost).toEqual({ 'REFUSED|true': 1 });
+    expect(err.mock.calls.some((c) => String(c[0]).includes('AUDIT_ROW_LOST:paper'))).toBe(true);
+  });
+
+  it('a throw-before-outcome row that fails is counted under (REFUSED|null)', async () => {
+    rtbMetricsService.reset();
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(storage, 'createExecutionAttemptAudit').mockRejectedValue(new Error('db down'));
+    await writePromotionAttemptRow('paper', SIGNAL, null, 'CONSUMED' as any, null, new Error('open threw'));
+    expect(rtbMetricsService.getSummary().promotionAuditLost).toEqual({ 'REFUSED|null': 1 });
+  });
+
+  it('a successful insert counts nothing, and reset() zeroes the lost count with the open-failed counter', async () => {
+    rtbMetricsService.reset();
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const ok = vi.spyOn(storage, 'createExecutionAttemptAudit').mockResolvedValue({} as any);
+    await writePromotionAttemptRow('paper', SIGNAL, refused, 'CONSUMED' as any, 'true', undefined);
+    expect(ok).toHaveBeenCalledTimes(1);
+    expect(rtbMetricsService.getSummary().promotionAuditLost).toEqual({});
+    rtbMetricsService.recordPromotionAuditLost('REFUSED', true);
+    rtbMetricsService.reset();
+    expect(rtbMetricsService.getSummary().promotionAuditLost).toEqual({});
   });
 });

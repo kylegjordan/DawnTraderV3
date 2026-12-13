@@ -1,6 +1,16 @@
 # B-OPEN-REFUSAL-DURABLE-ROW (row 8a, #1083) — Step 4 change list
 
-**Owner:** CC-C (ANALYST Claude) · **Reviewer:** Langston · **Step:** 4 of 11
+**Owner:** CC-C (ANALYST Claude) · **Reviewer:** Langston · **Step:** 4 of 11 · **r2** (answers your CHANGES-NEEDED, msg 1581654798980096222, at ab3585c9a)
+
+## r2 — what changed, finding by finding
+
+| # | your finding | r2 |
+|---|---|---|
+| 1 | the lost-row count had no production reader, and "reset only by a restart" was wrong | **Fixed in code.** The count moved into `rtbMetricsService` beside `openFailedTotal`: `recordPromotionAuditLost`, zeroed in `reset()`, returned by `getSummary().promotionAuditLost`, so `GET /api/diagnostics/rtb-metrics` carries it. The module-level map and `getPromotionAuditLost` are deleted. The writer is now the exported `writePromotionAttemptRow`. |
+| — | test gap: non-throwing property only source-fenced | **Three behavioural cases added** (§8 of the test file): a rejecting insert resolves and counts `REFUSED|true`; a throw-before-outcome row counts `REFUSED|null`; a good insert counts nothing and `reset()` zeroes the count. **Mutation-proved:** moving the await outside the try fails the first two. |
+| 2 | §5 rollback line false | Corrected: the enum rollback DELETES REFUSED rows; export first. |
+| 3 | §10 window description false | Corrected: the committed window is 09-14 → 09-28; the post-deploy start is a requirement row 156 sets, not a property of the file. |
+| 4 | §12.7 under-lists the unruled set | Full list written; disposition: added to row 156 Step 2. |
 
 ## Header (the three Step-4 fields)
 
@@ -42,7 +52,8 @@ Run 49109404724 on `1f3477a28` was **cancelled by the next push** (the branch's 
 
 ## Local checks
 
-- `tsc --noEmit`: 314 errors = the clean-tree baseline (no new error).
+- `tsc --noEmit`: 314 errors = the clean-tree baseline (no new error). **r2:** 313 on the r2 tree after pulling origin; no error in any batch file. NOT RE-READ against a fresh clean-tree count.
+- **r2 vitest:** the batch test file plus the two partial `rtb-metrics-service` mockers (`b-entry-consumption-freshness-engine`, `b-xstock-paper-reset-routes`): 3 files, 61 pass, 5 skipped. The two full-replacement mockers (`b-engine-heartbeat-dead-paths`, `b-engine-stop-duration-column`) also run green, 2 files / 32 pass.
 - vitest, the 12 directly relevant files: 289/289 pass, including the new `b-open-refusal-durable-row.test.ts` (23 cases) and `b-rollback-epoch-forward-fence.test.ts` 29/29.
 - Full suite: clean tree 22 files / 21 tests failing; with this batch 28 / 30. The 9-test difference was 13 fence-wording failures (all fixed — table below) less the `b79-0n` flake (passes 4/4 alone). The clone-only failures come from the `.claude/worktrees` folder, which CI does not have.
 
@@ -74,7 +85,7 @@ await this.recordPromotionAttemptRow(signal, outcome, verdict, finalizeResult, o
 ```
 One row per committed promotion, after the claim is handed back, before the outcome branch, and nowhere else.
 
-**The writer (`aee:7336`)** never throws. A failed insert is counted in `promotionAuditLost` keyed `decision|attempted` and logged `[B-OPEN-REFUSAL-DURABLE-ROW][AUDIT_ROW_LOST:<mode>]`. No not-running skip.
+**The writer (`writePromotionAttemptRow`, module level, r2)** never throws: the build and the awaited insert sit in one try. A failed insert is counted by `rtbMetricsService.recordPromotionAuditLost(decision, attempted)` keyed `decision|attempted`, and logged `[B-OPEN-REFUSAL-DURABLE-ROW][AUDIT_ROW_LOST:<mode>]`. The count lives beside `openFailedTotal`, is zeroed by the same `reset()`, and leaves the process through `getSummary().promotionAuditLost` → `GET /api/diagnostics/rtb-metrics` (the route spreads `...summaryRest`). The engine method `recordPromotionAttemptRow` is now a one-line call into it. No not-running skip.
 
 **The mapping (`buildPromotionAttemptRow`, `aee:440`):**
 ```ts
@@ -123,7 +134,7 @@ return { opened: false, stage: 'DEPTH_GATE', reason: _gate.reason, stageKind: _g
 
 - `execution_decision` gains `REFUSED`, in its own file (`2026-12-07-b-open-refusal-enum.sql`) because a value added by `ALTER TYPE … ADD VALUE` cannot be used in the transaction that adds it. Ordered first in MANIFEST.
 - `2026-12-07-b-open-refusal-durable-row.sql`: 13 nullable columns, **no defaults** (open_fail_stage, stage_kind, attempted, rtb_row_id, promotion_verdict, finalize_result, asset_class, error_text, frame_age_ms bigint, update_age_ms bigint, cohort_t integer, cohort_warm, feed_read_enabled) + the retention seed `data_lifecycle.execution_attempt_audit.hot_retention_days = 45` with an in-migration assertion (exactly one row, positive jsonb number). 17 + 13 = 30 columns.
-- Both rollbacks are tracked in git. **The enum rollback is a full type rebuild** (Postgres cannot drop an enum value): it refuses if any `REFUSED` row exists, and runs after the durable-row rollback, on the previous sha.
+- Both rollbacks are tracked in git. **The enum rollback is a full type rebuild** (Postgres cannot drop an enum value): it **DELETES every `REFUSED` row first** (they cannot be cast to the old type — `2026-12-07-b-open-refusal-enum-rollback.sql:22`), so export them before running it if they are wanted; it then rewrites the table under an ACCESS EXCLUSIVE lock, and runs after the durable-row rollback, on the previous sha. *(r2: this line wrongly said it "refuses if any REFUSED row exists" — FINDING-2.)*
 - All `.sql` files are CRLF in the working copy (core.autocrlf); the repo blobs are LF.
 
 ## 6. Retention (P8) — `server/scripts/b75-retention-sweep.ts`
@@ -148,7 +159,7 @@ The header now says what the code does: it reads the **newest** snapshot row wit
 
 ## 10. S5 statement 8 — `scripts/analysis/paper_standard/s5_query.sql`
 
-Statement 8 (`:193`) buckets the window's REFUSED rows into OUT / b / b2 / c / published / UNRULED. **Fixture-only until the deploy**: its window CTE is hard-coded to the r-series fixture window and must be replaced at row 156's anchor; the window starts at or after the deploy, so no pre-deploy row can enter.
+Statement 8 (`:193`) buckets the window's REFUSED rows into OUT / b / b2 / c / published / UNRULED. **Fixture-only until the deploy**: its window CTE is hard-coded to the r-series fixture window — **2026-09-14T21:46:59Z → 2026-09-28T21:46:59Z, about three months BEFORE this batch deploys** — and must be replaced at row 156's anchor. **The requirement:** the replacement window must start at or after this batch's deploy, so no pre-deploy row (which carries no REFUSED decision) can enter. Nothing in the file enforces that today; row 156 Step 2 sets it. *(r2: this line wrongly described the current file as already post-deploy — FINDING-3.)*
 
 ### 10a. Your condition 18.5 — CONSUMPTION_FRESHNESS: **no mode condition; re-ruled (b2) → (b)**
 
@@ -205,7 +216,7 @@ Each pinned text this batch changed. The only fences whose asserted shape grew a
 4. **The open-failed identity uses the bound form `A ≤ openFailedTotal ≤ A + N`** with `sessionStart` read at both ends (§18.2).
 5. **`postOpenError` → `error_text` on OPENED rows.**
 6. **`promoted_signal_exception` with `attempted=false`** reads UNRULED in statement 8 — fail-closed, deliberately.
-7. **Unruled depth kinds in statement 8:** `hollow_book:spread_blown`, xStock `insufficient_depth` / `thin_book` read UNRULED.
+7. **Unruled kinds in statement 8 (r2 — the full set, FINDING-4):** the else branch reads UNRULED for `hollow_book:spread_blown`, xStock `insufficient_depth` / `thin_book`, **and also** `cold_tick:absent`, `cold_tick:observed_false`, `cold_tick:tick_age_invalid`, `depth_verdict`, `venue_transition_pause`, `implausible_spread_entry`, `hollow_book:bid_collapsed`, `hollow_book:ask_spiked`, `hollow_book:mark_deviation`, `hollow_book:feed_burst`. Any UNRULED row blocks the verdict, by design. DISPOSITION: added to row 156 Step 2 (each kind ruled into OUT/b/b2/c/published there) — no new slot.
 8. **The LEVEL_REBASE and ENTRY_WINDOW settings arms** split (b) settings-unresolved from (b2) fill reasons.
 9. **The CONSUMPTION_FRESHNESS re-ruling** (§10a).
 10. **Storage totals exclude REFUSED** (§7).

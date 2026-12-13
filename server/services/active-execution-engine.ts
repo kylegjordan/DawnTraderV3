@@ -419,14 +419,29 @@ export function readXstockFeedReadings(symbol: string, hollow: boolean, nowMs: n
 }
 
 /**
- * B-OPEN-REFUSAL-DURABLE-ROW P2 (#1083, pre-audit §6(i)): rows the one writer failed to insert, keyed
- * `${decision}|${attempted}` (attempted ∈ true|false|null). Process-wide like the counter it reconciles against
- * (`rtbMetricsService` has no mode key), and reset only by a restart. The identity adds back `lost(REFUSED,true)` to A and
- * `lost(·,null)` to N.
+ * B-OPEN-REFUSAL-DURABLE-ROW P2 (#1083, pre-audit §6(i)): the single `execution_attempt_audit` writer. Replaces the two
+ * inner writes (guardrail BLOCKED, OPENED) and the engine-gated `logExecutionAttempt` (P3). NON-THROWING — the build AND
+ * the awaited insert sit inside one try, so nothing reaches the promotion loop. A failed write is counted by (decision,
+ * attempted) in `rtbMetricsService` beside the open-failed counter it reconciles against — same object, same reset
+ * window, and it leaves the process through `getSummary()` → `GET /api/diagnostics/rtb-metrics` (`promotionAuditLost`),
+ * so the §6(i) identity can add back exactly the lost refused-attempted rows (Step-4 FINDING-1). No not-running skip —
+ * a promotion that completes after `stop()` began is a real outcome (§6, "Lost writes"). Exported for the behavioural
+ * test of the non-throwing property.
  */
-const promotionAuditLost = new Map<string, number>();
-export function getPromotionAuditLost(): Record<string, number> {
-  return Object.fromEntries(promotionAuditLost);
+export async function writePromotionAttemptRow(
+  mode: 'paper' | 'live', signal: any, outcome: OpenOutcome | null, verdict: PromotionVerdict,
+  finalizeResult: string | null, openThrew: unknown,
+): Promise<void> {
+  let row: InsertExecutionAttemptAudit | null = null;
+  try {
+    row = buildPromotionAttemptRow(mode, signal, outcome, verdict, finalizeResult, openThrew);
+    await storage.createExecutionAttemptAudit(row);
+  } catch (err) {
+    const decision = row?.decision ?? (outcome === null ? 'REFUSED' : outcome.opened ? 'OPENED' : outcome.stage === 'GUARDRAIL_BLOCK' ? 'BLOCKED' : 'REFUSED');
+    const attempted = row ? (row.attempted ?? null) : null;
+    const key = rtbMetricsService.recordPromotionAuditLost(decision, attempted);
+    console.error(`[B-OPEN-REFUSAL-DURABLE-ROW][AUDIT_ROW_LOST:${mode}] ${signal?.symbol} decision=${decision} attempted=${attempted ?? 'null'} — counted lost (${key}):`, err instanceof Error ? err.message : err);
+  }
 }
 
 /**
@@ -7326,27 +7341,11 @@ export class ActiveExecutionEngine {
    */
   // B-RTB-PROMOTION-RETRY-STORM P2: returns the typed OpenOutcome (the stage the open failed at, plus the guardrail
   // code on a GUARDRAIL_BLOCK) so the promotion loop can classify every failure through promotion-outcome-class.ts.
-  /**
-   * B-OPEN-REFUSAL-DURABLE-ROW P2 (#1083): the single `execution_attempt_audit` writer. Replaces the two inner writes
-   * (guardrail BLOCKED, OPENED) and the engine-gated `logExecutionAttempt` (P3). Non-throwing: a failed insert is
-   * counted in `promotionAuditLost` by (decision, attempted) so the open-failed identity can add back exactly the lost
-   * refused-attempted rows (pre-audit §6(i)). No not-running skip — a promotion that completes after `stop()` began is a
-   * real outcome (§6, "Lost writes").
-   */
+  /** B-OPEN-REFUSAL-DURABLE-ROW P2 (#1083): the choke point's one write — see `writePromotionAttemptRow`. */
   private async recordPromotionAttemptRow(
     signal: any, outcome: OpenOutcome | null, verdict: PromotionVerdict, finalizeResult: string | null, openThrew: unknown,
   ): Promise<void> {
-    let row: InsertExecutionAttemptAudit | null = null;
-    try {
-      row = buildPromotionAttemptRow(this.mode, signal, outcome, verdict, finalizeResult, openThrew);
-      await storage.createExecutionAttemptAudit(row);
-    } catch (err) {
-      const decision = row?.decision ?? (outcome === null ? 'REFUSED' : outcome.opened ? 'OPENED' : outcome.stage === 'GUARDRAIL_BLOCK' ? 'BLOCKED' : 'REFUSED');
-      const attempted = row ? row.attempted : null;
-      const key = `${decision}|${attempted === undefined ? 'null' : String(attempted)}`;
-      promotionAuditLost.set(key, (promotionAuditLost.get(key) ?? 0) + 1);
-      console.error(`[B-OPEN-REFUSAL-DURABLE-ROW][AUDIT_ROW_LOST:${this.mode}] ${signal?.symbol} decision=${decision} attempted=${attempted ?? 'null'} — counted lost (${key}):`, err instanceof Error ? err.message : err);
-    }
+    await writePromotionAttemptRow(this.mode, signal, outcome, verdict, finalizeResult, openThrew);
   }
 
   private async executePromotedSignal(signal: any, admittingRun: symbol | undefined): Promise<OpenOutcome> {
