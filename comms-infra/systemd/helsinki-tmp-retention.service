@@ -28,9 +28,11 @@ IOSchedulingClass=idle
 # held and exits 4 whatever the ceiling (Langston 1578480795130142844 C-3; the overlap itself is a proposal for Kyle's
 # list, not handled here). It is biased high on purpose: too tight costs a half-emptied entry and a class age of
 # delay (below); too loose costs at most an hour of held lock, ended well before 05:37 on schedule.
-# STILL OWED, Step 9: re-size against the WORST of the first seven daily runs, not the first one (Langston,
-# 1578435204509466796), timed from the log's start/summary pairs, not the journal, by B_HELSINKI_DISK_RETENTION_PAIRS.py
-# (Change Lists). It first asserts ONE daily and ONE retry start per UTC day, each with a clean summary. Two failure
+# RE-SIZED AND KEPT, Step 9 (read 2026-12-13, Change List 9ze): the WORST of the first seven daily runs (Langston,
+# 1578435204509466796), 2026-12-05 to 12-11, was 20 s (12-10, 1,548 entries), at or below 10% of 3600, so 3600 stays
+# by the pre-registered rule (9zb clause 3; the rule only keeps a ceiling or hands it to Langston, it never writes one).
+# It was timed from the log's start/summary pairs, not the journal, by B_HELSINKI_DISK_RETENTION_PAIRS.py (Change
+# Lists), which first asserts ONE daily and ONE retry start per UTC day, each with a clean summary. Two failure
 # shapes bias a log-only worst-of-seven low: a killed run writes a start and no summary, and a run that fails BEFORE
 # its start line - the lock held (exit 4), the start line unwritable or /tmp unreadable (exit 3) - writes no line at
 # all, which only a per-day count can see. Either sends the re-size to the unit's failure state instead.

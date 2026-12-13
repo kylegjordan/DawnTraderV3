@@ -9445,7 +9445,7 @@ if [ "$LEN" -lt 1990 ]; then <send>; else echo "STILL OVER at $LEN — not sendi
 - **(b)** The item4 header's rollback instruction should say the same.
 - **(c)** Wherever a rollback must still key on ownership, it should check its own row count rather than trust `updated_by`.
 
-**HOME:** `B-ROLLBACK-EPOCH-FORWARD`, owner CC-C, placed in `PHASE_19_PLAN` at row `3b.b-c`, after `3b.b`; worked after OBJ-7's deploy and before OBJ-8's build. *(Routed to CC-C on 2026-09-11 with the instance and the class; placed by CC-C the same day.)*
+**HOME:** `B-ROLLBACK-EPOCH-FORWARD`, owner CC-B, placed in `SPRINT_TO_LIVE_PLAN` at row 121, beside row 99 (KD-207 r4), before row 101m. *(Re-homed 2026-12-13 at its Step 2: the 2026-09-11 home was `PHASE_19_PLAN` row `3b.b-c`, owner CC-C; the sprint plan re-placed it as row 121, CC-B. Second instance found at Step 2: `2026-09-30-b-price-side-8a-p4c-inc3-rollback.sql:10-16` decrements the vts epoch keyed on `updated_by` and, like feed-sanity, matches 0 rows on staging today — `B_ROLLBACK_EPOCH_FORWARD_PRE_AUDIT.md` A2.)*
 
 ### #1046 OPEN 2026-09-11 (Langston §13, reviewing `B-LANGSTON-CONTEXT` P-6b; filed by CC-INFRA) — ⛔ **`langston-memory-write` WRITES `--by` AS FREE TEXT INTO A PERMANENT, APPEND-ONLY INDEX, ONE WEEK AFTER THE OTHER TWO TOOLS WERE MADE CANONICAL**
 
