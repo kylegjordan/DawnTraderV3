@@ -1045,6 +1045,14 @@
     "if (n !== 1) throw new Error(`[${TAG}] expected exactly one ${what} in the extracted clause, found ${n}`);",
     "expect(countOf(where, anchor), `anchor of ${name} occurs exactly once`).toBe(1);"
    ]
+  },
+  {
+   "path": "server/tests/unit/b-rollback-epoch-forward-fence.test.ts",
+   "reason": "vitest test: its .replace calls build test input (a rollback filename mapped to its forward name, and an in-memory SQL fixture string), never a source mutation (row 121 B-ROLLBACK-EPOCH-FORWARD)"
+  },
+  {
+   "path": "server/tests/integration/b-rollback-epoch-forward-db.test.ts",
+   "reason": "vitest test: its .replace strips the one top-level BEGIN;/COMMIT; pair from a rollback file read into memory so the test can run it inside its own transaction; it asserts each occurs exactly once first and never writes the file (row 121 B-ROLLBACK-EPOCH-FORWARD)"
   }
  ],
  "unchecked": [
