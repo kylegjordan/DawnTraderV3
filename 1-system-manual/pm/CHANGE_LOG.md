@@ -1093,3 +1093,4 @@
 | 2026-12-13 | decision | KD-237: row 19c R-OPENING-RANGE-DEJABREW-EDGE placed, Infra 5a (in waits now, main item when 19b closes, ahead of row 78) | DECISIONS.md KD-237 | - |
 | 2026-12-13 | decision | KD-238: every strategy study first sets a practitioner baseline (adds to KD-234) | DECISIONS.md KD-238 | - |
 | 2026-12-13 | plan | MASTER_PLAN Infra 5a inserted (row 19c); row 78 now after 5a; Infra task list, SPRINT row 19c, register row, intent entry | KD-237 | - |
+| 2026-12-13 | plan | MASTER_PLAN NEW item 6: wait-fill, row 103 B-OUTCOME-CORPUS-CAPTURE Step 1 (KD-215 early start) while row 121 Steps 6-11 wait on the KD-185 hold | Discord 1581759954392715317 | - |
