@@ -1,0 +1,258 @@
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import pg from 'pg';
+
+// B-ROLLBACK-EPOCH-FORWARD (#1045) commit 2 — the nine epoch-moving rollbacks, EXECUTED against a real Postgres.
+//
+// Why this exists (Langston, Step 4 PROCEED 1581647890181259429): the fence test proves each rollback's TEXT has the
+// guard, the +1 and the ledger INSERT. It cannot prove the write half works. Each file refuses unless the ledger shows
+// the forward file's own step as the latest on every cell it moves, and on a migrated database later batches' steps
+// sit on top, so nothing short of a synthesized ledger + epoch state exercises the write half. This is that.
+//
+// ★ THE SQL IS THE SHIPPED FILES' BYTES. Each file is read from disk and ONE mechanical change is applied: its single
+//   top-level `BEGIN;` and `COMMIT;` lines are removed (each asserted to appear exactly once), so the test can run the
+//   body inside its own transaction and ROLL BACK every case. Nothing in the body is changed.
+// ★ THE STARTING STATE IS THE MIGRATED CI DATABASE (ci.yml runs `npm run db:migrate` before vitest): the ledger,
+//   module_constants and _migrations are whatever the MANIFEST built, including fence-a's back-fill and the
+//   operator-run basis migration. Each positive case then removes, INSIDE its transaction, the ledger rows above the
+//   forward file's own step on the cells it moves and sets those epochs back to that step — the state the file would
+//   meet if it were run right after its own forward migration.
+// ★ WHERE IT RUNS: CI. Locally, with no reachable database, the suite SKIPS; in CI an unreachable database FAILS the run.
+
+const MIG = path.join(__dirname, '../../../drizzle/migrations');
+type Cell = [source: string, assetClass: string];
+interface Case {
+  rollback: string;
+  forward: string;
+  cells: Cell[];
+  /** the fee-contract file moves epochs only when it changes the fee pair, and does not refuse a re-run */
+  feeContract?: boolean;
+}
+
+const CASES: Case[] = [
+  { rollback: '2026-09-03-b-xstock-feed-sanity-rollback.sql', forward: '2026-09-03-b-xstock-feed-sanity.sql',
+    cells: [['paper_sim', 'xstock_spot']] },
+  { rollback: '2026-09-11-b-xstock-fee-contract-rollback.sql', forward: '2026-09-11-b-xstock-fee-contract.sql',
+    cells: [['live', 'xstock_spot'], ['paper_sim', 'xstock_spot'], ['vts', 'xstock_spot']], feeContract: true },
+  { rollback: '2026-09-15-b-price-side-8a-p3-vts-crypto-epoch-rollback.sql', forward: '2026-09-15-b-price-side-8a-p3-vts-crypto-epoch.sql',
+    cells: [['paper_sim', 'crypto_spot'], ['vts', 'crypto_spot']] },
+  { rollback: '2026-09-18-b-price-side-8a-p4b-paper-xstock-epoch-rollback.sql', forward: '2026-09-18-b-price-side-8a-p4b-paper-xstock-epoch.sql',
+    cells: [['paper_sim', 'xstock_spot'], ['vts', 'xstock_spot']] },
+  { rollback: '2026-09-19-b-price-side-8a-p4b-c1-paper-xstock-epoch-rollback.sql', forward: '2026-09-19-b-price-side-8a-p4b-c1-paper-xstock-epoch.sql',
+    cells: [['paper_sim', 'xstock_spot']] },
+  { rollback: '2026-09-30-b-price-side-8a-p4c-inc3-rollback.sql', forward: '2026-09-30-b-price-side-8a-p4c-inc3.sql',
+    cells: [['vts', 'crypto_spot'], ['vts', 'xstock_spot']] },
+  { rollback: '2026-10-17-b-xstock-bid-trigger-reland-incb-epoch-rollback.sql', forward: '2026-10-17-b-xstock-bid-trigger-reland-incb-epoch.sql',
+    cells: [['paper_sim', 'xstock_spot']] },
+  { rollback: '2026-11-07-b-price-side-kd19-vts-epoch-rollback.sql', forward: '2026-11-07-b-price-side-kd19-vts-epoch.sql',
+    cells: [['vts', 'crypto_spot'], ['vts', 'xstock_spot']] },
+  { rollback: '2026-11-08-b-price-side-1250-xstock-epoch-rollback.sql', forward: '2026-11-08-b-price-side-1250-xstock-epoch.sql',
+    cells: [['paper_sim', 'xstock_spot'], ['vts', 'xstock_spot']] },
+];
+
+const BEGIN_LINE = /^BEGIN;[ \t]*\r?$/gm;
+const COMMIT_LINE = /^COMMIT;[ \t]*\r?$/gm;
+function body(file: string): string {
+  const sql = fs.readFileSync(path.join(MIG, file), 'utf8');
+  expect(sql.match(BEGIN_LINE)?.length ?? 0, `${file}: one top-level BEGIN;`).toBe(1);
+  expect(sql.match(COMMIT_LINE)?.length ?? 0, `${file}: one top-level COMMIT;`).toBe(1);
+  return sql.replace(BEGIN_LINE, '').replace(COMMIT_LINE, '');
+}
+
+const url = process.env.DATABASE_URL ?? '';
+async function reachable(): Promise<boolean> {
+  const c = new pg.Client({ connectionString: url, connectionTimeoutMillis: 2000 });
+  try { await c.connect(); await c.end(); return true; } catch { return false; }
+}
+const DB = await reachable();
+if (process.env.CI && !DB) throw new Error('B-ROLLBACK-EPOCH-FORWARD integration: the CI database at DATABASE_URL is unreachable');
+
+describe.skipIf(!DB)('B-ROLLBACK-EPOCH-FORWARD — the nine epoch-moving rollbacks against a synthesized ledger', () => {
+  const client = new pg.Client({ connectionString: url });
+  let connected = false;
+
+  beforeEach(async () => {
+    if (!connected) { await client.connect(); connected = true; }
+    await client.query('ROLLBACK').catch(() => {});
+  });
+  afterAll(async () => {
+    if (!connected) return;
+    await client.query('ROLLBACK').catch(() => {});
+    await client.end();
+  });
+
+  const epoch = async ([source, ac]: Cell): Promise<number> => {
+    const r = await client.query(
+      `SELECT (value)::text::numeric AS v FROM module_constants
+        WHERE module_name = 'calibration_epoch' AND exchange = '*' AND strategy = '*' AND regime = '*'
+          AND constant_name = $1 AND asset_class = $2`, [source, ac]);
+    expect(r.rows.length, `one calibration_epoch row for ${source}/${ac}`).toBe(1);
+    return Number(r.rows[0].v);
+  };
+  const allEpochs = async (): Promise<Map<string, number>> => {
+    const r = await client.query(
+      `SELECT constant_name, asset_class, (value)::text::numeric AS v FROM module_constants
+        WHERE module_name = 'calibration_epoch' AND exchange = '*' AND strategy = '*' AND regime = '*'`);
+    return new Map(r.rows.map((x: { constant_name: string; asset_class: string; v: string }) =>
+      [`${x.constant_name}/${x.asset_class}`, Number(x.v)]));
+  };
+  const forwardRow = async (c: Case, [source, ac]: Cell) => {
+    const r = await client.query(
+      `SELECT to_epoch, kd207_verdict FROM calibration_epoch_boundaries
+        WHERE source = $1 AND asset_class = $2 AND migration_file = $3 ORDER BY to_epoch DESC LIMIT 1`,
+      [source, ac, c.forward]);
+    expect(r.rows.length, `${c.forward} has its own ledger row on ${source}/${ac} (the back-fill wrote it)`).toBe(1);
+    return { to: Number(r.rows[0].to_epoch), verdict: r.rows[0].kd207_verdict as string };
+  };
+  const migrationRows = async (name: string): Promise<number> =>
+    Number((await client.query('SELECT count(*)::int AS n FROM _migrations WHERE name = $1', [name])).rows[0].n);
+
+  /** The state the rollback would meet right after its own forward migration: inside the open transaction. */
+  async function synthesize(c: Case): Promise<Map<string, { to: number; verdict: string }>> {
+    const fwd = new Map<string, { to: number; verdict: string }>();
+    for (const cell of c.cells) {
+      const f = await forwardRow(c, cell);
+      fwd.set(cell.join('/'), f);
+      await client.query(
+        `DELETE FROM calibration_epoch_boundaries WHERE source = $1 AND asset_class = $2 AND to_epoch > $3`,
+        [cell[0], cell[1], f.to]);
+      await client.query(
+        `UPDATE module_constants SET value = to_jsonb($3::numeric)
+          WHERE module_name = 'calibration_epoch' AND exchange = '*' AND strategy = '*' AND regime = '*'
+            AND constant_name = $1 AND asset_class = $2`, [cell[0], cell[1], f.to]);
+    }
+    if ((await migrationRows(c.forward)) === 0) {
+      await client.query('INSERT INTO _migrations (name) VALUES ($1)', [c.forward]);
+    }
+    if (c.feeContract) {
+      // The forward file emptied cost_model and set this pair; the rollback re-inserts exactly five rows and checks five.
+      await client.query(`DELETE FROM module_constants WHERE module_name = 'cost_model'`);
+      await client.query(
+        `UPDATE module_constants SET value = CASE constant_name WHEN 'spot_taker_fee' THEN '0.0010'::jsonb ELSE '-0.0002'::jsonb END
+          WHERE module_name = 'fee_model' AND exchange = '*' AND asset_class = 'xstock_spot' AND strategy = '*' AND regime = '*'
+            AND constant_name IN ('spot_taker_fee', 'spot_maker_fee')`);
+    }
+    return fwd;
+  }
+
+  for (const c of CASES) {
+    describe(c.rollback, () => {
+      it('WRITE HALF: steps every cell it owns by +1, records one operator-run bump per cell, removes the forward _migrations row, moves nothing else', async () => {
+        const sql = body(c.rollback);
+        await client.query('BEGIN');
+        try {
+          const fwd = await synthesize(c);
+          const before = await allEpochs();
+          await client.query(sql);
+          const after = await allEpochs();
+          const owned = new Set(c.cells.map((x) => x.join('/')));
+          for (const [k, v] of before) {
+            expect(after.get(k), `epoch ${k}`).toBe(owned.has(k) ? v + 1 : v);
+          }
+          for (const cell of c.cells) {
+            const f = fwd.get(cell.join('/'))!;
+            const r = await client.query(
+              `SELECT from_epoch, to_epoch, kind, kd207_verdict, deployed_at_basis, deploy_sha, deployed_at
+                 FROM calibration_epoch_boundaries
+                WHERE source = $1 AND asset_class = $2 AND migration_file = $3`, [cell[0], cell[1], c.rollback]);
+            expect(r.rows.length, `one ledger row of ${c.rollback} on ${cell.join('/')}`).toBe(1);
+            const row = r.rows[0];
+            expect(Number(row.from_epoch)).toBe(f.to);
+            expect(Number(row.to_epoch)).toBe(f.to + 1);
+            expect(row.kind).toBe('bump');
+            expect(row.kd207_verdict).toBe(f.verdict);
+            expect(row.deployed_at_basis).toBe('operator-run');
+            expect(row.deploy_sha).toBeNull(); // an operator-run citation carries no deploy sha (pre-audit C-3)
+            expect(row.deployed_at).not.toBeNull();
+          }
+          expect(await migrationRows(c.forward)).toBe(0);
+        } finally {
+          await client.query('ROLLBACK');
+        }
+      });
+
+      if (c.feeContract) {
+        it('a SECOND run changes no fee, so it moves no epoch and writes no ledger row', async () => {
+          const sql = body(c.rollback);
+          await client.query('BEGIN');
+          try {
+            await synthesize(c);
+            await client.query(sql);
+            const mid = await allEpochs();
+            await client.query(sql);
+            expect(await allEpochs()).toEqual(mid);
+            const r = await client.query(
+              'SELECT count(*)::int AS n FROM calibration_epoch_boundaries WHERE migration_file = $1', [c.rollback]);
+            expect(r.rows[0].n).toBe(c.cells.length);
+          } finally {
+            await client.query('ROLLBACK');
+          }
+        });
+      } else {
+        it('a SECOND run REFUSES (the forward migration is no longer recorded)', async () => {
+          const sql = body(c.rollback);
+          await client.query('BEGIN');
+          try {
+            await synthesize(c);
+            await client.query(sql);
+            await expect(client.query(sql)).rejects.toThrow(/refusing/);
+          } finally {
+            await client.query('ROLLBACK');
+          }
+        });
+      }
+
+      it('REFUSES when a later batch owns the latest step on one of its cells', async () => {
+        const sql = body(c.rollback);
+        const [source, ac] = c.cells[c.cells.length - 1];
+        await client.query('BEGIN');
+        try {
+          const fwd = await synthesize(c);
+          const f = fwd.get(`${source}/${ac}`)!;
+          await client.query(
+            `INSERT INTO calibration_epoch_boundaries
+               (source, asset_class, from_epoch, to_epoch, parent_epoch, kind, kd207_verdict, migration_file, batch_id,
+                deploy_sha, deployed_at, deployed_window, deployed_at_basis, citation)
+             VALUES ($1, $2, $3, $3 + 1, NULL, 'bump', $4, '2099-01-01-test-later-batch.sql', 'TEST-LATER',
+                     NULL, now(), tstzrange(now(), now(), '[]'), 'runner-unstamped', 'synthesized later step (test)')`,
+            [source, ac, f.to, f.verdict]);
+          await client.query(
+            `UPDATE module_constants SET value = to_jsonb($3::numeric)
+              WHERE module_name = 'calibration_epoch' AND exchange = '*' AND strategy = '*' AND regime = '*'
+                AND constant_name = $1 AND asset_class = $2`, [source, ac, f.to + 1]);
+          await expect(client.query(sql)).rejects.toThrow(/2099-01-01-test-later-batch\.sql/);
+        } finally {
+          await client.query('ROLLBACK');
+        }
+      });
+
+      it('REFUSES when the ledger does not accept the operator-run basis', async () => {
+        const sql = body(c.rollback);
+        await client.query('BEGIN');
+        try {
+          await synthesize(c);
+          await client.query('ALTER TABLE calibration_epoch_boundaries DROP CONSTRAINT calibration_epoch_boundaries_basis_check');
+          await client.query(
+            `ALTER TABLE calibration_epoch_boundaries ADD CONSTRAINT calibration_epoch_boundaries_basis_check CHECK
+               (deployed_at_basis IN ('runner', 'runner-unstamped', '_migrations.applied_at', 'provenance-unknown-pre-ledger'))`);
+          await expect(client.query(sql)).rejects.toThrow(/operator-run basis/);
+        } finally {
+          await client.query('ROLLBACK');
+        }
+      });
+
+      it('REFUSES when the epoch ledger is absent', async () => {
+        const sql = body(c.rollback);
+        await client.query('BEGIN');
+        try {
+          await synthesize(c);
+          await client.query('ALTER TABLE calibration_epoch_boundaries RENAME TO calibration_epoch_boundaries_hidden');
+          await expect(client.query(sql)).rejects.toThrow(/calibration_epoch_boundaries is absent/);
+        } finally {
+          await client.query('ROLLBACK');
+        }
+      });
+    });
+  }
+});
