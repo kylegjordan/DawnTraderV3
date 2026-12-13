@@ -12028,6 +12028,13 @@ HOME: B-VTS-REPLAY-GAPS, owner CC-A, placed in SPRINT_TO_LIVE_PLAN at CC-A list 
 **Classification (rule 24):** outcome (1), a real documentation defect; no runtime effect.
 - DISPOSITION: folded into this batch (disposition 1).
 
+### #1273 OPEN 2026-12-14 (CC-B; found at `B-OUTCOME-CORPUS-CAPTURE` Step 2 as finding F1) — CRYPTO VTS TRADES NEVER RECEIVED THE SCANNER'S REAL DI: THE P19-B8.5b CARRY WAS BROKEN AT SHIP
+**Symptom:** crypto VTS rows record no real DI at open (`realDiAtOpen` null) and the Net Expectancy kernel runs on the DI stand-in. Count reported to the channel: 610 plain crypto opens (Discord `1581785518931316897`, corrected `1581796973307240590`).
+**Provenance (Kyle asked for it, PM relay 2026-12-13 ~22:50Z):** P19-B8.5b (`3aab09d99`, 2026-07-13, CC-B) OBJ-2 / `#500` built the carry (scan-batch pair `.di` → `generatePhase10Signal(..., (pair as any).di)` → `propagatedDi`) and deleted the proxy; it passed Langston Steps 4 and 8 (`P19_B8_5b_COMPLETION_REPORT.md:13-14`). But the VTS runner rebuilds `validPairs` from the scan batch field by field, and that rebuild never copied `di`: at `3aab09d99` `server/services/vts-runner.ts:2672-2681`, and unchanged at `a50f8f5cd` `:3305-3314` (sourcePool, DBS fields and atr are copied; di is not). So `(pair as any).di` at `:6050` is always undefined and `propagatedDi` never arrives. B8.5b's Step-8 evidence was survivors carrying real DI at the scanner, one hop before the rebuild; the scope's live check on a crypto VTS row was never run. Settled by Coltrane 2026-12-13 22:54Z with Langston's counts.
+**Classification (rule 24):** outcome (1), a real defect — the 2026-07-13 intent (real DI to the kernel, proxy deleted) stands and the code does not deliver it.
+**Overlap:** row 103 P3 stamps whether the VTS kernel DI was measured or the stand-in (`kernelDiInputAtOpen` + its provenance flag), which is the instrument that will show the fix take.
+- DISPOSITION: own batch, approved by Kyle (KD-240, `99405f874`). HOME: B-VTS-CRYPTO-DI-CARRY, owner CC-B, placed in `MASTER_PLAN.md` §2 NEW item 6 as row 99a, NEW's next wait-fill from row 103's first safe boundary; Steps 1-5 during the KD-185 hold; deploys in the KD-185 staging order after 2d; lands before row 100. The fix and its epoch are the group's call at Step 2.
+
 ## ★ PM PLACEMENTS 2026-12-07 (KD-230) — the twelve unhomed follow-ups from row 1a
 
 > Source: row 1a hand-off table `Claude Comms and Packages/Change Lists/B_PRUNE_REASON_AUDIT_TABLE.md` P-7 (Langston r3 PROCEED 1579262361762799718). Placed by PM Claude on Kyle's delegation (KD-230, no new batch; each goes into existing agreed work, the after-live list or a review). Each owner confirms fit at its next boundary; a misfit comes back to PM, not into a new row.
