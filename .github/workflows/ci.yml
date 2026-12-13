@@ -187,6 +187,9 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           python3 comms-infra/crew-switch/test_crew_switch.py
+          # B-HELSINKI-DISK-RETENTION item 9 fold-in (Langston): the remover's suite. Root because it chowns fixtures
+          # to other users; every path it writes is under $HOME (never /tmp), and the holder cases read the real /proc.
+          sudo python3 comms-infra/helsinki/tests/test_helsinki_tmp_retention.py
           python3 comms-infra/codex/test_coltrane_reviewer_role.py
           python3 comms-infra/laptop/ssh-keyholder/test_ssh_keyholder.py
           python3 comms-infra/laptop/ssh-keyholder/test_verify_caller_census.py
