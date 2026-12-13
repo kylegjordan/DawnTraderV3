@@ -1,0 +1,34 @@
+SET
+parent,partitions,first_bound,last_bound
+crypto_perp_ticker_snap,45,FOR VALUES FROM ('2026-11-13 00:00:00+00') TO ('2026-11-14 00:00:00+00'),FOR VALUES FROM ('2026-12-27 00:00:00+00') TO ('2026-12-28 00:00:00+00')
+crypto_spot_ticker_snap,28,FOR VALUES FROM ('2026-11-01 00:00:00+00') TO ('2026-12-01 00:00:00+00'),FOR VALUES FROM ('2026-12-27 00:00:00+00') TO ('2026-12-28 00:00:00+00')
+xstock_bar_revision_event,23,FOR VALUES FROM ('2026-12-05 00:00:00+00') TO ('2026-12-06 00:00:00+00'),FOR VALUES FROM ('2026-12-27 00:00:00+00') TO ('2026-12-28 00:00:00+00')
+xstock_perp_ticker_snap,28,FOR VALUES FROM ('2026-11-01 00:00:00+00') TO ('2026-12-01 00:00:00+00'),FOR VALUES FROM ('2026-12-27 00:00:00+00') TO ('2026-12-28 00:00:00+00')
+xstock_spot_ticker_snap,45,FOR VALUES FROM ('2026-11-13 00:00:00+00') TO ('2026-11-14 00:00:00+00'),FOR VALUES FROM ('2026-12-27 00:00:00+00') TO ('2026-12-28 00:00:00+00')
+tbl,relkind
+xstock_qd_probe_history,r
+module_name,constant_name,value,updated_at
+data_lifecycle,closed_trades.hot_retention_days,365,2026-08-06 22:35:24.945798+00
+data_lifecycle,context_bridge_log.hot_retention_days,14,2026-05-18 20:52:31.447717+00
+data_lifecycle,cost_environment_snapshots.hot_retention_days,30,2026-12-04 06:25:48.750421+00
+data_lifecycle,crypto_perp_ohlc_1m.hot_retention_days,30,2026-08-18 23:52:30.763323+00
+data_lifecycle,crypto_perp_ticker_snap.hot_retention_days,30,2026-08-18 23:52:30.763323+00
+data_lifecycle,crypto_spot_ohlc_1m.hot_retention_days,30,2026-11-11 08:34:13.523698+00
+data_lifecycle,crypto_spot_ticker_snap.hot_retention_days,30,2026-11-10 07:47:51.217656+00
+data_lifecycle,exit_decision_archive.hot_retention_days,30,2026-11-10 07:47:51.217656+00
+data_lifecycle,macro_feed_archive.hot_retention_days,30,2026-11-10 07:47:51.217656+00
+data_lifecycle,pair_scan_archive.hot_retention_days,30,2026-11-10 07:47:51.217656+00
+data_lifecycle,refusal_capture_ledger.hot_retention_days,30,2026-12-07 05:46:48.604853+00
+data_lifecycle,refusal_outcome.hot_retention_days,90,2026-12-07 05:46:48.755423+00
+data_lifecycle,signal_eval_archive.hot_retention_days,15,2026-11-10 07:47:51.217656+00
+data_lifecycle,signal_eval_provenance.hot_retention_days,30,2026-11-10 07:47:51.217656+00
+data_lifecycle,switch_on_shadow_evidence.hot_retention_days,90,2026-07-14 12:25:52.162881+00
+data_lifecycle,xstock_bar_revision_event.hot_retention_days,8,2026-10-15 05:32:00.027089+00
+data_lifecycle,xstock_perp_ohlc_1m.hot_retention_days,30,2026-11-11 08:34:14.103034+00
+data_lifecycle,xstock_perp_ticker_snap.hot_retention_days,30,2026-11-10 07:47:51.217656+00
+data_lifecycle,xstock_qd_probe_history.hot_retention_days,90,2026-06-16 14:08:08.64546+00
+data_lifecycle,xstock_snapshot_retention.mutation_enabled,true,2026-11-11 19:45:49.234432+00
+data_lifecycle,xstock_spot_ohlc_15m_snapshot.hot_retention_days,30,2026-11-11 17:29:45.578038+00
+data_lifecycle,xstock_spot_ohlc_1m.hot_retention_days,30,2026-11-11 08:34:12.922094+00
+data_lifecycle,xstock_spot_ohlc_60m_snapshot.hot_retention_days,30,2026-11-11 17:29:45.578038+00
+data_lifecycle,xstock_spot_ticker_snap.hot_retention_days,30,2026-06-01 06:53:03.748256+00
