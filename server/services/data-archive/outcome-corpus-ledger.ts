@@ -27,15 +27,18 @@
  * archive's own kill switch turned away. A minute is closed after a grace period; anything still unresolved then is
  * `pending_at_close`. A minute is COMPLETE only when every attempt was written (or, at the merge site, deliberately
  * skipped), nothing was lost or pending, the kill switch never turned one away, and the process was up all minute.
- * A row is written for every site every minute, zero minutes included, so a MISSING row means one of three things:
- * the process was not running to write it, its ledger insert failed, or its insert never settled. A failed insert is
- * not retried; its rows are counted (`ledgerRowsLost`) and logged as LEDGER_WRITE_FAILED; a minute whose rows could not
- * be built is counted the same way and logged as LEDGER_BUILD_FAILED. An insert that never settles
- * is counted nowhere; its rows are simply absent. These counters live in process memory, so a restart clears them and
- * the log line is the durable trace. A capture time that is not a real time, or lies outside the window of minutes the
- * ledger can still close (more than 1,440 minutes old, or more than a minute in the future), cannot be placed in a
- * minute; it is counted (`unplaceableOutcomes`), never dropped. That holds for an attempt and for a writer outcome whose
- * row carries an unreadable capture time.
+ * A row is written for every site every minute, zero minutes included, so a MISSING row means one of four things:
+ * the process was not running to write it; its rows could not be built (counted in `ledgerRowsLost`, logged as
+ * LEDGER_BUILD_FAILED); its ledger insert failed (counted in `ledgerRowsLost`, logged as LEDGER_WRITE_FAILED, not
+ * retried); or its insert never settled, which is counted nowhere. A row already present for that minute and site is
+ * left as it was (ON CONFLICT DO NOTHING) and counted in `ledgerRowsDuplicate`, not in `ledgerRowsWritten`.
+ * Counts that cannot reach a row: an outcome for a minute already written is counted in `lateOutcomes` (the written row
+ * then shows it as pending, or not at all); a capture time that is not a real time, or lies outside the window of
+ * minutes the ledger can still close (more than 1,440 minutes old, or more than a minute in the future), is counted in
+ * `unplaceableOutcomes`. Both count EVENTS, not rows: one exit record with a bad time is counted once for its attempt
+ * and again for its writer outcome. If the ledger never starts, the oldest open minute is evicted past 1,440, uncounted.
+ * An exit record from any source other than the two exit sites above is not part of this corpus and is not counted.
+ * Every counter lives in process memory, so a restart clears them and the log line is the durable trace.
  *
  * ISOLATION: every entry point is synchronous, wrapped in try/catch, and never throws into the exit path. The ledger
  * write is a fire-and-forget insert, ON CONFLICT DO NOTHING; a failed ledger write is counted
@@ -89,6 +92,7 @@ let ledgerRowsWritten = 0;
 let lateOutcomes = 0;
 let ledgerRowsLost = 0;
 let unplaceableOutcomes = 0;
+let ledgerRowsDuplicate = 0;
 
 function minuteStart(ms: number): number {
   return Math.floor(ms / MINUTE_MS) * MINUTE_MS;
@@ -285,14 +289,16 @@ async function writeLedgerRows(rows: LedgerRow[]): Promise<number> {
     (r) =>
       sql`(${r.minuteStartIso}::timestamptz, ${r.site}, ${r.c.attempted}, ${r.c.enqueued}, ${r.c.written}, ${r.c.lostOverflow}, ${r.c.lostFlush}, ${r.c.lostWrite}, ${r.c.skippedEmpty}, ${r.c.killSwitchOff}, ${r.pending}, ${r.partial}, ${r.complete}, now())`,
   );
-  await db.execute(sql`
+  const res = await db.execute(sql`
     INSERT INTO ${sql.identifier(LEDGER_TABLE)}
       (minute_start, site, attempted, enqueued, written, lost_overflow, lost_flush, lost_write, skipped_empty,
        kill_switch_off, pending_at_close, partial_minute, complete, closed_at)
     VALUES ${sql.join(values, sql`, `)}
     ON CONFLICT (minute_start, site) DO NOTHING
   `);
-  return rows.length;
+  // The driver reports how many rows the INSERT actually added; a row skipped on conflict is not a row written.
+  const inserted = (res as { rowCount?: unknown } | undefined)?.rowCount;
+  return typeof inserted === 'number' ? inserted : rows.length;
 }
 
 /** Close every minute that is due and write its rows. Exported for the tests; never throws. */
@@ -308,7 +314,8 @@ export function tickOutcomeCorpusLedger(nowMs: number = Date.now()): void {
         // one bad minute must not take the minutes already built with it; its rows are counted as lost
         ledgerRowsLost += OUTCOME_CORPUS_SITES.length;
         console.error(
-          `[B-OUTCOME-CORPUS-CAPTURE][LEDGER_BUILD_FAILED] ${new Date(m).toISOString()}: ${err instanceof Error ? err.message : String(err)}`,
+          // the minute as raw epoch ms: formatting it could throw a second time and escape this catch
+          `[B-OUTCOME-CORPUS-CAPTURE][LEDGER_BUILD_FAILED] minute_ms=${m}: ${err instanceof Error ? err.message : String(err)}`,
         );
       }
       minutes.delete(m);
@@ -318,6 +325,7 @@ export function tickOutcomeCorpusLedger(nowMs: number = Date.now()): void {
     writeLedgerRows(rows)
       .then((n) => {
         ledgerRowsWritten += n;
+        ledgerRowsDuplicate += rows.length - n;
       })
       .catch((err) => {
         ledgerWriteFailures++;
@@ -353,9 +361,10 @@ export function getOutcomeCorpusLedgerStats(): {
   ledgerRowsLost: number;
   lateOutcomes: number;
   unplaceableOutcomes: number;
+  ledgerRowsDuplicate: number;
   openMinutes: number;
 } {
-  return { ledgerRowsWritten, ledgerWriteFailures, ledgerRowsLost, lateOutcomes, unplaceableOutcomes, openMinutes: minutes.size };
+  return { ledgerRowsWritten, ledgerWriteFailures, ledgerRowsLost, lateOutcomes, unplaceableOutcomes, ledgerRowsDuplicate, openMinutes: minutes.size };
 }
 
 export function _resetOutcomeCorpusLedgerForTests(): void {
@@ -369,4 +378,5 @@ export function _resetOutcomeCorpusLedgerForTests(): void {
   lateOutcomes = 0;
   ledgerRowsLost = 0;
   unplaceableOutcomes = 0;
+  ledgerRowsDuplicate = 0;
 }

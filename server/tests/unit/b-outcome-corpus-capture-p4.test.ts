@@ -231,6 +231,15 @@ describe('skipped, pending, zero and partial minutes', () => {
     expect(h.execute).toHaveBeenCalledTimes(1);
   });
 
+  it('a row skipped on conflict is counted as a duplicate, not as written', async () => {
+    // the driver reports 1 row added of the 3 sent: the other 2 already existed for that minute and site
+    h.execute.mockImplementationOnce(() => Promise.resolve({ rows: [], rowCount: 1 }));
+    startOutcomeCorpusLedger(M0 + 10_000);
+    tickOutcomeCorpusLedger(M0 + 3 * MIN);
+    await flush();
+    expect(getOutcomeCorpusLedgerStats()).toMatchObject({ ledgerRowsWritten: 1, ledgerRowsDuplicate: 2, ledgerRowsLost: 0 });
+  });
+
   it('a failed ledger write is counted and logged, never thrown', async () => {
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     h.execute.mockImplementationOnce(() => Promise.reject(new Error('db down')));
