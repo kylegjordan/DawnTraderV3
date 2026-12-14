@@ -1,0 +1,128 @@
+# R-OPENING-RANGE-DEJABREW-EDGE — plan-P7 controls: design notes r1 (for Langston, before any control is run)
+
+Row 19c (KD-237), STEP 3 of 11. Plan row P7 (pre-audit line 300): *"Run the controls; a failed positive control stops
+the read-out until explained."* The controls are frozen in pre-audit Part 2 (line 244). This note says how each will be
+run, names one gap that stops two of them as planned, and asks six rulings. **No control has been run and no new
+outcome has been read.** Label throughout: exploratory (KD-216).
+
+Inputs at the ref: `step3_p6b_pricing_20261214/p6b_trades.csv` (`fd7c40613`, the priced discovery trades),
+`step3_p2_20261213/rerun2_trades.csv` (the 19a bar re-run, 2,391 rows), `p6b_price.py` `walk19a` (lines 195–262),
+staging `/home/deploy/ic19c_keep/quotes_merged.csv.gz` (P6 merged quotes).
+
+---
+
+## 0. Population reconciled (1,001 vs 989)
+
+Counted from `rerun2_trades.csv`, dates ≤ 2026-12-02 (`p7_population.py <scope-folder>`, local, status/side/basis only):
+1,001 discovery longs; 12 carry bar basis `unverified-legacy` or `gate-deployed-unrecorded` and are the ones P4's
+`p4_window.py` drops (its line `if r['side'] != '1' or r['basis'] in EX or r['date'] == '2026-12-03'`) ⇒ **989**, the
+frozen population. P7 uses the same filter for every rule, placebo and control row. *(Bar basis is a different thing
+from the quote object's completeness basis — P4's "540/989 from an unverified-legacy object" is the latter.)*
+
+## 1. ⛔ THE GAP — the quotes needed for two of the four controls were never pulled
+
+P4 rehydrated quotes **"for signal mornings only"** (plan row P4, as approved) and cut each key to
+[signal − 2 min, signal + 100 min] captured (`p4_window.py:1-4`). Measured on the merged file
+(`/home/deploy/ic19c_keep/quotes_merged.csv.gz`, every row, staging, content time = captured − class offset, xStock perp
+at the class −10 s; script `p7_qreach.py`, run as deploy on staging; **NOT RE-READ** by a fresh reader — re-derive with it):
+
+| group | no-break mornings (discovery, before the basis filter) | with ANY quote in open+15…+99 | product-days | any quote in open+75…+149 | every minute open+75…+149 |
+|---|---|---|---|---|---|
+| crypto perp | 12 | **0** | 129 | 46 | 4 |
+| crypto spot | 22 | **0** | 282 | 128 | 2 |
+| xStock perp | 189 | **0** | 900 | 370 | 21 |
+| xStock spot | 144 | **0** | 999 | 444 | 0 |
+
+(product-days = rows with status event / no_event / data_gap_after_event; the "any quote" column is not a coverage
+claim — those quotes are the tails of the rule trades' own windows.) **So:** the timing-matched control has no quote on
+any of its mornings, and the placebo (range one hour later) has almost none in its window. Both are defined at rung 2
+(H is "per filled trade at rung 2"), so neither can be run as frozen from what we hold.
+
+The positive controls are unaffected: the look-ahead entry sits one minute before the honest entry, inside the P4 window,
+and the planted edge is arithmetic on `p6b_trades.csv`.
+
+**Disposition (§9.4): 1 — folded into P7.** P7 depends on it. Proposed as **P7a**, a second rehydration with P4's exact
+instrument (`p4_job.sh`: checksum, manifest rows = lines read, per-object filter and stream exit codes, NO-WINDOW-ROWS
+vs INSTRUMENT-FAILED, uncovered counted never dropped), widened in two ways only:
+- **keys:** every discovery product-day in the 989 population's products, event or not (363 no-break mornings after the
+  basis filter; 293 of them fall inside an object P4 already restored, 70 on 44 table-days that P4 never needed);
+- **window:** captured [open − 2 min, open + 185 min] — covers the control (content open+15…+89) and the placebo
+  (content open+60…+149), with xStock spot captured up to ~31 min after content under the P5 availability variant
+  (149 + 31 = 180) and perps captured up to 50 s before content.
+P4's run was 213 objects, 40.1 GB compressed, 16:08→18:46Z with restarts; P7a is the same objects plus at most 44, so
+expect roughly 3 h of staging time (estimate from P4's wall clock, not measured) at `nice 19 / ionice 3`, no table written, each object deleted after its filter.
+
+## 2. The four controls — how each runs
+
+All four reuse `walk19a`'s rules unchanged (open 13:30Z before 2026-11-01, 14:30Z after; entry = open of bar after the
+signal; A exit = close of entry+9; B stop = range low, target = entry + risk, walk to open+89, both-hit = stop) and P6's
+rung-2 fill rule unchanged (ask in, bid out, first quote ≤ 10 s after the decision instant, uncovered otherwise,
+per-symbol xStock perp offsets primary, class −10 s arm shown never pooled). Discovery only; no holdout row is read.
+Resampling as frozen: trading morning, 5-morning blocks, 10,000 draws, one fixed seed recorded in the receipt.
+
+**(1) Planted look-ahead** — the same long, entered at the **signal bar's own close** instead of the next bar's open.
+Rung 1 on bars and rung 2 on quotes (decision instant = the signal bar's label time; for xStock spot that is the
+19a-comparable instant, i.e. without the availability lag). Reported beside the honest rule per group.
+
+**(2) Planted edge** — +0.10% added to every rule-A exit on **one product, named now: PF_QQQXUSD** (tied largest discovery
+long count with SPY/USD, 79 each; the perp is chosen because xStock spot carries two decision-instant variants, which
+would split the check). Run with the **same bootstrap seed** as the unplanted run.
+
+**(3) Perp offset-0 alignment** — passed at A-5; cited, not re-run.
+
+**(4a) Timing-matched control** — for each rule long (product p, entry offset m minutes from the open): every no-break
+discovery morning of p, a long entered at the open of bar m, same A and B rules (B's stop = that morning's range low,
+which is below the entry by construction). Per morning, incremental = mean rule rung-2 return − mean control rung-2
+return at the same offsets. Counts after the basis filter (`p7_counts.py <scope-folder>`; no-break mornings / distinct entry offsets, offsets taken per product):
+crypto perp 8 / 24, crypto spot 22 / 28, xStock perp 189 / 45, xStock spot 144 / 44 ⇒ **9,520** candidate control
+entries (Σ over products of that product's offsets × its no-break mornings: cp 123, cs 469, xp 5,103, xs 3,825) before
+rung-2 coverage. *(An earlier working count of 9,616 used the 1,001 population; the 96 extra were all crypto perp.)*
+Crypto perp has 3 (PF_XBTUSD) and 5 (PF_ETHUSD) no-break mornings: **thin; n stated beside every crypto perp figure**
+(carry (d)).
+
+**(4b) Placebo** — the same rule with the range built from open+60…+74, the break looked for in open+75…+119, A exit
+entry+9, B walk to open+149. Bar reach (all 90 bars open+60…+149 present): xStock perp 798/978, xStock spot 853/1,077,
+crypto spot 246/313, crypto perp 86/166 product-days; a day without them is a data gap, as in the honest rule.
+
+## 3. Pass and fail, written now
+
+| control | PASS | FAIL ⇒ |
+|---|---|---|
+| (1) look-ahead | look-ahead minus honest, rung 1 and rung 2, has a block-bootstrap lower bound > 0 in at least the group(s) D3 names | read-out stops until explained |
+| (2) planted edge | on PF_QQQXUSD every reported A estimate and bound moves by **+0.10% ± 1e-9**, and on **every other product by 0 ± 1e-9** (same seed) | read-out stops until explained |
+| (4a) timing control | its own rung-2 absolute lower bound is **≤ H** in every pooled group | the rule's absolute result is reported as explained by drift at that clock time, and only the incremental result is read |
+| (4b) placebo | it does **not** meet the rung-2 effect condition (absolute lower bound > 0 **and** incremental lower bound > H against its own timing-matched control) in any pooled group | the read-out says the effect is not specific to the opening range |
+
+## 4. Rulings asked (one each)
+
+- **D1. P7a** — approve the second rehydration as in §1 (keys, window, instrument unchanged)?
+- **D2. Holdout quotes** — the holdout's own control and placebo mornings (Dec 7–11) will need the same quotes at P9.
+  Pull them in P7a into a **separate sealed file** (sha in the receipt, not opened until P9), or pull at P9? Pulling a
+  quote is not reading a return; Dec 7 leaves the hot table about Dec 15 and would then need a warm restore.
+- **D3. Look-ahead pass** — the frozen wording says only "must show a gain the honest rule does not". On a one-minute
+  bar the signal bar's close and the next bar's open are normally a tick or two apart on every group, so the frozen plant
+  may show almost nothing anywhere — a control too weak to fail informatively. *(Expectation, NOT MEASURED; P7b reports
+  the per-group mean gap close(signal) → open(signal+1) first.)* Proposal: keep (1) as frozen and report it, and grade a
+  **supplementary plant that knows the break before it happens — enter at the signal bar's OPEN** — on every pooled
+  group. Agree, or another plant?
+- **D4. Timing-control fail** — is §3's "absolute lower bound ≤ H" the right reading of "must not show the effect" for
+  a control that is a generic long?
+- **D5. "Unusually active"** — none of the 19a bar files carries volume (columns of `rerun2_trades.csv` and the staging
+  bar inputs checked); the four bar tables do (`volume` in `ohlcColumns`, `shared/schema.ts` at the ref). Needed for
+  scope §5 item 3 and for Part 2's "share of control mornings it fires on". Pull the opening 15 bars' volume in P7a from
+  the same sources 19a used (#1030 noted for perps), or leave it to P8? (I lean P7a: one restore, not two.)
+- **D6. Planted product** — PF_QQQXUSD as named in §2(2)?
+
+## 5. Carries from the P6 PROCEED (`1581871721328156744`), restated
+
+(a) C-6's zero is bounded to 3,227 reachable walk bars — never "availability does not change outcomes". (b) The 1.0 bps
+residual gate binds nothing today; its zero is not proof. (c) The 7 displaced legs are a nonzero positive control and are
+said so wherever returns are narrated. (d) Crypto perp: 10.154 s cadence against a 10 s window, n = 46 — never pooled with
+xStock spot, n beside every figure. (e) Perp rung 3 stays PROVISIONAL until Kraken's futures fee schedule is re-read
+with URL and date.
+
+## 6. After the rulings
+
+P7a job and receipt (instrument table per object) → P7b script (`p7_controls.py`, reusing `walk19a` and P6's fill code
+by import, not copy) → staging run under `/home/deploy/ic19c_p7/` → receipt with the §3 table filled → Langston.
+Then P11 → P8 → P10 → P9 → P12 → P13.
