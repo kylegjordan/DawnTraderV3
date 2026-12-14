@@ -1,7 +1,7 @@
 # B-OUTCOME-CORPUS-CAPTURE — CHANGE LIST (P2, P3, P4) — Step 4
 
-**READY AT:** `origin/migration/aws-supabase` — two commits: P2 `4c316c10e87cb2193cbd84f0d661e82ae5fbbe23` (CI 4/4, run 49174271960) and P3+P4 `43135352f19be40336795d1d9367e6a56e4e9fb4` plus three folds: `d2c76c9a3`, `9c7488833`, `03da519d6b1b447ae2f0a2e993c3b5af251dba16` (CI 4/4 per job, run 49184462646 at `e83bc1c4f`, which contains all four: TypeScript Check, Test Suite, Build, Docker Build = success).
-**⚠️ NOT RE-READ:** fold 3 (`03da519d6`) came after the last allowed fresh-reader round (r3), so no fresh reader has seen it. It is small (a header rewrite, the written count read from the driver, one log line) and is listed hunk by hunk below.
+**READY AT:** `origin/migration/aws-supabase` — two commits: P2 `4c316c10e87cb2193cbd84f0d661e82ae5fbbe23` (CI 4/4, run 49174271960) and P3+P4 `43135352f19be40336795d1d9367e6a56e4e9fb4` plus four folds: `d2c76c9a3`, `9c7488833`, `03da519d6b1b447ae2f0a2e993c3b5af251dba16` (CI 4/4 per job, run 49184462646 at `e83bc1c4f`) and fold 4 `2acf2e984397450b66db44ea8f58f2c168f9043d` (Langston's C-1 sort and the does-not-establish items; CI 4/4 per job, run 49190279857 at that sha: TypeScript Check, Test Suite, Build, Docker Build = success).
+**⚠️ NOT RE-READ:** folds 3 (`03da519d6`) and 4 (`2acf2e984`) came after the last allowed fresh-reader round (r3), so no fresh reader has seen them. Both are small and listed hunk by hunk below (fold 4: one sort line, two comments, change-list text).
 **ONE GATE:** the code review of both commits. **Not in this dispatch:** the key-seed migration for `data_lifecycle.disk_file_hot_days_virtual_trades` (P2c). It is a separate, later commit that quotes both C-7 reads (the global `plannedResets = 0` dry run and the old-label rescore floor) at the moment it is written. Until it lands, P2 moves nothing: with no key, the trade-log folder is skipped and named on the DONE line.
 
 ## HEADER (workflow-04 three fields)
