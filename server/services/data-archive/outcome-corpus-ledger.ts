@@ -63,11 +63,14 @@ const MINUTE_MS = 60_000;
 const CLOSE_GRACE_MS = 2 * MINUTE_MS;
 const TICK_MS = 15_000;
 /**
- * Bound on open minutes if the ledger never starts (the bootstrap failed): a day, oldest evicted first.
- * The first tick writes every minute from the oldest buffered one to now in ONE insert, at 3 sites x 13 bound
- * parameters a minute. At 1,440 minutes that is 56,160, under Postgres's 65,535-parameter limit; past about 1,680
- * minutes the insert fails whole. Today the walk covers only the boot gap, because boot is the only start; a later
- * or retried start, or a raise of this constant, needs the insert split first.
+ * Bound on the map's KEY COUNT if the ledger never starts (the bootstrap failed): a day, oldest evicted first.
+ * It does NOT bound the first tick's walk. That walk is contiguous from the oldest surviving key to now
+ * (startOutcomeCorpusLedger seeds it, tickOutcomeCorpusLedger walks it) and writes every minute in ONE insert, at
+ * 3 sites x 13 bound parameters a minute, so it fails whole past about 1,680 minutes (Postgres's 65,535-parameter
+ * limit). Keys are sparse: one key three days old is a 4,320-minute walk at map size 1. openCounters refuses a stamp
+ * older than this constant at RECORD time, so no key is more than a day old when written, but a key can age further
+ * before start. What holds the walk today is the pre-start window: boot is the only start and the bootstrap runs the
+ * start, so the oldest key is seconds old. A later or retried start needs the insert split first.
  */
 const MAX_OPEN_MINUTES = 1440;
 
