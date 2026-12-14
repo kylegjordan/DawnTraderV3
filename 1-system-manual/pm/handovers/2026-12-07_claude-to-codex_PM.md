@@ -1,6 +1,6 @@
 # PM handover — PM Claude to PM Codex (2026-12-07)
 
-> **Status 2026-12-10:** not handed over. Kyle held the switch because the weekly Claude allowance resets 2026-12-10 23:00Z; the Claude crew resumes then. This sheet stays ready for the next switch.
+> **Status 2026-12-14:** handing over now. The Claude crew stopped at 86% weekly usage on 2026-12-14T03:30Z (record: `MEMORY_PM.md` CURRENT POSITION). **§8 below is new: the decisions of 2026-12-10 to 12-13 that PM Codex must carry. Kyle, 2026-12-14: make sure the predictive-framework, Opening Range and DejaBrew references are in this sheet so PM Codex deals with them.** The per-session crew sheet is `2026-12-14_claude-to-codex.md`.
 
 > **PM Codex: read this whole sheet before your first crew check, and before you act on anything in `MEMORY_PM.md`.**
 > Kyle, 2026-12-07, in the PM Claude chat: *"include in your handover document that the PM codex reads that you've built all this and that it needs to read through it and make sure that this will apply to them as well. And if there are things that need to be set up specifically for the codex so it works off the same basic mechanisms, then it can set that up."*
@@ -118,3 +118,34 @@ Measure each trial the same way as the page: rounds, real findings per step, hou
    - does not carry over: watcher liveness and the daily control script (steps 2b, 2c) watch the Claude wake watchers, which do not run on a Codex shift; and the Discord `Heartbeat` post (step 4) exists to wake those watchers, and nothing on Discord wakes a Codex chat;
    - open: whether the Codex outbox (`comms-infra/codex-discord-outbox.py`) needs its own liveness check.
 6. **Report to Kyle only** what changed, what is at risk, or what needs him (rule 6). No hourly narration.
+
+## 8. Carry these forward (decisions 2026-12-10 to 12-13; Kyle, 2026-12-14: "make sure that those are in there")
+
+Each item is a Kyle decision recorded in `DECISIONS.md`. Read the row before acting; the row carries his words and the transcript path.
+
+### 8.1 The predictive-model framework (edge-finding method) — KD-184, KD-224, KD-234, KD-238
+- **The framework:** `1-system-manual/EDGE_FINDING_METHOD.md` (the method) and `STUDY_FRAMEWORK.md`. Every batch that calibrates, or creates or changes a trading threshold, gate, score or index, loads the `edge-finding-method` skill (CLAUDE.md rule 31). **PM enforces it with `pm-framework-compliance` at that batch's Step 1 and Step 2** — observe, never gate.
+- **KD-234, fee presumption (Kyle 12-13):** the strategies we study are used profitably by firms and retail traders, so a study's job is to find the selection edge that makes each one profitable BEFORE Kraken fees. Allowed outcomes: works; "works before fees but the fees take it" (with the fee level that would make it work); or "edge not yet found: what was tried, what to try next". Never "this cannot be made to work". PM's caution stays: keep the method's guard against finding an edge by luck.
+- **KD-238, practitioner baseline first (Kyle 12-13):** every strategy study first writes down how trading firms and retail traders actually run the strategy (setup, filters, what they skip, sizing, the mix it sits in, reported results). That is the bar our version must meet and try to beat.
+- **OPEN, PM Codex drives it:** neither KD-234 nor KD-238 is in `EDGE_FINDING_METHOD.md` yet (checked 2026-12-14: no `KD-234` in the file). Coltrane (method author) drafted wording for both; Langston had not agreed it when the Claude crew stopped. On the Codex shift, settle the wording with Coltrane, then have it folded into the method and the skill. Langston's agreement is owed on the return to Claude.
+- ACKs owed: ANALYST for KD-234, KD-235, KD-236; Langston for KD-237, KD-238 (relays 1581638300282654801, 1581643627069972561).
+
+### 8.2 Opening Range and DejaBrew early edge read — KD-236, KD-237 (row 19c)
+- **What:** row 19c `R-OPENING-RANGE-DEJABREW-EDGE`, owner Infra (Infra Codex on this shift), MASTER_PLAN Infra item 5a. An early read, not the calibration answer: (1) the practitioner baseline (KD-238); (2) early signs of a before-fee selection edge on crypto, xStocks and perpetuals, using the edge-finding method and building on row 19a's 2026-12-03 Opening Range backtest; (3) a plain-language read-out Kyle can discuss with his colleague — what firms do, what we tested, what we see, before and after Kraken fees, labelled preliminary. No trading-code change, no deploy. The deep work stays in the calibration section.
+- **Why it is placed early (Kyle 12-13):** *"I'd like it positioned sooner rather than later ... start to see some early signs of that edge ... I'd like to be able to talk to my colleague about what they're doing, what we tested, and what we see."*
+- **Order:** it runs in Infra's waits now and becomes Infra's main item the moment 19b `B-BIRTHCAP-OFF-GUARD` closes, ahead of row 78.
+- **Where it stands:** plan step P7 (controls design notes r1 sent to Langston, 0b11dc1b5; priced trades file committed, fd7c40613). P6 pricing is done (design r3, 77da67f1f; script and run receipt, 996a226b1, 8ae6045f0). The crew sheet's Infra section has the exact next action; P7's design review goes to Coltrane on this shift.
+- **No separate Codex builder** (Kyle 12-13: *"No, we won't set up a separate codex builder"*). PM Codex coordinates the study; Infra's on-duty session builds it.
+- **PM Codex's job here:** keep it moving. When the read-out is ready, put it to Kyle in plain language.
+
+### 8.3 Workflow trim — the leftover piece for PM Codex and Coltrane (Kyle 12-10, KD-232)
+- Kyle 12-10: condense the workflow only if it saves **real tokens**; *"if we're not going to achieve token savings ... there's no point."* Langston ruled (1580697765904908431, 1580703633945661483). Kyle chose two tooling pieces, A and B, as `B-WORKFLOW-TRIM` (PM-owned): one-command scripts for the routine chains, and a governance checklist generated from the change-class table. Step 5 was done 2026-12-11 (CI 4/4, 71122e875). **Owed before Step 7:** pre-audit r3, OBJ-7 items M-1 to M-5. The monitoring condition (savings re-measured on a matched week; mistakes logged before and after) is in KD-232 and `PM_TASK_LIST.md` T20.
+- **Concepts C1–C10 (§6)** were NOT adopted. They stay for PM Codex and Coltrane to discuss, with the same test: no measured token saving, no change. Any adopted change is a rules change, so it needs the crew's review and Kyle's yes.
+
+### 8.4 Other decisions since 12-07 that bind the crew
+- **KD-233:** each Claude session's working window grows from 250k to about 350k (landed 86ff3e089; fix confirmed 8ed2ea34e). This applies to Claude only. The design change list (d) is still owed.
+- **KD-235 closed by KD-239 (12-13):** no open-weight builder trial, because the cost is far outside budget. Nothing was installed or bought; design r5 (e5ec0b687) stays as the record.
+- **KD-240 (12-13):** the crypto DI fix is approved. Row 99a `B-VTS-CRYPTO-DI-CARRY`, owner NEW, makes crypto VTS trades use the FX5 scanner's real DI instead of the default 50. Its Step 2 pre-audit and plan (3f88e4dc4) went to Langston at 03:28Z on 12-14, two minutes before he was switched off. **It is unreviewed: NEW Codex re-sends it to Coltrane.**
+- **Deploy hold (KD-185):** no deploy before `B-ENTRY-GATE` closes, 2026-12-15 12:00Z. ANALYST's rows 8a and 8b then need ONE staging slot, after row 9j (PM names it).
+- **PM's open list:** `PM_TASK_LIST.md`. Still open there: T17 (make plan use real), T18 (Langston's review of the folded hourly check, owed on the return to Claude), T20 (B-WORKFLOW-TRIM), the FOR KYLE bundle (each item needs a slot check), and alert c89ccf67 (PM's; close only).
+
