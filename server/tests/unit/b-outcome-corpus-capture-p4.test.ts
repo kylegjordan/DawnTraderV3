@@ -248,6 +248,35 @@ describe('skipped, pending, zero and partial minutes', () => {
     expect(getOutcomeCorpusLedgerStats()).toMatchObject({ unplaceableOutcomes: 1, openMinutes: 0 });
   });
 
+  it('a capture time outside the closeable window (far future, or older than 1,440 minutes) is unplaceable too', () => {
+    startOutcomeCorpusLedger(M0 + 10_000);
+    recordExitArchiveAttempt('active-execution-engine', M0 + 1e12, 'enqueued');
+    recordExitArchiveAttempt('active-execution-engine', M0 - 2 * 1440 * MIN, 'enqueued');
+    // a control inside the window still opens its minute
+    recordExitArchiveAttempt('active-execution-engine', M0 + 10_000, 'enqueued');
+    expect(getOutcomeCorpusLedgerStats()).toMatchObject({ unplaceableOutcomes: 2, openMinutes: 1 });
+  });
+
+  it('a writer outcome whose row carries an unreadable capture time is counted as unplaceable, not skipped', () => {
+    startOutcomeCorpusLedger(M0 + 10_000);
+    h.listeners.get('exit_decision_archive')!.written([{ captured_at: 'not a time', source: 'active-execution-engine' }]);
+    expect(getOutcomeCorpusLedgerStats()).toMatchObject({ unplaceableOutcomes: 1, openMinutes: 0 });
+  });
+
+  it('a minute whose rows cannot be built is counted as lost, and the other closed minutes are still written', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const isoSpy = vi.spyOn(Date.prototype, 'toISOString').mockImplementationOnce(() => {
+      throw new RangeError('bad minute');
+    });
+    startOutcomeCorpusLedger(M0 + 10_000);
+    expect(() => tickOutcomeCorpusLedger(M0 + 4 * MIN)).not.toThrow(); // closes M0 and M0+1
+    await flush();
+    expect(getOutcomeCorpusLedgerStats()).toMatchObject({ ledgerRowsLost: 3, ledgerRowsWritten: 3, openMinutes: 0 });
+    expect(h.execute).toHaveBeenCalledTimes(1);
+    isoSpy.mockRestore();
+    errSpy.mockRestore();
+  });
+
   it('an outcome for a minute already closed is counted as late, not written into a closed row', () => {
     startOutcomeCorpusLedger(M0 + 10_000);
     tickOutcomeCorpusLedger(M0 + 3 * MIN); // closes M0

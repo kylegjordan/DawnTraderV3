@@ -27,10 +27,15 @@
  * archive's own kill switch turned away. A minute is closed after a grace period; anything still unresolved then is
  * `pending_at_close`. A minute is COMPLETE only when every attempt was written (or, at the merge site, deliberately
  * skipped), nothing was lost or pending, the kill switch never turned one away, and the process was up all minute.
- * A row is written for every site every minute, zero minutes included, so a MISSING row means one of two things: the
- * process was not running to write it, or its ledger insert failed. A failed insert is not retried; its rows are
- * counted (`ledgerRowsLost`) and logged as LEDGER_WRITE_FAILED, so the two causes can be told apart. An attempt whose
- * capture time is not a real time cannot be placed in a minute; it is counted (`unplaceableOutcomes`), never dropped.
+ * A row is written for every site every minute, zero minutes included, so a MISSING row means one of three things:
+ * the process was not running to write it, its ledger insert failed, or its insert never settled. A failed insert is
+ * not retried; its rows are counted (`ledgerRowsLost`) and logged as LEDGER_WRITE_FAILED; a minute whose rows could not
+ * be built is counted the same way and logged as LEDGER_BUILD_FAILED. An insert that never settles
+ * is counted nowhere; its rows are simply absent. These counters live in process memory, so a restart clears them and
+ * the log line is the durable trace. A capture time that is not a real time, or lies outside the window of minutes the
+ * ledger can still close (more than 1,440 minutes old, or more than a minute in the future), cannot be placed in a
+ * minute; it is counted (`unplaceableOutcomes`), never dropped. That holds for an attempt and for a writer outcome whose
+ * row carries an unreadable capture time.
  *
  * ISOLATION: every entry point is synchronous, wrapped in try/catch, and never throws into the exit path. The ledger
  * write is a fire-and-forget insert, ON CONFLICT DO NOTHING; a failed ledger write is counted
@@ -113,8 +118,10 @@ function isClosed(minuteMs: number): boolean {
 
 /** The counters for `site` in the minute containing `ms`, or null (and a late outcome counted) when it is closed. */
 function openCounters(ms: number, site: OutcomeCorpusSite): MinuteCounters | null {
-  if (!Number.isFinite(ms)) {
-    // a NaN key would open a minute the tick never reaches, so the count would vanish
+  const nowMs = Date.now();
+  if (!Number.isFinite(ms) || ms > nowMs + MINUTE_MS || ms < nowMs - MAX_OPEN_MINUTES * MINUTE_MS) {
+    // A NaN or far-future key would open a minute the tick never reaches, and a far-past key before start would make
+    // the first tick walk every minute since it; either way the count would vanish or stall the tick.
     unplaceableOutcomes++;
     return null;
   }
@@ -143,7 +150,10 @@ function chargeExitOutcome(rows: ArchiveRow[], kind: 'written' | ArchiveLossCaus
     const site = exitSiteOf(row.source);
     if (!site) continue;
     const ms = rowMs(row);
-    if (ms === null) continue;
+    if (ms === null) {
+      unplaceableOutcomes++;
+      continue;
+    }
     const c = openCounters(ms, site);
     if (!c) continue;
     if (kind === 'written') c.written++;
@@ -292,7 +302,15 @@ export function tickOutcomeCorpusLedger(nowMs: number = Date.now()): void {
     const closeBefore = minuteStart(nowMs - CLOSE_GRACE_MS);
     const rows: LedgerRow[] = [];
     for (let m = nextMinuteToClose; m < closeBefore; m += MINUTE_MS) {
-      rows.push(...buildOutcomeLedgerRows(m));
+      try {
+        rows.push(...buildOutcomeLedgerRows(m));
+      } catch (err) {
+        // one bad minute must not take the minutes already built with it; its rows are counted as lost
+        ledgerRowsLost += OUTCOME_CORPUS_SITES.length;
+        console.error(
+          `[B-OUTCOME-CORPUS-CAPTURE][LEDGER_BUILD_FAILED] ${new Date(m).toISOString()}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
       minutes.delete(m);
       nextMinuteToClose = m + MINUTE_MS;
     }
