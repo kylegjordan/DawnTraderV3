@@ -6,6 +6,10 @@
 # script exits 3 without writing the merged file - it never picks one silently.
 # Prints rows per source, duplicates by source pair, and for P4-window x P6-archive duplicates whether each sits on its
 # key's P6 win_from second (the expected overlap: P4's signal + 100 cut is inclusive, P6's window starts there).
+# (Added after the run, comment only, Langston condition 2 msg 1581827396095447132.) The merged file has NO source
+# column: which extract a row came from is not recoverable from it. The conflict comparison (val, below) compares
+# exchange + bid..last and EXCLUDES label (r[1]), so a same-key row differing only in label counts as a duplicate,
+# not a conflict.
 # Usage: python3 p6_merge.py quotes_window.csv.gz hot_quotes.csv.gz quotes6.csv.gz hot_quotes6.csv.gz p6_keys.csv \
 #        quotes_merged.csv.gz conflicts.csv
 import sys, csv, gzip, collections
