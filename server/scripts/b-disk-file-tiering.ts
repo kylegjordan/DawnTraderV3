@@ -342,6 +342,8 @@ async function main(): Promise<void> {
       skippedSpecs = resolved.skipped;
       replayFloors = resolved.floors;
       const { candidates, foldersSeen } = listCandidates(appRoot, resolved.windows, nowMs);
+      // foldersSeen counts only folders whose spec was not skipped above. If every spec were skipped, this throws the
+      // 'wrong working directory?' message though the folders exist; read the skip warnings logged above first.
       if (foldersSeen === 0) throw new Error(`none of the ${DISK_FILE_SPECS.length} folders exist under ${appRoot} — wrong working directory?`);
       const plan = planRun(candidates, { freeBytes: freeStart, backlogFreeBytes: cfg.backlogFreeBytes, runCapBytes: cfg.runCapBytes, freeFloorBytes: cfg.freeFloorBytes });
       take = plan.take;

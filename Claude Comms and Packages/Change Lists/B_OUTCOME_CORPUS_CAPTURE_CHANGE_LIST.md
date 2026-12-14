@@ -69,6 +69,13 @@ No other number moved.
 | P4e | `server/services/data-archive/archive-count-estimate.ts` | header list of plain-lane tables gains the new one (comment only) |
 | tests | `b-outcome-corpus-capture-p3.test.ts` (18), `-p4.test.ts` (32 after the three folds), `-p4-overflow.test.ts` (3, real writer + ledger + archiver; only the db and archive config mocked); `b-db-size-relief-archive-count-estimate.test.ts` and `b-xstock-atr-record.test.ts` updated for the new table and the v2 snapshot | |
 
+### Fold 4 — Langston's C-1 (3 files: one sort, two comments)
+| P | file | change |
+|---|---|---|
+| F2 (pre-audit, folded into P2, never landed until now) | `server/services/vts-service.ts` `loadHistoricalTrades` | `files.filter(f => f.endsWith('.json')).sort()` before `slice(-30)`. Measured on staging 2026-12-14: 257 entries in `logs/virtual_trades`, and raw readdir order is hash order (first three: 05-16, a `.bak`, 08-29), so today's `slice(-30)` takes 30 arbitrary days. Names are `YYYY-MM-DD.json` (`logTrade`), so a lexical sort is chronological. **This changes behaviour at deploy, not only once P2 moves files:** the three readers — `getRecentTrades` → ml-calibration's recommend-only scheduler (`#174`), the export route, and the retrain route's sample count — read the newest 30 days instead of 30 arbitrary ones. The one non-date name (`2026-05-13.json.bak.2026-05-13-bnew27`) does not end in `.json` and stays filtered out |
+| note | `server/services/data-archive/outcome-corpus-ledger.ts` `MAX_OPEN_MINUTES` | comment only: the first tick writes the whole backlog in ONE insert at 3 sites × 13 bound parameters a minute; 1,440 × 39 = 56,160 < 65,535; past about 1,680 minutes the insert fails whole. Boot is the only start today, so the walk covers the boot gap only |
+| note | `server/scripts/b-disk-file-tiering.ts` `foldersSeen === 0` | comment only: an all-specs-skipped run would throw the wrong-cause "wrong working directory?" message |
+
 ## THE LOAD-BEARING HUNKS
 
 ### P3 — the stamp (values unchanged; only the label is new)
@@ -157,6 +164,7 @@ Archiver: every attempt is counted against the row's own `captured_at` minute �
 ## LOCAL GATES (my clone; CI is the gate)
 - tsc baseline: 313 = 313.
 - After fold 3: the four outcome-corpus test files 74/74; tsc baseline 313 = 313.
+- After fold 4: tsc baseline 313 = 313; the four outcome-corpus files plus the three VTS-service test files 114/114. No new test for the sort: it is one call on a string list, and no existing test imports `loadHistoricalTrades`.
 - Targeted vitest, 19 files (at `43135352f`): 406 passed, 3 skipped, 8 failed — all 8 in `b-disk-file-tiering-amendment1.test.ts`, a CRLF checkout of `server/scripts/staging-liveness-watchdog.mjs` on this laptop (unchanged here; the same 8 fail before P3/P4, and P2's CI ran that file green).
 - Full suite: the run with P3+P4 (Dec 14, this laptop) failed 43 tests in 37 files against 24 in 23 files before P3+P4. Of the 22 tests new to the P4 list, 20 were 5 s timeouts under full-suite load and 2 were assertions. Re-running the 18 newly failing files alone: 440 passed, 4 skipped, 1 failed — `b-feed-mismatch-fix` test 2, a real ordering bug in my P4d first cut (see P4d above), now fixed; that file, the three new test files and `-p3` then ran 73/73. The rest of the remaining failures were failing before P3+P4 too (local CRLF and a missing jsdom package).
 
@@ -179,3 +187,6 @@ Archiver: every attempt is counted against the row's own `captured_at` minute �
 - That any of this works on staging: nothing is deployed (R2'' hold). The ledger's first real rows, the v2 snapshot keys and the merge are all Step-7 reads.
 - That P2 moves anything: it cannot until the key-seed commit, by design.
 - The A10 population (stored zeros) is the pre-audit's count, not re-read for this list.
+- **The exit-site counts will not match filled closes, and no counter names why** (Langston, Step 4): two deliberate upstream skips return before `archiveExitDecision` is called, so no `attempted` row exists for them — `_learnExcluded` (`active-execution-engine.ts:6345`, B-FEED-MISMATCH-FIX P2) and a null `asValidAssetClass(position.assetClass)` (`:6368-6370`). The Step-7 read of `EXIT_ARCHIVE_ENGINE.attempted` against filled closes must expect that shortfall and attribute it to those two skips, not to capture loss.
+- **Site name:** the pre-audit's P4d text says `CLOSED_TRADE_INPUT_MERGE`; the shipped name is `CLOSED_TRADE_MERGE` (writer and `outcome_ledger_site_chk`). Every Step-7 enumeration uses the shipped name.
+- **The refusal ledger (row 152, closed) has the same one-insert walk with a tighter bound:** 4 sites × 16 bound parameters = 64 a minute, so its insert fails past about 1,023 minutes while its `MAX_OPEN_MINUTES` is also 1,440 (`refusal-capture.ts:178`, insert `:458-466`). Unreachable today for the same reason as this ledger's: boot is the only start, and a failed bootstrap is never retried, so a backlog that large is never walked. DISPOSITION: review scheduled at this Step-4 reply — Langston rules whether a comment-only note there rides this fold or is left alone; no code change proposed.

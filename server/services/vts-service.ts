@@ -501,7 +501,10 @@ export class VTSService extends EventEmitter {
   async loadHistoricalTrades(): Promise<VirtualTrade[]> {
     try {
       const files = await fs.readdir(VTS_LOGS_DIR);
-      const jsonFiles = files.filter(f => f.endsWith('.json'));
+      // B-OUTCOME-CORPUS-CAPTURE F2: readdir order is unspecified (ext4 returns hash order; on staging 2026-12-14 the
+      // first three of 257 entries were 05-16, a .bak file, 08-29), so slice(-30) took 30 arbitrary days. logTrade names
+      // each file YYYY-MM-DD.json, so a lexical sort is chronological and slice(-30) now takes the newest 30.
+      const jsonFiles = files.filter(f => f.endsWith('.json')).sort();
       
       const allTrades: VirtualTrade[] = [];
       for (const file of jsonFiles.slice(-30)) {

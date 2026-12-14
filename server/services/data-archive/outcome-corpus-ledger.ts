@@ -62,7 +62,13 @@ const MINUTE_MS = 60_000;
 /** A minute is closed this long after it ends: the writer flushes every 5 s and a slot waits at most 5 s. */
 const CLOSE_GRACE_MS = 2 * MINUTE_MS;
 const TICK_MS = 15_000;
-/** Bound on open minutes if the ledger never starts (the bootstrap failed): a day, oldest evicted first. */
+/**
+ * Bound on open minutes if the ledger never starts (the bootstrap failed): a day, oldest evicted first.
+ * The first tick writes every minute from the oldest buffered one to now in ONE insert, at 3 sites x 13 bound
+ * parameters a minute. At 1,440 minutes that is 56,160, under Postgres's 65,535-parameter limit; past about 1,680
+ * minutes the insert fails whole. Today the walk covers only the boot gap, because boot is the only start; a later
+ * or retried start, or a raise of this constant, needs the insert split first.
+ */
 const MAX_OPEN_MINUTES = 1440;
 
 interface MinuteCounters {
