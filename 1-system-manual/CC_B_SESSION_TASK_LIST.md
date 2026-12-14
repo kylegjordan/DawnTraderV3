@@ -11,6 +11,8 @@
 
 | batch | step | waiting on |
 |---|---|---|
+| **`B-VTS-CRYPTO-DI-CARRY`** (row 99a, KD-240, `#1273`) | **not started — STEP 1 next** | Row 103's first safe boundary (the P3+P4 commit pushed with CI green and its change list dispatched); Steps 1-5 during the KD-185 hold; deploys after 2d; lands before row 100. |
+| **`B-OUTCOME-CORPUS-CAPTURE`** (row 103, KD-215) | **STEP 3 of 11 IN PROGRESS** — P2 `4c316c10e` CI 4/4 run 49174271960; P3+P4 built, full test run pending | Resumes after row 99a Step 5 (KD-240). |
 | **`B-PRICE-FEED-COVERAGE` OBJ-5** (`#1222`) | **STEP 7 of 11 IN PROGRESS** — full session: all five observed crypto reconnects had a terminal restore attempt. Coltrane withdrew the xStock callback rate as a crypto loss comparator. | Controlled nonempty crypto RTB set conservation across a reconnect, and a pre-agreed paper close confirming retained RTB ownership and subscription. |
 | **`B-ALERT-INSERT-CONTRACT`** (pre-sprint item 3a, `#1255`) | **✅ CLOSED 2026-11-22 at Step 11** — Langston confirmed Step 11 2026-11-22 (Discord `1574044299778195468`); report `Batch Completion/B_ALERT_INSERT_CONTRACT_COMPLETION_REPORT.md` | R-1 → Kyle **KD-116** (2026-11-22): carried as `B-ALERT-ORPHAN-ROWS`, row below |
 | **`B-AI-BRIEF-OFF`** (list 3b, `#1264`, KD-111/KD-127) | **✅ CLOSED 2026-11-27 at Step 11**, Coltrane exact `11bca11f9`. Timed observation closed at `ad3ef150b`. | Keep scheduling off. #1264 code removal stays after live. |
@@ -52,7 +54,7 @@
 3. Staging deploys held in the KD-185 staging order, all at Step 5 done: 2a `B-RTB-PROMOTION-RETRY-STORM` (9j), 2b `B-TEC-PRIME-BOOT-RACE` (172), 2c `B-DB-REACHABILITY-ALERT` (59g4), 2d `B-DB-UNREACHABLE-POSTURE` (59g4a).
 4. `B-PRICE-FEED-COVERAGE` item 3 and the reconnect / paper-close probe. OBJ-5 Step 7. **Held:** needs Infra's install after 12-08 09:00Z and a released restart.
 5. Item 4 `B-PLAN-PRICE-BASIS` (plan prices on the side we would actually trade; Step 2, waits on ANALYST's A14 receipt), then item 5 `B-BOOK-TRUST-FLEET-GUARD`.
-6. Rows 99 + 121 (epoch fence; **row 99 `B-EPOCH-PARITY-FENCE` Step 1 in work from 12-07 ~00:45Z**, 121 follows once 99 defines the epoch stamp), 101m, row 100 (learning-record restart), then capture rows 103/104/106-108/114/119-120/123 (EARLY).
+6. Rows 99 + 121 (epoch fence; **row 99 `B-EPOCH-PARITY-FENCE` Step 5 done (CI 4/4 run 47798048711), Step 6 next; row 121 at Step 2**, 121 follows once 99 defines the epoch stamp), 101m, row 100 (learning-record restart), then capture rows 103/104/106-108/114/119-120/123 (EARLY). **Row 121 Step 4 confirmed + CI 4/4 (Langston 1581758226217701587); Steps 6-11 wait on the KD-185 hold. **Row 99a `B-VTS-CRYPTO-DI-CARRY` (KD-240): crypto VTS trades get the real DI from the FX5 scanner (the P19-B8.5b carry, broken at ship). NEW's next wait-fill from its first safe boundary in row 103; Steps 1-5 during the KD-185 hold; deploys in the KD-185 staging order after 2d; lands before row 100 so the restarted learning records carry real crypto DI; row 103 resumes after 99a Step 5.** Wait-fill (PM 12-13 19:5xZ, KD-215 early start): row 103 `B-OUTCOME-CORPUS-CAPTURE` Step 1, scope only; row 121 returns at Step 6 when the hold lifts.**
 7. Row 125 feeds OLD's 126-128; then 129-134/134a, reachability and ranking.
 - Also named for NEW by r4, to be confirmed into the piece: 2a0j, 3a2, 2a0f, 3c, 3c1 (#647(i), Step 5 done) then 3c2 (#994, Step 2 approved), 164a, 166b/166b1.
 

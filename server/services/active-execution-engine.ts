@@ -306,6 +306,7 @@ import { assignCohortHash as assignCohortHashForPersistence } from './per-underl
 import { getMarketContextEngine } from './market-context-engine';
 // B-XSTOCK-ATR-RECORD (KD-165): the one helper that turns an ATR into the open stamp and the exit record.
 import { atrAtOpenStamp, buildAtrAtExitRecord } from './atr-record';
+import { stampInput, readMeasuredOr, paperAtOpenSnapshot, paperAtOpenMetadata } from './input-provenance';
 import { aj16Diagnostic } from './aj16-rtb-diagnostic';
 import { aj17DiagnosticRunner } from './aj17-diagnostic-runner';
 import { aj19bDiagnostic } from './aj19b-lifecycle-diagnostic';
@@ -326,6 +327,25 @@ import { paperEntryPublication } from './paper-entry-publication.js';
 // [11.8B] shadow conversion: pure disposition routing, unit-fenced label integrity.
 import { resolveEvBlockDisposition } from './ev-block-disposition.js';
 import { captureShadowEvReject } from './data-archive/refusal-capture.js'; // B-NETEV-REFUSAL-INSTRUMENT: site C1
+import { trackClosedTradeInputMerge } from './data-archive/outcome-corpus-ledger.js'; // B-OUTCOME-CORPUS-CAPTURE P4d
+
+/**
+ * B-OUTCOME-CORPUS-CAPTURE P4d — copy the position's at-open inputs (ATR, DI, VolNoise and their provenance) onto its
+ * closed-trade row, so the outcome corpus can join a result to what the engine knew when it opened. Called only after
+ * a close COMMITTED, and after the refusal streak clears. A merge, never a set (it must not drop the keys the open
+ * wrote). Fire-and-forget: the count of attempts, writes and losses lands per minute in `outcome_corpus_capture_ledger`,
+ * and nothing here can fail the close. A module function, not a method, so no engine stand-in has to carry it.
+ */
+function mergeAtOpenInputsIntoClosedTrade(mode: 'live' | 'paper', position: any, tradeId: string): void {
+  try {
+    trackClosedTradeInputMerge(paperAtOpenMetadata(position?.metadata), (patch) =>
+      storage.mergeClosedTradeMetadata(mode, tradeId, patch),
+    );
+  } catch (err) {
+    console.error(`[B-OUTCOME-CORPUS-CAPTURE][MERGE_FAILED] ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 
 /**
  * P19-B6.5e: the typed result of an open attempt. Replaces `executeSimulatedTrade`'s
@@ -4992,9 +5012,10 @@ export class ActiveExecutionEngine {
     // trailing block below is GONE (it fought the ATR engine). Max-holding-
     // period metadata is preserved as a separate per-position override.
     const metadata = position.metadata as Record<string, any>;
-    const atrAtOpen = metadata?.atr_at_open ? parseFloat(metadata.atr_at_open) : 0;
-    const diAtOpen = metadata?.di_at_open ? parseFloat(metadata.di_at_open) : 50;
-    const volNoiseAtOpen = metadata?.vol_noise_at_open ? parseFloat(metadata.vol_noise_at_open) : 0.3;
+    // B-OUTCOME-CORPUS-CAPTURE P3: nullish, not truthy — a stored 0 is a measurement. Stand-ins unchanged.
+    const atrAtOpen = readMeasuredOr(metadata?.atr_at_open, 0);
+    const diAtOpen = readMeasuredOr(metadata?.di_at_open, 50);
+    const volNoiseAtOpen = readMeasuredOr(metadata?.vol_noise_at_open, 0.3);
 
     if (stopLoss !== null || takeProfit !== null) {
       // B79.TEC (2026-05-08): assetClass MUST come from the position record,
@@ -6383,6 +6404,9 @@ export class ActiveExecutionEngine {
             sourcePool: (position as any).sourcePool,
             // P4: atrAtOpen, atrAtExitSource, atrAtExitAsOf, atrAtExitStaleValue — jsonb keys, not columns.
             ..._atrExit.snapshot,
+            // B-OUTCOME-CORPUS-CAPTURE P4b (OBJ-4): the at-open DI / VolNoise and the three provenance flags, under the
+            // VTS archive's key names; a key the position does not carry is omitted. Record-only.
+            ...paperAtOpenSnapshot(position.metadata),
           },
         });
         } // P19-B4a (C4): end assetClass-present guard
@@ -6607,6 +6631,7 @@ export class ActiveExecutionEngine {
         options?.onPaperXstockCloseCommitted?.(exitCondition.type);
         _persistedTrade = result.trade;
         this._closeRefusalStreak.delete(positionId);
+        mergeAtOpenInputsIntoClosedTrade(this.mode, position, trade.id);
         if (_fromRecord.length) await this._warnEntryCostFromRecord(position, trade.id, _fromRecord);
         await emitCloseLearningAndArchive();
       } else {
@@ -6618,6 +6643,7 @@ export class ActiveExecutionEngine {
           console.warn(`[B-DB-UNREACHABLE-POSTURE][CLOSE_ALREADY_BOOKED:${this.mode}] ${position.symbol} pos=${positionId} trade=${trade.id}: record already closed by another writer — this close booked nothing`);
           return;
         }
+        mergeAtOpenInputsIntoClosedTrade(this.mode, position, trade.id);
         await emitCloseLearningAndArchive();
       }
       // Capture the round-trip value at the OUTER scope (see the hoist above).
@@ -8854,8 +8880,13 @@ export class ActiveExecutionEngine {
           // metadata.DI read always produced. Falls back to the legacy metadata.DI then 50 for any
           // non-promotion-path signal. (vol_noise_at_open stays metadata-based: VolNoise is not a
           // kernel EV input and was deliberately not threaded by reorg-B3.)
-          di_at_open: (signal as any)?.diAtQueue ?? (signal as any)?.metadata?.DI ?? 50,
-          vol_noise_at_open: (signal as any)?.metadata?.VolNoise ?? 0.3,
+          di_at_open: stampInput((signal as any)?.diAtQueue ?? (signal as any)?.metadata?.DI, 50).used,
+          vol_noise_at_open: stampInput((signal as any)?.metadata?.VolNoise, 0.3).used,
+          // B-OUTCOME-CORPUS-CAPTURE P3 (OBJ-3): provenance beside each input — values above unchanged.
+          // ATR has no stand-in on the record (the key is absent when unmeasured) ⇒ 'missing', not 'defaulted'.
+          di_provenance: stampInput((signal as any)?.diAtQueue ?? (signal as any)?.metadata?.DI, 50).provenance,
+          vol_noise_provenance: stampInput((signal as any)?.metadata?.VolNoise, 0.3).provenance,
+          atr_provenance: 'atr_at_open' in atrAtOpenStamp((signal as any)?.metadata?.atr) ? 'measured' : 'missing',
           // B-OPEN-TRADES-DISPLAY (item 5, 2026-07-25): carry the SAME at-entry regime
           // classifier detail the createClosedTrade write above stamps (3229-3234) so the
           // Open Trades tab's Regime column can render the three parts (label + confidence

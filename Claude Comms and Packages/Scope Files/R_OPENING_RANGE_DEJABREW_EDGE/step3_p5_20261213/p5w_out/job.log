@@ -1,0 +1,331 @@
+2026-12-13T20:08:05Z START
+2026-12-13T20:08:05Z REHYDRATE 2026-10-15 avail=40484843520
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-10-15..2026-10-15 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-10-15 (warm): rows=907965 completeness=source-count-matched bytes=123662724 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-10-15.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=907965 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=123662724
+seen=51803
+kept=7659
+2026-12-13T20:08:14Z REHYDRATE 2026-10-16 avail=40482226176
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-10-16..2026-10-16 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-10-16 (warm): rows=903896 completeness=source-count-matched bytes=123201160 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-10-16.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=903896 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=123201160
+seen=62514
+kept=7942
+2026-12-13T20:08:28Z REHYDRATE 2026-10-17 avail=40479113216
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-10-17..2026-10-17 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-10-17 (warm): rows=6322 completeness=source-count-matched bytes=873535 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-10-17.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=6322 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=873535
+seen=267
+kept=0
+2026-12-13T20:08:30Z REHYDRATE 2026-10-18 avail=40478932992
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-10-18..2026-10-18 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-10-18 (warm): rows=2802 completeness=source-count-matched bytes=393754 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-10-18.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=2802 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=393754
+seen=42
+kept=0
+2026-12-13T20:08:33Z REHYDRATE 2026-10-19 avail=40478834688
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-10-19..2026-10-19 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-10-19 (warm): rows=814569 completeness=source-count-matched bytes=110435066 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-10-19.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=814569 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=110435066
+seen=57625
+kept=8012
+2026-12-13T20:08:44Z REHYDRATE 2026-10-20 avail=40476139520
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-10-20..2026-10-20 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-10-20 (warm): rows=828668 completeness=source-count-matched bytes=112234885 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-10-20.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=828668 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=112234885
+seen=58398
+kept=7737
+2026-12-13T20:08:57Z REHYDRATE 2026-10-21 avail=40473436160
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-10-21..2026-10-21 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-10-21 (warm): rows=790555 completeness=source-count-matched bytes=107550943 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-10-21.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=790555 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=107550943
+seen=54213
+kept=7870
+2026-12-13T20:09:10Z REHYDRATE 2026-10-22 avail=40470749184
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-10-22..2026-10-22 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-10-22 (warm): rows=945421 completeness=source-count-matched bytes=128704260 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-10-22.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=945421 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=128704260
+seen=62379
+kept=7706
+2026-12-13T20:09:24Z REHYDRATE 2026-10-23 avail=40468152320
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-10-23..2026-10-23 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-10-23 (warm): rows=843514 completeness=source-count-matched bytes=114434622 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-10-23.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=843514 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=114434622
+seen=58875
+kept=7566
+2026-12-13T20:09:38Z REHYDRATE 2026-10-24 avail=40465670144
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-10-24..2026-10-24 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-10-24 (warm): rows=4257 completeness=source-count-matched bytes=589110 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-10-24.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=4257 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=589110
+seen=184
+kept=0
+2026-12-13T20:09:41Z REHYDRATE 2026-10-25 avail=40465440768
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-10-25..2026-10-25 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-10-25 (warm): rows=0 completeness=source-count-matched bytes=20 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-10-25.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=0 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=20
+seen=0
+kept=0
+2026-12-13T20:09:44Z REHYDRATE 2026-10-26 avail=40465240064
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-10-26..2026-10-26 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-10-26 (warm): rows=819787 completeness=source-count-matched bytes=111233797 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-10-26.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=819787 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=111233797
+seen=56279
+kept=7846
+2026-12-13T20:09:56Z REHYDRATE 2026-10-27 avail=40462675968
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-10-27..2026-10-27 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-10-27 (warm): rows=814548 completeness=source-count-matched bytes=110602707 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-10-27.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=814548 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=110602707
+seen=55315
+kept=7874
+2026-12-13T20:10:08Z REHYDRATE 2026-10-28 avail=40460087296
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-10-28..2026-10-28 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-10-28 (warm): rows=896917 completeness=source-count-matched bytes=121860780 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-10-28.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=896917 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=121860780
+seen=62047
+kept=0
+2026-12-13T20:10:24Z REHYDRATE 2026-10-29 avail=40459272192
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-10-29..2026-10-29 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-10-29 (warm): rows=923246 completeness=source-count-matched bytes=125159761 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-10-29.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=923246 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=125159761
+seen=67402
+kept=7446
+2026-12-13T20:10:37Z REHYDRATE 2026-10-30 avail=40456839168
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-10-30..2026-10-30 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-10-30 (warm): rows=1008188 completeness=source-count-matched bytes=137574278 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-10-30.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=1008188 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=137574278
+seen=68816
+kept=8009
+2026-12-13T20:10:51Z REHYDRATE 2026-10-31 avail=40454017024
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-10-31..2026-10-31 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-10-31 (warm): rows=6417 completeness=source-count-matched bytes=885193 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-10-31.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=6417 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=885193
+seen=303
+kept=0
+2026-12-13T20:10:54Z REHYDRATE 2026-11-01 avail=40453894144
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-01..2026-11-01 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-01 (warm): rows=467 completeness=source-count-matched bytes=66585 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-01.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=467 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=66585
+seen=7
+kept=0
+2026-12-13T20:10:56Z REHYDRATE 2026-11-02 avail=40453808128
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-02..2026-11-02 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-02 (warm): rows=978034 completeness=source-count-matched bytes=133559281 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-02.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=978034 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=133559281
+seen=64712
+kept=8009
+2026-12-13T20:11:11Z REHYDRATE 2026-11-03 avail=40450899968
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-03..2026-11-03 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-03 (warm): rows=893064 completeness=source-count-matched bytes=121355274 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-03.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=893064 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=121355274
+seen=61474
+kept=7903
+2026-12-13T20:11:25Z REHYDRATE 2026-11-04 avail=40448200704
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-04..2026-11-04 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-04 (warm): rows=1129661 completeness=source-count-matched bytes=154954966 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-04.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=1129661 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=154954966
+seen=77901
+kept=7956
+2026-12-13T20:11:44Z REHYDRATE 2026-11-05 avail=40445091840
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-05..2026-11-05 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-05 (warm): rows=1207364 completeness=source-count-matched bytes=165948943 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-05.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=1207364 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=165948943
+seen=69807
+kept=0
+2026-12-13T20:12:00Z REHYDRATE 2026-11-06 avail=40444358656
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-06..2026-11-06 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-06 (warm): rows=1008976 completeness=source-count-matched bytes=137253100 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-06.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=1008976 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=137253100
+seen=74346
+kept=7909
+2026-12-13T20:12:14Z REHYDRATE 2026-11-07 avail=40441483264
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-07..2026-11-07 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-07 (warm): rows=8960 completeness=source-count-matched bytes=1194411 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-07.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=8960 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=1194411
+seen=628
+kept=0
+2026-12-13T20:12:17Z REHYDRATE 2026-11-08 avail=40441352192
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-08..2026-11-08 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-08 (warm): rows=934 completeness=source-count-matched bytes=131974 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-08.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=934 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=131974
+seen=14
+kept=0
+2026-12-13T20:12:20Z REHYDRATE 2026-11-09 avail=40441200640
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-09..2026-11-09 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-09 (warm): rows=926329 completeness=source-count-matched bytes=126258397 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-09.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=926329 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=126258397
+seen=66955
+kept=8139
+2026-12-13T20:12:32Z REHYDRATE 2026-11-10 avail=40438611968
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-10..2026-11-10 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-10 (warm): rows=841267 completeness=source-count-matched bytes=114259500 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-10.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=841267 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=114259500
+seen=60910
+kept=8021
+2026-12-13T20:12:45Z REHYDRATE 2026-11-11 avail=40435847168
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-11..2026-11-11 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-11 (warm): rows=843811 completeness=source-count-matched bytes=114043272 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-11.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=843811 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=114043272
+seen=67512
+kept=8068
+2026-12-13T20:12:56Z REHYDRATE 2026-11-12 avail=40433274880
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-12..2026-11-12 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-12 (warm): rows=857611 completeness=source-count-matched bytes=116049295 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-12.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=857611 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=116049295
+seen=65741
+kept=8019
+2026-12-13T20:13:10Z REHYDRATE 2026-11-13 avail=40430538752
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-13..2026-11-13 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-13 (warm): rows=824533 completeness=source-count-matched bytes=111650437 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-13.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=824533 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=111650437
+seen=65866
+kept=0
+2026-12-13T20:13:22Z REHYDRATE 2026-11-17 avail=40429916160
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-17..2026-11-17 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-17 (warm): rows=920862 completeness=source-count-matched bytes=125209467 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-17.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=920862 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=125209467
+seen=66511
+kept=7855
+2026-12-13T20:13:35Z REHYDRATE 2026-11-18 avail=40427356160
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-18..2026-11-18 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-18 (warm): rows=901159 completeness=source-count-matched bytes=122134091 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-18.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=901159 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=122134091
+seen=64499
+kept=7762
+2026-12-13T20:13:53Z REHYDRATE 2026-11-19 avail=40424366080
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-19..2026-11-19 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-19 (warm): rows=1004059 completeness=source-count-matched bytes=136867157 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-19.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=1004059 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=136867157
+seen=67670
+kept=0
+2026-12-13T20:14:07Z REHYDRATE 2026-11-20 avail=40423550976
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-20..2026-11-20 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-20 (warm): rows=1109217 completeness=source-count-matched bytes=151341281 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-20.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=1109217 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=151341281
+seen=82981
+kept=9101
+2026-12-13T20:14:23Z REHYDRATE 2026-11-21 avail=40420360192
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-21..2026-11-21 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-21 (warm): rows=8068 completeness=source-count-matched bytes=1018266 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-21.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=8068 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=1018266
+seen=1700
+kept=0
+2026-12-13T20:14:25Z REHYDRATE 2026-11-22 avail=40420225024
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-22..2026-11-22 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-22 (warm): rows=467 completeness=source-count-matched bytes=66373 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-22.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=467 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=66373
+seen=8
+kept=0
+2026-12-13T20:14:28Z REHYDRATE 2026-11-23 avail=40420155392
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-23..2026-11-23 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-23 (warm): rows=1051696 completeness=source-count-matched bytes=144146430 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-23.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=1051696 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=144146430
+seen=86006
+kept=9360
+2026-12-13T20:14:41Z REHYDRATE 2026-11-24 avail=40417165312
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-24..2026-11-24 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-24 (warm): rows=929617 completeness=source-count-matched bytes=127012500 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-24.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=929617 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=127012500
+seen=76709
+kept=9246
+2026-12-13T20:14:55Z REHYDRATE 2026-11-25 avail=40414027776
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-25..2026-11-25 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-25 (warm): rows=1030554 completeness=source-count-matched bytes=141469134 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-25.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=1030554 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=141469134
+seen=79741
+kept=9429
+2026-12-13T20:15:12Z REHYDRATE 2026-11-26 avail=40410554368
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-26..2026-11-26 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-26 (warm): rows=162038 completeness=source-count-matched bytes=22603248 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-26.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=162038 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=22603248
+seen=4444
+kept=0
+2026-12-13T20:15:17Z REHYDRATE 2026-11-27 avail=40410234880
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-27..2026-11-27 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-27 (warm): rows=599929 completeness=source-count-matched bytes=81053785 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-27.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=599929 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=81053785
+seen=60433
+kept=9253
+2026-12-13T20:15:28Z REHYDRATE 2026-11-28 avail=40407420928
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-28..2026-11-28 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-28 (warm): rows=2345 completeness=source-count-matched bytes=327390 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-28.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=2345 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=327390
+seen=40
+kept=0
+2026-12-13T20:15:31Z REHYDRATE 2026-11-29 avail=40407236608
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-29..2026-11-29 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-29 (warm): rows=0 completeness=source-count-matched bytes=20 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-29.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=0 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=20
+seen=0
+kept=0
+2026-12-13T20:15:33Z REHYDRATE 2026-11-30 avail=40407109632
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-11-30..2026-11-30 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-11-30 (warm): rows=914000 completeness=source-count-matched bytes=124602121 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-11-30.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=914000 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=124602121
+seen=78964
+kept=9062
+2026-12-13T20:15:45Z REHYDRATE 2026-12-01 avail=40403947520
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-12-01..2026-12-01 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-12-01 (warm): rows=1018700 completeness=source-count-matched bytes=138506604 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-12-01.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=1018700 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=138506604
+seen=79546
+kept=9524
+2026-12-13T20:15:59Z REHYDRATE 2026-12-02 avail=40400719872
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-12-02..2026-12-02 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-12-02 (warm): rows=876295 completeness=source-count-matched bytes=119270495 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-12-02.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=876295 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=119270495
+seen=67804
+kept=9287
+2026-12-13T20:16:12Z REHYDRATE 2026-12-03 avail=40397721600
+[B75 rehydrate] table=xstock_bar_revision_event window=2026-12-03..2026-12-03 → /home/deploy/ic19c_p5w/raw
+[B75 rehydrate] manifest matches: warm=1 cold=0 labels=1
+[B75 rehydrate] 2026-12-03 (warm): rows=901204 completeness=source-count-matched bytes=122551263 checksum=OK → /home/deploy/ic19c_p5w/raw/xstock_bar_revision_event_2026-12-03.jsonl.gz
+[B75 rehydrate] DONE downloaded=1 skipped_cold=0 rows_proven=901204 rows_unproven=0 rows_checksum_mismatch=0 unproven_objects=0 mismatched_objects=0 total_bytes=122551263
+seen=71575
+kept=0
+2026-12-13T20:16:21Z END

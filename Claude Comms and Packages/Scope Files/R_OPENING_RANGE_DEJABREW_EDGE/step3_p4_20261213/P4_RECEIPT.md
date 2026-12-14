@@ -98,6 +98,25 @@ Why +100: expiry is the close of bar open+89 = content ≤ signal + 75 min, and 
 so exits need captured up to ≈ +90 min. (An earlier +80 cut was rejected for exactly that reason even though it also
 reproduced the entry coverage.)
 
+> ⚠️ **CORRECTION (appended 2026-12-13, after P5 measured the availability lag).** "+100 covers every exit" holds
+> for the **label-time** variant only. In the **availability** variant (xStock spot) a stop or target seen on bar L
+> is decided at label L + the first-visible lag of L+1 (max 1,024 s on Dec 7–11), so its fill quote is captured up
+> to label + 1,024 + 900 + 10 s. For an exit on the last bar (open+89) that is open + 121.2 min, past this window's
+> end (signal + 100 min) whenever the signal came **< 21.2 min after the open**: 235 of the 444 xStock spot longs
+> (k = 15…21 min). A clock expiry (content open+90 min) is decided by the clock, needs no lag, and is covered for
+> all 444. Entry coverage (this receipt's result) is unaffected. **Disposition: folded into P6** — before any
+> availability-variant exit is priced, re-extract those 235 keys' quotes over [signal + 100 min, open + 125 min]
+> (archive per `p4_job.sh`, hot per `hot_quotes`) and refuse, never mid-fill, any exit still outside.
+> `step3_p5_20261213/P5_NOTES.md` §1 holds the count.
+>
+> ⚠️ **SECOND CORRECTION (appended 2026-12-13, P6 design).** "+100 covers every exit" and "a clock expiry … is covered
+> for all 444" are also false on **EST dates for every group**: this window, and `hot_quotes_split.sql`, both stop at
+> **16:00Z captured**, which from 2026-11-02 (open 14:30Z) is open + 90 min, before any expiry fill. 168 of the 989
+> longs are on EST dates. Entry coverage as graded here (label-time decision instants) is unaffected: the latest entry
+> quote is captured by open + 75.2 min. An availability-variant xStock spot entry reaches open + 91.2 min captured on
+> the latest signals (label open+59 + 1,022.9 s + 900 s + 10 s), past 16:00Z on EST dates; P6's EST windows start at
+> 16:00Z and include it. **Disposition: folded into P6**, which now re-extracts 397 keys over all four groups (`step3_p6_20261213/P6_NOTES.md`).
+
 - rows_in 2,918,889 → rows_kept **1,988,383**, keys 989.
 - **Proof:** `p4_cover.py` on (window file + hot_quotes) reproduces `p4_cover989.csv` **byte-identical** (`cmp`,
   staging, 2026-12-13). Checked at [−60,+120], [−2,+80] and [−2,+100]; all identical.

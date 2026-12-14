@@ -53,6 +53,7 @@ import { isSignalProfitable, getROIDetails, getDynamicROIThreshold, getPerClassT
 // reorg-B2 (Piece A): shared central target-floor normalizer (applied at the VTS convergence point).
 import { GLOBAL_CONSTANTS } from '../strategies/strategy-helpers.js';
 import { evaluateGridForTagging } from '../core/calculations/venue-price-grid.js';
+import { KERNEL_DEFAULT_DI } from '../core/calculations/net-expectancy-kernel.js';
 import { resolveVenueGrid } from '../markets/venue-grid-resolver.js';
 import { normalizeAndGateTarget } from '../core/calculations/signal-target-normalizer.js';
 import { getPredictiveConfidence } from '../core/utils/score-calculator.js';
@@ -374,6 +375,7 @@ let patternRecognitionWarmedUp = false;
 // Batch 21: VTS evaluation diagnostics — imported from shared types
 import type { VTSEvalSnapshot, NullReasonBreakdown } from '../types/virtual-trade.interface.js';
 import { setNullReason, resetNullReason, getNullReason } from '../utils/null-reason-tracker.js';
+import { stampInput, type InputProvenance } from './input-provenance.js';
 // B-5 AMR (scope delta 6): VTS dials stay PINNED to the legacy stability path
 // forever - the AMR contribution to VTS is the at-open weather/mode STAMP
 // only. Lazy ref (not static import) to keep the module graph cycle-free.
@@ -897,6 +899,15 @@ interface OpenVirtualTrade {
   // typed-column promotion is Phase-25's call if the calibrator wants SQL.
   realDiAtOpen?: number | null;
   kernelDiInputAtOpen?: number;
+  // B-OUTCOME-CORPUS-CAPTURE P3 (OBJ-3): provenance beside each at-open input, so a study can tell a
+  // measured value from a stand-in. TWO DI flags because there are two DI inputs: `diAtOpen` is the
+  // trailing engine's stand-in, `kernelDiInputAtOpen` is what the EV kernel consumed. Record-only —
+  // the stand-in values above are unchanged and nothing decides on these flags.
+  diAtOpenProvenance?: InputProvenance;
+  kernelDiProvenance?: InputProvenance;
+  volNoiseAtOpenMeasured?: number | null;
+  volNoiseProvenance?: InputProvenance;
+  atrProvenance?: InputProvenance;
   netEvAtOpen?: number;
   predictedPwinAtOpen?: number;
   // B65.4 (2026-04-25): live ladder rung count, updated by the engine
@@ -1132,6 +1143,8 @@ export async function registerOpenShadowTrade(
   // Minimal exit-eval shell + the `shadow:true` marker (bundled into context jsonb
   // by splitTradeForPersist → drives the rehydration split). Sizing fields are
   // nominal: selection-quality reads the netPnl FRACTION + R-multiple, not dollars.
+  const _shadowAtr = stampInput(input.atrAtOpen, 0);
+  const _shadowDi = stampInput(input.diAtQueue, 50);
   const shadowTrade: OpenVirtualTrade = {
     id: tradeId,
     symbol: input.symbol,
@@ -1160,9 +1173,15 @@ export async function registerOpenShadowTrade(
     openedAt,
     executionContext: 'VTS',
     sourcePool: input.sourcePool ?? undefined,
-    atrAtOpen: input.atrAtOpen ?? 0,
-    diAtOpen: input.diAtQueue ?? 50,
+    // B-OUTCOME-CORPUS-CAPTURE P3: values unchanged (stampInput(...).used is the same `?? stand-in`);
+    // the provenance flags record which of them were measured. No kernel runs here, so no kernel-DI flag.
+    atrAtOpen: _shadowAtr.used as number,
+    diAtOpen: _shadowDi.used as number,
     volNoiseAtOpen: 0.3,
+    atrProvenance: _shadowAtr.provenance,
+    diAtOpenProvenance: _shadowDi.provenance,
+    volNoiseAtOpenMeasured: null,
+    volNoiseProvenance: 'defaulted',
     originalStopPrice: input.stopPrice,
     rungTargetHistory: [],
     // reorg-B4: the discriminator + the dedupe re-seed inputs. splitTradeForPersist
@@ -2549,6 +2568,10 @@ async function generatePhase10Signal(
     entryPriceBasis: _vtsEntryPriceBasis, exitSideBooked: true,
   });
 
+  // B-OUTCOME-CORPUS-CAPTURE P3: provenance of the kernel's DI input and of the record's ATR.
+  const _vtsKernelDi = stampInput(DI, KERNEL_DEFAULT_DI);
+  const _vtsAtr = stampInput(mceContext.indicators.atr);
+
   const openTrade: OpenVirtualTrade = {
     id: tradeId,
     symbol,
@@ -2661,12 +2684,22 @@ async function generatePhase10Signal(
     atrAtOpen: mceContext.indicators.atr,
     diAtOpen: 50,
     volNoiseAtOpen: 0.3,
+    // B-OUTCOME-CORPUS-CAPTURE P3 (OBJ-3): the trailing-engine stand-in above is a bare 50 ⇒ defaulted;
+    // VolNoise has no measured source on this path ⇒ defaulted; ATR has no stand-in on the record.
+    atrProvenance: _vtsAtr.provenance,
+    diAtOpenProvenance: 'defaulted',
+    volNoiseAtOpenMeasured: null,
+    volNoiseProvenance: 'defaulted',
     // P19-B8.5a (OBJ-2) + P19-B8.5b (#500): honest calibration snapshot. realDiAtOpen now
     // comes from the SCAN-BATCH CARRY (the direct source — supersedes the B8.5a pool read,
     // which was empty during pure-passive); kernelDiInputAtOpen records what the kernel
     // ACTUALLY consumed — post-#500 that IS the real DI (or honest-absent → kernel default).
     realDiAtOpen: propagatedDi ?? null,
-    kernelDiInputAtOpen: DI,                       // == propagatedDi post-#500 (proxy DELETED)
+    // B-OUTCOME-CORPUS-CAPTURE P3: written as the value the kernel USED — the carried DI, else the
+    // kernel's own documented default (KERNEL_DEFAULT_DI) — so the key is never
+    // silently absent; `kernelDiProvenance` says which. The kernel's input (`DI`) is NOT changed.
+    kernelDiInputAtOpen: _vtsKernelDi.used as number,
+    kernelDiProvenance: _vtsKernelDi.provenance,
     netEvAtOpen: _vtsPolicyDecision.chosenNetEV,   // the policy-selected EV the VTS gate used
     predictedPwinAtOpen: _vtsMtDecision.taker.pWin, // kernel taker-leg pWin (exposed, not recomputed)
     // B65.4.2: capture the original stop at trade-open time so it survives
@@ -3545,6 +3578,20 @@ async function archiveVtsExit(
         makerLimitPrice: trade.makerLimitPrice,
         makerPlacedAt: trade.makerPlacedAt,
         makerDeadline: trade.makerDeadline,
+        // B-OUTCOME-CORPUS-CAPTURE P4a (OBJ-4): the at-open inputs and their provenance, so a study reading the exit
+        // archive can tell a measured input from a stand-in. TWO DI inputs: `diAtOpen` is the trailing engine's
+        // stand-in, `kernelDiInputAtOpen` what the EV kernel consumed; `realDiAtOpen` is the lane's own DI where one
+        // existed (crypto direction-blind, xStock signed — never join it across classes). `volNoiseAtOpenMeasured`
+        // is deliberately NOT carried: no lane measures VolNoise today, so it is always null (pre-audit P4a).
+        // Record-only: nothing reads these back to decide anything.
+        kernelDiInputAtOpen: trade.kernelDiInputAtOpen,
+        kernelDiProvenance: trade.kernelDiProvenance,
+        diAtOpen: trade.diAtOpen,
+        diAtOpenProvenance: trade.diAtOpenProvenance,
+        realDiAtOpen: trade.realDiAtOpen,
+        volNoiseAtOpen: trade.volNoiseAtOpen,
+        volNoiseProvenance: trade.volNoiseProvenance,
+        atrProvenance: trade.atrProvenance,
       },
     });
   } catch (b70Err) {
@@ -5240,6 +5287,8 @@ export async function registerOpenVtsTrade(input: RegisterOpenVtsTradeInput): Pr
   const resolvedGlobalFriction = input.globalFriction ?? undefined;
   const resolvedGlobalDirectionalBias = input.globalDirectionalBias ?? undefined;
   const resolvedGlobalDirectionalBiasScore = input.globalDirectionalBiasScore ?? undefined;
+  const _regKernelDi = stampInput(input.kernelDiInputAtOpen, KERNEL_DEFAULT_DI);
+  const _regAtr = stampInput(input.atrAtOpen);
 
   const openTrade: OpenVirtualTrade = {
     id: tradeId,
@@ -5254,7 +5303,10 @@ export async function registerOpenVtsTrade(input: RegisterOpenVtsTradeInput): Pr
     entryFeeRate: input.entryFeeRate,
     // P19-B8.5a (OBJ-2): calibration-snapshot passthrough (xstock-lane parity).
     realDiAtOpen: input.realDiAtOpen,
-    kernelDiInputAtOpen: input.kernelDiInputAtOpen,
+    // B-OUTCOME-CORPUS-CAPTURE P3: the value the kernel USED (the lane DI, else KERNEL_DEFAULT_DI),
+    // never silently absent, with its provenance. The caller's kernel input itself is not touched.
+    kernelDiInputAtOpen: _regKernelDi.used as number,
+    kernelDiProvenance: _regKernelDi.provenance,
     netEvAtOpen: input.netEvAtOpen,
     predictedPwinAtOpen: input.predictedPwinAtOpen,
     ...(input.state === 'pending' ? {
@@ -5316,6 +5368,11 @@ export async function registerOpenVtsTrade(input: RegisterOpenVtsTradeInput): Pr
     atrAtOpen: input.atrAtOpen,
     diAtOpen: 50,
     volNoiseAtOpen: 0.3,
+    // B-OUTCOME-CORPUS-CAPTURE P3: bare stand-ins above ⇒ defaulted; ATR carries no stand-in here.
+    atrProvenance: _regAtr.provenance,
+    diAtOpenProvenance: 'defaulted',
+    volNoiseAtOpenMeasured: null,
+    volNoiseProvenance: 'defaulted',
     originalStopPrice: input.stopLoss,
     rungTargetHistory: [],
     // B-NEW-22 resolved context fields (default to inline-resolution if caller omitted).

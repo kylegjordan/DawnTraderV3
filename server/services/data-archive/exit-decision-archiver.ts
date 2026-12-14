@@ -15,6 +15,7 @@
 
 import { enqueueArchiveRow, registerArchiveTable } from './archive-batch-writer.js';
 import { getArchiveConfig } from './archive-config.js';
+import { recordExitArchiveAttempt } from './outcome-corpus-ledger.js'; // B-OUTCOME-CORPUS-CAPTURE P4e
 import type { RunMode } from '../run-mode-controller.js'; // ITEM-4 step 2: carried tag (D1)
 
 const TABLE = 'exit_decision_archive';
@@ -89,11 +90,6 @@ export interface ExitDecisionArchiveInput {
 }
 
 export function archiveExitDecision(input: ExitDecisionArchiveInput): void {
-  const cfg = getArchiveConfig();
-  if (!cfg.exitDecisionEnabled) return;
-
-  ensureExitDecisionArchiverRegistered();
-
   const capturedAt =
     input.capturedAt instanceof Date
       ? input.capturedAt
@@ -101,7 +97,17 @@ export function archiveExitDecision(input: ExitDecisionArchiveInput): void {
       ? new Date(input.capturedAt)
       : new Date();
 
-  enqueueArchiveRow(TABLE, {
+  // B-OUTCOME-CORPUS-CAPTURE P4e: every attempt is counted per minute per source, kill-switch refusals included, so a
+  // dropped exit record is visible in outcome_corpus_capture_ledger instead of reading as a trade that never closed.
+  const cfg = getArchiveConfig();
+  if (!cfg.exitDecisionEnabled) {
+    recordExitArchiveAttempt(input.source, capturedAt.getTime(), 'kill_switch_off');
+    return;
+  }
+
+  ensureExitDecisionArchiverRegistered();
+
+  const enqueued = enqueueArchiveRow(TABLE, {
     captured_at: capturedAt,
     trade_id: input.tradeId,
     symbol: input.symbol,
@@ -121,6 +127,7 @@ export function archiveExitDecision(input: ExitDecisionArchiveInput): void {
     dbs_at_entry: input.dbsAtEntry ?? null,
     dbs_at_exit: input.dbsAtExit ?? null,
     atr_at_exit: input.atrAtExit ?? null,
-    state_snapshot: { schema_version: 1, ...(input.stateSnapshot ?? {}) },
+    state_snapshot: { ...(input.stateSnapshot ?? {}), schema_version: 2 }, // B-OUTCOME-CORPUS-CAPTURE P4c: v2 = at-open inputs + provenance; after the spread so no caller can override it
   });
+  recordExitArchiveAttempt(input.source, capturedAt.getTime(), enqueued ? 'enqueued' : 'not_enqueued');
 }

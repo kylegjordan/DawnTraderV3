@@ -15,6 +15,18 @@
  *     via duckdb). Otherwise relabel results for those dates will silently
  *     fall to path 2 (`requires_ohlc_backfill=true`).
  *
+ * ⚠️  B-OUTCOME-CORPUS-CAPTURE P2d: the nightly disk-file job moves
+ *     `logs/virtual_trades/<YYYY-MM-DD>.json` days older than
+ *     `data_lifecycle.disk_file_hot_days_virtual_trades` (92) off the disk to
+ *     WARM. A moved day is simply ABSENT here — this runner skips a missing
+ *     file without a word (`fs.existsSync` below returns []). BEFORE running
+ *     over a date range older than that window, restore the day files first:
+ *         npx tsx server/scripts/b75-rehydrate.ts --disk-file \
+ *           --table disk_file.virtual_trades --from <date> --to <date> --out /tmp/r/
+ *     then copy the restored day files into `logs/virtual_trades/` for the
+ *     run (this runner reads only that folder), and remove the copies after
+ *     the run and before the next nightly tiering run (cron `45 2 * * *`).
+ *
  * Re-classifies historical VTS closed trades under the current B62-post-audit
  * regime classifier and populates `b62_retroactive_labels` with the original
  * vs retroactive comparison.

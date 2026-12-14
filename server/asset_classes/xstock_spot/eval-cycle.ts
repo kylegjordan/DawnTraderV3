@@ -1226,11 +1226,13 @@ export async function evaluateXstockPairForVTS(
           entryFillPolicy: _xEntryFillPolicy,
           entryFeeRate: _xEffectiveMode === 'maker' ? _xFriction.feeRateMaker : _xFriction.feeRateTaker,
           // P19-B8.5a (OBJ-2, FIX-2): honest calibration snapshot (xstock lane — crypto parity).
-          // realDiAtOpen: the FX5 pool is crypto-only, so xStock has NO real-DI source today —
-          // honest NULL by construction, never fabricated (the xStock EV-input gap is the known
-          // reorg-B3 RUNNING_ISSUES item; a future xStock DI source fills this without a schema change).
-          realDiAtOpen: null,
-          kernelDiInputAtOpen: DI,                        // the proxy the kernel actually consumed
+          // B-OUTCOME-CORPUS-CAPTURE P3 (A14): xStock HAS a lane-native real DI since P19-B8.5b (#500) —
+          // the IMF's own computed DI (`laneRealDi`, above), which is also what the kernel consumed as
+          // `DI`. It was hardcoded null here under a pre-#500 comment. Record-only: no decision reads it.
+          // ⚠ It is the SIGNED-direction formula, not crypto's direction-blind straightness (see the
+          // FLAGGED note at the `const DI = laneRealDi` line) — never join it across classes.
+          realDiAtOpen: laneRealDi ?? null,
+          kernelDiInputAtOpen: DI,                        // the lane DI the kernel consumed (not a proxy since #500); undefined ⇒ the record writes the kernel default + 'defaulted'
           netEvAtOpen: _xPolicyDecision.chosenNetEV,      // the policy-selected EV the floor gated on
           predictedPwinAtOpen: _xMtDecision.taker.pWin,   // kernel taker-leg pWin (exposed)
           ...(_xPendingMaker ? {

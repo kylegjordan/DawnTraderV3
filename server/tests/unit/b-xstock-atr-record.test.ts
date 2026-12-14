@@ -77,7 +77,9 @@ describe('T2 — P2: atr_at_open is written only for a positive finite ATR', () 
     expect(ENGINE).toMatch(/\.\.\.atrAtOpenStamp\(\(signal as any\)\?\.metadata\?\.atr\),/);
     expect(ENGINE).not.toMatch(/atr_at_open: \(signal as any\)\?\.metadata\?\.atr \?\? 0/);
     // the exit check still reads an absent key as 0, so a no-ATR open keeps the TEC floor (T3 covers the branch)
-    expect(ENGINE).toMatch(/const atrAtOpen = metadata\?\.atr_at_open \? parseFloat\(metadata\.atr_at_open\) : 0;/);
+    // B-OUTCOME-CORPUS-CAPTURE P3: the read is now nullish (readMeasuredOr), still 0 for an absent key — identical
+    // for ATR because the writer above never stores a 0.
+    expect(ENGINE).toMatch(/const atrAtOpen = readMeasuredOr\(metadata\?\.atr_at_open, 0\);/);
   });
 });
 
@@ -257,7 +259,7 @@ describe('T6 — P4/P5: the exit record, C-2 and C-3', () => {
       const [rowStale, rowFresh] = enqueue.mock.calls.map(c => c[1]);
       expect(rowStale.atr_at_exit).toBeNull();
       expect(rowStale.atr_at_exit).not.toBe(0);
-      expect(rowStale.state_snapshot).toMatchObject({ schema_version: 1, atrAtOpen: 1.9, atrAtExitSource: 'mce_context_stale', atrAtExitStaleValue: 2.05 });
+      expect(rowStale.state_snapshot).toMatchObject({ schema_version: 2, atrAtOpen: 1.9, atrAtExitSource: 'mce_context_stale', atrAtExitStaleValue: 2.05 });
       expect(rowFresh.atr_at_exit).toBe(2.05);
       expect(rowFresh.state_snapshot).toMatchObject({ atrAtExitSource: 'mce_context', atrAtExitAsOf: now - 1_000 });
       vi.doUnmock('../../services/data-archive/archive-batch-writer.js');

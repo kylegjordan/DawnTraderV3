@@ -74,6 +74,12 @@ const DEFAULT_MAX_PWIN = 0.60;
 const DEFAULT_DI_PWIN_FACTOR = 200;
 
 /**
+ * The DI the kernel uses when the caller passes none. Exported so a record of "what the kernel consumed"
+ * names this one value instead of copying the literal (B-OUTCOME-CORPUS-CAPTURE P3).
+ */
+export const KERNEL_DEFAULT_DI = 50;
+
+/**
  * Pure math kernel for Net Expectancy calculation.
  * 
  * This function performs ONLY the core math with zero side effects.
@@ -88,7 +94,7 @@ export function computeNetExpectancyKernel(input: NetExpectancyKernelInput): Net
     stopPrice,
     targetPrice,
     totalFriction,
-    DI = 50,
+    DI = KERNEL_DEFAULT_DI,
     sourcePool,
     dbsScore,
     minPWin = DEFAULT_MIN_PWIN,

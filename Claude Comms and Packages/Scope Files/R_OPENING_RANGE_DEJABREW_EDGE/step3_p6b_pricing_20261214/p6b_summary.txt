@@ -1,0 +1,207 @@
+== provenance ==
+script /home/deploy/ic19c_p6b/in/p6b_price.py sha256=2965b1ceede60459ad6bcd628a1987c4914cb60f02a6a5adc7596882aa5023c4 git_blob=78d23005d653286dbedf4ca5179ba71b7517cf4c bytes=43437
+utc_start 2026-12-14T03:03:14Z python 3.12.3
+input rerun2 in/rerun2_trades.csv sha256=dde8ca405305ffb7cd2fe257207255a1de5e772621cee86a809b0d12f7e2e167 bytes=573323 eol=LF
+input cover989 in/p4_cover989.csv sha256=274cd82b2fe24c98d5b9d330e90a89eb683d8b1f4e69af202a2cba8dcaf64fa9 bytes=122960 eol=LF
+input p4_keys in/p4_keys.csv sha256=cb768971d8bc29b5f3f6671f3c824357065737f8be038cec0e4b911454e909f8 bytes=38857 eol=LF
+input hot_keys in/hot_keys.csv sha256=0a73035fa3dfb54f6c6a75939267d40d34b91b1925b7d7e4c781abd40fcd91a2 bytes=5536 eol=LF
+input p4_need in/p4_need.csv sha256=e89eae6fa253ddff556cd3468c16593d14295fa2c4596f63bc627dd68fc8f7ef bytes=19927 eol=LF
+input p4_objects in/p4_objects.csv sha256=5a6bb6b89a8ab615b99522a04386bb7eee695aa8522bd89a7c9e4fdfeb00c59e bytes=25982 eol=LF
+input p6_keys in/p6_keys.csv sha256=2eff919d96e0c6b06add734d03f106fee24d4f0ddd72d87d9d3456d0e91433a5 bytes=56771 eol=LF
+input p6_objects in/p6_objects.csv sha256=f64271376bd0ed867c2c28b26aa3f8afcaa7fe663f7cc144e9b619f9f850b479 bytes=13897 eol=LF
+input resid in/resid_bps.txt sha256=711d86ab555016c00ad11433a05c3b84e7d8a60487ae264cbcceca760c6eafa3 bytes=1915 eol=LF
+input revisions in/revisions.csv.gz sha256=e0672e05f0deaa712ace3f665a5138f9c68f666b3fe82338b17aae132235def2 bytes=15049079 content_sha256=1bde772bbcc4cb18d85adde1079d6da524ecd0326c332fee8c1ddfb957348508 eol=CRLF
+input warm_dates in/p5w_dates.txt sha256=ab4aae8fcb811bd1c762774f0974c8bb3cd373d6ea958388af4d2f1ad181720a bytes=319 eol=LF
+input quotes /home/deploy/ic19c_keep/quotes_merged.csv.gz sha256=1347765383746a6182e768d227cca621e2713fd184f13f1e54a3d20b61bbe78d bytes=27532595 content_sha256=2603a07e2f3e231f40bea24c5e38415f8f28f3a7d01ca5fd77d09ee6332bb629 eol=LF
+input bars[0] /home/deploy/kd179/archive_bars.csv sha256=cb868ed8d20369a80212367616a1664eff1496e43c0d1a61f67686edca14bbf9 bytes=84425297 eol=CRLF
+input bars[1] in/p2b_gap_bars.csv sha256=bd29e0a2c0537f3626c52f293168602f232043efa8e477e7debb1f2920df718a bytes=738055 eol=LF
+input bars[2] /home/deploy/kd179/live_crypto_perp.csv sha256=1d1189687591b413fe172e9b7a579fa1da418dbb9feb1317c0bda1ddd38258c9 bytes=1937305 eol=LF
+input bars[3] /home/deploy/kd179/live_crypto_spot.csv sha256=96a6d3ae981ab1752b8d19f510239b1e0dfb81a054debbc344750a72ef7ef212 bytes=2443876 eol=LF
+input bars[4] /home/deploy/kd179/live_xstock_perp.csv sha256=e3148603d29134832c3b7277de8c0680e5d15147299fcb9eada21762298e7e78 bytes=8021305 eol=LF
+input bars[5] /home/deploy/kd179/live_xstock_spot.csv sha256=eceed0823211c5ca74e6b6ff2fb9f805bad72219f09fae396dc70f2d9b0fe35e bytes=8543712 eol=LF
+
+== S0 population ==
+EXPECT cover989 rows: 989 | GOT 989
+EXPECT cover989 groups: {'xStock spot': 444, 'xStock perp': 371, 'crypto spot': 128, 'crypto perp': 46} | GOT {'xStock spot': 444, 'xStock perp': 371, 'crypto spot': 128, 'crypto perp': 46}
+EXPECT bar basis (bar-side, 19a): {'source-count-matched': 830, 'live-table': 159} | GOT {'source-count-matched': 830, 'live-table': 159}
+EXPECT p4_keys: 867 | GOT 867
+EXPECT hot_keys: 122 | GOT 122
+key split: 867 archive + 122 hot = 989, disjoint, equal to the cover989 keys
+
+== S2 bars (kd179 loader, filtered to the 989 keys after its exchange check) ==
+rows dropped for an unexpected exchange: 0
+rows outside the 989 keys (not loaded): 544653
+duplicate minutes across inputs WITHIN THE 989 KEYS ONLY: 0 (differing values: 0); first copy kept
+
+== S2 controls (both must pass before anything is priced) ==
+EXPECT control 1 (re-walk reproduces rerun2 signal_t, entry, hi, lo, a_gross, b_status, b_gross; string-equal): 0 | GOT 0
+EXPECT 19a b_status over the 989: {'stop': 199, 'target': 200, 'expiry': 590} | GOT {'expiry': 590, 'target': 200, 'stop': 199}
+EXPECT control 2 (stop/target trades: crossing bars in [entry bar, exit bar)): 0 | GOT 0
+expiry trades whose o+89 bar is missing (19a priced lastc): 0
+exit-bar offset (exit bar - entry bar, minutes) per group x b_status:
+  xStock spot  stop   n=71 min=1 p25=15 median=28 p75=41 max=68 | 1:1 2:1 4:2 5:1 7:1 9:2 10:1 11:2 12:1 13:2 14:4 15:2 16:1 18:1 21:1 22:1 23:1 24:3 25:4 26:1 28:4 29:1 30:2 32:2 34:3 35:2 36:1 38:1 39:1 40:2 41:4 42:1 44:1 48:2 53:2 54:1 55:1 56:1 59:1 60:2 62:1 65:1 68:1
+  xStock spot  target n=78 min=1 p25=12 median=28.5 p75=43 max=73 | 1:1 3:1 6:3 7:2 8:2 10:3 11:6 12:3 13:1 14:1 15:3 17:1 18:1 19:1 20:4 23:1 24:2 25:1 28:2 29:1 30:1 32:3 34:4 35:1 36:1 37:1 38:1 39:2 41:1 42:3 43:1 45:2 46:1 48:1 49:1 50:1 52:2 53:2 54:2 56:1 57:1 58:1 59:1 62:1 71:1 73:1
+  xStock spot  expiry n=295 min=30 p25=52 median=65 p75=71 max=73 | 30:1 31:5 32:1 33:2 34:4 35:4 36:2 37:3 38:4 39:1 40:1 41:4 42:4 43:3 44:5 45:4 46:4 47:3 48:3 49:1 50:8 51:4 52:4 53:3 54:1 55:4 56:4 57:6 58:8 59:9 60:9 61:5 62:10 63:5 64:4 65:9 66:8 67:8 68:7 69:13 70:16 71:20 72:24 73:47
+  xStock perp  stop   n=62 min=1 p25=14 median=22.5 p75=41 max=73 | 1:1 5:3 6:3 7:2 8:1 9:4 12:1 14:5 16:1 17:2 18:2 19:1 20:3 22:2 23:1 24:1 25:1 26:2 27:1 30:2 33:3 35:1 37:1 38:2 41:1 44:3 46:1 47:1 50:1 51:2 55:1 56:1 59:2 62:1 70:1 73:1
+  xStock perp  target n=68 min=0 p25=12 median=20.5 p75=35 max=61 | 0:1 2:2 5:2 7:2 8:2 9:5 10:1 11:2 12:3 13:1 14:2 15:3 16:2 17:2 18:1 19:1 20:2 21:2 22:1 24:2 26:2 27:2 30:2 31:1 32:1 34:3 35:1 37:1 38:1 40:3 43:1 44:2 49:2 50:2 51:1 54:1 60:1 61:2
+  xStock perp  expiry n=241 min=29 p25=51 median=63 p75=70 max=73 | 29:3 30:2 31:1 32:3 33:2 34:1 35:1 36:2 37:4 38:3 39:2 40:1 41:2 42:1 43:5 44:4 45:2 46:3 47:3 48:8 49:5 50:2 51:5 52:4 53:4 54:4 55:2 56:6 57:6 58:4 59:9 60:5 61:3 62:7 63:6 64:5 65:9 66:5 67:8 68:8 69:13 70:12 71:6 72:21 73:29
+  crypto spot  stop   n=48 min=4 p25=13 median=24.0 p75=38 max=62 | 4:1 6:1 7:3 8:2 9:2 10:1 12:2 13:1 14:3 16:1 17:1 20:2 23:1 24:4 26:1 30:1 31:2 32:2 33:1 35:2 37:1 38:1 39:1 42:3 43:1 44:1 45:1 49:1 56:1 57:1 59:1 62:1
+  crypto spot  target n=39 min=3 p25=15 median=23 p75=39 max=60 | 3:3 4:2 5:3 6:1 15:4 16:1 19:2 20:1 22:1 23:2 24:1 28:1 33:2 34:1 35:1 36:2 38:1 39:2 45:1 46:1 48:1 49:1 50:1 54:1 58:1 60:1
+  crypto spot  expiry n=41 min=37 p25=57 median=65 p75=71 max=73 | 37:1 39:2 46:2 47:2 50:1 52:1 57:2 58:1 59:1 61:2 62:2 64:2 65:2 66:1 67:1 68:1 69:2 70:2 71:5 72:3 73:5
+  crypto perp  stop   n=18 min=6 p25=12 median=25.0 p75=40 max=61 | 6:1 7:1 9:1 11:1 12:1 13:1 17:1 20:2 30:1 33:1 35:1 39:1 40:1 42:1 43:1 45:1 61:1
+  crypto perp  target n=15 min=4 p25=16 median=20 p75=34 max=60 | 4:1 6:1 15:2 16:1 18:1 20:2 21:1 22:1 31:1 34:1 35:1 58:1 60:1
+  crypto perp  expiry n=13 min=32 p25=47 median=62 p75=71 max=72 | 32:1 38:1 39:1 47:1 57:1 61:1 62:1 65:1 68:1 71:3 72:1
+
+== S4 extraction spans (reconstructed from the P4 and P6 records) ==
+p4_need rows whose completeness_basis differs from p4_objects/p6_objects (band source = the objects): 0
+EXPECT p4 archive keys with no covering p4_need object: 0 | GOT 0
+EXPECT p6 archive keys whose object is not in p6_objects: 0 | GOT 0
+products with spans: 18 | spans: 1386 | merged intervals: 989
+
+== S4 quotes (merged file; candidate = bid > 0 AND ask > 0 AND bid < ask) ==
+merged rows read: 2320283
+EXPECT merged rows (P6 receipt): 2320283 | GOT 2320283
+EXPECT quote rows outside the reconstructed extraction spans: 0 | GOT 0
+zero-side rejects per group (empty side): 0
+zero-side rejects per group (a side <= 0): {'xStock perp': 1}
+  zero-side row ('xstock_perp_ticker_snap', 'PF_AAPLXUSD', '2026-05-20 13:51:19.171Z', '0.00000000', '302.00000000')
+EXPECT zero-side rows (Langston census: PF_AAPLXUSD 2026-05-20 13:51:19.171Z): 1 | GOT 1
+locked / crossed (bid >= ask) per group and symbol:
+  xStock spot  AAPL/USD     locked=22 crossed=23 worst_bps(mid)=6.10 worst_bps(ask)=6.10 at 2026-05-27 14:22:57.814Z
+  xStock spot  GOOGL/USD    locked=0 crossed=15 worst_bps(mid)=5.21 worst_bps(ask)=5.21 at 2026-11-10 16:30:05.046Z
+  xStock spot  NVDA/USD     locked=108 crossed=56 worst_bps(mid)=5.63 worst_bps(ask)=5.63 at 2026-10-23 15:01:11.761Z
+  xStock spot  QQQ/USD      locked=110 crossed=112 worst_bps(mid)=4.00 worst_bps(ask)=4.01 at 2026-10-21 15:40:36.105Z
+  xStock spot  SPCX/USD     locked=8 crossed=5 worst_bps(mid)=8.41 worst_bps(ask)=8.42 at 2026-09-22 15:34:34.035Z
+  xStock spot  SPY/USD      locked=283 crossed=264 worst_bps(mid)=8.73 worst_bps(ask)=8.74 at 2026-06-29 14:30:46.788Z
+  xStock spot  TSLA/USD     locked=3 crossed=8 worst_bps(mid)=8.83 worst_bps(ask)=8.83 at 2026-06-11 14:05:17.806Z
+EXPECT locked/crossed rows: {'xStock spot locked': 534, 'xStock spot crossed': 483} | GOT {'xStock spot locked': 534, 'xStock spot crossed': 483}
+worst locked/crossed: TSLA/USD 2026-06-11 14:05:17.806Z 8.83 bps (mid) / 8.83 bps (ask); Langston census: TSLA/USD 2026-06-11 14:05:17.806Z 8.83 bps
+products whose rows were not strictly time-ordered in the file (re-sorted): 0
+median gap between consecutive candidates (s), group | per symbol:
+  xStock spot  group=1.064 n=1351459 | AAPL/USD=1.050 ANT/USD=4.096 GOOGL/USD=1.072 NVDA/USD=1.040 QQQ/USD=1.055 SPCX/USD=4.008 SPY/USD=1.060 TSLA/USD=1.099
+  xStock perp  group=4.000 n=783454 | PF_AAPLXUSD=2.778 PF_GOOGLXUSD=4.001 PF_NVDAXUSD=2.308 PF_QQQXUSD=4.000 PF_SPYXUSD=2.992 PF_TSLAXUSD=4.001
+  crypto spot  group=4.652 n=155764 | BTC/USD=4.456 ETH/USD=5.198
+  crypto perp  group=10.154 n=27600 | PF_ETHUSD=10.182 PF_XBTUSD=10.137
+
+== S6 residual gate (> 1.0 bps => uncovered) ==
+  crypto_perp_ticker_snap    PF_ETHUSD    resid@class=0.00 resid@ownfit=0.00
+  crypto_perp_ticker_snap    PF_XBTUSD    resid@class=0.00 resid@ownfit=0.00
+  crypto_spot_ticker_snap    BTC/USD      resid@class=0.00 resid@ownfit=0.00
+  crypto_spot_ticker_snap    ETH/USD      resid@class=0.00 resid@ownfit=0.00
+  xstock_perp_ticker_snap    PF_AAPLXUSD  resid@class=0.74 resid@ownfit=0.39
+  xstock_perp_ticker_snap    PF_GOOGLXUSD resid@class=0.46 resid@ownfit=0.01
+  xstock_perp_ticker_snap    PF_NVDAXUSD  resid@class=0.00 resid@ownfit=0.00
+  xstock_perp_ticker_snap    PF_QQQXUSD   resid@class=0.36 resid@ownfit=0.25
+  xstock_perp_ticker_snap    PF_SPYXUSD   resid@class=0.90 resid@ownfit=0.49
+  xstock_perp_ticker_snap    PF_TSLAXUSD  resid@class=0.76 resid@ownfit=0.00
+  xstock_spot_ticker_snap    AAPL/USD     resid@class=0.22 resid@ownfit=0.22
+  xstock_spot_ticker_snap    ANT/USD      resid@class=0.50 resid@ownfit=0.50
+  xstock_spot_ticker_snap    GOOGL/USD    resid@class=0.00 resid@ownfit=0.00
+  xstock_spot_ticker_snap    NVDA/USD     resid@class=0.34 resid@ownfit=0.34
+  xstock_spot_ticker_snap    QQQ/USD      resid@class=0.02 resid@ownfit=0.02
+  xstock_spot_ticker_snap    SPCX/USD     resid@class=0.64 resid@ownfit=0.64
+  xstock_spot_ticker_snap    SPY/USD      resid@class=0.00 resid@ownfit=0.00
+  xstock_spot_ticker_snap    TSLA/USD     resid@class=0.05 resid@ownfit=0.05
+
+== P4 cross-check (p4_cover.py rule on the merged file: zero-side filter only, same-day list) ==
+EXPECT cross-check decision_instant mismatches: 0 | GOT 0
+EXPECT cross-check covered-flag mismatches vs cover989: 0 | GOT 0
+EXPECT cross-check gap_s mismatches on covered legs: 0 | GOT 0
+cross-check gap_s differences on uncovered legs (P6 rows now in the file can sit after the window): 0
+
+== S3 revisions (MEASURED arm) ==
+EXPECT warm dates: 29 | GOT 29
+revision rows 239570, rejected 0, duplicate (symbol, bar, seq) 0 (differing 0)
+
+== S3 reach (ASSUMED arm, all 444 xStock spot longs) ==
+signal offset (L - o): min=15 median=21.0 max=58
+19a b_status, these 444: {'expiry': 295, 'target': 78, 'stop': 71}
+EXPECT 19a b_status, xStock spot: {'expiry': 295, 'target': 78, 'stop': 71} | GOT {'expiry': 295, 'target': 78, 'stop': 71}
+p50 904.5 s: mean 19a walk 64.0 bars, mean reachable 32.0; <=5 reachable 19; none 6; 19a exit bar unreachable by 19a b_status {'expiry': 295, 'target': 39, 'stop': 28}
+EXPECT reach p50 904.5 s <=5: 19 | GOT 19
+EXPECT reach p50 904.5 s none: 6 | GOT 6
+bound 986 s: mean 19a walk 64.0 bars, mean reachable 30.1; <=5 reachable 26; none 9; 19a exit bar unreachable by 19a b_status {'expiry': 295, 'target': 40, 'stop': 29}
+EXPECT reach bound 986 s <=5: 26 | GOT 26
+EXPECT reach bound 986 s none: 9 | GOT 9
+
+== pricing ==
+
+== S3 MEASURED arm ==
+EXPECT MEASURED longs (29 warm dates): 105 | GOT 105
+refusals: 0
+EXPECT as-of-t re-read of signal, hi, lo equal to final: 105 | GOT 105
+non-monotone D(k) steps in the walks: 0
+b_status (MEASURED walk): {'expiry': 83, 'stop': 13, 'target': 9} | 19a for the same trades: {'expiry': 74, 'target': 18, 'stop': 13}
+19a stop/target exit bar not tested by the MEASURED walk: {'target': 12, 'stop': 1}
+C-6: tested walk bars 3227; as-of revision != final revision 0; as-of != final bar 0; trades whose exit would move on final bars 0
+
+== S3 ASSUMED arm (339 longs) ==
+ASSUMED_p50 b_status: {'expiry': 238, 'target': 52, 'stop': 49} | 19a stop/target exit bar not tested: {'target': 27, 'stop': 27}
+ASSUMED_986 b_status: {'expiry': 239, 'target': 51, 'stop': 49} | 19a stop/target exit bar not tested: {'target': 27, 'stop': 28}
+
+== coverage (counts only; no returns) ==
+EXPECT trade rows (989 x variants x arms): 2587 | GOT 2587
+rows per group x variant x arm: {('xStock spot', 'label', 'primary'): 444, ('xStock spot', 'end', 'primary'): 444, ('xStock spot', 'avail', 'ASSUMED_p50'): 339, ('xStock spot', 'avail', 'ASSUMED_986'): 339, ('xStock spot', 'avail', 'MEASURED'): 105, ('xStock perp', 'end', 'primary'): 371, ('xStock perp', 'end', 'sens_m10'): 371, ('crypto spot', 'end', 'primary'): 128, ('crypto perp', 'end', 'primary'): 46}
+leg statuses: {'covered': 7731, 'uncovered': 30}
+EXPECT legs outside extraction: 0 | GOT 0
+EXPECT residual gate failures: 0 | GOT 0
+group | variant | arm | pair | band | n | covered | uncovered: window / extraction / residual / refused / not_priced | leg class (group) cadence/gap/no quote | (symbol) | disagree | displaced legs
+xStock spot | avail | ASSUMED_986 | A | source-count-matched | 61 | 61 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock spot | avail | ASSUMED_986 | A | unverified-legacy | 273 | 273 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock spot | avail | ASSUMED_986 | A | gate-deployed-unrecorded | 5 | 5 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock spot | avail | ASSUMED_986 | B | source-count-matched | 61 | 61 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock spot | avail | ASSUMED_986 | B | unverified-legacy | 273 | 273 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 1
+xStock spot | avail | ASSUMED_986 | B | gate-deployed-unrecorded | 5 | 5 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock spot | avail | ASSUMED_p50 | A | source-count-matched | 61 | 60 | 1 / 0 / 0 / 0 / 0 | 0/1/0 | 0/1/0 | 0 | 0
+xStock spot | avail | ASSUMED_p50 | A | unverified-legacy | 273 | 273 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock spot | avail | ASSUMED_p50 | A | gate-deployed-unrecorded | 5 | 5 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock spot | avail | ASSUMED_p50 | B | source-count-matched | 61 | 60 | 1 / 0 / 0 / 0 / 0 | 0/1/0 | 0/1/0 | 0 | 0
+xStock spot | avail | ASSUMED_p50 | B | unverified-legacy | 273 | 273 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 1
+xStock spot | avail | ASSUMED_p50 | B | gate-deployed-unrecorded | 5 | 5 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock spot | avail | MEASURED | A | hot | 38 | 38 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock spot | avail | MEASURED | A | source-count-matched | 67 | 67 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock spot | avail | MEASURED | B | hot | 38 | 38 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock spot | avail | MEASURED | B | source-count-matched | 67 | 67 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock spot | end | primary | A | hot | 38 | 38 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock spot | end | primary | A | source-count-matched | 128 | 128 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock spot | end | primary | A | unverified-legacy | 273 | 273 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 1
+xStock spot | end | primary | A | gate-deployed-unrecorded | 5 | 5 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock spot | end | primary | B | hot | 38 | 38 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock spot | end | primary | B | source-count-matched | 128 | 128 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock spot | end | primary | B | unverified-legacy | 273 | 273 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 1
+xStock spot | end | primary | B | gate-deployed-unrecorded | 5 | 5 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock spot | label | primary | A | hot | 38 | 38 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock spot | label | primary | A | source-count-matched | 128 | 128 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock spot | label | primary | A | unverified-legacy | 273 | 272 | 1 / 0 / 0 / 0 / 0 | 0/1/0 | 0/1/0 | 0 | 2
+xStock spot | label | primary | A | gate-deployed-unrecorded | 5 | 5 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock spot | label | primary | B | hot | 38 | 38 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock spot | label | primary | B | source-count-matched | 128 | 128 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 1
+xStock spot | label | primary | B | unverified-legacy | 273 | 272 | 1 / 0 / 0 / 0 / 0 | 0/1/0 | 0/1/0 | 0 | 1
+xStock spot | label | primary | B | gate-deployed-unrecorded | 5 | 5 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock perp | end | primary | A | hot | 64 | 64 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock perp | end | primary | A | source-count-matched | 111 | 111 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock perp | end | primary | A | unverified-legacy | 196 | 193 | 3 / 0 / 0 / 0 / 0 | 0/1/3 | 0/1/3 | 0 | 0
+xStock perp | end | primary | B | hot | 64 | 64 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock perp | end | primary | B | source-count-matched | 111 | 111 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock perp | end | primary | B | unverified-legacy | 196 | 193 | 3 / 0 / 0 / 0 / 0 | 0/1/3 | 0/1/3 | 0 | 0
+xStock perp | end | sens_m10 | A | hot | 64 | 64 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock perp | end | sens_m10 | A | source-count-matched | 111 | 111 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock perp | end | sens_m10 | A | unverified-legacy | 196 | 194 | 2 / 0 / 0 / 0 / 0 | 0/0/3 | 0/0/3 | 0 | 0
+xStock perp | end | sens_m10 | B | hot | 64 | 64 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock perp | end | sens_m10 | B | source-count-matched | 111 | 111 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+xStock perp | end | sens_m10 | B | unverified-legacy | 196 | 193 | 3 / 0 / 0 / 0 / 0 | 0/1/3 | 0/1/3 | 0 | 0
+crypto spot | end | primary | A | hot | 14 | 14 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+crypto spot | end | primary | A | source-count-matched | 42 | 41 | 1 / 0 / 0 / 0 / 0 | 0/1/0 | 0/1/0 | 0 | 0
+crypto spot | end | primary | A | unverified-legacy | 72 | 66 | 6 / 0 / 0 / 0 / 0 | 0/8/0 | 0/8/0 | 0 | 0
+crypto spot | end | primary | B | hot | 14 | 14 | 0 / 0 / 0 / 0 / 0 | 0/0/0 | 0/0/0 | 0 | 0
+crypto spot | end | primary | B | source-count-matched | 42 | 40 | 2 / 0 / 0 / 0 / 0 | 0/2/0 | 0/2/0 | 0 | 0
+crypto spot | end | primary | B | unverified-legacy | 72 | 66 | 6 / 0 / 0 / 0 / 0 | 0/6/0 | 0/6/0 | 0 | 0
+crypto perp | end | primary | A | hot | 6 | 4 | 2 / 0 / 0 / 0 / 0 | 2/0/0 | 2/0/0 | 0 | 0
+crypto perp | end | primary | A | source-count-matched | 40 | 39 | 1 / 0 / 0 / 0 / 0 | 1/0/0 | 1/0/0 | 0 | 0
+crypto perp | end | primary | B | hot | 6 | 4 | 2 / 0 / 0 / 0 / 0 | 2/0/0 | 2/0/0 | 0 | 0
+crypto perp | end | primary | B | source-count-matched | 40 | 37 | 3 / 0 / 0 / 0 / 0 | 3/0/0 | 3/0/0 | 0 | 0
+displaced legs (first in-window quote under the zero-side filter alone was locked/crossed), all rows: 7
+
+wrote out/p6b_trades.csv sha256=4260ea3fa6f7acff788dc49022e07f9146537c4bd0b39f6de3255ca42aa3afff bytes=1573531 eol=LF
+EXPECT mismatches: 0 []
+utc_end 2026-12-14T03:03:46Z
