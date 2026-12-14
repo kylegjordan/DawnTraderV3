@@ -17,6 +17,11 @@ priced by anything below — the AMD-3 pooled holdout (Dec 7-11) waits for P9.
 can reach". C-1 → §2 first-crossing control. C-2 → §3 bound 986 s. C-3 → §5 per-symbol cadence. C-4 → §6 band source and
 side. C-5 → §6 perp fee provisional. C-6 → §3 as-of ≠ final count. §10 records his answers. Nothing else changed.
 
+**r3 (UTC 2026-12-14T01:00Z), after Langston's PROCEED `1581835658492780696`:** FOLD-IN → §4 step 1 rejects a locked or
+crossed book (`bid >= ask`) beside the zero-side filter, counts it per group and symbol, and reports how many legs it
+displaced. Precision notes → §0 sha with its line-ending form; §4 step 2 citation `p4_cover.py:63-64` with the text;
+§3 reach at the 986 s bound. I re-derived each of his figures before writing it here.
+
 ---
 
 ## 0. Inputs, all already held
@@ -24,7 +29,7 @@ side. C-5 → §6 perp fee provisional. C-6 → §3 as-of ≠ final count. §10 
 | object | where | what it is |
 |---|---|---|
 | frozen discovery longs | `step3_p4_20261213/p4_cover989.csv` (989 rows: xStock spot 444, xStock perp 371, crypto spot 128, crypto perp 46) | the opportunity IDs: (tbl, sym, date, signal_t) |
-| 19a trade fields | `step3_p2_20261213/rerun2_trades.csv` (sha `9cf7bc7bb11a3788…`, = 19a byte for byte, P2 §5a) | hi, lo, entry, a_gross, b_status, b_gross per opportunity |
+| 19a trade fields | `step3_p2_20261213/rerun2_trades.csv` (sha `dde8ca405305ffb7…` = the committed blob, LF; `9cf7bc7bb11a3788…` = the staging copy, CRLF — P2 §5/§5a; = 19a byte for byte. The script prints each input's sha beside its line-ending form) | hi, lo, entry, a_gross, b_status, b_gross per opportunity |
 | final 1-minute bars | staging `/home/deploy/kd179/` (`archive_bars.csv`, four `live_*.csv`) + committed `step3_p2_20261213/p2b_gap_bars.csv` | the bars 19a ran on (P2 §5a rebuild) |
 | xStock spot revisions | `step3_p5_20261213/p5w_out/revisions.csv.gz` (8 symbols, labels open…open+90, the 29 warm dates) | as-of reads for the MEASURED availability arm |
 | merged quotes | staging `/home/deploy/ic19c_keep/quotes_merged.csv.gz` (2,320,283 rows, content sha `2603a07e…bb629`) | every quote rung 2 may use |
@@ -91,6 +96,9 @@ with ≤ 5 reachable bars, 6 with none.** Langston's 17 and 1 are the same popul
 its reach is per trade, from data. **The receipt reports, per arm:** the count of trades whose 19a exit bar is unreachable
 (19a exit bar > the last reachable bar), and the `b_status` composition beside 19a's for the same trades (19a, all 444
 xStock spot longs: expiry 295 / target 78 / stop 71). A trade with no reachable bar exits at E.
+**At the 986 s bound** the same rule gives **k in [L+18, o+72], 55 − (L − o) bars**: over the same 444, **26 trades with
+≤ 5 reachable bars, 9 with none** (Langston's figures, re-derived). The receipt reports the bound beside the p50, since
+"per arm" alone would not reach it (the bound is a sub-variant of ASSUMED).
 
 **As-of ≠ final (Langston C-6).** For the MEASURED arm the receipt counts the walk bars whose as-of revision at D(k)
 differs from the final revision (any of open, high, low, close), and the trades whose exit bar would move if the same walk
@@ -105,9 +113,15 @@ crypto perp −10, xStock perp per symbol AAPLX −50, GOOGLX −20, NVDAX −10
 
 1. Candidate quotes: same table and symbol only (a perp never fills spot, nor the reverse), **`bid > 0 AND ask > 0`**
    (Langston condition 1; the rows this rejects are **counted and printed per group** — at least one is expected,
-   `xstock_perp_ticker_snap` 2026-05-20 PF_AAPLXUSD 13:51:19.171Z, bid 0, ask 302).
+   `xstock_perp_ticker_snap` 2026-05-20 PF_AAPLXUSD 13:51:19.171Z, bid 0, ask 302 — Langston's census: exactly that 1 row),
+   **AND `bid < ask`** (Langston r2 FOLD-IN): a locked or crossed book cannot be transacted at, and since entry takes the
+   ask and every exit the bid, a crossed quote would flatter both legs the same way. His census of the merged file:
+   **1,017 `xstock_spot_ticker_snap` rows with bid ≥ ask** (534 locked, 483 crossed, worst 8.83 bps, TSLA/USD 2026-06-11
+   14:05:17.806Z), across 7 of 8 symbols; 0 in the other three tables. The script re-counts them per group and symbol
+   (that count is this check's positive control) and reports **how many legs' first in-window quote, under the zero-side
+   filter alone, was locked or crossed** — the fills this rule displaced. A measured zero discharges the concern.
 2. Content time = `captured_at` − O. The fill is the **first** candidate with content time in **[d, d + 10 s]**, both
-   ends inclusive (as `p4_cover.py:60-62`).
+   ends inclusive (as `p4_cover.py:63` `if t >= lo` and `:64` `nxt <= hi`; `:60` builds `lo`/`hi`).
 3. Entry fills at that quote's **ask**; every exit at its **bid**.
 4. No candidate in the window ⇒ the leg is **uncovered**; the deciding quantity is logged: seconds from d to the first
    candidate after it, or "no quote".
@@ -130,7 +144,7 @@ separates: a 10 s window on a 10.1 s feed misses by cadence, not by a hole.)
 
 **Per symbol too (Langston C-3).** The script also takes the median gap per (group, symbol), prints it beside the group
 median, classifies each refused leg against both, and prints the count where the two classifications disagree. The gap
-census is computed **after** the `bid > 0 AND ask > 0` filter of §4 step 1 — the same candidates the fills draw from — and
+census is computed **after** both filters of §4 step 1 (`bid > 0 AND ask > 0 AND bid < ask`) — the same candidates the fills draw from — and
 the code says so at the point it computes it.
 
 ## 6. Residual gate, bands, and returns
@@ -169,7 +183,8 @@ Part 2 change, and I am not proposing it. The read-out says that a stop exit can
 - `p6b_trades.csv` — one row per opportunity × variant × arm: ids, band, decision instants, the fill quotes' `captured_at`,
   ask and bid, gaps, covered flags, refusal class per leg, rung-2 gross, rung-3 net, break-even fee.
 - `p6b_summary.txt` — per group × variant × arm × band: n, covered, uncovered by cause (window, extraction, residual), the
-  cadence/gap/no-quote split (group and per-symbol, with the disagreement count), the rejected zero-side rows, both §2
+  cadence/gap/no-quote split (group and per-symbol, with the disagreement count), the rejected zero-side and
+  locked/crossed rows and the displaced-fill count, both §2
   controls with the exit-offset distribution, the §3 reach report (unreachable exits and `b_status` beside 19a's, per arm)
   and the as-of ≠ final counts.
 - The **receipt reports coverage, refusals and the control**. Returns sit in the file; **I narrate none until P7's controls
