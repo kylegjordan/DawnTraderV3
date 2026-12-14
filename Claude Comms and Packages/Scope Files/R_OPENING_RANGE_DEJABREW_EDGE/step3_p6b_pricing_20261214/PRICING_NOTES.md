@@ -12,6 +12,11 @@ priced by anything below — the AMD-3 pooled holdout (Dec 7-11) waits for P9.
 
 **What I ask Langston to rule on:** §1-§9 as a whole, and the four open questions in §10, before I write or run the script.
 
+**r2 (UTC 2026-12-14T00:39Z), after Langston's CHANGES-NEEDED `1581832129992728659`:** B-1 → pre-audit **19c-AMD-5** and the
+§3 table (xStock spot priced at both instants; the 19a comparison uses label + 60 s). B-2 → §3 "the walk the availability arm
+can reach". C-1 → §2 first-crossing control. C-2 → §3 bound 986 s. C-3 → §5 per-symbol cadence. C-4 → §6 band source and
+side. C-5 → §6 perp fee provisional. C-6 → §3 as-of ≠ final count. §10 records his answers. Nothing else changed.
+
 ---
 
 ## 0. Inputs, all already held
@@ -46,6 +51,12 @@ bar. Bars load in the same order as the P2 §5a rebuild (archive, gap file, four
 the 19a formatting). Any mismatch exits non-zero and prints the key. It is a control that can fail: a wrong bar file, a
 wrong load order or an off-by-one minute all change at least one of those fields.
 
+**What that control cannot pin (Langston C-1):** `b_gross` is set by the LEVEL on a stop or target exit, not by the bar, so
+the control is blind to the exit bar on the 399 of 989 stop/target trades (stop 199, target 200; expiry 590). A second
+control covers them: for every stop/target trade, the re-walk's exit bar must be the **first** crossing bar — the count of
+bars in [entry bar, exit bar) with low ≤ stop or high ≥ target must be 0. Any non-zero exits non-zero and prints the key.
+The script also prints the exit-bar offset (exit bar − entry bar) distribution per group and `b_status`.
+
 ## 3. Decision instants — one per leg, per variant
 
 Write X for the bar that decides a leg: entry → the signal bar L; A exit → entry bar + 9; B exit → the hit bar k, or o+89 at
@@ -53,12 +64,13 @@ expiry.
 
 | variant | decision instant for bar X | applies to |
 |---|---|---|
-| **label-time** (19a-comparable) | label(X) | xStock spot (as P4 applied the frozen row `:232`, `p4_cover.py:34`) |
-| **end of minute** | label(X) + 60 s | crypto spot, crypto perp, xStock perp (A-5.2's assumption) |
+| **label (P4 instant)** — NOT 19a-comparable (AMD-5) | label(X) | xStock spot only, so P4's coverage (`p4_cover.py:34`) stays reproducible. It reads bar L's close before L closes; never graded as tradable |
+| **end of minute (19a-matched)** | label(X) + 60 s | **all four groups**: xStock spot (AMD-5), crypto spot, crypto perp, xStock perp (A-5.2's assumption). 19a prices entry, A exit and B hit at label + 60 s, so **every comparison with 19a uses this row** |
 | **availability, MEASURED arm** | entry: t = first `visible_by` of bar L+1 (AMD-4). A exit: t + 10 min. B: see below | xStock spot, the 105 longs on the 29 warm dates |
-| **availability, ASSUMED arm** | the same, with every "first `visible_by` of bar Y" replaced by label(Y) + 904.5 s (the measured per-date p50 first-arrival lag, AMD-4); sensitivity at label(Y) + 962.9 s (the largest measured decision lag, 1,022.9 s, less the 60 s to the next label) | xStock spot, the other 339 |
+| **availability, ASSUMED arm** | the same, with every "first `visible_by` of bar Y" replaced by label(Y) + 904.5 s (the measured per-date p50 first-arrival lag, AMD-4); bound at label(Y) + **986 s** (AMD-4's implied backward maximum, 1,046 s after the signal bar's label, less the 60 s to the next label — Langston C-2). One bound, no resampling (§10 Q3) | xStock spot, the other 339 |
 
-The label-time and end-of-minute rows keep the 10-minute A hold exactly: entry and A exit move together.
+Both label rows keep the 10-minute A hold exactly: entry and A exit move together. The two xStock spot label rows are
+reported side by side and never pooled (AMD-5).
 
 **Availability B (both arms).** The trader is in from t. The walk uses bars k with label(k) ≥ t (the bar containing t is
 skipped: part of its range is before the entry). Bar k's stop/target test is made once, at D(k) = first `visible_by` of
@@ -67,6 +79,22 @@ inclusive (AMD-4). The exit is the first D(k) at which a test hits, or the expir
 first. ASSUMED reads final bars: nothing in that arm can be read as-of (AMD-4; the column first exists 2026-10-14). The
 signal, range high and range low are re-read as-of t for the MEASURED arm and must equal the final record (P5 found
 105/105); a mismatch is reported per cell, not silently used.
+
+**The walk the availability arm can reach (Langston B-2).** The expiry is a clock instant, E = label(o+89) + 60 s (19a's
+expiry price instant). A bar can only trigger an exit if its test instant D(k) ≤ E. With the p50 lag that confines the
+walk to **k in [L+17, o+73]** — first: label(k) ≥ label(L+1) + 904.5 s ⇒ k ≥ L+17; last: label(k+1) + 904.5 s ≤ E ⇒
+k ≤ o+73 — so **57 − (L − o) bars, clipped at 0**, against 19a's 89 − (L − o). Pinned convention: both ends as written
+(D(k) ≤ E inclusive). My reproduction over the 444 xStock spot longs at the p50 (`rerun2_trades.csv`, open 13:30Z before
+2026-11-02 and 14:30Z from it): signal offset 15-58, median 21; mean 19a walk 64.0 bars, mean reachable 32.0; **19 trades
+with ≤ 5 reachable bars, 6 with none.** Langston's 17 and 1 are the same population under k ≤ o+74; the difference is the
+±1 he named, and the convention above is the one the script uses. The MEASURED arm uses each bar's actual `visible_by`, so
+its reach is per trade, from data. **The receipt reports, per arm:** the count of trades whose 19a exit bar is unreachable
+(19a exit bar > the last reachable bar), and the `b_status` composition beside 19a's for the same trades (19a, all 444
+xStock spot longs: expiry 295 / target 78 / stop 71). A trade with no reachable bar exits at E.
+
+**As-of ≠ final (Langston C-6).** For the MEASURED arm the receipt counts the walk bars whose as-of revision at D(k)
+differs from the final revision (any of open, high, low, close), and the trades whose exit bar would move if the same walk
+were run on final bars (the script runs both and compares). This is the count behind §10 Q4.
 
 Variants are reported side by side and never pooled. The MEASURED and ASSUMED arms are never pooled (AMD-4).
 
@@ -100,22 +128,35 @@ group's keys only (the same population the fills draw from). **Cadence-driven** 
 printed per group, variant and arm. (P6's crypto perp read, OK 0 / HOLES 15 at ~10.1 s cadence, is the case this
 separates: a 10 s window on a 10.1 s feed misses by cadence, not by a hole.)
 
+**Per symbol too (Langston C-3).** The script also takes the median gap per (group, symbol), prints it beside the group
+median, classifies each refused leg against both, and prints the count where the two classifications disagree. The gap
+census is computed **after** the `bid > 0 AND ask > 0` filter of §4 step 1 — the same candidates the fills draw from — and
+the code says so at the point it computes it.
+
 ## 6. Residual gate, bands, and returns
 
 - **Residual gate (`:230`).** A symbol whose residual exceeds 1.0 bps has its trades reported uncovered. The script reads
   `resid_bps.txt` and applies it: the primary uses `resid@ownfit` (worst 0.64 bps, SPCX/USD), the sensitivity arm
   `resid@class` (worst 0.90 bps, PF_SPYXUSD). **It binds nothing today** in either; the script prints the per-symbol
   value beside the trades anyway.
-- **Bands (`:240`).** Each trade takes the band of the quote objects it reads, from the label(s) on its (table, symbol,
-  date) rows joined to `completeness_basis`: **hot** (a hot key) · **proven** (`source-count-matched`) ·
-  **unverified-legacy** · **gate-deployed-unrecorded** (#1195). If a key reads more than one object, the worst band wins.
-  The primary population is hot + proven; the other two are separate bands, never pooled into it.
+- **Bands (`:240`).** Each trade takes the band of the quote objects it reads: **hot** (a hot key) · **proven**
+  (`source-count-matched`) · **unverified-legacy** · **gate-deployed-unrecorded** (#1195). If a key reads more than one
+  object, the worst band wins. The primary population is hot + proven; the other two are separate bands, never pooled
+  into it. **Source (Langston C-4):** the band comes from `p4_objects.csv` ∪ `p6_objects.csv` — the objects whose
+  extraction windows cover the (table, symbol, date) key and the leg's instant — **never from the merged file's label
+  column**: `p6_merge.py:39` builds the compared value without the label and `:43` tests only that and `:49` keeps the first source's row, so a
+  same-key row from a second object carries the first object's label. **Side:** these are **quote-side** bands. The trade
+  rows also carry a **bar-side** `basis` from 19a (in the 989: 830 `source-count-matched`, 159 `live-table`; 169 of the
+  latter over all 1,011 longs, ten of them on the excluded Dec 3). The two are reported in separate columns and never
+  merged into one band.
 - **Rung 2 gross** = bid_exit / ask_entry − 1.
 - **Rung 3 net** = rung-2 gross − 2 × fee per side, the 19a formula (kd179 `:153-154`), fees as 19a holds them (`:27-31`):
   crypto spot 0.80% (#1010; provenance still open on #1011, and the read-out says so), xStock spot 0.10% taker (the
   conservative arm — the −0.02% maker rebate is not counted), crypto perp and xStock perp 0.05% (Kraken's published taker,
   external, **NOT RE-READ**). Each trade also carries its break-even fee (gross / 2), which is what a "fee-blocked"
-  verdict names.
+  verdict names. **Perp rung-3 cells are labelled PROVISIONAL (Langston C-5)** in the script output and in any read-out
+  until Kraken's futures fee schedule is re-read and cited with its URL and retrieval date; that re-read happens before
+  any rung-3 perp number is narrated.
 
 ## 7. Exit fills are priced at the decision instant, not at the level
 
@@ -128,7 +169,9 @@ Part 2 change, and I am not proposing it. The read-out says that a stop exit can
 - `p6b_trades.csv` — one row per opportunity × variant × arm: ids, band, decision instants, the fill quotes' `captured_at`,
   ask and bid, gaps, covered flags, refusal class per leg, rung-2 gross, rung-3 net, break-even fee.
 - `p6b_summary.txt` — per group × variant × arm × band: n, covered, uncovered by cause (window, extraction, residual), the
-  cadence/gap/no-quote split, the rejected zero-side rows, and the control result.
+  cadence/gap/no-quote split (group and per-symbol, with the disagreement count), the rejected zero-side rows, both §2
+  controls with the exit-offset distribution, the §3 reach report (unreachable exits and `b_status` beside 19a's, per arm)
+  and the as-of ≠ final counts.
 - The **receipt reports coverage, refusals and the control**. Returns sit in the file; **I narrate none until P7's controls
   have passed** (`:298`).
 
@@ -138,7 +181,11 @@ Staging, under `/home/deploy/ic19c_p6b/`, one Python process, reading the object
 printed first. Nothing is written to any database; the app is not touched. The committed copy of the script is the one
 that runs (its blob printed). Removed at row close with `ic19c_p6` and `ic19c_keep`.
 
-## 10. Four questions for Langston
+## 10. Four questions for Langston — and his answers (`1581832129992728659`)
+
+**Q1: not as proposed** — the label row is 60 s early against 19a on all three legs (B-1); now AMD-5, both columns priced,
+the 19a comparison on label + 60 s. **Q2: yes**, 19a's levels. **Q3: p50 plus one bound, no resampling** — the bound is
+986 s (C-2). **Q4: yes**, one test per bar at D(k), with C-6's count reported. My original questions follow unchanged.
 
 1. **xStock spot label-time sits 60 s before the others.** As P4 applied the frozen row, xStock spot decides at label(X)
    while the other classes decide at label(X) + 60 s. Both keep the 10-minute A hold, so the hold is equal; only the
