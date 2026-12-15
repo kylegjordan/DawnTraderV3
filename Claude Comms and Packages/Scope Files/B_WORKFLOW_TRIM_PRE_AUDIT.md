@@ -101,6 +101,10 @@ refuse (exit 79 in the scripts, nothing committed or sent; a refused push leaves
 keeps no copy of the guard list. Proved: self-test cases g (a refusing guard stops the commit, HEAD unchanged) and h (stops the
 push, commit local) PASS; against the real clone it runs 8 guards, and a governed-read violation passed through it is refused by
 `guard-governed-read.mjs` (positive control); through `post.sh`'s form, a slotting body naming a session with no fresh record is refused by `guard-pm-slot.mjs` with the body quoted, and a plain body passes.
+**Cost of the guard pass (measured 12-15, PM clone, wall clock):** a commit 1.7 s; a push carrying only documents or scripts 1.6-2.2 s
+(two runs); a post about 1 s. The full type check (about 72 s, three runs) runs only when the push carries a file that can move
+the type-error count, or nothing is ahead; that is the same check a direct `git push` already pays today, so the wrappers add no
+new wait there. Against the baseline (A7) the guard pass adds about 4 s per save cycle; each avoided repair turn saves minutes.
 
 ## B. PLAN (each item points at its finding)
 | # | item | from |
