@@ -29,5 +29,13 @@ CHORE_SELFTEST=1 CHORE_TEST_BETWEEN='echo RACE > f1; git add f1' bash "$H/commit
 git reset -q --hard origin/main
 git clone -q -b main "$W/origin.git" "$W/b" 2>"$E"; (cd "$W/b"; git config user.email t@t; git config user.name t; echo q > f3; git add f3; git commit -q -m b; git push -q)
 echo x5 > f1; bash "$H/stage.sh" f1 >/dev/null 2>"$E"; t "d behind origin refused" $? 67
+git reset -q --hard; git pull -q --rebase origin main 2>"$E"
+mkdir -p .claude; printf '%s' '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"grep -q \"$GUARD_WORD\" && { echo refused-by-test >&2; exit 2; } || exit 0"}]}]}}' > .claude/settings.local.json
+echo x6 > f1; bash "$H/stage.sh" f1 >/dev/null 2>"$E"; H0=$(git rev-parse HEAD)
+GUARD_WORD="git commit" bash "$H/commit-push.sh" "$W/msg" f1 >/dev/null 2>"$E"; RC=$?
+[ $RC = 79 ] && [ "$(git rev-parse HEAD)" = "$H0" ] && grep -q refused-by-test "$E" && echo "PASS g a guard refusing the inner commit stops it: nothing committed" || { echo "FAIL g ($RC)"; F=1; }
+GUARD_WORD="git push" bash "$H/commit-push.sh" "$W/msg" f1 >/dev/null 2>"$E"; RC=$?
+[ $RC = 79 ] && [ "$(git rev-list --count origin/main..HEAD)" = 1 ] && echo "PASS h a guard refusing the inner push stops it: committed locally, not pushed" || { echo "FAIL h ($RC)"; F=1; }
+git reset -q --hard origin/main; rm -rf .claude
 L=$(wc -l < "$CHORE_LEDGER"); [ "$L" -ge 8 ] && echo "PASS ledger has $L lines" || { echo "FAIL ledger $L lines"; F=1; }
 rm -rf "$W"; exit $F

@@ -1,0 +1,50 @@
+#!/usr/bin/env node
+// B-WORKFLOW-TRIM (folded finding, r3): the chore scripts run `git commit`, `git push` and `cc-send` INSIDE a script, so the
+// app's PreToolUse guards only ever see `bash .../commit-push.sh ...` and every guard keyed on the command text is skipped:
+// the tsc push gate (#680, fail-closed), PM's decision-row and slot guards (KD-28), the bare-commit guard. This runner shows
+// the wrapper's real inner command to THE SAME guards, read from the one list the app reads (.claude/settings.local.json and
+// .claude/settings.json, PreToolUse, matcher matching "Bash"). It keeps no copy of that list, so a guard added later is covered.
+// usage: node run-guards.mjs <repo-top> <command text>
+// EXIT: 0 every guard passed (non-blocking errors and warnings are printed, as the app shows them) · 2 a guard refused, or a
+//   guard did not finish in its time (FAIL CLOSED: an inconclusive check is not a pass) · 64 called wrongly.
+// LIMIT, stated: the app's own semantics are copied in one place only, exit 2 = refuse; a hook's JSON "decision":"block"
+// output is also honoured. Hooks on other matchers (e.g. the user's global private-folder guard) are not run: they key on
+// paths, and the wrapper's paths were already shown to them when the session ran the wrapper.
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+const [top, command] = process.argv.slice(2);
+if (!top || !command) { console.error('usage: run-guards.mjs <repo-top> <command text>'); process.exit(64); }
+
+const hooks = [];
+for (const f of ['settings.json', 'settings.local.json']) {
+  const p = join(top, '.claude', f);
+  if (!existsSync(p)) continue;
+  let s;
+  try { s = JSON.parse(readFileSync(p, 'utf8')); } catch (e) { console.error(`GUARD-REFUSED unreadable ${f}: ${e.message}`); process.exit(2); }
+  for (const entry of s?.hooks?.PreToolUse ?? []) {
+    const m = entry.matcher ?? '';
+    let hit = m === '' || m === '*' || m === 'Bash';
+    if (!hit) { try { hit = new RegExp(`^(?:${m})$`).test('Bash'); } catch { hit = false; } }
+    if (!hit) continue;
+    for (const h of entry.hooks ?? []) if (h.type === 'command' && h.command) hooks.push({ cmd: h.command, timeout: (h.timeout ?? 120) * 1000 });
+  }
+}
+
+const payload = JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, cwd: top });
+let ran = 0;
+for (const h of hooks) {
+  const r = spawnSync('bash', ['-c', h.cmd], { input: payload, cwd: top, encoding: 'utf8', timeout: h.timeout,
+    env: { ...process.env, CLAUDE_PROJECT_DIR: top } });
+  ran++;
+  const name = (h.cmd.match(/hooks\/([\w.-]+)/) || [, h.cmd])[1];
+  if (r.error || r.status === null) { console.error(`GUARD-REFUSED ${name}: did not finish (${r.error?.code ?? r.signal}); an inconclusive check is not a pass`); process.exit(2); }
+  let blockJson = false;
+  try { const o = JSON.parse(r.stdout || '{}'); blockJson = o.decision === 'block' || o.hookSpecificOutput?.permissionDecision === 'deny'; } catch { /* not JSON */ }
+  if (r.status === 2 || blockJson) { console.error(`GUARD-REFUSED ${name}:\n${(r.stderr || r.stdout || '').trim()}`); process.exit(2); }
+  if (r.status !== 0) console.error(`GUARD-ERROR ${name} exit ${r.status} (non-blocking, as in the app): ${(r.stderr || '').trim().slice(0, 400)}`);
+  const ctx = (r.stdout || '').trim();
+  if (ctx) console.error(`GUARD-NOTE ${name}: ${ctx.slice(0, 600)}`);
+}
+console.error(`GUARDS ${ran} run, 0 refused`);

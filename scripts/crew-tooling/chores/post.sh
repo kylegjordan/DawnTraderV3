@@ -14,6 +14,12 @@ TOP=$(git rev-parse --show-toplevel) || chore_fail repo 65 "not inside a git clo
 NAMES=$(grep -E "^\s*'claude': \[" "$TOP/comms-infra/crew-switch/crew-switch.py" | grep -o "'[^']*Claude'") || chore_fail names 65 "cannot read the sender list from crew-switch.py"
 grep -qxF "'$S'" <<<"$NAMES" || chore_fail usage 64 "sender '$S' is not one of: $(echo $NAMES)"
 [ -s "$F" ] || chore_fail usage 64 "file missing or empty: $F"
+# The app's guards see only "bash post.sh", so show them the real send first, in the form PM's slot guard resolves
+# (--message "$(cat <file>)", read locally; a no-space copy so the path parses). Sender is from the fixed list above. r3 finding.
+G=$(mktemp) || chore_fail copy 66 "cannot make a local temp file"
+cp "$F" "$G"; GW=$(cygpath -m "$G" 2>/dev/null || printf %s "$G")
+node "$(cd "$(dirname "$0")" && pwd)/run-guards.mjs" "$TOP" "cc-send --sender '$S' $N --message \"\$(cat $GW)\"" || { rm -f "$G"; chore_fail guard 79 "a guard refused the post (its reason is above); nothing sent"; }
+rm -f "$G"
 H=root@204.168.141.77
 R=$(ssh "$H" 'umask 077; mkdir -p "$HOME/.cc-post" && chmod 700 "$HOME/.cc-post" && mktemp "$HOME/.cc-post/p.XXXXXX"') || chore_fail copy 66 "cannot make the private temp file on Helsinki"
 scp -q "$F" "$H:$R" || chore_fail copy 66 "scp to Helsinki failed"

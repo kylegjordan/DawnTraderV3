@@ -1,0 +1,84 @@
+# B-WORKFLOW-TRIM OBJ-7, pre-audit r3 (Langston 1580717360632045599, M-1 M-2 M-4 M-6): the chore measures PER CHAIN ATTEMPT.
+# OBJECT: Bash calls in the mechanical chains as clsdef.py classifies them, grouped into completed chain attempts, with each
+# is_error result sorted into a cause class. POPULATION: the four building sessions' transcripts, same window as mistakes.py.
+# Run from ~/.claude/projects.  usage: python3 chains.py [start] [end] [--sample N]
+#
+# DENOMINATORS (one completed attempt of each chain):
+#   save/sync  a Bash call that pushes (`git push` or chores/commit-push.sh) and returned no error   -> "push landed"
+#   CI         a push landed that is followed by at least one CI call before the next push            -> "CI wait"
+#   comms      a Bash call that posts (cc-send, discord-cc-bridge.py send, chores/post.sh), no error  -> "post"
+#   deploy     a dt-deploy call that returned no error (control chain: out of this batch)            -> "deploy"
+# NUMERATOR (M-4): is_error true on the tool result, then sorted by the result text, first match wins:
+#   traffic      push rejected / non-fast-forward / merge conflict (branch traffic, A-6)
+#   environment  network or SSH failure, lock file held by another process
+#   (see sort() for the exact order) environment also takes a guard hook that timed out and failed closed;
+#   intentional  a script's own deliberate STOP or assertion; probe  exit 1 when the last command is a search/comparison
+#   mistake      everything else, including a command a guard hook refused (a real error, caught before harm)
+# Hand check of the sort: --sample N prints N seeded-random save/sync errors with command and result text.
+# LIMITS: a compound command lands in one chain only (first-match classifier); a push inside `a || b` that failed and was
+# rescued counts as landed; turns = distinct assistant message ids carrying a chain call (several calls in one turn = one).
+import json,glob,collections,os,sys,re,random
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'clsdef.py')).read().split('tot=collections.Counter()')[0])
+sys.stdout.reconfigure(encoding='utf-8')
+NS=int(sys.argv[sys.argv.index('--sample')+1]) if '--sample' in sys.argv else 0
+args=[x for i,x in enumerate(sys.argv[1:],1) if not x.startswith('--') and sys.argv[i-1]!='--sample']
+a=args
+S=a[0] if len(a)>0 else '2026-12-01T09'; E=a[1] if len(a)>1 else '2026-12-07T10:40'
+SAVE,CI,COMMS,DEP='git save/sync','CI','comms (Discord, wake watcher)','deploy'
+MECH=[SAVE,CI,COMMS,DEP]
+PUSH=re.compile(r'git push|chores/commit-push\.sh'); POST=re.compile(r'cc-send|discord-cc-bridge\.py"? send|chores/post\.sh')
+HOOKTIME=re.compile(r'hook error.{0,200}(ETIMEDOUT|could not be run to completion)',re.I|re.S)
+TRAFFIC=re.compile(r'\[rejected\]|\[remote rejected\]|cannot lock ref|non-fast-forward|fetch first|CONFLICT \(|have diverged|Updates were rejected',re.I)
+ENV=re.compile(r'timed out|Connection (reset|refused|closed)|Could not resolve|Failed to connect|ssh: connect|index\.lock|Permission denied \(publickey|Broken pipe',re.I)
+INTENT=re.compile(r'\bSTOP #|AssertionError|\bassert\b')
+SEARCH=re.compile(r'^\s*(grep|rg|diff|cmp|test|\[|which|command -v)\b')
+def text(x):
+    c=x.get('content')
+    if isinstance(c,list): c=' '.join(i.get('text','') for i in c if isinstance(i,dict))
+    return c or ''
+def sort(cmd,res):
+    # first match wins; order is part of the predicate (M-4)
+    if HOOKTIME.search(res): return 'environment'          # a guard hook timed out and failed closed: not the session's error
+    if 'hook error' in res: return 'mistake'               # a guard refused the command (bare commit, wrong push): a real error, caught
+    if TRAFFIC.search(res): return 'traffic'               # another session pushed first: branch traffic (A-6)
+    if ENV.search(res): return 'environment'
+    if INTENT.search(res): return 'intentional'            # a script's own deliberate stop or assertion
+    last=re.split(r'\|\||&&|;|\|',cmd.strip().splitlines()[-1] if cmd.strip() else '')[-1]
+    if re.match(r'\s*Exit code 1\b',res) and SEARCH.search(last): return 'probe'   # last command was a search or comparison
+    return 'mistake'
+calls=collections.Counter(); err=collections.defaultdict(collections.Counter); turns=collections.defaultdict(set)
+done=collections.Counter(); samples=[]; files=0
+for folder in ['C--DawnTraderV3-old','C--DawnTraderV3-new','C--DawnTraderV3-analyst','C--DawnTraderV3-infra']:
+  for f in sorted(glob.glob(folder+'/*.jsonl')):
+    files+=1; pend={}; ci_open=False
+    for l in open(f,encoding='utf-8',errors='ignore'):
+      try: d=json.loads(l)
+      except: continue
+      ts=d.get('timestamp','')
+      if not (S<=ts<E): continue
+      m=d.get('message') or {}
+      for x in (m.get('content') or []) if isinstance(m.get('content'),list) else []:
+        if not isinstance(x,dict): continue
+        if x.get('type')=='tool_use' and x.get('name')=='Bash':
+          k=cat('Bash',x.get('input',{}))
+          if k in MECH:
+            pend[x.get('id')]=(k,x['input'].get('command',''))
+            turns[k].add(m.get('id') or d.get('uuid'))
+        elif x.get('type')=='tool_result' and x.get('tool_use_id') in pend:
+          k,c=pend.pop(x['tool_use_id']); calls[k]+=1; e=bool(x.get('is_error')); r=text(x)
+          if e:
+            cl=sort(c,r); err[k][cl]+=1
+            if k==SAVE: samples.append((c[:160].replace('\n',' '),r[:220].replace('\n',' '),cl))
+          if k==SAVE and PUSH.search(c) and not e: done[SAVE]+=1; ci_open=True
+          if k==CI and ci_open: done[CI]+=1; ci_open=False
+          if k==COMMS and POST.search(c) and not e: done[COMMS]+=1
+          if k==DEP and 'dt-deploy' in c and not e: done[DEP]+=1
+print(f'window {S}..{E} · transcript files read {files} (all files in the four folders; turns outside the window are skipped)')
+print('chain | completed attempts | Bash calls | turns | errors: mistake / traffic / environment / intentional / probe | calls per attempt | turns per attempt | mistakes per 100 attempts')
+for k in MECH:
+    n=done[k]; e=err[k]
+    print(f"{k} | {n} | {calls[k]} | {len(turns[k])} | {e['mistake']} / {e['traffic']} / {e['environment']} / {e['intentional']} / {e['probe']} | "
+          f"{calls[k]/max(n,1):.2f} | {len(turns[k])/max(n,1):.2f} | {100*e['mistake']/max(n,1):.1f}")
+if NS:
+    random.seed(20261215)
+    for c,r,cl in random.sample(samples,min(NS,len(samples))): print(f'[{cl}] CMD: {c}\n        RES: {r}')

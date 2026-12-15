@@ -1,7 +1,19 @@
 # B-WORKFLOW-TRIM — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
 
-change-class: non_architecture · owner PM Claude (CC-PM) · reviewer Langston · scope r2 (Langston Step 1 CHANGES-NEEDED 1580713986775715971 applied)
-STEP: 2 of 11 · NEXT STEP: 3 of 11 (drafts exist locally, unpushed until Langston clears Steps 1 and 2)
+change-class: non_architecture · owner PM Claude (CC-PM) · reviewer Langston · scope r3 · **pre-audit r3** (2026-12-15)
+STEP: 5 of 11 done (CI 48677050387, 71122e875) · NEXT STEP: 7 of 11, held by Langston's Step-2 ruling until this r3 answers
+OBJ-7 M-1..M-5 (1580717360632045599) and the branch-traffic addendum (1580733752542232755). Step 6: none (no staging change).
+
+**PREVIOUSLY STATED / NOW / REASON (CLAUDE.md §9.2)**
+| | previously (r2, A7) | now (r3) | reason |
+|---|---|---|---|
+| unit of the mistake leg | Bash calls, 9,364; error share 1.5% | completed chain attempts (A7.1): save/sync 889, CI 306, comms 1,108 | M-1: a wrapper collapses ~4 calls into 1, so a per-call rate rises with no change in mistakes |
+| what counts as a mistake | every error result | errors sorted by a stated predicate (A7.2): mistake / traffic / environment / intentional / probe | M-4: 99 save/sync errors held 24 hook time-outs, 19 push races and 9 deliberate script stops |
+| save/sync baseline | 2.4% of calls | **5.3 mistakes per 100 attempts** (47 of 889) | the two changes above |
+| pause rule | rate above 1.5% | per-chain count band with a minimum attempt count (C) | M-2 |
+| what the wrapper shows the app's guards | (not examined) | the real inner commit, push and send (A8) | found in r3 |
+
+
 
 ## A. AUDIT
 
@@ -34,21 +46,61 @@ declared; sprint row, so the running plan is REQUIRED and PHASE_19_PLAN N/A), P1
 architecture set with a FLAG, and PHASE_19_PLAN REQUIRED by its predicate), B-TOKEN-ECONOMY (non_architecture). Every
 class REQUIRED row matched `CLASS_DOCSET` at that ref; MEMORY and the task-list ledger row appear in all three.
 
-**A7. Mistake baseline, measured before install (OBJ-7b).** Object: Bash calls in the four mechanical chains as
-`clsdef.py` classifies them, and the share whose result came back as an error. Population: the four building sessions'
-transcripts, 2026-12-01T09:00Z to 12-07T10:40Z (the window the token baseline used), 125 transcript files.
-| chain | calls | errors | rate |
+**A7. Mistake baseline, measured before install (OBJ-7b), r3.** Instrument `scripts/pm/token-measure/chains.py` (new in r3);
+population: the four building sessions' transcripts, 2026-12-01T09:00Z to 12-07T10:40Z, 128 files (the token baseline's window).
+Re-run: `cd ~/.claude/projects && python3 <clone>/scripts/pm/token-measure/chains.py [start] [end] [--sample N]`.
+
+**A7.1 The unit (M-1): one completed chain attempt.** save/sync: a push call (`git push` or `chores/commit-push.sh`) that returned
+no error; CI: the first CI call after such a push; comms: a post call (`cc-send`, the bridge's `send`, `chores/post.sh`) with no
+error; deploy: a `dt-deploy` call with no error. Calls and turns (distinct message ids) are counted per chain beside it.
+| chain | completed attempts | Bash calls | turns | calls / attempt | turns / attempt | mistake / traffic / env / intentional / probe | mistakes per 100 attempts |
+|---|---|---|---|---|---|---|---|
+| git save/sync | 889 | 4,173 | 4,165 | 4.69 | 4.69 | 47 / 19 / 24 / 9 / 0 | **5.3** |
+| CI | 306 | 1,114 | 1,114 | 3.64 | 3.64 | 15 / 0 / 0 / 0 / 1 | **4.9** |
+| comms | 1,108 | 3,579 | 3,317 | 3.23 | 2.99 | 12 / 0 / 0 / 1 / 1 | **1.1** |
+| deploy (control, not wrapped) | 402 | 498 | 498 | 1.24 | 1.24 | 9 / 0 / 0 / 0 / 2 | 2.2 |
+Positive control: each of the five classes is non-zero in at least one chain, so the sorter can see each kind; the error totals equal the r2
+per-call counts (99, 16, 14, 11), so the same errors are being sorted, not a new set.
+
+**A7.2 The predicate (M-4), first match wins, in this order** (`chains.py` `sort()`): (1) a guard hook that timed out and failed
+closed (`hook error` + `ETIMEDOUT` / `could not be run to completion`) = environment; (2) any other guard refusal = **mistake**
+(a real error, caught before harm); (3) `[rejected]`, `[remote rejected]`, `cannot lock ref`, non-fast-forward, `fetch first`,
+`CONFLICT (`, `have diverged` = traffic (another session pushed first); (4) network, SSH, `index.lock` = environment; (5) a
+script's own `STOP #` or assertion = intentional; (6) exit 1 whose last command is a search or comparison = probe; (7)
+everything else = mistake. A dirty tree that blocks a pull ("unstaged changes", "would be overwritten") is a mistake: the
+session pulled without checking its tree.
+
+**A7.3 Hand check (M-4): 24 save/sync errors drawn at random (seed 20261215), read one by one against the predicate.**
+| hand reading | n | sorter | agree |
 |---|---|---|---|
-| git save/sync | 4,173 | 99 | 2.4% |
-| CI | 1,114 | 16 | 1.4% |
-| comms (Discord, watcher) | 3,579 | 14 | 0.4% |
-| deploy | 498 | 11 | 2.2% |
-| all mechanical | 9,364 | 140 | 1.5% |
-Re-runnable: `cd ~/.claude/projects && python3 scripts/pm/token-measure/mistakes.py [start] [end]`. Positive control: the
-error count is non-zero in every chain, so the instrument can see an error. Limit, stated: the classifier keys on the
-first matching word, so a call that mixes a read with a push lands in one chain only; the same classifier grades before and
-after, so the comparison is like with like. Deploy is out of this batch and is kept as an unchanged control.
-Token baseline: tok2.py on the same window (6918c94a3): save/sync 10.8%, CI 2.9%, comms 8.8% of 7.22G tokens.
+| genuine mistake (bad rev, exit-128 commit, missing file x2, unmatched pathspec, dirty tree x2, bare commit blocked by the guard) | 8 | mistake | 8 |
+| guard hook timed out, failed closed | 6 | environment | 6 |
+| deliberate script stop (recut `STOP #`, an assert) | 4 | intentional | 4 |
+| GitHub unreachable | 1 | environment | 1 |
+| push race (`remote rejected … cannot lock ref`) | 1 | traffic | 1 |
+| unclear: exit 1/2 from a compound command, no message | 4 | mistake | (counted as mistake) |
+20 of 20 decidable cases agree. The 4 unclear ones are scored mistake both before and after install, so they inflate both sides
+alike; stated as a limit, not hidden. The first cut of the sorter disagreed on 11 of 24 (6 hook time-outs and 2 stops scored mistake, 2 stops and 1 dirty tree scored traffic);
+the rules above are what fixed it.
+
+**A7.4 Classifier re-baseline (M-3).** `clsdef.py` with the wrapper branches, re-run on the same window: `mistakes.py` and
+`tok2.py` return the r2 figures unchanged (save/sync 10.8%, CI 2.9%, comms 8.8% of 7.22G tokens, 35,735 turns). Expected:
+no wrapper existed in that window. This is the token baseline of record.
+
+**A7.5 Branch traffic, priced (addendum).** 19 of 889 save/sync attempts (2.1 per 100) hit a push race, and 66 of 98 CI runs in
+the window were superseded by a later push. The wrappers do not reduce either: traffic is reported beside the mistake leg, never
+in it, and `ci-wait.sh` reports a superseded run as exit 6, not a failure. A traffic rise after install is a crew-load fact, not
+a script fault.
+
+**A8. The wrappers hid the real command from the app's guards (found in r3; disposition: folded into this batch).** The app's
+guards read the command text, and a session running a chore script shows them only `bash …/commit-push.sh …`. So the tsc push
+gate (#680, fail-closed), PM's decision-row and slot guards (KD-28), the bare-commit guard and the CI-citation warning would
+never fire on a wrapped commit, push or post. Fix: `scripts/crew-tooling/chores/run-guards.mjs` shows each guard listed in
+`.claude/settings*.json` for Bash the wrapper's real inner command, same payload shape, exit 2 or a guard that does not finish =
+refuse (exit 79 in the scripts, nothing committed or sent; a refused push leaves the local commit, as exit 76 already does). It
+keeps no copy of the guard list. Proved: self-test cases g (a refusing guard stops the commit, HEAD unchanged) and h (stops the
+push, commit local) PASS; against the real clone it runs 8 guards, and a governed-read violation passed through it is refused by
+`guard-governed-read.mjs` (positive control); through `post.sh`'s form, a slotting body naming a session with no fresh record is refused by `guard-pm-slot.mjs` with the body quoted, and a plain body passes.
 
 ## B. PLAN (each item points at its finding)
 | # | item | from |
@@ -61,18 +113,32 @@ Token baseline: tok2.py on the same window (6918c94a3): save/sync 10.8%, CI 2.9%
 | P6 | run ledger `~/.claude/chore-runs.jsonl` (time, script, clone, exit, stage); nothing installed outside the tree | A7 |
 | P7 | `clsdef.py` recognises the chore scripts by chain; `mistakes.py` committed | A7 |
 | P8 | Step 7: each session's skill or memory points at the scripts; the window below opens | A7 |
+| P9 | `chains.py` (per-attempt measure, predicate, `--sample`) committed | A7.1-A7.3 |
+| P10 | `run-guards.mjs`, called before the inner commit and push (`commit-push.sh`) and the send (`post.sh`); self-test g, h | A8 |
 
-## C. OBSERVATION WINDOW (KD-56, pre-registered before install)
-Row filed in DEPLOY_WINDOWS.jsonl in the same commit. Opens when the scripts reach the sessions (Step 7); reads at
-seven days of use. **Savings:** tok2.py on the matched seven days, the three chains' share of tokens, net of any turn spent
-repairing a failed script (the run ledger names each failed stage). **Mistakes:** mistakes.py on the same seven days against
-A7, plus `MISTAKE:` trailers on save/CI/post, governance-checker MISSING alerts, and REQUIRED rows marked N/A. **Pause rule:**
-if the mechanical error rate rises above the 1.5% baseline, or the run ledger shows more than one repair turn per day, the
-scripts are taken out of the instructions and Langston rules. **Detector and carrier:** PM's hourly guard reads the run ledger
-once a day (non-zero exits by stage, each line naming the script version) and runs `mistakes.py` weekly; a breach writes PAUSED
-into the §0a status cell. The weekly line goes to Kyle.
+## C. OBSERVATION WINDOW (KD-56, pre-registered before install; r3)
+Row 120 of `DEPLOY_WINDOWS.jsonl`, amended in this commit. **Opens** when the scripts reach the sessions (Step 7). **Reads**
+after seven days of use AND once each wrapped chain has reached its minimum attempt count below; if a chain has not, the read
+waits for it (an event, not a date).
+**Savings leg (M-1):** turns per completed attempt per chain (`chains.py`, A7.1: save/sync 4.69, CI 3.64, comms 2.99), and the
+token share (`tok2.py`, A7.4), on the matched days, with every turn spent repairing a failed script counted against the wrapper
+(the run ledger names each failed stage).
+**Mistake leg and pause rule (M-2):** per chain, `expected = baseline rate x attempts` (save/sync 5.3, CI 4.9, comms 1.1 per 100).
+The scripts are taken out of the instructions and Langston rules if, once a chain has at least its minimum attempts,
+**mistakes > expected + 2·√expected**. Minimum attempts are set where expected reaches 10, so the band is not noise: save/sync
+200, CI 200, comms 900 (a baseline week held 889, 306 and 1,108). Also paused, at any count: more than one repair turn per day
+in the run ledger. Traffic and environment are reported, not judged (A7.5).
+**Carriers (M-5), each one a thing that runs, not a promise:**
+- commit side: `commit-push.sh`'s per-file blob assertion before the push (exit 78) and the guard pass (A8, exit 79);
+- post side: `post.sh` prints the message id and fails without one, so every post is reconcilable against the Discord log;
+- the window: row 120's `review_by` makes `obs-windows.py census` report it STALE and `dt-deploy` notify its owner if the read
+  has not been made, whether or not PM's hourly guard is running (it is off under the usage stop);
+- the read itself: PM runs `chains.py` on the window and posts the per-chain line to Langston; the weekly line goes to Kyle.
+Other signals read at the same time: `MISTAKE:` trailers on save/CI/post, governance-checker MISSING alerts, REQUIRED rows marked N/A.
 
 ## D. PLAIN-LANGUAGE SUMMARY
 Nothing in the trading system is touched. The save-and-push command stays a two-part command so a session still reads what
 it is saving; a gap where an edit after reading could slip in was found and closed. Before anything is installed, the
-crew's current mistake rate on these chores is 1.5% of 9,364 commands; that is the line the new commands are judged against.
+crew's current rate is about 5 real mistakes per 100 saves, 5 per 100 test waits and 1 per 100 posts; the new commands are
+judged against those, once enough of each has happened to tell a real change from chance. r3 also closed a gap: the new
+commands would have slipped past the safety checks that watch every save and post, and now they pass through the same ones.

@@ -8,6 +8,7 @@
 # makes the committed blob equal the blob that was read (self-test case e, Langston BLOCKER-1).
 set -u
 SCRIPT=commit-push; . "$(dirname "$0")/_ledger.sh"
+HERE=$(cd "$(dirname "$0")" && pwd)
 [ $# -ge 2 ] || chore_fail usage 64 "usage: commit-push.sh <msgfile> <path>..."
 MSG=$1; shift
 [ -s "$MSG" ] || chore_fail usage 64 "message file missing or empty: $MSG"
@@ -27,6 +28,8 @@ git fetch -q origin || chore_fail fetch 66 "git fetch failed"
 B=$(git rev-list --count "HEAD..origin/$BR") || chore_fail fetch 66 "cannot compare with origin/$BR"
 [ "$B" = 0 ] || chore_fail behind 67 "behind origin/$BR by $B: git pull --rebase, then stage again"
 [ "${CHORE_SELFTEST:-}" = 1 ] && [ -n "${CHORE_TEST_BETWEEN:-}" ] && eval "$CHORE_TEST_BETWEEN"   # self-test seam only
+# The app's guards see only "bash commit-push.sh", so show them the real commit first (run-guards.mjs; r3 folded finding).
+node "$HERE/run-guards.mjs" "$TOP" "git commit -q -F $(printf %q "$MSG") -- $(printf '%q ' "$@")" || chore_fail guard 79 "a guard refused the commit (its reason is above); nothing committed"
 git commit -q -F "$MSG" -- "$@" || chore_fail commit 75 "git commit failed"
 NEW=$(git rev-parse HEAD)
 # Runtime invariant before the irreversible edge (Langston BLOCKER-1 cond 1): every committed blob equals the blob read.
@@ -36,6 +39,7 @@ if [ "$GOT" != "$BLOBS" ]; then
   chore_fail blob-mismatch 78 "commit $NEW differs from what was read; NOT pushed, nothing reset: inspect it"
 fi
 rm -f "$REC"
+node "$HERE/run-guards.mjs" "$TOP" "git push -q origin $BR" || chore_fail guard 79 "a guard refused the push (its reason is above): local commit $NEW, not pushed"
 git push -q origin "$BR" || chore_fail push 76 "push rejected: local commit $NEW, not pushed. git pull --rebase, then push"
 git branch -r --contains "$NEW" | grep -qx "  origin/$BR" || chore_fail push 76 "push returned but origin/$BR does not contain $NEW: local commit, not confirmed on GitHub"
 echo "PUSHED $NEW"
