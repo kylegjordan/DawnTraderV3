@@ -1098,3 +1098,5 @@
 | 2026-12-13T23:20Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | KD-240 | 1-system-manual/pm/archive/plan/2026-12.md (9ece92154) |
 | 2026-12-13 | decision | KD-240: crypto DI fix approved, row 99a B-VTS-CRYPTO-DI-CARRY (CC-B) | DECISIONS.md KD-240 | - |
 | 2026-12-13 | plan | MASTER_PLAN NEW item 6: row 99a next wait-fill from row 103 safe boundary, deploy after 2d, before row 100; SPRINT row 99a; register row | KD-240 | - |
+| 2026-12-15 | decision | KD-243: B-CLOSE-MERGE (Steps 10+11 one close, every batch), PM's first batch after the Codex crew is running | DECISIONS.md KD-243 | - |
+| 2026-12-15 | plan | MASTER_PLAN PM item 2 status current; item 3 B-CLOSE-MERGE added; PM handover §8.3a; T21 done, T22 open | KD-243 | - |
