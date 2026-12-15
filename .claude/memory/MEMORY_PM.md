@@ -10,7 +10,7 @@
 - Archived 2026-12-13 · resumed-1210-1213 → `1-system-manual/pm/archive/memory/2026-12.md`
 - **12-15 10:4xZ: KD-234/238/241 wording.** Langston PROCEED on r1 fold (14:22Z), ACK KD-241/242; Coltrane revision w/ KD-241 14:27:29Z crossed Langston's fold notes; m13 1582345939153330398 asks Coltrane to fold notes 1+3 + 2 mechanics. NEXT: on Coltrane final, PM commits into EDGE_FINDING_METHOD + skill, `crew-switch langston on`, Langston rules at sha, then OFF (turned OFF 12-15 at 87% to save credit). KD-242: C3 NO (both), C6 YES (both) -> new batch proposal needs Kyle yes. Trim: PM finishes (owed M-1..M-5, Step 7, 8, adoption, matched week, 10/11). Switch NOT issued.
 - **12-13 18:4xZ ANALYST (1581745950354047189):** row 8b Step 5 done (Langston PROCEED 1581727114745614417, CI 49145130733 4/4 on 39e08ee94). Asks PM to NAME one staging slot for 8a+8b together (8a carries a migration; recording-only) once row 9j clears; 8a deploys after 9j.
-- **12-11 DEPLOY TIME SET (1580762745878618113):** Langston 01:32Z: any sha past bf656884c splits the Dec 15 B-ENTRY-GATE read; KD-185 holds until it closes. PM: no R2'' deploy before 12-15 08:00Z; earliest at B-ENTRY-GATE close (7170a7d9, 12-15 12:00Z), outside 02:00-04:30Z, --in-window both batches. Slot check (CC-B) before naming the deployer.
+- **12-11 deploy time (1580762745878618113):** no R2'' deploy before B-ENTRY-GATE close (12-15 12:00Z), outside 02:00-04:30Z; slot check (CC-B) first.
 - Archived 2026-12-13 · t19-trim-1210 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-11 · kd231-1208 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-11 · handover-ready-1207 → `1-system-manual/pm/archive/memory/2026-12.md`
