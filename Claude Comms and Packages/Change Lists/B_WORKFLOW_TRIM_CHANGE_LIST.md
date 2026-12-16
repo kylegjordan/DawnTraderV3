@@ -57,3 +57,19 @@ Proof run at r3: `self-test.sh` 13 PASS (a, a-content, b, b2, c, c2, e, e2, f, d
 | `scripts/crew-tooling/chores/self-test.sh` | cases i1, i2, i3 (post.sh argument refusals under a 10 s timeout) | C-2, C-3 |
 
 Proof run at r4: `self-test.sh` 16 PASS; baseline re-run reproduces r3 exactly with the new sorter (889/306/1,108/402; 47/15/12/9; newly caught 0).
+
+## Step 7 — first-pass live test by PM Claude (2026-12-16, at 3e9c37016 on the branch; scripts graded at 79147683b)
+
+No staging UI surface: this batch changes crew tooling only (scripts run from the clone; nothing deploys to staging, nothing renders on a page). Verification is by the same instrument the crew will use, each with a control that must come out differently.
+
+| check | command | result | control |
+|---|---|---|---|
+| CI wait, green | `ci-wait.sh 79147683bac173f45972e381c547be6cd79577a6 120` | `CI GREEN 4/4`, exit 0, 3.4 s | — |
+| CI wait, refuses a short sha | `ci-wait.sh 79147683b` | `stage=usage`, exit 64 | negative |
+| CI wait, cancelled run | `ci-wait.sh 40107532525a…` | `stage=superseded`, exit 6 | negative: the cancelled r3 run reads NOT green |
+| ledger | `~/.claude/chore-runs.jsonl` | one line per run above: exit 0/green, 64/usage, 6/superseded, script blob 0cd51747 | lines appear for failures too |
+| close checklist | `gov-checklist.mjs B-WORKFLOW-TRIM --ref origin/migration/aws-supabase` | reads class non_architecture from the scope at 3e9c37016, lists 6 REQUIRED checker-graded rows + the sprint row, exit 0 | — |
+| save | `stage.sh` + `commit-push.sh` | this commit | see its ledger lines |
+| post | `post.sh --sender "PM Claude"` | the Step 7 report on Discord | see its ledger line |
+
+Codex use: the scripts are bash + node and run unchanged on a Codex shift. The OBJ-7 measured-week reader (`chains.py`) reads Claude transcripts only, so a Codex-run week is not comparable to the Claude baseline; disposition in the Step 7 report.
