@@ -73,3 +73,13 @@ No staging UI surface: this batch changes crew tooling only (scripts run from th
 | post | `post.sh --sender "PM Claude"` | the Step 7 report on Discord | see its ledger line |
 
 Codex use: the scripts are bash + node and run unchanged on a Codex shift. The OBJ-7 measured-week reader (`chains.py`) reads Claude transcripts only, so a Codex-run week is not comparable to the Claude baseline; disposition in the Step 7 report.
+
+## r5 — both crews (KD-246, OBJ-8), for Coltrane's Step-4 read
+
+| file | change |
+|---|---|
+| `scripts/crew-tooling/chores/post.sh` | sender list read from CREWS 'claude' AND 'codex' (was 'claude' only) |
+| `scripts/crew-tooling/chores/_ledger.sh` | new `crew` field from `CLAUDECODE` / `CODEX_THREAD_ID` |
+| `scripts/pm/token-measure/chains.py` | the reading split into two sources (Claude transcripts, Codex thread_items) yielding one event shape; counting unchanged; `--crew` flag |
+
+Proof run 2026-12-16 ~14:45Z: Claude default reproduces the baseline exactly (attempts 889/306/1,108/402; mistakes 47/15/12/9). Codex 11-25..12-01: attempts 632/385/990/384, mistakes 80/49/84/69 (the sorter is rougher on Codex output: a PowerShell `throw` sorts as a mistake, not intentional; compare Codex with Codex only). `post.sh --sender "OLD Codex"` passes the name check (refused only for the missing file); `"Bogus Codex"` refused 64; with `CODEX_THREAD_ID` set and `CLAUDECODE` unset the ledger line reads `crew: codex`; self-test: no FAIL lines.

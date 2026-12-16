@@ -1,7 +1,7 @@
 # B-WORKFLOW-TRIM OBJ-7, pre-audit r3 (Langston 1580717360632045599, M-1 M-2 M-4 M-6): the chore measures PER CHAIN ATTEMPT.
 # OBJECT: Bash calls in the mechanical chains as clsdef.py classifies them, grouped into completed chain attempts, with each
 # is_error result sorted into a cause class. POPULATION: the four building sessions' transcripts, same window as mistakes.py.
-# Run from ~/.claude/projects.  usage: python3 chains.py [start] [end] [--sample N]
+# Run from ~/.claude/projects.  usage: python3 chains.py [start] [end] [--sample N] [--crew claude|codex|both]
 #
 # DENOMINATORS (one completed attempt of each chain):
 #   save/sync  a Bash call that pushes (`git push` or chores/commit-push.sh) and returned no error   -> "push landed"
@@ -57,32 +57,64 @@ def sort(cmd,res):
     return 'mistake'
 calls=collections.Counter(); err=collections.defaultdict(collections.Counter); turns=collections.defaultdict(set)
 done=collections.Counter(); samples=[]; files=0
-for folder in ['C--DawnTraderV3-old','C--DawnTraderV3-new','C--DawnTraderV3-analyst','C--DawnTraderV3-infra']:
-  for f in sorted(glob.glob(folder+'/*.jsonl')):
-    files+=1; pend={}; ci_open=False
-    for l in open(f,encoding='utf-8',errors='ignore'):
-      try: d=json.loads(l)
-      except: continue
-      ts=d.get('timestamp','')
-      if not (S<=ts<E): continue
-      m=d.get('message') or {}
-      for x in (m.get('content') or []) if isinstance(m.get('content'),list) else []:
-        if not isinstance(x,dict): continue
-        if x.get('type')=='tool_use' and x.get('name')=='Bash':
-          k=cat('Bash',x.get('input',{}))
-          if k in MECH:
-            pend[x.get('id')]=(k,x['input'].get('command',''))
-            turns[k].add(m.get('id') or d.get('uuid'))
-        elif x.get('type')=='tool_result' and x.get('tool_use_id') in pend:
-          k,c=pend.pop(x['tool_use_id']); calls[k]+=1; e=bool(x.get('is_error')); r=text(x)
-          if e:
-            cl=sort(c,r); err[k][cl]+=1
-            if k==SAVE: samples.append((c[:160].replace('\n',' '),r[:220].replace('\n',' '),cl))
-          if k==SAVE and PUSH.search(c) and not e: done[SAVE]+=1; ci_open=True
-          if k==CI and ci_open: done[CI]+=1; ci_open=False
-          if k==COMMS and POST.search(c) and not e: done[COMMS]+=1
-          if k==DEP and 'dt-deploy' in c and not e: done[DEP]+=1
-print(f'window {S}..{E} · transcript files read {files} (all files in the four folders; turns outside the window are skipped)')
+# KD-246 (Kyle 2026-12-16): the measure must read BOTH crews. --crew claude (default, reproduces the 12-01..12-07
+# baseline) | codex | both. Each source yields the same event: (stream, turn, command, is_error, result text).
+CREW=sys.argv[sys.argv.index('--crew')+1] if '--crew' in sys.argv else 'claude'
+args=[x for x in args if x!=CREW or '--crew' not in sys.argv]
+S=args[0] if len(args)>0 else S; E=args[1] if len(args)>1 else E
+FOLDERS=['old','new','analyst','infra']
+def claude_events():
+  global files
+  for folder in ['C--DawnTraderV3-'+x for x in FOLDERS]:
+    for f in sorted(glob.glob(folder+'/*.jsonl')):
+      files+=1; pend={}
+      for l in open(f,encoding='utf-8',errors='ignore'):
+        try: d=json.loads(l)
+        except: continue
+        ts=d.get('timestamp','')
+        if not (S<=ts<E): continue
+        m=d.get('message') or {}
+        for x in (m.get('content') or []) if isinstance(m.get('content'),list) else []:
+          if not isinstance(x,dict): continue
+          if x.get('type')=='tool_use' and x.get('name')=='Bash':
+            pend[x.get('id')]=(x['input'].get('command',''),m.get('id') or d.get('uuid'))
+          elif x.get('type')=='tool_result' and x.get('tool_use_id') in pend:
+            c,t=pend.pop(x['tool_use_id']); yield f,t,c,bool(x.get('is_error')),text(x)
+def codex_events():
+  # Codex keeps every shell command in ~/.codex/thread_history_1.sqlite (item_type commandExecution: command, cwd,
+  # exitCode, aggregatedOutput). Only the four building folders are read; other projects' threads are never opened.
+  global files
+  import sqlite3,datetime
+  db=os.path.expanduser('~/.codex/thread_history_1.sqlite')
+  con=sqlite3.connect(f'file:{db}?mode=ro',uri=True)
+  cwds=['C:\\DawnTraderV3-'+x for x in FOLDERS]
+  q=("select thread_id,turn_id,created_at_ms,item_json from thread_items where item_type='commandExecution' "
+     "and json_extract(item_json,'$.cwd') in (?,?,?,?) order by thread_id,created_at_ms")
+  seen=set()
+  for th,tu,ms,j in con.execute(q,cwds):
+    ts=datetime.datetime.fromtimestamp((ms or 0)/1000,datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S')
+    if not (S<=ts<E): continue
+    if th not in seen: seen.add(th); files+=1
+    d=json.loads(j); rc=d.get('exitCode'); e=(rc not in (0,None)) or d.get('status') in ('failed','declined')
+    # Same shape as a Claude error result, so sort() reads both crews alike.
+    r=f"Exit code {rc}\n{d.get('aggregatedOutput') or ''}" if e else (d.get('aggregatedOutput') or '')
+    yield th,tu,d.get('command',''),e,r
+srcs={'claude':[claude_events],'codex':[codex_events],'both':[claude_events,codex_events]}[CREW]
+for src in srcs:
+  stream=None; ci_open=False
+  for f,t,c,e,r in src():
+    if f!=stream: stream=f; ci_open=False
+    k=cat('Bash',{'command':c})
+    if k not in MECH: continue
+    turns[k].add(t); calls[k]+=1
+    if e:
+      cl=sort(c,r); err[k][cl]+=1
+      if k==SAVE: samples.append((c[:160].replace('\n',' '),r[:220].replace('\n',' '),cl))
+    if k==SAVE and PUSH.search(c) and not e: done[SAVE]+=1; ci_open=True
+    if k==CI and ci_open: done[CI]+=1; ci_open=False
+    if k==COMMS and POST.search(c) and not e: done[COMMS]+=1
+    if k==DEP and 'dt-deploy' in c and not e: done[DEP]+=1
+print(f'crew {CREW} · window {S}..{E} · streams read {files} (Claude transcript files / Codex threads in the four building folders; turns outside the window are skipped)')
 print('chain | completed attempts | Bash calls | turns | errors: mistake / traffic / environment / intentional / probe | newly caught (exits 73/74/78; reported, not judged) | calls per attempt | turns per attempt | mistakes per 100 attempts')
 print('A chain with 0 completed attempts prints n/a: no measurement, not a rate of 0.')
 for k in MECH:
