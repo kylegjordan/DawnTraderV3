@@ -146,3 +146,22 @@ it is saving; a gap where an edit after reading could slip in was found and clos
 crew's current rate is about 5 real mistakes per 100 saves, 5 per 100 test waits and 1 per 100 posts; the new commands are
 judged against those, once enough of each has happened to tell a real change from chance. r3 also closed a gap: the new
 commands would have slipped past the safety checks that watch every save and post, and now they pass through the same ones.
+
+## r4 — Langston's r3 ruling (Discord 1582679575559675993, at 40107532525, KD-245)
+
+Verdicts: M-1, M-3, M-5, traffic and A8 PROCEED; M-2 and M-4 HOLD on one fix; Step 7 not held, the fix lands in this commit.
+| point | r4 answer | where |
+|---|---|---|
+| M-4/M-2: the sorter would relabel the same event once a wrapper catches it earlier (a push race refused at exit 67 read as `mistake`; a guard time-out at exit 79 read as `mistake`), ~4.8 per 100 of relabelling alone, enough to trip the pause band | `sort()` now reads the scripts' own stamp `CHORE-FAIL <script> stage=<name>` first: `behind` -> traffic; `guard` with "did not finish" -> environment; `guard` with a real refusal -> mistake; `index-changed`, `worktree-changed`, `blob-mismatch` -> a new **newly caught** column, reported and not judged (no counterpart existed in the baseline) | `chains.py` `sort()`, `NEWLY` |
+| M-1 limit: a zero-attempt chain printed a rate off a denominator of 1 | a zero-attempt chain prints `n/a` and the header says it is no measurement, not 0 | `chains.py` output |
+| baseline of record | re-run at the default window (12-01T09..12-07T10:40, 128 transcript files) with the new sorter: save/sync 889 attempts, 47 / 19 / 24 / 9 / 0, **5.3** per 100; CI 306, 15 mistakes, **4.9**; comms 1,108, 12, **1.1**; deploy 402, 9, 2.2; newly caught 0 in every chain (no wrapper ran that week). Identical to r3, so the A7 band arithmetic stands unchanged | run output in the r4 commit message |
+| M-3 limit recorded | the hand check covered save/sync only; the comms predicate is unaudited and is where one misclassification moves a rate most (1.1 per 100 against a 900 minimum). Not a block | this line |
+
+Step-4 findings on the scripts, all folded:
+- **C-1 `post.sh`:** the copy the guards read is now the copy that is sent; it lives 0600 in a 0700 folder under the sender's home, not shared /tmp (#979); its hash is re-checked just before the send and a change refuses at exit 78 (`blob-mismatch`), nothing sent.
+- **C-2 `post.sh`:** a dangling `--sender` refused at exit 64 (it looped forever before: measured exit 124 under a 5 s timeout).
+- **C-3 `post.sh`:** an unknown option or a second file refused at exit 64.
+- **C-4, C-5 `run-guards.mjs`:** comment only; the LIMIT block now states the missing `session_id`/`transcript_path` (no blocking guard reads them) and that a time-out refusal is sorted as environment.
+- **C-6:** approved as written; no change.
+
+Proof at r4: `self-test.sh` 16 PASS (adds i1 dangling sender, i2 unknown option, i3 second file); the old `post.sh` hangs on i1 (exit 124), the new one refuses (64). End-to-end control: `post.sh` with a slotting body naming NEW Claude is refused by the PM slot guard at exit 79, nothing sent, no private copy left behind.

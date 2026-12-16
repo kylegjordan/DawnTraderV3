@@ -28,6 +28,7 @@ SAVE,CI,COMMS,DEP='git save/sync','CI','comms (Discord, wake watcher)','deploy'
 MECH=[SAVE,CI,COMMS,DEP]
 PUSH=re.compile(r'git push|chores/commit-push\.sh'); POST=re.compile(r'cc-send|discord-cc-bridge\.py"? send|chores/post\.sh')
 HOOKTIME=re.compile(r'hook error.{0,200}(ETIMEDOUT|could not be run to completion)',re.I|re.S)
+NEWLY={'index-changed','worktree-changed','blob-mismatch'}
 TRAFFIC=re.compile(r'\[rejected\]|\[remote rejected\]|cannot lock ref|non-fast-forward|fetch first|CONFLICT \(|have diverged|Updates were rejected',re.I)
 ENV=re.compile(r'timed out|Connection (reset|refused|closed)|Could not resolve|Failed to connect|ssh: connect|index\.lock|Permission denied \(publickey|Broken pipe',re.I)
 INTENT=re.compile(r'\bSTOP #|AssertionError|\bassert\b')
@@ -37,6 +38,14 @@ def text(x):
     if isinstance(c,list): c=' '.join(i.get('text','') for i in c if isinstance(i,dict))
     return c or ''
 def sort(cmd,res):
+    # Langston r3 M-4 (1582679575559675993): the chore scripts stamp their own cause, CHORE-FAIL <script> stage=<name>
+    # (_ledger.sh:14). Read the stamp, not the prose: the same event must sort the same way before and after the install.
+    m=re.search(r'CHORE-FAIL \S+ stage=([a-z-]+)',res)
+    if m:
+        s=m.group(1)
+        if s=='behind': return 'traffic'                       # exit 67: another session pushed first, caught before the push
+        if s=='guard': return 'environment' if 'did not finish' in res else 'mistake'   # exit 79: guard timed out / refused
+        if s in NEWLY: return 'newly-caught'                   # exits 73/74/78: no counterpart in the baseline; reported, not judged
     # first match wins; order is part of the predicate (M-4)
     if HOOKTIME.search(res): return 'environment'          # a guard hook timed out and failed closed: not the session's error
     if 'hook error' in res: return 'mistake'               # a guard refused the command (bare commit, wrong push): a real error, caught
@@ -74,11 +83,13 @@ for folder in ['C--DawnTraderV3-old','C--DawnTraderV3-new','C--DawnTraderV3-anal
           if k==COMMS and POST.search(c) and not e: done[COMMS]+=1
           if k==DEP and 'dt-deploy' in c and not e: done[DEP]+=1
 print(f'window {S}..{E} · transcript files read {files} (all files in the four folders; turns outside the window are skipped)')
-print('chain | completed attempts | Bash calls | turns | errors: mistake / traffic / environment / intentional / probe | calls per attempt | turns per attempt | mistakes per 100 attempts')
+print('chain | completed attempts | Bash calls | turns | errors: mistake / traffic / environment / intentional / probe | newly caught (exits 73/74/78; reported, not judged) | calls per attempt | turns per attempt | mistakes per 100 attempts')
+print('A chain with 0 completed attempts prints n/a: no measurement, not a rate of 0.')
 for k in MECH:
-    n=done[k]; e=err[k]
-    print(f"{k} | {n} | {calls[k]} | {len(turns[k])} | {e['mistake']} / {e['traffic']} / {e['environment']} / {e['intentional']} / {e['probe']} | "
-          f"{calls[k]/max(n,1):.2f} | {len(turns[k])/max(n,1):.2f} | {100*e['mistake']/max(n,1):.1f}")
+    n=done[k]; e=err[k]; r=lambda x: f'{x/n:.2f}' if n else 'n/a'
+    rate=f"{100*e['mistake']/n:.1f}" if n else 'n/a'
+    print(f"{k} | {n} | {calls[k]} | {len(turns[k])} | {e['mistake']} / {e['traffic']} / {e['environment']} / {e['intentional']} / {e['probe']} | {e['newly-caught']} | "
+          f"{r(calls[k])} | {r(len(turns[k]))} | {rate}")
 if NS:
     random.seed(20261215)
     for c,r,cl in random.sample(samples,min(NS,len(samples))): print(f'[{cl}] CMD: {c}\n        RES: {r}')

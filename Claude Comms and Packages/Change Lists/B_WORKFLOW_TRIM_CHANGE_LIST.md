@@ -47,3 +47,13 @@ Also in Step 5: two Test Suite reds caused by this batch (the sprint-plan row's 
 | `1-system-manual/DEPLOY_WINDOWS.jsonl` | three `amend` rows on the B-WORKFLOW-TRIM window: until_event (per-attempt read and the band), expected_by 12-28, review_by 12-29 | M-2, M-5 |
 
 Proof run at r3: `self-test.sh` 13 PASS (a, a-content, b, b2, c, c2, e, e2, f, d, g, h, ledger), `ci-wait-self-test.sh` 10 PASS; `run-guards.mjs` against this clone runs 8 guards on `git status` (0 refused) and refuses a stderr-silenced git object read through `guard-governed-read.mjs` (positive control); `obs-windows.py census` reads the amended window and exits 0.
+
+### r4 additions (Langston r3 ruling 1582679575559675993)
+| file | change | answers |
+|---|---|---|
+| `scripts/pm/token-measure/chains.py` | `sort()` reads `CHORE-FAIL <script> stage=<name>` first (behind -> traffic, guard time-out -> environment, guard refusal -> mistake, exits 73/74/78 -> new "newly caught" column, reported not judged); zero-attempt chains print `n/a` | M-4, M-2, M-1 limit |
+| `scripts/crew-tooling/chores/post.sh` | strict argument parsing (dangling `--sender`, unknown option, second file: exit 64); the guarded copy is the sent copy, 0600 under `$HOME/.cc-post`, hash re-checked before scp (exit 78) | C-1, C-2, C-3 |
+| `scripts/crew-tooling/chores/run-guards.mjs` | LIMIT block: no `session_id`/`transcript_path` in the payload (no blocking guard reads them); time-out refusal sorted as environment | C-4, C-5 |
+| `scripts/crew-tooling/chores/self-test.sh` | cases i1, i2, i3 (post.sh argument refusals under a 10 s timeout) | C-2, C-3 |
+
+Proof run at r4: `self-test.sh` 16 PASS; baseline re-run reproduces r3 exactly with the new sorter (889/306/1,108/402; 47/15/12/9; newly caught 0).

@@ -37,5 +37,9 @@ GUARD_WORD="git commit" bash "$H/commit-push.sh" "$W/msg" f1 >/dev/null 2>"$E"; 
 GUARD_WORD="git push" bash "$H/commit-push.sh" "$W/msg" f1 >/dev/null 2>"$E"; RC=$?
 [ $RC = 79 ] && [ "$(git rev-list --count origin/main..HEAD)" = 1 ] && echo "PASS h a guard refusing the inner push stops it: committed locally, not pushed" || { echo "FAIL h ($RC)"; F=1; }
 git reset -q --hard origin/main; rm -rf .claude
+# post.sh argument refusals (Langston r3 C-2/C-3); each refuses before any network step; a hang fails at the 10 s timeout.
+timeout 10 bash "$H/post.sh" --sender >/dev/null 2>&1; t "i1 post.sh dangling --sender refused, no hang" $? 64
+timeout 10 bash "$H/post.sh" --sender "PM Claude" --notifyy f1 >/dev/null 2>&1; t "i2 post.sh unknown option refused" $? 64
+timeout 10 bash "$H/post.sh" --sender "PM Claude" f1 f2 >/dev/null 2>&1; t "i3 post.sh second file refused" $? 64
 L=$(wc -l < "$CHORE_LEDGER"); [ "$L" -ge 8 ] && echo "PASS ledger has $L lines" || { echo "FAIL ledger $L lines"; F=1; }
 rm -rf "$W"; exit $F
