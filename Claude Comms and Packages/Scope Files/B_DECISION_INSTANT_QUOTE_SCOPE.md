@@ -48,3 +48,13 @@ Compare identical inputs with capture enabled and absent. Require parity for can
 ## 4. Boundaries
 
 Row 112 is capture and qualified readback. The scope carries no change to feed sources or subscriptions, market or trading policy, trigger and fill rules, or legacy field meanings. Historical evidence remains as recorded. Changing VTS writers, adding a shared decision-identity scheme, deploying row 113, and doing calibration or research that selects a price policy each follow their own approvals. Reviewer acceptance of this scope leads to Step 2 for audit, mapping and run design. No staging execution is requested in this step.
+
+## 5. Step 1 disposition
+
+Coltrane ruled **PROCEED to offline Step 2** at 22:48:27 UTC on December 17, 2026, in response to Discord dispatch `1583253876750942453` on exact `dfa007914d8256871356c7e6c83e37024e219ea7`. He confirmed the architecture classification, the closure of `3n.l` and KD-215 early-start placement. Empirical coverage is ungraded.
+
+- **Objective 1.** Freeze the bounded read before examining results. Qualify receipts by writer, build, mode, event and clock. The ladder summary provides aggregate coverage. Guarded paper xStock fill metadata qualifies individually only where the actual writer and its validation can be verified. Stamp subtraction gives elapsed time. With mixed sources, price drift remains ungraded.
+- **Objective 2.** Map each writer path before choosing where capture belongs. Retain the maker trade-through bid and the booked limit. For takers, retain the actual trigger, requested mark and booked fill. Trace an unarmed mark decision, an outage hit through recovery and retry, and the operator, deadline and lifecycle branches. Reconcile completed exits and open refusals. Challenge the join with a different attempt and a different clock.
+- **Objective 3.** Declare outcome-neutrality and the affected streams and cells in Step 2. In Step 4, compare successful, disabled and failed capture through durable close and retry. Deliberately changing the trigger or booking must fail parity.
+
+Added shared capture, shared identity, row 113 and staging retain their existing gates. Return to row 124b Step 2 for the December 18 14:30–15:30 UTC capacity-only observation.
