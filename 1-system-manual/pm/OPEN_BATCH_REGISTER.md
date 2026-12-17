@@ -112,7 +112,7 @@ Open rows: 15
 | batch id | what it is for | step N of 11 | waiting on | last evidence |
 |---|---|---|---|---|
 | B-PM-DISCIPLINE (KD-222, KD-223) | PM works by triggered skills, not memory. | Step 3 per commits (plan says Step 2) · active | PM item 1 | `80aadcc60` 2026-12-07 |
-| B-WORKFLOW-TRIM (KD-232, KD-246/247) | Reduce crew save, CI and Discord work and measure the actual saving. | Step 4 r10 · tested direct-wait attribution published, commands in use | Step 4 re-review, then Step 8; measured-week return before close | `95ebc4210`, CI 50084794827; Coltrane 15:06:49Z on r9 dispatch 1583137747390955654 |
+| B-WORKFLOW-TRIM (KD-232, KD-246/247) | Reduce crew save, CI and Discord work and measure the actual saving. | Step 4 r12 · saved CI output can inflate the attempt count; commands in use | Prove current execution with ledger evidence, then Step 4 and Step 8; measured-week return before close | `d630ebcba`, CI 50088485127; r12 dispatch 1583143873952219177 |
 | B-CLOSE-MERGE (KD-243) | Finish governance and completion together for every batch. | Step 2 · scope r2 approved | Pre-audit and plan; activate after trim measurement | MASTER_PLAN PM item 3; `59ef3c4eb`, Coltrane 14:42:50Z; B_CLOSE_MERGE_SCOPE.md |
 | B-TOKEN-ECONOMY | Token cut for the crew (Kyle KD-103). | Step 10 · observation | Not named in MASTER_PLAN §2/§3; BATCH_CATALOG line 1690 says IN OBSERVATION from 2026-11-19; open state re-justified 2026-12-03 | `3f6636744` 2026-12-03 |
 
