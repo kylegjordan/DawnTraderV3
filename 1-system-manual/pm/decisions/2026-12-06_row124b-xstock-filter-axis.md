@@ -303,3 +303,51 @@ Offline source check at shared `27835861797545b4b984aa7c897801c8a281b3b5`: the f
 At booking, record the serving build and boot, protected-window census, both slice bounds and scheduled times. During the dry run, retain the receipt and cutoff clocks, actual starts and ends, matched completion and timeout counts, the stall-band population, and the caught-error certificate fixture result. Reprice the sweep with the measured lengths and give Coltrane the full read before clearing Step 2.
 
 **Dec 17 offline caught-error rule check.** Replayed (93'), (97') and (102') before rebooking the dry-run hour. Four cases matched: a same-generation error certificate before F classified the job as error and cleared the worker; a certificate exactly at F latched without a receipt; a pre-F error receipt with unfinished cleanup classified the job as error and still latched; a certificate from the previous publication generation latched. Two controls changed their respective outcomes when the strict time comparison or generation match was removed. These are deterministic rule checks. The registered live fixture still owes the actual certificate value and the dry-run timing measurements.
+
+### Dec 17 Step 2 split — capacity census and timing evidence
+
+Coltrane at 15:44:38 UTC approved a read-only incumbent-build capacity census under `e4cd41fab`, in reply to Discord `1583147276447260835`. The timing run and full pilot remain held. Dec 18 14:30–15:30 UTC is a candidate for the capacity census. Start after PM confirms a fresh conflict check, publishes the window row and sends the no-restart notice. Leave the Dec 7 abandoned occurrence and the Dec 17 released reservation in history.
+
+#### Capacity census run sheet
+
+1. At both boundaries record the actual UTC sample timestamp, serving commit and boot, staging reflog and PM2 restart count. Use the same leaf and size function at both boundaries. A deploy or restart voids the hour and requires a retake. Record actual sample times and any delay from the registered bounds.
+
+   ```sql
+   select statement_timestamp() as measured_at,
+          pg_total_relation_size('public.signal_eval_archive_2026_12_18'::regclass) as resident_bytes,
+          n_tup_ins, n_tup_upd, n_tup_del, n_dead_tup
+   from pg_stat_user_tables
+   where relid = 'public.signal_eval_archive_2026_12_18'::regclass;
+   ```
+
+2. Read the one registered half-open interval using the capture clock. At serving `bf656884c`, `signal-eval-archiver.ts:350–384` assigns it before queueing, and `:312–333` puts incumbent pre-filter labels in `gate_decision.label`. `market-scanner.ts:862–867` records observed volume and threshold for the quant `low_volume` refusal. Match scanner cycle and evaluation receipts by boot and tick using the serving `scanner.ts:1096–1140` counters. Keep unlabeled archive rows, archive failures, in-flight cycles and timeouts visible. The xStock evaluation counters count pairs at their stated stages and cannot reconstruct a per-gate label absent from the incumbent archive. Split the archive report by class, stage, source, mode and writer label. Count active-path `low_volume` as eligible for (ii) only in the approved quant source. For (iii), tally paper and live admitted rows and keep VTS admitted rows outside the eligible population.
+
+   ```sql
+   select asset_class, reject_stage, source, mode, gate_decision->>'label' as writer_label,
+          count(*) as rows, sum(pg_column_size(t.*)) as payload_bytes,
+          count(*) filter (where pg_column_size(t.*) >= 2000) as rows_at_least_2000_bytes
+   from public.signal_eval_archive_2026_12_18 as t
+   where captured_at >= '2026-12-18 14:30:00+00'
+     and captured_at < '2026-12-18 15:30:00+00'
+   group by 1, 2, 3, 4, 5
+   order by 1, 2, 3, 4, 5;
+   ```
+
+3. Dec 17 read-only readiness check confirmed both the Dec 18 target leaf and Dec 16 comparison leaf exist. `EXPLAIN` for the one-hour grouping used the target leaf's primary index with both time bounds. The whole-day comparison planned a parallel sequential scan. Use the retained completed-weekday per-class daily shape and amplification comparison first. A new complete-leaf scan needs a separately suitable read window. No archive rows were read for this preparation.
+
+4. Report the resident size delta separately from captured payload totals. The numerator reflects change in allocated table, index and TOAST bytes between boundary samples. The denominator groups rows by their capture time. Reconcile queue drain, delayed writes and update/delete deltas before interpreting their ratio as incumbent amplification. Preserve the raw sizes and report a coverage gap if the populations cannot be aligned. Project daily rows by class using the completed weekday shape. Size proposed fields as synthetic payload deltas using the full original and merged JSONB, with explicit full-precision fixture values for unrecorded price and spread. Report estimated 2 KB crossings separately. The figure for the release decision still requires the matched schema/index/TOAST fixture and the in-force storage tests in the capture pack.
+
+#### Timing instrument proposal for Coltrane
+
+Start with a standalone fixture that uses the proposed worker's actual compute, result assembly, structured-clone publication and watchdog code in a single Node process. Pass frozen seven-lane inputs and fixture identifiers. Keep the synthetic results out of production decisions and all writers. Compare the fixture against the same immutable input with the observer off. Record bounded raw events, trace overflow and the sampling cadence so a missing event or measurement overhead is visible. A clean fixture validates the instrument and catch controls. Live timer and stall coverage still needs a separately authorized serving-process carrier on the exact build.
+
+| Evidence | Record and derivation |
+|---|---|
+| Clock and identity | One `process.hrtime.bigint()` clock for parent and worker. Retain the decimal nanosecond samples with run, boot, scanner tick, job and generation. Record wall time as a receipt label and record each monotonic interval's own endpoints. |
+| m and M | Keep each seven-lane pair start and compute end. Derive pair p99 for m and the observed worst pair compute duration for M. Preserve sample counts and timeouts. |
+| P and R | Record last compute end, result assembly and `postMessage` return for P. Record the certificate value and parent handler entry for R, keyed by the exact generation. A handler can run before the certificate is stored. Report those signed deltas and missing receipts separately, with the maximum observed certificate-to-receipt delay over the paired population. Preserve raw cycle start, C, S and F. |
+| G | Record word-1 store return, certificate value and store return, and the last rejected and first accepted watchdog or observation read times. Validate generation, word and certificate as in (97'). The first valid read bounds visibility from above at the observer's sampling resolution. Freeze the first 30 minutes' maximum word-1-return-to-first-valid-read bound as G, then report the count and share exceeding it in the second 30 minutes. Retain censored samples and trace gaps. Use only the registered F and F+G reads for grading. |
+| Caught error | Force the original caught error path. Retain the error send receipt, cleanup end, word-1 store, result-post return, exact same-generation certificate and watchdog reads, with all times relative to F. Run a pre-F certificate control, an at-or-after-F or stale-generation control, and the pre-F error receipt with unfinished cleanup. Show classification and liveness as separate outputs. Keep the raw sample if the intended timing crosses F in either direction. A throwing post must publish the error on a new generation and leave no finish certificate for that generation. |
+| Timers and ticks | For the serving evidence, propose recording CentralClock monotonic emission and prior emission on every tick, both actual boundaries of each OHLC cleanup including zero evictions, and feed-integrity scheduled time and actual start/end by occurrence. Keep one row per timeout matched by boot/tick and retain the scheduled/actual reference points for queued fires. Derive pulse gaps and the registered stall-band count from the full tick population. |
+
+Feed the measured maximum feed-integrity and cleanup lengths into (100') and (103')'s sweep over the actual arm schedule, jitter, and runs starting before a boundary and overlapping an arm. Reprice the sweep if natural or queued start spacing is shorter. Apply the 120-per-arm and 600-per-side floors and retain the observed stall-band count in the separately labelled union prediction. Keep the registered timeout void and under-reserved budget dispositions. The incumbent's drift warnings and cleanup eviction messages lack those raw inputs, as Coltrane's controls verified.
