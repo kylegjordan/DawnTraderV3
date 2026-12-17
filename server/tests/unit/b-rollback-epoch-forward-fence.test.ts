@@ -83,14 +83,15 @@ const EPOCH_MENTION_ROLLBACKS = [
   '2026-10-17-b-xstock-bid-trigger-reland-incb-epoch-rollback.sql',
   '2026-11-07-b-price-side-kd19-vts-epoch-rollback.sql',
   '2026-11-08-b-price-side-1250-xstock-epoch-rollback.sql',
+  '2026-12-14-b-vts-crypto-di-carry-epoch-rollback.sql',
   '2026-12-06-b-netev-refusal-instrument-rollback.sql',          // a calibration_epoch COLUMN, dropped
   '2026-12-07-b-epoch-parity-fence-a-rollback.sql',              // drops the ledger table and the stamp columns
   '2026-12-07-b-epoch-parity-fence-a2-shadow-source-rollback.sql', // filters on the stamp column
   '2026-12-13-b-epoch-ledger-basis-check-rollback.sql',  // narrows the ledger's basis CHECK back to four
 ];
 
-/** The nine that move an epoch: every epoch-mention rollback above except the last four. */
-const EPOCH_MOVING_ROLLBACKS = EPOCH_MENTION_ROLLBACKS.slice(0, 9);
+/** The ten that move an epoch: every epoch-mention rollback above except the last four. */
+const EPOCH_MOVING_ROLLBACKS = EPOCH_MENTION_ROLLBACKS.slice(0, 10);
 
 /**
  * Epoch-moving rollbacks exempt from arm (d), the ledger INSERT. Commit 1 listed seven here while the ledger's
@@ -238,12 +239,12 @@ describe('B-ROLLBACK-EPOCH-FORWARD P3 — the rollback population', () => {
     expect(nested.filter((f) => TOUCHES_EPOCH_OR_CONSTANTS(f.sql)).map((f) => f.path)).toEqual([]);
   });
 
-  it('★ the epoch-mention set is EXACTLY the thirteen read by hand', () => {
+  it('★ the epoch-mention set is EXACTLY the fourteen read by hand', () => {
     const derived = rollbacks().filter((f) => /calibration_epoch/i.test(stripComments(f.sql))).map((f) => f.name);
     expect(derived).toEqual([...EPOCH_MENTION_ROLLBACKS].sort());
   });
 
-  it('★ the epoch-moving set is EXACTLY the nine (the other four name the epoch and move none)', () => {
+  it('★ the epoch-moving set is EXACTLY the ten (the other four name the epoch and move none)', () => {
     const derived = rollbacks().filter((f) => classify(f.sql).writesEpoch).map((f) => f.name);
     expect(derived).toEqual([...EPOCH_MOVING_ROLLBACKS].sort());
   });
@@ -260,7 +261,7 @@ describe('B-ROLLBACK-EPOCH-FORWARD P3 — arms (a)-(d), (f) on every epoch-movin
     expect(PENDING_LEDGER_INSERT).toEqual([]);
   });
 
-  it('every one of the nine epoch-moving rollbacks writes the ledger itself, with the operator-run basis', () => {
+  it('every one of the ten epoch-moving rollbacks writes the ledger itself, with the operator-run basis', () => {
     for (const n of EPOCH_MOVING_ROLLBACKS) {
       const sql = rollbacks().find((f) => f.name === n)!.sql;
       expect(classify(sql).writesLedger, `${n} writes no ledger row`).toBe(true);

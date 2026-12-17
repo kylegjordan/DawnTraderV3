@@ -3293,11 +3293,16 @@ async function generatePhase10Signal(
   return { signal, tradeRecord };
 }
 
+type VtsPoolPair = Pick<
+  ScanBatchPair,
+  'symbol' | 'pool' | 'filterTier' | 'sourcePool' | 'dbsScore' | 'dbsCategory' | 'dbsSlope' | 'atr' | 'di'
+>;
+
 /**
  * Directive 11.4C.1: Get pairs directly from FX5 Scanner (not telemetry)
  * VTS is the sole source of telemetry writes - it gets raw pairs from FX5 and generates signal data
  */
-async function getIdealPoolPairs(): Promise<Array<{ symbol: string; pool: 'ideal' | 'rotational'; filterTier?: 'standard' | 'relaxed'; sourcePool?: string; dbsScore?: number; dbsCategory?: string; dbsSlope?: number; atr?: number }>> {
+async function getIdealPoolPairs(): Promise<VtsPoolPair[]> {
   try {
     // Directive 11.4C.1: Get pairs directly from FX5 scanner's current batch
     // Batch 19F Phase 2: FX5 scan batch now includes sourcePool tags from dual-path filters.
@@ -3313,7 +3318,7 @@ async function getIdealPoolPairs(): Promise<Array<{ symbol: string; pool: 'ideal
 
       // Directive 11.4H.1 Task 1: Normalize symbols at ingress with fallback and tier logging
       // B63: Extended with DBS fields propagated from scan batch.
-      const validPairs: Array<{ symbol: string; pool: 'ideal' | 'rotational'; filterTier?: 'standard' | 'relaxed'; sourcePool?: string; dbsScore?: number; dbsCategory?: string; dbsSlope?: number; atr?: number }> = [];
+      const validPairs: VtsPoolPair[] = [];
       for (const p of scanBatch) {
         const rawSymbol = p.symbol;
         const canonicalSymbol = normalizeToInternalSymbol(rawSymbol);
@@ -3344,6 +3349,7 @@ async function getIdealPoolPairs(): Promise<Array<{ symbol: string; pool: 'ideal
           dbsCategory: (p as any).dbsCategory,
           dbsSlope: (p as any).dbsSlope,
           atr: (p as any).atr,
+          di: p.di !== undefined && Number.isFinite(p.di) ? p.di : undefined,
         });
       }
       // Batch 52: Diagnostic trace — handoff chain counts
@@ -3360,7 +3366,7 @@ async function getIdealPoolPairs(): Promise<Array<{ symbol: string; pool: 'ideal
 
     if (fx5Survivors && fx5Survivors.length >= 10) {
       console.log(`[11.4C.1][VTS] Using Active Filter Pool: ${fx5Survivors.length} pairs`);
-      const validPairs: Array<{ symbol: string; pool: 'ideal' | 'rotational'; sourcePool: string }> = [];
+      const validPairs: VtsPoolPair[] = [];
       for (const p of fx5Survivors) {
         // B54: minPrice/minVolume24h filtering REMOVED — FX5 scanner already applies DB-driven
         // screening (screener_filters table) before pairs reach the Active Filter Pool.
@@ -3370,7 +3376,15 @@ async function getIdealPoolPairs(): Promise<Array<{ symbol: string; pool: 'ideal
           console.warn(`[11.4H.1][Symbol Warning] Unmappable symbol in fallback: ${p.symbol}`);
           continue;
         }
-        validPairs.push({ symbol: canonicalSymbol, pool: 'rotational' as const, sourcePool: 'quant-trend' });
+        validPairs.push({
+          symbol: canonicalSymbol,
+          pool: 'rotational',
+          sourcePool: 'quant-trend',
+          dbsScore: p.dbsScore,
+          dbsCategory: p.dbsCategory,
+          dbsSlope: p.dbsSlope,
+          di: p.di !== undefined && Number.isFinite(p.di) ? p.di : undefined,
+        });
         console.warn('[37][COLD_START] Using quant-trend as cold-start default sourcePool');
         if (validPairs.length >= vtsConfig.pairsPerCycle) break;
       }
@@ -6104,7 +6118,7 @@ async function runPhase10SimulationCycle(): Promise<VTSCycleMetrics> {
         resetNullReason();
         // P19-B8.5b (OBJ-2, #500): real DI rides the same B63 hard contract as DBS — from the
         // scan-batch pair, undefined-honest (never the retired predictiveConfidence×100 proxy).
-        const result = await generatePhase10Signal(pair.symbol, priceData, ohlcData, pair.pool, stratDef, pair.filterTier, pair.sourcePool, vtsEvalCounters, outerLoopDetectedPatterns, pairPropagatedDbs, (pair as any).di as number | undefined);
+        const result = await generatePhase10Signal(pair.symbol, priceData, ohlcData, pair.pool, stratDef, pair.filterTier, pair.sourcePool, vtsEvalCounters, outerLoopDetectedPatterns, pairPropagatedDbs, pair.di);
         // Batch 19I: Track strategy outcomes
         const stratKey = stratDef.strategyKey;
         if (!vtsEvalCounters.byStrategy[stratKey]) {
@@ -6426,8 +6440,8 @@ async function runPhase10SimulationCycle(): Promise<VTSCycleMetrics> {
 
   // Batch 21: DI distribution logging — capture actual DI values for threshold calibration
   for (const pair of pairs) {
-    if ((pair as any).DI !== undefined) {
-      console.log(`[21][DI_DIST] ${pair.symbol} DI=${((pair as any).DI as number).toFixed(2)} pool=${pair.sourcePool ?? 'quant'}`);
+    if (pair.di !== undefined) {
+      console.log(`[21][DI_DIST] ${pair.symbol} DI=${pair.di.toFixed(2)} pool=${pair.sourcePool ?? 'quant'}`);
     }
   }
 
