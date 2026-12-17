@@ -58,6 +58,28 @@ function measureReceipt({ pairs, computeEndNs, postReturnNs, certificateNs, resu
   };
 }
 
+function measurePostReturnReserve(samples) {
+  const deltaColumns = ['returnToReceiptNs', 'returnToCertificateNs'];
+  const maxima = Object.fromEntries(deltaColumns.map(field => {
+    const observed = samples.map(sample => sample[field]).filter(value => value != null);
+    const maximum = observed.reduce((current, value) => current == null || value > current ? value : current, null);
+    return [field, { maximum, observed: observed.length, missing: samples.length - observed.length }];
+  }));
+  const candidates = [0n, ...Object.values(maxima).map(({ maximum }) => maximum ?? 0n)];
+  const traceGaps = samples.filter(sample => sample.traceComplete === false).length;
+  return {
+    population: samples.length, maxima, traceGaps,
+    qNs: candidates.reduce((max, value) => value > max ? value : max),
+    freezeEligible: samples.length > 0 && traceGaps === 0 && Object.values(maxima).every(({ missing }) => missing === 0),
+  };
+}
+
+function pairStartCutoff({ cycleBudgetNs, pairP99Ns, deadlineNs, maxPairNs, maxPostNs, qNs }) {
+  const computeCutoffNs = cycleBudgetNs - pairP99Ns;
+  const receiptCutoffNs = deadlineNs - (maxPairNs + maxPostNs + qNs);
+  return computeCutoffNs < receiptCutoffNs ? computeCutoffNs : receiptCutoffNs;
+}
+
 function visibilityReport(calibration, holdout) {
   const bounds = (observation) => {
     if (observation.wordStoredNs == null) return { verdict: 'missing' };
@@ -243,7 +265,43 @@ function replayReceiptBudget() {
   const lateResult = assertDisposition({
     cutoffNs, resultNs: cutoffNs, reads: [{ certificateNs: cutoffNs - 1n, kind: finish, valid: true }],
   }, 'late-delivery', false);
-  return { baseline, delayed, earlyReceipt, earlyResult, lateResult };
+  const reserve = measurePostReturnReserve([baseline.metrics, delayed.metrics]);
+  assert.equal(reserve.qNs, 6n * ms);
+  assert.equal(reserve.freezeEligible, true);
+  const certificateDominates = measurePostReturnReserve([earlyReceipt]);
+  assert.equal(certificateDominates.qNs, 4n * ms);
+  const zeroFloor = measurePostReturnReserve([{ returnToReceiptNs: -2n * ms, returnToCertificateNs: 0n }]);
+  assert.equal(zeroFloor.qNs, 0n);
+  const incompleteReserve = measurePostReturnReserve([
+    delayed.metrics, { returnToCertificateNs: 8n * ms, traceComplete: false },
+  ]);
+  assert.equal(incompleteReserve.qNs, 8n * ms);
+  assert.equal(incompleteReserve.freezeEligible, false);
+  assert.equal(incompleteReserve.maxima.returnToReceiptNs.missing, 1);
+  assert.equal(incompleteReserve.traceGaps, 1);
+  const missingReceiptOnly = measurePostReturnReserve([{ returnToCertificateNs: 8n * ms }]);
+  const traceGapOnly = measurePostReturnReserve([{ ...delayed.metrics, traceComplete: false }]);
+  assert.equal(missingReceiptOnly.freezeEligible, false);
+  assert.equal(traceGapOnly.freezeEligible, false);
+  const inputs = {
+    cycleBudgetNs: 18n * ms, pairP99Ns: 7n * ms, deadlineNs: cutoffNs,
+    maxPairNs: 10n * ms, maxPostNs: ms,
+  };
+  const oldStartCutoffNs = pairStartCutoff({ ...inputs, qNs: baseline.metrics.rSignedNs });
+  const newStartCutoffNs = pairStartCutoff({ ...inputs, qNs: reserve.qNs });
+  const startNs = 4n * ms;
+  const oldAdmits = startNs < oldStartCutoffNs;
+  const newAdmits = startNs < newStartCutoffNs;
+  const strictBoundary = [newStartCutoffNs - 1n, newStartCutoffNs, newStartCutoffNs + 1n]
+    .map(candidate => candidate < newStartCutoffNs);
+  assert.deepEqual([oldStartCutoffNs, newStartCutoffNs, oldAdmits, newAdmits], [7n * ms, 3n * ms, true, false]);
+  assert.deepEqual(strictBoundary, [true, false, false]);
+  assert.equal(pairStartCutoff({ ...inputs, cycleBudgetNs: 9n * ms, qNs: reserve.qNs }), 2n * ms);
+  return {
+    baseline, delayed, earlyReceipt, earlyResult, lateResult,
+    reserve, certificateDominates, zeroFloor, incompleteReserve, missingReceiptOnly, traceGapOnly, inputs,
+    startNs, oldStartCutoffNs, newStartCutoffNs, oldAdmits, newAdmits, strictBoundary,
+  };
 }
 
 async function run() {
