@@ -49,10 +49,15 @@ if (result.kind !== 'downloaded' || result.bytes !== bytes_compressed || result.
 The archive completion is published only after validation:
 
 ```python
-rows, counts = filter_quotes(source, output, table, label, windows)
-if rows != rows_expected:
-    raise ValueError(f"full archive row count {rows} differs from pinned count {rows_expected}")
-completion = {**identity, "output": digest(output), "windows": window_counts(counts)}
-(candidate / "completion.json").write_text(json.dumps(completion, sort_keys=True) + "\n", encoding="utf-8")
-candidate.rename(target)
+with source.open("rb") as archive:
+    tracked = HashedReader(archive)
+    rows, counts, uncertain = filter_quotes(tracked, output, table, label, windows)
+    if tracked.digest() != identity["input"]:
+        raise ValueError("consumed archive does not match the pinned byte length and SHA-256")
 ```
+
+## Coltrane's Dec 17 17:00:07 UTC corrections
+
+The ruling on 1e82b85c31879d49fbb04de5322196c17ddc8160 found that a same-row-count file replacement could be published after the original file was hashed. The corrected filter hashes the same compressed bytes it feeds to gzip. Its same-length, same-count replacement fixture refuses publication. Restoring the original fixture is a positive control.
+
+The ruling also reproduced sub-millisecond truncation by the legacy exporter. The filter keeps full-precision values on the inclusive bound. When the legacy JavaScript timestamp shape lands on the upper bound, it records the row separately as unresolved precision and excludes it from coverage and output. The fixture retains five rows from 14 inputs across exact and serialized forms, and records the three ambiguous serialized rows (the true boundary, +1 and +999 microseconds). The earlier/later controls show the direction of truncation. Resume checks the capture policy and rejects a retained uncertain quote even if the adjacent output digest is changed. The 2,333 source assignments are unchanged. The access and operating holds remain.

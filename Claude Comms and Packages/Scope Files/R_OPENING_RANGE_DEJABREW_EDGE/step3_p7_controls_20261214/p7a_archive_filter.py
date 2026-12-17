@@ -4,6 +4,7 @@ import argparse
 import csv
 import gzip
 import hashlib
+import io
 import json
 import re
 from datetime import datetime, timezone
@@ -20,6 +21,7 @@ QUOTE_EXCHANGE = {
 QUOTE_FIELDS = ("bid", "ask", "bid_qty", "ask_qty", "last")
 OUTPUT_FIELDS = ("table", "label", "exchange", "symbol", "captured_at", *QUOTE_FIELDS)
 TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}(?::\d{2})?)?")
+LEGACY_MILLISECOND_UTC = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z")
 LABEL = re.compile(r"\d{4}-\d{2}(?:-\d{2})?")
 P7A_PLAN_SHA256 = "40e9b3fab8cd4e64c6788727ab75fe90a5d28b629d54613f056449ff3db502cc"
 
@@ -35,14 +37,28 @@ def utc(value, *, frozen=False):
     return instant.astimezone(timezone.utc)
 
 
+class HashedReader:
+    def __init__(self, source):
+        self.source = source
+        self.bytes_read = 0
+        self.sha256 = hashlib.sha256()
+
+    def read(self, size=-1):
+        chunk = self.source.read(size)
+        self.bytes_read += len(chunk)
+        self.sha256.update(chunk)
+        return chunk
+
+    def digest(self):
+        return {"bytes": self.bytes_read, "sha256": self.sha256.hexdigest()}
+
+
 def digest(path):
-    total = 0
-    sha = hashlib.sha256()
     with path.open("rb") as source:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            total += len(chunk)
-            sha.update(chunk)
-    return {"bytes": total, "sha256": sha.hexdigest()}
+        tracked = HashedReader(source)
+        while tracked.read(1024 * 1024):
+            pass
+        return tracked.digest()
 
 
 def reviewed_request(spec, plan_bytes):
@@ -62,7 +78,8 @@ def windows_for(spec):
         start = utc(window["win_from"], frozen=True)
         end = utc(window["win_to"], frozen=True)
         key = (product, day)
-        if not product or start > end or start.date().isoformat() != day or end.date().isoformat() != day:
+        if (not product or start > end or start.microsecond or end.microsecond
+                or start.date().isoformat() != day or end.date().isoformat() != day):
             raise ValueError("invalid P7a product-day bounds")
         if key in windows:
             raise ValueError("duplicate P7a product-day")
@@ -72,24 +89,37 @@ def windows_for(spec):
     return windows
 
 
+def uncertain_upper(raw, instant, upper):
+    # B75's legacy JSON timestamp can truncate a source instant up to 999 µs past upper.
+    # The registered bounds are whole seconds, so truncation cannot admit a row before lower.
+    return instant == upper and LEGACY_MILLISECOND_UTC.fullmatch(raw) is not None
+
+
 def filter_quotes(source, output, table, label, windows):
     exchange = QUOTE_EXCHANGE[table]
     counts = dict.fromkeys(windows, 0)
+    uncertain = dict.fromkeys(windows, 0)
     rows = 0
-    with gzip.open(source, "rt", encoding="utf-8") as archive, output.open("w", encoding="utf-8", newline="") as result:
+    with io.TextIOWrapper(gzip.GzipFile(fileobj=source, mode="rb"), encoding="utf-8") as archive, output.open(
+        "w", encoding="utf-8", newline=""
+    ) as result:
         writer = csv.writer(result, lineterminator="\n")
         writer.writerow(OUTPUT_FIELDS)
         for line in archive:
             row = json.loads(line)
             rows += 1
-            captured = utc(row["captured_at"])
+            raw = row["captured_at"]
+            captured = utc(raw)
             key = (row["symbol"], captured.date().isoformat())
             bounds = windows.get(key)
             if row["exchange"] != exchange or bounds is None or not bounds[0] <= captured <= bounds[1]:
                 continue
-            writer.writerow((table, label, exchange, key[0], row["captured_at"], *(row[field] for field in QUOTE_FIELDS)))
+            if uncertain_upper(raw, captured, bounds[1]):
+                uncertain[key] += 1
+                continue
+            writer.writerow((table, label, exchange, key[0], raw, *(row[field] for field in QUOTE_FIELDS)))
             counts[key] += 1
-    return rows, counts
+    return rows, counts, uncertain
 
 
 def window_counts(counts):
@@ -120,9 +150,22 @@ def verify_completion(target, identity, windows):
                         identity["table"], identity["label"], QUOTE_EXCHANGE[identity["table"]])
                     or bounds is None or not bounds[0] <= captured <= bounds[1]):
                 raise ValueError("existing completion contains a quote outside the pinned source or time range")
+            if uncertain_upper(row["captured_at"], captured, bounds[1]):
+                raise ValueError("existing completion contains an uncertain upper-bound quote")
             counts[key] += 1
     if window_counts(counts) != completion.get("windows"):
         raise ValueError("existing completion window counts do not match its output")
+    uncertain = completion.get("upper_boundary_uncertain")
+    if not isinstance(uncertain, list) or len(uncertain) != len(windows):
+        raise ValueError("existing completion is missing upper-bound precision evidence")
+    total_uncertain = 0
+    for (symbol, day), entry in zip(sorted(windows), uncertain):
+        if (not isinstance(entry, dict) or (entry.get("symbol"), entry.get("date")) != (symbol, day)
+                or type(entry.get("rows")) is not int or entry["rows"] < 0):
+            raise ValueError("existing completion has invalid upper-bound precision evidence")
+        total_uncertain += entry["rows"]
+    if sum(counts.values()) + total_uncertain > identity["rows_read"]:
+        raise ValueError("existing completion precision counts exceed its archive row count")
 
 
 def extract(spec_path, source, output_dir, *, plan_bytes=None):
@@ -146,25 +189,29 @@ def extract(spec_path, source, output_dir, *, plan_bytes=None):
         "spec_sha256": hashlib.sha256(spec_bytes).hexdigest(),
         "input": {"bytes": spec["bytes_compressed"], "sha256": spec["sha256"]},
         "rows_read": rows_expected,
+        "capture_policy": "exact-with-legacy-upper-uncertain-v1",
     }
     target = output_dir / f"{table}_{label}"
     if target.exists():
         verify_completion(target, identity, windows)
         return "complete"
 
-    if digest(source) != identity["input"]:
-        raise ValueError("restored object does not match the pinned byte length and SHA-256")
     with TemporaryDirectory(prefix=".p7a-", dir=output_dir) as scratch:
         candidate = Path(scratch) / "candidate"
         candidate.mkdir(mode=0o700)
         output = candidate / "quotes.csv"
-        rows, counts = filter_quotes(source, output, table, label, windows)
+        with source.open("rb") as archive:
+            tracked = HashedReader(archive)
+            rows, counts, uncertain = filter_quotes(tracked, output, table, label, windows)
+            if tracked.digest() != identity["input"]:
+                raise ValueError("consumed archive does not match the pinned byte length and SHA-256")
         if rows != rows_expected:
             raise ValueError(f"full archive row count {rows} differs from pinned count {rows_expected}")
         completion = {
             **identity,
             "output": digest(output),
             "windows": window_counts(counts),
+            "upper_boundary_uncertain": window_counts(uncertain),
         }
         (candidate / "completion.json").write_text(json.dumps(completion, sort_keys=True) + "\n", encoding="utf-8")
         candidate.rename(target)

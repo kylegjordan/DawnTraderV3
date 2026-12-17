@@ -5,11 +5,12 @@ import gzip
 import hashlib
 import json
 import unittest
+from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from p7a_archive_filter import digest, extract
+from p7a_archive_filter import digest, extract, filter_quotes
 
 
 def quote(instant, *, symbol="PF_XBTUSD", exchange="kraken-futures"):
@@ -84,10 +85,69 @@ class ArchiveFilterTest(unittest.TestCase):
                     self.run_extract()
                 self.assertEqual(list(self.output.iterdir()), [])
         self.configure(good)
-        self.archive.write_bytes(self.archive.read_bytes() + b"X")
+        self.archive.write_bytes(gzip.compress(("\n".join(good) + "\n").encode()) + b"\0")
         with self.assertRaisesRegex(ValueError, "pinned byte length and SHA-256"):
             self.run_extract()
         self.assertEqual(list(self.output.iterdir()), [])
+
+    def test_digest_binds_the_gzip_consumed(self):
+        good = [json.dumps(row) for row in self.in_bounds]
+        self.configure(good)
+        expected = self.archive.read_bytes()
+        replacement = [good[0], json.dumps(dict(self.in_bounds[1], bid=20)), good[2]]
+        substitute = gzip.compress(("\n".join(replacement) + "\n").encode(), mtime=0)
+        length = max(len(expected), len(substitute))
+        expected = expected.ljust(length, b"\0")
+        substitute = substitute.ljust(length, b"\0")
+        spec = json.loads(self.spec.read_bytes())
+        self.spec.write_text(json.dumps(dict(spec, bytes_compressed=length, sha256=hashlib.sha256(expected).hexdigest())),
+                             encoding="utf-8")
+        self.archive.write_bytes(expected)
+        self.assertNotEqual(hashlib.sha256(substitute).hexdigest(), hashlib.sha256(expected).hexdigest())
+
+        def replace_before_filter(*args):
+            self.archive.write_bytes(substitute)
+            return filter_quotes(*args)
+
+        with patch("p7a_archive_filter.filter_quotes", side_effect=replace_before_filter):
+            with self.assertRaisesRegex(ValueError, "consumed archive"):
+                self.run_extract()
+        self.assertEqual(list(self.output.iterdir()), [])
+        self.archive.write_bytes(expected)
+        self.assertEqual(self.run_extract(), "published")
+
+    def test_legacy_serialized_upper_boundary_is_uncertain(self):
+        source_times = [
+            "2026-09-17T13:27:59.999999Z",
+            "2026-09-17T13:28:00.000000Z",
+            "2026-09-17T16:34:59.999999Z",
+            "2026-09-17T16:35:00.000000Z",
+            "2026-09-17T16:35:00.000001Z",
+            "2026-09-17T16:35:00.000999Z",
+            "2026-09-17T16:35:00.001000Z",
+        ]
+        # B75 serializes PostgreSQL Date objects with three UTC fractional digits.
+        serialized = [
+            datetime.fromisoformat(value.replace("Z", "+00:00")).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+            for value in source_times
+        ]
+        self.configure([json.dumps(quote(value)) for value in source_times + serialized])
+        self.assertEqual(self.run_extract(), "published")
+        with self.quotes.open(newline="", encoding="utf-8") as source:
+            kept = [row["captured_at"] for row in csv.DictReader(source)]
+        self.assertEqual(kept, source_times[1:4] + serialized[1:3])
+        completion = json.loads(self.completion.read_bytes())
+        self.assertEqual(completion["upper_boundary_uncertain"], [
+            {"symbol": "PF_ETHUSD", "date": "2026-09-17", "rows": 0},
+            {"symbol": "PF_XBTUSD", "date": "2026-09-17", "rows": 3},
+        ])
+        self.archive.unlink()
+        self.assertEqual(self.run_extract(), "complete")
+        self.quotes.write_text(self.quotes.read_text(encoding="utf-8").replace(source_times[3], serialized[3]),
+                               encoding="utf-8")
+        self.completion.write_text(json.dumps(dict(completion, output=digest(self.quotes))), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "uncertain upper-bound quote"):
+            self.run_extract()
 
     def test_interrupted_publication_and_resume(self):
         self.configure([json.dumps(row) for row in self.in_bounds])
