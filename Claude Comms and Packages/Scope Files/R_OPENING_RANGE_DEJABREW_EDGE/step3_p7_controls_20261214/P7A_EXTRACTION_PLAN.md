@@ -85,3 +85,49 @@ Coltrane passed the offline hot-window correction at 18:17:11 UTC at `ba9d087391
 The frozen plan has two crypto-spot leaves with exactly two windows. The Dec 2 leaf is the later one. To test the proposed planning check offline, prepend `EXPLAIN (ANALYZE FALSE, SETTINGS FALSE, FORMAT JSON)` to the statement rendered for its exact two windows. A local PostgreSQL fixture used the corresponding partition and a SELECT-only role. The same 17,280 synthetic fixture rows produced a sequential scan without the symbol/time index and a bitmap heap scan after adding it. The two plans contained no actual-row measurements. This checks that the proposed read can distinguish an indexed plan from a broad scan. It leaves the staging OID, actual indexes and estimates to the separately reviewed catalog and plan-only check.
 
 The existing `dt-sql` route has previously returned JSON plans, and the repository reader runs `psql` with `ON_ERROR_STOP`, default read-only transactions and a 60-second statement ceiling. Use a smaller transaction-local statement ceiling and explicit lock timeout for this proposed check. Reconfirm the installed reader hashes and clean reader state in the proposed window. [Reader source](../../../../comms-infra/staging/dt-sql-login) · [Prior plan receipt](../../../Change%20Lists/B_NETEV_REFUSAL_INSTRUMENT_CHANGE_LIST.md)
+
+### Exact cost-method candidate
+
+The proposed catalog query covers only the Dec 2 crypto-spot leaf. It returns one row for the existing route and an empty index list if no ready, valid B-tree has unqualified leading keys `symbol, captured_at`. An absent route, reader restrictions, missing index, changed OID or missing commit stops the cost check. The bounds match the frozen daily partition. The two requested intraday bounds come from the separate frozen request.
+
+```sql
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL TIME ZONE 'UTC';
+SET LOCAL lock_timeout = '500ms';
+SET LOCAL statement_timeout = '5s';
+SELECT child.oid::text AS leaf_oid,
+       pg_catalog.pg_get_expr(child.relpartbound, child.oid) AS partition_bound,
+       pg_catalog.has_table_privilege(child.oid, 'SELECT') AS reader_can_select,
+       ARRAY(
+           SELECT idx.relname::text
+           FROM pg_catalog.pg_index AS i
+           JOIN pg_catalog.pg_class AS idx ON idx.oid = i.indexrelid
+           JOIN pg_catalog.pg_am AS am ON am.oid = idx.relam
+           WHERE i.indrelid = child.oid AND am.amname = 'btree'
+             AND i.indisvalid AND i.indisready AND i.indislive AND i.indpred IS NULL
+             AND i.indnkeyatts >= 2 AND i.indkey[0] = sym.attnum AND i.indkey[1] = time_col.attnum
+           ORDER BY idx.relname
+       ) AS candidate_index_names
+FROM pg_catalog.pg_class AS parent
+JOIN pg_catalog.pg_namespace AS parent_ns ON parent_ns.oid = parent.relnamespace
+JOIN pg_catalog.pg_partitioned_table AS pt ON pt.partrelid = parent.oid
+JOIN pg_catalog.pg_attribute AS part_col ON part_col.attrelid = parent.oid AND part_col.attnum = pt.partattrs[0]
+JOIN pg_catalog.pg_inherits AS inh ON inh.inhparent = parent.oid
+JOIN pg_catalog.pg_class AS child ON child.oid = inh.inhrelid
+JOIN pg_catalog.pg_namespace AS child_ns ON child_ns.oid = child.relnamespace
+JOIN pg_catalog.pg_attribute AS sym ON sym.attrelid = child.oid AND sym.attname = 'symbol' AND NOT sym.attisdropped
+JOIN pg_catalog.pg_attribute AS time_col ON time_col.attrelid = child.oid AND time_col.attname = 'captured_at' AND NOT time_col.attisdropped
+WHERE parent_ns.nspname = 'public' AND parent.relname = 'crypto_spot_ticker_snap'
+  AND child_ns.nspname = 'public' AND child.relname = 'crypto_spot_ticker_snap_2026_12_02'
+  AND pt.partstrat = 'r' AND pt.partnatts = 1 AND part_col.attname = 'captured_at'
+  AND NOT part_col.attisdropped AND part_col.atttypid = 'pg_catalog.timestamptz'::regtype
+  AND child.relkind = 'r' AND child.relispartition AND NOT inh.inhdetachpending
+  AND child.oid <> pt.partdefid
+  AND pg_catalog.pg_get_expr(child.relpartbound, child.oid) =
+      'FOR VALUES FROM (''2026-12-02 00:00:00+00'') TO (''2026-12-03 00:00:00+00'')';
+COMMIT;
+```
+
+In the separately cleared plan-only read, use `p7a_hot_query.py --explain-only --plan <pinned-plan> --leaf-oid <witnessed-oid> <pinned-two-window-request>`. The exact query body comes from the same renderer as the reviewed acquisition. Planning adds the two local timeouts and `EXPLAIN (ANALYZE FALSE, SETTINGS FALSE, FORMAT JSON)`. Review and record the rendered byte digest after binding the catalog OID. Require a completed transaction with a single JSON plan, a scan of the expected leaf through a witnessed usable index, and no market scan outside that leaf. Check the route and index witness again before using the estimate. A missing leaf scan, broad scan, changed index or route, or missing output leaves the cost gate open. Estimates are planning evidence for output and lock budgets. The catalog and planning checks do not authorize reading market rows or restoring an object.
+
+The local PostgreSQL control ran the exact catalog bytes (LF SHA-256 `395a5df1ba5dfcaffef5041c5fab9604f68ea839072b091e9ef7746417515217`) and enabled planning only on the exact frozen two-window request (sorted JSON plus LF SHA-256 `9230f8480b28928b7a1a0e7d89cbb0e759ad46af28b94541838976ea301cad9a`). The catalog omitted the partial and reversed-key fixtures, returned the valid symbol/time index and returned no route after detachment. With no index, the plan showed a sequential scan. With the valid index it showed a bitmap heap scan on the only candidate leaf. Neither plan contained actual-row measurements. All 28 normal hot requests rendered byte-identically to `4a04cc270`. All 12 existing Python checks and both local database fixtures passed. The local OID was synthetic and is excluded from a staging request.

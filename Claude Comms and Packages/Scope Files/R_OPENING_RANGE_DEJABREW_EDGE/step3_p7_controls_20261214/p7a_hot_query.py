@@ -25,7 +25,7 @@ def literal(value):
     return "'" + value.replace("'", "''") + "'"
 
 
-def render_query(spec, *, pinned_oid):
+def render_query(spec, *, pinned_oid, explain_only=False):
     if type(pinned_oid) is not int or not 1 <= pinned_oid <= 4294967295:
         raise ValueError("a reviewed hot leaf OID is required")
     table, schema, leaf = spec["table"], spec["leaf_schema"], spec["leaf_name"]
@@ -46,11 +46,16 @@ def render_query(spec, *, pinned_oid):
         f"TIMESTAMPTZ {literal(start.isoformat())}, TIMESTAMPTZ {literal(end.isoformat())})"
         for number, ((symbol, _), (start, end)) in enumerate(sorted(windows.items()))
     )
+    planning_prefix = (
+        "SET LOCAL lock_timeout = '500ms';\n"
+        "SET LOCAL statement_timeout = '5s';\n"
+        "EXPLAIN (ANALYZE FALSE, SETTINGS FALSE, FORMAT JSON)\n"
+    ) if explain_only else ""
     return f"""BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SET LOCAL TIME ZONE 'UTC';
 SET LOCAL standard_conforming_strings = on;
 
-WITH route AS MATERIALIZED (
+{planning_prefix}WITH route AS MATERIALIZED (
     SELECT child.oid
     FROM pg_catalog.pg_class AS parent
     JOIN pg_catalog.pg_namespace AS parent_ns ON parent_ns.oid = parent.relnamespace
@@ -166,9 +171,12 @@ def main():
     parser.add_argument("spec", type=Path)
     parser.add_argument("--verify-readback", type=Path)
     parser.add_argument("--exit-status", type=int)
+    parser.add_argument("--explain-only", action="store_true", help="render a bounded plan without running the query")
     args = parser.parse_args()
     spec = reviewed_request(json.loads(args.spec.read_bytes()), args.plan.read_bytes())
     if args.verify_readback is not None:
+        if args.explain_only:
+            parser.error("--explain-only renders a plan and cannot verify an acquisition readback")
         if args.exit_status is None:
             parser.error("--verify-readback requires --exit-status")
         print(json.dumps(verify_readback(spec, args.verify_readback.read_text(encoding="utf-8"),
@@ -176,7 +184,7 @@ def main():
     else:
         if args.exit_status is not None:
             parser.error("--exit-status requires --verify-readback")
-        print(render_query(spec, pinned_oid=args.leaf_oid), end="")
+        print(render_query(spec, pinned_oid=args.leaf_oid, explain_only=args.explain_only), end="")
 
 
 if __name__ == "__main__":
