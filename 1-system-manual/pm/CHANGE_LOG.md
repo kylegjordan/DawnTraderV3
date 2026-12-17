@@ -1109,3 +1109,9 @@
 | 2026-12-17T15:23Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-17T15:23Z S9 workflow trim and builder follow-up | 1-system-manual/pm/archive/board/2026-12.md (ada8a1d84) |
 | 2026-12-17T15:38Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-17T15:36:15Z | 1-system-manual/pm/archive/board/2026-12.md (8bb8a38a2) |
 | 2026-12-17T15:39Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § INFRA | 2026-12-17T15:40Z hourly S9 source reconciliation | 1-system-manual/pm/archive/register/2026-12.md (8bb8a38a2) |
+| 2026-12-17T16:35Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-17T16:33:00Z | 1-system-manual/pm/archive/board/2026-12.md (642525ae3) |
+| 2026-12-17T16:35Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude | 2026-12-17T15:44:38Z Coltrane and 80bbcd963 P7 close | 1-system-manual/pm/archive/plan/2026-12.md (642525ae3) |
+| 2026-12-17T16:35Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude | 2026-12-17T15:44:38Z Coltrane | 1-system-manual/pm/archive/plan/2026-12.md (642525ae3) |
+| 2026-12-17T16:35Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude | 2026-12-17T16:33Z S9: 80bbcd963 and Coltrane 15:44:38Z | 1-system-manual/pm/archive/register/2026-12.md (642525ae3) |
+| 2026-12-17T16:35Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude | 2026-12-17T16:33Z S9: Coltrane 15:44:38Z | 1-system-manual/pm/archive/register/2026-12.md (642525ae3) |
+| 2026-12-17T16:36Z | plan | Refresh the Entry Gate P7 closure and remaining increment D qualification, and the 124b capacity-only candidate and full-pilot return. Owner order is unchanged. | 80bbcd963; Coltrane 2026-12-17T15:44:38Z | - |

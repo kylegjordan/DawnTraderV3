@@ -44,7 +44,7 @@ Open rows: 6
 | batch id | what it is for | step N of 11 | waiting on | last evidence |
 |---|---|---|---|---|
 | B-VTS-CRYPTO-DI-CARRY (row 99a) | Give crypto VTS trades the real DI from the FX5 scanner. | Step 3 · implementation | Langston Step 2 PROCEED retained; completes Step 5 before returning to row 103 | 2026-12-17, Discord 1583118623428317326 and 1582005309927596084 |
-| B-ENTRY-GATE (#1224) | Entry refused when the price has moved too far or profit after fees is not positive. | Step 11 · observation read sent | Return: NEW item 1. Exact review and close of the preserved r6 read remain due before the KD-185 staging sequence | Dec 17 Discord 1583123473591439443 and 1583125007268319364; Coltrane 14:15:23Z |
+| B-ENTRY-GATE (#1224) | Entry refused when the price has moved too far or profit after fees is not positive. | P7 Step 11 closed · parent open | Return: NEW item 1. Increment D P6/P8 exact qualification and independent verification remain. The one-use staging decision and KD-185 order still apply | Dec 17 `80bbcd963`, CI `50095557602`, Discord `1583152599509504222` |
 | B-ACCUMULATION-GATE (row 125) | Define what data the calibration cells may count. | Step 11 · observation (Part A); Part B waiting | Part B after row 100 (NEW item 2) | `eaf55026b` 2026-12-07 |
 | B-RTB-PROMOTION-RETRY-STORM (2a, row 9j, #1136) | Hold, classify, charge or park a refused promotion. | Step 5 done (plan) · waiting | Return: NEW item 3, KD-185 staging order, held deploy | `84fbe7558` 2026-12-04 (latest Step commit: Step 4) |
 | B-TEC-PRIME-BOOT-RACE (2b, row 172, #1053) | Paper engine checks exits before TEC settings load; fix the order. | Step 5 done · waiting | Return: NEW item 3, KD-185 staging order, held deploy | `22942b742` 2026-12-04 (Step 5) |
@@ -69,7 +69,7 @@ Open rows: 15
 | B-XSTOCK-BAR-AVAILABILITY (#707) | Know whether xStock bars were available when decisions were made. | Step 10 · observation | Grade 12-10 00:15Z then Step 11 (ANALYST item 1) | `57403d7d5` 2026-11-24 |
 | B-XSTOCK-INTAKE-SELF-RECOVERY (KD-183) | xStock intake recovers itself. | Step 8 · observation | Drill 12-10 after 00:45Z (ANALYST item 1) | `20a252236` 2026-12-04 |
 | B-COST-ENV-CAPTURE | Cost environment capture. | Step 10 · observation | Armed read 2027-01-04, alert `4a698c60` (ANALYST item 8) | `399d6fb0f` 2026-12-04 |
-| P19-B-DROUGHT-2 (row 124b) | Drought batch 2. | Step 2 · active | ANALYST item 2; pilot dry run 12-07 15:00Z | `783409a9e` 2026-12-06 |
+| P19-B-DROUGHT-2 (row 124b) | Drought batch 2. | Step 2 · capacity census approved, full pilot held | ANALYST item 2. Capacity-only candidate Dec 18 14:30–15:30Z after PM conflict check, registered window and crew notice. Full pilot returns with exact timing and cleanup evidence | Dec 17 Coltrane 15:44:38Z at `e4cd41fab`, Discord request `1583147276447260835` |
 | B-XSTOCK-SCAN-STALLS (KD-226) | Find why xStock scans pass their 25 s limit and the engine freezes 10 s or more. | no Step commit · waiting | Immediately after 124b closes (ANALYST item 3) | MASTER_PLAN §2; no commit subject |
 | B-PAPER-CONFIRMATION-RUN (row 156) | Paper confirmation run. | Step 1 (r2) · active (wait-fill) | ANALYST item 5; Step 2 after 8c | `05b0f5de8` 2026-12-07 |
 | B-OPEN-REFUSAL-DURABLE-ROW (8a) | Preserve the evidence for why an open was refused. | Step 6 · joint staging preflight | Return with 8b after NEW row 9j and a PM staging slot | S9 ANALYST chat msg_06fecd6aefa27f83016b23e6cf33f887d283c6d552aec5edca |
