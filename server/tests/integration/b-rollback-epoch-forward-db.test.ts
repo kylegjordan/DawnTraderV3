@@ -126,6 +126,119 @@ describe.skipIf(!DB)('B-ROLLBACK-EPOCH-FORWARD — the nine epoch-moving rollbac
   const migrationRows = async (name: string): Promise<number> =>
     Number((await client.query('SELECT count(*)::int AS n FROM _migrations WHERE name = $1', [name])).rows[0].n);
 
+  const row99aForward = '2026-12-14-b-vts-crypto-di-carry-epoch.sql';
+  async function restoreBeforeRow99a(): Promise<void> {
+    const applied = await client.query(
+      `DELETE FROM calibration_epoch_boundaries
+        WHERE source = 'vts' AND asset_class = 'crypto_spot' AND migration_file = $1
+        RETURNING from_epoch, to_epoch`, [row99aForward]);
+    expect(applied.rows).toEqual([{ from_epoch: 6, to_epoch: 7 }]);
+    const registration = await client.query('DELETE FROM _migrations WHERE name = $1', [row99aForward]);
+    expect(registration.rowCount).toBe(1);
+    const restored = await client.query(
+      `UPDATE module_constants SET value = to_jsonb(6)
+        WHERE module_name = 'calibration_epoch' AND exchange = '*' AND strategy = '*' AND regime = '*'
+          AND constant_name = 'vts' AND asset_class = 'crypto_spot'`);
+    expect(restored.rowCount).toBe(1);
+  }
+
+  describe('row 99a lineage and atomic registration', () => {
+    const cryptoVts: Cell = ['vts', 'crypto_spot'];
+    const forward = row99aForward;
+    const rollback = '2026-12-14-b-vts-crypto-di-carry-epoch-rollback.sql';
+
+    async function beforeForward(from: 6 | 8): Promise<void> {
+      await restoreBeforeRow99a();
+      if (from === 8) {
+        // The staging lineage comes from a wildcard parent two epochs ahead of bootstrap.
+        // Preserve the five migrated crypto VTS events and offset only their epoch numbers.
+        await client.query(`
+          CREATE TEMP TABLE row99a_staging_history ON COMMIT DROP AS
+            SELECT * FROM calibration_epoch_boundaries
+             WHERE source = 'vts' AND asset_class = 'crypto_spot';
+          DELETE FROM calibration_epoch_boundaries WHERE source = 'vts' AND asset_class = 'crypto_spot';
+          INSERT INTO calibration_epoch_boundaries
+            (source, asset_class, from_epoch, to_epoch, parent_epoch, kind, kd207_verdict, migration_file, batch_id,
+             deploy_sha, deployed_at, deployed_window, deployed_at_basis, citation)
+          SELECT source, asset_class, from_epoch + 2, to_epoch + 2, parent_epoch + 2, kind, kd207_verdict,
+                 migration_file, batch_id, deploy_sha, deployed_at, deployed_window, deployed_at_basis, citation
+            FROM row99a_staging_history;
+        `);
+      }
+      const previous = await client.query(
+        `SELECT max(to_epoch) AS latest, count(*)::int AS rows FROM calibration_epoch_boundaries
+          WHERE source = 'vts' AND asset_class = 'crypto_spot'`);
+      expect(previous.rows).toEqual([{ latest: from, rows: 5 }]);
+      await client.query(
+        `UPDATE module_constants SET value = to_jsonb($1::numeric)
+          WHERE module_name = 'calibration_epoch' AND exchange = '*' AND strategy = '*' AND regime = '*'
+            AND constant_name = 'vts' AND asset_class = 'crypto_spot'`, [from]);
+    }
+
+    it.each([6, 8] as const)('advances lineage %i, registers before the runner does, and rolls forward on rollback', async from => {
+      await client.query('BEGIN');
+      try {
+        await beforeForward(from);
+        const before = await allEpochs();
+        await client.query(body(forward));
+        expect(await forwardRow({ rollback, forward, cells: [cryptoVts] }, cryptoVts))
+          .toEqual({ to: from + 1, verdict: 'class-local' });
+        expect(await migrationRows(forward)).toBe(1);
+        expect(await allEpochs()).toEqual(before.set('vts/crypto_spot', from + 1));
+
+        await client.query('SAVEPOINT before_owner_check');
+        await client.query(
+          "UPDATE calibration_epoch_boundaries SET batch_id = 'another-batch' WHERE migration_file = $1", [forward]);
+        await expect(client.query(body(rollback))).rejects.toThrow(/requires the row 99a boundary/);
+        await client.query('ROLLBACK TO SAVEPOINT before_owner_check');
+
+        await client.query(body(rollback));
+        expect(await allEpochs()).toEqual(before.set('vts/crypto_spot', from + 2));
+        expect(await migrationRows(forward)).toBe(0);
+        await expect(client.query(body(forward))).rejects.toThrow(/requires the bootstrap or staging crypto VTS lineage/);
+      } finally {
+        await client.query('ROLLBACK');
+      }
+    });
+
+    it('rejects a gapped chain with the same ordered names and latest epoch', async () => {
+      await client.query('BEGIN');
+      try {
+        await beforeForward(8);
+        await client.query(`
+          UPDATE calibration_epoch_boundaries SET to_epoch = 3, from_epoch = 2, parent_epoch = NULL, kind = 'bump'
+           WHERE source = 'vts' AND asset_class = 'crypto_spot' AND to_epoch = 4;
+          UPDATE calibration_epoch_boundaries SET to_epoch = 4, from_epoch = NULL, parent_epoch = 3, kind = 'creation'
+           WHERE source = 'vts' AND asset_class = 'crypto_spot' AND to_epoch = 5;
+          UPDATE calibration_epoch_boundaries SET to_epoch = 5, from_epoch = 4
+           WHERE source = 'vts' AND asset_class = 'crypto_spot' AND to_epoch = 6;
+          UPDATE calibration_epoch_boundaries SET to_epoch = 6, from_epoch = 5
+           WHERE source = 'vts' AND asset_class = 'crypto_spot' AND to_epoch = 7;
+        `);
+        await expect(client.query(body(forward))).rejects.toThrow(/requires the bootstrap or staging crypto VTS lineage/);
+      } finally {
+        await client.query('ROLLBACK');
+      }
+    });
+
+    it('leaves the live epoch and boundary intact if registration fails', async () => {
+      await client.query('BEGIN');
+      try {
+        await beforeForward(6);
+        await client.query('INSERT INTO _migrations (name) VALUES ($1)', [forward]);
+        await client.query('SAVEPOINT duplicate_registration');
+        await expect(client.query(body(forward))).rejects.toMatchObject({ code: '23505' });
+        await client.query('ROLLBACK TO SAVEPOINT duplicate_registration');
+        expect(await epoch(cryptoVts)).toBe(6);
+        expect((await client.query(
+          'SELECT to_epoch FROM calibration_epoch_boundaries WHERE migration_file = $1', [forward])).rowCount).toBe(0);
+        expect(await migrationRows(forward)).toBe(1);
+      } finally {
+        await client.query('ROLLBACK');
+      }
+    });
+  });
+
   /** The state the rollback would meet right after its own forward migration: inside the open transaction. */
   async function synthesize(c: Case): Promise<Map<string, { to: number; verdict: string }>> {
     const fwd = new Map<string, { to: number; verdict: string }>();
@@ -289,6 +402,7 @@ describe.skipIf(!DB)('B-ROLLBACK-EPOCH-FORWARD — the nine epoch-moving rollbac
       const c = CASES[0];
       await client.query('BEGIN');
       try {
+        await restoreBeforeRow99a();
         await synthesize(c);
         await client.query(body(c.rollback)); // writes one operator-run row through the shipped rollback itself
         expect(await operatorRunRows()).toBeGreaterThan(0);
@@ -308,6 +422,7 @@ describe.skipIf(!DB)('B-ROLLBACK-EPOCH-FORWARD — the nine epoch-moving rollbac
         const sql = body(FENCE_A_RB);
         await client.query('BEGIN');
         try {
+          await restoreBeforeRow99a();
           const cell = (await client.query(
             `SELECT DISTINCT ON (source, asset_class) source, asset_class, kd207_verdict, to_epoch AS top
                FROM calibration_epoch_boundaries ORDER BY source, asset_class, to_epoch DESC LIMIT 1`)).rows[0];
@@ -353,6 +468,7 @@ describe.skipIf(!DB)('B-ROLLBACK-EPOCH-FORWARD — the nine epoch-moving rollbac
       const sql = body(FENCE_A_RB);
       await client.query('BEGIN');
       try {
+        await restoreBeforeRow99a();
         expect(await operatorRunRows(), 'the migrated CI database holds no operator-run row').toBe(0);
         expect(await migrationRows(BASIS), `${BASIS} is applied on the migrated CI database`).toBe(1);
         await expect(client.query(sql)).rejects.toThrow(/basis-check\.sql is still applied/);
@@ -368,6 +484,7 @@ describe.skipIf(!DB)('B-ROLLBACK-EPOCH-FORWARD — the nine epoch-moving rollbac
       const A2 = '2026-12-07-b-epoch-parity-fence-a2-shadow-source.sql';
       await client.query('BEGIN');
       try {
+        await restoreBeforeRow99a();
         await client.query(body('2026-12-13-b-epoch-ledger-basis-check-rollback.sql'));
         expect(await migrationRows(BASIS)).toBe(0);
         expect(await migrationRows(A2), `${A2} is applied on the migrated CI database`).toBe(1);
@@ -383,6 +500,7 @@ describe.skipIf(!DB)('B-ROLLBACK-EPOCH-FORWARD — the nine epoch-moving rollbac
     it('POSITIVE CONTROL: with no runner, runner-unstamped or operator-run row and the A2 and basis-check rollbacks done, it runs and drops the ledger', async () => {
       await client.query('BEGIN');
       try {
+        await restoreBeforeRow99a();
         // the documented order: deploy A2's rollback runs before fence-a's (its header), basis-check's before fence-a's (P9)
         await client.query(body('2026-12-07-b-epoch-parity-fence-a2-shadow-source-rollback.sql'));
         await client.query(body('2026-12-13-b-epoch-ledger-basis-check-rollback.sql'));
@@ -402,6 +520,7 @@ describe.skipIf(!DB)('B-ROLLBACK-EPOCH-FORWARD — the nine epoch-moving rollbac
   describe('the boot check after fence-a\'s rollback (P8)', () => {
     const FENCE_A = '2026-12-07-b-epoch-parity-fence-a.sql';
     const rollBackFenceA = async () => {
+      await restoreBeforeRow99a();
       await client.query(body('2026-12-07-b-epoch-parity-fence-a2-shadow-source-rollback.sql'));
       await client.query(body('2026-12-13-b-epoch-ledger-basis-check-rollback.sql'));
       await client.query(body('2026-12-07-b-epoch-parity-fence-a-rollback.sql'));

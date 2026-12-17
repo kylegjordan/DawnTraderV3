@@ -282,3 +282,4 @@
 2026-12-13-b-epoch-ledger-basis-check.sql
 2026-12-13-b-stale-book-depth-refusal.sql
 2026-12-14-b-outcome-corpus-capture-ledger.sql
+2026-12-14-b-vts-crypto-di-carry-epoch.sql
