@@ -82,3 +82,16 @@ if [counts[key] for key in sorted(windows)] != expected_counts:
 REVIEWER: claim-only · Can an incomplete read reach verified-empty? · Removing the only quote with its witness, COMMIT and exit zero intact used to create a false empty window. The same mutation now refuses. A true database zero remains accepted · re-derived y.
 
 Review question for the next exact checkpoint. Can a failed or partial input, a completion for the wrong route, or an uncertain archive endpoint reach the verified-empty count? The archive and volume custody notes identify separate operating prerequisites. The extraction, staging and provider access gates remain in force.
+
+## Coltrane's Dec 17 17:49:43 UTC correction
+
+Coltrane graded 9762914a7213bf24762165e9dbf8e7a43fd8c037 after request 1583178404008829049. A distinct read on the same leaf could return the same window count and OID with both tallies zero. The ledger accepted the alternate scope as evidence for the frozen scope.
+
+```python
+observed_symbol, observed_exchange, observed_lower, observed_upper, count = result
+if ((observed_symbol, observed_exchange) != (symbol, exchange)
+        or (utc(observed_lower), utc(observed_upper)) != (lower, upper)):
+    raise ValueError("hot window identity differs from the frozen request")
+```
+
+`p7a_hot_query.py` now returns those fields from the actual query's `wanted` values in each count record. `test_p7a_hot_query.mjs` executes the two exact Nov 17 crypto-perp windows and verifies the returned three in-scope quotes and the genuine adjacent empty window. It runs the alternate symbol, capture range and venue on the same leaf, gets two zero tallies in each case and confirms readback refuses all three. `test_p7a_coverage.py` additionally changes each endpoint separately. All 12 Python tests and both local PostgreSQL fixtures passed. `P7A_EXTRACTION_PLAN.md` records the revised scope binding. Operating authority stays with the separate acquisition gate.
