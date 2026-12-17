@@ -23,7 +23,10 @@ THREADS = {
 SAVE, CI, COMMS = 'git save/sync', 'CI', 'comms (Discord, wake watcher)'
 CHAINS = {SAVE, CI, COMMS}
 WRAPPER = re.compile(r'chores/(?:stage|commit-push|ci-wait|post|rearm-watcher)\.sh')
-CI_WRAPPER = re.compile(r'chores/ci-wait\.sh\b[^\r\n]*?\b([0-9a-f]{40})\b')
+CI_WRAPPER = re.compile(r"""chores/ci-wait\.sh["']?[ \t]+(["']?)(?P<sha>[0-9a-f]{40})\1(?=\s|[;&|]|$)""")
+CI_WRAPPER_ERROR = re.compile(r'\bCHORE-FAIL ci-wait stage=[a-z-]+:')
+CI_GREEN = re.compile(r'^CI GREEN 4/4 ([0-9a-f]{40})\s*$', re.M)
+CI_JOBS = {'TypeScript Check (baseline gate)', 'Test Suite', 'Build', 'Docker Build'}
 PUSH = re.compile(r'git push|chores/commit-push\.sh')
 POST = re.compile(r'cc-send|discord-cc-bridge\.py"? send|chores/post\.sh')
 CLASSIFIER = Path(__file__).with_name('clsdef.py')
@@ -63,12 +66,21 @@ def read_rollout(path, start, end):
     return totals, settings
 
 
+def ci_green(output, sha):
+    lines = output.splitlines()
+    for index, line in enumerate(lines[4:], 4):
+        if (match := CI_GREEN.fullmatch(line)) and match[1] == sha:
+            if set(lines[index - 4:index]) == {f'{job}\tsuccess' for job in CI_JOBS}:
+                return True
+    return False
+
+
 def scan_commands(rows):
     attempts, direct, failures, upper = defaultdict(Counter), set(), set(), set()
     ci_due = False
     repair_open = set()
     ci_repairs = set()
-    for turn, command, failed in rows:
+    for turn, command, failed, output in rows:
         chain = classifier['cat']('Bash', {'command': command})
         if repair_open:
             upper.add(turn)
@@ -78,15 +90,16 @@ def scan_commands(rows):
         sent = chain == COMMS and POST.search(command) and not failed
         pushed = chain == SAVE and PUSH.search(command) and not failed
         ci_wait = CI_WRAPPER.search(command)
-        if failed and WRAPPER.search(command):
+        wrapper_failed = failed or CI_WRAPPER_ERROR.search(output)
+        if wrapper_failed and WRAPPER.search(command):
             repair_open.add(chain)
             failures.add(turn)
             if chain == CI:
-                ci_repairs.add(ci_wait[1] if ci_wait else None)
+                ci_repairs.add(ci_wait['sha'] if ci_wait else None)
         elif sent or pushed:
             repair_open.discard(chain)
-        elif chain == CI and ci_wait and not failed:
-            ci_repairs.discard(ci_wait[1])
+        elif chain == CI and ci_wait and ci_green(output, ci_wait['sha']):
+            ci_repairs.discard(ci_wait['sha'])
             if not ci_repairs:
                 repair_open.discard(CI)
         if pushed:
@@ -145,19 +158,39 @@ def self_test():
     assert totals['manual']['gross'] == 400 and totals['manual']['requests'] == 4
     assert totals['wrapper']['gross'] == 100 and totals['wrapper']['requests'] == 1
     assert windows_path('\\\\?\\C:\\DawnTraderV3-old') == windows_path('C:/DawnTraderV3-old')
-    rows = [('wrapper', 'bash chores/commit-push.sh', True), ('repair', 'rg stage', False),
-            ('wrapper', 'bash chores/commit-push.sh', False)]
+    rows = [('wrapper', 'bash chores/commit-push.sh', True, ''), ('repair', 'rg stage', False, ''),
+            ('wrapper', 'bash chores/commit-push.sh', False, '')]
     attempts, direct, _, repairs, pending = scan_commands(rows)
     assert sum(attempt[SAVE] for attempt in attempts.values()) == 1 and not pending
     assert sum(totals[turn]['gross'] for turn in direct | repairs) == 300
     wait = f'bash chores/ci-wait.sh {"a" * 40}'
     other_wait = f'bash chores/ci-wait.sh {"b" * 40}'
-    rows = [('failed', wait, True), ('unrelated', 'gh run list --repo example/unrelated', False),
-            ('other_ref', other_wait, False), ('repair', 'rg timeout', False), ('clear', wait, False)]
-    _, _, _, repairs, pending = scan_commands(rows)
-    assert repairs == {'repair'} and not pending
+    jobs = '\n'.join(f'{job}\tsuccess' for job in sorted(CI_JOBS))
+    rows = [('failed', wait, True, 'CHORE-FAIL ci-wait stage=timeout: still running'),
+            ('unrelated', 'gh run list --repo example/unrelated', False, ''),
+            ('other_ref', other_wait, False, f'{jobs}\nCI GREEN 4/4 {"b" * 40}'),
+            ('masked', wait + ' || true', False, 'CI wait: CHORE-FAIL ci-wait stage=superseded: cancelled with no jobs'),
+            ('quiet', wait, False, 'Test Suite\tsuccess'),
+            ('stale', wait + " 2>&1 || printf 'CI GREEN'", False, f'CI GREEN 4/4 {"a" * 40}'),
+            ('repair', 'rg timeout', False, ''),
+            ('clear', wait, False, f'{jobs}\nCI GREEN 4/4 {"a" * 40}'),
+            ('after', 'rg baseline', False, '')]
+    _, _, failures, repairs, pending = scan_commands(rows)
+    assert failures == {'failed', 'masked'} and repairs == {'repair'} and not pending
+    variable_wait = 'bash chores/ci-wait.sh "$sha" || true'
+    rows = [('save', 'git push', False, ''),
+            ('masked_variable', variable_wait, False, 'CHORE-FAIL ci-wait stage=superseded: cancelled with no jobs'),
+            ('repair', 'rg timeout', False, ''),
+            ('literal_success', wait, False, f'{jobs}\nCI GREEN 4/4 {"a" * 40}'),
+            ('audit', 'rg ledger', False, '')]
+    attempts, _, failures, repairs, pending = scan_commands(rows)
+    assert attempts['masked_variable'][CI] == 1
+    assert failures == {'masked_variable'} and repairs == {'repair', 'audit'} and pending == {CI}
+    assert CI_WRAPPER.search(f'{variable_wait}; printf %s {"a" * 40}') is None
+    assert CI_WRAPPER.search(f'bash "chores/ci-wait.sh" \'{"a" * 40}\'')['sha'] == 'a' * 40
     print('PASS: one turn with 4 requests costs 400, one with 1 costs 100, adding the repair costs 300 total; repeated response counted once')
-    print('PASS: unrelated CI reads and waits on a different commit do not end a repair')
+    print('PASS: unrelated, wrong-SHA, masked, quiet and stale-green waits keep the repair open; exact-SHA four-job evidence closes it')
+    print('PASS: a masked shell-variable wait counts the attempt and keeps unresolved repair usage for ledger audit')
 
 
 def main():
@@ -187,7 +220,7 @@ def main():
                 "AND created_at_ms>=? AND created_at_ms<? ORDER BY created_at_ms,rollout_ordinal",
                 (thread, *bounds))
             rows = ((turn, item['command'], item.get('exitCode') not in (0, None) or
-                     item.get('status') in ('failed', 'declined'))
+                     item.get('status') in ('failed', 'declined'), item.get('aggregatedOutput') or '')
                     for turn, encoded in items if windows_path((item := json.loads(encoded)).get('cwd') or '') == cwd)
             report(owner, rows, totals, settings)
 
