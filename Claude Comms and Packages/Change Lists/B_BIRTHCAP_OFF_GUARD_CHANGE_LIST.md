@@ -437,3 +437,21 @@ The restore's last line, *"Failed to stop ic-s6e-restore.timer: Unit … not loa
 **Carried forward from Langston, for any later relaunch of this kind of script (`ic-s6f` template, `1580753983956459662`, `1580761063744348233`):** four guard negative tests sent to him first; an UNREADABLE branch on any file read (record the exit status and the literal value each sample); never read a `ps` exit status off a pipeline. Also: TERM does not unwind the periodic lock (no SIGTERM handler), so a killed job leaves a lock that only ages out after 30 min.
 
 **Cleanup:** `/root/ic_s6c.*`, `/root/ic_s6d.*` and `/root/ic_s6e.*` on staging removed after this record is pushed.
+
+## 15. Step 7 observation checkpoint — 2026-12-17
+
+Graded Dec 12 first, the first complete UTC day after the `d9cb93d1d` install. Joined the retained switch requests and echoed state in `/var/lib/token-watch/provenance/switches.jsonl` to `first_seen_at` in the daily Token Watch birth census. The read included both day boundaries, retained OFF transitions that crossed midnight, and counted arrivals after the 60-second grace. The first-ON result uses a rolling 60 seconds from the matching ON echo.
+
+| UTC day | Birth records | Matching PUT echoes | OFF spans intersecting day | Spans with post-grace births | Post-grace births | ON returns with births in first 60 s |
+|---|---:|---:|---:|---:|---:|---:|
+| Dec 12 | 29,663 | 24/24 | 13 | 6 | 11 | 11/12 |
+| Dec 13 | 29,633 | 24/24 | 13 | 5 | 12 | 11/12 |
+| Dec 14 | 29,622 | 24/24 | 13 | 7 | 21 | 11/12 |
+| Dec 15 | 29,638 | 18/18 | 10 | 3 | 17 | 8/9 |
+| Dec 16 | 29,636 | 22/22 | 12 | 3 | 18 | 10/11 |
+
+REVIEWER: fresh claim-only read, Dec 12. Independently reproduced 11 distinct launch rows in 6 of 13 OFF spans after the echoed OFF plus 60 seconds and through the next ON request. A five-minute ON control at 00:01–00:06 UTC returned 141 births. All 11 rows landed within 9.833 seconds after grace. Nine of those launches were also created after grace. The census witnesses receiver ingestion. The source subscription is unverified. The production detector counts complete post-grace minutes, and all 13 Dec 12 spans had zero births in those minutes. The 06:33:21 UTC ON return had zero arrivals in the first rolling minute and six in the first complete wall-clock minute at 06:34 UTC. The fresh reader matched live `birthcap.py` and `receiver.py` to `d9cb93d1d`.
+
+Dec 13–16 are follow-through owner reads (NOT RE-READ). On Dec 17 the spend check at 00:00:20 UTC recorded `within`. The observed days miss the registered zero-post-grace criterion. Step 7 and its observation window remain open pending the reviewer’s disposition of the literal criterion, the grace-tail behavior and the next eligible observation. The registered deadline is Dec 20 00:00 UTC and review is due Dec 21 00:00 UTC.
+
+**Re-read recipe for Dec 12.** Use the confirmed `kind=put` rows from `switches.jsonl` that straddle the day. Check `ok` and that `echo_active` matches `requested`. Pair each confirmed OFF echo with the next ON request, joining by interval rather than by wall-clock minute. Count birth rows with `first_seen_at` at or after `responded_at(OFF) + 60 s` and before `requested_at(ON)`, clipped to `[Dec 12 00:00Z, Dec 13 00:00Z)`. Repeat with the ON response as the endpoint to check the acknowledgement gap. For full-minute grading, start at the next minute boundary after OFF plus grace and stop at the last complete minute before ON. For resumption, separately count `[responded_at(ON), responded_at(ON) + 60 s)`. The five-minute ON positive control is `[00:01Z, 00:06Z)`. Use timestamps and counts only in the review record. This check is for the headless controller’s OFF/ON behavior and has no affected browser surface.
