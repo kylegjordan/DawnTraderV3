@@ -25,7 +25,7 @@
 3. `B-XSTOCK-SCAN-STALLS` (KD-226) — find why xStock scans run past their 25-second limit and why the engine freezes for 10 seconds or more. Immediately after 124b closes.
 4. Row 17 KD-210 xStock sided birth (levels + EV gate), after 196a and `B-XSTOCK-SCAN-STALLS` close, before KD-164. Its Step 2 carries a census of every remaining midpoint use that decides a trade (KD-202).
 5. Row 8 `B-PAPER-STANDARD-REGISTRATION` (registration with Langston) and row 156 `B-PAPER-CONFIRMATION-RUN` Step 1 design; then 8 → 8a → 8b → 8c (`B-PAPER-WINDOW-FREEZE-GUARD`, before row 156 Step 2). EARLY. **In work as wait-fill while 124b waits for its 12-07 15:00Z dry run** (scopes `15550702a`, `aabf5ecf1`; ANALYST `1579252896069845026`).
-6. Rows 112-113 (decision-instant quote, exit price rung); 183b/183b1 (#1154, Step 7 open). Row 112 B-DECISION-INSTANT-QUOTE is an approved Step 1 offline wait-fill under KD-215. Its 3n.l prerequisite closed. Return to 124b Step 2 for the booked Dec 18 capacity read. Row 113 follows its existing prerequisites.
+6. Rows 112-113 (decision-instant quote, exit price rung); 183b/183b1 (#1154, Step 7 open). Row 112 B-DECISION-INSTANT-QUOTE is the approved offline wait-fill under KD-215. Its 3n.l prerequisite closed, Step 1 passed at dfa007914, and Step 2 audit is active at b76e27cc8. Return to 124b Step 2 for the booked Dec 18 capacity read. Row 113 follows its existing prerequisites.
 7. Row 124c forward capture, under its own gates.
 8. Armed: `B-COST-ENV-CAPTURE` read 2027-01-04 (alert `4a698c60`); KD-194 `B-PERP-FEED-UNIFIED` Step 1 by 2027-01-11 (after live).
 - Also named for ANALYST by r4, to be confirmed into the piece: 124a shadow-only proof, 3b, 4c, 38/65, 4b/62, 9g, 87a.

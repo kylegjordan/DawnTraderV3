@@ -16,12 +16,12 @@
 
 > The master plan wins if this copy differs. Your rows not yet in §2 stay in `SPRINT_TO_LIVE_PLAN.md` under your owner tag until PM places them. The older order blocks this replaces (calibration-first r4 copy, the 2026-11-04 order, the pre-sprint list and the derived queue) are in git at `f18350544`.
 
-1. Protected: `B-TOKEN-WATCH-FOLLOWUP-MEMORY` P10 Step 9 HOLD; 22:04:55Z follow-up OOM and 22:12Z summary lock skip. Next natural checks Dec 17 23:03:13 and 23:12 UTC. Return to 19c between checks (KD-217).
+1. Protected: `B-TOKEN-WATCH-FOLLOWUP-MEMORY` P10 Step 9 HOLD; Dec 17 23:03:32Z follow-up OOM and 23:12Z summary lock skip. Next natural checks Dec 18 00:01:41 and 00:12 UTC. Return to 19c between checks (KD-217).
 2. Protected: `B-HELSINKI-DISK-RETENTION` Step 6, item 9 window 12-11 05:38Z to 12-13 05:54Z.
 3. Protected: `B-TOKEN-WATCH` free-tier capture; `R-KRAKEN-OPENING-RANGE` (19a) Step 2, acquisition by Dec 9 00:00Z. Opening Range is one of the two places the edge-finding method may be used now (KD-216).
 4. 5h1 `B-MUTATION-ANCHOR-CHECK` (KD-214) — **closed** (`ee28c4aa5`).
 5. 19b B-BIRTHCAP-OFF-GUARD — Step 7 observation after the confirmed Step 6 install at d9cb93d1d. OBS-2 due Dec 17. Grade through Dec 19, disposition due Dec 20, reviewer Dec 21. Return from 19c on its protected checkpoints.
-5a. Row 19c `R-OPENING-RANGE-DEJABREW-EDGE` (KD-236, KD-237, KD-238) — early edge read on Opening Range and DejaBrew: practitioner baseline first, then early signs of a before-fee selection edge with the edge-finding method, and a plain-language read-out for Kyle. Starts now in waits; Infra's main item the moment 19b closes, ahead of row 78. Deep work stays in the calibration section. Research only.
+5a. Row 19c `R-OPENING-RANGE-DEJABREW-EDGE` (KD-236, KD-237, KD-238) — early edge read on Opening Range and DejaBrew: practitioner baseline first, then early signs of a before-fee selection edge with the edge-finding method, and a plain-language read-out for Kyle. Starts now in waits; Infra's main item the moment 19b closes, ahead of row 78. The Dec 17 catalog read passed (a70290d78); return to Step 3 with separate quote-planning and acquisition gates. Deep work stays in the calibration section. Research only.
 6. Row 78 dead-code reachability census. EARLY, after 5a.
 7. Row 77 `B-LEARNING-SYSTEM-CENSUS`; then rows 20, 27, 30, 71, 93, 95 timed to their consumers.
 8. Row 1m `B-DT-REVIEW-SIDE-BRANCH` — deferred, gives way to 78.
