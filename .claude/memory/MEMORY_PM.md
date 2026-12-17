@@ -4,13 +4,13 @@
 
 # ▶▶ CURRENT POSITION — READ FIRST
 - **USAGE STOP SENT 2026-12-14T03:30Z at 86%** (resets 12-17 23:00Z). Paused, restore exactly: (a) four sessions told 03:29Z; (b) `crew-switch langston off` 03:30:46Z; (c) scheduled tasks disabled: freshness-log-review, transcript-bloat-check, daily-claude-currency-check (wake-watcher-heartbeat stays OFF, KD-231; cashflow-workbench-gardening is another project, left on); (d) guard cron 6ada3abb deleted; PM watcher not re-armed. Staging: no deploy running 03:31Z. Owed at resume: NEW row 99a pre-audit 3f88e4dc4 sent to Langston 03:28Z; re-send it. Stop lines from sessions: collect.
-- **Infra owes (from 12-13 restart, archived restart-1213):** a22e63f4 resolve, 46682afc store grade, 6a3f1d56, 0c9976a6 sizing.
+- Archived 2026-12-17 · infra-owes-1213 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-13 · restart-1213 → `1-system-manual/pm/archive/memory/2026-12.md`
 - **OPEN from 12-10/12-13 (full entry archived resumed-1210-1213):** scheduled tasks on; guard cron 6ada3abb :17. B-WORKFLOW-TRIM owes pre-audit r3 OBJ-7 M-1..M-5 before Step 7. T18 next: seeded control, F-1..F-4, H-F1, -Send switch-on (C-1), rename L11/H9 -> L22/H10. 350k LANDED 86ff3e089, fix CONFIRMED 8ed2ea34e (KD-233); (d) design change list owed. Alert c89ccf67 mine (close only).
 - Archived 2026-12-13 · resumed-1210-1213 → `1-system-manual/pm/archive/memory/2026-12.md`
-- **12-15/16: KD-234/238/241 wording:** Coltrane final 12-15T10:40:28Z NOT yet committed into EDGE_FINDING_METHOD (after Layer 1 list) + skill; then Langston rules at sha. KD-243: B-CLOSE-MERGE = PM's first batch once Codex runs. KD-244 (Coltrane rules trim r3) could not act: crew mode CLAUDE. KD-245 (Kyle 12-16 'Yes, one ruling'): Langston on 08:35Z, ruled 08:43Z (1582679575559675993), OFF again. Trim r4 79147683b folds all. Step 7 85b935eca. KD-246 both crews r5 67147977b. KD-247: trim in PM Codex sheet 8.5 (1c21de2c0), no Astra. NEXT: Coltrane Step 4 r5 + Step 8 (Codex shift), ACK KD-246/247. Next m21.
-- **12-13 18:4xZ ANALYST (1581745950354047189):** row 8b Step 5 done (Langston PROCEED 1581727114745614417, CI 49145130733 4/4 on 39e08ee94). Asks PM to NAME one staging slot for 8a+8b together (8a carries a migration; recording-only) once row 9j clears; 8a deploys after 9j.
-- **12-11 deploy time (1580762745878618113):** no R2'' deploy before B-ENTRY-GATE close (12-15 12:00Z), outside 02:00-04:30Z; slot check (CC-B) first.
+- **CREW SWITCHED TO CODEX 2026-12-17T13:30:50Z (order S9, Kyle 12-17 'initiate the handover').** All five Claude acked by PM on the clean stop lines (S7 precedent); no open order. Handover sheet 12-14 + UPDATE 12-17 (cedae7fbf); PM sheet 12-07 §8.5 trim. Kyle opens the five Codex chats. Usage stop stays (Langston off, tasks paused). Owed PM Codex: KD-234/238/241 Coltrane wording 12-15T10:40:28Z into EDGE_FINDING_METHOD; B-CLOSE-MERGE first (KD-243); Coltrane Step 4 r5 + Step 8 trim; ACK KD-245/246/247. Next m21.
+- Archived 2026-12-17 · analyst-8a8b-slot-1213 → `1-system-manual/pm/archive/memory/2026-12.md`
+- Archived 2026-12-17 · deploy-time-1211 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-13 · t19-trim-1210 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-11 · kd231-1208 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-11 · handover-ready-1207 → `1-system-manual/pm/archive/memory/2026-12.md`
