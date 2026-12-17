@@ -190,3 +190,11 @@ Record raw request counts, gross and cached tokens, failed-wrapper turns, missin
 The chore wrapper's exit 6 means the run was canceled with no jobs. It cannot identify whether a newer push replaced it or someone canceled it manually. Report these as a separate count outside the mistake numerator. Carry the attempt and any follow-up usage in the token measure. Where the timeline proves a cause, cite it separately in the ledger audit. `chains.py --self-test` plants a final cancellation in the reviewer population of 79 CI attempts and 16 mistakes. The count remains 16, below 16.40. A no-job startup failure remains classified as a mistake in the fixture.
 
 Read the `CHORE-FAIL ci-wait` marker even after a shell prefix or when an outer shell masks the exit. Close the repair for a known SHA only when the four distinct required success rows immediately precede the wrapper's exact `CI GREEN 4/4 <sha>` line, and the result has no failure marker. The planted controls retain repair turns after a masked canceled wait, quiet output or a stale green summary copied by a fallback. The genuine retry ends the repair. Preserve any open or unpaired repair evidence for the ledger audit.
+
+## r8 — masked waits using shell variables
+
+The wrapper failure marker is sufficient to open a repair even when the invoked command's first argument is a shell variable. A later exact-SHA success clears only the repair linked to that SHA. An unknown SHA stays open for the ledger audit and the possible repair usage stays in the sensitivity. The new control plants a masked variable wait, a following repair and a valid literal-SHA success. It requires the failed attempt and subsequent unresolved usage to remain visible.
+
+## r9 — composite wait attribution
+
+When a command invokes more than one CI wait, one tool result cannot by itself attribute a failure marker to a particular wait. Open an unresolved repair in this case, even if a different wait printed a green result with a literal SHA. The ledger audit owns attribution. The fallback controls require the repair and later follow-up to remain counted even after the green SHA passes again.
