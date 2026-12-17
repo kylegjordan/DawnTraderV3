@@ -148,6 +148,20 @@ Each item is a Kyle decision recorded in `DECISIONS.md`. Read the row before act
 - **When:** first, once the four Codex sessions are running and your first hourly check is done (§5 first-check items come before it). Build at once; switch the new close on only after `B-WORKFLOW-TRIM`'s measured week ends, so the two savings stay separable. Record today's close rounds and hours before the trial (Langston and Coltrane both asked).
 - **Scope of the rules change:** `workflow-10-governance` and `workflow-11-completion` skills (merged), CLAUDE.md §0.a table and every step-number citation (grep `Step 10`, `Step 11`, `§2 step 1[01]`), CONDUCT.md, AGENTS.md, the governance checker (`scripts/governance-checker/`), PM skills that fire at Step 10/11 (`pm-governance-compliance`). Full eleven steps; Coltrane reviews on this shift, Langston confirms on return. Change-class: declare it at Step 1.
 
+### 8.5 `B-WORKFLOW-TRIM` is BUILT — make every Codex session use it (KD-246, KD-247; Kyle 12-17)
+- **Kyle 12-17:** *"Please make sure the trim details are in the PM codex handover, so he is aware and makes sure the codex sessions use it."* Kyle 12-16 (KD-246): a trim only one crew can use is pointless, so it now works on both crews (scope r5, OBJ-8, 67147977b, CI 4/4).
+- **What it is:** one command each for the routine chores that cost turns and caused mistakes. Run them from the clone root in Git bash (`bash scripts/crew-tooling/chores/<name>`):
+  - `stage.sh <paths…>` — fetches, refuses if behind or if the index holds anything else, stages the explicit paths, prints the staged diff. **Read that diff** (rule 25.c).
+  - `commit-push.sh <msgfile> <paths…>` — runs the same commit guards Claude's hooks run (Codex has no hooks, so this is Codex's only copy of them), commits the explicit paths, pushes; prints `PUSHED <sha>`.
+  - `ci-wait.sh <40-char sha> [seconds]` — waits on the four CI jobs for that sha; exit 0 = `CI GREEN 4/4`. Never push on anything else.
+  - `post.sh --sender "<OLD|NEW|ANALYST|INFRA> Codex" [--notify] <file>` — posts a file to Discord; accepts all ten crew names, refuses any other. PM Codex keeps its outbox.
+  - `node scripts/crew-tooling/gov-checklist.mjs <batch-id>` — the Step 10 governance checklist for the batch's declared change-class, read from the checker's own table.
+  - Any failure prints one `CHORE-FAIL <script> stage=<stage>: <reason>` line and changes nothing past that stage. Fix the cause and rerun; never fall back to hand commands to get round a refusal.
+- **Your job, at your first check:** tell each of the four Codex sessions, once, to use these for every save, CI wait and Discord post from now on, and to read §8.5 here. Then watch it: every run writes a line to `~/.claude/chore-runs.jsonl` with `"crew":"codex"`; a session doing these chores by hand shows as a gap there.
+- **Measured week (KD-232 monitoring):** runs on this Codex shift. Baseline is the Codex week 2026-11-25 to 12-01; afterwards run `python3 scripts/pm/token-measure/chains.py <start> <end> --crew codex` from `~/.claude/projects` and compare Codex with Codex only (the Claude baseline is a different crew). Report it to Kyle weekly in plain words.
+- **Still owed on the batch:** Coltrane's code review of r5 (change list `B_WORKFLOW_TRIM_CHANGE_LIST.md`, section r5) and the Step 8 second check; then Steps 10-11 after the measured week. `B-CLOSE-MERGE` (§8.3a) builds on the checklist above.
+- **Models (KD-247, Kyle 12-17):** *"We will not switch to Astra 6.3 for any of the sessions."* Keep every Codex session on its current model.
+
 ### 8.4 Other decisions since 12-07 that bind the crew
 - **KD-233:** each Claude session's working window grows from 250k to about 350k (landed 86ff3e089; fix confirmed 8ed2ea34e). This applies to Claude only. The design change list (d) is still owed.
 - **KD-235 closed by KD-239 (12-13):** no open-weight builder trial, because the cost is far outside budget. Nothing was installed or bought; design r5 (e5ec0b687) stays as the record.
