@@ -11,6 +11,7 @@
 # NUMERATOR (M-4): is_error true on the tool result, then sorted by the result text, first match wins:
 #   traffic      push rejected / non-fast-forward / merge conflict (branch traffic, A-6)
 #   environment  network or SSH failure, lock file held by another process
+#   CI cancelled before jobs  cause unknown from the wrapper result alone; report outside the mistake numerator
 #   (see sort() for the exact order) environment also takes a guard hook that timed out and failed closed;
 #   intentional  a script's own deliberate STOP or assertion; probe  exit 1 when the last command is a search/comparison
 #   mistake      everything else, including a command a guard hook refused (a real error, caught before harm)
@@ -34,6 +35,7 @@ TRAFFIC=re.compile(r'\[rejected\]|\[remote rejected\]|cannot lock ref|non-fast-f
 ENV=re.compile(r'timed out|Connection (reset|refused|closed)|Could not resolve|Failed to connect|ssh: connect|index\.lock|Permission denied \(publickey|Broken pipe',re.I)
 INTENT=re.compile(r'\bSTOP #|AssertionError|\bassert\b')
 SEARCH=re.compile(r'^\s*(grep|rg|diff|cmp|test|\[|which|command -v)\b')
+CHORE_FAIL=re.compile(r'\bCHORE-FAIL ([\w-]+) stage=([a-z-]+):')
 def text(x):
     c=x.get('content')
     if isinstance(c,list): c=' '.join(i.get('text','') for i in c if isinstance(i,dict))
@@ -41,9 +43,11 @@ def text(x):
 def sort(cmd,res):
     # Langston r3 M-4 (1582679575559675993): the chore scripts stamp their own cause, CHORE-FAIL <script> stage=<name>
     # (_ledger.sh:14). Read the stamp, not the prose: the same event must sort the same way before and after the install.
-    m=re.search(r'CHORE-FAIL \S+ stage=([a-z-]+)',res)
+    m=CHORE_FAIL.search(res)
     if m:
-        s=m.group(1)
+        script,s=m.groups()
+        if script=='ci-wait' and s=='superseded':
+            return 'ci-cancelled-before-jobs'                 # exit 6 cannot distinguish branch traffic from a manual cancel
         if s=='behind': return 'traffic'                       # exit 67: another session pushed first, caught before the push
         if s=='guard': return 'environment' if 'did not finish' in res else 'mistake'   # exit 79: guard timed out / refused
         if s in NEWLY: return 'newly-caught'                   # exits 73/74/78: no counterpart in the baseline; reported, not judged
@@ -56,6 +60,22 @@ def sort(cmd,res):
     last=re.split(r'\|\||&&|;|\|',cmd.strip().splitlines()[-1] if cmd.strip() else '')[-1]
     if re.match(r'\s*Exit code 1\b',res) and SEARCH.search(last): return 'probe'   # last command was a search or comparison
     return 'mistake'
+
+
+if '--self-test' in sys.argv:
+    wait=f'bash chores/ci-wait.sh {"a"*40}'
+    cancellation='CHORE-FAIL ci-wait stage=superseded: run 1 cancelled with no jobs'
+    faults=[sort(wait,'CHORE-FAIL ci-wait stage=usage: bad SHA') for _ in range(16)]
+    assert sort(wait,cancellation)=='ci-cancelled-before-jobs'
+    assert sort(wait,'CI wait: '+cancellation)=='ci-cancelled-before-jobs'
+    assert sort(wait,'CHORE-FAIL ci-wait stage=no-jobs: startup_failure')=='mistake'
+    expected=79*49/385
+    limit=expected+2*expected**0.5
+    assert faults.count('mistake') <= limit < (faults+['mistake']).count('mistake')
+    assert (faults+[sort(wait,cancellation)]).count('mistake')==16
+    print('PASS: 79 attempts, 16 mistakes under the limit, one cancelled CI run classified separately')
+    sys.exit(0)
+
 calls=collections.Counter(); err=collections.defaultdict(collections.Counter); turns=collections.defaultdict(set)
 done=collections.Counter(); samples=[]; files=0
 # KD-246 (Kyle 2026-12-16): the measure must read BOTH crews. --crew claude (default, reproduces the 12-01..12-07
@@ -118,7 +138,8 @@ for src in srcs:
     k=cat('Bash',{'command':c})
     if k not in MECH: continue
     turns[k].add(t); calls[k]+=1
-    if e:
+    marker=CHORE_FAIL.search(r)
+    if e or (marker and marker[1]=='ci-wait'):
       cl=sort(c,r); err[k][cl]+=1
       if k==SAVE: samples.append((c[:160].replace('\n',' '),r[:220].replace('\n',' '),cl))
     if k==SAVE and PUSH.search(c) and not e: done[SAVE]+=1; ci_open=True
@@ -126,12 +147,12 @@ for src in srcs:
     if k==COMMS and POST.search(c) and not e: done[COMMS]+=1
     if k==DEP and 'dt-deploy' in c and not e: done[DEP]+=1
 print(f'crew {CREW} · window {S}..{E} · streams read {files} (Claude transcript files / Codex threads in the four building folders; turns outside the window are skipped)')
-print('chain | completed attempts | Bash calls | turns | errors: mistake / traffic / environment / intentional / probe | newly caught (exits 73/74/78; reported, not judged) | calls per attempt | turns per attempt | mistakes per 100 attempts')
+print('chain | completed attempts | Bash calls | turns | errors: mistake / traffic / environment / intentional / probe | newly caught (exits 73/74/78; reported, not judged) | CI cancelled before jobs (exit 6) | calls per attempt | turns per attempt | mistakes per 100 attempts')
 print('A chain with 0 completed attempts prints n/a: no measurement, not a rate of 0.')
 for k in MECH:
     n=done[k]; e=err[k]; r=lambda x: f'{x/n:.2f}' if n else 'n/a'
     rate=f"{100*e['mistake']/n:.1f}" if n else 'n/a'
-    print(f"{k} | {n} | {calls[k]} | {len(turns[k])} | {e['mistake']} / {e['traffic']} / {e['environment']} / {e['intentional']} / {e['probe']} | {e['newly-caught']} | "
+    print(f"{k} | {n} | {calls[k]} | {len(turns[k])} | {e['mistake']} / {e['traffic']} / {e['environment']} / {e['intentional']} / {e['probe']} | {e['newly-caught']} | {e['ci-cancelled-before-jobs']} | "
           f"{r(calls[k])} | {r(len(turns[k]))} | {rate}")
 if NS:
     random.seed(20261215)
