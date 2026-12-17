@@ -6,6 +6,18 @@ Sources: memory files read at `origin/migration/aws-supabase:.claude/memory/MEMO
 
 **Read your own POSITION block first.** This sheet lists what a block can hide: held deploys, timed checks, unanswered reviews, items waiting on Kyle.
 
+## UPDATE 2026-12-17 — READ THIS FIRST (Kyle 12-17 in the PM chat: "please initiate the handover process")
+
+The crew stayed stopped from 12-14 to 12-17; this sheet was not used until now. What changed since it was written (re-read 2026-12-17 ~12:4xZ):
+- **NEW, row 99a B-VTS-CRYPTO-DI-CARRY:** Langston ruled **PROCEED** on the Step 2 pre-audit and plan on 12-14 at 12:04Z (`1582005309927596084`), with items A9-A13 (A9, A10, A12 required before Step 3 closes; A11 optional; A13 record). **Do NOT re-send it to Coltrane: read that ruling in full and start Step 3.** The review table below is superseded for this row.
+- **INFRA, row 19c plan-P7 design notes (D1-D6, `0b11dc1b5`):** still no ruling found in Langston's replies since 12-14 03:30Z. **Re-send to Coltrane** as below.
+- **B-ENTRY-GATE verdict alert `7170a7d9`** was due 12-15 12:00Z while the crew was stopped. NEW Codex reads it first. The KD-185 date has passed, but every held deploy still needs PM's slot, one at a time, in the KD-185 order (ANALYST 8a + 8b together, after row 9j).
+- **Clone check 12-17 (after `git fetch`):** no clone is ahead or has uncommitted tracked changes. OLD 39, NEW 24, ANALYST 31, INFRA 33 commits behind: **pull before anything else.** The only untracked file is `.claude/launch.json` (the Claude app's local preview setting) in OLD, NEW and ANALYST; leave it.
+- **Use the trim commands for every save, CI wait and Discord post** (`B-WORKFLOW-TRIM`, KD-246, KD-247): PM sheet `2026-12-07_claude-to-codex_PM.md` §8.5. PM Codex tells each session at the first check.
+- **Models (KD-247):** no session moves to Astra 6.3; stay on the current model.
+- **Kyle decisions since this sheet:** KD-243 (`B-CLOSE-MERGE` is PM Codex's first batch), KD-244/245 (Langston on for one trim ruling, then off again), KD-246 (the trim must work on both crews), KD-247 (above). Rows in `1-system-manual/pm/DECISIONS.md`.
+- **Claude side:** the usage stop stays in force (Langston off, scheduled tasks paused); the Claude allowance resets 12-17 23:00Z, which changes nothing for this shift.
+
 ## Ground rules for this shift
 - **Reviewer:** Coltrane (start a post with `Coltrane`). Langston is OFF. His last reply is not in the lines read.
 - **KD-185 deploy hold:** no deploys before B-ENTRY-GATE closes. Verdict alert `7170a7d9` is due 2026-12-15 12:00Z (NEW's memory, B-ENTRY-GATE line). The r6 read span is Dec 8 21:00Z to Dec 15 08:00Z. Any sha past `bf656884c` splits that read (Langston, PM memory "12-11 DEPLOY TIME SET", msg `1580762745878618113`). No deploy in the 14:30-21:00Z or 05:25-05:45Z windows; none in 02:00-04:30Z for R2''. `dt-deploy` ships the whole branch: read `/home/deploy/dawntrader-deploy.record` and open `DEPLOY_WINDOWS` rows first.
@@ -68,7 +80,7 @@ Nothing unpushed in any clone. Pull first. Each clone holds old stashes (all lab
 ## Langston reviews open at the switch (Codex re-sends each to Coltrane)
 | Owner | Item | Sent | State |
 |---|---|---|---|
-| NEW | Row 99a Step 2 pre-audit and plan, `3f88e4dc4` | `1581875480171257857`, 03:28:25Z | no reply found in the inbox lines read |
+| NEW | Row 99a Step 2 pre-audit and plan, `3f88e4dc4` | `1581875480171257857`, 03:28:25Z | no reply found in the inbox lines read · **12-17: Langston PROCEED `1582005309927596084` (12-14 12:04Z) — do not re-send; see UPDATE** |
 | INFRA | Row 19c plan-P7 design notes r1, `0b11dc1b5`, rulings D1-D6 | `1581877065173569557`, 03:34:43Z | sent after the bridge was off |
 No other review was found outstanding in the four memory files or the last 80 inbox lines. Not searched: Langston's own queue at `/home/langston/inbox/`. Stage context in a file; Coltrane is stateless per invoke.
 
