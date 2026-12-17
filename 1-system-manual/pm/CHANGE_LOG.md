@@ -1130,3 +1130,10 @@
 | 2026-12-17T18:39Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § INFRA | 1583185946445353133 | 1-system-manual/pm/archive/register/2026-12.md (6d7a83808) |
 | 2026-12-17T18:40Z | register | Refresh the Replay checker disposition, 124b Step 2 evidence return and Infra P10 and 19c checkpoints. Work order unchanged | 1583183070096527452 | - |
 | 2026-12-17T18:42Z | register | Record published Infra Helsinki verification checkpoint and return to existing items 10 and 11 | 3ca2a102c | - |
+| 2026-12-17T19:36Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-17T19:33:00Z | 1-system-manual/pm/archive/board/2026-12.md (7e20be372) |
+| 2026-12-17T19:36Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude | 1583200026052796427 | 1-system-manual/pm/archive/plan/2026-12.md (7e20be372) |
+| 2026-12-17T19:36Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude | 1583200026052796427 | 1-system-manual/pm/archive/register/2026-12.md (7e20be372) |
+| 2026-12-17T19:36Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude | 1583198603470708924 | 1-system-manual/pm/archive/register/2026-12.md (7e20be372) |
+| 2026-12-17T19:36Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude | KD-231 | 1-system-manual/pm/archive/register/2026-12.md (7e20be372) |
+| 2026-12-17T19:38Z | plan | NEW item 1 records the D qualification and reviewed placement after PM docs. Item 6 records 99a Step 4 corrections and retains row 103 return after Step 5. | 1583200026052796427 | - |
+| 2026-12-17T19:39Z | register | Qualify D and the 124b offline record, and file the P10 results and next readbacks after routing. | 1583206627580968991 | - |
