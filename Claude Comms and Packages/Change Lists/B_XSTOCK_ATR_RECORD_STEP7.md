@@ -258,3 +258,18 @@ WHERE mode = 'paper'
   AND cycle_key <  'paper|all|1797541200000|'
 GROUP BY asset_class ORDER BY asset_class;
 ```
+
+#### Dec 17 Step 8 independent disposition
+
+Coltrane ruled at 21:20:10 UTC in reply to dispatch `1583231279728435364` on exact evidence `f089e613575396e79023baaef7674282ea64d44e`. **Step 8 remains PARTIAL. Objective 7 is UNGRADABLE.** [Exact CI passed all four jobs.](https://github.com/kylegjordan/DawnTraderV3/actions/runs/50158300024)
+
+He independently matched the three stdout hashes and the committed extract hash. He reproduced the 23,399 of 23,400 seconds covered, the uncovered second at 16:02:01 UTC, the 64 rank records, and the zero exact drop-marker lines in the retained slice. The genuine drop-writer control is still missing, and loss of a record at the rotation boundary remains unproved.
+
+His additional check joined all 64 paper capture cycles to unique stdout rank timestamps. Every rank was present and each matched cycle had `total = valid = captured`, including 2,357 xStock members from 130 symbols and 1,503 crypto members. In each challenge, shifting one timestamp or increasing one starting count reduced the exact match to 63 of 64. On the serving build, the intervening filters only remove candidates (`ready_to_buy_service.ts:1981`, `:2017`, `:2044`, `:2054`). This reconciles the class-stamped candidates reaching the floor in those 64 observed cycles. Whole-session coverage remains unproved.
+
+Both prerequisites must be established before booking another read:
+
+1. **One genuine, class-attributed reject.** Recover an actual writer emission from a verified equivalent build and pass it through the same collection and parser, or propose a separately cleared isolated run through that path. Preserve the stamped xStock candidate, cycle and signal ID, class, entry, stop, ATR and effective thresholds. Show it reached the floor after the upstream guards, passed the absolute floor, failed the ATR floor and emitted the exact marker. The next session must capture continuously across rotation and reconcile each cycle by class. Where `total` exceeds `valid`, record the candidates immediately before the floor to distinguish upstream removals from floor rejects.
+2. **A reproducible comparison.** Preserve Nov 30–Dec 4 as the historical regular-session record of zero per day. Grading needs the matching 14:30–21:00 UTC pre-deploy extracts or equivalent contemporaneous evidence with build identity, coverage, class attribution and per-session counts. The one rejection among 4,112 proxy-matched archive rows exercised the floor arithmetic only. If the baseline cannot be recovered, submit a comparison method for review before collecting another session.
+
+Objective 4 C-1 stays PASS, with the separate restart-729 PANW witness and C-2 split of 67/71 and 2/5. The PANW paper stop stands. Decision-tick ATR, the TEC branch, shadow exits and the volatility term remain open. No new ATR session has been booked. Return to row 124b Step 2 and its Dec 18 capacity-only window. Joint 8a/8b remains held.
