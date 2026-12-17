@@ -11,7 +11,7 @@
 
 | batch | step | waiting on |
 |---|---|---|
-| **`B-VTS-CRYPTO-DI-CARRY`** (row 99a, KD-240, `#1273`) | **STEP 4 of 11 IN PROGRESS** (bootstrap and rollback corrections after 18:56:11Z review of 836e55396) | Steps 1-5 during the KD-185 hold; deploys after 2d; lands before row 100. |
+| **`B-VTS-CRYPTO-DI-CARRY`** (row 99a, KD-240, `#1273`) | **STEP 5 of 11 IN PROGRESS** (d47c904d6 passed Coltrane and CI 50135189746. Placement after D and its shared CI) | Steps 1-5 during the KD-185 hold; deploys after 2d; lands before row 100. |
 | **`B-OUTCOME-CORPUS-CAPTURE`** (row 103, KD-215) | **STEP 3 of 11 IN PROGRESS** — P2 `4c316c10e` CI 4/4 run 49174271960; P3+P4 built, full test run pending | Resumes after row 99a Step 5 (KD-240). |
 | **`B-PRICE-FEED-COVERAGE` OBJ-5** (`#1222`) | **STEP 7 of 11 IN PROGRESS** — full session: all five observed crypto reconnects had a terminal restore attempt. Coltrane withdrew the xStock callback rate as a crypto loss comparator. | Controlled nonempty crypto RTB set conservation across a reconnect, and a pre-agreed paper close confirming retained RTB ownership and subscription. |
 | **`B-ALERT-INSERT-CONTRACT`** (pre-sprint item 3a, `#1255`) | **✅ CLOSED 2026-11-22 at Step 11** — Langston confirmed Step 11 2026-11-22 (Discord `1574044299778195468`); report `Batch Completion/B_ALERT_INSERT_CONTRACT_COMPLETION_REPORT.md` | R-1 → Kyle **KD-116** (2026-11-22): carried as `B-ALERT-ORPHAN-ROWS`, row below |
@@ -49,7 +49,7 @@
 
 > The master plan wins if this copy differs. Your rows not yet in §2 stay in `SPRINT_TO_LIVE_PLAN.md` under your owner tag until PM places them. The older order blocks this replaces (calibration-first r4 copy, the 2026-11-04 order, the pre-sprint list and the derived queue) are in git at `f18350544`.
 
-1. `B-ENTRY-GATE` P7 Step 11 observation closed on Dec 17 at `80bbcd963`; the parent remains open for independently verified increment D P6/P8. D-only 34d525709 passed exact review and all four CI jobs (50130786082). After the PM documentation publishes and its shared head passes, NEW prepares the separately reviewed two-parent placement on that latest green shared tree. The one-use staging decision and its prerequisites remain separate. KD-185 and row 9j successors remain held.
+1. `B-ENTRY-GATE` P7 Step 11 observation closed on Dec 17 at `80bbcd963`; the parent remains open for independently verified increment D P6/P8. D-only 34d525709 passed exact review and all four CI jobs (50130786082). The independently reviewed two-parent placement fa43992b7 landed on shared. NEW checks all four jobs in shared CI 50152981332 before the next shared write. The one-use staging decision and its prerequisites remain separate. KD-185 and row 9j successors remain held.
 2. Row 125 `B-ACCUMULATION-GATE` — define what data the calibration cells may count. EARLY. **Part A Step 11 confirmed, in Observation** (`eaf55026b`); Part B after row 100.
 3. Staging deploys held in the KD-185 staging order, all at Step 5 done: 2a `B-RTB-PROMOTION-RETRY-STORM` (9j), 2b `B-TEC-PRIME-BOOT-RACE` (172), 2c `B-DB-REACHABILITY-ALERT` (59g4), 2d `B-DB-UNREACHABLE-POSTURE` (59g4a).
 4. `B-PRICE-FEED-COVERAGE` item 3 and the reconnect / paper-close probe. OBJ-5 Step 7. **Held:** needs Infra's install after 12-08 09:00Z and a released restart.

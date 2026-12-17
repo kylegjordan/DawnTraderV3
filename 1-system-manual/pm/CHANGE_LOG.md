@@ -1144,3 +1144,8 @@
 | 2026-12-17T19:50Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude | 1583209819454574694 | 1-system-manual/pm/archive/register/2026-12.md (3bf98aecb) |
 | 2026-12-17T19:50Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § OLD Claude | 1583209819454574694 | 1-system-manual/pm/archive/register/2026-12.md (3bf98aecb) |
 | 2026-12-17T19:51Z | register | Record tool-only live drift clearance for D and Replay. Their other app staging conditions still apply. | 1583209819454574694 | - |
+| 2026-12-17T20:40Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-17T20:37:00Z | 1-system-manual/pm/archive/board/2026-12.md (4d1a77213) |
+| 2026-12-17T20:42Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude | 1583219592120111227 | 1-system-manual/pm/archive/plan/2026-12.md (4d1a77213) |
+| 2026-12-17T20:42Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1583219592120111227 | 1-system-manual/pm/archive/register/2026-12.md (4d1a77213) |
+| 2026-12-17T20:43Z | plan | Record reviewed Entry Gate D Git placement and row 99a at Step 5 after its review; preserve NEW order and staging prerequisites | 1583219592120111227 | - |
+| 2026-12-17T20:46Z | register | Record ANALYST Phase B handoff and OLD exact D staging hold, with separate migration and calibration-file ownership | 1583223499957342310 | - |
