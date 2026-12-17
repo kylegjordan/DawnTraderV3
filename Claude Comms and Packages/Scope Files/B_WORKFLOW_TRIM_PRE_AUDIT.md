@@ -165,3 +165,22 @@ Step-4 findings on the scripts, all folded:
 - **C-6:** approved as written; no change.
 
 Proof at r4: `self-test.sh` 16 PASS (adds i1 dangling sender, i2 unknown option, i3 second file); the old `post.sh` hangs on i1 (exit 124), the new one refuses (64). End-to-end control: `post.sh` with a slotting body naming NEW Claude is refused by the PM slot guard at exit 79, nothing sent, no private copy left behind.
+
+## r6 — S9 Codex measurement (KD-246/247, Coltrane 2026-12-17T13:49:46Z)
+
+Codex baseline is the seven UTC days **[2026-11-25T00:00:00Z, 2026-12-02T00:00:00Z)**. The first Codex use window starts at S9 close, 2026-12-17T13:30:50Z. At the seven-day read, disclose the minutes before each builder picked up §8.5, interrupted duty, partial uptake and any model or effort change. Record the UTC window and extend for a shortfall only under the published minimum-count rule. If duty is interrupted, read covered Codex intervals only and label their length and exposure. Compare an operator with their own model and reasoning-effort strata. Record material changes in the mix of save, CI and comms attempts before interpreting the aggregate.
+
+| Chain | Codex baseline completed attempts | Baseline mistakes | Rate per 100 | Minimum completed attempts |
+|---|---:|---:|---:|---:|
+| Save and sync | 632 | 80 | 12.658 | 79 |
+| CI | 385 | 49 | 12.727 | 79 |
+| Comms | 990 | 84 | 8.485 | 118 |
+| Deploy, control outside trim | 384 | 69 | 17.969 | — |
+
+Use the exact fraction in each rule, with expected = attempts × baseline fraction. Once expected reaches 10, pause that chain when mistakes exceed expected + 2√expected. Replaying the Codex baseline gives limits 97.9, 63.0 and 102.3, so all three stay below their own limits. The prior Claude fractions and minimum counts stay applicable to a Claude-only observation. Both crews retain the existing immediate pauses for a wrong pushed commit or wrong post, and the ledger rule for more than one repair turn per day.
+
+**Token comparison.** On the four standing builder threads, `codex-tokens.py` joins captured shell attempts to the request records by turn id. It sums actual gross request tokens (cached input separately) once per response id and divides by completed chores on the same four-thread population. A user turn with four requests costs the sum of those requests. All requests in a chore-bearing turn count once, including mixed work and any retries in that turn. A sensitivity also charges turns with shell commands after a wrapper failure until the subsequent successful push, CI wait on the same commit, or Discord post in that chain. Failed CI commands with no usable commit stay open for the ledger audit. Ambiguous intervening work is deliberately charged in that sensitivity. The baseline uses the same attempt definitions as `chains.py`; the pause comparison uses the full building-folder population, while the paired token calculation uses only standing builder threads with matched usage.
+
+Record raw request counts, gross and cached tokens, failed-wrapper turns, missing usage, open repair chains, CI and post mix, and the matched per-owner model/effort denominators. Before judging savings, match failures in the chore-run ledger to those turns and audit repair turns that contain no shell command or cross the window boundary. Add confirmed repair usage once and publish any unassigned cases. Report both the primary comparison and the sensitivity. Treat materially conflicting comparisons, missing repair attribution, or unmatched/uncovered strata as inconclusive. The aggregate is gross request usage and cannot establish an allowance conversion or cleanly attribute mixed-purpose turns to a single chore.
+
+**Verification controls.** Run `codex-tokens.py --self-test`: one user turn with four 100-token requests versus a one-request wrapper is 400 versus 100; adding a 200-token repair yields 300. A repeated response id still costs 400. Also rerun the UTC baseline on standing builder data. Step 4 re-review owns agreement that the coverage and assumptions support this measurement. Step 8 independently re-derives the rules and verifies the cold read at the approved ref before drawing conclusions from the window.

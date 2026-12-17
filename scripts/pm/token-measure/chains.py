@@ -18,6 +18,7 @@
 # LIMITS: a compound command lands in one chain only (first-match classifier); a push inside `a || b` that failed and was
 # rescued counts as landed; turns = distinct assistant message ids carrying a chain call (several calls in one turn = one).
 import json,glob,collections,os,sys,re,random
+from datetime import datetime, timezone
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'clsdef.py')).read().split('tot=collections.Counter()')[0])
 sys.stdout.reconfigure(encoding='utf-8')
 NS=int(sys.argv[sys.argv.index('--sample')+1]) if '--sample' in sys.argv else 0
@@ -63,6 +64,17 @@ CREW=sys.argv[sys.argv.index('--crew')+1] if '--crew' in sys.argv else 'claude'
 args=[x for x in args if x!=CREW or '--crew' not in sys.argv]
 S=args[0] if len(args)>0 else S; E=args[1] if len(args)>1 else E
 FOLDERS=['old','new','analyst','infra']
+
+
+def utc_stamp(value):
+  parsed = datetime.fromisoformat(value)
+  return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed.astimezone(timezone.utc)
+
+
+start, end = utc_stamp(S), utc_stamp(E)
+start_ms, end_ms = start.timestamp() * 1000, end.timestamp() * 1000
+
+
 def claude_events():
   global files
   for folder in ['C--DawnTraderV3-'+x for x in FOLDERS]:
@@ -72,7 +84,7 @@ def claude_events():
         try: d=json.loads(l)
         except: continue
         ts=d.get('timestamp','')
-        if not (S<=ts<E): continue
+        if not ts or not (start <= utc_stamp(ts) < end): continue
         m=d.get('message') or {}
         for x in (m.get('content') or []) if isinstance(m.get('content'),list) else []:
           if not isinstance(x,dict): continue
@@ -84,16 +96,15 @@ def codex_events():
   # Codex keeps every shell command in ~/.codex/thread_history_1.sqlite (item_type commandExecution: command, cwd,
   # exitCode, aggregatedOutput). Only the four building folders are read; other projects' threads are never opened.
   global files
-  import sqlite3,datetime
+  import sqlite3
   db=os.path.expanduser('~/.codex/thread_history_1.sqlite')
   con=sqlite3.connect(f'file:{db}?mode=ro',uri=True)
   cwds=['C:\\DawnTraderV3-'+x for x in FOLDERS]
-  q=("select thread_id,turn_id,created_at_ms,item_json from thread_items where item_type='commandExecution' "
+  q=("select thread_id,turn_id,item_json from thread_items where item_type='commandExecution' "
+     "and created_at_ms >= ? and created_at_ms < ? "
      "and json_extract(item_json,'$.cwd') in (?,?,?,?) order by thread_id,created_at_ms")
   seen=set()
-  for th,tu,ms,j in con.execute(q,cwds):
-    ts=datetime.datetime.fromtimestamp((ms or 0)/1000,datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S')
-    if not (S<=ts<E): continue
+  for th,tu,j in con.execute(q,[start_ms,end_ms,*cwds]):
     if th not in seen: seen.add(th); files+=1
     d=json.loads(j); rc=d.get('exitCode'); e=(rc not in (0,None)) or d.get('status') in ('failed','declined')
     # Same shape as a Claude error result, so sort() reads both crews alike.
