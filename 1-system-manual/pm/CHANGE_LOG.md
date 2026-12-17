@@ -1154,3 +1154,6 @@
 | 2026-12-17T21:42Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1583236047079350366 | 1-system-manual/pm/archive/register/2026-12.md (f9ee5f5e0) |
 | 2026-12-17T21:42Z | plan | Record row 99a guarded shared placement with final CI pending, preserving the row 103 return and staging order | 1583236047079350366 | - |
 | 2026-12-17T21:43Z | register | Record 99a shared placement, ATR Step 8 partial ruling and 19c offline candidate CI; flag existing #686 sequencing decision pending | 1583236047079350366 | - |
+| 2026-12-17T21:46Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ### NEW Claude (CC-B) | 1581865270144933952 | 1-system-manual/pm/archive/plan/2026-12.md (8ac6c6b9f) |
+| 2026-12-17T21:46Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ## NEW Claude (CC-B) | 1581865270144933952 | 1-system-manual/pm/archive/register/2026-12.md (8ac6c6b9f) |
+| 2026-12-17T21:46Z | plan | Correct NEW row 103 and row 121 to their verified Step 5 return points and retain the independent key-seed work | 1581865270144933952 | - |

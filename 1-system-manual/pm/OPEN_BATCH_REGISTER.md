@@ -54,12 +54,13 @@ Open rows: 6
 | B-PRICE-FEED-COVERAGE OBJ-5 | Price-feed coverage; item 3 and the reconnect / paper-close probe. | Step 7 · waiting (held) | Return: NEW item 4; needs Infra's install after 12-08 09:00Z and a released restart | `381bc3127` 2026-12-02 |
 | B-PLAN-PRICE-BASIS (item 4) | Plan prices on the side we would actually trade. | Step 2 (plan) · waiting | Waits on ANALYST's A14 receipt (NEW item 5) | MASTER_PLAN §2; no `B-PLAN-PRICE-BASIS` commit subject |
 | B-BOOK-TRUST-FLEET-GUARD (item 5) | Book-trust fleet guard. | no Step commit · waiting | After B-PLAN-PRICE-BASIS (NEW item 5) | MASTER_PLAN §2; no commit subject |
-| B-EPOCH-PARITY-FENCE (row 99; 121 follows) | Epoch fence for the learning record. | Step 4 per commits (plan says Step 1) · active | NEW item 6, in work from 12-07 ~00:45Z | `0bb452b37` 2026-12-07 |
+| B-EPOCH-PARITY-FENCE (row 99; 121 follows) | Epoch fence for the learning record. | Row 99 and 121 Step 5 done · Step 6 held | NEW item 6. Row 121 awaits row 99’s epoch stamp and the KD-185 staging release | Row 99 CI 47798048711 4/4; row 121 CI 49151482295 4/4 and Langston 1581758226217701587 |
+| B-OUTCOME-CORPUS-CAPTURE (row 103, KD-215) | Save the outcomes used for trade study and calibration. | Step 5 done · Step 6 held | NEW item 6. Separate key-seed work returns after 99a Step 5. Trade-file tiering awaits the OLD rescore apply | bec1e4d9f, CI 49195769523 4/4, Langston 1581865270144933952 |
 | B-ENGINE-STOP-DURATION-COLUMN (2a0, #1067) | An engine stop no longer crashes on a long session. | Step 7 · waiting | Return: the paper-reset decision (waiting on Kyle) | `ad5aebc8e` 2026-10-08 |
 | B-FEED-MISMATCH-FIX (3n.u) | Stop/target fills use the right side of the book. | Step 10 · paused (Kyle 2026-09-30) | Return: OWED | `540114296` 2026-09-20 |
 | T-W20C-SCALAR-LEG (row 107) | Parity harness replays recorded history to the same decisions. | Step 1 (scope r1) · parked | Return: NEW item 6 (row 107) | `6e97a8f1c` 2026-09-13 |
 
-Open rows: 15
+Open rows: 16
 
 ## ANALYST Claude (CC-C)
 
