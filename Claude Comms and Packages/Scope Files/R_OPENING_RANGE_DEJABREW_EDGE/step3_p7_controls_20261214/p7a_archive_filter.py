@@ -61,10 +61,14 @@ def digest(path):
         return tracked.digest()
 
 
-def reviewed_request(spec, plan_bytes):
+def reviewed_plan(plan_bytes):
     if hashlib.sha256(plan_bytes).hexdigest() != P7A_PLAN_SHA256:
         raise ValueError("extraction plan differs from the reviewed P7a output")
-    for request in json.loads(plan_bytes)["requests"]:
+    return json.loads(plan_bytes)
+
+
+def reviewed_request(spec, plan_bytes):
+    for request in reviewed_plan(plan_bytes)["requests"]:
         if request == spec:
             return request
     raise ValueError("request does not match the reviewed P7a extraction plan")
@@ -129,8 +133,11 @@ def window_counts(counts):
     ]
 
 
-def verify_completion(target, identity, windows):
-    completion = json.loads((target / "completion.json").read_bytes())
+def verify_completion(target, identity, windows, *, receipt_sha256=None):
+    receipt = (target / "completion.json").read_bytes()
+    if receipt_sha256 is not None and hashlib.sha256(receipt).hexdigest() != receipt_sha256:
+        raise ValueError("archive completion differs from the recorded receipt fingerprint")
+    completion = json.loads(receipt)
     if any(completion.get(field) != value for field, value in identity.items()):
         raise ValueError("existing completion belongs to a different archive request")
     output = target / "quotes.csv"
@@ -166,10 +173,10 @@ def verify_completion(target, identity, windows):
         total_uncertain += entry["rows"]
     if sum(counts.values()) + total_uncertain > identity["rows_read"]:
         raise ValueError("existing completion precision counts exceed its archive row count")
+    return completion
 
 
-def extract(spec_path, source, output_dir, *, plan_bytes=None):
-    """Publish the filtered rows and completion together for a single authorized writer."""
+def archive_request(spec_path, output_dir, plan_bytes):
     spec_bytes = spec_path.read_bytes()
     spec = json.loads(spec_bytes)
     if plan_bytes is not None:
@@ -192,8 +199,38 @@ def extract(spec_path, source, output_dir, *, plan_bytes=None):
         "capture_policy": "exact-with-legacy-upper-uncertain-v1",
     }
     target = output_dir / f"{table}_{label}"
-    if target.exists():
-        verify_completion(target, identity, windows)
+    return spec, target, identity, windows
+
+
+def resume_completion(target, identity, windows, *, receipt_sha256=None):
+    if target.is_symlink():
+        raise ValueError("retained completion must be a private directory")
+    try:
+        target.stat()
+    except FileNotFoundError:
+        return None
+    return verify_completion(target, identity, windows, receipt_sha256=receipt_sha256)
+
+
+def archive_completion(spec_path, output_dir, *, plan_bytes, expected, receipt_sha256):
+    """Verify a retained completion without opening or restoring its source object."""
+    spec, target, identity, windows = archive_request(spec_path, output_dir, plan_bytes)
+    if spec != expected:
+        raise ValueError("archive completion belongs to another frozen route")
+    if not isinstance(receipt_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", receipt_sha256):
+        raise ValueError("archive coverage requires a recorded receipt fingerprint")
+    completion = resume_completion(target, identity, windows, receipt_sha256=receipt_sha256)
+    if completion is None:
+        raise FileNotFoundError("recorded archive completion is missing")
+    return completion
+
+
+def extract(spec_path, source, output_dir, *, plan_bytes=None):
+    """Publish the filtered rows and completion together for a single authorized writer."""
+    spec, target, identity, windows = archive_request(spec_path, output_dir, plan_bytes)
+    table, label = spec["table"], spec["label"]
+    rows_expected = identity["rows_read"]
+    if resume_completion(target, identity, windows) is not None:
         return "complete"
 
     with TemporaryDirectory(prefix=".p7a-", dir=output_dir) as scratch:

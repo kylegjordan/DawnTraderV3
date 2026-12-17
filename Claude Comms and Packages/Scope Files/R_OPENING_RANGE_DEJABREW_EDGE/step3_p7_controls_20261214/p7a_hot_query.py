@@ -12,7 +12,7 @@ from p7a_archive_filter import QUOTE_EXCHANGE, QUOTE_FIELDS, reviewed_request, u
 
 IDENTIFIER = re.compile(r"[a-z_][a-z0-9_]{0,62}")
 RANGE_BOUND = re.compile(r"FOR VALUES FROM \('([^']+)'\) TO \('([^']+)'\)")
-RESULT_FIELDS = ("route_ok", "windows", "leaf_oid", "exchange", "symbol", "captured_at", *QUOTE_FIELDS)
+RESULT_FIELDS = ("route_ok", "windows", "leaf_oid", "quote_counts", "exchange", "symbol", "captured_at", *QUOTE_FIELDS)
 
 
 def identifier(name):
@@ -42,8 +42,8 @@ def render_query(spec, *, pinned_oid):
     if not all(lower <= start <= end < upper for start, end in windows.values()):
         raise ValueError("hot leaf does not fully cover every frozen window")
     values = ",\n        ".join(
-        f"({literal(symbol)}, TIMESTAMPTZ {literal(start.isoformat())}, TIMESTAMPTZ {literal(end.isoformat())})"
-        for (symbol, _), (start, end) in sorted(windows.items())
+        f"({number}, {literal(symbol)}, TIMESTAMPTZ {literal(start.isoformat())}, TIMESTAMPTZ {literal(end.isoformat())})"
+        for number, ((symbol, _), (start, end)) in enumerate(sorted(windows.items()))
     )
     return f"""BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SET LOCAL TIME ZONE 'UTC';
@@ -66,22 +66,27 @@ WITH route AS MATERIALIZED (
       AND child.oid = {pinned_oid}::oid AND child.relkind = 'r' AND child.relispartition
       AND NOT inh.inhdetachpending AND child.oid <> pt.partdefid
       AND pg_catalog.pg_get_expr(child.relpartbound, child.oid) = {literal(partition_bound)}
-), wanted(symbol, win_from, win_to) AS (
+), wanted(window_number, symbol, win_from, win_to) AS (
     VALUES {values}
-), quotes AS (
-    SELECT q.exchange, q.symbol, q.captured_at, q.bid, q.ask, q.bid_qty, q.ask_qty, q.last
+), quotes AS MATERIALIZED (
+    SELECT wanted.window_number, q.exchange, q.symbol, q.captured_at,
+           q.bid, q.ask, q.bid_qty, q.ask_qty, q.last
     FROM route
     JOIN wanted ON true
     JOIN ONLY {qualified_leaf} AS q ON q.tableoid = route.oid
         AND q.exchange = {literal(exchange)} AND q.symbol = wanted.symbol
         AND q.captured_at >= wanted.win_from AND q.captured_at <= wanted.win_to
+), tallies AS (
+    SELECT window_number, count(*) AS quote_count FROM quotes GROUP BY window_number
 )
 SELECT (SELECT count(*) FROM route) = 1 AS route_ok, (SELECT count(*) FROM wanted) AS windows,
        (SELECT oid::text FROM route) AS leaf_oid,
+       (SELECT json_agg(COALESCE(quote_count, 0) ORDER BY window_number)::text
+        FROM wanted LEFT JOIN tallies USING (window_number)) AS quote_counts,
        NULL::text AS exchange, NULL::text AS symbol, NULL::timestamptz AS captured_at,
        NULL AS bid, NULL AS ask, NULL AS bid_qty, NULL AS ask_qty, NULL AS last
 UNION ALL
-SELECT true, NULL, NULL, quotes.exchange, quotes.symbol, quotes.captured_at,
+SELECT true, NULL, NULL, NULL, quotes.exchange, quotes.symbol, quotes.captured_at,
        quotes.bid, quotes.ask, quotes.bid_qty, quotes.ask_qty, quotes.last
 FROM quotes;
 
@@ -106,26 +111,32 @@ def verify_readback(spec, raw, *, exit_status, pinned_oid):
     windows = windows_for(spec)
     counts = dict.fromkeys(windows, 0)
     exchange = QUOTE_EXCHANGE[spec["table"]]
-    witnesses = 0
+    expected_counts = None
     for row in reader:
         if None in row or None in row.values() or row["route_ok"] != "t":
             raise ValueError("hot transaction refused the pinned route")
         if row["windows"]:
-            if (row["windows"] != str(len(windows)) or row["leaf_oid"] != str(pinned_oid)
-                    or any(row[field] for field in RESULT_FIELDS[3:])):
+            if (expected_counts is not None or row["windows"] != str(len(windows))
+                    or row["leaf_oid"] != str(pinned_oid) or any(row[field] for field in RESULT_FIELDS[4:])):
                 raise ValueError("invalid hot route witness")
-            witnesses += 1
+            expected_counts = json.loads(row["quote_counts"])
+            if (not isinstance(expected_counts, list) or len(expected_counts) != len(windows)
+                    or any(type(count) is not int or count < 0 for count in expected_counts)):
+                raise ValueError("invalid hot quote count witness")
             continue
 
         instant = utc(row["captured_at"])
         key = (row["symbol"], instant.date().isoformat())
         bounds = windows.get(key)
-        if row["leaf_oid"] or row["exchange"] != exchange or bounds is None or not bounds[0] <= instant <= bounds[1]:
+        if (row["leaf_oid"] or row["quote_counts"] or row["exchange"] != exchange
+                or bounds is None or not bounds[0] <= instant <= bounds[1]):
             raise ValueError("hot quote is outside the pinned product and time range")
         counts[key] += 1
 
-    if witnesses != 1:
+    if expected_counts is None:
         raise ValueError("hot result must contain one route witness")
+    if [counts[key] for key in sorted(windows)] != expected_counts:
+        raise ValueError("hot quote rows differ from the database count witness")
     return window_counts(counts)
 
 

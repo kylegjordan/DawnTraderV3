@@ -1,0 +1,177 @@
+"""Exercise the coverage report with local hot transcripts and gzip fixtures."""
+
+import gzip
+import hashlib
+import json
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from p7a_archive_filter import extract
+from p7a_coverage import build_coverage, route_key
+from p7a_hot_query import RESULT_FIELDS
+
+
+DAY = "2026-09-17"
+TABLE = "crypto_perp_ticker_snap"
+
+
+def window(symbol, day=DAY):
+    return {
+        "symbol": symbol, "date": day, "table": TABLE,
+        "win_from": f"{day} 13:28:00", "win_to": f"{day} 16:35:00",
+    }
+
+
+def quote(symbol, timestamp):
+    return {
+        "exchange": "kraken-futures", "symbol": symbol, "captured_at": timestamp,
+        "bid": 10, "ask": 11, "bid_qty": 1, "ask_qty": 2, "last": 10.5,
+    }
+
+
+def hot_request(leaf, *symbols):
+    return {"table": TABLE, "leaf_name": leaf, "provenance": "hot",
+            "windows": [window(symbol) for symbol in symbols]}
+
+
+class CoverageTest(unittest.TestCase):
+    def setUp(self):
+        scratch = TemporaryDirectory(prefix="p7a-coverage-")
+        self.addCleanup(scratch.cleanup)
+        self.base = Path(scratch.name)
+        self.output = self.base / "output"
+        self.output.mkdir()
+
+        self.hot = hot_request("leaf_a", "HOT_OBSERVED", "HOT_EMPTY")
+        self.failed = hot_request("leaf_b", "FAILED")
+        self.waiting = hot_request("leaf_c", "NOT_READ")
+        self.archive, self.archive_spec, source = self.write_archive(
+            DAY, "unverified-archive", ["UNCERTAIN", "UNVERIFIED_EMPTY", "ARCHIVE_OBSERVED"],
+            [quote("UNCERTAIN", f"{DAY}T16:35:00.000Z"),
+             quote("ARCHIVE_OBSERVED", f"{DAY}T16:35:00.000Z"),
+             quote("ARCHIVE_OBSERVED", f"{DAY}T14:00:00.000Z")],
+        )
+        self.complete, self.complete_spec, complete_source = self.write_archive(
+            "2026-09-18", "count-matched-archive", ["ARCHIVE_EMPTY"],
+            [quote("OTHER", "2026-09-18T14:00:00Z")],
+        )
+        unresolved = {**window("UNRESOLVED"), "disposition": "no-source"}
+        self.plan = json.dumps({
+            "requests": [self.hot, self.failed, self.waiting, self.archive, self.complete],
+            "unresolved": [unresolved],
+        }).encode()
+        pin = patch("p7a_archive_filter.P7A_PLAN_SHA256", hashlib.sha256(self.plan).hexdigest())
+        pin.start()
+        self.addCleanup(pin.stop)
+        for spec, gzip_file in ((self.archive_spec, source), (self.complete_spec, complete_source)):
+            self.assertEqual(extract(spec, gzip_file, self.output, plan_bytes=self.plan), "published")
+            gzip_file.unlink()
+
+        self.hot_args = {
+            "raw": "\n".join((
+                "BEGIN", "SET", "SET", ",".join(RESULT_FIELDS), 't,2,244,"[0,1]",,,,,,,,',
+                f"t,,,,kraken-futures,HOT_OBSERVED,{DAY}T14:00:00.000000Z,10,11,1,2,10.5",
+                "COMMIT", "",
+            )),
+            "exit_status": 0, "pinned_oid": 244,
+        }
+        self.inputs = {
+            "hot_readbacks": {route_key(self.hot): self.hot_args},
+            "archive_readbacks": {
+                route_key(self.archive): self.archive_readback(self.archive, self.archive_spec),
+                route_key(self.complete): self.archive_readback(self.complete, self.complete_spec),
+            },
+            "output_dir": self.output, "failed_routes": [route_key(self.failed)],
+        }
+
+    def write_archive(self, day, provenance, symbols, quotes):
+        data = gzip.compress("".join(json.dumps(row) + "\n" for row in quotes).encode())
+        request = {
+            "table": TABLE, "label": day, "provenance": provenance, "row_count": len(quotes),
+            "windows": [window(symbol, day) for symbol in symbols],
+            "bytes_compressed": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+        }
+        spec = self.base / f"{day}.json"
+        source = self.base / f"{day}.gz"
+        spec.write_text(json.dumps(request), encoding="utf-8")
+        source.write_bytes(data)
+        return request, spec, source
+
+    def archive_readback(self, request, spec):
+        receipt = self.output / f"{TABLE}_{request['label']}" / "completion.json"
+        return {"spec_path": spec, "receipt_sha256": hashlib.sha256(receipt.read_bytes()).hexdigest()}
+
+    def test_one_row_per_window_with_disposition_and_precision(self):
+        rows = build_coverage(self.plan, **self.inputs)
+        actual = {
+            row["symbol"]: (row["disposition"], row["definite_rows"], row["upper_boundary_uncertain_rows"])
+            for row in rows
+        }
+        self.assertEqual(len(rows), 9)
+        self.assertEqual(actual, {
+            "HOT_OBSERVED": ("observed", 1, 0), "HOT_EMPTY": ("verified-empty", 0, 0),
+            "FAILED": ("failed", None, None), "NOT_READ": ("not-read", None, None),
+            "UNCERTAIN": ("upper-bound-uncertain", 0, 1),
+            "UNVERIFIED_EMPTY": ("unverified-empty", 0, 0), "ARCHIVE_OBSERVED": ("observed", 1, 1),
+            "ARCHIVE_EMPTY": ("verified-empty", 0, 0), "UNRESOLVED": ("no-source", None, None),
+        })
+        uncertain = next(row for row in rows if row["symbol"] == "UNCERTAIN")
+        self.assertEqual(uncertain["route"], route_key(self.archive))
+
+    def test_refuses_partial_hot_and_mismatched_archive(self):
+        self.hot_args["exit_status"] = 1
+        with self.assertRaisesRegex(ValueError, "hot transaction failed"):
+            build_coverage(self.plan, **self.inputs)
+        self.hot_args["exit_status"] = 0
+        self.inputs["archive_readbacks"][route_key(self.archive)] = self.archive_readback(
+            self.complete, self.complete_spec,
+        )
+        with self.assertRaisesRegex(ValueError, "another frozen route"):
+            build_coverage(self.plan, **self.inputs)
+
+    def test_refuses_row_loss_and_wrong_window_even_with_commit(self):
+        complete = self.hot_args["raw"]
+        row = next(line for line in complete.splitlines() if f"{DAY}T14" in line)
+        for partial in (complete.replace(row + "\n", ""), complete.replace("HOT_OBSERVED", "HOT_EMPTY")):
+            self.hot_args["raw"] = partial
+            with self.assertRaisesRegex(ValueError, "database count witness"):
+                build_coverage(self.plan, **self.inputs)
+
+    def test_missing_completion_and_invalid_retained_completion_differ(self):
+        route = route_key(self.archive)
+        readback_args = self.inputs["archive_readbacks"].pop(route)
+        rows = build_coverage(self.plan, **self.inputs)
+        readback = next(row for row in rows if row["symbol"] == "UNCERTAIN")
+        self.assertEqual((readback["disposition"], readback["definite_rows"]), ("not-read", None))
+        self.inputs["archive_readbacks"][route] = readback_args
+        target = self.output / f"{TABLE}_{DAY}"
+        retained = target.rename(self.output / "retained")
+        with self.assertRaisesRegex(FileNotFoundError, "recorded archive completion is missing"):
+            build_coverage(self.plan, **self.inputs)
+        retained.rename(target)
+        (target / "completion.json").unlink()
+        with self.assertRaises(FileNotFoundError):
+            build_coverage(self.plan, **self.inputs)
+
+    def test_refuses_a_rewritten_uncertain_count(self):
+        receipt = self.output / f"{TABLE}_{DAY}" / "completion.json"
+        completion = json.loads(receipt.read_bytes())
+        entry = next(row for row in completion["upper_boundary_uncertain"] if row["symbol"] == "UNCERTAIN")
+        self.assertEqual(entry["rows"], 1)
+        entry["rows"] = 0
+        receipt.write_text(json.dumps(completion), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "recorded receipt fingerprint"):
+            build_coverage(self.plan, **self.inputs)
+
+    def test_refuses_changed_plan_and_conflicting_outcome(self):
+        with self.assertRaisesRegex(ValueError, "plan differs"):
+            build_coverage(self.plan + b"\n", **self.inputs)
+        self.inputs["failed_routes"].append(route_key(self.hot))
+        with self.assertRaisesRegex(ValueError, "uniquely match"):
+            build_coverage(self.plan, **self.inputs)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -71,22 +71,30 @@ try {
   const [{ oid }] = identities;
   const sql = render(spec, oid);
   let rows = await result(sql);
-  assert.equal(rows.filter(row => row.windows === 1 && row.route_ok === true).length, 1);
+  const witnesses = rows.filter(row => row.windows === 1 && row.route_ok === true);
+  assert.equal(witnesses.length, 1);
+  assert.deepEqual(JSON.parse(witnesses[0].quote_counts), [3]);
   assert.deepEqual(rows.filter(row => row.symbol !== null).map(row => Number(row.bid)).sort(), [2, 3, 4]);
 
-  const raw = 'BEGIN\nSET\nSET\nroute_ok,windows,leaf_oid,exchange,symbol,captured_at,bid,ask,bid_qty,ask_qty,last\n'
-    + `t,1,${oid},,,,,,,,\nt,,,kraken,BTC/USD,2026-11-17 17:35:00+00,4,,,,\nCOMMIT\n`;
+  const header = 'BEGIN\nSET\nSET\nroute_ok,windows,leaf_oid,quote_counts,exchange,symbol,captured_at,bid,ask,bid_qty,ask_qty,last\n';
+  const quote = 't,,,,kraken,BTC/USD,2026-11-17 17:35:00+00,4,,,,\n';
+  const raw = header + `t,1,${oid},[1],,,,,,,,\n` + quote + 'COMMIT\n';
   assert.deepEqual(JSON.parse(verify(raw, 0, oid)), [{ symbol: 'BTC/USD', date: '2026-11-17', rows: 1 }]);
   assert.throws(() => verify(raw, 1, oid), /failed before a usable readback/);
   assert.throws(() => verify(raw.replace('COMMIT\n', ''), 0, oid), /incomplete hot transaction envelope/);
   assert.throws(() => verify(raw.replace('t,1', 'f,1'), 0, oid), /refused the pinned route/);
   assert.throws(() => verify(raw.replace('17:35:00+00', '17:35:00.000001+00'), 0, oid), /outside the pinned/);
   assert.throws(() => verify(raw, 0, oid + 1), /invalid hot route witness/);
+  assert.throws(() => verify(raw.replace(quote, ''), 0, oid), /differ from the database count/);
+  assert.throws(() => verify(raw.replace(quote, quote + quote), 0, oid), /differ from the database count/);
+  const trueEmpty = header + `t,1,${oid},[0],,,,,,,,\nCOMMIT\n`;
+  assert.deepEqual(JSON.parse(verify(trueEmpty, 0, oid)), [{ symbol: 'BTC/USD', date: '2026-11-17', rows: 0 }]);
 
   const empty = render({ ...spec, windows: [{ ...spec.windows[0], symbol: "O'HARE" }] }, oid);
   rows = await result(empty);
   assert.equal(rows.length, 1);
   assert.equal(rows[0].route_ok, true);
+  assert.deepEqual(JSON.parse(rows[0].quote_counts), [0]);
 
   const wrongBound = render({ ...spec, partition_bound: spec.partition_bound.replace('00:00:00+00', '01:00:00+00') }, oid);
   rows = await result(wrongBound);
@@ -106,7 +114,7 @@ try {
   assert.equal(rows.length, 1);
   assert.equal(rows[0].route_ok, false);
 
-  console.log('PASS: 3 exact quote controls, 4 excluded input rows, true empty route, changed bound and detached or replaced leaf refused, read-only write refusal, and 5 incomplete or invalid readbacks rejected.');
+  console.log('PASS: 3 exact quote controls, 4 excluded input rows, true empty route and empty transcript, changed bound and detached or replaced leaf refused, read-only write refusal, and 7 incomplete or invalid readbacks rejected.');
 } finally {
   await db.close();
   rmSync(readbackPath, { force: true });

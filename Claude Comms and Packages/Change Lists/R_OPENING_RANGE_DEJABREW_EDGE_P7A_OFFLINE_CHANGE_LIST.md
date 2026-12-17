@@ -61,3 +61,24 @@ with source.open("rb") as archive:
 The ruling on 1e82b85c31879d49fbb04de5322196c17ddc8160 found that a same-row-count file replacement could be published after the original file was hashed. The corrected filter hashes the same compressed bytes it feeds to gzip. Its same-length, same-count replacement fixture refuses publication. Restoring the original fixture is a positive control.
 
 The ruling also reproduced sub-millisecond truncation by the legacy exporter. The filter keeps full-precision values on the inclusive bound. When the legacy JavaScript timestamp shape lands on the upper bound, it records the row separately as unresolved precision and excludes it from coverage and output. The fixture retains five rows from 14 inputs across exact and serialized forms, and records the three ambiguous serialized rows (the true boundary, +1 and +999 microseconds). The earlier/later controls show the direction of truncation. Resume checks the capture policy and rejects a retained uncertain quote even if the adjacent output digest is changed. The 2,333 source assignments are unchanged. The access and operating holds remain.
+
+## Dec 17 offline operating preparation
+
+- **New** `p7a_coverage.py` reconciles every frozen product-day with the validated local evidence and retains the definite and ambiguous endpoint counts separately. A failed, missing or unresolved read has unset counts. An uncertain-only window stays open. An empty unverified archive remains distinct from a verified empty source.
+- **Changed** `p7a_hot_query.py` and `test_p7a_hot_query.mjs` add a database-generated count for each requested window from the same materialized quote set. The verifier compares that witness with the received rows. The local PostgreSQL fixture reproduced three retained and four excluded quotes, a verified-empty control, and seven refused invalid or incomplete readbacks.
+- **Changed** `p7a_archive_filter.py` exports the completion check used by its resume path. The ledger checks the acquisition-time receipt fingerprint before trusting the retained result. The original gzip can be removed after validation. A missing recorded completion or an altered uncertain count stops the readback.
+- **New** `test_p7a_coverage.py` exercises the full local validation path with a hot transaction transcript and two local gzip fixtures. It covers a missing or misassigned quote under successful COMMIT, conflicting outcomes, a failed transcript, a wrong archive route, an altered plan and a missing versus invalid completion. The exact full plan recompiled at the original digest and produced 2,333 unique product-days with unset counts before any acquisition. All 11 coverage and archive filter tests passed.
+- **Updated** `P7A_EXTRACTION_PLAN.md` records warm transfer and volume custody limits. The existing warm client fetches the mutable object name. The three producer implementations covering all four OHLC tables collapse missing volume to zero before storage. The next reviewed volume method must preserve that ambiguity, the prior-session set and the perp freshness caveat.
+
+The load-bearing received-row check is:
+
+```python
+if expected_counts is None:
+    raise ValueError("hot result must contain one route witness")
+if [counts[key] for key in sorted(windows)] != expected_counts:
+    raise ValueError("hot quote rows differ from the database count witness")
+```
+
+REVIEWER: claim-only · Can an incomplete read reach verified-empty? · Removing the only quote with its witness, COMMIT and exit zero intact used to create a false empty window. The same mutation now refuses. A true database zero remains accepted · re-derived y.
+
+Review question for the next exact checkpoint. Can a failed or partial input, a completion for the wrong route, or an uncertain archive endpoint reach the verified-empty count? The archive and volume custody notes identify separate operating prerequisites. The extraction, staging and provider access gates remain in force.
