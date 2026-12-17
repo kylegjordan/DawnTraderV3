@@ -1149,3 +1149,8 @@
 | 2026-12-17T20:42Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1583219592120111227 | 1-system-manual/pm/archive/register/2026-12.md (4d1a77213) |
 | 2026-12-17T20:43Z | plan | Record reviewed Entry Gate D Git placement and row 99a at Step 5 after its review; preserve NEW order and staging prerequisites | 1583219592120111227 | - |
 | 2026-12-17T20:46Z | register | Record ANALYST Phase B handoff and OLD exact D staging hold, with separate migration and calibration-file ownership | 1583223499957342310 | - |
+| 2026-12-17T21:37Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-17T21:36:00Z | 1-system-manual/pm/archive/board/2026-12.md (f9ee5f5e0) |
+| 2026-12-17T21:42Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ### NEW Claude (CC-B) | 1583236047079350366 | 1-system-manual/pm/archive/plan/2026-12.md (f9ee5f5e0) |
+| 2026-12-17T21:42Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1583236047079350366 | 1-system-manual/pm/archive/register/2026-12.md (f9ee5f5e0) |
+| 2026-12-17T21:42Z | plan | Record row 99a guarded shared placement with final CI pending, preserving the row 103 return and staging order | 1583236047079350366 | - |
+| 2026-12-17T21:43Z | register | Record 99a shared placement, ATR Step 8 partial ruling and 19c offline candidate CI; flag existing #686 sequencing decision pending | 1583236047079350366 | - |
