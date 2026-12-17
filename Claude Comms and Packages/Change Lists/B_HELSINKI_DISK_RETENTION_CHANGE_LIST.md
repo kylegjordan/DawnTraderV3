@@ -974,3 +974,11 @@ NOT RE-READ: the "nothing reads it" absence rests on the `git grep` above (posit
 - **(iii)** `systemctl start dt-install-drift.service`, both boxes: `dawntrader-staging: PASS` (44 OK lines), `dawntrader-agent: PASS` (22 OK lines), `Result=success`, `ExecMainStatus=0`, `/run/dt-install-drift.classes` = one `\n` (`write_classes` joins zero failure lines, `:1220`). Both list `/usr/local/sbin/dt-install-drift … at c78d5e54a715` OK; Helsinki lists the remover binary, both units, both timers and both onfailure drop-ins OK.
 - **Step-10 ask done:** `DELETED_COMPONENTS_LOG.md` entry, 2026-12-13.
 - Helsinki `/root/ic_dt/` removed. Next unattended runs (read 12-14): remover 03:18:06Z; drift Helsinki 05:21:26Z, staging 05:24:48Z (read from `systemctl list-timers` today; they move daily).
+
+## 9zj. Item 9 first unattended verification, recovered Dec 17
+
+The Dec 14 Helsinki daily retention process started at 03:18:07 UTC and completed at 03:18:15 UTC. The journal and retained JSONL both record the same start and summary. The daily scan removed 295 of 725 entries: 267 root fixtures, 6 Coltrane entries, and 22 other entries. It reported no failure and no entries deferred to retry. The scheduled retry completed at 05:38:58 UTC with an empty input. The first run's nonempty removal census is the positive control for the same retained ledger.
+
+Dec 14–17 recorded four daily start/summary pairs and four retry start/summary pairs. The daily removals were 295/725, 28/437, 6/413, and 18/408 entries, respectively. All eight summaries had `failed=false`. The current remover and the two service unit Git blob hashes match `106d010f6`. The drift checker hash on both hosts matches the installed `c78d5e54a` blob. Helsinki drift ran at Dec 14 05:23:28 UTC and checked all seven enrolled retention paths OK, then passed each of the next three morning runs. At the Dec 17 read, Helsinki's class file contained one newline. Staging's Dec 14 checker passed at 05:18:10 UTC. Its Dec 17 checker failed on the existing `PENDING-STALE scripts/dt-deploy.sh` warning tracked with OLD in `1583133968193163446`.
+
+This is a headless service verification with systemd and the retained remover ledger as its evidence surfaces. Owner read, NOT RE-READ for final step completion. The next work remains items 10 and 11 in the existing plan.
