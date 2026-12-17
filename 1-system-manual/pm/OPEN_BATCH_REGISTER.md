@@ -35,7 +35,7 @@ Date column = last dated evidence I could find. "UNKNOWN" = I could not establis
 | B-RULES-1e | Crew tooling rules work. | Step 2 · parked | Return: after live (`PRE_LIVE_SPRINT.md`) | `ba57362fd` 2026-08-30; MASTER_PLAN §3 |
 | B-MEASURE-GATE (legs beyond leg 2) | Further measurement-gate hooks beyond the closed leg 2. | Step 2 · parked | Return: after live (`PRE_LIVE_SPRINT.md`) | `574167f23` 2026-09-02 (leg 2 closed); MASTER_PLAN §3 |
 | B-TICKER-OUTAGE-HOLD (row 119a) | Hold xStock ticker ticks through outages. | no Step commit · waiting | Waits on NEW's row 119 fix (MASTER_PLAN §2 OLD item 4) | MASTER_PLAN §2; no `B-TICKER-OUTAGE-HOLD` commit subject |
-| B-VTS-REPLAY-GAPS | Nightly VTS replay stops mislabelling open trades. | no Step commit · waiting | After 119a (OLD item 5); OLD's next item per change log 12-07 16:10Z | `b77457ec8` 2026-11-22 (placed, KD-114); MASTER_PLAN §2 |
+| B-VTS-REPLAY-GAPS | Nightly VTS replay stops mislabelling open trades. | Step 6 · staging preflight | Eligible aggregate, Entry Gate verdict and PM staging slot; OLD covers W51 governance while waiting | 2026-12-17, Discord 1583118065543938169 and 1583118337817321555 |
 
 Open rows: 6
 
@@ -43,8 +43,8 @@ Open rows: 6
 
 | batch id | what it is for | step N of 11 | waiting on | last evidence |
 |---|---|---|---|---|
-| B-VTS-CRYPTO-DI-CARRY (row 99a) | Give crypto VTS trades the real DI from the FX5 scanner. | not started · Step 1 next | Return: NEW item 6, wait-fill from row 103 safe boundary; lands before row 100 | KD-240 2026-12-13 |
-| B-ENTRY-GATE (#1224) | Entry refused when the price has moved too far or profit after fees is not positive. | Step 11 · observation | Return: NEW item 1, KD-149 binding read after 12-07 21:00Z and before 12-08 09:00Z | `944ced995`, `4c5e406f4` 2026-12-01 |
+| B-VTS-CRYPTO-DI-CARRY (row 99a) | Give crypto VTS trades the real DI from the FX5 scanner. | Step 3 · implementation | Langston Step 2 PROCEED retained; completes Step 5 before returning to row 103 | 2026-12-17, Discord 1583118623428317326 and 1582005309927596084 |
+| B-ENTRY-GATE (#1224) | Entry refused when the price has moved too far or profit after fees is not positive. | Step 11 · observation read sent | Return: NEW item 1. Exact review and close of the preserved r6 read remain due before the KD-185 staging sequence | Dec 17 Discord 1583123473591439443 and 1583125007268319364; Coltrane 14:15:23Z |
 | B-ACCUMULATION-GATE (row 125) | Define what data the calibration cells may count. | Step 11 · observation (Part A); Part B waiting | Part B after row 100 (NEW item 2) | `eaf55026b` 2026-12-07 |
 | B-RTB-PROMOTION-RETRY-STORM (2a, row 9j, #1136) | Hold, classify, charge or park a refused promotion. | Step 5 done (plan) · waiting | Return: NEW item 3, KD-185 staging order, held deploy | `84fbe7558` 2026-12-04 (latest Step commit: Step 4) |
 | B-TEC-PRIME-BOOT-RACE (2b, row 172, #1053) | Paper engine checks exits before TEC settings load; fix the order. | Step 5 done · waiting | Return: NEW item 3, KD-185 staging order, held deploy | `22942b742` 2026-12-04 (Step 5) |
@@ -59,7 +59,7 @@ Open rows: 6
 | B-FEED-MISMATCH-FIX (3n.u) | Stop/target fills use the right side of the book. | Step 10 · paused (Kyle 2026-09-30) | Return: OWED | `540114296` 2026-09-20 |
 | T-W20C-SCALAR-LEG (row 107) | Parity harness replays recorded history to the same decisions. | Step 1 (scope r1) · parked | Return: NEW item 6 (row 107) | `6e97a8f1c` 2026-09-13 |
 
-Open rows: 14
+Open rows: 15
 
 ## ANALYST Claude (CC-C)
 
@@ -72,6 +72,8 @@ Open rows: 14
 | P19-B-DROUGHT-2 (row 124b) | Drought batch 2. | Step 2 · active | ANALYST item 2; pilot dry run 12-07 15:00Z | `783409a9e` 2026-12-06 |
 | B-XSTOCK-SCAN-STALLS (KD-226) | Find why xStock scans pass their 25 s limit and the engine freezes 10 s or more. | no Step commit · waiting | Immediately after 124b closes (ANALYST item 3) | MASTER_PLAN §2; no commit subject |
 | B-PAPER-CONFIRMATION-RUN (row 156) | Paper confirmation run. | Step 1 (r2) · active (wait-fill) | ANALYST item 5; Step 2 after 8c | `05b0f5de8` 2026-12-07 |
+| B-OPEN-REFUSAL-DURABLE-ROW (8a) | Preserve the evidence for why an open was refused. | Step 6 · joint staging preflight | Return with 8b after NEW row 9j and a PM staging slot | S9 ANALYST chat msg_06fecd6aefa27f83016b23e6cf33f887d283c6d552aec5edca |
+| B-STALE-BOOK-DEPTH-REFUSAL (8b) | Refuse an open when the book depth is too old. | Step 6 · joint staging preflight | Return with 8a after NEW row 9j and a PM staging slot | S9 ANALYST chat msg_06fecd6aefa27f83016b23e6cf33f887d283c6d552aec5edca |
 | B-PAPER-WINDOW-FREEZE-GUARD (8c, #1080) | Guard the paper window against freezes. | no Step commit · waiting | After 8a/8b, before row 156 Step 2 (ANALYST item 5) | MASTER_PLAN §2; no own commit subject |
 | B-PRICE-SIDE-BY-JOB (row 17, KD-210; 8c-OFF-REMOVAL parent) | Each job uses the price side a real trade would; xStock sided birth (levels + EV gate). | Step 2 (row 17) · waiting; 8c-OFF-REMOVAL parent open | Row 17 after 196a and B-XSTOCK-SCAN-STALLS close, before KD-164; 8c parent Return: OWED | `0497e53f4` 2026-12-06; `e66f23aad` 2026-12-02 |
 | B-XSTOCK-BID-TRIGGER-RELAND (#961, retained-ring inc. 1) | xStock trades open and close only where a real trade could. | Step 5 done · waiting | Step 6 deploy (restarts the engine) after ANALYST item 1's dated reads and NEW's 2a-2d in KD-185 order; before row 17 (`1579162936272748686`) | `cfa4185a7` 2026-12-01 |
@@ -81,7 +83,7 @@ Open rows: 14
 | B-PERP-FEED-UNIFIED (KD-194) | Unified perp feed. | Step 1 not started · parked (after live) | Armed: Step 1 by 2027-01-11 (ANALYST item 8) | MASTER_PLAN §2; no commit subject |
 | B-XSTOCK-SESSION-FRESHNESS (#441, row 158; OLD builds one item) | Weekly xStock opportunity-loss watch (KD-48). | Step 2 approved · waiting | Returns after row 19 `B-SYMBOL-CLASS-IDENTITY` and row 19a `B-XSTOCK-VOLUME-CARRY` close (OLD `1579161397504512154`; ANALYST proposed after row 152 Step 3, `1579162936272748686`, OLD's point holds unless they agree to move it). Needs an authorised activation and both register dates (+49h/+54h) | `8fc8dff4a` 2026-11-26 |
 
-Open rows: 15
+Open rows: 17
 
 ## Infra Claude (CC-INFRA)
 
@@ -90,9 +92,9 @@ Open rows: 15
 | B-TOKEN-WATCH-FOLLOWUP-MEMORY | Token-watch follow-up runs and memory. | Step 9 · observation | Grade 12-12 06:00Z (INFRA item 1; over-cap tolerated, KD-217) | `423b2eca0` 2026-12-07 |
 | B-HELSINKI-DISK-RETENTION | Helsinki disk retention. | Step 6 (plan) · observation window | Item 9 window 12-11 05:38Z to 12-13 05:54Z (INFRA item 2) | `f3a7c153a` 2026-12-06 (latest Step commit: Step 3) |
 | R-KRAKEN-OPENING-RANGE (19a) | Opening Range research (edge-finding method, KD-216). | Step 2 · active | Acquisition by Dec 9 00:00Z; OLD holds custody, expiry Dec 11 (INFRA item 3) | `a813e885a` 2026-12-03 |
-| R-OPENING-RANGE-DEJABREW-EDGE (19c) | Early edge read on Opening Range and DejaBrew: practitioner baseline, early before-fee signs, read-out for Kyle (KD-236..238). | not started · placed | Infra 5a: in waits now, main item when 19b closes | DECISIONS KD-237 2026-12-13 |
+| R-OPENING-RANGE-DEJABREW-EDGE (19c) | Early edge read on Opening Range and DejaBrew. | Step 3 · implementing P7a | Coltrane cleared P7a; coverage and restore checks and the P7b pricing controls remain | 2026-12-17, Discord 1583117561954828401 and 1583120148640833697 |
 | B-TOKEN-WATCH | Token-watch free-tier capture / research. | Step 7 · parked (after live) | Return: after live | MASTER_PLAN §3; INFRA item 3 |
-| B-BIRTHCAP-OFF-GUARD (19b) | Birth-cap off guard. | Step 5 · active | Step 6 deploy next (INFRA item 5) | `08256e343` 2026-12-07 |
+| B-BIRTHCAP-OFF-GUARD (19b) | Verify the birth-cap off guard. | Step 7 · observation | Return from row 19c for the recorded observation and reviewer grade; deadline Dec 20 00:00Z | 2026-12-17, Discord 1583120148640833697 |
 | B-LEARNING-SYSTEM-CENSUS (row 77) | Learning-system census. | no Step commit · waiting | INFRA item 7, after row 78 census | MASTER_PLAN §2; no commit subject |
 | B-DT-REVIEW-SIDE-BRANCH (row 1m, #1138) | Review side-branch tool. | no Step commit · parked | Deferred, gives way to row 78 (INFRA item 8) | `160d06d32` 2026-09-30 (placed) |
 | B-LANGSTON-TWO-WORKERS | Langston two-worker setup. | Step 9 · observation | Return: alert `12875bf3`, Dec 12 | `17060963e` 2026-12-02 |
@@ -103,21 +105,23 @@ Open rows: 15
 | B-LANGSTON-CONTEXT (increment 2) | Keep Langston's memory trimmed. | chunk 1 Step 7 / chunk 2 Step 3 · interrupted | Return: OWED, re-scope (partly overtaken) | `d7277a4f9` 2026-09-13 |
 | #670; B-CREW-STATUS-2 (remainder) | Persist derived crew facts at observation time. | parked | Return: Kyle / after live | `535458f46` 2026-08-18 |
 
-Open rows: 14
+Open rows: 15
 
 ## PM Claude (CC-PM)
 
 | batch id | what it is for | step N of 11 | waiting on | last evidence |
 |---|---|---|---|---|
 | B-PM-DISCIPLINE (KD-222, KD-223) | PM works by triggered skills, not memory. | Step 3 per commits (plan says Step 2) · active | PM item 1 | `80aadcc60` 2026-12-07 |
+| B-WORKFLOW-TRIM (KD-232, KD-246/247) | Reduce crew save, CI and Discord work and measure the actual saving. | Step 4 r10 · tested direct-wait attribution published, commands in use | Step 4 re-review, then Step 8; measured-week return before close | `95ebc4210`, CI 50084794827; Coltrane 15:06:49Z on r9 dispatch 1583137747390955654 |
+| B-CLOSE-MERGE (KD-243) | Finish governance and completion together for every batch. | Step 2 · scope r2 approved | Pre-audit and plan; activate after trim measurement | MASTER_PLAN PM item 3; `59ef3c4eb`, Coltrane 14:42:50Z; B_CLOSE_MERGE_SCOPE.md |
 | B-TOKEN-ECONOMY | Token cut for the crew (Kyle KD-103). | Step 10 · observation | Not named in MASTER_PLAN §2/§3; BATCH_CATALOG line 1690 says IN OBSERVATION from 2026-11-19; open state re-justified 2026-12-03 | `3f6636744` 2026-12-03 |
 
-Open rows: 2
+Open rows: 4
 
 ## Total
 Rebuilt 2026-12-07 by PM from MASTER_PLAN §2/§3 at 20014a8211f3d8b0c215c9944e4c4072973401af; 51 open, 18 closed since last rebuild.
 
-Open by session: OLD 6, NEW 14, ANALYST 15, INFRA 14, PM 2. Rule: a batch is CLOSED on a completion report whose commit says CLOSED, or a `Step 11`/CLOSED commit on origin/migration/aws-supabase; observation-state batches stay open. Plan rows with no batch id and no work started (101m, 78, 126-128, 141a/b, 152 fit, 154, rows 169/170/185, 19a `B-XSTOCK-VOLUME-CARRY`) are plan items, not register rows. Undecided, not counted: B-PM-CLAUDE (no close commit or catalog entry found, not named in MASTER_PLAN §2/§3, last evidence `a5a01fcf1` 2026-11-12).
+Open by session (Dec 17 S9): OLD 6, NEW 15, ANALYST 17, INFRA 15, PM 4. Rule: a batch is CLOSED on a completion report whose commit says CLOSED, or a `Step 11`/CLOSED commit on origin/migration/aws-supabase; observation-state batches stay open. Plan rows with no batch id and no work started (101m, 78, 126-128, 141a/b, 152 fit, 154, rows 169/170/185, 19a `B-XSTOCK-VOLUME-CARRY`) are plan items, not register rows. Undecided, not counted: B-PM-CLAUDE (no close commit or catalog entry found, not named in MASTER_PLAN §2/§3, last evidence `a5a01fcf1` 2026-11-12).
 
 ### Closed since the last rebuild (struck from the 2026-11-05 register)
 - B-DB-POOL-GUARD: `6f91ae941`

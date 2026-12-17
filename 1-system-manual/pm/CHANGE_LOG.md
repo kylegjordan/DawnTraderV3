@@ -1100,3 +1100,9 @@
 | 2026-12-13 | plan | MASTER_PLAN NEW item 6: row 99a next wait-fill from row 103 safe boundary, deploy after 2d, before row 100; SPRINT row 99a; register row | KD-240 | - |
 | 2026-12-15 | decision | KD-243: B-CLOSE-MERGE (Steps 10+11 one close, every batch), PM's first batch after the Codex crew is running | DECISIONS.md KD-243 | - |
 | 2026-12-15 | plan | MASTER_PLAN PM item 2 status current; item 3 B-CLOSE-MERGE added; PM handover §8.3a; T21 done, T22 open | KD-243 | - |
+| 2026-12-17T13:45Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-17T13:30:50Z | 1-system-manual/pm/archive/board/2026-12.md (278358617) |
+| 2026-12-17T13:59Z | batch-open | B-CLOSE-MERGE Step 1 started at S9; the scope draft includes two traceable pre-change closes. | KD-243 | Claude Comms and Packages/Scope Files/B_CLOSE_MERGE_SCOPE.md |
+| 2026-12-17T14:02Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | S9 startup receipts Dec 17 | 1-system-manual/pm/archive/register/2026-12.md (278358617) |
+| 2026-12-17T14:02Z | snapshot | outgoing plan filed: 1-system-manual/SPRINT_TO_LIVE_PLAN.md § 0. Clear the plates first | KD-243 | 1-system-manual/pm/archive/plan/2026-12.md (278358617) |
+| 2026-12-17T14:21Z | workflow | B-WORKFLOW-TRIM r6 uses the matching Codex pause baseline and measures request tokens with repairs visible. Coltrane review ref confirmed readable. Separate B-CLOSE-MERGE scope gate sent. | KD-243/246/247; Discord 1583126896214933576 and 1583126913256394873 | 952a15734 |
+| 2026-12-17T14:37Z | workflow | B-WORKFLOW-TRIM r7 separates no-job cancellations from mistakes and requires all four exact CI results for repair closure. B-CLOSE-MERGE scope r2 adds independent close omission controls and a common elapsed-time measure. | KD-243/246/247; Coltrane 14:23:49Z and 14:24:49Z | 59ef3c4eb |
