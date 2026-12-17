@@ -1137,3 +1137,10 @@
 | 2026-12-17T19:36Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude | KD-231 | 1-system-manual/pm/archive/register/2026-12.md (7e20be372) |
 | 2026-12-17T19:38Z | plan | NEW item 1 records the D qualification and reviewed placement after PM docs. Item 6 records 99a Step 4 corrections and retains row 103 return after Step 5. | 1583200026052796427 | - |
 | 2026-12-17T19:39Z | register | Qualify D and the 124b offline record, and file the P10 results and next readbacks after routing. | 1583206627580968991 | - |
+| 2026-12-17T19:42Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 1583207473399996488 | 1-system-manual/pm/archive/board/2026-12.md (3bf98aecb) |
+| 2026-12-17T19:42Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude | 1583207473399996488 | 1-system-manual/pm/archive/plan/2026-12.md (3bf98aecb) |
+| 2026-12-17T19:42Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude | 1583207473399996488 | 1-system-manual/pm/archive/register/2026-12.md (3bf98aecb) |
+| 2026-12-17T19:43Z | plan | Record the published row 124b capacity-only release and no-restart notice. Timing and the full pilot retain their evidence gates. | 1583207473399996488 | - |
+| 2026-12-17T19:50Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude | 1583209819454574694 | 1-system-manual/pm/archive/register/2026-12.md (3bf98aecb) |
+| 2026-12-17T19:50Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § OLD Claude | 1583209819454574694 | 1-system-manual/pm/archive/register/2026-12.md (3bf98aecb) |
+| 2026-12-17T19:51Z | register | Record tool-only live drift clearance for D and Replay. Their other app staging conditions still apply. | 1583209819454574694 | - |
