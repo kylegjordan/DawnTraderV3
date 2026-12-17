@@ -38,6 +38,57 @@ try {
       'crypto_spot_ohlc_1m_symbol_interval_unique',
     ]);
   }
+  const tables = [
+    'crypto_spot_ohlc_1m',
+    'crypto_spot_ohlc_1m_2026_11',
+    'crypto_spot_ohlc_1m_2026_12',
+  ].map((name) => `public.${name}`);
+  const projected = 'exchange, symbol, interval_begin, volume, trade_count, arrived_at';
+  await db.exec('RESET ROLE');
+  await db.exec('REVOKE pg_read_all_data FROM dt_reader');
+  await db.exec(`GRANT SELECT (${projected}) ON ${tables.join(', ')} TO dt_reader`);
+  await db.exec('REVOKE USAGE ON SCHEMA public FROM PUBLIC');
+  await db.exec('SET ROLE dt_reader');
+  const noSchemaUsage = await read();
+  assert.deepEqual(noSchemaUsage.map((row) => row.readable_fields_match), [false, false], 'missing schema USAGE must fail both receipts');
+  for (const table of tables) {
+    await assert.rejects(db.query(`SELECT ${projected} FROM ${table} LIMIT 0`), { code: '42501' });
+  }
+  await db.exec('RESET ROLE');
+  await db.exec('GRANT USAGE ON SCHEMA public TO dt_reader');
+  await db.exec('SET ROLE dt_reader');
+  assert.deepEqual(await read(), baseline);
+  for (const table of tables) {
+    await db.query(`SELECT ${projected} FROM ${table} LIMIT 0`);
+  }
+  await db.exec('RESET ROLE');
+  await db.exec(`REVOKE SELECT (${projected}) ON ${tables.join(', ')} FROM dt_reader`);
+  await db.exec('GRANT pg_read_all_data TO dt_reader');
+  await db.exec('DROP INDEX public.crypto_spot_ohlc_1m_sym_time');
+  await db.exec(`
+    CREATE INDEX crypto_spot_ohlc_1m_sym_time
+    ON public.crypto_spot_ohlc_1m (symbol COLLATE "C", interval_begin DESC)
+  `);
+  await db.exec('SET ROLE dt_reader');
+  const wrongCollation = await read();
+  assert.equal(wrongCollation.length, 2);
+  for (const row of wrongCollation) {
+    assert.deepEqual(row.matching_indexes.map((index) => index.parent_index), [
+      'crypto_spot_ohlc_1m_symbol_interval_unique',
+    ], 'wrong symbol collation must refuse the ordered index');
+  }
+  await db.exec('RESET ROLE');
+  await db.exec('DROP INDEX public.crypto_spot_ohlc_1m_sym_time');
+  await db.exec('CREATE INDEX crypto_spot_ohlc_1m_sym_time ON public.crypto_spot_ohlc_1m (symbol, interval_begin DESC)');
+  await db.exec('SET ROLE dt_reader');
+  const restored = await read();
+  assert.equal(restored.length, 2);
+  for (const row of restored) {
+    assert.deepEqual(row.matching_indexes.map((index) => index.parent_index), [
+      'crypto_spot_ohlc_1m_sym_time',
+      'crypto_spot_ohlc_1m_symbol_interval_unique',
+    ]);
+  }
   await db.exec('RESET ROLE');
   await db.exec('ALTER TABLE public.crypto_spot_ohlc_1m DETACH PARTITION public.crypto_spot_ohlc_1m_2026_12');
   await db.exec('SET ROLE dt_reader');
@@ -56,7 +107,7 @@ try {
   await db.exec('REVOKE pg_read_all_data FROM dt_reader');
   await db.exec('SET ROLE dt_reader');
   assert.equal((await read())[0].readable_fields_match, false);
-  console.log('Monthly bar metadata controls passed: two exact leaves, detached December, wrong ordered index, and missing SELECT authority');
+  console.log('Monthly bar metadata controls passed: exact leaves, schema USAGE, index collation, detached December, wrong index order, and missing column grants');
 } catch (error) {
   console.error(error.message, error.code ?? '');
   process.exitCode = 1;

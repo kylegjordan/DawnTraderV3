@@ -99,3 +99,7 @@ if ((observed_symbol, observed_exchange) != (symbol, exchange)
 ## Dec 17 bounded opening-volume metadata proposal
 
 `P7A_EXTRACTION_PLAN.md` records the frozen 42 crypto-spot product-days and 630 expected minute keys plus the separate November/December bar metadata witness. `crypto_spot_monthly_bar_metadata.txt` selects from PostgreSQL catalogs only. `test_monthly_bar_metadata.mjs` confirms the two expected attachments and rejects a detached month, the wrong index order and missing role access. Review only whether these exact bytes can witness the two monthly paths, projection and indexes for a separately cleared read-only slot. Quote planning, DDL exclusion, bar or quote acquisition and archive custody remain held.
+
+## Coltrane's Dec 17 21:50:25 UTC correction
+
+On exact ref `2b1e5b0ea57ccbcebfbc6781277cba434726231b` (Discord `1583238958261735495`), a reader without schema USAGE retained the column-grant receipt, and an ordered index using a different symbol collation retained the index receipt. `crypto_spot_monthly_bar_metadata.txt` now requires both schema USAGE and matching key collations on the parent and leaf indexes. `test_monthly_bar_metadata.mjs` reproduced both false passes on the original SQL and passes the amended SQL, including restoration controls for both months. `P7A_EXTRACTION_PLAN.md` records the new digest and the separate local row-security limitation. This is the offline metadata gate only.

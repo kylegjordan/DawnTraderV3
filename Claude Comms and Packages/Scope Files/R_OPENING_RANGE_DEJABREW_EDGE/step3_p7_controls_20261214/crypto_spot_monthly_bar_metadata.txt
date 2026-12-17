@@ -45,7 +45,7 @@ routes AS (
 )
 SELECT r.name, r.bounds, r.parent_oid, r.leaf_oid,
        session_user AS login_role, current_user AS executing_role,
-       NOT EXISTS (
+       pg_catalog.has_schema_privilege(current_user, 'public', 'USAGE') AND NOT EXISTS (
            SELECT 1
            FROM expected_field AS f
            CROSS JOIN (VALUES (r.parent_oid), (r.leaf_oid)) AS target(oid)
@@ -76,11 +76,18 @@ LEFT JOIN LATERAL (
       ON sym.attrelid = r.leaf_oid AND sym.attname = 'symbol' AND NOT sym.attisdropped
     JOIN pg_catalog.pg_attribute AS minute
       ON minute.attrelid = r.leaf_oid AND minute.attname = 'interval_begin' AND NOT minute.attisdropped
+    JOIN pg_catalog.pg_attribute AS parent_sym
+      ON parent_sym.attrelid = r.parent_oid AND parent_sym.attname = 'symbol' AND NOT parent_sym.attisdropped
+    JOIN pg_catalog.pg_attribute AS parent_minute
+      ON parent_minute.attrelid = r.parent_oid AND parent_minute.attname = 'interval_begin' AND NOT parent_minute.attisdropped
     WHERE li.indrelid = r.leaf_oid AND am.amname = 'btree'
       AND li.indisvalid AND li.indisready AND li.indislive
       AND parent_index.indisvalid AND parent_index.indisready AND parent_index.indislive
       AND li.indpred IS NULL AND li.indexprs IS NULL AND li.indnkeyatts = 2
       AND li.indkey[0] = sym.attnum AND li.indkey[1] = minute.attnum
+      AND li.indcollation[0] = sym.attcollation AND li.indcollation[1] = minute.attcollation
+      AND parent_index.indcollation[0] = parent_sym.attcollation
+      AND parent_index.indcollation[1] = parent_minute.attcollation
       AND (
           (pi.relname = 'crypto_spot_ohlc_1m_symbol_interval_unique'
            AND li.indisunique AND li.indimmediate AND parent_index.indisunique)
