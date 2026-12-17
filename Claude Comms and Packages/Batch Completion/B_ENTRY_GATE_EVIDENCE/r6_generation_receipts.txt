@@ -1,0 +1,62 @@
+PROCESS 0 730 2026-12-07T08:39:34.770000+00:00 online
+DAEMON_APP_ONLINE_LATEST [('2026-12-05T03:19:20', '2026-12-05T03:19:20: PM2 log: App [dawntrader:0] online'), ('2026-12-05T03:20:47', '2026-12-05T03:20:47: PM2 log: App [dawntrader:0] online'), ('2026-12-07T05:46:52', '2026-12-07T05:46:52: PM2 log: App [dawntrader:0] online'), ('2026-12-07T08:39:34', '2026-12-07T08:39:34: PM2 log: App [dawntrader:0] online')]
+DAEMON_WINDOW 12 2026-12-09T16:36:11 2026-12-14T16:36:11
+DAEMON_APP_ONLINE_IN_WINDOW []
+DEPLOY_RECORD sha=bf656884c9523498dafe1428f7a2ea5bf43d88ba
+restart_time=730
+deployed_at=2026-12-07T08:39:45Z
+deployed_by_claimed=cc-a
+deployed_via=deploy@dawntrader-staging via direct
+check_failure_window_s=14
+migrate_ran_at=2026-12-07T08:39:29Z
+migrate_ms=871
+register_sha=18e31a293301f49f91fae947e0795606bf106d8a
+register_blob=ca4710151968455fee322b830e14bd0f621e7090
+in_window=B-BIRTHCAP-OFF-GUARD/cc-infra/open,B-DB-REACHABILITY-ALERT/cc-b/open,B-DB-UNREACHABLE-POSTURE/cc-b/open,B-HELSINKI-DISK-RETENTION/cc-infra/open,B-NETEV-REFUSAL-INSTRUMENT/cc-a/open,B-RTB-PROMOTION-RETRY-STORM/cc-b/open,B-TEC-PRIME-BOOT-RACE/cc-b/open,B-VTS-REST-DEADLINE/codex-c/open,B-XSTOCK-ATR-RECORD/cc-c/open,B-XSTOCK-BAR-AVAILABILITY/cc-c/open,B-XSTOCK-INTAKE-SELF-RECOVERY/cc-c/open,P19-B-DROUGHT-2/cc-c/open
+window_notice=alerted
+BUILD_FILE bf656884c9523498dafe1428f7a2ea5bf43d88ba
+STDERR_CONTROL error__2026-12-02_00-01-35.log.gz:1068714:2026-12-01 20:51:54 +00:00: [B-REGIME-INPUTS-LIVE][REFRESH_REJECT] MU/USD: regimeWeight unavailable (no live market context) — refresh FAILED, signal left queued for retry. Not scored on a substituted constant, and NOT deleted.
+
+B-ENTRY-GATE P7 r6 post-dispatch cross-hour control for exact 54f93f876677bf19173452101499a61cef0c6428
+Frozen stdout follow-on source lines pair xStock PASS with the same paper refresh T3 duration.
+2026-12-11 02:28:10Z out__2026-12-11_08-01-33.log.gz:2646722,2646729 duration=327.22ms nearest empty-run edge gap=1690s
+2026-12-11 04:47:31Z out__2026-12-11_08-01-33.log.gz:5523725,5523734 duration=457.65ms nearest empty-run edge gap=2851s
+2026-12-11 11:35:18Z out__2026-12-11_15-00-29.log.gz:5781158,5781176 duration=490.05ms nearest empty-run edge gap=12918s
+2026-12-14 01:26:57Z out__2026-12-14_10-00-42.log.gz:1472486,1472497 duration=127.53ms closes three edges with gaps 149217s,62817s,1617s
+2026-12-14 04:05:05Z out__2026-12-14_10-00-42.log.gz:4218359,4218362 duration=122.37ms nearest empty-run edge gap=305s
+2026-12-14 07:24:05Z out__2026-12-14_10-00-42.log.gz:7564992,7565004 duration=119.89ms nearest empty-run edge gap=1445s
+These are first subsequent positive non-retirement receipts after each of eight contiguous empty eligible hour runs.
+The guard and serial per-mode refresh at bf656884c:server/services/rtb-refresh-service.ts:229-273 and the timer enclosing the per-row pricing and PASS in ready_to_buy_service.ts:903–1326 support the cross-check. Dec 8 22→23Z is the observed positive boundary control with offsetting differences in two populated buckets.
+
+ABSENT_XSTOCK_BUCKETS_UTC
+2026-12-10T22:00:00
+2026-12-10T23:00:00
+2026-12-11T00:00:00
+2026-12-11T01:00:00
+2026-12-11T03:00:00
+2026-12-11T06:00:00
+2026-12-11T07:00:00
+2026-12-12T02:00:00
+2026-12-12T03:00:00
+2026-12-12T04:00:00
+2026-12-12T05:00:00
+2026-12-12T06:00:00
+2026-12-12T07:00:00
+2026-12-12T21:00:00
+2026-12-12T22:00:00
+2026-12-12T23:00:00
+2026-12-13T00:00:00
+2026-12-13T01:00:00
+2026-12-13T02:00:00
+2026-12-13T03:00:00
+2026-12-13T04:00:00
+2026-12-13T05:00:00
+2026-12-13T06:00:00
+2026-12-13T07:00:00
+2026-12-13T21:00:00
+2026-12-13T22:00:00
+2026-12-13T23:00:00
+2026-12-14T00:00:00
+2026-12-14T03:00:00
+2026-12-14T06:00:00
+PASS_POPULATION through_noon=15497 eligible=7481 eligible_non_retire=44591
