@@ -213,3 +213,48 @@ Exact evidence `048603a13c07e1c44c44571599c7e37359eefcca` on `review/analyst-kd1
 Candidate interval is Dec 17 14:30–21:00 UTC. Fixed the interval before inspecting its `GEO_DROP` outcome. Initial verification actually ran at 14:33:26 UTC. The deploy record and build ID agree on `bf656884c9523498dafe1428f7a2ea5bf43d88ba`, restart 730; PID 1798845 had started Dec 7 at 08:39:34 UTC. At 14:33:45 UTC the open stdout file's first timestamp was Dec 17 12:01:34 UTC. The ATR deployment is an ancestor, and the ATR record, ACTIVE engine and RTB producer files match the Dec 7 reviewed serving build `63dd2aba7a650a80b374bf67dd1190874e842c04`.
 
 Read after 21:00 UTC. Local wake set for 21:05 UTC (`7cd25e2e-2ce6-4d1e-a175-556365d3522f`). Reconcile the complete half-open interval across rotations, with file identity and time bounds, full build and PID/restart continuity, xStock RTB population and the actual marker at the serving writer. The serving marker logs symbol, strategy and price geometry without an asset class. Attribute any matching records through a verified class-aware source and keep ambiguous symbols unresolved. Preserve the extract and receipt before rotation. Read the matching pre-deploy regular-session comparison. A pre-session archive check of the rotation named `out__2026-12-17_12-01-14.log` returned no marker. The known genuine marker control is still owed. If continuity, qualifying population, control or the comparison cannot be verified, keep the leg ungradable and ask Coltrane for the next eligible read. The candidate carries no staging reservation.
+
+#### Dec 17 replacement read receipt — Objective 7 ungradable
+
+Measured the registered `[14:30:00, 21:00:00)` UTC interval on Dec 17. At 21:05:44 UTC the serving checkout, build marker and deploy record still agreed on `bf656884c9523498dafe1428f7a2ea5bf43d88ba`. PM2 still reported PID `1798845`, restart `730`, online since Dec 7 08:39:34.770 UTC. The latest checkout reflog entry was Dec 7 08:39:17 UTC. The deploy record still read Dec 7 08:39:45 UTC and restart 730. This matches the opening read at 14:33:26 UTC.
+
+| Stdout source as read | Inode | Observed timed bounds UTC, Dec 17 | Timestamped lines inside the interval | Exact `RTB_RANKED` | Exact `GEO_DROP` |
+|---|---:|---|---:|---:|---:|
+| `out__2026-12-17_16-01-43.log.gz` | 258163 | 12:01:34–16:02:00 | 4,968,928 | 54 | 0 |
+| `out__2026-12-17_20-00-05.log` | 255697 | 16:02:02–20:00:22 | 13,338,396 | 9 | 0 |
+| `out.log` through the sampled byte boundary | 289330 | 20:00:23–21:07:23 | 3,132,316 | 1 | 0 |
+
+The three sources bracket both session bounds. They contain 21,439,640 matching timestamped lines over 23,399 of the interval's 23,400 seconds. There is no timestamped line for 16:02:01 UTC at the first copy-truncate boundary. Whether a line was lost or never emitted at that boundary is unproved. Per-file SHA-256 over the verbatim timestamped lines in the interval, in table order: `1240525a1061c478c7a3275860e28d5a09f9e8a96b3262b61cf342d70d15c251`, `fc254f4300c2db010fcd7210b3e046559016b87c9eea30c75fb848c26b49b28b`, `277e363c49459d05184268940f2caa3b0fdc5f9ca110cace1ac1dfa59a88c2cb`.
+
+The [retained RTB stdout extract](B_XSTOCK_ATR_RECORD_DEC17_RTB_STDOUT.txt) contains all 64 exact ranking lines selected by the command below and zero exact drop-marker lines. The extract's LF SHA-256 is `4312c995bd53f7485210202c524d0247be1a438d489e4f22bc93e8a87014678e` across 8,776 bytes. The ranking lines are a positive control for the stdout source and timestamp filter. They do not prove the drop writer emitted in a reject case. Neither the three searched sources nor the earlier bounded archive and repository searches supplied a genuine drop marker. The pre-deploy comparison remains the historical Nov 30–Dec 4 regular-session read of zero per session with the same missing genuine control. Its raw stdout is outside current retention, whose earliest archive is dated Dec 10. The pre-audit's one floor failure in 4,112 proxy-matched archive rows is a replay input, not a genuine emitted marker.
+
+The `dt-sql` read at 21:07:06.510 UTC found 2,357 captured xStock members, 130 distinct symbols and 159 distinct signal IDs across 64 paper `all` ranking cycles. The same 64-cycle query returned 1,503 crypto members across 40 symbols and 41 signal IDs. Both classes span cycle-clock 14:30:02.121–20:58:45.151 UTC. `nextShadowCycleKey` at `vts-runner.ts:1022–1023` sets the decision-cycle bounds used here. On `bf656884c`, the ACTIVE engine calls RTB across classes at `active-execution-engine.ts:5648`. `ready_to_buy_service.ts:1981–2032` removes refreshing and active-symbol rows before the floor test. `:2039–2057` passes only survivors to capture, which has further geometry, shadow-open and write exclusions. These rows establish xStock participation. They do not count xStock candidates tested or rejected by the floor. The marker has no class or signal ID. No xStock drop can be inferred or attributed from the zero matching lines.
+
+**Disposition.** Objective 7 remains **ungradable**. The first rotation boundary, the genuine marker control and the complete class-aware pre-floor census are unproved. Keep the matching baseline and the Dec 17 14:22:16 UTC partial ruling. Objective 4 C-1 and the paper-stop result stand, alongside the open TEC, shadow-exit and volatility legs. Ask Coltrane to reproduce this receipt and specify the smallest eligible control for a future read. No repeat session or instrumentation is approved by this receipt.
+
+**REVIEWER:** claim-only · `atr_session_controls_reader` · identified pre-floor exclusions, survivor-only capture, classless marker and the replay-only historical control at the exact source · re-derived yes.
+
+To reproduce the bounded marker extract on staging, use the same three content segments. Follow each archive's current compressed name and resolve the final segment from its first timestamp (20:00:23 UTC) after `out.log` rotates. In the first read the final segment was pinned at byte 364,971,421. For coverage, count all matching `YYYY-MM-DD HH:MM:SS +00:00: ` lines in the half-open interval before filtering for either marker. De-duplicate header timestamps at one-second resolution across the three segments and compare this set with the 23,400 expected seconds.
+
+```bash
+set -o pipefail
+cd /var/log/dawntrader
+zcat -f out__2026-12-17_16-01-43.log.gz out__2026-12-17_20-00-05.log out.log |
+  LC_ALL=C grep -aF -e '[P19-B7.1][RANK][GEO_DROP]' -e '[8.8.4-C.14.B][RTB_RANKED]' |
+  LC_ALL=C awk 'substr($0,1,19) >= "2026-12-17 14:30:00" && substr($0,1,19) < "2026-12-17 21:00:00" && substr($0,20,9) == " +00:00: "'
+```
+
+The cycle bounds are Unix milliseconds for 14:30 and 21:00 UTC. Run through `dt-sql`:
+
+```sql
+SELECT asset_class, count(*) AS captured_members,
+       count(DISTINCT cycle_key) AS cycles, count(DISTINCT symbol) AS symbols,
+       count(DISTINCT signal_id) AS distinct_signals,
+       min(split_part(cycle_key, '|', 3)) AS first_cycle_ms,
+       max(split_part(cycle_key, '|', 3)) AS last_cycle_ms
+FROM public.rtb_shadow_pool_members
+WHERE mode = 'paper'
+  AND cycle_key >= 'paper|all|1797517800000|'
+  AND cycle_key <  'paper|all|1797541200000|'
+GROUP BY asset_class ORDER BY asset_class;
+```
