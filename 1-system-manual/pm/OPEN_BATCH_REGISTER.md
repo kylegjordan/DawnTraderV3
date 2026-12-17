@@ -35,7 +35,7 @@ Date column = last dated evidence I could find. "UNKNOWN" = I could not establis
 | B-RULES-1e | Crew tooling rules work. | Step 2 · parked | Return: after live (`PRE_LIVE_SPRINT.md`) | `ba57362fd` 2026-08-30; MASTER_PLAN §3 |
 | B-MEASURE-GATE (legs beyond leg 2) | Further measurement-gate hooks beyond the closed leg 2. | Step 2 · parked | Return: after live (`PRE_LIVE_SPRINT.md`) | `574167f23` 2026-09-02 (leg 2 closed); MASTER_PLAN §3 |
 | B-TICKER-OUTAGE-HOLD (row 119a) | Hold xStock ticker ticks through outages. | no Step commit · waiting | Waits on NEW's row 119 fix (MASTER_PLAN §2 OLD item 4) | MASTER_PLAN §2; no `B-TICKER-OUTAGE-HOLD` commit subject |
-| B-VTS-REPLAY-GAPS | Nightly VTS replay stops mislabelling open trades. | Step 6 · staging preflight | Approved OPEN disposition 09ca882d is first in the shared queue. Keep 8eeae64e active through placement and checker readback. Return to Step 6 after Entry Gate D, INFRA tool release and PM exact staging slot | Dec 17 Coltrane 17:26:15Z and Discord 1583173751938490409 |
+| B-VTS-REPLAY-GAPS | Nightly VTS replay stops mislabelling open trades. | Step 6 · staging preflight | OPEN declaration landed, deadline 8eeae64e resolved naturally. Separate stale-open 1395c5bb stays scheduled. Resume Step 6 after Entry Gate parent close, INFRA tool release and PM exact staging slot | Dec 17 `34ad8215e`, CI `50116338049`, Discord `1583183070096527452` |
 
 Open rows: 6
 
@@ -69,7 +69,7 @@ Open rows: 15
 | B-XSTOCK-BAR-AVAILABILITY (#707) | Know whether xStock bars were available when decisions were made. | Step 10 · observation | Grade 12-10 00:15Z then Step 11 (ANALYST item 1) | `57403d7d5` 2026-11-24 |
 | B-XSTOCK-INTAKE-SELF-RECOVERY (KD-183) | xStock intake recovers itself. | Step 8 · observation | Drill 12-10 after 00:45Z (ANALYST item 1) | `20a252236` 2026-12-04 |
 | B-COST-ENV-CAPTURE | Cost environment capture. | Step 10 · observation | Armed read 2027-01-04, alert `4a698c60` (ANALYST item 8) | `399d6fb0f` 2026-12-04 |
-| P19-B-DROUGHT-2 (row 124b) | Drought batch 2. | Step 2 · offline fixture and observer prep, full pilot held | ANALYST item 2. Dec 18 14:30–15:30Z capacity-only window drafted pending shared publication and no-restart notice. Full pilot returns with exact timing and cleanup evidence | Dec 17 Coltrane 16:47:56Z at `1b3af13b`, Discord request `1583163157591888023` |
+| P19-B-DROUGHT-2 (row 124b) | Drought batch 2. | Step 2 · offline observer corrections, full pilot held | ANALYST item 2. Dec 18 14:30–15:30Z capacity-only window awaits shared publication and no-restart notice. Timing and full pilot return after the observer, records, timing and cleanup checks | Dec 17 Coltrane 17:44:32Z at `57f2c3837`, CI `50116700148`, request `1583177346553348128` |
 | B-XSTOCK-SCAN-STALLS (KD-226) | Find why xStock scans pass their 25 s limit and the engine freezes 10 s or more. | no Step commit · waiting | Immediately after 124b closes (ANALYST item 3) | MASTER_PLAN §2; no commit subject |
 | B-PAPER-CONFIRMATION-RUN (row 156) | Paper confirmation run. | Step 1 (r2) · active (wait-fill) | ANALYST item 5; Step 2 after 8c | `05b0f5de8` 2026-12-07 |
 | B-OPEN-REFUSAL-DURABLE-ROW (8a) | Preserve the evidence for why an open was refused. | Step 6 · joint staging preflight | Return with 8b after NEW row 9j and a PM staging slot | S9 ANALYST chat msg_06fecd6aefa27f83016b23e6cf33f887d283c6d552aec5edca |
@@ -89,10 +89,10 @@ Open rows: 17
 
 | batch id | what it is for | step N of 11 | waiting on | last evidence |
 |---|---|---|---|---|
-| B-TOKEN-WATCH-FOLLOWUP-MEMORY | Token-watch follow-up runs and memory. | Step 9 · observation | P10 HOLD after the latest memory-limit failure and skipped summary. Next natural reads Dec 17 18:01:06Z and 18:12Z. Keep alerts active. Return to 19c between reads | Dec 17 Discord `1583168610602319953` and `1583170089623232716` |
-| B-HELSINKI-DISK-RETENTION | Helsinki disk retention. | Step 6 (plan) · observation window | Item 9 window 12-11 05:38Z to 12-13 05:54Z (INFRA item 2) | `f3a7c153a` 2026-12-06 (latest Step commit: Step 3) |
+| B-TOKEN-WATCH-FOLLOWUP-MEMORY | Token-watch follow-up runs and memory. | Step 9 · observation | P10 HOLD after the latest memory-limit failure and skipped summary. Next natural reads Dec 17 19:00:29Z and 19:12Z. Keep alerts active. Return to 19c between reads | Dec 17 Discord `1583182475583160341` and `1583185148466167849` |
+| B-HELSINKI-DISK-RETENTION | Helsinki disk retention. | Step 6 (plan) · item 9 evidence filed | Item 9 unattended verification recovered and published. Items 10 and 11 remain at their existing return point (INFRA item 2) | Dec 17 `3ca2a102c`, change list §9zj, candidate CI `50123706548` |
 | R-KRAKEN-OPENING-RANGE (19a) | Opening Range research (edge-finding method, KD-216). | Step 2 · active | Acquisition by Dec 9 00:00Z; OLD holds custody, expiry Dec 11 (INFRA item 3) | `a813e885a` 2026-12-03 |
-| R-OPENING-RANGE-DEJABREW-EDGE (19c) | Early edge read on Opening Range and DejaBrew. | Step 3 · P7a offline extraction correction passed review | Advance the offline operating proof and wait for exact CI. Actual archive or market-row reads and P7b pricing retain their own gates | Coltrane 2026-12-17 17:20:45Z at `539506c25`, CI `50111684586`, Discord 1583172610491949088 |
+| R-OPENING-RANGE-DEJABREW-EDGE (19c) | Early edge read on Opening Range and DejaBrew. | Step 3 · P7a offline hot-window correction passed review and CI | Owner preparing the two-window cost method. Shared implementation placement, staging access, market-row and archive reads, and P7b pricing retain their own gates | Dec 17 Coltrane 18:17:11Z at `ba9d08739`, CI `50123402368`, request `1583185614906597498` |
 | B-TOKEN-WATCH | Token-watch free-tier capture / research. | Step 7 · parked (after live) | Return: after live | MASTER_PLAN §3; INFRA item 3 |
 | B-BIRTHCAP-OFF-GUARD (19b) | Verify the birth-cap off guard. | Step 7 · observation | Return from row 19c for the recorded observation and reviewer grade; deadline Dec 20 00:00Z | 2026-12-17, Discord 1583120148640833697 |
 | B-LEARNING-SYSTEM-CENSUS (row 77) | Learning-system census. | no Step commit · waiting | INFRA item 7, after row 78 census | MASTER_PLAN §2; no commit subject |
