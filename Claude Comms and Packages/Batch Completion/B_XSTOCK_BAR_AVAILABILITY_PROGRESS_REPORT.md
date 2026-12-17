@@ -7,6 +7,12 @@
 **Owner:** ANALYST Codex / CC-C
 **Current workflow state:** Step 9 iterate for the R2'' window (Langston ruling `1580730206371708969`, 2026-12-10), with the gate repair under Step-4 review; Step 11 waits for the registered R2'' result and the action or decision taken from it.
 
+**Dec 17 catch-up (Step 9).** The registered Dec 16 01:00 UTC start was missed. At 13:44:56 UTC staging still held the Nov 30 01:00 UTC governed start. The deploy record was `bf656884c9523498dafe1428f7a2ea5bf43d88ba`, restart 730, Dec 7 08:39:45 UTC. The R2'' migration was pending in the Dec 17 shared-to-staging ledger census. The Dec 25 gate and Dec 26 grade belong to the missed registration. Preserve the earlier R2prime INCONCLUSIVE receipt and live alerts `ef6190ce`, `ba8b42e2` and `8bd256bc` under their existing evidence rules.
+
+The expired start is already in both reviewed 8a/8b commits and is byte-identical between the combined 8b pin `39e08ee945587b4d6ad885bbcd1d9da86c5cfacd` and Dec 17 shared. Selecting an earlier shared cutoff for both rows cannot remove it. The recorded row 9j Step 3 ref `e940b958592b34233b4952ea4b67835b76dd956c` lacks the migration. Census the actual row 9j deploy candidate independently.
+
+**Step 9 re-date preparation.** PM and NEW need the Entry Gate verdict and the exact first eligible deploy slot. For a target carrying R2'', re-date the pending migration and the runner's `EXPECTED_GRADED_WINDOW_START` together. Update the retention example, observation tests and registered start, final gate, first verdict fire, follow-up alert and protected interval. Use `f1b445ced` as the change-set inventory. Preserve the earlier registration as history. Before Coltrane reviews the exact candidate, prove that the migration changes exactly one row, that the runner accepts the new date and rejects the previous date, and that the retention hold still covers the first grade and retry margin. Allow the registered 30-minute warm-up and count complete eligible sessions against the calendar before fixing the times.
+
 ## 1. What this batch is for
 
 Kraken's xStock OHLC payload carries a vendor `interval_begin` label that reaches DawnTrader roughly 15–16 minutes later. The original capture design intentionally preserved that label, and the later live design intentionally consumed a forming bar; neither decision established that the vendor label was the time at which the exact revision was locally readable.

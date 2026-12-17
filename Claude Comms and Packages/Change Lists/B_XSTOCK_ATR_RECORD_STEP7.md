@@ -128,3 +128,88 @@ He re-derived every cell himself; none is ruled on reported fact. He confirmed `
 - **5, ACTIVE leg:** PANW/USD opened **06:00:28Z** (paper, after restart 729), `atr_at_open` = `atr` = 3.123185714285711, stop 480.58, target 508.69; the engine is evaluating it (121 `[3n.q7][XS_FRAME]` lines in `error.log`). ⚠️ **Its 0 `ATR_FLOOR` lines are NOT evidence:** both emit sites (`tec-evaluator.ts`, inside `if (!input.useTrailing || atrUnavailableForTrailing)`) log only on a stop or target HIT, so an open position emits none on either branch. Instrument live today: 2 lines (NKE 01:28:34Z, VICI 01:41:27Z). **The ACTIVE leg is exercised only at PANW's exit.** The 14 other open xStock paper positions are pre-deploy opens carrying `atr_at_open` = 0 and will take the floor when they exit — expected, not a regression.
 - **6:** the evaluator logs only on a breach (cooldown-suppressed or AUTO RE-ANCHOR) and `getDivergenceStats()` has no caller, so the volatility term has no per-evaluation instrument. What is observable: PANW is the first filled ACTIVE xStock open on this build and its `metadata.atr` is 3.1232, and that is the seam's input (`active-execution-engine.ts:8609` at `0f3e367da`, `atr: Number(signal.metadata.atr ?? 0)`) ⇒ sigma ≈ 64 bps of entry if the seam ran for it. **Whether it ran for PANW is NOT OBSERVED** — a non-breach evaluation leaves no trace. Re-anchors since deploy: 0.
 - **7:** per Langston, the `GEO_DROP` comparison is bounded to a matching session type. Pre-deploy regular sessions Mon 11-30 to Fri 12-04 read 0/day; the first post-deploy regular session is **Mon 12-07 14:30-21:00Z**. Read after it closes.
+
+## Dec 17 recovery of the Dec 7 observations for Step 8
+
+- **Objective 4, condition C-1 — one ACTIVE xStock copy-discriminator witness.** The PANW/USD paper position `d2703ce7-54c7-4966-9eb1-5e8b509f715d` opened Dec 7 at 06:00:28.784Z after restart 729. The `active_trade_logs.position_closed` entry links it to closed trade `3da9abd8-02c0-4f53-bb5e-1c27c3324059`. Its ACTIVE archive row 35311 has the matching stop exit at 10:51:12.402Z, ATR at open 3.123185714285711 and ATR at exit 2.1957142857 with source `mce_context`. The adjacent VTS row 35312 has the same ATRs and a distinct trade identity. Signal provenance row 371232799 provides a matching same-symbol, same-strategy context value at 10:50:02.488Z. The exact serving signal identity is unproved. Preserve C-2 and its original restart-split population.
+- **Objective 5 — ACTIVE stop exercised, same-tick branch unproved.** The PANW paper close has a 480.62 fill, 480.78 recorded exit decision price and 480.58 stored stop. The 480.10 exit price belongs to the distinct VTS trade. The archived Dec 7 stderr slice from 10:50:30Z inclusive to 10:52:30Z exclusive contains 1,171 records, 31 matching PANW or the position, including 29 `XS_FRAME` records. It contains zero `ATR_FLOOR` records. The same Dec 7 stderr archive contains NKE and VICI `ATR_FLOOR` positive controls. At serving ref `63dd2aba7a650a80b374bf67dd1190874e842c04` the ACTIVE evaluator takes the real-time position ATR and the close archive separately re-fetches position ATR. Retained state and fallback can yield the same stop. The exit and log absence support the registered no-floor metric for this trade. The exact decision-tick ATR and the branch that consumed it remain unproved.
+- **Objective 6 — volatility term still unobserved.** The PANW data prove the input was available. The retained evidence still lacks a read of the value at the divergence calculation.
+- **Objective 7 — Dec 7 regular-session result unavailable from staging retention.** The registered 14:30–21:00Z stdout window is outside the 28 currently retained stdout archives. The earliest archive is `out__2026-12-10_12-01-36.log.gz`; its first record is timestamped Dec 10 at 06:01:07Z. `STORAGE_POLICY.md` classifies PM2 stdout as rotate-and-discard. Check for an independently retained exact session extract before grading. The weekend-only read and later trading sessions cannot grade the original window.
+
+REVIEWER: claim-only · Can the PANW exit prove the ACTIVE xStock copy and evaluator branch? · The ACTIVE/VTS records and ATR values are distinguishable; same-tick branch remains unproved · re-derived y. The bounded stderr and stdout-retention checks are NOT RE-READ by a fresh internal reader. Step 8 remains partial pending Coltrane's ruling on the three objectives.
+
+### Independent replay commands
+
+Run this SQL through staging's read-only `dt-sql`:
+
+```sql
+select id, captured_at, trade_id, symbol, source, asset_class, mode, strategy, exit_reason,
+       exit_price, atr_at_exit, state_snapshot->>'atrAtOpen' as atr_at_open,
+       state_snapshot->>'atrAtExitSource' as atr_at_exit_source
+from exit_decision_archive
+where captured_at >= '2026-12-07 10:50:00+00' and captured_at < '2026-12-07 10:55:00+00'
+  and id in (35311, 35312)
+order by id;
+
+select id, position_id, trade_id, timestamp, event_type
+from active_trade_logs
+where timestamp >= '2026-12-07 10:51:11+00' and timestamp < '2026-12-07 10:51:14+00'
+  and position_id = 'd2703ce7-54c7-4966-9eb1-5e8b509f715d'
+  and event_type = 'position_closed';
+
+select id, symbol, opened_at, closed_at, close_reason, exit_decision_price, stop_loss,
+       exit_price, actual_exit_price
+from closed_trades
+where id = '3da9abd8-02c0-4f53-bb5e-1c27c3324059';
+
+select archive_id, captured_at, symbol, strategy, asset_class, ind_atr
+from signal_eval_provenance
+where captured_at >= '2026-12-07 10:50:01+00' and captured_at < '2026-12-07 10:50:05+00'
+  and archive_id = 371232799;
+```
+
+Run this read-only Python on staging for the bounded stderr slice and current stdout retention:
+
+```python
+from collections import Counter
+from glob import glob
+import gzip
+
+counts = Counter()
+with gzip.open("/var/log/dawntrader/error__2026-12-08_00-00-04.log.gz", "rt", errors="replace") as log:
+    for line in log:
+        clock = line[:19]
+        if "2026-12-07 10:50:30" <= clock < "2026-12-07 10:52:30":
+            counts["lines"] += 1
+            counts["floor"] += "ATR_FLOOR" in line
+            if "PANW" in line or "d2703ce7" in line:
+                counts["position"] += 1
+                counts["frames"] += "[XS_FRAME]" in line
+        if clock.startswith("2026-12-07") and "ATR_FLOOR" in line:
+            if "NKE/USD" in line or "VICI/USD" in line:
+                counts["controls"] += 1
+print(dict(counts))
+
+archives = sorted(glob("/var/log/dawntrader/out__*.log*"))
+print("stdout archives:", len(archives))
+if archives:
+    oldest = archives[0]
+    open_log = gzip.open if oldest.endswith(".gz") else open
+    with open_log(oldest, "rt", errors="replace") as log:
+        print(oldest, log.readline()[:26])
+```
+
+## Coltrane Step 8 ruling — Dec 17 14:22:16 UTC
+
+Exact evidence `048603a13c07e1c44c44571599c7e37359eefcca` on `review/analyst-kd165-dec17-atr`, redispatch `1583127051836334101`. Coltrane reran the staging SQL and logs. **Step 8 remains PARTIAL.**
+
+- **Objective 4 C-1 passed.** Only archive 35311 joins to the PANW paper close through the position identity. Keep it as a separate restart-729 witness. Coltrane reproduced the original C-2 split of 67/71 at restart 728 and 2/5 at 729.
+- **Objective 5 paper stop confirmed.** The position-keyed frame at 10:51:12Z shows the 480.10 bid crossing the 480.58 stop and returning `stop_hit`. The paper fill was 480.62. The separate VTS trade filled at 480.10. The log check reproduced the 1,171-line denominator and the two `ATR_FLOOR` controls. Decision-tick ATR and the TEC branch remain unobserved. Five post-deploy shadow closures in the bounded review carried positive entry ATR; zero joined to an exit archive by trade ID. Shadow exit behavior remains unproved.
+- **Objective 6 remains unobserved.** PANW's stored values imply 63.74 bps if the calculation ran. The deployed evaluator can skip before calculating sigma, and the retained statistics omit it. The review found no anchor events from deploy through the Dec 7 close and reproduced two historical auto-reanchor controls.
+- **Objective 7 remains ungradable for Dec 7.** The exact 14:30–21:00Z staging stdout aged out. A bounded search of the two Dec 7 CC-C transcript files and the repository record found the intended read but no exact session extract. Process stdout rotates out under `STORAGE_POLICY.md`. Coltrane allowed one fresh 14:30–21:00Z regular session on a verified ATR build, with complete stdout, build and restart coverage, xStock RTB population, a known `GEO_DROP` control and the matching pre-deploy comparison.
+
+### Dec 17 Objective 7 replacement read
+
+Candidate interval is Dec 17 14:30–21:00 UTC. Fixed the interval before inspecting its `GEO_DROP` outcome. Initial verification actually ran at 14:33:26 UTC. The deploy record and build ID agree on `bf656884c9523498dafe1428f7a2ea5bf43d88ba`, restart 730; PID 1798845 had started Dec 7 at 08:39:34 UTC. At 14:33:45 UTC the open stdout file's first timestamp was Dec 17 12:01:34 UTC. The ATR deployment is an ancestor, and the ATR record, ACTIVE engine and RTB producer files match the Dec 7 reviewed serving build `63dd2aba7a650a80b374bf67dd1190874e842c04`.
+
+Read after 21:00 UTC. Local wake set for 21:05 UTC (`7cd25e2e-2ce6-4d1e-a175-556365d3522f`). Reconcile the complete half-open interval across rotations, with file identity and time bounds, full build and PID/restart continuity, xStock RTB population and the actual marker at the serving writer. The serving marker logs symbol, strategy and price geometry without an asset class. Attribute any matching records through a verified class-aware source and keep ambiguous symbols unresolved. Preserve the extract and receipt before rotation. Read the matching pre-deploy regular-session comparison. A pre-session archive check of the rotation named `out__2026-12-17_12-01-14.log` returned no marker. The known genuine marker control is still owed. If continuity, qualifying population, control or the comparison cannot be verified, keep the leg ungradable and ask Coltrane for the next eligible read. The candidate carries no staging reservation.
