@@ -1,0 +1,92 @@
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL TIME ZONE 'UTC';
+SET LOCAL lock_timeout = '500ms';
+SET LOCAL statement_timeout = '5s';
+
+WITH expected_leaf(name, bounds) AS (
+    VALUES
+        ('crypto_spot_ohlc_1m_2026_11',
+         'FOR VALUES FROM (''2026-11-01 00:00:00+00'') TO (''2026-12-01 00:00:00+00'')'),
+        ('crypto_spot_ohlc_1m_2026_12',
+         'FOR VALUES FROM (''2026-12-01 00:00:00+00'') TO (''2027-01-01 00:00:00+00'')')
+),
+expected_field(name, sql_type, required) AS (
+    VALUES ('exchange', 'text', true),
+           ('symbol', 'text', true),
+           ('interval_begin', 'timestamp with time zone', true),
+           ('volume', 'numeric(28,8)', true),
+           ('trade_count', 'integer', false),
+           ('arrived_at', 'timestamp with time zone', false)
+),
+parent AS (
+    SELECT p.oid
+    FROM pg_catalog.pg_class AS p
+    JOIN pg_catalog.pg_namespace AS ns ON ns.oid = p.relnamespace
+    JOIN pg_catalog.pg_partitioned_table AS pt ON pt.partrelid = p.oid
+    JOIN pg_catalog.pg_attribute AS a ON a.attrelid = p.oid AND a.attnum = pt.partattrs[0]
+    WHERE ns.nspname = 'public' AND p.relname = 'crypto_spot_ohlc_1m' AND p.relkind = 'p'
+      AND pt.partstrat = 'r' AND pt.partnatts = 1
+      AND a.attname = 'interval_begin' AND NOT a.attisdropped
+      AND a.atttypid = 'pg_catalog.timestamptz'::regtype
+),
+routes AS (
+    SELECT expected.name, expected.bounds, p.oid AS parent_oid, c.oid AS leaf_oid
+    FROM expected_leaf AS expected
+    LEFT JOIN parent AS p ON true
+    LEFT JOIN pg_catalog.pg_class AS c
+      ON c.relnamespace = 'public'::regnamespace
+      AND c.relname = expected.name
+      AND c.relkind = 'r' AND c.relispartition
+      AND pg_catalog.pg_get_expr(c.relpartbound, c.oid) = expected.bounds
+      AND EXISTS (
+          SELECT 1 FROM pg_catalog.pg_inherits AS i
+          WHERE i.inhparent = p.oid AND i.inhrelid = c.oid AND NOT i.inhdetachpending
+      )
+)
+SELECT r.name, r.bounds, r.parent_oid, r.leaf_oid,
+       session_user AS login_role, current_user AS executing_role,
+       NOT EXISTS (
+           SELECT 1
+           FROM expected_field AS f
+           CROSS JOIN (VALUES (r.parent_oid), (r.leaf_oid)) AS target(oid)
+           LEFT JOIN pg_catalog.pg_attribute AS a
+             ON a.attrelid = target.oid AND a.attname = f.name AND a.attnum > 0 AND NOT a.attisdropped
+           WHERE a.attnum IS NULL
+              OR pg_catalog.format_type(a.atttypid, a.atttypmod) <> f.sql_type
+              OR a.attnotnull <> f.required
+              OR NOT pg_catalog.has_column_privilege(current_user, target.oid, a.attnum, 'SELECT')
+       ) AS readable_fields_match,
+       indexes.witness AS matching_indexes
+FROM routes AS r
+LEFT JOIN LATERAL (
+    SELECT jsonb_agg(
+        jsonb_build_object('parent_index', pi.relname, 'parent_index_oid', pi.oid,
+                           'leaf_index', idx.relname, 'leaf_index_oid', idx.oid,
+                           'definition', pg_catalog.pg_get_indexdef(idx.oid))
+        ORDER BY pi.relname, idx.relname
+    ) AS witness
+    FROM pg_catalog.pg_index AS li
+    JOIN pg_catalog.pg_class AS idx ON idx.oid = li.indexrelid
+    JOIN pg_catalog.pg_am AS am ON am.oid = idx.relam
+    JOIN pg_catalog.pg_inherits AS ii ON ii.inhrelid = idx.oid AND NOT ii.inhdetachpending
+    JOIN pg_catalog.pg_class AS pi ON pi.oid = ii.inhparent
+    JOIN pg_catalog.pg_index AS parent_index
+      ON parent_index.indexrelid = pi.oid AND parent_index.indrelid = r.parent_oid
+    JOIN pg_catalog.pg_attribute AS sym
+      ON sym.attrelid = r.leaf_oid AND sym.attname = 'symbol' AND NOT sym.attisdropped
+    JOIN pg_catalog.pg_attribute AS minute
+      ON minute.attrelid = r.leaf_oid AND minute.attname = 'interval_begin' AND NOT minute.attisdropped
+    WHERE li.indrelid = r.leaf_oid AND am.amname = 'btree'
+      AND li.indisvalid AND li.indisready AND li.indislive
+      AND parent_index.indisvalid AND parent_index.indisready AND parent_index.indislive
+      AND li.indpred IS NULL AND li.indexprs IS NULL AND li.indnkeyatts = 2
+      AND li.indkey[0] = sym.attnum AND li.indkey[1] = minute.attnum
+      AND (
+          (pi.relname = 'crypto_spot_ohlc_1m_symbol_interval_unique'
+           AND li.indisunique AND li.indimmediate AND parent_index.indisunique)
+          OR
+          (pi.relname = 'crypto_spot_ohlc_1m_sym_time' AND (li.indoption[1] & 1) = 1)
+      )
+) AS indexes ON true
+ORDER BY r.name;
+COMMIT;

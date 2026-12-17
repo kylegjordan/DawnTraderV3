@@ -95,3 +95,7 @@ if ((observed_symbol, observed_exchange) != (symbol, exchange)
 ```
 
 `p7a_hot_query.py` now returns those fields from the actual query's `wanted` values in each count record. `test_p7a_hot_query.mjs` executes the two exact Nov 17 crypto-perp windows and verifies the returned three in-scope quotes and the genuine adjacent empty window. It runs the alternate symbol, capture range and venue on the same leaf, gets two zero tallies in each case and confirms readback refuses all three. `test_p7a_coverage.py` additionally changes each endpoint separately. All 12 Python tests and both local PostgreSQL fixtures passed. `P7A_EXTRACTION_PLAN.md` records the revised scope binding. Operating authority stays with the separate acquisition gate.
+
+## Dec 17 bounded opening-volume metadata proposal
+
+`P7A_EXTRACTION_PLAN.md` records the frozen 42 crypto-spot product-days and 630 expected minute keys plus the separate November/December bar metadata witness. `crypto_spot_monthly_bar_metadata.txt` selects from PostgreSQL catalogs only. `test_monthly_bar_metadata.mjs` confirms the two expected attachments and rejects a detached month, the wrong index order and missing role access. Review only whether these exact bytes can witness the two monthly paths, projection and indexes for a separately cleared read-only slot. Quote planning, DDL exclusion, bar or quote acquisition and archive custody remain held.
