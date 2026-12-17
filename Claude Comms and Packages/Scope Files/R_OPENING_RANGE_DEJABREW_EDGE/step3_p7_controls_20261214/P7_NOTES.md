@@ -126,3 +126,104 @@ with URL and date.
 P7a job and receipt (instrument table per object) → P7b script (`p7_controls.py`, reusing `walk19a` and P6's fill code
 by import, not copy) → staging run under `/home/deploy/ic19c_p7/` → receipt with the §3 table filled → Langston.
 Then P11 → P8 → P10 → P9 → P12 → P13.
+
+## 7. Dec 17 design ruling and offline P7a preparation
+
+Coltrane ruled at 13:48:07 UTC on request `1583117561954828401`, graded at `0b11dc1b58aac259d8dec76f058ab4a0d2a8c28f` (CI `49206191816`, four successful jobs). P7a may prepare all discovery keys using the P4 archive integrity checks and the widened capture interval. Dec 7–11 quotes are acquired at P9, including from warm storage where hot retention has elapsed. Dec 4 stays separate. P7b requires 19c-AMD-6 in the pre-audit and a smoke test proving that the reused pricing helpers can be imported without running the CLI. The arithmetic plant adds exactly `0.001` to each eligible `PF_QQQXUSD` rule A return and uses the same resampling draws as the unplanted calculation. Require the registered shift for the target product and zero shift for every other product. Keep the approved volume read in P7a, including up to 20 strictly earlier eligible sessions per product for the frozen 80th percentile, missing-history counts, and the `#1030` perp caveat.
+
+`p7a_discovery_keys.py` reads `step3_p2_20261213/rerun2_trades.csv` and builds source-independent keys for the 18 products with a frozen discovery long. It retains the original event, no-event, and gap statuses, since a gap at the honest open does not decide availability at the shifted placebo open. A key requests a capture window but carries no assumption about quote or bar coverage. The offline census is 2,333 unique product-days through Dec 2, including 363 no-event product-days.
+
+Recomputed §2 placebo reach on these exact keys with the six SHA-256-matched P6b input bar files and the P6b exchange filter. Counted distinct minute labels only, with no price or return calculation. This is coverage of the retained P6b inputs (NOT RE-READ). A partial or empty window may require a separate bar acquisition before it can be graded.
+
+| Group | Frozen keys | Full 90 shifted bars | Partial | No bars | Full-window positive control |
+|---|---:|---:|---:|---:|---|
+| Crypto perp | 108 | 64 | 44 | 0 | PF_ETHUSD, Sep 17 |
+| Crypto spot | 298 | 239 | 49 | 10 | BTC/USD, May 1 |
+| xStock perp | 906 | 774 | 132 | 0 | PF_AAPLXUSD, Apr 29 |
+| xStock spot | 1,021 | 853 | 168 | 0 | AAPL/USD, May 1 |
+
+SPY/USD on Nov 30 had 90 observed bar labels at the honest open and 30 in the shifted window. Preserve the shifted gap rather than equating it with a no-break observation.
+
+The P6 archive filter and P6 hot query generator both accept per-key bounds. A local fixture used a retained discovery archive row captured Nov 2 at `16:00:00.733Z`. The old P4 filter dropped it and the reused P6 archive filter with the new key retained it. The generated hot predicate also selected it on a local fixture. Both widened paths excluded rows one second outside the bounds, and the hot predicate excluded a different symbol. These are selection checks. A PostgreSQL readback and manifest/source reconciliation are still due. The nominal capture envelope for the registered ten-second windows runs from open−50 seconds to open+182 minutes 36 seconds using the latest placebo decision at open+150 minutes, the 1,046-second AMD-4 bound, the +900-second spot capture offset and ten seconds to fill. Check actual measured decision instants per key before pricing. A fill window outside the capture remains an extraction gap.
+
+The retained P6 quote stream provides a direct coverage control. A read of the SHA-256-matched merged file checked all 2,320,283 rows against the frozen rerun2 keys. There were 0/363 eligible no-event keys even across their entire UTC days. By group the counts were 0/8 crypto perp, 0/22 crypto spot, 0/189 xStock perp and 0/144 xStock spot. The same read found 988/989 frozen signal keys, with `PF_AAPLXUSD` on Apr 30 the known missing signal key. These counts establish what was retained in P6. The archive and hot metadata reads below will determine candidate routes for P7a.
+
+Coltrane requested changes at 14:22:05 UTC on `6be6b93bd37c2a739863fb469cb29857baacb737`. Run the following two SELECTs together as one `dt-sql` input, with repeatable-read, read-only transaction control and UTC formatting. Accept neither result unless `dt-sql` exits successfully and both result sets parse with the expected columns. Discard partial output on any failure. A failed input is a failed read, a completed snapshot can yield an unresolved route, and a later successful exact market-row read can yield zero rows. The revision awaits exact review and a cleared read window.
+
+```sql
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL TIME ZONE 'UTC';
+
+SELECT m.source_table, m.partition_label, m.tier, m.state, m.min_ts, m.max_ts,
+       m.row_count AS manifest_row_count, m.bytes_compressed, m.completeness_basis,
+       m.checksum, m.verification_method,
+       CASE WHEN m.tier = 'cold' THEN NULLIF(m.provider_file_id, '') IS NOT NULL END
+           AS cold_version_bound,
+       e.source_row_count, e.exported_row_count, e.downloaded_row_count,
+       (e.source_table, e.partition_label, e.tier) =
+           (m.source_table, m.partition_label, m.tier) AS evidence_identity_matches,
+       e.object_checksum = m.checksum AS evidence_checksum_matches
+FROM public.data_archive_manifest AS m
+LEFT JOIN public.data_archive_exact_evidence AS e ON e.manifest_id = m.id
+WHERE m.source_table IN (
+    'crypto_perp_ticker_snap',
+    'crypto_spot_ticker_snap',
+    'xstock_perp_ticker_snap',
+    'xstock_spot_ticker_snap'
+)
+  AND m.state IN ('verified', 'active', 'migrating', 'migrated')
+  AND m.min_ts < TIMESTAMPTZ '2026-12-03 00:00:00+00'
+  AND m.max_ts >= TIMESTAMPTZ '2026-04-29 00:00:00+00'
+ORDER BY m.source_table, m.min_ts, m.partition_label, m.tier;
+
+WITH RECURSIVE wanted(source_table) AS (
+    VALUES ('crypto_perp_ticker_snap'), ('crypto_spot_ticker_snap'),
+           ('xstock_perp_ticker_snap'), ('xstock_spot_ticker_snap')
+), roots AS (
+    SELECT w.source_table, root.oid, pt.partdefid,
+           pt.partstrat = 'r' AND pt.partnatts = 1
+               AND a.atttypid = 'pg_catalog.timestamptz'::regtype
+               AND a.attname = 'captured_at' AS captured_at_range
+    FROM wanted AS w
+    JOIN pg_catalog.pg_namespace AS ns ON ns.nspname = 'public'
+    LEFT JOIN pg_catalog.pg_class AS root
+        ON root.relnamespace = ns.oid AND root.relname = w.source_table
+    LEFT JOIN pg_catalog.pg_partitioned_table AS pt ON pt.partrelid = root.oid
+    LEFT JOIN pg_catalog.pg_attribute AS a
+        ON a.attrelid = root.oid AND a.attnum = pt.partattrs[0] AND NOT a.attisdropped
+), tree(source_table, oid, depth, detach_pending, under_default) AS (
+    SELECT r.source_table, i.inhrelid, 1, i.inhdetachpending, i.inhrelid = r.partdefid
+    FROM roots AS r
+    JOIN pg_catalog.pg_inherits AS i ON i.inhparent = r.oid
+    JOIN pg_catalog.pg_class AS c ON c.oid = i.inhrelid AND c.relispartition
+    UNION ALL
+    SELECT t.source_table, i.inhrelid, t.depth + 1,
+           t.detach_pending OR i.inhdetachpending,
+           t.under_default OR i.inhrelid = pt.partdefid
+    FROM tree AS t
+    JOIN pg_catalog.pg_partitioned_table AS pt ON pt.partrelid = t.oid
+    JOIN pg_catalog.pg_inherits AS i ON i.inhparent = t.oid
+    JOIN pg_catalog.pg_class AS c ON c.oid = i.inhrelid AND c.relispartition
+)
+SELECT r.source_table, r.oid IS NOT NULL AS root_exists,
+       COALESCE(r.captured_at_range, false) AS captured_at_range,
+       ns.nspname AS leaf_schema, c.relname AS leaf_name,
+       CASE WHEN c.oid IS NOT NULL THEN pg_catalog.format('%I.%I', ns.nspname, c.relname) END
+           AS qualified_leaf,
+       t.depth, t.detach_pending, t.under_default, c.relkind AS leaf_kind,
+       pg_catalog.pg_get_expr(c.relpartbound, c.oid) AS partition_bound
+FROM roots AS r
+LEFT JOIN tree AS t ON t.source_table = r.source_table
+    AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_partitioned_table AS pt WHERE pt.partrelid = t.oid)
+LEFT JOIN pg_catalog.pg_class AS c ON c.oid = t.oid
+LEFT JOIN pg_catalog.pg_namespace AS ns ON ns.oid = c.relnamespace
+ORDER BY r.source_table, ns.nspname, c.relname;
+
+COMMIT;
+```
+
+Keep both archive tiers in the receipt. Exclude warm `migrating` and `migrated` rows as restore candidates, following the B75 chooser. A verified or active cold sibling can be a candidate, but an unbound cold version stays unresolved until there is separately verified custody. Exact-evidence identity, matching checksum and equality of source/export/download/manifest counts are required to label a copy source-count-matched. Keep absent exact proof as unverified, and flag conflicting proof or conflicting copies rather than choosing a tier. Where eligible copies agree in bounds, checksum, count and compressed bytes, use the existing warm preference. Count selected bytes once per resolved `(source_table, partition_label)`, even if more than one frozen key uses it. No storage locator or provider ID is returned.
+
+Require exactly the four named roots and their `captured_at` range-key checks before accepting the catalog census. Only schema-qualified, attached, ordinary leaves with a direct, finite, unambiguous UTC range can be matched from this catalog output. Preserve default, non-range, nested or pending-detach entries as unresolved, including a root with no supported leaves. Parse leaf bounds as `[from,to)` and intersect with each frozen key's exact inclusive `[capture_lo,capture_hi]`. Intersect archive `[min_ts,max_ts]` the same way, respecting its inclusive upper bound. An overlap proposes a route and records its covered subinterval. Retain archive/hot overlaps and uncovered sections for reconciliation and keep Dec 4 and Dec 7–11 out of this acquisition. Before extraction, repeat the selected route checks against current attachment, bounds, lifecycle and evidence. A subsequent exact product-and-window read and object integrity checks establish coverage. This window would authorize only the two metadata reads.
+
+Offline execution of the pinned SQL in an isolated PostgreSQL fixture (PGlite 0.6.3) returned both expected result sets. Four in-scope manifest rows survived six seeded rows. The migrated warm and active cold pair stayed visible, the cold binding was a boolean, and the fixture distinguished missing proof, matching counts and checksum, and a mismatched count and checksum. The four named roots included a missing root and an empty range root. The five seeded leaves covered a qualified direct range, default, list, nested and pending-detach case. An inserted write was denied by the read-only transaction and a broken second SELECT failed the input. This proves SQL behavior on the fixture. The staging catalog and grants, archive contents and per-key route assignments are still unverified.
