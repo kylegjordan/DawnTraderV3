@@ -1165,3 +1165,7 @@
 | 2026-12-17T22:38Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 2026-12-17T22:34:51Z | 1-system-manual/pm/archive/register/2026-12.md (463d732d6) |
 | 2026-12-17T22:38Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 2026-12-17T22:34:51Z | 1-system-manual/pm/archive/register/2026-12.md (463d732d6) |
 | 2026-12-17T22:39Z | plan | Record 99a Step 5 completion, approved 112 wait-fill with 124b return, and Infra observation positions | 1583241914893996204 | - |
+| 2026-12-17T22:46Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now (rewritten | 1583252868217966733 | 1-system-manual/pm/archive/board/2026-12.md (6de53ac23) |
+| 2026-12-17T22:46Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1583252868217966733 | 1-system-manual/pm/archive/register/2026-12.md (6de53ac23) |
+| 2026-12-17T22:46Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 1583253876750942453 | 1-system-manual/pm/archive/register/2026-12.md (6de53ac23) |
+| 2026-12-17T22:47Z | register | Recorded the Opening Range 19c conditional catalog read and ANALYST row 112 scope dispatch; P10 reads, 124b return and existing staging gates remain. | 1583252868217966733 | - |
