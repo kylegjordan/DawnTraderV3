@@ -126,3 +126,60 @@ with URL and date.
 P7a job and receipt (instrument table per object) → P7b script (`p7_controls.py`, reusing `walk19a` and P6's fill code
 by import, not copy) → staging run under `/home/deploy/ic19c_p7/` → receipt with the §3 table filled → Langston.
 Then P11 → P8 → P10 → P9 → P12 → P13.
+
+## 7. Dec 17 design ruling and offline P7a preparation
+
+Coltrane ruled at 13:48:07 UTC on request `1583117561954828401`, graded at `0b11dc1b58aac259d8dec76f058ab4a0d2a8c28f` (CI `49206191816`, four successful jobs). P7a may prepare all discovery keys using the P4 archive integrity checks and the widened capture interval. Dec 7–11 quotes are acquired at P9, including from warm storage where hot retention has elapsed. Dec 4 stays separate. P7b requires 19c-AMD-6 in the pre-audit and a smoke test proving that the reused pricing helpers can be imported without running the CLI. The arithmetic plant adds exactly `0.001` to each eligible `PF_QQQXUSD` rule A return and uses the same resampling draws as the unplanted calculation. Require the registered shift for the target product and zero shift for every other product. Keep the approved volume read in P7a, including up to 20 strictly earlier eligible sessions per product for the frozen 80th percentile, missing-history counts, and the `#1030` perp caveat.
+
+`p7a_discovery_keys.py` reads `step3_p2_20261213/rerun2_trades.csv` and builds source-independent keys for the 18 products with a frozen discovery long. It retains the original event, no-event, and gap statuses, since a gap at the honest open does not decide availability at the shifted placebo open. A key requests a capture window but carries no assumption about quote or bar coverage. The offline census is 2,333 unique product-days through Dec 2, including 363 no-event product-days.
+
+Recomputed §2 placebo reach on these exact keys with the six SHA-256-matched P6b input bar files and the P6b exchange filter. Counted distinct minute labels only, with no price or return calculation. This is coverage of the retained P6b inputs (NOT RE-READ). A partial or empty window may require a separate bar acquisition before it can be graded.
+
+| Group | Frozen keys | Full 90 shifted bars | Partial | No bars | Full-window positive control |
+|---|---:|---:|---:|---:|---|
+| Crypto perp | 108 | 64 | 44 | 0 | PF_ETHUSD, Sep 17 |
+| Crypto spot | 298 | 239 | 49 | 10 | BTC/USD, May 1 |
+| xStock perp | 906 | 774 | 132 | 0 | PF_AAPLXUSD, Apr 29 |
+| xStock spot | 1,021 | 853 | 168 | 0 | AAPL/USD, May 1 |
+
+SPY/USD on Nov 30 had 90 observed bar labels at the honest open and 30 in the shifted window. Preserve the shifted gap rather than equating it with a no-break observation.
+
+The P6 archive filter and P6 hot query generator both accept per-key bounds. A local fixture used a retained discovery archive row captured Nov 2 at `16:00:00.733Z`. The old P4 filter dropped it and the reused P6 archive filter with the new key retained it. The generated hot predicate also selected it on a local fixture. Both widened paths excluded rows one second outside the bounds, and the hot predicate excluded a different symbol. These are selection checks. A PostgreSQL readback and manifest/source reconciliation are still due. The nominal capture envelope for the registered ten-second windows runs from open−50 seconds to open+182 minutes 36 seconds using the latest placebo decision at open+150 minutes, the 1,046-second AMD-4 bound, the +900-second spot capture offset and ten seconds to fill. Check actual measured decision instants per key before pricing. A fill window outside the capture remains an extraction gap.
+
+The proposed metadata-only statement below follows the manifest state filter in `b75-rehydrate.ts`. Pair it with a fresh hot-partition census before assigning keys. Retain the proven source basis, checksum and counts, preserve any warm/cold overlap for explicit resolution, and mark unmatched keys as gaps. Use the resulting unique object count and compressed bytes to plan the restore. The statement awaits exact review and a cleared read window.
+
+```sql
+SELECT source_table, partition_label, tier, state, min_ts, max_ts,
+       row_count, bytes_compressed, completeness_basis, checksum
+FROM public.data_archive_manifest
+WHERE source_table IN (
+    'crypto_perp_ticker_snap',
+    'crypto_spot_ticker_snap',
+    'xstock_perp_ticker_snap',
+    'xstock_spot_ticker_snap'
+)
+  AND state IN ('verified', 'active', 'migrating', 'migrated')
+  AND min_ts < TIMESTAMPTZ '2026-12-03 00:00:00+00'
+  AND max_ts >= TIMESTAMPTZ '2026-04-29 00:00:00+00'
+ORDER BY source_table, min_ts, partition_label, tier;
+```
+
+```sql
+SELECT parent.relname AS source_table,
+       child.relname AS hot_partition,
+       pg_get_expr(child.relpartbound, child.oid) AS partition_bound
+FROM pg_catalog.pg_inherits AS inheritance
+JOIN pg_catalog.pg_class AS parent ON parent.oid = inheritance.inhparent
+JOIN pg_catalog.pg_class AS child ON child.oid = inheritance.inhrelid
+JOIN pg_catalog.pg_namespace AS parent_schema ON parent_schema.oid = parent.relnamespace
+WHERE parent_schema.nspname = 'public'
+  AND parent.relname IN (
+    'crypto_perp_ticker_snap',
+    'crypto_spot_ticker_snap',
+    'xstock_perp_ticker_snap',
+    'xstock_spot_ticker_snap'
+)
+ORDER BY parent.relname, child.relname;
+```
+
+Restrict the returned bounds to the frozen discovery keys. A partition only identifies a candidate hot route. A later exact key-and-window census must verify whether the rows are there. The proposed read window covers these two metadata statements only.
