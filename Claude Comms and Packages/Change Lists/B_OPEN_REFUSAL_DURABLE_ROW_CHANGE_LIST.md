@@ -221,3 +221,13 @@ Each pinned text this batch changed. The only fences whose asserted shape grew a
 9. **The CONSUMPTION_FRESHNESS re-ruling** (§10a).
 10. **Storage totals exclude REFUSED** (§7).
 11. **Not unit-tested:** the real-Postgres insert of a REFUSED row. The enum value and columns are proven only by the migration's own assertions at deploy.
+
+## Dec 17 joint Step 6 readiness with row 8b
+
+Shared `27835861797545b4b984aa7c897801c8a281b3b5` contains both Step 5 pins. The three reviewed forward migrations are byte-identical to the combined review base `39e08ee945587b4d6ad885bbcd1d9da86c5cfacd`. Of the 44 runtime, migration and analysis paths gathered from the two implementation series, the migration manifest, the retention sweep and the active execution engine differ from that base. Outcome Corpus Capture changes the shared engine file (`43135352f`). Verify the selected cutoff and every intervening owner change before the slot.
+
+Staging last deployed `bf656884c9523498dafe1428f7a2ea5bf43d88ba`, restart 730. The Dec 17 read found 13 pending manifest entries for this shared head, including the two 8a migrations, the 8b extension and the expired Bar Availability R2'' start migration. The ledger returned 234 applied SQL names, including the serving NetEV refusal migration control. Both historical applied names outside this manifest appear in the checked-in `scripts/dt-deploy-allowed-orphans.txt`. At booking, repeat the complete pending and unmatched-migration census, reconcile the installed allowlist against the exact target and fallback, and confirm the installed deploy tool with INFRA.
+
+Read-only schema baseline at 2026-12-17T14:18:02Z: `execution_attempt_audit` had 0 of the 13 row 8a columns and 0 of the 14 row 8b columns, with the existing `decision` column present as a control. Its enum contained `OPENED` and `BLOCKED`, and the 8a retention seed was absent. The constant read returned the existing Bar Availability start as a control. After the joint deploy, expect all 27 columns, the three enum labels including `REFUSED`, and a positive numeric retention seed at wildcard scope. The migration seeds 45 for a new entry and preserves any existing valid value.
+
+Return after NEW row 9j and PM's joint slot, with exact reviewed green CI and an observation-window census. Re-register the stale row before the joint evidence read. The 8a rollback rebuilds the enum and deletes REFUSED rows. Export those rows before any approved schema rollback and account for the 8b epoch boundary under its reviewed rollback. Step 7 needs the attempted-refusal identity within one boot, a qualifying retention sweep, and row 8b's session NULL rates by class and migrate-to-restart epoch gap.
