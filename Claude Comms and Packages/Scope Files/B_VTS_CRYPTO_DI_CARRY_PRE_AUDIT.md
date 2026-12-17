@@ -142,6 +142,162 @@ Basis (B_EPOCH_PARITY_FENCE_PRE_AUDIT.md:231, P7.2): `db-migrate` sets `dawntrad
 7. A library's own behaviour: N/A — no library call changes.
 8. Files outside the TypeScript programs (`scripts/`): `git grep -E "getIdealPoolPairs|propagatedDi|realDiAtOpen" <ref> -- scripts` returns two hits, both text in `scripts/inventory/items_v3.json` (a plan-item description), no code; `scripts/dt-deploy.sh` read for the migrate-then-restart order (§2.9). The migration and its tests are covered by the fence tests. Inside the programs but outside the pair path: `server/scripts/audit_bluechip_inclusion.ts` and `diagnostic-11.4G.ts` call `getCurrentScanBatch` directly, not `getIdealPoolPairs`, so they are unaffected. One more direct consumer of the batch, not of the hand-off: `server/routes/vts.ts:1417` reads `getCurrentScanBatch('paper')` for a route; unaffected. **Knob scope:** the kernel knobs are wildcard-only on staging (`*/*/*/*`, read 2026-12-14 via `dt-sql`), so no per-class override can mask the change.
 
+### AUDIT AIDS RUN — retrospective amendment, 2026-12-17 UTC
+
+Coltrane requested this amendment at 21:47:50 UTC on `1583238895737249843`. The original Step 2 audit body was introduced in `3f88e4dc4` and approved on `31de9010a` (Langston `1582005309927596084`). The tool runs below took place on Dec 17. The original observation and approval dates remain attached to their own evidence.
+
+**Exact objects.** Clean original code baseline `996a226b109e31f267a360c3e47d0bc0f6bfd71e` and clean landed Step 5 ref `c6f6f7ed78a1858bc81a7fb25cc973015faf38a3`. Both working tree phases checked `git status --porcelain` and `git rev-parse HEAD` before and after the runs. Coltrane’s reviewed replacement `d47c904d68e2b41b2f9e0226777ead9e8ef5d641` and the landing share the same original audit blob, `9300003ef32ea5c3b9c7a6af47f3ab11219171d5`. The Steps 4 and 5 path rosters match across 11 paths. Ten resulting blobs are identical, and the same A9 record was appended to the newer Deploy Windows register. The four-code-file statement in the original introduction describes its own baseline comparison. The final roster below includes all eight implementation and test files and all three records.
+
+#### Commands, headers and search populations
+
+For every symbol row the exact commands are `node scripts/crew-tooling/code-refs.mjs SYMBOL --file FILE` and `node scripts/crew-tooling/census.mjs --symbol SYMBOL --file FILE`, substituting the two table fields verbatim. The two start times are shown in command order. All commands returned 0.
+
+| Tree | SYMBOL | FILE | Starts, UTC | Printed census header |
+|---|---|---|---|---|
+| Baseline | `getIdealPoolPairs` | `server/services/vts-runner.ts` | 22:39:08Z / 22:39:08Z | `CENSUS getIdealPoolPairs at 996a226b1 (working tree)` |
+| Baseline | `fx5Scanner` | `server/services/fx5-scanner.ts` | 22:39:37Z / 22:40:08Z | `CENSUS fx5Scanner at 996a226b1 (working tree)` |
+| Baseline | `activeFilterPool` | `server/services/active-filter-pool.ts` | 22:40:09Z / 22:40:37Z | `CENSUS activeFilterPool at 996a226b1 (working tree)` |
+| Baseline | `decideMakerTaker` | `server/core/math/maker-taker-decision.ts` | 22:41:00Z / 22:41:23Z | `CENSUS decideMakerTaker at 996a226b1 (working tree)` |
+| Baseline | `computeNetExpectancyKernel` | `server/core/calculations/net-expectancy-kernel.ts` | 22:41:23Z / 22:41:51Z | `CENSUS computeNetExpectancyKernel at 996a226b1 (working tree)` |
+| Baseline | `stampInput` | `server/services/input-provenance.ts` | 22:42:13Z / 22:42:36Z | `CENSUS stampInput at 996a226b1 (working tree)` |
+| Baseline | `insertOpenTrade` | `server/services/vts-trade-persistence.ts` | 22:42:36Z / 22:43:00Z | `CENSUS insertOpenTrade at 996a226b1 (working tree)` |
+| Baseline | `checkCalibrationEpochLedger` | `server/startup/calibration-epoch-ledger-check.ts` | 22:43:13Z / 22:43:26Z | `CENSUS checkCalibrationEpochLedger at 996a226b1 (working tree)` |
+| Landed | `getIdealPoolPairs` | `server/services/vts-runner.ts` | 22:44:03Z / 22:44:03Z | `CENSUS getIdealPoolPairs at c6f6f7ed7 (working tree)` |
+| Landed | `VtsPoolPair` | `server/services/vts-runner.ts` | 22:44:19Z / 22:44:31Z | `CENSUS VtsPoolPair at c6f6f7ed7 (working tree)` |
+
+- **Baseline code-refs JSON header** `{"tool": "code-refs.mjs", "tool_version": "1.0", "root": "C:\\DawnTraderV3-new", "ts_version": "5.6.3", "tsconfigs": ["tsconfig.json", "server/tsconfig.json", "(test files added)"], "program_files": 1457}` with the row’s `SYMBOL` printed in `symbol`. The clean HEAD is recorded above because the JSON has no ref field.
+- **Landed code-refs JSON header** `{"tool": "code-refs.mjs", "tool_version": "1.0", "root": "C:\\DawnTraderV3-new", "ts_version": "5.6.3", "tsconfigs": ["tsconfig.json", "server/tsconfig.json", "(test files added)"], "program_files": 1459}` with the row’s `SYMBOL` printed in `symbol`. The clean HEAD is recorded above because the JSON has no ref field.
+
+| Tree | Exact table command | Start, UTC | Printed `population.ref` | Text hits / files scanned |
+|---|---|---|---|---|
+| Baseline | `node scripts/crew-tooling/census.mjs --table calibration_epoch_boundaries --json` | 22:43:27Z | `996a226b1 (working tree)` | 14 / 1198 |
+| Baseline | `node scripts/crew-tooling/census.mjs --table vts_open_trades --json` | 22:43:40Z | `996a226b1 (working tree)` | 101 / 1198 |
+| Landed | `node scripts/crew-tooling/census.mjs --table calibration_epoch_boundaries --json` | 22:44:33Z | `c6f6f7ed7 (working tree)` | 14 / 1200 |
+| Landed | `node scripts/crew-tooling/census.mjs --table vts_open_trades --json` | 22:44:48Z | `c6f6f7ed7 (working tree)` | 101 / 1200 |
+
+Table mode searched `shared/schema.ts` and `shared/diagnostic-schema.ts` for declarations and found neither table there. The Git SQL files below establish the schema. The table pass searches text across its selected source and script files, keeps comments, marks same-line SQL keywords and misses computed names. It excludes the `drizzle/migrations` tree. The type-aware pass excludes `scripts/` and cannot follow the table’s raw SQL.
+
+`code-refs` `unresolved_surfaces` (verbatim, applies to each corresponding run above):
+
+```text
+raw SQL strings (table and column names in sql`...` or text queries)
+string-keyed access (obj[name], route strings, config keys, JSON)
+dynamic import() with a computed path, require() of a computed path
+JavaScript (.mjs/.js/.cjs) anywhere, and shell, Python and systemd files: none is in either TypeScript program. scripts/ holds most of the JavaScript, including the crew tooling itself
+TypeScript outside both tsconfig includes (client/src, shared, server): scripts/ is the largest (about 40 files), then docs/, e2e/, tests/, types/, chaplet/, diagnostics/ and the root config files (drizzle, vite, vitest, playwright, tailwind); and server/legacy and build output, excluded
+```
+
+Symbol census `cannot see` (verbatim, applies to each corresponding run above):
+
+```text
+  - raw SQL strings (table and column names in sql`...` or text queries)
+  - string-keyed access (obj[name], route strings, config keys, JSON)
+  - dynamic import() with a computed path, require() of a computed path
+  - JavaScript (.mjs/.js/.cjs) anywhere, and shell, Python and systemd files: none is in either TypeScript program. scripts/ holds most of the JavaScript, including the crew tooling itself
+  - TypeScript outside both tsconfig includes (client/src, shared, server): scripts/ is the largest (about 40 files), then docs/, e2e/, tests/, types/, chaplet/, diagnostics/ and the root config files (drizzle, vite, vitest, playwright, tailwind); and server/legacy and build output, excluded
+  - import() with a computed path, and require() of a computed path (no edge in the reach graph)
+  - routes reached by HTTP string (an API path is reach by request, not by import)
+  - systemd units and cron on a host but not in this repo; PM2 runs dist/ build output, mapped back to server/index.ts by assumption
+  - entry points not using .start / setInterval / cron.schedule / cron.createTask / cronRegistry.register (setTimeout chains, event listeners, queue consumers)
+```
+
+JSON table census `unresolved_surfaces` (verbatim, applies to each corresponding run above):
+
+```text
+type-aware uses: --path and --table run no language-server search, so readers of the target are seen only as import edges (leg 2) or raw text (--table)
+string-keyed access (obj[name], route strings, config keys, JSON)
+shell, Python and systemd files are read for entry-point lines only, never as importers
+import() with a computed path, and require() of a computed path (no edge in the reach graph)
+routes reached by HTTP string (an API path is reach by request, not by import)
+systemd units and cron on a host but not in this repo; PM2 runs dist/ build output, mapped back to server/index.ts by assumption
+entry points not using .start / setInterval / cron.schedule / cron.createTask / cronRegistry.register (setTimeout chains, event listeners, queue consumers)
+```
+
+#### Symbol and reach dispositions
+
+Each row accounts for the declaration, reference files and reach leads for that command pair. Counts are type-aware uses, including imports or test references where reported. Baseline paths are at the baseline ref. The census includes files containing the declaration in its reach list.
+
+| Target | Uses | Evidence and disposition |
+|---|---:|---|
+| Baseline `getIdealPoolPairs` | 1 | Definition `vts-runner.ts:3300` and sole caller `:5632`. Followed from two `validPairs` pushes to the cycle (§§2.2–2.3). The `:6481` interval reaches the cycle, `:6554` only sets the VTS service flag, and `index.ts:990` imports the rehydration function. The latter two reach leads do not establish cycle entry. |
+| Baseline `fx5Scanner` | 14 | `vts-runner.ts:79,3305,5644,5764` are import, hand-off batch, cycle diagnostic and cycle metadata reads. `fx5-scanner.ts:1904` exports the producer. `fx5-scanner-bootstrap.ts:25–26` starts it and `fx5-scanner.ts:513` starts its clock. `routes.ts` and `routes/vts.ts` are API/status/config references. `audit_bluechip_inclusion.ts` and `diagnostic-11.4G.ts` are stand-alone direct scanner reads. The route and the two scripts are outside this hand-off even when the import reach tool cannot find their entry. |
+| Baseline `activeFilterPool` | 73 | Followed the singleton declaration and `vts-runner.ts:71,3359` to `getActivePool('paper')`, its expiry prune and the cold push. `fx5-scanner.ts` publishes or checks scanner snapshots. Separate production consumers are `routes.ts`, active execution, guardrail policy, market indicators, market scanner, signal orchestrator and unified filter gateway. `index.ts` starts the pool, its `:112` interval emits telemetry, and `clear-routines.ts` does cleanup. REB harness/certification and the Price Side quote-admission, symbol-class identity and Reorg B3 test files exercise their own readers. None of those hits makes a second VTS pair writer. |
+| Baseline `decideMakerTaker` | 41 | `vts-runner.ts:89,2205` identify the crypto VTS caller and `maker-taker-decision.ts:279` is the definition. `eval-cycle.ts:72,859` is the xStock sibling. RTB, fill economics and signal orchestrator calls belong to the separate trading path. The xStock signed-fees, P19-B7.2 maker/taker, P19-B7.2d xStock and P19-B8.5c units files are tests. The xStock sibling is real even though the import graph lists it as unreached. |
+| Baseline `computeNetExpectancyKernel` | 29 | `maker-taker-decision.ts:47,350,375` imports and calls the definition at `net-expectancy-kernel.ts:91` for both maker and taker. Followed through `vts-runner.ts:2178,2205–2224` and verified the strong-trend and DI arms (§2.5). `expectancy.ts`, fill economics and signal orchestrator are separate callers. P19-B7.1 ranking, P19-B7.2 maker/taker and Reorg B3 are test consumers. Their existence does not make them downstream of the changed pair. |
+| Baseline `stampInput` | 18 | `input-provenance.ts:28` defines defaulting. Runner import plus shadow `:1146–1147`, crypto `:2572–2573`, and xStock `:5290–5291` are all accounted for in §§2.3–2.4. `active-execution-engine.ts` stamps a separate path. The Outcome Corpus P3 test is a provenance control, not a writer. |
+| Baseline `insertOpenTrade` | 11 | Followed runner `:1207,2737,5396,5548` to shadow, main crypto, xStock and maker-twin calls, plus persistence `:509` bootstrap, through the single production insert at `vts-trade-persistence.ts:185–209` (§2.4). Fence VTS policy, B79 VTS persistence and Reorg B4 shadow isolation are tests. The cohort predicate still separates the crypto main and twin opens from bootstrap, shadow and xStock. |
+| Baseline `checkCalibrationEpochLedger` | 20 | `b72-warmup.ts:257–258` imports and calls the boot gate. `calibration-epoch-ledger-check.ts:189–211,266` trace the DB join and invoked check (§2.9). Fence ledger, rollback boot and rollback integration tests exercise good/refusing inputs. These are boot and fixture leads, and do not show the current staging ledger. |
+| Landed `getIdealPoolPairs` | 1 | Definition at `vts-runner.ts:3305` and cycle caller `:5646`. Both producers now copy finite DI, and the typed consumer is at `:6121`. The loop at `:6495` is relevant. The lifecycle setter at `:6568` and the rehydrate import at `index.ts:990` still have the baseline disposition. |
+| Landed `VtsPoolPair` | 3 | Declaration `vts-runner.ts:3296`, return type `:3305` and both branch arrays `:3321,3369`. Hand-read the spread to `:5646`, the `pair.di` signal argument and the diagnostic. The same three reach leads above arise from the containing file. |
+
+**Table hits, both refs.** The 14 `calibration_epoch_boundaries` text hits comprise the boot gate (`calibration-epoch-ledger-check.ts:3,194,304`), deploy migration/ledger checks (`dt-deploy.sh:17,350,399,414`), migration-session commentary (`db-migrate-session.ts:9`) and six deploy-window fixture references. The boot join and deploy checks are leads for §2.9. The session comment and fixture references describe migration mechanics without creating a runtime writer. The exact forward and rollback SQL and their test fixtures need the separate object read above the manifest boundary.
+
+The 101 `vts_open_trades` hits at each ref include 56 lines marked by the SQL-keyword heuristic. Persistence owns the open insert and its updates, rehydration and bootstrap reads. The runner hits describe those calls and their error, replay or metadata paths. `server/index.ts` is the boot/rehydration surface. `routes.ts` and `routes/vts.ts` are API reads, `asset-name-resolver.ts` is a symbol lookup, and `vts-rail-reporting.ts` reads durable close state. `exit-strategy-replay-service.ts` and `factor-replay-core.ts` read historical state. `archive-count-estimate.ts`, `partition-exporter.ts` and `b75-retention-sweep.ts` concern archival or closed-row retention. Price cache, session lifecycle and VTS service references document existing market-data, reconciliation and identity dependencies. The analysis SQL/Python (B1250, VTS Replay Gaps, xStock Fee Contract, cohort composition, IR, KD-121 and KD-170) and Venue Quiet Alerting verification SQL are offline readers. Comments and diagnostics are text hits only. At both refs `git grep -ni -E 'INSERT[[:space:]]+INTO[[:space:]]+vts_open_trades' <ref> -- server scripts drizzle` finds the production insert at `vts-trade-persistence.ts:191` and test assertions on the insert string. The production hit confirms that the grep detects the known writer. The cohort conclusions still come from the writer/caller trace in §2.4.
+
+#### History for each landed path
+
+Each run used `node scripts/crew-tooling/history.mjs "FILE" --ref c6f6f7ed78a1858bc81a7fb25cc973015faf38a3`, substituting the full path from its printed header below. History reads the named Git object and performs no fetch. All runs returned 0.
+
+```text
+22:44:59Z
+HISTORY 1-system-manual/DEPLOY_WINDOWS.jsonl at c6f6f7ed78a1858bc81a7fb25cc973015faf38a3 (c6f6f7ed78a1; no fetch performed): 116 commits, 106 attributed to 35 batches, 10 unattributed
+22:45:02Z
+HISTORY Claude Comms and Packages/Change Lists/B_VTS_CRYPTO_DI_CARRY_STEP4_CHANGE_LIST.md at c6f6f7ed78a1858bc81a7fb25cc973015faf38a3 (c6f6f7ed78a1; no fetch performed): 1 commits, 1 attributed to 1 batches, 0 unattributed
+22:45:03Z
+HISTORY Claude Comms and Packages/Scope Files/B_VTS_CRYPTO_DI_CARRY_PRE_AUDIT.md at c6f6f7ed78a1858bc81a7fb25cc973015faf38a3 (c6f6f7ed78a1; no fetch performed): 2 commits, 2 attributed to 1 batches, 0 unattributed
+22:45:06Z
+HISTORY drizzle/migrations/2026-12-14-b-vts-crypto-di-carry-epoch-rollback.sql at c6f6f7ed78a1858bc81a7fb25cc973015faf38a3 (c6f6f7ed78a1; no fetch performed): 1 commits, 1 attributed to 1 batches, 0 unattributed
+22:45:07Z
+HISTORY drizzle/migrations/2026-12-14-b-vts-crypto-di-carry-epoch.sql at c6f6f7ed78a1858bc81a7fb25cc973015faf38a3 (c6f6f7ed78a1; no fetch performed): 1 commits, 1 attributed to 1 batches, 0 unattributed
+22:45:07Z
+HISTORY drizzle/migrations/MANIFEST.txt at c6f6f7ed78a1858bc81a7fb25cc973015faf38a3 (c6f6f7ed78a1; no fetch performed): 191 commits, 153 attributed to 91 batches, 38 unattributed
+22:45:08Z
+HISTORY server/services/vts-runner.ts at c6f6f7ed78a1858bc81a7fb25cc973015faf38a3 (c6f6f7ed78a1; no fetch performed): 327 commits, 174 attributed to 89 batches, 153 unattributed
+22:45:09Z
+HISTORY server/tests/integration/b-rollback-epoch-forward-db.test.ts at c6f6f7ed78a1858bc81a7fb25cc973015faf38a3 (c6f6f7ed78a1; no fetch performed): 9 commits, 9 attributed to 2 batches, 0 unattributed
+22:45:10Z
+HISTORY server/tests/unit/b-rollback-epoch-forward-fence.test.ts at c6f6f7ed78a1858bc81a7fb25cc973015faf38a3 (c6f6f7ed78a1; no fetch performed): 8 commits, 8 attributed to 3 batches, 0 unattributed
+22:45:11Z
+HISTORY server/tests/unit/b-vts-crypto-di-carry-epoch.test.ts at c6f6f7ed78a1858bc81a7fb25cc973015faf38a3 (c6f6f7ed78a1; no fetch performed): 1 commits, 1 attributed to 1 batches, 0 unattributed
+22:45:12Z
+HISTORY server/tests/unit/b-vts-crypto-di-carry.test.ts at c6f6f7ed78a1858bc81a7fb25cc973015faf38a3 (c6f6f7ed78a1; no fetch performed): 1 commits, 1 attributed to 1 batches, 0 unattributed
+```
+
+Printed history limits (verbatim, applies to each corresponding run above):
+
+```text
+not covered: batch-ids only in commit bodies; issues citing the component by prose name, not file name; history before the first commit of the path; phase-scoped sub-batch ids (e.g. P19-B8.5l): the parent-document fallback matches only B<number> ids; ledger rows are matched by BASENAME, so a duplicated basename (index.ts, types.ts, friction.ts and others) cites every file of that name; former names are proven by one rename (paper-portfolio-manager.ts); multi-hop renames are not tested
+```
+
+| Path or path group | History disposition |
+|---|---|
+| `DEPLOY_WINDOWS.jsonl` | `3f88e4dc4` opens the row and `c6f6f7ed7` adds its A9 record. Compared the exact appended record between `d47c904d6` and the landing, including absence of edits to prior records. Other window owners and the #1249 reference have separate registrations and supply no authority for row 99a. |
+| `B_VTS_CRYPTO_DI_CARRY_STEP4_CHANGE_LIST.md` | The single landing provides reviewed R2 scope and verification. Use it for what landed and the original review refs with their separate approvals. |
+| `B_VTS_CRYPTO_DI_CARRY_PRE_AUDIT.md` | `3f88e4dc4` supplies the original audit, and `c6f6f7ed7` carries the A9 and implementation refinements. The original blob at `31de9010a` and the landed blob belong to their own dates. |
+| Forward SQL | Row 99a introduces the file. Read the actual fence history, single class-local boundary and atomic registration, and compare the two lineage fixtures. |
+| Rollback SQL | Row 99a introduces the operator-run successor. Read its owned boundary and failure paths. There is no forward manifest entry for this file. |
+| `MANIFEST.txt` | Followed Fence A/A2, the Outcome Corpus predecessors and row 99a's forward entry to the exact order. The #1008 deploy-control lead led to the separate guard read. The #441 storage citation and two deletion-log citations are unrelated migrations/cleanup. Remaining historical batch entries are other manifest changes. The manifest is a registration source and only a measured staging read can establish application. |
+| `vts-runner.ts` | Followed the carry intent at #500/`3aab09d99`, loader provenance `30ca69712`, the serving-to-baseline decision-path confounders in §2.6, Outcome Corpus stamps and current row 99a. Other ledger/rename/commit results concern sibling batches or other seams of the runner. Reviewed the exact before/after functions and persistence path rather than assigning behavior from subject attribution. The tool shows 40 of 153 unattributed rows in text mode. The unprinted rows support no absence claim, and the complete scoped Git diff is the change control. |
+| `b-rollback-epoch-forward-db.test.ts` | The earlier rollback suite, including `a59b27f40`, supplies the reusable PostgreSQL fixture. The row 99a additions exercise staged and bootstrap lineage, rollback and transaction-marker controls. Fixture results are offline evidence. |
+| `b-rollback-epoch-forward-fence.test.ts` | The rollback batch introduces the fence and row 99a updates its exact lists. The Open Refusal Durable Row entry concerns an existing related fence population and adds no DI writer. |
+| `b-vts-crypto-di-carry-epoch.test.ts` | Row 99a adds source/manifest and lineage guards. Followed through to the underlying SQL and integration fixtures. |
+| `b-vts-crypto-di-carry.test.ts` | Row 99a adds both loader arms, absence and nonfinite controls, and kernel behaviour controls. A12 live cold-start verification remains owed. |
+
+#### Eight manual blind-spot checks
+
+1. **Lists that must agree.** Compared the runner's shared `VtsPoolPair` field list with both producers and the signal and diagnostic consumers at landed `vts-runner.ts:3296–3303,3350–3352,3383–3386,6121,6443–6444`. Compared the forward filename against `MANIFEST.txt:285` and the forward SQL's own `_migrations` registration at `:75`. The operator rollback is tracked and absent from the forward manifest. SQL and manifest checks supplement the symbol and table searches.
+2. **Literal copies.** Reconciled the rollback sets in `b-rollback-epoch-forward-fence.test.ts:76–94` with the tracked SQL files and the manifest. The test names 14 epoch-mention rollbacks and 10 epoch-moving rollbacks. The forward-file controls keep 13 pre-ledger writers and three differently classified nonwriters. The old summary comment grouping 16 files provides no writer count. The class-local 8→9 staging path, the 6→7 fresh-bootstrap path, and the corresponding rollback advances were read from both SQL files and compared with the fixture assertions in the three migration test files in the history table.
+3. **Properties and fields.** Hand-read `ScanBatchPair.di` (`fx5-scanner.ts:281`), its `di: s.DI` producer (`:1893`), the `ActiveFilteredPair` snapshot (`active-filter-pool.ts:52`), and the baseline producer omissions (§2.3). Landed `vts-runner.ts:3352` and `:3386` retain finite values on both paths. The consumer at `:6121` and diagnostic at `:6443–6444` use the typed field. The `insertOpenTrade` calls and twin spread were traced through the shared writer (§2.4).
+4. **Sibling producers.** No UI label or panel changes. The two sibling `validPairs` producers are both covered by the landed unit tests. Separately traced `realDiAtOpen` through the main crypto writer, the inherited maker twin, the active-pipeline shadow and the xStock registration path before assigning the crypto decision population (§2.4).
+5. **What a site means.** A type-aware hit on the scanner, routes or a persistence writer establishes visibility. The hand-read branches in §§2.2–2.5 and §2.11 establish whether that use supplies the crypto kernel. `stampInput` treats defined values as measured, and the DI calculator can produce 50 on short history. The landed transfer requires finite DI and the registered witness excludes exact 0 and 50. Pattern-only zero and scanner floors remain documented in §2.11 using the Dec 14 readings. The archived database measurements and xStock positive control in §2.4 retain their original times. No staging sample was collected by this amendment.
+6. **Error paths.** Compared the baseline and landed `getIdealPoolPairs` catch arms returning `[]`, scanned absent/nonfinite inputs on both landed paths, and followed SQL lineage refusals to transaction abort and the deploy guard. The independently started cold-pool path still needs its live A12 witness. The legacy-write distinction immediately below limits what the original gap count can establish.
+7. **Library behavior.** Existing TypeScript and PostgreSQL dependencies suffice. Read the migration marker's primary key and conflict-safe post-script insert in `scripts/db-migrate.ts:66–70,193–194`, plus the paired SQL transaction and the marker/interruption controls. A second runner insert after the atomic forward marker is a no-op on conflict. The operator rollback advance and ledger write share their own transaction.
+8. **Files outside the TypeScript programs.** The symbol search excludes `scripts/`, shell, Python, SQL, host units and cron. Compared the exact manifest and tracked forward and rollback SQL and hand-read build → migration → restart in `scripts/dt-deploy.sh:530–542` and the boot check in `server/startup/b72-warmup.ts:257–258`. The direct `getCurrentScanBatch` consumers in the two `server/scripts` diagnostics and the VTS route bypass the changed hand-off. A Git text read of `scripts/` found the historical inventory descriptions named in §2.11. The inventory script suite was left idle. The active runtime ledger, independently approved deploy instructions and operating state are outside this source rerun.
+
+**Correction to the §2.9 gap interpretation.** `bf656884c:server/services/vts-trade-persistence.ts:138–160` omits `calibration_epoch` from the `INSERT`. Its pre-restart writer, if still the old serving build and able to write after Fence A applies, takes Fence A's database default **0** (`2026-12-07-b-epoch-parity-fence-a.sql:110–113`), even after the epoch constant reaches 9. The landed writer explicitly inserts the resolved epoch (`vts-trade-persistence.ts:185–209`). A different previously serving writer or removal of the default requires a fresh read of that exact build and schema. Keep the registered post-restart epoch-9 population and the separately reported epoch-9-without-provenance count. For the actual migration/restart gap, first pin the serving writer, schema and UTC migration/restart interval. If evidence exists, report interval rows by persisted epoch and provenance (including 0). The already registered epoch-9 count alone cannot cover all legacy opens. This source correction carries no live claim and leaves the Step 7 rule in §2.12 intact.
+
+`REVIEWER: claim-only · which relevant files and writer behaviours could the original audit and the landed source checks miss? · HIT: final file roster, migration marker path, legacy write default and epoch-gap sensitivity · re-derived y at the named Git objects.`
+
 ### 2.12 STUDY_FRAMEWORK record (short form — a bounded correctness check)
 Registered 2026-12-14T03:05:33Z, before any post-deploy row exists.
 - **Question / decision:** does the crypto VTS kernel receive the scanner's real DI after the fix? Decision: Step 7 PASS closes OBJ-4; FAIL reopens Step 3.
