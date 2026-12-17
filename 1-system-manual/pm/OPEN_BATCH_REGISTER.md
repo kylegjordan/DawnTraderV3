@@ -35,7 +35,7 @@ Date column = last dated evidence I could find. "UNKNOWN" = I could not establis
 | B-RULES-1e | Crew tooling rules work. | Step 2 · parked | Return: after live (`PRE_LIVE_SPRINT.md`) | `ba57362fd` 2026-08-30; MASTER_PLAN §3 |
 | B-MEASURE-GATE (legs beyond leg 2) | Further measurement-gate hooks beyond the closed leg 2. | Step 2 · parked | Return: after live (`PRE_LIVE_SPRINT.md`) | `574167f23` 2026-09-02 (leg 2 closed); MASTER_PLAN §3 |
 | B-TICKER-OUTAGE-HOLD (row 119a) | Hold xStock ticker ticks through outages. | no Step commit · waiting | Waits on NEW's row 119 fix (MASTER_PLAN §2 OLD item 4) | MASTER_PLAN §2; no `B-TICKER-OUTAGE-HOLD` commit subject |
-| B-VTS-REPLAY-GAPS | Nightly VTS replay stops mislabelling open trades. | Step 6 · staging preflight | Eligible aggregate, Entry Gate verdict and PM staging slot; OLD covers W51 governance while waiting | 2026-12-17, Discord 1583118065543938169 and 1583118337817321555 |
+| B-VTS-REPLAY-GAPS | Nightly VTS replay stops mislabelling open trades. | Step 6 · staging preflight | Approved OPEN disposition 09ca882d is first in the shared queue. Keep 8eeae64e active through placement and checker readback. Return to Step 6 after Entry Gate D, INFRA tool release and PM exact staging slot | Dec 17 Coltrane 17:26:15Z and Discord 1583173751938490409 |
 
 Open rows: 6
 
@@ -43,8 +43,8 @@ Open rows: 6
 
 | batch id | what it is for | step N of 11 | waiting on | last evidence |
 |---|---|---|---|---|
-| B-VTS-CRYPTO-DI-CARRY (row 99a) | Give crypto VTS trades the real DI from the FX5 scanner. | Step 3 · implementation | Langston Step 2 PROCEED retained; completes Step 5 before returning to row 103 | 2026-12-17, Discord 1583118623428317326 and 1582005309927596084 |
-| B-ENTRY-GATE (#1224) | Entry refused when the price has moved too far or profit after fees is not positive. | P7 Step 11 closed · parent open | Return: NEW item 1. Increment D P6/P8 exact qualification and independent verification remain. The one-use staging decision and KD-185 order still apply | Dec 17 `80bbcd963`, CI `50095557602`, Discord `1583152599509504222` |
+| B-VTS-CRYPTO-DI-CARRY (row 99a) | Give crypto VTS trades the real DI from the FX5 scanner. | Step 3 · implementation | Langston Step 2 PROCEED retained. Return to local 836e55396 when guarded publication is available. Completes Step 5 before row 103 returns | Dec 17 Discord 1583163524014678069 |
+| B-ENTRY-GATE (#1224) | Entry refused when the price has moved too far or profit after fees is not positive. | P7 Step 11 closed · parent open | Return: NEW item 1. D-only draft saved after guard timeout. Exact publication, fresh evidence, review and CI remain due before the one-use staging decision. KD-185 order still applies | Dec 17 `80bbcd963`, local tree `76fc2bad`, Discord `1583163524014678069` |
 | B-ACCUMULATION-GATE (row 125) | Define what data the calibration cells may count. | Step 11 · observation (Part A); Part B waiting | Part B after row 100 (NEW item 2) | `eaf55026b` 2026-12-07 |
 | B-RTB-PROMOTION-RETRY-STORM (2a, row 9j, #1136) | Hold, classify, charge or park a refused promotion. | Step 5 done (plan) · waiting | Return: NEW item 3, KD-185 staging order, held deploy | `84fbe7558` 2026-12-04 (latest Step commit: Step 4) |
 | B-TEC-PRIME-BOOT-RACE (2b, row 172, #1053) | Paper engine checks exits before TEC settings load; fix the order. | Step 5 done · waiting | Return: NEW item 3, KD-185 staging order, held deploy | `22942b742` 2026-12-04 (Step 5) |
@@ -69,7 +69,7 @@ Open rows: 15
 | B-XSTOCK-BAR-AVAILABILITY (#707) | Know whether xStock bars were available when decisions were made. | Step 10 · observation | Grade 12-10 00:15Z then Step 11 (ANALYST item 1) | `57403d7d5` 2026-11-24 |
 | B-XSTOCK-INTAKE-SELF-RECOVERY (KD-183) | xStock intake recovers itself. | Step 8 · observation | Drill 12-10 after 00:45Z (ANALYST item 1) | `20a252236` 2026-12-04 |
 | B-COST-ENV-CAPTURE | Cost environment capture. | Step 10 · observation | Armed read 2027-01-04, alert `4a698c60` (ANALYST item 8) | `399d6fb0f` 2026-12-04 |
-| P19-B-DROUGHT-2 (row 124b) | Drought batch 2. | Step 2 · capacity census approved, full pilot held | ANALYST item 2. Capacity-only candidate Dec 18 14:30–15:30Z after PM conflict check, registered window and crew notice. Full pilot returns with exact timing and cleanup evidence | Dec 17 Coltrane 15:44:38Z at `e4cd41fab`, Discord request `1583147276447260835` |
+| P19-B-DROUGHT-2 (row 124b) | Drought batch 2. | Step 2 · offline fixture and observer prep, full pilot held | ANALYST item 2. Dec 18 14:30–15:30Z capacity-only window drafted pending shared publication and no-restart notice. Full pilot returns with exact timing and cleanup evidence | Dec 17 Coltrane 16:47:56Z at `1b3af13b`, Discord request `1583163157591888023` |
 | B-XSTOCK-SCAN-STALLS (KD-226) | Find why xStock scans pass their 25 s limit and the engine freezes 10 s or more. | no Step commit · waiting | Immediately after 124b closes (ANALYST item 3) | MASTER_PLAN §2; no commit subject |
 | B-PAPER-CONFIRMATION-RUN (row 156) | Paper confirmation run. | Step 1 (r2) · active (wait-fill) | ANALYST item 5; Step 2 after 8c | `05b0f5de8` 2026-12-07 |
 | B-OPEN-REFUSAL-DURABLE-ROW (8a) | Preserve the evidence for why an open was refused. | Step 6 · joint staging preflight | Return with 8b after NEW row 9j and a PM staging slot | S9 ANALYST chat msg_06fecd6aefa27f83016b23e6cf33f887d283c6d552aec5edca |
@@ -89,10 +89,10 @@ Open rows: 17
 
 | batch id | what it is for | step N of 11 | waiting on | last evidence |
 |---|---|---|---|---|
-| B-TOKEN-WATCH-FOLLOWUP-MEMORY | Token-watch follow-up runs and memory. | Step 9 · observation | Grade 12-12 06:00Z (INFRA item 1; over-cap tolerated, KD-217) | `423b2eca0` 2026-12-07 |
+| B-TOKEN-WATCH-FOLLOWUP-MEMORY | Token-watch follow-up runs and memory. | Step 9 · observation | P10 HOLD after the latest memory-limit failure and skipped summary. Next natural reads Dec 17 18:01:06Z and 18:12Z. Keep alerts active. Return to 19c between reads | Dec 17 Discord `1583168610602319953` and `1583170089623232716` |
 | B-HELSINKI-DISK-RETENTION | Helsinki disk retention. | Step 6 (plan) · observation window | Item 9 window 12-11 05:38Z to 12-13 05:54Z (INFRA item 2) | `f3a7c153a` 2026-12-06 (latest Step commit: Step 3) |
 | R-KRAKEN-OPENING-RANGE (19a) | Opening Range research (edge-finding method, KD-216). | Step 2 · active | Acquisition by Dec 9 00:00Z; OLD holds custody, expiry Dec 11 (INFRA item 3) | `a813e885a` 2026-12-03 |
-| R-OPENING-RANGE-DEJABREW-EDGE (19c) | Early edge read on Opening Range and DejaBrew. | Step 3 · P7a metadata receipt passed, preparing extraction | Prepare the separate extraction package for review. Actual archive or market-row reads and P7b pricing retain their own gates | Coltrane 2026-12-17 15:35:08Z at `9b8e5e110`, Discord request 1583144685587927296 |
+| R-OPENING-RANGE-DEJABREW-EDGE (19c) | Early edge read on Opening Range and DejaBrew. | Step 3 · P7a offline extraction correction passed review | Advance the offline operating proof and wait for exact CI. Actual archive or market-row reads and P7b pricing retain their own gates | Coltrane 2026-12-17 17:20:45Z at `539506c25`, CI `50111684586`, Discord 1583172610491949088 |
 | B-TOKEN-WATCH | Token-watch free-tier capture / research. | Step 7 · parked (after live) | Return: after live | MASTER_PLAN §3; INFRA item 3 |
 | B-BIRTHCAP-OFF-GUARD (19b) | Verify the birth-cap off guard. | Step 7 · observation | Return from row 19c for the recorded observation and reviewer grade; deadline Dec 20 00:00Z | 2026-12-17, Discord 1583120148640833697 |
 | B-LEARNING-SYSTEM-CENSUS (row 77) | Learning-system census. | no Step commit · waiting | INFRA item 7, after row 78 census | MASTER_PLAN §2; no commit subject |

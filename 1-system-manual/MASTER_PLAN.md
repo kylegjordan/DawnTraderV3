@@ -37,7 +37,7 @@ Status is as of 2026-12-06 ~20:40Z. EARLY = allowed by section 3. Each session w
 - Standing with ANALYST: KD-48 weekly four-gate watch.
 
 ### NEW Claude (CC-B)
-1. `B-ENTRY-GATE` P7 Step 11 observation closed on Dec 17 at `80bbcd963`; the parent remains open for independently verified increment D P6/P8. Prepare the isolated D candidate and fallback for a separate, one-use staging decision. KD-185 and row 9j successors remain held.
+1. `B-ENTRY-GATE` P7 Step 11 observation closed on Dec 17 at `80bbcd963`; the parent remains open for independently verified increment D P6/P8. The isolated D draft and incumbent fallback are verified in the owner record. Publish the exact candidate through the approved guard for review and CI before the one-use staging decision. KD-185 and row 9j successors remain held.
 2. Row 125 `B-ACCUMULATION-GATE` — define what data the calibration cells may count. EARLY. **Part A Step 11 confirmed, in Observation** (`eaf55026b`); Part B after row 100.
 3. Staging deploys held in the KD-185 staging order, all at Step 5 done: 2a `B-RTB-PROMOTION-RETRY-STORM` (9j), 2b `B-TEC-PRIME-BOOT-RACE` (172), 2c `B-DB-REACHABILITY-ALERT` (59g4), 2d `B-DB-UNREACHABLE-POSTURE` (59g4a).
 4. `B-PRICE-FEED-COVERAGE` item 3 and the reconnect / paper-close probe. OBJ-5 Step 7. **Held:** needs Infra's install after 12-08 09:00Z and a released restart.
@@ -48,7 +48,7 @@ Status is as of 2026-12-06 ~20:40Z. EARLY = allowed by section 3. Each session w
 
 ### ANALYST Claude (CC-C)
 1. Dated reads protected: 196a `B-XSTOCK-ATR-RECORD` Step 7 (xStock cells after 12-07 reopen); alert `e0fbfef7` read from 12-07 14:30Z; `B-XSTOCK-BAR-AVAILABILITY` grade 12-10 00:15Z then Step 11; KD-183 `B-XSTOCK-INTAKE-SELF-RECOVERY` drill 12-10 after 00:45Z.
-2. Row 124b `P19-B-DROUGHT-2` — **Step 2**; the four questions settled by the group (KD-225). The read-only capacity census was approved Dec 17, with Dec 18 14:30–15:30Z a candidate pending PM's conflict recheck, registered window and crew notice. The full pilot returns after exact timing and cleanup evidence.
+2. Row 124b `P19-B-DROUGHT-2` — **Step 2**; the four questions settled by the group (KD-225). Advance the Coltrane-approved offline fixture and observer prep. Dec 18 14:30–15:30Z is the capacity-only candidate pending published register and no-restart notice. The full pilot returns after exact timing and cleanup evidence.
 3. `B-XSTOCK-SCAN-STALLS` (KD-226) — find why xStock scans run past their 25-second limit and why the engine freezes for 10 seconds or more. Immediately after 124b closes.
 4. Row 17 KD-210 xStock sided birth (levels + EV gate), after 196a and `B-XSTOCK-SCAN-STALLS` close, before KD-164. Its Step 2 carries a census of every remaining midpoint use that decides a trade (KD-202).
 5. Row 8 `B-PAPER-STANDARD-REGISTRATION` (registration with Langston) and row 156 `B-PAPER-CONFIRMATION-RUN` Step 1 design; then 8 → 8a → 8b → 8c (`B-PAPER-WINDOW-FREEZE-GUARD`, before row 156 Step 2). EARLY. **In work as wait-fill while 124b waits for its 12-07 15:00Z dry run** (scopes `15550702a`, `aabf5ecf1`; ANALYST `1579252896069845026`).

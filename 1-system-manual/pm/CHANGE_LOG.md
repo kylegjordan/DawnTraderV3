@@ -1115,3 +1115,12 @@
 | 2026-12-17T16:35Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude | 2026-12-17T16:33Z S9: 80bbcd963 and Coltrane 15:44:38Z | 1-system-manual/pm/archive/register/2026-12.md (642525ae3) |
 | 2026-12-17T16:35Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude | 2026-12-17T16:33Z S9: Coltrane 15:44:38Z | 1-system-manual/pm/archive/register/2026-12.md (642525ae3) |
 | 2026-12-17T16:36Z | plan | Refresh the Entry Gate P7 closure and remaining increment D qualification, and the 124b capacity-only candidate and full-pilot return. Owner order is unchanged. | 80bbcd963; Coltrane 2026-12-17T15:44:38Z | - |
+| 2026-12-17T17:30Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-17T17:30:00Z | 1-system-manual/pm/archive/board/2026-12.md (9c06ed0dc) |
+| 2026-12-17T17:33Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § OLD Claude | 1583163157591888023 | 1-system-manual/pm/archive/register/2026-12.md (9c06ed0dc) |
+| 2026-12-17T17:33Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude | 1583163157591888023 | 1-system-manual/pm/archive/register/2026-12.md (9c06ed0dc) |
+| 2026-12-17T17:33Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § INFRA | 1583172610491949088 | 1-system-manual/pm/archive/register/2026-12.md (9c06ed0dc) |
+| 2026-12-17T17:33Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude | 1583163524014678069 | 1-system-manual/pm/archive/register/2026-12.md (9c06ed0dc) |
+| 2026-12-17T17:33Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude | 1583163524014678069 | 1-system-manual/pm/archive/plan/2026-12.md (9c06ed0dc) |
+| 2026-12-17T17:33Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude | 1583163157591888023 | 1-system-manual/pm/archive/plan/2026-12.md (9c06ed0dc) |
+| 2026-12-17T17:35Z | plan | Refresh NEW guard recovery and the approved 124b split while preserving owner order | 1583163157591888023 | - |
+| 2026-12-17T17:35Z | register | Draft the Dec 18 14:30–15:30 UTC capacity-only window. Publication and crew notice remain due | 1583163157591888023 | - |
