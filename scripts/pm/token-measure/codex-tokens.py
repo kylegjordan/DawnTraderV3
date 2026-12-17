@@ -23,15 +23,18 @@ THREADS = {
 SAVE, CI, COMMS = 'git save/sync', 'CI', 'comms (Discord, wake watcher)'
 CHAINS = {SAVE, CI, COMMS}
 WRAPPER = re.compile(r'chores/(?:stage|commit-push|ci-wait|post|rearm-watcher)\.sh')
-CI_WRAPPER = re.compile(r'chores/ci-wait\.sh\b[^\r\n]*?\b([0-9a-f]{40})\b')
+CI_WRAPPER = re.compile(
+    r"""(?:bash(?:\.exe)?[ \t]+)?(?P<path_quote>["']?)[\w./\\:-]*chores/ci-wait\.sh(?P=path_quote)"""
+    r"""[ \t]+(?P<sha_quote>["']?)(?P<sha>[0-9a-f]{40})(?P=sha_quote)(?:[ \t]+\d+)?"""
+    r"""(?:[ \t]+\|\|[ \t]+true)?"""
+)
 CI_WRAPPER_ERROR = re.compile(r'\bCHORE-FAIL ci-wait stage=[a-z-]+:')
-CI_GREEN = re.compile(r'^CI GREEN 4/4 ([0-9a-f]{40})\s*$', re.M)
-CI_JOBS = {'TypeScript Check (baseline gate)', 'Test Suite', 'Build', 'Docker Build'}
 PUSH = re.compile(r'git push|chores/commit-push\.sh')
 POST = re.compile(r'cc-send|discord-cc-bridge\.py"? send|chores/post\.sh')
 CLASSIFIER = Path(__file__).with_name('clsdef.py')
 classifier = {}
 exec(CLASSIFIER.read_text(encoding='utf-8').split('tot=collections.Counter()', 1)[0], classifier)
+ci_green_refs = classifier['ci_green_refs']
 
 
 def open_db(path):
@@ -66,22 +69,15 @@ def read_rollout(path, start, end):
     return totals, settings
 
 
-def ci_green(output, sha):
-    lines = output.splitlines()
-    for index, line in enumerate(lines[4:], 4):
-        if (match := CI_GREEN.fullmatch(line)) and match[1] == sha:
-            if set(lines[index - 4:index]) == {f'{job}\tsuccess' for job in CI_JOBS}:
-                return True
-    return False
-
-
 def scan_commands(rows):
     attempts, direct, failures, upper = defaultdict(Counter), set(), set(), set()
     ci_due = False
     repair_open = set()
     ci_repairs = set()
     for turn, command, failed, output in rows:
-        chain = classifier['cat']('Bash', {'command': command})
+        ci_failure = CI_WRAPPER_ERROR.search(output)
+        green_refs = ci_green_refs(output)
+        chain = CI if ci_failure or green_refs else classifier['cat']('Bash', {'command': command})
         if repair_open:
             upper.add(turn)
         if chain not in CHAINS:
@@ -89,17 +85,17 @@ def scan_commands(rows):
         direct.add(turn)
         sent = chain == COMMS and POST.search(command) and not failed
         pushed = chain == SAVE and PUSH.search(command) and not failed
-        ci_wait = CI_WRAPPER.search(command)
-        wrapper_failed = failed or (ci_wait and CI_WRAPPER_ERROR.search(output))
-        if wrapper_failed and WRAPPER.search(command):
+        # A combined shell result does not identify which invocation failed.
+        ci_wait = CI_WRAPPER.fullmatch(command.strip())
+        if ci_failure or (failed and WRAPPER.search(command)):
             repair_open.add(chain)
             failures.add(turn)
             if chain == CI:
-                ci_repairs.add(ci_wait[1] if ci_wait else None)
+                ci_repairs.add(ci_wait['sha'] if ci_wait else None)
         elif sent or pushed:
             repair_open.discard(chain)
-        elif chain == CI and ci_wait and ci_green(output, ci_wait[1]):
-            ci_repairs.discard(ci_wait[1])
+        elif chain == CI and ci_wait and ci_wait['sha'] in green_refs:
+            ci_repairs.discard(ci_wait['sha'])
             if not ci_repairs:
                 repair_open.discard(CI)
         if pushed:
@@ -165,7 +161,7 @@ def self_test():
     assert sum(totals[turn]['gross'] for turn in direct | repairs) == 300
     wait = f'bash chores/ci-wait.sh {"a" * 40}'
     other_wait = f'bash chores/ci-wait.sh {"b" * 40}'
-    jobs = '\n'.join(f'{job}\tsuccess' for job in sorted(CI_JOBS))
+    jobs = '\n'.join(sorted(classifier['CI_SUCCESS_ROWS']))
     rows = [('failed', wait, True, 'CHORE-FAIL ci-wait stage=timeout: still running'),
             ('unrelated', 'gh run list --repo example/unrelated', False, ''),
             ('other_ref', other_wait, False, f'{jobs}\nCI GREEN 4/4 {"b" * 40}'),
@@ -177,8 +173,54 @@ def self_test():
             ('after', 'rg baseline', False, '')]
     _, _, failures, repairs, pending = scan_commands(rows)
     assert failures == {'failed', 'masked'} and repairs == {'repair'} and not pending
+    variable_wait = 'bash chores/ci-wait.sh "$sha" || true'
+    rows = [('save', 'git push', False, ''),
+            ('masked_variable', variable_wait, False, 'CHORE-FAIL ci-wait stage=superseded: cancelled with no jobs'),
+            ('repair', 'rg timeout', False, ''),
+            ('literal_success', wait, False, f'{jobs}\nCI GREEN 4/4 {"a" * 40}'),
+            ('audit', 'rg ledger', False, '')]
+    attempts, _, failures, repairs, pending = scan_commands(rows)
+    assert attempts['masked_variable'][CI] == 1
+    assert failures == {'masked_variable'} and repairs == {'repair', 'audit'} and pending == {CI}
+    assert CI_WRAPPER.fullmatch(f'{variable_wait}; printf %s {"a" * 40}') is None
+    assert CI_WRAPPER.fullmatch(f'bash "chores/ci-wait.sh" \'{"a" * 40}\'')['sha'] == 'a' * 40
+    for primary_wait in ('bash chores/ci-wait.sh "$sha"', wait, 'bash "$ci_wait" "$sha"'):
+        rows = [('save', 'git push', False, ''),
+                ('fallback', f'{primary_wait} || {other_wait}', False,
+                 f'CHORE-FAIL ci-wait stage=superseded: cancelled with no jobs\n{jobs}\nCI GREEN 4/4 {"b" * 40}'),
+                ('repair', 'rg timeout', False, ''),
+                ('literal_success', other_wait, False, f'{jobs}\nCI GREEN 4/4 {"b" * 40}'),
+                ('audit', 'rg ledger', False, '')]
+        attempts, _, failures, repairs, pending = scan_commands(rows)
+        assert attempts['fallback'][CI] == 1
+        assert failures == {'fallback'} and repairs == {'repair', 'audit'} and pending == {CI}
+    _, _, failures, repairs, pending = scan_commands([
+        ('failed', 'bash "$ci_wait" "$sha"', False, 'CHORE-FAIL ci-wait stage=timeout: still running'),
+        ('audit', 'rg ledger', False, '')])
+    assert failures == {'failed'} and repairs == {'audit'} and pending == {CI}
+    expanded_wait = 'bash "$ci_wait" "$sha" || true'
+    genuine_green = f'{jobs}\nCI GREEN 4/4 {"a" * 40}'
+    attempts, direct, failures, _, _ = scan_commands([
+        ('save', 'git push', False, ''),
+        ('success', expanded_wait, False, genuine_green),
+    ])
+    assert attempts['success'][CI] == 1 and 'success' in direct and not failures
+    _, direct, _, _, _ = scan_commands([
+        ('save', 'git push', False, ''),
+        ('false_green', expanded_wait, False, genuine_green.replace('Docker Build\tsuccess', 'Docker Build\tskipped')),
+    ])
+    assert 'false_green' not in direct
+    _, _, failures, repairs, pending = scan_commands([
+        ('failed', wait, True, 'CHORE-FAIL ci-wait stage=timeout: still running'),
+        ('expanded_success', expanded_wait, False, genuine_green),
+        ('audit', 'rg ledger', False, ''),
+    ])
+    assert failures == {'failed'} and repairs == {'audit'} and pending == {CI}
     print('PASS: one turn with 4 requests costs 400, one with 1 costs 100, adding the repair costs 300 total; repeated response counted once')
     print('PASS: unrelated, wrong-SHA, masked, quiet and stale-green waits keep the repair open; exact-SHA four-job evidence closes it')
+    print('PASS: a masked shell-variable wait counts the attempt and keeps unresolved repair usage for ledger audit')
+    print('PASS: mixed CI-wait results retain unresolved repair usage across a green retry of the fallback SHA')
+    print('PASS: a complete expanded-path success counts as a CI attempt while repair closure still requires a direct wait')
 
 
 def main():
