@@ -97,3 +97,23 @@ Proof run 2026-12-16 ~14:45Z: Claude default reproduces the baseline exactly (at
 - Coltrane's 2026-12-17T14:24:49Z replay had 79 CI attempts and 16 mistakes. The earlier reader labeled one run canceled before any jobs as a 17th mistake, enough to trip the 16.40 limit. `chains.py` now reports the wrapper's exit-6 result separately, outside the mistake numerator. A non-cancel no-job failure remains a mistake in the planted control. Reconcile any established cause separately against the ledger.
 - `codex-tokens.py` records a wrapper failure even when a compound command returns zero or a shell prefix precedes the marker. CI repair clears only on all four success rows followed by `CI GREEN 4/4 <same SHA>` without a wrapper failure. The sensitivity retains the following repair turn after masked, quiet or stale-summary output and excludes the unrelated turn after a genuine exact-SHA green retry. The earlier 400, 100 and 300 fixture controls still apply.
 - Re-run `chains.py --self-test` and `codex-tokens.py --self-test`, then grade the matched baseline. Keep collecting S9 records. Step 8 follows the exact r7 Step 4 ruling.
+
+## r8 — retain masked waits with shell-expanded refs
+
+- Coltrane's 2026-12-17T14:44:08Z replay found a masked failure in `ci-wait.sh "$sha" || true`. The output reported the wrapper failure, but the command had no literal SHA and the meter lost the repair.
+- Detect the wrapper failure independently of SHA extraction. An unresolved CI repair remains open for ledger audit even after another wait provides genuine green evidence for a literal SHA. The control confirms the CI attempt, the failure turn and the repair usage all remain attributed.
+
+## r9 — keep composite wait failures unresolved
+
+- Coltrane's 2026-12-17T14:58:32Z replay combined a canceled variable wait and a green fallback wait in a single shell result. R8 linked the cancellation to the fallback's literal SHA, which could clear the repair on a later pass of that ref alone.
+- Require exactly one wait invocation before linking a shell result to a SHA. Multiple waits in one result preserve the failed attempt and subsequent repair usage for the ledger audit without pairing it to any one ref. Replay covers both a variable-first fallback and a literal-first fallback.
+
+## r10 — link a failure only to a direct, literal wait
+
+- Coltrane's 2026-12-17T15:06:49Z replay hid the first wrapper path and SHA in shell variables. A fallback to a known SHA could still be the only literal wrapper found in the command, so counting names was insufficient.
+- Link a repair to a SHA only when the whole command identifies one direct wait with a literal SHA. Support a direct wait with an optional timeout or `|| true`. Other commands that produce a wrapper failure marker carry an unresolved CI repair. Test a fully variable command, a variable wrapper followed by a literal fallback, the prior fallback forms and a direct exact-SHA retry.
+
+## r11 — count failures when the wait command uses shell variables
+
+- Coltrane's 2026-12-17T15:13:49Z replay passed the r10 token meter and found that the pause measure still dropped a CI failure when both the wrapper path and SHA were shell variables.
+- Read the wrapper's CI failure marker before filtering by command text. The regression uses the same event shape and counting function as the transcript readers. For both literal and variable-path waits it counts 79 attempts, giving 16 mistakes plus one cancellation for a canceled run and 17 mistakes for a startup failure.

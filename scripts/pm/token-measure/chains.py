@@ -36,14 +36,15 @@ ENV=re.compile(r'timed out|Connection (reset|refused|closed)|Could not resolve|F
 INTENT=re.compile(r'\bSTOP #|AssertionError|\bassert\b')
 SEARCH=re.compile(r'^\s*(grep|rg|diff|cmp|test|\[|which|command -v)\b')
 CHORE_FAIL=re.compile(r'\bCHORE-FAIL ([\w-]+) stage=([a-z-]+):')
+CI_FAIL=re.compile(r'\bCHORE-FAIL (ci-wait) stage=([a-z-]+):')
 def text(x):
     c=x.get('content')
     if isinstance(c,list): c=' '.join(i.get('text','') for i in c if isinstance(i,dict))
     return c or ''
-def sort(cmd,res):
+def sort(cmd,res,marker=None):
     # Langston r3 M-4 (1582679575559675993): the chore scripts stamp their own cause, CHORE-FAIL <script> stage=<name>
     # (_ledger.sh:14). Read the stamp, not the prose: the same event must sort the same way before and after the install.
-    m=CHORE_FAIL.search(res)
+    m=marker or CHORE_FAIL.search(res)
     if m:
         script,s=m.groups()
         if script=='ci-wait' and s=='superseded':
@@ -62,6 +63,43 @@ def sort(cmd,res):
     return 'mistake'
 
 
+def measure(sources):
+    calls=collections.Counter()
+    errors=collections.defaultdict(collections.Counter)
+    turns=collections.defaultdict(set)
+    done=collections.Counter()
+    samples=[]
+    for source in sources:
+        stream=None
+        ci_open=False
+        for file,turn,command,failed,result in source:
+            if file!=stream:
+                stream=file
+                ci_open=False
+            ci_failure=CI_FAIL.search(result)
+            chain=CI if ci_failure else cat('Bash',{'command':command})
+            if chain not in MECH:
+                continue
+            turns[chain].add(turn)
+            calls[chain]+=1
+            if failed or ci_failure:
+                cause=sort(command,result,ci_failure)
+                errors[chain][cause]+=1
+                if chain==SAVE:
+                    samples.append((command[:160].replace('\n',' '),result[:220].replace('\n',' '),cause))
+            if chain==SAVE and PUSH.search(command) and not failed:
+                done[SAVE]+=1
+                ci_open=True
+            if chain==CI and ci_open:
+                done[CI]+=1
+                ci_open=False
+            if chain==COMMS and POST.search(command) and not failed:
+                done[COMMS]+=1
+            if chain==DEP and 'dt-deploy' in command and not failed:
+                done[DEP]+=1
+    return calls,errors,turns,done,samples
+
+
 if '--self-test' in sys.argv:
     wait=f'bash chores/ci-wait.sh {"a"*40}'
     cancellation='CHORE-FAIL ci-wait stage=superseded: run 1 cancelled with no jobs'
@@ -73,11 +111,26 @@ if '--self-test' in sys.argv:
     limit=expected+2*expected**0.5
     assert faults.count('mistake') <= limit < (faults+['mistake']).count('mistake')
     assert (faults+[sort(wait,cancellation)]).count('mistake')==16
-    print('PASS: 79 attempts, 16 mistakes under the limit, one cancelled CI run classified separately')
+    events=[]
+    for index in range(79):
+        events.append(('fixture',index,'git push',False,''))
+        if index < 78:
+            failure=index < 16
+            output='CHORE-FAIL ci-wait stage=usage: bad SHA' if failure else ''
+            events.append(('fixture',index,wait,failure,output))
+    variable_wait='bash "$ci_wait" "$sha" || true'
+    startup_failure='CHORE-FAIL ci-wait stage=no-jobs: startup_failure'
+    for command in (wait,variable_wait):
+        for output,mistakes,cancelled in ((cancellation,16,1),(startup_failure,17,0)):
+            replay=events+[('fixture',78,command,False,output)]
+            counted,errors,_,completed,_=measure([replay])
+            assert counted[CI]==completed[CI]==79
+            assert errors[CI]['mistake']==mistakes
+            assert errors[CI]['ci-cancelled-before-jobs']==cancelled
+    print('PASS: 79 attempts for both literal and variable-path waits; cancellation = 16 mistakes + 1 cancellation; startup failure = 17 mistakes')
     sys.exit(0)
 
-calls=collections.Counter(); err=collections.defaultdict(collections.Counter); turns=collections.defaultdict(set)
-done=collections.Counter(); samples=[]; files=0
+files=0
 # KD-246 (Kyle 2026-12-16): the measure must read BOTH crews. --crew claude (default, reproduces the 12-01..12-07
 # baseline) | codex | both. Each source yields the same event: (stream, turn, command, is_error, result text).
 CREW=sys.argv[sys.argv.index('--crew')+1] if '--crew' in sys.argv else 'claude'
@@ -131,21 +184,7 @@ def codex_events():
     r=f"Exit code {rc}\n{d.get('aggregatedOutput') or ''}" if e else (d.get('aggregatedOutput') or '')
     yield th,tu,d.get('command',''),e,r
 srcs={'claude':[claude_events],'codex':[codex_events],'both':[claude_events,codex_events]}[CREW]
-for src in srcs:
-  stream=None; ci_open=False
-  for f,t,c,e,r in src():
-    if f!=stream: stream=f; ci_open=False
-    k=cat('Bash',{'command':c})
-    if k not in MECH: continue
-    turns[k].add(t); calls[k]+=1
-    marker=CHORE_FAIL.search(r)
-    if e or (marker and marker[1]=='ci-wait'):
-      cl=sort(c,r); err[k][cl]+=1
-      if k==SAVE: samples.append((c[:160].replace('\n',' '),r[:220].replace('\n',' '),cl))
-    if k==SAVE and PUSH.search(c) and not e: done[SAVE]+=1; ci_open=True
-    if k==CI and ci_open: done[CI]+=1; ci_open=False
-    if k==COMMS and POST.search(c) and not e: done[COMMS]+=1
-    if k==DEP and 'dt-deploy' in c and not e: done[DEP]+=1
+calls,err,turns,done,samples=measure(source() for source in srcs)
 print(f'crew {CREW} · window {S}..{E} · streams read {files} (Claude transcript files / Codex threads in the four building folders; turns outside the window are skipped)')
 print('chain | completed attempts | Bash calls | turns | errors: mistake / traffic / environment / intentional / probe | newly caught (exits 73/74/78; reported, not judged) | CI cancelled before jobs (exit 6) | calls per attempt | turns per attempt | mistakes per 100 attempts')
 print('A chain with 0 completed attempts prints n/a: no measurement, not a rate of 0.')
