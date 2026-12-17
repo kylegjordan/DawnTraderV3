@@ -16,11 +16,11 @@
 
 > The master plan wins if this copy differs. Your rows not yet in §2 stay in `SPRINT_TO_LIVE_PLAN.md` under your owner tag until PM places them. The older order blocks this replaces (calibration-first r4 copy, the 2026-11-04 order, the pre-sprint list and the derived queue) are in git at `f18350544`.
 
-1. Protected: `B-TOKEN-WATCH-FOLLOWUP-MEMORY` Step 9, grade 12-12 06:00Z (over-cap tolerated while the disk has room, KD-217; no other time on it).
+1. Protected: `B-TOKEN-WATCH-FOLLOWUP-MEMORY` P10 Step 9 HOLD; 22:04:55Z follow-up OOM and 22:12Z summary lock skip. Next natural checks Dec 17 23:03:13 and 23:12 UTC. Return to 19c between checks (KD-217).
 2. Protected: `B-HELSINKI-DISK-RETENTION` Step 6, item 9 window 12-11 05:38Z to 12-13 05:54Z.
 3. Protected: `B-TOKEN-WATCH` free-tier capture; `R-KRAKEN-OPENING-RANGE` (19a) Step 2, acquisition by Dec 9 00:00Z. Opening Range is one of the two places the edge-finding method may be used now (KD-216).
 4. 5h1 `B-MUTATION-ANCHOR-CHECK` (KD-214) — **closed** (`ee28c4aa5`).
-5. 19b `B-BIRTHCAP-OFF-GUARD` — **Step 5** (`08256e343`, CI green of record pinned); Step 6 deploy next.
+5. 19b B-BIRTHCAP-OFF-GUARD — Step 7 observation after the confirmed Step 6 install at d9cb93d1d. OBS-2 due Dec 17. Grade through Dec 19, disposition due Dec 20, reviewer Dec 21. Return from 19c on its protected checkpoints.
 5a. Row 19c `R-OPENING-RANGE-DEJABREW-EDGE` (KD-236, KD-237, KD-238) — early edge read on Opening Range and DejaBrew: practitioner baseline first, then early signs of a before-fee selection edge with the edge-finding method, and a plain-language read-out for Kyle. Starts now in waits; Infra's main item the moment 19b closes, ahead of row 78. Deep work stays in the calibration section. Research only.
 6. Row 78 dead-code reachability census. EARLY, after 5a.
 7. Row 77 `B-LEARNING-SYSTEM-CENSUS`; then rows 20, 27, 30, 71, 93, 95 timed to their consumers.
@@ -56,7 +56,7 @@
 | ⏳ **`B-WAKE-LEAD-NAME`** (row 4.51, `#1040`) | **Step 10** — Step 8 confirmed; FINDING-A approved; the FINDING-D hunk is with Langston | Langston's okay on `0df01c687` | then install the folded filter and write the completion report |
 | ⏸ **`B-TOKEN-WATCH`** | **Step 7**, paused | me — Langston round 11 is owed; the Helius feed is not yet pointed at the endpoint | ⛔ the Alchemy switch is NOT cleared (pre-registration amendment 15) |
 | ▶ **`R-KRAKEN-OPENING-RANGE`** (KD-130, KD-132, KD-133, KD-134, plan Infra order 19a) | **Step 2 — research audit and plan**. Workstation capture disabled. | exact Hetzner host, approved recent/warm source reads and combined Kraken headroom/continuity | Keep exact spot, perp and proxy identities separate. Begin with existing database rows and warm archive. Record the first verified server session, any missed dates and the end of the full forward month. Page follows publication review. |
-| ⏳ **`B-BIRTHCAP-OFF-GUARD`** (Kyle KD-141 2026-12-01, plan Infra order 19b) | **not started — QUEUED** (next new Infra batch; 19a has started) | 5h1 `B-MUTATION-ANCHOR-CHECK` built in 5h's wait (KD-214) | the token vendor kept delivering after a confirmed OFF for three nights: (a) re-send OFF and escalate, (b) page on a never-quiet OFF window, (c) disable the key's webhooks on that path, (d) replan on actual spend, (e) keep leak days out of the launch-rate average. Design from B-TOKEN-WATCH-BIRTH-CAP §9i (`cf59d886f`) |
+| ⏳ **`B-BIRTHCAP-OFF-GUARD`** (Kyle KD-141 2026-12-01, plan Infra order 19b) | **Step 7 — observation** (Step 6 installed at d9cb93d1d) | 5h1 `B-MUTATION-ANCHOR-CHECK` built in 5h's wait (KD-214) | the token vendor kept delivering after a confirmed OFF for three nights: (a) re-send OFF and escalate, (b) page on a never-quiet OFF window, (c) disable the key's webhooks on that path, (d) replan on actual spend, (e) keep leak days out of the launch-rate average. Design from B-TOKEN-WATCH-BIRTH-CAP §9i (`cf59d886f`) |
 | ✅ ~~`#974` `B-RULES-1E-LANGSTON-SLIM`~~ | folded 2026-10-20 | — | unparked into `B-LANGSTON-CLAUDEMD-RESIDUAL` (above) |
 | ⏸ **`#670`** crew-status cold hand-off | open | me | warm tier grows unbounded; a policy item, not a capacity one |
 | ⏸ **`B-CREW-STATUS-2`** remainder | parked | **Kyle** (parked 2026-08-26) | ⛔ the costly unbuilt piece: persist derived facts at observation time |
