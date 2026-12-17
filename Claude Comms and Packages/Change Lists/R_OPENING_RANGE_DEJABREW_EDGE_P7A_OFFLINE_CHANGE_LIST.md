@@ -1,0 +1,58 @@
+# Opening Range row 19c Step 3 P7a offline extraction controls
+
+**Declared change-class** `non_architecture`. Step 2 is [R_OPENING_RANGE_DEJABREW_EDGE_PRE_AUDIT.md](../Scope%20Files/R_OPENING_RANGE_DEJABREW_EDGE_PRE_AUDIT.md). This review concerns one offline increment after Coltrane's Dec 17 15:35:08 UTC receipt ruling at `9b8e5e110715e823db5d28c44f42c8f4395b9359`. It does not complete Step 3 or request staging authority.
+
+| Document | Disposition at this checkpoint |
+| --- | --- |
+| Scope | Present as [R_OPENING_RANGE_DEJABREW_EDGE_SCOPE.md](../Scope%20Files/R_OPENING_RANGE_DEJABREW_EDGE_SCOPE.md) |
+| Pre-audit and plan | Present at the Step 2 link above |
+| Completion report | Absent while the study is in implementation |
+| Batch Catalog | Required closeout row, pending the measured outcome |
+| Phase History | Required closeout row, pending the measured outcome |
+| Sprint-to-Live Plan | Present as row 19c, closeout pending |
+| Session task list and memories | INFRA work recorded locally. Reviewer and closeout dispositions follow the existing workflow |
+| Phase 19 Plan | N/A for this Sprint-to-Live research slot |
+| System Manual and System Impact Map | N/A for this increment. The tools operate on offline research inputs with no serving-path change |
+| Changes and Fixes, Running Issues, Post-Audit Roadmap, Deleted Components Log, Adjustment Framework | N/A for this increment. It adds study controls and preserves the existing runtime, registered research decisions and prior tools |
+
+## Review question
+
+Can the compiled offline requests and guards support the exact and bounded extraction design approved for preparation? Deliberately challenge identifier drift, quote time precision, archive proof drift, partial delivery and resume. The staging adapters, volume leg, output capacity check and operating slots remain separate readiness requirements.
+
+The [extraction plan](../Scope%20Files/R_OPENING_RANGE_DEJABREW_EDGE/step3_p7_controls_20261214/P7A_EXTRACTION_PLAN.md) names the fixtures, evidence and gates. The added code lives in the same folder. It changes no production code.
+
+- **New** `p7a_routes.py` compiles the two pinned input blobs to bounded requests. The reviewed 2,333-window population reproduces independently. The offline output identifies 28 hot leaves and 252 exact warm objects.
+- **New** `p7a_hot_query.py` conditions the market selector on one exact current route, and validates the whole committed result. `test_p7a_hot_query.mjs` exercises it in local PostgreSQL.
+- **New** `p7a_warm_pin.mjs` checks a live adapter's single response against the reviewed active warm identity and evidence before allowing the adapter to restore. `test_p7a_warm_pin.mjs` uses local PostgreSQL and a fake restore.
+- **New** `p7a_archive_filter.py` validates the prescribed already restored archive in full, then publishes output and completion together. `test_p7a_archive_filter.py` covers microsecond and product boundaries, interrupted publication, tampered output and reuse without the original archive.
+
+The hot read is tied to the route and full timestamp bounds in the same transaction:
+
+```sql
+FROM route
+JOIN wanted ON true
+JOIN ONLY {qualified_leaf} AS q ON q.tableoid = route.oid
+    AND q.exchange = {literal(exchange)} AND q.symbol = wanted.symbol
+    AND q.captured_at >= wanted.win_from AND q.captured_at <= wanted.win_to
+```
+
+The archive path passes a single checked entry forward and validates the restore response:
+
+```javascript
+const download = { ...row, row_count, bytes_compressed };
+const result = await restore({ label, all: [download], download }, { maxBytes: bytes_compressed, sha256 });
+if (result.kind !== 'downloaded' || result.bytes !== bytes_compressed || result.rowCount !== row_count) {
+  throw new Error('P7a exact restore did not return the pinned object');
+}
+```
+
+The archive completion is published only after validation:
+
+```python
+rows, counts = filter_quotes(source, output, table, label, windows)
+if rows != rows_expected:
+    raise ValueError(f"full archive row count {rows} differs from pinned count {rows_expected}")
+completion = {**identity, "output": digest(output), "windows": window_counts(counts)}
+(candidate / "completion.json").write_text(json.dumps(completion, sort_keys=True) + "\n", encoding="utf-8")
+candidate.rename(target)
+```
