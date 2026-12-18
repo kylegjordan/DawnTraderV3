@@ -1,0 +1,86 @@
+# B-DEAD-CODE-REACHABILITY-CENSUS — KD-16 handoff
+
+Step 3 · Sprint to Live row 78 · INFRA Codex · reviewer Coltrane
+
+## Approved evidence and decision boundary
+
+The intake contains 34 records. Coltrane approved the offline pre-audit at
+`2ebf5d5105e1253f88f840afa22699c4e37b638f` on Dec 18 at 23:37:10 UTC, in response to
+Discord `1583627908876861651`. All four jobs passed at that exact ref in CI `50406524906`.
+The original scope is `ac9a825fe6765d2e5f62d90c9d6f30e413868221`. A4 in the approved
+[B_DEAD_CODE_REACHABILITY_CENSUS_PRE_AUDIT.md](../Scope%20Files/B_DEAD_CODE_REACHABILITY_CENSUS_PRE_AUDIT.md)
+owns the numbered evidence, A41 maps both architecture documents and A42 pins the disposition sources.
+The table below keeps those numbering and ownership boundaries.
+
+Four records carry a verified prior removal of the named limb, with surviving components preserved.
+The other 30 have an existing governed disposition or evidence still needed. This handoff recommends no
+new after-live deferrals. Send unresolved isolation and confirmed dependencies through PM's KD-16 decision
+path, with existing owner commitments and placements in force until that decision. The handoff changes
+no running system, removes no code and grants no observation or data access.
+
+## Placement and evidence for each intake record
+
+| A4 | Candidate and recorded owner | Paper mode evidence | Live mode evidence | Placement or next evidence |
+| --- | --- | --- | --- | --- |
+| 1 | Row 79 Legacy TradingEngine · OLD | Legacy manual close reachable in source | Separate legacy close branch reachable in source | Keep the existing before-live review. Witness serving responder and legacy rows, and keep the retired automatic monitor separate. A18/A30. |
+| 2 | Row 80 SQE copy · NEW | No named caller in assessed source, active birth and RTB sources present | Candidate installed and computed callers unknown | Preserve the canonical evaluator and row 80a. Require installed and external caller coverage before changing placement. A27. |
+| 3 | Row 81 trailing-percent residue · INFRA | Metadata flows to API and cancellation receipt. The tested display and exit cases are insensitive to the old value. | Live bracket and metadata readers ungraded | Preserve distinct ATR and SMA inputs. Establish served exits, metadata and archive coverage. A7/A14/A15/A18. |
+| 4 | Row 82 #589 calibrated-profit calculator · OLD | Legacy export has no literal call in the scoped search. Coefficient and display paths remain connected. | Same source boundary, serving use unverified | Preserve learning, coefficient history, predictions and VTS boot or refresh. OLD to grade actual consumers. A25. |
+| 5 | Row 83 Kraken WebSocket V1 · INFRA | V1 fixtures bypass both old handlers. Current paper exits depend on surviving spot state. | Shared spot feed, separate gated live entry and bracket branches | Preserve V2 writers, reconnect and diagnostic state. Grade both modes and retained labels separately from the prior #507 removal. A8–A10/A18. |
+| 6 | Row 84 #218 legacy fee helper · OLD | Legacy helper has no named call in scope. Class-aware fee path remains active in source. | Installed callers and use ungraded | Preserve signed fees and friction inputs. OLD to verify actual consumers with both asset-class controls. A25/A41. |
+| 7 | Row 84a #1236 one-time VTS file purge · OLD | Shared maintenance route can rewrite retained files and reset rolling results | Same shared file and state boundary | Retain row 84a and its authority. Verify the installed and external caller population without invoking the purge. A28. |
+| 8 | #1086 guardrail-policy residue · ANALYST | Legacy helper has no tracked direct invocation. Canonical controls and classifier survive. | Installed rule inputs and consumers ungraded | Preserve 4.b2 handoff and active classifiers. Establish actual edges in both modes. A21. |
+| 9 | AI Chat Removal residual · ANALYST | Registered conversation route. Watchlist callback needs populated cards. | Same source path, serving and cache effects open | Keep the existing residual scope and earlier trade-action retirement. Confirm mounted use and retained data before changing either. A31. |
+| 10 | #1267 user-link census · NEW | Present rows and writer use open | Present rows and writer use open | Preserve approved KD-117 placement. Require visible catalog rows, grants and actual readers and writers for any change. A33. |
+| 11 | #1264 AI Brief residue · NEW | Prior schedule shutdown verified. Manual and history paths registered in source. | Shared routes, serving use open | Preserve existing after-live placement and history. Separate the remaining reads from the CLE input and the previous badge evidence. A32. |
+| 12 | #1263 leftover enum values · ANALYST | Residual labels traced in source and archived catalog, runtime use open | Same shared labels, actual consumers ungraded | Preserve approved after-live residue and active canonical regime and typed-cost work. Require current writer and population witness. A34. |
+| 13 | January Limb Cleanup · ANALYST | SQL restart reader already removed. Separate file timer, ranking and DSE reads remain open. | Same source boundary. Historical paper-mode replay gives no live grade. | Resolve the named helper and phase 2 rows with ANALYST and OLD. Preserve current telemetry under KD-142. A35. |
+| 14 | #422 FX5 diagnostic · NEW | Registered route reads the paper-mode window | Registered route reads the live-mode window | Preserve the independent FX5 provider. Require exact serving build, positive scanner log control, bounded access history and old client use evidence. A6/A17. |
+| 15 | #1042 calibration authority flag · NEW | Scoreboard API carries the flag. Downstream decision use remains open. | Same projection, with independent fee resolver | Preserve P19-B12 ownership. Check actual schema and customers of the projection before proposing a removal. A20. |
+| 16 | #507 monitor wrapper · NEW | Named wrapper already removed. Surviving monitor and separate book breaker traced. | Same shared source. Installed coverage remains open. | **Carry verified prior removal** `cdf74ab5d`. Preserve the monitor and breaker. A36. |
+| 17 | #1055 reviewer legacy writer · INFRA | Dispatch depends on parts and composition state, independent of trading mode | Same source behavior. Current reviewer layout ungraded. | Preserve P-2 and its self-test order. Verify installed Helsinki layout and the four dispatch cases. A28. |
+| 18 | #154 ARM constructor argument · ledger OLD | Constructor argument removed, independent ranked allocation and retained history remain | Same source, serving coverage open | **Carry verified prior removal** `e3a22c15a`. Preserve allocation and file compatibility. A36. |
+| 19 | #518 commented guardrail block · NEW | Wrapper reached, old commented body inert | Same tested source boundary, actual installed callers open | Preserve the Phase 20 decision, settings, active wrapper and outcomes. A21. |
+| 20 | #528 bespoke trades screen · NEW | Paper query and event refresh run in fixture, preserving venue-quiet display | Paper query/refresh disabled and placeholder shown. Shared hooks and cache adaptation still ran in fixture. | **Carry verified prior removal** `a8dc548de` and P19-B8.7. Preserve shared behavior and require separate actual traffic and cache evidence for further changes. A36/A39. |
+| 21 | #537 freshness monitor · intake NEW | Current invocation and output effects open | Same evidence gap | Retain governed direct use under #441 and `c65813bcd`. Verify exact installed invocation, report and downstream consumers. A19. |
+| 22 | #625 governance deadline keys · NEW | Indirect deployment dependency through checker and alerts | Same deployment dependency | Preserve true overdue and correct clearing paths. Require exact installed checker and retained-key use. A23. |
+| 23 | #686 learned weights · ANALYST | Existing preservation dependency in status, writer and scheduler | Same shared dependency | Retain KD-248 pre-D preservation handoff and obtain its independent allowed acceptance. A38. |
+| 24 | #917 legacy Asset Capabilities · ANALYST | Mode-independent authenticated reads and manual sync, separate from venue grid | Same registered path. Current rows and outside callers open. | Preserve F-G-1 sequence and both controls. Grade the legacy upsert and sizing refresh separately from the live grid. A37. |
+| 25 | Orphan Root Scanner · original ANALYST, successor NEW | Old copies removed. Current FX5 remains connected in source. | Same source. Previous boot proof applies to its exact build. | **Carry verified prior removal** `ad01f5339` and absorbed row 2a0d. Preserve FX5 and the duplicate-clock fence. A36. |
+| 26 | Scanner Dedupe Dead Table · ANALYST | Legacy table and active filter pool both reach the source decision. Current rows open. | Same source and coverage limit | Preserve active pool. Require current writer and reader population. Keep entry 1's manual close separate. A24/A30. |
+| 27 | §16.2 storage isolation · unassigned in intake | Connected legacy storage example | Remaining domains and installed live effects open | Freeze exact domains and obtain owner through PM. Preserve §21.4.3 sequence. A26. |
+| 28 | §16.3 schema simplification · unassigned in intake | Connected legacy reports and storage operations | Shared schema, exact live use ungraded | Freeze actual tables, enum and migration history. Require custody, restore and role-scoped caller evidence. A26. |
+| 29 | §16.4 old safety service · unassigned in intake | Mounted administrative switch and current entry guard | Mounted administrative switch and legacy entry guard | Connected through the safety state. Bring PM the timing and owner gap, preserving both transition paths. A22/A41. |
+| 30 | §16.5 editor diagnostics · unassigned in intake | No frozen candidate files or diagnostics | Same evidence gap | Freeze exact diagnostic and paths, with compiler roots, server build entry and installed effects. Preserve separately governed fixes. A38/A41. |
+| 31 | §16.8 teardown/#174 · OLD | Shared adjustment writers and archive count still connected | Same source boundary, named retirement limbs open | Preserve the October 3 amendment, shared sink and readers. Pin the exact remaining teardown with OLD. A29. |
+| 32 | §16.9 login reset/#936 · ANALYST | Production guard reached in source. Actual non-production dependency ungraded. | Same source boundary and deployment limit | Preserve existing after-live #936 scope. Need authorized retained process and isolated account-store evidence. A29. |
+| 33 | Row 3n.b legacy level tables · ANALYST | Named legacy relations in retained catalog, actual rows and callers open | Same scope and limit | Preserve existing ANALYST scope. Require current role-scoped catalog and reader/writer census with custody and restore. A26. |
+| 34 | #1254 Regime Archiver · INFRA | Shared file and app-loop effects ungraded against the paper monitor | Shared effects ungraded against live feed or route. Live execution has no witness. | Require installed working directory and device, closed source inventory and privately verified restore, plus four work-positive resource controls. Keep the existing holds. A1/A2/A12/A13/A16/A40. |
+
+## Regime Archiver review conditions
+
+- **Custody.** The fixture verifier reported success with one missing payload, and success with zero
+  files when the manifest was missing or malformed while both payloads existed. An independent inventory
+  comparison refused all three cases. Require a pinned source manifest and payload inventory with hashes
+  and a restore that fails each case. Missing and unreadable manifests, missing payloads and bad custody
+  all yield unknown for the original store. No current hosted proof is claimed.
+- **Actual work.** A list limit of one still read both fixture files, and compression returned success
+  without doing compression until a file qualified by age. Observe archive reads, trigger, verify, and
+  age-eligible compression separately on the bounded file population. Compare the same baseline and
+  candidate footprints, plus A40's planted failures. Witness the paper monitor and live feed or route
+  independently. A live execution grade also needs its own positive witness.
+- **Historical provenance.** The boot call in `6f6569a70:server/index.ts:792–793` was removed by
+  `1be844baf954c4b8857e2ea2aea38aa524f2e035`, which retained the deletion export. The current checked
+  source still registers the three manual operations separately. The historical change can establish
+  neither current external caller coverage nor permission to exercise those routes.
+
+## Verification and return
+
+Reconcile this table against the same 34 A4 positions and A42's exact evidence at Step 4. In addition
+to the four verified prior removals, ask Coltrane to independently derive one connected decision or
+scope limit and one remaining evidence gap from the pinned source. A duplicated or missing intake
+record, a claim of isolation without positive controls in both modes, or a proposed change to an
+existing owner or placement without the applicable decision fails the handoff.
+
+Keep P10's Dec 19 00:02:01 and 00:12 UTC natural readbacks, row 19b observation, and row 19c's
+installed-reader, database-owner and cleared-slot conditions. Prioritize those protected returns.
