@@ -51,7 +51,9 @@ For each retained candidate, identify original intent and present behavior, dist
 
 Use the System Manual and System Impact Map for declared architecture and boundaries. Use exact source and proof of registration for present behavior, and use the BATCH_CATALOG, RUNNING_ISSUES and introducing commits for recorded intent. At audit, follow each tool hit to its caller or explain why it is irrelevant. Check literal routes, package and shell entry points, historical names, independent runtime registrations and state readers separately from TypeScript references. Keep missing or ambiguous access and dynamic configuration explicit.
 
-**First architectural and provenance check.** The System Manual's Regime Archiver section records VTS metric preservation for Phase 12. Its route-mounting section records the router mount via `server/routes.ts`. The System Impact Map and Batch 70.2 catalog record the intentional scheduler deprecation and retention of historical readers. Commit `5617ad723` records the directive: “the old regime archive (logs/regime_archive/) should be deprecated since B70 captures the same metrics at higher granularity.” At the pinned ref the bootstrap call is commented out and the router is mounted. The router body still has three authenticated POST handlers. The `/trigger` handler calls the archival writer directly and the Machine Learning page contains a caller. The other POST handlers verify archive integrity and compress older archives. This checks the retired scheduler and the surviving static entry points. Audit the archive outputs, their consumers and any trading dependency before grading paper or live effects. The earliest commit found in the archive-writer history, `a1b44622d`, says “Introduce new interfaces for regime archive records and summaries, add a `RegimeArchivePanel` component for displaying this data, update API route manifest to include regime archive endpoints, and adjust timestamps and counts in aggregated logs.”
+**First architectural and provenance check.** The System Manual's Regime Archiver section records VTS metric preservation for Phase 12. Its route-mounting section records the router mount via `server/routes.ts`. The System Impact Map and Batch 70.2 catalog record the scheduler deprecation and retention of historical readers. The introducing commit added the archiver, scheduler and router together. The later B70.2 commit records the deprecation rationale. Their complete messages are preserved below.
+
+At the pinned ref the bootstrap call is commented out and the router is mounted. The router body still has three authenticated POST handlers. The `/trigger` handler calls the archival writer directly and the Machine Learning page contains a caller. The other POST handlers verify archive integrity and compress older archives. The recorded read-only description needs updating to match the surviving static entry points (provenance disposition 2). The evidence at this step establishes those paths and the retired scheduler. Audit the archive outputs, their consumers and any trading dependency before grading paper or live effects.
 
 **Verification.** The static trace must find the mounted #1254 writer route while identifying its commented scheduler separately. Use the registered #578 manual live-close branch, which calls the legacy engine, as a second known connected case. At audit, prove the fixture exercises the exact branch and distinguish that edge from a naturally used close in live mode. Add an inert synthetic case and an intentionally omitted entry point or shared-state reader to prove the census detects a missing edge. Run controls offline with synthetic or already authorized retained evidence. An absent log, a disabled default, a missing client caller, or zero results from name search alone never proves isolation. If a necessary route, flag or state reader cannot be evaluated, mark that evidence gap and the owner who can supply it.
 
@@ -64,3 +66,64 @@ Record one evidence-linked finding for each candidate and its paper/live disposi
 ## Step 1 return
 
 Intake started Dec 18. Review the 34 source entries, the preserved owner and scope boundaries, the historical overlaps and the three acceptance criteria. Confirm that the proposed audit catches the surviving archiver route and its shared state reader, and distinguishes old intake text from a removal already proved. Coltrane rules on the scope before Step 2. Broad group sub-items, exact entry-point proofs and any hosted evidence request belong to the independently reviewed pre-audit.
+
+## Verbatim provenance records
+
+### Introducing commit (`a1b44622dd48a04a48bafba469f9df0cc4b43b06`)
+
+```
+Improve regime archive data handling and reporting
+
+Introduce new interfaces for regime archive records and summaries, add a `RegimeArchivePanel` component for displaying this data, update API route manifest to include regime archive endpoints, and adjust timestamps and counts in aggregated logs.
+
+Replit-Commit-Author: Agent
+Replit-Commit-Session-Id: 4ce4eda7-9328-4da9-a57f-39c864befb43
+Replit-Commit-Checkpoint-Type: intermediate_checkpoint
+Replit-Commit-Event-Id: bf5fb017-c849-4f91-991e-aa718bdb967e
+Replit-Commit-Screenshot-Url: https://storage.googleapis.com/screenshot-production-us-central1/66dcd496-0974-4ab6-b0bf-174ce5b27c58/4ce4eda7-9328-4da9-a57f-39c864befb43/5GpcFJg
+```
+
+### B70.2 deprecation commit (`5617ad723392f2e27e101abadee8f5c94072ec02`)
+
+```
+B70.2 — gap-fill trade fields + storage size in dashboard + deprecate regime archive
+
+Per Kyle directive 2026-05-05 review: B70 must capture every field the open/closed
+simulated trades CSVs export, dashboard panels need disk-usage display, and the
+old regime archive (logs/regime_archive/) should be deprecated since B70
+captures the same metrics at higher granularity.
+
+vts-runner.ts:
+- exit-decision archive stateSnapshot expanded from 6 fields to 30+, mirroring
+  every column in the closed-trades CSV (rawExitReason, originalStopPrice,
+  latchTriggerPrice, rungTargetHistory, dollarValue, quantity, target/stopLoss,
+  grossPnl/netPnl/fees, signalType/patternType/pool, filterTier, hybridScore,
+  expectedEdge, decayPenalty, globalRegime, pairFriction, globalFriction,
+  pairDirectionalBias[Score], globalDirectionalBias[Score], regimeWeight,
+  regimeConfidenceRaw/Modulated, macroModifierValue, phase/phaseAgeSeconds,
+  strategyPhaseWeight, pairIdHash, atrAtOpen)
+- signal-eval admit hook features expanded from 3 fields to 25+, mirroring
+  every column in the open-trades CSV with at-entry context
+
+drift-dashboard-aggregator.ts:
+- Added formatBytes helper (shared across panels)
+- DataArchiveStatusResponse: per-table diskBytes/diskPretty + totalDiskBytes/Pretty
+- PassiveArchiveResponse: per-universe diskBytes/diskPretty + totalDiskBytes/Pretty
+- Both queries use pg_partition_tree to walk all monthly partitions and sum
+  pg_total_relation_size (covers indexes + TOAST too)
+
+analytics.tsx:
+- DataArchiveSection: new "Disk" column per table + "Total disk: X.X GB" header
+- PassiveArchiveSection: new "Disk" column per universe + total in header
+
+server/index.ts:
+- Regime Archive scheduler bootstrap commented out + deprecation log line.
+  Reader endpoints (/api/vts/regime-archive/*) intentionally left intact —
+  they serve historical filesystem JSON read-only. No new writes.
+- Justification: B70 pair_scan_archive (per-pair × per-cycle) +
+  exit_decision_archive (per-trade-close) + regime_factor_alternates capture
+  every regime metric at higher granularity than the legacy filesystem archive.
+  strategic_memory_archive DB table separately confirmed at 0 rows.
+
+Co-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>
+```
