@@ -65,6 +65,14 @@ function* planNodes(node) {
   for (const child of node.Plans ?? []) yield* planNodes(child);
 }
 
+function assertExactIndexOperands(node) {
+  const suffix = node['Relation Name'] === november ? '' : '_1';
+  const bar = `bar${suffix}`;
+  const key = `k${suffix}`;
+  assert.equal(node['Index Cond'],
+    `((${bar}.symbol = ${key}.symbol) AND (${bar}.interval_begin = ${key}.interval_begin))`);
+}
+
 async function oid(name) {
   const result = await db.query('SELECT pg_catalog.to_regclass($1)::oid AS oid', [name]);
   assert(Number.isInteger(result.rows[0].oid));
@@ -147,8 +155,19 @@ try {
     assert.equal(node['Schema'], 'public');
     assert.equal(node['Node Type'], 'Index Scan');
     assert(witness.matching_indexes.some(index => index.leaf_index === node['Index Name']));
-    assert.match(node['Index Cond'], /symbol\s*=\s*/);
-    assert.match(node['Index Cond'], /interval_begin\s*=\s*/);
+    assertExactIndexOperands(node);
+  }
+  const shiftedPlanSql = planSql.replaceAll('bar.interval_begin = k.interval_begin',
+    "bar.interval_begin = k.interval_begin + interval '1 minute'");
+  assert.notEqual(shiftedPlanSql, planSql);
+  const [, shiftedExplanation] = await statementResults(shiftedPlanSql);
+  const shiftedScans = [...planNodes(shiftedExplanation.rows[0]['QUERY PLAN'][0].Plan)]
+    .filter(node => node['Relation Name']?.startsWith(table));
+  assert.deepEqual(shiftedScans.map(node => node['Relation Name']).sort(), [november, december]);
+  for (const node of shiftedScans) {
+    assert.equal(node['Node Type'], 'Index Scan');
+    assert.match(node['Index Cond'], /interval_begin\s*=\s*.*'00:01:00'/);
+    assert.throws(() => assertExactIndexOperands(node), { code: 'ERR_ASSERTION' });
   }
   const broadPlanSql = planSql.replace(planPrefix, `SET LOCAL enable_indexscan = off;
 SET LOCAL enable_indexonlyscan = off;
@@ -158,7 +177,7 @@ ${planPrefix}`);
   const broadNodes = [...planNodes(broadExplanation.rows[0]['QUERY PLAN'][0].Plan)];
   assert.deepEqual(broadNodes.filter(node => node['Node Type'] === 'Seq Scan' &&
     node['Relation Name']?.startsWith(table)).map(node => node['Relation Name']).sort(), [november, december]);
-  console.log('Plan-only fixture passed: two exact indexed probes, matching witnesses and no actual-row fields. Broad-scan control found both leaves.');
+  console.log('Plan-only fixture passed: two exact indexed probes and matching witnesses. Both shifted operands and both broad scans were distinguished.');
 
   await db.exec(`ALTER INDEX ${orderedDec} RENAME TO alternate_december_index`);
   const altered = await statementResult(sql);
