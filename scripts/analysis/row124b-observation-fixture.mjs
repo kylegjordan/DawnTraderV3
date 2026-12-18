@@ -26,6 +26,33 @@ function locateTimers(expected, observed) {
   return { missing, spans };
 }
 
+// Test one next callback per independently captured timer arm. The arm is a
+// separate input from the callback. A callback cannot supply its own due time.
+function locateNextCleanups(boot, readThroughMs, arms, callbacks) {
+  const timerKinds = ['crypto-ohlc', 'xstock-ohlc'];
+  const expected = [];
+  const missingArms = [];
+  const key = ({ boot, kind, generation }) => JSON.stringify([boot, kind, generation]);
+  for (const kind of timerKinds) {
+    const matches = arms.filter(arm => arm.boot === boot && arm.kind === kind);
+    const [arm] = matches;
+    if (matches.length !== 1 || arm.cadenceMs !== 600_000
+      || !Number.isSafeInteger(arm.armedMs) || !Number.isSafeInteger(arm.generation)) {
+      missingArms.push(kind);
+      continue;
+    }
+    expected.push({ id: key(arm), kind, requestedMs: arm.armedMs + arm.cadenceMs });
+  }
+  const observed = callbacks.map(callback => ({
+    ...callback, id: key(callback), endMs: callback.endMs <= readThroughMs ? callback.endMs : undefined,
+  }));
+  const { missing, spans } = locateTimers(expected, observed);
+  return {
+    disposition: missingArms.length || missing.length ? 'inconclusive — timer-unlocated' : 'located',
+    expected, missingArms, missing, spans,
+  };
+}
+
 function settleTicks(ticks, events) {
   const key = ({ boot, clockEpoch, tick }) => JSON.stringify([boot, clockEpoch, tick]);
   const tickCounts = new Map();
@@ -156,6 +183,47 @@ for (const check of [absent, missingEnd, duplicate]) {
   assert.equal(check.missing.length, 1);
 }
 
+const cleanupArms = [
+  { boot: 'same-build-boot', kind: 'crypto-ohlc', generation: 1, armedMs: 100, cadenceMs: 600_000 },
+  { boot: 'same-build-boot', kind: 'xstock-ohlc', generation: 1, armedMs: 300, cadenceMs: 600_000 },
+];
+const cleanupCallbacks = [
+  { boot: 'same-build-boot', kind: 'crypto-ohlc', generation: 1, startMs: 600_100, endMs: 600_120, evictions: 0 },
+  { boot: 'same-build-boot', kind: 'xstock-ohlc', generation: 1, startMs: 600_400, endMs: 600_500, evictions: 2 },
+];
+const checkCleanup = (arms, callbacks, through = 600_500) =>
+  locateNextCleanups('same-build-boot', through, arms, callbacks);
+const cleanupCoverage = checkCleanup(cleanupArms, cleanupCallbacks);
+assert.equal(cleanupCoverage.disposition, 'located');
+assert.deepEqual(cleanupCoverage.expected.map(({ requestedMs }) => requestedMs), [600_100, 600_300]);
+assert.deepEqual(cleanupCoverage.spans.map(({ evictions }) => evictions), [0, 2]);
+
+const missingCleanupArm = checkCleanup(cleanupArms.slice(0, 1), cleanupCallbacks);
+const missingZeroEviction = checkCleanup(cleanupArms, cleanupCallbacks.slice(1));
+const unfinishedCleanup = checkCleanup(cleanupArms, cleanupCallbacks, 600_499);
+const wrongCleanupGeneration = checkCleanup(cleanupArms, [cleanupCallbacks[0],
+  { ...cleanupCallbacks[1], generation: 2 }]);
+const wrongCleanupBoot = checkCleanup(cleanupArms, [cleanupCallbacks[0],
+  { ...cleanupCallbacks[1], boot: 'other-boot' }]);
+const earlyCleanup = checkCleanup(cleanupArms, [cleanupCallbacks[0],
+  { ...cleanupCallbacks[1], startMs: 600_299 }]);
+const duplicateCleanup = checkCleanup(cleanupArms, [...cleanupCallbacks,
+  { ...cleanupCallbacks[1], endMs: undefined }]);
+for (const check of [missingCleanupArm, missingZeroEviction, unfinishedCleanup,
+  wrongCleanupGeneration, wrongCleanupBoot, earlyCleanup, duplicateCleanup]) {
+  assert.equal(check.disposition, 'inconclusive — timer-unlocated');
+}
+const [cryptoCleanup, xstockCleanup] = cleanupCoverage.expected;
+assert.deepEqual(missingCleanupArm.missingArms, ['xstock-ohlc']);
+assert.deepEqual(missingZeroEviction.missing, [cryptoCleanup.id]);
+assert.deepEqual(unfinishedCleanup.missing, [xstockCleanup.id]);
+assert.deepEqual(earlyCleanup.missing, [xstockCleanup.id]);
+assert.deepEqual(duplicateCleanup.missing, [xstockCleanup.id]);
+assert.deepEqual(wrongCleanupGeneration.missing, [xstockCleanup.id,
+  JSON.stringify(['same-build-boot', 'xstock-ohlc', 2])]);
+assert.deepEqual(wrongCleanupBoot.missing, [xstockCleanup.id,
+  JSON.stringify(['other-boot', 'xstock-ohlc', 1])]);
+
 const identities = [
   { boot: 'a', clockEpoch: 0, tick: 80, emittedMs: 18_000 },
   { boot: 'a', clockEpoch: 0, tick: 81, emittedMs: 43_005 },
@@ -208,6 +276,8 @@ assert.deepEqual(twoStreams, [117, 179, 179, 117]);
 console.log(JSON.stringify({
   evidence: 'offline synthetic serving-observer receipts',
   arm, ticks, timers, endpoints, complete, neighboringArm, dueEdges, absent, missingEnd, duplicate,
+  nextCleanup: { cleanupCoverage, missingCleanupArm, missingZeroEviction, unfinishedCleanup,
+    wrongCleanupGeneration, wrongCleanupBoot, earlyCleanup, duplicateCleanup },
   scanner, missingSettlement, orphans, duplicateTimeout,
   nominalPhaseControl: { feedStartsSeconds, cleanupPhasesSeconds: [173, 76], oneStream, twoStreams },
 }, null, 2));
