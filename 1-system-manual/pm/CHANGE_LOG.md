@@ -1187,3 +1187,7 @@
 | 2026-12-18T00:40Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 2026-12-18T00:37:23Z | 1-system-manual/pm/archive/plan/2026-12.md (8bad8d8f4) |
 | 2026-12-18T00:40Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 2026-12-18T00:37:23Z | 1-system-manual/pm/archive/register/2026-12.md (8bad8d8f4) |
 | 2026-12-18T00:42Z | plan | Record S9 shared row 99a audit placement, row 112 method and protected 124b return, and Token Watch P10 checkpoints. Order unchanged. | 1583276640136466573 | - |
+| 2026-12-18T01:40Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-18T01:38:24Z | 1-system-manual/pm/archive/board/2026-12.md (579470cb9) |
+| 2026-12-18T01:41Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 2026-12-18T01:38:24Z | 1-system-manual/pm/archive/plan/2026-12.md (579470cb9) |
+| 2026-12-18T01:41Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 2026-12-18T01:38:24Z | 1-system-manual/pm/archive/register/2026-12.md (579470cb9) |
+| 2026-12-18T01:42Z | plan | Refresh the INFRA P10 checkpoints and record the 19c catalog ruling. Order and staging gates stay in force. | 1583298006999109826 | - |
