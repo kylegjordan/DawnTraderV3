@@ -103,3 +103,20 @@ if ((observed_symbol, observed_exchange) != (symbol, exchange)
 ## Coltrane's Dec 17 21:50:25 UTC correction
 
 On exact ref `2b1e5b0ea57ccbcebfbc6781277cba434726231b` (Discord `1583238958261735495`), a reader without schema USAGE retained the column-grant receipt, and an ordered index using a different symbol collation retained the index receipt. `crypto_spot_monthly_bar_metadata.txt` now requires both schema USAGE and matching key collations on the parent and leaf indexes. `test_monthly_bar_metadata.mjs` reproduced both false passes on the original SQL and passes the amended SQL, including restoration controls for both months. `P7A_EXTRACTION_PLAN.md` records the new digest and the separate local row-security limitation. This is the offline metadata gate only.
+
+## Crypto-spot opening-volume receipt implementation
+
+Coltrane's Dec 18 03:04:03 UTC reply to `1583318153935462481` passed the offline receipt contract. `p7a_opening_volume.py` renders one bounded read-only transaction and verifies its receipt offline. The transaction carries the reviewed catalog witness, pins the two monthly identities and both attached indexes per month, and emits bar coverage only after both routes qualify. The two fixed leaf references use exact exchange, symbol and minute predicates with a two-row bound so a duplicate remains explicit. `row_security = off` makes the transaction error if the reader's view of an addressed table would be restricted by row-level security. The fixture models catalog and bar access with `pg_read_all_data`. Effective live privileges, including use of `tableoid`, and the actual planner path require separate verification before any bar read.
+
+The verifier ties a successful terminal receipt to the exact 630 minute keys over 42 product-days, including all 15 Nov 3 ETH/USD keys. Unavailable minutes remain explicit. A retained positive row enters the opening-volume proxy only with a separately supported comparable enqueue clock at or before 14:45:00 UTC. An enqueue stamp cannot establish a commit time or a historical bar version. Direct decision-time volume remains ungraded. The Dec 2 decisions remain 14:51 UTC for BTC/USD and 14:52 UTC for ETH/USD.
+
+```python
+if set(routes) != set(leaves) or rows.keys() != expected:
+    raise ValueError("opening-volume receipt lost a route or minute")
+```
+
+`python -B -m unittest discover -s <controls-dir> -p 'test_p7a_*.py' -v` passed 19 checks, including seven receipt checks covering same-count key substitution, invalid terminal, venue and route, exact cutoff, ambiguous zero, missing earlier volume and pre-rounding equality. `node <controls-dir>/test_p7a_opening_volume.mjs <PGlite dist/index.js>` ran the rendered SQL with two synthetic monthly partitions in PGlite 0.3.7. It returned 630 minute keys with three retained bars and 627 explicit no-row markers. Index rename and partition detach withheld both months' bars. Enabling row-level security made the query error, and restoring each reversible control recovered output. The fixture formats SQL results into the expected CSV envelope. Authenticity and actual client output remain separate custody and client checks.
+
+REVIEWER: claim-only · alternate states consistent with the fail-closed and decision-time evidence · row-level security could hide a bar under the original query, and a later commit or same-stamp replacement could leave the same enqueue evidence · re-derived y. The row-security refusal now has a failing and restored fixture. Decision-time volume remains ungraded.
+
+Review scope is the offline implementation and its controls. The 19b observation, live catalog/quote planning, bar or quote acquisition, archive retrieval, and deployment/restart gates retain their existing dispositions.
