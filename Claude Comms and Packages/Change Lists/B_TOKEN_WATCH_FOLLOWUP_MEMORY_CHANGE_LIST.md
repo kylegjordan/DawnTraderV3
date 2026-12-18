@@ -1614,3 +1614,9 @@ PM's shared checkpoint 8cfc60da5 pins the next scheduled reads to 03:02:23 and 0
 PM's authorized staging journal read reports that follow-up started at 03:02:27 UTC, reclaimed the prior lock and was killed for memory at 03:02:44 UTC. The 03:12:01 UTC summary skipped on the new stale lock and exited 75. These findings are attributed to PM's read. Keep 1ab8d08e-c1be-4827-b5e2-90dab88bfcd0 and b1fc5853-6212-47c8-95eb-b8924dfc311f active and unacknowledged. Both recovery gates remain in force. Under standing #1246/P10, release requires a successful follow-up, verified safe lock state and fresh summary/P10 evidence. The KD-217 storage disposition carries forward.
 
 The next timers at PM's read were 04:01:51 and 04:12:00 UTC, or an earlier verified safe release. Record actual terminal and lock evidence on the next authorized read. OLD and PM receipt 1583328846457868370. Between checkpoints resume Opening Range row 19c Step 3 offline.
+
+### Dec 18 04:00 UTC P10 results from PM journal relay
+
+PM's authorized staging journal read reports that follow-up started at 04:01:54 UTC, reclaimed the prior lock and ran out of memory at 04:02:11 UTC. Summary skipped on the replacement lock and exited 75 at 04:12:04 UTC. These are the relayed terminal outcomes. Keep `1ab8d08e-c1be-4827-b5e2-90dab88bfcd0` and `b1fc5853-6212-47c8-95eb-b8924dfc311f` active and unacknowledged. No fresh evidence of the current holder, heartbeat, published files or seven-day result was included in this relay.
+
+P10 recovery remains HOLD under #1246/P15 and KD-146. A successful follow-up, verified safe lock and fresh summary/P10 evidence are still required. The standing KD-217 storage disposition carries forward. At PM's 04:41 UTC read the next natural checks were scheduled for 05:00:45 UTC and 05:12:00 UTC, or an earlier verified safe release. OLD and PM receipt `1583344117138595921`. Opening Range row 19c Step 3 resumes with the offline implementation review.
