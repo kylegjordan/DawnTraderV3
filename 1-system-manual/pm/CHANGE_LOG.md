@@ -1269,3 +1269,4 @@
 | 2026-12-18T16:08Z | plan | Recorded offline Step 2 pickups with no change in order, and restored the 124b capacity retry return after the missed close boundary. The 17:00 UTC candidate is subject to preflight, registration and fresh clearance. | 1583507423392694424 | - |
 | 2026-12-18T16:09Z | register | Reconciled the four active work and return records to the exact offline approvals and capacity disposition. | 1583515259384365210 | - |
 | 2026-12-18T16:52Z | plan | Confirmed the Dec 18 17:00 to 18:00 UTC 124b capacity-only retry on the incumbent after exact registration and protected its return and review. | 1583527072037343465 | - |
+| 2026-12-18T17:15Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-18T17:14Z | 1-system-manual/pm/archive/board/2026-12.md (8bc0e6f90) |
