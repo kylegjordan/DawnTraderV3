@@ -9,7 +9,7 @@
 - **OPEN from 12-10/12-13 (full entry archived resumed-1210-1213):** scheduled tasks on; guard cron 6ada3abb :17. B-WORKFLOW-TRIM owes pre-audit r3 OBJ-7 M-1..M-5 before Step 7. T18 next: seeded control, F-1..F-4, H-F1, -Send switch-on (C-1), rename L11/H9 -> L22/H10. 350k LANDED 86ff3e089, fix CONFIRMED 8ed2ea34e (KD-233); (d) design change list owed. Alert c89ccf67 mine (close only).
 - Archived 2026-12-13 · resumed-1210-1213 → `1-system-manual/pm/archive/memory/2026-12.md`
 - **S9 Codex on duty (2026-12-17T13:30:50Z).** Four builders resumed, hourly heartbeat active. Close Merge KD-243 scope approved (59ef3c4eb), Step 2. Trim r12 receipt design PROCEED (Coltrane 15:36Z); Steps 4/8 held for exact implementation and legacy reconciliation. KD-245/246/247 ACKs verified. S9 push hold lifted after a3cad1604/f8854ea88 4/4 (50066688385/50071077122). Entry Gate staging gates remain. See SESSION_LOG S9. Owed KD-234/238/241 wording into EDGE_FINDING_METHOD; next m21.
-- **Dec 18 S9 nudges (UTC):** INFRA 16:43 and 18:36 (row 78), NEW 17:05 and 18:19 (#1226), ANALYST 18:31 (124b). Results in STALL_AND_DRIFT_LOG.
+- **Dec 18 S9 nudges (UTC):** INFRA 16:43, 18:36, 20:31 (row 78); NEW 17:05, 18:19 (#1226); ANALYST 18:31 (124b); OLD 20:27 (19a, moved). Results and returns in STALL_AND_DRIFT_LOG.
 - Archived 2026-12-18 · s9-pickups-1218-1504 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-18 · s9-pickups-1218-1349 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-17 · analyst-8a8b-slot-1213 → `1-system-manual/pm/archive/memory/2026-12.md`

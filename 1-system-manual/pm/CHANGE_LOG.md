@@ -1296,3 +1296,4 @@
 | 2026-12-18T20:12Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § 2. Order per session | 2026-12-18T20:12:02Z Token Watch P10 staging journal | 1-system-manual/pm/archive/plan/2026-12.md (507d47a8d) |
 | 2026-12-18T20:12Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 2026-12-18T20:12:02Z Token Watch P10 staging journal | 1-system-manual/pm/archive/register/2026-12.md (507d47a8d) |
 | 2026-12-18T20:12Z | plan | P10 repeated memory kill and summary lock skip. Set next natural checks to 21:00:09 and 21:12 UTC and preserve row 78, 19b and 19c work and returns | staging journal 2026-12-18T20:12:02Z | - |
+| 2026-12-18T20:26Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-18T20:24Z | 1-system-manual/pm/archive/board/2026-12.md (438b1209b) |
