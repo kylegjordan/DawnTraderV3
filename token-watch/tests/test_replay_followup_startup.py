@@ -1,6 +1,6 @@
 """Exercise the startup replay against local fixtures with no provider access."""
 
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from io import StringIO
@@ -17,6 +17,53 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 NOW = datetime(2026, 12, 18, 10, 20, tzinfo=timezone.utc)
+
+
+class ReplayCoverageTest(unittest.TestCase):
+    def test_exact_coverage_exit_includes_witnessed_boundaries(self):
+        from grade_followup_replay_coverage import main
+
+        # All interval values are seconds in the input, milliseconds in the grade.
+        cases = (
+            ("periodic", [0.5, 1, 1.5], 2, 2100, 0, (500, 600, 600)),
+            ("missing", [], 2, 2100, 2, (2100, 2100, 2100)),
+            ("short without samples", [], 1.2, 1300, 0, (1300, 1300, 1300)),
+            ("exact limit", [2], 2, 2100, 0, (2000, 100, 2000)),
+            ("launch gap", [2.001], 2.01, 2100, 2, (2001, 99, 2001)),
+            ("interior gap", [0.2, 2.201], 2.25, 2300, 2, (200, 99, 2001)),
+            ("stop gap", [0.1, 1], 1.15, 3001, 2, (100, 2001, 2001)),
+        )
+        with TemporaryDirectory() as root:
+            path = Path(root) / "startup.jsonl"
+            for name, samples, sampler_end, stop, exit_code, gaps in cases:
+                with self.subTest(case=name):
+                    rows = [{"kind": "start", "t": 0.05}, {"kind": "mark", "t": 0.08}]
+                    rows.extend({"kind": "sample", "t": stamp} for stamp in samples)
+                    rows.append({"kind": "end", "t": sampler_end})
+                    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+                    output = StringIO()
+                    with redirect_stdout(output):
+                        self.assertEqual(main([str(path), "--launch-ms", "0", "--stop-ms", str(stop),
+                                               "--max-gap-ms", "2000"]), exit_code)
+                    grade = json.loads(output.getvalue())
+                    self.assertEqual(grade["sample_count"], len(samples))
+                    self.assertEqual(grade["elapsed_ms"], stop)
+                    self.assertEqual(tuple(grade[k] for k in ("launch_gap_ms", "stop_gap_ms", "longest_gap_ms")), gaps)
+
+    def test_incomplete_or_unbound_receipt_refuses(self):
+        from grade_followup_replay_coverage import summarize_coverage
+
+        start = '{"kind":"start","t":1.0}'
+        end = '{"kind":"end","t":1.1}'
+        with self.assertRaisesRegex(ValueError, "witnessed process interval"):
+            summarize_coverage([start], 1000, 1200)
+        with self.assertRaisesRegex(ValueError, "witnessed process interval"):
+            summarize_coverage([start, end], 1001, 1200)
+        with self.assertRaisesRegex(ValueError, "outside the capture interval"):
+            summarize_coverage([start, '{"kind":"sample","t":1.2}', end], 1000, 1200)
+        with self.assertRaisesRegex(ValueError, "timestamps did not advance"):
+            summarize_coverage([start, '{"kind":"sample","t":1.08}', '{"kind":"sample","t":1.05}', end],
+                               1000, 1200)
 
 
 class StartupReplayTest(unittest.TestCase):
