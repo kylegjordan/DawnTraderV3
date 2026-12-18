@@ -1051,6 +1051,10 @@
    "reason": "vitest test: its .replace calls reshape a fixture timestamp string inside a fake database result, never a source mutation; the hand mutation proof is recorded in its commit (B-VTS-REPLAY-GAPS F3, nightly drain)"
   },
   {
+   "path": "scripts/analysis/row112-o1-controls.test.mjs",
+   "reason": "Node test: its .replace calls substitute registered timestamp placeholders in a SQL template read into memory to execute against a disposable PostgreSQL fixture; the tracked SQL and application sources are never rewritten (B-DECISION-INSTANT-QUOTE row 112 Objective 1)"
+  },
+  {
    "path": "server/tests/unit/b-rollback-epoch-forward-fence.test.ts",
    "reason": "vitest test: its .replace calls build test input (a rollback filename mapped to its forward name, and an in-memory SQL fixture string), never a source mutation (row 121 B-ROLLBACK-EPOCH-FORWARD)"
   },
