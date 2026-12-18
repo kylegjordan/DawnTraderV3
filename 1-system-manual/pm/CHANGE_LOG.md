@@ -1231,3 +1231,10 @@
 | 2026-12-18T09:46Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 2026-12-18T09:42:32Z | 1-system-manual/pm/archive/plan/2026-12.md (04fd4d36e) |
 | 2026-12-18T09:46Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 2026-12-18T09:42:32Z | 1-system-manual/pm/archive/register/2026-12.md (04fd4d36e) |
 | 2026-12-18T09:46Z | plan | Refresh the Token Watch P10 HOLD checkpoints and record the independently approved offline replay prep and its custody and time gates; preserve the Opening Range return. | 1583412607795335340 | - |
+| 2026-12-18T09:54Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | KD-248 | 1-system-manual/pm/archive/plan/2026-12.md (28f0a98f1) |
+| 2026-12-18T09:54Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | KD-248 | 1-system-manual/pm/archive/plan/2026-12.md (28f0a98f1) |
+| 2026-12-18T09:54Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | KD-248 | 1-system-manual/pm/archive/register/2026-12.md (28f0a98f1) |
+| 2026-12-18T09:54Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude (CC-B) | KD-248 | 1-system-manual/pm/archive/register/2026-12.md (28f0a98f1) |
+| 2026-12-18T09:55Z | decision | Kyle approved advancing existing #686 before Entry Gate D, with storage necessity, dependency verification and separate handoff review. | KD-248 | - |
+| 2026-12-18T09:55Z | plan | Move ANALYST issue #686 from P19-B-FEEVIABILITY close-out to item 2a before Entry Gate D. Preserve the 124b census and row 112 return. | KD-248 | - |
+| 2026-12-18T09:56Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | KD-248 | 1-system-manual/pm/archive/board/2026-12.md (28f0a98f1) |

@@ -182,7 +182,7 @@ The sprint order is `1-system-manual/SPRINT_TO_LIVE_PLAN.md` §4, and the observ
 - #528 (CC-B) — delete an unused 1,376-line trades page (rule 18)
 - #537 (CC-B) — untracked orphan script
 - #625 (CC-B) — orphan sweep lacks a branch for deadline keys
-- #686 (CC-C) — relocate a runtime file out of bridge/canonical; its reader's scheduler is dead — no live effect (CC-C)
+- #686 (CC-C, KD-248) — preserve the active learned weights and retained backups through code deployment. Advanced from this close-out to before Entry Gate D, MASTER_PLAN §2 item 2a. Separate runtime handoff review and clearance required. The old archival schedule is dormant; scheduled and manual recalibration can still read the previous weights.
 - B-ASSET-CAPS-REMOVAL (—) — open: delete an orphaned pre-governance service (orphan premise confirmed by census) — the dead-code reachability census decides if it moves
 - B-ORPHAN-ROOT-SCANNER (CC-C) — dead code (disposition 5) — legacy removal, no live effect
 - B-SCANNER-DEDUPE-DEAD-TABLE (CC-C) — dead table cleanup
