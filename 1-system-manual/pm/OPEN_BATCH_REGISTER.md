@@ -31,13 +31,14 @@ Date column = last dated evidence I could find. "UNKNOWN" = I could not establis
 | batch id | what it is for | step N of 11 | waiting on | last evidence |
 |---|---|---|---|---|
 | B-DB-SIZE-RELIEF | Cut the database's size by archiving and dropping old rows. | Step 10 · observation | Return: OLD item 2, reads Dec 30/31 and Jan 4 | `3c4cb292d` 2026-12-05 (Step 10; MASTER_PLAN §3) |
-| #761 comms outage; #982 alert-verb design | Two open issues carried by OLD. | open · interrupted | Return: OWED | MASTER_PLAN §3 (no batch commits) |
+| B-XSTOCK-VOLUME-CARRY (row 19a, #1268) | Carry xStock liquidity into the check that detects a divergence in expected friction and record it for calibration. | Step 1 · scope started | OLD item 5a during Replay staging wait | KD-148; SPRINT_TO_LIVE_PLAN row 19a; predecessor closed at 19f8e92cb |
+| #761 comms outage; #982 alert-verb design | Two open issues carried by OLD. | open · interrupted | After live | PRE_LIVE_SPRINT; MASTER_PLAN §3 |
 | B-RULES-1e | Crew tooling rules work. | Step 2 · parked | Return: after live (`PRE_LIVE_SPRINT.md`) | `ba57362fd` 2026-08-30; MASTER_PLAN §3 |
 | B-MEASURE-GATE (legs beyond leg 2) | Further measurement-gate hooks beyond the closed leg 2. | Step 2 · parked | Return: after live (`PRE_LIVE_SPRINT.md`) | `574167f23` 2026-09-02 (leg 2 closed); MASTER_PLAN §3 |
 | B-TICKER-OUTAGE-HOLD (row 119a) | Hold xStock ticker ticks through outages. | no Step commit · waiting | Waits on NEW's row 119 fix (MASTER_PLAN §2 OLD item 4) | MASTER_PLAN §2; no `B-TICKER-OUTAGE-HOLD` commit subject |
-| B-VTS-REPLAY-GAPS | Nightly VTS replay stops mislabelling open trades. | Step 6 · staging preflight | OPEN declaration landed, deadline 8eeae64e resolved naturally. Separate stale-open 1395c5bb stays scheduled. Tool prerequisite passed at 19:50 UTC (1583209819454574694); resume Step 6 after Entry Gate parent close and PM exact staging slot | Dec 17 `34ad8215e`, CI `50116338049`, Discord `1583183070096527452` |
+| B-VTS-REPLAY-GAPS | Nightly VTS replay stops mislabelling open trades. | Step 6 · interrupted by staging wait | OPEN declaration landed, deadline 8eeae64e resolved naturally. Separate stale-open 1395c5bb stays scheduled. Tool prerequisite passed at 19:50 UTC (1583209819454574694); resume Step 6 after Entry Gate parent close and PM exact staging slot | Dec 17 `34ad8215e`, CI `50116338049`, Discord `1583183070096527452` |
 
-Open rows: 6
+Open rows: 7
 
 ## NEW Claude (CC-B)
 
@@ -53,9 +54,9 @@ Open rows: 6
 | B-ALERT-QUEUE-INTEGRITY (#647(i), rows 3c1; then #994, 3c2) | Alert queue integrity; #994 follows at Step 3 once #647(i) is verified. | Step 5 done (#994 Step 2 approved) · waiting | Return: NEW item 3 staging order, next deploy after 2d, re-cut onto what is serving then (its Step 6 slot asked of PM then) | `58bd9c0cd` 2026-11-27 |
 | B-PRICE-FEED-COVERAGE OBJ-5 | Price-feed coverage; item 3 and the reconnect / paper-close probe. | Step 7 · waiting (held) | Return: NEW item 4; needs Infra's install after 12-08 09:00Z and a released restart | `381bc3127` 2026-12-02 |
 | B-PLAN-PRICE-BASIS (item 4) | Plan prices on the side we would actually trade. | Step 2 (plan) · waiting | Waits on ANALYST's A14 receipt (NEW item 5) | MASTER_PLAN §2; no `B-PLAN-PRICE-BASIS` commit subject |
-| B-BOOK-TRUST-FLEET-GUARD (item 5) | Book-trust fleet guard. | no Step commit · waiting | After B-PLAN-PRICE-BASIS (NEW item 5) | MASTER_PLAN §2; no commit subject |
+| B-BOOK-TRUST-FLEET-GUARD (item 5) | Book-trust fleet guard. | Step 1 · scope started | NEW item 5a during staging waits. Delivery follows B-PLAN-PRICE-BASIS | SPRINT_TO_LIVE_PLAN item 5; Kyle Desktop 2026-12-18 |
 | B-EPOCH-PARITY-FENCE (row 99; 121 follows) | Epoch fence for the learning record. | Row 99 and 121 Step 5 done · Step 6 held | NEW item 6. Row 121 awaits row 99’s epoch stamp and the KD-185 staging release | Row 99 CI 47798048711 4/4; row 121 CI 49151482295 4/4 and Langston 1581758226217701587 |
-| B-OUTCOME-CORPUS-CAPTURE (row 103, KD-215) | Save the outcomes used for trade study and calibration. | Step 5 done · Step 6 held | NEW item 6. Separate key-seed work returns after 99a Step 5. Trade-file tiering awaits the OLD rescore apply | bec1e4d9f, CI 49195769523 4/4, Langston 1581865270144933952 |
+| B-OUTCOME-CORPUS-CAPTURE (row 103, KD-215) | Save the outcomes used for trade study and calibration. | Step 5 done · Step 6 interrupted | Return to NEW item 6 at the C-7/C-8 and staging release. The key-seed and rollback passed offline controls. The remaining checks are at enablement. Trade-file tiering awaits the OLD rescore apply | bec1e4d9f, CI 49195769523 4/4, Langston 1581865270144933952 |
 | B-ENGINE-STOP-DURATION-COLUMN (2a0, #1067) | An engine stop no longer crashes on a long session. | Step 7 · waiting | Return: the paper-reset decision (waiting on Kyle) | `ad5aebc8e` 2026-10-08 |
 | B-FEED-MISMATCH-FIX (3n.u) | Stop/target fills use the right side of the book. | Step 10 · paused (Kyle 2026-09-30) | Return: OWED | `540114296` 2026-09-20 |
 | T-W20C-SCALAR-LEG (row 107) | Parity harness replays recorded history to the same decisions. | Step 1 (scope r1) · parked | Return: NEW item 6 (row 107) | `6e97a8f1c` 2026-09-13 |
@@ -95,9 +96,10 @@ Open rows: 19
 | B-TOKEN-WATCH-FOLLOWUP-MEMORY | Token-watch follow-up runs and memory. | Step 9 · observation | P10 HOLD after the Dec 18 12:04:35 UTC follow-up ran out of memory and the 12:12:03 UTC summary skipped on its lock. Next checks 13:03:12 and 13:12 UTC. Constructor and R3 offline evidence checks passed separately. Exact launcher needs input and sampling proof. Capture, measured replay and installation remain held. Return to 19c between checks and keep both alerts active. | 1583467642231066675, 13f721655, reply to 1583446698611445913 and CI 50283484395 |
 | B-HELSINKI-DISK-RETENTION | Helsinki disk retention. | Step 6 (plan) · item 9 evidence filed | Item 9 unattended verification recovered and published. Items 10 and 11 remain at their existing return point (INFRA item 2) | Dec 17 `3ca2a102c`, change list §9zj, candidate CI `50123706548` |
 | R-KRAKEN-OPENING-RANGE (19a) | Opening Range research (edge-finding method, KD-216). | Step 2 · active | Acquisition by Dec 9 00:00Z; OLD holds custody, expiry Dec 11 (INFRA item 3) | `a813e885a` 2026-12-03 |
-| R-OPENING-RANGE-DEJABREW-EDGE (19c) | Early edge read on Opening Range and DejaBrew. | Step 3 · bounded catalog read PASS at Dec 17 23:20:10 UTC | The one catalog window was used. November and December crypto spot bar partitions and four index witnesses verified under dt_reader, with staging build and process unchanged. Quote planning still needs database-owner DDL exclusion and exact evidence. Acquisition, archive reads and P7b pricing retain their separate gates. Offline opening-volume receipt implemented at 8ebf770e7 and passed exact CI. Coltrane approved the offline implementation at 04:49:46 UTC and INFRA recorded it at c3b323a93. Offline query-plan check ef9a0e1ed passed CI 50235215549. Coltrane approved the offline query plan at 06:50:48 UTC (request 1583374835185221714), recorded at a0c134c3f. The offline operand fixture at c3f42a5d0 passed review at 11:34:51 UTC (request 1583446789111947298, CI 50281283920 four green). Live planning needs installed dt_reader evidence, database-owner exclusion covering table and index changes, and a cleared slot. Staging execution remains separately gated | a70290d78, CI 50182458557; ef9a0e1ed, CI 50235215549; a0c134c3f; request 1583374835185221714 |
+| R-OPENING-RANGE-DEJABREW-EDGE (19c) | Early edge read on Opening Range and DejaBrew. | Step 3 · bounded catalog read PASS at Dec 17 23:20:10 UTC | The one catalog window was used. November and December crypto spot bar partitions and four index witnesses verified under dt_reader, with staging build and process unchanged. Quote planning still needs database-owner DDL exclusion and exact evidence. Acquisition, archive reads and P7b pricing retain their separate gates. Offline opening-volume receipt implemented at 8ebf770e7 and passed exact CI. Coltrane approved the offline implementation at 04:49:46 UTC and INFRA recorded it at c3b323a93. Offline query-plan check ef9a0e1ed passed CI 50235215549. Coltrane approved the offline query plan at 06:50:48 UTC (request 1583374835185221714), recorded at a0c134c3f. The offline operand fixture at c3f42a5d0 passed review at 11:34:51 UTC (request 1583446789111947298, CI 50281283920 four green). Live planning needs installed dt_reader evidence, database-owner exclusion covering table and index changes, and a cleared slot. Staging execution remains separately gated. If working row 78, return to 19c Step 3 when the three live-planning gates clear | a70290d78, CI 50182458557; ef9a0e1ed, CI 50235215549; a0c134c3f; request 1583374835185221714 |
 | B-TOKEN-WATCH | Token-watch free-tier capture / research. | Step 7 · parked (after live) | Return: after live | MASTER_PLAN §3; INFRA item 3 |
 | B-BIRTHCAP-OFF-GUARD (19b) | Verify the birth-cap off guard. | Step 7 · observation | Return from row 19c for the recorded observation and reviewer grade; deadline Dec 20 00:00Z | 2026-12-17, Discord 1583120148640833697 |
+| B-DEAD-CODE-REACHABILITY-CENSUS (row 78, KD-215) | Check whether legacy components can still affect paper mode or live mode. | Step 1 · scope started | Infra item 6 while 19c and P10 wait. Return to item 5a Step 3 and protected observations at their triggers | Visible workflow read and candidate reconciliation in 01a28969-9dac-76e1-8230-96ecce81913d |
 | B-LEARNING-SYSTEM-CENSUS (row 77) | Learning-system census. | no Step commit · waiting | INFRA item 7, after row 78 census | MASTER_PLAN §2; no commit subject |
 | B-DT-REVIEW-SIDE-BRANCH (row 1m, #1138) | Review side-branch tool. | no Step commit · parked | Deferred, gives way to row 78 (INFRA item 8) | `160d06d32` 2026-09-30 (placed) |
 | B-LANGSTON-TWO-WORKERS | Langston two-worker setup. | Step 9 · observation | Return: alert `12875bf3`, Dec 12 | `17060963e` 2026-12-02 |
@@ -108,7 +110,7 @@ Open rows: 19
 | B-LANGSTON-CONTEXT (increment 2) | Keep Langston's memory trimmed. | chunk 1 Step 7 / chunk 2 Step 3 · interrupted | Return: OWED, re-scope (partly overtaken) | `d7277a4f9` 2026-09-13 |
 | #670; B-CREW-STATUS-2 (remainder) | Persist derived crew facts at observation time. | parked | Return: Kyle / after live | `535458f46` 2026-08-18 |
 
-Open rows: 15
+Open rows: 16
 
 ## PM Claude (CC-PM)
 
@@ -124,7 +126,7 @@ Open rows: 4
 ## Total
 Rebuilt 2026-12-07 by PM from MASTER_PLAN §2/§3 at 20014a8211f3d8b0c215c9944e4c4072973401af; 51 open, 18 closed since last rebuild.
 
-Open by session (Dec 17 S9): OLD 6, NEW 15, ANALYST 17, INFRA 15, PM 4. Rule: a batch is CLOSED on a completion report whose commit says CLOSED, or a `Step 11`/CLOSED commit on origin/migration/aws-supabase; observation-state batches stay open. Plan rows with no batch id and no work started (101m, 78, 126-128, 141a/b, 152 fit, 154, rows 169/170/185, 19a `B-XSTOCK-VOLUME-CARRY`) are plan items, not register rows. Undecided, not counted: B-PM-CLAUDE (no close commit or catalog entry found, not named in MASTER_PLAN §2/§3, last evidence `a5a01fcf1` 2026-11-12).
+Open by session (Dec 18 S9): OLD 7, NEW 16, ANALYST 19, INFRA 16, PM 4. Rule: a batch is CLOSED on a completion report whose commit says CLOSED, or a `Step 11`/CLOSED commit on origin/migration/aws-supabase; observation-state batches stay open. Plan rows with no batch id and no work started (101m, 126-128, 141a/b, 152 fit, 154, rows 169/170/185) are plan items, not register rows. Undecided, not counted: B-PM-CLAUDE (no close commit or catalog entry found, not named in MASTER_PLAN §2/§3, last evidence `a5a01fcf1` 2026-11-12).
 
 ### Closed since the last rebuild (struck from the 2026-11-05 register)
 - B-DB-POOL-GUARD: `6f91ae941`

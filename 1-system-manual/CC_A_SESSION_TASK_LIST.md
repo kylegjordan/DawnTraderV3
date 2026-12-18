@@ -25,10 +25,11 @@
 3. Row 152 `B-NETEV-REFUSAL-INSTRUMENT` — record why Net Expectancy refuses a signal, with proof the inputs can be replayed, so fitting never runs on guesses. EARLY. **CLOSED 12-07** (Step 11 `5a34782e7`, on Langston's approval). OLD's next item is item 5, `B-VTS-REPLAY-GAPS`, while item 4 waits on NEW's row 119.
 4. Row 119a `B-TICKER-OUTAGE-HOLD` — hold xStock ticker ticks through outages. Waits on NEW's row 119 fix.
 5. `B-VTS-REPLAY-GAPS` — nightly VTS replay stops mislabelling open trades. After 119a.
+5a. During Replay's Step 6 staging wait, take row 19a B-XSTOCK-VOLUME-CARRY (#1268, KD-148) at offline Step 1. Its row 19 predecessor closed Dec 7. Check the existing xStock liquidity input to the friction-divergence check and preserve Langston's scope riders. Return to item 5 once Entry Gate closes and PM confirms the exact aggregate and staging slot. Keep item 2's dated reads.
 6. Row 101m mechanics audit (#522, #235(a)). When row 100's other predecessors clear.
 7. Row 1a `B-PRUNE-REASON-AUDIT` (#1114). **CLOSED 12-07** (Step 10 `2ed040ca4`, Step 11 `10d695667`, Langston's confirm, CLOSED `6689121bd`; PM governance check passed, no document missing). OLD returns to item 3, row 152 Step 6, after row 19's 12-07 02:30Z retake.
 8. Rows 126-128 cost studies (after 125); 141a confidence audit then 141b factor capture (lands dark); 152's fit after 125; 154 only where exploration can decide.
-- Also named for OLD by r4, to be confirmed into the piece: xStock ATR history readback prerequisite; rows 169/170/185 replays and archive-cutover qualification; row 19a `B-XSTOCK-VOLUME-CARRY`.
+- Also named for OLD by r4, to be confirmed into the piece: xStock ATR history readback prerequisite; rows 169/170/185 replays and archive-cutover qualification.
 - Standing with ANALYST: KD-48 weekly four-gate watch.
 
 ## 0a. ⛔⛔ OPEN AND STALLED — BATCHES I STARTED AND LEFT. **THIS SECTION IS THE POINT OF THE FILE** (Kyle 2026-09-05)
