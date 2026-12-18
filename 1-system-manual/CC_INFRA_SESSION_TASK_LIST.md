@@ -16,7 +16,7 @@
 
 > The master plan wins if this copy differs. Your rows not yet in §2 stay in `SPRINT_TO_LIVE_PLAN.md` under your owner tag until PM places them. The older order blocks this replaces (calibration-first r4 copy, the 2026-11-04 order, the pre-sprint list and the derived queue) are in git at `f18350544`.
 
-1. Protected: `B-TOKEN-WATCH-FOLLOWUP-MEMORY` P10 Step 9 HOLD; Dec 17 23:03:32Z follow-up OOM and 23:12Z summary lock skip. Next natural checks Dec 18 00:01:41 and 00:12 UTC. Return to 19c between checks (KD-217).
+1. Protected: `B-TOKEN-WATCH-FOLLOWUP-MEMORY` P10 Step 9 HOLD; Dec 18 00:01:59Z follow-up OOM and 00:12:01Z summary lock skip. Next natural checks Dec 18 01:01:19 and 01:12 UTC. Return to 19c between checks (KD-217).
 2. Protected: `B-HELSINKI-DISK-RETENTION` Step 6, item 9 window 12-11 05:38Z to 12-13 05:54Z.
 3. Protected: `B-TOKEN-WATCH` free-tier capture; `R-KRAKEN-OPENING-RANGE` (19a) Step 2, acquisition by Dec 9 00:00Z. Opening Range is one of the two places the edge-finding method may be used now (KD-216).
 4. 5h1 `B-MUTATION-ANCHOR-CHECK` (KD-214) — **closed** (`ee28c4aa5`).
