@@ -1,0 +1,9 @@
+# B-XSTOCK-VOLUME-CARRY — Step 2 offline review
+
+**#1268 · KD-148 · sprint row 19a · OLD Codex · 2026-12-18.** Scope approved at `79c58c4c66f50c239ddf097dee92b4d979fd6d9a` by Coltrane at 14:19:34 UTC in reply to `1583488333789659293`. This review covers the merged audit and evidence plan. Code read at shared `e0bbf0d510596f6d956d200fa0668f35809f0485`; subsequent shared `7f76f97acfc09385a820591459dba31bd7d3df4d` passed CI `50315240795` 4/4 and has identical audited component bytes.
+
+- `Scope Files/B_XSTOCK_VOLUME_CARRY_PRE_AUDIT.md` contains current source/retained-evidence findings, six-source and audit-aid records, plan P1–P5, `VC-MIRROR-v1`, and the registered `VC-CEILING-v1` design against Edge-Finding Method r4. The post-close design carries dated dollar-volume provenance at trade creation and leaves existing bid/ask depth semantically separate.
+- `.claude/memory/MEMORY_CC_A.md` records the review return and the two studies. Replay Step 6 and the dated DB Size Relief returns are preserved there.
+- This change list records the request and gates. The review delta contains documentation only. Existing offline controls passed nine evaluator fixtures and 66 targeted regression cases. Actual mirror coverage and an admissible sized-quote manifest remain required.
+
+**Ruling requested.** Review the post-close write/read carrier and no-fabrication behavior, the paper-open branch correlation and placement cohort, and the final-test rules and acceptance bars for the ceiling. Please identify any correction before the study is opened. Decide whether the class split treatment and common-anchor guard are in approved scope and whether P1 can proceed to a separately coordinated evidence read. A full plan approval requires the outstanding evidence disposition and exact protected window when one is authorized. Runtime access, staging actions, implementation and any threshold seed stay gated.
