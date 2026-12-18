@@ -16,6 +16,11 @@ import json, sys
 from p7a_opening_volume import render_query
 print(render_query(**json.loads(sys.argv[1])), end="")
 `;
+const planRenderer = `
+import json, sys
+from p7a_opening_volume_plan import render_plan_query
+print(render_plan_query(**json.loads(sys.argv[1])), end="")
+`;
 const verifier = `
 import json, sys
 from p7a_opening_volume import verify_readback
@@ -35,19 +40,29 @@ function envelope(result) {
     ...result.rows.map(row => fields.map(field => csvField(row[field])).join(',')), 'COMMIT', ''].join('\n');
 }
 
-async function statementResult(sql) {
+async function statementResults(sql) {
   const start = 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;';
   assert(sql.startsWith(start));
   const fixtureSql = start + '\nSET LOCAL SESSION AUTHORIZATION dt_reader;' + sql.slice(start.length);
   try {
     const results = await db.exec(fixtureSql, { parsers: { 1184: value => value } });
-    return results.find(result => result.fields.length > 0);
+    return results.filter(result => result.fields.length > 0);
   } catch (error) {
     await db.exec('ROLLBACK');
     throw new Error(`Fixture statement failed (${error.code} at ${error.position}): ${error.message}`);
   } finally {
     await db.exec("SET SESSION AUTHORIZATION 'postgres'");
   }
+}
+
+async function statementResult(sql) {
+  const [result] = await statementResults(sql);
+  return result;
+}
+
+function* planNodes(node) {
+  yield node;
+  for (const child of node.Plans ?? []) yield* planNodes(child);
 }
 
 async function oid(name) {
@@ -98,6 +113,53 @@ try {
     ['1.00000000', '2.00000000', '0.00000000']);
   assert.equal(receipt.comparisons[0].active_proxy, null);
 
+  // Both market leaf scans must stay bounded in the exact plan-only statement.
+  await db.exec(`
+    INSERT INTO ${table}
+    SELECT 'kraken', 'CONTROL/USD', d + n * interval '1 minute', 1, 1, NULL
+    FROM unnest(ARRAY['2026-11-03T00:00:00Z'::timestamptz, '2026-12-02T00:00:00Z'::timestamptz]) AS d
+    CROSS JOIN generate_series(0, 19999) AS n;
+    ANALYZE ${table};
+  `);
+  const planSql = execFileSync('python', ['-B', '-c', planRenderer, args], invokeOptions).replaceAll('\r\n', '\n');
+  const planPrefix = 'EXPLAIN (ANALYZE FALSE, VERBOSE TRUE, SETTINGS FALSE, FORMAT JSON)\n';
+  const acquisitionLf = sql.replaceAll('\r\n', '\n');
+  const acquisitionBody = acquisitionLf.slice(acquisitionLf.indexOf('\n\n') + 2, -'\n\nCOMMIT;\n'.length);
+  assert(planSql.includes(planPrefix + acquisitionBody + '\n\nWITH metadata'));
+  const planResults = await statementResults(planSql);
+  assert.equal(planResults.length, 3);
+  const [before, explanation, after] = planResults;
+  assert.equal(before.rows.length, 2);
+  assert.equal(after.rows.length, 2);
+  assert(before.rows.every(row => row.phase === 'before'));
+  assert.deepEqual(after.rows, before.rows.map(row => ({ ...row, phase: 'after' })));
+  assert(before.rows.every(row => row.route_witness.executing_role === 'dt_reader'
+    && row.route_witness.login_role === 'dt_reader' && row.route_witness.readable_fields_match === true
+    && row.parent_row_security === false && row.leaf_row_security === false));
+  assert.equal(explanation.rows.length, 1);
+  const nodes = [...planNodes(explanation.rows[0]['QUERY PLAN'][0].Plan)];
+  assert(nodes.every(node => !Object.keys(node).some(key => key.startsWith('Actual '))));
+  const leafScans = nodes.filter(node => node['Relation Name']?.startsWith(table));
+  assert.deepEqual(leafScans.map(node => node['Relation Name']).sort(), [november, december]);
+  for (const node of leafScans) {
+    const leaf = node['Relation Name'];
+    const witness = before.rows.find(row => row.route_witness.name === leaf).route_witness;
+    assert.equal(node['Schema'], 'public');
+    assert.equal(node['Node Type'], 'Index Scan');
+    assert(witness.matching_indexes.some(index => index.leaf_index === node['Index Name']));
+    assert.match(node['Index Cond'], /symbol\s*=\s*/);
+    assert.match(node['Index Cond'], /interval_begin\s*=\s*/);
+  }
+  const broadPlanSql = planSql.replace(planPrefix, `SET LOCAL enable_indexscan = off;
+SET LOCAL enable_indexonlyscan = off;
+SET LOCAL enable_bitmapscan = off;
+${planPrefix}`);
+  const [, broadExplanation] = await statementResults(broadPlanSql);
+  const broadNodes = [...planNodes(broadExplanation.rows[0]['QUERY PLAN'][0].Plan)];
+  assert.deepEqual(broadNodes.filter(node => node['Node Type'] === 'Seq Scan' &&
+    node['Relation Name']?.startsWith(table)).map(node => node['Relation Name']).sort(), [november, december]);
+  console.log('Plan-only fixture passed: two exact indexed probes, matching witnesses and no actual-row fields. Broad-scan control found both leaves.');
+
   await db.exec(`ALTER INDEX ${orderedDec} RENAME TO alternate_december_index`);
   const altered = await statementResult(sql);
   assert.equal(altered.rows.length, 2);
@@ -105,11 +167,16 @@ try {
   const refused = spawnSync('python', ['-B', '-c', verifier, args], { ...invokeOptions, input: envelope(altered) });
   assert.equal(refused.status, 1);
   assert.match(refused.stderr, /monthly indexes differ/);
+  const [alteredPlanWitness] = await statementResults(planSql);
+  const decemberWitness = alteredPlanWitness.rows.find(row => row.route_witness.name === december);
+  assert(decemberWitness.route_witness.matching_indexes.some(index =>
+    index.leaf_index === 'alternate_december_index' && Number(index.leaf_index_oid) === binding.leaves['2026-12'][1]));
   await db.exec(`ALTER INDEX alternate_december_index RENAME TO ${orderedDec}`);
   assert.equal((await statementResult(sql)).rows.length, 632);
 
   await db.exec(`ALTER TABLE ${december} ENABLE ROW LEVEL SECURITY`);
   await assert.rejects(() => statementResult(sql), /query would be affected by row-level security/);
+  await assert.rejects(() => statementResults(planSql), /query would be affected by row-level security/);
   await db.exec(`ALTER TABLE ${december} DISABLE ROW LEVEL SECURITY`);
   assert.equal((await statementResult(sql)).rows.length, 632);
 

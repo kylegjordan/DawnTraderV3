@@ -126,3 +126,10 @@ Review scope is the offline implementation and its controls. The 19b observation
 Coltrane ruled PROCEED at 04:49:46 UTC at `8ebf770e71e53eda3f443d897879c727a1d8b0a1`, in reply to Discord `1583344455589822570`. Exact CI `50220566990` passed all four jobs. He accepted both witnesses and all 630 expected minute keys, including all 15 Nov 3 ETH/USD keys. His independent checks refused a missing December witness, a one-microsecond key shift, a duplicate replacing a missing key, and a renamed-and-replaced December leaf. Actual decision-time volume stayed ungraded across all 42 product-days with comparable enqueue clocks enabled. The proxy uses the frozen 15-minute window and all 20 registered earlier totals. The mirror record identifies the ruling by time, exact ref and sender.
 
 The next review covers the reader and no-execution query-plan method in `P7A_EXTRACTION_PLAN.md`. Before any live action, confirm the applicable database-owner exclusion, review the exact method and obtain a cleared slot. Staging execution, market-row and archive acquisition, and independent quote-planning remain held.
+
+## Dec 18 — Offline plan-only renderer candidate
+
+- Added `p7a_opening_volume_plan.py` to wrap the reviewed opening-volume query in a non-executing JSON plan with immediate exact-relation locks and before/after catalog witnesses.
+- Extended the existing opening-volume database fixture to distinguish the two exact symbol-and-minute index scans from broad scans over the same synthetic population. An index rename changed the witness despite the same OID. Active row security refused planning as the reader.
+- The candidate's LF SQL has 23,465 bytes, SHA-256 `d4c808a8b51692ce59c4832b3f18c296b5e6255ea6c2b8e89d481fd825aa1bb6`. The reviewed acquisition renderer still has 12,881 bytes and its original digest. Nineteen Python checks and the isolated database fixture passed.
+- Next is an exact offline Coltrane review. Separate live reader and owner DDL evidence, sequencing, and the quote-pricing and acquisition gates still apply.
