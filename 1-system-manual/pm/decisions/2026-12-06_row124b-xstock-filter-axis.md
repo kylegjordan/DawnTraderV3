@@ -303,3 +303,48 @@ Offline source check at shared `27835861797545b4b984aa7c897801c8a281b3b5`: the f
 At booking, record the serving build and boot, protected-window census, both slice bounds and scheduled times. During the dry run, retain the receipt and cutoff clocks, actual starts and ends, matched completion and timeout counts, the stall-band population, and the caught-error certificate fixture result. Reprice the sweep with the measured lengths and give Coltrane the full read before clearing Step 2.
 
 **Dec 17 offline caught-error rule check.** Replayed (93'), (97') and (102') before rebooking the dry-run hour. Four cases matched: a same-generation error certificate before F classified the job as error and cleared the worker; a certificate exactly at F latched without a receipt; a pre-F error receipt with unfinished cleanup classified the job as error and still latched; a certificate from the previous publication generation latched. Two controls changed their respective outcomes when the strict time comparison or generation match was removed. These are deterministic rule checks. The registered live fixture still owes the actual certificate value and the dry-run timing measurements.
+
+
+##### Dec 18 Step 2 capacity-only readout — closing boundary missed
+
+ANALYST Codex ran the incumbent read-only census under the [approved run sheet](https://github.com/kylegjordan/DawnTraderV3/blob/74466f92c5dfcc95e76f1564fa85c4e5d400fcbd/1-system-manual/pm/decisions/2026-12-06_row124b-xstock-filter-axis.md) and [registered window](https://github.com/kylegjordan/DawnTraderV3/blob/3bf98aecb73ae392f0fbc61a5ddafb8e85c6c99b/1-system-manual/DEPLOY_WINDOWS.jsonl#L151). The measured archive population is the half-open interval [14:30, 15:30) UTC on Dec 18. The study review deadline was 16:00 UTC. The owner reported the missed boundary to PM, OLD and INFRA at 15:33:10 UTC (Discord 1583507423392694424).
+
+| Boundary evidence | Opening | Closing |
+|---|---|---|
+| Database statement UTC | 14:30:00.456605 | 15:30:17.032172, 17.032172 seconds past the closing boundary |
+| Resident bytes, public.signal_eval_archive_2026_12_18 | 989,126,656 | 1,072,898,048 |
+| Cumulative inserts on that leaf | 1,487,072 | 1,601,882 |
+| Updates, deletes and dead tuples on that leaf | 0 of each | 0 of each |
+
+The first closing attempt captured the host UTC at 15:29:45.694433997 and the Git identity. It failed before the database read because jq was unavailable. The retry captured the host UTC at 15:30:01.627774846 and the process identity. The SQL wrapper refused simultaneous stdin and -c. The third attempt passed -c with stdin closed and dispatched at host UTC 15:30:16.644320885. The database statement timestamps in the table determine the sample span. The laptop receipt save clock is separate.
+
+The retained reflog head was bf656884c at Dec 7 08:39:17 UTC. The opening and successful closing reads record staging HEAD bf656884c9523498dafe1428f7a2ea5bf43d88ba, host boot 6b9e843f-fb4a-42fe-a099-9a1599bd20f1, dawntrader PID 1798845, PM2 start value 1796632774770 and restart count 730. The read before and after the late statement had the same identity and reflog. These controls showed no deployment or restart through the late sample.
+
+The two actual database samples span 3,616.575567 seconds. Resident allocation grew by 83,771,392 bytes and leaf inserts by 114,810 across that span. The separately bounded captured_at query succeeded for the registered hour. It yielded 32 groups by asset class, rejection stage, source, mode and writer label. Its row-payload totals use the approved pg_column_size expression.
+
+| Bounded archive population | Captured rows | Row-payload bytes | Rows at or above 2,000 bytes |
+|---|---:|---:|---:|
+| crypto_spot | 73,041 | 24,931,562 | 0 |
+| xstock_spot | 40,795 | 30,491,432 | 1 |
+| Total | 113,836 | 55,422,994 | 1 |
+
+Of the 209 admitted rows, 142 were paper (103 crypto and 39 xStock) and 67 were VTS (9 crypto and 58 xStock). The only row at or above 2,000 bytes was one of the 58 admitted xStock VTS rows. The CSV had zero live-admitted rows. All 63,682 retained pre-filter rows were crypto and labelled, with 19,953,500 payload bytes. The market-scanner paper_sim low_volume subgroup had 20,922 rows, 6,414,930 bytes and zero at or above 2,000 bytes. Other stages had 9,359 crypto rows and 40,795 xStock rows with blank writer labels. The bounded archive showed no xStock pre-filter rows. It cannot count xStock pre-filter rejects that had no archive row. The stage totals and populated crypto labels are positive controls for the grouping. The one large VTS row is a positive control for the size threshold.
+
+The read-only PM2 extract covered 14:29:20–15:31:00 UTC. Of 123 evaluation/completion pairs in that bracket, 119 paired ticks (968550–972090) started in the registered hour. The other four were outside it. Membership uses the logged UTC second and cycle duration with a one-second timestamp uncertainty. The in-hour ticks had no gap on their observed +30 tick grid and no unmatched evaluation in the retained extract. The scanner reported 8,925 attempted (75 per tick), 8,888 ready, 37 insufficient-history skips and 40,611 archived. The scanner log parser found zero scanner timeout lines and zero archive overflow or flush-failure lines in the bracket. Actual evaluation and completion lines and synthetic failure controls checked the parser. The scanner log totals are cycle counters without archive row IDs. The writer flush interval is five seconds and there is no cutoff queue snapshot tying the leaf inserts to the captured_at cohort.
+
+**Disposition.** Abandoned for the capacity grade because the closing sample missed the boundary. The leaf insert delta exceeded the bounded captured row count by 974. The evidence cannot reconcile the late cutoff with queued or delayed writes. Keep the two measurements and the SQL size distribution as partial evidence. The hour yields no storage-amplification or daily capacity grade, data-loss conclusion, or O-22 before/after crossing result. The Dec 4 completed-weekday comparison (1.476) remains historical.
+
+##### Study Framework §4 — run index 124b-CAP-20261218
+
+Raw receipts are retained in the ANALYST evidence directory under row124b. These are the file byte digests.
+
+| Receipt file | SHA-256 |
+|---|---|
+| 2026-12-18T143000Z-opening.txt | 019e84fa46442423023aac925441339576ed9104e88bc975d835b07baebc1a93 |
+| 2026-12-18T153000Z-closing.txt | 51975d6b16c01ee54d3b75c1d93a3407bbde0db200c4c787afa3b6aaae32a316 |
+| 2026-12-18T153000Z-closing-recovery.txt | 16a3bc24b00e256aacef5353c72998c5616ba7a52c0ffc06c4fa3a128b714fe0 |
+| 2026-12-18T153000Z-closing-late-read.txt | 5320ff5a5082e08e01017f82c1327157ef09e0c126b96f489457745bdbdf8495 |
+| 2026-12-18T143000Z-153000Z-archive-census.csv | 258af237fb4f738937e217dada413b33dca2c8cefa404ad8818d5e7a7e2b353d |
+| 2026-12-18T143000Z-153000Z-scanner-receipts.txt | 8a3b1d9fb3f9ce56c3d0b46a17ec2e56903bf42d86100b98e258a192da006b88 |
+
+**Next Step 2 action.** PM coordinates a replacement one-hour regular-session capacity window with the fresh no-restart notice and ordinary checks. Dry-run the host-side boundary command in the identical shell and SQL wrapper mode before the next booked hour. Preserve the actual boundary receipts and a queue reconciliation if the approved source yields one. Timing, serving instrumentation and the full pilot retain their separate holds. KD-226 follows row 124b close.
