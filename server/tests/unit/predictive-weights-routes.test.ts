@@ -422,14 +422,16 @@ it.skipIf(process.platform === 'win32')('carries real unchanged and committed ge
     const snapshotBytes = readFileSync(snapshotPath);
     rmSync(snapshotPath);
     fixtureFaults.failEventLogAppend = true;
+    fixtureFaults.failLockRelease = true;
     const refused = await post('schedulers/run');
     const eventFailure = { version: seventh.descriptor.version, sha256: seventh.descriptor.sha256 };
     expect(refused).toMatchObject({
-      status: 503, body: { ok: false, outcome: 'invalid', eventLogFailures: [eventFailure] },
+      status: 503, body: { ok: false, outcome: 'invalid', eventLogFailures: [eventFailure], writerLockReleased: false },
     });
     const retainedFailure = `Event log append failed for generation v${eventFailure.version} (sha256:${eventFailure.sha256})`;
     expect(refused.body.message).toContain(snapshotName);
     expect(refused.body.message).toContain(retainedFailure);
+    expect(refused.body.message).toContain('Writer lock release failed');
     expect(writeTransparency).toHaveBeenLastCalledWith(expect.objectContaining({
       taskName, success: false, resultSummary: refused.body.message,
     }));
@@ -437,10 +439,19 @@ it.skipIf(process.platform === 'win32')('carries real unchanged and committed ge
     expect(JSON.parse(readFileSync(history, 'utf8')).map((entry: { sha256: string }) => entry.sha256))
       .toEqual([first, second, third, fourth, fifth, sixth, seventh].map(generation => generation.descriptor.sha256));
     expect(readFileSync('logs/system_events.log', 'utf8')).not.toContain(eventFailure.sha256);
+    const residualLock = path.join(root, 'writer.lock');
+    expect(existsSync(residualLock)).toBe(true);
     writeFileSync(snapshotPath, snapshotBytes);
+    const repairedHistory = readFileSync(history);
+    expect(await post('schedulers/run')).toMatchObject({ status: 409, body: { outcome: 'busy' } });
+    expect(readFileSync(pointer)).toEqual(seventhPointer);
+    expect(readFileSync(history)).toEqual(repairedHistory);
+    rmSync(residualLock, { recursive: true });
     expect(await post('schedulers/run')).toMatchObject({
       status: 200, body: { ok: true, outcome: 'already_applied', sha256: eventFailure.sha256 },
     });
+    expect(readFileSync(pointer)).toEqual(seventhPointer);
+    expect(readFileSync(history)).toEqual(repairedHistory);
   } finally {
     process.chdir(workingDirectory);
     rmSync(scratch, { recursive: true, force: true });

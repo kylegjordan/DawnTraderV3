@@ -26,6 +26,7 @@ import {
   PredictiveWeightsBusyError,
   PredictiveWeightsHeldError,
   PredictiveWeightsPublicationUncertainError,
+  PredictiveWeightsWriterLockReleaseError,
   hasAppliedPredictiveSnapshot,
   readPredictiveWeights,
   withPredictiveWeightsWriter,
@@ -301,11 +302,15 @@ export async function recalibratePredictiveWeights(): Promise<RecalibrationResul
       return result("committed", published, receipt.historyPending ? null : published.weights._metadata.updatedAt, checksum, receipt);
     });
     return lockReleased ? outcome : { ...outcome, writerLockReleased: false };
-  } catch (error) {
+  } catch (failure) {
+    const lockReleaseFailed = failure instanceof PredictiveWeightsWriterLockReleaseError;
+    const error = lockReleaseFailed ? failure.cause : failure;
     const message = error instanceof Error ? error.message : String(error);
     if (error instanceof PredictiveWeightsHeldError) return { outcome: "held", message };
     if (error instanceof PredictiveWeightsBusyError) return { outcome: "busy", message };
-    const reportingFaults = recovered?.eventLogFailures ? { eventLogFailures: recovered.eventLogFailures } : {};
+    const reportingFaults: EventLogReceipt & { writerLockReleased?: false } = {};
+    if (recovered?.eventLogFailures) reportingFaults.eventLogFailures = recovered.eventLogFailures;
+    if (lockReleaseFailed) reportingFaults.writerLockReleased = false;
     if (error instanceof PredictiveWeightsPublicationUncertainError) return { outcome: "publication_unknown", message, ...reportingFaults };
     console.error("[11.7D][Error]", error);
     return { outcome: "invalid", message, ...reportingFaults };

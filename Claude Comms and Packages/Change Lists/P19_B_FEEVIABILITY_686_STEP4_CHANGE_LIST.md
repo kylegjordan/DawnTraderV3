@@ -153,3 +153,13 @@ return { outcome: "invalid", message, ...reportingFaults };
 The isolated Windows run passed all five route cases, including the missing-snapshot refusal with its earlier audit fault and the successor checksum failure before any new publication. The run substituted directory flush and extended the fixture timeouts for the local laptop. The native Linux run still grades the exact candidate.
 
 P4 first-transition handoff, both original D and return legs, data movement and all staging changes remain held.
+
+## Step 4 round 4 — report lock cleanup when recalibration refuses
+
+Coltrane at Dec 18 14:50:18 UTC held exact `0fc41ba4cee8d68fea977297d6fea9b20bd8d433`, reply to `1583495803828310068`. CI `50312551515` passed four jobs. He ran all 15 focused Linux tests and independently reproduced both round-3 mutation controls. Adding a failed lock removal to the refusal exposed one more reporting gap. The authenticated request returned 503 and retained the v9 event-append failure, but omitted that the lock remained in place and would return 409 on retry.
+
+The state helper keeps the original exception when lock removal succeeds. If the operation and lock removal both fail, the helper preserves the original exception as the cause of a typed lock-release error. Recalibration keeps the original response classification and exact audit receipt and adds the existing `writerLockReleased: false` field. The response and transparency summary carry the independent cleanup fault. A residual writer lock continues to fence all later writers until independent recovery.
+
+The combined regression fails against round-3 production code at the absent lock receipt. The corrected local Windows run passed all five route cases, with only directory flush substituted and the fixture timeouts extended. The combined case proved the refusal and the generation's exact event-append failure remained visible, history contained the repaired row, the event append remained absent, and a restored snapshot returned 409 while the residual lock was present. After fixture-only cleanup, the same retry returned `already_applied` with pre- and post-retry pointer and history bytes equal. Exact native Linux CI and review remain required.
+
+The three changed server files applied to both round-3 proof trees. The resulting fallback `d553ddc3e0d2cee4e43dd96180a37a3eeeb5bd0b` and D `0ff16ef2b43759abe6e7e741f6fcb93b2636c331` match across all eleven common server files. Each keeps all 232 migration-manifest members and the historical tracked v1 blob. The 16-path D diff stayed byte-identical across the two rounds. These are proof trees only. The first transition and both original Entry Gate D legs remain held.

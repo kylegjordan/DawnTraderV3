@@ -62,6 +62,12 @@ export class PredictiveWeightsPublicationUncertainError extends Error {
   }
 }
 
+export class PredictiveWeightsWriterLockReleaseError extends Error {
+  constructor(cause: unknown) {
+    super('Predictive weights operation failed and the writer lock could not be released', { cause });
+  }
+}
+
 function isFsError(error: unknown, code: string): boolean {
   return error instanceof Error && (error as NodeJS.ErrnoException).code === code;
 }
@@ -317,16 +323,19 @@ export async function withPredictiveWeightsWriter<T>(
   }
 
   let canPublish = true;
-  let outcome: T;
+  let execution: { outcome: T } | { error: unknown };
   let lockReleased = true;
   try {
     syncDirectory(state.root);
     const current = readGeneration(state);
-    outcome = await run(current, bytes => {
+    const outcome = await run(current, bytes => {
       if (!canPublish) throw new Error('Predictive weights publication requires a held writer lock and one attempt per operation');
       canPublish = false;
       return publishGeneration(state, current.descriptor, bytes);
     });
+    execution = { outcome };
+  } catch (error) {
+    execution = { error };
   } finally {
     canPublish = false;
     try {
@@ -336,5 +345,9 @@ export async function withPredictiveWeightsWriter<T>(
       console.error('Predictive weights writer lock could not be released:', error);
     }
   }
-  return { outcome, lockReleased };
+  if ('error' in execution) {
+    if (!lockReleased) throw new PredictiveWeightsWriterLockReleaseError(execution.error);
+    throw execution.error;
+  }
+  return { outcome: execution.outcome, lockReleased };
 }
