@@ -1222,3 +1222,7 @@
 | 2026-12-18T07:47Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 2026-12-18T07:44:30Z | 1-system-manual/pm/archive/plan/2026-12.md (717676bac) |
 | 2026-12-18T07:47Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 2026-12-18T07:44:30Z | 1-system-manual/pm/archive/register/2026-12.md (717676bac) |
 | 2026-12-18T07:47Z | plan | Record the offline 19c query-plan approval and next protected P10 checkpoints across the Infra plan copies. | 1583388934761750581 | - |
+| 2026-12-18T08:50Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-18T08:47:31Z | 1-system-manual/pm/archive/board/2026-12.md (a8ae8296a) |
+| 2026-12-18T08:51Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 2026-12-18T08:47:31Z | 1-system-manual/pm/archive/plan/2026-12.md (a8ae8296a) |
+| 2026-12-18T08:51Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 2026-12-18T08:47:31Z | 1-system-manual/pm/archive/register/2026-12.md (a8ae8296a) |
+| 2026-12-18T08:52Z | plan | Record the Dec 18 08:01 UTC Token Watch follow-up and 08:12 summary HOLD and the next natural checks. Preserve the Opening Range Step 3 return. | 1583406459943780423 | - |
