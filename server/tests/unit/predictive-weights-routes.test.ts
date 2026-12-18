@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -11,7 +11,9 @@ import { CANONICAL_REGIMES } from '../../config/canonical-regime-strategy-map';
 
 const { writeTransparency, fixtureFaults } = vi.hoisted(() => ({
   writeTransparency: vi.fn(async () => undefined),
-  fixtureFaults: { failHistoryRename: false },
+  fixtureFaults: {
+    failHistoryRename: false, failEventLogAppend: false, failLockRelease: false, failWeightStat: false,
+  },
 }));
 vi.mock('fs', async original => {
   const actual = await original<typeof import('fs')>();
@@ -22,7 +24,29 @@ vi.mock('fs', async original => {
     }
     return actual.renameSync(oldPath, newPath);
   };
-  return { ...actual, renameSync, default: { ...actual, renameSync } };
+  const appendFileSync: typeof actual.appendFileSync = (filename, data, options) => {
+    if (fixtureFaults.failEventLogAppend && filename === 'logs/system_events.log') {
+      fixtureFaults.failEventLogAppend = false;
+      throw new Error('forced event log receipt loss');
+    }
+    return actual.appendFileSync(filename, data, options);
+  };
+  const rmdirSync: typeof actual.rmdirSync = (filename, options) => {
+    if (fixtureFaults.failLockRelease && typeof filename === 'string' && path.basename(filename) === 'writer.lock') {
+      fixtureFaults.failLockRelease = false;
+      throw new Error('forced writer lock release failure');
+    }
+    return actual.rmdirSync(filename, options);
+  };
+  const statSync = ((filename: Parameters<typeof actual.statSync>[0], options?: Parameters<typeof actual.statSync>[1]) => {
+    if (fixtureFaults.failWeightStat && typeof filename === 'string' && path.basename(path.dirname(filename)) === 'generations') {
+      fixtureFaults.failWeightStat = false;
+      throw new Error('forced weight file timestamp failure');
+    }
+    return actual.statSync(filename, options);
+  }) as typeof actual.statSync;
+  const overrides = { renameSync, appendFileSync, rmdirSync, statSync };
+  return { ...actual, ...overrides, default: { ...actual, ...overrides } };
 });
 vi.mock('../../db', () => {
   const unexpectedQuery = () => { throw new Error('Unexpected database access in predictive weights route fixture'); };
@@ -114,6 +138,9 @@ afterAll(async () => {
 beforeEach(() => {
   writeTransparency.mockClear();
   fixtureFaults.failHistoryRename = false;
+  fixtureFaults.failEventLogAppend = false;
+  fixtureFaults.failLockRelease = false;
+  fixtureFaults.failWeightStat = false;
   root = mkdtempSync(path.join(realpathSync(tmpdir()), 'kd248-weight-routes-'));
   vi.stubEnv('PREDICTIVE_WEIGHTS_ROOT', root);
 });
@@ -334,13 +361,72 @@ it.skipIf(process.platform === 'win32')('carries real unchanged and committed ge
     });
     const fifth = readPredictiveWeights();
     snapshot({ momentum: 0.25, volatility: 0.25, trend: 0.5 });
-    expect(await post('schedulers/run')).toMatchObject({
-      status: 200, body: { ok: true, outcome: 'committed', historyPending: false },
-    });
+    fixtureFaults.failEventLogAppend = true;
+    const repairedAndPublished = await post('schedulers/run');
     const sixth = readPredictiveWeights();
+    expect(repairedAndPublished).toMatchObject({
+      status: 200, body: {
+        ok: true, outcome: 'committed', historyPending: false, sha256: sixth.descriptor.sha256,
+        eventLogFailures: [{ version: fifth.descriptor.version, sha256: fifth.descriptor.sha256 }],
+      },
+    });
     expect(sixth.descriptor.previousSha256).toBe(fifth.descriptor.sha256);
     expect(JSON.parse(readFileSync(history, 'utf8')).map((entry: { sha256: string }) => entry.sha256))
       .toEqual([first, second, third, fourth, fifth, sixth].map(generation => generation.descriptor.sha256));
+    const events = readFileSync('logs/system_events.log', 'utf8');
+    expect(events).not.toContain(fifth.descriptor.sha256);
+    expect(events).toContain(sixth.descriptor.sha256);
+  } finally {
+    process.chdir(workingDirectory);
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}, 15_000);
+
+it.skipIf(process.platform === 'win32').each([
+  { route: 'calibration/ml/recalibration/trigger', lockFault: true, statFault: false },
+  { route: 'schedulers/run', lockFault: true, statFault: false },
+  { route: 'calibration/ml/recalibration/trigger', lockFault: false, statFault: true },
+])('reports the verified publication through $route with lock fault $lockFault or timestamp fault $statFault', async ({
+  route, lockFault, statFault,
+}) => {
+  const workingDirectory = process.cwd();
+  const scratch = mkdtempSync(path.join(realpathSync(tmpdir()), 'kd248-weight-reporting-'));
+  const telemetry = path.join(scratch, 'logs', 'telemetry');
+  const snapshotName = 'regime_performance_fixture.json';
+  const { pointer } = seedPrior();
+  const { readPredictiveWeights } = await import('../../core/archival/predictive-weights-state');
+  try {
+    mkdirSync(telemetry, { recursive: true });
+    writeFileSync(path.join(telemetry, 'regime_performance_manifest.json'), JSON.stringify([{ filename: snapshotName }]));
+    writeFileSync(path.join(telemetry, snapshotName), JSON.stringify(
+      Object.fromEntries(CANONICAL_REGIMES.map(regime => [
+        regime, { fixture: { winRate: 1, avgPnL: 0, skipRatio: 1 } },
+      ])),
+    ));
+    process.chdir(scratch);
+    vi.stubEnv('PREDICTIVE_WEIGHTS_MODE', 'active');
+    vi.stubEnv('PREDICTIVE_WEIGHTS_PIN_SHA256', undefined);
+    const prior = readPredictiveWeights();
+    fixtureFaults.failLockRelease = lockFault;
+    fixtureFaults.failWeightStat = statFault;
+    const response = await post(route);
+    const current = readPredictiveWeights();
+    expect(current.descriptor.version).toBe(prior.descriptor.version + 1);
+    expect(response).toMatchObject({ status: 200, body: { ok: true, outcome: 'committed' } });
+    const receipt = route === 'schedulers/run' ? response.body : response.body.recalibrationStatus;
+    expect(receipt).toMatchObject({ sha256: current.descriptor.sha256, version: current.descriptor.version });
+    expect(receipt.writerLockReleased).toBe(lockFault ? false : undefined);
+    if (statFault) {
+      expect(response.body.fileInfo).toEqual({ path: current.filename, size: current.descriptor.bytes, timestampsAvailable: false });
+    }
+    expect(existsSync(path.join(root, 'writer.lock'))).toBe(lockFault);
+    const committedPointer = readFileSync(pointer);
+    expect(await post(route)).toMatchObject(lockFault
+      ? { status: 409, body: { outcome: 'busy' } }
+      : { status: 200, body: { outcome: 'already_applied' } });
+    expect(readFileSync(pointer)).toEqual(committedPointer);
+    expect(JSON.parse(readFileSync(path.join(telemetry, 'recalibration_history.json'), 'utf8')))
+      .toMatchObject([{ version: current.descriptor.version, sha256: current.descriptor.sha256 }]);
   } finally {
     process.chdir(workingDirectory);
     rmSync(scratch, { recursive: true, force: true });

@@ -134,13 +134,14 @@ describe('predictive weights state', () => {
         recalibration: { snapshotSha256: '1'.repeat(64), previousSha256: current.descriptor.sha256 },
       },
     }, null, 2));
-    const published = await withPredictiveWeightsWriter(async (generation, publish) => {
+    const { outcome: published, lockReleased } = await withPredictiveWeightsWriter(async (generation, publish) => {
       expect(generation.descriptor).toEqual(current.descriptor);
       await expect(withPredictiveWeightsWriter(vi.fn())).rejects.toThrow(PredictiveWeightsBusyError);
       const successor = publish(bytes);
       expect(() => publish(bytes)).toThrow(/one attempt per operation/);
       return successor;
     });
+    expect(lockReleased).toBe(true);
     expect(published.descriptor.previousSha256).toBe(current.descriptor.sha256);
     expect(readPredictiveWeights()).toEqual(published);
     expect(readFileSync(published.filename)).toEqual(bytes);

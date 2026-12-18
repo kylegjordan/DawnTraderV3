@@ -71,7 +71,8 @@ interface RecalibrationHistoryEntry {
 
 type Generation = ReturnType<typeof readPredictiveWeights>;
 type PublicationOutcome = "committed" | "unchanged" | "recovered" | "already_applied";
-type PublicationReceipt = { historyPending: boolean; eventLogRecorded?: false };
+type GenerationIdentity = Pick<Generation["descriptor"], "sha256" | "version">;
+type PublicationReceipt = { historyPending: boolean; eventLogFailures?: GenerationIdentity[] };
 
 export type RecalibrationResult =
   | (PublicationReceipt & {
@@ -83,6 +84,7 @@ export type RecalibrationResult =
     lastRun: string | null;
     regimes: number;
     checksum: string;
+    writerLockReleased?: false;
   })
   | { outcome: "held" | "busy" | "invalid" | "publication_unknown"; message: string };
 
@@ -224,7 +226,7 @@ function recordHistory(generation: Generation, history: RecalibrationHistoryEntr
     );
   } catch (error) {
     console.error("[11.7D] Generation recorded in history but event log append failed:", error);
-    return { historyPending: false, eventLogRecorded: false };
+    return { historyPending: false, eventLogFailures: [{ version, sha256 }] };
   }
   return { historyPending: false };
 }
@@ -234,7 +236,7 @@ function result(
   generation: Generation,
   lastRun: string | null,
   receipt: PublicationReceipt = { historyPending: false },
-): RecalibrationResult {
+): Extract<RecalibrationResult, { outcome: PublicationOutcome }> {
   const { descriptor, filename } = generation;
   return {
     outcome, version: descriptor.version, sha256: descriptor.sha256, filename,
@@ -245,7 +247,7 @@ function result(
 
 export async function recalibratePredictiveWeights(): Promise<RecalibrationResult> {
   try {
-    return await withPredictiveWeightsWriter((current, publish) => {
+    const { outcome, lockReleased } = await withPredictiveWeightsWriter((current, publish) => {
       const history = readHistory();
       const currentReceipt = matchingHistory(current, history);
       let recovered: PublicationReceipt | undefined;
@@ -287,8 +289,12 @@ export async function recalibratePredictiveWeights(): Promise<RecalibrationResul
       // The publisher checks the actual computed bytes before moving the pointer.
       const published = publish(Buffer.from(JSON.stringify(output, null, 2)));
       const receipt = recordHistory(published, history);
+      if (recovered?.eventLogFailures) {
+        receipt.eventLogFailures = [...recovered.eventLogFailures, ...(receipt.eventLogFailures ?? [])];
+      }
       return result("committed", published, receipt.historyPending ? null : published.weights._metadata.updatedAt, receipt);
     });
+    return lockReleased ? outcome : { ...outcome, writerLockReleased: false };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (error instanceof PredictiveWeightsHeldError) return { outcome: "held", message };

@@ -189,16 +189,24 @@ router.post('/ml/recalibration/trigger', auditOrAuth, async (_req: Request, res:
       return res.status(status).json(report);
     }
     const { ok, outcome, message, filename, bytes, ...status } = report;
-    const stats = fs.statSync(filename);
+    const fileInfo: { path: string; size: number; created?: string; modified?: string; timestampsAvailable?: false } = {
+      path: filename, size: bytes,
+    };
+    try {
+      const stats = fs.statSync(filename);
+      fileInfo.created = stats.birthtime.toISOString();
+      fileInfo.modified = stats.mtime.toISOString();
+    } catch (error) {
+      console.error('[11.7D][Manual] Verified weight file timestamps unavailable:', error);
+      fileInfo.timestampsAvailable = false;
+    }
     res.status(ok ? 200 : 503).json({
       ok,
       outcome,
       message,
       beforeExists: true,
       afterExists: true,
-      fileInfo: {
-        path: filename, size: bytes, created: stats.birthtime.toISOString(), modified: stats.mtime.toISOString(),
-      },
+      fileInfo,
       recalibrationStatus: status,
     });
   } catch (error: any) {

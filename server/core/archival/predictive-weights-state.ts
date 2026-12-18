@@ -302,7 +302,7 @@ function publishGeneration(state: StateLocation, current: Descriptor, bytes: Buf
  */
 export async function withPredictiveWeightsWriter<T>(
   run: (current: ResolvedWeights, publish: (bytes: Buffer) => ResolvedWeights) => T | Promise<T>,
-): Promise<T> {
+): Promise<{ outcome: T; lockReleased: boolean }> {
   const state = resolveStateLocation();
   if (state.pinnedSha256) {
     readGeneration(state);
@@ -317,16 +317,24 @@ export async function withPredictiveWeightsWriter<T>(
   }
 
   let canPublish = true;
+  let outcome: T;
+  let lockReleased = true;
   try {
     syncDirectory(state.root);
     const current = readGeneration(state);
-    return await run(current, bytes => {
+    outcome = await run(current, bytes => {
       if (!canPublish) throw new Error('Predictive weights publication requires a held writer lock and one attempt per operation');
       canPublish = false;
       return publishGeneration(state, current.descriptor, bytes);
     });
   } finally {
     canPublish = false;
-    rmdirSync(lock);
+    try {
+      rmdirSync(lock);
+    } catch (error) {
+      lockReleased = false;
+      console.error('Predictive weights writer lock could not be released:', error);
+    }
   }
+  return { outcome, lockReleased };
 }

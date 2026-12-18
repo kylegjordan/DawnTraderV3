@@ -656,8 +656,8 @@ schedulerRegistry.registerTask({
     const { ok, outcome, message } = report;
     console.log(`[11.7D][SCHEDULER] ${message}`);
     if (!("sha256" in report)) return { ok, outcome, message };
-    const { version, sha256, historyPending, eventLogRecorded } = report;
-    return { ok, outcome, message, version, sha256, historyPending, eventLogRecorded };
+    const { version, sha256, historyPending, eventLogFailures, writerLockReleased } = report;
+    return { ok, outcome, message, version, sha256, historyPending, eventLogFailures, writerLockReleased };
   },
 });
 

@@ -10,7 +10,8 @@ interface TaskRunResult {
   version?: number;
   sha256?: string;
   historyPending?: boolean;
-  eventLogRecorded?: false;
+  eventLogFailures?: { version: number; sha256: string }[];
+  writerLockReleased?: false;
   transparencyRecorded?: false;
 }
 

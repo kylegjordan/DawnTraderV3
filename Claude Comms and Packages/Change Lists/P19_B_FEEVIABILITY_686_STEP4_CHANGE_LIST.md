@@ -107,3 +107,26 @@ The first pointer-fault and history-repair witnesses are repeatable in an isolat
 - OLD coordinates the fence and drain for both manual entry points, the archive trigger, legacy timer, process and supervisor, and the normal deploy-tool rehearsal. The old process cannot participate in the new lock. Claim recovery after a dead writer requires the approved independent recovery procedure.
 - NEW owes both migration-compatible exact revisions with the same reviewed preservation code, four-job CI and review, the seven live #1263 telemetry columns, the ledger-only rollback contract, renewed per-leg gates and serving-process readback. The original D and return remain held. Both revised legs must prove the same current weight bytes against INFRA’s independently held receipt before any later release.
 - Coordination receipt `1583452813390905445`. This round starts no live read, staging action, data migration, deployment or write release. Return to row 112 Step 2 during review waits; preserve row 124b’s Dec 18 14:27 UTC preflight, 14:30–15:30 UTC capacity-only observation and 15:29 UTC end check, and joint 8a/8b after NEW 9j and a PM slot.
+
+## Step 4 round 2 — keep success truthful after publication
+
+Coltrane's Dec 18 13:13:28 UTC HOLD, reply to Discord `1583470915092746361`, applies to `b3eca3b6e0d5909f1252b1a7651068ed66af9d7e` (CI `50297508274`, four jobs passed). He verified all 12 focused native tests, the duplicate lookup mutation, and the five-row archive control. His three new cases expose a single contract gap after a verified save.
+
+| Injected fault | Original result | Revised rule |
+|---|---|---|
+| Releasing the writer lock fails after publication | Both triggers returned invalid even though the new version and its history had committed. A repeat found the lock busy. | Both triggers return the committed version and digest with a lock-release fault. The residual lock still fences a repeat. An error during the operation keeps its original meaning even if lock cleanup also fails. |
+| The dedicated trigger cannot obtain the verified file timestamps | The trigger returned HTTP 500 after publication. The generic retry saw the existing version. | Return the verified path, size, version and digest together with a separate timestamp availability field. An identical retry sees the same save. |
+| Repairing older history records a failed event-log append and a later generation publishes | The response dropped the older failure. | Report the event log failure with the affected older version and digest and keep the newer verified version as the publication outcome. |
+
+```ts
+try {
+  rmdirSync(lock);
+} catch (error) {
+  lockReleased = false;
+  console.error('Predictive weights writer lock could not be released:', error);
+}
+// Return the verified operation result independently of cleanup.
+return { outcome, lockReleased };
+```
+
+The round-2 route fixture injects each failure independently, rereads the committed descriptor and history, and checks whether the next attempt is fenced or recognizes the exact snapshot. The event control reads the actual event log to distinguish the absent older append from the newer append. All five route cases passed in the isolated Windows fixture with directory flush substituted beyond the fixture's existing boundaries. The TypeScript check found 313 existing diagnostics, matching its 313-diagnostic baseline, with zero new diagnostics. Native Linux durability and the full four-job exact CI remain gates for round 2. The live custody, first transition and rollback gates remain held.
