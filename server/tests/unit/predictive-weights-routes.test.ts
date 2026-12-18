@@ -12,15 +12,15 @@ import { CANONICAL_REGIMES } from '../../config/canonical-regime-strategy-map';
 const { writeTransparency, fixtureFaults } = vi.hoisted(() => ({
   writeTransparency: vi.fn(async () => undefined),
   fixtureFaults: {
-    failHistoryRename: false, failEventLogAppend: false, failLockRelease: false, failWeightStat: false, failChecksum: false,
+    failHistoryRename: false, failEventLogAppend: false, failLockRelease: false, failWeightStat: false, checksumCallsUntilFault: 0,
   },
 }));
 vi.mock('crypto', async original => {
   const actual = await original<typeof import('crypto')>();
   const createHash: typeof actual.createHash = (algorithm, options) => {
-    if (fixtureFaults.failChecksum && algorithm === 'sha1') {
-      fixtureFaults.failChecksum = false;
-      throw new Error('forced audit checksum failure');
+    if (algorithm === 'sha1' && fixtureFaults.checksumCallsUntilFault > 0) {
+      fixtureFaults.checksumCallsUntilFault -= 1;
+      if (fixtureFaults.checksumCallsUntilFault === 0) throw new Error('forced audit checksum failure');
     }
     return actual.createHash(algorithm, options);
   };
@@ -152,7 +152,7 @@ beforeEach(() => {
   fixtureFaults.failEventLogAppend = false;
   fixtureFaults.failLockRelease = false;
   fixtureFaults.failWeightStat = false;
-  fixtureFaults.failChecksum = false;
+  fixtureFaults.checksumCallsUntilFault = 0;
   root = mkdtempSync(path.join(realpathSync(tmpdir()), 'kd248-weight-routes-'));
   vi.stubEnv('PREDICTIVE_WEIGHTS_ROOT', root);
 });
@@ -288,7 +288,8 @@ it.skipIf(process.platform === 'win32')('carries real unchanged and committed ge
 
     const snapshotA = { momentum: 1, volatility: 0, trend: 0 };
     snapshot(snapshotA);
-    fixtureFaults.failChecksum = true;
+    // The first audit checksum is for the incumbent. Fault the candidate's checksum.
+    fixtureFaults.checksumCallsUntilFault = 2;
     expect(await post('schedulers/run')).toMatchObject({
       status: 503, body: { outcome: 'invalid', message: 'forced audit checksum failure' },
     });
@@ -409,6 +410,37 @@ it.skipIf(process.platform === 'win32')('carries real unchanged and committed ge
     const events = readFileSync('logs/system_events.log', 'utf8');
     expect(events).not.toContain(fifth.descriptor.sha256);
     expect(events).toContain(sixth.descriptor.sha256);
+
+    snapshot({ momentum: 0.25, volatility: 0.75, trend: 0 });
+    fixtureFaults.failHistoryRename = true;
+    expect(await post('schedulers/run')).toMatchObject({
+      status: 200, body: { ok: true, outcome: 'committed', historyPending: true },
+    });
+    const seventh = readPredictiveWeights();
+    const seventhPointer = readFileSync(pointer);
+    const snapshotPath = path.join(telemetry, snapshotName);
+    const snapshotBytes = readFileSync(snapshotPath);
+    rmSync(snapshotPath);
+    fixtureFaults.failEventLogAppend = true;
+    const refused = await post('schedulers/run');
+    const eventFailure = { version: seventh.descriptor.version, sha256: seventh.descriptor.sha256 };
+    expect(refused).toMatchObject({
+      status: 503, body: { ok: false, outcome: 'invalid', eventLogFailures: [eventFailure] },
+    });
+    const retainedFailure = `Event log append failed for generation v${eventFailure.version} (sha256:${eventFailure.sha256})`;
+    expect(refused.body.message).toContain(snapshotName);
+    expect(refused.body.message).toContain(retainedFailure);
+    expect(writeTransparency).toHaveBeenLastCalledWith(expect.objectContaining({
+      taskName, success: false, resultSummary: refused.body.message,
+    }));
+    expect(readFileSync(pointer)).toEqual(seventhPointer);
+    expect(JSON.parse(readFileSync(history, 'utf8')).map((entry: { sha256: string }) => entry.sha256))
+      .toEqual([first, second, third, fourth, fifth, sixth, seventh].map(generation => generation.descriptor.sha256));
+    expect(readFileSync('logs/system_events.log', 'utf8')).not.toContain(eventFailure.sha256);
+    writeFileSync(snapshotPath, snapshotBytes);
+    expect(await post('schedulers/run')).toMatchObject({
+      status: 200, body: { ok: true, outcome: 'already_applied', sha256: eventFailure.sha256 },
+    });
   } finally {
     process.chdir(workingDirectory);
     rmSync(scratch, { recursive: true, force: true });

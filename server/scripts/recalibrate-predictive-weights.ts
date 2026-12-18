@@ -72,7 +72,8 @@ interface RecalibrationHistoryEntry {
 type Generation = ReturnType<typeof readPredictiveWeights>;
 type PublicationOutcome = "committed" | "unchanged" | "recovered" | "already_applied";
 type GenerationIdentity = Pick<Generation["descriptor"], "sha256" | "version">;
-type PublicationReceipt = { historyPending: boolean; eventLogFailures?: GenerationIdentity[] };
+type EventLogReceipt = { eventLogFailures?: GenerationIdentity[] };
+type PublicationReceipt = EventLogReceipt & { historyPending: boolean };
 
 export type RecalibrationResult =
   | (PublicationReceipt & {
@@ -86,11 +87,10 @@ export type RecalibrationResult =
     checksum: string;
     writerLockReleased?: false;
   })
-  | { outcome: "held" | "busy" | "invalid" | "publication_unknown"; message: string };
+  | (EventLogReceipt & { outcome: "held" | "busy" | "invalid" | "publication_unknown"; message: string; writerLockReleased?: false });
 
 export function reportRecalibrationResult(result: RecalibrationResult) {
-  if ("message" in result) return { ...result, ok: false };
-  const outcome = result.historyPending
+  const outcome = "message" in result ? result.message : result.historyPending
     ? `Predictive weight generation v${result.version} is published, but its history receipt is pending`
     : result.outcome === "already_applied"
     ? `VTS snapshot already applied; current predictive weight generation is v${result.version}`
@@ -99,7 +99,7 @@ export function reportRecalibrationResult(result: RecalibrationResult) {
     `Event log append failed for generation v${version} (sha256:${sha256})`
   ) ?? [];
   if (result.writerLockReleased === false) details.push("Writer lock release failed");
-  return { ...result, ok: true, message: [outcome, ...details].join(". ") };
+  return { ...result, ok: !("message" in result), message: [outcome, ...details].join(". ") };
 }
 
 function loadLatestSnapshot(): { snapshot: TelemetrySnapshot; sha256: string } {
@@ -250,13 +250,13 @@ function result(
 }
 
 export async function recalibratePredictiveWeights(): Promise<RecalibrationResult> {
+  let recovered: PublicationReceipt | undefined;
   try {
     const { outcome, lockReleased } = await withPredictiveWeightsWriter((current, publish) => {
       const history = readHistory();
       const currentReceipt = matchingHistory(current, history);
       const previous = generationVectors(current);
       const currentChecksum = computeChecksum(previous);
-      let recovered: PublicationReceipt | undefined;
       if (current.descriptor.previousSha256 && !currentReceipt) {
         // The current pointer moved on a previous call. Repair its receipt
         // before any further smoothing, even if the latest snapshot changed.
@@ -305,9 +305,10 @@ export async function recalibratePredictiveWeights(): Promise<RecalibrationResul
     const message = error instanceof Error ? error.message : String(error);
     if (error instanceof PredictiveWeightsHeldError) return { outcome: "held", message };
     if (error instanceof PredictiveWeightsBusyError) return { outcome: "busy", message };
-    if (error instanceof PredictiveWeightsPublicationUncertainError) return { outcome: "publication_unknown", message };
+    const reportingFaults = recovered?.eventLogFailures ? { eventLogFailures: recovered.eventLogFailures } : {};
+    if (error instanceof PredictiveWeightsPublicationUncertainError) return { outcome: "publication_unknown", message, ...reportingFaults };
     console.error("[11.7D][Error]", error);
-    return { outcome: "invalid", message };
+    return { outcome: "invalid", message, ...reportingFaults };
   }
 }
 

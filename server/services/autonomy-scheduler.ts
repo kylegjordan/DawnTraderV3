@@ -653,10 +653,10 @@ schedulerRegistry.registerTask({
   reportsOutcome: true,
   run: async () => {
     const report = reportRecalibrationResult(await recalibratePredictiveWeights());
-    const { ok, outcome, message } = report;
+    const { ok, outcome, message, eventLogFailures, writerLockReleased } = report;
     console.log(`[11.7D][SCHEDULER] ${message}`);
-    if (!("sha256" in report)) return { ok, outcome, message };
-    const { version, sha256, historyPending, eventLogFailures, writerLockReleased } = report;
+    if (!("sha256" in report)) return { ok, outcome, message, eventLogFailures, writerLockReleased };
+    const { version, sha256, historyPending } = report;
     return { ok, outcome, message, version, sha256, historyPending, eventLogFailures, writerLockReleased };
   },
 });

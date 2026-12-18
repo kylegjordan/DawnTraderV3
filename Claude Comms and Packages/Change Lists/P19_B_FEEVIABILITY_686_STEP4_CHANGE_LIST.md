@@ -134,3 +134,22 @@ return { outcome, lockReleased };
 The round-2 route fixture injects each failure independently, rereads the committed descriptor and history, and checks whether the next attempt is fenced or recognizes the exact snapshot. The event control reads the actual event log to distinguish the absent older append from the newer append, and the weekly callback must record the older fault in its transparency summary. The checksum control injects only a legacy SHA-1 failure, requires an unchanged descriptor and no history entry, then proves a normal invocation can publish. All five route cases passed in the isolated Windows fixture with directory flush substituted beyond the fixture's existing boundaries. Native Linux durability and the full four-job exact CI remain gates for round 2. The live custody, first transition and rollback gates remain held.
 
 REVIEWER: `kd248_round2_reader` challenged the exact intermediate `3b8e17d1c3dbe246b5627a7a08442488a43d3bff`. The reader exercised the reporting function and the actual scheduler callback in separate in-memory harnesses pinned to that source. The checksum harness substituted publication and history storage, and the scheduler harness substituted the recalibration result and transparency sink. A five-regime control published a synthetic v2. A SHA-1-only fault returned invalid after that same v2 publication. The timer recorded the same retained summary for a clean v3 and a v3 that carried an older v2 append failure. Current route fixtures cover both findings using the actual isolated application paths.
+
+## Step 4 round 3 — preserve audit faults through an input refusal
+
+Coltrane at Dec 18 13:55:58 UTC held exact `a9cf4545efa58097d111d46cfe864080318f0518`, reply to `1583481822115930337`. Exact CI `50305055805` passed four jobs and he independently ran all 15 focused Linux tests. His lock, timestamp and weekly summary reversions each failed their targeted tests. Two gaps remained.
+
+- A previous generation's history repair can succeed while the event append fails, then the current attempt can refuse the missing snapshot. Preserve the refusal and the separate failed append by exact version and SHA-256 in the response and transparency summary. The isolated route fixture verifies the saved pointer is unchanged, only the previously missing history row is added, the event append stays absent, and restoring the same snapshot yields `already_applied` at that pointer.
+- The checksum test now faults the second SHA-1 call in the same invocation, the successor calculation. The published pointer and history must remain unchanged, and the normal invocation afterward must still advance. Coltrane's control moved only the successor calculation after publication and observed that the old test passed while faulting the successor exposed the order defect. Native Linux durability and exact CI remain gates for round 3.
+
+```ts
+const reportingFaults = recovered?.eventLogFailures ? { eventLogFailures: recovered.eventLogFailures } : {};
+if (error instanceof PredictiveWeightsPublicationUncertainError) {
+  return { outcome: "publication_unknown", message, ...reportingFaults };
+}
+return { outcome: "invalid", message, ...reportingFaults };
+```
+
+The isolated Windows run passed all five route cases, including the missing-snapshot refusal with its earlier audit fault and the successor checksum failure before any new publication. The run substituted directory flush and extended the fixture timeouts for the local laptop. The native Linux run still grades the exact candidate.
+
+P4 first-transition handoff, both original D and return legs, data movement and all staging changes remain held.
