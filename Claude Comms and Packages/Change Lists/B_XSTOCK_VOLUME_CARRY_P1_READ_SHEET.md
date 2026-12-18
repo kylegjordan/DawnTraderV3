@@ -287,6 +287,26 @@ Discord `1583614817179271270` on exact `6b06182e8d398576870f3d0b3efcaa2a8674abf7
 
 The reference check above leaves the real store and request-attribution design for exact implementation review. Both floor reads, P1 execution, Dec 21 booking and staging remain held.
 
+### Disposable SQLite claim test
+
+Coltrane's 23:36:48 UTC ruling on request `1583628429998432257` approved exact `f123bc203107b5a7f049a94bb4508ee3e08073ac` (CI `50404108833`, four green) for offline design and a disposable SQLite test with a fake transport. INFRA's `1583629264266330236` adds expiry while commit confirmation is withheld. A late confirmation cannot authorize transport and an ambiguously spent slot cannot be retried.
+
+Run `python "Claude Comms and Packages/Change Lists/B_XSTOCK_VOLUME_CARRY_P1_SQLITE_OFFLINE.py"` for the [disposable fixture](./B_XSTOCK_VOLUME_CARRY_P1_SQLITE_OFFLINE.py). It provisions one throwaway store per scenario and counts each simulated transport handoff in a local file. Concurrent clients are separate OS processes synchronized before admission. The retained witness is outside the SQLite file and records its filesystem identity and digest. A missing or mismatched store closes the fixture approval. An abandoned admission guard is left in place for independent disposition.
+
+| Case on Python 3.13.7 / SQLite 3.50.4 | Observed fake handoffs |
+| --- | --- |
+| Durable claim with confirmation withheld, then a second invocation | 0 |
+| First process actually exits after confirmed commit before the handoff, then a second invocation | 0 |
+| Timeout after the first handoff, then a second invocation | 1 total |
+| Two concurrent same-slot clients, then an independent slot | 1 for the raced slot and 1 for the independent slot |
+| Expiry while confirmation is withheld, and expiry after confirmation before handoff | 0 in each case across original and replacement, with the claim still spent |
+| Normal reopen, then same-inode restore of the valid pre-claim bytes | 1 total. The reopen refuses the spent slot, the restore passes SQLite integrity and store-ID checks but closes admission, and restoring forward leaves it closed |
+| Missing provisioned store | 0, with no store recreation |
+
+Two isolated mutations each failed at the expected handoff assertion when the fixture ignored the restore mismatch or skipped the final expiry check. The filesystem guard serializes SQLite writes. The expiry marker and barriers exercise refusal at the final check, with the last check-to-handoff gap outside this test. The restore test leaves the witness intact in a separate file in the same disposable directory. This is a local process-exit check with synthetic inputs and a fake transport. Power-loss durability, co-restoration of the witness and store, and the actual staging filesystem and custody boundary need separate proof. INFRA still owes installed store identity, ownership and durability, attribution of successful and failed pool acquisitions to the actual bound response with overlapping unrelated work and a forced timeout control, and effective custody, denial, expiry and #1102 review. Both floor reads, P1 execution, implementation and staging stay held. Dec 21 stays unreserved, S0 stays excluded and P10 retains priority.
+
+REVIEWER: claim-only / separate-process, expiry and restore evidence / limits identified / re-derived yes.
+
 ### Separately gated per-open fallback
 
 Coltrane permits the one separate 15-minute observation to validate the instrument with both boundary floors and floor continuity **UNKNOWN**, after exact implementation review and express staging clearance. It must include a known natural calculation in the control buffer through the same instrument. Removing that receipt must produce unknown. Assign split or no-split only for an open whose existing evaluator consumed a valid positive floor. Keep the decoded-byte, slice, rate and clock limits, the verified-rotation positive and the cap exhaustion and missing-tail negatives. A coverage gap bars a whole-cohort denominator or zero-event claim. The existing offline fixture provides the synthetic calculation, wrong-key, removed-receipt and floor-path controls. A natural control is still owed. Decision-grade P1 needs both floor pins and evidence covering every relevant committed floor write. Dec 21 stays unreserved, S0 remains excluded, and INFRA's independent P10 hold (`1583592822395633767`) retains priority.
