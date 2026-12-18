@@ -20,7 +20,7 @@ The shared mode gate and process-wide position latch serialize attempts for the 
 | --- | --- | --- |
 | A1 | **Ordinary taker.** `active-execution-engine.ts:4298–4358, :4703–4719, :5058–5205` and `exit-trigger.ts:69–91`. The selector chooses the bid for crypto spot and armed xStock spot. Unarmed xStock can use the mark with the arm-off reason. The ordinary close call passes `currentPrice` as its requested price. | Trace the precise frame and reason to the durable record in each mode. Record the TEC operand, requested price and booked fill individually. Cover the missing-bid refusal and each arm-off reason. |
 | A2 | **Resting paper maker and deadline.** `active-execution-engine.ts:4539–4620`. A usable bid trades through the limit while the close requests the resting limit. Expiry can clear the rest and either leave the position open or fall through to a current taker decision. | Preserve side, arrival, the bid that crossed the limit and the booked limit. Trace deadline conversion, stop during a rest and ambiguous attribution after retry. |
-| A3 | **Guarded paper xStock raw frame and other observations.** `active-execution-engine.ts:215–237, :4709–4712, :6004–6020, :6120, :6471–6496` and `depth-source.ts:228–265`. Coltrane confirmed the ladder data stores aggregates. The raw frame travels to the guarded close and can become durable `paperXstockExitFill` after the quote check. The ticker witness is collected at close. | Verify writer and build eligibility, decision identity and clock for each candidate frame. Measure coverage separately for the guarded writer. Audit what stays open after a failed guard and what archive receipts exist. |
+| A3 | **Guarded paper xStock settlement and optional raw-replay quote proof.** `active-portfolio-manager.ts:95` constructs the engine with mode alone. The shared raw proof requires injected `xstockExitReplayPolicy`, paper xStock price-exit context and successful validation (`active-execution-engine.ts:1826–1829,4486–4497,5474–5477,6004–6020,6495`). Guarded settlement can run without the raw proof. The ladder records aggregates. The ticker witness is collected later at close. | A carrier-eligible interval requires a proven boot, effective policy supply and event-specific grade. Use the injected fixture for an offline positive, and check its counterpart with the policy absent. Raw bid/frame/trigger and booked quantity can qualify on a supported path; raw ask is outside this proof. |
 | A4 | **Outage and retry.** `active-execution-engine.ts:4476–4540, :5490–5770, :6032–6075, :6142`. The hit is captured ahead of recovery, and the recovery close can receive the hit price and its provenance. | Trace an actual hit through hold, recovery, ambiguous write and retry. Grade any recovered quote against the original hit and attempt. Verify the close uses the captured depth under the covered conditions. |
 | A5 | **Operator, stop and lifecycle.** `routes.ts:12584–12603, :13123–13148` route single and bulk operator closes through the paper manager. `active-portfolio-manager.ts:425–469, :786–814` resolves a flatten reference and can leave the position open without one. `active-engine-service.ts:417–580, :601–704` can book a separate observed synthetic reference during reconciliation. `active-execution-engine.ts:3201–3214`, `active-session-reset.ts:283` and `storage.ts:923, :3460, :3607, :5280` identify unfilled and hard-reset lifecycle writes. | Complete the route census and rollback/retry tracing per mode. Establish which record an observed reference can qualify for. Preserve unfilled, lifecycle-only and refused paths as explicit outcomes. |
 | A6 | **Distinct persistence paths.** Engine and reconciliation both reach the guarded paper xStock writer (`active-execution-engine.ts:6625–6635`, `active-engine-service.ts:563–574`, `storage.ts:3620`). Both can also reach the ordinary trade update (`active-execution-engine.ts:6638`, `active-engine-service.ts:570`, `storage.ts:3404`). | Trace the competing-writer, no-update and already-booked branches. A receipt must belong to the successful persisted close. Verify whether adding it at either seam would miss the other or change transaction failure behavior. |
@@ -42,7 +42,9 @@ Read the source above, System Impact Map §§2.1.2 and 2.2, System Manual price-
 
 - `68930cd35` deliberately assembled the active close payload once for the in-loop closes. `ed86a758e` added a later, independently sourced crypto witness and an xStock consistency check. Both roles survive. `52a1a51f3` corrects the old comment that sides are discarded. The System Manual agrees with the correction. The System Impact Map also retains older separate close-all writer wording where the current routes use the manager. Carry those text fixes through this batch's later governance review.
 - `d023c3ff6` and `b434511cf` added ladder recording and got the selected bid into TEC. The November 6 `3n.l` completion describes the deliberate clock switch after a REST overwrite until a new WebSocket write. Quote source, local arrival and age basis remain separate. `084b82c46` keeps timed historical `fg2Shadow` and `bookState` observations in scope to qualify. The crypto F-G-2 shadow arm retired with 8a-P2 and its surviving records describe the historical arm.
+- The archived F-G-2 producer (`fg2-shadow-arm-aee.ts.removed:88–135`) stamps the first exit for each arm and stores a separate witness fetched for that arm. Recomputed the subtraction in `084b82c46`: `1788840806077 − 1788840778019 = 28058 ms` for its one reported DASH/USD example. That commit supplies two stamps and a symbol. It does not supply a trade ID or a proof that the archived quote formed the decision. Use it as an elapsed-time check only, with an independently identified source row required for the study's same-event positive.
 - Shared `2d8635ed6` introduced the guarded paper xStock path used in A3. The proof carries frame identity, bid, selected trigger and size, with raw ask outside the proof (`paper-xstock-exit-quote.ts:21–30,41–79`). Writer eligibility and purpose must be shown per row. The December 17 ATR Step 7 record identifies `bf656884c9523498dafe1428f7a2ea5bf43d88ba`, restart 730, PID 1798845. Git ancestry and the tree comparison show the guarded quote file added between that serving source and the shared audit source. The same serving tree has the close-time ticker witness as a positive source-read control. This is a bounded code/build distinction. It gives no empirical coverage number and does not settle another build or historical writer interval.
+- The production constructor census at `6de53ac23` has the normal manager as the sole direct production constructor call and passes only mode. The constructor documents injection in offline replays (`active-execution-engine.ts:1826–1828`). The injected fixture at `b-class-leg-fill-mode-engine.test.ts:229` supplies both the max age and log cap. This proves an offline positive control is available. The approved forward observing interval still needs a valid path-specific production positive and an effective-policy receipt before calling the optional proof eligible.
 - **REVIEWER:** claim-only · what proves the receipt belongs to the winning attempt? · losing guarded return can expose the winner; a valid later merge can match the closed row; the B70 copy uses a different identity and clock · re-derived yes at `storage.ts:3625–3628,3689–3696`, `active-execution-engine.ts:6378–6416,6625–6647,6808–6811`, archiver `:92–130`, and DB fixture `:116–165`. No new runtime rows consulted.
 
 - **Clock and writer leads (A1–A3).** `touch-price.ts:42–95, :143–181, :219–241` keeps the clock for freshness distinct from local arrival for ordering and names the sides' producer. The 3n.l completion report identifies the deliberate switch to receipt-stamped sides after a REST overwrite until the next WebSocket write. `paper-xstock-exit-quote.ts:41–80` checks current frame generation and monotonic age at fill, and carries a wall-clock receipt plus the trigger. Qualify those clocks independently. A later witness or the same symbol and price alone cannot identify the original decision attempt.
@@ -50,6 +52,7 @@ Read the source above, System Impact Map §§2.1.2 and 2.2, System Manual price-
 - **Legacy consumer lead (A5–A6).** `reserve-row-tripwire.ts:110–124` treats `exit_observed_at_ms` relative to close as an upper bound on age at decision. Preserve that input and audit other consumers. The #1060 amendment 8 correction and reviewer rebuttal withdrew the earlier freshness/side ranking because the decision and witness were from different instants and sources. Reproduce the discrimination using identified evidence before proposing a new measure.
 - **Provenance and documentation follow-through.** Canonical Invariants §§2.4–2.6 distinguish a trigger from the realized price and explain why real outcomes need an exit record. They predate the current venue selection and carry no contract for a decision-time quote receipt. `68930cd35` introduced the explicit close payload. `ed86a758e` added a later archive witness to preserve independent evidence for crypto and a consistency check for xStock. The old ticker-discard sentence still appears in the payload comment at `active-execution-engine.ts:4249–4251`, despite the correction in `52a1a51f3` and the System Manual's Price Feed section. System Impact Map §2.1.2 also retains a historical entry describing a separate close-all writer while its later text and today's routes place close-all through the manager's flatten path. Use the actual callers for the audit and carry these documentation corrections to governance review.
 - **Local baseline.** All 80 tests in four existing unit suites passed on the unchanged code: `b-exit-provenance-fence`, `b-close-writer-costs-stop-cleanup`, `b-db-unreachable-posture-gate-cd` and `b-xstock-bid-trigger-reland-inc4b`. These provide starting controls for selector, witness, recovery and stop settlement. Coverage of the proposed receipt and its exact join remains open.
+- **Additional local boundary controls.** All 104 tests in `b-class-leg-fill-mode` (25), `b-class-leg-fill-mode-engine` (26), `b-close-writer-costs-operator` (30) and `b-close-writer-costs-outcome-rule` (23) passed against the pinned source. The existing suites exercise the guarded frame, resting-order transition, operator refusal and lifecycle filtering. They do not measure serving coverage or exercise the proposed exact-receipt comparison.
 
 ## 2. Proposed plan tied to the audit
 
@@ -61,17 +64,30 @@ Read the source above, System Impact Map §§2.1.2 and 2.2, System Manual price-
 
 Proposed Study Framework record `112-O1-R1`. Freeze this study before any outcome read by recording the exact query ref and sanitized output shape, Coltrane's method ruling, visibility and freeze time, serve/boot/settings evidence, producer epoch and retention, one preselected one-hour regular-session interval `[start,end)` in UTC, and the approved read route. Choose the first conflict-free eligible interval before viewing results, within one verified boot and production writer interval. A historical control can use a prespecified retained ID at a verified writer interval, with historic age basis and no inclusion in the current cohort. If the planned serving interval cannot support a positive control, report its coverage gap and take any amended interval or method back through review. No date, deployment or staging access is released by this draft.
 
-- Read only through the approved bounded route. Preselect ACTIVE spot settlements by `closed_at` in that interval, mode and class, then qualify the writer and decision-event time separately, limit the returned cohort to 500 records plus an overflow sentinel, and use only candidate IDs for linked reads. Stop as insufficient if truncated, timed out, split across an unaccounted build boundary or served by a different effective writer. Record caps, query timeout and lock timeout in the approved read script. Retained stdout and stderr must span the read window and confirmed process, including any rotations; log presence alone does not establish a complete refusal denominator.
-- Account for completed eligible events, lifecycle-only exclusions and separately counted open refusals by class, mode and path. For each eligible event record exact unique match, conflicting/ambiguous match, invalid clock, unjoinable writer/identity or missing receipt. A retired writer, unknown retention, absent stream and measured zero have different dispositions. Report each control's path and identity first, and compare the same quote basis and producer before attributing signed change to time. No gap-filling by nearest stamp, archive row, symbol or numerical price.
-- Exercise a known same-event positive with the same boot, attempt and committed outcome. For rejections keep visible prices fixed and substitute a different valid attempt/frame, a quote on the wrong side of the event, and a later archive witness. A missing positive or inadequate sample leaves the affected claim ungraded. Save the actual bounds, receipt, exclusions and reviewer ruling in the Study Framework run index, preserving the original freeze with any dated amendment.
+- Read only through the approved bounded route. Start with the cataloged `closed_trades_closed_at_idx` interval and restrict by mode and class. Order candidates by close timestamp and trade ID, cap at 500 plus an overflow sentinel, then isolate linked reads to those IDs. Qualify writer and decision-event time independently from `closed_at`. Preserve absent or out-of-interval decision events as distinct from settlement within the interval. Stop as insufficient if truncated, timed out, split across an unaccounted build boundary or served by a different effective writer. Pin output columns, caps, query timeout and lock timeout in the read script for review. Retained stdout and stderr must span the read window and confirmed process, including any rotations. Require source-side counting coverage before grading refusal completeness.
+- Count one durable economic close per trade. Account for lifecycle-only exclusions and separately count open refusals by event time, class, effective mode and path. Keep unresolved identity and writer cases in the reconciliation. `RAW_EXIT_HELD` emits the first and cap-th attempt only (`active-execution-engine.ts:6012–6018`), so these lines give a lower bound even with complete rotations. Only a source with demonstrated event coverage supports a refusal denominator. Report exact unique matches, conflicts, invalid clocks, unjoinable identities and missing receipts separately.
+- For outage settlements keep the original `capturedAtMs`, including hits before the hour and before the serving boot. Propose a fixed 24-hour linked-evidence lookback before the start of the settlement cohort, with source/key restrictions unchanged. This is a read bound. The recovery path can retain and retry hits across boots, so events predating that bound or lacking a linked hit stay ungraded for original-quote attribution and in the settlement denominator. Get the lookback and query signed off with the run freeze.
+- Exercise a known same-event positive tied to boot, position, trade, attempt and committed outcome. For the identity rejection, hold visible prices, reason and valid clock constant and substitute a different valid attempt/frame. Separately change the clock basis, move the quote after the event, exceed the applicable effective age limit and feed in a later ticker witness. The last remains a comparison quote on its own role. A missing positive or inadequate sample leaves the affected cell ungraded. Drift requires comparable quotes from the same producer and on the same price basis. Save the actual bounds, receipt, exclusions and reviewer ruling in the Study Framework run index, preserving the original freeze with any dated amendment.
+
+### Serving and retention evidence for the freeze
+
+| Source | Retained evidence we have | Exact receipt still owed for the registered cohort |
+| --- | --- | --- |
+| Process, mode and writer | The ATR Step 7 record, “Dec 17 Objective 7 replacement read,” identifies the serving build, restart, PID and initial retained stdout span. The source pin distinguishes settlement from optional replay-policy capture. | Confirm build, process start, effective mode and path policy for the selected hour and any cross-boot retained event. The December 17 ATR receipt covers its registered observation. |
+| Trade rows and archived quotes/outcomes | `STORAGE_POLICY.md` §3 specifies 365 hot days for the trade table and 30 hot days for the spot ticker and exit outcome families. §4.5 explains why dates and copy existence alone give limited completeness evidence. The two ticker tables and B70 are comparison sources with independent clocks and retention. | Verify the actual cutoff, covered leaves/tier manifests, row/source identity, drops and known migrations for each source at the settlement and lookback intervals. For any historical read, prove the exact trade/capture identity and any needed tiered data. Confirm effective writer switches and available archive ledger counters. |
+| Output, errors and outage recovery | `STORAGE_POLICY.md` §5.5 defines rotating, discarded operational logs. The retry loads held hits across boots if copies exist (`active-execution-engine.ts:1058–1083,5771–5793`). The first-and-cap refusal log rule limits event counts. | Confirm first and last covered timestamps, boot/rotation boundaries and capture/drop semantics in both streams. Account for any earlier retained hit or separately mark coverage missing. Record which non-log counters support a refusal denominator. |
+
+Freeze also pins the data cutoff, sanitized output columns, exact query and controls, timeout and lock limits, read route, responsible owner and pre-result visibility. The repository policy is a source for the request. Actual source coverage and custody are still missing for any chosen cohort.
 
 ### Candidate winning-write contract and parity (A1–A6)
 
 Consider the existing payload and the successful close write after Objective 1 identifies an uncovered cell. Bound an optional, immutable quote receipt at the relevant decision or resting-fill event and carry it through the already-used close path. Evaluate traceability for both writer boundaries. Avoid a later resample and keep evidence preparation failure outside the economic decision. A timeout after commit must be resolved from the durable winner without replaying the economic close for evidence. A valid older observation may still miss the decision or belong to an unsuccessful attempt. Until writer coverage and capacity are reviewed, shared capture, a shared identity scheme and row 113 remain outside the approved design.
 
+The row 124b read-only audit §§11–12 and KD-186 r4 require continuity across the pre-filter, rows 112–113 market data and row 152 refusal records. The row 124b audit distinguishes an earlier evaluation ID from the SQE candidate ID after fan-out. Either earlier identifier can establish lineage only where carried. The exit proof still has to distinguish two later attempts against the same trade. Keep those grains visible for the cross-owner review and use the registered row 124b sizing result before proposing added shared capture.
+
 Race two attempts on one trade with equal visible close reason, requested price and booked fill but distinct quotes, clocks and attempt IDs. Force each contender to win in separate runs. Then prove delayed losing evidence cannot overwrite the winner, including a positive unrelated allowlisted metadata merge. Fault the guarded transaction and check for the original open state and no winning receipt. Interrupt ordinary cleanup after the durable close and verify the winning row, residual position and existing retry behavior. Compare capture enabled, disabled and evidence-preparation failure through the same representative class/mode/path cells. Require parity for decision, request, booked close, fees, trading state and accounting. Mutate the chosen trigger and the booked price independently so both controls can fail. The final storage and performance limits need the 124b sizing input and reviewed proof design. KD-207 proposed declaration remains outcome-neutral, with no epoch movement inferred.
 
-**Step 2 status.** Offline source audit and proposed method are ready for a bounded method review. Full Step 2 clearance requires a qualifying serving/writer receipt, Study Framework freeze and registration, any required protected window row, and completed positional review of the final packet. No new staging run is booked. Row 124b takes priority at the December 18 14:27 UTC preflight before its 14:30–15:30 UTC capacity-only census.
+**Step 2 status.** Coltrane's Dec 18 00:03:53 UTC ruling on exact `4ebbbca3783d1a2c22c12a4f3223d4750014ee6d`, replying to Discord `1583272802746896556`, passed the bounded Objective 1 study design. He held the freeze pending the A3 writer correction and serving/retention evidence. This revision folds the writer, settlement/refusal, lookback, control and value-list riders. Full Step 2 clearance, actual source receipts, Study Framework freeze and protected window registration remain open. No new staging run is booked. Row 124b takes priority at the December 18 14:27 UTC preflight before its 14:30–15:30 UTC capacity-only census.
 
 ## AUDIT AIDS RUN
 
@@ -112,6 +128,239 @@ Class methods `closePaperXstockTrade` (code-refs) and `updateClosedTrade` (symbo
 - Both passive ticker tables: typed batch writer and schema. Raw consumers include ACTIVE depth/freshness, VTS, xStock scanner and probes, signal/price sources, outcome and dashboard measurements, and independent analysis/export. Jobs that create, cut over, estimate or sweep partitions govern retention. The active close-time witness and xStock book/comparison uses have separate purposes and can see the same archive input. No individual row is promoted by mere receipt-time proximity.
 - `exit_decision_archive`: raw writer and archive startup, replay and rescore, ATR, VTS reporting and outcome evidence, dashboard derivatives, partition/retention and exports. The app start is a worker bootstrap; the table row is sourced from the active settled-close path or VTS rather than acting as an active decision producer. The absence of a typed use has a raw insert positive control.
 
+### Hit indexes for positional review
+
+The file/line indexes below are from the pinned audit outputs. Typed uses include imports, type references and tests. Raw hits include comments, schema references and SQL text. Those numbers do not count distinct writers.
+
+**Closed trade typed storage use accounting.** `storage.ts:920–925` closes open rows with `hard_reset` under the mode predicate. `:3375–3401` allocates the trade. `:3417–3618` holds the two paper pending-maker terminal transitions plus placement/refusal stamps. Cancellation can set `never_filled` and remove the pending position without creating an economic exit. `:4179–4224` restores a missing open trade under the mode/symbol/asset-class lock, using the existing position epoch and updating the position's trade linkage in the same transaction. Restoration does not record an exit quote. The two economic writers and later metadata merge are in A6. `:3669–3685` is the guarded settled-row read and cleanup, which can remove a stale linked position without a new economic close. `:3699–4165,4228–4415,4577–4600` are record lookup, bounded or paginated reads, counts, close-time, cost, P&L or engine-statistics readers. `:4529–4544` is reset bulk deletion and row-ID orphan compensation. Imports, schema/key predicates, replay ablation and test fixtures account for the remaining typed hits.
+
+<details>
+<summary>Typed production references and test files</summary>
+
+| Symbol run | Production file and source lines | Fixture files (outside production census) |
+| --- | --- | --- |
+| `ActiveExecutionEngine` | `server/routes.ts` (13606); `server/services/active-execution-engine.ts` (1125, 1971, 3141, 5808, 5809, 7009); `server/services/active-portfolio-manager.ts` (3, 70, 95, 869); `server/services/micro-execution-service.ts` (3, 40, 70); `server/services/mode-registry.ts` (4, 52, 58, 66) | `b-vts-rest-deadline-paper-maker-db.test.ts` (3); `b-class-leg-fill-mode-engine.test.ts` (2); `b-db-unreachable-posture-gate-cd.test.ts` (2); `b-db-unreachable-posture-pl7-latch.test.ts` (3); `b-entry-consumption-freshness-engine.test.ts` (2); `b-feed-mismatch-fix.test.ts` (2); `b-price-side-p7h-skip-streak-reasons.test.ts` (2); `b-rtb-promotion-retry-storm-global-streak.test.ts` (2); `b-sizing-inc3-reset-and-band.test.ts` (3); `b-venue-quiet-alerting.test.ts` (3); `b-xstock-bid-trigger-reland-inc2-chain.test.ts` (2); `b-xstock-bid-trigger-reland-inc4a.test.ts` (1) |
+| `reconcileIncompleteTrades` | `server/services/active-engine-service.ts` (601, 1352) | `b-close-writer-costs-stop-cleanup.test.ts` (17); `b-db-unreachable-posture-pl7.test.ts` (3) |
+| `selectExitTrigger` | `server/core/trading/exit-trigger.ts` (69); `server/services/active-execution-engine.ts` (754, 5058); `server/services/vts-runner.ts` (106, 4115, 4921) | `b-price-side-8a-p1-exit-fence.test.ts` (7); `b-vts-no-decision-valve.test.ts` (2); `b-xstock-bid-trigger-reland-inc4b.test.ts` (4) |
+| `tickerLegFromCachedQuote` | `server/core/calculations/touch-price.ts` (219); `server/core/trading/crypto-touch.ts` (19, 262); `server/services/active-execution-engine.ts` (95, 4334); `server/services/signal-orchestrator.ts` (139, 187); `server/services/vts-runner.ts` (10, 1857) | `b-kraken-price-source-diagnostics.test.ts` (3); `b-price-side-obj8c-ladder-funnel.test.ts` (5); `b-rest-sides-to-cache-inc2.test.ts` (2); `kd19-cache-side-sizes.test.ts` (3) |
+| `gradePaperXstockExitQuote` | `server/services/active-execution-engine.ts` (729, 6008); `server/services/execution/paper-xstock-exit-quote.ts` (41) | `b-xstock-bid-trigger-reland-socket-lineage.test.ts` (2) |
+| `getTickerWitness` | `server/services/active-execution-engine.ts` (680, 6120); `server/services/execution/depth-source.ts` (245) | None in this run |
+| `closedTradesTable` | `server/scripts/replay-ablation.ts` (240); `server/storage.ts` (see typed storage use accounting); `shared/schema.ts` (1793, 3028, 3240) | `b-killswitch-window.test.ts` (7); `b-loss-window-operator-closes-db.test.ts` (2); `b-vts-rest-deadline-paper-maker-db.test.ts` (6); `b-xstock-paper-trade-transition-db.test.ts` (4); `b-xstock-paper-reset-routes.test.ts` (1) |
+| `ActivePortfolioManager` | `server/services/active-engine-service.ts` (10, 359, 772, 862, 946, 1714); `server/services/active-portfolio-manager.ts` (67) | `b-vts-rest-deadline-paper-maker-db.test.ts` (2); `b-close-writer-costs-operator.test.ts` (4); `b-sizing-inc3-reset-and-band.test.ts` (4) |
+| `archiveExitDecision` | `server/services/active-execution-engine.ts` (6346); `server/services/data-archive/exit-decision-archiver.ts` (92); `server/services/vts-runner.ts` (3427) | `b-outcome-corpus-capture-p4-overflow.test.ts` (1); `b-outcome-corpus-capture-p4.test.ts` (10) |
+
+</details>
+
+<details>
+<summary>Raw table hit locations and audit disposition</summary>
+
+### `closed_trades`
+
+| File | Hit lines | Disposition |
+| --- | --- | --- |
+| `scripts/analysis/b_book_truncate_cadence.sql` | 3 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/b_book_truncate_quote_reach.sql` | 17 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/b_book_truncate_reset_gate_read.sql` | 22 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/b_price_age_truth_terminal_read.sql` | 5, 6, 17, 35, 51 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/b_price_side_8c_rescore.sql` | 7 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/b_price_side_p7f_entry_age_rung.sql` | 20, 34 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/b_xstock_fee_contract_verify.sql` | 20, 36, 60, 75, 99, 117 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/b-vts-rest-deadline-candidates.sql` | 31 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/b1250_exit_book_age.sql` | 11, 18 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/b1250_step7_five_session.sql` | 2, 48, 56, 62, 65, 68, 70 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/b1250_step9_reread.sql` | 3, 34, 42 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/b8b/stale_book_refusals.ts` | 148, 151 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/census-triage-w41/data1n.py` | 61, 62 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/kd170/p2_paper_trades.sql` | 5 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/kd170/paper_coverage.sql` | 6 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/kd170/paper_lag_diagnostic.sql` | 6 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/kd170/paper_outcomes.sql` | 6 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/paper_standard/c2/c2_size_by_class_and_settings.sql` | 5 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/paper_standard/c2/c2_size_share_summary.sql` | 6, 9, 10 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/paper_standard/c2/c2_v6_open_rows.sql` | 11, 15, 17 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/paper_standard/c2/c2_v6_reconstruction.sql` | 11, 13, 15, 17, 19, 21 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/paper_standard/control_population.sql` | 9, 22 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/paper_standard/s5_direct_taker_reference.sql` | 3 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/paper_standard/s5_query.sql` | 23, 54, 91, 111, 221, 243 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/paper_standard/trades_export.sql` | 18 | Archive/export consumer; preserve existing fields |
+| `scripts/analysis/xstock-blind-time.py` | 25 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/b79-0f-collision-audit.sql` | 87, 88, 89, 127 | One-off identity audit/backfill; preserve distinct history |
+| `scripts/b79-0f-collision-backfill.sql` | 20 | One-off identity audit/backfill; preserve distinct history |
+| `scripts/batch-verify/b-venue-quiet-alerting/exit_leg_sector_ccb.sql` | 33 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/batch-verify/b-venue-quiet-alerting/exit_leg_v2_ccb.sql` | 30 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/batch-verify/b-venue-quiet-alerting/exit_leg_v3_ccb.sql` | 28 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/batch-verify/b-venue-quiet-alerting/open_times_ccb.sql` | 18 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/batch-verify/b-venue-quiet-alerting/zero_character_ccb.sql` | 27 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/codex-export/export-data.sql` | 28, 62 | Archive/export consumer; preserve existing fields |
+| `scripts/inventory/status_pass.py` | 6 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/xstock-hollow-recut.ts` | 81, 141 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `server/core/rtb/plan-age-limit.ts` | 6 | Guard, risk or exposure read; existing semantics preserved |
+| `server/core/rtb/ready_to_buy_service.ts` | 2903 | Price, scanning, entry or exposure dependency; separate from winning close write |
+| `server/db-pool-instrument.ts` | 34 | Counts or operational ledger; does not identify a decision quote |
+| `server/routes.ts` | 12186, 12456, 12577, 12830, 13311 | Followed in entry-point, writer/state or archive audit above |
+| `server/scripts/b75-retention-sweep.ts` | 260, 272, 276 | Reset, partition or retention surface; affects cohort reach, not receipt identity |
+| `server/scripts/paper-reset-3000.ts` | 32, 36, 53, 200, 203, 208, 244, 247, 318, 320 | Reset, partition or retention surface; affects cohort reach, not receipt identity |
+| `server/scripts/replay-ablation.ts` | 47, 233, 255, 264 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `server/services/active-execution-engine.ts` | 1670, 2644, 2843, 2863, 2890, 3115, 6570, 8592, 8928 | Followed in entry-point, writer/state or archive audit above |
+| `server/services/active-portfolio-manager.ts` | 573 | Followed in entry-point, writer/state or archive audit above |
+| `server/services/data-archive/archive-count-estimate.ts` | 25 | Counts or operational ledger; does not identify a decision quote |
+| `server/services/execution/exploration-lane.ts` | 93, 113, 119, 131 | Existing lifecycle, reporting or price-provenance reference; no additional receipt writer claimed |
+| `server/services/exit-refusal-tally.ts` | 14 | Existing lifecycle, reporting or price-provenance reference; no additional receipt writer claimed |
+| `server/services/guardrail-settings.ts` | 157, 166, 169, 174, 188, 207 | Guard, risk or exposure read; existing semantics preserved |
+| `server/services/i1-trade-lifecycle-diagnostics.ts` | 52, 281 | Existing lifecycle, reporting or price-provenance reference; no additional receipt writer claimed |
+| `server/services/market-data/price-basis.ts` | 6 | Existing lifecycle, reporting or price-provenance reference; no additional receipt writer claimed |
+| `server/services/paper-no-trigger-clear.ts` | 16 | Guard, risk or exposure read; existing semantics preserved |
+| `server/services/pattern-recognizer.ts` | 560 | Existing lifecycle, reporting or price-provenance reference; no additional receipt writer claimed |
+| `server/services/per-underlying-cap.ts` | 157 | Guard, risk or exposure read; existing semantics preserved |
+| `server/services/reserve-row-tripwire.ts` | 5, 23, 122, 135 | Guard, risk or exposure read; existing semantics preserved |
+| `server/services/rtb-shadow-store.ts` | 12 | Existing lifecycle, reporting or price-provenance reference; no additional receipt writer claimed |
+| `server/services/signal-orchestrator.ts` | 1460, 1737 | Price, scanning, entry or exposure dependency; separate from winning close write |
+| `server/services/trade-safety.ts` | 271, 274 | Guard, risk or exposure read; existing semantics preserved |
+| `server/services/vts-runner.ts` | 4704 | Separate VTS source or consumer; excluded from ACTIVE cohort |
+| `server/services/vts-trade-persistence.ts` | 12, 17, 22, 31 | Separate VTS source or consumer; excluded from ACTIVE cohort |
+| `server/storage.ts` | 197, 916, 3384, 3814, 3816, 4020, 4073, 4176, 4430, 4533 | Followed in entry-point, writer/state or archive audit above |
+| `server/utils/signal-id.ts` | 7 | Existing lifecycle, reporting or price-provenance reference; no additional receipt writer claimed |
+
+### `active_open_positions`
+
+| File | Hit lines | Disposition |
+| --- | --- | --- |
+| `scripts/analysis/b_xstock_fee_contract_verify.sql` | 18, 34, 58, 70, 97 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/b-vts-rest-deadline-candidates.sql` | 17 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/xstock-blind-time.py` | 28 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/batch-verify/b-venue-quiet-alerting/exit_leg_sector_ccb.sql` | 31 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/batch-verify/b-venue-quiet-alerting/exit_leg_v2_ccb.sql` | 29 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/batch-verify/b-venue-quiet-alerting/exit_leg_v3_ccb.sql` | 27 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/batch-verify/b-venue-quiet-alerting/open_times_ccb.sql` | 10 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/batch-verify/b-venue-quiet-alerting/zero_character_ccb.sql` | 26 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `server/routes.ts` | 9618, 9663, 9696, 9727, 9920, 9935, 11906, 13310 | Followed in entry-point, writer/state or archive audit above |
+| `server/scripts/paper-reset-3000.ts` | 204 | Reset, partition or retention surface; affects cohort reach, not receipt identity |
+| `server/services/active-engine-service.ts` | 607 | Followed in entry-point, writer/state or archive audit above |
+| `server/services/active-execution-engine.ts` | 2841, 5022, 5158, 8894 | Followed in entry-point, writer/state or archive audit above |
+| `server/services/active-portfolio-manager.ts` | 572 | Followed in entry-point, writer/state or archive audit above |
+| `server/services/execution/exploration-lane.ts` | 89 | Existing lifecycle, reporting or price-provenance reference; no additional receipt writer claimed |
+| `server/services/i1-trade-lifecycle-diagnostics.ts` | 51, 280 | Existing lifecycle, reporting or price-provenance reference; no additional receipt writer claimed |
+| `server/services/paper-no-trigger-clear.ts` | 15 | Guard, risk or exposure read; existing semantics preserved |
+| `server/services/per-underlying-cap.ts` | 84 | Guard, risk or exposure read; existing semantics preserved |
+| `server/services/price-cache.ts` | 368 | Price, scanning, entry or exposure dependency; separate from winning close write |
+| `server/services/signal-orchestrator.ts` | 1460 | Price, scanning, entry or exposure dependency; separate from winning close write |
+| `server/services/tec-evaluator.ts` | 113 | Existing lifecycle, reporting or price-provenance reference; no additional receipt writer claimed |
+| `server/services/trade-safety.ts` | 95, 659 | Guard, risk or exposure read; existing semantics preserved |
+| `server/services/trailing-exit-controller.ts` | 787 | Existing lifecycle, reporting or price-provenance reference; no additional receipt writer claimed |
+| `server/storage.ts` | 4602 | Followed in entry-point, writer/state or archive audit above |
+| `server/utils/signal-id.ts` | 6 | Existing lifecycle, reporting or price-provenance reference; no additional receipt writer claimed |
+
+### `xstock_spot_ticker_snap`
+
+| File | Hit lines | Disposition |
+| --- | --- | --- |
+| `scripts/analysis/b_price_side_p7f_entry_age_rung.sql` | 10 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/b_vts_valve_persistence.sql` | 12 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/b_xstock_feed_sanity_false_hollow.sql` | 28, 29, 30, 31, 32 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/b8b/stale_book_refusals.ts` | 136 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/b8b/stale_book_xstock_own_rows.sql` | 4 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/cohort_composition_b2_decomp.sql` | 50 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/cohort_composition_b2.sql` | 126 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/cohort_composition.sql` | 116, 134 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/cohort_dark_minutes.sql` | 13 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/cohort_liveness_tail.sql` | 41, 48 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/cohort_liveness.sql` | 82, 89 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/cohort_riot_case.sql` | 16, 19 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/cp5_four_week_read.sql` | 5, 6, 7 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/ir_ceiling_distribution.sql` | 81, 107 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/ir_estimand.sql` | 81, 107 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/ir_sigma_eligibility.sql` | 24 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/ir_sigma_selection.sql` | 21, 23 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/obj9_counts_v2.sql` | 23 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/obj9_offhours.sql` | 21 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/obj9_rebase.sql` | 5, 14 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/obj9_timeweighted.sql` | 21 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/xs_frame_false_hollow_snaps.sql` | 10 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/b-new-42-corp-action-scan.sql` | 5, 42, 131, 142 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/b-new-42-dividend-gap-scan.sql` | 5, 37, 40, 65, 105 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/b-new-42-halt-gap-scan.sql` | 5 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/b79-0a-load-test.ts` | 120 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/b79-0a-qd-probe.ts` | 14, 101 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/batch-verify/b-venue-quiet-alerting/cohort_cases_ccb.sql` | 21, 25, 29, 34 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/batch-verify/b-venue-quiet-alerting/cohort_rederive_ccb.sql` | 9 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/batch-verify/b-venue-quiet-alerting/exit_leg_sector_ccb.sql` | 14 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/batch-verify/b-venue-quiet-alerting/exit_leg_v2_ccb.sql` | 19 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/batch-verify/b-venue-quiet-alerting/exit_leg_v3_ccb.sql` | 14 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/batch-verify/b-venue-quiet-alerting/peer_distribution_ccb.sql` | 17 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/batch-verify/b-venue-quiet-alerting/zero_character_ccb.sql` | 16 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/xstock-hollow-recut.ts` | 25, 98, 102 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `server/asset_classes/xstock_spot/active-dispatch.ts` | 75 | Price, scanning, entry or exposure dependency; separate from winning close write |
+| `server/asset_classes/xstock_spot/entry-spread-plausibility.ts` | 48 | Price, scanning, entry or exposure dependency; separate from winning close write |
+| `server/asset_classes/xstock_spot/price-liveness.ts` | 29, 61, 141, 156 | Price, scanning, entry or exposure dependency; separate from winning close write |
+| `server/asset_classes/xstock_spot/qd-probe-metrics.ts` | 38 | Price, scanning, entry or exposure dependency; separate from winning close write |
+| `server/asset_classes/xstock_spot/qd-probe-service.ts` | 9, 144 | Price, scanning, entry or exposure dependency; separate from winning close write |
+| `server/asset_classes/xstock_spot/scanner.ts` | 15, 646, 701 | Price, scanning, entry or exposure dependency; separate from winning close write |
+| `server/asset_classes/xstock_spot/sigma-rate-cache.ts` | 7 | Price, scanning, entry or exposure dependency; separate from winning close write |
+| `server/asset_classes/xstock_spot/sigma-rate.ts` | 65, 92, 160 | Price, scanning, entry or exposure dependency; separate from winning close write |
+| `server/markets/xstock-grid-refresher.ts` | 64 | Price, scanning, entry or exposure dependency; separate from winning close write |
+| `server/routes.ts` | 7369, 8124, 8156 | Followed in entry-point, writer/state or archive audit above |
+| `server/scripts/b-xstock-freshness-monitor.ts` | 142, 172 | Existing lifecycle, reporting or price-provenance reference; no additional receipt writer claimed |
+| `server/scripts/b74-create-daily-partitions.ts` | 7 | Reset, partition or retention surface; affects cohort reach, not receipt identity |
+| `server/scripts/b74-create-monthly-partitions.ts` | 40, 87 | Reset, partition or retention surface; affects cohort reach, not receipt identity |
+| `server/scripts/b75-retention-sweep.ts` | 190, 431 | Reset, partition or retention surface; affects cohort reach, not receipt identity |
+| `server/services/active-execution-engine.ts` | 758, 4238, 4715, 6569 | Followed in entry-point, writer/state or archive audit above |
+| `server/services/data-archive/daily-partition-cutover.ts` | 6, 39 | Reset, partition or retention surface; affects cohort reach, not receipt identity |
+| `server/services/data-archive/refusal-outcome-resolver.ts` | 92 | Archive bootstrap, auxiliary reader or storage lifecycle; audit above |
+| `server/services/data-archive/storage-client.ts` | 107 | Archive bootstrap, auxiliary reader or storage lifecycle; audit above |
+| `server/services/data-archive/sweep-slicing.ts` | 72 | Archive bootstrap, auxiliary reader or storage lifecycle; audit above |
+| `server/services/drift-dashboard-aggregator.ts` | 1100 | Existing lifecycle, reporting or price-provenance reference; no additional receipt writer claimed |
+| `server/services/execution/depth-source.ts` | 10, 65, 144, 182, 228, 251, 263 | Followed in entry-point, writer/state or archive audit above |
+| `server/services/vts-runner.ts` | 285, 3759, 3792, 3813, 3885, 4846, 6884, 6900 | Separate VTS source or consumer; excluded from ACTIVE cohort |
+| `server/startup/passive-archive-bootstrap.ts` | 50, 90 | Followed in entry-point, writer/state or archive audit above |
+
+### `crypto_spot_ticker_snap`
+
+| File | Hit lines | Disposition |
+| --- | --- | --- |
+| `scripts/analysis/b_book_truncate_cadence.sql` | 5 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/b_book_truncate_quote_reach.sql` | 5, 22, 23, 24, 25 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/b_price_side_8c_rescore.sql` | 6 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/b_vts_valve_persistence.sql` | 31 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/b8b/stale_book_refusals.ts` | 136 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/rule8_register_enumeration.sql` | 8, 26, 29 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `server/core/trading/crypto-touch.ts` | 203 | Price, scanning, entry or exposure dependency; separate from winning close write |
+| `server/scripts/b74-create-monthly-partitions.ts` | 42 | Reset, partition or retention surface; affects cohort reach, not receipt identity |
+| `server/scripts/b75-retention-sweep.ts` | 192 | Reset, partition or retention surface; affects cohort reach, not receipt identity |
+| `server/services/data-archive/daily-partition-cutover.ts` | 65 | Reset, partition or retention surface; affects cohort reach, not receipt identity |
+| `server/services/data-archive/refusal-outcome-resolver.ts` | 91 | Archive bootstrap, auxiliary reader or storage lifecycle; audit above |
+| `server/services/drift-dashboard-aggregator.ts` | 1102 | Existing lifecycle, reporting or price-provenance reference; no additional receipt writer claimed |
+| `server/services/execution/depth-source.ts` | 224, 250, 257, 259 | Followed in entry-point, writer/state or archive audit above |
+| `server/startup/passive-archive-bootstrap.ts` | 52 | Followed in entry-point, writer/state or archive audit above |
+
+### `exit_decision_archive`
+
+| File | Hit lines | Disposition |
+| --- | --- | --- |
+| `scripts/analysis/b_vts_no_decision_valve_step7.sql` | 20 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/b_vts_replay_gaps/b2_man.sql` | 1 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/b_vts_replay_gaps/b2_rows.sql` | 18 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/b_vts_replay_gaps/q_obj3.sql` | 20 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/kd121_coverage.py` | 9, 39 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/kd170/p2_join.py` | 9 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/kd170/vts_coverage.sql` | 21 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/kd170/vts_outcomes.sql` | 21 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `scripts/analysis/rule8_register_enumeration.sql` | 6, 19 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `server/index.ts` | 1228 | Archive bootstrap, auxiliary reader or storage lifecycle; audit above |
+| `server/scripts/b70-create-monthly-partitions.ts` | 37 | Reset, partition or retention surface; affects cohort reach, not receipt identity |
+| `server/scripts/b70-table-export.ts` | 47 | Archive/export consumer; preserve existing fields |
+| `server/scripts/b75-retention-sweep.ts` | 225 | Reset, partition or retention surface; affects cohort reach, not receipt identity |
+| `server/scripts/replay-rescore.ts` | 80, 253 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `server/services/atr-record.ts` | 20 | Existing lifecycle, reporting or price-provenance reference; no additional receipt writer claimed |
+| `server/services/data-archive/daily-partition-cutover.ts` | 68 | Reset, partition or retention surface; affects cohort reach, not receipt identity |
+| `server/services/data-archive/exit-decision-archiver.ts` | 21 | Followed in entry-point, writer/state or archive audit above |
+| `server/services/data-archive/outcome-corpus-ledger.ts` | 17, 18, 58 | Counts or operational ledger; does not identify a decision quote |
+| `server/services/drift-dashboard-aggregator.ts` | 901 | Existing lifecycle, reporting or price-provenance reference; no additional receipt writer claimed |
+| `server/services/factor-replay-core.ts` | 40, 300, 318 | Analysis, control or diagnostic lead; existing fields or separate observations |
+| `server/services/vts-rail-reporting.ts` | 382 | Existing lifecycle, reporting or price-provenance reference; no additional receipt writer claimed |
+| `server/startup/data-archive-bootstrap.ts` | 69 | Followed in entry-point, writer/state or archive audit above |
+
+</details>
+
 ### History receipts
 
 Each exact command is `node scripts/crew-tooling/history.mjs <path> --ref origin/migration/aws-supabase --json` with the row's path. All report exact `6de53ac23827e750ed94c57915b9a957e2f54005`.
@@ -140,7 +389,7 @@ The census also cannot see TypeScript under `scripts/` outside its program, even
 
 ### Eight blind spots checked by hand
 
-1. **Value lists.** Compare `TradingMode` and `assetClass` with the trade row's `mode`, `trade_mode` and `asset_class` declarations. Paper/live are settlement modes; TARGET/TRAIL is a strategy-trade field. Qualify runtime mode separately.
+1. **Value lists.** Compare `TradingMode` and `assetClass` with the trade row's `mode`, `trade_mode` and `asset_class` declarations. Paper/live are settlement modes. The separate `trade_mode` check admits `TARGET` and `TRAILING_TAKE` (database map, `paper_sim_trades_trade_mode_chk`). Qualify runtime mode separately.
 2. **Literal copies.** Inspect the two caller-level paper/xStock guards, the ordinary and guarded storage predicates and the selector's arm-off reasons. Match raw values in each writer rather than giving them a common field meaning.
 3. **Properties and fields.** Read the AEE payload, `fg2Shadow`, `bookState`, `paperXstockExitFill`, archive `tradeId` and `exit_ticker_*` assignments plus the allowlisted metadata merge. Their declaration references alone do not prove presence or attempt identity.
 4. **Sibling producers.** Distinguish active versus VTS archive records, operator and synthetic references versus an evaluated price, both ticker recorders and the later witness. Follow the raw insert when the table constant has no typed hit.
