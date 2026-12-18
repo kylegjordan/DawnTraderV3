@@ -348,3 +348,51 @@ Raw receipts are retained in the ANALYST evidence directory under row124b. These
 | 2026-12-18T143000Z-153000Z-scanner-receipts.txt | 8a3b1d9fb3f9ce56c3d0b46a17ec2e56903bf42d86100b98e258a192da006b88 |
 
 **Next Step 2 action.** PM coordinates a replacement one-hour regular-session capacity window with the fresh no-restart notice and ordinary checks. Dry-run the host-side boundary command in the identical shell and SQL wrapper mode before the next booked hour. Preserve the actual boundary receipts and a queue reconciliation if the approved source yields one. Timing, serving instrumentation and the full pilot retain their separate holds. KD-226 follows row 124b close.
+
+##### Dec 18 Step 2 capacity-only retry — both boundary samples captured
+
+The read-only retry used the existing run sheet and the [published 17:00–18:00 UTC window](https://github.com/kylegjordan/DawnTraderV3/blob/f6b88344389147e7a37003fead98ced15d3376ca/1-system-manual/DEPLOY_WINDOWS.jsonl#L154). PM confirmed the incumbent and sent the no-restart notice at 16:51:14 UTC, Discord `1583527072037343465`. The 16:57 preflight read succeeded at 16:57:01.416241 UTC. The owner sent the result at 18:03:31 UTC, Discord `1583545263170261003`, before the 18:30 review deadline.
+
+| Same archive leaf at both boundaries | Opening | Closing |
+|---|---:|---:|
+| Host SQL dispatch, UTC | 17:00:00.005952131 | 18:00:00.006830517 |
+| Database statement, UTC | 17:00:00.596490 | 18:00:00.618251 |
+| Resident bytes, including indexes and TOAST | 1,201,463,296 | 1,285,226,496 |
+| Cumulative inserts | 1,780,005 | 1,894,683 |
+| Updates, deletes and dead tuples | 0 of each | 0 of each |
+
+Both samples captured the same `public.signal_eval_archive_2026_12_18` leaf and the same staging checkout and serving bundle `bf656884c9523498dafe1428f7a2ea5bf43d88ba`. Boot `6b9e843f-fb4a-42fe-a099-9a1599bd20f1`, process 1798845, PM2 start 1796632774770 and restart count 730 matched before and after each query. The staging reflog head was the same Dec 7 08:39:17 UTC entry.
+
+Across 3,600.021761 seconds between actual database samples, the leaf gained 83,763,200 resident bytes with 114,678 additional cumulative inserts. This is 730.42 resident bytes per counter insert for the observed incumbent interval. Page allocation and reuse and index/TOAST occupancy affect this observed cost. It is an aggregate for this leaf and hour.
+
+The separate indexed census grouped the half-open `captured_at` hour [17:00, 18:00) into 30 combinations of class, rejection stage, source, mode and writer label. It ran at 18:01:57–18:01:59 UTC after the P10 follow-up had exited at 18:00:59 UTC. The log read finished before the 18:12 UTC P10 checkpoint. The reads consumed existing telemetry and left Token Watch and row 19b files and processes untouched.
+
+| Captured archive rows | Rows | Row-payload bytes | Rows at or above 2,000 bytes |
+|---|---:|---:|---:|
+| crypto_spot | 64,546 | 21,020,479 | 0 |
+| xstock_spot | 50,132 | 37,231,411 | 0 |
+| Total | 114,678 | 58,251,890 | 0 |
+
+The measured 257 admitted rows comprise 235 paper rows (220 crypto and 15 xStock) and 22 VTS rows (4 crypto and 18 xStock). The 61,874 labelled crypto pre-filter rows take 19,394,686 payload bytes. The market-scanner paper_sim low_volume subgroup has 18,552 rows and 5,685,228 payload bytes. The earlier capacity read returned one xStock VTS row at or above 2,000 bytes with the same sizing expression, a positive control for the threshold. This capture census only describes stored rows. The paired O-22 measurement of newly crossing rows and their sizes still needs the matched fixture.
+
+The read-only scanner extract bracketed 16:59:20–18:01:00 UTC using the previous and current stdout files and the current error stream. Of 123 paired evaluation/completion ticks, 120 started in the registered hour (977490 through 981060, every 30 ticks), with 9,000 attempted, 8,964 ready, 36 insufficient-history skips and 49,975 scanner-archived rows. The parser used logged UTC seconds and cycle duration, allowing one second of timestamp uncertainty. The spanning sources contained no exact scanner timeout or target-archive overflow/flush-failure lines in the bracket. Actual paired records and synthetic target-table failure and non-target controls checked the extraction; the writer ledger is the count of record for loss.
+
+**Disposition.** Complete the capacity-only observation and retain the incumbent aggregate cost for this measured hour. The interval's counter delta and the captured cohort both total 114,678. The incumbent sets the capture timestamp before enqueue and flushes every five seconds. An earlier capture written after the opening and an in-hour capture written after the closing could offset each other. A row-key and committed-write membership reconciliation is unavailable in this read. Keep resident allocation and captured row payload as separate figures. Extrapolation to daily or incremental capacity, row-level loss, and per-stage physical cost remains ungraded. Step 2 stays open for the timing, serving-observer and cleanup evidence. Instrumentation, the timing run and the full pilot retain their existing gates.
+
+REVIEWER: claim-only · What committed row membership could underlie the matching aggregate counts? · A buffered crossover can preserve count equality · re-derived y
+
+##### Study Framework §4 — run index 124b-CAP-20261218-R1
+
+The ANALYST evidence directory under row124b retains the raw files. Hashes identify the retained bytes.
+
+| Receipt file | SHA-256 |
+|---|---|
+| 2026-12-18T165700Z-retry-slot-preflight.txt | 00efb5a97f8b2f31e3c81051c19af4f9672fc9eb4645a13133722db7486c6291 |
+| 2026-12-18T170000Z-opening.txt | 641490758a8532147a30cf87e5565b31eb8a992b5b2bda455c3d935844fbd9ab |
+| 2026-12-18T180000Z-closing.txt | ff4ba7d4010d60453089366f0d3f5fa9f7714b694d660a176eb369ecf428fad6 |
+| 2026-12-18T170000Z-180000Z-archive-census.sql | 1fd5f0729e0cde3475c862784314ce6db0c2bfa3bcb7f192112fb702f9b59b79 |
+| 2026-12-18T170000Z-180000Z-archive-census.csv | 5023df68ffccc36f935e6168bdcf62924fc3f96debb65d33b1134db47d7374b3 |
+| 2026-12-18T170000Z-180000Z-log-extract.py | c24038fe130799ce3733329c218f75454447575794156ad6f3dc388daddc51a1 |
+| 2026-12-18T170000Z-180000Z-scanner-receipts.txt | b4b6b68739d23d7bd9b33de1652034be33444c9255dc8c3657ccc649ff756d97 |
+
+In plain language, the same running build used about 84 MB more database space over the hour. It retained about 58 MB of row data in the separately bounded capture. The observed cost informs the existing-build baseline. A matched test still owes the extra cost and runtime effects of the proposed capture.
