@@ -301,6 +301,42 @@ interface BookTrustRecord {
   recheck: { by: string; requestedAtMs: number } | null;
 }
 
+interface BookRecoveryAttempt {
+  symbol: string;
+  record: BookTrustRecord;
+  episode: string | null;
+  socket: WebSocket;
+  order: number;
+  mode: 'unsub_then_sub' | 'sub_only';
+  phase: 'queued' | 'frames' | 'snapshot' | 'precision' | 'cleanup';
+  timer: NodeJS.Timeout | null;
+  requestId: number | null;
+  retiredSnapshot: { venueTimeMs: number | null } | null;
+  sawUnverifiableSnapshot: boolean;
+  operator: BookOperatorRequest | null;
+}
+
+interface BookRecheckResult {
+  accepted: boolean;
+  reason: string;
+  state: BookTrustState;
+  precision: { price: number; qty: number } | null;
+  precisionSource: 'asset_pairs' | 'held_unchanged' | 'none';
+  precisionReadError: string | null;
+}
+
+interface BookOperatorRequest {
+  precisionSource: BookRecheckResult['precisionSource'];
+  precisionReadError: string | null;
+  resolve: ((result: BookRecheckResult) => void) | null;
+}
+
+interface BookRecoveryFrame {
+  order: number;
+  isCurrent: () => boolean;
+  send: (reserveFrame: () => void) => void;
+}
+
 /**
  * #1220 BLOCKER-3: every pair's price/qty precision from Kraken REST `AssetPairs` (`pair_decimals` / `lot_decimals`), which
  * the v2 `instrument` channel states as `price_precision` / `qty_precision`.
@@ -476,8 +512,17 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   // clears (`stop`, `softResubscribeAll`, a reconnect): a reset that forgot a confirmed-bad book would re-subscribe it and
   // rebuild the 2026-10-13 loop. Absent = trusted. Read through `isBookTrusted`; pre-audit plan 2.
   private bookTrust = new Map<string, BookTrustRecord>();
-  /** One per symbol while a book-only resync is out, so a burst of mismatches sends exactly ONE request. Holds its timeout. */
-  private bookResyncInFlight = new Map<string, NodeJS.Timeout>();
+  private readonly bookResyncInFlight = new Map<string, BookRecoveryAttempt>();
+  private readonly bookSnapshotBoundaryLost = new Set<string>();
+  private readonly bookRecoveryOutcomes = new Map<string, number>();
+  private bookRecoveryAdmissions = 0;
+  private bookRecoveryFrameAttempts = 0;
+  private bookRecoveryPeakActive = 0;
+  private bookRecoveryFrames: BookRecoveryFrame[] = [];
+  private bookRecoveryFrameTimer: NodeJS.Timeout | null = null;
+  private drainingBookRecoveryFrames = false;
+  private nextBookRecoveryFrameAt = 0;
+  private nextBookRecoveryOrder = 0;
   private bookResyncsSent = new Map<string, number>();
   private bookTrustConfirmed = new Map<string, number>();
   private bookFramesIgnoredUntrusted = new Map<string, number>();
@@ -494,8 +539,10 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   private precisionReader: (internalSymbol: string) => Promise<{ price: number; qty: number } | null> = readAssetPairsPrecision;
   /** Every book subscribe asks this depth, and the handler's no-ACK default is the same constant (record item: `?? 10`). */
   private readonly BOOK_SUBSCRIBE_DEPTH = 10;
-  private readonly BOOK_RESYNC_DELAY_MS = 500;
+  private readonly BOOK_RECOVERY_SLOTS = 2; // approved for offline verification in #1226
+  private readonly BOOK_RECOVERY_FRAME_INTERVAL_MS = 500;
   private readonly BOOK_RESYNC_TIMEOUT_MS = 30_000;
+  private readonly BOOK_PRECISION_WORK_TIMEOUT_MS = 40_000;
   /** ⚠️ A JUDGEMENT, not a measurement: n = 1 episode, no inter-arrival distribution exists (pre-audit r3 BLOCKER-3). */
   private readonly BOOK_REDESYNC_WINDOW_MS = 60_000;
   /** Waits before the 2nd and 3rd attempt to ASK for precision after a transport failure. Only after all three fail is the
@@ -718,6 +765,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     console.log(`[${this.MODULE_NAME}] Stopping WebSocket adapter`);
     
     this.cleanup();
+    this.retireSocketBookRecoveries();
     
     if (this.ws) {
       try {
@@ -774,6 +822,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       prev.on('error', () => {});
       try { prev.terminate(); } catch { /* already closed */ }
     }
+    this.retireSocketBookRecoveries();
 
     this.isConnecting = true;
     this.cleanup();
@@ -881,9 +930,9 @@ export class KrakenWebSocketAdapter extends EventEmitter {
 
     // #1220 plan 2: a SUSPECT book's resync waits for an open socket — the mismatch path never wipes and never sends while
     // the socket is down. A fresh socket holds no book subscription, so this is a subscribe only.
-    for (const [sym, rec] of this.bookTrust) {
-      if (rec.state === 'suspect') this.requestBookResync(sym, 'sub_only');
-    }
+    const suspects = [...this.bookTrust].filter(([, rec]) => rec.state === 'suspect');
+    suspects.sort(([, a], [, b]) => (a.episodeStartIso ?? '').localeCompare(b.episodeStartIso ?? ''));
+    for (const [sym] of suspects) this.requestBookResync(sym, 'sub_only');
 
     contextBridge.broadcast({
       type: 'ws_price_engine',
@@ -1072,9 +1121,16 @@ export class KrakenWebSocketAdapter extends EventEmitter {
         if (asked) {
           const echoed = typeof message.symbol === 'string' ? this.mapKrakenPairToInternalSymbol(message.symbol) : null;
           const blamed = echoed && asked.symbols.includes(echoed) ? [echoed] : asked.symbols;
-          for (const sym of blamed) this.bumpMap(this.bookSubscribeRejected, sym);
           asked.symbols = asked.symbols.filter((x) => !blamed.includes(x));
           if (asked.symbols.length === 0) this.pendingBookSubscribes.delete(message.req_id);
+          for (const sym of blamed) {
+            this.bumpMap(this.bookSubscribeRejected, sym);
+            const attempt = this.bookResyncInFlight.get(sym);
+            if (attempt && attempt.phase === 'snapshot' && attempt.requestId === message.req_id
+                && this.isCurrentBookRecovery(attempt)) {
+              this.refuseBookRecovery(attempt, 'resync_subscribe_rejected');
+            }
+          }
           console.error(`[#1220][BOOK_SUB_REJECTED] req_id=${message.req_id} symbols=${JSON.stringify(blamed)} error=${error ?? 'none'}`);
         }
       }
@@ -1394,7 +1450,19 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       // operator re-check asked for. A delta applied to a book already known to disagree can only compound the error, so
       // it is dropped and counted; the held book stays exactly as it was, and its age keeps growing.
       const _trust = this.bookTrust.get(internalSymbol);
-      if (_trust && _trust.state !== 'trusted' && (!isSnapshot || (_trust.state === 'untrusted' && !_trust.recheck))) {
+      const recovery = this.bookResyncInFlight.get(internalSymbol);
+      if (_trust && _trust.state !== 'trusted' && (
+        !isSnapshot || !recovery || recovery.requestId === null || !this.isCurrentBookRecovery(recovery) ||
+        (recovery.phase !== 'snapshot' && recovery.phase !== 'precision')
+      )) {
+        bump(this.bookFramesIgnoredUntrusted);
+        continue;
+      }
+      if (recovery?.retiredSnapshot && (
+        recovery.retiredSnapshot.venueTimeMs === null || _bookVenueTs === null
+        || _bookVenueTs <= recovery.retiredSnapshot.venueTimeMs
+      )) {
+        recovery.sawUnverifiableSnapshot = true;
         bump(this.bookFramesIgnoredUntrusted);
         continue;
       }
@@ -1423,14 +1491,15 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       // TRUNCATE to the subscribed depth -- the documented, mandatory step this handler lacked.
       this.truncateBook(book, raw, depth);
 
+      const bestBid = book.bids.size > 0 ? Math.max(...book.bids.keys()) : 0;
+      const bestAsk = book.asks.size > 0 ? Math.min(...book.asks.keys()) : 0;
       bump(this.bookUpdatesApplied);
       // CROSSED-BOOK DETECTOR -- the property the #507 truncation fix exists to guarantee, counted rather than grepped for.
       // MEASURED pre-fix on the live venue by replicating the old handler: 8,358 of 26,093 book states crossed (32.03%)
       // across 6 of 8 pairs including BTC/USD. With truncation + snapshot-replace: 0 of 31,059.
       // ★ #1220 plan 5: it now runs ABOVE the checksum, so a book the checksum then refuses is still counted here — the
       // crossed rate on a suspect book is readable. Byte-identical for a matching book.
-      if (book.bids.size > 0 && book.asks.size > 0
-          && Math.max(...book.bids.keys()) >= Math.min(...book.asks.keys())) {
+      if (book.bids.size > 0 && book.asks.size > 0 && bestBid >= bestAsk) {
         bump(this.bookCrossedDetections);
       }
 
@@ -1442,6 +1511,11 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       // THAT WAS THE 2026-10-13 LOOP: the next delta built a partial book on the empty map, mismatched, and was wiped again,
       // at frame rate, until Kraken rate-limited the connection. It now HOLDS the book and hands the symbol to the breaker
       // (`onBookChecksumMismatch`): one book-only resync, an automatic precision re-read, then trusted or untrusted.
+      if (_trust && _trust.state !== 'trusted' && !pairwiseStatedSides(bestBid, bestAsk)) {
+        if (recovery) recovery.sawUnverifiableSnapshot = true;
+        continue;
+      }
+
       let _verified = false;
       if (typeof update.checksum === 'number') {
         const prec = this.symbolPrecision.get(internalSymbol);
@@ -1456,13 +1530,16 @@ export class KrakenWebSocketAdapter extends EventEmitter {
             if (_trust && _trust.state !== 'trusted') this.restoreBookTrust(internalSymbol, ours);
           } else {
             bump(this.bookChecksumMismatches);
-            this.onBookChecksumMismatch(internalSymbol, ours, update.checksum, depth);
+            this.onBookChecksumMismatch(internalSymbol, ours, update.checksum, depth, _bookVenueTs);
             continue;
           }
         }
       }
       // A non-trusted book is restored ONLY by a verified match; an unverifiable snapshot leaves it refused.
-      if (_trust && _trust.state !== 'trusted' && !_verified) continue;
+      if (_trust && _trust.state !== 'trusted' && !_verified) {
+        if (recovery) recovery.sawUnverifiableSnapshot = true;
+        continue;
+      }
 
       // P19-B4b.1: stamp book-specific freshness on every applied delta (before the
       // BBO-validity continue below, so a transiently one-sided book still records its age).
@@ -1471,10 +1548,6 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       // B-STALE-BOOK-DEPTH-REFUSAL P-4: record-only; `record` never throws.
       this.bookGapRings.record(internalSymbol, _stampMs, this.bookConnEpoch, this.bookEpoch.get(internalSymbol) ?? 0);
 
-      // 8.9.4-Patch: Compute best bid/ask from stateful mini-book
-      const bestBid = book.bids.size > 0 ? Math.max(...book.bids.keys()) : 0;
-      const bestAsk = book.asks.size > 0 ? Math.min(...book.asks.keys()) : 0;
-      
       // ⛔ `3n.l` increment 2, P8 (OBJ-12): the same predicate as every other side producer. `<= 0` let a `NaN` level key
       // through (`Math.max` over a `NaN` key is `NaN`, and `NaN <= 0` is false), writing a `NaN` side AND a `NaN` mark.
       if (!pairwiseStatedSides(bestBid, bestAsk)) {
@@ -1740,12 +1813,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     this.isConnected = false;
     this.isConnecting = false;
     this.cleanup();
-    // #1220: a resync in flight on this socket can no longer be answered. Its timeout would otherwise fire after the next
-    // open and confirm a book bad for a snapshot that was never coming; `handleOpen` re-requests every suspect instead.
-    for (const t of this.bookResyncInFlight.values()) clearTimeout(t);
-    this.bookResyncInFlight.clear();
-    // An operator re-check sent on this socket is abandoned with it; the operator re-issues it (the route says why).
-    for (const rec of this.bookTrust.values()) rec.recheck = null;
+    this.retireSocketBookRecoveries();
     
     if (code !== 1000) {
       this.scheduleReconnect();
@@ -1994,7 +2062,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
    * — and the request carries a `req_id` so a rejection is attributable (plan 7). Callers decide WHICH symbols; this
    * method does not re-check trust, because the breaker's resync and the operator re-check send for non-trusted ones.
    */
-  private sendBookSubscribe(internalSymbols: string[]): void {
+  private sendBookSubscribe(internalSymbols: string[]): number | null {
     const pairs: string[] = [];
     const named: string[] = [];
     for (const internal of internalSymbols) {
@@ -2003,17 +2071,19 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       pairs.push(kraken);
       named.push(normalizeToInternalSymbol(internal));
     }
-    if (pairs.length === 0) return;
-    for (const n of named) this.bumpBookEpoch(n); // B-STALE-BOOK-DEPTH-REFUSAL P-4: a book subscribe opens a new episode
+    const socket = this.ws;
+    if (pairs.length === 0 || !socket) return null;
     const now = Date.now();
     for (const [id, p] of this.pendingBookSubscribes) {
       if (now - p.sentAtMs > 60_000) this.pendingBookSubscribes.delete(id);
     }
     const reqId = this.nextUnsubscribeReqId++; // one req_id sequence for every tracked request; ids only need to be unique
-    this.pendingBookSubscribes.set(reqId, { symbols: named, sentAtMs: now });
     const msg = { method: 'subscribe', params: { channel: 'book', symbol: pairs, depth: this.BOOK_SUBSCRIBE_DEPTH, snapshot: true }, req_id: reqId };
     console.log("[I7-WS-SEND][book]", JSON.stringify(msg));
-    this.ws?.send(JSON.stringify(msg));
+    socket.send(JSON.stringify(msg));
+    this.pendingBookSubscribes.set(reqId, { symbols: named, sentAtMs: now });
+    for (const n of named) this.bumpBookEpoch(n); // B-STALE-BOOK-DEPTH-REFUSAL P-4: a book subscribe opens a new episode
+    return reqId;
   }
 
   /** #1220 plan 7: a book subscribe ACK settles that symbol's share of its request. */
@@ -4159,11 +4229,16 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       trust: Record<BookTrustState, number>;
     };
     symbolKeyAgreement: { checkedAtIso: string; pairs: number; disagree: number; examples: string[] } | null;
+    recovery: {
+      slotLimit: number; queued: number; active: number; peakActive: number;
+      admissions: number; frameAttempts: number; outcomes: Record<string, number>;
+    };
     bySymbol: Array<{
       symbol: string; updatesApplied: number; attempts: number; matches: number; mismatches: number; crossedDetections: number;
       skippedNoPrecision: number; resyncsSent: number; confirmedUntrusted: number; framesIgnoredUntrusted: number;
       subscribeRejected: number; bookUnsubRejected: number; precisionRefused: number; precisionTransportFailures: number;
       trust: BookTrustState; trustReason: string | null; episodeStart: string | null;
+      recoveryPhase: BookRecoveryAttempt['phase'] | null; recoveryNeedsNewSocket: boolean;
     }>;
     note: string;
   } {
@@ -4195,10 +4270,13 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       trust: this.getBookTrustState(symbol),
       trustReason: this.bookTrust.get(symbol)?.reason ?? null,
       episodeStart: this.bookTrust.get(symbol)?.episodeStartIso ?? null,
+      recoveryPhase: this.bookResyncInFlight.get(symbol)?.phase ?? null,
+      recoveryNeedsNewSocket: this.bookSnapshotBoundaryLost.has(symbol),
     }));
     const trust: Record<BookTrustState, number> = { trusted: 0, suspect: 0, untrusted: 0 };
     for (const r of bySymbol) trust[r.trust]++;
     const sum = (f: (r: typeof bySymbol[number]) => number) => bySymbol.reduce((a, r) => a + f(r), 0);
+    const queued = bySymbol.filter((row) => row.recoveryPhase === 'queued').length;
     return {
       since: new Date(this.bookCountersSince).toISOString(),
       uptimeMs: Date.now() - this.bookCountersSince,
@@ -4214,6 +4292,15 @@ export class KrakenWebSocketAdapter extends EventEmitter {
         trust,
       },
       symbolKeyAgreement: this.symbolKeyDisagreements,
+      recovery: {
+        slotLimit: this.BOOK_RECOVERY_SLOTS,
+        queued,
+        active: this.bookResyncInFlight.size - queued,
+        peakActive: this.bookRecoveryPeakActive,
+        admissions: this.bookRecoveryAdmissions,
+        frameAttempts: this.bookRecoveryFrameAttempts,
+        outcomes: Object.fromEntries(this.bookRecoveryOutcomes),
+      },
       bySymbol,
       note: 'crossedDetections must be 0 (the #507 truncation property; pre-fix comparator measured 32.03% crossed). A checksum mismatch is a genuine desync now that per-symbol precision has landed, and since #1220 it drives the circuit breaker: the book is HELD and refused (suspect), one book-only resync and one REST precision re-read follow, and a confirmed symbol is untrusted - its book channel cancelled until POST /api/active-engine/book-recheck/:symbol. trust counts symbols seen by any counter; a symbol absent here is trusted. crossedDetections is counted ABOVE the checksum since #1220, so it is not comparable with readings taken before that change.',
     };
@@ -4309,7 +4396,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
    * only reaches here on its operator re-check snapshot, and the re-check fails.
    * ⛔ Nothing here clears the book. ⛔ Nothing here sends more than one request per episode stage.
    */
-  private onBookChecksumMismatch(symbol: string, ours: number, theirs: number, depth: number): void {
+  private onBookChecksumMismatch(symbol: string, ours: number, theirs: number, depth: number, venueTimeMs: number | null): void {
     const now = Date.now();
     const rec: BookTrustRecord = this.bookTrust.get(symbol) ?? {
       state: 'trusted', episodeStartIso: null, lastRestoreMs: null, precisionRereadDone: false,
@@ -4322,7 +4409,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
 
     if (rec.state === 'untrusted') {
       rec.recheck = null;
-      this.clearBookResync(symbol);
+      rec.reason = 'recheck_snapshot_mismatch';
       this.bookTrust.set(symbol, rec);
       console.error(`[#1220][BOOK_RECHECK_FAILED] ${tag} — the re-check snapshot still disagrees; book stays untrusted`);
       this.cancelBookChannel(symbol);
@@ -4345,13 +4432,19 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       return;
     }
 
-    // suspect: this is the resync's snapshot, so the resync is answered.
-    this.clearBookResync(symbol);
-    this.bookTrust.set(symbol, rec);
+    const attempt = this.bookResyncInFlight.get(symbol);
+    if (!attempt || attempt.phase !== 'snapshot') return;
     if (!rec.precisionRereadDone) {
       rec.precisionRereadDone = true;
+      this.clearBookRecoveryTimer(attempt);
+      attempt.phase = 'precision';
+      attempt.timer = setTimeout(() => {
+        if (this.isCurrentBookRecovery(attempt) && attempt.phase === 'precision') {
+          this.confirmBookUntrusted(symbol, rec, 'precision_reread_deadline');
+        }
+      }, this.BOOK_PRECISION_WORK_TIMEOUT_MS);
       console.warn(`[#1220][BOOK_SNAPSHOT_MISMATCH] ${tag} — re-reading the pair's precision from AssetPairs before confirming`);
-      void this.rereadPrecisionAndJudge(symbol, theirs);
+      void this.rereadPrecisionAndJudge(attempt, theirs, venueTimeMs);
       return;
     }
     this.confirmBookUntrusted(symbol, rec, 'snapshot_mismatch_after_precision_reread');
@@ -4363,104 +4456,294 @@ export class KrakenWebSocketAdapter extends EventEmitter {
    * re-verified at the precision Kraken REST states. Still disagreeing => confirmed. Agreeing => our precision was stale:
    * adopt the venue's and take ONE fresh snapshot, because the deltas dropped while suspect leave the held book behind.
    */
-  private async rereadPrecisionAndJudge(symbol: string, theirs: number): Promise<void> {
+  private async rereadPrecisionAndJudge(recovery: BookRecoveryAttempt, theirs: number, venueTimeMs: number | null): Promise<void> {
     // ⛔ Langston Step-4 BLOCKER-1: "WE COULD NOT ASK" IS NOT "THE VENUE ANSWERED AND WE STILL DISAGREE". A transport failure
     // retries with backoff while the book stays held (suspect, refused by every reader); only when every attempt has failed
     // is it confirmed, and the reason names the transport. A venue ANSWER that states no usable precision is judged at the
     // only precision we have, which the snapshot already failed.
     let fresh: { price: number; qty: number } | null = null;
     let answered = false;
+    const { symbol, record: rec } = recovery;
+    const raw = this.bookRaw.get(symbol);
+    const stillReading = () => this.isCurrentBookRecovery(recovery) && recovery.phase === 'precision';
     const attempts = this.PRECISION_REREAD_RETRY_DELAYS_MS.length + 1;
     for (let attempt = 0; attempt < attempts; attempt++) {
       if (attempt > 0) await new Promise((r) => setTimeout(r, this.PRECISION_REREAD_RETRY_DELAYS_MS[attempt - 1]));
-      const live = this.bookTrust.get(symbol);
-      if (!live || live.state !== 'suspect') return; // a snapshot settled it while we waited
+      if (!stillReading()) return;
       try {
         fresh = await this.precisionReader(symbol);
         answered = true;
         break;
       } catch (e) {
+        if (!stillReading()) return;
         this.bumpMap(this.bookPrecisionTransportFailures, symbol);
         console.warn(`[#1220][PRECISION_REREAD_TRANSPORT] ${symbol} attempt ${attempt + 1}/${attempts}: ${e instanceof Error ? e.message : String(e)} — book held, not judged`);
       }
     }
-    const rec = this.bookTrust.get(symbol);
-    if (!rec || rec.state !== 'suspect') return; // a snapshot settled it while the read was out
+    if (!stillReading()) return;
     if (!answered) {
       this.confirmBookUntrusted(symbol, rec, 'precision_reread_transport_failed');
       return;
     }
-    const raw = this.bookRaw.get(symbol);
     const current = this.symbolPrecision.get(symbol);
     if (fresh && raw && (fresh.price !== current?.price || fresh.qty !== current?.qty)
         && this.computeBookChecksum(raw, fresh) === theirs) {
       console.warn(`[#1220][PRECISION_CORRECTED] ${symbol} ${current ? `${current.price}/${current.qty}` : '-'} -> ${fresh.price}/${fresh.qty} — the snapshot matches at the venue's precision; one fresh snapshot to confirm`);
       this.symbolPrecision.set(symbol, fresh);
-      this.requestBookResync(symbol, 'unsub_then_sub');
+      this.clearBookRecoveryTimer(recovery);
+      recovery.retiredSnapshot = { venueTimeMs };
+      this.queueBookResyncFrames(recovery, 'unsub_then_sub');
       return;
     }
     this.confirmBookUntrusted(symbol, rec, fresh ? 'snapshot_mismatch_at_reread_precision' : 'snapshot_mismatch_no_venue_precision');
   }
 
-  /**
-   * ONE book-only resync per symbol at a time: never through `unsubscribeFromSymbols` (that cancels the ticker too). With the
-   * socket down nothing is sent and nothing is cleared — the book is held as suspect and `handleOpen` re-requests it.
-   */
   private requestBookResync(symbol: string, mode: 'unsub_then_sub' | 'sub_only'): void {
-    if (this.bookResyncInFlight.has(symbol)) return;
-    const sock = this.ws;
-    if (!sock || !this.isConnected || sock.readyState !== WebSocket.OPEN) {
+    if (this.bookResyncInFlight.has(symbol) || this.bookSnapshotBoundaryLost.has(symbol)) return;
+    const socket = this.ws;
+    if (!socket || !this.isCurrentBookSocket(socket)) {
       console.warn(`[#1220][BOOK_RESYNC_DEFERRED] ${symbol} socket not open — held, nothing cleared; the resync goes out at the next open`);
       return;
     }
-    this.bumpMap(this.bookResyncsSent, symbol);
-    this.bookResyncInFlight.set(symbol, setTimeout(() => this.onBookResyncTimeout(symbol), this.BOOK_RESYNC_TIMEOUT_MS));
-    if (mode === 'sub_only') {
-      this.sendBookSubscribe([symbol]);
-      return;
+    const record = this.bookTrust.get(symbol);
+    if (!record || record.state === 'trusted') return;
+    this.enqueueBookRecovery(symbol, record, socket, mode, null);
+  }
+
+  private enqueueBookRecovery(
+    symbol: string,
+    record: BookTrustRecord,
+    socket: WebSocket,
+    mode: BookRecoveryAttempt['mode'],
+    operator: BookOperatorRequest | null,
+  ): BookRecoveryAttempt {
+    const attempt: BookRecoveryAttempt = {
+      symbol, record, episode: record.episodeStartIso, socket, mode,
+      order: 0, phase: 'queued', timer: null, requestId: null,
+      retiredSnapshot: null, sawUnverifiableSnapshot: false, operator,
+    };
+    this.bookResyncInFlight.set(symbol, attempt);
+    this.admitBookRecoveries();
+    return attempt;
+  }
+
+  private isCurrentBookSocket(socket: WebSocket): boolean {
+    return this.isConnected && this.ws === socket && socket.readyState === WebSocket.OPEN;
+  }
+
+  private isCurrentBookRecovery(attempt: BookRecoveryAttempt): boolean {
+    return this.isCurrentBookSocket(attempt.socket)
+      && this.bookResyncInFlight.get(attempt.symbol) === attempt
+      && this.bookTrust.get(attempt.symbol) === attempt.record
+      && attempt.record.episodeStartIso === attempt.episode
+      && attempt.record.state !== 'trusted';
+  }
+
+  private admitBookRecoveries(): void {
+    while (true) {
+      let active = 0;
+      let next: BookRecoveryAttempt | undefined;
+      for (const attempt of this.bookResyncInFlight.values()) {
+        if (attempt.phase !== 'queued') {
+          active++;
+          continue;
+        }
+        // Map order breaks ties. A known earlier hold keeps its age even after a socket change.
+        if (!next || (attempt.episode !== null && (next.episode === null || attempt.episode < next.episode))) {
+          next = attempt;
+        }
+      }
+      if (!next || active >= this.BOOK_RECOVERY_SLOTS) return;
+      if (!this.isCurrentBookRecovery(next)) {
+        this.bookResyncInFlight.delete(next.symbol);
+        this.bumpMap(this.bookRecoveryOutcomes, 'recheck_superseded');
+        this.settleBookRecheckResponse(next, false, 'recheck_superseded');
+        continue;
+      }
+      this.bookRecoveryAdmissions++;
+      this.bookRecoveryPeakActive = Math.max(this.bookRecoveryPeakActive, active + 1);
+      next.order = this.nextBookRecoveryOrder++;
+      if (next.operator) void this.prepareOperatorBookRecovery(next, next.operator);
+      else this.queueBookResyncFrames(next, next.mode);
     }
-    this.sendBookUnsubscribe([symbol]);
-    setTimeout(() => {
-      // A socket that changed under the delay holds no subscription for this symbol; `handleClose` cleared the in-flight
-      // entry and `handleOpen` re-requests, so nothing is sent on the wrong socket.
-      if (this.ws !== sock || sock.readyState !== WebSocket.OPEN) return;
-      this.sendBookSubscribe([symbol]);
-    }, this.BOOK_RESYNC_DELAY_MS);
   }
 
-  private clearBookResync(symbol: string): void {
-    const t = this.bookResyncInFlight.get(symbol);
-    if (t) clearTimeout(t);
-    this.bookResyncInFlight.delete(symbol);
+  private queueBookResyncFrames(attempt: BookRecoveryAttempt, mode: BookRecoveryAttempt['mode']): void {
+    attempt.phase = 'frames';
+    attempt.requestId = null;
+    attempt.sawUnverifiableSnapshot = false;
+    this.queueBookResyncFrame(attempt, mode === 'sub_only' ? 'subscribe' : 'unsubscribe');
   }
 
-  /** No snapshot answered the resync on a live socket. A suspect book is confirmed; a re-check is simply abandoned. */
-  private onBookResyncTimeout(symbol: string): void {
-    this.bookResyncInFlight.delete(symbol);
-    const rec = this.bookTrust.get(symbol);
-    if (!rec) return;
-    if (!this.isConnected) return; // `handleOpen` re-requests a suspect; nothing to judge on a dead socket
+  private queueBookResyncFrame(attempt: BookRecoveryAttempt, method: 'unsubscribe' | 'subscribe'): void {
+    const { symbol } = attempt;
+    this.queueBookRecoveryFrame({
+      order: attempt.order,
+      isCurrent: () => this.isCurrentBookRecovery(attempt) && attempt.phase === 'frames',
+      send: (reserveFrame) => {
+        if (!this.normalToKrakenSymbol(symbol)) {
+          this.refuseBookRecovery(attempt, 'resync_mapping_refused');
+          return;
+        }
+        reserveFrame();
+        try {
+          if (method === 'unsubscribe') {
+            this.sendBookUnsubscribe([symbol]);
+            this.queueBookResyncFrame(attempt, 'subscribe');
+            return;
+          }
+          attempt.requestId = this.sendBookSubscribe([symbol]);
+        } catch (error) {
+          console.error(`[#1226][BOOK_RECOVERY_SEND_FAILED] ${symbol} ${method}:`, error);
+          this.refuseBookRecovery(attempt, 'resync_send_failed');
+          return;
+        }
+        if (attempt.requestId === null) {
+          this.refuseBookRecovery(attempt, 'resync_mapping_refused');
+          return;
+        }
+        this.bumpMap(this.bookResyncsSent, symbol);
+        attempt.phase = 'snapshot';
+        attempt.timer = setTimeout(() => this.onBookResyncTimeout(attempt), this.BOOK_RESYNC_TIMEOUT_MS);
+        this.settleBookRecheckResponse(attempt, true, 'book_subscribe_sent');
+      },
+    });
+  }
+
+  private queueBookRecoveryFrame(frame: BookRecoveryFrame): void {
+    this.bookRecoveryFrames.push(frame);
+    this.drainBookRecoveryFrames();
+  }
+
+  private drainBookRecoveryFrames(): void {
+    if (this.drainingBookRecoveryFrames || this.bookRecoveryFrameTimer !== null) return;
+    this.drainingBookRecoveryFrames = true;
+    try {
+      while (this.bookRecoveryFrames.length > 0) {
+        this.bookRecoveryFrames = this.bookRecoveryFrames.filter((frame) => frame.isCurrent());
+        if (!this.bookRecoveryFrames.length) return;
+        const delay = Math.ceil(this.nextBookRecoveryFrameAt - performance.now());
+        if (delay > 0) {
+          this.bookRecoveryFrameTimer = setTimeout(() => {
+            this.bookRecoveryFrameTimer = null;
+            this.drainBookRecoveryFrames();
+          }, delay);
+          return;
+        }
+        // All queued frames are ready except for the common budget. The stable sort preserves
+        // insertion order for frames of the same attempt.
+        this.bookRecoveryFrames.sort((a, b) => a.order - b.order);
+        this.bookRecoveryFrames.shift()!.send(() => {
+          this.nextBookRecoveryFrameAt = performance.now() + this.BOOK_RECOVERY_FRAME_INTERVAL_MS;
+          this.bookRecoveryFrameAttempts++;
+        });
+      }
+    } finally {
+      this.drainingBookRecoveryFrames = false;
+    }
+  }
+
+  private clearBookRecoveryTimer(attempt: BookRecoveryAttempt): void {
+    if (attempt.timer !== null) clearTimeout(attempt.timer);
+    attempt.timer = null;
+  }
+
+  private clearBookResync(attempt: BookRecoveryAttempt, outcome: string): void {
+    if (this.bookResyncInFlight.get(attempt.symbol) !== attempt) return;
+    this.clearBookRecoveryTimer(attempt);
+    this.bookResyncInFlight.delete(attempt.symbol);
+    this.bumpMap(this.bookRecoveryOutcomes, outcome);
+    this.admitBookRecoveries();
+  }
+
+  private retireSocketBookRecoveries(): void {
+    if (this.bookRecoveryFrameTimer !== null) clearTimeout(this.bookRecoveryFrameTimer);
+    this.bookRecoveryFrameTimer = null;
+    this.bookRecoveryFrames = [];
+    for (const attempt of this.bookResyncInFlight.values()) {
+      this.clearBookRecoveryTimer(attempt);
+      this.bumpMap(this.bookRecoveryOutcomes, 'socket_retired');
+      this.settleBookRecheckResponse(attempt, false, 'socket_not_open');
+    }
+    this.bookResyncInFlight.clear();
+    this.bookSnapshotBoundaryLost.clear();
+    this.pendingBookSubscribes.clear();
+    for (const record of this.bookTrust.values()) record.recheck = null;
+  }
+
+  private refuseBookRecovery(attempt: BookRecoveryAttempt, reason: string): void {
+    attempt.record.reason = reason;
+    attempt.record.recheck = null;
+    this.settleBookRecheckResponse(attempt, false, reason);
+    this.clearBookResync(attempt, reason);
+  }
+
+  private settleBookRecheckResponse(attempt: BookRecoveryAttempt, accepted: boolean, reason: string): void {
+    const { operator, symbol, record } = attempt;
+    const resolve = operator?.resolve;
+    if (!operator || !resolve) return;
+    operator.resolve = null;
+    resolve({
+      accepted, reason, state: record.state,
+      precision: this.symbolPrecision.get(symbol) ?? null,
+      precisionSource: operator.precisionSource,
+      precisionReadError: operator.precisionReadError,
+    });
+  }
+
+  private onBookResyncTimeout(attempt: BookRecoveryAttempt): void {
+    if (!this.isCurrentBookRecovery(attempt) || attempt.phase !== 'snapshot') return;
+    const { symbol, record: rec } = attempt;
+    // A snapshot carries no request ID. A later same-socket subscribe cannot disambiguate
+    // a late snapshot from this unanswered request. A new socket supplies that boundary.
+    this.bookSnapshotBoundaryLost.add(symbol);
+    const reason = attempt.sawUnverifiableSnapshot
+      ? 'resync_snapshot_unverifiable_within_30s'
+      : 'resync_no_snapshot_within_30s';
     if (rec.state === 'suspect') {
-      this.confirmBookUntrusted(symbol, rec, 'resync_no_snapshot_within_30s');
+      this.confirmBookUntrusted(symbol, rec, reason);
     } else if (rec.state === 'untrusted' && rec.recheck) {
       rec.recheck = null;
-      console.error(`[#1220][BOOK_RECHECK_NO_SNAPSHOT] ${symbol} — no snapshot within ${this.BOOK_RESYNC_TIMEOUT_MS / 1000}s; book stays untrusted`);
+      rec.reason = reason;
+      console.error(`[#1220][BOOK_RECHECK_EXPIRED] ${symbol} reason=${reason} — book stays untrusted`);
+      this.cancelBookChannel(symbol);
     }
   }
 
   /** Cancel the BOOK channel only; the ticker is untouched. A rejected cancel is counted, never retried. */
   private cancelBookChannel(symbol: string): void {
-    if (!this.ws || !this.isConnected || this.ws.readyState !== WebSocket.OPEN) return;
-    try {
-      this.sendBookUnsubscribe([symbol]);
-    } catch (e) {
-      console.error(`[#1220][BOOK_CANCEL_ERROR] ${symbol}:`, e instanceof Error ? e.message : e);
+    const socket = this.ws;
+    const record = this.bookTrust.get(symbol);
+    if (!socket || !record || !this.isCurrentBookSocket(socket)) return;
+    const attempt = this.bookResyncInFlight.get(symbol);
+    if (attempt?.phase === 'cleanup') return;
+    if (attempt) {
+      this.clearBookRecoveryTimer(attempt);
+      attempt.phase = 'cleanup';
     }
+    const episode = record.episodeStartIso;
+    this.queueBookRecoveryFrame({
+      order: attempt?.order ?? this.nextBookRecoveryOrder++,
+      isCurrent: () => this.isCurrentBookSocket(socket) && this.bookTrust.get(symbol) === record
+        && record.episodeStartIso === episode && record.state === 'untrusted'
+        && (!attempt || this.isCurrentBookRecovery(attempt)),
+      send: (reserveFrame) => {
+        try {
+          if (this.normalToKrakenSymbol(symbol)) {
+            reserveFrame();
+            this.sendBookUnsubscribe([symbol]);
+          }
+        } catch (e) {
+          console.error(`[#1220][BOOK_CANCEL_ERROR] ${symbol}:`, e instanceof Error ? e.message : e);
+        } finally {
+          if (attempt) this.clearBookResync(attempt, record.reason ?? 'book_cleanup');
+        }
+      },
+    });
   }
 
   private confirmBookUntrusted(symbol: string, rec: BookTrustRecord, reason: string): void {
     this.bumpBookEpoch(symbol); // B-STALE-BOOK-DEPTH-REFUSAL P-4: trust transition
-    this.clearBookResync(symbol);
     rec.state = 'untrusted';
     rec.reason = reason;
     rec.recheck = null;
@@ -4499,11 +4782,12 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     this.bumpBookEpoch(symbol); // B-STALE-BOOK-DEPTH-REFUSAL P-4: trust transition
     const wasUntrusted = rec.state === 'untrusted';
     const recheck = rec.recheck;
-    this.clearBookResync(symbol);
+    const attempt = this.bookResyncInFlight.get(symbol);
     rec.state = 'trusted';
     rec.lastRestoreMs = Date.now();
     rec.reason = null;
     rec.recheck = null;
+    if (attempt) this.clearBookResync(attempt, 'snapshot_verified');
     console.warn(`[#1220][BOOK_TRUST_RESTORED] ${symbol} crc=${ours} from=${wasUntrusted ? 'untrusted (re-check)' : 'suspect (resync)'} episode=${rec.episodeStartIso ?? '-'}`);
     if (wasUntrusted && recheck && rec.episodeStartIso) {
       const key = `book_untrusted:${symbol}:${rec.episodeStartIso}`;
@@ -4514,46 +4798,52 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     }
   }
 
-  /**
-   * #1220 plan 4: the operator re-check for an UNTRUSTED book. Re-reads the pair's precision from AssetPairs, then sends ONE
-   * book subscribe; a matching snapshot restores trust and resolves the episode's alert as `by`. One request per call; a
-   * call while one is out, or for a book that is not untrusted, is refused with the reason.
-   */
-  async requestBookRecheck(symbol: string, by: string): Promise<{
-    accepted: boolean; reason: string; state: BookTrustState;
-    /** The precision this re-check will verify at — what it wrote, or what was already held — so a second attempt is not blind. */
-    precision: { price: number; qty: number } | null;
-    precisionSource: 'asset_pairs' | 'held_unchanged' | 'none';
-    precisionReadError: string | null;
-  }> {
+  /** Reserve before the precision await so one current member occurrence cannot have competing actors or wire attempts. */
+  async requestBookRecheck(symbol: string, by: string): Promise<BookRecheckResult> {
+    symbol = normalizeToInternalSymbol(symbol);
     const rec = this.bookTrust.get(symbol);
-    const state = this.getBookTrustState(symbol);
-    const held = () => this.symbolPrecision.get(symbol) ?? null;
-    const refuse = (reason: string) => ({ accepted: false, reason, state, precision: held(), precisionSource: (held() ? 'held_unchanged' : 'none') as 'held_unchanged' | 'none', precisionReadError: null });
+    const precision = this.symbolPrecision.get(symbol) ?? null;
+    const precisionSource = precision ? 'held_unchanged' : 'none';
+    const refuse = (reason: string): BookRecheckResult => ({
+      accepted: false, reason, state: rec?.state ?? 'trusted', precision, precisionSource, precisionReadError: null,
+    });
     if (!rec || rec.state !== 'untrusted') return refuse('book_not_untrusted');
     if (rec.recheck || this.bookResyncInFlight.has(symbol)) return refuse('recheck_in_flight');
-    if (!this.ws || !this.isConnected || this.ws.readyState !== WebSocket.OPEN) return refuse('socket_not_open');
-    let precisionSource: 'asset_pairs' | 'held_unchanged' | 'none' = held() ? 'held_unchanged' : 'none';
-    let precisionReadError: string | null = null;
-    try {
-      const fresh = await this.precisionReader(symbol);
-      // Written unconditionally (Langston Step-4 judgement 3): restoring a value already known not to verify would start
-      // the next re-check from the known-bad input.
-      if (fresh) { this.symbolPrecision.set(symbol, fresh); precisionSource = 'asset_pairs'; }
-    } catch (e) {
-      precisionReadError = e instanceof Error ? e.message : String(e);
-      this.bumpMap(this.bookPrecisionTransportFailures, symbol);
-      console.error(`[#1220][RECHECK_PRECISION_FAILED] ${symbol}: ${precisionReadError}`);
-    }
+    const socket = this.ws;
+    if (!socket || !this.isCurrentBookSocket(socket)) return refuse('socket_not_open');
+    if (this.bookSnapshotBoundaryLost.has(symbol)) return refuse('recheck_requires_fresh_socket');
     rec.recheck = { by, requestedAtMs: Date.now() };
-    this.requestBookResync(symbol, 'sub_only');
-    if (!this.bookResyncInFlight.has(symbol)) {
-      // The socket dropped while the precision read was out; nothing was sent.
-      rec.recheck = null;
-      return { accepted: false, reason: 'socket_not_open', state: rec.state, precision: held(), precisionSource, precisionReadError };
+    const operator: BookOperatorRequest = { precisionSource, precisionReadError: null, resolve: null };
+    const response = new Promise<BookRecheckResult>((resolve) => { operator.resolve = resolve; });
+    const attempt = this.enqueueBookRecovery(symbol, rec, socket, 'sub_only', operator);
+    if (attempt.phase === 'queued') this.settleBookRecheckResponse(attempt, true, 'book_recheck_queued');
+    return response;
+  }
+
+  private async prepareOperatorBookRecovery(attempt: BookRecoveryAttempt, operator: BookOperatorRequest): Promise<void> {
+    const { symbol } = attempt;
+    attempt.phase = 'precision';
+    const stillReading = () => this.isCurrentBookRecovery(attempt) && attempt.phase === 'precision';
+    attempt.timer = setTimeout(() => {
+      if (stillReading()) this.refuseBookRecovery(attempt, 'recheck_precision_deadline');
+    }, this.BOOK_PRECISION_WORK_TIMEOUT_MS);
+    let fresh: { price: number; qty: number } | null = null;
+    try {
+      fresh = await this.precisionReader(symbol);
+    } catch (e) {
+      if (!stillReading()) return;
+      operator.precisionReadError = e instanceof Error ? e.message : String(e);
+      this.bumpMap(this.bookPrecisionTransportFailures, symbol);
+      console.error(`[#1220][RECHECK_PRECISION_FAILED] ${symbol}: ${operator.precisionReadError}`);
     }
-    console.warn(`[#1220][BOOK_RECHECK_SENT] ${symbol} by=${by} precision=${held() ? `${held()!.price}/${held()!.qty}` : '-'} (${precisionSource})`);
-    return { accepted: true, reason: 'book_subscribe_sent', state: rec.state, precision: held(), precisionSource, precisionReadError };
+    if (!stillReading()) return;
+    if (fresh) {
+      this.symbolPrecision.set(symbol, fresh);
+      operator.precisionSource = 'asset_pairs';
+    }
+    this.clearBookRecoveryTimer(attempt);
+    this.queueBookResyncFrames(attempt, 'sub_only');
+    this.settleBookRecheckResponse(attempt, true, 'book_recheck_queued');
   }
 
   /**

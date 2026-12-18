@@ -45,9 +45,11 @@ vi.mock('../../services/system-alerts.js', async (orig) => {
 });
 
 import axios from 'axios';
-import { KrakenWebSocketAdapter, __resetAssetPairsPrecisionCacheForTest } from '../../exchanges/kraken/kraken-websocket-adapter.js';
+import { KrakenWebSocketAdapter, __resetAssetPairsPrecisionCacheForTest, type PriceTickEvent } from '../../exchanges/kraken/kraken-websocket-adapter.js';
 import { krakenAssetPairsService } from '../../markets/kraken-asset-pairs-service.js';
-import { selectTouchPrice, type TouchLegInput } from '../../core/calculations/touch-price.js';
+import { normalizeToInternalSymbol } from '../../markets/kraken-symbol-resolver.js';
+import { selectTouchPrice, type CachedQuoteSides, type TouchLegInput } from '../../core/calculations/touch-price.js';
+import { selectCryptoTouch } from '../../core/trading/crypto-touch.js';
 
 const SYM = 'SOL/USD'; // a pair whose Kraken v2 name is its internal name (BTC is XBT/USD on the wire)
 const PREC = { price: 1, qty: 8 };
@@ -77,11 +79,11 @@ function makeAdapter(opts: { connected?: boolean } = {}) {
 
 const BIDS = [lv(100), lv(99)];
 const ASKS = [lv(101), lv(102)];
-function snapshot(adapter: any, bids = BIDS, asks = ASKS, checksum = crcOf(bids, asks)) {
-  adapter.handleV2BookUpdate({ type: 'snapshot', data: [{ symbol: SYM, bids, asks, checksum }] });
+function snapshot(adapter: any, bids = BIDS, asks = ASKS, checksum = crcOf(bids, asks), symbol = SYM, timestamp?: string) {
+  adapter.handleV2BookUpdate({ type: 'snapshot', data: [{ symbol, bids, asks, checksum, timestamp }] });
 }
-function badDelta(adapter: any) {
-  adapter.handleV2BookUpdate({ type: 'update', data: [{ symbol: SYM, bids: [lv(100, 2)], asks: [], checksum: 1 }] });
+function badDelta(adapter: any, symbol = SYM) {
+  adapter.handleV2BookUpdate({ type: 'update', data: [{ symbol, bids: [lv(100, 2)], asks: [], checksum: 1 }] });
 }
 const bookMsgs = (sent: any[], method: string) => sent.filter((m) => m.method === method && m.params?.channel === 'book');
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
@@ -157,6 +159,9 @@ describe('#1220 — the breaker: restore, confirm, re-read, re-desync', () => {
     snapshot(adapter);
     badDelta(adapter);
     snapshot(adapter, [lv(100, 3)], [lv(101, 3)]);
+    expect(adapter.getBookTrustState(SYM)).toBe('suspect'); // pre-handoff snapshot cannot settle this attempt
+    vi.advanceTimersByTime(500);
+    snapshot(adapter, [lv(100, 3)], [lv(101, 3)]);
     expect(adapter.getBookTrustState(SYM)).toBe('trusted');
     expect(adapter.getBookForFill(SYM)?.bids[0]).toEqual({ price: 100, qty: 3 });
     expect(adapter.bookResyncInFlight.has(SYM)).toBe(false);
@@ -174,6 +179,8 @@ describe('#1220 — the breaker: restore, confirm, re-read, re-desync', () => {
     expect(adapter.precisionReader).toHaveBeenCalledTimes(1);
     expect(adapter.getBookTrustState(SYM)).toBe('untrusted');
     expect(adapter.bookTrustConfirmed.get(SYM)).toBe(1);
+    expect(bookMsgs(sent, 'unsubscribe')).toHaveLength(1);
+    vi.advanceTimersByTime(400);
     expect(bookMsgs(sent, 'unsubscribe').length).toBe(2); // the resync's, then the cancel
     await vi.dynamicImportSettled();
     await flush();
@@ -200,13 +207,18 @@ describe('#1220 — the breaker: restore, confirm, re-read, re-desync', () => {
     vi.advanceTimersByTime(600);
     const VENUE = { price: 2, qty: 8 };
     adapter.precisionReader = vi.fn(async () => VENUE);
-    snapshot(adapter, BIDS, ASKS, crcOf(BIDS, ASKS, VENUE)); // matches only at the venue's precision
+    const firstSnapshotAt = '2026-12-18T12:00:01.000Z';
+    const crc = crcOf(BIDS, ASKS, VENUE);
+    snapshot(adapter, BIDS, ASKS, crc, SYM, firstSnapshotAt); // matches only at the venue's precision
     await flush();
     expect(adapter.symbolPrecision.get(SYM)).toEqual(VENUE);
     expect(adapter.getBookTrustState(SYM)).toBe('suspect'); // not trusted on the HELD snapshot — deltas were dropped
-    vi.advanceTimersByTime(600);
+    vi.advanceTimersByTime(900);
     expect(bookMsgs(sent, 'subscribe').length).toBe(2); // the first resync, then the confirming one
-    snapshot(adapter, BIDS, ASKS, crcOf(BIDS, ASKS, VENUE));
+    snapshot(adapter, BIDS, ASKS, crc, SYM, firstSnapshotAt);
+    snapshot(adapter, BIDS, ASKS, crc); // missing venue time cannot prove this is a later snapshot
+    expect(adapter.getBookForFill(SYM)).toBeNull();
+    snapshot(adapter, BIDS, ASKS, crc, SYM, '2026-12-18T12:00:02.000Z');
     expect(adapter.getBookTrustState(SYM)).toBe('trusted');
   });
 
@@ -237,6 +249,7 @@ describe('#1220 — the breaker: restore, confirm, re-read, re-desync', () => {
     badDelta(adapter);
     expect(adapter.getBookTrustState(SYM)).toBe('suspect');
     expect(adapter.bookTrust.get(SYM).episodeStartIso).not.toBe(ep1);
+    vi.advanceTimersByTime(500);
     expect(adapter.bookResyncsSent.get(SYM)).toBe(2);
   });
 
@@ -245,7 +258,9 @@ describe('#1220 — the breaker: restore, confirm, re-read, re-desync', () => {
     const { adapter } = makeAdapter();
     snapshot(adapter);
     badDelta(adapter);
-    vi.advanceTimersByTime(30_100);
+    vi.advanceTimersByTime(30_499);
+    expect(adapter.getBookTrustState(SYM)).toBe('suspect');
+    vi.advanceTimersByTime(1);
     expect(adapter.getBookTrustState(SYM)).toBe('untrusted');
     expect(adapter.bookTrust.get(SYM).reason).toBe('resync_no_snapshot_within_30s');
   });
@@ -357,11 +372,14 @@ describe('#1220 — the operator re-check', () => {
     snapshot(adapter, BIDS, ASKS, 7);
     await flush();
     expect(adapter.getBookTrustState(SYM)).toBe('untrusted');
+    vi.advanceTimersByTime(400); // retire the breaker-owned cleanup first
     const ep = adapter.bookTrust.get(SYM).episodeStartIso;
     const subsBefore = bookMsgs(sent, 'subscribe').length;
 
     const r = await adapter.requestBookRecheck(SYM, 'cc-b');
-    expect(r).toMatchObject({ accepted: true });
+    expect(r).toMatchObject({ accepted: true, reason: 'book_recheck_queued' });
+    expect(bookMsgs(sent, 'subscribe')).toHaveLength(subsBefore);
+    vi.advanceTimersByTime(500);
     expect(bookMsgs(sent, 'subscribe').length).toBe(subsBefore + 1);
     snapshot(adapter); // the venue's snapshot, and now we agree
     expect(adapter.getBookTrustState(SYM)).toBe('trusted');
@@ -378,11 +396,14 @@ describe('#1220 — the operator re-check', () => {
     vi.advanceTimersByTime(600);
     snapshot(adapter, BIDS, ASKS, 7);
     await flush();
+    vi.advanceTimersByTime(400);
     await adapter.requestBookRecheck(SYM, 'cc-b');
+    vi.advanceTimersByTime(500);
     const unsubs = bookMsgs(sent, 'unsubscribe').length;
     snapshot(adapter, BIDS, ASKS, 7);
     expect(adapter.getBookTrustState(SYM)).toBe('untrusted');
     expect(adapter.bookTrust.get(SYM).recheck).toBeNull();
+    vi.advanceTimersByTime(500);
     expect(bookMsgs(sent, 'unsubscribe').length).toBe(unsubs + 1);
     expect(h.resolveByKey).not.toHaveBeenCalled();
   });
@@ -423,6 +444,316 @@ describe('#1220 — the readers: a refused book never comes back one rung down',
     expect(bad).toEqual({ ok: false, bookRefusal: 'book_untrusted', tickerRefusal: 'book_untrusted' });
     const ok = selectTouchPrice({ book: null, bookEligible: true, bookTrusted: true, ticker: leg('ws_book'), tickerBasis: 'ticker_bbo' }, NOW, POLICY);
     expect(ok.ok).toBe(true);
+  });
+
+  it('uses the exact fresh ticker or poll sides independently for the same held member', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const { adapter } = makeAdapter();
+    const ticks: PriceTickEvent[] = [];
+    adapter.on('priceTick', (tick: PriceTickEvent) => ticks.push(tick));
+    snapshot(adapter);
+    const pick = (cached: CachedQuoteSides | null) => selectCryptoTouch(SYM.toLowerCase(), {
+      normalize: normalizeToInternalSymbol,
+      getBook: (symbol) => adapter.getBookForFill(symbol),
+      isBookTrusted: (symbol) => adapter.isBookTrusted(symbol),
+      getCached: (symbol) => symbol === SYM ? cached : null,
+    }, NOW, POLICY);
+    const book = ticks[0];
+    expect(book).toMatchObject({ symbol: SYM, producer: 'kraken_ws_book_mid', bid: 100, ask: 101 });
+    expect(pick(null)).toMatchObject({
+      selection: { ok: true, quote: { producer: 'kraken_ws_book', bid: 100, ask: 101 } },
+      acceptedBookBids: [{ price: 100, qty: 1 }, { price: 99, qty: 1 }],
+    });
+
+    for (const symbol of ['ETH/USD', 'ADA/USD']) {
+      adapter.symbolPrecision.set(symbol, PREC);
+      snapshot(adapter, BIDS, ASKS, crcOf(BIDS, ASKS), symbol);
+      badDelta(adapter, symbol);
+    }
+    badDelta(adapter);
+    expect(adapter.getBookIntegrityCounters().recovery).toMatchObject({ active: 2, queued: 1 });
+    expect(adapter.getBookForFill(SYM)).toBeNull();
+    expect(pick({ ...book, sidesWriter: 'ws_book' })).toMatchObject({
+      selection: { ok: false, bookRefusal: 'book_untrusted', tickerRefusal: 'book_untrusted' }, acceptedBookBids: null,
+    });
+
+    adapter.handleV2TickerUpdate({ type: 'update', data: [{ symbol: SYM, bid: 100.2, ask: 101.2 }] });
+    const ticker = ticks.at(-1)!;
+    expect(ticker).toMatchObject({ symbol: SYM, producer: 'kraken_ws_ticker_mid', bid: 100.2, ask: 101.2 });
+    expect(pick({ ...ticker, sidesWriter: 'ws_ticker' })).toMatchObject({
+      selection: { ok: true, bookRefusal: 'book_untrusted', quote: { producer: 'ws_ticker', bid: 100.2, ask: 101.2 } },
+      acceptedBookBids: null,
+    });
+    expect(pick({
+      bid: 100.3, ask: 101.3, venueObservedAtMs: null, sidesCapturedAtMs: NOW, sidesWriter: 'rest_poller',
+    })).toMatchObject({
+      selection: { ok: true, bookRefusal: 'book_untrusted', quote: { producer: 'rest_poller', bid: 100.3, ask: 101.3 } },
+      acceptedBookBids: null,
+    });
+  });
+});
+
+describe('#1226 — book recovery admission and control frames', () => {
+  const pairs = [SYM, 'ETH/USD', 'ADA/USD', 'DOT/USD', 'LTC/USD'];
+
+  it.each([
+    { cap: 2, seconds: 71.5, scenario: 'fast', recovered: 71 },
+    { cap: 4, seconds: 71.5, scenario: 'fast', recovered: 71 },
+    { cap: 2, seconds: 913.5, scenario: 'mixed', recovered: 48 },
+    { cap: 4, seconds: 472, scenario: 'mixed', recovered: 48 },
+    { cap: 2, seconds: 1133, scenario: 'silent', recovered: 0 },
+    { cap: 4, seconds: 569.5, scenario: 'silent', recovered: 0 },
+  ])('replays the 71-member $scenario scenario at $cap slots', async ({ cap, seconds, scenario, recovered }) => {
+    vi.useFakeTimers();
+    const { adapter } = makeAdapter();
+    if (cap === 4) adapter.BOOK_RECOVERY_SLOTS = cap;
+    expect(adapter.getBookIntegrityCounters().recovery.slotLimit).toBe(cap);
+    adapter.normalToKrakenSymbol = (symbol: string) => symbol;
+    const updatedPrecision = { price: 2, qty: 8 };
+    adapter.precisionReader = () => new Promise((resolve) => setTimeout(() => resolve(updatedPrecision), 39_999));
+    const members = Array.from({ length: 71 }, (_, index) => `PAIR${index}/USD`);
+    const frames: number[] = [];
+    adapter.ws.send = (text: string) => {
+      const { method, params } = JSON.parse(text);
+      if (params?.channel !== 'book') return;
+      frames.push(performance.now());
+      if (method !== 'subscribe' || scenario === 'silent') return;
+      const member = params.symbol[0];
+      const group = scenario === 'mixed' ? members.indexOf(member) % 3 : 0;
+      if (group === 2) return;
+      const crc = crcOf(BIDS, ASKS, group === 1 ? updatedPrecision : PREC);
+      setTimeout(() => snapshot(adapter, BIDS, ASKS, crc, member, new Date().toISOString()), 1_000);
+    };
+    for (const member of members) {
+      adapter.symbolPrecision.set(member, PREC);
+      snapshot(adapter, BIDS, ASKS, crcOf(BIDS, ASKS), member);
+      badDelta(adapter, member);
+    }
+
+    // Precision must return before its 40 s deadline. Allow one millisecond per
+    // corrected member between this runtime replay and the boundary-time model.
+    const tolerance = scenario === 'mixed' ? 24 : 1;
+    await vi.advanceTimersByTimeAsync(seconds * 1_000 - tolerance);
+    expect(adapter.getBookIntegrityCounters().recovery.active).toBeGreaterThan(0);
+    await vi.advanceTimersByTimeAsync(tolerance);
+    expect(frames).toHaveLength(members.length * (scenario === 'fast' ? 2 : 3));
+    expect(frames.slice(1).every((at, index) => at - frames[index] >= 500)).toBe(true);
+    const outcomes: Record<string, number> = {};
+    if (recovered > 0) outcomes.snapshot_verified = recovered;
+    if (recovered < members.length) outcomes.resync_no_snapshot_within_30s = members.length - recovered;
+    expect(adapter.getBookIntegrityCounters().recovery).toMatchObject({
+      queued: 0, active: 0, peakActive: cap, admissions: members.length,
+      frameAttempts: frames.length, outcomes,
+    });
+  });
+
+  it.each([2, 4])('admits at most %i members and paces their ready frames in member order', (cap) => {
+    vi.useFakeTimers();
+    const { adapter } = makeAdapter();
+    adapter.BOOK_RECOVERY_SLOTS = cap;
+    const frames: Array<{ at: number; method: string; member: string }> = [];
+    adapter.ws.send = (text: string) => {
+      const message = JSON.parse(text);
+      if (message.params?.channel === 'book') {
+        frames.push({ at: performance.now(), method: message.method, member: message.params.symbol[0] });
+      }
+    };
+
+    for (const pair of pairs) {
+      adapter.symbolPrecision.set(pair, PREC);
+      snapshot(adapter, BIDS, ASKS, crcOf(BIDS, ASKS), pair);
+      badDelta(adapter, pair);
+      expect(adapter.getBookForFill(pair)).toBeNull();
+    }
+
+    vi.advanceTimersByTime(cap * 1_000);
+    expect(frames).toEqual(pairs.slice(0, cap).flatMap((member, index) => [
+      { at: index * 1_000, method: 'unsubscribe', member },
+      { at: index * 1_000 + 500, method: 'subscribe', member },
+    ]));
+    expect(adapter.bookResyncInFlight.get(pairs[cap]).phase).toBe('queued');
+    expect(adapter.bookResyncInFlight.get(pairs[cap]).timer).toBeNull();
+    expect(adapter.getBookIntegrityCounters().recovery).toMatchObject({
+      queued: pairs.length - cap, active: cap, peakActive: cap, admissions: cap, frameAttempts: cap * 2,
+    });
+
+    snapshot(adapter);
+    expect(adapter.getBookForFill(SYM)).not.toBeNull();
+    expect(adapter.getBookIntegrityCounters().recovery.outcomes).toEqual({ snapshot_verified: 1 });
+    vi.advanceTimersByTime(500);
+    expect(frames.slice(-2)).toEqual([
+      { at: cap * 1_000, method: 'unsubscribe', member: pairs[cap] },
+      { at: cap * 1_000 + 500, method: 'subscribe', member: pairs[cap] },
+    ]);
+  });
+
+  it('holds a repeat mismatch immediately and paces its cancellation when both recovery slots are occupied', () => {
+    vi.useFakeTimers();
+    const { adapter, sent } = makeAdapter();
+    snapshot(adapter);
+    badDelta(adapter);
+    vi.advanceTimersByTime(500);
+    snapshot(adapter);
+
+    for (const pair of pairs.slice(1, 3)) {
+      adapter.symbolPrecision.set(pair, PREC);
+      snapshot(adapter, BIDS, ASKS, crcOf(BIDS, ASKS), pair);
+      badDelta(adapter, pair);
+    }
+    badDelta(adapter);
+    expect(adapter.getBookTrustState(SYM)).toBe('untrusted');
+    expect(adapter.getBookForFill(SYM)).toBeNull();
+    expect(adapter.bookResyncInFlight.size).toBe(2);
+    expect(bookMsgs(sent, 'unsubscribe').filter((m) => m.params.symbol.includes(SYM))).toHaveLength(1);
+
+    vi.advanceTimersByTime(2_500);
+    expect(bookMsgs(sent, 'unsubscribe').filter((m) => m.params.symbol.includes(SYM))).toHaveLength(2);
+    expect(bookMsgs(sent, 'subscribe').filter((m) => m.params.symbol.includes(SYM))).toHaveLength(1);
+    expect(adapter.bookResyncInFlight.size).toBe(2);
+  });
+
+  it('admits the oldest waiting episode when a slot opens', async () => {
+    vi.useFakeTimers();
+    const { adapter, sent } = makeAdapter();
+    for (const pair of pairs.slice(0, 2)) {
+      adapter.symbolPrecision.set(pair, PREC);
+      snapshot(adapter, BIDS, ASKS, crcOf(BIDS, ASKS), pair);
+      badDelta(adapter, pair);
+    }
+    const newer = pairs[2];
+    const older = pairs[3];
+    adapter.bookTrust.set(newer, { state: 'untrusted', episodeStartIso: '2026-12-18T12:00:02.000Z', recheck: null });
+    adapter.bookTrust.set(older, { state: 'untrusted', episodeStartIso: '2026-12-18T12:00:01.000Z', recheck: null });
+    for (const pair of [newer, older]) {
+      expect(await adapter.requestBookRecheck(pair, 'cc-b')).toMatchObject({ accepted: true, reason: 'book_recheck_queued' });
+    }
+    await vi.advanceTimersByTimeAsync(2_000);
+    snapshot(adapter);
+    await flush();
+    expect(bookMsgs(sent, 'subscribe').map((frame) => frame.params.symbol)).toEqual([[SYM], [pairs[1]], [older]]);
+    expect(adapter.bookResyncInFlight.get(newer).phase).toBe('queued');
+  });
+
+  it('records mapping refusal and a failed send without starting a response clock', () => {
+    vi.useFakeTimers();
+    const { adapter, sent } = makeAdapter();
+    snapshot(adapter);
+    adapter.normalToKrakenSymbol = () => null;
+    badDelta(adapter);
+    expect(adapter.bookTrust.get(SYM).reason).toBe('resync_mapping_refused');
+    expect(adapter.bookResyncInFlight.has(SYM)).toBe(false);
+    expect(sent).toHaveLength(0);
+
+    adapter.normalToKrakenSymbol = (symbol: string) => symbol;
+    adapter.ws.send = (text: string) => {
+      const frame = JSON.parse(text);
+      if (frame.method === 'subscribe') throw new Error('test socket send failure');
+      sent.push(frame);
+    };
+    adapter.requestBookResync(SYM, 'unsub_then_sub');
+    expect(bookMsgs(sent, 'unsubscribe')).toHaveLength(1);
+    vi.advanceTimersByTime(500);
+    expect(adapter.bookTrust.get(SYM).reason).toBe('resync_send_failed');
+    expect(adapter.bookResyncInFlight.has(SYM)).toBe(false);
+    vi.advanceTimersByTime(30_000);
+    expect(adapter.getBookTrustState(SYM)).toBe('suspect');
+  });
+
+  it('distinguishes a rejected subscribe from an unusable snapshot under a later reservation', () => {
+    vi.useFakeTimers();
+    const { adapter, sent } = makeAdapter();
+    snapshot(adapter);
+    badDelta(adapter);
+    vi.advanceTimersByTime(500);
+    const subscribe = bookMsgs(sent, 'subscribe')[0];
+    adapter.handleV2SystemMessage({ method: 'subscribe', success: false, error: 'test refusal', req_id: subscribe.req_id });
+    expect(adapter.bookSubscribeRejected.get(SYM)).toBe(1);
+    expect(adapter.bookTrust.get(SYM).reason).toBe('resync_subscribe_rejected');
+    expect(adapter.bookResyncInFlight.has(SYM)).toBe(false);
+    vi.advanceTimersByTime(30_000);
+    expect(adapter.getBookTrustState(SYM)).toBe('suspect');
+
+    adapter.requestBookResync(SYM, 'unsub_then_sub');
+    vi.advanceTimersByTime(500);
+    expect(bookMsgs(sent, 'subscribe')).toHaveLength(2);
+    adapter.handleV2BookUpdate({ type: 'snapshot', data: [{ symbol: SYM, bids: BIDS, asks: ASKS }] });
+    expect(adapter.getBookForFill(SYM)).toBeNull();
+    vi.advanceTimersByTime(30_000);
+    expect(adapter.bookTrust.get(SYM).reason).toBe('resync_snapshot_unverifiable_within_30s');
+  });
+
+  it('holds a checksum-matching one-sided snapshot until both sides are available', () => {
+    vi.useFakeTimers();
+    const { adapter } = makeAdapter();
+    snapshot(adapter);
+    badDelta(adapter);
+    vi.advanceTimersByTime(500);
+    snapshot(adapter, BIDS, [], crcOf(BIDS, []));
+    expect(adapter.getBookTrustState(SYM)).toBe('suspect');
+    expect(adapter.getBookForFill(SYM)).toBeNull();
+    snapshot(adapter);
+    expect(adapter.getBookTrustState(SYM)).toBe('trusted');
+    expect(adapter.getBookForFill(SYM)).not.toBeNull();
+  });
+
+  it('requires a new socket after an unanswered handoff even if a matching snapshot arrives late', async () => {
+    vi.useFakeTimers();
+    const { adapter, sent } = makeAdapter();
+    snapshot(adapter);
+    badDelta(adapter);
+    vi.advanceTimersByTime(30_500);
+    expect(adapter.getBookTrustState(SYM)).toBe('untrusted');
+    expect(adapter.getBookIntegrityCounters()).toMatchObject({
+      recovery: { outcomes: { resync_no_snapshot_within_30s: 1 } },
+      bySymbol: [{ symbol: SYM, recoveryNeedsNewSocket: true }],
+    });
+    expect(await adapter.requestBookRecheck(SYM, 'cc-b')).toMatchObject({
+      accepted: false, reason: 'recheck_requires_fresh_socket',
+    });
+    expect(bookMsgs(sent, 'subscribe')).toHaveLength(1);
+    snapshot(adapter);
+    expect(adapter.getBookForFill(SYM)).toBeNull();
+    expect(h.resolveByKey).not.toHaveBeenCalled();
+
+    adapter.handleClose(1000, 'replacement');
+    adapter.ws = { readyState: 1, send: (text: string) => sent.push(JSON.parse(text)) };
+    adapter.isConnected = true;
+    const recheck = adapter.requestBookRecheck(SYM, 'cc-b');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(await recheck).toMatchObject({ accepted: true });
+    expect(bookMsgs(sent, 'subscribe')).toHaveLength(2);
+    snapshot(adapter);
+    expect(adapter.getBookForFill(SYM)).not.toBeNull();
+    await flush();
+    expect(h.resolveByKey).toHaveBeenCalledTimes(1);
+  });
+
+  it('reserves an operator attempt before precision and discards a late result on socket replacement', async () => {
+    vi.useFakeTimers();
+    const { adapter, sent } = makeAdapter();
+    adapter.bookTrust.set(SYM, { state: 'untrusted', episodeStartIso: 'episode', recheck: null });
+    let reply!: (precision: typeof PREC) => void;
+    adapter.precisionReader = vi.fn(() => new Promise<typeof PREC>((resolve) => { reply = resolve; }));
+    const first = adapter.requestBookRecheck(SYM, 'cc-b');
+    expect(await adapter.requestBookRecheck(SYM, 'cc-a')).toMatchObject({ accepted: false, reason: 'recheck_in_flight' });
+    expect(adapter.precisionReader).toHaveBeenCalledTimes(1);
+    expect(adapter.bookTrust.get(SYM).recheck.by).toBe('cc-b');
+    adapter.handleClose(1000, 'replacement');
+    expect(await first).toMatchObject({ accepted: false, reason: 'socket_not_open' });
+    const sendReplacement = vi.fn();
+    adapter.ws = { readyState: 1, send: sendReplacement };
+    adapter.isConnected = true;
+    reply({ price: 2, qty: 6 });
+    await flush();
+    expect(adapter.symbolPrecision.get(SYM)).toEqual(PREC);
+    expect(sent).toHaveLength(0);
+    expect(sendReplacement).not.toHaveBeenCalled();
+
+    adapter.precisionReader = vi.fn(async () => PREC);
+    expect(await adapter.requestBookRecheck(SYM, 'cc-a')).toMatchObject({ accepted: true, reason: 'book_subscribe_sent' });
+    expect(sendReplacement).toHaveBeenCalledTimes(1);
+    expect(adapter.bookTrust.get(SYM).recheck.by).toBe('cc-a');
   });
 });
 
