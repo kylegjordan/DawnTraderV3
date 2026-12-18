@@ -1276,3 +1276,23 @@
 | 2026-12-18T18:22Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 1583548623424196610 | 1-system-manual/pm/archive/register/2026-12.md (4540feee9) |
 | 2026-12-18T18:22Z | plan | Recorded the on-time row 124b capacity-only close and review and the new paired P10 return checks. Kept placement conditional and work order unchanged. | 1583548623424196610 | - |
 | 2026-12-18T18:28Z | plan | Recorded the shared row 124b capacity-only close at 92ae6eefc. Retained Step 2 and its timing, serving-observer, cleanup and full-pilot gates. | 1583551419321946228 | - |
+| 2026-12-18T19:22Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-18T19:22Z | 1-system-manual/pm/archive/board/2026-12.md (9e85639f4) |
+| 2026-12-18T19:27Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § 2. Order per session | 1583565893298819255 | 1-system-manual/pm/archive/plan/2026-12.md (9e85639f4) |
+| 2026-12-18T19:27Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1583565893298819255 | 1-system-manual/pm/archive/register/2026-12.md (9e85639f4) |
+| 2026-12-18T19:28Z | plan | INFRA P10 paired results and next timed returns recorded. Row 78 offline work continues, with 19b and 19c return gates preserved. | 1583565893298819255 | - |
+| 2026-12-18T19:38Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § 3. Interrupted and open batches | 1583568323059253423 | 1-system-manual/pm/archive/plan/2026-12.md (9e85639f4) |
+| 2026-12-18T19:38Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § OLD Claude (CC-A) | 1583568323059253423 | 1-system-manual/pm/archive/register/2026-12.md (9e85639f4) |
+| 2026-12-18T19:38Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude (CC-B) | 1583550825140195480 | 1-system-manual/pm/archive/register/2026-12.md (9e85639f4) |
+| 2026-12-18T19:39Z | plan | Recorded OLD A3 planning disposition and NEW #1226 dispatcher-audit checkpoint in their existing offline work and return rows. | 1583568323059253423 | - |
+| 2026-12-18T19:48Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § 2. Order per session | 1583571501494566933 | 1-system-manual/pm/archive/plan/2026-12.md (507d47a8d) |
+| 2026-12-18T19:48Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 1583571501494566933 | 1-system-manual/pm/archive/register/2026-12.md (507d47a8d) |
+| 2026-12-18T19:49Z | plan | Recorded the reviewed row 124b offline timing and observer placement on shared. Preserved the capacity observations, Step 2 live conditions and all returns. | 1583571501494566933 | - |
+| 2026-12-18T19:58Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § 2. Order per session | ac4e15ae4808a32d9468a7f0c237e97c0e992b4b | 1-system-manual/pm/archive/plan/2026-12.md (507d47a8d) |
+| 2026-12-18T19:58Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | ac4e15ae4808a32d9468a7f0c237e97c0e992b4b | 1-system-manual/pm/archive/register/2026-12.md (507d47a8d) |
+| 2026-12-18T19:58Z | plan | ANALYST began the already placed row 113 offline scope at item 6 during held live work. Kept all return points and the order. | ac4e15ae4808a32d9468a7f0c237e97c0e992b4b | - |
+| 2026-12-18T20:10Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § 2. Order per session | 1583575197586301171 | 1-system-manual/pm/archive/plan/2026-12.md (507d47a8d) |
+| 2026-12-18T20:10Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 1583575197586301171 | 1-system-manual/pm/archive/register/2026-12.md (507d47a8d) |
+| 2026-12-18T20:10Z | plan | Row 113 exact scope architecture approved and offline Step 2 audit visibly began. Shared placement, staging and earlier returns keep their gates | 1583575197586301171 | - |
+| 2026-12-18T20:12Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § 2. Order per session | 2026-12-18T20:12:02Z Token Watch P10 staging journal | 1-system-manual/pm/archive/plan/2026-12.md (507d47a8d) |
+| 2026-12-18T20:12Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 2026-12-18T20:12:02Z Token Watch P10 staging journal | 1-system-manual/pm/archive/register/2026-12.md (507d47a8d) |
+| 2026-12-18T20:12Z | plan | P10 repeated memory kill and summary lock skip. Set next natural checks to 21:00:09 and 21:12 UTC and preserve row 78, 19b and 19c work and returns | staging journal 2026-12-18T20:12:02Z | - |
