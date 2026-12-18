@@ -1316,3 +1316,4 @@
 | 2026-12-18T22:36Z | plan | Record NEW independent #1226 adapter and restart work, ANALYST row 113 offline method approval and retained-evidence dependency, and INFRA row 78 census progress. Preserve all earlier observation and staging returns. | 4e706fc9d, 1583610402267336867, 1583611865420796025, d5b9aba1a | - |
 | 2026-12-18T22:38Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § OLD Claude (CC-A) | 1583613744573841560 | 1-system-manual/pm/archive/register/2026-12.md (a0aa3c5fc) |
 | 2026-12-18T22:39Z | plan | OLD row 19a detailed offline method accepted. Continue the approved controls and INFRA feasibility while implementation selection, both floor pins, P1 execution, Dec 21 booking and staging remain held. | 1583613744573841560 | - |
+| 2026-12-18T23:32Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-18T23:28Z | 1-system-manual/pm/archive/board/2026-12.md (a704741a9) |
