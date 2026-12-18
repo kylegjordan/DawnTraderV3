@@ -1258,3 +1258,6 @@
 | 2026-12-18T13:48Z | plan | Directed offline wait-fill for OLD #749/#761 and NEW #1226, and made Infra row 78 next when 19c and P10 are gated. Kept all return and staging conditions. | Kyle Desktop 2026-12-18; KD-213; KD-215; KD-220 | - |
 | 2026-12-18T13:49Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | Kyle direct 2026-12-18T13:49Z | 1-system-manual/pm/archive/board/2026-12.md (0c5f29ade) |
 | 2026-12-18T13:50Z | plan | Corrected OLD wait-fill to KD-148 row 19a B-XSTOCK-VOLUME-CARRY. The Dec 7 predecessor is closed. #749/#761 remains on the after-live list. | KD-148; PRE_LIVE_SPRINT; Kyle Desktop 2026-12-18 | - |
+| 2026-12-18T14:06Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-18T14:00Z S9 hourly check | 1-system-manual/pm/archive/board/2026-12.md (e0bbf0d51) |
+| 2026-12-18T14:13Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 2026-12-18T14:00Z S9 hourly check | 1-system-manual/pm/archive/register/2026-12.md (e0bbf0d51) |
+| 2026-12-18T14:21Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § OLD Claude (CC-A) | 2026-12-18T14:19:34Z Coltrane ruling on 1583488333789659293 | 1-system-manual/pm/archive/register/2026-12.md (e0bbf0d51) |
