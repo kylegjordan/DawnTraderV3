@@ -90,12 +90,16 @@ export type RecalibrationResult =
 
 export function reportRecalibrationResult(result: RecalibrationResult) {
   if ("message" in result) return { ...result, ok: false };
-  const message = result.historyPending
+  const outcome = result.historyPending
     ? `Predictive weight generation v${result.version} is published, but its history receipt is pending`
     : result.outcome === "already_applied"
     ? `VTS snapshot already applied; current predictive weight generation is v${result.version}`
     : `Predictive weights ${result.outcome} at generation v${result.version}`;
-  return { ...result, ok: true, message };
+  const details = result.eventLogFailures?.map(({ version, sha256 }) =>
+    `Event log append failed for generation v${version} (sha256:${sha256})`
+  ) ?? [];
+  if (result.writerLockReleased === false) details.push("Writer lock release failed");
+  return { ...result, ok: true, message: [outcome, ...details].join(". ") };
 }
 
 function loadLatestSnapshot(): { snapshot: TelemetrySnapshot; sha256: string } {
@@ -207,10 +211,9 @@ function matchingHistory(generation: Generation, history: RecalibrationHistoryEn
   );
 }
 
-function recordHistory(generation: Generation, history: RecalibrationHistoryEntry[]): PublicationReceipt {
+function recordHistory(generation: Generation, history: RecalibrationHistoryEntry[], checksum: string): PublicationReceipt {
   const { sha256, version } = generation.descriptor;
   const timestamp = generation.weights._metadata.updatedAt;
-  const checksum = computeChecksum(generationVectors(generation));
   const entry = { timestamp, version, regimes: CANONICAL_REGIMES.length, checksum, sha256, lastSuccessfulRun: timestamp };
   try {
     if (!safeWriteJSON(HISTORY_PATH, [...history, entry])) return { historyPending: true };
@@ -235,13 +238,14 @@ function result(
   outcome: PublicationOutcome,
   generation: Generation,
   lastRun: string | null,
+  checksum: string,
   receipt: PublicationReceipt = { historyPending: false },
 ): Extract<RecalibrationResult, { outcome: PublicationOutcome }> {
   const { descriptor, filename } = generation;
   return {
     outcome, version: descriptor.version, sha256: descriptor.sha256, filename,
     bytes: descriptor.bytes, lastRun, regimes: CANONICAL_REGIMES.length,
-    checksum: computeChecksum(generationVectors(generation)), ...receipt,
+    checksum, ...receipt,
   };
 }
 
@@ -250,26 +254,27 @@ export async function recalibratePredictiveWeights(): Promise<RecalibrationResul
     const { outcome, lockReleased } = await withPredictiveWeightsWriter((current, publish) => {
       const history = readHistory();
       const currentReceipt = matchingHistory(current, history);
+      const previous = generationVectors(current);
+      const currentChecksum = computeChecksum(previous);
       let recovered: PublicationReceipt | undefined;
       if (current.descriptor.previousSha256 && !currentReceipt) {
         // The current pointer moved on a previous call. Repair its receipt
         // before any further smoothing, even if the latest snapshot changed.
-        recovered = recordHistory(current, history);
-        if (recovered.historyPending) return result("recovered", current, null, recovered);
+        recovered = recordHistory(current, history, currentChecksum);
+        if (recovered.historyPending) return result("recovered", current, null, currentChecksum, recovered);
       }
       const lastRun = recovered ? current.weights._metadata.updatedAt : currentReceipt?.timestamp ?? null;
       const { snapshot, sha256: snapshotSha256 } = loadLatestSnapshot();
       if (hasAppliedPredictiveSnapshot(current, snapshotSha256)) {
-        return result(recovered ? "recovered" : "already_applied", current, lastRun, recovered);
+        return result(recovered ? "recovered" : "already_applied", current, lastRun, currentChecksum, recovered);
       }
-      const previous = generationVectors(current);
       const newWeights = computeNormalizedWeights(snapshot, previous);
       if (Object.keys(newWeights).length === CANONICAL_REGIMES.length && CANONICAL_REGIMES.every(regime =>
         newWeights[regime]?.momentum === previous[regime].momentum
         && newWeights[regime]?.volatility === previous[regime].volatility
         && newWeights[regime]?.trend === previous[regime].trend
       )) {
-        return result(recovered ? "recovered" : "unchanged", current, lastRun, recovered);
+        return result(recovered ? "recovered" : "unchanged", current, lastRun, currentChecksum, recovered);
       }
 
       const output = {
@@ -286,13 +291,14 @@ export async function recalibratePredictiveWeights(): Promise<RecalibrationResul
           recalibration: { snapshotSha256, previousSha256: current.descriptor.sha256 },
         },
       };
-      // The publisher checks the actual computed bytes before moving the pointer.
+      // Prepare the audit checksum before moving the pointer. The publisher separately verifies the full bytes.
+      const checksum = computeChecksum(newWeights);
       const published = publish(Buffer.from(JSON.stringify(output, null, 2)));
-      const receipt = recordHistory(published, history);
+      const receipt = recordHistory(published, history, checksum);
       if (recovered?.eventLogFailures) {
         receipt.eventLogFailures = [...recovered.eventLogFailures, ...(receipt.eventLogFailures ?? [])];
       }
-      return result("committed", published, receipt.historyPending ? null : published.weights._metadata.updatedAt, receipt);
+      return result("committed", published, receipt.historyPending ? null : published.weights._metadata.updatedAt, checksum, receipt);
     });
     return lockReleased ? outcome : { ...outcome, writerLockReleased: false };
   } catch (error) {

@@ -12,9 +12,20 @@ import { CANONICAL_REGIMES } from '../../config/canonical-regime-strategy-map';
 const { writeTransparency, fixtureFaults } = vi.hoisted(() => ({
   writeTransparency: vi.fn(async () => undefined),
   fixtureFaults: {
-    failHistoryRename: false, failEventLogAppend: false, failLockRelease: false, failWeightStat: false,
+    failHistoryRename: false, failEventLogAppend: false, failLockRelease: false, failWeightStat: false, failChecksum: false,
   },
 }));
+vi.mock('crypto', async original => {
+  const actual = await original<typeof import('crypto')>();
+  const createHash: typeof actual.createHash = (algorithm, options) => {
+    if (fixtureFaults.failChecksum && algorithm === 'sha1') {
+      fixtureFaults.failChecksum = false;
+      throw new Error('forced audit checksum failure');
+    }
+    return actual.createHash(algorithm, options);
+  };
+  return { ...actual, createHash, default: { ...actual, createHash } };
+});
 vi.mock('fs', async original => {
   const actual = await original<typeof import('fs')>();
   const renameSync: typeof actual.renameSync = (oldPath, newPath) => {
@@ -141,6 +152,7 @@ beforeEach(() => {
   fixtureFaults.failEventLogAppend = false;
   fixtureFaults.failLockRelease = false;
   fixtureFaults.failWeightStat = false;
+  fixtureFaults.failChecksum = false;
   root = mkdtempSync(path.join(realpathSync(tmpdir()), 'kd248-weight-routes-'));
   vi.stubEnv('PREDICTIVE_WEIGHTS_ROOT', root);
 });
@@ -276,6 +288,12 @@ it.skipIf(process.platform === 'win32')('carries real unchanged and committed ge
 
     const snapshotA = { momentum: 1, volatility: 0, trend: 0 };
     snapshot(snapshotA);
+    fixtureFaults.failChecksum = true;
+    expect(await post('schedulers/run')).toMatchObject({
+      status: 503, body: { outcome: 'invalid', message: 'forced audit checksum failure' },
+    });
+    expect(readFileSync(pointer)).toEqual(startPointer);
+    expect(existsSync(history)).toBe(false);
     expect(await post('calibration/ml/recalibration/trigger')).toMatchObject({
       status: 200, body: { ok: true, outcome: 'committed', recalibrationStatus: { version: prior.descriptor.version + 1 } },
     });
@@ -321,8 +339,12 @@ it.skipIf(process.platform === 'win32')('carries real unchanged and committed ge
       vi.useRealTimers();
     }
     const third = readPredictiveWeights();
+    fixtureFaults.failEventLogAppend = true;
     expect(await post('schedulers/run')).toMatchObject({
-      status: 200, body: { ok: true, outcome: 'recovered', historyPending: false },
+      status: 200, body: {
+        ok: true, outcome: 'recovered', historyPending: false,
+        eventLogFailures: [{ version: third.descriptor.version, sha256: third.descriptor.sha256 }],
+      },
     });
     expect(await post('schedulers/run')).toMatchObject({ status: 200, body: { outcome: 'already_applied' } });
     expect(readPredictiveWeights().descriptor).toEqual(third.descriptor);
@@ -362,14 +384,25 @@ it.skipIf(process.platform === 'win32')('carries real unchanged and committed ge
     const fifth = readPredictiveWeights();
     snapshot({ momentum: 0.25, volatility: 0.25, trend: 0.5 });
     fixtureFaults.failEventLogAppend = true;
-    const repairedAndPublished = await post('schedulers/run');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval'] });
+    const task = schedulerRegistry.getTaskStatus(taskName)!;
+    const initialDelay = task.getInitialDelay;
+    // Keep the initial timeout out of this check so only the recurring callback writes the receipt.
+    task.getInitialDelay = () => weeklyInterval + 1;
+    try {
+      await schedulerRegistry.startTask(taskName);
+      await vi.advanceTimersByTimeAsync(weeklyInterval);
+      expect(schedulerRegistry.getTaskStatus(taskName)).toMatchObject({ status: 'idle', lastOutcome: 'committed' });
+    } finally {
+      schedulerRegistry.stopTask(taskName);
+      task.getInitialDelay = initialDelay;
+      vi.useRealTimers();
+    }
     const sixth = readPredictiveWeights();
-    expect(repairedAndPublished).toMatchObject({
-      status: 200, body: {
-        ok: true, outcome: 'committed', historyPending: false, sha256: sixth.descriptor.sha256,
-        eventLogFailures: [{ version: fifth.descriptor.version, sha256: fifth.descriptor.sha256 }],
-      },
-    });
+    expect(writeTransparency).toHaveBeenLastCalledWith(expect.objectContaining({
+      taskName, success: true,
+      resultSummary: `Predictive weights committed at generation v${sixth.descriptor.version}. Event log append failed for generation v${fifth.descriptor.version} (sha256:${fifth.descriptor.sha256})`,
+    }));
     expect(sixth.descriptor.previousSha256).toBe(fifth.descriptor.sha256);
     expect(JSON.parse(readFileSync(history, 'utf8')).map((entry: { sha256: string }) => entry.sha256))
       .toEqual([first, second, third, fourth, fifth, sixth].map(generation => generation.descriptor.sha256));
