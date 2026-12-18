@@ -120,3 +120,9 @@ if set(routes) != set(leaves) or rows.keys() != expected:
 REVIEWER: claim-only · alternate states consistent with the fail-closed and decision-time evidence · row-level security could hide a bar under the original query, and a later commit or same-stamp replacement could leave the same enqueue evidence · re-derived y. The row-security refusal now has a failing and restored fixture. Decision-time volume remains ungraded.
 
 Review scope is the offline implementation and its controls. The 19b observation, live catalog/quote planning, bar or quote acquisition, archive retrieval, and deployment/restart gates retain their existing dispositions.
+
+## Dec 18 offline implementation ruling
+
+Coltrane ruled PROCEED at 04:49:46 UTC at `8ebf770e71e53eda3f443d897879c727a1d8b0a1`, in reply to Discord `1583344455589822570`. Exact CI `50220566990` passed all four jobs. He accepted both witnesses and all 630 expected minute keys, including all 15 Nov 3 ETH/USD keys. His independent checks refused a missing December witness, a one-microsecond key shift, a duplicate replacing a missing key, and a renamed-and-replaced December leaf. Actual decision-time volume stayed ungraded across all 42 product-days with comparable enqueue clocks enabled. The proxy uses the frozen 15-minute window and all 20 registered earlier totals. The mirror record identifies the ruling by time, exact ref and sender.
+
+The next review covers the reader and no-execution query-plan method in `P7A_EXTRACTION_PLAN.md`. Before any live action, confirm the applicable database-owner exclusion, review the exact method and obtain a cleared slot. Staging execution, market-row and archive acquisition, and independent quote-planning remain held.
