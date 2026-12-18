@@ -1199,3 +1199,9 @@
 | 2026-12-18T03:41Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 2026-12-18T03:38:26Z | 1-system-manual/pm/archive/plan/2026-12.md (8cfc60da5) |
 | 2026-12-18T03:41Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 2026-12-18T03:38:26Z | 1-system-manual/pm/archive/register/2026-12.md (8cfc60da5) |
 | 2026-12-18T03:41Z | plan | Record the Opening Range offline volume approval and next Token Watch P10 checkpoints. The owner order and live-read gates continue. | 1583318153935462481 | - |
+| 2026-12-18T04:42Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-18T04:40:57Z | 1-system-manual/pm/archive/board/2026-12.md (ca4376ab7) |
+| 2026-12-18T04:43Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 2026-12-18T04:40:57Z | 1-system-manual/pm/archive/plan/2026-12.md (ca4376ab7) |
+| 2026-12-18T04:43Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | 2026-12-18T04:40:57Z | 1-system-manual/pm/archive/plan/2026-12.md (ca4376ab7) |
+| 2026-12-18T04:43Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 2026-12-18T04:40:57Z | 1-system-manual/pm/archive/register/2026-12.md (ca4376ab7) |
+| 2026-12-18T04:43Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 2026-12-18T04:40:57Z | 1-system-manual/pm/archive/register/2026-12.md (ca4376ab7) |
+| 2026-12-18T04:44Z | plan | Refresh the existing row 112 and 19c evidence gates and the next P10 checks. Owner order and protected returns continue. | 8ebf770e7 | - |
