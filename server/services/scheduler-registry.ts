@@ -3,6 +3,12 @@
 
 import { storage } from '../storage';
 
+interface TaskRunResult {
+  ok: boolean;
+  outcome: string;
+  message: string;
+}
+
 export interface ScheduledTask {
   name: string;
   description: string;
@@ -11,7 +17,9 @@ export interface ScheduledTask {
   nextRun: Date | null;
   status: 'running' | 'idle' | 'error';
   intervalMs: number;
-  run: () => Promise<void>;
+  run: () => Promise<void | TaskRunResult>;
+  reportsOutcome?: boolean;
+  lastOutcome?: string;
   getInitialDelay?: () => number; // Optional: calculate custom initial delay (ms)
 }
 
@@ -62,7 +70,7 @@ export class SchedulerRegistry {
     await Promise.all(startPromises);
   }
 
-  async executeTask(taskName: string): Promise<void> {
+  async executeTask(taskName: string): Promise<void | TaskRunResult> {
     const task = this.tasks.get(taskName);
     if (!task) {
       throw new Error(`Task ${taskName} not found in registry`);
@@ -75,21 +83,22 @@ export class SchedulerRegistry {
       task.status = 'running';
       task.lastRun = executedAt;
       
-      await task.run();
+      const result = await task.run();
       
       const duration = (Date.now() - startTime) / 1000; // in seconds
-      task.status = 'idle';
+      task.status = result && !result.ok ? 'error' : 'idle';
+      if (result) task.lastOutcome = result.outcome;
       task.nextRun = new Date(Date.now() + task.intervalMs);
 
       // Log to transparency log
       await storage.createTransparencyLog({
         taskName: task.name,
         duration: duration.toString(),
-        resultSummary: `Task completed successfully`,
-        success: true,
+        resultSummary: result?.message ?? 'Task completed successfully',
+        success: result?.ok ?? true,
         notes: `Frequency: ${task.frequency}`
       });
-
+      return result;
     } catch (error) {
       const duration = (Date.now() - startTime) / 1000;
       task.status = 'error';
@@ -105,6 +114,14 @@ export class SchedulerRegistry {
       });
 
       console.error(`[SchedulerRegistry] Error executing task ${taskName}:`, error);
+      if (task.reportsOutcome) {
+        task.lastOutcome = 'registry_error';
+        return {
+          ok: false,
+          outcome: task.lastOutcome,
+          message: error instanceof Error ? error.message : String(error),
+        };
+      }
     }
   }
 

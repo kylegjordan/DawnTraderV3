@@ -1,0 +1,263 @@
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import type { Server } from 'node:http';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { CANONICAL_REGIMES } from '../../config/canonical-regime-strategy-map';
+
+const { writeTransparency } = vi.hoisted(() => ({ writeTransparency: vi.fn(async () => undefined) }));
+vi.mock('../../db', async original => {
+  vi.stubEnv('DATABASE_URL', 'postgresql://test:test@127.0.0.1:1/test');
+  return original();
+});
+vi.mock('../../storage', async original => {
+  const actual = await original<typeof import('../../storage')>();
+  const fixture = {
+    getUser: async (id: string) => id === 'weight-test-user' ? { role: 'admin', isAdmin: true } : undefined,
+    createTransparencyLog: writeTransparency,
+  };
+  return { ...actual, storage: new Proxy(actual.storage, {
+    get: (target, key) => key in fixture ? Reflect.get(fixture, key) : Reflect.get(target, key),
+  }) };
+});
+
+// Keep route registration and the real recalibration task while isolating unrelated startup jobs.
+vi.mock('../../services/drift-detector', async original => ({
+  ...await original<typeof import('../../services/drift-detector')>(),
+  startDriftDetector: vi.fn(),
+}));
+vi.mock('../../services/market-context-engine', async original => ({
+  ...await original<typeof import('../../services/market-context-engine')>(),
+  initMarketContextEngine: vi.fn(),
+}));
+vi.mock('../../services/external-macro-feed', async original => ({
+  ...await original<typeof import('../../services/external-macro-feed')>(),
+  initExternalMacroFeed: vi.fn(async () => undefined),
+}));
+vi.mock('../../services/amr-equity-feed.js', () => ({ startAmrEquityFeed: vi.fn() }));
+vi.mock('../../services/amr-weather-report.js', () => ({ runAmrWeatherCycle: vi.fn() }));
+vi.mock('../../core/cache/cost-cache.js', async original => ({
+  ...await original<typeof import('../../core/cache/cost-cache.js')>(),
+  startObservabilityLoop: vi.fn(),
+}));
+
+const SECRET = 'fixed-predictive-weights-route-test-key';
+const validAuth = jwt.sign({ id: 'weight-test-user', username: 'weight-test' }, SECRET);
+const taskName = 'predictive_weight_recalibration';
+const weeklyInterval = 7 * 24 * 60 * 60 * 1000;
+let root: string;
+let server: Server;
+let base: string;
+
+beforeAll(async () => {
+  vi.stubEnv('JWT_SECRET', SECRET);
+  vi.stubEnv('JWT_REFRESH_SECRET', 'fixed-predictive-weights-refresh-test-key');
+  const { schedulerRegistry } = await import('../../services/scheduler-registry');
+  await import('../../services/autonomy-scheduler');
+  schedulerRegistry.registerTask({
+    name: 'unrelated-fixture', description: 'Unrelated fixture', intervalMs: 200,
+    frequency: 'weekly', lastRun: null, nextRun: null, status: 'idle', run: async () => {},
+  });
+  const app = express();
+  app.use(express.json());
+  const { registerRoutes } = await import('../../routes');
+  const routes = await registerRoutes(app);
+  app.use('/api', routes.apiRouter);
+  server = routes.httpServer.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('Expected local HTTP fixture');
+  base = `http://127.0.0.1:${address.port}/api`;
+}, 30_000);
+
+afterAll(async () => {
+  if (server?.listening) {
+    server.close();
+    await once(server, 'close');
+  }
+  vi.unstubAllEnvs();
+});
+
+beforeEach(() => {
+  writeTransparency.mockClear();
+  root = mkdtempSync(path.join(realpathSync(tmpdir()), 'kd248-weight-routes-'));
+  vi.stubEnv('PREDICTIVE_WEIGHTS_ROOT', root);
+});
+
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+async function post(route: string, token: string | null = validAuth, task = taskName) {
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (token) headers.authorization = `Bearer ${token}`;
+  const response = await fetch(`${base}/${route}`, {
+    method: 'POST', headers, body: JSON.stringify({ taskName: task }),
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+function seedPrior() {
+  const bytes = Buffer.from(JSON.stringify({
+    ...Object.fromEntries(CANONICAL_REGIMES.map(regime => [
+      regime, { momentum: 0.4, volatility: 0.25, trend: 0.35 },
+    ])),
+    _schema: 'predictive-weights/v1.1',
+    _metadata: { version: 2, source: 'VTS', updatedAt: '2026-12-14T02:39:43.000Z' },
+  }));
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  const pointer = path.join(root, 'current.json');
+  const directory = path.join(root, 'generations');
+  mkdirSync(directory);
+  writeFileSync(path.join(directory, `${sha256}.json`), bytes);
+  const descriptor = JSON.stringify({ sha256, bytes: bytes.length, version: 2 });
+  writeFileSync(pointer, descriptor);
+  return { bytes, sha256, pointer, directory, descriptor };
+}
+
+it('preserves authenticated route contracts and never writes when held or the pin fails verification', async () => {
+  const { bytes, sha256, pointer, directory, descriptor } = seedPrior();
+  vi.stubEnv('PREDICTIVE_WEIGHTS_MODE', 'held');
+  vi.stubEnv('PREDICTIVE_WEIGHTS_PIN_SHA256', sha256);
+
+  const triggerRoutes = ['calibration/ml/recalibration/trigger', 'schedulers/run'];
+  for (const route of triggerRoutes) {
+    expect(await post(route, null)).toMatchObject({ status: 401 });
+    expect(await post(route, 'not-a-valid-token')).toMatchObject({ status: 401 });
+  }
+  expect(writeTransparency).not.toHaveBeenCalled();
+  const unknownUser = jwt.sign({ id: 'missing-user' }, SECRET);
+  expect(await post('schedulers/run', unknownUser)).toMatchObject({ status: 401 });
+  for (const route of triggerRoutes) {
+    expect(await post(route)).toMatchObject({ status: 409, body: { ok: false, outcome: 'held' } });
+  }
+  const statusUrl = `${base}/calibration/ml/status`;
+  const authorization = { authorization: `Bearer ${validAuth}` };
+  const heldStatus = await fetch(statusUrl, { headers: authorization });
+  expect(heldStatus.status).toBe(200);
+  expect(await heldStatus.json()).toMatchObject({
+    servingProcess: { pid: process.pid, buildSha: null },
+    recalibrationStatus: { sha256, bytes: bytes.length, held: true },
+  });
+  vi.stubEnv('PREDICTIVE_WEIGHTS_PIN_SHA256', '0'.repeat(64));
+  for (const route of triggerRoutes) {
+    expect(await post(route)).toMatchObject({ status: 503, body: { ok: false, outcome: 'invalid' } });
+  }
+  const invalidStatus = await fetch(statusUrl, { headers: authorization });
+  expect(invalidStatus.status).toBe(500);
+  expect(await post('schedulers/run', validAuth, 'unrelated-fixture')).toEqual({
+    status: 200, body: { ok: true, message: 'Task unrelated-fixture executed successfully' },
+  });
+  expect(writeTransparency).toHaveBeenCalledTimes(3);
+  expect(writeTransparency).toHaveBeenNthCalledWith(1, expect.objectContaining({ taskName, success: false }));
+  expect(writeTransparency).toHaveBeenNthCalledWith(2, expect.objectContaining({ taskName, success: false }));
+  expect(writeTransparency).toHaveBeenNthCalledWith(3, expect.objectContaining({ taskName: 'unrelated-fixture', success: true }));
+
+  const { schedulerRegistry } = await import('../../services/scheduler-registry');
+  vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval'] });
+  try {
+    vi.stubEnv('PREDICTIVE_WEIGHTS_PIN_SHA256', sha256);
+    await schedulerRegistry.startTask(taskName);
+    await vi.advanceTimersByTimeAsync(weeklyInterval - 1);
+    expect(writeTransparency).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(1);
+    // Both existing timers reach the writer on the first boundary.
+    expect(writeTransparency).toHaveBeenCalledTimes(5);
+    for (const index of [4, 5]) {
+      expect(writeTransparency).toHaveBeenNthCalledWith(index, expect.objectContaining({
+        taskName, success: false, resultSummary: 'Predictive weights are held for the deployment readback',
+      }));
+    }
+    vi.stubEnv('PREDICTIVE_WEIGHTS_PIN_SHA256', '0'.repeat(64));
+    await vi.advanceTimersByTimeAsync(weeklyInterval);
+    expect(writeTransparency).toHaveBeenCalledTimes(6);
+    expect(schedulerRegistry.getTaskStatus(taskName)).toMatchObject({ status: 'error', lastOutcome: 'invalid' });
+  } finally {
+    schedulerRegistry.stopTask(taskName);
+    vi.useRealTimers();
+  }
+  expect(readFileSync(pointer, 'utf8')).toBe(descriptor);
+  expect(readdirSync(directory)).toEqual([`${sha256}.json`]);
+  expect(readFileSync(path.join(directory, `${sha256}.json`))).toEqual(bytes);
+}, 15_000);
+
+it.skipIf(process.platform === 'win32')('carries real unchanged and committed generations through both routes and timer callbacks', async () => {
+  const workingDirectory = process.cwd();
+  const scratch = mkdtempSync(path.join(realpathSync(tmpdir()), 'kd248-weight-telemetry-'));
+  const telemetry = path.join(scratch, 'logs', 'telemetry');
+  const snapshotName = 'regime_performance_fixture.json';
+  const history = path.join(telemetry, 'recalibration_history.json');
+  const { pointer } = seedPrior();
+  const { schedulerRegistry } = await import('../../services/scheduler-registry');
+  const { readPredictiveWeights } = await import('../../core/archival/predictive-weights-state');
+  try {
+    mkdirSync(telemetry, { recursive: true });
+    writeFileSync(path.join(telemetry, 'regime_performance_manifest.json'), JSON.stringify([{ filename: snapshotName }]));
+    process.chdir(scratch);
+    vi.stubEnv('PREDICTIVE_WEIGHTS_MODE', 'active');
+    vi.stubEnv('PREDICTIVE_WEIGHTS_PIN_SHA256', undefined);
+    const snapshot = ({ momentum, volatility, trend }: { momentum: number; volatility: number; trend: number }) => {
+      writeFileSync(path.join(telemetry, snapshotName), JSON.stringify(
+        Object.fromEntries(CANONICAL_REGIMES.map(regime => [
+          regime, { fixture: { winRate: momentum, avgPnL: volatility, skipRatio: 1 - trend } },
+        ])),
+      ));
+    };
+    const prior = readPredictiveWeights();
+    const input = { momentum: 0.4, volatility: 0.25, trend: 0.35 };
+    snapshot(input);
+    const startPointer = readFileSync(pointer);
+    for (const route of ['calibration/ml/recalibration/trigger', 'schedulers/run']) {
+      expect(await post(route)).toMatchObject({ status: 200, body: { ok: true, outcome: 'unchanged' } });
+      expect(readFileSync(pointer)).toEqual(startPointer);
+    }
+
+    snapshot({ momentum: 1, volatility: 0, trend: 0 });
+    expect(await post('calibration/ml/recalibration/trigger')).toMatchObject({
+      status: 200, body: { ok: true, outcome: 'committed', recalibrationStatus: { version: prior.descriptor.version + 1 } },
+    });
+    const first = readPredictiveWeights();
+    for (const regime of CANONICAL_REGIMES) {
+      expect(first.weights[regime]).toEqual({ momentum: 0.76, volatility: 0.1, trend: 0.14 });
+    }
+    snapshot({ momentum: 0, volatility: 1, trend: 0 });
+    expect(await post('schedulers/run')).toMatchObject({ status: 200, body: { ok: true, outcome: 'committed' } });
+    const second = readPredictiveWeights();
+    for (const regime of CANONICAL_REGIMES) {
+      expect(second.weights[regime]).toEqual({ momentum: 0.304, volatility: 0.64, trend: 0.056 });
+    }
+
+    const secondPointer = readFileSync(pointer);
+    snapshot(second.weights[CANONICAL_REGIMES[0]]);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval'] });
+    try {
+      await schedulerRegistry.startTask(taskName, true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(schedulerRegistry.getTaskStatus(taskName)).toMatchObject({ status: 'idle', lastOutcome: 'unchanged' });
+      expect(readFileSync(pointer)).toEqual(secondPointer);
+      snapshot({ momentum: 0, volatility: 0, trend: 1 });
+      await vi.advanceTimersByTimeAsync(weeklyInterval);
+      expect(schedulerRegistry.getTaskStatus(taskName)).toMatchObject({ status: 'idle', lastOutcome: 'committed' });
+    } finally {
+      schedulerRegistry.stopTask(taskName);
+      vi.useRealTimers();
+    }
+    const third = readPredictiveWeights();
+    for (const regime of CANONICAL_REGIMES) {
+      expect(third.weights[regime]).toEqual({ momentum: 0.122, volatility: 0.256, trend: 0.622 });
+    }
+    expect(third.descriptor.previousSha256).toBe(second.descriptor.sha256);
+    expect(JSON.parse(readFileSync(history, 'utf8')).map((entry: { sha256: string }) => entry.sha256))
+      .toEqual([first.descriptor.sha256, second.descriptor.sha256, third.descriptor.sha256]);
+    expect(readdirSync(path.join(root, 'generations')).sort()).toEqual(
+      [prior, first, second, third].map(generation => `${generation.descriptor.sha256}.json`).sort(),
+    );
+  } finally {
+    process.chdir(workingDirectory);
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}, 15_000);

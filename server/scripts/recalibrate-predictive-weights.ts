@@ -21,9 +21,17 @@
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
+import { CANONICAL_REGIMES, type CanonicalRegimeType } from "../config/canonical-regime-strategy-map";
+import {
+  PredictiveWeightsBusyError,
+  PredictiveWeightsHeldError,
+  PredictiveWeightsPublicationUncertainError,
+  readPredictiveWeights,
+  withPredictiveWeightsWriter,
+  type WeightVector,
+} from "../core/archival/predictive-weights-state";
+import { safeWriteJSON } from "../utils/logging";
 
-const CANONICAL_PATH = "bridge/canonical/phase9_predictive-learning.json";
-const BACKUP_DIR = "bridge/canonical/backups";
 const MANIFEST_PATH = "logs/telemetry/regime_performance_manifest.json";
 const HISTORY_PATH = "logs/telemetry/recalibration_history.json";
 const SYSTEM_EVENTS_LOG = "logs/system_events.log";
@@ -51,52 +59,37 @@ interface ManifestEntry {
   frictionAware?: boolean;
 }
 
-interface WeightVector {
-  momentum: number;
-  volatility: number;
-  trend: number;
-}
-
-interface CanonicalMetadata {
-  version: number;
-  source: string;
-  updatedAt: string;
-  method: string;
-  windowDays: number;
-  smoothingAlpha: number;
-  metricMapping: {
-    momentum: string;
-    volatility: string;
-    trend: string;
-  };
-}
-
-interface CanonicalWeights {
-  [regime: string]: WeightVector | string | CanonicalMetadata | undefined;
-  _schema?: string;
-  _metadata?: CanonicalMetadata;
-}
-
 interface RecalibrationHistoryEntry {
   timestamp: string;
   version: number;
   regimes: number;
   checksum: string;
   lastSuccessfulRun: string;
+  sha256?: string;
 }
 
-function ensureDirectories(): void {
-  if (!fs.existsSync(BACKUP_DIR)) {
-    fs.mkdirSync(BACKUP_DIR, { recursive: true });
+type Generation = ReturnType<typeof readPredictiveWeights>;
+
+export type RecalibrationResult =
+  | {
+    outcome: "committed" | "unchanged" | "recovered";
+    version: number;
+    sha256: string;
+    filename: string;
+    bytes: number;
+    lastRun: string | null;
+    regimes: number;
+    checksum: string;
+    historyPending: boolean;
   }
-  const telemetryDir = path.dirname(HISTORY_PATH);
-  if (!fs.existsSync(telemetryDir)) {
-    fs.mkdirSync(telemetryDir, { recursive: true });
-  }
-  const eventsDir = path.dirname(SYSTEM_EVENTS_LOG);
-  if (!fs.existsSync(eventsDir)) {
-    fs.mkdirSync(eventsDir, { recursive: true });
-  }
+  | { outcome: "held" | "busy" | "invalid" | "publication_unknown"; message: string };
+
+export function reportRecalibrationResult(result: RecalibrationResult) {
+  if ("message" in result) return { ...result, ok: false };
+  const message = result.historyPending
+    ? `Predictive weight generation v${result.version} is published, but its history receipt is pending`
+    : `Predictive weights ${result.outcome} at generation v${result.version}`;
+  return { ...result, ok: !result.historyPending, message };
 }
 
 function loadLatestSnapshot(): TelemetrySnapshot {
@@ -127,7 +120,7 @@ function loadLatestSnapshot(): TelemetrySnapshot {
 
 function computeNormalizedWeights(
   metrics: TelemetrySnapshot, 
-  prev?: CanonicalWeights
+  prev: Partial<Record<string, WeightVector>>,
 ): Record<string, WeightVector> {
   const weightMap: Record<string, WeightVector> = {};
   
@@ -165,11 +158,10 @@ function computeNormalizedWeights(
       acc[k] = +(acc[k] / total).toFixed(3);
     }
 
-    if (prev?.[regime] && !regime.startsWith("_")) {
-      const prevWeights = prev[regime] as WeightVector;
+    const prevWeights = prev[regime];
+    if (prevWeights) {
       for (const k of Object.keys(acc) as Array<keyof typeof acc>) {
-        const p = prevWeights?.[k] ?? 0.33;
-        acc[k] = +(ALPHA * acc[k] + (1 - ALPHA) * p).toFixed(3);
+        acc[k] = +(ALPHA * acc[k] + (1 - ALPHA) * prevWeights[k]).toFixed(3);
       }
     }
     
@@ -179,29 +171,6 @@ function computeNormalizedWeights(
   return weightMap;
 }
 
-function backupExistingCanonical(): void {
-  if (!fs.existsSync(BACKUP_DIR)) {
-    fs.mkdirSync(BACKUP_DIR, { recursive: true });
-  }
-  
-  if (fs.existsSync(CANONICAL_PATH)) {
-    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-    const name = `phase9_predictive-learning_${stamp}.json`;
-    fs.copyFileSync(CANONICAL_PATH, path.join(BACKUP_DIR, name));
-    console.log(`[11.7D] Backup created: ${name}`);
-
-    const backups = fs.readdirSync(BACKUP_DIR)
-      .filter(f => f.startsWith("phase9_predictive-learning_"))
-      .sort()
-      .reverse();
-    
-    for (const old of backups.slice(3)) {
-      fs.unlinkSync(path.join(BACKUP_DIR, old));
-      console.log(`[11.7D] Removed old backup: ${old}`);
-    }
-  }
-}
-
 function computeChecksum(data: unknown): string {
   const rounded = JSON.stringify(data, (k, v) =>
     typeof v === 'number' ? +v.toFixed(3) : v
@@ -209,132 +178,135 @@ function computeChecksum(data: unknown): string {
   return crypto.createHash("sha1").update(rounded).digest("hex").slice(0, 8);
 }
 
-export function recalibratePredictiveWeights(): boolean {
+function readHistory(): RecalibrationHistoryEntry[] {
   try {
-    console.log("[11.7D][Recalibration] Starting canonical weight recalibration...");
-    ensureDirectories();
-    
-    const snapshot = loadLatestSnapshot();
-    
-    let prev: CanonicalWeights | undefined;
-    if (fs.existsSync(CANONICAL_PATH)) {
-      prev = JSON.parse(fs.readFileSync(CANONICAL_PATH, "utf8"));
-      
-      if (prev?._metadata?.source && prev._metadata.source !== "VTS") {
-        throw new Error("[11.7D] Manual/ML canonical detected — skipping recalibration.");
-      }
-    }
-
-    const newWeights = computeNormalizedWeights(snapshot, prev);
-    const checksum = computeChecksum(newWeights);
-
-    const metadata = {
-      _schema: "predictive-weights/v1.1",
-      _metadata: {
-        version: (prev?._metadata?.version ?? 0) + 1,
-        source: "VTS",
-        updatedAt: new Date().toISOString(),
-        method: "empirical-recalibration",
-        windowDays: 7,
-        smoothingAlpha: ALPHA,
-        metricMapping: {
-          momentum: "winRate",
-          volatility: "abs(avgPnL)",
-          trend: "1 - skipRatio"
-        }
-      }
-    };
-
-    const previousChecksum = prev
-      ? computeChecksum(
-          Object.fromEntries(
-            Object.entries(prev).filter(([k]) => !k.startsWith("_"))
-          )
-        )
-      : null;
-
-    if (checksum === previousChecksum) {
-      console.log("[11.7D] No significant change — skip overwrite.");
-      return true;
-    }
-
-    backupExistingCanonical();
-    
-    const canonicalDir = path.dirname(CANONICAL_PATH);
-    if (!fs.existsSync(canonicalDir)) {
-      fs.mkdirSync(canonicalDir, { recursive: true });
-    }
-    
-    const finalOutput = { ...newWeights, ...metadata };
-    fs.writeFileSync(CANONICAL_PATH, JSON.stringify(finalOutput, null, 2));
-
-    const verify = computeChecksum(
-      Object.fromEntries(
-        Object.entries(JSON.parse(fs.readFileSync(CANONICAL_PATH, "utf8")))
-          .filter(([k]) => !k.startsWith("_"))
-      )
-    );
-    
-    if (verify !== checksum) {
-      throw new Error("[11.7D] Checksum mismatch after write — partial write suspected.");
-    }
-
-    let history: RecalibrationHistoryEntry[] = [];
-    if (fs.existsSync(HISTORY_PATH)) {
-      try {
-        history = JSON.parse(fs.readFileSync(HISTORY_PATH, "utf8"));
-      } catch {
-        history = [];
-      }
-    }
-    
-    history.push({
-      timestamp: new Date().toISOString(),
-      version: metadata._metadata.version,
-      regimes: Object.keys(newWeights).length,
-      checksum,
-      lastSuccessfulRun: new Date().toISOString()
-    });
-    
-    fs.writeFileSync(HISTORY_PATH, JSON.stringify(history, null, 2));
-
-    const eventLog = `[${new Date().toISOString()}][11.7D] Canonical weights updated v${metadata._metadata.version} checksum:${checksum}\n`;
-    fs.appendFileSync(SYSTEM_EVENTS_LOG, eventLog);
-
-    console.log(`[11.7D][Recalibration] Updated predictive weights for ${Object.keys(newWeights).length} regimes.`);
-    console.log(`[11.7D][Recalibration] Version: ${metadata._metadata.version}, Checksum: ${checksum}`);
-    
-    return true;
-  } catch (err) {
-    console.error("[11.7D][Error]", err);
-    return false;
+    const entries: unknown = JSON.parse(fs.readFileSync(HISTORY_PATH, "utf8"));
+    if (!Array.isArray(entries)) throw new Error("Predictive recalibration history is not an array");
+    return entries;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
   }
 }
 
-export function getRecalibrationStatus(): {
-  lastRun: string | null;
-  version: number;
-  regimes: number;
-  checksum: string | null;
-} {
-  if (!fs.existsSync(HISTORY_PATH)) {
-    return { lastRun: null, version: 0, regimes: 0, checksum: null };
-  }
-  
+function generationVectors(generation: Generation): Record<string, WeightVector> {
+  const regimes = Object.keys(generation.weights).filter(key => !key.startsWith("_")) as CanonicalRegimeType[];
+  return Object.fromEntries(regimes.map(regime => [regime, generation.weights[regime]]));
+}
+
+function matchingHistory(generation: Generation, history: RecalibrationHistoryEntry[]) {
+  return history.findLast(entry =>
+    entry?.sha256 === generation.descriptor.sha256 && entry.version === generation.descriptor.version
+  );
+}
+
+function recordHistory(generation: Generation, history: RecalibrationHistoryEntry[]): boolean {
+  const { sha256, version } = generation.descriptor;
+  const timestamp = generation.weights._metadata.updatedAt;
+  const checksum = computeChecksum(generationVectors(generation));
   try {
-    const history: RecalibrationHistoryEntry[] = JSON.parse(fs.readFileSync(HISTORY_PATH, "utf8"));
-    if (!history.length) {
-      return { lastRun: null, version: 0, regimes: 0, checksum: null };
-    }
-    
-    const latest = history[history.length - 1];
-    return {
-      lastRun: latest.timestamp,
-      version: latest.version,
-      regimes: latest.regimes,
-      checksum: latest.checksum
-    };
-  } catch {
-    return { lastRun: null, version: 0, regimes: 0, checksum: null };
+    const appended = safeWriteJSON(HISTORY_PATH, [
+      ...history,
+      { timestamp, version, regimes: CANONICAL_REGIMES.length, checksum, sha256, lastSuccessfulRun: timestamp },
+    ]);
+    if (!appended) return false;
+  } catch (error) {
+    console.error("[11.7D] Published generation history still pending:", error);
+    return false;
   }
+  try {
+    fs.appendFileSync(
+      SYSTEM_EVENTS_LOG,
+      `[${timestamp}][11.7D] Canonical weights updated v${version} checksum:${checksum} sha256:${sha256}\n`,
+    );
+  } catch (error) {
+    console.error("[11.7D] Generation recorded in history but event log append failed:", error);
+  }
+  return true;
+}
+
+function result(
+  outcome: "committed" | "unchanged" | "recovered",
+  generation: Generation,
+  lastRun: string | null,
+  historyPending = false,
+): RecalibrationResult {
+  const { descriptor, filename } = generation;
+  return {
+    outcome, version: descriptor.version, sha256: descriptor.sha256, filename,
+    bytes: descriptor.bytes, lastRun, regimes: CANONICAL_REGIMES.length,
+    checksum: computeChecksum(generationVectors(generation)), historyPending,
+  };
+}
+
+export async function recalibratePredictiveWeights(): Promise<RecalibrationResult> {
+  try {
+    return await withPredictiveWeightsWriter((current, publish) => {
+      const history = readHistory();
+      const currentReceipt = matchingHistory(current, history);
+      if (current.descriptor.previousSha256 && !currentReceipt) {
+        // The current pointer moved on a previous call. Repair its receipt
+        // before any further smoothing, even if the latest snapshot changed.
+        const recorded = recordHistory(current, history);
+        return result("recovered", current, recorded ? current.weights._metadata.updatedAt : null, !recorded);
+      }
+      const previous = generationVectors(current);
+      const newWeights = computeNormalizedWeights(loadLatestSnapshot(), previous);
+      if (Object.keys(newWeights).length === CANONICAL_REGIMES.length && CANONICAL_REGIMES.every(regime =>
+        newWeights[regime]?.momentum === previous[regime].momentum
+        && newWeights[regime]?.volatility === previous[regime].volatility
+        && newWeights[regime]?.trend === previous[regime].trend
+      )) {
+        return result("unchanged", current, currentReceipt?.timestamp ?? null);
+      }
+
+      const output = {
+        ...newWeights,
+        _schema: "predictive-weights/v1.1",
+        _metadata: {
+          version: current.descriptor.version + 1,
+          source: "VTS",
+          updatedAt: new Date().toISOString(),
+          method: "empirical-recalibration",
+          windowDays: 7,
+          smoothingAlpha: ALPHA,
+          metricMapping: { momentum: "winRate", volatility: "abs(avgPnL)", trend: "1 - skipRatio" },
+        },
+      };
+      // The publisher checks the actual computed bytes before moving the pointer.
+      const published = publish(Buffer.from(JSON.stringify(output, null, 2)));
+      const recorded = recordHistory(published, history);
+      return result("committed", published, recorded ? published.weights._metadata.updatedAt : null, !recorded);
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (error instanceof PredictiveWeightsHeldError) return { outcome: "held", message };
+    if (error instanceof PredictiveWeightsBusyError) return { outcome: "busy", message };
+    if (error instanceof PredictiveWeightsPublicationUncertainError) return { outcome: "publication_unknown", message };
+    console.error("[11.7D][Error]", error);
+    return { outcome: "invalid", message };
+  }
+}
+
+export function getRecalibrationStatus(generation = readPredictiveWeights()) {
+  const { descriptor, filename } = generation;
+  const history = readHistory();
+  const checksum = computeChecksum(generationVectors(generation));
+  const exact = matchingHistory(generation, history);
+  // A pre-adoption history entry provides a historical timestamp, not a byte receipt.
+  const legacy = descriptor.previousSha256 ? undefined : history.findLast(entry =>
+    entry?.version === descriptor.version && entry.checksum === checksum
+  );
+  return {
+    lastRun: (exact ?? legacy)?.timestamp ?? null,
+    version: descriptor.version,
+    regimes: CANONICAL_REGIMES.length,
+    checksum,
+    sha256: descriptor.sha256,
+    descriptor,
+    held: generation.held,
+    filename,
+    bytes: descriptor.bytes,
+    historyPending: Boolean(descriptor.previousSha256 && !exact),
+  };
 }
