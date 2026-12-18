@@ -16,6 +16,82 @@ The Step 1 provenance pins the B70.2 deprecation and the introducing commit. The
 
 **A3. Prior dispositions.** Carry #537 under #441, #1055 under Infra's P-2 retrofit and #686 under ANALYST's KD-248 handoff. Preserve #507, #154, #528 and absorbed root scanner as disposition checks. Start the rest of the matrix from the approved 34-record roster. Keep duplicate sources linked while every entry has its own recorded outcome.
 
+### #1254 output and entry-point follow-through
+
+Read at shared `41035cdbcf41ca3e19893eef391114bd16561090`. The archive, adjustment, routing and UI source files checked at the opening checkpoint have no diff between the two shared refs. The notes below are source results, with the historical staging evidence identified separately.
+
+| Surface | Connected source operations | Pending evidence |
+| --- | --- | --- |
+| Archive files and manifest | The writer verifies a temporary JSON file, renames it and adds a manifest entry (`server/scripts/archive-regime-metrics.ts:302–340`). The manifest is read by the archive views, verification, compression and scheduler status. The Machine Learning page consumes the list, summary and manifest (`client/src/pages/machine-learning.tsx:1151–1173`). The query helper reads JSON or decompresses an archived file synchronously (`server/core/archival/regime-archiver.ts:174–209`). Compression writes a gzip file, removes the original and updates the manifest (`server/scripts/compress-old-archives.ts:54–64,125–137`). The fresh-start clear at `regime-archiver.ts:346–361` is a separate deletion export. | The scoped repository search matched that clear's definition. Prove what invokes it, if anything, using the full registration and command census before grading it. Account for readers that still need historical data. |
+| Shared event log | Verification and compression append before reading the manifest (`server/scripts/verify-archive-integrity.ts:144–158`, `server/scripts/compress-old-archives.ts:82–84`). Predictive-adjustment logging, recalibration and canonical bridge sync have independent append sites at `server/core/logging/predictive-adjustments.ts:217`, `server/scripts/recalibrate-predictive-weights.ts:302` and `server/scripts/sync-canonical-bridge.ts:100`. | Bound deployed readers and any pressure on the serving process. Keep the unrelated writers and the B-DISK-FILE-TIERING log-growth disposition (`RUNNING_ISSUES.md:11673`). |
+| Scheduler, status and manual entry | The startup call is commented. The module still defines its schedule and startup catch-up (`server/core/archival/archival-scheduler.ts:91–151`), plus manual wrappers at lines 210–249. The status route calls `getSchedulerStatus` at `server/routes/regime-archive.ts:175–177`, while the three action handlers call their archive operations directly. | Match the current serving installation and relevant runtime entry points before grading usage. Separate retained archive readers from evidence of new archive writes. |
+
+`RUNNING_ISSUES.md:11828–11836` is the existing #1254 home. The Nov 13 receipt covered the last dated archive and retained log intervals. The DB Pool Guard ruling withdrew the database-pool leg because the then-reviewed import closure did not touch the database. Those results do not establish current usage, filesystem or event-loop effects, or isolation from both trading modes. The canonical architecture document records Directive 11.7E in the Phase 11 history. BATCH_CATALOG B70.2 records the later scheduling retirement and historical retention.
+
+REVIEWER: fresh claim-only read at `41035cdb` · independently traced mounted manifest, archive rename, compression, event-log writers and the historical coverage limit · confirmed named edges and both-mode evidence still open · re-derived yes.
+
+### Missing-edge trial
+
+An in-memory TypeScript 5.6.3 probe read the exact two Git blobs. Expectations come from the approved #1254 source paths. The positive found both edges. Removing the trigger registration refused only that edge, replacing the adjustment-reader call with an empty list refused only that edge, and an inert string-only fixture refused both. The probe checks the named source edges. Mount registration was read separately. The complete call graph and runtime behavior remain to be verified. Run this from the repository root using `node -` with the following code on stdin.
+
+```javascript
+const { execFileSync } = require('node:child_process');
+const assert = require('node:assert/strict');
+const ts = require('typescript');
+const ref = '41035cdbcf41ca3e19893eef391114bd16561090';
+const routePath = 'server/routes/regime-archive.ts';
+const writerPath = 'server/scripts/archive-regime-metrics.ts';
+const route = execFileSync('git', ['show', ref + ':' + routePath], {encoding:'utf8'});
+const writer = execFileSync('git', ['show', ref + ':' + writerPath], {encoding:'utf8'});
+function search(root, predicate) {
+  if (predicate(root)) return root;
+  return ts.forEachChild(root, child => search(child, predicate));
+}
+function functionCall(node, name) {
+  return ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === name;
+}
+function collect(routeSource, writerSource) {
+  const routeTree = ts.createSourceFile(routePath, routeSource, ts.ScriptTarget.Latest, true);
+  const writerTree = ts.createSourceFile(writerPath, writerSource, ts.ScriptTarget.Latest, true);
+  const trigger = search(routeTree, n => ts.isCallExpression(n)
+    && ts.isPropertyAccessExpression(n.expression)
+    && n.expression.expression.getText(routeTree) === 'router'
+    && n.expression.name.text === 'post'
+    && n.arguments[0] && ts.isStringLiteral(n.arguments[0])
+    && n.arguments[0].text === '/vts/regime-archive/trigger'
+    && n.arguments[2] && search(n.arguments[2], c => functionCall(c,'archiveRegimeMetrics')));
+  const archive = search(writerTree, n => ts.isFunctionDeclaration(n)
+    && n.name?.text === 'archiveRegimeMetrics' && n.body);
+  const adjustments = archive && search(archive.body, n => functionCall(n, 'getAdjustments'));
+  return { trigger, adjustments, routeTree, writerTree };
+}
+function grade(routeSource, writerSource) {
+  const {trigger, adjustments} = collect(routeSource,writerSource);
+  const missing = [];
+  if (!trigger) missing.push('trigger-registration');
+  if (!adjustments) missing.push('adjustment-reader');
+  return missing;
+}
+const edges = collect(route,writer);
+assert(edges.trigger && edges.adjustments);
+function replaceNode(source, tree, node, replacement) {
+  return source.slice(0,node.getStart(tree)) + replacement + source.slice(node.getEnd());
+}
+const routeOmission = replaceNode(route,edges.routeTree,edges.trigger,'void 0');
+const readerOmission = replaceNode(writer,edges.writerTree,edges.adjustments,'[]');
+const cases = [
+  ['exact positive', route, writer, []],
+  ['missing trigger', routeOmission, writer, ['trigger-registration']],
+  ['missing reader', route, readerOmission, ['adjustment-reader']],
+  ['inert resemblance', 'const note = "router.post with archiveRegimeMetrics";', 'const note = "getAdjustments";', ['trigger-registration','adjustment-reader']]
+];
+for (const [label,routeSource,writerSource,expected] of cases) {
+  const actual = grade(routeSource,writerSource);
+  assert.deepEqual(actual,expected,label);
+  console.log(label + ': ' + (actual.length ? 'refused ' + actual.join(', ') : 'pass'));
+}
+```
+
 ## Implementation plan (draft)
 
 1. **A1 and A2.** Pin the expected trigger registration and the adjustment-reader edge independently of the census output. In scratch controls, omit the trigger registration with the reader edge intact and require a refusal naming the missing trigger. Separately omit the adjustment read while retaining the trigger and require a refusal naming the missing shared-state edge. The exact unmodified positive and a synthetic disconnected component are separate controls. Run no live route.
