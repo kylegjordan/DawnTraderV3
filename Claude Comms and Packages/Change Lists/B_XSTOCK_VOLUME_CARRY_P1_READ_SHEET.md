@@ -188,15 +188,104 @@ The review candidate separates a pre-authorized pin from an individual invocatio
 | Synthetic input for exact validation | Required transport count and evidence result |
 | --- | --- |
 | Missing, expired or unusable cached authorization | Zero HTTP sends for that invocation. Pin unknown, no login or probe. |
-| Two concurrent invocations for the same approved slot, with independent correlation values | At most one send across the pair. The losing invocation must stop before transport. Use an otherwise valid second boundary slot as a control that can still send once. |
-| First invocation is claimed and times out ambiguously, then a fresh client invocation uses the same slot | At most one send across both invocations. Pin unknown and the persistent claim bars a replacement send. |
-| Claimed invocation stops before receipt publication and a fresh client starts | If the claim may have been consumed, refuse the second invocation. A lost receipt leaves the pin unknown. |
+| Two healthy concurrent clients request the same approved slot with different correlation values | Exactly one send across the pair. The losing client stops before transport. A separately authorized second boundary slot sends once. |
+| Claim is committed but its acknowledgment is lost before transport | Zero sends from the first client and from a fresh client for the same slot. Pin unknown. |
+| Client exits after confirmed claim and before transport | Zero sends from the first client and from a fresh client after restart. Pin unknown. |
+| Transport receives the request, then the client times out without a usable response | Exactly one send across the original and a fresh client using the same slot. Pin unknown and no replacement send. |
+| Approval expires after one boundary slot was used | Zero subsequent sends from either the used or unused slot. Expiry closes the approval. |
 | One authorized send returns 401, 403 or a redirect | One send for each separate synthetic slot, including transport follow-ups in the count. Keep the pin unknown with no probe, redirect follow, login or retry. |
 | One success response matches the fresh correlation value and independently verified loaded build, host boot and process instance | One send. Admit the projected pin receipt if the floor, response status and integrity checks also pass. |
 | Same success shape retains correlation, build and boot but the process identity is a verified successor | One send. Reject the response as unknown. Compare with the valid case to isolate the process check. |
 | Otherwise valid response has missing, reused or mismatched correlation | One send. Reject as unknown. |
 
 Use an instrumented transport boundary for these offline vectors and a shared test claim store across separate client invocations. Count every send, including fallback calls. Keep the request-body projection private and the test inputs synthetic. These are acceptance criteria for a separately reviewed implementation.
+
+### Claim-commit uncertainty reference control
+
+Coltrane 22:38:07 UTC, reply to Discord `1583613744573841560`, accepted the method for offline design at `6b06182e8d398576870f3d0b3efcaa2a8674abf7` with CI `50393706411` four green. Implementation selection is held. He recorded a transport control against the existing tool where a synthetic 200 made one call and a 403 made two, including its settings probe. The new mechanism's exact checks must count transport handoffs even when the response is lost. For production design, INFRA must name the shared claim store, the pool attribution across auth and handler, and the operator/reader rights and expiry readback.
+
+The reference control exercised one synthetic case per failure boundary, a healthy shared-slot pair and its second-slot positive, plus approval expiry. It observed zero sends for lost commit acknowledgment and pre-send exit, one total send for the post-handoff timeout, exactly one send for the healthy first-slot pair and one for the independent second slot, and zero sends after expiry. Injecting a send on an uncertain acknowledgment made the lost-ack assertion fail. The fake store and transport exist only in process memory. This control checks the acceptance behavior and cannot establish actual concurrent-process durability, credential behavior, pool attribution, or custody.
+
+<details>
+<summary>Reproduce the reference control</summary>
+
+Run the body below with `node --input-type=module` on standard input. For the mutation check, insert a transport entry before the uncertain-ack branch returns and confirm that the `lost-ack` assertion fails.
+
+<!-- claim-control-begin -->
+```js
+import assert from 'node:assert/strict';
+
+function fixture() {
+  const claimed = new Set();
+  const sends = [];
+  let open = true;
+
+  // The fake store represents a single atomic claim and its acknowledgment.
+  function claim(slot, loseAck) {
+    if (!open || claimed.has(slot)) return 'refused';
+    claimed.add(slot);
+    return loseAck ? 'uncertain' : 'committed';
+  }
+
+  function newClient() {
+    return async (slot, correlation, fault) => {
+      await Promise.resolve();
+      const outcome = claim(slot, fault === 'lost-ack');
+      if (outcome === 'refused') return 'refused';
+      if (outcome === 'uncertain') return 'unknown';
+      if (fault === 'pre-send-exit') return 'unknown';
+
+      sends.push({ slot, correlation });
+      return fault === 'send-timeout' ? 'unknown' : 'matched';
+    };
+  }
+
+  return { newClient, sends, close: () => { open = false; } };
+}
+
+for (const fault of ['lost-ack', 'pre-send-exit', 'send-timeout']) {
+  const { newClient, sends } = fixture();
+  assert.equal(await newClient()('start', 'client-1', fault), 'unknown', fault);
+  assert.equal(await newClient()('start', 'fresh-client'), 'refused', fault);
+  assert.deepEqual(sends, fault === 'send-timeout'
+    ? [{ slot: 'start', correlation: 'client-1' }]
+    : [], fault);
+  console.log(fault + ': ' + sends.length + ' sends across two invocations');
+}
+
+const healthy = fixture();
+const competing = await Promise.all([
+  healthy.newClient()('start', 'client-A'),
+  healthy.newClient()('start', 'client-B'),
+]);
+assert.deepEqual(competing.sort(), ['matched', 'refused']);
+assert.equal(healthy.sends.length, 1);
+assert.equal(healthy.sends[0].slot, 'start');
+assert.equal(await healthy.newClient()('end', 'other-slot'), 'matched');
+assert.equal(healthy.sends.length, 2);
+console.log('healthy: one send for the two-client start race, one for the end control');
+
+const expired = fixture();
+assert.equal(await expired.newClient()('start', 'first'), 'matched');
+expired.close();
+assert.equal(await expired.newClient()('start', 'same-slot'), 'refused');
+assert.equal(await expired.newClient()('end', 'unused-slot'), 'refused');
+assert.equal(expired.sends.length, 1);
+console.log('expiry: zero additional sends for the used and unused slots');
+```
+<!-- claim-control-end -->
+
+</details>
+
+### INFRA 22:39:55 UTC feasibility return
+
+Discord `1583614817179271270` on exact `6b06182e8d398576870f3d0b3efcaa2a8674abf7` gives three candidates for separate review. Implementation remains held:
+
+- **Shared claim.** One pre-provisioned private host-local SQLite store inside the current `dt-api` state boundary. Open only the provisioned object without creation or replacement. Use a unique observation ID and BEFORE/AFTER slot, with atomic insert and full synchronous commit. A confirmed fresh commit from the current invocation is required for a send. Duplicate, uncertain acknowledgment, busy/error, expiry, or an absent, invalid or rollback-suspect store must stop before transport. Retain spent slots past expiry and keep any restore outside an active approval. Installed local filesystem and ownership readback are owed.
+- **Pool attribution.** INFRA reports the existing pool-minute counters as context only. For separate review, carry one bounded request context from before auth through acquisition attempts and timeout callbacks in auth and the handler. Count successful and failed acquisitions with waits/timeouts and bind the private result to the same response and verified process. Keep a concurrent unrelated request as the separation control and refuse missing correlation. The measurement would add no DB statement.
+- **Custody.** INFRA nominates INFRA Codex as operator and ANALYST Codex as independent reader. OLD owns the approval specification. Acceptance, effective role and denial tests, and the shared-elevation review under #1102 are owed. Close transport at the approved end-pin deadline, expire the reader at the reviewed UTC time, and retain a private readback and disposition receipt.
+
+The reference check above leaves the real store and request-attribution design for exact implementation review. Both floor reads, P1 execution, Dec 21 booking and staging remain held.
 
 ### Separately gated per-open fallback
 
