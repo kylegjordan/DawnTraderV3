@@ -1,4 +1,4 @@
-# B-CLOSE-MERGE — Step 2 pre-audit and plan
+# B-CLOSE-MERGE — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
 
 Status: working draft, opened 2026-12-17. Coltrane's Step 1 PROCEED at 14:42:50Z grades scope r2 at `59ef3c4eb0e2acec34997ebbfe4795f7920a6486`. Evidence below begins the audit. Step 2 approval and activation are pending.
 
@@ -14,7 +14,12 @@ Status: working draft, opened 2026-12-17. Coltrane's Step 1 PROCEED at 14:42:50Z
 - Both crews enter the close rules through the workflow table in `CLAUDE.md`. `AGENTS.md` also directs Codex to run the existing closeout audit aid at Step 10. The shared contract gives the final report its fresh-reader and board checks. The PM governance skill and Delivery Board Protocol read the same boundary.
 - `closeout.mjs` imports the class matrix from the governance-checker config and compares it with the Step 10 skills table. Keep that comparison effective at the new authoritative location. The checker and poller still cite the old workflow skills. The citation tool treats the short and long spelling of the same skill as one reference. Verify prior report links still resolve before any rename.
 - `langston-memory-write` cites the Step 10 memory rule in its own installed-reader description. Its comment alone does not establish a runtime dependency. Trace the call path and active installer before deciding whether its deployable artifact changes.
-- The Step 2 census still owes indirect numeric step references and observation conversion. The checker probes for missing row, missing report and sibling commit remain pending.
+- The Step 2 census still owes indirect numeric step references. The checker probes for missing row, missing report and sibling commit remain pending.
+
+### Returning from observation
+
+- At shared `5ef48c5275b86a3070a319590b103dc01a1fb6ee`, the governance skill's observation instructions require a progress report and a declared-open row. The completion skill's conversion instructions require renaming that report and updating references to its old filename in the same commit. The governance checker's `findGlobDoc` (`scripts/governance-checker/checker.mjs:172`) is covered by the existing progress-vs-completion filename test (`scripts/governance-checker/poller.test.mjs:1145`).
+- Two prior close commits provide concrete examples for the new fixture: `4744ddc3f` (Deploy Window Guard) and `30453f96e` (VTS Restart Replay Proof). Each commit contains the report rename and changes to both the sprint plan and the governance exceptions ledger. Use an open batch with a progress report as the starting state. Exercise the successful close, then independently leave the progress report unconverted, retain an active exception, or omit a reference migration. Confirm the pre-close observation state still works as the existing rules describe.
 
 ## Initial plan
 
