@@ -1227,3 +1227,7 @@
 | 2026-12-18T08:51Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 2026-12-18T08:47:31Z | 1-system-manual/pm/archive/register/2026-12.md (a8ae8296a) |
 | 2026-12-18T08:52Z | plan | Record the Dec 18 08:01 UTC Token Watch follow-up and 08:12 summary HOLD and the next natural checks. Preserve the Opening Range Step 3 return. | 1583406459943780423 | - |
 | 2026-12-18T09:03Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-18T09:01:00Z | 1-system-manual/pm/archive/board/2026-12.md (c06a1147b) |
+| 2026-12-18T09:46Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-18T09:42:32Z | 1-system-manual/pm/archive/board/2026-12.md (04fd4d36e) |
+| 2026-12-18T09:46Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 2026-12-18T09:42:32Z | 1-system-manual/pm/archive/plan/2026-12.md (04fd4d36e) |
+| 2026-12-18T09:46Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 2026-12-18T09:42:32Z | 1-system-manual/pm/archive/register/2026-12.md (04fd4d36e) |
+| 2026-12-18T09:46Z | plan | Refresh the Token Watch P10 HOLD checkpoints and record the independently approved offline replay prep and its custody and time gates; preserve the Opening Range return. | 1583412607795335340 | - |

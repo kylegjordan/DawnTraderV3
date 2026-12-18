@@ -58,7 +58,7 @@ Status is as of 2026-12-06 ~20:40Z. EARLY = allowed by section 3. Each session w
 - Also named for ANALYST by r4, to be confirmed into the piece: 124a shadow-only proof, 3b, 4c, 38/65, 4b/62, 9g, 87a.
 
 ### Infra Claude (CC-INFRA)
-1. Protected: `B-TOKEN-WATCH-FOLLOWUP-MEMORY` P10 Step 9 HOLD; Dec 18 08:01:43Z follow-up OOM and 08:12 UTC summary lock skip (HOLD 1583406459943780423). Next natural checks Dec 18 09:00:01 and 09:12 UTC. Return to 19c between checks (KD-217).
+1. Protected: `B-TOKEN-WATCH-FOLLOWUP-MEMORY` P10 Step 9 HOLD; Dec 18 09:00:20Z follow-up OOM and 09:12:02Z summary lock skip. Next natural checks Dec 18 10:03:47 and 10:12 UTC. Coltrane approved constructor-only design and offline replay prep at 09:20:03 UTC on request 1583412607795335340; Linux replay awaits OLD/PM source custody and a test window. Return to 19c between checks (KD-217).
 2. Protected: `B-HELSINKI-DISK-RETENTION` Step 6, item 9 window 12-11 05:38Z to 12-13 05:54Z.
 3. Protected: `B-TOKEN-WATCH` free-tier capture; `R-KRAKEN-OPENING-RANGE` (19a) Step 2, acquisition by Dec 9 00:00Z. Opening Range is one of the two places the edge-finding method may be used now (KD-216).
 4. 5h1 `B-MUTATION-ANCHOR-CHECK` (KD-214) — **closed** (`ee28c4aa5`).
