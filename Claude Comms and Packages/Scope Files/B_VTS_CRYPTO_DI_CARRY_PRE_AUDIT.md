@@ -25,6 +25,7 @@ Skills loaded: `workflow-02-audit-and-plan`, `edge-finding-method` (EDGE_FINDING
 | 11 | Positive control: xStock `kernelDiInputAtOpen` on 7,569 rows | 23,184 numeric rows, 23,180 not 50, 2,247 distinct values | Re-read 2026-12-14 on the same table; the old figure was stale, and key presence alone does not show the read returns real values. |
 | 12 | P2 carries `di` only | P2 carries `di` plus `dbsScore`/`dbsCategory`/`dbsSlope` | §2.10: the cold-start push also drops the DBS fields the B63 hard contract requires; folded (disposition 1). |
 | 13 | PASS = a `measured` row whose `realDiAtOpen` equals `kernelDiInputAtOpen` | PASS = a `measured` row with finite `realDiAtOpen` in [0,100] excluding 0 and 50, with the non-null population varying | Both fields come from one variable. A9 excludes 50 because it can be the short-history sentinel. |
+| 14 | The Step 7 count of epoch-9 crypto kernel rows without `kernelDiProvenance` covers the migration-to-restart gap. | Keep that count and the scored first-20 post-restart rule. For the gap itself, pin the serving writer, schema and UTC migration/restart bounds, then count interval rows by persisted epoch and provenance, including epoch `0` where supported. | The legacy INSERT at `bf656884c` omits `calibration_epoch`. With Fence A's `DEFAULT 0`, a successful legacy write can persist as epoch `0` and fall outside the epoch-9 count. See §2.9 and its audit addendum, confirmed by Coltrane on 2026-12-17 at 23:20:09 UTC at `4b5ff63df`. |
 
 ---
 
