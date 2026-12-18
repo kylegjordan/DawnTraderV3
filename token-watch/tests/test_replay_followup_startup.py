@@ -1,14 +1,16 @@
 """Exercise the startup replay against local fixtures with no provider access."""
 
+from contextlib import redirect_stderr
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
+from io import StringIO
 import json
 import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,6 +59,54 @@ class StartupReplayTest(unittest.TestCase):
             self.run_replay(NOW, events)
         self.assertIn("last-seen:enter", events)
         self.assertNotIn("last-seen:return", events)
+
+    def test_complete_replay_requires_memory_evidence_and_clean_stop(self):
+        # Use the same startup inputs in each arm. Only the evidence source or join changes.
+        import measure_followup_memory as measurement
+
+        root = Path(self.scratch.name)
+        cgroup = root / "fixture-cgroup"
+        cgroup.mkdir()
+        (cgroup / "memory.max").write_text("536870912\n", encoding="utf-8")
+        (cgroup / "memory.current").write_text("25000000\n", encoding="utf-8")
+        (cgroup / "memory.pressure").write_text("some total=4\nfull total=2\n", encoding="utf-8")
+        fixtures = {
+            "memory.peak": "27000000\n",
+            "memory.stat": "anon 19\nfile 11\nshmem 0\nslab_unreclaimable 5\nkernel_stack 2\npagetables 1\npgscan 6\npgsteal 3\n",
+            "memory.events": "max 0\noom 0\noom_kill 0\n",
+        }
+        for case in ("complete", *fixtures, "incomplete join"):
+            with self.subTest(case=case):
+                arm = root / case
+                arm.mkdir()
+                for name, value in fixtures.items():
+                    (cgroup / name).write_text(value if case != name else "", encoding="utf-8")
+
+                sampler = measurement.Sampler(str(arm / "startup.jsonl"), str(cgroup), 0.5)
+                if case == "incomplete join":
+                    sampler.thread = Mock(ident=1)
+                    sampler.thread.is_alive.return_value = True
+                errors = StringIO()
+                with (patch.object(self.runner, "Sampler", return_value=sampler),
+                      patch.object(measurement, "_maxrss_kib", return_value=24000),
+                      patch.object(self.store, "_DEAD_CACHE", {"mtime": None, "set": self.store.DeadSet()}),
+                      patch.object(self.follow_up.providers, "token_state", side_effect=AssertionError("provider reached")),
+                      redirect_stderr(errors)):
+                    result = self.runner.sampled_replay(NOW, arm, str(cgroup))
+                rows = [json.loads(line) for line in (arm / "startup.jsonl").read_text(encoding="utf-8").splitlines()]
+                self.assertEqual(tuple(row["stage"] for row in rows if row["kind"] == "mark"), self.runner.STARTUP_MARKS)
+                self.assertEqual(rows[-1]["kind"], "end")
+                self.assertFalse(Path(self.store.LOCK_PATH).exists())
+                if case == "complete":
+                    self.assertEqual(result, 0)
+                    self.assertEqual(rows[-1]["memory_peak"], 27000000)
+                elif case in fixtures:
+                    self.assertEqual(result, 2)
+                    self.assertIn("missing or invalid memory counters", errors.getvalue())
+                else:
+                    self.assertEqual(result, 2)
+                    self.assertFalse(rows[-1]["joined"])
+                    self.assertIn("sampler failed to run through a clean stop", errors.getvalue())
 
     def test_manifest_binds_exact_bucket_and_older_journal(self):
         arm = Path(self.scratch.name)

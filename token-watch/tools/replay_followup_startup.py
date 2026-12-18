@@ -34,6 +34,11 @@ STARTUP_MARKS = (
 REQUIRED_INPUTS = {"state/last_seen.json", "dead/dead.jsonl"}
 OPTIONAL_STATE = {"budget", "inclusion", "closed_months", "journal_cursors", "follow_up_cursor"}
 INPUT_DIRS = ("state", "dead", "due")
+EVIDENCE_COUNTERS = {
+    "stat": ("anon", "file", "shmem", "slab_unreclaimable", "kernel_stack", "pagetables", "pgscan", "pgsteal"),
+    "events": ("max", "oom", "oom_kill"),
+    "pressure": ("some", "full"),
+}
 
 
 class ReserveSelected(Exception):
@@ -202,6 +207,61 @@ def replay(now, emit):
     raise RuntimeError("startup returned without reserve selection")
 
 
+def validate_evidence(path):
+    """Require a complete receipt before claiming the replay finished."""
+    marks = []
+    ended = False
+    with path.open(encoding="utf-8") as evidence:
+        for seq, line in enumerate(evidence, start=1):
+            row = json.loads(line)
+            if not isinstance(row, dict):
+                raise ValueError(f"invalid sampler object at row {seq}")
+            kind = row.get("kind")
+            if not line.endswith("\n") or ended or row.get("seq") != seq or (kind == "start") != (seq == 1):
+                raise ValueError(f"invalid sampler sequence at row {seq}")
+            required = [row.get(key) for key in ("memory_current", "memory_peak")]
+            for group, keys in EVIDENCE_COUNTERS.items():
+                counters = row.get(group)
+                if not isinstance(counters, dict):
+                    raise ValueError(f"missing or invalid {group} counters at row {seq}")
+                required.extend(counters.get(key) for key in keys)
+            if kind == "mark":
+                marks.append(row.get("stage"))
+                required.append(row.get("ru_maxrss_kib"))
+            if any(type(value) is not int or value < 0 for value in required):
+                raise ValueError(f"missing or invalid memory counters at row {seq}")
+            if kind == "mark" and row["ru_maxrss_kib"] == 0:
+                raise ValueError(f"missing process RSS high-water at row {seq}")
+            if kind == "end":
+                if (row.get("joined") is not True or row.get("thread_alive") is not True
+                        or row.get("thread_error", "missing") is not None):
+                    raise ValueError("sampler failed to run through a clean stop")
+                ended = True
+            elif kind not in ("start", "sample", "mark"):
+                raise ValueError(f"unknown sampler event at row {seq}")
+    if not ended or tuple(marks) != STARTUP_MARKS:
+        raise ValueError("incomplete startup receipt")
+
+
+def sampled_replay(now, scratch, cgroup):
+    path = scratch / "startup.jsonl"
+    sampler = Sampler(str(path), cgroup, 0.5)
+    sampler.start()
+    try:
+        replay(now, sampler.mark)
+    except Exception as exc:
+        sampler.mark("refused", error=type(exc).__name__)
+        return 2
+    finally:
+        sampler.close()
+    try:
+        validate_evidence(path)
+    except (OSError, ValueError) as exc:
+        print(f"startup replay refused: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scratch", type=Path, required=True)
@@ -241,16 +301,7 @@ def main():
     logging.disable(logging.CRITICAL)
     now = args.now.astimezone(timezone.utc)
     validate_manifest(scratch, manifest, args.manifest_sha256, now)
-    sampler = Sampler(str(scratch / "startup.jsonl"), cgroup, 0.5)
-    sampler.start()
-    try:
-        replay(now, sampler.mark)
-    except Exception as exc:
-        sampler.mark("refused", error=type(exc).__name__)
-        return 2
-    finally:
-        sampler.close()
-    return 2 if sampler.thread_error else 0
+    return sampled_replay(now, scratch, cgroup)
 
 
 if __name__ == "__main__":
