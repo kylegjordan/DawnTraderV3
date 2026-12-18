@@ -41,13 +41,13 @@
 
 ## ★★★ STANDING ASSIGNMENT — I OWN `1-system-manual/ACTIVE_PATH_FLOW.md` (living end-to-end map of the active trading path; update as each Phase-19 batch lands). Scope inputs + Langston's GATE-1/2/3 rulings: `…Scope Files/ACTIVE_PATH_FLOW_DOC_SCOPE_PREP.md`.
 
-## ★ COMMS — mechanics only (length + statelessness rules are in CLAUDE.md §6.5, which auto-loads): `scp` the body to Helsinki `/tmp` → `cc-send --sender "ANALYST Claude" --message "$(cat /tmp/f)"`.
-**★★ FILE-FIRST TO LANGSTON, ALWAYS — MEASURED 2026-08-23:** a long inline dispatch hit `claude timeout after 900s` and the bridge logged *"error … suppressed in channel"*, indistinguishable from silence; my re-poke deepened his queue. **Stage at `/home/langston/inbox/<BATCH>/` and post a SHORT pointer.** He is stateless per-invoke.
+## ★ COMMS
+Use the current shift’s governed dispatch and read the reply. Claude bridge file-first, stateless review and the 900s timeout receipt are retained at `204bdc84d:.claude/memory/MEMORY_CC_C.md`.
 
 ⛔⛔ **KYLE 2026-10-19 (via Langston, binds all): (1) main Dashboard + AI pages OFF-LIMITS unless breaking paper/VTS; (2) NO NEW BATCH unless on Kyle's AGREED list — a find gets ASKED to Kyle, never filed+started; a Langston placement is NOT Kyle's agreement.** My off-list rows 16a (`B-WRITE-TIMEOUT-ORDERING`) and 59g1b (`#1213`) wait for Kyle.
 
 ## ★★★ CURRENT POSITION (2026-12-18, S9) — READ FIRST
-▶ **KD-248 #686 learned-weight preservation (MASTER_PLAN item 2a) · STEP: 2 of 11 open · NEXT STEP: 2 of 11.** Amended offline design on `review/analyst-kd248-686-step2`, CI alias `migration/analyst-kd248-686-step2-r2`, audit `P19_B_FEEVIABILITY_686_PRE_AUDIT.md`. KD-118 command/ref headers, per-file history, hit dispositions and retained runtime/DB/UI evidence folded. Original `37102a928` is retained and superseded for dispatch. Return on amended exact four-job CI, confirm the mirror ref and dispatch once to Coltrane for the design and handoff, or handle ruling if already dispatched. INFRA custody and verified restore, OLD transition fence and NEW revised #1263-compatible pair are required. Original D/return held. Keep v1 history and all learned copies. No data move, staging, deployment or shared placement. Row 112 Step 2 remains the approved offline return while #686 waits. 124b Dec 18 14:27/14:30/15:29Z and joint 8a/8b stay armed.
+▶ **KD-248 #686 · MASTER_PLAN item 2a · STEP: 2 of 11 DONE (offline design) · NEXT STEP: 3 of 11 open.** Coltrane Dec 18 11:10:31Z on `1583439745869152319`, `df9b095a41fb0f1abf07cbfa4c3ed5d0a2c657b0` (CI `50276717983` 4/4): offline design PROCEED, first transition HOLD. Step 3 `review/analyst-kd248-686-step3-retry`, CI alias `migration/analyst-kd248-686-step3-retry`, based on green Step 2. Retain `204bdc84d` (fixture mutation discovery) and `8f40d60b7` (CI `50294374489`, DB-map check, and second-blend counterexample). Fixture markers corrected without changing guard. Coltrane 12:26:32Z on `1583460063597699083` approved once-per-snapshot across committed generations, including delayed A after B. Implemented offline. Proof and controls in `Change Lists/P19_B_FEEVIABILITY_686_STEP4_CHANGE_LIST.md`. Next: exact 4/4, pinned Coltrane mirror read and one Step 4 dispatch. P4 first-transition HOLD. Coordination `1583452813390905445`: INFRA restore and custody, OLD ingress/timer fence and normal tool rehearsal, NEW #1263-compatible D and return and renewed pair gates. Original pair, data move and staging held. Preserve v1 history and all learned copies. Wait-fill row 112 Step 2. Keep 124b Dec 18 14:27/14:30/15:29Z and joint 8a/8b armed.
 ▶ **Row 112 B-DECISION-INSTANT-QUOTE · STEP: 2 of 11 open · NEXT STEP: 2 of 11.** Coltrane passed Objective 1 offline preparation Dec 18 05:18:29Z on `fb9ba3c93`, CI `50227206383` 4/4, reply to Discord `1583351995077501051`. Record the digest rider: verify rendered SQL and register restricted custody before use, seal captured bytes before sanitizing. `112-O1-CUSTODY-PREP-20261218` exercised 4/4 synthetic controls. Return on actual serving boot/policy, retained source coverage/drops, real winner/control IDs, installed read plan, 24h linked-evidence ruling and separate read/custody clearance. Keep the final freeze, live/outcome access, shared placement and row 113 held. Review topic `review/analyst-row112-o1-ci-recovery`.
 ▶ **124b KD-225 · STEP: 2 of 11 · RETURN Dec 18 14:27Z preflight for 14:30–15:30Z no-restart capacity-only census.** Register `3bf98aecb`, boundary checks and void rules `74466f92c`; prep end receipt at 15:29Z, review by 16:00Z. Timing, instrumentation and full pilot still held. KD-226 follows 124b close.
 ▶ **Rows 8a B-OPEN-REFUSAL-DURABLE-ROW + 8b B-STALE-BOOK-DEPTH-REFUSAL · STEP: 5 of 11 DONE · NEXT STEP: 6 of 11.** Joint PM slot after NEW row 9j. Change List has the serving-to-shared census and Step 7 obligations. 8a overdue OPEN declaration and stale register await governed placement. 8c follows 8b, then row 156 Step 2 per MASTER_PLAN. Row 8 closed Dec 7. Row 156 r2 `05b0f5de8` Step 1 approved; pack answers and C-1..C-6 at Step 2.
@@ -74,14 +74,14 @@
 ▶ **#1250 Step 8 PROCEED Nov 21** (4db529c28). Stop freshness owed #961/#959 at row 2 Step 11. Kyle owed 151→108 correction. KD-82 → NEW row 172.
 ▶ **Row 2 remaining:** 4c Step 10 recorded Nov 13 (progress §3f); 3n.q8 stalled-store alert and ring-age pending in increment 1. Preserve e473d7da to parent close.
 
-⛔⛔ **THREE THINGS IN FLIGHT — READ THE RECORDS, DO NOT RE-DERIVE:**
-0. ⭐⭐ **TOP PRIORITY: PRICING. `3n` `B-PRICE-SIDE-BY-JOB` r5 — OBJ-7 DONE; `8f` + `8l` DEPLOYED; `8c` `STEP: 7`: full Step-4 PROCEED 01:58Z (F1-F4 closed); LIVE DARK in 5c3b14496 (01:31Z), OFF stamp 'mid' seen in RTB; UI pass + flip wait on Kyle (flip must state flow rate, plan §13). STOPPED 85%.** ⛔ **ORDER: remaining OBJ-8 → xStock fees (CC-B) → reachability (row 4 `F-5`). $0.25 floor STAYS. Governance shadow gate STAYS OFF (Kyle 2026-09-13, recorded at the SQE site).**
-0.a ⛔ **`3n` exit/fill remains one batch, and the durable details live in `…8A_P3_PROGRESS_REPORT.md` plus `…8A_P4C_AUDIT_AND_PLAN.md`.** All P2/P3/P4a/P4b legs are live; P4c rules A-D were read and confirmed. Preserve `gov-openmaxage` alert `1ae9a06b-73a9-4e4f-9a6a-00f03544101e` unacknowledged until close; X3 re-lands after `3n.q8`; a `MAKER_RESTED` line is not a placement — `MAKER_PLACED` is.
+**PRICE-SIDE carry-forward.** Dated priorities are in MASTER_PLAN and the POSITION above. Historical r5/OBJ-8 sequence and receipts: `204bdc84d:.claude/memory/MEMORY_CC_C.md`. Keep $0.25 floor and shadow gate OFF. `3n` exit/fill is one batch; P2/P3/P4a/P4b live and P4c A-D confirmed in `…8A_P3_PROGRESS_REPORT.md` / `…8A_P4C_AUDIT_AND_PLAN.md`. Keep `1ae9a06b-73a9-4e4f-9a6a-00f03544101e` unacked until parent close. X3 after `3n.q8`. `MAKER_PLACED` is the placement receipt.
+
 ⚠️ **`#1026`: GATE EVERY LANGSTON SEND ON `wc -c` < 1990, BEFORE `cc-send`** (a split orphan can wake `coltrane-bot`).
-⚠️ **SUPERSEDED IN PART 2026-10-06 (Kyle, via CC-B): the xStock exit-freshness ROWS and the NOTIFY cut are CC-B's — `B-VENUE-QUIET-ALERTING`, sprint row 3a1. Do not disposition them.**
-✅ **LANE SETTLED 2026-09-13 with CC-B (he verified it at the code): the CLASS is mine — exit-freshness / the shut-vs-impaired discriminator, `#994`, row `3b.f-c`; ordinary `price-skip-paper-*` ROWS are his; an exit-freshness row needing an EXPOSURE CHECK is mine, because that check is my class's operative rule.** ⛔⛔ **MY OLD RULE FOR IT WAS BACKWARDS — “leave active” MUTES IT.** `system-alerts.ts:509` dedups on same-key AND `state !== 'resolved'`, so a NON-RESOLVED row BLOCKS every fresh mint on that key, and the mint site is STRICT EQUALITY on the streak (fires once per streak, never again). Its own comment: **`resolved` is terminal and does NOT block recurrence.** ⇒ **RESOLVE is what re-arms the alarm; ACK and LEAVE-ACTIVE are both suppression.** ★ **An open row silences the next one.**
+**xStock alert ownership.** CC-B owns ordinary `price-skip-paper-*`, the 3a1 rows and NOTIFY cut. CC-C owns #994/3b.f-c shut-vs-impaired and exposure checks. Dedup blocks a same-key mint while its predecessor is unresolved, including ACK; resolve only on the writer’s evidence to re-arm. Original ruling Oct 6 and strict equality control: `204bdc84d:.claude/memory/MEMORY_CC_C.md`.
+
 ⛔ **KYLE 2026-09-07: use the governance skill's LEDGER FORMAT when reporting Step 10 — name every document, strip the folder, keep the name. Not my own table shape.**
-⛔⛔ **THE STALENESS GATE IS THREE TERMS, NOT ONE — my `age AND feed-not-live` was REFUSED and he is right: a term ANDed onto a fail-CLOSED gate can only WIDEN it, and it passes per-symbol subscription death behind a healthy socket.** CELLS: **old+feed-dead → refuse whole-feed · old+feed-live → SUSPICION, NO auto-pass · fresh → transact.** **Term 2 = the SYMBOL'S OWN expected inter-arrival; term 3 = feed liveness as a DISTINCT-SYMBOL COUNT, never recency — one chatty name keeps a gauge green.**
+**Staleness:** old+feed-dead refuses; old+feed-live still requires the symbol’s own expected inter-arrival; fresh can transact. Feed liveness uses distinct symbol count. The rejected age-AND-feed-dead predicate passes a dead symbol behind a healthy feed.
+
 ⚠️ **ALERT `5b2849e0-e586-4fa5-80a7-d851ad7c5702` — MINE, deliberately NOT acked (an ack silences it, `#982`). Fold notify-suppression into `3b.f-c` per `#994` am.1-3; EMIT stays, NOTIFY goes.**
 
 ⭐ **PRICE-SIDE (`3n` `B-PRICE-SIDE-BY-JOB`, delegated to CC-C+Langston) — THE FOUR JOBS, THE RULE AND PER-LEG TRANSACTABILITY LIVE IN THE SHARED `MEMORY.md`; READ THEM THERE, NOT HERE.** **Only what the shared copy lacks:** midpoint is built at the FEED layer (`kraken-v2-translator.ts:73` overwrites v1 `c`); levels set at `signal-orchestrator.ts:2387`/`:2276-2278`; trigger `aee:1503`. **Spreads: median 0.199% crypto / 0.395% xStock, xStock p90 11.784%.** `F-G-2` OBJ-0 lands FIRST.
@@ -95,12 +95,9 @@
 
 ⛔⛔ **KYLE'S STANDING DIRECTIVE: ITERATE TO COMPLETION WITH LANGSTON + SECOND READERS THROUGH THE GOVERNANCE STEP. Step-report blocks only; STOP ONLY for a decision that is HIS.**
 
-⭐ **USE SECOND READERS FOR LOAD-BEARING PIECES AT EVERY PIVOTAL STEP.** ⚠️ **His caution: readers surface incidental nitpicks and sometimes claim wrong things — FOCUS ON LOAD-BEARING, verify, and do not let a retraction reach implementation.** ★ *"I want this to be perfect... it's very late to be noticing we don't have the right prices feeding in. I'd assumed for months that was foundational."*
+**Second readers:** use them for load-bearing claims at pivotal steps and verify their findings before adoption.
 
-✅ **THE xSTOCK PRICING PLAN IS THE LIVE ARTIFACT: `1-system-manual/XSTOCK_PRICING_PLAN.md`** — 6 problems, 6 solutions, the order; **P6 (which price per job) = KYLE'S.** Read it there; do not re-narrate here.
-
-
-
+✅ **XSTOCK_PRICING_PLAN** records the six problems, solutions and order; P6 is Kyle’s decision.
 
 ✅ 3n.q7 inc-2 Step 5 done, Step 6 deploy B, Step 10 resolves 4cae3f6e and bf86001f. PAPER-STANDARD r12 approved (2fd667240), §4 is Kyle’s. #1087 dead arm only with qty-zero fix. Never cancel pending shared CI.
 
@@ -110,7 +107,7 @@
 
 ## STANDING SESSION ITEMS (not dated state — the dated state is the block above)
 **⚠️ AFTER ANY DISPATCH, READ THE INBOX ON THE NEXT WAKE OF ANY KIND.** 
-**⚠️ #1 ON WAKE/COMPACT: RE-ARM THE WAKE WATCHER** — ALIAS **CC-C**, display **“ANALYST Claude”**. **Compaction KILLS it.** Arm the EVENT-ONLY form as a Bash `run_in_background` task (NOT Monitor any more — B-TOKEN-BURN-CUT): `cc-wake-filter.py CC-C --positions` → ssh `cc-wake-follow.py` → `cc-wake-filter.py CC-C --once`, loop until exit 0; it ends on ONE wake, so RE-ARM after every completion. **Liveness = the file `~/.claude/cc-wake-state/CC-C.json.alive`, never TaskList; ONE watcher at a time.** Read each WAKE line, then fetch the full message by id from the inbox.
+**Claude wake watcher:** re-arm one event-only watcher for CC-C after wake/compaction. Verify `~/.claude/cc-wake-state/CC-C.json.alive`, fetch the full inbox row. Exact original pipeline in `204bdc84d:.claude/memory/MEMORY_CC_C.md`.
 
 ## ★★ STANDING LESSONS — the ones that keep re-earning their place
 
