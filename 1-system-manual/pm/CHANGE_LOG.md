@@ -1238,3 +1238,4 @@
 | 2026-12-18T09:55Z | decision | Kyle approved advancing existing #686 before Entry Gate D, with storage necessity, dependency verification and separate handoff review. | KD-248 | - |
 | 2026-12-18T09:55Z | plan | Move ANALYST issue #686 from P19-B-FEEVIABILITY close-out to item 2a before Entry Gate D. Preserve the 124b census and row 112 return. | KD-248 | - |
 | 2026-12-18T09:56Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | KD-248 | 1-system-manual/pm/archive/board/2026-12.md (28f0a98f1) |
+| 2026-12-18T10:20Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | S9 focused analyst infra evidence | 1-system-manual/pm/archive/board/2026-12.md (4a129e401) |
