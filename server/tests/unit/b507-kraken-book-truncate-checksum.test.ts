@@ -86,6 +86,7 @@ describe('#507 Kraken v2 book truncation — the phantom-bid defect', () => {
   const lvl = (p: number, q = 100) => ({ price: p, qty: q }); // NUMBERS — what Kraken actually sends
   function makeAdapter(opts: { truncate: boolean; depth?: number }) {
     const adapter: any = new (KrakenWebSocketAdapter as any)();
+    adapter.bookFleetMode = 'trusted'; // The incumbent book fixtures run after a proved clean boot.
     adapter.mapKrakenPairToInternalSymbol = (p: string) => p;
     adapter.bookDepth.set('ONDO/USD', opts.depth ?? 3);
     if (!opts.truncate) adapter.truncateBook = () => {};

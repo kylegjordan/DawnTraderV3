@@ -27,6 +27,7 @@ type Sent = { method: string; req_id?: number; params?: { channel?: string; symb
 function makeConnectedAdapter() {
   const sent: Sent[] = [];
   const adapter: any = new (KrakenWebSocketAdapter as any)();
+  adapter.bookFleetMode = 'trusted'; // Exercise subscription behavior after a proved clean boot.
   adapter.isConnected = true;
   adapter.ws = { readyState: 1, send: (m: string) => sent.push(JSON.parse(m)) };
   adapter.mapKrakenPairToInternalSymbol = (p: string) => p;

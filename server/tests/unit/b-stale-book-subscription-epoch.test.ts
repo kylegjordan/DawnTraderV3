@@ -17,6 +17,7 @@ const GAP = 1_000;
 
 function makeConnectedAdapter() {
   const adapter: any = new (KrakenWebSocketAdapter as any)();
+  adapter.bookFleetMode = 'trusted'; // Exercise book epochs after a proved clean boot.
   adapter.isConnected = true;
   adapter.ws = { readyState: 1, send: () => undefined };
   adapter.mapKrakenPairToInternalSymbol = (p: string) => p;

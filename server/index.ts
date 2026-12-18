@@ -1704,12 +1704,18 @@ installUnhandledRejectionBackstop();
   });
 
   // Directive 8.8.4-A4.R10R-4: Graceful shutdown for all core services
+  let shutdownStarted = false;
   const shutdownHandler = async (signal: string) => {
+    if (shutdownStarted) return;
+    shutdownStarted = true;
     console.log(`[A4.R10R-4][SHUTDOWN] Received ${signal}, initiating graceful shutdown...`);
     // R1 (B-XSTOCK-BAR-AVAILABILITY): which step was running when shutdown failed.
     let shutdownStep: 'shutdown-archive-handoff' | 'shutdown-after-handoff' = 'shutdown-archive-handoff';
     const shutdownStartedAt = Date.now();
     try {
+      server.close();
+      const { krakenWebSocketAdapter } = await import('./exchanges/kraken/kraken-websocket-adapter.js');
+      krakenWebSocketAdapter.fenceBookFleetShutdown();
       // B-XSTOCK-BAR-AVAILABILITY: this is the shutdown owner that reaches
       // process.exit. Stop intake, drain, and persist the writer handoff here
       // so another signal listener cannot claim success while this one exits
@@ -1718,6 +1724,11 @@ installUnhandledRejectionBackstop();
       await drainArchiveBuffersForShutdown();
       console.log('[B-XSTOCK-BAR-AVAILABILITY][SHUTDOWN] archive handoff persisted');
       shutdownStep = 'shutdown-after-handoff';
+
+      const { SHUTDOWN_BUDGET_MS } = await import('./services/passive-archive/xstock-bar-availability.js');
+      const bookFleet = await krakenWebSocketAdapter.drainBookFleetShutdown(shutdownStartedAt + SHUTDOWN_BUDGET_MS);
+      console.log('[#1226][BOOK_FLEET_SHUTDOWN]', bookFleet);
+      krakenWebSocketAdapter.stop();
 
       // Phase 41F: Shutdown operation queues
       const { shutdownAllQueues } = await import('./utils/operation-queue.js');

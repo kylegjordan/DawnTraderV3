@@ -15,11 +15,15 @@
  * specific timeout under test.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { mkdtemp, readFile, readdir, rmdir, unlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const h = vi.hoisted(() => ({
   sockets: [] as any[],
   addAlert: vi.fn(async (o: any) => ({ id: 'x', ...o })),
   resolveByKey: vi.fn(async () => ['x']),
+  alertFile: undefined as string | undefined,
 }));
 
 vi.mock('ws', async () => {
@@ -41,7 +45,11 @@ vi.mock('ws', async () => {
 
 vi.mock('../../services/system-alerts.js', async (orig) => {
   const real: any = await orig();
-  return { ...real, addAlert: h.addAlert, resolveAlertsByDedupeKey: h.resolveByKey };
+  return {
+    ...real, addAlert: h.addAlert, resolveAlertsByDedupeKey: h.resolveByKey,
+    get ALERTS_FILE() { return h.alertFile ?? real.ALERTS_FILE; },
+    readAllAlerts: () => h.alertFile ? [] : real.readAllAlerts(),
+  };
 });
 
 import axios from 'axios';
@@ -66,6 +74,7 @@ function crcOf(bids: Lvl[], asks: Lvl[], prec = PREC): number {
 
 function makeAdapter(opts: { connected?: boolean } = {}) {
   const adapter: any = new (KrakenWebSocketAdapter as any)();
+  adapter.bookFleetMode = 'trusted'; // The incumbent checksum fixtures start after a proved clean boot.
   const sent: any[] = [];
   adapter.mapKrakenPairToInternalSymbol = (p: string) => p;
   adapter.symbolPrecision.set(SYM, PREC);
@@ -754,6 +763,87 @@ describe('#1226 — book recovery admission and control frames', () => {
     expect(await adapter.requestBookRecheck(SYM, 'cc-a')).toMatchObject({ accepted: true, reason: 'book_subscribe_sent' });
     expect(sendReplacement).toHaveBeenCalledTimes(1);
     expect(adapter.bookTrust.get(SYM).recheck.by).toBe('cc-a');
+  });
+});
+
+describe('#1226 — ordinary start with real boot custody', () => {
+  it('holds a new book until verification, then carries a mismatch through the next boot', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dt-kraken-book-boot-'));
+    h.alertFile = join(root, 'system-alerts.jsonl');
+    const custody = `${h.alertFile}.book-trust-fleet.json`;
+    const state = async () => JSON.parse(await readFile(custody, 'utf8'));
+    const makeBootAdapter = () => {
+      const { adapter, sent } = makeAdapter({ connected: false });
+      adapter.bookFleetMode = 'closed';
+      adapter.normalToKrakenSymbol = (symbol: string) => symbol;
+      adapter.connect = vi.fn(async () => {
+        expect(await state()).toMatchObject({ clean: false, bootId: adapter.bookFleetOwner.bootId });
+        adapter.ws = { readyState: 1, send: (frame: string) => sent.push(JSON.parse(frame)) };
+        adapter.isConnected = true;
+      });
+      return { adapter, sent };
+    };
+    try {
+      const { adapter, sent } = makeBootAdapter();
+      snapshot(adapter);
+      expect(adapter.getBookForFill(SYM)).toBeNull();
+      await adapter.start();
+      expect(adapter.connect).toHaveBeenCalledTimes(1);
+      snapshot(adapter);
+      expect(adapter.getBookForFill(SYM)).toBeNull();
+
+      adapter.subscribeToSymbols([SYM, SYM]);
+      expect(sent.filter((frame) => frame.params?.channel === 'ticker')).toHaveLength(1);
+      expect(bookMsgs(sent, 'subscribe')).toHaveLength(1);
+      adapter.handleV2BookUpdate({ type: 'snapshot', data: [{ symbol: SYM, bids: BIDS, asks: ASKS }] });
+      expect(adapter.getBookForFill(SYM)).toBeNull();
+      snapshot(adapter, BIDS, ASKS, crcOf(BIDS, ASKS) ^ 1);
+      expect(adapter.getBookForFill(SYM)).toBeNull();
+      adapter.symbolPrecision.delete(SYM);
+      snapshot(adapter);
+      expect(adapter.getBookForFill(SYM)).toBeNull();
+      adapter.symbolPrecision.set(SYM, PREC);
+      snapshot(adapter);
+      expect(adapter.getBookForFill(SYM)).not.toBeNull();
+      expect(h.addAlert).not.toHaveBeenCalled();
+
+      badDelta(adapter);
+      expect(adapter.getBookForFill(SYM)).toBeNull();
+      adapter.fenceBookFleetShutdown();
+      snapshot(adapter);
+      expect(adapter.getBookForFill(SYM)).toBeNull();
+      expect(await adapter.drainBookFleetShutdown(Date.now() + 1_000)).toEqual({
+        held: 1, inFlight: 1, pendingWrite: false,
+      });
+      expect(await state()).toMatchObject({ clean: false, holds: [{ symbol: SYM, state: 'suspect' }] });
+      adapter.handleClose(1000, 'test shutdown before clean receipt');
+
+      const replacement = makeBootAdapter().adapter;
+      await replacement.start();
+      expect(await state()).toMatchObject({ clean: false, holds: [{ symbol: SYM, state: 'suspect' }] });
+      snapshot(replacement);
+      expect(replacement.getBookForFill(SYM)).toBeNull();
+      expect(replacement.getBookTrustState(SYM)).toBe('suspect');
+      replacement.handleClose(1000, 'test end');
+    } finally {
+      h.alertFile = undefined;
+      for (const file of await readdir(root)) await unlink(join(root, file));
+      await rmdir(root);
+    }
+  });
+
+  it('returns at the shutdown deadline with unfinished custody marked pending', async () => {
+    vi.useFakeTimers();
+    const { adapter } = makeAdapter();
+    let finishWrite!: () => void;
+    adapter.bookFleetHoldVersion = 1;
+    adapter.bookFleetHoldWriter = new Promise<void>((resolve) => { finishWrite = resolve; });
+    adapter.fenceBookFleetShutdown();
+
+    const inspection = adapter.drainBookFleetShutdown(Date.now() + 500);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(await inspection).toEqual({ held: 0, inFlight: 0, pendingWrite: true });
+    finishWrite();
   });
 });
 

@@ -16,6 +16,7 @@ type Sent = { method: string; params?: Record<string, unknown> };
 function makeConnectedAdapter() {
   const sent: Sent[] = [];
   const adapter: any = new (KrakenWebSocketAdapter as any)();
+  adapter.bookFleetMode = 'trusted'; // Exercise subscription behavior after a proved clean boot.
   adapter.isConnected = true;
   adapter.ws = { readyState: 1, send: (m: string) => sent.push(JSON.parse(m)) };
   return { adapter, sent };
