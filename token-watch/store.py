@@ -1020,15 +1020,18 @@ class DeadSet:
                     ds._extra.add(m)
             else:
                 keys.append(k)
-        keys.sort()
-        out, last = [], None
-        for k in keys:
+        # Consume keys in ascending order while releasing their individual
+        # allocations as the packed buffer grows.
+        keys.sort(reverse=True)
+        packed = bytearray()
+        last = None
+        while keys:
+            k = keys.pop()
             if k != last:
-                out.append(k)
+                packed.extend(k)
                 last = k
-        del keys
-        ds._buf = b"".join(out)
-        ds._n = len(out)
+        ds._buf = packed
+        ds._n = len(packed) // _STRIDE
         return ds
 
     def __contains__(self, mint):
