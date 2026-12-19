@@ -455,3 +455,48 @@ REVIEWER: fresh claim-only read, Dec 12. Independently reproduced 11 distinct la
 Dec 13–16 are follow-through owner reads (NOT RE-READ). On Dec 17 the spend check at 00:00:20 UTC recorded `within`. The observed days miss the registered zero-post-grace criterion. Step 7 and its observation window remain open pending the reviewer’s disposition of the literal criterion, the grace-tail behavior and the next eligible observation. The registered deadline is Dec 20 00:00 UTC and review is due Dec 21 00:00 UTC.
 
 **Re-read recipe for Dec 12.** Use the confirmed `kind=put` rows from `switches.jsonl` that straddle the day. Check `ok` and that `echo_active` matches `requested`. Pair each confirmed OFF echo with the next ON request, joining by interval rather than by wall-clock minute. Count birth rows with `first_seen_at` at or after `responded_at(OFF) + 60 s` and before `requested_at(ON)`, clipped to `[Dec 12 00:00Z, Dec 13 00:00Z)`. Repeat with the ON response as the endpoint to check the acknowledgement gap. For full-minute grading, start at the next minute boundary after OFF plus grace and stop at the last complete minute before ON. For resumption, separately count `[responded_at(ON), responded_at(ON) + 60 s)`. The five-minute ON positive control is `[00:01Z, 00:06Z)`. Use timestamps and counts only in the review record. This check is for the headless controller’s OFF/ON behavior and has no affected browser surface.
+
+### Dec 17 reviewer disposition and next reads
+
+Coltrane ruled at 14:22:50 UTC on request `1583126316138627134` at `2b0b5b35da3ca301a748ed9be486f1185bca739c`. Keep Step 7 and the window open. The Dec 12 independent census missed the literal zero-post-grace criterion. Coltrane verified the installed controller, receiver and config hashes and reproduced the detector boundary with planted arrivals. Four grace-tail arrivals did not trigger it. Moving the fourth into a complete minute containing three others crossed its firing threshold. His account could verify the live hashes and run the installed helper, while the independent census above supplied the birth and switch ledger read. The receiver’s records show ingestion. Source subscription identity is still unverified.
+
+Grade Dec 17, 18 and 19 after each UTC day closes. Carry the last confirmed state in from before midnight and use enough next-day ledger to finish a crossing interval and its first ON minute. Keep request and response instants, matched echoes, retries and failed PUTs in sequence. A repeated matching OFF while already OFF does not restart grace. A failed PUT or timeout is not a confirmed transition. Use a valid GET readback as state evidence at its recorded instant and mark any uncertain boundary ungraded. Count distinct arrivals for each confirmed interval from the OFF response plus 60 seconds inclusive to the ON request exclusive. Report the ON request-to-response gap and the rolling first ON minute separately, and include a known ON positive control. A day without sufficient boundary evidence is ungraded. Preserve exact per-span times and counts for independent re-read.
+
+Next full-day grade is Dec 18 00:00 UTC for Dec 17, with a boundary catch-up if the ongoing span or first ON minute has yet to complete. If no day qualifies by Dec 20 00:00 UTC, record the miss for the Dec 21 00:00 UTC review. Keep the 60-second threshold and registered window in place.
+
+### Dec 19 UTC — Dec 17 and 18 closed-day catch-up
+
+**NOT RE-READ — owner grades.** Read Dec 17 at 23:50:13 UTC on Dec 18, and Dec 18 at 00:01:32 UTC on Dec 19. Used the primary switch ledger before and after each UTC boundary and the retained daily birth records. Repeated matching OFF does not reset grace. Counted distinct (mint, created-at) pairs at first receipt from each OFF echo plus 60 seconds to the next ON request, clipped to day. Kept the ON request-to-echo gap, complete UTC minutes, and the rolling first 60 seconds after the ON echo separate. The first-ON column uses the next day's records when needed and is included in that next day's daily return total. No source subscription identity claim.
+
+| UTC day | Birth file records / distinct keys | Confirmed PUTs / requests | Closed intersecting OFF spans | Spans with post-grace births | Post-grace births / complete-minute births | ON receipts with arrivals in first 60 s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dec 17 | 29,663 / 29,660 | 22/22 | 12 | 4 | 11 / 0 | 11/11 |
+| Dec 18 | 29,843 / 29,842 | 16/16 | 9 | 2 | 3 / 0 | 7/8 |
+
+| UTC date graded | OFF echo | ON request | ON echo | Post-grace | Complete-minute | ON request-to-echo | First rolling ON minute |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: |
+| Dec 17 | 2026-12-16T20:36:22.353111Z | 2026-12-17T00:00:20.867550Z | 2026-12-17T00:00:21.650571Z | 0 | 0 | 0 | 9 |
+| Dec 17 | 2026-12-17T00:18:22.529451Z | 2026-12-17T00:43:20.694977Z | 2026-12-17T00:43:21.490014Z | 2 | 0 | 0 | 11 |
+| Dec 17 | 2026-12-17T02:18:22.530531Z | 2026-12-17T02:43:20.538896Z | 2026-12-17T02:43:21.433886Z | 2 | 0 | 0 | 1 |
+| Dec 17 | 2026-12-17T04:18:22.170769Z | 2026-12-17T04:43:22.258693Z | 2026-12-17T04:43:23.065540Z | 0 | 0 | 0 | 11 |
+| Dec 17 | 2026-12-17T06:18:22.564289Z | 2026-12-17T06:43:21.429905Z | 2026-12-17T06:43:22.253589Z | 0 | 0 | 0 | 2 |
+| Dec 17 | 2026-12-17T08:18:20.736008Z | 2026-12-17T08:43:22.233329Z | 2026-12-17T08:43:23.190454Z | 0 | 0 | 0 | 5 |
+| Dec 17 | 2026-12-17T10:18:20.793601Z | 2026-12-17T10:43:21.437269Z | 2026-12-17T10:43:22.285374Z | 0 | 0 | 0 | 7 |
+| Dec 17 | 2026-12-17T12:18:20.889041Z | 2026-12-17T12:43:20.567795Z | 2026-12-17T12:43:21.500458Z | 0 | 0 | 0 | 4 |
+| Dec 17 | 2026-12-17T14:18:21.707269Z | 2026-12-17T14:43:22.340641Z | 2026-12-17T14:43:23.145723Z | 2 | 0 | 0 | 10 |
+| Dec 17 | 2026-12-17T16:18:20.868431Z | 2026-12-17T16:43:22.199731Z | 2026-12-17T16:43:22.988659Z | 5 | 0 | 0 | 7 |
+| Dec 17 | 2026-12-17T18:18:21.544508Z | 2026-12-17T18:43:22.021050Z | 2026-12-17T18:43:22.825430Z | 0 | 0 | 0 | 5 |
+| Dec 17 | 2026-12-17T19:48:21.484376Z | 2026-12-18T00:00:20.717786Z | 2026-12-18T00:00:21.501151Z | 0 | 0 | 0 | 26 |
+| Dec 18 | 2026-12-17T19:48:21.484376Z | 2026-12-18T00:00:20.717786Z | 2026-12-18T00:00:21.501151Z | 0 | 0 | 0 | 26 |
+| Dec 18 | 2026-12-18T01:32:22.577668Z | 2026-12-18T01:58:21.626340Z | 2026-12-18T01:58:22.336965Z | 0 | 0 | 0 | 6 |
+| Dec 18 | 2026-12-18T03:32:20.617627Z | 2026-12-18T03:58:22.305588Z | 2026-12-18T03:58:23.085364Z | 2 | 0 | 0 | 4 |
+| Dec 18 | 2026-12-18T05:32:20.935300Z | 2026-12-18T05:57:22.298068Z | 2026-12-18T05:57:23.118767Z | 0 | 0 | 0 | 0 |
+| Dec 18 | 2026-12-18T07:32:21.819364Z | 2026-12-18T07:57:22.269933Z | 2026-12-18T07:57:23.216451Z | 0 | 0 | 0 | 2 |
+| Dec 18 | 2026-12-18T09:32:22.114131Z | 2026-12-18T09:58:21.394375Z | 2026-12-18T09:58:22.264194Z | 0 | 0 | 0 | 8 |
+| Dec 18 | 2026-12-18T11:32:21.062458Z | 2026-12-18T11:58:22.316892Z | 2026-12-18T11:58:23.136265Z | 1 | 0 | 0 | 6 |
+| Dec 18 | 2026-12-18T13:32:21.349481Z | 2026-12-18T13:58:21.483132Z | 2026-12-18T13:58:22.215878Z | 0 | 0 | 0 | 2 |
+| Dec 18 | 2026-12-18T15:13:21.248925Z | 2026-12-19T00:00:21.638872Z | 2026-12-19T00:00:22.423568Z | 0 | 0 | 0 | 3 |
+
+Five-minute positive controls after the midnight ON echoes counted 151 births on Dec 17 and 175 on Dec 18. An independent counting expression run by the owner reproduced five Dec 17 late arrivals in the 16:18 UTC span and two Dec 18 late arrivals in the 03:32 UTC span. At Dec 18 05:57:23.118767 UTC the first rolling minute had zero arrivals, and the first complete UTC minute starting 05:58 UTC had 21. Daily allowance truncation was recorded at Dec 17 19:48:21 UTC (29,629 against 29,600 at the tick) and Dec 18 15:13:20 UTC (29,708 against 29,600 at the tick). Both reopened on the next midnight echo. At the Dec 19 rollover the controller showed `on`; `spend_check` was `within` at 00:00:21 UTC. The first-minute control counted three births after the confirmed 00:00:22 UTC echo. The installed controller, receiver, config and liveness files matched all four reviewed blobs at `d9cb93d1d` on the Dec 18 23:53 UTC read.
+
+**Keep Step 7 open.** Both days miss the literal zero-post-grace criterion. Zero arrivals in complete post-grace minutes cannot override it. The Dec 19 day remains in observation through Dec 20 00:00 UTC. Wait for any crossing OFF interval and its first ON minute before final grading. Preserve the Dec 21 00:00 UTC reviewer return and all separate P10/Opening Range conditions.
