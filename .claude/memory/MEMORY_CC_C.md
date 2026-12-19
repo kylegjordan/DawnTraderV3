@@ -46,8 +46,8 @@
 
 ⛔⛔ **KYLE 2026-10-19 (via Langston, binds all): (1) main Dashboard + AI pages OFF-LIMITS unless breaking paper/VTS; (2) NO NEW BATCH unless on Kyle's AGREED list — a find gets ASKED to Kyle, never filed+started; a Langston placement is NOT Kyle's agreement.** My off-list rows 16a (`B-WRITE-TIMEOUT-ORDERING`) and 59g1b (`#1213`) wait for Kyle.
 
-## ★★★ CURRENT POSITION (2026-12-18, S9) — READ FIRST
-▶ **Row 113 B-EXIT-DECISION-RUNG-STAMP · STEP: 2 of 11 · NEXT STEP: 3 of 11.** Scope shared `437a1e6b5`. Coltrane approved the offline method at `ff60058b4` Dec 18 22:25:17Z. Fixture plan and three-ID bounds on `review/analyst-row113-exit-rung-scope`. Return on exact green CI for fixture-plan review, and separate access clearance for identity only. Original attempt linkage, storage choice, freeze and staging remain open.
+## ★★★ CURRENT POSITION (2026-12-19, S9) — READ FIRST
+▶ **KD-71 STOP 00:35Z · Row 113 B-EXIT-DECISION-RUNG-STAMP · STEP: 2 of 11 · NEXT STEP: 3 of 11.** Resume on Kyle's explicit release. Reopen workflow-02 and read Coltrane's ruling on Discord `1583643579941785754`, exact fixture plan `558072648`, CI `50411895257` 4/4. Apply any offline riders. A5's three-ID draft awaits separate identity-read clearance. Attempt links, storage, freeze and staging remain open. Scope shared `437a1e6b5`.
 ▶ **124b KD-225 · STEP: 2 of 11.** Capacity closed at `92ae6eefc`; offline placed at `507d47a8d`. Return on cleared timing/observer and cleanup gates. KD-226 follows full close.
 ▶ **#686 Step 5** custody and D/fallback held. **Row 112 Step 2** return on serving, policy, source-retention and custody proofs at `70d6eebce`.
 ▶ **Rows 8a B-OPEN-REFUSAL-DURABLE-ROW + 8b B-STALE-BOOK-DEPTH-REFUSAL · STEP: 5 of 11 DONE · NEXT STEP: 6 of 11.** Joint PM slot after NEW row 9j. Change List has the serving-to-shared census and Step 7 obligations. 8a overdue OPEN declaration and stale register await governed placement. 8c follows 8b, then row 156 Step 2 per MASTER_PLAN. Row 8 closed Dec 7. Row 156 r2 `05b0f5de8` Step 1 approved; pack answers and C-1..C-6 at Step 2.
