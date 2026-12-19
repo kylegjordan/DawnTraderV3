@@ -13,10 +13,11 @@ owns the numbered evidence, A41 maps both architecture documents and A42 pins th
 The table below keeps those numbering and ownership boundaries.
 
 Four records carry a verified prior removal of the named limb, with surviving components preserved.
-The other 30 have an existing governed disposition or evidence still needed. This handoff recommends no
-new after-live deferrals. Send unresolved isolation and confirmed dependencies through PM's KD-16 decision
-path, with existing owner commitments and placements in force until that decision. The handoff changes
-no running system, removes no code and grants no observation or data access.
+The other 30 have an existing governed disposition or evidence still needed. KD-16 requires before-live
+removal of dead or one-time code whose isolation from paper and live trading cannot be established.
+Send unresolved cases and confirmed dependencies to PM for that before-live decision path. Preserve
+existing owner commitments and separately approved placements, including KD-117 below. This handoff
+proposes no new deferrals, changes no running system, removes no code and grants no data access.
 
 ## Placement and evidence for each intake record
 
@@ -31,7 +32,7 @@ no running system, removes no code and grants no observation or data access.
 | 7 | Row 84a #1236 one-time VTS file purge · OLD | Shared maintenance route can rewrite retained files and reset rolling results | Same shared file and state boundary | Retain row 84a and its authority. Verify the installed and external caller population without invoking the purge. A28. |
 | 8 | #1086 guardrail-policy residue · ANALYST | Legacy helper has no tracked direct invocation. Canonical controls and classifier survive. | Installed rule inputs and consumers ungraded | Preserve 4.b2 handoff and active classifiers. Establish actual edges in both modes. A21. |
 | 9 | AI Chat Removal residual · ANALYST | Registered conversation route. Watchlist callback needs populated cards. | Same source path, serving and cache effects open | Keep the existing residual scope and earlier trade-action retirement. Confirm mounted use and retained data before changing either. A31. |
-| 10 | #1267 user-link census · NEW | Present rows and writer use open | Present rows and writer use open | Preserve approved KD-117 placement. Require visible catalog rows, grants and actual readers and writers for any change. A33. |
+| 10 | #1267 user-link census · NEW | Present rows and writer use open | Present rows and writer use open | KD-117 places NEW's census and any subsequent enforcement after live. Row 78 assigns no isolation grade. Require visible catalog rows, grants and actual readers and writers for any change. A33. |
 | 11 | #1264 AI Brief residue · NEW | Prior schedule shutdown verified. Manual and history paths registered in source. | Shared routes, serving use open | Preserve existing after-live placement and history. Separate the remaining reads from the CLE input and the previous badge evidence. A32. |
 | 12 | #1263 leftover enum values · ANALYST | Residual labels traced in source and archived catalog, runtime use open | Same shared labels, actual consumers ungraded | Preserve approved after-live residue and active canonical regime and typed-cost work. Require current writer and population witness. A34. |
 | 13 | January Limb Cleanup · ANALYST | SQL restart reader already removed. Separate file timer, ranking and DSE reads remain open. | Same source boundary. Historical paper-mode replay gives no live grade. | Resolve the named helper and phase 2 rows with ANALYST and OLD. Preserve current telemetry under KD-142. A35. |
@@ -42,11 +43,11 @@ no running system, removes no code and grants no observation or data access.
 | 18 | #154 ARM constructor argument · ledger OLD | Constructor argument removed, independent ranked allocation and retained history remain | Same source, serving coverage open | **Carry verified prior removal** `e3a22c15a`. Preserve allocation and file compatibility. A36. |
 | 19 | #518 commented guardrail block · NEW | Wrapper reached, old commented body inert | Same tested source boundary, actual installed callers open | Preserve the Phase 20 decision, settings, active wrapper and outcomes. A21. |
 | 20 | #528 bespoke trades screen · NEW | Paper query and event refresh run in fixture, preserving venue-quiet display | Paper query/refresh disabled and placeholder shown. Shared hooks and cache adaptation still ran in fixture. | **Carry verified prior removal** `a8dc548de` and P19-B8.7. Preserve shared behavior and require separate actual traffic and cache evidence for further changes. A36/A39. |
-| 21 | #537 freshness monitor · intake NEW | Current invocation and output effects open | Same evidence gap | Retain governed direct use under #441 and `c65813bcd`. Verify exact installed invocation, report and downstream consumers. A19. |
+| 21 | #537 freshness monitor · intake NEW | Current invocation and output effects open | Same evidence gap | Keep the `RETAIN_GOVERNED_DIRECT` disposition under #441 and `c65813bcd`. Verify the installed invocation, report and downstream consumers. A19. |
 | 22 | #625 governance deadline keys · NEW | Indirect deployment dependency through checker and alerts | Same deployment dependency | Preserve true overdue and correct clearing paths. Require exact installed checker and retained-key use. A23. |
 | 23 | #686 learned weights · ANALYST | Existing preservation dependency in status, writer and scheduler | Same shared dependency | Retain KD-248 pre-D preservation handoff and obtain its independent allowed acceptance. A38. |
 | 24 | #917 legacy Asset Capabilities · ANALYST | Mode-independent authenticated reads and manual sync, separate from venue grid | Same registered path. Current rows and outside callers open. | Preserve F-G-1 sequence and both controls. Grade the legacy upsert and sizing refresh separately from the live grid. A37. |
-| 25 | Orphan Root Scanner · original ANALYST, successor NEW | Old copies removed. Current FX5 remains connected in source. | Same source. Previous boot proof applies to its exact build. | **Carry verified prior removal** `ad01f5339` and absorbed row 2a0d. Preserve FX5 and the duplicate-clock fence. A36. |
+| 25 | Orphan Root Scanner · original ANALYST, successor NEW | Old copies removed. Current FX5 remains connected in source. | Same source. Previous boot proof applies to its exact build. | **Carry verified prior removal** `5674c012b`, release `ad01f5339`, absorbed row 2a0d. Preserve FX5 and the duplicate-clock fence. A36. |
 | 26 | Scanner Dedupe Dead Table · ANALYST | Legacy table and active filter pool both reach the source decision. Current rows open. | Same source and coverage limit | Preserve active pool. Require current writer and reader population. Keep entry 1's manual close separate. A24/A30. |
 | 27 | §16.2 storage isolation · unassigned in intake | Connected legacy storage example | Remaining domains and installed live effects open | Freeze exact domains and obtain owner through PM. Preserve §21.4.3 sequence. A26. |
 | 28 | §16.3 schema simplification · unassigned in intake | Connected legacy reports and storage operations | Shared schema, exact live use ungraded | Freeze actual tables, enum and migration history. Require custody, restore and role-scoped caller evidence. A26. |
@@ -81,6 +82,8 @@ to the four verified prior removals, ask Coltrane to independently derive one co
 scope limit and one remaining evidence gap from the pinned source. A duplicated or missing intake
 record, a claim of isolation without positive controls in both modes, or a proposed change to an
 existing owner or placement without the applicable decision fails the handoff.
+
+REVIEWER: e108b0927 handoff and approved 2ebf5d510 pre-audit · Do the 34 records preserve the intake and governed dispositions? · Clarify KD-16 fallback, KD-117 placement, #537 classification and the removal/release distinction · re-derived y from DECISIONS.md KD-16/KD-117, A19/A33/A36 and removal 5674c012b before release ad01f5339.
 
 Keep P10's Dec 19 00:02:01 and 00:12 UTC natural readbacks, row 19b observation, and row 19c's
 installed-reader, database-owner and cleared-slot conditions. Prioritize those protected returns.
