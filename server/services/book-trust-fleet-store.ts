@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir, open, readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { normalizeToInternalSymbol } from '../markets/kraken-symbol-resolver.js';
 import { withAlertFileLock } from './system-alert-file-lock.mjs';
@@ -15,6 +16,42 @@ const holdSchema = z.object({
   reason: z.string().nullable(),
   legacyKeys: z.array(z.string()),
 }).strict();
+const confirmationSchema = z.object({
+  id: z.string().uuid(),
+  symbol: holdSchema.shape.symbol,
+  episodeStartIso: instant,
+  confirmedAt: instant,
+  reason: z.string().min(1),
+  ours: z.number().int().nullable(),
+  theirs: z.number().int().nullable(),
+  precision: z.object({ price: z.number().int().nonnegative(), qty: z.number().int().nonnegative() }).strict().nullable(),
+  mismatches: z.number().int().nonnegative(),
+  resyncs: z.number().int().nonnegative(),
+  subscribeRejected: z.number().int().nonnegative(),
+  unsubscribeRejected: z.number().int().nonnegative(),
+}).strict();
+const recoverySchema = z.object({
+  at: instant,
+  checksum: z.number().int(),
+  by: z.string().min(1),
+}).strict();
+const memberSchema = z.object({ confirmation: confirmationSchema, recovery: recoverySchema.nullable() }).strict();
+const fleetSchema = z.object({
+  alertId: z.string().uuid(),
+  openedAt: instant,
+  revision: z.number().int().positive().safe(),
+  members: z.array(memberSchema).min(1),
+}).strict().superRefine(({ members }, context) => {
+  const ids = new Set(members.map(({ confirmation }) => confirmation.id));
+  const unresolved = members.filter(({ recovery }) => !recovery);
+  const heldSymbols = new Set(unresolved.map(({ confirmation }) => confirmation.symbol));
+  const invalidTime = members.some(({ confirmation, recovery }) =>
+    Date.parse(confirmation.confirmedAt) < Date.parse(confirmation.episodeStartIso)
+    || (recovery && Date.parse(recovery.at) < Date.parse(confirmation.confirmedAt)));
+  if (ids.size !== members.length || heldSymbols.size !== unresolved.length || invalidTime) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: 'Inconsistent fleet member history' });
+  }
+});
 const custodySchema = z.object({
   version: z.literal(1),
   activationId: z.string().uuid(),
@@ -22,14 +59,19 @@ const custodySchema = z.object({
   bootId: z.string().uuid(),
   clean: z.boolean(),
   holds: z.array(holdSchema),
-}).strict().superRefine(({ clean, holds }, context) => {
+  fleet: fleetSchema.nullable().default(null),
+}).strict().superRefine(({ clean, holds, fleet }, context) => {
   const symbols = new Set(holds.map(({ symbol }) => symbol));
-  if (symbols.size !== holds.length || (clean && holds.length > 0)) {
+  if (symbols.size !== holds.length || (clean && (holds.length > 0 || fleet))) {
     context.addIssue({ code: z.ZodIssueCode.custom, message: 'Inconsistent fleet holds' });
   }
 });
 
 export type BookFleetHold = z.infer<typeof holdSchema>;
+export type BookFleetEvent =
+  | { kind: 'confirmed'; confirmation: z.input<typeof confirmationSchema> }
+  | { kind: 'recovered'; id: string; recovery: z.input<typeof recoverySchema> };
+type FleetEpisode = z.infer<typeof fleetSchema>;
 type BookFleetCustody = z.infer<typeof custodySchema>;
 type LegacyAlert = Pick<SystemAlert, 'dedupe_key' | 'metadata' | 'state'>;
 
@@ -40,6 +82,9 @@ export interface BookFleetBoot {
 }
 
 export class BookFleetCustodyFault extends Error {}
+
+const FLEET_KEY_PREFIX = 'book-trust-fleet:';
+const FLEET_SOURCE = 'book-trust-fleet-guard';
 
 function pathsFor(ledger: string) {
   const prefix = `${resolve(ledger)}.book-trust-fleet`;
@@ -52,6 +97,24 @@ async function readOptional(path: string): Promise<string | null> {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw error;
+  }
+}
+
+// A retry can see a rename whose directory sync failed. Confirm those bytes
+// without replacing a file that has already reached its intended revision.
+async function flushVisibleRevision(path: string): Promise<void> {
+  const file = await open(path, 'r+');
+  try {
+    await file.sync();
+  } finally {
+    await file.close();
+  }
+  if (process.platform !== 'linux') return;
+  const parent = await open(dirname(path), 'r');
+  try {
+    await parent.sync();
+  } finally {
+    await parent.close();
   }
 }
 
@@ -102,6 +165,10 @@ export async function beginBookFleetBoot(ledger: string, readLegacyAlerts: () =>
   await mkdir(dirname(paths.custody), { recursive: true });
   return withAlertFileLock(ledger, async () => {
     const prior = await readCustody(paths);
+    if (prior?.fleet) {
+      await flushVisibleRevision(paths.custody);
+      await projectFleetAlert(ledger, prior.fleet);
+    }
     const holds = mergeLegacyHolds(prior?.holds ?? [], readLegacyAlerts());
     const next = custodySchema.parse({
       version: 1,
@@ -110,6 +177,7 @@ export async function beginBookFleetBoot(ledger: string, readLegacyAlerts: () =>
       bootId: randomUUID(),
       clean: false,
       holds,
+      fleet: prior?.fleet ?? null,
     });
     // A surviving activation record makes missing custody an explicit fault.
     // Losing the process between these writes must not silently bootstrap an empty store.
@@ -123,7 +191,9 @@ export async function beginBookFleetBoot(ledger: string, readLegacyAlerts: () =>
   });
 }
 
-export async function saveBookFleetHolds(ledger: string, bootId: string, holds: BookFleetHold[]): Promise<void> {
+export async function saveBookFleetHolds(
+  ledger: string, bootId: string, holds: BookFleetHold[], events: readonly BookFleetEvent[] = [],
+): Promise<void> {
   const paths = pathsFor(ledger);
   await withAlertFileLock(ledger, async () => {
     const current = await readCustody(paths);
@@ -131,9 +201,138 @@ export async function saveBookFleetHolds(ledger: string, bootId: string, holds: 
       throw new BookFleetCustodyFault('Book Trust Fleet Guard hold writer no longer owns the boot');
     }
     const ordered = z.array(holdSchema).parse(holds).sort((a, b) => a.symbol.localeCompare(b.symbol));
+    const fleet = applyFleetEvents(current.fleet, events);
     const sameHolds = JSON.stringify(current.holds) === JSON.stringify(ordered);
-    if (sameHolds) return;
-    const next = custodySchema.parse({ ...current, revision: current.revision + 1, holds: ordered });
-    await writeDurably(paths.custody, JSON.stringify(next));
+    if (!sameHolds || fleet !== current.fleet) {
+      const next = custodySchema.parse({ ...current, revision: current.revision + 1, holds: ordered, fleet });
+      await writeDurably(paths.custody, JSON.stringify(next));
+    } else {
+      await flushVisibleRevision(paths.custody);
+    }
+    if (fleet) await projectFleetAlert(ledger, fleet);
   });
+}
+
+function applyFleetEvents(current: FleetEpisode | null, events: readonly BookFleetEvent[]): FleetEpisode | null {
+  let fleet = current;
+  for (const event of events) {
+    if (event.kind === 'confirmed') {
+      const confirmation = confirmationSchema.parse(event.confirmation);
+      const previous = fleet?.members.find((member) => member.confirmation.id === confirmation.id);
+      if (previous) {
+        if (JSON.stringify(previous.confirmation) !== JSON.stringify(confirmation)) {
+          throw new BookFleetCustodyFault('Book Trust Fleet Guard confirmation evidence differs');
+        }
+        continue;
+      }
+      const member = { confirmation, recovery: null };
+      fleet = fleet
+        ? { ...fleet, revision: fleet.revision + 1, members: [...fleet.members, member] }
+        : { alertId: randomUUID(), openedAt: confirmation.confirmedAt, revision: 1, members: [member] };
+    } else {
+      const recovery = recoverySchema.parse(event.recovery);
+      const member = fleet?.members.find(({ confirmation }) => confirmation.id === event.id);
+      if (!fleet || !member) throw new BookFleetCustodyFault('Book Trust Fleet Guard recovery has no confirmed member');
+      if (member.recovery) {
+        if (JSON.stringify(member.recovery) !== JSON.stringify(recovery)) {
+          throw new BookFleetCustodyFault('Book Trust Fleet Guard recovery evidence differs');
+        }
+        continue;
+      }
+      fleet = {
+        ...fleet,
+        revision: fleet.revision + 1,
+        members: fleet.members.map((item) => item === member ? { ...item, recovery } : item),
+      };
+    }
+  }
+  return fleet === current ? current : fleetSchema.parse(fleet);
+}
+
+async function projectFleetAlert(ledger: string, fleet: FleetEpisode): Promise<void> {
+  let raw: Buffer;
+  try {
+    raw = await readFile(ledger);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    raw = Buffer.alloc(0);
+  }
+  const key = FLEET_KEY_PREFIX + fleet.alertId;
+  let previous: { row: SystemAlert; start: number; end: number } | undefined;
+  let start = 0;
+  while (start < raw.length) {
+    const newline = raw.indexOf(10, start);
+    const end = newline < 0 ? raw.length : newline;
+    const line = raw.toString('utf8', start, end);
+    let row: SystemAlert | null = null;
+    try {
+      row = JSON.parse(line);
+    } catch {
+      if (line.includes(fleet.alertId)) {
+        throw new BookFleetCustodyFault('Book Trust Fleet Guard ledger has unreadable bytes for this fleet');
+      }
+    }
+    if (row?.id === fleet.alertId || row?.dedupe_key === key) {
+      if (previous || row.id !== fleet.alertId || row.dedupe_key !== key || row.schema_version !== 1
+        || row.metadata?.source !== FLEET_SOURCE || (row.state !== 'active' && row.state !== 'scheduled')) {
+        throw new BookFleetCustodyFault('Book Trust Fleet Guard ledger identity differs');
+      }
+      previous = { row, start, end };
+    } else if (row?.metadata?.source === FLEET_SOURCE && row.state !== 'resolved') {
+      throw new BookFleetCustodyFault('Book Trust Fleet Guard ledger has a different open fleet');
+    }
+    start = end + 1;
+  }
+
+  const revision = previous?.row.metadata.fleet_revision;
+  if (previous && (typeof revision !== 'number' || !Number.isSafeInteger(revision)
+    || revision < 1 || revision > fleet.revision)) {
+    throw new BookFleetCustodyFault('Book Trust Fleet Guard ledger revision differs');
+  }
+  if (revision === fleet.revision) {
+    if (!isDeepStrictEqual(previous?.row.metadata.fleet_members, fleet.members)) {
+      throw new BookFleetCustodyFault('Book Trust Fleet Guard ledger member history differs at the same revision');
+    }
+    await flushVisibleRevision(ledger);
+    return;
+  }
+
+  const held = fleet.members.filter(({ recovery }) => !recovery).length;
+  const row: SystemAlert = {
+    ...(previous?.row ?? {
+      schema_version: 1,
+      id: fleet.alertId,
+      created_at: fleet.openedAt,
+      triggers_at: fleet.openedAt,
+      fired_at: null,
+      acknowledged_at: null,
+      acknowledged_by: null,
+      resolved_at: null,
+      resolved_by_claimed: null,
+      resolved_by_transport: null,
+      resolution_evidence: null,
+      state: 'scheduled',
+      category: 'breakage',
+      severity: 'warning',
+      recurrence_interval_seconds: null,
+      dedupe_key: key,
+    }),
+    title: 'Kraken crypto order book trust holds',
+    body: `${held} crypto order book(s) held after failing checksum verification. `
+      + `${fleet.members.length} confirmed member occurrence(s) are retained for this alert. `
+      + 'Fresh ticker and poll prices remain independently eligible.',
+    metadata: {
+      ...previous?.row.metadata,
+      source: FLEET_SOURCE,
+      fleet_revision: fleet.revision,
+      fleet_members: fleet.members,
+    },
+  };
+  const bytes = Buffer.from(JSON.stringify(row));
+  if (previous) {
+    await writeDurably(ledger, Buffer.concat([raw.subarray(0, previous.start), bytes, raw.subarray(previous.end)]));
+  } else {
+    const separator = raw.length && raw.at(-1) !== 10 ? '\n' : '';
+    await writeDurably(ledger, Buffer.concat([raw, Buffer.from(separator), bytes, Buffer.from('\n')]));
+  }
 }

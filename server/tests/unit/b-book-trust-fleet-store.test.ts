@@ -1,12 +1,58 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, readdir, rmdir, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rmdir, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { beginBookFleetBoot, saveBookFleetHolds, type BookFleetHold } from '../../services/book-trust-fleet-store.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beginBookFleetBoot, saveBookFleetHolds, type BookFleetEvent, type BookFleetHold } from '../../services/book-trust-fleet-store.js';
+import type { SystemAlert } from '../../services/system-alerts.js';
+
+const faults = vi.hoisted(() => ({ afterReplace: null as string | null, flush: null as string | null }));
+vi.mock('../../services/watchdog-alert-store.mjs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../services/watchdog-alert-store.mjs')>();
+  return {
+    ...actual,
+    async writeDurably(path: string, bytes: Buffer | string) {
+      await actual.writeDurably(path, bytes);
+      if (path === faults.afterReplace) throw new Error('test failure after replace');
+    },
+  };
+});
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>();
+  return {
+    ...actual,
+    async open(...args: Parameters<typeof actual.open>) {
+      const handle = await actual.open(...args);
+      if (args[0] === faults.flush && args[1] === 'r+') {
+        handle.sync = async () => { throw new Error('test durability sync failure'); };
+      }
+      return handle;
+    },
+  };
+});
 
 const EPISODE = '2026-12-18T21:44:00.000Z';
-const independent = JSON.stringify({ id: randomUUID(), state: 'scheduled' }) + '\n';
+const independent = JSON.stringify({
+  schema_version: 1,
+  id: randomUUID(),
+  state: 'scheduled',
+  category: 'breakage',
+  severity: 'warning',
+  created_at: EPISODE,
+  triggers_at: EPISODE,
+  fired_at: null,
+  acknowledged_at: null,
+  acknowledged_by: null,
+  resolved_at: null,
+  resolved_by_claimed: null,
+  resolved_by_transport: null,
+  resolution_evidence: null,
+  recurrence_interval_seconds: null,
+  dedupe_key: 'independent-test-warning',
+  title: 'Independent warning control',
+  body: 'Preserve this row through fleet projection.',
+  metadata: {},
+} satisfies SystemAlert) + '\n';
 let root: string;
 let ledger: string;
 let custody: string;
@@ -19,6 +65,8 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  faults.afterReplace = null;
+  faults.flush = null;
   for (const file of await readdir(root)) await unlink(join(root, file));
   await rmdir(root);
 });
@@ -83,5 +131,132 @@ describe('Book Trust Fleet Guard boot custody', () => {
     const next = await beginBookFleetBoot(ledger, readNoLegacy);
     expect(next.bootId).not.toBe(initialization.bootId);
     expect(next).toMatchObject({ verifyUnknown: true, holds: [] });
+  });
+});
+
+function confirm(symbol: string, confirmedAt = EPISODE): Extract<BookFleetEvent, { kind: 'confirmed' }> {
+  return {
+    kind: 'confirmed',
+    confirmation: {
+      id: randomUUID(), symbol, episodeStartIso: confirmedAt, confirmedAt,
+      reason: 'snapshot_mismatch', ours: 123, theirs: 456, precision: { price: 2, qty: 6 },
+      mismatches: 2, resyncs: 1, subscribeRejected: 0, unsubscribeRejected: 0,
+    },
+  };
+}
+
+describe('Book Trust Fleet Guard alert projection', () => {
+  const neighbor = Buffer.concat([Buffer.from(independent), Buffer.from([0xff, 10])]);
+  const projected = async () => {
+    const bytes = await readFile(ledger);
+    expect(bytes.subarray(0, neighbor.length)).toEqual(neighbor);
+    return JSON.parse(bytes.subarray(neighbor.length).toString('utf8'));
+  };
+
+  it('repairs a missing projection after custody committed, and replays the same ID on the next boot', async () => {
+    const first = await beginBookFleetBoot(ledger, readNoLegacy);
+    const event = confirm(hold.symbol);
+    await unlink(ledger);
+    await mkdir(ledger);
+    try {
+      await expect(saveBookFleetHolds(ledger, first.bootId, [hold], [event])).rejects.toMatchObject({ code: 'EISDIR' });
+    } finally {
+      await rmdir(ledger);
+    }
+    const saved = JSON.parse(await readFile(custody, 'utf8'));
+    expect(saved).toMatchObject({
+      fleet: { revision: 1, members: [{ confirmation: event.confirmation, recovery: null }] },
+    });
+
+    await writeFile(ledger, neighbor);
+    const next = await beginBookFleetBoot(ledger, readNoLegacy);
+    expect(next.holds).toEqual([hold]);
+    const row = await projected();
+    expect(row).toMatchObject({
+      id: saved.fleet.alertId, state: 'scheduled', metadata: { fleet_revision: 1, fleet_members: saved.fleet.members },
+    });
+    await saveBookFleetHolds(ledger, next.bootId, [hold], [event]);
+    await beginBookFleetBoot(ledger, readNoLegacy);
+    expect(await projected()).toEqual(row);
+  });
+
+  it('repairs a stale row in place with all occurrences and refuses ahead or conflicting history', async () => {
+    const { bootId } = await beginBookFleetBoot(ledger, readNoLegacy);
+    const first = confirm('SOL/USD');
+    const second = confirm('ETH/USD');
+    const repeated = confirm('SOL/USD', '2026-12-18T21:46:00.000Z');
+    const recovery = { at: '2026-12-18T21:45:00.000Z', checksum: 456, by: 'codex-b' };
+    await writeFile(ledger, neighbor);
+    await saveBookFleetHolds(ledger, bootId, [hold], [first]);
+    const initial = await projected();
+    await saveBookFleetHolds(ledger, bootId, [hold], [
+      second, { kind: 'recovered', id: first.confirmation.id, recovery }, repeated,
+    ]);
+
+    const stale = {
+      ...initial, state: 'active', fired_at: recovery.at, metadata: { ...initial.metadata, operator_note: 'retain' },
+    };
+    const replaceProjection = (row: typeof stale) => writeFile(ledger, Buffer.concat([
+      neighbor, Buffer.from(JSON.stringify(row) + '\n'),
+    ]));
+    await replaceProjection(stale);
+    await beginBookFleetBoot(ledger, readNoLegacy);
+    const repaired = await projected();
+    expect(repaired).toMatchObject({
+      id: initial.id, state: 'active', fired_at: recovery.at,
+      metadata: {
+        fleet_revision: 4, operator_note: 'retain', fleet_members: [
+          { confirmation: first.confirmation, recovery }, { confirmation: second.confirmation, recovery: null },
+          { confirmation: repeated.confirmation, recovery: null },
+        ],
+      },
+    });
+    const before = await readFile(custody);
+    for (const metadata of [
+      { ...repaired.metadata, fleet_revision: 5 },
+      { ...repaired.metadata, fleet_members: repaired.metadata.fleet_members.slice(1) },
+    ]) {
+      await replaceProjection({ ...repaired, metadata });
+      await expect(beginBookFleetBoot(ledger, readNoLegacy)).rejects.toThrow(/ledger (revision|member history) differs/);
+      expect(await readFile(custody)).toEqual(before);
+      expect((await projected()).metadata).toEqual(metadata);
+    }
+    const partial = Buffer.concat([neighbor, Buffer.from(`{"id":"${initial.id}",\n`)]);
+    await writeFile(ledger, partial);
+    await expect(beginBookFleetBoot(ledger, readNoLegacy)).rejects.toThrow('unreadable bytes for this fleet');
+    expect(await readFile(ledger)).toEqual(partial);
+    expect(await readFile(custody)).toEqual(before);
+  });
+
+  it('serializes competing member writes into one fleet row and preserves both confirmations', async () => {
+    const { bootId } = await beginBookFleetBoot(ledger, readNoLegacy);
+    const events = [confirm('SOL/USD'), confirm('ETH/USD')];
+    const holds = events.map(({ confirmation }) => ({ ...hold, symbol: confirmation.symbol }));
+    await writeFile(ledger, neighbor);
+    await Promise.all(events.map((event) => saveBookFleetHolds(ledger, bootId, holds, [event])));
+    const row = await projected();
+    expect(row.metadata).toMatchObject({
+      fleet_revision: 2,
+      fleet_members: expect.arrayContaining(events.map(({ confirmation }) => ({ confirmation, recovery: null }))),
+    });
+    const current = JSON.parse(await readFile(custody, 'utf8'));
+    expect(current.fleet.alertId).toBe(row.id);
+  });
+
+  it('requires a durability sync before accepting visible bytes from an interrupted replacement', async () => {
+    const { bootId } = await beginBookFleetBoot(ledger, readNoLegacy);
+    const event = confirm(hold.symbol);
+    await writeFile(ledger, neighbor);
+    faults.afterReplace = ledger;
+    await expect(saveBookFleetHolds(ledger, bootId, [hold], [event])).rejects.toThrow('test failure after replace');
+    const rowAfterReplace = await projected();
+    expect(rowAfterReplace.metadata.fleet_revision).toBe(1);
+
+    faults.afterReplace = null;
+    faults.flush = ledger;
+    await expect(saveBookFleetHolds(ledger, bootId, [hold], [event])).rejects.toThrow('test durability sync failure');
+    faults.flush = null;
+    await saveBookFleetHolds(ledger, bootId, [hold], [event]);
+    expect(await projected()).toEqual(rowAfterReplace);
   });
 });
