@@ -3,13 +3,14 @@
 > Per-session notebook (cap 10 KB; rules file + this ≤ 18 KB). Rules: `1-system-manual/PM_CLAUDE_RULES.md`. Startup prompt: `Claude Comms and Packages/PM_CLAUDE_STARTUP_PROMPT.md`. Clone: `C:\DawnTraderV3-pm`. Records: `1-system-manual/pm/` (DECISIONS.md, reviews/).
 
 # ▶▶ CURRENT POSITION — READ FIRST
-- **USAGE STOP SENT 2026-12-14T03:30Z at 86%** (resets 12-17 23:00Z). Paused, restore exactly: (a) four sessions told 03:29Z; (b) `crew-switch langston off` 03:30:46Z; (c) scheduled tasks disabled: freshness-log-review, transcript-bloat-check, daily-claude-currency-check (wake-watcher-heartbeat stays OFF, KD-231; cashflow-workbench-gardening is another project, left on); (d) guard cron 6ada3abb deleted; PM watcher not re-armed. Staging: no deploy running 03:31Z. Owed at resume: NEW row 99a pre-audit 3f88e4dc4 sent to Langston 03:28Z; re-send it. Stop lines from sessions: collect.
+- Archived 2026-12-19 · claude-stop-1214-closed → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-17 · infra-owes-1213 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-13 · restart-1213 → `1-system-manual/pm/archive/memory/2026-12.md`
 - **OPEN from 12-10/12-13 (full entry archived resumed-1210-1213):** scheduled tasks on; guard cron 6ada3abb :17. B-WORKFLOW-TRIM owes pre-audit r3 OBJ-7 M-1..M-5 before Step 7. T18 next: seeded control, F-1..F-4, H-F1, -Send switch-on (C-1), rename L11/H9 -> L22/H10. 350k LANDED 86ff3e089, fix CONFIRMED 8ed2ea34e (KD-233); (d) design change list owed. Alert c89ccf67 mine (close only).
 - Archived 2026-12-13 · resumed-1210-1213 → `1-system-manual/pm/archive/memory/2026-12.md`
 - **S9 Codex on duty (2026-12-17T13:30:50Z).** Four builders resumed, hourly heartbeat active. Close Merge KD-243 scope approved (59ef3c4eb), Step 2. Trim r12 receipt design PROCEED (Coltrane 15:36Z); Steps 4/8 held for exact implementation and legacy reconciliation. KD-245/246/247 ACKs verified. S9 push hold lifted after a3cad1604/f8854ea88 4/4 (50066688385/50071077122). Entry Gate staging gates remain. See SESSION_LOG S9. Owed KD-234/238/241 wording into EDGE_FINDING_METHOD; next m21.
 - **Dec 18 S9 nudges (UTC):** INFRA 16:43/18:36/20:31/21:31 (78); NEW 17:05/18:19/22:24/23:31 (#1226); ANALYST 18:31 (124b), 23:32 (113); OLD 20:27/21:30/22:33/23:33 (19a). Results in STALL_AND_DRIFT_LOG.
+- **Dec 19 S9 nudges (UTC):** NEW 00:32 (#1226), ANALYST 00:32 (113). Visible resumes and OLD alert relay in STALL_AND_DRIFT_LOG.
 - Archived 2026-12-18 · s9-pickups-1218-1504 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-18 · s9-pickups-1218-1349 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-17 · analyst-8a8b-slot-1213 → `1-system-manual/pm/archive/memory/2026-12.md`
