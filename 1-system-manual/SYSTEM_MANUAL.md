@@ -6989,7 +6989,7 @@ Uses the `adaptive_learning` table with columns: strategyId, mode, regime, weigh
 
 **File**: `server/core/archival/regime-archiver.ts` (~250+ lines)
 **Directive**: 11.7E
-**Status**: Active
+**Status**: The scheduled archive was retired in B70.2. Historical readers and authenticated manual operations remain in the source.
 **B59 Fix**: Upstream `vts-telemetry.ts` field name mismatch fixed — archive now receives real VTS win rates and P&L (was all zeros due to `netProfit` field not being read). Pre-existing pnl double-scaling also fixed.
 
 ### Purpose
@@ -7022,7 +7022,7 @@ interface RegimeArchiveRecord {
 
 ### Startup Behavior (Updated Batch 18C)
 
-> **IMPORTANT**: Prior to Batch 18C (`c42283f1`), `clearArchiveForFreshStart()` was called during server startup in `index.ts`, which deleted all archive JSON files and reset the manifest to `[]` on every restart. This was removed in Batch 18C — archives now persist across server restarts. The weekly cron job (`0 0 * * 0`) creates archives, and they accumulate over time as intended. Debug UI scaffolding (test button, diagnostic logging) was also cleaned from machine-learning.tsx.
+> Prior to Batch 18C (`c42283f1`), startup cleared the archive files and manifest. That startup clear was removed in Batch 18C. B70.2 (`5617ad723`) later disabled the scheduler bootstrap. At the row 78 census ref, the mounted Regime Archive route still exposes separate authenticated archive, verification and compression operations. Machine Learning still calls the archive operation. The census traced those source paths and the archive's shared state dependencies. Installed invocation and effects on paper or live mode require the separate #1254 evidence.
 
 ---
 

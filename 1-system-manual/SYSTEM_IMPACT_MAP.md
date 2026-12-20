@@ -985,12 +985,12 @@ Kill-switch is **DB-backed per-mode**: `isKillSwitchTripped(mode)` (`guardrail-p
 - **Blast Radius**: **LOW** (currently) — becomes MEDIUM when executable
 
 ### 8.3 Regime Archive (Long-Horizon Memory)
-- **What**: Historical regime × strategy × outcome snapshots. Immutable (checksummed). Does not change anything directly.
+- **What**: Checksummed historical regime × strategy × outcome snapshots. The retained writer manages archive files. The verification and compression scripts can append to the shared system event log.
 - **Upstream**: VTS trade outcomes per regime/strategy (via VTS Telemetry Aggregator — `vts-telemetry.ts`)
 - **Downstream**: Future ML training data, drift analysis, rollback checkpoints, B60 Evidence Collector
-- **Execution**: Weekly archive (scheduled), manual archive (on-demand)
+- **Execution**: B70.2 disabled scheduler startup. Current source retains separate authenticated archive, verification and compression operations and archive read routes. Their installed use is unverified.
 - **B59 Fix**: `vts-telemetry.ts:148` field name mismatch fixed (netProfit → netProfitPercent conversion). Pre-existing pnl double-scaling at line 158 also fixed (Langston catch). Archive now receives real VTS win rates and P&L.
-- **Blast Radius**: **LOW** — memory and audit, not action
+- **Blast Radius**: #1254 requires installed working-directory and storage custody proof, a private restore check, and observed resource effects on the shared files and app loop in paper and live mode before grading isolation.
 
 ### 8.3b VTS Telemetry Store — the 7-day regime × strategy win-rate store (`B-VTS-TELEMETRY-AGGREGATES`, row 4a, live 2026-10-07)
 - **File**: `server/core/logging/vts-telemetry.ts` (in-memory store + snapshots `logs/telemetry/regime_performance_<date>_VTS_<n>.json` + `regime_performance_manifest.json`).
@@ -2429,6 +2429,7 @@ NEW per-VTS-trade observability field `entryLiquidityValue` (number) + `entryLiq
 - `signal_eval_archive` admitted-row `features` JSONB expanded similarly, mirroring open-trades CSV. **⚠️ B-NEW-53.1 (2026-06-08, RUNNING_ISSUES #207):** on the CRYPTO path (`vts-runner.ts`) this expansion read 13 of those fields off the lean `tradeRecord` (`Phase10TradeRecord`) which never carried them → archived `undefined` (the documented behavior here was never actually realized on crypto admitted rows, 2026-05-05→2026-06-08). FIXED 2026-06-08 by repointing the 13 reads to the in-scope `persistedTrade` open-trade SSOT + declaring `expectedEdge?` on `OpenVirtualTrade`; this commit *realizes* the behavior described in this line. **Known-NULL window 2026-05-05→2026-06-08 — Phase-25 calibration queries MUST exclude it** (CHANGES_AND_FIXES). The xStock path (`eval-cycle.ts`) never had this at-entry block at all (scoring-metadata-only by design) → **REALIZED by B-NEW-53.2 (#208), deployed 2026-06-08 (commit `a6767cd75`):** a payload-hoist builds the open-trade record as a named const above the admitted archive hook, and the admitted `features` now mirror the crypto key set (+ `netRewardToRisk`); `expectedEdge` is the xStock kernel's price-space net-EV (units differ from crypto's score-space — NEVER pool cross-class; HCE partitions per `ac` in code). Provenance (`signal_eval_provenance`) is unaffected throughout.
 - Drift Dashboard `DataArchiveSection` + `PassiveArchiveSection` now display per-table + total disk usage (B70=52.4MB / B74=5.12GB live).
 - Regime archiver (legacy filesystem JSON, 136KB on disk) DEPRECATED — `archival-scheduler` bootstrap commented out. Reader endpoints retained for historical access. B70 supersedes via `pair_scan_archive` + `exit_decision_archive` + `regime_factor_alternates`.
+- **Row 78 reachability census (2026-12-20, #1254).** The retired bootstrap is separate from the retained mounted route. The Machine Learning action reaches the archive writer. Verification and compression call separate operations and can write the shared system event log. The archive writer reads predictive-adjustment records from the shared sink preserved under the Oct 3 §16.8 amendment. These are repository-source findings. The installed invocation, custody and paper/live effects remain open under #1254.
 - 4 silent-failure bugs caught + fixed (BUG-2026-05-05-A/B/C/D in CHANGES_AND_FIXES) — admit + exit hooks were non-functional from B70 deploy 2026-05-04 until 2026-05-05 12:24 UTC fix series.
 
 ### B70.3 (2026-05-05) — Path B momentum gate swap + liquidity_trap exclusion
