@@ -1367,3 +1367,8 @@
 | 2026-12-20T14:29Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | 1584213549318930484 | 1-system-manual/pm/archive/plan/2026-12.md (28614f97e) |
 | 2026-12-20T14:29Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1584214632812388494 | 1-system-manual/pm/archive/register/2026-12.md (28614f97e) |
 | 2026-12-20T14:29Z | plan | S9 INFRA P10 approval and custody gates, row 78 placement CI and NEW #1226 second review return recorded; delivery order unchanged | 1584214632812388494 | - |
+| 2026-12-20T15:25Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-20 15:24 UTC S9 heartbeat | 1-system-manual/pm/archive/board/2026-12.md (19830cd34) |
+| 2026-12-20T15:29Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | 1584228714802184383 | 1-system-manual/pm/archive/plan/2026-12.md (19830cd34) |
+| 2026-12-20T15:29Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 1584227053367074988 | 1-system-manual/pm/archive/plan/2026-12.md (19830cd34) |
+| 2026-12-20T15:29Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1584227053367074988 | 1-system-manual/pm/archive/register/2026-12.md (19830cd34) |
+| 2026-12-20T15:30Z | plan | S9 NEW #1226 second recut, INFRA P10 natural checks and row 78 amendment recorded; approved order preserved | 1584227053367074988 | - |
