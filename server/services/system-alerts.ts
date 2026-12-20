@@ -44,7 +44,13 @@ import * as path from 'node:path';
 import * as crypto from 'node:crypto';
 import { withAlertFileLock } from './system-alert-file-lock.mjs';
 import { recoverWatchdogAttempt, writeDurably } from './watchdog-alert-store.mjs';
-import { isBookFleetAlert } from './book-trust-fleet-store.js';
+import {
+  BOOK_FLEET_RESOLVER,
+  findBookFleetAlertId,
+  isBookFleetAlert,
+  reconcileBookFleetAlertUnderLock,
+  resolveBookFleetAlertUnderLock,
+} from './book-trust-fleet-store.js';
 
 // B-NEW-51: env-overridable for unit tests (defaults to the staging path —
 // SYSTEM_ALERTS_FILE is never set in staging/prod, so behavior is unchanged).
@@ -249,6 +255,7 @@ export const ALERT_ACTORS = [
   { value: 'b75-retention-sweep',          tag: 'machine', why: 'server/scripts/b75-retention-sweep.ts (root cron 02:15 UTC): mints its own failure rows keyed b75-sweep:<parent>:<label>:<class> / b75-plain:<table>:<class> / b75-sweep:fatal and resolves them when a later run succeeds for that key; transport `timer-script`. A refused non-proven copy (`…:non-proven-existing`) is left for a human (B-B75-EXPORT-COMPLETENESS #1195).' },
   { value: 'passive-archive-watchdog',     tag: 'machine', why: 'server/services/passive-archive/recorder-connection.ts — resolves its own passive-archive-silent:<recorder> rows once data has flowed on that connection for the full clear window (B-CRYPTO-FEED-WATCHDOG #1232); transport `engine`' },
   { value: 'staging-liveness-watchdog',    tag: 'machine', why: 'Out-of-process watchdog. Resolves an exact occurrence through `watchdog-recover` after a durable healthy reading and a successful receipt (#647(i)); transport `cli`.' },
+  { value: BOOK_FLEET_RESOLVER,             tag: 'machine', why: 'Book Trust Fleet Guard #1226. Closes fleet custody after every member recovers and the first Discord delivery receipt is durable.' },
   { value: 'drift-dashboard-moved-day',    tag: 'machine', why: 'server/services/data-archive/moved-day-check.ts (in the app, called by the Drift Dashboard): raises disk-tiering-moved-day:phase15b_dbs_telemetry:<window> when a window covers telemetry days the disk-file job moved to warm storage, and resolves its own row when a later check of that window finds none (B-DISK-FILE-TIERING #1233, pre-audit P6); transport `engine`' },
   { value: 'xstock-bar-repair',            tag: 'machine', why: 'server/services/passive-archive/xstock-bar-availability.ts (the writer-cadence certificate repair): resolves its own xstock-bar-availability-certification-pending rows only when a measured global count of uncertified revisions is 0 (B-XSTOCK-BAR-AVAILABILITY R4)' },
   { value: 'xstock-bar-verdict-runner',    tag: 'machine', why: 'server/scripts/b-xstock-bar-availability-verdict-runner.ts (daily 00:15 UTC, scheduled from the root crontab but run as deploy via su - deploy -c and b-xstock-bar-availability-verdict-run.sh, which refuses root): writes the one-shot xstock-bar-availability-capacity-verdict:<window_start> alert and resolves its own xstock-bar-availability-verdict-runner-failed:<window_start> row once a verdict is written and read back, and the rows of an older window once the governed start moves; transport `timer-script` (B-XSTOCK-BAR-AVAILABILITY R7)' },
@@ -581,12 +588,16 @@ export async function ackAlert(id: string, by: string): Promise<SystemAlert | nu
   const actor = assertAlertActor(by); // #987: before ensureFileExists/withLock, like the evidence gate
   ensureFileExists();
   let result: SystemAlert | null = null;
-  await withLock(() => {
+  await withLock(async () => {
     const all = readAllAlerts();
     const found = all.find((a) => a.id === id);
-    if (!found) return;
-    if (isBookFleetAlert(found) && found.state !== 'resolved') {
-      throw new Error('Book Trust Fleet Guard alerts stay open until recovery and delivery are recorded');
+    if (!found || isBookFleetAlert(found)) {
+      const current = await reconcileBookFleetAlertUnderLock(ALERTS_FILE, id) ?? found;
+      if (current && current.state !== 'resolved') {
+        throw new Error('Book Trust Fleet Guard alerts stay open until recovery and delivery are recorded');
+      }
+      result = current ?? null;
+      return;
     }
     if (found.state === 'active') {
       found.state = 'acknowledged';
@@ -631,6 +642,9 @@ export async function resolveAlert(
   if (actor === 'staging-liveness-watchdog') {
     throw new Error('Watchdog resolution requires the receipt-gated watchdog-recover command');
   }
+  if (actor === BOOK_FLEET_RESOLVER) {
+    throw new Error('Book Trust Fleet Guard automatic resolution requires fleet custody');
+  }
   // B-GOV-INTEGRITY-1 (F3b): closure is a RECORD, not a state flag. The hard
   // evidence gate is enforced HERE (not only in the CLI) so EVERY resolve path —
   // CLI, dispatcher, API, governance-checker — is bound by it. A close with no
@@ -650,11 +664,16 @@ export async function resolveAlert(
   }
   ensureFileExists();
   let result: SystemAlert | null = null;
-  await withLock(() => {
+  await withLock(async () => {
     const all = readAllAlerts();
     const at = all.findIndex((a) => a.id === id);
-    if (at < 0) return;
-    if (isBookFleetAlert(all[at]) && all[at].state !== 'resolved') return;
+    const found = all[at];
+    if (!found || isBookFleetAlert(found)) {
+      const current = await reconcileBookFleetAlertUnderLock(ALERTS_FILE, id) ?? found;
+      if (current?.state === 'resolved') result = current;
+      else if (current) result = await resolveBookFleetAlertUnderLock(ALERTS_FILE, id, { actor, evidence: evidence.trim(), transport });
+      return;
+    }
     result = stampResolution(all[at], actor, evidence, transport);
     all[at] = result;
     writeAllAlertsAtomic(all);
@@ -871,13 +890,15 @@ export async function resolveAlertsByDedupeKey(
   evidence: string,
   transport: ResolveTransport,
 ): Promise<string[]> {
-  const targets = readAllAlerts().filter((a) => a.dedupe_key === dedupeKey && a.state !== 'resolved');
+  const targets = readAllAlerts().filter((a) => a.dedupe_key === dedupeKey && a.state !== 'resolved').map(({ id }) => id);
+  const fleetId = await findBookFleetAlertId(ALERTS_FILE, dedupeKey, false);
+  if (fleetId && !targets.includes(fleetId)) targets.push(fleetId);
   if (targets.length > 1) {
     console.error(`[RESOLVE_BY_KEY][MULTI_MATCH] key=${dedupeKey} n=${targets.length} — resolving all`);
   }
   const resolved: string[] = [];
-  for (const t of targets) {
-    const r = await resolveAlert(t.id, by, evidence, transport);
+  for (const id of targets) {
+    const r = await resolveAlert(id, by, evidence, transport);
     if (r) resolved.push(r.id);
   }
   return resolved;
@@ -900,10 +921,22 @@ export async function resolveAlertsByDedupePrefix(
   const targets = readAllAlerts().filter((a) => typeof a.dedupe_key === 'string' && a.dedupe_key.startsWith(prefix)
     && !excludeKeys.has(a.dedupe_key) && a.state !== 'resolved');
   const resolved: string[] = [];
-  for (const t of targets) {
-    const r = await resolveAlert(t.id, by, evidence, transport);
+  let fleetFailure: unknown;
+  let fleetId: string | null = null;
+  try {
+    fleetId = await findBookFleetAlertId(ALERTS_FILE, prefix, true, excludeKeys);
+  } catch (error) {
+    fleetFailure = error;
+  }
+  for (const id of new Set([...targets.map(({ id }) => id), ...(fleetId ? [fleetId] : [])])) {
+    const r = await resolveAlert(id, by, evidence, transport).catch((error: unknown) => {
+      if (id !== fleetId && !targets.some((row) => row.id === id && isBookFleetAlert(row))) throw error;
+      fleetFailure ??= error;
+      return null;
+    });
     if (r) resolved.push(r.id);
   }
+  if (fleetFailure) throw fleetFailure;
   return resolved;
 }
 

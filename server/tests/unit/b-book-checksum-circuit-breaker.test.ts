@@ -845,6 +845,75 @@ describe('#1226 — ordinary start with real boot custody', () => {
     expect(await inspection).toEqual({ held: 0, inFlight: 0, pendingWrite: true });
     finishWrite();
   });
+
+  it('settles the exact confirmed member after a restart through the ordinary re-check path', async () => {
+    vi.useFakeTimers();
+    const root = await mkdtemp(join(tmpdir(), 'dt-kraken-fleet-events-'));
+    h.alertFile = join(root, 'system-alerts.jsonl');
+    const adapters: KrakenWebSocketAdapter[] = [];
+    const readCustody = async () => JSON.parse(await readFile(`${h.alertFile}.book-trust-fleet.json`, 'utf8'));
+    const start = async () => {
+      const { adapter, sent } = makeAdapter({ connected: false });
+      adapters.push(adapter);
+      adapter.bookFleetMode = 'closed';
+      adapter.normalToKrakenSymbol = (symbol: string) => symbol;
+      adapter.connect = vi.fn(async () => {
+        adapter.ws = { readyState: 1, send: (frame: string) => sent.push(JSON.parse(frame)) };
+        adapter.isConnected = true;
+      });
+      await adapter.start();
+      return adapter;
+    };
+    const settleWrites = async (adapter: any) => {
+      while (adapter.bookFleetHoldWriter) await adapter.bookFleetHoldWriter;
+      expect(adapter.bookFleetHoldVersion).toBe(adapter.bookFleetSavedVersion);
+    };
+    try {
+      const first = await start();
+      first.subscribeToSymbols([SYM]);
+      snapshot(first);
+      badDelta(first);
+      await vi.advanceTimersByTimeAsync(1_000);
+      snapshot(first);
+      expect(first.getBookTrustState(SYM)).toBe('trusted');
+      badDelta(first);
+      expect(first.getBookTrustState(SYM)).toBe('untrusted');
+      await settleWrites(first);
+      const before = (await readCustody()).fleet;
+      expect(before.members).toEqual([{
+        confirmation: expect.objectContaining({ symbol: SYM, reason: 'second_desync_within_60s_of_restore' }),
+        recovery: null,
+      }]);
+      expect(h.addAlert).not.toHaveBeenCalled();
+      first.fenceBookFleetShutdown();
+      first.handleClose(1000, 'test replaced process');
+
+      const replacement = await start();
+      snapshot(replacement);
+      expect(replacement.getBookForFill(SYM)).toBeNull();
+      const request = replacement.requestBookRecheck(SYM, 'cc-b');
+      await vi.advanceTimersByTimeAsync(500);
+      expect(await request).toMatchObject({ accepted: true });
+      snapshot(replacement);
+      await settleWrites(replacement);
+      expect(replacement.getBookForFill(SYM)).not.toBeNull();
+      expect((await readCustody()).fleet).toMatchObject({
+        alertId: before.alertId, resolution: null,
+        members: [{ confirmation: before.members[0].confirmation, recovery: { by: 'cc-b', checksum: crcOf(BIDS, ASKS) } }],
+      });
+      expect(h.resolveByKey).not.toHaveBeenCalled();
+      replacement.fenceBookFleetShutdown();
+      replacement.handleClose(1000, 'test end');
+    } finally {
+      for (const adapter of adapters) {
+        adapter.fenceBookFleetShutdown();
+        await adapter.drainBookFleetShutdown(Date.now() + 1_000);
+      }
+      h.alertFile = undefined;
+      for (const file of await readdir(root)) await unlink(join(root, file));
+      await rmdir(root);
+    }
+  });
 });
 
 describe('#1220 — one socket at a time (pre-audit plan 1)', () => {

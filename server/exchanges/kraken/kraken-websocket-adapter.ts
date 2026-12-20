@@ -27,11 +27,14 @@ import { observeBookTickerPair, buildBookTickerAlertCopy, BOOK_TICKER_ALERT_ARME
 import { resolveVenueGrid } from '../../markets/venue-grid-resolver.js'; // P-7e: the published price tick
 import { pairwiseStatedSides } from '../../services/market-data/stated-sides.js'; // `3n.l` increment 2, P8
 import * as fs from 'fs';
+import { randomUUID } from 'node:crypto';
 import { snapshotObj5, type Obj5ReconnectRecorder, type Obj5Work } from './obj5-reconnect-recorder.js';
 import { createObj5HostRecorder } from './obj5-reconnect-host.js';
 import { asValidAssetClass, type AssetClass } from '../../../shared/asset-classes.js'; // B-SYMBOL-CLASS-IDENTITY P13
 import { BookGapRings, type GapStats } from '../../services/execution/book-gap-ring.js'; // B-STALE-BOOK-DEPTH-REFUSAL P-4
-import { beginBookFleetBoot, BookFleetCustodyFault, saveBookFleetHolds, type BookFleetHold } from '../../services/book-trust-fleet-store.js';
+import {
+  beginBookFleetBoot, BOOK_FLEET_RESOLVER, BookFleetCustodyFault, saveBookFleetHolds, type BookFleetEvent, type BookFleetHold,
+} from '../../services/book-trust-fleet-store.js';
 
 /**
  * B-SYMBOL-CLASS-IDENTITY (row 19, #1024) P13 — the ONE asset class this feed carries. The adapter speaks Kraken's
@@ -305,6 +308,7 @@ interface BookTrustRecord {
   startupRetryAtMs?: number;
   startupSocket?: WebSocket | null;
   legacyKeys?: string[];
+  fleetMemberId?: string;
 }
 
 interface BookRecoveryAttempt {
@@ -524,6 +528,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   private bookFleetStartFence = 0;
   private bookFleetOwner: { ledger: string; bootId: string } | null = null;
   private bookFleetHoldVersion = 0;
+  private readonly pendingBookFleetEvents: BookFleetEvent[] = [];
   private bookFleetSavedVersion = 0;
   private bookFleetHoldWriter: Promise<void> | null = null;
   private bookFleetWriteFailures = 0;
@@ -780,6 +785,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       for (const hold of boot.holds) {
         this.bookTrust.set(hold.symbol, {
           state: hold.state, episodeStartIso: hold.episodeStartIso, reason: hold.reason, legacyKeys: hold.legacyKeys,
+          fleetMemberId: boot.activeMemberIds.get(hold.symbol),
           lastRestoreMs: null, precisionRereadDone: false, lastOurs: null, lastTheirs: null, recheck: null,
         });
       }
@@ -790,8 +796,9 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     }
   }
 
-  private saveBookFleetHoldChange(): void {
+  private saveBookFleetHoldChange(event?: BookFleetEvent): void {
     if (!this.bookFleetOwner) return;
+    if (event) this.pendingBookFleetEvents.push(event);
     this.bookFleetHoldVersion++;
     this.flushBookFleetHolds();
   }
@@ -809,8 +816,10 @@ export class KrakenWebSocketAdapter extends EventEmitter {
         reason: record.reason, legacyKeys: record.legacyKeys ?? [],
       });
     }
-    this.bookFleetHoldWriter = saveBookFleetHolds(owner.ledger, owner.bootId, holds)
+    const events = this.pendingBookFleetEvents.slice();
+    this.bookFleetHoldWriter = saveBookFleetHolds(owner.ledger, owner.bootId, holds, events)
       .then(() => {
+        this.pendingBookFleetEvents.splice(0, events.length);
         this.bookFleetSavedVersion = version;
         this.bookFleetWriteFailures = 0;
       })
@@ -4903,9 +4912,9 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     rec.state = 'untrusted';
     rec.reason = reason;
     rec.recheck = null;
-    rec.episodeStartIso = rec.episodeStartIso ?? new Date().toISOString();
+    const confirmedAt = new Date().toISOString();
+    rec.episodeStartIso ??= confirmedAt;
     this.bookTrust.set(symbol, rec);
-    this.saveBookFleetHoldChange();
     this.bumpMap(this.bookTrustConfirmed, symbol);
     const prec = this.symbolPrecision.get(symbol);
     console.error(`[#1220][BOOK_UNTRUSTED] ${symbol} reason=${reason} ours=${rec.lastOurs ?? '-'} theirs=${rec.lastTheirs ?? '-'} precision=${prec ? `${prec.price}/${prec.qty}` : '-'} mismatches=${this.bookChecksumMismatches.get(symbol) ?? 0} — book channel cancelled, no further book requests, ticker untouched`);
@@ -4919,6 +4928,23 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       book_unsub_rejected: this.bookUnsubRejected.get(symbol) ?? 0,
       state: rec.state,
     };
+    if (this.bookFleetOwner) {
+      if (!rec.fleetMemberId) {
+        rec.fleetMemberId = randomUUID();
+        this.saveBookFleetHoldChange({
+          kind: 'confirmed',
+          confirmation: {
+            id: rec.fleetMemberId, symbol, episodeStartIso: rec.episodeStartIso, confirmedAt, reason,
+            ours: metadata.ours, theirs: metadata.theirs, precision: metadata.precision,
+            mismatches: metadata.mismatches, resyncs: metadata.resyncs_sent,
+            subscribeRejected: metadata.subscribe_rejected, unsubscribeRejected: metadata.book_unsub_rejected,
+          },
+        });
+      } else {
+        this.saveBookFleetHoldChange();
+      }
+      return;
+    }
     void import('../../services/system-alerts.js')
       .then(({ addAlert }) => addAlert({
         triggers_at: new Date(), category: 'breakage', severity: 'warning',
@@ -4939,17 +4965,24 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     this.bumpBookEpoch(symbol); // B-STALE-BOOK-DEPTH-REFUSAL P-4: trust transition
     const wasUntrusted = rec.state === 'untrusted';
     const recheck = rec.recheck;
+    const memberId = rec.fleetMemberId;
     const attempt = this.bookResyncInFlight.get(symbol);
     rec.state = 'trusted';
     rec.lastRestoreMs = rec.startupVerification ? null : Date.now();
     rec.reason = null;
     rec.recheck = null;
+    rec.fleetMemberId = undefined;
     if (rec.startupVerification) rec.startupVerification = false;
-    else this.saveBookFleetHoldChange();
+    else this.saveBookFleetHoldChange(memberId ? {
+      kind: 'recovered',
+      id: memberId,
+      recovery: { at: new Date().toISOString(), checksum: ours, by: recheck?.by ?? BOOK_FLEET_RESOLVER },
+    } : undefined);
     if (attempt) this.clearBookResync(attempt, 'snapshot_verified');
     console.warn(`[#1220][BOOK_TRUST_RESTORED] ${symbol} crc=${ours} from=${wasUntrusted ? 'untrusted (re-check)' : 'suspect (resync)'} episode=${rec.episodeStartIso ?? '-'}`);
     if (wasUntrusted && recheck && rec.episodeStartIso) {
-      const keys = new Set([...(rec.legacyKeys ?? []), `book_untrusted:${symbol}:${rec.episodeStartIso}`]);
+      const keys = new Set(rec.legacyKeys);
+      if (!memberId) keys.add(`book_untrusted:${symbol}:${rec.episodeStartIso}`);
       rec.legacyKeys = [];
       void import('../../services/system-alerts.js')
         .then(({ resolveAlertsByDedupeKey }) => Promise.all([...keys].map((key) => resolveAlertsByDedupeKey(

@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { normalizeToInternalSymbol } from '../markets/kraken-symbol-resolver.js';
 import { withAlertFileLock } from './system-alert-file-lock.mjs';
 import { writeDurably } from './watchdog-alert-store.mjs';
-import type { SystemAlert } from './system-alerts.js';
+import type { CanonicalAlertActor, ResolveTransport, SystemAlert } from './system-alerts.js';
 
 const instant = z.string().datetime();
 const holdSchema = z.object({
@@ -52,14 +52,22 @@ const deliverySchema = z.object({
   firedAt: instant.nullable(),
   claim: deliveryClaimSchema.nullable(),
   receipts: z.array(deliveryReceiptSchema),
-}).strict().default({ firedAt: null, claim: null, receipts: [] });
+  retryUncertain: z.boolean().default(false),
+}).strict().default({ firedAt: null, claim: null, receipts: [], retryUncertain: false });
+const resolutionSchema = z.object({
+  at: instant,
+  actor: z.string().min(1),
+  evidence: z.string().min(1),
+  transport: z.enum(['cli', 'engine', 'timer-script']),
+}).strict();
 const fleetSchema = z.object({
   alertId: z.string().uuid(),
   openedAt: instant,
   revision: z.number().int().positive().safe(),
   members: z.array(memberSchema).min(1),
   delivery: deliverySchema,
-}).strict().superRefine(({ alertId, members, delivery }, context) => {
+  resolution: resolutionSchema.nullable().default(null),
+}).strict().superRefine(({ alertId, members, delivery, resolution }, context) => {
   const ids = new Set(members.map(({ confirmation }) => confirmation.id));
   const unresolved = members.filter(({ recovery }) => !recovery);
   const heldSymbols = new Set(unresolved.map(({ confirmation }) => confirmation.symbol));
@@ -69,12 +77,17 @@ const fleetSchema = z.object({
   if (ids.size !== members.length || heldSymbols.size !== unresolved.length || invalidTime) {
     context.addIssue({ code: z.ZodIssueCode.custom, message: 'Inconsistent fleet member history' });
   }
-  const { claim, firedAt, receipts } = delivery;
-  if ((!firedAt && (claim || receipts.length > 0))
+  const { claim, firedAt, receipts, retryUncertain } = delivery;
+  if ((!firedAt && (claim || receipts.length > 0 || retryUncertain))
     || (claim && (claim.alertId !== alertId || claim.occurrence !== receipts.length))
     || receipts.some((receipt, index) => receipt.occurrence !== index
       || Date.parse(receipt.deliveredAt) < Date.parse(receipts[index - 1]?.deliveredAt ?? firedAt!))) {
     context.addIssue({ code: z.ZodIssueCode.custom, message: 'Inconsistent fleet delivery history' });
+  }
+  if (resolution && (unresolved.length > 0 || !receipts.length || claim || retryUncertain
+    || Date.parse(resolution.at) < Date.parse(receipts.at(-1)?.deliveredAt ?? resolution.at)
+    || members.some(({ recovery }) => recovery && Date.parse(resolution.at) < Date.parse(recovery.at)))) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: 'Inconsistent fleet resolution' });
   }
 });
 const custodySchema = z.object({
@@ -85,9 +98,11 @@ const custodySchema = z.object({
   clean: z.boolean(),
   holds: z.array(holdSchema),
   fleet: fleetSchema.nullable().default(null),
-}).strict().superRefine(({ clean, holds, fleet }, context) => {
+  previousFleet: fleetSchema.nullable().default(null),
+}).strict().superRefine(({ clean, holds, fleet, previousFleet }, context) => {
   const symbols = new Set(holds.map(({ symbol }) => symbol));
-  if (symbols.size !== holds.length || (clean && (holds.length > 0 || fleet))) {
+  if (symbols.size !== holds.length || (clean && (holds.length > 0 || (fleet && !fleet.resolution)))
+    || (previousFleet && (!previousFleet.resolution || !fleet || previousFleet.alertId === fleet.alertId))) {
     context.addIssue({ code: z.ZodIssueCode.custom, message: 'Inconsistent fleet holds' });
   }
 });
@@ -98,6 +113,7 @@ export type BookFleetEvent =
   | { kind: 'recovered'; id: string; recovery: z.input<typeof recoverySchema> };
 type FleetEpisode = z.infer<typeof fleetSchema>;
 export type BookFleetDeliveryClaim = z.infer<typeof deliveryClaimSchema>;
+type FleetResolutionRequest = { actor: CanonicalAlertActor; evidence: string; transport: ResolveTransport };
 type BookFleetCustody = z.infer<typeof custodySchema>;
 type LegacyAlert = Pick<SystemAlert, 'dedupe_key' | 'metadata' | 'state'>;
 
@@ -105,12 +121,14 @@ export interface BookFleetBoot {
   bootId: string;
   verifyUnknown: boolean;
   holds: BookFleetHold[];
+  activeMemberIds: ReadonlyMap<string, string>;
 }
 
 export class BookFleetCustodyFault extends Error {}
 
 const FLEET_KEY_PREFIX = 'book-trust-fleet:';
 const FLEET_SOURCE = 'book-trust-fleet-guard';
+export const BOOK_FLEET_RESOLVER = 'book-trust-fleet-guard';
 const FLEET_CLAIM_MS = 90_000;
 
 export function isBookFleetAlert(row: Pick<SystemAlert, 'dedupe_key' | 'metadata'>): boolean {
@@ -192,6 +210,18 @@ function mergeLegacyHolds(saved: BookFleetHold[], alerts: LegacyAlert[]): BookFl
   return [...holds.values()].sort((a, b) => a.symbol.localeCompare(b.symbol));
 }
 
+function restoreFleetMembers(holds: BookFleetHold[], fleet: FleetEpisode | null) {
+  const activeMemberIds = new Map<string, string>();
+  const known = new Map(holds.map((hold) => [hold.symbol, hold]));
+  for (const { confirmation, recovery } of fleet?.members ?? []) {
+    if (recovery) continue;
+    const { id, symbol, episodeStartIso, reason } = confirmation;
+    known.set(symbol, { symbol, episodeStartIso, reason, state: 'untrusted', legacyKeys: known.get(symbol)?.legacyKeys ?? [] });
+    activeMemberIds.set(symbol, id);
+  }
+  return { holds: [...known.values()].sort((a, b) => a.symbol.localeCompare(b.symbol)), activeMemberIds };
+}
+
 export async function beginBookFleetBoot(ledger: string, readLegacyAlerts: () => LegacyAlert[]): Promise<BookFleetBoot> {
   const paths = pathsFor(ledger);
   await mkdir(dirname(paths.custody), { recursive: true });
@@ -201,7 +231,8 @@ export async function beginBookFleetBoot(ledger: string, readLegacyAlerts: () =>
       await flushVisibleRevision(paths.custody);
       await projectFleetAlert(ledger, prior.fleet);
     }
-    const holds = mergeLegacyHolds(prior?.holds ?? [], readLegacyAlerts());
+    const merged = mergeLegacyHolds(prior?.holds ?? [], readLegacyAlerts());
+    const { holds, activeMemberIds } = restoreFleetMembers(merged, prior?.fleet ?? null);
     const next = custodySchema.parse({
       version: 1,
       activationId: prior?.activationId ?? randomUUID(),
@@ -210,6 +241,7 @@ export async function beginBookFleetBoot(ledger: string, readLegacyAlerts: () =>
       clean: false,
       holds,
       fleet: prior?.fleet ?? null,
+      previousFleet: prior?.previousFleet ?? null,
     });
     // A surviving activation record makes missing custody an explicit fault.
     // Losing the process between these writes must not silently bootstrap an empty store.
@@ -219,7 +251,7 @@ export async function beginBookFleetBoot(ledger: string, readLegacyAlerts: () =>
     if (written?.bootId !== next.bootId || written.revision !== next.revision || written.clean) {
       throw new Error('Book Trust Fleet Guard dirty boot readback differs');
     }
-    return { bootId: next.bootId, verifyUnknown: prior?.clean !== true, holds: written.holds };
+    return { bootId: next.bootId, verifyUnknown: prior?.clean !== true, holds: written.holds, activeMemberIds };
   });
 }
 
@@ -233,44 +265,61 @@ export async function saveBookFleetHolds(
       throw new BookFleetCustodyFault('Book Trust Fleet Guard hold writer no longer owns the boot');
     }
     const ordered = z.array(holdSchema).parse(holds).sort((a, b) => a.symbol.localeCompare(b.symbol));
-    const fleet = applyFleetEvents(current.fleet, events);
+    const fleet = applyFleetEvents(current.fleet, current.previousFleet, events);
+    let next = current;
     const sameHolds = JSON.stringify(current.holds) === JSON.stringify(ordered);
     if (!sameHolds || fleet !== current.fleet) {
-      const next = custodySchema.parse({ ...current, revision: current.revision + 1, holds: ordered, fleet });
+      const rollover = current.fleet?.resolution && current.fleet.alertId !== fleet?.alertId ? current.fleet : null;
+      if (rollover) {
+        await flushVisibleRevision(paths.custody);
+        await projectFleetAlert(ledger, rollover);
+      }
+      next = custodySchema.parse({
+        ...current, revision: current.revision + 1, holds: ordered, fleet,
+        previousFleet: rollover ?? current.previousFleet,
+      });
       await writeDurably(paths.custody, JSON.stringify(next));
     } else {
       await flushVisibleRevision(paths.custody);
     }
-    if (fleet) await projectFleetAlert(ledger, fleet);
+    if (fleet) {
+      await projectFleetAlert(ledger, fleet);
+      await resolveFleetEpisode(ledger, next, fleet, automaticFleetResolution(fleet, 'engine'), Date.now());
+    }
   });
 }
 
-function applyFleetEvents(current: FleetEpisode | null, events: readonly BookFleetEvent[]): FleetEpisode | null {
+function applyFleetEvents(
+  current: FleetEpisode | null, previousFleet: FleetEpisode | null, events: readonly BookFleetEvent[],
+): FleetEpisode | null {
   let fleet = current;
   for (const event of events) {
+    const id = event.kind === 'confirmed' ? event.confirmation.id : event.id;
+    const inFleet = fleet?.members.find(({ confirmation }) => confirmation.id === id);
+    const member = inFleet ?? current?.members.find(({ confirmation }) => confirmation.id === id)
+      ?? previousFleet?.members.find(({ confirmation }) => confirmation.id === id);
     if (event.kind === 'confirmed') {
       const confirmation = confirmationSchema.parse(event.confirmation);
-      const previous = fleet?.members.find((member) => member.confirmation.id === confirmation.id);
-      if (previous) {
-        if (JSON.stringify(previous.confirmation) !== JSON.stringify(confirmation)) {
+      if (member) {
+        if (!isDeepStrictEqual(member.confirmation, confirmation)) {
           throw new BookFleetCustodyFault('Book Trust Fleet Guard confirmation evidence differs');
         }
         continue;
       }
-      const member = { confirmation, recovery: null };
-      fleet = fleet
-        ? { ...fleet, revision: fleet.revision + 1, members: [...fleet.members, member] }
-        : fleetSchema.parse({ alertId: randomUUID(), openedAt: confirmation.confirmedAt, revision: 1, members: [member] });
+      const confirmed = { confirmation, recovery: null };
+      fleet = fleet && !fleet.resolution
+        ? { ...fleet, revision: fleet.revision + 1, members: [...fleet.members, confirmed] }
+        : fleetSchema.parse({ alertId: randomUUID(), openedAt: confirmation.confirmedAt, revision: 1, members: [confirmed] });
     } else {
       const recovery = recoverySchema.parse(event.recovery);
-      const member = fleet?.members.find(({ confirmation }) => confirmation.id === event.id);
       if (!fleet || !member) throw new BookFleetCustodyFault('Book Trust Fleet Guard recovery has no confirmed member');
       if (member.recovery) {
-        if (JSON.stringify(member.recovery) !== JSON.stringify(recovery)) {
+        if (!isDeepStrictEqual(member.recovery, recovery)) {
           throw new BookFleetCustodyFault('Book Trust Fleet Guard recovery evidence differs');
         }
         continue;
       }
+      if (!inFleet) throw new BookFleetCustodyFault('Book Trust Fleet Guard prior fleet is not terminal');
       fleet = {
         ...fleet,
         revision: fleet.revision + 1,
@@ -306,7 +355,8 @@ async function projectFleetAlert(ledger: string, fleet: FleetEpisode): Promise<S
     }
     if (row?.id === fleet.alertId || row?.dedupe_key === key) {
       if (previous || row.id !== fleet.alertId || row.dedupe_key !== key || row.schema_version !== 1
-        || row.metadata?.source !== FLEET_SOURCE || (row.state !== 'active' && row.state !== 'scheduled')) {
+        || row.metadata?.source !== FLEET_SOURCE
+        || (row.state !== 'active' && row.state !== 'scheduled' && !(row.state === 'resolved' && fleet.resolution))) {
         throw new BookFleetCustodyFault('Book Trust Fleet Guard ledger identity differs');
       }
       previous = { row, start, end };
@@ -322,13 +372,24 @@ async function projectFleetAlert(ledger: string, fleet: FleetEpisode): Promise<S
     throw new BookFleetCustodyFault('Book Trust Fleet Guard ledger revision differs');
   }
   const { firedAt, receipts } = fleet.delivery;
+  const { resolution } = fleet;
+  if (previous?.row.state === 'resolved' && revision !== fleet.revision) {
+    throw new BookFleetCustodyFault('Book Trust Fleet Guard terminal ledger revision differs');
+  }
   if (previous && revision === fleet.revision) {
     if (!isDeepStrictEqual(previous.row.metadata.fleet_members, fleet.members)) {
       throw new BookFleetCustodyFault('Book Trust Fleet Guard ledger member history differs at the same revision');
     }
+    const expectedState = resolution ? 'resolved' : firedAt ? 'active' : 'scheduled';
     if (!isDeepStrictEqual(previous.row.metadata.fleet_delivery_receipts ?? [], receipts)
-      || (firedAt && (previous.row.fired_at !== firedAt || previous.row.state !== 'active'))) {
+      || previous.row.fired_at !== firedAt || previous.row.state !== expectedState) {
       throw new BookFleetCustodyFault('Book Trust Fleet Guard ledger delivery history differs at the same revision');
+    }
+    if (resolution && (previous.row.resolved_at !== resolution.at
+      || previous.row.resolved_by_claimed !== resolution.actor
+      || previous.row.resolved_by_transport !== resolution.transport
+      || previous.row.resolution_evidence !== resolution.evidence)) {
+      throw new BookFleetCustodyFault('Book Trust Fleet Guard ledger resolution differs at the same revision');
     }
     await flushVisibleRevision(ledger);
     return previous.row;
@@ -355,6 +416,14 @@ async function projectFleetAlert(ledger: string, fleet: FleetEpisode): Promise<S
       dedupe_key: key,
     }),
     ...(firedAt ? { state: 'active', fired_at: firedAt } as const : {}),
+    ...(resolution ? {
+      state: 'resolved' as const,
+      resolved_at: resolution.at,
+      resolved_by_claimed: resolution.actor,
+      resolved_by_transport: resolution.transport,
+      resolution_evidence: resolution.evidence,
+      ...(previous?.row.acknowledged_at ? {} : { acknowledged_at: resolution.at, acknowledged_by: resolution.actor }),
+    } : {}),
     title: 'Kraken crypto order book trust holds',
     body: `${held} crypto order book(s) held after failing checksum verification. `
       + `${fleet.members.length} confirmed member occurrence(s) are retained for this alert. `
@@ -403,11 +472,65 @@ async function commitFleetDelivery(ledger: string, custody: BookFleetCustody, fl
   return projectFleetAlert(ledger, fleet);
 }
 
+function automaticFleetResolution(fleet: FleetEpisode, transport: ResolveTransport): FleetResolutionRequest {
+  return { actor: BOOK_FLEET_RESOLVER, evidence: fleet.alertId, transport };
+}
+
+function settledFleet(fleet: FleetEpisode, request: FleetResolutionRequest, nowMs: number): FleetEpisode {
+  if (fleet.resolution || fleet.delivery.claim || fleet.delivery.retryUncertain || !fleet.delivery.receipts.length
+    || fleet.members.some(({ recovery }) => !recovery)) return fleet;
+  return {
+    ...fleet,
+    revision: fleet.revision + 1,
+    resolution: { ...request, at: new Date(nowMs).toISOString() },
+  };
+}
+
+async function resolveFleetEpisode(
+  ledger: string, custody: BookFleetCustody, fleet: FleetEpisode, request: FleetResolutionRequest, nowMs: number,
+): Promise<SystemAlert | null> {
+  const settled = settledFleet(fleet, request, nowMs);
+  return settled === fleet ? null : commitFleetDelivery(ledger, custody, settled);
+}
+
+export async function findBookFleetAlertId(
+  ledger: string, key: string, prefix: boolean, excludeKeys: ReadonlySet<string> = new Set(),
+): Promise<string | null> {
+  if (!key.startsWith(FLEET_KEY_PREFIX) && !(prefix && FLEET_KEY_PREFIX.startsWith(key))) return null;
+  return withAlertFileLock(ledger, async () => {
+    const fleet = (await readCustody(pathsFor(ledger)))?.fleet;
+    if (!fleet || fleet.resolution) return null;
+    const fleetKey = FLEET_KEY_PREFIX + fleet.alertId;
+    return !excludeKeys.has(fleetKey) && (prefix ? fleetKey.startsWith(key) : fleetKey === key) ? fleet.alertId : null;
+  });
+}
+
+// Called only by the canonical alert lifecycle while it owns the ledger lock.
+export async function reconcileBookFleetAlertUnderLock(ledger: string, id: string): Promise<SystemAlert | null> {
+  const paths = pathsFor(ledger);
+  const custody = await readCustody(paths);
+  if (custody?.fleet?.alertId !== id) return null;
+  await flushVisibleRevision(paths.custody);
+  return projectFleetAlert(ledger, custody.fleet);
+}
+
+// The caller has validated the actor/evidence and reconciled the current row under the same lock.
+export async function resolveBookFleetAlertUnderLock(
+  ledger: string, id: string, request: FleetResolutionRequest,
+): Promise<SystemAlert | null> {
+  const custody = await readCustody(pathsFor(ledger));
+  if (custody?.fleet?.alertId !== id) return null;
+  return resolveFleetEpisode(ledger, custody, custody.fleet, request, Date.now());
+}
+
 export async function claimBookFleetDelivery(
   ledger: string, reminderGap: (remindersSent: number) => number, nowMs = Date.now(),
 ): Promise<{ claim: BookFleetDeliveryClaim; alert: SystemAlert } | null> {
   return withFleetDelivery(ledger, async (custody, fleet, alert) => {
-    const { claim: existing, firedAt, receipts } = fleet.delivery;
+    if (fleet.resolution || await resolveFleetEpisode(ledger, custody, fleet, automaticFleetResolution(fleet, 'cli'), nowMs)) {
+      return null;
+    }
+    const { claim: existing, firedAt, receipts, retryUncertain } = fleet.delivery;
     if (existing && existing.expiresAtMs > nowMs) return null;
     const latest = receipts.at(-1);
     const dueAt = latest ? Date.parse(latest.deliveredAt) + reminderGap(receipts.length - 1) : Date.parse(alert.triggers_at);
@@ -418,7 +541,7 @@ export async function claimBookFleetDelivery(
     const projected = await commitFleetDelivery(ledger, custody, {
       ...fleet,
       revision: fleet.revision + (firedAt ? 0 : 1),
-      delivery: { firedAt: firedAt ?? new Date(nowMs).toISOString(), claim, receipts },
+      delivery: { firedAt: firedAt ?? new Date(nowMs).toISOString(), claim, receipts, retryUncertain: retryUncertain || !!existing },
     });
     return { claim, alert: projected };
   });
@@ -443,11 +566,12 @@ export async function finishBookFleetDelivery(
     const receipts = delivered ? [...fleet.delivery.receipts, {
       token: claim.token, occurrence: claim.occurrence, deliveredAt: new Date(nowMs).toISOString(),
     }] : fleet.delivery.receipts;
-    await commitFleetDelivery(ledger, custody, {
+    const recorded = {
       ...fleet,
       revision: fleet.revision + (delivered ? 1 : 0),
-      delivery: { ...fleet.delivery, claim: null, receipts },
-    });
+      delivery: { ...fleet.delivery, claim: null, receipts, retryUncertain: !delivered && fleet.delivery.retryUncertain },
+    };
+    await commitFleetDelivery(ledger, custody, settledFleet(recorded, automaticFleetResolution(fleet, 'cli'), nowMs));
     return true;
   }) ?? false;
 }

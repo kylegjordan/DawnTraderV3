@@ -15,6 +15,7 @@ import { RESURFACE_MAX_BACKOFF_MULT, RESURFACE_TTL_MS, type SystemAlert } from '
 
 const faults = vi.hoisted(() => ({
   beforeReplace: null as string | null, afterReplace: null as string | null, flush: null as string | null,
+  beforeResolution: false,
 }));
 vi.mock('../../services/watchdog-alert-store.mjs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../services/watchdog-alert-store.mjs')>();
@@ -22,6 +23,8 @@ vi.mock('../../services/watchdog-alert-store.mjs', async (importOriginal) => {
     ...actual,
     async writeDurably(path: string, bytes: Buffer | string) {
       if (path === faults.beforeReplace) throw new Error('test failure before replace');
+      if (faults.beforeResolution && path.endsWith('.book-trust-fleet.json')
+        && JSON.parse(bytes.toString()).fleet?.resolution) throw new Error('test failure before resolution');
       await actual.writeDurably(path, bytes);
       if (path === faults.afterReplace) throw new Error('test failure after replace');
     },
@@ -78,6 +81,8 @@ afterEach(async () => {
   faults.beforeReplace = null;
   faults.afterReplace = null;
   faults.flush = null;
+  faults.beforeResolution = false;
+  vi.unstubAllEnvs();
   for (const file of await readdir(root)) await unlink(join(root, file));
   await rmdir(root);
 });
@@ -264,6 +269,130 @@ function confirm(symbol: string, confirmedAt = EPISODE): Extract<BookFleetEvent,
   };
 }
 
+describe('Book Trust Fleet Guard resolution', () => {
+  const gap = () => 60_000;
+  const readRows = async (): Promise<SystemAlert[]> =>
+    (await readFile(ledger, 'utf8')).trimEnd().split('\n').map((line) => JSON.parse(line));
+  const recover = (event: ReturnType<typeof confirm>): BookFleetEvent => ({
+    kind: 'recovered',
+    id: event.confirmation.id,
+    recovery: { at: EPISODE, checksum: 456, by: 'codex-b' },
+  });
+
+  async function lifecycle() {
+    vi.stubEnv('SYSTEM_ALERTS_FILE', ledger);
+    vi.resetModules();
+    return import('../../services/system-alerts.js');
+  }
+
+  it('repairs a missing row, refuses closure before the first receipt and resolves an independent prefix match', async () => {
+    const { bootId } = await beginBookFleetBoot(ledger, readNoLegacy);
+    const first = confirm('SOL/USD');
+    await saveBookFleetHolds(ledger, bootId, [], [first, recover(first)]);
+    const [control, fleet] = await readRows();
+    control.dedupe_key = 'book-independent-warning';
+    await writeFile(ledger, JSON.stringify(control) + '\n');
+    const api = await lifecycle();
+    await expect(api.ackAlert(fleet.id, 'codex-b')).rejects.toThrow('stay open');
+    const [repairedControl, repairedFleet] = await readRows();
+    expect(repairedFleet.id).toBe(fleet.id);
+    await writeFile(ledger, [repairedFleet, repairedControl].map((row) => JSON.stringify(row)).join('\n') + '\n');
+    await expect(api.resolveAlertsByDedupeKey(fleet.dedupe_key!, 'codex-b', '#1226', 'cli')).resolves.toEqual([]);
+    await expect(api.resolveAlertsByDedupePrefix('book-', 'codex-b', '#1226', 'cli')).resolves.toEqual([control.id]);
+    expect(await readRows()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: control.id, state: 'resolved' }),
+      expect.objectContaining({ id: fleet.id, state: 'scheduled' }),
+    ]));
+
+    const delivery = (await claimBookFleetDelivery(ledger, gap))!;
+    expect(delivery.claim.alertId).toBe(fleet.id);
+    const second = confirm('ETH/USD');
+    await saveBookFleetHolds(ledger, bootId, [{ ...hold, symbol: 'ETH/USD' }], [second]);
+    expect(await finishBookFleetDelivery(ledger, delivery.claim, true)).toBe(true);
+    await expect(api.resolveAlert(fleet.id, 'codex-b', '#1226', 'cli')).resolves.toBeNull();
+    await saveBookFleetHolds(ledger, bootId, [], [recover(second)]);
+    await expect(api.resolveAlert(fleet.id, 'codex-b', '#1226', 'cli')).resolves.toMatchObject({
+      id: fleet.id, state: 'resolved', resolved_by_claimed: 'book-trust-fleet-guard', resolution_evidence: fleet.id,
+      metadata: {
+        fleet_members: [first, second].map((event) => ({ confirmation: event.confirmation, recovery: expect.any(Object) })),
+        fleet_delivery_receipts: [expect.objectContaining({ occurrence: 0, token: delivery.claim.token })],
+      },
+    });
+    expect(await claimBookFleetDelivery(ledger, gap)).toBeNull();
+  });
+
+  it('allows the exact manual route to settle a recovered receipt after a failed automatic close', async () => {
+    const { bootId } = await beginBookFleetBoot(ledger, readNoLegacy);
+    const first = confirm('SOL/USD');
+    await saveBookFleetHolds(ledger, bootId, [hold], [first]);
+    const { alert, claim } = (await claimBookFleetDelivery(ledger, gap))!;
+    expect(await finishBookFleetDelivery(ledger, claim, true)).toBe(true);
+    faults.beforeResolution = true;
+    await expect(saveBookFleetHolds(ledger, bootId, [], [recover(first)])).rejects.toThrow('test failure before resolution');
+    faults.beforeResolution = false;
+    const api = await lifecycle();
+    await expect(api.resolveAlert(alert.id, 'book-trust-fleet-guard', '#1226', 'cli')).rejects.toThrow('requires fleet custody');
+    await expect(api.resolveAlert(alert.id, 'codex-b', 'bad', 'cli')).rejects.toThrow('resolution_evidence rejected');
+    await expect(api.resolveAlertsByDedupeKey(alert.dedupe_key!, 'codex-b', '#1226', 'cli')).resolves.toEqual([alert.id]);
+    expect((await readRows()).find(({ id }) => id === alert.id)).toMatchObject({
+      state: 'resolved', resolved_by_claimed: 'codex-b', resolution_evidence: '#1226',
+    });
+  });
+
+  it('keeps a recovered fleet open while a previously ambiguous reminder still lacks a receipt', async () => {
+    const now = Date.now();
+    const { bootId } = await beginBookFleetBoot(ledger, readNoLegacy);
+    const first = confirm('SOL/USD');
+    await saveBookFleetHolds(ledger, bootId, [hold], [first]);
+    const initial = (await claimBookFleetDelivery(ledger, gap, now))!;
+    expect(await finishBookFleetDelivery(ledger, initial.claim, true, now + 1)).toBe(true);
+    const reminderAt = now + 1 + gap();
+    const abandoned = (await claimBookFleetDelivery(ledger, gap, reminderAt))!;
+    await saveBookFleetHolds(ledger, bootId, [], [recover(first)]);
+    const retryAt = abandoned.claim.expiresAtMs + 1;
+    const rejected = (await claimBookFleetDelivery(ledger, gap, retryAt))!;
+    expect(rejected.claim.occurrence).toBe(1);
+    expect(await finishBookFleetDelivery(ledger, rejected.claim, false, retryAt + 1)).toBe(true);
+    const api = await lifecycle();
+    await expect(api.resolveAlert(initial.alert.id, 'codex-b', '#1226', 'cli')).resolves.toBeNull();
+    const retry = (await claimBookFleetDelivery(ledger, gap, retryAt + 2))!;
+    expect(retry.claim.occurrence).toBe(1);
+    expect(await finishBookFleetDelivery(ledger, retry.claim, true, retryAt + 3)).toBe(true);
+    expect((await readRows()).find(({ id }) => id === initial.alert.id)).toMatchObject({
+      state: 'resolved', metadata: { fleet_delivery_receipts: [
+        expect.objectContaining({ occurrence: 0 }), expect.objectContaining({ occurrence: 1 }),
+      ] },
+    });
+  });
+
+  it('repairs terminal custody before rollover and does not reopen a settled member on write retry', async () => {
+    const { bootId } = await beginBookFleetBoot(ledger, readNoLegacy);
+    const first = confirm('SOL/USD');
+    await saveBookFleetHolds(ledger, bootId, [], [first, recover(first)]);
+    const { alert, claim } = (await claimBookFleetDelivery(ledger, gap))!;
+    faults.beforeReplace = ledger;
+    await expect(finishBookFleetDelivery(ledger, claim, true)).rejects.toThrow('test failure before replace');
+    faults.beforeReplace = null;
+    await writeFile(ledger, independent);
+    const next = await beginBookFleetBoot(ledger, readNoLegacy);
+    expect((await readRows()).find(({ id }) => id === alert.id)).toMatchObject({
+      state: 'resolved', metadata: { fleet_delivery_receipts: [expect.objectContaining({ token: claim.token })] },
+    });
+    const successor = confirm('SOL/USD');
+    faults.beforeReplace = ledger;
+    const events = [first, recover(first), successor];
+    await expect(saveBookFleetHolds(ledger, next.bootId, [hold], events)).rejects.toThrow('test failure before replace');
+    faults.beforeReplace = null;
+    await saveBookFleetHolds(ledger, next.bootId, [hold], events);
+    const rows = await readRows();
+    expect(rows).toHaveLength(3);
+    expect(rows.filter(({ id }) => id === alert.id)).toHaveLength(1);
+    expect(rows.find(({ id, metadata }) => id !== alert.id && metadata.source === 'book-trust-fleet-guard')).toMatchObject({
+      state: 'scheduled', metadata: { fleet_members: [{ confirmation: successor.confirmation, recovery: null }] },
+    });
+  });
+});
+
 describe('Book Trust Fleet Guard alert projection', () => {
   const neighbor = Buffer.concat([Buffer.from(independent), Buffer.from([0xff, 10])]);
   const projected = async () => {
@@ -289,7 +418,8 @@ describe('Book Trust Fleet Guard alert projection', () => {
 
     await writeFile(ledger, neighbor);
     const next = await beginBookFleetBoot(ledger, readNoLegacy);
-    expect(next.holds).toEqual([hold]);
+    expect(next.holds).toEqual([{ ...hold, state: 'untrusted', reason: event.confirmation.reason }]);
+    expect(next.activeMemberIds.get(hold.symbol)).toBe(event.confirmation.id);
     const row = await projected();
     expect(row).toMatchObject({
       id: saved.fleet.alertId, state: 'scheduled', metadata: { fleet_revision: 1, fleet_members: saved.fleet.members },
