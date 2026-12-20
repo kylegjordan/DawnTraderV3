@@ -65,6 +65,39 @@ class ReplayCoverageTest(unittest.TestCase):
             summarize_coverage([start, '{"kind":"sample","t":1.08}', '{"kind":"sample","t":1.05}', end],
                                1000, 1200)
 
+    def test_candidate_requires_same_process_and_exact_receipt(self):
+        from grade_followup_replay_coverage import grade_candidate_capture, P10_HEADROOM_BYTES
+        from replay_followup_startup import EVIDENCE_COUNTERS, STARTUP_MARKS
+
+        counters = {group: dict.fromkeys(fields, 0) for group, fields in EVIDENCE_COUNTERS.items()}
+        sampled = dict(memory_current=1200, memory_peak=2400, **counters)
+        rows = [dict(sampled, kind="start", t=1)]
+        rows.extend(dict(sampled, kind="mark", t=1.1, stage=stage, ru_maxrss_kib=100)
+                    for stage in STARTUP_MARKS)
+        rows.append(dict(sampled, kind="sample", t=1.2))
+        rows.append(dict(sampled, kind="end", t=1.3, joined=True, thread_alive=True, thread_error=None))
+        identity = dict(pid=20, start_ticks=1024, boot_id="a" * 32, invocation_id="b" * 32,
+                        cgroup="/fixture", cgroup_inode=30, oom=0, oom_kill=0)
+        launch = dict(identity, epoch_ms=1000, monotonic_ns=10_000_000_000)
+        with TemporaryDirectory() as root:
+            path = Path(root) / "startup.jsonl"
+            blob = "".join(json.dumps(dict(row, seq=index)) + "\n" for index, row in enumerate(rows, 1)).encode()
+            path.write_bytes(blob)
+            info = path.stat()
+            terminal = dict(identity, epoch_ms=1300, monotonic_ns=10_300_000_000, result="success",
+                            exit_code=0, rss_kib=120, receipt_dev=info.st_dev, receipt_inode=info.st_ino,
+                            receipt_size=info.st_size, receipt_sha256=sha256(blob).hexdigest())
+            self.assertTrue(grade_candidate_capture(path, launch, terminal)["adequate"])
+            at_limit = dict(terminal, rss_kib=P10_HEADROOM_BYTES // 1024)
+            self.assertFalse(grade_candidate_capture(path, launch, at_limit)["adequate"])
+            with self.assertRaisesRegex(ValueError, "different process"):
+                grade_candidate_capture(path, launch, dict(terminal, start_ticks=1025))
+            with self.assertRaisesRegex(ValueError, "recorded oom_kill"):
+                grade_candidate_capture(path, launch, dict(terminal, oom_kill=1))
+            path.write_bytes(blob.replace(b"2400", b"3400", 1))
+            with self.assertRaisesRegex(ValueError, "does not bind these receipt bytes"):
+                grade_candidate_capture(path, launch, terminal)
+
 
 class StartupReplayTest(unittest.TestCase):
     def test_exact_marks_utc_and_no_due_processing(self):

@@ -16,6 +16,7 @@ import logging
 import os
 from pathlib import Path
 import re
+import signal
 import socket
 import sys
 from textwrap import dedent
@@ -209,36 +210,40 @@ def replay(now, emit):
 
 def validate_evidence(path):
     """Require a complete receipt before claiming the replay finished."""
+    with path.open(encoding="utf-8") as evidence:
+        validate_evidence_rows(evidence)
+
+
+def validate_evidence_rows(evidence):
     marks = []
     ended = False
-    with path.open(encoding="utf-8") as evidence:
-        for seq, line in enumerate(evidence, start=1):
-            row = json.loads(line)
-            if not isinstance(row, dict):
-                raise ValueError(f"invalid sampler object at row {seq}")
-            kind = row.get("kind")
-            if not line.endswith("\n") or ended or row.get("seq") != seq or (kind == "start") != (seq == 1):
-                raise ValueError(f"invalid sampler sequence at row {seq}")
-            required = [row.get(key) for key in ("memory_current", "memory_peak")]
-            for group, keys in EVIDENCE_COUNTERS.items():
-                counters = row.get(group)
-                if not isinstance(counters, dict):
-                    raise ValueError(f"missing or invalid {group} counters at row {seq}")
-                required.extend(counters.get(key) for key in keys)
-            if kind == "mark":
-                marks.append(row.get("stage"))
-                required.append(row.get("ru_maxrss_kib"))
-            if any(type(value) is not int or value < 0 for value in required):
-                raise ValueError(f"missing or invalid memory counters at row {seq}")
-            if kind == "mark" and row["ru_maxrss_kib"] == 0:
-                raise ValueError(f"missing process RSS high-water at row {seq}")
-            if kind == "end":
-                if (row.get("joined") is not True or row.get("thread_alive") is not True
-                        or row.get("thread_error", "missing") is not None):
-                    raise ValueError("sampler failed to run through a clean stop")
-                ended = True
-            elif kind not in ("start", "sample", "mark"):
-                raise ValueError(f"unknown sampler event at row {seq}")
+    for seq, line in enumerate(evidence, start=1):
+        row = json.loads(line)
+        if not isinstance(row, dict):
+            raise ValueError(f"invalid sampler object at row {seq}")
+        kind = row.get("kind")
+        if not line.endswith("\n") or ended or row.get("seq") != seq or (kind == "start") != (seq == 1):
+            raise ValueError(f"invalid sampler sequence at row {seq}")
+        required = [row.get(key) for key in ("memory_current", "memory_peak")]
+        for group, keys in EVIDENCE_COUNTERS.items():
+            counters = row.get(group)
+            if not isinstance(counters, dict):
+                raise ValueError(f"missing or invalid {group} counters at row {seq}")
+            required.extend(counters.get(key) for key in keys)
+        if kind == "mark":
+            marks.append(row.get("stage"))
+            required.append(row.get("ru_maxrss_kib"))
+        if any(type(value) is not int or value < 0 for value in required):
+            raise ValueError(f"missing or invalid memory counters at row {seq}")
+        if kind == "mark" and row["ru_maxrss_kib"] == 0:
+            raise ValueError(f"missing process RSS high-water at row {seq}")
+        if kind == "end":
+            if (row.get("joined") is not True or row.get("thread_alive") is not True
+                    or row.get("thread_error", "missing") is not None):
+                raise ValueError("sampler failed to run through a clean stop")
+            ended = True
+        elif kind not in ("start", "sample", "mark"):
+            raise ValueError(f"unknown sampler event at row {seq}")
     if not ended or tuple(marks) != STARTUP_MARKS:
         raise ValueError("incomplete startup receipt")
 
@@ -262,12 +267,21 @@ def sampled_replay(now, scratch, cgroup):
     return 0
 
 
+def park_for_witness(stage):
+    # The detached watcher must see both this marker and the stopped PID
+    # before reading the process. The unit's outer timeout owns teardown.
+    print(f"p10-witness {stage}", flush=True)
+    signal.raise_signal(signal.SIGSTOP)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scratch", type=Path, required=True)
     parser.add_argument("--now", type=datetime.fromisoformat, required=True)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--manifest-sha256", required=True)
+    parser.add_argument("--park-for-witness", action="store_true",
+                        help="require an outside launcher to release start and terminal barriers")
     args = parser.parse_args()
     if sys.platform != "linux":
         parser.error("this replay requires the isolated Linux launcher")
@@ -294,6 +308,8 @@ def main():
         parser.error("scratch input directories must not be symlinks")
     if not sockets_are_local():
         parser.error("replay requires the local-only socket fence")
+    if args.park_for_witness and not re.fullmatch("[0-9a-f]{32}", os.environ.get("INVOCATION_ID", "")):
+        parser.error("witness barriers require a supervised systemd invocation")
 
     os.umask(0o077)
     os.environ["TOKEN_WATCH_ROOT"] = str(scratch)
@@ -301,7 +317,12 @@ def main():
     logging.disable(logging.CRITICAL)
     now = args.now.astimezone(timezone.utc)
     validate_manifest(scratch, manifest, args.manifest_sha256, now)
-    return sampled_replay(now, scratch, cgroup)
+    if args.park_for_witness:
+        park_for_witness("ready")
+    result = sampled_replay(now, scratch, cgroup)
+    if args.park_for_witness and result == 0:
+        park_for_witness("terminal")
+    return result
 
 
 if __name__ == "__main__":
