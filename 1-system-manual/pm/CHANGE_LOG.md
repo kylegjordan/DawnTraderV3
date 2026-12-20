@@ -1326,3 +1326,7 @@
 | 2026-12-20T09:29Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § 2. Order per session | 1584138020926398556 | 1-system-manual/pm/archive/plan/2026-12.md (1011e3e0c) |
 | 2026-12-20T09:29Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1584138020926398556 | 1-system-manual/pm/archive/register/2026-12.md (1011e3e0c) |
 | 2026-12-20T09:31Z | plan | Record INFRA census Step 5 placement and next Token Watch checks in the existing plan order | 1584138020926398556 | - |
+| 2026-12-20T10:15Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-20 PM check | 1-system-manual/pm/archive/board/2026-12.md (e2c5c2d69) |
+| 2026-12-20T10:17Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § 2. Order per session | 1584151529135542323 | 1-system-manual/pm/archive/plan/2026-12.md (e2c5c2d69) |
+| 2026-12-20T10:17Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1584151529135542323 | 1-system-manual/pm/archive/register/2026-12.md (e2c5c2d69) |
+| 2026-12-20T10:17Z | plan | Refresh P10 checkpoint and record INFRA's minimum-capture recovery pickup inside the existing order. The Dec 20 PM chat also reaffirms plain-language reporting against the approved plan and actual delivered results. | 1584151529135542323 / KD-146 / KD-154 / KD-217 | - |
