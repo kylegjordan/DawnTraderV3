@@ -1389,3 +1389,6 @@
 | 2026-12-20T18:46Z | batch-close | INFRA row 78 Step 11 placed and closed at 52642e9cb. Keep #1254 and individual assignments 27–30 under KD-16. | 1584280564867932201 | - |
 | 2026-12-20T18:46Z | plan | INFRA resumed the next approved independent item, row 77 Step 1, while protecting P10, 19b and row 19c returns. | 1584280564867932201 | - |
 | 2026-12-20T18:47Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Interrupted and open batches | 1584280564867932201 | 1-system-manual/pm/archive/plan/2026-12.md (52642e9cb) |
+| 2026-12-20T19:30Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-20 19:26:59 UTC S9 heartbeat | 1-system-manual/pm/archive/board/2026-12.md (4a00e66cb) |
+| 2026-12-20T19:31Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 2026-12-20T19:26:59Z S9 heartbeat | 1-system-manual/pm/archive/plan/2026-12.md (4a00e66cb) |
+| 2026-12-20T19:31Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 2026-12-20T19:26:59Z S9 heartbeat | 1-system-manual/pm/archive/register/2026-12.md (4a00e66cb) |
