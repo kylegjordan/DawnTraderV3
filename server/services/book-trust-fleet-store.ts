@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
 import { unlinkSync } from 'node:fs';
 import { mkdir, open, readFile, rm } from 'node:fs/promises';
@@ -238,12 +239,14 @@ function restoreFleetMembers(holds: BookFleetHold[], fleet: FleetEpisode | null)
   return { holds: [...known.values()].sort((a, b) => a.symbol.localeCompare(b.symbol)), activeMemberIds };
 }
 
-async function hasUnsettledBookAlerts(ledger: string): Promise<boolean> {
+async function hasBookAlerts(ledger: string, fleetActivationOnly = false): Promise<boolean> {
   const raw = await readOptional(ledger);
   for (const line of raw?.split('\n') ?? []) {
-    if (!line.includes(FLEET_SOURCE) && !line.includes(FLEET_KEY_PREFIX) && !line.includes('book_untrusted:')) continue;
+    const fleetMarker = line.includes(FLEET_SOURCE) || line.includes(FLEET_KEY_PREFIX);
+    if (!fleetMarker && (fleetActivationOnly || !line.includes('book_untrusted:'))) continue;
     const row = JSON.parse(line) as SystemAlert;
-    if ((isBookFleetAlert(row) || row.dedupe_key?.startsWith('book_untrusted:')) && row.state !== 'resolved') return true;
+    if (fleetActivationOnly ? isBookFleetAlert(row)
+      : row.state !== 'resolved' && (isBookFleetAlert(row) || row.dedupe_key?.startsWith('book_untrusted:'))) return true;
   }
   return false;
 }
@@ -253,11 +256,14 @@ export async function beginBookFleetBoot(ledger: string, readLegacyAlerts: () =>
   await mkdir(dirname(paths.custody), { recursive: true });
   return withAlertFileLock(ledger, async () => {
     const prior = await readCustody(paths);
+    if (!prior && await hasBookAlerts(ledger, true)) {
+      throw new BookFleetCustodyFault('Book Trust Fleet Guard ledger proves prior fleet activation; owner recovery is required');
+    }
     if (prior?.clean || prior?.fleet) await flushVisibleRevision(paths.custody);
     if (prior?.fleet) await projectFleetAlert(ledger, prior.fleet);
     const merged = mergeLegacyHolds(prior?.holds ?? [], readLegacyAlerts());
     const { holds, activeMemberIds } = restoreFleetMembers(merged, prior?.fleet ?? null);
-    const verifyUnknown = prior?.clean !== true || holds.length > 0 || await hasUnsettledBookAlerts(ledger);
+    const verifyUnknown = prior?.clean !== true || holds.length > 0 || await hasBookAlerts(ledger);
     const next = custodySchema.parse({
       version: 1,
       activationId: prior?.activationId ?? randomUUID(),
@@ -304,7 +310,7 @@ export async function sealBookFleetShutdown(
         await flushVisibleRevision(paths.custody);
         if (current.previousFleet) await projectFleetAlert(ledger, current.previousFleet);
         if (current.fleet) await projectFleetAlert(ledger, current.fleet);
-        if (await hasUnsettledBookAlerts(ledger) || !canSeal()) return false;
+        if (await hasBookAlerts(ledger) || !canSeal()) return false;
 
         // After this durable guard exists, even a visible clean replacement
         // cannot be trusted until readback succeeds and this owner commits it.
@@ -433,9 +439,11 @@ async function projectFleetAlert(ledger: string, fleet: FleetEpisode): Promise<S
   while (start < raw.length) {
     const newline = raw.indexOf(10, start);
     const end = newline < 0 ? raw.length : newline;
-    const line = raw.toString('utf8', start, end);
+    const bytes = raw.subarray(start, end);
+    const line = bytes.toString('utf8');
     let row: SystemAlert | null = null;
     try {
+      if (!isUtf8(bytes)) throw new Error('Invalid UTF-8 in the alert ledger');
       row = JSON.parse(line);
     } catch {
       if (line.includes(fleet.alertId)) {

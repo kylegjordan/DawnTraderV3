@@ -94,6 +94,55 @@ describe('Book Trust Fleet Guard Discord receipts', () => {
   const gap = (remindersSent: number) => RESURFACE_TTL_MS.active.warning
     * Math.min(2 ** remindersSent, RESURFACE_MAX_BACKOFF_MULT);
 
+  it.each([
+    [false, 'truncated'],
+    [true, 'truncated'],
+    [true, 'invalid UTF-8'],
+  ] as const)('preserves a damaged fleet line during real dispatch (ordinary due=%s, %s)', async (ordinary, damage) => {
+    const { bootId } = await beginBookFleetBoot(ledger, readNoLegacy);
+    await saveBookFleetHolds(ledger, bootId, [hold], [confirm(hold.symbol)]);
+    const saved = await readFile(custody);
+    const { alertId } = JSON.parse(saved.toString()).fleet;
+    const row = JSON.parse((await readFile(ledger, 'utf8')).split('\n').find((line) => line.includes(alertId))!);
+    const damaged = damage === 'truncated'
+      ? Buffer.concat([Buffer.from(`{"id":"${alertId}",`), Buffer.from([0xff, 13, 10])])
+      : Buffer.from(JSON.stringify({ ...row, title: '\u00ff' }) + '\n', 'latin1');
+    if (damage === 'invalid UTF-8') expect(JSON.parse(damaged.toString('utf8')).id).toBe(alertId);
+    await writeFile(ledger, ordinary ? Buffer.concat([damaged, Buffer.from(independent)]) : damaged);
+    const posts: string[] = [];
+    const listener = createServer((request, response) => {
+      let raw = '';
+      request.setEncoding('utf8');
+      request.on('data', (text: string) => { raw += text; });
+      request.on('end', () => {
+        posts.push(JSON.parse(raw).content);
+        response.writeHead(204).end();
+      });
+    });
+    listener.listen(0, '127.0.0.1');
+    await once(listener, 'listening');
+    const address = listener.address();
+    if (!address || typeof address === 'string') throw new Error('Missing local test socket');
+    try {
+      const run = await promisify(execFile)(process.execPath, ['--import', 'tsx', 'scripts/system-alerts.ts', 'fire-due'], {
+        env: { ...process.env, SYSTEM_ALERTS_FILE: ledger, ALERTS_DISCORD_WEBHOOK_URL: `http://127.0.0.1:${address.port}/alerts` },
+        timeout: 12_000,
+      }).then(({ stderr }) => ({ code: 0, stderr }), ({ code, stderr }) => ({ code, stderr }));
+      expect(run).toMatchObject({ code: 1, stderr: expect.stringContaining('unreadable bytes for this fleet') });
+      const raw = await readFile(ledger);
+      expect(raw.subarray(0, damaged.length)).toEqual(damaged);
+      expect(await readFile(custody)).toEqual(saved);
+      expect(posts).toHaveLength(ordinary ? 1 : 0);
+      if (ordinary) {
+        expect(posts[0]).toContain('Independent warning control');
+        expect(JSON.parse(raw.subarray(damaged.length).toString())).toMatchObject({ state: 'active' });
+      }
+    } finally {
+      listener.closeAllConnections();
+      await new Promise<void>((resolve) => { listener.close(() => resolve()); });
+    }
+  });
+
   it('retains the occurrence after a lost receipt and requires the successor claim for delivery', async () => {
     const now = Date.parse(EPISODE) + 60_000;
     const { bootId } = await beginBookFleetBoot(ledger, readNoLegacy);
@@ -496,6 +545,20 @@ describe('Book Trust Fleet Guard alert projection', () => {
     expect(bytes.subarray(0, neighbor.length)).toEqual(neighbor);
     return JSON.parse(bytes.subarray(neighbor.length).toString('utf8'));
   };
+
+  it('refuses to create empty custody when a previously activated fleet still has a ledger row', async () => {
+    const first = await beginBookFleetBoot(ledger, readNoLegacy);
+    expect(first.holds).toEqual([]); // The ordinary warning alone permits first activation.
+    await saveBookFleetHolds(ledger, first.bootId, [hold], [confirm(hold.symbol)]);
+    const ledgerBefore = await readFile(ledger);
+    await unlink(custody);
+    const activation = `${ledger}.book-trust-fleet.active`;
+    await unlink(activation);
+    await expect(beginBookFleetBoot(ledger, readNoLegacy)).rejects.toThrow('ledger proves prior fleet activation');
+    expect(await readFile(ledger)).toEqual(ledgerBefore);
+    await expect(readFile(custody)).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(readFile(activation)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
 
   it('repairs a missing projection after custody committed, and replays the same ID on the next boot', async () => {
     const first = await beginBookFleetBoot(ledger, readNoLegacy);

@@ -308,6 +308,7 @@ interface BookTrustRecord {
   startupVerificationFailures?: number;
   startupRetryAtMs?: number;
   startupSocket?: WebSocket | null;
+  recoveryDemandWithdrawn?: boolean;
   legacyKeys?: string[];
   fleetMemberId?: string;
 }
@@ -353,7 +354,8 @@ interface BookRecheckTarget {
 
 interface BookOperatorRequest {
   receipt: Omit<BookFleetRecheck, 'finishedAt' | 'outcome'>;
-  target?: BookRecheckTarget;
+  pair: BookPairIdentity;
+  wireSymbol: string;
   memberId: string | undefined;
   finished: boolean;
   precisionSource: BookRecheckResult['precisionSource'];
@@ -1670,7 +1672,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
         bump(this.bookFramesIgnoredUntrusted);
         continue;
       }
-      if (recovery?.operator?.target && !this.hasCurrentBookRecheckMapping(recovery.operator.target)) {
+      if (recovery?.operator && !this.hasCurrentBookRecheckMapping(internalSymbol, recovery.operator)) {
         this.bookSnapshotBoundaryLost.add(internalSymbol);
         this.refuseBookRecovery(recovery, 'resync_mapping_refused');
         bump(this.bookFramesIgnoredUntrusted);
@@ -2177,8 +2179,10 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       // 8.9.4: Send both ticker and book subscriptions
       this.ws?.send(JSON.stringify(tickerSubscribe));
       this.sendBookSubscribe(bookInternals);
-      if (this.bookFleetMode === 'verify') {
-        for (const symbol of symbols) this.requestStartupBookVerification(normalizeToInternalSymbol(symbol));
+      for (const input of symbols) {
+        const symbol = normalizeToInternalSymbol(input);
+        this.restoreBookRecoveryDemand(symbol);
+        if (this.bookFleetMode === 'verify') this.requestStartupBookVerification(symbol);
       }
       console.log(`[${this.MODULE_NAME}] Subscribing to ${krakenSymbols.length} symbols (ticker+book): ${krakenSymbols.slice(0, 5).join(', ')}${krakenSymbols.length > 5 ? '...' : ''}`);
       
@@ -2197,6 +2201,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   }
 
   unsubscribeFromSymbols(symbols: string[]): void {
+    this.withdrawBookRecoveryDemand(symbols.map(normalizeToInternalSymbol));
     // Phase 8.8.3-I6-FIX: Enhanced diagnostic logging for unsubscription audit
     console.log(`[8.8.3-I6-FIX][WS_UNSUB_REQUEST] internalSymbols=${JSON.stringify(symbols)}`);
     
@@ -3935,8 +3940,10 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       reasons = new Set();
       this.subscriptionIntent.set(key, reasons);
     }
+    const firstReason = reasons.size === 0;
     reasons.add(reason);
     this.obj5?.acquire(key, reason);
+    if (firstReason) this.restoreBookRecoveryDemand(key);
   }
 
   /**
@@ -3953,6 +3960,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     if (reasons.delete(reason)) this.obj5?.release(key, reason);
     if (reasons.size === 0) {
       this.subscriptionIntent.delete(key);
+      this.withdrawBookRecoveryDemand([key]);
       return true;
     }
     return false;
@@ -3964,13 +3972,18 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     if (this.bookFleetClosing) return;
     if (!this.carriesClass('replace', assetClass, `${symbols.length} symbols`)) return;
     const wanted = new Set(symbols.map(s => normalizeToInternalSymbol(s)));
+    const withdrawn: string[] = [];
     for (const [key, reasons] of Array.from(this.subscriptionIntent.entries())) {
       if (reasons.has(reason) && !wanted.has(key)) {
         reasons.delete(reason);
         this.obj5?.release(key, reason);
-        if (reasons.size === 0) this.subscriptionIntent.delete(key);
+        if (reasons.size === 0) {
+          this.subscriptionIntent.delete(key);
+          withdrawn.push(key);
+        }
       }
     }
+    this.withdrawBookRecoveryDemand(withdrawn);
     for (const key of Array.from(wanted)) this.addIntentReason(assetClass, key, reason);
   }
 
@@ -4026,6 +4039,11 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       return 0;
     }
     const receipt = this.obj5?.startRestore(trigger, 'running');
+    if (this.bookFleetMode === 'verify' && !this.bookFleetClosing) {
+      for (const [symbol, record] of this.bookTrust) {
+        if (record.startupVerification && !record.recoveryDemandWithdrawn) this.requestStartupBookVerification(symbol);
+      }
+    }
     const candidates = this.restoreCandidates();
     let chunk = candidates.slice(0, this.RESTORE_CHUNK_SIZE);
     if (chunk.length === 0) {
@@ -4749,7 +4767,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       return;
     }
     const record = this.bookTrust.get(symbol);
-    if (!record || record.state === 'trusted') return;
+    if (!record || record.state === 'trusted' || record.recoveryDemandWithdrawn) return;
     this.enqueueBookRecovery(symbol, record, socket, mode, null);
   }
 
@@ -4763,7 +4781,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       };
       this.bookTrust.set(symbol, record);
     }
-    if (!record?.startupVerification || this.bookFleetClosing) return;
+    if (!record?.startupVerification || record.recoveryDemandWithdrawn || this.bookFleetClosing) return;
     if (record.startupSocket !== this.ws) {
       record.startupSocket = this.ws;
       record.startupVerificationFailures = 0;
@@ -4847,8 +4865,10 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       order: attempt.order,
       isCurrent: () => this.isCurrentBookRecovery(attempt) && attempt.phase === 'frames',
       send: (reserveFrame) => {
-        if ((attempt.operator?.target && !this.hasCurrentBookRecheckMapping(attempt.operator.target))
-            || !this.normalToKrakenSymbol(symbol)) {
+        const mapped = attempt.operator
+          ? this.hasCurrentBookRecheckMapping(symbol, attempt.operator)
+          : this.normalToKrakenSymbol(symbol) !== null;
+        if (!mapped) {
           this.refuseBookRecovery(attempt, 'resync_mapping_refused');
           return;
         }
@@ -4915,12 +4935,38 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     attempt.timer = null;
   }
 
-  private clearBookResync(attempt: BookRecoveryAttempt, outcome: string): void {
+  private clearBookResync(attempt: BookRecoveryAttempt, outcome: string, admitNext = true): void {
     if (this.bookResyncInFlight.get(attempt.symbol) !== attempt) return;
     this.clearBookRecoveryTimer(attempt);
     this.bookResyncInFlight.delete(attempt.symbol);
     this.bumpMap(this.bookRecoveryOutcomes, outcome);
-    this.admitBookRecoveries();
+    if (admitNext) this.admitBookRecoveries();
+  }
+
+  private withdrawBookRecoveryDemand(symbols: string[]): void {
+    if (this.bookFleetClosing) return;
+    let retired = false;
+    for (const symbol of symbols) {
+      const record = this.bookTrust.get(symbol);
+      if (record && record.state !== 'trusted') record.recoveryDemandWithdrawn = true;
+      const attempt = this.bookResyncInFlight.get(symbol);
+      if (!attempt) continue;
+      if (attempt.requestId !== null || attempt.retiredSnapshot) this.bookSnapshotBoundaryLost.add(symbol);
+      attempt.record.recheck = null;
+      this.settleBookRecheckResponse(attempt, false, 'demand_withdrawn');
+      this.recordBookRecheckFailure(attempt, 'demand_withdrawn');
+      this.clearBookResync(attempt, 'demand_withdrawn', false);
+      retired = true;
+    }
+    if (retired) this.admitBookRecoveries();
+  }
+
+  private restoreBookRecoveryDemand(symbol: string): void {
+    const record = this.bookTrust.get(symbol);
+    if (!record?.recoveryDemandWithdrawn || !this.normalToKrakenSymbol(symbol)) return;
+    record.recoveryDemandWithdrawn = false;
+    if (record.startupVerification) this.requestStartupBookVerification(symbol);
+    else if (record.state === 'suspect') this.requestBookResync(symbol, 'unsub_then_sub');
   }
 
   private retireSocketBookRecoveries(): void {
@@ -5128,8 +5174,8 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     }
   }
 
-  private hasCurrentBookRecheckMapping(target: BookRecheckTarget): boolean {
-    return sameBookPair(target.pair, resolveBookPair(target.symbol));
+  private hasCurrentBookRecheckMapping(symbol: string, operator: BookOperatorRequest): boolean {
+    return sameBookPair(operator.pair, resolveBookPair(symbol)) && this.normalToKrakenSymbol(symbol) === operator.wireSymbol;
   }
 
   async requestBookFleetRecheck(accountId: string, by: string) {
@@ -5165,15 +5211,18 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     if (!rec || rec.state !== 'untrusted') return refuse('book_not_untrusted');
     if (target && (target.record !== rec || target.episode !== rec.episodeStartIso || target.memberId !== rec.fleetMemberId
         || rec.startupVerification)) return refuse('recheck_superseded');
-    if (target && !this.hasCurrentBookRecheckMapping(target)) return refuse('resync_mapping_refused');
+    const currentPair = resolveBookPair(symbol);
+    if (target && !sameBookPair(target.pair, currentPair)) return refuse('resync_mapping_refused');
     if (rec.recheck || this.bookResyncInFlight.has(symbol)) return refuse('recheck_in_flight');
     const socket = this.ws;
     if (!socket || !this.isCurrentBookSocket(socket)) return refuse('socket_not_open');
     if (this.bookSnapshotBoundaryLost.has(symbol)) return refuse('recheck_requires_fresh_socket');
+    const wireSymbol = this.normalToKrakenSymbol(symbol);
+    if (!currentPair || !wireSymbol) return refuse('resync_mapping_refused');
     const receipt = { requestId: randomUUID(), accountId, by, requestedAt: new Date().toISOString() };
     rec.recheck = { by, requestId: receipt.requestId };
     const operator: BookOperatorRequest = {
-      receipt, target, memberId: rec.fleetMemberId, finished: false,
+      receipt, pair: currentPair, wireSymbol, memberId: rec.fleetMemberId, finished: false,
       precisionSource, precisionReadError: null, resolve: null,
     };
     const response = new Promise<BookRecheckAdmission>((resolve) => { operator.resolve = resolve; });
@@ -5185,7 +5234,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   private async prepareOperatorBookRecovery(attempt: BookRecoveryAttempt, operator: BookOperatorRequest): Promise<void> {
     const { symbol } = attempt;
     attempt.phase = 'precision';
-    if (operator.target && !this.hasCurrentBookRecheckMapping(operator.target)) {
+    if (!this.hasCurrentBookRecheckMapping(symbol, operator)) {
       this.refuseBookRecovery(attempt, 'resync_mapping_refused');
       return;
     }
@@ -5208,7 +5257,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       console.error(`[#1220][RECHECK_PRECISION_FAILED] ${symbol}: ${operator.precisionReadError}`);
     }
     if (!stillReading()) return;
-    if (operator.target && !this.hasCurrentBookRecheckMapping(operator.target)) {
+    if (!this.hasCurrentBookRecheckMapping(symbol, operator)) {
       this.refuseBookRecovery(attempt, 'resync_mapping_refused');
       return;
     }

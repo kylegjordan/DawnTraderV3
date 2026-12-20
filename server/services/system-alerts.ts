@@ -39,6 +39,7 @@
  * ═════════════════════════════════════════════════════════════════════════════
  */
 
+import { isUtf8 } from 'node:buffer';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
@@ -418,29 +419,50 @@ function ensureFileExists(): void {
  * API GET, per-turn AI check).
  */
 export function readAllAlerts(): SystemAlert[] {
-  if (!fs.existsSync(ALERTS_FILE)) return [];
-  const raw = fs.readFileSync(ALERTS_FILE, 'utf-8');
-  const lines = raw.split('\n').filter((l) => l.trim().length > 0);
-  const result: SystemAlert[] = [];
-  let skipped = 0;
-  for (const [idx, line] of lines.entries()) {
+  return readAlertLedger().alerts;
+}
+
+interface AlertLedger {
+  alerts: SystemAlert[];
+  skipped: { before: number; bytes: Buffer }[];
+}
+
+/** Ordinary writers retain unreadable lines at their original positions under the ledger lock. */
+function readAlertLedger(): AlertLedger {
+  const alerts: SystemAlert[] = [];
+  const skipped: AlertLedger['skipped'] = [];
+  let raw: Buffer;
+  try {
+    raw = fs.readFileSync(ALERTS_FILE);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    return { alerts, skipped };
+  }
+  let warned = false;
+  let lineNumber = 0;
+  for (let start = 0; start < raw.length; ) {
+    const newline = raw.indexOf(10, start);
+    const end = newline < 0 ? raw.length : newline + 1;
+    const bytes = raw.subarray(start, end);
+    start = end;
+    lineNumber++;
     try {
-      const entry = JSON.parse(line) as SystemAlert;
-      // Minimal shape validation — skip if required fields missing
-      if (!entry.id || !entry.state || !entry.triggers_at) {
-        skipped++;
+      if (!isUtf8(bytes)) throw new Error('Invalid UTF-8 in the alert ledger');
+      const line = bytes.toString('utf8');
+      const entry = line.trim() ? JSON.parse(line) as SystemAlert : null;
+      if (entry?.id && entry.state && entry.triggers_at) {
+        alerts.push(entry);
         continue;
       }
-      result.push(entry);
-    } catch (_err) {
-      skipped++;
-      // Don't spam if many lines bad; one warning is enough
-      if (skipped === 1) {
-        console.warn(`[system-alerts] skipping malformed JSONL line ${idx + 1} (and potentially more)`);
+    } catch {
+      if (!warned) {
+        console.warn(`[system-alerts] skipping malformed JSONL line ${lineNumber} (and potentially more)`);
+        warned = true;
       }
     }
+    skipped.push({ before: alerts.length, bytes });
   }
-  return result;
+  return { alerts, skipped };
 }
 
 export type AlertDedupeState = 'absent' | 'nonterminal' | 'resolved';
@@ -460,13 +482,21 @@ export function getAlertDedupeState(dedupeKey: string): AlertDedupeState {
 /**
  * Atomic whole-file rewrite via tmpfile-rename. Always called inside withLock().
  */
-function serializeAlerts(alerts: SystemAlert[]): string {
-  return alerts.map((a) => JSON.stringify(a)).join('\n') + (alerts.length > 0 ? '\n' : '');
+function serializeAlerts({ alerts, skipped }: AlertLedger): Buffer {
+  const chunks: Buffer[] = [];
+  let index = 0;
+  for (const { before, bytes } of skipped) {
+    while (index < before) chunks.push(Buffer.from(JSON.stringify(alerts[index++]) + '\n'));
+    chunks.push(bytes);
+    if (index < alerts.length && bytes.at(-1) !== 10) chunks.push(Buffer.from('\n'));
+  }
+  while (index < alerts.length) chunks.push(Buffer.from(JSON.stringify(alerts[index++]) + '\n'));
+  return Buffer.concat(chunks);
 }
 
-function writeAllAlertsAtomic(alerts: SystemAlert[]): void {
+function writeAllAlertsAtomic(ledger: AlertLedger): void {
   const tmp = `${ALERTS_FILE}.tmp.${process.pid}.${Date.now()}`;
-  const content = serializeAlerts(alerts);
+  const content = serializeAlerts(ledger);
   fs.writeFileSync(tmp, content, { mode: 0o644 });
   fs.renameSync(tmp, ALERTS_FILE);
 }
@@ -530,7 +560,8 @@ export async function addAlert(opts: AddAlertOptions): Promise<SystemAlert> {
   };
   let result: SystemAlert = entry;
   await withLock(() => {
-    const all = readAllAlerts();
+    const ledger = readAlertLedger();
+    const all = ledger.alerts;
     if (opts.dedupe_key) {
       // Dedup: a non-resolved alert with the same key already represents this
       // condition. A one-shot key represents an immutable event, so its
@@ -544,7 +575,7 @@ export async function addAlert(opts: AddAlertOptions): Promise<SystemAlert> {
       }
     }
     all.push(entry);
-    writeAllAlertsAtomic(all);
+    writeAllAlertsAtomic(ledger);
   });
   return result;
 }
@@ -561,7 +592,8 @@ export async function fireDue(nowMs: number = Date.now()): Promise<SystemAlert[]
   ensureFileExists();
   const promoted: SystemAlert[] = [];
   await withLock(() => {
-    const all = readAllAlerts();
+    const ledger = readAlertLedger();
+    const all = ledger.alerts;
     const nowISO = new Date(nowMs).toISOString();
     let mutated = false;
     for (const entry of all) {
@@ -573,7 +605,7 @@ export async function fireDue(nowMs: number = Date.now()): Promise<SystemAlert[]
       }
     }
     if (mutated) {
-      writeAllAlertsAtomic(all);
+      writeAllAlertsAtomic(ledger);
     }
   });
   return promoted;
@@ -589,7 +621,8 @@ export async function ackAlert(id: string, by: string): Promise<SystemAlert | nu
   ensureFileExists();
   let result: SystemAlert | null = null;
   await withLock(async () => {
-    const all = readAllAlerts();
+    const ledger = readAlertLedger();
+    const all = ledger.alerts;
     const found = all.find((a) => a.id === id);
     if (!found || isBookFleetAlert(found)) {
       const current = await reconcileBookFleetAlertUnderLock(ALERTS_FILE, id) ?? found;
@@ -604,7 +637,7 @@ export async function ackAlert(id: string, by: string): Promise<SystemAlert | nu
       found.acknowledged_at = new Date().toISOString();
       found.acknowledged_by = actor;
       result = { ...found };
-      writeAllAlertsAtomic(all);
+      writeAllAlertsAtomic(ledger);
     } else {
       // Idempotent — if already acknowledged or resolved, return current state
       result = { ...found };
@@ -665,7 +698,8 @@ export async function resolveAlert(
   ensureFileExists();
   let result: SystemAlert | null = null;
   await withLock(async () => {
-    const all = readAllAlerts();
+    const ledger = readAlertLedger();
+    const all = ledger.alerts;
     const at = all.findIndex((a) => a.id === id);
     const found = all[at];
     if (!found || isBookFleetAlert(found)) {
@@ -676,7 +710,7 @@ export async function resolveAlert(
     }
     result = stampResolution(all[at], actor, evidence, transport);
     all[at] = result;
-    writeAllAlertsAtomic(all);
+    writeAllAlertsAtomic(ledger);
   });
   return result;
 }
@@ -708,7 +742,8 @@ export async function __backfillResolveProvenance__(
   ensureFileExists();
   let backfilled = 0;
   await withLock(() => {
-    const all = readAllAlerts();
+    const ledger = readAlertLedger();
+    const all = ledger.alerts;
     for (const a of all) {
       if (a.state !== 'resolved') continue;
       const hasProvenance =
@@ -721,7 +756,7 @@ export async function __backfillResolveProvenance__(
       a.resolution_evidence = opts.evidence;           // sanctioned sentinel
       backfilled++;
     }
-    if (backfilled > 0) writeAllAlertsAtomic(all);
+    if (backfilled > 0) writeAllAlertsAtomic(ledger);
   });
   return { backfilled };
 }
@@ -799,7 +834,8 @@ export async function markResurfaced(id: string, nowMs: number = Date.now()): Pr
   ensureFileExists();
   let result: SystemAlert | null = null;
   await withLock(() => {
-    const all = readAllAlerts();
+    const ledger = readAlertLedger();
+    const all = ledger.alerts;
     const found = all.find((a) => a.id === id);
     if (!found || found.state === 'resolved' || isBookFleetAlert(found)) return;
     const count = typeof found.metadata?.resurface_count === 'number' ? (found.metadata.resurface_count as number) : 0;
@@ -809,7 +845,7 @@ export async function markResurfaced(id: string, nowMs: number = Date.now()): Pr
       last_resurfaced_at: new Date(nowMs).toISOString(),
     };
     result = { ...found };
-    writeAllAlertsAtomic(all);
+    writeAllAlertsAtomic(ledger);
   });
   return result;
 }
@@ -953,7 +989,8 @@ export async function mergeAlertMetadata(
   ensureFileExists();
   let result: SystemAlert | null = null;
   await withLock(async () => {
-    const all = readAllAlerts();
+    const ledger = readAlertLedger();
+    const all = ledger.alerts;
     const found = all.find((a) => a.id === id);
     if (!found || found.state === 'resolved') return;
     // A function patch is computed INSIDE the lock from the row's current metadata, so a counter's read and
@@ -962,8 +999,8 @@ export async function mergeAlertMetadata(
     const delta = typeof patch === 'function' ? patch(current) : patch;
     found.metadata = { ...current, ...delta };
     result = { ...found };
-    if (durable) await writeDurably(ALERTS_FILE, serializeAlerts(all));
-    else writeAllAlertsAtomic(all);
+    if (durable) await writeDurably(ALERTS_FILE, serializeAlerts(ledger));
+    else writeAllAlertsAtomic(ledger);
   });
   return result;
 }

@@ -144,3 +144,89 @@ Grade one shared answer for stable, changed and removed mappings, exact cached a
 - Returning a shared response without the post-await identity check made both blocked-request cases resolve with the retired pair's precision. Skipping the P-7e trust exit caused the held comparison to be graded. Both mutations were removed, with the tested source bytes restored.
 - **NOT RE-READ** — an independent exact-candidate reader has yet to grade P1/P3–P5. The production capacity and host claims remain open for their distinct controls.
 - Plan Price Basis remains first in delivery. Production cap, exact owned dispatcher and fallback, physical ledger/lock identity, bidirectional fresh drain, install, staging and live observation remain separate. Entry Gate D, 99a and 103 keep their recorded return gates.
+
+## Step 4 return — Coltrane 2026-12-20 12:55:26 UTC
+
+Coltrane sent back `5359d654d654575f2781e477cfe0f63119743fdc` (dispatch `1584190909745070172`). P4 and P5 passed offline. The revised candidate adds five corrections to the previously reviewed diff and proves the shutdown path through the actual signal registrations. It is an offline code review return against the same implementation base. The delivery order and operational clearances above continue to apply.
+
+| Finding | Before at the sent-back ref | Revised control and result |
+|---|---|---|
+| P1, withdrawn demand | Recovery still sent its pending subscribe after explicit unsubscribe and restored depth. | Last intent release and explicit unsubscribe each retire the attempt. The retained-demand control sends the paced subscribe and restores depth from its verified snapshot. An already handed-off snapshot stays fenced after unsubscribe and re-add on the same socket. |
+| P1, startup rejection | Ticker ACK suppressed the restore path that retried the book. | An existing startup verification gets its own audit opportunity under the existing pacing, retry cap and snapshot boundary. Paired ACK and unACKed tests recover depth while sending one and two ticker subscriptions respectively. |
+| P2, damaged alert projection | With no ordinary promotion the CLI held the fleet and reported a fault. With an ordinary row due, the shared rewrite dropped the damaged fleet line and the CLI sent the fleet too. | The ordinary writer retains raw unreadable bytes under the shared lock. The exact fleet remains held through the real child CLI, the ordinary warning delivers, and the CLI reports the fleet fault. The fixtures cover truncated JSON and otherwise parseable JSON containing invalid UTF-8. |
+| P2, missing custody and activation marker | With the previous fleet still visible in the ledger, boot created fresh empty custody after both files disappeared. | Boot sees the existing fleet projection and refuses before creating either sidecar. The same fixture first boots normally beside an independent ordinary warning. It then verifies the old ledger bytes survive and neither sidecar reappears. |
+| P3, single route mapping | Bulk revalidated the pair through settlement. The single route accepted a previously handed-off snapshot after the pair key changed. | Both routes pin the selected pair and wire symbol and revalidate them before and after the precision read, at handoff and at snapshot settlement. The single-route rekey and stable controls distinguish `resync_mapping_refused` from `snapshot_verified` under the same member and account. |
+
+### P1 recovery demand and book retry
+
+Before, last release only removed the intent key, and the restore audit exited without book work when the ticker had no candidate. The revised last-release and restore portions are:
+
+```ts
+if (reasons.size === 0) {
+  this.subscriptionIntent.delete(key);
+  this.withdrawBookRecoveryDemand([key]);
+  return true;
+}
+
+if (this.bookFleetMode === 'verify' && !this.bookFleetClosing) {
+  for (const [symbol, record] of this.bookTrust) {
+    if (record.startupVerification && !record.recoveryDemandWithdrawn) this.requestStartupBookVerification(symbol);
+  }
+}
+```
+
+The explicit unsubscribe runs the same retirement before wire work. The snapshot cutoff uses the attempt's request ID or retired-snapshot evidence:
+
+```ts
+if (attempt.requestId !== null || attempt.retiredSnapshot) this.bookSnapshotBoundaryLost.add(symbol);
+attempt.record.recheck = null;
+this.settleBookRecheckResponse(attempt, false, 'demand_withdrawn');
+this.recordBookRecheckFailure(attempt, 'demand_withdrawn');
+this.clearBookResync(attempt, 'demand_withdrawn', false);
+```
+
+### P2 alert bytes, activation and the signal owner
+
+Before, ordinary promotion read parsed rows and serialized those rows alone. The shared writer now reads parsed entries and raw skipped lines together. It writes the skipped lines at their original positions in the sequence:
+
+```ts
+for (const { before, bytes } of skipped) {
+  while (index < before) chunks.push(Buffer.from(JSON.stringify(alerts[index++]) + '\n'));
+  chunks.push(bytes);
+  if (index < alerts.length && bytes.at(-1) !== 10) chunks.push(Buffer.from('\n'));
+}
+while (index < alerts.length) chunks.push(Buffer.from(JSON.stringify(alerts[index++]) + '\n'));
+```
+
+Both readers check UTF-8 validity before parsing. In the fleet projector, an unreadable line containing the authoritative UUID fails before revision or receipt mutation. Before, boot went from `readCustody` straight to normal reconciliation. The revised boot checks the ledger under the same lock before initializing:
+
+```ts
+const prior = await readCustody(paths);
+if (!prior && await hasBookAlerts(ledger, true)) {
+  throw new BookFleetCustodyFault('Book Trust Fleet Guard ledger proves prior fleet activation; owner recovery is required');
+}
+if (prior?.clean || prior?.fleet) await flushVisibleRevision(paths.custody);
+if (prior?.fleet) await projectFleetAlert(ledger, prior.fleet);
+```
+
+The two signal tests load the actual shutdown owner and both `process.on` registrations from `server/index.ts`, substituting dependency bindings and the exit boundary. They run the real adapter, fleet store, archive drain and handoff caller. The socket is simulated, and archive persistence writes the actual handoff state to a temporary file only after release. Both signals wait while that receipt is absent, and a second signal cannot re-enter shutdown. With pending suspect recovery, the real drain observes one hold and one in-flight attempt and custody stays dirty. The settled control seals clean with an empty inventory. The archive writer's own tests exercise its real drain and handoff under other simulated persistence conditions. Operating-system signal delivery and database archive persistence remain staging evidence.
+
+### P3 current pair through snapshot settlement
+
+Before, the snapshot guard was conditional on the `target` carried by the bulk path. The revised guard checks the mapping associated with either operator request:
+
+```ts
+if (recovery?.operator && !this.hasCurrentBookRecheckMapping(internalSymbol, recovery.operator)) {
+  this.bookSnapshotBoundaryLost.add(internalSymbol);
+  this.refuseBookRecovery(recovery, 'resync_mapping_refused');
+  bump(this.bookFramesIgnoredUntrusted);
+  continue;
+}
+```
+
+### Review evidence for this return
+
+- At `5359d654d` with test-only probes, five adverse cases failed and four matching controls passed across the two targeted suites. The retained-demand, no-ticker-ACK, malformed-without-ordinary, and unchanged-mapping controls distinguish the failures from fixture failures. The otherwise-parseable invalid-UTF-8 variant reproduced a further exit-0 delivery after the first malformed-JSON correction. Its final test verifies original bytes, unchanged custody and ordinary-only delivery.
+- On the amended package, the serial Windows run passed 374 tests across 21 suites, with four platform skips out of 378 discovered. It included the fleet, alert, shutdown, archive and reconnect controls. Parallel Windows runs hit timeouts in the incumbent filesystem and dispatcher fixtures. The passing run used one worker with a local 15-second test timeout and left the repository's test timeouts intact.
+- REVIEWER: claim-only · Can ordinary promotion destroy unreadable fleet evidence before the same dispatcher grades it? · Hit on permissive UTF-8 decode in both readers · re-derived y.
+- **NOT RE-READ** — the new demand, startup, activation, pair-settlement and signal-owner claims await independent exact-ref grading. The dispatcher proof covers unreadable bytes for the authoritative fleet UUID. A parseable row whose fleet identity fields have been replaced with ordinary values is a separate corruption shape and has no proof here.

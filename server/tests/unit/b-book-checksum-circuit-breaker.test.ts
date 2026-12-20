@@ -15,15 +15,18 @@
  * specific timeout under test.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { mkdtemp, readFile, readdir, rmdir, unlink } from 'node:fs/promises';
+import { EventEmitter } from 'node:events';
+import { mkdtemp, readFile, readdir, rmdir, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import ts from 'typescript';
 
 const h = vi.hoisted(() => ({
   sockets: [] as any[],
   addAlert: vi.fn(async (o: any) => ({ id: 'x', ...o })),
   resolveByKey: vi.fn(async () => ['x']),
   alertFile: undefined as string | undefined,
+  persistArchiveHandoff: undefined as ((state: unknown) => Promise<void>) | undefined,
 }));
 
 vi.mock('ws', async () => {
@@ -49,6 +52,19 @@ vi.mock('../../services/system-alerts.js', async (orig) => {
     ...real, addAlert: h.addAlert, resolveAlertsByDedupeKey: h.resolveByKey,
     get ALERTS_FILE() { return h.alertFile ?? real.ALERTS_FILE; },
     readAllAlerts: () => h.alertFile ? [] : real.readAllAlerts(),
+  };
+});
+
+vi.mock('../../db.js', () => ({ db: {} })); // Archive fixtures never open a database connection.
+vi.mock('../../services/passive-archive/xstock-bar-availability.js', async (orig) => {
+  const actual = await orig<typeof import('../../services/passive-archive/xstock-bar-availability.js')>();
+  return {
+    ...actual,
+    repairPendingXstockCertificates: async () => 0,
+    recordXstockWriterHandoff: async (state: unknown) => {
+      if (!h.persistArchiveHandoff) throw new Error('Missing fixture for archive persistence');
+      await h.persistArchiveHandoff(state);
+    },
   };
 });
 
@@ -97,11 +113,26 @@ function badDelta(adapter: any, symbol = SYM) {
 }
 const bookMsgs = (sent: any[], method: string) => sent.filter((m) => m.method === method && m.params?.channel === 'book');
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => { resolve = done; });
+  return { promise, resolve };
+}
 
 beforeEach(() => {
   h.sockets.length = 0;
   h.addAlert.mockClear();
   h.resolveByKey.mockClear();
+  vi.spyOn(krakenAssetPairsService, 'resolveAny').mockImplementation((symbol) => {
+    if (![SYM, 'ADA/USD', 'DOT/USD'].includes(symbol)) return undefined;
+    const [base, quote] = symbol.split('/');
+    const key = base + quote;
+    return {
+      internalSymbol: symbol, krakenPairKey: key, krakenRestPair: key, krakenWsPair: symbol,
+      base, quote, rawBase: base, rawQuote: quote, isSpot: true, isMargin: false, isHalted: false,
+      tier: 1, tierReason: 'static fixture pair',
+    };
+  });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -767,6 +798,61 @@ describe('#1226 — book recovery admission and control frames', () => {
   });
 });
 
+describe('#1226 Step 4 — recovery follows current demand', () => {
+  it.each(['keep', 'release', 'unsubscribe'] as const)('keeps recovery only when demand is retained (%s)', (action) => {
+    vi.useFakeTimers();
+    const { adapter, sent } = makeAdapter();
+    adapter.normalToKrakenSymbol = (symbol: string) => symbol;
+    adapter.addIntentReason('crypto_spot', SYM, 'open');
+    snapshot(adapter);
+    badDelta(adapter);
+    expect(bookMsgs(sent, 'unsubscribe')).toHaveLength(1);
+    if (action === 'release') expect(adapter.releaseIntentReason('crypto_spot', SYM, 'open')).toBe(true);
+    if (action === 'unsubscribe') adapter.unsubscribeFromSymbols([SYM]);
+    vi.advanceTimersByTime(600);
+    snapshot(adapter);
+    expect({ attempts: bookMsgs(sent, 'subscribe').length, readable: !!adapter.getBookForFill(SYM) })
+      .toEqual(action === 'keep' ? { attempts: 1, readable: true } : { attempts: 0, readable: false });
+  });
+
+  it('refuses a late snapshot after an already handed-off recovery is cancelled and demand returns', () => {
+    vi.useFakeTimers();
+    const { adapter, sent } = makeAdapter();
+    adapter.subscribeToSymbols([SYM]);
+    snapshot(adapter);
+    badDelta(adapter);
+    vi.advanceTimersByTime(600);
+    expect(bookMsgs(sent, 'subscribe')).toHaveLength(2); // Initial book and the recovery request.
+    adapter.unsubscribeFromSymbols([SYM]);
+    adapter.subscribeToSymbols([SYM]);
+    vi.advanceTimersByTime(600);
+    snapshot(adapter);
+    expect(bookMsgs(sent, 'subscribe')).toHaveLength(2);
+    expect(adapter.getBookForFill(SYM)).toBeNull();
+    expect(adapter.getBookTrustState(SYM)).toBe('suspect');
+  });
+
+  it.each([false, true])('retries a rejected startup book independently of ticker ACK (ack=%s)', async (ack) => {
+    vi.useFakeTimers();
+    const { adapter, sent } = makeAdapter();
+    adapter.bookFleetMode = 'verify';
+    adapter.normalToKrakenSymbol = (symbol: string) => symbol;
+    adapter.addIntentReason('crypto_spot', SYM, 'open');
+    adapter.subscribeToSymbols([SYM]);
+    const [first] = bookMsgs(sent, 'subscribe');
+    expect(first.req_id).toEqual(expect.any(Number));
+    adapter.handleV2SystemMessage({ method: 'subscribe', success: false, req_id: first.req_id, error: 'test refusal' });
+    if (ack) adapter.handleV2SystemMessage({ method: 'subscribe', success: true, result: { channel: 'ticker', symbol: SYM } });
+    expect(adapter.getBookForFill(SYM)).toBeNull();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await adapter.restoreIntent('audit');
+    expect(bookMsgs(sent, 'subscribe')).toHaveLength(2);
+    expect(sent.filter((m) => m.method === 'subscribe' && m.params.channel === 'ticker')).toHaveLength(ack ? 1 : 2);
+    snapshot(adapter);
+    expect(adapter.getBookForFill(SYM)).not.toBeNull();
+  });
+});
+
 describe('#1226 — the ticker handler accounts for a held book', () => {
   beforeEach(__resetBookTickerForTest);
   afterEach(__resetBookTickerForTest);
@@ -916,6 +1002,20 @@ describe('#1226 — bounded operator re-check roster', () => {
       .toMatchObject({ memberId: 'sol', accountId: 'account-b', outcome: 'resync_mapping_refused' });
   });
 
+  it.each([false, true])('settles single re-check only for the pair captured before handoff (rekey=%s)', async (rekey) => {
+    const { adapter, sent } = makeAdapter();
+    const pairs = { [SYM]: 'SOLUSD' };
+    mapPairs(pairs);
+    member(adapter, SYM, 'sol');
+    expect(await adapter.requestBookRecheck(SYM, 'cc-b', 'account-b')).toMatchObject({ accepted: true });
+    expect(bookMsgs(sent, 'subscribe')).toHaveLength(1);
+    if (rekey) pairs[SYM] = 'replacement-key';
+    snapshot(adapter);
+    expect(adapter.getBookIntegrityCounters(true).bySymbol.find((row: any) => row.symbol === SYM).lastOperatorRecheck)
+      .toMatchObject({ memberId: 'sol', accountId: 'account-b', outcome: rekey ? 'resync_mapping_refused' : 'snapshot_verified' });
+    expect(!!adapter.getBookForFill(SYM)).toBe(!rekey);
+  });
+
   it('returns an empty roster and refuses an eligible member on a closed socket without reading precision', async () => {
     const { adapter } = makeAdapter({ connected: false });
     mapPairs({ [SYM]: 'SOLUSD' });
@@ -954,6 +1054,141 @@ describe('#1226 — bounded operator re-check roster', () => {
 });
 
 describe('#1226 — ordinary start with real boot custody', () => {
+  it.each([
+    ['SIGTERM', true],
+    ['SIGINT', false],
+  ] as const)('runs the index signal owner and waits for archive handoff (%s, suspect=%s)', async (signal, suspect) => {
+    const root = await mkdtemp(join(tmpdir(), 'dt-kraken-signal-owner-'));
+    h.alertFile = join(root, 'system-alerts.jsonl');
+    const custody = `${h.alertFile}.book-trust-fleet.json`;
+    const handoff = join(root, 'handoff.json');
+    const { adapter } = makeAdapter({ connected: false });
+    adapter.bookFleetMode = 'closed';
+    adapter.connect = vi.fn(async () => {
+      adapter.ws = { readyState: 1, send: vi.fn(), close: vi.fn() };
+      adapter.isConnected = true;
+    });
+    try {
+      await adapter.start();
+      adapter.subscribeToSymbols([SYM]);
+      snapshot(adapter);
+      expect(adapter.getBookForFill(SYM)).not.toBeNull();
+      if (suspect) badDelta(adapter);
+      expect(!!adapter.getBookForFill(SYM)).toBe(!suspect);
+
+      const { promise: archiveEntered, resolve: enterArchive } = deferred<void>();
+      const { promise: archiveRelease, resolve: releaseArchive } = deferred<void>();
+      const { promise: exited, resolve: exit } = deferred<number>();
+      const processFixture = Object.assign(new EventEmitter(), { exit: vi.fn(exit) });
+      const fence = vi.spyOn(adapter, 'fenceBookFleetShutdown');
+      const drain = vi.spyOn(adapter, 'drainBookFleetShutdown');
+      const seal = vi.spyOn(adapter, 'finishBookFleetShutdown');
+      const stopFixture = { stop() {} };
+      h.persistArchiveHandoff = async (state) => {
+        enterArchive();
+        await archiveRelease;
+        await writeFile(handoff, JSON.stringify(state));
+      };
+      const dependencies = new Map<string, object>([
+        ['./exchanges/kraken/kraken-websocket-adapter.js', { krakenWebSocketAdapter: adapter }],
+        ['./utils/operation-queue.js', { async shutdownAllQueues() {} }],
+        ['./services/rtb-refresh-service.js', { rtbRefreshService: stopFixture }],
+        ['./services/central-clock.js', { centralClock: stopFixture }],
+        ['./services/price-cache.js', { priceCache: { shutdown() {} } }],
+        ['./services/system-health.js', { systemHealth: stopFixture }],
+        ['./services/data-aggregator.js', { dataAggregator: { async shutdown() {} } }],
+        ['./services/trade-safety.js', { persistTrailingStates() {} }],
+        ['./asset_classes/xstock_spot/book-state-ring-store.js', { async flushRingSnapshotOnShutdown() {} }],
+      ]);
+      const load = async (path: string) => {
+        if (path === './services/passive-archive/ohlc-batch-writer.js') {
+          return import('../../services/passive-archive/ohlc-batch-writer.js');
+        }
+        if (path === './services/passive-archive/xstock-bar-availability.js') {
+          return import('../../services/passive-archive/xstock-bar-availability.js');
+        }
+        const fixture = dependencies.get(path);
+        if (!fixture) throw new Error(`Unexpected signal-owner import: ${path}`);
+        return fixture;
+      };
+
+      // Bind the actual owner and signal registrations without starting the app's unrelated workers.
+      const ast = ts.createSourceFile('server/index.ts', await readFile('server/index.ts', 'utf8'), ts.ScriptTarget.Latest, true);
+      const ownerBlocks: ts.Block[] = [];
+      function findOwner(node: ts.Node) {
+        if (ts.isBlock(node) && node.statements.some((s) => ts.isVariableStatement(s)
+          && s.declarationList.declarations.some((d) => d.name.getText(ast) === 'shutdownHandler'))) ownerBlocks.push(node);
+        ts.forEachChild(node, findOwner);
+      }
+      findOwner(ast);
+      expect(ownerBlocks).toHaveLength(1);
+      const statements = ownerBlocks[0].statements.filter((s) => {
+        if (ts.isVariableStatement(s)) {
+          return s.declarationList.declarations.some((d) => ['shutdownStarted', 'shutdownHandler'].includes(d.name.getText(ast)));
+        }
+        return ts.isExpressionStatement(s) && ts.isCallExpression(s.expression)
+          && s.expression.expression.getText(ast) === 'process.on'
+          && ["'SIGTERM'", "'SIGINT'"].includes(s.expression.arguments[0]?.getText(ast));
+      });
+      expect(statements).toHaveLength(4);
+      const bindImports: ts.TransformerFactory<ts.SourceFile> = (context) => {
+        const visit: ts.Visitor = (node) => {
+          if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+            return context.factory.updateCallExpression(
+              node, context.factory.createIdentifier('load'), node.typeArguments, node.arguments,
+            );
+          }
+          return ts.visitEachChild(node, visit, context);
+        };
+        return (source) => ts.visitEachChild(source, visit, context);
+      };
+      const { outputText } = ts.transpileModule(statements.map((s) => s.getText(ast)).join('\n'), {
+        compilerOptions: { target: ts.ScriptTarget.ES2022 },
+        transformers: { before: [bindImports] },
+      });
+      const server = { close: vi.fn() };
+      new Function('process', 'server', 'miniBookIntegrityMonitor', 'load', outputText)(processFixture, server, stopFixture, load);
+
+      expect(processFixture.emit(signal)).toBe(true);
+      await Promise.race([archiveEntered, exited.then(() => { throw new Error('signal owner exited before archive handoff'); })]);
+      try {
+        expect(server.close).toHaveBeenCalledOnce();
+        expect(fence).toHaveBeenCalledOnce();
+        expect(processFixture.emit(signal === 'SIGTERM' ? 'SIGINT' : 'SIGTERM')).toBe(true);
+        expect(server.close).toHaveBeenCalledOnce();
+        snapshot(adapter);
+        expect(adapter.getBookForFill(SYM)).toBeNull();
+        expect(drain).not.toHaveBeenCalled();
+        expect(seal).not.toHaveBeenCalled();
+        expect(processFixture.exit).not.toHaveBeenCalled();
+        await expect(readFile(handoff)).rejects.toMatchObject({ code: 'ENOENT' });
+      } finally {
+        releaseArchive();
+        await exited;
+      }
+      expect(await exited).toBe(0);
+      expect(processFixture.exit).toHaveBeenCalledOnce();
+      expect(JSON.parse(await readFile(handoff, 'utf8'))).toMatchObject({
+        acceptedInputFrames: 0, remainingBufferRows: 0, pendingFlush: false, inFlight: false,
+      });
+      expect(drain).toHaveBeenCalledOnce();
+      expect(seal).toHaveBeenCalledOnce();
+      expect(await drain.mock.results[0].value).toEqual({
+        held: suspect ? 1 : 0, unknown: 0, inFlight: suspect ? 1 : 0, pendingWrite: false,
+      });
+      expect(await seal.mock.results[0].value).toBe(!suspect);
+      expect(JSON.parse(await readFile(custody, 'utf8'))).toMatchObject({
+        clean: !suspect, holds: suspect ? [expect.objectContaining({ symbol: SYM, state: 'suspect' })] : [],
+      });
+    } finally {
+      adapter.stop();
+      h.alertFile = undefined;
+      h.persistArchiveHandoff = undefined;
+      for (const file of await readdir(root)) await unlink(join(root, file));
+      await rmdir(root);
+    }
+  });
+
   it('holds a new book until verification, then carries a mismatch through the next boot', async () => {
     const root = await mkdtemp(join(tmpdir(), 'dt-kraken-book-boot-'));
     h.alertFile = join(root, 'system-alerts.jsonl');
