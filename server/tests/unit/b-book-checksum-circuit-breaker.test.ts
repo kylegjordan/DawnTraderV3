@@ -987,6 +987,59 @@ describe('#1226 Step 4 — recovery follows current demand', () => {
     expect(adapter.getBookForFill(SYM)).not.toBeNull();
   });
 
+  it.each(['no reset', 'fresh after reset', 'reset only'] as const)('flushes current disconnected subscription demand (%s)', (scenario) => {
+    vi.useFakeTimers();
+    const { adapter, sent } = makeAdapter({ connected: false });
+    if (scenario !== 'no reset') {
+      adapter.subscribeToSymbols([SYM]);
+      expect(adapter.getSubscriptionStats().pendingSubscriptions).toBe(1);
+      adapter.clearAllSubscriptions();
+      expect(adapter.getSubscriptionStats().pendingSubscriptions).toBe(0);
+    }
+    if (scenario !== 'reset only') adapter.subscribeToSymbols([SYM]);
+    const expected = scenario === 'reset only' ? 0 : 1;
+    expect(adapter.getSubscriptionStats().pendingSubscriptions).toBe(expected);
+    expect(sent).toHaveLength(0);
+
+    adapter.ws = { readyState: 1, send: (m: string) => sent.push(JSON.parse(m)), close() {} };
+    adapter.handleOpen();
+    expect(sent.filter((m) => m.method === 'subscribe' && m.params.channel === 'instrument')).toHaveLength(1);
+    expect(sent.filter((m) => m.method === 'subscribe' && m.params.channel === 'ticker')).toHaveLength(expected);
+    expect(bookMsgs(sent, 'subscribe')).toHaveLength(expected);
+    adapter.stop();
+  });
+
+  it.each([
+    ['startup', false], ['reconnect', false], ['audit', false],
+    ['startup', true], ['reconnect', true], ['audit', true],
+  ] as const)('applies %s position results only in their reset generation (fresh=%s)', async (path, fresh) => {
+    const { adapter, sent } = makeAdapter();
+    adapter.addIntentReason('crypto_spot', SYM, 'open');
+    adapter.subscribeToSymbols([SYM]);
+    const initialFrames = sent.length;
+    const positions = deferred<string[]>();
+    const provider = vi.fn(() => positions.promise);
+    adapter.setI8COpenPositionsProvider(provider);
+    const read = {
+      startup: () => adapter.i8cSubscribeAllOpenPositions(),
+      reconnect: () => adapter.i8cResubscribeAllOpenPositions(),
+      audit: () => adapter.i8cRunSubscriptionAudit(),
+    };
+
+    if (fresh) adapter.clearAllSubscriptions();
+    const pending = read[path]();
+    expect(provider).toHaveBeenCalledOnce();
+    if (!fresh) adapter.clearAllSubscriptions();
+    expect(adapter.getSubscriptionIntent()).toEqual({});
+    positions.resolve([SYM]);
+    const result = await pending;
+
+    expect(adapter.getSubscriptionIntent()).toEqual(fresh ? { [SYM]: ['open'] } : {});
+    const newSubscriptions = sent.slice(initialFrames).filter((m) => m.method === 'subscribe');
+    expect(newSubscriptions.map((m) => m.params.channel)).toEqual(fresh ? ['ticker', 'book'] : []);
+    if (path === 'startup') expect(result).toEqual({ subscribed: fresh ? [SYM] : [], count: fresh ? 1 : 0 });
+  });
+
   it.each([false, true])('retries a rejected startup book independently of ticker ACK (ack=%s)', async (ack) => {
     vi.useFakeTimers();
     const { adapter, sent } = makeAdapter();

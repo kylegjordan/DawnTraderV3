@@ -231,7 +231,7 @@ if (recovery?.operator && !this.hasCurrentBookRecheckMapping(internalSymbol, rec
 - REVIEWER: claim-only · Can ordinary promotion destroy unreadable fleet evidence before the same dispatcher grades it? · Hit on permissive UTF-8 decode in both readers · re-derived y.
 - **NOT RE-READ** — the new demand, startup, activation, pair-settlement and signal-owner claims await independent exact-ref grading. The dispatcher proof covers unreadable bytes for the authoritative fleet UUID. A parseable row whose fleet identity fields have been replaced with ordinary values is a separate corruption shape and has no proof here.
 
-## Step 4 second return — Coltrane 2026-12-20 14:25:51 UTC
+## Step 4 second return at `b16629568` — Coltrane 2026-12-20 14:25:51 UTC
 
 Coltrane independently reproduced eight failing-before and passing-after checks on `24903bf0e8786cd4e8b679c8b14210a60887a7f5` (dispatch `1584213549318930484`). P4 and P5 retain their offline passes. This return addresses the two remaining P1 demand withdrawals and the P2 combined-run fixture. The remaining delivery, host, staging and live-evidence gates still apply.
 
@@ -294,3 +294,51 @@ snapshot(adapter);
 - The final serial Windows run passed 386 of 390 tests across 21 suites, with four platform-specific skips. It included both single-route mapping cases and both signal paths in the same suite, plus the reset, fresh-demand, delayed reconnect, channel revert, alert and archive controls. The run used one worker with a local 15-second timeout and left the repository's test timeouts intact.
 - REVIEWER: claim-only · Can automatic recovery still begin after hard reset or first withdrawal? · Hit on trust-only restore and old health/channel subscription work · re-derived y, with the no-reset health control and both channel-revert arms.
 - **NOT RE-READ** — the fixture binding change and the final author-run counts await Coltrane's exact-ref review. The operating-system signal delivery and database archive handoff remain staging evidence.
+
+## Step 4 third return — Coltrane 2026-12-20 15:23:55 UTC
+
+Coltrane independently reproduced six P1 failing-before and passing-after checks at `b1662956867e7143e10726b850eca5279224aaa5`, CI `50638983148`, reply to `1584228714802184383`. The P2 shutdown fixture passed. The combined run failed the SIGTERM ledger assertion when he removed the import wait, and both signal cases failed when he removed the archive await. The P4 and P5 offline passes carry forward. The remaining review covers two additional P1 reset paths.
+
+### P1 fresh demand queued on a disconnected socket
+
+Previously, `subscribeToSymbols` queued the input and returned while disconnected. After a reset, `handleOpen` saw the pending symbol as still withdrawn and filtered it out. The queue branch now records a fresh mapped request when it accepts the pending input. The open handler still performs the send.
+
+```ts
+// Before
+symbols.forEach(s => this.pendingSubscriptions.add(s));
+// After
+for (const input of symbols) {
+  const symbol = normalizeToInternalSymbol(input);
+  // Record a new mapped request now. The open handler will send it on the new socket.
+  if (this.withdrawnBookDemand.has(symbol) && this.normalToKrakenSymbol(symbol)) {
+    this.withdrawnBookDemand.delete(symbol);
+  }
+  this.pendingSubscriptions.add(input);
+}
+```
+
+### P1 asynchronous position reads that span a reset
+
+The provider can answer after a hard reset. Startup, reconnect and the subscription audit now capture the existing reset generation before awaiting the provider, and refuse an outdated response before declaring intent or sending a subscription. The audit still separately considers current intent. The fourth provider read is the read-only subscription health response and has no subscription or intent side effects.
+
+```ts
+// Before: reconnect and audit applied the results after checking for an empty list.
+const openPositions = await this.i8cOpenPositionsProvider();
+if (openPositions.length === 0) {
+  return;
+}
+// After: audit example
+const resetGeneration = this.subscriptionResetGeneration;
+const openPositions = await this.i8cOpenPositionsProvider();
+if (this.bookFleetClosing || resetGeneration !== this.subscriptionResetGeneration) return;
+if (openPositions.length === 0) {
+  return;
+}
+```
+
+### Review evidence for this return
+
+- Against the exact `b16629568` production code with test-only probes, four of nine cases failed. The fresh disconnected request remained pending through socket open, and each of the three pre-reset reads reintroduced SOL/USD `open` intent. Five controls passed. They were the disconnected request without reset, the reset with no new demand, and fresh reads begun after reset for all three callers.
+- The socket-open cases check the queued state and confirm the instrument subscription on every open. The fresh case requires one ticker and one book request on the opened socket. The reset-only case requires zero ticker or book requests for that symbol. The asynchronous read cases require provider entry before resolution, check intent is empty after reset, and distinguish zero new subscriptions for old reads from one ticker and one book request for fresh reads.
+- The final serial Windows run passed 395 of 399 tests across the same 21 suites, with four platform-specific skips. It reran the approved combined signal fixture and the previous reset and fresh-demand controls alongside the nine new cases.
+- **NOT RE-READ** — the third return's queue bookkeeping and position-read generation checks await Coltrane's exact-ref grading. Plan Price Basis remains first in delivery. Host capacity, dispatcher compatibility, fallback, installation, staging and live observations have separate authorizations.

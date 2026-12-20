@@ -2147,7 +2147,14 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     
     if (!this.isConnected) {
       console.log("[I7-WS-SUBSCRIBE] ERROR: ws not connected, isConnected=", this.isConnected, "ws.readyState=", this.ws?.readyState);
-      symbols.forEach(s => this.pendingSubscriptions.add(s));
+      for (const input of symbols) {
+        const symbol = normalizeToInternalSymbol(input);
+        // Record a new mapped request now. The open handler will send it on the new socket.
+        if (this.withdrawnBookDemand.has(symbol) && this.normalToKrakenSymbol(symbol)) {
+          this.withdrawnBookDemand.delete(symbol);
+        }
+        this.pendingSubscriptions.add(input);
+      }
       console.log(`[8.8.3-I6-FIX][WS_SUB_QUEUED] queued=${symbols.length} (WS not connected)`);
       console.log(`[${this.MODULE_NAME}] Queued ${symbols.length} symbols for subscription (not connected)`);
       return;
@@ -3755,9 +3762,12 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     }
 
     const work = this.obj5?.begin('startup');
+    const resetGeneration = this.subscriptionResetGeneration;
     try {
       const symbols = await this.i8cOpenPositionsProvider();
-      if (this.bookFleetClosing) return { subscribed: [], count: 0 };
+      if (this.bookFleetClosing || resetGeneration !== this.subscriptionResetGeneration) {
+        return { subscribed: [], count: 0 };
+      }
       
       if (symbols.length === 0) {
         console.log('[I8C-STARTUP] no open positions to subscribe');
@@ -3804,8 +3814,10 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       return;
     }
 
+    const resetGeneration = this.subscriptionResetGeneration;
     try {
       const symbols = await this.i8cOpenPositionsProvider();
+      if (this.bookFleetClosing || resetGeneration !== this.subscriptionResetGeneration) return;
       
       if (symbols.length === 0) {
         console.log('[I8C-WS-RESUBSCRIBE][RECONNECT] symbols=[]');
@@ -3871,8 +3883,10 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       return;
     }
 
+    const resetGeneration = this.subscriptionResetGeneration;
     try {
       const openPositions = await this.i8cOpenPositionsProvider();
+      if (this.bookFleetClosing || resetGeneration !== this.subscriptionResetGeneration) return;
       
       if (openPositions.length === 0) {
         return;
