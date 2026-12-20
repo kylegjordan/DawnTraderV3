@@ -1362,3 +1362,8 @@
 | 2026-12-20T13:32Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | KD-183 S9 heartbeat 2026-12-20T13:27:23Z | 1-system-manual/pm/archive/plan/2026-12.md (aca62fe36) |
 | 2026-12-20T13:32Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | KD-183 S9 heartbeat 2026-12-20T13:27:23Z | 1-system-manual/pm/archive/register/2026-12.md (aca62fe36) |
 | 2026-12-20T13:33Z | plan | Record KD-183 missed drill and offline scheduling checkpoint at existing ANALYST item 1, with row 113 Step 2 return and no staging release | KD-183 | - |
+| 2026-12-20T14:23Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-20 14:23 UTC S9 heartbeat | 1-system-manual/pm/archive/board/2026-12.md (28614f97e) |
+| 2026-12-20T14:29Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 1584214632812388494 | 1-system-manual/pm/archive/plan/2026-12.md (28614f97e) |
+| 2026-12-20T14:29Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | 1584213549318930484 | 1-system-manual/pm/archive/plan/2026-12.md (28614f97e) |
+| 2026-12-20T14:29Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1584214632812388494 | 1-system-manual/pm/archive/register/2026-12.md (28614f97e) |
+| 2026-12-20T14:29Z | plan | S9 INFRA P10 approval and custody gates, row 78 placement CI and NEW #1226 second review return recorded; delivery order unchanged | 1584214632812388494 | - |
