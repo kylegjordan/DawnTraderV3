@@ -36,12 +36,30 @@ const recoverySchema = z.object({
   by: z.string().min(1),
 }).strict();
 const memberSchema = z.object({ confirmation: confirmationSchema, recovery: recoverySchema.nullable() }).strict();
+const occurrenceNumber = z.number().int().nonnegative().safe();
+const deliveryClaimSchema = z.object({
+  alertId: z.string().uuid(),
+  token: z.string().uuid(),
+  occurrence: occurrenceNumber,
+  expiresAtMs: z.number().int().positive().safe(),
+}).strict();
+const deliveryReceiptSchema = z.object({
+  token: z.string().uuid(),
+  occurrence: occurrenceNumber,
+  deliveredAt: instant,
+}).strict();
+const deliverySchema = z.object({
+  firedAt: instant.nullable(),
+  claim: deliveryClaimSchema.nullable(),
+  receipts: z.array(deliveryReceiptSchema),
+}).strict().default({ firedAt: null, claim: null, receipts: [] });
 const fleetSchema = z.object({
   alertId: z.string().uuid(),
   openedAt: instant,
   revision: z.number().int().positive().safe(),
   members: z.array(memberSchema).min(1),
-}).strict().superRefine(({ members }, context) => {
+  delivery: deliverySchema,
+}).strict().superRefine(({ alertId, members, delivery }, context) => {
   const ids = new Set(members.map(({ confirmation }) => confirmation.id));
   const unresolved = members.filter(({ recovery }) => !recovery);
   const heldSymbols = new Set(unresolved.map(({ confirmation }) => confirmation.symbol));
@@ -50,6 +68,13 @@ const fleetSchema = z.object({
     || (recovery && Date.parse(recovery.at) < Date.parse(confirmation.confirmedAt)));
   if (ids.size !== members.length || heldSymbols.size !== unresolved.length || invalidTime) {
     context.addIssue({ code: z.ZodIssueCode.custom, message: 'Inconsistent fleet member history' });
+  }
+  const { claim, firedAt, receipts } = delivery;
+  if ((!firedAt && (claim || receipts.length > 0))
+    || (claim && (claim.alertId !== alertId || claim.occurrence !== receipts.length))
+    || receipts.some((receipt, index) => receipt.occurrence !== index
+      || Date.parse(receipt.deliveredAt) < Date.parse(receipts[index - 1]?.deliveredAt ?? firedAt!))) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: 'Inconsistent fleet delivery history' });
   }
 });
 const custodySchema = z.object({
@@ -72,6 +97,7 @@ export type BookFleetEvent =
   | { kind: 'confirmed'; confirmation: z.input<typeof confirmationSchema> }
   | { kind: 'recovered'; id: string; recovery: z.input<typeof recoverySchema> };
 type FleetEpisode = z.infer<typeof fleetSchema>;
+export type BookFleetDeliveryClaim = z.infer<typeof deliveryClaimSchema>;
 type BookFleetCustody = z.infer<typeof custodySchema>;
 type LegacyAlert = Pick<SystemAlert, 'dedupe_key' | 'metadata' | 'state'>;
 
@@ -85,6 +111,12 @@ export class BookFleetCustodyFault extends Error {}
 
 const FLEET_KEY_PREFIX = 'book-trust-fleet:';
 const FLEET_SOURCE = 'book-trust-fleet-guard';
+const FLEET_CLAIM_MS = 90_000;
+
+export function isBookFleetAlert(row: Pick<SystemAlert, 'dedupe_key' | 'metadata'>): boolean {
+  return row.metadata?.source === FLEET_SOURCE
+    || (typeof row.dedupe_key === 'string' && row.dedupe_key.startsWith(FLEET_KEY_PREFIX));
+}
 
 function pathsFor(ledger: string) {
   const prefix = `${resolve(ledger)}.book-trust-fleet`;
@@ -228,7 +260,7 @@ function applyFleetEvents(current: FleetEpisode | null, events: readonly BookFle
       const member = { confirmation, recovery: null };
       fleet = fleet
         ? { ...fleet, revision: fleet.revision + 1, members: [...fleet.members, member] }
-        : { alertId: randomUUID(), openedAt: confirmation.confirmedAt, revision: 1, members: [member] };
+        : fleetSchema.parse({ alertId: randomUUID(), openedAt: confirmation.confirmedAt, revision: 1, members: [member] });
     } else {
       const recovery = recoverySchema.parse(event.recovery);
       const member = fleet?.members.find(({ confirmation }) => confirmation.id === event.id);
@@ -249,7 +281,7 @@ function applyFleetEvents(current: FleetEpisode | null, events: readonly BookFle
   return fleet === current ? current : fleetSchema.parse(fleet);
 }
 
-async function projectFleetAlert(ledger: string, fleet: FleetEpisode): Promise<void> {
+async function projectFleetAlert(ledger: string, fleet: FleetEpisode): Promise<SystemAlert> {
   let raw: Buffer;
   try {
     raw = await readFile(ledger);
@@ -278,7 +310,7 @@ async function projectFleetAlert(ledger: string, fleet: FleetEpisode): Promise<v
         throw new BookFleetCustodyFault('Book Trust Fleet Guard ledger identity differs');
       }
       previous = { row, start, end };
-    } else if (row?.metadata?.source === FLEET_SOURCE && row.state !== 'resolved') {
+    } else if (row && isBookFleetAlert(row) && row.state !== 'resolved') {
       throw new BookFleetCustodyFault('Book Trust Fleet Guard ledger has a different open fleet');
     }
     start = end + 1;
@@ -289,12 +321,17 @@ async function projectFleetAlert(ledger: string, fleet: FleetEpisode): Promise<v
     || revision < 1 || revision > fleet.revision)) {
     throw new BookFleetCustodyFault('Book Trust Fleet Guard ledger revision differs');
   }
-  if (revision === fleet.revision) {
-    if (!isDeepStrictEqual(previous?.row.metadata.fleet_members, fleet.members)) {
+  const { firedAt, receipts } = fleet.delivery;
+  if (previous && revision === fleet.revision) {
+    if (!isDeepStrictEqual(previous.row.metadata.fleet_members, fleet.members)) {
       throw new BookFleetCustodyFault('Book Trust Fleet Guard ledger member history differs at the same revision');
     }
+    if (!isDeepStrictEqual(previous.row.metadata.fleet_delivery_receipts ?? [], receipts)
+      || (firedAt && (previous.row.fired_at !== firedAt || previous.row.state !== 'active'))) {
+      throw new BookFleetCustodyFault('Book Trust Fleet Guard ledger delivery history differs at the same revision');
+    }
     await flushVisibleRevision(ledger);
-    return;
+    return previous.row;
   }
 
   const held = fleet.members.filter(({ recovery }) => !recovery).length;
@@ -317,6 +354,7 @@ async function projectFleetAlert(ledger: string, fleet: FleetEpisode): Promise<v
       recurrence_interval_seconds: null,
       dedupe_key: key,
     }),
+    ...(firedAt ? { state: 'active', fired_at: firedAt } as const : {}),
     title: 'Kraken crypto order book trust holds',
     body: `${held} crypto order book(s) held after failing checksum verification. `
       + `${fleet.members.length} confirmed member occurrence(s) are retained for this alert. `
@@ -326,6 +364,11 @@ async function projectFleetAlert(ledger: string, fleet: FleetEpisode): Promise<v
       source: FLEET_SOURCE,
       fleet_revision: fleet.revision,
       fleet_members: fleet.members,
+      ...(receipts.length > 0 ? {
+        fleet_delivery_receipts: receipts,
+        resurface_count: receipts.length - 1,
+        ...(receipts.length > 1 ? { last_resurfaced_at: receipts.at(-1)!.deliveredAt } : {}),
+      } : {}),
     },
   };
   const bytes = Buffer.from(JSON.stringify(row));
@@ -335,4 +378,76 @@ async function projectFleetAlert(ledger: string, fleet: FleetEpisode): Promise<v
     const separator = raw.length && raw.at(-1) !== 10 ? '\n' : '';
     await writeDurably(ledger, Buffer.concat([raw, Buffer.from(separator), bytes, Buffer.from('\n')]));
   }
+  return row;
+}
+
+// The dispatcher discovers custody even when the ordinary scheduled scan has
+// no row. Reconciliation and claim transitions share the ordinary ledger lock.
+async function withFleetDelivery<T>(
+  ledger: string,
+  action: (custody: BookFleetCustody, fleet: FleetEpisode, alert: SystemAlert) => Promise<T>,
+): Promise<T | null> {
+  const paths = pathsFor(ledger);
+  return withAlertFileLock(ledger, async () => {
+    const custody = await readCustody(paths);
+    if (!custody?.fleet) return null;
+    await flushVisibleRevision(paths.custody);
+    const alert = await projectFleetAlert(ledger, custody.fleet);
+    return action(custody, custody.fleet, alert);
+  });
+}
+
+async function commitFleetDelivery(ledger: string, custody: BookFleetCustody, fleet: FleetEpisode): Promise<SystemAlert> {
+  const next = custodySchema.parse({ ...custody, revision: custody.revision + 1, fleet });
+  await writeDurably(pathsFor(ledger).custody, JSON.stringify(next));
+  return projectFleetAlert(ledger, fleet);
+}
+
+export async function claimBookFleetDelivery(
+  ledger: string, reminderGap: (remindersSent: number) => number, nowMs = Date.now(),
+): Promise<{ claim: BookFleetDeliveryClaim; alert: SystemAlert } | null> {
+  return withFleetDelivery(ledger, async (custody, fleet, alert) => {
+    const { claim: existing, firedAt, receipts } = fleet.delivery;
+    if (existing && existing.expiresAtMs > nowMs) return null;
+    const latest = receipts.at(-1);
+    const dueAt = latest ? Date.parse(latest.deliveredAt) + reminderGap(receipts.length - 1) : Date.parse(alert.triggers_at);
+    if (nowMs < dueAt) return null;
+    const claim: BookFleetDeliveryClaim = {
+      alertId: fleet.alertId, token: randomUUID(), occurrence: receipts.length, expiresAtMs: nowMs + FLEET_CLAIM_MS,
+    };
+    const projected = await commitFleetDelivery(ledger, custody, {
+      ...fleet,
+      revision: fleet.revision + (firedAt ? 0 : 1),
+      delivery: { firedAt: firedAt ?? new Date(nowMs).toISOString(), claim, receipts },
+    });
+    return { claim, alert: projected };
+  });
+}
+
+function ownsFleetClaim(fleet: FleetEpisode, claim: BookFleetDeliveryClaim, nowMs: number): boolean {
+  const current = fleet.delivery.claim;
+  return !!current && current.expiresAtMs > nowMs && isDeepStrictEqual(current, claim);
+}
+
+export async function readBookFleetDeliveryClaim(
+  ledger: string, claim: BookFleetDeliveryClaim, nowMs = Date.now(),
+): Promise<SystemAlert | null> {
+  return withFleetDelivery(ledger, async (_custody, fleet, alert) => ownsFleetClaim(fleet, claim, nowMs) ? alert : null);
+}
+
+export async function finishBookFleetDelivery(
+  ledger: string, claim: BookFleetDeliveryClaim, delivered: boolean, nowMs = Date.now(),
+): Promise<boolean> {
+  return await withFleetDelivery(ledger, async (custody, fleet) => {
+    if (!ownsFleetClaim(fleet, claim, nowMs)) return false;
+    const receipts = delivered ? [...fleet.delivery.receipts, {
+      token: claim.token, occurrence: claim.occurrence, deliveredAt: new Date(nowMs).toISOString(),
+    }] : fleet.delivery.receipts;
+    await commitFleetDelivery(ledger, custody, {
+      ...fleet,
+      revision: fleet.revision + (delivered ? 1 : 0),
+      delivery: { ...fleet.delivery, claim: null, receipts },
+    });
+    return true;
+  }) ?? false;
 }

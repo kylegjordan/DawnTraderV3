@@ -44,6 +44,7 @@ import * as path from 'node:path';
 import * as crypto from 'node:crypto';
 import { withAlertFileLock } from './system-alert-file-lock.mjs';
 import { recoverWatchdogAttempt, writeDurably } from './watchdog-alert-store.mjs';
+import { isBookFleetAlert } from './book-trust-fleet-store.js';
 
 // B-NEW-51: env-overridable for unit tests (defaults to the staging path —
 // SYSTEM_ALERTS_FILE is never set in staging/prod, so behavior is unchanged).
@@ -557,7 +558,7 @@ export async function fireDue(nowMs: number = Date.now()): Promise<SystemAlert[]
     const nowISO = new Date(nowMs).toISOString();
     let mutated = false;
     for (const entry of all) {
-      if (entry.state === 'scheduled' && entry.triggers_at <= nowISO) {
+      if (entry.state === 'scheduled' && entry.triggers_at <= nowISO && !isBookFleetAlert(entry)) {
         entry.state = 'active';
         entry.fired_at = nowISO;
         promoted.push({ ...entry }); // clone for return so caller mutations don't affect file state
@@ -584,6 +585,9 @@ export async function ackAlert(id: string, by: string): Promise<SystemAlert | nu
     const all = readAllAlerts();
     const found = all.find((a) => a.id === id);
     if (!found) return;
+    if (isBookFleetAlert(found) && found.state !== 'resolved') {
+      throw new Error('Book Trust Fleet Guard alerts stay open until recovery and delivery are recorded');
+    }
     if (found.state === 'active') {
       found.state = 'acknowledged';
       found.acknowledged_at = new Date().toISOString();
@@ -650,6 +654,7 @@ export async function resolveAlert(
     const all = readAllAlerts();
     const at = all.findIndex((a) => a.id === id);
     if (at < 0) return;
+    if (isBookFleetAlert(all[at]) && all[at].state !== 'resolved') return;
     result = stampResolution(all[at], actor, evidence, transport);
     all[at] = result;
     writeAllAlertsAtomic(all);
@@ -749,6 +754,7 @@ export interface ResurfaceDecision {
 export function computeResurfaceStale(alerts: SystemAlert[], nowMs: number = Date.now()): ResurfaceDecision[] {
   const out: ResurfaceDecision[] = [];
   for (const a of alerts) {
+    if (isBookFleetAlert(a)) continue;
     if (a.state !== 'active' && a.state !== 'acknowledged') continue; // scheduled/resolved never re-surface
     if (a.severity === 'info') continue; // info never pushes
     const baseTtl = RESURFACE_TTL_MS[a.state][a.severity];
@@ -776,7 +782,7 @@ export async function markResurfaced(id: string, nowMs: number = Date.now()): Pr
   await withLock(() => {
     const all = readAllAlerts();
     const found = all.find((a) => a.id === id);
-    if (!found || found.state === 'resolved') return; // resolved between compute+mark → don't re-stamp
+    if (!found || found.state === 'resolved' || isBookFleetAlert(found)) return;
     const count = typeof found.metadata?.resurface_count === 'number' ? (found.metadata.resurface_count as number) : 0;
     found.metadata = {
       ...found.metadata,
@@ -813,7 +819,7 @@ export async function processResurface(
   const out: ResurfaceResult[] = [];
   for (const d of computeResurfaceStale(readAllAlerts(), nowMs)) {
     const fresh = readAllAlerts().find((a) => a.id === d.alert.id);
-    if (!fresh || fresh.state === 'resolved') {
+    if (!fresh || fresh.state === 'resolved' || isBookFleetAlert(fresh)) {
       out.push({ id: d.alert.id, delivered: false, skipped: 'resolved' });
       continue;
     }

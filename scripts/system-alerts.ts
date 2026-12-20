@@ -52,6 +52,8 @@ import {
   mergeAlertMetadata,
   AlertActorError,
   processResurface,
+  RESURFACE_MAX_BACKOFF_MULT,
+  RESURFACE_TTL_MS,
   shouldDeliverToDiscord,
   ALERTS_FILE,
   type SystemAlert,
@@ -60,6 +62,9 @@ import {
   type ResurfaceDecision,
 } from '../server/services/system-alerts.js';
 import { commitWatchdogAttempt, isWatchdogReceiptAlert } from '../server/services/watchdog-alert-store.mjs';
+import {
+  claimBookFleetDelivery, finishBookFleetDelivery, readBookFleetDeliveryClaim, type BookFleetDeliveryClaim,
+} from '../server/services/book-trust-fleet-store.js';
 import * as fs from 'node:fs';
 
 // ─── Argument parsing ──────────────────────────────────────────────────────
@@ -107,37 +112,51 @@ function formatAlertTextDiscord(alert: SystemAlert): string {
   return text.length > 1900 ? text.slice(0, 1900) + '…' : text;
 }
 
-async function discordWebhookSend(webhookUrl: string, content: string): Promise<boolean> {
+const FLEET_REQUEST_MS = 10_000;
+type DiscordDelivery = 'delivered' | 'rejected' | 'uncertain';
+
+async function discordWebhookSend(
+  webhookUrl: string, content: string, claim?: BookFleetDeliveryClaim,
+): Promise<DiscordDelivery> {
   for (let attempt = 0; attempt < 3; attempt++) {
+    let signal: AbortSignal | undefined;
+    if (claim) {
+      if (!await readBookFleetDeliveryClaim(ALERTS_FILE, claim)) return 'uncertain';
+      const remaining = claim.expiresAtMs - Date.now();
+      if (remaining <= 0) return 'uncertain';
+      signal = AbortSignal.timeout(Math.min(FLEET_REQUEST_MS, remaining));
+    }
     try {
       const res = await fetch(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content }),
+        signal,
       });
       if (res.status === 429) {
         const data = (await res.json().catch(() => ({}))) as { retry_after?: number };
-        const wait = Math.min((data.retry_after ?? 1) + 0.1, 10);
+        const wait = Math.max(0, Math.min((data.retry_after ?? 1) + 0.1, 10));
         console.warn(`[fire-due] Discord webhook 429 — retry in ${wait}s (attempt ${attempt + 1})`);
         await new Promise((r) => setTimeout(r, wait * 1000));
         continue;
       }
       if (!res.ok) {
         console.warn(`[fire-due] Discord webhook returned HTTP ${res.status}`);
-        return false;
+        return 'rejected';
       }
-      return true;
+      return 'delivered';
     } catch (err) {
-      console.warn('[fire-due] Discord webhook threw:', err);
-      return false;
+      if (claim) console.warn('[fire-due] Fleet Discord delivery uncertain:', err instanceof Error ? err.name : 'transport error');
+      else console.warn('[fire-due] Discord webhook threw:', err);
+      return 'uncertain';
     }
   }
-  return false;
+  return 'rejected';
 }
 
 // Returns true iff the Discord alerts webhook actually delivered (false when unprovisioned
 // or info-severity) — feeds the re-surface delivery gate (B-ALERT-PROTOCOL #340).
-async function pushToDiscord(alert: SystemAlert): Promise<boolean> {
+async function postDiscordAlert(alert: SystemAlert, claim?: BookFleetDeliveryClaim): Promise<DiscordDelivery> {
   // Resolve the secret webhook URL: prefer an explicit env var, else a secrets file.
   let webhookUrl = process.env.ALERTS_DISCORD_WEBHOOK_URL || null;
   if (!webhookUrl) {
@@ -149,18 +168,23 @@ async function pushToDiscord(alert: SystemAlert): Promise<boolean> {
   }
   if (!webhookUrl) {
     // Inert until Kyle provisions the alerts webhook — no Discord posting yet.
-    return false;
+    return 'rejected';
   }
   // B-GOV-INTEGRITY-1 OBJ-3: delivery is CLASS-driven, not severity-only. An info
   // alert whose category must-never-be-silent (governance, breakage) now delivers;
   // routine info still skips. Replaces the old inline warning/critical-only gate
   // (B-NEW-43 #135) that silenced 117 info alerts including governance gaps.
   if (shouldDeliverToDiscord(alert)) {
-    const ok = await discordWebhookSend(webhookUrl, formatAlertTextDiscord(alert));
-    if (ok) console.log(`[fire-due] Discord alert posted for ${alert.id} (${alert.severity}/${alert.category})`);
-    return ok;
+    const marker = claim ? `[Fleet ${claim.alertId} · ${claim.occurrence === 0 ? 'first' : `reminder ${claim.occurrence}`}]\n` : '';
+    const delivery = await discordWebhookSend(webhookUrl, marker + formatAlertTextDiscord(alert), claim);
+    if (delivery === 'delivered') console.log(`[fire-due] Discord alert posted for ${alert.id} (${alert.severity}/${alert.category})`);
+    return delivery;
   }
-  return false;
+  return 'rejected';
+}
+
+async function pushToDiscord(alert: SystemAlert): Promise<boolean> {
+  return await postDiscordAlert(alert) === 'delivered';
 }
 
 // ─── B-ALERT-PROTOCOL (#340): re-surface = "fire again, louder" ─────────────
@@ -270,6 +294,24 @@ async function cmdFireDue(): Promise<void> {
     // the back-off (already gated in processResurface); surface it loudly so the dead-channel
     // condition is itself visible. Retries next tick.
     console.warn(`[fire-due] WARNING: ${undelivered.length} stale alert(s) had NO delivery channel (the Discord alerts webhook failed or is unconfigured — the sole push sink since B-TELEGRAM-DECOMM-2) — back-off NOT advanced, retrying next tick: ${undelivered.map((r) => r.id).join(', ')}`);
+  }
+  try {
+    const pending = await claimBookFleetDelivery(ALERTS_FILE, (remindersSent) =>
+      RESURFACE_TTL_MS.active.warning * Math.min(2 ** remindersSent, RESURFACE_MAX_BACKOFF_MULT));
+    if (pending) {
+      const { alert, claim } = pending;
+      const delivery = await postDiscordAlert(claim.occurrence === 0 ? alert : {
+        ...alert,
+        title: `⏰ RE-SURFACE #${claim.occurrence} — STILL UNRESOLVED: ${alert.title}`,
+        body: alert.body + (claim.occurrence >= 2 ? '\n\nKyle — this fleet alert is still open.' : ''),
+      }, claim);
+      if (delivery !== 'uncertain' && !await finishBookFleetDelivery(ALERTS_FILE, claim, delivery === 'delivered')) {
+        console.warn(`[fire-due] Fleet delivery claim expired or changed for ${alert.id}`);
+      }
+    }
+  } catch (error) {
+    console.error('[fire-due] Fleet alert delivery held:', error);
+    process.exitCode = 1;
   }
 }
 

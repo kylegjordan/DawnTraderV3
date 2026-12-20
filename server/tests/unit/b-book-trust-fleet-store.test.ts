@@ -1,17 +1,27 @@
 import { randomUUID } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdir, mkdtemp, readFile, readdir, rmdir, unlink, writeFile } from 'node:fs/promises';
+import { createServer, type ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { beginBookFleetBoot, saveBookFleetHolds, type BookFleetEvent, type BookFleetHold } from '../../services/book-trust-fleet-store.js';
-import type { SystemAlert } from '../../services/system-alerts.js';
+import {
+  beginBookFleetBoot, claimBookFleetDelivery, finishBookFleetDelivery, readBookFleetDeliveryClaim,
+  saveBookFleetHolds, type BookFleetEvent, type BookFleetHold,
+} from '../../services/book-trust-fleet-store.js';
+import { RESURFACE_MAX_BACKOFF_MULT, RESURFACE_TTL_MS, type SystemAlert } from '../../services/system-alerts.js';
 
-const faults = vi.hoisted(() => ({ afterReplace: null as string | null, flush: null as string | null }));
+const faults = vi.hoisted(() => ({
+  beforeReplace: null as string | null, afterReplace: null as string | null, flush: null as string | null,
+}));
 vi.mock('../../services/watchdog-alert-store.mjs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../services/watchdog-alert-store.mjs')>();
   return {
     ...actual,
     async writeDurably(path: string, bytes: Buffer | string) {
+      if (path === faults.beforeReplace) throw new Error('test failure before replace');
       await actual.writeDurably(path, bytes);
       if (path === faults.afterReplace) throw new Error('test failure after replace');
     },
@@ -65,10 +75,119 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  faults.beforeReplace = null;
   faults.afterReplace = null;
   faults.flush = null;
   for (const file of await readdir(root)) await unlink(join(root, file));
   await rmdir(root);
+});
+
+describe('Book Trust Fleet Guard Discord receipts', () => {
+  const gap = (remindersSent: number) => RESURFACE_TTL_MS.active.warning
+    * Math.min(2 ** remindersSent, RESURFACE_MAX_BACKOFF_MULT);
+
+  it('retains the occurrence after a lost receipt and requires the successor claim for delivery', async () => {
+    const now = Date.parse(EPISODE) + 60_000;
+    const { bootId } = await beginBookFleetBoot(ledger, readNoLegacy);
+    await saveBookFleetHolds(ledger, bootId, [hold], [confirm(hold.symbol)]);
+    const first = (await claimBookFleetDelivery(ledger, gap, now))!;
+    expect(first.alert.fired_at).toBe(new Date(now).toISOString());
+    expect(await claimBookFleetDelivery(ledger, gap, now + 89_999)).toBeNull();
+    faults.beforeReplace = custody;
+    await expect(finishBookFleetDelivery(ledger, first.claim, true, now + 11_000)).rejects.toThrow('test failure before replace');
+    faults.beforeReplace = null;
+
+    await beginBookFleetBoot(ledger, readNoLegacy);
+    const successor = (await claimBookFleetDelivery(ledger, gap, now + 90_000))!;
+    expect(successor.claim.alertId).toBe(first.claim.alertId);
+    expect(successor.claim.occurrence).toBe(0);
+    expect(successor.claim.token).not.toBe(first.claim.token);
+    expect(await readBookFleetDeliveryClaim(ledger, first.claim, now + 90_001)).toBeNull();
+    expect(await finishBookFleetDelivery(ledger, first.claim, true, now + 90_001)).toBe(false);
+    const deliveredAt = now + 95_000;
+    expect(await finishBookFleetDelivery(ledger, successor.claim, true, deliveredAt)).toBe(true);
+
+    const due = deliveredAt + gap(0);
+    expect(await claimBookFleetDelivery(ledger, gap, due - 1)).toBeNull();
+    const reminder = (await claimBookFleetDelivery(ledger, gap, due))!;
+    expect(reminder.claim.occurrence).toBe(1);
+    expect(reminder.alert.metadata.fleet_delivery_receipts).toEqual([{
+      token: successor.claim.token, occurrence: 0, deliveredAt: new Date(deliveredAt).toISOString(),
+    }]);
+    expect(await finishBookFleetDelivery(ledger, reminder.claim, false, due + 1)).toBe(true);
+    const retry = (await claimBookFleetDelivery(ledger, gap, due + 2))!;
+    expect(retry.claim.occurrence).toBe(1);
+    expect(retry.alert.metadata.resurface_count).toBe(0);
+    expect(await finishBookFleetDelivery(ledger, retry.claim, true, due + 3)).toBe(true);
+    expect(await claimBookFleetDelivery(ledger, gap, due + 3 + gap(1) - 1)).toBeNull();
+    expect((await claimBookFleetDelivery(ledger, gap, due + 3 + gap(1)))?.claim.occurrence).toBe(2);
+  });
+
+  it('uses the ordinary CLI to rediscover custody and arbitrate overlapping dispatch to a loopback sink', async () => {
+    const { bootId } = await beginBookFleetBoot(ledger, readNoLegacy);
+    await saveBookFleetHolds(ledger, bootId, [hold], [confirm(hold.symbol)]);
+    const original = JSON.parse(await readFile(custody, 'utf8'));
+    const alertId = original.fleet.alertId;
+    await writeFile(ledger, independent);
+    const posts: string[] = [];
+    let firstResponse: ServerResponse | undefined;
+    let firstFleetPost!: () => void;
+    const arrived = new Promise<void>((resolve) => { firstFleetPost = resolve; });
+    const listener = createServer((request, response) => {
+      let raw = '';
+      request.setEncoding('utf8');
+      request.on('data', (text: string) => { raw += text; });
+      request.on('end', () => {
+        const { content } = JSON.parse(raw) as { content: string };
+        posts.push(content);
+        if (content.startsWith(`[Fleet ${alertId}`) && !firstResponse) {
+          firstResponse = response;
+          firstFleetPost();
+        } else response.writeHead(204).end();
+      });
+    });
+    listener.listen(0, '127.0.0.1');
+    await once(listener, 'listening');
+    const address = listener.address();
+    if (!address || typeof address === 'string') throw new Error('Missing local test socket');
+    const subprocess = promisify(execFile);
+    const children: ReturnType<typeof run>[] = [];
+    function run() {
+      return subprocess(process.execPath, ['--import', 'tsx', 'scripts/system-alerts.ts', 'fire-due'], {
+        env: {
+          ...process.env, SYSTEM_ALERTS_FILE: ledger, ALERTS_DISCORD_WEBHOOK_URL: `http://127.0.0.1:${address.port}/alerts`,
+        },
+        timeout: 12_000,
+      });
+    }
+    try {
+      const firstProcess = run();
+      children.push(firstProcess);
+      await Promise.race([arrived, firstProcess.then(() => { throw new Error('Missing fleet post'); })]);
+      const overlap = run();
+      children.push(overlap);
+      await overlap;
+      expect(posts).toHaveLength(2);
+      expect(posts[0]).toContain('Independent warning control');
+      expect(posts[1]).toMatch(new RegExp(`^\\[Fleet ${alertId} · first\\]`));
+      firstResponse!.writeHead(503).end();
+      await firstProcess;
+      const retry = run();
+      children.push(retry);
+      await retry;
+      expect(posts).toHaveLength(3);
+      expect(posts[2]).toMatch(new RegExp(`^\\[Fleet ${alertId} · first\\]`));
+      const alerts = (await readFile(ledger, 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
+      expect(alerts).toHaveLength(2);
+      expect(alerts.find((row) => row.id === alertId)).toMatchObject({
+        state: 'active', metadata: { fleet_delivery_receipts: [expect.objectContaining({ occurrence: 0 })] },
+      });
+    } finally {
+      listener.closeAllConnections();
+      await new Promise<void>((resolve) => { listener.close(() => resolve()); });
+      await Promise.allSettled(children);
+    }
+  }, 30_000);
 });
 
 const readNoLegacy = () => [];
