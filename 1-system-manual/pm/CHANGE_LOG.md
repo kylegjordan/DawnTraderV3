@@ -1330,3 +1330,9 @@
 | 2026-12-20T10:17Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § 2. Order per session | 1584151529135542323 | 1-system-manual/pm/archive/plan/2026-12.md (e2c5c2d69) |
 | 2026-12-20T10:17Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1584151529135542323 | 1-system-manual/pm/archive/register/2026-12.md (e2c5c2d69) |
 | 2026-12-20T10:17Z | plan | Refresh P10 checkpoint and record INFRA's minimum-capture recovery pickup inside the existing order. The Dec 20 PM chat also reaffirms plain-language reporting against the approved plan and actual delivered results. | 1584151529135542323 / KD-146 / KD-154 / KD-217 | - |
+| 2026-12-20T10:26Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-20T10:23:49Z S9 heartbeat | 1-system-manual/pm/archive/board/2026-12.md (e5b3c7ae9) |
+| 2026-12-20T10:28Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § 2. Order per session | 1584153041647444024 | 1-system-manual/pm/archive/plan/2026-12.md (e5b3c7ae9) |
+| 2026-12-20T10:28Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1584153041647444024 | 1-system-manual/pm/archive/register/2026-12.md (e5b3c7ae9) |
+| 2026-12-20T10:29Z | plan | Record the shorter Token Watch recovery proof and the census ownership amendment in the existing plan order | 1584153041647444024 / 1584151809239552112 | - |
+| 2026-12-20T10:31Z | plan | Clarify the existing Token Watch split: keep minimum capture and alerts running before live and return to extended research after live | KD-146 / KD-154 | - |
+| 2026-12-20T10:35Z | plan | Reconcile the existing 19b return with the final owner grade and Dec 21 reviewer checkpoint | 1584126641838366752 | - |

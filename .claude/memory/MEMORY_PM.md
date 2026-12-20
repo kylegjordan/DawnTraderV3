@@ -11,7 +11,7 @@
 - Archived 2026-12-13 · resumed-1210-1213 → `1-system-manual/pm/archive/memory/2026-12.md`
 - **S9 Codex on duty (2026-12-17T13:30:50Z).** Four builders resumed, hourly heartbeat active. Close Merge KD-243 scope approved (59ef3c4eb), Step 2. Trim r12 receipt design PROCEED (Coltrane 15:36Z); Steps 4/8 held for exact implementation and legacy reconciliation. KD-245/246/247 ACKs verified. S9 push hold lifted after a3cad1604/f8854ea88 4/4 (50066688385/50071077122). Entry Gate staging gates remain. See SESSION_LOG S9. Owed KD-234/238/241 wording into EDGE_FINDING_METHOD; next m21.
 - Archived 2026-12-20 · s9-nudges-1218-1219 → `1-system-manual/pm/archive/memory/2026-12.md`
-- **Dec 20 S9 09:29 UTC:** NEW (#1226) and ANALYST (113) nudged; both resumed offline checks by 09:30 UTC. OLD received the 19a ruling and #1239 relay. Evidence in STALL_AND_DRIFT_LOG.
+- **Dec 20 S9:** 09:29 UTC NEW #1226 and ANALYST 113 nudges moved by 09:30. 10:29 UTC NEW nudged after green CI and visibly picked up the bulk recheck. OLD 19a/#1239, P10 and ANALYST reader relays in SESSION_LOG. Nudge evidence in STALL_AND_DRIFT_LOG.
 - Archived 2026-12-18 · s9-pickups-1218-1504 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-18 · s9-pickups-1218-1349 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-17 · analyst-8a8b-slot-1213 → `1-system-manual/pm/archive/memory/2026-12.md`
