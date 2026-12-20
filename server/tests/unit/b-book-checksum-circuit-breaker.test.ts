@@ -766,6 +766,156 @@ describe('#1226 — book recovery admission and control frames', () => {
   });
 });
 
+describe('#1226 — bounded operator re-check roster', () => {
+  const episode = '2026-12-20T08:30:00.000Z';
+
+  function member(adapter: any, symbol: string, fleetMemberId: string) {
+    const record = { state: 'untrusted', episodeStartIso: episode, fleetMemberId, recheck: null };
+    adapter.bookTrust.set(symbol, record);
+    adapter.symbolPrecision.set(symbol, PREC);
+    return record;
+  }
+
+  function mapPairs(pairs: Record<string, string>) {
+    return vi.spyOn(krakenAssetPairsService, 'resolveAny').mockImplementation((symbol) => {
+      const key = pairs[symbol];
+      if (!key) return undefined;
+      return { internalSymbol: symbol, krakenPairKey: key, krakenWsPair: symbol, isSpot: symbol !== 'AAPLX/USD', isHalted: false } as
+        ReturnType<typeof krakenAssetPairsService.resolveAny>;
+    });
+  }
+
+  it('coalesces a single alias with bulk, keeps two slots, and advances the rest of the frozen roster', async () => {
+    vi.useFakeTimers();
+    const { adapter, sent } = makeAdapter();
+    adapter.normalToKrakenSymbol = (symbol: string) => symbol;
+    mapPairs({ 'BTC/USD': 'XXBTZUSD', 'ETH/USD': 'XETHZUSD', [SYM]: 'SOLUSD', 'AAPLX/USD': 'AAPLXUSD' });
+    member(adapter, SYM, 'sol');
+    member(adapter, 'ETH/USD', 'eth');
+    member(adapter, 'BTC/USD', 'btc');
+    member(adapter, 'AAPLX/USD', 'xstock');
+    adapter.bookTrust.set('MISSING/USD', { state: 'suspect', startupVerification: true });
+    let unblock!: (precision: typeof PREC) => void;
+    adapter.precisionReader = vi.fn((symbol: string) => symbol === 'BTC/USD'
+      ? new Promise<typeof PREC>((resolve) => { unblock = resolve; }) : Promise.resolve(PREC));
+
+    const single = adapter.requestBookRecheck('XBT/USD', 'cc-a', 'account-a');
+    const bulk = await adapter.requestBookFleetRecheck('account-b', 'cc-b');
+    expect(bulk).toEqual([
+      expect.objectContaining({ symbol: 'BTC/USD', memberId: 'btc', status: 'refused', reason: 'recheck_in_flight' }),
+      expect.objectContaining({ symbol: 'ETH/USD', memberId: 'eth', status: 'accepted', requestId: expect.any(String) }),
+      expect.objectContaining({ symbol: SYM, memberId: 'sol', status: 'queued', requestId: expect.any(String) }),
+    ]);
+    expect(adapter.precisionReader.mock.calls).toEqual([['BTC/USD'], ['ETH/USD']]);
+    expect(bookMsgs(sent, 'subscribe').map((frame) => frame.params.symbol)).toEqual([['ETH/USD']]);
+    expect(adapter.getBookIntegrityCounters().recovery).toMatchObject({ active: 2, queued: 1, peakActive: 2 });
+    expect(await adapter.requestBookRecheck('ETHUSD', 'cc-a', 'account-a')).toMatchObject({
+      accepted: false, reason: 'recheck_in_flight',
+    });
+    snapshot(adapter, BIDS, ASKS, crcOf(BIDS, ASKS), 'ETH/USD');
+    await vi.advanceTimersByTimeAsync(500);
+    unblock(PREC);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(await single).toMatchObject({ accepted: true });
+    snapshot(adapter, BIDS, ASKS, crcOf(BIDS, ASKS), 'BTC/USD');
+    snapshot(adapter);
+    expect(adapter.precisionReader.mock.calls).toEqual([['BTC/USD'], ['ETH/USD'], [SYM]]);
+    expect(bookMsgs(sent, 'subscribe').map((frame) => frame.params.symbol)).toEqual([['ETH/USD'], [SYM], ['BTC/USD']]);
+    const recorded = adapter.getBookIntegrityCounters(true).bySymbol;
+    expect(recorded.find((row: any) => row.symbol === 'BTC/USD').lastOperatorRecheck).toMatchObject({
+      accountId: 'account-a', by: 'cc-a', outcome: 'snapshot_verified', memberId: 'btc',
+    });
+    expect(recorded.find((row: any) => row.symbol === 'ETH/USD').lastOperatorRecheck).toMatchObject({
+      requestId: bulk[1].requestId, accountId: 'account-b', by: 'cc-b', outcome: 'snapshot_verified',
+    });
+    expect(adapter.getBookIntegrityCounters().bySymbol.every((row: any) => !row.lastOperatorRecheck)).toBe(true);
+  });
+
+  it('skips a recovered or replaced occurrence and a changed mapping after the roster freezes', async () => {
+    const { adapter, sent } = makeAdapter();
+    adapter.normalToKrakenSymbol = (symbol: string) => symbol;
+    const pairs = { 'ADA/USD': 'ADAUSD', 'ETH/USD': 'XETHZUSD', [SYM]: 'SOLUSD', 'XRP/USD': 'XXRPZUSD', 'DOT/USD': 'DOTUSD' };
+    mapPairs(pairs);
+    member(adapter, 'ADA/USD', 'ada');
+    const replaced = member(adapter, 'ETH/USD', 'eth');
+    const recovered = member(adapter, SYM, 'sol');
+    member(adapter, 'XRP/USD', 'xrp');
+    adapter.precisionReader = vi.fn(async () => {
+      replaced.fleetMemberId = 'new-eth-same-episode';
+      recovered.state = 'trusted';
+      pairs['XRP/USD'] = 'replacement-key';
+      member(adapter, 'DOT/USD', 'new-dot');
+      return PREC;
+    });
+
+    const result = await adapter.requestBookFleetRecheck('account-b', 'cc-b');
+    expect(result.map(({ symbol, memberId, status, reason }: any) => ({ symbol, memberId, status, reason }))).toEqual([
+      { symbol: 'ADA/USD', memberId: 'ada', status: 'accepted', reason: 'book_subscribe_sent' },
+      { symbol: 'ETH/USD', memberId: 'eth', status: 'refused', reason: 'recheck_superseded' },
+      { symbol: SYM, memberId: 'sol', status: 'refused', reason: 'book_not_untrusted' },
+      { symbol: 'XRP/USD', memberId: 'xrp', status: 'refused', reason: 'resync_mapping_refused' },
+    ]);
+    expect(adapter.precisionReader.mock.calls).toEqual([['ADA/USD']]);
+    expect(bookMsgs(sent, 'subscribe').map((frame) => frame.params.symbol)).toEqual([['ADA/USD']]);
+    adapter.handleClose(1000, 'test end');
+  });
+
+  it('rejects a mapping changed during precision and leaves the book unavailable', async () => {
+    const { adapter, sent } = makeAdapter();
+    const pairs = { [SYM]: 'SOLUSD' };
+    mapPairs(pairs);
+    member(adapter, SYM, 'sol');
+    adapter.precisionReader = vi.fn(async () => {
+      pairs[SYM] = 'replacement-key';
+      return { price: 2, qty: 6 };
+    });
+    expect(await adapter.requestBookFleetRecheck('account-b', 'cc-b')).toEqual([
+      expect.objectContaining({ symbol: SYM, memberId: 'sol', status: 'refused', reason: 'resync_mapping_refused' }),
+    ]);
+    expect(adapter.getBookForFill(SYM)).toBeNull();
+    expect(adapter.symbolPrecision.get(SYM)).toEqual(PREC);
+    expect(bookMsgs(sent, 'subscribe')).toHaveLength(0);
+    expect(adapter.getBookIntegrityCounters(true).bySymbol.find((row: any) => row.symbol === SYM).lastOperatorRecheck)
+      .toMatchObject({ memberId: 'sol', accountId: 'account-b', outcome: 'resync_mapping_refused' });
+  });
+
+  it('returns an empty roster and refuses an eligible member on a closed socket without reading precision', async () => {
+    const { adapter } = makeAdapter({ connected: false });
+    mapPairs({ [SYM]: 'SOLUSD' });
+    expect(await adapter.requestBookFleetRecheck('account-b', 'cc-b')).toEqual([]);
+    member(adapter, SYM, 'sol');
+    expect(await adapter.requestBookFleetRecheck('account-b', 'cc-b')).toEqual([
+      expect.objectContaining({ symbol: SYM, memberId: 'sol', status: 'refused', reason: 'socket_not_open' }),
+    ]);
+    expect(adapter.precisionReader).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['silence', 'resync_no_snapshot_within_30s'],
+    ['unusable snapshot', 'resync_snapshot_unverifiable_within_30s'],
+    ['shutdown fence', 'shutdown_fenced'],
+  ] as const)('records the distinct terminal outcome for %s', async (caseName, outcome) => {
+    vi.useFakeTimers();
+    const { adapter, sent } = makeAdapter();
+    mapPairs({ [SYM]: 'SOLUSD' });
+    member(adapter, SYM, 'sol');
+    const [row] = await adapter.requestBookFleetRecheck('account-b', 'cc-b');
+    expect(row).toMatchObject({ status: 'accepted', requestId: expect.any(String) });
+    expect(bookMsgs(sent, 'subscribe')).toHaveLength(1);
+    if (caseName === 'unusable snapshot') adapter.handleV2BookUpdate({ type: 'snapshot', data: [{ symbol: SYM, bids: BIDS, asks: ASKS }] });
+    if (caseName === 'shutdown fence') {
+      adapter.fenceBookFleetShutdown();
+      expect(await adapter.drainBookFleetShutdown(Date.now() + 1_000)).toMatchObject({ held: 1, inFlight: 1 });
+    } else await vi.advanceTimersByTimeAsync(30_000);
+    expect(adapter.getBookForFill(SYM)).toBeNull();
+    expect(adapter.getBookIntegrityCounters(true).bySymbol.find((entry: any) => entry.symbol === SYM).lastOperatorRecheck)
+      .toMatchObject({ requestId: row.requestId, accountId: 'account-b', by: 'cc-b', outcome });
+    adapter.handleClose(1000, 'test end');
+    expect(adapter.getBookIntegrityCounters(true).bySymbol.find((entry: any) => entry.symbol === SYM).lastOperatorRecheck.outcome)
+      .toBe(outcome);
+  });
+});
+
 describe('#1226 — ordinary start with real boot custody', () => {
   it('holds a new book until verification, then carries a mismatch through the next boot', async () => {
     const root = await mkdtemp(join(tmpdir(), 'dt-kraken-book-boot-'));
@@ -959,16 +1109,39 @@ describe('#1226 — ordinary start with real boot custody', () => {
       const replacement = await start();
       snapshot(replacement);
       expect(replacement.getBookForFill(SYM)).toBeNull();
+      vi.spyOn(krakenAssetPairsService, 'resolveAny').mockReturnValue({
+        internalSymbol: SYM, krakenPairKey: 'SOLUSD', krakenWsPair: SYM, isSpot: true, isHalted: false,
+      } as ReturnType<typeof krakenAssetPairsService.resolveAny>);
+      const bulk = replacement.requestBookFleetRecheck('account-fleet', 'cc-a');
+      await vi.advanceTimersByTimeAsync(500);
+      const [admission] = await bulk;
+      expect(admission).toMatchObject({ symbol: SYM, memberId: before.members[0].confirmation.id, accepted: true });
+      snapshot(replacement, BIDS, ASKS, crcOf(BIDS, ASKS) ^ 1);
+      await vi.advanceTimersByTimeAsync(500);
+      await settleWrites(replacement);
+      const [failed] = (await readCustody()).fleet.members;
+      expect(failed.recovery).toBeNull();
+      expect(failed.rechecks).toEqual([expect.objectContaining({
+        requestId: admission.requestId, accountId: 'account-fleet', by: 'cc-a', outcome: 'recheck_snapshot_mismatch',
+      })]);
+      expect(replacement.getBookForFill(SYM)).toBeNull();
       const request = replacement.requestBookRecheck(SYM, 'cc-b');
       await vi.advanceTimersByTimeAsync(500);
       expect(await request).toMatchObject({ accepted: true });
       snapshot(replacement);
       await settleWrites(replacement);
       expect(replacement.getBookForFill(SYM)).not.toBeNull();
-      expect((await readCustody()).fleet).toMatchObject({
+      const after = (await readCustody()).fleet;
+      expect(after).toMatchObject({
         alertId: before.alertId, resolution: null,
-        members: [{ confirmation: before.members[0].confirmation, recovery: { by: 'cc-b', checksum: crcOf(BIDS, ASKS) } }],
+        members: [{
+          confirmation: before.members[0].confirmation,
+          recovery: { by: 'cc-b', checksum: crcOf(BIDS, ASKS) },
+          rechecks: [...failed.rechecks, expect.objectContaining({ by: 'cc-b', accountId: null, outcome: 'snapshot_verified' })],
+        }],
       });
+      const ledger = (await readFile(h.alertFile!, 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
+      expect(ledger.find((row) => row.id === before.alertId).metadata.fleet_members).toEqual(after.members);
       expect(h.resolveByKey).not.toHaveBeenCalled();
       replacement.fenceBookFleetShutdown();
       replacement.handleClose(1000, 'test end');

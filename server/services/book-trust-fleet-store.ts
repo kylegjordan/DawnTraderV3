@@ -36,7 +36,19 @@ const recoverySchema = z.object({
   checksum: z.number().int(),
   by: z.string().min(1),
 }).strict();
-const memberSchema = z.object({ confirmation: confirmationSchema, recovery: recoverySchema.nullable() }).strict();
+const recheckSchema = z.object({
+  requestId: z.string().uuid(),
+  accountId: z.string().min(1).nullable(),
+  by: z.string().min(1),
+  requestedAt: instant,
+  finishedAt: instant,
+  outcome: z.string().min(1),
+}).strict();
+const memberSchema = z.object({
+  confirmation: confirmationSchema,
+  recovery: recoverySchema.nullable(),
+  rechecks: z.array(recheckSchema).optional(),
+}).strict();
 const occurrenceNumber = z.number().int().nonnegative().safe();
 const deliveryClaimSchema = z.object({
   alertId: z.string().uuid(),
@@ -109,8 +121,10 @@ const custodySchema = z.object({
 });
 
 export type BookFleetHold = z.infer<typeof holdSchema>;
+export type BookFleetRecheck = z.infer<typeof recheckSchema>;
 export type BookFleetEvent =
   | { kind: 'confirmed'; confirmation: z.input<typeof confirmationSchema> }
+  | { kind: 'rechecked'; id: string; recheck: BookFleetRecheck }
   | { kind: 'recovered'; id: string; recovery: z.input<typeof recoverySchema> };
 type FleetEpisode = z.infer<typeof fleetSchema>;
 export type BookFleetDeliveryClaim = z.infer<typeof deliveryClaimSchema>;
@@ -367,6 +381,24 @@ function applyFleetEvents(
       fleet = fleet && !fleet.resolution
         ? { ...fleet, revision: fleet.revision + 1, members: [...fleet.members, confirmed] }
         : fleetSchema.parse({ alertId: randomUUID(), openedAt: confirmation.confirmedAt, revision: 1, members: [confirmed] });
+    } else if (event.kind === 'rechecked') {
+      const recheck = recheckSchema.parse(event.recheck);
+      const previous = member?.rechecks?.find(({ requestId }) => requestId === recheck.requestId);
+      if (previous) {
+        if (!isDeepStrictEqual(previous, recheck)) {
+          throw new BookFleetCustodyFault('Book Trust Fleet Guard re-check evidence differs');
+        }
+        continue;
+      }
+      if (!fleet || !inFleet || inFleet.recovery || fleet.resolution) {
+        throw new BookFleetCustodyFault('Book Trust Fleet Guard re-check has no open member');
+      }
+      fleet = {
+        ...fleet,
+        revision: fleet.revision + 1,
+        members: fleet.members.map((item) => item === inFleet
+          ? { ...item, rechecks: [...(item.rechecks ?? []), recheck] } : item),
+      };
     } else {
       const recovery = recoverySchema.parse(event.recovery);
       if (!fleet || !member) throw new BookFleetCustodyFault('Book Trust Fleet Guard recovery has no confirmed member');

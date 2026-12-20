@@ -13069,7 +13069,7 @@ total_active: auditResult.total,
   apiRouter.get('/active-engine/book-integrity', authenticateToken, async (_req: AuthenticatedRequest, res) => {
     try {
       const { krakenWebSocketAdapter } = await import('./exchanges/kraken/kraken-websocket-adapter.js');
-      res.json(krakenWebSocketAdapter.getBookIntegrityCounters());
+      res.json(krakenWebSocketAdapter.getBookIntegrityCounters(_req.user?.permissions?.includes('manage_system')));
     } catch (error) {
       console.error('[#507] book-integrity counters failed:', error);
       res.status(500).json({ error: 'Failed to read book integrity counters' });
@@ -13093,11 +13093,27 @@ total_active: auditResult.total,
       const { krakenWebSocketAdapter } = await import('./exchanges/kraken/kraken-websocket-adapter.js');
       const { normalizeToInternalSymbol } = await import('./markets/kraken-symbol-resolver.js');
       const symbol = normalizeToInternalSymbol(decodeURIComponent(req.params.symbol));
-      const result = await krakenWebSocketAdapter.requestBookRecheck(symbol, by);
+      const result = await krakenWebSocketAdapter.requestBookRecheck(symbol, by, req.user!.id);
       res.status(result.accepted ? 202 : 409).json({ symbol, ...result });
     } catch (error) {
       console.error('[#1220] book re-check failed:', error);
       res.status(500).json({ error: 'Failed to request a book re-check' });
+    }
+  });
+
+  apiRouter.post('/active-engine/book-rechecks', authenticateToken, requirePermission('manage_system'), async (req: AuthenticatedRequest, res) => {
+    try {
+      const { normaliseAlertActor } = await import('./services/system-alerts.js');
+      const by = normaliseAlertActor(req.body?.by);
+      if (!by || Object.keys(req.body).some((key) => key !== 'by')) {
+        return res.status(400).json({ error: 'Body must contain only by, a canonical alert actor' });
+      }
+      const { krakenWebSocketAdapter } = await import('./exchanges/kraken/kraken-websocket-adapter.js');
+      const members = await krakenWebSocketAdapter.requestBookFleetRecheck(req.user!.id, by);
+      res.status(202).json({ members });
+    } catch (error) {
+      console.error('[#1226] fleet book re-check failed:', error);
+      res.status(500).json({ error: 'Failed to request fleet book re-checks' });
     }
   });
 

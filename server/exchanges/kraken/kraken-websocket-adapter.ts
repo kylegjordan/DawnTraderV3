@@ -34,7 +34,7 @@ import { asValidAssetClass, type AssetClass } from '../../../shared/asset-classe
 import { BookGapRings, type GapStats } from '../../services/execution/book-gap-ring.js'; // B-STALE-BOOK-DEPTH-REFUSAL P-4
 import {
   beginBookFleetBoot, BOOK_FLEET_RESOLVER, BookFleetCustodyFault, saveBookFleetHolds, sealBookFleetShutdown,
-  type BookFleetEvent, type BookFleetHold,
+  type BookFleetEvent, type BookFleetHold, type BookFleetRecheck,
 } from '../../services/book-trust-fleet-store.js';
 
 /**
@@ -303,7 +303,7 @@ interface BookTrustRecord {
   lastTheirs: number | null;
   reason: string | null;
   /** Set only by the operator re-check route, carrying the canonical actor that resolves the alert on a restore. */
-  recheck: { by: string; requestedAtMs: number } | null;
+  recheck: { by: string; requestId: string } | null;
   startupVerification?: boolean;
   startupVerificationFailures?: number;
   startupRetryAtMs?: number;
@@ -336,10 +336,24 @@ interface BookRecheckResult {
   precisionReadError: string | null;
 }
 
+type BookRecheckAdmission = BookRecheckResult & { requestId?: string };
+
+interface BookRecheckTarget {
+  symbol: string;
+  record: BookTrustRecord;
+  episode: string;
+  memberId: string | undefined;
+  pair: { key: string; wsName: string };
+}
+
 interface BookOperatorRequest {
+  receipt: Omit<BookFleetRecheck, 'finishedAt' | 'outcome'>;
+  target?: BookRecheckTarget;
+  memberId: string | undefined;
+  finished: boolean;
   precisionSource: BookRecheckResult['precisionSource'];
   precisionReadError: string | null;
-  resolve: ((result: BookRecheckResult) => void) | null;
+  resolve: ((result: BookRecheckAdmission) => void) | null;
 }
 
 interface BookRecoveryFrame {
@@ -539,6 +553,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   private readonly bookResyncInFlight = new Map<string, BookRecoveryAttempt>();
   private readonly bookSnapshotBoundaryLost = new Set<string>();
   private readonly bookRecoveryOutcomes = new Map<string, number>();
+  private readonly lastBookRecheck = new Map<string, BookFleetRecheck & { episode: string | null; memberId: string | null }>();
   private bookRecoveryAdmissions = 0;
   private bookRecoveryFrameAttempts = 0;
   private bookRecoveryPeakActive = 0;
@@ -799,9 +814,9 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     }
   }
 
-  private saveBookFleetHoldChange(event?: BookFleetEvent): void {
+  private saveBookFleetHoldChange(...events: BookFleetEvent[]): void {
     if (!this.bookFleetOwner) return;
-    if (event) this.pendingBookFleetEvents.push(event);
+    this.pendingBookFleetEvents.push(...events);
     this.bookFleetHoldVersion++;
     this.flushBookFleetHolds();
   }
@@ -871,6 +886,9 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   async drainBookFleetShutdown(deadlineAt: number): Promise<{
     held: number; unknown: number; inFlight: number; pendingWrite: boolean;
   }> {
+    if (this.bookFleetClosing) {
+      for (const attempt of this.bookResyncInFlight.values()) this.recordBookRecheckFailure(attempt, 'shutdown_fenced');
+    }
     while (this.bookFleetHoldWriter && Date.now() < deadlineAt) {
       const writer = this.bookFleetHoldWriter;
       await new Promise<void>((resolve) => {
@@ -1617,6 +1635,12 @@ export class KrakenWebSocketAdapter extends EventEmitter {
         !isSnapshot || !recovery || recovery.requestId === null || !this.isCurrentBookRecovery(recovery) ||
         (recovery.phase !== 'snapshot' && recovery.phase !== 'precision')
       )) {
+        bump(this.bookFramesIgnoredUntrusted);
+        continue;
+      }
+      if (recovery?.operator?.target && !this.hasCurrentBookRecheckMapping(recovery.operator.target)) {
+        this.bookSnapshotBoundaryLost.add(internalSymbol);
+        this.refuseBookRecovery(recovery, 'resync_mapping_refused');
         bump(this.bookFramesIgnoredUntrusted);
         continue;
       }
@@ -4387,7 +4411,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
    * ★ `skippedNoPrecision` is published since #1220: precision is now populated, so the counter has a writer and a zero
    *   is readable.
    */
-  getBookIntegrityCounters(): {
+  getBookIntegrityCounters(includeOperatorEvidence = false): {
     since: string; uptimeMs: number;
     totals: {
       updatesApplied: number; checksumAttempts: number; matches: number; mismatches: number; crossedDetections: number;
@@ -4406,6 +4430,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       subscribeRejected: number; bookUnsubRejected: number; precisionRefused: number; precisionTransportFailures: number;
       trust: BookTrustState; trustReason: string | null; episodeStart: string | null;
       recoveryPhase: BookRecoveryAttempt['phase'] | null; recoveryNeedsNewSocket: boolean;
+      lastOperatorRecheck?: BookFleetRecheck & { episode: string | null; memberId: string | null };
     }>;
     note: string;
   } {
@@ -4439,6 +4464,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       episodeStart: this.bookTrust.get(symbol)?.episodeStartIso ?? null,
       recoveryPhase: this.bookResyncInFlight.get(symbol)?.phase ?? null,
       recoveryNeedsNewSocket: this.bookSnapshotBoundaryLost.has(symbol),
+      lastOperatorRecheck: includeOperatorEvidence ? this.lastBookRecheck.get(symbol) : undefined,
     }));
     const trust: Record<BookTrustState, number> = { trusted: 0, suspect: 0, untrusted: 0 };
     for (const r of bySymbol) trust[r.trust]++;
@@ -4584,6 +4610,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       rec.recheck = null;
       rec.reason = 'recheck_snapshot_mismatch';
       this.bookTrust.set(symbol, rec);
+      this.recordBookRecheckFailure(this.bookResyncInFlight.get(symbol), rec.reason);
       console.error(`[#1220][BOOK_RECHECK_FAILED] ${tag} — the re-check snapshot still disagrees; book stays untrusted`);
       this.cancelBookChannel(symbol);
       return;
@@ -4731,6 +4758,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       && this.bookResyncInFlight.get(attempt.symbol) === attempt
       && this.bookTrust.get(attempt.symbol) === attempt.record
       && attempt.record.episodeStartIso === attempt.episode
+      && (!attempt.operator || attempt.record.fleetMemberId === attempt.operator.memberId)
       && attempt.record.state !== 'trusted';
   }
 
@@ -4751,8 +4779,10 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       if (!next || active >= this.BOOK_RECOVERY_SLOTS) return;
       if (!this.isCurrentBookRecovery(next)) {
         this.bookResyncInFlight.delete(next.symbol);
+        if (next.operator && next.record.recheck?.requestId === next.operator.receipt.requestId) next.record.recheck = null;
         this.bumpMap(this.bookRecoveryOutcomes, 'recheck_superseded');
         this.settleBookRecheckResponse(next, false, 'recheck_superseded');
+        this.recordBookRecheckFailure(next, 'recheck_superseded');
         continue;
       }
       this.bookRecoveryAdmissions++;
@@ -4776,7 +4806,8 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       order: attempt.order,
       isCurrent: () => this.isCurrentBookRecovery(attempt) && attempt.phase === 'frames',
       send: (reserveFrame) => {
-        if (!this.normalToKrakenSymbol(symbol)) {
+        if ((attempt.operator?.target && !this.hasCurrentBookRecheckMapping(attempt.operator.target))
+            || !this.normalToKrakenSymbol(symbol)) {
           this.refuseBookRecovery(attempt, 'resync_mapping_refused');
           return;
         }
@@ -4859,6 +4890,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       this.clearBookRecoveryTimer(attempt);
       this.bumpMap(this.bookRecoveryOutcomes, 'socket_retired');
       this.settleBookRecheckResponse(attempt, false, 'socket_not_open');
+      this.recordBookRecheckFailure(attempt, 'socket_retired');
     }
     this.bookResyncInFlight.clear();
     this.bookSnapshotBoundaryLost.clear();
@@ -4871,6 +4903,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     attempt.record.recheck = null;
     if (attempt.record.startupVerification) this.deferStartupBookVerification(attempt.record);
     this.settleBookRecheckResponse(attempt, false, reason);
+    this.recordBookRecheckFailure(attempt, reason);
     this.clearBookResync(attempt, reason);
   }
 
@@ -4887,10 +4920,27 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     operator.resolve = null;
     resolve({
       accepted, reason, state: record.state,
+      requestId: operator.receipt.requestId,
       precision: this.symbolPrecision.get(symbol) ?? null,
       precisionSource: operator.precisionSource,
       precisionReadError: operator.precisionReadError,
     });
+  }
+
+  private finishBookRecheck(attempt: BookRecoveryAttempt | undefined, outcome: string): BookFleetEvent[] {
+    const operator = attempt?.operator;
+    if (!attempt || !operator || operator.finished) return [];
+    operator.finished = true;
+    const recheck = { ...operator.receipt, finishedAt: new Date().toISOString(), outcome };
+    this.lastBookRecheck.set(attempt.symbol, {
+      ...recheck, episode: attempt.episode, memberId: operator.memberId ?? null,
+    });
+    return operator.memberId ? [{ kind: 'rechecked', id: operator.memberId, recheck }] : [];
+  }
+
+  private recordBookRecheckFailure(attempt: BookRecoveryAttempt | undefined, reason: string): void {
+    const events = this.finishBookRecheck(attempt, reason);
+    if (events.length) this.saveBookFleetHoldChange(...events);
   }
 
   private onBookResyncTimeout(attempt: BookRecoveryAttempt): void {
@@ -4911,6 +4961,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     } else if (rec.state === 'untrusted' && rec.recheck) {
       rec.recheck = null;
       rec.reason = reason;
+      this.recordBookRecheckFailure(attempt, reason);
       console.error(`[#1220][BOOK_RECHECK_EXPIRED] ${symbol} reason=${reason} — book stays untrusted`);
       this.cancelBookChannel(symbol);
     }
@@ -5008,17 +5059,21 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     const recheck = rec.recheck;
     const memberId = rec.fleetMemberId;
     const attempt = this.bookResyncInFlight.get(symbol);
+    const recheckEvents = this.finishBookRecheck(attempt, 'snapshot_verified');
     rec.state = 'trusted';
     rec.lastRestoreMs = rec.startupVerification ? null : Date.now();
     rec.reason = null;
     rec.recheck = null;
     rec.fleetMemberId = undefined;
     if (rec.startupVerification) rec.startupVerification = false;
-    else this.saveBookFleetHoldChange(memberId ? {
-      kind: 'recovered',
-      id: memberId,
-      recovery: { at: new Date().toISOString(), checksum: ours, by: recheck?.by ?? BOOK_FLEET_RESOLVER },
-    } : undefined);
+    else {
+      if (memberId) recheckEvents.push({
+        kind: 'recovered',
+        id: memberId,
+        recovery: { at: new Date().toISOString(), checksum: ours, by: recheck?.by ?? BOOK_FLEET_RESOLVER },
+      });
+      this.saveBookFleetHoldChange(...recheckEvents);
+    }
     if (attempt) this.clearBookResync(attempt, 'snapshot_verified');
     console.warn(`[#1220][BOOK_TRUST_RESTORED] ${symbol} crc=${ours} from=${wasUntrusted ? 'untrusted (re-check)' : 'suspect (resync)'} episode=${rec.episodeStartIso ?? '-'}`);
     if (wasUntrusted && recheck && rec.episodeStartIso) {
@@ -5032,24 +5087,62 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     }
   }
 
+  private bookRecheckPair(symbol: string): BookRecheckTarget['pair'] | null {
+    const mapping = krakenAssetPairsService.resolveAny(symbol);
+    return mapping?.isSpot && !mapping.isHalted && mapping.internalSymbol === symbol
+      ? { key: mapping.krakenPairKey, wsName: mapping.krakenWsPair } : null;
+  }
+
+  private hasCurrentBookRecheckMapping(target: BookRecheckTarget): boolean {
+    const pair = this.bookRecheckPair(target.symbol);
+    return pair?.key === target.pair.key && pair.wsName === target.pair.wsName;
+  }
+
+  async requestBookFleetRecheck(accountId: string, by: string) {
+    const targets: BookRecheckTarget[] = [];
+    for (const [symbol, record] of this.bookTrust) {
+      if (record.state !== 'untrusted' || !record.episodeStartIso || record.startupVerification
+          || (!record.fleetMemberId && !record.legacyKeys?.length)) continue;
+      const pair = this.bookRecheckPair(symbol);
+      if (pair) targets.push({ symbol, record, episode: record.episodeStartIso, memberId: record.fleetMemberId, pair });
+    }
+    targets.sort((a, b) => a.episode.localeCompare(b.episode) || a.symbol.localeCompare(b.symbol));
+    return Promise.all(targets.map(async (target) => {
+      const result = await this.reserveBookRecheck(target.symbol, by, accountId, target);
+      const status = !result.accepted ? 'refused' : result.reason === 'book_recheck_queued' ? 'queued' : 'accepted';
+      return { symbol: target.symbol, episode: target.episode, memberId: target.memberId ?? null, status, ...result };
+    }));
+  }
+
+  async requestBookRecheck(symbol: string, by: string, accountId: string | null = null): Promise<BookRecheckResult> {
+    const { requestId: _requestId, ...result } = await this.reserveBookRecheck(normalizeToInternalSymbol(symbol), by, accountId);
+    return result;
+  }
+
   /** Reserve before the precision await so one current member occurrence cannot have competing actors or wire attempts. */
-  async requestBookRecheck(symbol: string, by: string): Promise<BookRecheckResult> {
-    symbol = normalizeToInternalSymbol(symbol);
+  private reserveBookRecheck(symbol: string, by: string, accountId: string | null, target?: BookRecheckTarget): Promise<BookRecheckAdmission> {
     const rec = this.bookTrust.get(symbol);
     const precision = this.symbolPrecision.get(symbol) ?? null;
     const precisionSource = precision ? 'held_unchanged' : 'none';
-    const refuse = (reason: string): BookRecheckResult => ({
+    const refuse = (reason: string) => Promise.resolve<BookRecheckAdmission>({
       accepted: false, reason, state: rec?.state ?? 'trusted', precision, precisionSource, precisionReadError: null,
     });
     if (this.bookFleetClosing || this.bookFleetMode === 'closed') return refuse('fleet_custody_unavailable');
     if (!rec || rec.state !== 'untrusted') return refuse('book_not_untrusted');
+    if (target && (target.record !== rec || target.episode !== rec.episodeStartIso || target.memberId !== rec.fleetMemberId
+        || rec.startupVerification)) return refuse('recheck_superseded');
+    if (target && !this.hasCurrentBookRecheckMapping(target)) return refuse('resync_mapping_refused');
     if (rec.recheck || this.bookResyncInFlight.has(symbol)) return refuse('recheck_in_flight');
     const socket = this.ws;
     if (!socket || !this.isCurrentBookSocket(socket)) return refuse('socket_not_open');
     if (this.bookSnapshotBoundaryLost.has(symbol)) return refuse('recheck_requires_fresh_socket');
-    rec.recheck = { by, requestedAtMs: Date.now() };
-    const operator: BookOperatorRequest = { precisionSource, precisionReadError: null, resolve: null };
-    const response = new Promise<BookRecheckResult>((resolve) => { operator.resolve = resolve; });
+    const receipt = { requestId: randomUUID(), accountId, by, requestedAt: new Date().toISOString() };
+    rec.recheck = { by, requestId: receipt.requestId };
+    const operator: BookOperatorRequest = {
+      receipt, target, memberId: rec.fleetMemberId, finished: false,
+      precisionSource, precisionReadError: null, resolve: null,
+    };
+    const response = new Promise<BookRecheckAdmission>((resolve) => { operator.resolve = resolve; });
     const attempt = this.enqueueBookRecovery(symbol, rec, socket, 'sub_only', operator);
     if (attempt.phase === 'queued') this.settleBookRecheckResponse(attempt, true, 'book_recheck_queued');
     return response;
@@ -5058,6 +5151,10 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   private async prepareOperatorBookRecovery(attempt: BookRecoveryAttempt, operator: BookOperatorRequest): Promise<void> {
     const { symbol } = attempt;
     attempt.phase = 'precision';
+    if (operator.target && !this.hasCurrentBookRecheckMapping(operator.target)) {
+      this.refuseBookRecovery(attempt, 'resync_mapping_refused');
+      return;
+    }
     const stillReading = () => this.isCurrentBookRecovery(attempt) && attempt.phase === 'precision';
     attempt.timer = setTimeout(() => {
       if (stillReading()) this.refuseBookRecovery(attempt, 'recheck_precision_deadline');
@@ -5072,6 +5169,10 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       console.error(`[#1220][RECHECK_PRECISION_FAILED] ${symbol}: ${operator.precisionReadError}`);
     }
     if (!stillReading()) return;
+    if (operator.target && !this.hasCurrentBookRecheckMapping(operator.target)) {
+      this.refuseBookRecovery(attempt, 'resync_mapping_refused');
+      return;
+    }
     if (fresh) {
       this.symbolPrecision.set(symbol, fresh);
       operator.precisionSource = 'asset_pairs';
