@@ -33,7 +33,8 @@ import { createObj5HostRecorder } from './obj5-reconnect-host.js';
 import { asValidAssetClass, type AssetClass } from '../../../shared/asset-classes.js'; // B-SYMBOL-CLASS-IDENTITY P13
 import { BookGapRings, type GapStats } from '../../services/execution/book-gap-ring.js'; // B-STALE-BOOK-DEPTH-REFUSAL P-4
 import {
-  beginBookFleetBoot, BOOK_FLEET_RESOLVER, BookFleetCustodyFault, saveBookFleetHolds, type BookFleetEvent, type BookFleetHold,
+  beginBookFleetBoot, BOOK_FLEET_RESOLVER, BookFleetCustodyFault, saveBookFleetHolds, sealBookFleetShutdown,
+  type BookFleetEvent, type BookFleetHold,
 } from '../../services/book-trust-fleet-store.js';
 
 /**
@@ -526,6 +527,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   private bookFleetBoot: Promise<void> | null = null;
   private bookFleetClosing = false;
   private bookFleetShutdownUnknown = 0;
+  private bookFleetShutdownSettled = false;
   private bookFleetStartFence = 0;
   private bookFleetOwner: { ledger: string; bootId: string } | null = null;
   private bookFleetHoldVersion = 0;
@@ -880,12 +882,30 @@ export class KrakenWebSocketAdapter extends EventEmitter {
         void writer.then(done, done);
       });
     }
-    return {
+    const inventory = {
       held: [...this.bookTrust.values()].filter((record) => record.state !== 'trusted').length,
       unknown: this.bookFleetShutdownUnknown,
       inFlight: this.bookResyncInFlight.size,
       pendingWrite: this.bookFleetHoldVersion !== this.bookFleetSavedVersion,
     };
+    this.bookFleetShutdownSettled = this.bookFleetClosing && Date.now() < deadlineAt
+      && !inventory.held && !inventory.unknown && !inventory.inFlight && !inventory.pendingWrite
+      && !this.bookRecoveryFrames.length && !this.bookSnapshotBoundaryLost.size;
+    return inventory;
+  }
+
+  async finishBookFleetShutdown(deadlineAt: number): Promise<boolean> {
+    const owner = this.bookFleetOwner;
+    if (!owner || !this.bookFleetShutdownSettled) return false;
+    try {
+      return await sealBookFleetShutdown(owner.ledger, owner.bootId, deadlineAt, () =>
+        this.bookFleetOwner === owner && this.bookFleetMode !== 'closed' && !this.bookFleetHoldWriter
+        && !this.bookFleetWriteRetry && !this.pendingBookFleetEvents.length
+        && this.bookFleetHoldVersion === this.bookFleetSavedVersion);
+    } catch (error) {
+      console.error('[#1226][BOOK_FLEET_SHUTDOWN_UNSEALED]', error);
+      return false;
+    }
   }
 
   stop(): void {

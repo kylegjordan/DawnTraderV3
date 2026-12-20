@@ -9,13 +9,14 @@ import { promisify } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   beginBookFleetBoot, claimBookFleetDelivery, finishBookFleetDelivery, readBookFleetDeliveryClaim,
-  saveBookFleetHolds, type BookFleetEvent, type BookFleetHold,
+  saveBookFleetHolds, sealBookFleetShutdown, type BookFleetEvent, type BookFleetHold,
 } from '../../services/book-trust-fleet-store.js';
 import { RESURFACE_MAX_BACKOFF_MULT, RESURFACE_TTL_MS, type SystemAlert } from '../../services/system-alerts.js';
 
 const faults = vi.hoisted(() => ({
   beforeReplace: null as string | null, afterReplace: null as string | null, flush: null as string | null,
   beforeResolution: false,
+  afterCleanWrite: null as (() => Promise<void>) | null,
 }));
 vi.mock('../../services/watchdog-alert-store.mjs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../services/watchdog-alert-store.mjs')>();
@@ -26,6 +27,7 @@ vi.mock('../../services/watchdog-alert-store.mjs', async (importOriginal) => {
       if (faults.beforeResolution && path.endsWith('.book-trust-fleet.json')
         && JSON.parse(bytes.toString()).fleet?.resolution) throw new Error('test failure before resolution');
       await actual.writeDurably(path, bytes);
+      if (path.endsWith('.book-trust-fleet.json') && JSON.parse(bytes.toString()).clean) await faults.afterCleanWrite?.();
       if (path === faults.afterReplace) throw new Error('test failure after replace');
     },
   };
@@ -82,6 +84,7 @@ afterEach(async () => {
   faults.afterReplace = null;
   faults.flush = null;
   faults.beforeResolution = false;
+  faults.afterCleanWrite = null;
   vi.unstubAllEnvs();
   for (const file of await readdir(root)) await unlink(join(root, file));
   await rmdir(root);
@@ -201,6 +204,33 @@ const hold: BookFleetHold = {
 };
 
 describe('Book Trust Fleet Guard boot custody', () => {
+  it.each(['beforeReplace', 'afterReplace', 'expired'] as const)('verifies unknown books after an interrupted clean commit: %s', async (fault) => {
+    const { bootId } = await beginBookFleetBoot(ledger, readNoLegacy);
+    const pending = `${ledger}.book-trust-fleet.shutdown-pending`;
+    const deadline = Date.now() + 1_000;
+    if (fault === 'expired') {
+      let release!: () => void;
+      const pausedWrite = new Promise<void>((done) => { release = done; });
+      faults.afterCleanWrite = () => pausedWrite;
+      try {
+        await expect(sealBookFleetShutdown(ledger, bootId, deadline, () => true)).resolves.toBe(false);
+        expect(JSON.parse(await readFile(custody, 'utf8')).clean).toBe(true);
+        expect(await readFile(pending, 'utf8')).toBe(bootId);
+      } finally {
+        release();
+      }
+    } else {
+      faults[fault] = custody;
+      await expect(sealBookFleetShutdown(ledger, bootId, deadline, () => true)).rejects.toThrow('test failure');
+      faults[fault] = null;
+    }
+    expect(await readFile(pending, 'utf8')).toBe(bootId);
+    expect(JSON.parse(await readFile(custody, 'utf8')).clean).toBe(fault !== 'beforeReplace');
+    expect(await beginBookFleetBoot(ledger, readNoLegacy)).toMatchObject({ verifyUnknown: true });
+    await expect(readFile(pending)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(await readFile(ledger, 'utf8')).toBe(independent);
+  });
+
   it('writes and reads a dirty marker, survives a restart and rejects a retired boot writer', async () => {
     const first = await beginBookFleetBoot(ledger, readNoLegacy);
     expect(first).toMatchObject({ verifyUnknown: true, holds: [] });
@@ -256,6 +286,23 @@ describe('Book Trust Fleet Guard boot custody', () => {
     expect(next.bootId).not.toBe(initialization.bootId);
     expect(next).toMatchObject({ verifyUnknown: true, holds: [] });
   });
+
+  it.each(['legacy', 'fleet'] as const)('requires fresh verification when an open %s row appears after a clean shutdown', async (kind) => {
+    const first = await beginBookFleetBoot(ledger, readNoLegacy);
+    expect(await sealBookFleetShutdown(ledger, first.bootId, Date.now() + 2_000, () => true)).toBe(true);
+    const id = randomUUID();
+    const afterSeal = {
+      ...JSON.parse(independent), id, state: 'active', fired_at: EPISODE,
+      dedupe_key: kind === 'legacy' ? `book_untrusted:${hold.symbol}:${EPISODE}` : `book-trust-fleet:${id}`,
+      metadata: { symbol: hold.symbol, episode_start: EPISODE },
+    };
+    await writeFile(ledger, independent + JSON.stringify(afterSeal) + '\n');
+
+    expect(await beginBookFleetBoot(ledger, () => [afterSeal])).toMatchObject({
+      verifyUnknown: true,
+      holds: kind === 'legacy' ? [expect.objectContaining({ symbol: hold.symbol, legacyKeys: [afterSeal.dedupe_key] })] : [],
+    });
+  });
 });
 
 function confirm(symbol: string, confirmedAt = EPISODE): Extract<BookFleetEvent, { kind: 'confirmed' }> {
@@ -284,6 +331,31 @@ describe('Book Trust Fleet Guard resolution', () => {
     vi.resetModules();
     return import('../../services/system-alerts.js');
   }
+
+  it('only seals a drained boot after its terminal revision and receipt are on the ledger', async () => {
+    const { bootId } = await beginBookFleetBoot(ledger, readNoLegacy);
+    const seal = () => sealBookFleetShutdown(ledger, bootId, Date.now() + 2_000, () => true);
+    const member = confirm('SOL/USD');
+    await saveBookFleetHolds(ledger, bootId, [hold], [member]);
+    expect(await seal()).toBe(false);
+    await saveBookFleetHolds(ledger, bootId, [], [recover(member)]);
+    expect(await seal()).toBe(false);
+    const { claim } = (await claimBookFleetDelivery(ledger, gap))!;
+    expect(await seal()).toBe(false);
+    expect(await finishBookFleetDelivery(ledger, claim, true)).toBe(true);
+    const [control, terminal] = await readRows();
+    expect(terminal.state).toBe('resolved');
+    const legacy = { ...control, id: randomUUID(), state: 'active', dedupe_key: `book_untrusted:ETH/USD:${EPISODE}` };
+    await writeFile(ledger, independent + JSON.stringify(legacy) + '\n');
+    expect(await seal()).toBe(false);
+    expect(await readRows()).toEqual([control, legacy, terminal]);
+
+    await writeFile(ledger, independent);
+    expect(await seal()).toBe(true);
+    expect(await readRows()).toEqual([control, terminal]);
+    expect(await beginBookFleetBoot(ledger, readNoLegacy)).toMatchObject({ verifyUnknown: false, holds: [] });
+    expect(await seal()).toBe(false);
+  });
 
   it('repairs a missing row, refuses closure before the first receipt and resolves an independent prefix match', async () => {
     const { bootId } = await beginBookFleetBoot(ledger, readNoLegacy);

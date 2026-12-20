@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, open, readFile } from 'node:fs/promises';
+import { unlinkSync } from 'node:fs';
+import { mkdir, open, readFile, rm } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
@@ -138,7 +139,7 @@ export function isBookFleetAlert(row: Pick<SystemAlert, 'dedupe_key' | 'metadata
 
 function pathsFor(ledger: string) {
   const prefix = `${resolve(ledger)}.book-trust-fleet`;
-  return { activation: `${prefix}.active`, custody: `${prefix}.json` };
+  return { activation: `${prefix}.active`, custody: `${prefix}.json`, shutdownPending: `${prefix}.shutdown-pending` };
 }
 
 async function readOptional(path: string): Promise<string | null> {
@@ -171,7 +172,7 @@ async function flushVisibleRevision(path: string): Promise<void> {
 async function readCustody(paths: ReturnType<typeof pathsFor>): Promise<BookFleetCustody | null> {
   const activation = await readOptional(paths.activation);
   const raw = await readOptional(paths.custody);
-  if (activation === null && raw === null) return null;
+  if (activation === null && raw === null && await readOptional(paths.shutdownPending) === null) return null;
   if (activation === null || raw === null) throw new BookFleetCustodyFault('Book Trust Fleet Guard custody or activation record is missing');
   let state: BookFleetCustody;
   try {
@@ -180,6 +181,7 @@ async function readCustody(paths: ReturnType<typeof pathsFor>): Promise<BookFlee
     throw new BookFleetCustodyFault('Book Trust Fleet Guard custody is invalid', { cause: error });
   }
   if (state.activationId !== activation) throw new BookFleetCustodyFault('Book Trust Fleet Guard activation identity differs');
+  if (state.clean && await readOptional(paths.shutdownPending) !== null) return { ...state, clean: false };
   return state;
 }
 
@@ -222,17 +224,26 @@ function restoreFleetMembers(holds: BookFleetHold[], fleet: FleetEpisode | null)
   return { holds: [...known.values()].sort((a, b) => a.symbol.localeCompare(b.symbol)), activeMemberIds };
 }
 
+async function hasUnsettledBookAlerts(ledger: string): Promise<boolean> {
+  const raw = await readOptional(ledger);
+  for (const line of raw?.split('\n') ?? []) {
+    if (!line.includes(FLEET_SOURCE) && !line.includes(FLEET_KEY_PREFIX) && !line.includes('book_untrusted:')) continue;
+    const row = JSON.parse(line) as SystemAlert;
+    if ((isBookFleetAlert(row) || row.dedupe_key?.startsWith('book_untrusted:')) && row.state !== 'resolved') return true;
+  }
+  return false;
+}
+
 export async function beginBookFleetBoot(ledger: string, readLegacyAlerts: () => LegacyAlert[]): Promise<BookFleetBoot> {
   const paths = pathsFor(ledger);
   await mkdir(dirname(paths.custody), { recursive: true });
   return withAlertFileLock(ledger, async () => {
     const prior = await readCustody(paths);
-    if (prior?.fleet) {
-      await flushVisibleRevision(paths.custody);
-      await projectFleetAlert(ledger, prior.fleet);
-    }
+    if (prior?.clean || prior?.fleet) await flushVisibleRevision(paths.custody);
+    if (prior?.fleet) await projectFleetAlert(ledger, prior.fleet);
     const merged = mergeLegacyHolds(prior?.holds ?? [], readLegacyAlerts());
     const { holds, activeMemberIds } = restoreFleetMembers(merged, prior?.fleet ?? null);
+    const verifyUnknown = prior?.clean !== true || holds.length > 0 || await hasUnsettledBookAlerts(ledger);
     const next = custodySchema.parse({
       version: 1,
       activationId: prior?.activationId ?? randomUUID(),
@@ -251,8 +262,54 @@ export async function beginBookFleetBoot(ledger: string, readLegacyAlerts: () =>
     if (written?.bootId !== next.bootId || written.revision !== next.revision || written.clean) {
       throw new Error('Book Trust Fleet Guard dirty boot readback differs');
     }
-    return { bootId: next.bootId, verifyUnknown: prior?.clean !== true, holds: written.holds, activeMemberIds };
+    await rm(paths.shutdownPending, { force: true });
+    return { bootId: next.bootId, verifyUnknown, holds: written.holds, activeMemberIds };
   });
+}
+
+export async function sealBookFleetShutdown(
+  ledger: string, bootId: string, deadlineAt: number, inventoryStillSettled: () => boolean,
+): Promise<boolean> {
+  let expired = false;
+  let committed = false;
+  const canSeal = () => !expired && Date.now() < deadlineAt && inventoryStillSettled();
+  if (!canSeal()) return false;
+  const paths = pathsFor(ledger);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      new Promise<boolean>((done) => {
+        timer = setTimeout(() => { expired = true; done(committed); }, deadlineAt - Date.now());
+      }),
+      withAlertFileLock(ledger, async () => {
+        if (!canSeal()) return false;
+        const current = await readCustody(paths);
+        if (current?.bootId !== bootId || current.clean || current.holds.length > 0
+          || (current.fleet && !current.fleet.resolution) || await readOptional(paths.shutdownPending) !== null) return false;
+
+        await flushVisibleRevision(paths.custody);
+        if (current.previousFleet) await projectFleetAlert(ledger, current.previousFleet);
+        if (current.fleet) await projectFleetAlert(ledger, current.fleet);
+        if (await hasUnsettledBookAlerts(ledger) || !canSeal()) return false;
+
+        // After this durable guard exists, even a visible clean replacement
+        // cannot be trusted until readback succeeds and this owner commits it.
+        await writeDurably(paths.shutdownPending, bootId);
+        if (!canSeal()) return false;
+        const clean = JSON.stringify(custodySchema.parse({ ...current, revision: current.revision + 1, clean: true }));
+        await writeDurably(paths.custody, clean);
+        if (await readOptional(paths.custody) !== clean) throw new BookFleetCustodyFault('Book fleet clean shutdown readback differs');
+        if (!canSeal()) return false;
+        // The absence of this guard is the commit boundary. A crash that brings
+        // the guard back only requires fresh verification on the next boot.
+        unlinkSync(paths.shutdownPending);
+        committed = true;
+        return committed;
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function saveBookFleetHolds(

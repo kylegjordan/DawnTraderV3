@@ -815,6 +815,7 @@ describe('#1226 — ordinary start with real boot custody', () => {
       expect(await adapter.drainBookFleetShutdown(Date.now() + 1_000)).toEqual({
         held: 1, unknown: 0, inFlight: 1, pendingWrite: false,
       });
+      expect(await adapter.finishBookFleetShutdown(Date.now() + 1_000)).toBe(false);
       expect(await state()).toMatchObject({ clean: false, holds: [{ symbol: SYM, state: 'suspect' }] });
       adapter.handleClose(1000, 'test shutdown before clean receipt');
 
@@ -824,6 +825,46 @@ describe('#1226 — ordinary start with real boot custody', () => {
       snapshot(replacement);
       expect(replacement.getBookForFill(SYM)).toBeNull();
       expect(replacement.getBookTrustState(SYM)).toBe('suspect');
+      replacement.handleClose(1000, 'test end');
+    } finally {
+      h.alertFile = undefined;
+      for (const file of await readdir(root)) await unlink(join(root, file));
+      await rmdir(root);
+    }
+  });
+
+  it('lets the next boot use normal book admission after a verified drain and clean receipt', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dt-kraken-clean-boot-'));
+    h.alertFile = join(root, 'system-alerts.jsonl');
+    const open = async () => {
+      const { adapter, sent } = makeAdapter({ connected: false });
+      adapter.bookFleetMode = 'closed';
+      adapter.normalToKrakenSymbol = (symbol: string) => symbol;
+      adapter.connect = vi.fn(async () => {
+        adapter.ws = { readyState: 1, send: (frame: string) => sent.push(JSON.parse(frame)), close: vi.fn() };
+        adapter.isConnected = true;
+      });
+      await adapter.start();
+      return adapter;
+    };
+    try {
+      const active = await open();
+      expect(active.getBookTrustState(SYM)).toBe('suspect');
+      active.subscribeToSymbols([SYM]);
+      snapshot(active);
+      expect(active.getBookForFill(SYM)).not.toBeNull();
+      const deadline = Date.now() + 2_000;
+      active.fenceBookFleetShutdown();
+      expect(await active.drainBookFleetShutdown(deadline)).toEqual({ held: 0, unknown: 0, inFlight: 0, pendingWrite: false });
+      const { close } = active.ws;
+      active.stop();
+      expect(close).toHaveBeenCalledOnce();
+      expect(await active.finishBookFleetShutdown(deadline)).toBe(true);
+
+      const replacement = await open();
+      expect(replacement.getBookTrustState(SYM)).toBe('trusted');
+      const custody = JSON.parse(await readFile(`${h.alertFile}.book-trust-fleet.json`, 'utf8'));
+      expect(custody).toMatchObject({ clean: false, bootId: replacement.bookFleetOwner.bootId });
       replacement.handleClose(1000, 'test end');
     } finally {
       h.alertFile = undefined;

@@ -1726,8 +1726,8 @@ installUnhandledRejectionBackstop();
       shutdownStep = 'shutdown-after-handoff';
 
       const { SHUTDOWN_BUDGET_MS } = await import('./services/passive-archive/xstock-bar-availability.js');
-      const bookFleet = await krakenWebSocketAdapter.drainBookFleetShutdown(shutdownStartedAt + SHUTDOWN_BUDGET_MS);
-      console.log('[#1226][BOOK_FLEET_SHUTDOWN]', bookFleet);
+      const shutdownDeadline = shutdownStartedAt + SHUTDOWN_BUDGET_MS;
+      const bookFleet = await krakenWebSocketAdapter.drainBookFleetShutdown(shutdownDeadline);
       krakenWebSocketAdapter.stop();
 
       // Phase 41F: Shutdown operation queues
@@ -1771,6 +1771,8 @@ installUnhandledRejectionBackstop();
         console.error('[3n.q8][SHUTDOWN] ring flush import failed:', err);
       }
 
+      const bookFleetClean = await krakenWebSocketAdapter.finishBookFleetShutdown(shutdownDeadline);
+      console.log('[#1226][BOOK_FLEET_SHUTDOWN]', { ...bookFleet, clean: bookFleetClean });
       console.log('[A4.R10R-4][SHUTDOWN] All core services stopped');
       console.log('[A4.R10R-4][SHUTDOWN] Graceful shutdown complete');
       process.exit(0);
