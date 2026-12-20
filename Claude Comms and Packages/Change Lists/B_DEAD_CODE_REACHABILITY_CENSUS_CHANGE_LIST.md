@@ -116,3 +116,47 @@ Coltrane accepted the KD-48 correction at `29eeaf2bf1b8c892af1260513426d18490732
 Coltrane confirmed Step 8 on Dec 20 at 12:54:14 UTC in response to `1584191452119040091`. Shared `6cce9520638ddf5e4610b8df1084494a693d6e87` passed all four jobs in CI `50625217436`. Its one-file W51 repair matches the reviewed `0b521d26d0261624e0f6ec9c67a4a5875dbc16cc` handover blob. Both owners replayed at Dec 21 09:00 UTC with offline sinks (OLD `1584186205766033550`, INFRA `1584186195116687391`). The reviewer independently derived one W52 intent and one exact-ref result box, placing 526 of the 529 open issues. His original and shared-parent controls each emitted only the failure intent and wrote no box. Reverting either adjusted line independently failed the parser. The five disposition rows survived intact, and the repaired fixture gave identical counts and lists at the original placement and KD-48 correction.
 
 Step 9 has no outstanding census correction after those checks. Proceed to the Step 10 document ledger for the repository-only census. The staging and external-use checks, removal authority and cross-owner placement gates stay with their recorded owners and follow-on work.
+
+## Step 10 — Draft governance ledger
+
+This drafts the document dispositions for the repository-only census. The tracked changes named as drafted have not been placed on shared.
+
+| Tier | Document | Draft disposition | Evidence or remaining condition |
+| --- | --- | --- | --- |
+| T1 | BATCH_CATALOG | DRAFTED | Adds the scoped classification, census result and Step 8 verification to the catalog. |
+| T1 | PHASE_HISTORY | DRAFTED | Records the 34 intake records, four historical removals and retained #1254 dependency. |
+| T1 | SPRINT_TO_LIVE_PLAN | PENDING | Reconcile row 78 and its report link under the exact placement and Step 11 gates. |
+| T1 | MASTER_PLAN | PENDING — 1584194421136564386 | PM owns the item 6 status and report link. |
+| T1 | PHASE_19_PLAN | N/A | Row 78 is a Sprint to Live row, and neither its ID nor title is in the Phase 19 plan. |
+| T1 | Shared MEMORY and MEMORY_CC_INFRA | PARTIAL | The owner POSITION on ac08439b8 records Step 10, and the shared memory and final owner placement are pending. |
+| T1 | Census Scope | ✅ | Published the approved 34-record intake and the paper and live isolation criteria at 1011e3e0c. |
+| T1 | Census Pre-Audit | PARTIAL | The original evidence is on shared at 1011e3e0c and the accepted A19, A4 record 21 and A42 corrections remain on topic at 29eeaf2bf. |
+| T1 | Completion Report | PENDING | Step 11 takes the agreed ledger and exact evidence into the completion report. |
+| T1 | Observation | N/A | The scope specifies a repository census with follow-on runtime proof owned by the relevant items. |
+| T1 | CC_INFRA_SESSION_TASK_LIST | PENDING — 1584194421136564386 | Reconcile the Infra item with PM's master order and final report link. |
+| T1 | CC_A_SESSION_TASK_LIST | N/A | OLD owns this task list. |
+| T1 | CC_B_SESSION_TASK_LIST | N/A | NEW owns this task list. |
+| T1 | CC_C_SESSION_TASK_LIST | N/A | ANALYST owns this task list. |
+| T1 | Coltrane reviewer memory | PENDING | Ask Coltrane to retain the final census outcome, #537 disposition and separate removal gates. |
+| T2 | SYSTEM_MANUAL | DRAFTED | Corrects the Regime Archiver status and distinguishes the retained manual operations from the retired schedule. |
+| T2 | SYSTEM_IMPACT_MAP | DRAFTED | Adds the surviving shared sink, event log and archive entry points to B70.2. |
+| T2 | RUNNING_ISSUES | DRAFTED | Annotates #1254 with the owner, evidence still owed and KD-16 decision path. |
+| T2 | CHANGES_AND_FIXES | N/A | This batch's diff and five governance drafts contain documentation only. |
+| T2 | POST_AUDIT_ROADMAP | PENDING — 1584195373046571099 | OLD owns §16.8 and was asked to reconcile the historical instruction with the amendment preserving the shared sink. |
+| T2 | ADJUSTMENT_FRAMEWORK | N/A | The census traces existing adjustment state and has no parameter change. |
+| T2 | AUTHORITY_BASELINE | N/A | KD-16 and the existing owner decisions govern each disposition. |
+| T2 | STORAGE_POLICY | N/A | The census leaves archive location, retention and restore authority with the existing items. |
+| T2 | MULTI_ASSET_VTS_EXPANSION_PLAN | N/A | The A–F 15-minute recalibration working list was reviewed and the census introduces no outcome or calibration boundary. |
+| T2 | Database map | N/A | No schema, index or retention change appears in the batch diff. |
+| T2 | STUDY_FRAMEWORK and EDGE_FINDING_METHOD | N/A | There is no trading calibration, threshold, strategy or score change. |
+| T2 | ASSET_CLASS_ONBOARDING_WORKFLOW | N/A | The census introduces no asset-class onboarding work. |
+| T2 | BUILD_METHOD_PLAYBOOK | N/A | The census follows the existing role and review workflow. |
+| T2 | LANGSTON_ARCHITECTURE | N/A | The evidence records existing reviewer-tool use and changes no reviewer build. |
+| T2 | CLAUDE and CONDUCT | N/A | No standing rule changed. |
+| T2 | CLAUDE_MD_RULE_HISTORY | N/A | CLAUDE is outside the census diff. |
+| T2 | DELETED_COMPONENTS_LOG | N/A | The census verifies four prior removals and removes no component. |
+| T2 | MISTAKE_PATTERNS | N/A | The existing weekly census control was exercised and the row 78 work introduced no MISTAKE trailer or weekly mistake pass. |
+| T2 | GOVERNANCE_EXCEPTIONS | N/A | No matching row 78 exception appears in the shared register, and the census scope has no observation period. |
+| T2 | ALERT_HANDLING_PROTOCOL | N/A | The row 78 plan fallback was verified against the existing dispatcher owner map and changes no alert process. |
+| T2 | DELIVERY_BOARD_PROTOCOL | N/A | The row 78 card moved to Governance under the existing board protocol. |
+| T2 | CLAUDE_CODE_FEATURE_WATCH | N/A | The batch has no daily reviewer model or feature check. |
