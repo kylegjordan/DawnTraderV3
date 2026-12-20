@@ -87,3 +87,22 @@ REVIEWER: e108b0927 handoff and approved 2ebf5d510 pre-audit · Do the 34 record
 
 Keep P10's Dec 19 00:02:01 and 00:12 UTC natural readbacks, row 19b observation, and row 19c's
 installed-reader, database-owner and cleared-slot conditions. Prioritize those protected returns.
+
+## Step 5 — Shared placement and CI
+
+- Sole parent `c1745d31808b5e6d8ac5320506e9b9149b5e8fa1`, CI `50602278333`: TypeScript Check, Test Suite, Build and Docker Build succeeded.
+- Exact candidate `1011e3e0c96b54bf1f9a5611de5798ccb22a6136`, CI `50603186345`: the same four jobs succeeded. Coltrane's Step 4 ruling at `f6a4b2ab8929bc3dcf42d8faff42cfdac73c132d` accepted the three census documents. Their Git blobs match the shared commit, byte for byte.
+- Shared fast-forward of that exact candidate verified at 09:18 UTC, zero behind and zero ahead. Shared CI `50606689733`: the same four jobs succeeded.
+
+## Step 6 — Staging deploy does not apply
+
+The whole placement is five Markdown files: the census Scope, Pre-Audit and Change List, the SPRINT_TO_LIVE_PLAN row 78 and the session POSITION. The DawnTrader app, trading sources and staging UI assets match the parent. The build embeds its commit SHA, so this is a source comparison. The plan update is consumed by governance tools. It has no installable staging change from this batch.
+
+## Step 7 — First-pass verification
+
+- At the pinned intake `0c5f29adef7489b4c3f8d4253b400fafede446ad`, read the seven plan rows 79–84 and 84a, the 26 top-level bullets under Legacy and dead-code cleanup in PRE_LIVE_SPRINT, and the explicit #1254 addition in plan row 78. Row 80a is the independent normalizer and is outside this population. Map the source identities in order to A4, then compare the A4 label and number to the handoff and require one A42 evidence row per number. All 34 matched. An identical-count label swap, missing row and duplicated row failed the check.
+- The four marked prior removals are entries 16/#507 at `cdf74ab5d`, 18/#154 at `e3a22c15a`, 20/#528 at `a8dc548de` and 25/root scanner at `5674c012b`. The latter was released at `ad01f5339`. Confirm the owner and evidence constraints on the other 30. KD-16 sends connected and unresolved items down the before-live decision path. KD-117 still governs #1267 after live, and #537 retains its #441 classification.
+- Compare parent to placement with `git diff-tree --no-commit-id --name-status -r 1011e3e0`, then compare the three approved path objects at both `f6a4b2ab` and `1011e3e0` using `git rev-parse REF:PATH`. No app or UI path was touched. An equivalent runtime-path check detected 16 changed runtime paths at the historical `a8dc548de^..a8dc548de` control. There is no staging screen that renders the new evidence.
+- The plan feeds the existing governance census and alert owner resolution. Run `scripts/governance-checker/census.mjs`'s exported `parsePlan` against the plan Git blob at each ref. Row 78 changed from queued to named and in flight, with the same owner. The other 331 section-4 rows and the parsed section 0, 5 and 6 records match. Renumbering the row made the row-78 check fail. Run `comms-infra/discord/alert_owner_route.py`'s `parse_plan`, `parse_register` and `batch_owners` on those exact plan and register blobs. The plan adds only the row-78 CC-INFRA fallback. All 232 effective owners match because the register already names the same owner. Removing that register entry from the fixture exposed the plan fallback.
+- REVIEWER: exact placement `1011e3e0` · Is the intake intact and is there a runtime or staging UI change? · independent source parse matched 34/34 and caught a same-count #537-for-#625 substitution; historical control detected runtime paths; exact alert parser and planted warning matched ownership · re-derived yes at placement. The separate weekly census parser sample is NOT RE-READ.
+- This step grades the published census and its governance inputs. Serving and external callers, private restore proof, host resource use, removals and cross-owner placement still have their original gates.
