@@ -98,6 +98,22 @@ class ReplayCoverageTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "does not bind these receipt bytes"):
                 grade_candidate_capture(path, launch, terminal)
 
+    def test_candidate_wait_requires_clean_exit_from_same_unit(self):
+        from grade_followup_replay_coverage import bind_unit_exit
+
+        terminal = dict(cgroup="/system.slice/tw-fixture.service", invocation_id="b" * 32)
+        prefix = "Running as unit: tw-fixture.service"
+        status = "\nFinished with result: success\nMain processes terminated with: code=exited/status=0\n"
+        self.assertEqual(bind_unit_exit(terminal, prefix + status)["exit_code"], 0)
+        self.assertEqual(bind_unit_exit(terminal, prefix + "; invocation ID: " + "b" * 32 + status)["exit_code"], 0)
+        for invalid in (prefix.replace("tw-fixture", "tw-other") + status,
+                        prefix + "; invocation ID: " + "c" * 32 + status,
+                        prefix + status.replace("code=exited/status=0", "code=killed/status=TERM"),
+                        prefix + status.replace("result: success", "result: oom-kill"),
+                        prefix + status + status):
+            with self.assertRaisesRegex(ValueError, "unique successful exit"):
+                bind_unit_exit(terminal, invalid)
+
 
 class StartupReplayTest(unittest.TestCase):
     def test_exact_marks_utc_and_no_due_processing(self):

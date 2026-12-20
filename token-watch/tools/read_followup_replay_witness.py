@@ -19,6 +19,10 @@ CGROUP_ROOT = Path("/sys/fs/cgroup")
 BOOT_ID = PROC / "sys/kernel/random/boot_id"
 
 
+class ProcessNotParked(ValueError):
+    """The process is visible and has not entered its barrier."""
+
+
 def unit_properties(unit):
     result = subprocess.run(
         ["systemctl", "show", "--property=MainPID,InvocationID,ControlGroup", unit],
@@ -33,13 +37,19 @@ def unit_properties(unit):
     return pid, invocation, cgroup
 
 
+def invocation_identity(unit):
+    if not re.fullmatch(UNIT_PATTERN, unit):
+        raise ValueError("expected a dedicated P10 replay unit")
+    return unit_properties(unit)
+
+
 def fields_from_proc_stat(raw, pid):
     identity, delimiter, fields = raw.rpartition(") ")
     fields = fields.split()
     if not delimiter or not identity.startswith(f"{pid} (") or len(fields) <= 19:
         raise ValueError("cannot read the process start identity")
     if fields[0] != "T":
-        raise ValueError("replay process is not parked at a witness barrier")
+        raise ProcessNotParked("replay process is not parked at a witness barrier")
     ticks = int(fields[19])  # Field 22, counting after pid and the parenthesized comm.
     if ticks <= 0:
         raise ValueError("invalid process start ticks")
@@ -55,9 +65,7 @@ def replay_cgroup(process):
 
 
 def read_witness(unit, invocation, expected_pid):
-    if not re.fullmatch(UNIT_PATTERN, unit):
-        raise ValueError("expected a dedicated P10 replay unit")
-    pid, live_invocation, cgroup = unit_properties(unit)
+    pid, live_invocation, cgroup = invocation_identity(unit)
     if pid != expected_pid or invocation != live_invocation:
         raise ValueError("current service does not match the expected replay invocation")
 

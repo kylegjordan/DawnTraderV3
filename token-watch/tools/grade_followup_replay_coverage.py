@@ -151,6 +151,23 @@ def read_candidate_receipt(path, terminal):
         return blob
 
 
+def bind_unit_exit(terminal, wait_log):
+    unit = terminal["cgroup"].rpartition("/")[2]
+    lines = wait_log.splitlines()
+    unit_line = [line for line in lines if line.startswith("Running as unit: ")]
+    result_line = [line for line in lines if line.startswith("Finished with result: ")]
+    status_line = [line for line in lines if line.startswith("Main processes terminated with: ")]
+    expected_unit = f"Running as unit: {unit}"
+    expected_invocation = f"{expected_unit}; invocation ID: {terminal['invocation_id']}"
+    success_status = ("Main processes terminated with: code=exited/status=0",
+                      "Main processes terminated with: code=exited, status=0/SUCCESS")
+    if (unit_line not in ([expected_unit], [expected_invocation])
+            or result_line != ["Finished with result: success"]
+            or len(status_line) != 1 or status_line[0] not in success_status):
+        raise ValueError("unit wait did not establish a unique successful exit for this scratch unit")
+    return {**terminal, "exit_code": 0, "result": "success"}
+
+
 def grade_candidate_capture(path, launch, terminal):
     from replay_followup_startup import validate_evidence_rows
 
@@ -188,12 +205,15 @@ def main(argv=None):
     mode.add_argument("--max-gap-ms", type=int, help="sampling-coverage limit pinned before the replay")
     mode.add_argument("--candidate-witness", type=Path, nargs=2, metavar=("LAUNCH", "TERMINAL"),
                       help="grade P10 candidate resources using independently witnessed process evidence")
+    parser.add_argument("--unit-wait", type=Path, help="captured C-locale systemd-run --wait output for candidate mode")
     args = parser.parse_args(argv)
     if args.max_gap_ms is not None:
         if args.max_gap_ms <= 0 or args.launch_ms is None or args.stop_ms is None:
             parser.error("coverage mode requires --launch-ms, --stop-ms and a positive --max-gap-ms")
-    elif args.launch_ms is not None or args.stop_ms is not None:
-        parser.error("candidate mode reads its bounds from the witness records")
+        if args.unit_wait is not None:
+            parser.error("use --unit-wait only with --candidate-witness")
+    elif args.launch_ms is not None or args.stop_ms is not None or args.unit_wait is None:
+        parser.error("candidate mode requires --unit-wait and reads its bounds from the witness records")
     try:
         if args.candidate_witness is None:
             with args.receipt.open(encoding="utf-8") as receipt:
@@ -202,8 +222,10 @@ def main(argv=None):
             result["adequate"] = result["longest_gap_ms"] <= args.max_gap_ms
         else:
             launch, terminal = (load_witness(path) for path in args.candidate_witness)
+            process_identity(terminal)
+            terminal = bind_unit_exit(terminal, args.unit_wait.read_text(encoding="utf-8"))
             result = grade_candidate_capture(args.receipt, launch, terminal)
-    except (ArithmeticError, OSError, ValueError) as exc:
+    except (ArithmeticError, OSError, ValueError, KeyError) as exc:
         print(f"replay evidence refused: {exc}", file=sys.stderr)
         return 2
     print(json.dumps(result, sort_keys=True))
