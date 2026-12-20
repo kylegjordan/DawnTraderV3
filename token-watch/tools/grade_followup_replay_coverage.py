@@ -46,7 +46,11 @@ def monotonic_stamp(row, line_number):
     return nonnegative_int(row.get("monotonic_ns"), f"monotonic timestamp on row {line_number}")
 
 
-def summarize_coverage(receipt, launch, stop, *, read_stamp=timestamp_ms, ticks_per_ms=1):
+def counters_complete(row, line_number):
+    return nonnegative_int(row.get("counters_complete_ns"), f"counter-read completion on row {line_number}")
+
+
+def summarize_coverage(receipt, launch, stop, *, read_stamp=timestamp_ms, read_completion=None, ticks_per_ms=1):
     start = end = None
     samples = []
     for line_number, line in enumerate(receipt, start=1):
@@ -55,28 +59,37 @@ def summarize_coverage(receipt, launch, stop, *, read_stamp=timestamp_ms, ticks_
             raise ValueError(f"unexpected receipt row {line_number}")
         kind = row.get("kind")
         stamp = read_stamp(row, line_number)
+        complete = read_completion(row, line_number) if read_completion is not None else stamp
+        if complete < stamp:
+            raise ValueError(f"counter-read completion preceded its start on row {line_number}")
+        if read_completion is not None and not launch <= stamp <= complete <= stop:
+            raise ValueError(f"counter read lies outside the witnessed process interval on row {line_number}")
         if line_number == 1:
             if kind != "start":
                 raise ValueError("capture must begin with a start row")
-            start = stamp
+            start = (stamp, complete)
         elif kind == "sample":
-            if samples and stamp <= samples[-1]:
+            if samples and (stamp <= samples[-1][0] or stamp < samples[-1][1]):
                 raise ValueError(f"periodic timestamps did not advance on row {line_number}")
-            samples.append(stamp)
+            samples.append((stamp, complete))
         elif kind == "end":
-            end = stamp
+            end = (stamp, complete)
         elif kind != "mark":
             raise ValueError(f"unexpected receipt row {line_number}")
-    if start is None or end is None or not 0 <= launch <= start <= end <= stop or launch == stop:
+    if start is None or end is None or launch == stop:
+        raise ValueError("sampler timestamps must fit within the witnessed process interval")
+    if not 0 <= launch <= start[0] <= start[1] <= end[0] <= end[1] <= stop:
         raise ValueError("sampler timestamps must fit within the witnessed process interval")
 
     # Keep marks out of the denominator. The one periodic writer provides
     # the sequence, so reversed timestamps are evidence of a clock problem.
-    if samples and (samples[0] < start or samples[-1] > end):
+    if samples and (samples[0][0] < start[1] or samples[-1][1] > end[0]):
         raise ValueError("periodic sample lies outside the capture interval")
-    # Round up only the differences. An interval even one tick over the limit fails.
-    boundaries = [launch, *samples, stop]
-    gaps = [(right - left + ticks_per_ms - 1) // ticks_per_ms for left, right in zip(boundaries, boundaries[1:])]
+    # Each counter is read somewhere inside its sample's bracket. Use the
+    # earliest prior read and latest subsequent read to bound the real gap.
+    earliest = [launch, *(begin for begin, _ in samples)]
+    latest = [*(complete for _, complete in samples), stop]
+    gaps = [(right - left + ticks_per_ms - 1) // ticks_per_ms for left, right in zip(earliest, latest)]
     return {
         "elapsed_ms": (stop - launch + ticks_per_ms - 1) // ticks_per_ms,
         "sample_count": len(samples),
@@ -89,7 +102,10 @@ def summarize_coverage(receipt, launch, stop, *, read_stamp=timestamp_ms, ticks_
 def summarize_candidate_resources(receipt, launch_ns, stop_ns, terminal_rss_kib):
     """Grade the resource bounds of one complete candidate capture."""
     lines = list(receipt)
-    coverage = summarize_coverage(lines, launch_ns, stop_ns, read_stamp=monotonic_stamp, ticks_per_ms=NS_PER_MS)
+    coverage = summarize_coverage(
+        lines, launch_ns, stop_ns,
+        read_stamp=monotonic_stamp, read_completion=counters_complete, ticks_per_ms=NS_PER_MS,
+    )
     charges = []
     mark_rss = []
     for line_number, line in enumerate(lines, start=1):

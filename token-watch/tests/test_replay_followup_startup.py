@@ -65,6 +65,25 @@ class ReplayCoverageTest(unittest.TestCase):
             summarize_coverage([start, '{"kind":"sample","t":1.08}', '{"kind":"sample","t":1.05}', end],
                                1000, 1200)
 
+    def test_sampler_brackets_the_counter_read(self):
+        from measure_followup_memory import Sampler
+
+        with TemporaryDirectory() as root:
+            path = Path(root) / "bracket.jsonl"
+            sampler = Sampler(str(path), None, 0.5)
+            clock = Mock(return_value=100)
+
+            def read_counters():
+                clock.return_value += 550_000_000
+                return {"stat": {"anon": 42}}
+
+            with patch.object(sampler, "read", side_effect=read_counters), patch("time.monotonic_ns", clock):
+                sampler.write("sample", _final=True)
+            row = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(row["stat"]["anon"], 42)
+            self.assertEqual(row["monotonic_ns"], 100)
+            self.assertEqual(row["counters_complete_ns"], 550_000_100)
+
     def test_candidate_requires_same_process_and_exact_receipt(self):
         from grade_followup_replay_coverage import grade_candidate_capture, P10_HEADROOM_BYTES, summarize_coverage
         from replay_followup_startup import EVIDENCE_COUNTERS, STARTUP_MARKS
@@ -77,6 +96,7 @@ class ReplayCoverageTest(unittest.TestCase):
         rows.append(dict(sampled, kind="sample", t=1.2, monotonic_ns=10_200_000_000))
         rows.append(dict(sampled, kind="end", t=1.3, monotonic_ns=10_299_999_990,
                          joined=True, thread_alive=True, thread_error=None))
+        rows = [dict(row, counters_complete_ns=row["monotonic_ns"]) for row in rows]
         identity = dict(pid=20, start_ticks=1024, boot_id="a" * 32, invocation_id="b" * 32,
                         cgroup="/fixture", cgroup_inode=30, oom=0, oom_kill=0)
         launch = dict(identity, epoch_ms=1000, monotonic_ns=10_000_000_000)
@@ -113,21 +133,33 @@ class ReplayCoverageTest(unittest.TestCase):
                 grade_candidate_capture(path, launch, bad_terminal)
 
             # The endpoint clocks agree. A transient wall-clock step hides the interior gap.
-            first = dict(rows[-2], t=1.9, monotonic_ns=10_900_000_000)
-            second = dict(rows[-2], t=3.45, monotonic_ns=12_900_000_000)
-            third = dict(rows[-2], t=5.0, monotonic_ns=14_500_000_000)
-            end = dict(rows[-1], t=5.9, monotonic_ns=14_900_000_000)
+            first = dict(rows[-2], t=1.9, monotonic_ns=10_900_000_000, counters_complete_ns=10_900_000_000)
+            second = dict(rows[-2], t=3.45, monotonic_ns=12_900_000_000, counters_complete_ns=12_900_000_000)
+            third = dict(rows[-2], t=5.0, monotonic_ns=14_500_000_000, counters_complete_ns=14_500_000_000)
+            end = dict(rows[-1], t=5.9, monotonic_ns=14_900_000_000, counters_complete_ns=14_900_000_000)
             shifted = [*rows[:-2], first, second, third, end]
             exact = seal(shifted, 6000, 15_000_000_000)
             self.assertTrue(grade_candidate_capture(path, launch, exact)["adequate"])
             for gap_ns, expected_ms in ((2_000_000_001, 2001), (2_550_000_000, 2550)):
-                shifted[-3] = dict(second, monotonic_ns=first["monotonic_ns"] + gap_ns)
+                interval_end = first["monotonic_ns"] + gap_ns
+                shifted[-3] = dict(second, monotonic_ns=interval_end, counters_complete_ns=interval_end)
                 shifted_terminal = seal(shifted, 6000, 15_000_000_000)
                 grade = grade_candidate_capture(path, launch, shifted_terminal)
                 with path.open(encoding="utf-8") as old_clock_receipt:
                     self.assertLessEqual(summarize_coverage(old_clock_receipt, 1000, 6000)["longest_gap_ms"], 2000)
                 self.assertEqual(grade["longest_gap_ms"], expected_ms)
                 self.assertFalse(grade["adequate"])
+
+            # The readings start 2 s apart, but a counter may be read 550 ms later.
+            shifted[-3] = dict(second, counters_complete_ns=13_450_000_000)
+            delayed_terminal = seal(shifted, 6000, 15_000_000_000)
+            delayed_grade = grade_candidate_capture(path, launch, delayed_terminal)
+            self.assertEqual(delayed_grade["longest_gap_ms"], 2550)
+            self.assertFalse(delayed_grade["adequate"])
+            shifted[-3] = {key: value for key, value in second.items() if key != "counters_complete_ns"}
+            missing_completion = seal(shifted, 6000, 15_000_000_000)
+            with self.assertRaisesRegex(ValueError, "missing or invalid counter-read completion"):
+                grade_candidate_capture(path, launch, missing_completion)
 
     def test_candidate_wait_requires_clean_exit_from_same_unit(self):
         from grade_followup_replay_coverage import bind_unit_exit
@@ -232,6 +264,7 @@ class StartupReplayTest(unittest.TestCase):
                 self.assertEqual(tuple(row["stage"] for row in rows if row["kind"] == "mark"), self.runner.STARTUP_MARKS)
                 self.assertEqual(rows[-1]["kind"], "end")
                 self.assertGreater(rows[-1]["monotonic_ns"], rows[0]["monotonic_ns"])
+                self.assertTrue(all(row["counters_complete_ns"] >= row["monotonic_ns"] for row in rows))
                 self.assertFalse(Path(self.store.LOCK_PATH).exists())
                 if case == "complete":
                     self.assertEqual(result, 0)
