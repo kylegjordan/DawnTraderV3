@@ -1351,3 +1351,10 @@
 | 2026-12-20T12:31Z | plan | Record S9 Step 4 dispatch pickup, A5 offline ruling, and W51 and P10 next gates in the existing plan order | 1584181766921519257 | - |
 | 2026-12-20T12:43Z | plan | Record Token Watch offline reviewer pass and the unused candidate. Next timing follows the natural run checks and custody decision. | 1584189290626154558 | - |
 | 2026-12-20T12:50Z | plan | Record NEW offline review dispatch after the mirror refresh and INFRA acceptance of the planned row 113 cleanup responsibility | 1584190909745070172 | - |
+| 2026-12-20T13:20Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-20 Kyle direct keep sessions building | 1-system-manual/pm/archive/board/2026-12.md (ece51b899) |
+| 2026-12-20T13:21Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § 2. Order per session | 1584194421136564386 | 1-system-manual/pm/archive/plan/2026-12.md (ece51b899) |
+| 2026-12-20T13:21Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude (CC-B) | 1584194421136564386 | 1-system-manual/pm/archive/register/2026-12.md (ece51b899) |
+| 2026-12-20T13:21Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 1584194421136564386 | 1-system-manual/pm/archive/register/2026-12.md (ece51b899) |
+| 2026-12-20T13:21Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1584194421136564386 | 1-system-manual/pm/archive/register/2026-12.md (ece51b899) |
+| 2026-12-20T13:22Z | note | Kyle asked PM to keep the sessions building. PM followed up on the returned NEW review and OLD wording dependency while the owner work and protected returns continued in plan order. | Kyle direct 2026-12-20 13:20 UTC | 1-system-manual/pm/PM_BOARD.md |
+| 2026-12-20T13:22Z | plan | Record row 78 Step 10, Token Watch run and review returns, NEW offline review return, and ANALYST owner handback at their existing plan positions | 1584194421136564386 | - |
