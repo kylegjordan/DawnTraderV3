@@ -500,3 +500,26 @@ Next full-day grade is Dec 18 00:00 UTC for Dec 17, with a boundary catch-up if 
 Five-minute positive controls after the midnight ON echoes counted 151 births on Dec 17 and 175 on Dec 18. An independent counting expression run by the owner reproduced five Dec 17 late arrivals in the 16:18 UTC span and two Dec 18 late arrivals in the 03:32 UTC span. At Dec 18 05:57:23.118767 UTC the first rolling minute had zero arrivals, and the first complete UTC minute starting 05:58 UTC had 21. Daily allowance truncation was recorded at Dec 17 19:48:21 UTC (29,629 against 29,600 at the tick) and Dec 18 15:13:20 UTC (29,708 against 29,600 at the tick). Both reopened on the next midnight echo. At the Dec 19 rollover the controller showed `on`; `spend_check` was `within` at 00:00:21 UTC. The first-minute control counted three births after the confirmed 00:00:22 UTC echo. The installed controller, receiver, config and liveness files matched all four reviewed blobs at `d9cb93d1d` on the Dec 18 23:53 UTC read.
 
 **Keep Step 7 open.** Both days miss the literal zero-post-grace criterion. Zero arrivals in complete post-grace minutes cannot override it. The Dec 19 day remains in observation through Dec 20 00:00 UTC. Wait for any crossing OFF interval and its first ON minute before final grading. Preserve the Dec 21 00:00 UTC reviewer return and all separate P10/Opening Range conditions.
+
+### Dec 19 UTC final registered day — Step 7 owner grade, checked Dec 20
+
+**NOT RE-READ — owner measurement.** Repeated the retained staging-only read at 08:35:40.433573 UTC Dec 20. Matched successful switch requests to active-state echoes and counted the first receipt per distinct mint and creation time, clipped to Dec 19 UTC. Repeated OFF calls did not restart the registered 60-second grace. Raw mint IDs stayed on staging. Positive control reproduced the published Dec 18 count of 29,842 distinct arrivals, 16/16 matched switch requests, three late arrivals in two of nine intervals, and 175 arrivals in the initial five minutes after the midnight ON echo.
+
+Dec 19 had 29,659 retained arrival records and 29,658 distinct arrivals. All 22/22 Dec 19 switch requests matched their echoes. The 12 closed intervals include the carry from Dec 18 and the final one that ended after Dec 20 00:00 UTC. Fourteen distinct Dec 19 arrivals landed after grace across 8 of 12 intervals. Across those 12 intervals the complete post-grace UTC minutes held zero arrivals and the ON request-to-echo spans held zero. Ten of the 11 ON echoes inside Dec 19 had an arrival in the first rolling minute. The initial midnight five-minute control counted 167 arrivals. The final Dec 20 ON echo had three in its first minute, separate from the Dec 19 ON denominator.
+
+| OFF echo | ON request | ON echo | Post-grace | Complete-minute | ON request-to-echo | First rolling ON minute |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| 2026-12-18T15:13:21.248925Z | 2026-12-19T00:00:21.638872Z | 2026-12-19T00:00:22.423568Z | 0 | 0 | 0 | 3 |
+| 2026-12-19T00:46:21.782588Z | 2026-12-19T01:12:21.624573Z | 2026-12-19T01:12:22.432782Z | 0 | 0 | 0 | 12 |
+| 2026-12-19T02:46:20.683241Z | 2026-12-19T03:12:21.946459Z | 2026-12-19T03:12:22.731505Z | 0 | 0 | 0 | 4 |
+| 2026-12-19T04:46:21.322599Z | 2026-12-19T05:12:21.417377Z | 2026-12-19T05:12:22.221156Z | 2 | 0 | 0 | 6 |
+| 2026-12-19T06:46:22.346044Z | 2026-12-19T07:12:22.335648Z | 2026-12-19T07:12:23.134555Z | 0 | 0 | 0 | 11 |
+| 2026-12-19T08:46:21.028322Z | 2026-12-19T09:12:22.273788Z | 2026-12-19T09:12:23.053150Z | 5 | 0 | 0 | 6 |
+| 2026-12-19T10:46:20.655076Z | 2026-12-19T11:12:22.341304Z | 2026-12-19T11:12:23.145834Z | 2 | 0 | 0 | 5 |
+| 2026-12-19T12:46:21.187176Z | 2026-12-19T13:12:22.275080Z | 2026-12-19T13:12:23.113506Z | 1 | 0 | 0 | 9 |
+| 2026-12-19T14:46:22.536505Z | 2026-12-19T15:12:20.521027Z | 2026-12-19T15:12:21.313600Z | 1 | 0 | 0 | 0 |
+| 2026-12-19T16:46:22.110134Z | 2026-12-19T17:12:22.313536Z | 2026-12-19T17:12:23.129285Z | 1 | 0 | 0 | 12 |
+| 2026-12-19T18:46:21.168823Z | 2026-12-19T19:12:20.683417Z | 2026-12-19T19:12:21.764157Z | 1 | 0 | 0 | 6 |
+| 2026-12-19T20:37:22.578989Z | 2026-12-20T00:26:20.625378Z | 2026-12-20T00:26:21.351892Z | 1 | 0 | 0 | 3 |
+
+**Registered condition missed. Keep Step 7 open for Coltrane's Dec 21 00:00 UTC review.** This owner grade covers the final registered day, including both boundaries. Warning `8aa3bb6f-de8f-473d-ab38-e2073487ff3f` remains active and unacknowledged pending review and canonical register disposition. No timer or runtime changes. OLD and PM receipt `1584126641838366752`.
