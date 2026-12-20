@@ -1372,3 +1372,9 @@
 | 2026-12-20T15:29Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 1584227053367074988 | 1-system-manual/pm/archive/plan/2026-12.md (19830cd34) |
 | 2026-12-20T15:29Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1584227053367074988 | 1-system-manual/pm/archive/register/2026-12.md (19830cd34) |
 | 2026-12-20T15:30Z | plan | S9 NEW #1226 second recut, INFRA P10 natural checks and row 78 amendment recorded; approved order preserved | 1584227053367074988 | - |
+| 2026-12-20T16:27Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-20 16:26 UTC S9 heartbeat | 1-system-manual/pm/archive/board/2026-12.md (50df750fb) |
+| 2026-12-20T16:29Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | 1584241716167315457 | 1-system-manual/pm/archive/plan/2026-12.md (50df750fb) |
+| 2026-12-20T16:29Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 1584245434711543879 | 1-system-manual/pm/archive/plan/2026-12.md (50df750fb) |
+| 2026-12-20T16:29Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Interrupted and open batches | 1584241716167315457 | 1-system-manual/pm/archive/plan/2026-12.md (50df750fb) |
+| 2026-12-20T16:29Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1584245434711543879 | 1-system-manual/pm/archive/register/2026-12.md (50df750fb) |
+| 2026-12-20T16:30Z | plan | S9 #1226 offline Step 4 passed and Step 5 parked behind Plan Price Basis; INFRA row 78 advanced to Step 11 and P10 timed returns updated | 1584245434711543879 | - |
