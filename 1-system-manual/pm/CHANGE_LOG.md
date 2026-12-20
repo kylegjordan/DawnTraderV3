@@ -1378,3 +1378,7 @@
 | 2026-12-20T16:29Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Interrupted and open batches | 1584241716167315457 | 1-system-manual/pm/archive/plan/2026-12.md (50df750fb) |
 | 2026-12-20T16:29Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1584245434711543879 | 1-system-manual/pm/archive/register/2026-12.md (50df750fb) |
 | 2026-12-20T16:30Z | plan | S9 #1226 offline Step 4 passed and Step 5 parked behind Plan Price Basis; INFRA row 78 advanced to Step 11 and P10 timed returns updated | 1584245434711543879 | - |
+| 2026-12-20T17:28Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-20 17:27 UTC S9 heartbeat | 1-system-manual/pm/archive/board/2026-12.md (29c40108f) |
+| 2026-12-20T17:30Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 1584257215773282325 | 1-system-manual/pm/archive/plan/2026-12.md (29c40108f) |
+| 2026-12-20T17:30Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1584257215773282325 | 1-system-manual/pm/archive/register/2026-12.md (29c40108f) |
+| 2026-12-20T17:31Z | plan | INFRA item 1 updates P10 natural checks to 18:02:44 and 18:12 UTC. Item 6 stays open after Coltrane returned the row 78 Step 11 wording for correction. | 1584257215773282325 | - |
