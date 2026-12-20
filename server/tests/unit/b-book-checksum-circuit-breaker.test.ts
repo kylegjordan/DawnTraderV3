@@ -813,7 +813,7 @@ describe('#1226 — ordinary start with real boot custody', () => {
       snapshot(adapter);
       expect(adapter.getBookForFill(SYM)).toBeNull();
       expect(await adapter.drainBookFleetShutdown(Date.now() + 1_000)).toEqual({
-        held: 1, inFlight: 1, pendingWrite: false,
+        held: 1, unknown: 0, inFlight: 1, pendingWrite: false,
       });
       expect(await state()).toMatchObject({ clean: false, holds: [{ symbol: SYM, state: 'suspect' }] });
       adapter.handleClose(1000, 'test shutdown before clean receipt');
@@ -842,8 +842,35 @@ describe('#1226 — ordinary start with real boot custody', () => {
 
     const inspection = adapter.drainBookFleetShutdown(Date.now() + 500);
     await vi.advanceTimersByTimeAsync(500);
-    expect(await inspection).toEqual({ held: 0, inFlight: 0, pendingWrite: true });
+    expect(await inspection).toEqual({ held: 0, unknown: 0, inFlight: 0, pendingWrite: true });
     finishWrite();
+  });
+
+  it('keeps unverified demand in the shutdown inventory after subscription cleanup', async () => {
+    const { adapter, sent } = makeAdapter();
+    adapter.bookFleetMode = 'verify';
+    adapter.normalToKrakenSymbol = (symbol: string) => symbol === SYM ? symbol : null;
+    adapter.addIntentReason('crypto_spot', SYM, 'test');
+    adapter.subscribeToSymbols([SYM, 'NO_MAPPING/USD']);
+    const alreadySent = sent.length;
+    expect(alreadySent).toBeGreaterThan(0);
+
+    adapter.fenceBookFleetShutdown();
+    adapter.subscribeToSymbols([SYM]);
+    expect(sent).toHaveLength(alreadySent);
+    adapter.releaseIntentReason('crypto_spot', SYM, 'test');
+    adapter.subscriptionRequests.clear();
+    adapter.fenceBookFleetShutdown();
+
+    expect(await adapter.drainBookFleetShutdown(Date.now() + 1_000)).toMatchObject({ held: 1, unknown: 1 });
+    adapter.handleClose(1000, 'test end');
+
+    const settled = makeAdapter().adapter;
+    settled.normalToKrakenSymbol = (symbol: string) => symbol;
+    settled.subscribeToSymbols([SYM]);
+    settled.fenceBookFleetShutdown();
+    expect(await settled.drainBookFleetShutdown(Date.now() + 1_000)).toMatchObject({ held: 0, unknown: 0 });
+    settled.handleClose(1000, 'test end');
   });
 
   it('settles the exact confirmed member after a restart through the ordinary re-check path', async () => {

@@ -525,6 +525,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   private bookFleetMode: 'closed' | 'verify' | 'trusted' = 'closed';
   private bookFleetBoot: Promise<void> | null = null;
   private bookFleetClosing = false;
+  private bookFleetShutdownUnknown = 0;
   private bookFleetStartFence = 0;
   private bookFleetOwner: { ledger: string; bootId: string } | null = null;
   private bookFleetHoldVersion = 0;
@@ -845,11 +846,29 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   }
 
   fenceBookFleetShutdown(): void {
+    if (this.bookFleetClosing) return;
     this.bookFleetClosing = true;
     this.bookFleetStartFence++;
+
+    // ACK and intent cleanup may run while the custody writer drains. Keep the
+    // unverified demand from the moment we stopped admitting subscriptions.
+    const demand = new Set([
+      ...this.subscriptionIntent.keys(), ...this.subscribedSymbols, ...this.pendingSubscriptions,
+    ].map(normalizeToInternalSymbol));
+    for (const [symbol, request] of this.subscriptionRequests) {
+      if (request.timestamp >= this.socketOpenedAt) demand.add(symbol);
+    }
+    const unmapped = new Set([...this.unrecognizedSymbols].map(normalizeToInternalSymbol));
+    for (const symbol of demand) {
+      if ((!this.bookTrust.has(symbol) && this.bookFleetMode !== 'trusted') || unmapped.has(symbol)) {
+        this.bookFleetShutdownUnknown++;
+      }
+    }
   }
 
-  async drainBookFleetShutdown(deadlineAt: number): Promise<{ held: number; inFlight: number; pendingWrite: boolean }> {
+  async drainBookFleetShutdown(deadlineAt: number): Promise<{
+    held: number; unknown: number; inFlight: number; pendingWrite: boolean;
+  }> {
     while (this.bookFleetHoldWriter && Date.now() < deadlineAt) {
       const writer = this.bookFleetHoldWriter;
       await new Promise<void>((resolve) => {
@@ -863,6 +882,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     }
     return {
       held: [...this.bookTrust.values()].filter((record) => record.state !== 'trusted').length,
+      unknown: this.bookFleetShutdownUnknown,
       inFlight: this.bookResyncInFlight.size,
       pendingWrite: this.bookFleetHoldVersion !== this.bookFleetSavedVersion,
     };
@@ -2003,6 +2023,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   }
 
   subscribeToSymbols(symbols: string[]): void {
+    if (this.bookFleetClosing) return;
     // I7-WS-SUBSCRIBE: Diagnostic logging for subscription call tracing
     console.log("[I7-WS-SUBSCRIBE] subscribe() called with pairs:", symbols);
     
