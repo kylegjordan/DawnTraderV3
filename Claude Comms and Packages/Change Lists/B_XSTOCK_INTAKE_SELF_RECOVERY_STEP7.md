@@ -236,3 +236,39 @@ F1 and F2 ruled folded correctly; F3's differencing ruled the right falsifier on
 
 ### 5.9 Pre-drill amendment 6 — Langston's ruling on §5.8 (Discord 1578314197559677029, 07:37Z). Written 2026-12-04, BEFORE any drill (D0 included)
 D6 ruled **PROCEED as re-registered**. The divergence is ruled for the per-key last-frame rule (the projection apply is a full-field overwrite of the incoming payload, `drizzle/migrations/2026-10-14-b-xstock-bar-availability-capture.sql:327-342`, so a key whose last frame landed in a gap holds a whole bar): 292 complete stands, and 60.2% and the 193/596 notice stand. One paper fix, made **in place in the §5.6 D6 row**: **E4** (iv)'s factor-of-2 comparator reads the drill-day truncated count against the sim's **a_last-anchored** count (no accepted frame ≥ a_last; the complement of `complete_shorthand`), because that is the object the drill-day observable measures — per-key truncated would mismatch it by a factor of 4.3 on the 60 s aligned shape (13 vs 3). Both columns are published side by side, and the gap-last keys are named as whole bars the instrument scores truncated. Langston's reproduction as `dt_reader` (12-04): a_last-anchored **139 / 151 / 219 / 137 / 168 / 13**, gap-last keys **0 / 9 / 4 / 10 / 10 / 10**, over the six union rows. Arithmetic only, no re-run. Nothing touches the script, the keys, the 270 s hold or the 12-10 gate; **D0 runs not before 2026-12-10T00:45Z** with the drill (unchanged, §5.4).
+
+### 5.10 Step 8 scheduling checkpoint · 2026-12-20 UTC
+
+The Dec 14 retry in d832a9898 was held at the crew stop. Step 8 remains partial under the Dec 4 healthy-path ruling
+(1578287012996456539). KD-183 and KD-189 govern the recovery proof and accepted archive impact. The approved D0–D6
+method through §5.9 (1578314197559677029) is the basis for this scheduling check.
+
+**First calendar candidate · Monday Dec 21, 14:35–15:25 UTC (09:35–10:25 ET), HOLD.** Use 14:35–14:43 for preflight
+and same-day D0, with its approved recovery evidence in hand before continuing. Preserve the registered 14:45 opening
+anchor and 270-second hold. The proposed footprint includes D1's five-minute recovery evidence and D4's 30-minute
+post-release archive sample. Confirm the capture cutoff against actual release, including margin for cleanup.
+The clean-shutdown tally is a later evidence checkpoint with its own clearance. Dec 22 at the same hours is the next
+calendar candidate if Dec 21 cannot clear. Both are regular sessions in the [NYSE calendar](https://www.nyse.com/trade/hours-calendars).
+
+**Conflict evidence.** The offline census against shared aca62fe36 returned 17 open or stale entries at 14:35,
+14:45 and 15:25 on Dec 21. KD-183 remains stale/open and #707 Bar Availability remains protected at all three times.
+The same protections appear in the Dec 22 14:45 census. #707 missed the Dec 16 R2'' start on the retained bf656884c /
+restart 730 evidence (1583535619534229595). Its calendar labels establish neither live grading nor discharge.
+The Entry Gate P7 r6 observation is closed. Parent increment D and KD-185 sequencing remain held. OLD's #1268 / KD-148
+Dec 21 candidate has a 14:25 preflight and 14:30–21:00 capture and is still unreserved. The previous ANALYST clearance
+covered that read-only P1 only. A forced intake gap can affect the bars and the replay evidence that P1 would read.
+PM and OLD must pick separate timing or explicitly keep P1 held before booking KD-183. INFRA's Token Watch P10 and
+other protected work retain priority.
+
+**Before booking.** PM coordinates a fresh register census and named OLD, NEW and INFRA dispositions for #707 and
+its next re-date, Entry Gate D/Replay, any #1268 overlap, P10/19b and other applicable windows. Confirm exact incumbent
+HEAD, serving build, boot, process and restart identity, deployed KD-183 code, authorized reader and pool, and the
+reviewed release/abort coverage and venue readiness. The retained build's ancestry alone cannot certify the current
+process. Confirm with Coltrane that the existing approval covers that exact incumbent. PM registers the replacement,
+sets fresh expected/review times, publishes the no-conflicting-change notice, and coordinates the already accepted
+archive-impact notice. Protect the tally until the next separately authorized clean shutdown and retain the exact
+Step 7 evidence for Coltrane's Step 8 read. A failed D0 or changed protected condition holds the drill. This checkpoint
+is offline, with booking, staging, alert action and restart held.
+
+Return to row 113 Step 2 at its first cleared prerequisite. KD-183 returns on an exact PM-cleared regular-session
+slot, with the live preflight and D0 still due.
