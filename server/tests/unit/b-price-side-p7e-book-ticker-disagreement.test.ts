@@ -88,6 +88,43 @@ describe('P-7e — the rule', () => {
     expect(r.verdict).toBe('disagree');
     expect(r.bidTicks).toBeCloseTo(1, 6);
   });
+
+  it('counts otherwise eligible held comparisons without advancing or resetting an existing streak', () => {
+    const off = pair({ tickerAsk: 77826.1 });
+    expect(observeBookTickerPair(off, NOW)).toMatchObject({ verdict: 'disagree', streak: 1 });
+    expect(observeBookTickerPair(off, NOW)).toMatchObject({ verdict: 'disagree', streak: 2 });
+    const held = { verdict: 'trust_excluded', bidTicks: null, askTicks: null, streak: 2 };
+    expect(observeBookTickerPair(pair(), NOW, false)).toEqual(held);
+    expect(observeBookTickerPair(off, NOW, false)).toEqual(held);
+    expect(getBookTickerDisagreementStats().counts).toMatchObject({
+      trustExcluded: 2, aligned: 2, agree: 0, disagree: 2, fires: 0,
+    });
+    expect(observeBookTickerPair(off, NOW)).toMatchObject({ verdict: 'fire', streak: 3 });
+    expect(observeBookTickerPair(off, NOW)).toMatchObject({ verdict: 'disagree', streak: 4 });
+    expect(getBookTickerDisagreementStats()).toMatchObject({
+      rule: { armed: false }, counts: { trustExcluded: 2, aligned: 4, disagree: 4, fires: 1 },
+      firesBySymbol: { 'BTC/USD': 1 },
+    });
+  });
+
+  it('leaves the counters unchanged for held pairs that fail the existing eligibility checks', () => {
+    const ineligible = [
+      [pair({ bookReceivedAtMs: NaN }), 'invalid'],
+      [pair({ bookReceivedAtMs: NOW - 251 }), 'unaligned'],
+      [pair({ bookBid: 77826 }), 'crossed_book'],
+      [pair({ bookBid: 77825.9 }), 'crossed_book'],
+      [pair({ tick: null }), 'no_tick'],
+    ] as const;
+    for (const [observation, verdict] of ineligible) {
+      expect(observeBookTickerPair(observation, NOW, true).verdict).toBe(verdict);
+    }
+    const control = getBookTickerDisagreementStats().counts;
+    expect(control).toMatchObject({ invalid: 1, unaligned: 1, crossedBook: 2, noTick: 1, trustExcluded: 0 });
+    for (const [observation, verdict] of ineligible) {
+      expect(observeBookTickerPair(observation, NOW, false).verdict).toBe(verdict);
+    }
+    expect(getBookTickerDisagreementStats().counts).toEqual(control);
+  });
 });
 
 describe('P-7e — the alert: record-only, and about our book', () => {

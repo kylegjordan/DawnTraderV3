@@ -332,6 +332,30 @@ describe('Book Trust Fleet Guard resolution', () => {
     return import('../../services/system-alerts.js');
   }
 
+  it('projects each terminal re-check once and refuses a different result for the same request', async () => {
+    const { bootId } = await beginBookFleetBoot(ledger, readNoLegacy);
+    const member = confirm('SOL/USD');
+    const request: BookFleetEvent = {
+      kind: 'rechecked', id: member.confirmation.id,
+      recheck: {
+        requestId: randomUUID(), accountId: 'authenticated-operator', by: 'codex-b',
+        requestedAt: EPISODE, finishedAt: EPISODE, outcome: 'resync_no_snapshot_within_30s',
+      },
+    };
+    await saveBookFleetHolds(ledger, bootId, [hold], [member, request]);
+    const [control, projected] = await readRows();
+    expect(projected.metadata.fleet_members).toEqual([
+      { confirmation: member.confirmation, recovery: null, rechecks: [request.recheck] },
+    ]);
+    await writeFile(ledger, independent);
+    await saveBookFleetHolds(ledger, bootId, [hold], [request]);
+    expect(await readRows()).toEqual([control, projected]);
+    await expect(saveBookFleetHolds(ledger, bootId, [hold], [{
+      ...request, recheck: { ...request.recheck, outcome: 'snapshot_verified' },
+    }])).rejects.toThrow('re-check evidence differs');
+    expect(await readRows()).toEqual([control, projected]);
+  });
+
   it('only seals a drained boot after its terminal revision and receipt are on the ledger', async () => {
     const { bootId } = await beginBookFleetBoot(ledger, readNoLegacy);
     const seal = () => sealBookFleetShutdown(ledger, bootId, Date.now() + 2_000, () => true);

@@ -49,7 +49,7 @@ export interface BookTickerObservation {
   tick: number | null;
 }
 
-export type BookTickerVerdict = 'invalid' | 'unaligned' | 'crossed_book' | 'no_tick' | 'agree' | 'disagree' | 'fire';
+export type BookTickerVerdict = 'invalid' | 'unaligned' | 'crossed_book' | 'no_tick' | 'trust_excluded' | 'agree' | 'disagree' | 'fire';
 
 export interface BookTickerResult {
   verdict: BookTickerVerdict;
@@ -60,30 +60,37 @@ export interface BookTickerResult {
 
 const _streak = new Map<string, number>();
 const _firesBySymbol = new Map<string, number>();
-const _counts = { invalid: 0, unaligned: 0, crossedBook: 0, noTick: 0, aligned: 0, agree: 0, disagree: 0, fires: 0 };
+const _counts = { invalid: 0, unaligned: 0, crossedBook: 0, noTick: 0, trustExcluded: 0, aligned: 0, agree: 0, disagree: 0, fires: 0 };
 
 function positive(n: number): boolean {
   return Number.isFinite(n) && n > 0;
 }
 
-export function observeBookTickerPair(o: BookTickerObservation, nowMs: number): BookTickerResult {
+export function observeBookTickerPair(o: BookTickerObservation, nowMs: number, bookTrusted = true): BookTickerResult {
   const streak = _streak.get(o.symbol) ?? 0;
   if (!positive(o.tickerBid) || !positive(o.tickerAsk) || !positive(o.bookBid) || !positive(o.bookAsk)
       || !Number.isFinite(o.bookReceivedAtMs)) {
-    _counts.invalid++;
+    if (bookTrusted) _counts.invalid++;
     return { verdict: 'invalid', bidTicks: null, askTicks: null, streak };
   }
   if (Math.abs(nowMs - o.bookReceivedAtMs) > BOOK_TICKER_ALIGN_MS) {
-    _counts.unaligned++;
+    if (bookTrusted) _counts.unaligned++;
     return { verdict: 'unaligned', bidTicks: null, askTicks: null, streak };
   }
   if (!(o.bookBid < o.bookAsk)) {
-    _counts.crossedBook++;
+    if (bookTrusted) _counts.crossedBook++;
     return { verdict: 'crossed_book', bidTicks: null, askTicks: null, streak };
   }
   if (o.tick === null || !positive(o.tick)) {
-    _counts.noTick++;
+    if (bookTrusted) _counts.noTick++;
     return { verdict: 'no_tick', bidTicks: null, askTicks: null, streak };
+  }
+
+  // Held books contributed nothing to the original counters. Count only those
+  // that would have reached the comparison, without grading or changing the streak.
+  if (!bookTrusted) {
+    _counts.trustExcluded++;
+    return { verdict: 'trust_excluded', bidTicks: null, askTicks: null, streak };
   }
 
   _counts.aligned++;

@@ -54,10 +54,11 @@ vi.mock('../../services/system-alerts.js', async (orig) => {
 
 import axios from 'axios';
 import { KrakenWebSocketAdapter, __resetAssetPairsPrecisionCacheForTest, type PriceTickEvent } from '../../exchanges/kraken/kraken-websocket-adapter.js';
-import { krakenAssetPairsService } from '../../markets/kraken-asset-pairs-service.js';
+import { krakenAssetPairsService, type AutoMappingEntry } from '../../markets/kraken-asset-pairs-service.js';
 import { normalizeToInternalSymbol } from '../../markets/kraken-symbol-resolver.js';
 import { selectTouchPrice, type CachedQuoteSides, type TouchLegInput } from '../../core/calculations/touch-price.js';
 import { selectCryptoTouch } from '../../core/trading/crypto-touch.js';
+import { getBookTickerDisagreementStats, __resetBookTickerForTest } from '../../services/market-data/book-ticker-disagreement.js';
 
 const SYM = 'SOL/USD'; // a pair whose Kraken v2 name is its internal name (BTC is XBT/USD on the wire)
 const PREC = { price: 1, qty: 8 };
@@ -766,6 +767,192 @@ describe('#1226 — book recovery admission and control frames', () => {
   });
 });
 
+describe('#1226 — the ticker handler accounts for a held book', () => {
+  beforeEach(__resetBookTickerForTest);
+  afterEach(__resetBookTickerForTest);
+
+  it('counts an eligible held book and leaves the next record-only fire at the original threshold', () => {
+    vi.useFakeTimers();
+    const { adapter } = makeAdapter();
+    vi.spyOn(krakenAssetPairsService, 'isReady').mockReturnValue(true);
+    vi.spyOn(krakenAssetPairsService, 'resolveByInternal').mockReturnValue({ tickSize: '0.1' } as AutoMappingEntry);
+    const ticker = (bid: number, ask: number) =>
+      adapter.handleV2TickerUpdate({ type: 'update', data: [{ symbol: SYM, bid, ask }] });
+
+    ticker(100.2, 101.2); // No book to compare.
+    snapshot(adapter);
+    ticker(100.2, 101.2);
+    ticker(100.2, 101.2);
+    expect(getBookTickerDisagreementStats().counts).toMatchObject({ aligned: 2, disagree: 2, trustExcluded: 0 });
+
+    badDelta(adapter);
+    expect(adapter.getBookForFill(SYM)).toBeNull();
+    ticker(100, 101);
+    ticker(100.2, 101.2);
+    expect(getBookTickerDisagreementStats().counts).toMatchObject({ aligned: 2, disagree: 2, trustExcluded: 2, fires: 0 });
+
+    vi.advanceTimersByTime(500);
+    snapshot(adapter);
+    expect(adapter.getBookTrustState(SYM)).toBe('trusted');
+    ticker(100.2, 101.2);
+    ticker(100.2, 101.2);
+    expect(getBookTickerDisagreementStats()).toMatchObject({
+      counts: { aligned: 4, disagree: 4, trustExcluded: 2, fires: 1 }, firesBySymbol: { [SYM]: 1 },
+    });
+    expect(h.addAlert).not.toHaveBeenCalled();
+  });
+});
+
+describe('#1226 — bounded operator re-check roster', () => {
+  const episode = '2026-12-20T08:30:00.000Z';
+
+  function member(adapter: any, symbol: string, fleetMemberId: string) {
+    const record = { state: 'untrusted', episodeStartIso: episode, fleetMemberId, recheck: null };
+    adapter.bookTrust.set(symbol, record);
+    adapter.symbolPrecision.set(symbol, PREC);
+    return record;
+  }
+
+  function mapPairs(pairs: Record<string, string>) {
+    return vi.spyOn(krakenAssetPairsService, 'resolveAny').mockImplementation((symbol) => {
+      const key = pairs[symbol];
+      if (!key) return undefined;
+      return { internalSymbol: symbol, krakenPairKey: key, krakenWsPair: symbol, isSpot: symbol !== 'AAPLX/USD', isHalted: false } as
+        ReturnType<typeof krakenAssetPairsService.resolveAny>;
+    });
+  }
+
+  it('coalesces a single alias with bulk, keeps two slots, and advances the rest of the frozen roster', async () => {
+    vi.useFakeTimers();
+    const { adapter, sent } = makeAdapter();
+    adapter.normalToKrakenSymbol = (symbol: string) => symbol;
+    mapPairs({ 'BTC/USD': 'XXBTZUSD', 'ETH/USD': 'XETHZUSD', [SYM]: 'SOLUSD', 'AAPLX/USD': 'AAPLXUSD' });
+    member(adapter, SYM, 'sol');
+    member(adapter, 'ETH/USD', 'eth');
+    member(adapter, 'BTC/USD', 'btc');
+    member(adapter, 'AAPLX/USD', 'xstock');
+    adapter.bookTrust.set('MISSING/USD', { state: 'suspect', startupVerification: true });
+    let unblock!: (precision: typeof PREC) => void;
+    adapter.precisionReader = vi.fn((symbol: string) => symbol === 'BTC/USD'
+      ? new Promise<typeof PREC>((resolve) => { unblock = resolve; }) : Promise.resolve(PREC));
+
+    const single = adapter.requestBookRecheck('XBT/USD', 'cc-a', 'account-a');
+    const bulk = await adapter.requestBookFleetRecheck('account-b', 'cc-b');
+    expect(bulk).toEqual([
+      expect.objectContaining({ symbol: 'BTC/USD', memberId: 'btc', status: 'refused', reason: 'recheck_in_flight' }),
+      expect.objectContaining({ symbol: 'ETH/USD', memberId: 'eth', status: 'accepted', requestId: expect.any(String) }),
+      expect.objectContaining({ symbol: SYM, memberId: 'sol', status: 'queued', requestId: expect.any(String) }),
+    ]);
+    expect(adapter.precisionReader.mock.calls).toEqual([['BTC/USD'], ['ETH/USD']]);
+    expect(bookMsgs(sent, 'subscribe').map((frame) => frame.params.symbol)).toEqual([['ETH/USD']]);
+    expect(adapter.getBookIntegrityCounters().recovery).toMatchObject({ active: 2, queued: 1, peakActive: 2 });
+    expect(await adapter.requestBookRecheck('ETHUSD', 'cc-a', 'account-a')).toMatchObject({
+      accepted: false, reason: 'recheck_in_flight',
+    });
+    snapshot(adapter, BIDS, ASKS, crcOf(BIDS, ASKS), 'ETH/USD');
+    await vi.advanceTimersByTimeAsync(500);
+    unblock(PREC);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(await single).toMatchObject({ accepted: true });
+    snapshot(adapter, BIDS, ASKS, crcOf(BIDS, ASKS), 'BTC/USD');
+    snapshot(adapter);
+    expect(adapter.precisionReader.mock.calls).toEqual([['BTC/USD'], ['ETH/USD'], [SYM]]);
+    expect(bookMsgs(sent, 'subscribe').map((frame) => frame.params.symbol)).toEqual([['ETH/USD'], [SYM], ['BTC/USD']]);
+    const recorded = adapter.getBookIntegrityCounters(true).bySymbol;
+    expect(recorded.find((row: any) => row.symbol === 'BTC/USD').lastOperatorRecheck).toMatchObject({
+      accountId: 'account-a', by: 'cc-a', outcome: 'snapshot_verified', memberId: 'btc',
+    });
+    expect(recorded.find((row: any) => row.symbol === 'ETH/USD').lastOperatorRecheck).toMatchObject({
+      requestId: bulk[1].requestId, accountId: 'account-b', by: 'cc-b', outcome: 'snapshot_verified',
+    });
+    expect(adapter.getBookIntegrityCounters().bySymbol.every((row: any) => !row.lastOperatorRecheck)).toBe(true);
+  });
+
+  it('skips a recovered or replaced occurrence and a changed mapping after the roster freezes', async () => {
+    const { adapter, sent } = makeAdapter();
+    adapter.normalToKrakenSymbol = (symbol: string) => symbol;
+    const pairs = { 'ADA/USD': 'ADAUSD', 'ETH/USD': 'XETHZUSD', [SYM]: 'SOLUSD', 'XRP/USD': 'XXRPZUSD', 'DOT/USD': 'DOTUSD' };
+    mapPairs(pairs);
+    member(adapter, 'ADA/USD', 'ada');
+    const replaced = member(adapter, 'ETH/USD', 'eth');
+    const recovered = member(adapter, SYM, 'sol');
+    member(adapter, 'XRP/USD', 'xrp');
+    adapter.precisionReader = vi.fn(async () => {
+      replaced.fleetMemberId = 'new-eth-same-episode';
+      recovered.state = 'trusted';
+      pairs['XRP/USD'] = 'replacement-key';
+      member(adapter, 'DOT/USD', 'new-dot');
+      return PREC;
+    });
+
+    const result = await adapter.requestBookFleetRecheck('account-b', 'cc-b');
+    expect(result.map(({ symbol, memberId, status, reason }: any) => ({ symbol, memberId, status, reason }))).toEqual([
+      { symbol: 'ADA/USD', memberId: 'ada', status: 'accepted', reason: 'book_subscribe_sent' },
+      { symbol: 'ETH/USD', memberId: 'eth', status: 'refused', reason: 'recheck_superseded' },
+      { symbol: SYM, memberId: 'sol', status: 'refused', reason: 'book_not_untrusted' },
+      { symbol: 'XRP/USD', memberId: 'xrp', status: 'refused', reason: 'resync_mapping_refused' },
+    ]);
+    expect(adapter.precisionReader.mock.calls).toEqual([['ADA/USD']]);
+    expect(bookMsgs(sent, 'subscribe').map((frame) => frame.params.symbol)).toEqual([['ADA/USD']]);
+    adapter.handleClose(1000, 'test end');
+  });
+
+  it('rejects a mapping changed during precision and leaves the book unavailable', async () => {
+    const { adapter, sent } = makeAdapter();
+    const pairs = { [SYM]: 'SOLUSD' };
+    mapPairs(pairs);
+    member(adapter, SYM, 'sol');
+    adapter.precisionReader = vi.fn(async () => {
+      pairs[SYM] = 'replacement-key';
+      return { price: 2, qty: 6 };
+    });
+    expect(await adapter.requestBookFleetRecheck('account-b', 'cc-b')).toEqual([
+      expect.objectContaining({ symbol: SYM, memberId: 'sol', status: 'refused', reason: 'resync_mapping_refused' }),
+    ]);
+    expect(adapter.getBookForFill(SYM)).toBeNull();
+    expect(adapter.symbolPrecision.get(SYM)).toEqual(PREC);
+    expect(bookMsgs(sent, 'subscribe')).toHaveLength(0);
+    expect(adapter.getBookIntegrityCounters(true).bySymbol.find((row: any) => row.symbol === SYM).lastOperatorRecheck)
+      .toMatchObject({ memberId: 'sol', accountId: 'account-b', outcome: 'resync_mapping_refused' });
+  });
+
+  it('returns an empty roster and refuses an eligible member on a closed socket without reading precision', async () => {
+    const { adapter } = makeAdapter({ connected: false });
+    mapPairs({ [SYM]: 'SOLUSD' });
+    expect(await adapter.requestBookFleetRecheck('account-b', 'cc-b')).toEqual([]);
+    member(adapter, SYM, 'sol');
+    expect(await adapter.requestBookFleetRecheck('account-b', 'cc-b')).toEqual([
+      expect.objectContaining({ symbol: SYM, memberId: 'sol', status: 'refused', reason: 'socket_not_open' }),
+    ]);
+    expect(adapter.precisionReader).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['silence', 'resync_no_snapshot_within_30s'],
+    ['unusable snapshot', 'resync_snapshot_unverifiable_within_30s'],
+    ['shutdown fence', 'shutdown_fenced'],
+  ] as const)('records the distinct terminal outcome for %s', async (caseName, outcome) => {
+    vi.useFakeTimers();
+    const { adapter, sent } = makeAdapter();
+    mapPairs({ [SYM]: 'SOLUSD' });
+    member(adapter, SYM, 'sol');
+    const [row] = await adapter.requestBookFleetRecheck('account-b', 'cc-b');
+    expect(row).toMatchObject({ status: 'accepted', requestId: expect.any(String) });
+    expect(bookMsgs(sent, 'subscribe')).toHaveLength(1);
+    if (caseName === 'unusable snapshot') adapter.handleV2BookUpdate({ type: 'snapshot', data: [{ symbol: SYM, bids: BIDS, asks: ASKS }] });
+    if (caseName === 'shutdown fence') {
+      adapter.fenceBookFleetShutdown();
+      expect(await adapter.drainBookFleetShutdown(Date.now() + 1_000)).toMatchObject({ held: 1, inFlight: 1 });
+    } else await vi.advanceTimersByTimeAsync(30_000);
+    expect(adapter.getBookForFill(SYM)).toBeNull();
+    expect(adapter.getBookIntegrityCounters(true).bySymbol.find((entry: any) => entry.symbol === SYM).lastOperatorRecheck)
+      .toMatchObject({ requestId: row.requestId, accountId: 'account-b', by: 'cc-b', outcome });
+    adapter.handleClose(1000, 'test end');
+    expect(adapter.getBookIntegrityCounters(true).bySymbol.find((entry: any) => entry.symbol === SYM).lastOperatorRecheck.outcome)
+      .toBe(outcome);
+  });
+});
+
 describe('#1226 — ordinary start with real boot custody', () => {
   it('holds a new book until verification, then carries a mismatch through the next boot', async () => {
     const root = await mkdtemp(join(tmpdir(), 'dt-kraken-book-boot-'));
@@ -914,6 +1101,30 @@ describe('#1226 — ordinary start with real boot custody', () => {
     settled.handleClose(1000, 'test end');
   });
 
+  it('refuses late intent and an already-pending position lookup after the fleet shutdown fence', async () => {
+    const { adapter, sent } = makeAdapter();
+    adapter.bookFleetMode = 'verify';
+    adapter.normalToKrakenSymbol = (symbol: string) => symbol;
+    adapter.addIntentReason('crypto_spot', SYM, 'test');
+    adapter.replaceIntentReasonSet('crypto_spot', 'ready', ['ETH/USD']);
+    const originalIntent = { [SYM]: ['test'], 'ETH/USD': ['ready'] };
+    expect(adapter.getSubscriptionIntent()).toEqual(originalIntent);
+
+    let providePositions!: (symbols: string[]) => void;
+    adapter.setI8COpenPositionsProvider(() => new Promise<string[]>((resolve) => { providePositions = resolve; }));
+    const lateLookup = adapter.i8cSubscribeAllOpenPositions();
+    adapter.fenceBookFleetShutdown();
+    adapter.addIntentReason('crypto_spot', 'ADA/USD', 'test');
+    adapter.replaceIntentReasonSet('crypto_spot', 'ready', ['DOT/USD']);
+    providePositions(['LTC/USD']);
+    const result = await lateLookup;
+
+    expect(adapter.getSubscriptionIntent()).toEqual(originalIntent);
+    expect(result).toEqual({ subscribed: [], count: 0 });
+    expect(sent).toHaveLength(0);
+    expect(await adapter.drainBookFleetShutdown(Date.now() + 1_000)).toMatchObject({ held: 0, unknown: 2 });
+  });
+
   it('settles the exact confirmed member after a restart through the ordinary re-check path', async () => {
     vi.useFakeTimers();
     const root = await mkdtemp(join(tmpdir(), 'dt-kraken-fleet-events-'));
@@ -959,16 +1170,39 @@ describe('#1226 — ordinary start with real boot custody', () => {
       const replacement = await start();
       snapshot(replacement);
       expect(replacement.getBookForFill(SYM)).toBeNull();
+      vi.spyOn(krakenAssetPairsService, 'resolveAny').mockReturnValue({
+        internalSymbol: SYM, krakenPairKey: 'SOLUSD', krakenWsPair: SYM, isSpot: true, isHalted: false,
+      } as ReturnType<typeof krakenAssetPairsService.resolveAny>);
+      const bulk = replacement.requestBookFleetRecheck('account-fleet', 'cc-a');
+      await vi.advanceTimersByTimeAsync(500);
+      const [admission] = await bulk;
+      expect(admission).toMatchObject({ symbol: SYM, memberId: before.members[0].confirmation.id, accepted: true });
+      snapshot(replacement, BIDS, ASKS, crcOf(BIDS, ASKS) ^ 1);
+      await vi.advanceTimersByTimeAsync(500);
+      await settleWrites(replacement);
+      const [failed] = (await readCustody()).fleet.members;
+      expect(failed.recovery).toBeNull();
+      expect(failed.rechecks).toEqual([expect.objectContaining({
+        requestId: admission.requestId, accountId: 'account-fleet', by: 'cc-a', outcome: 'recheck_snapshot_mismatch',
+      })]);
+      expect(replacement.getBookForFill(SYM)).toBeNull();
       const request = replacement.requestBookRecheck(SYM, 'cc-b');
       await vi.advanceTimersByTimeAsync(500);
       expect(await request).toMatchObject({ accepted: true });
       snapshot(replacement);
       await settleWrites(replacement);
       expect(replacement.getBookForFill(SYM)).not.toBeNull();
-      expect((await readCustody()).fleet).toMatchObject({
+      const after = (await readCustody()).fleet;
+      expect(after).toMatchObject({
         alertId: before.alertId, resolution: null,
-        members: [{ confirmation: before.members[0].confirmation, recovery: { by: 'cc-b', checksum: crcOf(BIDS, ASKS) } }],
+        members: [{
+          confirmation: before.members[0].confirmation,
+          recovery: { by: 'cc-b', checksum: crcOf(BIDS, ASKS) },
+          rechecks: [...failed.rechecks, expect.objectContaining({ by: 'cc-b', accountId: null, outcome: 'snapshot_verified' })],
+        }],
       });
+      const ledger = (await readFile(h.alertFile!, 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
+      expect(ledger.find((row) => row.id === before.alertId).metadata.fleet_members).toEqual(after.members);
       expect(h.resolveByKey).not.toHaveBeenCalled();
       replacement.fenceBookFleetShutdown();
       replacement.handleClose(1000, 'test end');
@@ -1159,11 +1393,7 @@ describe('#1220 Step-4 BLOCKER-1 — "we could not ask" is not "the venue answer
 
   it('28. the production reader asks Kraken ONCE for every pair, shared by concurrent callers; a Kraken error array is a transport failure', async () => {
     __resetAssetPairsPrecisionCacheForTest();
-    vi.spyOn(krakenAssetPairsService, 'getAllMappings').mockReturnValue([
-      { internalSymbol: 'SOL/USD', krakenPairKey: 'SOLUSD' },
-      { internalSymbol: 'ETH/USD', krakenPairKey: 'XETHZUSD' },
-      { internalSymbol: 'ADA/USD', krakenPairKey: 'ADAUSD' }, // mapped by us, absent from the venue's answer
-    ] as any);
+    precisionMappings({ 'SOL/USD': 'SOLUSD', 'ETH/USD': 'XETHZUSD', 'ADA/USD': 'ADAUSD' });
     const get = vi.spyOn(axios, 'get').mockResolvedValue({ data: { error: [], result: {
       SOLUSD: { pair_decimals: 2, lot_decimals: 8 }, XETHZUSD: { pair_decimals: 2, lot_decimals: 19 },
     } } } as any);
@@ -1174,8 +1404,7 @@ describe('#1220 Step-4 BLOCKER-1 — "we could not ask" is not "the venue answer
     expect(eth).toBeNull(); // the venue answered, and 19 is outside 0-18
     expect(await adapter.precisionReader('ADA/USD')).toBeNull(); // the venue answered and did not state the pair
     expect(get).toHaveBeenCalledTimes(1); // the answer is reused, not re-asked
-    // ⛔ Langston Step-4 r2 condition: a pair OUR map cannot name was never asked about — a transport-class throw, not a null.
-    await expect(adapter.precisionReader('DOGE/USD')).rejects.toThrow(/not in our pair map/);
+    await expect(adapter.precisionReader('DOGE/USD')).rejects.toThrow(/not in our current crypto pair map/);
 
     __resetAssetPairsPrecisionCacheForTest();
     get.mockResolvedValueOnce({ data: { error: ['EGeneral:Too many requests'], result: {} } } as any);
@@ -1185,24 +1414,102 @@ describe('#1220 Step-4 BLOCKER-1 — "we could not ask" is not "the venue answer
     __resetAssetPairsPrecisionCacheForTest();
   });
 
-  it('28b. our pair map not yet loaded, or the symbol absent from it, is never confirmed as the venue\'s answer', async () => {
+  it.each([undefined, 'XETHZUSD'])('28b. a local mapping gap refuses without a request or transport retry: %s', async (otherPair) => {
     vi.useFakeTimers();
     __resetAssetPairsPrecisionCacheForTest();
-    const maps = vi.spyOn(krakenAssetPairsService, 'getAllMappings').mockReturnValue([] as any);
+    precisionMappings(otherPair ? { 'ETH/USD': otherPair } : {});
     const get = vi.spyOn(axios, 'get');
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { adapter } = makeAdapter();
     adapter.precisionReader = new (KrakenWebSocketAdapter as any)().precisionReader; // the production default reader (an instance field, so it is read off a fresh instance)
     await toReread(adapter);
     await flush();
-    expect(adapter.getBookTrustState(SYM)).toBe('suspect'); // not judged on our own gap
-    maps.mockReturnValue([{ internalSymbol: 'ETH/USD', krakenPairKey: 'XETHZUSD' }] as any); // loaded, but without this symbol
     await vi.advanceTimersByTimeAsync(10_000);
     await flush();
     expect(get).not.toHaveBeenCalled(); // the venue was never asked
     expect(adapter.getBookTrustState(SYM)).toBe('untrusted');
-    expect(adapter.bookTrust.get(SYM).reason).toBe('precision_reread_transport_failed');
-    expect(adapter.bookTrust.get(SYM).reason).not.toBe('snapshot_mismatch_no_venue_precision');
+    expect(adapter.bookTrust.get(SYM).reason).toBe('precision_reread_mapping_refused');
+    expect(adapter.getBookIntegrityCounters().totals).toMatchObject({ precisionRefused: 1, precisionTransportFailures: 0 });
+    __resetAssetPairsPrecisionCacheForTest();
+  });
+
+  function precisionMappings(pairs: Record<string, string>) {
+    const entry = (symbol: string, key: string) => ({
+      internalSymbol: symbol, krakenPairKey: key, krakenWsPair: symbol, isSpot: true, isHalted: false,
+    } as AutoMappingEntry);
+    vi.spyOn(krakenAssetPairsService, 'getAllMappings').mockImplementation(() =>
+      Object.entries(pairs).map(([symbol, key]) => entry(symbol, key)));
+    vi.spyOn(krakenAssetPairsService, 'resolveAny').mockImplementation((symbol) =>
+      pairs[symbol] ? entry(symbol, pairs[symbol]) : undefined);
+  }
+
+  it('resolves cached additions and rekeys by raw pair and refuses an uncovered absence', async () => {
+    __resetAssetPairsPrecisionCacheForTest();
+    vi.useFakeTimers();
+    const pairs: Record<string, string> = { 'SOL/USD': 'OLD_SOL', 'ETH/USD': 'XETHZUSD', 'LTC/USD': 'LTCUSD' };
+    precisionMappings(pairs);
+    const get = vi.spyOn(axios, 'get').mockResolvedValue({ data: { error: [], result: {
+      OLD_SOL: { pair_decimals: 1, lot_decimals: 2 }, NEW_SOL: { pair_decimals: 4, lot_decimals: 5 },
+      ADAUSD: { pair_decimals: 6, lot_decimals: 7 }, XETHZUSD: { pair_decimals: 2, lot_decimals: 8 },
+      LTCUSD: { pair_decimals: 19, lot_decimals: 8 },
+    } } });
+    const reader = (new KrakenWebSocketAdapter() as any).precisionReader;
+    await expect(reader('SOL/USD')).resolves.toEqual({ price: 1, qty: 2 });
+    pairs['SOL/USD'] = 'NEW_SOL';
+    pairs['ADA/USD'] = 'ADAUSD';
+    pairs['DOT/USD'] = 'DOTUSD';
+    await expect(reader('SOL/USD')).resolves.toEqual({ price: 4, qty: 5 });
+    await expect(reader('ADA/USD')).resolves.toEqual({ price: 6, qty: 7 });
+    await expect(reader('ETH/USD')).resolves.toEqual({ price: 2, qty: 8 });
+    await expect(reader('LTC/USD')).resolves.toBeNull();
+    await expect(reader('DOT/USD')).rejects.toThrow(/current mapping has no row in the earlier AssetPairs answer/);
+    expect(get).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(30_001);
+    await expect(reader('DOT/USD')).resolves.toBeNull();
+    expect(get).toHaveBeenCalledTimes(2);
+    __resetAssetPairsPrecisionCacheForTest();
+  });
+
+  it.each([true, false])('keeps rekeyed, removed and stable callers distinct in one blocked response, replacement row present: %s', async (hasReplacement) => {
+    __resetAssetPairsPrecisionCacheForTest();
+    const pairs: Record<string, string> = { 'SOL/USD': 'OLD_SOL', 'ETH/USD': 'XETHZUSD', 'ADA/USD': 'ADAUSD' };
+    precisionMappings(pairs);
+    const response = { data: { error: [], result: {
+      OLD_SOL: { pair_decimals: 1, lot_decimals: 2 }, XETHZUSD: { pair_decimals: 2, lot_decimals: 8 },
+      ADAUSD: { pair_decimals: 4, lot_decimals: 6 },
+      ...(hasReplacement ? { NEW_SOL: { pair_decimals: 3, lot_decimals: 5 } } : {}),
+    } } };
+    let reply!: (result: typeof response) => void;
+    const get = vi.spyOn(axios, 'get').mockImplementation(() => new Promise<typeof response>((resolve) => { reply = resolve; }));
+    const reader = (new KrakenWebSocketAdapter() as any).precisionReader;
+    const priorSol = expect(reader('SOL/USD')).rejects.toThrow(/mapping changed while reading AssetPairs/);
+    const priorAda = expect(reader('ADA/USD')).rejects.toThrow(/mapping changed while reading AssetPairs/);
+    const stable = expect(reader('ETH/USD')).resolves.toEqual({ price: 2, qty: 8 });
+    pairs['SOL/USD'] = 'NEW_SOL';
+    delete pairs['ADA/USD'];
+    const joined = hasReplacement ? expect(reader('SOL/USD')).resolves.toEqual({ price: 3, qty: 5 })
+      : expect(reader('SOL/USD')).rejects.toThrow(/current mapping has no row in the earlier AssetPairs answer/);
+    await expect(reader('ADA/USD')).rejects.toThrow(/not in our current crypto pair map/);
+    reply(response);
+    await Promise.all([priorSol, priorAda, stable, joined]);
+    expect(get).toHaveBeenCalledTimes(1);
+    __resetAssetPairsPrecisionCacheForTest();
+  });
+
+  it('refuses a rekeyed caller on a failed shared request and preserves the stable caller transport error', async () => {
+    __resetAssetPairsPrecisionCacheForTest();
+    const pairs = { 'SOL/USD': 'OLD_SOL', 'ETH/USD': 'XETHZUSD' };
+    precisionMappings(pairs);
+    let fail!: (error: Error) => void;
+    const get = vi.spyOn(axios, 'get').mockImplementation(() => new Promise((_, reject) => { fail = reject; }));
+    const reader = (new KrakenWebSocketAdapter() as any).precisionReader;
+    const rekeyed = expect(reader('SOL/USD')).rejects.toThrow(/mapping changed while reading AssetPairs/);
+    const timeout = new Error('test AssetPairs timeout');
+    const unchanged = expect(reader('ETH/USD')).rejects.toBe(timeout);
+    pairs['SOL/USD'] = 'NEW_SOL';
+    fail(timeout);
+    await Promise.all([rekeyed, unchanged]);
+    expect(get).toHaveBeenCalledTimes(1);
     __resetAssetPairsPrecisionCacheForTest();
   });
 
