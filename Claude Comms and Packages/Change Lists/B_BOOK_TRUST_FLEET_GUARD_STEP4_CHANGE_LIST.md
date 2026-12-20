@@ -145,7 +145,7 @@ Grade one shared answer for stable, changed and removed mappings, exact cached a
 - **NOT RE-READ** — an independent exact-candidate reader has yet to grade P1/P3–P5. The production capacity and host claims remain open for their distinct controls.
 - Plan Price Basis remains first in delivery. Production cap, exact owned dispatcher and fallback, physical ledger/lock identity, bidirectional fresh drain, install, staging and live observation remain separate. Entry Gate D, 99a and 103 keep their recorded return gates.
 
-## Step 4 return — Coltrane 2026-12-20 12:55:26 UTC
+## Step 4 first return at `24903bf0e` — Coltrane 2026-12-20 12:55:26 UTC
 
 Coltrane sent back `5359d654d654575f2781e477cfe0f63119743fdc` (dispatch `1584190909745070172`). P4 and P5 passed offline. The revised candidate adds five corrections to the previously reviewed diff and proves the shutdown path through the actual signal registrations. It is an offline code review return against the same implementation base. The delivery order and operational clearances above continue to apply.
 
@@ -230,3 +230,67 @@ if (recovery?.operator && !this.hasCurrentBookRecheckMapping(internalSymbol, rec
 - On the amended package, the serial Windows run passed 374 tests across 21 suites, with four platform skips out of 378 discovered. It included the fleet, alert, shutdown, archive and reconnect controls. Parallel Windows runs hit timeouts in the incumbent filesystem and dispatcher fixtures. The passing run used one worker with a local 15-second test timeout and left the repository's test timeouts intact.
 - REVIEWER: claim-only · Can ordinary promotion destroy unreadable fleet evidence before the same dispatcher grades it? · Hit on permissive UTF-8 decode in both readers · re-derived y.
 - **NOT RE-READ** — the new demand, startup, activation, pair-settlement and signal-owner claims await independent exact-ref grading. The dispatcher proof covers unreadable bytes for the authoritative fleet UUID. A parseable row whose fleet identity fields have been replaced with ordinary values is a separate corruption shape and has no proof here.
+
+## Step 4 second return — Coltrane 2026-12-20 14:25:51 UTC
+
+Coltrane independently reproduced eight failing-before and passing-after checks on `24903bf0e8786cd4e8b679c8b14210a60887a7f5` (dispatch `1584213549318930484`). P4 and P5 retain their offline passes. This return addresses the two remaining P1 demand withdrawals and the P2 combined-run fixture. The remaining delivery, host, staging and live-evidence gates still apply.
+
+### P1 hard reset, late mismatches and fresh demand
+
+Before, hard reset retired book recovery through explicit unsubscribe of the acknowledged set. A still-pending ticker could leave a paced recovery or a rejected startup book eligible. Withdrawal only marked an existing non-trusted book record, so a first mismatch after the last reason was released could still start automatic recovery.
+
+```ts
+if (this.isConnected && this.subscribedSymbols.size > 0) {
+  const symbols = Array.from(this.subscribedSymbols);
+  this.unsubscribeFromSymbols(symbols);
+}
+// Previous withdrawal
+const record = this.bookTrust.get(symbol);
+if (record && record.state !== 'trusted') record.recoveryDemandWithdrawn = true;
+```
+
+The reset snapshots the whole local cohort before retiring work. This includes book records and pending book requests that outlive the ticker bookkeeping. Withdrawal is recorded by symbol even before the first mismatch. A late subscription acknowledgement cannot restore withdrawn subscription membership. An explicitly requested operator recheck can still use the granted book depth for its own matching request.
+
+```ts
+const resetSymbols = new Set([
+  ...this.subscribedSymbols, ...this.pendingSubscriptions, ...this.subscriptionIntent.keys(),
+  ...this.subscriptionRequests.keys(), ...this.bookResyncInFlight.keys(), ...this.bookTrust.keys(),
+].map(normalizeToInternalSymbol));
+for (const request of this.pendingBookSubscribes.values()) {
+  for (const symbol of request.symbols) resetSymbols.add(symbol);
+}
+this.withdrawBookRecoveryDemand([...resetSymbols]);
+```
+
+Fresh demand can reopen automatic recovery through a newly added first reason or an explicit subscription request. A deferred health or channel refresh filters withdrawn symbols before using the subscription path. Hard reset also invalidates the previously captured health reconnect list. The reset proof grades local retirement, slot release, no new automatic handoff, and rejection of an ambiguous late snapshot. Venue-side cancellation of a previously sent but unacknowledged request is outside this offline proof.
+
+```ts
+private refreshSubscriptions(symbols: string[]): string[] {
+  const wanted = symbols.filter((symbol) => !this.withdrawnBookDemand.has(normalizeToInternalSymbol(symbol)));
+  if (wanted.length > 0) this.subscribeToSymbols(wanted);
+  return wanted;
+}
+// In automatic book resync admission
+if (this.bookFleetClosing || this.bookFleetMode === 'closed' || this.withdrawnBookDemand.has(symbol)
+  || this.bookResyncInFlight.has(symbol) || this.bookSnapshotBoundaryLost.has(symbol)) return;
+```
+
+### P2 combined shutdown proof
+
+The preceding single-route fixture now awaits pending imports before it releases the temporary bindings. The combined run asserts the actual owner ledger path and dirty boot ID at startup, before any simulated frames. The original archive-wait and custody assertions still run through both signal registrations. Coltrane's scratch control at `24903bf0e` passed the two signal cases alone, failed them when the archive `await` was removed, and reproduced the wrong ledger in the combined run before settling the pending imports.
+
+```ts
+await adapter.start();
+expect(adapter.bookFleetOwner?.ledger).toBe(ledger);
+expect(JSON.parse(await readFile(custody, 'utf8'))).toMatchObject({ clean: false, bootId: adapter.bookFleetOwner.bootId });
+adapter.subscribeToSymbols([SYM]);
+snapshot(adapter);
+```
+
+### Review evidence for this return
+
+- Against the exact `24903bf0e` production code with test-only probes, five cases failed and five controls passed. The failures were the unacknowledged reset during pacing, rejected startup retry after reset, first mismatch after final intent release, first mismatch after explicit unsubscribe, and the first signal case after both single-route cases. The controls included acknowledged reset, retained demand and both single-route mapping outcomes.
+- After the first correction, the new delayed-health hard-reset probe still sent a second book subscribe. The no-reset health control and the already-sent unacknowledged retirement case both passed in that same run. The updated controls cover those paths, late ticker and book acknowledgements, new demand requiring a fresh snapshot, and the actual channel-revert callback with and without withdrawal.
+- The final serial Windows run passed 386 of 390 tests across 21 suites, with four platform-specific skips. It included both single-route mapping cases and both signal paths in the same suite, plus the reset, fresh-demand, delayed reconnect, channel revert, alert and archive controls. The run used one worker with a local 15-second timeout and left the repository's test timeouts intact.
+- REVIEWER: claim-only · Can automatic recovery still begin after hard reset or first withdrawal? · Hit on trust-only restore and old health/channel subscription work · re-derived y, with the no-reset health control and both channel-revert arms.
+- **NOT RE-READ** — the fixture binding change and the final author-run counts await Coltrane's exact-ref review. The operating-system signal delivery and database archive handoff remain staging evidence.

@@ -308,7 +308,6 @@ interface BookTrustRecord {
   startupVerificationFailures?: number;
   startupRetryAtMs?: number;
   startupSocket?: WebSocket | null;
-  recoveryDemandWithdrawn?: boolean;
   legacyKeys?: string[];
   fleetMemberId?: string;
 }
@@ -585,6 +584,9 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   private bookFleetWriteFailures = 0;
   private bookFleetWriteRetry: NodeJS.Timeout | null = null;
   private readonly bookResyncInFlight = new Map<string, BookRecoveryAttempt>();
+  // Withdrawal can precede both the first mismatch and the first subscription ACK.
+  private readonly withdrawnBookDemand = new Set<string>();
+  private subscriptionResetGeneration = 0;
   private readonly bookSnapshotBoundaryLost = new Set<string>();
   private readonly bookRecoveryOutcomes = new Map<string, number>();
   private readonly lastBookRecheck = new Map<string, BookFleetRecheck & { episode: string | null; memberId: string | null }>();
@@ -1105,7 +1107,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
 
     if (this.pendingSubscriptions.size > 0) {
       console.log(`[${this.MODULE_NAME}] Subscribing to ${this.pendingSubscriptions.size} pending symbols`);
-      this.subscribeToSymbols(Array.from(this.pendingSubscriptions));
+      this.refreshSubscriptions(Array.from(this.pendingSubscriptions));
       // Phase 8.8.3-I7-WS-A: Do NOT clear pendingSubscriptions here - wait for ACK in handleSystemMessage()
       // Premature clearing prevents detection of pending-ACK state in diagnostics
     }
@@ -1130,7 +1132,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
         console.log(`[${this.MODULE_NAME}] Resubscribing to ${this.subscribedSymbols.size} symbols`);
         const symbols = Array.from(this.subscribedSymbols);
         this.subscribedSymbols.clear();
-        this.subscribeToSymbols(symbols);
+        this.refreshSubscriptions(symbols);
       }
       // #1222 OBJ-5: whatever the intent holds that the sends above did not cover.
       void this.restoreIntent('open');
@@ -1245,6 +1247,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
           // Phase 8.8.4: Use mapKrakenPairToInternalSymbol for consistent symbol tracking
           const internalSymbol = this.mapKrakenPairToInternalSymbol(pair);
           if (internalSymbol) {
+            if (this.withdrawnBookDemand.has(internalSymbol)) return;
             console.log(`[${this.MODULE_NAME}] Subscribed to ${channelName} for ${pair} -> ${internalSymbol}`);
             this.subscribedSymbols.add(internalSymbol);
             
@@ -1312,15 +1315,20 @@ export class KrakenWebSocketAdapter extends EventEmitter {
           // #507 / Langston BLOCKER-2: record the depth Kraken GRANTED, from the ack, never the
           // depth we asked for. A rejected request (depth:1 is 'not supported') never reaches here,
           // so the previous granted depth stands and truncation stays correct for that symbol.
-          if (result.channel === 'book' && Number.isInteger(result.depth) && result.depth > 0) {
+          const bookAck = result.channel === 'book';
+          const withdrawn = this.withdrawnBookDemand.has(internalSymbol);
+          const attempt = withdrawn && bookAck ? this.bookResyncInFlight.get(internalSymbol) : undefined;
+          if (bookAck) this.settleBookSubscribe(message.req_id, internalSymbol);
+          if (withdrawn && !(attempt?.operator && attempt.requestId === message.req_id)) return;
+          if (bookAck && Number.isInteger(result.depth) && result.depth > 0) {
             this.bookDepth.set(internalSymbol, result.depth);
           }
+          if (withdrawn) return;
           this.subscribedSymbols.add(internalSymbol);
           this.pendingSubscriptions.delete(internalSymbol);
           this.subscriptionRequests.delete(internalSymbol);
           this.subscriptionAcks.set(internalSymbol, { acked: true, timestamp: Date.now() });
           if (success === true && result.channel === 'ticker') this.obj5?.ticker(internalSymbol, 'ack');
-          if (result.channel === 'book') this.settleBookSubscribe(message.req_id, internalSymbol);
         } else {
           console.warn(`[8.9.0-B][WS] Sub OK but unmapped: ${symbol}`);
         }
@@ -2200,6 +2208,13 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     }
   }
 
+  /** Existing requests and delayed callbacks cannot supply new demand after withdrawal. */
+  private refreshSubscriptions(symbols: string[]): string[] {
+    const wanted = symbols.filter((symbol) => !this.withdrawnBookDemand.has(normalizeToInternalSymbol(symbol)));
+    if (wanted.length > 0) this.subscribeToSymbols(wanted);
+    return wanted;
+  }
+
   unsubscribeFromSymbols(symbols: string[]): void {
     this.withdrawBookRecoveryDemand(symbols.map(normalizeToInternalSymbol));
     // Phase 8.8.3-I6-FIX: Enhanced diagnostic logging for unsubscription audit
@@ -2849,12 +2864,22 @@ export class KrakenWebSocketAdapter extends EventEmitter {
    */
   clearAllSubscriptions(): void {
     this.obj5?.localAction('subscription_reset');
+    this.subscriptionResetGeneration++;
     const prevSubscribed = this.subscribedSymbols.size;
     const prevPending = this.pendingSubscriptions.size;
     const prevStats = this.symbolStats.size;
     const prevTickLogs = this.priceTickLogs.length;
     
     console.log(`[WEBSOCKET][RESET] Starting clear - subscribed=${prevSubscribed}, pending=${prevPending}, stats=${prevStats}, tickLogs=${prevTickLogs}`);
+
+    const resetSymbols = new Set([
+      ...this.subscribedSymbols, ...this.pendingSubscriptions, ...this.subscriptionIntent.keys(),
+      ...this.subscriptionRequests.keys(), ...this.bookResyncInFlight.keys(), ...this.bookTrust.keys(),
+    ].map(normalizeToInternalSymbol));
+    for (const request of this.pendingBookSubscribes.values()) {
+      for (const symbol of request.symbols) resetSymbols.add(symbol);
+    }
+    this.withdrawBookRecoveryDemand([...resetSymbols]);
     
     if (this.isConnected && this.subscribedSymbols.size > 0) {
       const symbols = Array.from(this.subscribedSymbols);
@@ -2864,6 +2889,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     
     this.subscribedSymbols.clear();
     this.pendingSubscriptions.clear();
+    this.subscriptionRequests.clear();
     this.subscriptionIntent.clear(); // #1222 OBJ-5: a full reset wants nothing restored
     this.symbolStats.clear();
     this.priceTickLogs = [];
@@ -3072,8 +3098,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       console.log(`[I7-WS-F][AUTO_SUBSCRIBE] symbol=${audit.symbol} kraken_ws_pair=${audit.kraken_ws_pair}`);
       
       try {
-        this.subscribeToSymbols([audit.symbol]);
-        subscribed.push(audit.symbol);
+        subscribed.push(...this.refreshSubscriptions([audit.symbol]));
       } catch (err: any) {
         console.error(`[I7-WS-F][AUTO_SUBSCRIBE_FAIL] symbol=${audit.symbol} error=${err.message}`);
         failed.push(audit.symbol);
@@ -3441,6 +3466,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
    * Phase 8.8.3-I7-WS-G (G2.1): Trigger corrective action for slow/frozen symbols
    */
   private async triggerCorrectiveAction(symbol: string, reason: 'slow' | 'frozen'): Promise<void> {
+    if (this.withdrawnBookDemand.has(normalizeToInternalSymbol(symbol))) return;
     const data = this.tickFrequencyData.get(symbol);
     if (!data || data.isUnstable) return;
     
@@ -3474,7 +3500,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     } else {
       // G2.1/G2.2: Re-subscribe to ticker for the affected symbol only
       console.log(`[I7-WS-G][RESUBSCRIBE] pair=${symbol} reason=${reason}`);
-      this.subscribeToSymbols([symbol]);
+      this.refreshSubscriptions([symbol]);
     }
   }
 
@@ -3546,7 +3572,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
         console.log(`[I7-WS-G][CHANNEL_REVERT] symbol=${symbol} from=book to=ticker`);
         data.currentChannel = 'ticker';
         this.obj5?.beforeEffect(work);
-        this.subscribeToSymbols([symbol]); // Resubscribe to ticker
+        this.refreshSubscriptions([symbol]); // Resubscribe to ticker
       }
       this.obj5?.end(work);
       if (work) delete data.obj5BookRevertWork;
@@ -3745,9 +3771,9 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       // start wins, so a replace would strip the other engine's positions. The provider is crypto-filtered (#559).
       for (const s of normalizedSymbols) this.addIntentReason(KRAKEN_WS_FEED_CLASS, s, 'open');
       
-      this.subscribeToSymbols(normalizedSymbols);
-      
-      return { subscribed: normalizedSymbols, count: normalizedSymbols.length };
+      const subscribed = this.refreshSubscriptions(normalizedSymbols);
+
+      return { subscribed, count: subscribed.length };
     } catch (error) {
       console.error('[I8C-STARTUP][ERROR] Failed to subscribe to open positions:', error);
       return { subscribed: [], count: 0 };
@@ -3791,7 +3817,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       console.log(`[I8C-WS-RESUBSCRIBE][RECONNECT] symbols=[${normalizedSymbols.join(', ')}]`);
       for (const s of normalizedSymbols) this.addIntentReason(KRAKEN_WS_FEED_CLASS, s, 'open'); // #1222 OBJ-5: add, never replace (shared slot)
       
-      this.subscribeToSymbols(normalizedSymbols);
+      this.refreshSubscriptions(normalizedSymbols);
     } catch (error) {
       console.error('[I8C-WS-RESUBSCRIBE][ERROR] Failed to resubscribe:', error);
     }
@@ -3896,7 +3922,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
 
       // Resubscribe to missing/stale symbols
       if (fixes.length > 0) {
-        this.subscribeToSymbols(fixes);
+        this.refreshSubscriptions(fixes);
       }
 
       // Phase 8.8.3-I8E: Enhanced summary with low-volume tracking
@@ -4006,7 +4032,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   private restoreCandidates(now: number = Date.now()): string[] {
     const out: string[] = [];
     for (const [key, reasons] of Array.from(this.subscriptionIntent.entries())) {
-      if (reasons.size === 0) continue;
+      if (reasons.size === 0 || this.withdrawnBookDemand.has(key)) continue;
       if (this.subscribedSymbols.has(key)) continue;
       const req = this.subscriptionRequests.get(key);
       if (req && req.timestamp >= this.socketOpenedAt && now - req.timestamp < this.RESTORE_INFLIGHT_GRACE_MS) continue;
@@ -4041,7 +4067,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     const receipt = this.obj5?.startRestore(trigger, 'running');
     if (this.bookFleetMode === 'verify' && !this.bookFleetClosing) {
       for (const [symbol, record] of this.bookTrust) {
-        if (record.startupVerification && !record.recoveryDemandWithdrawn) this.requestStartupBookVerification(symbol);
+        if (record.startupVerification) this.requestStartupBookVerification(symbol);
       }
     }
     const candidates = this.restoreCandidates();
@@ -4759,7 +4785,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   }
 
   private requestBookResync(symbol: string, mode: 'unsub_then_sub' | 'sub_only'): void {
-    if (this.bookFleetClosing || this.bookFleetMode === 'closed'
+    if (this.bookFleetClosing || this.bookFleetMode === 'closed' || this.withdrawnBookDemand.has(symbol)
       || this.bookResyncInFlight.has(symbol) || this.bookSnapshotBoundaryLost.has(symbol)) return;
     const socket = this.ws;
     if (!socket || !this.isCurrentBookSocket(socket)) {
@@ -4767,11 +4793,12 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       return;
     }
     const record = this.bookTrust.get(symbol);
-    if (!record || record.state === 'trusted' || record.recoveryDemandWithdrawn) return;
+    if (!record || record.state === 'trusted') return;
     this.enqueueBookRecovery(symbol, record, socket, mode, null);
   }
 
   private requestStartupBookVerification(symbol: string): void {
+    if (this.bookFleetClosing || this.withdrawnBookDemand.has(symbol)) return;
     let record = this.bookTrust.get(symbol);
     if (!record && this.normalToKrakenSymbol(symbol)) {
       record = {
@@ -4781,7 +4808,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       };
       this.bookTrust.set(symbol, record);
     }
-    if (!record?.startupVerification || record.recoveryDemandWithdrawn || this.bookFleetClosing) return;
+    if (!record?.startupVerification) return;
     if (record.startupSocket !== this.ws) {
       record.startupSocket = this.ws;
       record.startupVerificationFailures = 0;
@@ -4947,8 +4974,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
     if (this.bookFleetClosing) return;
     let retired = false;
     for (const symbol of symbols) {
-      const record = this.bookTrust.get(symbol);
-      if (record && record.state !== 'trusted') record.recoveryDemandWithdrawn = true;
+      this.withdrawnBookDemand.add(symbol);
       const attempt = this.bookResyncInFlight.get(symbol);
       if (!attempt) continue;
       if (attempt.requestId !== null || attempt.retiredSnapshot) this.bookSnapshotBoundaryLost.add(symbol);
@@ -4962,11 +4988,11 @@ export class KrakenWebSocketAdapter extends EventEmitter {
   }
 
   private restoreBookRecoveryDemand(symbol: string): void {
+    if (!this.withdrawnBookDemand.has(symbol) || !this.normalToKrakenSymbol(symbol)) return;
+    this.withdrawnBookDemand.delete(symbol);
     const record = this.bookTrust.get(symbol);
-    if (!record?.recoveryDemandWithdrawn || !this.normalToKrakenSymbol(symbol)) return;
-    record.recoveryDemandWithdrawn = false;
-    if (record.startupVerification) this.requestStartupBookVerification(symbol);
-    else if (record.state === 'suspect') this.requestBookResync(symbol, 'unsub_then_sub');
+    if (record?.startupVerification) this.requestStartupBookVerification(symbol);
+    else if (record?.state === 'suspect') this.requestBookResync(symbol, 'unsub_then_sub');
   }
 
   private retireSocketBookRecoveries(): void {
@@ -5380,6 +5406,7 @@ export class KrakenWebSocketAdapter extends EventEmitter {
 
     // 4. Reconnect after short delay (3s per directive)
     const symbolsToResubscribe = Array.from(this.subscribedSymbols);
+    const resetGeneration = this.subscriptionResetGeneration;
     this.subscribedSymbols.clear();
     this.pendingSubscriptions.clear();
 
@@ -5395,9 +5422,9 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       this.obj5?.beforeEffect(work);
       this.obj5?.end(work);
       
-      if (this.isConnected && symbolsToResubscribe.length > 0) {
-        this.subscribeToSymbols(symbolsToResubscribe);
-        console.log(`[9.0][HEALTH] Resubscribed to ${symbolsToResubscribe.length} symbols`);
+      if (this.isConnected && this.subscriptionResetGeneration === resetGeneration && symbolsToResubscribe.length > 0) {
+        const refreshed = this.refreshSubscriptions(symbolsToResubscribe);
+        console.log(`[9.0][HEALTH] Resubscribed to ${refreshed.length} symbols`);
       }
       // #1222 OBJ-5 (F-3): the snapshot above is ACKed symbols only — anything pending was cleared with it and lost.
       // The intent restore sends what is wanted and still missing; not connected yet ⇒ one deferred line, and the

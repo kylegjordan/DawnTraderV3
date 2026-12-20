@@ -832,6 +832,161 @@ describe('#1226 Step 4 — recovery follows current demand', () => {
     expect(adapter.getBookTrustState(SYM)).toBe('suspect');
   });
 
+  it.each([false, true])('retires paced recovery on hard reset (ticker ACK=%s)', async (ack) => {
+    vi.useFakeTimers();
+    const { adapter, sent } = makeAdapter();
+    adapter.addIntentReason('crypto_spot', SYM, 'open');
+    adapter.subscribeToSymbols([SYM]);
+    const tickerAck = { method: 'subscribe', success: true, result: { channel: 'ticker', symbol: SYM } };
+    if (ack) adapter.handleV2SystemMessage(tickerAck);
+    snapshot(adapter);
+    badDelta(adapter);
+    expect(bookMsgs(sent, 'subscribe')).toHaveLength(1);
+    adapter.clearAllSubscriptions();
+    expect(adapter.getSubscriptionIntent()).toEqual({});
+    await vi.advanceTimersByTimeAsync(600);
+    snapshot(adapter);
+    expect(bookMsgs(sent, 'subscribe')).toHaveLength(1);
+    expect(adapter.getBookForFill(SYM)).toBeNull();
+    if (!ack) {
+      adapter.handleV2SystemMessage(tickerAck);
+      expect(adapter.getSubscriptionStats().subscribedSymbols).toBe(0);
+      adapter.handleV2SystemMessage({
+        method: 'subscribe', success: true, req_id: bookMsgs(sent, 'subscribe')[0].req_id,
+        result: { channel: 'book', symbol: SYM, depth: 10 },
+      });
+      expect(adapter.getSubscriptionStats().subscribedSymbols).toBe(0);
+    }
+  });
+
+  it('does not retry a rejected unACKed startup book after hard reset', async () => {
+    vi.useFakeTimers();
+    const { adapter, sent } = makeAdapter();
+    adapter.bookFleetMode = 'verify';
+    adapter.addIntentReason('crypto_spot', SYM, 'open');
+    adapter.subscribeToSymbols([SYM]);
+    const [first] = bookMsgs(sent, 'subscribe');
+    expect(first.req_id).toEqual(expect.any(Number));
+    adapter.handleV2SystemMessage({ method: 'subscribe', success: false, req_id: first.req_id, error: 'test refusal' });
+    adapter.clearAllSubscriptions();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await adapter.restoreIntent('audit')).toBe(0);
+    snapshot(adapter);
+    expect(bookMsgs(sent, 'subscribe')).toHaveLength(1);
+    expect(adapter.getBookForFill(SYM)).toBeNull();
+  });
+
+  it('retires an unACKed recovery already on the wire at hard reset', () => {
+    vi.useFakeTimers();
+    const { adapter, sent } = makeAdapter();
+    adapter.subscribeToSymbols([SYM]);
+    snapshot(adapter);
+    badDelta(adapter);
+    vi.advanceTimersByTime(600);
+    const requests = bookMsgs(sent, 'subscribe');
+    expect(requests).toHaveLength(2);
+    expect(adapter.bookResyncInFlight.get(SYM)?.requestId).toBe(requests[1].req_id);
+    expect(adapter.getSubscriptionStats().subscribedSymbols).toBe(0);
+
+    adapter.clearAllSubscriptions();
+    expect(adapter.bookResyncInFlight.has(SYM)).toBe(false);
+    expect(adapter.bookRecoveryOutcomes.get('demand_withdrawn')).toBe(1);
+    snapshot(adapter);
+    vi.advanceTimersByTime(10_000);
+    expect(bookMsgs(sent, 'subscribe')).toHaveLength(2);
+    expect(adapter.getBookForFill(SYM)).toBeNull();
+  });
+
+  it.each([false, true])('keeps only eligible recovery during a health reconnect (hard reset=%s)', async (reset) => {
+    vi.useFakeTimers();
+    const { adapter, sent } = makeAdapter();
+    adapter.subscribeToSymbols([SYM]);
+    adapter.handleV2SystemMessage({ method: 'subscribe', success: true, result: { channel: 'ticker', symbol: SYM } });
+    snapshot(adapter);
+    badDelta(adapter);
+    expect(adapter.bookResyncInFlight.has(SYM)).toBe(true);
+    adapter.ws.close = () => adapter.handleClose(1000, 'test retirement');
+    adapter.scheduleReconnect = vi.fn();
+    adapter.connect = vi.fn(async () => {
+      adapter.ws = { readyState: 1, send: (m: string) => sent.push(JSON.parse(m)) };
+      adapter.handleOpen();
+    });
+
+    await adapter.softResubscribeAll();
+    expect(adapter.bookResyncInFlight.has(SYM)).toBe(false);
+    expect(adapter.getSubscriptionStats().subscribedSymbols).toBe(0);
+    expect(adapter.getSubscriptionIntent()).toEqual({});
+    if (reset) adapter.clearAllSubscriptions();
+    await vi.advanceTimersByTimeAsync(4500);
+    expect(adapter.connect).toHaveBeenCalledOnce();
+    expect(bookMsgs(sent, 'subscribe')).toHaveLength(reset ? 1 : 2);
+    expect(sent.filter((m) => m.method === 'subscribe' && m.params.channel === 'ticker')).toHaveLength(reset ? 1 : 2);
+    snapshot(adapter);
+    expect(!!adapter.getBookForFill(SYM)).toBe(!reset);
+  });
+
+  it.each(['keep', 'release', 'unsubscribe'] as const)('handles a first mismatch arriving after demand changes (%s)', async (action) => {
+    vi.useFakeTimers();
+    const { adapter, sent } = makeAdapter();
+    adapter.addIntentReason('crypto_spot', SYM, 'open');
+    adapter.subscribeToSymbols([SYM]);
+    snapshot(adapter);
+    expect(adapter.getBookForFill(SYM)).not.toBeNull();
+    if (action === 'release') expect(adapter.releaseIntentReason('crypto_spot', SYM, 'open')).toBe(true);
+    if (action === 'unsubscribe') adapter.unsubscribeFromSymbols([SYM]);
+    badDelta(adapter);
+    expect(adapter.bookChecksumMismatches.get(SYM)).toBe(1);
+    expect(adapter.getBookTrustState(SYM)).toBe('suspect');
+    expect(adapter.bookResyncInFlight.has(SYM)).toBe(action === 'keep');
+    vi.advanceTimersByTime(600);
+    snapshot(adapter);
+    expect({ attempts: bookMsgs(sent, 'subscribe').length, readable: !!adapter.getBookForFill(SYM) })
+      .toEqual(action === 'keep' ? { attempts: 2, readable: true } : { attempts: 1, readable: false });
+    if (action === 'unsubscribe') {
+      vi.advanceTimersByTime(60_000);
+      expect(adapter.getIntentReasons(SYM)).toEqual(['open']);
+      expect(await adapter.restoreIntent('audit')).toBe(0);
+      expect(sent.filter((m) => m.method === 'subscribe' && m.params.channel === 'ticker')).toHaveLength(1);
+    }
+  });
+
+  it.each([false, true])('honors demand withdrawal during a deferred channel revert (release=%s)', (release) => {
+    vi.useFakeTimers();
+    const { adapter, sent } = makeAdapter();
+    adapter.addIntentReason('crypto_spot', SYM, 'open');
+    adapter.subscribeToSymbols([SYM]);
+    const frequency = { currentChannel: 'book', classification: 'normal', bookRevertTimer: null };
+    adapter.tickFrequencyData.set(SYM, frequency);
+    adapter.scheduleBookChannelRevert(SYM);
+    expect(frequency.bookRevertTimer).not.toBeNull();
+    if (release) expect(adapter.releaseIntentReason('crypto_spot', SYM, 'open')).toBe(true);
+
+    vi.advanceTimersByTime(adapter.BOOK_REVERT_DELAY_MS);
+    expect(frequency.bookRevertTimer).toBeNull();
+    expect(bookMsgs(sent, 'subscribe')).toHaveLength(release ? 1 : 2);
+    expect(sent.filter((m) => m.method === 'subscribe' && m.params.channel === 'ticker')).toHaveLength(release ? 1 : 2);
+  });
+
+  it('resumes automatic recovery when fresh demand follows the first mismatch after withdrawal', () => {
+    vi.useFakeTimers();
+    const { adapter, sent } = makeAdapter();
+    adapter.addIntentReason('crypto_spot', SYM, 'open');
+    adapter.subscribeToSymbols([SYM]);
+    snapshot(adapter);
+    expect(adapter.releaseIntentReason('crypto_spot', SYM, 'open')).toBe(true);
+    badDelta(adapter);
+    vi.advanceTimersByTime(600);
+    expect(bookMsgs(sent, 'subscribe')).toHaveLength(1);
+    expect(adapter.getBookForFill(SYM)).toBeNull();
+
+    adapter.addIntentReason('crypto_spot', SYM, 'open');
+    vi.advanceTimersByTime(600);
+    expect(bookMsgs(sent, 'subscribe')).toHaveLength(2);
+    expect(adapter.getBookForFill(SYM)).toBeNull();
+    snapshot(adapter);
+    expect(adapter.getBookForFill(SYM)).not.toBeNull();
+  });
+
   it.each([false, true])('retries a rejected startup book independently of ticker ACK (ack=%s)', async (ack) => {
     vi.useFakeTimers();
     const { adapter, sent } = makeAdapter();
@@ -1014,6 +1169,7 @@ describe('#1226 — bounded operator re-check roster', () => {
     expect(adapter.getBookIntegrityCounters(true).bySymbol.find((row: any) => row.symbol === SYM).lastOperatorRecheck)
       .toMatchObject({ memberId: 'sol', accountId: 'account-b', outcome: rekey ? 'resync_mapping_refused' : 'snapshot_verified' });
     expect(!!adapter.getBookForFill(SYM)).toBe(!rekey);
+    await vi.dynamicImportSettled();
   });
 
   it('returns an empty roster and refuses an eligible member on a closed socket without reading precision', async () => {
@@ -1059,8 +1215,9 @@ describe('#1226 — ordinary start with real boot custody', () => {
     ['SIGINT', false],
   ] as const)('runs the index signal owner and waits for archive handoff (%s, suspect=%s)', async (signal, suspect) => {
     const root = await mkdtemp(join(tmpdir(), 'dt-kraken-signal-owner-'));
-    h.alertFile = join(root, 'system-alerts.jsonl');
-    const custody = `${h.alertFile}.book-trust-fleet.json`;
+    const ledger = join(root, 'system-alerts.jsonl');
+    h.alertFile = ledger;
+    const custody = `${ledger}.book-trust-fleet.json`;
     const handoff = join(root, 'handoff.json');
     const { adapter } = makeAdapter({ connected: false });
     adapter.bookFleetMode = 'closed';
@@ -1070,6 +1227,8 @@ describe('#1226 — ordinary start with real boot custody', () => {
     });
     try {
       await adapter.start();
+      expect(adapter.bookFleetOwner?.ledger).toBe(ledger);
+      expect(JSON.parse(await readFile(custody, 'utf8'))).toMatchObject({ clean: false, bootId: adapter.bookFleetOwner.bootId });
       adapter.subscribeToSymbols([SYM]);
       snapshot(adapter);
       expect(adapter.getBookForFill(SYM)).not.toBeNull();
