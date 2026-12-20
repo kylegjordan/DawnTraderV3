@@ -1395,3 +1395,7 @@
 | 2026-12-20T20:29Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-20 20:25:59 UTC S9 heartbeat | 1-system-manual/pm/archive/board/2026-12.md (99f9f4a5f) |
 | 2026-12-20T20:29Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 2026-12-20T20:25:59Z S9 heartbeat | 1-system-manual/pm/archive/plan/2026-12.md (99f9f4a5f) |
 | 2026-12-20T20:29Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 2026-12-20T20:25:59Z S9 heartbeat | 1-system-manual/pm/archive/register/2026-12.md (99f9f4a5f) |
+| 2026-12-20T21:35Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-20 21:34:00 UTC S9 heartbeat | 1-system-manual/pm/archive/board/2026-12.md (a6c5ed290) |
+| 2026-12-20T21:36Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 1584315769141993565 | 1-system-manual/pm/archive/plan/2026-12.md (a6c5ed290) |
+| 2026-12-20T21:36Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1584315769141993565 | 1-system-manual/pm/archive/register/2026-12.md (a6c5ed290) |
+| 2026-12-20T21:39Z | plan | Recorded INFRA row 77 scope approval, start of the evidence audit and protected Token Watch follow-up return | 1584315769141993565 | - |
