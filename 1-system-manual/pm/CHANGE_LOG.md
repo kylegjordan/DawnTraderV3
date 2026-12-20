@@ -1342,3 +1342,12 @@
 | 2026-12-20T11:27Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 1584166630207004683 | 1-system-manual/pm/archive/register/2026-12.md (82f51887b) |
 | 2026-12-20T11:27Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1584166630207004683 | 1-system-manual/pm/archive/register/2026-12.md (82f51887b) |
 | 2026-12-20T11:28Z | plan | Record NEW Step 3 completion, ANALYST review dispatch and INFRA W51 and Token Watch return gates in the existing order | 5359d654d / 1584170352706199706 / 1584160574114373733 / 1584166630207004683 | - |
+| 2026-12-20T12:28Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-20T12:26:22Z S9 heartbeat | 1-system-manual/pm/archive/board/2026-12.md (2b699b4d7) |
+| 2026-12-20T12:29Z | note | S9 heartbeat board updated for W51 review, NEW dispatch, ANALYST A5 offline ruling and P10 custody/timing holds | 2b699b4d7 | - |
+| 2026-12-20T12:29Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude (CC-B) | 50618156881 | 1-system-manual/pm/archive/register/2026-12.md (2b699b4d7) |
+| 2026-12-20T12:29Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 1584170352706199706 | 1-system-manual/pm/archive/register/2026-12.md (2b699b4d7) |
+| 2026-12-20T12:29Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1584181766921519257 | 1-system-manual/pm/archive/register/2026-12.md (2b699b4d7) |
+| 2026-12-20T12:29Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § 2. Order per session | 1584181766921519257 | 1-system-manual/pm/archive/plan/2026-12.md (2b699b4d7) |
+| 2026-12-20T12:31Z | plan | Record S9 Step 4 dispatch pickup, A5 offline ruling, and W51 and P10 next gates in the existing plan order | 1584181766921519257 | - |
+| 2026-12-20T12:43Z | plan | Record Token Watch offline reviewer pass and the unused candidate. Next timing follows the natural run checks and custody decision. | 1584189290626154558 | - |
+| 2026-12-20T12:50Z | plan | Record NEW offline review dispatch after the mirror refresh and INFRA acceptance of the planned row 113 cleanup responsibility | 1584190909745070172 | - |
