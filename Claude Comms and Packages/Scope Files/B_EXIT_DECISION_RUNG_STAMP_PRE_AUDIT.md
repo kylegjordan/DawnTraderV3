@@ -133,7 +133,69 @@ The existing `b-class-leg-fill-mode-engine.test.ts:359–405,489–503` supplies
 
 **Controls added by the 22:25:17 UTC ruling.** The current timeout/ratcheted-stop test at `b-class-leg-fill-mode-engine.test.ts:489–503` books the timeout and refuses the stop on missing bid size. Keep it and add a separate pair in which both trades commit with `trailing_stop_hit`. Only the price stop carries a rung. The test must fail if attribution comes from the shared close reason. Coltrane also ran seven synthetic checks on the pinned old outage parser, including acceptance of an additive field and rejection of wrong-mode and malformed core data. The old parser validates required fields and specific existing optional fields before retaining the hit (`active-execution-engine.ts:1064–1089`). The remaining proof tests both reader versions and booking of an otherwise valid protective hit when the new optional attribution is missing or invalid. Row 112 owns the exact quote receipt and clock. The reviewer acceptance of the identity join concerns its method and requires separate access for a read.
 
-**Historical receipt limit.** OLD and INFRA checked their retained sources (Discord `1583613656124362813` and `1583613867102175377`) and did not find an original attempt linked to any of these three IDs. Draft `step2-historical-identity-draft.sql` in the row 113 evidence store (SHA-256 `23892acfba91e4ae61434bd055f677cb52abdc0fe30468dfef69b63f04a6e8d7`) is prepared for separate read clearance and remains unexecuted. Even a matching terminal event would establish identity only. Record unavailable attempt links as corroboration gaps and use the proposed fixtures below for branch discrimination.
+**Historical receipt limit.** OLD and INFRA checked their retained sources (Discord `1583613656124362813` and `1583613867102175377`) and did not find an original attempt linked to any of these three IDs. Draft `step2-historical-identity-draft.sql` in the row 113 evidence store (SHA-256 `23892acfba91e4ae61434bd055f677cb52abdc0fe30468dfef69b63f04a6e8d7`) is prepared for separate read clearance and remains unexecuted against historical data. Even a matching terminal event would establish identity only. Record unavailable attempt links as corroboration gaps and use the proposed fixtures below for branch discrimination.
+
+### A5 review preparation and baseline run index · 2026-12-20 UTC
+
+Coltrane at 08:56:10 UTC approved the isolated fixture plan at d480c31420377ce7351f6858764cc1d242ea6ad8 in response to Discord 1584131890238201957. CI 50602226001 passed all four jobs. The implementation-dependent P1–P5 fixtures remain unrun. Step 2 and the study freeze remain open.
+
+| Run | Scope and UTC | Expected and observed | Raw receipt in DawnTrader-evidence/row113 |
+|---|---|---|---|
+| R113-B04 | 09:31:39.533–09:31:40.966, pinned A5 SQL on a synthetic in-memory PostgreSQL 17.5 schema (PGlite 0.3.15). No staging session. | 7 of 7 expected outcomes over five seeded scenarios and two deliberately relaxed query controls. Three eligible rows and inclusive lower bounds matched. Missing or null-position events stayed open. Wrong mode, unrelated trade ID, nonterminal type, excluded upper bound, and wrong close data were excluded. Two events for the same position kept the link ambiguous and a third was capped. The relaxed cap and inclusive upper-bound variants each admitted their planted negative control. | R113-B04-a5-synthetic.json SHA-256 99115ccfca27d7c3959c2d594b9fab50504c91596207b6368e8a561a8667e037. Runner step2-a5-synthetic-control.mjs SHA-256 6d99e949b33e3deb5dca15114417e32af22d8453d4248f9cd3fcebbbf3c3ffb3. |
+| R113-B05 | 09:32:05.221–09:32:17.616 at 1ff83989ae9246bf3d234a40e461b0dd4dac9179 with runtime and test files byte-identical to code pin 507d47a8d. Existing TEC parity, PL3 outage, PL5 boot wait, and PL7 latch suites. | 81 of 81 existing tests passed across four files (32, 30, 9 and 10 tests respectively). PL3 overlaps the prior baseline. The new winning-rung and committed attribution assertions are outside this run. | R113-B05-existing-engine-controls.txt SHA-256 0347f6a31eb137b8ddb01a0b34314d37926458e56bcb5d86ce6e938f12cacd7e. Exact invocation in R113-B05-command.txt. |
+
+INFRA at 09:30:51 UTC (Discord 1584141019828588607) identified the existing staging dt-sql / dt_reader as an eligible route pending exact review, approved custody and a cleared slot. The database map shows unique closed-trade ID and indexed event trade ID, without a verified composite index for event type and time. The two-row limit caps returned events. It does not bound the number considered by the planner. R113-B04 demonstrates query behavior on synthetic data. It supplies neither serving-plan evidence nor an original attempt link.
+
+**Proposed EXPLAIN-only gate for review.** When separately released, use one dt-sql connection, one read-only transaction and one EXPLAIN (ANALYZE FALSE, FORMAT JSON) of the exact sealed query. Proposed local limits are statement_timeout 3s and lock_timeout 500ms inside that transaction, stricter than the checked-in wrapper's 60s statement limit. Roll back and close the connection. Require fresh same-window INFRA reader and pool clearance with no competing protected work, including P10 and 124b. Require the exact closed-row unique-ID lookup and indexed event trade-ID lookup with per-ID time, type and row-cap filters. Small ordering of the fixed result population is expected. Hold on a broad scan, broad sort, failed role or pool check, lock, timeout or inconclusive plan. Do not retry in the slot. Keep EXPLAIN output that exposes predicates or IDs in the protected destination. A satisfactory estimate licenses no data retrieval without its own release. Stop if exact-key access is absent or evidence cannot establish the expected bound.
+
+**Custody proposal for INFRA and PM.** Use the owner evidence directory DawnTrader-evidence/row113 with a restricted readback subdirectory for actual results only after verifying its access controls. ANALYST is proposed raw receipt custodian. INFRA confirms the source retention, destination ACL and retention under the governing evidence policy before opening any slot, and PM confirms timing. Retain the protected receipt for the approved review lifecycle and record its applicable retention in the slot paperwork. Share only redacted plans, counts and case-level dispositions outside that route. The three historical position links and original attempts remain open.
+
+**Reviewer copy of the proposed SELECT.** Local inverse redaction recovered byte-identical SHA-256 23892acfba91e4ae61434bd055f677cb52abdc0fe30468dfef69b63f04a6e8d7. The 15 substitutions are three IDs, three symbols, and nine timestamps shifted by a common interval, preserving their precision, order and each window length. No expressions, predicates, limits or projection changed. This copy is for review. The exact plan must be checked with the sealed input only after approval.
+
+```sql
+-- Row 113 baseline identity draft. Offline preparation only. Execution needs a cleared route and window.
+-- Time bounds are retained process or deploy brackets. They do not prove an original decision.
+-- Three exact closed rows maximum. Two time-bounded terminal event matches per trade ID maximum.
+WITH candidates(label, trade_id, symbol, asset_class, close_reason, expected_close, lower_bound, upper_bound) AS (
+  VALUES
+    ('crypto_stop', '00000000-0000-4000-8000-000000000001', 'FIXCR/USD', 'crypto_spot', 'stop_hit',
+     TIMESTAMPTZ '2029-08-03 16:08:52.016+00', TIMESTAMPTZ '2029-08-03 15:15:11+00', TIMESTAMPTZ '2029-08-03 16:23:40+00'),
+    ('xstock_stop', '00000000-0000-4000-8000-000000000002', 'FIXXS/USD', 'xstock_spot', 'stop_hit',
+     TIMESTAMPTZ '2029-06-15 00:02:47.144+00', TIMESTAMPTZ '2029-06-15 00:02:33.231+00', TIMESTAMPTZ '2029-06-15 00:54:06.306+00'),
+    ('operator_close', '00000000-0000-4000-8000-000000000003', 'FIXOP/USD', 'xstock_spot', 'manual_stop',
+     TIMESTAMPTZ '2029-08-09 23:02:13.747+00', TIMESTAMPTZ '2029-08-09 21:03:45+00', TIMESTAMPTZ '2029-08-10 01:40:33+00')
+)
+SELECT candidate.label,
+       candidate.trade_id,
+       trade.id IS NOT NULL AS matched_paper_row,
+       trade.closed_at,
+       events.terminal_event_count_capped,
+       events.terminal_events
+FROM candidates AS candidate
+LEFT JOIN public.closed_trades AS trade
+  ON trade.id = candidate.trade_id
+ AND trade.mode = 'paper'
+ AND trade.symbol = candidate.symbol
+ AND trade.asset_class::text = candidate.asset_class
+ AND trade.close_reason = candidate.close_reason
+ AND trade.closed_at = candidate.expected_close
+LEFT JOIN LATERAL (
+  SELECT count(*) AS terminal_event_count_capped,
+         jsonb_agg(jsonb_build_object('id', event.id, 'positionId', event.position_id, 'at', event.timestamp)
+                   ORDER BY event.timestamp, event.id) AS terminal_events
+  FROM (
+    SELECT log.id, log.position_id, log.timestamp
+    FROM public.active_trade_logs AS log
+    WHERE log.trade_id = trade.id
+      AND log.event_type = 'position_closed'
+      AND log.timestamp >= candidate.lower_bound
+      AND log.timestamp < candidate.upper_bound
+    ORDER BY log.timestamp, log.id
+    LIMIT 2
+  ) AS event
+) AS events ON true
+ORDER BY candidate.label;
+```
 
 ## 2. Plan derived from the audit
 
