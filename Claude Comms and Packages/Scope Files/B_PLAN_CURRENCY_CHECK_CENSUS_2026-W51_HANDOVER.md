@@ -2,9 +2,9 @@
 
 The W51 alert `300a8400-13f3-4bce-bf9b-cd565f26845b` graded `5df5d315befbc18f368c1679de4ecf8f01ba3451` against `b972a9e1c6b018c3ad0914f4f8458959c1757570`. The staging census placed 526 of 529 open issues. The replay matched the sealed worklist on that population. The alert and sealed file preserve which report rows were new that week.
 
-## Issue dispositions
+## THE SETS
 
-The three unplaced issues and the placed issue awaiting an owner were handed over on December 17. INFRA also received the updated classification of the W50 follow-up. [Discord handover](https://discord.com/channels/1517593423589282044/1517593423589282044/1583118337817321555)
+The three unplaced issues and the placed issue awaiting an owner were handed over 2026-12-17. INFRA also received the updated classification of the W50 follow-up. [Discord handover](https://discord.com/channels/1517593423589282044/1517593423589282044/1583118337817321555)
 
 | Issue | Recipient | Disposition |
 | --- | --- | --- |
