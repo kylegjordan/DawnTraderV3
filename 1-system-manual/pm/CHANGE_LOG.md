@@ -1382,3 +1382,10 @@
 | 2026-12-20T17:30Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 1584257215773282325 | 1-system-manual/pm/archive/plan/2026-12.md (29c40108f) |
 | 2026-12-20T17:30Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1584257215773282325 | 1-system-manual/pm/archive/register/2026-12.md (29c40108f) |
 | 2026-12-20T17:31Z | plan | INFRA item 1 updates P10 natural checks to 18:02:44 and 18:12 UTC. Item 6 stays open after Coltrane returned the row 78 Step 11 wording for correction. | 1584257215773282325 | - |
+| 2026-12-20T18:31Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-20 18:29 UTC S9 heartbeat | 1-system-manual/pm/archive/board/2026-12.md (1573a4d36) |
+| 2026-12-20T18:32Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 1584272328379080939 | 1-system-manual/pm/archive/plan/2026-12.md (1573a4d36) |
+| 2026-12-20T18:32Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1584272328379080939 | 1-system-manual/pm/archive/register/2026-12.md (1573a4d36) |
+| 2026-12-20T18:32Z | plan | INFRA item 1 updates P10 natural checks to 19:03:46 and 19:12 UTC. Item 6 Step 11 passed review and waits for exact successor verification and shared placement. | 1584272328379080939 | - |
+| 2026-12-20T18:46Z | batch-close | INFRA row 78 Step 11 placed and closed at 52642e9cb. Keep #1254 and individual assignments 27–30 under KD-16. | 1584280564867932201 | - |
+| 2026-12-20T18:46Z | plan | INFRA resumed the next approved independent item, row 77 Step 1, while protecting P10, 19b and row 19c returns. | 1584280564867932201 | - |
+| 2026-12-20T18:47Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Interrupted and open batches | 1584280564867932201 | 1-system-manual/pm/archive/plan/2026-12.md (52642e9cb) |
