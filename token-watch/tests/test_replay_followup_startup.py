@@ -3,12 +3,14 @@
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
-from io import StringIO
+from io import BytesIO, StringIO
 import json
 import os
 from pathlib import Path
+import signal
 import sys
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
@@ -20,6 +22,64 @@ NOW = datetime(2026, 12, 18, 10, 20, tzinfo=timezone.utc)
 
 
 class ReplayCoverageTest(unittest.TestCase):
+    def test_observer_kills_only_a_still_parked_synthetic_child_after_sealing(self):
+        import observe_followup_replay as observer
+
+        normal_unit = "token-watch-p10-replay-0123456789abcdef.service"
+        kill_unit = "token-watch-p10-replay-short-kill-0123456789abcdef.service"
+        identity = dict(pid=20, start_ticks=1024, boot_id="a" * 32, invocation_id="b" * 32,
+                        cgroup_inode=30, oom=0, oom_kill=0)
+        cases = ((normal_unit, False, False), (kill_unit, True, False),
+                 (kill_unit, True, True), (normal_unit, True, False), (kill_unit, False, False))
+        for unit, short_kill, changed in cases:
+            with self.subTest(unit=unit, short_kill=short_kill, changed=changed), TemporaryDirectory() as root:
+                path = Path(root)
+                parked = dict(identity, cgroup=f"/system.slice/{unit}")
+                args = SimpleNamespace(unit=unit, invocation=parked["invocation_id"], pid=parked["pid"],
+                                       synthetic_short_kill=short_kill, parked_witness=path / "parked.json",
+                                       unit_output=path / "output", receipt=path / "startup",
+                                       launch=path / "launch.json", terminal_barrier=path / "terminal.json")
+                args.parked_witness.write_text(json.dumps(parked), encoding="utf-8")
+                signals = []
+
+                def send(pidfd, number):
+                    self.assertEqual(pidfd, 7)
+                    if signals:
+                        sealed = json.loads(args.terminal_barrier.read_text(encoding="utf-8"))
+                        self.assertEqual(sealed["receipt_sha256"], "c" * 64)
+                        self.assertEqual(sealed["pid"], parked["pid"])
+                    else:
+                        self.assertFalse(args.terminal_barrier.exists())
+                    signals.append(number)
+
+                def read_witness(*_):
+                    if changed and args.terminal_barrier.exists():
+                        return dict(parked, start_ticks=1025)
+                    return dict(parked)
+
+                with (patch.object(observer, "open_regular", return_value=BytesIO(observer.READY)),
+                      patch.object(observer, "read_witness", side_effect=read_witness) as witness,
+                      patch.object(observer, "await_terminal_marker", return_value={"monotonic_ns": 20}),
+                      patch.object(observer, "terminal_witness", return_value=dict(parked)),
+                      patch.object(observer, "receipt_identity", return_value={"receipt_sha256": "c" * 64}),
+                      patch.object(observer.os, "pidfd_open", return_value=7, create=True),
+                      patch.object(observer.os, "close"),
+                      patch.object(observer.signal, "SIGKILL", 9, create=True),
+                      patch.object(observer.signal, "SIGCONT", 18, create=True),
+                      patch.object(observer.signal, "pidfd_send_signal", side_effect=send, create=True)):
+                    if (unit == kill_unit) != short_kill:
+                        with self.assertRaisesRegex(ValueError, "unit name"):
+                            observer.observe(args)
+                        witness.assert_not_called()
+                        self.assertEqual(signals, [])
+                    elif changed:
+                        with self.assertRaisesRegex(ValueError, "changed after the terminal receipt"):
+                            observer.observe(args)
+                        self.assertEqual(signals, [signal.SIGCONT])
+                    else:
+                        observer.observe(args)
+                        self.assertEqual(signals, [signal.SIGCONT, signal.SIGKILL if short_kill else signal.SIGCONT])
+
     def test_exact_coverage_exit_includes_witnessed_boundaries(self):
         from grade_followup_replay_coverage import main
 

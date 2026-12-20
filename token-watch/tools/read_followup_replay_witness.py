@@ -14,6 +14,7 @@ import sys
 
 
 UNIT_PATTERN = r"token-watch-p10-replay-[0-9a-f]{16}\.service"
+SHORT_KILL_UNIT_PATTERN = r"token-watch-p10-replay-short-kill-[0-9a-f]{16}\.service"
 PROC = Path("/proc")
 CGROUP_ROOT = Path("/sys/fs/cgroup")
 BOOT_ID = PROC / "sys/kernel/random/boot_id"
@@ -38,7 +39,7 @@ def unit_properties(unit):
 
 
 def invocation_identity(unit):
-    if not re.fullmatch(UNIT_PATTERN, unit):
+    if not re.fullmatch(f"(?:{UNIT_PATTERN}|{SHORT_KILL_UNIT_PATTERN})", unit):
         raise ValueError("expected a dedicated P10 replay unit")
     return unit_properties(unit)
 

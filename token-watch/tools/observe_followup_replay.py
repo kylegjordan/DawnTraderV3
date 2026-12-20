@@ -11,6 +11,7 @@ from hashlib import file_digest
 import json
 import os
 from pathlib import Path
+import re
 import select
 import signal
 import stat
@@ -19,7 +20,9 @@ import sys
 import time
 
 from grade_followup_replay_coverage import P10_STARTUP_MS, process_identity
-from read_followup_replay_witness import ProcessNotParked, read_witness
+from read_followup_replay_witness import (
+    ProcessNotParked, SHORT_KILL_UNIT_PATTERN, UNIT_PATTERN, read_witness,
+)
 
 
 READY = b"p10-witness ready\n"
@@ -91,6 +94,9 @@ def terminal_witness(read_args, launch_ns):
 
 
 def observe(args):
+    unit_pattern = SHORT_KILL_UNIT_PATTERN if args.synthetic_short_kill else UNIT_PATTERN
+    if not re.fullmatch(unit_pattern, args.unit):
+        raise ValueError("unit name does not match the selected observation mode")
     read_args = (args.unit, args.invocation, args.pid)
     with args.parked_witness.open(encoding="utf-8") as source:
         attested = json.load(source)
@@ -123,7 +129,12 @@ def observe(args):
                 raise ValueError("the process or its counters changed while hashing the terminal receipt")
             emit_record(args.launch, launch)
             emit_record(args.terminal_barrier, {**terminal, **terminal_clock, **receipt})
-            signal.pidfd_send_signal(pidfd, signal.SIGCONT)
+            if args.synthetic_short_kill:
+                if read_witness(*read_args) != terminal:
+                    raise ValueError("the synthetic child changed after the terminal receipt was sealed")
+                signal.pidfd_send_signal(pidfd, signal.SIGKILL)
+            else:
+                signal.pidfd_send_signal(pidfd, signal.SIGCONT)
     finally:
         os.close(pidfd)
 
@@ -133,6 +144,8 @@ def main(argv=None):
     parser.add_argument("--unit", required=True)
     parser.add_argument("--invocation", required=True)
     parser.add_argument("--pid", required=True, type=int)
+    parser.add_argument("--synthetic-short-kill", action="store_true",
+                        help="kill the dedicated synthetic control while parked after the terminal receipt")
     for path in ("parked-witness", "unit-output", "receipt", "launch", "terminal-barrier"):
         parser.add_argument(f"--{path}", required=True, type=Path)
     args = parser.parse_args(argv)
