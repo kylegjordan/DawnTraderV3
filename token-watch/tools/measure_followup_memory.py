@@ -682,7 +682,8 @@ class Sampler:
 
     def write(self, kind: str, _final: bool = False, **extra) -> None:
         import time
-        rec = {"t": round(time.time(), 3), "kind": kind, **self.read(), **extra}
+        rec = {"t": round(time.time(), 3), "monotonic_ns": time.monotonic_ns(),
+               "kind": kind, **self.read(), **extra}
         with self.lock:
             if self.closed:                             # FOLD-2: after close() the fd number may belong to another file
                 return

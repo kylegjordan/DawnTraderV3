@@ -21,6 +21,7 @@ import sys
 P10_HEADROOM_BYTES = 256 * 1024 * 1024
 P10_STARTUP_MS = 120_000
 P10_MAX_GAP_MS = 2_000
+NS_PER_MS = 1_000_000
 UNRECLAIMABLE_STAT_FIELDS = ("anon", "slab_unreclaimable", "kernel_stack", "pagetables")
 PROCESS_FIELDS = ("boot_id", "invocation_id", "pid", "start_ticks", "cgroup", "cgroup_inode")
 
@@ -35,7 +36,17 @@ def timestamp_ms(row, line_number):
     return int(millis)
 
 
-def summarize_coverage(receipt, launch_ms, stop_ms):
+def nonnegative_int(value, label):
+    if type(value) is not int or value < 0:
+        raise ValueError(f"missing or invalid {label}")
+    return value
+
+
+def monotonic_stamp(row, line_number):
+    return nonnegative_int(row.get("monotonic_ns"), f"monotonic timestamp on row {line_number}")
+
+
+def summarize_coverage(receipt, launch, stop, *, read_stamp=timestamp_ms, ticks_per_ms=1):
     start = end = None
     samples = []
     for line_number, line in enumerate(receipt, start=1):
@@ -43,7 +54,7 @@ def summarize_coverage(receipt, launch_ms, stop_ms):
         if not isinstance(row, dict) or end is not None:
             raise ValueError(f"unexpected receipt row {line_number}")
         kind = row.get("kind")
-        stamp = timestamp_ms(row, line_number)
+        stamp = read_stamp(row, line_number)
         if line_number == 1:
             if kind != "start":
                 raise ValueError("capture must begin with a start row")
@@ -56,17 +67,18 @@ def summarize_coverage(receipt, launch_ms, stop_ms):
             end = stamp
         elif kind != "mark":
             raise ValueError(f"unexpected receipt row {line_number}")
-    if start is None or end is None or launch_ms >= stop_ms or not 0 <= launch_ms <= start <= end <= stop_ms:
+    if start is None or end is None or not 0 <= launch <= start <= end <= stop or launch == stop:
         raise ValueError("sampler timestamps must fit within the witnessed process interval")
 
     # Keep marks out of the denominator. The one periodic writer provides
     # the sequence, so reversed timestamps are evidence of a clock problem.
     if samples and (samples[0] < start or samples[-1] > end):
         raise ValueError("periodic sample lies outside the capture interval")
-    boundaries = [launch_ms, *samples, stop_ms]
-    gaps = [right - left for left, right in zip(boundaries, boundaries[1:])]
+    # Round up only the differences. An interval even one tick over the limit fails.
+    boundaries = [launch, *samples, stop]
+    gaps = [(right - left + ticks_per_ms - 1) // ticks_per_ms for left, right in zip(boundaries, boundaries[1:])]
     return {
-        "elapsed_ms": stop_ms - launch_ms,
+        "elapsed_ms": (stop - launch + ticks_per_ms - 1) // ticks_per_ms,
         "sample_count": len(samples),
         "launch_gap_ms": gaps[0],
         "stop_gap_ms": gaps[-1],
@@ -74,16 +86,10 @@ def summarize_coverage(receipt, launch_ms, stop_ms):
     }
 
 
-def nonnegative_int(value, label):
-    if type(value) is not int or value < 0:
-        raise ValueError(f"missing or invalid {label}")
-    return value
-
-
-def summarize_candidate_resources(receipt, launch_ms, stop_ms, terminal_rss_kib):
+def summarize_candidate_resources(receipt, launch_ns, stop_ns, terminal_rss_kib):
     """Grade the resource bounds of one complete candidate capture."""
     lines = list(receipt)
-    coverage = summarize_coverage(lines, launch_ms, stop_ms)
+    coverage = summarize_coverage(lines, launch_ns, stop_ns, read_stamp=monotonic_stamp, ticks_per_ms=NS_PER_MS)
     charges = []
     mark_rss = []
     for line_number, line in enumerate(lines, start=1):
@@ -91,6 +97,12 @@ def summarize_candidate_resources(receipt, launch_ms, stop_ms, terminal_rss_kib)
         stat = row.get("stat")
         if not isinstance(stat, dict):
             raise ValueError(f"missing memory.stat on row {line_number}")
+        events = row.get("events")
+        if not isinstance(events, dict):
+            raise ValueError(f"missing memory.events on row {line_number}")
+        for name in ("oom", "oom_kill"):
+            if nonnegative_int(events.get(name), f"memory.events {name} on row {line_number}") != 0:
+                raise ValueError(f"sampled cgroup recorded {name} on row {line_number}")
         charges.append(sum(nonnegative_int(stat.get(field), f"memory.stat {field} on row {line_number}")
                            for field in UNRECLAIMABLE_STAT_FIELDS))
         if row["kind"] == "mark":
@@ -151,7 +163,20 @@ def read_candidate_receipt(path, terminal):
         return blob
 
 
-def bind_unit_exit(terminal, wait_log):
+def bind_unit_exit(terminal, wait_log, outcome):
+    if process_identity(outcome) != process_identity(terminal):
+        raise ValueError("unit outcome names a different process")
+    outcome_ns = nonnegative_int(outcome.get("monotonic_ns"), "reaped monotonic clock")
+    if outcome_ns <= nonnegative_int(terminal.get("monotonic_ns"), "terminal monotonic clock"):
+        raise ValueError("unit outcome was not recorded after the terminal barrier")
+    if (outcome.get("result") != "success"
+            or nonnegative_int(outcome.get("exit_code"), "main exit code") != 0
+            or nonnegative_int(outcome.get("wait_exit_code"), "systemd-run exit code") != 0):
+        raise ValueError("reaped unit outcome does not establish a successful exit")
+    for name in ("oom", "oom_kill"):
+        if nonnegative_int(outcome.get(name), f"reaped {name}") != 0:
+            raise ValueError(f"cgroup recorded {name} through process exit")
+
     unit = terminal["cgroup"].rpartition("/")[2]
     lines = wait_log.splitlines()
     unit_line = [line for line in lines if line.startswith("Running as unit: ")]
@@ -182,18 +207,19 @@ def grade_candidate_capture(path, launch, terminal):
             raise ValueError(f"cgroup recorded {name} during the invocation")
     launch_ms = nonnegative_int(launch.get("epoch_ms"), "launch epoch milliseconds")
     stop_ms = nonnegative_int(terminal.get("epoch_ms"), "terminal epoch milliseconds")
-    elapsed_ns = (nonnegative_int(terminal.get("monotonic_ns"), "terminal monotonic clock")
-                  - nonnegative_int(launch.get("monotonic_ns"), "launch monotonic clock"))
-    if elapsed_ns <= 0 or abs((stop_ms - launch_ms) * 1_000_000 - elapsed_ns) >= 2_000_000:
+    launch_ns = nonnegative_int(launch.get("monotonic_ns"), "launch monotonic clock")
+    stop_ns = nonnegative_int(terminal.get("monotonic_ns"), "terminal monotonic clock")
+    elapsed_ns = stop_ns - launch_ns
+    if elapsed_ns <= 0 or abs((stop_ms - launch_ms) * NS_PER_MS - elapsed_ns) >= 2 * NS_PER_MS:
         raise ValueError("elapsed epoch and monotonic clocks disagree")
-    if elapsed_ns > P10_STARTUP_MS * 1_000_000:
+    if elapsed_ns > P10_STARTUP_MS * NS_PER_MS:
         raise ValueError("independent monotonic duration exceeds the startup limit")
 
     # Validate exactly the bytes graded and hashed, even if the source path changes later.
     with TextIOWrapper(BytesIO(read_candidate_receipt(path, terminal)), encoding="utf-8", newline="") as receipt:
         validate_evidence_rows(receipt)
         receipt.seek(0)
-        return summarize_candidate_resources(receipt, launch_ms, stop_ms, terminal.get("rss_kib"))
+        return summarize_candidate_resources(receipt, launch_ns, stop_ns, terminal.get("rss_kib"))
 
 
 def main(argv=None):
@@ -206,14 +232,15 @@ def main(argv=None):
     mode.add_argument("--candidate-witness", type=Path, nargs=2, metavar=("LAUNCH", "TERMINAL"),
                       help="grade P10 candidate resources using independently witnessed process evidence")
     parser.add_argument("--unit-wait", type=Path, help="captured C-locale systemd-run --wait output for candidate mode")
+    parser.add_argument("--unit-outcome", type=Path, help="independent same-invocation exit and OOM record after reap")
     args = parser.parse_args(argv)
     if args.max_gap_ms is not None:
         if args.max_gap_ms <= 0 or args.launch_ms is None or args.stop_ms is None:
             parser.error("coverage mode requires --launch-ms, --stop-ms and a positive --max-gap-ms")
-        if args.unit_wait is not None:
-            parser.error("use --unit-wait only with --candidate-witness")
-    elif args.launch_ms is not None or args.stop_ms is not None or args.unit_wait is None:
-        parser.error("candidate mode requires --unit-wait and reads its bounds from the witness records")
+        if args.unit_wait is not None or args.unit_outcome is not None:
+            parser.error("use --unit-wait and --unit-outcome only with --candidate-witness")
+    elif any(value is not None for value in (args.launch_ms, args.stop_ms)) or not (args.unit_wait and args.unit_outcome):
+        parser.error("candidate mode requires --unit-wait and --unit-outcome and reads its bounds from the witnesses")
     try:
         if args.candidate_witness is None:
             with args.receipt.open(encoding="utf-8") as receipt:
@@ -223,7 +250,7 @@ def main(argv=None):
         else:
             launch, terminal = (load_witness(path) for path in args.candidate_witness)
             process_identity(terminal)
-            terminal = bind_unit_exit(terminal, args.unit_wait.read_text(encoding="utf-8"))
+            terminal = bind_unit_exit(terminal, args.unit_wait.read_text(encoding="utf-8"), load_witness(args.unit_outcome))
             result = grade_candidate_capture(args.receipt, launch, terminal)
     except (ArithmeticError, OSError, ValueError, KeyError) as exc:
         print(f"replay evidence refused: {exc}", file=sys.stderr)

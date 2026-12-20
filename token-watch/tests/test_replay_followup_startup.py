@@ -66,27 +66,32 @@ class ReplayCoverageTest(unittest.TestCase):
                                1000, 1200)
 
     def test_candidate_requires_same_process_and_exact_receipt(self):
-        from grade_followup_replay_coverage import grade_candidate_capture, P10_HEADROOM_BYTES
+        from grade_followup_replay_coverage import grade_candidate_capture, P10_HEADROOM_BYTES, summarize_coverage
         from replay_followup_startup import EVIDENCE_COUNTERS, STARTUP_MARKS
 
         counters = {group: dict.fromkeys(fields, 0) for group, fields in EVIDENCE_COUNTERS.items()}
         sampled = dict(memory_current=1200, memory_peak=2400, **counters)
-        rows = [dict(sampled, kind="start", t=1)]
-        rows.extend(dict(sampled, kind="mark", t=1.1, stage=stage, ru_maxrss_kib=100)
+        rows = [dict(sampled, kind="start", t=1, monotonic_ns=10_000_000_010)]
+        rows.extend(dict(sampled, kind="mark", t=1.1, monotonic_ns=10_100_000_000, stage=stage, ru_maxrss_kib=100)
                     for stage in STARTUP_MARKS)
-        rows.append(dict(sampled, kind="sample", t=1.2))
-        rows.append(dict(sampled, kind="end", t=1.3, joined=True, thread_alive=True, thread_error=None))
+        rows.append(dict(sampled, kind="sample", t=1.2, monotonic_ns=10_200_000_000))
+        rows.append(dict(sampled, kind="end", t=1.3, monotonic_ns=10_299_999_990,
+                         joined=True, thread_alive=True, thread_error=None))
         identity = dict(pid=20, start_ticks=1024, boot_id="a" * 32, invocation_id="b" * 32,
                         cgroup="/fixture", cgroup_inode=30, oom=0, oom_kill=0)
         launch = dict(identity, epoch_ms=1000, monotonic_ns=10_000_000_000)
         with TemporaryDirectory() as root:
             path = Path(root) / "startup.jsonl"
-            blob = "".join(json.dumps(dict(row, seq=index)) + "\n" for index, row in enumerate(rows, 1)).encode()
-            path.write_bytes(blob)
-            info = path.stat()
-            terminal = dict(identity, epoch_ms=1300, monotonic_ns=10_300_000_000, result="success",
+
+            def seal(capture, epoch_ms=1300, monotonic_ns=10_300_000_000):
+                blob = "".join(json.dumps(dict(row, seq=index)) + "\n" for index, row in enumerate(capture, 1)).encode()
+                path.write_bytes(blob)
+                info = path.stat()
+                return dict(identity, epoch_ms=epoch_ms, monotonic_ns=monotonic_ns, result="success",
                             exit_code=0, rss_kib=120, receipt_dev=info.st_dev, receipt_inode=info.st_ino,
                             receipt_size=info.st_size, receipt_sha256=sha256(blob).hexdigest())
+
+            terminal = seal(rows)
             self.assertTrue(grade_candidate_capture(path, launch, terminal)["adequate"])
             at_limit = dict(terminal, rss_kib=P10_HEADROOM_BYTES // 1024)
             self.assertFalse(grade_candidate_capture(path, launch, at_limit)["adequate"])
@@ -94,25 +99,59 @@ class ReplayCoverageTest(unittest.TestCase):
                 grade_candidate_capture(path, launch, dict(terminal, start_ticks=1025))
             with self.assertRaisesRegex(ValueError, "recorded oom_kill"):
                 grade_candidate_capture(path, launch, dict(terminal, oom_kill=1))
-            path.write_bytes(blob.replace(b"2400", b"3400", 1))
+            path.write_bytes(path.read_bytes().replace(b"2400", b"3400", 1))
             with self.assertRaisesRegex(ValueError, "does not bind these receipt bytes"):
                 grade_candidate_capture(path, launch, terminal)
+            for name in ("oom", "oom_kill"):
+                contradictory = [*rows[:-2], dict(rows[-2], events={**counters["events"], name: 1}), rows[-1]]
+                bad_terminal = seal(contradictory)
+                with self.assertRaisesRegex(ValueError, f"sampled cgroup recorded {name}"):
+                    grade_candidate_capture(path, launch, bad_terminal)
+            missing_clock = [*rows[:-2], {key: value for key, value in rows[-2].items() if key != "monotonic_ns"}, rows[-1]]
+            bad_terminal = seal(missing_clock)
+            with self.assertRaisesRegex(ValueError, "missing or invalid monotonic timestamp"):
+                grade_candidate_capture(path, launch, bad_terminal)
+
+            # The endpoint clocks agree. A transient wall-clock step hides the interior gap.
+            first = dict(rows[-2], t=1.9, monotonic_ns=10_900_000_000)
+            second = dict(rows[-2], t=3.45, monotonic_ns=12_900_000_000)
+            third = dict(rows[-2], t=5.0, monotonic_ns=14_500_000_000)
+            end = dict(rows[-1], t=5.9, monotonic_ns=14_900_000_000)
+            shifted = [*rows[:-2], first, second, third, end]
+            exact = seal(shifted, 6000, 15_000_000_000)
+            self.assertTrue(grade_candidate_capture(path, launch, exact)["adequate"])
+            for gap_ns, expected_ms in ((2_000_000_001, 2001), (2_550_000_000, 2550)):
+                shifted[-3] = dict(second, monotonic_ns=first["monotonic_ns"] + gap_ns)
+                shifted_terminal = seal(shifted, 6000, 15_000_000_000)
+                grade = grade_candidate_capture(path, launch, shifted_terminal)
+                with path.open(encoding="utf-8") as old_clock_receipt:
+                    self.assertLessEqual(summarize_coverage(old_clock_receipt, 1000, 6000)["longest_gap_ms"], 2000)
+                self.assertEqual(grade["longest_gap_ms"], expected_ms)
+                self.assertFalse(grade["adequate"])
 
     def test_candidate_wait_requires_clean_exit_from_same_unit(self):
         from grade_followup_replay_coverage import bind_unit_exit
 
-        terminal = dict(cgroup="/system.slice/tw-fixture.service", invocation_id="b" * 32)
+        terminal = dict(pid=20, start_ticks=1024, boot_id="a" * 32, invocation_id="b" * 32,
+                        cgroup="/system.slice/tw-fixture.service", cgroup_inode=30, monotonic_ns=10, oom=0, oom_kill=0)
+        outcome = dict(terminal, monotonic_ns=11, result="success", exit_code=0, wait_exit_code=0)
         prefix = "Running as unit: tw-fixture.service"
         status = "\nFinished with result: success\nMain processes terminated with: code=exited/status=0\n"
-        self.assertEqual(bind_unit_exit(terminal, prefix + status)["exit_code"], 0)
-        self.assertEqual(bind_unit_exit(terminal, prefix + "; invocation ID: " + "b" * 32 + status)["exit_code"], 0)
+        self.assertEqual(bind_unit_exit(terminal, prefix + status, outcome)["exit_code"], 0)
+        self.assertEqual(bind_unit_exit(terminal, prefix + "; invocation ID: " + "b" * 32 + status, outcome)["exit_code"], 0)
         for invalid in (prefix.replace("tw-fixture", "tw-other") + status,
                         prefix + "; invocation ID: " + "c" * 32 + status,
                         prefix + status.replace("code=exited/status=0", "code=killed/status=TERM"),
                         prefix + status.replace("result: success", "result: oom-kill"),
                         prefix + status + status):
             with self.assertRaisesRegex(ValueError, "unique successful exit"):
-                bind_unit_exit(terminal, invalid)
+                bind_unit_exit(terminal, invalid, outcome)
+        for fields, reason in (({"invocation_id": "c" * 32}, "different process"),
+                               ({"wait_exit_code": 137}, "successful exit"),
+                               ({"monotonic_ns": 9}, "after the terminal barrier"),
+                               ({"oom_kill": 1}, "through process exit")):
+            with self.assertRaisesRegex(ValueError, reason):
+                bind_unit_exit(terminal, prefix + status, {**outcome, **fields})
 
 
 class StartupReplayTest(unittest.TestCase):
@@ -192,6 +231,7 @@ class StartupReplayTest(unittest.TestCase):
                 rows = [json.loads(line) for line in (arm / "startup.jsonl").read_text(encoding="utf-8").splitlines()]
                 self.assertEqual(tuple(row["stage"] for row in rows if row["kind"] == "mark"), self.runner.STARTUP_MARKS)
                 self.assertEqual(rows[-1]["kind"], "end")
+                self.assertGreater(rows[-1]["monotonic_ns"], rows[0]["monotonic_ns"])
                 self.assertFalse(Path(self.store.LOCK_PATH).exists())
                 if case == "complete":
                     self.assertEqual(result, 0)
