@@ -1446,3 +1446,5 @@
 | 2026-12-21T10:17Z | decision | KD-249 Kyle approves one Token Watch P10 synthetic account rehearsal and directs Close Merge completion | Kyle PM Codex Desktop Dec 21 | - |
 | 2026-12-21T10:23Z | workflow | Close Merge Step 2 audit and implementation plan completed for Coltrane review | KD-243 / KD-249 | - |
 | 2026-12-21T10:52Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | Dec 21 10:50 UTC KD-249 custody checkpoint | 1-system-manual/pm/archive/board/2026-12.md (81fe36e66) |
+| 2026-12-21T11:18Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | Dec 21 11:18 UTC KD-243 Step 3 and KD-249 protected reads | 1-system-manual/pm/archive/board/2026-12.md (c6cd6da3c) |
+| 2026-12-21T11:19Z | note | Close Merge Step 2 cleared and Step 3 started under KD-243. Record Token Watch 11:12 protected read and outstanding rehearsal gates. | 1584527374702219426 | - |
