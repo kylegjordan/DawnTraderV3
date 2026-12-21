@@ -163,4 +163,29 @@ test('one candidate owns the planned close and its records', (t) => {
   const earlyRetirement = commit('Close pre-sprint after separate declaration retirement');
   assert.equal(git('rev-parse', `${earlyRetirement}^{tree}`), git('rev-parse', `${completePresprint}^{tree}`));
   assert.deepEqual(inspect(earlyRetirement, presprintEntry).errors, [missingRetirement]);
+
+  git('reset', '--hard', entry);
+  writePlan([]);
+  write(`${DOCS.scope.dir}/B_XX_SCOPE.md`, 'change-class: hotfix');
+  const hotfixEntry = commit('Independent hotfix entry without a plan row');
+  const note = 'B_XX_COMPLETION_NOTE.md';
+  const writeNote = () => {
+    git('rm', '-q', '--', progressPath);
+    write(`${DOCS.completion_report.dir}/${note}`, '# Hotfix completion note');
+  };
+  writeNote();
+  writeCatalog(note, '—');
+  assert.deepEqual(inspect(commit('Close the hotfix with a note and catalog row'), hotfixEntry).errors, []);
+
+  git('reset', '--hard', hotfixEntry);
+  completeReport();
+  writeCatalog(note, '—');
+  assert.equal(inspect(commit('Hotfix omits the mandatory note'), hotfixEntry).errors[0],
+    'report: expected exactly one matching completion note');
+
+  git('reset', '--hard', hotfixEntry);
+  writeNote();
+  assert.deepEqual(inspect(commit('Hotfix omits the mandatory catalog update'), hotfixEntry).errors, [
+    'catalog: expected one keyed catalog record naming the completion report',
+  ]);
 });

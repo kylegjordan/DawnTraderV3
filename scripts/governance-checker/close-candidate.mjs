@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { cellNamesFile, deMark, findGlobDoc, mapStatus, planRowsByBatch, presprintRows, REPO_ROOT } from './checker.mjs';
+import { cellNamesFile, deMark, findGlobDoc, mapStatus, planRowsByBatch, presprintRows, readDeclaredClass, REPO_ROOT } from './checker.mjs';
 import { batchIdToFileRegex, DOCS, extractLeadingBatchId, PLAN_LINE } from './config.mjs';
 
 const CATALOG_HEADER = '| Batch | Date | Commit Hash | Description | Scope File | Completion Report |';
@@ -56,6 +56,12 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
   git('merge-base', '--is-ancestor', entrySha, parent);
 
   const read = (ref, path) => git('show', `${ref}:${path}`);
+  const list = (ref, path) => git('ls-tree', '-z', '--name-only', `${ref}:${path}`).split('\0');
+  const declared = readDeclaredClass(batch, {
+    scopeNames: () => git('ls-tree', entrySha, '--', DOCS.scope.dir) ? list(entrySha, DOCS.scope.dir) : [],
+    readScope: (path) => read(entrySha, path),
+  });
+  const isHotfix = declared.declared && declared.class === 'hotfix';
   const planRows = (ref) => {
     const plan = read(ref, PLAN_LINE.path);
     const sprint = planRowsByBatch(plan).rows.get(batch);
@@ -69,17 +75,19 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
     };
   };
   const registered = planRows(entrySha).owned;
-  if (registered.length !== 1) throw new Error(`Expected one independently registered owning plan row for ${batch}`);
+  if (registered.length !== 1 && !(isHotfix && registered.length === 0)) {
+    throw new Error(`Expected one independently registered owning plan row for ${batch}`);
+  }
   const [expected] = registered;
   const errors = [];
 
   const completionDir = DOCS.completion_report.dir;
-  const reportNames = (ref) => git('ls-tree', '-z', '--name-only', `${ref}:${completionDir}`).split('\0');
-  const reports = (names) => findGlobDoc(batch, 'completion_report', names).map((path) => basename(path));
-  const parentNames = reportNames(parent), candidateNames = reportNames(candidateSha);
+  const reports = (names) => findGlobDoc(batch, 'completion_report', names).map((path) => basename(path))
+    .filter((name) => !isHotfix || /COMPLETION[_-]NOTE\.md$/i.test(name));
+  const parentNames = list(parent, completionDir), candidateNames = list(candidateSha, completionDir);
   const parentReports = reports(parentNames), candidateReports = reports(candidateNames);
   const [report] = candidateReports;
-  if (candidateReports.length !== 1) errors.push('report: expected exactly one matching completion report');
+  if (candidateReports.length !== 1) errors.push(`report: expected exactly one matching completion ${isHotfix ? 'note' : 'report'}`);
   else if (parentReports.includes(report)) errors.push('report: completion report already exists in the candidate parent');
   else if (!read(candidateSha, `${completionDir}/${report}`).trim()) errors.push('report: completion report is empty');
   const batchName = batchIdToFileRegex(batch);
@@ -90,7 +98,9 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
   const parentPlan = planRows(parent), candidatePlan = planRows(candidateSha);
   if (candidatePlan.observation.length) errors.push('plan: the batch still has an active §5 observation row');
   const oldRows = parentPlan.owned, newRows = candidatePlan.owned;
-  if (oldRows.length !== 1 || newRows.length !== 1 ||
+  if (!expected) {
+    if (oldRows.length || newRows.length) errors.push('plan: hotfix acquired an owning row after the registered entry');
+  } else if (oldRows.length !== 1 || newRows.length !== 1 ||
       oldRows[0].location !== expected.location || newRows[0].location !== expected.location) {
     errors.push(`plan: expected registered ${expected.location} exactly once in parent and candidate`);
   } else {
@@ -107,7 +117,7 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
   }
 
   const catalog = (ref, select) => select(read(ref, DOCS.batch_catalog.path), batch);
-  const registeredAsSection = catalog(entrySha, catalogIndexRows).length === 0 &&
+  const registeredAsSection = !isHotfix && catalog(entrySha, catalogIndexRows).length === 0 &&
     catalog(entrySha, catalogSections).length === 1;
   const selectRecord = registeredAsSection ? catalogSections : catalogIndexRows;
   const oldCatalog = catalog(parent, selectRecord), newCatalog = catalog(candidateSha, selectRecord);
@@ -130,7 +140,7 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
     }
   }
 
-  return { batch, entry: entrySha, candidate: candidateSha, parent, planLocation: expected.location, errors };
+  return { batch, entry: entrySha, candidate: candidateSha, parent, planLocation: expected?.location ?? null, errors };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

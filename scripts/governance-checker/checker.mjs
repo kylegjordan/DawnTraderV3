@@ -566,14 +566,14 @@ export function recentBatchIds(n = 200) {
 // Resolves the scope file from SCOPE_DIR (filename contains the batch-id), parses the
 // `change-class:` marker. Returns { class, declared, scopePath } — class falls back to
 // DEFAULT_CLASS (strictest) when undeclared/missing/unparseable (fail-closed, Langston).
-export function readDeclaredClass(batchId) {
+export function readDeclaredClass(batchId, { scopeNames = () => lsTreeNames(SCOPE_DIR), readScope = showFile } = {}) {
   const re = batchIdToFileRegex(batchId);
   // prefer a file whose name has the batch-id AND looks like a scope (not pre-audit/change-list)
   // .sort() for deterministic selection when a batch has multiple scope files (Langston Step-4 a).
-  const candidates = lsTreeNames(SCOPE_DIR).filter((n) => re.test(n) && /SCOPE/i.test(n)).sort();
+  const candidates = scopeNames().filter((n) => re.test(n) && /SCOPE/i.test(n)).sort();
   if (candidates.length === 0) return { class: DEFAULT_CLASS, declared: false, scopePath: null, reason: 'no-scope-file' };
   for (const name of candidates) {
-    const text = showFile(sjoin(SCOPE_DIR,name));
+    const text = readScope(sjoin(SCOPE_DIR,name));
     if (text === null) continue;
     const m = text.match(CHANGE_CLASS_MARKER);
     if (m) {
