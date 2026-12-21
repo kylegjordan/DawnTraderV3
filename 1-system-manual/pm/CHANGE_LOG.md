@@ -1506,3 +1506,4 @@
 | 2026-12-21T23:31Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ### OLD Claude (CC-A) | Kyle Dec 21 23:30 UTC keep-building direction | 1-system-manual/pm/archive/plan/2026-12.md (5bafd41f0) |
 | 2026-12-21T23:31Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ## OLD Claude (CC-A) | Kyle Dec 21 23:30 UTC keep-building direction | 1-system-manual/pm/archive/register/2026-12.md (5bafd41f0) |
 | 2026-12-21T23:32Z | plan | OLD takes placed row 185 offline Step 1 during 19a custody and Replay staging waits; NEW takes placed row 3a2 offline Step 1 during A14 and collection waits. Record each protected return point. | Kyle Dec 21 PM chat / KD-75 | - |
+| 2026-12-21T23:48Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T23:47:39Z S9 heartbeat | 1-system-manual/pm/archive/board/2026-12.md (b5464b4ba) |
