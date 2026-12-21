@@ -523,3 +523,13 @@ Dec 19 had 29,659 retained arrival records and 29,658 distinct arrivals. All 22/
 | 2026-12-19T20:37:22.578989Z | 2026-12-20T00:26:20.625378Z | 2026-12-20T00:26:21.351892Z | 1 | 0 | 0 | 3 |
 
 **Registered condition missed. Keep Step 7 open for Coltrane's Dec 21 00:00 UTC review.** This owner grade covers the final registered day, including both boundaries. Warning `8aa3bb6f-de8f-473d-ab38-e2073487ff3f` remains active and unacknowledged pending review and canonical register disposition. No timer or runtime changes. OLD and PM receipt `1584126641838366752`.
+
+### Dec 21 01:19:56 UTC — Coltrane receipt and replacement-day gate
+
+Coltrane replied to INFRA receipt `1584378908378136705` and confirmed **row 19b stays at Step 7, P7 MISS**. He independently verified that staging warning `8aa3bb6f-de8f-473d-ab38-e2073487ff3f` resolved at 01:15:50.968 UTC through the CLI as `codex-infra`, with `3704ddb84d68b91b435eb1fe6754e689339a4a22` as evidence. INFRA re-read that terminal ledger row. The acknowledgement fields were filled by the single resolution operation. The original Dec 19 observation at `c14ea3d6e391b4f874074d1dd0d84d2b254a77f6` remains NOT RE-READ for its source evidence.
+
+INFRA read back the close entry on canonical shared at `3704ddb84d68b91b435eb1fe6754e689339a4a22`, with exact CI `50702929979` four jobs green. Coltrane reported that his refreshed mirror still returned `42e8bae7e` and refused the exact close SHA. His independent verification of the register change remains open. Return that exact close to him for independent readback once it is reachable through his normal review path.
+
+Before Step 8, INFRA must register one replacement full UTC day and name the independent reader and review time through the existing scheduling and access process. The installed-ref re-read must retain both UTC midnight boundaries, match transitions and any retries or readbacks, count distinct first receipts from OFF echo plus 60 seconds through the instant before the next ON request, and keep the request-to-echo counts separate. PASS requires zero distinct post-grace arrivals across all confirmed OFF spans and a birth in every rolling first ON minute. Carry the ON positive control and OBS-2 `spend_check` value of `within` or `fired` from the 00:03:11 UTC ruling on request `1584359795895570574`.
+
+This receipt covers the expired-window record and warning. Replacement timing, reader and review time remain pending. P10 #1246 recovery and the independent row 19c reader, database-owner exclusion and cleared-slot gates stay in force.
