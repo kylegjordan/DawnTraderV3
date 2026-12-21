@@ -1486,3 +1486,6 @@
 | 2026-12-21T16:31Z | plan | Reconcile the existing P10 return with OLD's one-file acceptance. Keep INFRA handoff and timing and no order change. | 1584604077587828851 | - |
 | 2026-12-21T17:26Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T17:25:33Z | 1-system-manual/pm/archive/board/2026-12.md (3b1c38db9) |
 | 2026-12-21T17:30Z | plan | Update existing #686 custody return with Coltrane's offline design ruling and INFRA's pending direct account and key request. Work order and staging authority stay as recorded. | 1584621517864706219, 1584622046913241196 | - |
+
+| 2026-12-21T18:31Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T18:30:34Z hourly heartbeat | 1-system-manual/pm/archive/board/2026-12.md (7bb0696b8) |
+| 2026-12-21T18:35Z | plan | Record row 77 offline review, retained-evidence owner returns, #686 verifier checkpoint and next P10 reads in the existing plan and task lists. Work order and staging authority stay as recorded. | 1584632836319879290, 1584634748469256223, c8c179c69 | - |
