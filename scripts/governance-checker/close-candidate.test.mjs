@@ -75,6 +75,18 @@ test('one candidate owns the planned close and its records', (t) => {
   assert.deepEqual(inspect(split).errors, ['catalog: target record report field already matches in the candidate parent']);
 
   git('reset', '--hard', entry);
+  git('rm', '-q', '--', progressPath);
+  commit('Remove the registered progress report before the close');
+  writePlan([sprintRow('B-XX', 'DONE', targetReport)]);
+  write(reportPath, '# Target completion report');
+  writeCatalog(targetReport, 'B_YY_COMPLETION_REPORT.md');
+  const splitConversion = commit('Close candidate with sibling-owned progress removal');
+  assert.equal(git('rev-parse', `${splitConversion}^{tree}`), git('rev-parse', `${complete}^{tree}`));
+  assert.deepEqual(inspect(splitConversion).errors, [
+    `report: registered progress report ${progressReport} was removed before the candidate`,
+  ]);
+
+  git('reset', '--hard', entry);
   writeCatalog(targetReport, '—');
   commit('Pre-existing target catalog entry');
   writeCatalog(targetReport, 'B_YY_COMPLETION_REPORT.md');
@@ -119,6 +131,14 @@ test('one candidate owns the planned close and its records', (t) => {
   completeReport();
   assert.deepEqual(inspect(commit('Candidate leaves a link to the removed report')).errors, [
     'plan: §4 row 7 closure fields still reference a converted progress report',
+  ]);
+
+  git('reset', '--hard', entry);
+  writePlan([sprintRow('B-XX', 'DONE', targetReport)]);
+  writeCatalog(`${targetReport}, previously ${progressReport}`, '—');
+  completeReport();
+  assert.deepEqual(inspect(commit('Catalog leaves a link to the removed report')).errors, [
+    'catalog: target record still references a converted progress report',
   ]);
 
   git('reset', '--hard', entry);

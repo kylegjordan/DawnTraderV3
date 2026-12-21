@@ -10,6 +10,8 @@ Run the test with `node --test scripts/governance-checker/close-candidate.test.m
 
 The preview also reads a hotfix classification from the entry’s declared scope through the existing checker reader. It checks for the short completion note and the exact Batch Index record independently. The unplanned hotfix fixture distinguishes a complete close, a regular report substituted for the note, and the missing catalog update.
 
+The progress-report check now uses the registered entry as well as the candidate's immediate parent. A close fails if an earlier commit removed the registered progress report, even when the final tree is identical to a correctly combined close. It also fails if the target catalog record still points at the replaced report. The focused fixture checks each case separately alongside the complete close.
+
 ## Remaining work for the review candidate
 
 | Surface | Required change and verification |

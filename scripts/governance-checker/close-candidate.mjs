@@ -92,7 +92,13 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
   else if (!read(candidateSha, `${completionDir}/${report}`).trim()) errors.push('report: completion report is empty');
   const batchName = batchIdToFileRegex(batch);
   const progress = (names) => names.filter((name) => batchName.test(name) && /PROGRESS[_-]REPORT/i.test(name));
-  const previousProgress = progress(parentNames);
+  const parentProgress = progress(parentNames);
+  const previousProgress = [...new Set([...progress(list(entrySha, completionDir)), ...parentProgress])];
+  for (const name of previousProgress) {
+    if (!parentProgress.includes(name)) {
+      errors.push(`report: registered progress report ${name} was removed before the candidate`);
+    }
+  }
   if (progress(candidateNames).length) errors.push('report: a matching progress report remains at close');
 
   const parentPlan = planRows(parent), candidatePlan = planRows(candidateSha);
@@ -125,6 +131,9 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
     errors.push('catalog: expected one keyed catalog record naming the completion report');
   } else if (deMark(oldCatalog[0]?.report) === deMark(newCatalog[0].report)) {
     errors.push('catalog: target record report field already matches in the candidate parent');
+  }
+  if (newCatalog.some((row) => previousProgress.some((name) => cellNamesFile(row.report, name)))) {
+    errors.push('catalog: target record still references a converted progress report');
   }
 
   const exceptions = (ref) => exceptionRows(read(ref, EXCEPTIONS_PATH), batch);
