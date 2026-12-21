@@ -1467,3 +1467,10 @@
 | 2026-12-21T13:32Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude (CC-B) | 1584564054813450426 | 1-system-manual/pm/archive/register/2026-12.md (b71ee9a81) |
 | 2026-12-21T13:32Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21 13:31 UTC Entry Gate D dispatch and KD-249 custody | 1-system-manual/pm/archive/board/2026-12.md (b71ee9a81) |
 | 2026-12-21T13:33Z | register | Entry Gate D exact target and fallback passed CI and went to Coltrane. NEW resumed Plan Price Basis Step 2. | 1584564054813450426 | - |
+| 2026-12-21T14:25Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21 14:24 UTC | 1-system-manual/pm/archive/board/2026-12.md (ec27b8b1d) |
+| 2026-12-21T14:27Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | 1584564054813450426 | 1-system-manual/pm/archive/plan/2026-12.md (ec27b8b1d) |
+| 2026-12-21T14:27Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude (CC-B) | 1584564054813450426 | 1-system-manual/pm/archive/register/2026-12.md (ec27b8b1d) |
+| 2026-12-21T14:27Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1584565124063297609 | 1-system-manual/pm/archive/register/2026-12.md (ec27b8b1d) |
+| 2026-12-21T14:27Z | register | Coltrane passed exact Entry Gate D offline target and fallback; shared placement and runtime approvals stay separate. | 1584564054813450426 | - |
+| 2026-12-21T14:27Z | register | KD-249 conditional 14:24 test rehearsal lapsed without custody release. No temporary identity created. | 1584565124063297609 | - |
+| 2026-12-21T14:31Z | register | Independent KD-249 reader requires separate Kyle approval after INFRA and OLD confirmed no existing approved route. | 1584578910585098303 | - |
