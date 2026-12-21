@@ -1474,3 +1474,9 @@
 | 2026-12-21T14:27Z | register | Coltrane passed exact Entry Gate D offline target and fallback; shared placement and runtime approvals stay separate. | 1584564054813450426 | - |
 | 2026-12-21T14:27Z | register | KD-249 conditional 14:24 test rehearsal lapsed without custody release. No temporary identity created. | 1584565124063297609 | - |
 | 2026-12-21T14:31Z | register | Independent KD-249 reader requires separate Kyle approval after INFRA and OLD confirmed no existing approved route. | 1584578910585098303 | - |
+| 2026-12-21T15:09Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T15:09:00Z | 1-system-manual/pm/archive/board/2026-12.md (84a045f7a) |
+| 2026-12-21T15:11Z | workflow | For any observation that blocks deploys, record the significant reason, affected deploys, owner and exact UTC start/cutoff. Track release readiness separately with owner and timed checkpoint. | 2026-12-21T15:09:00Z | - |
+| 2026-12-21T15:29Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T15:27:17Z | 1-system-manual/pm/archive/board/2026-12.md (ee39896e2) |
+| 2026-12-21T15:30Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § 2. Order per session | 1584592355099541537 | 1-system-manual/pm/archive/plan/2026-12.md (ee39896e2) |
+| 2026-12-21T15:30Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1584592355099541537 | 1-system-manual/pm/archive/register/2026-12.md (ee39896e2) |
+| 2026-12-21T15:31Z | plan | Reconcile NEW item 1 and ANALYST item 2a with reviewed Entry Gate D ancestry placement and verified return to Plan Price Basis. Preserve work order and first-transition and staging gates. | 1584592355099541537 | - |
