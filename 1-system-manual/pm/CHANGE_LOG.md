@@ -1434,3 +1434,7 @@
 | 2026-12-21T07:57Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 2026-12-21T07:53:40Z 483f63706 b97e71ed6 | 1-system-manual/pm/archive/plan/2026-12.md (f00512faf) |
 | 2026-12-21T07:57Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 2026-12-21T07:53:40Z 483f63706 b97e71ed6 | 1-system-manual/pm/archive/register/2026-12.md (f00512faf) |
 | 2026-12-21T07:58Z | plan | Record INFRA cohort control and P10 reads with existing returns | 483f63706 | - |
+| 2026-12-21T08:56Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T08:54:11Z | 1-system-manual/pm/archive/board/2026-12.md (1b1fe9734) |
+| 2026-12-21T08:56Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 2026-12-21T08:54:11Z 97dc9dde cc7b990c3 | 1-system-manual/pm/archive/plan/2026-12.md (1b1fe9734) |
+| 2026-12-21T08:56Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 2026-12-21T08:54:11Z 97dc9dde cc7b990c3 | 1-system-manual/pm/archive/register/2026-12.md (1b1fe9734) |
+| 2026-12-21T08:56Z | plan | Record INFRA paired-trade control and P10 reads with existing returns | 97dc9dde | - |
