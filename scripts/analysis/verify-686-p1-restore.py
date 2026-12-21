@@ -54,6 +54,15 @@ def require_directory(path):
     return identity
 
 
+def manifest_object(pairs):
+    fields = {}
+    for name, value in pairs:
+        if name in fields:
+            raise Refusal("duplicate-manifest-key")
+        fields[name] = value
+    return fields
+
+
 def read_manifest(path, expected_digest, observation):
     if not path.is_absolute() or path.resolve(strict=True) != path:
         raise Refusal("invalid-manifest")
@@ -64,7 +73,7 @@ def read_manifest(path, expected_digest, observation):
         require_unchanged(before, path.lstat())
     if not DIGEST.fullmatch(expected_digest) or hashlib.sha256(manifest).hexdigest() != expected_digest:
         raise Refusal("manifest-pin-mismatch")
-    document = json.loads(manifest)
+    document = json.loads(manifest, object_pairs_hook=manifest_object)
     if not ID.fullmatch(observation) or document.get("observation_id") != observation:
         raise Refusal("observation-mismatch")
     rows = document.get("members")
