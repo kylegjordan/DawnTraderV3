@@ -172,3 +172,11 @@ CC_SENDER_MACHINE = {"Push notice", "Heartbeat", "Backup gate", "Crew switch", "
 **Restart remains gated.** The 11-22 recorded recovery was `--now` (receipt `1574174082491088907`). The 11-21 journal summary proves recovery and lacks the helper's notice-linked wait receipt. The first timed case was followed by an automatic restart. Next eligible event is a separately authorized wait-gated restart while Langston is on duty, with the notice matched in the helper and exit 0 after recovery. Step 7 remains open.
 
 **Review placement.** CI `46182588360` on the first candidate failed the xStock trailing fixture in `b65-tec-parity.test.ts`. Shared `5f98bfd179ade573406e693eb1a212b88761ef96` contains the existing fix `f836b2495`, which pins that fixture to its replay clock, and had four green jobs in `46166167215`. This candidate carries the same census and test blobs onto that base.
+
+## Step 7 comms-health receipt — 2026-12-21
+
+Coltrane’s substantive 15:35:20 UTC reply to `1584594066450944073` reached Discord. In that reply he reported one `codex-send` failure on the direct alignment request for NEW and ANALYST because the sender could not read its bot configuration. PM reported relaying the request to both owners through their established desktop threads. INFRA sent the permission readback to PM in `1584596251603640423`.
+
+The installed wrapper invokes `cc-send`. The installed `cc-send` and Discord bridge matched the shared source at `ee39896e2` byte for byte. The bridge loads the CC bot configuration during startup. The Helsinki permission probe showed that the `coltrane` identity could execute the wrapper and read the backend selector. Root could read the CC bot configuration, and `coltrane` was denied. The installed wrapper differs in bytes from the shared wrapper, so the wrapper check establishes observed delegation to `cc-send` only. No configuration contents were read, and no send was retried.
+
+Direct delivery from the reviewer remains unavailable through this path. An eligible end-to-end check requires an approved sender route that keeps the bot credential outside the reviewer. This incident follows a successful review invocation and does not qualify as the still-pending notice-linked natural failure or restart proof. Step 7 remains open.
