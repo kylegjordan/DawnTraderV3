@@ -1480,3 +1480,5 @@
 | 2026-12-21T15:30Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § 2. Order per session | 1584592355099541537 | 1-system-manual/pm/archive/plan/2026-12.md (ee39896e2) |
 | 2026-12-21T15:30Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1584592355099541537 | 1-system-manual/pm/archive/register/2026-12.md (ee39896e2) |
 | 2026-12-21T15:31Z | plan | Reconcile NEW item 1 and ANALYST item 2a with reviewed Entry Gate D ancestry placement and verified return to Plan Price Basis. Preserve work order and first-transition and staging gates. | 1584592355099541537 | - |
+| 2026-12-21T16:15Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21 16:15 UTC PM Desktop KD-250 | 1-system-manual/pm/archive/board/2026-12.md (348e7e5d1) |
+| 2026-12-21T16:16Z | decision | Authorize one private #686 learned-weights backup and restore, with independently authenticated time-limited ANALYST verification; no work-order change | KD-250 | - |
