@@ -1,0 +1,166 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+import { inspectCloseCandidate } from './close-candidate.mjs';
+import { DOCS, PLAN_LINE } from './config.mjs';
+
+test('one candidate owns the planned close and its records', (t) => {
+  const repo = mkdtempSync(join(tmpdir(), 'close-candidate-'));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim();
+  git('init', '-q');
+  git('config', 'user.email', 'close-fixture@example.invalid');
+  git('config', 'user.name', 'Close fixture');
+  git('config', 'core.autocrlf', 'false');
+  const write = (file, contents) => {
+    const path = join(repo, file);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, `${contents}\n`);
+    git('add', '--', file);
+  };
+  const commit = (subject) => {
+    git('commit', '-qm', subject);
+    return git('rev-parse', 'HEAD');
+  };
+
+  const targetReport = 'B_XX_COMPLETION_REPORT.md';
+  const progressReport = 'B_XX_PROGRESS_REPORT.md';
+  const reportPath = `${DOCS.completion_report.dir}/${targetReport}`;
+  const progressPath = `${DOCS.completion_report.dir}/${progressReport}`;
+  const exceptionsPath = '1-system-manual/GOVERNANCE_EXCEPTIONS.md';
+  const filedAt = '2026-12-20T13:00:00Z';
+  const declaration = (type, evidence) => `| ${filedAt} | B-XX | ${type} | ${evidence} | cc-a | Fixture |`;
+  const writeExceptions = (...rows) => write(exceptionsPath, ['# Governance exceptions', '', ...rows].join('\n'));
+  const completeReport = () => {
+    git('rm', '-q', '--', progressPath);
+    write(reportPath, '# Target completion report');
+  };
+  const sprintRow = (id, status, report) => `| 7 | Fixture | ${id} | CC-A | ${status} | ${report} | — |`;
+  const presprintRow = (status) => `| 1 — Setup | 2 | B-XX — fixture | CC-A | none | — | yes | ${status} | — |`;
+  const writePlan = (rows, observation = [], presprint = []) => write(PLAN_LINE.path, [
+    '## 0a. Pre-sprint', PLAN_LINE.s0aHeader, '|---|---|---|---|---|---|---|---|---|', ...presprint, '',
+    '## 4. Sprint', PLAN_LINE.s4Header, '|---|---|---|---|---|---|---|',
+    ...rows, '| 8 | Control | B-YY | CC-B | QUEUED | — | — |', '',
+    '## 5. Observation', PLAN_LINE.s5Header, '|---|---|---|---|', ...observation,
+  ].join('\n'));
+  const writeCatalog = (target, other) => write(DOCS.batch_catalog.path, [
+    '## Batch Index', '', '| Batch | Date | Commit Hash | Description | Scope File | Completion Report |',
+    '|---|---|---|---|---|---|', `| B-XX | — | — | target | — | ${target} |`,
+    `| B-YY | — | — | control | — | ${other} |`,
+  ].join('\n'));
+  writePlan([sprintRow('B-XX', 'STEP 8', '—')]);
+  writeCatalog('—', '—');
+  writeExceptions();
+  write(`${DOCS.completion_report.dir}/B_YY_COMPLETION_REPORT.md`, '# Unrelated complete report');
+  write(progressPath, '# Prior progress report');
+  const entry = commit('Independent close entry');
+  const inspect = (candidate, at = entry) => inspectCloseCandidate({ repo, batch: 'B-XX', entry: at, candidate });
+
+  writePlan([sprintRow('B-XX', 'DONE', targetReport)]);
+  completeReport();
+  writeCatalog(targetReport, 'B_YY_COMPLETION_REPORT.md');
+  const complete = commit('Complete candidate');
+  assert.deepEqual(inspect(complete).errors, []);
+
+  git('reset', '--hard', entry);
+  writeCatalog(targetReport, 'B_YY_COMPLETION_REPORT.md');
+  commit('Put the catalog change in the preceding commit');
+  writePlan([sprintRow('B-XX', 'DONE', targetReport)]);
+  completeReport();
+  const split = commit('Close candidate with sibling-owned catalog change');
+  assert.equal(git('rev-parse', `${split}^{tree}`), git('rev-parse', `${complete}^{tree}`));
+  assert.deepEqual(inspect(split).errors, ['catalog: target record report field already matches in the candidate parent']);
+
+  git('reset', '--hard', entry);
+  writeCatalog(targetReport, '—');
+  commit('Pre-existing target catalog entry');
+  writeCatalog(targetReport, 'B_YY_COMPLETION_REPORT.md');
+  writePlan([sprintRow('B-XX', 'DONE', targetReport)]);
+  completeReport();
+  const wrongRecord = commit('Candidate edits only the other record in the catalog');
+  assert.deepEqual(inspect(wrongRecord).errors, inspect(split).errors);
+
+  git('reset', '--hard', entry);
+  writePlan([]);
+  writeCatalog(targetReport, '—');
+  completeReport();
+  const missingRow = commit('Candidate omits the independently registered row');
+  assert.deepEqual(inspect(missingRow).errors, ['plan: expected registered §4 row 7 exactly once in parent and candidate']);
+
+  git('reset', '--hard', entry);
+  writePlan([sprintRow('B-XX', 'DONE', targetReport)]);
+  writeCatalog(targetReport, '—');
+  git('rm', '-q', '--', progressPath);
+  const missingReport = commit('Candidate omits its final report');
+  assert.equal(inspect(missingReport).errors[0], 'report: expected exactly one matching completion report');
+
+  git('reset', '--hard', entry);
+  writePlan([sprintRow('B-XX', 'STEP 8', targetReport)]);
+  completeReport();
+  writeCatalog(targetReport, '—');
+  assert.deepEqual(inspect(commit('Candidate leaves the plan open')).errors, [
+    'plan: §4 row 7 must be closed and name the completion report',
+  ]);
+
+  git('reset', '--hard', entry);
+  writePlan([sprintRow('B-XX', 'DONE', targetReport)]);
+  writeCatalog(targetReport, '—');
+  write(reportPath, '# Target completion report');
+  assert.deepEqual(inspect(commit('Candidate keeps its progress report')).errors, [
+    'report: a matching progress report remains at close',
+  ]);
+
+  git('reset', '--hard', entry);
+  writePlan([sprintRow('B-XX', 'DONE', `${targetReport}, previously ${progressReport}`)]);
+  writeCatalog(targetReport, '—');
+  completeReport();
+  assert.deepEqual(inspect(commit('Candidate leaves a link to the removed report')).errors, [
+    'plan: §4 row 7 closure fields still reference a converted progress report',
+  ]);
+
+  git('reset', '--hard', entry);
+  writePlan([sprintRow('B-XX', 'DONE', targetReport)], [`| B-XX | CC-A | 2026-12-29 | ${targetReport} |`]);
+  writeCatalog(targetReport, '—');
+  completeReport();
+  assert.deepEqual(inspect(commit('Candidate retains an active observation row')).errors, [
+    'plan: the batch still has an active §5 observation row',
+  ]);
+
+  git('reset', '--hard', entry);
+  writePlan([], [], [presprintRow('STEP 9')]);
+  writeExceptions(declaration('open', 'Waiting for an observation'));
+  const presprintEntry = commit('Independent pre-sprint close entry with open declaration');
+  const writePresprintClose = () => {
+    writePlan([], [], [presprintRow(`DONE — ${targetReport}`)]);
+    writeCatalog(targetReport, '—');
+    completeReport();
+  };
+  const retiredRow = declaration('open-retired', `Closed in ${targetReport}`);
+  const missingRetirement = `exceptions: candidate must retire declaration ${filedAt} in place and name the completion report`;
+  writePresprintClose();
+  writeExceptions(retiredRow);
+  const completePresprint = commit('Close pre-sprint row and retire the declaration together');
+  assert.deepEqual(inspect(completePresprint, presprintEntry).errors, []);
+
+  git('reset', '--hard', presprintEntry);
+  writePresprintClose();
+  assert.deepEqual(inspect(commit('Leave declaration active'), presprintEntry).errors, [
+    'exceptions: a declaration remains open at close', missingRetirement,
+  ]);
+
+  git('reset', '--hard', presprintEntry);
+  writePresprintClose();
+  writeExceptions();
+  assert.deepEqual(inspect(commit('Delete instead of retire declaration'), presprintEntry).errors, [missingRetirement]);
+
+  git('reset', '--hard', presprintEntry);
+  writeExceptions(retiredRow);
+  commit('Put the declaration retirement in the preceding commit');
+  writePresprintClose();
+  const earlyRetirement = commit('Close pre-sprint after separate declaration retirement');
+  assert.equal(git('rev-parse', `${earlyRetirement}^{tree}`), git('rev-parse', `${completePresprint}^{tree}`));
+  assert.deepEqual(inspect(earlyRetirement, presprintEntry).errors, [missingRetirement]);
+});

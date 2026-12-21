@@ -1,0 +1,150 @@
+#!/usr/bin/env node
+// B-CLOSE-MERGE, KD-243. Check the report, owning plan row and Batch Index record
+// against one candidate's immediate parent. This preview makes no alert writes.
+import { execFileSync } from 'node:child_process';
+import { basename } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { cellNamesFile, deMark, findGlobDoc, mapStatus, planRowsByBatch, presprintRows, REPO_ROOT } from './checker.mjs';
+import { batchIdToFileRegex, DOCS, extractLeadingBatchId, PLAN_LINE } from './config.mjs';
+
+const CATALOG_HEADER = '| Batch | Date | Commit Hash | Description | Scope File | Completion Report |';
+const EXCEPTIONS_PATH = '1-system-manual/GOVERNANCE_EXCEPTIONS.md';
+
+function catalogIndexRows(text, batch) {
+  const lines = text.split(/\r?\n/);
+  const header = lines.indexOf(CATALOG_HEADER);
+  if (header < 0 || lines.lastIndexOf(CATALOG_HEADER) !== header) {
+    throw new Error('Batch Catalog must contain one Batch Index table');
+  }
+  const rows = [];
+  for (const line of lines.slice(header + 2)) {
+    if (!line.startsWith('|')) break;
+    const cells = line.trimEnd().slice(1, -1).split('|').map((cell) => cell.trim());
+    if (extractLeadingBatchId(deMark(cells[0])) !== batch) continue;
+    if (cells.length !== 6) throw new Error(`Malformed Batch Index record for ${batch}`);
+    rows.push({ report: cells[5] });
+  }
+  return rows;
+}
+
+function catalogSections(text, batch) {
+  return text.split(/(?=^## )/m).flatMap((section) => {
+    const heading = section.split('\n', 1)[0];
+    return heading.startsWith('## ') && extractLeadingBatchId(deMark(heading.slice(3))) === batch
+      ? [{ report: heading }]
+      : [];
+  });
+}
+
+function exceptionRows(text, batch) {
+  return text.replace(/<!--[^]*?-->/g, '').split(/\r?\n/).flatMap((line) => {
+    if (!line.startsWith('|')) return [];
+    const [, filedAt, id, type, evidence] = line.split('|').map((cell) => cell.trim());
+    return id === batch && (type === 'open' || type === 'open-retired') ? [{ filedAt, type, evidence }] : [];
+  });
+}
+
+export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidate }) {
+  const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', maxBuffer: 64 << 20 }).trimEnd();
+  if (!batch || extractLeadingBatchId(batch) !== batch || !entry || !candidate) {
+    throw new Error('Specify an exact --batch, the registered --entry ref and --candidate ref');
+  }
+  const commit = (ref) => git('rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`);
+  const entrySha = commit(entry), candidateSha = commit(candidate);
+  const [, parent, ...otherParents] = git('rev-list', '--parents', '-n', '1', candidateSha).split(' ');
+  if (!parent || otherParents.length) throw new Error('Candidate must have exactly one parent');
+  git('merge-base', '--is-ancestor', entrySha, parent);
+
+  const read = (ref, path) => git('show', `${ref}:${path}`);
+  const planRows = (ref) => {
+    const plan = read(ref, PLAN_LINE.path);
+    const sprint = planRowsByBatch(plan).rows.get(batch);
+    const presprint = presprintRows(plan).items.filter((row) => row.ids.includes(batch) && !row.planRow);
+    return {
+      owned: [
+        ...(sprint?.s4 ?? []).map((row) => ({ ...row, location: `§4 row ${row.rowNo}` })),
+        ...presprint.map((row) => ({ ...row, location: `§0a ${deMark(row.stage)} item ${deMark(row.order)}`, report: row.waitingOn })),
+      ],
+      observation: sprint?.s5 ?? [],
+    };
+  };
+  const registered = planRows(entrySha).owned;
+  if (registered.length !== 1) throw new Error(`Expected one independently registered owning plan row for ${batch}`);
+  const [expected] = registered;
+  const errors = [];
+
+  const completionDir = DOCS.completion_report.dir;
+  const reportNames = (ref) => git('ls-tree', '-z', '--name-only', `${ref}:${completionDir}`).split('\0');
+  const reports = (names) => findGlobDoc(batch, 'completion_report', names).map((path) => basename(path));
+  const parentNames = reportNames(parent), candidateNames = reportNames(candidateSha);
+  const parentReports = reports(parentNames), candidateReports = reports(candidateNames);
+  const [report] = candidateReports;
+  if (candidateReports.length !== 1) errors.push('report: expected exactly one matching completion report');
+  else if (parentReports.includes(report)) errors.push('report: completion report already exists in the candidate parent');
+  else if (!read(candidateSha, `${completionDir}/${report}`).trim()) errors.push('report: completion report is empty');
+  const batchName = batchIdToFileRegex(batch);
+  const progress = (names) => names.filter((name) => batchName.test(name) && /PROGRESS[_-]REPORT/i.test(name));
+  const previousProgress = progress(parentNames);
+  if (progress(candidateNames).length) errors.push('report: a matching progress report remains at close');
+
+  const parentPlan = planRows(parent), candidatePlan = planRows(candidateSha);
+  if (candidatePlan.observation.length) errors.push('plan: the batch still has an active §5 observation row');
+  const oldRows = parentPlan.owned, newRows = candidatePlan.owned;
+  if (oldRows.length !== 1 || newRows.length !== 1 ||
+      oldRows[0].location !== expected.location || newRows[0].location !== expected.location) {
+    errors.push(`plan: expected registered ${expected.location} exactly once in parent and candidate`);
+  } else {
+    const [before] = oldRows, [after] = newRows;
+    const closeCells = after.section === 4 ? [after.report] : [after.status, after.report];
+    if (mapStatus(after.status).state !== 'done' || !report || !closeCells.some((cell) => cellNamesFile(cell, report))) {
+      errors.push(`plan: ${expected.location} must be closed and name the completion report`);
+    } else if (deMark(before.status) === deMark(after.status) && deMark(before.report) === deMark(after.report)) {
+      errors.push(`plan: ${expected.location} closure fields already match in the candidate parent`);
+    }
+    if (previousProgress.some((name) => cellNamesFile(after.status, name) || cellNamesFile(after.report, name))) {
+      errors.push(`plan: ${expected.location} closure fields still reference a converted progress report`);
+    }
+  }
+
+  const catalog = (ref, select) => select(read(ref, DOCS.batch_catalog.path), batch);
+  const registeredAsSection = catalog(entrySha, catalogIndexRows).length === 0 &&
+    catalog(entrySha, catalogSections).length === 1;
+  const selectRecord = registeredAsSection ? catalogSections : catalogIndexRows;
+  const oldCatalog = catalog(parent, selectRecord), newCatalog = catalog(candidateSha, selectRecord);
+  if (oldCatalog.length > 1 || newCatalog.length !== 1 || !report || !cellNamesFile(newCatalog[0].report, report)) {
+    errors.push('catalog: expected one keyed catalog record naming the completion report');
+  } else if (deMark(oldCatalog[0]?.report) === deMark(newCatalog[0].report)) {
+    errors.push('catalog: target record report field already matches in the candidate parent');
+  }
+
+  const exceptions = (ref) => exceptionRows(read(ref, EXCEPTIONS_PATH), batch);
+  const parentExceptions = exceptions(parent), finalExceptions = exceptions(candidateSha);
+  const openKeys = new Set([...exceptions(entrySha), ...parentExceptions]
+    .filter((row) => row.type === 'open').map((row) => row.filedAt));
+  if (finalExceptions.some((row) => row.type === 'open')) errors.push('exceptions: a declaration remains open at close');
+  for (const filedAt of openKeys) {
+    const before = parentExceptions.filter((row) => row.filedAt === filedAt && row.type === 'open');
+    const after = finalExceptions.filter((row) => row.filedAt === filedAt && row.type === 'open-retired');
+    if (before.length !== 1 || after.length !== 1 || !report || !cellNamesFile(after[0].evidence, report)) {
+      errors.push(`exceptions: candidate must retire declaration ${filedAt} in place and name the completion report`);
+    }
+  }
+
+  return { batch, entry: entrySha, candidate: candidateSha, parent, planLocation: expected.location, errors };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const arg = (name) => {
+    const index = process.argv.indexOf(name, 2);
+    return index < 0 ? undefined : process.argv[index + 1];
+  };
+  try {
+    const result = inspectCloseCandidate({ batch: arg('--batch'), entry: arg('--entry'), candidate: arg('--candidate') });
+    console.log(JSON.stringify(result, null, 2));
+    console.log('Preview covers the completion report, owning sprint or pre-sprint row, observation row, catalog record and declared-open retirement.');
+    process.exitCode = result.errors.length ? 1 : 0;
+  } catch (error) {
+    console.error(`CLOSE CANDIDATE REFUSED: ${error.message}`);
+    process.exitCode = 2;
+  }
+}

@@ -293,6 +293,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/governance-checker/poller.test.mjs
 
+      - name: Governance checker tests (close candidate preview)
+        if: ${{ !cancelled() }}
+        run: node --test scripts/governance-checker/close-candidate.test.mjs
+
       - name: Governance checker tests (heartbeat)
         if: ${{ !cancelled() }}
         run: node scripts/governance-checker/heartbeat-check.test.mjs
