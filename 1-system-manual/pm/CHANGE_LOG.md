@@ -1418,3 +1418,7 @@
 | 2026-12-21T03:50Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 2026-12-21T03:47:06Z 1584408212981948427 e91a19297 | 1-system-manual/pm/archive/plan/2026-12.md (3f858b456) |
 | 2026-12-21T03:50Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 2026-12-21T03:47:06Z 1584408212981948427 e91a19297 | 1-system-manual/pm/archive/register/2026-12.md (3f858b456) |
 | 2026-12-21T03:51Z | plan | Advance existing INFRA checkpoints for the row 77 source return and P10 overnight reads; approved order and holds stay in force | 1584408212981948427 e91a19297 | - |
+| 2026-12-21T04:46Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T04:45Z | 1-system-manual/pm/archive/board/2026-12.md (46c01888a) |
+| 2026-12-21T04:47Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 2026-12-21T04:45:07Z 2688170f 931bae1e7 | 1-system-manual/pm/archive/plan/2026-12.md (46c01888a) |
+| 2026-12-21T04:47Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 2026-12-21T04:45:07Z 2688170f 931bae1e7 | 1-system-manual/pm/archive/register/2026-12.md (46c01888a) |
+| 2026-12-21T04:47Z | plan | Advance existing INFRA checkpoints for the row 77 draft, P10 reads and the separate tier-job warning; retain row 77 Step 2 as the return point | 2688170f 1584423312656826420 931bae1e7 | - |
