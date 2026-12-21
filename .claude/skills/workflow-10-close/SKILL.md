@@ -1,0 +1,24 @@
+---
+name: workflow-10-close
+description: Prepare and review one combined close for a DawnTrader batch, sub-batch or hotfix after the KD-243 activation record applies to its close attempt.
+---
+
+# STEP 10 — CLOSE
+
+Use the workflow named by the recorded KD-243 activation revision and time. An open batch whose close began under the earlier procedure retains its recorded entry and return point until its owner and reviewer verify the conversion. The earlier workflow remains authoritative through the Workflow Trim measurement.
+
+## Prepare one close candidate
+
+1. Record the batch, declared class, entry revision and UTC time before editing the close. Identify its authoritative plan row, applicable governance records, open issues, alerts and observations. Record the expected absence of a plan row for an authorized hotfix without one.
+2. Generate the existing governance checklist at the pinned revision and fill it once using its class, the tier ledger and each conditional trigger. Mark applicable records updated with evidence. Give a source for each inapplicable row. An unresolved `BLOCKED` or unsupported `N/A` leaves the batch open with an owner and return point. Apply the hotfix requirements for the changes register, Batch Catalog and short completion note.
+3. Give every scope objective a result and a source. State partial, failed and deferred results explicitly, with a named owner, plan placement, closing condition and failure condition for every agreed onward item. Convert an existing progress report in place, preserving the original criteria, observed results and the decision taken. Update live references to the new report in the same commit.
+4. Prepare the completion artifact and all applicable governance, plan, task-list and exception changes in one candidate commit. The candidate must refer to the report or note and carry the expected retirement or named onward disposition for every record that was independently open at entry. Reconcile operational records against their owner evidence. Where the alert protocol requires publishing the retirement before resolving a backstop, record that ordered action with its due verification and verify the terminal receipt after publication. An alert link alone does not establish a resolution.
+5. Verify the candidate against its own parent and the recorded entry. Inspect the target record when multiple batches share a file. Verify objectives against their evidence and exact CI by job. Apply the fresh-reader rule in `WORKFLOW_SHARED_CONTRACT.md` §1 and move the board using §2.
+
+## One reviewer check
+
+- **Obligations.** The filled checklist matches the declared class and actual triggers. Applicable updates belong to this candidate. Evidence supports the report and any onward item.
+- **Plan.** The independently registered row is present with the proper terminal status and completion artifact. Any authorized absence and historical references have a verified disposition.
+- **Open records.** Reconcile each issue, alert and observation against independent evidence. The candidate retires the relevant records together or names the approved return or onward disposition. Confirm any protocol-ordered receipt before claiming that record is closed.
+
+Review the exact candidate revision. Correct a refused or incomplete candidate while the batch remains open. After confirmation and shared publication, read back the close and operational receipts, record the UTC close time and move the card to Complete. Post the batch completion report and update the CURRENT POSITION at the same boundary. Kyle’s acknowledgement is unnecessary for a reviewed close.
