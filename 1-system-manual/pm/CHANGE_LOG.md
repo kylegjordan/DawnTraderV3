@@ -1426,3 +1426,7 @@
 | 2026-12-21T05:55Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 2026-12-21T05:52:08Z 41f4a5269 4ecd3286 | 1-system-manual/pm/archive/plan/2026-12.md (a3ecda62c) |
 | 2026-12-21T05:55Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 2026-12-21T05:52:08Z 41f4a5269 4ecd3286 | 1-system-manual/pm/archive/register/2026-12.md (a3ecda62c) |
 | 2026-12-21T05:56Z | plan | Record INFRA Step 2 and Token Watch checkpoints; preserve the existing return order | 41f4a5269 | - |
+| 2026-12-21T06:57Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T06:53:39Z | 1-system-manual/pm/archive/board/2026-12.md (44259d995) |
+| 2026-12-21T06:57Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 2026-12-21T06:53:39Z 10146007a 843b5393 | 1-system-manual/pm/archive/plan/2026-12.md (44259d995) |
+| 2026-12-21T06:57Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 2026-12-21T06:53:39Z 10146007a 843b5393 | 1-system-manual/pm/archive/register/2026-12.md (44259d995) |
+| 2026-12-21T06:57Z | plan | Record INFRA Step 2 and P10 checkpoints and preserve return order | 10146007a | - |
