@@ -1414,3 +1414,7 @@
 | 2026-12-21T02:45Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 1584393096144093277 | 1-system-manual/pm/archive/plan/2026-12.md (06cd22621) |
 | 2026-12-21T02:45Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1584393096144093277 | 1-system-manual/pm/archive/register/2026-12.md (06cd22621) |
 | 2026-12-21T02:46Z | plan | Updated INFRA P10 return checkpoints and row 77 evidence coordination. Order unchanged. | 1584393096144093277 | - |
+| 2026-12-21T03:49Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T03:47Z | 1-system-manual/pm/archive/board/2026-12.md (3f858b456) |
+| 2026-12-21T03:50Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 2026-12-21T03:47:06Z 1584408212981948427 e91a19297 | 1-system-manual/pm/archive/plan/2026-12.md (3f858b456) |
+| 2026-12-21T03:50Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 2026-12-21T03:47:06Z 1584408212981948427 e91a19297 | 1-system-manual/pm/archive/register/2026-12.md (3f858b456) |
+| 2026-12-21T03:51Z | plan | Advance existing INFRA checkpoints for the row 77 source return and P10 overnight reads; approved order and holds stay in force | 1584408212981948427 e91a19297 | - |
