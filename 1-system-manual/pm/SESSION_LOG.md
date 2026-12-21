@@ -4768,3 +4768,14 @@ At 22:45:12 UTC PM relayed the new four-job exact CI result for the prior row 8b
 INFRA returned to the Learning System Census and published revised row 77 pre-audit at 3e6f0576fc3a39f95ad0290594d2a327bf4ff146 in 01a29ac3-ef5b-73f3-a7df-1be126e544a9. PM step compliance: fetch, skill, exact document and diff reads exited 0. Revision records the checked retained sources, the positive scheduler control and why the display cannot prove the same writer record. No new document-format omission identified. Direct admin-response evidence remains ungraded and any fresh decision-grade Q2 measurement needs its registered cohort and Study Framework record. No new reviewer ruling at this read.
 
 Shared 629dc2c35 exact CI 50916349546 completed all four jobs green at 22:59:29 UTC. The docs-only row 8b placement is next after this PM record, with a freshly green shared head and exact candidate required. Recheck that gate on the next crew sweep.
+
+
+## 2026-12-21 23:30 UTC direct crew follow-through
+
+| checked UTC | PM | owner | batch and step | latest visible activity | classification | next action or wait | sources |
+|---|---|---|---|---|---|---|---|
+| 2026-12-21T23:33Z | PM Codex | OLD Codex | 185 Step 1 | Visible receipt and prerequisite read started | independent scope | 19a Step 2 on candidate, access and custody; Replay Step 6 on staging release | 01a29af3-1776-7103-bb76-32eabdbb120c; pm-plan-change |
+| 2026-12-21T23:33Z | PM Codex | NEW Codex | 3a2 Step 1 | Visible receipt and prerequisite read started | independent scope | Plan Price Basis Step 2 on A14 and collection authority; preserve #1226 and staging order | 01a29af3-0f80-7662-97c8-7b8e5fe1baa5; pm-plan-change |
+| 2026-12-21T23:33Z | PM Codex | ANALYST Codex | 8b declaration; 113 Step 2 | Published 3048aa93e with both parser controls and returned to 113 | CI wait | Exact run 50925840762 then shared placement | 1584715170339627080 |
+| 2026-12-21T23:33Z | PM Codex | INFRA Codex | P10 timed read; row 77 Step 2 | 23:04 memory kill and 23:12 lock skip verified; back on audit | moving | Next P10 Dec 22 00:02:05 and 00:12 UTC | 1584714942911873181 |
+| 2026-12-21T23:33Z | PM Codex | PM Codex | Close Merge Step 3 | Slotting complete; resume unactivated review topic | implementation | Use review topic while preserving ANALYST shared placement | 9cfa7930d; 50790132868 |
