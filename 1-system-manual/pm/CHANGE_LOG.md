@@ -1448,3 +1448,5 @@
 | 2026-12-21T10:52Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | Dec 21 10:50 UTC KD-249 custody checkpoint | 1-system-manual/pm/archive/board/2026-12.md (81fe36e66) |
 | 2026-12-21T11:18Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | Dec 21 11:18 UTC KD-243 Step 3 and KD-249 protected reads | 1-system-manual/pm/archive/board/2026-12.md (c6cd6da3c) |
 | 2026-12-21T11:19Z | note | Close Merge Step 2 cleared and Step 3 started under KD-243. Record Token Watch 11:12 protected read and outstanding rehearsal gates. | 1584527374702219426 | - |
+| 2026-12-21T11:25Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | Dec 21 11:24 UTC unused KD-249 reservation and KD-243 implementation checkpoint | 1-system-manual/pm/archive/board/2026-12.md (b86681381) |
+| 2026-12-21T11:25Z | note | Record KD-249 unused 11:24 rehearsal reservation and next prerequisites, and local KD-243 implementation checkpoint | 1584531967003861024 | - |
