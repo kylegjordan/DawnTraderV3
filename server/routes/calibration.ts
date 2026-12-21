@@ -17,9 +17,21 @@ import { loadFullCalibration } from '../utils/calibration';
 import { computeStrategyWeights } from '../utils/strategyWeights';
 import { vtsService } from '../services/vts-service';
 import { triggerManualCalibration, getMLCalibrationSchedulerStatus } from '../core/schedulers/ml-calibration-scheduler';
-import { recalibratePredictiveWeights, getRecalibrationStatus } from '../scripts/recalibrate-predictive-weights';
+import {
+  recalibratePredictiveWeights, getRecalibrationStatus, reportRecalibrationResult,
+} from '../scripts/recalibrate-predictive-weights';
 
 const router = Router();
+
+declare const __DAWNTRADER_BUILD_SHA__: string;
+
+const servingProcess = {
+  buildSha: typeof __DAWNTRADER_BUILD_SHA__ !== 'undefined' && /^[0-9a-f]{40}$/.test(__DAWNTRADER_BUILD_SHA__)
+    ? __DAWNTRADER_BUILD_SHA__
+    : null,
+  pid: process.pid,
+  startedAt: new Date(performance.timeOrigin).toISOString(),
+};
 
 // Directive 12.1.3: JWT_SECRET must come from environment — no fallback
 const JWT_SECRET: string = (() => {
@@ -165,39 +177,37 @@ router.post('/ml/trigger', auditOrAuth, async (_req: Request, res: Response) => 
  * Directive 11.7D — Manual Canonical Weight Recalibration Trigger
  * POST /api/ml/recalibration/trigger
  *
- * Produces canonical weights file: bridge/canonical/phase9_predictive-learning.json
+ * Produces a validated generation in the configured predictive weight store.
  */
 router.post('/ml/recalibration/trigger', auditOrAuth, async (_req: Request, res: Response) => {
   try {
     console.log('[11.7D][Manual] Canonical weight recalibration triggered via API');
 
-    const canonicalPath = 'bridge/canonical/phase9_predictive-learning.json';
-    const beforeExists = fs.existsSync(canonicalPath);
-
-    const success = recalibratePredictiveWeights();
-
-    const afterExists = fs.existsSync(canonicalPath);
-    let fileInfo = null;
-
-    if (afterExists) {
-      const stats = fs.statSync(canonicalPath);
-      fileInfo = {
-        path: canonicalPath,
-        size: stats.size,
-        created: stats.birthtime.toISOString(),
-        modified: stats.mtime.toISOString()
-      };
-      console.log(`[11.7D][Manual] ✅ Canonical weights file created: ${canonicalPath} (${stats.size} bytes)`);
+    const report = reportRecalibrationResult(await recalibratePredictiveWeights());
+    if (!('filename' in report)) {
+      const status = report.outcome === 'held' || report.outcome === 'busy' ? 409 : 503;
+      return res.status(status).json(report);
     }
-
-    const recalibrationStatus = getRecalibrationStatus();
-
-    res.json({
-      ok: success,
-      beforeExists,
-      afterExists,
+    const { ok, outcome, message, filename, bytes, ...status } = report;
+    const fileInfo: { path: string; size: number; created?: string; modified?: string; timestampsAvailable?: false } = {
+      path: filename, size: bytes,
+    };
+    try {
+      const stats = fs.statSync(filename);
+      fileInfo.created = stats.birthtime.toISOString();
+      fileInfo.modified = stats.mtime.toISOString();
+    } catch (error) {
+      console.error('[11.7D][Manual] Verified weight file timestamps unavailable:', error);
+      fileInfo.timestampsAvailable = false;
+    }
+    res.status(ok ? 200 : 503).json({
+      ok,
+      outcome,
+      message,
+      beforeExists: true,
+      afterExists: true,
       fileInfo,
-      recalibrationStatus
+      recalibrationStatus: status,
     });
   } catch (error: any) {
     console.error('[11.7D][Manual] Recalibration trigger error:', error.message);
@@ -217,24 +227,17 @@ router.get('/ml/status', auditOrAuth, async (_req: Request, res: Response) => {
     const schedulerStatus = getMLCalibrationSchedulerStatus();
     const recalibrationStatus = getRecalibrationStatus();
 
-    const canonicalPath = 'bridge/canonical/phase9_predictive-learning.json';
-    const canonicalExists = fs.existsSync(canonicalPath);
-    let canonicalInfo = null;
-
-    if (canonicalExists) {
-      const stats = fs.statSync(canonicalPath);
-      canonicalInfo = {
-        path: canonicalPath,
-        size: stats.size,
-        modified: stats.mtime.toISOString()
-      };
-    }
-
+    const stats = fs.statSync(recalibrationStatus.filename);
     res.json({
       ok: true,
+      servingProcess,
       schedulerStatus,
       recalibrationStatus,
-      canonicalFile: canonicalInfo
+      canonicalFile: {
+        path: recalibrationStatus.filename,
+        size: recalibrationStatus.bytes,
+        modified: stats.mtime.toISOString(),
+      },
     });
   } catch (error: any) {
     console.error('[11.7I-04] Status check error:', error.message);

@@ -18,7 +18,7 @@ import { initMarketContextEngine } from './market-context-engine';
 // by MCE's macro-modifier refresh loop.
 import { initExternalMacroFeed } from './external-macro-feed';
 import { updateRegimePerformanceFromVTS, getVTSTelemetryStatus } from '../core/logging/vts-telemetry'; // 11.7B
-import { recalibratePredictiveWeights, getRecalibrationStatus } from '../scripts/recalibrate-predictive-weights'; // 11.7D
+import { recalibratePredictiveWeights, reportRecalibrationResult } from '../scripts/recalibrate-predictive-weights'; // 11.7D
 import { db } from '../db';
 import { users } from '@shared/schema';
 import { eq } from 'drizzle-orm';
@@ -650,25 +650,14 @@ schedulerRegistry.registerTask({
   lastRun: null,
   nextRun: null,
   status: 'idle',
+  reportsOutcome: true,
   run: async () => {
-    console.log('[11.7D][SCHEDULER] 📊 Running canonical predictive weight recalibration...');
-    
-    try {
-      const success = recalibratePredictiveWeights();
-      
-      if (success) {
-        const status = getRecalibrationStatus();
-        console.log(`[11.7D][SCHEDULER] ✅ Recalibration complete`);
-        console.log(`[11.7D][SCHEDULER] - Version: ${status.version}`);
-        console.log(`[11.7D][SCHEDULER] - Regimes updated: ${status.regimes}`);
-        console.log(`[11.7D][SCHEDULER] - Checksum: ${status.checksum}`);
-      } else {
-        console.log('[11.7D][SCHEDULER] ⚠️ Recalibration skipped or no changes');
-      }
-    } catch (error) {
-      console.error('[11.7D][SCHEDULER] ❌ Predictive weight recalibration failed:', error);
-      throw error;
-    }
+    const report = reportRecalibrationResult(await recalibratePredictiveWeights());
+    const { ok, outcome, message, eventLogFailures, writerLockReleased } = report;
+    console.log(`[11.7D][SCHEDULER] ${message}`);
+    if (!("sha256" in report)) return { ok, outcome, message, eventLogFailures, writerLockReleased };
+    const { version, sha256, historyPending } = report;
+    return { ok, outcome, message, version, sha256, historyPending, eventLogFailures, writerLockReleased };
   },
 });
 
