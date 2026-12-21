@@ -1442,3 +1442,6 @@
 | 2026-12-21T09:56Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 2026-12-21 09:54 UTC P10 and row 77 checkpoints | 1-system-manual/pm/archive/plan/2026-12.md (396a85b40) |
 | 2026-12-21T09:56Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 2026-12-21 09:54 UTC P10 and row 77 checkpoints | 1-system-manual/pm/archive/register/2026-12.md (396a85b40) |
 | 2026-12-21T09:59Z | plan | Refresh existing INFRA P10 protected read and row 77 offline pickup checkpoints without reordering work | 1584498856924549234 | - |
+| 2026-12-21T10:16Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21 Kyle PM approval for the Token Watch test-data rehearsal | 1-system-manual/pm/archive/board/2026-12.md (df56c518f) |
+| 2026-12-21T10:17Z | decision | KD-249 Kyle approves one Token Watch P10 synthetic account rehearsal and directs Close Merge completion | Kyle PM Codex Desktop Dec 21 | - |
+| 2026-12-21T10:23Z | workflow | Close Merge Step 2 audit and implementation plan completed for Coltrane review | KD-243 / KD-249 | - |
