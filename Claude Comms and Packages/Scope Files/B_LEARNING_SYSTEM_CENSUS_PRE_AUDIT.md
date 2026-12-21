@@ -12,10 +12,32 @@ The scope records the historical #630 counts in their declared cohorts. This ope
 
 | Transition | Retained evidence at the source pin | Grade and next witness |
 | --- | --- | --- |
-| P19-B7.2b entry mode | The completion report names the main `a9480e4f81ba1da464efb55401347dedb65a58ff`, follow-up `8dc63772a15b4bce1cdf5460de1e6ad716c54368`, staging restart #429 and a post-deploy stamped control. The Sep 13 staging reflog records the follow-up checkout on Jul 1 at 15:06:01 UTC. | Build and restart candidates. NEW owns the original release record. Use a retained witness tying restart #429 to the first serving build and entry-time interval before classifying a row by UTC. |
-| 11.7S removal | The sizing completion report names `22e133a5cf3e3dfe2f74bb59449f08dfc11da2ee` and Aug 7 production build `213e162dca4d693def843a0bb44b1f7c4c9ad66c`. The latter contains the deletion. In the retained staging reflog, checkout `eb102f875` at 04:37:20 UTC excludes the deletion, and checkout `76df7637e` at 11:46:49 UTC includes it. | The checkout observations constrain the source history. ANALYST owns the original sizing release record. Obtain the serving transition and confirm which environment the #630 Q2 source represents before selecting its applicable 11.7S cutover. |
+| P19-B7.2b entry mode | The completion report names the main `a9480e4f81ba1da464efb55401347dedb65a58ff`, follow-up `8dc63772a15b4bce1cdf5460de1e6ad716c54368`, staging restart #429 and a post-deploy stamped control. The Sep 13 staging reflog at line 196 records the follow-up checkout on Jul 1 at 15:06:01 UTC. The completion report at lines 40–41 records fresh stamped crypto opens and a legacy xStock null. | Build and restart candidates. NEW owns the original release record. Tie restart #429 to the first serving build and entry-time interval. The later xStock entry-mode rollout is separately bounded in A2. |
+| 11.7S removal | The sizing completion report names `22e133a5cf3e3dfe2f74bb59449f08dfc11da2ee` and Aug 7 reported live build `213e162dca4d693def843a0bb44b1f7c4c9ad66c`. The latter contains the deletion. In the retained staging reflog, checkout `eb102f875` at 04:37:20 UTC excludes the deletion, and checkout `76df7637e` at 11:46:49 UTC includes it. | The checkout observations constrain the source history. ANALYST owns the original sizing release record. Obtain the serving transition and confirm which environment the #630 Q2 source represents before selecting its applicable 11.7S cutover. |
 
 NOT RE-READ. Commit creation and checkout are distinct from the first process serving a build. Both serving-time pins remain open. Trades with crossed cutovers or ambiguous entry builds remain explicitly ungraded.
+
+#### A1 control — effective 11.7S removal and the serving clock
+
+The exact governance row (`a6c5ed290:1-system-manual/GOVERNANCE_EXCEPTIONS.md:127`) attests that the increment was live and gives Aug 7 06:07:31 UTC beside it. Git records `213e162dc`'s committer time as the same instant, `2026-08-07T08:07:31+02:00`. The available record establishes the reported build and its commit date. The exact first serving time and the relationship between that environment and historical Q2 still need the original serving witness.
+
+The effective crypto VTS entry change is `95e9050f369982cd279d44bc7c02839638340754`. Its parent `436102a0d308d474fc699d06e8b960cc9db6f6e2` uses the resolved posture and multiplies size and the applicable stop and target distances (runner `:1670,1836,1842–1859`). In `95e9050f3` the runner uses base size and unscaled distances (`:1679,1849,1870–1871`). Native strong-trend geometry was already exempt from the distance multipliers. The later `22e133a5c` removes the shared class-less symbols. Both commits are ancestors of `76df7637e`, `cf395a71c` and `213e162dc`; neither is an ancestor of the prior retained staging checkout `eb102f875`. A build between the two changes could have undamped crypto VTS entries while the module symbols still existed. The stamp alone is ambiguous: old STABLE conditions mapped to `NORMAL` (`436102a0d:server/core/governance/strategy-modes.ts:105–112`), and the later interim constant also emits `NORMAL` (`95e9050f3`, same file at `:119`).
+
+For the 11.7S cohort, require a retained process or deploy witness which connects the runner blob, UTC serving interval and database environment to the actual entry, and allow for intermediate builds, reversions, or a stale running process after checkout. Treat a pre-cutover position that closes later by its entry build. Keep native strong-trend geometry and the separate xStock entry path visible. Use a non-neutral legacy posture as the positive control for the size multiplier. The System Manual's deletion record at `a6c5ed290:1-system-manual/SYSTEM_MANUAL.md:6520` and the System Impact Map sizing record at `:859` support the design distinction.
+
+Retained staging evidence for Aug 7, all UTC:
+
+| Time | Recorded build | Evidence and grading |
+| --- | --- | --- |
+| 04:37:20 | `eb102f875` | Reflog checkout with the old runner. The Filter Diagnostics Paper completion report confirms a deploy, engine resume and identity for that build. |
+| 11:46:49 | `76df7637e` | Reflog checkout with undamped crypto VTS. The 11:48:13 active DEO evaluation establishes system activity, with no build or VTS process identity. |
+| 11:52:30 checkout / 11:52:52 restart | `cf395a71c` | The new runner is present. The Filter Diagnostics Standardize completion report and issue #675's measured diagnostic record corroborate this post-change staging restart. |
+
+Sources at `6df9ba0dc`: `Claude Comms and Packages/Langston Design Asks/STAGING_DEPLOY_REFLOG_SNAPSHOT_2026-09-13.txt:7–10,74–76`, `Claude Comms and Packages/Batch Completion/B_FILTER_DIAG_PAPER_COMPLETION_REPORT.md:7`, `Claude Comms and Packages/Batch Completion/B_FILTER_DIAG_STANDARDIZE_COMPLETION_REPORT.md:4`, and `1-system-manual/RUNNING_ISSUES.md:3760,3781–3784`. For `76df7637e`, seek the same-environment deploy success or failure receipt, process boot identity and a VTS evaluation tied to that boot. The historical deploy script defines success and failure stamps (`76df7637e:scripts/dt-deploy.sh:187–200,216`). Its health route reads an on-disk build stamp (`server/routes/health.ts:46`), so bind it to a process witness.
+
+REVIEWER: `row77_rollout_clock_reader`, claim-only from `6df9ba0dc` · could a commit or checkout clock misclassify historical Q2 entries? · independently identified the documented `cf395a71c` restart and distinguished the earlier active DEO evaluation from a VTS serving witness · re-derived yes.
+
+NOT RE-READ for the actual first serving process, the environment supplying historical Q2, the disputed entries and both final serving-time cutoffs. The interval beginning at the `76df7637e` checkout stays ungraded until the original witness is recovered.
 
 ### A2 — Locate a decision witness and the typed entry-mode record
 
