@@ -8,12 +8,11 @@
 - Archived 2026-12-17 · infra-owes-1213 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-13 · restart-1213 → `1-system-manual/pm/archive/memory/2026-12.md`
 - **OPEN from 12-10/12-13 (full entry archived resumed-1210-1213):** scheduled tasks on; guard cron 6ada3abb :17. B-WORKFLOW-TRIM owes pre-audit r3 OBJ-7 M-1..M-5 before Step 7. T18 next: seeded control, F-1..F-4, H-F1, -Send switch-on (C-1), rename L11/H9 -> L22/H10. 350k LANDED 86ff3e089, fix CONFIRMED 8ed2ea34e (KD-233); (d) design change list owed. Alert c89ccf67 mine (close only).
-- Archived 2026-12-13 · resumed-1210-1213 → `1-system-manual/pm/archive/memory/2026-12.md`
 - **S9 Codex on duty since Dec 17 13:30:50Z.** Hourly heartbeat active. KD-243 Close Merge Step 2 PROCEED Dec 21 11:08:36Z at 15f913f9a; **STEP: 3 of 11 · NEXT STEP: 4 of 11**, T22 review-only implementation. KD-249 rehearsal and rollout gates in SESSION_LOG. Trim r12 design PROCEED; Steps 4/8 owe exact implementation and legacy reconciliation. KD-245/246/247 ACKs verified. S9 push hold lifted. Entry Gate staging gates remain. Owed KD-234/238/241 wording into EDGE_FINDING_METHOD; next m21.
 - Archived 2026-12-20 · s9-nudges-1218-1219 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-20 · s9-nudges-1220-through-1526 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-21 · s9-nudges-1221-through-0855 → `1-system-manual/pm/archive/memory/2026-12.md`
-- **Dec 21 relays UTC** 09:55 OLD W52 and INFRA CI, 09:56 NEW watchdog. Receipt and progress in STALL_AND_DRIFT_LOG.
+- **Dec 21 11:38:01Z NEW nudge #1** — A14 wait, reviewed #686 handoff enabled offline D pair. Visible receipt and Step 6 checks begun. Return Price Basis Step 2. STALL_AND_DRIFT_LOG.
 - Archived 2026-12-18 · s9-pickups-1218-1504 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-18 · s9-pickups-1218-1349 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-17 · analyst-8a8b-slot-1213 → `1-system-manual/pm/archive/memory/2026-12.md`
