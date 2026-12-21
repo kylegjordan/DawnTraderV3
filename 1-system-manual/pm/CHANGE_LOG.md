@@ -1492,3 +1492,5 @@
 
 | 2026-12-21T19:32Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T19:29:05Z hourly heartbeat | 1-system-manual/pm/archive/board/2026-12.md (c80fe2d02) |
 | 2026-12-21T19:33Z | plan | Record the three row 77 evidence returns and the green #686 verifier checkpoint. Work order and staging authority stay as recorded. | 1584640543223189686, 1584641501248626875, 1584641155310686260, c8c179c69 | - |
+| 2026-12-21T20:32Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T20:30:37Z hourly heartbeat | 1-system-manual/pm/archive/board/2026-12.md (33fb767ca) |
+| 2026-12-21T20:34Z | decision | Record direct acting-chat approval for the one KD-250 temporary staging account and ANALYST-controlled public key. | KD-250, 01a29a48-f93e-7ab1-a953-6827394fec16, 1584668808373862665 | - |
