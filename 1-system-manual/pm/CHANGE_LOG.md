@@ -1463,3 +1463,7 @@
 | 2026-12-21T12:38Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | KD-249 acting-chat ACK at 12:34:58 UTC | 1-system-manual/pm/archive/board/2026-12.md (c7e949963) |
 | 2026-12-21T12:40Z | decision | KD-249 confirmed in the acting INFRA chat and visibly ACKed. Exact custody and short-slot gates remain. | KD-249 | - |
 | 2026-12-21T12:40Z | plan | Record NEW local Entry Gate D pair completion, authorized exact offline CI and review pickup, and Plan Price Basis Step 2 return. | 1583224553763508328 | - |
+| 2026-12-21T13:29Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21 13:28 UTC hourly check | 1-system-manual/pm/archive/board/2026-12.md (b71ee9a81) |
+| 2026-12-21T13:32Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude (CC-B) | 1584564054813450426 | 1-system-manual/pm/archive/register/2026-12.md (b71ee9a81) |
+| 2026-12-21T13:32Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21 13:31 UTC Entry Gate D dispatch and KD-249 custody | 1-system-manual/pm/archive/board/2026-12.md (b71ee9a81) |
+| 2026-12-21T13:33Z | register | Entry Gate D exact target and fallback passed CI and went to Coltrane. NEW resumed Plan Price Basis Step 2. | 1584564054813450426 | - |
