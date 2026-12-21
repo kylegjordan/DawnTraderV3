@@ -1422,3 +1422,7 @@
 | 2026-12-21T04:47Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 2026-12-21T04:45:07Z 2688170f 931bae1e7 | 1-system-manual/pm/archive/plan/2026-12.md (46c01888a) |
 | 2026-12-21T04:47Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 2026-12-21T04:45:07Z 2688170f 931bae1e7 | 1-system-manual/pm/archive/register/2026-12.md (46c01888a) |
 | 2026-12-21T04:47Z | plan | Advance existing INFRA checkpoints for the row 77 draft, P10 reads and the separate tier-job warning; retain row 77 Step 2 as the return point | 2688170f 1584423312656826420 931bae1e7 | - |
+| 2026-12-21T05:55Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T05:52:08Z | 1-system-manual/pm/archive/board/2026-12.md (a3ecda62c) |
+| 2026-12-21T05:55Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 2026-12-21T05:52:08Z 41f4a5269 4ecd3286 | 1-system-manual/pm/archive/plan/2026-12.md (a3ecda62c) |
+| 2026-12-21T05:55Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 2026-12-21T05:52:08Z 41f4a5269 4ecd3286 | 1-system-manual/pm/archive/register/2026-12.md (a3ecda62c) |
+| 2026-12-21T05:56Z | plan | Record INFRA Step 2 and Token Watch checkpoints; preserve the existing return order | 41f4a5269 | - |
