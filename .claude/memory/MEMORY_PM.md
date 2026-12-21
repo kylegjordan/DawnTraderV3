@@ -13,6 +13,7 @@
 - Archived 2026-12-20 · s9-nudges-1220-through-1526 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-21 · s9-nudges-1221-through-0855 → `1-system-manual/pm/archive/memory/2026-12.md`
 - **Dec 21 11:38:01Z NEW nudge #1** — A14 wait, reviewed #686 handoff enabled offline D pair. Pair done and return seen. 12:38:52Z NEW offline review clarification received and work resumed. STALL_AND_DRIFT_LOG.
+- Dec 21 22:41:01Z INFRA nudge 1: elapsed P10 reads recovered (1584703050193440781). STALL_AND_DRIFT_LOG.
 - Archived 2026-12-18 · s9-pickups-1218-1504 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-18 · s9-pickups-1218-1349 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-17 · analyst-8a8b-slot-1213 → `1-system-manual/pm/archive/memory/2026-12.md`
