@@ -1482,3 +1482,5 @@
 | 2026-12-21T15:31Z | plan | Reconcile NEW item 1 and ANALYST item 2a with reviewed Entry Gate D ancestry placement and verified return to Plan Price Basis. Preserve work order and first-transition and staging gates. | 1584592355099541537 | - |
 | 2026-12-21T16:15Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21 16:15 UTC PM Desktop KD-250 | 1-system-manual/pm/archive/board/2026-12.md (348e7e5d1) |
 | 2026-12-21T16:16Z | decision | Authorize one private #686 learned-weights backup and restore, with independently authenticated time-limited ANALYST verification; no work-order change | KD-250 | - |
+| 2026-12-21T16:27Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T16:26:19Z hourly heartbeat | 1-system-manual/pm/archive/board/2026-12.md (1cf77bd8e) |
+| 2026-12-21T16:31Z | plan | Reconcile the existing P10 return with OLD's one-file acceptance. Keep INFRA handoff and timing and no order change. | 1584604077587828851 | - |
