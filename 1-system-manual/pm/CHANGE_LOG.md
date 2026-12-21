@@ -1484,3 +1484,5 @@
 | 2026-12-21T16:16Z | decision | Authorize one private #686 learned-weights backup and restore, with independently authenticated time-limited ANALYST verification; no work-order change | KD-250 | - |
 | 2026-12-21T16:27Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T16:26:19Z hourly heartbeat | 1-system-manual/pm/archive/board/2026-12.md (1cf77bd8e) |
 | 2026-12-21T16:31Z | plan | Reconcile the existing P10 return with OLD's one-file acceptance. Keep INFRA handoff and timing and no order change. | 1584604077587828851 | - |
+| 2026-12-21T17:26Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T17:25:33Z | 1-system-manual/pm/archive/board/2026-12.md (3b1c38db9) |
+| 2026-12-21T17:30Z | plan | Update existing #686 custody return with Coltrane's offline design ruling and INFRA's pending direct account and key request. Work order and staging authority stay as recorded. | 1584621517864706219, 1584622046913241196 | - |
