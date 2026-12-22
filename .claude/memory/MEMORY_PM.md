@@ -3,8 +3,8 @@
 > Per-session notebook (cap 10 KB; rules file + this ≤ 18 KB). Rules: `1-system-manual/PM_CLAUDE_RULES.md`. Startup prompt: `Claude Comms and Packages/PM_CLAUDE_STARTUP_PROMPT.md`. Clone: `C:\DawnTraderV3-pm`. Records: `1-system-manual/pm/` (DECISIONS.md, reviews/).
 
 # ▶▶ CURRENT POSITION — READ FIRST
-- Kyle needed: OLD 185 Supabase report custodian (1584795925191200861); ANALYST 113 Supabase logs admin/evidence custodian (1584841637392023603).
-- **CODEX USAGE RESUMED (KD-71)** — Dec 20 08:26 UTC, Kyle's PM chat. Weekly 0% used; resets Dec 27 01:00:05 UTC; safe stop at 92% used. Four builders visibly resumed. Coltrane, coltrane-weekly-codex-cli-check and pm-codex-crew-heartbeat active. PM resumes KD-243 Step 2, T20 Steps 4/8 open. Dec 19 stop and Dec 20 resume readbacks in SESSION_LOG.
+- Supabase evidence ownership (185/113): crew to propose with Coltrane. See `pm/decisions/2026-12-22_supabase-observability.md`.
+- **CODEX USAGE STOP LINE (KD-251).** Kyle set 97% used for the current weekly window (reset marker Dec 27 01:00:05 UTC). Safe-stop and notify at or above 97%. Kyle alone uses the reset credit and directs resumption. Standing KD-71 92% applies after reset absent a new instruction. Stop/resume history in SESSION_LOG.
 - Archived December · claude-stop-1214-closed, infra-owes-1213 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-13 · restart-1213 → `1-system-manual/pm/archive/memory/2026-12.md`
 - **OPEN from 12-10/12-13 (full entry archived resumed-1210-1213):** scheduled tasks on; guard cron 6ada3abb :17. B-WORKFLOW-TRIM owes pre-audit r3 OBJ-7 M-1..M-5 before Step 7. T18 next: seeded control, F-1..F-4, H-F1, -Send switch-on (C-1), rename L11/H9 -> L22/H10. 350k LANDED 86ff3e089, fix CONFIRMED 8ed2ea34e (KD-233); (d) design change list owed. Alert c89ccf67 mine (close only).

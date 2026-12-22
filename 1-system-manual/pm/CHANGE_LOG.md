@@ -1535,3 +1535,7 @@
 | 2026-12-22T07:53Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 2026-12-22T07:50:17Z | 1-system-manual/pm/archive/register/2026-12.md (f76d25fbf) |
 | 2026-12-22T07:54Z | register | Row 8b expired observation alone closed abandoned on shared with no grade; keep the batch open and retain its joint staging return after 9j, with 8a first | f76d25fbf | - |
 | 2026-12-22T07:58Z | register | Row 113 returned to Step 2 and dispatched the offline A5 method; live booking still depends on reviewer and authorized evidence source | 1584841461399293995 | - |
+| 2026-12-22T08:57Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22T08:53:18Z | 1-system-manual/pm/archive/board/2026-12.md (a41e00563) |
+| 2026-12-22T08:58Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 2026-12-22T08:53:18Z | 1-system-manual/pm/archive/register/2026-12.md (a41e00563) |
+| 2026-12-22T08:58Z | decision | Set 97% used as the current Codex weekly stop line and retain Kyle control of the reset credit | KD-251 | - |
+| 2026-12-22T08:58Z | note | Return Supabase log and reporting evidence ownership to the crew with a documented proposal for Coltrane | 1584841637392023603 | - |
