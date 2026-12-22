@@ -5262,3 +5262,10 @@ S10 generation 7: CLAUDE on duty, Langston on, Coltrane off. Claude weekly allow
 | INFRA | 1585072343779250290 | row 77 Step 2; P10 HOLD | KD-252 evidence ac1f1a438 |
 
 For Kyle, one item: the Supabase dashboard. Row 185 needs the saved queries, reports and exports that read `user_goals_audit`; row 113 needs whether the hosted Postgres log records connections. Both facts are readable only by the project owner. KD-183 request 1585075913983524926: OLD and NEW clear, INFRA and Langston due by Dec 23 12:00 UTC, nothing booked. Close Merge checkpoint 84220f0de on `migration/pm-close-merge-step3`. The Dec 17 slot check cited above (20261217T213838Z) was left uncommitted by S9 and is committed here unchanged.
+
+### 2026-12-22T23:40:32Z — S10 follow-up
+- Close Merge Step 3 pushed at fbae2b3f3 on `migration/pm-close-merge-step3`: progress-report conversion, parked-close fixture, ten-step reader drafts, close requests in Langston's verification lane. Local: 4/4 and 5/5 close tests, 38/38 lane tests, 11/11 mutations. History rerun in six parts reproduced 273 of 280 over 90 closes. Exact CI pending.
+- KD-183: Langston confirmed his approval covers bf656884c (1585077931259068519) with two conditions and one provenance fix. OLD and NEW clear. INFRA due 12:00 UTC. Nothing booked.
+- Builders read from their chats. NEW working (row 3a2 Step 3). OLD waiting on CI for its Step 2 dispatch. ANALYST idle since 23:30Z and INFRA idle since 23:29Z, both with eligible work: nudge 1 each at 23:40Z, both turns started (pm-nudge; f2a39841, ef28c741).
+- Alert 58ee8e2a is mine: T18 window closed as abandoned, ungraded. Seven other window alerts sit with ANALYST (5), NEW (1) and INFRA (1).
+- Claude weekly allowance 3% at 23:39Z.
