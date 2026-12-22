@@ -1530,3 +1530,8 @@
 | 2026-12-22T03:56Z | register | NEW item 5b row 3a2: eight-control offline registration draft verified; retain separate bounded baseline authorization and a finite window, with the register row still in draft | 41d843e2c | - |
 | 2026-12-22T04:48Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22T04:47:14Z | 1-system-manual/pm/archive/board/2026-12.md (2856295ab) |
 | 2026-12-22T05:47Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22T05:46:15Z | 1-system-manual/pm/archive/board/2026-12.md (64232725b) |
+| 2026-12-22T06:51Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22T06:48:46Z | 1-system-manual/pm/archive/board/2026-12.md (cdbd53e02) |
+| 2026-12-22T07:53Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22T07:50:17Z | 1-system-manual/pm/archive/board/2026-12.md (f76d25fbf) |
+| 2026-12-22T07:53Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 2026-12-22T07:50:17Z | 1-system-manual/pm/archive/register/2026-12.md (f76d25fbf) |
+| 2026-12-22T07:54Z | register | Row 8b expired observation alone closed abandoned on shared with no grade; keep the batch open and retain its joint staging return after 9j, with 8a first | f76d25fbf | - |
+| 2026-12-22T07:58Z | register | Row 113 returned to Step 2 and dispatched the offline A5 method; live booking still depends on reviewer and authorized evidence source | 1584841461399293995 | - |
