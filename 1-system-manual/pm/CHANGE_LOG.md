@@ -1541,3 +1541,4 @@
 | 2026-12-22T08:58Z | note | Return Supabase log and reporting evidence ownership to the crew with a documented proposal for Coltrane | 1584841637392023603 | - |
 | 2026-12-22T09:04Z | decision | Assign operational custody and independent verification of staging Supabase log evidence for row 113 | KD-252 | 1-system-manual/pm/decisions/2026-12-22_supabase-observability.md |
 | 2026-12-22T09:57Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22T09:55:19Z | 1-system-manual/pm/archive/board/2026-12.md (6117b431b) |
+| 2026-12-22T11:03Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22T10:59:50Z | 1-system-manual/pm/archive/board/2026-12.md (ff3b8472b) |
