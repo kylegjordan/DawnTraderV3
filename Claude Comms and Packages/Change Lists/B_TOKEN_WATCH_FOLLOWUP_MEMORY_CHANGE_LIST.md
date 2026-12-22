@@ -2487,3 +2487,22 @@ Dec 22 **17:25:30–17:37:30 UTC** is a candidate only. It follows the 17:01:09 
 - The cursor stayed at Dec 15 13:00 UTC, the published summary at Dec 15 14:41:50.442568 UTC, and the seven-day output at Dec 2 01:24:06.305639 UTC. The separate receiver was active. Today's births file grew from 12,040,496 B at 17:22 to 13,356,039 B at 18:25, with its last observed write at 18:11:31.460947 UTC. Full birth coverage remains unverified.
 - Follow-up `1ab8d08e-c1be-4827-b5e2-90dab88bfcd0`, summary `b1fc5853-6212-47c8-95eb-b8924dfc311f` and tier `2688170f-9168-4197-a08d-08ec1f56351f` remained active and unacknowledged in the 5,649-ID ledger read. #1246/P15 HOLD sent to NEW, OLD and PM in `1585000510979834100`. The timer read at 18:25 UTC set the next natural checks at 19:03:12 and 19:12 UTC. Return sooner on verified natural safe release.
 - The Dec 22 17:45–17:57 UTC KD-253 proposal also lapsed unused. Mutual verification of the private one-file route, final written OLD custody and fresh finite PM clearance are still due. Rehearsal and provisioning remain unreserved. Live input, measured replay and installation retain their separate gates. The independent return is Learning System Census row 77 Step 2 at `317d956d7`, CI `51123244786` four green.
+
+### Dec 22 19:03–23:12 UTC — five more held hours, recovered by Infra Claude after S10
+
+Read at 23:12–23:20 UTC from the staging journal (follow-up and summary units), `systemctl show`, the state directory and today's births file. Each hour repeated the 18:00 shape: the follow-up reclaimed the previous dead holder's lock, the service cgroup OOM-killed it about 18 s later (systemd status 9, `oom-kill`), and the :12 summary skipped on the new dead lock and exited 75.
+
+| hour | follow-up lock reclaim (age of prior lock) | OOM kill (PID) | summary skip, exit 75 (summary age reported) |
+|---|---|---|---|
+| 19 | 19:03:14.813 (1:03:09) | 19:03:33 (600997) | 19:12:00.787 (7 d 4:30:10) |
+| 20 | 20:04:02.219 (1:00:47) | 20:04:20 (631023) | 20:12:00.269 (7 d 5:30:09) |
+| 21 | 21:04:35.571 (1:00:33) | 21:04:54 (661021) | 21:12:00.136 (7 d 6:30:09) |
+| 22 | 22:02:27.288 (0:57:51) | 22:02:45 (689778) | 22:12:00.288 (7 d 7:30:09) |
+| 23 | 23:01:28.861 (0:59:01) | 23:01:46 (719222) | 23:12:00.394 (7 d 8:30:09) |
+
+- **Lock:** `periodic.lock` (83 B) names `follow_up 719222` with heartbeat 23:01:28.862122 UTC; `ps -p 719222` returns nothing, so the holder is dead.
+- **Cursor:** `follow_up_cursor.json` mtime Dec 15 13:49:42 UTC, `last_bucket` 2026-12-15T13 — unchanged. **Summary:** `state/summary.json` and `public/summary.json` mtime Dec 15 14:42:10 UTC — unchanged.
+- **Receiver:** `token-watch-receiver` active/running; webhook POSTs recorded at 23:12:34–35 UTC; `births/2026-12-22.jsonl` 17,320,361 B, last write 23:12:40.159 UTC, 26,342 rows. By `first_seen_at` hour, 18–23 UTC: 631, 2,384, 594, 1,941, 486, 497 (23 UTC partial, to 23:12:40; the alternating high/low hours match the Birth Cap cadence). This counts rows written, not coverage of every launch; full birth coverage stays unverified.
+- **Timers at 23:12:18 UTC:** follow-up next 00:02:43, summary 00:12:00, tier 04:33:57 (last completed tier run Dec 19 04:36:32 UTC per `tier_last_run.json`; Dec 21 04:31 and Dec 22 04:30 skipped on the lock, exit 75), store-watch 06:00:00.
+- **Tier backstop (#1132):** the 04:33:57 start falls roughly 30 min after the 04:0x follow-up kill, against the 30-minute stale-lock threshold the follow-up applies, so whether it runs or skips is not predictable from here. Its actual terminal will be read after 04:34 UTC and recorded below.
+- Alerts `1ab8d08e-c1be-4827-b5e2-90dab88bfcd0`, `b1fc5853-6212-47c8-95eb-b8924dfc311f` and `2688170f-9168-4197-a08d-08ec1f56351f` left active under their rules; nothing acked or resolved. P10 stays HOLD; no change made on staging.
