@@ -6,6 +6,8 @@ import { basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { cellNamesFile, deMark, findGlobDoc, mapStatus, planRowsByBatch, presprintRows, readDeclaredClass, REPO_ROOT } from './checker.mjs';
 import { batchIdToFileRegex, DOCS, extractLeadingBatchId, PLAN_LINE } from './config.mjs';
+import { inspectCloseLedger } from './close-ledger.mjs';
+import { closeDeclarationRows } from './close-checklist-rows.mjs';
 
 const CATALOG_HEADER = '| Batch | Date | Commit Hash | Description | Scope File | Completion Report |';
 const EXCEPTIONS_PATH = '1-system-manual/GOVERNANCE_EXCEPTIONS.md';
@@ -36,15 +38,7 @@ function catalogSections(text, batch) {
   });
 }
 
-function exceptionRows(text, batch) {
-  return text.replace(/<!--[^]*?-->/g, '').split(/\r?\n/).flatMap((line) => {
-    if (!line.startsWith('|')) return [];
-    const [, filedAt, id, type, evidence] = line.split('|').map((cell) => cell.trim());
-    return id === batch && (type === 'open' || type === 'open-retired') ? [{ filedAt, type, evidence }] : [];
-  });
-}
-
-export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidate }) {
+export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidate, combined = false }) {
   const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', maxBuffer: 64 << 20 }).trimEnd();
   if (!batch || extractLeadingBatchId(batch) !== batch || !entry || !candidate) {
     throw new Error('Specify an exact --batch, the registered --entry ref and --candidate ref');
@@ -136,7 +130,7 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
     errors.push('catalog: target record still references a converted progress report');
   }
 
-  const exceptions = (ref) => exceptionRows(read(ref, EXCEPTIONS_PATH), batch);
+  const exceptions = (ref) => closeDeclarationRows(read(ref, EXCEPTIONS_PATH), batch);
   const parentExceptions = exceptions(parent), finalExceptions = exceptions(candidateSha);
   const openKeys = new Set([...exceptions(entrySha), ...parentExceptions]
     .filter((row) => row.type === 'open').map((row) => row.filedAt));
@@ -149,6 +143,20 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
     }
   }
 
+  if (combined && candidateReports.length === 1) {
+    const scopeNames = list(candidateSha, DOCS.scope.dir);
+    const changedPaths = new Set(git('diff', '--no-renames', '--diff-filter=AMT', '--name-only', '-z', parent, candidateSha, '--').split('\0'));
+    errors.push(...inspectCloseLedger({
+      batch,
+      changeClass: declared.class,
+      planTable: expected?.location,
+      hasOpenDeclaration: openKeys.size > 0,
+      report: read(candidateSha, `${completionDir}/${report}`),
+      scopePresent: findGlobDoc(batch, 'scope', scopeNames).length > 0,
+      auditPresent: findGlobDoc(batch, 'pre_audit', scopeNames).length > 0,
+      changedPaths,
+    }));
+  }
   return { batch, entry: entrySha, candidate: candidateSha, parent, planLocation: expected?.location ?? null, errors };
 }
 
@@ -158,9 +166,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     return index < 0 ? undefined : process.argv[index + 1];
   };
   try {
-    const result = inspectCloseCandidate({ batch: arg('--batch'), entry: arg('--entry'), candidate: arg('--candidate') });
+    const combined = process.argv.includes('--combined');
+    const result = inspectCloseCandidate({ batch: arg('--batch'), entry: arg('--entry'), candidate: arg('--candidate'), combined });
     console.log(JSON.stringify(result, null, 2));
     console.log('Preview covers the completion report, owning sprint or pre-sprint row, observation row, catalog record and declared-open retirement.');
+    if (combined) console.log('Also checked class ledger completeness and same-candidate document presence. Review keyed records and operational receipts separately.');
     process.exitCode = result.errors.length ? 1 : 0;
   } catch (error) {
     console.error(`CLOSE CANDIDATE REFUSED: ${error.message}`);

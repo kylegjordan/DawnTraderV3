@@ -2,7 +2,7 @@
 // B-WORKFLOW-TRIM OBJ-5 (KD-232): print the Step 10 governance checklist for one batch, generated from
 // the governance checker's own table AT THE REF (never a copy), so a required document cannot be
 // silently left off (it removes omission; mis-marking is still the checker's and the reviewer's to catch).
-// usage: node scripts/crew-tooling/gov-checklist.mjs <batch-id> [--ref <ref>] [--class <class>]
+// usage: node scripts/crew-tooling/gov-checklist.mjs <batch-id> [--ref <ref>] [--class <class>] [--combined]
 // Reads at the ref: scripts/governance-checker/config.mjs (DOCS, CLASS_DOCSET, REQUIRED_IF,
 // LEDGER_ROWS, CHANGE_CLASS_MARKER), the batch's scope file (its change-class line), and
 // SPRINT_TO_LIVE_PLAN.md (is the batch a sprint row?). Langston's rows (1580703633945661483):
@@ -13,6 +13,7 @@ import { mkdtempSync, mkdirSync, chmodSync, writeFileSync, rmSync } from 'node:f
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { closeDeclarationRows, governanceChecklistRows } from '../governance-checker/close-checklist-rows.mjs';
 
 const a = process.argv.slice(2);
 const bid = a.find((x, i) => !x.startsWith('--') && !['--ref', '--class'].includes(a[i - 1]));
@@ -62,22 +63,19 @@ try {
 } catch (e) { die(`cannot read SPRINT_TO_LIVE_PLAN.md at ${ref}: ${e.message.split('\n')[0]}`); }
 if (sprint) planGrade = /^[45]\./.test(table) ? 'checker: plan-line alert at close' : 'weekly census only; no alert at close';
 
-const rows = [];
-const where = (k) => { const d = C.DOCS[k]; return d ? (d.path || `${d.dir}/ (file named for the batch)`) : k; };
-const add = (k, status, why, grade) => { if (!rows.some((r) => r.k === k)) rows.push({ k, where: where(k), status, why, grade }); };
 const both = set.required.filter((k) => set.conditional.includes(k));
-if (both.length) console.error(`FLAG: ${both.join(', ')} listed as both required and conditional for ${cls} at ${ref}; shown as REQUIRED`);
-for (const k of set.required) add(k, 'REQUIRED', `class ${cls}`, 'checker: doc-gap alert');
-for (const [k, pred] of Object.entries(C.REQUIRED_IF || {})) if (pred(bid)) add(k, 'REQUIRED', 'predicate on the batch id', 'checker: doc-gap alert');
-if (sprint) {
-  rows.push({ k: 'sprint_plan', where: `1-system-manual/SPRINT_TO_LIVE_PLAN.md, table "${table}" (the batch row: status + report link)`, status: 'REQUIRED', why: 'batch is a sprint row', grade: planGrade });
-  if (!rows.some((r) => r.k === 'phase_19_plan')) rows.push({ k: 'phase_19_plan', where: where('phase_19_plan'), status: 'N/A', why: `a CONDITIONAL doc for class ${cls}; N/A because the running plan carries a sprint-row batch`, grade: 'ungraded' });
+if (both.length) console.error('FLAG: ' + both.join(', ') + ' listed as both required and conditional for ' + cls + ' at ' + ref + '; shown as REQUIRED');
+const combined = a.includes('--combined');
+let hasOpenDeclaration = false;
+if (combined) {
+  try {
+    const text = git('show', `${sha}:1-system-manual/GOVERNANCE_EXCEPTIONS.md`);
+    hasOpenDeclaration = closeDeclarationRows(text, bid).some((row) => row.type === 'open');
+  } catch (e) {
+    die(`cannot read the open declarations at ${ref}: ${e.message.split('\n')[0]}`);
+  }
 }
-for (const k of Object.keys(C.LEDGER_ROWS || {})) rows.push({ k, where: 'the owning session task list (CC_<X>_SESSION_TASK_LIST.md), cited in the completion report', status: 'REQUIRED', why: 'Tier-1 ledger row, every class', grade: 'checker: ledger-row alert' });
-rows.push({ k: 'memory', where: 'MEMORY.md (shared) and the owner\'s MEMORY_<X>.md, both copies', status: 'REQUIRED', why: 'every class (Langston 1580703633945661483)', grade: 'ungraded: reviewer' });
-rows.push({ k: 'master_plan', where: '1-system-manual/MASTER_PLAN.md (the batch\'s item: status)', status: 'REQUIRED', why: 'the one order of work (KD-218)', grade: 'ungraded: reviewer' });
-for (const k of set.conditional) if (!(sprint && k === 'phase_19_plan')) add(k, 'CONDITIONAL', 'judge it: updated, or N/A with the reason', 'ungraded: reviewer');
-rows.push({ k: 'governance_exceptions', where: '1-system-manual/GOVERNANCE_EXCEPTIONS.md (a declared-open row)', status: 'CONDITIONAL', why: 'only if the batch enters OBSERVATION on a progress report: the completion glob cannot match a *_PROGRESS_REPORT.md, so only the open row suspends the deadline', grade: 'ungraded: reviewer' });
+const rows = governanceChecklistRows(C, { batch: bid, changeClass: cls, planTable: sprint ? table : '', planGrade, combined, hasOpenDeclaration });
 
 console.log(`# Governance checklist — ${bid}`);
 console.log(`ref ${ref} = ${sha} · checker table read at that ref · class ${cls} (${clsNote})${sprint ? ' · sprint row' : ''}\n`);

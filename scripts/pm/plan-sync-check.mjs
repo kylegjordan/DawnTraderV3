@@ -4,7 +4,7 @@
 //
 // Checks per session:
 //   1 extract batch ids (B-[A-Z0-9-]+) and plan rows (row N / rows N) named in the master-plan part
-//   2 extract the current batch/row from each `STEP: N of 11` line of the session's MEMORY file (text before STEP:)
+//   2 extract the current batch/row from each workflow STEP line of the session's MEMORY file
 //   3 PLAN-DRIFT if a POSITION batch has none of its ids/rows anywhere in the master-plan part AND no row in
 //     section 3 (interrupted/open batches); 3p if it is parked in section 3 but its return point is OWED
 //     (a parked batch with a recorded return point is legitimate and prints nothing)
@@ -111,10 +111,12 @@ export function parkedRows(plan) {
 export function positions(mem) {
   const out = [];
   for (const line of mem.split(/\r?\n/)) {
-    const m = /STEP:\s*(\d+) of 11/.exec(line);
+    const m = /STEP:\s*(\d+) of (10|11)\b/.exec(line);
     if (!m) continue;
     if (/\(older\)/i.test(line)) continue;
-    if (m[1] === '11' && /CONFIRMED|DONE|closed/i.test(line)) continue;
+    if (m[2] === '11' && m[1] === '11' && /CONFIRMED|DONE|closed/i.test(line)) continue;
+    const suffix = line.slice(m.index + m[0].length);
+    if (m[2] === '10' && m[1] === '10' && /^\**\s*(?:[·—:.-]\s*)?\**(?:CONFIRMED|DONE|CLOSED)\b/i.test(suffix)) continue;
     const before = line.slice(Math.max(0, m.index - 220), m.index);
     const after = line.slice(m.index, m.index + 40);
     const found = uniq(ids(before + ' ' + after));
@@ -137,7 +139,7 @@ export function checkSession(alias, planBody, task, mem, parked = []) {
   const planIds = uniq(ids(planBody));
   const planSet = new Set(planIds);
   const pos = positions(mem);
-  if (!pos.length) f.push(`PLAN-DRIFT|${alias}|2|no STEP: N of 11 position line found in the memory file`);
+  if (!pos.length) f.push(`PLAN-DRIFT|${alias}|2|no workflow STEP position line found in the memory file`);
   else if (!pos.some((p) => p.ids.length)) f.push(`PLAN-DRIFT|${alias}|2|${pos.length} STEP lines, none names a batch id or row`);
   for (const p of pos) {
     if (!p.ids.length) continue; // a line naming no id cannot be compared; flagged only when ALL lines are such
@@ -165,6 +167,15 @@ function selfTest() {
   const has = (f, n) => f.some((x) => x.split('|')[2] === String(n));
   const good = checkSession('CC-A', part, goodTask, goodMem);
   expect('good case silent', good.length, 0);
+  const mixed = positions([
+    '- B-ONE STEP: 10 of 11',
+    '- B-OLDGONE STEP: 11 of 11 CONFIRMED',
+    '- B-TWO STEP: 9 of 10',
+    '- B-THREE STEP: 10 of 10 · awaiting close review, CI DONE',
+    '- B-NEWGONE **STEP: 10 of 10** — **CLOSED**',
+  ].join('\n'));
+  expect('old and new in-flight positions remain visible', JSON.stringify(mixed.map((p) => [p.ids[0], p.step])),
+    JSON.stringify([['B-ONE', '10'], ['B-TWO', '9'], ['B-THREE', '10']]));
   expect('check3 fires', has(checkSession('CC-A', part, goodTask, '- B-ZZZ STEP: 4 of 11\n'), 3), true);
   const pk = parkedRows('## 3. x\n| s | b | at | rp |\n|---|---|---|---|\n| OLD | `B-ZZZ` | Step 4 | **OWED** |\n| OLD | `B-YYY` | Step 2 | OLD item 3 |\n## 4. y\n');
   expect('parked rows parsed', pk.length, 2);

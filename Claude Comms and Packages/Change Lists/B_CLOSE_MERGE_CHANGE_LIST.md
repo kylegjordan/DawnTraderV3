@@ -12,12 +12,18 @@ The preview also reads a hotfix classification from the entry’s declared scope
 
 The progress-report check now uses the registered entry as well as the candidate's immediate parent. A close fails if an earlier commit removed the registered progress report, even when the final tree is identical to a correctly combined close. It also fails if the target catalog record still points at the replaced report. The focused fixture checks each case separately alongside the complete close.
 
+## Class ledger and position-reader checkpoint
+
+The printable checklist and combined-close preview use the same class and predicate rows. The combined checklist includes the mandatory hotfix catalog and completion note and requires retirement of a declared-open row. The previous checklist output remains available during the measurement week. The preview checks the filled ledger for missing and duplicate rows, required rows marked N/A, blocked rows and claimed updates absent from the candidate's own changes. Scope and pre-audit evidence may already be present. The reviewer still verifies the actual affected records within shared files, the evidence for conditional verdicts, and operational receipts.
+
+The focused fixtures cover all four classes and a hotfix record moved into an earlier commit with the same final tree. The PM plan checker now reads legacy eleven-step and proposed ten-step positions together. Its new fixture preserves both old and new work that is still in flight and suppresses completed entries in both formats.
+
 ## Remaining work for the review candidate
 
 | Surface | Required change and verification |
 |---|---|
 | Close procedure | Use the existing generated checklist as the obligation list, preserve author-written evidence per objective and convert any progress report without losing its observations or return points. Exercise partial and parked work. |
-| Obligations by change class | Verify all four classes against the governing matrix and conditional requirements. Reject false `N/A`, unresolved `BLOCKED`, and an unrelated edit in each applicable shared file. |
+| Obligations by change class | The checklist-shape and required-row controls now cover all four classes. Finish conditional-trigger and keyed-record controls for the applicable shared files. |
 | Plan and open-record coverage | Cover applicable MASTER_PLAN and Phase 19 records, reconcile named issue and alert receipts with declarations and observations, and validate any agreed onward disposition. The Git preview can prove a document edit. Independent service evidence is necessary to prove an alert or observation actually changed. |
 | Step routing and readers | Reconcile `CLAUDE.md` §0.a, `CONDUCT.md`, `AGENTS.md`, the step skills, PM governance and plan checks, both reviewers’ actual routing and installed instructions, the delivery board, and current citations against the inventory in `B_CLOSE_MERGE_PRE_AUDIT.md`. Exercise old completed and old in-flight positions with distinct new controls. Preserve historical citations at their original revisions. |
 | Release and measurement | Obtain Step 4 peer review and exact CI. Keep the existing procedure authoritative through the agreed trim-only measurement. Record the approved activation revision and time. Use `B_CLOSE_MERGE_TIMING.md` to count elapsed time, review rounds and rework in both cohorts. |
