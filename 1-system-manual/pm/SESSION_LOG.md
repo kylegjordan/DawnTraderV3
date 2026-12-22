@@ -5280,3 +5280,4 @@ Sources: crew-switch status, list_sessions, list_events, Discord inbox to 23:42Z
 | INFRA | moving | 1585079740220448779 and 6172d5327 after the 23:40Z nudge |
 
 INFRA watcher: liveness 1,895 s, 0 running on two counts 40 s apart = DEAD. Told in its chat (d197c8f6), which can reach it. PM down check last line on Helsinki 23:30:20Z. KD-255 recorded; the Supabase tab waits on Kyle's sign-in.
+- 23:50Z KD-183: INFRA clear (1585080952009400323), so all four answers are in. Four ordering records at 3b7e820fb, all FRESH, no conflict found. Cleared Dec 23 14:35-15:25 UTC, fallback Dec 24, conditional on ANALYST's registration, preflight and D0 (1585081549789991097). ANALYST closed its five expired windows at 776f622da.
