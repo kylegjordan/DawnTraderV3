@@ -5249,3 +5249,16 @@ Coltrane inactive/disabled by crew-switch at 18:28:42 UTC (1585001150669783051);
 ### 2026-12-22 22:54 UTC · handover preparation under KD-254
 
 Kyle reset the Codex allowance, then ordered the crew to Claude to save the Codex balance. Signed-in Codex read 0% used in the new weekly window. Both Codex automations remain paused and Coltrane remains off. S9 generation 6 initially showed Codex on duty and no open orders. All four builders visibly reported handover ready and their exact pushed topic tips passed all four CI jobs. See the [handover](handovers/2026-12-22_codex-to-claude.md) for exact refs, open reviews, staging evidence, parked returns, and the five-blob manifest. This is a handover, with PM’s Close Merge checkpoint preserved at fcadf427e.
+
+### 2026-12-22 23:30 UTC · S10 pickup under KD-254 (pm-transition-to-claude return, pm-crew-check)
+
+S10 generation 7: CLAUDE on duty, Langston on, Coltrane off. Claude weekly allowance read 2% at 23:10 UTC; line 85%; reset Dec 24 23:00 UTC. All five outside memory files matched the pushed blobs before any wake. Restored: freshness-log-review, transcript-bloat-check, daily-claude-currency-check, hourly guard (:17), PM watcher. wake-watcher-heartbeat stays retired (KD-231).
+
+| Owner | Written pickup | Batch and step | Since |
+|---|---|---|---|
+| OLD | 1585072691742773260 | row 185 Step 2 | Kept the 90-day shadow-evidence retention, review moved to 2027-01-22 (1585074802136322203) |
+| NEW | 1585072265253355653 | row 3a2 Step 2, now Step 3 | Langston PROCEED 1585074823615483975; landed 41ab1a1cb; scope narrowed off the AI page, agreed 1585076738814247026 |
+| ANALYST | 1585072603352268852 | row 113 Step 2 | Graded KD-252 evidence 1585076783252897913; accepted the gap |
+| INFRA | 1585072343779250290 | row 77 Step 2; P10 HOLD | KD-252 evidence ac1f1a438 |
+
+For Kyle, one item: the Supabase dashboard. Row 185 needs the saved queries, reports and exports that read `user_goals_audit`; row 113 needs whether the hosted Postgres log records connections. Both facts are readable only by the project owner. KD-183 request 1585075913983524926: OLD and NEW clear, INFRA and Langston due by Dec 23 12:00 UTC, nothing booked. Close Merge checkpoint 84220f0de on `migration/pm-close-merge-step3`. The Dec 17 slot check cited above (20261217T213838Z) was left uncommitted by S9 and is committed here unchanged.
