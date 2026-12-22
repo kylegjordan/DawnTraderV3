@@ -1518,3 +1518,10 @@
 | 2026-12-22T01:55Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ## NEW Claude (CC-B) | 1584742845053403279 | 1-system-manual/pm/archive/register/2026-12.md (1bcaef11d) |
 | 2026-12-22T01:55Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ## ANALYST Claude (CC-C) | 79f8258a-03f6-4b52-b499-f15035e2b01f | 1-system-manual/pm/archive/register/2026-12.md (1bcaef11d) |
 | 2026-12-22T01:59Z | register | Record NEW row 3a2 offline checkpoint and ANALYST row 8b event-wait disposition, preserving work order and return gates. | 1584751357619863614 | - |
+| 2026-12-22T02:49Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22T02:49:12Z | 1-system-manual/pm/archive/board/2026-12.md (0b9c1097c) |
+| 2026-12-22T02:53Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § 3. Interrupted and open batches | 220df5338 | 1-system-manual/pm/archive/plan/2026-12.md (0b9c1097c) |
+| 2026-12-22T02:53Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § OLD Claude (CC-A) | 220df5338 | 1-system-manual/pm/archive/register/2026-12.md (0b9c1097c) |
+| 2026-12-22T02:53Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude (CC-B) | 896730ba3 | 1-system-manual/pm/archive/register/2026-12.md (0b9c1097c) |
+| 2026-12-22T02:53Z | plan | Refresh the existing OLD row 185 and NEW row 3a2 Step 2 checkpoints in the master plan, copied task lists and register. Preserve work order and return gates. | 220df5338 | - |
+| 2026-12-22T02:56Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § OLD Claude (CC-A) | 220df5338 | 1-system-manual/pm/archive/plan/2026-12.md (0b9c1097c) |
+| 2026-12-22T02:56Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | 896730ba3 | 1-system-manual/pm/archive/plan/2026-12.md (0b9c1097c) |

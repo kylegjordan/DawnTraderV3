@@ -14,7 +14,7 @@
 - Archived 2026-12-21 · s9-nudges-1221-through-0855 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-21 · s9-completed-nudges-1221-later → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-22 · p10-0046 → `1-system-manual/pm/archive/memory/2026-12.md`
-- Dec 22 01:52:56Z INFRA nudge 1: P10 reads recovered, row 77 resumed. STALL log.
+- Archived 2026-12-22 · p10-0152-0253 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-18 · s9-pickups-1218-1504 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-18 · s9-pickups-1218-1349 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-17 · analyst-8a8b-slot-1213 → `1-system-manual/pm/archive/memory/2026-12.md`
