@@ -66,16 +66,17 @@ if (sprint) planGrade = /^[45]\./.test(table) ? 'checker: plan-line alert at clo
 const both = set.required.filter((k) => set.conditional.includes(k));
 if (both.length) console.error('FLAG: ' + both.join(', ') + ' listed as both required and conditional for ' + cls + ' at ' + ref + '; shown as REQUIRED');
 const combined = a.includes('--combined');
-let hasOpenDeclaration = false;
+let hasOpenDeclaration = false, inMasterPlan = true;
 if (combined) {
   try {
     const text = git('show', `${sha}:1-system-manual/GOVERNANCE_EXCEPTIONS.md`);
     hasOpenDeclaration = closeDeclarationRows(text, bid).some((row) => row.type === 'open');
+    inMasterPlan = fileRe.test(git('show', `${sha}:1-system-manual/MASTER_PLAN.md`));
   } catch (e) {
-    die(`cannot read the open declarations at ${ref}: ${e.message.split('\n')[0]}`);
+    die(`cannot read the open declarations or the master plan at ${ref}: ${e.message.split('\n')[0]}`);
   }
 }
-const rows = governanceChecklistRows(C, { batch: bid, changeClass: cls, planTable: sprint ? table : '', planGrade, combined, hasOpenDeclaration });
+const rows = governanceChecklistRows(C, { batch: bid, changeClass: cls, planTable: sprint ? table : '', planGrade, combined, hasOpenDeclaration, inMasterPlan });
 
 console.log(`# Governance checklist — ${bid}`);
 console.log(`ref ${ref} = ${sha} · checker table read at that ref · class ${cls} (${clsNote})${sprint ? ' · sprint row' : ''}\n`);

@@ -18,12 +18,23 @@ The printable checklist and combined-close preview use the same class and predic
 
 The focused fixtures cover all four classes and a hotfix record moved into an earlier commit with the same final tree. The PM plan checker now reads legacy eleven-step and proposed ten-step positions together. Its new fixture preserves both old and new work that is still in flight and suppresses completed entries in both formats.
 
+## Record ownership and trigger checkpoint
+
+A claimed update now counts only when a passage added by the candidate sits in a record belonging to the batch. `close-records.mjs` attributes each added passage to its heading or table row. In the phase history, changes register, catalog and deletion log a passage inside another batch's record is refused even when it mentions this batch. In the other shared documents, where passages sit under components or issues, the passage or its heading must name the batch. A sub-batch may write inside its parent's record. The owning task list and the master plan are now read the same way. The master plan row is `N/A` when the plan names no such batch at entry.
+
+Two triggers can refuse an `N/A` verdict. The deletion log cannot be `N/A` when the batch's own commits deleted code that existed before the batch. The issues ledger cannot be `N/A` while an open issue names the batch as its latest home, and such an issue must also be edited by the candidate, either closed or given its onward disposition.
+
+Measured against history on 2026-12-22: 90 closes since October 1 made 280 changes to registered shared documents. The control accepted 273. The seven refusals were passages that never name their batch. With each close checked under another batch's name it accepted four, all in passages that name both batches. In the 54 closes since November 1, six deleted existing code and all six had logged it. Fifteen left an issue open against the closing batch at the commit that added the report; most of those were closed in a later commit.
+
+Limits: the control proves where a change landed, not that its content is right. A passage in an open-format document that names a second batch is accepted for both. The memory row and alert, observation and board receipts remain with the reviewer. A core engine change with the System Manual or System Impact Map marked `N/A` is a judgement for the reviewer.
+
+Run both files with `node --test scripts/governance-checker/close-candidate.test.mjs scripts/governance-checker/close-records.test.mjs`.
+
 ## Remaining work for the review candidate
 
 | Surface | Required change and verification |
 |---|---|
 | Close procedure | Use the existing generated checklist as the obligation list, preserve author-written evidence per objective and convert any progress report without losing its observations or return points. Exercise partial and parked work. |
-| Obligations by change class | The checklist-shape and required-row controls now cover all four classes. Finish conditional-trigger and keyed-record controls for the applicable shared files. |
-| Plan and open-record coverage | Cover applicable MASTER_PLAN and Phase 19 records, reconcile named issue and alert receipts with declarations and observations, and validate any agreed onward disposition. The Git preview can prove a document edit. Independent service evidence is necessary to prove an alert or observation actually changed. |
+| Plan and open-record coverage | MASTER_PLAN, Phase 19 and named-issue records are covered above. Reconcile alert receipts with declarations and observations, and validate any agreed onward disposition. The Git preview can prove a document edit. Independent service evidence is necessary to prove an alert or observation actually changed. |
 | Step routing and readers | Reconcile `CLAUDE.md` §0.a, `CONDUCT.md`, `AGENTS.md`, the step skills, PM governance and plan checks, both reviewers’ actual routing and installed instructions, the delivery board, and current citations against the inventory in `B_CLOSE_MERGE_PRE_AUDIT.md`. Exercise old completed and old in-flight positions with distinct new controls. Preserve historical citations at their original revisions. |
 | Release and measurement | Obtain Step 4 peer review and exact CI. Keep the existing procedure authoritative through the agreed trim-only measurement. Record the approved activation revision and time. Use `B_CLOSE_MERGE_TIMING.md` to count elapsed time, review rounds and rework in both cohorts. |

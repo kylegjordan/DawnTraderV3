@@ -295,7 +295,7 @@ jobs:
 
       - name: Governance checker tests (close candidate preview)
         if: ${{ !cancelled() }}
-        run: node --test scripts/governance-checker/close-candidate.test.mjs
+        run: node --test scripts/governance-checker/close-candidate.test.mjs scripts/governance-checker/close-records.test.mjs
 
       - name: Governance checker tests (heartbeat)
         if: ${{ !cancelled() }}

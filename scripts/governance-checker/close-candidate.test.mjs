@@ -10,6 +10,8 @@ import { inspectCloseLedger } from './close-ledger.mjs';
 import * as config from './config.mjs';
 import { DOCS, PLAN_LINE } from './config.mjs';
 
+const TASK_LIST = '1-system-manual/CC_A_SESSION_TASK_LIST.md';
+
 test('one candidate owns the planned close and its records', (t) => {
   const repo = mkdtempSync(join(tmpdir(), 'close-candidate-'));
   t.after(() => rmSync(repo, { recursive: true, force: true }));
@@ -213,11 +215,12 @@ test('one candidate owns the planned close and its records', (t) => {
   ]);
 
   git('reset', '--hard', hotfixEntry);
-  const checklist = governanceChecklistRows(config, { batch: 'B-XX', changeClass: 'hotfix', combined: true });
+  const checklist = governanceChecklistRows(config, { batch: 'B-XX', changeClass: 'hotfix', combined: true, inMasterPlan: false });
   git('rm', '-q', '--', progressPath);
   write(`${DOCS.completion_report.dir}/${note}`, closeReport(checklist));
   writeCatalog(note, '—');
   write(DOCS.changes_and_fixes.path, '## B-XX — fixture fix');
+  write(TASK_LIST, '| B-XX | closed |');
   const combinedHotfix = commit('Close hotfix with a complete ledger and same-commit records');
   const checkCombined = (candidate, at) => inspectCloseCandidate({ repo, batch: 'B-XX', entry: at, candidate, combined: true }).errors;
   assert.deepEqual(checkCombined(combinedHotfix, hotfixEntry), []);
@@ -228,6 +231,7 @@ test('one candidate owns the planned close and its records', (t) => {
   git('rm', '-q', '--', progressPath);
   write(`${DOCS.completion_report.dir}/${note}`, closeReport(checklist));
   writeCatalog(note, '—');
+  write(TASK_LIST, '| B-XX | closed |');
   const misplacedHotfixRecord = commit('Close hotfix with a sibling-owned changes record');
   assert.equal(git('rev-parse', `${combinedHotfix}^{tree}`), git('rev-parse', `${misplacedHotfixRecord}^{tree}`));
   assert.deepEqual(checkCombined(misplacedHotfixRecord, hotfixEntry), [
@@ -254,7 +258,7 @@ for (const changeClass of ['architecture', 'non_architecture', 'sub_batch', 'hot
     const rows = governanceChecklistRows(config, { batch, changeClass, planTable, hasOpenDeclaration, combined: true });
     const run = (report, overrides) => inspectCloseLedger({
       report, batch, changeClass, planTable, hasOpenDeclaration, scopePresent: true, auditPresent: true,
-      changedPaths: new Set(Object.values(DOCS).flatMap((doc) => doc.path ? [doc.path] : [])),
+      inMasterPlan: true, recordState: () => 'own',
       ...overrides,
     });
     const required = {
@@ -268,6 +272,11 @@ for (const changeClass of ['architecture', 'non_architecture', 'sub_batch', 'hot
     assert.deepEqual(run(closeReport(rows.filter((row) => row.k !== required))), [`ledger: missing ${required} row`]);
     assert.ok(run(closeReport(rows, () => 'N/A: no related change')).includes(`ledger: ${required} cannot be marked N/A`));
     assert.ok(run(closeReport(rows, () => 'BLOCKED — missing receipt')).includes(`ledger: ${required} remains blocked`));
+    assert.deepEqual(run(closeReport(rows), { recordState: (key) => key === required ? 'other' : 'own' }),
+      [`ledger: ${required} changed in the close candidate, but no changed record names ${batch}`]);
+    const conditional = rows.find((row) => row.status === 'CONDITIONAL').k;
+    assert.deepEqual(run(closeReport(rows), { contradictions: { [conditional]: 'evidence says otherwise', [required]: 'unused' } }),
+      [`ledger: ${conditional} is marked N/A but evidence says otherwise`]);
     const downgraded = rows.map((row) => row.k === required ? { ...row, status: 'CONDITIONAL' } : row);
     assert.ok(run(closeReport(downgraded)).includes(`ledger: ${required} must be marked REQUIRED`));
     const table = closeReport(rows);

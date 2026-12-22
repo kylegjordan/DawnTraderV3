@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+import { inspectCloseCandidate } from './close-candidate.mjs';
+import { governanceChecklistRows } from './close-checklist-rows.mjs';
+import { openIssuesHomedAt, recordChange } from './close-records.mjs';
+import * as config from './config.mjs';
+
+const { DOCS, PLAN_LINE } = config;
+
+// Build the -U0 hunk header for one run of added lines.
+const change = (key, batch, lines, first, last = first) => recordChange({
+  key, batch, diff: `@@ -1,0 +${first},${last - first + 1} @@\n`, text: lines.join('\n'),
+});
+
+test('a passage counts only in a record that belongs to the batch', () => {
+  const history = ['# History', '### Dec 1 — B-YY (CC-A)', 'shipped', '### Dec 2 — B-XX (CC-B)', 'shipped', '### Dec 3 — P19-B8.5', 'P19-B8.5a shipped'];
+  assert.equal(change('phase_history', 'B-XX', history, 5).own, 1);
+  assert.equal(change('phase_history', 'B-XX', history, 3).own, 0);
+  assert.equal(change('phase_history', 'B-XX', history, 2, 5).own, 1);
+  assert.equal(change('phase_history', 'P19-B8.5a', history, 7).own, 1);
+  assert.equal(change('phase_history', 'P19-B8', history, 6, 7).own, 0);
+
+  // Another batch's record that merely mentions this one counts only where records are not kept per batch.
+  const mention = ['### Dec 1 — B-YY', 'follows B-XX'];
+  assert.equal(change('phase_history', 'B-XX', mention, 2).own, 0);
+  assert.equal(change('system_manual', 'B-XX', mention, 2).own, 1);
+  assert.equal(change('system_manual', 'B-XX', ['## Feeds', 'new limit'], 2).own, 0);
+
+  const table = ['| B-YY | open |', '| B-XX | closed |'];
+  assert.deepEqual(change('batch_catalog', 'B-XX', table, 1), { passages: 1, own: 0 });
+  assert.deepEqual(change('batch_catalog', 'B-XX', table, 1, 2), { passages: 2, own: 1 });
+  assert.equal(recordChange({ key: 'sim', batch: 'B-XX', diff: '@@ -4,2 +3,0 @@\n', text: 'B-XX' }).own, 0);
+});
+
+test('an open issue is found by its latest home', () => {
+  const issues = [
+    '### #11 OPEN — one', 'HOME: B-YY, owner CC-A', 'HOME: `B-XX`, owner CC-A',
+    '### #12 CLOSED — two', 'HOME: B-XX, owner CC-A',
+    '### #13 OPEN — three', 'HOME: B-XX, owner CC-A', 'HOME: B-ZZ, owner CC-A',
+    '### #14 OPEN — four', 'HOME: B-XX-LATER, owner CC-A',
+  ].join('\n');
+  assert.deepEqual(openIssuesHomedAt(issues, 'B-XX').map((issue) => issue.number), ['11']);
+});
+
+test('the combined close checks records, deleted code and open issues', (t) => {
+  const repo = mkdtempSync(join(tmpdir(), 'close-records-'));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim();
+  const write = (files) => {
+    for (const [file, contents] of Object.entries(files)) {
+      mkdirSync(dirname(join(repo, file)), { recursive: true });
+      writeFileSync(join(repo, file), `${contents}\n`);
+    }
+  };
+  const commit = (subject) => { git('add', '-A'); git('commit', '-qm', subject); return git('rev-parse', 'HEAD'); };
+  git('init', '-q');
+  git('config', 'user.email', 'close-fixture@example.invalid');
+  git('config', 'user.name', 'Close fixture');
+  git('config', 'core.autocrlf', 'false');
+
+  const report = 'B_XX_COMPLETION_REPORT.md';
+  const master = '1-system-manual/MASTER_PLAN.md';
+  const taskList = '1-system-manual/CC_A_SESSION_TASK_LIST.md';
+  const plan = (status, link) => [
+    '## 0a. Pre-sprint', PLAN_LINE.s0aHeader, '|---|---|---|---|---|---|---|---|---|', '',
+    '## 4. Sprint', PLAN_LINE.s4Header, '|---|---|---|---|---|---|---|', `| 7 | Fixture | B-XX | CC-A | ${status} | ${link} | — |`, '',
+    '## 5. Observation', PLAN_LINE.s5Header, '|---|---|---|---|',
+  ].join('\n');
+  const catalog = (link) => ['| Batch | Date | Commit Hash | Description | Scope File | Completion Report |', '|---|---|---|---|---|---|', `| B-XX | — | — | target | — | ${link} |`].join('\n');
+  const history = (yy, xx) => `### B-YY\n${yy}\n\n### B-XX\n${xx}`;
+  const issue = (home) => `### #11 OPEN — fixture\nHOME: ${home}, owner CC-A`;
+  write({
+    [PLAN_LINE.path]: plan('STEP 8', '—'), [DOCS.batch_catalog.path]: catalog('—'), [DOCS.phase_history.path]: history('open', 'open'),
+    [DOCS.running_issues.path]: issue('B-YY'), '1-system-manual/GOVERNANCE_EXCEPTIONS.md': '# Exceptions',
+    [master]: '1. `B-XX` open\n2. `B-YY` open', [taskList]: 'B-XX open',
+    [`${DOCS.scope.dir}/B_XX_SCOPE.md`]: 'change-class: non_architecture', [`${DOCS.scope.dir}/B_XX_PRE_AUDIT.md`]: 'audit',
+    [`${DOCS.completion_report.dir}/B_YY_COMPLETION_REPORT.md`]: 'control', 'server/old.ts': 'legacy',
+  });
+  const entry = commit('Independent close entry');
+
+  const rows = governanceChecklistRows(config, { batch: 'B-XX', changeClass: 'non_architecture', planTable: '4. Sprint', combined: true });
+  const ledger = (updated = []) => ['| document | where | status | why | graded by | verdict (updated <sha> / N/A: reason) |', '|---|---|---|---|---|---|',
+    ...rows.map((row) => `| ${row.k} | — | ${row.status} | — | — | ${row.status === 'REQUIRED' || updated.includes(row.k) ? 'updated here' : 'N/A: no related change'} |`)].join('\n');
+  const close = (overrides = {}, updated) => {
+    write({
+      [PLAN_LINE.path]: plan('DONE', report), [DOCS.batch_catalog.path]: catalog(report), [DOCS.phase_history.path]: history('open', 'closed'),
+      [master]: '1. `B-XX` closed\n2. `B-YY` open', [taskList]: 'B-XX closed', [`${DOCS.completion_report.dir}/${report}`]: ledger(updated), ...overrides,
+    });
+    const candidate = commit('B-XX close');
+    const { errors } = inspectCloseCandidate({ repo, batch: 'B-XX', entry, candidate, combined: true });
+    git('reset', '-q', '--hard', `${candidate}^`);
+    return errors;
+  };
+
+  assert.deepEqual(close(), []);
+  assert.deepEqual(close({ [DOCS.phase_history.path]: history('edited', 'open') }), [
+    'ledger: phase_history changed in the close candidate, but no changed record names B-XX',
+  ]);
+  assert.deepEqual(close({ [master]: '1. `B-XX` open\n2. `B-YY` closed' }), [
+    'ledger: master_plan changed in the close candidate, but no changed record names B-XX',
+  ]);
+  assert.deepEqual(close({ [taskList]: 'B-XX open' }), ['ledger: task_lists has no change in the close candidate']);
+
+  write({ [DOCS.running_issues.path]: issue('B-XX') });
+  commit('File an issue against the batch');
+  assert.deepEqual(close(), [
+    'ledger: running_issues is marked N/A but issue #11 is open and names this batch as its home',
+    'issues: #11 is open, names this batch as its home and has no onward disposition in this candidate',
+  ]);
+  assert.deepEqual(close({ [DOCS.running_issues.path]: `${issue('B-XX')}\nHOME: B-YY, owner CC-A, moved by B-XX` }, ['running_issues']), []);
+  git('reset', '-q', '--hard', entry);
+
+  git('rm', '-q', 'server/old.ts');
+  git('commit', '-qm', 'B-YY remove a file');
+  assert.deepEqual(close(), []);
+  git('reset', '-q', '--hard', entry);
+  git('rm', '-q', 'server/old.ts');
+  git('commit', '-qm', 'B-XX remove a file');
+  assert.deepEqual(close(), [
+    'ledger: deleted_log is marked N/A but this batch deleted 1 existing code file(s), including server/old.ts',
+  ]);
+});

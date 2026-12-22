@@ -5,12 +5,15 @@ import { execFileSync } from 'node:child_process';
 import { basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { cellNamesFile, deMark, findGlobDoc, mapStatus, planRowsByBatch, presprintRows, readDeclaredClass, REPO_ROOT } from './checker.mjs';
-import { batchIdToFileRegex, DOCS, extractLeadingBatchId, PLAN_LINE } from './config.mjs';
+import { batchIdToFileRegex, CODE_PREFIXES, DOCS, extractLeadingBatchId, PLAN_LINE } from './config.mjs';
 import { inspectCloseLedger } from './close-ledger.mjs';
 import { closeDeclarationRows } from './close-checklist-rows.mjs';
+import { openIssuesHomedAt, recordChange } from './close-records.mjs';
 
 const CATALOG_HEADER = '| Batch | Date | Commit Hash | Description | Scope File | Completion Report |';
 const EXCEPTIONS_PATH = '1-system-manual/GOVERNANCE_EXCEPTIONS.md';
+const MASTER_PLAN_PATH = '1-system-manual/MASTER_PLAN.md';
+const TASK_LIST = /^1-system-manual\/(?:CC_[A-Z]+_SESSION_TASK_LIST|pm\/PM_TASK_LIST)\.md$/;
 
 function catalogIndexRows(text, batch) {
   const lines = text.split(/\r?\n/);
@@ -145,17 +148,44 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
 
   if (combined && candidateReports.length === 1) {
     const scopeNames = list(candidateSha, DOCS.scope.dir);
-    const changedPaths = new Set(git('diff', '--no-renames', '--diff-filter=AMT', '--name-only', '-z', parent, candidateSha, '--').split('\0'));
+    const changedPaths = git('diff', '--no-renames', '--diff-filter=AMT', '--name-only', '-z', parent, candidateSha, '--').split('\0');
+    const recordState = (key) => {
+      const known = key === 'master_plan' ? MASTER_PLAN_PATH : DOCS[key]?.path;
+      if (!known && key !== 'task_lists') return null;
+      const paths = changedPaths.filter((path) => known ? path === known : TASK_LIST.test(path));
+      if (!paths.length) return 'unchanged';
+      return paths.some((path) => recordChange({
+        key, batch, diff: git('diff', '-U0', '--no-renames', parent, candidateSha, '--', path), text: read(candidateSha, path),
+      }).own) ? 'own' : 'other';
+    };
+    const ownFiles = (filter) => new Set(git('log', '-z', '--format=%x01%s', '--name-only', `--diff-filter=${filter}`, candidateSha, '--', ...CODE_PREFIXES)
+      .split('\x01').flatMap((entry) => {
+        const [subject, ...files] = entry.split(/[\0\n]+/);
+        return extractLeadingBatchId(subject) === batch ? files.filter(Boolean) : [];
+      }));
+    const added = ownFiles('A');
+    const deleted = [...ownFiles('D')].filter((file) => !added.has(file));
+    const issues = git('ls-tree', candidateSha, '--', DOCS.running_issues.path) ? openIssuesHomedAt(read(candidateSha, DOCS.running_issues.path), batch) : [];
+    const contradictions = {
+      ...(deleted.length && { deleted_log: `this batch deleted ${deleted.length} existing code file(s), including ${deleted[0]}` }),
+      ...(issues.length && { running_issues: `issue #${issues[0].number} is open and names this batch as its home` }),
+    };
     errors.push(...inspectCloseLedger({
       batch,
       changeClass: declared.class,
       planTable: expected?.location,
       hasOpenDeclaration: openKeys.size > 0,
+      inMasterPlan: git('ls-tree', entrySha, '--', MASTER_PLAN_PATH) !== '' && batchName.test(read(entrySha, MASTER_PLAN_PATH)),
       report: read(candidateSha, `${completionDir}/${report}`),
       scopePresent: findGlobDoc(batch, 'scope', scopeNames).length > 0,
       auditPresent: findGlobDoc(batch, 'pre_audit', scopeNames).length > 0,
-      changedPaths,
+      recordState,
+      contradictions,
     }));
+    const issueText = issues.length ? git('show', `${parent}:${DOCS.running_issues.path}`) : '';
+    for (const { number, record } of issues) {
+      if (issueText.includes(record.trimEnd())) errors.push(`issues: #${number} is open, names this batch as its home and has no onward disposition in this candidate`);
+    }
   }
   return { batch, entry: entrySha, candidate: candidateSha, parent, planLocation: expected?.location ?? null, errors };
 }
@@ -170,7 +200,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const result = inspectCloseCandidate({ batch: arg('--batch'), entry: arg('--entry'), candidate: arg('--candidate'), combined });
     console.log(JSON.stringify(result, null, 2));
     console.log('Preview covers the completion report, owning sprint or pre-sprint row, observation row, catalog record and declared-open retirement.');
-    if (combined) console.log('Also checked class ledger completeness and same-candidate document presence. Review keyed records and operational receipts separately.');
+    if (combined) console.log('Also checked class ledger completeness, that each claimed shared document changed in a record naming this batch, and N/A verdicts against deleted code and open issues. Review the content of each record, the memory row and operational receipts separately.');
     process.exitCode = result.errors.length ? 1 : 0;
   } catch (error) {
     console.error(`CLOSE CANDIDATE REFUSED: ${error.message}`);

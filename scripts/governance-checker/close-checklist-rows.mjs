@@ -1,5 +1,5 @@
 // Shared row definitions for the printable checklist and combined-close preview.
-export function governanceChecklistRows(C, { batch, changeClass, planTable, planGrade, combined = false, hasOpenDeclaration = false }) {
+export function governanceChecklistRows(C, { batch, changeClass, planTable, planGrade, combined = false, hasOpenDeclaration = false, inMasterPlan = true }) {
   const { required, conditional } = C.CLASS_DOCSET[changeClass];
   const rows = [];
   const where = (k) => { const d = C.DOCS[k]; return d ? (d.path || `${d.dir}/ (file named for the batch)`) : k; };
@@ -16,7 +16,7 @@ export function governanceChecklistRows(C, { batch, changeClass, planTable, plan
   }
   for (const k of Object.keys(C.LEDGER_ROWS || {})) rows.push({ k, where: 'the owning session task list (CC_<X>_SESSION_TASK_LIST.md), cited in the completion report', status: 'REQUIRED', why: 'Tier-1 ledger row, every class', grade: 'checker: ledger-row alert' });
   rows.push({ k: 'memory', where: 'MEMORY.md (shared) and the owner\'s MEMORY_<X>.md, both copies', status: 'REQUIRED', why: 'every class (Langston 1580703633945661483)', grade: 'ungraded: reviewer' });
-  rows.push({ k: 'master_plan', where: '1-system-manual/MASTER_PLAN.md (the batch\'s item: status)', status: 'REQUIRED', why: 'the one order of work (KD-218)', grade: 'ungraded: reviewer' });
+  rows.push({ k: 'master_plan', where: '1-system-manual/MASTER_PLAN.md (the batch\'s item: status)', status: combined && !inMasterPlan ? 'N/A' : 'REQUIRED', why: combined && !inMasterPlan ? 'the batch has no item in MASTER_PLAN.md at entry' : 'the one order of work (KD-218)', grade: 'ungraded: reviewer' });
   for (const k of conditional) if (!(planTable && k === 'phase_19_plan')) add(k, 'CONDITIONAL', 'judge it: updated, or N/A with the reason', 'ungraded: reviewer');
   rows.push({ k: 'governance_exceptions', where: '1-system-manual/GOVERNANCE_EXCEPTIONS.md (a declared-open row)', status: combined && hasOpenDeclaration ? 'REQUIRED' : 'CONDITIONAL', why: 'only if the batch enters OBSERVATION on a progress report: the completion glob cannot match a *_PROGRESS_REPORT.md, so only the open row suspends the deadline', grade: 'ungraded: reviewer' });
   return rows;
