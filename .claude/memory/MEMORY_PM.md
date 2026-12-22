@@ -3,6 +3,7 @@
 > Per-session notebook (cap 10 KB; rules file + this ≤ 18 KB). Rules: `1-system-manual/PM_CLAUDE_RULES.md`. Startup prompt: `Claude Comms and Packages/PM_CLAUDE_STARTUP_PROMPT.md`. Clone: `C:\DawnTraderV3-pm`. Records: `1-system-manual/pm/` (DECISIONS.md, reviews/).
 
 # ▶▶ CURRENT POSITION — READ FIRST
+- OPEN Kyle: name Supabase report custodian for OLD row 185 (1584795925191200861).
 - **CODEX USAGE RESUMED (KD-71)** — Dec 20 08:26 UTC, Kyle's PM chat. Weekly 0% used; resets Dec 27 01:00:05 UTC; safe stop at 92% used. Four builders visibly resumed. Coltrane, coltrane-weekly-codex-cli-check and pm-codex-crew-heartbeat active. PM resumes KD-243 Step 2, T20 Steps 4/8 open. Dec 19 stop and Dec 20 resume readbacks in SESSION_LOG.
 - Archived 2026-12-19 · claude-stop-1214-closed → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-17 · infra-owes-1213 → `1-system-manual/pm/archive/memory/2026-12.md`

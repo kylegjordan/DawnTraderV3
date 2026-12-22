@@ -1528,3 +1528,4 @@
 | 2026-12-22T03:51Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22T03:50:43Z | 1-system-manual/pm/archive/board/2026-12.md (d9805d24c) |
 | 2026-12-22T03:56Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude (CC-B) | 2026-12-22 03:50:43 UTC S9 checkpoint 41d843e2c | 1-system-manual/pm/archive/register/2026-12.md (d9805d24c) |
 | 2026-12-22T03:56Z | register | NEW item 5b row 3a2: eight-control offline registration draft verified; retain separate bounded baseline authorization and a finite window, with the register row still in draft | 41d843e2c | - |
+| 2026-12-22T04:48Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22T04:47:14Z | 1-system-manual/pm/archive/board/2026-12.md (2856295ab) |
