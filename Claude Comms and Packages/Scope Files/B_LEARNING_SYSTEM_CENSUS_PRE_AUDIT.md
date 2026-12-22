@@ -372,6 +372,10 @@ Executed the pinned Awareness phase and confidence expressions with three synthe
 
 NOT RE-READ for this source trace and synthetic profile-default comparison, or for installed profile selection, current population, event custody and downstream impact.
 
+**Admin response control.** The pinned Awareness state and history handlers return stored rows ordered by timestamp (`server/routes.ts:18943–18954,18980–18990`). A row can carry its `stateId`, recorded user and `metadata.strategicPlanning` values. The writer copies the profile's phase and confidence into that group without recording its profile ID (`server/services/awareness-core.ts:138–147,157–192`). The Strategy tab separately loads the current latest profile for the authenticated admin and displays its phase and confidence (`server/routes.ts:19401–19407`, `client/src/components/system/enhanced-system-monitoring.tsx:1270–1283,1381–1397`). That response is a positive control for a direct profile read. The Awareness history and Strategy tab use different selection rules and clocks.
+
+For the retained diagnostic, match the writer's state ID and UTC to the raw admin response and keep a neighboring state as the false-match control. Credit that match as displayable state evidence. Attribute a specific profile only with a contemporaneous receipt linking its identity and recorded user to that state. A later profile with equal phase and confidence can reproduce the display. The four source blobs match shared `d9805d24c4db0b3b5a333e531f529e8c34e8c2e7`. NOT RE-READ for this comparison and any installed response, profile identity, or decision linkage.
+
 ### A6 — Adaptive Learning Repository and position sizing
 
 Source pin `6bcefcfd5706202442f9f5ff893360529fac26b5`. The server, schema and tooling trees match the source used on topic `0e82b4aec`. This checks the existing KD-119 disposition against current source.
