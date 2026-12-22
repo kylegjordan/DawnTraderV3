@@ -5269,3 +5269,14 @@ For Kyle, one item: the Supabase dashboard. Row 185 needs the saved queries, rep
 - Builders read from their chats. NEW working (row 3a2 Step 3). OLD waiting on CI for its Step 2 dispatch. ANALYST idle since 23:30Z and INFRA idle since 23:29Z, both with eligible work: nudge 1 each at 23:40Z, both turns started (pm-nudge; f2a39841, ef28c741).
 - Alert 58ee8e2a is mine: T18 window closed as abandoned, ungraded. Seven other window alerts sit with ANALYST (5), NEW (1) and INFRA (1).
 - Claude weekly allowance 3% at 23:39Z.
+
+### 2026-12-22T23:46Z — S10 hourly guard (pm-crew-check)
+Sources: crew-switch status, list_sessions, list_events, Discord inbox to 23:42Z, git log to ff537c574, watcher liveness files, alert-followup (45/5655/0), plan-sync (4/0).
+| owner | class | evidence |
+|---|---|---|
+| OLD | moving | chat working; Step 2 request drafted, waits on exact CI |
+| NEW | moving | chat working; row 3a2 Step 3 |
+| ANALYST | moving | ff537c574 after the 23:40Z nudge |
+| INFRA | moving | 1585079740220448779 and 6172d5327 after the 23:40Z nudge |
+
+INFRA watcher: liveness 1,895 s, 0 running on two counts 40 s apart = DEAD. Told in its chat (d197c8f6), which can reach it. PM down check last line on Helsinki 23:30:20Z. KD-255 recorded; the Supabase tab waits on Kyle's sign-in.
