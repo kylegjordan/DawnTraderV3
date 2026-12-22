@@ -401,6 +401,8 @@ The Strategy & Signal Verification route is a separate consumer to preserve. Its
 
 The [historical DSE 404](../Change%20Lists/B_DB_REGIME_ENUM_ALIGN_KD119_PROVENANCE.md#L27) records the route response. Verification of learned-weight use would require an eligible serving invocation with the adaptive input and resulting sizing decision tied to the same entry. Keep the existing KD-119 disposition and KD-142 placement. NOT RE-READ for the original database or request receipts, the statistics reset boundary, or current runtime evidence.
 
+**Persistence and restart controls.** The crypto scanner's Telemetry Aggregator singleton flushes the pair telemetry cache, restores separate aggregates from disk and arms their persistence timer (`telemetry-aggregator.ts:1289–1305`). Use that startup sequence as a positive control for the caller check below. The adaptive repository selects by strategy, mode and regime before updating by row ID or inserting (`adaptive-learning-repository.ts:127–160`). The pinned Database Map shows the row-ID primary key and nonunique lookup indexes. If a later authorized read finds live profiles, check for multiple rows per strategy, mode and regime before interpreting a selected weight. Preserve the decoded contents and original timestamp through any reviewed restore. NOT RE-READ for these supplemental source paths, installed constraints, current profiles or external cleanup and restore paths.
+
 NOT RE-READ for installed invocation, actual weights or row presence, external callers or cleanup, and decision effects across modes. No fresh database rows or requests to installed routes were used.
 
 ### A7 — B67.4 outcome feedback boundaries
