@@ -1514,3 +1514,7 @@
 | 2026-12-22T00:51Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ## NEW Claude (CC-B) | 1584722722221457473 | 1-system-manual/pm/archive/register/2026-12.md (f5eeab326) |
 | 2026-12-22T00:51Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ## ANALYST Claude (CC-C) | 1584734446198849622 | 1-system-manual/pm/archive/register/2026-12.md (f5eeab326) |
 | 2026-12-22T00:52Z | plan | Record OLD row 185 Step 2 audit after scope approval and NEW row 3a2 remaining threshold scope and review checkpoint. Preserve existing work order and returns. | 1584732736382304387 | - |
+| 2026-12-22T01:53Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22T01:51:11Z | 1-system-manual/pm/archive/board/2026-12.md (1bcaef11d) |
+| 2026-12-22T01:55Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ## NEW Claude (CC-B) | 1584742845053403279 | 1-system-manual/pm/archive/register/2026-12.md (1bcaef11d) |
+| 2026-12-22T01:55Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ## ANALYST Claude (CC-C) | 79f8258a-03f6-4b52-b499-f15035e2b01f | 1-system-manual/pm/archive/register/2026-12.md (1bcaef11d) |
+| 2026-12-22T01:59Z | register | Record NEW row 3a2 offline checkpoint and ANALYST row 8b event-wait disposition, preserving work order and return gates. | 1584751357619863614 | - |
