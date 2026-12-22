@@ -7,7 +7,8 @@
 
 # ▶▶ CURRENT POSITION — READ THIS FIRST
 
-> **P10 STEP: 9 of 11 · NEXT STEP: 10 of 11.** #1246 HOLD 1584906498910453844. Dec22 12:02 OOM/12:12 skip. Next 13:01:51/13:12Z or safe release. #1132 tier due. #1209 12:27–12:32Z proposal only, cutoff 12:25:30Z. KD-249 runner approved. OLD one-file read ≤15 min, route absent (1584877806284832960). Reader approval, OLD proof and PM slot owed. Capture/replay/install held.
+> **P10 STEP: 9 of 11 · NEXT STEP: 10 of 11.** #1246 HOLD 1584921583959679100. Dec22 13:02 OOM/13:12 skip. Next 14:04:39/14:12Z or safe release. #1132 tier due. #1209 A6.2 done; 13:15Z A6.1 planning only. KD-249 runner approved. OLD ≤15-min reader route absent (1584877806284832960). OLD proof/PM slot owed. Capture/replay/install held.
+> **#1133:** OLD row 1j after 1f. 1584913518832918621. ab8aeea1 active/unacked.
 > **Row 78 CLOSED** at shared 52642e9cb, board Complete; PM report handoff 1584280564867932201. #1254 remains open under KD-16.
 > **Row 77 B-LEARNING-SYSTEM-CENSUS — STEP: 2 of 11 · NEXT STEP: 3 of 11.** Coltrane 1584632836319879290 clears offline. A2 17d2a9559, close-floor 83fa19b90, A9 5f82e910d, A7 terminal 823774619. Counts await historical population/TZ, serving and exact attempt join.
 > **#686 P1 KD-250.** Kyle approved one temporary non-admin account and ANALYST key in INFRA chat, receipt 1584668808373862665. R2 b8834fe8f CI 50885504878 4/4. Exact review, named key/route, OLD and PM slot owed. P1/D held.
