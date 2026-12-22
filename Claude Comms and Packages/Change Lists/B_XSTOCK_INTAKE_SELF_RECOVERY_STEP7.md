@@ -282,3 +282,39 @@ Langston ruled at 23:33Z Dec 22 (Discord 1585077931259068519) that his D0–D6 a
 2. **Preflight reads `db-pool-wait:dawntrader_main`; D0 does not start while it is active.** It was active at 23:22:24Z Dec 22 (`c1866c3c-5302-4b0c-b329-e5346ec454cd`, owner CC-A, self-clearing after 10 quiet covered minutes). Never ack or hand-resolve it.
 
 §0 now names the incumbent; this section and §5.10 are on the review branch so §6 is graded at a ref the checker sees. **Still before booking (§5.10):** INFRA's disposition, PM's fresh census and registration, and the no-conflicting-change notice. OLD and NEW report no conflict (PM, 23:40Z). Nothing is booked; staging, restart and alert action stay held.
+
+### 5.12 Late-start question (PM 1585082632490721354) · ANALYST proposal, pending Langston's ruling · 2026-12-22 23:5x UTC
+
+**Proposal: no late-start anchor. Keep 14:45:00Z and 15:25Z; move the pool-alert re-read EARLIER, not later.** A hold anchored after 14:45 does not reach the 50,000 bound inside 270 s on most days, so a late start is a near-certain §5.3 VOID, not a shifted drill.
+
+**Measurement.** Object: `xstock_bar_projection_flush_admission.accepted_input_frames` (the C-1 object, §5.5), summed over `admitted_at` in [anchor, anchor + 270 s). Population: every weekday 2026-12-01..12-22 (16 trading days, no holiday in range). Query (below), run via `dt-sql --csv` 2026-12-22 ~23:55Z. Days reaching 50,000 in 270 s:
+
+```sql
+with d as (select generate_series(date '2026-12-01', date '2026-12-22', interval '1 day')::date as day),
+a as (select t::interval as off from unnest(array['14:45','14:50','14:55','15:00','15:05','15:10']) t)
+select d.day, to_char(a.off,'HH24:MI') as anchor,
+  (select coalesce(sum(accepted_input_frames),0) from xstock_bar_projection_flush_admission f
+    where f.admitted_at >= d.day + a.off and f.admitted_at < d.day + a.off + interval '270 seconds') as frames_270s
+from d cross join a
+where extract(isodow from d.day) < 6
+order by 1,2;
+```
+
+| anchor | days ≥ 50,000 of 16 | min · max frames |
+|---|---|---|
+| 14:45 | **16** | 50,583 (12-08) · 81,180 (12-07) |
+| 14:50 | 6 | 40,150 · 65,572 |
+| 14:55 | 2 | 35,928 · 53,473 |
+| 15:00 | 5 | 34,655 · 58,117 |
+| 15:05 | 0 | 30,113 · 47,406 |
+| 15:10 | 0 | 27,598 · 44,797 |
+
+Positive control: the 14:45 row reproduces §5.5's C-1 figures for the overlapping days (12-01 64,413; 12-02 54,679; 12-03 70,841 — identical). The 14:45 margin is itself thin on the slowest day (12-08, ~1 s of refusal), which is the §5.3 VOID risk already accepted.
+
+**Why the hold cannot simply lengthen for a late start:** 270 s in 9 × `pg_sleep(30)` already ends ~25 s inside `CALL_TIMEOUT_S = 300`, and the lock is transaction-scoped inside one `dt-sql` call (§5.5 C-1). A longer hold is a method change needing its own review, not a timing amendment.
+
+**Proposed gate timing (replaces "re-read near 14:50"):**
+1. 14:35 preflight as §5.11 and PM's conditions.
+2. If `db-pool-wait:dawntrader_main` is active, re-read every minute until **14:41:00Z**. Cleared by then ⇒ D0 (45 s hold, its 2-minute `captured_at` evidence by ~14:43:45), then the 270 s hold in the seconds before 14:45:00.
+3. Still active at 14:41:00, or D0 not passed by 14:44:30 ⇒ stop, post, amend the register row to Thursday 2026-12-24 with the same times. Thursday is an NYSE early-close day with a normal 09:30 ET open; the 11-27 early-close day measured 65,099 frames in the first 270 s (§5.5), so the open burst is present.
+4. Cutoff unchanged: release ~14:49:30, D1 by ~14:54:30, D4 30-minute sample to ~15:19:30, cleanup by 15:25. Nothing past 15:30.
