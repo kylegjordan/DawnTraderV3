@@ -5245,3 +5245,7 @@ Signed-in Codex weekly allowance reached 97% used, 3% left, at 18:26:54 UTC (19:
 Independent Git readback matched all four builders' named remote tips with 0 ahead and 0 behind their tracking branches, and all four outside memory files matched the pushed blobs by length, SHA-256 and exact content. No further push on those topics until their exact CI gate clears.
 
 Coltrane inactive/disabled by crew-switch at 18:28:42 UTC (1585001150669783051); Langston dormant and S9 duty unchanged. Both active Codex automations were paused last and read back PAUSED with the same prompts, schedules and target thread. IDs: coltrane-weekly-codex-cli-check (Coltrane weekly Codex CLI check), pm-codex-crew-heartbeat (PM Codex crew heartbeat). Discord mirror and outbox continue. Kyle alone spends the reset credit and explicitly directs resumption.
+
+### 2026-12-22 22:54 UTC · handover preparation under KD-254
+
+Kyle reset the Codex allowance, then ordered the crew to Claude to save the Codex balance. Signed-in Codex read 0% used in the new weekly window. Both Codex automations remain paused and Coltrane remains off. S9 generation 6 initially showed Codex on duty and no open orders. All four builders visibly reported handover ready and their exact pushed topic tips passed all four CI jobs. See the [handover](handovers/2026-12-22_codex-to-claude.md) for exact refs, open reviews, staging evidence, parked returns, and the five-blob manifest. This is a handover, with PM’s Close Merge checkpoint preserved at fcadf427e.

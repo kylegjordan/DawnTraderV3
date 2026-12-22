@@ -1551,3 +1551,5 @@
 | 2026-12-22T16:16Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22 16:13:55 UTC hourly check | 1-system-manual/pm/archive/board/2026-12.md (e09670dbc) |
 | 2026-12-22T17:23Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22 17:20:05 UTC hourly check | 1-system-manual/pm/archive/board/2026-12.md (683c9b6ba) |
 | 2026-12-22T18:25Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22 18:22:35 UTC heartbeat | 1-system-manual/pm/archive/board/2026-12.md (48c65b590) |
+| 2026-12-22T22:55Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22 22:54 UTC Kyle directed switch to Claude | 1-system-manual/pm/archive/board/2026-12.md (83eca2be6) |
+| 2026-12-22T22:56Z | decision | Kyle directs the Dec 22 Claude handover and preserves the reset Codex allowance for his next explicit switch. | KD-254 | - |
