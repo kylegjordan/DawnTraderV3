@@ -4,7 +4,7 @@
 
 # ▶▶ CURRENT POSITION — READ FIRST
 - Supabase KD-252: Coltrane accepted the offline custody split. See `pm/decisions/2026-12-22_supabase-observability.md`.
-- INFRA P10 nudge cleared. KD-249 OLD reader: SESSION_LOG.
+- Dec22 14:12Z INFRA P10 nudged, resumed. KD-249: SESSION_LOG.
 - **CODEX USAGE STOP LINE (KD-251).** Kyle set 97% used for the current weekly window (reset marker Dec 27 01:00:05 UTC). Safe-stop and notify at or above 97%. Kyle alone uses the reset credit and directs resumption. Standing KD-71 92% applies after reset absent a new instruction. Stop/resume history in SESSION_LOG.
 - Archived December · claude-stop-1214-closed, infra-owes-1213 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-13 · restart-1213 → `1-system-manual/pm/archive/memory/2026-12.md`
