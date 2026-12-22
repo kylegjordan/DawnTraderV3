@@ -527,6 +527,49 @@ describe('#1220 — one socket at a time (pre-audit plan 1)', () => {
     expect(s1.sent.some((m: any) => m.params?.channel === 'instrument')).toBe(true); // plan 9: once per open
     adapter.stop();
   });
+
+  // #1209 (B-WS-RECONNECT-BACKOFF-RESET, pre-audit A1, plan item 3): test 24 proves the counters return to zero; this proves
+  // what that buys in TIME — the heartbeat-timeout path's next connection attempt, at the millisecond either side of each
+  // delay (1,000 ms base, doubling; 60,000 ms cap), within a failed series and again after an accepted open.
+  it('24-time. a heartbeat-timeout series waits 1,000 then 2,000 ms; after an accepted open the next series starts at 1,000 again', () => {
+    vi.useFakeTimers();
+    const adapter: any = new (KrakenWebSocketAdapter as any)();
+    const s1 = start(adapter);
+    open(adapter, s1);
+    const completedAfterFirstOpen = adapter.getStatus().reconnectsCompleted;
+    adapter.reconnectWithBackoff(); // first timeout of a series
+    vi.advanceTimersByTime(999);
+    expect(h.sockets.length).toBe(1);
+    vi.advanceTimersByTime(1);
+    expect(h.sockets.length).toBe(2);
+    adapter.reconnectWithBackoff(); // the new socket never opened: the next timeout in the SAME series
+    vi.advanceTimersByTime(1_999);
+    expect(h.sockets.length).toBe(2);
+    vi.advanceTimersByTime(1);
+    expect(h.sockets.length).toBe(3);
+    open(adapter, h.sockets.at(-1)); // accepted open
+    expect(adapter.reconnectRetries).toBe(0);
+    expect(adapter.getStatus().reconnectsCompleted).toBe(completedAfterFirstOpen + 1); // a reconnect, counted once
+    adapter.reconnectWithBackoff(); // a separate, later timeout: a new series
+    vi.advanceTimersByTime(999);
+    expect(h.sockets.length).toBe(3);
+    vi.advanceTimersByTime(1);
+    expect(h.sockets.length).toBe(4);
+    adapter.stop();
+  });
+
+  it('24-cap. the series delay stops doubling at the 60,000 ms cap', () => {
+    vi.useFakeTimers();
+    const adapter: any = new (KrakenWebSocketAdapter as any)();
+    open(adapter, start(adapter));
+    adapter.reconnectRetries = 10; // 1,000 x 2^10 would be 1,024,000 ms
+    adapter.reconnectWithBackoff();
+    vi.advanceTimersByTime(59_999);
+    expect(h.sockets.length).toBe(1);
+    vi.advanceTimersByTime(1);
+    expect(h.sockets.length).toBe(2);
+    adapter.stop();
+  });
 });
 
 describe('#1220 Step-4 BLOCKER-1 — "we could not ask" is not "the venue answered and we still disagree"', () => {

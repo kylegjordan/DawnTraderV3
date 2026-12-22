@@ -14,7 +14,7 @@ import {
 import { isXstockMarketOpenUTC, isInXstockWeekendClose } from '../asset_classes/xstock_spot/market-hours.js';
 import { getEquityTickerUpdateAges, isEquityTickingCountWarm } from './passive-archive/equity-spot-archiver.js';
 import { getCryptoRecorderSymbolAges, getCryptoRecorderShardIds, isCryptoRecorderWarm } from './passive-archive/crypto-spot-archiver.js';
-import { getCachedNumberRequired } from './module-constants-service.js';
+import { getCachedNumberRequired, getCachedModuleRowsForAssetClass } from './module-constants-service.js';
 import fs from 'fs';
 
 /**
@@ -26,11 +26,10 @@ export type FeedHealthStatus = 'healthy' | 'warning' | 'critical';
  * Configuration thresholds (env-configurable)
  */
 interface FeedHealthThresholds {
-  // STATUS thresholds — COMPLETED RECONNECTS, counted over the ring window once it is ready (>= MIN_READINESS_SAMPLES
-  // snapshots, ~an hour at the 5-minute cadence; the actual span is published beside the count), and over the latest
-  // single interval while the ring warms. Same numbers on both bases, by decision (B-FEED-HEALTH-GRADE-ARM Step 9 r4).
-  warningReconnects: number;
-  criticalReconnects: number;
+  // The STATUS cutoffs (completed reconnects) are NOT here: since B-WS-RECONNECT-BACKOFF-RESET (#1209) they are the governed
+  // `feed_health` rows `warning_reconnects` / `critical_reconnects`, read per report by `readReconnectPair()` — no
+  // environment default. Counted over the ring window once it is ready and over the latest single interval while it
+  // warms; the same pair on both bases (B-FEED-HEALTH-GRADE-ARM Step 9 r4).
 
   // Letter-grade thresholds. Ring ready => the ring's uptime % (8.33 % per reconnect at 12 samples); warming => the interval's
   // reconnect count. Freshness enters through the per-class LIVENESS grade, on each class's own DB thresholds (an xStock
@@ -67,6 +66,8 @@ export interface FeedHealthMetrics {
   tickAgeSec: number;
   /** The per-class liveness grade (worst non-suppressed class, each on its own thresholds) — the freshness term. */
   livenessGrade: FeedAliveGrade;
+  /** The connection term (#1209). ⚠️ When `graded` is false its `status` is a FOLD-NEUTRAL SENTINEL, never a verdict. */
+  reconnect: ReconnectReading;
   status: FeedHealthStatus;
   lastUpdateISO: string;
 }
@@ -92,7 +93,69 @@ interface HealthSnapshot {
   wasConnected: boolean;
   errorOccurred: boolean;
   reconnectsSinceLastCheck: number;
+  /** #1209: false for a snapshot that only SET the counter baseline (the first after a start) — its 0 is not an observed 0. */
+  measured: boolean;
+  /** #1209: whether the reconnect term was graded when this snapshot was recorded. `wasHealthy` folds an ungraded term
+   *  as healthy, so a true `wasHealthy` beside a false here is "liveness healthy, reconnects unknown". */
+  reconnectGraded: boolean;
   tickAgeSec: number;
+}
+
+/**
+ * B-WS-RECONNECT-BACKOFF-RESET (#1209, pre-audit A2-A4/A6): the connection term — completed reconnects against the governed
+ * pair. NOT GRADED when the pair is unusable (`config_cold` the module is not warm, `config_missing` an exact row is
+ * absent, `config_invalid` a value is not a safe integer or 1 <= warning < critical fails), when no measured interval
+ * exists yet (`baseline_only`), or while trading is inactive (`dormant`). ⚠️ An ungraded reading carries `status:
+ * 'healthy'` as a FOLD-NEUTRAL SENTINEL so it cannot move the combined status, and it is NEVER recovery evidence: the
+ * job's healthy-cycle clear requires `graded` (pre-audit A4, A6).
+ */
+export type ReconnectNotGradedReason = 'config_cold' | 'config_missing' | 'config_invalid' | 'baseline_only' | 'dormant';
+export interface ReconnectReading {
+  graded: boolean;
+  notGradedReason: ReconnectNotGradedReason | null;
+  /** What made the pair unusable (config reasons only), for the issue line and the crew alert. */
+  detail: string | null;
+  /** The pair in force; null when it is unusable. */
+  warningReconnects: number | null;
+  criticalReconnects: number | null;
+  status: FeedHealthStatus;
+}
+/** The config reasons — a settings problem a person must fix, as opposed to `baseline_only`, which clears itself. */
+export const RECONNECT_CONFIG_REASONS: ReadonlySet<ReconnectNotGradedReason> = new Set(['config_cold', 'config_missing', 'config_invalid']);
+
+const RECONNECT_PAIR_NAMES = { warning: 'warning_reconnects', critical: 'critical_reconnects' } as const;
+type ReconnectPairResult =
+  | { ok: true; warning: number; critical: number }
+  | { ok: false; reason: 'config_cold' | 'config_missing' | 'config_invalid'; detail: string };
+
+/**
+ * #1209 plan item 1: the reconnect pair from ONE synchronous read of the crypto_spot class rowset, exact key only
+ * (exchange, strategy and regime all the literal '*'). No wildcard-class row, no other context and no environment value
+ * is ever used: a pair that is not both present, both safe integers and 1 <= warning < critical is unusable. A failed warm
+ * refresh keeps serving the last successful rowset (module-constants-service stale-serve policy); a successful refresh
+ * replaces it, including when it proves the pair unusable.
+ */
+export function readReconnectPair(): ReconnectPairResult {
+  let rows: ReturnType<typeof getCachedModuleRowsForAssetClass>;
+  try {
+    rows = getCachedModuleRowsForAssetClass('feed_health', 'crypto_spot');
+  } catch (err) {
+    return { ok: false, reason: 'config_cold', detail: err instanceof Error ? err.message : String(err) };
+  }
+  const exact = (name: string) =>
+    rows.filter((r) => r.constantName === name && r.exchange === '*' && r.strategy === '*' && r.regime === '*');
+  const w = exact(RECONNECT_PAIR_NAMES.warning);
+  const c = exact(RECONNECT_PAIR_NAMES.critical);
+  const absent = [w.length === 0 ? RECONNECT_PAIR_NAMES.warning : null, c.length === 0 ? RECONNECT_PAIR_NAMES.critical : null].filter(Boolean);
+  if (absent.length > 0) return { ok: false, reason: 'config_missing', detail: `no crypto_spot row for ${absent.join(' and ')}` };
+  // At most one row each: the six-part unique key (shared/schema.ts) makes the exact key unique.
+  const wv = w[0].value as unknown;
+  const cv = c[0].value as unknown;
+  const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v);
+  if (!isCount(wv) || !isCount(cv) || !(1 <= wv && wv < cv)) {
+    return { ok: false, reason: 'config_invalid', detail: `warning ${JSON.stringify(wv)}, critical ${JSON.stringify(cv)} (need safe integers, 1 <= warning < critical)` };
+  }
+  return { ok: true, warning: wv, critical: cv };
 }
 
 /**
@@ -201,12 +264,6 @@ class FeedIntegrityMonitorService {
    */
   private loadThresholds(): FeedHealthThresholds {
     return {
-      // WARNING: >= 3 completed reconnects in the ring window (or in the latest interval while the ring warms)
-      warningReconnects: parseInt(process.env.FEED_WARNING_RECONNECTS || '3'),
-
-      // CRITICAL: >= 5 completed reconnects on the same basis
-      criticalReconnects: parseInt(process.env.FEED_CRITICAL_RECONNECTS || '5'),
-
       // Letter grade (all conditions must be met): uptime rungs while the ring is ready, reconnect rungs while it warms.
       gradeA: {
         uptimePercent: parseFloat(process.env.FEED_GRADE_A_UPTIME || '99'),
@@ -241,7 +298,7 @@ class FeedIntegrityMonitorService {
     const wsStatus = krakenWebSocketAdapter.getStatus();
 
     // F-1/F-3 (row 3a): ONE connection term at any instant — the ring's completed reconnects once it is ready, the latest
-    // interval's while it warms (so the 30 min after every start is never blind), graded against the same 3 / 5.
+    // interval's while it warms (so the 30 min after every start is never blind), graded against the same governed pair (#1209).
     const conn = this.connectionReading();
 
     // P19-B6.7 (#301): per-asset-class FEED-LEVEL liveness (freshest-symbol age; xStock
@@ -254,8 +311,11 @@ class FeedIntegrityMonitorService {
     // Calculate error rate from history
     const errorRate = this.calculateErrorRate();
 
-    // Final status = the worse of the per-class LIVENESS grade (owns staleness) and the connection count.
-    const healthStatus = this.worseStatus(livenessGrade, this.connectionStatus(conn.count));
+    // #1209: the connection term, evaluated ONCE for this report from one pair and this reading. Ungraded => fold-neutral.
+    const reconnect = this.evaluateReconnect(conn);
+
+    // Final status = the worse of the per-class LIVENESS grade (owns staleness) and the connection term.
+    const healthStatus = this.worseStatus(livenessGrade, reconnect.status);
 
     return {
       feedType: 'websocket', // only the primary WS feed exists (no REST fallback post-#301)
@@ -270,6 +330,7 @@ class FeedIntegrityMonitorService {
       reconnectCount: conn.count,
       tickAgeSec: worstAgeSec,
       livenessGrade,
+      reconnect,
       status: healthStatus,
       lastUpdateISO: new Date().toISOString(),
     };
@@ -456,14 +517,26 @@ class FeedIntegrityMonitorService {
   }
 
   /**
-   * The connection term's status (row 3a, Step 9 r4): COMPLETED RECONNECTS against the same two numbers on either basis —
-   * the ring window once ready (~an hour; its real span is published) or the latest interval while warming.
-   * WARNING >= warningReconnects (3) · CRITICAL >= criticalReconnects (5). Staleness is the liveness grade's; latency grades nothing.
+   * The connection term (row 3a Step 9 r4; #1209): COMPLETED RECONNECTS against the governed pair, on either basis — the
+   * ring window once ready (~an hour; its real span is published) or the latest interval while warming. WARNING >= warning
+   * · CRITICAL >= critical. Staleness is the liveness grade's; latency grades nothing.
+   * NOT GRADED when the pair is unusable, or when no MEASURED interval exists: on the interval basis the latest snapshot
+   * must have been counted against a prior baseline (`measured`) — the first snapshot after a start reads 0 by construction
+   * (`recordSnapshot`), the same value as an observed 0, so the count alone cannot tell them apart (Langston Step 2). A
+   * ready ring holds at least MIN_READINESS_SAMPLES snapshots, so it always holds measured intervals.
    */
-  private connectionStatus(reconnects: number): FeedHealthStatus {
-    if (reconnects >= this.thresholds.criticalReconnects) return 'critical';
-    if (reconnects >= this.thresholds.warningReconnects) return 'warning';
-    return 'healthy';
+  private evaluateReconnect(conn: { count: number; basis: 'ring' | 'interval' }): ReconnectReading {
+    const pair = readReconnectPair();
+    if (!pair.ok) {
+      return { graded: false, notGradedReason: pair.reason, detail: pair.detail, warningReconnects: null, criticalReconnects: null, status: 'healthy' };
+    }
+    const latest = this.healthHistory[this.healthHistory.length - 1];
+    const measured = conn.basis === 'ring' || (latest !== undefined && latest.measured);
+    if (!measured) {
+      return { graded: false, notGradedReason: 'baseline_only', detail: null, warningReconnects: pair.warning, criticalReconnects: pair.critical, status: 'healthy' };
+    }
+    const status: FeedHealthStatus = conn.count >= pair.critical ? 'critical' : conn.count >= pair.warning ? 'warning' : 'healthy';
+    return { graded: true, notGradedReason: null, detail: null, warningReconnects: pair.warning, criticalReconnects: pair.critical, status };
   }
 
   /**
@@ -503,7 +576,8 @@ class FeedIntegrityMonitorService {
     // F-3 (row 3a): completed reconnects since the last snapshot, from the adapter's monotonic counter. The first snapshot
     // sets the baseline (it counts nothing it did not see).
     const completed = wsStatus.reconnectsCompleted;
-    const intervalReconnects = this.lastReconnectsCompleted === null ? 0 : Math.max(0, completed - this.lastReconnectsCompleted);
+    const measured = this.lastReconnectsCompleted !== null;
+    const intervalReconnects = measured ? Math.max(0, completed - this.lastReconnectsCompleted!) : 0;
     this.lastReconnectsCompleted = completed;
 
     // Per-class FEED-LEVEL liveness owns staleness; latency is a SMOOTHED PROXY (Langston Step-4): true ping->pong RTT is not
@@ -520,16 +594,21 @@ class FeedIntegrityMonitorService {
       wasConnected: wsStatus.isConnected,
       errorOccurred: !wsStatus.isConnected,
       reconnectsSinceLastCheck: intervalReconnects,
+      measured,
+      reconnectGraded: false, // set below, with wasHealthy
       tickAgeSec: worstAgeSec,
     };
-    
+
     this.healthHistory.push(snapshot);
-    
+
     // Keep only last MAX_HISTORY snapshots
     if (this.healthHistory.length > this.MAX_HISTORY) {
       this.healthHistory.shift();
     }
-    snapshot.wasHealthy = this.worseStatus(livenessGrade, this.connectionStatus(this.connectionReading().count)) === 'healthy';
+    // #1209: the same rule as the report's status, for this newly recorded history item.
+    const reconnect = this.evaluateReconnect(this.connectionReading());
+    snapshot.wasHealthy = this.worseStatus(livenessGrade, reconnect.status) === 'healthy';
+    snapshot.reconnectGraded = reconnect.graded;
     
     this.lastCheckTime = now;
   }
@@ -568,10 +647,20 @@ class FeedIntegrityMonitorService {
     const basisText = metrics.reconnectBasis === 'ring'
       ? `in the last ${metrics.ringSpanMs === null ? '?' : Math.round(metrics.ringSpanMs / 60000)} min (${metrics.ringSamples} snapshots)`
       : `in the latest interval (ring warming, ${metrics.ringSamples}/${this.MIN_READINESS_SAMPLES} snapshots)`;
-    if (metrics.reconnectCount >= this.thresholds.criticalReconnects) {
-      issues.push(`Critical: ${metrics.reconnectCount} reconnects ${basisText} (threshold: ${this.thresholds.criticalReconnects})`);
-    } else if (metrics.reconnectCount >= this.thresholds.warningReconnects) {
-      issues.push(`Warning: ${metrics.reconnectCount} reconnects ${basisText} (threshold: ${this.thresholds.warningReconnects})`);
+    // #1209: the line comes from the SAME reading as the status (metrics.reconnect), so text and severity cannot disagree.
+    // NOT GRADED is never silence (#546): a settings problem is a Warning a person must fix (Langston Ask A — the same
+    // standing as the class-freshness NOT GRADED line below); a baseline-only start is Info and clears itself.
+    const rc = metrics.reconnect;
+    if (!rc.graded) {
+      if (rc.notGradedReason === 'baseline_only') {
+        issues.push(`Info: reconnects NOT GRADED (baseline_only: the first snapshot after a start only sets the counter baseline; the healthy clear waits for one measured interval)`);
+      } else if (rc.notGradedReason !== null && RECONNECT_CONFIG_REASONS.has(rc.notGradedReason)) {
+        issues.push(`Warning: reconnects NOT GRADED (${rc.notGradedReason}: ${rc.detail}); feed alert episodes are held, not cleared, until the feed_health reconnect thresholds are fixed`);
+      }
+    } else if (rc.status === 'critical') {
+      issues.push(`Critical: ${metrics.reconnectCount} reconnects ${basisText} (threshold: ${rc.criticalReconnects})`);
+    } else if (rc.status === 'warning') {
+      issues.push(`Warning: ${metrics.reconnectCount} reconnects ${basisText} (threshold: ${rc.warningReconnects})`);
     }
 
     // Freshness, per class on its own thresholds (the liveness grade) — never a fixed seconds bar across classes.
@@ -613,7 +702,7 @@ class FeedIntegrityMonitorService {
     summary.push(metrics.uptimePercent === null
       ? `Connection uptime: warming up (${metrics.ringSamples}/${this.MIN_READINESS_SAMPLES} snapshots)`
       : `Connection uptime: ${metrics.uptimePercent.toFixed(2)}% (last ${metrics.ringSpanMs === null ? '?' : Math.round(metrics.ringSpanMs / 60000)} min)`);
-    summary.push(`Reconnects: ${metrics.reconnectCount} (${metrics.reconnectBasis === 'ring' ? 'ring window' : 'latest interval'})`);
+    summary.push(`Reconnects: ${metrics.reconnectCount} (${metrics.reconnectBasis === 'ring' ? 'ring window' : 'latest interval'})${rc.graded ? '' : ` NOT GRADED (${rc.notGradedReason})`}`);
     summary.push(`Tick Age: ${metrics.tickAgeSec}s`);
     summary.push(`Active Pairs: ${metrics.pairCount}`);
     summary.push(`Error Rate: ${(metrics.errorRate * 100).toFixed(2)}%`);

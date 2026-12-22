@@ -35,7 +35,7 @@ vi.mock('../../services/passive-archive/equity-spot-archiver.js', () => ({
   getEquityTickerUpdateAges: () => [], isEquityTickingCountWarm: () => false,
 }));
 
-import { runFeedIntegrityCheck, sessionSegment, formatLivenessLines } from '../../jobs/feed-integrity-auto-check';
+import { runFeedIntegrityCheck, sessionSegment, formatLivenessLines, _setFeedHealthSystemAlertDepsForTests } from '../../jobs/feed-integrity-auto-check';
 import { getFeedIntegrityMonitor } from '../../services/feed-integrity-monitor';
 import { loadCryptoSpotUniverse } from '../../services/passive-archive/universe-loader';
 
@@ -44,7 +44,9 @@ function report(status: 'healthy' | 'warning' | 'critical', grade: string) {
   return {
     timestamp: new Date().toISOString(), overallGrade: grade, issues: [], summary: [],
     metrics: { feedType: 'websocket', latencyMs: 1, stalenessSec: 0, uptimePercent: 100, reconnectBasis: 'ring', ringSpanMs: 3_300_000, ringSamples: 12, pairCount: 1, errorRate: 0,
-      reconnectCount: 0, tickAgeSec: 0, livenessGrade: 'healthy', status, lastUpdateISO: new Date().toISOString() },
+      reconnectCount: 0, tickAgeSec: 0, livenessGrade: 'healthy', status, lastUpdateISO: new Date().toISOString(),
+      // #1209: a GRADED reconnect term by default (a usable pair and a measured interval) — the pre-#1209 behaviour these tests pin.
+      reconnect: { graded: true, notGradedReason: null, detail: null, warningReconnects: 3, criticalReconnects: 5, status: status === 'healthy' ? 'healthy' : status } },
   } as any;
 }
 let mon: ReturnType<typeof getFeedIntegrityMonitor>;
@@ -55,6 +57,7 @@ beforeEach(() => {
   m.isEngineActive.mockResolvedValue(true);
   m.createAlert.mockResolvedValue({});
   m.acknowledgeFeedHealthAlerts.mockResolvedValue([{ mode: 'live' }, { mode: 'paper' }]);
+  _setFeedHealthSystemAlertDepsForTests(async () => ({ addAlert: vi.fn() })); // never the real staging queue
   mon = getFeedIntegrityMonitor();
   mon.reset();
   vi.spyOn(mon, 'recordSnapshot').mockImplementation(() => undefined as any);

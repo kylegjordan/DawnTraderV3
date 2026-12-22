@@ -39,6 +39,11 @@ vi.mock('../../services/module-constants-service.js', () => ({
     if (v === undefined) throw new Error(`no ${name} for ${ctx.assetClass}`);
     return v;
   },
+  // #1209: the reconnect pair is read from the crypto_spot class rowset (exact key), seeded at today's 3 / 5.
+  getCachedModuleRowsForAssetClass: (_m: string, assetClass: string) => assetClass !== 'crypto_spot' ? [] : [
+    { constantName: 'warning_reconnects', value: 3, exchange: '*', assetClass, strategy: '*', regime: '*' },
+    { constantName: 'critical_reconnects', value: 5, exchange: '*', assetClass, strategy: '*', regime: '*' },
+  ],
 }));
 
 import { FeedIntegrityMonitorService } from '../../services/feed-integrity-monitor';

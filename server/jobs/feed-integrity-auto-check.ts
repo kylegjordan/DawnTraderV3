@@ -3,7 +3,7 @@ import { getFeedIntegrityMonitor } from '../services/feed-integrity-monitor';
 import { AlertsService, formatCheckFailedMessage } from '../services/alerts-service';
 import { tradingStateSync } from '../services/trading-state-sync';
 import { clusterBus } from '../services/cluster-bus';
-import type { FeedHealthReport, LivenessReading } from '../services/feed-integrity-monitor';
+import { RECONNECT_CONFIG_REASONS, type FeedHealthReport, type LivenessReading, type ReconnectReading } from '../services/feed-integrity-monitor';
 import { getXstockSession } from '../asset_classes/xstock_spot/time-of-day';
 import { isInXstockWeekendClose } from '../asset_classes/xstock_spot/market-hours';
 import { cronRegistry } from '../services/cron-registry.js';
@@ -45,6 +45,53 @@ export function formatLivenessLines(reading: LivenessReading | null, now: Date):
 let job: ScheduledTask | null = null;
 let isEnabled = false;
 const JOB_NAME = 'feed_integrity_cron';
+
+/**
+ * B-WS-RECONNECT-BACKOFF-RESET (#1209, Langston Ask C): the crew page for an unusable reconnect pair. An ungraded reconnect
+ * term HOLDS the healthy-cycle clear of feed alert episodes (pre-audit A4/A6), so under a persistent settings problem the
+ * backlog would never clear and nothing would page — the Feed Health card's issue line is not a carrier. This raises one
+ * system alert per episode, the same shape as `passive-archive-config-missing` (recorder-connection.ts): no in-app
+ * clear, resolved by hand after the rows are fixed. A failed write is retried next cycle; the latch re-arms once the pair
+ * is usable again, and the queue's non-terminal dedupe stops a second open row.
+ */
+export const RECONNECT_CONFIG_ALERT_KEY = 'feed-health-reconnect-config-unusable';
+interface FeedHealthSystemAlertDeps { addAlert: (opts: any) => Promise<unknown> }
+async function defaultSystemAlertDeps(): Promise<FeedHealthSystemAlertDeps> {
+  const m = await import('../services/system-alerts.js');
+  return { addAlert: m.addAlert };
+}
+let _systemAlertDeps: () => Promise<FeedHealthSystemAlertDeps> = defaultSystemAlertDeps;
+let reconnectConfigPaged = false;
+/** Test-only: replace the system-alert sink and re-arm the latch. */
+export function _setFeedHealthSystemAlertDepsForTests(fn: (() => Promise<FeedHealthSystemAlertDeps>) | null): void {
+  _systemAlertDeps = fn ?? defaultSystemAlertDeps;
+  reconnectConfigPaged = false;
+}
+
+async function pageReconnectConfig(rc: ReconnectReading): Promise<void> {
+  const configProblem = !rc.graded && rc.notGradedReason !== null && RECONNECT_CONFIG_REASONS.has(rc.notGradedReason);
+  if (!configProblem) {
+    reconnectConfigPaged = false; // usable again (or only baseline/dormant): a later breakage pages again
+    return;
+  }
+  if (reconnectConfigPaged) return;
+  reconnectConfigPaged = true;
+  try {
+    const deps = await _systemAlertDeps();
+    await deps.addAlert({
+      triggers_at: new Date(),
+      category: 'breakage',
+      severity: 'warning',
+      title: 'Feed health reconnect thresholds unusable — reconnects not graded, feed alert clear held',
+      body: `The Feed Integrity Monitor could not use its feed_health reconnect thresholds (${rc.notGradedReason}: ${rc.detail}). Reconnects are NOT GRADED and the healthy-cycle clear of feed alert episodes is HELD, so open feed-health alerts stay open. Fix the two crypto_spot rows (warning_reconnects, critical_reconnects: safe integers, 1 <= warning < critical), THEN RESOLVE THIS ROW by hand — it has no in-app clear. B-WS-RECONNECT-BACKOFF-RESET #1209.`,
+      metadata: { reason: rc.notGradedReason, detail: rc.detail },
+      dedupe_key: RECONNECT_CONFIG_ALERT_KEY,
+    });
+  } catch (err) {
+    reconnectConfigPaged = false; // retried next cycle, never lost
+    console.error('[FeedIntegrity][HOLD] failed to raise the reconnect-config alert (will retry):', err);
+  }
+}
 
 /**
  * Run feed integrity check (automated or manual)
@@ -94,6 +141,7 @@ export async function runFeedIntegrityCheck(trigger: 'auto' | 'manual'): Promise
           reconnectCount: 0,
           tickAgeSec: 0,
           livenessGrade: 'healthy',
+          reconnect: { graded: false, notGradedReason: 'dormant', detail: null, warningReconnects: null, criticalReconnects: null, status: 'healthy' },
           status: 'healthy',
           lastUpdateISO: new Date().toISOString(),
         },
@@ -134,7 +182,15 @@ export async function runFeedIntegrityCheck(trigger: 'auto' | 'manual'): Promise
     // B-ALERT-INSERT-CONTRACT (#1255, P5): ONE call, for every user's rows (alerts are global per mode; the per-admin loop
     // with a `user_id` filter could never reach a row owned by a user who is not an admin — five live rows were stranded that
     // way). The call also CLOSES the episode (stamps `episodeClosedAt`), so the next recurrence re-raises.
-    if (metrics.status === 'healthy') {
+    // B-WS-RECONNECT-BACKOFF-RESET (#1209, pre-audit A4/A6; Coltrane): the clear and the healthy transition need RECOVERY
+    // EVIDENCE — a graded reconnect term (a usable pair AND a measured interval) below warning, with healthy liveness. A
+    // healthy status with an ungraded term is only "nothing graded bad": the rows are HELD (grade-path, liveness-only and
+    // check-failed alike) and the recorded status is left as it is. Explicit stop and the admin clear routes are separate.
+    await pageReconnectConfig(metrics.reconnect);
+    if (metrics.status === 'healthy' && !metrics.reconnect.graded) {
+      console.log(`[FeedIntegrity][HOLD] liveness healthy, reconnects NOT GRADED (${metrics.reconnect.notGradedReason}) — feed alert episodes held, recorded status ${monitor.getLastStatus()} unchanged`);
+    }
+    if (metrics.status === 'healthy' && metrics.reconnect.graded) {
       const was = monitor.getLastStatus();
       const cleared = await AlertsService.acknowledgeFeedHealthAlerts();
       if (cleared.length > 0) {
