@@ -26,6 +26,8 @@ MUTATIONS = {
         ("    r\"(?![A-Za-z0-9_-])\")", "    r\"\")")],
     "no right-hand boundary": ("    r\"(?![A-Za-z0-9_-])\")", "    r\"\")"),
     "release does not free the lane": ("            self.running.pop(task.get(\"_lane\"), None)\n", "            pass\n"),
+    "a Step 10 close is read as Step 1": ("step[\\s-]*1[01]|", "step[\\s-]*11|"),
+    "a close check has no cue": ("|close[\\s-]*(?:check|candidate)", ""),
     "flags ignored": ("                if may_take is None or may_take(worker):\n", "                if True:\n"),
 }
 

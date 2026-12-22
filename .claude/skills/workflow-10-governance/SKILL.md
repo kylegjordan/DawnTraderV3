@@ -1,9 +1,9 @@
 ---
 name: workflow-10-governance
-description: STEP 10 ONLY of the DawnTrader batch workflow - Governance Updates. Use when updating the Tier 1 and Tier 2 governance documents a batch touched, including BATCH_CATALOG, PHASE_HISTORY, SYSTEM_MANUAL, SYSTEM_IMPACT_MAP and Langston's own MEMORY file. NOT for writing the completion report, which is step 11.
+description: REFERENCE ONLY for the DawnTrader close - the tier ledger, when each governance document applies, and the progress-report rules. Opened from workflow-10-close. NOT a step of its own.
 ---
 
-# STEP 10 — GOVERNANCE UPDATES
+# STEP 10 REFERENCE — GOVERNANCE UPDATES (the step is `workflow-10-close`; where a line below names Step 11, read the completion report within the same close)
 
 **Ends when:** every applicable Tier-1 and Tier-2 document has landed its CONTENT update.
 

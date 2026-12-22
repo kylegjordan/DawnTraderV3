@@ -58,6 +58,15 @@ ok("an id with a trailing dash is not a whole token -> shared", q.lane_key(text(
 ok("a sha / hex is not an id", q.lane_key(text("Langston, ref b4eed11b0 please")) == q.SHARED_LANE)
 ok("sub-batch is not an id", q.batch_ids_in_opening("Langston, the sub-batch question") == set())
 
+# ---- gate type: a close request runs in the verification lane, under the old step numbers and the new one ----
+for wording, gate in [
+    ("Langston, B-AAA Step 10 close at 84220f0de", "step8-verify"), ("Langston — B-AAA step-10", "step8-verify"),
+    ("Langston, B-AAA close candidate at 84220f0de", "step8-verify"), ("Langston, B-AAA close check please", "step8-verify"),
+    ("Langston, B-AAA Step 11", "step8-verify"), ("Langston, B-AAA completion report r2", "step8-verify"),
+    ("Langston, B-AAA Step 1 scope r1", "step2"), ("Langston, B-AAA Step 1", "step2"), ("Langston, B-AAA Step 2 pre-audit", "step2"),
+    ("Langston, B-AAA Step 4 diff", "step4-diff"), ("Langston, please close the loop on this", q.DEFAULT_GATE)]:
+    ok(f"gate type: {wording}", q.infer_gate_type(wording) == gate)
+
 # ---- escalations: the (template, symbol) tuple, never the template alone (AM-3) ----
 e1 = {"message_id": "1", "escalated": True, "content": "**Fill blocked — stale price ABNB/USD**"}
 e2 = {"message_id": "2", "escalated": True, "content": "**Fill blocked — stale price ABNB/USD**"}

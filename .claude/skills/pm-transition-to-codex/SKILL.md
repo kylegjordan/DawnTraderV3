@@ -18,7 +18,7 @@ Kyle, 2026-11-09: the last switch left "a lot of stuff that hadn't been handed o
 ## When Kyle says switch: before you issue the order
 1. **Usage first.** If the Claude allowance is near the line, run `pm-usage-stop` first, or at least its Langston and scheduled-task steps. A Codex shift does not need the heartbeat or the daily Claude checks.
 2. **Ask each building session for a handover block**, if allowance permits, written in its own `MEMORY_CC_<X>.md` POSITION block and pushed. If the sessions are already stopped (a usage stop came first), build the block yourself from their memory files, their stop lines on Discord and the plan. Each block must name:
-   - the batch and step (`STEP: N of 11 · NEXT STEP`), and what exactly comes next;
+   - the batch and step (`STEP: N of 10 · NEXT STEP`), and what exactly comes next;
    - every review sent to Langston and not answered (the Codex session re-sends it to Coltrane);
    - every deploy held or pending, with its sha;
    - every scheduled check or alert it owns, with its time (for example an observation read due Monday 21:30Z);

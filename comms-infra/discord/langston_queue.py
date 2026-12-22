@@ -271,7 +271,7 @@ def infer_gate_type(text):
     t = (text or "").lower()
     if re.search(r"step[\s-]*4|diff review|code[\s-]*review|pre[\s-]*push", t):
         return "step4-diff"
-    if re.search(r"step[\s-]*8|second[\s-]*pass|verify|completion[\s-]*report|step[\s-]*11", t):
+    if re.search(r"step[\s-]*8|second[\s-]*pass|verify|completion[\s-]*report|step[\s-]*1[01]|close[\s-]*(?:check|candidate)", t):
         return "step8-verify"
     if re.search(r"step[\s-]*2|pre[\s-]*audit|step[\s-]*1|scope", t):
         return "step2"

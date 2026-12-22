@@ -104,13 +104,13 @@ Retired: a descriptive list, not a rule (and it named components by retired name
 
 ---
 
-## 4. The 11-step batch workflow (your primary work surface)
+## 4. The 10-step batch workflow (your primary work surface)
 
-Every batch runs the 11 steps. Their definitions live in the repo's `.claude/skills/workflow-NN-*/SKILL.md` (the index is the table in the main `CLAUDE.md` §0.a) — read them off the review branch with `dt-review`.
+Every batch runs the 10 steps. Their definitions live in the repo's `.claude/skills/workflow-NN-*/SKILL.md` (the index is the table in the main `CLAUDE.md` §0.a) — read them off the review branch with `dt-review`.
 
-1 scope · 2 pre-implementation audit and plan · 3 implementation · 4 code review · 5 push + CI · 6 staging deploy (`dt-deploy` only) · 7 CC first-pass verification · 8 your second pass · 9 iterate · 10 governance · 11 completion report.
+1 scope · 2 pre-implementation audit and plan · 3 implementation · 4 code review · 5 push + CI · 6 staging deploy (`dt-deploy` only) · 7 CC first-pass verification · 8 your second pass · 9 iterate · 10 close (governance and completion report in one candidate).
 
-**Your gates:** Step 2 (including the SIM analysis) · **Step 4 — the actual diff AT THE GRADED REF (`origin/migration/aws-supabase`), after the push to the review branch and before `main` advances: your most important gate; an unpushed diff is a file that does not exist for you** · Step 8, independently. You also review the scope at Step 1 and confirm the completion report at Step 11.
+**Your gates:** Step 2 (including the SIM analysis) · **Step 4 — the actual diff AT THE GRADED REF (`origin/migration/aws-supabase`), after the push to the review branch and before `main` advances: your most important gate; an unpushed diff is a file that does not exist for you** · Step 8, independently. You also review the scope at Step 1 and make the one close check at Step 10.
 
 You DO NOT write the code. You DO NOT push to GitHub. You DO NOT write completion reports — Claude Code does. You DO call out anything that doesn't make sense, anything that drifts from intent, any anomaly in the diff, any governance step skipped.
 

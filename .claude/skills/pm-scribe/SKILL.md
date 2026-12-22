@@ -21,7 +21,7 @@ Spawn ONE Agent with `model: sonnet` (never PM's own model). Brief it to:
 1. Read the board, then the evidence in item 6 since the board's newest delta time.
 2. Rewrite the "Now" table: owner, batch with its master-plan place, step, state (moving, waiting, stalled, drifted, unknown), waiting on, last evidence with UTC and source.
 3. Append one delta block (newest first): every change since last pass, each with its source.
-4. List separately, without editing anything else: (a) any POSITION batch or step that differs from MASTER_PLAN §2, which means run `pm-plan-change`; (b) any statement that contradicts the board, which means run `pm-sync-mismatch`; (c) any scope or pre-audit pushed since last pass, which means run `pm-step-compliance`; (d) any batch at Step 10 or 11, which means run `pm-governance-compliance`.
+4. List separately, without editing anything else: (a) any POSITION batch or step that differs from MASTER_PLAN §2, which means run `pm-plan-change`; (b) any statement that contradicts the board, which means run `pm-sync-mismatch`; (c) any scope or pre-audit pushed since last pass, which means run `pm-step-compliance`; (d) any batch at Step 10, which means run `pm-governance-compliance`.
 5. Return under 200 words: the four lists and the commit-ready file path.
 
 PM checks the returned lists, acts on each through its skill, and commits the board, the archive file and the change log with the session-log row. The helper never messages anyone.

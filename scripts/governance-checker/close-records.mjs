@@ -51,3 +51,18 @@ export function openIssuesHomedAt(text, batch) {
     return state === 'OPEN' && home === batch ? [{ number, record }] : [];
   });
 }
+
+// The text a progress report registered as its close criterion before the data arrived.
+export function criterionLines(text) {
+  const lines = [];
+  let depth = 0, fenced = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^\s*```/.test(line)) fenced = !fenced;
+    const heading = fenced ? null : /^(#{1,6})\s/.exec(line);
+    if (heading) {
+      if (heading[1].length <= depth) depth = 0;
+      if (!depth && heading[1].length > 1 && /criteri/i.test(line) && /pre-?regist/i.test(line)) depth = heading[1].length;
+    } else if (depth && line.trim()) lines.push(line.trim());
+  }
+  return lines;
+}

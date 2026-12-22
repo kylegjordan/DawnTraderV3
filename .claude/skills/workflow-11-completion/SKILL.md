@@ -1,9 +1,9 @@
 ---
 name: workflow-11-completion
-description: STEP 11 ONLY of the DawnTrader batch workflow - the Completion Report that closes a batch. Use when writing BATCH_N_COMPLETION_REPORT.md with the objectives checklist, the evidence and the list of governance files actually changed. NOT for updating those governance documents, which is step 10.
+description: REFERENCE ONLY for the DawnTrader close - what the completion report contains and how a progress report is converted. Opened from workflow-10-close. NOT a step of its own.
 ---
 
-# STEP 11 — COMPLETION REPORT
+# STEP 10 REFERENCE — COMPLETION REPORT (formerly Step 11; the step is `workflow-10-close`)
 
 **Ends when:** Langston confirms. **Then the batch is CLOSED — Kyle does NOT acknowledge a close** (Kyle, 2026-09-02: never block on him for an ack; move the card, post the block).
 

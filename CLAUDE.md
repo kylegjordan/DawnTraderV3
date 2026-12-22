@@ -4,9 +4,9 @@
 
 ---
 
-## 0.a ⛔⛔ THE WORKFLOW — **ELEVEN STEPS. READ THE STEP'S FILE BEFORE YOU DO THE STEP. EVERY TIME.**
+## 0.a ⛔⛔ THE WORKFLOW — **TEN STEPS. READ THE STEP'S FILE BEFORE YOU DO THE STEP. EVERY TIME.**
 
-> ★★ **ANY TIME YOU ARE WORKING A BATCH OR A PHASE, OR ITERATING WITH LANGSTON, THESE ARE THE ELEVEN STEPS YOU MUST FOLLOW — AND YOU READ THE STEP'S FILE BEFORE WORKING IT.** Not from memory. Not from this table — **this table is only the NAMES AND THE ADDRESSES.**
+> ★★ **ANY TIME YOU ARE WORKING A BATCH OR A PHASE, OR ITERATING WITH LANGSTON, THESE ARE THE TEN STEPS YOU MUST FOLLOW — AND YOU READ THE STEP'S FILE BEFORE WORKING IT.** Not from memory. Not from this table — **this table is only the NAMES AND THE ADDRESSES.**
 
 | # | step | ⛔ READ THIS BEFORE WORKING THE STEP |
 |---|---|---|
@@ -19,10 +19,9 @@
 | **7** | First-Pass Verification — CC, UI navigated | `.claude/skills/workflow-07-verify-cc/SKILL.md` |
 | **8** | Second-Pass Verification — Langston | `.claude/skills/workflow-08-verify-langston/SKILL.md` |
 | **9** | Iterate until every objective is green | `.claude/skills/workflow-09-iterate/SKILL.md` |
-| **10** | Governance Updates | `.claude/skills/workflow-10-governance/SKILL.md` |
-| **11** | Completion Report | `.claude/skills/workflow-11-completion/SKILL.md` |
+| **10** | Close — governance and completion report together | `.claude/skills/workflow-10-close/SKILL.md` |
 
-⛔⛔ **YOU ARE ALWAYS *ON* A NUMBERED STEP — SO WRITE IT AS A NUMBER IN YOUR MEMORY FILE’S POSITION BLOCK, AND NEVER AS PROSE (added 2026-08-28).** Form: **`STEP: N of 11` · `NEXT STEP: N+1 of 11`**, naming the batch.
+⛔⛔ **YOU ARE ALWAYS *ON* A NUMBERED STEP — SO WRITE IT AS A NUMBER IN YOUR MEMORY FILE’S POSITION BLOCK, AND NEVER AS PROSE (added 2026-08-28).** Form: **`STEP: N of 10` · `NEXT STEP: N+1 of 10`**, naming the batch.
 ⛔⛔ **`STEP: N` IS A NAVIGATION AID, NEVER AN ATTESTATION — no reviewer, Langston included, may cite it as evidence that step N happened.** Numbers make an omitted step visible to the session that wrote them (`1 → 3` is visibly wrong; "then build" is not). *(Measured origin `#754`, the honest limit, and the reconciler deliberately not built: `CLAUDE_MD_RULE_HISTORY.md` · `P5-01`.)*
 
 ⛔⛔ **A PAUSE IS NOT A STOP (KD-75, KD-113).** While your batch waits on anything, arm what the wait needs, move to your next agreed batch that does not depend on it, then return and close the first. Unfinished scoped work is finished, never dropped; only ideas outside the scope become after-live proposals. *(`CLAUDE_MD_RULE_HISTORY.md` · `P5-60`)*
@@ -30,7 +29,7 @@
 ⛔⛔ **NOT EVERY CHANGE IS A BATCH — an urgent live break runs the HOTFIX PATH, `.claude/skills/workflow-hotfix/SKILL.md`, and Langston still reviews it BEFORE staging. Read its qualifying test before declaring one; if in doubt it is a batch.** *(`CLAUDE_MD_RULE_HISTORY.md` · `P5-43`)*
 
 ★ **This table is the PRIMARY trigger** (it always loads, so reading the step file needs no skill machinery). Each step file is ALSO a skill — a backup trigger that is never relied on, and that registers only at a session start. *(`CLAUDE_MD_RULE_HISTORY.md` · `P5-02`)*
-⛔ **DESCRIPTION RULE, and it exists because the failure mode is CONFIDENT WRONGNESS:** eleven near-neighbour descriptions can fire the WRONG step, which is worse than firing none. **So every step's description leads with `STEP N ONLY`, names its own step in distinct words, and states explicitly what it is NOT for.** Keep it that way when editing one.
+⛔ **DESCRIPTION RULE, and it exists because the failure mode is CONFIDENT WRONGNESS:** ten near-neighbour descriptions can fire the WRONG step, which is worse than firing none. **So every step's description leads with `STEP N ONLY`, names its own step in distinct words, and states explicitly what it is NOT for.** Keep it that way when editing one.
 ⛔ **Never put a colon-space inside a skill description value — the YAML drops the description silently and the skill loses its trigger. Use a dash or a comma, then CHECK THE SKILL LISTING, not the file.** *(Measured case: `CLAUDE_MD_RULE_HISTORY.md` · `P5-03`.)*
 ⛔ **NO STEP DETAIL IN THIS FILE.** `§2` — which held the long version — was REMOVED on 2026-08-21, deliberately and completely. **Two copies is the #641 shape and the copy that loads always wins.** Do not reintroduce one.
 
@@ -53,7 +52,7 @@ Role, style, plain language, canonical terms, the step-report shape and problem-
 
 ---
 
-## 2. *(REMOVED 2026-08-21 — the workflow lives in §0.a + the eleven step skills)*
+## 2. *(REMOVED 2026-08-21 — the workflow lives in §0.a + the ten step skills)*
 
 ⛔ **Do NOT restate a step here** (Kyle: "there shouldn't be a second set of references to it"). **A forwarding address: "§2 step N" in a frozen report means the step-N skill.** Naming and change-class: §3.0. *(`CLAUDE_MD_RULE_HISTORY.md` · `P5-06`, `P5-64`)*
 
@@ -67,7 +66,7 @@ Role, style, plain language, canonical terms, the step-report shape and problem-
 
 A batch is NOT done until every numbered objective from the scope is verifiably achieved in the staging UI and confirmed by both Claude Code and Langston.
 
-> **Naming note (B65.2, 2026-04-23):** the 11 stages below are **steps**, not phases — system-phase references (Phase 15c, Phase 16, Phase 19) are unchanged.
+> **Naming note (B65.2, 2026-04-23):** the ten stages are **steps**, not phases — system-phase references (Phase 15c, Phase 16, Phase 19) are unchanged.
 
 > **Batch & phase NAMING (governed — the governance checker parses it):** phases `Phase NN`; batches `P<phase>-B<n>`, sub-batches `P19-B6.5a`, letter-named `B-<NAME>`; `B-NEW-NN` stays valid. **Every code or governance commit for a batch STARTS its subject with the batch-id.** ⛔ **Never put a closed or not-yet-existent batch-id ANYWHERE in the subject of a commit that only references it** — the checker matches it anywhere and floods alerts (#350); use a plain subject and cite it in the body. Exempt: commits touching only MEMORY.md, CLAUDE.md or `Cross-Session Briefs/`. *(Full text: `CLAUDE_MD_RULE_HISTORY.md` · `P5-45`.)*
 
@@ -136,7 +135,7 @@ Only ONE `Claude Comms and Packages/` exists — inside the repo; do not create 
 
 ## 5. Critical Rules (Non-Negotiable Invariants)
 
-> **⛔ THE EIGHT — READ-FIRST NON-NEGOTIABLES (index; full text at the cited home — do not duplicate).** These are the rules most often violated after a compaction; if unsure you still hold them, re-read the cited sections before acting. (1) **Never push on RED CI** — `workflow-05-ci` + rule 19. (2) **Langston reviews the diff AT THE GRADED REF** (after push to the review branch, before `main` advances) and you iterate to consensus — `workflow-04-code-review` + rule 9. (3) **Iterate to completion; don't stop after a status update** — §6.7. (4) **Full 11-step workflow every batch** — §0.a + the eleven step skills. (5) **Commit hygiene** (own clone, explicit paths, `git fetch` first, CI-green after) — rule 25 + §7.1. (6) **Bug taxonomy** (code-first; three outcomes never collapsed) — **`CONDUCT.md` §9**. (7) **Investigate before you announce** (a cause is a claim; check arithmetic + code + intent first) — **`CONDUCT.md` §8**. (8) **Stay in your own lane** — *and the correct output for a wake that is not yours is NOTHING, not a shorter comment* — **`CONDUCT.md` §5**. ★ **(6)-(8) now live in `CONDUCT.md`, which is AUTO-LOADED separately on every start/resume/compaction — so they arrive ahead of this file rather than below 100 KB of it. That was the point of the move (B-CONDUCT-FILE, 2026-08-20).** *(`P5-63`)*
+> **⛔ THE EIGHT — READ-FIRST NON-NEGOTIABLES (index; full text at the cited home — do not duplicate).** These are the rules most often violated after a compaction; if unsure you still hold them, re-read the cited sections before acting. (1) **Never push on RED CI** — `workflow-05-ci` + rule 19. (2) **Langston reviews the diff AT THE GRADED REF** (after push to the review branch, before `main` advances) and you iterate to consensus — `workflow-04-code-review` + rule 9. (3) **Iterate to completion; don't stop after a status update** — §6.7. (4) **Full 10-step workflow every batch** — §0.a + the ten step skills. (5) **Commit hygiene** (own clone, explicit paths, `git fetch` first, CI-green after) — rule 25 + §7.1. (6) **Bug taxonomy** (code-first; three outcomes never collapsed) — **`CONDUCT.md` §9**. (7) **Investigate before you announce** (a cause is a claim; check arithmetic + code + intent first) — **`CONDUCT.md` §8**. (8) **Stay in your own lane** — *and the correct output for a wake that is not yours is NOTHING, not a shorter comment* — **`CONDUCT.md` §5**. ★ **(6)-(8) now live in `CONDUCT.md`, which is AUTO-LOADED separately on every start/resume/compaction — so they arrive ahead of this file rather than below 100 KB of it. That was the point of the move (B-CONDUCT-FILE, 2026-08-20).** *(`P5-63`)*
 
 1. **Each session works in its OWN clone — that clone is its working copy.** Edit on the migration branch. Push to GitHub. **No DT_Staged_Changes folders or zip packages.** ★ **This rule is the SOLE home of the anti-zip/anti-staged-folder clause — §7.1 forbids it only BY IMPLICATION, never verbatim, so do NOT cite §7.1 as an independent statement of it.** *(History: history doc §5.30.)*
 2. **Replit is FROZEN** (since 2026-03-30). No updates, no syncing, no code flows to or from.
@@ -159,7 +158,7 @@ Only ONE `Claude Comms and Packages/` exists — inside the repo; do not create 
 
 18. **Legacy-component removal — NEVER leave legacy lingering (Kyle directive 2026-06-13, SUPERSEDES the 2026-05-22 "mark, don't delete in-flight" posture).** When any batch surfaces legacy code (system / module / function / helper / route / type that predates current architecture and is a removal candidate), do NOT leave it stubbed, commented-out, deprecated, or lingering — lingering legacy creates confusion AND the risk a dead path accidentally re-enters the live system. **Two acceptable dispositions, decided AT the moment of surfacing:** (a) discuss it + **delete it on the spot** — still through the full workflow (Langston Step-4 diff review, CI, deploy) with certainty-before-cutting blast-radius verification (trace every caller, confirm no UI/runtime dependency, prove no dangling reference via tsc); OR (b) **place a concrete deletion in the plan** — a named batch at a position in the active plan (never a date — §9.4, Kyle 2026-08-25), never a vague "Phase 16 someday." **Mechanics:** every removal is recorded in `1-system-manual/DELETED_COMPONENTS_LOG.md` (what / why / blast-radius verification / archive path / commit) and the file archived to `1-system-manual/_archive/deleted-code/` with a non-compilable `.removed` suffix (git history is the authoritative archive; the copy is for quick browse). List any "left intentionally" items (e.g. forward-looking permission taxonomy) in the log so a later grep doesn't read as a missed sweep. Recurring legacy theme still holds: **user-ID dependency** (system is mode-based; userId-coupled paths are prime candidates). First application: P19-B2 `live-trading-service` stub deletion 2026-06-13. (The old "Phase 16 consolidated sweep" was right mid-migration; that era is over and lingering stubs now cost more than the deferral saves — Langston.) See history doc §5.18.
 
-19. *(removed 2026-08-29 — the CI confirmation rule moved to `workflow-05-ci`, which carries the four job names, the `gh run list` form and the all-4-green gate; the batch-CLOSE trigger is in `workflow-11-completion`)*
+19. *(removed 2026-08-29 — the CI confirmation rule moved to `workflow-05-ci`, which carries the four job names, the `gh run list` form and the all-4-green gate; the batch-CLOSE trigger is in `workflow-10-close`)*
     ⚠️ **THE NUMBER IS LEFT AS AN EXPLICIT HOLE AND 20-29 ARE NOT RENUMBERED** — 840 citations span `rule 1`-`rule 29`. **Same form as rule 11 above, which has stood as a visible gap since 2026-07-24.**
 
 20. **TRADING-MODE TAXONOMY — two orthogonal axes; DO NOT CONFUSE.** → `CONDUCT.md` section 4.

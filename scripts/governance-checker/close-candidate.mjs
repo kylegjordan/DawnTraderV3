@@ -8,7 +8,7 @@ import { cellNamesFile, deMark, findGlobDoc, mapStatus, planRowsByBatch, prespri
 import { batchIdToFileRegex, CODE_PREFIXES, DOCS, extractLeadingBatchId, PLAN_LINE } from './config.mjs';
 import { inspectCloseLedger } from './close-ledger.mjs';
 import { closeDeclarationRows } from './close-checklist-rows.mjs';
-import { openIssuesHomedAt, recordChange } from './close-records.mjs';
+import { criterionLines, openIssuesHomedAt, recordChange } from './close-records.mjs';
 
 const CATALOG_HEADER = '| Batch | Date | Commit Hash | Description | Scope File | Completion Report |';
 const EXCEPTIONS_PATH = '1-system-manual/GOVERNANCE_EXCEPTIONS.md';
@@ -54,6 +54,17 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
 
   const read = (ref, path) => git('show', `${ref}:${path}`);
   const list = (ref, path) => git('ls-tree', '-z', '--name-only', `${ref}:${path}`).split('\0');
+  // Dated records and the retired declaration keep their text as filed, and the report may state its former name.
+  const documentsNaming = (name, report) => {
+    try {
+      return git('grep', '-lzF', '-e', name, candidateSha, '--', '*.md', `:(exclude,literal)${report}`, `:(exclude)${EXCEPTIONS_PATH}`,
+        ':(exclude,glob)**/slot-checks/**', ':(exclude,glob)**/archive/**', ':(exclude,glob)**/_archive/**', ':(exclude,glob)**/Codex Audits/**')
+        .split('\0').filter(Boolean).map((path) => path.slice(candidateSha.length + 1));
+    } catch (error) {
+      if (error.status === 1) return [];
+      throw error;
+    }
+  };
   const declared = readDeclaredClass(batch, {
     scopeNames: () => git('ls-tree', entrySha, '--', DOCS.scope.dir) ? list(entrySha, DOCS.scope.dir) : [],
     readScope: (path) => read(entrySha, path),
@@ -147,6 +158,13 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
   }
 
   if (combined && candidateReports.length === 1) {
+    const reportText = read(candidateSha, `${completionDir}/${report}`);
+    for (const name of parentProgress) {
+      const lost = criterionLines(read(parent, `${completionDir}/${name}`)).filter((line) => !reportText.includes(line));
+      if (lost.length) errors.push(`report: ${lost.length} line(s) of the criterion registered in ${name} are missing or changed, starting "${lost[0].slice(0, 80)}"`);
+      const stale = documentsNaming(name, `${completionDir}/${report}`);
+      if (stale.length) errors.push(`report: ${stale.length} document(s) still link to ${name}: ${stale.slice(0, 5).join(', ')}`);
+    }
     const scopeNames = list(candidateSha, DOCS.scope.dir);
     const changedPaths = git('diff', '--no-renames', '--diff-filter=AMT', '--name-only', '-z', parent, candidateSha, '--').split('\0');
     const recordState = (key) => {

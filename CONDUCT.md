@@ -69,7 +69,7 @@ Two orthogonal axes: **mode** (paper | live) and **active trading** (on | off).
 **HE IS BEING TRAINED TO SCROLL FOR THE COLOURED BLOCK. That is the whole mechanism: he stops reading prose and looks for the marker.** So a step that ends WITHOUT one does not read as "a small step" — **it reads as work that never finished**, and he goes looking for a report that is not there. **An inconsistent marker is WORSE THAN NO MARKER, because it destroys the thing that makes the marker work.** ⚠️ **MEASURED, and it is why this paragraph exists:** CC-C posted a correctly-formatted report at the end of one step, moved to the next step, and **posted no header at the end of that one.** Kyle went looking and could not find it.
 
 **THE THREE TRIGGERS — ALL of them, every occurrence, no judgement call about whether this one "counts":**
-1. **The end of any WORKFLOW STEP** (the eleven in `CLAUDE.md` §0.a).
+1. **The end of any WORKFLOW STEP** (the ten in `CLAUDE.md` §0.a).
 2. ★ **The end of any INVESTIGATION, AUDIT, DIAGNOSIS OR PIECE OF WORK THAT IS NOT A FORMAL STEP.** Most of what a session actually does is this. **It gets the same treatment** — same header, same block, same three-part body.
 3. **A finding or a decision**, per the 🟨 / 🟥 blocks below.
 

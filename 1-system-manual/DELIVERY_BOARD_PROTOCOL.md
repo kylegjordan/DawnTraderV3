@@ -18,7 +18,7 @@
 
 ## 2. Structure
 
-**COLUMNS (Status) — the workflow, condensed from 11 steps to 8:**
+**COLUMNS (Status) — the workflow, condensed from 10 steps to 8:**
 `Backlog` → `Scope` → `Pre-Audit` → `Implementation` → `CI + Deploy` → `Verification` → `Governance` → **`Observation`** → `Complete`
 
 ## ★★ `Observation` — WORK DONE, WAITING ON DATA (Kyle directive 2026-08-27; column added the same day)
@@ -114,7 +114,7 @@ Done in the SAME session with Langston that splits the new phase into batches (�
 **PLACEMENT: `Backlog` is the default and the normal entry point.** A card goes straight to `Scope` only when work begins immediately — something urgent enough to jump the queue.
 ⛔ **AND CREATING A CARD INCLUDES PLACING IT IN THE ORDER (§4b): `Backlog` is not a bag — its vertical order IS the queue.** Adding to the bottom without asking whether it belongs there leaves the true priority living only in a conversation.
 
-## 4. ★ Card-update steps — folded into the 11-step workflow
+## 4. ★ Card-update steps — folded into the 10-step workflow
 
 **These are additions to the existing workflow, not a parallel process.** The card moves when the work moves; it is never a separate status to remember.
 
@@ -127,8 +127,7 @@ Done in the SAME session with Langston that splits the new phase into batches (�
 | **Step 4** (his diff review) | stays in `Implementation`; **Blocked on = Langston**. On his verdict set **Review = Approved** or **SENT BACK TO OWNER**. ⚠️ **On sent-back the card does NOT move.** |
 | **Steps 5–6** (CI, deploy) | → `CI + Deploy`. If CI is running, **Blocked on = External**. |
 | **Steps 7–9** (verify, iterate) | → `Verification`. His second pass sets **Blocked on = Langston**. |
-| **Step 10** (governance) | → `Governance`. |
-| **Step 11** (completion report) | **Blocked on = Langston** for his sign-off, then → `Complete`. ⚠️ **No Kyle acknowledgement step** — Kyle, 2026-09-02: a close needs none (`workflow-11`; this row brought to it 2026-09-29, `B-GOV-REPORTING` r10). |
+| **Step 10** (close) | → `Governance`. **Blocked on = Langston** for his one close check, then → `Complete`. ⚠️ **No Kyle acknowledgement step** — Kyle, 2026-09-02: a close needs none (`workflow-11`; this row brought to it 2026-09-29, `B-GOV-REPORTING` r10). |
 | **any point** | Waiting on a Kyle decision, credential or approval ⇒ **Blocked on = Kyle**. The card keeps its column. |
 
 ★ **LANGSTON SETS THE `Review` FIELD; THE SESSION MOVES THE CARD.** *(Kyle’s wording, 2026-08-24.)* ⛔ **AND THAT INCLUDES AFTER HE APPROVES — HIS APPROVAL IS NOT THE MOVE.** He sets `Review = Approved`; **the SESSION then moves the card to the next column and updates `Blocked on`.** *(Kyle asked directly, 2026-08-24. If his approval also moved the card, the board would freeze every time he is mid-review — at FOUR gates per batch.)* *(Kyle's decision, 2026-08-03.)* His approval gates the move but is not itself the move — otherwise the board freezes whenever he is mid-review, at four separate points per batch. ✅ **He HAS board write access as of 2026-08-04** — Kyle-issued classic token, `project` scope only (board read/write, zero code access — the reviews-never-pushes rule is preserved by construction), installed at `/etc/langston/github-board.env`, **verified live: read, write and delete all exercised as his user.** He sets `Review` himself; the how-to is in his auto-loaded MEMORY.md. His actual words remain in Discord and the batch documents — the board is the third place a verdict is written, never the only one.

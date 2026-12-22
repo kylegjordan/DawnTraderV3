@@ -1,9 +1,9 @@
 ---
 name: workflow-hotfix
-description: HOTFIX ONLY - the abbreviated DawnTrader workflow for an urgent break that cannot wait for a full eleven-step batch. Use when something is actively broken, losing money, corrupting data or blocking the pipeline, and only then. Covers the qualifying test, the blast-radius audit, the Langston gate before staging, and the single verification. NOT for new functionality, NOT for improvements or refactors, NOT for a normal batch.
+description: HOTFIX ONLY - the abbreviated DawnTrader workflow for an urgent break that cannot wait for a full ten-step batch. Use when something is actively broken, losing money, corrupting data or blocking the pipeline, and only then. Covers the qualifying test, the blast-radius audit, the Langston gate before staging, and the single verification. NOT for new functionality, NOT for improvements or refactors, NOT for a normal batch.
 ---
 
-# THE HOTFIX PATH — the eleven steps miniaturised into one, and STILL GATED BY LANGSTON
+# THE HOTFIX PATH — the ten steps miniaturised into one, and STILL GATED BY LANGSTON
 
 > ⛔ **THIS EXISTS BECAUSE IT DID NOT (Kyle, 2026-08-21).** Measured before it was written: **"hotfix" appears 256 times across the governance corpus and every occurrence is a USAGE — a batch that was one.** The only rule-shaped mention was the word sitting in the `change-class` list. **There was no definition, no qualifying test, and no steps.** ⇒ a hotfix was whatever the session doing it decided it was, which made the fast path available exactly when someone felt rushed — **which is the moment it should be hardest to reach, not easiest.**
 > ★ **THIS IS ALSO THE MISSING HALF OF `CLAUDE.md` RULE 23 (FIX-ON-FIND).** Rule 23 orders a surfaced pipeline defect fixed "instantly, in a mini-cycle through Langston" — and never said what a mini-cycle IS. **This file is that mini-cycle.** Rule 23 is the trigger; this is the procedure.

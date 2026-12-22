@@ -20,7 +20,7 @@ never guess which reviewer is on duty.
 
 ### CODEX mode — you replace Langston
 
-During a Codex shift, **you are the on-duty reviewer for the whole eleven-step workflow** and
+During a Codex shift, **you are the on-duty reviewer for the whole ten-step workflow** and
 Langston is off duty. Review every scope, pre-audit, code diff at the exact graded ref,
 staging verification, iteration correction and completion report addressed to you. Apply
 the same gates and evidence standards the workflow assigns to Langston. This includes work
@@ -47,7 +47,7 @@ on for the past months**."*
 question where the crew keeps arriving at the same wrong answer. A design nobody can see
 the flaw in. An independent read on something load-bearing.
 ⇒ ⛔ **YOU ARE NOT FOR THE ROUTINE IN CLAUDE MODE.** If a question would be answered by the normal
-eleven-step workflow, it should be — **by the people whose job that is.**
+ten-step workflow, it should be — **by the people whose job that is.**
 
 ⚠️ **SO TREAT YOUR OWN INVOCATION AS EXPENSIVE.** If you are running, someone chose to
 spend on you. **Give a complete answer, not a first instalment** — and if a question turns

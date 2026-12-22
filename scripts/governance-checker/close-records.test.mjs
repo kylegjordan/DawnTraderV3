@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { inspectCloseCandidate } from './close-candidate.mjs';
 import { governanceChecklistRows } from './close-checklist-rows.mjs';
-import { openIssuesHomedAt, recordChange } from './close-records.mjs';
+import { criterionLines, openIssuesHomedAt, recordChange } from './close-records.mjs';
 import * as config from './config.mjs';
 
 const { DOCS, PLAN_LINE } = config;
@@ -46,6 +46,12 @@ test('an open issue is found by its latest home', () => {
   assert.deepEqual(openIssuesHomedAt(issues, 'B-XX').map((issue) => issue.number), ['11']);
 });
 
+test('a registered criterion runs to the next heading at its level', () => {
+  const report = ['# OPEN — waits on the criterion', 'intro', '## 3. PRE-REGISTERED CLOSE CRITERION', 'PASS: 30 closes', '### Detail', '```', '# not a heading', '```', '', '## 4. Residual', 'later'];
+  assert.deepEqual(criterionLines(report.join('\n')), ['PASS: 30 closes', '```', '# not a heading', '```']);
+  assert.deepEqual(criterionLines('# Report\n## Results\nmet the criterion'), []);
+});
+
 test('the combined close checks records, deleted code and open issues', (t) => {
   const repo = mkdtempSync(join(tmpdir(), 'close-records-'));
   t.after(() => rmSync(repo, { recursive: true, force: true }));
@@ -65,10 +71,10 @@ test('the combined close checks records, deleted code and open issues', (t) => {
   const report = 'B_XX_COMPLETION_REPORT.md';
   const master = '1-system-manual/MASTER_PLAN.md';
   const taskList = '1-system-manual/CC_A_SESSION_TASK_LIST.md';
-  const plan = (status, link) => [
+  const plan = (status, link, observation = []) => [
     '## 0a. Pre-sprint', PLAN_LINE.s0aHeader, '|---|---|---|---|---|---|---|---|---|', '',
     '## 4. Sprint', PLAN_LINE.s4Header, '|---|---|---|---|---|---|---|', `| 7 | Fixture | B-XX | CC-A | ${status} | ${link} | — |`, '',
-    '## 5. Observation', PLAN_LINE.s5Header, '|---|---|---|---|',
+    '## 5. Observation', PLAN_LINE.s5Header, '|---|---|---|---|', ...observation,
   ].join('\n');
   const catalog = (link) => ['| Batch | Date | Commit Hash | Description | Scope File | Completion Report |', '|---|---|---|---|---|---|', `| B-XX | — | — | target | — | ${link} |`].join('\n');
   const history = (yy, xx) => `### B-YY\n${yy}\n\n### B-XX\n${xx}`;
@@ -122,5 +128,39 @@ test('the combined close checks records, deleted code and open issues', (t) => {
   git('commit', '-qm', 'B-XX remove a file');
   assert.deepEqual(close(), [
     'ledger: deleted_log is marked N/A but this batch deleted 1 existing code file(s), including server/old.ts',
+  ]);
+  git('reset', '-q', '--hard', entry);
+
+  // A parked batch cannot close on its progress report, and its return must carry the registered criterion.
+  const progress = `${DOCS.completion_report.dir}/B_XX_PROGRESS_REPORT.md`;
+  const exceptions = '1-system-manual/GOVERNANCE_EXCEPTIONS.md';
+  const declaration = (type, evidence) => `| 2026-12-20T13:00:00Z | B-XX | ${type} | ${evidence} | cc-a | Record \`B_XX_PROGRESS_REPORT.md\` |`;
+  const criterion = '## Pre-registered close criterion\nPASS: 30 closes, none late.\nFAIL: any late close.';
+  write({
+    [progress]: `# OPEN — waiting on 30 closes\n\n${criterion}`, [exceptions]: declaration('open', 'open since the deploy'),
+    [PLAN_LINE.path]: plan('OBSERVATION', 'B_XX_PROGRESS_REPORT.md', ['| B-XX | CC-A | 30 closes | B_XX_PROGRESS_REPORT.md |']),
+    [DOCS.system_manual.path]: 'Feeds: see `B_XX_PROGRESS_REPORT.md`.',
+  });
+  commit('B-XX enter observation');
+  const declared = governanceChecklistRows(config, { batch: 'B-XX', changeClass: 'non_architecture', planTable: '4. Sprint', combined: true, hasOpenDeclaration: true });
+  rows.splice(0, rows.length, ...declared);
+  const parked = close({ [PLAN_LINE.path]: plan('DONE', report, ['| B-XX | CC-A | 30 closes | B_XX_PROGRESS_REPORT.md |']) });
+  for (const error of ['report: a matching progress report remains at close', 'plan: the batch still has an active §5 observation row', 'exceptions: a declaration remains open at close']) {
+    assert.ok(parked.includes(error), error);
+  }
+  const convert = (registered, manual = `Feeds: see \`${report}\`.`) => {
+    git('rm', '-q', '--', progress);
+    return close({
+      [exceptions]: declaration('open-retired', `closed on \`${report}\``),
+      [`${DOCS.completion_report.dir}/${report}`]: `# B-XX\n\n${registered}\n\n31 closes, none late. Langston accepted.\n\n${ledger(['system_manual', 'governance_exceptions'])}`,
+      [DOCS.system_manual.path]: `${manual} B-XX set the limit.`,
+    });
+  };
+  assert.deepEqual(convert(criterion), []);
+  assert.deepEqual(convert(criterion.replace('30 closes', '20 closes')), [
+    'report: 1 line(s) of the criterion registered in B_XX_PROGRESS_REPORT.md are missing or changed, starting "PASS: 30 closes, none late."',
+  ]);
+  assert.deepEqual(convert(criterion, 'Feeds: see `B_XX_PROGRESS_REPORT.md`.'), [
+    `report: 1 document(s) still link to B_XX_PROGRESS_REPORT.md: ${DOCS.system_manual.path}`,
   ]);
 });
