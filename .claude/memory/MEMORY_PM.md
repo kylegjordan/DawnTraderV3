@@ -45,3 +45,5 @@
 - Archived 2026-11-04 · stale-local-session-ids → `1-system-manual/pm/archive/memory/2026-11.md`
 - Next analysis owed to Kyle: issues opened vs closed and batches opened vs closed per week since 2026-09-28.
 - Archived 2026-11-05 · historical-pm-log → `1-system-manual/pm/archive/memory/2026-11.md`
+
+- 2026-12-22 16:15:49 UTC (hourly): NEW nudged once after the #1209 16:12 checkpoint elapsed and exact 8498886cd CI was four green while review alias still held the earlier ref. Visible receipt and alias/mirror work, turn 01a29e89-a0ba-70c3-80fb-ffa848a2e55c. INFRA nudged once when P10's 16:04:49 and 16:12 UTC checkpoints elapsed while idle, with OOM and summary skip verified. Visible receipt and exact KD-253 dispatch 1584967912970649651 after mirror/CI, turn 01a29e89-a1aa-7520-a13b-f8c505fedfdf. See the stall log and session log for follow-through. No Kyle action.
