@@ -45,7 +45,8 @@ vi.mock('../../storage', () => ({ storage: { getAllUsers: async () => [] } }));
 vi.mock('../../services/cluster-bus', () => ({ clusterBus: { on: vi.fn(), emit: vi.fn() } }));
 vi.mock('../../services/trading-state-sync', () => ({ tradingStateSync: { isEngineActive: jb.isEngineActive } }));
 
-import { _seedModuleCacheForTests, clearModuleConstantsCache } from '../../services/module-constants-service';
+import { _seedModuleCacheForTests, clearModuleConstantsCache, prefetchModule } from '../../services/module-constants-service';
+import { db } from '../../db';
 import { FeedIntegrityMonitorService, getFeedIntegrityMonitor, readReconnectPair } from '../../services/feed-integrity-monitor';
 import { runFeedIntegrityCheck, _setFeedHealthSystemAlertDepsForTests, RECONNECT_CONFIG_ALERT_KEY } from '../../jobs/feed-integrity-auto-check';
 
@@ -109,6 +110,27 @@ describe('A2/A5: the pair is read from its exact key, or not at all', () => {
   it('an exchange-specific row does not shadow or replace the exact wildcard row', () => {
     seed([...PAIR(3, 5), ...PAIR(9, 11).map((r) => ({ ...r, exchange: 'kraken' }))]);
     expect(readReconnectPair()).toEqual({ ok: true, warning: 3, critical: 5 });
+  });
+  it('RETAINED CACHE: a failed refresh keeps serving the last good exact pair (swap-on-success, Coltrane Step-2 ruling)', async () => {
+    const sel = vi.spyOn(db, 'select').mockImplementation(() => { throw new Error('database unreachable'); });
+    try {
+      await expect(prefetchModule('feed_health')).rejects.toThrow('database unreachable');
+      expect(sel).toHaveBeenCalled(); // the refresh really ran and really failed
+      expect(readReconnectPair()).toEqual({ ok: true, warning: 3, critical: 5 });
+    } finally {
+      sel.mockRestore();
+    }
+  });
+  it('...and a SUCCESSFUL refresh that finds the pair gone replaces it: the pair is then missing, not the old 3 / 5', async () => {
+    const sel = vi.spyOn(db, 'select').mockImplementation(() => ({ from: () => ({ where: async () => [...LIVENESS] }) }) as any);
+    try {
+      await prefetchModule('feed_health');
+      const r = readReconnectPair();
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.reason).toBe('config_missing');
+    } finally {
+      sel.mockRestore();
+    }
   });
   it('a cold module ⇒ config_cold (the reader throws; the monitor catches it)', () => {
     clearModuleConstantsCache();
