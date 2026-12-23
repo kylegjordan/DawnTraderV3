@@ -124,6 +124,8 @@ def main(root, out):
            'class_total': dict(total), 'class_by_chunk': {k: dict(v) for k, v in by_chunk.items()},
            'reach': dict(reach), 'records': recs}
     Path(out).write_text(json.dumps(doc, indent=1, ensure_ascii=False), encoding='utf-8')
+    # a mis-split row must stop the run, not shrink the published population (Langston 1585416138949529616)
+    assert not problems, 'refusing: ' + '; '.join(problems)
     print(f'rows {len(recs)} problems {len(problems)} continuation-ids {sum(1 for r in recs if "continuation" in r)}')
     for p in problems:
         print('  PROBLEM', p)

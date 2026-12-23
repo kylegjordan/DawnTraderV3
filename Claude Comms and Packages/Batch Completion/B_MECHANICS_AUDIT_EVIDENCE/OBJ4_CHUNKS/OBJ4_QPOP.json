@@ -121,25 +121,25 @@
   {
    "id": "U26",
    "chunk": "T2",
-   "site": "same file?:76",
+   "site": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:76",
    "clause": 0,
    "sites": [
-    "same file?:74",
-    "same file?:98",
-    "same file?:99",
-    "same file?:102"
+    "server/asset_classes/xstock_spot/book-state-ring-boot.ts:74",
+    "server/asset_classes/xstock_spot/book-state-ring-boot.ts:98",
+    "server/asset_classes/xstock_spot/book-state-ring-boot.ts:99",
+    "server/asset_classes/xstock_spot/book-state-ring-boot.ts:102"
    ]
   },
   {
    "id": "U27",
    "chunk": "T2",
-   "site": "same file?:94",
+   "site": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:94",
    "clause": 0,
    "sites": [
-    "same file?:70",
-    "same file?:86",
-    "same file?:99",
-    "same file?:100"
+    "server/asset_classes/xstock_spot/book-state-ring-boot.ts:70",
+    "server/asset_classes/xstock_spot/book-state-ring-boot.ts:86",
+    "server/asset_classes/xstock_spot/book-state-ring-boot.ts:99",
+    "server/asset_classes/xstock_spot/book-state-ring-boot.ts:100"
    ]
   },
   {
@@ -748,7 +748,7 @@
    "site": "server/services/system-alerts.ts:628",
    "clause": 3,
    "sites": [
-    "system-alerts.ts?:874",
+    "server/services/system-alerts.ts:874",
     "scripts/system-alerts.ts:365",
     "scripts/system-alerts.ts:366"
    ]

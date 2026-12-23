@@ -50,17 +50,17 @@ function: `timeLeft` (:20)
 throw: `if (remaining <= 0) throw new Error('xStock retained-ring boot deadline expired')`
 catch sites to start from (extend it): server/asset_classes/xstock_spot/book-state-ring-boot.ts:33, server/asset_classes/xstock_spot/book-state-ring-boot.ts:49, server/asset_classes/xstock_spot/book-state-ring-boot.ts:65, server/asset_classes/xstock_spot/book-state-ring-boot.ts:71, server/asset_classes/xstock_spot/book-state-ring-boot.ts:52-56, server/asset_classes/xstock_spot/book-state-ring-boot.ts:99, server/asset_classes/xstock_spot/book-state-ring-boot.ts:102
 
-## U26 (T2) same file?:76
+## U26 (T2) server/asset_classes/xstock_spot/book-state-ring-boot.ts:76
 function: `transaction` (:61) inside `claimAndRestoreRings`
 throw: `if (commit.command !== 'COMMIT') throw new Error('… boot transaction did not commit')`
-catch sites to start from (extend it): same file?:74, same file?:98, same file?:99, same file?:102
+catch sites to start from (extend it): server/asset_classes/xstock_spot/book-state-ring-boot.ts:74, server/asset_classes/xstock_spot/book-state-ring-boot.ts:98, server/asset_classes/xstock_spot/book-state-ring-boot.ts:99, server/asset_classes/xstock_spot/book-state-ring-boot.ts:102
 
-## U27 (T2) same file?:94
+## U27 (T2) server/asset_classes/xstock_spot/book-state-ring-boot.ts:94
 function: work callback of the first `transaction` (:86)
 throw: `if (typeof generation !== 'string') throw new Error('… boot claim lost to another writer')`
-catch sites to start from (extend it): same file?:70, same file?:86, same file?:99, same file?:100
+catch sites to start from (extend it): server/asset_classes/xstock_spot/book-state-ring-boot.ts:70, server/asset_classes/xstock_spot/book-state-ring-boot.ts:86, server/asset_classes/xstock_spot/book-state-ring-boot.ts:99, server/asset_classes/xstock_spot/book-state-ring-boot.ts:100
 
-## U29 (T2) same file?:109
+## U29 (T2) server/asset_classes/xstock_spot/book-state-ring-boot.ts:109
 function: recovery work callback (:102)
 throw: `if (generation or boot_id mismatch) throw new Error('… boot COMMIT could not be proved')`
 catch sites to start from (extend it): (none extracted)
@@ -193,7 +193,7 @@ catch sites to start from (extend it): server/routes.ts:6330, server/routes.ts:6
 ## U145 (T4) server/services/system-alerts.ts:628
 function: resolveAlert
 throw: `throw new Error('Watchdog resolution requires the receipt-gated watchdog-recover command')` if actor === 'staging-liveness-watchdog'
-catch sites to start from (extend it): scripts/system-alerts.ts:335, scripts/system-alerts.ts:336, system-alerts.ts?:874, scripts/system-alerts.ts:365, scripts/system-alerts.ts:366, server/scripts/b-cron-missed-catchup-harness.ts:276, server/scripts/b-cron-missed-catchup-harness.ts:341, server/scripts/b-xstock-bar-availability-verdict-runner.ts:616, server/scripts/b-xstock-bar-availability-verdict-runner.ts:506, server/scripts/b-xstock-bar-availability-verdict-runner.ts:625
+catch sites to start from (extend it): scripts/system-alerts.ts:335, scripts/system-alerts.ts:336, server/services/system-alerts.ts:874, scripts/system-alerts.ts:365, scripts/system-alerts.ts:366, server/scripts/b-cron-missed-catchup-harness.ts:276, server/scripts/b-cron-missed-catchup-harness.ts:341, server/scripts/b-xstock-bar-availability-verdict-runner.ts:616, server/scripts/b-xstock-bar-availability-verdict-runner.ts:506, server/scripts/b-xstock-bar-availability-verdict-runner.ts:625
 
 ## U146 (T4) server/services/system-alerts.ts:639
 function: resolveAlert

@@ -104,13 +104,20 @@ def norm(f):
 
 
 FILES_SET = set()
+SITE = {}
 
 
-def cites(clause, legend, last_file):
+def cites(clause, legend, last_file, own_file):
+    """A bare file name that matches two files at the pin resolves to the row's OWN file when that is
+    one of them (U145: `system-alerts.ts:874` names resolveAlertsByDedupeKey in its own
+    services/system-alerts.ts; the scripts/ file has 417 lines). main() refuses if a site that
+    reaches a reader input is still ambiguous."""
     out = []
     for m in CITE.finditer(clause):
         if m.group('file'):
             last_file = norm(m.group('file'))
+            if last_file.endswith('?') and own_file.endswith('/' + m.group('file').strip('`')):
+                last_file = own_file
             f = last_file
         elif m.group('abbr'):
             if m.group('abbr') not in legend:
@@ -123,11 +130,25 @@ def cites(clause, legend, last_file):
     return out, last_file
 
 
-def resolve_site(raw, lg):
+PREV_FILE = {}
+
+
+def resolve_site(raw, lg, ch, rid):
+    """A row's own site as an openable path. Legend form (`AA:123`) through the chunk legend; T2's
+    positional `same file:NNN` carries the preceding row's file in the same table (Langston
+    1585416138949529616); anything still unresolved REFUSES rather than reaching a reader."""
+    raw = raw.strip('`')
     m = re.match(r'^([A-Z][A-Z0-9]{1,5}):(\d+)$', raw)
     if m and m.group(1) in lg:
-        return f'{norm(lg[m.group(1)])}:{m.group(2)}'
-    return norm(raw.rsplit(':', 1)[0]) + ':' + raw.rsplit(':', 1)[1]
+        site = f'{norm(lg[m.group(1)])}:{m.group(2)}'
+    elif raw.startswith('same file:'):
+        assert ch in PREV_FILE, f'{rid}: "same file" with no preceding row in {ch}'
+        site = f'{PREV_FILE[ch]}:{raw.split(":", 1)[1]}'
+    else:
+        site = norm(raw.rsplit(':', 1)[0]) + ':' + raw.rsplit(':', 1)[1]
+    assert '?' not in site, f'{rid} ({ch}): site {raw!r} does not resolve to one file at the pin'
+    PREV_FILE[ch] = site.rsplit(':', 1)[0]
+    return site
 
 
 def main(root, outdir, files):
@@ -148,12 +169,13 @@ def main(root, outdir, files):
             a = readerA[ch].get(r['id'])
             body = a['paths'] if a else ''
         label = r.get('absorbers', '')
-        site = resolve_site(r['site'], lg)
+        site = resolve_site(r['site'], lg, ch, r['id'])
+        SITE[r['id']] = site
         last = site.rsplit(':', 1)[0]
         in_qc = r['class'] in ('ABSORBED', 'PARTIAL') or r['reach'] == 'latent-absorber'
         x_found = False
         for i, clause in enumerate(SPLIT.split(body + ' ; ' + label)):
-            got, last = cites(clause, lg, last)
+            got, last = cites(clause, lg, last, site.rsplit(':', 1)[0])
             in_label = i >= len(SPLIT.split(body))
             if in_qc and CATCH.search(clause):
                 qc.append({'id': r['id'], 'chunk': ch, 'site': site, 'clause': i, 'sites': got or ['NO-SITE']})
@@ -162,6 +184,8 @@ def main(root, outdir, files):
                 qx.append({'id': r['id'], 'chunk': ch, 'site': site, 'clause': i, 'sites': got or ['NO-SITE']})
         if not x_found and EXIT.search(label):
             qx.append({'id': r['id'], 'chunk': ch, 'site': site, 'clause': 'label', 'sites': ['NO-SITE']})
+    bad = [(x['id'], s_) for x in qc + qx for s_ in x['sites'] if '?' in s_]
+    assert not bad, f'refusing: sites that would reach a reader do not resolve to one file: {bad}'
     qc_rows = sorted({x['id'] for x in qc}, key=lambda s: (s[0], int(re.sub(r'\D', '', s))))
     absorbing = [r['id'] for r in norm_doc['records'] if r['class'] in ('ABSORBED', 'PARTIAL') or r['reach'] == 'latent-absorber']
     no_catch_rows = [i for i in absorbing if i not in qc_rows]
@@ -190,8 +214,6 @@ def write_inputs(root, outdir, files):
     import collections
     q = json.loads((Path(outdir) / 'OBJ4_QPOP.json').read_text(encoding='utf-8'))
     nd = json.loads((Path(root) / 'OBJ4_NORMALISED.json').read_text(encoding='utf-8'))
-    FILES.extend(l.strip() for l in open(files, encoding='utf-8') if l.strip().endswith('.ts'))
-    FILES_SET.update(FILES)
     ra, legends = {}, {}
     for ch in CHUNKS:
         legends[ch], rows = legend_and_rows(Path(root) / f'OBJ4_{ch}_READER_A.md')
@@ -212,7 +234,7 @@ def write_inputs(root, outdir, files):
     exiting = [r for r in nd['records'] if r['id'] in kinds]
     def head(r):
         ch, a = ra[r['id']]
-        return f"## {r['id']} ({ch}) {resolve_site(r['site'], legends[ch])}\nfunction: {a['function']}\nthrow: {a['throw']}\n"
+        return f"## {r['id']} ({ch}) {SITE[r['id']]}\nfunction: {a['function']}\nthrow: {a['throw']}\n"
     def dedup(xs):
         return list(dict.fromkeys(xs))
     qc_md = [f'# Q-C reader input: {len(absorbing)} rows\n']
