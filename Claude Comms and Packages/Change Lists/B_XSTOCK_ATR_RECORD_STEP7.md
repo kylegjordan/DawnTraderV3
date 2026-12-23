@@ -229,3 +229,7 @@ Read after 21:00 UTC. Local wake set for 21:05 UTC (`7cd25e2e-2ce6-4d1e-a175-556
 
 **Unchanged.** The Dec 7 result stands as read (shadow xStock 4 rows, 2 symbols, all `atrAtOpen > 0`, restart 728). Coltrane's Dec 17 position also stands: the post-deploy shadow closures carried positive entry ATR, and none joined to an exit archive by trade ID. The read itself waits for a qualifying session on a verified build. No staging read was made for this fold.
 
+
+#### Dec 23 line-reference note (Langston via PM, 20:21Z reply 1585391873806180580)
+
+Langston read `ready_to_buy_service.ts:2607` at three refs and found an unrelated comment. Re-read at shared `331fd2ece`: `server/core/rtb/ready_to_buy_service.ts:2711` opens `registerOpenShadowTrade({` and `:2724` is `atrAtOpen: num(meta.atr ?? meta.atrAtOpen)`. The read plan's item 1 above already cites `:2724` (shared) and `:2155` (serving `bf656884c`). The `:2607` cites in the scope and pre-audit were correct at the ref they were written against and are left as historical; this record and the plan row are the current pointers. The caller passes an ATR when the signal metadata carries one, so the stand-in 0 originates upstream where `meta.atr` and `meta.atrAtOpen` are both absent. That is the population the `defaulted` provenance split isolates. Plan row 196a now reads STEP 8 of 11 PARTIAL with Objective 7 UNGRADABLE, matching the Dec 17 disposition.
