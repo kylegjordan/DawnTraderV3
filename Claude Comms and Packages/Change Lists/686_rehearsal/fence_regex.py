@@ -9,11 +9,13 @@
 import itertools, re, sys
 from urllib.parse import unquote
 
-# r2 (Langston F-3): copied from the $dt_bad_audit arm's form: case-insensitive, slash runs, start-anchored, no "$".
+# r3 (Langston C-3): the faithful copy of $dt_bad_audit keeps its boundary token (/|$): start-anchored, case-insensitive,
+# slash runs, and the path must end or continue with "/", so ".../trigger/" is fenced and a future sibling such as
+# "/api/schedulers/run-history" is not.
 FENCE = [
-    r"^/+api/+calibration/+ml/+recalibration/+trigger",
-    r"^/+api/+schedulers/+run",
-    r"^/+api/+vts/+regime-archive/+trigger",
+    r"^/+api/+calibration/+ml/+recalibration/+trigger(/|$)",
+    r"^/+api/+schedulers/+run(/|$)",
+    r"^/+api/+vts/+regime-archive/+trigger(/|$)",
 ]
 fence = [re.compile(p, re.I) for p in FENCE]
 
@@ -88,14 +90,47 @@ for name, (mounts, route) in TARGETS.items():
             if not fenced(raw):
                 fails.append(("MISS", name, raw, nginx_uri(raw)))
 
+# r3 (Langston C-3): the controls are ENUMERATED from the code at cb572666b, not counted. Rule: every other route in the
+# three neighbourhoods, plus /api/health.
 CONTROLS = [
-    "/api/health", "/api/calibration/ml/status", "/api/calibration/ml/trigger", "/api/calibration/latest",
-    "/api/calibration/weights", "/api/calibration/generate", "/api/schedulers/status",
-    "/api/schedulers/transparency-logs", "/api/vts/regime-archive", "/api/vts/regime-archive/latest",
-    "/api/vts/regime-archive/summary", "/api/vts/regime-archive/manifest", "/api/vts/regime-archive/scheduler-status",
-    "/api/vts/regime-archive/export", "/api/vts/regime-archive/verify", "/api/vts/regime-archive/compress",
-    "/api/vts/regime-archive/drift",
+    # server/routes/calibration.ts, mounted at /api/calibration (routes.ts:21226): 8 routes less the fenced :182
+    "/api/calibration/report",            # :70
+    "/api/calibration/latest",            # :83
+    "/api/calibration/generate",          # :99
+    "/api/calibration/weights",           # :114
+    "/api/calibration/raw",               # :130
+    "/api/calibration/ml/trigger",        # :154
+    "/api/calibration/ml/status",         # :225
+    # server/routes/regime-archive.ts, mounted at '' under /api (routes.ts:21231): 10 routes less the fenced :222
+    "/api/vts/regime-archive",            # :77
+    "/api/vts/regime-archive/latest",     # :104
+    "/api/vts/regime-archive/summary",    # :131
+    "/api/vts/regime-archive/manifest",   # :148
+    "/api/vts/regime-archive/scheduler-status",  # :175
+    "/api/vts/regime-archive/export",     # :192
+    "/api/vts/regime-archive/verify",     # :241
+    "/api/vts/regime-archive/compress",   # :260
+    "/api/vts/regime-archive/drift",      # :279
+    # server/routes.ts /schedulers/*: 3 routes less the fenced :15578
+    "/api/schedulers/status",             # :15554
+    "/api/schedulers/transparency-logs",  # :15606
+    # plus health (index.ts:491)
+    "/api/health",
 ]
+assert len(CONTROLS) == 19, len(CONTROLS)
+# Future siblings that share a fenced prefix with no "/" after it. None exists at cb572666b; the boundary token must
+# leave each unfenced so a later route is never silently blocked.
+FUTURE = ["/api/schedulers/run-history", "/api/schedulers/runs", "/api/calibration/ml/recalibration/trigger-log",
+          "/api/calibration/ml/recalibration/trigger-dry-run", "/api/schedulers/running",
+          "/api/vts/regime-archive/triggers"]
+for c in FUTURE:
+    if fenced(c):
+        fails.append(("OVERBLOCK", "future-sibling", c, nginx_uri(c)))
+# The trailing-slash and deeper spellings the boundary must still take.
+for raw in ["/api/schedulers/run/", "/API/Schedulers/Run/", "/api/calibration/ml/recalibration/trigger/",
+            "/api/vts/regime-archive/trigger/"]:
+    if not fenced(raw):
+        fails.append(("MISS", "boundary", raw, nginx_uri(raw)))
 for c in CONTROLS:
     if fenced(c):
         fails.append(("OVERBLOCK", "control", c, nginx_uri(c)))
@@ -103,7 +138,7 @@ for c in CONTROLS:
 # Positive control for the harness itself: a pattern with a deliberate hole must produce a MISS.
 broken = re.compile(r"^/api/schedulers/run$")
 hole = [r for r in variants("/api/schedulers/run") if express_routes(r, ["/api"], "/schedulers/run") and not broken.match(nginx_uri(r))]
-print(f"spellings generated {checked}; reach a fenced handler in Express {reach}; controls {len(CONTROLS)}")
+print(f"spellings generated {checked}; reach a fenced handler in Express {reach}; controls {len(CONTROLS)}; future siblings {len(FUTURE)}")
 print(f"harness control: a case-sensitive, no-trailing-slash pattern misses {len(hole)} reachable spellings (must be > 0)")
 for f in fails:
     print(" | ".join(f))

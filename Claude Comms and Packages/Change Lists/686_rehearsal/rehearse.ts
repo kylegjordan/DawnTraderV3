@@ -1,7 +1,7 @@
 // #686 first-transition rehearsal, cases 2 and 3 (procedure §5). Off staging.
 // Module under test: cb572666b:server/core/archival/predictive-weights-state.ts (blob dcbdc9bbd8…), copied verbatim.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   readPredictiveWeights, withPredictiveWeightsWriter, PredictiveWeightsHeldError,
@@ -104,11 +104,18 @@ async function main() {
     { id: '3e pin differs from current.json', prep: s => ({ PREDICTIVE_WEIGHTS_ROOT: s.root, PREDICTIVE_WEIGHTS_MODE: 'held', PREDICTIVE_WEIGHTS_PIN_SHA256: 'a'.repeat(64) }) },
     { id: '3f generation bytes altered', prep: s => { const b = readFileSync(s.gen); b[b.length - 2] = b[b.length - 2] === 0x7d ? 0x20 : b[b.length - 2]; writeFileSync(s.gen, Buffer.concat([readFileSync(s.gen).subarray(0, -1), Buffer.from(' ')])); return { PREDICTIVE_WEIGHTS_ROOT: s.root, PREDICTIVE_WEIGHTS_MODE: 'held', PREDICTIVE_WEIGHTS_PIN_SHA256: s.pin }; } },
     { id: '3g generation missing', prep: s => { rmSync(s.gen); return { PREDICTIVE_WEIGHTS_ROOT: s.root, PREDICTIVE_WEIGHTS_MODE: 'held', PREDICTIVE_WEIGHTS_PIN_SHA256: s.pin }; } },
+    // r3 (Langston C-2): the third refusal arm, predictive-weights-state.ts:111 — the configured root must be its own realpath.
+    { id: '3h root is a symlink', prep: s => {
+      const link = path.join(BASE, '3h-link'); rmSync(link, { force: true }); symlinkSync(s.root, link, 'dir');
+      return { PREDICTIVE_WEIGHTS_ROOT: link, PREDICTIVE_WEIGHTS_MODE: 'held', PREDICTIVE_WEIGHTS_PIN_SHA256: s.pin }; } },
+    { id: '3i symlinked parent component', prep: s => {
+      const parentLink = path.join(BASE, '3i-parent'); rmSync(parentLink, { force: true }); symlinkSync(BASE, parentLink, 'dir');
+      return { PREDICTIVE_WEIGHTS_ROOT: path.join(parentLink, path.basename(s.root)), PREDICTIVE_WEIGHTS_MODE: 'held', PREDICTIVE_WEIGHTS_PIN_SHA256: s.pin }; } },
   ];
   for (const c of inj) {
     const s = makeRoot(c.id.split(' ')[0]);
     const env = c.prep(s);
-    const watched = env.PREDICTIVE_WEIGHTS_ROOT!;
+    const watched = c.id.startsWith('3h') || c.id.startsWith('3i') ? s.root : env.PREDICTIVE_WEIGHTS_ROOT!;
     setEnv(env);
     const before = treeHash(watched), v1b = v1Hash();
     const r = await outcome(() => readPredictiveWeights());
@@ -120,6 +127,7 @@ async function main() {
       `read: ${r.ok ? 'RETURNED' : name(r.e)} · writer: ${w.ok ? 'RETURNED' : (w.e as Error).constructor.name} · root ${before}->${after}`);
   }
   rmSync(path.join(HERE, 'state-inside'), { recursive: true, force: true });
+  for (const l of ['3h-link', '3i-parent']) rmSync(path.join(BASE, l), { force: true });
 
   console.log(`node ${process.version} · ${process.platform} · cwd ${HERE}`);
   console.log('| case | expected | got | result |\n|---|---|---|---|');

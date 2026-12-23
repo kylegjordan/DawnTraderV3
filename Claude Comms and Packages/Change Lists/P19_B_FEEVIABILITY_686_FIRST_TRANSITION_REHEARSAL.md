@@ -10,10 +10,10 @@ Companion to `P19_B_FEEVIABILITY_686_FIRST_TRANSITION_OLD_PROCEDURE.md` §5. **R
 |---|---|---|
 | 1 refusal while dirty, restore clears it | **PASS** | throwaway clone on the laptop; the predicate compared with the installed tool |
 | 2 D held, correct settings | **PASS** (4 checks) | Linux (Helsinki, throwaway folder `/root/reh686-cc-a`), node v22.22.1 |
-| 3 failure injection, 7 cases alone | **PASS** (7 of 7) | same |
+| 3 failure injection, 9 cases alone (r3 adds 3h, 3i) | **PASS** (9 of 9) | same |
 | 4 boot without the settings | **STATIC ONLY — NOT RUN** | code read at `cb572666b`; see the limit below |
 | 5 rollback to the fallback | **PASS** | throwaway clone on the laptop |
-| 6 the F1 pattern | **PASS** (model); real-nginx proof is INFRA's | laptop, Python |
+| 6 the F1 pattern (r3: boundary token, enumerated controls) | **PASS** (model); real-nginx proof is INFRA's | laptop, Python |
 
 ## Cases 2 and 3 — the module under test, verbatim
 
@@ -79,4 +79,30 @@ The harness models both sides from their sources: Express at `cb572666b` (expres
 - Harness control: a case-sensitive pattern with no trailing slash misses 10 of the reachable spellings, so the harness can see a hole.
 **Limit:** nginx's normalisation is modelled, not run. INFRA's `nginx -t` and F1's before/after 404→403 check on the real server are the proof.
 
-REVIEWER: not run · NOT RE-READ — case 4 is a static reading and is labelled so; the other cases are executed results with their controls.
+## r3 re-runs (2026-12-23, after Langston's two r2 reviews, `1585196496033161311` and `1585199002163347517`)
+
+**Case 3, two cases added (Langston C-2).** `predictive-weights-state.ts:111` refuses unless the configured root equals its own realpath. Same module (blob `dcbdc9bbd8…`, re-checked by `git hash-object` against `cb572666b`), rebundled, run on Helsinki (`/root/reh686-cc-a/run`, node v22.22.1):
+
+| case | expected | got | result |
+|---|---|---|---|
+| 3h root is a symlink | read and writer refuse; real root unchanged | "requires a real directory outside the checkout"; writer refuses | PASS |
+| 3i symlinked parent component | same | same message | PASS |
+
+`FAILED 0 of 15` (the 13 earlier rows re-ran unchanged). The real directory behind each link sits outside the working directory and is a directory, so the only arm that can fire is the realpath comparison; the same directory used directly (case 2) reads cleanly, which is the control. The links are removed after the run.
+
+**Case 6, re-run on the corrected pattern (Langston C-3 / change 2).** All three arms end in `(/|$)`, copied from the live `$dt_bad_audit` arm `"~*^/+api/+audit(/|$)" 1;`.
+- Same 819 spellings; 42 reach a fenced handler in Express; all 42 fenced.
+- **Controls enumerated from the code at `cb572666b`, 19:** calibration (`routes/calibration.ts`, mounted at `routes.ts:21226`) `/report :70`, `/latest :83`, `/generate :99`, `/weights :114`, `/raw :130`, `/ml/trigger :154`, `/ml/status :225`; regime-archive (`routes/regime-archive.ts`, mounted at `routes.ts:21231`) the base `:77`, `/latest :104`, `/summary :131`, `/manifest :148`, `/scheduler-status :175`, `/export :192`, `/verify :241`, `/compress :260`, `/drift :279`; schedulers `/status routes.ts:15554`, `/transparency-logs :15606`; plus `/api/health` (`index.ts:491`). None fenced. **r2's 17 lacked `/api/calibration/report` and `/api/calibration/raw`** (the `/schedulers/*` siblings were in it); the harness now asserts the count is 19.
+- **Six boundary neighbours with no route** (`/api/schedulers/runs`, `/running`, `/run-history`, `/api/vts/regime-archive/triggers`, `/api/calibration/ml/recalibration/trigger-log`, `/trigger-dry-run`): none fenced. **Control for this check:** the r2 pattern (no boundary) fences 6 of 6, so the check can see the defect.
+- Four trailing-slash spellings checked directly (`/api/schedulers/run/`, `/API/Schedulers/Run/`, and the other two paths with `/`): all fenced.
+- `FAILED 0`. The harness's own control (a case-sensitive, no-trailing-slash pattern) still misses 10 reachable spellings.
+- **Limit unchanged:** nginx is modelled. INFRA's candidate site now carries the `(/|$)` arms (Infra, `1585199325548650507`); `nginx -t` and F1's before/after on the real server are the proof.
+
+**Read-only reads on the box for the r3 procedure (OLD, 2026-12-23):**
+- `sudo ufw status verbose` as `deploy`: `Default: deny (incoming), allow (outgoing), disabled (routed)`; allows 22/80/443, v4 and v6.
+- TCP connect from the laptop: `:5000` and `:8080` time out (exit 124), `:22` connects. Langston's read from Helsinki matched.
+- `pm2 jlist`: `pm_cwd /home/deploy/dawntrader`, `node_args` include `--env-file=.env`.
+- `/usr/local/bin/dt-deploy` (sha256 prefix `7edd35d4258ff7b6`): the porcelain refusal is `:334-336`; `git clean` occurs 0 times.
+- The window register at branch `f503b5d26` (blob `f2397ff9…`) through `dt-obs-windows check --now 2026-12-24T09:00:00Z`: exit 5 naming 10 open windows; exit 0 with all 10 passed as `--in-window`. Re-read at T0 (procedure F0).
+
+REVIEWER: not run · NOT RE-READ — case 4 is a static reading and is labelled so; the other cases, including the r3 re-runs, are executed results with their controls.
