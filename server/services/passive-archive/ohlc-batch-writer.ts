@@ -118,10 +118,17 @@ const refusedAtShutdown: Partial<Record<ArchiveWriterKey, number>> = {};
 /** Refusals at the bound not yet written to the log: one line per flush tick, never one per row. */
 const refusedUnlogged: Partial<Record<ArchiveWriterKey, number>> = {};
 
+/** Count one row refused at the bound in the eight-buffer census, without its log line or page. */
+function countRefusedAtBound(writer: 'ohlc' | 'ticker', assetClass: ArchiveAssetClass): number {
+  const k: ArchiveWriterKey = `${writer}:${assetClass}`;
+  refusedAtBound[k] = (refusedAtBound[k] ?? 0) + 1;
+  return refusedAtBound[k]!;
+}
+
 /** Count one row refused at the bound, and raise the refusal page (latched per writer:class). */
 export function noteRefusedAtBound(writer: 'ohlc' | 'ticker', assetClass: ArchiveAssetClass): void {
   const k: ArchiveWriterKey = `${writer}:${assetClass}`;
-  refusedAtBound[k] = (refusedAtBound[k] ?? 0) + 1;
+  countRefusedAtBound(writer, assetClass);
   refusedUnlogged[k] = (refusedUnlogged[k] ?? 0) + 1;
   trackPage(alertWriterRefusal(writer, assetClass, refusedAtBound[k]!));
 }
@@ -243,6 +250,19 @@ const committedStillHeld: Record<ArchiveAssetClass, number> = {
  * neither proved clean nor refused as dirty) instead of throwing on rows that may have written.
  */
 const writingRows: Record<ArchiveAssetClass, number> = {
+  xstock_spot: 0, xstock_perp: 0, crypto_spot: 0, crypto_perp: 0,
+};
+
+/**
+ * Step 4 send-back 2 — xStock rows RETAINED after a write that SETTLED with an error whose outcome the writer cannot
+ * know. The xStock leg is three transactions (admit, apply, certify — `writeXstockProjectionAttempts`), and a COMMIT
+ * whose acknowledgement is lost surfaces as a retained error (`ADMISSION UNCONFIRMED`, or `ECONNRESET`/`ETIMEDOUT` on
+ * apply or certify), so a retained snapshot may already be in the database. These rows are neither committed nor
+ * not-committed: the residue page marks them UNCONFIRMED, never lost. Set on the retained branch to the snapshot
+ * size; cleared when the next write starts (its rows are then `writingRows`) and when the snapshot leaves the buffer.
+ * The chunked arms keep their own pre-existing exposure (a mid-statement error on one chunk), carried by `#1032`.
+ */
+const unconfirmedRows: Record<ArchiveAssetClass, number> = {
   xstock_spot: 0, xstock_perp: 0, crypto_spot: 0, crypto_perp: 0,
 };
 
@@ -574,7 +594,7 @@ export function _resetArchiveLifecycleForTest(): void {
   for (const m of [refusedAtBound, refusedAtShutdown, refusedUnlogged] as Partial<Record<ArchiveWriterKey, number>>[]) {
     for (const k of Object.keys(m) as ArchiveWriterKey[]) delete m[k];
   }
-  for (const c of ALL_ARCHIVE_CLASSES) { committedStillHeld[c] = 0; writingRows[c] = 0; }
+  for (const c of ALL_ARCHIVE_CLASSES) { committedStillHeld[c] = 0; writingRows[c] = 0; unconfirmedRows[c] = 0; }
   for (const k of Object.keys(identityBreaches)) delete identityBreaches[k];
 }
 
@@ -868,6 +888,7 @@ export async function alertShutdownResidue(
     refusedAtShutdown?: Partial<Record<ArchiveWriterKey, number>>;
     committedBeforeDeadline?: Partial<Record<ArchiveAssetClass, number>>;
     writingAtDeadline?: Partial<Record<ArchiveAssetClass, number>>;
+    unconfirmedAtExit?: Partial<Record<ArchiveAssetClass, number>>;
   } = {},
 ): Promise<void> {
   const residue: Record<string, number> = {};
@@ -901,9 +922,14 @@ export async function alertShutdownResidue(
   const writing = Object.fromEntries(ALL_ARCHIVE_CLASSES
     .map((c) => [`ohlc:${c}`, extra.writingAtDeadline?.[c] ?? 0] as const)
     .filter(([k, n]) => n > 0 && residue[k] !== undefined)) as Record<string, number>;
+  // Step 4 send-back 2: rows retained after a write whose COMMIT may have landed unacknowledged — UNCONFIRMED.
+  const unconfirmed = Object.fromEntries(ALL_ARCHIVE_CLASSES
+    .map((c) => [`ohlc:${c}`, extra.unconfirmedAtExit?.[c] ?? 0] as const)
+    .filter(([k, n]) => n > 0 && residue[k] !== undefined)) as Record<string, number>;
   const lost = Object.entries(residue).map(([k, n]) => `${k} ${n}`
     + `${committed[k] ? ` (of which ${committed[k]} already committed, upsert-safe)` : ''}`
     + `${writing[k] ? ` (of which ${writing[k]} were in a write still running at the deadline: INDETERMINATE, they may have landed)` : ''}`
+    + `${unconfirmed[k] ? ` (of which up to ${unconfirmed[k]} were retained after a write whose commit may have landed unacknowledged: UNCONFIRMED, they may be in the database)` : ''}`
     + `${SHED_REFETCHABLE[k] === true ? ' (re-fetchable)' : ''}`).join(', ');
   console.error(`[B74][shutdown] ${total} archive rows still RETAINED at exit and lost with the process: ${lost}`);
   try {
@@ -916,12 +942,12 @@ export async function alertShutdownResidue(
       body: `The process shut down while the archive writers' buffers still held ${total} rows received before their `
         + `final flushes began, after those flushes (and any flush already running) finished — rows the writers were `
         + `retrying and could not write, or that a deadline-stopped final flush still held. Those rows are lost unless `
-        + `marked already committed or indeterminate: ${lost}. ${refusedTotal > 0 ? `Separately, ${refusedTotal} rows offered after intake closed `
+        + `marked already committed, indeterminate or unconfirmed: ${lost}. ${refusedTotal > 0 ? `Separately, ${refusedTotal} rows offered after intake closed `
         + `for shutdown were refused: ${refusedText}. ` : ''}Only the rows marked `
         + `re-fetchable can be refilled, by the futures REST poller. RESOLVE this alert (never acknowledge it) once `
         + `the cause is understood. Routing: the System Impact Map's archived-bar writer entry (B-ARCHIVE-NETWORK-RETRY). `
         + `Owner CC-A until a writer owner is named.`,
-      metadata: { residue, total, committedBeforeDeadline: committed, writingAtDeadline: writing, refusedAtShutdown: refused, mark: new Date(markMs).toISOString(), source: 'archive-shutdown-drain', issue: '#705' },
+      metadata: { residue, total, committedBeforeDeadline: committed, writingAtDeadline: writing, unconfirmedAtExit: unconfirmed, refusedAtShutdown: refused, mark: new Date(markMs).toISOString(), source: 'archive-shutdown-drain', issue: '#705' },
       dedupe_key: 'archive-writer-shutdown-residue',
     });
   } catch (e) {
@@ -1030,6 +1056,9 @@ export function bufferOhlcBar(assetClass: ArchiveAssetClass, row: InsertEquitySp
     // counted into the open episode and logged under the C-8 throttle; no previously accepted frame is
     // discarded, and the next frame is judged afresh — nothing latches intake shut.
     xstockIntakeOutcomes.refusedAtBound++;
+    // Step 4 send-back 2: counted in the eight-buffer census like the shutdown leg (C-4). Count only — the xStock
+    // refusal keeps its own throttled log line (`recordXstockBoundRefusal`) and its own page (below).
+    countRefusedAtBound('ohlc', 'xstock_spot');
     recordXstockBoundRefusal(row);
     trackPage(alertXstockBufferFailStop());
     return 'bound';
@@ -1150,10 +1179,16 @@ export async function upsertOhlcRows(
     // xStock binds one JSONB parameter, so the generic multi-value statement's
     // bind limit does not apply. Preserve one logical flush as one transaction
     // and one durable telemetry row.
-    // Step 4 C-3: one transaction, so its rows are all-or-nothing and the chunk deadline cannot apply inside it.
-    // While it runs its rows are INDETERMINATE to the drain (`writingRows`). No committed-but-held count is kept:
-    // the caller removes the snapshot in the same continuation the write resolves in (no await between them,
-    // `doFlushAssetClass`), so the drain can never observe an xStock row that committed and is still buffered.
+    // Step 4 C-3, corrected at send-back 2: the leg is THREE transactions (admit, apply, certify). The row write
+    // (`apply_xstock_bar_revision_flush`) is ONE statement, which is what exempts the leg from the chunk deadline.
+    // While the leg runs its rows are INDETERMINATE to the drain (`writingRows`).
+    // • RESOLVED: no committed-but-held count is needed. The drain samples this state only from `untilDeadline`'s
+    //   `setTimeout`, a macrotask; from this await's resolution to `removeWrittenRows` in `doFlushAssetClass` the
+    //   path is microtask continuations only, so no macrotask runs between them. This holds only while that stays
+    //   true: an await on a timer or I/O added on that path would let the drain see committed rows still buffered.
+    // • REJECTED and retained: a COMMIT may have succeeded with its acknowledgement lost, so the retained rows are
+    //   UNCONFIRMED (`unconfirmedRows`, set on the retained branch), never "not committed".
+    unconfirmedRows.xstock_spot = 0;
     writingRows.xstock_spot = rows.length;
     let result: Awaited<ReturnType<typeof writeXstockProjectionAttempts>>;
     try {
@@ -1299,6 +1334,7 @@ async function doFlushAssetClass(assetClass: ArchiveAssetClass): Promise<void> {
     // sit behind it and stay for the next one. P2: removed by identity, so a breach is visible.
     removeWrittenRows(buf, snapshot, `ohlc:${assetClass}`);
     committedStillHeld[assetClass] = 0;
+    unconfirmedRows[assetClass] = 0;
     if (assetClass === 'xstock_spot') {
       pendingXstockFlush = null;
       clearXstockFlushFailures();
@@ -1333,6 +1369,7 @@ async function doFlushAssetClass(assetClass: ArchiveAssetClass): Promise<void> {
       // snapshot; the ticker writer, whose snapshots have no re-fetch path, drops only the failing chunk.
       removeWrittenRows(buf, snapshot, `ohlc:${assetClass}`);
       committedStillHeld[assetClass] = 0;
+      unconfirmedRows[assetClass] = 0;
       if (assetClass === 'xstock_spot') {
         pendingXstockFlush = null;
         // B-XSTOCK-INTAKE-SELF-RECOVERY C-6: a PERMANENT error DROPS AND COUNTS — the rows are not
@@ -1376,7 +1413,11 @@ async function doFlushAssetClass(assetClass: ArchiveAssetClass): Promise<void> {
       noteXstockEpisodeFromFlush();
       trackPage(alertXstockBufferFailStop());
     }
-    if (assetClass === 'xstock_spot') recordXstockFlushFailure(xstockFlushId, detail);
+    if (assetClass === 'xstock_spot') {
+      recordXstockFlushFailure(xstockFlushId, detail);
+      // Step 4 send-back 2: any retained xStock error may follow a commit whose acknowledgement was lost.
+      unconfirmedRows.xstock_spot = rows.length;
+    }
     const retainedKind = admissionUnconfirmed
       ? 'ADMISSION UNCONFIRMED'
       : projectionRetryable ? 'PROJECTION TIMEOUT' : 'TRANSIENT';
@@ -1451,8 +1492,9 @@ export interface ArchiveDrainDeadlines {
  * A chunk that has not landed by then keeps its rows in the buffer, and they are counted as residue.
  * ⚠️ Step 4 C-2: the page reserve is DECLARED, not enforced. `addAlert` reads, parses and re-serialises the whole
  * alert store synchronously (140-166 ms measured on the 11 MB store, before its write and rename), and a race
- * cannot preempt synchronous work, so a page may overrun this reserve into the handoff slice. No fixed figure
- * holds as the store grows; the loss is on record regardless, because the RETAINED line goes to stderr first.
+ * cannot preempt synchronous work, so a page may overrun this reserve into the handoff slice. At today's store size
+ * the measured cost is already inside or past this 150 ms reserve, and it grows with the store; the loss is on
+ * record regardless, because the RETAINED line goes to stderr first.
  */
 export const ARCHIVE_CHUNK_STOP_RESERVE_MS = 300;
 export const ARCHIVE_PAGE_RESERVE_MS = 150;
@@ -1526,6 +1568,7 @@ export async function drainArchiveBuffersForShutdown(deadlines: ArchiveDrainDead
     refusedAtShutdown: getArchiveRefusals().atShutdown,
     committedBeforeDeadline: { ...committedStillHeld },
     writingAtDeadline: { ...writingRows },
+    unconfirmedAtExit: { ...unconfirmedRows },
   }));
   const pages = await untilDeadline(Promise.allSettled([...pendingPages]), deadlines.flushDeadlineAt);
   if (pages === DEADLINE_REACHED) {

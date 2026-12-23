@@ -308,12 +308,15 @@ export class DataAggregator extends EventEmitter {
     // buffer, which is about to be abandoned), or a miss of the bound. A rejection cannot happen — flush()
     // catches its own error — but if one did it is reported as a failure, never as a write.
     const outcome = await Promise.race([
-      this.flush().then((r) => (r === 'failed' ? 'failed' as const : 'flushed' as const), () => 'failed' as const),
+      // Send-back 2: 'skipped' (isShuttingDown already set) has its own arm, never 'flushed' — nothing was written.
+      this.flush().then((r) => (r === 'failed' ? 'failed' as const : r === 'skipped' ? 'skipped' as const
+        : 'flushed' as const), () => 'failed' as const),
       new Promise<'missed'>((resolve) => { timer = setTimeout(() => resolve('missed'), maxWaitMs); }),
     ]).finally(() => { if (timer) clearTimeout(timer); });
     this.isShuttingDown = true;
     const capturedDuringFlush = this.captureCount - capturesAtStart;
     const what = outcome === 'flushed' ? `wrote ${bufferedAtStart} records`
+      : outcome === 'skipped' ? `was SKIPPED (already shutting down): ${bufferedAtStart} records were not written`
       : outcome === 'failed' ? `FAILED: ${bufferedAtStart} records were not written (error logged above)`
       : `MISSED its ${maxWaitMs} ms bound with ${bufferedAtStart} records still writing`;
     const line = `[B-ARCHIVE-WRITER-LIFECYCLE][F10a][DataAggregator] final flush ${what}`

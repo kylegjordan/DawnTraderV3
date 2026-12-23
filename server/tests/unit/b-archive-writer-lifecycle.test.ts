@@ -54,12 +54,15 @@ let _handoffDelayMs = 0;
 // Step 4 C-3: the xStock leg's one transaction, held until the test releases it.
 let _xstockHold: Promise<void> | null = null;
 let _xstockWrites = 0;
+// Send-back 2: the xStock leg settling with an error (rows retained).
+let _xstockThrow: (() => Error) | null = null;
 vi.mock('../../services/passive-archive/xstock-bar-availability.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../services/passive-archive/xstock-bar-availability.js')>();
   return {
     ...actual,
     writeXstockProjectionAttempts: async (rows: unknown[]) => {
       if (_xstockHold) await _xstockHold;
+      if (_xstockThrow) throw _xstockThrow();
       _xstockWrites += rows.length;
       return { attempts: [], certificates: [], certification: 'certified' };
     },
@@ -292,6 +295,28 @@ describe('P3 — the shutdown drain has deadlines', () => {
     }
   }, 10_000);
 
+  // Step 4 send-back 2, the arm the C-3 tests could not reach: the xStock leg SETTLES with an error whose COMMIT may
+  // have landed unacknowledged (here the admission failure). Its rows are retained and nothing is in flight, so the
+  // page must mark them UNCONFIRMED — not report them as lost. MUTATION: drop `unconfirmedRows.xstock_spot =
+  // rows.length` on the retained branch, or the `unconfirmedAtExit` hand-over, and this fails.
+  it('an xStock write that settles with an unconfirmed-commit error: retained rows are UNCONFIRMED, not lost', async () => {
+    _xstockThrow = () => Object.assign(new Error('admission ack lost'), { xstockAdmissionFailed: true });
+    bufferOhlcBar('xstock_spot', bar(71_201, 'xstock_spot'));
+    bufferOhlcBar('xstock_spot', bar(71_202, 'xstock_spot'));
+    const er = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await drainArchiveBuffersForShutdown(roomy()).catch(() => undefined);
+      const page = _alerts.find((a) => a.dedupe_key === 'archive-writer-shutdown-residue');
+      expect(page.metadata.residue['ohlc:xstock_spot']).toBe(2);
+      expect(page.metadata.unconfirmedAtExit['ohlc:xstock_spot']).toBe(2);
+      expect(page.metadata.writingAtDeadline['ohlc:xstock_spot'] ?? 0).toBe(0);
+      expect(String(page.body)).toMatch(/UNCONFIRMED/);
+    } finally {
+      er.mockRestore();
+      _xstockThrow = null;
+    }
+  }, 10_000);
+
   // Step 4 C-3, the other arm: the transaction settles before the drain stops waiting ⇒ all rows written, clean handoff.
   it('an xStock transaction that commits inside the deadline: written, buffer empty, handoff recorded', async () => {
     _xstockWrites = 0;
@@ -392,6 +417,26 @@ describe('P5 (F10a) — the data aggregator\'s final flush writes', () => {
       expect([...logs, ...errs].some((l) => l.includes('final flush wrote'))).toBe(false);
     } finally {
       mk.mockRestore(); ap.mockRestore(); lg.mockRestore(); er.mockRestore();
+    }
+  });
+
+  // Send-back 2: a flush skipped because the shutdown flag is already set wrote nothing, so it must not be
+  // reported as "wrote N records". Unreachable while the flag is set after the race; this fences that order.
+  // MUTATION: map flush()'s 'skipped' result to 'flushed' and the SKIPPED line disappears.
+  it('a SKIPPED final flush is reported as skipped, never as a write', async () => {
+    const lines: string[] = [];
+    const push = (...a: unknown[]) => { lines.push(a.map(String).join(' ')); };
+    const lg = vi.spyOn(console, 'log').mockImplementation(push);
+    const wn = vi.spyOn(console, 'warn').mockImplementation(push);
+    try {
+      const agg = new DataAggregator();
+      await agg.capture('signal', { symbol: 'A/USD' });
+      (agg as any).isShuttingDown = true;
+      await expect(agg.shutdown(100)).resolves.toBeUndefined();
+      expect(lines.some((l) => l.includes('[F10a][DataAggregator] final flush was SKIPPED'))).toBe(true);
+      expect(lines.some((l) => l.includes('final flush wrote'))).toBe(false);
+    } finally {
+      lg.mockRestore(); wn.mockRestore();
     }
   });
 });
