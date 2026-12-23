@@ -81,9 +81,20 @@ describe.skipIf(!DB)('B-RECORDER-BOOT-SET on real PostgreSQL', () => {
     );
   }
   async function population(t: string) {
-    const { rows } = await client.query(POP_SQL.replace('__T__', t));
-    expect(rows).toHaveLength(1);
-    return rows[0];
+    // replaceAll: the file names __T__ in its usage comment too, and the comment comes first.
+    // Under its own savepoint: a failed read rolls back to it, so it fails only its own test instead of aborting the
+    // shared transaction for every reconstruction test after it (the first CI run lost six results that way).
+    const sp = `sp_${++seq}`;
+    await client.query(`SAVEPOINT ${sp}`);
+    try {
+      const { rows } = await client.query(POP_SQL.replaceAll('__T__', t));
+      await client.query(`RELEASE SAVEPOINT ${sp}`);
+      expect(rows).toHaveLength(1);
+      return rows[0];
+    } catch (err) {
+      await client.query(`ROLLBACK TO SAVEPOINT ${sp}`).catch(() => {});
+      throw err;
+    }
   }
   const boot = (iso: string, procIso: string, input: Parameters<typeof buildBootRow>[0]): BootDb =>
     ({ ...toDb(buildBootRow(input, 'e'.repeat(40))), boot_id: randomUUID(), booted_at: at(iso), process_started_at: at(procIso) });

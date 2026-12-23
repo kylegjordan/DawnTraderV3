@@ -49,7 +49,9 @@ CREATE TABLE crypto_recorder_boots (
   shard_count         integer,
   CONSTRAINT crypto_recorder_boots_outcome_chk CHECK (outcome IN ('started', 'empty', 'not_started')),
   CONSTRAINT crypto_recorder_boots_reason_chk  CHECK (
-    (outcome = 'not_started' AND not_started_reason IN ('capture_disabled', 'start_threw'))
+    -- IS NOT NULL is load-bearing: a NULL reason makes "IN (...)" NULL, and a CHECK that evaluates NULL PASSES.
+    (outcome = 'not_started' AND not_started_reason IS NOT NULL
+       AND not_started_reason IN ('capture_disabled', 'start_threw'))
     OR (outcome <> 'not_started' AND not_started_reason IS NULL)),
   CONSTRAINT crypto_recorder_boots_symbols_chk CHECK (
     jsonb_typeof(symbols) = 'array' AND jsonb_array_length(symbols) = symbol_count
