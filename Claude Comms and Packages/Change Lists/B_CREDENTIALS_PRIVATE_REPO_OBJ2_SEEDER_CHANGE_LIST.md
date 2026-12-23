@@ -412,3 +412,11 @@ Six controls ran on a throwaway local branch, judged by exit code and the summar
 | C6 value planted inside a new tracked ZIP | exit 1, 29 members, one naming the new ZIP |
 
 **What this increment does not establish.** The scan cannot reach exit 0 until Kyle decides the 25 scripts and the 8 outside archives. An excluded path is blind to any future value (C3), which is why the 26 runnable scripts were never put on the list. CI wiring stays with OBJ-3.
+
+### Exclusions Step 3 correction: one archive copy stays byte-exact
+
+CI run `51432788320` on `2db0d8da1` failed the Test Suite job; the other three jobs passed. The B-DB-HELPER-RETIRE validator (`scripts/db-helper-retire/validate.mjs`, its RETIRE loop) requires every archive copy under `1-system-manual/_archive/deleted-code/b-db-helper-retire/2026-11-24/` to equal its source at the ledger's reviewed ref. Redacting `audit__run-phase31h-audit.sh.removed` broke that, so the full validator stopped with "source archive bytes differ" before `validator.test.mjs`'s psql-wrapper mutant could reach its own expected message. The earlier statement in this section, that neither copy is pinned, is wrong for this copy. Its pin is computed from the reviewed source, not written as a name or a hash. MISTAKE: wrong-object [B-CREDENTIALS-PRIVATE-REPO].
+
+Commit `6282ddaaf3566a84d381e97b06f621e6deb61aa7` restores the copy to its original blob `0e6937824` and adds it to the exclusions, with the reason recorded beside it. The validator freezes the copy, so any change turns it red, including a new value. That makes 54 exclusion entries. Only the B-DISK-FILE-TIERING price-side copy stays redacted. A `git grep` at HEAD for readers of `deleted-code` or `.removed` finds only the db-helper-retire validator and ledger builder, both scoped to their own archive root.
+
+Local results at the staged index: `validate.mjs` exit 0, and `validator.test.mjs` exit 0 with 31 checks. The scanner at `6282ddaaf` still exits 1 with 25 files and 28 members.
