@@ -158,6 +158,23 @@ test('one candidate owns the planned close and its records', (t) => {
     'plan: the batch still has an active §5 observation row',
   ]);
 
+  // An after-live batch has no plan row. It may close, but may not gain a row on the way.
+  git('reset', '--hard', entry);
+  writePlan([]);
+  const noRowEntry = commit('Independent close entry for a batch with no plan row');
+  completeReport();
+  writeCatalog(targetReport, '—');
+  const noRow = inspect(commit('Close a batch with no plan row'), noRowEntry);
+  assert.deepEqual(noRow.errors, []);
+  assert.equal(noRow.planLocation, null);
+  git('reset', '--hard', noRowEntry);
+  writePlan([sprintRow('B-XX', 'DONE', targetReport)]);
+  completeReport();
+  writeCatalog(targetReport, '—');
+  assert.deepEqual(inspect(commit('Add a finished row during the close'), noRowEntry).errors, [
+    'plan: the batch acquired an owning row after the registered entry',
+  ]);
+
   git('reset', '--hard', entry);
   writePlan([], [], [presprintRow('STEP 9')]);
   writeExceptions(declaration('open', 'Waiting for an observation'));

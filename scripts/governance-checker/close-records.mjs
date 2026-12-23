@@ -1,5 +1,6 @@
 // B-CLOSE-MERGE, KD-243. A shared document changing is not evidence that THIS batch's record changed.
 // Attribute each added passage to the record it sits in, then to a batch.
+import { deMark, planRowsByBatch, presprintRows } from './checker.mjs';
 import { batchIdToFileRegex, extractBatchId } from './config.mjs';
 
 // Documents made of one record per batch: a passage inside another batch's record never counts.
@@ -41,6 +42,19 @@ export function recordChange({ key, batch, diff, text }) {
     return !ONE_RECORD_PER_BATCH.has(key) || !owner || isParent(owner, batch);
   };
   return { passages: passages.length, own: passages.filter(owns).length };
+}
+
+// The plan rows a batch owns, and its observation rows. A line that only mentions the batch is not a row.
+export function ownedPlanRows(plan, batch) {
+  const sprint = planRowsByBatch(plan).rows.get(batch);
+  const presprint = presprintRows(plan).items.filter((row) => row.ids.includes(batch) && !row.planRow);
+  return {
+    owned: [
+      ...(sprint?.s4 ?? []).map((row) => ({ ...row, location: `§4 row ${row.rowNo}` })),
+      ...presprint.map((row) => ({ ...row, location: `§0a ${deMark(row.stage)} item ${deMark(row.order)}`, report: row.waitingOn })),
+    ],
+    observation: sprint?.s5 ?? [],
+  };
 }
 
 // Issues still OPEN whose latest HOME line names the batch. A close that leaves one untouched orphans it.

@@ -14,6 +14,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { closeDeclarationRows, COMBINED_HEADER, governanceChecklistRows, TIER_LEDGER_PATH, tierLedgerRows } from '../governance-checker/close-checklist-rows.mjs';
+import { ownedPlanRows } from '../governance-checker/close-records.mjs';
 
 const a = process.argv.slice(2);
 const bid = a.find((x, i) => !x.startsWith('--') && !['--ref', '--class'].includes(a[i - 1]));
@@ -53,10 +54,15 @@ const set = C.CLASS_DOCSET[cls]; if (!set) die(`unknown class ${cls}`);
 
 // Which table of the sprint plan holds the batch decides what grades it (Langston C-3): the per-close plan-line alert
 // reads sections 4 and 5 only; a row in section 0/0a is covered by the weekly census, so nothing pages at close.
+const combined = a.includes('--combined');
 let sprint = false, table = '', planGrade = '';
 try {
   let head = '';
-  for (const line of git('show', `${sha}:1-system-manual/SPRINT_TO_LIVE_PLAN.md`).split('\n')) {
+  const plan = git('show', `${sha}:1-system-manual/SPRINT_TO_LIVE_PLAN.md`);
+  // A combined close needs the row the batch owns. The ordinary checklist keeps its first-mention rule.
+  const [owned] = combined ? ownedPlanRows(plan, bid).owned : [];
+  if (owned) { sprint = true; table = owned.location.startsWith('§4') ? '4. Sprint' : '0a. Pre-sprint'; }
+  else if (!combined) for (const line of plan.split('\n')) {
     if (/^## /.test(line)) head = line.replace(/^## /, '').trim();
     if (!sprint && fileRe.test(line)) { sprint = true; table = head; }
   }
@@ -65,7 +71,6 @@ if (sprint) planGrade = /^[45]\./.test(table) ? 'checker: plan-line alert at clo
 
 const both = set.required.filter((k) => set.conditional.includes(k));
 if (both.length) console.error('FLAG: ' + both.join(', ') + ' listed as both required and conditional for ' + cls + ' at ' + ref + '; shown as REQUIRED');
-const combined = a.includes('--combined');
 let hasOpenDeclaration = false, inMasterPlan = true, tierLedger = [];
 if (combined) {
   try {

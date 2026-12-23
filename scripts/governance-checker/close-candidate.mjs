@@ -4,12 +4,12 @@
 import { execFileSync } from 'node:child_process';
 import { basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { cellNamesFile, deMark, findGlobDoc, mapStatus, planRowsByBatch, presprintRows, readDeclaredClass, REPO_ROOT } from './checker.mjs';
+import { cellNamesFile, deMark, findGlobDoc, mapStatus, readDeclaredClass, REPO_ROOT } from './checker.mjs';
 import * as config from './config.mjs';
 import { batchIdToFileRegex, CODE_PREFIXES, DOCS, extractLeadingBatchId, PLAN_LINE } from './config.mjs';
 import { inspectCloseLedger } from './close-ledger.mjs';
 import { closeDeclarationRows, TIER_LEDGER_PATH, tierLedgerRows } from './close-checklist-rows.mjs';
-import { criterionLines, openIssuesHomedAt, recordChange } from './close-records.mjs';
+import { criterionLines, openIssuesHomedAt, ownedPlanRows, recordChange } from './close-records.mjs';
 
 const CATALOG_HEADER = '| Batch | Date | Commit Hash | Description | Scope File | Completion Report |';
 const EXCEPTIONS_PATH = '1-system-manual/GOVERNANCE_EXCEPTIONS.md';
@@ -71,22 +71,10 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
     readScope: (path) => read(entrySha, path),
   });
   const isHotfix = declared.declared && declared.class === 'hotfix';
-  const planRows = (ref) => {
-    const plan = read(ref, PLAN_LINE.path);
-    const sprint = planRowsByBatch(plan).rows.get(batch);
-    const presprint = presprintRows(plan).items.filter((row) => row.ids.includes(batch) && !row.planRow);
-    return {
-      owned: [
-        ...(sprint?.s4 ?? []).map((row) => ({ ...row, location: `§4 row ${row.rowNo}` })),
-        ...presprint.map((row) => ({ ...row, location: `§0a ${deMark(row.stage)} item ${deMark(row.order)}`, report: row.waitingOn })),
-      ],
-      observation: sprint?.s5 ?? [],
-    };
-  };
+  const planRows = (ref) => ownedPlanRows(read(ref, PLAN_LINE.path), batch);
   const registered = planRows(entrySha).owned;
-  if (registered.length !== 1 && !(isHotfix && registered.length === 0)) {
-    throw new Error(`Expected one independently registered owning plan row for ${batch}`);
-  }
+  // After-live and master-plan-only batches have no row here. The output says so, and the reviewer confirms the reason.
+  if (registered.length > 1) throw new Error(`Expected at most one registered owning plan row for ${batch}, found ${registered.length}`);
   const [expected] = registered;
   const errors = [];
 
@@ -114,7 +102,7 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
   if (candidatePlan.observation.length) errors.push('plan: the batch still has an active §5 observation row');
   const oldRows = parentPlan.owned, newRows = candidatePlan.owned;
   if (!expected) {
-    if (oldRows.length || newRows.length) errors.push('plan: hotfix acquired an owning row after the registered entry');
+    if (oldRows.length || newRows.length) errors.push('plan: the batch acquired an owning row after the registered entry');
   } else if (oldRows.length !== 1 || newRows.length !== 1 ||
       oldRows[0].location !== expected.location || newRows[0].location !== expected.location) {
     errors.push(`plan: expected registered ${expected.location} exactly once in parent and candidate`);
@@ -225,6 +213,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const combined = process.argv.includes('--combined');
     const result = inspectCloseCandidate({ batch: arg('--batch'), entry: arg('--entry'), candidate: arg('--candidate'), combined });
     console.log(JSON.stringify(result, null, 2));
+    if (!result.planLocation) console.log('NO PLAN ROW at entry: the reviewer confirms why this batch has none.');
     console.log('Preview covers the completion report, owning sprint or pre-sprint row, observation row, catalog record and declared-open retirement.');
     if (combined) console.log('Also checked class ledger completeness, that each claimed shared document changed in a record naming this batch, and N/A verdicts against deleted code and open issues. Review the content of each record, the memory row and operational receipts separately.');
     process.exitCode = result.errors.length ? 1 : 0;
