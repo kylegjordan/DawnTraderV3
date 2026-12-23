@@ -187,6 +187,7 @@ Every r13 result above is unchanged: rerun with r14, all five verdict rows, 462 
 - **Item 1 accepted**, reproduced by him with the commit-first mutant. Header now also states the other tie: two genuine waits on one commit in one second can swap rows, and no count changes.
 - **S9 is not evidence for the tiebreak.** 462 and 4 are the same as r13, so it changed no S9 assignment. The two self-tests are the evidence.
 - **The run-on ends after 48 hours at most** (2026-12-26T13:30:50Z). Why 48: his projection leaves comms about 130 attempts short, and the measured rate while active is about 20 an hour, so 48 hours covers it with room for idle time. PM set the length; he set that there must be one.
-- **At the bound:** minimum not reached, no verdict for that chain, and the close proceeds on the others. The run-on span is reported separately.
+- **At the bound (1585171600049704963):** `chains.py` is run and its output reported. A chain still short is ungraded in both directions. Pre-audit section C makes the read wait for the minimum, so closing without it needs Kyle's recorded yes and a named later read. Nothing is declared before the bound is reached. The run-on span is reported separately.
+- **B-CLOSE-MERGE:** its minimum-attempts condition is its own and the trim closing does not satisfy it. If a chain is short, activation can rest only on that batch's pre-audit line 15, a documented shortfall.
 - **Fence:** a change to the wrappers, the classifier or the ledger format during a run-on restarts that chain's count. Landing r14 changes none of the wrappers.
 - **Frozen from here.** A join defect found during the Claude read is filed beside the reading; there is no r15 re-run.
