@@ -2,6 +2,8 @@
 
 Code: pin 8c8b46bf6ca88ab29d0cc719d508b5a646192ded. Readers: A (`OBJ4_T8_READER_A.md`) and B blind from the site list (`OBJ4_T8_READER_B.md`, its diff against A appended after its own table), both on brief r4 (`OBJ4_ABSORB_BRIEF.md`, frozen at r3 + r4) with the settled conventions 1-7 (as in `OBJ4_T7_SETTLED.md`). T8 is the last chunk: 13 rows, not 19. Paths are written in full from the repo root.
 
+**T4 ruling as worded by Langston (2026-12-23 13:39Z):** a catch absorbs only if the process survives AND the refusal does not surface as a non-zero exit status (`process.exitCode = 1` lets the run continue but reports failure, so it does not absorb). The readers were told the earlier phrase; no verdict here moves: no row in this chunk has an exitCode-only leg (table rows of this file containing `exitCode`: 0; control, the same count on `OBJ4_T4_SETTLED.md`: 3, U143-U145).
+
 **No disagreement.** The readers agree on kind, verdict, absorber or exit leg and path for all 13 rows; B's diff names one presentation difference only (B writes the absorber column `none (boot exit)` where A writes `boot exit`). For the one UNREACHED-ASSERTED row, both readers have `no-catch` and neither names a latent-absorber site (Langston's 13:16Z condition 3 field). A's rows stand as written.
 
 **Two readers agreeing is not a control**, so OLD re-read at the pin the hops every row rests on before settling:
@@ -80,4 +82,8 @@ This file holds 2 table blocks. Block 1, the settled table: 13 data rows, 10 cel
 
 ## Compiler walk
 
-Pending: runs after the T7 walk, one node process at a time.
+`obj4_callwalk.mjs` at the pin (`head 8c8b46bf6ca88ab29d0cc719d508b5a646192ded program 1469 excluded 178`), diffed by `walkdiff.py` (scratchpad; it counts a walk reference as cited when the same id's row in reader A, reader B or this file names the line with the file's basename, and it expands the short forms these files define: AEE, AES, CRON, SA, SO, TEC, TE, UL, VTS, XOC). Before the short forms were expanded the T5 diff counted `active-execution-engine.ts:8811` (U171) as uncited although both readers cite it as `AEE:8811`; the expansion moved that one reference and no other, in T4, T5, T6 or T8. Read after both readers and after the settling.
+
+Run: sites 13, errors 0; stops: SEEN 10, TEST FILE 6 (listed, not walked), INTERFACE MEMBER DECLARATION 2, ANONYMOUS 1, TOP LEVEL 1. Diffed both ways:
+- walk -> readers: 6 distinct non-test caller references, 5 cited by line. The one uncited is `storage.ts:749`, the `setScoreboardEpoch` member of `export interface IStorage` (opened at `storage.ts:374`), a declaration and not a call (K50). It changes nothing.
+- readers -> walk: K38's chain (`b72-warmup.ts:250` in `warmModuleConstantsForSyncCallers` <- `index.ts:312`) stops at the anonymous function passed to `withBootRetry` (W4); the readers carried it through the catch at `index.ts:314-317`, the rethrow at `:316` and the boot `.catch(handleBootFailure)` at `:1792`. K39-K48 stop at SEEN on that same function, so their boot-exit reading rests on K38's chain. K49: the walk finds one reference to `updatePresetLearningStatus`, the interface member declaration at `storage.ts:405`, no call through the interface and no text-only member use (`count: 0`), which matches the readers' UNREACHED-ASSERTED and the name grep above (`:405` and `:1184` only). K50: the walk reaches `server/scripts/paper-reset-3000.ts:294` in `main`, then the top-level `main().catch` at `:355`, matching the readers' script exit.
