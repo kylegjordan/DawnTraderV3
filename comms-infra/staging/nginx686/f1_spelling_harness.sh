@@ -21,12 +21,18 @@ P=(/api/calibration/ml/recalibration/trigger /api/schedulers/run /api/vts/regime
 /api/vts/regime-archive/trigger/x
 /api/health /api/calibration/ml/status /API/Calibration/ML/Status /api/calibration/ml/status/ /api/calibration/ml/statusx
 /api/schedulers/running /api/schedulers/status /api/calibration/ml/recalibration/trigger-dry-run /api/calibration/ml/trigger
-/api/vts/regime-archive/verify /api/schedulers/runx)
+/api/vts/regime-archive/verify /api/schedulers/runx
+/api/schedulers/run. /api/calibration/ml/recalibration/trigger.)  # dot-suffix neighbours (Langston 1585213211815313411): must NOT be fenced
 run(){ d=$B/$1; nginx -p $d/ -c $d/nginx.conf || { echo "$1 START FAILED"; return 1; }
   for p in "${P[@]}"; do printf '%s\t%s\n' "$p" "$(curl -s -o /dev/null -w '%{http_code}' --path-as-is --max-time 5 "http://127.0.0.1:18686$p")"; done > $B/$1.codes
   nginx -p $d/ -c $d/nginx.conf -s quit; for i in 1 2 3 4 5 6; do [ -e $d/nginx.pid ] || break; sleep 0.5; done
   [ -e $d/nginx.pid ] && echo "$1 still running" || echo "$1 stopped"; }
 mk before /etc/nginx/sites-enabled/dawntrader; mk after /root/ic_ngx686/nginx/sites-enabled/dawntrader
+# NEGATIVE CONTROL (Langston 1585213211815313411): leave one new arm's group unbalanced. nginx -t must refuse at config
+# time with a pcre2 compile error, which proves the new (/|$) regex is compiled and validated, not merely parsed.
+sed 's#"~\*^/+api/+schedulers/+run(/|\$)" 1;#"~*^/+api/+schedulers/+run(/|$" 1;#' /root/ic_ngx686/nginx/sites-enabled/dawntrader > $B/unbal.src
+cmp -s $B/unbal.src /root/ic_ngx686/nginx/sites-enabled/dawntrader && echo "UNBALANCED CONTROL NOT APPLIED" || echo "unbalanced control applied: $(diff /root/ic_ngx686/nginx/sites-enabled/dawntrader $B/unbal.src | grep -c '^>') line changed"
+mk unbal $B/unbal.src; nginx -t -p $B/unbal/ -c $B/unbal/nginx.conf >/dev/null 2>&1; echo "unbal nginx -t rc=$?"; nginx -t -p $B/unbal/ -c $B/unbal/nginx.conf 2>&1 | grep -m1 -o 'pcre2_compile() failed: [^"]*"[^"]*"'
 run before; run after
 echo "== spelling | before | after"; paste $B/before.codes <(cut -f2 $B/after.codes) | awk -F'\t' '{printf "%-52s %s -> %s%s\n",$1,$2,$3,($2!=$3?"   CHANGED":"")}'
 ss -ltn | grep -c ':18686 ' | sed 's/^/listeners-left-on-18686=/'
