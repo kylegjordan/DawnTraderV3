@@ -7,11 +7,21 @@
   fixture   --observation ID --kind match|mismatch
                                                 the same, from disposable synthetic sources; `mismatch` changes one byte
                                                 of one restored copy (same length) before sealing
-  provision --pubkey FILE --cutoff UTC          temporary non-admin account + one restricted key + independent revoke timer
+  install   --from DIR                          copy entry point, comparator and this tool into /usr/local/lib/kd250
+                                                (root-owned, 0755), print their sha256 for comparison with the git blobs
+  provision --pubkey FILE --from-addr IP --cutoff UTC
+                                                temporary non-admin account + one restricted key + independent revoke timer;
+                                                refuses unless sshd's effective config for that user and address is the
+                                                reviewed one
   arm       --observation ID --manifest-sha256 HEX --cutoff UTC
                                                 point the forced entry point at one observation
   revoke                                        end every session of the account, remove key, arming file, account, timer
   status                                        read-only report of all of the above
+  teardown                                      after revoke: remove /usr/local/lib/kd250, /etc/kd250 and the claims, keep
+                                                the sealed sets (OLD's P4), print the removal proof
+
+One-use scaffolding with a cutoff (Langston 1585175761868820632 item 5): not enrolled in the dt-install drift pins and
+not a reviewer route; its discharge is the teardown removal proof, not an install pin.
 
 Nothing here reads, prints or transfers member CONTENTS; output is identities, lengths, digests and paths.
 The inventory is OLD's reviewed before-list of the canonical weights file and its retained generations, one
@@ -41,6 +51,10 @@ LIB = "/usr/local/lib/kd250"
 ENTRY = LIB + "/kd250_entry.py"
 COMPARATOR = LIB + "/verify-686-p1-restore.py"
 UNIT = "kd250-revoke"
+EXPECTED_SSHD = {"pubkeyauthentication": "yes", "passwordauthentication": "no", "kbdinteractiveauthentication": "no",
+                 "forcecommand": "none", "authorizedkeyscommand": "none", "authorizedprincipalsfile": "none",
+                 "authorizedprincipalscommand": "none", "trustedusercakeys": "none", "permituserenvironment": "no",
+                 "strictmodes": "yes", "authorizedkeysfile": ".ssh/authorized_keys .ssh/authorized_keys2"}
 OBS = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 UTC = re.compile(r"(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})Z")
 BLOCK = 64 * 1024
@@ -177,8 +191,58 @@ def utc_arg(s):
     return m
 
 
+def effective_sshd(addr):
+    text = run("sshd", "-T", "-C", "user=%s,host=kd250-check,addr=%s" % (ACCOUNT, addr)).stdout
+    got = {}
+    for line in text.splitlines():
+        k, _, v = line.partition(" ")
+        if k in EXPECTED_SSHD:
+            got[k] = v.strip()
+    bad = {k: got.get(k) for k, v in EXPECTED_SSHD.items() if got.get(k) != v}
+    if bad:
+        die("sshd effective config for %s from %s differs from the reviewed one: %s" % (ACCOUNT, addr, bad))
+    return got
+
+
+def cmd_install(a):
+    names = {"kd250_entry.py": ENTRY, "verify-686-p1-restore.py": COMPARATOR, "kd250_admin.py": LIB + "/kd250_admin.py"}
+    os.makedirs(LIB, mode=0o755, exist_ok=True)
+    os.chown(LIB, 0, 0)
+    os.chmod(LIB, 0o755)
+    out = {}
+    for name, dest in names.items():
+        src = os.path.join(a.src, name)
+        tmp = dest + ".tmp"
+        shutil.copyfile(src, tmp)
+        os.chown(tmp, 0, 0)
+        os.chmod(tmp, 0o755)
+        os.replace(tmp, dest)
+        out[dest] = digest_of(dest)[1]
+    print(json.dumps(out, indent=1, sort_keys=True))
+
+
+def cmd_teardown(_a):
+    try:
+        pwd.getpwnam(ACCOUNT)
+        die("account %s still exists: revoke first" % ACCOUNT)
+    except KeyError:
+        pass
+    for p in (LIB, ETC, CLAIMS, HOME):
+        if os.path.isdir(p):
+            shutil.rmtree(p)
+    left = [p for p in (LIB, ETC, CLAIMS, HOME, ARMING, ENTRY, COMPARATOR) if os.path.lexists(p)]
+    print(json.dumps({"removed": [LIB, ETC, CLAIMS, HOME], "still_present": left,
+                      "sealed_sets_kept": sorted(n for n in os.listdir(ROOT) if not n.startswith("fixture"))
+                      if os.path.isdir(ROOT) else []}, sort_keys=True))
+    sys.exit(1 if left else 0)
+
+
 def cmd_provision(a):
     m = utc_arg(a.cutoff)
+    if not re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}", a.from_addr):
+        die("--from-addr must be one IPv4 address (the reader's observed source)")
+    if not os.path.exists(ENTRY) or not os.path.exists(COMPARATOR):
+        die("install first")
     key = open(a.pubkey, encoding="ascii").read().strip()
     if "\n" in key or not re.fullmatch(r"ssh-ed25519 [A-Za-z0-9+/=]+( [\x21-\x7e]{1,64})?", key):
         die("exactly one ssh-ed25519 public key line expected")
@@ -187,6 +251,7 @@ def cmd_provision(a):
         die("account %s already exists: revoke first" % ACCOUNT)
     except KeyError:
         pass
+    # a real shell: sshd runs command= through it; nologin would make every login fail closed for the wrong reason
     run("useradd", "--system", "--user-group", "--no-create-home", "--home-dir", HOME, "--shell", "/bin/sh", ACCOUNT)
     run("passwd", "--lock", ACCOUNT)
     gid = account_gid()
@@ -198,18 +263,25 @@ def cmd_provision(a):
     os.chown(CLAIMS, 0, gid)
     os.chmod(CLAIMS, 0o1770)   # sticky: a claim cannot be removed by the account
     expiry = "%s%s%s%s%sZ" % m.group(1, 2, 3, 4, 5)
-    line = 'restrict,expiry-time="%s",command="%s" %s\n' % (expiry, ENTRY, key)
+    # restrict FIRST: agent and TCP forwarding are on globally (sshd -T 05:56Z), so it is load-bearing
+    line = 'restrict,from="%s",expiry-time="%s",command="%s" %s\n' % (a.from_addr, expiry, ENTRY, key)
     ak = HOME + "/.ssh/authorized_keys"
     with open(ak, "w", encoding="ascii") as f:
         f.write(line)
     os.chown(ak, 0, 0)
     os.chmod(ak, 0o644)
+    if os.path.lexists(HOME + "/.ssh/authorized_keys2"):
+        die("authorized_keys2 exists for the account")
+    sshd = effective_sshd(a.from_addr)
     cal = "%s-%s-%s %s:%s:%s UTC" % m.group(1, 2, 3, 4, 5, 6)
+    # finite start timeout (an infinite one hangs silently); remain-after-exit keeps ExecMainStatus readable
     run("systemd-run", "--unit", UNIT, "--on-calendar", cal, "--timer-property=AccuracySec=1s",
+        "--property=TimeoutStartSec=60", "--remain-after-exit",
         "/usr/bin/python3", "-I", LIB + "/kd250_admin.py", "revoke")
     fp = run("ssh-keygen", "-lf", ak).stdout.strip()
     print(json.dumps({"account": ACCOUNT, "uid": pwd.getpwnam(ACCOUNT).pw_uid, "gid": gid, "key_fingerprint": fp,
-                      "expiry_time": expiry, "revoke_timer": UNIT + ".timer", "revoke_at": cal}))
+                      "expiry_time": expiry, "from": a.from_addr, "revoke_timer": UNIT + ".timer", "revoke_at": cal,
+                      "sshd_effective": sshd}))
 
 
 def cmd_arm(a):
@@ -274,6 +346,8 @@ def cmd_status(_a):
                       "authorized_keys": run("ssh-keygen", "-lf", ak, check=False).stdout.strip() or "absent",
                       "armed": json.load(open(ARMING)) if os.path.exists(ARMING) else "absent",
                       "timer": run("systemctl", "is-active", UNIT + ".timer", check=False).stdout.strip(),
+                      "revoke_service": run("systemctl", "show", UNIT + ".service", "-p", "ExecMainStatus", "-p",
+                                            "Result", "-p", "ActiveState", check=False).stdout.split(),
                       "claims": sorted(os.listdir(CLAIMS)) if os.path.isdir(CLAIMS) else [],
                       "sets": sorted(os.listdir(ROOT)) if os.path.isdir(ROOT) else []}, sort_keys=True, indent=1))
 
@@ -286,13 +360,15 @@ def main():
     x = s.add_parser("seal"); x.add_argument("--observation", required=True); x.add_argument("--inventory", required=True)
     x = s.add_parser("fixture"); x.add_argument("--observation", required=True)
     x.add_argument("--kind", choices=("match", "mismatch"), required=True)
+    x = s.add_parser("install"); x.add_argument("--from", dest="src", required=True)
     x = s.add_parser("provision"); x.add_argument("--pubkey", required=True); x.add_argument("--cutoff", required=True)
+    x.add_argument("--from-addr", required=True)
     x = s.add_parser("arm"); x.add_argument("--observation", required=True)
     x.add_argument("--manifest-sha256", required=True); x.add_argument("--cutoff", required=True)
-    s.add_parser("revoke"); s.add_parser("status")
+    s.add_parser("revoke"); s.add_parser("status"); s.add_parser("teardown")
     a = p.parse_args()
-    {"seal": cmd_seal, "fixture": cmd_fixture, "provision": cmd_provision, "arm": cmd_arm,
-     "revoke": cmd_revoke, "status": cmd_status}[a.cmd](a)
+    {"seal": cmd_seal, "fixture": cmd_fixture, "install": cmd_install, "provision": cmd_provision, "arm": cmd_arm,
+     "revoke": cmd_revoke, "status": cmd_status, "teardown": cmd_teardown}[a.cmd](a)
 
 
 if __name__ == "__main__":
