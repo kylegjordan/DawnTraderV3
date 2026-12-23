@@ -1,0 +1,20 @@
+// Archived by B-EXCURSION-RECORD (row 104) P7a, 2026-12-23. Source: git show b13133cd9:server/services/paper-metrics.ts (lines 224-225, 261-268, 285-286)
+// and shared/schema.ts (lines 827-828 trades, 1332-1333 paper_trades). Non-compilable copy; git history is authoritative.
+
+    avgMFE: number;
+    avgMAE: number;
+      // Calculate MFE/MAE averages
+      const avgMFE = strategyTrades.length > 0
+        ? strategyTrades.reduce((sum, t) => sum + parseFloat(t.mfe || '0'), 0) / strategyTrades.length
+        : 0;
+
+      const avgMAE = strategyTrades.length > 0
+        ? strategyTrades.reduce((sum, t) => sum + parseFloat(t.mae || '0'), 0) / strategyTrades.length
+        : 0;
+        avgMFE,
+        avgMAE,
+
+  mfe: decimal("mfe", { precision: 10, scale: 2 }), // Maximum Favorable Excursion (max profit while open)
+  mae: decimal("mae", { precision: 10, scale: 2 }), // Maximum Adverse Excursion (max loss while open)
+  mfe: decimal("mfe", { precision: 10, scale: 2 }), // Maximum Favorable Excursion (max profit while open)
+  mae: decimal("mae", { precision: 10, scale: 2 }), // Maximum Adverse Excursion (max loss while open)

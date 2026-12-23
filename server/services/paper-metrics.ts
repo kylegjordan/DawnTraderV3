@@ -213,7 +213,8 @@ export class PaperMetricsService {
 
   /**
    * Get performance metrics by strategy for paper trading
-   * Now includes all 8 strategies + MFE/MAE tracking
+   * Now includes all 8 strategies. (The MFE/MAE averages were removed by B-EXCURSION-RECORD P7a: no writer of
+   * either column ever existed, so they always served a false 0.00; the excursion record is trade_excursion_record.)
    */
   async getPerformanceByStrategy(): Promise<{
     strategy: string;
@@ -221,8 +222,6 @@ export class PaperMetricsService {
     winRate: number;
     avgPL: number;
     avgRMultiple: number;
-    avgMFE: number;
-    avgMAE: number;
     avgWin: number;
     avgLoss: number;
   }[]> {
@@ -258,15 +257,6 @@ export class PaperMetricsService {
         ? strategyTrades.reduce((sum, t) => sum + parseFloat(t.realizedPLR || '0'), 0) / strategyTrades.length
         : 0;
 
-      // Calculate MFE/MAE averages
-      const avgMFE = strategyTrades.length > 0
-        ? strategyTrades.reduce((sum, t) => sum + parseFloat(t.mfe || '0'), 0) / strategyTrades.length
-        : 0;
-
-      const avgMAE = strategyTrades.length > 0
-        ? strategyTrades.reduce((sum, t) => sum + parseFloat(t.mae || '0'), 0) / strategyTrades.length
-        : 0;
-
       // Calculate avg win/loss
       const avgWin = wins.length > 0
         ? wins.reduce((sum, t) => sum + parseFloat(t.realizedPL || '0'), 0) / wins.length
@@ -282,8 +272,6 @@ export class PaperMetricsService {
         winRate,
         avgPL,
         avgRMultiple,
-        avgMFE,
-        avgMAE,
         avgWin,
         avgLoss
       };

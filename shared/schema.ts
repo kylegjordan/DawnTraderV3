@@ -824,8 +824,7 @@ export const trades = pgTable("trades", {
   realizedPL: decimal("realized_pl", { precision: 10, scale: 2 }),
   realizedPLPercent: decimal("realized_pl_percent", { precision: 8, scale: 4 }),
   realizedPLR: decimal("realized_pl_r", { precision: 8, scale: 4 }),
-  mfe: decimal("mfe", { precision: 10, scale: 2 }), // Maximum Favorable Excursion (max profit while open)
-  mae: decimal("mae", { precision: 10, scale: 2 }), // Maximum Adverse Excursion (max loss while open)
+  // mfe / mae removed from the schema by B-EXCURSION-RECORD P7a (never written; the database columns are dropped by P7b).
   entryTime: timestamp("entry_time", { withTimezone: true }).defaultNow(),
   exitTime: timestamp("exit_time", { withTimezone: true }),
   tradeMode: varchar("trade_mode", { length: 20 }).default("TARGET"), // Directive 9.2: TARGET or TRAILING_TAKE
@@ -1329,8 +1328,7 @@ export const paperTrades = pgTable("paper_trades", {
   realizedPL: decimal("realized_pl", { precision: 10, scale: 2 }),
   realizedPLPercent: decimal("realized_pl_percent", { precision: 8, scale: 4 }),
   realizedPLR: decimal("realized_pl_r", { precision: 8, scale: 4 }),
-  mfe: decimal("mfe", { precision: 10, scale: 2 }), // Maximum Favorable Excursion (max profit while open)
-  mae: decimal("mae", { precision: 10, scale: 2 }), // Maximum Adverse Excursion (max loss while open)
+  // mfe / mae removed from the schema by B-EXCURSION-RECORD P7a (never written; the database columns are dropped by P7b).
   ngc: decimal("ngc", { precision: 6, scale: 4 }), // Phase 8.8.4-C: Normalized Global Confidence
   confidence: decimal("confidence", { precision: 6, scale: 4 }), // Phase 8.8.4-C: Raw signal confidence
   profitRate: decimal("profit_rate", { precision: 6, scale: 4 }), // Phase 8.8.4-C: Expected profit per time unit
