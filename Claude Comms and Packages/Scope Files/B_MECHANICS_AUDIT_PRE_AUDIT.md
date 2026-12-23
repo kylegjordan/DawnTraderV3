@@ -214,6 +214,33 @@ Each item points back at the audit item it comes from.
 
 **Recording.** Each sample is recorded in the evidence folder as `P4_SAMPLE_<leg>.md`, listing every row drawn, its verdict, and the re-read citation. Any load-bearing claim inside it that I do not route to a fresh reader is labelled `NOT RE-READ`.
 
+### 3.3 P-4 results — the rule as registered, applied (2026-12-23)
+Every sample file names the acceptance row that fired for each stratum, zeros included (Langston r1 carry). Each was drawn by a reader other than the original helper. Files: `P4_SAMPLE_OBJ1.md`, `P4_SAMPLE_OBJ2.md`, `P4_SAMPLE_OBJ4.md`, `P4_SAMPLE_OBJ5.md`.
+
+| leg | stratum | drawn | errors | row fired | result |
+|---|---|---|---|---|---|
+| OBJ-1 | cleared ("recorded", 248) | 15 | 9 | 2 or more | **re-run in full** |
+| OBJ-1 | flagged (39) | 10 | 7 | 2 or more | **re-run in full** |
+| OBJ-1 | false-negative probe (a tripwire, not a coverage measure — Langston r1) | 2 files | 8 missed gates | 2 or more | **re-run in full** |
+| OBJ-2 | D→E C/D (58) | 12 | 0 by the registered definition (see note) | 0 | stands on class and citation; **its hop column fails, see note** |
+| OBJ-2 | class A (292) | 10 | 0 in sample; 12 found outside it | see note | **re-run in full** |
+| OBJ-2 | class B (32) | 5 + 5 | 1 (B019) | 1, widened, no further error | stands, B019 patched |
+| OBJ-2 | other-hop C/D | 8 + 8 | 1 (D033, hop) | 1, widened, no further error | stands, D033 patched |
+| OBJ-4 | cleared (50 throws, no absorber found) | 10 | 2 | 2 or more | **re-run in full** |
+| OBJ-4 | unreached (177 throws) | 10 | 6 | 2 or more | **re-run in full** |
+| OBJ-4 | LOUD | 3 | 3 | 2 or more | **re-run in full** |
+| OBJ-4 | COUNTED / LOG-ONLY / SILENT | 3 each | 0 | 0 | stand |
+| OBJ-5 | hop rows (151) | 12 + 12 | 2 (X4.5 range; C9.1 omits the refusal arm when no earlier good list exists, `active-execution-engine.ts:3271-3273`, `:3330`) | 1, widened, then a further error | **re-run in full** |
+| OBJ-5 | outcome substitutions (8) | 8, full | 1 (C10.9 also writes the TRADE_OUTCOME capture `:6330` and the paper-trade audit record `:6682`) | 1; widening impossible, read in full | patched |
+
+**Two rulings made by me on the samples, recorded so they can be checked:**
+- **C9.1 counts as an error.** Its row states one arm (SUBSTITUTES) while the code also refuses: it logs and returns when no earlier good list exists. That is an absent-input behaviour stated wrongly, which the registered definition covers. Re-read at the pin.
+- **The OBJ-2 hop column.** The registered error definition lists citation, class, record status and absent-input behaviour, **not hop**. My drafting omitted it. By the definition as registered, the D→E stratum stands at 0. But 5 of its 12 rows (C013, C037, C041, C045, D013) are not D→E at all: they are B→D. So **the per-hop breakdown is unquotable** and is re-derived in full in the re-run. I do not re-score the stratum after the fact; I re-run the column. **Hop is added to the error definition for every later sample.**
+- **Class A.** 0 errors in the sample, but the sampler found 12 rows outside it with a silent fallback (A199, A203, A224, A226, A227, A230, A234, A270–A274). A known error in the population is an error in the table whether or not the draw hit it, so class A is re-run in full.
+
+**Re-runs in flight (each by a method other than the original helper's, all at the pin):** `OBJ1_RERUN_PIN.md` (file-by-file gate read; record status by meaning) · `OBJ2_RERUN_PIN.md` (class A per site, plus the hop column for every B/C/D row) · `OBJ4_RERUN_CLEARED_LOUD_PIN.md` (caller walk with the type-aware search; handler bodies) · `OBJ4_RERUN_UNREACHED_PIN.md` (every throw read) · `OBJ5_RERUN_PIN.md` (every row re-traced arm by arm).
+**Until each re-run lands, the part-1 counts for those strata are unquotable** (§3.1(b)). Each re-run is itself sampled under §3.2 before its counts travel.
+
 **No observation window is read by this pass,** so no `DEPLOY_WINDOWS.jsonl` row is filed. The OBJ-3 frame and its window are written at the freeze.
 **No code has changed in this batch yet.** The first code-bearing push (likely P-1) carries the GOVERNANCE_EXCEPTIONS open row covering the gap to the freeze (scope §8 C3, r2 condition 7).
 
