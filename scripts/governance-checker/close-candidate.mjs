@@ -9,7 +9,7 @@ import * as config from './config.mjs';
 import { batchIdToFileRegex, CODE_PREFIXES, DOCS, extractLeadingBatchId, PLAN_LINE } from './config.mjs';
 import { inspectCloseLedger } from './close-ledger.mjs';
 import { closeDeclarationRows, TIER_LEDGER_PATH, tierLedgerRows } from './close-checklist-rows.mjs';
-import { criterionLines, openIssuesHomedAt, ownedPlanRows, recordChange, withoutSiblingFiles } from './close-records.mjs';
+import { criterionLines, KNOWN_ID_PATHS, openIssuesHomedAt, ownedPlanRows, recordChange, withoutSiblingFiles } from './close-records.mjs';
 
 const CATALOG_HEADER = '| Batch | Date | Commit Hash | Description | Scope File | Completion Report |';
 const EXCEPTIONS_PATH = '1-system-manual/GOVERNANCE_EXCEPTIONS.md';
@@ -54,7 +54,7 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
   git('merge-base', '--is-ancestor', entrySha, parent);
 
   const read = (ref, path) => git('show', `${ref}:${path}`);
-  const knownIds = [DOCS.batch_catalog.path, PLAN_LINE.path, MASTER_PLAN_PATH]
+  const knownIds = KNOWN_ID_PATHS
     .map((path) => git('ls-tree', candidateSha, '--', path) ? read(candidateSha, path) : '').join('\n');
   const list = (ref, path) => withoutSiblingFiles(batch, git('ls-tree', '-z', '--name-only', `${ref}:${path}`).split('\0'), knownIds);
   // Dated records and the retired declaration keep their text as filed, and the report may state its former name.
@@ -79,7 +79,7 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
   if (registered.length > 1) throw new Error(`Expected at most one registered owning plan row for ${batch}, found ${registered.length}`);
   const [expected] = registered;
   const errors = [], notes = [];
-  if (!expected && !noPlanRow?.trim()) errors.push('plan: no owning plan row at entry. State why with --no-plan-row "<reason>"');
+  if (!expected && !/^(?!--)\S/.test(noPlanRow?.trim() ?? '')) errors.push('plan: no owning plan row at entry. State why with --no-plan-row "<reason>"');
   if (expected && noPlanRow !== undefined) errors.push(`plan: --no-plan-row was given, but ${expected.location} owns this batch`);
 
   const completionDir = DOCS.completion_report.dir;

@@ -10,6 +10,10 @@ const ONE_RECORD_PER_BATCH = new Set(['phase_history', 'changes_and_fixes', 'bat
 const isParent = (owner, batch) => /^P\d/.test(owner) && batch.startsWith(owner) && /^[.a-z]/i.test(batch.slice(owner.length));
 const HEADING = /^#{1,6} /;
 
+// Every document that carries batch ids. A sibling known to none of these is not recognized.
+export const KNOWN_ID_PATHS = ['BATCH_CATALOG', 'SPRINT_TO_LIVE_PLAN', 'MASTER_PLAN', 'PHASE_19_PLAN', 'RUNNING_ISSUES']
+  .map((name) => `1-system-manual/${name}.md`).concat('Claude Comms and Packages/Scope Files/PRE_LIVE_SPRINT.md');
+
 // File names keep separator-led suffixes, so `B-TOKEN-WATCH` also matches `B_TOKEN_WATCH_AUTH_SCOPE.md`.
 // Drop each file that a longer known batch id claims.
 export function withoutSiblingFiles(batch, names, knownText) {

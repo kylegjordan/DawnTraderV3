@@ -41,7 +41,7 @@ Set **Blocked on = Langston** and send him the candidate sha, the entry sha, the
 
 - **Obligations.** The filled checklist matches the declared class and what the diff did. Each claimed update is in this candidate, in this batch's own record. The evidence supports the report.
 - **Plan.** The registered row is closed and names the report. An authorized absence is explained.
-- **Open records.** Every issue, alert and observation open at entry is closed with evidence or has a named onward home. The check cannot see alerts, the board, or either memory row, so the reviewer reads those.
+- **Open records.** Every issue, alert and observation open at entry is closed with evidence or has a named onward home. The check cannot see alerts, the board, either memory row, or an open issue whose home line names no batch, so the reviewer reads those.
 
 If the check or the reviewer refuses it, correct it while the batch stays open. Amend the same commit, because a second commit fails the check. Push it to the topic branch with `--force-with-lease`, wait for CI on the new sha, and send that sha. Never force-push the shared branch.
 

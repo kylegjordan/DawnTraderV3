@@ -38,7 +38,7 @@ The fixture parks a batch in observation, then tries to close it with the progre
 
 Measured against history on 2026-12-22: 17 progress reports have been converted since September. Seven would pass unchanged. Two reworded or dropped a line under the criterion heading, in both cases a results or reference line rather than the threshold. Nine left at least one live document naming the old file. The counts are for the prototype, which also searched `GOVERNANCE_EXCEPTIONS.md`; the shipped check does not.
 
-Limits: a report with no heading that names both the criterion and its pre-registration has nothing for the check to compare, so the reviewer reads it by hand. Results written under the criterion heading are held to the same rule as the criterion.
+Limits: a report with no heading that names a criterion or a pre-registration has nothing for the check to compare. The check prints how many lines it found, and the reviewer reads a zero by hand. Results written under the criterion heading are held to the same rule as the criterion.
 
 ## Ten-step reader drafts
 
@@ -55,11 +55,25 @@ The read of the combined step against both reference files found these faults. A
 - **The live checker could not read the combined checklist.** It looks for a task-list row whose first cell is `T1` with a `✅` verdict. The combined checklist keys its rows by document and asked for "updated <sha>", so every combined close would have raised a false missing-row alert. The checker now also accepts the row key `task_lists`, and the combined checklist asks for `✅ what changed`, `N/A: fact about this diff` or `BLOCKED: reference`. A commit cannot quote its own sha, so that request is gone.
 - **The combined checklist listed 18 documents, and the tier ledger lists more.** It now reads its rows from the tier ledger in `workflow-10-governance` at the entry revision. Leaving out a row, such as the storage policy, is refused. A `✅` on one of these reference documents needs that file in the candidate.
 - **The procedure left out duties**: checking stated numbers against live values, posting the whole checklist in the session, the board moves, Langston's memory, exact CI on the pushed candidate before review, and what to do when the shared branch moves. They are now in the step.
-- **A batch with no sprint-plan row could not close.** The check excused only hotfixes, but the tier ledger also allows an after-live batch and a batch ordered only in the master plan. The check now accepts no row, prints that there is none for the reviewer to confirm, and still refuses a row gained during the close. The combined checklist and the check now decide the row the same way, from the row the batch owns instead of any line that mentions it.
+- **A batch with no sprint-plan row could not close.** The check excused only hotfixes, but the tier ledger also allows an after-live batch and a batch ordered only in the master plan. The check now accepts no row when the owner states why, and still refuses a row gained during the close. The combined checklist and the check now decide the row the same way, from the row the batch owns instead of any line that mentions it.
 - **The step did not say how to correct a refused candidate.** A second commit fails the check, so the owner amends the one commit and pushes it to the topic branch again.
 - **The ordinary checklist is unchanged.** Its output is identical at `fbb0664fe` and in this version for this batch, a sprint-row batch and a batch with no row, apart from the revision line.
 
 CI on `fbae2b3f3` was red on three repository guards: an excluded-path pattern read as a deleted-file reference, a mutation count of 9 that is now 11, and an unregistered test harness. `fbb0664fe` corrects them.
+
+## Step 4 review corrections
+
+Langston passed part 1b with two conditions (Discord 1585116009612836875), sent part 1a back (1585113535715741707) and then passed it at `abdb8c106` (1585120637326987268).
+
+- **A batch could be credited with another batch's record.** `B-GOV` matched text about `B-GOV-INTEGRITY-2`. Records now match on the exact batch id, or on the exact id at the head of one of its own file names. File lists had the same fault: Token Watch saw three sibling completion reports as its own. A file claimed by a longer known id is now dropped, using the ids in `KNOWN_ID_PATHS`.
+- **A criterion heading with only one of the two words was missed**, silently. Either word now counts and the number of lines is printed.
+- **An issue whose home line names several batches was read by its first word only.** The first batch id is the home and is refused. A later id is printed as a note. Langston read all 97 such lines and the home is first in each.
+- **A missing plan row passed with a printed line.** It is now an error unless the owner gives `--no-plan-row "<reason>"`.
+- **The ordinary checklist could lose its plan rows** for a batch first mentioned above the plan's first section heading. Rows now depend on whether the batch has a plan row, not on the section name. All 80 combinations tested match the earlier version.
+
+Limits recorded by the review: 113 of the 389 open issues have no home line or name no batch in it, so an empty result is not proof that nothing is homed here. A record that names the batch only through a file name with an extra segment, such as `B_MEASURE_GATE_LEG2_COMPLETION_REPORT.md`, is refused until the plain id is written.
+
+**The live checker's second accepted row key.** The ledger check reads a table line whose first cell is `T1`. From activation it also accepts a first cell equal to `task_lists`, the row key in the combined checklist. The System Impact Map entry says so on this branch. An ordinary checklist pasted into a report with `✅` in that row would satisfy it too.
 
 ## Citations into the two reference files
 

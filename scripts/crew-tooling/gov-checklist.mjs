@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { closeDeclarationRows, COMBINED_HEADER, governanceChecklistRows, TIER_LEDGER_PATH, tierLedgerRows } from '../governance-checker/close-checklist-rows.mjs';
 import { idsInCell } from '../governance-checker/checker.mjs';
-import { ownedPlanRows, withoutSiblingFiles } from '../governance-checker/close-records.mjs';
+import { KNOWN_ID_PATHS, ownedPlanRows, withoutSiblingFiles } from '../governance-checker/close-records.mjs';
 
 const a = process.argv.slice(2);
 const bid = a.find((x, i) => !x.startsWith('--') && !['--ref', '--class'].includes(a[i - 1]));
@@ -46,7 +46,7 @@ if (!cls) {
   catch (e) { die(`cannot list ${C.SCOPE_DIR} at ${ref}: ${e.message.split('\n')[0]}`); }
   // The combined close ignores a sibling batch's scope (B_TOKEN_WATCH_AUTH for B-TOKEN-WATCH), so its checklist does too.
   if (combined) {
-    try { names = withoutSiblingFiles(bid, names, ['BATCH_CATALOG', 'SPRINT_TO_LIVE_PLAN', 'MASTER_PLAN'].map((doc) => git('show', `${sha}:1-system-manual/${doc}.md`)).join('\n')); }
+    try { names = withoutSiblingFiles(bid, names, KNOWN_ID_PATHS.map((path) => git('show', `${sha}:${path}`)).join('\n')); }
     catch (e) { die(`cannot read the known batch ids at ${ref}: ${e.message.split('\n')[0]}`); }
   }
   const scopes = names.filter((n) => C.DOCS.scope.match.test(n) && !C.DOCS.pre_audit.match.test(n) && fileRe.test(n.split('/').pop()));

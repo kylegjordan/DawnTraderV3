@@ -167,7 +167,7 @@ test('one candidate owns the planned close and its records', (t) => {
   const noRowClose = commit('Close a batch with no plan row');
   const noPlanRow = 'after-live batch, ordered in the master plan only';
   assert.deepEqual(inspect(noRowClose, noRowEntry).errors, ['plan: no owning plan row at entry. State why with --no-plan-row "<reason>"']);
-  assert.equal(inspect(noRowClose, noRowEntry, { noPlanRow: ' ' }).errors.length, 1);
+  for (const missing of [' ', '--combined']) assert.equal(inspect(noRowClose, noRowEntry, { noPlanRow: missing }).errors.length, 1);
   const noRow = inspect(noRowClose, noRowEntry, { noPlanRow });
   assert.deepEqual(noRow.errors, []);
   assert.deepEqual([noRow.planLocation, noRow.noPlanRow], [null, noPlanRow]);
