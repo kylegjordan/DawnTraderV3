@@ -94,3 +94,17 @@ Corpora searched: `git log -S` (not path-limited), `RUNNING_ISSUES.md`, `BATCH_C
 - Plan row: row 5h2's item cell already leads with `B-CI-SPLIT-SLOW-TESTS`; PM owns the status cell.
 - Board card created in `Scope`, owner Infra Claude, type Batch, issue "KD-257 / row 5h2".
 - Load-bearing claims not routed to a fresh reader, labelled **NOT RE-READ** above: PM's per-file timings and the absence of other job-name consumers. Both are Step 2 census items.
+
+---
+
+## 9. Step 1 review return — Langston APPROVED Option A in principle (1585161241238704293), six conditions binding at Step 2
+
+- **Ask 1:** Q33's four-job count is retired deliberately, every statement in one commit.
+- **C-1 — correction:** §2's statement that the SIM holds no entry for the job set was wrong. `SYSTEM_IMPACT_MAP.md:1497` names the four jobs verbatim and was corrected once before (B-PLAN-CURRENCY-CHECK P50). My search output was cut at 15 lines and :1497 fell outside it. ⇒ OBJ-6 becomes: **edit :1497 in place**, and add the `ci-wait.sh` gate (which the SIM genuinely does not name) to §9.16. No second job list.
+- **Ask 3 — consumers added to OBJ-3:** `SYSTEM_IMPACT_MAP.md:1497`; the Step 5 skill's description frontmatter (`SKILL.md:3`, "all four"); `ci-wait.sh:2` and `:6`; `LEVER_INVENTORY.md:510`. **Not touched:** `scripts/governance-checker/fixtures/exceptions-ledger-at-a3097dc6a.md:124` (pinned fixture). `scripts/pm/token-measure/clsdef.py:8` matches the ci-wait path, not a job name; confirm unaffected at Step 2.
+- **Ask 2 — OBJ-4 re-stated:** the baseline is measured as **critical path** (latest job end minus earliest job start) over the same API fields as the after-measurement. The pass line is per option, and Option C is not offered against a line it cannot pass. The floor is stated: the dt-sql job cannot beat its own ~530 s, so ~45% is the theoretical best; a result under ~55% is read as runner queueing, not design.
+- **C-2 — OBJ-2 strengthened:** record each suite's `"N of N killed (W workers)"` tally (`dt_sql_mutations.py:231`, `mutate_birthcap.py:462`) in a **committed frozen list**, and assert the same N after the move. A missing tally is a failure, never zero (`dt_sql_mutations.py:221-223` exits 2 on `REFUSED` before any tally). The three fence mutants are RUN, not predicted: delete one command, duplicate one, drop one anchor, each shown red.
+- **C-3:** `if: !cancelled()` is not carried as cargo. Today the step is one `run: |` block under `bash -e`, so a failure early in the block skips the dt-sql group at its tail. Independent jobs report every group's result on a red run, which is a gain to name.
+- **C-4:** `dt_sql_tests.py` uses `fakepg_server.py`, not the Postgres service, and `psql` comes from the runner image. The tally (C-2) is the discriminator for a skipped arm, not an environment inventory.
+- **C-5:** Option B would put the mutation suite's shared TCP port (`dt_sql_mutations.py:189-194`) beside the plain `dt_sql_tests.py` on one host, a population Langston's 140-pick zero-collision measurement never covered. Option A removes the race.
+- **C-6 — OBJ-5:** each job's `timeout-minutes` comes from its own measured maximum plus headroom after the move, not from the old maxima.
