@@ -2,7 +2,8 @@
 """ci_redact — B-CONVERSATION-INDEX: the INDEX-ONLY redaction pass, run AFTER the existing redactor.
 
 The existing `dt_transcript.Redactor` is reused UNCHANGED (scope OBJ-4: changing it would change the Claude archive).
-Its own header lists what it misses. This pass covers two of those, for the index only (pre-audit A63):
+Its own header lists what it misses. This pass covers some of those, for the index only (pre-audit A63):
+  P2b  a GENERIC secret name with a separator (`"api_key": "<v>"`, `TOKEN: <v>`) — see GENERIC below.
   P4a  a secret after a command-line flag, `--password <v>`, `--token <v>`, `-p <v>` (also `--password=<v>`):
        the value is replaced by `[REDACTED flag:<flag>]`. Applied to every passage.
   P4c  (a) the glued form `-p<v>`, and (b) a listed shapeless value of 6 or more characters (the redactor's layer (c)
@@ -25,16 +26,44 @@ GLUED_P = re.compile(r"(?<![\w-])-p(?P<val>[^\s\"'=-][^\s\"']{3,})")
 TOKEN6 = re.compile(r"[A-Za-z0-9_\-+/=.]{6,}")
 
 
-def flag_pass(text, counts=None):
-    """P4a, for every passage."""
+# P2b (ADDED IN STEP 3, outside the reviewed plan — raised for ruling at Step 4): the existing redactor's layer (b)
+# lists the project's own key NAMES, so a generic name (`"api_key": "..."`, `TOKEN: ...`, `client_secret=...`) is not
+# caught by name — both forms are in the pre-audit's P2 table. Index-only, value 8+ characters (so `max_tokens: 4096`
+# is untouched), never re-redacting a marker.
+GENERIC = re.compile(r"(?P<name>(?<![\w-])[\w-]*?(?:api[_-]?key|secret|token|passw(?:or)?d|pwd|access[_-]?key"
+                     r"|private[_-]?key|credential)s?)(?P<sep>[\"']?[ \t]*(?::|=|->)[ \t]*)"
+                     r"(?:(?P<q>[\"'])(?P<qval>(?!\[REDACTED)[^\"'\n]{8,})(?P=q)"
+                     r"|(?P<raw>(?!\[REDACTED)[^\s,;}\])]{8,}))", re.IGNORECASE)
+
+
+def index_pass(text, counts=None):
+    """The index-only pass, for every passage: P2b generic names, then P4a flag forms."""
     counts = {} if counts is None else counts
+
+    def named(m):
+        k = "generic-name"
+        counts[k] = counts.get(k, 0) + 1
+        if m.group("q"):
+            return m.group("name") + m.group("sep") + m.group("q") + "[REDACTED %s]" % k + m.group("q")
+        return m.group("name") + m.group("sep") + "[REDACTED %s]" % k
 
     def hit(m):
         k = "flag:" + m.group("flag").lstrip("-").lower()
         counts[k] = counts.get(k, 0) + 1
         return m.group("flag") + m.group("sep") + "[REDACTED %s]" % k
-    text = FLAG.sub(hit, text or "")
+    text = GENERIC.sub(named, text or "")
+    text = FLAG.sub(hit, text)
     return SHORT_P.sub(hit, text)
+
+
+def flag_hits(text):
+    """G2's re-run of the flag rule: flag forms whose value is not already a marker. Returns kinds, never values."""
+    out = []
+    for rx in (FLAG, SHORT_P):
+        for m in rx.finditer(text or ""):
+            if not m.group("val").lstrip("\"'").startswith("[REDACTED"):
+                out.append("flag:" + m.group("flag").lstrip("-").lower())
+    return out
 
 
 def hmac_hits(text, redactor, min_len=6):
