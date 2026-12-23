@@ -163,3 +163,21 @@ Placement replays the 16 non-memory paths from the approved delta on shared
 their paths, modes and all old/new blobs match the approved delta. This receipt and ANALYST POSITION
 are the only edits after that replay. Shared placement requires all four jobs green on the exact
 base and final candidate. The registered window authorizes no staging slot.
+
+## December 23 offline re-check at shared `6dde05d40` (PM wait-fill item 3; no push of code, no deploy)
+
+**What was checked.** For each parked piece, every file its placement commit changed, compared blob-for-blob between that commit and shared `6dde05d40`, with the commits that touched each moved file since (`git rev-list A..shared -- <file>`).
+
+| parked piece | placement commit | files | unchanged | moved |
+|---|---|---|---|---|
+| #961 paper writer and reset corrections | `2d8635ed6` | 34 | 14 | 20 (17 code, test or script; my memory file, `RUNNING_ISSUES.md`, `SPRINT_TO_LIVE_PLAN.md`) |
+| #961 retained ring increment 1 | `5f98bfd17` | 24 | 16 | 8 (6 code or test incl. the migration manifest; my memory file; its own Step-4 change list) |
+| #1073 B-VTS-REST-DEADLINE | `043cc70b7` (evidence `ee5d5a46c`) | 16 | 9 | 7 (5 code or test; `DEPLOY_WINDOWS.jsonl`; its own change list) |
+
+**1. All three are already on the shared branch** (each is an ancestor of `6dde05d40`), and **none is in the serving build `bf656884c`** (`git merge-base --is-ancestor` NO for all three). So there is nothing to re-apply: the next staging release of the shared branch ships them as they stand, together with every later edit below.
+
+**2. What moved in their code paths** (other batches, after placement): `active-execution-engine.ts` (38–40 commits, e.g. B-RTB-REFRESH-INCARNATION, B-PAPER-LANE-PROVENANCE, B-OUTCOME-CORPUS-CAPTURE `43135352f`, B-STALE-BOOK-DEPTH-REFUSAL), `storage.ts` (12–13; B-EPOCH-PARITY-FENCE, B-OPEN-REFUSAL-DURABLE-ROW, B-DB-UNREACHABLE-POSTURE), `active-portfolio-manager.ts` (5–6; B-SYMBOL-CLASS-IDENTITY), `server/index.ts` (13; B-ARCHIVE-WRITER-LIFECYCLE, B-EXCURSION-RECORD, B-DB-UNREACHABLE-POSTURE), `routes.ts` (19), `active-engine-service.ts` (11), `rtb-metrics-service.ts` (6), `tec-evaluator.ts` (2), `trailing-exit-controller.ts` (2; B-TEC-PRIME-BOOT-RACE), `equity-spot-archiver.ts` (3), `operation-queue.ts` (1; row 119 increment A), `drizzle/migrations/MANIFEST.txt` (21). **Every `path:line` in these batches' change lists that points into those files has shifted and must be re-quoted at the release ref before Step 7 cites it.**
+
+**3. Their own tests, edited later — checked for weakening (assertions removed vs added, per file):** paper-trade-transition-db 1/1 (the replaced assertion now also requires the `paperMakerTerminal` record); close-writer-costs-stop-cleanup 0/20 (+7 cases); entry-consumption-freshness 2/4 (`toEqual` → `toMatchObject` plus an explicit no-`postOpenError` check — the one loosening, offset by a named negative); feed-mismatch-fix 1/11 (alert key now per instrument, B-SYMBOL-CLASS-IDENTITY P11); close-writer-costs-p14 2/2 and p14b 1/1 (same key change; epoch stamp added); 8a-p4b paper xStock 1/3 (tick-read count re-scoped, 2 → 3 total with a per-section count of 1); inc2-chain, rest-deadline-paper-maker-db and class-leg-fill-mode +5/+5/+2 lines, no assertion removed. **No test of these batches lost a case or an assertion without a stronger replacement.**
+
+**4. What this does not establish:** that the later engine edits preserve these batches' behaviour at runtime. That rests on the shared CI of the release ref (all four jobs) and on each batch's own Step 7 on staging, both still owed. Step 6 for all three still needs PM's slot and the staging gates recorded above.
