@@ -62,3 +62,14 @@ Langston returned CHANGES-NEEDED (14 named) then PROCEED on r2 at `8923b02b7` (`
 - **Ask 1:** P4b-as-MISS is now private-index only. The glued `-p<v>` and the sub-12-character shapeless value (P4c) must be caught by the index-only pass before the shared copy ships.
 - **Ask 3:** `codex-raw/` is ruled inside the archive tree, on condition that the redaction-invariant texts are amended and `dt_index.scan`/`dt_archive` refuse that path, mutation-tested. The raw-to-Drive citation is corrected to `CLAUDE_CODE_SESSION_TRANSCRIPT_TRIM_RUNBOOK.md:136`.
 - **Citation fix:** the outbox `IDENTITIES` dict opens at `:54`, with its rows at `:55-56`; the line text is now quoted.
+
+## r4 — Langston PROCEED on r3; Step 2 complete (2026-12-23)
+
+Langston: **PROCEED** (`1585427623985680538`). He re-derived the census on his own box: the same +1 file / +846,904 B in both totals, which is his own invoke's transcript. He re-read every citation. Two non-blocking changes and three notes, folded as disposition (1):
+- **C-15** the static check is bounded to the index package plus the class-6 module, allows one site, states its expected output first, and is written in Python. Measured at the ref: 7 non-document files and 10 lines carry the literals legitimately. A shell `git grep` returned a false zero because Git Bash rewrites `/`-leading arguments.
+- **C-16** the C-6 sentence now covers the index-only P4c match too.
+- **Note (i):** one denominator per label for the pull size.
+- **Note (ii):** `-root` and `-tmp` exclusion is decided, with his `cwd` evidence.
+- **Note (iii):** the cap check comes from the frozen crew-switch file, not a reported seq.
+
+**Next: Step 3, offline on the laptop only** (PM 21:20Z). Class 6 stays OFF; no file of Langston's or Coltrane's is opened.

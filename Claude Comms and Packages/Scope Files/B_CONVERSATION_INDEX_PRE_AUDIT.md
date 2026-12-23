@@ -1,5 +1,7 @@
 # B-CONVERSATION-INDEX — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
 
+**Status r4 (2026-12-23 23:0xZ):** Langston PROCEED on r3 (`1585427623985680538`). **Step 2 is complete.** r4 folds his two non-blocking changes (C-15, C-16) and his notes (i)–(iii), as disposition (1).
+
 **Status r3 (2026-12-23 22:4xZ):** Langston returned CHANGES-NEEDED (14 named, C-1…C-14) then PROCEED on r2 (`1585422845981368503`). Each change is folded in place in A61–A64 and plan items 6–9, tagged `(C-n)`. No new batch, plan row or Kyle slot (his §13 ruling).
 
 **Status r2 (2026-12-23, INFRA Claude; reviewer Langston):** the 11-28 checkpoint below stands. r2 adds A61–A64 and plan items 6–9 under PM Claude's 21:57Z order, and folds in Coltrane's two acceptance controls from his 11-28 09:39:59Z PASS. Agreed sources now: crew conversations (Claude and Codex), governance and historical documents, and commit messages (KD-88, KD-102). Reviewer histories are OFF by setting. Legacy ChatGPT is unchanged and its route is still open (A30).
@@ -1037,7 +1039,7 @@ REVIEWER: claim-only · What states fit the capture decision, queue and historic
 - **The class-6 collector is never constructed.** No code path opens, lists, stats or fetches anything under `/home/langston/.claude/projects` or `/home/coltrane/.codex/sessions`, locally or over SSH.
 - **Folder predicate (C-13).** Langston's root is a mixed tree, so class 6 takes a folder predicate modelled on `dt_archive.dt_folder_class` (`dt_archive.py:198`), never the whole root. Measured 22:33:16Z, `*.jsonl` counts:
   - **include** `-home-langston` (9,538 files / 5,507,652,741 B), `-srv-alert-lane` (981 / 61,507,384) and `-home-langston-scratch-inv-*-task-worker-*` (now 3 / 977,691);
-  - **exclude, logged with reason as not-yet-attributed:** `-root` (148 / 13,897,026) and `-tmp` (25 / 8,812,575).
+  - **exclude — DECIDED, not unknown (r4, Langston note (ii)):** `-root` (148 / 13,897,026) and `-tmp` (25 / 8,812,575). Langston read their records on his own box: every record carries `cwd=/root` or `cwd=/tmp` and `userType=external`, and the files are probe-shaped at the head (newest `-tmp` 12-23T08:30:04Z, newest `-root` 12-13T09:02:55Z). They are invocations run from root's home or `/tmp` — runtime probes of the reviewer, not his bridge, alert-lane or review-worker conversations. Each excluded folder is named in the receipt, and the disposition can be revisited at switch time.
   Any folder matching neither list is excluded and named in the receipt. Coltrane's `sessions` tree is date-foldered and taken whole.
 - **The coverage line printed by the build and the search command says:** `class 6 reviewer histories: OFF (setting) — 0 files opened`.
 
@@ -1045,7 +1047,7 @@ REVIEWER: claim-only · What states fit the capture decision, queue and historic
 1. **Negative.** With the setting OFF:
    - **The recorder.** Open, scandir, listdir, stat and `os.walk` are wrapped **process-wide, not scoped to the fixture** (C-2), so a hardcoded real path is recorded too.
    - **Assert zero touches** on the planted fixture AND on both real roots, plus zero results for the planted values and the canary, and the coverage line reads OFF.
-   - **A static check** asserts that the two real-root literals appear in no file outside the class-6 module (C-2).
+   - **A static check (C-2, bounded by C-15).** Its population is the index package plus the class-6 module, never the repository. It allows **exactly one site**: the class-6 module's configuration constant. A repo-wide form would be red on day one against legitimate code. Measured at `origin/migration/aws-supabase` on 12-23, **7 non-document files, 10 lines**: `helsinki-disk-gauge:73`, `langston-index-guard`, `langston-selfmemory-backup` ×2, `langston_memory.py` ×2, `obj3_automem_hooks.py` ×2, `install-index-guard.sh`, `codex/coltrane-memory`. A fence that is red on day one gets narrowed until it is decorative. **Expected output, stated before it runs (`#744` rider):** `class-6 root literals: 1 site (class-6 module), 0 elsewhere in the index package`. It is run at the ref, and the output is quoted beside it. **It is written in Python, not shell:** Git Bash rewrites any argument that starts with `/` into a Windows path, so a shell `git grep` for these literals returns a false zero. That was measured on 12-23: zero hits until `MSYS_NO_PATHCONV=1`, with `helsinki-disk-gauge:73` as the positive control.
 2. **Positive control (C-1).** The same test with the setting ON, a stubbed `decision:` row, and the class-6 root pointed at the fixture. The recorder MUST record touches and the canary MUST be found. Otherwise a zero in test 1 cannot be told apart from a recorder that records nothing.
 3. **SSH stub (C-3).** The SSH and scp invoker is replaced by a stub that raises **unconditionally on any call**, with no host-string predicate. A predicate would pass code that goes by IP, and both cited scripts use `root@204.168.141.77`. With the setting OFF, the test asserts the stub was never entered.
 4. **Mutant.** Build the collector regardless of the setting. Test 1 must fail.
@@ -1053,7 +1055,7 @@ REVIEWER: claim-only · What states fit the capture decision, queue and historic
 
 **When Kyle says yes** (no design change):
 - **The pull:** the collector pulls the raw `.jsonl` over the existing root SSH read path, read-only, into the laptop's private raw store. Distilling and redacting happen on the laptop, exactly as for Codex (A61, A63). **Nothing is installed on Helsinki.**
-- **Size:** the initial pull is about 6.93 GB raw. At the last 14 days' rate it then grows by about 50 MB a day: (551,789,628 + 149,665,412) B / 14.
+- **Size (r4, one denominator per label, Langston note (i)):** under the class-6 predicate, the initial pull is 5,570,137,816 + 1,346,059,376 = 6,916,197,192 B (about 6.92 GB). The whole-root `*.jsonl` figure, 6.93 GB, is quoted only as "whole root". At the last 14 days' rate it then grows by about 50 MB a day: (551,789,628 + 149,665,412) B / 14.
 - **Route proof at switch time:** owner, reader, destination, cutoff, and the A64 completeness check. This is evidence gathered at switch time, not design.
 - **Before that, no file of theirs is opened.** The A62 sizes are filesystem metadata (count, bytes, mtime) measured on Helsinki on 2026-12-23.
 
@@ -1117,7 +1119,7 @@ A failure at any step publishes nothing, keeps the last good index, and the rece
 
 **It never carries a planted or real value.**
 
-**It also states, in words (C-6):** *G2 matches only the KNOWN layer-(c) list; a shapeless secret not on that list is invisible to it. G2 is a regression check, not a detector.*
+**It also states, in words (C-6):** *G2 and the index-only P4c match both test only against the KNOWN layer-(c) list; a shapeless secret not on that list is invisible to both. They are regression checks, not detectors.* (C-16: the shared-copy leg must not read as detection.) Langston's note on ask 1 applies: with the C-14 allowlist, the shared copy carries no snippet text at all, so P4c-for-shared is a second line behind the allowlist, kept because it is cheap.
 
 **And it asserts, per P3 fixture, that the producer reported `reachable: true` (C-9).** An unreachable value would be named in the redactor's header and silently skipped by layer (c), so the P3 pass would read as coverage it is not.
 
@@ -1137,7 +1139,7 @@ Each class is counted at the cutoff from a source the capture does not read. Eve
 | class | capture count | independent count |
 | --- | --- | --- |
 | Claude crew | archive per-folder receipt | the five project folders' own listing: file count, bytes and newest mtime |
-| Codex | session ids captured per role | **(i) the filesystem leg (C-11):** the role's `~/.codex/sessions` files and their header times, read independently of the capture (count, bytes, newest), the same leg the Claude-crew row has; every calendar day between a role's first and last header with zero files is listed as a silent day for review. **(ii)** per role-day: crew-switch orders, which carry role and timestamp (`_new_order`, `crew-switch.py:210-215`) — **but `_close` keeps only the last 30 orders and drops older ones silently** (`st['history'] = (st.get('history') or [])[-30:] + [o]`, `crew-switch.py:217-221`). So the order log is a retention ceiling, not a history: its state file is frozen at the cutoff with sha256, and the cap is stated beside every count (C-10). Today seq is 10 (S10), which is under 30. Then that role's Codex posts in the Discord inbox log, keyed on sender name. **The outbox fixes identity by folder for only two folders, `C:\DawnTrader-Codex` → "Codex" and `C:\DawnTraderV3-pm` → "PM Codex" (`IDENTITIES = {` at `codex-discord-outbox.py:54`, its two rows at `:55-56`).** For OLD, NEW, ANALYST and INFRA the sender name is the evidence, and every spelling a role used must be enumerated before it counts. **A role-day with a post or an order and no captured session covering that time is a named gap.** The order and post leg is a **lower bound, not a census**: a role-day with neither raises no expectation. That is why leg (i) exists. |
+| Codex | session ids captured per role | **(i) the filesystem leg (C-11):** the role's `~/.codex/sessions` files and their header times, read independently of the capture (count, bytes, newest), the same leg the Claude-crew row has; every calendar day between a role's first and last header with zero files is listed as a silent day for review. **(ii)** per role-day: crew-switch orders, which carry role and timestamp (`_new_order`, `crew-switch.py:210-215`) — **but `_close` keeps only the last 30 orders and drops older ones silently** (`st['history'] = (st.get('history') or [])[-30:] + [o]`, `crew-switch.py:217-221`). So the order log is a retention ceiling, not a history: its state file is frozen at the cutoff with sha256, and the cap is stated beside every count (C-10). **Whether the cap bit is derived from the frozen file** — oldest retained order against the cutoff window — never from a reported sequence number. (r4: the state file `/var/lib/crew-switch/state.json`, `crew-switch.py:26`, is not readable by the reviewer, so a reported "seq 10" was ruled on reported fact.) Then that role's Codex posts in the Discord inbox log, keyed on sender name. **The outbox fixes identity by folder for only two folders, `C:\DawnTrader-Codex` → "Codex" and `C:\DawnTraderV3-pm` → "PM Codex" (`IDENTITIES = {` at `codex-discord-outbox.py:54`, its two rows at `:55-56`).** For OLD, NEW, ANALYST and INFRA the sender name is the evidence, and every spelling a role used must be enumerated before it counts. **A role-day with a post or an order and no captured session covering that time is a named gap.** The order and post leg is a **lower bound, not a census**: a role-day with neither raises no expectation. That is why leg (i) exists. |
 | documents | indexed documents | `git ls-tree -r <cutoff>` over the approved roots |
 | commits | indexed commits | `git rev-list --count <ref-set>` |
 
@@ -1168,7 +1170,8 @@ Each class is counted at the cutoff from a source the capture does not read. Eve
    - **Raw destination:** inside the archive tree (ruled), with the invariant texts amended and the `codex-raw/` refusal in `dt_index.scan` and `dt_archive`, mutation-tested.
 7. **From A62 — class 6 OFF.**
    - The `reviewer_histories` setting, and `on` refusing without a `decision:` field.
-   - The folder predicate (C-13).
+   - The folder predicate (C-13), with `-root` and `-tmp` excluded as decided (r4).
+   - The static check: bounded population, one allowed site, expected output stated, Python not shell (C-15).
    - The tests: negative with a process-wide recorder plus the static literal check (C-2); positive control (C-1); an unconditional SSH stub (C-3); the mutant.
    - The coverage line.
    - No class-6 file is opened before Kyle's yes.
