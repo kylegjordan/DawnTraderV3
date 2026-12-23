@@ -1,0 +1,714 @@
+#!/usr/bin/env python3
+"""P10 measured replay: the follow-up's real startup, run against a sealed copy of its real inputs.
+
+Langston ruling (ii), Discord 1585249807642001419 (2026-12-23): take the measured replay and drop the
+synthetic rehearsal. This file replaces p10_rehearsal_driver.py and p10_rehearsal_fixture.py. No account
+is created: each arm runs as the follow-up's own service user, with the live store and its credentials
+made inaccessible and only that arm writable.
+
+Run as root on staging. Every command prints one JSON object per line and exits 0 done, 2 refused.
+  census                 our footprint (replay tree, custody, units, processes) and the live store's
+                         file names. Read-only.
+  setup --now UTC        check the pins, select the startup inputs with the production selectors,
+                         copy one coherent sealed cut, build three private arms with their manifests,
+                         start the anchor slice.
+  verify --arm X         every arm file against its manifest (size and SHA-256). Refuses on the first miss.
+  refusal-control        flips one byte of one arm-a input, shows verify refusing it, restores, re-verifies.
+  run --arm X            one transient 512 MiB unit running the reviewed startup runner on that arm.
+  teardown               stops our units, removes the replay tree, and proves absence beside a
+                         known-present control for every lookup. Runs on its own from any state.
+  --dry-run              (before the command) prints every mutation instead of making it. setup and
+                         teardown take a census before and after and refuse if our footprint changed.
+
+PRE-REGISTERED, written before any run (Langston condition 2):
+  The deciding counter is the delta of memory.events oom_kill on the replay slice across one arm.
+  memory.events is hierarchical, so a kill is still counted after the arm's own cgroup is gone.
+  Supporting evidence: the memory.stat workingset_refault_anon and pgmajfault deltas on the same slice,
+  and the startup marks the runner's sampler recorded with its cgroup counters at each mark.
+  Never an end-of-run gauge.
+    A  installed code, full inputs              expect oom_kill delta >= 1. The harm reproduced: the
+                                                positive control.
+    B  installed code, last_seen 1 entry in 10  if last_seen's size is what kills: oom_kill delta 0, all 15
+                                                marks, exit 0. A kill here says the size of last_seen alone is
+                                                not the cause. load_state stays a hypothesis until A and B
+                                                separate (condition 2).
+    C  candidate store.py, full inputs          the install arm: oom_kill delta 0, all 15 marks, exit 0.
+  The runner exits 0 only when its own receipt holds all 15 marks and a clean sampler stop.
+  NOT RE-READ: that memory.stat's refault and major-fault counters keep a removed child's share on this
+  kernel. The deciding counter, oom_kill, is in memory.events, which is hierarchical here (no
+  memory_localevents on the cgroup2 mount).
+  If A does not kill, the run establishes nothing about B or C, and the verdict says so.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import pwd
+import re
+import shutil
+import subprocess
+import sys
+from datetime import datetime, timezone
+
+REPLAY = Path("/var/lib/token-watch-p10-replay")   # replay_followup_startup.py refuses any other root
+LIVE = Path("/var/lib/token-watch")
+INSTALLED = Path("/opt/token-watch")
+CUSTODY = Path("/root/ic_p10m")                    # pinned tool copies in, counter receipts out
+USER = "tokenwatch"                                 # the follow-up unit's User= and Group=
+SLICE = "system-tw10replay.slice"
+ANCHOR = "token-watch-p10-replay-anchor.service"
+UNIT_PREFIX = "token-watch-p10-replay-"
+MEMORY_MAX = 512 * 1024 * 1024                      # the follow-up unit's MemoryMax=512M; the runner checks it
+KEEP_EVERY = 10
+RUNNER = "tools/replay_followup_startup.py"
+SAMPLER = "tools/measure_followup_memory.py"
+CANDIDATE = "store.candidate.py"
+PINS = {  # SHA-256 of the file bytes
+    ("installed", "store.py"): "caafad7a479115d302693512ea495d2d4648ad5fa4e44d08ea7cb31a5ea8d49a",      # blob 112998b3, rollback
+    ("installed", "follow_up.py"): "ddcb59be6b521a01680d1e3e4d9ba0e92d85cfcfc5c517ea874c20c0f4c94a03",  # = 136e8c093
+    ("custody", RUNNER): "a83646c2f075126fd1877ed8114a59a5a85bb14467c0cb36bf2be598ebc6f744",           # 136e8c093
+    ("custody", SAMPLER): "90efce796a2b7ca7cfa6dfab2d3278cf7b3bf07079b1df6ca1de49aaca977519",          # 136e8c093
+    ("custody", CANDIDATE): "45c995f931b445a4772e8a5225f7007000bb3a1d09a630ee5ca109ad3a361213",        # blob 5dda3764, 376b92054
+}
+ARMS = {"a": ("installed", False), "b": ("installed", True), "c": ("candidate", False)}
+STARTUP_MARKS = 15
+LIVE_DENY = ("/var/lib/token-watch", "/etc/token-watch")
+STAT_KEYS = ("workingset_refault_anon", "pgmajfault")
+STATE_ORDER = ("budget", "inclusion", "closed_months", "journal_cursors", "follow_up_cursor")
+SELECT = r'''
+import json, os, sys
+from datetime import datetime
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import follow_up, store
+now = datetime.fromisoformat(sys.argv[2])
+root = Path(os.environ["TOKEN_WATCH_ROOT"])
+exp = {"state/last_seen.json", "dead/dead.jsonl"}
+exp |= {f"state/{n}.json" for n in ("budget", "inclusion", "closed_months", "journal_cursors", "follow_up_cursor")}
+journals = [follow_up.budget.journal_path(now)]
+journals.extend(f"{store.STATE_DIR}/{store.JOURNAL_PREFIX}{m}{store.JOURNAL_SUFFIX}" for m in store.closed_journal_months(now))
+buckets = [store.due_path(h) for h in follow_up._buckets_to_read(now)]
+exp.update(Path(p).relative_to(root).as_posix() for p in journals + buckets)
+print(json.dumps(sorted(exp)))
+'''  # the same expressions as replay_followup_startup.validate_manifest, so the runner re-derives this set
+DRY = False
+
+
+def say(event, **fields):
+    print(json.dumps({"event": event, **fields}, sort_keys=True, default=str), flush=True)
+
+
+def refuse(reason):
+    say("refused", reason=reason)
+    sys.exit(2)
+
+
+def act(desc, fn, *args, **kwargs):
+    if DRY:
+        say("dry", action=desc)
+        return None
+    return fn(*args, **kwargs)
+
+
+def sh(*cmd, check=True):
+    p = subprocess.run(cmd, capture_output=True, text=True)
+    if check and p.returncode:
+        refuse("%s exited %d: %s" % (cmd[0], p.returncode, p.stderr.strip()[:300]))
+    return p
+
+
+def sha_file(path, drop=True):
+    h, n = hashlib.sha256(), 0
+    with open(path, "rb") as fh:
+        while chunk := fh.read(1 << 20):
+            h.update(chunk)
+            n += len(chunk)
+        if drop:
+            os.posix_fadvise(fh.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+    return n, h.hexdigest()
+
+
+def settle(fo, fi=None):
+    """Write the copy out and drop both from the page cache, so every arm starts equally cold."""
+    fo.flush()
+    os.fdatasync(fo.fileno())
+    os.posix_fadvise(fo.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+    if fi is not None:
+        os.posix_fadvise(fi.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+
+
+def tokenwatch():
+    rec = pwd.getpwnam(USER)
+    return rec.pw_uid, rec.pw_gid
+
+
+# ---------- census ----------
+
+def our_units():
+    out = sh("systemctl", "list-units", "--all", "--plain", "--no-legend", "--full",
+             UNIT_PREFIX + "*", SLICE, check=False).stdout
+    return sorted(line.split()[0] for line in out.splitlines() if line.strip())
+
+
+def replay_procs():
+    return sh("pgrep", "-a", "-f", "replay_followup_startup", check=False).stdout.strip().splitlines()
+
+
+def tree(root):
+    if not root.exists():
+        return None
+    out = {}
+    for base, _dirs, files in os.walk(root):
+        for name in files:
+            p = Path(base) / name
+            st = p.lstat()
+            out[str(p.relative_to(root))] = [st.st_size, st.st_uid, oct(st.st_mode & 0o7777)]
+    return out
+
+
+def census():
+    live = {d: sorted(os.listdir(LIVE / d)) for d in ("state", "dead")}
+    live["due_files"] = len(os.listdir(LIVE / "due"))
+    return {"replay": tree(REPLAY), "custody": tree(CUSTODY), "units": our_units(),
+            "procs": replay_procs(), "live": live}
+
+
+def footprint(c):
+    return {k: c[k] for k in ("replay", "custody", "units", "procs")}
+
+
+def summarise(c):
+    fp = json.dumps(footprint(c), sort_keys=True).encode()
+    return {"replay_files": None if c["replay"] is None else len(c["replay"]),
+            "custody_files": None if c["custody"] is None else len(c["custody"]),
+            "units": c["units"], "procs": c["procs"], "footprint_sha256": hashlib.sha256(fp).hexdigest(),
+            "live_state_names": len(c["live"]["state"]), "live_due_files": c["live"]["due_files"]}
+
+
+def compare_census(before, after):
+    """Our footprint must be identical; live-store name changes are printed, never ours to explain away."""
+    if footprint(before) != footprint(after):
+        refuse("dry-run changed our footprint: %s" % json.dumps(
+            {k: [before[k], after[k]] for k in footprint(before) if before[k] != after[k]})[:600])
+    changed = {d: sorted(set(before["live"][d]) ^ set(after["live"][d])) for d in ("state", "dead")}
+    say("census-unchanged", before=summarise(before), after=summarise(after), live_name_changes=changed,
+        live_due_files=[before["live"]["due_files"], after["live"]["due_files"]])
+
+
+# ---------- pins and selection ----------
+
+def check_pins():
+    for (where, rel), pin in PINS.items():
+        path = (INSTALLED if where == "installed" else CUSTODY / "src") / rel
+        if not path.is_file() or sha_file(path, drop=False)[1] != pin:
+            refuse("%s %s does not match its pin" % (where, rel))
+    say("pins", checked=len(PINS))
+
+
+def select_inputs(now_iso, root=LIVE):
+    """The runner's own selectors, run as the service user with no write access needed: store and
+    follow_up do nothing at import (store.ensure_dirs is only called, never run at import)."""
+    p = sh("runuser", "-u", USER, "--", "env", "-i", "TOKEN_WATCH_ROOT=%s" % root, "PATH=/usr/bin:/bin",
+           "/usr/bin/python3", "-B", "-E", "-s", "-c", SELECT, str(INSTALLED), now_iso)
+    rels = json.loads(p.stdout)
+    for rel in rels:
+        if not re.fullmatch(r"(state|dead|due)/[A-Za-z0-9_.:+-]+", rel):
+            refuse("unexpected selected input %r" % rel)
+    return rels
+
+
+def prefix_sha(path, n):
+    h, left = hashlib.sha256(), n
+    with open(path, "rb") as fh:
+        while left and (chunk := fh.read(min(1 << 20, left))):
+            h.update(chunk)
+            left -= len(chunk)
+        os.posix_fadvise(fh.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+    return h.hexdigest() if left == 0 else None
+
+
+def copy_coherent(src, dst):
+    """One coherent copy of a live file. A .json state file must not change during the copy. An
+    append-only .jsonl may grow: then exactly the bytes present at the first stat are copied, which must
+    end on a whole line. Size and mtime alone cannot show a same-size rewrite inside one timestamp tick
+    (measured by the self-test), so the source's first n bytes are read again and must hash the same."""
+    for _attempt in range(3):
+        st0 = os.stat(src)
+        h, n = hashlib.sha256(), 0
+        with open(src, "rb") as fi, open(dst, "xb") as fo:
+            left = st0.st_size
+            while left and (chunk := fi.read(min(1 << 20, left))):
+                fo.write(chunk)
+                h.update(chunk)
+                n += len(chunk)
+                left -= len(chunk)
+                last = chunk[-1:]
+            settle(fo, fi)
+        st1 = os.stat(src)
+        same_file = (n == st0.st_size and st1.st_ino == st0.st_ino
+                     and prefix_sha(src, n) == h.hexdigest())
+        if same_file and (st1.st_size, st1.st_mtime_ns) == (st0.st_size, st0.st_mtime_ns):
+            return n, h.hexdigest(), False
+        if same_file and src.suffix == ".jsonl" and st1.st_size > st0.st_size and (n == 0 or last == b"\n"):
+            return n, h.hexdigest(), True
+        os.unlink(dst)
+    refuse("%s kept changing during the copy" % src)
+
+
+def keep_one_in(src, dst, every):
+    """Stream last_seen.json and keep entries 1, 1+every, 1+2*every ... without loading the file.
+    Memory stays near one read chunk; the file is never parsed whole."""
+    dec = json.JSONDecoder()
+    state = {"buf": "", "pos": 0}
+    rows_in = rows_out = 0
+    with open(src, encoding="utf-8") as fi, open(dst, "x", encoding="utf-8") as fo:
+        def fill():
+            chunk = fi.read(1 << 20)
+            state["buf"] = state["buf"][state["pos"]:] + chunk
+            state["pos"] = 0
+            if len(state["buf"]) > 64 << 20:
+                refuse("a last_seen entry is larger than 64 MiB")
+            return bool(chunk)
+
+        def peek():
+            while True:
+                buf, pos = state["buf"], state["pos"]
+                while pos < len(buf) and buf[pos] in " \t\r\n":
+                    pos += 1
+                state["pos"] = pos
+                if pos < len(buf):
+                    return buf[pos]
+                if not fill():
+                    return ""
+
+        def take(kind):
+            peek()
+            while True:
+                try:
+                    value, end = dec.raw_decode(state["buf"], state["pos"])
+                except json.JSONDecodeError:
+                    if not fill():
+                        refuse("last_seen ended inside a value")
+                    continue
+                if not isinstance(value, kind):
+                    refuse("last_seen holds an unexpected %s" % type(value).__name__)
+                state["pos"] = end
+                return value
+
+        def expect(ch):
+            if peek() != ch:
+                refuse("last_seen: expected %r" % ch)
+            state["pos"] += 1
+
+        expect("{")
+        fo.write("{")
+        if peek() == "}":
+            refuse("last_seen is empty")
+        while True:
+            key = take(str)
+            expect(":")
+            value = take(dict)
+            if rows_in % every == 0:
+                fo.write((", " if rows_out else "") + json.dumps(key) + ": " + json.dumps(value))
+                rows_out += 1
+            rows_in += 1
+            nxt = peek()
+            state["pos"] += 1
+            if nxt == "}":
+                break
+            if nxt != ",":
+                refuse("last_seen: unexpected %r after an entry" % nxt)
+        if peek() != "":
+            refuse("last_seen has trailing content")
+        fo.write("}")
+        settle(fo, fi)
+    n, digest = sha_file(dst)
+    return n, digest, rows_in, rows_out
+
+
+# ---------- setup ----------
+
+def parse_now(text):
+    now = datetime.fromisoformat(text)
+    if now.utcoffset() is None:
+        refuse("--now needs an offset")
+    now = now.astimezone(timezone.utc)
+    if now.isoformat() != text:
+        refuse("--now must be written as %s" % now.isoformat())
+    age = (datetime.now(timezone.utc) - now).total_seconds()
+    if not 0 <= age <= 600:
+        refuse("--now must be within the last ten minutes (age %d s)" % age)
+    return text
+
+
+def guard_window():
+    minute = datetime.now(timezone.utc).minute
+    if not 15 <= minute < 40:
+        refuse("run only between :15 and :40, clear of the follow-up (:00-:05) and summary (:12) runs")
+    if sh("systemctl", "is-active", "token-watch-followup.service", check=False).stdout.strip() == "active":
+        refuse("the live follow-up is running")
+
+
+def build_src(code):
+    dst = REPLAY / ("src-" + code)
+    shutil.copytree(INSTALLED, dst, ignore=shutil.ignore_patterns("__pycache__", "INSTALLED*"))
+    for rel in (RUNNER, SAMPLER):
+        shutil.copyfile(CUSTODY / "src" / rel, dst / rel)
+    if code == "candidate":
+        shutil.copyfile(CUSTODY / "src" / CANDIDATE, dst / "store.py")
+    for base, dirs, files in os.walk(dst):
+        os.chmod(base, 0o755)
+        for name in files:
+            os.chmod(Path(base) / name, 0o644)
+    want = {"store.py": PINS[("custody", CANDIDATE)] if code == "candidate" else PINS[("installed", "store.py")],
+            "follow_up.py": PINS[("installed", "follow_up.py")],
+            RUNNER: PINS[("custody", RUNNER)], SAMPLER: PINS[("custody", SAMPLER)]}
+    for rel, pin in want.items():
+        if sha_file(dst / rel, drop=False)[1] != pin:
+            refuse("src-%s %s does not match its pin" % (code, rel))
+
+
+def build_arm(arm, now_iso, seal):
+    code, cut = ARMS[arm]
+    uid, gid = tokenwatch()
+    base = REPLAY / ("arm-" + arm)
+    os.mkdir(base, 0o700)
+    for d in ("state", "dead", "due"):
+        os.mkdir(base / d, 0o700)
+    files, rows = {}, None
+    for rel, rec in seal.items():
+        if rec is None:
+            files[rel] = None
+            continue
+        if cut and rel == "state/last_seen.json":
+            n, digest, rows_in, rows_out = keep_one_in(REPLAY / "seal" / rel, base / rel, KEEP_EVERY)
+            rows = {"rows_in": rows_in, "rows_out": rows_out}
+        else:
+            with open(REPLAY / "seal" / rel, "rb") as fi, open(base / rel, "xb") as fo:
+                shutil.copyfileobj(fi, fo, 1 << 20)
+                settle(fo, fi)
+            n, digest = rec["bytes"], rec["sha256"]
+        files[rel] = {"bytes": n, "sha256": digest}
+    for p in [base, *(base / d for d in ("state", "dead", "due"))]:
+        os.chown(p, uid, gid)
+    for rel, rec in files.items():
+        if rec is not None:
+            os.chown(base / rel, uid, gid)
+            os.chmod(base / rel, 0o600)
+    blob = json.dumps({"utc": now_iso, "files": files}, sort_keys=True).encode()
+    if len(blob) > 65536:
+        refuse("arm %s manifest is %d bytes; the runner reads at most 65536" % (arm, len(blob)))
+    manifest = REPLAY / ("arm-%s.manifest.json" % arm)
+    with open(manifest, "xb") as fh:
+        fh.write(blob)
+    os.chmod(manifest, 0o644)
+    say("arm-built", arm=arm, code=code, files=sum(r is not None for r in files.values()),
+        bytes=sum(r["bytes"] for r in files.values() if r), manifest_sha256=hashlib.sha256(blob).hexdigest(),
+        last_seen_cut=rows)
+    return hashlib.sha256(blob).hexdigest()
+
+
+def cmd_setup(a):
+    if os.geteuid() != 0:
+        refuse("run as root")
+    before = census()
+    if REPLAY.exists():
+        refuse("the replay root already exists: %s" % REPLAY)
+    if our_units():
+        refuse("replay units are already loaded: %s" % our_units())
+    now_iso = parse_now(a.now)
+    if not DRY:
+        guard_window()
+    check_pins()
+    rels = select_inputs(now_iso)
+    present = {rel: (LIVE / rel).stat().st_size for rel in rels if (LIVE / rel).is_file()}
+    for rel in rels:
+        if (LIVE / rel).is_symlink() or ((LIVE / rel).exists() and not (LIVE / rel).is_file()):
+            refuse("selected input %s is not a regular file" % rel)
+    if not {"state/last_seen.json", "dead/dead.jsonl"} <= set(present):
+        refuse("a required input is missing from the live store")
+    need = 4 * sum(present.values()) + (5 << 30)
+    free = shutil.disk_usage(REPLAY.parent).free
+    say("selected", inputs=len(rels), present=len(present), bytes=sum(present.values()), disk_free=free, disk_need=need)
+    if free < need:
+        refuse("not enough free disk")
+    order = sorted(present, key=lambda r: (r == "state/last_seen.json", not r.endswith(".json"),
+                                           STATE_ORDER.index(r[6:-5]) if r[6:-5] in STATE_ORDER else 9, r))
+    seal = {rel: None for rel in rels}
+
+    def make_seal():
+        _uid, gid = tokenwatch()
+        os.mkdir(REPLAY, 0o711)
+        for d in ("seal", "seal/state", "seal/dead", "seal/due"):
+            os.mkdir(REPLAY / d, 0o750)
+            os.chown(REPLAY / d, 0, gid)   # the service user re-runs the selectors on the seal; no write
+        prefixes = []
+        for rel in order:   # state .json first, so a budget offset never points past its journal's copy
+            n, digest, prefix = copy_coherent(LIVE / rel, REPLAY / "seal" / rel)
+            seal[rel] = {"bytes": n, "sha256": digest}
+            os.chown(REPLAY / "seal" / rel, 0, gid)
+            os.chmod(REPLAY / "seal" / rel, 0o640)
+            if prefix:
+                prefixes.append(rel)
+        again = select_inputs(now_iso, REPLAY / "seal")
+        if again != rels:
+            refuse("the sealed cut selects different inputs from the live store: %s" % sorted(set(again) ^ set(rels))[:5])
+        say("sealed", files=len(order), bytes=sum(r["bytes"] for r in seal.values() if r), append_prefixes=prefixes,
+            reselected_identical=True)
+
+    act("create %s (0711) and copy %d live inputs, %d bytes, into seal/ (root:%s 0750)"
+        % (REPLAY, len(order), sum(present.values()), USER), make_seal)
+    for code in ("installed", "candidate"):
+        act("build %s/src-%s from %s plus the pinned tools" % (REPLAY, code, INSTALLED), build_src, code)
+    manifests = {}
+    for arm in ARMS:
+        manifests[arm] = act("build arm %s (%s code, last_seen %s) owned by %s 0700 with its manifest"
+                             % (arm, ARMS[arm][0], "1 in %d" % KEEP_EVERY if ARMS[arm][1] else "whole", USER),
+                             build_arm, arm, now_iso, seal)
+    act("start %s in %s (sleep, 16M, user nobody) so the slice and its counters outlive each arm" % (ANCHOR, SLICE),
+        sh, "systemd-run", "--unit=" + ANCHOR, "--slice=" + SLICE, "--property=MemoryMax=16M",
+        "--property=User=nobody", "/usr/bin/sleep", "infinity")
+    if DRY:
+        compare_census(before, census())
+        return
+    receipt = {"now": now_iso, "inputs": seal, "manifests": manifests}
+    write_receipt("setup", receipt)
+    say("setup-done", now=now_iso, manifests=manifests, census=summarise(census()))
+
+
+def write_receipt(name, body):
+    (CUSTODY / "receipts").mkdir(mode=0o700, exist_ok=True)
+    with open(CUSTODY / "receipts" / ("%s-%s.json" % (name, datetime.now(timezone.utc).strftime("%H%M%S"))), "x") as fh:
+        json.dump(body, fh, sort_keys=True)
+
+
+# ---------- verify and the refusal control ----------
+
+def cmd_verify(a):
+    arm = a.arm
+    base = REPLAY / ("arm-" + arm)
+    uid, _gid = tokenwatch()
+    manifest = REPLAY / ("arm-%s.manifest.json" % arm)
+    try:
+        files = json.loads(manifest.read_bytes())["files"]
+    except (OSError, ValueError, KeyError) as exc:
+        refuse("arm %s: unreadable manifest (%s)" % (arm, type(exc).__name__))
+    st = base.lstat()
+    if st.st_uid != uid or st.st_mode & 0o7777 != 0o700:
+        refuse("arm %s: the arm directory is not %s 0700" % (arm, USER))
+    actual = {p.relative_to(base).as_posix() for d in ("state", "dead", "due") for p in (base / d).iterdir()}
+    present = {rel for rel, rec in files.items() if rec is not None}
+    if actual != present:
+        refuse("arm %s: files differ from the manifest: %s" % (arm, sorted(actual ^ present)[:5]))
+    for rel in sorted(present):
+        p = base / rel
+        st = p.lstat()
+        if not p.is_file() or p.is_symlink() or st.st_uid != uid or st.st_mode & 0o7777 != 0o600:
+            refuse("arm %s: %s is not a private regular file" % (arm, rel))
+        if st.st_size != files[rel]["bytes"]:
+            refuse("arm %s: %s size mismatch" % (arm, rel))
+        if sha_file(p)[1] != files[rel]["sha256"]:
+            refuse("arm %s: %s sha256 mismatch" % (arm, rel))
+    say("verified", arm=arm, files=len(present))
+
+
+def cmd_refusal_control(_a):
+    files = json.loads((REPLAY / "arm-a.manifest.json").read_bytes())["files"]
+    rel = "state/closed_months.json" if files.get("state/closed_months.json") else \
+        next(r for r in sorted(files) if files[r] and r.startswith("state/") and files[r]["bytes"] < 1 << 20)
+    path = REPLAY / "arm-a" / rel
+    expected = "arm a: %s sha256 mismatch" % rel
+    say("expect", command="verify --arm a", exit=2, reason=expected)
+    original = path.read_bytes()
+    if not original:
+        refuse("%s is empty; pick another file" % rel)
+    mutated = original[:-1] + bytes([original[-1] ^ 0x01])   # same size, so only the hash can catch it
+
+    def write(data):
+        with open(path, "r+b") as fh:
+            fh.write(data)
+            fh.truncate()
+
+    act("flip the last byte of arm-a/%s (same size)" % rel, write, mutated)
+    if DRY:
+        return
+    me = [sys.executable, "-B", os.path.abspath(__file__)]
+    try:
+        bad = subprocess.run(me + ["verify", "--arm", "a"], capture_output=True, text=True)
+    finally:
+        write(original)
+    got = json.loads(bad.stdout.strip().splitlines()[-1]) if bad.stdout.strip() else {}
+    good = subprocess.run(me + ["verify", "--arm", "a"], capture_output=True, text=True)
+    ok = bad.returncode == 2 and got.get("reason") == expected and good.returncode == 0
+    say("refusal-control", mutated_exit=bad.returncode, mutated_reason=got.get("reason"),
+        restored_exit=good.returncode, matched_expectation=ok)
+    if not ok:
+        refuse("the refusal control did not behave as stated")
+
+
+# ---------- run ----------
+
+def slice_counters():
+    cg = sh("systemctl", "show", "-p", "ControlGroup", "--value", SLICE).stdout.strip()
+    if not cg:
+        refuse("%s has no cgroup; is the anchor running?" % SLICE)
+    base = Path("/sys/fs/cgroup") / cg.lstrip("/")
+    events = dict(line.split() for line in (base / "memory.events").read_text().splitlines())
+    stat = dict(line.split() for line in (base / "memory.stat").read_text().splitlines())
+    return {"oom_kill": int(events["oom_kill"]), "oom": int(events["oom"]), "max": int(events["max"]),
+            **{k: int(stat[k]) for k in STAT_KEYS}}
+
+
+def read_marks(path):
+    marks, last, peak, refused = [], None, 0, None
+    try:
+        with open(path, encoding="utf-8") as fh:
+            for line in fh:
+                row = json.loads(line)
+                last = row
+                peak = max(peak, row.get("memory_peak") or 0)
+                if row.get("kind") == "mark" and row.get("stage") != "refused":
+                    marks.append(row.get("stage"))
+                elif row.get("kind") == "mark":
+                    refused = row.get("error")
+    except FileNotFoundError:
+        return {"rows": 0}
+    except ValueError:
+        pass   # a row torn by the kill ends the read; what came before it stands
+    return {"marks": marks, "refused": refused, "last_kind": last and last.get("kind"), "last_events": last and last.get("events"),
+            "last_rss_kib": last and last.get("ru_maxrss_kib"), "peak_bytes": peak}
+
+
+def cmd_run(a):
+    arm = a.arm
+    if os.geteuid() != 0:
+        refuse("run as root")
+    guard_window()
+    if sh("systemctl", "is-active", ANCHOR, check=False).stdout.strip() != "active":
+        refuse("the anchor is not running")
+    busy = [u for u in our_units() if u not in (ANCHOR, SLICE)
+            and sh("systemctl", "is-active", u, check=False).stdout.strip() in ("active", "activating")]
+    if busy:
+        refuse("another arm is running: %s" % busy)
+    if (REPLAY / ("arm-" + arm) / "startup.jsonl").exists():
+        refuse("arm %s has already run; each arm runs once" % arm)
+    cmd_verify(a)
+    manifest = REPLAY / ("arm-%s.manifest.json" % arm)
+    digest = hashlib.sha256(manifest.read_bytes()).hexdigest()
+    now_iso = json.loads(manifest.read_bytes())["utc"]
+    unit = "%s%s-%s.service" % (UNIT_PREFIX, arm, os.urandom(4).hex())
+    base = REPLAY / ("arm-" + arm)
+    src = REPLAY / ("src-" + ARMS[arm][0])
+    props = ["Type=exec", "ExitType=main", "Restart=no", "User=" + USER, "Group=" + USER,
+             "MemoryAccounting=yes", "MemoryMax=%d" % MEMORY_MAX, "RuntimeMaxSec=600",
+             "PrivateNetwork=yes", "RestrictAddressFamilies=AF_UNIX", "PrivateTmp=yes", "PrivateDevices=yes",
+             "NoNewPrivileges=yes", "ProtectSystem=strict", "ProtectHome=yes",
+             "InaccessiblePaths=" + " ".join(list(LIVE_DENY) + [str(REPLAY / "seal")]
+                                             + [str(REPLAY / ("arm-" + o)) for o in ARMS if o != arm]),
+             "ReadWritePaths=%s" % base, "StandardInput=null",
+             "StandardOutput=file:%s/stdout.log" % base, "StandardError=file:%s/stderr.log" % base]
+    cmd = ["systemd-run", "--wait", "--unit=" + unit, "--slice=" + SLICE]
+    cmd += ["--property=" + p for p in props]
+    cmd += ["/usr/bin/python3", "-B", "-E", "-s", str(src / RUNNER), "--scratch", str(base), "--now", now_iso,
+            "--manifest", str(manifest), "--manifest-sha256", digest]
+    before = slice_counters()
+    say("run-start", arm=arm, unit=unit, code=ARMS[arm][0], counters=before)
+    if DRY:
+        say("dry", action=" ".join(cmd))
+        return
+    p = subprocess.run(cmd, capture_output=True, text=True)
+    after = slice_counters()
+    out = p.stdout + p.stderr
+    result = re.search(r"Finished with result: (\S+)", out)
+    main = re.search(r"Main processes terminated with: (\S+)", out)
+    delta = {k: after[k] - before[k] for k in before}
+    marks = read_marks(base / "startup.jsonl")
+    n_marks = len(marks.get("marks", []))
+    verdict = {"a": ("PASS" if delta["oom_kill"] >= 1 else "VOID: the harm did not reproduce; B and C establish nothing"),
+               "b": "no kill, complete" if delta["oom_kill"] == 0 and n_marks == STARTUP_MARKS and p.returncode == 0 else
+                    "killed or incomplete after %s" % (marks.get("marks") or ["nothing"])[-1],
+               "c": ("PASS" if delta["oom_kill"] == 0 and n_marks == STARTUP_MARKS and p.returncode == 0 else "FAIL")}[arm]
+    body = {"arm": arm, "unit": unit, "code": ARMS[arm][0], "systemd_run_exit": p.returncode,
+            "result": result and result.group(1), "main": main and main.group(1), "slice_delta": delta,
+            "marks_reached": n_marks, "last_mark": (marks.get("marks") or [None])[-1], "sampler": marks,
+            "verdict": verdict, "stderr_tail": (base / "stderr.log").read_text(errors="replace")[-300:]
+            if (base / "stderr.log").exists() else None}
+    write_receipt("run-" + arm, body)
+    say("run-done", **body)
+
+
+# ---------- teardown ----------
+
+def listed(name):
+    out = sh("systemctl", "list-units", "--all", "--plain", "--no-legend", "--full", name, check=False).stdout
+    return any(line.split()[0] == name for line in out.splitlines() if line.strip())
+
+
+def lookups():
+    """Each lookup beside the same lookup on a known-present object. A slice is never "not-found" to
+    systemctl show (any slice name loads on demand, measured 2026-12-23), so the slice is looked up by
+    its cgroup directory and by the unit list instead."""
+    def load(unit):
+        return sh("systemctl", "show", "-p", "LoadState", "--value", unit, check=False).stdout.strip()
+    cg = Path("/sys/fs/cgroup/system.slice")
+    return {"slice_cgroup": (cg / SLICE).exists(), "control_cgroup": cg.is_dir(),
+            "slice_listed": listed(SLICE), "control_listed": listed("token-watch-followup.timer"),
+            "anchor": load(ANCHOR), "control_unit": load("token-watch-followup.timer"),
+            "replay_root": REPLAY.exists(), "control_path": LIVE.exists(),
+            "replay_procs": replay_procs(),
+            "control_procs": bool(sh("pgrep", "-x", "sshd", check=False).stdout.strip()),
+            "units": our_units()}
+
+
+def cmd_teardown(_a):
+    if os.geteuid() != 0:
+        refuse("run as root")
+    before = census()
+    say("teardown-present", **lookups())
+    for unit in our_units():
+        if unit != SLICE:
+            act("stop " + unit, sh, "systemctl", "stop", unit, check=False)
+            act("reset-failed " + unit, sh, "systemctl", "reset-failed", unit, check=False)
+    act("stop " + SLICE, sh, "systemctl", "stop", SLICE, check=False)
+    if REPLAY.exists():
+        act("remove " + str(REPLAY), shutil.rmtree, REPLAY)
+    if DRY:
+        compare_census(before, census())
+        return
+    after = lookups()
+    controls = (after["control_unit"] == "loaded" and after["control_path"] and after["control_procs"]
+                and after["control_cgroup"] and after["control_listed"])
+    clean = (not after["slice_cgroup"] and not after["slice_listed"] and after["anchor"] == "not-found"
+             and not after["replay_root"] and not after["replay_procs"] and not after["units"])
+    say("teardown-proof", controls_present=controls, clean=clean, **after)
+    write_receipt("teardown", after)
+    if not (controls and clean):
+        refuse("teardown incomplete or a control failed: report to PM before anything else")
+
+
+def main():
+    global DRY
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--dry-run", action="store_true")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("census")
+    p = sub.add_parser("setup")
+    p.add_argument("--now", required=True)
+    for name in ("verify", "run"):
+        sub.add_parser(name).add_argument("--arm", choices=sorted(ARMS), required=True)
+    sub.add_parser("refusal-control")
+    sub.add_parser("teardown")
+    a = ap.parse_args()
+    DRY = a.dry_run
+    if a.cmd == "census":
+        c = census()
+        say("census", **summarise(c))
+        return
+    {"setup": cmd_setup, "verify": cmd_verify, "run": cmd_run,
+     "refusal-control": cmd_refusal_control, "teardown": cmd_teardown}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    main()
