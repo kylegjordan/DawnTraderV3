@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""ci_redact — B-CONVERSATION-INDEX: the INDEX-ONLY redaction pass, run AFTER the existing redactor.
+
+The existing `dt_transcript.Redactor` is reused UNCHANGED (scope OBJ-4: changing it would change the Claude archive).
+Its own header lists what it misses. This pass covers two of those, for the index only (pre-audit A63):
+  P4a  a secret after a command-line flag, `--password <v>`, `--token <v>`, `-p <v>` (also `--password=<v>`):
+       the value is replaced by `[REDACTED flag:<flag>]`. Applied to every passage.
+  P4c  (a) the glued form `-p<v>`, and (b) a listed shapeless value of 6 or more characters (the redactor's layer (c)
+       is blind under 12). Langston ask 1: a REGISTERED MISS for the private index, but the shared (git-public) copy
+       must catch both before it ships, so `shared_leaks` is run on every shared-copy row and a hit refuses the build.
+`hmac_hits` is also the G2 scan of the planted-secret gate.
+
+STATED LIMIT (C-6, C-16): the 6-or-more-character match and G2 test only against the KNOWN layer-(c) list. A shapeless
+secret that is not on that list is invisible to both. They are regression checks, not detectors.
+"""
+import hashlib
+import hmac
+import re
+
+FLAG_NAMES = r"password|passwd|pass|token|secret|api-key|apikey|access-key|auth"
+FLAG = re.compile(r"(?P<flag>(?<![\w-])--(?:%s))(?P<sep>[ \t]+|=)(?P<val>[^\s\"']+|\"[^\"\n]*\"|'[^'\n]*')"
+                  % FLAG_NAMES, re.IGNORECASE)
+SHORT_P = re.compile(r"(?P<flag>(?<![\w-])-p)(?P<sep>[ \t]+)(?P<val>[^\s\"'-][^\s\"']*)")
+GLUED_P = re.compile(r"(?<![\w-])-p(?P<val>[^\s\"'=-][^\s\"']{3,})")
+TOKEN6 = re.compile(r"[A-Za-z0-9_\-+/=.]{6,}")
+
+
+def flag_pass(text, counts=None):
+    """P4a, for every passage."""
+    counts = {} if counts is None else counts
+
+    def hit(m):
+        k = "flag:" + m.group("flag").lstrip("-").lower()
+        counts[k] = counts.get(k, 0) + 1
+        return m.group("flag") + m.group("sep") + "[REDACTED %s]" % k
+    text = FLAG.sub(hit, text or "")
+    return SHORT_P.sub(hit, text)
+
+
+def hmac_hits(text, redactor, min_len=6):
+    """Names of layer-(c) list entries whose value appears in `text` as a token of `min_len`+ characters, whole or
+    behind any `=` of the token. Uses the redactor's own loaded list and key; returns [] when layer (c) is off."""
+    by_len, key = getattr(redactor, "by_len", None), getattr(redactor, "key", None)
+    if not by_len or not key:
+        return []
+    found = []
+    for m in TOKEN6.finditer(text or ""):
+        t = m.group(0)
+        cands = [t, t[:-1] if t.endswith(".") else None] + [t[i + 1:] for i, ch in enumerate(t) if ch == "="]
+        for c in cands:
+            if c and len(c) >= min_len and len(c) in by_len:
+                n = by_len[len(c)].get(hmac.new(key, c.encode("utf-8"), hashlib.sha256).hexdigest())
+                if n:
+                    found.append(n)
+    return found
+
+
+def shared_leaks(text, redactor):
+    """P4c for the shared copy: a glued `-p<v>` or a listed value of 6+ characters. Returns a list of kinds (no values)."""
+    kinds = ["glued-flag:-p"] * len(GLUED_P.findall(text or ""))
+    kinds += ["value:" + n for n in hmac_hits(text, redactor)]
+    return kinds
