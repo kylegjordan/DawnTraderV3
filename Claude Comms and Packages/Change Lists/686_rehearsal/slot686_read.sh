@@ -11,6 +11,13 @@
 # (UNAVAILABLE) is told apart from 'covered, count 0' (FAIL, a blind instrument). Section 2 reports a
 # missing member loudly (keep-3 backup retention removes the oldest each weekly run). The slot count is
 # timed in-window lines only; untimed needle lines are reported and HOLD instead of being added.
+# r4 (Langston 1585269947817271468): the [11.7D] needle cannot see every canonical writer (the
+# canonical-bridge sync rewrote two bridge/canonical files at 2026-12-23 08:39:43 with no [11.7D] line),
+# so section 2b witnesses every bridge/canonical file by mtime AND ctime against the slot, and the
+# RESULT lines state only what the needle licenses. Section 2 derives the backup set from disk: an
+# expected backup gone because keep-3 retired it for a newer one is RETIRED, not MISSING; a backup
+# newer than the custody set is NEW and HOLDs. CONTROL- asserts r is None. The control discovery is
+# bounded to files starting in the last 8 days (weekly cadence plus one day).
 ENTRY="${1:?slot entry time UTC required}"
 EXIT="${2:?slot exit time UTC required}"
 R=/home/deploy/dawntrader
@@ -21,19 +28,57 @@ su - deploy -c 'pm2 jlist' | python3 -c 'import sys,json
 for p in json.load(sys.stdin):
   if p["name"]=="dawntrader":
     e=p["pm2_env"]; print("pid",p["pid"],"restart_time",e.get("restart_time"),"pm_uptime",e.get("pm_uptime"))'
-echo "== 2 four members"
+echo "== 2 four members (custody note 2952da4b5)"
 cd "$R" || exit 9
-MISSING=0
-for f in bridge/canonical/phase9_predictive-learning.json \
-         bridge/canonical/backups/phase9_predictive-learning_2026-11-03T23-13-13-361Z.json \
-         bridge/canonical/backups/phase9_predictive-learning_2026-12-14T08-39-43-267Z.json \
-         bridge/canonical/backups/phase9_predictive-learning_2026-12-21T08-39-43-273Z.json; do
-  if [ -f "$f" ]; then ls -la --time-style=full-iso "$f"; sha256sum "$f"
-  else echo "MISSING MEMBER: $f"; MISSING=$((MISSING+1)); fi
-done
-[ "$MISSING" -eq 0 ] && echo "members: all 4 present" || echo "members: $MISSING MISSING (HOLD: compare custody note 2952da4b5 before reading on)"
+python3 - <<'PY'
+import os, glob, hashlib
+C = "bridge/canonical/phase9_predictive-learning.json"
+EXPECTED = ["phase9_predictive-learning_2026-11-03T23-13-13-361Z.json",
+            "phase9_predictive-learning_2026-12-14T08-39-43-267Z.json",
+            "phase9_predictive-learning_2026-12-21T08-39-43-273Z.json"]
+B = "bridge/canonical/backups"
+def show(f):
+    st = os.stat(f)
+    h = hashlib.sha256(open(f, "rb").read()).hexdigest()
+    print(f"  {f}  {st.st_size} B  sha256 {h}")
+hold = 0
+if os.path.isfile(C): show(C)
+else: print(f"MISSING MEMBER: {C}"); hold += 1
+disk = sorted(os.path.basename(f) for f in glob.glob(f"{B}/phase9_predictive-learning_*.json"))
+oldest_expected_kept = min((e for e in EXPECTED if e in disk), default=None)
+for e in EXPECTED:
+    f = f"{B}/{e}"
+    if e in disk: show(f)
+    elif oldest_expected_kept and e < oldest_expected_kept and len(disk) >= 3 and any(d > max(EXPECTED) for d in disk):
+        print(f"  RETIRED (keep-3 removed it for a newer backup; benign retention): {f}")
+    else:
+        print(f"MISSING MEMBER: {f}"); hold += 1
+for d in disk:
+    if d not in EXPECTED:
+        print(f"NEW MEMBER (newer than the custody set, so a weights run wrote since the note): {B}/{d}"); show(f"{B}/{d}"); hold += 1
+print("members: as the custody note" if hold == 0 else f"members: {hold} differ from the custody note (HOLD: compare 2952da4b5 before reading on)")
+PY
 ls -la --time-style=full-iso bridge/canonical/backups/
 git -C "$R" status --porcelain
+echo "== 2b every bridge/canonical file changed inside the slot (mtime or ctime), any writer"
+python3 - "$ENTRY" "$EXIT" <<'PY'
+import os, sys
+from datetime import datetime, timezone
+p = lambda s: datetime.strptime(s, "%Y-%m-%d %H:%M:%S")
+entry, exit_ = p(sys.argv[1]), p(sys.argv[2])
+now = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+end = min(exit_, now)
+utc = lambda x: datetime.fromtimestamp(x, timezone.utc).replace(tzinfo=None, microsecond=0)
+n, changed = 0, []
+for root, dirs, files in os.walk("bridge/canonical"):
+    for name in files:
+        f = os.path.join(root, name); st = os.stat(f); n += 1
+        m, c = utc(st.st_mtime), utc(st.st_ctime)
+        if entry <= m <= end or entry <= c <= end: changed.append((f, m, c))
+print(f"  files witnessed: {n}; window [{entry} .. {end}]")
+for f, m, c in changed: print(f"  CHANGED IN SLOT: {f}  mtime {m}  ctime {c}")
+print("RESULT canonical: " + ("0 files changed in the slot" if not changed else f"{len(changed)} file(s) changed in the slot (HOLD: name the writer before reading on)"))
+PY
 echo "== 3 nginx hits on the three fenced paths (current + previous access log)"
 for L in /var/log/nginx/access.log /var/log/nginx/access.log.1; do
   [ -f "$L" ] && { echo "-- $L first: $(head -1 "$L" | cut -c1-60)"; grep -inE "recalibration/+trigger|schedulers/+run|regime-archive/+trigger" "$L" | tail -5; echo "lines in log: $(wc -l < "$L")"; }
@@ -112,12 +157,15 @@ now = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
 for stream in ("out", "error"):
     r = window(stream, entry, exit_, now)
     if r is None: print(f"RESULT {stream}: HOLD (no coverage)")
-    else: print(f"RESULT {stream}: {NEEDLE} in slot = {r[0]}; {'covered' if r[1] else 'HOLD: not covered'}")
+    else: print(f"RESULT {stream}: {NEEDLE} in slot = {r[0]}; {'covered' if r[1] else 'HOLD: not covered'}"
+                f" (licenses only: no {NEEDLE}-logging run in the slot; canonical writes are section 2b)")
 print("== controls (same function)")
 def newest_run(stream):
     """The newest timed NEEDLE line in any retained file, searching files newest-first."""
     files = [f for f in glob.glob(f"{D}/{stream}__*.log*") + [f"{D}/{stream}.log"] if os.path.isfile(f)]
+    floor = now - timedelta(days=8)          # weekly cadence plus one day; older files are not read
     for s, f in sorted(((first_ts(f), f) for f in files), reverse=True):
+        if s < floor: break
         rc, out, err = sh(f"zcat -f '{f}' | grep -F '{NEEDLE}'")
         if rc not in (0, 1): raise SystemExit(f"FAIL: control discovery read of {f} rc {rc}: {err.strip()}")
         times = [p(m.group(1)) for m in (TS.match(l) for l in out.splitlines()) if m]
@@ -125,8 +173,8 @@ def newest_run(stream):
     return None
 run = newest_run("out")
 if run is None:
-    print("-- POSITIVE: no retained out file holds a timed " + NEEDLE + " line")
-    print("CONTROL+ UNAVAILABLE: no retained file reaches a known run (log retention, not a blind instrument); HOLD")
+    print("-- POSITIVE: no out file starting in the last 8 days holds a timed " + NEEDLE + " line")
+    print("CONTROL+ UNAVAILABLE: no file in the bounded search reaches a known run (a missed weekly run or retention, not a blind instrument); HOLD")
 else:
     t0 = run[0].replace(second=0)
     a, b = t0 - timedelta(minutes=1), t0 + timedelta(minutes=2)
@@ -137,5 +185,5 @@ else:
     else: print("CONTROL+ FAIL: covered, count 0 at a known run; the instrument is blind and the slot zero means nothing")
 print("-- NEGATIVE: a window before every retained file; must report UNCOVERED")
 r = window("out", p("2020-01-01 00:00:00"), p("2020-01-01 00:10:00"), now)
-print("CONTROL- " + ("PASS" if r is None or not r[1] else "FAIL: the coverage check cannot fail"))
+print("CONTROL- " + ("PASS" if r is None else "FAIL: files were selected for a window before every retained file"))
 PY
