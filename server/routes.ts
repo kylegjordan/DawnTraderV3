@@ -7343,6 +7343,9 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
             // adds a dedicated Correlation column.
             failedCorr: perMetric.failedCorr ?? 0,
             passed: perMetric.passed ?? 0,
+            // B-PROVENANCE-LOSS-CENSUS row 123 P6 (Langston Step-4 condition): family-rows refused for a missing
+            // threshold — evaluated, never passed, on their own arm. Readable here; no panel column yet.
+            refusedNullThreshold: perMetric.refusedNullThreshold ?? 0,
             total: perMetric.total ?? 0,
             benchmarkBypassed: 0,
           };
@@ -7359,7 +7362,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
       // shared FilterDiagnosticsPanel (lines 2140-2168 of machine-learning.tsx)
       // renders the 5 family rows (Trend / Reversal / Breakout / Oscillator /
       // Strong Trend) with full LQ/VN/DI breakdown + survivors.
-      function buildFamilyPaths(perFamily: any): Record<string, { imf: { failedLQ: number; failedVN: number; failedDI: number; failedCorr: number; passed: number; total: number; benchmarkBypassed: number }; survivors: number }> {
+      function buildFamilyPaths(perFamily: any): Record<string, { imf: { failedLQ: number; failedVN: number; failedDI: number; failedCorr: number; passed: number; refusedNullThreshold: number; total: number; benchmarkBypassed: number }; survivors: number }> {
         if (!perFamily) return {};
         const out: Record<string, { imf: any; survivors: number }> = {};
         for (const fam of Object.keys(perFamily)) {
@@ -7376,6 +7379,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
               failedDI: f.failedDI ?? 0,
               failedCorr: f.failedCorr ?? 0,
               passed: f.passed ?? 0,
+              refusedNullThreshold: f.refusedNullThreshold ?? 0,
               total: f.evaluated ?? 0,
               benchmarkBypassed: 0,
             },

@@ -8,6 +8,8 @@
  * evaluates exactly as before.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { readFileSync } from 'fs';
+import { resolve as resolvePath } from 'path';
 
 // The evaluator falls back to a database lookup only for a path missing from the preloaded map. Every case
 // preloads all five paths, so a lookup here is a test fault.
@@ -98,5 +100,27 @@ describe('evaluateXstockFamilyIMF — the null-threshold refusal arm', () => {
   it('a pair failing only a real threshold still fails that metric, not the refusal arm', async () => {
     const r = await evaluateXstockFamilyIMF('AAPLx', bars(), 'paper', families({ vts_trend: { vnMax: '-1' } }));
     expect(r.perFamily.vts_trend).toMatchObject({ failedVN: 1, refusedNullThreshold: 0, passed: 0 });
+  });
+});
+
+// Langston Step-4 condition: the refusal must be readable at GET /api/xstocks/filter-diagnostics. Both builders
+// are nested inside the route handler, so this reads the route source, as the wiring fences do.
+describe('the filter-diagnostics route carries the refusal count', () => {
+  const routes = readFileSync(resolvePath(__dirname, '../../routes.ts'), 'utf8');
+  function body(name: string): string {
+    const start = routes.indexOf(`function ${name}(`);
+    expect(start).toBeGreaterThan(-1);
+    const next = routes.indexOf('\n      function ', start + 1);
+    return routes.slice(start, next === -1 ? undefined : next);
+  }
+
+  it('POSITIVE CONTROL: the reader finds both builders and a field they already carry', () => {
+    expect(body('buildImfFromCounters')).toContain('failedVN: perMetric.failedVN ?? 0');
+    expect(body('buildFamilyPaths')).toContain('failedVN: f.failedVN ?? 0');
+  });
+
+  it('the global IMF and the per-family rows both pass refusedNullThreshold through', () => {
+    expect(body('buildImfFromCounters')).toContain('refusedNullThreshold: perMetric.refusedNullThreshold ?? 0');
+    expect(body('buildFamilyPaths')).toContain('refusedNullThreshold: f.refusedNullThreshold ?? 0');
   });
 });
