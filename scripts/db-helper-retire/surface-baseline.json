@@ -252,6 +252,18 @@
       }
     },
     {
+      "path": "scripts/crew-tooling/ci-command-fence-gen.mjs",
+      "markers": {
+        "dt_sql": 4
+      }
+    },
+    {
+      "path": "scripts/crew-tooling/test-ci-command-fence.mjs",
+      "markers": {
+        "dt_sql": 5
+      }
+    },
+    {
       "path": "scripts/db-helper-retire/tests/validator.test.mjs",
       "markers": {
         "database_url": 5,

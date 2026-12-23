@@ -66,6 +66,8 @@
     { "path": "server/tests/unit/b-disk-file-tiering.test.ts", "type": "test_fixture", "reason": "script-source fixture" },
     { "path": "server/tests/unit/b-xstock-paper-reset-routes.test.ts", "type": "test_fixture", "reason": "#961 signed reset and restore fixtures use a private schema on the isolated test database" },
     { "path": "server/tests/unit/b-xstock-snapshot-retention.test.ts", "type": "test_fixture", "reason": "isolated database test" },
-    { "path": "vitest.config.ts", "type": "test_fixture", "reason": "sets an isolated localhost test URL for test processes" }
+    { "path": "vitest.config.ts", "type": "test_fixture", "reason": "sets an isolated localhost test URL for test processes" },
+    { "path": "scripts/crew-tooling/ci-command-fence-gen.mjs", "type": "documentation_marker", "reason": "B-CI-SPLIT-SLOW-TESTS P-2: its MOVES table names the four dt_sql test-file paths as CI command strings to relocate; runs nothing and opens no login" },
+    { "path": "scripts/crew-tooling/test-ci-command-fence.mjs", "type": "test_fixture", "reason": "B-CI-SPLIT-SLOW-TESTS P-2: a synthetic workflow names the dt-sql-mutations job and a dt_sql test-file path as fence fixtures; opens no login" }
   ]
 }

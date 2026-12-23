@@ -892,6 +892,10 @@
  ],
  "not_harnesses": [
   {
+   "path": "scripts/crew-tooling/test-ci-command-fence.mjs",
+   "reason": "B-CI-SPLIT-SLOW-TESTS P-2: its three mutants act on a workflow text built inside the test, not on a tracked target file; the test itself asserts the anchor occurs exactly once (:65) and that each mutant changed the text (:73)"
+  },
+  {
    "path": "Claude Comms and Packages/Change Lists/*",
    "reason": "a Change List copy kept as evidence, not a harness that runs"
   },
