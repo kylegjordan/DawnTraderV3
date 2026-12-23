@@ -1,9 +1,10 @@
-# B-ARCHIVE-WRITER-LIFECYCLE — SCOPE (r1)
+# B-ARCHIVE-WRITER-LIFECYCLE — SCOPE (r2)
 
 change-class: non_architecture
 
 - **Batch:** `B-ARCHIVE-WRITER-LIFECYCLE`, `SPRINT_TO_LIVE_PLAN` row 119 · owner CC-C (Analyst Claude; moved from CC-B by PM 2026-12-23 09:26Z, `3c9f7334a`) · reviewer Langston (S10, KD-254)
 - **Why now:** an approved early-start row (KD-215). Row 119a `B-TICKER-OUTAGE-HOLD` (CC-A, KD-104) cannot start until this batch fixes `#1032`.
+- **r2 (2026-12-23):** §4 provenance completed per PM's step check — bar-writer tier-1 entry, completion reports, former filenames, introducing commits quoted for the drain and B70. Also: the `#705` shutdown late-arrival item folded into OBJ-3, and Langston's 09:46Z placement of `#1082`'s connect-timeout retry recorded in §6.
 - **Code ref read:** `3c9f7334ab5800b301238cd0c0fce55e5f5d3001`, clean tree. Every `path:line` below is at that ref.
 - **Edge-finding method:** N/A. No trading number, gate, threshold or score changes; these writers record market data and decision records for later study.
 - **KD-207 r4:** declared at Step 2 (`outcome-neutral` or `epoch-resetting`, with streams and cells named). Expected: outcome-neutral, since no decision input changes.
@@ -32,9 +33,10 @@ It also closes two scheduled reviews homed at this Step 1 (`#1036`, `#1037`).
 | Writer-side remainder of the panel/pool review | `#1037` (am.5-am.8) | **The review is homed here** (HOME line, §9.4 #4); see OBJ-7. |
 | Unroutable bar drops its whole chunk | `#1036` | **Scheduled review homed here** (HOME line, §9.4 #4, "Step 1, owner CC-C"); see OBJ-6. *Not listed in PM's brief; found by searching the ledger for the batch id.* |
 | Connect-timeout keep rule for the B70 writer | row 120 scope OBJ-7 → here (Langston r2 Ask 1, `1585215196673212417`) | see OBJ-8. |
+| Rows arriving during the final flushes are lost at exit (about 2 s of ticker snapshots per restart) | `#705` item 2026-11-16 (CC-A; Langston `1571904974428831926`) | **Yes.** Its disposition: "the shape (stop the crypto and futures feeds before the final flush, as the equity-spot one already is) is decided when this issue's writer work is next slotted" (`RUNNING_ISSUES:3997`). That is this batch, so it folds into OBJ-3. CC-A owns the item, so its fold-in is agreed with CC-A at Step 2. |
 | Transient retry has no backoff | `#1082` | Its home is `PHASE_19_PLAN` row `3b.h-9`. That plan is becoming history, and the row has no `SPRINT_TO_LIVE_PLAN` row. See §6, Q1. |
 
-**Out of scope:** `#1062` (moved to `B-DB-POOL-GUARD`, KD-2) · the `#705` network-retry item (`B-ARCHIVE-NETWORK-RETRY`, KD-97, live `ecbdf882e`) · `#1072` (narrowed to row 118 `B-RECORDER-BOOT-SET`; its row-119 disposition is superseded) · the drain order inside the B70 flush (row 120 `B-ARCHIVE-FLUSH-DRAIN-ORDER`).
+**Out of scope:** `#1062` (moved to `B-DB-POOL-GUARD`, KD-2) · the `#705` network-retry item, which is fixed (live `ecbdf882e`). Its late-arrival item is in scope, above (`B-ARCHIVE-NETWORK-RETRY`, KD-97) · `#1072` (narrowed to row 118 `B-RECORDER-BOOT-SET`; its row-119 disposition is superseded) · the drain order inside the B70 flush (row 120 `B-ARCHIVE-FLUSH-DRAIN-ORDER`).
 
 ## 3. Objectives (each with its verification)
 
@@ -63,7 +65,7 @@ It also closes two scheduled reviews homed at this Step 1 (`#1036`, `#1037`).
 **OBJ-3 — the shutdown drain has a deadline inside PM2's kill window (`#1034` leg 3).**
 - The bar and ticker drain stops waiting at a deadline taken from the existing `SHUTDOWN_BUDGET_MS`, not a new constant, leaving room for the steps that follow it in `shutdownHandler`.
 - At the deadline it counts what is still held, including rows spliced into a flush that has not finished, awaits the residue page, and returns.
-- Bar and ticker rows from the crypto and perp feeds keep arriving during the drain, because only xStock intake and the equity archiver are stopped (`ohlc-batch-writer.ts:1210-1212`). Step 2 decides whether the drain stops all intake first or counts post-mark arrivals as residue, so no row is lost at exit without being counted.
+- Bar and ticker rows from the crypto and perp feeds keep arriving during the drain, because only xStock intake and the equity archiver are stopped (`ohlc-batch-writer.ts:1210-1212`). This is `#705`'s 2026-11-16 item. Its recorded shape is to stop the crypto and Kraken-futures feeds before the final flush, as the equity one already is. Step 2 confirms that shape, or counts post-mark arrivals as residue, so that no row is lost at exit uncounted.
 - The xStock writer handoff still refuses on xStock residue (exit 1 with the lifecycle trace), as `B-XSTOCK-BAR-AVAILABILITY` designed. The deadline changes **when** the drain gives up, never what a clean handoff means.
 - *Verification (unit):*
   - With an INSERT held forever, the drain returns within the deadline, the residue page carries the held count, and `shutdownHandler` reaches `process.exit`.
@@ -121,13 +123,22 @@ It also closes two scheduled reviews homed at this Step 1 (`#1036`, `#1037`).
 - The bar writer was moved to remove-after-write in the `F-G-1` reopen (P1). The ticker writer was not; that is `#1032`.
 - **Disposition (2):** relevant, needs updating to today's intent. "Keep and retry" (KD-97) requires removal only after the write.
 
+**Bar writer (tier 1; its intake bound, retry-catch shed and drain pages change).**
+- Built by B74 `ce4a7e408` with the ticker writer. That commit lists a *"Wrapper-layer 2-slot semaphore in each batch writer"* and *"5-second batch flush windows"*, and its catch was log and drop.
+- `F-G-1` `98640f00a` added retry, the bound and the pages. Quoted: *"Transient means the rows would likely succeed later -- deadlock, pool-slot timeout, dropped connection -- and those are retained. UNKNOWN ERRORS ARE PERMANENT BY DEFAULT, deliberately."* And on the bound: *"A bound that drops quietly is the defect; a bound that drops loudly is the design."*
+- The `F-G-1` reopen P1 moved it to remove-after-write. `B-XSTOCK-INTAKE-SELF-RECOVERY` bounded xStock at intake. `B-ARCHIVE-NETWORK-RETRY` widened the transient family.
+- `F-G-1`'s completion report §4 deferred exactly this batch's edges, *"the unbounded checkout, the in-flight buffer cap and the shutdown drain (`#1034`)"*, to `3b.h-8`, which became row 119.
+- **Disposition (2):** keep the design. Move the bound to intake for the three non-xStock classes, and await pages during the drain. The loud-drop policy is unchanged.
+
 **Shutdown drain (tier 1).**
-- `drainArchiveBuffersForShutdown` was created by `F-G-1` OBJ-9 (`#918`: `stopBatchWriter` had zero callers). It was moved into the one shutdown owner that reaches `process.exit` by `B-XSTOCK-BAR-AVAILABILITY`, whose comment at `server/index.ts:1718-1721` explains why.
+- `drainArchiveBuffersForShutdown` came out of `F-G-1` OBJ-9. Its first commit is `98640f00a` (2026-08-28), quoted: *"#918 FIXED IN THE SAME PLACE. stopBatchWriter was exported, documented as draining pending buffers, and called by nothing -- the live shutdown handler stopped at stopVTSRunner."* The commit then factored the drain out (`773e1a21f`, `01b54cf03`).
+- `F-G-1`'s report: *"#918's measured impact is NIL at n=4. It ships because wiring an existing function into shutdown is trivially correct."* A deadline was never part of that intent. It was moved into the one shutdown owner that reaches `process.exit` by `B-XSTOCK-BAR-AVAILABILITY`, whose comment at `server/index.ts:1718-1721` explains why.
 - `B-ARCHIVE-NETWORK-RETRY` added the awaited residue page (C-1).
 - **Disposition (2):** add a deadline and await its pages; keep the owner and the order.
 
 **B70 writer stop (tier 1).**
-- `stopArchiveBatchWriter` was written by B70 (`0dc7c470b`). Its only callers have ever been tests. B70's design was *"log + drop, never block the live path"* (`BATCH_70_SCOPE.md:108`).
+- `stopArchiveBatchWriter` was written by B70 `0dc7c470b` (2026-05-05), whose message reads: *"Generic per-table buffered writer mirroring B74 pattern … Bounded queue (default 50k) with drop-OLDEST + [B70][ARCH][OVERFLOW] log."* The message mentions no shutdown. The function sits at `0dc7c470b:server/services/data-archive/archive-batch-writer.ts:211`, and its only callers have ever been tests.
+- B70's scope states the failure mode as *"log + drop, never block the live path"* (`BATCH_70_SCOPE.md:108`). `BATCH_70_COMPLETION_REPORT.md` holds no shutdown or `stopArchiveBatchWriter` entry (grep for `shutdown|stopArchiveBatchWriter|SIGTERM`, no hits; the same grep finds hits in `F_G_1_COMPLETION_REPORT.md`, so the instrument works).
 - **Disposition (3):** disconnected, should be reconnected, through the existing shutdown owner and bounded like the other drains.
 
 **Second shutdown handler (tier 2).**
@@ -138,6 +149,8 @@ It also closes two scheduled reviews homed at this Step 1 (`#1036`, `#1037`).
 - `RUNNING_ISSUES` (by batch id, file names and `#1032`/`#1034`/`#1036`/`#1037`/`#1082`/`#1072`);
 - `BATCH_CATALOG` (`ticker-batch-writer`, `drainArchiveBuffersForShutdown`, `stopArchiveBatchWriter`, the batch id);
 - `history.mjs` on `ticker-batch-writer.ts`: 14 commits, 6 batches, 5 unattributed `F-G-1` commits;
+- **completion reports** citing the three writer files or the drain: `BATCH_69`, `BATCH_70`, `BATCH_74`, `BATCH_79_0e`, `BATCH_B_NEW_53`, `B_NEW_35`, `B_OHLC_FRAME_GUARD`, `F_G_1`, and `B_ARCHIVE_NETWORK_RETRY` (that one by `#705`/`#1032`, not by file name). The two that bear on intent are quoted above. `B_ARCHIVE_NETWORK_RETRY` §2 is the source of the late-arrival item;
+- **former filenames: none.** `git log --follow --diff-filter=R` shows no rename for any of the three writer files. Each was born at its current path (`ce4a7e408` twice, `0dc7c470b`);
 - `git log -S` for the pre-write splice;
 - System Impact Map (bar writer entry, lines 559-564; B70 row 2, line 2400; ticker row 5, line 2527);
 - System Manual ("Writer pipeline", 12383; "Graceful Shutdown", 8328; BUG-015, 7606).
@@ -157,7 +170,7 @@ Row 120 `B-ARCHIVE-FLUSH-DRAIN-ORDER` (CC-C, Step 2 at Langston) rewrites `flush
 
 ## 6. Questions for Langston
 
-- **Q1 — `#1082` (retry backoff).** Its home row is in `PHASE_19_PLAN`, which is becoming history, and it has no sprint row. Should it be folded into this batch as an objective (the same writers' retry policy, plus OBJ-1's count-once residual), which needs no new slot as an addition to an agreed batch, or left for PM to place?
+- **Q1 — `#1082` (retry backoff). PARTLY ANSWERED:** in `1585232082311848010` (09:46Z) Langston places the connect-timeout retry inside this batch's existing class, with no new slot needed; PM agrees it is an addition to an agreed batch. Still open: does the **wider** backoff objective (`#1082` proper, plus OBJ-1's count-once residual) come in too, or stay at `3b.h-9`?
 - **Q2 — OBJ-6 (c).** Is "withdrawn because loud and monitored" sufficient for `#1036`?
 - **Q3 — one batch or two.** Should OBJ-5 and OBJ-8 ride as a second increment behind row 120?
 
