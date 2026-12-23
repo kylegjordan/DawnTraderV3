@@ -23,7 +23,7 @@ Serving: `dist/BUILD_SHA` = `bf656884c…`, PID `1798845`, started **Mon Dec 7 0
   - **Retention runs only inside that function.** No other code names `bridge/canonical/backups` (`BACKUP_DIR` hits are this file plus an unrelated `langston-rules-install`).
 - **Exactly two direct callers:**
   - the scheduler task `predictive_weight_recalibration` (`server/services/autonomy-scheduler.ts:646-672`, call at `:657`);
-  - `POST /api/ml/recalibration/trigger` (`server/routes/calibration.ts:170`, call at `:177`).
+  - `POST /api/calibration/ml/recalibration/trigger` (`server/routes/calibration.ts:170`, call at `:177`).
 - **One indirect caller:** `POST /api/schedulers/run` (`server/routes.ts:15577-15588`). It runs any registered task by name, this one included.
 - **No other path:**
   - No `package.json` script runs the writer, and the script has no direct-run entry; its tail is only exported functions.
