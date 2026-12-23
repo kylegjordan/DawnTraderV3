@@ -5314,3 +5314,10 @@ Sources: Supabase dashboard in Kyle's Chrome after his own sign-in (look only), 
 - ANALYST: waiting on CI for the row 113 tag tool (5296460a7), row 118 code written. INFRA: waiting on the same CI and the 04:34 UTC storage read, then row 5h2 Step 1. No stall nudges.
 - pm-step-compliance: B_RECORDER_BOOT_SET_PRE_AUDIT.md at 62fef99ea. The three searches are recorded. Runtime logs, bridge/canonical result, P4/P6 back-references and the aid commands are missing; sent to ANALYST in chat, not holding.
 - Heartbeat 1585119691821547541: bridges active, control answered by all five. PM down check log fresh, 2026-12-23T02:04:04Z.
+
+### 2026-12-23 03:17 UTC — S10 hourly guard (pm-crew-check, pm-step-compliance, pm-plan-change, pm-slotting, pm-scribe)
+- Read: usage tool (8% weekly), four chats, Discord log, crew-switch status, watcher files, alerts (38/5664/0), plan sync (4/0), CI runs, staging HEAD, MANIFEST against the applied-migrations table, epoch table presence.
+- OLD: waiting on CI, row 185 Step 5. Its next step read as a deploy of only its own code. Staging is bf656884c, 2,741 commits behind, and 14 migrations in the head MANIFEST are unapplied there, so PM parked it at Step 6 and ordered the table drop after row 99 fence-a and row 121 (chat; ACK 1585134546179981334). Slot check for its next item, row 101m, running.
+- NEW: moving, row 104 Step 3. ANALYST: waiting on CI, tag tool fixed at 66f2ff860. INFRA: waiting on CI and the 04:34 UTC storage read, then row 5h2 Step 1. No stall nudges.
+- pm-step-compliance: B_EXCURSION_RECORD_PRE_AUDIT.md at 4ed76ff62834bfa501661389dee7b41037d969b7 and b13133cd91dc9b1d81e32e6f237635178912e991. 20 present, 2 N/A with reasons, edge-finding method addressed. Missing at both: runtime logs, UI navigation or a reason, AUDIT AIDS RUN section. Sent to NEW in chat, not holding.
+- Heartbeat 1585134293896658976. PM down check log fresh, 2026-12-23T03:00:02Z.
