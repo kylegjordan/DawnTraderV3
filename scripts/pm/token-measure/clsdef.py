@@ -1,4 +1,22 @@
 import json,glob,os,collections,re
+
+CI_GREEN = re.compile(r'CI GREEN 4/4 ([0-9a-f]{40})[ \t]*')
+CI_JOBS = {'TypeScript Check (baseline gate)', 'Test Suite', 'Build', 'Docker Build'}
+CI_SUCCESS_ROWS = {f'{job}\tsuccess' for job in CI_JOBS}
+
+
+def ci_green_refs(output):
+    refs = set()
+    if 'CI GREEN 4/4 ' not in output:
+        return refs
+    lines = output.splitlines()
+    for index, line in enumerate(lines[4:], 4):
+        summary = CI_GREEN.fullmatch(line)
+        if summary and set(lines[index - 4:index]) == CI_SUCCESS_ROWS:
+            refs.add(summary[1])
+    return refs
+
+
 def cat(name,inp):
     s=json.dumps(inp)
     if name=='Bash':
