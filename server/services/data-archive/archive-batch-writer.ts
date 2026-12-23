@@ -45,9 +45,10 @@ const CHUNK_SIZE = 1_000;
  * B-ARCHIVE-FLUSH-DRAIN-ORDER (row 120, OBJ-8): the most rows one flush takes out of a buffer per slot acquisition.
  * A code constant like CHUNK_SIZE, not a DB setting. Sized from staging's 7-day peak 5-second enqueue per table,
  * 12-16..12-22: 1,656 rows (12-21), so the bound is 3.0x that peak; the provenance table's own 7-day peak was 589.
- * The 1,000 rows/s per table this allows holds because exactly two buffers are heavy and each gets one of the two
- * slots nearly every tick. If a third table turns heavy, the per-table rate falls toward ~333 rows/s, which is
- * about 12-21's 331 rows/s peak, so revisit this bound then (Langston, row 120 Step 2).
+ * Two slots and a 5 s tick give each heavy table one acquisition per tick while only two buffers are heavy, so up to
+ * 5,000 rows per 5 s, about 1,000 rows/s. That rate assumes one acquisition finishes inside one tick; this file has
+ * no measurement of how long a 5,000-row acquisition holds a slot. Revisit this bound if a third buffer turns heavy,
+ * or if the "Slot waits" count climbs (row 120 Step 4 C-5).
  */
 const MAX_ROWS_PER_ACQUISITION = 5 * CHUNK_SIZE;
 const DEFAULT_QUEUE_MAX = 50_000;
@@ -275,10 +276,13 @@ async function flushTable(tableName: string, buf: TableBuffer): Promise<void> {
   // them lost, although no statement had run. Now a timeout leaves the buffer untouched and loses nothing.
   try {
     await acquireSlot();
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
+  } catch {
+    // Row 120 Step 4 C-6 (Langston): a timeout that kept nothing is the same no-op the zero-row guard below declines to
+    // record (another flush took the rows while this one waited), so it is not counted. A timeout that kept rows is
+    // counted and logged, but does NOT write lastError: that field holds the last real failure, and a wait would
+    // overwrite it. The amber "Slot waits" column and this warn line carry the wait.
+    if (buf.rows.length === 0) return;
     buf.slotTimeouts++;
-    buf.lastError = msg;
     console.warn(`[B70][ARCH] slot timeout table='${tableName}' — kept ${buf.rows.length} rows for the next flush`);
     return;
   }

@@ -9,7 +9,8 @@
  * Mutation proofs, by hand at Step 3 (each must turn a named test red):
  *   - move the splice back above `await acquireSlot()`  → (a) fails (the buffer empties on a timeout);
  *   - delete the zero-row early return                   → (b2) fails (an empty flush clears lastError);
- *   - take the whole buffer instead of the bound         → (c) fails (one acquisition writes 12 chunks).
+ *   - take the whole buffer instead of the bound         → (c) fails (one acquisition writes 12 chunks);
+ *   - count a timeout that kept nothing (drop the empty-buffer return in the catch) → (b3) fails.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -127,7 +128,7 @@ describe('(a) a slot timeout keeps every row', () => {
     expect(s.bufferDepth).toBe(3); // the old code had already spliced all three out here
     expect(s.slotTimeouts).toBe(1);
     expect(s.flushFailedRows).toBe(0);
-    expect(s.lastError).toMatch(/slot timeout/);
+    expect(s.lastError).toBeNull(); // C-6: a wait is not a failure; lastError keeps the last real one
     expect(seen.lost).toEqual([]);
     expect(warn.mock.calls.some((c) => String(c[0]).includes("slot timeout table='t' — kept 3 rows"))).toBe(true);
 
@@ -188,6 +189,29 @@ describe('(b) overlapping flushes of one table', () => {
     await Promise.all([first, second]);
     expect(w.getArchiveStats().t).toMatchObject({ bufferDepth: 0, flushFailedRows: 1, lastError: 'insert failed', lastFlushAt: null });
     expect(err).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('(b3) a slot timeout that kept nothing is not recorded (Step 4 C-6)', () => {
+  it('flush A takes the only freed slot and the rows; flush B times out on an empty buffer and touches nothing', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    w.registerArchiveTable('t', ['seq']);
+    const holders = await holdBothSlots();
+    w.enqueueArchiveRow('t', { seq: 0 });
+    const first = w.stopArchiveBatchWriter(); // queues first
+    const second = w.stopArchiveBatchWriter(); // queues behind it
+    program('hang'); // A's INSERT holds its slot
+    h.hung.shift()!.resolve(); // free ONE holder: A takes it and drains the buffer
+    await settle();
+    expect(w.getArchiveStats().t.bufferDepth).toBe(0);
+    await vi.advanceTimersByTimeAsync(SLOT_TIMEOUT_MS + 1); // B still waits behind a held slot and times out
+    await second;
+    expect(w.getArchiveStats().t).toMatchObject({ slotTimeouts: 0, lastError: null });
+    expect(warn.mock.calls.some((c) => String(c[0]).includes('slot timeout'))).toBe(false);
+    for (const d of h.hung.splice(0)) d.resolve();
+    await settle();
+    await Promise.all([holders.done, first]);
+    expect(w.getArchiveStats().t).toMatchObject({ totalFlushed: 1, slotTimeouts: 0 });
   });
 });
 
