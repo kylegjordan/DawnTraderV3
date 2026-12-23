@@ -88,7 +88,7 @@ Status is as of 2026-12-06 ~20:40Z. EARLY = allowed by section 3. Each session w
 | ANALYST (OLD builds one item) | #441 `B-XSTOCK-SESSION-FRESHNESS` (plan row 158) | Step 2 approved | KD-48: ANALYST owns scope and governance, OLD builds the weekly xStock opportunity-loss watch, so Step 3 sits in OLD's piece. Returns after row 19 `B-SYMBOL-CLASS-IDENTITY` and row 19a `B-XSTOCK-VOLUME-CARRY` close (OLD `1579161397504512154`). ANALYST proposed earlier, after row 152 Step 3 (`1579162936272748686`); OLD's point holds unless the two agree to move it. Before the share it needs an authorised activation and both register dates (+49h/+54h) from the first fully covered occurrence |
 | OLD | B-XSTOCK-VOLUME-CARRY (row 19a, #1268) | Offline Step 2 diagnostic complete. Planning continues | OLD item 5a during the Replay wait. Both floor pins and execution stay held on the INFRA conditions. Dec 21 P1 remains unreserved |
 | OLD | #761 comms outage; #982 alert-verb design | open | After live, as listed in PRE_LIVE_SPRINT |
-| OLD | `P19-B6.10` (row 185) | Step 2 offline audit during the 19a wait | OLD item 5b. Return to 19a Step 2 on candidate, access and custody, and Replay Step 6 on verified staging release. |
+| OLD | `P19-B6.10` (row 185) | Step 3 offline during the 19a wait (Step 2 approved Dec 23) | OLD item 5b. Return to 19a Step 2 on candidate, access and custody, and Replay Step 6 on verified staging release. |
 | OLD | B-VTS-REPLAY-GAPS | Step 6 interrupted by staging wait | OLD item 5, after Entry Gate closes, exact aggregate and staging slot |
 | OLD | `B-RULES-1e`; `B-MEASURE-GATE` later legs | Step 2 | after live (`PRE_LIVE_SPRINT.md`) |
 | NEW | `B-ENTRY-GATE` | Step 11 | NEW item 1 |
