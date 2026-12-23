@@ -1449,6 +1449,10 @@ export interface ArchiveDrainDeadlines {
  * • The drain stops WAITING for the flush legs `ARCHIVE_PAGE_RESERVE_MS` before it, so a chunk already in flight
  *   at the chunk stop has the difference to land (and be counted as committed); the pages get the last part.
  * A chunk that has not landed by then keeps its rows in the buffer, and they are counted as residue.
+ * ⚠️ Step 4 C-2: the page reserve is DECLARED, not enforced. `addAlert` reads, parses and re-serialises the whole
+ * alert store synchronously (140-166 ms measured on the 11 MB store, before its write and rename), and a race
+ * cannot preempt synchronous work, so a page may overrun this reserve into the handoff slice. No fixed figure
+ * holds as the store grows; the loss is on record regardless, because the RETAINED line goes to stderr first.
  */
 export const ARCHIVE_CHUNK_STOP_RESERVE_MS = 300;
 export const ARCHIVE_PAGE_RESERVE_MS = 150;

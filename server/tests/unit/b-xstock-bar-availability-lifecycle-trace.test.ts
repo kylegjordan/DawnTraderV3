@@ -107,5 +107,9 @@ describe('R1 lifecycle trace', () => {
     expect(Object.keys(SHUTDOWN_STEP_ENFORCEMENT).sort()).toEqual(Object.keys(SHUTDOWN_STEP_BUDGET_MS).sort());
     const declared = Object.entries(SHUTDOWN_STEP_ENFORCEMENT).filter(([, v]) => v.startsWith('DECLARED')).map(([k]) => k).sort();
     expect(declared).toEqual(['b70Drain', 'synchronousStopsAndTrailingStates']);
+    // B-ARCHIVE-WRITER-LIFECYCLE Step 4 C-2: the flushes row is enforced for its legs but DECLARED for its page leg
+    // (a synchronous alert-store write no race can preempt). MUTATION: drop that half of the string and this fails.
+    const withDeclaredLeg = Object.entries(SHUTDOWN_STEP_ENFORCEMENT).filter(([, v]) => v.includes('DECLARED')).map(([k]) => k).sort();
+    expect(withDeclaredLeg).toEqual(['archiveDrainFlushes', 'b70Drain', 'synchronousStopsAndTrailingStates']);
   });
 });

@@ -484,7 +484,10 @@ export const SHUTDOWN_STEP_BUDGET_MS = {
 /** How each row's bound is held. ⛔ A DECLARED row has no mechanism: a fence on the sum is NOT proof the
  *  budget holds end to end (Step 2 C-7). */
 export const SHUTDOWN_STEP_ENFORCEMENT: Readonly<Record<keyof typeof SHUTDOWN_STEP_BUDGET_MS, string>> = {
-  archiveDrainFlushes: 'ENFORCED: deadline passed into the archive drain, checked between chunks and raced',
+  archiveDrainFlushes: 'ENFORCED (flush legs): deadline passed into the archive drain, checked between chunks and raced. '
+    + 'DECLARED (page leg): the residue page writes the alert store with a synchronous read, parse and serialise '
+    + '(140-166 ms measured on the 11 MB store, Step 4 C-2, and growing with it) that no race can preempt, so a page '
+    + 'can run past ARCHIVE_PAGE_RESERVE_MS into the handoff slice; the stderr RETAINED line is written before it',
   archiveDrainHandoff: 'ENFORCED: the handoff record is raced against its own deadline; a miss throws',
   b70Drain: 'DECLARED: no B70 shutdown flush exists until increment B',
   operationQueues: 'ENFORCED: shutdownAllQueues(OPERATION_QUEUE_SHUTDOWN_WAIT_MS)',
