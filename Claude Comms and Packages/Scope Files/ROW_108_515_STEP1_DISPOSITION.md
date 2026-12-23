@@ -20,15 +20,15 @@
 | (d) global regime | `:1586-1589` | `vts-runner.ts:2644-2646`; `eval-cycle.ts:1293` |
 
 They ride the signal metadata into `closed_trades.metadata` and `active_open_positions.metadata` (`active-execution-engine.ts:8764-8765`, `:8872-8873`). **Live proof:** `P19_B8_10_COMPLETION_REPORT.md` OBJ-4, *"YES — live-proven"* on the first post-deploy queued signal; the open-row leg confirmed under `#536` (`RUNNING_ISSUES.md:354`, closed 2026-10-07).
-**#515's rider is discharged too:** `m5e-validation-service.ts` no longer exists (`git cat-file -e` fails at the ref); it was removed by `4b6845363` (B-SIZING-DEC-RESTORE 2d, 2026-09-29).
+**#515's rider is discharged too:** the m5e file it named is gone from the source tree; it was removed by `4b6845363` (B-SIZING-DEC-RESTORE 2d, 2026-09-29) and archived as `1-system-manual/_archive/deleted-code/m5e-validation-harness.ts.20260929-B-SIZING-DEC-RESTORE-2d.removed`. #515 had the basename wrong (`m5e-validation-service.ts`); the file it meant was the harness (Langston, `1585404769973833800`).
 
 ## 2. WHAT IS LEFT, AND WHERE EACH PIECE ALREADY LIVES
 
 | residual | evidence | existing home |
 |---|---|---|
-| The paper **Open Trades** table reads `row.volume24h` and labels it `volume_qty`, so xStock open rows cannot show order-book depth; the closed adapter reads the metadata keys | `client/src/lib/paper-trade-adapter.ts:263-264` vs `:354-356` | **row 97 (`#561`, Infra Claude)** — this is #561's own content (`RUNNING_ISSUES.md:195`) |
-| `globalRegime` absent on about 1 in 3 crypto and 1 in 4 xStock positions | `#624` | **row 123 (B-PROVENANCE-LOSS-CENSUS)**, which already folds #624. ★ **Lead for it:** paper reads `getDominantRegimeForClass` (`:1587`, swallowed to absent when the class is idle, `:1589`), while xStock VTS deliberately reads the last-known `getCurrentRegime` because *"a null-when-idle source would stamp undefined on the very field we are fixing"* (`eval-cycle.ts:1290-1293`). The two lanes chose different sources for the same field. Handed to row 123 as a lead, not a verdict |
-| Paper stamps at signal build; VTS stamps at trade open | `:1579-1624` vs the VTS open sites above | **none needed — by design:** P19-B8.10 named it *"genesis capture"* (`8b13fe0b8` subject). Step 10 of row 123 or this record states the difference in the System Manual so a reader does not compare the two as same-instant |
+| The paper **Open Trades** table reads `row.volume24h` and labels it `volume_qty`, so xStock open rows cannot show order-book depth; the closed adapter reads the metadata keys | `client/src/lib/paper-trade-adapter.ts:263-264` vs `:354-356` | **row 97 (`#561`, Infra Claude)** — this is #561's own content (`RUNNING_ISSUES.md:195`; #561 is two entries on one number, `:195` and `:197`, and `:195`'s HOME line is stale, so row 97 Step 1 restates it) |
+| `globalRegime` absent on part of the paper positions (rate owed at row 123 P7; the 2026-07-30 figures are superseded by #624's own 2026-07-31 correction and are not quoted) | `#624` | **row 123 (B-PROVENANCE-LOSS-CENSUS)**, which already folds #624. ★ **Lead for it:** paper reads `getDominantRegimeForClass` (`:1587`, swallowed to absent when the class is idle, `:1589`), while xStock VTS deliberately reads the last-known `getCurrentRegime` because *"a null-when-idle source would stamp undefined on the very field we are fixing"* (`eval-cycle.ts:1290-1293`). The two lanes chose different sources for the same field. Handed to row 123 as a lead, not a verdict; Langston files it as evidence for `#624` option (c) |
+| Paper stamps at signal build; VTS stamps at trade open | `:1579-1624` vs the VTS open sites above | **by design, but entry liquidity needs its instant named:** P19-B8.10 named it *"genesis capture"* (`8b13fe0b8` subject). Friction, DBS and regime belong at the decision. Entry liquidity is depth or volume at genesis, not at fill, so it is not the same instant as the VTS open stamp. **Row 123's Step 10 writes the System Manual note naming the instant per field** (disposition 2: added to row 123) |
 | The header comment at `paper-trade-adapter.ts:18-19` still says these are not captured, though both adapters already read them from metadata (`:254-260` open, `:340-346` closed) | — | rides row 97 with the adapter fix |
 
 ## 3. PROPOSED DISPOSITION
@@ -39,6 +39,15 @@ They ride the signal metadata into `closed_trades.metadata` and `active_open_pos
 
 ## 4. REVIEWER RECORD
 - Census by a helper reader (object handed: #515's four families, the active and VTS write paths) · *"where is each written today, and is it on the active path"* · hit: all four delivered by `8b13fe0b8` · re-derived y (`signal-orchestrator.ts:1579-1624` read in full; `P19_B8_10_COMPLETION_REPORT.md:1-20`; `git cat-file -e` on the m5e file; `eval-cycle.ts:1290-1306`).
+
+## 4a. LANGSTON'S RULING (`1585404769973833800`, graded at `6c5527cc1`) AND HOW IT LANDED
+
+- **Withdrawal confirmed.** He re-derived the four families himself and traced the transit: `signal-orchestrator.ts:1796` spreads `_displayContext` into signal metadata, re-spread at `active-execution-engine.ts:8765` and `:8873`, read by both adapters.
+- **Framing correction:** #515 asked for an at-open stamp; B8.10 stamps at genesis. That is right for friction, DBS and regime. For entry liquidity the instant differs, so the System Manual note names the instant per field. Landed in §2 row 3, homed at row 123 Step 10.
+- **Superseded rate withdrawn:** the "1 in 3 / 1 in 4" figures were the 2026-07-30 numbers that #624's own 2026-07-31 correction replaced (`RUNNING_ISSUES.md:2592-2598`), and its correction 2 withdraws the class asymmetry. No rate is quoted anywhere in this closure; it is owed at row 123 P7.
+- **Lead routing:** not a new lead and not a narrowed row 108. The source difference is a reviewed choice (`eval-cycle.ts:1288-1292`), and row 123's pre-audit §4 already carries #624's cause. Recorded on #624 as evidence for its option (c), a named degraded source with a `source` marker, with xStock VTS as a working precedent. The repair stays Kyle's call.
+- **Row 97:** cite `RUNNING_ISSUES.md:195`; row 97 Step 1 flags that #561's HOME line there is stale.
+- **Written:** #515 closed, #624 annotated, plan row 108 `CLOSED — no work`, PM told.
 
 ## 5. PLAIN-LANGUAGE SUMMARY
 
