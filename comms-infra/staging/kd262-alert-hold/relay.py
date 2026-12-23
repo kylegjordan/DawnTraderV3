@@ -131,9 +131,14 @@ def webhook_url():
 
 
 def record(entry):
-    entry["ts"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
-    with open(DECISIONS, "a", encoding="utf-8") as f:
-        f.write(json.dumps(entry, sort_keys=True) + "\n")
+    """Never raises (Langston r1.1 item 1): a log fault after a real delivery must not turn that
+    delivery into a reported failure, or the dispatcher would re-post the alert every tick."""
+    try:
+        entry["ts"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+        with open(DECISIONS, "a", encoding="utf-8") as f:
+            f.write(json.dumps(entry, sort_keys=True) + "\n")
+    except Exception as e:
+        print(f"[kd262-relay] decisions log write failed: {type(e).__name__}", file=sys.stderr)
 
 
 class State:

@@ -56,6 +56,7 @@ def post(port, data, path=None):
     try:
         with urllib.request.urlopen(req, timeout=10) as r: return r.status
     except urllib.error.HTTPError as e: return e.code
+    except Exception as e: return "error:" + type(e).__name__
 
 def serve(now, config=None, **extra):
     pf = os.path.join(tmp, f"port-{time.time_ns()}")
@@ -140,6 +141,15 @@ check("the trip was recorded", json.loads(open(decisions).read().splitlines()[-1
 check("with the trip file present no window is active", active("2026-12-26T12:00:00Z") == "")
 os.remove(TRIPF)
 check("the trip file removed, the window is active again", active("2026-12-26T12:00:00Z") == "christmas-feed,christmas-vts")
+
+# 3b2. a decisions-log fault must not turn a real delivery into a reported failure
+p, port = serve("2026-12-26T12:00:00Z", KD262_DECISIONS=tmp)  # a directory: every log write fails
+try:
+    n0 = len(SINK)
+    check("log unwritable: a forwarded alert still returns Discord's 204", post(port, body("33333333-3333-3333-3333-333333333333")) == 204 and len(SINK) == n0 + 1)
+    check("log unwritable: a held alert still answers 503", post(port, body("11111111-1111-1111-1111-111111111111")) == 503)
+finally:
+    p.kill(); p.wait()
 
 # 3c. the orphan reaper: the relay ends itself after REAP_S even if nobody kills it
 p, port = serve("2026-12-26T12:00:00Z", KD262_REAP_S="1")
