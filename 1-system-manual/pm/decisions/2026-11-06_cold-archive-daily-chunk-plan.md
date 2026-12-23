@@ -1,6 +1,8 @@
 # Cold-archive daily-chunk plan + the database-size relief (KD-32, amended) — CC-A, 2026-11-06
 
 **Asked by:** Kyle, KD-32 (2026-11-05): don't raise the Backblaze daily download cap; plan cold-archive downloads in daily chunks under the free limit. **Amended the same day:** the database-size warning (alert `c0a0b00d`) is relieved through this plan, and the plan must carry the measured growth rate and the date the cap would be hit.
+> **Correction, 2026-12-23 (PM; raised by NEW Claude 1585101691827785839 and Langston 1585099782056312943, read on staging by PM):** §1's "365-day hot … nothing has been old enough to leave yet" for the one-minute bars was true when written and is no longer. B-DISK-HEADROOM OBJ-4 set all three tables to 30 days hot on 2026-11-11 (`module_constants`, `updated_by`), and their older months are in the warm archive (`data_archive_manifest`, e.g. xStock 2026-08, hot partition dropped 2026-11-12). So the growth and cap dates in §1 and Plan A that rest on bars staying until May 2027 no longer hold. Current policy: `STORAGE_POLICY.md`.
+
 **Status:** PLAN for review — KD-34 (owner CC-A + Langston + Coltrane), then PM Claude for Kyle. Nothing here is built.
 
 ## 1. What was measured (2026-11-06 04:30-05:00Z, staging, each with its instrument)

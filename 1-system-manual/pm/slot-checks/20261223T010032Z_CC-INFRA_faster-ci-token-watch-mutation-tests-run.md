@@ -272,5 +272,5 @@ Facts bearing on the item:
 4. Data truth: no item displaced.
 5. Everything else: every push before live pays the current Test Suite time. Consistent with KD-15.
 
-## PM correction, 2026-12-23 01:10 UTC (runner code now read)
+## PM correction, 2026-12-23 01:05 UTC (runner code now read)
 The item text above says the two mutation runners try their broken versions one after another. That is wrong. Both already run 4 at a time, each in its own copy (`comms-infra/staging/tests/dt_sql_mutations.py:181,:210`, `token-watch/tests/mutate_birthcap.py:14,:455`). So parallel mutants cannot interfere through shared files. Measured on run 51209022214: 87 dt-sql mutants took 530 s and 175 birth-cap mutants took 305 s, inside a 1,022 s step of a Test Suite of about 22 minutes. What is left to gain is running those two groups beside the rest of the suite. Part 2 (shared-branch cancellation) is dropped: KD-156 already settled it. The positions and push-back above are unchanged.
