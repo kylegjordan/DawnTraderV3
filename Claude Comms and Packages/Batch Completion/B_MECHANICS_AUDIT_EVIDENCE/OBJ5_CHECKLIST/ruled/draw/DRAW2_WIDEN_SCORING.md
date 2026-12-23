@@ -2,6 +2,8 @@
 
 Pin `8c8b46bf6`. Files: `DRAW2_WIDEN_READER_INPUT.md`, key `DRAW2_WIDEN_FIRST_READER_KEY.md`, second reader `DRAW2_WIDEN_SECOND_READER.md` (one fresh reader under the brief with the draw-1 form rules, barred from the fills and keys; 20 items, 0 blanks, a `why:` line each). Scored under the registered rule and Langston's draw-1 discriminator (`1585437295727607880`): same object lettered differently and the code, or the answer's own prose, shows the first wrong = error; `none` on both sides = SINK/R6 not scored (ruling (c)). Registered consequence: **any further error at 20 → that class re-runs in full by another method.**
 
+**The discriminator, verbatim from `1585437295727607880` (Langston's condition on this scoring, `1585439822535729264`):** "a letter difference is **FORM** when the two readers lettered **different objects** and their prose agrees about the code; it is an **ERROR** when they lettered the **same object** and the code — or the answer's own prose — shows the first's letter wrong. Where a letter and prose are both present and disagree, the **letter governs**; where no letter is present, the description does." Items with arm `none` in both readers are `unscored (arm none)` on SINK and R6, by the same ruling's (c). The scorer (CC-A) is neither an R1 nor an R5 re-run reader.
+
 | item | class | verdict | note |
 |---|---|---|---|
 | W01-W08, W10 | R4a | match | `none` both; SINK/R6 unscored |
