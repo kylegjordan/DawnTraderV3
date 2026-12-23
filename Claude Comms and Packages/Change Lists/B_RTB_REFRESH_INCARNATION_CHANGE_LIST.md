@@ -47,7 +47,7 @@ async updateRtbSignalsBatch(
 ```
 Per row, no transaction (Step-1 Q3). `id` is the primary key, so `rows.length` is 0 or 1.
 
-### P2 + C-6 — the delete and the one re-read (`server/storage.ts`)
+### P2 + C-6 — the delete and the re-read, one statement per arm, so at most two per pass (`server/storage.ts`)
 `deleteRtbSignalsByIds(ids)` (`inArray(id)`) is DELETED; its only caller was the refresh. Replaced by:
 ```ts
 async deleteRtbSignalsByIncarnation(mode, pairs): Promise<string[]> {
@@ -88,7 +88,7 @@ try {
 The delete throws ⇒ `_keep` empty ⇒ every attempted entry removed, as before. The re-read throws ⇒ `_classifyUnmatched` catches it and returns everything in `readFailed`, so `_keep` stays empty for those. `queuedAtMs = null` on a kept entry makes P4's next pass adopt the new value without a second reset. `bulkDeletes` stays `string[]` (its five push sites untouched); the pairs are built at delete time from the pass's own read (`_passRead`), so the incarnation is the one the pass decided on.
 
 ### `_classifyUnmatched` (new private method, `ready_to_buy_service.ts`)
-Present with a different `queued_at` ⇒ `reissued` (`[REISSUED_MID_PASS]`, `reissuedMidPassUpdate` or `reissuedMidPassDelete`). Absent ⇒ `removed` (`[REMOVED_MID_PASS]`, `removedMidPass`). Re-read threw, OR present with the SAME `queued_at` (no known cause; e.g. the row's mode changed, or a failure the writer did not surface) ⇒ `readFailed` (`[UNMATCHED_UNEXPLAINED]` warn, `reissueReadFailed`). ⚠️ The same-incarnation case is a widening of C-6's third bucket beyond "the re-read throws": I put it there rather than claim a re-issue or a removal I cannot see. Flagging it for your ruling.
+Present with a different `queued_at` ⇒ `reissued` (`[REISSUED_MID_PASS]`, `reissuedMidPassUpdate` or `reissuedMidPassDelete`). Absent ⇒ `removed` (`[REMOVED_MID_PASS]`, `removedMidPass`). Re-read threw, OR present with the SAME `queued_at` (no known cause; reachable only by a sub-millisecond `queued_at`, a SQL or driver defect, or an unmatched report the driver swallowed. A mode change CANNOT reach it: the re-read filters on mode, so such a row is absent and counts as `removed`. Corrected per Langston Step 4 C-2) ⇒ `readFailed` (`[UNMATCHED_UNEXPLAINED]` warn, `reissueReadFailed`). ⚠️ The same-incarnation case is a widening of C-6's third bucket beyond "the re-read throws": I put it there rather than claim a re-issue or a removal I cannot see. Flagging it for your ruling.
 Counting uses the row's persisted `assetClass` through `asValidAssetClass`; a row of any other class logs but is not counted (the tracker has no bucket for it — same rule as `_fCls`).
 
 ### P1 caller (`ready_to_buy_service.ts`)
@@ -148,7 +148,7 @@ The old anchor `const removed = await storage.deleteRtbSignals({ mode, id: signa
 
 ## Tests
 - New `b-rtb-refresh-incarnation.test.ts`, 16 tests. Fakes derive from the store on `(id, mode, queuedAt)` and return COPIES (a first run let the store's re-issue reach into the object the pass held, which a database never does; two tests passed wrongly-for-the-right-reason until fixed).
-- C-3: both existing suites' fakes rewritten the same way; P6 call sites go through `promoteRanked(id)` (the stored row's `queuedAt`); two source fences re-pinned to the two-argument call.
+- C-3: the copy semantics are in the new suite only (corrected per Langston Step 4: `getRtbSignalById`/`getRtbSignals` in the two existing suites still alias the store object; nothing re-issues mid-pass there, so no test is wrong); P6 call sites go through `promoteRanked(id)` (the stored row's `queuedAt`); two source fences re-pinned to the two-argument call.
 - Runs (my clone): the five directly affected files 138/138 before the last additions; new file + priced-pass 24/24; five other RTB suites 40/40; tsc baseline 313 = 313.
 
 ### Mutation checks (each applied alone, test run, file restored from a byte copy)
@@ -172,3 +172,13 @@ Honest limit on M7/M8: the storage fakes model the incarnation match themselves,
 - No test drives the real `upsertRtbSignal` into a live pass (P1's plan line names one): the re-issue is simulated in the store. The DB-level behaviour is Step 7's read.
 - The same-`queued_at` "unexplained" sub-case of the third bucket is my widening (above).
 - Arm reach on staging (the three per-arm counts, positive control or UNEXERCISED per arm) is P9 / Step 7.
+
+## Step-4 folds (Langston `1585306879154851931`, PROCEED with C-1..C-4)
+
+- **C-1:** `active-execution-engine.ts` claim block comment now states the class column is nullable until the Phase-4 SET NOT NULL gate and that a NULL leaves `reissuedAtClaim` unticked. Behaviour unchanged. (The comment sits on its own line: a longer inline comment pushed the match past the source fence's 400-character window, which the fence caught.)
+- **C-2:** the same-incarnation bucket's causes corrected above (a mode change lands in `removed`, not here).
+- **C-3:** new test `C-6 third bucket — present at the SAME incarnation` calls `_classifyUnmatched('paper','update',[row])` directly, row present at its read `queued_at`: `readFailed`, `reissueReadFailed: 1`. Mutation: dropping `&& nowMs !== readMs` turns it red (1 failed); restored.
+- **C-4:** discharged by the first green CI run on the sha carrying C-1..C-3 (cited on dispatch).
+- **Step-7 pre-registration, stated:** if `queued_at` were dropped from either WHERE, `reissuedMidPassUpdate` / `reissuedMidPassDelete` would be structurally zero. So a non-zero on an arm is that arm's positive control for its WHERE term; a zero leaves M7/M8 resting on the source fence and is reported UNEXERCISED, not passed.
+- **Not taken (Langston: optional):** the `_deleting` filter on the update arm. It matters only when a log or tracker call throws after the `bulkUpdates.push`; recorded here so a `[REMOVED_MID_PASS]` on a row this pass deleted is read with that in mind. The `.toSQL()` assertion is also not taken; M7/M8 stay on the source fence plus the Step-7 entailment above.
+- **Correction:** the copy semantics are in the new suite only (C-3 line above).

@@ -7402,7 +7402,8 @@ export class ActiveExecutionEngine {
           const _kind = PROMOTE_REFUSAL_KIND[_claim];
           if (_claim === 'reissued') {
             // P5 / Langston Step-2 C-4: the claim arm's durable count, beside the refresh's two averted-write counts.
-            const _fRe = asValidAssetClass(signal.assetClass); // the row's persisted class (NOT NULL column)
+            // The row's class column: nullable until the Phase-4 SET NOT NULL gate (schema asset_class); NULL leaves it unticked.
+            const _fRe = asValidAssetClass(signal.assetClass);
             if (_fRe === 'crypto_spot' || _fRe === 'xstock_spot') recordActiveRtbRefresh(this.mode, _fRe, { reissuedAtClaim: 1 });
           }
           console.warn(`[B-RTB-REFRESH-LIVE-PRICE][CLAIM_REFUSED] ${signal.symbol}/${signal.strategy} id=${signal.id} outcome=${_claim} (${_kind}) — not opened`);
