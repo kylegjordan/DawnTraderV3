@@ -1,0 +1,1661 @@
+chunk	anchor	exit	path	kind
+C01	C1.1#1 server/services/fx5-scanner.ts:658	1	server/services/fx5-scanner.ts:661	return
+C01	C1.1#1 server/services/fx5-scanner.ts:658	2	server/services/fx5-scanner.ts:787	continue
+C01	C1.1#1 server/services/fx5-scanner.ts:658	3	server/services/fx5-scanner.ts:892	continue
+C01	C1.1#1 server/services/fx5-scanner.ts:658	4	server/services/fx5-scanner.ts:967	return
+C01	C1.1#1 server/services/fx5-scanner.ts:658	5	server/services/fx5-scanner.ts:1292	continue
+C01	C1.1#1 server/services/fx5-scanner.ts:658	6	server/services/fx5-scanner.ts:1317	continue
+C01	C1.1#1 server/services/fx5-scanner.ts:658	7	server/services/fx5-scanner.ts:1329	continue
+C01	C1.1#1 server/services/fx5-scanner.ts:658	8	server/services/fx5-scanner.ts:1331	continue
+C01	C1.1#1 server/services/fx5-scanner.ts:658	9	server/services/fx5-scanner.ts:1342	continue
+C01	C1.1#1 server/services/fx5-scanner.ts:658	10	server/services/fx5-scanner.ts:1343	continue
+C01	C1.1#1 server/services/fx5-scanner.ts:658	11	server/services/fx5-scanner.ts:1344	continue
+C01	C1.1#1 server/services/fx5-scanner.ts:658	12	server/services/fx5-scanner.ts:1805	return
+C01	C1.1#1 server/services/fx5-scanner.ts:658	13	server/services/fx5-scanner.ts:1808	return
+C01	C1.1#1 server/services/fx5-scanner.ts:658	14	server/services/fx5-scanner.ts:1810	fallthrough to function end
+C01	C1.1#2 server/services/fx5-scanner.ts:1806	1	server/services/fx5-scanner.ts:661	return
+C01	C1.1#2 server/services/fx5-scanner.ts:1806	2	server/services/fx5-scanner.ts:787	continue
+C01	C1.1#2 server/services/fx5-scanner.ts:1806	3	server/services/fx5-scanner.ts:892	continue
+C01	C1.1#2 server/services/fx5-scanner.ts:1806	4	server/services/fx5-scanner.ts:967	return
+C01	C1.1#2 server/services/fx5-scanner.ts:1806	5	server/services/fx5-scanner.ts:1292	continue
+C01	C1.1#2 server/services/fx5-scanner.ts:1806	6	server/services/fx5-scanner.ts:1317	continue
+C01	C1.1#2 server/services/fx5-scanner.ts:1806	7	server/services/fx5-scanner.ts:1329	continue
+C01	C1.1#2 server/services/fx5-scanner.ts:1806	8	server/services/fx5-scanner.ts:1331	continue
+C01	C1.1#2 server/services/fx5-scanner.ts:1806	9	server/services/fx5-scanner.ts:1342	continue
+C01	C1.1#2 server/services/fx5-scanner.ts:1806	10	server/services/fx5-scanner.ts:1343	continue
+C01	C1.1#2 server/services/fx5-scanner.ts:1806	11	server/services/fx5-scanner.ts:1344	continue
+C01	C1.1#2 server/services/fx5-scanner.ts:1806	12	server/services/fx5-scanner.ts:1805	return
+C01	C1.1#2 server/services/fx5-scanner.ts:1806	13	server/services/fx5-scanner.ts:1808	return
+C01	C1.1#2 server/services/fx5-scanner.ts:1806	14	server/services/fx5-scanner.ts:1810	fallthrough to function end
+C01	C1.2#1 server/services/fx5-scanner.ts:690	1	server/services/fx5-scanner.ts:787	continue
+C01	C1.2#1 server/services/fx5-scanner.ts:690	2	server/services/fx5-scanner.ts:892	continue
+C01	C1.2#1 server/services/fx5-scanner.ts:690	3	server/services/fx5-scanner.ts:967	return
+C01	C1.2#1 server/services/fx5-scanner.ts:690	4	server/services/fx5-scanner.ts:1292	continue
+C01	C1.2#1 server/services/fx5-scanner.ts:690	5	server/services/fx5-scanner.ts:1317	continue
+C01	C1.2#1 server/services/fx5-scanner.ts:690	6	server/services/fx5-scanner.ts:1329	continue
+C01	C1.2#1 server/services/fx5-scanner.ts:690	7	server/services/fx5-scanner.ts:1331	continue
+C01	C1.2#1 server/services/fx5-scanner.ts:690	8	server/services/fx5-scanner.ts:1342	continue
+C01	C1.2#1 server/services/fx5-scanner.ts:690	9	server/services/fx5-scanner.ts:1343	continue
+C01	C1.2#1 server/services/fx5-scanner.ts:690	10	server/services/fx5-scanner.ts:1344	continue
+C01	C1.2#1 server/services/fx5-scanner.ts:690	11	server/services/fx5-scanner.ts:1805	return
+C01	C1.2#1 server/services/fx5-scanner.ts:690	12	server/services/fx5-scanner.ts:1808	return
+C01	C1.2#1 server/services/fx5-scanner.ts:690	13	server/services/fx5-scanner.ts:1810	fallthrough to function end
+C01	C1.3#1 server/services/fx5-scanner.ts:716	1	server/services/fx5-scanner.ts:787	continue
+C01	C1.3#1 server/services/fx5-scanner.ts:716	2	server/services/fx5-scanner.ts:892	continue
+C01	C1.3#1 server/services/fx5-scanner.ts:716	3	server/services/fx5-scanner.ts:967	return
+C01	C1.3#1 server/services/fx5-scanner.ts:716	4	server/services/fx5-scanner.ts:1292	continue
+C01	C1.3#1 server/services/fx5-scanner.ts:716	5	server/services/fx5-scanner.ts:1317	continue
+C01	C1.3#1 server/services/fx5-scanner.ts:716	6	server/services/fx5-scanner.ts:1329	continue
+C01	C1.3#1 server/services/fx5-scanner.ts:716	7	server/services/fx5-scanner.ts:1331	continue
+C01	C1.3#1 server/services/fx5-scanner.ts:716	8	server/services/fx5-scanner.ts:1342	continue
+C01	C1.3#1 server/services/fx5-scanner.ts:716	9	server/services/fx5-scanner.ts:1343	continue
+C01	C1.3#1 server/services/fx5-scanner.ts:716	10	server/services/fx5-scanner.ts:1344	continue
+C01	C1.3#1 server/services/fx5-scanner.ts:716	11	server/services/fx5-scanner.ts:1805	return
+C01	C1.3#1 server/services/fx5-scanner.ts:716	12	server/services/fx5-scanner.ts:1808	return
+C01	C1.3#1 server/services/fx5-scanner.ts:716	13	server/services/fx5-scanner.ts:1810	fallthrough to function end
+C01	C1.4#1 server/services/fx5-scanner.ts:803	1	server/services/fx5-scanner.ts:892	continue
+C01	C1.4#1 server/services/fx5-scanner.ts:803	2	server/services/fx5-scanner.ts:967	return
+C01	C1.4#1 server/services/fx5-scanner.ts:803	3	server/services/fx5-scanner.ts:1292	continue
+C01	C1.4#1 server/services/fx5-scanner.ts:803	4	server/services/fx5-scanner.ts:1317	continue
+C01	C1.4#1 server/services/fx5-scanner.ts:803	5	server/services/fx5-scanner.ts:1329	continue
+C01	C1.4#1 server/services/fx5-scanner.ts:803	6	server/services/fx5-scanner.ts:1331	continue
+C01	C1.4#1 server/services/fx5-scanner.ts:803	7	server/services/fx5-scanner.ts:1342	continue
+C01	C1.4#1 server/services/fx5-scanner.ts:803	8	server/services/fx5-scanner.ts:1343	continue
+C01	C1.4#1 server/services/fx5-scanner.ts:803	9	server/services/fx5-scanner.ts:1344	continue
+C01	C1.4#1 server/services/fx5-scanner.ts:803	10	server/services/fx5-scanner.ts:1805	return
+C01	C1.4#1 server/services/fx5-scanner.ts:803	11	server/services/fx5-scanner.ts:1808	return
+C01	C1.4#1 server/services/fx5-scanner.ts:803	12	server/services/fx5-scanner.ts:1810	fallthrough to function end
+C01	C1.5#1 server/services/fx5-scanner.ts:1077	1	server/services/fx5-scanner.ts:1112	return
+C01	C1.5#1 server/services/fx5-scanner.ts:1077	2	server/services/fx5-scanner.ts:1137	fallthrough to function end
+C01	C1.5#2 server/services/fx5-scanner.ts:1326	1	server/services/fx5-scanner.ts:1329	continue
+C01	C1.5#2 server/services/fx5-scanner.ts:1326	2	server/services/fx5-scanner.ts:1331	continue
+C01	C1.5#2 server/services/fx5-scanner.ts:1326	3	server/services/fx5-scanner.ts:1342	continue
+C01	C1.5#2 server/services/fx5-scanner.ts:1326	4	server/services/fx5-scanner.ts:1343	continue
+C01	C1.5#2 server/services/fx5-scanner.ts:1326	5	server/services/fx5-scanner.ts:1344	continue
+C01	C1.5#2 server/services/fx5-scanner.ts:1326	6	server/services/fx5-scanner.ts:1805	return
+C01	C1.5#2 server/services/fx5-scanner.ts:1326	7	server/services/fx5-scanner.ts:1808	return
+C01	C1.5#2 server/services/fx5-scanner.ts:1326	8	server/services/fx5-scanner.ts:1810	fallthrough to function end
+C01	C1.6#1 server/services/fx5-scanner.ts:1335	1	server/services/fx5-scanner.ts:1342	continue
+C01	C1.6#1 server/services/fx5-scanner.ts:1335	2	server/services/fx5-scanner.ts:1343	continue
+C01	C1.6#1 server/services/fx5-scanner.ts:1335	3	server/services/fx5-scanner.ts:1344	continue
+C01	C1.6#1 server/services/fx5-scanner.ts:1335	4	server/services/fx5-scanner.ts:1805	return
+C01	C1.6#1 server/services/fx5-scanner.ts:1335	5	server/services/fx5-scanner.ts:1808	return
+C01	C1.6#1 server/services/fx5-scanner.ts:1335	6	server/services/fx5-scanner.ts:1810	fallthrough to function end
+C01	C1.8#1 server/services/active-filter-pool.ts:346	1	server/services/active-filter-pool.ts:405	return
+C01	C1.8#1 server/services/active-filter-pool.ts:346	2	server/services/active-filter-pool.ts:406	fallthrough to function end
+C01	C1.9#1 server/services/fx5-scanner.ts:1414	1	server/services/fx5-scanner.ts:1426	fallthrough to function end
+C01	C2.1#1 server/services/signal-orchestrator.ts:2335	1	server/services/signal-orchestrator.ts:2344	return
+C01	C2.1#1 server/services/signal-orchestrator.ts:2335	2	server/services/signal-orchestrator.ts:2387	return
+C01	C2.1#1 server/services/signal-orchestrator.ts:2335	3	server/services/signal-orchestrator.ts:2407	throw
+C01	C2.1#1 server/services/signal-orchestrator.ts:2335	4	server/services/signal-orchestrator.ts:2410	return
+C01	C2.1#1 server/services/signal-orchestrator.ts:2335	5	server/services/signal-orchestrator.ts:2469	continue
+C01	C2.1#1 server/services/signal-orchestrator.ts:2335	6	server/services/signal-orchestrator.ts:2557	continue
+C01	C2.1#1 server/services/signal-orchestrator.ts:2335	7	server/services/signal-orchestrator.ts:2609	continue
+C01	C2.1#1 server/services/signal-orchestrator.ts:2335	8	server/services/signal-orchestrator.ts:2611	continue
+C01	C2.1#1 server/services/signal-orchestrator.ts:2335	9	server/services/signal-orchestrator.ts:2624	continue
+C01	C2.1#1 server/services/signal-orchestrator.ts:2335	10	server/services/signal-orchestrator.ts:2626	continue
+C01	C2.1#1 server/services/signal-orchestrator.ts:2335	11	server/services/signal-orchestrator.ts:2651	continue
+C01	C2.1#1 server/services/signal-orchestrator.ts:2335	12	server/services/signal-orchestrator.ts:2670	continue
+C01	C2.1#1 server/services/signal-orchestrator.ts:2335	13	server/services/signal-orchestrator.ts:2783	fallthrough to function end
+C01	C2.1#2 server/services/signal-orchestrator.ts:2858	1	server/services/signal-orchestrator.ts:2860	return
+C01	C2.1#2 server/services/signal-orchestrator.ts:2858	2	server/services/signal-orchestrator.ts:2910	continue
+C01	C2.1#2 server/services/signal-orchestrator.ts:2858	3	server/services/signal-orchestrator.ts:2944	return
+C01	C2.1#2 server/services/signal-orchestrator.ts:2858	4	server/services/signal-orchestrator.ts:3793	return
+C01	C2.1#2 server/services/signal-orchestrator.ts:2858	5	server/services/signal-orchestrator.ts:3794	fallthrough to function end
+C01	C2.2#1 server/services/signal-orchestrator.ts:2407	1	server/services/signal-orchestrator.ts:2407	throw
+C01	C2.2#1 server/services/signal-orchestrator.ts:2407	2	server/services/signal-orchestrator.ts:2410	return
+C01	C2.2#1 server/services/signal-orchestrator.ts:2407	3	server/services/signal-orchestrator.ts:2469	continue
+C01	C2.2#1 server/services/signal-orchestrator.ts:2407	4	server/services/signal-orchestrator.ts:2557	continue
+C01	C2.2#1 server/services/signal-orchestrator.ts:2407	5	server/services/signal-orchestrator.ts:2609	continue
+C01	C2.2#1 server/services/signal-orchestrator.ts:2407	6	server/services/signal-orchestrator.ts:2611	continue
+C01	C2.2#1 server/services/signal-orchestrator.ts:2407	7	server/services/signal-orchestrator.ts:2624	continue
+C01	C2.2#1 server/services/signal-orchestrator.ts:2407	8	server/services/signal-orchestrator.ts:2626	continue
+C01	C2.2#1 server/services/signal-orchestrator.ts:2407	9	server/services/signal-orchestrator.ts:2651	continue
+C01	C2.2#1 server/services/signal-orchestrator.ts:2407	10	server/services/signal-orchestrator.ts:2670	continue
+C01	C2.2#1 server/services/signal-orchestrator.ts:2407	11	server/services/signal-orchestrator.ts:2783	fallthrough to function end
+C01	C2.3#1 server/services/signal-orchestrator.ts:2343	1	server/services/signal-orchestrator.ts:2344	return
+C01	C2.3#1 server/services/signal-orchestrator.ts:2343	2	server/services/signal-orchestrator.ts:2387	return
+C01	C2.3#1 server/services/signal-orchestrator.ts:2343	3	server/services/signal-orchestrator.ts:2407	throw
+C01	C2.3#1 server/services/signal-orchestrator.ts:2343	4	server/services/signal-orchestrator.ts:2410	return
+C01	C2.3#1 server/services/signal-orchestrator.ts:2343	5	server/services/signal-orchestrator.ts:2469	continue
+C01	C2.3#1 server/services/signal-orchestrator.ts:2343	6	server/services/signal-orchestrator.ts:2557	continue
+C01	C2.3#1 server/services/signal-orchestrator.ts:2343	7	server/services/signal-orchestrator.ts:2609	continue
+C01	C2.3#1 server/services/signal-orchestrator.ts:2343	8	server/services/signal-orchestrator.ts:2611	continue
+C01	C2.3#1 server/services/signal-orchestrator.ts:2343	9	server/services/signal-orchestrator.ts:2624	continue
+C01	C2.3#1 server/services/signal-orchestrator.ts:2343	10	server/services/signal-orchestrator.ts:2626	continue
+C01	C2.3#1 server/services/signal-orchestrator.ts:2343	11	server/services/signal-orchestrator.ts:2651	continue
+C01	C2.3#1 server/services/signal-orchestrator.ts:2343	12	server/services/signal-orchestrator.ts:2670	continue
+C01	C2.3#1 server/services/signal-orchestrator.ts:2343	13	server/services/signal-orchestrator.ts:2783	fallthrough to function end
+C01	C2.5#1 server/services/signal-orchestrator.ts:2818	1	server/services/signal-orchestrator.ts:2823	return
+C01	C2.5#1 server/services/signal-orchestrator.ts:2818	2	server/services/signal-orchestrator.ts:2860	return
+C01	C2.5#1 server/services/signal-orchestrator.ts:2818	3	server/services/signal-orchestrator.ts:2910	continue
+C01	C2.5#1 server/services/signal-orchestrator.ts:2818	4	server/services/signal-orchestrator.ts:2944	return
+C01	C2.5#1 server/services/signal-orchestrator.ts:2818	5	server/services/signal-orchestrator.ts:3793	return
+C01	C2.5#1 server/services/signal-orchestrator.ts:2818	6	server/services/signal-orchestrator.ts:3794	fallthrough to function end
+C01	C2.6#1 server/services/signal-orchestrator.ts:2564	1	server/services/signal-orchestrator.ts:2609	continue
+C01	C2.6#1 server/services/signal-orchestrator.ts:2564	2	server/services/signal-orchestrator.ts:2611	continue
+C01	C2.6#1 server/services/signal-orchestrator.ts:2564	3	server/services/signal-orchestrator.ts:2624	continue
+C01	C2.6#1 server/services/signal-orchestrator.ts:2564	4	server/services/signal-orchestrator.ts:2626	continue
+C01	C2.6#1 server/services/signal-orchestrator.ts:2564	5	server/services/signal-orchestrator.ts:2651	continue
+C01	C2.6#1 server/services/signal-orchestrator.ts:2564	6	server/services/signal-orchestrator.ts:2670	continue
+C01	C2.6#1 server/services/signal-orchestrator.ts:2564	7	server/services/signal-orchestrator.ts:2783	fallthrough to function end
+C01	C2.6#2 server/services/signal-orchestrator.ts:2819	1	server/services/signal-orchestrator.ts:2823	return
+C01	C2.6#2 server/services/signal-orchestrator.ts:2819	2	server/services/signal-orchestrator.ts:2860	return
+C01	C2.6#2 server/services/signal-orchestrator.ts:2819	3	server/services/signal-orchestrator.ts:2910	continue
+C01	C2.6#2 server/services/signal-orchestrator.ts:2819	4	server/services/signal-orchestrator.ts:2944	return
+C01	C2.6#2 server/services/signal-orchestrator.ts:2819	5	server/services/signal-orchestrator.ts:3793	return
+C01	C2.6#2 server/services/signal-orchestrator.ts:2819	6	server/services/signal-orchestrator.ts:3794	fallthrough to function end
+C01	C2.7#1 server/services/market-context-engine.ts:1271	1	server/services/market-context-engine.ts:1271	return
+C01	C2.7#1 server/services/market-context-engine.ts:1271	2	server/services/market-context-engine.ts:1300	throw
+C01	C2.7#1 server/services/market-context-engine.ts:1271	3	server/services/market-context-engine.ts:1333	throw
+C01	C2.7#1 server/services/market-context-engine.ts:1271	4	server/services/market-context-engine.ts:1368	throw
+C01	C2.7#1 server/services/market-context-engine.ts:1271	5	server/services/market-context-engine.ts:1389	throw
+C01	C2.7#1 server/services/market-context-engine.ts:1271	6	server/services/market-context-engine.ts:1396	throw
+C01	C2.7#1 server/services/market-context-engine.ts:1271	7	server/services/market-context-engine.ts:1421	throw
+C01	C2.7#1 server/services/market-context-engine.ts:1271	8	server/services/market-context-engine.ts:1602	return
+C01	C2.7#1 server/services/market-context-engine.ts:1271	9	server/services/market-context-engine.ts:1603	fallthrough to function end
+C01	C2.7#2 server/services/market-context-engine.ts:1300	1	server/services/market-context-engine.ts:1300	throw
+C01	C2.7#2 server/services/market-context-engine.ts:1300	2	server/services/market-context-engine.ts:1333	throw
+C01	C2.7#2 server/services/market-context-engine.ts:1300	3	server/services/market-context-engine.ts:1368	throw
+C01	C2.7#2 server/services/market-context-engine.ts:1300	4	server/services/market-context-engine.ts:1389	throw
+C01	C2.7#2 server/services/market-context-engine.ts:1300	5	server/services/market-context-engine.ts:1396	throw
+C01	C2.7#2 server/services/market-context-engine.ts:1300	6	server/services/market-context-engine.ts:1421	throw
+C01	C2.7#2 server/services/market-context-engine.ts:1300	7	server/services/market-context-engine.ts:1602	return
+C01	C2.7#2 server/services/market-context-engine.ts:1300	8	server/services/market-context-engine.ts:1603	fallthrough to function end
+C01	C2.7#3 server/services/signal-orchestrator.ts:3790	1	server/services/signal-orchestrator.ts:3793	return
+C01	C2.7#3 server/services/signal-orchestrator.ts:3790	2	server/services/signal-orchestrator.ts:3794	fallthrough to function end
+C01	C2.8#1 server/services/market-context-engine.ts:1381	1	server/services/market-context-engine.ts:1389	throw
+C01	C2.8#1 server/services/market-context-engine.ts:1381	2	server/services/market-context-engine.ts:1396	throw
+C01	C2.8#1 server/services/market-context-engine.ts:1381	3	server/services/market-context-engine.ts:1421	throw
+C01	C2.8#1 server/services/market-context-engine.ts:1381	4	server/services/market-context-engine.ts:1602	return
+C01	C2.8#1 server/services/market-context-engine.ts:1381	5	server/services/market-context-engine.ts:1603	fallthrough to function end
+C01	C2.8#2 server/services/signal-orchestrator.ts:2569	1	server/services/signal-orchestrator.ts:2609	continue
+C01	C2.8#2 server/services/signal-orchestrator.ts:2569	2	server/services/signal-orchestrator.ts:2611	continue
+C01	C2.8#2 server/services/signal-orchestrator.ts:2569	3	server/services/signal-orchestrator.ts:2624	continue
+C01	C2.8#2 server/services/signal-orchestrator.ts:2569	4	server/services/signal-orchestrator.ts:2626	continue
+C01	C2.8#2 server/services/signal-orchestrator.ts:2569	5	server/services/signal-orchestrator.ts:2651	continue
+C01	C2.8#2 server/services/signal-orchestrator.ts:2569	6	server/services/signal-orchestrator.ts:2670	continue
+C01	C2.8#2 server/services/signal-orchestrator.ts:2569	7	server/services/signal-orchestrator.ts:2783	fallthrough to function end
+C01	C2.8#3 server/services/signal-orchestrator.ts:2872	1	server/services/signal-orchestrator.ts:2910	continue
+C01	C2.8#3 server/services/signal-orchestrator.ts:2872	2	server/services/signal-orchestrator.ts:2944	return
+C01	C2.8#3 server/services/signal-orchestrator.ts:2872	3	server/services/signal-orchestrator.ts:3793	return
+C01	C2.8#3 server/services/signal-orchestrator.ts:2872	4	server/services/signal-orchestrator.ts:3794	fallthrough to function end
+C01	C2.9#1 server/services/market-context-engine.ts:1332	1	server/services/market-context-engine.ts:1333	throw
+C01	C2.9#1 server/services/market-context-engine.ts:1332	2	server/services/market-context-engine.ts:1368	throw
+C01	C2.9#1 server/services/market-context-engine.ts:1332	3	server/services/market-context-engine.ts:1389	throw
+C01	C2.9#1 server/services/market-context-engine.ts:1332	4	server/services/market-context-engine.ts:1396	throw
+C01	C2.9#1 server/services/market-context-engine.ts:1332	5	server/services/market-context-engine.ts:1421	throw
+C01	C2.9#1 server/services/market-context-engine.ts:1332	6	server/services/market-context-engine.ts:1602	return
+C01	C2.9#1 server/services/market-context-engine.ts:1332	7	server/services/market-context-engine.ts:1603	fallthrough to function end
+C01	C2.10#1 server/services/signal-orchestrator.ts:2391	1	server/services/signal-orchestrator.ts:2407	throw
+C01	C2.10#1 server/services/signal-orchestrator.ts:2391	2	server/services/signal-orchestrator.ts:2410	return
+C01	C2.10#1 server/services/signal-orchestrator.ts:2391	3	server/services/signal-orchestrator.ts:2469	continue
+C01	C2.10#1 server/services/signal-orchestrator.ts:2391	4	server/services/signal-orchestrator.ts:2557	continue
+C01	C2.10#1 server/services/signal-orchestrator.ts:2391	5	server/services/signal-orchestrator.ts:2609	continue
+C01	C2.10#1 server/services/signal-orchestrator.ts:2391	6	server/services/signal-orchestrator.ts:2611	continue
+C01	C2.10#1 server/services/signal-orchestrator.ts:2391	7	server/services/signal-orchestrator.ts:2624	continue
+C01	C2.10#1 server/services/signal-orchestrator.ts:2391	8	server/services/signal-orchestrator.ts:2626	continue
+C01	C2.10#1 server/services/signal-orchestrator.ts:2391	9	server/services/signal-orchestrator.ts:2651	continue
+C01	C2.10#1 server/services/signal-orchestrator.ts:2391	10	server/services/signal-orchestrator.ts:2670	continue
+C01	C2.10#1 server/services/signal-orchestrator.ts:2391	11	server/services/signal-orchestrator.ts:2783	fallthrough to function end
+C01	C2.10#2 server/services/signal-orchestrator.ts:2889	1	server/services/signal-orchestrator.ts:2910	continue
+C01	C2.10#2 server/services/signal-orchestrator.ts:2889	2	server/services/signal-orchestrator.ts:2944	return
+C01	C2.10#2 server/services/signal-orchestrator.ts:2889	3	server/services/signal-orchestrator.ts:3793	return
+C01	C2.10#2 server/services/signal-orchestrator.ts:2889	4	server/services/signal-orchestrator.ts:3794	fallthrough to function end
+C02	C2.12#1 server/services/signal-orchestrator.ts:2669	1	server/services/signal-orchestrator.ts:2670	continue
+C02	C2.12#1 server/services/signal-orchestrator.ts:2669	2	server/services/signal-orchestrator.ts:2783	fallthrough to function end
+C02	C2.13#1 server/services/signal-orchestrator.ts:2688	1	server/services/signal-orchestrator.ts:2783	fallthrough to function end
+C02	C2.14#1 server/services/signal-orchestrator.ts:3392	1	server/services/signal-orchestrator.ts:3386	return
+C02	C2.14#1 server/services/signal-orchestrator.ts:3392	2	server/services/signal-orchestrator.ts:3407	fallthrough to function end
+C02	C2.15#1 server/services/market-context-engine.ts:1745	1	server/services/market-context-engine.ts:1745	return
+C02	C2.15#1 server/services/market-context-engine.ts:1745	2	server/services/market-context-engine.ts:1746	fallthrough to function end
+C02	C2.15#2 server/services/signal-orchestrator.ts:2720	1	server/services/signal-orchestrator.ts:2783	fallthrough to function end
+C02	C2.15#3 server/services/signal-orchestrator.ts:3123	1	server/services/signal-orchestrator.ts:3793	return
+C02	C2.15#3 server/services/signal-orchestrator.ts:3123	2	server/services/signal-orchestrator.ts:3794	fallthrough to function end
+C02	C2.16#1 server/services/signal-orchestrator.ts:2707	1	server/services/signal-orchestrator.ts:2783	fallthrough to function end
+C02	C2.16#2 server/services/signal-orchestrator.ts:3129	1	server/services/signal-orchestrator.ts:3793	return
+C02	C2.16#2 server/services/signal-orchestrator.ts:3129	2	server/services/signal-orchestrator.ts:3794	fallthrough to function end
+C02	C2.17#1 server/services/signal-orchestrator.ts:2458	1	server/services/signal-orchestrator.ts:2469	continue
+C02	C2.17#1 server/services/signal-orchestrator.ts:2458	2	server/services/signal-orchestrator.ts:2557	continue
+C02	C2.17#1 server/services/signal-orchestrator.ts:2458	3	server/services/signal-orchestrator.ts:2609	continue
+C02	C2.17#1 server/services/signal-orchestrator.ts:2458	4	server/services/signal-orchestrator.ts:2611	continue
+C02	C2.17#1 server/services/signal-orchestrator.ts:2458	5	server/services/signal-orchestrator.ts:2624	continue
+C02	C2.17#1 server/services/signal-orchestrator.ts:2458	6	server/services/signal-orchestrator.ts:2626	continue
+C02	C2.17#1 server/services/signal-orchestrator.ts:2458	7	server/services/signal-orchestrator.ts:2651	continue
+C02	C2.17#1 server/services/signal-orchestrator.ts:2458	8	server/services/signal-orchestrator.ts:2670	continue
+C02	C2.17#1 server/services/signal-orchestrator.ts:2458	9	server/services/signal-orchestrator.ts:2783	fallthrough to function end
+C02	C2.17#2 server/services/signal-orchestrator.ts:3844	1	server/services/signal-orchestrator.ts:3845	return
+C02	C2.17#2 server/services/signal-orchestrator.ts:3844	2	server/services/signal-orchestrator.ts:3846	return
+C02	C2.17#2 server/services/signal-orchestrator.ts:3844	3	server/services/signal-orchestrator.ts:3848	return
+C02	C2.17#2 server/services/signal-orchestrator.ts:3844	4	server/services/signal-orchestrator.ts:3850	return
+C02	C2.17#2 server/services/signal-orchestrator.ts:3844	5	server/services/signal-orchestrator.ts:3852	return
+C02	C2.17#2 server/services/signal-orchestrator.ts:3844	6	server/services/signal-orchestrator.ts:3854	return
+C02	C2.17#2 server/services/signal-orchestrator.ts:3844	7	server/services/signal-orchestrator.ts:3856	return
+C02	C2.17#2 server/services/signal-orchestrator.ts:3844	8	server/services/signal-orchestrator.ts:3858	return
+C02	C2.17#2 server/services/signal-orchestrator.ts:3844	9	server/services/signal-orchestrator.ts:3860	return
+C02	C2.17#2 server/services/signal-orchestrator.ts:3844	10	server/services/signal-orchestrator.ts:3861	fallthrough to function end
+C02	C3.2#1 server/services/signal-orchestrator.ts:669	1	server/services/signal-orchestrator.ts:676	return
+C02	C3.2#1 server/services/signal-orchestrator.ts:669	2	server/services/signal-orchestrator.ts:706	return
+C02	C3.2#1 server/services/signal-orchestrator.ts:669	3	server/services/signal-orchestrator.ts:858	return
+C02	C3.2#1 server/services/signal-orchestrator.ts:669	4	server/services/signal-orchestrator.ts:873	return
+C02	C3.2#1 server/services/signal-orchestrator.ts:669	5	server/services/signal-orchestrator.ts:902	return
+C02	C3.2#1 server/services/signal-orchestrator.ts:669	6	server/services/signal-orchestrator.ts:917	throw
+C02	C3.2#1 server/services/signal-orchestrator.ts:669	7	server/services/signal-orchestrator.ts:936	return
+C02	C3.2#1 server/services/signal-orchestrator.ts:669	8	server/services/signal-orchestrator.ts:984	return
+C02	C3.2#1 server/services/signal-orchestrator.ts:669	9	server/services/signal-orchestrator.ts:1010	return
+C02	C3.2#1 server/services/signal-orchestrator.ts:669	10	server/services/signal-orchestrator.ts:1055	return
+C02	C3.2#1 server/services/signal-orchestrator.ts:669	11	server/services/signal-orchestrator.ts:1221	return
+C02	C3.2#1 server/services/signal-orchestrator.ts:669	12	server/services/signal-orchestrator.ts:1297	return
+C02	C3.2#1 server/services/signal-orchestrator.ts:669	13	server/services/signal-orchestrator.ts:1316	return
+C02	C3.2#1 server/services/signal-orchestrator.ts:669	14	server/services/signal-orchestrator.ts:1510	return
+C02	C3.2#1 server/services/signal-orchestrator.ts:669	15	server/services/signal-orchestrator.ts:1540	return
+C02	C3.2#1 server/services/signal-orchestrator.ts:669	16	server/services/signal-orchestrator.ts:1549	return
+C02	C3.2#1 server/services/signal-orchestrator.ts:669	17	server/services/signal-orchestrator.ts:1621	throw
+C02	C3.2#1 server/services/signal-orchestrator.ts:669	18	server/services/signal-orchestrator.ts:1665	return
+C02	C3.2#1 server/services/signal-orchestrator.ts:669	19	server/services/signal-orchestrator.ts:2296	return
+C02	C3.2#1 server/services/signal-orchestrator.ts:669	20	server/services/signal-orchestrator.ts:2297	fallthrough to function end
+C02	C3.3#1 server/markets/venue-grid-resolver.ts:194	1	server/markets/venue-grid-resolver.ts:200	return
+C02	C3.3#1 server/markets/venue-grid-resolver.ts:194	2	server/markets/venue-grid-resolver.ts:211	return
+C02	C3.3#1 server/markets/venue-grid-resolver.ts:194	3	server/markets/venue-grid-resolver.ts:217	return
+C02	C3.3#1 server/markets/venue-grid-resolver.ts:194	4	server/markets/venue-grid-resolver.ts:219	return
+C02	C3.3#1 server/markets/venue-grid-resolver.ts:194	5	server/markets/venue-grid-resolver.ts:220	fallthrough to function end
+C02	C3.3#2 server/services/signal-orchestrator.ts:807	1	server/services/signal-orchestrator.ts:858	return
+C02	C3.3#2 server/services/signal-orchestrator.ts:807	2	server/services/signal-orchestrator.ts:873	return
+C02	C3.3#2 server/services/signal-orchestrator.ts:807	3	server/services/signal-orchestrator.ts:902	return
+C02	C3.3#2 server/services/signal-orchestrator.ts:807	4	server/services/signal-orchestrator.ts:917	throw
+C02	C3.3#2 server/services/signal-orchestrator.ts:807	5	server/services/signal-orchestrator.ts:936	return
+C02	C3.3#2 server/services/signal-orchestrator.ts:807	6	server/services/signal-orchestrator.ts:984	return
+C02	C3.3#2 server/services/signal-orchestrator.ts:807	7	server/services/signal-orchestrator.ts:1010	return
+C02	C3.3#2 server/services/signal-orchestrator.ts:807	8	server/services/signal-orchestrator.ts:1055	return
+C02	C3.3#2 server/services/signal-orchestrator.ts:807	9	server/services/signal-orchestrator.ts:1221	return
+C02	C3.3#2 server/services/signal-orchestrator.ts:807	10	server/services/signal-orchestrator.ts:1297	return
+C02	C3.3#2 server/services/signal-orchestrator.ts:807	11	server/services/signal-orchestrator.ts:1316	return
+C02	C3.3#2 server/services/signal-orchestrator.ts:807	12	server/services/signal-orchestrator.ts:1510	return
+C02	C3.3#2 server/services/signal-orchestrator.ts:807	13	server/services/signal-orchestrator.ts:1540	return
+C02	C3.3#2 server/services/signal-orchestrator.ts:807	14	server/services/signal-orchestrator.ts:1549	return
+C02	C3.3#2 server/services/signal-orchestrator.ts:807	15	server/services/signal-orchestrator.ts:1621	throw
+C02	C3.3#2 server/services/signal-orchestrator.ts:807	16	server/services/signal-orchestrator.ts:1665	return
+C02	C3.3#2 server/services/signal-orchestrator.ts:807	17	server/services/signal-orchestrator.ts:2296	return
+C02	C3.3#2 server/services/signal-orchestrator.ts:807	18	server/services/signal-orchestrator.ts:2297	fallthrough to function end
+C02	C3.4#1 server/services/signal-orchestrator.ts:916	1	server/services/signal-orchestrator.ts:917	throw
+C02	C3.4#1 server/services/signal-orchestrator.ts:916	2	server/services/signal-orchestrator.ts:936	return
+C02	C3.4#1 server/services/signal-orchestrator.ts:916	3	server/services/signal-orchestrator.ts:984	return
+C02	C3.4#1 server/services/signal-orchestrator.ts:916	4	server/services/signal-orchestrator.ts:1010	return
+C02	C3.4#1 server/services/signal-orchestrator.ts:916	5	server/services/signal-orchestrator.ts:1055	return
+C02	C3.4#1 server/services/signal-orchestrator.ts:916	6	server/services/signal-orchestrator.ts:1221	return
+C02	C3.4#1 server/services/signal-orchestrator.ts:916	7	server/services/signal-orchestrator.ts:1297	return
+C02	C3.4#1 server/services/signal-orchestrator.ts:916	8	server/services/signal-orchestrator.ts:1316	return
+C02	C3.4#1 server/services/signal-orchestrator.ts:916	9	server/services/signal-orchestrator.ts:1510	return
+C02	C3.4#1 server/services/signal-orchestrator.ts:916	10	server/services/signal-orchestrator.ts:1540	return
+C02	C3.4#1 server/services/signal-orchestrator.ts:916	11	server/services/signal-orchestrator.ts:1549	return
+C02	C3.4#1 server/services/signal-orchestrator.ts:916	12	server/services/signal-orchestrator.ts:1621	throw
+C02	C3.4#1 server/services/signal-orchestrator.ts:916	13	server/services/signal-orchestrator.ts:1665	return
+C02	C3.4#1 server/services/signal-orchestrator.ts:916	14	server/services/signal-orchestrator.ts:2296	return
+C02	C3.4#1 server/services/signal-orchestrator.ts:916	15	server/services/signal-orchestrator.ts:2297	fallthrough to function end
+C02	C3.5#1 server/services/active-position-sizing.ts:192	1	server/services/active-position-sizing.ts:194	return
+C02	C3.5#1 server/services/active-position-sizing.ts:192	2	server/services/active-position-sizing.ts:199	return
+C02	C3.5#1 server/services/active-position-sizing.ts:192	3	server/services/active-position-sizing.ts:204	return
+C02	C3.5#1 server/services/active-position-sizing.ts:192	4	server/services/active-position-sizing.ts:210	return
+C02	C3.5#1 server/services/active-position-sizing.ts:192	5	server/services/active-position-sizing.ts:235	return
+C02	C3.5#1 server/services/active-position-sizing.ts:192	6	server/services/active-position-sizing.ts:271	return
+C02	C3.5#1 server/services/active-position-sizing.ts:192	7	server/services/active-position-sizing.ts:291	return
+C02	C3.5#1 server/services/active-position-sizing.ts:192	8	server/services/active-position-sizing.ts:322	return
+C02	C3.5#1 server/services/active-position-sizing.ts:192	9	server/services/active-position-sizing.ts:337	fallthrough to function end
+C02	C3.5#2 server/services/signal-orchestrator.ts:983	1	server/services/signal-orchestrator.ts:984	return
+C02	C3.5#2 server/services/signal-orchestrator.ts:983	2	server/services/signal-orchestrator.ts:1010	return
+C02	C3.5#2 server/services/signal-orchestrator.ts:983	3	server/services/signal-orchestrator.ts:1055	return
+C02	C3.5#2 server/services/signal-orchestrator.ts:983	4	server/services/signal-orchestrator.ts:1221	return
+C02	C3.5#2 server/services/signal-orchestrator.ts:983	5	server/services/signal-orchestrator.ts:1297	return
+C02	C3.5#2 server/services/signal-orchestrator.ts:983	6	server/services/signal-orchestrator.ts:1316	return
+C02	C3.5#2 server/services/signal-orchestrator.ts:983	7	server/services/signal-orchestrator.ts:1510	return
+C02	C3.5#2 server/services/signal-orchestrator.ts:983	8	server/services/signal-orchestrator.ts:1540	return
+C02	C3.5#2 server/services/signal-orchestrator.ts:983	9	server/services/signal-orchestrator.ts:1549	return
+C02	C3.5#2 server/services/signal-orchestrator.ts:983	10	server/services/signal-orchestrator.ts:1621	throw
+C02	C3.5#2 server/services/signal-orchestrator.ts:983	11	server/services/signal-orchestrator.ts:1665	return
+C02	C3.5#2 server/services/signal-orchestrator.ts:983	12	server/services/signal-orchestrator.ts:2296	return
+C02	C3.5#2 server/services/signal-orchestrator.ts:983	13	server/services/signal-orchestrator.ts:2297	fallthrough to function end
+C02	C3.7#1 server/core/metrics/quality_index.ts:207	1	server/core/metrics/quality_index.ts:213	return
+C02	C3.7#1 server/core/metrics/quality_index.ts:207	2	server/core/metrics/quality_index.ts:221	return
+C02	C3.7#1 server/core/metrics/quality_index.ts:207	3	server/core/metrics/quality_index.ts:222	fallthrough to function end
+C02	C3.7#2 server/core/metrics/quality_index.ts:270	1	server/core/metrics/quality_index.ts:315	return
+C02	C3.7#2 server/core/metrics/quality_index.ts:270	2	server/core/metrics/quality_index.ts:326	return
+C02	C3.7#2 server/core/metrics/quality_index.ts:270	3	server/core/metrics/quality_index.ts:336	fallthrough to function end
+C02	C3.7#3 server/services/signal-orchestrator.ts:1365	1	server/services/signal-orchestrator.ts:1510	return
+C02	C3.7#3 server/services/signal-orchestrator.ts:1365	2	server/services/signal-orchestrator.ts:1540	return
+C02	C3.7#3 server/services/signal-orchestrator.ts:1365	3	server/services/signal-orchestrator.ts:1549	return
+C02	C3.7#3 server/services/signal-orchestrator.ts:1365	4	server/services/signal-orchestrator.ts:1621	throw
+C02	C3.7#3 server/services/signal-orchestrator.ts:1365	5	server/services/signal-orchestrator.ts:1665	return
+C02	C3.7#3 server/services/signal-orchestrator.ts:1365	6	server/services/signal-orchestrator.ts:2296	return
+C02	C3.7#3 server/services/signal-orchestrator.ts:1365	7	server/services/signal-orchestrator.ts:2297	fallthrough to function end
+C02	C3.7#4 server/services/signal-orchestrator.ts:1695	1	server/services/signal-orchestrator.ts:2296	return
+C02	C3.7#4 server/services/signal-orchestrator.ts:1695	2	server/services/signal-orchestrator.ts:2297	fallthrough to function end
+C02	C3.9#1 server/services/signal-orchestrator.ts:1122	1	server/services/signal-orchestrator.ts:1221	return
+C02	C3.9#1 server/services/signal-orchestrator.ts:1122	2	server/services/signal-orchestrator.ts:1297	return
+C02	C3.9#1 server/services/signal-orchestrator.ts:1122	3	server/services/signal-orchestrator.ts:1316	return
+C02	C3.9#1 server/services/signal-orchestrator.ts:1122	4	server/services/signal-orchestrator.ts:1510	return
+C02	C3.9#1 server/services/signal-orchestrator.ts:1122	5	server/services/signal-orchestrator.ts:1540	return
+C02	C3.9#1 server/services/signal-orchestrator.ts:1122	6	server/services/signal-orchestrator.ts:1549	return
+C02	C3.9#1 server/services/signal-orchestrator.ts:1122	7	server/services/signal-orchestrator.ts:1621	throw
+C02	C3.9#1 server/services/signal-orchestrator.ts:1122	8	server/services/signal-orchestrator.ts:1665	return
+C02	C3.9#1 server/services/signal-orchestrator.ts:1122	9	server/services/signal-orchestrator.ts:2296	return
+C02	C3.9#1 server/services/signal-orchestrator.ts:1122	10	server/services/signal-orchestrator.ts:2297	fallthrough to function end
+C02	C3.10#1 server/services/active-filter-pool.ts:739	1	server/services/active-filter-pool.ts:741	return
+C02	C3.10#1 server/services/active-filter-pool.ts:739	2	server/services/active-filter-pool.ts:743	return
+C02	C3.10#1 server/services/active-filter-pool.ts:739	3	server/services/active-filter-pool.ts:756	fallthrough to function end
+C02	C3.10#2 server/services/signal-orchestrator.ts:1155	1	server/services/signal-orchestrator.ts:1221	return
+C02	C3.10#2 server/services/signal-orchestrator.ts:1155	2	server/services/signal-orchestrator.ts:1297	return
+C02	C3.10#2 server/services/signal-orchestrator.ts:1155	3	server/services/signal-orchestrator.ts:1316	return
+C02	C3.10#2 server/services/signal-orchestrator.ts:1155	4	server/services/signal-orchestrator.ts:1510	return
+C02	C3.10#2 server/services/signal-orchestrator.ts:1155	5	server/services/signal-orchestrator.ts:1540	return
+C02	C3.10#2 server/services/signal-orchestrator.ts:1155	6	server/services/signal-orchestrator.ts:1549	return
+C02	C3.10#2 server/services/signal-orchestrator.ts:1155	7	server/services/signal-orchestrator.ts:1621	throw
+C02	C3.10#2 server/services/signal-orchestrator.ts:1155	8	server/services/signal-orchestrator.ts:1665	return
+C02	C3.10#2 server/services/signal-orchestrator.ts:1155	9	server/services/signal-orchestrator.ts:2296	return
+C02	C3.10#2 server/services/signal-orchestrator.ts:1155	10	server/services/signal-orchestrator.ts:2297	fallthrough to function end
+C02	C3.10#3 server/services/signal-orchestrator.ts:1701	1	server/services/signal-orchestrator.ts:2296	return
+C02	C3.10#3 server/services/signal-orchestrator.ts:1701	2	server/services/signal-orchestrator.ts:2297	fallthrough to function end
+C02	C3.12#1 server/services/signal-orchestrator.ts:1692	1	server/services/signal-orchestrator.ts:2296	return
+C02	C3.12#1 server/services/signal-orchestrator.ts:1692	2	server/services/signal-orchestrator.ts:2297	fallthrough to function end
+C02	C3.12#2 server/services/signal-orchestrator.ts:2267	1	server/services/signal-orchestrator.ts:2296	return
+C02	C3.12#2 server/services/signal-orchestrator.ts:2267	2	server/services/signal-orchestrator.ts:2297	fallthrough to function end
+C02	C3.13#1 server/services/signal-orchestrator.ts:1712	1	server/services/signal-orchestrator.ts:2296	return
+C02	C3.13#1 server/services/signal-orchestrator.ts:1712	2	server/services/signal-orchestrator.ts:2297	fallthrough to function end
+C02	C3.14#1 server/services/signal-orchestrator.ts:1622	1	server/services/signal-orchestrator.ts:1621	throw
+C02	C3.14#1 server/services/signal-orchestrator.ts:1622	2	server/services/signal-orchestrator.ts:1665	return
+C02	C3.14#1 server/services/signal-orchestrator.ts:1622	3	server/services/signal-orchestrator.ts:2296	return
+C02	C3.14#1 server/services/signal-orchestrator.ts:1622	4	server/services/signal-orchestrator.ts:2297	fallthrough to function end
+C02	C3.14#3 server/services/strategy-engine.ts:66	1	server/services/strategy-engine.ts:70	return
+C02	C3.14#3 server/services/strategy-engine.ts:66	2	server/services/strategy-engine.ts:76	return
+C02	C3.14#3 server/services/strategy-engine.ts:66	3	server/services/strategy-engine.ts:91	return
+C02	C3.14#3 server/services/strategy-engine.ts:66	4	server/services/strategy-engine.ts:92	fallthrough to function end
+C03	C3.15#1 server/services/signal-orchestrator.ts:1641	1	server/services/signal-orchestrator.ts:1665	return
+C03	C3.15#1 server/services/signal-orchestrator.ts:1641	2	server/services/signal-orchestrator.ts:2296	return
+C03	C3.15#1 server/services/signal-orchestrator.ts:1641	3	server/services/signal-orchestrator.ts:2297	fallthrough to function end
+C03	C3.17#1 server/core/cache/cost-cache.ts:175	1	server/core/cache/cost-cache.ts:179	return
+C03	C3.17#1 server/core/cache/cost-cache.ts:175	2	server/core/cache/cost-cache.ts:180	fallthrough to function end
+C03	C3.17#2 server/core/math/cost-model.ts:81	1	server/core/math/cost-model.ts:81	return
+C03	C3.17#2 server/core/math/cost-model.ts:81	2	server/core/math/cost-model.ts:83	return
+C03	C3.17#2 server/core/math/cost-model.ts:81	3	server/core/math/cost-model.ts:90	throw
+C03	C3.17#2 server/core/math/cost-model.ts:81	4	server/core/math/cost-model.ts:100	throw
+C03	C3.17#2 server/core/math/cost-model.ts:81	5	server/core/math/cost-model.ts:103	fallthrough to function end
+C03	C3.17#3 server/core/math/cost-model.ts:115	1	server/core/math/cost-model.ts:117	return
+C03	C3.17#3 server/core/math/cost-model.ts:115	2	server/core/math/cost-model.ts:121	fallthrough to function end
+C03	C3.17#4 server/core/math/cost-model.ts:214	1	server/core/math/cost-model.ts:233	return
+C03	C3.17#4 server/core/math/cost-model.ts:214	2	server/core/math/cost-model.ts:249	return
+C03	C3.17#4 server/core/math/cost-model.ts:214	3	server/core/math/cost-model.ts:251	return
+C03	C3.17#4 server/core/math/cost-model.ts:214	4	server/core/math/cost-model.ts:253	return
+C03	C3.17#4 server/core/math/cost-model.ts:214	5	server/core/math/cost-model.ts:254	fallthrough to function end
+C03	C4.1#1 server/core/filters/signal_quality_evaluator.ts:525	1	server/core/filters/signal_quality_evaluator.ts:665	return
+C03	C4.1#1 server/core/filters/signal_quality_evaluator.ts:525	2	server/core/filters/signal_quality_evaluator.ts:675	fallthrough to function end
+C03	C4.1#2 server/core/filters/signal_quality_evaluator.ts:744	1	server/core/filters/signal_quality_evaluator.ts:782	return
+C03	C4.1#2 server/core/filters/signal_quality_evaluator.ts:744	2	server/core/filters/signal_quality_evaluator.ts:795	fallthrough to function end
+C03	C4.2#1 server/core/filters/signal_quality_evaluator.ts:480	1	server/core/filters/signal_quality_evaluator.ts:665	return
+C03	C4.2#1 server/core/filters/signal_quality_evaluator.ts:480	2	server/core/filters/signal_quality_evaluator.ts:675	fallthrough to function end
+C03	C4.2#2 server/core/filters/signal_quality_evaluator.ts:513	1	server/core/filters/signal_quality_evaluator.ts:665	return
+C03	C4.2#2 server/core/filters/signal_quality_evaluator.ts:513	2	server/core/filters/signal_quality_evaluator.ts:675	fallthrough to function end
+C03	C4.3#1 server/core/filters/signal_quality_evaluator.ts:341	1	server/core/filters/signal_quality_evaluator.ts:342	return
+C03	C4.3#1 server/core/filters/signal_quality_evaluator.ts:341	2	server/core/filters/signal_quality_evaluator.ts:396	return
+C03	C4.3#1 server/core/filters/signal_quality_evaluator.ts:341	3	server/core/filters/signal_quality_evaluator.ts:397	fallthrough to function end
+C03	C4.5#1 server/core/filters/signal_quality_evaluator.ts:81	1	server/core/filters/signal_quality_evaluator.ts:82	return
+C03	C4.5#1 server/core/filters/signal_quality_evaluator.ts:81	2	server/core/filters/signal_quality_evaluator.ts:86	fallthrough to function end
+C03	C4.5#2 server/core/filters/signal_quality_evaluator.ts:203	1	server/core/filters/signal_quality_evaluator.ts:235	return
+C03	C4.5#2 server/core/filters/signal_quality_evaluator.ts:203	2	server/core/filters/signal_quality_evaluator.ts:244	return
+C03	C4.5#2 server/core/filters/signal_quality_evaluator.ts:203	3	server/core/filters/signal_quality_evaluator.ts:248	fallthrough to function end
+C03	C4.8#1 server/core/rtb/ready_to_buy_service.ts:588	1	server/core/rtb/ready_to_buy_service.ts:600	fallthrough to function end
+C03	C4.8#2 server/services/signal-orchestrator.ts:1793	1	server/services/signal-orchestrator.ts:2296	return
+C03	C4.8#2 server/services/signal-orchestrator.ts:1793	2	server/services/signal-orchestrator.ts:2297	fallthrough to function end
+C03	C5.3#1 server/core/rtb/ready_to_buy_service.ts:1185	1	server/core/rtb/ready_to_buy_service.ts:1207	return
+C03	C5.3#1 server/core/rtb/ready_to_buy_service.ts:1185	2	server/core/rtb/ready_to_buy_service.ts:1226	throw
+C03	C5.3#1 server/core/rtb/ready_to_buy_service.ts:1185	3	server/core/rtb/ready_to_buy_service.ts:1346	return
+C03	C5.3#1 server/core/rtb/ready_to_buy_service.ts:1185	4	server/core/rtb/ready_to_buy_service.ts:1431	fallthrough to function end
+C03	C5.3#2 server/core/rtb/ready_to_buy_service.ts:1357	1	server/core/rtb/ready_to_buy_service.ts:1431	fallthrough to function end
+C03	C5.3#3 server/core/rtb/rtb-price-retirement.ts:56	1	server/core/rtb/rtb-price-retirement.ts:56	return
+C03	C5.3#3 server/core/rtb/rtb-price-retirement.ts:56	2	server/core/rtb/rtb-price-retirement.ts:59	return
+C03	C5.3#3 server/core/rtb/rtb-price-retirement.ts:56	3	server/core/rtb/rtb-price-retirement.ts:61	return
+C03	C5.3#3 server/core/rtb/rtb-price-retirement.ts:56	4	server/core/rtb/rtb-price-retirement.ts:64	return
+C03	C5.3#3 server/core/rtb/rtb-price-retirement.ts:56	5	server/core/rtb/rtb-price-retirement.ts:66	return
+C03	C5.3#3 server/core/rtb/rtb-price-retirement.ts:56	6	server/core/rtb/rtb-price-retirement.ts:67	return
+C03	C5.3#3 server/core/rtb/rtb-price-retirement.ts:56	7	server/core/rtb/rtb-price-retirement.ts:68	fallthrough to function end
+C03	C5.4#1 server/core/rtb/ready_to_buy_service.ts:768	1	server/core/rtb/ready_to_buy_service.ts:854	throw
+C03	C5.4#1 server/core/rtb/ready_to_buy_service.ts:768	2	server/core/rtb/ready_to_buy_service.ts:926	return
+C03	C5.4#1 server/core/rtb/ready_to_buy_service.ts:768	3	server/core/rtb/ready_to_buy_service.ts:927	fallthrough to function end
+C03	C5.4#2 server/core/rtb/ready_to_buy_service.ts:1139	1	server/core/rtb/ready_to_buy_service.ts:1145	return
+C03	C5.4#2 server/core/rtb/ready_to_buy_service.ts:1139	2	server/core/rtb/ready_to_buy_service.ts:1167	return
+C03	C5.4#2 server/core/rtb/ready_to_buy_service.ts:1139	3	server/core/rtb/ready_to_buy_service.ts:1207	return
+C03	C5.4#2 server/core/rtb/ready_to_buy_service.ts:1139	4	server/core/rtb/ready_to_buy_service.ts:1226	throw
+C03	C5.4#2 server/core/rtb/ready_to_buy_service.ts:1139	5	server/core/rtb/ready_to_buy_service.ts:1346	return
+C03	C5.4#2 server/core/rtb/ready_to_buy_service.ts:1139	6	server/core/rtb/ready_to_buy_service.ts:1431	fallthrough to function end
+C03	C5.6#1 server/core/rtb/ready_to_buy_service.ts:2292	1	server/core/rtb/ready_to_buy_service.ts:2295	return
+C03	C5.6#1 server/core/rtb/ready_to_buy_service.ts:2292	2	server/core/rtb/ready_to_buy_service.ts:2297	return
+C03	C5.6#1 server/core/rtb/ready_to_buy_service.ts:2292	3	server/core/rtb/ready_to_buy_service.ts:2302	return
+C03	C5.6#1 server/core/rtb/ready_to_buy_service.ts:2292	4	server/core/rtb/ready_to_buy_service.ts:2303	fallthrough to function end
+C03	C5.6#2 server/core/rtb/ready_to_buy_service.ts:2488	1	server/core/rtb/ready_to_buy_service.ts:2529	return
+C03	C5.6#2 server/core/rtb/ready_to_buy_service.ts:2488	2	server/core/rtb/ready_to_buy_service.ts:2530	fallthrough to function end
+C03	C5.6#3 server/core/rtb/ready_to_buy_service.ts:2490	1	server/core/rtb/ready_to_buy_service.ts:2490	return
+C03	C5.6#3 server/core/rtb/ready_to_buy_service.ts:2490	2	server/core/rtb/ready_to_buy_service.ts:2499	return
+C03	C5.6#3 server/core/rtb/ready_to_buy_service.ts:2490	3	server/core/rtb/ready_to_buy_service.ts:2500	fallthrough to function end
+C04	C5.8#1 server/core/rtb/ready_to_buy_service.ts:2397	1	server/core/rtb/ready_to_buy_service.ts:2397	return
+C04	C5.8#1 server/core/rtb/ready_to_buy_service.ts:2397	2	server/core/rtb/ready_to_buy_service.ts:2400	return
+C04	C5.8#1 server/core/rtb/ready_to_buy_service.ts:2397	3	server/core/rtb/ready_to_buy_service.ts:2403	return
+C04	C5.8#1 server/core/rtb/ready_to_buy_service.ts:2397	4	server/core/rtb/ready_to_buy_service.ts:2421	return
+C04	C5.8#1 server/core/rtb/ready_to_buy_service.ts:2397	5	server/core/rtb/ready_to_buy_service.ts:2422	fallthrough to function end
+C04	C5.8#2 server/core/rtb/ready_to_buy_service.ts:2417	1	server/core/rtb/ready_to_buy_service.ts:2421	return
+C04	C5.8#2 server/core/rtb/ready_to_buy_service.ts:2417	2	server/core/rtb/ready_to_buy_service.ts:2422	fallthrough to function end
+C04	C5.10#2 server/core/rtb/tcl_watchdog.ts:104	1	server/core/rtb/tcl_watchdog.ts:104	return
+C04	C5.10#2 server/core/rtb/tcl_watchdog.ts:104	2	server/core/rtb/tcl_watchdog.ts:116	fallthrough to function end
+C04	C5.10#3 server/core/rtb/tcl_watchdog.ts:203	1	server/core/rtb/tcl_watchdog.ts:212	fallthrough to function end
+C04	C6.2#1 server/services/active-execution-engine.ts:7270	1	server/services/active-execution-engine.ts:7323	break
+C04	C6.2#1 server/services/active-execution-engine.ts:7270	2	server/services/active-execution-engine.ts:7325	continue
+C04	C6.2#1 server/services/active-execution-engine.ts:7270	3	server/services/active-execution-engine.ts:7330	continue
+C04	C6.2#1 server/services/active-execution-engine.ts:7270	4	server/services/active-execution-engine.ts:7339	break
+C04	C6.2#1 server/services/active-execution-engine.ts:7270	5	server/services/active-execution-engine.ts:7345	continue
+C04	C6.2#1 server/services/active-execution-engine.ts:7270	6	server/services/active-execution-engine.ts:7350	break
+C04	C6.2#1 server/services/active-execution-engine.ts:7270	7	server/services/active-execution-engine.ts:7352	continue
+C04	C6.2#1 server/services/active-execution-engine.ts:7270	8	server/services/active-execution-engine.ts:7362	continue
+C04	C6.2#1 server/services/active-execution-engine.ts:7270	9	server/services/active-execution-engine.ts:7367	break
+C04	C6.2#1 server/services/active-execution-engine.ts:7270	10	server/services/active-execution-engine.ts:7398	return
+C04	C6.2#1 server/services/active-execution-engine.ts:7270	11	server/services/active-execution-engine.ts:7408	continue
+C04	C6.2#1 server/services/active-execution-engine.ts:7270	12	server/services/active-execution-engine.ts:7501	fallthrough to function end
+C04	C6.3#1 server/services/active-execution-engine.ts:7285	1	server/services/active-execution-engine.ts:7323	break
+C04	C6.3#1 server/services/active-execution-engine.ts:7285	2	server/services/active-execution-engine.ts:7325	continue
+C04	C6.3#1 server/services/active-execution-engine.ts:7285	3	server/services/active-execution-engine.ts:7330	continue
+C04	C6.3#1 server/services/active-execution-engine.ts:7285	4	server/services/active-execution-engine.ts:7339	break
+C04	C6.3#1 server/services/active-execution-engine.ts:7285	5	server/services/active-execution-engine.ts:7345	continue
+C04	C6.3#1 server/services/active-execution-engine.ts:7285	6	server/services/active-execution-engine.ts:7350	break
+C04	C6.3#1 server/services/active-execution-engine.ts:7285	7	server/services/active-execution-engine.ts:7352	continue
+C04	C6.3#1 server/services/active-execution-engine.ts:7285	8	server/services/active-execution-engine.ts:7362	continue
+C04	C6.3#1 server/services/active-execution-engine.ts:7285	9	server/services/active-execution-engine.ts:7367	break
+C04	C6.3#1 server/services/active-execution-engine.ts:7285	10	server/services/active-execution-engine.ts:7398	return
+C04	C6.3#1 server/services/active-execution-engine.ts:7285	11	server/services/active-execution-engine.ts:7408	continue
+C04	C6.3#1 server/services/active-execution-engine.ts:7285	12	server/services/active-execution-engine.ts:7501	fallthrough to function end
+C04	C6.4#1 server/services/active-execution-engine.ts:7238	1	server/services/active-execution-engine.ts:7267	continue
+C04	C6.4#1 server/services/active-execution-engine.ts:7238	2	server/services/active-execution-engine.ts:7323	break
+C04	C6.4#1 server/services/active-execution-engine.ts:7238	3	server/services/active-execution-engine.ts:7325	continue
+C04	C6.4#1 server/services/active-execution-engine.ts:7238	4	server/services/active-execution-engine.ts:7330	continue
+C04	C6.4#1 server/services/active-execution-engine.ts:7238	5	server/services/active-execution-engine.ts:7339	break
+C04	C6.4#1 server/services/active-execution-engine.ts:7238	6	server/services/active-execution-engine.ts:7345	continue
+C04	C6.4#1 server/services/active-execution-engine.ts:7238	7	server/services/active-execution-engine.ts:7350	break
+C04	C6.4#1 server/services/active-execution-engine.ts:7238	8	server/services/active-execution-engine.ts:7352	continue
+C04	C6.4#1 server/services/active-execution-engine.ts:7238	9	server/services/active-execution-engine.ts:7362	continue
+C04	C6.4#1 server/services/active-execution-engine.ts:7238	10	server/services/active-execution-engine.ts:7367	break
+C04	C6.4#1 server/services/active-execution-engine.ts:7238	11	server/services/active-execution-engine.ts:7398	return
+C04	C6.4#1 server/services/active-execution-engine.ts:7238	12	server/services/active-execution-engine.ts:7408	continue
+C04	C6.4#1 server/services/active-execution-engine.ts:7238	13	server/services/active-execution-engine.ts:7501	fallthrough to function end
+C04	C6.4#2 server/services/active-execution-engine.ts:7542	1	server/services/active-execution-engine.ts:7598	return
+C04	C6.4#2 server/services/active-execution-engine.ts:7542	2	server/services/active-execution-engine.ts:7605	return
+C04	C6.4#2 server/services/active-execution-engine.ts:7542	3	server/services/active-execution-engine.ts:7607	fallthrough to function end
+C04	C6.5#1 server/core/rtb/ready_to_buy_service.ts:1891	1	server/core/rtb/ready_to_buy_service.ts:1894	return
+C04	C6.5#1 server/core/rtb/ready_to_buy_service.ts:1891	2	server/core/rtb/ready_to_buy_service.ts:1906	return
+C04	C6.5#1 server/core/rtb/ready_to_buy_service.ts:1891	3	server/core/rtb/ready_to_buy_service.ts:1916	return
+C04	C6.5#1 server/core/rtb/ready_to_buy_service.ts:1891	4	server/core/rtb/ready_to_buy_service.ts:1926	return
+C04	C6.5#1 server/core/rtb/ready_to_buy_service.ts:1891	5	server/core/rtb/ready_to_buy_service.ts:1938	return
+C04	C6.5#1 server/core/rtb/ready_to_buy_service.ts:1891	6	server/core/rtb/ready_to_buy_service.ts:1944	return
+C04	C6.5#1 server/core/rtb/ready_to_buy_service.ts:1891	7	server/core/rtb/ready_to_buy_service.ts:1955	return
+C04	C6.5#1 server/core/rtb/ready_to_buy_service.ts:1891	8	server/core/rtb/ready_to_buy_service.ts:1969	return
+C04	C6.5#1 server/core/rtb/ready_to_buy_service.ts:1891	9	server/core/rtb/ready_to_buy_service.ts:1973	fallthrough to function end
+C04	C6.5#2 server/services/active-execution-engine.ts:7402	1	server/services/active-execution-engine.ts:7408	continue
+C04	C6.5#2 server/services/active-execution-engine.ts:7402	2	server/services/active-execution-engine.ts:7501	fallthrough to function end
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	1	server/services/active-execution-engine.ts:7671	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	2	server/services/active-execution-engine.ts:7763	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	3	server/services/active-execution-engine.ts:7784	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	4	server/services/active-execution-engine.ts:7795	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	5	server/services/active-execution-engine.ts:7810	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	6	server/services/active-execution-engine.ts:7898	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	7	server/services/active-execution-engine.ts:7990	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	8	server/services/active-execution-engine.ts:8033	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	9	server/services/active-execution-engine.ts:8045	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	10	server/services/active-execution-engine.ts:8060	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	11	server/services/active-execution-engine.ts:8086	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	12	server/services/active-execution-engine.ts:8123	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	13	server/services/active-execution-engine.ts:8187	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	14	server/services/active-execution-engine.ts:8206	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	15	server/services/active-execution-engine.ts:8255	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	16	server/services/active-execution-engine.ts:8268	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	17	server/services/active-execution-engine.ts:8275	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	18	server/services/active-execution-engine.ts:8300	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	19	server/services/active-execution-engine.ts:8327	throw
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	20	server/services/active-execution-engine.ts:8331	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	21	server/services/active-execution-engine.ts:8336	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	22	server/services/active-execution-engine.ts:8342	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	23	server/services/active-execution-engine.ts:8356	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	24	server/services/active-execution-engine.ts:8458	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	25	server/services/active-execution-engine.ts:8478	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	26	server/services/active-execution-engine.ts:8487	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	27	server/services/active-execution-engine.ts:8491	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	28	server/services/active-execution-engine.ts:8563	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	29	server/services/active-execution-engine.ts:8632	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	30	server/services/active-execution-engine.ts:8679	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	31	server/services/active-execution-engine.ts:8941	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	32	server/services/active-execution-engine.ts:9136	throw
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	33	server/services/active-execution-engine.ts:9160	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	34	server/services/active-execution-engine.ts:9165	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	35	server/services/active-execution-engine.ts:9173	return
+C04	C6.7#1 server/services/active-execution-engine.ts:7647	36	server/services/active-execution-engine.ts:9177	fallthrough to function end
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	1	server/services/active-execution-engine.ts:7671	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	2	server/services/active-execution-engine.ts:7763	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	3	server/services/active-execution-engine.ts:7784	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	4	server/services/active-execution-engine.ts:7795	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	5	server/services/active-execution-engine.ts:7810	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	6	server/services/active-execution-engine.ts:7898	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	7	server/services/active-execution-engine.ts:7990	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	8	server/services/active-execution-engine.ts:8033	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	9	server/services/active-execution-engine.ts:8045	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	10	server/services/active-execution-engine.ts:8060	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	11	server/services/active-execution-engine.ts:8086	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	12	server/services/active-execution-engine.ts:8123	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	13	server/services/active-execution-engine.ts:8187	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	14	server/services/active-execution-engine.ts:8206	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	15	server/services/active-execution-engine.ts:8255	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	16	server/services/active-execution-engine.ts:8268	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	17	server/services/active-execution-engine.ts:8275	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	18	server/services/active-execution-engine.ts:8300	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	19	server/services/active-execution-engine.ts:8327	throw
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	20	server/services/active-execution-engine.ts:8331	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	21	server/services/active-execution-engine.ts:8336	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	22	server/services/active-execution-engine.ts:8342	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	23	server/services/active-execution-engine.ts:8356	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	24	server/services/active-execution-engine.ts:8458	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	25	server/services/active-execution-engine.ts:8478	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	26	server/services/active-execution-engine.ts:8487	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	27	server/services/active-execution-engine.ts:8491	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	28	server/services/active-execution-engine.ts:8563	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	29	server/services/active-execution-engine.ts:8632	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	30	server/services/active-execution-engine.ts:8679	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	31	server/services/active-execution-engine.ts:8941	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	32	server/services/active-execution-engine.ts:9136	throw
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	33	server/services/active-execution-engine.ts:9160	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	34	server/services/active-execution-engine.ts:9165	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	35	server/services/active-execution-engine.ts:9173	return
+C04	C6.7#2 server/services/active-execution-engine.ts:7661	36	server/services/active-execution-engine.ts:9177	fallthrough to function end
+C04	C7.1#1 server/services/active-execution-engine.ts:9390	1	server/services/active-execution-engine.ts:9395	return
+C04	C7.1#1 server/services/active-execution-engine.ts:9390	2	server/services/active-execution-engine.ts:9486	return
+C04	C7.1#1 server/services/active-execution-engine.ts:9390	3	server/services/active-execution-engine.ts:9507	return
+C04	C7.1#1 server/services/active-execution-engine.ts:9390	4	server/services/active-execution-engine.ts:9515	return
+C04	C7.1#1 server/services/active-execution-engine.ts:9390	5	server/services/active-execution-engine.ts:9517	fallthrough to function end
+C04	C7.1#2 server/services/active-execution-engine.ts:9399	1	server/services/active-execution-engine.ts:9486	return
+C04	C7.1#2 server/services/active-execution-engine.ts:9399	2	server/services/active-execution-engine.ts:9507	return
+C04	C7.1#2 server/services/active-execution-engine.ts:9399	3	server/services/active-execution-engine.ts:9515	return
+C04	C7.1#2 server/services/active-execution-engine.ts:9399	4	server/services/active-execution-engine.ts:9517	fallthrough to function end
+C04	C7.2#1 server/core/calculations/expectancy.ts:557	1	server/core/calculations/expectancy.ts:578	return
+C04	C7.2#1 server/core/calculations/expectancy.ts:557	2	server/core/calculations/expectancy.ts:586	throw
+C04	C7.2#1 server/core/calculations/expectancy.ts:557	3	server/core/calculations/expectancy.ts:653	return
+C04	C7.2#1 server/core/calculations/expectancy.ts:557	4	server/core/calculations/expectancy.ts:654	fallthrough to function end
+C04	C7.4#1 server/services/active-execution-engine.ts:9315	1	server/services/active-execution-engine.ts:9352	return
+C04	C7.4#1 server/services/active-execution-engine.ts:9315	2	server/services/active-execution-engine.ts:9395	return
+C04	C7.4#1 server/services/active-execution-engine.ts:9315	3	server/services/active-execution-engine.ts:9486	return
+C04	C7.4#1 server/services/active-execution-engine.ts:9315	4	server/services/active-execution-engine.ts:9507	return
+C04	C7.4#1 server/services/active-execution-engine.ts:9315	5	server/services/active-execution-engine.ts:9515	return
+C04	C7.4#1 server/services/active-execution-engine.ts:9315	6	server/services/active-execution-engine.ts:9517	fallthrough to function end
+C04	C7.6#1 server/services/active-execution-engine.ts:9377	1	server/services/active-execution-engine.ts:9395	return
+C04	C7.6#1 server/services/active-execution-engine.ts:9377	2	server/services/active-execution-engine.ts:9486	return
+C04	C7.6#1 server/services/active-execution-engine.ts:9377	3	server/services/active-execution-engine.ts:9507	return
+C04	C7.6#1 server/services/active-execution-engine.ts:9377	4	server/services/active-execution-engine.ts:9515	return
+C04	C7.6#1 server/services/active-execution-engine.ts:9377	5	server/services/active-execution-engine.ts:9517	fallthrough to function end
+C04	C7.9#1 server/services/active-execution-engine.ts:1178	1	server/services/active-execution-engine.ts:1178	return
+C04	C7.9#1 server/services/active-execution-engine.ts:1178	2	server/services/active-execution-engine.ts:1186	return
+C04	C7.9#1 server/services/active-execution-engine.ts:1178	3	server/services/active-execution-engine.ts:1194	return
+C04	C7.9#1 server/services/active-execution-engine.ts:1178	4	server/services/active-execution-engine.ts:1206	return
+C04	C7.9#1 server/services/active-execution-engine.ts:1178	5	server/services/active-execution-engine.ts:1214	return
+C04	C7.9#1 server/services/active-execution-engine.ts:1178	6	server/services/active-execution-engine.ts:1217	return
+C04	C7.9#1 server/services/active-execution-engine.ts:1178	7	server/services/active-execution-engine.ts:1219	return
+C04	C7.9#1 server/services/active-execution-engine.ts:1178	8	server/services/active-execution-engine.ts:1240	return
+C04	C7.9#1 server/services/active-execution-engine.ts:1178	9	server/services/active-execution-engine.ts:1288	return
+C04	C7.9#1 server/services/active-execution-engine.ts:1178	10	server/services/active-execution-engine.ts:1306	return
+C04	C7.9#1 server/services/active-execution-engine.ts:1178	11	server/services/active-execution-engine.ts:1316	return
+C04	C7.9#1 server/services/active-execution-engine.ts:1178	12	server/services/active-execution-engine.ts:1317	fallthrough to function end
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	1	server/services/active-execution-engine.ts:8060	return
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	2	server/services/active-execution-engine.ts:8086	return
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	3	server/services/active-execution-engine.ts:8123	return
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	4	server/services/active-execution-engine.ts:8187	return
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	5	server/services/active-execution-engine.ts:8206	return
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	6	server/services/active-execution-engine.ts:8255	return
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	7	server/services/active-execution-engine.ts:8268	return
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	8	server/services/active-execution-engine.ts:8275	return
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	9	server/services/active-execution-engine.ts:8300	return
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	10	server/services/active-execution-engine.ts:8327	throw
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	11	server/services/active-execution-engine.ts:8331	return
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	12	server/services/active-execution-engine.ts:8336	return
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	13	server/services/active-execution-engine.ts:8342	return
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	14	server/services/active-execution-engine.ts:8356	return
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	15	server/services/active-execution-engine.ts:8458	return
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	16	server/services/active-execution-engine.ts:8478	return
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	17	server/services/active-execution-engine.ts:8487	return
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	18	server/services/active-execution-engine.ts:8491	return
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	19	server/services/active-execution-engine.ts:8563	return
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	20	server/services/active-execution-engine.ts:8632	return
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	21	server/services/active-execution-engine.ts:8679	return
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	22	server/services/active-execution-engine.ts:8941	return
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	23	server/services/active-execution-engine.ts:9136	throw
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	24	server/services/active-execution-engine.ts:9160	return
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	25	server/services/active-execution-engine.ts:9165	return
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	26	server/services/active-execution-engine.ts:9173	return
+C04	C7.9#2 server/services/active-execution-engine.ts:8055	27	server/services/active-execution-engine.ts:9177	fallthrough to function end
+C05	C8.1#1 server/services/active-execution-engine.ts:8334	1	server/services/active-execution-engine.ts:8336	return
+C05	C8.1#1 server/services/active-execution-engine.ts:8334	2	server/services/active-execution-engine.ts:8342	return
+C05	C8.1#1 server/services/active-execution-engine.ts:8334	3	server/services/active-execution-engine.ts:8356	return
+C05	C8.1#1 server/services/active-execution-engine.ts:8334	4	server/services/active-execution-engine.ts:8458	return
+C05	C8.1#1 server/services/active-execution-engine.ts:8334	5	server/services/active-execution-engine.ts:8478	return
+C05	C8.1#1 server/services/active-execution-engine.ts:8334	6	server/services/active-execution-engine.ts:8487	return
+C05	C8.1#1 server/services/active-execution-engine.ts:8334	7	server/services/active-execution-engine.ts:8491	return
+C05	C8.1#1 server/services/active-execution-engine.ts:8334	8	server/services/active-execution-engine.ts:8563	return
+C05	C8.1#1 server/services/active-execution-engine.ts:8334	9	server/services/active-execution-engine.ts:8632	return
+C05	C8.1#1 server/services/active-execution-engine.ts:8334	10	server/services/active-execution-engine.ts:8679	return
+C05	C8.1#1 server/services/active-execution-engine.ts:8334	11	server/services/active-execution-engine.ts:8941	return
+C05	C8.1#1 server/services/active-execution-engine.ts:8334	12	server/services/active-execution-engine.ts:9136	throw
+C05	C8.1#1 server/services/active-execution-engine.ts:8334	13	server/services/active-execution-engine.ts:9160	return
+C05	C8.1#1 server/services/active-execution-engine.ts:8334	14	server/services/active-execution-engine.ts:9165	return
+C05	C8.1#1 server/services/active-execution-engine.ts:8334	15	server/services/active-execution-engine.ts:9173	return
+C05	C8.1#1 server/services/active-execution-engine.ts:8334	16	server/services/active-execution-engine.ts:9177	fallthrough to function end
+C05	C8.1#2 server/services/execution/order-placer.ts:67	1	server/services/execution/order-placer.ts:67	return
+C05	C8.1#2 server/services/execution/order-placer.ts:67	2	server/services/execution/order-placer.ts:71	return
+C05	C8.1#2 server/services/execution/order-placer.ts:67	3	server/services/execution/order-placer.ts:81	return
+C05	C8.1#2 server/services/execution/order-placer.ts:67	4	server/services/execution/order-placer.ts:91	return
+C05	C8.1#2 server/services/execution/order-placer.ts:67	5	server/services/execution/order-placer.ts:92	fallthrough to function end
+C05	C8.1#3 server/services/execution/order-placer.ts:71	1	server/services/execution/order-placer.ts:71	return
+C05	C8.1#3 server/services/execution/order-placer.ts:71	2	server/services/execution/order-placer.ts:81	return
+C05	C8.1#3 server/services/execution/order-placer.ts:71	3	server/services/execution/order-placer.ts:91	return
+C05	C8.1#3 server/services/execution/order-placer.ts:71	4	server/services/execution/order-placer.ts:92	fallthrough to function end
+C05	C8.2#1 server/services/active-execution-engine.ts:1161	1	server/services/active-execution-engine.ts:1161	throw
+C05	C8.2#1 server/services/active-execution-engine.ts:1161	2	server/services/active-execution-engine.ts:1163	fallthrough to function end
+C05	C8.2#2 server/services/active-execution-engine.ts:8329	1	server/services/active-execution-engine.ts:8331	return
+C05	C8.2#2 server/services/active-execution-engine.ts:8329	2	server/services/active-execution-engine.ts:8336	return
+C05	C8.2#2 server/services/active-execution-engine.ts:8329	3	server/services/active-execution-engine.ts:8342	return
+C05	C8.2#2 server/services/active-execution-engine.ts:8329	4	server/services/active-execution-engine.ts:8356	return
+C05	C8.2#2 server/services/active-execution-engine.ts:8329	5	server/services/active-execution-engine.ts:8458	return
+C05	C8.2#2 server/services/active-execution-engine.ts:8329	6	server/services/active-execution-engine.ts:8478	return
+C05	C8.2#2 server/services/active-execution-engine.ts:8329	7	server/services/active-execution-engine.ts:8487	return
+C05	C8.2#2 server/services/active-execution-engine.ts:8329	8	server/services/active-execution-engine.ts:8491	return
+C05	C8.2#2 server/services/active-execution-engine.ts:8329	9	server/services/active-execution-engine.ts:8563	return
+C05	C8.2#2 server/services/active-execution-engine.ts:8329	10	server/services/active-execution-engine.ts:8632	return
+C05	C8.2#2 server/services/active-execution-engine.ts:8329	11	server/services/active-execution-engine.ts:8679	return
+C05	C8.2#2 server/services/active-execution-engine.ts:8329	12	server/services/active-execution-engine.ts:8941	return
+C05	C8.2#2 server/services/active-execution-engine.ts:8329	13	server/services/active-execution-engine.ts:9136	throw
+C05	C8.2#2 server/services/active-execution-engine.ts:8329	14	server/services/active-execution-engine.ts:9160	return
+C05	C8.2#2 server/services/active-execution-engine.ts:8329	15	server/services/active-execution-engine.ts:9165	return
+C05	C8.2#2 server/services/active-execution-engine.ts:8329	16	server/services/active-execution-engine.ts:9173	return
+C05	C8.2#2 server/services/active-execution-engine.ts:8329	17	server/services/active-execution-engine.ts:9177	fallthrough to function end
+C05	C8.3#1 server/services/active-execution-engine.ts:8350	1	server/services/active-execution-engine.ts:8356	return
+C05	C8.3#1 server/services/active-execution-engine.ts:8350	2	server/services/active-execution-engine.ts:8458	return
+C05	C8.3#1 server/services/active-execution-engine.ts:8350	3	server/services/active-execution-engine.ts:8478	return
+C05	C8.3#1 server/services/active-execution-engine.ts:8350	4	server/services/active-execution-engine.ts:8487	return
+C05	C8.3#1 server/services/active-execution-engine.ts:8350	5	server/services/active-execution-engine.ts:8491	return
+C05	C8.3#1 server/services/active-execution-engine.ts:8350	6	server/services/active-execution-engine.ts:8563	return
+C05	C8.3#1 server/services/active-execution-engine.ts:8350	7	server/services/active-execution-engine.ts:8632	return
+C05	C8.3#1 server/services/active-execution-engine.ts:8350	8	server/services/active-execution-engine.ts:8679	return
+C05	C8.3#1 server/services/active-execution-engine.ts:8350	9	server/services/active-execution-engine.ts:8941	return
+C05	C8.3#1 server/services/active-execution-engine.ts:8350	10	server/services/active-execution-engine.ts:9136	throw
+C05	C8.3#1 server/services/active-execution-engine.ts:8350	11	server/services/active-execution-engine.ts:9160	return
+C05	C8.3#1 server/services/active-execution-engine.ts:8350	12	server/services/active-execution-engine.ts:9165	return
+C05	C8.3#1 server/services/active-execution-engine.ts:8350	13	server/services/active-execution-engine.ts:9173	return
+C05	C8.3#1 server/services/active-execution-engine.ts:8350	14	server/services/active-execution-engine.ts:9177	fallthrough to function end
+C05	C8.4#1 server/services/active-execution-engine.ts:8281	1	server/services/active-execution-engine.ts:8300	return
+C05	C8.4#1 server/services/active-execution-engine.ts:8281	2	server/services/active-execution-engine.ts:8327	throw
+C05	C8.4#1 server/services/active-execution-engine.ts:8281	3	server/services/active-execution-engine.ts:8331	return
+C05	C8.4#1 server/services/active-execution-engine.ts:8281	4	server/services/active-execution-engine.ts:8336	return
+C05	C8.4#1 server/services/active-execution-engine.ts:8281	5	server/services/active-execution-engine.ts:8342	return
+C05	C8.4#1 server/services/active-execution-engine.ts:8281	6	server/services/active-execution-engine.ts:8356	return
+C05	C8.4#1 server/services/active-execution-engine.ts:8281	7	server/services/active-execution-engine.ts:8458	return
+C05	C8.4#1 server/services/active-execution-engine.ts:8281	8	server/services/active-execution-engine.ts:8478	return
+C05	C8.4#1 server/services/active-execution-engine.ts:8281	9	server/services/active-execution-engine.ts:8487	return
+C05	C8.4#1 server/services/active-execution-engine.ts:8281	10	server/services/active-execution-engine.ts:8491	return
+C05	C8.4#1 server/services/active-execution-engine.ts:8281	11	server/services/active-execution-engine.ts:8563	return
+C05	C8.4#1 server/services/active-execution-engine.ts:8281	12	server/services/active-execution-engine.ts:8632	return
+C05	C8.4#1 server/services/active-execution-engine.ts:8281	13	server/services/active-execution-engine.ts:8679	return
+C05	C8.4#1 server/services/active-execution-engine.ts:8281	14	server/services/active-execution-engine.ts:8941	return
+C05	C8.4#1 server/services/active-execution-engine.ts:8281	15	server/services/active-execution-engine.ts:9136	throw
+C05	C8.4#1 server/services/active-execution-engine.ts:8281	16	server/services/active-execution-engine.ts:9160	return
+C05	C8.4#1 server/services/active-execution-engine.ts:8281	17	server/services/active-execution-engine.ts:9165	return
+C05	C8.4#1 server/services/active-execution-engine.ts:8281	18	server/services/active-execution-engine.ts:9173	return
+C05	C8.4#1 server/services/active-execution-engine.ts:8281	19	server/services/active-execution-engine.ts:9177	fallthrough to function end
+C05	C8.4#2 server/services/active-execution-engine.ts:8425	1	server/services/active-execution-engine.ts:8458	return
+C05	C8.4#2 server/services/active-execution-engine.ts:8425	2	server/services/active-execution-engine.ts:8478	return
+C05	C8.4#2 server/services/active-execution-engine.ts:8425	3	server/services/active-execution-engine.ts:8487	return
+C05	C8.4#2 server/services/active-execution-engine.ts:8425	4	server/services/active-execution-engine.ts:8491	return
+C05	C8.4#2 server/services/active-execution-engine.ts:8425	5	server/services/active-execution-engine.ts:8563	return
+C05	C8.4#2 server/services/active-execution-engine.ts:8425	6	server/services/active-execution-engine.ts:8632	return
+C05	C8.4#2 server/services/active-execution-engine.ts:8425	7	server/services/active-execution-engine.ts:8679	return
+C05	C8.4#2 server/services/active-execution-engine.ts:8425	8	server/services/active-execution-engine.ts:8941	return
+C05	C8.4#2 server/services/active-execution-engine.ts:8425	9	server/services/active-execution-engine.ts:9136	throw
+C05	C8.4#2 server/services/active-execution-engine.ts:8425	10	server/services/active-execution-engine.ts:9160	return
+C05	C8.4#2 server/services/active-execution-engine.ts:8425	11	server/services/active-execution-engine.ts:9165	return
+C05	C8.4#2 server/services/active-execution-engine.ts:8425	12	server/services/active-execution-engine.ts:9173	return
+C05	C8.4#2 server/services/active-execution-engine.ts:8425	13	server/services/active-execution-engine.ts:9177	fallthrough to function end
+C05	C8.5#1 server/services/active-execution-engine.ts:8586	1	server/services/active-execution-engine.ts:8632	return
+C05	C8.5#1 server/services/active-execution-engine.ts:8586	2	server/services/active-execution-engine.ts:8679	return
+C05	C8.5#1 server/services/active-execution-engine.ts:8586	3	server/services/active-execution-engine.ts:8941	return
+C05	C8.5#1 server/services/active-execution-engine.ts:8586	4	server/services/active-execution-engine.ts:9136	throw
+C05	C8.5#1 server/services/active-execution-engine.ts:8586	5	server/services/active-execution-engine.ts:9160	return
+C05	C8.5#1 server/services/active-execution-engine.ts:8586	6	server/services/active-execution-engine.ts:9165	return
+C05	C8.5#1 server/services/active-execution-engine.ts:8586	7	server/services/active-execution-engine.ts:9173	return
+C05	C8.5#1 server/services/active-execution-engine.ts:8586	8	server/services/active-execution-engine.ts:9177	fallthrough to function end
+C05	C8.5#2 server/services/active-execution-engine.ts:8705	1	server/services/active-execution-engine.ts:8941	return
+C05	C8.5#2 server/services/active-execution-engine.ts:8705	2	server/services/active-execution-engine.ts:9136	throw
+C05	C8.5#2 server/services/active-execution-engine.ts:8705	3	server/services/active-execution-engine.ts:9160	return
+C05	C8.5#2 server/services/active-execution-engine.ts:8705	4	server/services/active-execution-engine.ts:9165	return
+C05	C8.5#2 server/services/active-execution-engine.ts:8705	5	server/services/active-execution-engine.ts:9173	return
+C05	C8.5#2 server/services/active-execution-engine.ts:8705	6	server/services/active-execution-engine.ts:9177	fallthrough to function end
+C05	C8.5#3 server/services/active-execution-engine.ts:8833	1	server/services/active-execution-engine.ts:8941	return
+C05	C8.5#3 server/services/active-execution-engine.ts:8833	2	server/services/active-execution-engine.ts:9136	throw
+C05	C8.5#3 server/services/active-execution-engine.ts:8833	3	server/services/active-execution-engine.ts:9160	return
+C05	C8.5#3 server/services/active-execution-engine.ts:8833	4	server/services/active-execution-engine.ts:9165	return
+C05	C8.5#3 server/services/active-execution-engine.ts:8833	5	server/services/active-execution-engine.ts:9173	return
+C05	C8.5#3 server/services/active-execution-engine.ts:8833	6	server/services/active-execution-engine.ts:9177	fallthrough to function end
+C05	C8.6#1 server/services/active-execution-engine.ts:8739	1	server/services/active-execution-engine.ts:8941	return
+C05	C8.6#1 server/services/active-execution-engine.ts:8739	2	server/services/active-execution-engine.ts:9136	throw
+C05	C8.6#1 server/services/active-execution-engine.ts:8739	3	server/services/active-execution-engine.ts:9160	return
+C05	C8.6#1 server/services/active-execution-engine.ts:8739	4	server/services/active-execution-engine.ts:9165	return
+C05	C8.6#1 server/services/active-execution-engine.ts:8739	5	server/services/active-execution-engine.ts:9173	return
+C05	C8.6#1 server/services/active-execution-engine.ts:8739	6	server/services/active-execution-engine.ts:9177	fallthrough to function end
+C05	C8.6#2 server/services/active-execution-engine.ts:8847	1	server/services/active-execution-engine.ts:8941	return
+C05	C8.6#2 server/services/active-execution-engine.ts:8847	2	server/services/active-execution-engine.ts:9136	throw
+C05	C8.6#2 server/services/active-execution-engine.ts:8847	3	server/services/active-execution-engine.ts:9160	return
+C05	C8.6#2 server/services/active-execution-engine.ts:8847	4	server/services/active-execution-engine.ts:9165	return
+C05	C8.6#2 server/services/active-execution-engine.ts:8847	5	server/services/active-execution-engine.ts:9173	return
+C05	C8.6#2 server/services/active-execution-engine.ts:8847	6	server/services/active-execution-engine.ts:9177	fallthrough to function end
+C05	C8.7#1 server/services/active-execution-engine.ts:8877	1	server/services/active-execution-engine.ts:8941	return
+C05	C8.7#1 server/services/active-execution-engine.ts:8877	2	server/services/active-execution-engine.ts:9136	throw
+C05	C8.7#1 server/services/active-execution-engine.ts:8877	3	server/services/active-execution-engine.ts:9160	return
+C05	C8.7#1 server/services/active-execution-engine.ts:8877	4	server/services/active-execution-engine.ts:9165	return
+C05	C8.7#1 server/services/active-execution-engine.ts:8877	5	server/services/active-execution-engine.ts:9173	return
+C05	C8.7#1 server/services/active-execution-engine.ts:8877	6	server/services/active-execution-engine.ts:9177	fallthrough to function end
+C05	C8.7#2 server/services/active-execution-engine.ts:8889	1	server/services/active-execution-engine.ts:8941	return
+C05	C8.7#2 server/services/active-execution-engine.ts:8889	2	server/services/active-execution-engine.ts:9136	throw
+C05	C8.7#2 server/services/active-execution-engine.ts:8889	3	server/services/active-execution-engine.ts:9160	return
+C05	C8.7#2 server/services/active-execution-engine.ts:8889	4	server/services/active-execution-engine.ts:9165	return
+C05	C8.7#2 server/services/active-execution-engine.ts:8889	5	server/services/active-execution-engine.ts:9173	return
+C05	C8.7#2 server/services/active-execution-engine.ts:8889	6	server/services/active-execution-engine.ts:9177	fallthrough to function end
+C05	C8.7#3 server/services/atr-record.ts:51	1	server/services/atr-record.ts:53	return
+C05	C8.7#3 server/services/atr-record.ts:51	2	server/services/atr-record.ts:54	fallthrough to function end
+C05	C8.9#1 server/services/active-execution-engine.ts:8605	1	server/services/active-execution-engine.ts:8632	return
+C05	C8.9#1 server/services/active-execution-engine.ts:8605	2	server/services/active-execution-engine.ts:8679	return
+C05	C8.9#1 server/services/active-execution-engine.ts:8605	3	server/services/active-execution-engine.ts:8941	return
+C05	C8.9#1 server/services/active-execution-engine.ts:8605	4	server/services/active-execution-engine.ts:9136	throw
+C05	C8.9#1 server/services/active-execution-engine.ts:8605	5	server/services/active-execution-engine.ts:9160	return
+C05	C8.9#1 server/services/active-execution-engine.ts:8605	6	server/services/active-execution-engine.ts:9165	return
+C05	C8.9#1 server/services/active-execution-engine.ts:8605	7	server/services/active-execution-engine.ts:9173	return
+C05	C8.9#1 server/services/active-execution-engine.ts:8605	8	server/services/active-execution-engine.ts:9177	fallthrough to function end
+C05	C8.9#2 server/services/active-execution-engine.ts:8919	1	server/services/active-execution-engine.ts:8941	return
+C05	C8.9#2 server/services/active-execution-engine.ts:8919	2	server/services/active-execution-engine.ts:9136	throw
+C05	C8.9#2 server/services/active-execution-engine.ts:8919	3	server/services/active-execution-engine.ts:9160	return
+C05	C8.9#2 server/services/active-execution-engine.ts:8919	4	server/services/active-execution-engine.ts:9165	return
+C05	C8.9#2 server/services/active-execution-engine.ts:8919	5	server/services/active-execution-engine.ts:9173	return
+C05	C8.9#2 server/services/active-execution-engine.ts:8919	6	server/services/active-execution-engine.ts:9177	fallthrough to function end
+C05	C9.1#1 server/services/active-execution-engine.ts:3266	1	server/services/active-execution-engine.ts:3270	throw
+C05	C9.1#1 server/services/active-execution-engine.ts:3266	2	server/services/active-execution-engine.ts:3273	return
+C05	C9.1#1 server/services/active-execution-engine.ts:3266	3	server/services/active-execution-engine.ts:3275	return
+C05	C9.1#1 server/services/active-execution-engine.ts:3266	4	server/services/active-execution-engine.ts:3276	fallthrough to function end
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	1	server/services/active-execution-engine.ts:3330	return
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	2	server/services/active-execution-engine.ts:3440	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	3	server/services/active-execution-engine.ts:3508	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	4	server/services/active-execution-engine.ts:3535	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	5	server/services/active-execution-engine.ts:3541	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	6	server/services/active-execution-engine.ts:3575	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	7	server/services/active-execution-engine.ts:3588	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	8	server/services/active-execution-engine.ts:3612	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	9	server/services/active-execution-engine.ts:3637	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	10	server/services/active-execution-engine.ts:3784	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	11	server/services/active-execution-engine.ts:3808	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	12	server/services/active-execution-engine.ts:3946	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	13	server/services/active-execution-engine.ts:4120	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	14	server/services/active-execution-engine.ts:4175	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	15	server/services/active-execution-engine.ts:4207	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	16	server/services/active-execution-engine.ts:4214	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	17	server/services/active-execution-engine.ts:4504	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	18	server/services/active-execution-engine.ts:4538	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	19	server/services/active-execution-engine.ts:4570	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	20	server/services/active-execution-engine.ts:4598	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	21	server/services/active-execution-engine.ts:4616	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	22	server/services/active-execution-engine.ts:4623	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	23	server/services/active-execution-engine.ts:4628	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	24	server/services/active-execution-engine.ts:4638	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	25	server/services/active-execution-engine.ts:4645	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	26	server/services/active-execution-engine.ts:4651	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	27	server/services/active-execution-engine.ts:4671	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	28	server/services/active-execution-engine.ts:4676	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	29	server/services/active-execution-engine.ts:4681	continue
+C05	C9.1#2 server/services/active-execution-engine.ts:3325	30	server/services/active-execution-engine.ts:4782	fallthrough to function end
+C05	C9.2#1 server/services/active-execution-engine.ts:1468	1	server/services/active-execution-engine.ts:1482	return
+C05	C9.2#1 server/services/active-execution-engine.ts:1468	2	server/services/active-execution-engine.ts:1493	return
+C05	C9.2#1 server/services/active-execution-engine.ts:1468	3	server/services/active-execution-engine.ts:1509	return
+C05	C9.2#1 server/services/active-execution-engine.ts:1468	4	server/services/active-execution-engine.ts:1539	return
+C05	C9.2#1 server/services/active-execution-engine.ts:1468	5	server/services/active-execution-engine.ts:1557	fallthrough to function end
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	1	server/services/active-execution-engine.ts:3508	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	2	server/services/active-execution-engine.ts:3535	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	3	server/services/active-execution-engine.ts:3541	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	4	server/services/active-execution-engine.ts:3575	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	5	server/services/active-execution-engine.ts:3588	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	6	server/services/active-execution-engine.ts:3612	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	7	server/services/active-execution-engine.ts:3637	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	8	server/services/active-execution-engine.ts:3784	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	9	server/services/active-execution-engine.ts:3808	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	10	server/services/active-execution-engine.ts:3946	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	11	server/services/active-execution-engine.ts:4120	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	12	server/services/active-execution-engine.ts:4175	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	13	server/services/active-execution-engine.ts:4207	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	14	server/services/active-execution-engine.ts:4214	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	15	server/services/active-execution-engine.ts:4504	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	16	server/services/active-execution-engine.ts:4538	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	17	server/services/active-execution-engine.ts:4570	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	18	server/services/active-execution-engine.ts:4598	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	19	server/services/active-execution-engine.ts:4616	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	20	server/services/active-execution-engine.ts:4623	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	21	server/services/active-execution-engine.ts:4628	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	22	server/services/active-execution-engine.ts:4638	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	23	server/services/active-execution-engine.ts:4645	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	24	server/services/active-execution-engine.ts:4651	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	25	server/services/active-execution-engine.ts:4671	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	26	server/services/active-execution-engine.ts:4676	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	27	server/services/active-execution-engine.ts:4681	continue
+C05	C9.2#2 server/services/active-execution-engine.ts:3505	28	server/services/active-execution-engine.ts:4782	fallthrough to function end
+C05	C9.2#3 server/services/active-execution-engine.ts:5032	1	server/services/active-execution-engine.ts:5031	throw
+C05	C9.2#3 server/services/active-execution-engine.ts:5032	2	server/services/active-execution-engine.ts:5095	return
+C05	C9.2#3 server/services/active-execution-engine.ts:5032	3	server/services/active-execution-engine.ts:5097	return
+C05	C9.2#3 server/services/active-execution-engine.ts:5032	4	server/services/active-execution-engine.ts:5106	return
+C05	C9.2#3 server/services/active-execution-engine.ts:5032	5	server/services/active-execution-engine.ts:5148	return
+C05	C9.2#3 server/services/active-execution-engine.ts:5032	6	server/services/active-execution-engine.ts:5435	return
+C05	C9.2#3 server/services/active-execution-engine.ts:5032	7	server/services/active-execution-engine.ts:5481	return
+C05	C9.2#3 server/services/active-execution-engine.ts:5032	8	server/services/active-execution-engine.ts:5489	return
+C05	C9.2#3 server/services/active-execution-engine.ts:5032	9	server/services/active-execution-engine.ts:5509	return
+C05	C9.2#3 server/services/active-execution-engine.ts:5032	10	server/services/active-execution-engine.ts:5517	return
+C05	C9.2#3 server/services/active-execution-engine.ts:5032	11	server/services/active-execution-engine.ts:5527	return
+C05	C9.2#3 server/services/active-execution-engine.ts:5032	12	server/services/active-execution-engine.ts:5568	return
+C05	C9.2#3 server/services/active-execution-engine.ts:5032	13	server/services/active-execution-engine.ts:5576	return
+C05	C9.2#3 server/services/active-execution-engine.ts:5032	14	server/services/active-execution-engine.ts:5577	fallthrough to function end
+C05	C9.3#1 server/core/trading/exit-trigger.ts:74	1	server/core/trading/exit-trigger.ts:72	return
+C05	C9.3#1 server/core/trading/exit-trigger.ts:74	2	server/core/trading/exit-trigger.ts:81	throw
+C05	C9.3#1 server/core/trading/exit-trigger.ts:74	3	server/core/trading/exit-trigger.ts:83	return
+C05	C9.3#1 server/core/trading/exit-trigger.ts:74	4	server/core/trading/exit-trigger.ts:85	return
+C05	C9.3#1 server/core/trading/exit-trigger.ts:74	5	server/core/trading/exit-trigger.ts:90	return
+C05	C9.3#1 server/core/trading/exit-trigger.ts:74	6	server/core/trading/exit-trigger.ts:94	fallthrough to function end
+C05	C9.3#2 server/services/active-execution-engine.ts:5367	1	server/services/active-execution-engine.ts:5435	return
+C05	C9.3#2 server/services/active-execution-engine.ts:5367	2	server/services/active-execution-engine.ts:5481	return
+C05	C9.3#2 server/services/active-execution-engine.ts:5367	3	server/services/active-execution-engine.ts:5489	return
+C05	C9.3#2 server/services/active-execution-engine.ts:5367	4	server/services/active-execution-engine.ts:5509	return
+C05	C9.3#2 server/services/active-execution-engine.ts:5367	5	server/services/active-execution-engine.ts:5517	return
+C05	C9.3#2 server/services/active-execution-engine.ts:5367	6	server/services/active-execution-engine.ts:5527	return
+C05	C9.3#2 server/services/active-execution-engine.ts:5367	7	server/services/active-execution-engine.ts:5568	return
+C05	C9.3#2 server/services/active-execution-engine.ts:5367	8	server/services/active-execution-engine.ts:5576	return
+C05	C9.3#2 server/services/active-execution-engine.ts:5367	9	server/services/active-execution-engine.ts:5577	fallthrough to function end
+C05	C9.3#3 server/services/tec-evaluator.ts:339	1	server/services/tec-evaluator.ts:340	return
+C05	C9.3#3 server/services/tec-evaluator.ts:339	2	server/services/tec-evaluator.ts:371	return
+C05	C9.3#3 server/services/tec-evaluator.ts:339	3	server/services/tec-evaluator.ts:380	return
+C05	C9.3#3 server/services/tec-evaluator.ts:339	4	server/services/tec-evaluator.ts:466	return
+C05	C9.3#3 server/services/tec-evaluator.ts:339	5	server/services/tec-evaluator.ts:481	return
+C05	C9.3#3 server/services/tec-evaluator.ts:339	6	server/services/tec-evaluator.ts:525	return
+C05	C9.3#3 server/services/tec-evaluator.ts:339	7	server/services/tec-evaluator.ts:540	return
+C05	C9.3#3 server/services/tec-evaluator.ts:339	8	server/services/tec-evaluator.ts:558	return
+C05	C9.3#3 server/services/tec-evaluator.ts:339	9	server/services/tec-evaluator.ts:564	fallthrough to function end
+C05	C9.4#1 server/services/active-execution-engine.ts:5173	1	server/services/active-execution-engine.ts:5435	return
+C05	C9.4#1 server/services/active-execution-engine.ts:5173	2	server/services/active-execution-engine.ts:5481	return
+C05	C9.4#1 server/services/active-execution-engine.ts:5173	3	server/services/active-execution-engine.ts:5489	return
+C05	C9.4#1 server/services/active-execution-engine.ts:5173	4	server/services/active-execution-engine.ts:5509	return
+C05	C9.4#1 server/services/active-execution-engine.ts:5173	5	server/services/active-execution-engine.ts:5517	return
+C05	C9.4#1 server/services/active-execution-engine.ts:5173	6	server/services/active-execution-engine.ts:5527	return
+C05	C9.4#1 server/services/active-execution-engine.ts:5173	7	server/services/active-execution-engine.ts:5568	return
+C05	C9.4#1 server/services/active-execution-engine.ts:5173	8	server/services/active-execution-engine.ts:5576	return
+C05	C9.4#1 server/services/active-execution-engine.ts:5173	9	server/services/active-execution-engine.ts:5577	fallthrough to function end
+C05	C9.4#2 server/services/active-execution-engine.ts:5455	1	server/services/active-execution-engine.ts:5481	return
+C05	C9.4#2 server/services/active-execution-engine.ts:5455	2	server/services/active-execution-engine.ts:5489	return
+C05	C9.4#2 server/services/active-execution-engine.ts:5455	3	server/services/active-execution-engine.ts:5509	return
+C05	C9.4#2 server/services/active-execution-engine.ts:5455	4	server/services/active-execution-engine.ts:5517	return
+C05	C9.4#2 server/services/active-execution-engine.ts:5455	5	server/services/active-execution-engine.ts:5527	return
+C05	C9.4#2 server/services/active-execution-engine.ts:5455	6	server/services/active-execution-engine.ts:5568	return
+C05	C9.4#2 server/services/active-execution-engine.ts:5455	7	server/services/active-execution-engine.ts:5576	return
+C05	C9.4#2 server/services/active-execution-engine.ts:5455	8	server/services/active-execution-engine.ts:5577	fallthrough to function end
+C05	C9.4#3 server/services/tec-evaluator.ts:285	1	server/services/tec-evaluator.ts:287	return
+C05	C9.4#3 server/services/tec-evaluator.ts:285	2	server/services/tec-evaluator.ts:303	return
+C05	C9.4#3 server/services/tec-evaluator.ts:285	3	server/services/tec-evaluator.ts:310	return
+C05	C9.4#3 server/services/tec-evaluator.ts:285	4	server/services/tec-evaluator.ts:340	return
+C05	C9.4#3 server/services/tec-evaluator.ts:285	5	server/services/tec-evaluator.ts:371	return
+C05	C9.4#3 server/services/tec-evaluator.ts:285	6	server/services/tec-evaluator.ts:380	return
+C05	C9.4#3 server/services/tec-evaluator.ts:285	7	server/services/tec-evaluator.ts:466	return
+C05	C9.4#3 server/services/tec-evaluator.ts:285	8	server/services/tec-evaluator.ts:481	return
+C05	C9.4#3 server/services/tec-evaluator.ts:285	9	server/services/tec-evaluator.ts:525	return
+C05	C9.4#3 server/services/tec-evaluator.ts:285	10	server/services/tec-evaluator.ts:540	return
+C05	C9.4#3 server/services/tec-evaluator.ts:285	11	server/services/tec-evaluator.ts:558	return
+C05	C9.4#3 server/services/tec-evaluator.ts:285	12	server/services/tec-evaluator.ts:564	fallthrough to function end
+C05	C9.6#1 server/services/active-execution-engine.ts:5016	1	server/services/active-execution-engine.ts:5031	throw
+C05	C9.6#1 server/services/active-execution-engine.ts:5016	2	server/services/active-execution-engine.ts:5095	return
+C05	C9.6#1 server/services/active-execution-engine.ts:5016	3	server/services/active-execution-engine.ts:5097	return
+C05	C9.6#1 server/services/active-execution-engine.ts:5016	4	server/services/active-execution-engine.ts:5106	return
+C05	C9.6#1 server/services/active-execution-engine.ts:5016	5	server/services/active-execution-engine.ts:5148	return
+C05	C9.6#1 server/services/active-execution-engine.ts:5016	6	server/services/active-execution-engine.ts:5435	return
+C05	C9.6#1 server/services/active-execution-engine.ts:5016	7	server/services/active-execution-engine.ts:5481	return
+C05	C9.6#1 server/services/active-execution-engine.ts:5016	8	server/services/active-execution-engine.ts:5489	return
+C05	C9.6#1 server/services/active-execution-engine.ts:5016	9	server/services/active-execution-engine.ts:5509	return
+C05	C9.6#1 server/services/active-execution-engine.ts:5016	10	server/services/active-execution-engine.ts:5517	return
+C05	C9.6#1 server/services/active-execution-engine.ts:5016	11	server/services/active-execution-engine.ts:5527	return
+C05	C9.6#1 server/services/active-execution-engine.ts:5016	12	server/services/active-execution-engine.ts:5568	return
+C05	C9.6#1 server/services/active-execution-engine.ts:5016	13	server/services/active-execution-engine.ts:5576	return
+C05	C9.6#1 server/services/active-execution-engine.ts:5016	14	server/services/active-execution-engine.ts:5577	fallthrough to function end
+C05	C9.6#2 server/services/input-provenance.ts:44	1	server/services/input-provenance.ts:45	return
+C05	C9.6#2 server/services/input-provenance.ts:44	2	server/services/input-provenance.ts:47	return
+C05	C9.6#2 server/services/input-provenance.ts:44	3	server/services/input-provenance.ts:48	fallthrough to function end
+C05	C9.6#3 server/services/tec-evaluator.ts:366	1	server/services/tec-evaluator.ts:371	return
+C05	C9.6#3 server/services/tec-evaluator.ts:366	2	server/services/tec-evaluator.ts:380	return
+C05	C9.6#3 server/services/tec-evaluator.ts:366	3	server/services/tec-evaluator.ts:466	return
+C05	C9.6#3 server/services/tec-evaluator.ts:366	4	server/services/tec-evaluator.ts:481	return
+C05	C9.6#3 server/services/tec-evaluator.ts:366	5	server/services/tec-evaluator.ts:525	return
+C05	C9.6#3 server/services/tec-evaluator.ts:366	6	server/services/tec-evaluator.ts:540	return
+C05	C9.6#3 server/services/tec-evaluator.ts:366	7	server/services/tec-evaluator.ts:558	return
+C05	C9.6#3 server/services/tec-evaluator.ts:366	8	server/services/tec-evaluator.ts:564	fallthrough to function end
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	1	server/services/active-execution-engine.ts:3440	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	2	server/services/active-execution-engine.ts:3508	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	3	server/services/active-execution-engine.ts:3535	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	4	server/services/active-execution-engine.ts:3541	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	5	server/services/active-execution-engine.ts:3575	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	6	server/services/active-execution-engine.ts:3588	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	7	server/services/active-execution-engine.ts:3612	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	8	server/services/active-execution-engine.ts:3637	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	9	server/services/active-execution-engine.ts:3784	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	10	server/services/active-execution-engine.ts:3808	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	11	server/services/active-execution-engine.ts:3946	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	12	server/services/active-execution-engine.ts:4120	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	13	server/services/active-execution-engine.ts:4175	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	14	server/services/active-execution-engine.ts:4207	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	15	server/services/active-execution-engine.ts:4214	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	16	server/services/active-execution-engine.ts:4504	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	17	server/services/active-execution-engine.ts:4538	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	18	server/services/active-execution-engine.ts:4570	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	19	server/services/active-execution-engine.ts:4598	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	20	server/services/active-execution-engine.ts:4616	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	21	server/services/active-execution-engine.ts:4623	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	22	server/services/active-execution-engine.ts:4628	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	23	server/services/active-execution-engine.ts:4638	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	24	server/services/active-execution-engine.ts:4645	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	25	server/services/active-execution-engine.ts:4651	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	26	server/services/active-execution-engine.ts:4671	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	27	server/services/active-execution-engine.ts:4676	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	28	server/services/active-execution-engine.ts:4681	continue
+C05	C9.8#1 server/services/active-execution-engine.ts:4722	29	server/services/active-execution-engine.ts:4782	fallthrough to function end
+C05	C9.8#2 server/services/trailing-exit-controller.ts:430	1	server/services/trailing-exit-controller.ts:431	throw
+C05	C9.8#2 server/services/trailing-exit-controller.ts:430	2	server/services/trailing-exit-controller.ts:492	fallthrough to function end
+C05	C10.1#1 server/services/active-execution-engine.ts:3104	1	server/services/active-execution-engine.ts:3125	fallthrough to function end
+C05	C10.1#2 server/services/active-execution-engine.ts:5902	1	server/services/active-execution-engine.ts:5905	return
+C05	C10.1#2 server/services/active-execution-engine.ts:5902	2	server/services/active-execution-engine.ts:5991	return
+C05	C10.1#2 server/services/active-execution-engine.ts:5902	3	server/services/active-execution-engine.ts:6006	return
+C05	C10.1#2 server/services/active-execution-engine.ts:5902	4	server/services/active-execution-engine.ts:6018	return
+C05	C10.1#2 server/services/active-execution-engine.ts:5902	5	server/services/active-execution-engine.ts:6051	return
+C05	C10.1#2 server/services/active-execution-engine.ts:5902	6	server/services/active-execution-engine.ts:6075	throw
+C05	C10.1#2 server/services/active-execution-engine.ts:5902	7	server/services/active-execution-engine.ts:6078	return
+C05	C10.1#2 server/services/active-execution-engine.ts:5902	8	server/services/active-execution-engine.ts:6092	return
+C05	C10.1#2 server/services/active-execution-engine.ts:5902	9	server/services/active-execution-engine.ts:6102	return
+C05	C10.1#2 server/services/active-execution-engine.ts:5902	10	server/services/active-execution-engine.ts:6195	return
+C05	C10.1#2 server/services/active-execution-engine.ts:5902	11	server/services/active-execution-engine.ts:6214	return
+C05	C10.1#2 server/services/active-execution-engine.ts:5902	12	server/services/active-execution-engine.ts:6216	return
+C05	C10.1#2 server/services/active-execution-engine.ts:5902	13	server/services/active-execution-engine.ts:6235	return
+C05	C10.1#2 server/services/active-execution-engine.ts:5902	14	server/services/active-execution-engine.ts:6628	return
+C05	C10.1#2 server/services/active-execution-engine.ts:5902	15	server/services/active-execution-engine.ts:6644	return
+C05	C10.1#2 server/services/active-execution-engine.ts:5902	16	server/services/active-execution-engine.ts:6964	fallthrough to function end
+C06	C10.2#1 server/services/execution/order-placer.ts:143	1	server/services/execution/order-placer.ts:146	return
+C06	C10.2#1 server/services/execution/order-placer.ts:143	2	server/services/execution/order-placer.ts:155	return
+C06	C10.2#1 server/services/execution/order-placer.ts:143	3	server/services/execution/order-placer.ts:156	fallthrough to function end
+C06	C10.3#1 server/services/active-execution-engine.ts:6072	1	server/services/active-execution-engine.ts:6075	throw
+C06	C10.3#1 server/services/active-execution-engine.ts:6072	2	server/services/active-execution-engine.ts:6078	return
+C06	C10.3#1 server/services/active-execution-engine.ts:6072	3	server/services/active-execution-engine.ts:6092	return
+C06	C10.3#1 server/services/active-execution-engine.ts:6072	4	server/services/active-execution-engine.ts:6102	return
+C06	C10.3#1 server/services/active-execution-engine.ts:6072	5	server/services/active-execution-engine.ts:6195	return
+C06	C10.3#1 server/services/active-execution-engine.ts:6072	6	server/services/active-execution-engine.ts:6214	return
+C06	C10.3#1 server/services/active-execution-engine.ts:6072	7	server/services/active-execution-engine.ts:6216	return
+C06	C10.3#1 server/services/active-execution-engine.ts:6072	8	server/services/active-execution-engine.ts:6235	return
+C06	C10.3#1 server/services/active-execution-engine.ts:6072	9	server/services/active-execution-engine.ts:6628	return
+C06	C10.3#1 server/services/active-execution-engine.ts:6072	10	server/services/active-execution-engine.ts:6644	return
+C06	C10.3#1 server/services/active-execution-engine.ts:6072	11	server/services/active-execution-engine.ts:6964	fallthrough to function end
+C06	C10.3#2 server/services/active-execution-engine.ts:6140	1	server/services/active-execution-engine.ts:6195	return
+C06	C10.3#2 server/services/active-execution-engine.ts:6140	2	server/services/active-execution-engine.ts:6214	return
+C06	C10.3#2 server/services/active-execution-engine.ts:6140	3	server/services/active-execution-engine.ts:6216	return
+C06	C10.3#2 server/services/active-execution-engine.ts:6140	4	server/services/active-execution-engine.ts:6235	return
+C06	C10.3#2 server/services/active-execution-engine.ts:6140	5	server/services/active-execution-engine.ts:6628	return
+C06	C10.3#2 server/services/active-execution-engine.ts:6140	6	server/services/active-execution-engine.ts:6644	return
+C06	C10.3#2 server/services/active-execution-engine.ts:6140	7	server/services/active-execution-engine.ts:6964	fallthrough to function end
+C06	C10.3#3 server/services/active-execution-engine.ts:6146	1	server/services/active-execution-engine.ts:6195	return
+C06	C10.3#3 server/services/active-execution-engine.ts:6146	2	server/services/active-execution-engine.ts:6214	return
+C06	C10.3#3 server/services/active-execution-engine.ts:6146	3	server/services/active-execution-engine.ts:6216	return
+C06	C10.3#3 server/services/active-execution-engine.ts:6146	4	server/services/active-execution-engine.ts:6235	return
+C06	C10.3#3 server/services/active-execution-engine.ts:6146	5	server/services/active-execution-engine.ts:6628	return
+C06	C10.3#3 server/services/active-execution-engine.ts:6146	6	server/services/active-execution-engine.ts:6644	return
+C06	C10.3#3 server/services/active-execution-engine.ts:6146	7	server/services/active-execution-engine.ts:6964	fallthrough to function end
+C06	C10.3#4 server/services/execution/order-placer.ts:136	1	server/services/execution/order-placer.ts:146	return
+C06	C10.3#4 server/services/execution/order-placer.ts:136	2	server/services/execution/order-placer.ts:155	return
+C06	C10.3#4 server/services/execution/order-placer.ts:136	3	server/services/execution/order-placer.ts:156	fallthrough to function end
+C06	C10.4#1 server/services/execution/order-placer.ts:132	1	server/services/execution/order-placer.ts:146	return
+C06	C10.4#1 server/services/execution/order-placer.ts:132	2	server/services/execution/order-placer.ts:155	return
+C06	C10.4#1 server/services/execution/order-placer.ts:132	3	server/services/execution/order-placer.ts:156	fallthrough to function end
+C06	C10.5#1 server/services/active-execution-engine.ts:5989	1	server/services/active-execution-engine.ts:5991	return
+C06	C10.5#1 server/services/active-execution-engine.ts:5989	2	server/services/active-execution-engine.ts:6006	return
+C06	C10.5#1 server/services/active-execution-engine.ts:5989	3	server/services/active-execution-engine.ts:6018	return
+C06	C10.5#1 server/services/active-execution-engine.ts:5989	4	server/services/active-execution-engine.ts:6051	return
+C06	C10.5#1 server/services/active-execution-engine.ts:5989	5	server/services/active-execution-engine.ts:6075	throw
+C06	C10.5#1 server/services/active-execution-engine.ts:5989	6	server/services/active-execution-engine.ts:6078	return
+C06	C10.5#1 server/services/active-execution-engine.ts:5989	7	server/services/active-execution-engine.ts:6092	return
+C06	C10.5#1 server/services/active-execution-engine.ts:5989	8	server/services/active-execution-engine.ts:6102	return
+C06	C10.5#1 server/services/active-execution-engine.ts:5989	9	server/services/active-execution-engine.ts:6195	return
+C06	C10.5#1 server/services/active-execution-engine.ts:5989	10	server/services/active-execution-engine.ts:6214	return
+C06	C10.5#1 server/services/active-execution-engine.ts:5989	11	server/services/active-execution-engine.ts:6216	return
+C06	C10.5#1 server/services/active-execution-engine.ts:5989	12	server/services/active-execution-engine.ts:6235	return
+C06	C10.5#1 server/services/active-execution-engine.ts:5989	13	server/services/active-execution-engine.ts:6628	return
+C06	C10.5#1 server/services/active-execution-engine.ts:5989	14	server/services/active-execution-engine.ts:6644	return
+C06	C10.5#1 server/services/active-execution-engine.ts:5989	15	server/services/active-execution-engine.ts:6964	fallthrough to function end
+C06	C10.5#2 server/services/active-execution-engine.ts:6076	1	server/services/active-execution-engine.ts:6078	return
+C06	C10.5#2 server/services/active-execution-engine.ts:6076	2	server/services/active-execution-engine.ts:6092	return
+C06	C10.5#2 server/services/active-execution-engine.ts:6076	3	server/services/active-execution-engine.ts:6102	return
+C06	C10.5#2 server/services/active-execution-engine.ts:6076	4	server/services/active-execution-engine.ts:6195	return
+C06	C10.5#2 server/services/active-execution-engine.ts:6076	5	server/services/active-execution-engine.ts:6214	return
+C06	C10.5#2 server/services/active-execution-engine.ts:6076	6	server/services/active-execution-engine.ts:6216	return
+C06	C10.5#2 server/services/active-execution-engine.ts:6076	7	server/services/active-execution-engine.ts:6235	return
+C06	C10.5#2 server/services/active-execution-engine.ts:6076	8	server/services/active-execution-engine.ts:6628	return
+C06	C10.5#2 server/services/active-execution-engine.ts:6076	9	server/services/active-execution-engine.ts:6644	return
+C06	C10.5#2 server/services/active-execution-engine.ts:6076	10	server/services/active-execution-engine.ts:6964	fallthrough to function end
+C06	C10.5#3 server/services/execution/order-placer.ts:126	1	server/services/execution/order-placer.ts:130	return
+C06	C10.5#3 server/services/execution/order-placer.ts:126	2	server/services/execution/order-placer.ts:146	return
+C06	C10.5#3 server/services/execution/order-placer.ts:126	3	server/services/execution/order-placer.ts:155	return
+C06	C10.5#3 server/services/execution/order-placer.ts:126	4	server/services/execution/order-placer.ts:156	fallthrough to function end
+C06	C10.6#1 server/services/active-execution-engine.ts:6227	1	server/services/active-execution-engine.ts:6235	return
+C06	C10.6#1 server/services/active-execution-engine.ts:6227	2	server/services/active-execution-engine.ts:6628	return
+C06	C10.6#1 server/services/active-execution-engine.ts:6227	3	server/services/active-execution-engine.ts:6644	return
+C06	C10.6#1 server/services/active-execution-engine.ts:6227	4	server/services/active-execution-engine.ts:6964	fallthrough to function end
+C06	C10.9#1 server/services/active-execution-engine.ts:6330	1	server/services/active-execution-engine.ts:6419	fallthrough to function end
+C06	C10.9#2 server/services/active-execution-engine.ts:6682	1	server/services/active-execution-engine.ts:6964	fallthrough to function end
+C06	C10.9#3 server/services/active-execution-engine.ts:6958	1	server/services/active-execution-engine.ts:6964	fallthrough to function end
+C06	C10.10#1 server/services/active-execution-engine.ts:6627	1	server/services/active-execution-engine.ts:6628	return
+C06	C10.10#1 server/services/active-execution-engine.ts:6627	2	server/services/active-execution-engine.ts:6644	return
+C06	C10.10#1 server/services/active-execution-engine.ts:6627	3	server/services/active-execution-engine.ts:6964	fallthrough to function end
+C06	C10.10#2 server/services/active-execution-engine.ts:6628	1	server/services/active-execution-engine.ts:6628	return
+C06	C10.10#2 server/services/active-execution-engine.ts:6628	2	server/services/active-execution-engine.ts:6644	return
+C06	C10.10#2 server/services/active-execution-engine.ts:6628	3	server/services/active-execution-engine.ts:6964	fallthrough to function end
+C06	C10.12#1 server/services/trade-safety.ts:246	1	server/services/trade-safety.ts:255	return
+C06	C10.12#1 server/services/trade-safety.ts:246	2	server/services/trade-safety.ts:268	return
+C06	C10.12#1 server/services/trade-safety.ts:246	3	server/services/trade-safety.ts:295	return
+C06	C10.12#1 server/services/trade-safety.ts:246	4	server/services/trade-safety.ts:315	return
+C06	C10.12#1 server/services/trade-safety.ts:246	5	server/services/trade-safety.ts:332	return
+C06	C10.12#1 server/services/trade-safety.ts:246	6	server/services/trade-safety.ts:340	return
+C06	C10.12#1 server/services/trade-safety.ts:246	7	server/services/trade-safety.ts:346	fallthrough to function end
+C06	C10.12#2 server/services/trade-safety.ts:280	1	server/services/trade-safety.ts:295	return
+C06	C10.12#2 server/services/trade-safety.ts:280	2	server/services/trade-safety.ts:315	return
+C06	C10.12#2 server/services/trade-safety.ts:280	3	server/services/trade-safety.ts:332	return
+C06	C10.12#2 server/services/trade-safety.ts:280	4	server/services/trade-safety.ts:340	return
+C06	C10.12#2 server/services/trade-safety.ts:280	5	server/services/trade-safety.ts:346	fallthrough to function end
+C06	C10.12#3 server/services/trade-safety.ts:342	1	server/services/trade-safety.ts:340	return
+C06	C10.12#3 server/services/trade-safety.ts:342	2	server/services/trade-safety.ts:346	fallthrough to function end
+C06	C10.13#1 server/services/daily-loss-budget.ts:169	1	server/services/daily-loss-budget.ts:169	return
+C06	C10.13#1 server/services/daily-loss-budget.ts:169	2	server/services/daily-loss-budget.ts:179	return
+C06	C10.13#1 server/services/daily-loss-budget.ts:169	3	server/services/daily-loss-budget.ts:187	fallthrough to function end
+C06	C10.13#2 server/services/daily-loss-budget.ts:316	1	server/services/daily-loss-budget.ts:316	return
+C06	C10.13#2 server/services/daily-loss-budget.ts:316	2	server/services/daily-loss-budget.ts:327	return
+C06	C10.13#2 server/services/daily-loss-budget.ts:316	3	server/services/daily-loss-budget.ts:347	return
+C06	C10.13#2 server/services/daily-loss-budget.ts:316	4	server/services/daily-loss-budget.ts:385	fallthrough to function end
+C06	X1.2#1 server/asset_classes/xstock_spot/scanner.ts:849	1	server/asset_classes/xstock_spot/scanner.ts:849	continue
+C06	X1.2#1 server/asset_classes/xstock_spot/scanner.ts:849	2	server/asset_classes/xstock_spot/scanner.ts:851	continue
+C06	X1.2#1 server/asset_classes/xstock_spot/scanner.ts:849	3	server/asset_classes/xstock_spot/scanner.ts:859	continue
+C06	X1.2#1 server/asset_classes/xstock_spot/scanner.ts:849	4	server/asset_classes/xstock_spot/scanner.ts:914	continue
+C06	X1.2#1 server/asset_classes/xstock_spot/scanner.ts:849	5	server/asset_classes/xstock_spot/scanner.ts:924	continue
+C06	X1.2#1 server/asset_classes/xstock_spot/scanner.ts:849	6	server/asset_classes/xstock_spot/scanner.ts:1166	fallthrough to function end
+C06	X1.3#1 server/asset_classes/xstock_spot/scanner.ts:929	1	server/asset_classes/xstock_spot/scanner.ts:1166	fallthrough to function end
+C06	X1.3#2 server/asset_classes/xstock_spot/scanner.ts:945	1	server/asset_classes/xstock_spot/scanner.ts:1166	fallthrough to function end
+C06	X1.4#1 server/asset_classes/xstock_spot/scanner.ts:877	1	server/asset_classes/xstock_spot/scanner.ts:914	continue
+C06	X1.4#1 server/asset_classes/xstock_spot/scanner.ts:877	2	server/asset_classes/xstock_spot/scanner.ts:924	continue
+C06	X1.4#1 server/asset_classes/xstock_spot/scanner.ts:877	3	server/asset_classes/xstock_spot/scanner.ts:1166	fallthrough to function end
+C06	X1.4#2 server/asset_classes/xstock_spot/scanner.ts:930	1	server/asset_classes/xstock_spot/scanner.ts:1166	fallthrough to function end
+C06	X1.5#1 server/asset_classes/xstock_spot/scanner.ts:951	1	server/asset_classes/xstock_spot/scanner.ts:1166	fallthrough to function end
+C06	X1.6#1 server/asset_classes/xstock_spot/scanner.ts:924	1	server/asset_classes/xstock_spot/scanner.ts:924	continue
+C06	X1.6#1 server/asset_classes/xstock_spot/scanner.ts:924	2	server/asset_classes/xstock_spot/scanner.ts:1166	fallthrough to function end
+C06	X2.1#1 server/services/market-context-engine.ts:1311	1	server/services/market-context-engine.ts:1333	throw
+C06	X2.1#1 server/services/market-context-engine.ts:1311	2	server/services/market-context-engine.ts:1368	throw
+C06	X2.1#1 server/services/market-context-engine.ts:1311	3	server/services/market-context-engine.ts:1389	throw
+C06	X2.1#1 server/services/market-context-engine.ts:1311	4	server/services/market-context-engine.ts:1396	throw
+C06	X2.1#1 server/services/market-context-engine.ts:1311	5	server/services/market-context-engine.ts:1421	throw
+C06	X2.1#1 server/services/market-context-engine.ts:1311	6	server/services/market-context-engine.ts:1602	return
+C06	X2.1#1 server/services/market-context-engine.ts:1311	7	server/services/market-context-engine.ts:1603	fallthrough to function end
+C07	X2.2#1 server/asset_classes/xstock_spot/detect-indicators.ts:31	1	server/asset_classes/xstock_spot/detect-indicators.ts:29	return
+C07	X2.2#1 server/asset_classes/xstock_spot/detect-indicators.ts:31	2	server/asset_classes/xstock_spot/detect-indicators.ts:35	fallthrough to function end
+C07	X2.3#1 server/services/market-context-engine.ts:1351	1	server/services/market-context-engine.ts:1368	throw
+C07	X2.3#1 server/services/market-context-engine.ts:1351	2	server/services/market-context-engine.ts:1389	throw
+C07	X2.3#1 server/services/market-context-engine.ts:1351	3	server/services/market-context-engine.ts:1396	throw
+C07	X2.3#1 server/services/market-context-engine.ts:1351	4	server/services/market-context-engine.ts:1421	throw
+C07	X2.3#1 server/services/market-context-engine.ts:1351	5	server/services/market-context-engine.ts:1602	return
+C07	X2.3#1 server/services/market-context-engine.ts:1351	6	server/services/market-context-engine.ts:1603	fallthrough to function end
+C07	X2.5#1 server/asset_classes/xstock_spot/eval-cycle.ts:438	1	server/asset_classes/xstock_spot/eval-cycle.ts:485	return
+C07	X2.5#1 server/asset_classes/xstock_spot/eval-cycle.ts:438	2	server/asset_classes/xstock_spot/eval-cycle.ts:511	return
+C07	X2.5#1 server/asset_classes/xstock_spot/eval-cycle.ts:438	3	server/asset_classes/xstock_spot/eval-cycle.ts:530	continue
+C07	X2.5#1 server/asset_classes/xstock_spot/eval-cycle.ts:438	4	server/asset_classes/xstock_spot/eval-cycle.ts:545	continue
+C07	X2.5#1 server/asset_classes/xstock_spot/eval-cycle.ts:438	5	server/asset_classes/xstock_spot/eval-cycle.ts:615	continue
+C07	X2.5#1 server/asset_classes/xstock_spot/eval-cycle.ts:438	6	server/asset_classes/xstock_spot/eval-cycle.ts:671	continue
+C07	X2.5#1 server/asset_classes/xstock_spot/eval-cycle.ts:438	7	server/asset_classes/xstock_spot/eval-cycle.ts:695	continue
+C07	X2.5#1 server/asset_classes/xstock_spot/eval-cycle.ts:438	8	server/asset_classes/xstock_spot/eval-cycle.ts:812	continue
+C07	X2.5#1 server/asset_classes/xstock_spot/eval-cycle.ts:438	9	server/asset_classes/xstock_spot/eval-cycle.ts:891	continue
+C07	X2.5#1 server/asset_classes/xstock_spot/eval-cycle.ts:438	10	server/asset_classes/xstock_spot/eval-cycle.ts:930	continue
+C07	X2.5#1 server/asset_classes/xstock_spot/eval-cycle.ts:438	11	server/asset_classes/xstock_spot/eval-cycle.ts:984	continue
+C07	X2.5#1 server/asset_classes/xstock_spot/eval-cycle.ts:438	12	server/asset_classes/xstock_spot/eval-cycle.ts:1032	continue
+C07	X2.5#1 server/asset_classes/xstock_spot/eval-cycle.ts:438	13	server/asset_classes/xstock_spot/eval-cycle.ts:1087	continue
+C07	X2.5#1 server/asset_classes/xstock_spot/eval-cycle.ts:438	14	server/asset_classes/xstock_spot/eval-cycle.ts:1127	continue
+C07	X2.5#1 server/asset_classes/xstock_spot/eval-cycle.ts:438	15	server/asset_classes/xstock_spot/eval-cycle.ts:1136	continue
+C07	X2.5#1 server/asset_classes/xstock_spot/eval-cycle.ts:438	16	server/asset_classes/xstock_spot/eval-cycle.ts:1152	continue
+C07	X2.5#1 server/asset_classes/xstock_spot/eval-cycle.ts:438	17	server/asset_classes/xstock_spot/eval-cycle.ts:1159	continue
+C07	X2.5#1 server/asset_classes/xstock_spot/eval-cycle.ts:438	18	server/asset_classes/xstock_spot/eval-cycle.ts:1168	continue
+C07	X2.5#1 server/asset_classes/xstock_spot/eval-cycle.ts:438	19	server/asset_classes/xstock_spot/eval-cycle.ts:1174	continue
+C07	X2.5#1 server/asset_classes/xstock_spot/eval-cycle.ts:438	20	server/asset_classes/xstock_spot/eval-cycle.ts:1201	continue
+C07	X2.5#1 server/asset_classes/xstock_spot/eval-cycle.ts:438	21	server/asset_classes/xstock_spot/eval-cycle.ts:1500	fallthrough to function end
+C07	X2.5#2 server/asset_classes/xstock_spot/eval-cycle.ts:834	1	server/asset_classes/xstock_spot/eval-cycle.ts:891	continue
+C07	X2.5#2 server/asset_classes/xstock_spot/eval-cycle.ts:834	2	server/asset_classes/xstock_spot/eval-cycle.ts:930	continue
+C07	X2.5#2 server/asset_classes/xstock_spot/eval-cycle.ts:834	3	server/asset_classes/xstock_spot/eval-cycle.ts:984	continue
+C07	X2.5#2 server/asset_classes/xstock_spot/eval-cycle.ts:834	4	server/asset_classes/xstock_spot/eval-cycle.ts:1032	continue
+C07	X2.5#2 server/asset_classes/xstock_spot/eval-cycle.ts:834	5	server/asset_classes/xstock_spot/eval-cycle.ts:1087	continue
+C07	X2.5#2 server/asset_classes/xstock_spot/eval-cycle.ts:834	6	server/asset_classes/xstock_spot/eval-cycle.ts:1127	continue
+C07	X2.5#2 server/asset_classes/xstock_spot/eval-cycle.ts:834	7	server/asset_classes/xstock_spot/eval-cycle.ts:1136	continue
+C07	X2.5#2 server/asset_classes/xstock_spot/eval-cycle.ts:834	8	server/asset_classes/xstock_spot/eval-cycle.ts:1152	continue
+C07	X2.5#2 server/asset_classes/xstock_spot/eval-cycle.ts:834	9	server/asset_classes/xstock_spot/eval-cycle.ts:1159	continue
+C07	X2.5#2 server/asset_classes/xstock_spot/eval-cycle.ts:834	10	server/asset_classes/xstock_spot/eval-cycle.ts:1168	continue
+C07	X2.5#2 server/asset_classes/xstock_spot/eval-cycle.ts:834	11	server/asset_classes/xstock_spot/eval-cycle.ts:1174	continue
+C07	X2.5#2 server/asset_classes/xstock_spot/eval-cycle.ts:834	12	server/asset_classes/xstock_spot/eval-cycle.ts:1201	continue
+C07	X2.5#2 server/asset_classes/xstock_spot/eval-cycle.ts:834	13	server/asset_classes/xstock_spot/eval-cycle.ts:1500	fallthrough to function end
+C07	X2.5#3 server/asset_classes/xstock_spot/eval-cycle.ts:1234	1	server/asset_classes/xstock_spot/eval-cycle.ts:1500	fallthrough to function end
+C07	X2.6#1 server/asset_classes/xstock_spot/eval-cycle.ts:509	1	server/asset_classes/xstock_spot/eval-cycle.ts:511	return
+C07	X2.6#1 server/asset_classes/xstock_spot/eval-cycle.ts:509	2	server/asset_classes/xstock_spot/eval-cycle.ts:530	continue
+C07	X2.6#1 server/asset_classes/xstock_spot/eval-cycle.ts:509	3	server/asset_classes/xstock_spot/eval-cycle.ts:545	continue
+C07	X2.6#1 server/asset_classes/xstock_spot/eval-cycle.ts:509	4	server/asset_classes/xstock_spot/eval-cycle.ts:615	continue
+C07	X2.6#1 server/asset_classes/xstock_spot/eval-cycle.ts:509	5	server/asset_classes/xstock_spot/eval-cycle.ts:671	continue
+C07	X2.6#1 server/asset_classes/xstock_spot/eval-cycle.ts:509	6	server/asset_classes/xstock_spot/eval-cycle.ts:695	continue
+C07	X2.6#1 server/asset_classes/xstock_spot/eval-cycle.ts:509	7	server/asset_classes/xstock_spot/eval-cycle.ts:812	continue
+C07	X2.6#1 server/asset_classes/xstock_spot/eval-cycle.ts:509	8	server/asset_classes/xstock_spot/eval-cycle.ts:891	continue
+C07	X2.6#1 server/asset_classes/xstock_spot/eval-cycle.ts:509	9	server/asset_classes/xstock_spot/eval-cycle.ts:930	continue
+C07	X2.6#1 server/asset_classes/xstock_spot/eval-cycle.ts:509	10	server/asset_classes/xstock_spot/eval-cycle.ts:984	continue
+C07	X2.6#1 server/asset_classes/xstock_spot/eval-cycle.ts:509	11	server/asset_classes/xstock_spot/eval-cycle.ts:1032	continue
+C07	X2.6#1 server/asset_classes/xstock_spot/eval-cycle.ts:509	12	server/asset_classes/xstock_spot/eval-cycle.ts:1087	continue
+C07	X2.6#1 server/asset_classes/xstock_spot/eval-cycle.ts:509	13	server/asset_classes/xstock_spot/eval-cycle.ts:1127	continue
+C07	X2.6#1 server/asset_classes/xstock_spot/eval-cycle.ts:509	14	server/asset_classes/xstock_spot/eval-cycle.ts:1136	continue
+C07	X2.6#1 server/asset_classes/xstock_spot/eval-cycle.ts:509	15	server/asset_classes/xstock_spot/eval-cycle.ts:1152	continue
+C07	X2.6#1 server/asset_classes/xstock_spot/eval-cycle.ts:509	16	server/asset_classes/xstock_spot/eval-cycle.ts:1159	continue
+C07	X2.6#1 server/asset_classes/xstock_spot/eval-cycle.ts:509	17	server/asset_classes/xstock_spot/eval-cycle.ts:1168	continue
+C07	X2.6#1 server/asset_classes/xstock_spot/eval-cycle.ts:509	18	server/asset_classes/xstock_spot/eval-cycle.ts:1174	continue
+C07	X2.6#1 server/asset_classes/xstock_spot/eval-cycle.ts:509	19	server/asset_classes/xstock_spot/eval-cycle.ts:1201	continue
+C07	X2.6#1 server/asset_classes/xstock_spot/eval-cycle.ts:509	20	server/asset_classes/xstock_spot/eval-cycle.ts:1500	fallthrough to function end
+C07	X2.7#1 server/asset_classes/xstock_spot/eval-cycle.ts:577	1	server/asset_classes/xstock_spot/eval-cycle.ts:615	continue
+C07	X2.7#1 server/asset_classes/xstock_spot/eval-cycle.ts:577	2	server/asset_classes/xstock_spot/eval-cycle.ts:671	continue
+C07	X2.7#1 server/asset_classes/xstock_spot/eval-cycle.ts:577	3	server/asset_classes/xstock_spot/eval-cycle.ts:695	continue
+C07	X2.7#1 server/asset_classes/xstock_spot/eval-cycle.ts:577	4	server/asset_classes/xstock_spot/eval-cycle.ts:812	continue
+C07	X2.7#1 server/asset_classes/xstock_spot/eval-cycle.ts:577	5	server/asset_classes/xstock_spot/eval-cycle.ts:891	continue
+C07	X2.7#1 server/asset_classes/xstock_spot/eval-cycle.ts:577	6	server/asset_classes/xstock_spot/eval-cycle.ts:930	continue
+C07	X2.7#1 server/asset_classes/xstock_spot/eval-cycle.ts:577	7	server/asset_classes/xstock_spot/eval-cycle.ts:984	continue
+C07	X2.7#1 server/asset_classes/xstock_spot/eval-cycle.ts:577	8	server/asset_classes/xstock_spot/eval-cycle.ts:1032	continue
+C07	X2.7#1 server/asset_classes/xstock_spot/eval-cycle.ts:577	9	server/asset_classes/xstock_spot/eval-cycle.ts:1087	continue
+C07	X2.7#1 server/asset_classes/xstock_spot/eval-cycle.ts:577	10	server/asset_classes/xstock_spot/eval-cycle.ts:1127	continue
+C07	X2.7#1 server/asset_classes/xstock_spot/eval-cycle.ts:577	11	server/asset_classes/xstock_spot/eval-cycle.ts:1136	continue
+C07	X2.7#1 server/asset_classes/xstock_spot/eval-cycle.ts:577	12	server/asset_classes/xstock_spot/eval-cycle.ts:1152	continue
+C07	X2.7#1 server/asset_classes/xstock_spot/eval-cycle.ts:577	13	server/asset_classes/xstock_spot/eval-cycle.ts:1159	continue
+C07	X2.7#1 server/asset_classes/xstock_spot/eval-cycle.ts:577	14	server/asset_classes/xstock_spot/eval-cycle.ts:1168	continue
+C07	X2.7#1 server/asset_classes/xstock_spot/eval-cycle.ts:577	15	server/asset_classes/xstock_spot/eval-cycle.ts:1174	continue
+C07	X2.7#1 server/asset_classes/xstock_spot/eval-cycle.ts:577	16	server/asset_classes/xstock_spot/eval-cycle.ts:1201	continue
+C07	X2.7#1 server/asset_classes/xstock_spot/eval-cycle.ts:577	17	server/asset_classes/xstock_spot/eval-cycle.ts:1500	fallthrough to function end
+C07	X2.9#1 server/asset_classes/xstock_spot/eval-cycle.ts:777	1	server/asset_classes/xstock_spot/eval-cycle.ts:812	continue
+C07	X2.9#1 server/asset_classes/xstock_spot/eval-cycle.ts:777	2	server/asset_classes/xstock_spot/eval-cycle.ts:891	continue
+C07	X2.9#1 server/asset_classes/xstock_spot/eval-cycle.ts:777	3	server/asset_classes/xstock_spot/eval-cycle.ts:930	continue
+C07	X2.9#1 server/asset_classes/xstock_spot/eval-cycle.ts:777	4	server/asset_classes/xstock_spot/eval-cycle.ts:984	continue
+C07	X2.9#1 server/asset_classes/xstock_spot/eval-cycle.ts:777	5	server/asset_classes/xstock_spot/eval-cycle.ts:1032	continue
+C07	X2.9#1 server/asset_classes/xstock_spot/eval-cycle.ts:777	6	server/asset_classes/xstock_spot/eval-cycle.ts:1087	continue
+C07	X2.9#1 server/asset_classes/xstock_spot/eval-cycle.ts:777	7	server/asset_classes/xstock_spot/eval-cycle.ts:1127	continue
+C07	X2.9#1 server/asset_classes/xstock_spot/eval-cycle.ts:777	8	server/asset_classes/xstock_spot/eval-cycle.ts:1136	continue
+C07	X2.9#1 server/asset_classes/xstock_spot/eval-cycle.ts:777	9	server/asset_classes/xstock_spot/eval-cycle.ts:1152	continue
+C07	X2.9#1 server/asset_classes/xstock_spot/eval-cycle.ts:777	10	server/asset_classes/xstock_spot/eval-cycle.ts:1159	continue
+C07	X2.9#1 server/asset_classes/xstock_spot/eval-cycle.ts:777	11	server/asset_classes/xstock_spot/eval-cycle.ts:1168	continue
+C07	X2.9#1 server/asset_classes/xstock_spot/eval-cycle.ts:777	12	server/asset_classes/xstock_spot/eval-cycle.ts:1174	continue
+C07	X2.9#1 server/asset_classes/xstock_spot/eval-cycle.ts:777	13	server/asset_classes/xstock_spot/eval-cycle.ts:1201	continue
+C07	X2.9#1 server/asset_classes/xstock_spot/eval-cycle.ts:777	14	server/asset_classes/xstock_spot/eval-cycle.ts:1500	fallthrough to function end
+C07	X2.10#1 server/core/math/cost-model.ts:245	1	server/core/math/cost-model.ts:249	return
+C07	X2.10#1 server/core/math/cost-model.ts:245	2	server/core/math/cost-model.ts:251	return
+C07	X2.10#1 server/core/math/cost-model.ts:245	3	server/core/math/cost-model.ts:253	return
+C07	X2.10#1 server/core/math/cost-model.ts:245	4	server/core/math/cost-model.ts:254	fallthrough to function end
+C07	X3.1#1 server/asset_classes/xstock_spot/active-dispatch.ts:175	1	server/asset_classes/xstock_spot/active-dispatch.ts:176	return
+C07	X3.1#1 server/asset_classes/xstock_spot/active-dispatch.ts:175	2	server/asset_classes/xstock_spot/active-dispatch.ts:186	return
+C07	X3.1#1 server/asset_classes/xstock_spot/active-dispatch.ts:175	3	server/asset_classes/xstock_spot/active-dispatch.ts:192	return
+C07	X3.1#1 server/asset_classes/xstock_spot/active-dispatch.ts:175	4	server/asset_classes/xstock_spot/active-dispatch.ts:204	return
+C07	X3.1#1 server/asset_classes/xstock_spot/active-dispatch.ts:175	5	server/asset_classes/xstock_spot/active-dispatch.ts:229	return
+C07	X3.1#1 server/asset_classes/xstock_spot/active-dispatch.ts:175	6	server/asset_classes/xstock_spot/active-dispatch.ts:234	throw
+C07	X3.1#1 server/asset_classes/xstock_spot/active-dispatch.ts:175	7	server/asset_classes/xstock_spot/active-dispatch.ts:239	throw
+C07	X3.1#1 server/asset_classes/xstock_spot/active-dispatch.ts:175	8	server/asset_classes/xstock_spot/active-dispatch.ts:279	throw
+C07	X3.1#1 server/asset_classes/xstock_spot/active-dispatch.ts:175	9	server/asset_classes/xstock_spot/active-dispatch.ts:281	return
+C07	X3.1#1 server/asset_classes/xstock_spot/active-dispatch.ts:175	10	server/asset_classes/xstock_spot/active-dispatch.ts:303	fallthrough to function end
+C07	X3.1#2 server/asset_classes/xstock_spot/active-dispatch.ts:185	1	server/asset_classes/xstock_spot/active-dispatch.ts:186	return
+C07	X3.1#2 server/asset_classes/xstock_spot/active-dispatch.ts:185	2	server/asset_classes/xstock_spot/active-dispatch.ts:192	return
+C07	X3.1#2 server/asset_classes/xstock_spot/active-dispatch.ts:185	3	server/asset_classes/xstock_spot/active-dispatch.ts:204	return
+C07	X3.1#2 server/asset_classes/xstock_spot/active-dispatch.ts:185	4	server/asset_classes/xstock_spot/active-dispatch.ts:229	return
+C07	X3.1#2 server/asset_classes/xstock_spot/active-dispatch.ts:185	5	server/asset_classes/xstock_spot/active-dispatch.ts:234	throw
+C07	X3.1#2 server/asset_classes/xstock_spot/active-dispatch.ts:185	6	server/asset_classes/xstock_spot/active-dispatch.ts:239	throw
+C07	X3.1#2 server/asset_classes/xstock_spot/active-dispatch.ts:185	7	server/asset_classes/xstock_spot/active-dispatch.ts:279	throw
+C07	X3.1#2 server/asset_classes/xstock_spot/active-dispatch.ts:185	8	server/asset_classes/xstock_spot/active-dispatch.ts:281	return
+C07	X3.1#2 server/asset_classes/xstock_spot/active-dispatch.ts:185	9	server/asset_classes/xstock_spot/active-dispatch.ts:303	fallthrough to function end
+C07	X3.1#3 server/asset_classes/xstock_spot/active-dispatch.ts:190	1	server/asset_classes/xstock_spot/active-dispatch.ts:192	return
+C07	X3.1#3 server/asset_classes/xstock_spot/active-dispatch.ts:190	2	server/asset_classes/xstock_spot/active-dispatch.ts:204	return
+C07	X3.1#3 server/asset_classes/xstock_spot/active-dispatch.ts:190	3	server/asset_classes/xstock_spot/active-dispatch.ts:229	return
+C07	X3.1#3 server/asset_classes/xstock_spot/active-dispatch.ts:190	4	server/asset_classes/xstock_spot/active-dispatch.ts:234	throw
+C07	X3.1#3 server/asset_classes/xstock_spot/active-dispatch.ts:190	5	server/asset_classes/xstock_spot/active-dispatch.ts:239	throw
+C07	X3.1#3 server/asset_classes/xstock_spot/active-dispatch.ts:190	6	server/asset_classes/xstock_spot/active-dispatch.ts:279	throw
+C07	X3.1#3 server/asset_classes/xstock_spot/active-dispatch.ts:190	7	server/asset_classes/xstock_spot/active-dispatch.ts:281	return
+C07	X3.1#3 server/asset_classes/xstock_spot/active-dispatch.ts:190	8	server/asset_classes/xstock_spot/active-dispatch.ts:303	fallthrough to function end
+C07	X3.2#1 server/asset_classes/xstock_spot/active-dispatch.ts:201	1	server/asset_classes/xstock_spot/active-dispatch.ts:204	return
+C07	X3.2#1 server/asset_classes/xstock_spot/active-dispatch.ts:201	2	server/asset_classes/xstock_spot/active-dispatch.ts:229	return
+C07	X3.2#1 server/asset_classes/xstock_spot/active-dispatch.ts:201	3	server/asset_classes/xstock_spot/active-dispatch.ts:234	throw
+C07	X3.2#1 server/asset_classes/xstock_spot/active-dispatch.ts:201	4	server/asset_classes/xstock_spot/active-dispatch.ts:239	throw
+C07	X3.2#1 server/asset_classes/xstock_spot/active-dispatch.ts:201	5	server/asset_classes/xstock_spot/active-dispatch.ts:279	throw
+C07	X3.2#1 server/asset_classes/xstock_spot/active-dispatch.ts:201	6	server/asset_classes/xstock_spot/active-dispatch.ts:281	return
+C07	X3.2#1 server/asset_classes/xstock_spot/active-dispatch.ts:201	7	server/asset_classes/xstock_spot/active-dispatch.ts:303	fallthrough to function end
+C07	X3.2#2 server/asset_classes/xstock_spot/fill-safety-config.ts:86	1	server/asset_classes/xstock_spot/fill-safety-config.ts:106	return
+C07	X3.2#2 server/asset_classes/xstock_spot/fill-safety-config.ts:86	2	server/asset_classes/xstock_spot/fill-safety-config.ts:107	fallthrough to function end
+C07	X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233	1	server/asset_classes/xstock_spot/active-dispatch.ts:234	throw
+C07	X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233	2	server/asset_classes/xstock_spot/active-dispatch.ts:239	throw
+C07	X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233	3	server/asset_classes/xstock_spot/active-dispatch.ts:279	throw
+C07	X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233	4	server/asset_classes/xstock_spot/active-dispatch.ts:281	return
+C07	X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233	5	server/asset_classes/xstock_spot/active-dispatch.ts:303	fallthrough to function end
+C07	X3.4#2 server/asset_classes/xstock_spot/active-dispatch.ts:300	1	server/asset_classes/xstock_spot/active-dispatch.ts:303	fallthrough to function end
+C07	X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238	1	server/asset_classes/xstock_spot/active-dispatch.ts:239	throw
+C07	X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238	2	server/asset_classes/xstock_spot/active-dispatch.ts:279	throw
+C07	X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238	3	server/asset_classes/xstock_spot/active-dispatch.ts:281	return
+C07	X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238	4	server/asset_classes/xstock_spot/active-dispatch.ts:303	fallthrough to function end
+C07	X3.7#1 server/asset_classes/xstock_spot/active-dispatch.ts:283	1	server/asset_classes/xstock_spot/active-dispatch.ts:303	fallthrough to function end
+C07	X3.7#2 server/services/signal-orchestrator.ts:1641	1	server/services/signal-orchestrator.ts:1665	return
+C07	X3.7#2 server/services/signal-orchestrator.ts:1641	2	server/services/signal-orchestrator.ts:2296	return
+C07	X3.7#2 server/services/signal-orchestrator.ts:1641	3	server/services/signal-orchestrator.ts:2297	fallthrough to function end
+C07	X3.7#3 server/services/signal-orchestrator.ts:1775	1	server/services/signal-orchestrator.ts:2296	return
+C07	X3.7#3 server/services/signal-orchestrator.ts:1775	2	server/services/signal-orchestrator.ts:2297	fallthrough to function end
+C07	X3.9#1 server/services/signal-orchestrator.ts:387	1	server/services/signal-orchestrator.ts:392	return
+C07	X3.9#1 server/services/signal-orchestrator.ts:387	2	server/services/signal-orchestrator.ts:393	fallthrough to function end
+C07	X3.9#2 server/services/signal-orchestrator.ts:1177	1	server/services/signal-orchestrator.ts:1221	return
+C07	X3.9#2 server/services/signal-orchestrator.ts:1177	2	server/services/signal-orchestrator.ts:1297	return
+C07	X3.9#2 server/services/signal-orchestrator.ts:1177	3	server/services/signal-orchestrator.ts:1316	return
+C07	X3.9#2 server/services/signal-orchestrator.ts:1177	4	server/services/signal-orchestrator.ts:1510	return
+C07	X3.9#2 server/services/signal-orchestrator.ts:1177	5	server/services/signal-orchestrator.ts:1540	return
+C07	X3.9#2 server/services/signal-orchestrator.ts:1177	6	server/services/signal-orchestrator.ts:1549	return
+C07	X3.9#2 server/services/signal-orchestrator.ts:1177	7	server/services/signal-orchestrator.ts:1621	throw
+C07	X3.9#2 server/services/signal-orchestrator.ts:1177	8	server/services/signal-orchestrator.ts:1665	return
+C07	X3.9#2 server/services/signal-orchestrator.ts:1177	9	server/services/signal-orchestrator.ts:2296	return
+C07	X3.9#2 server/services/signal-orchestrator.ts:1177	10	server/services/signal-orchestrator.ts:2297	fallthrough to function end
+C08	X4.1#1 server/core/rtb/ready_to_buy_service.ts:3011	1	server/core/rtb/ready_to_buy_service.ts:3054	throw
+C08	X4.1#1 server/core/rtb/ready_to_buy_service.ts:3011	2	server/core/rtb/ready_to_buy_service.ts:3115	return
+C08	X4.1#1 server/core/rtb/ready_to_buy_service.ts:3011	3	server/core/rtb/ready_to_buy_service.ts:3116	fallthrough to function end
+C08	X4.2#1 server/services/rtb-retirement-ask.ts:58	1	server/services/rtb-retirement-ask.ts:59	return
+C08	X4.2#1 server/services/rtb-retirement-ask.ts:58	2	server/services/rtb-retirement-ask.ts:60	return
+C08	X4.2#1 server/services/rtb-retirement-ask.ts:58	3	server/services/rtb-retirement-ask.ts:62	return
+C08	X4.2#1 server/services/rtb-retirement-ask.ts:58	4	server/services/rtb-retirement-ask.ts:63	return
+C08	X4.2#1 server/services/rtb-retirement-ask.ts:58	5	server/services/rtb-retirement-ask.ts:76	return
+C08	X4.2#1 server/services/rtb-retirement-ask.ts:58	6	server/services/rtb-retirement-ask.ts:80	return
+C08	X4.2#1 server/services/rtb-retirement-ask.ts:58	7	server/services/rtb-retirement-ask.ts:82	return
+C08	X4.2#1 server/services/rtb-retirement-ask.ts:58	8	server/services/rtb-retirement-ask.ts:84	return
+C08	X4.2#1 server/services/rtb-retirement-ask.ts:58	9	server/services/rtb-retirement-ask.ts:87	return
+C08	X4.2#1 server/services/rtb-retirement-ask.ts:58	10	server/services/rtb-retirement-ask.ts:90	return
+C08	X4.2#1 server/services/rtb-retirement-ask.ts:58	11	server/services/rtb-retirement-ask.ts:92	fallthrough to function end
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	1	server/services/active-execution-engine.ts:3575	continue
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	2	server/services/active-execution-engine.ts:3588	continue
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	3	server/services/active-execution-engine.ts:3612	continue
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	4	server/services/active-execution-engine.ts:3637	continue
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	5	server/services/active-execution-engine.ts:3784	continue
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	6	server/services/active-execution-engine.ts:3808	continue
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	7	server/services/active-execution-engine.ts:3946	continue
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	8	server/services/active-execution-engine.ts:4120	continue
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	9	server/services/active-execution-engine.ts:4175	continue
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	10	server/services/active-execution-engine.ts:4207	continue
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	11	server/services/active-execution-engine.ts:4214	continue
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	12	server/services/active-execution-engine.ts:4504	continue
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	13	server/services/active-execution-engine.ts:4538	continue
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	14	server/services/active-execution-engine.ts:4570	continue
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	15	server/services/active-execution-engine.ts:4598	continue
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	16	server/services/active-execution-engine.ts:4616	continue
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	17	server/services/active-execution-engine.ts:4623	continue
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	18	server/services/active-execution-engine.ts:4628	continue
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	19	server/services/active-execution-engine.ts:4638	continue
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	20	server/services/active-execution-engine.ts:4645	continue
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	21	server/services/active-execution-engine.ts:4651	continue
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	22	server/services/active-execution-engine.ts:4671	continue
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	23	server/services/active-execution-engine.ts:4676	continue
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	24	server/services/active-execution-engine.ts:4681	continue
+C08	X4.3#1 server/services/active-execution-engine.ts:3551	25	server/services/active-execution-engine.ts:4782	fallthrough to function end
+C08	X4.3#2 server/services/rtb-retirement-ask.ts:66	1	server/services/rtb-retirement-ask.ts:76	return
+C08	X4.3#2 server/services/rtb-retirement-ask.ts:66	2	server/services/rtb-retirement-ask.ts:80	return
+C08	X4.3#2 server/services/rtb-retirement-ask.ts:66	3	server/services/rtb-retirement-ask.ts:82	return
+C08	X4.3#2 server/services/rtb-retirement-ask.ts:66	4	server/services/rtb-retirement-ask.ts:84	return
+C08	X4.3#2 server/services/rtb-retirement-ask.ts:66	5	server/services/rtb-retirement-ask.ts:87	return
+C08	X4.3#2 server/services/rtb-retirement-ask.ts:66	6	server/services/rtb-retirement-ask.ts:90	return
+C08	X4.3#2 server/services/rtb-retirement-ask.ts:66	7	server/services/rtb-retirement-ask.ts:92	fallthrough to function end
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	1	server/services/active-execution-engine.ts:8086	return
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	2	server/services/active-execution-engine.ts:8123	return
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	3	server/services/active-execution-engine.ts:8187	return
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	4	server/services/active-execution-engine.ts:8206	return
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	5	server/services/active-execution-engine.ts:8255	return
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	6	server/services/active-execution-engine.ts:8268	return
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	7	server/services/active-execution-engine.ts:8275	return
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	8	server/services/active-execution-engine.ts:8300	return
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	9	server/services/active-execution-engine.ts:8327	throw
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	10	server/services/active-execution-engine.ts:8331	return
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	11	server/services/active-execution-engine.ts:8336	return
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	12	server/services/active-execution-engine.ts:8342	return
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	13	server/services/active-execution-engine.ts:8356	return
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	14	server/services/active-execution-engine.ts:8458	return
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	15	server/services/active-execution-engine.ts:8478	return
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	16	server/services/active-execution-engine.ts:8487	return
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	17	server/services/active-execution-engine.ts:8491	return
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	18	server/services/active-execution-engine.ts:8563	return
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	19	server/services/active-execution-engine.ts:8632	return
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	20	server/services/active-execution-engine.ts:8679	return
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	21	server/services/active-execution-engine.ts:8941	return
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	22	server/services/active-execution-engine.ts:9136	throw
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	23	server/services/active-execution-engine.ts:9160	return
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	24	server/services/active-execution-engine.ts:9165	return
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	25	server/services/active-execution-engine.ts:9173	return
+C08	X4.6#1 server/services/active-execution-engine.ts:8079	26	server/services/active-execution-engine.ts:9177	fallthrough to function end
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	1	server/services/active-execution-engine.ts:3535	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	2	server/services/active-execution-engine.ts:3541	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	3	server/services/active-execution-engine.ts:3575	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	4	server/services/active-execution-engine.ts:3588	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	5	server/services/active-execution-engine.ts:3612	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	6	server/services/active-execution-engine.ts:3637	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	7	server/services/active-execution-engine.ts:3784	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	8	server/services/active-execution-engine.ts:3808	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	9	server/services/active-execution-engine.ts:3946	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	10	server/services/active-execution-engine.ts:4120	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	11	server/services/active-execution-engine.ts:4175	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	12	server/services/active-execution-engine.ts:4207	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	13	server/services/active-execution-engine.ts:4214	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	14	server/services/active-execution-engine.ts:4504	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	15	server/services/active-execution-engine.ts:4538	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	16	server/services/active-execution-engine.ts:4570	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	17	server/services/active-execution-engine.ts:4598	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	18	server/services/active-execution-engine.ts:4616	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	19	server/services/active-execution-engine.ts:4623	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	20	server/services/active-execution-engine.ts:4628	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	21	server/services/active-execution-engine.ts:4638	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	22	server/services/active-execution-engine.ts:4645	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	23	server/services/active-execution-engine.ts:4651	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	24	server/services/active-execution-engine.ts:4671	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	25	server/services/active-execution-engine.ts:4676	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	26	server/services/active-execution-engine.ts:4681	continue
+C08	X4.7#1 server/services/active-execution-engine.ts:3528	27	server/services/active-execution-engine.ts:4782	fallthrough to function end
+C08	X4.8#1 server/services/active-execution-engine.ts:3635	1	server/services/active-execution-engine.ts:3637	continue
+C08	X4.8#1 server/services/active-execution-engine.ts:3635	2	server/services/active-execution-engine.ts:3784	continue
+C08	X4.8#1 server/services/active-execution-engine.ts:3635	3	server/services/active-execution-engine.ts:3808	continue
+C08	X4.8#1 server/services/active-execution-engine.ts:3635	4	server/services/active-execution-engine.ts:3946	continue
+C08	X4.8#1 server/services/active-execution-engine.ts:3635	5	server/services/active-execution-engine.ts:4120	continue
+C08	X4.8#1 server/services/active-execution-engine.ts:3635	6	server/services/active-execution-engine.ts:4175	continue
+C08	X4.8#1 server/services/active-execution-engine.ts:3635	7	server/services/active-execution-engine.ts:4207	continue
+C08	X4.8#1 server/services/active-execution-engine.ts:3635	8	server/services/active-execution-engine.ts:4214	continue
+C08	X4.8#1 server/services/active-execution-engine.ts:3635	9	server/services/active-execution-engine.ts:4504	continue
+C08	X4.8#1 server/services/active-execution-engine.ts:3635	10	server/services/active-execution-engine.ts:4538	continue
+C08	X4.8#1 server/services/active-execution-engine.ts:3635	11	server/services/active-execution-engine.ts:4570	continue
+C08	X4.8#1 server/services/active-execution-engine.ts:3635	12	server/services/active-execution-engine.ts:4598	continue
+C08	X4.8#1 server/services/active-execution-engine.ts:3635	13	server/services/active-execution-engine.ts:4616	continue
+C08	X4.8#1 server/services/active-execution-engine.ts:3635	14	server/services/active-execution-engine.ts:4623	continue
+C08	X4.8#1 server/services/active-execution-engine.ts:3635	15	server/services/active-execution-engine.ts:4628	continue
+C08	X4.8#1 server/services/active-execution-engine.ts:3635	16	server/services/active-execution-engine.ts:4638	continue
+C08	X4.8#1 server/services/active-execution-engine.ts:3635	17	server/services/active-execution-engine.ts:4645	continue
+C08	X4.8#1 server/services/active-execution-engine.ts:3635	18	server/services/active-execution-engine.ts:4651	continue
+C08	X4.8#1 server/services/active-execution-engine.ts:3635	19	server/services/active-execution-engine.ts:4671	continue
+C08	X4.8#1 server/services/active-execution-engine.ts:3635	20	server/services/active-execution-engine.ts:4676	continue
+C08	X4.8#1 server/services/active-execution-engine.ts:3635	21	server/services/active-execution-engine.ts:4681	continue
+C08	X4.8#1 server/services/active-execution-engine.ts:3635	22	server/services/active-execution-engine.ts:4782	fallthrough to function end
+C08	X4.8#2 server/services/active-execution-engine.ts:3782	1	server/services/active-execution-engine.ts:3784	continue
+C08	X4.8#2 server/services/active-execution-engine.ts:3782	2	server/services/active-execution-engine.ts:3808	continue
+C08	X4.8#2 server/services/active-execution-engine.ts:3782	3	server/services/active-execution-engine.ts:3946	continue
+C08	X4.8#2 server/services/active-execution-engine.ts:3782	4	server/services/active-execution-engine.ts:4120	continue
+C08	X4.8#2 server/services/active-execution-engine.ts:3782	5	server/services/active-execution-engine.ts:4175	continue
+C08	X4.8#2 server/services/active-execution-engine.ts:3782	6	server/services/active-execution-engine.ts:4207	continue
+C08	X4.8#2 server/services/active-execution-engine.ts:3782	7	server/services/active-execution-engine.ts:4214	continue
+C08	X4.8#2 server/services/active-execution-engine.ts:3782	8	server/services/active-execution-engine.ts:4504	continue
+C08	X4.8#2 server/services/active-execution-engine.ts:3782	9	server/services/active-execution-engine.ts:4538	continue
+C08	X4.8#2 server/services/active-execution-engine.ts:3782	10	server/services/active-execution-engine.ts:4570	continue
+C08	X4.8#2 server/services/active-execution-engine.ts:3782	11	server/services/active-execution-engine.ts:4598	continue
+C08	X4.8#2 server/services/active-execution-engine.ts:3782	12	server/services/active-execution-engine.ts:4616	continue
+C08	X4.8#2 server/services/active-execution-engine.ts:3782	13	server/services/active-execution-engine.ts:4623	continue
+C08	X4.8#2 server/services/active-execution-engine.ts:3782	14	server/services/active-execution-engine.ts:4628	continue
+C08	X4.8#2 server/services/active-execution-engine.ts:3782	15	server/services/active-execution-engine.ts:4638	continue
+C08	X4.8#2 server/services/active-execution-engine.ts:3782	16	server/services/active-execution-engine.ts:4645	continue
+C08	X4.8#2 server/services/active-execution-engine.ts:3782	17	server/services/active-execution-engine.ts:4651	continue
+C08	X4.8#2 server/services/active-execution-engine.ts:3782	18	server/services/active-execution-engine.ts:4671	continue
+C08	X4.8#2 server/services/active-execution-engine.ts:3782	19	server/services/active-execution-engine.ts:4676	continue
+C08	X4.8#2 server/services/active-execution-engine.ts:3782	20	server/services/active-execution-engine.ts:4681	continue
+C08	X4.8#2 server/services/active-execution-engine.ts:3782	21	server/services/active-execution-engine.ts:4782	fallthrough to function end
+C08	X4.9#1 server/core/trading/exit-trigger.ts:76	1	server/core/trading/exit-trigger.ts:81	throw
+C08	X4.9#1 server/core/trading/exit-trigger.ts:76	2	server/core/trading/exit-trigger.ts:83	return
+C08	X4.9#1 server/core/trading/exit-trigger.ts:76	3	server/core/trading/exit-trigger.ts:85	return
+C08	X4.9#1 server/core/trading/exit-trigger.ts:76	4	server/core/trading/exit-trigger.ts:90	return
+C08	X4.9#1 server/core/trading/exit-trigger.ts:76	5	server/core/trading/exit-trigger.ts:94	fallthrough to function end
+C08	X4.11#1 server/services/active-execution-engine.ts:5895	1	server/services/active-execution-engine.ts:5896	return
+C08	X4.11#1 server/services/active-execution-engine.ts:5895	2	server/services/active-execution-engine.ts:5905	return
+C08	X4.11#1 server/services/active-execution-engine.ts:5895	3	server/services/active-execution-engine.ts:5991	return
+C08	X4.11#1 server/services/active-execution-engine.ts:5895	4	server/services/active-execution-engine.ts:6006	return
+C08	X4.11#1 server/services/active-execution-engine.ts:5895	5	server/services/active-execution-engine.ts:6018	return
+C08	X4.11#1 server/services/active-execution-engine.ts:5895	6	server/services/active-execution-engine.ts:6051	return
+C08	X4.11#1 server/services/active-execution-engine.ts:5895	7	server/services/active-execution-engine.ts:6075	throw
+C08	X4.11#1 server/services/active-execution-engine.ts:5895	8	server/services/active-execution-engine.ts:6078	return
+C08	X4.11#1 server/services/active-execution-engine.ts:5895	9	server/services/active-execution-engine.ts:6092	return
+C08	X4.11#1 server/services/active-execution-engine.ts:5895	10	server/services/active-execution-engine.ts:6102	return
+C08	X4.11#1 server/services/active-execution-engine.ts:5895	11	server/services/active-execution-engine.ts:6195	return
+C08	X4.11#1 server/services/active-execution-engine.ts:5895	12	server/services/active-execution-engine.ts:6214	return
+C08	X4.11#1 server/services/active-execution-engine.ts:5895	13	server/services/active-execution-engine.ts:6216	return
+C08	X4.11#1 server/services/active-execution-engine.ts:5895	14	server/services/active-execution-engine.ts:6235	return
+C08	X4.11#1 server/services/active-execution-engine.ts:5895	15	server/services/active-execution-engine.ts:6628	return
+C08	X4.11#1 server/services/active-execution-engine.ts:5895	16	server/services/active-execution-engine.ts:6644	return
+C08	X4.11#1 server/services/active-execution-engine.ts:5895	17	server/services/active-execution-engine.ts:6964	fallthrough to function end
+C08	X4.11#2 server/services/active-execution-engine.ts:6006	1	server/services/active-execution-engine.ts:6006	return
+C08	X4.11#2 server/services/active-execution-engine.ts:6006	2	server/services/active-execution-engine.ts:6018	return
+C08	X4.11#2 server/services/active-execution-engine.ts:6006	3	server/services/active-execution-engine.ts:6051	return
+C08	X4.11#2 server/services/active-execution-engine.ts:6006	4	server/services/active-execution-engine.ts:6075	throw
+C08	X4.11#2 server/services/active-execution-engine.ts:6006	5	server/services/active-execution-engine.ts:6078	return
+C08	X4.11#2 server/services/active-execution-engine.ts:6006	6	server/services/active-execution-engine.ts:6092	return
+C08	X4.11#2 server/services/active-execution-engine.ts:6006	7	server/services/active-execution-engine.ts:6102	return
+C08	X4.11#2 server/services/active-execution-engine.ts:6006	8	server/services/active-execution-engine.ts:6195	return
+C08	X4.11#2 server/services/active-execution-engine.ts:6006	9	server/services/active-execution-engine.ts:6214	return
+C08	X4.11#2 server/services/active-execution-engine.ts:6006	10	server/services/active-execution-engine.ts:6216	return
+C08	X4.11#2 server/services/active-execution-engine.ts:6006	11	server/services/active-execution-engine.ts:6235	return
+C08	X4.11#2 server/services/active-execution-engine.ts:6006	12	server/services/active-execution-engine.ts:6628	return
+C08	X4.11#2 server/services/active-execution-engine.ts:6006	13	server/services/active-execution-engine.ts:6644	return
+C08	X4.11#2 server/services/active-execution-engine.ts:6006	14	server/services/active-execution-engine.ts:6964	fallthrough to function end
+C08	X4.11#3 server/services/active-execution-engine.ts:6013	1	server/services/active-execution-engine.ts:6018	return
+C08	X4.11#3 server/services/active-execution-engine.ts:6013	2	server/services/active-execution-engine.ts:6051	return
+C08	X4.11#3 server/services/active-execution-engine.ts:6013	3	server/services/active-execution-engine.ts:6075	throw
+C08	X4.11#3 server/services/active-execution-engine.ts:6013	4	server/services/active-execution-engine.ts:6078	return
+C08	X4.11#3 server/services/active-execution-engine.ts:6013	5	server/services/active-execution-engine.ts:6092	return
+C08	X4.11#3 server/services/active-execution-engine.ts:6013	6	server/services/active-execution-engine.ts:6102	return
+C08	X4.11#3 server/services/active-execution-engine.ts:6013	7	server/services/active-execution-engine.ts:6195	return
+C08	X4.11#3 server/services/active-execution-engine.ts:6013	8	server/services/active-execution-engine.ts:6214	return
+C08	X4.11#3 server/services/active-execution-engine.ts:6013	9	server/services/active-execution-engine.ts:6216	return
+C08	X4.11#3 server/services/active-execution-engine.ts:6013	10	server/services/active-execution-engine.ts:6235	return
+C08	X4.11#3 server/services/active-execution-engine.ts:6013	11	server/services/active-execution-engine.ts:6628	return
+C08	X4.11#3 server/services/active-execution-engine.ts:6013	12	server/services/active-execution-engine.ts:6644	return
+C08	X4.11#3 server/services/active-execution-engine.ts:6013	13	server/services/active-execution-engine.ts:6964	fallthrough to function end
+C08	X4.11#4 server/services/active-execution-engine.ts:6084	1	server/services/active-execution-engine.ts:6092	return
+C08	X4.11#4 server/services/active-execution-engine.ts:6084	2	server/services/active-execution-engine.ts:6102	return
+C08	X4.11#4 server/services/active-execution-engine.ts:6084	3	server/services/active-execution-engine.ts:6195	return
+C08	X4.11#4 server/services/active-execution-engine.ts:6084	4	server/services/active-execution-engine.ts:6214	return
+C08	X4.11#4 server/services/active-execution-engine.ts:6084	5	server/services/active-execution-engine.ts:6216	return
+C08	X4.11#4 server/services/active-execution-engine.ts:6084	6	server/services/active-execution-engine.ts:6235	return
+C08	X4.11#4 server/services/active-execution-engine.ts:6084	7	server/services/active-execution-engine.ts:6628	return
+C08	X4.11#4 server/services/active-execution-engine.ts:6084	8	server/services/active-execution-engine.ts:6644	return
+C08	X4.11#4 server/services/active-execution-engine.ts:6084	9	server/services/active-execution-engine.ts:6964	fallthrough to function end
+C08	X4.11#5 server/services/active-execution-engine.ts:6214	1	server/services/active-execution-engine.ts:6214	return
+C08	X4.11#5 server/services/active-execution-engine.ts:6214	2	server/services/active-execution-engine.ts:6216	return
+C08	X4.11#5 server/services/active-execution-engine.ts:6214	3	server/services/active-execution-engine.ts:6235	return
+C08	X4.11#5 server/services/active-execution-engine.ts:6214	4	server/services/active-execution-engine.ts:6628	return
+C08	X4.11#5 server/services/active-execution-engine.ts:6214	5	server/services/active-execution-engine.ts:6644	return
+C08	X4.11#5 server/services/active-execution-engine.ts:6214	6	server/services/active-execution-engine.ts:6964	fallthrough to function end
+C08	X4.11#6 server/services/active-execution-engine.ts:6628	1	server/services/active-execution-engine.ts:6628	return
+C08	X4.11#6 server/services/active-execution-engine.ts:6628	2	server/services/active-execution-engine.ts:6644	return
+C08	X4.11#6 server/services/active-execution-engine.ts:6628	3	server/services/active-execution-engine.ts:6964	fallthrough to function end
+C08	N1#1 server/services/fx5-scanner.ts:706	1	server/services/fx5-scanner.ts:787	continue
+C08	N1#1 server/services/fx5-scanner.ts:706	2	server/services/fx5-scanner.ts:892	continue
+C08	N1#1 server/services/fx5-scanner.ts:706	3	server/services/fx5-scanner.ts:967	return
+C08	N1#1 server/services/fx5-scanner.ts:706	4	server/services/fx5-scanner.ts:1292	continue
+C08	N1#1 server/services/fx5-scanner.ts:706	5	server/services/fx5-scanner.ts:1317	continue
+C08	N1#1 server/services/fx5-scanner.ts:706	6	server/services/fx5-scanner.ts:1329	continue
+C08	N1#1 server/services/fx5-scanner.ts:706	7	server/services/fx5-scanner.ts:1331	continue
+C08	N1#1 server/services/fx5-scanner.ts:706	8	server/services/fx5-scanner.ts:1342	continue
+C08	N1#1 server/services/fx5-scanner.ts:706	9	server/services/fx5-scanner.ts:1343	continue
+C08	N1#1 server/services/fx5-scanner.ts:706	10	server/services/fx5-scanner.ts:1344	continue
+C08	N1#1 server/services/fx5-scanner.ts:706	11	server/services/fx5-scanner.ts:1805	return
+C08	N1#1 server/services/fx5-scanner.ts:706	12	server/services/fx5-scanner.ts:1808	return
+C08	N1#1 server/services/fx5-scanner.ts:706	13	server/services/fx5-scanner.ts:1810	fallthrough to function end
+C08	N2#1 server/services/fx5-scanner.ts:782	1	server/services/fx5-scanner.ts:787	continue
+C08	N2#1 server/services/fx5-scanner.ts:782	2	server/services/fx5-scanner.ts:892	continue
+C08	N2#1 server/services/fx5-scanner.ts:782	3	server/services/fx5-scanner.ts:967	return
+C08	N2#1 server/services/fx5-scanner.ts:782	4	server/services/fx5-scanner.ts:1292	continue
+C08	N2#1 server/services/fx5-scanner.ts:782	5	server/services/fx5-scanner.ts:1317	continue
+C08	N2#1 server/services/fx5-scanner.ts:782	6	server/services/fx5-scanner.ts:1329	continue
+C08	N2#1 server/services/fx5-scanner.ts:782	7	server/services/fx5-scanner.ts:1331	continue
+C08	N2#1 server/services/fx5-scanner.ts:782	8	server/services/fx5-scanner.ts:1342	continue
+C08	N2#1 server/services/fx5-scanner.ts:782	9	server/services/fx5-scanner.ts:1343	continue
+C08	N2#1 server/services/fx5-scanner.ts:782	10	server/services/fx5-scanner.ts:1344	continue
+C08	N2#1 server/services/fx5-scanner.ts:782	11	server/services/fx5-scanner.ts:1805	return
+C08	N2#1 server/services/fx5-scanner.ts:782	12	server/services/fx5-scanner.ts:1808	return
+C08	N2#1 server/services/fx5-scanner.ts:782	13	server/services/fx5-scanner.ts:1810	fallthrough to function end
+C08	N3#1 server/services/fx5-scanner.ts:892	1	server/services/fx5-scanner.ts:892	continue
+C08	N3#1 server/services/fx5-scanner.ts:892	2	server/services/fx5-scanner.ts:967	return
+C08	N3#1 server/services/fx5-scanner.ts:892	3	server/services/fx5-scanner.ts:1292	continue
+C08	N3#1 server/services/fx5-scanner.ts:892	4	server/services/fx5-scanner.ts:1317	continue
+C08	N3#1 server/services/fx5-scanner.ts:892	5	server/services/fx5-scanner.ts:1329	continue
+C08	N3#1 server/services/fx5-scanner.ts:892	6	server/services/fx5-scanner.ts:1331	continue
+C08	N3#1 server/services/fx5-scanner.ts:892	7	server/services/fx5-scanner.ts:1342	continue
+C08	N3#1 server/services/fx5-scanner.ts:892	8	server/services/fx5-scanner.ts:1343	continue
+C08	N3#1 server/services/fx5-scanner.ts:892	9	server/services/fx5-scanner.ts:1344	continue
+C08	N3#1 server/services/fx5-scanner.ts:892	10	server/services/fx5-scanner.ts:1805	return
+C08	N3#1 server/services/fx5-scanner.ts:892	11	server/services/fx5-scanner.ts:1808	return
+C08	N3#1 server/services/fx5-scanner.ts:892	12	server/services/fx5-scanner.ts:1810	fallthrough to function end
+C08	N5#1 server/services/fx5-scanner.ts:1019	1	server/services/fx5-scanner.ts:1112	return
+C08	N5#1 server/services/fx5-scanner.ts:1019	2	server/services/fx5-scanner.ts:1137	fallthrough to function end
+C08	N6#1 server/services/fx5-scanner.ts:1065	1	server/services/fx5-scanner.ts:1112	return
+C08	N6#1 server/services/fx5-scanner.ts:1065	2	server/services/fx5-scanner.ts:1137	fallthrough to function end
+C08	N6#2 server/services/fx5-scanner.ts:1197	1	server/services/fx5-scanner.ts:1228	return
+C08	N6#2 server/services/fx5-scanner.ts:1197	2	server/services/fx5-scanner.ts:1229	fallthrough to function end
+C08	N9#1 server/services/signal-orchestrator.ts:2315	1	server/services/signal-orchestrator.ts:2318	return
+C08	N9#1 server/services/signal-orchestrator.ts:2315	2	server/services/signal-orchestrator.ts:2330	return
+C08	N9#1 server/services/signal-orchestrator.ts:2315	3	server/services/signal-orchestrator.ts:2344	return
+C08	N9#1 server/services/signal-orchestrator.ts:2315	4	server/services/signal-orchestrator.ts:2387	return
+C08	N9#1 server/services/signal-orchestrator.ts:2315	5	server/services/signal-orchestrator.ts:2407	throw
+C08	N9#1 server/services/signal-orchestrator.ts:2315	6	server/services/signal-orchestrator.ts:2410	return
+C08	N9#1 server/services/signal-orchestrator.ts:2315	7	server/services/signal-orchestrator.ts:2469	continue
+C08	N9#1 server/services/signal-orchestrator.ts:2315	8	server/services/signal-orchestrator.ts:2557	continue
+C08	N9#1 server/services/signal-orchestrator.ts:2315	9	server/services/signal-orchestrator.ts:2609	continue
+C08	N9#1 server/services/signal-orchestrator.ts:2315	10	server/services/signal-orchestrator.ts:2611	continue
+C08	N9#1 server/services/signal-orchestrator.ts:2315	11	server/services/signal-orchestrator.ts:2624	continue
+C08	N9#1 server/services/signal-orchestrator.ts:2315	12	server/services/signal-orchestrator.ts:2626	continue
+C08	N9#1 server/services/signal-orchestrator.ts:2315	13	server/services/signal-orchestrator.ts:2651	continue
+C08	N9#1 server/services/signal-orchestrator.ts:2315	14	server/services/signal-orchestrator.ts:2670	continue
+C08	N9#1 server/services/signal-orchestrator.ts:2315	15	server/services/signal-orchestrator.ts:2783	fallthrough to function end
+C08	N9#2 server/services/signal-orchestrator.ts:2327	1	server/services/signal-orchestrator.ts:2330	return
+C08	N9#2 server/services/signal-orchestrator.ts:2327	2	server/services/signal-orchestrator.ts:2344	return
+C08	N9#2 server/services/signal-orchestrator.ts:2327	3	server/services/signal-orchestrator.ts:2387	return
+C08	N9#2 server/services/signal-orchestrator.ts:2327	4	server/services/signal-orchestrator.ts:2407	throw
+C08	N9#2 server/services/signal-orchestrator.ts:2327	5	server/services/signal-orchestrator.ts:2410	return
+C08	N9#2 server/services/signal-orchestrator.ts:2327	6	server/services/signal-orchestrator.ts:2469	continue
+C08	N9#2 server/services/signal-orchestrator.ts:2327	7	server/services/signal-orchestrator.ts:2557	continue
+C08	N9#2 server/services/signal-orchestrator.ts:2327	8	server/services/signal-orchestrator.ts:2609	continue
+C08	N9#2 server/services/signal-orchestrator.ts:2327	9	server/services/signal-orchestrator.ts:2611	continue
+C08	N9#2 server/services/signal-orchestrator.ts:2327	10	server/services/signal-orchestrator.ts:2624	continue
+C08	N9#2 server/services/signal-orchestrator.ts:2327	11	server/services/signal-orchestrator.ts:2626	continue
+C08	N9#2 server/services/signal-orchestrator.ts:2327	12	server/services/signal-orchestrator.ts:2651	continue
+C08	N9#2 server/services/signal-orchestrator.ts:2327	13	server/services/signal-orchestrator.ts:2670	continue
+C08	N9#2 server/services/signal-orchestrator.ts:2327	14	server/services/signal-orchestrator.ts:2783	fallthrough to function end
+C08	N9#3 server/services/signal-orchestrator.ts:2385	1	server/services/signal-orchestrator.ts:2387	return
+C08	N9#3 server/services/signal-orchestrator.ts:2385	2	server/services/signal-orchestrator.ts:2407	throw
+C08	N9#3 server/services/signal-orchestrator.ts:2385	3	server/services/signal-orchestrator.ts:2410	return
+C08	N9#3 server/services/signal-orchestrator.ts:2385	4	server/services/signal-orchestrator.ts:2469	continue
+C08	N9#3 server/services/signal-orchestrator.ts:2385	5	server/services/signal-orchestrator.ts:2557	continue
+C08	N9#3 server/services/signal-orchestrator.ts:2385	6	server/services/signal-orchestrator.ts:2609	continue
+C08	N9#3 server/services/signal-orchestrator.ts:2385	7	server/services/signal-orchestrator.ts:2611	continue
+C08	N9#3 server/services/signal-orchestrator.ts:2385	8	server/services/signal-orchestrator.ts:2624	continue
+C08	N9#3 server/services/signal-orchestrator.ts:2385	9	server/services/signal-orchestrator.ts:2626	continue
+C08	N9#3 server/services/signal-orchestrator.ts:2385	10	server/services/signal-orchestrator.ts:2651	continue
+C08	N9#3 server/services/signal-orchestrator.ts:2385	11	server/services/signal-orchestrator.ts:2670	continue
+C08	N9#3 server/services/signal-orchestrator.ts:2385	12	server/services/signal-orchestrator.ts:2783	fallthrough to function end
+C09	N10#1 server/services/signal-orchestrator.ts:3352	1	server/services/signal-orchestrator.ts:3793	return
+C09	N10#1 server/services/signal-orchestrator.ts:3352	2	server/services/signal-orchestrator.ts:3794	fallthrough to function end
+C09	N11#1 server/services/signal-orchestrator.ts:2853	1	server/services/signal-orchestrator.ts:2854	fallthrough to function end
+C09	N12#1 server/services/signal-orchestrator.ts:1539	1	server/services/signal-orchestrator.ts:1540	return
+C09	N12#1 server/services/signal-orchestrator.ts:1539	2	server/services/signal-orchestrator.ts:1549	return
+C09	N12#1 server/services/signal-orchestrator.ts:1539	3	server/services/signal-orchestrator.ts:1621	throw
+C09	N12#1 server/services/signal-orchestrator.ts:1539	4	server/services/signal-orchestrator.ts:1665	return
+C09	N12#1 server/services/signal-orchestrator.ts:1539	5	server/services/signal-orchestrator.ts:2296	return
+C09	N12#1 server/services/signal-orchestrator.ts:1539	6	server/services/signal-orchestrator.ts:2297	fallthrough to function end
+C09	N12#2 server/services/signal-orchestrator.ts:1548	1	server/services/signal-orchestrator.ts:1549	return
+C09	N12#2 server/services/signal-orchestrator.ts:1548	2	server/services/signal-orchestrator.ts:1621	throw
+C09	N12#2 server/services/signal-orchestrator.ts:1548	3	server/services/signal-orchestrator.ts:1665	return
+C09	N12#2 server/services/signal-orchestrator.ts:1548	4	server/services/signal-orchestrator.ts:2296	return
+C09	N12#2 server/services/signal-orchestrator.ts:1548	5	server/services/signal-orchestrator.ts:2297	fallthrough to function end
+C09	N13#1 server/core/filters/signal_quality_evaluator.ts:539	1	server/core/filters/signal_quality_evaluator.ts:665	return
+C09	N13#1 server/core/filters/signal_quality_evaluator.ts:539	2	server/core/filters/signal_quality_evaluator.ts:675	fallthrough to function end
+C09	N14#1 server/core/filters/signal_quality_evaluator.ts:425	1	server/core/filters/signal_quality_evaluator.ts:418	return
+C09	N14#1 server/core/filters/signal_quality_evaluator.ts:425	2	server/core/filters/signal_quality_evaluator.ts:438	return
+C09	N14#1 server/core/filters/signal_quality_evaluator.ts:425	3	server/core/filters/signal_quality_evaluator.ts:464	return
+C09	N14#1 server/core/filters/signal_quality_evaluator.ts:425	4	server/core/filters/signal_quality_evaluator.ts:665	return
+C09	N14#1 server/core/filters/signal_quality_evaluator.ts:425	5	server/core/filters/signal_quality_evaluator.ts:675	fallthrough to function end
+C09	N15#1 server/core/rtb/ready_to_buy_service.ts:2800	1	server/core/rtb/ready_to_buy_service.ts:2853	return
+C09	N15#1 server/core/rtb/ready_to_buy_service.ts:2800	2	server/core/rtb/ready_to_buy_service.ts:2879	return
+C09	N15#1 server/core/rtb/ready_to_buy_service.ts:2800	3	server/core/rtb/ready_to_buy_service.ts:2943	return
+C09	N15#1 server/core/rtb/ready_to_buy_service.ts:2800	4	server/core/rtb/ready_to_buy_service.ts:3054	throw
+C09	N15#1 server/core/rtb/ready_to_buy_service.ts:2800	5	server/core/rtb/ready_to_buy_service.ts:3115	return
+C09	N15#1 server/core/rtb/ready_to_buy_service.ts:2800	6	server/core/rtb/ready_to_buy_service.ts:3116	fallthrough to function end
+C09	N16#1 server/services/active-execution-engine.ts:8254	1	server/services/active-execution-engine.ts:8255	return
+C09	N16#1 server/services/active-execution-engine.ts:8254	2	server/services/active-execution-engine.ts:8268	return
+C09	N16#1 server/services/active-execution-engine.ts:8254	3	server/services/active-execution-engine.ts:8275	return
+C09	N16#1 server/services/active-execution-engine.ts:8254	4	server/services/active-execution-engine.ts:8300	return
+C09	N16#1 server/services/active-execution-engine.ts:8254	5	server/services/active-execution-engine.ts:8327	throw
+C09	N16#1 server/services/active-execution-engine.ts:8254	6	server/services/active-execution-engine.ts:8331	return
+C09	N16#1 server/services/active-execution-engine.ts:8254	7	server/services/active-execution-engine.ts:8336	return
+C09	N16#1 server/services/active-execution-engine.ts:8254	8	server/services/active-execution-engine.ts:8342	return
+C09	N16#1 server/services/active-execution-engine.ts:8254	9	server/services/active-execution-engine.ts:8356	return
+C09	N16#1 server/services/active-execution-engine.ts:8254	10	server/services/active-execution-engine.ts:8458	return
+C09	N16#1 server/services/active-execution-engine.ts:8254	11	server/services/active-execution-engine.ts:8478	return
+C09	N16#1 server/services/active-execution-engine.ts:8254	12	server/services/active-execution-engine.ts:8487	return
+C09	N16#1 server/services/active-execution-engine.ts:8254	13	server/services/active-execution-engine.ts:8491	return
+C09	N16#1 server/services/active-execution-engine.ts:8254	14	server/services/active-execution-engine.ts:8563	return
+C09	N16#1 server/services/active-execution-engine.ts:8254	15	server/services/active-execution-engine.ts:8632	return
+C09	N16#1 server/services/active-execution-engine.ts:8254	16	server/services/active-execution-engine.ts:8679	return
+C09	N16#1 server/services/active-execution-engine.ts:8254	17	server/services/active-execution-engine.ts:8941	return
+C09	N16#1 server/services/active-execution-engine.ts:8254	18	server/services/active-execution-engine.ts:9136	throw
+C09	N16#1 server/services/active-execution-engine.ts:8254	19	server/services/active-execution-engine.ts:9160	return
+C09	N16#1 server/services/active-execution-engine.ts:8254	20	server/services/active-execution-engine.ts:9165	return
+C09	N16#1 server/services/active-execution-engine.ts:8254	21	server/services/active-execution-engine.ts:9173	return
+C09	N16#1 server/services/active-execution-engine.ts:8254	22	server/services/active-execution-engine.ts:9177	fallthrough to function end
+C09	N18#1 server/services/active-execution-engine.ts:5984	1	server/services/active-execution-engine.ts:5991	return
+C09	N18#1 server/services/active-execution-engine.ts:5984	2	server/services/active-execution-engine.ts:6006	return
+C09	N18#1 server/services/active-execution-engine.ts:5984	3	server/services/active-execution-engine.ts:6018	return
+C09	N18#1 server/services/active-execution-engine.ts:5984	4	server/services/active-execution-engine.ts:6051	return
+C09	N18#1 server/services/active-execution-engine.ts:5984	5	server/services/active-execution-engine.ts:6075	throw
+C09	N18#1 server/services/active-execution-engine.ts:5984	6	server/services/active-execution-engine.ts:6078	return
+C09	N18#1 server/services/active-execution-engine.ts:5984	7	server/services/active-execution-engine.ts:6092	return
+C09	N18#1 server/services/active-execution-engine.ts:5984	8	server/services/active-execution-engine.ts:6102	return
+C09	N18#1 server/services/active-execution-engine.ts:5984	9	server/services/active-execution-engine.ts:6195	return
+C09	N18#1 server/services/active-execution-engine.ts:5984	10	server/services/active-execution-engine.ts:6214	return
+C09	N18#1 server/services/active-execution-engine.ts:5984	11	server/services/active-execution-engine.ts:6216	return
+C09	N18#1 server/services/active-execution-engine.ts:5984	12	server/services/active-execution-engine.ts:6235	return
+C09	N18#1 server/services/active-execution-engine.ts:5984	13	server/services/active-execution-engine.ts:6628	return
+C09	N18#1 server/services/active-execution-engine.ts:5984	14	server/services/active-execution-engine.ts:6644	return
+C09	N18#1 server/services/active-execution-engine.ts:5984	15	server/services/active-execution-engine.ts:6964	fallthrough to function end
+C09	N19#1 server/services/active-execution-engine.ts:4119	1	server/services/active-execution-engine.ts:4120	continue
+C09	N19#1 server/services/active-execution-engine.ts:4119	2	server/services/active-execution-engine.ts:4175	continue
+C09	N19#1 server/services/active-execution-engine.ts:4119	3	server/services/active-execution-engine.ts:4207	continue
+C09	N19#1 server/services/active-execution-engine.ts:4119	4	server/services/active-execution-engine.ts:4214	continue
+C09	N19#1 server/services/active-execution-engine.ts:4119	5	server/services/active-execution-engine.ts:4504	continue
+C09	N19#1 server/services/active-execution-engine.ts:4119	6	server/services/active-execution-engine.ts:4538	continue
+C09	N19#1 server/services/active-execution-engine.ts:4119	7	server/services/active-execution-engine.ts:4570	continue
+C09	N19#1 server/services/active-execution-engine.ts:4119	8	server/services/active-execution-engine.ts:4598	continue
+C09	N19#1 server/services/active-execution-engine.ts:4119	9	server/services/active-execution-engine.ts:4616	continue
+C09	N19#1 server/services/active-execution-engine.ts:4119	10	server/services/active-execution-engine.ts:4623	continue
+C09	N19#1 server/services/active-execution-engine.ts:4119	11	server/services/active-execution-engine.ts:4628	continue
+C09	N19#1 server/services/active-execution-engine.ts:4119	12	server/services/active-execution-engine.ts:4638	continue
+C09	N19#1 server/services/active-execution-engine.ts:4119	13	server/services/active-execution-engine.ts:4645	continue
+C09	N19#1 server/services/active-execution-engine.ts:4119	14	server/services/active-execution-engine.ts:4651	continue
+C09	N19#1 server/services/active-execution-engine.ts:4119	15	server/services/active-execution-engine.ts:4671	continue
+C09	N19#1 server/services/active-execution-engine.ts:4119	16	server/services/active-execution-engine.ts:4676	continue
+C09	N19#1 server/services/active-execution-engine.ts:4119	17	server/services/active-execution-engine.ts:4681	continue
+C09	N19#1 server/services/active-execution-engine.ts:4119	18	server/services/active-execution-engine.ts:4782	fallthrough to function end
+C09	N20#1 server/services/active-execution-engine.ts:6051	1	server/services/active-execution-engine.ts:6051	return
+C09	N20#1 server/services/active-execution-engine.ts:6051	2	server/services/active-execution-engine.ts:6075	throw
+C09	N20#1 server/services/active-execution-engine.ts:6051	3	server/services/active-execution-engine.ts:6078	return
+C09	N20#1 server/services/active-execution-engine.ts:6051	4	server/services/active-execution-engine.ts:6092	return
+C09	N20#1 server/services/active-execution-engine.ts:6051	5	server/services/active-execution-engine.ts:6102	return
+C09	N20#1 server/services/active-execution-engine.ts:6051	6	server/services/active-execution-engine.ts:6195	return
+C09	N20#1 server/services/active-execution-engine.ts:6051	7	server/services/active-execution-engine.ts:6214	return
+C09	N20#1 server/services/active-execution-engine.ts:6051	8	server/services/active-execution-engine.ts:6216	return
+C09	N20#1 server/services/active-execution-engine.ts:6051	9	server/services/active-execution-engine.ts:6235	return
+C09	N20#1 server/services/active-execution-engine.ts:6051	10	server/services/active-execution-engine.ts:6628	return
+C09	N20#1 server/services/active-execution-engine.ts:6051	11	server/services/active-execution-engine.ts:6644	return
+C09	N20#1 server/services/active-execution-engine.ts:6051	12	server/services/active-execution-engine.ts:6964	fallthrough to function end
+C09	N21#1 server/asset_classes/xstock_spot/scanner.ts:892	1	server/asset_classes/xstock_spot/scanner.ts:914	continue
+C09	N21#1 server/asset_classes/xstock_spot/scanner.ts:892	2	server/asset_classes/xstock_spot/scanner.ts:924	continue
+C09	N21#1 server/asset_classes/xstock_spot/scanner.ts:892	3	server/asset_classes/xstock_spot/scanner.ts:1166	fallthrough to function end
