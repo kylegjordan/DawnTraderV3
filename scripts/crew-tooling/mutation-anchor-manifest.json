@@ -893,7 +893,7 @@
  "not_harnesses": [
   {
    "path": "scripts/crew-tooling/test-ci-command-fence.mjs",
-   "reason": "B-CI-SPLIT-SLOW-TESTS P-2: its three mutants act on a workflow text built inside the test, not on a tracked target file; the test itself asserts the anchor occurs exactly once (:65) and that each mutant changed the text (:73)"
+   "reason": "B-CI-SPLIT-SLOW-TESTS P-2: its six mutants act on a workflow text built inside the test, not on a tracked target file; the test itself asserts the anchor occurs exactly once (:71) and that each mutant changed the text (:84)"
   },
   {
    "path": "Claude Comms and Packages/Change Lists/*",

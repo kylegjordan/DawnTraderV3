@@ -67,7 +67,7 @@
     { "path": "server/tests/unit/b-xstock-paper-reset-routes.test.ts", "type": "test_fixture", "reason": "#961 signed reset and restore fixtures use a private schema on the isolated test database" },
     { "path": "server/tests/unit/b-xstock-snapshot-retention.test.ts", "type": "test_fixture", "reason": "isolated database test" },
     { "path": "vitest.config.ts", "type": "test_fixture", "reason": "sets an isolated localhost test URL for test processes" },
-    { "path": "scripts/crew-tooling/ci-command-fence-gen.mjs", "type": "documentation_marker", "reason": "B-CI-SPLIT-SLOW-TESTS P-2: its MOVES table names the four dt_sql test-file paths as CI command strings to relocate, and the dt_sql mutation runner as a tally-check argument; runs nothing and opens no login" },
-    { "path": "scripts/crew-tooling/test-ci-command-fence.mjs", "type": "test_fixture", "reason": "B-CI-SPLIT-SLOW-TESTS P-2: synthetic workflows name the dt-sql-mutations job, dt_sql test-file paths and the dt_sql mutation runner as fence and tally fixtures; opens no login" }
+    { "path": "scripts/crew-tooling/ci-command-fence-gen.mjs", "type": "documentation_marker", "reason": "B-CI-SPLIT-SLOW-TESTS P-2: names the dt-sql-mutations job as fence data, in the four MOVES rows (:31-34) and the pipefail ADDS row (:44); the dt_sql test-file paths it also names are underscored and not counted by the marker; runs nothing and opens no login" },
+    { "path": "scripts/crew-tooling/test-ci-command-fence.mjs", "type": "test_fixture", "reason": "B-CI-SPLIT-SLOW-TESTS P-2: synthetic workflows name the dt-sql-mutations job and its step (:56, :75-76), and the seven malformed-move refusal rows (:98-104) name it as fixture data; opens no login" }
   ]
 }
