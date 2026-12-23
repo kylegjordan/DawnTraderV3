@@ -266,3 +266,16 @@ describe('runExcursionJob over a fake database', () => {
     expect(db.writes[0]).not.toContain('life_max_high');
   });
 });
+
+describe('P5 — a refused run fails its occurrence, never a quiet success', () => {
+  const cron = readFileSync(resolve('server/services/excursion/excursion-cron.ts'), 'utf8').replace(/\r\n/g, '\n');
+  it('throws on refused_horizon_unknown, so the occurrence runner records failed and raises its decision alert', () => {
+    const branch = cron.slice(cron.indexOf("if (result.outcome === 'refused_horizon_unknown')"));
+    expect(branch.length).toBeGreaterThan(0);
+    expect(branch.slice(0, branch.indexOf('}') + 1)).toMatch(/throw new Error\(/);
+  });
+  it('reads on the diagnostic pool, never the main pool', () => {
+    expect(cron).toMatch(/const \[\{ diagDb \}/);
+    expect(cron).not.toMatch(/\bdb\.execute\(/);
+  });
+});

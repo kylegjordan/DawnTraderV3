@@ -61,7 +61,11 @@ export async function registerExcursionRecordCron(): Promise<void> {
           yieldToLoop: () => new Promise((r) => setImmediate(r)),
         }, { deadlineMs: Date.now() + RUN_DEADLINE_MS });
         if (result.outcome === 'refused_horizon_unknown') {
-          console.error(`[B-EXCURSION-RECORD][cron] run refused: ${result.horizonMessage}`);
+          // Fail the occurrence, never a quiet success: an absent or malformed hot_retention_days key is a governed
+          // setting missing (CLAUDE.md §11, no fallback), and only a FAILED occurrence raises the runner's decision
+          // alert (cron-occurrence-runner.ts, the failed/skipped branch). A refused run recorded as succeeded would
+          // read healthy forever while writing nothing.
+          throw new Error(`B-EXCURSION-RECORD run refused: ${result.horizonMessage}`);
         }
         return {
           meta: {
