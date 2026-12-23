@@ -65,7 +65,12 @@ PRE-REGISTERED, written before any run (Langston condition 2):
   and their own oom_kill) at both reads. Before the run the anchor must be the only member; after it, the
   anchor (same pids, own oom_kill unmoved) and this arm's unit with no process left. Anything else makes the
   arm UNGRADED and the command exit 2 (Langston condition 1). A member that joined and left strictly between
-  the two reads is not seen; the slice name is used by this tool only.
+  the two reads is not seen; the slice name is used by this tool only. The member read is also one level
+  deep: cgroup.procs is per-cgroup, so a process in a grandchild cgroup of the arm unit or of the anchor is
+  invisible to the no-process-left and anchor-pids checks. These units carry no Delegate=, so systemd
+  creates none; attribution is unaffected, memory.events being hierarchical. The line that forces B and C
+  UNGRADED when A's verdict is not PASS has no test and has never run; only arm_a_result's refusals are
+  covered, and no silence of it is evidence that it fires.
   The cut is not quiescent: births, due and state keep growing while the follow-up is down (Langston
   condition 2). So setup takes a size, mtime and inode census of every selected input and every dead/
   file immediately before and after the whole copy. A state .json or anything in dead/ that moved, or
