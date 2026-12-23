@@ -1,33 +1,41 @@
 #!/usr/bin/env python3
-"""Self-test for p10_measured_replay.py on Linux, as root, against SYNTHETIC inputs under a test root.
+"""Self-test for p10_measured_replay.py on Linux, against SYNTHETIC inputs under a test root.
 
 It never reads the live store: LIVE and REPLAY are pointed at directories under the given test root
-before any function runs. What it proves:
+before any function runs. Section numbers here match the "# N." headers in the code. What it proves:
   1. the streaming last_seen cut keeps 1 entry in KEEP_EVERY, in order, and refuses malformed shapes;
   2. copy_coherent copies a still .json exactly, copies only the first-stat prefix of a growing .jsonl,
      and refuses a .json that changes during the copy;
-  3. build_arm writes a private arm whose manifest matches its files, which verify accepts;
-  4. verify refuses on the FIRST unexpected state: a flipped byte (same size), an extra file, a wrong mode;
-  5. the arm-B cut gives a different last_seen with its own correct manifest record;
+  3. [root + tokenwatch user] build_arm writes a private arm whose manifest matches its files, which verify
+     accepts, and the arm-B cut gives a different last_seen with its own correct manifest record;
+  4. [root + tokenwatch user] verify refuses on the FIRST unexpected state: a flipped byte (same size), an
+     extra file, a wrong mode;
+  5. no program is run by a bare name, in either calling form (checked on the source);
   6. the slice-membership check faults on a stranger member, a moved or restarted anchor, a process left in
      the arm unit, or a process directly in the slice, and passes a clean slice;
   7. B and C refuse to start without exactly one arm-A receipt;
-  8. no program is run by a bare name, in either calling form (checked on the source);
-  9. the whole-cut census redoes the cut when a state .json or anything in dead/ moved, or a .jsonl shrank
-     or was replaced, and lets only an outside-dead .jsonl grow;
- 10. arm B's share is last_seen against the state .json the runner reads whole, and setup's threshold
+  8. the whole-cut census redoes the cut when a state .json or anything in dead/ moved, or a .jsonl shrank
+     or was replaced, and lets only an outside-dead .jsonl grow; 8b [root] the seal_cut retry loop redoes
+     the whole cut once on a dead/ write and refuses a cut that keeps moving;
+  9. arm B's share is last_seen against the state .json the runner reads whole, and setup's threshold
      refuses a null arm;
- 11. the cap is read from the installed unit and refused unless it is exactly MEMORY_MAX;
- 12. grade(): every verdict branch, including a repeated stage not counting twice toward STARTUP_MARKS;
- 13. read_marks(): complete, torn last row, periodic samples, refused, missing file;
- 14. live_running(): a oneshot that reads "activating" or "deactivating" counts as running, for BOTH
+ 10. the cap is read from the installed unit and refused unless it is exactly MEMORY_MAX;
+ 11. grade(): every verdict branch, including a repeated stage not counting twice toward STARTUP_MARKS;
+ 12. read_marks(): complete, torn last row, periodic samples, refused, missing file;
+ 13. live_running(): a oneshot that reads "activating" or "deactivating" counts as running, for BOTH
      live units (follow-up and summary);
- 15. each custody copy landed beside the tool (p10_custody/) has the sha256 its PINS entry names;
- 16. cmd_run's two gates, driven through cmd_run itself with only systemctl faked, and faked only with
-     bytes recorded from real transient units (p10_systemd_recorded.json): deadman armed and no arm -> both
-     gates pass; a real arm unit active -> "another arm is running"; no deadman, or a fired deadman whose
-     teardown is running or done -> refuses on the deadman.
-Usage: python3 p10_measured_replay_selftest.py <tool path> <empty test root>   (exit 0 = all passed)
+ 14. cmd_run's gates, driven through cmd_run itself with only systemctl faked, and faked only with bytes
+     recorded from real transient units (p10_systemd_recorded.json, whose two systemd-run exits and clean
+     snapshot are asserted first): deadman armed and no arm -> both gates pass; a real arm unit active ->
+     "another arm is running"; no deadman, or a fired deadman whose teardown is running or done -> refuses
+     on the deadman; the unit-name check passes 8 hex and refuses 6 hex (os.urandom replaced); arms b and c
+     with both gates clear refuse on arm A's receipt;
+ 15. each custody copy landed beside the tool (p10_custody/) has the sha256 its PINS entry names, and the
+     launcher's STARTUP_MARKS equals the number of distinct stages in the pinned runner's STARTUP_MARKS.
+Only sections 3, 4 and 8b need privilege, because each sets a file owner. Run as any user, they are SKIPPED
+and named on the last line.
+Usage: python3 p10_measured_replay_selftest.py <tool path> <empty test root>
+Exit 0 = every section ran and passed; 1 = a check failed; 3 = every check that ran passed, some SKIPPED.
 """
 
 import argparse
@@ -43,18 +51,31 @@ import subprocess
 import sys
 
 tool, root = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
-if os.geteuid() != 0 or any(root.iterdir()):
-    sys.exit("run as root against an empty test root")
+if any(root.iterdir()):
+    sys.exit("run against an empty test root")
 spec = importlib.util.spec_from_file_location("replay", tool)
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 m.LIVE, m.REPLAY, m.CUSTODY = root / "live", root / "replay", root / "custody"
-results = []
+results, skipped = [], []
+try:
+    TOKENWATCH = m.tokenwatch()
+except KeyError:
+    TOKENWATCH = None
+# Only three sections need privilege, all because they set an owner: 3-4 build and verify an arm owned by
+# the tokenwatch user, and the seal_cut retry loop chowns each seal copy to root. They run only as root on a
+# host that has that user; everywhere else they are SKIPPED, counted, and the exit is 3, never 0.
+AS_ROOT = os.geteuid() == 0
 
 
 def check(name, ok, detail=""):
     results.append(ok)
     print(("PASS " if ok else "FAIL ") + name + (" :: " + str(detail) if detail else ""), flush=True)
+
+
+def skip(section, why):
+    skipped.append(section)
+    print("SKIP %s :: %s" % (section, why), flush=True)
 
 
 def refuses(fn, *args):
@@ -132,60 +153,63 @@ m.settle = real_settle
 (m.LIVE / "state/budget.json").write_text('{"spent": 1}')
 growing.unlink()
 
-# 3. build an arm from a synthetic seal
-rels = ["state/last_seen.json", "state/budget.json", "state/inclusion.json", "dead/dead.jsonl",
-        "due/2026-12-23T11.jsonl"]
-for d in ("seal/state", "seal/dead", "seal/due"):
-    (m.REPLAY / d).mkdir(parents=True)
-seal = {}
-for rel in rels:
-    src = m.LIVE / rel
-    if src.exists():
-        b = src.read_bytes()
-        (m.REPLAY / "seal" / rel).write_bytes(b)
-        seal[rel] = {"bytes": len(b), "sha256": sha(b)}
-    else:
-        seal[rel] = None
-now = "2026-12-23T11:20:00+00:00"
-m.build_arm("a", now, seal)
-m.build_arm("b", now, seal)
-check("verify accepts a fresh arm a", refuses(m.cmd_verify, type("A", (), {"arm": "a"})) is None)
-check("verify accepts a fresh arm b", refuses(m.cmd_verify, type("A", (), {"arm": "b"})) is None)
-man_a = json.loads((m.REPLAY / "arm-a.manifest.json").read_bytes())
-man_b = json.loads((m.REPLAY / "arm-b.manifest.json").read_bytes())
-check("manifest carries the absent input as null", man_a["files"]["state/inclusion.json"] is None
-      and man_a["utc"] == now)
-check("arm b has its own cut last_seen record", man_b["files"]["state/last_seen.json"]["bytes"]
-      < man_a["files"]["state/last_seen.json"]["bytes"] and man_b["files"]["dead/dead.jsonl"]
-      == man_a["files"]["dead/dead.jsonl"])
-uid, _ = m.tokenwatch()
-st = (m.REPLAY / "arm-a/state/budget.json").stat()
-check("arm files are the service user's, 0600", (st.st_uid, st.st_mode & 0o777) == (uid, 0o600))
+# 3. build an arm from a synthetic seal (needs root and the tokenwatch user)
+if AS_ROOT and TOKENWATCH is not None:
+    rels = ["state/last_seen.json", "state/budget.json", "state/inclusion.json", "dead/dead.jsonl",
+            "due/2026-12-23T11.jsonl"]
+    for d in ("seal/state", "seal/dead", "seal/due"):
+        (m.REPLAY / d).mkdir(parents=True)
+    seal = {}
+    for rel in rels:
+        src = m.LIVE / rel
+        if src.exists():
+            b = src.read_bytes()
+            (m.REPLAY / "seal" / rel).write_bytes(b)
+            seal[rel] = {"bytes": len(b), "sha256": sha(b)}
+        else:
+            seal[rel] = None
+    now = "2026-12-23T11:20:00+00:00"
+    m.build_arm("a", now, seal)
+    m.build_arm("b", now, seal)
+    check("verify accepts a fresh arm a", refuses(m.cmd_verify, type("A", (), {"arm": "a"})) is None)
+    check("verify accepts a fresh arm b", refuses(m.cmd_verify, type("A", (), {"arm": "b"})) is None)
+    man_a = json.loads((m.REPLAY / "arm-a.manifest.json").read_bytes())
+    man_b = json.loads((m.REPLAY / "arm-b.manifest.json").read_bytes())
+    check("manifest carries the absent input as null", man_a["files"]["state/inclusion.json"] is None
+          and man_a["utc"] == now)
+    check("arm b has its own cut last_seen record", man_b["files"]["state/last_seen.json"]["bytes"]
+          < man_a["files"]["state/last_seen.json"]["bytes"] and man_b["files"]["dead/dead.jsonl"]
+          == man_a["files"]["dead/dead.jsonl"])
+    uid, _ = m.tokenwatch()
+    st = (m.REPLAY / "arm-a/state/budget.json").stat()
+    check("arm files are the service user's, 0600", (st.st_uid, st.st_mode & 0o777) == (uid, 0o600))
 
-# 4. first-unexpected-state refusals, each restored before the next
-target = m.REPLAY / "arm-a/state/budget.json"
-original = target.read_bytes()
-target.write_bytes(original[:-1] + bytes([original[-1] ^ 1]))
-proc = subprocess.run([sys.executable, "-c", "import importlib.util,sys;from pathlib import Path;"
-                       "s=importlib.util.spec_from_file_location('r',sys.argv[1]);m=importlib.util.module_from_spec(s);"
-                       "s.loader.exec_module(m);m.REPLAY=Path(sys.argv[2]);m.cmd_verify(type('A',(),{'arm':'a'}))",
-                       str(tool), str(m.REPLAY)], capture_output=True, text=True)
-line = json.loads(proc.stdout.strip().splitlines()[-1])
-check("flipped byte refused with the stated reason", proc.returncode == 2
-      and line["reason"] == "arm a: state/budget.json sha256 mismatch", line)
-target.write_bytes(original)
-os.chown(target, uid, -1)
-os.chmod(target, 0o600)
-extra = m.REPLAY / "arm-a/due/extra.jsonl"
-extra.write_text("")
-check("an extra file is refused", refuses(m.cmd_verify, type("A", (), {"arm": "a"})) == 2)
-extra.unlink()
-os.chmod(target, 0o644)
-check("a wrong mode is refused", refuses(m.cmd_verify, type("A", (), {"arm": "a"})) == 2)
-os.chmod(target, 0o600)
-check("restored arm verifies again", refuses(m.cmd_verify, type("A", (), {"arm": "a"})) is None)
+    # 4. first-unexpected-state refusals, each restored before the next
+    target = m.REPLAY / "arm-a/state/budget.json"
+    original = target.read_bytes()
+    target.write_bytes(original[:-1] + bytes([original[-1] ^ 1]))
+    proc = subprocess.run([sys.executable, "-c", "import importlib.util,sys;from pathlib import Path;"
+                           "s=importlib.util.spec_from_file_location('r',sys.argv[1]);m=importlib.util.module_from_spec(s);"
+                           "s.loader.exec_module(m);m.REPLAY=Path(sys.argv[2]);m.cmd_verify(type('A',(),{'arm':'a'}))",
+                           str(tool), str(m.REPLAY)], capture_output=True, text=True)
+    line = json.loads(proc.stdout.strip().splitlines()[-1])
+    check("flipped byte refused with the stated reason", proc.returncode == 2
+          and line["reason"] == "arm a: state/budget.json sha256 mismatch", line)
+    target.write_bytes(original)
+    os.chown(target, uid, -1)
+    os.chmod(target, 0o600)
+    extra = m.REPLAY / "arm-a/due/extra.jsonl"
+    extra.write_text("")
+    check("an extra file is refused", refuses(m.cmd_verify, type("A", (), {"arm": "a"})) == 2)
+    extra.unlink()
+    os.chmod(target, 0o644)
+    check("a wrong mode is refused", refuses(m.cmd_verify, type("A", (), {"arm": "a"})) == 2)
+    os.chmod(target, 0o600)
+    check("restored arm verifies again", refuses(m.cmd_verify, type("A", (), {"arm": "a"})) is None)
+else:
+    skip('sections 3-4', 'needs root and the tokenwatch user (build_arm and verify set and check its owner)')
 
-# --- every program the tool runs is named by absolute path, in every calling form (sh(...) and
+# 5. every program the tool runs is named by absolute path, in every calling form (sh(...) and
 # act(..., sh, ...)); a dry run only prints act() commands, so this is checked on the source itself
 import ast
 bare = []
@@ -204,7 +228,7 @@ for node in ast.walk(ast.parse(tool.read_text(encoding="utf-8"))):
         bare.append((node.lineno, prog.value))
 check("no program is run by a bare name", bare == [], bare)
 
-# --- slice membership (Langston condition 1) against a fake cgroup tree
+# 6. slice membership (Langston condition 1) against a fake cgroup tree
 def cg(base, members, direct=()):
     if base.exists():
         shutil.rmtree(base)
@@ -234,7 +258,7 @@ check("a process directly in the slice is a fault",
 extra0 = cg(fake, {m.ANCHOR: (["41"], 0), "y.service": (["8"], 0)})
 check("a second member before the run is a fault", any("before" in f for f in m.membership_faults(extra0, extra0, unit)))
 
-# --- arm A gate (Langston condition 2)
+# 7. arm A gate (Langston condition 2)
 rc = root / "receipts-test"
 check("B refuses with no A receipt", refuses(m.arm_a_result, rc) == 2)
 rc.mkdir()
@@ -243,7 +267,7 @@ check("A receipt read back", m.arm_a_result(rc) == ("PASS", "run-a-120000.json")
 (rc / "run-a-120500.json").write_text(json.dumps({"verdict": "VOID"}))
 check("two A receipts refused", refuses(m.arm_a_result, rc) == 2)
 
-# --- whole-cut census (Langston condition 2), on the synthetic live store
+# 8. whole-cut census (Langston condition 2), on the synthetic live store
 order = ["state/last_seen.json", "state/budget.json", "state/spend-journal-2026-12.jsonl", "due/x.jsonl"]
 (m.LIVE / "state/budget.json").write_text('{"b": 1}')
 (m.LIVE / "state/spend-journal-2026-12.jsonl").write_text('{"a": 1}\n')
@@ -286,52 +310,56 @@ pre = m.cut_census(m.LIVE, order)
 mv, _g = m.cut_moved(pre, m.cut_census(m.LIVE, order))
 check("a vanished input redoes the cut", mv == ["due/x.jsonl vanished"], mv)
 
-# the retry loop itself: a dead/ write during the first copy redoes the whole cut once
-pre_dead = (m.LIVE / "dead/dead.jsonl").read_bytes()
-order = ["state/last_seen.json", "state/budget.json", "state/spend-journal-2026-12.jsonl", "dead/dead.jsonl"]
-sealroot = m.REPLAY / "seal"
-if m.REPLAY.exists():
-    shutil.rmtree(m.REPLAY)
-for d in ("state", "dead", "due"):
-    (sealroot / d).mkdir(parents=True)
-real_copy, calls = m.copy_coherent, []
+# 8b. the retry loop itself (needs root: seal_cut chowns each copy to root): a dead/ write during
+#     the first copy redoes the whole cut once
+if AS_ROOT:
+    pre_dead = (m.LIVE / "dead/dead.jsonl").read_bytes()
+    order = ["state/last_seen.json", "state/budget.json", "state/spend-journal-2026-12.jsonl", "dead/dead.jsonl"]
+    sealroot = m.REPLAY / "seal"
+    if m.REPLAY.exists():
+        shutil.rmtree(m.REPLAY)
+    for d in ("state", "dead", "due"):
+        (sealroot / d).mkdir(parents=True)
+    real_copy, calls = m.copy_coherent, []
 
 
-def copy_once_disturbed(src, dst):
-    out = real_copy(src, dst)
-    calls.append(str(src))
-    if len(calls) == 1:
+    def copy_once_disturbed(src, dst):
+        out = real_copy(src, dst)
+        calls.append(str(src))
+        if len(calls) == 1:
+            with open(m.LIVE / "dead/dead.jsonl", "a") as fh:
+                fh.write('{"mint": "M9"}\n')
+        return out
+
+
+    m.copy_coherent = copy_once_disturbed
+    seal, cut = {r: None for r in order}, {}
+    got = refuses(m.seal_cut, order, seal, cut, 0)
+    check("a cut disturbed once is redone, then sealed", got is None and cut.get("attempts") == 2
+          and cut.get("dead_frozen") is True and all(seal[r] for r in order), (got, cut.get("attempts")))
+    check("the sealed dead.jsonl is the post-disturbance file",
+          (sealroot / "dead/dead.jsonl").read_bytes() == (m.LIVE / "dead/dead.jsonl").read_bytes() != pre_dead)
+
+
+    def copy_always_disturbed(src, dst):
+        out = real_copy(src, dst)
         with open(m.LIVE / "dead/dead.jsonl", "a") as fh:
-            fh.write('{"mint": "M9"}\n')
-    return out
+            fh.write('{"mint": "MX"}\n')
+        return out
 
 
-m.copy_coherent = copy_once_disturbed
-seal, cut = {r: None for r in order}, {}
-got = refuses(m.seal_cut, order, seal, cut, 0)
-check("a cut disturbed once is redone, then sealed", got is None and cut.get("attempts") == 2
-      and cut.get("dead_frozen") is True and all(seal[r] for r in order), (got, cut.get("attempts")))
-check("the sealed dead.jsonl is the post-disturbance file",
-      (sealroot / "dead/dead.jsonl").read_bytes() == (m.LIVE / "dead/dead.jsonl").read_bytes() != pre_dead)
+    m.copy_coherent = copy_always_disturbed
+    for r in order:
+        (sealroot / r).unlink(missing_ok=True)
+    seal, cut = {r: None for r in order}, {}
+    check("a cut that keeps moving is refused after three tries", refuses(m.seal_cut, order, seal, cut, 0) == 2
+          and cut == {} and not any((sealroot / r).exists() for r in order))
+    m.copy_coherent = real_copy
+    shutil.rmtree(m.REPLAY)
+else:
+    skip('section 8b', 'needs root (seal_cut chowns each seal copy to root:0)')
 
-
-def copy_always_disturbed(src, dst):
-    out = real_copy(src, dst)
-    with open(m.LIVE / "dead/dead.jsonl", "a") as fh:
-        fh.write('{"mint": "MX"}\n')
-    return out
-
-
-m.copy_coherent = copy_always_disturbed
-for r in order:
-    (sealroot / r).unlink(missing_ok=True)
-seal, cut = {r: None for r in order}, {}
-check("a cut that keeps moving is refused after three tries", refuses(m.seal_cut, order, seal, cut, 0) == 2
-      and cut == {} and not any((sealroot / r).exists() for r in order))
-m.copy_coherent = real_copy
-shutil.rmtree(m.REPLAY)
-
-# --- arm B share (Langston condition 3), with the measured 2026-12-23 sizes
+# 9. arm B share (Langston condition 3), with the measured 2026-12-23 sizes
 present = {"state/last_seen.json": 84766811, "state/budget.json": 2164, "state/inclusion.json": 15152,
            "state/closed_months.json": 259, "state/journal_cursors.json": 108, "state/follow_up_cursor.json": 66,
            "state/spend-journal-2026-12.jsonl": 180094242, "dead/dead.jsonl": 449776728}
@@ -346,7 +374,7 @@ check("a small last_seen falls below the threshold", m.bulk_share(small, sizes)[
 src_text = tool.read_text(encoding="utf-8")
 check("setup refuses below the threshold (source)", 'if share["share"] < BULK_SHARE:' in src_text)
 
-# --- installed cap (Langston condition 4)
+# 10. installed cap (Langston condition 4)
 real_sh = m.sh
 for value, ok in (("536870912", True), ("infinity", False), ("268435456", False), ("", False)):
     m.sh = lambda *a, check=True, v=value: type("P", (), {"stdout": v + "\n", "returncode": 0})()
@@ -364,7 +392,7 @@ check("setup ignores SIGHUP before it can create anything (source)",
       "signal.SIG_IGN" in setup_src and "os.mkdir(REPLAY" in setup_src
       and setup_src.index("signal.SIG_IGN") < setup_src.index("os.mkdir(REPLAY"))
 
-# 12. grade()
+# 11. grade()
 N = m.STARTUP_MARKS
 full = {"marks": ["s%d" % i for i in range(N)], "samples": 3}
 check("grade: A PASS on a kill", m.grade("a", 1, {}, 137, None, []) == "PASS")
@@ -389,7 +417,7 @@ for arm in "bc":
 check("grade: a membership fault overrides every arm",
       all(m.grade(x, 1, full, 0, "PASS", ["stranger"]) == "UNGRADED: the slice delta is not this arm's alone: stranger" for x in "abc"))
 
-# 13. read_marks()
+# 12. read_marks()
 rm_dir = root / "marks"
 rm_dir.mkdir()
 def jl(name, rows, tail=""):
@@ -408,7 +436,7 @@ check("read_marks: a refused mark is not a stage", r["marks"] == ["s0"] and r["r
 r = m.read_marks(rm_dir / "absent.jsonl")
 check("read_marks: a missing file grades nothing", r == {"rows": 0} and m.grade("c", 0, r, 0, "PASS", []).startswith("UNGRADED"), r)
 
-# 14. live_running()
+# 13. live_running()
 states = {"token-watch-followup.service": "activating", "token-watch-summary.service": "inactive"}
 check("live_running: follow-up activating", m.live_running(states.get) == ["token-watch-followup.service=activating"])
 states = {"token-watch-followup.service": "failed", "token-watch-summary.service": "deactivating"}
@@ -420,7 +448,7 @@ gw = src_text[src_text.index("def guard_window():"):]
 gw = gw[:gw.index("\ndef ")]
 check("guard_window uses live_running (source)", "live_running(" in gw and '== "active"' not in gw)
 
-# 16. cmd_run's two gates, DRIVEN THROUGH cmd_run, on systemd bytes recorded from real transient units
+# 14. cmd_run's gates, DRIVEN THROUGH cmd_run, on systemd bytes recorded from real transient units
 #     (p10_systemd_recorded.json; Langston 1585364183124410420 (d)). The 2026-12-23 18:15Z slot refused every
 #     run on the armed deadman timer; only systemctl is faked, and only with what systemd itself printed.
 rec = json.loads((tool.parent / "p10_systemd_recorded.json").read_text())
@@ -431,7 +459,14 @@ class Reached(Exception):
     pass
 
 
-def drive(label):
+class PastName(Exception):
+    pass
+
+
+def drive(label, arm="a", past_verify=False, urandom=None):
+    """cmd_run on one recorded snapshot. Default: cmd_verify is the stop ("reached-verify"). past_verify lets
+    cmd_run go on to build the unit name (with urandom, if given, replacing os.urandom) and stops at the first
+    read after the name check, slice_path ("past-name")."""
     snap = rec[label]
 
     def fake_sh(*cmd, check=True):
@@ -458,22 +493,42 @@ def drive(label):
     def reached(_a):
         raise Reached()
 
-    saved = (m.sh, m.os.geteuid, m.datetime, m.cmd_verify, m.REPLAY)
-    m.sh, m.os.geteuid, m.datetime, m.cmd_verify, m.REPLAY = fake_sh, (lambda: 0), Clock, reached, root / "gate-replay"
+    def past_name():
+        raise PastName()
+
+    gate = root / "gate-replay"
+    if past_verify and not (gate / ("arm-%s.manifest.json" % arm)).exists():
+        gate.mkdir(exist_ok=True)
+        (gate / ("arm-%s.manifest.json" % arm)).write_text(json.dumps({"utc": "2026-12-23T18:20:00+00:00", "files": {}}))
+    saved = (m.sh, m.os.geteuid, m.datetime, m.cmd_verify, m.REPLAY, m.os.urandom, m.slice_path)
+    m.sh, m.os.geteuid, m.datetime, m.REPLAY = fake_sh, (lambda: 0), Clock, gate
+    m.cmd_verify = (lambda _a: None) if past_verify else reached
+    m.slice_path = past_name
+    if urandom is not None:
+        m.os.urandom = urandom
     buf = io.StringIO()
     try:
         with contextlib.redirect_stdout(buf):
-            m.cmd_run(argparse.Namespace(arm="a"))
+            m.cmd_run(argparse.Namespace(arm=arm))
         return ("returned", None)
     except Reached:
         return ("reached-verify", None)
+    except PastName:
+        return ("past-name", None)
     except SystemExit:
         rows = [json.loads(x) for x in buf.getvalue().splitlines() if x.startswith("{")]
         return ("refused", next((r["reason"] for r in rows if r.get("event") == "refused"), None))
     finally:
-        m.sh, m.os.geteuid, m.datetime, m.cmd_verify, m.REPLAY = saved
+        m.sh, m.os.geteuid, m.datetime, m.cmd_verify, m.REPLAY, m.os.urandom, m.slice_path = saved
 
 
+# The recording itself (Langston 1585382334046150737 ask 2): a recording taken from a FAILED systemd-run
+# would show "no deadman" and silently become the fixture, and the recorder's cleanup claim was unchecked.
+check("recorded: both systemd-run calls returned 0", (rec["arm_deadman_rc"], rec["arm_unit_rc"]) == (0, 0),
+      (rec["arm_deadman_rc"], rec["arm_unit_rc"]))
+clean = rec["6_clean"]
+check("recorded: nothing of ours is left after cleanup (6_clean)",
+      clean["list_units"] == "" and set(clean["is_active"].values()) == {"inactive\n"}, clean)
 armed = rec["1_deadman_armed"]
 check("recorded: the armed deadman timer is listed and reads active (the 18:15Z blocker)",
       DM_T in armed["list_units"] and armed["is_active"][DM_T] == "active\n", armed["is_active"])
@@ -492,9 +547,19 @@ check("cmd_run: the deadman fired, its teardown running -> refuses 'teardown is 
 got = drive("5_deadman_fired_service_done")
 check("cmd_run: the deadman fired and finished -> refuses 'not armed'",
       got[0] == "refused" and "deadman timer is not armed" in got[1], got)
-check("cmd_run: unit names it builds match ARM_UNIT (source)", "ARM_UNIT.match(unit)" in src_text)
+# The name check, DRIVEN (ask 1): a presence check on the source passed with the gate commented out.
+got = drive("1_deadman_armed", past_verify=True)
+check("cmd_run: a real 8-hex unit name passes the name check", got == ("past-name", None), got)
+got = drive("1_deadman_armed", past_verify=True, urandom=lambda n: bytes(3))
+check("cmd_run: a 6-hex unit name is refused by the name check",
+      got[0] == "refused" and "does not match ARM_UNIT" in got[1] and "a-000000.service" in got[1], got)
+# B and C with both gates clear stop at arm A's receipt check: that refusal is what a dry run of b or c prints.
+for arm in "bc":
+    got = drive("1_deadman_armed", arm=arm)
+    check("cmd_run: arm %s with both gates clear refuses 'arm A must run first'" % arm,
+          got[0] == "refused" and "arm A must run first, exactly once: 0 run-a receipts" in got[1], got)
 
-# 15. custody copies beside the tool
+# 15. custody copies beside the tool, and the STARTUP_MARKS coupling
 cust = tool.parent / "p10_custody"
 for (where, rel), pin in sorted(m.PINS.items()):
     if where != "custody":
@@ -502,6 +567,14 @@ for (where, rel), pin in sorted(m.PINS.items()):
     f = cust / Path(rel).name
     got = hashlib.sha256(f.read_bytes()).hexdigest() if f.exists() else None
     check("custody copy %s matches its PIN" % f.name, got == pin, got)
+# STARTUP_MARKS: the launcher grades "complete" against a count; the runner emits a tuple. Read the tuple
+# from the pinned runner copy without importing it (it imports the sampler), and require them to agree.
+marks_node = next(n.value for n in ast.parse((cust / Path(m.RUNNER).name).read_text(encoding="utf-8")).body
+                  if isinstance(n, ast.Assign) and any(getattr(t, "id", None) == "STARTUP_MARKS" for t in n.targets))
+runner_marks = ast.literal_eval(marks_node)
+check("STARTUP_MARKS equals the runner's distinct stages", m.STARTUP_MARKS == len(set(runner_marks)) == len(runner_marks),
+      (m.STARTUP_MARKS, len(runner_marks), len(set(runner_marks))))
 
-print("SELFTEST %d/%d passed" % (sum(results), len(results)))
-sys.exit(0 if all(results) else 1)
+print("SELFTEST %d/%d passed%s" % (sum(results), len(results),
+                                   "; SKIPPED %s" % ", ".join(skipped) if skipped else ""))
+sys.exit(1 if not all(results) else 3 if skipped else 0)

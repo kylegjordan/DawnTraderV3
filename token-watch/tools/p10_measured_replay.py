@@ -78,9 +78,11 @@ PRE-REGISTERED, written before any run (Langston condition 2):
   periodic samples, refused, missing file). live_running() is tested on unit states. cmd_run's two
   pre-run gates (no arm unit running; the deadman timer armed and no teardown in flight) are driven
   THROUGH cmd_run on systemd output recorded from real transient units (p10_systemd_recorded.json), with
-  only systemctl faked; this is the gate the 2026-12-23 18:15Z slot refused every run on. NOT reached by
-  any test: the rest of cmd_run (the systemd-run call, the counter reads before and after, the receipt
-  write) and slice_counters; those run for the first time in a slot, and their receipts are the record.
+  only systemctl faked; this is the gate the 2026-12-23 18:15Z slot refused every run on. The unit-name
+  check is driven too (8 hex passes, 6 hex refuses), and arms b and c are driven to arm A's receipt check.
+  NOT reached by any test: the rest of cmd_run (the systemd-run call, the counter reads before and after,
+  the receipt write) and slice_counters; those run for the first time in a slot, and their receipts are
+  the record.
   The cut is not quiescent: births, due and state keep growing while the follow-up is down (Langston
   condition 2). So setup takes a size, mtime and inode census of every selected input and every dead/
   file immediately before and after the whole copy. A state .json or anything in dead/ that moved, or
