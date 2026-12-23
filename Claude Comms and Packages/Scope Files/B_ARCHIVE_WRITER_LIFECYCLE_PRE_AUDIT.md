@@ -1,10 +1,10 @@
-# B-ARCHIVE-WRITER-LIFECYCLE — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN (increment A)
+# B-ARCHIVE-WRITER-LIFECYCLE — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN (increment A §0-§11, increment B §12)
 
 change-class: non_architecture
 
 - **Batch:** `B-ARCHIVE-WRITER-LIFECYCLE`, `SPRINT_TO_LIVE_PLAN` row 119 · owner CC-C · reviewer Langston (S10, KD-254)
 - **Scope:** r4 at `4fbc65f99`, approved twice (Langston `1585233172961038398` r1, `1585235824528855071` r2). Its §8 and §9 conditions are answered here, each by name.
-- **This document covers increment A only** (OBJ-1, 2, 3, 4, 6, 7), as the r1 ruling's Q3 requires. Increment B (OBJ-5, OBJ-8, the B70 writer) is written on top of row 120's code, which cleared Step 4 with conditions at 12:0xZ today (`1585255306986922058`; folded at `f3d627851`). Increment B gets its own Step 2 section later.
+- **This document covers increment A only** (OBJ-1, 2, 3, 4, 6, 7), as the r1 ruling's Q3 requires. Increment B (OBJ-5, OBJ-8, the B70 writer) is written on top of row 120's code, which cleared Step 4 with conditions at 12:0xZ today (`1585255306986922058`; folded at `f3d627851`). Increment B has its own Step 2 section, §12, written at `3fcec27d8`.
 - **Code ref read:** `a23ae3305` (clean tree apart from an untracked local launch file). Every `path:line` below is at that ref. The three writer files, `server/index.ts`, `operation-queue.ts`, `data-aggregator.ts` and the lifecycle-trace fence test are unchanged between `4fbc65f99` and `a23ae3305` (`git diff --stat` empty).
 - **KD-207 r4:** `outcome-neutral` (§7).
 - **`DEPLOY_WINDOWS`:** no row. Every verification is a unit test (§8).
@@ -207,3 +207,142 @@ Every hit is followed; test files are accounted as tests. **Entry points enumera
 The audit confirmed every gap the scope named. One price-snapshot saver writes some rows twice after a hiccup and can run two saves of the same data at once; seven of the eight save queues have no size limit until something has already gone wrong; and a restart can run long enough that the server is killed before its last steps, which happened once, on December 5.
 
 The plan: cap every queue when a row arrives and say so loudly when the cap is hit; make the snapshot saver remove rows only after they are saved and run one save at a time per queue; give the restart a fixed time budget, step by step, that adds up to less than the kill limit; count the rows that arrive after saving stops instead of losing them unseen; and make sure the warnings raised during a restart are actually sent. Two open reviews close with evidence and no code. Nothing here changes how the system trades.
+
+---
+
+## 12. INCREMENT B — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN (OBJ-5, OBJ-8, the B70 writer)
+
+- **Code ref read:** `3fcec27d8` (clean tree apart from the untracked local launch file). Increment A (`5bde55371`) and row 120 (`606eff6ca`) are both in it, so every `path:line` below is at `3fcec27d8`.
+- **Scope objectives:** OBJ-5 (scope lines 80-85), OBJ-8 (lines 112-116), r1 C-5 (line 195), r2 C-5 (line 210), the class re-examination (line 201).
+- **KD-207 r4:** `outcome-neutral` (§12.7). **`DEPLOY_WINDOWS`:** no row; every check is a unit test, and Step 7 reads the next restart's timing line as evidence, not as a window.
+
+### 12.0 Previously stated vs now
+
+- **PREVIOUSLY STATED (scope OBJ-5):** residue is "reported once to the outcome listeners as lost (so the two capture ledgers do not leave them `pending` forever)". **NOW:** that report alone changes only in-memory counters that die with the process. Neither ledger is closed at shutdown, so the minutes that hold the residue are never written at all (F-B4). The plan adds a shutdown close of both ledgers (P8) so the report reaches the database. **REASON:** F-B4, read at the ref.
+- **PREVIOUSLY STATED (B-NETEV-REFUSAL-INSTRUMENT P-4 comment, `archive-batch-writer.ts:298-300`):** on a failed chunk, "the failed chunk plus the unattempted rest of this flush are counted (and reported) as lost". **NOW:** only the failed chunk is lost; chunks never sent stay buffered for the next flush (P6). **REASON:** OBJ-8's rule (only a failure after a statement started may be counted lost) applies to rows that were never sent at all, and C-5's derived rule gives the finer-grained drop to the writer whose loss is permanent. P-4 decided how loss is COUNTED per chunk; the drop of the unsent rest was B70's original "log + drop" (`0dc7c470b` header), not a P-4 decision.
+- **PREVIOUSLY STATED (scope OBJ-5):** the loss cause is "a Step 2 decision". **NOW:** a new cause `shutdown` (§12.4 P7). Both ledgers already route any cause other than `overflow` to their lost-on-flush count, so no ledger column changes.
+- **PREVIOUSLY STATED (`SHUTDOWN_STEP_ENFORCEMENT.b70Drain`, `xstock-bar-availability.ts:492`):** "DECLARED: no B70 shutdown flush exists until increment B". **NOW:** enforced by P9. The 700 ms row and the 9,500 ms total are unchanged.
+
+### 12.1 What the audit found, in one paragraph
+
+The B70 writer has a stop function that flushes once (`archive-batch-writer.ts:345`), and it has never been called by production code: its 22 uses outside its own file are in two test files. Its timer ticks can overlap, and nothing tracks a flush in flight. Its insert goes through `pool.query`, so a connection-acquire timeout and a statement failure arrive as the same rejection and both drop rows that may never have been sent. In the last 30 days of the error log it reported no flush failure at all, so the loss this increment closes is the restart: up to one flush window, about 250 rows, sits in its buffers at any moment, and whatever its still-running timer has not flushed when the process exits is lost unreported. Reporting those rows as lost would not reach the database, because the two capture ledgers that listen for them write nothing at shutdown.
+
+### 12.2 The six sources read
+
+| # | source | read |
+|---|---|---|
+| 1 | Code at `3fcec27d8` | `archive-batch-writer.ts` (whole file), `server/index.ts:1712-1812` (the handler), `xstock-bar-availability.ts:455-495` (budget and enforcement tables), `ohlc-batch-writer.ts:1499-1600` (increment A's drain, for its shape), `refusal-capture.ts` (header, listener `:239-259`, enqueue status `:286-400`, close `:420-535`), `outcome-corpus-ledger.ts` (`:150-370`), the six producers, `server/db.ts:80-125` (pool), `node_modules/pg-pool/index.js:395-430` (3.7.0), `drizzle-orm/node-postgres/session.d.ts:13` (0.39.1). |
+| 2 | Logs and database | Staging error stream Nov 23 to Dec 23 (oldest archive `error__2026-11-24_00-01-14.log.gz`, first line `2026-11-23 00:00:13`): `[B70][ARCH] flush failed` 0 lines, `[B70][ARCH][OVERFLOW]` 0 lines; control `[B-DB-POOL-GUARD][POOL_MINUTE_V2]` 2,104 lines in today's file alone. The running build is `bf656884c`, where a slot timeout is reported through that same `flush failed` line. Last restart Dec 7 08:39Z (pm2 restart count 730), so no shutdown residue is observable in the retained out stream. Row rates and insert timings in §12.3 F-B2. |
+| 3 | System Impact Map | B70 inventory row 2 (`:2400`) and the refusal ledger writer note (`:2502`). **Gap:** row 2 says nothing about shutdown, single-flight or how the insert acquires its connection. Step 10 writes all three. |
+| 4 | System Manual | §23 "Graceful Shutdown" (`:8328`) and BUG-015 (`:8347`), which increment A's Step 10 already rewrites; "Writer pipeline". **Silent** on the B70 writer at shutdown and on the ledgers' last minute. Step 10 adds both. |
+| 5 | Batch reports and ledger | `BATCH_70_SCOPE`, `BATCH_70_PRE_AUDIT`, `BATCH_70_COMPLETION_REPORT`: no mention of shutdown. `#1034` 12-23 item (the fourth edge, `f919433b1`) is this objective's source. `B_OUTCOME_CORPUS_CAPTURE` and `B_NETEV_REFUSAL_INSTRUMENT` scope and pre-audit: no decision about the last minute or about unsent rows (grep for shutdown, restart, partial_minute, unattempted). `#1265` cites both ledger files and is unrelated (replay labels). |
+| 6 | Provenance | `git log -S stopArchiveBatchWriter --reverse`: introduced in `0dc7c470b` (B70 Step 3.2-3.6, 2026-05-05) as a flush-on-stop, mirroring the B74 writer, and never wired to a caller in any later commit (`server/index.ts` has no commit that ever contained the name). **So the intent was a flush at stop; the wiring was never done.** `bridge/canonical/`: consulted, no coverage (B70 postdates the corpus). |
+
+### 12.3 Findings
+
+**F-B1 — no shutdown flush, and no in-flight tracking (OBJ-5, r1 C-5).** `stopArchiveBatchWriter` (`:345`) clears the timer and fires one `flushTable` per buffer. Census: 22 type-aware uses in 3 files; the two outside its own file are `b-archive-flush-drain-order.test.ts` and `b-outcome-corpus-capture-p4-overflow.test.ts`, neither reached from a start file. The timer (`:332`) is the writer's only entry point, reached from `server/index.ts:1271` → `data-archive-bootstrap.ts:23`. Its tick is `setInterval(async …)` over `Promise.all` of every buffer (`:332-337`), so a tick that runs past 5 s overlaps the next, and two flushes of one table can run together; row 120's splice-after-slot (`:291`) keeps their rows disjoint but nothing says a flush is running. **Nothing clears the timer at shutdown either:** it keeps ticking through the handler's steps until `process.exit`, so rows enqueued before the last completed tick are written and the rest, plus any insert cut off mid-flight, are lost with no outcome reported to anyone.
+
+**F-B2 — the size of what a restart loses.** Rows written in the 10 minutes to about 17:45Z today: `signal_eval_archive` 19,414, `signal_eval_provenance` 8,439, `pair_scan_archive` 2,172, `switch_on_shadow_evidence` 456, `macro_feed_archive` 9, `exit_decision_archive` 2. That is about 254 rows per 5-second flush window across all tables (snapshot, single moment, not decision-grade). Insert timings from `extensions.pg_stat_statements` (accumulating since 2026-03-30): `signal_eval_archive` statements of about 581 rows mean 76.2 ms, max 25,885 ms; `pair_scan_archive` about 37 rows mean 28.1 ms, max 49,431 ms. So a normal drain of one buffer-load fits well inside a few hundred milliseconds, and the tail does not, which is why the drain reports residue rather than waiting.
+
+**F-B3 — an acquire timeout and a statement failure are indistinguishable today (OBJ-8, r2 C-5).** `insertChunk` (`:241-270`) ends in `db.execute(stmt)`, which runs `pool.query`. pg-pool 3.7.0 calls `this.connect(...)` first (`index.js:399`) and hands a connect error straight to the caller (`:400-402`); only after a client is in hand does it call `client.query` (`:417`) and `client.release(err)` (`:424`). Both errors then reach `flushTable`'s single catch (`:316-325`), which reports `drained.slice(written)` as `flush_failed`. The pool's acquire wait is `connectionTimeoutMillis: 10_000` (`db.ts`), longer than the writer's own 5 s slot wait (`:41`).
+
+**F-B4 — the capture ledgers write nothing at shutdown.** Both ledgers close a minute only after a 2-minute grace (`refusal-capture.ts:69`, `outcome-corpus-ledger.ts:68`), on an unref'd timer (`:529`, `:366`). Their stop functions (`:532`, `:369`) are called only by their own test reset functions (`:553`, `:387`); census finds no other caller. So at exit the last two or three minutes, including every row the drain would report lost, are never written. The refusal ledger's own contract (`:29-30`) is that "a missing row means the process was not running to write it", which is false for those minutes. Nothing reads them as complete, so this is a gap in what the ledgers record rather than a wrong number; but OBJ-5's reason for reporting residue to the listeners depends on it, so it is folded (§9.4 disposition 1: the current work depends on it). `REVIEWER:` line in §12.8.
+
+**F-B5 — intake after the drain starts.** The producers already handle a refused enqueue: `exit-decision-archiver.ts:132` records `not_enqueued`, `signal-eval-archiver.ts:626` returns it, `emitEvReject` returns `false` (`switch-on-evidence-sink.ts:115-122`). The refusal ledger's comment at `refusal-capture.ts:341` says `not_enqueued` means only "the writer refusing an unregistered table"; a shutdown refusal is a second meaning, so that comment and the System Manual line change with P6.
+
+**F-B6 — the shutdown slot and its failure mode.** The handler runs the B74 drain, sets `shutdownStep = 'shutdown-after-handoff'` (`server/index.ts:1741`), then the operation queues. Its catch logs `[SHUTDOWN-TIMING] failed`, records an xStock lifecycle failure and exits 1. A B70 step that throws would therefore be misread as an xStock failure, so the new step must never throw. The budget table already orders `b70Drain` between the handoff and the queues (`xstock-bar-availability.ts:467-475`).
+
+### 12.4 The plan (increment B). Every item names the finding it falls out of.
+
+**P6 — explicit acquire, one chunk per acquisition, single-flight (OBJ-8, r1 C-5) · from F-B1, F-B3**
+- `insertChunk` becomes: `const client = await pool.connect()` → splice ONE chunk (≤ 1,000 rows) from the buffer → `drizzle({ client }).execute(stmt)` → `client.release(err)` with the statement's error, exactly as pg-pool's own `query` does at `:424`. A rejection from `pool.connect()` is caught there, structurally, before any row leaves the buffer: nothing is spliced, nothing is reported, `acquireFailures` is counted and the flush stops. **No error-text arm** (r2 C-5): the catch is placed by phase, not by message.
+- `drizzle({ client })` keeps drizzle's own statement path, parameter handling and JSONB binding unchanged; `NodePgClient` accepts a checked-out client (`session.d.ts:13`).
+- A statement failure loses only its own chunk (`flush_failed`); chunks not yet spliced stay buffered (§12.0).
+- One flush per table at a time: `buf.flushing` is set for the length of a flush, a tick skips a table whose flush is running, and the drain awaits it. This is the `tickerInFlight` equivalent r1 C-5 asked for.
+- Row 120's 5,000-rows-per-slot bound stays for the timer path.
+- *Tests:* (i) `pool.connect` rejects on chunk 1 → every row still buffered, no lost outcome, `acquireFailures` = 1, the next flush writes each row once; (ii) the same rejection with a message that is NOT `timeout exceeded when trying to connect` → still kept (proves no text arm); (iii) a statement rejection carrying that exact message → `flush_failed` for that chunk only; (iv) a failure on chunk 1 of 3 → chunks 2 and 3 stay buffered; (v) two overlapping ticks never run two flushes of one table; (vi) mutation: moving the catch to wrap the statement fails (i).
+
+**P7 — the B70 shutdown drain (OBJ-5) · from F-B1, F-B2, F-B5**
+- New `drainArchiveBatchWriterForShutdown(deadlineAt)` in `archive-batch-writer.ts`, which never throws:
+  1. close intake: `enqueueArchiveRow` refuses, returns `false` and counts `refusedAtShutdown` per table;
+  2. clear the timer; await any flush in flight, bounded by the deadline;
+  3. flush every table one chunk per acquisition until its buffer is empty or `deadlineAt − 300 ms`, with no 5,000-row cap;
+  4. at that point mark the writer closed. A flush still waiting for a connection then splices nothing when it resumes, so a row still in the buffer is certain never to have been sent. Rows in a statement still running are INDETERMINATE (they may land), the same quantity increment A reports;
+  5. report every remaining row, buffered and in-flight, exactly once to the listeners with the new cause `shutdown`; after that, a late `written` or `lost` for that table is suppressed and counted (`lateAfterShutdownReport`), so no row gets two outcomes.
+- **Cause `shutdown`, not `flush_failed`:** the writer's own stats keep "a write failed" separate from "the process left first", and both ledgers count it as lost-on-flush through their existing else branch (`refusal-capture.ts:239-246`, `outcome-corpus-ledger.ts:168-187`), so their `complete` rule is unchanged.
+- **Judgement call for Langston (1):** in-flight rows are reported lost although they may land, so a ledger can over-state loss by at most one chunk per table, never under-state it. The page marks them indeterminate.
+- `stopArchiveBatchWriter` is deleted (rule 18): no production caller, and the drain is a superset. Its two test files move to the drain; state-write census: it wrote `flushTimer` (read by the start guard `:331`) and the buffers (read by stats and the flush), and the drain writes both. `DELETED_COMPONENTS_LOG` entry at Step 10.
+- *Tests:* (i) a 12,000-row backlog drains fully inside the deadline, nothing reported lost, no page; (ii) a held INSERT leaves a counted residue with exactly one lost outcome per residue row and none for written rows, and releasing the held INSERT after the report produces no second outcome; (iii) an enqueue after the drain starts returns `false` and is counted for its table; (iv) a connect still waiting at the stop point splices nothing when it resolves.
+
+**P8 — the capture ledgers close their open minutes at shutdown · from F-B4**
+- New `closeRefusalCaptureLedgerForShutdown(deadlineAt)` and `closeOutcomeCorpusLedgerForShutdown(deadlineAt)`: stop the timer, close every open minute (the current one marked `partial_minute`), and await the insert, bounded by the deadline. Both use the existing row builder and `ON CONFLICT DO NOTHING` insert, so the table shape does not change.
+- Called by P7 after the residue report, so the lost counts are in the rows they write.
+- **Known limit:** a restart inside the same minute makes the old process's last minute and the new process's first minute the same key; `ON CONFLICT DO NOTHING` keeps the first, so that minute holds the old half only. It still reads incomplete, never complete.
+- **Judgement call for Langston (2), the alternative:** drop P8 and narrow OBJ-5's wording to "reported to the in-memory counters only; the shutdown minutes are absent". P8 is recommended because without it the listener report in OBJ-5 has no durable effect.
+- *Tests:* (i) open minutes are written at shutdown with `partial_minute` on the last; (ii) the residue's lost count appears in the minute it was captured in; (iii) a held ledger insert returns by the deadline.
+
+**P9 — the handler step and the budget row · from F-B6**
+- `server/index.ts`, after `shutdownStep = 'shutdown-after-handoff'` and before `shutdownAllQueues`: `await drainArchiveBatchWriterForShutdown(shutdownStartedAt + budget.archiveDrainFlushes + budget.archiveDrainHandoff + budget.b70Drain)`, then `endStep('b70Drain')`.
+- An absolute deadline lets the step use time the earlier steps did not need, and can never end later than the sum of the rows before it.
+- Inside the 700 ms: flushes stop 300 ms before the deadline, listener report and ledger close run in the next 150 ms, and one page (raised only when residue > 0, dedupe `b70-archive-shutdown-residue`, resolve-only, naming refused, written-before-the-deadline, indeterminate and certain counts per table) is awaited until the deadline.
+- `SHUTDOWN_STEP_ENFORCEMENT.b70Drain` becomes the enforcing description; increment A's fence over the budget table is updated with it.
+- **Judgement call for Langston (3):** the drain runs after the B74 handoff, as the budget table orders it, not alongside the B74 flushes. Alongside would give B70 the 2,800 ms window but would compete with the B74 legs for connections in the one step whose failure is fatal. F-B2's normal load fits 400 ms.
+- *Tests:* (i) a drain whose insert throws still lets the handler reach `process.exit(0)`, not the failure trace; (ii) the timing line carries `b70Drain=`; (iii) the budget fence still sums to 9,500.
+
+### 12.5 Change-class, re-examined (scope line 201)
+
+Stays `non_architecture`. Increment B wires an existing, registered component into the existing shutdown owner, adds no table, no column, no scheduler and no new component, and bounds itself inside an existing budget row. It does change that component's lifecycle and its insert path, which is why the System Impact Map update is owed regardless (§12.9). Langston rules.
+
+### 12.6 Langston's increment B conditions, where each lands
+
+r1 C-5 (in-flight tracking is new code) → P6 single-flight + P7 step 2. r2 C-5 (structural catch, no text arm) → P6 and its tests (i)-(ii), (vi). Scope line 201 → §12.5.
+
+### 12.7 KD-207 r4 — outcome-neutral
+
+Streams: the six B70 tables and the two ledger tables. In normal running every stored row is unchanged. Content differs only (a) at shutdown, where rows are written or reported instead of vanishing and the ledgers gain their last minutes, and (b) after a failed statement, where unsent chunks are retried instead of dropped. No calibration cell reads a different value for a row that exists today.
+
+### 12.8 AUDIT AIDS RUN
+
+**Census and code search** — run at `3fcec27d8`, census header `CENSUS <symbol> at 3fcec27d8 (working tree)` for each; code search on the same tree (`git rev-parse HEAD` = `3fcec27d8d4bc4b9ae6fd0f2ccd2325edc3ec6bf`, only the untracked launch file). Output kept at the session scratchpad `census119incB.txt`.
+
+| symbol (`--file`) | census | code search, every hit | followed into |
+|---|---|---|---|
+| `stopArchiveBatchWriter` (B70 writer) | 22 uses, 3 files; entry `[setInterval] archive-batch-writer.ts:332`; reached `index.ts:1271` → `data-archive-bootstrap.ts:23`; 2 tests not reached | `:345` declaration; the rest in `b-archive-flush-drain-order.test.ts` and `b-outcome-corpus-capture-p4-overflow.test.ts` (tests) | F-B1, P7 deletion |
+| `startArchiveBatchWriter` | 3 uses, 3 files | `:330`; `data-archive-bootstrap.ts:21`, `:62`; one test | F-B1 |
+| `flushTable` | 2 uses, 1 file | `:272`, `:335` (tick), `:352` (stop) | F-B1, P6 |
+| `insertChunk` | 1 use, 1 file | `:241`, `:306` | F-B3, P6 |
+| `acquireSlot` | 1 use, 1 file | `:147`, `:278` | P6 |
+| `registerArchiveOutcomeListener` | 5 uses, 4 files | `:110`; `refusal-capture.ts:46`, `:259`; `outcome-corpus-ledger.ts:49`, `:187`; one test | F-B4, P7 |
+| `notifyLost` | 2 uses, 1 file | `:131`, `:221` (overflow), `:324` (flush) | P7 |
+| `enqueueArchiveRow` | 46 uses, 10 files | the six producers (exit `:110`, macro `:61`, pair-scan `:88`, signal-eval `:529`, `:597`, evidence sink `:95`, `:115`, `:141`) plus imports and tests | F-B5 |
+| `stopRefusalCaptureLedger` | 1 use, 1 file; entry `[setInterval] refusal-capture.ts:528` | `:532`, `:553` (test reset) | F-B4 |
+| `stopOutcomeCorpusLedger` | 1 use, 1 file; entry `[setInterval] outcome-corpus-ledger.ts:365` | `:369`, `:387` (test reset) | F-B4 |
+| `drainArchiveBuffersForShutdown` (`ohlc-batch-writer.ts`) | — | `index.ts:1736`; `:1514`; tests | F-B6 |
+
+Every hit is followed or marked as a test above. **Entry points enumerated first:** the B70 timer (`:332`) and the two ledger timers (`:528`, `:365`) are the only schedulers over these components; the shutdown is a signal listener, which census cannot see, and the listeners were enumerated by hand in increment A (F14). One scheduler per component, so no mutual-exclusion check beyond P6's single-flight.
+
+**History** (`node scripts/crew-tooling/history.mjs <path> --ref origin/migration/aws-supabase`, at `3fcec27d8`): B70 writer 7 commits, 4 batches (B70, B-NEW-53, B-NETEV-REFUSAL-INSTRUMENT, row 120), 0 unattributed; `server/index.ts` 197 commits, 48 batches, 127 unattributed; `xstock-bar-availability.ts` 21 commits, 3 batches; `refusal-capture.ts` 10 commits, 3 batches; `outcome-corpus-ledger.ts` 8 commits, 2 batches. Ledger rows citing the writer: `#1034`, `#1037`, `#1078`; citing the ledgers: `#1265` (unrelated).
+
+**Census "cannot see" lines, quoted:** "raw SQL strings (table and column names in sql`...` or text queries)" · "string-keyed access (obj[name], route strings, config keys, JSON)" · "dynamic import() with a computed path, require() of a computed path" · "JavaScript (.mjs/.js/.cjs) anywhere, and shell, Python and systemd files: none is in either TypeScript program. scripts/ holds most of the JavaScript, including the crew tooling itself" · "entry points not using .start / setInterval / cron.schedule / cron.createTask / cronRegistry.register (setTimeout chains, event listeners, queue consumers)".
+
+**The eight blind-spot lines:**
+1. **Two value lists agreeing:** `ArchiveLossCause` (`:94`) gains `shutdown`; the two listener mappings (`refusal-capture.ts:239-246`, `outcome-corpus-ledger.ts:168-187`) were read by hand and route it by their else branch. P6/P7 add no other list.
+2. **Literal copies of a list:** N/A — the B70 writer iterates its registered table map; no table name is repeated in a literal list in the changed code.
+3. **Properties and fields:** `buf.rows`, `buf.flushing` (new), `buf.slotTimeouts`, `buf.flushFailedRows` are fields the symbol modes cannot see; every write to `buf.rows` was found by hand (enqueue `:211-232`, flush `:291`, overflow `:220`).
+4. **Sibling producers of one label or panel:** the archive panel and the Drift Dashboard read `getArchiveStats` (`routes.ts:8936`, `drift-dashboard-aggregator.ts:893`); the new counters (`acquireFailures`, `refusedAtShutdown`, `lateAfterShutdownReport`) are added to the one stats object both read.
+5. **What a site means:** `not_enqueued` gains a second meaning (F-B5); residue splits into certain and indeterminate (P7 step 4).
+6. **Error paths:** the connect rejection, the statement rejection, the slot timeout and the handler's catch were read line by line (F-B3, F-B6).
+7. **A library's own behaviour:** pg-pool 3.7.0 `query` read at `index.js:395-430`; drizzle 0.39.1 client type read; the pool instrument wraps `pool.connect` (`db-pool-instrument.ts:216`), so the explicit connect is still measured, now labelled by the writer's own stack frame and no longer counted as `via_query`.
+8. **Files outside the TypeScript programs (`scripts/`):** the census output does not say it excludes `scripts/`; it does. No script calls the B70 writer or either ledger (checked by hand with `git grep` over `scripts/`).
+
+**Fresh reader:** `REVIEWER: claim-only · F-B4 (the ledgers write nothing at shutdown; a lost report would not reach the database) — what other states are consistent? · consistent, with three states added: the ledger ticks keep firing while the process is alive, so minutes older than the 2-minute grace can still close during the shutdown; the B70 timer is never cleared, so rows can still flush or be reported during the shutdown; and a restart inside a still-open minute gets a partial row holding only the new process's counts · re-derived y: the timer point is now in F-B1 and §12.1, the restart-minute point is P8's known limit, and the first does not change F-B4 (the current minute and the two before it are inside the grace).`
+
+### 12.9 Governance owed at Step 10 (increment B)
+
+System Impact Map (B70 inventory row 2: shutdown drain, single-flight, explicit acquire; both ledger entries: shutdown close and the partial last minute) · System Manual (§23 shutdown order gains the `b70Drain` step; "Writer pipeline" B70 paragraph; the refusal ledger's `not_enqueued` meaning) · `DELETED_COMPONENTS_LOG` (`stopArchiveBatchWriter`) · `RUNNING_ISSUES` (`#1034` fourth edge closed; `#1037` B70 shutdown-flush leg closed) · `CHANGES_AND_FIXES` · plan row 119.
+
+### 12.10 Plain language
+
+The audit confirmed that the archive saver that records every signal and exit decision was never told to save its last few seconds of rows when the server restarts, so each restart can lose up to about 250 rows. It also found that when the saver cannot get a database connection, it throws the waiting rows away even though they were never sent, and that the two counters which track lost rows forget their last couple of minutes at every restart.
+
+The plan: at restart, stop taking new rows, save what is waiting within a fixed 0.7-second slice, report anything left over once (and loudly), and have the two counters write their last minutes before the process ends. A failed connection keeps its rows for the next try instead of dropping them.
