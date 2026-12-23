@@ -8,7 +8,7 @@ echo "🔎 Starting Phase 31.H-Audit — verifying passive learning, endpoints, 
 
 # 🔐 Test user credentials
 TEST_USER_USERNAME="testuser123"
-TEST_USER_PASSWORD="[REDACTED-B-CREDENTIALS-PRIVATE-REPO]"
+TEST_USER_PASSWORD="SecurePass123!"
 
 echo "🔵 Logging in..."
 TOKEN=$(curl -s -X POST http://localhost:5000/api/auth/login \
