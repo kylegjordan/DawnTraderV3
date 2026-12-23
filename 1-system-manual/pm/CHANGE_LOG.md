@@ -1575,3 +1575,5 @@
 | 2026-12-23T15:27Z | plan | KD-183 drill taken off Dec 24, which goes to the first staging release; next Dec 28, then Jan 5 (Jan 5 pending Langston) | 1585317754469228554, slot-check 20261223T152350Z_CC-C | - |
 | 2026-12-23T15:38Z | plan | KD-183 drill dates final: Dec 28, Jan 4, Jan 5, first pass ends it; Dec 24 off | 1585320395102355478, 1585320536836280472 | - |
 | 2026-12-23T19:07Z | plan | NEW wait-fill overnight: row 107 Steps 1-2 offline, then rows 123 and 114 Step 1; OLD, ANALYST and INFRA stay on 101m, 119B/112/124b and P10/77. No order change for row 100. | Kyle 2026-12-23 19:02Z Desktop; PM 1585371261494886542 | - |
+| 2026-12-23T19:43Z | plan | INFRA wait-fill: B-CREDENTIALS-PRIVATE-REPO OBJ-2 offline to Step 5, return point set behind P10, 19c, 5h2 and 77 | Kyle 2026-12-23 19:02Z; KD-229; INFRA 1585381960816009290 | - |
+| 2026-12-23T20:04Z | plan | ANALYST wait-fill: row 124c B-NEWS-ALTDATA-LAYER Step 1 scope, offline, after the 124b audit; capture waits for Kyle on source and cost | KD-215, KD-207; Kyle 2026-12-23 19:02Z | - |

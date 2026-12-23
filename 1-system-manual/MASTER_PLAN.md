@@ -112,7 +112,7 @@ Status is as of 2026-12-06 ~20:40Z. EARLY = allowed by section 3. Each session w
 | Infra | `B-LANGSTON-TWO-WORKERS` | Step 9 | alert `12875bf3`, Dec 12 |
 | Infra | `B-AGENT-INVOKE-FAILURE-NOTICE` (KD-50) | Step 7 | its recorded trigger: restart proof on the next authorized natural Langston run |
 | Infra | `B-CONVERSATION-INDEX` (KD-88, KD-102, row 5b) | Step 2 | straight after 5h1 `B-MUTATION-ANCHOR-CHECK` closes, ahead of 19b `B-BIRTHCAP-OFF-GUARD`. Waits on the Langston/Coltrane cost figures (Infra measures them at resume, its census step), then Kyle's yes on those sources (row 5b); Kyle has not been asked yet. If Kyle has not answered by then, it stays parked and 19b goes first (Infra `1579162408167932136`, `1579164142244462643`) |
-| Infra | `B-CREDENTIALS-PRIVATE-REPO` (#1023) | OBJ-2 next | **OWED** — its old anchor closed 11-14 |
+| Infra | `B-CREDENTIALS-PRIVATE-REPO` (#1023) | OBJ-2, offline to Step 5 | wait-fill from 2026-12-23 behind P10, 19c, 5h2 and 77 (PM, KD-229); if interrupted, returns in the next wait of those four |
 | Infra | `B-CREW-ACCESS-HARDEN` | Step 9 | paused by Kyle 2026-10-16 |
 | Infra | `B-LANGSTON-CONTEXT` increment 2 | chunk 1 Step 7 / chunk 2 Step 3 | **OWED** — re-scope, partly overtaken |
 | Infra | `B-TOKEN-WATCH` extended analysis and enhancements | Step 7 | after live. Minimum capture and alerts continue under §2 and KD-146/154. |
