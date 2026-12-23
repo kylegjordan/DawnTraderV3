@@ -139,7 +139,7 @@ A VTS trade's open id *is* its signal id (`vts_open_trades.id = originalSignalId
 | **P4** | **OBJ-2, the scan-pass id.** **(a)** The FX5 scan pass mints one id at its start, passed by argument to every `capturePreFilterReject` call of that pass (`fx5-scanner.ts:1252`, `:1321-1323`; `market-scanner.ts:869-1048` via `collectAdaptiveBatch`, `fx5-scanner.ts:30`); `capturePreFilterReject` writes it at `gate_decision.scanPassId`. **(b)** `addSurvivors`/`addPatternSurvivors` stamp it on a NEW or re-added entry only (`active-filter-pool.ts:337-361`, `:371+`); the REB 2.2 skip branch (`:364-368`) is untouched. **(c)** The orchestrator copies the entry's id onto its `sqe` (`signal-orchestrator.ts:1471`) and `admitted` (`:2215`) rows. **(d) (amendment)** the VTS `admitted` rows write the open trade's id at `gate_decision.signalId` (`vts-runner.ts:3268`, `eval-cycle.ts:1312`). Field name `scanPassId` is the proposal; Langston may rename. | §3 |
 | **P5** | **Tests (fail today, pass after):** (a) `persistExits` with a VTS context writes `parent_open_trade_id` = the open id; a paper context writes NULL. (b) One scan pass through the family loop where the pair fails family A and passes family B: the `family_imf_*` row and the pool entry carry the same `scanPassId`, and the orchestrator's row for that entry carries it too (scope OBJ-2 VERIFY). (c) The REB 2.2 skip branch leaves an existing entry's id unchanged. (d) The VTS crypto and xStock admitted calls carry `gate_decision.signalId` = the trade id. Existing mocks per file; no database. | P2, P4 |
 | **P6** | **OBJ-3, three branches (C-5).** For (iii) at row 99a and (iv) at row 196a, the completion report records one of: **(a)** the owner's Step-7 result shows it fixed, quoted; **(b)** the owner's result shows it still broken ⇒ the member returns here (disposition 1); **(c)** the owner produced no gradable result by this batch's Step 11 (99a is parked behind the first staging release; 196a objective 7 is recorded UNGRADABLE in Langston's note while its plan row reads STEP 7, and CC-C owns reconciling that) ⇒ this batch closes with the member **explicitly carried**, named in the report's open-items list with its owner row and the event that grades it. It is never discharged by quoting a result that has not arrived. | C-5 |
-| **P7** | **(iii) routing** is final only after §5 Q1: crypto-only ⇒ it stays with row 99a; any non-crypto NULL population ⇒ that part folds back here as P7a, scoped at that point with its writer read. | Δ9, scope §2 (iii) |
+| **P7** | **(iii) routing — SETTLED by §5a:** crypto → row 99a, xStock → row 103 P3 (`43135352f`, which removes the hard-coded null). Nothing folds back; P6's branches run per owner. | Δ9, §5a |
 | **P8** | **(iv) hand-off post to CC-C** after this commit, one post: caller `:2711` and argument `:2724`, quoted; `atrProvenance` at `vts-runner.ts:1182` gives the split without a `> 0` threshold; key per sink `context->>'atrAtOpen'`; the 196a objective-7 status mismatch named once. | C-1, scope §2 (iv) |
 | **P9** | **Step 10:** System Impact Map (exit-replay writer: new column, its parent link; signal-eval archiver: the VTS admitted `signalId`), System Manual exit-replay section (`:12916`) and the signal-eval archive's stage-key text (which stage rows carry which key, per lane — the §3 table), `#617` (labels per C-3, closure at Step 11), `#173` (the new visibility, §2.4), `SPRINT_TO_LIVE_PLAN` row 114. | §2.4, §3 |
 
@@ -158,6 +158,35 @@ A VTS trade's open id *is* its signal id (`vts_open_trades.id = originalSignalId
 These are the only staging reads this step owes. None is needed to write the code in P1-P5. Q1 gates P7 only.
 
 ---
+
+### 5a. RESULTS — run 2026-12-23 ~20:55Z through `dt-sql --csv`, one at a time, under PM's permission (`20:34Z` message)
+
+- **Q3 — MATCHED.** `vts_TON_USD_morning_star_1779279209418`: 1 row in `vts_open_trades`, 0 in `exit_strategy_alternates.trade_id`. `vts_TEVA_USD_1785362036026`: 12 rows in alternates (one per variant), 0 in `vts_open_trades`. Alternates whose `trade_id` matches `^vts_[A-Z0-9]+_[A-Z0-9]+_[0-9]+$`: 439,788 of 440,136. So the `:953` template built them, and #617's two labels are swapped exactly as C-3 said.
+- **Q2 — MATCHED.** `module_constants` `data_lifecycle` / `vts_open_trades.closed_gc_retention_days` = `365` (`*`), set 2026-07-29 23:58Z by `b-trade-record-retention-leg1`. (The first attempt named non-existent columns and was refused by the database; no login failure, `dt-sql --status` OK.)
+- **Q1 — EXPECTATION FAILED, and the cause is read from the code.** `vts_open_trades.context`, all rows, by window × class × shadow (`opened_at`):
+
+| window | class | shadow | rows | key present | key null | key a number |
+|---|---|---|---|---|---|---|
+| last 14 d | crypto | no | 679 | 679 | 679 | 0 |
+| last 14 d | crypto | yes | 3,307 | 0 | 0 | 0 |
+| last 14 d | xStock | no | 3,554 | 3,554 | 3,554 | 0 |
+| last 14 d | xStock | yes | 4,074 | 0 | 0 | 0 |
+| older | crypto | no | 13,914 | 9,293 | 9,293 | 0 |
+| older | crypto | yes | 190,737 | 0 | 0 | 0 |
+| older | xStock | no | 27,368 | 22,833 | 22,833 | 0 |
+| older | xStock | yes | 61,917 | 0 | 0 | 0 |
+
+  **No row in the table carries a number.** The instrument sees the key (positive control: 35,038 rows with it present), so the zero is the writer, not the read. The serving checkout is `bf656884c` (staging reflog, newest reset 2026-12-07). At that commit:
+  - xStock writes `realDiAtOpen: null` hard-coded (`eval-cycle.ts:1229` at `bf656884c`, under the comment *"xStock has NO real-DI source today"*);
+  - crypto writes `propagatedDi ?? null` (`vts-runner.ts:2652` at `bf656884c`).
+  
+  The repairs are both built and both parked before Step 6:
+  - **xStock** — row 103 `B-OUTCOME-CORPUS-CAPTURE` P3 (A14), `43135352f`, which replaced the hard-coded null with `laneRealDi`;
+  - **crypto** — row 99a `B-VTS-CRYPTO-DI-CARRY`.
+  
+  Shadow rows never carry the key. Exit archive cross-check, last 14 days of `exit_decision_archive` `source LIKE 'vts%'`: 0 of 574 crypto and 0 of 2,090 xStock snapshots contain the text `realDiAtOpen`, because the exit carry is also row 103 (P4a). ⇒ **The "3,685" is the crypto non-shadow population of some earlier window.** It sits within the 9,293 + 679 crypto rows above, since every non-shadow row with the key is null. My expected answer, built on C-4's row-99a figure for xStock (4,246 of 4,267), could not have come from this field at the serving commit. That figure belongs to a different object, which is not chased here.
+  
+  ⇒ **Routing, not as pre-registered:** P7's rule said a non-crypto NULL population folds back here. It does not, because its writer is already repaired in row 103. **(iii) now has two owners: crypto → row 99a, xStock → row 103 P3.** P6's three branches apply to each, so this batch quotes both Step-7 results. A failed expectation is recorded as failed, with the routing change stated, not re-labelled as a match.
 
 ## 6. KD-207 r4, OBSERVATION, STEP 6, EDGE-FINDING METHOD
 
