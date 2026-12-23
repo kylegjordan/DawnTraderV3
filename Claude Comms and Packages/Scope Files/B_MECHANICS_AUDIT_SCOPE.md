@@ -2,13 +2,13 @@
 
 change-class: architecture
 
-**r1, APPROVED by Langston 2026-12-23 (`1585139230517235854`) with four Step-2 conditions, folded below in §8 · owner CC-A (OLD Claude) · reviewer Langston (Coltrane named on the plan row; off at drafting).**
+**r2 · r1 APPROVED by Langston 2026-12-23 (`1585139230517235854`) with four Step-2 conditions, folded below in §8; r2 amends §3 and §4 for a pinned first pass, PROCEED WITH CONDITIONS (`1585144488420970668`), folded in §4 · owner CC-A (OLD Claude) · reviewer Langston (Coltrane named on the plan row; off at drafting).**
 **Plan row:** `SPRINT_TO_LIVE_PLAN.md` row 101m — *"#522 + #235(a) — the mechanics audit (KD-22)"*. This scope names it `B-MECHANICS-AUDIT`.
 **Source ref for every citation:** `origin/migration/aws-supabase` at `3e5755e13` unless stated.
-**Placement and limits (PM, 2026-12-23 03:23Z; MASTER_PLAN §2 OLD item 6; slot check `1-system-manual/pm/slot-checks/20261223T032124Z_CC-A_old-wait-fill-after-row-185-parks-at-ste.md`):** Step 1 only, offline, started EARLY under KD-215 (`pm/DECISIONS.md:239`; MASTER_PLAN §1 item 4 lists `101m` on the early-start list). **The audit itself (Step 2 onward) waits until every other row-100 predecessor is live and verified** — the freeze point defined in §4. No staging deploy, restart or heavy database read from this batch; nothing on staging 14:30–15:30 UTC today (KD-183 drill).
+**Placement and limits (PM, 2026-12-23 03:23Z; MASTER_PLAN §2 OLD item 6; slot check `1-system-manual/pm/slot-checks/20261223T032124Z_CC-A_old-wait-fill-after-row-185-parks-at-ste.md`):** Step 1 only, offline, started EARLY under KD-215 (`pm/DECISIONS.md:239`; MASTER_PLAN §1 item 4 lists `101m` on the early-start list). **r2 (PM 04:00Z; Langston `1585144488420970668`):** the code-reading legs start now as a **first pass pinned at one ref**, and the live-dependent legs and every verdict wait for the **freeze point** (§4). KD-215 sets no step limit; the Step-1-only boundary was PM's placement, so moving it needs no Kyle slot (`CHANGE_LOG:1024`, `MASTER_PLAN:14`, `:35`). No staging deploy, restart or heavy database read from this batch; nothing on staging 14:30–15:30 UTC today (KD-183 drill).
 
 ## PREVIOUSLY STATED vs NOW
-None — first revision.
+- **PREVIOUSLY STATED (r1 §3, §4):** the census aids do not run now, and the whole audit starts at the freeze. **NOW (r2):** a first pass of the code-reading legs runs at the pin, with the census aids run at the pin; the freeze pass is still a full pass. **REASON:** the freeze needs about 35 row-100 predecessors live, and a fault found now can be fixed before row 100 instead of delaying it (PM 04:00Z; Langston `1585144488420970668`).
 
 ## 0. What this batch is for
 
@@ -106,13 +106,30 @@ No prior catch audit exists that the inventory could find. Searched for "catch a
   - Part I chapters 1–3 (math and scoring, strategies, scanning);
   - Part II chapters 4–5 (risk and execution);
   - Chapter 12, the AMR.
-- **Census aids** (`code-refs.mjs`, `census.mjs`, `history.mjs`) run at Step 2 against the freeze ref, per KD-118. They do not run now: the code will move before the freeze.
+- **Census aids** (`code-refs.mjs`, `census.mjs`, `history.mjs`), per KD-118: run at the **pin** for the first pass, and **again in full at the freeze ref**, never as a diff (§4). Every count carries its ref and the instrument beside it.
 
 ## 4. When the audit runs, and what is re-read then
 
+**Two passes. The freeze pass is a full pass; the pin buys a head start on the reading, not a reduction in the freeze obligation** (Langston, `1585144488420970668`).
+
+**First pass — at the pin `8c8b46bf6ca88ab29d0cc719d508b5a646192ded`, offline, starting now.**
+- **In it:** OBJ-1 enumeration (entry points first) with location, what each gate checks, class, the cited decision, and record-status (recorded / unrecorded / undocumented, a document property); OBJ-2 sweep; OBJ-4 catch census; OBJ-5 hop trace with each hop's absent-input behaviour.
+- **Withheld until the freeze — verdicts at both ends:** "designed and working" **and** "dead" (a `dead` verdict is live-dependent and invites a rule 18 removal); every OBJ-5 hop verdict is provisional; OBJ-3; every live firing count; the AMR flag-state read (C2).
+- **OBJ-4 runs the census aid at the pin, or it does not run.** A hand-rolled catch sweep under-counts `void f()`, bare `.then`, `allSettled`, async IIFEs and handler bodies. Every first-pass count carries the pin sha and the instrument; a bare number is not admissible later.
+- **Langston's four OBJ-4 seed rows (§8) are re-cited at the pin with the line's text quoted, not an offset.**
+- **A fix-on-find is read at the branch head at the moment of the fix, never at the pin.** The row-100 predecessors are live work on this pipeline, so a pinned read is a carried value by then. C4 and the outcome-bearing-before-row-100 rule stand unchanged.
+- **C3's open row goes live with the first code-bearing push** and must cover the whole gap to the freeze, not a few hours.
+
 **Freeze point:** every row-100 prerequisite other than this row is live and verified on staging. Row 100 lists about 35 of them by id (`SPRINT_TO_LIVE_PLAN.md:449`), with rows 99 and 121 ahead of this row under KD-207 r4. PM confirms the freeze and gives the start.
 
-**At the freeze, re-read at the then-current ref before any finding counts** (code will have changed since this scope):
+**Freeze pass — what the pin does and does not save:**
+- **(a) Re-run the entry-point enumeration and the census aids IN FULL at the freeze ref, never as a diff.** A new file or scheduler is invisible to a diff of old files.
+- **(b) Reconcile the pin hop map and the freeze hop map as sets, and state both counts.** A file on the freeze map only gets a full first read, no diff. A file on the pin map only is a **finding** (a path left the active set), never a quiet drop.
+- **(c) Before any diff, assert the pin is an ancestor of the freeze ref** (`git merge-base --is-ancestor`). If it is not, the diff is void and every hop-map file is re-read in full.
+- **(d) For files on both maps:** `git diff <pin>..<freeze>` read hunk by hunk; each first-pass row re-confirmed or re-graded, with a PREVIOUSLY STATED / NOW block; every row whose citation moved is re-cited at the freeze ref.
+- **(e) Then the withheld legs and verdicts run.**
+
+**Also re-read at the freeze ref, in full, before any finding counts:**
 1. every file on the hop map — the full list is built at Step 2 by entry-point enumeration, not from this scope;
 2. the System Impact Map and System Manual sections in §3;
 3. `SQE_CANONICAL_GATES` and every other gate list the census compares against;
