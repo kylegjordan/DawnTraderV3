@@ -102,11 +102,18 @@ describe('R1 lifecycle trace', () => {
     expect(SHUTDOWN_STEP_BUDGET_MS.ringFlush).toBe(RING_SHUTDOWN_FLUSH_TIMEOUT_MS);
     // The queue loop tests the elapsed time after each 100 ms sleep, so its row is the wait plus one poll.
     expect(SHUTDOWN_STEP_BUDGET_MS.operationQueues).toBe(OPERATION_QUEUE_SHUTDOWN_WAIT_MS + 100);
-    // Every row says how it is held, and exactly two have no mechanism: the fence on the sum is not proof the
-    // budget holds end to end for those two.
+    // Every row says how it is held, and exactly one has no mechanism at all: the fence on the sum is not proof the
+    // budget holds end to end for it. Row 119 increment B moved b70Drain from DECLARED to enforced-with-a-declared-leg.
     expect(Object.keys(SHUTDOWN_STEP_ENFORCEMENT).sort()).toEqual(Object.keys(SHUTDOWN_STEP_BUDGET_MS).sort());
     const declared = Object.entries(SHUTDOWN_STEP_ENFORCEMENT).filter(([, v]) => v.startsWith('DECLARED')).map(([k]) => k).sort();
-    expect(declared).toEqual(['b70Drain', 'synchronousStopsAndTrailingStates']);
+    expect(declared).toEqual(['synchronousStopsAndTrailingStates']);
+    // Row 119 P9: the B70 drain's named reserves partition its row exactly (250 ms of chunk starts at worst, then
+    // 150 ms for a running statement to land, 150 ms for the ledger close, 150 ms for the page). MUTATION: change any
+    // reserve without the row and this fails.
+    const b70 = await import('../../services/data-archive/archive-batch-writer.js');
+    expect(b70.B70_CHUNK_STOP_RESERVE_MS).toBe(b70.B70_STATEMENT_LANDING_MS + b70.B70_LEDGER_CLOSE_RESERVE_MS + b70.B70_PAGE_RESERVE_MS);
+    expect(SHUTDOWN_STEP_BUDGET_MS.b70Drain - b70.B70_CHUNK_STOP_RESERVE_MS).toBe(250);
+    expect([b70.B70_STATEMENT_LANDING_MS, b70.B70_LEDGER_CLOSE_RESERVE_MS, b70.B70_PAGE_RESERVE_MS]).toEqual([150, 150, 150]);
     // B-ARCHIVE-WRITER-LIFECYCLE Step 4 C-2: the flushes row is enforced for its legs but DECLARED for its page leg
     // (a synchronous alert-store write no race can preempt). MUTATION: drop that half of the string and this fails.
     const withDeclaredLeg = Object.entries(SHUTDOWN_STEP_ENFORCEMENT).filter(([, v]) => v.includes('DECLARED')).map(([k]) => k).sort();

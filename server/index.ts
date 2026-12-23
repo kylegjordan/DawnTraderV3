@@ -1740,6 +1740,14 @@ installUnhandledRejectionBackstop();
       console.log('[B-XSTOCK-BAR-AVAILABILITY][SHUTDOWN] archive handoff persisted');
       shutdownStep = 'shutdown-after-handoff';
 
+      // B-ARCHIVE-WRITER-LIFECYCLE row 119 P9 (OBJ-5): the B70 archive writer's drain, its capture ledgers' close and its
+      // residue page, after the xStock handoff (not alongside the B74 flushes, whose step exits 1 on a miss). The deadline
+      // is absolute, so this step can use time the earlier steps did not need and never ends later than their sum plus
+      // its own row. It never throws: a throw here would be logged as an xStock lifecycle failure.
+      const { shutdownDataArchive } = await import('./startup/data-archive-bootstrap.js');
+      await shutdownDataArchive(shutdownStartedAt + budget.archiveDrainFlushes + budget.archiveDrainHandoff + budget.b70Drain);
+      endStep('b70Drain');
+
       // Phase 41F: Shutdown operation queues
       const { shutdownAllQueues } = await import('./utils/operation-queue.js');
       await shutdownAllQueues(OPERATION_QUEUE_SHUTDOWN_WAIT_MS);

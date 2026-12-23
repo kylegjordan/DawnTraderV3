@@ -28,7 +28,8 @@
  * `pending_at_close`. A minute is COMPLETE only when every attempt was written (or, at the merge site, deliberately
  * skipped), nothing was lost or pending, the kill switch never turned one away, and the process was up all minute.
  * A row is written for every site every minute, zero minutes included, so a MISSING row means one of four things:
- * the process was not running to write it; its rows could not be built (counted in `ledgerRowsLost`, logged as
+ * the process was not running to write it (since row 119 P8 the minutes still open at a shutdown are written then, the
+ * last as `partial_minute`); its rows could not be built (counted in `ledgerRowsLost`, logged as
  * LEDGER_BUILD_FAILED); its ledger insert failed (counted in `ledgerRowsLost`, logged as LEDGER_WRITE_FAILED, not
  * retried); or its insert never settled, which is counted nowhere. A row already present for that minute and site is
  * left as it was (ON CONFLICT DO NOTHING) and counted in `ledgerRowsDuplicate`, not in `ledgerRowsWritten`.
@@ -46,7 +47,13 @@
  */
 import { sql } from 'drizzle-orm';
 import { db } from '../../db.js';
-import { registerArchiveOutcomeListener, type ArchiveRow, type ArchiveLossCause } from './archive-batch-writer.js';
+import {
+  registerArchiveOutcomeListener,
+  untilDeadline,
+  DEADLINE_REACHED,
+  type ArchiveRow,
+  type ArchiveLossCause,
+} from './archive-batch-writer.js';
 
 export type OutcomeCorpusSite = 'EXIT_ARCHIVE_VTS' | 'EXIT_ARCHIVE_ENGINE' | 'CLOSED_TRADE_MERGE';
 export const OUTCOME_CORPUS_SITES: readonly OutcomeCorpusSite[] = [
@@ -109,6 +116,10 @@ let lateOutcomes = 0;
 let ledgerRowsLost = 0;
 let unplaceableOutcomes = 0;
 let ledgerRowsDuplicate = 0;
+/** Row 119 P8: set by the shutdown close; a minute that had not ended by then is written as `partial_minute`. */
+let shutdownAtMs: number | null = null;
+/** Row 119 P8: shutdown closes whose ledger insert did not settle inside its reserve. */
+let shutdownCloseMissed = 0;
 
 function minuteStart(ms: number): number {
   return Math.floor(ms / MINUTE_MS) * MINUTE_MS;
@@ -282,7 +293,9 @@ export function buildOutcomeLedgerRows(minuteMs: number): LedgerRow[] {
   const bySite = minutes.get(minuteMs);
   return OUTCOME_CORPUS_SITES.map((site) => {
     const c = bySite?.get(site) ?? emptyCounters();
-    const partial = ledgerStartedAtMs !== null && minuteMs < ledgerStartedAtMs;
+    const partial =
+      (ledgerStartedAtMs !== null && minuteMs < ledgerStartedAtMs) ||
+      (shutdownAtMs !== null && minuteMs + MINUTE_MS > shutdownAtMs);
     const pending =
       site === 'CLOSED_TRADE_MERGE'
         ? Math.max(0, c.attempted - c.skippedEmpty - c.written - c.lostWrite)
@@ -371,6 +384,53 @@ export function stopOutcomeCorpusLedger(): void {
   ledgerTimer = null;
 }
 
+/**
+ * B-ARCHIVE-WRITER-LIFECYCLE row 119 P8: the twin of `closeRefusalCaptureLedgerForShutdown` — stop the tick, write
+ * every minute still open (the current one `partial_minute`), and race the insert against `deadlineAt`, resolving on a
+ * miss and counting `shutdownCloseMissed`. Never throws. Same known limit on a same-minute restart.
+ */
+export async function closeOutcomeCorpusLedgerForShutdown(deadlineAt: number, nowMs: number = Date.now()): Promise<void> {
+  try {
+    stopOutcomeCorpusLedger();
+    if (nextMinuteToClose === null) return;
+    shutdownAtMs = nowMs;
+    const last = minuteStart(nowMs);
+    const rows: LedgerRow[] = [];
+    for (let m = nextMinuteToClose; m <= last; m += MINUTE_MS) {
+      try {
+        rows.push(...buildOutcomeLedgerRows(m));
+      } catch (err) {
+        ledgerRowsLost += OUTCOME_CORPUS_SITES.length;
+        console.error(
+          `[B-OUTCOME-CORPUS-CAPTURE][LEDGER_BUILD_FAILED] minute_ms=${m}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+      minutes.delete(m);
+      nextMinuteToClose = m + MINUTE_MS;
+    }
+    if (rows.length === 0) return;
+    const write = writeLedgerRows(rows).then(
+      (n) => {
+        ledgerRowsWritten += n;
+        ledgerRowsDuplicate += rows.length - n;
+      },
+      (err) => {
+        ledgerWriteFailures++;
+        ledgerRowsLost += rows.length;
+        console.error(
+          `[B-OUTCOME-CORPUS-CAPTURE][LEDGER_WRITE_FAILED] shutdown close: ${rows.length} row(s): ${err instanceof Error ? err.message : String(err)}`,
+        );
+      },
+    );
+    if ((await untilDeadline(write, deadlineAt)) === DEADLINE_REACHED) {
+      shutdownCloseMissed++;
+      console.error(`[B-OUTCOME-CORPUS-CAPTURE][SHUTDOWN_CLOSE_MISSED] ${rows.length} ledger row(s) still in flight at the deadline`);
+    }
+  } catch (err) {
+    console.error(`[B-OUTCOME-CORPUS-CAPTURE][SHUTDOWN_CLOSE_ERROR] ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 export function getOutcomeCorpusLedgerStats(): {
   ledgerRowsWritten: number;
   ledgerWriteFailures: number;
@@ -379,8 +439,18 @@ export function getOutcomeCorpusLedgerStats(): {
   unplaceableOutcomes: number;
   ledgerRowsDuplicate: number;
   openMinutes: number;
+  shutdownCloseMissed: number;
 } {
-  return { ledgerRowsWritten, ledgerWriteFailures, ledgerRowsLost, lateOutcomes, unplaceableOutcomes, ledgerRowsDuplicate, openMinutes: minutes.size };
+  return {
+    ledgerRowsWritten,
+    ledgerWriteFailures,
+    ledgerRowsLost,
+    lateOutcomes,
+    unplaceableOutcomes,
+    ledgerRowsDuplicate,
+    openMinutes: minutes.size,
+    shutdownCloseMissed,
+  };
 }
 
 export function _resetOutcomeCorpusLedgerForTests(): void {
@@ -392,6 +462,8 @@ export function _resetOutcomeCorpusLedgerForTests(): void {
   ledgerWriteFailures = 0;
   ledgerRowsWritten = 0;
   lateOutcomes = 0;
+  shutdownAtMs = null;
+  shutdownCloseMissed = 0;
   ledgerRowsLost = 0;
   unplaceableOutcomes = 0;
   ledgerRowsDuplicate = 0;

@@ -469,7 +469,7 @@ export const SHUTDOWN_STEP_BUDGET_MS = {
   archiveDrainFlushes: 2_800,
   /** The xStock writer handoff record, its own slice so the flushes cannot starve it (Step 2 C-2). */
   archiveDrainHandoff: 500,
-  /** The B70 archive writer's shutdown flush. Reserved now so the sum is honest; increment B spends it. */
+  /** The B70 archive writer's shutdown drain, its capture-ledger close and its residue page (row 119 increment B). */
   b70Drain: 700,
   /** The two operation queues: a 200 ms wait, polled every 100 ms and tested after the sleep (Step 2 C-7). */
   operationQueues: 300,
@@ -489,7 +489,9 @@ export const SHUTDOWN_STEP_ENFORCEMENT: Readonly<Record<keyof typeof SHUTDOWN_ST
     + '(140-166 ms measured on the 11 MB store, Step 4 C-2, and growing with it) that no race can preempt, so a page '
     + 'can run past ARCHIVE_PAGE_RESERVE_MS into the handoff slice; the stderr RETAINED line is written before it',
   archiveDrainHandoff: 'ENFORCED: the handoff record is raced against its own deadline; a miss throws',
-  b70Drain: 'DECLARED: no B70 shutdown flush exists until increment B',
+  b70Drain: 'ENFORCED (flush legs and ledger close): absolute deadline passed into the B70 drain, every await raced '
+    + '(slot, connect, statement, in-flight flush, ledger insert); DECLARED (page leg): the alert-store write is '
+    + 'synchronous and cannot be pre-empted',
   operationQueues: 'ENFORCED: shutdownAllQueues(OPERATION_QUEUE_SHUTDOWN_WAIT_MS)',
   aggregatorFlush: 'ENFORCED: the aggregator races its final flush and resolves on a miss',
   synchronousStopsAndTrailingStates: 'DECLARED: synchronous calls, nothing can bound them',
