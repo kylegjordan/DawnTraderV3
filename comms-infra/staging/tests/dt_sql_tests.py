@@ -15,9 +15,9 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import select
 import shutil
 import signal
-import socket
 import stat
 import subprocess
 import sys
@@ -534,14 +534,16 @@ else:
     mk, mk2 = mkcert("srv"), mkcert("other")
     check("test certificates made (server's, and an unrelated one for the wrong-CA control)",
           mk.returncode == 0 and mk2.returncode == 0, (mk.stderr[-200:], mk2.stderr[-200:]))
-    s = socket.socket()
-    s.bind(("127.0.0.1", 0))
-    port = s.getsockname()[1]
-    s.close()
     count = os.path.join(work, "count.txt")
-    srv = subprocess.Popen([sys.executable, FAKEPG, str(port), os.path.join(work, "srv-c.pem"),
-                            os.path.join(work, "srv-k.pem"), count])
-    time.sleep(1)
+    # B-CI-SPLIT-SLOW-TESTS P-7a: the server binds port 0 and announces the port it got, so concurrent mutant copies
+    # cannot race for one port, and no blind sleep is needed. A dead or silent server is a FAIL row on stdout (the only
+    # channel the mutation harness collects), never a traceback that would read there as a kill.
+    srv = subprocess.Popen([sys.executable, FAKEPG, "0", os.path.join(work, "srv-c.pem"),
+                            os.path.join(work, "srv-k.pem"), count], stdout=subprocess.PIPE, text=True)
+    line = srv.stdout.readline().strip() if select.select([srv.stdout], [], [], 15)[0] else ""
+    check("the fake server is listening and announced its port (bound 0, one stdout line within 15 s)",
+          line.isdigit() and int(line) > 0, (line, srv.poll()))
+    port = int(line) if line.isdigit() else 0
 
     def attempt(ca, name):
         reset("ok")

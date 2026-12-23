@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """A fake Postgres server that REJECTS every password, counting connection attempts.
 
-Usage: fakepg.py <port> <certfile> <keyfile> <countfile>
+Usage: fakepg_server.py <port> <certfile> <keyfile> <countfile>
+Pass port 0 to let the kernel choose: once listening, the server prints the bound port as its ONE stdout line
+(B-CI-SPLIT-SLOW-TESTS P-7a), so a caller never has to pick a port and race another process for it.
 Speaks just enough of the protocol: answers an SSLRequest with 'S' and wraps TLS, reads the StartupMessage,
 asks for a cleartext password, then sends FATAL 28P01 "password authentication failed". Each accepted TCP
 connection appends one line to <countfile> ("ssl" or "plain"). Local only (127.0.0.1)."""
@@ -69,6 +71,7 @@ srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 srv.bind(("127.0.0.1", port))
 srv.listen(8)
+print(srv.getsockname()[1], flush=True)  # listening before it is announced: the caller may connect at once
 while True:
     c, _ = srv.accept()
     threading.Thread(target=handle, args=(c,), daemon=True).start()
