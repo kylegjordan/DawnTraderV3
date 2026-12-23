@@ -28,3 +28,5 @@ Code: pin 8c8b46bf6ca88ab29d0cc719d508b5a646192ded. Readers: A (`OBJ4_L1_READER_
 | L20 | services/active-engine-service.ts:1781 | LOG-ONLY (handled arm, rule a) | AGREE | own body (rule a or the handler itself) |  |
 
 20 rows · AGREE 20 · RULED 0 · walked by reader search alone 16, all 16 re-walked 2026-12-23: 11 confirmed all the way, 2 up to an anonymous callback (L09, L19), 3 not walkable (L14, L15, L17).
+
+**COUNTED reader census:** the value-readers for this chunk's COUNTED rows (L10, L11, L12) are named in `OBJ4_L2_SETTLED.md`, last paragraph (Langston `1585231530907799643`).
