@@ -36,14 +36,16 @@ The four rows in the table, inside their windows, while crypto is still updating
 ## Rules for the crew
 1. No xStock drill, live-price read or graded observation from Thu Dec 24 18:00Z to Mon Dec 28 14:45Z, or from Fri Jan 1 01:00Z to Mon Jan 4 14:45Z. **Exception (PM, Dec 23 15:27Z):** the registered KD-183 drill on Mon Dec 28 and Mon Jan 4, 14:35 to 15:25Z, preflight included. It waives this calendar rule only: every drill gate, the NO-GO volume test included, still applies, and rule 2 still binds the result.
 2. Any study, calibration read or observation window that covers those hours says so beside its result.
-3. Up to 91 open VTS xStock trades reach their 7-day limit between Dec 24 22:00Z and Dec 26 01:00Z and may close with no price. Those closes are kept out of outcomes; count them, do not treat them as losses.
+3. About 87 open VTS xStock trades (ANALYST re-count Dec 23, was 91; some close at stops or targets first) reach their 7-day limit between Dec 24 22:00Z and Dec 26 01:00Z and close with no price. Each is archived and kept out of outcomes; count them, do not treat them as losses. Their `vts-unpriced-close-` warnings (xStock only) are held too (PM 1585332173102260487).
 
 ## Owners and times
 | item | owner | by |
 |---|---|---|
-| temporary hold on Discord delivery of the listed alarm families only; alarms still recorded; on and off times fixed; Langston clears it first | Infra Claude | in place by Thu Dec 24 17:30Z |
-| confirm the families, windows and the 91 time-limit trades | ANALYST Claude | Thu Dec 24 10:00Z, after today's booked work |
+| temporary hold on Discord delivery of the listed alarm families only; alarms still recorded; on and off times fixed; Langston clears it first | Infra Claude | installed by Thu Dec 24 17:30Z, on at 18:00Z; feed families off Mon Dec 28 01:45Z, VTS families off 15:30Z (same times Jan 4) |
+| confirm the families, windows and the time-limit trades | ANALYST Claude | DONE Dec 23 16:22Z (1585331675406016663): families unchanged in both release candidates; prices return at 01:15Z as measured, so missing at 01:45Z is a real alarm |
+| close the `xstock-equity-feed-stall` row on measured returning prices (at least 150 symbols a minute for 10 straight minutes, crypto alive); an open row blocks a new stall alarm | ANALYST Claude, Langston backup 02:00Z | Mon Dec 28 and Mon Jan 4, 01:25Z to 01:45Z |
+| resolve the held `vts-unpriced-close-` rows, each against its `time_stop_unpriced` archive row (all 22 past rows were resolved by hand; left open they all arrive when the hold ends) | ANALYST Claude | Mon Dec 28 and Mon Jan 4, 01:45Z to 14:30Z; fresh count Dec 31. About 101 rows, not 87: build the list from alert keys, `_twin` ones included; resolve only, never ack; read each row back. Five scheduled staging alerts carry it, keys `kd262-holiday:` (Dec 28 01:45Z sweep, 02:00Z Langston backup, Dec 31 10:00Z recount, Jan 4 01:45Z and 02:00Z; ANALYST 1585344648149340261) |
 | remove the hold and prove alarms deliver again | Infra Claude | Mon Dec 28, after 15:30Z (after the drill hour); same for Mon Jan 4 |
 | the same for New Year | Infra Claude | on by Thu Dec 31 21:00Z, off Mon Jan 4 |
 | watch: crypto alive, no real alarm hidden | PM Claude | hourly, and at 18:30Z Dec 24, 15:00Z Dec 25, 15:00Z Jan 1 |
-| watch, by hand in the alert file while the hold is on: new crypto `no-trigger-vts-` rows (the hold cannot tell crypto from xStock in this family; 319 of 2,036 past rows were crypto) and how long each alarm tick takes (over 5 min: INFRA takes the hold off) | PM Claude | every hourly check inside a hold window |
+| watch, by hand in the alert file while the hold is on: new crypto `no-trigger-vts-` rows (the hold cannot tell crypto from xStock in this family; 319 of 2,036 past rows were crypto) and whether `/var/log/dawntrader/kd262-alert-hold.tripped` exists on staging (written when an alarm tick runs past 5 min; the hold is then off and held alarms deliver) | PM Claude | every hourly check inside a hold window |
