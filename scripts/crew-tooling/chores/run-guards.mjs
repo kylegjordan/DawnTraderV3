@@ -12,7 +12,9 @@
 // paths, and the wrapper's paths were already shown to them when the session ran the wrapper.
 // LIMIT (Langston r3 C-5): the payload carries no session_id or transcript_path. Checked at 40107532525: only
 // guard-stale-fetch and guard-result-shape read session_id, both on warn/dedupe paths, so no blocking decision changes.
-// NOTE (C-4): a guard that does not finish in 120 s refuses (fail closed; the app's own timeout is a non-blocking error).
+// NOTE (C-4): a guard that does not finish in its limit refuses (fail closed; the app's own timeout is a non-blocking error).
+// The limit is the hook's registered "timeout", else 120 s. The tsc push gate registers 420 s: it allows its own comparator
+// 300 s, and a full type check measured 224 to 255 s on this laptop (2026-12-23), so 120 s refused every code push.
 // The window sorter counts that refusal as environment, not mistake (chains.py, stage=guard + "did not finish").
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
