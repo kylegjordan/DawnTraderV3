@@ -379,3 +379,36 @@ The exact-ref check found 349 matching files out of 9,938 tracked files and 64 m
 The approved candidate `fb89bfc0ee949485e0201b45d23f6d26d10dadbd` and its exact shared base `39bd9d03f5e16d1a33288efd236d2d9c4ce3e479` passed all four jobs in runs `45888108671` and `45882211617`. The exact candidate then landed unchanged on the shared branch and passed TypeScript Check, Test Suite, Build and Docker Build in [45890478117](https://github.com/kylegjordan/DawnTraderV3/actions/runs/45890478117). The placement notice was Discord `1575607579609006131`.
 
 The scanner is available for on-demand, read-only repository checks with an empty exclusions list. The existing policy decisions on legacy files and outside archives govern populating the list, and CI integration stays in OBJ-3. Return to the parent Step 6 staging gate for the already held increments. The natural follow-up retry and both 00:00 and 00:05 UTC Token Watch reads stay on their existing schedule.
+
+## Independent OBJ-2/P6 increment - History exclusions and the helper-retire guard
+
+**Scope.** PM's 2026-12-23 19:43Z order resumes OBJ-2 offline from pre-audit section 2.3, re-measured at today's ref, through Step 5, stopping before any install or deploy. No password or key is created, changed, tested or quoted, `ci.yml` is not edited, and the repo stays public (OBJ-6 is Kyle's step).
+
+### Exclusions Step 3 re-measure
+
+The approved scanner `scripts/credential-scan.py` at `375c2030451c2ca4b09dfd70a9678f894a94b568`, with the empty exclusions list, returned exit 1. It found 349 matching tracked files and 64 matching direct members in 10 archives, the same counts as the 2026-11-26 exact-ref check. All 11 LIVE files named in the pre-audit (E5 plus the seeder) are clean: the scan does not list `CLAUDE.md`, either price-side script, `p987_verify.sh`, `e2e-validate-flow-backend.ts`, `b5-amr-correctness-audit.ts`, `phase3c-api-benchmark.sh`, the two e2e specs, `directive-template.md`, or the seeder, which is absent. Positive control: the same run lists 349 paths. Of the 79 hits outside `attached_assets/`, 50 are the pre-audit plan's history list (all still present and matching), 25 are the E4 legacy-runnable scripts (`audit/run-phase31h-audit.sh` was already removed by B-DB-HELPER-RETIRE on 2026-11-24), and 4 were new since the pre-audit: two files B-DB-HELPER-RETIRE added and two rule-18 archive copies.
+
+### Exclusions Step 3 implementation
+
+Topic `migration/infra-cred-obj2`, commit `2db0d8da13942e6528cb9730f4e14e865e1b6a27`, five files:
+
+1. `scripts/credential-scan-excludes.txt` gains 53 entries, each group carrying its approval and reason as comments. `attached_assets/` is excluded as a directory but pinned at 1567 files and manifest hash `d8f729c962043fa2c1b6016a70d3feea81ccaf590022e768943139d22951b587`, per Langston decision 11 (pre-audit section 6). `scripts/codex-export/redaction-rules.mjs` stays, kept on purpose (E5). The two backups-folder archives that carry a value follow Kyle's D2. The 49 history documents are the pre-audit plan's list (pre-audit line 817).
+2. `scripts/db-helper-retire/validate.mjs:290` refused the seeder literal by value in the AMR audit. It now refuses any `password`/`Password` token alongside the login, `testuser123`, `Authorization` and `Bearer` alternatives it already had. `scripts/db-helper-retire/tests/validator.test.mjs:103` planted the literal to prove the refusal. It now plants the login line without the value, and a new mutant plants `const password = process.env.X;`. Validator exit 0 (92 checked-in dispositions, 53 live archives, 113 classified marker paths); mutation test exit 0, 31 checks (was 30).
+3. `1-system-manual/_archive/deleted-code/b-db-helper-retire/2026-11-24/audit__run-phase31h-audit.sh.removed:11` and `1-system-manual/_archive/deleted-code/b_price_side_obj7_step7_reads.sh.20261104-B-DISK-FILE-TIERING.removed:39`: the value only is replaced with `[REDACTED-B-CREDENTIALS-PRIVATE-REPO]`, and every other byte is unchanged. Git history keeps the originals. Neither file's name nor its hash is pinned anywhere at the ref. The database map pins the old live path's blob, but at its own source ref; its fence diffs that ref against the last map commit and never reads HEAD. NEW Claude was told about its price-side copy before the change (Discord `1585394171794165963`).
+
+### Exclusions Step 3 result and controls
+
+At `2db0d8da1` the scanner returns exit 1 with 25 matching files and 28 matching archive members. The 25 files are exactly the E4 legacy-runnable scripts. The 28 members sit in exactly the 8 archives outside the backups folder: the repo-root Phase 9 backup and v1 reference package, the two 2025 repo-root backups, `dawntrader-v2/docs/reference/`, two under `docs/`, and `downloads/`. Both groups wait on Kyle's half of a joint decision (pre-audit section 4, joint items 2 and 3); Langston's half is delete the scripts, and keep the outside archives only under D2 treatment.
+
+Six controls ran on a throwaway local branch, judged by exit code and the summary line, and none was pushed:
+
+| control | result |
+|---|---|
+| C1 published value planted in a new tracked file | exit 1, 26 files (one more) |
+| C2 seeder value planted in a new tracked file | exit 1, 26 files |
+| C3 value planted in an excluded history document | exit 1, 25 files (unchanged: the accepted blind spot) |
+| C4 one file added under `attached_assets/` | exit 2, "attached_assets count or manifest hash changed" |
+| C5 an exclusion naming no tracked file | exit 2, "exclusion must name a tracked file" |
+| C6 value planted inside a new tracked ZIP | exit 1, 29 members, one naming the new ZIP |
+
+**What this increment does not establish.** The scan cannot reach exit 0 until Kyle decides the 25 scripts and the 8 outside archives. An excluded path is blind to any future value (C3), which is why the 26 runnable scripts were never put on the list. CI wiring stays with OBJ-3.
