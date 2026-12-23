@@ -1,0 +1,222 @@
+U21 asset_classes/xstock_spot/availability-aggregator.ts:635 fn=buildEligibleXstockWindowEvidence refs=0 uncited=0 stops=[]
+U22 asset_classes/xstock_spot/availability-aggregator.ts:640 fn=buildEligibleXstockWindowEvidence refs=0 uncited=0 stops=['SEEN']
+U23 asset_classes/xstock_spot/availability-aggregator.ts:654 fn=buildEligibleXstockWindowEvidence refs=0 uncited=0 stops=['SEEN']
+U24 asset_classes/xstock_spot/book-state-ring-boot.ts:22 fn=timeLeft refs=16 uncited=8 stops=['INSIDE TRY WITH CATCH at server/asset_classes/xstock_spot/book-state-ring-boot.ts', 'INSIDE TRY WITH CATCH at server/asset_classes/xstock_spot/book-state-ring-store.ts', 'INSIDE TRY WITH CATCH at server/index.ts', 'SEEN (query)', 'SEEN (transaction)']
+    UNCITED server/asset_classes/xstock_spot/book-state-ring-boot.ts:66  return beforeDeadline(client.query(sql, parameters), deadline);
+    UNCITED server/asset_classes/xstock_spot/book-state-ring-boot.ts:69  await query('BEGIN ISOLATION LEVEL READ COMMITTED');
+    UNCITED server/asset_classes/xstock_spot/book-state-ring-boot.ts:86  return await transaction(async query => {
+    UNCITED server/asset_classes/xstock_spot/book-state-ring-store.ts:396  let restored: Awaited<ReturnType<typeof claimAndRestoreRings>>;
+    UNCITED server/asset_classes/xstock_spot/book-state-ring-store.ts:386  return bootRestore ??= restoreFromClaim();
+    UNCITED server/asset_classes/xstock_spot/book-state-ring-boot.ts:70  const result = await work(query);
+    UNCITED server/asset_classes/xstock_spot/book-state-ring-boot.ts:75  const commit = await beforeDeadline(client.query('COMMIT'), deadline - reserve);
+    UNCITED server/asset_classes/xstock_spot/book-state-ring-boot.ts:62  const client = await connect();
+U26 asset_classes/xstock_spot/book-state-ring-boot.ts:76 fn=transaction refs=0 uncited=0 stops=['SEEN']
+U27 asset_classes/xstock_spot/book-state-ring-boot.ts:94 fn=anonymous function passed to transaction refs=0 uncited=0 stops=['ANONYMOUS']
+U29 asset_classes/xstock_spot/book-state-ring-boot.ts:109 fn=anonymous function passed to transaction refs=0 uncited=0 stops=['ANONYMOUS']
+U30 asset_classes/xstock_spot/book-state-tracker.ts:767 fn=restoreRetainedRings refs=2 uncited=0 stops=['INSIDE TRY WITH CATCH at server/asset_classes/xstock_spot/book-state-ring-store.ts']
+U32 core/calculations/level-basis.ts:283 fn=priceForLevelRole refs=36 uncited=23 stops=['INSIDE TRY WITH CATCH at server/core/rtb/ready_to_buy_service.ts', 'INSIDE TRY WITH CATCH at server/services/active-execution-engine.ts', 'INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts', 'NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself) (dispatchExternalSignal)', 'SEEN (baseCryptoLevelsAtBirth)', 'SEEN (buildObservedSizedSignal)', 'SEEN (buildSizedSignalForStrategy)']
+    UNCITED server/services/signal-orchestrator.ts:607  return this.buildSizedSignalForStrategy(rawSignal, strategyId, sizingContext, marketContex
+    UNCITED server/services/signal-orchestrator.ts:616  if (!evaluation) return this.buildSizedSignalForStrategy(rawSignal, strategy, sizingContex
+    UNCITED server/services/signal-orchestrator.ts:2724  const sizedSignal = await this.buildObservedSizedSignal(
+    UNCITED server/services/signal-orchestrator.ts:3449  const sizedSignal = await this.buildObservedSizedSignal(rawSignal, 'inside_bar_reversal' a
+    UNCITED server/services/signal-orchestrator.ts:3512  const sizedSignal = await this.buildObservedSizedSignal(rawSignal, 'reverse_impulse' as an
+    UNCITED server/services/signal-orchestrator.ts:3598  const sizedSignal = await this.buildObservedSizedSignal(rawSignal, 'strong_bull_trend' as 
+    UNCITED server/services/signal-orchestrator.ts:3709  const sizedHybridSignal = await this.buildObservedSizedSignal(rawHybridSignal as any, hybr
+    UNCITED server/services/signal-orchestrator.ts:618  return this.buildSizedSignalForStrategy(rawSignal, strategy, sizingContext, undefined, eva
+    UNCITED server/services/signal-orchestrator.ts:3147  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'vwap_pullback', siz
+    UNCITED server/services/signal-orchestrator.ts:3166  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'abcd_long', sizingC
+    UNCITED server/services/signal-orchestrator.ts:3185  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'sma_trend_ride', si
+    UNCITED server/services/signal-orchestrator.ts:3205  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'breakout', sizingCo
+    UNCITED server/services/signal-orchestrator.ts:3225  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'mean_reversion', si
+    UNCITED server/services/signal-orchestrator.ts:3251  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'range_trading', siz
+    UNCITED server/services/signal-orchestrator.ts:3271  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'vwap_bounce', sizin
+    UNCITED server/services/signal-orchestrator.ts:3299  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'dhma', sizingContex
+    UNCITED server/services/signal-orchestrator.ts:3424  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'morning_star' as an
+    UNCITED server/services/signal-orchestrator.ts:3468  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'support_bounce' as 
+    UNCITED server/services/signal-orchestrator.ts:3487  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'pivot_shift' as any
+    UNCITED server/services/signal-orchestrator.ts:3533  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'defensive_hedge' as
+    UNCITED server/services/signal-orchestrator.ts:3552  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'adaptive_flow' as a
+    UNCITED server/services/signal-orchestrator.ts:3571  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'volatility_edge' as
+    UNCITED server/services/signal-orchestrator.ts:3629  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'orb' as any, sizing
+U34 core/math/maker-taker-decision.ts:225 fn=applyMakerTakerFillPolicy refs=7 uncited=0 stops=['INSIDE TRY WITH CATCH at server/asset_classes/xstock_spot/eval-cycle.ts', 'INSIDE TRY WITH CATCH at server/core/rtb/ready_to_buy_service.ts', 'INSIDE TRY WITH CATCH at server/services/vts-runner.ts', 'SEEN (buildSizedSignalForStrategy)']
+U35 core/metrics/calibration-epoch.ts:68 fn=getCalibrationEpoch refs=41 uncited=26 stops=["ANONYMOUS (anonymous function passed to startCryptoSpotArchiver()\r\n        .catch(err => {\r\n          console.error('[B7)", 'INSIDE TRY WITH CATCH at server/index.ts', 'INSIDE TRY WITH CATCH at server/services/active-execution-engine.ts', 'INSIDE TRY WITH CATCH at server/services/cron-occurrence-runner.ts', 'INSIDE TRY WITH CATCH at server/services/data-archive/refusal-capture.ts', 'INSIDE TRY WITH CATCH at server/services/vts-runner.ts', 'INSIDE TRY WITH CATCH at server/services/vts-service.ts', 'INSIDE TRY WITH CATCH at server/services/vts-trade-persistence.ts', 'INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)', 'SEEN (initializeAwarenessScheduler)', 'SEEN (runCronMissedCatchupHarness)', 'SEEN (runExcursionJob)', 'TOP LEVEL']
+    UNCITED server/services/excursion/excursion-job.ts:140  calibrationEpoch: (lane: 'vts' | 'paper', assetClass: string) => number;
+    UNCITED server/services/excursion/excursion-job.ts:386  await write(io, exec, result, c, { fillAtMs: d.fillAtMs, fillBasis: d.fillBasis }, refused
+    UNCITED server/services/excursion/excursion-cron.ts:57  const result = await runExcursionJob({
+    UNCITED server/services/cron-registry.ts:89  run: (context: CronScheduledRunContext) => Promise<CronJobRunResult | void>;
+    UNCITED server/jobs/formula-auto-audit.ts:235  run: async () => {
+    UNCITED server/index.ts:803  await registerFormulaAuditJob();
+    UNCITED server/jobs/feed-integrity-auto-check.ts:321  run: async () => {
+    UNCITED server/jobs/feed-integrity-auto-check.ts:383  await initFeedIntegrityAutoCheck();
+    UNCITED server/index.ts:804  await registerFeedIntegrityJob();
+    UNCITED server/services/xstock-universe-cron.ts:51  run: async () => {
+    UNCITED server/index.ts:113  await registerXstockUniverseCron();
+    UNCITED server/services/xstock-qd-probe-cron.ts:86  run: async (context) => {
+    UNCITED server/index.ts:128  await registerXstockQdProbeCron();
+    UNCITED server/services/crypto-universe-refresh-cron.ts:53  run: async (ctx) => {
+    UNCITED server/startup/passive-archive-bootstrap.ts:293  .then(() => registerCryptoUniverseRefreshCron())
+    UNCITED server/services/awareness-scheduler.ts:49  run: async () => {
+    UNCITED server/index.ts:1611  await initializeAwarenessScheduler();
+    UNCITED server/services/awareness-scheduler.ts:69  run: async () => {
+    UNCITED server/scripts/b-cron-missed-catchup-harness.ts:69  run: async (context) => {
+    UNCITED server/scripts/b-cron-missed-catchup-harness.ts:117  registerSynthetic(job, job === oldJob ? 'xstock_qd_probe_cron' : 'formula_audit_cron', asy
+    UNCITED server/scripts/b-cron-missed-catchup-harness.ts:339  runCronMissedCatchupHarness(process.argv.slice(2))
+    UNCITED server/scripts/b-cron-missed-catchup-harness.ts:119  registerSynthetic(failureJob, 'formula_audit_cron', async (at) => {
+    UNCITED server/scripts/b-cron-missed-catchup-harness.ts:124  registerSynthetic(laneJob, 'formula_audit_cron', async () => {
+    UNCITED server/services/excursion/excursion-job.ts:408  await write(io, exec, result, c, { fillAtMs: null, fillBasis: 'bar_through_limit' }, refus
+    UNCITED server/services/excursion/excursion-job.ts:427  await write(io, exec, result, c, { fillAtMs: fill, fillBasis: d.fillBasis }, res, now);
+    UNCITED server/storage.ts:701  createClosedTrade(mode: TradingMode, trade: ClosedTradeWrite<Omit<InsertClosedTrade, 'mode
+U36 core/rtb/ready_to_buy_service.ts:2784 fn=queueSQESignal refs=1 uncited=0 stops=['SEEN (buildSizedSignalForStrategy)']
+U38 core/trading/level-build-config.ts:56 fn=assertLevelBuildKnobsAtBoot refs=2 uncited=0 stops=['ANONYMOUS (anonymous function passed to withBootRetry)']
+U40 exchanges/kraken/kraken-websocket-adapter.ts:350 fn=readAssetPairsPrecision refs=1 uncited=0 stops=['TOP LEVEL']
+U41 exchanges/kraken/kraken.ts:102 fn=checkMaintenanceMode refs=154 uncited=145 stops=['ANONYMOUS (anonymous function passed to coalesce)', "ANONYMOUS (anonymous function passed to import('./exit-strategy-replay-service').then)", 'ANONYMOUS (anonymous function passed to this.safeFetch)', 'INSIDE TRY WITH CATCH at server/asset_classes/xstock_spot/eval-cycle.ts', 'INSIDE TRY WITH CATCH at server/core/metrics/cost-metrics.ts', 'INSIDE TRY WITH CATCH at server/core/metrics/regime-inputs.ts', 'INSIDE TRY WITH CATCH at server/exchanges/kraken/kraken-data-documenter.ts', 'INSIDE TRY WITH CATCH at server/exchanges/kraken/kraken.ts', 'INSIDE TRY WITH CATCH at server/routes.ts', 'INSIDE TRY WITH CATCH at server/scripts/audit_friction_balance.ts', 'INSIDE TRY WITH CATCH at server/scripts/audit_symbol_normalization.ts', 'INSIDE TRY WITH CATCH at server/scripts/diagnostic-11.4G-2.ts', 'INSIDE TRY WITH CATCH at server/scripts/diagnostic-11.4G.ts', 'INSIDE TRY WITH CATCH at server/services/active-engine-service.ts', 'INSIDE TRY WITH CATCH at server/services/active-execution-engine.ts', 'INSIDE TRY WITH CATCH at server/services/active-portfolio-manager.ts', 'INSIDE TRY WITH CATCH at server/services/active-scan-diagnostic.ts', 'INSIDE TRY WITH CATCH at server/services/asset-capabilities.ts', 'INSIDE TRY WITH CATCH at server/services/command-router.ts', 'INSIDE TRY WITH CATCH at server/services/execution/venue-validate.ts', 'INSIDE TRY WITH CATCH at server/services/fx5-scanner.ts', 'INSIDE TRY WITH CATCH at server/services/historic-signal-generator.ts', 'INSIDE TRY WITH CATCH at server/services/kraken-mirror-balance.ts', 'INSIDE TRY WITH CATCH at server/services/market-data/engine-rest-fallback.ts', 'INSIDE TRY WITH CATCH at server/services/market-data/volume-classifier.ts', 'INSIDE TRY WITH CATCH at server/services/market-scanner.ts', 'INSIDE TRY WITH CATCH at server/services/monitoring/mini-book-integrity-monitor.ts', 'INSIDE TRY WITH CATCH at server/services/multi-timeframe-scanner.ts', 'INSIDE TRY WITH CATCH at server/services/reb-2-12-test-harness.ts', 'INSIDE TRY WITH CATCH at server/services/reb-2-14-historical-test.ts', 'INSIDE TRY WITH CATCH at server/services/reb-2-15-certification.ts', 'INSIDE TRY WITH CATCH at server/services/risk-concentration.ts', 'INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts', 'INSIDE TRY WITH CATCH at server/services/stage-b-validator.ts', 'INSIDE TRY WITH CATCH at server/services/strategy-features.ts', 'INSIDE TRY WITH CATCH at server/services/trading-engine.ts', 'INSIDE TRY WITH CATCH at server/services/trading-state-sync.ts', 'INSIDE TRY WITH CATCH at server/services/unified-filter-gateway.ts', 'INSIDE TRY WITH CATCH at server/services/vts-runner.ts', 'INSIDE TRY WITH CATCH at server/startup/portfolio-initializer.ts', 'INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)', 'NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself) (getAssetInfo)', 'NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself) (getClosedOrders)', 'NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself) (getOpenOrders)', 'NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself) (getRecentTrades)', 'NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself) (getTickers)', 'SEEN (checkPairForSignals)', 'SEEN (closeTrade)', 'SEEN (collectAdaptiveBatch)', 'SEEN (getEligiblePairs)', 'SEEN (getOHLCData)', 'SEEN (performUniverseScan)', 'SEEN (runAllTests)', 'SEEN (runControlledCycle)', 'SEEN (runSingleCycle)', 'SEEN (runValidation)']
+    UNCITED server/exchanges/kraken/kraken.ts:245  return await this.makePublicRequest('Time');
+    UNCITED server/services/reb-2-14-historical-test.ts:217  const serverTime = await this.krakenService.getServerTime();
+    UNCITED server/routes.ts:3471  kraken.getServerTime(),
+    UNCITED server/exchanges/kraken/kraken.ts:249  return await this.makePublicRequest('Assets');
+    UNCITED server/exchanges/kraken/kraken.ts:253  return await this.makePublicRequest('AssetPairs');
+    UNCITED server/exchanges/kraken/kraken.ts:257  return await this.getTradablePairs();
+    UNCITED server/services/asset-capabilities.ts:67  const pairsData = await this.krakenService.getAssetPairs();
+    UNCITED server/scripts/audit_friction_balance.ts:63  const assetPairs = await kraken.getAssetPairs();
+    UNCITED server/scripts/audit_symbol_normalization.ts:77  const assetPairs = await kraken.getAssetPairs();
+    UNCITED server/scripts/diagnostic-11.4G.ts:86  const assets = await krakenService.getAssetPairs();
+    UNCITED server/exchanges/kraken/kraken.ts:710  this.getTradablePairs()
+    UNCITED server/services/active-engine-service.ts:256  const eligiblePairs = await krakenService.getEligiblePairs({
+    UNCITED server/services/unified-filter-gateway.ts:152  const eligiblePairs = await this.krakenService.getEligiblePairs({
+    UNCITED server/routes.ts:14518  const eligiblePairs = await kraken.getEligiblePairs(testSettings);
+    UNCITED server/services/active-scan-diagnostic.ts:121  this.krakenService.getTradablePairs()
+    UNCITED server/routes.ts:2440  const scanResult = await activeScanDiagnosticService.performUniverseScan({
+    UNCITED server/routes.ts:13263  return await activeScanDiagnosticService.performUniverseScan({
+    UNCITED server/services/market-scanner.ts:553  krakenService.getTradablePairs()
+    UNCITED server/services/fx5-scanner.ts:821  const batchResult: BatchResult = await collectAdaptiveBatch(
+    UNCITED server/services/reb-2-12-test-harness.ts:126  this.krakenService.getTradablePairs()
+    UNCITED server/services/reb-2-12-test-harness.ts:433  const result = await this.runControlledCycle(mode, overrides);
+    UNCITED server/services/reb-2-12-test-harness.ts:383  tests.push(await this.runTest1_VolumeHighCutoff(mode));
+    UNCITED server/routes.ts:6596  const results = await reb212TestHarness.runAllTests(mode);
+    UNCITED server/services/reb-2-12-test-harness.ts:458  const result = await this.runControlledCycle(mode, overrides);
+    UNCITED server/services/reb-2-12-test-harness.ts:384  tests.push(await this.runTest2_VolumeLowCutoff(mode));
+    UNCITED server/services/reb-2-12-test-harness.ts:486  const result = await this.runControlledCycle(mode, overrides);
+    UNCITED server/services/reb-2-12-test-harness.ts:385  tests.push(await this.runTest3_LiquidityHighCutoff(mode));
+    UNCITED server/services/reb-2-12-test-harness.ts:517  const result = await this.runControlledCycle(mode, overrides);
+    UNCITED server/services/reb-2-12-test-harness.ts:386  tests.push(await this.runTest4_MinPrice(mode));
+    UNCITED server/services/reb-2-12-test-harness.ts:548  const result = await this.runControlledCycle(mode, overrides);
+    UNCITED server/services/reb-2-12-test-harness.ts:387  tests.push(await this.runTest5_MaxPrice(mode));
+    UNCITED server/services/reb-2-12-test-harness.ts:580  const result = await this.runControlledCycle(mode, overrides);
+    UNCITED server/services/reb-2-12-test-harness.ts:388  tests.push(await this.runTest6_Spread(mode));
+    UNCITED server/services/reb-2-12-test-harness.ts:611  const result = await this.runControlledCycle(mode, overrides);
+    UNCITED server/services/reb-2-12-test-harness.ts:389  tests.push(await this.runTest7_VolatilityHighMax(mode));
+    UNCITED server/services/reb-2-12-test-harness.ts:641  const result = await this.runControlledCycle(mode, overrides);
+    UNCITED server/services/reb-2-12-test-harness.ts:390  tests.push(await this.runTest8_RSI(mode));
+    UNCITED server/services/reb-2-12-test-harness.ts:669  const result = await this.runControlledCycle(mode, overrides);
+    UNCITED server/services/reb-2-12-test-harness.ts:391  tests.push(await this.runTest9_ExcludeStablecoins(mode));
+    UNCITED server/services/reb-2-12-test-harness.ts:697  const result = await this.runControlledCycle(mode, overrides);
+    UNCITED server/services/reb-2-12-test-harness.ts:392  tests.push(await this.runTest10_AllowRegulatedOnly(mode));
+    UNCITED server/services/reb-2-12-test-harness.ts:726  const result = await this.runControlledCycle(mode, overrides);
+    UNCITED server/services/reb-2-12-test-harness.ts:393  tests.push(await this.runTest11_ActiveTimeframes(mode));
+    UNCITED server/services/reb-2-12-test-harness.ts:754  const result = await this.runControlledCycle(mode, overrides);
+    UNCITED server/services/reb-2-12-test-harness.ts:394  tests.push(await this.runTest12_UniverseSize(mode));
+    UNCITED server/services/reb-2-12-test-harness.ts:784  const result = await this.runControlledCycle(mode, overrides);
+    UNCITED server/services/reb-2-12-test-harness.ts:395  tests.push(await this.runTest13_MinimumHistory(mode));
+    UNCITED server/services/reb-2-12-test-harness.ts:812  const result = await this.runControlledCycle(mode, overrides);
+    UNCITED server/services/reb-2-12-test-harness.ts:396  tests.push(await this.runTest14_AlreadyActive(mode));
+    UNCITED server/services/reb-2-12-test-harness.ts:844  const result = await this.runControlledCycle(mode, overrides);
+    UNCITED server/services/reb-2-12-test-harness.ts:397  tests.push(await this.runTest15_MultiFilterInteraction(mode));
+    UNCITED server/routes.ts:6571  const result = await reb212TestHarness.runControlledCycle(mode, overrides);
+    UNCITED server/services/reb-2-14-historical-test.ts:131  const pairsObj = await this.krakenService.getTradablePairs();
+    UNCITED server/routes.ts:6623  const result = await reb214HistoricalTest.runValidation(mode);
+    UNCITED server/routes.ts:6674  const reb214Result = await reb214HistoricalTest.runValidation(mode);
+    UNCITED server/services/reb-2-15-certification.ts:253  this.krakenService.getTradablePairs()
+    UNCITED server/services/reb-2-15-certification.ts:153  const cycleResult = await this.runSingleCycle(
+    UNCITED server/exchanges/kraken/kraken.ts:262  return await this.makePublicRequest('Ticker', params);
+    UNCITED server/exchanges/kraken/kraken.ts:266  return await this.getTicker();
+    UNCITED server/exchanges/kraken/kraken.ts:709  this.getTicker(),
+    UNCITED server/services/price-cache.ts:379  const data = await this.krakenService.getTicker(chunk.join(','));
+    UNCITED server/services/price-cache.ts:746  const data = await this.krakenService.getTicker(chunk.join(','));
+    UNCITED server/services/monitoring/mini-book-integrity-monitor.ts:174  const restTickers = await this.krakenService.getTicker(krakenPair);
+    UNCITED server/services/active-scan-diagnostic.ts:120  this.krakenService.getTicker(),
+    UNCITED server/services/active-scan-diagnostic.ts:393  const ticker = await this.krakenService.getTicker(symbol);
+    UNCITED server/services/active-scan-diagnostic.ts:310  const candidate = await this.checkPairForSignals(pair.symbol, tradingSettings as any, trac
+    UNCITED server/services/market-scanner.ts:552  krakenService.getTicker(),
+    UNCITED server/services/active-execution-engine.ts:4105  getTicker: (pair) => this.krakenService.getTicker(pair),
+    UNCITED server/services/market-data/engine-rest-fallback.ts:49  getTicker: (pair: string) => Promise<Record<string, any>>;
+    UNCITED server/services/market-data/engine-rest-fallback.ts:57  ticker = await deps.getTicker(restPair);
+    UNCITED server/services/trading-engine.ts:609  const ticker = await this.kraken.getTicker(targetTrade.symbol);
+    UNCITED server/services/trading-engine.ts:703  await this.closeTrade(trade.id, 'strategy_exit');
+    UNCITED server/services/command-router.ts:240  await engine.closeTrade(trade.id, 'user_command');
+    UNCITED server/services/command-router.ts:128  return this.handleAction(intent, userId, warnings);
+    UNCITED server/routes.ts:4646  const closedTrade = await engine.closeTrade(id, 'manual');
+    UNCITED server/services/trading-engine.ts:690  const currentPrice = await this.getCurrentPrice(trade.symbol);
+    UNCITED server/services/reb-2-12-test-harness.ts:125  this.krakenService.getTicker(),
+    UNCITED server/services/reb-2-14-historical-test.ts:132  const tickers = await this.krakenService.getTicker();
+    UNCITED server/services/reb-2-15-certification.ts:252  this.krakenService.getTicker(),
+    UNCITED server/services/market-data/volume-classifier.ts:120  const response = await this.krakenService.getTicker();
+    UNCITED server/exchanges/kraken/kraken-data-documenter.ts:181  const ticker = await this.kraken.getTicker();
+    UNCITED server/routes.ts:4790  const ticker = await kraken.getTicker(symbol);
+    UNCITED server/scripts/diagnostic-11.4G-2.ts:51  const tickerResult = await krakenService.getTicker(symbol);
+    UNCITED server/exchanges/kraken/kraken.ts:300  const result = await this.makePublicRequest('OHLC', params);
+    UNCITED server/exchanges/kraken/kraken.ts:334  return await fetchBatch(since);
+    UNCITED server/exchanges/kraken/kraken.ts:636  const { ohlc } = await this.getOHLCData(pair, 1440);
+    UNCITED server/exchanges/kraken/kraken.ts:864  const { ohlc } = await this.getOHLCData(pair.symbol, 1440, sinceTimestamp); // 1440 = dail
+    UNCITED server/services/active-scan-diagnostic.ts:424  const ohlcResponse = await this.krakenService.getOHLCData(symbol, 60); // 1-hour candles
+    UNCITED server/services/ohlc-cache.ts:91  return this.krakenService.getOHLCData(symbol, interval, since, options);
+    UNCITED server/core/metrics/pair-correlation.ts:116  const raw = await ohlcCache.getOHLCData(symbol, 60);
+    UNCITED server/core/metrics/pair-correlation.ts:109  crypto(symbol: string): Promise<OHLCData[]>;
+    UNCITED server/core/metrics/pair-correlation.ts:189  const refBars = await sources.crypto(config.btcReferenceSymbol);
+    UNCITED server/services/vts-runner.ts:3021  const inputs = await resolveCorrelationInputs(_assetClass, ohlcData, _pairCorrelationConfi
+    UNCITED server/services/signal-orchestrator.ts:1995  const inputs = await resolveCorrelationInputs(_pairAssetClass, ohlc, pairCorrelationConfig
+    UNCITED server/asset_classes/xstock_spot/eval-cycle.ts:1412  const inputs = await resolveCorrelationInputs(ASSET_CLASS, ohlc, pcCfg);
+    UNCITED server/core/metrics/regime-inputs.ts:149  const res = await ohlcCache.getOHLCData(symbol, 60);
+    UNCITED server/services/exit-strategy-replay-service.ts:188  const result = await ohlcCache.getOHLCData(symbol, 1, sinceSeconds, {
+    UNCITED server/services/exit-strategy-replay-service.ts:338  const allBars = await fetchOhlcForReplay(
+    UNCITED server/services/vts-service.ts:1168  replayAndPersist({
+    UNCITED server/services/market-scanner.ts:733  const { ohlc } = await ohlcCache.getOHLCData(pair.symbol, 60);
+    UNCITED server/services/fx5-scanner.ts:895  const { ohlc } = await ohlcCache.getOHLCData(sym, 60);
+    UNCITED server/services/fx5-scanner.ts:935  const { ohlc } = await ohlcCache.getOHLCData(sym, 60);
+    UNCITED server/services/vts-runner.ts:1485  const { ohlc } = await ohlcCache.getOHLCData(symbol, 60);
+    UNCITED server/services/vts-runner.ts:3066  const higherRaw = await ohlcCache.getOHLCData(
+    UNCITED server/services/vts-runner.ts:5754  const { ohlc: btcOhlc } = await ohlcCache.getOHLCData('XXBTZUSD', 60);
+    UNCITED server/services/signal-orchestrator.ts:2060  const higherRaw = await ohlcCache.getOHLCData(
+    UNCITED server/services/signal-orchestrator.ts:2556  const { ohlc: ohlcData } = await ohlcCache.getOHLCData(symbol, 60);
+    UNCITED server/services/signal-orchestrator.ts:2808  const ohlcResponse = await ohlcCache.getOHLCData(symbol, 60);
+    UNCITED server/services/ohlc-cache.ts:103  const result = await this.krakenService.getOHLCData(symbol, interval, undefined, options);
+    UNCITED server/services/multi-timeframe-scanner.ts:142  const { ohlc } = await krakenService.getOHLCData(symbol, krakenInterval);
+    UNCITED server/services/active-execution-engine.ts:2144  const ohlcResult = await this.krakenService.getOHLCData(krakenPair, 60);
+    UNCITED server/services/reb-2-12-test-harness.ts:340  const result = await this.krakenService.getOHLCData(pairCode, 1440);
+    UNCITED server/services/reb-2-14-historical-test.ts:256  const result = await this.krakenService.getOHLCData(pairCode, config.interval);
+    UNCITED server/services/reb-2-14-historical-test.ts:488  const ohlcResult = await this.krakenService.getOHLCData(pairCode, 1440);
+    UNCITED server/services/stage-b-validator.ts:245  const ohlcData = await this.kraken.getOHLCData(symbol, 1);
+    UNCITED server/services/historic-signal-generator.ts:133  const ohlcData = await this.kraken.getOHLCData(
+    UNCITED server/routes.ts:14622  const ohlcData = await kraken.getOHLCData(pair.symbol, 60);
+    UNCITED server/scripts/diagnostic-11.4G.ts:62  const { ohlc } = await krakenService.getOHLCData(symbol, 15, undefined, { maxCandlesTotal:
+    UNCITED server/exchanges/kraken/kraken.ts:349  const { ohlc, last } = await fetchBatch(currentSince);
+    UNCITED server/exchanges/kraken/kraken.ts:403  const { ohlc, last } = await fetchBatch(currentSince);
+    UNCITED server/exchanges/kraken/kraken.ts:432  return await this.makePublicRequest('Depth', { pair, count });
+    UNCITED server/exchanges/kraken/kraken.ts:916  const orderBook = await this.getOrderBook(pair, 50);
+    UNCITED server/scripts/audit_friction_balance.ts:70  const orderBookRecord = await kraken.getOrderBook(symbol, 1);
+    UNCITED server/exchanges/kraken/kraken.ts:438  return await this.makePublicRequest('Trades', params);
+    UNCITED server/exchanges/kraken/kraken.ts:463  const result = await this.makePrivateRequest('Balance', {}, userId);
+    UNCITED server/services/kraken-mirror-balance.ts:78  raw = await kraken.getAccountBalance('default');
+    UNCITED server/services/trading-state-sync.ts:280  const krakenBalance = await new KrakenService().getAccountBalance();
+    UNCITED server/routes.ts:4202  const krakenBalance = await krakenService.getAccountBalance();
+    UNCITED server/routes.ts:14785  const balances = await krakenService.getAccountBalance();
+    UNCITED server/startup/portfolio-initializer.ts:33  const raw = await kraken.getAccountBalance('default');
+    UNCITED server/exchanges/kraken/kraken.ts:494  const result = await this.makePrivateRequest('OpenOrders', {}, userId);
+    UNCITED server/exchanges/kraken/kraken.ts:525  const result = await this.makePrivateRequest('ClosedOrders', {}, userId);
+    UNCITED server/exchanges/kraken/kraken.ts:562  return await this.makePrivateRequest('AddOrder', params);
+    UNCITED server/services/active-execution-engine.ts:8201  addOrder: (p) => this.krakenService.addOrder(p),
+    UNCITED server/services/execution/venue-validate.ts:110  addOrder: (params: {
+    UNCITED server/services/execution/venue-validate.ts:148  req.addOrder({ pair: entry.krakenRestPair, type: 'buy', ordertype: 'limit', volume, price,
+    UNCITED server/services/trading-engine.ts:327  const orderResult = await this.kraken.addOrder({
+    UNCITED server/services/trading-engine.ts:282  const trade = await this.executeTrade(signal, quantity, riskAmount);
+    UNCITED server/services/trading-engine.ts:542  const stopOrderResult = await this.kraken.addOrder({
+    UNCITED server/services/trading-engine.ts:554  const targetOrderResult = await this.kraken.addOrder({
+    UNCITED server/services/trading-engine.ts:633  await this.kraken.addOrder({
+    UNCITED server/exchanges/kraken/kraken.ts:566  return await this.makePrivateRequest('CancelOrder', { txid });
+    UNCITED server/services/trading-engine.ts:583  await this.kraken.cancelOrder(orderId);
+    UNCITED server/services/trading-engine.ts:619  await this.kraken.cancelOrder(targetTrade.stopOrderId);
+    UNCITED server/services/trading-engine.ts:626  await this.kraken.cancelOrder(targetTrade.targetOrderId);
+U42 exchanges/kraken/kraken.ts:128 fn=checkRateLimitLockout refs=1 uncited=0 stops=['SEEN (makePrivateRequest)']
+U44 exchanges/kraken/kraken.ts:203 fn=makePrivateRequest refs=0 uncited=0 stops=['SEEN']
+U47 exchanges/kraken/kraken.ts:315 fn=fetchBatch refs=0 uncited=0 stops=['SEEN']
+U49 exchanges/kraken/kraken.ts:459 fn=getAccountBalance refs=0 uncited=0 stops=['SEEN']
+TOTAL distinct non-test caller refs 261, cited 59, uncited 202

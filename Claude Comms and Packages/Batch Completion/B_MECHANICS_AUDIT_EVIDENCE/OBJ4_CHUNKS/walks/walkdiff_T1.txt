@@ -1,0 +1,41 @@
+U1 asset_classes/xstock_spot/active-dispatch.ts:234 fn=dispatchXstockActiveSignal refs=1 uncited=0 stops=['INSIDE TRY WITH CATCH at server/asset_classes/xstock_spot/eval-cycle.ts']
+U3 asset_classes/xstock_spot/availability-aggregator.ts:123 fn=resultRows refs=5 uncited=5 stops=['ANONYMOUS (anonymous function passed to db.transaction)']
+    UNCITED server/asset_classes/xstock_spot/availability-aggregator.ts:267  const rows = resultRows<AggregateQueryRow>(queryResult);
+    UNCITED server/asset_classes/xstock_spot/availability-aggregator.ts:309  const observations = resultRows<ReadObservationRow>(observationResult);
+    UNCITED server/asset_classes/xstock_spot/availability-aggregator.ts:375  const recorded = resultRows<AggregateRevisionRow>(recordResult);
+    UNCITED server/asset_classes/xstock_spot/availability-aggregator.ts:575  const recorded = resultRows<{ manifest_id: string }>(recordResult);
+    UNCITED server/asset_classes/xstock_spot/availability-aggregator.ts:589  const observations = resultRows<ReadObservationRow>(observationResult);
+U4 asset_classes/xstock_spot/availability-aggregator.ts:135 fn=iso refs=4 uncited=4 stops=['ANONYMOUS (anonymous function passed to db.transaction)', 'ANONYMOUS (anonymous function passed to eligibleDrafts.map)']
+    UNCITED server/asset_classes/xstock_spot/availability-aggregator.ts:324  bucketTs: iso(row.bucket_ts),
+    UNCITED server/asset_classes/xstock_spot/availability-aggregator.ts:341  clientKey: `${row.symbol}|${intervalMinutes}|${iso(row.bucket_ts)}`,
+    UNCITED server/asset_classes/xstock_spot/availability-aggregator.ts:359  bucketTs: iso(draft.row.bucket_ts),
+    UNCITED server/asset_classes/xstock_spot/availability-aggregator.ts:397  const clientKey = `${row.symbol}|${intervalMinutes}|${iso(row.bucket_ts)}`;
+U5 asset_classes/xstock_spot/availability-aggregator.ts:142 fn=validateInterval refs=8 uncited=8 stops=['NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself) (getAvailabilityData)', 'SEEN (runAvailabilityPrewarm)']
+    UNCITED server/asset_classes/xstock_spot/availability-aggregator.ts:163  validateInterval(intervalMinutes);
+    UNCITED server/asset_classes/xstock_spot/availability-aggregator.ts:435  return aggregateAvailableXstockOHLCInternal(
+    UNCITED server/services/xstock-ohlc-cache.ts:410  const liveBySymbol = await aggregateAvailableXstockOHLC(misses, intervalMinutes, lookbackH
+    UNCITED server/services/xstock-ohlc-cache.ts:439  const result = await this.getAvailabilityDataBatch([symbol], intervalMinutes);
+    UNCITED server/services/xstock-ohlc-cache.ts:456  const fresh = await aggregateAvailableXstockOHLC([symbol], intervalMinutes, lookbackHours)
+    UNCITED scripts/b-new-34b-prewarm-snapshot.ts:444  prewarmAvailabilitySnapshot = xstockOhlcCache.prewarmAvailabilitySnapshot.bind(xstockOhlcC
+    UNCITED server/asset_classes/xstock_spot/availability-aggregator.ts:455  return aggregateAvailableXstockOHLCInternal(
+    UNCITED scripts/b-new-34b-prewarm-snapshot.ts:439  ? (await import('../server/asset_classes/xstock_spot/availability-aggregator.js')).preview
+U6 asset_classes/xstock_spot/availability-aggregator.ts:165 fn=aggregateAvailableXstockOHLCInternal refs=0 uncited=0 stops=['SEEN']
+U7 asset_classes/xstock_spot/availability-aggregator.ts:168 fn=aggregateAvailableXstockOHLCInternal refs=0 uncited=0 stops=['SEEN']
+U8 asset_classes/xstock_spot/availability-aggregator.ts:311 fn=anonymous function passed to db.transaction refs=0 uncited=0 stops=['ANONYMOUS']
+U9 asset_classes/xstock_spot/availability-aggregator.ts:377 fn=anonymous function passed to db.transaction refs=0 uncited=0 stops=['ANONYMOUS']
+U10 asset_classes/xstock_spot/availability-aggregator.ts:384 fn=anonymous function passed to db.transaction refs=0 uncited=0 stops=['ANONYMOUS']
+U11 asset_classes/xstock_spot/availability-aggregator.ts:503 fn=assertEligibleXstockAggregate refs=7 uncited=4 stops=['SEEN (buildEligibleXstockWindowEvidence)', 'SEEN (getAvailabilityDataBatch)', 'SEEN (persistSettledXstockWindowManifest)', 'SEEN (prewarmAvailabilitySnapshot)']
+    UNCITED server/asset_classes/xstock_spot/availability-aggregator.ts:522  assertEligibleXstockAggregate(ordered[0]);
+    UNCITED server/asset_classes/xstock_spot/availability-aggregator.ts:646  const manifest = await persistSettledXstockWindowManifest(eligibleBars.slice(0, -1));
+    UNCITED server/asset_classes/xstock_spot/availability-aggregator.ts:530  assertEligibleXstockAggregate(bar);
+    UNCITED server/asset_classes/xstock_spot/availability-aggregator.ts:633  assertEligibleXstockAggregate(bar);
+U12 asset_classes/xstock_spot/availability-aggregator.ts:519 fn=persistSettledXstockWindowManifest refs=0 uncited=0 stops=['SEEN']
+U13 asset_classes/xstock_spot/availability-aggregator.ts:532 fn=persistSettledXstockWindowManifest refs=0 uncited=0 stops=['SEEN']
+U14 asset_classes/xstock_spot/availability-aggregator.ts:535 fn=persistSettledXstockWindowManifest refs=0 uncited=0 stops=['SEEN']
+U15 asset_classes/xstock_spot/availability-aggregator.ts:538 fn=persistSettledXstockWindowManifest refs=0 uncited=0 stops=['SEEN']
+U16 asset_classes/xstock_spot/availability-aggregator.ts:541 fn=persistSettledXstockWindowManifest refs=0 uncited=0 stops=['SEEN']
+U17 asset_classes/xstock_spot/availability-aggregator.ts:577 fn=anonymous function passed to db.transaction refs=0 uncited=0 stops=['ANONYMOUS']
+U18 asset_classes/xstock_spot/availability-aggregator.ts:591 fn=anonymous function passed to db.transaction refs=0 uncited=0 stops=['ANONYMOUS']
+U19 asset_classes/xstock_spot/availability-aggregator.ts:597 fn=anonymous function passed to db.transaction refs=0 uncited=0 stops=['ANONYMOUS']
+U20 asset_classes/xstock_spot/availability-aggregator.ts:628 fn=buildEligibleXstockWindowEvidence refs=0 uncited=0 stops=['SEEN']
+TOTAL distinct non-test caller refs 25, cited 4, uncited 21
