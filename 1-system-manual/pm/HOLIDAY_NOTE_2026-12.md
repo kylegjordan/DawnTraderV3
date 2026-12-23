@@ -1,0 +1,48 @@
+# Holiday note: Christmas (Fri 2026-12-25) and New Year (Fri 2027-01-01)
+
+One-off preparation under **KD-262** (Kyle, 2026-12-23). `B-XSTOCK-HOLIDAY-CALENDAR` (row 166b1, KD-122) stays where it is in the sprint. This note changes no trading rule.
+
+**Why it is needed.** The system knows the weekend but not holidays (`market-hours.ts:79` `isInXstockWeekendClose`, serving `bf656884c`). On a closed weekday it expects xStock prices and raises alarms when none arrive.
+
+## When xStocks go quiet (UTC)
+| from | to | basis |
+|---|---|---|
+| Thu Dec 24 18:00 (early close, 13:00 ET): thin and wide; last prices about 22:15 | Mon Dec 28 01:00 | NYSE calendar; Nov 27 2026 early close, prices stopped 22:15:19Z (Discord 1576006399723307240) |
+| Fri Jan 1 about 01:15 | Mon Jan 4 01:00 | NYSE calendar; Thanksgiving, last data about 01:18Z Nov 26 (alert 186e8711) |
+
+Dec 31 is not listed as a holiday or early close. Kraken's page says US xStocks do not trade on US holidays; it gives no early-close times. It lists ten names as 24/7 (TSLA, QQQ, SPY, NVDA, CRCL, AAPL, HOOD, MSTR, GLD, GOOGL) and does not say what happens to them on a holiday; our feed showed no genuine updates in the measured Thanksgiving wave (1575531028192436256). Crypto trades normally: four crypto paper trades opened on Thanksgiving.
+
+## What will happen if nothing is done
+Alert-file counts, rows merged by id, by `triggers_at`:
+| when | what | Thanksgiving count |
+|---|---|---|
+| Thu Dec 24, 18:20-21:00Z | VTS "exit decisions unavailable", after the early close (`no-trigger-vts-*`) | 350 on Nov 27 |
+| Fri Dec 25 and Jan 1, about 14:55Z | the same, one per open VTS xStock trade, all at once | 450 in the 14:50 slot; 505 trades open now |
+| whole closure | paper "exit checks skipped" (`price-skip-paper-*`) | 94 rows, 17 symbols; 12 xStock paper positions open now |
+| whole closure | one critical `xstock-equity-feed-stall`, with reconnects about every 5 minutes | 330 reconnects, 1 alert row |
+
+**The repeat is the larger problem.** An unresolved warning is posted again after 6 h, then 12 h, then every 24 h, and names Kyle from the second repeat (`system-alerts.ts` `RESURFACE_TTL_MS`, `computeResurfaceStale`). These alarms clear only when prices return, which is Monday. Thanksgiving had a trading day after it; these two do not.
+**No existing setting stops the VTS flood.** `venue_quiet.thin_ticking_min` = 0 would hold the paper rows, but a held VTS trade still pages after 30 minutes (`vts-rail-reporting.ts` `MEMBER_ESCALATE_AFTER_MS`).
+
+## What is a real alarm on these days (act on it)
+- Crypto prices also stop. **Crypto is the control.**
+- Database, server, disk, bridge, kill-switch or loss-limit alarms.
+- An xStock trade that OPENS or CLOSES on a price during the closure.
+- xStock prices still missing 30 minutes after a reopening time above.
+
+## What is not (do not chase, restart or announce it)
+The four rows in the table, inside their windows, while crypto is still updating. Do not ack them: an ack blocks the next alarm with the same key.
+
+## Rules for the crew
+1. No xStock drill, live-price read or graded observation from Thu Dec 24 18:00Z to Mon Dec 28 14:45Z, or from Fri Jan 1 01:00Z to Mon Jan 4 14:45Z.
+2. Any study, calibration read or observation window that covers those hours says so beside its result.
+3. Up to 91 open VTS xStock trades reach their 7-day limit between Dec 24 22:00Z and Dec 26 01:00Z and may close with no price. Those closes are kept out of outcomes; count them, do not treat them as losses.
+
+## Owners and times
+| item | owner | by |
+|---|---|---|
+| temporary hold on Discord delivery of the listed alarm families only; alarms still recorded; on and off times fixed; Langston clears it first | Infra Claude | in place by Thu Dec 24 17:30Z |
+| confirm the families, windows and the 91 time-limit trades | ANALYST Claude | Thu Dec 24 10:00Z, after today's booked work |
+| remove the hold and prove alarms deliver again | Infra Claude | Mon Dec 28, after prices return |
+| the same for New Year | Infra Claude | on by Thu Dec 31 21:00Z, off Mon Jan 4 |
+| watch: crypto alive, no real alarm hidden | PM Claude | hourly, and at 18:30Z Dec 24, 15:00Z Dec 25, 15:00Z Jan 1 |
