@@ -164,6 +164,8 @@ MUTANTS = [
     ("tag: the tag line is not stripped before classify/detail/emit", "dt-sql",
      "            tag, err = split_tag(err)", "            tag = split_tag(err)[0]"),
     ("tag: the timeout path does not recover the tag", "dt-sql", "                tag = split_tag(partial)[0]", "                pass"),
+    ("tag: the SIGKILL arm drops what the second timeout read (R-1)", "dt-sql",
+     "                partial = exc.stderr or b\"\"    # R-1", "                partial = b\"\"    # R-1"),
     ("tag: the timeout passes the child's partial stderr to classify", "dt-sql",
      'b"dt-sql: timed out after %d s" % CALL_TIMEOUT_S, partial', "partial, partial"),
     ("tag: the exit row carries no tag", "dt-sql", ',' + NL + '        **({"tag": ATTEMPT["tag"]} if ATTEMPT["tag"] else {}))', ")"),

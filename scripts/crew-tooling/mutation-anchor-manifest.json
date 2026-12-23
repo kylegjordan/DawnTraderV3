@@ -456,7 +456,7 @@
      "target": 1
     }
    ],
-   "declared": 95,
+   "declared": 96,
    "introduced": "18cb46eb2",
    "batch": "B-DB-READ-TOOL",
    "ci": 251,

@@ -45,9 +45,9 @@ random lower-case hex, which it makes itself and sends as the connection's appli
 `dt-sql`). Its stderr line `dt-sql-login: tag <tag>` comes in the same write as the ready line. dt-sql removes that
 line BEFORE reading the result, so it never reaches the classification, LOCKED's detail or an alert; it logs the tag
 on the attempt's own log.jsonl lines (the result or lock line, and the exit line) and prints `dt-sql: tag <tag>` to
-the caller. On a timeout the tag is read from what the login step wrote during its TERM grace, and only the tag line
-is taken from it. If the login step had to be SIGKILLed this path does not carry the tag (the log line has none); the
-connection may still have reached the database under it. A refused call has no tag.
+the caller. On a timeout the tag is read from everything the login step wrote to stderr before it stopped or was
+killed (both timed-out reads hand that whole buffer back, Langston R-1), and only the tag line is taken from it, so a
+SIGKILLed login step still names the connection it may have opened. A refused call has no tag.
 
 FAIL CLOSED (scope OBJ-3, Langston A-1/C-1/C-2): under an exclusive, NON-BLOCKING lock it writes an INTENT record
 BEFORE the attempt and removes it only on a clean result (a run that logged in, a "Connection refused" before any
@@ -209,7 +209,9 @@ def run_login(argv, stdin_data, env=None):
     SIGKILL the dtsql-owned helper or psql itself. After TERM_GRACE_S, SIGKILL whatever this account may kill.
     UNAUDITED: the relay is measured on staging at Step 6, not here.
     Returns (rc, out, err, partial). rc is None on a timeout; err is then the timeout literal, never what the child wrote,
-    and partial is the child's stderr from the TERM grace (b"" if it had to be SIGKILLed). Otherwise partial is b""."""
+    and partial is EVERYTHING the child wrote to stderr up to the end of the TERM grace, from the start of the call (a
+    timed-out communicate keeps what it read; Langston R-2), whether it exited in the grace or was SIGKILLed. Otherwise
+    partial is b""."""
     with subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                           start_new_session=True, env=env) as proc:
         try:
@@ -219,10 +221,11 @@ def run_login(argv, stdin_data, env=None):
                 os.killpg(proc.pid, signal.SIGTERM)
             except (ProcessLookupError, PermissionError):
                 pass
-            partial = b""                  # what the login step wrote, kept ONLY so the caller can take the tag line
+            partial = b""                  # all the login step wrote, kept ONLY so the caller can take the tag line
             try:
                 partial = proc.communicate(timeout=TERM_GRACE_S)[1] or b""
-            except subprocess.TimeoutExpired:
+            except subprocess.TimeoutExpired as exc:
+                partial = exc.stderr or b""    # R-1: the second timeout still carries every byte read, tag included
                 try:
                     os.killpg(proc.pid, signal.SIGKILL)
                 except (ProcessLookupError, PermissionError):

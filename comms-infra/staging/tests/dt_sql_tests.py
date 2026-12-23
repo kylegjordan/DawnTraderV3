@@ -708,10 +708,14 @@ with open(stubborn_t, "w") as fh:                              # writes a tag + 
 reset("ok")
 r = run(build(timeout=1, grace=1, login_argv=[sys.executable, stubborn_t]), "--tagged", "-c", "select 1")
 lk = locked()
-check("a tagged login step that had to be SIGKILLed: still locks ambiguous; this path carries NO tag (tag is None: "
-      "no log row has one, none printed) — not a claim the connection had none",
-      r.returncode == 4 and lk and lk["arm"] == "ambiguous" and tag_rows() == [] and "dt-sql: tag" not in r.stderr
-      and "a5-" not in locked_raw(), (r.returncode, lk, logrows(), r.stderr[-300:]))
+stub_tag = "a5-" + "0123456789abcdef" * 2
+check("a tagged login step that had to be SIGKILLed: still locks ambiguous, and the tag it wrote BEFORE the first "
+      "timeout is RECOVERED (Langston R-1): on the lock row and the exit row, and printed to the caller",
+      r.returncode == 4 and lk and lk["arm"] == "ambiguous"
+      and any(e["event"] == "locked" and e.get("tag") == stub_tag for e in logrows())
+      and any(e["event"] == "exit" and e.get("tag") == stub_tag for e in logrows())
+      and ("dt-sql: tag %s\n" % stub_tag) in r.stderr, (r.returncode, lk, logrows(), r.stderr[-300:]))
+check("... and still no a5- in LOCKED", "a5-" not in locked_raw(), locked_raw())
 tool = build()
 
 shutil.rmtree(work, ignore_errors=True)

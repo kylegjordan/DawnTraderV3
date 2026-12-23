@@ -141,7 +141,7 @@
       "path": "comms-infra/staging/tests/dt_sql_mutations.py",
       "markers": {
         "direct_psql": 9,
-        "dt_sql": 114
+        "dt_sql": 115
       }
     },
     {
