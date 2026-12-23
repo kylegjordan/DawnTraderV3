@@ -10,7 +10,8 @@
 ⚠️ A caller in an excluded file is invisible to the walk. The in-program text sweep (`text_only` in the JSON) catches name matches inside the program only.
 
 ## Stop counts (all 26 sites)
-INSIDE TRY WITH CATCH 82 · TEST FILE 123 (test refs counted, not walked) · SEEN 6 · ANONYMOUS 8 · TOP LEVEL 4 · NO REFERENCES in the program 4 · INTERFACE MEMBER DECLARATION 3. **FINDREFS-ERROR 0** (the run reports `errors 0`; every site resolved to a file in the program).
+INSIDE TRY WITH CATCH 82 · TEST FILE 123 (test refs counted, not walked) · SEEN 6 (the path was already expanded under another parent) · ANONYMOUS 8 · TOP LEVEL 4 · NO REFERENCES in the program 4 · INTERFACE MEMBER DECLARATION 3. **FINDREFS-ERROR 0** (the run reports `errors 0`; every site resolved to a file in the program).
+The 4 NO REFERENCES functions (`dispatchExternalSignal`, `getOpenOrders`, `getClosedOrders`, `reloadRules`) each carry the automatic text sweep of the 178 excluded files: all 4 are "absent from all 178 excluded files (textual)". `dispatchExternalSignal` has one in-program text match, `asset_classes/xstock_spot/active-dispatch.ts:296`. All 4 are on branches past a handler the readers already named, so none decides a row.
 
 ## Controls
 | control | site | expected | result |
