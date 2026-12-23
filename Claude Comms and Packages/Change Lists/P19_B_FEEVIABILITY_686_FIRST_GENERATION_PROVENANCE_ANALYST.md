@@ -35,7 +35,7 @@ ctl3 invented predecessor REFUSED Error Predictive weight descriptor does not ma
 ctl4 pin differs REFUSED Error Predictive weight generation differs from the independent deployment pin
 ```
 
-Cases A-C pass; each control refuses for its own reason, so the instrument discriminates. A further control with the root inside the working directory refused with "requires a real directory outside the checkout". `applied(x)=false` shows the ancestry walk (`hasAppliedPredictiveSnapshot`, `:223-237`) stops at this generation, because it has no `recalibration`; a later generation 4 written by D's writer names this digest as its predecessor (`:274-276`) and the walk ends here.
+Cases A-C pass; each control refuses for its own reason, so the instrument discriminates. A further control with the root inside the working directory refused with "requires a real directory outside the checkout". `applied(x)=false` shows the ancestry walk (`hasAppliedPredictiveSnapshot`, `:224-238` at `cb572666b`) stops at this generation, because it has no `recalibration`; a later generation 4 written by D's writer names this digest as its predecessor (`publishGeneration`, `:274-276` at `cb572666b`) and the walk ends here.
 
 ## 4. The one condition (what the seeding step must hold)
 
