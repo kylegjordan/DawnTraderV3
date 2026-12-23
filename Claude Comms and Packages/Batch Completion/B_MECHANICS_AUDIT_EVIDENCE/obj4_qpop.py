@@ -22,9 +22,11 @@ Q-X population: every exit leg the settled record names: a clause OF THE PATHS T
 A clause that matches and yields NO citation is listed as NO-SITE, for OLD to complete by hand from the
 row; it is never dropped. The reader of either pass gets the id, the row's site, and the extracted
 sites, never the verdict or the clause text.
-Usage: python obj4_qpop.py <OBJ4_CHUNKS dir> <out dir> <files.txt>
+Usage: OBJ4_PIN_ROOT=<pinned checkout at 8c8b46bf6> python obj4_qpop.py <OBJ4_CHUNKS dir> <out dir> <files.txt> [--inputs]
+(the pin root is read only to break a tie when a bare file name matches two files; without it that case refuses)
 """
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -104,6 +106,20 @@ def norm(f):
 
 
 FILES_SET = set()
+PIN_ROOT = None
+_LC = {}
+
+
+def LINES(path):
+    # the pinned checkout (pin 8c8b46bf6), named by OBJ4_PIN_ROOT; read only when a bare name is ambiguous
+    root = PIN_ROOT or os.environ.get('OBJ4_PIN_ROOT')
+    assert root, 'refusing: an ambiguous bare file name needs OBJ4_PIN_ROOT set to the pinned checkout'
+    if path not in _LC:
+        _LC[path] = sum(1 for _ in open(Path(root) / path, encoding='utf-8', errors='replace'))
+    return _LC[path]
+
+# the one published count, approved by Langston 1585414410954874881 and re-derived 1585420357089890496
+DECLARED_ROWS = 146
 SITE = {}
 
 
@@ -117,7 +133,12 @@ def cites(clause, legend, last_file, own_file):
         if m.group('file'):
             last_file = norm(m.group('file'))
             if last_file.endswith('?') and own_file.endswith('/' + m.group('file').strip('`')):
-                last_file = own_file
+                # only when the cited line exists in the own file and in no other candidate
+                # (Langston 1585420357089890496: a line valid in both must not resolve silently)
+                ln = int(m.group('line'))
+                fits = [x for x in FILES if x.endswith('/' + m.group('file').strip('`')) and LINES(x) >= ln]
+                if fits == [own_file]:
+                    last_file = own_file
             f = last_file
         elif m.group('abbr'):
             if m.group('abbr') not in legend:
@@ -145,6 +166,7 @@ def resolve_site(raw, lg, ch, rid):
         assert ch in PREV_FILE, f'{rid}: "same file" with no preceding row in {ch}'
         site = f'{PREV_FILE[ch]}:{raw.split(":", 1)[1]}'
     else:
+        assert ':' in raw, f'{rid} ({ch}): site {raw!r} has no line number'
         site = norm(raw.rsplit(':', 1)[0]) + ':' + raw.rsplit(':', 1)[1]
     assert '?' not in site, f'{rid} ({ch}): site {raw!r} does not resolve to one file at the pin'
     PREV_FILE[ch] = site.rsplit(':', 1)[0]
@@ -156,6 +178,10 @@ def main(root, outdir, files):
     FILES.extend(l.strip() for l in open(files, encoding='utf-8') if l.strip().endswith('.ts'))
     FILES_SET.update(FILES)
     norm_doc = json.loads((root / 'OBJ4_NORMALISED.json').read_text(encoding='utf-8'))
+    # refuse a normalised file that is not the approved population (Langston 1585420357089890496 F2)
+    assert norm_doc['problems'] == [], f'refusing: OBJ4_NORMALISED.json carries problems {norm_doc["problems"]}'
+    assert norm_doc['rows'] == len(norm_doc['records']) == DECLARED_ROWS, \
+        f'refusing: OBJ4_NORMALISED.json has rows {norm_doc["rows"]} / records {len(norm_doc["records"])}, declared {DECLARED_ROWS}'
     legends, readerA = {}, {}
     for ch in CHUNKS:
         legends[ch], readerA[ch] = legend_and_rows(root / f'OBJ4_{ch}_READER_A.md')

@@ -25,6 +25,9 @@ from pathlib import Path
 CHUNKS = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8']
 HEADER_OVERRIDE = {'T3': ['id', 'site', 'kind', 'paths', 'verdict', 'readers', 'losing']}
 ID_RE = re.compile(r'^\| ([UK]\d+[a-z]?) \|')
+# The population gate's own control (Langston 1585420357089890496 F3): any line that LOOKS like an id row,
+# markup and all, must parse through ID_RE, or the run refuses rather than dropping it unnoticed.
+ID_CANDIDATE = re.compile(r'^\|\s*\**`?[UK]\d+[a-z]?`?\**\s*\|')  # his looser pattern: an id-only cell, any markup
 CLASSES = ['UNREACHED-ASSERTED', 'NOT ABSORBED', 'PARTIAL', 'ABSORBED']
 REACH_RE = re.compile(r'UNREACHED-ASSERTED\s*/\s*(no-catch|latent-absorber|guard-unreachable(?:\s*\((?:type-impossible|call-graph-today)\))?)')
 
@@ -95,6 +98,8 @@ def main(root, out):
                 continue
             m = ID_RE.match(line)
             if not m:
+                if ID_CANDIDATE.match(line):
+                    problems.append(f'{path.name}:{n}: looks like an id row but ID_RE does not parse it: {line[:60]!r}')
                 continue
             c = cells(line)
             rid = m.group(1)
@@ -123,9 +128,13 @@ def main(root, out):
     doc = {'tool': 'obj4_normalise.py', 'rows': len(recs), 'problems': problems,
            'class_total': dict(total), 'class_by_chunk': {k: dict(v) for k, v in by_chunk.items()},
            'reach': dict(reach), 'records': recs}
-    Path(out).write_text(json.dumps(doc, indent=1, ensure_ascii=False), encoding='utf-8')
-    # a mis-split row must stop the run, not shrink the published population (Langston 1585416138949529616)
+    # a mis-split or unparsed row must stop the run, not shrink the published population (Langston
+    # 1585416138949529616), and the refusal comes BEFORE the artifact is written (1585420357089890496 F1),
+    # which is then replaced in one step so a reader never sees a half-written file
     assert not problems, 'refusing: ' + '; '.join(problems)
+    tmp = Path(str(out) + '.tmp')
+    tmp.write_text(json.dumps(doc, indent=1, ensure_ascii=False), encoding='utf-8')
+    tmp.replace(out)
     print(f'rows {len(recs)} problems {len(problems)} continuation-ids {sum(1 for r in recs if "continuation" in r)}')
     for p in problems:
         print('  PROBLEM', p)
