@@ -25,7 +25,7 @@ P=(/api/calibration/ml/recalibration/trigger /api/schedulers/run /api/vts/regime
 /api/health /api/calibration/ml/status /API/Calibration/ML/Status /api/calibration/ml/status/ /api/calibration/ml/statusx
 /api/schedulers/running /api/schedulers/status /api/calibration/ml/recalibration/trigger-dry-run /api/calibration/ml/trigger
 /api/vts/regime-archive/verify /api/schedulers/runx
-/api/schedulers/run. /api/calibration/ml/recalibration/trigger.)  # dot-suffix neighbours (Langston 1585213211815313411): must NOT be fenced
+/api/schedulers/run. /api/calibration/ml/recalibration/trigger. /api/vts/regime-archive/trigger.)  # dot-suffix neighbours (Langston 1585213211815313411; third row 1585234863089258537, matching fence_regex.py:157): must NOT be fenced
 run(){ d=$B/$1; nginx -p $d/ -c $d/nginx.conf || { echo "$1 START FAILED"; return 1; }
   for p in "${P[@]}"; do printf '%s\t%s\n' "$p" "$(curl -s -o /dev/null -w '%{http_code}' --path-as-is --max-time 5 "http://127.0.0.1:18686$p")"; done > $B/$1.codes
   nginx -p $d/ -c $d/nginx.conf -s quit; for i in 1 2 3 4 5 6; do [ -e $d/nginx.pid ] || break; sleep 0.5; done
