@@ -1,11 +1,13 @@
-# T-W20C-SCALAR-LEG — SCOPE r2 (CC-B, 2026-12-23) — supersedes r1 (`6e97a8f1c`, 2026-09-13, never ruled)
+# T-W20C-SCALAR-LEG — SCOPE r3 (CC-B, 2026-12-23) — r2 `d2d327740` sent back by Langston `1585374973722230895` (C-1..C-6); supersedes r1 (`6e97a8f1c`, 2026-09-13, never ruled)
 
-**change-class: non_architecture**
+**change-class: architecture**
 
-> The batch adds a measurement harness and its extract query under `scripts/`; no engine behaviour,
-> route, schema, constant or core engine path changes. ⚠️ **The argument against, carried from r1:**
-> its output gates roadmap 25-12, so a wrong number mis-routes a phase. **If Langston judges that
-> decision weight warrants `architecture`, I take the stricter class.**
+> **r3 (Langston C-1):** `architecture` because the two documents it adds over `non_architecture` are
+> both owed: the **System Impact Map** component 6 (`SYSTEM_IMPACT_MAP.md:2404`) still names the deleted
+> W2.0b harness as provenance's consumer, which OBJ-R reconnects on a different read path; and the
+> **System Manual**, which §3 commits to a lane-coverage statement over `:12362`. Decision weight was
+> not the reason. `DELETED_COMPONENTS_LOG` is owed too: the `:1783` row's *"R: completed replay"* gets
+> an amendment. The r1 appendix stays de-marked, so this header is the only class declaration.
 
 **Plan row:** `SPRINT_TO_LIVE_PLAN.md` row 107 (batch id already leads its cell; `PHASE_19_PLAN` 2.4-FEE-c
 is history, #1126) · **issue:** `#206` · **roadmap:** 25-12 · **owner:** CC-B · **reviewer:** Langston ·
@@ -66,15 +68,15 @@ update `:7135`), `SYSTEM_IMPACT_MAP.md` component 6 (`:2404`), `SYSTEM_MANUAL.md
 | Population and source | staging, paper mode and VTS, both classes; window = the hot join horizon at the Step-2 read (≤ 15 d) unless Step 2 justifies a rehydrated warm window; **xStock closure days (Dec 24 early close, Jan 1-4) excluded and named (KD-262)**; paper stratum exists only after row 106 is live and after row 100 (KD-207 r4) — until then reported **"not measurable — no provenance rows"**, never zero. |
 | Design and controls | dedup + per-(arm × era) rank-space stride (design `ba5ec4d23`, Langston conditions 1-4) with the stride mutation-proved; corrupted-bar positive control for the hash leg; same-extract determinism control; over-horizon negative control. |
 | Measures and rules | primary: Tier-1 parity per lane, split by hash status, denominator in the sentence; coverage separately; realised sampling fraction per cell. |
-| Run and recovery | extract = one SQL file through `dt-sql --csv` (one attempt; a refusal stops the run); replay offline from content-addressed files; evidence store = the batch's change list with the extract manifest hashes. Run needs a PM-cleared read session (Step 7, not Steps 1-2). |
+| Run and recovery | extract = the OBJ-R runner: horizon read, `decideEraWithWarmup`, then the window extract with absolute bounds, all through `dt-sql` (a refusal or a lock `busy` stops the run and is named as which); replay offline from content-addressed files; evidence store = the batch's change list with the extract manifest hashes. Run needs a PM-cleared read session (Step 7, not Steps 1-2). |
 
 **Edge-finding method:** not loaded — this batch changes no threshold, gate or score; the 99 % gate is existing and unchanged. The method binds the 25-12 calibration this harness unblocks.
 
 ## 5. NUMBERED OBJECTIVES (r2), each with its verification
 
-### OBJ-R — REBUILD ON THE GOVERNED READ PATH (new in r2)
-Two stages. **(R-a) extract:** a checked-in SQL file run through installed `dt-sql --csv` as `dt_reader`; it reads the horizons with `HOT_HORIZON_SQL`, refuses an era older than the shorter one (the `hot-horizon.ts` era decision), and writes a manifest (window, horizons, row counts per cell, sha256 of each output). **(R-b) replay:** offline, reads only the extract files, imports today's detect path, opens **no database client**.
-**VERIFY:** (a) the KD-100 default-deny ledger validator passes with **no new connection surface**; (b) replaying the same extract twice gives byte-identical output; (c) an over-horizon window **refuses** (negative control); (d) the manifest's per-cell counts equal the rows replayed.
+### OBJ-R — REBUILD ON THE GOVERNED READ PATH (new in r2; restated r3 per Langston D1-D3)
+**(R-a) extract = a runner plus two `dt-sql` calls, in this order:** (1) `dt-sql --csv` runs `HOT_HORIZON_SQL` **imported** from `hot-horizon.ts` (no fourth copy of the predicate — D2; if any extract SQL needs the scope filter it imports `DATA_LIFECYCLE_SCOPE_SQL` and joins that unit fence in the same commit); (2) the runner **calls** `decideEraWithWarmup` (`hot-horizon.ts:106`) on the parsed horizons and the requested window, and stops on `{ok:false}` printing its message and remedy — it never re-expresses the comparison (D1); (3) only then `dt-sql --csv -f <extract.sql>` with the window as **absolute ISO bounds passed as parameters**, never `now() - interval` (D3). The manifest records: both bounds, the horizons that justified them, per-(arm × era × lane) cell counts, **the inner-join loss per cell against the left-join denominator** (C-4 — coverage is a manifest field, not a note), `completeness_basis` per warm object if any (C-5), and sha256 of each output file. **(R-b) replay:** offline, reads only the extract files, imports today's detect path, opens **no database client**.
+**VERIFY:** (a) the KD-100 ledger validator (`scripts/db-helper-retire/validate.mjs`) passes with **no new connection surface**; (b) replaying the same extract twice gives byte-identical output; (c) an over-horizon window **refuses at step (2)**, and a `dt-sql` lock `busy` exit is reported as a lock refusal, distinct from the era refusal (C-5); (d) the manifest's per-cell counts equal the rows replayed; (e) the hot-horizon unit fence counts any new predicate copy.
 
 ### OBJ-0 — THE SAMPLER (r1 OBJ-0, re-measured on the new window)
 **VERIFY:** as r1, against the Step-2 window: no arm confined to a sub-period it cannot explain; realised fraction per cell with its denominator; stride neutered to `WHERE true` moves the per-day histogram toward the densest days (direction pre-registered).
@@ -83,7 +85,7 @@ Two stages. **(R-a) extract:** a checked-in SQL file run through installed `dt-s
 Every sampled row lands in exactly one of {hash-match, hash-mismatch, hash-absent}; the three sum to the denominator; a deliberately corrupted bar flips a match to a mismatch.
 
 ### OBJ-2 — FED-SCALARS LEG (r1; the field list read at the ref)
-Feed `ind_vwap`, `ind_atr`, `ind_sma`, `ind_high24h`, `ind_low24h`, `ind_current_volume` (`signal-eval-archiver.ts:93-98`) into the detect path. **VERIFY:** all six present in the replay at the ref; parity reported split by hash status.
+Feed `ind_vwap`, `ind_atr`, `ind_sma`, `ind_high24h`, `ind_low24h`, `ind_current_volume` (`signal-eval-archiver.ts:93-98`) into the detect path. **VERIFY (r3, Langston C-3):** a presence check cannot see the live failure, a scalar fed in and then ignored (recomputed downstream or shadowed by the bar-derived value), which would inflate parity. **Discriminating control: perturb `ind_atr` (universal reach, `signal-eval-archiver.ts:85-92`) and show the replayed decision changes on at least one row whose gate depends on it**; repeat for each scalar that has a reader on the replayed rows, and name any scalar with no reader there. Parity reported split by hash status.
 
 ### OBJ-3 — THE GATE TEST, PER LANE (r1, lane rule widened)
 Tier-1 against ≥ 99 %, **one figure per lane with the lane in the sentence**; coverage separately; below 99 % = INCONCLUSIVE. **A VTS-only PASS does not clear the gate for paper mode** (Langston r1; whether a VTS-only result is ever offered is Kyle's call).
@@ -91,8 +93,16 @@ Tier-1 against ≥ 99 %, **one figure per lane with the lane in the sentence**; 
 ### OBJ-4 — TRIPWIRE ON OUR OWN OUTPUT (r1)
 Before the run, state each stratum's denominator and exclusions: closure days, any month the window cannot reach, the paper lane until row 106 + row 100, and the other stages' lane mix (unmeasured).
 
-## 6. STEP-2 READS OWED (need PM-cleared `dt-sql` reads — not taken in this offline scope)
-the live horizons; the window pin and per-(arm × era) cell counts; join loss between the two tables over it; whether any older window needs warm-tier rehydration; the detect-path replay-surface census at today's ref; the KD-207 r4 declaration (**outcome-neutral** expected — a measurement harness writes no trade stream; Step 2 names the streams and cells).
+## 6. STEP-2 READS AND DECISIONS OWED (PM-cleared `dt-sql` reads — not taken in this offline scope)
+the live horizons; the window pin and per-(arm × era × lane) cell counts; join loss per cell; the detect-path replay-surface census at today's ref; the KD-207 r4 declaration (**outcome-neutral** expected — a measurement harness writes no trade stream; Step 2 names the streams and cells).
+
+**★ THE WARM DECISION — Step 2 answers it, it is not deferred (Langston C-5).** A ≤ 15-day hot window in late December, minus the KD-262 closure days and weekends, leaves the xStock arm thin, and the paper stratum is not measurable until rows 106 + 100, so a hot-only run likely yields a VTS-only figure that OBJ-3 says cannot clear the gate. **Whether this batch can produce any PASS turns on this.** Warm is a second extract SOURCE, not a second read channel: `hot-horizon.ts:44-55` emits the rehydrate command as the refusal's own remedy, and `b75-rehydrate.ts` restores to local files with a `<file>.completeness.json` sidecar (System Impact Map `:565`, `:2736`), which is the offline input R-b already reads. Conditions:
+- **A13** (`RUNNING_ISSUES:11391`, rehydrate crashed on every cold-rotated label; folded into B-B75-EXPORT-COMPLETENESS, closed forward-only). At today's ref the header comment `b75-rehydrate.ts:36-38` reads that a `migrated`/`migrating` warm row *"is never a download"* and the label *"falls to its cold row"*; **a comment is not behaviour** — Step 2 confirms the selection code and, if run, one cold-rotated label end to end.
+- **`completeness_basis`:** the closure left **568** `unverified-legacy` objects (plus 4 `gate-deployed-unrecorded`, row 125 F-D). The manifest carries each object's basis, and an `unverified-legacy` day may not carry a parity figure as though its coverage were proven.
+- **Who runs it:** `b75-rehydrate.ts` is `RETAIN_GOVERNED_DIRECT` (ledger entry 72, `disposition-ledger.json:649`, a governed direct client at `:622`). A crew session may not open a direct login, so a warm extract needs an operator run under that governed surface; Step 2 names who and how, or records that warm is unavailable and states what the hot-only run can and cannot conclude.
+- the `dt-sql` lock's `busy` exit is read as a lock refusal, never as the era refusal (verify (c)).
+
+**At Step 10 (C-6):** the tier ledger names `SPRINT_TO_LIVE_PLAN.md` row 107 as the required plan row (`PHASE_19_PLAN` is N/A, `#1126`); if the batch enters observation on a progress report, the declared-`open` row lands in `GOVERNANCE_EXCEPTIONS.md` in the same turn, because a `*_PROGRESS_REPORT.md` does not satisfy the completion-report requirement.
 
 ## 7. OUT OF SCOPE (r1 §6 stands), plus
 - supplying paper-lane provenance (row 106, built);
