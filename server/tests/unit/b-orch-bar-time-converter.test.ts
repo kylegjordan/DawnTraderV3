@@ -116,11 +116,13 @@ describe('toOHLCSeries — an unreadable bar time refuses the whole series (pre-
     ['Infinity', Infinity],
   ];
   for (const [label, t] of cases) {
-    it(`refuses when one bar's time is ${label}; never drops it, never stamps it`, () => {
+    it(`refuses when one bar's time is ${label}; never drops it, never stamps it`, async () => {
       const src = bars(30);
       (src[17] as any).time = t;
       const r = toOHLCSeries(src, ctx);
       expect(r).toEqual({ ok: false, unreadable: 1, total: 30 });
+      // let this case's page land before the next test starts (no cross-test same-tick import; Langston Step-4 residual)
+      await vi.waitFor(() => expect(addAlert).toHaveBeenCalledTimes(1));
     });
   }
 

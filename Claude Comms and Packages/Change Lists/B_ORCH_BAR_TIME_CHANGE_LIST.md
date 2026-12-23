@@ -152,7 +152,7 @@ Lands before row 100's learning-record restart (case: pre-restart prerequisite; 
 
 ## 9. Step 4 fold (Langston PROCEED WITH CHANGES `1585350260258242622`)
 
-- **Diff range (corrected at re-review, C-5):** the code is `0919b7be8^..<Step-4 fold commit>` — two code commits, `0919b7be8` (Step 3, 20 files, 8 added) and the Step-4 fold, with other sessions' commits between them on the branch; `7ca0ebcaa` touches only this change list. `a7a8178e6` is an ancestor, not the parent of `0919b7be8`.
+- **Diff range (corrected at re-review, C-5):** the code is `0919b7be8^..<Step-4 fold commit>` — three code commits, `0919b7be8` (Step 3, 20 files, 8 added), `1934b7038` (first Step-4 fold, 4 files) and `e98fa2e01` (re-review fold, 3 files), with other sessions' commits between them on the branch, plus the Step-5 test-hardening commit below; `7ca0ebcaa` touches only this change list. `a7a8178e6` is an ancestor, not the parent of `0919b7be8`.
 - **C-1:** §7 note 1 corrected in place (above).
 - **C-2:** the refusal log line is now once per site per process, with the page (`ohlc-bars.ts`, `recordRefusal`); new test: 26 refusals at two sites give 2 lines while the counter keeps 25 at the first site.
 - **C-3:** converter test header names `scripts/b-orch-bar-time/mutate-ohlc-bars.mjs` (manifest #51).
@@ -161,3 +161,4 @@ Lands before row 100's learning-record restart (case: pre-restart prerequisite; 
 - **Recommended, not folded:** a numeric `age_minutes` assertion in the OBJ-4 backfill test. The value depends on where `calculatePairRegime` puts the regime boundary in the 720-bar fixture, which I cannot predict by hand, so asserting the observed value would be circular. CARRIED to the Step-10 ledger as a named residual: the backfill test cannot separate the right time scale from a wrong one; the scale is pinned by the two required reds.
 - **Re-verified locally after the fold:** batch tests 32/32 (×5 after the C-4 revert), mutation harness 3 PASS 0 FAIL with the converter restored, anchor check 0 findings, tsc baseline 313 = 313.
 - **Step-10 ledger nit (Langston):** manifest entry 51 has `"introduced": null`; stamp the sha at close (the anchor check is presence-only).
+- **Step-4 residual folded at Step 5 (Langston `1585359120817463318`):** the seven parameterized refusal cases each fired an unawaited page from a synchronous body, the first alert-module imports in the file's run order, so a page could cross a test boundary. Each case now awaits its own page. Test-only.
