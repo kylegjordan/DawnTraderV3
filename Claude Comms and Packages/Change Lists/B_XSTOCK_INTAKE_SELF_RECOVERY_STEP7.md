@@ -304,7 +304,7 @@ order by 1,2;
 |---|---|---|
 | 14:45 | **16** | 50,583 (12-08) · 81,180 (12-07) |
 | 14:50 | 6 | 40,150 · 65,572 |
-| 14:55 | 2 | 35,928 · 53,473 |
+| 14:55 | **3** (corrected from 2 on Langston's re-derivation: 12-07 53,473, 12-14 52,745, 12-17 50,847) | 35,928 · 53,473 |
 | 15:00 | 5 | 34,655 · 58,117 |
 | 15:05 | 0 | 30,113 · 47,406 |
 | 15:10 | 0 | 27,598 · 44,797 |
@@ -318,3 +318,9 @@ Positive control: the 14:45 row reproduces §5.5's C-1 figures for the overlappi
 2. If `db-pool-wait:dawntrader_main` is active, re-read every minute until **14:41:00Z**. Cleared by then ⇒ D0 (45 s hold, its 2-minute `captured_at` evidence by ~14:43:45), then the 270 s hold in the seconds before 14:45:00.
 3. Still active at 14:41:00, or D0 not passed by 14:44:30 ⇒ stop, post, amend the register row to Thursday 2026-12-24 with the same times. Thursday is an NYSE early-close day with a normal 09:30 ET open; the 11-27 early-close day measured 65,099 frames in the first 270 s (§5.5), so the open burst is present.
 4. Cutoff unchanged: release ~14:49:30, D1 by ~14:54:30, D4 30-minute sample to ~15:19:30, cleanup by 15:25. Nothing past 15:30.
+
+**Langston's ruling, 2026-12-23 ~00:2xZ (Discord 1585085039316570224): PROCEED on §5.12 with three conditions, re-derived by him via `dt-sql`.** The 14:41 gate is sized right: 0 of the 16 weekdays had a `db-pool-wait:dawntrader_main` row overlapping 14:35–14:45 on the metadata end (1 of 16 on the `resolved_at` end, 12-01, clear by 14:38). D0 at 14:41 is instrumentable: QQQ/USD carries 2–10 revisions per wall minute over 14:33–14:44, label = wall − 15 min.
+1. **14:55 corrected to 3/16** in the table above.
+2. **Anchor tolerance band, registered:** measured at 10 s steps over the same 16 days, 14:44:40 15/16 · 14:44:50 15/16 (12-08 misses, 49,211) · 14:45:00 16/16 · 14:45:10 14/16 · 14:45:20 10/16 · 14:46:00 10/16. ⇒ **the 270 s hold's lock is taken inside [14:44:50, 14:45:10] UTC.** With D0 passed by 14:44:30 that is a ~20 s launch window, so **the 270 s call is launched off the staging box clock (sleep until 14:44:58, then exec), never a keystroke, and §6 records the actual lock timestamp** from the own-row `pg_locks` control. A lock outside the band ⇒ stop before the hold proceeds, post, and move to the next date.
+3. **Date chain, named in the register row:** Wed 2026-12-23 → Thu 2026-12-24 (early close, normal open) → Mon 2026-12-28 (12-25 closed; 12-26/27 weekend), same times each day.
+
