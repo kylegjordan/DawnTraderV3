@@ -9076,14 +9076,19 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
       const mode = (req.query.mode as 'live' | 'paper') || 'paper';
       
       const stats = await readyToBuyService.getQueueStats(mode);
-      
+      // B-MECHANICS-AUDIT P-1 (C4 restore, Langston r2): the SQE-qualified signals dropped before the queue insert.
+      // P19-B3b's ruling asked for an OBSERVABLE counter, "not just a louder log"; until now nothing at runtime read it.
+      // Process-wide and in memory: it counts since this process started (every mode), and a restart resets it to 0.
+      const queueDrops = readyToBuyService.getQueueFailureStats();
+
       res.json({
         ok: true,
         phase: '8.8.4-B',
         description: 'RTB Queue Statistics',
         mode,
         timestamp: new Date().toISOString(),
-        stats
+        stats,
+        queueDrops,
       });
     } catch (error: any) {
       console.error('[8.8.4-B] Error fetching RTB queue stats:', error);
