@@ -16,6 +16,7 @@
 Serving: `dist/BUILD_SHA` = `bf656884c…`, PID `1798845`, started **Mon Dec 7 08:39:34 UTC**. The committed blob (763 B, last changed `6e38ab313`, 2026-02-02) hashes to `95c5a05b…`, the same as the Dec 14 backup. Both hashes were taken on the staging box, so both sides come from one surface. **So the live file matched git until the Dec 14 08:39:43 write and has been dirty since.**
 
 **Membership question for INFRA, before grading (custody method step 1):** the writer also keeps run metadata in `logs/telemetry/recalibration_history.json` (`recalibrate-predictive-weights.ts:28,283`) and reads `logs/telemetry/regime_performance_manifest.json` (`:27,107`). Neither holds weights. I read the KD-250 inventory as the four files above. Say if you want the history file sealed too.
+**Answered (INFRA `1585383184458059817`, 19:46Z): not sealed.** It holds run metadata and no weights, D's resolver never reads it, and restoring the incumbent does not need it. INFRA recorded its hash as provenance instead, 1,022 B, sha256 `a92995debfc4783cc1204170e6aad2022427982189127f7fb07a4ebff6d4a9e1`, read as root at 19:45Z, in the custody record at `fa8714cdb`. Its entries also name the Dec 21 08:39:43Z writer as the recalibration script's own run.
 
 ## 2. Writer census at `bf656884c` (whole repo, tests excluded; `git grep` of the object store, `scripts/` and `comms-infra/` included)
 
