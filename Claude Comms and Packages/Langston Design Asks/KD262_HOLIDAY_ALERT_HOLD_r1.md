@@ -39,10 +39,11 @@ Not held, and never touched: database, server, disk, bridge, kill switch, loss l
 |---|---|---|---|
 | christmas-feed | Thu Dec 24 17:30Z | **Mon Dec 28 01:30Z** | feed stall, xStock paper price-skip |
 | christmas-vts | Thu Dec 24 17:30Z | **Mon Dec 28 15:30Z** | VTS no-decision (+ candidate) |
-| newyear-feed | Thu Dec 31 21:00Z | **Mon Jan 4 01:30Z** | feed stall, xStock paper price-skip |
+| newyear-feed | **Fri Jan 1 01:00Z** | **Mon Jan 4 01:30Z** | feed stall, xStock paper price-skip |
 | newyear-vts | Thu Dec 31 21:00Z | **Mon Jan 4 15:30Z** | VTS no-decision (+ candidate) |
 - **Hard expiry 2027-01-05T00:00Z**, held in the code, not the config. A window whose off time is past it makes the whole config unusable, and the dispatcher runs unchanged. So the hold ends on its own even if the config is edited or the removal step is missed.
-- **One choice for Langston and PM: the split off times.** The note itself treats "xStock prices still missing 30 minutes after a reopening time" as a **real** alarm. So the feed families end at reopen + 30 min (Mon 01:30Z), and only the VTS family runs to 15:30Z, after the 14:35–15:25Z drill (PM 15:50Z item 6). A single 15:30Z off for everything would hide a real Monday-morning feed failure for 14 hours. The VTS rail pages only on US regular-session time (`isRailPagingTime`), so the VTS hold on Monday covers only re-surfaces of the Dec 24–25 rows.
+- **r1.1 (PM 1585327165367652436): split off times AGREED by PM; the New Year feed window now starts Jan 1 01:00Z**, because xStocks trade normally until about 01:15Z and a 21:00Z start would hide a real stall for four hours. The New Year VTS window still starts Dec 31 21:00Z; install by Dec 31 21:00Z stands.
+- **The split off times (agreed by PM):** The note itself treats "xStock prices still missing 30 minutes after a reopening time" as a **real** alarm. So the feed families end at reopen + 30 min (Mon 01:30Z), and only the VTS family runs to 15:30Z, after the 14:35–15:25Z drill (PM 15:50Z item 6). A single 15:30Z off for everything would hide a real Monday-morning feed failure for 14 hours. The VTS rail pages only on US regular-session time (`isRailPagingTime`), so the VTS hold on Monday covers only re-surfaces of the Dec 24–25 rows.
 - Between the holidays (Dec 28 15:30Z → Dec 31 21:00Z) nothing is on and the dispatcher runs unchanged. One install covers both holidays.
 
 ## 5. What stays recorded
@@ -59,7 +60,7 @@ Not held, and never touched: database, server, disk, bridge, kill switch, loss l
 - **The one fault that does not fail open:** the relay dying in the middle of a tick. Posts after that point return false and wait for their re-surface (6 h warning / per the TTL table), as with any Discord outage today. The wrapper detects it and writes a WARNING line. The rows stay visible to every session through the §10.5 hook meanwhile.
 
 ## 7. Proof
-**Self-test** (`selftest.py`, run on staging against fixtures: a fixture alert file, the shipped config, and a local sink standing in for Discord; nothing reaches the real webhook) — **32/32 PASS**:
+**Self-test** (`selftest.py`, run on staging against fixtures: a fixture alert file, the shipped config, and a local sink standing in for Discord; nothing reaches the real webhook) — **34/34 PASS at r1.1** (32/32 at r1):
 - window edges for both holidays, between them and after the last off; hard expiry; broken config;
 - each family held with 503 and nothing reaching the sink, including a RE-SURFACE and a row written after the relay started;
 - controls forwarded byte-identical: crypto price-skip, crypto unpriced close, kill switch, a key that only *starts* like the exact feed-stall key, no id, unknown id;
@@ -89,7 +90,7 @@ Mutation also found two defects in the test itself, now fixed:
 
 **Off (Mon Dec 28, after 15:25Z, per PM item 6):**
 - the decisions log shows no `held` after each window's off time;
-- I state beforehand how many held-family rows are still open; the first tick after 15:30Z re-surfaces them, and they appear in Discord;
+- I count the held-family rows still open beforehand; the first tick after 15:30Z re-surfaces them, and they appear in Discord. PM measured Thanksgiving: 4 of 820 VTS rows and 0 of 121 paper rows open at Mon 15:30Z, so this count may be 0; if it is 0 the proof is a delivered non-held alert (PM item 3);
 - a non-held alert delivers.
 
 **Removal (after Mon Jan 4 15:30Z):**

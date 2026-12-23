@@ -7,7 +7,7 @@
     {"name": "christmas-vts", "on": "2026-12-24T17:30:00Z", "off": "2026-12-28T15:30:00Z",
      "families": [{"kind": "prefix", "value": "no-trigger-vts-"},
                   {"kind": "prefix_meta", "value": "vts-unpriced-close-", "meta_key": "assetClass", "meta_value": "xstock_spot"}]},
-    {"name": "newyear-feed", "on": "2026-12-31T21:00:00Z", "off": "2027-01-04T01:30:00Z",
+    {"name": "newyear-feed", "on": "2027-01-01T01:00:00Z", "off": "2027-01-04T01:30:00Z",
      "families": [{"kind": "exact", "value": "xstock-equity-feed-stall"},
                   {"kind": "prefix", "value": "price-skip-paper-xstock_spot|"}]},
     {"name": "newyear-vts", "on": "2026-12-31T21:00:00Z", "off": "2027-01-04T15:30:00Z",
