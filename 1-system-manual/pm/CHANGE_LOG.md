@@ -1446,3 +1446,112 @@
 | 2026-12-21T10:17Z | decision | KD-249 Kyle approves one Token Watch P10 synthetic account rehearsal and directs Close Merge completion | Kyle PM Codex Desktop Dec 21 | - |
 | 2026-12-21T10:23Z | workflow | Close Merge Step 2 audit and implementation plan completed for Coltrane review | KD-243 / KD-249 | - |
 | 2026-12-21T10:52Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | Dec 21 10:50 UTC KD-249 custody checkpoint | 1-system-manual/pm/archive/board/2026-12.md (81fe36e66) |
+| 2026-12-21T11:18Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | Dec 21 11:18 UTC KD-243 Step 3 and KD-249 protected reads | 1-system-manual/pm/archive/board/2026-12.md (c6cd6da3c) |
+| 2026-12-21T11:19Z | note | Close Merge Step 2 cleared and Step 3 started under KD-243. Record Token Watch 11:12 protected read and outstanding rehearsal gates. | 1584527374702219426 | - |
+| 2026-12-21T11:25Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | Dec 21 11:24 UTC unused KD-249 reservation and KD-243 implementation checkpoint | 1-system-manual/pm/archive/board/2026-12.md (b86681381) |
+| 2026-12-21T11:25Z | note | Record KD-249 unused 11:24 rehearsal reservation and next prerequisites, and local KD-243 implementation checkpoint | 1584531967003861024 | - |
+| 2026-12-21T11:30Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21 11:27 UTC Codex heartbeat | 1-system-manual/pm/archive/board/2026-12.md (0badaa8ce) |
+| 2026-12-21T11:35Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 2026-12-21 heartbeat reconciles ANALYST #686 Step 5 placement boundary at 74601b019 | 1-system-manual/pm/archive/register/2026-12.md (0badaa8ce) |
+| 2026-12-21T11:36Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | 2026-12-21 heartbeat matches ANALYST protected return status to 9349cddb6 and 74601b019 | 1-system-manual/pm/archive/plan/2026-12.md (0badaa8ce) |
+| 2026-12-21T11:36Z | plan | Reconcile ANALYST items 1 and 2a with recorded Step 8 partial, protected #707 Step 9 return and #686 Step 5 offline placement proof. Order unchanged. | 1583517818278641745 | - |
+| 2026-12-21T11:38Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | 2026-12-21 NEW Entry Gate D offline wait-fill from Plan Price Basis | 1-system-manual/pm/archive/plan/2026-12.md (0badaa8ce) |
+| 2026-12-21T11:38Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude (CC-B) | 2026-12-21 NEW Entry Gate D offline wait-fill from Plan Price Basis | 1-system-manual/pm/archive/register/2026-12.md (0badaa8ce) |
+| 2026-12-21T11:39Z | plan | NEW temporarily parks Plan Price Basis Step 2 on A14 and takes already approved offline Entry Gate D Step 6 preparation. Return to Plan Price Basis after the offline evidence. Delivery order and gates unchanged. | 1583517818278641745 | - |
+| 2026-12-21T12:33Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21 12:29 UTC hourly check | 1-system-manual/pm/archive/board/2026-12.md (c7e949963) |
+| 2026-12-21T12:34Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | 2026-12-21 12:29 UTC NEW Entry Gate D offline completion and Price Basis return | 1-system-manual/pm/archive/plan/2026-12.md (c7e949963) |
+| 2026-12-21T12:34Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude (CC-B) | 2026-12-21 12:29 UTC NEW Entry Gate D offline completion and Price Basis return | 1-system-manual/pm/archive/register/2026-12.md (c7e949963) |
+| 2026-12-21T12:38Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | KD-249 acting-chat ACK at 12:34:58 UTC | 1-system-manual/pm/archive/board/2026-12.md (c7e949963) |
+| 2026-12-21T12:40Z | decision | KD-249 confirmed in the acting INFRA chat and visibly ACKed. Exact custody and short-slot gates remain. | KD-249 | - |
+| 2026-12-21T12:40Z | plan | Record NEW local Entry Gate D pair completion, authorized exact offline CI and review pickup, and Plan Price Basis Step 2 return. | 1583224553763508328 | - |
+| 2026-12-21T13:29Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21 13:28 UTC hourly check | 1-system-manual/pm/archive/board/2026-12.md (b71ee9a81) |
+| 2026-12-21T13:32Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude (CC-B) | 1584564054813450426 | 1-system-manual/pm/archive/register/2026-12.md (b71ee9a81) |
+| 2026-12-21T13:32Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21 13:31 UTC Entry Gate D dispatch and KD-249 custody | 1-system-manual/pm/archive/board/2026-12.md (b71ee9a81) |
+| 2026-12-21T13:33Z | register | Entry Gate D exact target and fallback passed CI and went to Coltrane. NEW resumed Plan Price Basis Step 2. | 1584564054813450426 | - |
+| 2026-12-21T14:25Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21 14:24 UTC | 1-system-manual/pm/archive/board/2026-12.md (ec27b8b1d) |
+| 2026-12-21T14:27Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | 1584564054813450426 | 1-system-manual/pm/archive/plan/2026-12.md (ec27b8b1d) |
+| 2026-12-21T14:27Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude (CC-B) | 1584564054813450426 | 1-system-manual/pm/archive/register/2026-12.md (ec27b8b1d) |
+| 2026-12-21T14:27Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1584565124063297609 | 1-system-manual/pm/archive/register/2026-12.md (ec27b8b1d) |
+| 2026-12-21T14:27Z | register | Coltrane passed exact Entry Gate D offline target and fallback; shared placement and runtime approvals stay separate. | 1584564054813450426 | - |
+| 2026-12-21T14:27Z | register | KD-249 conditional 14:24 test rehearsal lapsed without custody release. No temporary identity created. | 1584565124063297609 | - |
+| 2026-12-21T14:31Z | register | Independent KD-249 reader requires separate Kyle approval after INFRA and OLD confirmed no existing approved route. | 1584578910585098303 | - |
+| 2026-12-21T15:09Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T15:09:00Z | 1-system-manual/pm/archive/board/2026-12.md (84a045f7a) |
+| 2026-12-21T15:11Z | workflow | For any observation that blocks deploys, record the significant reason, affected deploys, owner and exact UTC start/cutoff. Track release readiness separately with owner and timed checkpoint. | 2026-12-21T15:09:00Z | - |
+| 2026-12-21T15:29Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T15:27:17Z | 1-system-manual/pm/archive/board/2026-12.md (ee39896e2) |
+| 2026-12-21T15:30Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § 2. Order per session | 1584592355099541537 | 1-system-manual/pm/archive/plan/2026-12.md (ee39896e2) |
+| 2026-12-21T15:30Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1584592355099541537 | 1-system-manual/pm/archive/register/2026-12.md (ee39896e2) |
+| 2026-12-21T15:31Z | plan | Reconcile NEW item 1 and ANALYST item 2a with reviewed Entry Gate D ancestry placement and verified return to Plan Price Basis. Preserve work order and first-transition and staging gates. | 1584592355099541537 | - |
+| 2026-12-21T16:15Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21 16:15 UTC PM Desktop KD-250 | 1-system-manual/pm/archive/board/2026-12.md (348e7e5d1) |
+| 2026-12-21T16:16Z | decision | Authorize one private #686 learned-weights backup and restore, with independently authenticated time-limited ANALYST verification; no work-order change | KD-250 | - |
+| 2026-12-21T16:27Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T16:26:19Z hourly heartbeat | 1-system-manual/pm/archive/board/2026-12.md (1cf77bd8e) |
+| 2026-12-21T16:31Z | plan | Reconcile the existing P10 return with OLD's one-file acceptance. Keep INFRA handoff and timing and no order change. | 1584604077587828851 | - |
+| 2026-12-21T17:26Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T17:25:33Z | 1-system-manual/pm/archive/board/2026-12.md (3b1c38db9) |
+| 2026-12-21T17:30Z | plan | Update existing #686 custody return with Coltrane's offline design ruling and INFRA's pending direct account and key request. Work order and staging authority stay as recorded. | 1584621517864706219, 1584622046913241196 | - |
+
+| 2026-12-21T18:31Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T18:30:34Z hourly heartbeat | 1-system-manual/pm/archive/board/2026-12.md (7bb0696b8) |
+| 2026-12-21T18:35Z | plan | Record row 77 offline review, retained-evidence owner returns, #686 verifier checkpoint and next P10 reads in the existing plan and task lists. Work order and staging authority stay as recorded. | 1584632836319879290, 1584634748469256223, c8c179c69 | - |
+
+| 2026-12-21T19:32Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T19:29:05Z hourly heartbeat | 1-system-manual/pm/archive/board/2026-12.md (c80fe2d02) |
+| 2026-12-21T19:33Z | plan | Record the three row 77 evidence returns and the green #686 verifier checkpoint. Work order and staging authority stay as recorded. | 1584640543223189686, 1584641501248626875, 1584641155310686260, c8c179c69 | - |
+| 2026-12-21T20:32Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T20:30:37Z hourly heartbeat | 1-system-manual/pm/archive/board/2026-12.md (33fb767ca) |
+| 2026-12-21T20:34Z | decision | Record direct acting-chat approval for the one KD-250 temporary staging account and ANALYST-controlled public key. | KD-250, 01a29a48-f93e-7ab1-a953-6827394fec16, 1584668808373862665 | - |
+| 2026-12-21T21:37Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T21:35:07Z hourly heartbeat | 1-system-manual/pm/archive/board/2026-12.md (e34dc0cf1) |
+| 2026-12-21T21:39Z | plan | Record the offline #686 verifier approval, row 8b declaration checkpoint and next Token Watch reads. Work order and staging authority stay as recorded. | 1584670530345111553, 1584670864803364938, 1584686487398785217 | - |
+| 2026-12-21T22:34Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T22:33Z Kyle reported ANALYST acting-chat approval | 1-system-manual/pm/archive/board/2026-12.md (1173c529a) |
+| 2026-12-21T22:36Z | decision | KD-250 custody: Kyle reported his ANALYST-chat approval for one-use key creation. ANALYST verified receipt of PM relay and reported direct visibility still pending. Key and custody booking remain held. | Kyle PM Codex Desktop Dec 21 22:33 UTC; ANALYST 1584700878818906235 | - |
+| 2026-12-21T22:39Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21 22:38:38 UTC S9 heartbeat | 1-system-manual/pm/archive/board/2026-12.md (629dc2c35) |
+| 2026-12-21T23:29Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21 23:29 UTC Kyle keep-building and Close Merge follow-through | 1-system-manual/pm/archive/board/2026-12.md (5bafd41f0) |
+| 2026-12-21T23:31Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ### NEW Claude (CC-B) | Kyle Dec 21 23:30 UTC keep-building direction | 1-system-manual/pm/archive/plan/2026-12.md (5bafd41f0) |
+| 2026-12-21T23:31Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ## NEW Claude (CC-B) | Kyle Dec 21 23:30 UTC keep-building direction | 1-system-manual/pm/archive/register/2026-12.md (5bafd41f0) |
+| 2026-12-21T23:31Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ## 3. Interrupted and open batches | Kyle Dec 21 23:30 UTC keep-building direction | 1-system-manual/pm/archive/plan/2026-12.md (5bafd41f0) |
+| 2026-12-21T23:31Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ### OLD Claude (CC-A) | Kyle Dec 21 23:30 UTC keep-building direction | 1-system-manual/pm/archive/plan/2026-12.md (5bafd41f0) |
+| 2026-12-21T23:31Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ## OLD Claude (CC-A) | Kyle Dec 21 23:30 UTC keep-building direction | 1-system-manual/pm/archive/register/2026-12.md (5bafd41f0) |
+| 2026-12-21T23:32Z | plan | OLD takes placed row 185 offline Step 1 during 19a custody and Replay staging waits; NEW takes placed row 3a2 offline Step 1 during A14 and collection waits. Record each protected return point. | Kyle Dec 21 PM chat / KD-75 | - |
+| 2026-12-21T23:48Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-21T23:47:39Z S9 heartbeat | 1-system-manual/pm/archive/board/2026-12.md (b5464b4ba) |
+| 2026-12-22T00:46Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22T00:44Z S9 heartbeat | 1-system-manual/pm/archive/board/2026-12.md (f5eeab326) |
+| 2026-12-22T00:50Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ### OLD Claude (CC-A) | 1584732736382304387 | 1-system-manual/pm/archive/plan/2026-12.md (f5eeab326) |
+| 2026-12-22T00:51Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ### NEW Claude (CC-B) | 1584722722221457473 | 1-system-manual/pm/archive/plan/2026-12.md (f5eeab326) |
+| 2026-12-22T00:51Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ## OLD Claude (CC-A) | 1584732736382304387 | 1-system-manual/pm/archive/register/2026-12.md (f5eeab326) |
+| 2026-12-22T00:51Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ## NEW Claude (CC-B) | 1584722722221457473 | 1-system-manual/pm/archive/register/2026-12.md (f5eeab326) |
+| 2026-12-22T00:51Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ## ANALYST Claude (CC-C) | 1584734446198849622 | 1-system-manual/pm/archive/register/2026-12.md (f5eeab326) |
+| 2026-12-22T00:52Z | plan | Record OLD row 185 Step 2 audit after scope approval and NEW row 3a2 remaining threshold scope and review checkpoint. Preserve existing work order and returns. | 1584732736382304387 | - |
+| 2026-12-22T01:53Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22T01:51:11Z | 1-system-manual/pm/archive/board/2026-12.md (1bcaef11d) |
+| 2026-12-22T01:55Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ## NEW Claude (CC-B) | 1584742845053403279 | 1-system-manual/pm/archive/register/2026-12.md (1bcaef11d) |
+| 2026-12-22T01:55Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ## ANALYST Claude (CC-C) | 79f8258a-03f6-4b52-b499-f15035e2b01f | 1-system-manual/pm/archive/register/2026-12.md (1bcaef11d) |
+| 2026-12-22T01:59Z | register | Record NEW row 3a2 offline checkpoint and ANALYST row 8b event-wait disposition, preserving work order and return gates. | 1584751357619863614 | - |
+| 2026-12-22T02:49Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22T02:49:12Z | 1-system-manual/pm/archive/board/2026-12.md (0b9c1097c) |
+| 2026-12-22T02:53Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § 3. Interrupted and open batches | 220df5338 | 1-system-manual/pm/archive/plan/2026-12.md (0b9c1097c) |
+| 2026-12-22T02:53Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § OLD Claude (CC-A) | 220df5338 | 1-system-manual/pm/archive/register/2026-12.md (0b9c1097c) |
+| 2026-12-22T02:53Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude (CC-B) | 896730ba3 | 1-system-manual/pm/archive/register/2026-12.md (0b9c1097c) |
+| 2026-12-22T02:53Z | plan | Refresh the existing OLD row 185 and NEW row 3a2 Step 2 checkpoints in the master plan, copied task lists and register. Preserve work order and return gates. | 220df5338 | - |
+| 2026-12-22T02:56Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § OLD Claude (CC-A) | 220df5338 | 1-system-manual/pm/archive/plan/2026-12.md (0b9c1097c) |
+| 2026-12-22T02:56Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | 896730ba3 | 1-system-manual/pm/archive/plan/2026-12.md (0b9c1097c) |
+| 2026-12-22T03:51Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22T03:50:43Z | 1-system-manual/pm/archive/board/2026-12.md (d9805d24c) |
+| 2026-12-22T03:56Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude (CC-B) | 2026-12-22 03:50:43 UTC S9 checkpoint 41d843e2c | 1-system-manual/pm/archive/register/2026-12.md (d9805d24c) |
+| 2026-12-22T03:56Z | register | NEW item 5b row 3a2: eight-control offline registration draft verified; retain separate bounded baseline authorization and a finite window, with the register row still in draft | 41d843e2c | - |
+| 2026-12-22T04:48Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22T04:47:14Z | 1-system-manual/pm/archive/board/2026-12.md (2856295ab) |
+| 2026-12-22T05:47Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22T05:46:15Z | 1-system-manual/pm/archive/board/2026-12.md (64232725b) |
+| 2026-12-22T06:51Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22T06:48:46Z | 1-system-manual/pm/archive/board/2026-12.md (cdbd53e02) |
+| 2026-12-22T07:53Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22T07:50:17Z | 1-system-manual/pm/archive/board/2026-12.md (f76d25fbf) |
+| 2026-12-22T07:53Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 2026-12-22T07:50:17Z | 1-system-manual/pm/archive/register/2026-12.md (f76d25fbf) |
+| 2026-12-22T07:54Z | register | Row 8b expired observation alone closed abandoned on shared with no grade; keep the batch open and retain its joint staging return after 9j, with 8a first | f76d25fbf | - |
+| 2026-12-22T07:58Z | register | Row 113 returned to Step 2 and dispatched the offline A5 method; live booking still depends on reviewer and authorized evidence source | 1584841461399293995 | - |
+| 2026-12-22T08:57Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22T08:53:18Z | 1-system-manual/pm/archive/board/2026-12.md (a41e00563) |
+| 2026-12-22T08:58Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 2026-12-22T08:53:18Z | 1-system-manual/pm/archive/register/2026-12.md (a41e00563) |
+| 2026-12-22T08:58Z | decision | Set 97% used as the current Codex weekly stop line and retain Kyle control of the reset credit | KD-251 | - |
+| 2026-12-22T08:58Z | note | Return Supabase log and reporting evidence ownership to the crew with a documented proposal for Coltrane | 1584841637392023603 | - |
+| 2026-12-22T09:04Z | decision | Assign operational custody and independent verification of staging Supabase log evidence for row 113 | KD-252 | 1-system-manual/pm/decisions/2026-12-22_supabase-observability.md |
+| 2026-12-22T09:57Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22T09:55:19Z | 1-system-manual/pm/archive/board/2026-12.md (6117b431b) |
+| 2026-12-22T11:03Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22T10:59:50Z | 1-system-manual/pm/archive/board/2026-12.md (ff3b8472b) |
+| 2026-12-22T12:01Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22T11:58:51Z | 1-system-manual/pm/archive/board/2026-12.md (a2fb66f8f) |
+| 2026-12-22T13:02Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22 13:01:52 UTC | 1-system-manual/pm/archive/board/2026-12.md (9a526e78f) |
+| 2026-12-22T14:02Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22 14:00:53 UTC | 1-system-manual/pm/archive/board/2026-12.md (5f789a1b6) |
+| 2026-12-22T14:59Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | KD-253 2026-12-22 14:59 UTC | 1-system-manual/pm/archive/board/2026-12.md (af0e6d8b4) |
+| 2026-12-22T15:00Z | decision | Kyle delegates narrowly scoped temporary staging access approvals to the on-duty PM and approves one OLD read-only Token Watch test-file verification | KD-253 | - |
+| 2026-12-22T15:21Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22 15:17:54 UTC hourly check | 1-system-manual/pm/archive/board/2026-12.md (9fc2b884d) |
+| 2026-12-22T16:16Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22 16:13:55 UTC hourly check | 1-system-manual/pm/archive/board/2026-12.md (e09670dbc) |
+| 2026-12-22T17:23Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22 17:20:05 UTC hourly check | 1-system-manual/pm/archive/board/2026-12.md (683c9b6ba) |
+| 2026-12-22T18:25Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22 18:22:35 UTC heartbeat | 1-system-manual/pm/archive/board/2026-12.md (48c65b590) |
+| 2026-12-22T22:55Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22 22:54 UTC Kyle directed switch to Claude | 1-system-manual/pm/archive/board/2026-12.md (83eca2be6) |
+| 2026-12-22T22:56Z | decision | Kyle directs the Dec 22 Claude handover and preserves the reset Codex allowance for his next explicit switch. | KD-254 | - |
+| 2026-12-22T23:30Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22 23:30 UTC S10 pickup | 1-system-manual/pm/archive/board/2026-12.md (ac1f1a438) |
+| 2026-12-22T23:45Z | decision | Kyle lets PM look at his Supabase dashboard, read only, for rows 185 and 113. | KD-255 | - |
