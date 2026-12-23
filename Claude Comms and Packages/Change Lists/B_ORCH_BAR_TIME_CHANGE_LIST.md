@@ -152,7 +152,7 @@ Lands before row 100's learning-record restart (case: pre-restart prerequisite; 
 
 ## 9. Step 4 fold (Langston PROCEED WITH CHANGES `1585350260258242622`)
 
-- **Diff range (corrected at re-review, C-5):** the code is `0919b7be8^..d63eb45b7` — three code commits, `0919b7be8` (Step 3, 20 files, 8 added), `1934b7038` (first Step-4 fold, 4 files) and `e98fa2e01` (re-review fold, 3 files), with other sessions' commits between them on the branch, plus the Step-5 test-hardening commit `d63eb45b7` (test-only, Langston-confirmed); `7ca0ebcaa` touches only this change list. `a7a8178e6` is an ancestor, not the parent of `0919b7be8`.
+- **Diff range (corrected at re-review, C-5):** the CODE range is `0919b7be8^..e98fa2e01` (the range the `GOVERNANCE_EXCEPTIONS` open row names, and the one run `51401100813` at `22550c7d4` graded 4/4 green); the GRADED range for Step 5 is `0919b7be8^..d63eb45b7`. Three code commits, `0919b7be8` (Step 3, 20 files, 8 added), `1934b7038` (first Step-4 fold, 4 files) and `e98fa2e01` (re-review fold, 3 files), with other sessions' commits between them on the branch, plus the Step-5 commit `d63eb45b7` (test hardening plus the two declared-`open` rows in `GOVERNANCE_EXCEPTIONS`, no server code); `7ca0ebcaa` touches only this change list. `a7a8178e6` is an ancestor, not the parent of `0919b7be8`.
 - **C-1:** §7 note 1 corrected in place (above).
 - **C-2:** the refusal log line is now once per site per process, with the page (`ohlc-bars.ts`, `recordRefusal`); new test: 26 refusals at two sites give 2 lines while the counter keeps 25 at the first site.
 - **C-3:** converter test header names `scripts/b-orch-bar-time/mutate-ohlc-bars.mjs` (manifest #51).
