@@ -18,9 +18,10 @@ Exit 2 = refused before judging: bad usage, $MUTANT_WORKERS unset or <= 1, or th
 not declared exactly once in the manifest. A missing tally is a failure, never a zero.
 A refusal still copies the whole input through first, so the log shows what ran.
 
-Why the last line: both runner families print their tally as their final line, and a line
-printed after it (a late traceback, a second run) means the tally no longer describes the
-run. Why $MUTANT_WORKERS must be above 1: an env value that never reaches the process (a
+Why the last line: both runner families print their tally as their final line, and a stdout
+line printed after it (a second run, a stray print) means the tally no longer describes the
+run. A Python traceback goes to stderr, which this pipe never sees: a late crash is caught by
+the runner's own non-zero exit under `set -o pipefail`, not by this last-line read. Why $MUTANT_WORKERS must be above 1: an env value that never reaches the process (a
 mistyped name, the wrong env: level) must turn the job red, not slow it down silently.
 """
 import json
