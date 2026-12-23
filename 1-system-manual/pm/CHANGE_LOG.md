@@ -1569,3 +1569,4 @@
 | 2026-12-23T11:39Z | decision | KD-258: B-RTB-REFRESH-INCARNATION placed at row 99b, NEW | KD-258 | - |
 | 2026-12-23T11:39Z | decision | KD-259: row 118 price recorder fix kept | KD-259 | - |
 | 2026-12-23T12:09Z | decision | KD-260: B-ORCH-BAR-TIME placed at row 99c, NEW, before row 100 | KD-260 | - |
+| 2026-12-23T12:54Z | decision | KD-261: one Token Watch P10 measured replay on a private copy of its real data, INFRA | KD-261 | - |
