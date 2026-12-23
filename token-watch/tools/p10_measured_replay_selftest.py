@@ -22,7 +22,9 @@ before any function runs. What it proves:
  13. read_marks(): complete, torn last row, periodic samples, refused, missing file;
  14. live_running(): a oneshot that reads "activating" or "deactivating" counts as running, for BOTH
      live units (follow-up and summary);
- 15. each custody copy landed beside the tool (p10_custody/) has the sha256 its PINS entry names.
+ 15. each custody copy landed beside the tool (p10_custody/) has the sha256 its PINS entry names;
+ 16. busy_arms(): the deadman timer (active from setup to teardown) and its service, the anchor and the
+     slice never count as a running arm; an arm unit that is active or activating does; cmd_run uses it.
 Usage: python3 p10_measured_replay_selftest.py <tool path> <empty test root>   (exit 0 = all passed)
 """
 
@@ -412,6 +414,21 @@ check("live_running: both live units are checked", set(m.LIVE_UNITS) == {"token-
 gw = src_text[src_text.index("def guard_window():"):]
 gw = gw[:gw.index("\ndef ")]
 check("guard_window uses live_running (source)", "live_running(" in gw and '== "active"' not in gw)
+
+# 16. busy_arms(): the 2026-12-23 18:15Z slot refused every run on the active deadman timer
+units = [m.SLICE, m.ANCHOR, m.DEADMAN + ".timer", m.DEADMAN + ".service"]
+st = {m.SLICE: "active", m.ANCHOR: "active", m.DEADMAN + ".timer": "active", m.DEADMAN + ".service": "inactive"}
+check("busy_arms: deadman timer, anchor and slice after setup are not a running arm", m.busy_arms(units, st.get) == [])
+st[m.DEADMAN + ".service"] = "activating"
+check("busy_arms: the deadman's own service firing is not a running arm", m.busy_arms(units, st.get) == [])
+arm_u = m.UNIT_PREFIX + "a-0123abcd.service"
+st[arm_u] = "activating"
+check("busy_arms: an arm unit that is activating is running", m.busy_arms(units + [arm_u], st.get) == [arm_u])
+st[arm_u] = "failed"
+check("busy_arms: a finished arm unit is not running", m.busy_arms(units + [arm_u], st.get) == [])
+cr = src_text[src_text.index("def cmd_run(a):"):]
+cr = cr[:cr.index("\ndef ")]
+check("cmd_run uses busy_arms (source)", "busy_arms(" in cr and "u not in (ANCHOR, SLICE)" not in cr)
 
 # 15. custody copies beside the tool
 cust = tool.parent / "p10_custody"

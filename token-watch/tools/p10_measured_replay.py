@@ -515,6 +515,18 @@ def live_running(state_of):
     return ["%s=%s" % (u, s) for u, s in ((u, state_of(u)) for u in LIVE_UNITS) if s in RUNNING_STATES]
 
 
+def busy_arms(units, state_of):
+    """Our units, other than the anchor, its slice and the deadman, that are in a running state. Setup
+    arms the deadman timer last and it stays active (waiting) until teardown, so counting it made every
+    run refuse (measured in the 2026-12-23 18:15Z slot: 'another arm is running: [...deadman.timer]')."""
+    exempt = (ANCHOR, SLICE, DEADMAN + ".timer", DEADMAN + ".service")
+    return [u for u in units if u not in exempt and state_of(u) in RUNNING_STATES]
+
+
+def unit_state(u):
+    return sh("/usr/bin/systemctl", "is-active", u, check=False).stdout.strip()
+
+
 def build_src(code):
     dst = REPLAY / ("src-" + code)
     shutil.copytree(INSTALLED, dst, ignore=shutil.ignore_patterns("__pycache__", "INSTALLED*"))
@@ -840,8 +852,7 @@ def cmd_run(a):
     memory_max = installed_memory_max()
     if sh("/usr/bin/systemctl", "is-active", ANCHOR, check=False).stdout.strip() != "active":
         refuse("the anchor is not running")
-    busy = [u for u in our_units() if u not in (ANCHOR, SLICE)
-            and sh("/usr/bin/systemctl", "is-active", u, check=False).stdout.strip() in RUNNING_STATES]
+    busy = busy_arms(our_units(), unit_state)
     if busy:
         refuse("another arm is running: %s" % busy)
     if (REPLAY / ("arm-" + arm) / "startup.jsonl").exists():
