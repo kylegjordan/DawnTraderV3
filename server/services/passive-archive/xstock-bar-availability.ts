@@ -455,6 +455,49 @@ export const PM2_KILL_TIMEOUT_MS = 10_000;
 export const SHUTDOWN_BUDGET_MS = PM2_KILL_TIMEOUT_MS - 500;
 
 /**
+ * B-ARCHIVE-WRITER-LIFECYCLE P3 (OBJ-3) — THE SHUTDOWN BUDGET, STEP BY STEP. Each entry is the worst case its
+ * step may take, in handler order; they sum to exactly `SHUTDOWN_BUDGET_MS` (a fence test asserts the sum and
+ * that `ringFlush` equals the ring store's own bound). The lifecycle trace draws on the unspent tail of the
+ * budget (its deadline is `shutdownStartedAt + SHUTDOWN_BUDGET_MS`), so it needs no row: do not add one.
+ * ⚠️ The two archive-drain figures are PROVISIONAL (Step 2 C-3): the only measurement behind them is PM2's
+ * whole-stop time at one-second resolution, coarser than their margin. The handler logs each step's elapsed
+ * time, and Step 7 of this batch re-splits the table on those numbers if either archive step exceeds 80 % of
+ * its row.
+ */
+export const SHUTDOWN_STEP_BUDGET_MS = {
+  /** Bars, ticker and their pages. */
+  archiveDrainFlushes: 2_800,
+  /** The xStock writer handoff record, its own slice so the flushes cannot starve it (Step 2 C-2). */
+  archiveDrainHandoff: 500,
+  /** The B70 archive writer's shutdown flush. Reserved now so the sum is honest; increment B spends it. */
+  b70Drain: 700,
+  /** The two operation queues: a 200 ms wait, polled every 100 ms and tested after the sleep (Step 2 C-7). */
+  operationQueues: 300,
+  /** The data aggregator's final flush (P5, F10a). */
+  aggregatorFlush: 100,
+  /** The synchronous service stops and the trailing-state disk write. */
+  synchronousStopsAndTrailingStates: 100,
+  /** The xStock book-state ring flush, bounded inside the ring store. */
+  ringFlush: 5_000,
+} as const;
+
+/** How each row's bound is held. ⛔ A DECLARED row has no mechanism: a fence on the sum is NOT proof the
+ *  budget holds end to end (Step 2 C-7). */
+export const SHUTDOWN_STEP_ENFORCEMENT: Readonly<Record<keyof typeof SHUTDOWN_STEP_BUDGET_MS, string>> = {
+  archiveDrainFlushes: 'ENFORCED: deadline passed into the archive drain, checked between chunks and raced',
+  archiveDrainHandoff: 'ENFORCED: the handoff record is raced against its own deadline; a miss throws',
+  b70Drain: 'DECLARED: no B70 shutdown flush exists until increment B',
+  operationQueues: 'ENFORCED: shutdownAllQueues(OPERATION_QUEUE_SHUTDOWN_WAIT_MS)',
+  aggregatorFlush: 'ENFORCED: the aggregator races its final flush and resolves on a miss',
+  synchronousStopsAndTrailingStates: 'DECLARED: synchronous calls, nothing can bound them',
+  ringFlush: 'ENFORCED: RING_SHUTDOWN_FLUSH_TIMEOUT_MS inside the ring store',
+};
+
+/** The wait passed to `shutdownAllQueues`. The loop tests the elapsed time after each 100 ms sleep, so the step
+ *  can take one poll longer than this; the `operationQueues` row carries that. */
+export const OPERATION_QUEUE_SHUTDOWN_WAIT_MS = 200;
+
+/**
  * R1 r2 (Langston, PROCEED follow-up): the trace is bounded by a DEADLINE, not only the ceiling.
  * A shutdown that spent most of its budget before failing gets only what is left, so a late drain
  * shows up as a skipped trace in the log rather than silently being SIGKILLed mid-write.

@@ -63,7 +63,7 @@ vi.mock('../../services/passive-archive/xstock-bar-availability.js', async (impo
 import {
   isTransientWriteError,
   TRANSIENT_NETWORK_CODES,
-  alertWriterShed,
+  alertWriterRefusal,
   alertShutdownResidue,
   clearShedAlertLatch,
   SHED_REFETCHABLE,
@@ -71,8 +71,13 @@ import {
   stopBatchWriter,
   drainArchiveBuffersForShutdown,
   RETRY_BUFFER_MAX,
+  getArchiveRefusals,
+  _resetArchiveLifecycleForTest,
 } from '../../services/passive-archive/ohlc-batch-writer';
-import { bufferTickerSnap, stopTickerWriter, getTickerResidueBefore } from '../../services/passive-archive/ticker-batch-writer';
+import { bufferTickerSnap, stopTickerWriter, getTickerResidueBefore, _resetTickerLifecycleForTest } from '../../services/passive-archive/ticker-batch-writer';
+
+/** Deadlines far enough out that no test here is stopped by them (the deadline tests set their own). */
+const roomy = () => ({ flushDeadlineAt: Date.now() + 5_000, handoffDeadlineAt: Date.now() + 5_500 });
 
 async function waitFor(cond: () => boolean, ms = 1000): Promise<void> {
   const deadline = Date.now() + ms;
@@ -111,6 +116,8 @@ beforeEach(() => {
   _addAlertDelayMs = 0;
   _handoffs.length = 0;
   _handoffThrows = false;
+  _resetArchiveLifecycleForTest();
+  _resetTickerLifecycleForTest();
 });
 
 describe('OBJ-1 — the network family is TRANSIENT, ENOTFOUND stays PERMANENT', () => {
@@ -187,22 +194,26 @@ describe('OBJ-1 — the network family is TRANSIENT, ENOTFOUND stays PERMANENT',
   });
 });
 
-describe('OBJ-2 — a shed at the cap raises the writer\'s own alert', () => {
-  it('the alert carries the right key, category, severity, re-fetch flag and resolve-only wording', async () => {
+// B-ARCHIVE-WRITER-LIFECYCLE P1: the shed these tests covered is DELETED; the bound now refuses the newest row
+// at intake. The alert keeps its dedupe key (`-writer-shed-`) so an open row stays the same identity.
+describe('OBJ-2 — a refusal at the cap raises the writer\'s own alert', () => {
+  it('the alert carries the right key, category, severity, re-fetch flag, cap and resolve-only wording', async () => {
     clearShedAlertLatch('ticker', 'xstock_spot');
-    await alertWriterShed('ticker', 'xstock_spot', 7, RETRY_BUFFER_MAX);
+    await alertWriterRefusal('ticker', 'xstock_spot', 7);
     expect(_alerts).toHaveLength(1);
     const a = _alerts[0];
     expect(a.dedupe_key).toBe('ticker-writer-shed-xstock_spot');
     expect(a.category).toBe('breakage');
     expect(a.severity).toBe('critical');
     expect(a.metadata.refetchable).toBe(false);
-    expect(a.metadata.shed).toBe(7);
+    expect(a.metadata.refused).toBe(7);
+    expect(a.metadata.cap).toBe(RETRY_BUFFER_MAX);
+    expect(String(a.body)).toMatch(/refused 7 new rows/);
     expect(String(a.body)).toMatch(/never\s+acknowledge/i);
   });
 
-  // C1: five of the seven shedding pairs cannot be re-fetched.
-  it('the re-fetch map covers all seven shedding pairs, and only the two futures bar legs are re-fetchable', () => {
+  // C1: five of the seven refusing pairs cannot be re-fetched.
+  it('the re-fetch map covers all seven refusing pairs, and only the two futures bar legs are re-fetchable', () => {
     expect(Object.keys(SHED_REFETCHABLE).sort()).toEqual([
       'ohlc:crypto_perp', 'ohlc:crypto_spot', 'ohlc:xstock_perp',
       'ticker:crypto_perp', 'ticker:crypto_spot', 'ticker:xstock_perp', 'ticker:xstock_spot',
@@ -211,73 +222,90 @@ describe('OBJ-2 — a shed at the cap raises the writer\'s own alert', () => {
       .toEqual(['ohlc:crypto_perp', 'ohlc:xstock_perp']);
   });
 
-  // MUTATION: remove the latch check and this fails (three sheds would raise three alerts).
-  it('a PERSISTING shed raises only once per writer:class', async () => {
+  // MUTATION: remove the latch check and this fails (three refusals would raise three alerts).
+  it('a PERSISTING refusal raises only once per writer:class', async () => {
     clearShedAlertLatch('ticker', 'crypto_perp');
-    for (let i = 0; i < 3; i++) await alertWriterShed('ticker', 'crypto_perp', 1, RETRY_BUFFER_MAX);
+    for (let i = 0; i < 3; i++) await alertWriterRefusal('ticker', 'crypto_perp', 1);
     expect(_alerts).toHaveLength(1);
   });
 
   // MUTATION: remove the ticker writer's `clearShedAlertLatch` call on success and this fails.
-  it('a SUCCESSFUL ticker flush clears the latch, so the next shed raises again', async () => {
+  it('a SUCCESSFUL ticker flush clears the latch, so the next refusal raises again', async () => {
     clearShedAlertLatch('ticker', 'crypto_spot');
-    await alertWriterShed('ticker', 'crypto_spot', 1, RETRY_BUFFER_MAX);
+    await alertWriterRefusal('ticker', 'crypto_spot', 1);
     expect(_alerts).toHaveLength(1);
     bufferTickerSnap('crypto_spot', snap(2));
     await stopTickerWriter();                       // succeeds → clears
-    await alertWriterShed('ticker', 'crypto_spot', 1, RETRY_BUFFER_MAX);
+    await alertWriterRefusal('ticker', 'crypto_spot', 1);
     expect(_alerts).toHaveLength(2);
   });
 
   // MUTATION: remove the bar writer's `clearShedAlertLatch` call on success and this fails.
-  it('a SUCCESSFUL bar flush clears the latch, so the next shed raises again', async () => {
+  it('a SUCCESSFUL bar flush clears the latch, so the next refusal raises again', async () => {
     clearShedAlertLatch('ohlc', 'crypto_perp');
-    await alertWriterShed('ohlc', 'crypto_perp', 1, RETRY_BUFFER_MAX);
+    await alertWriterRefusal('ohlc', 'crypto_perp', 1);
     expect(_alerts).toHaveLength(1);
     bufferOhlcBar('crypto_perp', { ...bar(3), assetClass: 'crypto_perp' });
     await stopBatchWriter();
-    await alertWriterShed('ohlc', 'crypto_perp', 1, RETRY_BUFFER_MAX);
+    await alertWriterRefusal('ohlc', 'crypto_perp', 1);
     expect(_alerts).toHaveLength(2);
   });
 
   // MUTATION: remove the release in the catch and this fails — a failed raise would mute the class.
-  it('a raise that FAILS releases the latch, so the next shed tries again', async () => {
+  it('a raise that FAILS releases the latch, so the next refusal tries again', async () => {
     clearShedAlertLatch('ohlc', 'xstock_perp');
     _addAlertThrows = true;
-    await alertWriterShed('ohlc', 'xstock_perp', 1, RETRY_BUFFER_MAX);
+    await alertWriterRefusal('ohlc', 'xstock_perp', 1);
     expect(_alerts).toHaveLength(0);
     _addAlertThrows = false;
-    await alertWriterShed('ohlc', 'xstock_perp', 1, RETRY_BUFFER_MAX);
+    await alertWriterRefusal('ohlc', 'xstock_perp', 1);
     expect(_alerts).toHaveLength(1);
   });
 
-  // MUTATION: remove the bar writer's `void alertWriterShed(...)` call and this fails.
-  it('the bar writer raises the shed alert when its buffer passes the cap', async () => {
+  // P1 (OBJ-2). MUTATION: remove the intake bound check in `bufferOhlcBar` and this fails — the buffer grows past
+  // the cap, nothing is refused and no page is raised.
+  it('the bar writer REFUSES the newest rows at the cap, keeps the oldest, counts and pages', async () => {
     clearShedAlertLatch('ohlc', 'crypto_spot');
     _dbState.throwWith = new Error('connect ECONNREFUSED 2a05:d018:135e:16c7:82b8:28a7:565c:6ebf:5432');
-    for (let i = 0; i < RETRY_BUFFER_MAX + 3; i++) bufferOhlcBar('crypto_spot', bar(1000 + i));
-    await stopBatchWriter();
+    const outcomes: string[] = [];
+    for (let i = 0; i < RETRY_BUFFER_MAX + 3; i++) outcomes.push(bufferOhlcBar('crypto_spot', bar(1000 + i)));
+    expect(outcomes.filter((o) => o === 'bound')).toHaveLength(3);
+    expect(outcomes.slice(-3)).toEqual(['bound', 'bound', 'bound']);    // the NEWEST were refused
+    expect(getArchiveRefusals().atBound['ohlc:crypto_spot']).toBe(3);
     await waitFor(() => _alerts.some((a) => a.dedupe_key === 'ohlc-writer-shed-crypto_spot'));
     const a = _alerts.find((x) => x.dedupe_key === 'ohlc-writer-shed-crypto_spot');
     expect(a).toBeDefined();
-    expect(a.metadata.shed).toBe(3);
+    expect(a.metadata.refused).toBe(1);          // raised on the first refusal, then latched
+    expect(_alerts.filter((x) => x.dedupe_key === 'ohlc-writer-shed-crypto_spot')).toHaveLength(1);
     expect(a.metadata.refetchable).toBe(false);
+    await stopBatchWriter();                     // fails transient: nothing removed, nothing shed
     _dbState.throwWith = null;
+    _dbState.inserted.length = 0;
     await stopBatchWriter();
+    const rows = _dbState.inserted.flat();
+    expect(rows).toHaveLength(RETRY_BUFFER_MAX);
+    expect(rows[0].symbol).toBe('N1000/USD');    // the OLDEST row survived
   }, 30_000);
 
-  // MUTATION: remove the ticker writer's `void alertWriterShed(...)` call and this fails.
-  it('the ticker writer raises the shed alert when its buffer passes the cap', async () => {
+  // P1 (OBJ-2). MUTATION: remove the intake bound check in `bufferTickerSnap` and this fails.
+  it('the ticker writer REFUSES the newest rows at the cap, keeps the oldest, counts and pages', async () => {
     clearShedAlertLatch('ticker', 'xstock_perp');
     _dbState.throwWith = new Error('connect ECONNREFUSED 2a05:d018:135e:16c7:82b8:28a7:565c:6ebf:5432');
-    for (let i = 0; i < RETRY_BUFFER_MAX + 4; i++) bufferTickerSnap('xstock_perp', { ...snap(5000 + i), assetClass: 'xstock_perp' });
-    await stopTickerWriter();
+    let refused = 0;
+    for (let i = 0; i < RETRY_BUFFER_MAX + 4; i++) {
+      if (!bufferTickerSnap('xstock_perp', { ...snap(5000 + i), assetClass: 'xstock_perp' })) refused++;
+    }
+    expect(refused).toBe(4);
+    expect(getArchiveRefusals().atBound['ticker:xstock_perp']).toBe(4);
     await waitFor(() => _alerts.some((a) => a.dedupe_key === 'ticker-writer-shed-xstock_perp'));
-    const a = _alerts.find((x) => x.dedupe_key === 'ticker-writer-shed-xstock_perp');
-    expect(a).toBeDefined();
-    expect(a.metadata.shed).toBe(4);
+    expect(_alerts.find((x) => x.dedupe_key === 'ticker-writer-shed-xstock_perp')).toBeDefined();
+    await stopTickerWriter();                    // transient: every row stays, the buffer stays AT the bound
     _dbState.throwWith = null;
+    _dbState.inserted.length = 0;
     await stopTickerWriter();
+    const rows = _dbState.inserted.flat();
+    expect(rows).toHaveLength(RETRY_BUFFER_MAX);
+    expect(rows[0].symbol).toBe('S5000/USD');
   }, 30_000);
 
   // ⛔ C-1 (Langston, Step 4): rows retained for retry die with the process. MUTATION: remove the
@@ -291,7 +319,7 @@ describe('OBJ-2 — a shed at the cap raises the writer\'s own alert', () => {
     // a SLOW alert store: if the drain fired the page without awaiting it, the alert would land AFTER the
     // drain settles and the assertion below would see nothing (MUTATION: `await` -> `void` fails here).
     _addAlertDelayMs = 150;
-    await expect(drainArchiveBuffersForShutdown()).rejects.toThrow(/handoff refused/);
+    await expect(drainArchiveBuffersForShutdown(roomy())).rejects.toThrow(/handoff refused/);
     const a = _alerts.find((x) => x.dedupe_key === 'archive-writer-shutdown-residue');
     expect(a).toBeDefined();   // already written: the drain AWAITS it, no polling
     expect(a.metadata.residue).toEqual({ 'ohlc:crypto_spot': 2, 'ticker:crypto_perp': 1 });
@@ -307,11 +335,11 @@ describe('OBJ-2 — a shed at the cap raises the writer\'s own alert', () => {
   });
 
   // ⛔ C-1 RE-GATE (Langston, measured): on the live box the crypto and futures feeds keep running through the
-  // ~2 s drain, so rows ARRIVE DURING the final flushes and are still buffered when the drain counts. They are
-  // not retry residue and must not page. MUTATION: count every buffered row, ignoring the mark, and this fails.
-  // ⚠️ It kills 'spin removed' only PROBABILISTICALLY (when a late row shares the mark's millisecond); the
-  // deterministic fence on `<=` is the 'mark is inclusive' test below.
-  it('CONTROL — a CLEAN shutdown with live intake during the final flushes raises no residue alert', async () => {
+  // drain, so rows ARRIVE DURING the final flushes. B-ARCHIVE-WRITER-LIFECYCLE P3: intake now closes before the
+  // final flushes, so those rows are REFUSED and counted per class (CC-A condition a), never buffered — and on
+  // their own they do not page. MUTATION: drop either intake close, and the late rows are buffered (no refusal
+  // count); count refusals as residue, and this pages.
+  it('CONTROL — rows offered DURING the drain are refused and counted, and raise no residue alert', async () => {
     let pushed = 0;
     _dbState.onInsert = () => {
       if (pushed++ > 0) return;      // one burst of late arrivals, from inside the final flush
@@ -319,22 +347,24 @@ describe('OBJ-2 — a shed at the cap raises the writer\'s own alert', () => {
       bufferTickerSnap('crypto_perp', { ...snap(79_003), assetClass: 'crypto_perp' });
     };
     bufferOhlcBar('crypto_spot', bar(79_001));
-    await drainArchiveBuffersForShutdown();
+    await drainArchiveBuffersForShutdown(roomy());
     expect(pushed).toBeGreaterThan(0);   // the control: rows really did arrive during the drain
+    expect(getArchiveRefusals().atShutdown).toEqual({ 'ohlc:crypto_spot': 1, 'ticker:crypto_perp': 1 });
     expect(_alerts.filter((x) => x.dedupe_key === 'archive-writer-shutdown-residue')).toHaveLength(0);
     _dbState.onInsert = null;
     await stopBatchWriter();
     await stopTickerWriter();
   });
 
-  // ⛔ C-1 re-gate FINDING (Langston): a ticker flush still awaiting the database when the drain counts holds its rows in
-  // NO buffer (spliced out before the insert). MUTATION: drop the in-flight wait in `stopTickerWriter` and this fails.
+  // ⛔ C-1 re-gate FINDING (Langston): a ticker flush still awaiting the database when the drain counts. Since P2 the
+  // ticker writer removes a chunk only after it commits, so the rows stay in the buffer throughout; the in-flight
+  // wait in `stopTickerWriter` keeps the final flush from overlapping it. MUTATION: drop the residue page and this fails.
   it('a ticker flush still RUNNING at shutdown is waited out, and its retained rows are paged', async () => {
     _dbState.throwWith = new Error('connect ECONNREFUSED 2a05:d018:135e:16c7:82b8:28a7:565c:6ebf:5432');
     _dbState.delayMs = 120;               // a slow, failing insert: the condition the page exists for
     bufferTickerSnap('xstock_spot', { ...snap(81_001), assetClass: 'xstock_spot' });
     const running = stopTickerWriter();   // stands in for a timer flush already in flight
-    await drainArchiveBuffersForShutdown();
+    await drainArchiveBuffersForShutdown(roomy());
     await running;
     const a = _alerts.find((x) => x.dedupe_key === 'archive-writer-shutdown-residue');
     expect(a).toBeDefined();
@@ -372,7 +402,7 @@ describe('OBJ-2 — a shed at the cap raises the writer\'s own alert', () => {
   // CONTROL: a clean shutdown raises nothing. MUTATION: drop the `total === 0` early return and this fails.
   it('CONTROL — a shutdown with every buffer empty raises no residue alert', async () => {
     bufferOhlcBar('crypto_spot', bar(78_001));
-    await drainArchiveBuffersForShutdown();
+    await drainArchiveBuffersForShutdown(roomy());
     expect(_alerts.filter((x) => x.dedupe_key === 'archive-writer-shutdown-residue')).toHaveLength(0);
     expect(_handoffs).toHaveLength(1);   // the drain ran to the handoff
   });

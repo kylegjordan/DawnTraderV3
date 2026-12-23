@@ -75,11 +75,166 @@ const ALL_ARCHIVE_CLASSES = Object.keys(tableForAssetClass) as ArchiveAssetClass
 // #704 residual (b) states the boundary exactly: "acceptable for replayable REST bars and NOT
 // for WS-only ones." The two WS legs (crypto_spot, xstock_spot) have NO re-fetch path at all.
 
-/** Max rows held per class awaiting retry. Beyond this we shed OLDEST, say so, and raise the shed alert
- *  (B-ARCHIVE-NETWORK-RETRY). How many minutes of outage it covers per class, and what a full buffer costs
- *  in memory, are MEASURED in the System Impact Map's archived-bar writer entry — read them there; a
- *  figure written here would go stale. Shared by the ticker writer. */
+/** The default bound on rows held per writer:class. Every `INTAKE_BOUND` entry starts here (below). How many
+ *  minutes of outage it covers per class, and what a full buffer costs in memory, are MEASURED in the System
+ *  Impact Map's archived-bar writer entry — read them there; a figure written here would go stale. */
 export const RETRY_BUFFER_MAX = 50_000;
+
+// ══ B-ARCHIVE-WRITER-LIFECYCLE P1 (OBJ-2) — THE BOUND IS ENFORCED AT INTAKE, AND IT REFUSES THE NEWEST ══════
+// Before this batch the bound was enforced only in the retry catch, by dropping the OLDEST rows after a failed
+// flush. Intake itself was unbounded, so the buffer could grow without limit between failures (#1032), and the
+// drop raced the in-flight flush's removal. Now a row offered at the bound is REFUSED: the newest is turned
+// away, counted and paged; nothing already buffered is touched, so an in-flight flush's snapshot stays exact and
+// no drop can interleave with its removal (Step 2 C-6, the `B-XSTOCK-INTAKE-SELF-RECOVERY` precedent). The count
+// lost in a long outage is the same either way; which rows are lost changes (the oldest are kept).
+
+/** One key per writer and asset class. */
+export type ArchiveWriterKey = `${'ohlc' | 'ticker'}:${ArchiveAssetClass}`;
+
+/**
+ * The most rows each writer:class buffer may hold. The refusal page's body and its `metadata.cap`, and the
+ * xStock fail-stop compare, all read the refusing class's entry, so a raised entry moves every one of them
+ * together (Step 2 C-6). Row 119a raises the xStock ticker entry on its own.
+ */
+export const INTAKE_BOUND: Readonly<Record<ArchiveWriterKey, number>> = {
+  'ohlc:xstock_spot': RETRY_BUFFER_MAX,
+  'ohlc:xstock_perp': RETRY_BUFFER_MAX,
+  'ohlc:crypto_spot': RETRY_BUFFER_MAX,
+  'ohlc:crypto_perp': RETRY_BUFFER_MAX,
+  'ticker:xstock_spot': RETRY_BUFFER_MAX,
+  'ticker:xstock_perp': RETRY_BUFFER_MAX,
+  'ticker:crypto_spot': RETRY_BUFFER_MAX,
+  'ticker:crypto_perp': RETRY_BUFFER_MAX,
+};
+
+export function intakeBound(writer: 'ohlc' | 'ticker', assetClass: ArchiveAssetClass): number {
+  return INTAKE_BOUND[`${writer}:${assetClass}`];
+}
+
+/** Rows refused at the bound since process start, per writer:class. */
+const refusedAtBound: Partial<Record<ArchiveWriterKey, number>> = {};
+/** Rows refused because intake closed for shutdown, per writer:class (P3, CC-A conditions a-c). */
+const refusedAtShutdown: Partial<Record<ArchiveWriterKey, number>> = {};
+/** Refusals at the bound not yet written to the log: one line per flush tick, never one per row. */
+const refusedUnlogged: Partial<Record<ArchiveWriterKey, number>> = {};
+
+/** Count one row refused at the bound, and raise the refusal page (latched per writer:class). */
+export function noteRefusedAtBound(writer: 'ohlc' | 'ticker', assetClass: ArchiveAssetClass): void {
+  const k: ArchiveWriterKey = `${writer}:${assetClass}`;
+  refusedAtBound[k] = (refusedAtBound[k] ?? 0) + 1;
+  refusedUnlogged[k] = (refusedUnlogged[k] ?? 0) + 1;
+  trackPage(alertWriterRefusal(writer, assetClass, refusedAtBound[k]!));
+}
+
+/** Count one row offered after intake closed for shutdown. Shown on the residue page, never silently dropped. */
+export function noteRefusedAtShutdown(writer: 'ohlc' | 'ticker', assetClass: ArchiveAssetClass): void {
+  const k: ArchiveWriterKey = `${writer}:${assetClass}`;
+  refusedAtShutdown[k] = (refusedAtShutdown[k] ?? 0) + 1;
+}
+
+/** Log the refusals since the last flush tick for one writer:class, as one line. Called by each flush. */
+export function logRefusalsSinceLastTick(writer: 'ohlc' | 'ticker', assetClass: ArchiveAssetClass): void {
+  const k: ArchiveWriterKey = `${writer}:${assetClass}`;
+  const since = refusedUnlogged[k] ?? 0;
+  if (since === 0) return;
+  refusedUnlogged[k] = 0;
+  console.error(
+    `[B-ARCHIVE-WRITER-LIFECYCLE][REFUSED-AT-BOUND] ${k} refused ${since} new rows at its bound of `
+    + `${INTAKE_BOUND[k]} since the last flush (${refusedAtBound[k]} since start). Rows already buffered are `
+    + `kept; ${SHED_REFETCHABLE[k] === true ? 'this class is re-fetched, so the refused rows can be refilled' : 'this class has NO re-fetch path, so the refused rows are gone for good'}.`,
+  );
+}
+
+/** Refusal counts since process start (copies). */
+export function getArchiveRefusals(): {
+  atBound: Partial<Record<ArchiveWriterKey, number>>;
+  atShutdown: Partial<Record<ArchiveWriterKey, number>>;
+} {
+  return { atBound: { ...refusedAtBound }, atShutdown: { ...refusedAtShutdown } };
+}
+
+// ══ P4 (OBJ-4) — PAGES RAISED DURING THE DRAIN ARE AWAITED ═══════════════════════════════════════════════════
+// Outside the drain a page is fire-and-forget: the 5 s timer must never wait on one. During the drain a `void`
+// raise races `process.exit` (#1034), so each page promise goes into a set the drain awaits, bounded by its
+// deadline, before it returns.
+let pagesTracked = false;
+const pendingPages = new Set<Promise<unknown>>();
+
+/** Fire a page; during the drain, also hold its promise so the drain can await it. */
+export function trackPage(p: Promise<unknown>): void {
+  if (!pagesTracked) { void p; return; }
+  pendingPages.add(p);
+  const done = () => { pendingPages.delete(p); };
+  p.then(done, done);
+}
+
+const DEADLINE_REACHED = Symbol('deadline-reached');
+
+/** Resolve with the promise's value, or `DEADLINE_REACHED` at `at`. Never rejects on the deadline. */
+function untilDeadline<T>(p: Promise<T>, at: number): Promise<T | typeof DEADLINE_REACHED> {
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<typeof DEADLINE_REACHED>((resolve) => {
+    timer = setTimeout(() => resolve(DEADLINE_REACHED), Math.max(0, at - Date.now()));
+  });
+  return Promise.race([p, deadline]).finally(() => { if (timer) clearTimeout(timer); });
+}
+
+// ══ P2 (OBJ-1) — EVERY WRITER ASSERTS WHAT IT REMOVES ════════════════════════════════════════════════════════
+/** Removals whose rows were not where the writer expected them, per label. Should stay zero. */
+const identityBreaches: Record<string, number> = {};
+
+/**
+ * Remove exactly the rows that were written. With intake refusing at the bound and one flush per class at a
+ * time, nothing else removes from the front of a buffer, so the written rows are its first `written.length`
+ * entries, by reference, and they are spliced off. If they are not, they are removed by identity from wherever
+ * they are, and the breach is counted and logged: a future regression becomes visible instead of silent.
+ */
+export function removeWrittenRows<T>(buf: T[], written: readonly T[], label: string): void {
+  const k = written.length;
+  if (k === 0) return;
+  let atFront = buf.length >= k;
+  for (let i = 0; atFront && i < k; i++) if (buf[i] !== written[i]) atFront = false;
+  if (atFront) { buf.splice(0, k); return; }
+  const gone = new Set<T>(written);
+  const kept: T[] = [];
+  for (const r of buf) if (!gone.has(r)) kept.push(r);
+  const removed = buf.length - kept.length;
+  buf.length = 0;
+  for (const r of kept) buf.push(r);
+  identityBreaches[label] = (identityBreaches[label] ?? 0) + 1;
+  console.error(
+    `[B-ARCHIVE-WRITER-LIFECYCLE][IDENTITY-BREACH] ${label}: the written rows were not at the front of the buffer; `
+    + `removed ${removed} of ${k} by identity (breaches for this label: ${identityBreaches[label]}).`,
+  );
+}
+
+/** Identity-removal breaches since process start, per label (a copy). */
+export function getArchiveIdentityBreaches(): Record<string, number> {
+  return { ...identityBreaches };
+}
+
+// ══ P3 (OBJ-3) — THE DRAIN HAS A DEADLINE, CHECKED BETWEEN CHUNKS ════════════════════════════════════════════
+/** Thrown by a chunk loop that reached the drain deadline before a chunk. The rows stay buffered. */
+export class DrainDeadlineReached extends Error {
+  constructor(readonly committedRows: number) {
+    super(`archive drain deadline reached between chunks (${committedRows} rows already committed)`);
+  }
+}
+
+/** Past this instant the bar writer's chunk loop stops. Set only by the shutdown drain. */
+let ohlcChunkDeadlineAt: number | null = null;
+
+/**
+ * Step 2 C-4 — rows still held in a bar buffer whose chunk has ALREADY COMMITTED (counted after dedupe, the unit
+ * the chunks write). A failed or deadline-stopped flush keeps its whole snapshot, so without this the residue page
+ * would report rows already in the database as lost. Counted as each chunk commits, not when the flush returns,
+ * because the drain may stop waiting while a later chunk is still in flight. Reset when a flush starts (it
+ * rewrites from the front) and when its snapshot leaves the buffer. A rewrite of these rows is upsert-safe.
+ * The ticker writer needs no such count: it removes each chunk as soon as it commits.
+ */
+const committedStillHeld: Record<ArchiveAssetClass, number> = {
+  xstock_spot: 0, xstock_perp: 0, crypto_spot: 0, crypto_perp: 0,
+};
 
 /**
  * TRANSIENT vs PERMANENT — the distinction #705 requires, and it is the one that decides
@@ -101,8 +256,8 @@ export const RETRY_BUFFER_MAX = 50_000;
  * In the 2026-11-16 outage (Supabase refused staging's address for ~60 min) every writer except the
  * xStock spot bars classed `connect ECONNREFUSED …:5432` as unknown → PERMANENT and dropped up to
  * 132,466 rows. A refused / unreachable / temporarily-unresolvable database cannot be specific to the
- * rows, so retrying is the right answer, and the bound below (`RETRY_BUFFER_MAX`) plus the shed alert
- * answer the OOM the permanent default guards against.
+ * rows, so retrying is the right answer, and the intake bound (`INTAKE_BOUND`, refused at intake since
+ * B-ARCHIVE-WRITER-LIFECYCLE P1) plus its refusal alert answer the OOM the permanent default guards against.
  *   • `ECONNREFUSED`, `EHOSTUNREACH`, `ENETUNREACH`, `EAI_AGAIN` are PRE-CONNECT: nothing reached the
  *     database, so the retry is clean.
  *   • `ECONNRESET`, `ETIMEDOUT` were already transient by message; the code test carries them too.
@@ -303,7 +458,7 @@ function recordXstockBoundRefusal(row: InsertEquitySpotOhlc1m): void {
   if (ep.lastLogAt === 0 || now - ep.lastLogAt >= XSTOCK_INTAKE_REFUSAL_LOG_EVERY_MS) {
     const since = ep.refused - ep.loggedRefused;
     console.error(
-      `[B-XSTOCK-INTAKE-SELF-RECOVERY][REFUSING] xStock buffer at its ${RETRY_BUFFER_MAX}-frame bound; `
+      `[B-XSTOCK-INTAKE-SELF-RECOVERY][REFUSING] xStock buffer at its ${intakeBound('ohlc', 'xstock_spot')}-frame bound; `
       + `${ep.refused} frame(s) refused this episode (${since} since the last line), last ${ref.symbol} `
       + `${ref.intervalBegin}. Previously accepted frames are kept; intake re-opens by itself when the writer drains.`,
     );
@@ -333,7 +488,7 @@ function noteXstockIntakeReopened(): void {
  * call site: intake must be accepting (not shut for shutdown) and the buffer must be under the bound.
  */
 function noteXstockIntakeOpenAfterDrain(): void {
-  if (xstockIntakeAccepting && buffers.xstock_spot.length < RETRY_BUFFER_MAX) noteXstockIntakeReopened();
+  if (xstockIntakeAccepting && buffers.xstock_spot.length < intakeBound('ohlc', 'xstock_spot')) noteXstockIntakeReopened();
 }
 
 function xstockEpisodeEvidence(ep: XstockIntakeEpisode, endedAt: Date): string {
@@ -370,7 +525,7 @@ export async function settleXstockIntakeEpisode(now: number = Date.now()): Promi
     // the rest of the interruption would run with no page. The dedupe key admits a fresh row.
     if (xstockIntakeEpisode !== ep || ep.reopenedAt === null) {
       _xstockBufferFailStopAlerted = false;
-      void alertXstockBufferFailStop();
+      trackPage(alertXstockBufferFailStop());
       return false;
     }
     console.error(
@@ -393,6 +548,24 @@ export async function settleXstockIntakeEpisode(now: number = Date.now()): Promi
 /** TEST SEAM — the current episode, read-only. */
 export function _getXstockIntakeEpisodeForTest(): Readonly<XstockIntakeEpisode> | null {
   return xstockIntakeEpisode ? { ...xstockIntakeEpisode } : null;
+}
+
+/**
+ * TEST SEAM — a process drains once and exits, so in production intake never re-opens after the drain. A
+ * test file drains and then keeps exercising the writer, so it re-opens intake and clears the drain state
+ * (deadline, page tracking, refusal and breach counts) between tests.
+ */
+export function _resetArchiveLifecycleForTest(): void {
+  xstockIntakeAccepting = true;
+  ohlcIntakeOpen = true;
+  ohlcChunkDeadlineAt = null;
+  pagesTracked = false;
+  pendingPages.clear();
+  for (const m of [refusedAtBound, refusedAtShutdown, refusedUnlogged] as Partial<Record<ArchiveWriterKey, number>>[]) {
+    for (const k of Object.keys(m) as ArchiveWriterKey[]) delete m[k];
+  }
+  for (const c of ALL_ARCHIVE_CLASSES) committedStillHeld[c] = 0;
+  for (const k of Object.keys(identityBreaches)) delete identityBreaches[k];
 }
 
 /** TEST SEAM — reset the intake counters and the episode. */
@@ -442,7 +615,7 @@ function recordXstockFlushFailure(flushId: string | undefined, detail: string): 
   // fail-stop latch and `_permanentAlerted` below).
   if (xstockFlushFailures.count >= XSTOCK_STUCK_FLUSH_ALERT_AT && !xstockFlushFailures.alerted) {
     xstockFlushFailures.alerted = true;
-    void alertXstockStuckFlush(flushId, xstockFlushFailures.count, detail);
+    trackPage(alertXstockStuckFlush(flushId, xstockFlushFailures.count, detail));
   }
 }
 
@@ -466,7 +639,7 @@ async function alertXstockStuckFlush(flushId: string, count: number, detail: str
       title: 'xStock bar flush failing repeatedly under one flush ID',
       body: `xStock flush ${flushId} has failed ${count} consecutive times and is still being retried `
         + `with its snapshot retained. A slow database recovers on its own; a flush that can never `
-        + `complete keeps failing and the buffer grows toward the ${RETRY_BUFFER_MAX}-frame fail-stop. `
+        + `complete keeps failing and the buffer grows toward the ${intakeBound('ohlc', 'xstock_spot')}-frame fail-stop. `
         + `Read the error log for this flush ID. Last error: ${detail.slice(0, 300)}`,
       metadata: {
         assetClass: 'xstock_spot',
@@ -497,7 +670,7 @@ async function alertXstockBufferFailStop(): Promise<void> {
       category: 'breakage',
       severity: 'critical',
       title: 'xStock archive intake fail-stopped at retry-buffer bound',
-      body: `The xStock OHLC buffer reached its ${RETRY_BUFFER_MAX}-frame hard bound while a flush was unresolved. `
+      body: `The xStock OHLC buffer reached its ${intakeBound('ohlc', 'xstock_spot')}-frame hard bound while a flush was unresolved. `
         + `New OHLC frames are refused while the buffer is full; every previously accepted frame remains buffered, `
         + `and the xStock ticker lane stays live for active exits. No restart is needed: intake re-opens by itself `
         + `as soon as a flush drains the buffer below its bound, and this page resolves itself after intake `
@@ -510,7 +683,7 @@ async function alertXstockBufferFailStop(): Promise<void> {
         + `the writer has not recovered — read the error log for the flush failure.`,
       metadata: {
         assetClass: 'xstock_spot',
-        bufferRows: RETRY_BUFFER_MAX,
+        bufferRows: intakeBound('ohlc', 'xstock_spot'),
         source: 'ohlc-batch-writer',
         batch: 'B-XSTOCK-INTAKE-SELF-RECOVERY',
         selfResolves: true,
@@ -609,9 +782,10 @@ export async function alertPermanentWriteFailure(writer: 'ohlc' | 'ticker', asse
 // is unresolved the next shed on that class mints nothing, so an ack silences a class still shedding.
 // The routing rule lives on `#705` and the System Impact Map's writer entry, where a triage reads it.
 
-/** Whether a writer:class's rows can be rebuilt after a shed. Only the two futures BAR legs are re-fetched
- *  (the REST poller in `kraken-futures-archiver.ts`); every ticker class is a point-in-time snapshot and
- *  both spot bar classes are WebSocket-only. `ohlc:xstock_spot` never sheds (it fail-stops) and is absent. */
+/** Whether a writer:class's rows can be rebuilt after a loss (a refusal at the cap, or shutdown residue). Only
+ *  the two futures BAR legs are re-fetched (the REST poller in `kraken-futures-archiver.ts`); every ticker class
+ *  is a point-in-time snapshot and both spot bar classes are WebSocket-only. `ohlc:xstock_spot` has its own
+ *  refusal and fail-stop and is absent. (The name predates P1, when the loss was a shed.) */
 export const SHED_REFETCHABLE: Readonly<Record<string, boolean>> = {
   'ohlc:crypto_perp': true,
   'ohlc:xstock_perp': true,
@@ -622,16 +796,18 @@ export const SHED_REFETCHABLE: Readonly<Record<string, boolean>> = {
   'ticker:xstock_perp': false,
 };
 
-/** One shed alert per WRITER:CLASS per window — independent of the permanent-failure latch. */
+/** One refusal alert per WRITER:CLASS per window — independent of the permanent-failure latch. The dedupe key
+ *  keeps its old `-writer-shed-` name so an open row and its routing on `#705` stay the same identity. */
 const _shedAlerted: Record<string, number> = {};
 
-/** Clear the shed latch for one writer:class — called when a flush SUCCEEDS. */
+/** Clear the refusal latch for one writer:class — called when a flush SUCCEEDS. */
 export function clearShedAlertLatch(writer: 'ohlc' | 'ticker', assetClass: ArchiveAssetClass): void {
   delete _shedAlerted[`${writer}:${assetClass}`];
 }
 
-export async function alertWriterShed(writer: 'ohlc' | 'ticker', assetClass: ArchiveAssetClass, shed: number, bufferLen: number): Promise<void> {
-  const _latchKey = `${writer}:${assetClass}`;
+export async function alertWriterRefusal(writer: 'ohlc' | 'ticker', assetClass: ArchiveAssetClass, refused: number): Promise<void> {
+  const _latchKey: ArchiveWriterKey = `${writer}:${assetClass}`;
+  const cap = INTAKE_BOUND[_latchKey];
   const _last = _shedAlerted[_latchKey];
   if (_last != null && Date.now() - _last < ALERT_RE_ARM_MS) return;
   _shedAlerted[_latchKey] = Date.now();
@@ -642,22 +818,22 @@ export async function alertWriterShed(writer: 'ohlc' | 'ticker', assetClass: Arc
       triggers_at: new Date(),
       category: 'breakage',
       severity: 'critical',
-      title: `${writer.toUpperCase()} archive writer SHEDDING rows at its buffer cap — ${assetClass}`,
-      body: `The ${writer} writer's retry buffer for ${assetClass} reached its cap of ${RETRY_BUFFER_MAX} rows while `
-        + `its writes kept failing with an error classed transient, and dropped the oldest ${shed} rows `
-        + `(buffer now ${bufferLen}). ${refetchable
-          ? 'This class is re-fetched by the futures REST poller, so the dropped bars can be refilled.'
-          : 'This class has NO re-fetch path: the dropped rows are gone for good.'} `
-        + `Further sheds on this class do NOT raise this alert again while it is unresolved. RESOLVE it (never `
-        + `acknowledge it) once writes succeed; a later shed raises it again after that, or after the re-arm window. `
+      title: `${writer.toUpperCase()} archive writer REFUSING new rows at its buffer cap — ${assetClass}`,
+      body: `The ${writer} writer's buffer for ${assetClass} reached its cap of ${cap} rows because its writes are `
+        + `not keeping up, and it has refused ${refused} new rows (counted since the process started). Rows already `
+        + `buffered are kept and written once the writes succeed. ${refetchable
+          ? 'This class is re-fetched by the futures REST poller, so the refused bars can be refilled.'
+          : 'This class has NO re-fetch path: the refused rows are gone for good.'} `
+        + `Further refusals on this class do NOT raise this alert again while it is unresolved. RESOLVE it (never `
+        + `acknowledge it) once writes succeed; a later refusal raises it again after that, or after the re-arm window. `
         + `How long each buffer can ride out an outage is measured in the System Impact Map's archived-bar writer `
         + `entry (B-ARCHIVE-NETWORK-RETRY). Owner CC-A until a writer owner is named.`,
-      metadata: { assetClass, writer, shed, bufferLen, cap: RETRY_BUFFER_MAX, refetchable, source: `${writer}-batch-writer`, issue: '#705' },
+      metadata: { assetClass, writer, refused, cap, refetchable, source: `${writer}-batch-writer`, issue: '#705' },
       dedupe_key: `${writer}-writer-shed-${assetClass}`,
     });
   } catch (e) {
     delete _shedAlerted[_latchKey];
-    console.error(`[B74][${writer === 'ohlc' ? 'batch-writer' : 'ticker-writer'}] ${assetClass} FAILED TO RAISE ALERT for a buffer shed:`,
+    console.error(`[B74][${writer === 'ohlc' ? 'batch-writer' : 'ticker-writer'}] ${assetClass} FAILED TO RAISE ALERT for a refusal at the cap:`,
       e instanceof Error ? e.message : e);
   }
 }
@@ -675,7 +851,11 @@ export async function alertWriterShed(writer: 'ohlc' | 'ticker', assetClass: Arc
  * shutdown. `ohlc:xstock_spot` is also refused by the xStock handoff check; it is counted here so the page is
  * complete.
  */
-export async function alertShutdownResidue(markMs: number, tickerResidue: Record<ArchiveAssetClass, number>): Promise<void> {
+export async function alertShutdownResidue(
+  markMs: number,
+  tickerResidue: Record<ArchiveAssetClass, number>,
+  extra: { refusedAtShutdown?: Partial<Record<ArchiveWriterKey, number>>; committedBeforeDeadline?: Partial<Record<ArchiveAssetClass, number>> } = {},
+): Promise<void> {
   const residue: Record<string, number> = {};
   for (const c of ALL_ARCHIVE_CLASSES) {
     const held = buffers[c].filter((r) => {
@@ -687,8 +867,23 @@ export async function alertShutdownResidue(markMs: number, tickerResidue: Record
     if (t > 0) residue[`ticker:${c}`] = t;
   }
   const total = Object.values(residue).reduce((a, n) => a + n, 0);
+  // B-ARCHIVE-WRITER-LIFECYCLE P3 (CC-A condition a): rows offered after intake closed are counted SEPARATELY
+  // from rows held from before. They are logged on every shutdown that has any; on their own they do not page,
+  // because the crypto and futures feeds run through every clean drain and a page on each deploy would hide a
+  // real outage behind the one global key (Langston's re-gate). When the page fires, it carries them.
+  const refused = Object.fromEntries(Object.entries(extra.refusedAtShutdown ?? {}).filter(([, n]) => (n ?? 0) > 0)) as Record<string, number>;
+  const refusedTotal = Object.values(refused).reduce((a, n) => a + n, 0);
+  const refusedText = Object.entries(refused).map(([k, n]) => `${k} ${n}`).join(', ');
+  if (refusedTotal > 0) {
+    console.error(`[B-ARCHIVE-WRITER-LIFECYCLE][REFUSED-AT-SHUTDOWN] ${refusedTotal} rows offered after intake closed were refused and not buffered: ${refusedText}`);
+  }
   if (total === 0) return;
-  const lost = Object.entries(residue).map(([k, n]) => `${k} ${n}${SHED_REFETCHABLE[k] === true ? ' (re-fetchable)' : ''}`).join(', ');
+  // Step 2 C-4: a deadline-stopped bar flush keeps its whole snapshot, so some held rows were already
+  // committed by earlier chunks. Say how many, so the page does not overstate permanent loss.
+  const committed = Object.fromEntries(ALL_ARCHIVE_CLASSES
+    .map((c) => [`ohlc:${c}`, extra.committedBeforeDeadline?.[c] ?? 0] as const)
+    .filter(([k, n]) => n > 0 && residue[k] !== undefined)) as Record<string, number>;
+  const lost = Object.entries(residue).map(([k, n]) => `${k} ${n}${committed[k] ? ` (of which ${committed[k]} already committed, upsert-safe)` : ''}${SHED_REFETCHABLE[k] === true ? ' (re-fetchable)' : ''}`).join(', ');
   console.error(`[B74][shutdown] ${total} archive rows still RETAINED at exit and lost with the process: ${lost}`);
   try {
     const { addAlert } = await import('../system-alerts.js');
@@ -699,11 +894,13 @@ export async function alertShutdownResidue(markMs: number, tickerResidue: Record
       title: `Archive writers exited holding ${total} unwritten rows`,
       body: `The process shut down while the archive writers' buffers still held ${total} rows received before their `
         + `final flushes began, after those flushes (and any flush already running) finished — rows the writers were `
-        + `retrying and could not write. Those rows are lost: ${lost}. Only the rows marked `
+        + `retrying and could not write, or that a deadline-stopped final flush still held. Those rows are lost unless `
+        + `marked already committed: ${lost}. ${refusedTotal > 0 ? `Separately, ${refusedTotal} rows offered after intake closed `
+        + `for shutdown were refused: ${refusedText}. ` : ''}Only the rows marked `
         + `re-fetchable can be refilled, by the futures REST poller. RESOLVE this alert (never acknowledge it) once `
         + `the cause is understood. Routing: the System Impact Map's archived-bar writer entry (B-ARCHIVE-NETWORK-RETRY). `
         + `Owner CC-A until a writer owner is named.`,
-      metadata: { residue, total, mark: new Date(markMs).toISOString(), source: 'archive-shutdown-drain', issue: '#705' },
+      metadata: { residue, total, committedBeforeDeadline: committed, refusedAtShutdown: refused, mark: new Date(markMs).toISOString(), source: 'archive-shutdown-drain', issue: '#705' },
       dedupe_key: 'archive-writer-shutdown-residue',
     });
   } catch (e) {
@@ -730,6 +927,8 @@ interface PendingXstockFlush {
 // reserved rawCount and belong to the next logical flush.
 let pendingXstockFlush: PendingXstockFlush | null = null;
 let xstockIntakeAccepting = true;
+/** The three non-xStock bar classes' intake; closed by the shutdown drain (xStock keeps its own flag above). */
+let ohlcIntakeOpen = true;
 
 const xstockAvailabilityTelemetry = {
   acceptedInputFrames: 0,
@@ -797,13 +996,19 @@ export function bufferOhlcBar(assetClass: ArchiveAssetClass, row: InsertEquitySp
     xstockIntakeOutcomes.refusedShutdown++;
     return 'shutdown';
   }
-  if (assetClass === 'xstock_spot' && buffers[assetClass].length >= RETRY_BUFFER_MAX) {
+  if (assetClass !== 'xstock_spot') {
+    // P3: intake closes at the start of the shutdown drain, before the final flushes (CC-A condition b).
+    if (!ohlcIntakeOpen) { noteRefusedAtShutdown('ohlc', assetClass); return 'shutdown'; }
+    // P1: the bound is enforced here, at intake; the newest row is refused, nothing buffered is touched.
+    if (buffers[assetClass].length >= intakeBound('ohlc', assetClass)) { noteRefusedAtBound('ohlc', assetClass); return 'bound'; }
+  }
+  if (assetClass === 'xstock_spot' && buffers[assetClass].length >= intakeBound('ohlc', 'xstock_spot')) {
     // B-XSTOCK-INTAKE-SELF-RECOVERY: the bound is checked per frame and is memoryless. The refusal is
     // counted into the open episode and logged under the C-8 throttle; no previously accepted frame is
     // discarded, and the next frame is judged afresh — nothing latches intake shut.
     xstockIntakeOutcomes.refusedAtBound++;
     recordXstockBoundRefusal(row);
-    void alertXstockBufferFailStop();
+    trackPage(alertXstockBufferFailStop());
     return 'bound';
   }
   buffers[assetClass].push({ ...row, arrivedAt: new Date() });
@@ -940,6 +1145,9 @@ export async function upsertOhlcRows(
 
   const table = tableForAssetClass[assetClass];
   for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
+    // P3 (r2 C-2): the shutdown drain's deadline is checked BEFORE each chunk. Past it the loop stops and the
+    // flush keeps its rows (its retained branch), reporting how many rows earlier chunks already committed.
+    if (ohlcChunkDeadlineAt !== null && Date.now() >= ohlcChunkDeadlineAt) throw new DrainDeadlineReached(i);
     const slice = rows.slice(i, i + CHUNK_SIZE);
     await db.insert(table as any).values(slice as any)
       .onConflictDoUpdate({
@@ -963,12 +1171,15 @@ export async function upsertOhlcRows(
         // the first stamped write (every row written before this column existed).
         setWhere: sql`${(table as any).arrivedAt} IS NULL OR ${(table as any).arrivedAt} <= EXCLUDED.arrived_at`,
       });
+    committedStillHeld[assetClass] = i + slice.length;
   }
 }
 
 async function doFlushAssetClass(assetClass: ArchiveAssetClass): Promise<void> {
   const buf = buffers[assetClass];
+  logRefusalsSinceLastTick('ohlc', assetClass);
   if (buf.length === 0) return;
+  committedStillHeld[assetClass] = 0;
   // ⛔ F-G-1 reopen P1 (OBJ-9 ①) — SNAPSHOT, WRITE, AND ONLY THEN REMOVE.
   // This read `buf.splice(0, buf.length)` BEFORE the write, and the transient catch put the rows
   // back with `unshift`. So while a flush was in flight its rows were in NO buffer, and a failed
@@ -978,6 +1189,8 @@ async function doFlushAssetClass(assetClass: ArchiveAssetClass): Promise<void> {
   // no second flush of this class can touch the front while this one is in flight.
   const existingXstockFlush = assetClass === 'xstock_spot' ? pendingXstockFlush : null;
   const n = existingXstockFlush?.rawCount ?? buf.length;
+  // P2: the exact row objects this flush removes on success (or on a permanent failure), checked by identity.
+  const snapshot = buf.slice(0, n);
   const freshDedupe = existingXstockFlush
     ? null
     : dedupeLatestArrivalWithStats(buf.slice(0, n));
@@ -1045,8 +1258,9 @@ async function doFlushAssetClass(assetClass: ArchiveAssetClass): Promise<void> {
       releaseSlot();
     }
     // P1: the write succeeded — NOW the snapshot leaves the buffer. Rows pushed during the flush
-    // sit behind it and stay for the next one.
-    buf.splice(0, n);
+    // sit behind it and stay for the next one. P2: removed by identity, so a breach is visible.
+    removeWrittenRows(buf, snapshot, `ohlc:${assetClass}`);
+    committedStillHeld[assetClass] = 0;
     if (assetClass === 'xstock_spot') {
       pendingXstockFlush = null;
       clearXstockFlushFailures();
@@ -1057,6 +1271,16 @@ async function doFlushAssetClass(assetClass: ArchiveAssetClass): Promise<void> {
     clearPermanentAlertLatch('ohlc', assetClass);
     clearShedAlertLatch('ohlc', assetClass);
   } catch (err) {
+    if (err instanceof DrainDeadlineReached) {
+      // P3: the drain's deadline stopped the chunk loop. Every row stays buffered and is counted as residue;
+      // the chunks already committed are in `committedStillHeld` and reported beside it (Step 2 C-4).
+      console.error(
+        `[B-ARCHIVE-WRITER-LIFECYCLE][DRAIN-DEADLINE] ohlc:${assetClass} stopped between chunks after `
+        + `${Date.now() - flushStartedAt} ms; ${n} rows stay buffered, ${err.committedRows} of the ${rows.length} `
+        + `written rows had already committed.`,
+      );
+      return;
+    }
     const detail = err instanceof Error ? err.message : String(err);
     const admissionUnconfirmed = assetClass === 'xstock_spot' && isXstockAdmissionFailure(err);
     const projectionRetryable = !admissionUnconfirmed && isXstockProjectionRetryable(assetClass, err);
@@ -1066,7 +1290,8 @@ async function doFlushAssetClass(assetClass: ArchiveAssetClass): Promise<void> {
       // OOM #705 warns about, and #704 is the measured case: 15 hours, 4,802 stderr lines, and
       // ZERO alerts. The drop stays; the SILENCE is what this fixes.
       // The snapshot's `n` raw rows leave the buffer here, on the permanent branch only.
-      buf.splice(0, n);
+      removeWrittenRows(buf, snapshot, `ohlc:${assetClass}`);
+      committedStillHeld[assetClass] = 0;
       if (assetClass === 'xstock_spot') {
         pendingXstockFlush = null;
         // B-XSTOCK-INTAKE-SELF-RECOVERY C-6: a PERMANENT error DROPS AND COUNTS — the rows are not
@@ -1088,7 +1313,7 @@ async function doFlushAssetClass(assetClass: ArchiveAssetClass): Promise<void> {
         + '):',
         detail,
       );
-      void alertPermanentWriteFailure('ohlc', assetClass, detail.slice(0, 300), rows.length);
+      trackPage(alertPermanentWriteFailure('ohlc', assetClass, detail.slice(0, 300), rows.length));
       return;
     }
     // TRANSIENT — the rows are STILL at the front of the buffer (P1: nothing was removed), so there
@@ -1096,31 +1321,19 @@ async function doFlushAssetClass(assetClass: ArchiveAssetClass): Promise<void> {
     // rows had been drained before the write, and re-queuing them AHEAD of rows that arrived during
     // the flush was the order-dependence ② forbids. The next flush re-reads them, and the dedupe and
     // the upsert guard judge by ARRIVAL, not by position.
-    // ⛔ THE BOUND SHEDS THE OLDEST — at the cap the retry is failing persistently, and shedding the
-    // OLDEST is the honest policy. Langston's objection was that this makes the retry "silently stop
-    // working": it is NOT silent, because the shed is counted and logged here. A bound that drops
-    // quietly is the defect; a bound that drops loudly is the design.
-    if (buf.length > RETRY_BUFFER_MAX && assetClass === 'xstock_spot') {
+    // B-ARCHIVE-WRITER-LIFECYCLE P1 (rule 18): the shed that stood here is DELETED. Intake now refuses at the
+    // bound and this branch puts nothing back, so no bar buffer can pass its bound and the shed was
+    // unreachable (DELETED_COMPONENTS_LOG). The xStock arm stays: it is an invariant alarm, not a shed.
+    if (assetClass === 'xstock_spot' && buf.length > intakeBound('ohlc', 'xstock_spot')) {
       // xStock intake is synchronously bounded before acceptance, so this is
       // an invariant breach. Preserve all accepted frames and keep failing
       // closed; never turn the breach into an unrecorded shed.
       console.error(
         `[B-XSTOCK-BAR-AVAILABILITY][FAIL-STOP] accepted xStock buffer exceeds `
-        + `${RETRY_BUFFER_MAX}; preserved all ${buf.length} rows`,
+        + `${intakeBound('ohlc', 'xstock_spot')}; preserved all ${buf.length} rows`,
       );
       noteXstockEpisodeFromFlush();
-      void alertXstockBufferFailStop();
-    } else if (buf.length > RETRY_BUFFER_MAX) {
-      const excess = buf.length - RETRY_BUFFER_MAX;
-      const shed = excess;
-      if (shed > 0) {
-        buf.splice(0, shed);
-      }
-      console.error(
-        `[B74][batch-writer] ${assetClass} retry buffer at cap ${RETRY_BUFFER_MAX} — SHED ${shed} `
-        + `oldest rows. The retry is not keeping up; this is data loss and it is being reported, not hidden.`,
-      );
-      void alertWriterShed('ohlc', assetClass, shed, buf.length);
+      trackPage(alertXstockBufferFailStop());
     }
     if (assetClass === 'xstock_spot') recordXstockFlushFailure(xstockFlushId, detail);
     const retainedKind = admissionUnconfirmed
@@ -1141,6 +1354,9 @@ let flushTimer: NodeJS.Timeout | null = null;
 export function startBatchWriter(): void {
   if (flushTimer) return; // already started
   xstockIntakeAccepting = true;
+  ohlcIntakeOpen = true;
+  ohlcChunkDeadlineAt = null;
+  pagesTracked = false;
   flushTimer = setInterval(async () => {
     await Promise.all(ALL_ARCHIVE_CLASSES.map(flushAssetClass));
     // Reuse the existing writer cadence rather than inventing a second scheduler. A failed
@@ -1177,6 +1393,25 @@ export async function stopBatchWriter(): Promise<void> {
   await repairPendingXstockCertificates();
 }
 
+/** The deadlines the shutdown handler passes to the drain (P3, Step 2 C-2). */
+export interface ArchiveDrainDeadlines {
+  /** Bars, ticker and pages must be done by here (`archiveDrainFlushes` of the handler's budget table). */
+  flushDeadlineAt: number;
+  /** The xStock handoff record must be written by here (its own `archiveDrainHandoff` slice after the flushes). */
+  handoffDeadlineAt: number;
+}
+
+/**
+ * Inside the flushes slice, two inner reserves; the same reasoning as Step 2 C-2's handoff split, one level down:
+ * a flush that spends the whole slice would leave the page that reports it zero milliseconds.
+ * • No chunk STARTS within `ARCHIVE_CHUNK_STOP_RESERVE_MS` of `flushDeadlineAt`.
+ * • The drain stops WAITING for the flush legs `ARCHIVE_PAGE_RESERVE_MS` before it, so a chunk already in flight
+ *   at the chunk stop has the difference to land (and be counted as committed); the pages get the last part.
+ * A chunk that has not landed by then keeps its rows in the buffer, and they are counted as residue.
+ */
+export const ARCHIVE_CHUNK_STOP_RESERVE_MS = 300;
+export const ARCHIVE_PAGE_RESERVE_MS = 150;
+
 /**
  * #918 — THIS FUNCTION HAD ZERO CALLERS. `stopBatchWriter` is exported and its docstring says it
  * drains pending buffers, but nothing in the tree called it: the live shutdown handler
@@ -1189,7 +1424,7 @@ export async function stopBatchWriter(): Promise<void> {
  * mechanism with no measured loss — it ships because wiring an existing function into the
  * shutdown path is trivial, NOT because it is load-bearing. It must not become OBJ-9's headline.
  */
-export async function drainArchiveBuffersForShutdown(): Promise<void> {
+export async function drainArchiveBuffersForShutdown(deadlines: ArchiveDrainDeadlines): Promise<void> {
   // ⛔⛔ BOTH WRITERS, AND THE TICKER ONE MATTERS MORE. My first version drained OHLC only —
   // fixing the leg whose measured impact is NIL (WS re-sends the open minute on reconnect) and
   // leaving the leg where loss is PERMANENT. `#705`'s own title records Langston correcting this
@@ -1198,35 +1433,58 @@ export async function drainArchiveBuffersForShutdown(): Promise<void> {
   // the third was inside the commit whose own headline was the second.
   // ⇒ ROUTING SIGNAL, recorded because it clearly does not stick as a lesson: any change touching
   // the archive writers audits the TICKER leg last and separately, as its own step.
-  // Stop xStock intake before taking the final buffer snapshot. A WebSocket
-  // callback already queued behind shutdown is refused rather than accepted
-  // into a buffer after the handoff proof.
+  //
+  // B-ARCHIVE-WRITER-LIFECYCLE P3 — ALL EIGHT BUFFERS STOP ACCEPTING ROWS HERE, BEFORE THE FINAL FLUSHES
+  // (CC-A condition b, `1585254581083045991`). A row offered after this is refused and counted per class
+  // (condition a), never silently dropped. This replaces stopping the crypto and futures feeds, which would
+  // have added a third and fourth feed-stop path for no extra coverage (`#705`, F13). xStock bars already
+  // closed here; the other three bar classes and the four ticker classes now do too.
   xstockIntakeAccepting = false;
+  ohlcIntakeOpen = false;
+  const { stopTickerWriter, getTickerResidueBefore, closeTickerIntake, setTickerDrainDeadline } = await import('./ticker-batch-writer.js');
+  closeTickerIntake();
   const { stopEquitySpotArchiver } = await import('./equity-spot-archiver.js');
   stopEquitySpotArchiver();
 
-  // Independent: one failing drain must not skip the other.
-  const { stopTickerWriter, getTickerResidueBefore } = await import('./ticker-batch-writer.js');
-  // C-1 re-gate (Langston): the crypto and futures feeds are NOT stopped here, so rows keep arriving
-  // through the ~2 s of the final flushes. The residue page must count only rows held from BEFORE them.
+  // P4: from here every page a writer raises is held until the drain has awaited it.
+  pagesTracked = true;
+  // P3: the chunk loops stop starting chunks at `chunkStopAt`; the drain stops waiting for the legs at `legsStopAt`.
+  const chunkStopAt = deadlines.flushDeadlineAt - ARCHIVE_CHUNK_STOP_RESERVE_MS;
+  const legsStopAt = deadlines.flushDeadlineAt - ARCHIVE_PAGE_RESERVE_MS;
+  ohlcChunkDeadlineAt = chunkStopAt;
+  setTickerDrainDeadline(chunkStopAt);
+
+  // C-1 re-gate (Langston): the residue page counts only rows held from BEFORE the final flushes. With intake
+  // closed above, nothing arrives after this mark, so the old one-millisecond spin that separated late
+  // arrivals from the mark has nothing left to separate and is deleted (rule 18).
   const residueMarkMs = Date.now();
-  // Hold the event loop until the millisecond turns (≤ 1 ms): any row stamped from here on carries a time
-  // strictly AFTER the mark, so `<= mark` cannot catch a late arrival that shared the mark's millisecond.
-  while (Date.now() === residueMarkMs) { /* spin */ }
-  const results = await Promise.allSettled([stopBatchWriter(), stopTickerWriter()]);
-  for (const r of results) {
-    if (r.status === 'rejected') {
-      console.error('[B74][shutdown] archive drain leg FAILED:', r.reason);
+  const legs = await untilDeadline(Promise.allSettled([stopBatchWriter(), stopTickerWriter()]), legsStopAt);
+  if (legs === DEADLINE_REACHED) {
+    // A flush still in flight keeps its rows in its buffer (the bar writer removes only after writing; the
+    // ticker writer removes each chunk after it commits), so they are counted as residue below.
+    console.error(
+      `[B-ARCHIVE-WRITER-LIFECYCLE][DRAIN-DEADLINE] the final archive flushes were still running at the `
+      + `deadline; the rows they hold are counted as residue.`,
+    );
+  } else {
+    for (const r of legs) {
+      if (r.status === 'rejected') {
+        console.error('[B74][shutdown] archive drain leg FAILED:', r.reason);
+      }
     }
   }
-  // B-ARCHIVE-NETWORK-RETRY C-1 (Langston, Step 4): rows RETAINED for retry die with the process. Before
-  // this batch, a refused connection on the final drain took the PERMANENT branch and at least attempted
-  // a page; now it is transient, so a deploy or restart INSIDE an outage would lose the retained rows with
-  // only a stderr line — the #704 shape. So after both drains settle, the rows each of the eight buffers
-  // has held since BEFORE `residueMarkMs` are counted and ONE residue alert is AWAITED (a `void` raise
-  // races process.exit, #1034). It runs BEFORE
-  // the xStock handoff below, which throws on xStock residue and would otherwise skip it.
-  await alertShutdownResidue(residueMarkMs, getTickerResidueBefore(residueMarkMs));
+  // B-ARCHIVE-NETWORK-RETRY C-1 (Langston, Step 4): rows RETAINED for retry die with the process, so ONE residue
+  // alert is raised for the rows each of the eight buffers has held since BEFORE `residueMarkMs`. P4: it and
+  // every page a final flush raised are awaited together, bounded by the flushes deadline (a `void` raise races
+  // process.exit, #1034). It runs BEFORE the xStock handoff below, which throws on xStock residue.
+  trackPage(alertShutdownResidue(residueMarkMs, getTickerResidueBefore(residueMarkMs), {
+    refusedAtShutdown: getArchiveRefusals().atShutdown,
+    committedBeforeDeadline: { ...committedStillHeld },
+  }));
+  const pages = await untilDeadline(Promise.allSettled([...pendingPages]), deadlines.flushDeadlineAt);
+  if (pages === DEADLINE_REACHED) {
+    console.error(`[B-ARCHIVE-WRITER-LIFECYCLE][DRAIN-DEADLINE] ${pendingPages.size} archive pages were still unwritten at the deadline.`);
+  }
   const handoffState = {
     ...getXstockAvailabilityWriterTelemetry(),
     remainingBufferRows: buffers.xstock_spot.length,
@@ -1244,7 +1502,12 @@ export async function drainArchiveBuffersForShutdown(): Promise<void> {
     + JSON.stringify({ ...outcomes, acceptedInputFrames: handoffState.acceptedInputFrames,
       openEpisode: xstockIntakeEpisode !== null }),
   );
-  await recordXstockWriterHandoff(handoffState);
+  // Step 2 C-2: the handoff record has its own slice. A miss throws, which the shutdown handler turns into the
+  // lifecycle trace and exit 1 — the deadline changes WHEN the drain gives up, never what a clean handoff means.
+  const handoff = await untilDeadline(recordXstockWriterHandoff(handoffState), deadlines.handoffDeadlineAt);
+  if (handoff === DEADLINE_REACHED) {
+    throw new Error('[B-ARCHIVE-WRITER-LIFECYCLE] the xStock writer handoff record missed its deadline');
+  }
   console.log(
     `[B-XSTOCK-BAR-AVAILABILITY][HANDOFF] clean writer handoff `
     + JSON.stringify(handoffState),

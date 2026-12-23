@@ -254,11 +254,14 @@ export const liveOperationQueue = new OperationQueue('live-trading');
 /**
  * Graceful shutdown hook for both queues
  */
-export async function shutdownAllQueues(): Promise<void> {
+export async function shutdownAllQueues(timeoutMs: number): Promise<void> {
+  // B-ARCHIVE-WRITER-LIFECYCLE P3 (Step 2 C-7): the wait is the caller's slice of the shutdown budget. It used
+  // to be each queue's default 10 s, which alone exceeded PM2's kill timeout. A job still running when the wait
+  // ends keeps running until process.exit; a queued job that has not started is abandoned and logged.
   console.log('[41F-B][QUEUE] Shutting down all operation queues...');
   await Promise.all([
-    activeOperationQueue.shutdown(),
-    liveOperationQueue.shutdown(),
+    activeOperationQueue.shutdown(timeoutMs),
+    liveOperationQueue.shutdown(timeoutMs),
   ]);
   console.log('[41F-B][QUEUE] All queues shut down successfully');
 }

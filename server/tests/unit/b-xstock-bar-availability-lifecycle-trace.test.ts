@@ -91,4 +91,21 @@ describe('R1 lifecycle trace', () => {
     expect(RING_SHUTDOWN_FLUSH_TIMEOUT_MS).toBeLessThan(SHUTDOWN_BUDGET_MS);
     expect(XSTOCK_LIFECYCLE_TRACE_CEILING_MS).toBeLessThan(SHUTDOWN_BUDGET_MS);
   });
+
+  // B-ARCHIVE-WRITER-LIFECYCLE P3 (OBJ-3, Step 2 C-2/C-7). MUTATION: raise any row (or add one) and the sum
+  // passes the budget; change the ring store's bound without its row and the second assertion fails.
+  it('the step-by-step budget sums to the shutdown budget, ringFlush is the ring store\'s own bound, and the DECLARED rows are named', async () => {
+    const { SHUTDOWN_STEP_BUDGET_MS, SHUTDOWN_STEP_ENFORCEMENT, OPERATION_QUEUE_SHUTDOWN_WAIT_MS } = await import('../../services/passive-archive/xstock-bar-availability.js');
+    const sum = Object.values(SHUTDOWN_STEP_BUDGET_MS).reduce((a: number, n: number) => a + n, 0);
+    expect(sum).toBe(SHUTDOWN_BUDGET_MS);
+    const { RING_SHUTDOWN_FLUSH_TIMEOUT_MS } = await import('../../asset_classes/xstock_spot/book-state-ring-store.js');
+    expect(SHUTDOWN_STEP_BUDGET_MS.ringFlush).toBe(RING_SHUTDOWN_FLUSH_TIMEOUT_MS);
+    // The queue loop tests the elapsed time after each 100 ms sleep, so its row is the wait plus one poll.
+    expect(SHUTDOWN_STEP_BUDGET_MS.operationQueues).toBe(OPERATION_QUEUE_SHUTDOWN_WAIT_MS + 100);
+    // Every row says how it is held, and exactly two have no mechanism: the fence on the sum is not proof the
+    // budget holds end to end for those two.
+    expect(Object.keys(SHUTDOWN_STEP_ENFORCEMENT).sort()).toEqual(Object.keys(SHUTDOWN_STEP_BUDGET_MS).sort());
+    const declared = Object.entries(SHUTDOWN_STEP_ENFORCEMENT).filter(([, v]) => v.startsWith('DECLARED')).map(([k]) => k).sort();
+    expect(declared).toEqual(['b70Drain', 'synchronousStopsAndTrailingStates']);
+  });
 });

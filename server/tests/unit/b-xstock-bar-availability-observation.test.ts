@@ -247,7 +247,7 @@ describe('B-XSTOCK-BAR-AVAILABILITY observation gate', () => {
       'server/services/passive-archive/ohlc-batch-writer.ts',
     ), 'utf8');
 
-    const drainAt = index.indexOf('await drainArchiveBuffersForShutdown()');
+    const drainAt = index.indexOf('await drainArchiveBuffersForShutdown({');
     const exitAt = index.indexOf('process.exit(0)', drainAt);
     expect(drainAt).toBeGreaterThan(0);
     expect(exitAt).toBeGreaterThan(drainAt);
@@ -261,7 +261,7 @@ describe('B-XSTOCK-BAR-AVAILABILITY observation gate', () => {
     const fenceAt = writer.indexOf('xstockIntakeAccepting = false');
     const feedStopAt = writer.indexOf('stopEquitySpotArchiver()', fenceAt);
     const finalDrainAt = writer.indexOf('stopBatchWriter()', feedStopAt);
-    const handoffAt = writer.indexOf('await recordXstockWriterHandoff(handoffState)', finalDrainAt);
+    const handoffAt = writer.indexOf('await untilDeadline(recordXstockWriterHandoff(handoffState)', finalDrainAt);
     expect(fenceAt).toBeGreaterThan(0);
     expect(feedStopAt).toBeGreaterThan(fenceAt);
     expect(finalDrainAt).toBeGreaterThan(feedStopAt);

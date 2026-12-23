@@ -31,6 +31,8 @@ vi.mock('../../services/passive-archive/equity-spot-archiver.js', () => ({
 vi.mock('../../services/passive-archive/ticker-batch-writer.js', () => ({
   stopTickerWriter: vi.fn(async () => undefined),
   getTickerResidueBefore: vi.fn(() => ({})),
+  closeTickerIntake: vi.fn(),
+  setTickerDrainDeadline: vi.fn(),
 }));
 
 import {
@@ -295,19 +297,19 @@ describe('B-XSTOCK-INTAKE-SELF-RECOVERY — intake recovers without a restart', 
       noteXstockFrameDelivered(); expect(bufferOhlcBar('xstock_spot', bar('A/USD'))).toBe('accepted');
       noteXstockFrameDelivered(); expect(bufferOhlcBar('xstock_spot', bar('B/USD'))).toBe('accepted');
 
-      await drainArchiveBuffersForShutdown();
+      await drainArchiveBuffersForShutdown({ flushDeadlineAt: Date.now() + 5_000, handoffDeadlineAt: Date.now() + 5_500 });
       expect(tallies()[0]).toContain('[INTAKE-TALLY] reconciled');
 
       // After the drain, intake is shut: a late frame is refused AND counted, so the identity still holds.
       noteXstockFrameDelivered();
       expect(bufferOhlcBar('xstock_spot', bar('LATE/USD'))).toBe('shutdown');
       expect(getXstockIntakeOutcomes().refusedShutdown).toBe(1);
-      await drainArchiveBuffersForShutdown();
+      await drainArchiveBuffersForShutdown({ flushDeadlineAt: Date.now() + 5_000, handoffDeadlineAt: Date.now() + 5_500 });
       expect(tallies()[1]).toContain('[INTAKE-TALLY] reconciled');
 
       // Control: a delivered frame with no recorded outcome must read as a MISMATCH (logged, never thrown).
       noteXstockFrameDelivered();
-      await drainArchiveBuffersForShutdown();
+      await drainArchiveBuffersForShutdown({ flushDeadlineAt: Date.now() + 5_000, handoffDeadlineAt: Date.now() + 5_500 });
       expect(tallies()[2]).toContain('[INTAKE-TALLY] MISMATCH');
       expect(state.handoff).toHaveBeenCalledTimes(3);
     } finally {

@@ -63,6 +63,8 @@ vi.mock('../../services/passive-archive/ticker-batch-writer.js', () => ({
   },
   // B-ARCHIVE-NETWORK-RETRY C-1: the drain now reads the ticker residue; this mock's ticker holds nothing.
   getTickerResidueBefore: () => ({ xstock_spot: 0, xstock_perp: 0, crypto_spot: 0, crypto_perp: 0 }),
+  closeTickerIntake: () => {},
+  setTickerDrainDeadline: () => {},
 }));
 
 const _handoffs: unknown[] = [];
@@ -85,7 +87,11 @@ import {
   stopBatchWriter,
   drainArchiveBuffersForShutdown,
   RETRY_BUFFER_MAX,
+  getArchiveRefusals,
+  _resetArchiveLifecycleForTest,
 } from '../../services/passive-archive/ohlc-batch-writer';
+
+const roomy = () => ({ flushDeadlineAt: Date.now() + 5_000, handoffDeadlineAt: Date.now() + 5_500 });
 
 const bar = (n: number) => ({
   symbol: `T${n}/USD`,
@@ -120,6 +126,7 @@ beforeEach(() => {
   _tickerStopRejects = false;
   _handoffs.length = 0;
   _handoffRejects = false;
+  _resetArchiveLifecycleForTest();
 });
 afterEach(async () => {
   _dbState.throwWith = null;
@@ -286,29 +293,28 @@ describe('F-G-1 OBJ-9 — RETRY vs DROP, observed through the buffer instead of 
   });
 
   // ⛔⛔ THIS TEST USED TO ASSERT ONLY THAT `RETRY_BUFFER_MAX` WAS FINITE AND POSITIVE, WHICH
-  // MEANT THE BOUND'S BEHAVIOUR WAS COVERED BY NOTHING AT ALL. Deleting the entire shed block
-  // left it green; so did `RETRY_BUFFER_MAX = 1e9`. It was one of the "behavioural cover"
-  // replacements for the deleted source-text half, and it was STRICTLY WEAKER than the assertion
-  // it replaced — that one at least required `splice` and a `console.error` to be present.
-  // A fresh reader caught it. This version drives the bound.
-  // MUTATION: delete the shed block, or raise the cap, and this fails.
-  it('SHEDS at the cap instead of growing without limit, and sheds the OLDEST', async () => {
-    _dbState.throwWith = new Error('deadlock detected');   // transient => every row is re-buffered
+  // MEANT THE BOUND'S BEHAVIOUR WAS COVERED BY NOTHING AT ALL. A fresh reader caught it; the next
+  // version drove the bound. B-ARCHIVE-WRITER-LIFECYCLE P1 moved the bound to INTAKE and inverted
+  // WHICH rows go: the newest are refused, the oldest kept (the shed is deleted, rule 18).
+  // MUTATION: delete the intake bound check, or raise the cap, and this fails.
+  it('REFUSES at the cap instead of growing without limit, and refuses the NEWEST', async () => {
+    _dbState.throwWith = new Error('deadlock detected');   // transient => every row is retained
     // Use the generic xstock_perp writer path: this fence owns retry-buffer
     // mechanics, while xstock_spot now has its own immutable revision writer
     // and dedicated contract tests.
     for (let i = 0; i < RETRY_BUFFER_MAX + 5; i++) bufferOhlcBar('xstock_perp', bar(i));
-    await stopBatchWriter();                               // fails, re-adds, trips the cap
+    expect(getArchiveRefusals().atBound['ohlc:xstock_perp']).toBe(5);
+    await stopBatchWriter();                               // fails; nothing removed, nothing shed
 
     _dbState.throwWith = null;
     _dbState.inserted.length = 0;
     await stopBatchWriter();
     const rows = _dbState.inserted.flat();
     expect(rows).toHaveLength(RETRY_BUFFER_MAX);            // bounded, not 50,005
-    // and the FIVE that went are the oldest: T0..T4 are gone, the newest survives.
+    // and the FIVE refused are the newest: T0 survives, T50000..T50004 never entered.
     const symbols = new Set(rows.map((r: any) => r.symbol));
-    for (let i = 0; i < 5; i++) expect(symbols.has(`T${i}/USD`)).toBe(false);
-    expect(symbols.has(`T${RETRY_BUFFER_MAX + 4}/USD`)).toBe(true);
+    expect(symbols.has('T0/USD')).toBe(true);
+    for (let i = 0; i < 5; i++) expect(symbols.has(`T${RETRY_BUFFER_MAX + i}/USD`)).toBe(false);
   }, 30_000);
 });
 
@@ -319,7 +325,7 @@ describe('F-G-1 #918 — the drain that had no caller', () => {
   // This version CALLS the drain and observes the ticker leg being driven.
   it('drains BOTH writers, not just the recoverable one', async () => {
     bufferOhlcBar('crypto_spot', bar(6));
-    await drainArchiveBuffersForShutdown();
+    await drainArchiveBuffersForShutdown(roomy());
     expect(_tickerStops).toHaveLength(1);             // the UNRECOVERABLE leg ran
     expect(_dbState.inserted.flat()).toHaveLength(1); // and so did the OHLC leg
     expect(_handoffs).toHaveLength(1);                // and the clean boundary was persisted
@@ -330,7 +336,7 @@ describe('F-G-1 #918 — the drain that had no caller', () => {
   it('one failing leg does not skip the other, and does not throw into shutdown', async () => {
     _tickerStopRejects = true;
     bufferOhlcBar('crypto_spot', bar(7));
-    await expect(drainArchiveBuffersForShutdown()).resolves.toBeUndefined();
+    await expect(drainArchiveBuffersForShutdown(roomy())).resolves.toBeUndefined();
     expect(_tickerStops).toHaveLength(1);
     expect(_dbState.inserted.flat()).toHaveLength(1);
   });
@@ -339,7 +345,7 @@ describe('F-G-1 #918 — the drain that had no caller', () => {
   // cleanly without durable proof would make the final observation false-green.
   it('fails shutdown when the durable xStock handoff cannot be persisted', async () => {
     _handoffRejects = true;
-    await expect(drainArchiveBuffersForShutdown()).rejects.toThrow(/handoff persistence failed/);
+    await expect(drainArchiveBuffersForShutdown(roomy())).rejects.toThrow(/handoff persistence failed/);
     expect(_handoffs).toHaveLength(1); // positive control: the persistence path ran
   });
 
@@ -348,7 +354,7 @@ describe('F-G-1 #918 — the drain that had no caller', () => {
   // documented, and had zero callers") reproduced INSIDE the test guarding #918. I hardened it
   // against the comment vector, which was Langston's stated objection, and not against the
   // identifier-without-a-call vector, which is the defect the test is about. A fresh reader ran
-  // the mutation: deleting `await drainArchiveBuffersForShutdown();` left BOTH assertions green,
+  // the mutation: deleting `await drainArchiveBuffersForShutdown(roomy());` left BOTH assertions green,
   // because the first occurrence in the stripped text is `const { drainArchiveBuffersForShutdown }
   // = await import(...)` and `catch` was inside the window regardless.
   // ⇒ It now requires a CALL FORM. An import — bare, named, or destructured — cannot match it.
@@ -357,7 +363,7 @@ describe('F-G-1 #918 — the drain that had no caller', () => {
   it('is actually CALLED from the live shutdown handler — a call, not an import', () => {
     const raw = readFileSync(join(process.cwd(), 'server/index.ts'), 'utf8');
     const code = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
-    expect(code).toMatch(/await\s+drainArchiveBuffersForShutdown\s*\(\s*\)/);
+    expect(code).toMatch(/await\s+drainArchiveBuffersForShutdown\s*\(\s*\{/);
     const callAt = code.search(/await\s+drainArchiveBuffersForShutdown\s*\(/);
     const exitAt = code.indexOf('process.exit(0)', callAt);
     const catchAt = code.indexOf('catch (error)', exitAt);

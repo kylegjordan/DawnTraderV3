@@ -26,12 +26,16 @@ import type { ArchiveAssetClass } from './ohlc-batch-writer.js';
 // (Moved up from mid-file, Langston: an import buried beside its first use reads as a
 // circular-dependency workaround. There is no cycle — ohlc imports nothing from ticker.)
 import {
-  isTransientWriteError, alertPermanentWriteFailure, clearPermanentAlertLatch, RETRY_BUFFER_MAX,
-  alertWriterShed, clearShedAlertLatch,
+  isTransientWriteError, alertPermanentWriteFailure, clearPermanentAlertLatch,
+  clearShedAlertLatch, intakeBound, noteRefusedAtBound, noteRefusedAtShutdown, logRefusalsSinceLastTick,
+  removeWrittenRows, trackPage,
 } from './ohlc-batch-writer.js';
 
 const BATCH_FLUSH_INTERVAL_MS = 5_000;
 const POOL_SLOT_TIMEOUT_MS = 5_000;
+/** Ticker rows have ~17 columns, so 3,855 rows is the most one INSERT can bind (Postgres' 65,535-parameter
+ *  limit, B74.1); 1,000 leaves comfortable headroom. */
+const CHUNK_SIZE = 1000;
 const MAX_CONCURRENT_INSERTS = 2;
 const DEFAULT_THROTTLE_MS = 1_000;
 
@@ -111,6 +115,12 @@ function releaseSlot(): void {
  * snapshots within the throttle window are dropped.
  */
 export function bufferTickerSnap(assetClass: ArchiveAssetClass, row: InsertEquitySpotTickerSnap): boolean {
+  // B-ARCHIVE-WRITER-LIFECYCLE P3: intake closes at the start of the shutdown drain, before the final flushes;
+  // a row offered after that is counted per class and shown on the residue page (CC-A conditions a-c).
+  if (!tickerIntakeOpen) {
+    noteRefusedAtShutdown('ticker', assetClass);
+    return false;
+  }
   const key = `${assetClass}:${row.symbol}`;
   const now = Date.now();
   const lastTs = lastCaptured.get(key) ?? 0;
@@ -118,29 +128,73 @@ export function bufferTickerSnap(assetClass: ArchiveAssetClass, row: InsertEquit
     return false; // throttled — skip
   }
   lastCaptured.set(key, now);
+  // P1 (OBJ-2): the bound is enforced HERE. At the bound the newest row is refused (counted, paged once per
+  // latch window, logged once per flush tick) and nothing already buffered is touched. The throttle stamp is
+  // set first, so the refusal count is the rows that would have been buffered, not every raw update. No caller
+  // reads the return value; a refusal returns `false`, as a throttled row does.
+  if (tickerBuffers[assetClass].length >= intakeBound('ticker', assetClass)) {
+    noteRefusedAtBound('ticker', assetClass);
+    return false;
+  }
   tickerBuffers[assetClass].push(row);
   return true;
 }
 
-async function flushTickerAssetClass(assetClass: ArchiveAssetClass): Promise<void> {
-  const batch = tickerBuffers[assetClass];
-  if (batch.length === 0) return;
-  const rows = batch.splice(0, batch.length);
+/** The four ticker classes' intake; closed by the shutdown drain. */
+let tickerIntakeOpen = true;
+/** Close ticker intake for shutdown. Called by `drainArchiveBuffersForShutdown` before the final flushes. */
+export function closeTickerIntake(): void {
+  tickerIntakeOpen = false;
+}
+
+/** TEST SEAM — re-open ticker intake and clear the drain deadline (production drains once and exits). */
+export function _resetTickerLifecycleForTest(): void {
+  tickerIntakeOpen = true;
+  tickerChunkDeadlineAt = null;
+}
+
+/** Past this instant the chunk loop stops before its next chunk. Set only by the shutdown drain. */
+let tickerChunkDeadlineAt: number | null = null;
+export function setTickerDrainDeadline(at: number): void {
+  tickerChunkDeadlineAt = at;
+}
+
+async function doFlushTickerAssetClass(assetClass: ArchiveAssetClass): Promise<void> {
+  const buf = tickerBuffers[assetClass];
+  logRefusalsSinceLastTick('ticker', assetClass);
+  if (buf.length === 0) return;
+  // B-ARCHIVE-WRITER-LIFECYCLE P2 (OBJ-1) — SNAPSHOT, WRITE EACH CHUNK, AND REMOVE IT ONLY AFTER IT COMMITS.
+  // This read `batch.splice(0, batch.length)` BEFORE the write and, on a transient failure, put the WHOLE batch
+  // back with `unshift`. So while a flush ran its rows were in no buffer; a failure re-queued chunks that had
+  // already committed (duplicates); and with intake now bounded, a failed flush would have pushed the buffer back
+  // above its bound with nothing left to trim (#1032). Now the first `n` rows stay where they are, and each chunk
+  // leaves the buffer, by identity, only once its INSERT has succeeded. Rows that arrive during the flush are
+  // pushed behind the snapshot, and single-flight (below) means no second flush of this class touches the front.
+  const n = buf.length;
+  const snapshot = buf.slice(0, n);
+  const table = tickerTableForAssetClass[assetClass];
+  let written = 0;
+  let chunk: InsertEquitySpotTickerSnap[] = [];
   try {
     await acquireSlot();
     try {
-      const table = tickerTableForAssetClass[assetClass];
-      // Cast safe per Langston cc-inbox #870 Q1; ticker_snap tables share
-      // IDENTICAL column shapes. Chunked insert (CHUNK_SIZE=1000) protects
-      // against Postgres 65,535-parameter bind limit (B74.1 verification:
-      // ticker rows have ~17 columns → 3,855-row max per insert; 1,000
-      // gives comfortable headroom).
-      const CHUNK_SIZE = 1000;
-      for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
-        const slice = rows.slice(i, i + CHUNK_SIZE);
-        await db.insert(table as any).values(slice as any);
+      // Cast safe per Langston cc-inbox #870 Q1; ticker_snap tables share IDENTICAL column shapes.
+      for (let i = 0; i < n; i += CHUNK_SIZE) {
+        // P3 (r2 C-2): the shutdown drain's deadline is checked before each chunk; past it the remaining
+        // chunks simply stay buffered and are counted as residue.
+        if (tickerChunkDeadlineAt !== null && Date.now() >= tickerChunkDeadlineAt) {
+          console.error(
+            `[B-ARCHIVE-WRITER-LIFECYCLE][DRAIN-DEADLINE] ticker:${assetClass} stopped between chunks; `
+            + `${written} of ${n} rows written, ${n - written} stay buffered.`,
+          );
+          return;
+        }
+        chunk = snapshot.slice(i, i + CHUNK_SIZE);
+        await db.insert(table as any).values(chunk as any);
+        removeWrittenRows(buf, chunk, `ticker:${assetClass}`);
+        written += chunk.length;
       }
-      console.log(`[B74][ticker-writer] ${assetClass} flushed ${rows.length} rows`);
+      console.log(`[B74][ticker-writer] ${assetClass} flushed ${n} rows`);
       // BLOCKER-11, and this leg needed it as much as the OHLC one: the fault is over, so
       // the NEXT permanent failure is genuinely new and must not be swallowed by a latch set
       // hours ago. ⚠️ Found by grepping the CLASS of `alertPermanentWriteFailure` callers
@@ -160,44 +214,74 @@ async function flushTickerAssetClass(assetClass: ArchiveAssetClass): Promise<voi
     // why `#704`'s 15-hour crypto_perp outage cost nil actual data. BOTH SPOT CLASSES' OHLC BARS ARE
     // WEBSOCKET-ONLY, AND TICKER ROWS ARE POINT-IN-TIME SNAPSHOTS WITH NO RE-FETCH PATH AT ALL.
     // (Corrected by B-OHLC-FRAME-GUARD P6: this read "OHLC bars are REST-replayable", false for spot.)
-    // A dropped ticker flush is permanently gone.
-    // ⚠️ I fixed the OHLC writer first and left this one untouched — reproducing, in the FIX, the
-    // same mis-sizing Langston had already corrected me on once.
+    // A dropped ticker row is permanently gone.
     const detail = err instanceof Error ? err.message : String(err);
     if (!isTransientWriteError(err)) {
+      // PERMANENT on chunk k (Step 2 OBJ-1 decision): drop ONLY chunk k, counted and paged with its exact size;
+      // the chunks after it stay for the next tick. A row-level bad value costs its chunk, not the batch; a
+      // systemic permanent fault still loses every chunk, one per tick, under one latched page.
+      // ★ THE DERIVED RULE (Step 2 C-5): the writer whose loss is PERMANENT gets the finer-grained drop. The
+      // bar writer drops its whole snapshot on a permanent error, because its rows are re-offered by the feed
+      // and its upsert makes a rewrite harmless; a ticker snapshot has no re-fetch path, so it drops one chunk.
+      // Do not "fix" the asymmetry: it tracks recoverability.
+      // A slot timeout or other failure before the first chunk leaves `chunk` empty: nothing is dropped.
+      removeWrittenRows(buf, chunk, `ticker:${assetClass}`);
       console.error(
-        `[B74][ticker-writer] ${assetClass} PERMANENT flush failure (up to ${rows.length} rows dropped, NOT retried; earlier chunks may have landed):`,
+        `[B74][ticker-writer] ${assetClass} PERMANENT flush failure on one chunk (${chunk.length} rows dropped, NOT `
+        + `retried; ${written} rows already written, ${n - written - chunk.length} stay for the next flush):`,
         detail,
       );
-      void alertPermanentWriteFailure('ticker', assetClass, detail.slice(0, 300), rows.length);
+      if (chunk.length > 0) trackPage(alertPermanentWriteFailure('ticker', assetClass, detail.slice(0, 300), chunk.length));
       return;
     }
-    const buf = tickerBuffers[assetClass];
-    buf.unshift(...rows);
-    if (buf.length > RETRY_BUFFER_MAX) {
-      const shed = buf.length - RETRY_BUFFER_MAX;
-      buf.splice(0, shed);
-      console.error(
-        `[B74][ticker-writer] ${assetClass} retry buffer at cap ${RETRY_BUFFER_MAX} — SHED ${shed} oldest rows. `
-        + `⛔ THESE ARE UNRECOVERABLE: ticker snapshots have no re-fetch path. Reported, not hidden.`,
-      );
-      // B-ARCHIVE-NETWORK-RETRY OBJ-2: and raised, not only logged (resolve-only, never ack).
-      void alertWriterShed('ticker', assetClass, shed, buf.length);
-    }
+    // TRANSIENT — nothing is put back, because nothing unwritten was removed: chunks before the failure are
+    // already out of the buffer, the failed chunk and the rest are still in place. (The whole-batch `unshift`
+    // and the shed that trimmed after it are DELETED, rule 18 — DELETED_COMPONENTS_LOG.)
     console.error(
-      `[B74][ticker-writer] ${assetClass} TRANSIENT flush failure (${rows.length} rows RETAINED for retry, `
-      + `buffer=${buf.length}):`,
+      `[B74][ticker-writer] ${assetClass} TRANSIENT flush failure (${written} rows written, ${n - written} RETAINED `
+      + `for retry, buffer=${buf.length}):`,
       detail,
     );
   }
 }
 
 /**
+ * B-ARCHIVE-WRITER-LIFECYCLE P2 — ONE FLUSH PER CLASS AT A TIME, copied from the bar writer's `flushAssetClass`.
+ * The 5 s timer does not wait for the previous tick, so two flushes of one class could overlap and write the same
+ * rows. A call that lands mid-flush now joins the running one and is counted (`coalescedTickerFlushes`, the
+ * guard's positive control). This replaces the `tickerInFlight` set, which tracked flushes without preventing
+ * the overlap.
+ */
+const tickerInFlight: Partial<Record<ArchiveAssetClass, Promise<void>>> = {};
+const coalescedTickerFlushes: Record<ArchiveAssetClass, number> = {
+  xstock_spot: 0, xstock_perp: 0, crypto_spot: 0, crypto_perp: 0,
+};
+
+export function flushTickerAssetClass(assetClass: ArchiveAssetClass): Promise<void> {
+  const running = tickerInFlight[assetClass];
+  if (running) {
+    coalescedTickerFlushes[assetClass]++;
+    return running;
+  }
+  const p: Promise<void> = doFlushTickerAssetClass(assetClass).finally(() => {
+    if (tickerInFlight[assetClass] === p) delete tickerInFlight[assetClass];
+  });
+  tickerInFlight[assetClass] = p;
+  return p;
+}
+
+/** The per-class coalesced ticker-flush counts since process start (a copy). */
+export function getTickerWriterCoalescedFlushes(): Record<ArchiveAssetClass, number> {
+  return { ...coalescedTickerFlushes };
+}
+
+/**
  * Rows still held per class that were captured AT OR BEFORE `markMs` — the shutdown drain's residue count
  * (B-ARCHIVE-NETWORK-RETRY C-1, Langston's Step-4 re-gate). The mark is taken before the final flushes, so
- * this counts rows RETAINED ACROSS them (retry residue), not snapshots that arrived after the final flush
- * while the crypto and futures feeds were still running — those are a different loss (`#705`). Every
- * producer stamps `capturedAt: new Date()`; a row without a Date stamp is counted (the loud side).
+ * this counts rows RETAINED ACROSS them (retry residue). Since B-ARCHIVE-WRITER-LIFECYCLE P3 intake closes
+ * before the mark, so a row offered later is refused and counted separately (`noteRefusedAtShutdown`), not
+ * buffered (`#705`). Every producer stamps `capturedAt: new Date()`; a row without a Date stamp is counted
+ * (the loud side).
  */
 export function getTickerResidueBefore(markMs: number): Record<ArchiveAssetClass, number> {
   const count = (rows: InsertEquitySpotTickerSnap[]) => rows.filter((r) => {
@@ -214,30 +298,14 @@ export function getTickerResidueBefore(markMs: number): Record<ArchiveAssetClass
 
 let flushTimer: NodeJS.Timeout | null = null;
 
-// B-ARCHIVE-NETWORK-RETRY C-1 (Langston's re-gate finding): `flushTickerAssetClass` splices its rows OUT of the
-// buffer before the insert and only puts them back in the transient catch, and `clearInterval` does not cancel a
-// timer callback already running. So a flush still awaiting the database when the shutdown drain counts holds its
-// rows in NO buffer, and the residue page could not see them — worst exactly when inserts are slow, which is the
-// condition the page exists for. Every flush is tracked here and `stopTickerWriter` waits them out before its final
-// flush, as `stopBatchWriter` does for the bar writer. Concurrency is unchanged (no coalescing is added).
-const tickerInFlight = new Set<Promise<void>>();
-function trackedTickerFlush(assetClass: ArchiveAssetClass): Promise<void> {
-  const p = flushTickerAssetClass(assetClass);
-  tickerInFlight.add(p);
-  const done = () => { tickerInFlight.delete(p); };
-  p.then(done, done);
-  return p;
-}
+const ALL_TICKER_CLASSES = Object.keys(tickerBuffers) as ArchiveAssetClass[];
 
 export function startTickerWriter(): void {
   if (flushTimer) return;
+  tickerIntakeOpen = true;
+  tickerChunkDeadlineAt = null;
   flushTimer = setInterval(async () => {
-    await Promise.all([
-      trackedTickerFlush('xstock_spot'),
-      trackedTickerFlush('xstock_perp'),
-      trackedTickerFlush('crypto_spot'),
-      trackedTickerFlush('crypto_perp'),
-    ]);
+    await Promise.all(ALL_TICKER_CLASSES.map(flushTickerAssetClass));
   }, BATCH_FLUSH_INTERVAL_MS);
   console.log(`[B74][ticker-writer] started (flush every ${BATCH_FLUSH_INTERVAL_MS / 1000}s, throttle=${throttleMs}ms)`);
 }
@@ -247,12 +315,8 @@ export async function stopTickerWriter(): Promise<void> {
     clearInterval(flushTimer);
     flushTimer = null;
   }
-  // Wait out any flush already running, so its rows are either written or back in the buffer.
-  await Promise.allSettled([...tickerInFlight]);
-  await Promise.all([
-    trackedTickerFlush('xstock_spot'),
-    trackedTickerFlush('xstock_perp'),
-    trackedTickerFlush('crypto_spot'),
-    trackedTickerFlush('crypto_perp'),
-  ]);
+  // As `stopBatchWriter` does: a call that lands mid-flush is coalesced into that flush and would not write the
+  // rows buffered after its snapshot, so wait every running flush out first, then run one final flush.
+  await Promise.allSettled(Object.values(tickerInFlight));
+  await Promise.all(ALL_TICKER_CLASSES.map(flushTickerAssetClass));
 }
