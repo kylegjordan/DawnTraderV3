@@ -51,10 +51,18 @@ vi.mock('../../services/system-alerts.js', () => ({
 
 const _handoffs: any[] = [];
 let _handoffDelayMs = 0;
+// Step 4 C-3: the xStock leg's one transaction, held until the test releases it.
+let _xstockHold: Promise<void> | null = null;
+let _xstockWrites = 0;
 vi.mock('../../services/passive-archive/xstock-bar-availability.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../services/passive-archive/xstock-bar-availability.js')>();
   return {
     ...actual,
+    writeXstockProjectionAttempts: async (rows: unknown[]) => {
+      if (_xstockHold) await _xstockHold;
+      _xstockWrites += rows.length;
+      return { attempts: [], certificates: [], certification: 'certified' };
+    },
     recordXstockWriterHandoff: async (state: unknown) => {
       if (_handoffDelayMs > 0) await new Promise((r) => setTimeout(r, _handoffDelayMs));
       _handoffs.push(state);
@@ -255,6 +263,45 @@ describe('P3 — the shutdown drain has deadlines', () => {
   }, 10_000);
 
   // Step 2 C-2. MUTATION: drop the handoff race and this resolves instead of throwing.
+  // Step 4 C-3: the xStock leg is ONE transaction with no chunk deadline inside it. Held past the deadline its rows
+  // may still commit: the page marks them INDETERMINATE (not lost) and the handoff is skipped, not thrown.
+  // MUTATION (both run): drop the `writingRows.xstock_spot > 0` return and the handoff is recorded over a write still
+  // in flight (this file mocks the refusal, so it shows as a recorded handoff); drop `writingAtDeadline` and the
+  // INDETERMINATE marking goes.
+  it('an xStock transaction still running at the deadline: rows INDETERMINATE, handoff not recorded, no throw', async () => {
+    bufferOhlcBar('xstock_spot', bar(71_001, 'xstock_spot'));
+    bufferOhlcBar('xstock_spot', bar(71_002, 'xstock_spot'));
+    let release!: () => void;
+    _xstockHold = new Promise<void>((r) => { release = r; });
+    const errs: string[] = [];
+    const er = vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => { errs.push(a.map(String).join(' ')); });
+    try {
+      const now = Date.now();
+      await expect(drainArchiveBuffersForShutdown({ flushDeadlineAt: now + 500, handoffDeadlineAt: now + 1_000 }))
+        .resolves.toBeUndefined();
+      const page = _alerts.find((a) => a.dedupe_key === 'archive-writer-shutdown-residue');
+      expect(page.metadata.residue['ohlc:xstock_spot']).toBe(2);
+      expect(page.metadata.writingAtDeadline['ohlc:xstock_spot']).toBe(2);
+      expect(String(page.body)).toMatch(/INDETERMINATE/);
+      expect(_handoffs).toHaveLength(0);
+      expect(errs.some((l) => l.includes('[HANDOFF] NOT RECORDED'))).toBe(true);
+    } finally {
+      er.mockRestore();
+      _xstockHold = null;
+      release();
+    }
+  }, 10_000);
+
+  // Step 4 C-3, the other arm: the transaction settles before the drain stops waiting ⇒ all rows written, clean handoff.
+  it('an xStock transaction that commits inside the deadline: written, buffer empty, handoff recorded', async () => {
+    _xstockWrites = 0;
+    bufferOhlcBar('xstock_spot', bar(71_101, 'xstock_spot'));
+    await drainArchiveBuffersForShutdown(roomy());
+    expect(_xstockWrites).toBe(1);
+    expect(_alerts.find((a) => a.dedupe_key === 'archive-writer-shutdown-residue')).toBeUndefined();
+    expect(_handoffs).toHaveLength(1);
+  });
+
   it('a handoff record that misses its own deadline throws, so the handler records the failure', async () => {
     _handoffDelayMs = 300;
     const now = Date.now();

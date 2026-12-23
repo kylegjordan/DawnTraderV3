@@ -237,6 +237,16 @@ const committedStillHeld: Record<ArchiveAssetClass, number> = {
 };
 
 /**
+ * Step 4 C-3 — rows inside a database write that has STARTED and NOT SETTLED (one chunk, or the xStock leg's one
+ * transaction). When the drain stops waiting, these rows are neither committed nor failed: the write may still land.
+ * The residue page reports them as INDETERMINATE, never as lost, and the xStock handoff is not recorded (it can be
+ * neither proved clean nor refused as dirty) instead of throwing on rows that may have written.
+ */
+const writingRows: Record<ArchiveAssetClass, number> = {
+  xstock_spot: 0, xstock_perp: 0, crypto_spot: 0, crypto_perp: 0,
+};
+
+/**
  * TRANSIENT vs PERMANENT — the distinction #705 requires, and it is the one that decides
  * whether re-buffering helps or turns a data gap into an OOM.
  *
@@ -564,7 +574,7 @@ export function _resetArchiveLifecycleForTest(): void {
   for (const m of [refusedAtBound, refusedAtShutdown, refusedUnlogged] as Partial<Record<ArchiveWriterKey, number>>[]) {
     for (const k of Object.keys(m) as ArchiveWriterKey[]) delete m[k];
   }
-  for (const c of ALL_ARCHIVE_CLASSES) committedStillHeld[c] = 0;
+  for (const c of ALL_ARCHIVE_CLASSES) { committedStillHeld[c] = 0; writingRows[c] = 0; }
   for (const k of Object.keys(identityBreaches)) delete identityBreaches[k];
 }
 
@@ -854,7 +864,11 @@ export async function alertWriterRefusal(writer: 'ohlc' | 'ticker', assetClass: 
 export async function alertShutdownResidue(
   markMs: number,
   tickerResidue: Record<ArchiveAssetClass, number>,
-  extra: { refusedAtShutdown?: Partial<Record<ArchiveWriterKey, number>>; committedBeforeDeadline?: Partial<Record<ArchiveAssetClass, number>> } = {},
+  extra: {
+    refusedAtShutdown?: Partial<Record<ArchiveWriterKey, number>>;
+    committedBeforeDeadline?: Partial<Record<ArchiveAssetClass, number>>;
+    writingAtDeadline?: Partial<Record<ArchiveAssetClass, number>>;
+  } = {},
 ): Promise<void> {
   const residue: Record<string, number> = {};
   for (const c of ALL_ARCHIVE_CLASSES) {
@@ -883,7 +897,14 @@ export async function alertShutdownResidue(
   const committed = Object.fromEntries(ALL_ARCHIVE_CLASSES
     .map((c) => [`ohlc:${c}`, extra.committedBeforeDeadline?.[c] ?? 0] as const)
     .filter(([k, n]) => n > 0 && residue[k] !== undefined)) as Record<string, number>;
-  const lost = Object.entries(residue).map(([k, n]) => `${k} ${n}${committed[k] ? ` (of which ${committed[k]} already committed, upsert-safe)` : ''}${SHED_REFETCHABLE[k] === true ? ' (re-fetchable)' : ''}`).join(', ');
+  // Step 4 C-3: rows in a write still running when the drain stopped may yet land — INDETERMINATE, not lost.
+  const writing = Object.fromEntries(ALL_ARCHIVE_CLASSES
+    .map((c) => [`ohlc:${c}`, extra.writingAtDeadline?.[c] ?? 0] as const)
+    .filter(([k, n]) => n > 0 && residue[k] !== undefined)) as Record<string, number>;
+  const lost = Object.entries(residue).map(([k, n]) => `${k} ${n}`
+    + `${committed[k] ? ` (of which ${committed[k]} already committed, upsert-safe)` : ''}`
+    + `${writing[k] ? ` (of which ${writing[k]} were in a write still running at the deadline: INDETERMINATE, they may have landed)` : ''}`
+    + `${SHED_REFETCHABLE[k] === true ? ' (re-fetchable)' : ''}`).join(', ');
   console.error(`[B74][shutdown] ${total} archive rows still RETAINED at exit and lost with the process: ${lost}`);
   try {
     const { addAlert } = await import('../system-alerts.js');
@@ -895,12 +916,12 @@ export async function alertShutdownResidue(
       body: `The process shut down while the archive writers' buffers still held ${total} rows received before their `
         + `final flushes began, after those flushes (and any flush already running) finished — rows the writers were `
         + `retrying and could not write, or that a deadline-stopped final flush still held. Those rows are lost unless `
-        + `marked already committed: ${lost}. ${refusedTotal > 0 ? `Separately, ${refusedTotal} rows offered after intake closed `
+        + `marked already committed or indeterminate: ${lost}. ${refusedTotal > 0 ? `Separately, ${refusedTotal} rows offered after intake closed `
         + `for shutdown were refused: ${refusedText}. ` : ''}Only the rows marked `
         + `re-fetchable can be refilled, by the futures REST poller. RESOLVE this alert (never acknowledge it) once `
         + `the cause is understood. Routing: the System Impact Map's archived-bar writer entry (B-ARCHIVE-NETWORK-RETRY). `
         + `Owner CC-A until a writer owner is named.`,
-      metadata: { residue, total, committedBeforeDeadline: committed, refusedAtShutdown: refused, mark: new Date(markMs).toISOString(), source: 'archive-shutdown-drain', issue: '#705' },
+      metadata: { residue, total, committedBeforeDeadline: committed, writingAtDeadline: writing, refusedAtShutdown: refused, mark: new Date(markMs).toISOString(), source: 'archive-shutdown-drain', issue: '#705' },
       dedupe_key: 'archive-writer-shutdown-residue',
     });
   } catch (e) {
@@ -1129,7 +1150,17 @@ export async function upsertOhlcRows(
     // xStock binds one JSONB parameter, so the generic multi-value statement's
     // bind limit does not apply. Preserve one logical flush as one transaction
     // and one durable telemetry row.
-    const result = await writeXstockProjectionAttempts(rows, population);
+    // Step 4 C-3: one transaction, so its rows are all-or-nothing and the chunk deadline cannot apply inside it.
+    // While it runs its rows are INDETERMINATE to the drain (`writingRows`). No committed-but-held count is kept:
+    // the caller removes the snapshot in the same continuation the write resolves in (no await between them,
+    // `doFlushAssetClass`), so the drain can never observe an xStock row that committed and is still buffered.
+    writingRows.xstock_spot = rows.length;
+    let result: Awaited<ReturnType<typeof writeXstockProjectionAttempts>>;
+    try {
+      result = await writeXstockProjectionAttempts(rows, population);
+    } finally {
+      writingRows.xstock_spot = 0;
+    }
     xstockAvailabilityTelemetry.projectionAttempts += result.attempts.length;
     xstockAvailabilityTelemetry.repeatedPayloadAttempts += result.attempts
       .filter((attempt) => attempt.payloadRepeatedFromWinner).length;
@@ -1151,6 +1182,8 @@ export async function upsertOhlcRows(
     // flush keeps its rows (its retained branch), reporting how many rows earlier chunks already committed.
     if (ohlcChunkDeadlineAt !== null && Date.now() >= ohlcChunkDeadlineAt) throw new DrainDeadlineReached(i);
     const slice = rows.slice(i, i + CHUNK_SIZE);
+    writingRows[assetClass] = slice.length;
+    try {
     await db.insert(table as any).values(slice as any)
       .onConflictDoUpdate({
         target: [(table as any).symbol, (table as any).intervalBegin],
@@ -1173,6 +1206,9 @@ export async function upsertOhlcRows(
         // the first stamped write (every row written before this column existed).
         setWhere: sql`${(table as any).arrivedAt} IS NULL OR ${(table as any).arrivedAt} <= EXCLUDED.arrived_at`,
       });
+    } finally {
+      writingRows[assetClass] = 0;
+    }
     committedStillHeld[assetClass] = i + slice.length;
   }
 }
@@ -1485,6 +1521,7 @@ export async function drainArchiveBuffersForShutdown(deadlines: ArchiveDrainDead
   trackPage(alertShutdownResidue(residueMarkMs, getTickerResidueBefore(residueMarkMs), {
     refusedAtShutdown: getArchiveRefusals().atShutdown,
     committedBeforeDeadline: { ...committedStillHeld },
+    writingAtDeadline: { ...writingRows },
   }));
   const pages = await untilDeadline(Promise.allSettled([...pendingPages]), deadlines.flushDeadlineAt);
   if (pages === DEADLINE_REACHED) {
@@ -1509,6 +1546,17 @@ export async function drainArchiveBuffersForShutdown(deadlines: ArchiveDrainDead
   );
   // Step 2 C-2: the handoff record has its own slice. A miss throws, which the shutdown handler turns into the
   // lifecycle trace and exit 1 — the deadline changes WHEN the drain gives up, never what a clean handoff means.
+  // Step 4 C-3: an xStock transaction still running here may yet commit, so the handoff can be neither proved clean
+  // nor refused as dirty. It is NOT recorded (the next boot then sees no clean predecessor, which is true) and the
+  // drain returns instead of throwing — a throw would turn a shutdown whose rows may have written into exit 1.
+  // A flush that FAILED (rows retained, nothing in flight) still reaches the refusal below, as before.
+  if (writingRows.xstock_spot > 0) {
+    console.error(
+      `[B-XSTOCK-BAR-AVAILABILITY][HANDOFF] NOT RECORDED: an xStock write of ${writingRows.xstock_spot} rows was still `
+      + `running at the deadline, so whether it committed is INDETERMINATE ` + JSON.stringify(handoffState),
+    );
+    return;
+  }
   const handoff = await untilDeadline(recordXstockWriterHandoff(handoffState), deadlines.handoffDeadlineAt);
   if (handoff === DEADLINE_REACHED) {
     throw new Error('[B-ARCHIVE-WRITER-LIFECYCLE] the xStock writer handoff record missed its deadline');
