@@ -48,6 +48,7 @@
 
 ## ★★★ CURRENT POSITION (2026-12-23, S10 Claude) — READ FIRST
 ▶ **S10 (KD-254) 12-23 · Row 113 B-EXIT-DECISION-RUNG-STAMP · tag tool STEP: 6 of 11 INSTALLED 06:10:31Z from 02a4a1840 (CI 51257993150; sha256 all match; visudo ok) · tag proof PASSED · NEXT: attempt booking holds (A5).** r4 07a95e462; A5 fu2 a51985dda, fu3 d3d8b4dc6 (branch analyst-row113-exit-rung-scope-ci). **KD-256 Kyle YES (bd8381118): ≤24h span, Kyle flips, attempt after flip.** **Row 118 B-RECORDER-BOOT-SET · STEP: 5 of 11 DONE (CI 51275652373 4/4 @0179af8e7) · NEXT STEP: 6 of 11 PARKED (PM: after KD-248 release + Kyle keep/drop).** Tag proof PASSED 07:20Z (Infra); on/off shape sent PM 1585196155476648007, times only once attempt booked. KD-253 key: asked Kyle in-chat 06:12Z. A5 pre-audit `6e5b7e470` (CI 51017029823). **OPEN declared GOV_EXCEPTIONS d4e8061b2; 2faedec9 resolved.** KD-252 assigns INFRA custody and T+9:35 cleanup and ANALYST independent read-only verification. First action after release is to check INFRA's dated retained-source and authorized-reader attestation or its exact gap. Grade whether one accepted tagged client proves both transaction terminals and original release, with every lease if pooled. Preserve the sealed packet, one-attempt rule, installed-reader, disclosure/custody, fanout and timing gates. Booking, live EXPLAIN, the separate three-ID read, original attempt linkage, storage, freeze, implementation and staging remain held. Fixtures `d480c3142` unrun.
+▶ **Row 119 B-ARCHIVE-WRITER-LIFECYCLE · STEP: 1 of 11 · scope r1 4a484e291 at Langston (1585230261107433525) · NEXT: 2 of 11.** Card PVTI_lAHODmulEM4BfQP4zhUPaEE; B70 edits follow row 120.
 ▶ **Row 120 B-ARCHIVE-FLUSH-DRAIN-ORDER (#1078) · STEP: 2 of 11 · scope r2 APPROVED (1585215196673212417) · pre-audit r1 92396cd81 at Langston (1585220029228515421) · NEXT: 3 of 11.** OBJ-8 cap 5×CHUNK; F-4 not blocker; card PVTI_lAHODmulEM4BfQP4zhUNrA0 blocked=Langston.
 ▶ **124b KD-225 · STEP: 2 of 11.** Dec 23 offline chain + amendment 124b-A2 at `f503b5d26`, sent Langston 1585198973415854141 (card blocked=Langston). Return on cleared live timing/observer and recurring cleanup gates. KD-226 follows full close.
 ▶ **#686 (PM 12-23): restore slot 15:35–16:00Z I attend (independent read-only check); my Phase B from 16:00; release cand. 12-24 09:00Z, unbooked.** **#686 Step 5** #1209 at `5a7f8cb1e` has ANALYST offline concurrence only (`1584984577997283419`). Both legs need fresh #707 row/runner/hold checks, named crossing and separate #686 custody/return. **Row 112 Step 2** return on serving, policy, source-retention and custody proofs at `70d6eebce`.
@@ -92,7 +93,7 @@
 
 ⛔⛔ **KYLE'S STANDING DIRECTIVE: ITERATE TO COMPLETION WITH LANGSTON + SECOND READERS THROUGH THE GOVERNANCE STEP. Step-report blocks only; STOP ONLY for a decision that is HIS.**
 
-⭐ **SECOND READERS on load-bearing pieces only; verify their hits.** ★ *"I want this to be perfect... it's very late to be noticing we don't have the right prices feeding in. I'd assumed for months that was foundational."*
+⭐ **SECOND READERS on load-bearing pieces only; verify their hits.**
 
 ✅ **THE xSTOCK PRICING PLAN IS THE LIVE ARTIFACT: `1-system-manual/XSTOCK_PRICING_PLAN.md`** — 6 problems, 6 solutions, the order; **P6 (which price per job) = KYLE'S.** Read it there; do not re-narrate here.
 
