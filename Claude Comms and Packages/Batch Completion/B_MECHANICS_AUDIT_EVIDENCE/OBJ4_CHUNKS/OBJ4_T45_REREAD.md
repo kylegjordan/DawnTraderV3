@@ -7,7 +7,7 @@ Batch `B-MECHANICS-AUDIT` (row 101m), Step 2, OBJ-4 (c). Code: pin `8c8b46bf6ca8
 **Reader.** A fresh agent was given the 38 sites (`id path:line`), the brief (`OBJ4_ABSORB_BRIEF.md` with the 13:39Z wording) and the pin, and **not** the settled records. Its table is reproduced at the end of this file, unedited. It confirmed that HEAD matched the pin and the tree was clean at the start.
 
 **The rule that moved.** At 12:49Z (`7558394fa`), T4 and T5 settled before Langston's 13:39Z wording (`1585290868292718743`). That wording added two things:
-- **The exit clause.** A catch absorbs only if the process survives AND the refusal does not surface as a non-zero exit status.
+- **The exit clause.** A catch absorbs only if the process survives AND the refusal does not surface as a non-zero exit status. **Causation clause (Langston 2026-12-23 21:21Z, `1585406942367588556`, wording only, no verdict moved): the exit or the non-zero status must be CAUSED by the refusal.** An exit that runs identically whether or not the guard throws (e.g. in a `finally`, or after a boot failure that has already happened) carries no information about the throw, and the catch that took the throw still absorbs it. The case that raised it: `server/unhandled-rejection-backstop.ts:149` (`OBJ4_T4_SETTLED.md`, U143).
 - **The guard-unreachable field.** A function with non-test callers, every one of which fixes the guarded value, is UNREACHED-ASSERTED with `guard-unreachable: <value>`, stating the distance and why nothing in between rewrites the value.
 
 `617c4a35c` applied the exit wording to T4/T5 but did not sweep for the new field. Every disagreement below comes from one of those two additions.
