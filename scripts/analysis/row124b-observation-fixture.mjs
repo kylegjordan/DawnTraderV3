@@ -53,6 +53,67 @@ function locateNextCleanups(boot, readThroughMs, arms, callbacks) {
   };
 }
 
+// Carry every expected cleanup occurrence of each timer through the read window. Node counts
+// each repeat from that timer's own actual start (scripts/analysis/row124b-interval-probe.mjs),
+// so occurrence k > 1 is due at the previous callback's start + cadence, never at arm + k x
+// cadence: one late fire moves every later one. A callback a full cadence or more after its due
+// cannot be told apart from a skipped occurrence, so it is refused. The read must extend past the
+// last due occurrence until that callback completes, or the result stays inconclusive.
+function locateCleanupChain(boot, readThroughMs, arms, callbacks, clockToleranceMs = 1) {
+  const timerKinds = ['crypto-ohlc', 'xstock-ohlc'];
+  const missingArms = [];
+  const gaps = [];
+  const chains = {};
+  for (const kind of timerKinds) {
+    const matches = arms.filter(arm => arm.boot === boot && arm.kind === kind);
+    const [arm] = matches;
+    if (matches.length !== 1 || arm.cadenceMs !== 600_000
+      || !Number.isSafeInteger(arm.armedMs) || !Number.isSafeInteger(arm.generation)) {
+      missingArms.push(kind);
+      continue;
+    }
+    const own = callbacks.filter(callback => callback.kind === kind);
+    for (const callback of own) {
+      if (callback.boot !== boot || callback.generation !== arm.generation) {
+        gaps.push({ kind, reason: 'wrong-identity', startMs: callback.startMs });
+      }
+    }
+    const mine = own.filter(callback => callback.boot === boot && callback.generation === arm.generation)
+      .sort((left, right) => left.startMs - right.startMs);
+    const chain = [];
+    let dueMs = arm.armedMs + arm.cadenceMs;
+    let index = 0;
+    while (dueMs <= readThroughMs) {
+      const callback = mine[index];
+      let reason = null;
+      if (!callback) reason = 'missing';
+      else if (!Number.isSafeInteger(callback.startMs) || callback.startMs < dueMs - clockToleranceMs) reason = 'early';
+      else if (callback.startMs - dueMs >= arm.cadenceMs) reason = 'late-beyond-cadence';
+      else if (!Number.isSafeInteger(callback.endMs) || callback.endMs < callback.startMs
+        || callback.endMs > readThroughMs) reason = 'unfinished';
+      else if (!Number.isInteger(callback.evictions) || callback.evictions < 0) reason = 'no-count';
+      if (reason) {
+        gaps.push({ kind, reason, dueMs, startMs: callback?.startMs });
+        break;
+      }
+      chain.push({ dueMs, startMs: callback.startMs, endMs: callback.endMs,
+        evictions: callback.evictions, lateMs: callback.startMs - dueMs });
+      dueMs = callback.startMs + arm.cadenceMs;
+      index += 1;
+    }
+    if (!gaps.some(gap => gap.kind === kind)) {
+      for (const callback of mine.slice(index)) {
+        if (callback.startMs <= readThroughMs) gaps.push({ kind, reason: 'unexpected', startMs: callback.startMs });
+      }
+    }
+    chains[kind] = chain;
+  }
+  return {
+    disposition: missingArms.length || gaps.length ? 'inconclusive — timer-unlocated' : 'located',
+    missingArms, gaps, chains,
+  };
+}
+
 function settleTicks(ticks, events) {
   const key = ({ boot, clockEpoch, tick }) => JSON.stringify([boot, clockEpoch, tick]);
   const tickCounts = new Map();
@@ -256,6 +317,61 @@ const duplicateTimeout = settleTicks(identities, [...edges, edges[0]]);
 assert.equal(duplicateTimeout.reconciled, false);
 assert.deepEqual(duplicateTimeout.unpaired, [identities[0]]);
 
+// Recurring cleanup: three occurrences per timer, the second crypto fire 3 s late.
+const chainBoot = 'same-build-boot';
+const chainCallbacks = [
+  { boot: chainBoot, kind: 'crypto-ohlc', generation: 1, startMs: 600_100, endMs: 600_120, evictions: 0 },
+  { boot: chainBoot, kind: 'crypto-ohlc', generation: 1, startMs: 1_203_100, endMs: 1_203_130, evictions: 1 },
+  { boot: chainBoot, kind: 'crypto-ohlc', generation: 1, startMs: 1_803_100, endMs: 1_803_150, evictions: 0 },
+  { boot: chainBoot, kind: 'xstock-ohlc', generation: 1, startMs: 600_400, endMs: 600_500, evictions: 2 },
+  { boot: chainBoot, kind: 'xstock-ohlc', generation: 1, startMs: 1_200_400, endMs: 1_200_420, evictions: 0 },
+  { boot: chainBoot, kind: 'xstock-ohlc', generation: 1, startMs: 1_800_401, endMs: 1_800_450, evictions: 0 },
+];
+const checkChain = (callbacks, through = 1_803_200, arms = cleanupArms) =>
+  locateCleanupChain(chainBoot, through, arms, callbacks);
+const cleanupChain = checkChain(chainCallbacks);
+assert.equal(cleanupChain.disposition, 'located');
+assert.deepEqual(cleanupChain.chains['crypto-ohlc'].map(({ dueMs }) => dueMs), [600_100, 1_200_100, 1_803_100]);
+assert.deepEqual(cleanupChain.chains['crypto-ohlc'].map(({ lateMs }) => lateMs), [0, 3000, 0]);
+assert.deepEqual(cleanupChain.chains['xstock-ohlc'].map(({ dueMs }) => dueMs), [600_300, 1_200_400, 1_800_400]);
+// The fixed-phase projection puts crypto fire 3 at arm + 3 x cadence, 3 s before it was due.
+const fixedPhaseCryptoThird = cleanupArms[0].armedMs + 3 * 600_000;
+assert.equal(cleanupChain.chains['crypto-ohlc'][2].dueMs - fixedPhaseCryptoThird, 3000);
+// Read through 1,801,000: the chain expects no third crypto fire yet; a fixed-phase reader would
+// demand one by 1,800,100 and find none, a false timer-unlocated.
+const chainEarlyRead = checkChain(chainCallbacks.filter(callback => callback.startMs <= 1_801_000), 1_801_000);
+assert.equal(chainEarlyRead.disposition, 'located');
+assert.ok(fixedPhaseCryptoThird <= 1_801_000 && !chainCallbacks.some(callback =>
+  callback.kind === 'crypto-ohlc' && callback.startMs >= fixedPhaseCryptoThird && callback.startMs <= 1_801_000));
+const atTolerance = checkChain(chainCallbacks.map(callback => (callback.startMs === 1_803_100
+  ? { ...callback, startMs: 1_803_099 } : callback)));
+assert.equal(atTolerance.disposition, 'located');
+
+const chainMissingMiddle = checkChain(chainCallbacks.filter(callback => callback.startMs !== 1_203_100));
+const chainEarly = checkChain(chainCallbacks.map(callback => (callback.startMs === 1_803_100
+  ? { ...callback, startMs: 1_803_098 } : callback)));
+const chainUnfinished = checkChain(chainCallbacks, 1_803_140);
+const chainDuplicateMid = checkChain([...chainCallbacks,
+  { boot: chainBoot, kind: 'xstock-ohlc', generation: 1, startMs: 1_200_400, endMs: 1_200_420, evictions: 0 }]);
+const chainDuplicateTail = checkChain([...chainCallbacks,
+  { boot: chainBoot, kind: 'crypto-ohlc', generation: 1, startMs: 1_803_180, endMs: 1_803_190, evictions: 0 }]);
+const chainWrongGeneration = checkChain([...chainCallbacks,
+  { boot: chainBoot, kind: 'crypto-ohlc', generation: 2, startMs: 1_500_000, endMs: 1_500_010, evictions: 0 }]);
+const chainNoCount = checkChain(chainCallbacks.map(callback => (callback.startMs === 1_200_400
+  ? { ...callback, evictions: undefined } : callback)));
+const chainMissingArm = checkChain(chainCallbacks, 1_803_200, cleanupArms.slice(1));
+const chainReasons = {};
+for (const [name, check] of Object.entries({ chainMissingMiddle, chainEarly, chainUnfinished,
+  chainDuplicateMid, chainDuplicateTail, chainWrongGeneration, chainNoCount, chainMissingArm })) {
+  assert.equal(check.disposition, 'inconclusive — timer-unlocated', name);
+  chainReasons[name] = check.missingArms.length ? ['missing-arm'] : check.gaps.map(({ reason }) => reason);
+}
+assert.deepEqual(chainReasons, {
+  chainMissingMiddle: ['late-beyond-cadence'], chainEarly: ['early'], chainUnfinished: ['unfinished'],
+  chainDuplicateMid: ['early'], chainDuplicateTail: ['unexpected'], chainWrongGeneration: ['wrong-identity'],
+  chainNoCount: ['no-count'], chainMissingArm: ['missing-arm'],
+});
+
 // One allowed nominal phase/jitter placement from Coltrane's ruling, on the registered
 // eight-arm schedule. This is a counterexample for dropping the second cleanup stream.
 const feedStartsSeconds = [-176, 121, 431, 709, 1010, 1307, 1629];
@@ -278,6 +394,7 @@ console.log(JSON.stringify({
   arm, ticks, timers, endpoints, complete, neighboringArm, dueEdges, absent, missingEnd, duplicate,
   nextCleanup: { cleanupCoverage, missingCleanupArm, missingZeroEviction, unfinishedCleanup,
     wrongCleanupGeneration, wrongCleanupBoot, earlyCleanup, duplicateCleanup },
+  cleanupChain: { cleanupChain, chainEarlyRead, atTolerance, fixedPhaseCryptoThird, chainReasons },
   scanner, missingSettlement, orphans, duplicateTimeout,
   nominalPhaseControl: { feedStartsSeconds, cleanupPhasesSeconds: [173, 76], oneStream, twoStreams },
 }, null, 2));
