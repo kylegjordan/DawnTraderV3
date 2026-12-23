@@ -1,4 +1,4 @@
-# OBJ-4 CONTRACT + CLEARED throw reader: brief r3 (Langston r4 method (c), r5 terminator)
+# OBJ-4 CONTRACT + CLEARED throw reader: brief r4 (Langston r4 method (c), r5 terminator; r4 = per-leg PARTIAL + UNREACHED reach, frozen from here)
 
 You read deliberate `throw` statements in the DawnTrader server. For each one you establish two things: what kind of throw it is, and where every path that can reach it ends up. You make no judgement about whether that is right, designed, or a defect. Never write "working as designed", "dead" or "bug".
 
@@ -27,8 +27,10 @@ Anything under `C:\DawnTraderV3-old\Claude Comms and Packages\Batch Completion\B
 
    - `ABSORBED`: every path ends at a catch that does not rethrow.
    - `PARTIAL`: at least one path is absorbed and at least one is not.
+     **r4 (Langston 2026-12-23 11:40Z): a PARTIAL row names EVERY unabsorbed leg: the path, how each call on it is made (await / `.catch` / `void` / returned / bare), and where it ends.**
    - `NOT ABSORBED`: no path is absorbed (each ends at module load, an uncaught entry point, or a process exit).
    - `UNREACHED-ASSERTED`: no non-test caller at all.
+     **r4: state the reach on every UNREACHED-ASSERTED row: the search you ran and over what, any FORMER name of the function or its file (check the file's git rename history and `Scope Files/P19_B_RENAME_INVENTORY_MERGED.md`), and one known reference the same search finds (a positive control).**
    Then the **absorber kinds**: for each absorbed path, `in-app` (a running server process catch that is not a route), `route`, `script` (a standalone script), or `boot` (boot-time catch that keeps the process going). And for a non-absorbed path, what happens: `module-load crash`, `boot exit`, `unhandled rejection`, and so on.
 5. **Function** enclosing the throw.
 
