@@ -1,0 +1,33 @@
+#!/bin/bash
+# #686 F1 rehearsal item 6 (first half): run the spelling list through REAL nginx matching, before vs after.
+# Throwaway nginx on 127.0.0.1:18686; upstreams pointed at 127.0.0.1:18687 (nothing listens => 502 = "reached the app").
+# limit_req lines removed (rate limits are irrelevant to matching and would 503 a burst). Live nginx is not touched.
+set -u
+B=/root/ic_ngx686/h; rm -rf $B; mkdir -p $B/logs
+ss -ltn | grep -q ':18686 \|:18687 ' && { echo "PORT BUSY - refusing"; exit 3; }
+mk(){ # $1=label $2=site file
+  d=$B/$1; mkdir -p $d/logs $d/tmp
+  sed -e 's#listen 127.0.0.1:8080;#listen 127.0.0.1:18686;#' -e 's#server 127.0.0.1:5000;#server 127.0.0.1:18687;#' \
+      -e 's#proxy_pass http://127.0.0.1:8797;#proxy_pass http://127.0.0.1:18687;#' -e '/^\s*limit_req zone=/d' "$2" > $d/site
+  printf 'worker_processes 1;\npid %s/nginx.pid;\nerror_log %s/logs/error.log;\nevents {}\nhttp {\n include /etc/nginx/mime.types;\n access_log off;\n client_body_temp_path %s/tmp/cb; proxy_temp_path %s/tmp/px; fastcgi_temp_path %s/tmp/fc; uwsgi_temp_path %s/tmp/uw; scgi_temp_path %s/tmp/sc;\n include %s/site;\n}\n' $d $d $d $d $d $d $d $d > $d/nginx.conf
+  grep -c '18686\|18687' $d/site | sed "s/^/$1 rewritten-lines=/"; grep -c 'limit_req zone=' $d/site | sed "s/^/$1 limit_req-left=/"
+  diff <(sed -e 's#18686#8080#;s#18687#5000#' $d/site) <(grep -v '^\s*limit_req zone=' "$2" | sed 's#8797#5000#') >/dev/null && echo "$1 site == source except ports/limit_req" || echo "$1 SITE DIFFERS FROM SOURCE BEYOND PORTS"
+  nginx -t -p $d/ -c $d/nginx.conf 2>&1 | tail -1
+}
+P=(/api/calibration/ml/recalibration/trigger /api/schedulers/run /api/vts/regime-archive/trigger
+/API/Calibration/ML/Recalibration/Trigger /Api/Schedulers/RUN /api/schedulers/run/ /api/vts/regime-archive/trigger/
+/api//schedulers//run //api/schedulers/run /api/schedulers/./run /api/./schedulers/run /api/x/../schedulers/run
+/api%2Fschedulers/run /api/schedulers%2Frun /api/schedulers/%72un /api/%73chedulers/run "/api/calibration/ml/recalibration/trigger?x=1"
+/api/vts/regime-archive/trigger/x
+/api/health /api/calibration/ml/status /API/Calibration/ML/Status /api/calibration/ml/status/ /api/calibration/ml/statusx
+/api/schedulers/running /api/schedulers/status /api/calibration/ml/recalibration/trigger-dry-run /api/calibration/ml/trigger
+/api/vts/regime-archive/verify /api/schedulers/runx)
+run(){ d=$B/$1; nginx -p $d/ -c $d/nginx.conf || { echo "$1 START FAILED"; return 1; }
+  for p in "${P[@]}"; do printf '%s\t%s\n' "$p" "$(curl -s -o /dev/null -w '%{http_code}' --path-as-is --max-time 5 "http://127.0.0.1:18686$p")"; done > $B/$1.codes
+  nginx -p $d/ -c $d/nginx.conf -s quit; for i in 1 2 3 4 5 6; do [ -e $d/nginx.pid ] || break; sleep 0.5; done
+  [ -e $d/nginx.pid ] && echo "$1 still running" || echo "$1 stopped"; }
+mk before /etc/nginx/sites-enabled/dawntrader; mk after /root/ic_ngx686/nginx/sites-enabled/dawntrader
+run before; run after
+echo "== spelling | before | after"; paste $B/before.codes <(cut -f2 $B/after.codes) | awk -F'\t' '{printf "%-52s %s -> %s%s\n",$1,$2,$3,($2!=$3?"   CHANGED":"")}'
+ss -ltn | grep -c ':18686 ' | sed 's/^/listeners-left-on-18686=/'
+sha256sum /etc/nginx/sites-enabled/dawntrader

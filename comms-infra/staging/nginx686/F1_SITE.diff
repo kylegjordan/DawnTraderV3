@@ -1,0 +1,27 @@
+--- /etc/nginx/sites-enabled/dawntrader	2026-10-07 04:22:36.923582092 +0000
++++ nginx/sites-enabled/dawntrader	2026-12-23 07:39:05.316050711 +0000
+@@ -96,6 +96,14 @@
+     "~*^/+api/+audit(/|$)" 1;
+ }
+ 
++# #686 first transition F1 (procedure §F1) — the three weight-writing entry points, every slash/case spelling
++map $uri $dt_weights_fence {
++    default 0;
++    "~*^/+api/+calibration/+ml/+recalibration/+trigger(/|$)" 1;
++    "~*^/+api/+schedulers/+run(/|$)" 1;
++    "~*^/+api/+vts/+regime-archive/+trigger(/|$)" 1;
++}
++
+ # B-CHAPLET-OFF-HOTFIX (#1101, Langston re-fix 2026-09-30) — the $uri half of the chaplet deny. Moving
+ # the chaplet guard to server-scope $request_uri earlier bought the ..%2F case but SILENTLY SOLD the
+ # leading/interior slash-run + ./ + %63-decoded coverage the ORIGINAL `location ~* ^/chaplet` had (it
+@@ -144,6 +152,9 @@
+     # enforces before location selection, like the other two.
+     if ($dt_bad_audit) { return 403; }
+ 
++    # #686 first transition F1: fence the three weight-writing entry points ($dt_weights_fence map)
++    if ($dt_weights_fence) { return 403; }
++
+     # B-SEC-HARDEN (#1022, Langston re-fix 2026-09-30) — deny any path-side traversal token
+     # (%2f/%5c/%252f/%2e/.. before the query): every escape OUT of reports/ carries one. This does NOT
+     # catch a token-free doubled-slash into a real route (/api//audit/latest) — that is $dt_bad_audit.
