@@ -10,6 +10,12 @@
 // call through a declared interface FOUND from the implementer (CTL4 PaperOrderPlacer.openOrder <- AEE:8314/8316);
 // any-typed receiver NOT FOUND (CTL3 handleTradeEvent <- telemetry-service.ts:98) -- surfaced instead by
 // text_only_member_uses, a textual `.name` / `['name` sweep of the Program on every walked function.
+// MEASURED (fixture OBJ4_CHUNKS/walks/aliasfix, 2026-12-23, r3 and r5 identical): a destructured alias exported in
+// shorthand (`export const { f } = x`) is linked by the compiler and its use in another file IS returned; a renamed alias
+// re-exported by specifier (`const { f: g } = x; export { g }`) is NOT followed into the importing file, and the export
+// line is returned as a TOP LEVEL stop instead. obj4_aliasescape.mjs counts exported binding elements in the program:
+// 0 at 8c8b46bf6 (fixture 2 of 2). An alias held in a value (property, argument, return) is not followed either; the walk
+// returns the aliasing reference and stops there or walks the holder's function (T7 K23).
 // Not yet shown by a control (hypotheses): structural satisfaction with no `implements`; re-export barrels beyond what TS aliases;
 // .call/.apply/bind; string-keyed dispatch (obj[name]); route tables and DI registration (a function handed to a
 // registrar is one reference, the dispatch is not); callbacks held in arrays or maps; dynamic import() with a
@@ -104,10 +110,47 @@ function describeAnon(fn, sf) {
 }
 const lineOf = (sf, pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
 
-function refsOf(sf, node) {
-  let groups;
-  try { groups = ls.findReferences(sf.fileName, node.getStart(sf)) || []; }
+const ALIAS_LINKS = new Set(); // r5: every alias reached from another alias in its own file (where r3/r4 recursed)
+function findRefsOrThrow(sf, node) {
+  try { return ls.findReferences(sf.fileName, node.getStart(sf)) || []; }
   catch (e) { const err = new Error('FINDREFS-ERROR: ' + (e && e.message ? e.message.slice(0, 80) : String(e))); err.findrefs = true; throw err; }
+}
+const isAlias = (rn) => rn.parent && ts.isBindingElement(rn.parent) && ts.isIdentifier(rn.parent.name);
+// r5 (T4 U124/U127/U143/U144/U145/U150, 2026-12-23): follow a destructured alias by visiting each alias in its file ONCE.
+// r3 recursed from alias to alias along every path. Where one file destructures an export many times (addAlert is
+// destructured 18 times in active-execution-engine.ts) the paths grow factorially: r3 overflowed the stack and wrote
+// FINDREFS-ERROR on 6 of T4's 19 sites, and r4's path guard turned the overflow into a search that could not finish.
+// What r3 kept along a path A -> B -> ... -> X was each use u of X with u after the reference position of every alias on
+// that path, and only uses in A's own file. So the union over all paths is: for each alias X reachable from A, the uses
+// of X after bound(X), where bound(X) is the smallest, over paths from A to X, of the largest alias position on the path.
+// This computes bound() with a minimax search (each alias settled once) and returns that union, each use once, all
+// tagged with A's position as before (r3 overwrote every inner via with the outermost one). It returns r3's kept uses
+// as a SET; r3 could list one use more than once, once per path, and this lists it once.
+function followAlias(rsf, rn0) {
+  const key = (rn) => rn.parent.name.getStart(rsf);
+  const bound = new Map([[key(rn0), rn0.getStart(rsf)]]), nodes = new Map([[key(rn0), rn0]]), done = new Set(), uses = new Map();
+  for (;;) {
+    let k = null; for (const [kk, b] of bound) if (!done.has(kk) && (k === null || b < bound.get(k))) k = kk;
+    if (k === null) break;
+    done.add(k); const b = bound.get(k), rn = nodes.get(k);
+    const seen = new Set();
+    for (const g of findRefsOrThrow(rsf, rn.parent.name)) for (const r of g.references) {
+      if (r.isDefinition || r.fileName !== rsf.fileName || seen.has(r.textSpan.start)) continue; seen.add(r.textSpan.start);
+      const n = nodeAt(rsf, r.textSpan.start);
+      if (isAlias(n)) {
+        const nk = key(n), nb = Math.max(b, n.getStart(rsf));
+        if (nk !== k) ALIAS_LINKS.add(`${rel(rsf.fileName)}:${lineOf(rsf, nk)}`);
+        if (!done.has(nk) && (!bound.has(nk) || nb < bound.get(nk))) { bound.set(nk, nb); nodes.set(nk, n); }
+        continue;
+      }
+      if (n.parent && ts.isImportSpecifier(n.parent)) continue;
+      if (n.getStart(rsf) > b && !uses.has(r.textSpan.start)) uses.set(r.textSpan.start, n);
+    }
+  }
+  return [...uses.entries()].sort((x, y) => x[0] - y[0]).map(([pos, n]) => ({ sf: rsf, node: n, file: rel(rsf.fileName), line: lineOf(rsf, pos), text: rsf.text.split('\n')[lineOf(rsf, pos) - 1].trim().slice(0, 140) }));
+}
+function refsOf(sf, node) {
+  const groups = findRefsOrThrow(sf, node);
   const out = [], seen = new Set();
   for (const g of groups) for (const r of g.references) {
     if (r.isDefinition) continue;
@@ -115,9 +158,8 @@ function refsOf(sf, node) {
     const rsf = program.getSourceFile(r.fileName); if (!rsf) continue;
     let rn = nodeAt(rsf, r.textSpan.start);
     // A destructured binding (e.g. const { f } = await import(...)) is an alias: follow the local name to its calls.
-    if (rn.parent && ts.isBindingElement(rn.parent) && ts.isIdentifier(rn.parent.name)) {
-      // findReferences on the alias also returns the export's own group; keep only the local name's uses in this file.
-      for (const a of refsOf(rsf, rn.parent.name)) if (a.sf === rsf && a.node.getStart(rsf) > rn.getStart(rsf)) out.push({ ...a, via: `alias at ${rel(r.fileName)}:${lineOf(rsf, r.textSpan.start)}` });
+    if (isAlias(rn)) {
+      for (const a of followAlias(rsf, rn)) out.push({ ...a, via: `alias at ${rel(r.fileName)}:${lineOf(rsf, r.textSpan.start)}` });
       continue;
     }
     if (rn.parent && ts.isImportSpecifier(rn.parent)) continue; // the import line itself; its uses are separate references
@@ -135,6 +177,7 @@ function walk(sf, fn, depth, stack) {
   if (stack.has(key)) { here.stop = 'CYCLE'; return here; }
   if (MEMO.has(key)) { here.stop = `SEEN: expanded earlier at ${MEMO.get(key)}`; return here; }
   MEMO.set(key, here.at);
+  if (process.env.WALK_PROGRESS) console.error(`PROGRESS ${MEMO.size} ${new Date().toISOString().slice(11, 19)} ${here.at} ${here.fn}`); // r5: stderr only; the output JSON is unchanged
   let refs;
   try { refs = refsOf(sf, nm.node); } catch (e) { if (!e.findrefs) throw e; here.stop = e.message + ' (the reader walks this level)'; return here; }
   { const refSet = new Set(refs.map((r) => `${r.file}:${r.line}`)); const t = textOnly(nm.label, refSet, `${rel(sf.fileName)}:${lineOf(sf, nm.node.getStart(sf))}`); here.text_only_member_uses = t; }
@@ -173,6 +216,6 @@ for (const raw of readFileSync(sitesFile, 'utf8').split(/\r?\n/)) {
 const tally = {}; const count = (w) => { if (!w) return; if (w.stop) { const k = w.stop.split(' at ')[0].split(':')[0].split(' (')[0]; tally[k] = (tally[k] || 0) + 1; } for (const c of w.callers || []) { if (c.stop) { const k = c.stop.split(' at ')[0].split(':')[0].split(' (')[0]; tally[k] = (tally[k] || 0) + 1; } count(c.up); } };
 for (const r of results) count(r.walk);
 const head = execFileSync('git', ['-C', ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-writeFileSync(outFile, JSON.stringify({ tool: 'obj4_callwalk.mjs', root: ROOT, head, ts_version: ts.version, program_files: files.length, program_by_dir: bucket([...inProgram]), excluded_files: EXCLUDED.length, excluded_by_dir: bucket(EXCLUDED), stop_tally: tally, results }, null, 1));
+writeFileSync(outFile, JSON.stringify({ tool: 'obj4_callwalk.mjs', root: ROOT, head, alias_links: [...ALIAS_LINKS].sort(), ts_version: ts.version, program_files: files.length, program_by_dir: bucket([...inProgram]), excluded_files: EXCLUDED.length, excluded_by_dir: bucket(EXCLUDED), stop_tally: tally, results }, null, 1));
 console.log(`head ${head} program ${files.length} excluded ${EXCLUDED.length} stops ${JSON.stringify(tally)}`);
 console.log(`sites ${results.length}, errors ${results.filter((r) => r.error).length}`);

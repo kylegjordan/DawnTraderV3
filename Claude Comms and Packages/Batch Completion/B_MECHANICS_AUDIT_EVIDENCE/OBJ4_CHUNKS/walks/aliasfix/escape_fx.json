@@ -1,0 +1,31 @@
+{
+ "tool": "obj4_aliasescape.mjs",
+ "root": "C:\\Users\\kyleg\\AppData\\Local\\Temp\\claude\\082dc79f682c0b74\\66dbb030-b3cb-4448-8086-39344c645007\\scratchpad\\aliasfix",
+ "head": "542cec04500504faaacd2cc5f71c904e05ef2290",
+ "ts_version": "5.6.3",
+ "program_files": 2,
+ "modules_with_symbol": 2,
+ "exports_seen": 4,
+ "binding_elements_seen": 2,
+ "exported_binding_elements": 2,
+ "hits": [
+  {
+   "export": "fire",
+   "file": "server/a.ts",
+   "declared_at": "server/a.ts:6",
+   "form": "declaration",
+   "renamed": false,
+   "test": false,
+   "text": "export const { fire } = deps;"
+  },
+  {
+   "export": "fire2",
+   "file": "server/a.ts",
+   "declared_at": "server/a.ts:7",
+   "form": "export specifier or default",
+   "renamed": true,
+   "test": false,
+   "text": "const { fire: fire2 } = deps;"
+  }
+ ]
+}

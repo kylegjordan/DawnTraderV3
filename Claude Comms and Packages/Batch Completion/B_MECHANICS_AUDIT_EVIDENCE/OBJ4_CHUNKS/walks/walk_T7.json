@@ -1,0 +1,701 @@
+{
+ "tool": "obj4_callwalk.mjs",
+ "root": "C:\\Users\\kyleg\\AppData\\Local\\Temp\\claude\\082dc79f682c0b74\\66dbb030-b3cb-4448-8086-39344c645007\\scratchpad\\pin101m",
+ "head": "8c8b46bf6ca88ab29d0cc719d508b5a646192ded",
+ "alias_links": [],
+ "ts_version": "5.6.3",
+ "program_files": 1469,
+ "program_by_dir": {
+  "client/src .tsx": 164,
+  "client/src .ts": 21,
+  "shared .ts": 13,
+  "server/db-outage.ts .ts": 1,
+  "server/db-pool-alerts.ts .ts": 1,
+  "server/db-pool-guards.ts .ts": 1,
+  "server/db-pool-instrument.ts .ts": 1,
+  "server/db-reachability-probe.ts .ts": 1,
+  "server/db-tls-boot-check.ts .ts": 1,
+  "server/db-tls-boot-gate.ts .ts": 1,
+  "server/db.ts .ts": 1,
+  "server/debug-canonical.ts .ts": 1,
+  "server/index.ts .ts": 1,
+  "server/routes.ts .ts": 1,
+  "server/storage.ts .ts": 1,
+  "server/test-commands.ts .ts": 1,
+  "server/test-resilience-phases3-6.ts .ts": 1,
+  "server/test-symbol-canonicalizer.ts .ts": 1,
+  "server/types.ts .ts": 1,
+  "server/unhandled-rejection-backstop.ts .ts": 1,
+  "server/vite.ts .ts": 1,
+  "server/agent .ts": 4,
+  "server/api .ts": 1,
+  "server/asset_classes .ts": 53,
+  "server/audit .ts": 1,
+  "server/bootstrap .ts": 1,
+  "server/config .ts": 20,
+  "server/core .ts": 91,
+  "server/db .ts": 2,
+  "server/diagnostics .ts": 3,
+  "server/exchanges .ts": 6,
+  "server/jobs .ts": 3,
+  "server/lib .ts": 1,
+  "server/markets .ts": 6,
+  "server/middleware .ts": 2,
+  "server/optimization .ts": 1,
+  "server/routes .ts": 14,
+  "server/scripts .ts": 53,
+  "server/services .ts": 377,
+  "server/services .mts": 3,
+  "server/startup .ts": 14,
+  "server/strategies .ts": 13,
+  "server/tests .ts": 553,
+  "server/types .ts": 4,
+  "server/utils .ts": 23,
+  "server/__tests__ .ts": 3,
+  "server/legacy .ts": 1
+ },
+ "excluded_files": 178,
+ "excluded_by_dir": {
+  ".claude .mjs": 21,
+  "1-system-manual .tsx": 1,
+  "Claude Comms and Packages .cjs": 2,
+  "Claude Comms and Packages .ts": 1,
+  "attached_assets .tsx": 1,
+  "audit .js": 1,
+  "audit .mjs": 1,
+  "chaplet .ts": 1,
+  "(root) .js": 2,
+  "comms-infra .mjs": 2,
+  "comms-infra .js": 1,
+  "diagnostics .ts": 1,
+  "docs .ts": 11,
+  "docs .tsx": 6,
+  "(root) .ts": 6,
+  "e2e .ts": 2,
+  "(root) .cjs": 1,
+  "(root) .mjs": 2,
+  "logs .cjs": 1,
+  "logs .js": 1,
+  "scripts .mjs": 78,
+  "scripts .ts": 28,
+  "server/scripts .mjs": 2,
+  "server/services .mjs": 3,
+  "tests .ts": 1,
+  "types .ts": 1
+ },
+ "stop_tally": {
+  "TOP LEVEL": 5,
+  "NO REFERENCES in the program": 1,
+  "INSIDE TRY WITH CATCH": 6,
+  "TEST FILE": 17,
+  "SEEN": 11,
+  "ANONYMOUS": 1
+ },
+ "results": [
+  {
+   "id": "K19",
+   "site": "services/external-macro-feed.ts:256",
+   "top_level": true
+  },
+  {
+   "id": "K20",
+   "site": "services/guardrail-policy.ts:190",
+   "own_try": null,
+   "walk": {
+    "fn": "loadCoherencyRules",
+    "at": "server/services/guardrail-policy.ts:182",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/services/guardrail-policy.ts:144",
+      "text": "this.loadCoherencyRules();",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "new GuardrailPolicyService",
+       "at": "server/services/guardrail-policy.ts:143",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/services/guardrail-policy.ts:583",
+         "text": "export const guardrailPolicy = new GuardrailPolicyService();",
+         "test": false,
+         "try_at": null,
+         "stop": "TOP LEVEL: module load or registration"
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/services/guardrail-policy.ts:199",
+      "text": "this.loadCoherencyRules();",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "reloadRules",
+       "at": "server/services/guardrail-policy.ts:197",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "stop": "NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself)",
+       "excluded_sweep": [],
+       "excluded_sweep_verdict": "absent from all 178 excluded files (textual)"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "K21",
+   "site": "services/guardrail-policy.ts:214",
+   "own_try": null,
+   "walk": {
+    "fn": "validate",
+    "at": "server/services/guardrail-policy.ts:210",
+    "text_only_member_uses": {
+     "count": 2,
+     "first": [
+      "server/services/learning-coordinator.ts:86",
+      "server/routes.ts:1506"
+     ]
+    },
+    "callers": [
+     {
+      "ref": "server/routes.ts:1548",
+      "text": "const coherencyResult = guardrailPolicy.validate(validationPayload);",
+      "test": false,
+      "try_at": "server/routes.ts:1427",
+      "stop": "INSIDE TRY WITH CATCH at server/routes.ts:1427: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     },
+     {
+      "ref": "server/tests/unit/b-sizing-inc2a-derived-slots.test.ts:70",
+      "text": "const failures = guardrailPolicy.validate({ mode: 'paper', maxPositionPercentPct: 0.5 } as any).failures.map((f) => f.ruleId);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-sizing-p5-p6-guardrail-edits.test.ts:13",
+      "text": "guardrailPolicy.validate({ mode: 'paper', ...payload } as any).failures.map((f) => f.ruleId);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-daily-loss-budget.test.ts:98",
+      "text": "const hasR11 = (g: any) => guardrailPolicy.validate(g).failures.some((f) => f.ruleId === 'RULE_011');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "K22",
+   "site": "services/module-constants-service.ts:394",
+   "own_try": null,
+   "walk": {
+    "fn": "getCachedModuleRowsForAssetClass",
+    "at": "server/services/module-constants-service.ts:388",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/core/trading/level-build-config.ts:48",
+      "text": "const rows = getCachedModuleRowsForAssetClass(LEVEL_BASIS_MODULE, CRYPTO_KEY.assetClass);",
+      "test": false,
+      "try_at": "server/core/trading/level-build-config.ts:47",
+      "stop": "INSIDE TRY WITH CATCH at server/core/trading/level-build-config.ts:47: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     }
+    ]
+   }
+  },
+  {
+   "id": "K23",
+   "site": "services/passive-archive/universe-loader.ts:48",
+   "own_try": null,
+   "walk": {
+    "fn": "loadStaticUniverse",
+    "at": "server/services/passive-archive/universe-loader.ts:43",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/services/passive-archive/universe-loader.ts:79",
+      "text": "const cfg = await loadStaticUniverse('equity-perp-universe.json');",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "loadXstockPerpUniverse",
+       "at": "server/services/passive-archive/universe-loader.ts:78",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/services/passive-archive/universe-loader.ts:89",
+         "text": "export const loadEquityPerpUniverse = loadXstockPerpUniverse;",
+         "test": false,
+         "try_at": null,
+         "stop": "TOP LEVEL: module load or registration"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "K24",
+   "site": "services/passive-archive/universe-loader.ts:467",
+   "own_try": null,
+   "walk": {
+    "fn": "fetchKrakenFuturesInstruments",
+    "at": "server/services/passive-archive/universe-loader.ts:464",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/services/passive-archive/universe-loader.ts:605",
+      "text": "const instruments = await fetchKrakenFuturesInstruments();",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "recomputeCryptoPerpUniverse",
+       "at": "server/services/passive-archive/universe-loader.ts:578",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/scripts/perpfeed-monthly-recompute.ts:56",
+         "text": "const members = await recomputeCryptoPerpUniverse(updatedBy, { acceptImplosion: confirmDelisting });",
+         "test": false,
+         "via": "alias at server/scripts/perpfeed-monthly-recompute.ts:48",
+         "try_at": null,
+         "up": {
+          "fn": "main",
+          "at": "server/scripts/perpfeed-monthly-recompute.ts:27",
+          "text_only_member_uses": {
+           "count": 2,
+           "first": [
+            "server/scripts/sync-canonical-bridge.ts:338",
+            "server/scripts/sync-canonical-bridge.ts:340"
+           ]
+          },
+          "callers": [
+           {
+            "ref": "server/scripts/perpfeed-monthly-recompute.ts:60",
+            "text": "main().catch((err) => {",
+            "test": false,
+            "try_at": null,
+            "stop": "TOP LEVEL: module load or registration"
+           }
+          ]
+         }
+        },
+        {
+         "ref": "server/services/passive-archive/universe-loader.ts:717",
+         "text": "members = await recomputeCryptoPerpUniverse('perpfeed-birth-recompute');",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "loadCryptoPerpUniverse",
+          "at": "server/services/passive-archive/universe-loader.ts:712",
+          "text_only_member_uses": {
+           "count": 0,
+           "first": []
+          },
+          "callers": [
+           {
+            "ref": "server/services/passive-archive/crypto-perp-archiver.ts:30",
+            "text": "loadUniverse: loadCryptoPerpUniverse,",
+            "test": false,
+            "try_at": null,
+            "stop": "TOP LEVEL: module load or registration"
+           }
+          ]
+         }
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:206",
+      "text": "await expect(fetchKrakenFuturesInstruments(async () => mkResp(false, 502, {}))).rejects.toThrow(/REFUSING the recompute/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:209",
+      "text": "await expect(fetchKrakenFuturesInstruments(async () => mkResp(true, 200, { result: 'error', error: 'apiLimitExceeded' }))).rejects.toThrow(/",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:212",
+      "text": "await expect(fetchKrakenFuturesInstruments(async () => mkResp(true, 200, { result: 'success', instruments: [] }))).rejects.toThrow(/REFUSING",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:213",
+      "text": "await expect(fetchKrakenFuturesInstruments(async () => mkResp(true, 200, { result: 'success' }))).rejects.toThrow(/REFUSING the recompute/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:216",
+      "text": "const list = await fetchKrakenFuturesInstruments(async () => mkResp(true, 200, {",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "K25",
+   "site": "services/passive-archive/universe-loader.ts:471",
+   "own_try": null,
+   "walk": {
+    "fn": "fetchKrakenFuturesInstruments",
+    "at": "server/services/passive-archive/universe-loader.ts:464",
+    "stop": "SEEN: expanded earlier at server/services/passive-archive/universe-loader.ts:464"
+   }
+  },
+  {
+   "id": "K26",
+   "site": "services/passive-archive/universe-loader.ts:474",
+   "own_try": null,
+   "walk": {
+    "fn": "fetchKrakenFuturesInstruments",
+    "at": "server/services/passive-archive/universe-loader.ts:464",
+    "stop": "SEEN: expanded earlier at server/services/passive-archive/universe-loader.ts:464"
+   }
+  },
+  {
+   "id": "K27",
+   "site": "services/passive-archive/universe-loader.ts:496",
+   "own_try": null,
+   "walk": {
+    "fn": "assertClassifiedPlausible",
+    "at": "server/services/passive-archive/universe-loader.ts:494",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/services/crypto-universe-refresh.ts:287",
+      "text": "assertClassifiedPlausible(countBefore, computed.length);",
+      "test": false,
+      "via": "alias at server/services/crypto-universe-refresh.ts:238",
+      "try_at": "server/services/crypto-universe-refresh.ts:286",
+      "stop": "INSIDE TRY WITH CATCH at server/services/crypto-universe-refresh.ts:286: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     },
+     {
+      "ref": "server/tests/unit/b-universe-refresh-acts-refresh.test.ts:93",
+      "text": "assertClassifiedPlausible: actual.assertClassifiedPlausible,",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/services/passive-archive/universe-loader.ts:631",
+      "text": "assertClassifiedPlausible(Array.isArray(prevClassified) ? prevClassified.length : null, candidates.length);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "recomputeCryptoPerpUniverse",
+       "at": "server/services/passive-archive/universe-loader.ts:578",
+       "stop": "SEEN: expanded earlier at server/services/passive-archive/universe-loader.ts:578"
+      }
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:228",
+      "text": "expect(() => assertClassifiedPlausible(200, 99)).toThrow(/REFUSING the recompute/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:229",
+      "text": "expect(() => assertClassifiedPlausible(200, 100)).not.toThrow();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:230",
+      "text": "expect(() => assertClassifiedPlausible(null, 5)).not.toThrow();  // birth recompute",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:231",
+      "text": "expect(() => assertClassifiedPlausible(0, 0)).not.toThrow();     // empty prior is no floor",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "K28",
+   "site": "services/passive-archive/universe-loader.ts:556",
+   "own_try": null,
+   "walk": {
+    "fn": "fetchSpotAssetAltnames",
+    "at": "server/services/passive-archive/universe-loader.ts:553",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/services/passive-archive/universe-loader.ts:592",
+      "text": "const assetAltnames = await fetchSpotAssetAltnames();",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "recomputeCryptoPerpUniverse",
+       "at": "server/services/passive-archive/universe-loader.ts:578",
+       "stop": "SEEN: expanded earlier at server/services/passive-archive/universe-loader.ts:578"
+      }
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:186",
+      "text": "await expect(fetchSpotAssetAltnames(async () => mkResp(false, 503, {}))).rejects.toThrow(/REFUSING the recompute/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:189",
+      "text": "await expect(fetchSpotAssetAltnames(async () => mkResp(true, 200, { error: ['EService:Unavailable'], result: {} }))).rejects.toThrow(/REFUSI",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:192",
+      "text": "await expect(fetchSpotAssetAltnames(async () => mkResp(true, 200, { error: [], result: {} }))).rejects.toThrow(/REFUSING the recompute/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:195",
+      "text": "const map = await fetchSpotAssetAltnames(async () => mkResp(true, 200, { error: [], result: { XLTC: { altname: 'LTC' }, XETC: { altname: 'ET",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "K29",
+   "site": "services/passive-archive/universe-loader.ts:560",
+   "own_try": null,
+   "walk": {
+    "fn": "fetchSpotAssetAltnames",
+    "at": "server/services/passive-archive/universe-loader.ts:553",
+    "stop": "SEEN: expanded earlier at server/services/passive-archive/universe-loader.ts:553"
+   }
+  },
+  {
+   "id": "K30",
+   "site": "services/passive-archive/universe-loader.ts:567",
+   "own_try": null,
+   "walk": {
+    "fn": "fetchSpotAssetAltnames",
+    "at": "server/services/passive-archive/universe-loader.ts:553",
+    "stop": "SEEN: expanded earlier at server/services/passive-archive/universe-loader.ts:553"
+   }
+  },
+  {
+   "id": "K31",
+   "site": "services/passive-archive/universe-loader.ts:584",
+   "own_try": null,
+   "walk": {
+    "fn": "recomputeCryptoPerpUniverse",
+    "at": "server/services/passive-archive/universe-loader.ts:578",
+    "stop": "SEEN: expanded earlier at server/services/passive-archive/universe-loader.ts:578"
+   }
+  },
+  {
+   "id": "K32",
+   "site": "services/passive-archive/universe-loader.ts:602",
+   "own_try": null,
+   "walk": {
+    "fn": "recomputeCryptoPerpUniverse",
+    "at": "server/services/passive-archive/universe-loader.ts:578",
+    "stop": "SEEN: expanded earlier at server/services/passive-archive/universe-loader.ts:578"
+   }
+  },
+  {
+   "id": "K33",
+   "site": "services/passive-archive/universe-loader.ts:642",
+   "own_try": null,
+   "walk": {
+    "fn": "recomputeCryptoPerpUniverse",
+    "at": "server/services/passive-archive/universe-loader.ts:578",
+    "stop": "SEEN: expanded earlier at server/services/passive-archive/universe-loader.ts:578"
+   }
+  },
+  {
+   "id": "K34",
+   "site": "services/portfolio-anchor-service.ts:155",
+   "own_try": null,
+   "walk": {
+    "fn": "executeReanchor",
+    "at": "server/services/portfolio-anchor-service.ts:152",
+    "text_only_member_uses": {
+     "count": 2,
+     "first": [
+      "server/services/c5-financial-diagnostics.ts:100",
+      "server/routes.ts:12294"
+     ]
+    },
+    "callers": [
+     {
+      "ref": "server/routes.ts:11034",
+      "text": "await executeReanchor({ mode: 'paper', newBalance: balance, reason: 'start_new' });",
+      "test": false,
+      "via": "alias at server/routes.ts:11033",
+      "try_at": "server/routes.ts:10976",
+      "stop": "INSIDE TRY WITH CATCH at server/routes.ts:10976: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     },
+     {
+      "ref": "server/startup/portfolio-initializer.ts:52",
+      "text": "await executeReanchor({ mode, newBalance: krakenBalance, reason: 'launch_snap' });",
+      "test": false,
+      "via": "alias at server/startup/portfolio-initializer.ts:48",
+      "try_at": "server/startup/portfolio-initializer.ts:21",
+      "stop": "INSIDE TRY WITH CATCH at server/startup/portfolio-initializer.ts:21: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     },
+     {
+      "ref": "server/services/portfolio-anchor-service.ts:225",
+      "text": "const { anchorVersion } = await executeReanchor({",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "reanchorToLive",
+       "at": "server/services/portfolio-anchor-service.ts:216",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/services/friction-divergence-evaluator.ts:194",
+         "text": "await reanchorToLive('paper', 'auto_divergence', {",
+         "test": false,
+         "via": "alias at server/services/friction-divergence-evaluator.ts:106",
+         "try_at": "server/services/friction-divergence-evaluator.ts:95",
+         "stop": "INSIDE TRY WITH CATCH at server/services/friction-divergence-evaluator.ts:95: that handler decides (if the call is awaited or synchronous); the reader reads it"
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/scripts/paper-reset-3000.ts:263",
+      "text": "const { anchorVersion } = await executeReanchor({",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "main",
+       "at": "server/scripts/paper-reset-3000.ts:163",
+       "text_only_member_uses": {
+        "count": 2,
+        "first": [
+         "server/scripts/sync-canonical-bridge.ts:338",
+         "server/scripts/sync-canonical-bridge.ts:340"
+        ]
+       },
+       "callers": [
+        {
+         "ref": "server/scripts/paper-reset-3000.ts:355",
+         "text": "main().catch((err) => {",
+         "test": false,
+         "try_at": null,
+         "stop": "TOP LEVEL: module load or registration"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "K35",
+   "site": "services/portfolio-anchor-service.ts:160",
+   "own_try": null,
+   "walk": {
+    "fn": "executeReanchor",
+    "at": "server/services/portfolio-anchor-service.ts:152",
+    "stop": "SEEN: expanded earlier at server/services/portfolio-anchor-service.ts:152"
+   }
+  },
+  {
+   "id": "K36",
+   "site": "services/portfolio-anchor-service.ts:163",
+   "own_try": null,
+   "walk": {
+    "fn": "executeReanchor",
+    "at": "server/services/portfolio-anchor-service.ts:152",
+    "stop": "SEEN: expanded earlier at server/services/portfolio-anchor-service.ts:152"
+   }
+  },
+  {
+   "id": "K37",
+   "site": "services/telemetry-aggregator.ts:133",
+   "own_try": null,
+   "walk": {
+    "fn": "toSpotClassKey",
+    "at": "server/services/telemetry-aggregator.ts:131",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/services/telemetry-aggregator.ts:1015",
+      "text": "const _pairClass = toSpotClassKey(p.assetClass);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "anonymous function passed to scoredPairs.slice(0, limit).map",
+       "at": "server/services/telemetry-aggregator.ts:999",
+       "stop": "ANONYMOUS: no name to search; the reader walks it"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,415 @@
+U90 services/amr-equity-feed.ts:218 fn=pollFrankfurter refs=4 uncited=0 stops=['ANONYMOUS (anonymous function passed to setInterval)', 'INSIDE TRY WITH CATCH at server/services/autonomy-scheduler.ts']
+U121 services/execution/position-close-latch.ts:96 fn=acquireExclusive refs=2 uncited=0 stops=['INSIDE TRY WITH CATCH at server/storage.ts']
+U124 services/guardrail-settings.ts:263 fn=buildSettingsFromGuardrails refs=24 uncited=2 stops=['INSIDE TRY WITH CATCH at server/routes.ts', 'INSIDE TRY WITH CATCH at server/services/active-engine-service.ts', 'INSIDE TRY WITH CATCH at server/services/active-execution-engine.ts', 'INSIDE TRY WITH CATCH at server/services/command-router.ts', 'INSIDE TRY WITH CATCH at server/services/trading-engine.ts', 'NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself) (runHistoricReplay)', 'TOP LEVEL']
+    UNCITED server/services/active-execution-engine.ts:7079  let modeSettings!: Awaited<ReturnType<typeof buildSettingsFromGuardrails>>;
+    UNCITED server/services/trading-engine.ts:282  const trade = await this.executeTrade(signal, quantity, riskAmount);
+U127 services/market-context-engine.ts:715 fn=refreshRegimeConfig refs=79 uncited=72 stops=['ANONYMOUS (anonymous function (ParenthesizedExpression))', 'ANONYMOUS (anonymous function passed to resolveDbsScoreAtQueue)', 'ANONYMOUS (anonymous function passed to setInterval)', 'INSIDE TRY WITH CATCH at server/asset_classes/xstock_spot/eval-cycle.ts', 'INSIDE TRY WITH CATCH at server/core/rtb/ready_to_buy_service.ts', 'INSIDE TRY WITH CATCH at server/routes.ts', 'INSIDE TRY WITH CATCH at server/services/active-execution-engine.ts', 'INSIDE TRY WITH CATCH at server/services/amr-context-bonus-shadow.ts', 'INSIDE TRY WITH CATCH at server/services/amr-weather-report.ts', 'INSIDE TRY WITH CATCH at server/services/market-context-engine.ts', 'INSIDE TRY WITH CATCH at server/services/market-indicators.ts', 'INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts', 'INSIDE TRY WITH CATCH at server/services/vts-runner.ts', 'INSIDE TRY WITH CATCH at server/services/vts-service.ts', 'INSIDE TRY WITH CATCH at server/utils/market-events.ts', 'INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)', 'NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself) (computeContextBonusShadow)', 'NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself) (dispatchExternalSignal)', 'SEEN (buildObservedSizedSignal)', 'SEEN (buildSizedSignalForStrategy)', 'SEEN (generatePhase10Signal)', 'SEEN (refreshAllConfigs)', 'TOP LEVEL']
+    UNCITED server/services/market-context-engine.ts:398  const groups: Array<{ name: string; fn: () => Promise<void> }> = [
+    UNCITED server/services/market-context-engine.ts:399  { name: 'macro_modifier',         fn: () => this.refreshMacroConfig() },
+    UNCITED server/services/vts-service.ts:1083  const cfg = getMarketContextEngine().getCurrentOutcomeFeedbackConfig();
+    UNCITED server/services/active-execution-engine.ts:6741  const cfg = getMarketContextEngine().getCurrentOutcomeFeedbackConfig();
+    UNCITED server/services/active-execution-engine.ts:8605  const _b67_2_1_mce = (() => { try { return getMarketContextEngine(); } catch { return null
+    UNCITED server/routes.ts:2073  const mce = getMarketContextEngine();
+    UNCITED server/services/amr-context-bonus-shadow.ts:98  const mce = _mceMod?.getMarketContextEngine();
+    UNCITED server/services/market-indicators.ts:451  let mceRegime: ReturnType<ReturnType<typeof getMarketContextEngine>['getDominantRegimeForC
+    UNCITED server/utils/market-events.ts:347  const indicators = getMarketIndicators(cls);
+    UNCITED server/utils/market-events.ts:383  const indicators = getMarketIndicators(cls);
+    UNCITED server/routes.ts:4717  const ind = getMarketIndicators(cls);
+    UNCITED server/routes.ts:8755  const indicators = getMarketIndicators('crypto_spot');
+    UNCITED server/routes.ts:8756  const indicatorsXstock = getMarketIndicators('xstock_spot');
+    UNCITED server/services/amr-weather-report.ts:350  const mi = getMarketIndicators(assetClass);
+    UNCITED server/services/amr-weather-report.ts:578  const report = computeClassReport(assetClass, flagState, now);
+    UNCITED server/services/amr-context-bonus-shadow.ts:171  const mi = getMarketIndicators(assetClass);
+    UNCITED server/services/market-indicators.ts:453  mceRegime = getMarketContextEngine().getDominantRegimeForClass(assetClass);
+    UNCITED server/services/market-indicators.ts:528  const mce = getMarketContextEngine();
+    UNCITED server/core/metrics/regime-inputs.ts:99  const ctx = getMarketContextEngine().getCachedContext(symbol, assetClass);
+    UNCITED server/services/signal-orchestrator.ts:995  const _regime = readRegimeInputs(rawSignal.symbol, sizingContext.assetClass as AssetClass)
+    UNCITED server/services/signal-orchestrator.ts:607  return this.buildSizedSignalForStrategy(rawSignal, strategyId, sizingContext, marketContex
+    UNCITED server/services/signal-orchestrator.ts:616  if (!evaluation) return this.buildSizedSignalForStrategy(rawSignal, strategy, sizingContex
+    UNCITED server/services/signal-orchestrator.ts:2724  const sizedSignal = await this.buildObservedSizedSignal(
+    UNCITED server/services/signal-orchestrator.ts:3449  const sizedSignal = await this.buildObservedSizedSignal(rawSignal, 'inside_bar_reversal' a
+    UNCITED server/services/signal-orchestrator.ts:3512  const sizedSignal = await this.buildObservedSizedSignal(rawSignal, 'reverse_impulse' as an
+    UNCITED server/services/signal-orchestrator.ts:3598  const sizedSignal = await this.buildObservedSizedSignal(rawSignal, 'strong_bull_trend' as 
+    UNCITED server/services/signal-orchestrator.ts:3709  const sizedHybridSignal = await this.buildObservedSizedSignal(rawHybridSignal as any, hybr
+    UNCITED server/services/signal-orchestrator.ts:618  return this.buildSizedSignalForStrategy(rawSignal, strategy, sizingContext, undefined, eva
+    UNCITED server/services/signal-orchestrator.ts:3147  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'vwap_pullback', siz
+    UNCITED server/services/signal-orchestrator.ts:3166  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'abcd_long', sizingC
+    UNCITED server/services/signal-orchestrator.ts:3185  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'sma_trend_ride', si
+    UNCITED server/services/signal-orchestrator.ts:3205  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'breakout', sizingCo
+    UNCITED server/services/signal-orchestrator.ts:3225  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'mean_reversion', si
+    UNCITED server/services/signal-orchestrator.ts:3251  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'range_trading', siz
+    UNCITED server/services/signal-orchestrator.ts:3271  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'vwap_bounce', sizin
+    UNCITED server/services/signal-orchestrator.ts:3299  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'dhma', sizingContex
+    UNCITED server/services/signal-orchestrator.ts:3424  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'morning_star' as an
+    UNCITED server/services/signal-orchestrator.ts:3468  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'support_bounce' as 
+    UNCITED server/services/signal-orchestrator.ts:3487  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'pivot_shift' as any
+    UNCITED server/services/signal-orchestrator.ts:3533  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'defensive_hedge' as
+    UNCITED server/services/signal-orchestrator.ts:3552  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'adaptive_flow' as a
+    UNCITED server/services/signal-orchestrator.ts:3571  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'volatility_edge' as
+    UNCITED server/services/signal-orchestrator.ts:3629  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'orb' as any, sizing
+    UNCITED server/core/metrics/regime-inputs.ts:171  const raw = getMarketContextEngine().computeRegimeInputsOnly(symbol, ohlc, dbs, assetClass
+    UNCITED server/core/rtb/ready_to_buy_service.ts:777  ? await computeRefreshRegimeInputs(normalizedSymbol, _refreshClass, _dbsAtQueue)
+    UNCITED server/core/rtb/ready_to_buy_service.ts:1111  const _acq = await this.acquireRefreshedInputs(
+    UNCITED server/services/vts-runner.ts:1677  const mce = getMarketContextEngine();
+    UNCITED server/services/vts-runner.ts:6121  const result = await generatePhase10Signal(pair.symbol, priceData, ohlcData, pair.pool, st
+    UNCITED server/services/vts-runner.ts:2716  macroModifierValue: getMarketContextEngine().getCurrentMacroContext()?.modifier.value,
+    UNCITED server/services/vts-runner.ts:2718  const mod = getMarketContextEngine().getCurrentMacroContext()?.modifier.value;
+    UNCITED server/services/vts-runner.ts:2725  const weights = getMarketContextEngine().getCurrentPhaseWeights();
+    UNCITED server/services/vts-runner.ts:2889  const _mce = getMarketContextEngine();
+    UNCITED server/services/vts-runner.ts:3458  const atrExit = buildAtrAtExitRecord(getMarketContextEngine().getLastContextAtr(trade.symb
+    UNCITED server/services/vts-runner.ts:5865  const mce = getMarketContextEngine();
+    UNCITED server/services/signal-orchestrator.ts:1070  const mce = getMarketContextEngine();
+    UNCITED server/services/signal-orchestrator.ts:1181  getMarketContextEngine()
+    UNCITED server/services/signal-orchestrator.ts:1827  const mce = getMarketContextEngine();
+    UNCITED server/services/signal-orchestrator.ts:2148  getMarketContextEngine()
+    UNCITED server/services/signal-orchestrator.ts:2562  const mce = getMarketContextEngine();
+    UNCITED server/services/signal-orchestrator.ts:2867  const mce = getMarketContextEngine();
+    UNCITED server/services/active-execution-engine.ts:6374  getMarketContextEngine().getLastContextAtr(position.symbol, assetClass),
+    UNCITED server/asset_classes/xstock_spot/eval-cycle.ts:413  const mce = getMarketContextEngine();
+    UNCITED server/asset_classes/xstock_spot/eval-cycle.ts:1297  macroModifierValue: getMarketContextEngine().getCurrentMacroContext()?.modifier.value,
+    UNCITED server/asset_classes/xstock_spot/eval-cycle.ts:1404  const pcCfg = getMarketContextEngine().getPairCorrelationConfigForClass(ASSET_CLASS);
+    UNCITED server/services/market-context-engine.ts:400  { name: 'regime_phase',           fn: () => this.refreshPhaseConfig() },
+    UNCITED server/services/market-context-engine.ts:402  { name: 'outcome_feedback',       fn: () => this.refreshOutcomeFeedbackConfig() },
+    UNCITED server/services/market-context-engine.ts:403  { name: 'regime_age',             fn: () => this.refreshRegimeAgeConfig() },
+    UNCITED server/services/market-context-engine.ts:404  { name: 'path_b_sustainability',  fn: () => this.refreshPathBConfig() },
+    UNCITED server/services/market-context-engine.ts:405  { name: 'volume_regime',          fn: () => this.refreshVolumeRegimeConfig() },    // B68.
+    UNCITED server/services/market-context-engine.ts:406  { name: 'pair_correlation',       fn: () => this.refreshPairCorrelationConfig() }, // B68.
+    UNCITED server/services/market-context-engine.ts:407  { name: 'multi_tf_agreement',     fn: () => this.refreshMultiTfAgreementConfig() }, // B68
+    UNCITED server/services/market-context-engine.ts:411  await g.fn();
+U131 services/paper-entry-publication.ts:20 fn=startRun refs=5 uncited=0 stops=['INSIDE TRY WITH CATCH at server/services/active-engine-service.ts']
+U133 services/passive-archive/ohlc-batch-writer.ts:916 fn=upsertOhlcRows refs=6 uncited=0 stops=['ANONYMOUS (anonymous function passed to setInterval)', 'INSIDE TRY WITH CATCH at server/index.ts']
+U134 services/pattern-recognizer.ts:590 fn=patternToTradeSignal refs=2 uncited=0 stops=['INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts']
+U135 services/per-underlying-cap.ts:140 fn=checkPerUnderlyingCap refs=2 uncited=0 stops=['INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts', 'INSIDE TRY WITH CATCH at server/services/vts-runner.ts']
+U136 services/price-cache.ts:336 fn=safeFetch refs=2 uncited=0 stops=['INSIDE TRY WITH CATCH at server/services/price-cache.ts']
+U143 services/system-alerts.ts:102 fn=assertCategoryCreatable refs=219 uncited=212 stops=['ANONYMOUS (anonymous function (ParenthesizedExpression))', 'ANONYMOUS (anonymous function passed to chain.then)', "ANONYMOUS (anonymous function passed to import('../../services/system-alerts.js')\r\n                .then)", "ANONYMOUS (anonymous function passed to import('../../services/system-alerts.js')\r\n      .then)", "ANONYMOUS (anonymous function passed to import('./db').then(() => import('./db-pool-alerts')).then)", "ANONYMOUS (anonymous function passed to import('./system-alerts.js')\r\n        .then)", "ANONYMOUS (anonymous function passed to import('./system-alerts.js').then)", 'ANONYMOUS (anonymous function passed to persistSkip(skip, now).catch)', 'ANONYMOUS (anonymous function passed to setInterval)', 'ANONYMOUS (anonymous function passed to setTimeout)', 'ANONYMOUS (anonymous function passed to subscribeCheckedOutClientErrors)', 'ANONYMOUS (anonymous function passed to subscribePoolFlush)', 'CYCLE (fire)', 'INSIDE TRY WITH CATCH at server/asset_classes/xstock_spot/active-dispatch.ts', 'INSIDE TRY WITH CATCH at server/asset_classes/xstock_spot/book-state-ring-store.ts', 'INSIDE TRY WITH CATCH at server/asset_classes/xstock_spot/eval-cycle.ts', 'INSIDE TRY WITH CATCH at server/core/metrics/regime-inputs.ts', 'INSIDE TRY WITH CATCH at server/index.ts', 'INSIDE TRY WITH CATCH at server/scripts/b-storage-archival-health.ts', 'INSIDE TRY WITH CATCH at server/scripts/b-xstock-freshness-monitor.ts', 'INSIDE TRY WITH CATCH at server/scripts/b75-cold-audit.ts', 'INSIDE TRY WITH CATCH at server/scripts/b75-cold-liveness.ts', 'INSIDE TRY WITH CATCH at server/scripts/b75-cold-rotator.ts', 'INSIDE TRY WITH CATCH at server/scripts/b75-retention-sweep.ts', 'INSIDE TRY WITH CATCH at server/scripts/replay-ablation.ts', 'INSIDE TRY WITH CATCH at server/services/active-engine-service.ts', 'INSIDE TRY WITH CATCH at server/services/active-execution-engine.ts', 'INSIDE TRY WITH CATCH at server/services/active-portfolio-manager.ts', 'INSIDE TRY WITH CATCH at server/services/correlation-skip-recorder.ts', 'INSIDE TRY WITH CATCH at server/services/cron-arm-smoke-test.ts', 'INSIDE TRY WITH CATCH at server/services/cron-fire-evidence-verifier.ts', 'INSIDE TRY WITH CATCH at server/services/cron-occurrence-runner.ts', 'INSIDE TRY WITH CATCH at server/services/daily-loss-budget.ts', 'INSIDE TRY WITH CATCH at server/services/database-monitor.ts', 'INSIDE TRY WITH CATCH at server/services/outcome-seam-alerts.ts', 'INSIDE TRY WITH CATCH at server/services/passive-archive/crypto-recorder-boot-record.ts', 'INSIDE TRY WITH CATCH at server/services/passive-archive/equity-spot-archiver.ts', 'INSIDE TRY WITH CATCH at server/services/passive-archive/ohlc-batch-writer.ts', 'INSIDE TRY WITH CATCH at server/services/passive-archive/ohlc-frame-skip-tracker.ts', 'INSIDE TRY WITH CATCH at server/services/passive-archive/xstock-bar-availability.ts', 'INSIDE TRY WITH CATCH at server/services/portfolio-anchor-service.ts', 'INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts', 'INSIDE TRY WITH CATCH at server/services/vts-runner.ts', 'INSIDE TRY WITH CATCH at server/startup/db-boot-wait.ts', 'INSIDE TRY WITH CATCH at server/unhandled-rejection-backstop.ts', 'INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)', 'NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself) (computeDriftDashboard)', 'NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself) (dispatchExternalSignal)', 'SEEN (buildObservedSizedSignal)', 'SEEN (check)', 'SEEN (handle)', 'SEEN (initializeAwarenessScheduler)', 'SEEN (mint)', 'SEEN (onFlush)', 'SEEN (raise)', 'SEEN (raiseLevel)', 'SEEN (raiseVtsHeldAlerts)', 'SEEN (resolveOpenVirtualTrades)', 'SEEN (runCronMissedCatchupHarness)', 'SEEN (runCryptoUniverseRefresh)', 'SEEN (runPhase10SimulationCycle)', 'SEEN (startDbPoolAlerts)', 'TOP LEVEL']
+    UNCITED server/db-pool-alerts.ts:751  addAlert: (o) => sa.addAlert({ triggers_at: new Date(), category: CATEGORY, severity: o.se
+    UNCITED server/db-pool-alerts.ts:38  addAlert: (o: { severity: 'info' | 'warning' | 'critical'; title: string; body: string; de
+    UNCITED server/db-pool-alerts.ts:235  await deps.addAlert({ severity, title, body, dedupe_key: key, metadata: { source: 'db-pool
+    UNCITED server/db-pool-alerts.ts:393  await safe('acquire-timeout incident', raiseIncident(deps, acqKey, 'warning', `Database co
+    UNCITED server/db-pool-alerts.ts:400  const unsubFlush = subscribePoolFlush(label, (r) => { void onFlush(r); });
+    UNCITED server/db-pool-alerts.ts:663  return { stop: () => { timers.forEach(clearInterval); unsubFlush(); unsubGuard(); unsubPro
+    UNCITED server/db-pool-alerts.ts:764  startDbPoolAlerts({
+    UNCITED server/index.ts:769  import('./db').then(() => import('./db-pool-alerts')).then((m) => m.startProductionDbPoolA
+    UNCITED server/db-pool-alerts.ts:418  void safe('25P03 incident', raiseIncident(deps, endedKey, 'warning', `Database ended an id
+    UNCITED server/db-pool-alerts.ts:343  const mint = (what: string, o: Parameters<AlertDeps['addAlert']>[0]) => { pending.delete(o
+    UNCITED server/db-pool-alerts.ts:373  await mint(what, { ...o, metadata: { ...(o.metadata ?? {}), fires: 1, first_at: nowIso, la
+    UNCITED server/db-pool-alerts.ts:385  if (v.fire) await raiseLevel('mint wait', { severity: 'warning', title: `Database connecti
+    UNCITED server/db-pool-alerts.ts:439  if (s.fire) await raiseLevel('mint idle', { severity: 'warning', title: `Idle transaction 
+    UNCITED server/db-pool-alerts.ts:468  await raiseLevel(`mint unencrypted ${app}`, { severity: 'warning',
+    UNCITED server/db-pool-alerts.ts:407  void mint('mint wait blind', { severity: 'warning', title: `Pool wait monitor is blind on 
+    UNCITED server/db-pool-alerts.ts:433  await mint('mint idle blind', { severity: 'warning', title: `Idle-transaction monitor is b
+    UNCITED server/db-pool-alerts.ts:460  await mint('mint unencrypted blind', { severity: 'warning', title: 'Unencrypted-connection
+    UNCITED server/db-pool-alerts.ts:503  await mint('mint restart blind', { severity: 'warning', title: 'Unplanned-restart check is
+    UNCITED server/db-pool-alerts.ts:522  timers.push(setTimeout(() => { void check(); }, MIN)); // in `timers` so stop() clears it 
+    UNCITED server/db-pool-alerts.ts:523  timers.push(setInterval(() => { void check(); }, 5 * MIN));
+    UNCITED server/db-pool-alerts.ts:587  await mint('mint unreachable', { severity: 'critical', title: `Database not answering on $
+    UNCITED server/db-pool-alerts.ts:577  if (failRun >= UNREACH_FIRE_N) await fire(now);
+    UNCITED server/db-pool-alerts.ts:583  if (known.has(unreachKey)) { d.fires++; await fold(now); return; }
+    UNCITED server/db-pool-alerts.ts:612  if (r.at < newestAt) { d.discarded++; await fold(now); return; } // an older beat finishin
+    UNCITED server/db-pool-alerts.ts:637  chain = chain.then(() => handle(r)).catch((e) => log(`[B-DB-REACHABILITY-ALERT] handling a
+    UNCITED server/db-pool-alerts.ts:624  if (e.cls === 'acquire_timeout') { d.inconclusive++; await fold(now); return; } // inconcl
+    UNCITED server/db-pool-alerts.ts:630  if (failRun === UNREACH_FIRE_N) await fire(now); else await fold(now);
+    UNCITED server/db-pool-alerts.ts:642  const mintOff = () => void mint('mint unreachable blind', { severity: 'warning', title: `D
+    UNCITED server/db-pool-alerts.ts:646  mintOff();
+    UNCITED server/db-pool-alerts.ts:647  timers.push(setInterval(mintOff, UNREACH_BLIND_POLL_MS));
+    UNCITED server/db-pool-alerts.ts:652  void mint('mint unreachable blind', { severity: 'warning', title: `Database reachability c
+    UNCITED server/db-pool-alerts.ts:365  const raiseLevel = async (what: string, o: Parameters<AlertDeps['addAlert']>[0], fold: (cu
+    UNCITED server/db-pool-alerts.ts:517  await safe('mint restart', deps.addAlert({ severity: 'critical',
+    UNCITED server/services/active-engine-service.ts:145  await addAlert({
+    UNCITED server/services/active-engine-service.ts:158  await addAlert({
+    UNCITED server/services/active-engine-service.ts:456  await addAlert({
+    UNCITED server/services/active-engine-service.ts:513  await addAlert({
+    UNCITED server/services/active-engine-service.ts:718  await addAlert({
+    UNCITED server/services/active-engine-service.ts:1305  await addAlert({
+    UNCITED server/services/active-engine-service.ts:1458  await addAlert({
+    UNCITED server/services/active-engine-service.ts:1698  await addAlert({
+    UNCITED server/services/active-engine-service.ts:1754  await addAlert({
+    UNCITED server/services/daily-loss-budget.ts:261  await addAlert({
+    UNCITED server/services/active-execution-engine.ts:1471  await addAlert({
+    UNCITED server/services/active-execution-engine.ts:1497  await addAlert({
+    UNCITED server/services/active-execution-engine.ts:1544  await addAlert({
+    UNCITED server/services/active-execution-engine.ts:1568  const row = await addAlert({
+    UNCITED server/services/active-execution-engine.ts:1656  deps: { listAlerts: readAllAlerts, resolveByKey: resolveAlertsByDedupeKey, addAlert: addAl
+    UNCITED server/services/active-execution-engine.ts:1684  const r = await runReserveRowTripwire(this.mode, since, { listReserveRows: listReserveRows
+    UNCITED server/services/active-execution-engine.ts:1906  await addAlert({
+    UNCITED server/services/settings-staleness-gate.ts:107  raise(opts: { mode: string; key: string; sinceIso: string; heldMs: number; reason: string 
+    UNCITED server/services/settings-staleness-gate.ts:141  this.pendingRaise = this.deps.raise({ mode: this.mode, key, sinceIso, heldMs, reason }).ca
+    UNCITED server/services/active-execution-engine.ts:1946  if (this.promotionPauseTracker.onStale(settingsStale)) {
+    UNCITED server/services/active-execution-engine.ts:3058  await addAlert({
+    UNCITED server/services/active-execution-engine.ts:3084  await addAlert({
+    UNCITED server/services/active-execution-engine.ts:3108  await addAlert({
+    UNCITED server/services/active-execution-engine.ts:3722  await addAlert({
+    UNCITED server/services/active-execution-engine.ts:4869  await addAlert({
+    UNCITED server/services/active-execution-engine.ts:4899  await addAlert({
+    UNCITED server/services/active-execution-engine.ts:5398  const _ntRow = await addAlert({
+    UNCITED server/services/active-execution-engine.ts:5604  await addAlert({
+    UNCITED server/services/active-execution-engine.ts:5634  await addAlert({
+    UNCITED server/services/active-execution-engine.ts:7019  await addAlert({
+    UNCITED server/services/active-execution-engine.ts:9475  await addAlert({
+    UNCITED server/services/active-portfolio-manager.ts:439  await addAlert({
+    UNCITED server/index.ts:398  await addAlert({
+    UNCITED server/index.ts:407  await addAlert({
+    UNCITED server/services/signal-orchestrator.ts:109  await addAlert({
+    UNCITED server/services/cost-environment-writer.ts:282  await addAlert({
+    UNCITED server/index.ts:1648  const outcome = await startCostEnvironmentWriter();
+    UNCITED server/services/passive-archive/crypto-recorder-boot-record.ts:105  return alerts.addAlert(a);
+    UNCITED server/services/passive-archive/crypto-recorder-boot-record.ts:88  addAlert: (a: AlertArgs) => Promise<unknown>;
+    UNCITED server/services/passive-archive/crypto-recorder-boot-record.ts:229  await deps.addAlert({
+    UNCITED server/services/crypto-universe-refresh.ts:362  await alerts.addAlert({
+    UNCITED server/services/crypto-universe-refresh-cron.ts:55  const result = await runCryptoUniverseRefresh({
+    UNCITED server/services/cron-registry.ts:89  run: (context: CronScheduledRunContext) => Promise<CronJobRunResult | void>;
+    UNCITED server/services/cron-occurrence-runner.ts:861  resultMeta = (await recovery.run({
+    UNCITED server/jobs/formula-auto-audit.ts:235  run: async () => {
+    UNCITED server/index.ts:803  await registerFormulaAuditJob();
+    UNCITED server/jobs/feed-integrity-auto-check.ts:321  run: async () => {
+    UNCITED server/jobs/feed-integrity-auto-check.ts:383  await initFeedIntegrityAutoCheck();
+    UNCITED server/index.ts:804  await registerFeedIntegrityJob();
+    UNCITED server/services/xstock-universe-cron.ts:51  run: async () => {
+    UNCITED server/services/excursion/excursion-cron.ts:51  run: async () => {
+    UNCITED server/services/xstock-qd-probe-cron.ts:86  run: async (context) => {
+    UNCITED server/index.ts:128  await registerXstockQdProbeCron();
+    UNCITED server/services/awareness-scheduler.ts:49  run: async () => {
+    UNCITED server/index.ts:1611  await initializeAwarenessScheduler();
+    UNCITED server/services/awareness-scheduler.ts:69  run: async () => {
+    UNCITED server/scripts/b-cron-missed-catchup-harness.ts:69  run: async (context) => {
+    UNCITED server/scripts/b-cron-missed-catchup-harness.ts:117  registerSynthetic(job, job === oldJob ? 'xstock_qd_probe_cron' : 'formula_audit_cron', asy
+    UNCITED server/scripts/b-cron-missed-catchup-harness.ts:339  runCronMissedCatchupHarness(process.argv.slice(2))
+    UNCITED server/scripts/b-cron-missed-catchup-harness.ts:119  registerSynthetic(failureJob, 'formula_audit_cron', async (at) => {
+    UNCITED server/scripts/b-cron-missed-catchup-harness.ts:124  registerSynthetic(laneJob, 'formula_audit_cron', async () => {
+    UNCITED server/services/crypto-universe-refresh.ts:387  await alerts.addAlert({
+    UNCITED server/startup/db-boot-wait.ts:138  await sa.addAlert({ triggers_at: new Date(), category: 'health_check', severity: 'critical
+    UNCITED server/startup/calibration-epoch-ledger-check.ts:232  await addAlert({
+    UNCITED server/startup/calibration-epoch-ledger-check.ts:251  raiseAlert: defaultRaiseAlert,
+    UNCITED server/exchanges/kraken/kraken-websocket-adapter.ts:1239  .then(({ addAlert }) => addAlert({
+    UNCITED server/exchanges/kraken/kraken-websocket-adapter.ts:4483  .then(({ addAlert }) => addAlert({
+    UNCITED server/services/amr-weather-report.ts:474  void import('./system-alerts.js').then(({ addAlert }) => addAlert({
+    UNCITED server/services/amr-input-health.ts:84  void import('./system-alerts.js').then(({ addAlert }) => addAlert({
+    UNCITED server/core/metrics/regime-inputs.ts:256  await addAlert({
+    UNCITED server/services/vts-rail-reporting.ts:437  addAlert: alerts.addAlert as unknown as VtsRailDeps['addAlert'],
+    UNCITED server/services/vts-runner.ts:246  if (!_vtsRailDepsP) _vtsRailDepsP = productionVtsRailDeps().catch((err) => {
+    UNCITED server/services/vts-runner.ts:3752  { const _rd = await vtsRailDeps(); if (_rd) ensureVtsRailIndex(_rd); }
+    UNCITED server/services/vts-runner.ts:5613  await resolveOpenVirtualTrades();
+    UNCITED server/services/vts-runner.ts:6487  await runPhase10SimulationCycle();
+    UNCITED server/services/vts-runner.ts:6512  await runPhase10SimulationCycle();
+    UNCITED server/services/vts-runner.ts:4192  const _rd = await vtsRailDeps();
+    UNCITED server/services/vts-runner.ts:4206  if (_ntReason === undefined) { const _rd = await vtsRailDeps(); if (_rd) markDecided(trade
+    UNCITED server/services/vts-runner.ts:4219  const _rd = await vtsRailDeps();
+    UNCITED server/services/vts-runner.ts:4418  void vtsRailDeps().then((d) => d && onUnpricedClose({ tradeId: id, symbol: trade.symbol, a
+    UNCITED server/services/vts-runner.ts:5009  void vtsRailDeps().then((d) => d && onShadowUnpriced({ tradeId: id, symbol: trade.symbol, 
+    UNCITED server/services/vts-runner.ts:5623  await resolveOpenShadowTrades();
+    UNCITED server/services/vts-runner.ts:5615  void vtsRailDeps().then((d) => (d ? runVtsRailSweep(Date.now(), d) : undefined));
+    UNCITED server/services/rtb-metrics-service.ts:368  .then(({ addAlert }) => addAlert({
+    UNCITED server/services/rtb-metrics-service.ts:410  .then(({ addAlert }) => addAlert({
+    UNCITED server/services/passive-archive/xstock-bar-availability.ts:478  await addAlert({
+    UNCITED server/services/passive-archive/xstock-bar-availability.ts:537  const row = await addAlert({
+    UNCITED server/services/passive-archive/xstock-bar-availability.ts:604  await addAlert({
+    UNCITED server/services/passive-archive/ohlc-batch-writer.ts:462  await addAlert({
+    UNCITED server/services/passive-archive/ohlc-batch-writer.ts:495  await addAlert({
+    UNCITED server/services/passive-archive/ohlc-batch-writer.ts:562  await addAlert({
+    UNCITED server/services/passive-archive/ohlc-batch-writer.ts:641  await addAlert({
+    UNCITED server/services/passive-archive/ohlc-batch-writer.ts:695  await addAlert({
+    UNCITED server/asset_classes/xstock_spot/book-state-ring-store.ts:357  await addAlert({
+    UNCITED server/services/portfolio-anchor-service.ts:234  await addAlert({
+    UNCITED server/services/vts-friction-ledger.ts:36  void import('./system-alerts.js').then(({ addAlert }) => addAlert({
+    UNCITED server/services/passive-archive/recorder-connection.ts:180  addAlert: m.addAlert,
+    UNCITED server/services/passive-archive/recorder-connection.ts:185  let _alertDeps: () => Promise<AlertDeps> = defaultAlertDeps;
+    UNCITED server/services/passive-archive/recorder-connection.ts:188  _alertDeps = fn ?? defaultAlertDeps;
+    UNCITED server/services/outcome-seam-alerts.ts:18  await addAlert({
+    UNCITED server/services/outcome-seam-alerts.ts:31  await addAlert({
+    UNCITED server/unhandled-rejection-backstop.ts:98  return sa.addAlert({ triggers_at: new Date(), category: 'breakage', ...a });
+    UNCITED server/unhandled-rejection-backstop.ts:31  addAlert: (alert: BackstopAlert) => Promise<unknown>;
+    UNCITED server/unhandled-rejection-backstop.ts:70  await deps.addAlert({
+    UNCITED server/unhandled-rejection-backstop.ts:158  return sa.addAlert({ triggers_at: new Date(), category: 'breakage', ...a });
+    UNCITED server/unhandled-rejection-backstop.ts:123  addAlert: (alert: BackstopAlert) => Promise<unknown>;
+    UNCITED server/unhandled-rejection-backstop.ts:135  const write = deps.addAlert({
+    UNCITED server/unhandled-rejection-backstop.ts:155  void reportBootFailureAndExit(err, {
+    UNCITED server/index.ts:1792  })().catch(handleBootFailure);
+    UNCITED server/scripts/b75-cold-audit.ts:521  await addAlert({
+    UNCITED server/scripts/b75-cold-rotator.ts:827  await addAlert({
+    UNCITED server/services/factor-ablation-emitter.ts:213  void addAlert({
+    UNCITED server/services/factor-ablation-emitter.ts:264  alertEmitFlagMissingOnce();
+    UNCITED server/services/factor-ablation-emitter.ts:186  void persistRecord(source, pairSymbol, realDecision, alternates, assetClass, strategy).cat
+    UNCITED server/services/vts-runner.ts:3166  emitAblationRecord(
+    UNCITED server/services/vts-runner.ts:6121  const result = await generatePhase10Signal(pair.symbol, priceData, ohlcData, pair.pool, st
+    UNCITED server/services/signal-orchestrator.ts:2161  emitAblationRecord(
+    UNCITED server/services/signal-orchestrator.ts:607  return this.buildSizedSignalForStrategy(rawSignal, strategyId, sizingContext, marketContex
+    UNCITED server/services/signal-orchestrator.ts:616  if (!evaluation) return this.buildSizedSignalForStrategy(rawSignal, strategy, sizingContex
+    UNCITED server/services/signal-orchestrator.ts:2724  const sizedSignal = await this.buildObservedSizedSignal(
+    UNCITED server/services/signal-orchestrator.ts:3449  const sizedSignal = await this.buildObservedSizedSignal(rawSignal, 'inside_bar_reversal' a
+    UNCITED server/services/signal-orchestrator.ts:3512  const sizedSignal = await this.buildObservedSizedSignal(rawSignal, 'reverse_impulse' as an
+    UNCITED server/services/signal-orchestrator.ts:3598  const sizedSignal = await this.buildObservedSizedSignal(rawSignal, 'strong_bull_trend' as 
+    UNCITED server/services/signal-orchestrator.ts:3709  const sizedHybridSignal = await this.buildObservedSizedSignal(rawHybridSignal as any, hybr
+    UNCITED server/services/signal-orchestrator.ts:618  return this.buildSizedSignalForStrategy(rawSignal, strategy, sizingContext, undefined, eva
+    UNCITED server/services/signal-orchestrator.ts:3147  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'vwap_pullback', siz
+    UNCITED server/services/signal-orchestrator.ts:3166  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'abcd_long', sizingC
+    UNCITED server/services/signal-orchestrator.ts:3185  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'sma_trend_ride', si
+    UNCITED server/services/signal-orchestrator.ts:3205  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'breakout', sizingCo
+    UNCITED server/services/signal-orchestrator.ts:3225  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'mean_reversion', si
+    UNCITED server/services/signal-orchestrator.ts:3251  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'range_trading', siz
+    UNCITED server/services/signal-orchestrator.ts:3271  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'vwap_bounce', sizin
+    UNCITED server/services/signal-orchestrator.ts:3299  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'dhma', sizingContex
+    UNCITED server/services/signal-orchestrator.ts:3424  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'morning_star' as an
+    UNCITED server/services/signal-orchestrator.ts:3468  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'support_bounce' as 
+    UNCITED server/services/signal-orchestrator.ts:3487  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'pivot_shift' as any
+    UNCITED server/services/signal-orchestrator.ts:3533  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'defensive_hedge' as
+    UNCITED server/services/signal-orchestrator.ts:3552  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'adaptive_flow' as a
+    UNCITED server/services/signal-orchestrator.ts:3571  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'volatility_edge' as
+    UNCITED server/services/signal-orchestrator.ts:3629  const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'orb' as any, sizing
+    UNCITED server/asset_classes/xstock_spot/eval-cycle.ts:1423  emitAblationRecord(
+    UNCITED server/services/passive-archive/ohlc-frame-skip-tracker.ts:146  await addAlert({
+    UNCITED server/services/passive-archive/equity-spot-archiver.ts:604  await addAlert({
+    UNCITED server/services/passive-archive/equity-spot-archiver.ts:619  await addAlert({
+    UNCITED server/services/correlation-skip-recorder.ts:90  void addAlert({
+    UNCITED server/services/correlation-skip-recorder.ts:142  alertPointOnce(skip);
+    UNCITED server/services/correlation-skip-recorder.ts:118  void addAlert({
+    UNCITED server/services/correlation-skip-recorder.ts:148  alertSinkFailureOnce(err);
+    UNCITED server/services/database-monitor.ts:128  await addAlert({
+    UNCITED server/asset_classes/xstock_spot/active-dispatch.ts:105  await addAlert({
+    UNCITED server/asset_classes/xstock_spot/active-dispatch.ts:121  await addAlert({
+    UNCITED server/services/data-archive/moved-day-check.ts:93  await addAlert({
+    UNCITED server/services/data-archive/moved-day-check.ts:63  void runCheck(telemetryDir, window, startMs, endMs).catch((err) => {
+    UNCITED server/services/drift-dashboard-aggregator.ts:415  checkMovedTelemetryDays(TELEMETRY_DIR, window, startMs, endMs);
+    UNCITED server/services/cron-occurrence-runner.ts:457  addAlert: typeof addAlert;
+    UNCITED server/services/cron-occurrence-runner.ts:1231  addAlert,
+    UNCITED server/services/cron-arm-smoke-test.ts:103  await addAlert({
+    UNCITED server/services/cron-fire-evidence-verifier.ts:448  await addAlert({
+    UNCITED server/services/cron-fire-evidence-verifier.ts:496  await addAlert({
+    UNCITED server/scripts/b-cron-missed-catchup-harness.ts:134  addAlert,
+    UNCITED server/scripts/b-storage-archival-health.ts:82  async function raise(input: Parameters<typeof addAlert>[0]): Promise<boolean> {
+    UNCITED server/scripts/b-storage-archival-health.ts:214  const raised = await raise({
+    UNCITED server/scripts/b-storage-archival-health.ts:240  const raised = await raise({
+    UNCITED server/scripts/b-storage-archival-health.ts:533  const raised = await raise({
+    UNCITED server/scripts/b-storage-archival-health.ts:567  const raised = await raise({
+    UNCITED server/scripts/b-xstock-bar-availability-verdict-runner.ts:614  addAlert,
+    UNCITED server/scripts/b-xstock-freshness-monitor.ts:328  await addAlert({
+    UNCITED server/scripts/b75-cold-liveness.ts:60  await addAlert({
+    UNCITED server/scripts/b75-retention-sweep.ts:1536  await addAlert({
+    UNCITED server/scripts/replay-ablation.ts:96  async function raiseAlertSafely(alert: Parameters<typeof addAlert>[0]): Promise<void> {
+    UNCITED server/scripts/replay-ablation.ts:112  await raiseAlertSafely({
+    UNCITED server/scripts/replay-ablation.ts:318  await raiseVtsHeldAlerts(vts, waitDays);
+    UNCITED server/scripts/replay-ablation.ts:126  await raiseAlertSafely({
+    UNCITED server/scripts/replay-ablation.ts:139  await raiseAlertSafely({
+    UNCITED server/scripts/replay-ablation.ts:158  await raiseAlertSafely({
+    UNCITED server/scripts/replay-ablation.ts:336  await raiseRetentionConstantMissingAlert();
+    UNCITED server/scripts/replay-ablation.ts:290  await raiseAlertSafely({
+    UNCITED server/scripts/replay-ablation.ts:368  await raiseAlertSafely({
+    UNCITED server/scripts/replay-ablation.ts:98  await addAlert(alert);
+U144 services/system-alerts.ts:357 fn=assertAlertActor refs=59 uncited=53 stops=['ANONYMOUS (anonymous function (ParenthesizedExpression))', "ANONYMOUS (anonymous function passed to import('../../services/system-alerts.js')\r\n        .then)", 'INSIDE TRY WITH CATCH at server/routes.ts', 'INSIDE TRY WITH CATCH at server/scripts/b-xstock-bar-availability-verdict-runner.ts', 'INSIDE TRY WITH CATCH at server/scripts/b75-retention-sweep.ts', 'INSIDE TRY WITH CATCH at server/scripts/restore-trade-record.ts', 'INSIDE TRY WITH CATCH at server/services/active-execution-engine.ts', 'INSIDE TRY WITH CATCH at server/services/passive-archive/ohlc-batch-writer.ts', 'INSIDE TRY WITH CATCH at server/services/passive-archive/xstock-bar-availability.ts', 'INSIDE TRY WITH CATCH at server/services/settings-staleness-gate.ts', 'INSIDE TRY WITH CATCH at server/startup/db-boot-wait.ts', 'INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)', 'NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself) (resolveReceivedWatchdogAlert)', 'SEEN (check)', 'SEEN (defaultAlertDeps)', 'SEEN (handle)', 'SEEN (main)', 'SEEN (onFlush)', 'SEEN (productionVtsRailDeps)', 'SEEN (resolve)', 'SEEN (runCheck)', 'SEEN (runCronMissedCatchupHarness)', 'SEEN (runCryptoUniverseRefresh)', 'SEEN (startCostEnvironmentWriter)', 'TOP LEVEL']
+    UNCITED server/services/vts-rail-reporting.ts:439  resolveAlert: alerts.resolveAlert as unknown as VtsRailDeps['resolveAlert'],
+    UNCITED server/services/paper-no-trigger-clear.ts:137  resolveAlert: alerts.resolveAlert as unknown as PaperRailDeps['resolveAlert'],
+    UNCITED server/services/active-execution-engine.ts:1622  if (!this._noTriggerRailDeps) this._noTriggerRailDeps = productionPaperRailDeps();
+    UNCITED server/services/active-execution-engine.ts:1633  void this._noTriggerRailCtx().then(({ rail, deps }) => rail.markDecided(positionId, at, de
+    UNCITED server/services/active-execution-engine.ts:5441  this._noteNoTriggerRailDecision(position.id as string, decision.noDecisionReason);
+    UNCITED server/services/active-execution-engine.ts:4445  const exitCondition = await this.checkExitConditions(
+    UNCITED server/services/active-execution-engine.ts:1641  try { const { rail, deps } = await this._noTriggerRailCtx(); await rail.sweep(Date.now(), 
+    UNCITED server/services/active-execution-engine.ts:5423  void this._noTriggerRailCtx().then(({ rail }) => rail.noteMint(_ntPid, _ntRow as any))
+    UNCITED server/services/system-alerts.ts:874  const r = await resolveAlert(t.id, by, evidence, transport);
+    UNCITED server/db-pool-alerts.ts:753  resolveByKey: (key) => sa.resolveAlertsByDedupeKey(key, ACTOR, EVIDENCE, 'engine'),
+    UNCITED server/db-pool-alerts.ts:40  resolveByKey: (key: string) => Promise<string[]>;
+    UNCITED server/db-pool-alerts.ts:359  await safe(what, deps.resolveByKey(key));
+    UNCITED server/db-pool-alerts.ts:381  if (known.has(waitBlindKey)) await clear('resolve wait blind', waitBlindKey);
+    UNCITED server/db-pool-alerts.ts:391  else if (v.clear && known.has(waitKey)) await clear('resolve wait', waitKey);
+    UNCITED server/db-pool-alerts.ts:437  if (known.has(idleBlindKey)) await clear('resolve idle blind', idleBlindKey);
+    UNCITED server/db-pool-alerts.ts:446  else if (s.clear && known.has(idleKey)) await clear('resolve idle', idleKey);
+    UNCITED server/db-pool-alerts.ts:465  if (known.has(UNENCRYPTED_BLIND_KEY)) await clear('resolve unencrypted blind', UNENCRYPTED
+    UNCITED server/db-pool-alerts.ts:489  if (z >= 2) await clear(`resolve unencrypted ${app}`, key);
+    UNCITED server/db-pool-alerts.ts:507  if (known.has(RESTART_BLIND_KEY)) await clear('resolve restart blind', RESTART_BLIND_KEY);
+    UNCITED server/db-pool-alerts.ts:602  const done = await clear('resolve unreachable', unreachKey, (cur) => ({ ...counted(cur, sn
+    UNCITED server/db-pool-alerts.ts:620  await tryClear(now);
+    UNCITED server/db-pool-alerts.ts:610  await clear('resolve unreachable blind', UNREACH_BLIND_KEY);
+    UNCITED server/services/active-execution-engine.ts:1656  deps: { listAlerts: readAllAlerts, resolveByKey: resolveAlertsByDedupeKey, addAlert: addAl
+    UNCITED server/services/active-execution-engine.ts:1917  await resolveAlertsByDedupeKey(key, PROMOTION_PAUSE_ALERT_ACTOR, PROMOTION_PAUSE_ALERT_EVI
+    UNCITED server/services/settings-staleness-gate.ts:108  resolve(key: string): Promise<void>;
+    UNCITED server/services/settings-staleness-gate.ts:176  if (row !== null) await this.deps.resolve(key);
+    UNCITED server/services/active-execution-engine.ts:4910  await resolveAlertsByDedupeKey(key, 'active-exit-monitor', '#1191', 'engine');
+    UNCITED server/services/cost-environment-writer.ts:297  const resolved = await resolveAlertsByDedupeKey(COST_ENV_BUILD_SHA_DEDUPE_KEY, COST_ENV_AC
+    UNCITED server/services/crypto-universe-refresh.ts:381  await alerts.resolveAlertsByDedupeKey(
+    UNCITED server/startup/db-boot-wait.ts:147  await sa.resolveAlertsByDedupeKey(BOOT_WAIT_ALERT_KEY, DB_POOL_ACTOR, EVIDENCE, 'engine');
+    UNCITED server/exchanges/kraken/kraken-websocket-adapter.ts:4511  .then(({ resolveAlertsByDedupeKey }) => resolveAlertsByDedupeKey(
+    UNCITED server/services/passive-archive/xstock-bar-availability.ts:582  const resolved = await resolveAlertsByDedupeKey(
+    UNCITED server/services/passive-archive/ohlc-batch-writer.ts:362  const resolved = await resolveAlertsByDedupeKey(
+    UNCITED server/services/passive-archive/recorder-connection.ts:181  resolveByKey: m.resolveAlertsByDedupeKey as AlertDeps['resolveByKey'],
+    UNCITED server/services/data-archive/moved-day-check.ts:85  const resolved = await resolveAlertsByDedupeKey(key, MOVED_DAY_ACTOR,
+    UNCITED server/services/cron-occurrence-runner.ts:458  resolveByKey: typeof resolveAlertsByDedupeKey;
+    UNCITED server/services/cron-occurrence-runner.ts:1232  resolveByKey: resolveAlertsByDedupeKey,
+    UNCITED server/scripts/b-cron-missed-catchup-harness.ts:135  resolveByKey: resolveAlertsByDedupeKey,
+    UNCITED server/scripts/b-cron-missed-catchup-harness.ts:276  cleanupIds.push(...await resolveAlertsByDedupeKey(
+    UNCITED server/scripts/b-xstock-bar-availability-verdict-runner.ts:616  resolveByKey: (key, evidence) => resolveAlertsByDedupeKey(key, VERDICT_RUNNER_ACTOR, evide
+    UNCITED server/scripts/b-xstock-bar-availability-verdict-runner.ts:399  resolveByKey: (key: string, evidence: string) => Promise<string[]>;
+    UNCITED server/scripts/b-xstock-bar-availability-verdict-runner.ts:506  const cleared = await deps.resolveByKey(failKey, `verdict alert ${written.id} written on $
+    UNCITED server/scripts/b-xstock-bar-availability-verdict-runner.ts:598  const result = await runVerdictRunner({
+    UNCITED server/scripts/b75-retention-sweep.ts:1558  const ids = await resolveAlertsByDedupeKey(
+    UNCITED server/services/system-alerts.ts:898  const r = await resolveAlert(t.id, by, evidence, transport);
+    UNCITED server/db-pool-alerts.ts:754  resolveByPrefix: (prefix, exclude) => sa.resolveAlertsByDedupePrefix(prefix, ACTOR, EVIDEN
+    UNCITED server/db-pool-alerts.ts:41  resolveByPrefix: (prefix: string, exclude: ReadonlySet<string>) => Promise<string[]>;
+    UNCITED server/db-pool-alerts.ts:514  await safe('resolve restart family', deps.resolveByPrefix(RESTART_PREFIX, new Set([RESTART
+    UNCITED server/services/crypto-universe-refresh.ts:408  await alerts.resolveAlertsByDedupePrefix(RUNG_PREFIX, REFRESH_ACTOR, `crypto_universe_refr
+    UNCITED server/scripts/b-xstock-bar-availability-verdict-runner.ts:604  resolveOtherWindows: (keepKey, evidence) => resolveAlertsByDedupePrefix(
+    UNCITED server/scripts/b-xstock-bar-availability-verdict-runner.ts:393  resolveOtherWindows: (keepKey: string, evidence: string) => Promise<string[]>;
+    UNCITED server/scripts/b-xstock-bar-availability-verdict-runner.ts:410  const cleared = await deps.resolveOtherWindows(failKey,
+    UNCITED server/scripts/b75-retention-sweep.ts:1663  const ids = await resolveAlertsByDedupePrefix(
+U145 services/system-alerts.ts:628 fn=resolveAlert refs=0 uncited=0 stops=['SEEN']
+U146 services/system-alerts.ts:639 fn=resolveAlert refs=0 uncited=0 stops=['SEEN']
+U147 services/system-alerts.ts:663 fn=anonymous function passed to recoverWatchdogAttempt refs=0 uncited=0 stops=['ANONYMOUS']
+U148 services/system-alerts.ts:893 fn=resolveAlertsByDedupePrefix refs=32 uncited=24 stops=['ANONYMOUS (anonymous function passed to setInterval)', 'ANONYMOUS (anonymous function passed to setTimeout)', 'INSIDE TRY WITH CATCH at server/index.ts', 'INSIDE TRY WITH CATCH at server/scripts/b-xstock-bar-availability-verdict-runner.ts', 'INSIDE TRY WITH CATCH at server/scripts/b75-retention-sweep.ts', 'INSIDE TRY WITH CATCH at server/services/cron-occurrence-runner.ts', 'INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)', 'SEEN (initializeAwarenessScheduler)', 'SEEN (runCronMissedCatchupHarness)', 'TOP LEVEL']
+    UNCITED server/db-pool-alerts.ts:41  resolveByPrefix: (prefix: string, exclude: ReadonlySet<string>) => Promise<string[]>;
+    UNCITED server/db-pool-alerts.ts:522  timers.push(setTimeout(() => { void check(); }, MIN)); // in `timers` so stop() clears it 
+    UNCITED server/db-pool-alerts.ts:523  timers.push(setInterval(() => { void check(); }, 5 * MIN));
+    UNCITED server/services/cron-registry.ts:89  run: (context: CronScheduledRunContext) => Promise<CronJobRunResult | void>;
+    UNCITED server/jobs/formula-auto-audit.ts:235  run: async () => {
+    UNCITED server/index.ts:803  await registerFormulaAuditJob();
+    UNCITED server/jobs/feed-integrity-auto-check.ts:321  run: async () => {
+    UNCITED server/jobs/feed-integrity-auto-check.ts:383  await initFeedIntegrityAutoCheck();
+    UNCITED server/index.ts:804  await registerFeedIntegrityJob();
+    UNCITED server/services/xstock-universe-cron.ts:51  run: async () => {
+    UNCITED server/index.ts:113  await registerXstockUniverseCron();
+    UNCITED server/services/excursion/excursion-cron.ts:51  run: async () => {
+    UNCITED server/index.ts:118  await registerExcursionRecordCron();
+    UNCITED server/services/xstock-qd-probe-cron.ts:86  run: async (context) => {
+    UNCITED server/index.ts:128  await registerXstockQdProbeCron();
+    UNCITED server/services/awareness-scheduler.ts:49  run: async () => {
+    UNCITED server/index.ts:1611  await initializeAwarenessScheduler();
+    UNCITED server/services/awareness-scheduler.ts:69  run: async () => {
+    UNCITED server/scripts/b-cron-missed-catchup-harness.ts:69  run: async (context) => {
+    UNCITED server/scripts/b-cron-missed-catchup-harness.ts:117  registerSynthetic(job, job === oldJob ? 'xstock_qd_probe_cron' : 'formula_audit_cron', asy
+    UNCITED server/scripts/b-cron-missed-catchup-harness.ts:339  runCronMissedCatchupHarness(process.argv.slice(2))
+    UNCITED server/scripts/b-cron-missed-catchup-harness.ts:119  registerSynthetic(failureJob, 'formula_audit_cron', async (at) => {
+    UNCITED server/scripts/b-cron-missed-catchup-harness.ts:124  registerSynthetic(laneJob, 'formula_audit_cron', async () => {
+    UNCITED server/scripts/b-xstock-bar-availability-verdict-runner.ts:393  resolveOtherWindows: (keepKey: string, evidence: string) => Promise<string[]>;
+U149 services/tec-evaluator.ts:274 fn=resolveSentinelLane refs=13 uncited=6 stops=['INSIDE TRY WITH CATCH at server/services/active-execution-engine.ts', 'INSIDE TRY WITH CATCH at server/services/vts-runner.ts', 'SEEN (checkExitConditions)']
+    UNCITED server/services/vts-runner.ts:4123  let decision: Awaited<ReturnType<typeof evaluateTECExit>>;
+    UNCITED server/services/vts-runner.ts:5613  await resolveOpenVirtualTrades();
+    UNCITED server/services/vts-runner.ts:6487  await runPhase10SimulationCycle();
+    UNCITED server/services/vts-runner.ts:6512  await runPhase10SimulationCycle();
+    UNCITED server/services/vts-runner.ts:4934  let decision: Awaited<ReturnType<typeof evaluateTECExit>>;
+    UNCITED server/services/vts-runner.ts:5623  await resolveOpenShadowTrades();
+U150 services/telemetry-aggregator.ts:163 fn=new TelemetryAggregatorService refs=49 uncited=26 stops=['ANONYMOUS (anonymous function passed to setInterval)', 'INSIDE TRY WITH CATCH at server/asset_classes/xstock_spot/scanner.ts', 'INSIDE TRY WITH CATCH at server/index.ts', 'INSIDE TRY WITH CATCH at server/routes.ts', 'INSIDE TRY WITH CATCH at server/services/fx5-scanner.ts', 'INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts', 'INSIDE TRY WITH CATCH at server/services/vts-runner.ts', 'NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself) (getTelemetry)', 'SEEN (bootstrapCryptoPerpInstances)', 'SEEN (bootstrapXstockPerpInstances)', 'SEEN (bootstrapXstockSpotInstances)', 'SEEN (getAdaptiveScanManager)', 'SEEN (getAssetClassInstances)', 'SEEN (getMarketIndicators)', 'SEEN (getTelemetryAggregator)', 'SEEN (new AdaptiveScanManager)', 'SEEN (resolveOpenVirtualTrades)', 'TOP LEVEL']
+    UNCITED server/services/telemetry-aggregator.ts:1251  let telemetryInstance: TelemetryAggregatorService | null = null;
+    UNCITED server/services/telemetry-aggregator.ts:1260  function persistTelemetryState(instance: TelemetryAggregatorService): void {
+    UNCITED server/services/telemetry-aggregator.ts:1303  telemetryPersistTimer = setInterval(() => persistTelemetryState(telemetryInstance!), 60 * 
+    UNCITED server/services/telemetry-aggregator.ts:1276  function rehydrateTelemetryState(instance: TelemetryAggregatorService): void {
+    UNCITED server/services/telemetry-aggregator.ts:1300  rehydrateTelemetryState(telemetryInstance);
+    UNCITED server/services/adaptive-scan-manager.ts:363  let adaptiveScanManagerInstance: AdaptiveScanManager | null = null;
+    UNCITED server/services/adaptive-scan-manager.ts:366  export function getAdaptiveScanManager(): AdaptiveScanManager {
+    UNCITED server/services/fx5-scanner.ts:821  const batchResult: BatchResult = await collectAdaptiveBatch(
+    UNCITED server/services/asset-class-instances.ts:101  scanManager: AdaptiveScanManager;
+    UNCITED server/services/asset-class-instances.ts:151  const scanManager = new AdaptiveScanManager(telemetry, failureTracker);
+    UNCITED server/services/asset-class-instances.ts:202  _xstockSpotInstances = bootstrapXstockSpotInstances();
+    UNCITED server/services/asset-class-instances.ts:261  return getXstockSpotInstances();
+    UNCITED server/services/asset-class-instances.ts:173  const scanManager = new AdaptiveScanManager(telemetry, failureTracker);
+    UNCITED server/services/asset-class-instances.ts:212  _xstockPerpInstances = bootstrapXstockPerpInstances();
+    UNCITED server/services/asset-class-instances.ts:263  return getXstockPerpInstances();
+    UNCITED server/services/asset-class-instances.ts:189  const scanManager = new AdaptiveScanManager(telemetry, failureTracker);
+    UNCITED server/services/asset-class-instances.ts:222  _cryptoPerpInstances = bootstrapCryptoPerpInstances();
+    UNCITED server/services/asset-class-instances.ts:265  return getCryptoPerpInstances();
+    UNCITED server/services/telemetry-aggregator.ts:1292  export function getTelemetryAggregator(): TelemetryAggregatorService {
+    UNCITED server/services/telemetry-aggregator.ts:1327  export function peekTelemetryInstance(): TelemetryAggregatorService | null {
+    UNCITED server/services/asset-class-instances.ts:315  const cryptoPeek = peekTelemetryInstance();
+    UNCITED server/services/telemetry-aggregator.ts:1331  export { TelemetryAggregatorService as TelemetryAggregator };
+    UNCITED server/services/adaptive-scan-manager.ts:162  private telemetry: TelemetryAggregatorService;
+    UNCITED server/services/adaptive-scan-manager.ts:166  constructor(telemetry?: TelemetryAggregatorService, failureTracker?: PairFailureTracker) {
+    UNCITED server/services/adaptive-scan-manager.ts:338  getTelemetry(): TelemetryAggregatorService {
+    UNCITED server/services/asset-class-instances.ts:97  telemetry: TelemetryAggregatorService;
+U153 services/trading-state-sync.ts:429 fn=setAssetClassActive refs=0 uncited=0 stops=[]
+U154 services/trailing-exit-controller.ts:361 fn=resolveTECConfig refs=10 uncited=0 stops=['SEEN (evaluateTECExit)', 'TOP LEVEL']
+TOTAL distinct non-test caller refs 508, cited 113, uncited 395

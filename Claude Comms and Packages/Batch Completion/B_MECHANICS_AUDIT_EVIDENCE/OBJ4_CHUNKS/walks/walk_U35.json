@@ -1,0 +1,825 @@
+{
+ "tool": "obj4_callwalk.mjs",
+ "root": "C:\\Users\\kyleg\\AppData\\Local\\Temp\\claude\\082dc79f682c0b74\\66dbb030-b3cb-4448-8086-39344c645007\\scratchpad\\pin101m",
+ "head": "8c8b46bf6ca88ab29d0cc719d508b5a646192ded",
+ "alias_links": [
+  "server/services/vts-runner.ts:1207",
+  "server/services/vts-runner.ts:2737",
+  "server/services/vts-runner.ts:5410",
+  "server/services/vts-runner.ts:5562"
+ ],
+ "ts_version": "5.6.3",
+ "program_files": 1469,
+ "program_by_dir": {
+  "client/src .tsx": 164,
+  "client/src .ts": 21,
+  "shared .ts": 13,
+  "server/db-outage.ts .ts": 1,
+  "server/db-pool-alerts.ts .ts": 1,
+  "server/db-pool-guards.ts .ts": 1,
+  "server/db-pool-instrument.ts .ts": 1,
+  "server/db-reachability-probe.ts .ts": 1,
+  "server/db-tls-boot-check.ts .ts": 1,
+  "server/db-tls-boot-gate.ts .ts": 1,
+  "server/db.ts .ts": 1,
+  "server/debug-canonical.ts .ts": 1,
+  "server/index.ts .ts": 1,
+  "server/routes.ts .ts": 1,
+  "server/storage.ts .ts": 1,
+  "server/test-commands.ts .ts": 1,
+  "server/test-resilience-phases3-6.ts .ts": 1,
+  "server/test-symbol-canonicalizer.ts .ts": 1,
+  "server/types.ts .ts": 1,
+  "server/unhandled-rejection-backstop.ts .ts": 1,
+  "server/vite.ts .ts": 1,
+  "server/agent .ts": 4,
+  "server/api .ts": 1,
+  "server/asset_classes .ts": 53,
+  "server/audit .ts": 1,
+  "server/bootstrap .ts": 1,
+  "server/config .ts": 20,
+  "server/core .ts": 91,
+  "server/db .ts": 2,
+  "server/diagnostics .ts": 3,
+  "server/exchanges .ts": 6,
+  "server/jobs .ts": 3,
+  "server/lib .ts": 1,
+  "server/markets .ts": 6,
+  "server/middleware .ts": 2,
+  "server/optimization .ts": 1,
+  "server/routes .ts": 14,
+  "server/scripts .ts": 53,
+  "server/services .ts": 377,
+  "server/services .mts": 3,
+  "server/startup .ts": 14,
+  "server/strategies .ts": 13,
+  "server/tests .ts": 553,
+  "server/types .ts": 4,
+  "server/utils .ts": 23,
+  "server/__tests__ .ts": 3,
+  "server/legacy .ts": 1
+ },
+ "excluded_files": 178,
+ "excluded_by_dir": {
+  ".claude .mjs": 21,
+  "1-system-manual .tsx": 1,
+  "Claude Comms and Packages .cjs": 2,
+  "Claude Comms and Packages .ts": 1,
+  "attached_assets .tsx": 1,
+  "audit .js": 1,
+  "audit .mjs": 1,
+  "chaplet .ts": 1,
+  "(root) .js": 2,
+  "comms-infra .mjs": 2,
+  "comms-infra .js": 1,
+  "diagnostics .ts": 1,
+  "docs .ts": 11,
+  "docs .tsx": 6,
+  "(root) .ts": 6,
+  "e2e .ts": 2,
+  "(root) .cjs": 1,
+  "(root) .mjs": 2,
+  "logs .cjs": 1,
+  "logs .js": 1,
+  "scripts .mjs": 78,
+  "scripts .ts": 28,
+  "server/scripts .mjs": 2,
+  "server/services .mjs": 3,
+  "tests .ts": 1,
+  "types .ts": 1
+ },
+ "stop_tally": {
+  "INSIDE TRY WITH CATCH": 19,
+  "INTERFACE MEMBER DECLARATION": 3,
+  "TOP LEVEL": 3,
+  "TEST FILE": 24,
+  "ANONYMOUS": 1,
+  "SEEN": 5
+ },
+ "results": [
+  {
+   "id": "U35",
+   "site": "core/metrics/calibration-epoch.ts:68",
+   "own_try": null,
+   "walk": {
+    "fn": "getCalibrationEpoch",
+    "at": "server/core/metrics/calibration-epoch.ts:60",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/services/vts-service.ts:1130",
+      "text": "getCalibrationEpoch('vts', _assetClass),",
+      "test": false,
+      "via": "alias at server/services/vts-service.ts:1119",
+      "try_at": "server/services/vts-service.ts:1080",
+      "stop": "INSIDE TRY WITH CATCH at server/services/vts-service.ts:1080: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:6764",
+      "text": "getCalibrationEpoch(_learnSource, _assetClass),",
+      "test": false,
+      "via": "alias at server/services/active-execution-engine.ts:6752",
+      "try_at": "server/services/active-execution-engine.ts:6729",
+      "stop": "INSIDE TRY WITH CATCH at server/services/active-execution-engine.ts:6729: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     },
+     {
+      "ref": "server/services/excursion/excursion-cron.ts:60",
+      "text": "calibrationEpoch: (lane, assetClass) => getCalibrationEpoch(lane === 'vts' ? 'vts' : 'paper_sim', assetClass),",
+      "test": false,
+      "via": "alias at server/services/excursion/excursion-cron.ts:52",
+      "try_at": null,
+      "up": {
+       "fn": "calibrationEpoch",
+       "at": "server/services/excursion/excursion-cron.ts:60",
+       "text_only_member_uses": {
+        "count": 10,
+        "first": [
+         "server/storage.ts:4192",
+         "server/services/data-archive/switch-on-evidence-sink.ts:82",
+         "server/services/vts-trade-persistence.ts:209",
+         "server/services/vts-trade-persistence.ts:514",
+         "server/services/vts-runner.ts:1209",
+         "server/services/vts-runner.ts:2739",
+         "server/services/vts-runner.ts:5412",
+         "server/services/vts-runner.ts:5566",
+         "server/services/active-execution-engine.ts:8924",
+         "server/services/data-archive/refusal-outcome-resolver.ts:721"
+        ]
+       },
+       "callers": [
+        {
+         "ref": "server/services/excursion/excursion-job.ts:140",
+         "text": "calibrationEpoch: (lane: 'vts' | 'paper', assetClass: string) => number;",
+         "test": false,
+         "try_at": null,
+         "stop": "INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)"
+        },
+        {
+         "ref": "server/services/excursion/excursion-job.ts:436",
+         "text": "const epoch = io.calibrationEpoch(c.lane, c.assetClass);",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "write",
+          "at": "server/services/excursion/excursion-job.ts:433",
+          "text_only_member_uses": {
+           "count": 12,
+           "first": [
+            "server/core/observability/entry-gate-evidence.ts:72",
+            "server/services/aj17-diagnostic-runner.ts:211",
+            "server/routes/vts.ts:321",
+            "server/routes/vts.ts:326",
+            "server/routes/vts.ts:329",
+            "server/routes/vts.ts:343",
+            "server/routes/vts.ts:366",
+            "server/routes/vts.ts:371",
+            "server/scripts/b-xstock-bar-availability-capacity-gate.ts:875",
+            "server/scripts/b70-table-export.ts:107",
+            "server/services/data-archive/partition-exporter.ts:236",
+            "server/services/data-archive/partition-exporter.ts:374"
+           ]
+          },
+          "callers": [
+           {
+            "ref": "server/services/excursion/excursion-job.ts:386",
+            "text": "await write(io, exec, result, c, { fillAtMs: d.fillAtMs, fillBasis: d.fillBasis }, refusedResult(d.reason), now);",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "runExcursionJob",
+             "at": "server/services/excursion/excursion-job.ts:348",
+             "text_only_member_uses": {
+              "count": 0,
+              "first": []
+             },
+             "callers": [
+              {
+               "ref": "server/services/excursion/excursion-cron.ts:57",
+               "text": "const result = await runExcursionJob({",
+               "test": false,
+               "via": "alias at server/services/excursion/excursion-cron.ts:52",
+               "try_at": null,
+               "up": {
+                "fn": "run",
+                "at": "server/services/excursion/excursion-cron.ts:51",
+                "text_only_member_uses": {
+                 "skipped": "name under 4 chars"
+                },
+                "callers": [
+                 {
+                  "ref": "server/services/cron-registry.ts:89",
+                  "text": "run: (context: CronScheduledRunContext) => Promise<CronJobRunResult | void>;",
+                  "test": false,
+                  "try_at": null,
+                  "stop": "INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)"
+                 },
+                 {
+                  "ref": "server/services/cron-occurrence-runner.ts:861",
+                  "text": "resultMeta = (await recovery.run({",
+                  "test": false,
+                  "try_at": "server/services/cron-occurrence-runner.ts:860",
+                  "stop": "INSIDE TRY WITH CATCH at server/services/cron-occurrence-runner.ts:860: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                 },
+                 {
+                  "ref": "server/jobs/formula-auto-audit.ts:235",
+                  "text": "run: async () => {",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "registerFormulaAuditJob",
+                   "at": "server/jobs/formula-auto-audit.ts:212",
+                   "text_only_member_uses": {
+                    "count": 0,
+                    "first": []
+                   },
+                   "callers": [
+                    {
+                     "ref": "server/index.ts:803",
+                     "text": "await registerFormulaAuditJob();",
+                     "test": false,
+                     "via": "alias at server/index.ts:798",
+                     "try_at": "server/index.ts:784",
+                     "stop": "INSIDE TRY WITH CATCH at server/index.ts:784: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                    }
+                   ]
+                  }
+                 },
+                 {
+                  "ref": "server/jobs/feed-integrity-auto-check.ts:321",
+                  "text": "run: async () => {",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "initFeedIntegrityAutoCheck",
+                   "at": "server/jobs/feed-integrity-auto-check.ts:278",
+                   "text_only_member_uses": {
+                    "count": 0,
+                    "first": []
+                   },
+                   "callers": [
+                    {
+                     "ref": "server/jobs/feed-integrity-auto-check.ts:383",
+                     "text": "await initFeedIntegrityAutoCheck();",
+                     "test": false,
+                     "try_at": null,
+                     "up": {
+                      "fn": "registerFeedIntegrityJob",
+                      "at": "server/jobs/feed-integrity-auto-check.ts:382",
+                      "text_only_member_uses": {
+                       "count": 0,
+                       "first": []
+                      },
+                      "callers": [
+                       {
+                        "ref": "server/index.ts:804",
+                        "text": "await registerFeedIntegrityJob();",
+                        "test": false,
+                        "via": "alias at server/index.ts:799",
+                        "try_at": "server/index.ts:784",
+                        "stop": "INSIDE TRY WITH CATCH at server/index.ts:784: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                       }
+                      ]
+                     }
+                    }
+                   ]
+                  }
+                 },
+                 {
+                  "ref": "server/services/xstock-universe-cron.ts:51",
+                  "text": "run: async () => {",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "registerXstockUniverseCron",
+                   "at": "server/services/xstock-universe-cron.ts:29",
+                   "text_only_member_uses": {
+                    "count": 0,
+                    "first": []
+                   },
+                   "callers": [
+                    {
+                     "ref": "server/index.ts:113",
+                     "text": "await registerXstockUniverseCron();",
+                     "test": false,
+                     "via": "alias at server/index.ts:112",
+                     "try_at": null,
+                     "stop": "TOP LEVEL: module load or registration"
+                    }
+                   ]
+                  }
+                 },
+                 {
+                  "ref": "server/services/xstock-qd-probe-cron.ts:86",
+                  "text": "run: async (context) => {",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "registerXstockQdProbeCron",
+                   "at": "server/services/xstock-qd-probe-cron.ts:53",
+                   "text_only_member_uses": {
+                    "count": 0,
+                    "first": []
+                   },
+                   "callers": [
+                    {
+                     "ref": "server/index.ts:128",
+                     "text": "await registerXstockQdProbeCron();",
+                     "test": false,
+                     "via": "alias at server/index.ts:127",
+                     "try_at": "server/index.ts:126",
+                     "stop": "TOP LEVEL: module load or registration"
+                    }
+                   ]
+                  }
+                 },
+                 {
+                  "ref": "server/services/crypto-universe-refresh-cron.ts:53",
+                  "text": "run: async (ctx) => {",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "registerCryptoUniverseRefreshCron",
+                   "at": "server/services/crypto-universe-refresh-cron.ts:32",
+                   "text_only_member_uses": {
+                    "count": 0,
+                    "first": []
+                   },
+                   "callers": [
+                    {
+                     "ref": "server/tests/unit/b-universe-refresh-acts-refresh.test.ts:514",
+                     "text": "await cronMod.registerCryptoUniverseRefreshCron();",
+                     "test": true,
+                     "try_at": null,
+                     "stop": "TEST FILE (listed, not walked)"
+                    },
+                    {
+                     "ref": "server/startup/passive-archive-bootstrap.ts:293",
+                     "text": ".then(() => registerCryptoUniverseRefreshCron())",
+                     "test": false,
+                     "try_at": null,
+                     "up": {
+                      "fn": "anonymous function passed to startCryptoSpotArchiver()\r\n        .catch(err => {\r\n          console.error('[B7",
+                      "at": "server/startup/passive-archive-bootstrap.ts:293",
+                      "stop": "ANONYMOUS: no name to search; the reader walks it"
+                     }
+                    }
+                   ]
+                  }
+                 },
+                 {
+                  "ref": "server/services/awareness-scheduler.ts:49",
+                  "text": "run: async () => {",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "initializeAwarenessScheduler",
+                   "at": "server/services/awareness-scheduler.ts:26",
+                   "text_only_member_uses": {
+                    "count": 0,
+                    "first": []
+                   },
+                   "callers": [
+                    {
+                     "ref": "server/index.ts:1611",
+                     "text": "await initializeAwarenessScheduler();",
+                     "test": false,
+                     "via": "alias at server/index.ts:1610",
+                     "try_at": "server/index.ts:1609",
+                     "stop": "INSIDE TRY WITH CATCH at server/index.ts:1609: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                    }
+                   ]
+                  }
+                 },
+                 {
+                  "ref": "server/services/awareness-scheduler.ts:69",
+                  "text": "run: async () => {",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "initializeAwarenessScheduler",
+                   "at": "server/services/awareness-scheduler.ts:26",
+                   "stop": "SEEN: expanded earlier at server/services/awareness-scheduler.ts:26"
+                  }
+                 },
+                 {
+                  "ref": "server/scripts/b-cron-missed-catchup-harness.ts:69",
+                  "text": "run: async (context) => {",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "registerSynthetic",
+                   "at": "server/scripts/b-cron-missed-catchup-harness.ts:55",
+                   "text_only_member_uses": {
+                    "count": 0,
+                    "first": []
+                   },
+                   "callers": [
+                    {
+                     "ref": "server/scripts/b-cron-missed-catchup-harness.ts:117",
+                     "text": "registerSynthetic(job, job === oldJob ? 'xstock_qd_probe_cron' : 'formula_audit_cron', async (at) => record(job, at));",
+                     "test": false,
+                     "try_at": null,
+                     "up": {
+                      "fn": "runCronMissedCatchupHarness",
+                      "at": "server/scripts/b-cron-missed-catchup-harness.ts:86",
+                      "text_only_member_uses": {
+                       "count": 0,
+                       "first": []
+                      },
+                      "callers": [
+                       {
+                        "ref": "server/scripts/b-cron-missed-catchup-harness.ts:339",
+                        "text": "runCronMissedCatchupHarness(process.argv.slice(2))",
+                        "test": false,
+                        "try_at": null,
+                        "stop": "TOP LEVEL: module load or registration"
+                       }
+                      ]
+                     }
+                    },
+                    {
+                     "ref": "server/scripts/b-cron-missed-catchup-harness.ts:119",
+                     "text": "registerSynthetic(failureJob, 'formula_audit_cron', async (at) => {",
+                     "test": false,
+                     "try_at": null,
+                     "up": {
+                      "fn": "runCronMissedCatchupHarness",
+                      "at": "server/scripts/b-cron-missed-catchup-harness.ts:86",
+                      "stop": "SEEN: expanded earlier at server/scripts/b-cron-missed-catchup-harness.ts:86"
+                     }
+                    },
+                    {
+                     "ref": "server/scripts/b-cron-missed-catchup-harness.ts:124",
+                     "text": "registerSynthetic(laneJob, 'formula_audit_cron', async () => {",
+                     "test": false,
+                     "try_at": null,
+                     "up": {
+                      "fn": "runCronMissedCatchupHarness",
+                      "at": "server/scripts/b-cron-missed-catchup-harness.ts:86",
+                      "stop": "SEEN: expanded earlier at server/scripts/b-cron-missed-catchup-harness.ts:86"
+                     }
+                    }
+                   ]
+                  }
+                 },
+                 {
+                  "ref": "server/tests/unit/b-cron-missed-catchup.test.ts:274",
+                  "text": "recovery: { policyKey, run, beforeRun },",
+                  "test": true,
+                  "try_at": null,
+                  "stop": "TEST FILE (listed, not walked)"
+                 }
+                ]
+               }
+              },
+              {
+               "ref": "server/tests/unit/b-excursion-record-job.test.ts:186",
+               "text": "const r = await runExcursionJob(db.io, { deadlineMs: NOW + 5 * MIN });",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              },
+              {
+               "ref": "server/tests/unit/b-excursion-record-job.test.ts:201",
+               "text": "const r = await runExcursionJob(db.io, { deadlineMs: NOW + 5 * MIN });",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              },
+              {
+               "ref": "server/tests/unit/b-excursion-record-job.test.ts:214",
+               "text": "const r = await runExcursionJob(db.io, { deadlineMs: NOW });",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              },
+              {
+               "ref": "server/tests/unit/b-excursion-record-job.test.ts:223",
+               "text": "await runExcursionJob(db.io, { deadlineMs: NOW + 5 * MIN });",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              },
+              {
+               "ref": "server/tests/unit/b-excursion-record-job.test.ts:246",
+               "text": "const r = await runExcursionJob(db.io, { deadlineMs: NOW + 5 * MIN });",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              },
+              {
+               "ref": "server/tests/unit/b-excursion-record-job.test.ts:263",
+               "text": "const r = await runExcursionJob(db.io, { deadlineMs: NOW + 5 * MIN });",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              }
+             ]
+            }
+           },
+           {
+            "ref": "server/services/excursion/excursion-job.ts:408",
+            "text": "await write(io, exec, result, c, { fillAtMs: null, fillBasis: 'bar_through_limit' }, refusedResult('fill_time_unrecoverable'), now);",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "runExcursionJob",
+             "at": "server/services/excursion/excursion-job.ts:348",
+             "stop": "SEEN: expanded earlier at server/services/excursion/excursion-job.ts:348"
+            }
+           },
+           {
+            "ref": "server/services/excursion/excursion-job.ts:427",
+            "text": "await write(io, exec, result, c, { fillAtMs: fill, fillBasis: d.fillBasis }, res, now);",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "runExcursionJob",
+             "at": "server/services/excursion/excursion-job.ts:348",
+             "stop": "SEEN: expanded earlier at server/services/excursion/excursion-job.ts:348"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "ref": "server/tests/unit/b-excursion-record-job.test.ts:171",
+         "text": "calibrationEpoch: () => 4,",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/storage.ts:3366",
+      "text": "const calibrationEpoch = getCalibrationEpoch(mode === 'paper' ? 'paper_sim' : 'live', trade.assetClass);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "createClosedTrade",
+       "at": "server/storage.ts:3350",
+       "text_only_member_uses": {
+        "count": 1,
+        "first": [
+         "shared/schema.ts:2114"
+        ]
+       },
+       "callers": [
+        {
+         "ref": "server/storage.ts:701",
+         "text": "createClosedTrade(mode: TradingMode, trade: ClosedTradeWrite<Omit<InsertClosedTrade, 'mode' | 'calibrationEpoch'>>): Promise<ClosedTrade>;",
+         "test": false,
+         "try_at": null,
+         "stop": "INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)"
+        },
+        {
+         "ref": "server/services/active-execution-engine.ts:8682",
+         "text": "const trade = await storage.createClosedTrade(this.mode, {",
+         "test": false,
+         "try_at": "server/services/active-execution-engine.ts:8578",
+         "stop": "INSIDE TRY WITH CATCH at server/services/active-execution-engine.ts:8578: that handler decides (if the call is awaited or synchronous); the reader reads it"
+        },
+        {
+         "ref": "server/tests/integration/b-vts-rest-deadline-paper-maker-db.test.ts:32",
+         "text": "insertTrade: (id: string) => ReturnType<typeof storage.createClosedTrade>,",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/integration/b-vts-rest-deadline-paper-maker-db.test.ts:40",
+         "text": "const insertTrade = (id: string) => storage.createClosedTrade('paper', {",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b-epoch-parity-fence-writers.test.ts:76",
+         "text": "await storage.createClosedTrade('paper', TRADE);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b-epoch-parity-fence-writers.test.ts:79",
+         "text": "await storage.createClosedTrade('live', TRADE);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b-epoch-parity-fence-writers.test.ts:85",
+         "text": "await expect(storage.createClosedTrade('paper', TRADE)).rejects.toThrow(/not warm/);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b-epoch-parity-fence-writers.test.ts:91",
+         "text": "await storage.createClosedTrade('paper', { ...(TRADE as object), calibrationEpoch: 77 } as never);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/services/data-archive/refusal-capture.ts:261",
+      "text": "return getCalibrationEpoch(mode, assetClass);",
+      "test": false,
+      "try_at": "server/services/data-archive/refusal-capture.ts:260",
+      "stop": "INSIDE TRY WITH CATCH at server/services/data-archive/refusal-capture.ts:260: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     },
+     {
+      "ref": "server/services/vts-trade-persistence.ts:71",
+      "text": "return { calibrationEpoch: getCalibrationEpoch(policy.resolve, trade.assetClass), calibrationSource: policy.resolve };",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "resolveVtsEpochStamp",
+       "at": "server/services/vts-trade-persistence.ts:66",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/services/vts-trade-persistence.ts:189",
+         "text": "const stamp = resolveVtsEpochStamp(trade, policy);",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "insertOpenTrade",
+          "at": "server/services/vts-trade-persistence.ts:185",
+          "text_only_member_uses": {
+           "count": 0,
+           "first": []
+          },
+          "callers": [
+           {
+            "ref": "server/services/vts-runner.ts:1208",
+            "text": "const shadowStamp = await insertOpenTrade(shadowTrade as any, { resolve: tradingModeToRunMode(input.mode) });",
+            "test": false,
+            "via": "alias at server/services/vts-runner.ts:1207",
+            "try_at": "server/services/vts-runner.ts:1199",
+            "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:1199: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/vts-runner.ts:2738",
+            "text": "const stamp = await insertOpenTrade(openTrade as any, { resolve: 'vts' }); // B-EPOCH-PARITY-FENCE P6.4",
+            "test": false,
+            "via": "alias at server/services/vts-runner.ts:1207",
+            "try_at": "server/services/vts-runner.ts:2736",
+            "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:2736: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/vts-runner.ts:5411",
+            "text": "const stamp = await insertOpenTrade(openTrade as any, { resolve: 'vts' }); // B-EPOCH-PARITY-FENCE P6.4",
+            "test": false,
+            "via": "alias at server/services/vts-runner.ts:1207",
+            "try_at": "server/services/vts-runner.ts:5409",
+            "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:5409: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/vts-runner.ts:5565",
+            "text": "const twinStamp = await insertOpenTrade(twinTrade as any, { resolve: 'vts' });",
+            "test": false,
+            "via": "alias at server/services/vts-runner.ts:1207",
+            "try_at": "server/services/vts-runner.ts:5483",
+            "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:5483: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/vts-runner.ts:2738",
+            "text": "const stamp = await insertOpenTrade(openTrade as any, { resolve: 'vts' }); // B-EPOCH-PARITY-FENCE P6.4",
+            "test": false,
+            "via": "alias at server/services/vts-runner.ts:2737",
+            "try_at": "server/services/vts-runner.ts:2736",
+            "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:2736: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/vts-runner.ts:5411",
+            "text": "const stamp = await insertOpenTrade(openTrade as any, { resolve: 'vts' }); // B-EPOCH-PARITY-FENCE P6.4",
+            "test": false,
+            "via": "alias at server/services/vts-runner.ts:2737",
+            "try_at": "server/services/vts-runner.ts:5409",
+            "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:5409: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/vts-runner.ts:5565",
+            "text": "const twinStamp = await insertOpenTrade(twinTrade as any, { resolve: 'vts' });",
+            "test": false,
+            "via": "alias at server/services/vts-runner.ts:2737",
+            "try_at": "server/services/vts-runner.ts:5483",
+            "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:5483: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/vts-runner.ts:5411",
+            "text": "const stamp = await insertOpenTrade(openTrade as any, { resolve: 'vts' }); // B-EPOCH-PARITY-FENCE P6.4",
+            "test": false,
+            "via": "alias at server/services/vts-runner.ts:5410",
+            "try_at": "server/services/vts-runner.ts:5409",
+            "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:5409: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/vts-runner.ts:5565",
+            "text": "const twinStamp = await insertOpenTrade(twinTrade as any, { resolve: 'vts' });",
+            "test": false,
+            "via": "alias at server/services/vts-runner.ts:5410",
+            "try_at": "server/services/vts-runner.ts:5483",
+            "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:5483: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/vts-runner.ts:5565",
+            "text": "const twinStamp = await insertOpenTrade(twinTrade as any, { resolve: 'vts' });",
+            "test": false,
+            "via": "alias at server/services/vts-runner.ts:5562",
+            "try_at": "server/services/vts-runner.ts:5483",
+            "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:5483: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/vts-trade-persistence.ts:513",
+            "text": "await insertOpenTrade(corrected, {",
+            "test": false,
+            "try_at": "server/services/vts-trade-persistence.ts:510",
+            "stop": "INSIDE TRY WITH CATCH at server/services/vts-trade-persistence.ts:510: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/tests/unit/b-epoch-parity-fence-vts-policy.test.ts:168",
+            "text": "await expect(insertOpenTrade(trade, policy as never)).rejects.toThrow(msg);",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b79-0g-vts-trade-persistence.test.ts:89",
+            "text": "const stamp = await insertOpenTrade(trade, { carry: { epoch: 2, source: 'vts' } });",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/reorg-b4-shadow-table-isolation.test.ts:130",
+            "text": "await insertOpenTrade(shadowRecord, { carry: { epoch: 1, source: 'paper_sim' } });",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           }
+          ]
+         }
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/tests/unit/b-epoch-parity-fence-resolver.test.ts:65",
+      "text": "expect(getCalibrationEpoch('paper_sim')).toBe(3);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-epoch-parity-fence-resolver.test.ts:70",
+      "text": "expect(() => getCalibrationEpoch('paper_sim')).toThrow(/whole-number, >= 1.*No fallback/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-epoch-parity-fence-resolver.test.ts:80",
+      "text": "expect(getCalibrationEpoch('vts')).toBe(2);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-epoch-parity-fence-resolver.test.ts:81",
+      "text": "expect(() => getCalibrationEpoch('vts', 'xstock_spot')).toThrow(/whole-number/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-epoch-parity-fence-resolver.test.ts:86",
+      "text": "expect(() => getCalibrationEpoch('paper_sim')).toThrow(/source='paper_sim'/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-epoch-parity-fence-resolver.test.ts:91",
+      "text": "expect(() => getCalibrationEpoch('paper_sim')).toThrow(/not warm/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  }
+ ]
+}
