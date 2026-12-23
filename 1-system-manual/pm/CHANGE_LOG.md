@@ -1573,3 +1573,4 @@
 | 2026-12-23T14:20Z | decision | One-off holiday preparation for Dec 25 and Jan 1; note HOLIDAY_NOTE_2026-12.md; all four sessions acked | KD-262 | - |
 | 2026-12-23T14:34Z | decision | Token Watch P10 test may make four copies, about 4.2 GB; corrects the size given for KD-261 | KD-263 | - |
 | 2026-12-23T15:27Z | plan | KD-183 drill taken off Dec 24, which goes to the first staging release; next Dec 28, then Jan 5 (Jan 5 pending Langston) | 1585317754469228554, slot-check 20261223T152350Z_CC-C | - |
+| 2026-12-23T15:38Z | plan | KD-183 drill dates final: Dec 28, Jan 4, Jan 5, first pass ends it; Dec 24 off | 1585320395102355478, 1585320536836280472 | - |
