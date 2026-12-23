@@ -89,6 +89,31 @@ The frozen definition is brief r3 (upheld `1585239647045296221`) plus brief r4. 
 
 **Any further change to the definition re-reads every settled chunk, not only the remaining ones.**
 
+## 5. Remediation pass over T1-T3: the guard question (registered 2026-12-23, before the pass starts)
+
+**This is remediation outside the P-4 sample.** Its results move the widening count in neither direction. Scope as corrected by Langston (`1585385943928676553`).
+
+**Why.** T1-T3 settled before Langston's 13:39Z wording added the `guard-unreachable` field. The whole re-read of T4+T5 (`OBJ4_T45_REREAD.md`, `17e75fec9`) moved 11 of 38 rows to it, and every one of the 11 had been recorded as ABSORBED, PARTIAL or NOT ABSORBED.
+
+**Population, defined by the error, not the label.** Every T1-T3 row whose verdict asserts the throw can fire, i.e. ABSORBED, PARTIAL or NOT ABSORBED. Enumerated at `17e75fec9` from the three settled files by the first verdict-valued cell in each row, first row per id. That reading agrees with Langston's census at `bb2f8f31e`: 57 rows, 24 UNREACHED-ASSERTED, 30 ABSORBED, 3 NOT ABSORBED, 0 PARTIAL. **33 rows:**
+- T1: U1.
+- T2: U24 U26 U27 U29 U30 U32 U34 U35 U36 U38 U40 U41 U42 U44 U47 U49.
+- T3: U52 U53 U54 U55 U56 U57 U61 U62 U63 U65 U68 U69 U70 U83 U84 U85.
+
+4 of the 33 were third-read in the sample and matched (U26, U47, U65, U68).
+
+**Excluded:** the 24 UNREACHED-ASSERTED rows. Those already concede the throw is unreachable, so a wrong field there refines a verdict rather than reversing it, and changes no fix-on-find consequence.
+
+**The question, per row.** Does the function have non-test callers, every one of which fixes the guarded value (a literal, a const, a check upstream with nothing rewriting it in between)? If yes, the verdict becomes `UNREACHED-ASSERTED / guard-unreachable: <value>`, with the distance and the reason nothing in between rewrites it. The pass also checks each script leg for a non-zero exit under the 13:39Z exit clause, because the T4/T5 re-read found two rows (U174, U176) that the exit sweep had missed.
+
+**Reader.** One claim-only reader, given the 33 sites, the brief and the pin, and not the settled records. OLD re-derives every disagreement at the pin.
+
+**Consequence, fixed now.** The pass is exhaustive on its own question, so there is no widening rule and nothing behind it. Each find is re-classed in place in its settled file, with the losing reading kept, as in T4/T5.
+
+**Residual to state at close.** The non-guard record quality of T1-T3 rests on six sampled rows with 0 errors. That is thin, and it is reported as thin, not as a clean bill.
+
+**Counts.** Langston found that the chunk tables do not parse by column position. T3's header does not match its schema, T5-T8 rows split on escaped pipes, and there are repeated-id continuation rows. So no OBJ-4 count is published at Step 10/11 except from one normalised enumeration: single schema, escaped pipes, no repeated-id rows. Disposition: folded into this batch's Step 2.
+
 ## Housekeeping
 
 Every OBJ-4 chunk commit carries `B-MECHANICS-AUDIT OBJ-4` at the start of its subject. The brief has been committed in the repo since chunk T1 (`2d251e2ed`), at `Batch Completion/B_MECHANICS_AUDIT_EVIDENCE/OBJ4_CHUNKS/OBJ4_ABSORB_BRIEF.md`.
