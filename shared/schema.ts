@@ -361,31 +361,8 @@ export const tradingSettings = pgTable("trading_settings", {
   uniqueUserId: uniqueIndex("trading_settings_user_id_idx").on(table.userId),
 }));
 
-// Guardrails (mode-isolated risk parameters) - GLOBAL per mode
-export const guardrails = pgTable("guardrails", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  mode: tradingModeEnum("mode").notNull(),
-  maxDailyLoss: decimal("max_daily_loss", { precision: 10, scale: 2 }).default("1000.00"),
-  maxDrawdown: decimal("max_drawdown", { precision: 5, scale: 2 }).default("10.00"),
-  maxPositionSize: decimal("max_position_size", { precision: 10, scale: 2 }).default("5000.00"),
-  maxOpenPositions: integer("max_open_positions").default(5),
-  riskPerTrade: decimal("risk_per_trade", { precision: 5, scale: 2 }).default("1.5"),
-  maxRequiredCapital: decimal("max_required_capital", { precision: 12, scale: 2 }).default("100000.00"),
-  maxRiskPerTradeLimit: decimal("max_risk_per_trade_limit", { precision: 10, scale: 2 }).default("1000.00"),
-  aiCanAdjust: boolean("ai_can_adjust").default(false),
-  
-  // Phase 27.F.14: Execution Rhythm Controls
-  cooldownMinutes: integer("cooldown_minutes").default(15), // Symbol cooldown period in minutes (0-90)
-  
-  // Phase 27.F.14.MICRO: Micro-Execution Loop Controls
-  microLoopInterval: integer("micro_loop_interval").default(8), // Micro-loop interval in seconds (5-15)
-  priceDeltaTrigger: decimal("price_delta_trigger", { precision: 5, scale: 2 }).default("0.30"), // Minimum % price change to trigger micro-check (0.20-0.60)
-  
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
-}, (table) => ({
-  uniqueMode: uniqueIndex("guardrails_mode_idx").on(table.mode),
-}));
+// P19-B6.10 (rule 18; DELETED_COMPONENTS_LOG 2026-12-23): the legacy `guardrails` table definition is
+// DELETED with the table (migration 2026-12-23-p19-b6-10-retire-legacy-guardrails-table.sql). guardrailsV2 below is the source.
 
 // Phase 2: Guardrails V2 (Core Four - Single Source of Truth)
 // Consolidates guardrails + trading_settings risk params into percent-based, mode-global schema
@@ -2700,19 +2677,6 @@ export const insertTradingSettingsSchema = createInsertSchema(tradingSettings).o
   portfolioValue: z.union([z.string(), z.number()]).transform(val => String(val)).optional(),
 });
 
-export const insertGuardrailsSchema = createInsertSchema(guardrails).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-}).extend({
-  maxDailyLoss: z.union([z.string(), z.number()]).transform(val => String(val)).optional(),
-  maxDrawdown: z.union([z.string(), z.number()]).transform(val => String(val)).optional(),
-  maxPositionSize: z.union([z.string(), z.number()]).transform(val => String(val)).optional(),
-  riskPerTrade: z.union([z.string(), z.number()]).transform(val => String(val)).optional(),
-  maxRequiredCapital: z.union([z.string(), z.number()]).transform(val => String(val)).optional(),
-  maxRiskPerTradeLimit: z.union([z.string(), z.number()]).transform(val => String(val)).optional(),
-});
-
 // Phase 2: Guardrails V2 Insert Schema
 export const insertGuardrailsV2Schema = createInsertSchema(guardrailsV2).omit({
   id: true,
@@ -3074,9 +3038,6 @@ export type User = typeof users.$inferSelect;
 
 export type InsertTradingSettings = z.infer<typeof insertTradingSettingsSchema>;
 export type TradingSettings = typeof tradingSettings.$inferSelect;
-
-export type InsertGuardrails = z.infer<typeof insertGuardrailsSchema>;
-export type Guardrails = typeof guardrails.$inferSelect;
 
 // Phase 2: Guardrails V2 Types
 export type InsertGuardrailsV2 = z.infer<typeof insertGuardrailsV2Schema>;

@@ -1,0 +1,10 @@
+// ARCHIVED by P19-B6.10 (rule 18) from server/storage.ts at origin/migration/aws-supabase 27ad1345f. Not compilable; git history is authoritative.
+  // [9.7] Guardrails methods - DEPRECATED
+  // Legacy guardrails table is obsolete. Use getGuardrailsV2() instead.
+  // P19-B8.2: the zero-caller getGuardrails + getGuardrailsLegacy accessors were
+  // DELETED (rule 18; DELETED_COMPONENTS_LOG 2026-07-05). upsertGuardrails is
+  // INTENTIONALLY RETAINED — it still has ONE live caller (routes.ts legacy
+  // guardrails route; the intent-executor caller went in B-SIZING-DEC-RESTORE 2e) that throws at
+  // runtime today; that PAIR is B6.10's guardrails-v1 retirement work (RUNNING_ISSUES #436).
+  /** @deprecated [9.7] Use upsertGuardrailsV2() instead. This method throws an error. */
+  upsertGuardrails(data: Omit<InsertGuardrails, 'userId'> & { lastUpdatedBy?: string }): Promise<Guardrails>;

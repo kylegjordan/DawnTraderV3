@@ -1,0 +1,50 @@
+{
+  "ref": "27ad1345ff5048b67ef6380254e23bf37c15e2f0",
+  "server": "17.5",
+  "scenarios": {
+    "A_pass": {
+      "search_path": "public",
+      "seeded": {
+        "guardrails_v2": 2,
+        "goals_presets": 10,
+        "guardrails": 2
+      },
+      "restored_rows": 2,
+      "view_rows": [
+        {
+          "mode": "live",
+          "max_daily_loss": "1000.00",
+          "max_drawdown": "10.00",
+          "max_position_size": "1158.09",
+          "legacy_risk_pct": "0.53",
+          "legacy_cooldown": 15,
+          "legacy_positions": 5,
+          "legacy_ai_adjust": false
+        },
+        {
+          "mode": "paper",
+          "max_daily_loss": "150.00",
+          "max_drawdown": "10.00",
+          "max_position_size": "10.00",
+          "legacy_risk_pct": "0.53",
+          "legacy_cooldown": 7,
+          "legacy_positions": 5,
+          "legacy_ai_adjust": false
+        }
+      ],
+      "migrations_left": 0
+    },
+    "B_order_control": {
+      "error": "relation \"guardrails\" does not exist",
+      "view_absent": true,
+      "rollback_atomic": true
+    },
+    "C_guard_controls": {
+      "view_refusal": "P19-B6.10 D refused: 1 view(s) depend on public.guardrails",
+      "fk_refusal": "P19-B6.10 D refused: 1 foreign key(s) reference public.guardrails",
+      "table_kept_on_refusal": true,
+      "drops_when_clear": true
+    }
+  },
+  "result": "PASS"
+}

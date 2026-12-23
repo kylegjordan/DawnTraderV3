@@ -1,0 +1,12 @@
+tbl,conname,def,contype
+_migrations,_migrations_pkey,PRIMARY KEY (name),p
+goals_presets,goals_presets_pkey,PRIMARY KEY (id),p
+guardrails,guardrails_mode_unique,UNIQUE (mode),u
+guardrails,guardrails_pkey,PRIMARY KEY (id),p
+guardrails_v2,guardrails_v2_pkey,PRIMARY KEY (id),p
+guardrails_v2,guardrails_v2_check,CHECK ((NOT (is_manual_override AND tuned_by_latti))),c
+guardrails_v2,guardrails_v2_daily_loss_kill_switch_pct_check,CHECK (((daily_loss_kill_switch_pct >= 1.00) AND (daily_loss_kill_switch_pct <= 20.00))),c
+guardrails_v2,guardrails_v2_max_position_percent_pct_range,CHECK (((max_position_percent_pct > (0)::numeric) AND (max_position_percent_pct <= (100)::numeric))),c
+guardrails_v2,guardrails_v2_max_total_exposure_pct_range,CHECK (((max_total_exposure_pct > (0)::numeric) AND (max_total_exposure_pct <= (100)::numeric))),c
+guardrails_v2,guardrails_v2_symbol_cooldown_minutes_check,CHECK ((symbol_cooldown_minutes >= 1)),c
+module_constants,module_constants_pkey,"PRIMARY KEY (module_name, exchange, asset_class, strategy, regime, constant_name)",p

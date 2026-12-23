@@ -1,0 +1,20 @@
+// ARCHIVED by P19-B6.10 (rule 18) from server/storage.ts at origin/migration/aws-supabase 27ad1345f. Not compilable; git history is authoritative.
+  // [9.7] Guardrails methods - DEPRECATED
+  // Legacy guardrails table is obsolete. Use getGuardrailsV2() instead.
+  
+  // P19-B8.2 (rule 18): getGuardrails (unconditional-throw stub) and
+  // getGuardrailsLegacy (debug read) DELETED — both grep-proven zero-caller
+  // 2026-07-05. NOTE for future sweeps: config-update-service.ts:176 and
+  // state-awareness.ts:253 declare their OWN symbols named getGuardrails —
+  // both already read guardrails_v2 ([9.7] comments) and are NOT this accessor.
+
+  /**
+   * @deprecated [9.7] Use upsertGuardrailsV2() instead. Legacy guardrails table is obsolete.
+   * This method now throws an error to prevent accidental writes.
+   * P19-B8.2: RETAINED (ONE live caller — routes.ts legacy guardrails route; the
+   * intent-executor caller was deleted in B-SIZING-DEC-RESTORE 2e — it throws at runtime today);
+   * the PAIR retires together in B6.10 (RUNNING_ISSUES #436).
+   */
+  async upsertGuardrails(data: Omit<InsertGuardrails, 'userId'> & { lastUpdatedBy?: string }): Promise<Guardrails> {
+    throw new Error('[9.7] Deprecated: Legacy guardrails update blocked – use guardrails_v2 instead.');
+  }

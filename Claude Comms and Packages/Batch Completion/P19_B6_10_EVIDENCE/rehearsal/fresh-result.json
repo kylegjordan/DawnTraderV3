@@ -1,0 +1,27 @@
+{
+  "ref": "27ad1345ff5048b67ef6380254e23bf37c15e2f0",
+  "manifest_files": 246,
+  "applied": 246,
+  "stubs": [
+    "role anon",
+    "role authenticated",
+    "role service_role",
+    "role authenticator",
+    "role dt_reader",
+    "role supabase_admin"
+  ],
+  "result": "PASS",
+  "server": "17.5",
+  "skipped": 66,
+  "search_path": "public",
+  "guardrails_rows_fresh": 0,
+  "fresh_seed_guardrails": null,
+  "view_rows": [],
+  "guardrails_v2_rows_fresh": 0,
+  "view_exists": true,
+  "guardrails_rows_after_d_rollback": 2,
+  "migrations_rolled_back_absent": true,
+  "vector_stand_ins": [
+    "2026-04-22-initial-schema.sql: 4"
+  ]
+}

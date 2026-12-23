@@ -1,0 +1,63 @@
+table_name,ordinal_position,column_name,ftype,is_nullable,column_default
+_migrations,1,name,text,NO,
+_migrations,2,applied_at,timestamp with time zone,NO,now()
+_migrations,3,checksum,text,YES,
+goals_presets,1,id,character varying,NO,gen_random_uuid()
+goals_presets,2,mode,trading_mode,NO,
+goals_presets,3,name,goals_preset_name,NO,
+goals_presets,5,daily_loss_kill_switch_pct,"numeric(5,2)",NO,
+goals_presets,6,symbol_cooldown_minutes,integer,NO,
+goals_presets,8,trades_per_day_est,"numeric(5,2)",NO,
+goals_presets,9,target_daily_avg_earning_pct,"numeric(5,2)",NO,
+goals_presets,10,is_active,boolean,NO,false
+goals_presets,11,created_at,timestamp with time zone,YES,now()
+goals_presets,12,updated_at,timestamp with time zone,YES,now()
+goals_presets,13,last_adjusted_at,timestamp with time zone,YES,
+goals_presets,14,learning_active,boolean,NO,false
+guardrails,1,id,character varying,NO,gen_random_uuid()
+guardrails,2,mode,trading_mode,NO,
+guardrails,3,max_daily_loss,"numeric(10,2)",YES,1000.00
+guardrails,4,max_drawdown,"numeric(5,2)",YES,10.00
+guardrails,5,max_position_size,"numeric(10,2)",YES,5000.00
+guardrails,6,max_open_positions,integer,YES,5
+guardrails,7,risk_per_trade,"numeric(5,2)",YES,1.5
+guardrails,8,ai_can_adjust,boolean,YES,false
+guardrails,9,created_at,timestamp with time zone,YES,now()
+guardrails,10,updated_at,timestamp with time zone,YES,now()
+guardrails,11,max_required_capital,"numeric(12,2)",YES,100000.00
+guardrails,12,max_risk_per_trade_limit,"numeric(10,2)",YES,1000.00
+guardrails,13,last_updated_by,character varying,YES,
+guardrails,14,cooldown_minutes,integer,YES,15
+guardrails,15,micro_loop_interval,integer,YES,8
+guardrails,16,price_delta_trigger,"numeric(5,2)",YES,0.30
+guardrails_v2,1,id,character varying,NO,gen_random_uuid()
+guardrails_v2,2,mode,trading_mode,NO,
+guardrails_v2,4,symbol_cooldown_minutes,integer,NO,15
+guardrails_v2,6,daily_loss_kill_switch_pct,"numeric(5,2)",NO,7.00
+guardrails_v2,7,is_manual_override,boolean,NO,false
+guardrails_v2,8,tuned_by_latti,boolean,NO,true
+guardrails_v2,9,last_updated,timestamp with time zone,YES,now()
+guardrails_v2,10,locked_by_user,jsonb,YES,'{}'::jsonb
+guardrails_v2,11,kill_switch_tripped,boolean,NO,false
+guardrails_v2,12,kill_switch_reason,text,YES,
+guardrails_v2,13,kill_switch_tripped_at,timestamp with time zone,YES,
+guardrails_v2,14,managed_by_lottie,boolean,NO,true
+guardrails_v2,15,manual_override_enabled,boolean,NO,false
+guardrails_v2,16,last_updated_by,character varying(255),YES,
+guardrails_v2,17,universe_profile,character varying(50),NO,'TOP_100'::character varying
+guardrails_v2,18,max_position_percent_pct,"numeric(5,2)",NO,30.00
+guardrails_v2,19,low_price_min_stop_atr_mult,"numeric(6,3)",NO,3.000
+guardrails_v2,20,low_price_min_position_notional,"numeric(12,2)",NO,25.00
+guardrails_v2,21,low_price_threshold,"numeric(10,4)",NO,0.5000
+guardrails_v2,22,max_total_exposure_pct,"numeric(5,2)",NO,25.00
+guardrails_v2,23,daily_loss_warning1_pct,"numeric(5,2)",NO,50.00
+guardrails_v2,24,daily_loss_warning2_pct,"numeric(5,2)",NO,75.00
+module_constants,1,module_name,text,NO,
+module_constants,2,exchange,text,NO,'*'::text
+module_constants,3,asset_class,text,NO,'*'::text
+module_constants,4,strategy,text,NO,'*'::text
+module_constants,5,regime,text,NO,'*'::text
+module_constants,6,constant_name,text,NO,
+module_constants,7,value,jsonb,NO,
+module_constants,8,updated_at,timestamp with time zone,NO,now()
+module_constants,9,updated_by,text,YES,

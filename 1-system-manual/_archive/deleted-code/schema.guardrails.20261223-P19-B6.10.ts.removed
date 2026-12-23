@@ -1,0 +1,26 @@
+// ARCHIVED by P19-B6.10 (rule 18) from shared/schema.ts at origin/migration/aws-supabase 27ad1345f. Not compilable; git history is authoritative.
+// Guardrails (mode-isolated risk parameters) - GLOBAL per mode
+export const guardrails = pgTable("guardrails", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  mode: tradingModeEnum("mode").notNull(),
+  maxDailyLoss: decimal("max_daily_loss", { precision: 10, scale: 2 }).default("1000.00"),
+  maxDrawdown: decimal("max_drawdown", { precision: 5, scale: 2 }).default("10.00"),
+  maxPositionSize: decimal("max_position_size", { precision: 10, scale: 2 }).default("5000.00"),
+  maxOpenPositions: integer("max_open_positions").default(5),
+  riskPerTrade: decimal("risk_per_trade", { precision: 5, scale: 2 }).default("1.5"),
+  maxRequiredCapital: decimal("max_required_capital", { precision: 12, scale: 2 }).default("100000.00"),
+  maxRiskPerTradeLimit: decimal("max_risk_per_trade_limit", { precision: 10, scale: 2 }).default("1000.00"),
+  aiCanAdjust: boolean("ai_can_adjust").default(false),
+  
+  // Phase 27.F.14: Execution Rhythm Controls
+  cooldownMinutes: integer("cooldown_minutes").default(15), // Symbol cooldown period in minutes (0-90)
+  
+  // Phase 27.F.14.MICRO: Micro-Execution Loop Controls
+  microLoopInterval: integer("micro_loop_interval").default(8), // Micro-loop interval in seconds (5-15)
+  priceDeltaTrigger: decimal("price_delta_trigger", { precision: 5, scale: 2 }).default("0.30"), // Minimum % price change to trigger micro-check (0.20-0.60)
+  
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+}, (table) => ({
+  uniqueMode: uniqueIndex("guardrails_mode_idx").on(table.mode),
+}));

@@ -1,0 +1,13 @@
+// ARCHIVED by P19-B6.10 (rule 18) from shared/schema.ts at origin/migration/aws-supabase 27ad1345f. Not compilable; git history is authoritative.
+export const insertGuardrailsSchema = createInsertSchema(guardrails).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  maxDailyLoss: z.union([z.string(), z.number()]).transform(val => String(val)).optional(),
+  maxDrawdown: z.union([z.string(), z.number()]).transform(val => String(val)).optional(),
+  maxPositionSize: z.union([z.string(), z.number()]).transform(val => String(val)).optional(),
+  riskPerTrade: z.union([z.string(), z.number()]).transform(val => String(val)).optional(),
+  maxRequiredCapital: z.union([z.string(), z.number()]).transform(val => String(val)).optional(),
+  maxRiskPerTradeLimit: z.union([z.string(), z.number()]).transform(val => String(val)).optional(),
+});

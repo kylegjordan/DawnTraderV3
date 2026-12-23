@@ -9,7 +9,6 @@ import type { TradingMode } from './lib/event-bus';
 import {
   users, 
   tradingSettings,
-  guardrails,
   guardrailsV2,
   goalsPresets,
   goalsLearningMetrics,
@@ -55,8 +54,6 @@ import {
   type InsertUser,
   type TradingSettings,
   type InsertTradingSettings,
-  type Guardrails,
-  type InsertGuardrails,
   type GuardrailsV2,
   type InsertGuardrailsV2,
   type GoalsPresets,
@@ -387,15 +384,8 @@ export interface IStorage {
   // createTradingSettings(settings: InsertTradingSettings): Promise<TradingSettings>;
   // updateTradingSettings(userId: string, updates: Partial<TradingSettings>): Promise<TradingSettings>;
 
-  // [9.7] Guardrails methods - DEPRECATED
-  // Legacy guardrails table is obsolete. Use getGuardrailsV2() instead.
-  // P19-B8.2: the zero-caller getGuardrails + getGuardrailsLegacy accessors were
-  // DELETED (rule 18; DELETED_COMPONENTS_LOG 2026-07-05). upsertGuardrails is
-  // INTENTIONALLY RETAINED — it still has ONE live caller (routes.ts legacy
-  // guardrails route; the intent-executor caller went in B-SIZING-DEC-RESTORE 2e) that throws at
-  // runtime today; that PAIR is B6.10's guardrails-v1 retirement work (RUNNING_ISSUES #436).
-  /** @deprecated [9.7] Use upsertGuardrailsV2() instead. This method throws an error. */
-  upsertGuardrails(data: Omit<InsertGuardrails, 'userId'> & { lastUpdatedBy?: string }): Promise<Guardrails>;
+  // P19-B6.10 (rule 18; DELETED_COMPONENTS_LOG 2026-12-23): the throw-only upsertGuardrails is DELETED
+  // with its one caller, the legacy PUT /api/guardrails. Use upsertGuardrailsV2().
   
   // Phase 2: Guardrails V2 methods (Core Four - Single Source of Truth)
   getGuardrailsV2(params: { mode: 'live' | 'paper' }): Promise<GuardrailsV2 | null>;
@@ -1007,25 +997,10 @@ export class DatabaseStorage implements IStorage {
   //   throw new Error('Method removed');
   // }
 
-  // [9.7] Guardrails methods - DEPRECATED
-  // Legacy guardrails table is obsolete. Use getGuardrailsV2() instead.
-  
-  // P19-B8.2 (rule 18): getGuardrails (unconditional-throw stub) and
-  // getGuardrailsLegacy (debug read) DELETED — both grep-proven zero-caller
-  // 2026-07-05. NOTE for future sweeps: config-update-service.ts:176 and
-  // state-awareness.ts:253 declare their OWN symbols named getGuardrails —
-  // both already read guardrails_v2 ([9.7] comments) and are NOT this accessor.
-
-  /**
-   * @deprecated [9.7] Use upsertGuardrailsV2() instead. Legacy guardrails table is obsolete.
-   * This method now throws an error to prevent accidental writes.
-   * P19-B8.2: RETAINED (ONE live caller — routes.ts legacy guardrails route; the
-   * intent-executor caller was deleted in B-SIZING-DEC-RESTORE 2e — it throws at runtime today);
-   * the PAIR retires together in B6.10 (RUNNING_ISSUES #436).
-   */
-  async upsertGuardrails(data: Omit<InsertGuardrails, 'userId'> & { lastUpdatedBy?: string }): Promise<Guardrails> {
-    throw new Error('[9.7] Deprecated: Legacy guardrails update blocked – use guardrails_v2 instead.');
-  }
+  // P19-B6.10 (rule 18; DELETED_COMPONENTS_LOG 2026-12-23): the legacy guardrails accessors are all
+  // gone (getGuardrails + getGuardrailsLegacy in P19-B8.2, upsertGuardrails here), and so is the
+  // table. config-update-service.ts and state-awareness.ts declare their OWN getGuardrails symbols;
+  // both read guardrails_v2 and are NOT this accessor.
 
   // Phase 2: Guardrails V2 methods (Core Four - Single Source of Truth)
   async getGuardrailsV2(params: { mode: 'live' | 'paper' }): Promise<GuardrailsV2 | null> {

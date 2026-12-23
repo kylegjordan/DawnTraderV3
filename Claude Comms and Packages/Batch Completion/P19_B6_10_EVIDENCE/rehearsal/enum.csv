@@ -1,0 +1,10 @@
+typname,enumlabel
+goals_preset_name,conservative
+goals_preset_name,baseline
+goals_preset_name,optimistic
+goals_preset_name,maximum
+goals_preset_name,custom
+trading_mode,live
+trading_mode,paper
+trading_mode,passive
+trading_mode,learning

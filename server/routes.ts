@@ -23,7 +23,7 @@ import { AlertsService } from "./services/alerts-service";
 // were used in this file with no import (TS2304 "Cannot find name"). All three are defined
 // (daily-brief.ts, shared/schema.ts) — genuine missing-import errors, not dead references.
 import { dailyBriefService } from "./services/daily-brief";
-import { insertTradingSettingsSchema, insertWatchlistPairSchema, insertGuardrailsSchema, insertScreenerFiltersSchema, reasoningTrace, reasoningQueue, awarenessStateLog, ethicalPrinciple, ethicalViolationLog, crossAgentEthicsSession, clusterResultLog, tuningPolicy, tuningEvent, strategyParamSchema, semanticMemory, systemAlerts } from "@shared/schema";
+import { insertTradingSettingsSchema, insertWatchlistPairSchema, insertScreenerFiltersSchema, reasoningTrace, reasoningQueue, awarenessStateLog, ethicalPrinciple, ethicalViolationLog, crossAgentEthicsSession, clusterResultLog, tuningPolicy, tuningEvent, strategyParamSchema, semanticMemory, systemAlerts } from "@shared/schema";
 import { z } from 'zod';
 import { validateFilters, validateNoLegacyKeys, LegacyFieldError } from "../types/config";
 import { databaseMonitor } from "./services/database-monitor";
@@ -1362,148 +1362,10 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
     }
   });
 
-  // Phase 27.F.17b: Guardrails Save Fix + Cooldown Sync Hardening
-  apiRouter.put('/guardrails', authenticateToken, requireEditor, async (req: AuthenticatedRequest, res) => {
-    const requestId = `gr-${Date.now()}`;
-    try {
-      const userId = req.user!.id;
-      const mode = req.query.mode as 'live' | 'paper';
-
-      if (!mode || (mode !== 'live' && mode !== 'paper')) {
-        console.error(`[Guardrails:${requestId}] Invalid mode parameter`);
-        return res.status(400).json({ ok: false, code: 'INVALID_MODE', detail: 'Mode parameter is required and must be "live" or "paper"' });
-      }
-
-      // A2: Strict payload whitelist + coercion
-      const rawPayload = req.body;
-      const sanitizedPayload: any = { mode };
-
-      // Map camelCase from frontend to snake_case for database
-      const fieldMap = {
-        maxDailyLoss: 'maxDailyLoss',
-        maxDrawdownPct: 'maxDrawdown',
-        maxDrawdown: 'maxDrawdown',
-        riskPerTradePct: 'riskPerTrade',
-        riskPerTrade: 'riskPerTrade',
-        maxPositionSize: 'maxPositionSize',
-        maxRiskPerTradeLimit: 'maxRiskPerTradeLimit',
-        maxRequiredCapital: 'maxRequiredCapital',
-        cooldownMinutes: 'cooldownMinutes',
-        microLoopInterval: 'microLoopInterval',
-        priceDeltaTrigger: 'priceDeltaTrigger',
-        aiCanAdjust: 'aiCanAdjust'
-      };
-
-      // Type coercion - integers
-      const intFields = ['maxPositionSize', 'maxRequiredCapital', 'cooldownMinutes', 'microLoopInterval'];
-      // Type coercion - decimals
-      const decimalFields = ['maxDailyLoss', 'maxDrawdown', 'maxDrawdownPct', 'riskPerTrade', 'riskPerTradePct', 'maxRiskPerTradeLimit', 'priceDeltaTrigger'];
-
-      for (const [frontendKey, dbKey] of Object.entries(fieldMap)) {
-        if (rawPayload[frontendKey] !== undefined) {
-          let value = rawPayload[frontendKey];
-          
-          if (intFields.includes(dbKey)) {
-            value = parseInt(String(value), 10);
-            if (isNaN(value)) {
-              console.error(`[Guardrails:${requestId}] Invalid integer for ${dbKey}: ${rawPayload[frontendKey]}`);
-              return res.status(400).json({ ok: false, code: 'INVALID_TYPE', detail: `Field ${dbKey} must be an integer` });
-            }
-          } else if (decimalFields.includes(dbKey)) {
-            value = parseFloat(String(value));
-            if (isNaN(value)) {
-              console.error(`[Guardrails:${requestId}] Invalid decimal for ${dbKey}: ${rawPayload[frontendKey]}`);
-              return res.status(400).json({ ok: false, code: 'INVALID_TYPE', detail: `Field ${dbKey} must be a number` });
-            }
-            value = value.toFixed(2);
-          } else if (dbKey === 'aiCanAdjust') {
-            value = Boolean(value);
-          }
-          
-          sanitizedPayload[dbKey] = value;
-        }
-      }
-
-      console.log(`[Guardrails:${requestId}] User ${userId} updating ${mode} mode:`, sanitizedPayload);
-
-      // A3: Single transaction for save + sync
-      let guardrailsData;
-      let tuningPolicyData;
-      let cooldownValue; // Declare outside try block so it's accessible in broadcast
-      
-      try {
-        // Upsert guardrails
-        guardrailsData = await storage.upsertGuardrails(sanitizedPayload);
-        
-        // A3: Sync cooldownMinutes with Tuning Policy in same transaction
-        cooldownValue = sanitizedPayload.cooldownMinutes !== undefined 
-          ? sanitizedPayload.cooldownMinutes 
-          : guardrailsData.cooldownMinutes || 15;
-        
-        const existingPolicy = await storage.getTuningPolicy({ userId, mode });
-        if (existingPolicy) {
-          tuningPolicyData = await storage.upsertTuningPolicy({
-            ...existingPolicy,
-            cooldownMinutes: cooldownValue
-          });
-          console.log(`[Guardrails:${requestId}] [PolicySync] Cooldown unified → ${cooldownValue} minutes`);
-        } else {
-          tuningPolicyData = await storage.upsertTuningPolicy({
-            userId,
-            mode,
-            enabled: false,
-            aggressiveness: 'balanced',
-            policyVersion: 1,
-            fieldBounds: {},
-            maxStepPercent: '10.00',
-            cooldownMinutes: cooldownValue,
-            maxDailyAdjustments: 10,
-            currentCounters: { adjustmentsToday: 0, reverts: 0 }
-          });
-          console.log(`[Guardrails:${requestId}] [PolicySync] Created tuning policy with cooldown ${cooldownValue} minutes`);
-        }
-      } catch (dbError: any) {
-        console.error(`[Guardrails:${requestId}] DB Error:`, dbError.message);
-        return res.status(400).json({ 
-          ok: false, 
-          code: 'GUARDRAILS_SAVE_ERROR', 
-          detail: dbError.message || 'Database error during save'
-        });
-      }
-
-      // A4: Broadcast + cache bust
-      contextBridge.broadcast({
-        type: 'guardrails_updated',
-        mode,
-        payload: guardrailsData
-      });
-      
-      contextBridge.broadcast({
-        type: 'tuning_policy_updated',
-        mode,
-        payload: { cooldownMinutes: cooldownValue }
-      });
-
-      // Phase 8.6.5: Invalidate caches and refresh context
-      const { configChangeHandler } = await import('./services/config-change-handler');
-      await configChangeHandler.handleConfigChange({
-        userId,
-        mode,
-        configType: 'guardrails',
-        source: 'api'
-      });
-
-      console.log(`[Guardrails:${requestId}] Save successful + broadcasts sent`);
-      res.json({ ok: true, data: guardrailsData });
-    } catch (error: any) {
-      console.error(`[Guardrails:${requestId}] Unexpected error:`, error.message, error.stack);
-      res.status(500).json({ 
-        ok: false, 
-        code: 'GUARDRAILS_SAVE_ERROR', 
-        detail: error.message || 'Internal server error' 
-      });
-    }
-  });
+  // P19-B6.10 (rule 18; DELETED_COMPONENTS_LOG 2026-12-23): the legacy PUT /api/guardrails
+  // handler is DELETED. It called the throw-only upsertGuardrails, so every request ended in
+  // its 400 GUARDRAILS_SAVE_ERROR branch. Settings are saved through PUT /api/guardrails-v2.
+  // The compatibility GET /api/guardrails above stays (held-open caller question, A1).
 
   // Phase 2: Guardrails V2 API Endpoints (Core Four - Single Source of Truth)
   // GET /api/guardrails-v2?mode=paper|live
