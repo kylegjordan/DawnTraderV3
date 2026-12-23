@@ -8,6 +8,7 @@ import { SCANNER_PARAMS } from '../config/system-guards.js';
 import { setCostMetrics } from '../core/cache/cost-cache.js';
 // B63.3: OHLC + DBS pre-compute imports (for pre-global DBS routing)
 import { ohlcCache } from './ohlc-cache.js';
+import { toOHLCSeries } from './ohlc-bars.js'; // B-ORCH-BAR-TIME (row 99c)
 import { computeDirectionalBias } from '../core/metrics/directional-bias.js';
 import type { OHLCData } from '../types/market-regime.types.js';
 // P19-B5a: active-path pre_filter reject capture (gated on !isPassiveLearning).
@@ -733,14 +734,12 @@ export async function collectAdaptiveBatch(
           const { ohlc } = await ohlcCache.getOHLCData(pair.symbol, 60);
           if (!ohlc || ohlc.length < 20) return;
           const _ss46b = syncSpanStart();
-          const ohlcFull: OHLCData[] = ohlc.map((c: any) => ({
-            open: parseFloat(c.open),
-            high: parseFloat(c.high),
-            low: parseFloat(c.low),
-            close: parseFloat(c.close),
-            volume: parseFloat(c.volume || '0'),
-            timestamp: typeof c.time === 'number' ? c.time : (c.time ? Date.parse(c.time) : 0),
-          }));
+          // B-ORCH-BAR-TIME (row 99c, P2, F-6): the shared converter (this map wrote epoch seconds into the millisecond
+          // field). A refused series writes no dbsCache entry, the same outcome as the "OHLC unavailable" catch below:
+          // the pair takes the standard filter profile, not the strong-trend one (pre-audit §5.3).
+          const fullConverted = toOHLCSeries(ohlc, { site: 'market_scanner', symbol: pair.symbol, interval: 60 });
+          if (!fullConverted.ok) { _chunkSyncMs += recordSyncSpan('crypto_prefetch_pair', _ss46b, pair.symbol); return; }
+          const ohlcFull: OHLCData[] = fullConverted.series;
           const atr = computeATR14(ohlcFull);
           if (atr <= 0) { _chunkSyncMs += recordSyncSpan('crypto_prefetch_pair', _ss46b, pair.symbol); return; }
           const dbsResult = computeDirectionalBias(ohlcFull, atr);

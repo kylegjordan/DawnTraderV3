@@ -80,6 +80,7 @@ import { fx5Scanner, type ScanBatchPair } from './fx5-scanner.js';
 import { KrakenService } from '../exchanges/kraken/kraken.js';
 // Batch 18: OHLC cache (5-min TTL) eliminates redundant per-symbol OHLC fetches
 import { ohlcCache } from './ohlc-cache.js';
+import { toOHLCSeries, ohlcSeriesAsDetectBars } from './ohlc-bars.js'; // B-ORCH-BAR-TIME (row 99c)
 import { computeStrategyWeights, getWeightSync } from '../utils/strategyWeights.js';
 import { computeExposureBias, getExposureMultiplierSync } from '../utils/strategyBias.js';
 import { getCachedCostMetrics, computeNetGeometry, getFrictionForAssetClass, computePairFrictionIndex } from '../core/math/cost-model.js';
@@ -1488,24 +1489,11 @@ async function fetchOHLCForPair(symbol: string): Promise<OHLCData[]> {
       return [];
     }
     
-    const ohlcData = ohlc.map((candle: any) => ({
-      open: parseFloat(candle.open || candle[1]),
-      high: parseFloat(candle.high || candle[2]),
-      low: parseFloat(candle.low || candle[3]),
-      close: parseFloat(candle.close || candle[4]),
-      vwap: parseFloat(candle.vwap || candle[5] || 0) || undefined, // Batch 50: Kraken OHLC index [5]
-      volume: parseFloat(candle.volume || candle[6] || 0),
-      // B-NEW-53 fix: the cache candle (OHLCCandle) carries `time` in SECONDS, not
-      // `timestamp` — so the old `candle.timestamp || candle[0]*1000` produced NaN
-      // for crypto (object form, no `.timestamp`/`[0]`). Source it from `.time`.
-      timestamp:
-        candle.timestamp != null ? candle.timestamp
-        : candle.time != null ? candle.time * 1000
-        : candle[0] != null ? candle[0] * 1000
-        : NaN,
-    }));
-    
-    return ohlcData;
+    // B-ORCH-BAR-TIME (row 99c, P2, Q1): this converter (B-NEW-53's correct `time * 1000`) moved to `ohlc-bars.ts` as the
+    // one shared converter. A refused series returns [], which the caller's `< 10` test skips and counts
+    // (pairsSkippedInsufficientOHLC). Byte-identical output on readable bars is pinned by test.
+    const converted = toOHLCSeries(ohlc, { site: 'vts_pair_fetch', symbol, interval: 60 });
+    return converted.ok ? converted.series : [];
   } catch (error) {
     console.warn(`[11.0E.1][VTS] OHLC fetch failed for ${symbol}:`, error);
     return [];
@@ -1927,7 +1915,8 @@ async function generatePhase10Signal(
   } : null;
 
   // Call strategy-specific detect function (replaces generic volatility formula)
-  const ohlcAsAny = ohlcData as any[];
+  // B-ORCH-BAR-TIME (row 99c, P5): the one documented cast to the detects' input type (`ohlc-bars.ts`).
+  const detectBars = ohlcSeriesAsDetectBars(ohlcData);
   // B79.0j: thread symbol + assetClass for ORB (other strategies ignore them).
   // P19-B4a (C4 / #230): reuse the captured _assetClass (non-null past the :981
   // function-entry skip) instead of re-resolving with a `?? 'crypto_spot'` default —
@@ -1939,7 +1928,7 @@ async function generatePhase10Signal(
   // to close. This is what makes reorg-B3.2 stop being inert (the strategy was dropping upstream of it).
   // ACTIVE/LIVE (the orchestrator) omit the arg → default 'enforce' → suppression unchanged. (Option A:
   // xStock eval-cycle stays default-'enforce' this batch; un-strangled in reorg-B3.3x.)
-  const strategySignal = callStrategyDetect(strategy, stratDetectIndicators, ohlcAsAny, stratPatternInput, symbol, _resolvedAssetClass, 'tag');
+  const strategySignal = callStrategyDetect(strategy, stratDetectIndicators, detectBars, stratPatternInput, symbol, _resolvedAssetClass, 'tag');
 
   if (!strategySignal) {
     console.log(`[HF6][VTS] ${symbol}: Strategy ${strategy} returned null - conditions not met, skipping`);
@@ -3067,14 +3056,12 @@ async function generatePhase10Signal(
           symbol,
           _multiTfConfig.higherTfIntervalMinutes,
         );
-        const higherTfOhlc = (higherRaw?.ohlc ?? []).map((c: any) => ({
-          open: parseFloat(c.open || c[1]),
-          high: parseFloat(c.high || c[2]),
-          low: parseFloat(c.low || c[3]),
-          close: parseFloat(c.close || c[4]),
-          volume: parseFloat(c.volume || c[6] || 0),
-          timestamp: c.timestamp || c[0] * 1000,
-        }));
+        // B-ORCH-BAR-TIME (row 99c, P2, F-5): the shared converter (this map produced NaN for every bar's time). A refused
+        // series is no higher-timeframe bars: the multi-timeframe cold-start arm (pre-audit §5.3).
+        const higherConverted = toOHLCSeries(higherRaw?.ohlc ?? [], {
+          site: 'vts_higher_tf', symbol, interval: _multiTfConfig.higherTfIntervalMinutes,
+        });
+        const higherTfOhlc = higherConverted.ok ? higherConverted.series : [];
         const result = computeMultiTfAgreement(
           _regimeLabel as MarketRegimeType,
           higherTfOhlc.length >= _multiTfConfig.minHigherTfSamples ? higherTfOhlc : null,
@@ -5753,15 +5740,16 @@ async function runPhase10SimulationCycle(): Promise<VTSCycleMetrics> {
     // Batch 18: Use OHLC cache for BTC too — fetched at most once per 5 minutes
     const { ohlc: btcOhlc } = await ohlcCache.getOHLCData('XXBTZUSD', 60);
     if (btcOhlc && btcOhlc.length > 0) {
-      btcOhlcCache = btcOhlc.map((candle: any) => ({
-        open: parseFloat(candle.open || candle[1]),
-        high: parseFloat(candle.high || candle[2]),
-        low: parseFloat(candle.low || candle[3]),
-        close: parseFloat(candle.close || candle[4]),
-        volume: parseFloat(candle.volume || candle[6] || 0),
-        timestamp: candle.timestamp || candle[0] * 1000
-      }));
-      console.log(`[HF8][VTS] BTC OHLC cached: ${btcOhlcCache.length} candles for defensive_hedge`);
+      // B-ORCH-BAR-TIME (row 99c, P2, F-5): the shared converter (this map produced NaN for every bar's time).
+      const btcConverted = toOHLCSeries(btcOhlc, { site: 'vts_btc_reference', symbol: 'XXBTZUSD', interval: 60 });
+      if (btcConverted.ok) {
+        btcOhlcCache = btcConverted.series;
+        console.log(`[HF8][VTS] BTC OHLC cached: ${btcOhlcCache.length} candles for defensive_hedge`);
+      } else {
+        // NEW arm (pre-audit §5.3): a refusal must empty the cache. Without it the previous cycle's bars would stand,
+        // since only the catch below emptied it before.
+        btcOhlcCache = [];
+      }
     }
   } catch (err) {
     console.warn('[HF8][VTS] BTC OHLC fetch failed, defensive_hedge will degrade gracefully:', err);

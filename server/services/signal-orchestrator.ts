@@ -146,6 +146,7 @@ import { calculateEfficiencyRatio, calculateVolNoise, calculateTrendSlope, calcu
 // VN veto threshold now loaded from DB (screener_filters active_quant row).
 // Batch 18: OHLC cache (5-min TTL) eliminates redundant per-symbol OHLC fetches
 import { ohlcCache } from './ohlc-cache.js';
+import { toOHLCSeries, ohlcSeriesAsDetectBars } from './ohlc-bars.js'; // B-ORCH-BAR-TIME (row 99c)
 // Batch 18: Use priceCache for ticker data instead of per-symbol getTicker calls
 import { priceCache } from './price-cache.js';
 /** Trailing window for the feed-liveness symbol count. Recorded beside every count. */
@@ -2075,14 +2076,13 @@ export class SignalOrchestrator {
               rawSignal.symbol,
               multiTfConfig.higherTfIntervalMinutes,
             );
-            const higherTfOhlc = (higherRaw?.ohlc ?? []).map((c: any) => ({
-              open: parseFloat(c.open || c[1]),
-              high: parseFloat(c.high || c[2]),
-              low: parseFloat(c.low || c[3]),
-              close: parseFloat(c.close || c[4]),
-              volume: parseFloat(c.volume || c[6] || 0),
-              timestamp: c.timestamp || c[0] * 1000,
-            }));
+            // B-ORCH-BAR-TIME (row 99c, P2): the shared converter. The map that stood here read `c.timestamp` (absent)
+            // then `c[0] * 1000` (an object has no [0]) and produced NaN for every bar. A refused series is no
+            // higher-timeframe bars: the multi-timeframe cold-start arm, as for short history (pre-audit §5.3).
+            const higherConverted = toOHLCSeries(higherRaw?.ohlc ?? [], {
+              site: 'orchestrator_higher_tf', symbol: rawSignal.symbol, interval: multiTfConfig.higherTfIntervalMinutes,
+            });
+            const higherTfOhlc = higherConverted.ok ? higherConverted.series : [];
             const result = computeMultiTfAgreement(
               regimeLabel as any,
               higherTfOhlc.length >= multiTfConfig.minHigherTfSamples ? higherTfOhlc : null,
@@ -2573,10 +2573,15 @@ export class SignalOrchestrator {
           // P19-B3b: getOHLCData returns { ohlc, last } — destructure the candle array
           // (was treated as an array directly, breaking .length/index/.map/computeContext).
           // Mirrors the destructure at the per-symbol scan path below (~line 1508).
-          const { ohlc: ohlcData } = await ohlcCache.getOHLCData(symbol, 60);
-          if (!ohlcData || ohlcData.length < 10) continue;
+          const { ohlc: ohlcRaw } = await ohlcCache.getOHLCData(symbol, 60);
+          // B-ORCH-BAR-TIME (row 99c, P2b): the same converter as the quant loop, so both orchestrator loops refuse the
+          // same bars together (pre-audit §5.3); a refusal skips this symbol's pattern work for the cycle.
+          const patternConverted = toOHLCSeries(ohlcRaw ?? [], { site: 'orchestrator_pattern_loop', symbol, interval: 60 });
+          if (!patternConverted.ok) continue;
+          const ohlcData = patternConverted.series;
+          if (ohlcData.length < 10) continue;
 
-          const currentPrice = parseFloat(ohlcData[ohlcData.length - 1].close);
+          const currentPrice = ohlcData[ohlcData.length - 1].close;
 
           // Get MCE context for regime + indicators
           const mce = getMarketContextEngine();
@@ -2589,30 +2594,16 @@ export class SignalOrchestrator {
             category: ((poolPair as any).dbsCategory as string) || 'NEUTRAL',
             slope: (poolPair as any).dbsSlope as number | undefined,
           } : undefined;
-          // P19-B3b: computeContext requires OHLCData[] (number fields + timestamp), but
-          // the cache yields OHLCCandle[] (string fields + time). Convert first — same
-          // shape as `candles` below and the ohlcForRegime conversion at the scan path.
-          const ohlcForContext: OHLCData[] = ohlcData.map(d => ({
-            open: parseFloat(d.open),
-            high: parseFloat(d.high),
-            low: parseFloat(d.low),
-            close: parseFloat(d.close),
-            volume: parseFloat(d.volume || '0'),
-            timestamp: d.time * 1000,
-          }));
+          // P19-B3b: computeContext requires OHLCData[] (number fields + timestamp in ms). B-ORCH-BAR-TIME (row 99c,
+          // P4/F-7): the converted series already is that shape. (This comment used to say the scan path converted the
+          // same way; it did not — the scan path read a field the cache bar does not have.)
+          const ohlcForContext: OHLCData[] = ohlcData;
           // P19-B6.5d: use the carried crypto-pipe stamp (sizingContext.assetClass =
           // 'crypto_spot' by construction in evaluateMarket) — never re-derive downstream.
           const context = mce.computeContext(symbol, ohlcForContext, currentPrice, volume24h, undefined, propagatedDbs, sizingContext.assetClass);
 
           // Pattern recognition
-          const candles = ohlcData.map(d => ({
-            open: parseFloat(d.open),
-            high: parseFloat(d.high),
-            low: parseFloat(d.low),
-            close: parseFloat(d.close),
-            volume: parseFloat(d.volume || '0'),
-            timestamp: d.time * 1000,
-          }));
+          const candles = ohlcData;
 
           // B79.0n.PATTERN-DETECT (2026-05-24): REQUIRED-`assetClass` threaded
           // through scanPatterns + patternToTradeSignal. Signal-orchestrator is
@@ -2845,9 +2836,16 @@ export class SignalOrchestrator {
     try {
       // Batch 18: Use OHLC cache (5-min TTL) — 60-min candles only change once/hour
       const ohlcResponse = await ohlcCache.getOHLCData(symbol, 60);
-      const ohlcData = ohlcResponse.ohlc;
+      // B-ORCH-BAR-TIME (row 99c, P1): convert ONCE at the fetch; every consumer below (Kalman closes, the MCE input,
+      // the detects, the pattern candles, provenance) reads this one series. A refused series (an unreadable bar time)
+      // takes the existing no-bars arm: no signals for the symbol this cycle (pre-audit §5.3).
+      const ohlcConverted = toOHLCSeries(ohlcResponse.ohlc ?? [], { site: 'orchestrator_quant_loop', symbol, interval: 60 });
+      if (!ohlcConverted.ok) {
+        return signals;
+      }
+      const ohlcData = ohlcConverted.series;
       
-      if (!ohlcData || ohlcData.length < 20) {
+      if (ohlcData.length < 20) {
         return signals;
       }
 
@@ -2867,7 +2865,7 @@ export class SignalOrchestrator {
       priceCache.noteLevelRead(cachedPrice);
 
       // Directive 9.3: Apply Adaptive Kalman Filter for smoothed price
-      const closePrices = ohlcData.map(c => parseFloat(c.close));
+      const closePrices = ohlcData.map(c => c.close);
       const ER = calculateEfficiencyRatio(closePrices, 20);
       const VolNoise = calculateVolNoise(closePrices);
       // B-PRICE-SIDE-BY-JOB r5 P-7j (D7; SIM S26): key the smoother on the cache row's write time, so re-reading the
@@ -2882,15 +2880,10 @@ export class SignalOrchestrator {
       
       console.log(`[9.3][ER] ${symbol}=${ER.toFixed(4)} VolNoise=${VolNoise.toFixed(4)}`);
       
-      // Phase 13: Convert Kraken OHLC to OHLCData format for MCE
-      const ohlcForRegime: OHLCData[] = ohlcData.map((c: any) => ({
-        open: parseFloat(c.open || c[1]),
-        high: parseFloat(c.high || c[2]),
-        low: parseFloat(c.low || c[3]),
-        close: parseFloat(c.close || c[4]),
-        volume: parseFloat(c.volume || c[6]),
-        timestamp: parseFloat(c.timestamp || c[0]) || Date.now()
-      }));
+      // Phase 13 MCE input. B-ORCH-BAR-TIME (row 99c, P1, F-2): the converted series itself. The map that stood here read
+      // `c.timestamp` (absent on the cache bar) and fell back to `Date.now()`, so every bar carried the wall clock and
+      // the regime-phase backfill could stamp a first-seen pair's age as zero.
+      const ohlcForRegime: OHLCData[] = ohlcData;
 
       // Phase 13: EXTREME_NOISE veto (preserved from DSS, pre-filter before MCE)
       // Batch 19G VN HF: Threshold now DB-driven (was hardcoded SYSTEM_GUARDS.MAX_VOL_NOISE = 0.93)
@@ -3153,10 +3146,12 @@ export class SignalOrchestrator {
         dbsSlope: orchestratorDbs?.slope,
       };
 
-      const ohlcAsAny = ohlcData as any[];
+      // B-ORCH-BAR-TIME (row 99c, P5): the one documented cast to the detects' input type (`ohlc-bars.ts`). Before this
+      // batch the detects received the raw cache bars, whose time field they could not read (F-1).
+      const detectBars = ohlcSeriesAsDetectBars(ohlcData);
 
       // B-PAPER-LANE-PROVENANCE (row 106, P1): every signal born below for THIS symbol carries the bars its detect call
-      // received — `ohlcAsAny` (the 1H cache candles, converted by value with time in ms) — and the symbol's `indicators`,
+      // received — `detectBars` (the 1H series, time in ms) — and the symbol's `indicators`,
       // built once, lazily, on the first birth. The indicator scalars are detect inputs only for the detects that take
       // `indicators`; abcd_long, breakout and range_trading do not, so for them they are decision-time MCE state (Step-4 C-1). Stamped as `decisionProvenance`, NEVER `ohlcData` (F-3).
       // A pattern-consuming detect also records the pattern `buildPatternInputForStrategy` picked for it.
@@ -3166,7 +3161,7 @@ export class SignalOrchestrator {
       const stampProvenance = (signal: StrategySignal, patternKey?: string): void => {
         if (!_provBuilt) {
           _provBuilt = true;
-          _provBase = buildBarProvenance(cacheCandlesToProvenanceBars(ohlcAsAny), undefined, undefined, {
+          _provBase = buildBarProvenance(cacheCandlesToProvenanceBars(ohlcData), undefined, undefined, {
             vwap: indicators.vwap,
             atr: indicators.atr,
             sma: indicators.sma,
@@ -3201,7 +3196,7 @@ export class SignalOrchestrator {
         // WITHOUT THIS the read below inherits the LAST value set by ANY strategy, symbol, or even a
         // VTS cycle in this process, and records it confidently — silent mis-attribution, no error.
         resetNullReason();
-        const rawSignal = this.strategyEngine.detectVWAPPullback(indicators, settings, ohlcAsAny, assetClass);
+        const rawSignal = this.strategyEngine.detectVWAPPullback(indicators, settings, detectBars, assetClass);
         if (!rawSignal) {
           // B-FILTER-DIAG-STANDARDIZE (Kyle 2026-08-07): the strategy declined — record WHY.
           // The reason is already set by the strategy via the shared null-reason-tracker; this is
@@ -3221,7 +3216,7 @@ export class SignalOrchestrator {
         // WITHOUT THIS the read below inherits the LAST value set by ANY strategy, symbol, or even a
         // VTS cycle in this process, and records it confidently — silent mis-attribution, no error.
         resetNullReason();
-        const rawSignal = this.strategyEngine.detectABCDLong(ohlcAsAny, settings, assetClass);
+        const rawSignal = this.strategyEngine.detectABCDLong(detectBars, settings, assetClass);
         if (!rawSignal) {
           // B-FILTER-DIAG-STANDARDIZE (Kyle 2026-08-07): the strategy declined — record WHY.
           // The reason is already set by the strategy via the shared null-reason-tracker; this is
@@ -3241,7 +3236,7 @@ export class SignalOrchestrator {
         // WITHOUT THIS the read below inherits the LAST value set by ANY strategy, symbol, or even a
         // VTS cycle in this process, and records it confidently — silent mis-attribution, no error.
         resetNullReason();
-        const rawSignal = this.strategyEngine.detectSMATrendRide(indicators, ohlcAsAny, settings, assetClass);
+        const rawSignal = this.strategyEngine.detectSMATrendRide(indicators, detectBars, settings, assetClass);
         if (!rawSignal) {
           // B-FILTER-DIAG-STANDARDIZE (Kyle 2026-08-07): the strategy declined — record WHY.
           // The reason is already set by the strategy via the shared null-reason-tracker; this is
@@ -3262,7 +3257,7 @@ export class SignalOrchestrator {
         // WITHOUT THIS the read below inherits the LAST value set by ANY strategy, symbol, or even a
         // VTS cycle in this process, and records it confidently — silent mis-attribution, no error.
         resetNullReason();
-        const rawSignal = this.strategyEngine.detectBreakout(ohlcAsAny, {}, assetClass);
+        const rawSignal = this.strategyEngine.detectBreakout(detectBars, {}, assetClass);
         if (!rawSignal) {
           // B-FILTER-DIAG-STANDARDIZE (Kyle 2026-08-07): the strategy declined — record WHY.
           // The reason is already set by the strategy via the shared null-reason-tracker; this is
@@ -3283,7 +3278,7 @@ export class SignalOrchestrator {
         // WITHOUT THIS the read below inherits the LAST value set by ANY strategy, symbol, or even a
         // VTS cycle in this process, and records it confidently — silent mis-attribution, no error.
         resetNullReason();
-        const rawSignal = this.strategyEngine.detectMeanReversion(indicators, ohlcAsAny, {}, assetClass);
+        const rawSignal = this.strategyEngine.detectMeanReversion(indicators, detectBars, {}, assetClass);
         if (!rawSignal) {
           // B-FILTER-DIAG-STANDARDIZE (Kyle 2026-08-07): the strategy declined — record WHY.
           // The reason is already set by the strategy via the shared null-reason-tracker; this is
@@ -3304,7 +3299,7 @@ export class SignalOrchestrator {
         // WITHOUT THIS the read below inherits the LAST value set by ANY strategy, symbol, or even a
         // VTS cycle in this process, and records it confidently — silent mis-attribution, no error.
         resetNullReason();
-        const rawSignal = this.strategyEngine.detectRangeTrading(ohlcAsAny, {}, assetClass);
+        const rawSignal = this.strategyEngine.detectRangeTrading(detectBars, {}, assetClass);
         if (!rawSignal) {
           // B-FILTER-DIAG-STANDARDIZE (Kyle 2026-08-07): the strategy declined — record WHY.
           // The reason is already set by the strategy via the shared null-reason-tracker; this is
@@ -3331,7 +3326,7 @@ export class SignalOrchestrator {
         // WITHOUT THIS the read below inherits the LAST value set by ANY strategy, symbol, or even a
         // VTS cycle in this process, and records it confidently — silent mis-attribution, no error.
         resetNullReason();
-        const rawSignal = this.strategyEngine.detectVWAPBounce(indicators, ohlcAsAny, {}, assetClass);
+        const rawSignal = this.strategyEngine.detectVWAPBounce(indicators, detectBars, {}, assetClass);
         if (!rawSignal) {
           // B-FILTER-DIAG-STANDARDIZE (Kyle 2026-08-07): the strategy declined — record WHY.
           // The reason is already set by the strategy via the shared null-reason-tracker; this is
@@ -3360,7 +3355,7 @@ export class SignalOrchestrator {
         // WITHOUT THIS the read below inherits the LAST value set by ANY strategy, symbol, or even a
         // VTS cycle in this process, and records it confidently — silent mis-attribution, no error.
         resetNullReason();
-        const rawSignal = this.strategyEngine.detectDHMA(indicators, ohlcAsAny, {}, assetClass);
+        const rawSignal = this.strategyEngine.detectDHMA(indicators, detectBars, {}, assetClass);
         if (!rawSignal) {
           // B-FILTER-DIAG-STANDARDIZE (Kyle 2026-08-07): the strategy declined — record WHY.
           // The reason is already set by the strategy via the shared null-reason-tracker; this is
@@ -3376,13 +3371,14 @@ export class SignalOrchestrator {
 
       // Directive 10.2: Pattern Recognition - Scan for candlestick patterns
       const patternRecognizer = getPatternRecognizer();
-      const candles: Candle[] = ohlcData.map((c: any) => ({
-        timestamp: parseInt(c.time || c[0]) * 1000,
-        open: parseFloat(c.open || c[1]),
-        high: parseFloat(c.high || c[2]),
-        low: parseFloat(c.low || c[3]),
-        close: parseFloat(c.close || c[4]),
-        volume: parseFloat(c.volume || c[6] || '0'),
+      // B-ORCH-BAR-TIME (row 99c, P4): built from the converted series — the same millisecond time as before.
+      const candles: Candle[] = ohlcData.map((b) => ({
+        timestamp: b.timestamp,
+        open: b.open,
+        high: b.high,
+        low: b.low,
+        close: b.close,
+        volume: b.volume,
         timeframe: '1h' as const  // Directive 10.7: Tag with source timeframe
       }));
       
@@ -3491,7 +3487,7 @@ export class SignalOrchestrator {
         // WITHOUT THIS the read below inherits the LAST value set by ANY strategy, symbol, or even a
         // VTS cycle in this process, and records it confidently — silent mis-attribution, no error.
         resetNullReason();
-        const rawSignal = this.strategyEngine.detectMorningStar(indicators, ohlcAsAny, buildPatternInputForStrategy('morning_star'), assetClass);
+        const rawSignal = this.strategyEngine.detectMorningStar(indicators, detectBars, buildPatternInputForStrategy('morning_star'), assetClass);
         if (!rawSignal) {
           // B-FILTER-DIAG-STANDARDIZE (Kyle 2026-08-07): the strategy declined — record WHY.
           // The reason is already set by the strategy via the shared null-reason-tracker; this is
@@ -3515,7 +3511,7 @@ export class SignalOrchestrator {
         plannedDirect?.delete('inside_bar_reversal');
         enteredDetector = evaluation;
         observeEntryGateEvaluation(evaluation, 'detector_enter');
-        const rawSignal = this.strategyEngine.detectInsideBarReversal(indicators, ohlcAsAny, buildPatternInputForStrategy('inside_bar_reversal'), assetClass);
+        const rawSignal = this.strategyEngine.detectInsideBarReversal(indicators, detectBars, buildPatternInputForStrategy('inside_bar_reversal'), assetClass);
         enteredDetector = undefined;
         if (!rawSignal) {
           // B-FILTER-DIAG-STANDARDIZE (Kyle 2026-08-07): the strategy declined — record WHY.
@@ -3537,7 +3533,7 @@ export class SignalOrchestrator {
         // WITHOUT THIS the read below inherits the LAST value set by ANY strategy, symbol, or even a
         // VTS cycle in this process, and records it confidently — silent mis-attribution, no error.
         resetNullReason();
-        const rawSignal = this.strategyEngine.detectSupportBounce(indicators, ohlcAsAny, buildPatternInputForStrategy('support_bounce'), assetClass);
+        const rawSignal = this.strategyEngine.detectSupportBounce(indicators, detectBars, buildPatternInputForStrategy('support_bounce'), assetClass);
         if (!rawSignal) {
           // B-FILTER-DIAG-STANDARDIZE (Kyle 2026-08-07): the strategy declined — record WHY.
           // The reason is already set by the strategy via the shared null-reason-tracker; this is
@@ -3557,7 +3553,7 @@ export class SignalOrchestrator {
         // WITHOUT THIS the read below inherits the LAST value set by ANY strategy, symbol, or even a
         // VTS cycle in this process, and records it confidently — silent mis-attribution, no error.
         resetNullReason();
-        const rawSignal = this.strategyEngine.detectPivotShift(indicators, ohlcAsAny, buildPatternInputForStrategy('pivot_shift'), assetClass);
+        const rawSignal = this.strategyEngine.detectPivotShift(indicators, detectBars, buildPatternInputForStrategy('pivot_shift'), assetClass);
         if (!rawSignal) {
           // B-FILTER-DIAG-STANDARDIZE (Kyle 2026-08-07): the strategy declined — record WHY.
           // The reason is already set by the strategy via the shared null-reason-tracker; this is
@@ -3581,7 +3577,7 @@ export class SignalOrchestrator {
         plannedDirect?.delete('reverse_impulse');
         enteredDetector = evaluation;
         observeEntryGateEvaluation(evaluation, 'detector_enter');
-        const rawSignal = this.strategyEngine.detectReverseImpulse(indicators, ohlcAsAny, buildPatternInputForStrategy('reverse_impulse'), assetClass);
+        const rawSignal = this.strategyEngine.detectReverseImpulse(indicators, detectBars, buildPatternInputForStrategy('reverse_impulse'), assetClass);
         enteredDetector = undefined;
         if (!rawSignal) {
           // B-FILTER-DIAG-STANDARDIZE (Kyle 2026-08-07): the strategy declined — record WHY.
@@ -3605,7 +3601,7 @@ export class SignalOrchestrator {
         // WITHOUT THIS the read below inherits the LAST value set by ANY strategy, symbol, or even a
         // VTS cycle in this process, and records it confidently — silent mis-attribution, no error.
         resetNullReason();
-        const rawSignal = this.strategyEngine.detectDefensiveHedge(indicators, ohlcAsAny, buildPatternInputForStrategy('defensive_hedge'), undefined, assetClass);
+        const rawSignal = this.strategyEngine.detectDefensiveHedge(indicators, detectBars, buildPatternInputForStrategy('defensive_hedge'), undefined, assetClass);
         if (!rawSignal) {
           // B-FILTER-DIAG-STANDARDIZE (Kyle 2026-08-07): the strategy declined — record WHY.
           // The reason is already set by the strategy via the shared null-reason-tracker; this is
@@ -3625,7 +3621,7 @@ export class SignalOrchestrator {
         // WITHOUT THIS the read below inherits the LAST value set by ANY strategy, symbol, or even a
         // VTS cycle in this process, and records it confidently — silent mis-attribution, no error.
         resetNullReason();
-        const rawSignal = this.strategyEngine.detectAdaptiveFlow(indicators, ohlcAsAny, buildPatternInputForStrategy('adaptive_flow'), assetClass);
+        const rawSignal = this.strategyEngine.detectAdaptiveFlow(indicators, detectBars, buildPatternInputForStrategy('adaptive_flow'), assetClass);
         if (!rawSignal) {
           // B-FILTER-DIAG-STANDARDIZE (Kyle 2026-08-07): the strategy declined — record WHY.
           // The reason is already set by the strategy via the shared null-reason-tracker; this is
@@ -3645,7 +3641,7 @@ export class SignalOrchestrator {
         // WITHOUT THIS the read below inherits the LAST value set by ANY strategy, symbol, or even a
         // VTS cycle in this process, and records it confidently — silent mis-attribution, no error.
         resetNullReason();
-        const rawSignal = this.strategyEngine.detectVolatilityEdge(indicators, ohlcAsAny, buildPatternInputForStrategy('volatility_edge'), assetClass);
+        const rawSignal = this.strategyEngine.detectVolatilityEdge(indicators, detectBars, buildPatternInputForStrategy('volatility_edge'), assetClass);
         if (!rawSignal) {
           // B-FILTER-DIAG-STANDARDIZE (Kyle 2026-08-07): the strategy declined — record WHY.
           // The reason is already set by the strategy via the shared null-reason-tracker; this is
@@ -3671,7 +3667,7 @@ export class SignalOrchestrator {
         plannedDirect?.delete('strong_bull_trend');
         enteredDetector = evaluation;
         observeEntryGateEvaluation(evaluation, 'detector_enter');
-        const rawSignal = this.strategyEngine.detectStrongBullTrend(indicators, ohlcAsAny, buildPatternInputForStrategy('strong_bull_trend'), assetClass);
+        const rawSignal = this.strategyEngine.detectStrongBullTrend(indicators, detectBars, buildPatternInputForStrategy('strong_bull_trend'), assetClass);
         enteredDetector = undefined;
         if (!rawSignal) {
           // B-FILTER-DIAG-STANDARDIZE (Kyle 2026-08-07): the strategy declined — record WHY.
@@ -3702,7 +3698,7 @@ export class SignalOrchestrator {
           resetNullReason();
           const rawSignal = this.strategyEngine.detectORB(
             symbol,
-            ohlcAsAny,
+            detectBars,
             indicators,
             { assetClass: orbAssetClass, symbol },
           );

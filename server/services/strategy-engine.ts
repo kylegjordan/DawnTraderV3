@@ -358,15 +358,19 @@ export class StrategyEngine {
     // Simplified ABCD pattern detection
     // A = spike, B = pullback, C = higher low above VWAP, D = breakout
     
+    // B-ORCH-BAR-TIME (row 99c, pre-audit §5.5): one decline reason per structure point, so a time-comparison failure
+    // (B and C compare bar times, :1307/:1321) is distinguishable from a volume miss (A) and from the VWAP position
+    // test. `abcd_structure_not_found` is retired here; the client and the archive keep it so history still renders.
     const aPoint = this.findSpike(recent.slice(0, c['a_point_search_window']));
-    if (!aPoint) { setNullReason('abcd_structure_not_found'); return null; }
+    if (!aPoint) { setNullReason('abcd_a_point_not_found'); return null; }
 
     const bPoint = this.findPullback(recent.slice(c['b_point_search_start'], c['b_point_search_end']), aPoint);
-    if (!bPoint) { setNullReason('abcd_structure_not_found'); return null; }
+    if (!bPoint) { setNullReason('abcd_b_point_not_found'); return null; }
     
     // ✅ Using user-configured consolidation period
     const cPoint = this.findHigherLow(recent.slice(10, 10 + minConsolidation), bPoint);
-    if (!cPoint || !current.vwap || parseFloat(cPoint.close) < parseFloat(current.vwap)) { setNullReason('price_position'); return null; }
+    if (!cPoint) { setNullReason('abcd_c_point_not_found'); return null; }
+    if (!current.vwap || parseFloat(cPoint.close) < parseFloat(current.vwap)) { setNullReason('price_position'); return null; }
     
     // Batch 45: ATR-relative breakout threshold
     const abcdAtr = computeATR(priceHistory);

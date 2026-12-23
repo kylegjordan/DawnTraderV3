@@ -317,7 +317,9 @@ describe('source fences — the signal orchestrator birth and write sites (a uni
   const strip = (s: string) => s.replace(/^\s*\/\/.*$/gm, '');
 
   it('every quant/pattern detect birth in evaluateSymbol is stamped on the next line', () => {
-    const start = orch.indexOf('const ohlcAsAny = ohlcData as any[];');
+    // B-ORCH-BAR-TIME (row 99c): the detect block now opens at the converted-series line that replaced the `ohlcAsAny` cast.
+    const start = orch.indexOf('const detectBars = ohlcSeriesAsDetectBars(ohlcData);');
+    expect(start).toBeGreaterThan(0);
     const end = orch.indexOf('console.log(`[12.3.2][EVAL]', start);
     const block = orch.slice(start, end).split('\n');
     const births = block.map((l, i) => [l.trim(), i] as const).filter(([l]) => l === 'rawSignal.symbol = symbol;');

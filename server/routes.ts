@@ -13395,6 +13395,26 @@ total_active: auditResult.total,
     }
   });
 
+  // B-ORCH-BAR-TIME (row 99c, P9, pre-audit §5.3): the shared crypto bar converter's refusal counts, read-only — keyed
+  // `site|interval`, with unreadable-bar totals and the last offending symbol. Process-local, so the same pid + uptime
+  // controls as the dispatch route above. Step 7 expects every count zero; a refusal also pages once per site.
+  apiRouter.get('/diagnostics/bar-time-contract', authenticateToken, async (_req: AuthenticatedRequest, res) => {
+    try {
+      const { getBarTimeContractCounts } = await import('./services/ohlc-bars.js');
+      res.set('Cache-Control', 'no-store, max-age=0');
+      res.json({
+        schema: 'bar-time-contract/v1',
+        observedAt: new Date().toISOString(),
+        processPid: process.pid,
+        processUptimeSeconds: process.uptime(),
+        refusals: getBarTimeContractCounts(),
+      });
+    } catch (error) {
+      console.error('[bar-time-contract-diagnostics] Error:', error);
+      res.status(500).json({ ok: false, error: error instanceof Error ? error.message : 'Failed to fetch bar-time contract diagnostics' });
+    }
+  });
+
   // B-PRICE-FEED-COVERAGE increment 0, Step 7 (Langston 2026-11-13): the open depth gate's counters, read-only — the
   // per-class evaluation count (the denominator) beside the per-class:reason block count (`xstock_spot:cold_tick` is the
   // forced carrier's bucket). Both are process-local, so the same pid + uptime controls as the dispatch route.

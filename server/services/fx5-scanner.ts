@@ -55,6 +55,7 @@ import { SCANNER_PARAMS } from '../config/system-guards.js';
 import { normalizeToInternalSymbol, getSymbolMappingDetails } from '../markets/kraken-symbol-resolver.js';
 import { setCostMetrics, getCostMetrics } from '../core/cache/cost-cache.js';
 import { ohlcCache } from './ohlc-cache.js';
+import { toOHLCSeries } from './ohlc-bars.js'; // B-ORCH-BAR-TIME (row 99c)
 // B63: DBS pre-filter computation
 import { computeDirectionalBias } from '../core/metrics/directional-bias.js';
 import type { OHLCData } from '../types/market-regime.types.js';
@@ -887,7 +888,9 @@ export class Fx5ScannerService {
       // Sequential fetches avoid Kraken rate limiting.
       // First scan after restart: ~60-70 API calls (~17s). Subsequent: mostly cache hits (<1s).
       // B63: ohlcData (full OHLC) stored alongside closes for pre-filter DBS computation.
-      const ohlcDataMap = new Map<string, { prices: number[], avgVolumeUSD: number, ohlcFull: OHLCData[] }>();
+      // B-ORCH-BAR-TIME (row 99c, P2): `ohlcFull` is absent when the shared converter refused the series (pre-audit §5.3); every
+      // reader already tests for it, and the closes and average volume (which read no time) are kept.
+      const ohlcDataMap = new Map<string, { prices: number[], avgVolumeUSD: number, ohlcFull?: OHLCData[] }>();
       for (const s of survivors) {
         if (s.volume24h == null || s.dailyRange == null) continue;
         const sym = normalizeToInternalSymbol(s.symbol);
@@ -903,15 +906,10 @@ export class Fx5ScannerService {
               totalPriceVolume += tp * parseFloat(c.volume || '0');
             }
             const avgVolumeUSD = totalPriceVolume / ohlc.length;
-            // B63: Convert Kraken OHLC (string-valued) to typed OHLCData[] for DBS compute.
-            const ohlcFull: OHLCData[] = ohlc.map((c: any) => ({
-              open: parseFloat(c.open),
-              high: parseFloat(c.high),
-              low: parseFloat(c.low),
-              close: parseFloat(c.close),
-              volume: parseFloat(c.volume || '0'),
-              timestamp: typeof c.time === 'number' ? c.time : (c.time ? Date.parse(c.time) : 0),
-            }));
+            // B63: typed OHLCData[] for DBS compute. B-ORCH-BAR-TIME (row 99c, P2, F-6): the shared converter (this map
+            // wrote epoch seconds into the millisecond field).
+            const fullConverted = toOHLCSeries(ohlc, { site: 'fx5_scanner', symbol: sym, interval: 60 });
+            const ohlcFull = fullConverted.ok ? fullConverted.series : undefined;
             ohlcDataMap.set(sym, { prices: closePrices, avgVolumeUSD, ohlcFull });
           }
         } catch {
@@ -941,15 +939,9 @@ export class Fx5ScannerService {
                 totalPriceVolume += tp * parseFloat(c.volume || '0');
               }
               const avgVolumeUSD = totalPriceVolume / ohlc.length;
-              // B63: Full OHLC for pattern-only pairs too — DBS compute path parity.
-              const ohlcFull: OHLCData[] = ohlc.map((c: any) => ({
-                open: parseFloat(c.open),
-                high: parseFloat(c.high),
-                low: parseFloat(c.low),
-                close: parseFloat(c.close),
-                volume: parseFloat(c.volume || '0'),
-                timestamp: typeof c.time === 'number' ? c.time : (c.time ? Date.parse(c.time) : 0),
-              }));
+              // B63: Full OHLC for pattern-only pairs too — DBS compute path parity. B-ORCH-BAR-TIME (row 99c, P2, F-6).
+              const fullConverted = toOHLCSeries(ohlc, { site: 'fx5_scanner', symbol: sym, interval: 60 });
+              const ohlcFull = fullConverted.ok ? fullConverted.series : undefined;
               ohlcDataMap.set(sym, { prices: closePrices, avgVolumeUSD, ohlcFull });
               patternOhlcFetched++;
             }

@@ -1579,7 +1579,10 @@ export function FilterDiagnosticsPanel({ data, isLoading, gateDisposition = 'tag
                         'unknown': 'Not Yet Instrumented',
                         'insufficient_data': 'Insufficient Price Data / Candles',
                         'no_pattern': 'No Pattern Detected',
-                        'abcd_structure_not_found': 'ABCD Structure Not Found',
+                        'abcd_structure_not_found': 'ABCD Structure Not Found (retired reason, history only)',
+                        'abcd_a_point_not_found': 'ABCD A-Point (volume spike) Not Found',
+                        'abcd_b_point_not_found': 'ABCD B-Point (pullback after A) Not Found',
+                        'abcd_c_point_not_found': 'ABCD C-Point (higher low after B) Not Found',
                         'weak_pattern': 'Pattern Too Weak (below strength threshold)',
                         'indicator_filter': 'Indicator Out of Range (RSI/ADX/momentum)',
                         'volume_insufficient': 'Volume Confirmation Failed',
@@ -1595,9 +1598,9 @@ export function FilterDiagnosticsPanel({ data, isLoading, gateDisposition = 'tag
                       };
                       const groupDefs: { label: string; keys: string[] }[] = [
                         { label: 'A — Data & Setup', keys: ['insufficient_data', 'unknown'] },
-                        { label: 'B — Pattern Detection', keys: ['no_pattern', 'abcd_structure_not_found', 'weak_pattern', 'breakout_fail'] },
+                        { label: 'B — Pattern Detection', keys: ['no_pattern', 'abcd_structure_not_found', 'abcd_a_point_not_found', 'abcd_b_point_not_found', 'weak_pattern', 'breakout_fail'] },
                         { label: 'C — Indicator & Volatility', keys: ['indicator_filter', 'volatility_filter'] },
-                        { label: 'D — Volume & Price', keys: ['volume_insufficient', 'price_position', 'range_not_found'] },
+                        { label: 'D — Volume & Price', keys: ['volume_insufficient', 'abcd_c_point_not_found', 'price_position', 'range_not_found'] },
                         { label: 'E — Risk Guards', keys: ['guard_fail', 'correlation_fail'] },
                         { label: 'F — Regime & Spread', keys: ['regime_alignment', 'toxicity_high', 'spread_wide'] },
                       ];
