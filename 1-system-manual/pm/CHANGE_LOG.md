@@ -1568,3 +1568,4 @@
 | 2026-12-23T09:27Z | plan | Row 119 B-ARCHIVE-WRITER-LIFECYCLE moves from NEW item 6 to ANALYST item 6 as offline wait-fill, Step 1 only until 14:15Z Dec 23; row 119a now waits on ANALYST | KD-215, KD-229; slot-checks 20261223T092430Z_CC-C, 20261223T092436Z_CC-B | - |
 | 2026-12-23T11:39Z | decision | KD-258: B-RTB-REFRESH-INCARNATION placed at row 99b, NEW | KD-258 | - |
 | 2026-12-23T11:39Z | decision | KD-259: row 118 price recorder fix kept | KD-259 | - |
+| 2026-12-23T12:09Z | decision | KD-260: B-ORCH-BAR-TIME placed at row 99c, NEW, before row 100 | KD-260 | - |
