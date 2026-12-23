@@ -1,0 +1,876 @@
+{
+ "tool": "obj5_checklist.mjs",
+ "pin": "8c8b46bf6ca88ab29d0cc719d508b5a646192ded",
+ "head": "8c8b46bf6ca88ab29d0cc719d508b5a646192ded",
+ "ts_version": "5.6.3",
+ "program_files": 1469,
+ "rows": [
+  {
+   "id": "X1.5",
+   "site": "server/asset_classes/xstock_spot/scanner.ts:951",
+   "pin": "8c8b46bf6ca88ab29d0cc719d508b5a646192ded",
+   "function": "runCycle @ server/asset_classes/xstock_spot/scanner.ts:483",
+   "site_text": "await evaluateXstockPairForVTS( symbol, ohlc, price, volume24hUSD, 'paper', cycleCounters, cycleConfigs, bidAs",
+   "R1": [
+    {
+     "at": "server/asset_classes/xstock_spot/scanner.ts:581",
+     "text": "await import('../../services/xstock-ohlc-cache.js')",
+     "lands": "try server/asset_classes/xstock_spot/scanner.ts:488, catch server/asset_classes/xstock_spot/scanner.ts:1156"
+    },
+    {
+     "at": "server/asset_classes/xstock_spot/scanner.ts:595",
+     "text": "await xstockOhlcCache.getOHLCDataBatch(symbolList, 15)",
+     "lands": "try server/asset_classes/xstock_spot/scanner.ts:488, catch server/asset_classes/xstock_spot/scanner.ts:1156"
+    },
+    {
+     "at": "server/asset_classes/xstock_spot/scanner.ts:636",
+     "text": "await db.execute<TickerSnapRow>(sql` SELECT DISTINCT ON (symbol) symbol::text AS symbol, last::text AS price, ",
+     "lands": "try server/asset_classes/xstock_spot/scanner.ts:488, catch server/asset_classes/xstock_spot/scanner.ts:1156"
+    },
+    {
+     "at": "server/asset_classes/xstock_spot/scanner.ts:697",
+     "text": "await db.execute<{ symbol: string; ask_depth_usd: string | null; bid_depth_usd: string | null }>(sql` SELECT s",
+     "lands": "try server/asset_classes/xstock_spot/scanner.ts:696, catch server/asset_classes/xstock_spot/scanner.ts:716"
+    },
+    {
+     "at": "server/asset_classes/xstock_spot/scanner.ts:754",
+     "text": "await import('./eval-cycle.js')",
+     "lands": "try server/asset_classes/xstock_spot/scanner.ts:488, catch server/asset_classes/xstock_spot/scanner.ts:1156"
+    },
+    {
+     "at": "server/asset_classes/xstock_spot/scanner.ts:761",
+     "text": "await loadXstockFilterConfigs('paper')",
+     "lands": "try server/asset_classes/xstock_spot/scanner.ts:488, catch server/asset_classes/xstock_spot/scanner.ts:1156"
+    },
+    {
+     "at": "server/asset_classes/xstock_spot/scanner.ts:770",
+     "text": "await import('../../services/module-constants-service.js')",
+     "lands": "try server/asset_classes/xstock_spot/scanner.ts:769, catch server/asset_classes/xstock_spot/scanner.ts:776"
+    },
+    {
+     "at": "server/asset_classes/xstock_spot/scanner.ts:771",
+     "text": "await getConstant<number>('xstock_spot', 'min_ohlc_history_bars', { exchange: '*', assetClass: 'xstock_spot', ",
+     "lands": "try server/asset_classes/xstock_spot/scanner.ts:769, catch server/asset_classes/xstock_spot/scanner.ts:776"
+    },
+    {
+     "at": "server/asset_classes/xstock_spot/scanner.ts:805",
+     "text": "await import('../../services/module-constants-service.js')",
+     "lands": "try server/asset_classes/xstock_spot/scanner.ts:488, catch server/asset_classes/xstock_spot/scanner.ts:1156"
+    },
+    {
+     "at": "server/asset_classes/xstock_spot/scanner.ts:807",
+     "text": "await Promise.all([ getDbsConst<number>('directional_bias', 'lookback_period', DBS_KEY), getDbsConst<number>('",
+     "lands": "try server/asset_classes/xstock_spot/scanner.ts:488, catch server/asset_classes/xstock_spot/scanner.ts:1156"
+    },
+    {
+     "at": "server/asset_classes/xstock_spot/scanner.ts:847",
+     "text": "await _yield46b.maybeYield()",
+     "lands": "try server/asset_classes/xstock_spot/scanner.ts:488, catch server/asset_classes/xstock_spot/scanner.ts:1156"
+    },
+    {
+     "at": "server/asset_classes/xstock_spot/scanner.ts:910",
+     "text": "await _yield46b.maybeYield()",
+     "lands": "try server/asset_classes/xstock_spot/scanner.ts:488, catch server/asset_classes/xstock_spot/scanner.ts:1156"
+    }
+   ],
+   "R2": [],
+   "R2_site_itself": [
+    {
+     "at": "server/asset_classes/xstock_spot/scanner.ts:947",
+     "text": "await evaluateXstockPairForVTS( symbol, ohlc, price, volume24hUSD, 'paper', cycleCounters, cycleConfigs, bidAs",
+     "lands": "try server/asset_classes/xstock_spot/scanner.ts:488, catch server/asset_classes/xstock_spot/scanner.ts:1156"
+    }
+   ],
+   "R3": [
+    {
+     "at": "server/asset_classes/xstock_spot/scanner.ts:333",
+     "how": "value used",
+     "test": false,
+     "in_try": "none to function boundary"
+    }
+   ],
+   "R4_names": [],
+   "R4a": [],
+   "R4b": [],
+   "site_assigns_this_field": false,
+   "R5": [
+    {
+     "at": "server/asset_classes/xstock_spot/scanner.ts:1166",
+     "kind": "fallthrough to function end",
+     "text": ""
+    }
+   ]
+  },
+  {
+   "id": "C4.8",
+   "site": "server/core/rtb/ready_to_buy_service.ts:3046",
+   "pin": "8c8b46bf6ca88ab29d0cc719d508b5a646192ded",
+   "function": "queueSQESignal @ server/core/rtb/ready_to_buy_service.ts:2738",
+   "site_text": "let signal: RtbSignal;",
+   "R1": [],
+   "R2": [
+    {
+     "at": "server/core/rtb/ready_to_buy_service.ts:3048",
+     "text": "await storage.upsertRtbSignal(insertData)",
+     "lands": "try server/core/rtb/ready_to_buy_service.ts:3047, catch server/core/rtb/ready_to_buy_service.ts:3049"
+    },
+    {
+     "at": "server/core/rtb/ready_to_buy_service.ts:3054",
+     "text": "throw error;",
+     "lands": "none to function boundary"
+    },
+    {
+     "at": "server/core/rtb/ready_to_buy_service.ts:3082",
+     "text": "await import('../../exchanges/kraken/kraken-websocket-adapter.js')",
+     "lands": "try server/core/rtb/ready_to_buy_service.ts:3081, catch server/core/rtb/ready_to_buy_service.ts:3088"
+    },
+    {
+     "at": "server/core/rtb/ready_to_buy_service.ts:3106",
+     "text": "await this.getPoolSize(input.mode)",
+     "lands": "none to function boundary"
+    },
+    {
+     "at": "server/core/rtb/ready_to_buy_service.ts:3112",
+     "text": "await tclWatchdog.checkSignalThresholdLive(input.mode)",
+     "lands": "none to function boundary"
+    }
+   ],
+   "R2_site_itself": [],
+   "R3": [
+    {
+     "at": "server/services/signal-orchestrator.ts:1793",
+     "how": ".catch",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/p19-b4a-rtb-assetclass-resolve.test.ts:93",
+     "how": "await",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/p19-b4a-rtb-assetclass-resolve.test.ts:101",
+     "how": "await",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/p19-b4a-rtb-assetclass-resolve.test.ts:111",
+     "how": "await",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/p19-b4a-rtb-assetclass-resolve.test.ts:116",
+     "how": "await",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/p19-b4a-rtb-assetclass-resolve.test.ts:122",
+     "how": "value used",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/p19-b4a-rtb-assetclass-resolve.test.ts:131",
+     "how": "value used",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/p19-b4a-rtb-assetclass-resolve.test.ts:155",
+     "how": "await",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/p19-b4a-rtb-assetclass-resolve.test.ts:167",
+     "how": "value used",
+     "test": true,
+     "in_try": "try server/tests/unit/p19-b4a-rtb-assetclass-resolve.test.ts:166, no catch (finally only)"
+    },
+    {
+     "at": "server/tests/unit/p19-b4a-rtb-assetclass-resolve.test.ts:186",
+     "how": "value used",
+     "test": true,
+     "in_try": "none to function boundary"
+    }
+   ],
+   "R4_names": [
+    "signal"
+   ],
+   "R4a": [
+    {
+     "at": "server/core/rtb/ready_to_buy_service.ts:3048",
+     "name": "signal",
+     "stmt": "signal = await storage.upsertRtbSignal(insertData);"
+    },
+    {
+     "at": "server/core/rtb/ready_to_buy_service.ts:3057",
+     "name": "signal",
+     "stmt": "if (signal?.id) { observeEntryGateEvaluation(evaluation, 'upsert_committed', { rowId: signal.id, mode: signal."
+    },
+    {
+     "at": "server/core/rtb/ready_to_buy_service.ts:3059",
+     "name": "signal",
+     "stmt": "observeEntryGateEvaluation(evaluation, 'upsert_committed', { rowId: signal.id, mode: signal.mode, assetClass: "
+    },
+    {
+     "at": "server/core/rtb/ready_to_buy_service.ts:3059",
+     "name": "signal",
+     "stmt": "observeEntryGateEvaluation(evaluation, 'upsert_committed', { rowId: signal.id, mode: signal.mode, assetClass: "
+    },
+    {
+     "at": "server/core/rtb/ready_to_buy_service.ts:3059",
+     "name": "signal",
+     "stmt": "observeEntryGateEvaluation(evaluation, 'upsert_committed', { rowId: signal.id, mode: signal.mode, assetClass: "
+    },
+    {
+     "at": "server/core/rtb/ready_to_buy_service.ts:3060",
+     "name": "signal",
+     "stmt": "observeEntryGateEvaluation(evaluation, 'upsert_committed', { rowId: signal.id, mode: signal.mode, assetClass: "
+    },
+    {
+     "at": "server/core/rtb/ready_to_buy_service.ts:3060",
+     "name": "signal",
+     "stmt": "observeEntryGateEvaluation(evaluation, 'upsert_committed', { rowId: signal.id, mode: signal.mode, assetClass: "
+    },
+    {
+     "at": "server/core/rtb/ready_to_buy_service.ts:3115",
+     "name": "signal",
+     "stmt": "return signal;"
+    }
+   ],
+   "R4b": [],
+   "site_assigns_this_field": false,
+   "R5": [
+    {
+     "at": "server/core/rtb/ready_to_buy_service.ts:3054",
+     "kind": "throw",
+     "text": "throw error;"
+    },
+    {
+     "at": "server/core/rtb/ready_to_buy_service.ts:3115",
+     "kind": "return",
+     "text": "return signal;"
+    },
+    {
+     "at": "server/core/rtb/ready_to_buy_service.ts:3116",
+     "kind": "fallthrough to function end",
+     "text": ""
+    }
+   ]
+  },
+  {
+   "id": "C9.1",
+   "site": "server/services/active-execution-engine.ts:3335",
+   "pin": "8c8b46bf6ca88ab29d0cc719d508b5a646192ded",
+   "function": "checkOpenPositions @ server/services/active-execution-engine.ts:3317",
+   "site_text": "const outage = this.outageCycle;",
+   "R1": [],
+   "R2": [
+    {
+     "at": "server/services/active-execution-engine.ts:3507",
+     "text": "await this._recordPriceSkip(position, 'stamp_missing')",
+     "lands": "try server/services/active-execution-engine.ts:3436, catch server/services/active-execution-engine.ts:4722"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:3534",
+     "text": "await this._recordPriceSkip(position, 'equity_age_knob_missing')",
+     "lands": "try server/services/active-execution-engine.ts:3436, catch server/services/active-execution-engine.ts:4722"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:3540",
+     "text": "await this._recordPriceSkip(position, 'equity_tick_missing')",
+     "lands": "try server/services/active-execution-engine.ts:3436, catch server/services/active-execution-engine.ts:4722"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:3586",
+     "text": "await this._recordPriceSkip(position, 'equity_tick_stale_cold_unobserved', `no update since subscribe, ≥${Math",
+     "lands": "try server/services/active-execution-engine.ts:3436, catch server/services/active-execution-engine.ts:4722"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:3607",
+     "text": "await this._recordPriceSkip(position, staleReason, // The two numbers Langston asked for, so the alert reader ",
+     "lands": "try server/services/active-execution-engine.ts:3436, catch server/services/active-execution-engine.ts:4722"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:3636",
+     "text": "await this._recordPriceSkip(position, 'book_state_knob_missing')",
+     "lands": "try server/services/active-execution-engine.ts:3436, catch server/services/active-execution-engine.ts:4722"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:3721",
+     "text": "await import('./system-alerts.js')",
+     "lands": "try server/services/active-execution-engine.ts:3720, catch server/services/active-execution-engine.ts:3730"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:3722",
+     "text": "await addAlert({ triggers_at: new Date(), category: 'breakage', severity: 'warning', title: `Hollow book held ",
+     "lands": "try server/services/active-execution-engine.ts:3720, catch server/services/active-execution-engine.ts:3730"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:3733",
+     "text": "await this._recordBookStateEvent(position, { kind: 'yield', streak: _next, reasons: _r.reasons, inputs: _r.inp",
+     "lands": "try server/services/active-execution-engine.ts:3436, catch server/services/active-execution-engine.ts:4722"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:3783",
+     "text": "await this._recordPriceSkip(position, 'book_state_yield_refused')",
+     "lands": "try server/services/active-execution-engine.ts:3436, catch server/services/active-execution-engine.ts:4722"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:3806",
+     "text": "await this._recordBookStateEvent(position, { kind: 'skip', streak: _next, reasons: _r.reasons, inputs: _r.inpu",
+     "lands": "try server/services/active-execution-engine.ts:3436, catch server/services/active-execution-engine.ts:4722"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:3939",
+     "text": "await this._recordPriceSkip( position, 'book_state_unvalidated', `ratio=${_ratioTxt} vs kRel=${_c.kRel}, curre",
+     "lands": "try server/services/active-execution-engine.ts:3436, catch server/services/active-execution-engine.ts:4722"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4011",
+     "text": "await livePricingAdapter.getPriceWithFallback(position.symbol, _posClass, CRYPTO_EXIT_PRICE_MAX_AGE_MS)",
+     "lands": "try server/services/active-execution-engine.ts:3436, catch server/services/active-execution-engine.ts:4722"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4103",
+     "text": "await resolveEngineRestFallback(restPair, { takeToken: () => restRateLimiter.takeToken(), getTicker: (pair) =>",
+     "lands": "try server/services/active-execution-engine.ts:4093, catch server/services/active-execution-engine.ts:4166"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4119",
+     "text": "await this._recordPriceSkip(position, _rest.reason)",
+     "lands": "try server/services/active-execution-engine.ts:4093, catch server/services/active-execution-engine.ts:4166"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4174",
+     "text": "await this._recordPriceSkip(position, _reason)",
+     "lands": "try server/services/active-execution-engine.ts:3436, catch server/services/active-execution-engine.ts:4722"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4208",
+     "text": "await this._processPendingMaker(position, currentPrice, { producer: priceProducer, source: priceSource, observ",
+     "lands": "try server/services/active-execution-engine.ts:3436, catch server/services/active-execution-engine.ts:4722"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4381",
+     "text": "await this._ladderFlushIfDue(position, _lsNow)",
+     "lands": "try server/services/active-execution-engine.ts:4355, catch server/services/active-execution-engine.ts:4382"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4435",
+     "text": "await storage.updateActiveOpenPosition(this.mode, position.id, { currentPrice: currentPrice.toString(), unreal",
+     "lands": "try server/services/active-execution-engine.ts:3436, catch server/services/active-execution-engine.ts:4722"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4445",
+     "text": "await this.checkExitConditions( position, currentPrice, avgPrice, stopLoss, takeProfit, engineTraceId, // ⭐⭐ R",
+     "lands": "try server/services/active-execution-engine.ts:3436, catch server/services/active-execution-engine.ts:4722"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4563",
+     "text": "await storage.updateActiveOpenPosition(this.mode, position.id, { exitLimitPrice: null, exitRestPlacedAt: null,",
+     "lands": "try server/services/active-execution-engine.ts:3436, catch server/services/active-execution-engine.ts:4722"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4583",
+     "text": "await this.closePosition(position.id, _exitRestLimit, { type: 'target_hit', price: _exitRestLimit, reason: `Re",
+     "lands": "try server/services/active-execution-engine.ts:3436, catch server/services/active-execution-engine.ts:4722"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4605",
+     "text": "await storage.updateActiveOpenPosition(this.mode, position.id, { exitLimitPrice: null, exitRestPlacedAt: null,",
+     "lands": "try server/services/active-execution-engine.ts:3436, catch server/services/active-execution-engine.ts:4722"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4664",
+     "text": "await storage.updateActiveOpenPosition(this.mode, position.id, { exitLimitPrice: _restTarget.toString(), exitR",
+     "lands": "try server/services/active-execution-engine.ts:3436, catch server/services/active-execution-engine.ts:4722"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4706",
+     "text": "await this.closePosition(position.id, currentPrice, exitCondition, priceSource, { ...(_exitRestStamp ? { exitR",
+     "lands": "try server/services/active-execution-engine.ts:3436, catch server/services/active-execution-engine.ts:4722"
+    }
+   ],
+   "R2_site_itself": [],
+   "R3": [
+    {
+     "at": "server/services/active-execution-engine.ts:2557",
+     "how": "await",
+     "test": false,
+     "in_try": "try server/services/active-execution-engine.ts:2543, catch server/services/active-execution-engine.ts:2561"
+    }
+   ],
+   "R4_names": [
+    "outage"
+   ],
+   "R4a": [
+    {
+     "at": "server/services/active-execution-engine.ts:4207",
+     "name": "outage",
+     "stmt": "if (outage) continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4434",
+     "name": "outage",
+     "stmt": "if (!outage) { await storage.updateActiveOpenPosition(this.mode, position.id, { currentPrice: currentPrice.toS"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4481",
+     "name": "outage",
+     "stmt": "const exitCondition = await this.checkExitConditions( position, currentPrice, avgPrice, stopLoss, takeProfit, "
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4504",
+     "name": "outage",
+     "stmt": "if (outage) continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4732",
+     "name": "outage",
+     "stmt": "if (!outage) { void this._runVenueQuietSweep(openPositions.map((p) => ({ id: p.id, symbol: p.symbol, assetClas"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4763",
+     "name": "outage",
+     "stmt": "if (!outage) void this._runXsSizeTripwire();"
+    }
+   ],
+   "R4b": [],
+   "site_assigns_this_field": false,
+   "R5": [
+    {
+     "at": "server/services/active-execution-engine.ts:3440",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:3508",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:3535",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:3541",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:3575",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:3588",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:3612",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:3637",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:3784",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:3808",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:3946",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4120",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4175",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4207",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4214",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4504",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4538",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4570",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4598",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4616",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4623",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4628",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4638",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4645",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4651",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4671",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4676",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4681",
+     "kind": "continue",
+     "text": "continue;"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:4782",
+     "kind": "fallthrough to function end",
+     "text": ""
+    }
+   ]
+  },
+  {
+   "id": "NEG1",
+   "site": "server/services/rtb-metrics-service.ts:245",
+   "pin": "8c8b46bf6ca88ab29d0cc719d508b5a646192ded",
+   "function": "recordOpenFailed @ server/services/rtb-metrics-service.ts:244",
+   "site_text": "this.stats.openFailedTotal++;",
+   "R1": [],
+   "R2": [],
+   "R2_site_itself": [],
+   "R3": [
+    {
+     "at": "server/services/active-execution-engine.ts:2974",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:2992",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:7783",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:7794",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:7809",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:7897",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:7989",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8032",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8044",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8059",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8084",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8122",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8185",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8205",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8254",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8267",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8294",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8330",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8335",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8341",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8355",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8445",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8466",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8562",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8631",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "try server/services/active-execution-engine.ts:8578, catch server/services/active-execution-engine.ts:9161"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8678",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "try server/services/active-execution-engine.ts:8578, catch server/services/active-execution-engine.ts:9161"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8940",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "try server/services/active-execution-engine.ts:8578, catch server/services/active-execution-engine.ts:9161"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:9172",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:9351",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "try server/services/active-execution-engine.ts:9282, catch server/services/active-execution-engine.ts:9509"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:9472",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "try server/services/active-execution-engine.ts:9282, catch server/services/active-execution-engine.ts:9509"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:9514",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/b-entry-consumption-freshness.test.ts:204",
+     "how": "bare (not awaited, result dropped)",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/b-entry-distance-guard.test.ts:139",
+     "how": "bare (not awaited, result dropped)",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/b-entry-gate.test.ts:212",
+     "how": "bare (not awaited, result dropped)",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/p19-b6-5e-open-failed-invariant.test.ts:20",
+     "how": "bare (not awaited, result dropped)",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/p19-b6-5e-open-failed-invariant.test.ts:31",
+     "how": "bare (not awaited, result dropped)",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/p19-b6-5e-open-failed-invariant.test.ts:52",
+     "how": "bare (not awaited, result dropped)",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/p19-b6-5e-open-failed-invariant.test.ts:54",
+     "how": "bare (not awaited, result dropped)",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/p19-b6-5e-open-failed-invariant.test.ts:70",
+     "how": "bare (not awaited, result dropped)",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/p19-b6-5e-open-failed-invariant.test.ts:80",
+     "how": "bare (not awaited, result dropped)",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/p19-b6-5e-open-failed-invariant.test.ts:91",
+     "how": "bare (not awaited, result dropped)",
+     "test": true,
+     "in_try": "none to function boundary"
+    }
+   ],
+   "R4_names": [],
+   "R4a": [],
+   "R4b": [],
+   "site_assigns_this_field": false,
+   "R5": [
+    {
+     "at": "server/services/rtb-metrics-service.ts:261",
+     "kind": "fallthrough to function end",
+     "text": ""
+    }
+   ]
+  },
+  {
+   "id": "NEG2",
+   "site": "scripts/due-alerts.py:1",
+   "pin": "8c8b46bf6ca88ab29d0cc719d508b5a646192ded",
+   "could_not_enumerate": "file not in the program"
+  },
+  {
+   "id": "NEG3",
+   "site": "server/services/rtb-metrics-service.ts:999999",
+   "pin": "8c8b46bf6ca88ab29d0cc719d508b5a646192ded",
+   "could_not_enumerate": "line past end of file"
+  }
+ ]
+}
