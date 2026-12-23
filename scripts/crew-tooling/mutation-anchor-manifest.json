@@ -913,6 +913,15 @@
    "requires": ["if source.count(old) != 1:"]
   },
   {
+   "path": "token-watch/tools/p10_custody/measure_followup_memory.py",
+   "reason": "P10 custody copy, byte-pinned to 136e8c093 by the launcher's PINS and run by nothing in CI: its .count(':') != 1 is a parse check (:600), not a mutation"
+  },
+  {
+   "path": "token-watch/tools/p10_custody/replay_followup_startup.py",
+   "reason": "P10 custody copy, byte-pinned to 136e8c093 by the launcher's PINS and run by nothing in CI: startup instrumentation with a self-asserting source anchor (:63), as its original",
+   "requires": ["if source.count(old) != 1:"]
+  },
+  {
    "path": "token-watch/tests/test_mutations.py",
    "reason": "pre-audit reject: tests the mutation-set mechanics, holds no source anchor"
   },
