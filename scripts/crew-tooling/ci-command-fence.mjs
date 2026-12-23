@@ -1,0 +1,140 @@
+#!/usr/bin/env node
+// B-CI-SPLIT-SLOW-TESTS P-2 (OBJ-2): the CI command fence.
+//
+// Every command line of every `run:` block in the CI workflow is recorded with the job it sits in, the job's `if:`
+// and the step's `if:`. That multiset is compared against a committed frozen list. A command that is dropped,
+// duplicated, moved to another job, or placed under a different `if:` (say `if: false`) changes the multiset, and
+// the fence exits 1 naming each difference. The frozen list is never hand-edited: `ci-command-fence-gen.mjs`
+// writes it mechanically from the PARENT ref's workflow plus the batch's declared moves, so a mistake made the same
+// way in ci.yml and in the list cannot pass.
+//
+// Plain Node, builtins only. It reads the workflow as text: jobs are the two-space keys under `jobs:`, steps start
+// at `      - `, a step's keys sit at eight spaces, and a `run: |` block is every following line indented deeper than
+// its key. Blank lines and shell comment lines inside a block are not commands and are skipped. Anything the
+// reader cannot place exits 2, never a silent pass.
+//
+// Usage: node scripts/crew-tooling/ci-command-fence.mjs [--workflow <path>] [--list <path>] [--emit]
+//   --emit prints the workflow's records in list form (for the generator and for review), exit 0.
+// Exit: 0 match · 1 mismatch (each difference printed) · 2 unreadable workflow, list or arguments.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+export const DEFAULT_WORKFLOW = ".github/workflows/ci.yml";
+export const DEFAULT_LIST = "scripts/crew-tooling/ci-command-fence.list";
+const SEP = "\t";
+
+export class FenceError extends Error {}
+
+const indentOf = (l) => l.length - l.trimStart().length;
+const unquote = (v) => {
+  const s = v.trim();
+  return s.length >= 2 && (s[0] === "'" || s[0] === '"') && s[s.length - 1] === s[0] ? s.slice(1, -1) : s;
+};
+
+/** Records [{job, jobIf, stepIf, cmd, line}] for every command line in every run block. */
+export function extract(text) {
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  const jobsAt = lines.findIndex((l) => /^jobs:\s*$/.test(l));
+  if (jobsAt < 0) throw new FenceError("no top-level `jobs:` key");
+  const out = [];
+  let job = null, jobIf = "", step = null;
+  for (let i = jobsAt + 1; i < lines.length; i++) {
+    const l = lines[i];
+    if (!l.trim() || l.trimStart().startsWith("#")) continue;
+    const ind = indentOf(l);
+    if (ind === 0) break; // a later top-level key ends the jobs map
+    let m;
+    if (ind === 2) {
+      if (!(m = /^ {2}([A-Za-z0-9_-]+):\s*$/.exec(l))) throw new FenceError(`line ${i + 1}: unreadable job key`);
+      job = m[1]; jobIf = ""; step = null;
+      continue;
+    }
+    if (!job) throw new FenceError(`line ${i + 1}: content before the first job`);
+    if (ind === 4) {
+      step = null;
+      if ((m = /^ {4}if:\s*(.*)$/.exec(l))) jobIf = unquote(m[1]);
+      continue;
+    }
+    // a step starts at "      - "; its first key may sit on the dash line
+    let body = null;
+    if ((m = /^ {6}- (.*)$/.exec(l))) { step = { job, jobIf, if: "", runs: [] }; body = m[1]; out.push(step); }
+    else if (ind === 8 && step) body = l.slice(8);
+    else if (step && ind > 8) continue; // the body of a non-run key (with:, env:, a folded name) — not a command
+    else if (ind === 6) continue; // `steps:` itself sits at four; six-space non-dash lines are list continuations
+    if (body === null) continue;
+    if ((m = /^if:\s*(.*)$/.exec(body))) { step.if = unquote(m[1]); continue; }
+    if (!(m = /^run:\s*(.*)$/.exec(body))) continue;
+    const v = m[1].trim();
+    const keyInd = ind === 6 ? 8 : ind; // a key on the dash line behaves as if at eight
+    if (/^[|>][-+]?$/.test(v)) {
+      let blockInd = null;
+      for (let j = i + 1; j < lines.length; j++) {
+        const b = lines[j];
+        if (!b.trim()) continue;
+        const bi = indentOf(b);
+        if (bi <= keyInd) { i = j - 1; break; }
+        if (blockInd === null) blockInd = bi;
+        if (bi < blockInd) throw new FenceError(`line ${j + 1}: run block dedents inside itself`);
+        const cmd = b.slice(blockInd).trimEnd();
+        if (!cmd.trimStart().startsWith("#")) step.runs.push({ cmd, line: j + 1 });
+        if (j === lines.length - 1) i = j;
+      }
+    } else if (v) {
+      step.runs.push({ cmd: unquote(v), line: i + 1 });
+    } else {
+      throw new FenceError(`line ${i + 1}: empty run value`);
+    }
+  }
+  const recs = [];
+  for (const s of out) for (const r of s.runs) recs.push({ job: s.job, jobIf: s.jobIf, stepIf: s.if, cmd: r.cmd, line: r.line });
+  if (!recs.length) throw new FenceError("no run commands found: refusing an empty fence");
+  return recs;
+}
+
+export const key = (r) => [r.job, r.jobIf, r.stepIf, r.cmd].join(SEP);
+
+/** Parse a frozen list: comment lines start with `#`; every other line is one record key. */
+export function readList(text) {
+  const keys = text.replace(/\r\n/g, "\n").split("\n").filter((l) => l && !l.startsWith("#"));
+  for (const k of keys) if (k.split(SEP).length !== 4) throw new FenceError(`list line is not four tab-separated fields: ${JSON.stringify(k)}`);
+  if (!keys.length) throw new FenceError("the frozen list holds no records: refusing an empty fence");
+  return keys;
+}
+
+const tally = (keys) => keys.reduce((m, k) => m.set(k, (m.get(k) || 0) + 1), new Map());
+
+/** Differences between two key multisets: [{key, want, got}] with want != got. */
+export function compare(wantKeys, gotKeys) {
+  const w = tally(wantKeys), g = tally(gotKeys), diffs = [];
+  for (const k of new Set([...w.keys(), ...g.keys()])) {
+    const a = w.get(k) || 0, b = g.get(k) || 0;
+    if (a !== b) diffs.push({ key: k, want: a, got: b });
+  }
+  return diffs.sort((x, y) => (x.key < y.key ? -1 : 1));
+}
+
+function main(argv) {
+  let workflow = DEFAULT_WORKFLOW, list = DEFAULT_LIST, emit = false;
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--workflow") workflow = argv[++i];
+    else if (argv[i] === "--list") list = argv[++i];
+    else if (argv[i] === "--emit") emit = true;
+    else throw new FenceError(`unknown argument ${argv[i]}`);
+    if (workflow === undefined || list === undefined) throw new FenceError("missing value");
+  }
+  const recs = extract(readFileSync(workflow, "utf8"));
+  if (emit) { for (const r of recs) console.log(key(r)); return 0; }
+  const diffs = compare(readList(readFileSync(list, "utf8")), recs.map(key));
+  if (!diffs.length) { console.log(`CI COMMAND FENCE OK ${recs.length} commands match ${list}`); return 0; }
+  for (const d of diffs) {
+    const [job, jobIf, stepIf, cmd] = d.key.split(SEP);
+    console.log(`FENCE ${d.got < d.want ? "MISSING" : "EXTRA"} want ${d.want} got ${d.got} :: job=${job} job-if=${JSON.stringify(jobIf)} step-if=${JSON.stringify(stepIf)} :: ${cmd}`);
+  }
+  console.log(`CI COMMAND FENCE RED ${diffs.length} difference(s) against ${list}`);
+  return 1;
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  try { process.exit(main(process.argv.slice(2))); }
+  catch (e) { console.log(`CI COMMAND FENCE REFUSED ${e instanceof FenceError ? e.message : e.stack}`); process.exit(2); }
+}
