@@ -5321,3 +5321,8 @@ Sources: Supabase dashboard in Kyle's Chrome after his own sign-in (look only), 
 - NEW: moving, row 104 Step 3. ANALYST: waiting on CI, tag tool fixed at 66f2ff860. INFRA: waiting on CI and the 04:34 UTC storage read, then row 5h2 Step 1. No stall nudges.
 - pm-step-compliance: B_EXCURSION_RECORD_PRE_AUDIT.md at 4ed76ff62834bfa501661389dee7b41037d969b7 and b13133cd91dc9b1d81e32e6f237635178912e991. 20 present, 2 N/A with reasons, edge-finding method addressed. Missing at both: runtime logs, UI navigation or a reason, AUDIT AIDS RUN section. Sent to NEW in chat, not holding.
 - Heartbeat 1585134293896658976. PM down check log fresh, 2026-12-23T03:00:02Z.
+
+### 2026-12-23 03:55 UTC — PM wake, Close Merge Step 4 ruling (pm-own-tasks, pm-crew-check, pm-scribe)
+- Langston PROCEED on Close Merge at c29771092 (1585143223955755050). CI 51236741035 four green, each job read by name. Steps 4 and 5 done; Step 6 waits for the trim week. His open-at-close item recorded in the register and T22.
+- OLD: idle after row 101m Step 1 (approved, 1585139230517235854). Rows 185, 19a and Replay still held. Asked OLD in chat to settle with Langston whether the code-reading legs can start now at a pinned ref; not an order.
+- ANALYST: tag tool PROCEED to install (1585141171099803761). Delivery board: Close Merge moved to CI + Deploy, blocked on External.
