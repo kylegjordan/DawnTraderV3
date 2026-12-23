@@ -29,9 +29,16 @@ before any function runs. Section numbers here match the "# N." headers in the c
      snapshot are asserted first): deadman armed and no arm -> both gates pass; a real arm unit active ->
      "another arm is running"; no deadman, or a fired deadman whose teardown is running or done -> refuses
      on the deadman; the unit-name check passes 8 hex and refuses 6 hex (os.urandom replaced); arms b and c
-     with both gates clear refuse on arm A's receipt;
+     with both gates clear refuse on arm A's receipt; on a fake cgroup tree with DRY set, cmd_run reads the
+     members, the anchor's memory.swap.max and the counters and prints the dry action, and refuses an
+     anchor whose swap cap reads max;
  15. each custody copy landed beside the tool (p10_custody/) has the sha256 its PINS entry names, and the
-     launcher's STARTUP_MARKS equals the number of distinct stages in the pinned runner's STARTUP_MARKS.
+     launcher's STARTUP_MARKS equals the number of distinct stages in the pinned runner's STARTUP_MARKS;
+ 16. the off-staging conditions: the arm command and the anchor set MemorySwapMax=0; the arm's ExecStopPost
+     capture code runs on this kernel and is parsed back; swap faults (no capture, swap not 0, cap not the
+     installed one) leave a run UNGRADED; the launcher must equal its CUSTODY copy; setup's 12 GiB disk
+     floor; watched paths are counted and kept out of the footprint; the test-host setting is refused on a
+     host with a tokenwatch account, for root, a login account, an unknown account, or any other shape.
 Only sections 3, 4 and 8b need privilege, because each sets a file owner. Run as any user, they are SKIPPED
 and named on the last line.
 Usage: python3 p10_measured_replay_selftest.py <tool path> <empty test root>
@@ -463,10 +470,15 @@ class PastName(Exception):
     pass
 
 
-def drive(label, arm="a", past_verify=False, urandom=None):
+LAST_ROWS = []
+
+
+def drive(label, arm="a", past_verify=False, urandom=None, dry_cg=None):
     """cmd_run on one recorded snapshot. Default: cmd_verify is the stop ("reached-verify"). past_verify lets
     cmd_run go on to build the unit name (with urandom, if given, replacing os.urandom) and stops at the first
-    read after the name check, slice_path ("past-name")."""
+    read after the name check, slice_path ("past-name"). dry_cg instead points slice_path at a fake cgroup
+    tree and sets DRY, so cmd_run reads members, the anchor's swap cap and the counters, and returns at the
+    dry print ("returned"). The printed rows are left in LAST_ROWS."""
     snap = rec[label]
 
     def fake_sh(*cmd, check=True):
@@ -500,16 +512,19 @@ def drive(label, arm="a", past_verify=False, urandom=None):
     if past_verify and not (gate / ("arm-%s.manifest.json" % arm)).exists():
         gate.mkdir(exist_ok=True)
         (gate / ("arm-%s.manifest.json" % arm)).write_text(json.dumps({"utc": "2026-12-23T18:20:00+00:00", "files": {}}))
-    saved = (m.sh, m.os.geteuid, m.datetime, m.cmd_verify, m.REPLAY, m.os.urandom, m.slice_path)
+    saved = (m.sh, m.os.geteuid, m.datetime, m.cmd_verify, m.REPLAY, m.os.urandom, m.slice_path, m.DRY)
     m.sh, m.os.geteuid, m.datetime, m.REPLAY = fake_sh, (lambda: 0), Clock, gate
     m.cmd_verify = (lambda _a: None) if past_verify else reached
-    m.slice_path = past_name
+    m.slice_path = (lambda: dry_cg) if dry_cg is not None else past_name
+    m.DRY = dry_cg is not None
     if urandom is not None:
         m.os.urandom = urandom
     buf = io.StringIO()
+    LAST_ROWS.clear()
     try:
         with contextlib.redirect_stdout(buf):
             m.cmd_run(argparse.Namespace(arm=arm))
+        LAST_ROWS.extend(json.loads(x) for x in buf.getvalue().splitlines() if x.startswith("{"))
         return ("returned", None)
     except Reached:
         return ("reached-verify", None)
@@ -519,7 +534,7 @@ def drive(label, arm="a", past_verify=False, urandom=None):
         rows = [json.loads(x) for x in buf.getvalue().splitlines() if x.startswith("{")]
         return ("refused", next((r["reason"] for r in rows if r.get("event") == "refused"), None))
     finally:
-        m.sh, m.os.geteuid, m.datetime, m.cmd_verify, m.REPLAY, m.os.urandom, m.slice_path = saved
+        m.sh, m.os.geteuid, m.datetime, m.cmd_verify, m.REPLAY, m.os.urandom, m.slice_path, m.DRY = saved
 
 
 # The recording itself (Langston 1585382334046150737 ask 2): a recording taken from a FAILED systemd-run
@@ -553,6 +568,26 @@ check("cmd_run: a real 8-hex unit name passes the name check", got == ("past-nam
 got = drive("1_deadman_armed", past_verify=True, urandom=lambda n: bytes(3))
 check("cmd_run: a 6-hex unit name is refused by the name check",
       got[0] == "refused" and "does not match ARM_UNIT" in got[1] and "a-000000.service" in got[1], got)
+# The whole dry path on a fake slice: members, the anchor's swap cap from its cgroup, the counters, the print.
+dcg = root / "dry-cg"
+cg(dcg, {m.ANCHOR: (["41"], 0)})
+(dcg / "memory.events").write_text("low 0\nhigh 0\nmax 3\noom 1\noom_kill 1\noom_group_kill 0\n")
+(dcg / "memory.stat").write_text("anon 1\nworkingset_refault_anon 7\npgmajfault 9\n")
+(dcg / m.ANCHOR / "memory.swap.max").write_text("0\n")
+got = drive("1_deadman_armed", past_verify=True, dry_cg=dcg)
+start = next((r for r in LAST_ROWS if r.get("event") == "run-start"), {})
+dry = [r["action"] for r in LAST_ROWS if r.get("event") == "dry"]
+check("cmd_run dry: reaches the dry print on a ready slice", got == ("returned", None), got)
+check("cmd_run dry: run-start carries the anchor's swap cap, the counters and the one member",
+      start.get("anchor_swap_max") == "0" and start.get("store") == m.HOST["store"]
+      and start.get("counters") == {"oom_kill": 1, "oom": 1, "max": 3, "workingset_refault_anon": 7, "pgmajfault": 9}
+      and list(start.get("members", {}).get("children", {})) == [m.ANCHOR], start)
+check("cmd_run dry: the printed action caps swap at 0 and captures at stop",
+      len(dry) == 1 and "--property=MemorySwapMax=0" in dry[0] and "--property=ExecStopPost=" in dry[0], dry)
+(dcg / m.ANCHOR / "memory.swap.max").write_text("max\n")
+got = drive("1_deadman_armed", past_verify=True, dry_cg=dcg)
+check("cmd_run dry: an anchor that could swap is refused",
+      got[0] == "refused" and "anchor's memory.swap.max is 'max'" in got[1], got)
 # B and C with both gates clear stop at arm A's receipt check: that refusal is what a dry run of b or c prints.
 for arm in "bc":
     got = drive("1_deadman_armed", arm=arm)
@@ -574,6 +609,104 @@ marks_node = next(n.value for n in ast.parse((cust / Path(m.RUNNER).name).read_t
 runner_marks = ast.literal_eval(marks_node)
 check("STARTUP_MARKS equals the runner's distinct stages", m.STARTUP_MARKS == len(set(runner_marks)) == len(runner_marks),
       (m.STARTUP_MARKS, len(runner_marks), len(set(runner_marks))))
+
+# 16. off-staging conditions (Langston 1585383412603289691 conditions 1-3; 1585384380027895809 Q2)
+cmd16 = m.arm_command("a", m.UNIT_PREFIX + "a-0123abcd.service", m.REPLAY / "arm-a.manifest.json", "0" * 64,
+                      "2026-12-23T18:20:00+00:00")
+check("arm command caps swap at 0 beside the installed MemoryMax",
+      "--property=MemorySwapMax=0" in cmd16 and "--property=MemoryMax=%d" % m.MEMORY_MAX in cmd16, cmd16)
+post = [c for c in cmd16 if c.startswith("--property=ExecStopPost=")]
+check("arm command writes its own cgroup files into the arm directory at stop",
+      len(post) == 1 and str(m.REPLAY / "arm-a" / m.STOPPOST) in post[0] and m.STOPPOST_PY in post[0], post)
+check("the stop-post code holds nothing systemd's Exec parser rewrites (double quote, dollar, percent, backslash)",
+      not any(ch in m.STOPPOST_PY for ch in '"$%\\'))
+seen, real_sh = [], m.sh
+m.sh = lambda *c, check=True: seen.append(list(c)) or type("P", (), {"stdout": "", "returncode": 0})()
+m.start_anchor()
+m.sh = real_sh
+check("the anchor caps swap at 0", seen and "--property=MemorySwapMax=0" in seen[0], seen)
+out16 = root / "stoppost-test.txt"
+proc = subprocess.run([sys.executable, "-B", "-c", m.STOPPOST_PY, str(out16), "memory.events", "no.such.file"],
+                      capture_output=True, text=True)
+got = m.read_stoppost(out16)
+check("the stop-post code runs on this kernel and reads its own cgroup",
+      proc.returncode == 0 and got is not None and set(got) == {"memory.events", "no.such.file"}
+      and got["no.such.file"] == "MISSING" and "oom_kill" in got["memory.events"], (proc.returncode, proc.stderr[-200:], got))
+check("no stop-post file reads as None", m.read_stoppost(root / "absent-stoppost.txt") is None)
+capped = {"memory.swap.max": "0", "memory.max": str(m.MEMORY_MAX)}
+check("swap faults: none on a swapless arm at the installed cap", m.swap_faults(capped) == [])
+check("swap faults: swap.max of max is a fault",
+      any("swap.max" in f for f in m.swap_faults(dict(capped, **{"memory.swap.max": "max"}))))
+check("swap faults: a cap other than the installed one is a fault",
+      any("memory.max" in f for f in m.swap_faults(dict(capped, **{"memory.max": "max"}))))
+check("swap faults: no capture is a fault", m.swap_faults(None) != [])
+check("grade: a swap fault leaves A UNGRADED even with a kill",
+      m.grade("a", 1, {}, 137, None, [], ["arm memory.swap.max is 'max', not 0"]).startswith("UNGRADED"))
+tp = root / "pin-test.py"
+tp.write_bytes(b"x")
+check("tool pin: a missing custody copy refuses", m.tool_pin_refusal("0" * 64, root / "absent.py") is not None)
+check("tool pin: different bytes refuse", m.tool_pin_refusal("0" * 64, tp) is not None)
+check("tool pin: the same bytes pass", m.tool_pin_refusal(sha(b"x"), tp) is None)
+G = 1 << 30
+check("disk: below the 12 GiB floor refuses even when the copy fits", m.disk_refusal(12 * G - 1, G) is not None)
+check("disk: at the floor passes", m.disk_refusal(12 * G, G) is None)
+check("disk: a copy larger than the floor needs its own size", m.disk_refusal(20 * G, 21 * G) is not None)
+wdir = root / "watched"
+(wdir / "x").mkdir(parents=True)
+(wdir / "x" / "f").write_bytes(b"12345")
+got = m.watched([str(wdir), str(root / "nope")])
+check("watched: files and bytes, an absent path is None", got == {str(wdir): [1, 5], str(root / "nope"): None}, got)
+check("watched paths are recorded, never part of the footprint",
+      "watched" not in m.footprint({"replay": 1, "custody": 2, "units": [], "procs": [], "live": {}, "watched": got}))
+
+
+class FakePwd:
+    def __init__(self, users):
+        self.users = users
+
+    def getpwnam(self, name):
+        if name not in self.users:
+            raise KeyError(name)
+        uid, shell = self.users[name]
+        return type("R", (), {"pw_uid": uid, "pw_gid": uid, "pw_shell": shell})()
+
+
+hf, real_pwd, nolog = root / "host.json", m.pwd, "/usr/sbin/nologin"
+
+
+def host_try(users, body):
+    m.pwd = FakePwd(users)
+    if hf.exists():
+        hf.unlink()
+    if body is not None:
+        hf.write_text(body if isinstance(body, str) else json.dumps(body))
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf):
+            return ("ok", m.load_host(hf))
+    except SystemExit:
+        return ("refused", buf.getvalue())
+    finally:
+        m.pwd = real_pwd
+
+
+good = {"store": "SYNTHETIC", "user": "nobody", "watch": ["/srv/x"]}
+check("host: no file is the live host",
+      host_try({"tokenwatch": (999, nolog)}, None)
+      == ("ok", {"store": "LIVE", "user": "tokenwatch", "watch": ["/srv/token-watch-review"]}))
+check("host: a SYNTHETIC setting on a host with no tokenwatch account is accepted",
+      host_try({"nobody": (65534, nolog)}, good) == ("ok", good))
+check("host: refused on a host that has a tokenwatch account",
+      host_try({"tokenwatch": (999, nolog), "nobody": (65534, nolog)}, good)[0] == "refused")
+check("host: an account with a login shell is refused",
+      host_try({"kyle": (1000, "/bin/bash")}, dict(good, user="kyle"))[0] == "refused")
+check("host: root is refused", host_try({"root": (0, nolog)}, dict(good, user="root"))[0] == "refused")
+check("host: an unknown account is refused", host_try({}, good)[0] == "refused")
+check("host: store must say SYNTHETIC", host_try({"nobody": (65534, nolog)}, dict(good, store="LIVE"))[0] == "refused")
+check("host: an extra key is refused", host_try({"nobody": (65534, nolog)}, dict(good, extra=1))[0] == "refused")
+check("host: a relative watch path is refused",
+      host_try({"nobody": (65534, nolog)}, dict(good, watch=["srv"]))[0] == "refused")
+check("host: unreadable JSON is refused", host_try({"nobody": (65534, nolog)}, "{")[0] == "refused")
 
 print("SELFTEST %d/%d passed%s" % (sum(results), len(results),
                                    "; SKIPPED %s" % ", ".join(skipped) if skipped else ""))
