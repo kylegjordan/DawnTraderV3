@@ -3155,9 +3155,10 @@ export class SignalOrchestrator {
 
       const ohlcAsAny = ohlcData as any[];
 
-      // B-PAPER-LANE-PROVENANCE (row 106, P1): every signal born below for THIS symbol carries the bars and indicator
-      // scalars its detect call received — `ohlcAsAny` (the 1H cache candles, converted by value with time in ms) and
-      // `indicators` — built once, lazily, on the first birth. Stamped as `decisionProvenance`, NEVER `ohlcData` (F-3).
+      // B-PAPER-LANE-PROVENANCE (row 106, P1): every signal born below for THIS symbol carries the bars its detect call
+      // received — `ohlcAsAny` (the 1H cache candles, converted by value with time in ms) — and the symbol's `indicators`,
+      // built once, lazily, on the first birth. The indicator scalars are detect inputs only for the detects that take
+      // `indicators`; abcd_long, breakout and range_trading do not, so for them they are decision-time MCE state (Step-4 C-1). Stamped as `decisionProvenance`, NEVER `ohlcData` (F-3).
       // A pattern-consuming detect also records the pattern `buildPatternInputForStrategy` picked for it.
       let _provBase: SignalEvalProvenanceInput | undefined;
       let _provBuilt = false;

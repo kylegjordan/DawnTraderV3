@@ -180,7 +180,9 @@ export interface SignalEvalProvenanceInput {
   resolvedStopPrice?: number;
   resolvedTargetPrice?: number;
   /** P19-B8.5b (OBJ-1): the decision-time indicator scalars the strategies read
-   *  (BY VALUE at the hook — the exact numbers the detect saw). Absent → honest NULL. */
+   *  (BY VALUE at the hook — the exact numbers the detect saw, for a detect that takes `indicators`; for the
+   *  crypto detects that do not — abcd_long, breakout, range_trading — they are the symbol's decision-time MCE
+   *  state, not detect inputs: B-PAPER-LANE-PROVENANCE Step-4 C-1). Absent → honest NULL. */
   indicators?: {
     vwap?: number;
     atr?: number;
@@ -379,7 +381,8 @@ export function buildBarProvenance(
   stopPrice?: number,
   targetPrice?: number,
   // P19-B8.5b (OBJ-1): the decision-time indicator scalars, snapshotted BY VALUE at the
-  // hook (the exact numbers the detect saw). Optional — reject-capture hooks without an
+  // hook (the exact numbers the detect saw, where the detect takes `indicators`; see the field doc above for the
+  // three crypto detects that do not). Optional — reject-capture hooks without an
   // indicators object in scope pass nothing (honest NULL columns).
   indicators?: { vwap?: number; atr?: number; sma?: number; high24h?: number; low24h?: number; currentVolume?: number },
 ): SignalEvalProvenanceInput | undefined {
@@ -506,7 +509,8 @@ export function archiveSignalEval(input: SignalEvalArchiveInput): ArchiveSignalE
       : new Date();
 
   // B-NEW-53: decision-provenance. Capture only when the hook supplied it AND
-  // capture is enabled for this asset class (xStock on, crypto off at launch).
+  // capture is enabled for this asset class — read per class from `module_constants`,
+  // `data_archive.b_new_53_provenance_capture_enabled` (never stated here: a live value).
   // The link id is drawn from signal_eval_archive_id_seq via an amortized
   // block allocator (no hot-path DB round-trip). If the block is momentarily
   // empty, `archiveId` is undefined → the base row uses the DB DEFAULT and this
