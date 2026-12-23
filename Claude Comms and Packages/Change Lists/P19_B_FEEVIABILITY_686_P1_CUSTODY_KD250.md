@@ -133,3 +133,15 @@ Also new: `provision` refuses unless `sshd -T -C user=kd250v,addr=<IP>` shows th
 | 5 | removal proof with a positive control | **Added here (r3 sequence, no code change).** Same command, same key, same route, run twice on fresh connections: `ssh -i <key> kd250v@<staging> probe`. **Before revoke:** expect exit **1** and stdout `{"status": "refused", "reason": "verb-refused"}`. That proves sshd accepted the key and ran the forced entry, without consuming the graded claim, which only the exact verb can do; `auth.log` shows `Accepted publickey for kd250v` with the posted fingerprint. **After revoke:** expect exit **255** and `Permission denied (publickey)`, with `auth.log` showing `Invalid user kd250v` (account gone). Both lines come from one `auth.log` read posted with timestamps. A wrong host or user cannot produce the "before" result, so the "after" refusal is about removal. |
 
 Slot sequence change: the `probe` call runs once just before `revoke` and once just after. That replaces the bare "ANALYST retries … expect refusal".
+
+### Dec 23 Langston ruling on 6a (1585180901342716027): KEEP THE GATE
+
+He re-read it at `511cc20ca`. His reasons: the gate cannot widen anything, because `kd250_entry.py:41` is exact equality and the comparator's argv (`:68-71`) comes entirely from the root-owned arming file. It sits above the claim (gate `:41`, claim `:60`). A gate is a mechanism where deny-probe ordering is a habit. The fixture cases 1-3 (`test_kd250_entry.py:84-86`) discriminate gate placement. **Keep both the gate and the fixture-first ordering:** the claim is keyed per observation (`<observation>.claimed`), so a fixture run cannot consume the graded claim.
+
+**Riders, recorded so nobody undoes them:**
+1. **Instrument reach.** With the gate in, every deny probe ends at `verb-refused` printed by the entry. That is evidence the **entry gate** refuses them. It is **not** evidence that `restrict` blocks sftp, scp or forwarding. That sshd-side claim rests on the `sshd -T -C` effective config plus the `authorized_keys` line, which `provision` prints and the receipt quotes. **The probe log is never cited for the sshd-side claim.**
+2. **A trailing-whitespace verb** (`verify `, `verify\n`) refuses as `verb-refused` with no claim consumed. That is the safe direction and **not a defect. Never "fix" it with `.strip()`**: that would accept client-shaped input, which is what 6a exists to prevent.
+
+**Containment of the open gap:** the admin tool's first Linux run is the fixture phase. A first-run failure burns a fixture observation, not the graded one, because claims are keyed per observation.
+
+Langston marked as RULED ON REPORTED FACT (not re-read this pass): this Change List's table (premise and independence wording, scaffolding cutoff, teardown discharge), the comparator being unchanged at `b8834fe8f`, and KD-253 point 3. `recalibration_history.json` scope: OLD's to answer.
