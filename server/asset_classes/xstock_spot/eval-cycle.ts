@@ -1463,6 +1463,9 @@ export async function evaluateXstockPairForVTS(
           // :1037) so the active trade's "Volume / Order Book" cell fills for xStock too.
           entryLiquidityValue: askDepthUsd >= 0 ? askDepthUsd : undefined,
           entryLiquidityKind: 'depth_usd' as const,
+          // B-PAPER-LANE-PROVENANCE (row 106, P2): the same bars + detect indicator scalars the VTS rows above record
+          // (`_provBase`, built from the exact `detectIndicators` the detect consumed), carried to the paper archive rows.
+          decisionProvenance: _provBase,
         });
 
         if (tradeId) {

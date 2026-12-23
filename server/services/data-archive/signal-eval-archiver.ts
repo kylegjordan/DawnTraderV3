@@ -190,6 +190,149 @@ export interface SignalEvalProvenanceInput {
   /** P19-B8.5b (OBJ-1): versioned deterministic hash of the SETTLED bar window —
    *  the byte-parity oracle for every array-fed read at replay. See settledWindowHash(). */
   settledWindowHash?: string;
+  /** B-PAPER-LANE-PROVENANCE (row 106, P1): the pattern a pattern-consuming detect took as input. Written to the archive
+   *  row's `features.provenance_pattern` (the provenance table's columns are fixed and typed; this batch adds no
+   *  migration). `barsCaptured` false ⇒ the pattern was found on bars this record does not hold (a 15m/5m cascade
+   *  pattern on a 1H record) — a declared limit, counted as `pattern_bars_not_captured`. */
+  pattern?: DecisionPatternProvenance;
+}
+
+/** B-PAPER-LANE-PROVENANCE (row 106, P1): the pattern input behind a signal, as the detect received it. */
+export interface DecisionPatternProvenance {
+  timeframe?: string;
+  type?: string;
+  strength?: number;
+  barsCaptured: boolean;
+}
+
+const PATTERN_TIMEFRAME_SEC: Record<string, number> = { '1h': 3600, '15m': 900, '5m': 300 };
+
+/**
+ * B-PAPER-LANE-PROVENANCE (row 106, P1): describe a pattern input against the bars the provenance record holds. The
+ * bars are captured only when the pattern's timeframe is the record's bar interval; an unknown timeframe cannot be
+ * shown to match, so it reads as not captured (counted, never assumed).
+ */
+export function patternProvenanceFor(
+  pattern: { pattern?: string; strength?: number; metadata?: { timeframe?: unknown } } | null | undefined,
+  barIntervalSec: number | undefined,
+  /** True only where the caller scanned THESE bars for this pattern on the line before (the crypto pattern pool):
+   *  the bars are the record's by construction, whatever the timeframe tag says. */
+  foundOnRecordBars = false,
+): DecisionPatternProvenance | undefined {
+  if (!pattern) return undefined;
+  const timeframe = typeof pattern.metadata?.timeframe === 'string' ? pattern.metadata.timeframe : undefined;
+  const sec = timeframe !== undefined ? PATTERN_TIMEFRAME_SEC[timeframe] : undefined;
+  return {
+    timeframe,
+    type: pattern.pattern,
+    strength: typeof pattern.strength === 'number' && Number.isFinite(pattern.strength) ? pattern.strength : undefined,
+    barsCaptured: foundOnRecordBars || (sec !== undefined && barIntervalSec !== undefined && sec === barIntervalSec),
+  };
+}
+
+/**
+ * B-PAPER-LANE-PROVENANCE (row 106, P1/P2): stamp a signal with its decision provenance — a COPY of the per-symbol
+ * base (the bars and indicator scalars its detect received), plus the pattern input where there was one. The field is
+ * `decisionProvenance`, never `ohlcData`: a signal carrying `ohlcData` wakes four dormant modulators in the signal
+ * orchestrator's sizing path (pre-audit F-3). Nested objects are copied so no two signals share one, and a later
+ * change to one signal's record cannot reach another's. No base (no bars) ⇒ the signal is left unstamped, and the
+ * archive write site counts it as `no_bars`.
+ */
+export function attachDecisionProvenance(
+  signal: { decisionProvenance?: SignalEvalProvenanceInput },
+  base: SignalEvalProvenanceInput | undefined,
+  pattern?: DecisionPatternProvenance,
+): void {
+  if (!base) return;
+  signal.decisionProvenance = {
+    ...base,
+    formingBar: base.formingBar ? { ...base.formingBar } : undefined,
+    indicators: base.indicators ? { ...base.indicators } : undefined,
+    pattern: pattern ? { ...pattern } : undefined,
+  };
+}
+
+/**
+ * B-PAPER-LANE-PROVENANCE (row 106, P3): the provenance object one archive write passes — the signal's decision
+ * provenance with THAT stage's resolved levels. Undefined provenance ⇒ undefined, and the miss is counted `no_bars`
+ * against the class, so a birth path that never stamps shows up as a count rather than as silence.
+ */
+export function provenanceForWrite(
+  decisionProvenance: SignalEvalProvenanceInput | undefined,
+  mode: RunMode,
+  assetClass: string,
+  resolvedStopPrice: number | undefined,
+  resolvedTargetPrice: number | undefined,
+): SignalEvalProvenanceInput | undefined {
+  if (!decisionProvenance) {
+    noteProvenanceNoBars(mode, assetClass);
+    return undefined;
+  }
+  return { ...decisionProvenance, resolvedStopPrice, resolvedTargetPrice };
+}
+
+/**
+ * B-PAPER-LANE-PROVENANCE (row 106, P1): the crypto OHLC cache's candles carry `time` in SECONDS and string prices, and
+ * no `timestamp`. Convert them for `buildBarProvenance` with `timestamp = time * 1000` — the conversion the crypto VTS
+ * uses (`vts-runner.ts`, the B-NEW-53 OHLCCandle.time-is-SECONDS fix). A bar with no usable time keeps NaN, which
+ * `buildBarProvenance` already turns into a null column. Copies by value, so a later change to the cache array cannot
+ * reach the record.
+ */
+export function cacheCandlesToProvenanceBars(
+  candles: ReadonlyArray<any> | undefined,
+): Array<{ open: number; high: number; low: number; close: number; volume: number; timestamp: number }> | undefined {
+  if (!Array.isArray(candles) || candles.length === 0) return undefined;
+  return candles.map((c: any) => ({
+    open: parseFloat(c.open),
+    high: parseFloat(c.high),
+    low: parseFloat(c.low),
+    close: parseFloat(c.close),
+    volume: parseFloat(c.volume ?? '0'),
+    timestamp:
+      c.timestamp != null ? Number(c.timestamp)
+      : c.time != null ? Number(c.time) * 1000
+      : NaN,
+  }));
+}
+
+/**
+ * B-PAPER-LANE-PROVENANCE (row 106, P5 / OBJ-3): the silent provenance drops, counted. Per run mode AND asset class —
+ * the VTS writes through this same function, so a class-only key would pool VTS drops into the paper figures — since
+ * boot (in process memory; Step 7 reads them per boot). Overflow is NOT here: the batch writer ledgers it per table.
+ *   flag_off_or_unloaded — a provenance object was supplied but the class flag read false; `provenanceCaptureEnabled`
+ *                          fails closed, so a cold config cache or an unknown class reads the same and is named so;
+ *   allocator_empty      — the id block was momentarily empty, so the row got no app-supplied id to link;
+ *   no_bars              — counted at the paper call sites: a signal reached an archive write with no provenance object;
+ *   pattern_bars_not_captured — a provenance row was written whose pattern was found on bars it does not hold.
+ */
+export type ProvenanceDropCause = 'flag_off_or_unloaded' | 'allocator_empty' | 'no_bars' | 'pattern_bars_not_captured';
+const provenanceDrops = new Map<string, Record<ProvenanceDropCause, number>>();
+
+function countProvenanceDrop(mode: RunMode, assetClass: string, cause: ProvenanceDropCause): void {
+  const key = `${mode || 'unknown_mode'}/${assetClass || 'unstamped'}`;
+  let c = provenanceDrops.get(key);
+  if (!c) {
+    c = { flag_off_or_unloaded: 0, allocator_empty: 0, no_bars: 0, pattern_bars_not_captured: 0 };
+    provenanceDrops.set(key, c);
+  }
+  c[cause]++;
+}
+
+/** P5: a paper call site reached an archive write with no provenance object (no bars in scope). Never throws. */
+export function noteProvenanceNoBars(mode: RunMode, assetClass: string): void {
+  try { countProvenanceDrop(mode, assetClass, 'no_bars'); } catch { /* telemetry never throws */ }
+}
+
+/** P5: the drop counters, keyed `<mode>/<asset class>`, since boot. A copy — the caller cannot change the counts. */
+export function getProvenanceDropStats(): Record<string, Record<ProvenanceDropCause, number>> {
+  const out: Record<string, Record<ProvenanceDropCause, number>> = {};
+  for (const [k, v] of provenanceDrops) out[k] = { ...v };
+  return out;
+}
+
+/** Test-only: reset the drop counters. */
+export function _resetProvenanceDropStatsForTest(): void {
+  provenanceDrops.clear();
 }
 
 /**
@@ -366,6 +509,13 @@ export function archiveSignalEval(input: SignalEvalArchiveInput): ArchiveSignalE
   const wantProvenance =
     input.provenance !== undefined && provenanceCaptureEnabled(input.assetClass);
   const archiveId: number | undefined = wantProvenance ? takeArchiveId() : undefined;
+  // B-PAPER-LANE-PROVENANCE (row 106, P5): both silent drops are now counted — only when a provenance object was
+  // actually supplied, so a writer that never offers one (e.g. a pre_filter row) does not read as a drop.
+  if (input.provenance !== undefined) {
+    if (!wantProvenance) countProvenanceDrop(input.mode, input.assetClass, 'flag_off_or_unloaded');
+    else if (archiveId === undefined) countProvenanceDrop(input.mode, input.assetClass, 'allocator_empty');
+  }
+  const provenancePattern = wantProvenance && archiveId !== undefined ? input.provenance!.pattern : undefined;
 
   const enqueued = enqueueArchiveRow(TABLE, {
     // undefined → SQL DEFAULT (sequence); a number → app-supplied (links to provenance)
@@ -390,6 +540,8 @@ export function archiveSignalEval(input: SignalEvalArchiveInput): ArchiveSignalE
     features: {
       schema_version: 1,
       ...(input.features ?? {}),
+      // B-PAPER-LANE-PROVENANCE (row 106, P1): the pattern input, on the row whose id links the provenance sibling.
+      ...(provenancePattern !== undefined ? { provenance_pattern: provenancePattern } : {}),
       ...(input.mode === 'vts'
         ? (() => {
             // N1 (Langston): EVERY post-deploy VTS row carries a basis —
@@ -426,6 +578,13 @@ export function archiveSignalEval(input: SignalEvalArchiveInput): ArchiveSignalE
         : p.settledBucketTs !== undefined
         ? new Date(p.settledBucketTs)
         : null;
+    // B-PAPER-LANE-PROVENANCE (row 106, F-7): the return is deliberately not read. Its only refusing branch is an
+    // unregistered table, and `ensureSignalEvalArchiverRegistered()` above registers this table unconditionally on
+    // every call before this line — so it cannot refuse here. A buffer overflow is ledgered by the batch writer itself
+    // (per table, `overflowDrops` + `notifyLost`), not through this return.
+    if (provenancePattern !== undefined && !provenancePattern.barsCaptured) {
+      countProvenanceDrop(input.mode, input.assetClass, 'pattern_bars_not_captured');
+    }
     enqueueArchiveRow(PROVENANCE_TABLE, {
       captured_at: capturedAt,
       archive_id: archiveId,

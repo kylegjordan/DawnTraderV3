@@ -1,5 +1,6 @@
 import { Trade, TradingSettings, PriceData } from '@shared/schema';
 import { atrOrZero } from '../core/calculations/true-range-atr.js';
+import type { SignalEvalProvenanceInput } from './data-archive/signal-eval-archiver.js';
 import { storage } from '../storage';
 import { detectRange, detectStopZone, type RangeDetectionResult, type StopZoneResult } from './strategy-filters';
 import { telemetryService } from './telemetry-service.js';
@@ -122,6 +123,10 @@ export interface StrategySignal {
   targetPrice: number;
   confidence: number;
   metadata: any;
+  /** B-PAPER-LANE-PROVENANCE (row 106): the bars and indicator scalars this signal's detect received, copied by value
+   *  at birth (`attachDecisionProvenance`). Written to `signal_eval_provenance` at each paper archive stage. Set only
+   *  by the paper birth paths; detect functions never set it. ⛔ Never rename this `ohlcData` (pre-audit F-3). */
+  decisionProvenance?: SignalEvalProvenanceInput;
 }
 
 export interface TechnicalIndicators {

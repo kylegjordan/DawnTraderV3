@@ -8925,6 +8925,33 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
     }
   });
 
+  // B-PAPER-LANE-PROVENANCE (row 106, P5 / OBJ-3) — read-only status of decision-provenance capture: the silent-drop
+  // counters keyed <run mode>/<asset class> (flag off or unloaded, allocator empty, no bars, pattern bars not
+  // captured) and the batch writer's own per-table ledger for the two linked tables (overflow drops, flush failures). In-process counters
+  // only, since boot; no database read. Beside refusal-instrument-status rather than inside the Drift Dashboard
+  // aggregator, which runs database reads and is not opened on staging (#1037).
+  apiRouter.get('/analytics/provenance-capture-status', authenticateToken, async (_req: AuthenticatedRequest, res) => {
+    try {
+      const { getProvenanceDropStats } = await import('./services/data-archive/signal-eval-archiver.js');
+      const { getArchiveStats } = await import('./services/data-archive/archive-batch-writer.js');
+      const all = getArchiveStats();
+      res.json({
+        ok: true,
+        data: {
+          drops: getProvenanceDropStats(),
+          batchWriter: {
+            signal_eval_archive: all['signal_eval_archive'] ?? null,
+            signal_eval_provenance: all['signal_eval_provenance'] ?? null,
+          },
+          processUptimeSec: Math.round(process.uptime()),
+        },
+      });
+    } catch (error: any) {
+      console.error('[B-PAPER-LANE-PROVENANCE][provenance-capture-status] error:', error);
+      res.status(500).json({ ok: false, error: error.message });
+    }
+  });
+
   // B73 — Exit Strategy Ablation comparison endpoint.
   // Reads exit_strategy_alternates table and returns per-variant statistics
   // including Sharpe-like score (paired-diff vs Variant A baseline) for the

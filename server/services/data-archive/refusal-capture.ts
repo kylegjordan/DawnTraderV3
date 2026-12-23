@@ -47,6 +47,7 @@ import { registerArchiveOutcomeListener, type ArchiveRow, type ArchiveLossCause 
 import {
   archiveSignalEval,
   type RejectStage,
+  type SignalEvalProvenanceInput,
   type SignalEvalSource,
 } from './signal-eval-archiver.js';
 import { emitEvReject } from './switch-on-evidence-sink.js';
@@ -100,6 +101,9 @@ export interface ArchivedRefusalInput extends RefusalDecisionFields {
   modulators?: Record<string, unknown>;
   /** Site-specific detail (the gate's own fields). The contract fields above are laid over it, never under it. */
   gateDetail?: Record<string, unknown>;
+  /** B-PAPER-LANE-PROVENANCE (row 106, P3): the decision's provenance, passed through to the archiver unchanged. The
+   *  refusal rules above do not read it; a refusal is recorded or refused exactly as before. */
+  provenance?: SignalEvalProvenanceInput;
 }
 
 /** The C1 refusal, recorded in `switch_on_shadow_evidence` as an `ev_reject` proof. */
@@ -310,6 +314,7 @@ export function captureArchivedRefusal(input: ArchivedRefusalInput): RefusalCapt
       confidenceModulated: input.confidenceModulated,
       features: input.features,
       modulators: input.modulators,
+      provenance: input.provenance,
       gateDecision: {
         ...(input.gateDetail ?? {}),
         signalId: input.signalId,

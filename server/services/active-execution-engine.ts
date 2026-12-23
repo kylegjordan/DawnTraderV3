@@ -8998,6 +8998,11 @@ export class ActiveExecutionEngine {
             // Always present (r2 condition): the arm this open REALISED — not `chosenEntryMode`, since a maker that cannot rest
             // opens as a taker. Key absent ⇒ a row written before this deploy; 'maker' ⇒ no shadow keys by design.
             entryArm: _b72cPendingMaker ? 'maker' : 'taker',
+            // B-PAPER-LANE-PROVENANCE (row 106, P4c): both ids, named. `signalId` = the RTB row's id (`originalSignalId`,
+            // the FIRST birth when the row was re-issued while queued); `decisionSignalId` = the birth that priced this
+            // open, which joins the orchestrator `admitted` row and its provenance sibling. Absent ⇒ not an RTB open.
+            signalId: (signal.metadata as any)?.originalSignalId ?? null,
+            decisionSignalId: (signal.metadata as any)?.decisionSignalId ?? null,
             // ★ mark-2 precondition (Langston 2026-08-17): same expectancy_gates version stamp as the SQE reject row.
             gateConstantsVersion: (await import('./data-archive/decision-provenance.js')).gateConstantsVersionFor(_tradeClass, signal.strategy) },
           features: { entrySlippage: totalSlippage, entryFee },

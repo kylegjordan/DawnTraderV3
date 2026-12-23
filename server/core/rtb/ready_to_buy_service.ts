@@ -2843,6 +2843,9 @@ class ReadyToBuyService {
             gateDecision: {
               gate: 'pair_exclusivity', accepted: false, reason: 'duplicate_pair_active',
               path: 'rtb-queue-admission', holdingStrategy: _holdingStrategy,
+              // B-PAPER-LANE-PROVENANCE (row 106, P4d): the refused birth's id, so this row is told apart from the
+              // signal orchestrator's own SQE refusals (same stage) and joins that birth's records.
+              signalId: input.signalId,
             },
           });
         }
@@ -2979,6 +2982,11 @@ class ReadyToBuyService {
       // behaviour and is its own scoped item; absent stays absent until then.
       regimeWeight: input.regimeWeight,
       decayPenalty: input.decayPenalty,
+      // B-PAPER-LANE-PROVENANCE (row 106, P4b): THIS birth's id. The row's own `signalId` is kept on a re-issue on purpose
+      // (it keys refresh state and the ranker map, `storage.ts` upsert), while this metadata is REPLACED on a re-issue —
+      // so this key names the birth that priced the row, and the engine's metadata spread carries it into the trade.
+      // Written last so a caller-supplied metadata key cannot override it. No decision reads it.
+      decisionSignalId: input.signalId,
     };
 
     // Insert new signal with pre-computed metrics from SQE

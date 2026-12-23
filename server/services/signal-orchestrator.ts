@@ -234,6 +234,15 @@ import { resolveFillPolicy, resolveMakerTakerHaircut } from './maker-taker-confi
 import { rtbMetricsService } from './rtb-metrics-service.js';
 import { emitMakerTaker } from './data-archive/switch-on-evidence-sink.js';
 import { captureArchivedRefusal } from './data-archive/refusal-capture.js'; // B-NETEV-REFUSAL-INSTRUMENT: sites A0 + A1
+// B-PAPER-LANE-PROVENANCE (row 106): the paper decision-provenance stamp + the per-write provenance builder.
+import {
+  attachDecisionProvenance,
+  buildBarProvenance,
+  cacheCandlesToProvenanceBars,
+  patternProvenanceFor,
+  provenanceForWrite,
+  type SignalEvalProvenanceInput,
+} from './data-archive/signal-eval-archiver.js';
 // Directive 11.4H Task 1: Symbol normalization at data ingress
 import { normalizeToInternalSymbol } from '../markets/kraken-symbol-resolver.js';
 // Phase 13: Market Context Engine for centralized indicator + regime computation
@@ -1279,6 +1288,9 @@ export class SignalOrchestrator {
         source: 'signal-orchestrator',
         strategy: strategyId,
         rejectStage: 'fill_policy',
+        // B-PAPER-LANE-PROVENANCE (row 106, P3): the decision inputs, with the signal's NATIVE levels — this refusal
+        // precedes the target gate, so `_b2Target` does not exist yet (pre-audit r3 object-round hit 1).
+        provenance: provenanceForWrite(rawSignal.decisionProvenance, tradingModeToRunMode(this.mode), sizingContext.assetClass, rawSignal.stopPrice, rawSignal.targetPrice),
         netEv: null,
         netEvTaker: _mtDecision.takerNetEV,
         netEvMaker: _mtDecision.makerNetEVAdjusted,
@@ -1440,6 +1452,8 @@ export class SignalOrchestrator {
         captureArchivedRefusal({
           site: 'A1',
           signalId,
+          // B-PAPER-LANE-PROVENANCE (row 106, P3): native levels, as at A0 — the SQE refusal also precedes `_b2Target`.
+          provenance: provenanceForWrite(rawSignal.decisionProvenance, tradingModeToRunMode(this.mode), sqeAssetClass, rawSignal.stopPrice, rawSignal.targetPrice),
           netEv: _mtPolicyDecision.chosenNetEV,
           netEvTaker: _mtDecision.takerNetEV,
           netEvMaker: _mtDecision.makerNetEVAdjusted,
@@ -2209,10 +2223,16 @@ export class SignalOrchestrator {
         modulators: {
           chain_modulated_confidence: modulatedConfChain,
         },
+        // B-PAPER-LANE-PROVENANCE (row 106, P3): the admitted levels are the gated target `_b2Target` — the one the RTB
+        // row and the sized signal carry — and the signal's stop.
+        provenance: provenanceForWrite(rawSignal.decisionProvenance, tradingModeToRunMode(this.mode), sizingContext.assetClass, rawSignal.stopPrice, _b2Target),
         gateDecision: {
           gate: 'admitted',
           accepted: true,
           path: 'active-signal-orchestrator',
+          // B-PAPER-LANE-PROVENANCE (row 106, P4a): the birth's id, so this row joins the RTB row, the trade
+          // (`decisionSignalId`) and the provenance sibling. Same top-level key the refusal rows use.
+          signalId,
           // ★ mark-2 precondition (Langston 2026-08-17): the ADMIT row now carries the same
           // expectancy_gates version as the reject row — without it the population that carries
           // the outcome evidence partitioned only by deploy timestamp, the weaker instrument.
@@ -2615,6 +2635,9 @@ export class SignalOrchestrator {
           }
           const patternSignals = getPatternRecognizer().scanPatterns(candles, symbol, 'crypto_spot');
           const buyPatterns = patternSignals.filter(p => p.direction === 'BUY');
+          // B-PAPER-LANE-PROVENANCE (row 106, P1): this symbol's provenance base, built lazily on its first birth below.
+          let poolProvBase: SignalEvalProvenanceInput | undefined;
+          let poolProvBuilt = false;
 
           if (patternParents) {
             patternChildren = new Map();
@@ -2697,6 +2720,22 @@ export class SignalOrchestrator {
                 levelSpec: tradeSignal.metadata.levelSpec,
               },
             };
+            // B-PAPER-LANE-PROVENANCE (row 106, P1): this birth's inputs are `candles` (scanned for the pattern above),
+            // `currentPrice` and the usable `atr` — record the bars plus this symbol's MCE indicator scalars, with the
+            // ATR the geometry actually used. Built once per symbol, on its first birth. The pattern was found on these
+            // very bars, so its bars are captured by construction (`foundOnRecordBars`).
+            if (!poolProvBuilt) {
+              poolProvBuilt = true;
+              poolProvBase = buildBarProvenance(candles, undefined, undefined, {
+                vwap: context.indicators?.vwap,
+                atr,
+                sma: context.indicators?.sma,
+                high24h: context.indicators?.high24h,
+                low24h: context.indicators?.low24h,
+                currentVolume: context.indicators?.volume,
+              });
+            }
+            attachDecisionProvenance(rawSignal, poolProvBase, patternProvenanceFor(patternSig, poolProvBase?.barIntervalSec, true));
 
             // P19-B8.10 (OBJ-4): re-stamp the display-context carriers from THIS
             // pattern's own context — the shared sizingContext still holds the last
@@ -3116,6 +3155,31 @@ export class SignalOrchestrator {
 
       const ohlcAsAny = ohlcData as any[];
 
+      // B-PAPER-LANE-PROVENANCE (row 106, P1): every signal born below for THIS symbol carries the bars and indicator
+      // scalars its detect call received — `ohlcAsAny` (the 1H cache candles, converted by value with time in ms) and
+      // `indicators` — built once, lazily, on the first birth. Stamped as `decisionProvenance`, NEVER `ohlcData` (F-3).
+      // A pattern-consuming detect also records the pattern `buildPatternInputForStrategy` picked for it.
+      let _provBase: SignalEvalProvenanceInput | undefined;
+      let _provBuilt = false;
+      const _patternPicked = new Map<string, { pattern?: string; strength?: number; metadata?: { timeframe?: unknown } } | null>();
+      const stampProvenance = (signal: StrategySignal, patternKey?: string): void => {
+        if (!_provBuilt) {
+          _provBuilt = true;
+          _provBase = buildBarProvenance(cacheCandlesToProvenanceBars(ohlcAsAny), undefined, undefined, {
+            vwap: indicators.vwap,
+            atr: indicators.atr,
+            sma: indicators.sma,
+            high24h: indicators.high24h,
+            low24h: indicators.low24h,
+            currentVolume: indicators.volume,
+          });
+        }
+        const pattern = patternKey !== undefined
+          ? patternProvenanceFor(_patternPicked.get(patternKey), _provBase?.barIntervalSec)
+          : undefined;
+        attachDecisionProvenance(signal, _provBase, pattern);
+      };
+
       // reorg-B2 (Piece C): stamp the canonical per-pipe ATR onto the SizingContext ONCE here —
       // after the MCE context computes, before the strategy-dispatch loop — so every
       // buildSizedSignalForStrategy call reads it off the universal carrier (the 3-arg callers never
@@ -3144,6 +3208,7 @@ export class SignalOrchestrator {
           if (_fClass) recordActiveStrategyNull(sizingContext.mode, _fClass, 'vwap_pullback', getNullReason());
         } else {
           rawSignal.symbol = symbol;
+          stampProvenance(rawSignal);
           const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'vwap_pullback', sizingContext);
           if (sizedSignal) signals.push(sizedSignal);
         }
@@ -3163,6 +3228,7 @@ export class SignalOrchestrator {
           if (_fClass) recordActiveStrategyNull(sizingContext.mode, _fClass, 'abcd_long', getNullReason());
         } else {
           rawSignal.symbol = symbol;
+          stampProvenance(rawSignal);
           const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'abcd_long', sizingContext);
           if (sizedSignal) signals.push(sizedSignal);
         }
@@ -3182,6 +3248,7 @@ export class SignalOrchestrator {
           if (_fClass) recordActiveStrategyNull(sizingContext.mode, _fClass, 'sma_trend_ride', getNullReason());
         } else {
           rawSignal.symbol = symbol;
+          stampProvenance(rawSignal);
           const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'sma_trend_ride', sizingContext);
           if (sizedSignal) signals.push(sizedSignal);
         }
@@ -3202,6 +3269,7 @@ export class SignalOrchestrator {
           if (_fClass) recordActiveStrategyNull(sizingContext.mode, _fClass, 'breakout', getNullReason());
         } else {
           rawSignal.symbol = symbol;
+          stampProvenance(rawSignal);
           const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'breakout', sizingContext);
           if (sizedSignal) signals.push(sizedSignal);
         }
@@ -3222,6 +3290,7 @@ export class SignalOrchestrator {
           if (_fClass) recordActiveStrategyNull(sizingContext.mode, _fClass, 'mean_reversion', getNullReason());
         } else {
           rawSignal.symbol = symbol;
+          stampProvenance(rawSignal);
           const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'mean_reversion', sizingContext);
           if (sizedSignal) signals.push(sizedSignal);
         }
@@ -3248,6 +3317,7 @@ export class SignalOrchestrator {
           if (_fClass) recordActiveStrategyNull(sizingContext.mode, _fClass, 'range_trade', getNullReason());
         } else {
           rawSignal.symbol = symbol;
+          stampProvenance(rawSignal);
           const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'range_trading', sizingContext);
           if (sizedSignal) signals.push(sizedSignal);
         }
@@ -3268,6 +3338,7 @@ export class SignalOrchestrator {
           if (_fClass) recordActiveStrategyNull(sizingContext.mode, _fClass, 'vwap_bounce', getNullReason());
         } else {
           rawSignal.symbol = symbol;
+          stampProvenance(rawSignal);
           const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'vwap_bounce', sizingContext);
           if (sizedSignal) signals.push(sizedSignal);
         }
@@ -3296,6 +3367,7 @@ export class SignalOrchestrator {
           if (_fClass) recordActiveStrategyNull(sizingContext.mode, _fClass, 'dhma', getNullReason());
         } else {
           rawSignal.symbol = symbol;
+          stampProvenance(rawSignal);
           const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'dhma', sizingContext);
           if (sizedSignal) signals.push(sizedSignal);
         }
@@ -3382,6 +3454,8 @@ export class SignalOrchestrator {
         const bp = candidates.length > 0
           ? candidates.reduce((best, p) => p.strength > best.strength ? p : best, candidates[0])
           : null;
+        // B-PAPER-LANE-PROVENANCE (row 106, P1): remember what this detect was fed, for its provenance record.
+        _patternPicked.set(strategyKey, bp ? { pattern: bp.pattern, strength: bp.strength, metadata: bp.metadata } : null);
         if (!bp) return null;
         return {
           pattern: normalizePatternToCanonical(bp.pattern) ?? bp.pattern,
@@ -3421,6 +3495,7 @@ export class SignalOrchestrator {
           if (_fClass) recordActiveStrategyNull(sizingContext.mode, _fClass, 'morning_star', getNullReason());
         } else {
           rawSignal.symbol = symbol;
+          stampProvenance(rawSignal, 'morning_star');
           const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'morning_star' as any, sizingContext);
           if (sizedSignal) signals.push(sizedSignal);
         }
@@ -3446,6 +3521,7 @@ export class SignalOrchestrator {
           observeEntryGateEvaluation(evaluation, 'evaluation_end', { outcome: 'no_candidate' });
         } else {
           rawSignal.symbol = symbol;
+          stampProvenance(rawSignal, 'inside_bar_reversal');
           const sizedSignal = await this.buildObservedSizedSignal(rawSignal, 'inside_bar_reversal' as any, sizingContext, evaluation);
           if (sizedSignal) signals.push(sizedSignal);
         }
@@ -3465,6 +3541,7 @@ export class SignalOrchestrator {
           if (_fClass) recordActiveStrategyNull(sizingContext.mode, _fClass, 'support_bounce', getNullReason());
         } else {
           rawSignal.symbol = symbol;
+          stampProvenance(rawSignal, 'support_bounce');
           const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'support_bounce' as any, sizingContext);
           if (sizedSignal) signals.push(sizedSignal);
         }
@@ -3484,6 +3561,7 @@ export class SignalOrchestrator {
           if (_fClass) recordActiveStrategyNull(sizingContext.mode, _fClass, 'pivot_shift', getNullReason());
         } else {
           rawSignal.symbol = symbol;
+          stampProvenance(rawSignal, 'pivot_shift');
           const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'pivot_shift' as any, sizingContext);
           if (sizedSignal) signals.push(sizedSignal);
         }
@@ -3509,6 +3587,7 @@ export class SignalOrchestrator {
           observeEntryGateEvaluation(evaluation, 'evaluation_end', { outcome: 'no_candidate' });
         } else {
           rawSignal.symbol = symbol;
+          stampProvenance(rawSignal, 'reverse_impulse');
           const sizedSignal = await this.buildObservedSizedSignal(rawSignal, 'reverse_impulse' as any, sizingContext, evaluation);
           if (sizedSignal) signals.push(sizedSignal);
         }
@@ -3530,6 +3609,7 @@ export class SignalOrchestrator {
           if (_fClass) recordActiveStrategyNull(sizingContext.mode, _fClass, 'defensive_hedge', getNullReason());
         } else {
           rawSignal.symbol = symbol;
+          stampProvenance(rawSignal, 'defensive_hedge');
           const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'defensive_hedge' as any, sizingContext);
           if (sizedSignal) signals.push(sizedSignal);
         }
@@ -3549,6 +3629,7 @@ export class SignalOrchestrator {
           if (_fClass) recordActiveStrategyNull(sizingContext.mode, _fClass, 'adaptive_flow', getNullReason());
         } else {
           rawSignal.symbol = symbol;
+          stampProvenance(rawSignal, 'adaptive_flow');
           const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'adaptive_flow' as any, sizingContext);
           if (sizedSignal) signals.push(sizedSignal);
         }
@@ -3568,6 +3649,7 @@ export class SignalOrchestrator {
           if (_fClass) recordActiveStrategyNull(sizingContext.mode, _fClass, 'volatility_edge', getNullReason());
         } else {
           rawSignal.symbol = symbol;
+          stampProvenance(rawSignal, 'volatility_edge');
           const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'volatility_edge' as any, sizingContext);
           if (sizedSignal) signals.push(sizedSignal);
         }
@@ -3595,6 +3677,7 @@ export class SignalOrchestrator {
           observeEntryGateEvaluation(evaluation, 'evaluation_end', { outcome: 'no_candidate' });
         } else {
           rawSignal.symbol = symbol;
+          stampProvenance(rawSignal, 'strong_bull_trend');
           const sizedSignal = await this.buildObservedSizedSignal(rawSignal, 'strong_bull_trend' as any, sizingContext, evaluation);
           if (sizedSignal) signals.push(sizedSignal);
         }
@@ -3626,6 +3709,7 @@ export class SignalOrchestrator {
             if (_fClass) recordActiveStrategyNull(sizingContext.mode, _fClass, 'orb', getNullReason());
           } else {
             rawSignal.symbol = symbol;
+            stampProvenance(rawSignal);
             const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'orb' as any, sizingContext);
             if (sizedSignal) signals.push(sizedSignal);
           }
@@ -3663,6 +3747,7 @@ export class SignalOrchestrator {
           timestamp: latestCandleTimestamp, // Use candle timestamp for clock-synchronized confluence
           expectancy: (s.confidence && s.confidence <= 1 ? s.confidence : (s.confidence || 0) / 100),
           metadata: s.metadata,
+          decisionProvenance: s.decisionProvenance, // B-PAPER-LANE-PROVENANCE (row 106, P1): rides `...q` to the hybrid
         }));
       
       const buyPatternSignals = patternSignals.filter(p => p.direction === 'BUY');
@@ -3702,7 +3787,20 @@ export class SignalOrchestrator {
               // distance legs a SECOND time. With them the re-base is a no-op (idempotent on the sided stamp).
               ...pickLevelStamps(hybrid.metadata),
             }
-          };
+          } as StrategySignal;
+          // B-PAPER-LANE-PROVENANCE (row 106, P1): the hybrid's record = its quant parent's bars and indicators (the
+          // same symbol, the same detect inputs) plus the pattern it matched, with that pattern's own timeframe.
+          // Re-stamped as a fresh copy rather than shared with the parent's record.
+          if (hybrid.decisionProvenance) {
+            attachDecisionProvenance(
+              rawHybridSignal,
+              hybrid.decisionProvenance,
+              patternProvenanceFor(
+                { pattern: hybrid.patternType, strength: hybrid.patternStrength, metadata: { timeframe: hybrid.patternTimeframe } },
+                hybrid.decisionProvenance.barIntervalSec,
+              ),
+            );
+          }
           
           const evaluation = enteredHybrid;
           enteredHybrid = undefined;
