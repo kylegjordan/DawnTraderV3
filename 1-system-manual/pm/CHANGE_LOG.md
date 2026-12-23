@@ -1561,3 +1561,4 @@
 | 2026-12-23T01:19Z | plan | Row 3a2 Step 5 done and held; row 104 and row 118 passed Step 1; statuses refreshed, no order change. | 1585104089648472115, 1585100224924356661 | - |
 | 2026-12-23T03:22Z | plan | OLD: row 185 parked at Step 6 until a slotted staging release; row 101m Step 1 scope placed as offline wait-fill (KD-215). | 1585134546179981334, 1-system-manual/pm/slot-checks/20261223T032124Z_CC-A_old-wait-fill-after-row-185-parks-at-ste.md | - |
 | 2026-12-23T03:55Z | register | B-CLOSE-MERGE Steps 4 and 5 done at c29771092; Step 6 is the activation after the trim week. | 1585143223955755050, CI 51236741035 | - |
+| 2026-12-23T04:04Z | plan | OLD item 6: B-MECHANICS-AUDIT first pass (code reading) starts before the freeze; full freeze pass unchanged. | 1585144488420970668, e568252a8 | - |
