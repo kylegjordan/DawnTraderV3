@@ -1,6 +1,6 @@
 # B-ORCH-BAR-TIME — STEP 4 CHANGE LIST
 
-**Row 99c · #1274 · KD-260 · owner CC-B · change-class: non_architecture (scope header, unchanged).**
+**Row 99c · #1274 · KD-260 · owner CC-B · change-class: architecture (scope header line 3, unchanged).**
 **Graded ref:** the Step-3 commit on `origin/migration/aws-supabase` named in the dispatch (its parent is `a7a8178e6`, the Step-2 fold).
 **Plan:** `Scope Files/B_ORCH_BAR_TIME_PRE_AUDIT.md` §8 (P1-P11), Langston Step-2 PROCEED WITH CHANGES `1585331301664301089`.
 
