@@ -109,9 +109,9 @@ describe('R1 lifecycle trace', () => {
     expect(declared).toEqual(['synchronousStopsAndTrailingStates']);
     // Row 119 P9: the B70 drain's named reserves partition its row exactly (250 ms of chunk starts at worst, then
     // 150 ms for a running statement to land, 150 ms for the ledger close, 150 ms for the page). MUTATION: change any
-    // reserve without the row and this fails.
+    // reserve without the row and this fails. (No assertion that the chunk-stop reserve equals the three reserves'
+    // sum: that is its own definition and could not fail — Langston Step 4 increment B, condition 2.)
     const b70 = await import('../../services/data-archive/archive-batch-writer.js');
-    expect(b70.B70_CHUNK_STOP_RESERVE_MS).toBe(b70.B70_STATEMENT_LANDING_MS + b70.B70_LEDGER_CLOSE_RESERVE_MS + b70.B70_PAGE_RESERVE_MS);
     expect(SHUTDOWN_STEP_BUDGET_MS.b70Drain - b70.B70_CHUNK_STOP_RESERVE_MS).toBe(250);
     expect([b70.B70_STATEMENT_LANDING_MS, b70.B70_LEDGER_CLOSE_RESERVE_MS, b70.B70_PAGE_RESERVE_MS]).toEqual([150, 150, 150]);
     // B-ARCHIVE-WRITER-LIFECYCLE Step 4 C-2: the flushes row is enforced for its legs but DECLARED for its page leg
