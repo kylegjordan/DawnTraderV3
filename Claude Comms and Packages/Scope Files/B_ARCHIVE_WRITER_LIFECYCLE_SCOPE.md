@@ -1,9 +1,10 @@
-# B-ARCHIVE-WRITER-LIFECYCLE — SCOPE (r2)
+# B-ARCHIVE-WRITER-LIFECYCLE — SCOPE (r3)
 
 change-class: non_architecture
 
 - **Batch:** `B-ARCHIVE-WRITER-LIFECYCLE`, `SPRINT_TO_LIVE_PLAN` row 119 · owner CC-C (Analyst Claude; moved from CC-B by PM 2026-12-23 09:26Z, `3c9f7334a`) · reviewer Langston (S10, KD-254)
 - **Why now:** an approved early-start row (KD-215). Row 119a `B-TICKER-OUTAGE-HOLD` (CC-A, KD-104) cannot start until this batch fixes `#1032`.
+- **STEP 1 APPROVED — Langston PROCEED on r1, 2026-12-23 09:50Z (`1585233172961038398`), with C-1 to C-5 (§8).** r3 folds the ruling. The r2 additions came after his read and are unreviewed: the provenance completions and the `#705` late-arrival fold-in. They are carried to Step 2, where he sees them.
 - **r2 (2026-12-23):** §4 provenance completed per PM's step check — bar-writer tier-1 entry, completion reports, former filenames, introducing commits quoted for the drain and B70. Also: the `#705` shutdown late-arrival item folded into OBJ-3, and Langston's 09:46Z placement of `#1082`'s connect-timeout retry recorded in §6.
 - **Code ref read:** `3c9f7334ab5800b301238cd0c0fce55e5f5d3001`, clean tree. Every `path:line` below is at that ref.
 - **Edge-finding method:** N/A. No trading number, gate, threshold or score changes; these writers record market data and decision records for later study.
@@ -91,7 +92,7 @@ It also closes two scheduled reviews homed at this Step 1 (`#1036`, `#1037`).
 - **Proposed: (c), withdrawn with citations.**
   - An out-of-range bar is a PERMANENT error, so the bar writer drops that snapshot and **pages** (`alertPermanentWriteFailure`, `ohlc-batch-writer.ts:1091`). That is loud, not silent.
   - The one rolling-partition table (`crypto_perp`, daily) is monitored: `b74-create-daily-partitions.ts` keeps 14 days ahead, and `b-storage-archival-health.ts` alerts below 4 days of runway.
-  - A seconds-for-milliseconds change on a feed would page on every flush, which is the right response to a broken feed.
+  - ~~A seconds-for-milliseconds change on a feed would page on every flush~~ **(refuted, C-1).** The permanent page latches for 6 h per writer:class (`ohlc-batch-writer.ts:537-539`, `ALERT_RE_ARM_MS` `:172`), and the latch clears only on a successful flush (`:1057`), which a persistently unroutable class never has. So a broken feed pages **once**, critical and resolve-only, and stays visible until someone resolves it. That is the corrected basis for (c): loud and unresolved, not repeated.
   - Option (b) would add per-row retry machinery to the bulk upsert to protect against an event never yet observed.
 - *Verification:* Step 2 confirms the permanent page fires for a "no partition" error on a non-xStock class (unit, real error text from the issue), and re-reads the partition runway.
 
@@ -184,3 +185,19 @@ These writers save the system's market data and decision records every few secon
 - one writer that never does a final save at all.
 
 It also closes two open reviews, mostly by pointing to work already done elsewhere. Nothing here changes how the system trades.
+
+## 8. Langston's Step 1 ruling (PROCEED, 09:50Z, `1585233172961038398`). Each condition is carried to Step 2.
+
+- **C-1:** folded above (OBJ-6, corrected basis). Step 2 completes the partition-runway read declared NOT RE-READ: that the job is scheduled and runs, and the live runway, not only the constants.
+- **C-2:** am.6 is answered on BOTH branches. pg 8.13.1's `query_timeout` errors the caller but sends no cancel and does not destroy the connection (`db.ts:72-76`). So if `statement_timeout` is not honored end to end, the hold is **unbounded**, not 30 s. Step 2 proves whether the setting survives the connection string and any pooler, or `#1037` closes naming the unbounded branch. The "30 s releases it" sentence in OBJ-7 is withdrawn.
+- **C-3:** OBJ-2 must not add a third writer to the front of the bar buffer. `doFlushAssetClass` captures `n` before the await (`:980`) and splices `n` after (`:1049`), and the invariant at `:976-978` holds only while nothing else removes from the front. Step 2 picks an intake policy that keeps that invariant (refuse the newest, or a shed that coordinates with the in-flight count). OBJ-2's verification adds a written/unwritten accounting assertion: no unwritten row removed, no written row left.
+- **C-4:** OBJ-3's deadline is set from an **enumerated split** of the 9,500 ms handler budget, with each follower's own bound: `shutdownAllQueues`, `dataAggregator.shutdown`, the ring flush (5 s internal) at `index.ts:1729/1739/1763`. OBJ-5 spends from the same budget. No number is chosen before the split adds up.
+- **C-5:** OBJ-5's "waits out any flush in flight" is **new code.** The B70 writer has no in-flight tracking, its `setInterval` ticks can overlap (`archive-batch-writer.ts:292-298`), and the stop path just fires another flush (`:305-315`). It needs the equivalent of `tickerInFlight`.
+- **Q1:** `#1082` is not folded in; OBJ-1's count-once residual stays a stated residual. Its home on `PHASE_19_PLAN` `3b.h-9` is dissolving, so it is proposed to Kyle via PM as its own row (Kyle's agreed-list rule): `HOME (proposed): B-ARCHIVE-RETRY-BACKOFF, owner CC-C, SPRINT_TO_LIVE_PLAN after row 119a`. OBJ-8 (the B70 acquire-timeout keep) stays here, as Langston placed it at 09:46Z.
+- **Q2:** (c) for `#1036`, on C-1's corrected basis.
+- **Q3: two increments, required.** **Increment A** = OBJ-1, 2, 3, 4, 6, 7, so row 119a (Kyle-placed, KD-104) waits only on OBJ-1. **Increment B** = OBJ-5 and OBJ-8, behind row 120's Step 4.
+- **Also for Step 2:**
+  - Every verification is unit-only, so no `DEPLOY_WINDOWS` row is owed unless Step 2 adds a staging observation (KD-56).
+  - Re-examine `non_architecture` before Step 4. OBJ-5 reconnects a disconnected component into the one shutdown owner that reaches `process.exit`, which changes the lifecycle of a component registered in the System Impact Map.
+  - The SIM update for the B70 writer gaining a shutdown drain is owed either way.
+
