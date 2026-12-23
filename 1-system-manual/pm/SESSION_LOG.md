@@ -5294,3 +5294,9 @@ Sources: Supabase dashboard in Kyle's Chrome after his own sign-in (look only), 
 - Read: usage tool, Discord log, four POSITION blocks at origin 228554c27, window register, due alerts, watcher files.
 - OLD moving (185 Step 2, last commit in its own topic). NEW moving (#1209 Step 4 with Langston 1585088272328298754; row 104 scope 228554c27). ANALYST waiting on the 14:35 UTC drill. INFRA moving, storage tier read after 04:34 UTC.
 - No stall, no nudge. PM: Close Merge self-review corrections pushed at 7bd680e7f.
+
+### 2026-12-23 00:36 UTC — S10 hourly guard (pm-crew-check, pm-plan-change, pm-step-compliance, pm-scribe)
+- Read: usage tool, four chats' state, Discord log, crew-switch status, watcher files, alerts, plan sync.
+- OLD moving: row 185 Step 2 with Langston (1585092515264991363). NEW moving: #1209 Step 4 PROCEED (1585092344376594523). INFRA moving, storage tier read after 04:34 UTC. ANALYST idle since 00:20 UTC: PM had not answered its 23:47 UTC question; woken with row 113 fold and row 118 Step 1 (message 56021848).
+- pm-step-compliance: B_EXCURSION_RECORD_SCOPE.md at 228554c27, three items missing, told NEW (1585092565982511315).
+- Heartbeat 1585093004249661462: bridges active, all watchers alive, control answered by all five. PM down check log fresh, 2026-12-23T00:30:03Z.

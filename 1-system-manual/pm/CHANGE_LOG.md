@@ -1555,3 +1555,4 @@
 | 2026-12-22T22:56Z | decision | Kyle directs the Dec 22 Claude handover and preserves the reset Codex allowance for his next explicit switch. | KD-254 | - |
 | 2026-12-22T23:30Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-22 23:30 UTC S10 pickup | 1-system-manual/pm/archive/board/2026-12.md (ac1f1a438) |
 | 2026-12-22T23:45Z | decision | Kyle lets PM look at his Supabase dashboard, read only, for rows 185 and 113. | KD-255 | - |
+| 2026-12-23T00:35Z | plan | ANALYST item 6: row 118 (#1072) Step 1 placed as offline wait-fill; 8c keeps its place after 8b. | KD-215, 1585081402955669508 | - |
