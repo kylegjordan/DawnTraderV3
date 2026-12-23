@@ -122,7 +122,9 @@ assert len(CONTROLS) == 19, len(CONTROLS)
 # leave each unfenced so a later route is never silently blocked.
 FUTURE = ["/api/schedulers/run-history", "/api/schedulers/runs", "/api/calibration/ml/recalibration/trigger-log",
           "/api/calibration/ml/recalibration/trigger-dry-run", "/api/schedulers/running",
-          "/api/vts/regime-archive/triggers"]
+          "/api/vts/regime-archive/triggers",
+          # dot-suffix neighbours (Langston 1585213211815313411): $uri keeps the dot, so (/|$) must not match
+          "/api/schedulers/run.", "/api/calibration/ml/recalibration/trigger."]
 for c in FUTURE:
     if fenced(c):
         fails.append(("OVERBLOCK", "future-sibling", c, nginx_uri(c)))
@@ -150,6 +152,7 @@ ARM_TARGET = ["recal", "sched", "archive"]
 ARM_FUTURE = {"recal": ["/api/calibration/ml/recalibration/trigger-log", "/api/calibration/ml/recalibration/trigger-dry-run"],
               "sched": ["/api/schedulers/run-history", "/api/schedulers/runs", "/api/schedulers/running"],
               "archive": ["/api/vts/regime-archive/triggers"]}
+ARM_FUTURE["sched"].append("/api/schedulers/run."); ARM_FUTURE["recal"].append("/api/calibration/ml/recalibration/trigger.")
 def check(patterns):
     comp = [re.compile(p, f) for p, f in patterns]
     fz = lambda raw: any(c.match(nginx_uri(raw)) for c in comp)
