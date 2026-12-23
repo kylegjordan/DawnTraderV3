@@ -118,8 +118,7 @@ def LINES(path):
         _LC[path] = sum(1 for _ in open(Path(root) / path, encoding='utf-8', errors='replace'))
     return _LC[path]
 
-# the one published count, approved by Langston 1585414410954874881 and re-derived 1585420357089890496
-DECLARED_ROWS = 146
+from obj4_normalise import DECLARED_ROWS  # one home for the count, in the producer
 SITE = {}
 
 

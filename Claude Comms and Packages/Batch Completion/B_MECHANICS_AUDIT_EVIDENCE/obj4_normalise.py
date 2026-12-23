@@ -24,6 +24,9 @@ from pathlib import Path
 
 CHUNKS = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8']
 HEADER_OVERRIDE = {'T3': ['id', 'site', 'kind', 'paths', 'verdict', 'readers', 'losing']}
+# The one published count (Langston 1585414410954874881), held HERE only; obj4_qpop.py imports it
+# so the producer and its consumer cannot drift (Langston 1585422564845424711).
+DECLARED_ROWS = 146
 ID_RE = re.compile(r'^\| ([UK]\d+[a-z]?) \|')
 # The population gate's own control (Langston 1585420357089890496 F3): any line that LOOKS like an id row,
 # markup and all, must parse through ID_RE, or the run refuses rather than dropping it unnoticed.
@@ -132,6 +135,7 @@ def main(root, out):
     # 1585416138949529616), and the refusal comes BEFORE the artifact is written (1585420357089890496 F1),
     # which is then replaced in one step so a reader never sees a half-written file
     assert not problems, 'refusing: ' + '; '.join(problems)
+    assert len(recs) == DECLARED_ROWS, f'refusing: {len(recs)} rows parsed, declared {DECLARED_ROWS}'
     tmp = Path(str(out) + '.tmp')
     tmp.write_text(json.dumps(doc, indent=1, ensure_ascii=False), encoding='utf-8')
     tmp.replace(out)
