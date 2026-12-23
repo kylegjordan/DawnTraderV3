@@ -1,0 +1,31 @@
+# OBJ-5 chunk 07: disagreements settled at the code (OLD)
+
+Pin `8c8b46bf6ca88ab29d0cc719d508b5a646192ded` (`pin101m`, porcelain empty). Deciding lines re-read by OLD at the pin, 2026-12-23. **Both readings are kept verbatim in `OBJ5_C07_READER_B.md` § Disagreements.** Abbreviations: `ec`/`xsEval` = `asset_classes/xstock_spot/eval-cycle.ts`; `orch` = `services/signal-orchestrator.ts`; `rtb` = `core/rtb/ready_to_buy_service.ts`; `ad`/`xsDisp` = `asset_classes/xstock_spot/active-dispatch.ts`; `mce` = `services/market-context-engine.ts`. Rules: first sink per path, every path; contained needs the path traced to its end; an arm must belong to the site's own input.
+
+| # | id | point | ruling | deciding line at the pin |
+|---|---|---|---|---|
+| 1 | X2.2 | null score: P path or S arm | **A (S arm)**; same sinks either way | detect-indicators.ts:39 `return Number.isFinite(indicators.dbsScore) ? … : null;` |
+| 2 | X2.3 | cause of the 1.0 substitution | **B**: two arms. A missing row returns `undefined` (gives 1.0 by the type check); only a cold module throws (gives 1.0 by the catch) | module-constants-service.ts:415 `if (!cached) {` (throw), :435 `return best ? … : undefined;` |
+| 3 | X2.5 | T arm: IMF evaluation throws | **B**: the await sits inside the function-level `try` that ends in the catch at ec:1496 (log + `counters.errors++`); the nested `try` at ec:415 closes at ec:421, before the IMF call | ec:365 `try {`, ec:437 `await evaluateXstockFamilyIMF(…)`, ec:1496 `} catch (err) {` |
+| 4 | X2.6 | missing regime entry | **A** for the S arm (`?? []`). A's T arm (class with no tree) is **not reachable at this site**: the class is a constant here (A says so itself), so it is dropped under the own-input rule | config/canonical-regime-strategy-map.ts:715 |
+| 5 | X2.7 | how far the substituted low is followed | **B's first sink** (the detector's stop computation) is the bounded answer; **A's later record and dispatch writes are true but downstream of that sink** and are not separate paths | strategies/reverse-impulse.ts:175 `… ?? lastCandle.low;` |
+| 6 | X2.9 (a) | hybrid score 0.50 when ATR unusable | **A** (B concedes): an upstream S arm, 0.50 into the durable hybrid and final score | core/utils/vts-real-score.ts:67, :75, :85, :135 (`score = 0.50`) |
+| 7 | X2.9 (b) | provenance of an absent ATR in the VTS record | **B**: the MCE's ATR is `atrOrZero`, so an absent ATR arrives as **0** and `stampInput` stamps any non-null value **`measured`**; `missing` occurs only for null or undefined | mce:1745 `return atrOrZero(…)`; ec:1278 `atrAtOpen: mceContext.indicators.atr`; vts-runner.ts:5305 `stampInput(input.atrAtOpen)`; input-provenance.ts:29-30 |
+| 8 | X2.9 (c) | detector and provenance paths | **B** (A did not list them) | strategy-engine.ts:233 (refuses a non-positive ATR) |
+| 9 | X2.10 netExpectedEdge | contained, untraced or sink | **A**: a durable capture sink, not UNTRACED; the same capture also carries the spread directly | orch:2279 `dataAggregator.capture('PRICE_CALC', {` … `netExpectedEdge:` … `spread: costMetrics.spread` |
+| 10 | X2.10 netTargetFloor | whether the floor carries the spread | **B**: the floor uses slippage only; contained for the spread | core/math/cost-model.ts:395-396 |
+| 11 | X2.10 orch:3740 | a path for xStock? | **B, now settled (neither reader had)**: `evaluateSymbol` (orch:2785) has one caller, orch:2445, inside `evaluateMarket` (orch:2299), which iterates the FX5 crypto pool with `assetClass: 'crypto_spot'` (orch:2421) — **not reached by xStock**. A's NetEV-filter path is dropped for this site | orch:2445, orch:2299-2432 |
+| 12 | X2.10 rtb repricer | path missing from A | **B**: a decision path in the RTB refresh (B's resolver cite is :1217; at the pin the resolver call is **rtb:1222**, the repricer rtb:1227, in `refreshAndRank` rtb:945) | rtb:1222 `resolveFillEconInputs(signal as any, sqeAssetClass)`; rtb:1227 `repriceAtAsk({` |
+| 13 | X3.1 | missing class map | **A (S arm)** for the `?? {}`; same behaviour | services/trading-state-sync.ts:74-75 |
+| 14 | X3.2 | null return; the peek path | **A's class (S)**; on the peek path **B**: the venue session is written to the durable open-refusal row, so A's UNTRACED closes | fill-safety-config.ts:91 `value = null;`; aee:518; shared/schema.ts:2576 |
+| 15 | X3.4 | `null` predictive confidence | **A**: `null` passes the range test and travels on as the signal's confidence; `clamp01` turns it into 0 on the way to the SQE | ad:233; core/metrics/quality_index.ts:24-25 |
+| 16 | X3.5 | first sink for the unchanged name | **B**: the strategy gate at orch:933 precedes the target gate at orch:1639 in the same function (`buildSizedSignalForStrategy`, orch:639). A's queued-row writes stay as later sinks | orch:933, orch:1639 |
+| 17 | X3.7 | riskScore side paths | **union**: A's trace call carries `risk:` (orch:1108-1114, UNTRACED beyond it); B's consumer-telemetry emit (~orch:1085, carries confidence and score) is also real | orch:1108-1114; orch:1085-1090 |
+| 18 | X3.9 | synthesized 0 | **A**: without a scanner DBS the context holds a synthesized score 0, so the site reads 0 and the queue row stores 0, not NULL. B's undefined path (no or expired context) also stands | mce:1318-1323 `score: 0, … sentinelZero: true` |
+
+**AGREE:** X2.4, X2.8, X2.11, X2.12, X3.3, X3.6, X3.8.
+**Tally (description, not an error rate):** A 7 (rows 1, 4, 6, 9, 13, 15, 18) · B 9 (rows 2, 3, 5, 7, 8, 10, 11, 12, 16) · union 1 (row 17) · split 1 (row 14); 18 rows.
+**Reader A's UNTRACED list for this chunk** (X2.5, X2.10, X3.1, X3.2, X3.7): X2.10 is a capture sink (row 9); X3.2's peek path ends in the open-refusal row (row 14); X3.7's trace call stays UNTRACED.
+**Carried to the assembled table (description only, no judgement made here):** row 7 — an absent ATR enters the VTS record as 0 stamped `measured`, so the provenance register cannot tell it from a measured zero; row 15 — a null confidence reaches the SQE as 0; row 18 — a missing scanner DBS reaches the queue row as 0. These go to the table's substitution column with their lines; whether any is a defect is OBJ-5's later read, under the bug-investigation protocol.
+
+REVIEWER: not run on this file · the third-reader sample over the assembled table is the check (r4).
