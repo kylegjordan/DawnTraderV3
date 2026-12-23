@@ -53,7 +53,6 @@ import { recordSyncSpan, syncSpanStart } from '../../services/scan-stall-instrum
 import {
   getStrategiesForRegime,
   isStrategyEnabledForAssetClass,
-  normalizePatternToCanonical,
   normalizeStrategy,
   STRATEGY_FAMILY_MAP,
   type StrategyFamily,
@@ -81,6 +80,7 @@ import { evaluateXstockGlobalFilter } from './global-filter.js';
 import { evaluateXstockFamilyIMF } from './imf-evaluator.js';
 import { evaluateXstockPatternFilter } from './pattern-filter.js';
 import { scanPatterns } from '../../services/pattern-recognizer.js';
+import { buildXstockStrategyPatternInput } from './pattern-input.js'; // T-W20C-SCALAR-LEG: shared with the replay
 // reorg-B3.3x (2026-06-24): the SHARED VTS gate (reorg-B2 normalizer + reorg-B3.2 tag-don't-drop +
 // reorg-B3.3y target<=entry validity) — the same one crypto vts-runner runs. Unifies xStock VTS gating
 // onto the one SSOT instead of a hand-rolled second copy (Langston Option B).
@@ -557,38 +557,9 @@ export async function evaluateXstockPairForVTS(
         }
         counters.byStrategy[strategyKey].evaluated++;
 
-        // Build patternInput for this strategy.
-        const canonicalPatternType = (stratDef.patternType as any) ?? null;
-        const matchingPatterns = canonicalPatternType
-          ? detectedPatterns.filter(p => normalizePatternToCanonical(p.pattern as any) === canonicalPatternType)
-          : detectedPatterns;
-        const bestDetectedPattern = matchingPatterns.length > 0
-          ? matchingPatterns.reduce((best, p) => p.strength > best.strength ? p : best, matchingPatterns[0])
-          : null;
-        const canonicalPatternName = bestDetectedPattern
-          ? normalizePatternToCanonical(bestDetectedPattern.pattern as any)
-          : null;
-        const stratPatternInput = bestDetectedPattern ? {
-          pattern: canonicalPatternName ?? bestDetectedPattern.pattern,
-          direction: bestDetectedPattern.direction as 'BUY' | 'SELL',
-          strength: bestDetectedPattern.strength,
-          metadata: {
-            ...(bestDetectedPattern as any),
-            parentHigh: (bestDetectedPattern as any).metadata?.parentHigh ?? (candles.length >= 2 ? candles[candles.length - 2].high : 0),
-            parentLow: (bestDetectedPattern as any).metadata?.parentLow ?? (candles.length >= 2 ? candles[candles.length - 2].low : 0),
-            compressionRatio: (bestDetectedPattern as any).metadata?.compressionRatio ?? 0.5,
-            pinbarLow: (bestDetectedPattern as any).metadata?.pinbarLow ?? (candles.length > 0 ? candles[candles.length - 1].low : 0),
-            engulfingLow: (bestDetectedPattern as any).metadata?.engulfingLow ??
-              (candles.length >= 2 ? Math.min(candles[candles.length - 1].low, candles[candles.length - 2].low) : 0),
-            engulfRatio: (bestDetectedPattern as any).metadata?.engulfRatio ?? 1.0,
-            hasGap: (bestDetectedPattern as any).metadata?.hasGap ?? false,
-            recoveryRatio: (bestDetectedPattern as any).metadata?.recoveryRatio ?? 0,
-            aPointLow: (bestDetectedPattern as any).metadata?.aPointLow,
-            bPointHigh: (bestDetectedPattern as any).metadata?.bPointHigh,
-            cPointLow: (bestDetectedPattern as any).metadata?.cPointLow,
-            cPointHigh: (bestDetectedPattern as any).metadata?.cPointHigh,
-          },
-        } : null;
+        // Build patternInput for this strategy (T-W20C-SCALAR-LEG: the build lives in `pattern-input.ts`, shared with
+        // the detect-replay harness so the two cannot drift).
+        const stratPatternInput = buildXstockStrategyPatternInput(detectedPatterns, stratDef.patternType, candles);
 
         // Strategy detect.
         resetNullReason();

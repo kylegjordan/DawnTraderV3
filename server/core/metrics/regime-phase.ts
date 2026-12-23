@@ -145,6 +145,8 @@ class RegimePhaseStore {
   /** Keyed by assetSymbolKey(assetClass, symbol) — B-SYMBOL-CLASS-IDENTITY P8. */
   private entries: Map<string, PairPhaseEntry> = new Map();
   private dirty: boolean = false;
+  /** Where `saveToDisk` writes. Always `PERSIST_FILE_NEW` outside tests; only `_resetForTests` changes it. */
+  private persistFile: string = PERSIST_FILE_NEW;
 
   constructor() {
     this.loadFromDisk();
@@ -299,17 +301,32 @@ class RegimePhaseStore {
     return counts;
   }
 
+  /**
+   * TEST-ONLY (T-W20C-SCALAR-LEG, row 107): empty the store and send every later save to `persistFile`. The
+   * detect-replay harness replays one decision at a time from captured bars; without an empty store each row
+   * would inherit the regime age of the rows before it, and a save would write to the live persistence path.
+   * Throws outside the vitest environment, as `_clearCacheForTests` on the market context engine does.
+   */
+  _resetForTests(persistFile: string): void {
+    if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
+      throw new Error('_resetForTests is test-only');
+    }
+    this.entries.clear();
+    this.dirty = false;
+    this.persistFile = persistFile;
+  }
+
   private saveToDisk(): void {
     try {
       const data: Record<string, PairPhaseEntry> = {};
       for (const [key, entry] of this.entries) {
         data[key] = entry;
       }
-      const dir = path.dirname(PERSIST_FILE_NEW);
+      const dir = path.dirname(this.persistFile);
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
       }
-      fs.writeFileSync(PERSIST_FILE_NEW, JSON.stringify(data));
+      fs.writeFileSync(this.persistFile, JSON.stringify(data));
       this.dirty = false;
     } catch (err) {
       console.warn(
