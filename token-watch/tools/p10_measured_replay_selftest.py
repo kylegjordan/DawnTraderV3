@@ -346,6 +346,11 @@ for value, ok in (("536870912", True), ("infinity", False), ("268435456", False)
           (got is None) if ok else (got == 2), got)
 m.sh = real_sh
 check("setup and run both read the installed cap (source)", src_text.count("= installed_memory_max()") == 2)
+setup_src = src_text[src_text.index("def cmd_setup(a):"):]
+setup_src = setup_src[:setup_src.index("\ndef ")]
+check("setup ignores SIGHUP before it can create anything (source)",
+      "signal.SIG_IGN" in setup_src and "os.mkdir(REPLAY" in setup_src
+      and setup_src.index("signal.SIG_IGN") < setup_src.index("os.mkdir(REPLAY"))
 
 print("SELFTEST %d/%d passed" % (sum(results), len(results)))
 sys.exit(0 if all(results) else 1)
