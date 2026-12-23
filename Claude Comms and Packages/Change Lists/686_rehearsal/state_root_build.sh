@@ -4,6 +4,8 @@
 #   state_root_build.sh check     read-only: every precondition; changes nothing
 #   state_root_build.sh build     check, then create the root, then readback
 #   state_root_build.sh readback  read-only: the root as built, plus a held-mode load
+#   state_root_build.sh pin-receipt  read-only, never opens the root: the gate-3 pin receipt, H from the
+#                                    custody manifest and sealed member (Langston 1585378383200657418)
 # Run as root on staging. Owner INFRA. Procedure: P19_B_FEEVIABILITY_686_FIRST_TRANSITION_OLD_PROCEDURE.md
 # section 1 gate 3 and F5; the r21 descriptor text is copied from there verbatim.
 # Nothing reads the root until F5 appends the three PREDICTIVE_WEIGHTS_* lines to .env.
@@ -31,6 +33,13 @@ say()  { printf '%s %s\n' "$(date -u +%H:%M:%SZ)" "$*"; }
 die()  { say "REFUSED: $*"; exit 2; }
 sha()  { sha256sum "$1" | cut -d' ' -f1; }
 
+# The directory's +i freezes which files are in the set; the member's own +i freezes its bytes. The
+# content guarantee is still the digest and cmp below; these two say only what the flags say.
+sealed_attrs() {
+  lsattr -d "$SEALED" | cut -c1-22 | grep -q i || die "sealed directory is not +i"
+  lsattr "$SRC" | cut -c1-22 | grep -q i || die "sealed member is not +i"
+}
+
 pm2_cwd() {
   su - deploy -c '/usr/bin/pm2 jlist' | /usr/bin/python3 -c '
 import json,sys
@@ -42,7 +51,7 @@ cmd_check() {
   [ "$(id -u)" = 0 ] || die "run as root"
   [ "$(sha "$MANIFEST")" = "$MANIFEST_SHA" ] || die "custody manifest digest is not $MANIFEST_SHA"
   grep -qF "$H" "$MANIFEST" || die "custody manifest does not name $H"
-  lsattr -d "$SEALED" | cut -c1-22 | grep -q i || die "sealed set is not immutable"
+  sealed_attrs
   [ "$(sha "$SRC")" = "$H" ] || die "sealed member digest is not $H"
   [ "$(stat -c %s "$SRC")" = "$BYTES" ] || die "sealed member is not $BYTES bytes"
   [ ! -e "$ROOT" ] && [ ! -L "$ROOT" ] || die "$ROOT already exists: never overwrite, read it back instead"
@@ -54,7 +63,7 @@ cmd_check() {
   [ "$cwd" = "$PM2_CWD_EXPECTED" ] || die "pm2 pm_cwd is '$cwd', not $PM2_CWD_EXPECTED"
   case "$ROOT/" in "$cwd"/*) die "$ROOT is inside the PM2 cwd";; esac
   [ "$(findmnt -n -o FSTYPE -T "$parent")" = ext4 ] || die "$parent is not on a persistent ext4 filesystem"
-  say "check PASS: manifest $MANIFEST_SHA names $H; member $BYTES B; $ROOT absent; parent deploy:deploy, no symlink, ext4, outside $cwd"
+  say "check PASS: manifest $MANIFEST_SHA names $H; sealed directory and member +i; member $BYTES B; $ROOT absent; parent deploy:deploy, no symlink, ext4, outside $cwd"
 }
 
 cmd_build() {
@@ -93,20 +102,39 @@ cmd_readback() {
   say "current.json=$(cat "$ROOT/current.json")"
   # Held-mode load as deploy, read-only, with D's module at cb572666b and the committed regime stub.
   rm -rf "$LOADDIR"; install -d -o deploy -g deploy -m 0700 "$LOADDIR"
-  [ "$(sha "$HERE/predictive-weights-state.cb572666b.ts")" = "$MODULE_SHA" ] || { say "FAIL module copy is not the cb572666b blob"; fail=1; }
+  [ "$(sha "$HERE/predictive-weights-state.cb572666b.ts")" = "$MODULE_SHA" ] || die "module copy is not the cb572666b blob"
   sed "s#'../../config/canonical-regime-strategy-map'#'./regime-list-stub'#" "$HERE/predictive-weights-state.cb572666b.ts" > "$LOADDIR/state.ts"
-  [ "$(grep -c "'./regime-list-stub'" "$LOADDIR/state.ts")" = 1 ] || { say "FAIL stub import not substituted"; fail=1; }
+  [ "$(grep -c "'./regime-list-stub'" "$LOADDIR/state.ts")" = 1 ] || die "stub import not substituted"
   install -m 0644 "$HERE/regime-list-stub.ts" "$HERE/state_root_load.mts" "$LOADDIR/"
   chown deploy:deploy "$LOADDIR"/*
-  su - deploy -c "cd $LOADDIR && PREDICTIVE_WEIGHTS_ROOT=$ROOT /home/deploy/dawntrader/node_modules/.bin/tsx state_root_load.mts $H" \
+  # From the cwd D runs in, so case A measures the outside-cwd check there; ./state.ts resolves against
+  # the importing module's URL, not the cwd (Langston strengthening 1, 1585369563938160661).
+  su - deploy -c "cd $PM2_CWD_EXPECTED && PREDICTIVE_WEIGHTS_ROOT=$ROOT $PM2_CWD_EXPECTED/node_modules/.bin/tsx $LOADDIR/state_root_load.mts $H" \
     > "$LOADDIR.out" 2>&1 || true
   cat "$LOADDIR.out"
   grep -qx 'LOAD-VERDICT PASS' "$LOADDIR.out" || { say "FAIL held-mode load"; fail=1; }
+  [ "$fail" = 0 ] || { say "readback FAIL; kept $LOADDIR and $LOADDIR.out"; exit 1; }
   rm -rf "$LOADDIR" "$LOADDIR.out"
-  [ "$fail" = 0 ] && say "readback PASS" || { say "readback FAIL"; exit 1; }
+  say "readback PASS"
+}
+
+# Read-only and never opens $ROOT, so it runs with the root present. The pin F5 writes to .env is compared
+# against THIS record, not against current.json (procedure section 1 line 59; F5).
+cmd_pin_receipt() {
+  [ "$(id -u)" = 0 ] || die "run as root"
+  local msha; msha=$(sha "$MANIFEST")
+  [ "$msha" = "$MANIFEST_SHA" ] || die "custody manifest digest is $msha, not $MANIFEST_SHA"
+  grep -qF "$H" "$MANIFEST" || die "custody manifest does not name $H"
+  sealed_attrs
+  local ssha sbytes ver; ssha=$(sha "$SRC"); sbytes=$(stat -c %s "$SRC")
+  [ "$ssha" = "$H" ] || die "sealed member digest is $ssha, not $H"
+  [ "$sbytes" = "$BYTES" ] || die "sealed member is $sbytes bytes, not $BYTES"
+  ver=$(/usr/bin/python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["_metadata"]["version"])' "$SRC")
+  [ "$ver" = 3 ] || die "sealed member _metadata.version is $ver, not 3"
+  say "PIN-RECEIPT utc=$(date -u +%Y-%m-%dT%H:%M:%SZ) manifest_sha256=$msha manifest_names_pin=yes member_sha256=$ssha member_bytes=$sbytes version=$ver pin=$H"
 }
 
 case "${1:-}" in
-  check) cmd_check;; build) cmd_build;; readback) cmd_readback;;
-  *) echo "usage: $0 check|build|readback" >&2; exit 64;;
+  check) cmd_check;; build) cmd_build;; readback) cmd_readback;; pin-receipt) cmd_pin_receipt;;
+  *) echo "usage: $0 check|build|readback|pin-receipt" >&2; exit 64;;
 esac
