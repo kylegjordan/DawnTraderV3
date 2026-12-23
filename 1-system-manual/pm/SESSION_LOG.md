@@ -5326,3 +5326,7 @@ Sources: Supabase dashboard in Kyle's Chrome after his own sign-in (look only), 
 - Langston PROCEED on Close Merge at c29771092 (1585143223955755050). CI 51236741035 four green, each job read by name. Steps 4 and 5 done; Step 6 waits for the trim week. His open-at-close item recorded in the register and T22.
 - OLD: idle after row 101m Step 1 (approved, 1585139230517235854). Rows 185, 19a and Replay still held. Asked OLD in chat to settle with Langston whether the code-reading legs can start now at a pinned ref; not an order.
 - ANALYST: tag tool PROCEED to install (1585141171099803761). Delivery board: Close Merge moved to CI + Deploy, blocked on External.
+
+### 2026-12-23 04:12 UTC — PM, NEW's reply and the trim measure (pm-step-compliance, pm-own-tasks)
+- pm-step-compliance: B_EXCURSION_RECORD_PRE_AUDIT.md section 16 at 2d851e2bd fills all three gaps (runtime logs, UI N/A with reason, audit aids with commands and limits). Read by PM. Row 104 at Step 4, a416b091c.
+- T20: r12 run on the real Codex window. Proposal r13 at 79e106e44, sent to Langston in 1585147050192932868. The registered CI rule breaches its pause line (165 against 75.1); 122 are waits that reported CI still running.
