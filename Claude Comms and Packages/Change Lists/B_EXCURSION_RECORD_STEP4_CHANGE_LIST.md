@@ -1,7 +1,7 @@
 # B-EXCURSION-RECORD (row 104) — STEP 4 CHANGE LIST
 
-**READY AT:** `origin/migration/aws-supabase` **`a416b091c701680de6eaa3ddc46dfb532a80d184`**. The batch's four commits, all ancestors of it:
-`15c32adac` (P7a) · `8c8b46bf6` (P1-P5, P11) · `2d851e2bd` (pre-audit §16, text only) · `a416b091c` (refused run fails its occurrence).
+**READY AT:** `origin/migration/aws-supabase` **`83483024b`** (the Step-4 fold; Langston graded `02a4a184`, batch files byte-identical, and closed Step 4 on `1585171643867734139`). First dispatch was at `a416b091c701680de6eaa3ddc46dfb532a80d184`. The batch's commits, all ancestors of the fold:
+`15c32adac` (P7a) · `8c8b46bf6` (P1-P5, P11) · `2d851e2bd` (pre-audit §16, text only) · `a416b091c` (refused run fails its occurrence) · `83483024b` (Step-4 fold, §8).
 **CI:** not yet run at a ref containing `8c8b46bf6` (runs 51241234641 and 51243233742 were cancelled by later pushes; the next run will contain all four). Step 5 gates on it; I will cite the run.
 
 | # | field | value |
