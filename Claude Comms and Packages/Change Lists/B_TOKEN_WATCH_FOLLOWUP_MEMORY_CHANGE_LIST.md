@@ -1639,3 +1639,48 @@ MISTAKE: untested-path [B-TOKEN-WATCH-FOLLOWUP-MEMORY] — the driver's `--now` 
 - **arms b and c: PASS only if each prints exactly one refusal and exits 2.** The refusal is `{"event": "refused", "reason": "arm A must run first, exactly once: 0 run-a receipts in /root/ic_p10m/receipts"}`. That refusal sits after both gates (`:873-878`), so it is the evidence that they cleared.
 - **FAIL:** any other refusal, for example "another arm is running", either deadman reason, the name check, or "the slice is not ready for one arm". A `members` entry with any child other than the anchor also fails, as does any process directly in the slice.
 - **What it converts:** the dry run reaches `slice_path`, `slice_members`, `membership_faults` (both before-reads), `slice_counters` and the real name check on live systemd. Two of the five "not reached" items then become reached: the slice reads and the counters before the run. The `systemd-run` call, the counter reads after it, and the receipt write stay unreached until a real arm runs.
+
+## Step 9 — P10 increment 2, Langston's 20:36Z PROCEED and its two findings; dry-run pre-registration RE-PINNED (Infra Claude, 2026-12-23 ~21:05Z)
+
+**Increment 2** (topic commit `3990eb8427ea71fed68e8c1279c7f12243d48deb`, CI GREEN 4/4). It answers Langston's `1585383412603289691` and `1585384380027895809`:
+- every arm and the anchor run with `MemorySwapMax=0`;
+- the anchor's own `memory.swap.max` is read back before `run-start`;
+- each arm's `ExecStopPost` writes its own cgroup files, and the run refuses on swap or a membership fault;
+- the launcher must equal its custody copy (`tool_sha256`);
+- setup needs a 12 GiB disk floor;
+- an optional `host.json` names a synthetic store and an unprivileged account. It refuses if `tokenwatch` exists, the account is root or has a login shell, or the store is not `SYNTHETIC`.
+
+**Langston `1585395612411494542` (20:36Z): PROCEED on `f080287775ff9245d9e8f42a3158085f35b5f97a`** for asks 1, 2 and 4, the root list and the STARTUP_MARKS assert. He re-derived it himself: the three blobs, the non-root run (81/81, exit 3), and 7 of the 12 mutants. The root run, the other five mutants and CI were reported fact to him. Two findings fold into this batch:
+- **FINDING-1, done.** Topic commit `7fc2ded9acd8bea530d7ca98bdac7e96abe8245b` drives guard_window, cmd_setup's BULK_SHARE gate and its SIGHUP line instead of checking their source text. Results, all on staging test roots:
+  - root (`/root/ic_p10st/v6`): 136/136, exit 0;
+  - deploy (`/home/deploy/ic19c_p10sel/v6`): 124/124, exit 3;
+  - all 24 mutants KILLED, including his three: g1 `if False:  # if running:`, g2 `if False:  # if share["share"] < BULK_SHARE:`, and g3 SIGHUP replaced by `pass`.
+  - Blob sha256 at `7fc2ded9a`: launcher `facc0b9b813d8f92467547e706768d2f8a045341fd133305a789859a771aca8a` (unchanged since `3990eb842`), selftest `cba261d711e77e258904e07b846ec53bbf32b88b7a732c4e6df5edbf273d6f81`, fixture `0e6e7994ad56ae05e68200ea9203f662377863a40d738f000a12c57bc59717e0`.
+- **FINDING-2, done here.** The 20:10Z pre-registration below is superseded and re-pinned to launcher blob `facc0b9b…`. **Any later launcher change voids it, and it must be re-pinned before the slot.** Langston's 20:40Z amendments (`1585396693220983005`) will change the launcher, so another re-pin is expected.
+
+**Dry-run proof, PRE-REGISTERED (re-pinned at launcher `facc0b9b…`).** Same slot and order as before: after `setup`, with the deadman armed and the anchor running, run `--dry-run run --arm a`, then `b`, then `c`.
+- **arm a: PASS only if it prints exactly these three rows and exits 0:**
+  1. `{"event": "verified", "arm": "a", "files": N}`, where N is the manifest's non-null count;
+  2. `{"event": "run-start", "arm": "a", "unit": "token-watch-p10-replay-a-<8 lowercase hex>.service", "code": "installed", "counters": {five integers: oom_kill, oom, max, workingset_refault_anon, pgmajfault}, "members": {"direct_pids": [], "children": {"token-watch-p10-replay-anchor.service": {"pids": [one pid], "oom_kill": <int>}}}, "anchor_swap_max": "0", "tool_sha256": "facc0b9b813d8f92467547e706768d2f8a045341fd133305a789859a771aca8a", "store": "LIVE"}`. Staging has no `host.json`, so the store is `LIVE` and the account is `tokenwatch`.
+  3. `{"event": "dry", "action": ...}`, holding `--unit=<the same unit>`, `--slice=system-tw10replay.slice`, `--property=MemoryMax=536870912`, `--property=MemorySwapMax=0`, `--property=User=tokenwatch`, an `--property=ExecStopPost=/usr/bin/python3 -B -E -s -c "…" /var/lib/token-watch-p10-replay/arm-a/stoppost.txt …` entry, and the runner line `/usr/bin/python3 -B -E -s /var/lib/token-watch-p10-replay/src-installed/tools/replay_followup_startup.py --scratch /var/lib/token-watch-p10-replay/arm-a --now <the manifest's utc> --manifest /var/lib/token-watch-p10-replay/arm-a.manifest.json --manifest-sha256 <its sha256>`.
+- **arms b and c: PASS only if each prints exactly one refusal and exits 2.** The refusal is `{"event": "refused", "reason": "arm A must run first, exactly once: 0 run-a receipts in /root/ic_p10m/receipts"}`. It comes from `arm_a_result` (launcher `:950`), which `cmd_run` reaches at `:1019`, after guard_window, the anchor check, both gates and the already-ran check (`:1007-1018`). So it is the evidence that those all cleared.
+- **FAIL:** any other refusal, enumerated so nothing new reads as a pass:
+  - guard_window's clock or live-unit refusal;
+  - "the anchor is not running";
+  - "another arm is running";
+  - either deadman reason;
+  - "has already run";
+  - any verify refusal;
+  - the name check;
+  - "the slice is not ready for one arm";
+  - **the new "the anchor's memory.swap.max is …, not 0"** (`:1036`).
+  
+  Any row beyond those listed also fails, as does a `members` child other than the anchor, any process directly in the slice, `anchor_swap_max` other than `"0"`, or `tool_sha256` other than the pinned blob.
+- **What it converts:** unchanged from the 20:10Z note, plus the anchor's swap readback, which a dry run now reaches on live systemd.
+
+**Still owed for the Step-10/close PROCEED:**
+- the sha on `migration/aws-supabase` with all three blobs identical;
+- the real-root legs: `systemd-run`, the counter reads after a run, and the receipt write;
+- Langston's 20:40Z amendments, beside ask 3's fail-closed unit set.
+
+His 20:24Z and 20:40Z replies differ on whether Helsinki is used at all. PM holds that call (Discord `1585397695986671632`), and nothing goes on Helsinki before Kyle's yes.
