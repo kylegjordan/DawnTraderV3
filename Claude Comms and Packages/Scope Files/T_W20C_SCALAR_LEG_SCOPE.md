@@ -1,6 +1,110 @@
-# T-W20C-SCALAR-LEG — SCOPE (CC-B, r1, 2026-09-13)
+# T-W20C-SCALAR-LEG — SCOPE r2 (CC-B, 2026-12-23) — supersedes r1 (`6e97a8f1c`, 2026-09-13, never ruled)
 
 **change-class: non_architecture**
+
+> The batch adds a measurement harness and its extract query under `scripts/`; no engine behaviour,
+> route, schema, constant or core engine path changes. ⚠️ **The argument against, carried from r1:**
+> its output gates roadmap 25-12, so a wrong number mis-routes a phase. **If Langston judges that
+> decision weight warrants `architecture`, I take the stricter class.**
+
+**Plan row:** `SPRINT_TO_LIVE_PLAN.md` row 107 (batch id already leads its cell; `PHASE_19_PLAN` 2.4-FEE-c
+is history, #1126) · **issue:** `#206` · **roadmap:** 25-12 · **owner:** CC-B · **reviewer:** Langston ·
+**PM routing:** `1585371261494886542` (offline, Steps 1 and 2 only, no staging read) · alert `a3610acf`
+was routed to this row and resolved 2026-09-28; this scope no longer cites it as live.
+
+---
+
+## 0. WHY r2 EXISTS — WHAT CHANGED IN THREE MONTHS (each read at `origin/migration/aws-supabase`, HEAD `2787f3869`)
+
+| # | r1 assumed | NOW | evidence |
+|---|---|---|---|
+| Δ1 | extend `scripts/b5-w20c-provenance-replay.ts` | **the harness is RETIRED.** B-DB-HELPER-RETIRE (KD-100) removed it on 2026-11-24 with disposition *"R: completed replay; retire sole-input tsconfig"* (pre-audit row 45) because it opened its own database client (`new Client({ connectionString: process.env.DATABASE_URL })`, archived copy `:121`). Archived at `1-system-manual/_archive/deleted-code/b-db-helper-retire/2026-11-24/scripts__b5-w20c-provenance-replay.ts.removed` (409 lines). | `35c2c350c`; `DELETED_COMPONENTS_LOG.md:1783` |
+| Δ2 | read the hot tables directly | **KD-100: crew database reads go only through installed `dt-sql` as `dt_reader`**, and a checked-in default-deny ledger owns every direct connection surface. A rebuilt harness may not add one. | MEMORY shared truths; `CLAUDE.md` §7 |
+| Δ3 | window 2026-08-01 → 09-11 (C1) | **aged out.** `signal_eval_archive` hot horizon is now **15 d** (was 30 d; B-DB-SIZE-RELIEF OBJ-1, 2026-11-11), `signal_eval_provenance` 30 d, both daily-partitioned since 2026-12-01. An INNER join sees only the shorter horizon. Older days sit in the warm tier, readable only through `server/scripts/b75-rehydrate.ts`. | `STORAGE_POLICY.md:211`, `SYSTEM_MANUAL.md:12395-12398`, `hot-horizon.ts:1-12` |
+| Δ4 | constraints C1-C6 | **all void as measurements** (they describe a population that no longer exists hot). Their RULES carry: dedup + per-(arm × era) rank stride, coverage reported apart from parity, stratum named in the sentence. | r1 §4 below |
+| Δ5 | `admitted` stratum is VTS-only (C5) | **row 106 B-PAPER-LANE-PROVENANCE (#1059) adds paper-lane provenance with the same `ind_*` + `settled_window_hash` fields** (`server/tests/unit/b-paper-lane-provenance.test.ts:170-178`). It is Step 5 done, **not deployed** (deploys after the first staging release, after 99b and 99c). KD-207 r4: its fields are qualified for use only **after row 100**. | plan rows 106, 99; PM `1585371261494886542` |
+| Δ6 | replay surface 163 commits / 73 of 254 files (C3) | **stale** — three months of detect-path change (VPG grid at birth, B-ENTRY-GATE, others). Re-census at Step 2. | — |
+
+⭐ **THE FIND, AND ITS DISPOSITION:** the retirement was **correct under KD-100** (the old file could not survive as written), but *"completed replay"* is not what the harness's own introducing commit says — it named a **defined exit** (this row) that was still queued. **Not a defect: a capability removed on the governed rule, owed back on the governed path.** **DISPOSITION: folded into this batch** (OBJ-R below); a cross-reference goes on `#206` at Step 10.
+
+## 1. WHAT THIS IS FOR
+
+Before any swept calibration number from roadmap 25-12 is trusted, replaying recorded signal evaluations
+through today's detect path must reproduce the live fire/no-fire decision on **≥ 99 %** of rows (Tier-1).
+It has never cleared: 70.73 % (2026-07-06), 84.07 % (2026-08-06 interim) — **different populations from
+anything this batch can now read; labels, never a trend.** This batch rebuilds the harness on the governed
+read path and adds the two legs the 08-06 run proved missing: **hash-verify** (recompute `swh1:` over the
+snapshot bars) and **fed-scalars** (feed the persisted indicator values instead of recomputing them),
+which separates *drifted-window* rows from *recompute-divergence* rows.
+
+## 2. PROVENANCE READ (1.b) — r2 additions; r1 §2 stands
+
+**Corpora searched (r2):** `DELETED_COMPONENTS_LOG.md`, `B_DB_HELPER_RETIRE_SCOPE.md`/`_PRE_AUDIT.md`,
+`B_DB_SIZE_RELIEF_SCOPE.md`/change list, `STORAGE_POLICY.md`, `RUNNING_ISSUES.md` `#206` (head `:2470`,
+update `:7135`), `SYSTEM_IMPACT_MAP.md` component 6 (`:2404`), `SYSTEM_MANUAL.md` (`:11299`, `:12362`,
+`:12395-12398`), the four `T_W20C_SCALAR_LEG_*` design asks, `git log` of the retired path.
+
+| component | tier | intent | disposition |
+|---|---|---|---|
+| the replay harness (retired) | 1 | introduced `1284db5dc`, quoted verbatim in r1 §2: *"…defined exit = micro-batch after the switch-on adds a settled-window integrity leg (hash or the 5 decision-time indicators) + re-accrual alert"*. B-DB-SIZE-RELIEF OBJ-3 (`bc85346f3`) then taught it to print and refuse on the hot horizon. | **(3) disconnected, should be RECONNECTED** — rebuilt on `dt-sql` (OBJ-R) |
+| `signal_eval_provenance` + archiver | 2 (read) | B-NEW-53 (`eab5cc37a`) forward capture; P19-B8.5b added the indicator scalars and hash, comment `signal-eval-archiver.ts:85-92`: *"Lifts decision-replay fidelity from the measured 70.73%."* | (1) still relevant and correct |
+| `hot-horizon.ts` | 2 (read) | B-DB-SIZE-RELIEF OBJ-3: *"what can a by-hand reader of the HOT tables actually see?"*; one scope filter and value test shared with the retention sweep and *"the W20C replay"* (`:18`); refuses on a missing key. | (1) — the rebuilt extract reuses `HOT_HORIZON_SQL` and the era decision |
+| `b75-rehydrate.ts` | 2 (read) | the only reader of warm-tier days. | (1) — Step 2 decides whether any window needs it |
+| detect path (strategy engine) | 2 (imported, not changed) | today's code is the system under test. | (1) |
+
+## 3. ARCHITECTURAL READ (1.a)
+
+- **SIM** component 6 keeps the consumer rule *"coverage % is reported SEPARATELY from parity %"* (r1 §3). r2 keeps it.
+- **System Manual** `:12362` still reads *"Today VTS path captures admitted + sqe + tcl + strategy_internal"* and is silent on the paper lane — the governance gap r1 flagged; row 106 closes the capture side, and this batch's Step 10 states the lane coverage the harness actually measured.
+- **Ledger:** `#206` owns the thread; nothing here is a new issue.
+
+## 4. STUDY PLAN RECORD (STUDY_FRAMEWORK §1) — frozen at Step 2, before any decision-grade read
+
+| record | r2 |
+|---|---|
+| Question and decision | Does today's detect path reproduce recorded live decisions on ≥ 99 % of sampled rows (Tier-1), per lane? PASS unblocks 25-12; below 99 % is **INCONCLUSIVE**, never tuned on (System Manual discipline). Overturning evidence: a hash-matched row that still diverges points at the detect path, not the data. |
+| Population and source | staging, paper mode and VTS, both classes; window = the hot join horizon at the Step-2 read (≤ 15 d) unless Step 2 justifies a rehydrated warm window; **xStock closure days (Dec 24 early close, Jan 1-4) excluded and named (KD-262)**; paper stratum exists only after row 106 is live and after row 100 (KD-207 r4) — until then reported **"not measurable — no provenance rows"**, never zero. |
+| Design and controls | dedup + per-(arm × era) rank-space stride (design `ba5ec4d23`, Langston conditions 1-4) with the stride mutation-proved; corrupted-bar positive control for the hash leg; same-extract determinism control; over-horizon negative control. |
+| Measures and rules | primary: Tier-1 parity per lane, split by hash status, denominator in the sentence; coverage separately; realised sampling fraction per cell. |
+| Run and recovery | extract = one SQL file through `dt-sql --csv` (one attempt; a refusal stops the run); replay offline from content-addressed files; evidence store = the batch's change list with the extract manifest hashes. Run needs a PM-cleared read session (Step 7, not Steps 1-2). |
+
+**Edge-finding method:** not loaded — this batch changes no threshold, gate or score; the 99 % gate is existing and unchanged. The method binds the 25-12 calibration this harness unblocks.
+
+## 5. NUMBERED OBJECTIVES (r2), each with its verification
+
+### OBJ-R — REBUILD ON THE GOVERNED READ PATH (new in r2)
+Two stages. **(R-a) extract:** a checked-in SQL file run through installed `dt-sql --csv` as `dt_reader`; it reads the horizons with `HOT_HORIZON_SQL`, refuses an era older than the shorter one (the `hot-horizon.ts` era decision), and writes a manifest (window, horizons, row counts per cell, sha256 of each output). **(R-b) replay:** offline, reads only the extract files, imports today's detect path, opens **no database client**.
+**VERIFY:** (a) the KD-100 default-deny ledger validator passes with **no new connection surface**; (b) replaying the same extract twice gives byte-identical output; (c) an over-horizon window **refuses** (negative control); (d) the manifest's per-cell counts equal the rows replayed.
+
+### OBJ-0 — THE SAMPLER (r1 OBJ-0, re-measured on the new window)
+**VERIFY:** as r1, against the Step-2 window: no arm confined to a sub-period it cannot explain; realised fraction per cell with its denominator; stride neutered to `WHERE true` moves the per-day histogram toward the densest days (direction pre-registered).
+
+### OBJ-1 — HASH-VERIFY LEG (r1, unchanged)
+Every sampled row lands in exactly one of {hash-match, hash-mismatch, hash-absent}; the three sum to the denominator; a deliberately corrupted bar flips a match to a mismatch.
+
+### OBJ-2 — FED-SCALARS LEG (r1; the field list read at the ref)
+Feed `ind_vwap`, `ind_atr`, `ind_sma`, `ind_high24h`, `ind_low24h`, `ind_current_volume` (`signal-eval-archiver.ts:93-98`) into the detect path. **VERIFY:** all six present in the replay at the ref; parity reported split by hash status.
+
+### OBJ-3 — THE GATE TEST, PER LANE (r1, lane rule widened)
+Tier-1 against ≥ 99 %, **one figure per lane with the lane in the sentence**; coverage separately; below 99 % = INCONCLUSIVE. **A VTS-only PASS does not clear the gate for paper mode** (Langston r1; whether a VTS-only result is ever offered is Kyle's call).
+
+### OBJ-4 — TRIPWIRE ON OUR OWN OUTPUT (r1)
+Before the run, state each stratum's denominator and exclusions: closure days, any month the window cannot reach, the paper lane until row 106 + row 100, and the other stages' lane mix (unmeasured).
+
+## 6. STEP-2 READS OWED (need PM-cleared `dt-sql` reads — not taken in this offline scope)
+the live horizons; the window pin and per-(arm × era) cell counts; join loss between the two tables over it; whether any older window needs warm-tier rehydration; the detect-path replay-surface census at today's ref; the KD-207 r4 declaration (**outcome-neutral** expected — a measurement harness writes no trade stream; Step 2 names the streams and cells).
+
+## 7. OUT OF SCOPE (r1 §6 stands), plus
+- supplying paper-lane provenance (row 106, built);
+- running the harness against staging before Step 7.
+
+---
+
+# APPENDIX — r1 AS COMMITTED AT `6e97a8f1c` (kept verbatim except its title and class line, de-marked; superseded by r2 above)
+
+## r1 title: T-W20C-SCALAR-LEG — SCOPE (CC-B, r1, 2026-09-13)
+
+r1 class line (de-marked in r2 so the checker reads one declaration): non_architecture
 
 > **The declaration, with its test stated rather than asserted.** The diff is confined to
 > `scripts/b5-w20c-provenance-replay.ts` — a measurement harness. It adds no engine behaviour, no
