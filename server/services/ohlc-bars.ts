@@ -116,16 +116,8 @@ function recordRefusal(ctx: BarConversionContext, unreadable: number, total: num
   }
 }
 
-// One shared import of the alert module: pages for two sites in the same tick then resolve one module, not two
-// concurrent imports (under vitest, a second concurrent dynamic import of a mocked module can reach the real one).
-let _alertsModule: Promise<typeof import('./system-alerts.js')> | null = null;
-
 async function raiseBarTimeContractAlert(ctx: BarConversionContext, unreadable: number, total: number): Promise<void> {
-  _alertsModule ??= import('./system-alerts.js').catch((err) => {
-    _alertsModule = null; // a failed import is not cached: the next site's page retries it
-    throw err;
-  });
-  const { addAlert } = await _alertsModule;
+  const { addAlert } = await import('./system-alerts.js');
   await addAlert({
     triggers_at: new Date(),
     category: 'breakage',

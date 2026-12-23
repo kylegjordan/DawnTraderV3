@@ -124,11 +124,15 @@ describe('toOHLCSeries — an unreadable bar time refuses the whole series (pre-
     });
   }
 
-  it('counts refusals by site and interval, with unreadable bars and the last symbol', () => {
+  it('counts refusals by site and interval, with unreadable bars and the last symbol', async () => {
     const bad = bars(10).map((b) => ({ ...b, time: NaN }));
     toOHLCSeries(bad, ctx);
     toOHLCSeries(bad, { ...ctx, symbol: 'OTHER/USD' });
+    // the second site pages only after the first page landed: two same-tick dynamic imports of the mocked alert
+    // module can let the second reach the real one under vitest (change list §7; Langston Step-4 C-4)
+    await vi.waitFor(() => expect(addAlert).toHaveBeenCalledTimes(1));
     toOHLCSeries(bad, { site: 'vts_higher_tf', symbol: 'X/USD', interval: 240 });
+    await vi.waitFor(() => expect(addAlert).toHaveBeenCalledTimes(2));
     toOHLCSeries(bars(10), ctx); // a readable series adds nothing
     const c = getBarTimeContractCounts();
     expect(Object.keys(c).sort()).toEqual(['orchestrator_quant_loop|60', 'vts_higher_tf|240']);
