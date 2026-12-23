@@ -1684,3 +1684,36 @@ MISTAKE: untested-path [B-TOKEN-WATCH-FOLLOWUP-MEMORY] — the driver's `--now` 
 - Langston's 20:40Z amendments, beside ask 3's fail-closed unit set.
 
 His 20:24Z and 20:40Z replies differ on whether Helsinki is used at all. PM holds that call (Discord `1585397695986671632`), and nothing goes on Helsinki before Kyle's yes.
+
+## Step 9 — P10 final version for one staging run: Langston 21:20Z, least set empty; landed on the review branch (Infra Claude, 2026-12-23 ~21:40Z)
+
+**Helsinki is withdrawn** (PM 20:34Z and 20:44Z; Langston 20:24Z `1585392611382923337`). The single final dispatch went at 21:11Z (`1585404454226886698`). **Langston `1585406597797257337` (21:20Z):**
+- **Fall-away, his line:** the synthetic-store generator, the record-count truncation study and the redaction option all fall away. The slot replays a sealed copy of the real store, so there is no shape to reproduce and no second staging run to approve. The shipped `host.json` guard stays as a fence.
+- **FINDING-1 CONFIRMED at `7fc2ded9a`, re-derived by him:** the three blob hashes; CI `51433843961` four jobs `success`; the self-test on his own host 124/124 exit 3; his three mutants g1 → 6 FAIL, g2 → 1, g3 → 2. The root 136/136 run and the 21 re-run mutants stay `RULED ON REPORTED FACT` (he has root nowhere) for sections 3, 4 and 8b, not for the three driven guards.
+- **FINDING-2 CONFIRMED at `997fdd253`**, with one clause still beatable. It is folded below.
+- **Least set: none of (a)-(e) for this slot.** (b) and (c) are already built, (d) is built for the setup cut, (a) is a tautology on a swapless host, and (e) is covered by the 12 GiB `DISK_FLOOR` and the deadman gate against 33G free. "Anything added here voids the pin."
+
+**His loop item, done (test-side, launcher unchanged).** `RUNNING_STATES` (launcher `:162`) has four states and `drive_guard` drove three. Topic commit `1d96090dd34044d510b8f06d4b8aaf856b8c5812` drives all four, and pins `RUNNING_STATES` to exactly that written-out set, so a dropped state fails instead of shrinking the loop.
+- Staging, root (`/root/ic_p10st/v7`): 139/139, exit 0.
+- Staging, deploy (`/home/deploy/ic19c_p10sel/v7`): 127/127, exit 3, same two skips.
+- Control: the launcher with `"reloading"` removed at `:162` → exit 1, 3 FAIL (the set check and both units' `reloading` refusal).
+
+**Landed here, review-branch copy of topic `1d96090dd`.** Four files, each blob-equal to the topic:
+
+| file | sha256 |
+|---|---|
+| `p10_measured_replay.py` (launcher, unchanged since `3990eb842`) | `facc0b9b813d8f92467547e706768d2f8a045341fd133305a789859a771aca8a` |
+| `p10_measured_replay_selftest.py` | `75da377c5adfe896efde84bd998f386e5f6b8c4475f67c20bf10cf711b096705` |
+| `p10_systemd_recorded.json` (fixture) | `0e6e7994ad56ae05e68200ea9203f662377863a40d738f000a12c57bc59717e0` |
+| `p10_systemd_record.py` (the fixture's recorder) | `7551833ed42de2812582ce9e7b93c0f414199029f2c15275a2eab98ce15799f5` |
+
+The `p10_custody/` copies on this branch already equal the topic. The topic-only offline helpers (the replay grader, observer and witness reader, `replay_followup_startup.py`, its test, and the `measure_followup_memory.py` edit) are not used by the launcher or the self-test, so they are not landed here.
+
+**Dry-run pre-registration: CONFIRMED at launcher `facc0b9b…`, still void on any launcher change.** The 21:05Z section above stands as written, plus one clause (FINDING-2, Langston 21:20Z):
+- **Four of the nine enumerated FAIL branches can only fail on arm a.** On arms b and c, `:1019` refuses before `cmd_verify` (`:1020`), the name check (`:1025-1026`), the slice-readiness check (`:1033`) and the anchor-swap refusal (`:1036`). **So a b or c pass has NOT exercised "any verify refusal", "the name check", "the slice is not ready for one arm", or the anchor-swap refusal.** Only arm a's PASS evidences them.
+
+**Forward condition, NOT gating this slot, owed before the FIRST REAL arm run.** `compare_census` (`:368-375`) checks only our own footprint. `live` holds names plus a `due/` count, so an arm running as `tokenwatch` could rewrite a live file's content and still pass. The fix: call `cut_census(LIVE)` before and after each arm, and refuse on any change. That is a launcher change, so it voids this pin and needs its own review. It is (d)'s only live-data leg, and it is not satisfied today.
+
+**On the list for after the run (Langston: not for this slot):** `memory.swap.peak`; per-arm `memory.stat` in `STOPPOST_FILES`; a distinct `permission-denied` census state.
+
+**Still owed for the slot:** Langston's clear of this version at this ref, then PM's slot request (Kyle's new yes). **For the close PROCEED:** the real-root legs (`systemd-run`, the counter reads after a run, the receipt write).

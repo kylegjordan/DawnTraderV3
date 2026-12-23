@@ -75,9 +75,23 @@ PRE-REGISTERED, written before any run (Langston condition 2):
   branch of it is tested (A PASS and VOID; B complete and killed; C PASS and FAIL; too few samples; arm A
   not PASS forcing B and C UNGRADED; a membership fault; a repeated stage not counting twice), as is
   read_marks, the parser that turns the runner's startup.jsonl into those marks (complete, torn last row,
-  periodic samples, refused, missing file). live_running() is tested on unit states. NOT reached by any
-  test: cmd_run itself (the systemd-run call, the counter reads before and after, the receipt write) and
-  slice_counters; those run for the first time in the slot, and their receipts are the record.
+  periodic samples, refused, missing file). live_running() is tested on unit states. cmd_run's two
+  pre-run gates (no arm unit running; the deadman timer armed and no teardown in flight) are driven
+  THROUGH cmd_run on systemd output recorded from real transient units (p10_systemd_recorded.json), with
+  only systemctl faked; this is the gate the 2026-12-23 18:15Z slot refused every run on. The unit-name
+  check is driven too (8 hex passes, 6 hex refuses), and arms b and c are driven to arm A's receipt check.
+  The dry path is driven on a fake cgroup tree: slice members, the anchor's swap cap, slice_counters and the
+  dry print. NOT reached by any test: the systemd-run call itself, the counter reads after it, the
+  ExecStopPost capture under systemd (its Python is run and parsed on the kernel, not through systemd's
+  Exec parser) and the receipt write; those run for the first time in a slot, and their receipts are the
+  record.
+  Swap and the off-staging host (Langston 1585383412603289691, 1585384380027895809): the live unit leaves
+  MemorySwapMax=infinity and is swapless only because staging has no swap, so every arm and the anchor set
+  MemorySwapMax=0 and read it back from their own cgroups (the anchor before each run, each arm through its
+  ExecStopPost file); a run without that proof is UNGRADED. Setup refuses below 12 GiB free and unless the
+  running launcher equals the CUSTODY copy the deadman runs. A CUSTODY/host.json, refused on any host with a
+  tokenwatch account, labels a SYNTHETIC store, names an existing no-login non-root account for the arms,
+  and names the paths the census records before and after.
   The cut is not quiescent: births, due and state keep growing while the follow-up is down (Langston
   condition 2). So setup takes a size, mtime and inode census of every selected input and every dead/
   file immediately before and after the whole copy. A state .json or anything in dead/ that moved, or
@@ -122,11 +136,22 @@ REPLAY = Path("/var/lib/token-watch-p10-replay")   # replay_followup_startup.py 
 LIVE = Path("/var/lib/token-watch")
 INSTALLED = Path("/opt/token-watch")
 CUSTODY = Path("/root/ic_p10m")                    # pinned tool copies in, counter receipts out
-USER = "tokenwatch"                                 # the follow-up unit's User= and Group=
+USER = "tokenwatch"                                 # the follow-up unit's User= and Group= (HOST may name another)
+HOST_FILE = CUSTODY / "host.json"                   # absent on the live host; see load_host
 SLICE = "system-tw10replay.slice"
 ANCHOR = "token-watch-p10-replay-anchor.service"
 UNIT_PREFIX = "token-watch-p10-replay-"
 MEMORY_MAX = 512 * 1024 * 1024                      # the follow-up unit's MemoryMax=512M; the runner checks it
+# The live unit leaves MemorySwapMax=infinity and is swapless only because staging has no swap. Every unit
+# here sets 0 and reads it back from its own cgroup, so the kill is the cap on any host (Langston
+# 1585383412603289691 condition 1, 1585384380027895809).
+DISK_FLOOR = 12 << 30            # setup refuses below this free, whatever the copy needs (condition 3)
+STOPPOST = "stoppost.txt"        # each arm's own cgroup files, written by its ExecStopPost before reap
+STOPPOST_FILES = ("memory.swap.max", "memory.max", "memory.peak", "memory.events", "memory.swap.events")
+# Passed through systemd's Exec parser, so it holds no double quote, dollar, percent or backslash.
+STOPPOST_PY = ("import os,sys;c='/sys/fs/cgroup'+open('/proc/self/cgroup').read().split(':',2)[2].strip();"
+               "open(sys.argv[1],'w').write(''.join('== '+f+chr(10)+(open(c+'/'+f).read() if os.path.exists(c+'/'+f)"
+               " else 'MISSING'+chr(10)) for f in sys.argv[2:]))")
 KEEP_EVERY = 10
 BULK_SHARE = 0.5                 # last_seen's minimum share of the runner's whole-file state reads (condition 3)
 DEADMAN = UNIT_PREFIX + "deadman"
@@ -146,6 +171,8 @@ PINS = {  # SHA-256 of the file bytes
     ("custody", CANDIDATE): "45c995f931b445a4772e8a5225f7007000bb3a1d09a630ee5ca109ad3a361213",        # blob 5dda3764, 376b92054
 }
 ARMS = {"a": ("installed", False), "b": ("installed", True), "c": ("candidate", False)}
+# The one shape of an arm unit: cmd_run builds it as UNIT_PREFIX + arm + "-" + 8 hex digits + ".service".
+ARM_UNIT = re.compile(r"^%s[%s]-[0-9a-f]{8}\.service$" % (re.escape(UNIT_PREFIX), "".join(sorted(ARMS))))
 STARTUP_MARKS = 15
 MIN_SAMPLES = 2   # the sampler's first periodic row lands at +0.5 s; a run too fast to sample is not graded
 LIVE_DENY = ("/var/lib/token-watch", "/etc/token-watch")
@@ -223,6 +250,60 @@ def tokenwatch():
     return rec.pw_uid, rec.pw_gid
 
 
+def load_host(path):
+    """The test-host setting (Langston 1585384380027895809 Q2; 1585383412603289691 condition 3). Absent: the
+    live host, its store, its service user, the review mirror watched. Present: only on a host with NO
+    tokenwatch account, so a copy left on staging refuses instead of labelling live data SYNTHETIC. It names
+    an existing non-root, no-login account for the arms and the paths the census watches. It sits in CUSTODY,
+    which is root's and inside the census footprint."""
+    if not path.exists():
+        return {"store": "LIVE", "user": "tokenwatch", "watch": ["/srv/token-watch-review"]}
+    try:
+        host = json.loads(path.read_text())
+    except (OSError, ValueError) as exc:
+        refuse("%s is unreadable: %s" % (path, exc))
+    if (not isinstance(host, dict) or set(host) != {"store", "user", "watch"} or host["store"] != "SYNTHETIC"
+            or not isinstance(host["user"], str) or not isinstance(host["watch"], list)
+            or not all(isinstance(w, str) and w.startswith("/") for w in host["watch"])):
+        refuse("%s must be exactly {store: SYNTHETIC, user: <name>, watch: [absolute paths]}" % path)
+    try:
+        pwd.getpwnam("tokenwatch")
+    except KeyError:
+        pass
+    else:
+        refuse("%s is present on a host that has a tokenwatch account: a test-host setting on a live host" % path)
+    try:
+        rec = pwd.getpwnam(host["user"])
+    except KeyError:
+        refuse("%s names no existing account: %r" % (path, host["user"]))
+    if rec.pw_uid == 0 or rec.pw_shell not in ("/usr/sbin/nologin", "/sbin/nologin", "/bin/false", "/usr/bin/false"):
+        refuse("%s names %s, which is root or has a login shell" % (path, host["user"]))
+    return host
+
+
+HOST = load_host(HOST_FILE)
+USER = HOST["user"]
+
+
+def tool_sha256():
+    return sha_file(Path(os.path.abspath(__file__)), drop=False)[1]
+
+
+def tool_pin_refusal(running, custody_copy):
+    """The deadman runs CUSTODY's copy; the run is this file. They must be the same bytes, or the teardown
+    that ends the pass is code nobody reviewed with it (Langston condition 2: pin the thing under test)."""
+    if not custody_copy.is_file():
+        return "%s is missing: the deadman would have no launcher to run" % custody_copy
+    got = sha_file(custody_copy, drop=False)[1]
+    return None if got == running else "%s is %s, the running launcher is %s" % (custody_copy, got, running)
+
+
+def disk_refusal(free, need):
+    floor = max(need, DISK_FLOOR)
+    return None if free >= floor else "not enough free disk: %d free, need %d (copy %d, floor %d)" % (
+        free, floor, need, DISK_FLOOR)
+
+
 # ---------- census ----------
 
 def our_units():
@@ -247,11 +328,28 @@ def tree(root):
     return out
 
 
+def watched(paths):
+    """Files and bytes under each watched path, or None if absent. Recorded before and after, never part of
+    the footprint: a mirror there may legitimately change while we run (condition 3)."""
+    out = {}
+    for w in paths:
+        if not os.path.exists(w):
+            out[w] = None
+            continue
+        n = total = 0
+        for base, _dirs, files in os.walk(w):
+            for name in files:
+                n += 1
+                total += os.lstat(os.path.join(base, name)).st_size
+        out[w] = [n, total]
+    return out
+
+
 def census():
     live = {d: sorted(os.listdir(LIVE / d)) for d in ("state", "dead")}
     live["due_files"] = len(os.listdir(LIVE / "due"))
     return {"replay": tree(REPLAY), "custody": tree(CUSTODY), "units": our_units(),
-            "procs": replay_procs(), "live": live}
+            "procs": replay_procs(), "live": live, "watched": watched(HOST["watch"])}
 
 
 def footprint(c):
@@ -263,7 +361,8 @@ def summarise(c):
     return {"replay_files": None if c["replay"] is None else len(c["replay"]),
             "custody_files": None if c["custody"] is None else len(c["custody"]),
             "units": c["units"], "procs": c["procs"], "footprint_sha256": hashlib.sha256(fp).hexdigest(),
-            "live_state_names": len(c["live"]["state"]), "live_due_files": c["live"]["due_files"]}
+            "live_state_names": len(c["live"]["state"]), "live_due_files": c["live"]["due_files"],
+            "watched": c.get("watched"), "store": HOST["store"]}
 
 
 def compare_census(before, after):
@@ -515,6 +614,31 @@ def live_running(state_of):
     return ["%s=%s" % (u, s) for u, s in ((u, state_of(u)) for u in LIVE_UNITS) if s in RUNNING_STATES]
 
 
+def busy_arms(units, state_of):
+    """Arm units (ARM_UNIT, a positive match) in a running state. Langston 1585364183124410420 (b): the
+    exclusion list this replaces refused every run once setup armed the deadman timer (measured in the
+    2026-12-23 18:15Z slot: 'another arm is running: [...deadman.timer]'), and any further unit in this
+    namespace would have re-blocked it the same way. our_units() itself stays whole: setup, census,
+    receipts and teardown need the deadman in it (condition (a))."""
+    return [u for u in units if ARM_UNIT.match(u) and state_of(u) in RUNNING_STATES]
+
+
+def deadman_unready(state_of):
+    """Why a run may not start on the deadman's account, or None. Condition (c): the run rides on the
+    deadman (condition 5), so its timer must be armed ("active" while it waits). And its service running
+    means a teardown is in flight, removing the replay tree, so a run must refuse then too."""
+    timer, service = state_of(DEADMAN + ".timer"), state_of(DEADMAN + ".service")
+    if timer != "active":
+        return "the deadman timer is not armed (%s.timer is %r)" % (DEADMAN, timer)
+    if service in RUNNING_STATES:
+        return "a teardown is in flight (%s.service is %r)" % (DEADMAN, service)
+    return None
+
+
+def unit_state(u):
+    return sh("/usr/bin/systemctl", "is-active", u, check=False).stdout.strip()
+
+
 def build_src(code):
     dst = REPLAY / ("src-" + code)
     shutil.copytree(INSTALLED, dst, ignore=shutil.ignore_patterns("__pycache__", "INSTALLED*"))
@@ -586,6 +710,11 @@ def cmd_setup(a):
     now_iso = parse_now(a.now)
     if not DRY:
         guard_window()
+    tool = tool_sha256()
+    pin = tool_pin_refusal(tool, CUSTODY / "p10_measured_replay.py")
+    if pin:
+        refuse(pin)
+    say("host", tool_sha256=tool, store=HOST["store"], user=USER, slice=SLICE, watch=HOST["watch"])
     check_pins()
     memory_max = installed_memory_max()
     rels = select_inputs(now_iso)
@@ -603,9 +732,11 @@ def cmd_setup(a):
                % (100 * share["share"]))
     need = 4 * sum(present.values()) + (5 << 30)
     free = shutil.disk_usage(REPLAY.parent).free
-    say("selected", inputs=len(rels), present=len(present), bytes=sum(present.values()), disk_free=free, disk_need=need)
-    if free < need:
-        refuse("not enough free disk")
+    say("selected", inputs=len(rels), present=len(present), bytes=sum(present.values()), disk_free=free, disk_need=need,
+        disk_floor=DISK_FLOOR)
+    low = disk_refusal(free, need)
+    if low:
+        refuse(low)
     order = sorted(present, key=lambda r: (r == "state/last_seen.json", not r.endswith(".json"),
                                            STATE_ORDER.index(r[6:-5]) if r[6:-5] in STATE_ORDER else 9, r))
     seal = {rel: None for rel in rels}
@@ -633,14 +764,18 @@ def cmd_setup(a):
         manifests[arm] = act("build arm %s (%s code, last_seen %s) owned by %s 0700 with its manifest"
                              % (arm, ARMS[arm][0], "1 in %d" % KEEP_EVERY if ARMS[arm][1] else "whole", USER),
                              build_arm, arm, now_iso, seal)
-    act("start %s in %s (sleep, 16M, user nobody) so the slice and its counters outlive each arm" % (ANCHOR, SLICE),
-        start_anchor)
+    act("start %s in %s (sleep, 16M, swap 0, user nobody) so the slice and its counters outlive each arm"
+        % (ANCHOR, SLICE), start_anchor)
     act("arm %s.timer: teardown in %d s unless it has run first" % (DEADMAN, DEADMAN_S), start_deadman)
     if DRY:
         compare_census(before, census())
         return
+    anchor_swap = anchor_swap_max()   # after the deadman is armed, so a refusal here is still torn down
+    if anchor_swap != "0":
+        refuse("the anchor's memory.swap.max is %r, not 0" % anchor_swap)
     receipt = {"now": now_iso, "inputs": seal, "manifests": manifests, "memory_max": memory_max,
-               "arm_b_share": share, "cut": cut, "deadman_s": DEADMAN_S}
+               "arm_b_share": share, "cut": cut, "deadman_s": DEADMAN_S, "tool_sha256": tool,
+               "store": HOST["store"], "user": USER, "slice": SLICE, "anchor_swap_max": anchor_swap}
     write_receipt("setup", receipt)
     say("setup-done", now=now_iso, manifests=manifests, census=summarise(census()))
 
@@ -648,7 +783,38 @@ def cmd_setup(a):
 def start_anchor():
     """The slice's one standing member, so the slice and its counters outlive each arm."""
     return sh("/usr/bin/systemd-run", "--unit=" + ANCHOR, "--slice=" + SLICE, "--property=MemoryMax=16M",
-              "--property=User=nobody", "/usr/bin/sleep", "infinity")
+              "--property=MemorySwapMax=0", "--property=User=nobody", "/usr/bin/sleep", "infinity")
+
+
+def anchor_swap_max():
+    """The anchor's swap cap as its own cgroup holds it, not as the unit was asked for."""
+    return (slice_path() / ANCHOR / "memory.swap.max").read_text().strip()
+
+
+def read_stoppost(path):
+    """The arm's own cgroup files as its ExecStopPost wrote them: {file: text}, or None if nothing was written."""
+    if not path.is_file():
+        return None
+    out, name = {}, None
+    for line in path.read_text(errors="replace").splitlines():
+        if line.startswith("== "):
+            name = line[3:]
+            out[name] = []
+        elif name is not None:
+            out[name].append(line)
+    return {k: "\n".join(v).strip() for k, v in out.items()}
+
+
+def swap_faults(stop):
+    """Every reason the arm's kill might not be the cap's alone: no capture, swap not 0, cap not MEMORY_MAX."""
+    if stop is None:
+        return ["no stop-post capture: the arm's own swap cap is unproven"]
+    faults = []
+    if stop.get("memory.swap.max") != "0":
+        faults.append("arm memory.swap.max is %r, not 0" % stop.get("memory.swap.max"))
+    if stop.get("memory.max") != str(MEMORY_MAX):
+        faults.append("arm memory.max is %r, not %d" % (stop.get("memory.max"), MEMORY_MAX))
+    return faults
 
 
 def start_deadman():
@@ -815,7 +981,7 @@ def read_marks(path):
             "last_rss_kib": last and last.get("ru_maxrss_kib"), "peak_bytes": peak}
 
 
-def grade(arm, oom_kill, marks, returncode, a_verdict, faults):
+def grade(arm, oom_kill, marks, returncode, a_verdict, faults, swap=()):
     """The verdict, from the slice's oom_kill delta, the runner's marks, the unit's exit and arm A's verdict.
     Complete means every startup stage DISTINCT: a repeated stage never counts twice toward STARTUP_MARKS."""
     stages = marks.get("marks", [])
@@ -829,6 +995,8 @@ def grade(arm, oom_kill, marks, returncode, a_verdict, faults):
         verdict = "UNGRADED: arm A did not establish the kill (%s)" % a_verdict
     if faults:
         verdict = "UNGRADED: the slice delta is not this arm's alone: %s" % "; ".join(faults)
+    if swap:
+        verdict = "UNGRADED: the arm's own cgroup does not prove a swapless cap: %s" % "; ".join(swap)
     return verdict
 
 
@@ -840,10 +1008,12 @@ def cmd_run(a):
     memory_max = installed_memory_max()
     if sh("/usr/bin/systemctl", "is-active", ANCHOR, check=False).stdout.strip() != "active":
         refuse("the anchor is not running")
-    busy = [u for u in our_units() if u not in (ANCHOR, SLICE)
-            and sh("/usr/bin/systemctl", "is-active", u, check=False).stdout.strip() in RUNNING_STATES]
+    busy = busy_arms(our_units(), unit_state)
     if busy:
         refuse("another arm is running: %s" % busy)
+    unready = deadman_unready(unit_state)
+    if unready:
+        refuse(unready)
     if (REPLAY / ("arm-" + arm) / "startup.jsonl").exists():
         refuse("arm %s has already run; each arm runs once" % arm)
     a_verdict, a_receipt = arm_a_result(CUSTODY / "receipts") if arm in "bc" else (None, None)
@@ -852,26 +1022,21 @@ def cmd_run(a):
     digest = hashlib.sha256(manifest.read_bytes()).hexdigest()
     now_iso = json.loads(manifest.read_bytes())["utc"]
     unit = "%s%s-%s.service" % (UNIT_PREFIX, arm, os.urandom(4).hex())
+    if not ARM_UNIT.match(unit):
+        refuse("arm unit name %s does not match ARM_UNIT, so busy_arms could not see it" % unit)
+    cmd = arm_command(arm, unit, manifest, digest, now_iso)
     base = REPLAY / ("arm-" + arm)
-    src = REPLAY / ("src-" + ARMS[arm][0])
-    props = ["Type=exec", "ExitType=main", "Restart=no", "User=" + USER, "Group=" + USER,
-             "MemoryAccounting=yes", "MemoryMax=%d" % MEMORY_MAX, "RuntimeMaxSec=600",
-             "PrivateNetwork=yes", "RestrictAddressFamilies=AF_UNIX", "PrivateTmp=yes", "PrivateDevices=yes",
-             "NoNewPrivileges=yes", "ProtectSystem=strict", "ProtectHome=yes",
-             "InaccessiblePaths=" + " ".join(list(LIVE_DENY) + [str(REPLAY / "seal")]
-                                             + [str(REPLAY / ("arm-" + o)) for o in ARMS if o != arm]),
-             "ReadWritePaths=%s" % base, "StandardInput=null",
-             "StandardOutput=file:%s/stdout.log" % base, "StandardError=file:%s/stderr.log" % base]
-    cmd = ["/usr/bin/systemd-run", "--wait", "--collect", "--unit=" + unit, "--slice=" + SLICE]
-    cmd += ["--property=" + p for p in props]
-    cmd += ["/usr/bin/python3", "-B", "-E", "-s", str(src / RUNNER), "--scratch", str(base), "--now", now_iso,
-            "--manifest", str(manifest), "--manifest-sha256", digest]
+    tool = tool_sha256()
     members_before = slice_members(slice_path())
     early = membership_faults(members_before, members_before, unit)
     if early:
         refuse("the slice is not ready for one arm: %s" % "; ".join(early))
+    anchor_swap = anchor_swap_max()
+    if anchor_swap != "0":
+        refuse("the anchor's memory.swap.max is %r, not 0" % anchor_swap)
     before = slice_counters()
-    say("run-start", arm=arm, unit=unit, code=ARMS[arm][0], counters=before, members=members_before)
+    say("run-start", arm=arm, unit=unit, code=ARMS[arm][0], counters=before, members=members_before,
+        anchor_swap_max=anchor_swap, tool_sha256=tool, store=HOST["store"])
     if DRY:
         say("dry", action=" ".join(cmd))
         return
@@ -884,24 +1049,49 @@ def cmd_run(a):
     after = slice_counters()
     members_after = slice_members(slice_path())
     faults = membership_faults(members_before, members_after, unit)
+    stop = read_stoppost(base / STOPPOST)
+    swap = swap_faults(stop)
     out = p.stdout + p.stderr
     result = re.search(r"Finished with result: (\S+)", out)
     main = re.search(r"Main processes terminated with: (\S+)", out)
     delta = {k: after[k] - before[k] for k in before}
     marks = read_marks(base / "startup.jsonl")
     n_marks = len(set(marks.get("marks", [])))
-    verdict = grade(arm, delta["oom_kill"], marks, p.returncode, a_verdict, faults)
+    verdict = grade(arm, delta["oom_kill"], marks, p.returncode, a_verdict, faults, swap)
     body = {"arm": arm, "unit": unit, "code": ARMS[arm][0], "systemd_run_exit": p.returncode, "memory_max": memory_max,
             "members_before": members_before, "members_after": members_after, "membership_faults": faults,
             "kill_established_by": a_receipt if arm in "bc" else None, "arm_a_verdict": a_verdict,
             "result": result and result.group(1), "main": main and main.group(1), "slice_delta": delta,
             "marks_reached": n_marks, "last_mark": (marks.get("marks") or [None])[-1], "sampler": marks,
             "verdict": verdict, "stderr_tail": (base / "stderr.log").read_text(errors="replace")[-300:]
-            if (base / "stderr.log").exists() else None}
+            if (base / "stderr.log").exists() else None, "stop_post": stop, "swap_faults": swap,
+            "anchor_swap_max": anchor_swap, "tool_sha256": tool, "store": HOST["store"], "user": USER}
     write_receipt("run-" + arm, body)
     say("run-done", **body)
-    if faults:
-        refuse("slice membership: %s" % "; ".join(faults))
+    if faults or swap:
+        refuse("slice membership or swap cap: %s" % "; ".join(faults + swap))
+
+
+def arm_command(arm, unit, manifest, digest, now_iso):
+    """The systemd-run line for one arm. Its cap is the installed MemoryMax with swap 0, and its ExecStopPost
+    writes the arm's own cgroup files into the arm directory before systemd reaps the cgroup."""
+    base = REPLAY / ("arm-" + arm)
+    src = REPLAY / ("src-" + ARMS[arm][0])
+    props = ["Type=exec", "ExitType=main", "Restart=no", "User=" + USER, "Group=" + USER,
+             "MemoryAccounting=yes", "MemoryMax=%d" % MEMORY_MAX, "MemorySwapMax=0", "RuntimeMaxSec=600",
+             "PrivateNetwork=yes", "RestrictAddressFamilies=AF_UNIX", "PrivateTmp=yes", "PrivateDevices=yes",
+             "NoNewPrivileges=yes", "ProtectSystem=strict", "ProtectHome=yes",
+             "InaccessiblePaths=" + " ".join(list(LIVE_DENY) + [str(REPLAY / "seal")]
+                                             + [str(REPLAY / ("arm-" + o)) for o in ARMS if o != arm]),
+             "ReadWritePaths=%s" % base, "StandardInput=null",
+             "StandardOutput=file:%s/stdout.log" % base, "StandardError=file:%s/stderr.log" % base,
+             'ExecStopPost=/usr/bin/python3 -B -E -s -c "%s" %s %s' % (STOPPOST_PY, base / STOPPOST,
+                                                                    " ".join(STOPPOST_FILES))]
+    cmd = ["/usr/bin/systemd-run", "--wait", "--collect", "--unit=" + unit, "--slice=" + SLICE]
+    cmd += ["--property=" + p for p in props]
+    cmd += ["/usr/bin/python3", "-B", "-E", "-s", str(src / RUNNER), "--scratch", str(base), "--now", now_iso,
+            "--manifest", str(manifest), "--manifest-sha256", digest]
+    return cmd
 
 
 # ---------- teardown ----------
