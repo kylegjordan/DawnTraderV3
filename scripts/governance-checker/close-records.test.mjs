@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { inspectCloseCandidate } from './close-candidate.mjs';
 import { COMBINED_HEADER, governanceChecklistRows, TIER_LEDGER_PATH, tierLedgerRows } from './close-checklist-rows.mjs';
-import { criterionLines, openIssuesHomedAt, recordChange } from './close-records.mjs';
+import { criterionLines, openIssuesHomedAt, recordChange, withoutSiblingFiles } from './close-records.mjs';
 import * as config from './config.mjs';
 
 const { DOCS, PLAN_LINE } = config;
@@ -32,10 +32,24 @@ test('a passage counts only in a record that belongs to the batch', () => {
   assert.equal(change('system_manual', 'B-XX', mention, 2).own, 1);
   assert.equal(change('system_manual', 'B-XX', ['## Feeds', 'new limit'], 2).own, 0);
 
+  // A longer id that starts with this one is another batch, in the heading and in the body.
+  const sibling = ['### Dec 1 — B-XX-LATER', 'B-XX-LATER shipped', '### Dec 2', 'B-XX-LATER shipped'];
+  assert.equal(change('phase_history', 'B-XX', sibling, 1, 4).own, 0);
+  assert.equal(change('system_manual', 'B-XX', sibling, 1, 4).own, 0);
+  assert.equal(change('phase_history', 'B-XX-LATER', sibling, 1, 4).own, 2);
+  const byReport = ['## Issue', 'Record: `B_XX_COMPLETION_REPORT.md`', '## Issue', 'Record: `B_XX_LATER_COMPLETION_REPORT.md`'];
+  assert.equal(change('running_issues', 'B-XX', byReport, 1, 4).own, 1);
+
   const table = ['| B-YY | open |', '| B-XX | closed |'];
   assert.deepEqual(change('batch_catalog', 'B-XX', table, 1), { passages: 1, own: 0 });
   assert.deepEqual(change('batch_catalog', 'B-XX', table, 1, 2), { passages: 2, own: 1 });
   assert.equal(recordChange({ key: 'sim', batch: 'B-XX', diff: '@@ -4,2 +3,0 @@\n', text: 'B-XX' }).own, 0);
+});
+
+test('a file claimed by a longer known id is not this batch\'s file', () => {
+  const names = ['B_XX_SCOPE.md', 'B_XX_P2_PROGRESS_REPORT.md', 'B_XX_LATER_SCOPE.md', 'B_XX_LATER_COMPLETION_REPORT.md'];
+  assert.deepEqual(withoutSiblingFiles('B-XX', names, '| B-XX | | B-XX-LATER |'), names.slice(0, 2));
+  assert.deepEqual(withoutSiblingFiles('B-XX-LATER', names, '| B-XX | | B-XX-LATER |'), names);
 });
 
 test('an open issue is found by its latest home', () => {
@@ -44,14 +58,20 @@ test('an open issue is found by its latest home', () => {
     '### #12 CLOSED — two', 'HOME: B-XX, owner CC-A',
     '### #13 OPEN — three', 'HOME: B-XX, owner CC-A', 'HOME: B-ZZ, owner CC-A',
     '### #14 OPEN — four', 'HOME: B-XX-LATER, owner CC-A',
+    '### #15 OPEN — five', '**HOME:** folded into **`B-XX`** (row 3), owner CC-A, after `B-YY`',
+    '### #16 OPEN — six', 'HOME: `B-YY`, owner CC-A, placed at row 4, after `B-XX`',
+    '### #17 OPEN — seven', 'HOME: `B_LONG_ARC` leg A, owner CC-B, see B_XX_SCOPE.md',
   ].join('\n');
-  assert.deepEqual(openIssuesHomedAt(issues, 'B-XX').map((issue) => issue.number), ['11']);
+  const homes = (batch) => openIssuesHomedAt(issues, batch).map(({ number, homed }) => [number, homed]);
+  assert.deepEqual(homes('B-XX'), [['11', true], ['15', true], ['16', false]]);
+  assert.deepEqual(homes('B-LONG-ARC'), [['17', true]]);
 });
 
 test('a registered criterion runs to the next heading at its level', () => {
   const report = ['# OPEN — waits on the criterion', 'intro', '## 3. PRE-REGISTERED CLOSE CRITERION', 'PASS: 30 closes', '### Detail', '```', '# not a heading', '```', '', '## 4. Residual', 'later'];
   assert.deepEqual(criterionLines(report.join('\n')), ['PASS: 30 closes', '```', '# not a heading', '```']);
   assert.deepEqual(criterionLines('# Report\n## Results\nmet the criterion'), []);
+  assert.deepEqual(criterionLines('## 6 — THE HORIZON, PRE-REGISTERED\n24 hours\n## 7. Close criteria\n30 closes'), ['24 hours', '30 closes']);
 });
 
 test('the combined close checks records, deleted code and open issues', (t) => {
@@ -93,13 +113,15 @@ test('the combined close checks records, deleted code and open issues', (t) => {
   const rows = governanceChecklistRows(config, { batch: 'B-XX', changeClass: 'non_architecture', planTable: '4. Sprint', combined: true, tierLedger });
   const ledger = (updated = []) => [COMBINED_HEADER, '|---|---|---|---|---|---|',
     ...rows.map((row) => `| ${row.k} | — | ${row.status} | — | — | ${row.status === 'REQUIRED' || updated.includes(row.k) ? '✅ here' : 'N/A: no related change'} |`)].join('\n');
+  let notes;
   const close = (overrides = {}, updated) => {
     write({
       [PLAN_LINE.path]: plan('DONE', report), [DOCS.batch_catalog.path]: catalog(report), [DOCS.phase_history.path]: history('open', 'closed'),
       [master]: '1. `B-XX` closed\n2. `B-YY` open', [taskList]: 'B-XX closed', [`${DOCS.completion_report.dir}/${report}`]: ledger(updated), ...overrides,
     });
     const candidate = commit('B-XX close');
-    const { errors } = inspectCloseCandidate({ repo, batch: 'B-XX', entry, candidate, combined: true });
+    const { errors, notes: found } = inspectCloseCandidate({ repo, batch: 'B-XX', entry, candidate, combined: true });
+    notes = found;
     git('reset', '-q', '--hard', `${candidate}^`);
     return errors;
   };
@@ -120,6 +142,22 @@ test('the combined close checks records, deleted code and open issues', (t) => {
     'issues: #11 is open, names this batch as its home and has no onward disposition in this candidate',
   ]);
   assert.deepEqual(close({ [DOCS.running_issues.path]: `${issue('B-XX')}\nHOME: B-YY, owner CC-A, moved by B-XX` }, ['running_issues']), []);
+  git('reset', '-q', '--hard', entry);
+
+  // An issue placed after this batch is shown to the reviewer, not refused.
+  write({ [DOCS.running_issues.path]: '### #11 OPEN — fixture\nHOME: B-YY, owner CC-A, after B-XX' });
+  commit('File an issue queued after the batch');
+  assert.deepEqual(close(), []);
+  assert.deepEqual(notes, ['issues: open and naming this batch later in the home line, the reviewer confirms none is homed here: #11']);
+  git('reset', '-q', '--hard', entry);
+
+  // A sibling's report and progress report never stand in for, or block, this batch's own.
+  write({
+    [DOCS.batch_catalog.path]: `${catalog('—')}\n| B-XX-LATER | — | — | sibling | — | — |`,
+    [`${DOCS.completion_report.dir}/B_XX_LATER_COMPLETION_REPORT.md`]: 'sibling', [`${DOCS.completion_report.dir}/B_XX_LATER_PROGRESS_REPORT.md`]: 'sibling',
+  });
+  commit('B-XX-LATER reports');
+  assert.deepEqual(close({ [DOCS.batch_catalog.path]: `${catalog(report)}\n| B-XX-LATER | — | — | sibling | — | — |` }), []);
   git('reset', '-q', '--hard', entry);
 
   git('rm', '-q', 'server/old.ts');
@@ -159,6 +197,7 @@ test('the combined close checks records, deleted code and open issues', (t) => {
     });
   };
   assert.deepEqual(convert(criterion), []);
+  assert.deepEqual(notes, ['report: 2 registered criterion line(s) found in B_XX_PROGRESS_REPORT.md']);
   assert.deepEqual(convert(criterion.replace('30 closes', '20 closes')), [
     'report: 1 line(s) of the criterion registered in B_XX_PROGRESS_REPORT.md are missing or changed, starting "PASS: 30 closes, none late."',
   ]);

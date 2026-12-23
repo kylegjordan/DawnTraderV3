@@ -4,12 +4,12 @@
 import { execFileSync } from 'node:child_process';
 import { basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { cellNamesFile, deMark, findGlobDoc, mapStatus, readDeclaredClass, REPO_ROOT } from './checker.mjs';
+import { cellNamesFile, deMark, findGlobDoc, idsInCell, mapStatus, readDeclaredClass, REPO_ROOT } from './checker.mjs';
 import * as config from './config.mjs';
 import { batchIdToFileRegex, CODE_PREFIXES, DOCS, extractLeadingBatchId, PLAN_LINE } from './config.mjs';
 import { inspectCloseLedger } from './close-ledger.mjs';
 import { closeDeclarationRows, TIER_LEDGER_PATH, tierLedgerRows } from './close-checklist-rows.mjs';
-import { criterionLines, openIssuesHomedAt, ownedPlanRows, recordChange } from './close-records.mjs';
+import { criterionLines, openIssuesHomedAt, ownedPlanRows, recordChange, withoutSiblingFiles } from './close-records.mjs';
 
 const CATALOG_HEADER = '| Batch | Date | Commit Hash | Description | Scope File | Completion Report |';
 const EXCEPTIONS_PATH = '1-system-manual/GOVERNANCE_EXCEPTIONS.md';
@@ -42,7 +42,7 @@ function catalogSections(text, batch) {
   });
 }
 
-export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidate, combined = false }) {
+export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidate, combined = false, noPlanRow }) {
   const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', maxBuffer: 64 << 20 }).trimEnd();
   if (!batch || extractLeadingBatchId(batch) !== batch || !entry || !candidate) {
     throw new Error('Specify an exact --batch, the registered --entry ref and --candidate ref');
@@ -54,7 +54,9 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
   git('merge-base', '--is-ancestor', entrySha, parent);
 
   const read = (ref, path) => git('show', `${ref}:${path}`);
-  const list = (ref, path) => git('ls-tree', '-z', '--name-only', `${ref}:${path}`).split('\0');
+  const knownIds = [DOCS.batch_catalog.path, PLAN_LINE.path, MASTER_PLAN_PATH]
+    .map((path) => git('ls-tree', candidateSha, '--', path) ? read(candidateSha, path) : '').join('\n');
+  const list = (ref, path) => withoutSiblingFiles(batch, git('ls-tree', '-z', '--name-only', `${ref}:${path}`).split('\0'), knownIds);
   // Dated records and the retired declaration keep their text as filed, and the report may state its former name.
   const documentsNaming = (name, report) => {
     try {
@@ -73,10 +75,12 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
   const isHotfix = declared.declared && declared.class === 'hotfix';
   const planRows = (ref) => ownedPlanRows(read(ref, PLAN_LINE.path), batch);
   const registered = planRows(entrySha).owned;
-  // After-live and master-plan-only batches have no row here. The output says so, and the reviewer confirms the reason.
+  // After-live and master-plan-only batches have no row here. Closing one takes a stated reason, which the output repeats.
   if (registered.length > 1) throw new Error(`Expected at most one registered owning plan row for ${batch}, found ${registered.length}`);
   const [expected] = registered;
-  const errors = [];
+  const errors = [], notes = [];
+  if (!expected && !noPlanRow?.trim()) errors.push('plan: no owning plan row at entry. State why with --no-plan-row "<reason>"');
+  if (expected && noPlanRow !== undefined) errors.push(`plan: --no-plan-row was given, but ${expected.location} owns this batch`);
 
   const completionDir = DOCS.completion_report.dir;
   const reports = (names) => findGlobDoc(batch, 'completion_report', names).map((path) => basename(path))
@@ -149,7 +153,9 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
   if (combined && candidateReports.length === 1) {
     const reportText = read(candidateSha, `${completionDir}/${report}`);
     for (const name of parentProgress) {
-      const lost = criterionLines(read(parent, `${completionDir}/${name}`)).filter((line) => !reportText.includes(line));
+      const criterion = criterionLines(read(parent, `${completionDir}/${name}`));
+      notes.push(`report: ${criterion.length} registered criterion line(s) found in ${name}${criterion.length ? '' : '. The reviewer reads it for a criterion under another heading'}`);
+      const lost = criterion.filter((line) => !reportText.includes(line));
       if (lost.length) errors.push(`report: ${lost.length} line(s) of the criterion registered in ${name} are missing or changed, starting "${lost[0].slice(0, 80)}"`);
       const stale = documentsNaming(name, `${completionDir}/${report}`);
       if (stale.length) errors.push(`report: ${stale.length} document(s) still link to ${name}: ${stale.slice(0, 5).join(', ')}`);
@@ -178,7 +184,9 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
       }));
     const added = ownFiles('A');
     const deleted = [...ownFiles('D')].filter((file) => !added.has(file));
-    const issues = git('ls-tree', candidateSha, '--', DOCS.running_issues.path) ? openIssuesHomedAt(read(candidateSha, DOCS.running_issues.path), batch) : [];
+    const named = git('ls-tree', candidateSha, '--', DOCS.running_issues.path) ? openIssuesHomedAt(read(candidateSha, DOCS.running_issues.path), batch) : [];
+    const issues = named.filter((issue) => issue.homed);
+    if (named.length > issues.length) notes.push(`issues: open and naming this batch later in the home line, the reviewer confirms none is homed here: ${named.filter((issue) => !issue.homed).map((issue) => `#${issue.number}`).join(', ')}`);
     const contradictions = {
       ...(deleted.length && { deleted_log: `this batch deleted ${deleted.length} existing code file(s), including ${deleted[0]}` }),
       ...(issues.length && { running_issues: `issue #${issues[0].number} is open and names this batch as its home` }),
@@ -188,7 +196,7 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
       changeClass: declared.class,
       planTable: expected?.location,
       hasOpenDeclaration: openKeys.size > 0,
-      inMasterPlan: git('ls-tree', entrySha, '--', MASTER_PLAN_PATH) !== '' && batchName.test(read(entrySha, MASTER_PLAN_PATH)),
+      inMasterPlan: git('ls-tree', entrySha, '--', MASTER_PLAN_PATH) !== '' && idsInCell(read(entrySha, MASTER_PLAN_PATH)).includes(batch),
       report: read(candidateSha, `${completionDir}/${report}`),
       scopePresent: findGlobDoc(batch, 'scope', scopeNames).length > 0,
       auditPresent: findGlobDoc(batch, 'pre_audit', scopeNames).length > 0,
@@ -201,7 +209,7 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
       if (issueText.includes(record.trimEnd())) errors.push(`issues: #${number} is open, names this batch as its home and has no onward disposition in this candidate`);
     }
   }
-  return { batch, entry: entrySha, candidate: candidateSha, parent, planLocation: expected?.location ?? null, errors };
+  return { batch, entry: entrySha, candidate: candidateSha, parent, planLocation: expected?.location ?? null, noPlanRow: noPlanRow ?? null, notes, errors };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -211,9 +219,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   };
   try {
     const combined = process.argv.includes('--combined');
-    const result = inspectCloseCandidate({ batch: arg('--batch'), entry: arg('--entry'), candidate: arg('--candidate'), combined });
+    const result = inspectCloseCandidate({ batch: arg('--batch'), entry: arg('--entry'), candidate: arg('--candidate'), combined, noPlanRow: process.argv.includes('--no-plan-row') ? arg('--no-plan-row') ?? '' : undefined });
     console.log(JSON.stringify(result, null, 2));
-    if (!result.planLocation) console.log('NO PLAN ROW at entry: the reviewer confirms why this batch has none.');
     console.log('Preview covers the completion report, owning sprint or pre-sprint row, observation row, catalog record and declared-open retirement.');
     if (combined) console.log('Also checked class ledger completeness, that each claimed shared document changed in a record naming this batch, and N/A verdicts against deleted code and open issues. Review the content of each record, the memory row and operational receipts separately.');
     process.exitCode = result.errors.length ? 1 : 0;

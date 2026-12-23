@@ -1,7 +1,7 @@
 // B-CLOSE-MERGE, KD-243. A shared document changing is not evidence that THIS batch's record changed.
 // Attribute each added passage to the record it sits in, then to a batch.
-import { deMark, planRowsByBatch, presprintRows } from './checker.mjs';
-import { batchIdToFileRegex, extractBatchId } from './config.mjs';
+import { deMark, idsInCell, planRowsByBatch, presprintRows } from './checker.mjs';
+import { batchIdToFileRegex } from './config.mjs';
 
 // Documents made of one record per batch: a passage inside another batch's record never counts.
 // In every other document a passage may sit under a component, issue or section heading, so naming the batch is the evidence.
@@ -9,6 +9,14 @@ const ONE_RECORD_PER_BATCH = new Set(['phase_history', 'changes_and_fixes', 'bat
 
 const isParent = (owner, batch) => /^P\d/.test(owner) && batch.startsWith(owner) && /^[.a-z]/i.test(batch.slice(owner.length));
 const HEADING = /^#{1,6} /;
+
+// File names keep separator-led suffixes, so `B-TOKEN-WATCH` also matches `B_TOKEN_WATCH_AUTH_SCOPE.md`.
+// Drop each file that a longer known batch id claims.
+export function withoutSiblingFiles(batch, names, knownText) {
+  const own = batchIdToFileRegex(batch);
+  const siblings = idsInCell(knownText).filter((id) => id !== batch && own.test(id)).map(batchIdToFileRegex);
+  return names.filter((name) => !siblings.some((sibling) => sibling.test(name)));
+}
 
 // Runs of consecutive added lines, as [first, last] line numbers in the new file, from `git diff -U0`.
 function addedRuns(diff) {
@@ -19,7 +27,9 @@ function addedRuns(diff) {
 }
 
 export function recordChange({ key, batch, diff, text }) {
-  const names = batchIdToFileRegex(batch);
+  // The exact id, or the exact id at the head of one of its own file names. `B-GOV` never owns a `B-GOV-INTEGRITY-2` record.
+  const ownFile = new RegExp(`(?<![A-Za-z0-9])${batch.replace(/[-_.]/g, '[-_.]')}_(?:COMPLETION|PROGRESS|SCOPE|PRE_?AUDIT)`, 'i');
+  const names = (passage) => idsInCell(passage).includes(batch) || ownFile.test(passage);
   const lines = text.split(/\r?\n/);
   const passages = [];
   for (const [first, last] of addedRuns(diff)) {
@@ -35,11 +45,11 @@ export function recordChange({ key, batch, diff, text }) {
     flush();
   }
   const owns = ({ record, body }) => {
-    if (names.test(record)) return true;
-    if (!names.test(body)) return false;
-    const owner = extractBatchId(record);
+    if (names(record)) return true;
+    if (!names(body)) return false;
+    const owners = idsInCell(record);
     // A sub-batch may be written inside its parent's record (P19-B8.5a under P19-B8.5).
-    return !ONE_RECORD_PER_BATCH.has(key) || !owner || isParent(owner, batch);
+    return !ONE_RECORD_PER_BATCH.has(key) || !owners.length || owners.some((owner) => isParent(owner, batch));
   };
   return { passages: passages.length, own: passages.filter(owns).length };
 }
@@ -57,12 +67,16 @@ export function ownedPlanRows(plan, batch) {
   };
 }
 
-// Issues still OPEN whose latest HOME line names the batch. A close that leaves one untouched orphans it.
+// Issues still OPEN whose latest HOME line names the batch. A close that leaves a homed one untouched orphans it.
+// The first id on the line is the home. A later id is usually its neighbour in the queue ("placed after B-YY"),
+// sometimes a second leg, so it is returned with `homed: false` for the reviewer to read.
 export function openIssuesHomedAt(text, batch) {
   return text.split(/(?=^### #\d+ )/m).flatMap((record) => {
     const [, number, state] = /^### #(\d+) (\S+)/.exec(record) ?? [];
-    const home = [...record.matchAll(/HOME: *`?([A-Za-z0-9][A-Za-z0-9._-]*)/g)].at(-1)?.[1].replace(/[.-]+$/, '');
-    return state === 'OPEN' && home === batch ? [{ number, record }] : [];
+    const line = [...record.matchAll(/HOME:(?!.*HOME:)(.*)/g)].at(-1)?.[1] ?? '';
+    // Some homes are written in file form (`B_AMR_INPUT_INTEGRITY_ARC`). A file name is not a home.
+    const ids = idsInCell(line.replace(/\bB_[A-Z0-9_]+(?![\w]|\.\w)/g, (id) => id.replaceAll('_', '-')));
+    return state === 'OPEN' && ids.includes(batch) ? [{ number, record, homed: ids[0] === batch }] : [];
   });
 }
 
@@ -75,7 +89,7 @@ export function criterionLines(text) {
     const heading = fenced ? null : /^(#{1,6})\s/.exec(line);
     if (heading) {
       if (heading[1].length <= depth) depth = 0;
-      if (!depth && heading[1].length > 1 && /criteri/i.test(line) && /pre-?regist/i.test(line)) depth = heading[1].length;
+      if (!depth && heading[1].length > 1 && /criteri|pre-?regist/i.test(line)) depth = heading[1].length;
     } else if (depth && line.trim()) lines.push(line.trim());
   }
   return lines;

@@ -66,7 +66,7 @@ test('one candidate owns the planned close and its records', (t) => {
   write(`${DOCS.completion_report.dir}/B_YY_COMPLETION_REPORT.md`, '# Unrelated complete report');
   write(progressPath, '# Prior progress report');
   const entry = commit('Independent close entry');
-  const inspect = (candidate, at = entry) => inspectCloseCandidate({ repo, batch: 'B-XX', entry: at, candidate });
+  const inspect = (candidate, at = entry, options = {}) => inspectCloseCandidate({ repo, batch: 'B-XX', entry: at, candidate, ...options });
 
   writePlan([sprintRow('B-XX', 'DONE', targetReport)]);
   completeReport();
@@ -164,14 +164,18 @@ test('one candidate owns the planned close and its records', (t) => {
   const noRowEntry = commit('Independent close entry for a batch with no plan row');
   completeReport();
   writeCatalog(targetReport, '—');
-  const noRow = inspect(commit('Close a batch with no plan row'), noRowEntry);
+  const noRowClose = commit('Close a batch with no plan row');
+  const noPlanRow = 'after-live batch, ordered in the master plan only';
+  assert.deepEqual(inspect(noRowClose, noRowEntry).errors, ['plan: no owning plan row at entry. State why with --no-plan-row "<reason>"']);
+  assert.equal(inspect(noRowClose, noRowEntry, { noPlanRow: ' ' }).errors.length, 1);
+  const noRow = inspect(noRowClose, noRowEntry, { noPlanRow });
   assert.deepEqual(noRow.errors, []);
-  assert.equal(noRow.planLocation, null);
+  assert.deepEqual([noRow.planLocation, noRow.noPlanRow], [null, noPlanRow]);
   git('reset', '--hard', noRowEntry);
   writePlan([sprintRow('B-XX', 'DONE', targetReport)]);
   completeReport();
   writeCatalog(targetReport, '—');
-  assert.deepEqual(inspect(commit('Add a finished row during the close'), noRowEntry).errors, [
+  assert.deepEqual(inspect(commit('Add a finished row during the close'), noRowEntry, { noPlanRow }).errors, [
     'plan: the batch acquired an owning row after the registered entry',
   ]);
 
@@ -221,17 +225,17 @@ test('one candidate owns the planned close and its records', (t) => {
   };
   writeNote();
   writeCatalog(note, '—');
-  assert.deepEqual(inspect(commit('Close the hotfix with a note and catalog row'), hotfixEntry).errors, []);
+  assert.deepEqual(inspect(commit('Close the hotfix with a note and catalog row'), hotfixEntry, { noPlanRow: 'hotfix' }).errors, []);
 
   git('reset', '--hard', hotfixEntry);
   completeReport();
   writeCatalog(note, '—');
-  assert.equal(inspect(commit('Hotfix omits the mandatory note'), hotfixEntry).errors[0],
+  assert.equal(inspect(commit('Hotfix omits the mandatory note'), hotfixEntry, { noPlanRow: 'hotfix' }).errors[0],
     'report: expected exactly one matching completion note');
 
   git('reset', '--hard', hotfixEntry);
   writeNote();
-  assert.deepEqual(inspect(commit('Hotfix omits the mandatory catalog update'), hotfixEntry).errors, [
+  assert.deepEqual(inspect(commit('Hotfix omits the mandatory catalog update'), hotfixEntry, { noPlanRow: 'hotfix' }).errors, [
     'catalog: expected one keyed catalog record naming the completion report',
   ]);
 
@@ -243,7 +247,7 @@ test('one candidate owns the planned close and its records', (t) => {
   write(DOCS.changes_and_fixes.path, '## B-XX — fixture fix');
   write(TASK_LIST, '| B-XX | closed |');
   const combinedHotfix = commit('Close hotfix with a complete ledger and same-commit records');
-  const checkCombined = (candidate, at) => inspectCloseCandidate({ repo, batch: 'B-XX', entry: at, candidate, combined: true }).errors;
+  const checkCombined = (candidate, at) => inspectCloseCandidate({ repo, batch: 'B-XX', entry: at, candidate, combined: true, noPlanRow: 'hotfix' }).errors;
   assert.deepEqual(checkCombined(combinedHotfix, hotfixEntry), []);
 
   git('reset', '--hard', hotfixEntry);
@@ -270,6 +274,13 @@ function closeReport(rows, verdictFor = (row) => row.status === 'REQUIRED'
     ...rows.map((row) => `| ${row.k} | ${row.where} | ${row.status} | review basis | reviewer | ${verdictFor(row)} |`),
   ].join('\n');
 }
+
+test('a sprint row above the first section heading keeps its plan rows', () => {
+  const keys = (planTable) => governanceChecklistRows(config, { batch: 'B-XX', changeClass: 'non_architecture', planTable }).map((row) => row.k);
+  assert.ok(keys('').includes('sprint_plan') && keys('').includes('phase_19_plan'));
+  assert.deepEqual(keys(''), keys('4. Sprint'));
+  assert.ok(!keys(undefined).includes('sprint_plan'));
+});
 
 for (const changeClass of ['architecture', 'non_architecture', 'sub_batch', 'hotfix']) {
   test(`combined ledger preserves the ${changeClass} obligations`, () => {

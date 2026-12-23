@@ -14,7 +14,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { closeDeclarationRows, COMBINED_HEADER, governanceChecklistRows, TIER_LEDGER_PATH, tierLedgerRows } from '../governance-checker/close-checklist-rows.mjs';
-import { ownedPlanRows } from '../governance-checker/close-records.mjs';
+import { idsInCell } from '../governance-checker/checker.mjs';
+import { ownedPlanRows, withoutSiblingFiles } from '../governance-checker/close-records.mjs';
 
 const a = process.argv.slice(2);
 const bid = a.find((x, i) => !x.startsWith('--') && !['--ref', '--class'].includes(a[i - 1]));
@@ -36,12 +37,18 @@ const C = await import(pathToFileURL(join(dir, 'config.mjs')).href);
 rmSync(dir, { recursive: true, force: true });
 
 const fileRe = C.batchIdToFileRegex(bid);
+const combined = a.includes('--combined');
 let cls = opt('--class'), clsNote = cls ? 'given on the command line' : '';
 let scopePath = null;
 if (!cls) {
   let names;
   try { names = git('ls-tree', '-r', '--name-only', sha, '--', C.SCOPE_DIR).split('\n').filter(Boolean); }
   catch (e) { die(`cannot list ${C.SCOPE_DIR} at ${ref}: ${e.message.split('\n')[0]}`); }
+  // The combined close ignores a sibling batch's scope (B_TOKEN_WATCH_AUTH for B-TOKEN-WATCH), so its checklist does too.
+  if (combined) {
+    try { names = withoutSiblingFiles(bid, names, ['BATCH_CATALOG', 'SPRINT_TO_LIVE_PLAN', 'MASTER_PLAN'].map((doc) => git('show', `${sha}:1-system-manual/${doc}.md`)).join('\n')); }
+    catch (e) { die(`cannot read the known batch ids at ${ref}: ${e.message.split('\n')[0]}`); }
+  }
   const scopes = names.filter((n) => C.DOCS.scope.match.test(n) && !C.DOCS.pre_audit.match.test(n) && fileRe.test(n.split('/').pop()));
   if (scopes.length) {
     scopePath = scopes.sort().pop();
@@ -54,7 +61,6 @@ const set = C.CLASS_DOCSET[cls]; if (!set) die(`unknown class ${cls}`);
 
 // Which table of the sprint plan holds the batch decides what grades it (Langston C-3): the per-close plan-line alert
 // reads sections 4 and 5 only; a row in section 0/0a is covered by the weekly census, so nothing pages at close.
-const combined = a.includes('--combined');
 let sprint = false, table = '', planGrade = '';
 try {
   let head = '';
@@ -76,13 +82,13 @@ if (combined) {
   try {
     const text = git('show', `${sha}:1-system-manual/GOVERNANCE_EXCEPTIONS.md`);
     hasOpenDeclaration = closeDeclarationRows(text, bid).some((row) => row.type === 'open');
-    inMasterPlan = fileRe.test(git('show', `${sha}:1-system-manual/MASTER_PLAN.md`));
+    inMasterPlan = idsInCell(git('show', `${sha}:1-system-manual/MASTER_PLAN.md`)).includes(bid);
     tierLedger = tierLedgerRows(C, git('show', `${sha}:${TIER_LEDGER_PATH}`));
   } catch (e) {
     die(`cannot read the open declarations, the master plan or the tier ledger at ${ref}: ${e.message.split('\n')[0]}`);
   }
 }
-const rows = governanceChecklistRows(C, { batch: bid, changeClass: cls, planTable: sprint ? table : '', planGrade, combined, hasOpenDeclaration, inMasterPlan, tierLedger });
+const rows = governanceChecklistRows(C, { batch: bid, changeClass: cls, planTable: sprint ? table : undefined, planGrade, combined, hasOpenDeclaration, inMasterPlan, tierLedger });
 
 console.log(`# Governance checklist — ${bid}`);
 console.log(`ref ${ref} = ${sha} · checker table read at that ref · class ${cls} (${clsNote})${sprint ? ' · sprint row' : ''}\n`);
