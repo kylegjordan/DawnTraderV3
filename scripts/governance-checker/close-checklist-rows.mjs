@@ -11,7 +11,13 @@ const NAMED_ROWS = [
 
 // The tier ledger is the only document list. Read its rows from the skill rather than keeping a second list here.
 export function tierLedgerRows(C, text) {
-  const rows = text.split(/\r?\n/).filter((line) => /^\| \*\*T[12]\*\* \|/.test(line)).map((line) => {
+  const lines = text.split(/\r?\n/), isRow = (line) => /^\| \*\*T[12]\*\* \|/.test(line);
+  const start = lines.findIndex((line) => line.startsWith('| # | document | WHEN IT APPLIES |')) + 2;
+  const table = start > 1 ? lines.slice(start, lines.indexOf('', start)) : [];
+  // A row that no longer reads as a row would drop its document from every checklist without a word.
+  const broken = table.find((line) => !isRow(line)) ?? (lines.filter(isRow).length > table.length ? 'a row outside the table' : undefined);
+  if (broken !== undefined) throw new Error(`the tier ledger in ${TIER_LEDGER_PATH} has a line that is not a T1 or T2 row: ${broken.slice(0, 80)}`);
+  const rows = table.map((line) => {
     const [tier, document, when] = line.slice(1, -1).split(/(?<!\\)\|/).map((cell) => cell.trim());
     const name = document.replace(/[*`★]/g, '').split(' — ')[0].trim();
     const path = Object.entries(C.DOCS).find(([, doc]) => doc.path?.split('/').at(-1) === name)?.[0];

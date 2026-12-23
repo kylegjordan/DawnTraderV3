@@ -74,10 +74,10 @@ Langston passed part 1b with two conditions (Discord 1585116009612836875), sent 
 Part 2 came back with three text items (1585124189009084489), all folded except the last, which belongs to the close:
 
 - **Before activation, the files pointed both ways.** `CLAUDE.md` named only the new step while the new step sent early closes back to the two reference files. All three now say that the old Steps 10 and 11 stay live until `MASTER_PLAN.md` records the activation.
-- **The tier ledger is read by code**, and its own file did not say so. Its opening notice now does.
+- **The tier ledger is read by code**, and its own file did not say so. Its opening notice now does. A row with a damaged first cell used to drop out silently, which for some documents removed the only place that requires them. The reader now refuses any line in the table that is not a proper row, and any row outside it. A row deleted whole is still not noticed (1585126791113220147).
 - **`#1099` item 1 asks for a grade of the ledger in the commit message**, which this batch retires. This batch's close commit amends that issue: the report's checklist is now compared with the generated list and with the diff.
 
-Order matters at activation. Langston's memory row is required in every class and a blocked row is refused, so his loaded memory must be under its ceiling before the first combined close.
+Order matters at activation. Langston's memory row is required in every class and a `BLOCKED` row keeps the batch open, so his loaded memory must be under its ceiling before the first combined close.
 
 Limits recorded by the review: 113 of the 389 open issues have no home line or name no batch in it, so an empty result is not proof that nothing is homed here. A record that names the batch only through a file name with an extra segment, such as `B_MEASURE_GATE_LEG2_COMPLETION_REPORT.md`, is refused until the plain id is written.
 

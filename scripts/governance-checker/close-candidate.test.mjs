@@ -275,6 +275,17 @@ function closeReport(rows, verdictFor = (row) => row.status === 'REQUIRED'
   ].join('\n');
 }
 
+test('a damaged tier ledger row is refused, not dropped', () => {
+  const row = TIER_LEDGER.split(/\r?\n/).find((line) => line.startsWith('| **T1** | ★ **Langston'));
+  const read = (from, to) => { assert.ok(TIER_LEDGER.includes(from)); return () => tierLedgerRows(config, TIER_LEDGER.replace(from, () => to)); };
+  assert.ok(tierLedger.some(({ k }) => k === 'langston_memory'));
+  assert.throws(read(row, row.replace('**T1**', 'T1')), /not a T1 or T2 row/);
+  assert.throws(read(row, row.slice(2)), /not a T1 or T2 row/);
+  assert.throws(read(row, `\n${row}`), /not a T1 or T2 row/);
+  assert.throws(read('| # | document | WHEN IT APPLIES |', '| document |'), /not a T1 or T2 row/);
+  assert.throws(read(row, `${row}\n${row}`), /missing or repeats/);
+});
+
 test('a sprint row above the first section heading keeps its plan rows', () => {
   const keys = (planTable) => governanceChecklistRows(config, { batch: 'B-XX', changeClass: 'non_architecture', planTable }).map((row) => row.k);
   assert.ok(keys('').includes('sprint_plan') && keys('').includes('phase_19_plan'));
