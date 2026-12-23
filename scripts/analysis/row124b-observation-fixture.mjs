@@ -59,11 +59,23 @@ function locateNextCleanups(boot, readThroughMs, arms, callbacks) {
 // cadence: one late fire moves every later one. A callback a full cadence or more after its due
 // cannot be told apart from a skipped occurrence, so it is refused. The read must extend past the
 // last due occurrence until that callback completes, or the result stays inconclusive.
-function locateCleanupChain(boot, readThroughMs, arms, callbacks, clockToleranceMs = 1) {
+// 124b-A2 r2 (Langston 1585250731785453610): the early-start tolerance is declared by the caller
+// before the read (1 ms on captured loop time, the declared proxy bound on an in-callback reading),
+// never defaulted. A chain belongs to one process instance: a restart pinned inside the read from
+// the deploy record and PM2 counter, or a callback from another boot, refuses the read. Each
+// instance is then graded by its own call with the read cut at the restart; the two are never bridged.
+function locateCleanupChain(boot, readThroughMs, arms, callbacks, clockToleranceMs, restartsMs = []) {
   const timerKinds = ['crypto-ohlc', 'xstock-ohlc'];
   const missingArms = [];
   const gaps = [];
   const chains = {};
+  const refusals = [];
+  if (!Number.isSafeInteger(clockToleranceMs) || clockToleranceMs < 0) refusals.push('undeclared-tolerance');
+  if (!Array.isArray(restartsMs) || restartsMs.some(at => !Number.isSafeInteger(at))) refusals.push('restarts-unreadable');
+  else if (restartsMs.some(at => at > 0 && at <= readThroughMs)) refusals.push('restart-in-window');
+  if (refusals.length) {
+    return { disposition: 'inconclusive — timer-unlocated', refusals, missingArms, gaps, chains, clockToleranceMs };
+  }
   for (const kind of timerKinds) {
     const matches = arms.filter(arm => arm.boot === boot && arm.kind === kind);
     const [arm] = matches;
@@ -74,7 +86,9 @@ function locateCleanupChain(boot, readThroughMs, arms, callbacks, clockTolerance
     }
     const own = callbacks.filter(callback => callback.kind === kind);
     for (const callback of own) {
-      if (callback.boot !== boot || callback.generation !== arm.generation) {
+      if (callback.boot !== boot) {
+        gaps.push({ kind, reason: 'restart-in-window', startMs: callback.startMs });
+      } else if (callback.generation !== arm.generation) {
         gaps.push({ kind, reason: 'wrong-identity', startMs: callback.startMs });
       }
     }
@@ -110,7 +124,7 @@ function locateCleanupChain(boot, readThroughMs, arms, callbacks, clockTolerance
   }
   return {
     disposition: missingArms.length || gaps.length ? 'inconclusive — timer-unlocated' : 'located',
-    missingArms, gaps, chains,
+    refusals, missingArms, gaps, chains, clockToleranceMs,
   };
 }
 
@@ -327,8 +341,8 @@ const chainCallbacks = [
   { boot: chainBoot, kind: 'xstock-ohlc', generation: 1, startMs: 1_200_400, endMs: 1_200_420, evictions: 0 },
   { boot: chainBoot, kind: 'xstock-ohlc', generation: 1, startMs: 1_800_401, endMs: 1_800_450, evictions: 0 },
 ];
-const checkChain = (callbacks, through = 1_803_200, arms = cleanupArms) =>
-  locateCleanupChain(chainBoot, through, arms, callbacks);
+const checkChain = (callbacks, through = 1_803_200, arms = cleanupArms, tolerance = 1, restarts = []) =>
+  locateCleanupChain(chainBoot, through, arms, callbacks, tolerance, restarts);
 const cleanupChain = checkChain(chainCallbacks);
 assert.equal(cleanupChain.disposition, 'located');
 assert.deepEqual(cleanupChain.chains['crypto-ohlc'].map(({ dueMs }) => dueMs), [600_100, 1_200_100, 1_803_100]);
@@ -360,16 +374,42 @@ const chainWrongGeneration = checkChain([...chainCallbacks,
 const chainNoCount = checkChain(chainCallbacks.map(callback => (callback.startMs === 1_200_400
   ? { ...callback, evictions: undefined } : callback)));
 const chainMissingArm = checkChain(chainCallbacks, 1_803_200, cleanupArms.slice(1));
+// 124b-A2 r2: the tolerance is the caller's declared bound. A start 4 ms early fails at 1 ms and
+// passes under a declared 5 ms proxy bound; an undeclared or negative bound refuses the read.
+const fourEarly = chainCallbacks.map(callback => (callback.startMs === 1_803_100
+  ? { ...callback, startMs: 1_803_096 } : callback));
+const proxyBound = checkChain(fourEarly, 1_803_200, cleanupArms, 5);
+assert.equal(proxyBound.disposition, 'located');
+assert.equal(proxyBound.clockToleranceMs, 5);
+// A restart pinned just after the read leaves it intact; one inside the read refuses it.
+const restartAfterRead = checkChain(chainCallbacks, 1_803_200, cleanupArms, 1, [1_803_201]);
+assert.equal(restartAfterRead.disposition, 'located');
+const chainFourEarly = checkChain(fourEarly);
+// Called directly: the test helper's own default would otherwise supply the bound.
+const chainUndeclaredTolerance = locateCleanupChain(chainBoot, 1_803_200, cleanupArms, chainCallbacks);
+const chainNegativeTolerance = checkChain(chainCallbacks, 1_803_200, cleanupArms, -1);
+const chainRestartInRead = checkChain(chainCallbacks, 1_803_200, cleanupArms, 1, [1_500_000]);
+const chainRestartAtCutoff = checkChain(chainCallbacks, 1_803_200, cleanupArms, 1, [1_803_200]);
+const chainUnreadableRestarts = checkChain(chainCallbacks, 1_803_200, cleanupArms, 1, [Number.NaN]);
+// A callback from another boot inside the read is a second process instance, not a stray identity.
+const chainOtherBoot = checkChain([...chainCallbacks,
+  { boot: 'restarted-boot', kind: 'xstock-ohlc', generation: 1, startMs: 1_500_000, endMs: 1_500_010, evictions: 0 }]);
 const chainReasons = {};
 for (const [name, check] of Object.entries({ chainMissingMiddle, chainEarly, chainUnfinished,
-  chainDuplicateMid, chainDuplicateTail, chainWrongGeneration, chainNoCount, chainMissingArm })) {
+  chainDuplicateMid, chainDuplicateTail, chainWrongGeneration, chainNoCount, chainMissingArm,
+  chainFourEarly, chainUndeclaredTolerance, chainNegativeTolerance, chainRestartInRead,
+  chainRestartAtCutoff, chainUnreadableRestarts, chainOtherBoot })) {
   assert.equal(check.disposition, 'inconclusive — timer-unlocated', name);
-  chainReasons[name] = check.missingArms.length ? ['missing-arm'] : check.gaps.map(({ reason }) => reason);
+  chainReasons[name] = check.refusals.length ? check.refusals
+    : check.missingArms.length ? ['missing-arm'] : check.gaps.map(({ reason }) => reason);
 }
 assert.deepEqual(chainReasons, {
   chainMissingMiddle: ['late-beyond-cadence'], chainEarly: ['early'], chainUnfinished: ['unfinished'],
   chainDuplicateMid: ['early'], chainDuplicateTail: ['unexpected'], chainWrongGeneration: ['wrong-identity'],
-  chainNoCount: ['no-count'], chainMissingArm: ['missing-arm'],
+  chainNoCount: ['no-count'], chainMissingArm: ['missing-arm'], chainFourEarly: ['early'],
+  chainUndeclaredTolerance: ['undeclared-tolerance'], chainNegativeTolerance: ['undeclared-tolerance'],
+  chainRestartInRead: ['restart-in-window'], chainRestartAtCutoff: ['restart-in-window'],
+  chainUnreadableRestarts: ['restarts-unreadable'], chainOtherBoot: ['restart-in-window'],
 });
 
 // One allowed nominal phase/jitter placement from Coltrane's ruling, on the registered
@@ -394,7 +434,7 @@ console.log(JSON.stringify({
   arm, ticks, timers, endpoints, complete, neighboringArm, dueEdges, absent, missingEnd, duplicate,
   nextCleanup: { cleanupCoverage, missingCleanupArm, missingZeroEviction, unfinishedCleanup,
     wrongCleanupGeneration, wrongCleanupBoot, earlyCleanup, duplicateCleanup },
-  cleanupChain: { cleanupChain, chainEarlyRead, atTolerance, fixedPhaseCryptoThird, chainReasons },
+  cleanupChain: { cleanupChain, chainEarlyRead, atTolerance, proxyBound, restartAfterRead, fixedPhaseCryptoThird, chainReasons },
   scanner, missingSettlement, orphans, duplicateTimeout,
   nominalPhaseControl: { feedStartsSeconds, cleanupPhasesSeconds: [173, 76], oneStream, twoStreams },
 }, null, 2));

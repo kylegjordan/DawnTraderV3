@@ -617,6 +617,17 @@ In plain language: each cache tidies itself every ten minutes, but Node counts t
 
 **Line drift since the census (re-read at shared `7b7413e81`).** B-ORCH-BAR-TIME `0919b7be8` changed `ohlc-cache.ts` today, types only: the cached bar type was exported and renamed and its index signature removed. The crypto timer moves from `:63` to `:66` and `shutdown()` to `:150-153`; their text is unchanged. `xstock-ohlc-cache.ts:197` is unchanged. The serving build `bf656884c` keeps the census lines. Before booking, the timing read re-checks the serving build of the chosen hour against these lines.
 
-**Fixture follow-up, owed before any timing booking.** `locateCleanupChain` still applies a fixed 1 ms early tolerance and takes no instance partition beyond boot identity. Before the timing method is booked, it takes a declared tolerance parameter and a restart-in-window refusal, each mutation-proved like the checkpoint's six. This is offline work under this row.
+**Fixture follow-up, owed before any timing booking.** `locateCleanupChain` applied a 1 ms early tolerance by default (no caller overrode it) and recognized only boot identity as an instance. Before the timing method is booked, it takes a declared tolerance parameter and a restart-in-window refusal, each mutation-proved like the checkpoint's six. This is offline work under this row.
+
+**Done, December 23 (offline, synthetic inputs).** `scripts/analysis/row124b-observation-fixture.mjs`:
+- **Declared tolerance.** The bound has no default. A missing, non-integer or negative bound refuses the read as `undeclared-tolerance`, and the output records the bound used. A start 4 ms before due is refused at 1 ms and located under a declared 5 ms proxy bound.
+- **One instance per chain.** The caller passes restart instants pinned from the deploy record and PM2 counter. Any restart in (0, read cutoff] refuses the read as `restart-in-window`. That includes one exactly at the cutoff; one 1 ms after the cutoff leaves the read intact. An unreadable restart list refuses as `restarts-unreadable`. A callback from another boot inside the read is now `restart-in-window`, not `wrong-identity`. Each instance is graded by its own call, with the read cut at the restart.
+- **Mutation proof.** Seven temporary copies each fail an assertion: default tolerance restored, negative tolerance accepted, restart check removed, restart at cutoff excluded, other boot read as a stray identity, unreadable restart list ignored, and the tolerance ignored in favor of a fixed 1 ms. The checkpoint's original chain checks and the observation and timing checks still pass.
+
+| Run | Actual start → end, Dec 23 UTC | Command | Receipt SHA-256 | Observed |
+|---|---|---|---|---|
+| 124b-A2-T6 | 19:54:16.369 → 19:54:16.689 | `node scripts/analysis/row124b-observation-fixture.mjs` (Node v22.18.0, working tree on `2e6ffd443` plus this change) | `822014bd1ea3267b7e84489ad8859d9333d7f11c92e5bda960b8c5e327966253` | Exit 0. Seven new refusals with the reasons above; `proxyBound` and `restartAfterRead` located. |
+
+Not established: how a real restart's last callback appears in serving evidence (the killed callback is expected to read `unfinished`), and the proxy bound's value, which is set at the instrumentation review.
 
 **Noted, not placed (Langston's §13 disposition).** The crypto cache has a `shutdown()` that clears the interval (`ohlc-cache.ts:147-150` at `339f245dd` and the serving `bf656884c`; `:150-153` at shared `7b7413e81`); the xStock cache has none, and nothing calls either. Disposition: **no work.** An unexercised `clearInterval` guard on a module singleton is not legacy, and this study depends on it staying uncalled (item 5).
