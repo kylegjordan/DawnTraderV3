@@ -36,7 +36,7 @@ Each step names who acts, what is checked, and what happens on failure. ⛔ **Ev
 - Serving identity: `dist/BUILD_SHA` = `bf656884c…`, PID and start time, restart count.
 - The four members' `sha256sum` equals the sealed custody manifest.
 - `git status --porcelain` shows exactly ` M bridge/canonical/phase9_predictive-learning.json` and nothing else (the backups directory is ignored, `.gitignore:38`).
-- No `[11.7D]` "Running" line without a matching completion in `out.log`.
+- No `[11.7D]` line since the last weekly run in `out.log` **or `error.log`** (a run that writes and then fails its checksum logs only to `error.log`; Langston 1585178279088889958).
 - The scheduled write is still ~Dec 28 08:39:43 UTC (writer census §3), so it is outside the slot.
 - **Fail ⇒ stop. Nothing has changed; release the slot.**
 
@@ -53,7 +53,8 @@ Each step names who acts, what is checked, and what happens on failure. ⛔ **Ev
 - *Port 5000 is not reachable from outside: ufw allows only 443 inbound (read live). The crew API helper refuses every write: its write allowlist is empty (`dt-api:152`). The remaining path is a local root or deploy shell, closed by the slot rule.*
 
 **F2. Drain (OLD).**
-- **Timer:** no run in flight (F0) and the next run is 5 days away. The legacy archive scheduler is not started (`server/index.ts:1164`, commented out).
+- **Timer:** no run in flight (F0) and the next run is 5 days away. No timer can fire sooner than 7 days after it was armed, and only boot arms one (`index.ts:836`, `autonomy-scheduler.ts:1067`), so a restart cannot bring a run forward (Langston's restart-proof clause, custody note §3).
+- **The drain tolerates a double run.** `executeTask` has no overlap guard and never checks `status === 'running'`, and one start runs the task twice at its first cycle (`scheduler-registry.ts:42-50`, `#1039`). So the drain does not assume one run: it waits until every run's line has appeared and the four hashes are steady across two reads a minute apart. The legacy archive scheduler is not started (`server/index.ts:1164`, commented out).
 - ⛔ **Nothing here relies on a scheduler stop flag** (P4: *"a scheduler stop flag alone is insufficient"*). The drain rests on three things together: the timer is days away, F1 is in place, and F6 replaces the process.
 - **Process and supervisor:** PM2 `autorestart` is true. Nothing stops the incumbent by hand. F6's `pm2 restart` replaces it in one step, so a crash between F4 and F6 restarts the same incumbent build, which re-arms its timer 7 days out and never writes at boot (writer census §3).
 - **Fail** (a run in flight) **⇒ wait for its completion line, then repeat F0's hashes against custody.** A changed hash means custody no longer matches: stop and keep the fence.
@@ -103,7 +104,7 @@ Each step names who acts, what is checked, and what happens on failure. ⛔ **Ev
 ## 4. What this procedure does not cover
 
 - Building and seeding the state root, D's first generation and its provenance (§1 gates).
-- Retiring the drift checker's exemption for the old path (`comms-infra/discord/dt-deploy-drift.sh:388`). That is reviewed with OLD **after both eligible refs stop writing there** (pre-audit line 46), not in this slot.
+- Retiring the drift checker's exemption for the old path (`comms-infra/discord/dt-deploy-drift.sh:388`). That is reviewed with OLD **after both eligible refs stop writing there** (pre-audit line 46), not in this slot. The same review corrects that block's stale line cites (`recalibrate-predictive-weights.ts:221,:273`, which are `:212`/`:269` at the incumbent; Langston).
 - The deploy tool's own version drift (PM item 5): INFRA answers before the slot.
 
 ## 5. Rehearsal (this evening, off staging, on isolated candidates; P4 last sentence)

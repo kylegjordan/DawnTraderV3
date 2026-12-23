@@ -19,15 +19,15 @@ Serving: `dist/BUILD_SHA` = `bf656884c…`, PID `1798845`, started **Mon Dec 7 0
 
 ## 2. Writer census at `bf656884c` (whole repo, tests excluded; `git grep` of the object store, `scripts/` and `comms-infra/` included)
 
-- **Exactly one function writes the weights:** `recalibratePredictiveWeights()` (`server/scripts/recalibrate-predictive-weights.ts:212`). It overwrites the main file non-atomically at `:269`, copies the backup at `:190`, and deletes all but the 3 newest backups at `:193-201`.
-  - **Retention runs only inside that function.** No other code names `bridge/canonical/backups` (`BACKUP_DIR` hits are this file plus an unrelated `langston-rules-install`).
+- **Exactly one function writes the weights:** `recalibratePredictiveWeights()` (`server/scripts/recalibrate-predictive-weights.ts:212`). It overwrites the main file non-atomically at `:269`, and, through the private `backupExistingCanonical()` (`:182-201`, called only at `:261`), copies the backup at `:190` and deletes all but the 3 newest at `:193-201`. When the checksum is unchanged it returns at `:258-260` with no backup and no write.
+  - **Retention runs only in that module.** No other code names `bridge/canonical/backups` (`BACKUP_DIR` hits are this file plus an unrelated `langston-rules-install`).
 - **Exactly two direct callers:**
   - the scheduler task `predictive_weight_recalibration` (`server/services/autonomy-scheduler.ts:646-672`, call at `:657`);
   - `POST /api/calibration/ml/recalibration/trigger` (`server/routes/calibration.ts:170`, call at `:177`).
 - **One indirect caller:** `POST /api/schedulers/run` (`server/routes.ts:15577-15588`). It runs any registered task by name, this one included.
-- **No other path:**
+- **No other path** (Langston re-derived the census at the ref, 1585178279088889958: every `fs` write in the module, every `executeTask` reference):
   - No `package.json` script runs the writer, and the script has no direct-run entry; its tail is only exported functions.
-  - The only other code names for the file are a reader (`server/core/archival/regime-archiver.ts:26`) and the drift checker's path list (`comms-infra/discord/dt-deploy-drift.sh:388`).
+  - The only other code names for the file are a reader (`server/core/archival/regime-archiver.ts:26`) the drift checker's path list (`comms-infra/discord/dt-deploy-drift.sh:388`), and `GET /api/calibration/ml/status` (`calibration.ts:220`, `statSync` only).
 - **Same directory, not members:** `sync-canonical-bridge.ts` rewrites `mapping-regime-strategy.json` and two `.md` files in `bridge/canonical/` (`:297,312,318`), using temp-then-rename. Its daily run explains the parent directory's Dec 22 08:39:43.280 mtime. It never touches the four members.
 
 ## 3. The scheduled path
@@ -36,11 +36,9 @@ Serving: `dist/BUILD_SHA` = `bf656884c…`, PID `1798845`, started **Mon Dec 7 0
   - `startTask(name, false)` sets the first run at `intervalMs` after start (`server/services/scheduler-registry.ts:33,42-50`). The task has no `getInitialDelay` and is started with `false` (`autonomy-scheduler.ts:649,1067`). So the first write is 7 days after boot, then one every 7 days. A restart starts that count again; nothing runs the task at boot.
   - **Observed:** backups at Dec 14 08:39:43.267 and Dec 21 08:39:43.273, which is boot plus 7 days plus 9 s and boot plus 14 days plus 9 s.
   - **Next:** about **Dec 28 08:39:43 UTC**, or 7 days after any later restart.
-- **Only one copy of the timer is running.** Two boot paths could each start this task:
-  - `startAllTasks()` (`server/index.ts:836`) runs inside an unawaited `import(...).then` (`:687`);
-  - `initAutonomyScheduler()` (`:1526-1527`) runs inside the `server.listen` callback (`:1008`).
-
-  Which runs first cannot be proved from the code, so I checked what happened instead. Retention keeps the 3 newest backups. The Nov 3 backup is still there alongside exactly one backup for each of Dec 14 and Dec 21, so exactly two writes have happened since Nov 3 23:13. A second timer would have doubled that and pushed Nov 3 out.
+- **The clause that settles the slot, and it is restart-proof** (Langston, 1585178279088889958): the only two places that arm this timer are `index.ts:836` and `autonomy-scheduler.ts:1067`, both on the boot path. No route can arm or re-arm one. Each arms at `intervalMs` = 7 days with no `getInitialDelay` (`autonomy-scheduler.ts:645-652`). **So no timer, however many exist, can fire sooner than 7 days after it was armed.** A fire inside 15:35-16:00 today would need a process start on Dec 16 15:35-16:00; the process started Dec 7 08:39:34 (pm2 restarts 730, uptime 15 days, read by Langston too).
+- **How many timers, measured from the right instrument.** `startTask` arms a `setTimeout` **and** a `setInterval` at the same instant (`scheduler-registry.ts:42-50`), so one start runs the task twice at its first cycle, then once a week (`#1039`, B-SCHEDULER-FIRST-TICK). The execution log `ai_transparency_log` holds one row per run: Dec 14 08:39:43.285684 and .287004, then Dec 21 08:39:43.291222. **Two-then-one is the signature of exactly one start; two starts would read four-then-two.** The same shape shows at Oct 27 / Nov 3 and Aug 14. Positive control: newest row Dec 23 06:10:03Z; `cluster_heartbeat` 1,440 rows in 24 h.
+- ⛔ **Withdrawn: the backup-count argument this section first used.** Backups cannot bound runs, because a run with an unchanged checksum writes no backup (`:258-260`); Dec 14 had two runs and one backup.
 
 ## 4. The manual paths
 
@@ -59,7 +57,7 @@ Serving: `dist/BUILD_SHA` = `bf656884c…`, PID `1798845`, started **Mon Dec 7 0
 1. `dist/BUILD_SHA` is still `bf656884c…`; PID `1798845`, start Dec 7 08:39:34, restart count unchanged.
 2. `ls -la --time-style=full-iso` and `sha256sum` of the four members match §1 at entry, and match each other at both ends.
 3. Nothing since slot entry in the nginx access log for `recalibration/trigger|schedulers/run`.
-4. No `[11.7D]` line in `/var/log/dawntrader/out.log` since slot entry.
+4. No `[11.7D]` line in `/var/log/dawntrader/out.log` **or `/var/log/dawntrader/error.log`** since slot entry. A run that writes at `:269` and then fails its checksum at `:271-278` logs only to `error.log` (`console.error`), so `out.log` alone misses the one run that mutates the file. An `out.log` line alone can be the no-change skip, which writes nothing; it is still a HOLD until read.
 
 Any mismatch means HOLD: the copy is not graded, and I reopen the census.
 
