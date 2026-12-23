@@ -23,7 +23,7 @@ Serving: `dist/BUILD_SHA` = `bf656884c…`, PID `1798845`, started **Mon Dec 7 0
 - **Exactly one function writes the weights:** `recalibratePredictiveWeights()` (`server/scripts/recalibrate-predictive-weights.ts:212`). It overwrites the main file non-atomically at `:269`, and, through the private `backupExistingCanonical()` (`:182-201`, called only at `:261`), copies the backup at `:190` and deletes all but the 3 newest at `:193-201`. When the checksum is unchanged it returns at `:258-260` with no backup and no write.
   - **Retention runs only in that module.** No other code names `bridge/canonical/backups` (`BACKUP_DIR` hits are this file plus an unrelated `langston-rules-install`).
 - **Exactly two direct callers:**
-  - the scheduler task `predictive_weight_recalibration` (`server/services/autonomy-scheduler.ts:646-672`, call at `:657`, both at the incumbent `bf656884c`; at D `cb572666b` the call is `:655` and `:657` is the `[11.7D][SCHEDULER]` log line);
+  - the scheduler task `predictive_weight_recalibration` (`server/services/autonomy-scheduler.ts:645-673`, the `registerTask` call from `:645` `schedulerRegistry.registerTask({` to `:673` `});`, the task's own call at `:657`, both at the incumbent `bf656884c`; at D `cb572666b` the call is `:655` and `:657` is the `[11.7D][SCHEDULER]` log line);
   - `POST /api/calibration/ml/recalibration/trigger` (`server/routes/calibration.ts:170`, call at `:177`).
 - **One indirect caller:** `POST /api/schedulers/run` (`server/routes.ts:15577-15588`). It runs any registered task by name, this one included.
 - **No other path** (Langston re-derived the census at the ref, 1585178279088889958: every `fs` write in the module, every `executeTask` reference):
