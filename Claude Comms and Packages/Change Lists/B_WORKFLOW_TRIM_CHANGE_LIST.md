@@ -122,3 +122,41 @@ Proof run 2026-12-16 ~14:45Z: Claude default reproduces the baseline exactly (at
 
 - Coltrane's 2026-12-17T15:23:39Z replay confirmed r11's failure cases. He found that both meters still skipped four successful expanded-path waits, lowering the pause limit from 17.06 to 16.40 and misgrading 17 mistakes.
 - Both meters read the same success evidence: the wrapper's exact SHA with all four preceding success rows. A successful expanded-path wait counts as an attempt. A known repair still closes only on a direct wait whose SHA matches the complete success evidence. Cover 83 attempts, a skipped job, and the known repair remaining open after an expanded-path success.
+
+## r13 — the run ledger proves each CI wait; still running is not a mistake (2026-12-23)
+
+Design cleared by Langston in 1585148626013917257, eight items folded. Code: `chains.py`; one printed limit in `codex-tokens.py`; `README.md`.
+Kept from r12: the classifier, the success evidence, the cause order, every one of Coltrane's controls.
+
+**PREVIOUSLY STATED / NOW / REASON.** Previously (ask at `79e106e44`): 26 of the baseline's 49 CI mistakes were in-progress reads, giving 23 of 385, 32 of 469 and a line of 38.6.
+Now: **9** of 49, giving **40 of 385, 43 of 462 and a line of 61.9**. Reason: the first script matched any output that mentions a run in progress. Reading all 49 and all 24 non-wrapper S9 rows by hand,
+17 of the 26 had failed for another reason (a missing ref, a search with no match), and so had all 11 on the S9 side. The rule now needs an explicit exit rule in the command and an unfinished state in the output. The result is unchanged: under the line.
+Seven more baseline rows failed a CI gate without saying why; if all seven were still-running too, the line is 52.2 and 43 is still under it.
+
+**Results (reported fact; the data is on the laptop).** Both baselines of record reproduce exactly: Codex 632/80, 385/49, 990/84, 384/69; Claude 889/47, 306/15, 1,108/12, 402/9.
+
+| Codex, 2026-12-17T13:30:50Z to 12-22T18:26:54Z | baseline | observed | line | verdict |
+|---|---|---|---|---|
+| save and sync | 80 of 632 | 99 of 711 | 109.0 | under |
+| comms | 84 of 990 | 40 of 616 | 66.7 | under |
+| CI as registered: still running is a mistake on both sides | 49 of 385 | 165 of 462 | 74.1 | **PAUSE** |
+| CI, only the wrapper timeout removed: not like for like, because the baseline keeps its own nine (M-4) | 49 of 385 | 43 of 462 | 74.1 | under |
+| CI, still running removed on both sides | 40 of 385 | 43 of 462 | 61.9 | under |
+
+Commands per completed attempt: save 9.10 to 5.04, CI 9.90 to 5.42, comms 4.21 to 4.17, deploy (control) 1.61 to 1.26.
+
+| Langston's item | answer | where |
+|---|---|---|
+| 1 denominator; repair | The table was already per completed attempt as `chains.py` defines it: for CI, a push followed by at least one CI read, whatever it answered. The stricter count, attempts that got a final result, is printed beside it: 277 of 385 and 338 of 462, so 13.77 to 7.41 commands. The saving is 45% one way and 46% the other. Repair stays in: an attempt is one push, so every repair command raises the ratio | header, `CI answered` |
+| 2 three rules | all three printed, with the reason the middle one is not the verdict | `--baseline` |
+| 3 hardcoded 43 | no count is typed in; all come from one run | `--baseline` |
+| 4 two counters | one `measure()`; without ledger rows it is the r12 reading, printed in brackets beside each r13 number | `measure(sources,rows=None)` |
+| 5 the join | Limit stated in the header. A row must fall inside the command's own start and finish with no slack; a timeout of N seconds needs a command that lasted N seconds; two waits side by side each get their own row. A replay in the same second as the genuine wait still leaves one row and one wait. **Positive control: the only 4 stamped results with no row are NEW's four saved-log reads of 12-20**; 432 of 436 have one | `fits()`, `prove()`, self-test |
+| 6 dead clause | Gone with that script. The other arm was live: 88 S9 commands filed under CI name the wrapper and ran none, for example `Get-Content scripts/crew-tooling/chores/ci-wait.sh -TotalCount 105` | `named` |
+| 7 fixed end | Both intervals, minimums and the exclusion are registered in `DEPLOY_WINDOWS.jsonl`. Disclosed there: r12 had already been run on the Claude interval to 04:00Z. It has not been read with r13 | `DEPLOY_WINDOWS.jsonl` |
+| 8 governance | the declared-open row | `GOVERNANCE_EXCEPTIONS.md` |
+
+**Two limits to weigh.** On the Claude side the ledger shows failures that a pipe to `tail` hid from the baseline week, so the comparison leans against the commands, never for them.
+A background wait on the Claude side is timed to the notification that names it.
+
+**Found while building:** the first matcher gave both rows to one of two side-by-side waits and lost 10 real ones; fixed, with a control. `--crew claude` without dates crashed in r12; fixed.

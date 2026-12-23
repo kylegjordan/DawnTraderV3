@@ -239,6 +239,8 @@ def main():
     root = Path.home() / '.codex'
     bounds = [int(bound.timestamp() * 1000) for bound in (start, end)]
     with open_db(root / 'state_5.sqlite') as state, open_db(root / 'thread_history_1.sqlite') as history:
+        print('LIMIT: nearly every turn holds a chore, so tokens per chore is the whole session divided by its chores and the repair column '
+              'cannot differ from the main one. Context only; the savings measure is commands per completed attempt in chains.py.')
         print('owner | model | effort | completed chores (save/CI/comms) | chore-bearing turns | requests | gross tokens | cached input | '
               'gross per chore | gross per chore with possible cross-turn repairs | failed-wrapper turns | missing usage turns')
         for owner, thread in THREADS.items():

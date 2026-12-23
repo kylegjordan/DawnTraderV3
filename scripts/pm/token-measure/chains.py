@@ -5,7 +5,8 @@
 #
 # DENOMINATORS (one completed attempt of each chain):
 #   save/sync  a Bash call that pushes (`git push` or chores/commit-push.sh) and returned no error   -> "push landed"
-#   CI         a push landed that is followed by at least one CI call before the next push            -> "CI wait"
+#   CI         a push landed that is followed by at least one CI call before the next push, whatever it answered -> "CI wait"
+#              ("answered" = that attempt also got a final result; printed beside it)
 #   comms      a Bash call that posts (cc-send, discord-cc-bridge.py send, chores/post.sh), no error  -> "post"
 #   deploy     a dt-deploy call that returned no error (control chain: out of this batch)            -> "deploy"
 # NUMERATOR (M-4): is_error true on the tool result, then sorted by the result text, first match wins:
@@ -15,6 +16,12 @@
 #   (see sort() for the exact order) environment also takes a guard hook that timed out and failed closed;
 #   intentional  a script's own deliberate STOP or assertion; probe  exit 1 when the last command is a search/comparison
 #   mistake      everything else, including a command a guard hook refused (a real error, caught before harm)
+#   still running  a CI wait or check that correctly reported an unfinished run (r13): its own column, on both sides
+# RUN LEDGER (r13, Langston 1585148626013917257; replaces the receipt Coltrane cleared on 12-17): each row the chore scripts
+# write in ~/.claude/chore-runs.jsonl goes to at most ONE command: same clone, same script, written inside that command's own
+# start and finish. A CI wait counts as an attempt only with such a row, so a saved CI log read back is not a new wait, and a
+# wrapper's outcome is read from the row, because a pipe to `tail` hides the exit code. LIMIT: the row names no commit, so a
+# replay in the same clone within the second of a genuine same-outcome row could take it; one row is still one wait.
 # Hand check of the sort: --sample N prints N seeded-random save/sync errors with command and result text.
 # LIMITS: a compound command lands in one chain only (first-match classifier); a push inside `a || b` that failed and was
 # rescued counts as landed; turns = distinct assistant message ids carrying a chain call (several calls in one turn = one).
@@ -23,7 +30,7 @@ from datetime import datetime, timezone
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'clsdef.py')).read().split('tot=collections.Counter()')[0])
 sys.stdout.reconfigure(encoding='utf-8')
 NS=int(sys.argv[sys.argv.index('--sample')+1]) if '--sample' in sys.argv else 0
-args=[x for i,x in enumerate(sys.argv[1:],1) if not x.startswith('--') and sys.argv[i-1]!='--sample']
+args=[x for i,x in enumerate(sys.argv[1:],1) if not x.startswith('--') and sys.argv[i-1] not in ('--sample','--crew') and '--baseline' not in sys.argv[max(0,i-2):i]]
 a=args
 S=a[0] if len(a)>0 else '2026-12-01T09'; E=a[1] if len(a)>1 else '2026-12-07T10:40'
 SAVE,CI,COMMS,DEP='git save/sync','CI','comms (Discord, wake watcher)','deploy'
@@ -37,6 +44,15 @@ INTENT=re.compile(r'\bSTOP #|AssertionError|\bassert\b')
 SEARCH=re.compile(r'^\s*(grep|rg|diff|cmp|test|\[|which|command -v)\b')
 CHORE_FAIL=re.compile(r'\bCHORE-FAIL ([\w-]+) stage=([a-z-]+):')
 CI_FAIL=re.compile(r'\bCHORE-FAIL (ci-wait) stage=([a-z-]+):')
+STILL_WRAP=re.compile(r'CI still running on [0-9a-f]{40} after (\d+)s')
+# A hand-written check that turned an unfinished run into a non-zero exit. Both halves are needed: output that only MENTIONS a
+# run in progress usually failed for another reason (hand check 12-23: 9 of 49 baseline mistakes qualify, 17 more only mention it).
+GATE=re.compile(r'sys\.exit\(|\bexit [1-9]\b|\bthrow\b')
+UNFINISHED=re.compile(r'"(?:in_progress|queued|pending)", ""\]|\b(?:in_progress|queued|pending)[ \t\r]*$',re.M)
+SCRIPT=re.compile(r'chores/(stage|commit-push|ci-wait|post)\.sh')
+FINAL={'green','red','not-success','job-set','no-jobs','superseded'}
+CHAIN_SCRIPTS={SAVE:{'stage','commit-push'},CI:{'ci-wait'},COMMS:{'post'}}
+Call=collections.namedtuple('Call','stream turn command failed result clone t0 t1',defaults=('',0.0,0.0))
 def text(x):
     c=x.get('content')
     if isinstance(c,list): c=' '.join(i.get('text','') for i in c if isinstance(i,dict))
@@ -63,41 +79,107 @@ def sort(cmd,res,marker=None):
     return 'mistake'
 
 
-def measure(sources):
+def wrappers(e):
+    """Chore scripts this command can have run: named in it, or stamped in its output (a wait started through a variable)."""
+    names=set(SCRIPT.findall(e.command.replace('\\','/')))
+    stamped=bool(CI_FAIL.search(e.result) or ci_green_refs(e.result))
+    return names|({'ci-wait'} if stamped else set()),stamped
+
+
+def fits(e,stamped,r):
+    if not (e.t0 < r['t']+1 and r['t'] <= e.t1): return False           # the ledger's time is a whole second
+    if r['script']!='ci-wait' or not stamped: return True
+    if r['stage']=='green': return bool(ci_green_refs(e.result))
+    if r['stage'] not in {m[1] for m in CI_FAIL.findall(e.result)}: return False
+    waited=[int(x) for x in STILL_WRAP.findall(e.result)]
+    return r['stage']!='timeout' or any(e.t1-e.t0 >= x-1 for x in waited)   # a 300 s wait cannot finish in one second
+
+
+def prove(events,rows):
+    """{event index: [ledger rows]}; one row, one command. A command still short of rows for the runs it shows comes first
+    (two waits side by side each get their own), then one that is named and stamped, then the earliest finish."""
+    by=collections.defaultdict(list); won=collections.defaultdict(list)
+    for i,e in enumerate(events):
+        names,stamped=wrappers(e)
+        if names: by[e.clone].append((i,e,names,stamped))
+    def full(i,e,script):
+        runs=len(CI_FAIL.findall(e.result))+len(ci_green_refs(e.result)) if script=='ci-wait' else 0
+        runs=runs or SCRIPT.findall(e.command.replace('\\','/')).count(script)
+        return sum(r['script']==script for r in won[i])>=runs
+    for r in sorted(rows,key=lambda r:r['t']):
+        c=[(full(i,e,r['script']),not (stamped and SCRIPT.search(e.command.replace('\\','/'))),e.t1,i) for i,e,names,stamped in by[r['clone']] if r['script'] in names and fits(e,stamped,r)]
+        if c: won[min(c)[3]].append(r)
+    return won
+
+
+def measure(sources,rows=None):
+    """rows=None is the r12 reading (shell results only). With ledger rows, wrapper results must be proved by one."""
     calls=collections.Counter()
     errors=collections.defaultdict(collections.Counter)
     turns=collections.defaultdict(set)
     done=collections.Counter()
     samples=[]
+    notes=collections.Counter()
     for source in sources:
+        events=[Call(*e) for e in source]
+        won=prove(events,rows) if rows is not None else {}
+        notes['rows matched']+=sum(map(len,won.values()))
         stream=None
-        ci_open=False
-        for file,turn,command,failed,result in source:
+        ci_open=ci_unanswered=False
+        for i,(file,turn,command,failed,result,*_) in enumerate(events):
             if file!=stream:
                 stream=file
-                ci_open=False
+                ci_open=ci_unanswered=False
             ci_failure=CI_FAIL.search(result)
-            chain=CI if ci_failure or ci_green_refs(result) else cat('Bash',{'command':command})
+            green=ci_green_refs(result)
+            chain=CI if ci_failure or green else cat('Bash',{'command':command})
             if chain not in MECH:
                 continue
             turns[chain].add(turn)
             calls[chain]+=1
-            if failed or ci_failure:
-                cause=sort(command,result,ci_failure)
+            mine=[r for r in won.get(i,[]) if r['script'] in CHAIN_SCRIPTS.get(chain,())]
+            named=bool(CHAIN_SCRIPTS.get(chain,set())&set(SCRIPT.findall(command.replace('\\','/'))))
+            unproved=rows is not None and chain==CI and not mine and (ci_failure or green or named)
+            if unproved: notes['CI stamp without a row' if ci_failure or green else 'CI script named, no row']+=1
+            bad=next((r for r in mine if r['exit']!=0),None)
+            if bad and not failed and not ci_failure: notes[chain+': failure only the ledger shows']+=1
+            marker=CHORE_FAIL.search(f"CHORE-FAIL {bad['script']} stage={bad['stage']}:") if bad else ci_failure
+            if (failed or marker) and not (unproved and (ci_failure or green)):
+                cause=sort(command,result,marker)
+                if chain==CI and cause=='mistake':
+                    if marker and marker[2]=='timeout': cause='still-running-wait'
+                    elif not marker and GATE.search(command) and UNFINISHED.search(result) and 'unexpected token' not in result: cause='still-running-check'
                 errors[chain][cause]+=1
                 if chain==SAVE:
                     samples.append((command[:160].replace('\n',' '),result[:220].replace('\n',' '),cause))
-            if chain==SAVE and PUSH.search(command) and not failed:
+            landed=any(r['script']=='commit-push' and r['exit']==0 for r in mine)
+            if chain==SAVE and (landed or (PUSH.search(command) and not failed and not bad)):
                 done[SAVE]+=1
-                ci_open=True
-            if chain==CI and ci_open:
+                ci_open=ci_unanswered=True
+            if chain==CI and ci_open and not unproved:
                 done[CI]+=1
                 ci_open=False
-            if chain==COMMS and POST.search(command) and not failed:
+            if chain==CI and ci_unanswered and not unproved:
+                final=(green or (ci_failure and ci_failure[2] in FINAL)) if rows is None else any(r['stage'] in FINAL for r in mine)
+                if final or (not mine and not ci_failure and re.search(r'\b(success|failure)\b',result) and not re.search(r'in_progress|\bqueued\b|\bpending\b',result)):
+                    done['CI answered']+=1
+                    ci_unanswered=False
+            if chain==COMMS and (any(r['exit']==0 for r in mine) or (POST.search(command) and not failed and not bad)):
                 done[COMMS]+=1
             if chain==DEP and 'dt-deploy' in command and not failed:
                 done[DEP]+=1
+    measure.notes=notes
     return calls,errors,turns,done,samples
+
+
+def line(attempts,base_mistakes,base_attempts):
+    expected=attempts*base_mistakes/base_attempts
+    return expected,expected+2*expected**0.5
+
+
+def verdict(attempts,mistakes,base_mistakes,base_attempts):
+    expected,limit=line(attempts,base_mistakes,base_attempts)
+    return 'below the minimum, no verdict' if expected<10 else ('PAUSE' if mistakes>limit else 'under')
 
 
 if '--self-test' in sys.argv:
@@ -144,13 +226,51 @@ if '--self-test' in sys.argv:
                                           ('fixture',79,variable_wait,False,false_green)]])
     assert completed[CI]==79
     print('PASS: four stamped variable-path successes preserve 83 CI attempts with 17 mistakes; skipped-job stamp does not count')
+    # r13: the same week with clocks and a ledger. Push i lands at 1000*i; its wait runs from +10 to +310 s.
+    def row(t,stage,clone='old',script='ci-wait'):
+        return dict(t=t,script=script,clone=clone,stage=stage,exit=0 if stage in('green','pushed') else 1)
+    def push(i): return ('fixture',i,'git push',False,'','old',1000*i,1000*i+5)
+    def wait_at(i,command,out,t0=None,t1=None,clone='old'):
+        return ('fixture',i,command,False,out,clone,1000*i+10 if t0 is None else t0,1000*i+310.4 if t1 is None else t1)
+    usage='CHORE-FAIL ci-wait stage=usage: bad SHA'
+    week=[]; rows=[]
+    for i in range(79):
+        out=usage if i<17 else green
+        week+=[push(i),wait_at(i,variable_wait,out)]; rows.append(row(1000*i+310,'usage' if i<17 else 'green'))
+    def ci(events,rows_):
+        _,e,_,d,_=measure([events],rows_); return d[CI],e[CI]
+    n,e=ci(week,rows); assert (n,e['mistake'])==(79,17) and verdict(n,e['mistake'],49,385)=='PAUSE'
+    replay=[x for i in range(79,83) for x in (push(i),wait_at(i,'Get-Content saved.log',green,1000*i+10,1000*i+11))]
+    n,e=ci(week+replay,rows); assert (n,e['mistake'])==(79,17) and verdict(n,e['mistake'],49,385)=='PAUSE'
+    n12=measure([week+replay])[3][CI]; assert n12==83                       # the r12 fault, shown present without the ledger
+    real=[x for i in range(79,83) for x in (push(i),wait_at(i,variable_wait,green))]
+    n,e=ci(week+real,rows+[row(1000*i+310,'green') for i in range(79,83)]); assert (n,e['mistake'])==(83,17)
+    n,_=ci(week+[push(79),wait_at(79,'Get-Content saved.log','')],rows); assert n==79                     # an empty saved log
+    n,e=ci(week+[push(79),wait_at(79,'Get-Content saved.log',cancellation)],rows); assert (n,e['ci-cancelled-before-jobs'])==(79,0)
+    n,_=ci([push(0),wait_at(0,wait,green),push(1),wait_at(1,wait,green,305,310.2)],[row(310,'green')]); assert n==1   # one row, two commands
+    n,_=ci([push(0),wait_at(0,wait,green)],[row(310,'green',clone='new')]); assert n==0                    # the wrong folder
+    side=[push(0),wait_at(0,wait,green),('other',0,'git push',False,'','old',0,5),('other',1,wait,False,green,'old',10,310.6)]
+    n,_=ci(side,[row(310,'green'),row(310,'green')]); assert n==2      # two waits side by side
+    # Langston item 5: a replay inside the genuine wait's own second. One row is one wait, whichever command holds it.
+    for near in (309.9,310.1,310.5):
+        n,_=ci([push(0),wait_at(0,variable_wait,green),wait_at(0,'cat saved.log',green,near,near+.3)],[row(310,'green')]); assert n==1
+    n,_=ci([push(0),wait_at(0,variable_wait,green),push(1),wait_at(1,'cat saved.log',green,310.5,310.8)],[row(310,'green')]); assert n==1
+    still=f'CHORE-FAIL ci-wait stage=timeout: CI still running on {"a"*40} after 300s: run 1 in_progress'
+    n,_=ci([push(0),wait_at(0,'cat saved.log',still,309.9,310.2)],[row(310,'timeout')]); assert n==0       # too short to have waited 300 s
+    n,e=ci([push(0),wait_at(0,variable_wait,still)],[row(310,'timeout')]); assert (n,e['mistake'],e['still-running-wait'])==(1,0,1)
+    table='Test Suite in_progress \r\nBuild completed success\r\n'
+    for command,want in (('gh run view 1; if(1){ exit 3 }','still-running-check'),('gh run view 1; Get-Command psql','mistake')):
+        n,e=ci([push(0),('fixture',0,command,True,'Exit code 3\n'+table,'old',10,12)],[]); assert (n,e[want],sum(e.values()))==(1,1,1)
+    hidden=[('fixture',0,'bash scripts/crew-tooling/chores/commit-push.sh m f | tail -1',False,'GUARDS','old',0,9)]
+    _,e,_,d,_=measure([hidden],[row(8,'guard',script='commit-push')]); assert (d[SAVE],e[SAVE]['mistake'])==(0,1)   # a pipe hid the exit
+    _,e,_,d,_=measure([hidden],[row(8,'pushed',script='commit-push')]); assert (d[SAVE],sum(e[SAVE].values()))==(1,0)
+    print('PASS: ledger proof. 79/17 stays a pause with saved logs replayed; 83/17 with four genuine waits; empty log, copied cancellation, one row for two commands, wrong folder, same-second replay, still running on each side, piped exit code')
     sys.exit(0)
 
 files=0
 # KD-246 (Kyle 2026-12-16): the measure must read BOTH crews. --crew claude (default, reproduces the 12-01..12-07
 # baseline) | codex | both. Each source yields the same event: (stream, turn, command, is_error, result text).
 CREW=sys.argv[sys.argv.index('--crew')+1] if '--crew' in sys.argv else 'claude'
-args=[x for x in args if x!=CREW or '--crew' not in sys.argv]
 S=args[0] if len(args)>0 else S; E=args[1] if len(args)>1 else E
 FOLDERS=['old','new','analyst','infra']
 
@@ -160,28 +280,47 @@ def utc_stamp(value):
   return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed.astimezone(timezone.utc)
 
 
-start, end = utc_stamp(S), utc_stamp(E)
-start_ms, end_ms = start.timestamp() * 1000, end.timestamp() * 1000
+def ledger_rows():
+  out=[]
+  with open(os.path.expanduser('~/.claude/chore-runs.jsonl'),encoding='utf-8') as f:
+    for l in f:
+      d=json.loads(l); clone=d['clone'].replace('\\','/').rstrip('/').rsplit('DawnTraderV3-',1)[-1].lower()
+      if clone in FOLDERS: out.append(dict(d,t=utc_stamp(d['ts']).timestamp(),clone=clone))
+  return out
 
 
-def claude_events():
-  global files
-  for folder in ['C--DawnTraderV3-'+x for x in FOLDERS]:
-    for f in sorted(glob.glob(folder+'/*.jsonl')):
-      files+=1; pend={}
+BACKGROUND=re.compile(r'Command running in background with ID')
+NOTE_ID=re.compile(r'<tool-use-id>(\w+)</tool-use-id>')
+no_finish=0
+def claude_events(start,end):
+  # t0 = the call, t1 = its result. A background command's result only says it started, so its finish is the first task
+  # notification naming it. Calls repeated in a forked or resumed transcript carry the same id and count once.
+  global files,no_finish
+  seen=set()
+  for name in FOLDERS:
+    for f in sorted(glob.glob('C--DawnTraderV3-'+name+'/*.jsonl')):
+      files+=1; pend={}; got=[]; finish={}
       for l in open(f,encoding='utf-8',errors='ignore'):
         try: d=json.loads(l)
         except: continue
         ts=d.get('timestamp','')
         if not ts or not (start <= utc_stamp(ts) < end): continue
+        now=utc_stamp(ts).timestamp()
+        if '<task-notification>' in l:
+          for t in NOTE_ID.findall(l): finish.setdefault(t,now)
         m=d.get('message') or {}
         for x in (m.get('content') or []) if isinstance(m.get('content'),list) else []:
           if not isinstance(x,dict): continue
-          if x.get('type')=='tool_use' and x.get('name')=='Bash':
-            pend[x.get('id')]=(x['input'].get('command',''),m.get('id') or d.get('uuid'))
+          if x.get('type')=='tool_use' and x.get('name')=='Bash' and x.get('id') not in seen:
+            seen.add(x.get('id')); pend[x.get('id')]=(x['input'].get('command',''),m.get('id') or d.get('uuid'),now)
           elif x.get('type')=='tool_result' and x.get('tool_use_id') in pend:
-            c,t=pend.pop(x['tool_use_id']); yield f,t,c,bool(x.get('is_error')),text(x)
-def codex_events():
+            c,t,t0=pend.pop(x['tool_use_id']); got.append((x['tool_use_id'],f,t,c,bool(x.get('is_error')),text(x),t0,now))
+      for i,g,t,c,e,r,t0,t1 in got:
+        if BACKGROUND.search(r):
+          if i in finish: t1=finish[i]
+          elif SCRIPT.search(c): no_finish+=1
+        yield g,t,c,e,r,name,t0,t1
+def codex_events(start,end):
   # Codex keeps every shell command in ~/.codex/thread_history_1.sqlite (item_type commandExecution: command, cwd,
   # exitCode, aggregatedOutput). Only the four building folders are read; other projects' threads are never opened.
   global files
@@ -189,26 +328,53 @@ def codex_events():
   db=os.path.expanduser('~/.codex/thread_history_1.sqlite')
   con=sqlite3.connect(f'file:{db}?mode=ro',uri=True)
   cwds=['C:\\DawnTraderV3-'+x for x in FOLDERS]
-  q=("select thread_id,turn_id,item_json from thread_items where item_type='commandExecution' "
+  q=("select thread_id,turn_id,started_at_ms,completed_at_ms,item_json from thread_items where item_type='commandExecution' "
      "and created_at_ms >= ? and created_at_ms < ? "
      "and json_extract(item_json,'$.cwd') in (?,?,?,?) order by thread_id,created_at_ms")
   seen=set()
-  for th,tu,j in con.execute(q,[start_ms,end_ms,*cwds]):
+  for th,tu,t0,t1,j in con.execute(q,[start.timestamp()*1000,end.timestamp()*1000,*cwds]):
     if th not in seen: seen.add(th); files+=1
     d=json.loads(j); rc=d.get('exitCode'); e=(rc not in (0,None)) or d.get('status') in ('failed','declined')
     # Same shape as a Claude error result, so sort() reads both crews alike.
     r=f"Exit code {rc}\n{d.get('aggregatedOutput') or ''}" if e else (d.get('aggregatedOutput') or '')
-    yield th,tu,d.get('command',''),e,r
+    yield th,tu,d.get('command',''),e,r,d['cwd'].rsplit('-',1)[-1].lower(),(t0 or 0)/1000,(t1 or t0 or 0)/1000
 srcs={'claude':[claude_events],'codex':[codex_events],'both':[claude_events,codex_events]}[CREW]
-calls,err,turns,done,samples=measure(source() for source in srcs)
-print(f'crew {CREW} · window {S}..{E} · streams read {files} (Claude transcript files / Codex threads in the four building folders; turns outside the window are skipped)')
-print('chain | completed attempts | Bash calls | turns | errors: mistake / traffic / environment / intentional / probe | newly caught (exits 73/74/78; reported, not judged) | CI cancelled before jobs (exit 6) | calls per attempt | turns per attempt | mistakes per 100 attempts')
-print('A chain with 0 completed attempts prints n/a: no measurement, not a rate of 0.')
-for k in MECH:
+def window(S,E):
+  global files,no_finish
+  files=no_finish=0
+  start,end=utc_stamp(S),utc_stamp(E); events=[list(source(start,end)) for source in srcs]
+  rows=[r for r in ledger_rows() if start.timestamp()<=r['t']<end.timestamp() and (CREW=='both' or r.get('crew')==CREW)]
+  shell=measure(events)[1::2]          # r12 reading of the same events: errors, attempts
+  calls,err,turns,done,samples=measure(events,rows); notes=measure.notes
+  print(f'\ncrew {CREW} · window {S}..{E} · streams read {files} (Claude transcript files / Codex threads in the four building folders; turns outside the window are skipped)')
+  print(f'run ledger: {len(rows)} rows in the window, {notes.pop("rows matched",0)} matched to a command; background chore commands with no recorded finish {no_finish}; {dict(notes)}')
+  print('chain | completed attempts (r12 count) | Bash calls | turns | mistakes (r12 count) | still running: wait / check | traffic / environment / intentional / probe | newly caught (exits 73/74/78; reported, not judged) | CI cancelled before jobs (exit 6) | commands per attempt | turns per attempt | mistakes per 100 attempts')
+  print('A chain with 0 completed attempts prints n/a: no measurement, not a rate of 0. An attempt is one push, so repeat commands to repair a failure raise commands per attempt: that is where repair work is counted.')
+  for k in MECH:
     n=done[k]; e=err[k]; r=lambda x: f'{x/n:.2f}' if n else 'n/a'
     rate=f"{100*e['mistake']/n:.1f}" if n else 'n/a'
-    print(f"{k} | {n} | {calls[k]} | {len(turns[k])} | {e['mistake']} / {e['traffic']} / {e['environment']} / {e['intentional']} / {e['probe']} | {e['newly-caught']} | {e['ci-cancelled-before-jobs']} | "
-          f"{r(calls[k])} | {r(len(turns[k]))} | {rate}")
-if NS:
+    print(f"{k} | {n} ({shell[1][k]}) | {calls[k]} | {len(turns[k])} | {e['mistake']} ({sum(shell[0][k][x] for x in ('mistake','still-running-wait','still-running-check'))}) | {e['still-running-wait']} / {e['still-running-check']} | "
+          f"{e['traffic']} / {e['environment']} / {e['intentional']} / {e['probe']} | {e['newly-caught']} | {e['ci-cancelled-before-jobs']} | {r(calls[k])} | {r(len(turns[k]))} | {rate}")
+  if done['CI answered'] and CREW=='codex': print(   # a Claude wait's answer arrives in a notification, so it is not countable there
+    f"CI attempts that got a final result: {done['CI answered']} of {done[CI]}; commands per answered attempt {calls[CI]/done['CI answered']:.2f}")
+  if NS:
     random.seed(20261215)
     for c,r,cl in random.sample(samples,min(NS,len(samples))): print(f'[{cl}] CMD: {c}\n        RES: {r}')
+  return done,err
+
+
+if '--baseline' in sys.argv:
+  # Every rule is published, including the one that breaches (Langston 1585148626013917257 item 2).
+  i=sys.argv.index('--baseline'); bd,be=window(sys.argv[i+1],sys.argv[i+2]); od,oe=window(S,E)
+  W,K='still-running-wait','still-running-check'
+  print('\nPAUSE RULE: mistakes > expected + 2*sqrt(expected), once expected reaches 10. chain and rule | baseline | observed | expected | line | verdict')
+  for label,chain,base,obs in (
+      ('save/sync',SAVE,(),()),('comms',COMMS,(),()),
+      ('CI as registered (still running is a mistake on both sides)',CI,(W,K),(W,K)),
+      ('CI, only the wrapper timeout removed (not like for like: the baseline keeps its own)',CI,(W,K),(K,)),
+      ('CI, still running removed on both sides',CI,(),())):
+    b=be[chain]['mistake']+sum(be[chain][x] for x in base); o=oe[chain]['mistake']+sum(oe[chain][x] for x in obs)
+    if not bd[chain] or not od[chain]: print(f'{label} | no attempts'); continue
+    x,l=line(od[chain],b,bd[chain]); print(f'{label} | {b} of {bd[chain]} | {o} of {od[chain]} | {x:.1f} | {l:.1f} | {verdict(od[chain],o,b,bd[chain])}')
+else:
+  window(S,E)
