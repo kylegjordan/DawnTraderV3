@@ -1,0 +1,159 @@
+# B-MECHANICS-AUDIT — SCOPE
+
+change-class: architecture
+
+**r1 · 2026-12-23 · owner CC-A (OLD Claude) · reviewer Langston (Coltrane named on the plan row; off at drafting).**
+**Plan row:** `SPRINT_TO_LIVE_PLAN.md` row 101m — *"#522 + #235(a) — the mechanics audit (KD-22)"*. This scope names it `B-MECHANICS-AUDIT`.
+**Source ref for every citation:** `origin/migration/aws-supabase` at `3e5755e13` unless stated.
+**Placement and limits (PM, 2026-12-23 03:23Z; MASTER_PLAN §2 OLD item 6; slot check `1-system-manual/pm/slot-checks/20261223T032124Z_CC-A_old-wait-fill-after-row-185-parks-at-ste.md`):** Step 1 only, offline, started EARLY under KD-215 (`pm/DECISIONS.md:239`; MASTER_PLAN §1 item 4 lists `101m` on the early-start list). **The audit itself (Step 2 onward) waits until every other row-100 predecessor is live and verified** — the freeze point defined in §4. No staging deploy, restart or heavy database read from this batch; nothing on staging 14:30–15:30 UTC today (KD-183 drill).
+
+## PREVIOUSLY STATED vs NOW
+None — first revision.
+
+## 0. What this batch is for
+
+Before the learning record is restarted (row 100), check that the trading pipeline's machinery does exactly what it was designed to do, for both crypto and xStock, from the FX5 scanner to the closed trade. Langston's ruling that created this row (Discord `1567657487803359314`, adopted by Kyle as KD-22, `pm/DECISIONS.md:45`) gives the reason: a mechanical fault found **after** the restart changes what a closed trade looks like, so it forces the restart to be redone and resets the accumulation clock, which some strategy × class cells need about three months to refill. A fault found **here** is fixed before the clean record starts.
+
+The audit reads code at the freeze ref, the runtime logs and pre-restart database rows. Langston: *"mechanics verification doesn't need the clean epoch, so 'it needs live rows' is not an objection."*
+
+## 1. What the row carries, and what it does not
+
+From KD-22 and the ruling, verbatim: *"gate census against the gates-outside-SQE dispositions, hardcoded-value sweep, decision values traced on live rows, the swallowed-hard-contract catch audit, the crypto chain trace."*
+
+| leg | source | this batch |
+|---|---|---|
+| Gate census incl. the AMR `execution_entry` confidence-leg check | `#522` (`RUNNING_ISSUES.md:364`) | OBJ-1 |
+| Hardcoded-value sweep | `#522` | OBJ-2 |
+| Decision values traced on live rows | `#522` | OBJ-3 |
+| Swallowed-hard-contract catch audit | `#522` rider (b) | OBJ-4 |
+| Crypto active-chain code trace | `#235` part (a) (`RUNNING_ISSUES.md:3033`) | OBJ-5 |
+
+**NOT in this batch:** `#522` rider (a), the promotion-mix observation window, and the runtime observation legs → **row 101**, after the restart. `#523` W41 triage → row 101. `#235`'s live-row validation (b) → **row 102**. The re-confirmation of the diff since this audit → **row 101r**. No threshold, gate value or score is set or calibrated here (rule 31: `edge-finding-method` loaded; it does not apply to an audit that sets no number — any fix that would change a trading number loads it at its own Step 1). The main Dashboard and AI pages are out of scope (Kyle, 2026-10-19).
+
+## 2. Objectives — each with its verification
+
+**OBJ-1 — Gate census, both classes.** Enumerate, from the freeze-ref code, every place between the scanner and the close where a signal, an order or a position can be refused, altered, delayed or released. Use entry-point enumeration first (every scheduler, timer, clock subscriber, `.start()`, bootstrap call and event subscriber, repo-wide, tests excluded), then the hop trace. Check each gate against:
+- the SQE's own gate list (`SQE_CANONICAL_GATES`, `server/core/observability/active-funnel-tracker.ts:64`);
+- the gates-outside-SQE sweep of 2026-07-16 and its rulings (Langston, inbox `1527344840637943849`; Kyle's override of site 1 under `#523`, `RUNNING_ISSUES.md:362`, `5ae8d7c44`) — **including the two legs that sweep named and never ran:** RTB promotion drops and the orchestrator's gates before the SQE;
+- the AMR `execution_entry` confidence-leg check `#522` lists as left open. Langston rejected moving it into the SQE on 2026-07-16, but `#522`, booked later that day, still calls the check open. This batch settles which reading is current, from the code (`active-execution-engine.ts:9385-9391`, `amr-gates.ts:164`) and the record.
+
+**Each gate gets a row:** where it is, what it checks, both classes or one, the decision that put it there (cited), and one of: designed and recorded · designed but unrecorded · undocumented · dead.
+**Verified when:** the census table exists in the batch evidence folder; every row carries a citation or a finding; and each live gate's firing count comes from the funnel counters or logs over a stated window, with the instrument shown able to count by a known-firing gate.
+**Folded in:** the sweep file sits only at `/home/langston/inbox/p19-b8-5/GATES_OUTSIDE_SQE_SWEEP.md` on Helsinki (35 lines, 2026-07-16). A disposition list that lives outside the repo is a governance gap (CLAUDE.md §5 rule 10). This batch copies it, unchanged and attributed, into the evidence folder as the census baseline.
+
+**OBJ-2 — Hardcoded-value sweep, both classes.** Every literal number, threshold, default, or `??`/`||` substitution on the active path that shapes evaluation, selection, sizing, open or exit. Each is classed as one of:
+- read from its database home, and the read is verified;
+- a code constant with a cited decision;
+- a silent substitution (the class `ACTIVE_PATH_FLOW.md` §4d tracks);
+- an unrecorded hardcode.
+
+Known items are cross-referenced, not re-filed: `#541` (row 149a), `#233` (row 49), `#514`.
+**Verified when:** the sweep table lists each site with its classification and citation, and every unrecorded hardcode or silent substitution on a decision path carries a §9.4 disposition.
+
+**OBJ-3 — Decision values traced on real rows.** For a pre-registered sample of real pre-restart paper trades per class, and of refused signals per class, recompute each decision value from its stored inputs:
+- FinalScore;
+- Net Expectancy and the EV gate;
+- the entry gate;
+- size;
+- stop and target;
+- the exit trigger.
+
+Compare each with what was stored and acted on. The sample size, selection rule and tolerances are written at Step 2, **before** any row is read. Reads go through `dt-sql` and are bounded.
+**Verified when:** every sampled row either reproduces within the stated tolerance or produces a finding, and the sample frame is named (table, class, window, count, and why that population).
+
+**OBJ-4 — Swallowed-hard-contract catch audit.** Enumerate every `try`/`catch`, `.catch` and dropped promise on the active path that could absorb a hard-contract throw (the `#530` mechanism: a per-symbol catch turned the DBS contract's loud failure into a silent dead lane, `RUNNING_ISSUES.md:234`). Each is classed as one of:
+- rethrows or fails loudly;
+- logs and counts, and the count is visible;
+- swallows. Every swallow needs a disposition.
+
+No prior catch audit exists that the inventory could find. Searched for "catch audit", "swallowed" and "fail-quiet" in `BATCH_CATALOG`, `RUNNING_ISSUES`, both plan files, the roadmap and `MISTAKE_PATTERNS`.
+**Verified when:** the catch table covers every file on the hop map, with counts reconciled to the census tool's output at the freeze ref, and each swallow is dispositioned.
+
+**OBJ-5 — Crypto active-chain code trace (`#235`(a)), with xStock parity.** Re-run the hop trace from the FX5 scanner to cooldown and telemetry against the freeze ref, starting from the P19-B6.5 accretion-delta audit (`Scope Files/P19_B6_5_AUDIT.md`, 2026-06-17, 18 hops against baseline `594aad717^`) and the hop map in `ACTIVE_PATH_FLOW.md` §5.
+- That audit is stale. Since 2026-06-19:
+  - `active-execution-engine.ts` has taken 258 commits (the count may miss history across its rename from `paper-execution-engine.ts`);
+  - `signal-orchestrator.ts` 94;
+  - the RTB service 75;
+  - the SQE 19.
+- The dry runs after it found breaks the trace had marked OK (B6.5c, B6.5e, then `#530`). So every hop states what happens when its input is **absent**: it throws, it passes the absence on, or it substitutes (`ACTIVE_PATH_FLOW.md` §4d).
+- `#522` covers both classes, so the xStock divergences are traced at the same hops.
+
+**Verified when:** each hop has a freeze-ref citation, a stated absent-input behaviour, and a verdict; `ACTIVE_PATH_FLOW.md` is updated where the code has moved; and the B6.5 hops it confirms, corrects or retires are listed.
+
+**OBJ-6 — Findings and fixes.** Every finding gets a §9.4 disposition in the turn it is found.
+- Fix-on-find (rule 23) is the default for a defect inside this pipeline. Each fix is a numbered part of this batch, through its own Step 4 Langston review at the graded ref.
+- A fix that changes an outcome-bearing field under row 100's test (*"does it change entry_price, exit_price, quantity, the cost/fee terms or the class/strategy label on a closed trade?"*) **must land and be verified before row 100**.
+- A finding that needs a new batch or plan row goes to PM to put to Kyle (CLAUDE.md §9.4, 2026-10-19). It is not started here.
+- A finding that turns out to be a recorded decision is withdrawn with its citation (§9.5(b-ii)).
+
+**Verified when:** the findings ledger in the completion report shows every finding with its disposition, and the outcome-changing ones with a deploy sha before row 100's start.
+
+**OBJ-7 — The baseline row 101r starts from.** Record the audited ref, the census, sweep and catch tables, and the hop verdicts as the baseline for row 101r (*"a short re-confirmation scoped to the diff since row 101m"*). Update the System Manual (its authority table names components whose status has changed, for example the live trading engine and goal alignment) and the System Impact Map where the audit shows them stale.
+**Verified when:** the completion report names the audited ref, and row 101r's plan cell cites it.
+
+## 3. Architectural read (1.a)
+
+- **System Impact Map**, read for every component on the path:
+  - the cross-cutting runtime-state section, including the five readers of "is trading active" and the per-class active gate (`:195`, `:208`);
+  - Layer 1 kernels (`:250`–`:356`);
+  - Layer 3 scanning (`:600`–`:646`): FX5 `:600`, the active filter pool `:610`, IMF `:618`, the pair failure tracker `:638`;
+  - Layer 4 (`:650`–`:697`): the signal orchestrator `:650`, the SQE `:666`, the RTB service including the claim and promotion budget `:676`, the TCL `:689`;
+  - Layer 5 regime (`:699`–`:836`);
+  - Layer 6 execution (`:838`–`:891`).
+  - **Gap noticed:** the TCL entry still describes the RTB as feeding it "promoted signals". The RTB entry's own correction (`:679`) says the promotion step changed. Checked at Step 2, not filed.
+- **System Manual:**
+  - the System Authority Hierarchy (`:106`–`:145`), which still lists the live trading engine as dormant with goal alignment remaining, read against the code at the freeze;
+  - Part I chapters 1–3 (math and scoring, strategies, scanning);
+  - Part II chapters 4–5 (risk and execution);
+  - Chapter 12, the AMR.
+- **Census aids** (`code-refs.mjs`, `census.mjs`, `history.mjs`) run at Step 2 against the freeze ref, per KD-118. They do not run now: the code will move before the freeze.
+
+## 4. When the audit runs, and what is re-read then
+
+**Freeze point:** every row-100 prerequisite other than this row is live and verified on staging. Row 100 lists about 35 of them by id (`SPRINT_TO_LIVE_PLAN.md:449`), with rows 99 and 121 ahead of this row under KD-207 r4. PM confirms the freeze and gives the start.
+
+**At the freeze, re-read at the then-current ref before any finding counts** (code will have changed since this scope):
+1. every file on the hop map — the full list is built at Step 2 by entry-point enumeration, not from this scope;
+2. the System Impact Map and System Manual sections in §3;
+3. `SQE_CANONICAL_GATES` and every other gate list the census compares against;
+4. `ACTIVE_PATH_FLOW.md` §4–§6;
+5. the open issues cross-referenced in OBJ-2, to see whether they have since closed;
+6. every citation in this scope. A moved one goes in a PREVIOUSLY STATED / NOW block at the top of the pre-audit.
+
+**Step 2 deliverable:** the pre-audit and plan, including the OBJ-3 sample frame and tolerances, pre-registered before data is read. It also files a `DEPLOY_WINDOWS.jsonl` row if any leg reads a staging window.
+
+## 5. Provenance read (1.b)
+
+**Tier.** This audit changes no behaviour by itself, so every component on the path is tier 2 here. Tier-1 provenance is owed **per finding**, before any fix: the introducing commit quoted with its ref, plus `bridge/canonical/` for anything older than the 2026-01/02 governance change.
+
+**Corpora searched for this scope:**
+- `RUNNING_ISSUES` (`#522`, `#235`, `#523`, `#530`, `#535`);
+- `pm/DECISIONS.md` (KD-22, KD-207, KD-213, KD-215);
+- `SPRINT_TO_LIVE_PLAN.md` rows 99, 100, 101, 101m, 101r, 102 and 121;
+- the P19-B6.5 scope, audit and completion reports;
+- the June static audit (`ACTIVE_TRADING_PIPELINE_AUDIT_AS_OF_2026-06-18.md`, open items §16 `:346`);
+- the Helsinki sweep file;
+- `ACTIVE_PATH_FLOW.md`.
+
+**Prior work each leg builds on, and how fresh it is:**
+- **OBJ-1:** the 2026-07-16 sweep and rulings. Two legs never ran. `#535` was never discharged after `B-RTB-REFRESH-CONSOLIDATE`.
+- **OBJ-2:** partial only. B72/B72.2 moved levers to the database; P19-B8.8 removed the sizing and guardrail fallbacks (`7de34c03d`). No whole-path sweep exists.
+- **OBJ-3:** the June static audit (crypto only); the B6.5e dry run (identical default pWin, DI and VolNoise on every signal, `P19_B6_5e_COMPLETION_REPORT.md:21-32`). No both-class trace on rows exists.
+- **OBJ-4:** none.
+- **OBJ-5:** P19-B6.5 (stale, as above). Its closed-lifecycle proof moved to B6.5g, then P19-B7/B8, and is unchecked at `PHASE_19_PLAN.md:503`. Its status is settled at Step 2 from the completion reports.
+
+**Disposition of the components read** (five-way, §1.b): all are **(1) still relevant**, pending the audit, which assigns each finding its own disposition. **(5) dead or disconnected** cases go to rule 18 when found.
+
+## 6. Risks
+
+- **The audit grows into a rebuild.** The control is OBJ-6: fixes ride as parts with their own Step 4. Anything larger goes to PM for Kyle.
+- **A stale trace reads as a confirmation**, which is what B6.5 did. The control is OBJ-5's absent-input rule, and OBJ-3 recomputing values on real rows rather than reading code alone.
+- **It runs before the freeze and is redone.** The control is the §4 freeze point and re-read list.
+- **A wrong population in OBJ-3.** The control is the frame pre-registered at Step 2, with a positive control.
+
+## 7. Governance
+
+- **Change-class `architecture`, declared on purpose.** The audit will correct the System Manual and System Impact Map content where stale (OBJ-7), and a fix may change architecture. So the strictest document set applies, fail-closed.
+- **Delivery-board card** created at this scope (Scope, owner Claude Old).
+- **Batch id** written into row 101m's batch cell in this commit.
+- **Not carried:** this scope cites no load-bearing numeric claim that decides what gets built. The commit counts in OBJ-5 are context. NOT RE-READ by a fresh reader: they come from a helper's `git log` count and are re-measured at Step 2.
