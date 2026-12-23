@@ -21,6 +21,15 @@ You fill a checklist that a compiler-based script has already made for each code
 - **A line printed twice** (two references on one line) gets the same answer twice.
 - **Identical answers:** if a line's answer is word-for-word the answer of an earlier line in the same section (for example ten R2 calls landing in one catch), you may write `as <path:line of that earlier line>` in each blank. It counts as an answer.
 
+## Form rules from draw 1 (Langston `1585437295727607880`) — binding on every fill, patch and draw from here
+- **Which letter.** Ask what the downstream consumer can tell. `P`: the same absence in the same form, nothing introduced. `S`: a usable-looking value the consumer *cannot* tell from a real one. `R`: a typed negative the consumer must branch on, and the path stops (a catch returning `{ok:false, reason}` is `R`). `T`: the consumer is the caller (the throw goes on).
+- **Every answer that names an arm carries a letter.** Where a letter and its prose disagree, the letter is what counts. A target of `as <path:line>` must itself carry a letter.
+- **`none to function boundary`:** write `T → R3 | <landing handler's letter>: <what it does> (<path:line>)`, both halves.
+- **R5, `diverted` against `unreachable`:** these are different answers. If the line that stops the exit tests the absent input, it is `diverted at <that line>`. `unreachable` is only for an unconditional return or throw, or a sibling branch.
+- **R5, R6 on an exit the absent input does not take:** give what the absence actually produces (the R6 of the exit it takes instead), not `nothing`.
+- **R4a / R4b with `ARM: none:`:** write `SINK: n/a (arm none) · R6: n/a (arm none)`.
+- **An import line with no call:** `none: import only`. A call elsewhere is its own item.
+
 ## Also, once per section
 After the section's last line, add `R4 out-of-function:` with any effect of the site that travels through a field read in ANOTHER function (which the script cannot list), with `path:line`, or `not enumerated` if you did not look beyond the function. Then `Cannot see:` for anything grep-based reading could not settle.
 

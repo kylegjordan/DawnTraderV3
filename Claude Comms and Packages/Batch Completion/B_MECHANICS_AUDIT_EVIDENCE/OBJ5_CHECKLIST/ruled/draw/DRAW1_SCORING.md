@@ -89,3 +89,23 @@ Back-references resolved before scoring: D28 (`as …:3147`, C09) resolves to `c
 | R5 | 0 | stands (2, re-run, if (b) is scored) |
 
 Nothing is patched or widened until Langston rules (a)-(e) and D04.
+
+## Langston's rulings (`1585437295727607880`, code re-read at the pin) and what was done
+
+**Discriminator:** a letter difference is FORM when the two readers lettered different objects and their prose agrees about the code; it is an ERROR when they lettered the same object and the code, or the answer's own prose, shows the first letter wrong. Where a letter and prose disagree the letter governs; with no letter, the description does.
+
+- (a) accepted as form (D02, D06). (b) **rejected:** `diverted` and `unreachable` are different arm answers under the base rule, so **D51 and D56 are errors** (both first readers named the diverting line in their own prose and wrote the stronger claim); D54/D58 stand as second-reader slips; the R6 half is not scored. (c) accepted for the ladder, not as endorsement: D36/D37/D39/D40 SINK/R6 marked `unscored (arm none)` in the fills. (d) accepted. (e) accepted.
+- **D26 overturned:** `evaluateXstockPairForVTS` catches its whole body (eval-cycle.ts:365 try, :1496-1499 catch), so the rejection never reaches scanner.ts:1156. The first reader stands. R3 = 0.
+- **D04 is an error, written `R`:** `{ok:false, reason}` is a typed negative the SQE branches on (sqe.ts:357), tallies (:389) and logs (:394). R6 corrected to match.
+- **D09, D31, D50 confirmed independently.**
+
+| class | errors | per the registered rule |
+|---|---|---|
+| R1 | 2 (D04, D09) | re-run in full by another method |
+| R2 | 0 | stands, but on my reads alone: third reader before it is called clean |
+| R3 | 0 | stands (D26 Langston's read, nine items mine): third reader likewise |
+| R4a | 1 (D31) | patched, widened to 20 |
+| R4b | 1 (D50) | patched, widened to 20 |
+| R5 | 2 (D51, D56) | re-run in full by another method |
+
+**Done, before any widening:** the brief carries the form rules (`OBJ5_CHECKLIST_READER_BRIEF.md`, "Form rules from draw 1"); the fills are patched at D04, D09, D31, D50, D51, D56 and the D28 target (C09 N12#2 :3147 now lettered `R`), each tagged `[draw 1 patch, Langston 1585437295727607880]`; D36/D37/D39/D40 are tagged unscored. **Widening:** `obj5_draw.py --widen 20261224 10 R4a,R4b`, seed `202612242`: it re-creates draw 1, removes its 60 items, and draws 10 new R4a and 10 new R4b items (`DRAW2_WIDEN_READER_INPUT.md`, key `DRAW2_WIDEN_FIRST_READER_KEY.md`; 0 of 20 overlap draw 1, control: draw 1 against itself 60 of 60). Draw 1 re-run from the patched fills reproduces `DRAW1_READER_INPUT.md` byte for byte; its key differs on exactly the 10 patched drawn items.

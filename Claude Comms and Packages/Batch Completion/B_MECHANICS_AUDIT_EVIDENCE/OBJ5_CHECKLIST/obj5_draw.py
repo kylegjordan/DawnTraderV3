@@ -1,6 +1,11 @@
 """OBJ-5 second-reader draw over checklist ITEMS (OBJ5_RULED_RUN.md section 4, registered before any fill).
 
 Usage: python -I obj5_draw.py <OBJ5_CHECKLIST dir> <seed> <per_class> <out_reader.md> <out_key.md>
+          [--widen <prior_seed> <prior_per_class> <CLASS,CLASS,...>]
+
+--widen (the registered 1-error rule: "patch it and widen that class to 20"): re-creates the prior draw
+exactly (same population, same prior seed and size), removes its items, and draws <per_class> NEW items
+with <seed> from what remains, for the named classes only. Prior items plus these = the widened sample.
 
 Population: every item line of the nine filled chunks (ruled/fill/C0x_FILLED.md), by class R1 R2 R3
 R4a R4b R5, in chunk then file order. Refuses unless each class count equals ruled/ruled.json's count for
@@ -72,22 +77,38 @@ def main():
         metas[ch] = meta
     got = {c: len(pop[c]) for c in CLASSES}
     assert got == expect, f'class counts {got} against ruled.json {expect}'
-    rng = random.Random(seed)
-    drawn = []
-    for c in CLASSES:
-        drawn += rng.sample(pop[c], min(k, len(pop[c])))
-    head = (f'# OBJ-5 second-reader draw · seed {seed} · {k} per class · population '
+    widen = sys.argv[6:]
+    drawn, tag, letter = [], '', 'D'
+    if widen:
+        assert len(widen) == 4 and widen[0] == '--widen', 'usage: --widen <prior_seed> <prior_per_class> <CLASSES>'
+        pseed, pk, wcls = int(widen[1]), int(widen[2]), widen[3].split(',')
+        assert all(c in CLASSES for c in wcls), f'unknown class in {wcls}'
+        prng, prior = random.Random(pseed), set()
+        for c in CLASSES:
+            prior.update(prng.sample(pop[c], min(pk, len(pop[c]))))
+        rng = random.Random(seed)
+        for c in CLASSES:
+            if c in wcls:
+                rest = [x for x in pop[c] if x not in prior]
+                assert len(rest) == len(pop[c]) - min(pk, len(pop[c])), f'{c}: prior items not all found'
+                drawn += rng.sample(rest, min(k, len(rest)))
+        tag, letter = f' · WIDEN of seed {pseed} x{pk} for {",".join(wcls)} (prior items excluded)', 'W'
+    else:
+        rng = random.Random(seed)
+        for c in CLASSES:
+            drawn += rng.sample(pop[c], min(k, len(pop[c])))
+    head = (f'# OBJ-5 second-reader draw · seed {seed} · {k} per class{tag} · population '
             + ' · '.join(f'{c} {got[c]}' for c in CLASSES) + '\n')
     rd, ky = [head, '\nWork from the site at the pin alone. One answer per blank.\n'], [head]
     for n, (ch, anc, c, i, lin, lfill) in enumerate(drawn, 1):
-        hdr = f'\n### D{n:02d} · {c} item {i} of anchor {anc} ({ch})\n'
+        hdr = f'\n### {letter}{n:02d} · {c} item {i} of anchor {anc} ({ch})\n'
         rd.append(hdr + '\n'.join(metas[ch][anc]) + '\n' + lin + '\n')
         ky.append(hdr + lfill + '\n')
     out_reader.write_text(''.join(rd), encoding='utf-8', newline='\n')
     out_key.write_text(''.join(ky), encoding='utf-8', newline='\n')
     print(head.strip())
     for n, (ch, anc, c, i, _, _) in enumerate(drawn, 1):
-        print(f'D{n:02d} {c} {ch} {anc} item {i}')
+        print(f'{letter}{n:02d} {c} {ch} {anc} item {i}')
 
 
 if __name__ == '__main__':

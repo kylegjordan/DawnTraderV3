@@ -892,7 +892,7 @@ site: `if (!guardrails) return null;`
   - enumerated: none to function boundary
 **R5 exits after the site** (textual position after the site, not reachability; one arm per exit) · **R6** on every arm and every sink above: SINK OBSERVABLE row / counter / log / nothing
   - server/services/daily-loss-budget.ts:169 return `return null;` · ARM: R: returns null verdict · R6: nothing
-  - server/services/daily-loss-budget.ts:179 return `return { tier, lossPercent: snap.lossPercent, killThreshold, warn1Loss, warn2Loss, portfolioValue: snap.portfo` · ARM: unreachable from the site: daily-loss-budget.ts:169 · R6: nothing
+  - server/services/daily-loss-budget.ts:179 return `return { tier, lossPercent: snap.lossPercent, killThreshold, warn1Loss, warn2Loss, portfolioValue: snap.portfo` · ARM: diverted at server/services/daily-loss-budget.ts:169 (an absent guardrails row returns null) → takes return null · R6: nothing [draw 1 patch, Langston 1585437295727607880]
   - server/services/daily-loss-budget.ts:187 fallthrough to function end `` · ARM: unreachable from the site: daily-loss-budget.ts:169 · R6: nothing
 R4 out-of-function: not enumerated
 Cannot see: whether getGuardrailsV2 can return null for an active mode at runtime.
