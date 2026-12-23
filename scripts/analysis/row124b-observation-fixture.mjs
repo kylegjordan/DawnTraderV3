@@ -64,7 +64,18 @@ function locateNextCleanups(boot, readThroughMs, arms, callbacks) {
 // never defaulted. A chain belongs to one process instance: a restart pinned inside the read from
 // the deploy record and PM2 counter, or a callback from another boot, refuses the read. Each
 // instance is then graded by its own call with the read cut at the restart; the two are never bridged.
-function locateCleanupChain(boot, readThroughMs, arms, callbacks, clockToleranceMs, restartsMs = []) {
+// Confirmation round (Langston 1585414986266705931): startMs is captured loop time, the chain's only
+// clock. Each callback also carries prevMs (the _idleStart it replaced), monoMs (the in-callback
+// monotonic start, a cross-check only) and wallMs (placement only). A start that does not advance
+// past prevMs is its own refusal, start_not_advanced, checked before cadence. The per-instance
+// spread of monoMs - startMs is reported, and its only gate is the pre-registered 2 ms ceiling.
+// wall - loop is read as a series; a step larger than the declared threshold refuses the placement
+// leg (wall_step), never the cadence leg. No threshold is pre-registered until the first read
+// reports the spread, so an undeclared threshold reports the series and places nothing.
+// xStock removals are split: evictionsCache and evictionsAvailability (two maps); crypto has one.
+const PROXY_CEILING_MS = 2;
+function locateCleanupChain(boot, readThroughMs, arms, callbacks, clockToleranceMs, restartsMs = [],
+  { wallStepThresholdMs } = {}) {
   const timerKinds = ['crypto-ohlc', 'xstock-ohlc'];
   const missingArms = [];
   const gaps = [];
@@ -101,17 +112,22 @@ function locateCleanupChain(boot, readThroughMs, arms, callbacks, clockTolerance
       const callback = mine[index];
       let reason = null;
       if (!callback) reason = 'missing';
+      else if (Number.isSafeInteger(callback.startMs) && Number.isSafeInteger(callback.prevMs)
+        && callback.startMs <= callback.prevMs) reason = 'start_not_advanced';
       else if (!Number.isSafeInteger(callback.startMs) || callback.startMs < dueMs - clockToleranceMs) reason = 'early';
       else if (callback.startMs - dueMs >= arm.cadenceMs) reason = 'late-beyond-cadence';
       else if (!Number.isSafeInteger(callback.endMs) || callback.endMs < callback.startMs
         || callback.endMs > readThroughMs) reason = 'unfinished';
-      else if (!Number.isInteger(callback.evictions) || callback.evictions < 0) reason = 'no-count';
+      else if (!isCount(callback.evictionsCache)
+        || (kind === 'xstock-ohlc' && !isCount(callback.evictionsAvailability))) reason = 'no-count';
       if (reason) {
         gaps.push({ kind, reason, dueMs, startMs: callback?.startMs });
         break;
       }
-      chain.push({ dueMs, startMs: callback.startMs, endMs: callback.endMs,
-        evictions: callback.evictions, lateMs: callback.startMs - dueMs });
+      chain.push({ dueMs, startMs: callback.startMs, endMs: callback.endMs, monoMs: callback.monoMs,
+        wallMs: callback.wallMs, evictionsCache: callback.evictionsCache,
+        ...(kind === 'xstock-ohlc' ? { evictionsAvailability: callback.evictionsAvailability } : {}),
+        lateMs: callback.startMs - dueMs });
       dueMs = callback.startMs + arm.cadenceMs;
       index += 1;
     }
@@ -122,11 +138,34 @@ function locateCleanupChain(boot, readThroughMs, arms, callbacks, clockTolerance
     }
     chains[kind] = chain;
   }
+  // One process instance: both kinds share its clocks, so both cross-checks span every chained run.
+  const runs = Object.values(chains).flat().sort((left, right) => left.startMs - right.startMs);
+  let proxySpreadMs = null;
+  if (runs.some(run => !Number.isFinite(run.monoMs))) refusals.push('proxy-unreadable');
+  else if (runs.length) {
+    const offsets = runs.map(run => run.monoMs - run.startMs);
+    proxySpreadMs = Math.max(...offsets) - Math.min(...offsets);
+    if (proxySpreadMs > PROXY_CEILING_MS) refusals.push('proxy-spread-over-ceiling');
+  }
+  const placement = { wallStepThresholdMs: wallStepThresholdMs ?? null, offsetSpreadMs: null, maxStepMs: null };
+  if (runs.some(run => !Number.isSafeInteger(run.wallMs))) placement.disposition = 'refused — wall-unreadable';
+  else if (wallStepThresholdMs !== undefined
+    && (!Number.isSafeInteger(wallStepThresholdMs) || wallStepThresholdMs < 0)) {
+    placement.disposition = 'refused — undeclared-wall-threshold';
+  } else {
+    const offsets = runs.map(run => run.wallMs - run.startMs);
+    const steps = offsets.slice(1).map((offset, index) => Math.abs(offset - offsets[index]));
+    placement.offsetSpreadMs = offsets.length ? Math.max(...offsets) - Math.min(...offsets) : 0;
+    placement.maxStepMs = steps.length ? Math.max(...steps) : 0;
+    placement.disposition = wallStepThresholdMs === undefined ? 'unthresholded — series reported'
+      : placement.maxStepMs > wallStepThresholdMs ? 'refused — wall_step' : 'placed';
+  }
   return {
-    disposition: missingArms.length || gaps.length ? 'inconclusive — timer-unlocated' : 'located',
-    refusals, missingArms, gaps, chains, clockToleranceMs,
+    disposition: missingArms.length || gaps.length || refusals.length ? 'inconclusive — timer-unlocated' : 'located',
+    refusals, missingArms, gaps, chains, clockToleranceMs, proxyCeilingMs: PROXY_CEILING_MS, proxySpreadMs, placement,
   };
 }
+const isCount = value => Number.isInteger(value) && value >= 0;
 
 function settleTicks(ticks, events) {
   const key = ({ boot, clockEpoch, tick }) => JSON.stringify([boot, clockEpoch, tick]);
@@ -341,10 +380,32 @@ const chainCallbacks = [
   { boot: chainBoot, kind: 'xstock-ohlc', generation: 1, startMs: 1_200_400, endMs: 1_200_420, evictions: 0 },
   { boot: chainBoot, kind: 'xstock-ohlc', generation: 1, startMs: 1_800_401, endMs: 1_800_450, evictions: 0 },
 ];
-const checkChain = (callbacks, through = 1_803_200, arms = cleanupArms, tolerance = 1, restarts = []) =>
-  locateCleanupChain(chainBoot, through, arms, callbacks, tolerance, restarts);
+// Test harness only: fill the confirmed run-line fields a case does not set itself. prevMs is the
+// previous distinct start of that kind (the arm's loop time for the first), so a duplicated line
+// repeats its twin's prev, as a duplicated log line would. monoMs trails loop time by 8.5 ms (the
+// order the v22.18.0 probe measured); wall sits a fixed offset from loop time.
+const WALL0 = 1_766_500_000_000;
+const withClocks = (callbacks, arms) => callbacks.map((callback) => {
+  const arm = arms.find(candidate => candidate.kind === callback.kind) ?? { armedMs: 0 };
+  const earlier = [...new Set(callbacks.filter(other => other.kind === callback.kind)
+    .map(other => other.startMs))].filter(start => start < callback.startMs);
+  const { evictions, ...rest } = callback;
+  return {
+    prevMs: earlier.length ? Math.max(...earlier) : arm.armedMs,
+    monoMs: callback.startMs + 8.5,
+    wallMs: WALL0 + callback.startMs,
+    evictionsCache: evictions,
+    ...(callback.kind === 'xstock-ohlc' ? { evictionsAvailability: 0 } : {}),
+    ...rest,
+  };
+});
+const checkChain = (callbacks, through = 1_803_200, arms = cleanupArms, tolerance = 1, restarts = [], options) =>
+  locateCleanupChain(chainBoot, through, arms, withClocks(callbacks, arms), tolerance, restarts, options);
 const cleanupChain = checkChain(chainCallbacks);
 assert.equal(cleanupChain.disposition, 'located');
+assert.equal(cleanupChain.proxySpreadMs, 0);
+assert.equal(cleanupChain.placement.disposition, 'unthresholded — series reported');
+assert.equal(cleanupChain.placement.maxStepMs, 0);
 assert.deepEqual(cleanupChain.chains['crypto-ohlc'].map(({ dueMs }) => dueMs), [600_100, 1_200_100, 1_803_100]);
 assert.deepEqual(cleanupChain.chains['crypto-ohlc'].map(({ lateMs }) => lateMs), [0, 3000, 0]);
 assert.deepEqual(cleanupChain.chains['xstock-ohlc'].map(({ dueMs }) => dueMs), [600_300, 1_200_400, 1_800_400]);
@@ -375,7 +436,8 @@ const chainNoCount = checkChain(chainCallbacks.map(callback => (callback.startMs
   ? { ...callback, evictions: undefined } : callback)));
 const chainMissingArm = checkChain(chainCallbacks, 1_803_200, cleanupArms.slice(1));
 // 124b-A2 r2: the tolerance is the caller's declared bound. A start 4 ms early fails at 1 ms and
-// passes under a declared 5 ms proxy bound; an undeclared or negative bound refuses the read.
+// passes under a declared 5 ms bound; an undeclared or negative bound refuses the read. (The study
+// declares 1 ms on loop time; option (a) leaves the proxy no tolerance, only the 2 ms ceiling.)
 const fourEarly = chainCallbacks.map(callback => (callback.startMs === 1_803_100
   ? { ...callback, startMs: 1_803_096 } : callback));
 const proxyBound = checkChain(fourEarly, 1_803_200, cleanupArms, 5);
@@ -394,11 +456,46 @@ const chainUnreadableRestarts = checkChain(chainCallbacks, 1_803_200, cleanupArm
 // A callback from another boot inside the read is a second process instance, not a stray identity.
 const chainOtherBoot = checkChain([...chainCallbacks,
   { boot: 'restarted-boot', kind: 'xstock-ohlc', generation: 1, startMs: 1_500_000, endMs: 1_500_010, evictions: 0 }]);
+// Confirmation round. A start that repeats the one it replaced (an interval cleared inside its own
+// callback leaves _idleStart stale) is start_not_advanced, not an early or cadence fault.
+const chainStartNotAdvanced = checkChain(chainCallbacks.map(callback => (callback.startMs === 1_803_100
+  ? { ...callback, startMs: 1_203_100, endMs: 1_803_150, prevMs: 1_203_100 } : callback)));
+// The proxy spread is reported; 2 ms exactly is admitted, 2.5 ms refuses the instance.
+const proxyAtCeiling = checkChain(chainCallbacks.map(callback => (callback.startMs === 1_200_400
+  ? { ...callback, monoMs: callback.startMs + 10.5 } : callback)));
+assert.equal(proxyAtCeiling.disposition, 'located');
+assert.equal(proxyAtCeiling.proxySpreadMs, 2);
+const chainProxyOver = checkChain(chainCallbacks.map(callback => (callback.startMs === 1_200_400
+  ? { ...callback, monoMs: callback.startMs + 11 } : callback)));
+const chainProxyUnreadable = checkChain(chainCallbacks.map(callback => (callback.startMs === 600_100
+  ? { ...callback, monoMs: null } : callback)));
+const chainNoAvailability = checkChain(chainCallbacks.map(callback => (callback.startMs === 1_800_401
+  ? { ...callback, evictionsAvailability: undefined } : callback)));
+// Placement leg: a 120 ms step in wall - loop refuses placement under a declared 50 ms threshold and
+// leaves the cadence leg located; undeclared, the series is reported and nothing is placed.
+const wallStepped = chainCallbacks.map(callback => (callback.startMs === 1_200_400
+  ? { ...callback, wallMs: WALL0 + callback.startMs + 120 } : callback));
+const wallStep = checkChain(wallStepped, 1_803_200, cleanupArms, 1, [], { wallStepThresholdMs: 50 });
+assert.equal(wallStep.disposition, 'located');
+assert.equal(wallStep.placement.disposition, 'refused — wall_step');
+assert.equal(wallStep.placement.maxStepMs, 120);
+const wallUnthresholded = checkChain(wallStepped);
+assert.equal(wallUnthresholded.placement.disposition, 'unthresholded — series reported');
+assert.equal(wallUnthresholded.placement.offsetSpreadMs, 120);
+const wallPlaced = checkChain(chainCallbacks, 1_803_200, cleanupArms, 1, [], { wallStepThresholdMs: 50 });
+assert.equal(wallPlaced.placement.disposition, 'placed');
+const wallNegative = checkChain(chainCallbacks, 1_803_200, cleanupArms, 1, [], { wallStepThresholdMs: -1 });
+assert.equal(wallNegative.placement.disposition, 'refused — undeclared-wall-threshold');
+const wallUnreadable = checkChain(chainCallbacks.map(callback => (callback.startMs === 600_400
+  ? { ...callback, wallMs: null } : callback)), 1_803_200, cleanupArms, 1, [], { wallStepThresholdMs: 50 });
+assert.equal(wallUnreadable.disposition, 'located');
+assert.equal(wallUnreadable.placement.disposition, 'refused — wall-unreadable');
 const chainReasons = {};
 for (const [name, check] of Object.entries({ chainMissingMiddle, chainEarly, chainUnfinished,
   chainDuplicateMid, chainDuplicateTail, chainWrongGeneration, chainNoCount, chainMissingArm,
   chainFourEarly, chainUndeclaredTolerance, chainNegativeTolerance, chainRestartInRead,
-  chainRestartAtCutoff, chainUnreadableRestarts, chainOtherBoot })) {
+  chainRestartAtCutoff, chainUnreadableRestarts, chainOtherBoot, chainStartNotAdvanced,
+  chainProxyOver, chainProxyUnreadable, chainNoAvailability })) {
   assert.equal(check.disposition, 'inconclusive — timer-unlocated', name);
   chainReasons[name] = check.refusals.length ? check.refusals
     : check.missingArms.length ? ['missing-arm'] : check.gaps.map(({ reason }) => reason);
@@ -410,6 +507,8 @@ assert.deepEqual(chainReasons, {
   chainUndeclaredTolerance: ['undeclared-tolerance'], chainNegativeTolerance: ['undeclared-tolerance'],
   chainRestartInRead: ['restart-in-window'], chainRestartAtCutoff: ['restart-in-window'],
   chainUnreadableRestarts: ['restarts-unreadable'], chainOtherBoot: ['restart-in-window'],
+  chainStartNotAdvanced: ['start_not_advanced'], chainProxyOver: ['proxy-spread-over-ceiling'],
+  chainProxyUnreadable: ['proxy-unreadable'], chainNoAvailability: ['no-count'],
 });
 
 // One allowed nominal phase/jitter placement from Coltrane's ruling, on the registered
@@ -434,7 +533,8 @@ console.log(JSON.stringify({
   arm, ticks, timers, endpoints, complete, neighboringArm, dueEdges, absent, missingEnd, duplicate,
   nextCleanup: { cleanupCoverage, missingCleanupArm, missingZeroEviction, unfinishedCleanup,
     wrongCleanupGeneration, wrongCleanupBoot, earlyCleanup, duplicateCleanup },
-  cleanupChain: { cleanupChain, chainEarlyRead, atTolerance, proxyBound, restartAfterRead, fixedPhaseCryptoThird, chainReasons },
+  cleanupChain: { cleanupChain, chainEarlyRead, atTolerance, proxyBound, restartAfterRead, fixedPhaseCryptoThird,
+    proxyAtCeiling, wallStep, wallUnthresholded, wallPlaced, wallNegative, wallUnreadable, chainReasons },
   scanner, missingSettlement, orphans, duplicateTimeout,
   nominalPhaseControl: { feedStartsSeconds, cleanupPhasesSeconds: [173, 76], oneStream, twoStreams },
 }, null, 2));

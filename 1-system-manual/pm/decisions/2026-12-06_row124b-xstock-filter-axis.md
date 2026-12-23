@@ -687,3 +687,19 @@ Disposition: all folds into the work in hand. His re-reads at the v20.20.0 tag: 
 - **Not named in advance:** a hypervisor pause would show as loop time standing still while wall advances (the same series, opposite sign). Measured if it appears.
 
 **The run line, final:** `[ROW124B-TIMER] event=run kind instance loop prev mono0 mono1 wall evictions_cache [evictions_availability]`; typed refusals `start_not_advanced` (cadence leg) and `wall_step` (placement leg).
+
+##### Dec 24 Step 2 offline checkpoint — the fixture carries the confirmed timing method
+
+ANALYST Claude (S10, KD-254), PM Claude's 23:20Z instruction: offline, synthetic inputs, no staging read or booking. `locateCleanupChain` in `scripts/analysis/row124b-observation-fixture.mjs` now grades the run line as confirmed (`1585414986266705931`):
+- **Loop time is the chain's only clock.** `startMs` is the captured loop start; the declared tolerance stays a caller parameter (the study declares 1 ms).
+- **`start_not_advanced`**, its own refusal, checked before cadence: a start at or below the `prev` it replaced (an interval cleared inside its own callback). Checked first because the stale start would otherwise read as `early`.
+- **Proxy cross-check.** The per-instance spread of in-callback monotonic start minus loop start, across both kinds, is reported as `proxySpreadMs`; its only gate is the pre-registered 2 ms ceiling (`PROXY_CEILING_MS`, not a parameter). Exactly 2 ms is admitted; 2.5 ms refuses as `proxy-spread-over-ceiling`; a run with no monotonic reading refuses as `proxy-unreadable`.
+- **Placement leg, separate from cadence.** `wall − loop` per run is read as a series; the result carries `offsetSpreadMs` and `maxStepMs`. With no threshold declared (W-3), it reports the series and places nothing (`unthresholded — series reported`). A declared threshold refuses on a larger step (`refused — wall_step`) and leaves the cadence disposition `located`; a negative one refuses as `undeclared-wall-threshold`; a missing wall reading refuses placement only.
+- **xStock removals split** (F-5): `evictionsCache` for both kinds and `evictionsAvailability` for xStock; a missing count is `no-count`.
+- **Mutation proof.** Nine temporary copies each fail an assertion: start_not_advanced disabled; ceiling made inclusive; ceiling refusal dropped; missing monotonic reading ignored; wall threshold ignored; a wall step pushed onto the cadence refusals; xStock availability count not required; negative threshold accepted; missing wall reading ignored. The earlier chain, observation and timing checks still pass.
+
+| Run | Actual end, Dec 24 UTC | Command | Output SHA-256 | Observed |
+|---|---|---|---|---|
+| 124b-A2-T9 | 23:23:19 | `node scripts/analysis/row124b-observation-fixture.mjs` (Node v22.18.0, working tree on `1414ba1a0` plus this change) | `e23cc1f69ff17f66d0758b710ce112e04932b8d6ff6975614d24d6d7b1ddf0db` | Exit 0. Four new refusals and four placement dispositions as above |
+
+Not established: the real offset spread on serving (the first read reports it, and the `wall_step` threshold is set from it before any graded read), and the v20.20.0 probe run, still owed before booking.
