@@ -5,9 +5,10 @@ import { execFileSync } from 'node:child_process';
 import { basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { cellNamesFile, deMark, findGlobDoc, mapStatus, planRowsByBatch, presprintRows, readDeclaredClass, REPO_ROOT } from './checker.mjs';
+import * as config from './config.mjs';
 import { batchIdToFileRegex, CODE_PREFIXES, DOCS, extractLeadingBatchId, PLAN_LINE } from './config.mjs';
 import { inspectCloseLedger } from './close-ledger.mjs';
-import { closeDeclarationRows } from './close-checklist-rows.mjs';
+import { closeDeclarationRows, TIER_LEDGER_PATH, tierLedgerRows } from './close-checklist-rows.mjs';
 import { criterionLines, openIssuesHomedAt, recordChange } from './close-records.mjs';
 
 const CATALOG_HEADER = '| Batch | Date | Commit Hash | Description | Scope File | Completion Report |';
@@ -167,7 +168,13 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
     }
     const scopeNames = list(candidateSha, DOCS.scope.dir);
     const changedPaths = git('diff', '--no-renames', '--diff-filter=AMT', '--name-only', '-z', parent, candidateSha, '--').split('\0');
+    const tierLedger = tierLedgerRows(config, read(entrySha, TIER_LEDGER_PATH));
     const recordState = (key) => {
+      // A reference document need not name a batch, so only its presence in the candidate is checked. A path outside the repository is the reviewer's.
+      const files = DOCS[key] ? [] : (tierLedger.find((row) => row.k === key)?.files ?? []).filter((file) => !file.startsWith('/'));
+      if (files.length && !['master_plan', 'task_lists', 'memory'].includes(key)) {
+        return changedPaths.some((path) => files.some((file) => path === file || path.endsWith(`/${file}`) || (file.endsWith('/') && path.startsWith(file)))) ? 'own' : 'unchanged';
+      }
       const known = key === 'master_plan' ? MASTER_PLAN_PATH : DOCS[key]?.path;
       if (!known && key !== 'task_lists') return null;
       const paths = changedPaths.filter((path) => known ? path === known : TASK_LIST.test(path));
@@ -199,6 +206,7 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
       auditPresent: findGlobDoc(batch, 'pre_audit', scopeNames).length > 0,
       recordState,
       contradictions,
+      tierLedger,
     }));
     const issueText = issues.length ? git('show', `${parent}:${DOCS.running_issues.path}`) : '';
     for (const { number, record } of issues) {

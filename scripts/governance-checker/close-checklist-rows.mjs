@@ -1,5 +1,28 @@
 // Shared row definitions for the printable checklist and combined-close preview.
-export function governanceChecklistRows(C, { batch, changeClass, planTable, planGrade, combined = false, hasOpenDeclaration = false, inMasterPlan = true }) {
+export const TIER_LEDGER_PATH = '.claude/skills/workflow-10-governance/SKILL.md';
+export const COMBINED_HEADER = '| document | where | status | why | graded by | verdict (✅ what changed / N/A: fact about this diff / BLOCKED: reference) |';
+
+// Tier-ledger rows whose document is not a path in config DOCS.
+const NAMED_ROWS = [
+  [/^the batch SCOPE$/, 'scope'], [/^the batch PRE_AUDIT$/, 'pre_audit'], [/^the COMPLETION_REPORT$/, 'completion_report'],
+  [/SPRINT_TO_LIVE_PLAN\.md$/, 'sprint_plan'], [/^MASTER_PLAN\.md$/, 'master_plan'], [/^shared MEMORY\.md/, 'memory'],
+  [/^THE FOUR SESSION TASK LISTS$/, 'task_lists'], [/^Langston.s .*MEMORY\.md$/, 'langston_memory'], [/^the Observation column/, 'observation_column'],
+];
+
+// The tier ledger is the only document list. Read its rows from the skill rather than keeping a second list here.
+export function tierLedgerRows(C, text) {
+  const rows = text.split(/\r?\n/).filter((line) => /^\| \*\*T[12]\*\* \|/.test(line)).map((line) => {
+    const [tier, document, when] = line.slice(1, -1).split(/(?<!\\)\|/).map((cell) => cell.trim());
+    const name = document.replace(/[*`★]/g, '').split(' — ')[0].trim();
+    const path = Object.entries(C.DOCS).find(([, doc]) => doc.path?.split('/').at(-1) === name)?.[0];
+    const k = path ?? NAMED_ROWS.find(([pattern]) => pattern.test(name))?.[1] ?? name.toLowerCase().replace(/\.md\b/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+    return { k, tier: tier.replace(/\*/g, ''), name, when, files: [...document.matchAll(/`([^`]+(?:\.md|\/))`/g)].map(([, file]) => file) };
+  });
+  if (!rows.length || new Set(rows.map((row) => row.k)).size !== rows.length) throw new Error(`the tier ledger in ${TIER_LEDGER_PATH} is missing or repeats a document`);
+  return rows;
+}
+
+export function governanceChecklistRows(C, { batch, changeClass, planTable, planGrade, combined = false, hasOpenDeclaration = false, inMasterPlan = true, tierLedger = [] }) {
   const { required, conditional } = C.CLASS_DOCSET[changeClass];
   const rows = [];
   const where = (k) => { const d = C.DOCS[k]; return d ? (d.path || `${d.dir}/ (file named for the batch)`) : k; };
@@ -19,6 +42,11 @@ export function governanceChecklistRows(C, { batch, changeClass, planTable, plan
   rows.push({ k: 'master_plan', where: '1-system-manual/MASTER_PLAN.md (the batch\'s item: status)', status: combined && !inMasterPlan ? 'N/A' : 'REQUIRED', why: combined && !inMasterPlan ? 'the batch has no item in MASTER_PLAN.md at entry' : 'the one order of work (KD-218)', grade: 'ungraded: reviewer' });
   for (const k of conditional) if (!(planTable && k === 'phase_19_plan')) add(k, 'CONDITIONAL', 'judge it: updated, or N/A with the reason', 'ungraded: reviewer');
   rows.push({ k: 'governance_exceptions', where: '1-system-manual/GOVERNANCE_EXCEPTIONS.md (a declared-open row)', status: combined && hasOpenDeclaration ? 'REQUIRED' : 'CONDITIONAL', why: 'only if the batch enters OBSERVATION on a progress report: the completion glob cannot match a *_PROGRESS_REPORT.md, so only the open row suspends the deadline', grade: 'ungraded: reviewer' });
+  if (combined) for (const { k, tier, name, when } of tierLedger) {
+    const status = k === 'langston_memory' ? 'REQUIRED' : 'CONDITIONAL';
+    const trigger = when.length > 160 ? `${when.slice(0, 160).replace(/\\?\|?[^\s]*$/, '').trim()} …` : when;
+    if (!rows.some((r) => r.k === k)) rows.push({ k, where: name, status, why: `${tier}: ${trigger.replace(/[*`]/g, '')}`, grade: 'ungraded: reviewer' });
+  }
   return rows;
 }
 

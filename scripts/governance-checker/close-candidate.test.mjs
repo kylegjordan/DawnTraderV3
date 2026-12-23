@@ -1,16 +1,19 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { inspectCloseCandidate } from './close-candidate.mjs';
-import { governanceChecklistRows } from './close-checklist-rows.mjs';
+import { ledgerRowInText } from './checker.mjs';
+import { COMBINED_HEADER, governanceChecklistRows, TIER_LEDGER_PATH, tierLedgerRows } from './close-checklist-rows.mjs';
 import { inspectCloseLedger } from './close-ledger.mjs';
 import * as config from './config.mjs';
 import { DOCS, PLAN_LINE } from './config.mjs';
 
 const TASK_LIST = '1-system-manual/CC_A_SESSION_TASK_LIST.md';
+const TIER_LEDGER = readFileSync(new URL(`../../${TIER_LEDGER_PATH}`, import.meta.url), 'utf8');
+const tierLedger = tierLedgerRows(config, TIER_LEDGER);
 
 test('one candidate owns the planned close and its records', (t) => {
   const repo = mkdtempSync(join(tmpdir(), 'close-candidate-'));
@@ -59,6 +62,7 @@ test('one candidate owns the planned close and its records', (t) => {
   writePlan([sprintRow('B-XX', 'STEP 8', '—')]);
   writeCatalog('—', '—');
   writeExceptions();
+  write(TIER_LEDGER_PATH, TIER_LEDGER);
   write(`${DOCS.completion_report.dir}/B_YY_COMPLETION_REPORT.md`, '# Unrelated complete report');
   write(progressPath, '# Prior progress report');
   const entry = commit('Independent close entry');
@@ -215,7 +219,7 @@ test('one candidate owns the planned close and its records', (t) => {
   ]);
 
   git('reset', '--hard', hotfixEntry);
-  const checklist = governanceChecklistRows(config, { batch: 'B-XX', changeClass: 'hotfix', combined: true, inMasterPlan: false });
+  const checklist = governanceChecklistRows(config, { batch: 'B-XX', changeClass: 'hotfix', combined: true, inMasterPlan: false, tierLedger });
   git('rm', '-q', '--', progressPath);
   write(`${DOCS.completion_report.dir}/${note}`, closeReport(checklist));
   writeCatalog(note, '—');
@@ -240,11 +244,11 @@ test('one candidate owns the planned close and its records', (t) => {
 });
 
 function closeReport(rows, verdictFor = (row) => row.status === 'REQUIRED'
-  ? `updated ${row.k} evidence`
+  ? `✅ ${row.k} evidence`
   : 'N/A: this diff has no related change') {
   return [
     '# Completion artifact',
-    '| document | where | status | why | graded by | verdict (updated <sha> / N/A: reason) |',
+    COMBINED_HEADER,
     '|---|---|---|---|---|---|',
     ...rows.map((row) => `| ${row.k} | ${row.where} | ${row.status} | review basis | reviewer | ${verdictFor(row)} |`),
   ].join('\n');
@@ -255,10 +259,10 @@ for (const changeClass of ['architecture', 'non_architecture', 'sub_batch', 'hot
     const batch = changeClass === 'sub_batch' ? 'P19-B8.5a' : 'B-XX';
     const planTable = changeClass === 'hotfix' ? undefined : '4. Sprint';
     const hasOpenDeclaration = changeClass === 'architecture';
-    const rows = governanceChecklistRows(config, { batch, changeClass, planTable, hasOpenDeclaration, combined: true });
+    const rows = governanceChecklistRows(config, { batch, changeClass, planTable, hasOpenDeclaration, combined: true, tierLedger });
     const run = (report, overrides) => inspectCloseLedger({
       report, batch, changeClass, planTable, hasOpenDeclaration, scopePresent: true, auditPresent: true,
-      inMasterPlan: true, recordState: () => 'own',
+      inMasterPlan: true, recordState: () => 'own', tierLedger,
       ...overrides,
     });
     const required = {
@@ -270,6 +274,15 @@ for (const changeClass of ['architecture', 'non_architecture', 'sub_batch', 'hot
     assert.equal(rows.find((row) => row.k === required).status, 'REQUIRED');
     assert.deepEqual(run(closeReport(rows)), []);
     assert.deepEqual(run(closeReport(rows.filter((row) => row.k !== required))), [`ledger: missing ${required} row`]);
+    // Every document in the tier ledger gets a row, including those the governance checker does not grade.
+    for (const { k } of tierLedger) assert.ok(rows.some((row) => row.k === k), k);
+    assert.deepEqual(run(closeReport(rows.filter((row) => row.k !== 'storage_policy'))), ['ledger: missing storage_policy row']);
+    assert.deepEqual(run(closeReport(rows, (row) => row.k === 'storage_policy' ? '✅ retention' : row.status === 'REQUIRED' ? '✅ done' : 'N/A: no related change'),
+      { recordState: (key) => key === 'storage_policy' ? 'unchanged' : 'own' }), ['ledger: storage_policy has no change in the close candidate']);
+    // The live checker reads the same table once the report is on the shared branch.
+    assert.equal(ledgerRowInText(closeReport(rows), config.LEDGER_ROWS.task_lists), true);
+    assert.equal(ledgerRowInText(closeReport(rows.filter((row) => row.k !== 'task_lists')), config.LEDGER_ROWS.task_lists), false);
+    assert.equal(ledgerRowInText(closeReport(rows, () => 'N/A: no related change'), config.LEDGER_ROWS.task_lists), false);
     assert.ok(run(closeReport(rows, () => 'N/A: no related change')).includes(`ledger: ${required} cannot be marked N/A`));
     assert.ok(run(closeReport(rows, () => 'BLOCKED — missing receipt')).includes(`ledger: ${required} remains blocked`));
     assert.deepEqual(run(closeReport(rows), { recordState: (key) => key === required ? 'other' : 'own' }),

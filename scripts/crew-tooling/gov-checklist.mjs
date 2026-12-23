@@ -13,7 +13,7 @@ import { mkdtempSync, mkdirSync, chmodSync, writeFileSync, rmSync } from 'node:f
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { closeDeclarationRows, governanceChecklistRows } from '../governance-checker/close-checklist-rows.mjs';
+import { closeDeclarationRows, COMBINED_HEADER, governanceChecklistRows, TIER_LEDGER_PATH, tierLedgerRows } from '../governance-checker/close-checklist-rows.mjs';
 
 const a = process.argv.slice(2);
 const bid = a.find((x, i) => !x.startsWith('--') && !['--ref', '--class'].includes(a[i - 1]));
@@ -66,21 +66,22 @@ if (sprint) planGrade = /^[45]\./.test(table) ? 'checker: plan-line alert at clo
 const both = set.required.filter((k) => set.conditional.includes(k));
 if (both.length) console.error('FLAG: ' + both.join(', ') + ' listed as both required and conditional for ' + cls + ' at ' + ref + '; shown as REQUIRED');
 const combined = a.includes('--combined');
-let hasOpenDeclaration = false, inMasterPlan = true;
+let hasOpenDeclaration = false, inMasterPlan = true, tierLedger = [];
 if (combined) {
   try {
     const text = git('show', `${sha}:1-system-manual/GOVERNANCE_EXCEPTIONS.md`);
     hasOpenDeclaration = closeDeclarationRows(text, bid).some((row) => row.type === 'open');
     inMasterPlan = fileRe.test(git('show', `${sha}:1-system-manual/MASTER_PLAN.md`));
+    tierLedger = tierLedgerRows(C, git('show', `${sha}:${TIER_LEDGER_PATH}`));
   } catch (e) {
-    die(`cannot read the open declarations or the master plan at ${ref}: ${e.message.split('\n')[0]}`);
+    die(`cannot read the open declarations, the master plan or the tier ledger at ${ref}: ${e.message.split('\n')[0]}`);
   }
 }
-const rows = governanceChecklistRows(C, { batch: bid, changeClass: cls, planTable: sprint ? table : '', planGrade, combined, hasOpenDeclaration, inMasterPlan });
+const rows = governanceChecklistRows(C, { batch: bid, changeClass: cls, planTable: sprint ? table : '', planGrade, combined, hasOpenDeclaration, inMasterPlan, tierLedger });
 
 console.log(`# Governance checklist — ${bid}`);
 console.log(`ref ${ref} = ${sha} · checker table read at that ref · class ${cls} (${clsNote})${sprint ? ' · sprint row' : ''}\n`);
-console.log('| document | where | status | why | graded by | verdict (updated <sha> / N/A: reason) |');
+console.log(combined ? COMBINED_HEADER : '| document | where | status | why | graded by | verdict (updated <sha> / N/A: reason) |');
 console.log('|---|---|---|---|---|---|');
 for (const r of rows) console.log(`| ${r.k} | ${r.where} | ${r.status} | ${r.why} | ${r.grade} | |`);
 console.log('\nThis list removes OMISSION, not mis-marking: nothing stops an N/A typed into a REQUIRED row. Rows graded by the checker alert at the ref; ungraded rows rest on the reviewer.');

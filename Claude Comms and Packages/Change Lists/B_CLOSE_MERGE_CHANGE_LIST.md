@@ -48,11 +48,46 @@ Langston's queue sends a close request to the verification lane. Before this cha
 
 `plan-sync-check.mjs` already reads both "of 11" and "of 10" positions. Alert and board receipts stay with the reviewer because a Git candidate cannot prove that a service record changed.
 
+## Self-review corrections
+
+The read of the combined step against both reference files found these faults. All are corrected.
+
+- **The live checker could not read the combined checklist.** It looks for a task-list row whose first cell is `T1` with a `✅` verdict. The combined checklist keys its rows by document and asked for "updated <sha>", so every combined close would have raised a false missing-row alert. The checker now also accepts the row key `task_lists`, and the combined checklist asks for `✅ what changed`, `N/A: fact about this diff` or `BLOCKED: reference`. A commit cannot quote its own sha, so that request is gone.
+- **The combined checklist listed 18 documents, and the tier ledger lists more.** It now reads its rows from the tier ledger in `workflow-10-governance` at the entry revision. Leaving out a row, such as the storage policy, is refused. A `✅` on one of these reference documents needs that file in the candidate.
+- **The procedure left out duties**: checking stated numbers against live values, posting the whole checklist in the session, the board moves, Langston's memory, exact CI on the pushed candidate before review, and what to do when the shared branch moves. They are now in the step.
+- **The ordinary checklist is unchanged.** Its output for this batch is identical at `fbb0664fe` and in this version, apart from the revision line.
+
+CI on `fbae2b3f3` was red on three repository guards: an excluded-path pattern read as a deleted-file reference, a mutation count of 9 that is now 11, and an unregistered test harness. `fbb0664fe` corrects them.
+
+## Citations into the two reference files
+
+`skill-cites.mjs --check` from `8050e3206` to `fbb0664fe` counts 170 citations before and 170 after. None points at different text, none disappeared and none is new. The later edits to both files stay on their heading line, and neither file changed length.
+
+The eight Step 11 citations that point past the end of the file were read against their original text. Four are entries in the Workflow Improve move ledger that list other sites as already stale. The other four are one citation each in the Step 1 verdicts (two), the Workflow Improve pre-audit and the Token Burn Cut pre-audit. Three of them read the text they describe at the commit that wrote them. The fourth, line 87 in the Step 1 verdicts, was already a blank line. This batch leaves all eight as filed.
+
+Limit: the short name `workflow-10` now matches two folders. The citation tool resolves it to `workflow-10-governance`, which is correct for every existing citation, but only because that name sorts last.
+
+## Switch-over manifest
+
+Nothing below takes effect while it is on the review branch. The previous version of each file is the rollback.
+
+| Paths | Takes effect |
+|---|---|
+| `CLAUDE.md`, `CONDUCT.md`, `AGENTS.md`, `1-system-manual/PM_CLAUDE_RULES.md`, `1-system-manual/WORKFLOW_SHARED_CONTRACT.md`, `1-system-manual/DELIVERY_BOARD_PROTOCOL.md` | when each session pulls the activation commit |
+| `.claude/skills/` files: `workflow-10-close` (new), `workflow-10-governance`, `workflow-11-completion`, `workflow-hotfix`, `pm-governance-compliance`, `pm-scribe`, `pm-transition-to-codex` | text at the pull; a new skill's trigger at that session's next start |
+| `scripts/crew-tooling/gov-checklist.mjs`, `scripts/pm/plan-sync-check.mjs`, `scripts/governance-checker/close-*.mjs` | at the pull; run by hand |
+| `scripts/governance-checker/checker.mjs`, `config.mjs` | installed copy on Helsinki (`governance-checker.service`, every 30 minutes). Install with the activation commit, or the checker's own drift check reports a stale copy |
+| `comms-infra/discord/langston_queue.py` | installed copy on Helsinki; needs a restart of his bridge while his queue is empty |
+| `comms-infra/langston/LANGSTON_CLAUDE.md` | installed copy, `/home/langston/CLAUDE.md` |
+| `comms-infra/codex/AGENTS.md` | installed copy, `/home/coltrane/.codex/AGENTS.md`; reconcile its existing differences first |
+| `.github/workflows/ci.yml`, `mutation-anchor-manifest.json`, `mutate_langston_lanes.py`, `test_langston_lanes.py`, `close-candidate.test.mjs`, `close-records.test.mjs` | tests; on the branch that carries them |
+
 ## Remaining work for the review candidate
 
 | Surface | Required change and verification |
 |---|---|
-| Close procedure | Partial, parked and converted closes are covered above. The full Step 4 review still has to read the combined step against both reference files. |
+| Close procedure | The combined step has been read against both reference files. Langston reviews it at Step 4. |
+| False `N/A` verdicts | Only the deletion log and the issues ledger have an automatic trigger. Every other conditional row rests with the reviewer. |
 | Alert and observation receipts | Reviewer check at each close, against the alert queue and the owner's evidence. |
 | Installed copies | At activation, install the queue change on the Helsinki box and both reviewers' instruction files. Coltrane's installed file differs from its source and must be reconciled first. Convert open positions from "of 11" to "of 10" with each owner. |
 | Release and measurement | Obtain Step 4 peer review and exact CI. Keep the existing procedure authoritative through the agreed trim-only measurement. Record the approved activation revision and time. Use `B_CLOSE_MERGE_TIMING.md` to count elapsed time, review rounds and rework in both cohorts. |

@@ -5,29 +5,50 @@ description: STEP 10 ONLY of the DawnTrader batch workflow - the Close. Use when
 
 # STEP 10 — CLOSE
 
-Use the workflow named by the recorded KD-243 activation revision and time. An open batch whose close began under the earlier procedure retains its recorded entry and return point until its owner and reviewer verify the conversion. The earlier workflow remains authoritative through the Workflow Trim measurement.
+**Ends when:** the reviewer has confirmed one exact commit, that commit is on the shared branch with green CI, and the card is in `Complete`. Kyle does not acknowledge a close.
+
+**Which workflow applies.** `MASTER_PLAN.md`'s B-CLOSE-MERGE item records the activation commit and time. A batch whose close began before that time finishes under the earlier Steps 10 and 11, or converts once its owner and reviewer agree.
 
 ## Reference text
 
 Two files keep the detail this step uses. They are not separate steps.
 
-- `workflow-10-governance`: the tier ledger, when each document applies, the progress report and the declared `open` row, and Langston's memory update.
-- `workflow-11-completion`: what the report contains, the scaffolding declaration, numeric deltas and placed homes for deferrals.
+- `workflow-10-governance`: the tier ledger, when each document applies, the progress report and the declared `open` row, checking stated numbers against live values, and how to write Langston's memory.
+- `workflow-11-completion`: what the report contains, converting a progress report, the scaffolding declaration, numeric deltas and placed homes for deferrals.
 
 A batch that must wait for data does not close. Write its progress report and declared `open` row, move the card to `Observation`, and return here when the data is in and a decision has been taken.
 
 ## Prepare one close candidate
 
-1. Record the batch, declared class, entry revision and UTC time before editing the close. Identify its authoritative plan row, applicable governance records, open issues, alerts and observations. Record the expected absence of a plan row for an authorized hotfix without one.
-2. Generate the existing governance checklist at the pinned revision with `gov-checklist.mjs <batch> --ref <entry> --combined` and fill it once in the completion artifact. Retain the table header and row keys. Use the declared class, tier ledger and each conditional trigger. Mark applicable records updated with evidence. Give a source for each inapplicable row. An unresolved `BLOCKED` or unsupported `N/A` leaves the batch open with an owner and return point. Apply the hotfix requirements for the changes register, Batch Catalog and short completion note.
-3. Give every scope objective a result and a source. State partial, failed and deferred results explicitly, with a named owner, plan placement, closing condition and failure condition for every agreed onward item. Convert an existing progress report in place, preserving the original criteria, observed results and the decision taken. Update live references to the new report in the same commit.
-4. Prepare the completion artifact and all applicable governance, plan, task-list and exception changes in one candidate commit. The candidate must refer to the report or note and carry the expected retirement or named onward disposition for every record that was independently open at entry. Reconcile operational records against their owner evidence. Where the alert protocol requires publishing the retirement before resolving a backstop, record that ordered action with its due verification and verify the terminal receipt after publication. An alert link alone does not establish a resolution.
-5. Run `close-candidate.mjs --combined --batch <batch> --entry <entry> --candidate <candidate>`. It checks coverage, same-commit changes in this batch's own records, the registered criterion of a converted progress report and links to its former name. Inspect the target record when multiple batches share a file, and verify issue, alert and observation receipts separately. Verify objectives against their evidence and exact CI by job. Apply the fresh-reader rule in `WORKFLOW_SHARED_CONTRACT.md` §1 and move the board using §2.
+1. **Record the entry.** Pull, then note the batch, its declared class, the UTC time and the 40-character sha of the shared branch. That sha is the *entry*. Post them on Discord as the timing receipt before the first close edit. Move the card to `Governance`. List what is open against the batch now: its plan row, issues, alerts, observations and any declared `open` row. An authorized hotfix may have no plan row; say so.
+2. **Generate the checklist.** Run `node scripts/crew-tooling/gov-checklist.mjs <batch> --ref <entry> --combined`. It prints one row for every document in the tier ledger. Paste it into the report and keep its header, row keys and row count.
+3. **Update every document that applies.** Re-open each one and confirm this batch's content is there. Where a document states a number about something the batch touched, check it against the live value and correct whichever is wrong.
+4. **Fill every row** with one of three verdicts and one line:
+   - `✅ <what changed>`. A commit cannot quote its own sha, so name the change.
+   - `N/A: <a fact about this batch's diff>`. A required row cannot take `N/A`; if it truly does not apply, the class is wrong.
+   - `BLOCKED: <issue, alert or sha that holds it>`. The batch then stays open, with an owner and a return point.
+5. **Write the report.** Save it as `<BATCH_ID>_COMPLETION_REPORT.md` in `Claude Comms and Packages/Batch Completion/`, or `<BATCH_ID>_COMPLETION_NOTE.md` for a hotfix. The filled checklist is its list of governance files changed. Give every scope objective a result and its evidence. State partial, failed and deferred results at the top, each with an owner, a place in the plan, a closing condition and a failure condition. If a progress report exists, rename that file, keep its registered criterion word for word, add the result and the decision taken, and update every live reference to the old name.
+6. **Make one commit.** It holds the report, every applicable document, the plan row, the task list, the retired `open` row, and your own memory file with the batch closed. Langston's memory lives outside the repository: write it through `langston-memory-write` in the same turn.
+7. **Check it.** Run `node scripts/governance-checker/close-candidate.mjs --combined --batch <batch> --entry <entry> --candidate <sha>`, and correct what it refuses.
+8. **Push it to a topic branch**, `migration/<name>`, so the reviewer can read it and all four CI jobs run on that exact sha. Read the jobs by name.
+9. **Post the filled checklist in the session**, whole, `N/A` rows included. Kyle reads the shape of that column.
+
+Before sending it, re-check each objective marked met against its evidence, and apply the fresh-reader rule in `WORKFLOW_SHARED_CONTRACT.md` §1.
 
 ## One reviewer check
 
-- **Obligations.** The filled checklist matches the declared class and actual triggers. Applicable updates belong to this candidate. Evidence supports the report and any onward item.
-- **Plan.** The independently registered row is present with the proper terminal status and completion artifact. Any authorized absence and historical references have a verified disposition.
-- **Open records.** Reconcile each issue, alert and observation against independent evidence. The candidate retires the relevant records together or names the approved return or onward disposition. Confirm any protocol-ordered receipt before claiming that record is closed.
+Set **Blocked on = Langston** and send him the candidate sha, the entry sha, the class, the check's output and the CI run. The on-duty reviewer checks three things:
 
-Review the exact candidate revision. Correct a refused or incomplete candidate while the batch remains open. After confirmation and shared publication, read back the close and operational receipts, record the UTC close time and move the card to Complete. Post the batch completion report and update the CURRENT POSITION at the same boundary. Kyle’s acknowledgement is unnecessary for a reviewed close.
+- **Obligations.** The filled checklist matches the declared class and what the diff did. Each claimed update is in this candidate, in this batch's own record. The evidence supports the report.
+- **Plan.** The registered row is closed and names the report. An authorized absence is explained.
+- **Open records.** Every issue, alert and observation open at entry is closed with evidence or has a named onward home. The check cannot see alerts, the board, or either memory row, so the reviewer reads those.
+
+If he refuses it, correct it while the batch stays open and send the new sha.
+
+## Publish and finish
+
+1. Bring the confirmed commit onto the shared branch. If the branch moved, rebase, run the check again and compare the two diffs. Send it back to the reviewer if the diff changed.
+2. Confirm CI is green on the shared sha.
+3. If an alert may be resolved only after its replacement record is published, resolve it now and confirm the alert queue shows it resolved.
+4. Record the UTC close time, copy your memory file to its outside location, and move the card to `Complete`. The board rules are in `WORKFLOW_SHARED_CONTRACT.md` §2.
+5. Report to Kyle with the `# 🟩 BATCH COMPLETE` block in `CONDUCT.md` §6. Name every document updated by its real name.

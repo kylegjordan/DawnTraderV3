@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { inspectCloseCandidate } from './close-candidate.mjs';
-import { governanceChecklistRows } from './close-checklist-rows.mjs';
+import { COMBINED_HEADER, governanceChecklistRows, TIER_LEDGER_PATH, tierLedgerRows } from './close-checklist-rows.mjs';
 import { criterionLines, openIssuesHomedAt, recordChange } from './close-records.mjs';
 import * as config from './config.mjs';
 
 const { DOCS, PLAN_LINE } = config;
+const TIER_LEDGER = readFileSync(new URL(`../../${TIER_LEDGER_PATH}`, import.meta.url), 'utf8');
+const tierLedger = tierLedgerRows(config, TIER_LEDGER);
 
 // Build the -U0 hunk header for one run of added lines.
 const change = (key, batch, lines, first, last = first) => recordChange({
@@ -81,16 +83,16 @@ test('the combined close checks records, deleted code and open issues', (t) => {
   const issue = (home) => `### #11 OPEN — fixture\nHOME: ${home}, owner CC-A`;
   write({
     [PLAN_LINE.path]: plan('STEP 8', '—'), [DOCS.batch_catalog.path]: catalog('—'), [DOCS.phase_history.path]: history('open', 'open'),
-    [DOCS.running_issues.path]: issue('B-YY'), '1-system-manual/GOVERNANCE_EXCEPTIONS.md': '# Exceptions',
+    [DOCS.running_issues.path]: issue('B-YY'), '1-system-manual/GOVERNANCE_EXCEPTIONS.md': '# Exceptions', [TIER_LEDGER_PATH]: TIER_LEDGER,
     [master]: '1. `B-XX` open\n2. `B-YY` open', [taskList]: 'B-XX open',
     [`${DOCS.scope.dir}/B_XX_SCOPE.md`]: 'change-class: non_architecture', [`${DOCS.scope.dir}/B_XX_PRE_AUDIT.md`]: 'audit',
     [`${DOCS.completion_report.dir}/B_YY_COMPLETION_REPORT.md`]: 'control', 'server/old.ts': 'legacy',
   });
   const entry = commit('Independent close entry');
 
-  const rows = governanceChecklistRows(config, { batch: 'B-XX', changeClass: 'non_architecture', planTable: '4. Sprint', combined: true });
-  const ledger = (updated = []) => ['| document | where | status | why | graded by | verdict (updated <sha> / N/A: reason) |', '|---|---|---|---|---|---|',
-    ...rows.map((row) => `| ${row.k} | — | ${row.status} | — | — | ${row.status === 'REQUIRED' || updated.includes(row.k) ? 'updated here' : 'N/A: no related change'} |`)].join('\n');
+  const rows = governanceChecklistRows(config, { batch: 'B-XX', changeClass: 'non_architecture', planTable: '4. Sprint', combined: true, tierLedger });
+  const ledger = (updated = []) => [COMBINED_HEADER, '|---|---|---|---|---|---|',
+    ...rows.map((row) => `| ${row.k} | — | ${row.status} | — | — | ${row.status === 'REQUIRED' || updated.includes(row.k) ? '✅ here' : 'N/A: no related change'} |`)].join('\n');
   const close = (overrides = {}, updated) => {
     write({
       [PLAN_LINE.path]: plan('DONE', report), [DOCS.batch_catalog.path]: catalog(report), [DOCS.phase_history.path]: history('open', 'closed'),
@@ -142,7 +144,7 @@ test('the combined close checks records, deleted code and open issues', (t) => {
     [DOCS.system_manual.path]: 'Feeds: see `B_XX_PROGRESS_REPORT.md`.',
   });
   commit('B-XX enter observation');
-  const declared = governanceChecklistRows(config, { batch: 'B-XX', changeClass: 'non_architecture', planTable: '4. Sprint', combined: true, hasOpenDeclaration: true });
+  const declared = governanceChecklistRows(config, { batch: 'B-XX', changeClass: 'non_architecture', planTable: '4. Sprint', combined: true, hasOpenDeclaration: true, tierLedger });
   rows.splice(0, rows.length, ...declared);
   const parked = close({ [PLAN_LINE.path]: plan('DONE', report, ['| B-XX | CC-A | 30 closes | B_XX_PROGRESS_REPORT.md |']) });
   for (const error of ['report: a matching progress report remains at close', 'plan: the batch still has an active §5 observation row', 'exceptions: a declaration remains open at close']) {

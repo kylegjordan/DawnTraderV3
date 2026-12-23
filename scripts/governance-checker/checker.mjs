@@ -234,6 +234,7 @@ export function completionReportCommitTime(batchId) {
 //   PASS iff the FIRST verdict cell does not begin with ❌ AND some verdict cell has a segment (split on / · , ;)
 //   beginning with ✅. r4: the T1 marker must be the FIRST cell; the excluded name cell must sit in the document
 //   position (cell 0 or 1); ★/⭐ are stripped; names match on text with * and ` removed.
+//   B-CLOSE-MERGE: the combined-close checklist keys its rows by document, so a first cell equal to `spec.row` counts as the tier marker.
 //   ⇒ `✅ mine / N/A ×3`, `N/A ×3 / ✅ mine`, and `N/A for CC-B | ✅ mine` PASS;
 //   ⇒ `❌ | ✅ (note)`, `❌ not done (should be ✅)`, `N/A — not ✅ yet`, `⚠️ ✅ partial` FAIL (⚠️ is not a token);
 //   ⇒ prose, an objectives row, the skill's template row left empty, and a row inside a fence FAIL.
@@ -268,7 +269,7 @@ export function ledgerRowInText(text, spec) {
     const rawCells = lead ? body.split('|').slice(1) : body.split('|');
     const cells = rawCells.map((c) => c.replace(/[*`_\[\]★⭐]/g, '').trim());
     // r4: the tier marker must be the FIRST cell — `T1` at the start of a notes cell does not make a row a ledger row.
-    if (!TIER_CELL.test(cells[0] || '')) continue;
+    if (!TIER_CELL.test(cells[0] || '') && nameText(rawCells[0]).trim() !== spec.row) continue;
     // r4: only a naming cell in the DOCUMENT position (cell 0 merged with the tier, or cell 1) is excluded from the
     // verdicts; a verdict cell further right that mentions a list's filename still counts.
     const nameIdx = rawCells.findIndex((c) => spec.names.test(nameText(c)));

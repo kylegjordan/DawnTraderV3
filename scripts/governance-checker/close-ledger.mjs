@@ -1,7 +1,6 @@
-import { governanceChecklistRows } from './close-checklist-rows.mjs';
+import { COMBINED_HEADER, governanceChecklistRows } from './close-checklist-rows.mjs';
 import * as config from './config.mjs';
 
-const HEADER = '| document | where | status | why | graded by | verdict (updated <sha> / N/A: reason) |';
 const SEPARATOR = '|---|---|---|---|---|---|';
 
 // Find the filled table in the report itself. A displayed example does not count.
@@ -21,7 +20,7 @@ function ledgerTables(report) {
       table = null;
       continue;
     }
-    if (line === HEADER) {
+    if (line === COMBINED_HEADER) {
       table = [];
       tables.push(table);
     } else if (table && line.startsWith('|') && line.endsWith('|')) {
@@ -36,14 +35,14 @@ function ledgerTables(report) {
 // `recordState(key)` returns 'own', 'other' or 'unchanged' for a shared document, or null when the preview cannot read one.
 // `contradictions` maps a row to the reason this batch cannot mark it N/A.
 export function inspectCloseLedger({
-  batch, changeClass, planTable, hasOpenDeclaration, inMasterPlan, report, scopePresent, auditPresent, recordState, contradictions = {},
+  batch, changeClass, planTable, hasOpenDeclaration, inMasterPlan, report, scopePresent, auditPresent, recordState, contradictions = {}, tierLedger = [],
 }) {
   const tables = ledgerTables(report);
   if (tables.length !== 1 || tables[0][0] !== SEPARATOR) {
     return ['ledger: expected one filled governance checklist in the completion artifact'];
   }
   const expected = new Map(governanceChecklistRows(config, {
-    batch, changeClass, planTable, combined: true, hasOpenDeclaration, inMasterPlan,
+    batch, changeClass, planTable, combined: true, hasOpenDeclaration, inMasterPlan, tierLedger,
   }).map((row) => [row.k, row.status]));
 
   const errors = [];
@@ -71,7 +70,7 @@ export function inspectCloseLedger({
       }
       continue;
     }
-    if (!/^(?:updated\s+|✅\s+)\S/i.test(verdict) || obligation === 'N/A') {
+    if (!/^✅\s+\S/.test(verdict) || obligation === 'N/A') {
       errors.push(`ledger: ${key} needs a supported verdict`);
       continue;
     }

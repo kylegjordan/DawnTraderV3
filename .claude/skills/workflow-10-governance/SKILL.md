@@ -3,7 +3,7 @@ name: workflow-10-governance
 description: REFERENCE ONLY for the DawnTrader close - the tier ledger, when each governance document applies, and the progress-report rules. Opened from workflow-10-close. NOT a step of its own.
 ---
 
-# STEP 10 REFERENCE — GOVERNANCE UPDATES (the step is `workflow-10-close`; where a line below names Step 11, read the completion report within the same close)
+# STEP 10 REFERENCE — GOVERNANCE UPDATES (the step is `workflow-10-close`, which wins wherever the two differ; where a line below names Step 11, read the completion report within the same close; the ledger is filled once, as the generated checklist in that report, then posted whole in the session)
 
 **Ends when:** every applicable Tier-1 and Tier-2 document has landed its CONTENT update.
 
