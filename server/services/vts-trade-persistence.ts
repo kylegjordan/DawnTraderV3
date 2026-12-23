@@ -243,11 +243,15 @@ export async function insertOpenTrade(trade: OpenVirtualTradeRecord, policy: Vts
  * zero rows). The entry price + reserved maker fee were written at placement and
  * do not change on fill (the fill IS the resting limit — every maker writer, the maker twin
  * included since `8a-P4c` 3b, sets entryPrice to its limit).
+ * B-EXCURSION-RECORD P11 (row 104, Langston Step-2 ruling 4): `filled_at` is the durable fill time the excursion record
+ * starts a resting maker entry's life from. Write-only — no decision code reads it; older rows have none and the record
+ * estimates theirs from the bars, labelled `bar_through_limit`.
  */
 export async function markPendingMakerFilled(tradeId: string): Promise<void> {
   await db.execute(sql`
     UPDATE vts_open_trades
        SET state = 'open',
+           filled_at = NOW(),
            updated_at = NOW()
      WHERE id = ${tradeId}
        AND state = 'pending'

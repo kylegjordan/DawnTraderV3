@@ -112,6 +112,11 @@ await waitForDatabase('xStock universe load', bootWaitDeps);
   const { registerXstockUniverseCron } = await import('./services/xstock-universe-cron.js');
   await registerXstockUniverseCron();
 
+  // B-EXCURSION-RECORD (row 104) P5: the hourly excursion record job — reads closed trades on both lanes after the
+  // fact and writes trade_excursion_record. Nothing that decides reads that table (pre-audit §8).
+  const { registerExcursionRecordCron } = await import('./services/excursion/excursion-cron.js');
+  await registerExcursionRecordCron();
+
   // P19-B5c (#86): start the continuous Q-D (quote-depth) friction probe cron —
   // an always-on every-~5-min sweep that records per-symbol on-venue spread +
   // top-of-book depth + freshness into `xstock_qd_probe_history` (capture-only;
