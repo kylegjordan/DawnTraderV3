@@ -1,0 +1,81 @@
+# #686 first transition: rehearsal record (OLD, 2026-12-23, off staging)
+
+Companion to `P19_B_FEEVIABILITY_686_FIRST_TRANSITION_OLD_PROCEDURE.md` §5. **Run before the procedure's own review by Langston is back**, so any change he asks for re-runs the affected case. Refs: incumbent `bf656884c`, target `cb572666b8526b8cb81b48d6fb9374c825a29246`, fallback `5a7f8cb1e4116e6e909c45978f9421ac3c88e2c2`. Nothing here touched staging except two read-only file reads (dt-deploy's check, the nginx site file).
+
+**Expected results were the ones written in procedure §5 before the run.** The harness sources are committed beside this file under `686_rehearsal/` (`rehearse.ts` expects the module at `server/core/archival/` and the stub at `server/config/canonical-regime-strategy-map.ts`; it was bundled with esbuild and run with node) so each case can be re-run.
+
+## Summary
+
+| case | result | where it ran |
+|---|---|---|
+| 1 refusal while dirty, restore clears it | **PASS** | throwaway clone on the laptop; the predicate compared with the installed tool |
+| 2 D held, correct settings | **PASS** (4 checks) | Linux (Helsinki, throwaway folder `/root/reh686-cc-a`), node v22.22.1 |
+| 3 failure injection, 7 cases alone | **PASS** (7 of 7) | same |
+| 4 boot without the settings | **STATIC ONLY — NOT RUN** | code read at `cb572666b`; see the limit below |
+| 5 rollback to the fallback | **PASS** | throwaway clone on the laptop |
+| 6 the F1 pattern | **PASS** (model); real-nginx proof is INFRA's | laptop, Python |
+
+## Cases 2 and 3 — the module under test, verbatim
+
+Module: `cb572666b:server/core/archival/predictive-weights-state.ts` (blob `dcbdc9bbd87be44397a6feb88a18e429a573f769`), copied unchanged. Its one import, the regime list, is a stub holding the five names copied from `cb572666b:server/config/canonical-regime-strategy-map.ts:104-110`, because the real module loads the database-backed settings service. The fallback carries the same weights files byte for byte (`git diff --quiet cb572666b 5a7f8cb1e -- <the module, the archive script, the recalibration script>` exits 0).
+
+**Why Linux:** the first run on the laptop (Windows) failed the positive control C0b with `EPERM … fsync`: Windows cannot sync a directory, which the writer does on its normal path. Staging is Linux, so the run of record is Linux. The held-mode results were identical on both.
+
+| case | expected | got | result |
+|---|---|---|---|
+| C0a control: active read | returns held:false | held=false | PASS |
+| C0b control: active writer | callback runs, lock released | outcome=ran released=true | PASS |
+| 2a held read | held:true, pinned sha | held=true, the pinned sha | PASS |
+| 2b held writer | `PredictiveWeightsHeldError`, no `writer.lock`, callback not run | `PredictiveWeightsHeldError`; lock=false; ran=false | PASS |
+| 2c archive read (`requireActive`) | `PredictiveWeightsHeldError` | `PredictiveWeightsHeldError` | PASS |
+| 2d unchanged | state root and v1 stand-in unchanged | tree hash and file hash equal before and after | PASS |
+| 3a root missing | read and writer refuse; nothing changes | `ENOENT … lstat` (from `realpathSync`); writer refuses | PASS |
+| 3b root inside checkout | same | "requires a real directory outside the checkout" | PASS |
+| 3c mode missing | same | "requires an explicit mode and a valid independent pin while held" | PASS |
+| 3d pin malformed | same | same message as 3c | PASS |
+| 3e pin differs from `current.json` | same | "differs from the independent deployment pin" | PASS |
+| 3f generation bytes altered | same | "bytes do not match the descriptor" | PASS |
+| 3g generation missing | same | `ENOENT … lstat` on the generation file | PASS |
+
+`FAILED 0 of 13`. Each case-3 row also checks that no `writer.lock` appeared and that the state root's tree hash is unchanged.
+
+## Case 1 and case 5 — the worktree
+
+A throwaway `git clone --shared` of this repo, checked out at the incumbent:
+- clean at the incumbent: 0 porcelain lines;
+- tracked file modified to the incumbent's shape plus a file in an ignored `backups/` folder: porcelain shows exactly ` M bridge/canonical/phase9_predictive-learning.json` (the backups file is ignored, `.gitignore:38` `backups/`, the same line at all three refs);
+- the installed tool refuses on exactly this predicate: `/usr/local/bin/dt-deploy` (sha256 prefix `7edd35d4258ff7b6`) `DIRTY=$(git status --porcelain)` / `if [ -n "$DIRTY" ]` → `REFUSED`;
+- after F4 (`git checkout -- bridge/canonical/phase9_predictive-learning.json`): 0 lines, backups file kept;
+- checkout D: 0 lines; checkout the fallback: 0 lines, backups file kept.
+
+The tracked file is the same blob at all three refs (`e24e7b99cb7886fa789d31ff3594b023d50c9f44`), so neither switch can dirty it.
+**Limit:** the predicate was run against the installed tool's line, not by invoking `dt-deploy`, and the clone ran on Windows (the porcelain test is the same on both).
+
+## Case 4 — boot without the settings: STATIC ONLY, NOT RUN
+
+D's server needs the database to boot, so it was not started off staging. What the code at `cb572666b` shows:
+- nothing reads the weights at import time: the module resolves its settings inside each call (`resolveStateLocation()` at `:100`, called from `readPredictiveWeights` `:217` and `withPredictiveWeightsWriter` `:312`);
+- the one boot-time reader is the archive catch-up (`archival-scheduler.ts:149` `checkAndRunCatchUp().catch(…)`), which runs the archive only when the newest archive is over 7 days old, and the archive catches the refusal itself (`archive-regime-metrics.ts:151-160`, "Canonical weight read refused");
+- the status route reads inside a `try` (`calibration.ts:225-228`).
+So a missed F5 should log refusals, not crash the engine. **This is a reading, not a run;** F7's serving readback on the box is where it is proved.
+
+**Noted, not a fault:** while D is held, the weekly archive (`archival-scheduler.ts:61`, Sundays 00:45 UTC, so first on Dec 27) refuses by design (`requireActive`). That is D's intended behaviour; it is listed so nobody reads the refusal line as a new break.
+
+## Case 6 — the F1 pattern
+
+Proposed map entries (same shape as the site's `$dt_bad_audit` arm):
+```
+map $uri $dt_weights_fence {
+    default 0;
+    "~*^/+api/+calibration/+ml/+recalibration/+trigger/*$" 1;
+    "~*^/+api/+schedulers/+run/*$" 1;
+    "~*^/+api/+vts/+regime-archive/+trigger/*$" 1;
+}
+```
+The harness models both sides from their sources: Express at `cb572666b` (express `^4.21.2`, path-to-regexp `0.1.12`: matches the raw path, case-insensitive, one optional trailing slash, each mount strips its prefix plus one slash, no decoding; mounts `index.ts:485`, `routes.ts:21226`, `routes.ts:21231`, `routes.ts:15578`) and nginx's `$uri` (decoded, slash runs merged, `.` and `..` resolved; the site file sets no `merge_slashes`).
+- 819 spellings generated (case, slash runs at each separator, `./`, `x/../`, trailing slashes, one encoded letter, encoded slashes); **42 reach a fenced handler in Express; all 42 are fenced.**
+- 17 neighbouring routes as controls (every other `/api/vts/regime-archive/*`, `/api/schedulers/*` and `/api/calibration/*` route at `cb572666b`, plus `/api/health`): **none fenced.**
+- Harness control: a case-sensitive pattern with no trailing slash misses 10 of the reachable spellings, so the harness can see a hole.
+**Limit:** nginx's normalisation is modelled, not run. INFRA's `nginx -t` and F1's before/after 404→403 check on the real server are the proof.
+
+REVIEWER: not run · NOT RE-READ — case 4 is a static reading and is labelled so; the other cases are executed results with their controls.
