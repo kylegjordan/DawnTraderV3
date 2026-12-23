@@ -315,6 +315,58 @@ except SystemExit as exc:
     code = exc.code
 check("a SIGTERM before psql exists simply exits 128+15", code == 143, code)
 
+print("== 5. --tagged: a fresh a5- tag as application_name (B-EXIT-DECISION-RUNG-STAMP, row 113, KD-256)")
+import re as _re
+TAG_RE = _re.compile(r"a5-[0-9a-f]{32}")
+PREFIX = CONNINFO[:CONNINFO.index("application_name=") + len("application_name=")]
+reset("ok")
+r = run("--tagged")
+c = calls()
+app = c[0]["argv"][0][len(PREFIX):] if c else ""
+check("--tagged: the connection string is byte-identical to the untagged one up to `application_name=`",
+      c and c[0]["argv"][0].startswith(PREFIX), c and c[0]["argv"][0])
+check("--tagged: the remainder is exactly a5- + 32 lower-case hex (fullmatch), not dt-sql",
+      TAG_RE.fullmatch(app) is not None, app)
+check("--tagged: the arguments are the untagged ones (only the connection string differs)",
+      c and c[0]["argv"][1:] == ["-X", "-v", "ON_ERROR_STOP=1", "-At", "-F", "|", "-f", "-"], c and c[0]["argv"])
+check("--tagged: stderr begins with the tag line naming THAT tag, then the ready line, each exactly once",
+      r.returncode == 0 and r.err.startswith("dt-sql-login: tag %s\n%s" % (app, READY))
+      and r.err.count("dt-sql-login: tag ") == 1 and r.err.count(READY) == 1, r.err)
+first = app
+reset("ok")
+r = run("--tagged")
+c = calls()
+second = c[0]["argv"][0][len(PREFIX):] if c else ""
+check("two tagged calls carry two different tags", TAG_RE.fullmatch(second) and second != first, (first, second))
+reset("ok")
+r = run("--csv", "--tagged")
+c = calls()
+check("--csv --tagged: CSV arguments AND a tagged connection string",
+      r.returncode == 0 and c and c[0]["argv"][1:] == ["-X", "-v", "ON_ERROR_STOP=1", "--csv", "-f", "-"]
+      and TAG_RE.fullmatch(c[0]["argv"][0][len(PREFIX):]) is not None, c and c[0]["argv"])
+reset("ok")
+r = run()
+c = calls()
+check("untagged: still application_name=dt-sql, and no tag line at all",
+      c and c[0]["argv"][0] == CONNINFO and "dt-sql-login: tag" not in r.err, (c and c[0]["argv"][0], r.err))
+for label, args in (("--tagged given twice", ("--tagged", "--tagged")), ("--tagged before --csv", ("--tagged", "--csv")),
+                    ("--tagged with a value", ("--tagged", "a5-" + "0" * 32)), ("--tag=", ("--tag=a5-x",))):
+    reset()
+    r = run(*args)
+    refused("a fifth argument list: %s" % label, r, 64, also="dt-sql-login: tag" not in r.err)
+for label, kw, sql, code in (("dt-sql is LOCKED", {"locked": True}, b"select 1;", 65),
+                             ("no INTENT", {"intent": False}, b"select 1;", 66),
+                             ("empty SQL", {}, b"  ", 68), ("a backslash", {}, b"select 1; \\! id", 68)):
+    reset(**kw)
+    r = run("--tagged", sql=sql)
+    refused("--tagged, refused (%s): no tag made or printed" % label, r, code,
+            also="dt-sql-login: tag" not in r.err and "a5-" not in r.err)
+reset("credential")
+r = run("--tagged")
+check("--tagged, psql fails its login: the tag line still precedes the ready line, which precedes psql's text",
+      r.returncode == 2 and TAG_RE.search(r.err) and r.err.index("dt-sql-login: tag") < r.err.index(READY)
+      < r.err.index("password authentication failed"), r.err)
+
 release()
 shutil.rmtree(work, ignore_errors=True)
 print("\n%d passed, %d failed" % (PASS, FAIL))

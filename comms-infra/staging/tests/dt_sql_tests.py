@@ -580,6 +580,140 @@ else:
     finally:
         srv.kill()
 
+print("== 10. --tagged: the a5- connection tag (B-EXIT-DECISION-RUNG-STAMP, row 113, KD-256)")
+import re as _re
+TAG_RE = _re.compile(r"a5-[0-9a-f]{32}")
+
+
+def app_name():
+    c = calls()
+    return c[-1]["argv"][0].split("application_name=", 1)[1] if c else ""
+
+
+def tag_rows():
+    return [e for e in logrows() if "tag" in e]
+
+
+def locked_raw():
+    p = os.path.join(state, "LOCKED")
+    return open(p).read() if os.path.exists(p) else ""
+
+
+tool = build()
+reset("ok")
+r = run(tool, "--tagged", "-c", "select 1")
+app = app_name()
+check("a tagged read: exit 0, and the connection carried a5- + 32 hex as its application_name",
+      r.returncode == 0 and TAG_RE.fullmatch(app) is not None, (r.returncode, app, r.stderr))
+check("the caller sees `dt-sql: tag <that tag>`; the login step's own tag and ready lines are stripped",
+      ("dt-sql: tag %s\n" % app) in r.stderr and "dt-sql-login: tag" not in r.stderr
+      and "dt-sql-login: ready" not in r.stderr, r.stderr)
+lr = logrows()
+check("log.jsonl: the ok row AND the exit row carry that tag",
+      any(e["event"] == "ok" and e.get("tag") == app for e in lr)
+      and any(e["event"] == "exit" and e.get("tag") == app and e.get("exit") == 0 for e in lr), lr)
+reset("ok")
+r = run(tool, "-c", "select 1")
+check("an UNTAGGED read is unchanged: application_name=dt-sql, no tag printed, no log row has a tag key",
+      r.returncode == 0 and app_name() == "dt-sql" and "tag" not in r.stderr and tag_rows() == [], (app_name(), r.stderr, logrows()))
+reset("ok")
+r = run(tool, "--csv", "--tagged", "-c", "select 1")
+c = calls()
+check("--csv --tagged: CSV output and a tagged connection", r.returncode == 0 and c and "--csv" in c[0]["argv"]
+      and TAG_RE.fullmatch(app_name()) is not None, c)
+reset("ok")
+r = run(tool, "--tagged", "--csv", "-c", "select 1")
+check("dt-sql takes its flags in any order but sends the canonical --csv --tagged (the helper accepted it: exit 0)",
+      r.returncode == 0 and TAG_RE.fullmatch(app_name()) is not None, (r.returncode, r.stderr))
+for args in (("--tagged", "--status"), ("--tagged", "--unlock", "--by", "cc-c")):
+    reset("ok")
+    r = run(tool, *args)
+    check("%s is a usage error: exit 2, no attempt" % " ".join(args), r.returncode == 2 and calls() == [],
+          (r.returncode, r.stderr[-200:]))
+reset("ok")
+r = run(build(login_argv=[sys.executable, login_copy, "--tag=a5-x"]), "-c", "select 1")
+check("a fifth argument list THROUGH dt-sql: the helper refuses 64 before connecting, dt-sql exits 2, not locked",
+      r.returncode == 2 and calls() == [] and locked() is None and not intent()
+      and any(e["event"] == "login_refused" and e.get("login_rc") == 64 for e in logrows()) and tag_rows() == [],
+      (r.returncode, logrows()))
+tool = build()
+
+# the canonical argv dt-sql builds == sudoers-dtsql's four entries == the helper's four accepted lists (read, not retyped)
+sud = [l for l in open(os.path.join(STAGING, "sudoers-dtsql"), encoding="utf-8").read().splitlines()
+       if l.strip() and not l.lstrip().startswith("#")]
+entries = [e.strip().split(" ") for e in sud[0].split("NOPASSWD:", 1)[1].split(",")] if len(sud) == 1 else []
+real = load(SRC, "dt_sql_real")
+sud_cmds = {e[0] for e in entries}
+sud_tails = sorted([[] if e[1:] == ['""'] else e[1:] for e in entries])
+canon = load(build(), "dt_sql_canon")
+built = []
+canon.piped_input_waiting = lambda: False
+canon.locked_attempt = lambda argv, stdin_data, **kw: built.append(argv) or 0
+for flags in ([], ["--csv"], ["--tagged"], ["--csv", "--tagged"], ["--tagged", "--csv"]):
+    canon.main(flags + ["-c", "select 1"])
+tails = [a[len(canon.LOGIN):] for a in built]
+check("sudoers-dtsql holds ONE rule naming only the installed helper path dt-sql's real LOGIN ends with",
+      len(sud) == 1 and sud_cmds == {real.LOGIN[-1]} and real.LOGIN[:-1] == ["/usr/bin/sudo", "-n", "-u", "dtsql"],
+      (sud, sud_cmds, real.LOGIN))
+check("dt-sql's four argv tails are EXACTLY sudoers-dtsql's four entries, byte for byte (and --tagged --csv is sent "
+      "in canonical order)", sorted(tails[:4]) == sud_tails and tails[4] == ["--csv", "--tagged"], (tails, sud_tails))
+check("... and exactly the helper's own four accepted lists",
+      sorted(list(x) for x in load(login_copy, "dt_sql_login_lists").ARG_LISTS) == sud_tails, sud_tails)
+
+# a credential lock, tagged vs untagged: LOCKED's detail is byte-identical and holds no tag (Langston item 1)
+reset("credential")
+run(tool, "-c", "select 1")
+untagged_detail = (locked() or {}).get("detail")
+reset("credential")
+r = run(tool, "--tagged", "-c", "select 1")
+app = app_name()
+lk = locked()
+check("a tagged credential lock: LOCKED arm credential, detail byte-identical to the untagged one",
+      r.returncode == 4 and lk and lk["arm"] == "credential" and lk["detail"] == untagged_detail, (lk, untagged_detail))
+check("... no a5- anywhere in LOCKED or the alert; the lock row and the exit row carry the tag",
+      "a5-" not in locked_raw() and "a5-" not in alerts()
+      and any(e["event"] == "locked" and e.get("tag") == app for e in logrows())
+      and any(e["event"] == "exit" and e.get("tag") == app for e in logrows()), (locked_raw(), alerts()[:300], logrows()))
+for tagged in (False, True):
+    reset("fatal_silent")
+    r = run(tool, *(["--tagged"] if tagged else []), "-c", "select 1")
+    lk = locked()
+    check("psql fails with NO stderr (%s): locks ambiguous with an EMPTY detail — the tag line never becomes it"
+          % ("tagged" if tagged else "untagged"),
+          r.returncode == 4 and lk and lk["arm"] == "ambiguous" and lk["detail"] == "" and "a5-" not in locked_raw()
+          and "a5-" not in alerts(), (r.returncode, lk, alerts()[:300]))
+
+# the timeout path keeps the tag (Langston's CHANGES-NEEDED): from the TERM grace, tag line only
+tool_t = build(timeout=1, grace=2)
+reset("hang")
+r = run(tool_t, "--tagged", "-c", "select 1")
+app = app_name()
+lk = locked()
+check("a tagged call that times out: locks ambiguous, and its detail is the timeout literal, not anything the child wrote",
+      r.returncode == 4 and lk and lk["arm"] == "ambiguous" and lk["detail"] == "dt-sql: timed out after 1 s", (r.returncode, lk))
+check("... the tag is RECOVERED from the TERM grace: on the lock row and the exit row, and printed to the caller",
+      TAG_RE.fullmatch(app) is not None and any(e["event"] == "locked" and e.get("tag") == app for e in logrows())
+      and any(e["event"] == "exit" and e.get("tag") == app for e in logrows()) and ("dt-sql: tag %s\n" % app) in r.stderr,
+      (app, logrows(), r.stderr))
+check("... and no a5- in LOCKED or the alert", "a5-" not in locked_raw() and "a5-" not in alerts(), (locked_raw(), alerts()[:300]))
+reset("hang")
+r = run(tool_t, "-c", "select 1")
+check("an UNTAGGED timeout logs no tag", r.returncode == 4 and tag_rows() == [], logrows())
+stubborn_t = os.path.join(work, "stubborn_tagged.py")
+with open(stubborn_t, "w") as fh:                              # writes a tag + ready line, then ignores SIGTERM
+    fh.write("import signal, sys, time\n"
+             "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+             "sys.stderr.buffer.write(b'dt-sql-login: tag a5-%s\\ndt-sql-login: ready\\n'); sys.stderr.flush()\n"
+             "time.sleep(100)\n" % ("0123456789abcdef" * 2))
+reset("ok")
+r = run(build(timeout=1, grace=1, login_argv=[sys.executable, stubborn_t]), "--tagged", "-c", "select 1")
+lk = locked()
+check("a tagged login step that had to be SIGKILLed: still locks ambiguous; this path carries NO tag (tag is None: "
+      "no log row has one, none printed) — not a claim the connection had none",
+      r.returncode == 4 and lk and lk["arm"] == "ambiguous" and tag_rows() == [] and "dt-sql: tag" not in r.stderr
+      and "a5-" not in locked_raw(), (r.returncode, lk, logrows(), r.stderr[-300:]))
+tool = build()
+
 shutil.rmtree(work, ignore_errors=True)
 print("\n%d passed, %d failed" % (PASS, FAIL))
 sys.exit(1 if FAIL else 0)

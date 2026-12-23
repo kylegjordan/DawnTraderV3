@@ -15,6 +15,7 @@ USAGE (as root or deploy; as root it re-runs itself as deploy):
     dt-sql -f <file>             a file of SQL
     dt-sql < file.sql            SQL on stdin
     dt-sql --csv ...             CSV output (default: unaligned, '|'-separated, tuples only)
+    dt-sql --tagged ...          the login carries a fresh `a5-` connection tag (see THE TAG); a query only
     dt-sql --status              print the lock state and exit
     dt-sql --unlock --by <actor> clear a LOCKED state (after finding out why it locked)
 
@@ -31,13 +32,22 @@ EXIT CODES
     (anything unexpected BEFORE an attempt exits 2, never 1: 1 means only "logged in, the SQL failed")
 
 THE LOGIN IS NOT HERE (B-DB-READONLY-ROLE). dt-sql keeps the lock, the INTENT record and LOCKED; it reads no .env and
-no password. It runs `sudo -n -u dtsql /usr/local/bin/dt-sql-login [--csv]` with the checked SQL on stdin. That
+no password. It runs `sudo -n -u dtsql /usr/local/bin/dt-sql-login [--csv] [--tagged]` with the checked SQL on stdin. That
 helper, as the locked account `dtsql`, reads /etc/dt-sql/reader.env (deploy cannot), refuses unless this call's lock
 is held and its INTENT exists, and makes ONE psql attempt: `sslmode=verify-full` against the Supabase CA copy in
 /etc/dt-sql, `hostaddr` pinned to one resolved address, `connect_timeout=15`, the password in its own environment
 (never argv) — then checks IN THE SESSION that the connection is TLS before the SQL runs. Just before psql starts it
 writes `dt-sql-login: ready` to stderr (dt-sql strips that line): no ready line means no attempt was made, so the
 INTENT is removed and nothing locks. A call that reaches CALL_TIMEOUT_S ALWAYS locks `ambiguous`, ready line or not.
+
+THE TAG (B-EXIT-DECISION-RUNG-STAMP, row 113, KD-256): `--tagged` asks the login step for a connection tag, `a5-` + 32
+random lower-case hex, which it makes itself and sends as the connection's application_name (untagged calls keep
+`dt-sql`). Its stderr line `dt-sql-login: tag <tag>` comes in the same write as the ready line. dt-sql removes that
+line BEFORE reading the result, so it never reaches the classification, LOCKED's detail or an alert; it logs the tag
+on the attempt's own log.jsonl lines (the result or lock line, and the exit line) and prints `dt-sql: tag <tag>` to
+the caller. On a timeout the tag is read from what the login step wrote during its TERM grace, and only the tag line
+is taken from it. If the login step had to be SIGKILLed this path does not carry the tag (the log line has none); the
+connection may still have reached the database under it. A refused call has no tag.
 
 FAIL CLOSED (scope OBJ-3, Langston A-1/C-1/C-2): under an exclusive, NON-BLOCKING lock it writes an INTENT record
 BEFORE the attempt and removes it only on a clean result (a run that logged in, a "Connection refused" before any
@@ -96,6 +106,8 @@ READONLY_SWITCH = re.compile(r"transaction_read_only|default_transaction_read_on
 CREDENTIAL = re.compile(r"password authentication failed|no pg_hba\.conf entry", re.IGNORECASE)
 REFUSED = re.compile(r"Connection refused", re.IGNORECASE)
 READY = b"dt-sql-login: ready\n"
+# The login step's tag line (THE TAG). Only the FIRST one that starts a line counts, and only for a --tagged call.
+TAG_LINE = re.compile(rb"^dt-sql-login: tag (a5-[0-9a-f]{32})\n", re.M)
 # The helper's in-session TLS check failed. Its 3-line prefix puts the check on stdin line 2 (the DO block), so the error
 # reads `psql:<stdin>:2: ERROR:  dt-sql-transport: ...` with psql exit 3 (Langston C1, measured on staging 2026-11-22
 # 13:39Z with the check inverted, through the installed dt-sql e56fb089; the passing check printed only `1`). The
@@ -145,13 +157,13 @@ def read_json(path):
         return {"unreadable": True}
 
 
-def lock_state(arm, reason, detail=""):
+def lock_state(arm, reason, detail="", **kw):
     write_json(LOCKED_FILE, {"arm": arm, "at": now(), "caller": caller(), "reason": reason, "detail": detail[:500]})
     try:
         os.remove(INTENT_FILE)
     except FileNotFoundError:
         pass
-    log("locked", arm=arm, reason=reason)
+    log("locked", arm=arm, reason=reason, **kw)
 
 
 LOCKED_TAIL = (" dt-sql is now LOCKED: it will make no further attempt, and the psql wrapper refuses too, until "
@@ -195,7 +207,9 @@ def run_login(argv, stdin_data, env=None):
     environment carrying the app password — the same function, so the same timeout and group-kill. On timeout, SIGTERM to the group FIRST — sudo relays it to
     the helper (the sender is outside the command's process group) and the helper stops psql; this account cannot
     SIGKILL the dtsql-owned helper or psql itself. After TERM_GRACE_S, SIGKILL whatever this account may kill.
-    UNAUDITED: the relay is measured on staging at Step 6, not here."""
+    UNAUDITED: the relay is measured on staging at Step 6, not here.
+    Returns (rc, out, err, partial). rc is None on a timeout; err is then the timeout literal, never what the child wrote,
+    and partial is the child's stderr from the TERM grace (b"" if it had to be SIGKILLed). Otherwise partial is b""."""
     with subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                           start_new_session=True, env=env) as proc:
         try:
@@ -205,16 +219,17 @@ def run_login(argv, stdin_data, env=None):
                 os.killpg(proc.pid, signal.SIGTERM)
             except (ProcessLookupError, PermissionError):
                 pass
+            partial = b""                  # what the login step wrote, kept ONLY so the caller can take the tag line
             try:
-                proc.communicate(timeout=TERM_GRACE_S)
+                partial = proc.communicate(timeout=TERM_GRACE_S)[1] or b""
             except subprocess.TimeoutExpired:
                 try:
                     os.killpg(proc.pid, signal.SIGKILL)
                 except (ProcessLookupError, PermissionError):
                     proc.kill()
                 proc.wait()
-            return None, b"", b"dt-sql: timed out after %d s" % CALL_TIMEOUT_S
-        return proc.returncode, out, err
+            return None, b"", b"dt-sql: timed out after %d s" % CALL_TIMEOUT_S, partial
+        return proc.returncode, out, err, b""
 
 
 def split_ready(err):
@@ -226,6 +241,15 @@ def split_ready(err):
     if i < 0:
         return False, err
     return True, err[:i + 1] + err[i + 1 + len(READY):]
+
+
+def split_tag(err):
+    """(tag or None, err without the tag line). split_ready's rule: the FIRST `dt-sql-login: tag a5-<32 hex>` line
+    that starts a line counts; that line is removed, nothing else is."""
+    m = TAG_LINE.search(err)
+    if m is None:
+        return None, err
+    return m.group(1).decode("ascii"), err[:m.start()] + err[m.end():]
 
 
 def classify(rc, err):
@@ -290,12 +314,14 @@ def piped_input_waiting():
 
 
 def parse(args):
-    opts = {"csv": False, "sql": None, "file": None, "status": False, "unlock": False, "by": None}
+    opts = {"csv": False, "tagged": False, "sql": None, "file": None, "status": False, "unlock": False, "by": None}
     i = 0
     while i < len(args):
         a = args[i]
         if a == "--csv":
             opts["csv"] = True
+        elif a == "--tagged":
+            opts["tagged"] = True
         elif a == "--status":
             opts["status"] = True
         elif a == "--unlock":
@@ -312,6 +338,8 @@ def parse(args):
     if opts["sql"] is not None and opts["file"] is not None:
         # ⛔ D-1 (Langston Step 4): the read-only check inspected -c while psql executed -f. One input, always.
         raise ValueError("give the SQL ONE way: -c, -f, or stdin")
+    if opts["tagged"] and (opts["status"] or opts["unlock"]):
+        raise ValueError("--tagged applies to a query only, not --status or --unlock")
     return opts
 
 
@@ -352,7 +380,10 @@ def main(args):
               "boundary)", file=sys.stderr)
         log("refused_readonly_sql", sql_head=sql.strip()[:160])     # the attempt is audited too (Langston Step 8 F-1)
         return 2
-    return locked_attempt(LOGIN + (["--csv"] if opts["csv"] else []), stdin_data)   # the checked bytes (D-1)
+    # ⛔ CANONICAL ORDER --csv THEN --tagged: these four argv tails are exactly sudoers-dtsql's four entries (a test reads
+    #    that file and compares); any other order is refused by sudo as an opaque "login step refused".
+    return locked_attempt(LOGIN + (["--csv"] if opts["csv"] else []) + (["--tagged"] if opts["tagged"] else []),
+                          stdin_data)   # the checked bytes (D-1)
 
 
 def locked_attempt(argv, stdin_data, env=None, emit=None, direct=False, redact=()):
@@ -385,8 +416,17 @@ def locked_attempt(argv, stdin_data, env=None, emit=None, direct=False, redact=(
                   file=sys.stderr)
             return 4
         write_json(INTENT_FILE, {"at": now(), "caller": caller(), "pid": os.getpid()})   # BEFORE the attempt
-        rc, out, err = run_login(argv, stdin_data, env)
+        rc, out, err, partial = run_login(argv, stdin_data, env)
         ready, err = split_ready(err)
+        tag = None
+        if "--tagged" in argv:                       # THE TAG: removed BEFORE classify, detail and emit
+            tag, err = split_tag(err)
+            if tag is None and rc is None:
+                tag = split_tag(partial)[0]          # the timeout path: ONLY the tag line is taken from partial
+        tagkw = {"tag": tag} if tag else {}          # untagged calls log exactly what they logged before
+        ATTEMPT["tag"] = tag
+        if tag:
+            print("dt-sql: tag %s" % tag, file=sys.stderr)
         ready = ready or direct                      # psql run directly: there is no ready line, the attempt is real
         if emit is None:
             sys.stdout.buffer.write(out)
@@ -397,13 +437,13 @@ def locked_attempt(argv, stdin_data, env=None, emit=None, direct=False, redact=(
             kind = "ambiguous"                       # a timeout ALWAYS locks: the attempt may have been judged
         elif not ready and rc != 0:
             os.remove(INTENT_FILE)                   # no ready line: the login step refused before any attempt
-            log("login_refused", login_rc=rc)
+            log("login_refused", login_rc=rc, **tagkw)
             print("dt-sql: the login step refused before connecting (rc %s) — no attempt was made; not locked" % rc,
                   file=sys.stderr)
             return 2
         elif rc == 3 and TRANSPORT_FAIL.search(err):
             os.remove(INTENT_FILE)                   # logged in, failed its own TLS check: not a login failure
-            log("transport", psql_rc=rc)
+            log("transport", psql_rc=rc, **tagkw)
             m = TRANSPORT_FAIL.search(err)
             alert("transport", err[m.start():].split(b"\n")[0].decode("utf-8", "replace"))
             print("dt-sql: TRANSPORT — the session failed its TLS check and the SQL did not run. Not locked; an alert "
@@ -413,11 +453,11 @@ def locked_attempt(argv, stdin_data, env=None, emit=None, direct=False, redact=(
             kind = classify(rc, err)
         if kind in ("ok", "sql_error"):
             os.remove(INTENT_FILE)
-            log(kind, psql_rc=rc)                              # psql's own code; the tool's exit is the "exit" line
+            log(kind, psql_rc=rc, **tagkw)                              # psql's own code; the tool's exit is the "exit" line
             return 0 if kind == "ok" else 1
         if kind == "refused":
             os.remove(INTENT_FILE)
-            log("refused", psql_rc=rc)
+            log("refused", psql_rc=rc, **tagkw)
             print("dt-sql: Connection refused — the address may be BANNED. Do not retry; check Supabase's network bans.",
                   file=sys.stderr)
             return 3
@@ -425,13 +465,16 @@ def locked_attempt(argv, stdin_data, env=None, emit=None, direct=False, redact=(
         for secret in redact:
             detail = [d.replace(secret, "<redacted>") for d in detail]
         if kind == "credential":
-            lock_state("credential", "the database refused the password", detail[0])
+            lock_state("credential", "the database refused the password", detail[0], **tagkw)
             alert("credential", detail[0])
         else:
-            lock_state("ambiguous", "psql ended without a classifiable result (rc %s)" % rc, detail[0])
+            lock_state("ambiguous", "psql ended without a classifiable result (rc %s)" % rc, detail[0], **tagkw)
             alert("ambiguous", "rc %s: %s" % (rc, detail[0]))
         print("dt-sql: LOCKED (%s) — no further attempt until `dt-sql --unlock --by <actor>`" % kind, file=sys.stderr)
         return 4
+
+
+ATTEMPT = {"tag": None}                              # this process's attempt tag, for the exit line (THE TAG)
 
 
 def entry(args):
@@ -453,7 +496,8 @@ def entry(args):
     #    code (Langston Step 8 F-1/F-2: the log showed what ran but not what was attempted and blocked, and its psql
     #    rc 3 read as an exit code that is really 1). Reaches here only in the process that did the work (as root the
     #    first process execv's into deploy and never returns).
-    log("exit", exit=code, mode=("status" if "--status" in args else "unlock" if "--unlock" in args else "query"))
+    log("exit", exit=code, mode=("status" if "--status" in args else "unlock" if "--unlock" in args else "query"),
+        **({"tag": ATTEMPT["tag"]} if ATTEMPT["tag"] else {}))
     return code
 
 

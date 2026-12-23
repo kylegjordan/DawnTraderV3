@@ -4,6 +4,14 @@
 USAGE (dt-sql runs this; nothing else should):
     sudo -n -u dtsql /usr/local/bin/dt-sql-login            # SQL on stdin, rows as `a|b|c`
     sudo -n -u dtsql /usr/local/bin/dt-sql-login --csv      # SQL on stdin, rows as CSV
+    sudo -n -u dtsql /usr/local/bin/dt-sql-login [--csv] --tagged   # the same, with a fresh `a5-` connection tag
+
+THE TAG (B-EXIT-DECISION-RUNG-STAMP, row 113, KD-256): with --tagged, after every refusal check has passed, the helper
+makes `a5-` + 32 random lower-case hex characters (os.urandom, 128 bits) and sends it as the connection's
+application_name in place of `dt-sql`, so the hosted connection log can tell this one call from every other. It
+writes `dt-sql-login: tag <tag>` to stderr in the SAME write as the ready line, immediately before it; dt-sql strips
+that line, logs the tag and prints it again. The caller supplies no value: the tag cannot be chosen or reused, and no
+caller text crosses the sudo boundary. A refused call makes no tag. Without --tagged nothing changes.
 
 WHAT IT IS FOR: the database login `dt_reader` can read and cannot write (the role is the boundary; dt-sql's read-only
 session setting is the second layer). Its password lives ONLY in /etc/dt-sql/reader.env (0600 dtsql, dir 0750
@@ -27,11 +35,13 @@ attempt was made — dt-sql then removes its INTENT and does not lock (this also
 
 REFUSALS — before any connection, with the marker `dt-sql-login:` on stderr, and never echoing a value from
 reader.env:
-    64 arguments other than none or --csv          68 the SQL is empty, holds a backslash, or names the read-only setting
+    64 arguments other than the four lists below   68 the SQL is empty, holds a backslash, or names the read-only setting
     65 dt-sql is LOCKED                             69 reader.env cannot be read
     66 no INTENT record                             70 reader.env is malformed
     67 dt-sql's lock is not held                    71 the database host did not resolve
     72 the CA file cannot be read                   73 psql is not executable
+The four accepted argument lists, exactly: none, --csv, --tagged, --csv --tagged (that order — the same four
+sudoers-dtsql allows).
 After the ready line the exit code is psql's own (0 ok, 1 its fatal error, 2 a bad connection, 3 an error in the
 script — the transport check included), or 128+N if psql died on signal N.
 
@@ -59,6 +69,8 @@ LOCK_FILE = os.path.join(STATE_DIR, "lock")
 INTENT_FILE = os.path.join(STATE_DIR, "INTENT")
 LOCKED_FILE = os.path.join(STATE_DIR, "LOCKED")
 READY = b"dt-sql-login: ready\n"
+ARG_LISTS = ([], ["--csv"], ["--tagged"], ["--csv", "--tagged"])      # exactly sudoers-dtsql's four entries
+TAG_LINE = b"dt-sql-login: tag %s\n"                                  # written with READY, in one write
 READONLY_SWITCH = re.compile(rb"transaction_read_only|default_transaction_read_only|\bread\s+write\b", re.IGNORECASE)
 # reader.env: exactly these five keys, once each. Each value is checked against a pattern that also keeps it safe
 # inside a libpq conninfo string (no spaces, quotes or backslashes), so nothing needs escaping and nothing is decoded.
@@ -145,8 +157,8 @@ def read_reader_env():
 
 
 def main(args):
-    if args not in ([], ["--csv"]):
-        raise Refusal(64, "arguments must be none or --csv")
+    if args not in ARG_LISTS:
+        raise Refusal(64, "arguments must be none, --csv, --tagged, or --csv --tagged")
     if os.path.exists(LOCKED_FILE):
         raise Refusal(65, "dt-sql is LOCKED")
     if not os.path.exists(INTENT_FILE):
@@ -172,17 +184,22 @@ def main(args):
     if not os.access(PSQL, os.X_OK):
         raise Refusal(73, "psql is not executable")
 
+    # The tag is made only HERE, after every refusal: a refused call consumes none and carries none. `a5-` + 32 lower-
+    # case hex holds no space, quote, backslash or `=`, so it is safe as a bare libpq conninfo value.
+    tag = "a5-" + os.urandom(16).hex() if "--tagged" in args else None
     conninfo = ("host=%s hostaddr=%s port=%d dbname=%s user=%s sslmode=verify-full sslrootcert=%s connect_timeout=15 "
-                "application_name=dt-sql" % (cfg["DT_READER_HOST"], addr, port, cfg["DT_READER_DBNAME"],
-                                             cfg["DT_READER_USER"], CA_FILE))
+                "application_name=%s" % (cfg["DT_READER_HOST"], addr, port, cfg["DT_READER_DBNAME"],
+                                         cfg["DT_READER_USER"], CA_FILE, tag or "dt-sql"))
     env = {k: v for k, v in os.environ.items() if not k.startswith("PG")}
     env.update(PGPASSWORD=cfg["DT_READER_PASSWORD"], PGCLIENTENCODING="UTF8",
                PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=%s" % STATEMENT_TIMEOUT)
     argv = [PSQL, conninfo, "-X", "-v", "ON_ERROR_STOP=1", "-At", "-F", "|"]
-    if args == ["--csv"]:
+    if "--csv" in args:
         argv = [PSQL, conninfo, "-X", "-v", "ON_ERROR_STOP=1", "--csv"]
     argv += ["-f", "-"]                                              # the checked bytes, on stdin
-    sys.stderr.buffer.write(READY)                                   # from here on, an attempt is being made
+    # from here on, an attempt is being made. The tag line and the ready line go in ONE write, so a caller holding the
+    # ready line also holds the tag (dt-sql's timeout path reads both from the same partial stderr).
+    sys.stderr.buffer.write((TAG_LINE % tag.encode() if tag else b"") + READY)
     sys.stderr.buffer.flush()
     global CHILD
     CHILD = proc = subprocess.Popen(argv, env=env, stdin=subprocess.PIPE)   # stdout and stderr go straight to dt-sql

@@ -55,6 +55,8 @@ if mode == "fatal_echo":                         # an UNCLEAR failure (it locks)
 if mode == "fatal":
     sys.stderr.write("psql: out of memory\n")
     sys.exit(1)
+if mode == "fatal_silent":                      # an unclear failure with NO stderr (row 113 item 1: the tag line must not
+    sys.exit(1)                                  # become LOCKED's detail when psql itself says nothing)
 if mode in ("probe", "probe_bad", "probe_extra"):  # dt-sql-role-setup --verify: the answers a correct dt_reader gives
     rows = ["who|dt_reader", "ro|off", "ssl|t", "roledefault|default_transaction_read_only=on", "attrs|f|f|f|f|f",
             "members|pg_monitor,pg_read_all_data", "read|dt_reader|postgres|t"]

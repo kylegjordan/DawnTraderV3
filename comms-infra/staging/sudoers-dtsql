@@ -8,12 +8,16 @@
 # Evidence: `sudo -l -U deploy`, before and after, stored in the change list.
 #
 # ⛔ THE "" IS LOAD-BEARING. In sudoers a command named with NO arguments may be run with ANY
-#    arguments; `""` means "exactly no arguments". So the two entries allow exactly two calls:
-#    `dt-sql-login` and `dt-sql-login --csv` — the same two the helper itself accepts (it refuses
-#    anything else with exit 64). (The pre-audit's row P4 wrote the first entry without the "";
-#    that form would have allowed any argument list.)
+#    arguments; `""` means "exactly no arguments". So the four entries allow exactly four calls:
+#    `dt-sql-login`, `dt-sql-login --csv`, `dt-sql-login --tagged` and `dt-sql-login --csv --tagged`
+#    — the same four the helper itself accepts (it refuses anything else with exit 64), and the
+#    same four argv tails dt-sql builds (canonical order --csv then --tagged; a test reads this line
+#    and compares). (The pre-audit's row P4 wrote the first entry without the ""; that form would
+#    have allowed any argument list.)
+# --tagged (B-EXIT-DECISION-RUNG-STAMP, row 113, KD-256) carries NO value: the helper makes the
+#    `a5-` connection tag itself, so no caller text crosses this boundary and no wildcard is needed.
 # ⚠️ An accident guard, not a boundary, until #1102 removes deploy's `NOPASSWD: ALL`: today deploy
 #    can already become dtsql by other means. What this file buys is that dt-sql's normal path needs
-#    no broader rule than these two calls.
+#    no broader rule than these four calls.
 
-deploy ALL=(dtsql) NOPASSWD: /usr/local/bin/dt-sql-login "", /usr/local/bin/dt-sql-login --csv
+deploy ALL=(dtsql) NOPASSWD: /usr/local/bin/dt-sql-login "", /usr/local/bin/dt-sql-login --csv, /usr/local/bin/dt-sql-login --tagged, /usr/local/bin/dt-sql-login --csv --tagged
