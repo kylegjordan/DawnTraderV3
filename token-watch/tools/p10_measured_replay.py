@@ -75,9 +75,12 @@ PRE-REGISTERED, written before any run (Langston condition 2):
   branch of it is tested (A PASS and VOID; B complete and killed; C PASS and FAIL; too few samples; arm A
   not PASS forcing B and C UNGRADED; a membership fault; a repeated stage not counting twice), as is
   read_marks, the parser that turns the runner's startup.jsonl into those marks (complete, torn last row,
-  periodic samples, refused, missing file). live_running() is tested on unit states. NOT reached by any
-  test: cmd_run itself (the systemd-run call, the counter reads before and after, the receipt write) and
-  slice_counters; those run for the first time in the slot, and their receipts are the record.
+  periodic samples, refused, missing file). live_running() is tested on unit states. cmd_run's two
+  pre-run gates (no arm unit running; the deadman timer armed and no teardown in flight) are driven
+  THROUGH cmd_run on systemd output recorded from real transient units (p10_systemd_recorded.json), with
+  only systemctl faked; this is the gate the 2026-12-23 18:15Z slot refused every run on. NOT reached by
+  any test: the rest of cmd_run (the systemd-run call, the counter reads before and after, the receipt
+  write) and slice_counters; those run for the first time in a slot, and their receipts are the record.
   The cut is not quiescent: births, due and state keep growing while the follow-up is down (Langston
   condition 2). So setup takes a size, mtime and inode census of every selected input and every dead/
   file immediately before and after the whole copy. A state .json or anything in dead/ that moved, or
@@ -146,6 +149,8 @@ PINS = {  # SHA-256 of the file bytes
     ("custody", CANDIDATE): "45c995f931b445a4772e8a5225f7007000bb3a1d09a630ee5ca109ad3a361213",        # blob 5dda3764, 376b92054
 }
 ARMS = {"a": ("installed", False), "b": ("installed", True), "c": ("candidate", False)}
+# The one shape of an arm unit: cmd_run builds it as UNIT_PREFIX + arm + "-" + 8 hex digits + ".service".
+ARM_UNIT = re.compile(r"^%s[%s]-[0-9a-f]{8}\.service$" % (re.escape(UNIT_PREFIX), "".join(sorted(ARMS))))
 STARTUP_MARKS = 15
 MIN_SAMPLES = 2   # the sampler's first periodic row lands at +0.5 s; a run too fast to sample is not graded
 LIVE_DENY = ("/var/lib/token-watch", "/etc/token-watch")
@@ -516,14 +521,24 @@ def live_running(state_of):
 
 
 def busy_arms(units, state_of):
-    """Our units, other than the anchor, its slice and the deadman TIMER, that are in a running state. Setup
-    arms the deadman timer last and it stays active (waiting) until teardown, so counting it made every
-    run refuse (measured in the 2026-12-23 18:15Z slot: 'another arm is running: [...deadman.timer]').
-    The deadman SERVICE is not exempt (Langston 1585362699695423549): it is the unit teardown runs inside
-    (own_unit), active exactly while teardown stops the units and removes the replay tree, which is the
-    one state in which a run must refuse."""
-    exempt = (ANCHOR, SLICE, DEADMAN + ".timer")
-    return [u for u in units if u not in exempt and state_of(u) in RUNNING_STATES]
+    """Arm units (ARM_UNIT, a positive match) in a running state. Langston 1585364183124410420 (b): the
+    exclusion list this replaces refused every run once setup armed the deadman timer (measured in the
+    2026-12-23 18:15Z slot: 'another arm is running: [...deadman.timer]'), and any further unit in this
+    namespace would have re-blocked it the same way. our_units() itself stays whole: setup, census,
+    receipts and teardown need the deadman in it (condition (a))."""
+    return [u for u in units if ARM_UNIT.match(u) and state_of(u) in RUNNING_STATES]
+
+
+def deadman_unready(state_of):
+    """Why a run may not start on the deadman's account, or None. Condition (c): the run rides on the
+    deadman (condition 5), so its timer must be armed ("active" while it waits). And its service running
+    means a teardown is in flight, removing the replay tree, so a run must refuse then too."""
+    timer, service = state_of(DEADMAN + ".timer"), state_of(DEADMAN + ".service")
+    if timer != "active":
+        return "the deadman timer is not armed (%s.timer is %r)" % (DEADMAN, timer)
+    if service in RUNNING_STATES:
+        return "a teardown is in flight (%s.service is %r)" % (DEADMAN, service)
+    return None
 
 
 def unit_state(u):
@@ -858,6 +873,9 @@ def cmd_run(a):
     busy = busy_arms(our_units(), unit_state)
     if busy:
         refuse("another arm is running: %s" % busy)
+    unready = deadman_unready(unit_state)
+    if unready:
+        refuse(unready)
     if (REPLAY / ("arm-" + arm) / "startup.jsonl").exists():
         refuse("arm %s has already run; each arm runs once" % arm)
     a_verdict, a_receipt = arm_a_result(CUSTODY / "receipts") if arm in "bc" else (None, None)
@@ -866,6 +884,8 @@ def cmd_run(a):
     digest = hashlib.sha256(manifest.read_bytes()).hexdigest()
     now_iso = json.loads(manifest.read_bytes())["utc"]
     unit = "%s%s-%s.service" % (UNIT_PREFIX, arm, os.urandom(4).hex())
+    if not ARM_UNIT.match(unit):
+        refuse("arm unit name %s does not match ARM_UNIT, so busy_arms could not see it" % unit)
     base = REPLAY / ("arm-" + arm)
     src = REPLAY / ("src-" + ARMS[arm][0])
     props = ["Type=exec", "ExitType=main", "Restart=no", "User=" + USER, "Group=" + USER,

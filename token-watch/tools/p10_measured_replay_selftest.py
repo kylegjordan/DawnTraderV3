@@ -23,12 +23,16 @@ before any function runs. What it proves:
  14. live_running(): a oneshot that reads "activating" or "deactivating" counts as running, for BOTH
      live units (follow-up and summary);
  15. each custody copy landed beside the tool (p10_custody/) has the sha256 its PINS entry names;
- 16. busy_arms(): the deadman timer (active from setup to teardown) and its service, the anchor and the
-     slice never count as a running arm; the deadman SERVICE (teardown in flight) and an arm unit that is
-     active or activating do; cmd_run uses it.
+ 16. cmd_run's two gates, driven through cmd_run itself with only systemctl faked, and faked only with
+     bytes recorded from real transient units (p10_systemd_recorded.json): deadman armed and no arm -> both
+     gates pass; a real arm unit active -> "another arm is running"; no deadman, or a fired deadman whose
+     teardown is running or done -> refuses on the deadman.
 Usage: python3 p10_measured_replay_selftest.py <tool path> <empty test root>   (exit 0 = all passed)
 """
 
+import argparse
+import contextlib
+import io
 import hashlib
 import importlib.util
 import json
@@ -416,22 +420,79 @@ gw = src_text[src_text.index("def guard_window():"):]
 gw = gw[:gw.index("\ndef ")]
 check("guard_window uses live_running (source)", "live_running(" in gw and '== "active"' not in gw)
 
-# 16. busy_arms(): the 2026-12-23 18:15Z slot refused every run on the active deadman timer
-units = [m.SLICE, m.ANCHOR, m.DEADMAN + ".timer", m.DEADMAN + ".service"]
-st = {m.SLICE: "active", m.ANCHOR: "active", m.DEADMAN + ".timer": "active", m.DEADMAN + ".service": "inactive"}
-check("busy_arms: deadman timer, anchor and slice after setup are not a running arm", m.busy_arms(units, st.get) == [])
-st[m.DEADMAN + ".service"] = "activating"
-check("busy_arms: the deadman service running (teardown in flight) refuses a run",
-      m.busy_arms(units, st.get) == [m.DEADMAN + ".service"])
-st[m.DEADMAN + ".service"] = "inactive"
-arm_u = m.UNIT_PREFIX + "a-0123abcd.service"
-st[arm_u] = "activating"
-check("busy_arms: an arm unit that is activating is running", m.busy_arms(units + [arm_u], st.get) == [arm_u])
-st[arm_u] = "failed"
-check("busy_arms: a finished arm unit is not running", m.busy_arms(units + [arm_u], st.get) == [])
-cr = src_text[src_text.index("def cmd_run(a):"):]
-cr = cr[:cr.index("\ndef ")]
-check("cmd_run uses busy_arms (source)", "busy_arms(" in cr and "u not in (ANCHOR, SLICE)" not in cr)
+# 16. cmd_run's two gates, DRIVEN THROUGH cmd_run, on systemd bytes recorded from real transient units
+#     (p10_systemd_recorded.json; Langston 1585364183124410420 (d)). The 2026-12-23 18:15Z slot refused every
+#     run on the armed deadman timer; only systemctl is faked, and only with what systemd itself printed.
+rec = json.loads((tool.parent / "p10_systemd_recorded.json").read_text())
+DM_T, DM_S, ARM_U = m.DEADMAN + ".timer", m.DEADMAN + ".service", m.UNIT_PREFIX + "a-0123abcd.service"
+
+
+class Reached(Exception):
+    pass
+
+
+def drive(label):
+    snap = rec[label]
+
+    def fake_sh(*cmd, check=True):
+        c = list(cmd)
+        if c[:3] == ["/usr/bin/systemctl", "list-units", "--all"]:
+            out = snap["list_units"]
+        elif c[1:2] == ["is-active"] and c[2] in snap["is_active"]:
+            out = snap["is_active"][c[2]]
+        elif c[1:2] == ["is-active"] and c[2] == m.ANCHOR:
+            out = "active\n"            # not recorded: the anchor's own check precedes both gates
+        elif c[1:2] == ["is-active"] and c[2] in m.LIVE_UNITS:
+            out = "inactive\n"          # guard_window's live-unit check, also before the gates
+        elif c[1:3] == ["show", "-p"]:
+            out = "%d\n" % m.MEMORY_MAX
+        else:
+            raise AssertionError("drive(%s): unexpected command %r" % (label, c))
+        return type("P", (), {"stdout": out, "stderr": "", "returncode": 0})()
+
+    class Clock(m.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return m.datetime(2026, 12, 23, 18, 20, tzinfo=tz)
+
+    def reached(_a):
+        raise Reached()
+
+    saved = (m.sh, m.os.geteuid, m.datetime, m.cmd_verify, m.REPLAY)
+    m.sh, m.os.geteuid, m.datetime, m.cmd_verify, m.REPLAY = fake_sh, (lambda: 0), Clock, reached, root / "gate-replay"
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf):
+            m.cmd_run(argparse.Namespace(arm="a"))
+        return ("returned", None)
+    except Reached:
+        return ("reached-verify", None)
+    except SystemExit:
+        rows = [json.loads(x) for x in buf.getvalue().splitlines() if x.startswith("{")]
+        return ("refused", next((r["reason"] for r in rows if r.get("event") == "refused"), None))
+    finally:
+        m.sh, m.os.geteuid, m.datetime, m.cmd_verify, m.REPLAY = saved
+
+
+armed = rec["1_deadman_armed"]
+check("recorded: the armed deadman timer is listed and reads active (the 18:15Z blocker)",
+      DM_T in armed["list_units"] and armed["is_active"][DM_T] == "active\n", armed["is_active"])
+got = drive("1_deadman_armed")
+check("cmd_run: deadman armed, no arm running -> passes both gates", got == ("reached-verify", None), got)
+got = drive("2_deadman_armed_arm_active")
+check("cmd_run: a real arm unit active -> refuses 'another arm is running'",
+      got[0] == "refused" and "another arm is running" in got[1] and ARM_U in got[1], got)
+got = drive("3_deadman_armed_arm_stopped")
+check("cmd_run: the arm unit stopped -> passes both gates", got == ("reached-verify", None), got)
+got = drive("0_nothing")
+check("cmd_run: no deadman -> refuses 'not armed'", got[0] == "refused" and "deadman timer is not armed" in got[1], got)
+got = drive("4_deadman_fired_service_running")
+check("cmd_run: the deadman fired, its teardown running -> refuses 'teardown is in flight'",
+      got[0] == "refused" and "a teardown is in flight" in got[1], got)
+got = drive("5_deadman_fired_service_done")
+check("cmd_run: the deadman fired and finished -> refuses 'not armed'",
+      got[0] == "refused" and "deadman timer is not armed" in got[1], got)
+check("cmd_run: unit names it builds match ARM_UNIT (source)", "ARM_UNIT.match(unit)" in src_text)
 
 # 15. custody copies beside the tool
 cust = tool.parent / "p10_custody"
