@@ -1572,3 +1572,4 @@
 | 2026-12-23T12:54Z | decision | KD-261: one Token Watch P10 measured replay on a private copy of its real data, INFRA | KD-261 | - |
 | 2026-12-23T14:20Z | decision | One-off holiday preparation for Dec 25 and Jan 1; note HOLIDAY_NOTE_2026-12.md; all four sessions acked | KD-262 | - |
 | 2026-12-23T14:34Z | decision | Token Watch P10 test may make four copies, about 4.2 GB; corrects the size given for KD-261 | KD-263 | - |
+| 2026-12-23T15:27Z | plan | KD-183 drill taken off Dec 24, which goes to the first staging release; next Dec 28, then Jan 5 (Jan 5 pending Langston) | 1585317754469228554, slot-check 20261223T152350Z_CC-C | - |

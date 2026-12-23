@@ -34,7 +34,7 @@ Alert-file counts, rows merged by id, by `triggers_at`:
 The four rows in the table, inside their windows, while crypto is still updating. Do not ack them: an ack blocks the next alarm with the same key.
 
 ## Rules for the crew
-1. No xStock drill, live-price read or graded observation from Thu Dec 24 18:00Z to Mon Dec 28 14:45Z, or from Fri Jan 1 01:00Z to Mon Jan 4 14:45Z.
+1. No xStock drill, live-price read or graded observation from Thu Dec 24 18:00Z to Mon Dec 28 14:45Z, or from Fri Jan 1 01:00Z to Mon Jan 4 14:45Z. **Exception (PM, Dec 23 15:27Z):** the registered KD-183 drill on Mon Dec 28, 14:35 to 15:25Z, preflight included.
 2. Any study, calibration read or observation window that covers those hours says so beside its result.
 3. Up to 91 open VTS xStock trades reach their 7-day limit between Dec 24 22:00Z and Dec 26 01:00Z and may close with no price. Those closes are kept out of outcomes; count them, do not treat them as losses.
 
