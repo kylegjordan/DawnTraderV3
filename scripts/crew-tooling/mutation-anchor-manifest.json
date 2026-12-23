@@ -456,7 +456,7 @@
      "target": 1
     }
    ],
-   "declared": 87,
+   "declared": 96,
    "introduced": "18cb46eb2",
    "batch": "B-DB-READ-TOOL",
    "ci": 251,
@@ -908,17 +908,12 @@
    "reason": "production tool and row 42's target: its .count(':') != 1 is a parse check (:600)"
   },
   {
-   "path": "token-watch/tools/replay_followup_startup.py",
-   "reason": "startup instrumentation with a self-asserting source anchor: inserts diagnostic markers into the loaded constructor without changing its decisions",
-   "requires": ["if source.count(old) != 1:"]
-  },
-  {
    "path": "token-watch/tools/p10_custody/measure_followup_memory.py",
    "reason": "P10 custody copy, byte-pinned to 136e8c093 by the launcher's PINS and run by nothing in CI: its .count(':') != 1 is a parse check (:600), not a mutation"
   },
   {
    "path": "token-watch/tools/p10_custody/replay_followup_startup.py",
-   "reason": "P10 custody copy, byte-pinned to 136e8c093 by the launcher's PINS and run by nothing in CI: startup instrumentation with a self-asserting source anchor (:63), as its original",
+   "reason": "P10 custody copy, byte-pinned to 136e8c093 by the launcher's PINS and run by nothing in CI: startup instrumentation with a self-asserting source anchor (:63)",
    "requires": ["if source.count(old) != 1:"]
   },
   {
@@ -944,6 +939,10 @@
   {
    "path": "scripts/db-map/tests/fixture.mjs",
    "reason": "CSV quoting helper (:3), not a mutation"
+  },
+  {
+   "path": "server/tests/integration/b-recorder-boot-set-db.test.ts",
+   "reason": "vitest test: its .replace puts the per-test table name into the population SQL, not a source mutation (row 118 B-RECORDER-BOOT-SET)"
   },
   {
    "path": "server/tests/integration/b-xstock-bar-availability-gate-read.test.ts",
