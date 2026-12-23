@@ -324,3 +324,23 @@ Positive control: the 14:45 row reproduces §5.5's C-1 figures for the overlappi
 2. **Anchor tolerance band, registered:** measured at 10 s steps over the same 16 days, 14:44:40 15/16 · 14:44:50 15/16 (12-08 misses, 49,211) · 14:45:00 16/16 · 14:45:10 14/16 · 14:45:20 10/16 · 14:46:00 10/16. ⇒ **the 270 s hold's lock is taken inside [14:44:50, 14:45:10] UTC.** With D0 passed by 14:44:30 that is a ~20 s launch window, so **the 270 s call is launched off the staging box clock (sleep until 14:44:58, then exec), never a keystroke, and §6 records the actual lock timestamp** from the own-row `pg_locks` control. A lock outside the band ⇒ stop before the hold proceeds, post, and move to the next date.
 3. **Date chain, named in the register row:** Wed 2026-12-23 → Thu 2026-12-24 (early close, normal open) → Mon 2026-12-28 (12-25 closed; 12-26/27 weekend), same times each day.
 
+
+## 6. Drill run · Wed 2026-12-23 · result: VOID (§5.3 first bullet — the bound was never reached)
+
+All times UTC, all on staging, build `bf656884c`, pm2 restart count 730 before and after (pid 1798845 throughout). Scripts at `eb49626be` (`Change Lists/KD183_DRILL/`), copied to `/root/kd183/` with matching sha256.
+
+**Preflight 14:35:04 and re-read 14:40:57:** no deploy lock; `dt-sql` unlocked; load 0.88, 2,203 MB free, disk 51%; `db-pool-wait:dawntrader_main` 440 rows, 0 non-resolved (latest `534b3093`, resolved 14:24:28). Gate passed.
+
+**D0 — PASS (all four), 14:41:03 → 14:41:49.** Own-row control true on both `QQQ/USD` keys (k=+1 label 14:27, k=0 label 14:26). A waiter (pid 906223) on the k=0 key from 14:41:19, payload index 1; another (906264) from 14:41:44. One `xstock_spot PROJECTION TIMEOUT` line at 14:41:39 (20,211 ms, 18 rows retained, buffer 136). After COMMIT at 14:41:49.30 the first new row landed at 14:41:54.49 (QQQ label 14:26), 5 s later; 82 rows after commit by 14:42:20.
+
+**Hold — launched off the box clock at 14:44:58.93; lock TAKEN at 14:44:59.39, inside the registered band [14:44:50, 14:45:10].** All nine keys granted; own-row control true on all nine (`AAPL/USD`, `QQQ/USD`, `SPY/USD` × labels 14:28/14:29/14:30). The xStock writer waited on `SPY/USD` k=0 (payload index 27) in 7 of 9 reads. COMMIT 14:49:30.01, exit 0 at 14:49:30.04 (hold 270.6 s).
+- 11 `PROJECTION TIMEOUT` lines between 14:45:19 and 14:49:29, all the same flushId `a8491a03…`, 71 rows retained each time. Buffer at each: 9,397 · 13,221 · 16,806 · 20,155 · 22,863 · 25,768 · 28,632 · 31,251 · 33,801 · 36,209 · **38,665 at 14:49:29**.
+- Writer counter `acceptedInputFrames`: 32,748,040 at 14:44:54 → 32,787,245 at 14:49:35 = **39,205 frames in ~281 s**.
+- **`[REFUSING]` 0 · `[EPISODE-CLOSED]` 0 · `FAIL-STOP` 0 · fail-stop or stuck-flush alert rows since the lock: 0.** The stuck-flush alert (12 attempts) was not reached at 11.
+- After release: the 71 retained rows wrote at 14:49:35, then 1,820 at 14:49:52 and steady flushes after. First `captured_at` after release 14:49:34.58; 2,172 rows by 14:50:14. D4 read at 14:50:14: duplicate keys 0, null `winning_revision_id` 0.
+
+**Pool occupancy at the incumbent (§5.11 condition 1), from the nine READ rows:** `postgres` active 1 / idle 10, `dt_reader` active 1 (the drill session), `authenticator` idle 1, `supabase_admin` active 1 / idle 1 / 2 background — the same in every read. The app pool `max` is 10, so the bound is unchanged.
+
+**Verdict: VOID, not FAIL.** The run shows the old and new code alike (no refusal happened), so D1–D3 have nothing to grade and D5/D6 have no refused frames to measure. ⚠️ **Against the model:** §5.12's band measured 16 of 16 weekdays reaching 50,000 by a 14:45:00 anchor; today reached 38,665 (77% of the bound). Today is the Wednesday before Christmas. The like-for-like count (frames by `arrived_at` on `xstock_bar_revision_event` for today's hold, the instrument the 16-day band used) is read after 15:30 and added here, so the miss is measured on the same instrument and not on the writer counter alone.
+
+**Next, per the registered chain:** Thu 2026-12-24, same times (early close, normal 09:30 ET open; KD-262 holiday quiet starts 18:00Z, after the window). Register row amended in the same commit as this section.
