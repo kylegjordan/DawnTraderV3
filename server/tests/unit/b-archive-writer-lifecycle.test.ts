@@ -15,7 +15,8 @@ const _db: {
   inserted: any[][];
   delayMs: number;
   onInsert: null | (() => void);
-} = { throwOnCall: new Map(), calls: 0, inserted: [], delayMs: 0, onInsert: null };
+  hold: null | Promise<void>;
+} = { throwOnCall: new Map(), calls: 0, inserted: [], delayMs: 0, onInsert: null, hold: null };
 vi.mock('../../db.js', () => ({
   db: {
     transaction: async (fn: (tx: { execute: () => Promise<unknown> }) => Promise<unknown>) => fn({
@@ -26,6 +27,7 @@ vi.mock('../../db.js', () => ({
         const run = async () => {
           const n = ++_db.calls;
           if (_db.delayMs > 0) await new Promise((r) => setTimeout(r, _db.delayMs));
+          if (_db.hold) await _db.hold;
           if (_db.onInsert) _db.onInsert();
           const e = _db.throwOnCall.get(n);
           if (e) throw e;
@@ -231,6 +233,26 @@ describe('P3 — the shutdown drain has deadlines', () => {
     const page = _alerts.find((a) => a.dedupe_key === 'archive-writer-shutdown-residue');
     expect(page.metadata.residue['ticker:xstock_spot']).toBe(1_500);
   });
+
+  // pre-audit §5.3 test 1: an INSERT that never returns. MUTATION: drop the race on the flush legs and the drain
+  // never returns (the test times out).
+  it('an insert held forever: the drain returns by its deadline and pages the held rows', async () => {
+    bufferOhlcBar('crypto_spot', bar(70_001));
+    let release!: () => void;
+    _db.hold = new Promise<void>((r) => { release = r; });
+    try {
+      const now = Date.now();
+      await drainArchiveBuffersForShutdown({ flushDeadlineAt: now + 500, handoffDeadlineAt: now + 1_000 });
+      expect(Date.now() - now).toBeLessThan(1_000);
+      const page = _alerts.find((a) => a.dedupe_key === 'archive-writer-shutdown-residue');
+      expect(page.metadata.residue['ohlc:crypto_spot']).toBe(1);
+      expect(page.metadata.committedBeforeDeadline['ohlc:crypto_spot'] ?? 0).toBe(0);
+      expect(_handoffs).toHaveLength(1);
+    } finally {
+      _db.hold = null;
+      release();                       // let the held insert finish so the next test's writers are idle
+    }
+  }, 10_000);
 
   // Step 2 C-2. MUTATION: drop the handoff race and this resolves instead of throwing.
   it('a handoff record that misses its own deadline throws, so the handler records the failure', async () => {

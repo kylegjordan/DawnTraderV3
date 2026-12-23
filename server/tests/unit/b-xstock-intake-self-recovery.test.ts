@@ -36,6 +36,7 @@ vi.mock('../../services/passive-archive/ticker-batch-writer.js', () => ({
 }));
 
 import {
+  INTAKE_BOUND,
   RETRY_BUFFER_MAX,
   XSTOCK_BUFFER_FAIL_STOP_DEDUPE_KEY,
   XSTOCK_INTAKE_ACTOR,
@@ -315,6 +316,26 @@ describe('B-XSTOCK-INTAKE-SELF-RECOVERY — intake recovers without a restart', 
     } finally {
       logSpy.mockRestore();
       startBatchWriter(); // re-open intake for any later test; afterEach stops the timer
+    }
+  });
+
+  // B-ARCHIVE-WRITER-LIFECYCLE Step 2 C-6(b): xStock intake and the xStock fail-stop compare read the SAME
+  // `INTAKE_BOUND` entry, so changing the entry moves both. MUTATION: hard-code either site to RETRY_BUFFER_MAX
+  // and this fails (intake would accept, or the fail-stop would not fire).
+  it('C-6(b): a changed xStock bound entry moves intake AND the fail-stop together', async () => {
+    fillToBound('C6B');
+    const bounds = INTAKE_BOUND as Record<string, number>;
+    const original = bounds['ohlc:xstock_spot'];
+    try {
+      bounds['ohlc:xstock_spot'] = RETRY_BUFFER_MAX - 1;
+      expect(bufferOhlcBar('xstock_spot', bar('OVER/USD'))).toBe('bound');           // intake moved
+      state.write.mockRejectedValueOnce(new Error('connect ECONNREFUSED 127.0.0.1:5432'));
+      await flushAssetClass('xstock_spot');
+      const failStop = errorSpy.mock.calls.map((c: unknown[]) => String(c[0])).find((l: string) => l.includes('[FAIL-STOP]'));
+      expect(failStop).toContain(`exceeds ${RETRY_BUFFER_MAX - 1}`);                  // fail-stop moved
+      expect(failStop).toContain(`preserved all ${RETRY_BUFFER_MAX} rows`);
+    } finally {
+      bounds['ohlc:xstock_spot'] = original;
     }
   });
 });

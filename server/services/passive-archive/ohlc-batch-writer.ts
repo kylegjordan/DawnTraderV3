@@ -1290,6 +1290,9 @@ async function doFlushAssetClass(assetClass: ArchiveAssetClass): Promise<void> {
       // OOM #705 warns about, and #704 is the measured case: 15 hours, 4,802 stderr lines, and
       // ZERO alerts. The drop stays; the SILENCE is what this fixes.
       // The snapshot's `n` raw rows leave the buffer here, on the permanent branch only.
+      // ★ THE DERIVED RULE (Step 2 C-5): the writer whose loss is PERMANENT gets the finer-grained drop. Bar rows
+      // are re-offered by the feeds and the upsert makes a rewrite harmless, so a permanent error drops the whole
+      // snapshot; the ticker writer, whose snapshots have no re-fetch path, drops only the failing chunk.
       removeWrittenRows(buf, snapshot, `ohlc:${assetClass}`);
       committedStillHeld[assetClass] = 0;
       if (assetClass === 'xstock_spot') {
