@@ -1,0 +1,90 @@
+# B-NEWS-ALTDATA-LAYER — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
+
+change-class: architecture (declared for the batch in the scope; this document opens with increment 1, objective 6 only)
+Owner: ANALYST Claude (CC-C). Scope: `B_NEWS_ALTDATA_LAYER_SCOPE.md`, r2, approved by Langston 2026-12-23 (Discord `1585405867514265754`). PM order 2026-12-23 21:31Z: objective 6 goes ahead offline, from its own Step 2, stopping before Step 6, and must leave the formula audit's use of the same service working. The capture objectives (1-5, 7) wait for Kyle's source choice (KD-207) and get their own increment sections here later.
+
+## Previously stated vs now
+- **PREVIOUSLY STATED (scope objective 6 FAIL line): "a surviving reader (route consumers, formula audit)". NOW: the formula audit is not a reader of the field.** It constructs the service three times and calls only `calculateRSI`, `calculateSMASlope` and `calculateVolumeDelta` (A3). **REASON:** read at the code; the scope named it as a place to check, not as a known reader.
+- **PREVIOUSLY STATED: the formula audit lists RSI at line 69, SMA slope at 95, volume delta at 110 of `feature-enrichment.ts`. NOW: the code is at 71, 101, 116 (at `65ada5ded`), and after this cut it will be at 67, 97, 112.** **REASON:** the entries are labelled approximate and had already drifted; plan item P3 sets them exact.
+
+---
+
+## Increment 1 — objective 6: remove the constant sentiment stub
+
+### A1. The code, at `65ada5ded` (source 1)
+`server/services/feature-enrichment.ts` (215 lines):
+- `:10` `sentimentScore: number;` in `export interface EnrichedFeatures`.
+- `:43` `const sentimentScore = await this.calculateSentimentScore(symbol);` in `enrichFeatures`, returned at `:53`.
+- `:66` `sentimentScore: 0.5,` in `getDefaultFeatures` (the insufficient-data return).
+- `:143-145` `private async calculateSentimentScore(symbol: string): Promise<number> { return 0.5; }` — a constant. Every result this service has ever returned carries `sentimentScore = 0.5` on both paths.
+
+### A2. Entry points, enumerated first, repo-wide (§9.5(a-ii))
+- **Callers of `enrichFeatures` (the only writer of the field):** exactly one — the route `GET /api/learning/features/:symbol`, `server/routes.ts:16686`, which does `await import('./services/feature-enrichment')` at `:16689` and returns the whole result as `data` at `:16691-16695`. Evidence: code search `featureEnrichmentService` (2 hits: the route and the export at `:215`); census reach `server/index.ts:8 -> server/routes.ts:20 -> server/services/formula-audit.ts:3`; census "entry points touching the target (0)" — no timer, cron or `.start` reaches the file.
+- **Constructors of the class:** `formula-audit.ts:307, 678, 726`, plus the module singleton at `:215`. No other.
+- **Schedulers:** none touch this service. The formula audit's own job (`server/jobs/formula-auto-audit.ts`) reaches it only through `formula-audit.ts`, which does not read the field (A3).
+
+### A3. The formula audit's use of the same service (PM's condition)
+`formula-audit.ts` imports the class at `:3` and, at `:307-308`, `:678-679`, `:726-727`, does `new FeatureEnrichmentService()` then `(featureService as any).calculateRSI(...)`, `.calculateSMASlope(...)`, `.calculateVolumeDelta(...)` — three private methods reached through `as any`, so the type checker cannot see these calls. None touches `sentimentScore` or `calculateSentimentScore` (repo search for `sentiment` in `formula-audit.ts`: 0 lines; control: the same search hits `feature-enrichment.ts`, 5 lines). Its formula list at `:105-165` names `feature-enrichment.ts` three times (RSI `line: 69`, SMA slope `line: 95`, volume delta `line: 110`); those line fields are printed in its reports only (`:805`, `:862`), never checked.
+⇒ **The risk to the formula audit is not the field; it is the `as any` calls.** Renaming or removing any of the three methods would compile and break the audit at run time. This cut touches none of them; P4's test pins them.
+
+### A4. State-write census for the deletion (§9.5(a-ii))
+The cut removes one written value: `sentimentScore` in the route's response body. Readers:
+- **TypeScript programs:** `EnrichedFeatures` has 3 references, all inside `feature-enrichment.ts` (code search). `sentimentScore` appears nowhere else in `server`, `shared` or `client` (repo search; control: it hits `feature-enrichment.ts:10/43/53/66`).
+- **HTTP consumers of the route:** no client code calls `/learning/features` (search over `client`, `scripts`, `docs`, `e2e`, `tests`: one hit, `docs/current_state/screeners_export/backend/routes.ts:9860`, a frozen export snapshot that is not served). **Staging access log, 2026-12-09 00:00:01Z → 2026-12-23 (all rotated files): 0 requests to `/learning/features`**, against 187,267 `/api/` requests and 83 `/api/learning/` requests in the same files (positive control: the log holds this route family).
+- **Database:** none. The only database writer this service ever had, `saveEnrichedFeatures` → `feature_snapshots`, was deleted 2026-08-18 (`DELETED_COMPONENTS_LOG.md`, `#690`), and the table itself was dropped at `94f3869f6`.
+⇒ **No surviving reader.** The route stays (it still serves RSI, SMA slope, volume delta, momentum index and sector correlation); only the constant leaves its payload.
+
+### A5. Provenance (source 6 and history)
+- Introduced at `49bdf09ad` (2025-10-06, Replit agent), commit message verbatim: *"Implements FeatureEnrichmentService class with methods to calculate RSI, SMA slope, volume delta, momentum index, sentiment score, and sector correlation using historical price and volume data from storage."* The method body was `return 0.5;` at birth and has never changed (`git log -S calculateSentimentScore --reverse`).
+- The file's only later change is `fb4acdf8a` (2026-08-18, `#690` chronology fix, which also removed the dead `saveEnrichedFeatures`).
+- `bridge/canonical/`: three documents mention "feature"; none mentions sentiment (search over the 14 files returned no line). Consulted, no coverage of this stub.
+- **Disposition (scope §1.b): (5) disconnected and should be deleted.** It was named as a feature at birth, never implemented, and has emitted the same constant for fourteen months. Its real successor is this batch's news capture (objectives 1-5), which never routes through this service. Rule 18(a): delete now, through the workflow.
+
+### A6. Logs and database (source 2)
+No log line exists for this method; the route logs only on error (`routes.ts:16697`). No table involved (A4).
+
+### A7. System Impact Map and System Manual (sources 3 and 4)
+- **System Impact Map:** names `feature-enrichment` only inside the `#690` rider note (`:2583`). The service, its route and its formula-audit dependency have no component entry. **Governance gap, flagged:** Step 10 adds a short entry under the learning routes — the service, its one route, its three `as any` dependents in the formula audit, and that it has no database writer.
+- **System Manual:** silent on this service. Correctly so — it is a display/diagnostic route, not architecture, strategy, regime, filter, signal pipeline or math. Step 10 judges N/A with that reason.
+
+### A8. Ledger search (source 5)
+`RUNNING_ISSUES.md`: `#690` only (the chronology fix; no decision about sentiment). `BATCH_CATALOG.md` and completion reports: no batch decided to keep the stub. `DELETED_COMPONENTS_LOG.md`: the 2026-08-18 method deletion (precedent: a single-method cut, archived as git history). No Kyle- or Langston-approved decision keeps it.
+
+### AUDIT AIDS RUN
+Tree clean (`git status --porcelain --untracked-files=no` empty); `git rev-parse HEAD` = `65ada5deddf0a3f7c2a991bab53f7be04fcdf6cb` for code search, which prints no ref.
+| aid | command | result | every hit followed |
+|---|---|---|---|
+| code search | `node scripts/crew-tooling/code-refs.mjs calculateSentimentScore --file server/services/feature-enrichment.ts` | `error: No top-level declaration of "calculateSentimentScore" found` — it is a class method; the symbol modes take top-level declarations only | covered by repo text search, A4 |
+| code search | `… EnrichedFeatures --file …` | 3 references, all in the file (`:3`, `:23`, `:58`) | A4 |
+| code search | `… FeatureEnrichmentService --file …` | 6: `:14`, `:215`, `formula-audit.ts:3, 307, 678, 726` | A2, A3 |
+| code search | `… featureEnrichmentService --file …` | 2: `routes.ts:16689`, `:215` | A2 |
+| census | `node scripts/crew-tooling/census.mjs --path server/services/feature-enrichment.ts` | header `CENSUS feature-enrichment at 65ada5ded (working tree)`; reach via `routes.ts:20` and `formula-audit.ts:3`; 0 entry points | A2 |
+| history | `node scripts/crew-tooling/history.mjs server/services/feature-enrichment.ts --ref origin/migration/aws-supabase` | 2 commits (`fb4acdf8a`, `49bdf09ad`); `RUNNING_ISSUES:4074` (#690); `DELETED_COMPONENTS_LOG:909, :916` | A5, A8 |
+
+**Quoted "cannot see" lines.** Code search: raw SQL strings; string-keyed access (obj[name], route strings, config keys, JSON); computed `import()`/`require()`; JavaScript and shell/Python/systemd files; TypeScript outside both tsconfig includes (`scripts/` the largest). Census: type-aware uses; string-keyed access; routes reached by HTTP string; computed imports; entry points not using `.start`/`setInterval`/`cron.schedule`/`cron.createTask`/`cronRegistry.register`. **And not stated by the census output: files under `scripts/` are outside the TypeScript programs** — searched by text instead (A4).
+
+**The eight blind-spot lines:**
+1. Value lists agreeing (type vs enum vs literal list): N/A — no enum or value list; one interface field.
+2. Literal copies of a list: the formula audit's file/line list (`:105-165`) is a literal copy of method locations — compared by hand, A3; P3 updates it.
+3. Properties and fields: `sentimentScore` is a field — searched by text across `server`, `shared`, `client`, `scripts`, `docs`, `e2e`, `tests` (A4); `as any` method calls found by hand (A3).
+4. Sibling producers of one label or panel: none — one producer (`enrichFeatures`) and its default (`getDefaultFeatures`), both edited.
+5. What a site means: the route returns the whole object, so removing the field changes the payload shape only; no count or filter involved.
+6. Error paths: the insufficient-data path (`getDefaultFeatures`) carries the field too — included in P1.
+7. A library's own behaviour: N/A — no library involved.
+8. Files outside the TypeScript programs (`scripts/`): searched by text, no hit; the one `docs/` hit is a frozen export (A4).
+
+### Plan — increment 1
+| # | item | from |
+|---|---|---|
+| P1 | Delete `sentimentScore` from `EnrichedFeatures` (`:10`), from `enrichFeatures` (`:43`, `:53`) and from `getDefaultFeatures` (`:66`); delete `calculateSentimentScore` (`:143-145`) | A1, A4, A5 |
+| P2 | Rule 18: a `DELETED_COMPONENTS_LOG.md` entry (what, why, the A4 census with its access-log control, the A5 provenance) and the archived copy `1-system-manual/_archive/deleted-code/feature-enrichment.calculateSentimentScore.ts.removed` (the scope asks for one even though the 2026-08-18 precedent used git history alone) | A5, A8 |
+| P3 | Set the formula audit's three `feature-enrichment.ts` line fields to the post-cut lines (RSI 67, SMA slope 97, volume delta 112), re-read after P1 | A3 |
+| P4 | A unit test: (a) the service source has no `sentiment` token; (b) `FeatureEnrichmentService.prototype` still has `calculateRSI`, `calculateSMASlope`, `calculateVolumeDelta` as functions, and each returns a finite number on a fixed series (the formula audit's `as any` dependency); (c) `getDefaultFeatures` returns exactly the six remaining keys. Mutation-proved: re-adding the field fails (a)/(c); renaming one method fails (b) | A3, A4 |
+| P5 | `tsc` at baseline; the existing formula-health tests stay green | A3 |
+| P6 | Step 7 (after the release slot, not now): one authenticated read of `/api/learning/features/BTC` through `dt-api` shows the payload without the field and with the other five values | A4 |
+**No item is `UNAUDITED`.** No observation window, so no `DEPLOY_WINDOWS.jsonl` row. Not an edge-finding change: it removes a constant no decision reads. Outcome-neutral: no trading decision, gate, score or calibration stream reads this route.
+
+### Step 10, owed for this increment
+System Impact Map entry (A7); System Manual judged N/A (A7); `DELETED_COMPONENTS_LOG.md` (P2); the scope's plan row and `BATCH_CATALOG` at batch close.
+
+In plain language: the "sentiment score" has been a fixed 0.5 since the day it was written, and nothing reads it — no screen, no script, and no request to that page in the last two weeks. Removing it changes only the shape of one diagnostic page's reply. The one thing to protect is the formula check, which reaches into the same service for three other calculations; this change leaves those alone and adds a test that would catch anyone breaking them.
