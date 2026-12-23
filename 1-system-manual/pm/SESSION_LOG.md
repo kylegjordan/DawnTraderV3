@@ -5289,3 +5289,8 @@ Sources: Supabase dashboard in Kyle's Chrome after his own sign-in (look only), 
 - Row 113: both connection-logging switches are off; Pro plan; no connection lines on Dec 22. Row 185: no saved queries, custom reports, functions or export pipelines; one member. Record: KD252_INFRA_EVIDENCE_20261222.md Part 3.
 - KD-183: clearance amended on Langston's three points. ANALYST showed a start after 14:45 would void the drill (section 5.12); Langston to rule.
 - The repeating integer error in the database log is already homed: #231 and #1244, row 141b, held by KD-30. No new item.
+
+### 2026-12-23 00:32 UTC — S10 hourly guard (pm-crew-check, pm-scribe, pm-step-compliance)
+- Read: usage tool, Discord log, four POSITION blocks at origin 228554c27, window register, due alerts, watcher files.
+- OLD moving (185 Step 2, last commit in its own topic). NEW moving (#1209 Step 4 with Langston 1585088272328298754; row 104 scope 228554c27). ANALYST waiting on the 14:35 UTC drill. INFRA moving, storage tier read after 04:34 UTC.
+- No stall, no nudge. PM: Close Merge self-review corrections pushed at 7bd680e7f.
