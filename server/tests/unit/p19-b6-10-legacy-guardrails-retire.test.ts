@@ -22,7 +22,18 @@ const read = (p: string) => readFileSync(join(REPO, p), 'utf8');
 const ARCH = '1-system-manual/_archive/deleted-code/';
 const archived = (key: string) => read(`${ARCH}${key}.20261223-P19-B6.10.ts.removed`);
 
-function sourceFiles(): string[] {
+const ROOTS = ['server', 'shared', 'client/src'] as const;
+// Per-root floors (Langston, Step 4 finding 2): a single total floor let server/ alone carry the test
+// while a moved or empty root went unscanned. At 27ad1345f the roots held 710, 13 and 185 files.
+const ROOT_FLOOR: Record<(typeof ROOTS)[number], number> = { server: 500, shared: 10, 'client/src': 150 };
+
+function sourceFilesByRoot(): Record<string, string[]> {
+  const byRoot: Record<string, string[]> = {};
+  for (const r of ROOTS) byRoot[r] = sourceFilesUnder(r);
+  return byRoot;
+}
+
+function sourceFilesUnder(root: string): string[] {
   const out: string[] = [];
   const walk = (dir: string) => {
     if (!existsSync(dir)) return;
@@ -34,7 +45,7 @@ function sourceFiles(): string[] {
       else if (/\.(ts|tsx)$/.test(entry)) out.push(p);
     }
   };
-  for (const d of ['server', 'shared', 'client/src']) walk(join(REPO, d));
+  walk(join(REPO, root));
   return out;
 }
 
@@ -55,8 +66,9 @@ describe('P19-B6.10 — retired legacy guardrails pieces stay retired', () => {
   });
 
   it('no source file under server/, shared/ or client/src carries any of them', () => {
-    const files = sourceFiles();
-    expect(files.length).toBeGreaterThan(100);
+    const byRoot = sourceFilesByRoot();
+    for (const r of ROOTS) expect(byRoot[r].length, `files under ${r}`).toBeGreaterThanOrEqual(ROOT_FLOOR[r]);
+    const files = ROOTS.flatMap((r) => byRoot[r]);
     const hits: string[] = [];
     for (const f of files) {
       const s = readFileSync(f, 'utf8');

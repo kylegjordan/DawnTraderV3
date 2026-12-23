@@ -168,8 +168,12 @@ async function guardrailsState(c) {
     // C — negative controls for the D guard: a dependent view, then a foreign key.
     {
       const { c } = await fresh(admin, port, 'rehearse_c');
-      await c.query('CREATE VIEW v_dep AS SELECT mode FROM public.guardrails');
+      // Two-column view: pg_depend holds one row per referenced column, so the guard must count views, not rows.
+      await c.query('CREATE VIEW v_dep AS SELECT mode, max_daily_loss FROM public.guardrails');
       const m1 = await expectFail(c, readWork(D_FWD), /P19-B6\.10 D refused: 1 view\(s\) depend on public\.guardrails/);
+      await c.query('CREATE VIEW v_dep2 AS SELECT mode FROM public.guardrails');
+      const m1b = await expectFail(c, readWork(D_FWD), /P19-B6\.10 D refused: 2 view\(s\) depend on public\.guardrails/);
+      await c.query('DROP VIEW v_dep2');
       await c.query('DROP VIEW v_dep');
       await c.query('CREATE TABLE fk_dep (g varchar REFERENCES public.guardrails(id))');
       const m2 = await expectFail(c, readWork(D_FWD), /P19-B6\.10 D refused: 1 foreign key\(s\) reference public\.guardrails/);
@@ -177,7 +181,7 @@ async function guardrailsState(c) {
       assert.equal(still, 2);
       await c.query('DROP TABLE fk_dep');
       await runFile(c, 'D', readWork(D_FWD));
-      report.scenarios.C_guard_controls = { view_refusal: m1, fk_refusal: m2, table_kept_on_refusal: true, drops_when_clear: true };
+      report.scenarios.C_guard_controls = { view_refusal_two_column_view: m1, view_refusal_two_views: m1b, fk_refusal: m2, table_kept_on_refusal: true, drops_when_clear: true };
       await c.end();
     }
     report.result = 'PASS';

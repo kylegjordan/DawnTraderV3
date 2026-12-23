@@ -16,11 +16,12 @@
 BEGIN;
 
 -- Refuse if anything has come to depend on the table since the census (a view, or a foreign key into it).
+-- Views are counted once each (DISTINCT ev_class): pg_depend holds one row per referenced column.
 DO $$
 DECLARE
   dep_count integer;
 BEGIN
-  SELECT count(*) INTO dep_count
+  SELECT count(DISTINCT r.ev_class) INTO dep_count
     FROM pg_depend d
     JOIN pg_rewrite r ON r.oid = d.objid
    WHERE d.refobjid = 'public.guardrails'::regclass
