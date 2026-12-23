@@ -83,3 +83,42 @@ Codex use: the scripts are bash + node and run unchanged on a Codex shift. The O
 | `scripts/pm/token-measure/chains.py` | the reading split into two sources (Claude transcripts, Codex thread_items) yielding one event shape; counting unchanged; `--crew` flag |
 
 Proof run 2026-12-16 ~14:45Z: Claude default reproduces the baseline exactly (attempts 889/306/1,108/402; mistakes 47/15/12/9). Codex 11-25..12-01: attempts 632/385/990/384, mistakes 80/49/84/69 (the sorter is rougher on Codex output: a PowerShell `throw` sorts as a mistake, not intentional; compare Codex with Codex only). `post.sh --sender "OLD Codex"` passes the name check (refused only for the missing file); `"Bogus Codex"` refused 64; with `CODEX_THREAD_ID` set and `CLAUDECODE` unset the ledger line reads `crew: codex`; self-test: no FAIL lines.
+
+## r6 — same-crew safety gate and matched Codex token measurement
+
+- The observation carrier and pre-audit use the exact Codex baseline bounds, fractions and minimum attempt counts on the first measured Codex week. The separate Claude baseline remains applicable on a Claude week.
+- `scripts/pm/token-measure/codex-tokens.py` reads response-level usage on only the four standing builder threads and joins it to completed chore attempts. It reports mixed-turn and repair coverage limits and groups by owner, model and reasoning effort. Its known-result control distinguishes four from one model requests inside a user turn and detects the cost of a repair.
+- Baseline replay on the four matched GPT-6.2 Sol High threads: 1,997 completed chores (632 save, 385 CI, 980 comms), 442 chore-bearing turns and 29,866 model requests, with usage records for all 442 turns. Gross usage was 4,890,783,153 request tokens, including 4,811,485,568 cached input tokens. A short S9 live-telemetry read through 13:58Z matched all four builders to usage and flagged OLD's open CI wrapper recovery at the right boundary. The short read is an instrument check only.
+- The fresh reader reproduced both baselines and found two controls. The bounds in `chains.py` now apply as UTC instants at millisecond resolution instead of comparing timestamp strings. A linked CI repair closes on a successful wrapper wait for the same commit. The self-test plants both an unrelated CI read and a successful wait on a different commit and requires the intervening repair to remain charged.
+- Route the corrections to Coltrane for a fresh Step 4 grade. The independent Step 8 check follows that grade.
+
+## r7 — distinguish canceled CI and verify repair completion
+
+- Coltrane's 2026-12-17T14:24:49Z replay had 79 CI attempts and 16 mistakes. The earlier reader labeled one run canceled before any jobs as a 17th mistake, enough to trip the 16.40 limit. `chains.py` now reports the wrapper's exit-6 result separately, outside the mistake numerator. A non-cancel no-job failure remains a mistake in the planted control. Reconcile any established cause separately against the ledger.
+- `codex-tokens.py` records a wrapper failure even when a compound command returns zero or a shell prefix precedes the marker. CI repair clears only on all four success rows followed by `CI GREEN 4/4 <same SHA>` without a wrapper failure. The sensitivity retains the following repair turn after masked, quiet or stale-summary output and excludes the unrelated turn after a genuine exact-SHA green retry. The earlier 400, 100 and 300 fixture controls still apply.
+- Re-run `chains.py --self-test` and `codex-tokens.py --self-test`, then grade the matched baseline. Keep collecting S9 records. Step 8 follows the exact r7 Step 4 ruling.
+
+## r8 — retain masked waits with shell-expanded refs
+
+- Coltrane's 2026-12-17T14:44:08Z replay found a masked failure in `ci-wait.sh "$sha" || true`. The output reported the wrapper failure, but the command had no literal SHA and the meter lost the repair.
+- Detect the wrapper failure independently of SHA extraction. An unresolved CI repair remains open for ledger audit even after another wait provides genuine green evidence for a literal SHA. The control confirms the CI attempt, the failure turn and the repair usage all remain attributed.
+
+## r9 — keep composite wait failures unresolved
+
+- Coltrane's 2026-12-17T14:58:32Z replay combined a canceled variable wait and a green fallback wait in a single shell result. R8 linked the cancellation to the fallback's literal SHA, which could clear the repair on a later pass of that ref alone.
+- Require exactly one wait invocation before linking a shell result to a SHA. Multiple waits in one result preserve the failed attempt and subsequent repair usage for the ledger audit without pairing it to any one ref. Replay covers both a variable-first fallback and a literal-first fallback.
+
+## r10 — link a failure only to a direct, literal wait
+
+- Coltrane's 2026-12-17T15:06:49Z replay hid the first wrapper path and SHA in shell variables. A fallback to a known SHA could still be the only literal wrapper found in the command, so counting names was insufficient.
+- Link a repair to a SHA only when the whole command identifies one direct wait with a literal SHA. Support a direct wait with an optional timeout or `|| true`. Other commands that produce a wrapper failure marker carry an unresolved CI repair. Test a fully variable command, a variable wrapper followed by a literal fallback, the prior fallback forms and a direct exact-SHA retry.
+
+## r11 — count failures when the wait command uses shell variables
+
+- Coltrane's 2026-12-17T15:13:49Z replay passed the r10 token meter and found that the pause measure still dropped a CI failure when both the wrapper path and SHA were shell variables.
+- Read the wrapper's CI failure marker before filtering by command text. The regression uses the same event shape and counting function as the transcript readers. For both literal and variable-path waits it counts 79 attempts, giving 16 mistakes plus one cancellation for a canceled run and 17 mistakes for a startup failure.
+
+## r12 — count confirmed successes with shell-variable paths
+
+- Coltrane's 2026-12-17T15:23:39Z replay confirmed r11's failure cases. He found that both meters still skipped four successful expanded-path waits, lowering the pause limit from 17.06 to 16.40 and misgrading 17 mistakes.
+- Both meters read the same success evidence: the wrapper's exact SHA with all four preceding success rows. A successful expanded-path wait counts as an attempt. A known repair still closes only on a direct wait whose SHA matches the complete success evidence. Cover 83 attempts, a skipped job, and the known repair remaining open after an expanded-path success.
