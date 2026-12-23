@@ -1,0 +1,104 @@
+# B-ARCHIVE-FLUSH-DRAIN-ORDER — SCOPE (r1)
+
+change-class: non_architecture
+
+- **Plan row:** `SPRINT_TO_LIVE_PLAN.md` row 120 (`#1078`). Owner ANALYST Claude (CC-C), moved from NEW Claude by PM on 2026-12-23 (Discord `1585206163740299355`; slot checks `20261223T080106Z_CC-C`, `20261223T080112Z_CC-B`). KD-215 early-start list, offline wait-fill.
+- **Ref read:** `origin/migration/aws-supabase` at `f27e9e084`. Code search run on a clean checkout at `fa7d164d6` (`code-refs.mjs`, ts 5.6.3, 1,470 program files).
+- **Method:** not a calibration, threshold, gate or score; the edge-finding method does not apply. Not a study; the Study Framework test-plan format does not apply.
+- **Reviewer:** Langston (S10; Coltrane is off).
+
+## 1. What this batch is for
+
+The archive batch writer stores the learning data the system produces about its own decisions: signal evaluations and their provenance, the switch-on shadow evidence, exit decisions, pair scans and macro snapshots. Every 5 seconds it writes each table's buffer through a 2-slot gate. Today it **empties the buffer first and only then waits for a slot**. If no slot frees within 5 seconds, the rows it emptied out are thrown away, though nothing ever tried to write them. Measured: 7 + 663 rows on 2026-09-28 and 180 + 180 rows on 2026-09-11 (`#1078`, `#1037`).
+
+**The finished outcome:** a row leaves the buffer only when it has been written or has genuinely failed to write. A slot timeout keeps the rows, in order, for the next flush. The buffer stays bounded, and every row's fate stays counted.
+
+## 2. The code, at the ref
+
+`server/services/data-archive/archive-batch-writer.ts`:
+- `flushTable` (`:254-286`): `const drained = buf.rows.splice(0, buf.rows.length)` at `:256`, **then** `await acquireSlot()` at `:262`. On any throw the catch (`:276-285`) counts `drained.slice(written)` as lost, logs `flush failed … dropped`, and calls `notifyLost(…, 'flush_failed')`.
+- `acquireSlot` (`:130-151`) rejects with `archive-batch-writer: pool slot timeout (5s)` after `POOL_SLOT_TIMEOUT_MS = 5_000` (`:36`) when both of `MAX_CONCURRENT_INSERTS = 2` (`:37`) are held. This is the writer's own gate, not a database pool wait (`#1037` am.2).
+- The timer (`:290-303`) flushes every registered table on each 5 s tick and does not wait for the previous tick, so a new flush of a table can start while an earlier one is still **writing** (a long INSERT or a multi-chunk flush past 5 s). A flush still **waiting** for a slot normally times out just before the next tick, because its 5 s timer is set during the tick, before the interval re-arms (Node timer order; not tested). Today an overlap cannot write a row twice, because each flush takes its own rows out synchronously at `:256`.
+- `enqueueArchiveRow` drops the oldest row of the table with `buf.rows.shift()` (`:201`) when the queue is full.
+- `enqueueArchiveRow` (`:193-216`) is non-blocking and bounded: once the total across all buffers reaches `queueMax` (default 50,000, `:39`) it drops the oldest row of the table being written and reports it as `overflow`.
+
+**Half of `#1078` is already done.** Its second ask, that `(N rows dropped)` should count only the rows actually lost, was built by `B-NETEV-REFUSAL-INSTRUMENT` P-4 (`2daa442aa`, 2026-12-06): written rows are counted per chunk (`:257-270`) and the log states `written of drained`. This batch takes the drain order only.
+
+## 3. Census — who depends on this writer (code search at `fa7d164d6`)
+
+| export | production callers | test files |
+|---|---|---|
+| `enqueueArchiveRow`, `registerArchiveTable` | `exit-decision-archiver.ts`, `macro-feed-archiver.ts`, `pair-scan-archiver.ts`, `signal-eval-archiver.ts` (archive and provenance tables), `switch-on-evidence-sink.ts` | `b70-archive-batch-writer`, `b-new-53-decision-provenance`, `b-evidence-sink` |
+| `registerArchiveOutcomeListener` | `outcome-corpus-ledger.ts` (exit table), `refusal-capture.ts` (signal-eval and evidence tables) | — |
+| `startArchiveBatchWriter`, `setQueueMax` | `server/startup/data-archive-bootstrap.ts` | `b70-archive-batch-writer`, `b-outcome-corpus-capture-p4-overflow` |
+| `getArchiveStats` | `drift-dashboard-aggregator.ts:889` (dynamic import) | `b70-archive-batch-writer`, `b-new-53-decision-provenance` |
+| `stopArchiveBatchWriter` | **none** (text search of `server`, `scripts`, `shared` outside tests also finds none) | `b-outcome-corpus-capture-p4-overflow` |
+
+The other archive writers already keep rows on a slot timeout: the OHLC and ticker writers classify `pool slot timeout` as transient (`passive-archive/ohlc-batch-writer.ts:154`) and keep the rows for retry. **This writer is the only one that throws them away.** The code search's stated blind spots (raw SQL strings, string keys, computed imports, JavaScript, TypeScript outside both programs) were covered by the text search above.
+
+## 4. Provenance (rule 1.b)
+
+**Tier 1, `flushTable` and `acquireSlot` (behaviour changes).** Introduced by B70, `0dc7c470b` (2026-05-05). Verbatim from that commit:
+
+> - Generic per-table buffered writer mirroring B74 pattern
+> - 5s flush, 2-slot semaphore (separate from B74's pool), 1k-row chunks
+> - Bounded queue (default 50k) with drop-OLDEST + [B70][ARCH][OVERFLOW] log
+
+`BATCH_70_SCOPE.md:108`: *"All archiver writes go through `archive-batch-writer` with 5s flush. Failure mode: log + drop, never block the live path."* The file header says the semaphore exists *"so archivers can't starve VTS / signal-orchestrator / B73 hook DB writes"*.
+
+**Reading.** B70's intent was that a **failed write** is logged and dropped, so the live path never blocks. A slot timeout is not a failed write; the rows were never offered to the database. Splitting the two keeps both B70 properties: enqueue stays non-blocking and bounded, and a real write failure is still logged and dropped. The drain-first order copied B74's pattern of the time. B74's own OHLC writer has since been changed to "snapshot, write, and only then remove" (F-G-1 reopen P1, comment at `ohlc-batch-writer.ts:972-978`), which is today's precedent.
+
+Later changes: `b1dbb2c43` (B-NEW-53, 2026-06-07) added the DEFAULT-on-undefined column so *"the base archive row is never lost"*; `2daa442aa` (B-NETEV-REFUSAL-INSTRUMENT P-4, 2026-12-06) added per-chunk counts and the outcome listeners. Ledger search: `RUNNING_ISSUES` cites this file at `#1037` and `#1078` only; `DECISIONS.md` and `DELETED_COMPONENTS_LOG.md` cite it nowhere (`history.mjs` at `f27e9e084`). No Kyle or Langston decision says a slot timeout should drop.
+
+**Disposition: (2) relevant but needs updating to today's intent** (learning data is kept, and the B74 precedent has moved).
+
+**Tier 2, read or called only.** `enqueueArchiveRow`: hot-path, non-blocking, bounded enqueue (B70), unchanged. `outcome-corpus-ledger.ts` and `refusal-capture.ts` listeners: per-minute written/lost accounting for row 152's capture ledgers (B-NETEV-REFUSAL-INSTRUMENT), unchanged here but their timing is affected (OBJ-4). `getArchiveStats`: per-table stats for the Data Archive panel (B70), additive field only.
+
+## 5. Objectives
+
+Each objective carries its proof line now, before any code.
+
+**OBJ-1 — a slot timeout keeps the rows.** `flushTable` takes the slot before it touches the buffer. A slot timeout removes nothing: every row stays where it was, ahead of rows that arrived since, for the next flush. Rows leave the buffer only as each chunk's INSERT returns.
+*Proof:* unit test with both slots held past 5 s: the buffer depth and order after the timeout equal those before it plus new arrivals; the next flush writes them. *FAIL:* any row missing, reordered or counted lost. A mutation that drains before the slot must fail the test.
+
+**OBJ-2 — one flush per table at a time.** With rows staying in the buffer until written, two flushes of the same table could take the same rows and write them twice. A table whose flush is still waiting or writing is not flushed again by the next tick.
+*Proof:* unit test where a slow write spans two ticks: each row is written exactly once. *FAIL:* a duplicate write. A mutation without the guard must fail.
+
+**OBJ-3 — still bounded, overflow never takes a row that is being written, and a real write failure still drops.** Kept rows count toward `queueMax`, so drop-oldest overflow still caps the backlog and reports each dropped row as `overflow`. Once rows stay in the buffer during their write, today's `shift()` could remove a row a flush is writing: that row would be reported lost and then written, and the flush's later removal would take out unwritten rows instead. So overflow drops the oldest row **not** in flight, and the removal after a write takes out exactly the rows written (Step 2 chooses the mechanism; the OHLC writer's in-flight snapshot is the precedent). A failure after a database client is obtained (for example a statement error or a connection reset mid-write) is logged and dropped with its existing counts, because some of it may have landed. That retry question belongs to row 119's class (`#1082`), not here.
+*Proof:* unit tests: overflow while rows are kept drops the oldest and reports `overflow`; overflow **during** an in-flight write drops a row outside the write, the written rows are reported written once, and no unwritten row is removed; an INSERT rejection still reports `flush_failed` with written/lost counts unchanged from today. *FAIL:* an unbounded buffer, a row reported both lost and written, or a changed failure path. A mutation restoring plain `shift()` must fail.
+
+**OBJ-4 — every row's fate stays counted.** Each enqueued row ends as exactly one of written, `overflow` or `flush_failed`, or is still in the buffer (visible as `bufferDepth`). A kept row is reported to no listener until its fate is decided. The two capture ledgers stay balanced when an outcome arrives one or more flushes late; Step 2 reads how each ledger buckets a late outcome by the row's own minute.
+*Proof:* the `b-outcome-corpus-capture-p4-overflow` suite plus a new case where a slot timeout is followed by a successful flush: the ledger shows the row written once, never lost. *FAIL:* a row counted twice, or counted lost and then written.
+
+**OBJ-5 — the log and the stats say what happened.** A slot timeout logs that it kept N rows, not that it dropped them, and increments a per-table counter in `getArchiveStats` (an added field; existing fields and the panel's reading of them unchanged).
+*Proof:* unit test on the log text and the counter. *FAIL:* the word "dropped" on a kept flush.
+
+**OBJ-6 — staging shows it, in the place it can.** There is no page for this behaviour; it is a background writer. Step 7 checks the deployed build's writer log for any `[B70][ARCH] flush failed … pool slot timeout` line after deploy, which should no longer appear, with the 2026-09-28 lines as the positive control for the search, and reads the stats through the existing API.
+*Proof and limit, stated now:* a slot timeout cannot be forced safely on staging, so an absence over the window is not proof the path ran. The unit tests carry the behaviour; staging shows no regression.
+*Measured 2026-12-23 08:2xZ:* the retained staging error logs (30 daily archives plus the live file; content 2026-11-23 00:00Z to 2026-12-23 08:15Z) hold **zero** `[B70][ARCH] flush failed` lines and zero `pool slot timeout` lines. The search was shown working on a sibling bracketed tag in the same file (418,293 `[3n.q7]` lines on 2026-12-22); the 2026-09-28 lines themselves are older than the logs reach. So the loss is rare at today's load: last measured 2026-09-28, triggered then by the Data Archive panel's whole-table counts (`#1037` am.1), which are now estimates (am.5). Step 7 will say that rather than claim a live demonstration.
+
+**OBJ-7 — question for Langston, my recommendation in brackets.** Should a **pool connect timeout** (`timeout exceeded when trying to connect`, reachable since B-DB-POOL-GUARD set a connect timeout) also keep its chunk and the rest? Like a slot timeout, it fails before any statement reaches the database, so nothing can have landed. [Include it: same certainty as the slot timeout, classified by the same text the other writers already use (`ohlc-batch-writer.ts:157`). Anything after a client is obtained stays under OBJ-3.]
+
+## 6. Boundaries
+
+- **Row 119 `B-ARCHIVE-WRITER-LIFECYCLE` (NEW Claude).** `#1037` am.5 (CC-A, 2026-11-14) lists *"`#1078` drain order"* under row 119's writer side; am.2 (2026-09-28) gave it its own batch, and the plan carries it as row 120. **This batch takes only the drain order in `data-archive/archive-batch-writer.ts`.** Row 119 keeps the OHLC and ticker writers, the shutdown drains (`#1034`), retry backoff (`#1082`), pool headroom and the `#1037` am.6-8 contention inputs. Neither batch edits the other's files. Step 10 records the split on `#1037` and `#1078`.
+- **Row 106 `B-PAPER-LANE-PROVENANCE` (NEW Claude).** It writes through the same queue, and its OBJ-3 counts provenance rows lost to overflow. This batch does not change enqueue or overflow. It does change what contention looks like: rows that a slot timeout used to drop wholesale are kept, so under long contention the loss, if any, moves from `flush_failed` to `overflow`, and is never larger. Row 106's cause list stays valid either way. The two batches touch different files.
+- **KD-207 r4 (row 99 rule).** Step 2 declares outcome-neutral or epoch-resetting. Expected: **outcome-neutral**. No decision input changes; the learning tables keep rows they used to lose. Step 2 names the streams and cells.
+
+## 7. Finding outside the scope
+
+**The writer has no shutdown flush.** `stopArchiveBatchWriter` has no production caller (§3; neither signal handler nor `beforeExit` calls it). Its timer is never cleared, so a tick that lands while the shutdown handler runs may still write; but rows enqueued after the last tick, or mid-write at exit, are lost and never reported to the listeners. The OHLC writer has a shutdown drain (`server/index.ts:1722-1723`); this one does not. Not established: how many rows a restart loses here, or the live PM2 settings on staging.
+REVIEWER: claim-only · what else is consistent with: slot timeout discards, same-table overlap, no shutdown flush · three hits (waiting-overlap doubtful; overflow `shift()` hits in-flight rows; the timer can still flush during shutdown) · re-derived y (`:201`, `:256`, `:262`, `:290-303` at `f27e9e084`); folded into §2, OBJ-3 and this finding.
+DISPOSITION: added to row 119 `B-ARCHIVE-WRITER-LIFECYCLE`, which owns shutdown drains for the archive writers (`#1034` leg 3). Proposed here; PM and NEW Claude to confirm. A Kyle slot is not needed because the batch is already agreed, and it does not land in row 120.
+
+## 8. Step 2 obligations
+
+1. Read both listeners' per-minute bucketing and closing rules and state how a late outcome is counted (OBJ-4).
+2. Measure the slot-timeout frequency on this writer since 2026-12-06 from the retained error logs, with the 2026-09-28 lines as the positive control (OBJ-6).
+3. Re-read `b-outcome-corpus-capture-p4-overflow.test.ts:83` to see how it forces a failed flush, and whether that case changes under OBJ-1.
+4. System Impact Map (B70 row 2) and System Manual ("Writer pipeline") are both silent on slot-timeout behaviour; Step 10 updates both.
+5. KD-207 r4 declaration with streams and cells.
+
+## 9. Plain-language summary
+
+The writer that saves the system's learning records empties its in-tray before it has a free hand to write with. If no hand frees up within 5 seconds, it throws the tray away, though nothing in it had been tried. This batch makes it pick up the tray only once it has a free hand, so a busy moment delays the records instead of losing them. The in-tray stays capped at its current size, and real write failures are handled as they are today.
