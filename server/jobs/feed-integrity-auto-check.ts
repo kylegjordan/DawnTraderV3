@@ -3,7 +3,8 @@ import { getFeedIntegrityMonitor } from '../services/feed-integrity-monitor';
 import { AlertsService, formatCheckFailedMessage } from '../services/alerts-service';
 import { tradingStateSync } from '../services/trading-state-sync';
 import { clusterBus } from '../services/cluster-bus';
-import { RECONNECT_CONFIG_REASONS, type FeedHealthReport, type LivenessReading, type ReconnectReading } from '../services/feed-integrity-monitor';
+import { RECONNECT_BASELINE_ONLY_ISSUE, RECONNECT_CONFIG_REASONS, type FeedHealthReport, type LivenessReading, type ReconnectReading } from '../services/feed-integrity-monitor';
+import type { AddAlertOptions } from '../services/system-alerts.js';
 import { getXstockSession } from '../asset_classes/xstock_spot/time-of-day';
 import { isInXstockWeekendClose } from '../asset_classes/xstock_spot/market-hours';
 import { cronRegistry } from '../services/cron-registry.js';
@@ -55,7 +56,8 @@ const JOB_NAME = 'feed_integrity_cron';
  * is usable again, and the queue's non-terminal dedupe stops a second open row.
  */
 export const RECONNECT_CONFIG_ALERT_KEY = 'feed-health-reconnect-config-unusable';
-interface FeedHealthSystemAlertDeps { addAlert: (opts: any) => Promise<unknown> }
+// Typed to the real options (Langston Step 4, E1): the one-open-row property rests on `dedupe_key` being spelled exactly.
+interface FeedHealthSystemAlertDeps { addAlert: (opts: AddAlertOptions) => Promise<unknown> }
 async function defaultSystemAlertDeps(): Promise<FeedHealthSystemAlertDeps> {
   const m = await import('../services/system-alerts.js');
   return { addAlert: m.addAlert };
@@ -64,6 +66,9 @@ let _systemAlertDeps: () => Promise<FeedHealthSystemAlertDeps> = defaultSystemAl
 let reconnectConfigPaged = false;
 /** Test-only: replace the system-alert sink and re-arm the latch. */
 export function _setFeedHealthSystemAlertDepsForTests(fn: (() => Promise<FeedHealthSystemAlertDeps>) | null): void {
+  if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
+    throw new Error('_setFeedHealthSystemAlertDepsForTests is test-only'); // Langston Step 4, E2
+  }
   _systemAlertDeps = fn ?? defaultSystemAlertDeps;
   reconnectConfigPaged = false;
 }
@@ -217,7 +222,12 @@ export async function runFeedIntegrityCheck(trigger: 'auto' | 'manual'): Promise
         // Create the alert (warning or critical), one row per mode
         const severity = metrics.status === 'critical' ? 'critical' : 'warning';
         const dormantPrefix = isDormantMode ? '[DORMANT] ' : '';
-        const message = `${dormantPrefix}Feed Health: ${metrics.status.toUpperCase()} (Grade ${overallGrade})\n${report.issues.join('\n')}`;
+        // #1209 Step 4 (Langston 6(b)): the message is the row identity; a baseline-only start leaves its transient line out
+        // (it stays in report.issues). Gated on the reason and matched by the monitor's exported constant, never a copy.
+        const messageIssues = metrics.reconnect.notGradedReason === 'baseline_only'
+          ? report.issues.filter((line) => line !== RECONNECT_BASELINE_ONLY_ISSUE)
+          : report.issues;
+        const message = `${dormantPrefix}Feed Health: ${metrics.status.toUpperCase()} (Grade ${overallGrade})\n${messageIssues.join('\n')}`;
         
         if (isDormantMode) {
           console.log(`[FeedIntegrity] 🔇 Dormant mode detected: Suppressing dashboard alerts (trading inactive)`);

@@ -49,6 +49,7 @@ import { _seedModuleCacheForTests, clearModuleConstantsCache, prefetchModule } f
 import { db } from '../../db';
 import { FeedIntegrityMonitorService, getFeedIntegrityMonitor, readReconnectPair } from '../../services/feed-integrity-monitor';
 import { runFeedIntegrityCheck, _setFeedHealthSystemAlertDepsForTests, RECONNECT_CONFIG_ALERT_KEY } from '../../jobs/feed-integrity-auto-check';
+import { RECONNECT_BASELINE_ONLY_ISSUE } from '../../services/feed-integrity-monitor';
 
 function row(constantName: string, value: unknown, over: Partial<ModuleConstant> = {}): ModuleConstant {
   return { id: 0, moduleName: 'feed_health', exchange: '*', assetClass: 'crypto_spot', strategy: '*', regime: '*',
@@ -307,6 +308,42 @@ describe('the job: an ungraded term HOLDS the clear; an unusable pair pages the 
     job.updateAlertState('warning', 'C');
     await runFeedIntegrityCheck('auto');
     expect(jb.createAlert).not.toHaveBeenCalled();
+  });
+
+  it('6(b): a BASELINE-ONLY start leaves its transient Info line OUT of the app alert message, and keeps it in the report', async () => {
+    (job as any).lastReconnectsCompleted = null; // a restart: the first snapshot only sets the baseline
+    vi.spyOn(job, 'generateReport').mockImplementation(function (this: FeedIntegrityMonitorService) {
+      const r = FeedIntegrityMonitorService.prototype.generateReport.call(this);
+      return { ...r, overallGrade: 'C', metrics: { ...r.metrics, livenessGrade: 'warning', status: 'warning' } };
+    });
+    job.updateAlertState('healthy', 'A');
+    await runFeedIntegrityCheck('auto');
+    expect(jb.createAlert).toHaveBeenCalled();
+    const report = (job.generateReport as any).mock.results[0].value;
+    expect(report.issues).toContain(RECONNECT_BASELINE_ONLY_ISSUE);
+    for (const [arg] of jb.createAlert.mock.calls as any[]) expect(arg.message).not.toContain('baseline_only');
+  });
+
+  it('6(b) control: a CONFIG reason keeps its Warning NOT GRADED line IN the message (it is constant while the problem lasts)', async () => {
+    seed([]);
+    vi.spyOn(job, 'generateReport').mockImplementation(function (this: FeedIntegrityMonitorService) {
+      const r = FeedIntegrityMonitorService.prototype.generateReport.call(this);
+      return { ...r, overallGrade: 'C', metrics: { ...r.metrics, livenessGrade: 'warning', status: 'warning' } };
+    });
+    job.updateAlertState('healthy', 'A');
+    await runFeedIntegrityCheck('auto');
+    expect(jb.createAlert).toHaveBeenCalled();
+    for (const [arg] of jb.createAlert.mock.calls as any[]) expect(arg.message).toContain('Warning: reconnects NOT GRADED (config_missing');
+  });
+
+  it('E2: the system-alert seam is test-only — outside vitest it throws', () => {
+    const env = { NODE_ENV: process.env.NODE_ENV, VITEST: process.env.VITEST };
+    try {
+      process.env.NODE_ENV = 'production'; delete process.env.VITEST;
+      expect(() => _setFeedHealthSystemAlertDepsForTests(null)).toThrow('test-only');
+    } finally {
+      process.env.NODE_ENV = env.NODE_ENV; if (env.VITEST !== undefined) process.env.VITEST = env.VITEST;
+    }
   });
 
   it('DORMANT: trading inactive returns the dormant report — reconnect dormant, no clear, no page', async () => {

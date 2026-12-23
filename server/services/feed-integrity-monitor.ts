@@ -122,6 +122,14 @@ export interface ReconnectReading {
 }
 /** The config reasons — a settings problem a person must fix, as opposed to `baseline_only`, which clears itself. */
 export const RECONNECT_CONFIG_REASONS: ReadonlySet<ReconnectNotGradedReason> = new Set(['config_cold', 'config_missing', 'config_invalid']);
+/**
+ * #1209 Step 4 (Langston 6(b)): the baseline-only issue line, exported so the job can leave it OUT of the feed alert's
+ * message without copying the string. The message is the alert row's identity ((mode, alertType, message)), and this line
+ * is transient by construction, so in the message it only minted an extra row per mode on every restart. It stays in
+ * `report.issues` and the summary.
+ */
+export const RECONNECT_BASELINE_ONLY_ISSUE =
+  'Info: reconnects NOT GRADED (baseline_only: the first snapshot after a start only sets the counter baseline; the healthy clear waits for one measured interval)';
 
 const RECONNECT_PAIR_NAMES = { warning: 'warning_reconnects', critical: 'critical_reconnects' } as const;
 type ReconnectPairResult =
@@ -653,7 +661,7 @@ class FeedIntegrityMonitorService {
     const rc = metrics.reconnect;
     if (!rc.graded) {
       if (rc.notGradedReason === 'baseline_only') {
-        issues.push(`Info: reconnects NOT GRADED (baseline_only: the first snapshot after a start only sets the counter baseline; the healthy clear waits for one measured interval)`);
+        issues.push(RECONNECT_BASELINE_ONLY_ISSUE);
       } else if (rc.notGradedReason !== null && RECONNECT_CONFIG_REASONS.has(rc.notGradedReason)) {
         issues.push(`Warning: reconnects NOT GRADED (${rc.notGradedReason}: ${rc.detail}); feed alert episodes are held, not cleared, until the feed_health reconnect thresholds are fixed`);
       }
