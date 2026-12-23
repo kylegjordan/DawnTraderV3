@@ -17,7 +17,12 @@ before any function runs. What it proves:
      or was replaced, and lets only an outside-dead .jsonl grow;
  10. arm B's share is last_seen against the state .json the runner reads whole, and setup's threshold
      refuses a null arm;
- 11. the cap is read from the installed unit and refused unless it is exactly MEMORY_MAX.
+ 11. the cap is read from the installed unit and refused unless it is exactly MEMORY_MAX;
+ 12. grade(): every verdict branch, including a repeated stage not counting twice toward STARTUP_MARKS;
+ 13. read_marks(): complete, torn last row, periodic samples, refused, missing file;
+ 14. live_running(): a oneshot that reads "activating" or "deactivating" counts as running, for BOTH
+     live units (follow-up and summary);
+ 15. each custody copy landed beside the tool (p10_custody/) has the sha256 its PINS entry names.
 Usage: python3 p10_measured_replay_selftest.py <tool path> <empty test root>   (exit 0 = all passed)
 """
 
@@ -351,6 +356,71 @@ setup_src = setup_src[:setup_src.index("\ndef ")]
 check("setup ignores SIGHUP before it can create anything (source)",
       "signal.SIG_IGN" in setup_src and "os.mkdir(REPLAY" in setup_src
       and setup_src.index("signal.SIG_IGN") < setup_src.index("os.mkdir(REPLAY"))
+
+# 12. grade()
+N = m.STARTUP_MARKS
+full = {"marks": ["s%d" % i for i in range(N)], "samples": 3}
+check("grade: A PASS on a kill", m.grade("a", 1, {}, 137, None, []) == "PASS")
+check("grade: A VOID without a kill", m.grade("a", 0, full, 0, None, []).startswith("VOID"))
+check("grade: B complete", m.grade("b", 0, full, 0, "PASS", []) == "no kill, complete")
+check("grade: B killed names the last stage", m.grade("b", 1, {"marks": ["s0", "s1"], "samples": 3}, 137, "PASS", [])
+      == "killed or incomplete after s1")
+check("grade: C PASS", m.grade("c", 0, full, 0, "PASS", []) == "PASS")
+check("grade: C FAIL on a kill", m.grade("c", 1, full, 137, "PASS", []) == "FAIL")
+check("grade: C FAIL on a non-zero exit", m.grade("c", 0, full, 1, "PASS", []) == "FAIL")
+check("grade: C FAIL one stage short", m.grade("c", 0, {"marks": full["marks"][:-1], "samples": 3}, 0, "PASS", []) == "FAIL")
+dup = {"marks": full["marks"][:-1] + [full["marks"][0]], "samples": 3}   # N rows, N-1 distinct
+check("grade: a repeated stage never counts twice (C)", len(dup["marks"]) == N and m.grade("c", 0, dup, 0, "PASS", []) == "FAIL")
+check("grade: a repeated stage never counts twice (B)", m.grade("b", 0, dup, 0, "PASS", []).startswith("killed or incomplete"))
+check("grade: too few samples is UNGRADED", m.grade("c", 0, {"marks": full["marks"], "samples": m.MIN_SAMPLES - 1}, 0, "PASS", [])
+      .startswith("UNGRADED: %d periodic samples" % (m.MIN_SAMPLES - 1)))
+for arm in "bc":
+    g = m.grade(arm, 0, full, 0, "VOID: x", [])
+    check("grade: arm A not PASS forces %s UNGRADED" % arm.upper(), g == "UNGRADED: arm A did not establish the kill (VOID: x)", g)
+    g = m.grade(arm, 0, full, 0, None, [])
+    check("grade: no arm-A verdict forces %s UNGRADED" % arm.upper(), g.startswith("UNGRADED: arm A did not establish"), g)
+check("grade: a membership fault overrides every arm",
+      all(m.grade(x, 1, full, 0, "PASS", ["stranger"]) == "UNGRADED: the slice delta is not this arm's alone: stranger" for x in "abc"))
+
+# 13. read_marks()
+rm_dir = root / "marks"
+rm_dir.mkdir()
+def jl(name, rows, tail=""):
+    f = rm_dir / name
+    f.write_text("".join(json.dumps(r) + chr(10) for r in rows) + tail, encoding="utf-8")
+    return f
+rows = [{"kind": "mark", "stage": "s%d" % i, "memory_peak": 100 + i} for i in range(N)]
+r = m.read_marks(jl("complete.jsonl", rows))
+check("read_marks: complete", r["marks"] == ["s%d" % i for i in range(N)] and r["refused"] is None and r["peak_bytes"] == 100 + N - 1, r)
+r = m.read_marks(jl("torn.jsonl", rows[:3], tail='{"kind": "mark", "st'))
+check("read_marks: a torn last row ends the read, what came before stands", r["marks"] == ["s0", "s1", "s2"], r)
+r = m.read_marks(jl("sampled.jsonl", [rows[0], {"kind": "sample", "memory_peak": 900}, rows[1], {"kind": "sample", "memory_peak": 50}]))
+check("read_marks: periodic samples counted, peak over every row", r["samples"] == 2 and r["peak_bytes"] == 900 and r["marks"] == ["s0", "s1"], r)
+r = m.read_marks(jl("refused.jsonl", [rows[0], {"kind": "mark", "stage": "refused", "error": "MemoryError"}]))
+check("read_marks: a refused mark is not a stage", r["marks"] == ["s0"] and r["refused"] == "MemoryError", r)
+r = m.read_marks(rm_dir / "absent.jsonl")
+check("read_marks: a missing file grades nothing", r == {"rows": 0} and m.grade("c", 0, r, 0, "PASS", []).startswith("UNGRADED"), r)
+
+# 14. live_running()
+states = {"token-watch-followup.service": "activating", "token-watch-summary.service": "inactive"}
+check("live_running: follow-up activating", m.live_running(states.get) == ["token-watch-followup.service=activating"])
+states = {"token-watch-followup.service": "failed", "token-watch-summary.service": "deactivating"}
+check("live_running: summary deactivating", m.live_running(states.get) == ["token-watch-summary.service=deactivating"])
+check("live_running: inactive and failed are not running",
+      m.live_running({"token-watch-followup.service": "inactive", "token-watch-summary.service": "failed"}.get) == [])
+check("live_running: both live units are checked", set(m.LIVE_UNITS) == {"token-watch-followup.service", "token-watch-summary.service"})
+gw = src_text[src_text.index("def guard_window():"):]
+gw = gw[:gw.index("\ndef ")]
+check("guard_window uses live_running (source)", "live_running(" in gw and '== "active"' not in gw)
+
+# 15. custody copies beside the tool
+cust = tool.parent / "p10_custody"
+for (where, rel), pin in sorted(m.PINS.items()):
+    if where != "custody":
+        continue
+    f = cust / Path(rel).name
+    got = hashlib.sha256(f.read_bytes()).hexdigest() if f.exists() else None
+    check("custody copy %s matches its PIN" % f.name, got == pin, got)
 
 print("SELFTEST %d/%d passed" % (sum(results), len(results)))
 sys.exit(0 if all(results) else 1)

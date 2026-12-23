@@ -70,9 +70,14 @@ PRE-REGISTERED, written before any run (Langston condition 2):
   the two reads is not seen; the slice name is used by this tool only. The member read is also one level
   deep: cgroup.procs is per-cgroup, so a process in a grandchild cgroup of the arm unit or of the anchor is
   invisible to the no-process-left and anchor-pids checks. These units carry no Delegate=, so systemd
-  creates none; attribution is unaffected, memory.events being hierarchical. The line that forces B and C
-  UNGRADED when A's verdict is not PASS has no test and has never run; only arm_a_result's refusals are
-  covered, and no silence of it is evidence that it fires.
+  creates none; attribution is unaffected, memory.events being hierarchical.
+  What the self-test reaches, and what it does not: the verdict is a pure function, grade(), and every
+  branch of it is tested (A PASS and VOID; B complete and killed; C PASS and FAIL; too few samples; arm A
+  not PASS forcing B and C UNGRADED; a membership fault; a repeated stage not counting twice), as is
+  read_marks, the parser that turns the runner's startup.jsonl into those marks (complete, torn last row,
+  periodic samples, refused, missing file). live_running() is tested on unit states. NOT reached by any
+  test: cmd_run itself (the systemd-run call, the counter reads before and after, the receipt write) and
+  slice_counters; those run for the first time in the slot, and their receipts are the record.
   The cut is not quiescent: births, due and state keep growing while the follow-up is down (Langston
   condition 2). So setup takes a size, mtime and inode census of every selected input and every dead/
   file immediately before and after the whole copy. A state .json or anything in dead/ that moved, or
@@ -89,6 +94,15 @@ PRE-REGISTERED, written before any run (Langston condition 2):
   (SIGKILL, or a reboot) before the deadman is armed still leaves the root-owned replay tree; nothing
   removes it, and it is caught only by the census and by the next setup's refusal to start over an
   existing tree, which then needs a teardown by hand.
+  The clock (Langston, 1585297107676565606): run is allowed only at minutes :15-:39, and the deadman fires
+  DEADMAN_S after setup, before the next :15. So setup, refusal-control and arms A, B and C, in that order,
+  all start inside ONE :15-:40 window, or the arm not yet started goes unrun. Budget from an hh:15 setup,
+  worst case per arm: setup copies about 4.2 GB (the 1,060,817,417 B selection into the seal and three
+  arms; arm B smaller) and hashes it; a 1 GiB copy of non-live data on this disk took 3.7 s (2026-12-23),
+  so setup is about a minute, not measured on the real cut until the slot. Each arm is capped at
+  RuntimeMaxSec=600, so even if A and B each run the full cap, C starts by about hh:37. The live follow-up
+  is oom-killed 18 s after it starts (six runs 09:00-14:01Z 2026-12-23, 18-19 s each), so arm A should
+  take well under a minute. If setup has not finished by hh:19, teardown and report rather than start.
 """
 
 import argparse
@@ -118,6 +132,9 @@ BULK_SHARE = 0.5                 # last_seen's minimum share of the runner's who
 DEADMAN = UNIT_PREFIX + "deadman"
 DEADMAN_S = 3300                 # setup + three arms of at most RuntimeMaxSec=600 each, with margin
 FOLLOWUP_UNIT = "token-watch-followup.service"
+LIVE_UNITS = (FOLLOWUP_UNIT, "token-watch-summary.service")
+# Both live units are Type=oneshot: a running one reads "activating" (then "deactivating"), never "active".
+RUNNING_STATES = ("active", "activating", "deactivating", "reloading")
 RUNNER = "tools/replay_followup_startup.py"
 SAMPLER = "tools/measure_followup_memory.py"
 CANDIDATE = "store.candidate.py"
@@ -487,8 +504,15 @@ def guard_window():
     minute = datetime.now(timezone.utc).minute
     if not 15 <= minute < 40:
         refuse("run only between :15 and :40, clear of the follow-up (:00-:05) and summary (:12) runs")
-    if sh("/usr/bin/systemctl", "is-active", "token-watch-followup.service", check=False).stdout.strip() == "active":
-        refuse("the live follow-up is running")
+    running = live_running(lambda u: sh("/usr/bin/systemctl", "is-active", u, check=False).stdout.strip())
+    if running:
+        refuse("a live token-watch unit is running: %s" % running)
+
+
+def live_running(state_of):
+    """The live units in a running state. A post-boot catch-up (Persistent=true) can fire at any minute,
+    so this, not the clock window, is the guard then; a oneshot never reads "active" while it runs."""
+    return ["%s=%s" % (u, s) for u, s in ((u, state_of(u)) for u in LIVE_UNITS) if s in RUNNING_STATES]
 
 
 def build_src(code):
@@ -791,6 +815,23 @@ def read_marks(path):
             "last_rss_kib": last and last.get("ru_maxrss_kib"), "peak_bytes": peak}
 
 
+def grade(arm, oom_kill, marks, returncode, a_verdict, faults):
+    """The verdict, from the slice's oom_kill delta, the runner's marks, the unit's exit and arm A's verdict.
+    Complete means every startup stage DISTINCT: a repeated stage never counts twice toward STARTUP_MARKS."""
+    stages = marks.get("marks", [])
+    complete = oom_kill == 0 and len(set(stages)) == STARTUP_MARKS and returncode == 0
+    verdict = {"a": ("PASS" if oom_kill >= 1 else "VOID: the harm did not reproduce; B and C establish nothing"),
+               "b": "no kill, complete" if complete else "killed or incomplete after %s" % (stages or ["nothing"])[-1],
+               "c": "PASS" if complete else "FAIL"}[arm]
+    if arm in "bc" and oom_kill == 0 and marks.get("samples", 0) < MIN_SAMPLES:
+        verdict = "UNGRADED: %d periodic samples, fewer than %d" % (marks.get("samples", 0), MIN_SAMPLES)
+    if arm in "bc" and a_verdict != "PASS":
+        verdict = "UNGRADED: arm A did not establish the kill (%s)" % a_verdict
+    if faults:
+        verdict = "UNGRADED: the slice delta is not this arm's alone: %s" % "; ".join(faults)
+    return verdict
+
+
 def cmd_run(a):
     arm = a.arm
     if os.geteuid() != 0:
@@ -800,7 +841,7 @@ def cmd_run(a):
     if sh("/usr/bin/systemctl", "is-active", ANCHOR, check=False).stdout.strip() != "active":
         refuse("the anchor is not running")
     busy = [u for u in our_units() if u not in (ANCHOR, SLICE)
-            and sh("/usr/bin/systemctl", "is-active", u, check=False).stdout.strip() in ("active", "activating")]
+            and sh("/usr/bin/systemctl", "is-active", u, check=False).stdout.strip() in RUNNING_STATES]
     if busy:
         refuse("another arm is running: %s" % busy)
     if (REPLAY / ("arm-" + arm) / "startup.jsonl").exists():
@@ -848,18 +889,8 @@ def cmd_run(a):
     main = re.search(r"Main processes terminated with: (\S+)", out)
     delta = {k: after[k] - before[k] for k in before}
     marks = read_marks(base / "startup.jsonl")
-    n_marks = len(marks.get("marks", []))
-    sampled = marks.get("samples", 0) >= MIN_SAMPLES
-    verdict = {"a": ("PASS" if delta["oom_kill"] >= 1 else "VOID: the harm did not reproduce; B and C establish nothing"),
-               "b": "no kill, complete" if delta["oom_kill"] == 0 and n_marks == STARTUP_MARKS and p.returncode == 0 else
-                    "killed or incomplete after %s" % (marks.get("marks") or ["nothing"])[-1],
-               "c": ("PASS" if delta["oom_kill"] == 0 and n_marks == STARTUP_MARKS and p.returncode == 0 else "FAIL")}[arm]
-    if arm in "bc" and delta["oom_kill"] == 0 and not sampled:
-        verdict = "UNGRADED: %d periodic samples, fewer than %d" % (marks.get("samples", 0), MIN_SAMPLES)
-    if arm in "bc" and a_verdict != "PASS":
-        verdict = "UNGRADED: arm A did not establish the kill (%s)" % a_verdict
-    if faults:
-        verdict = "UNGRADED: the slice delta is not this arm's alone: %s" % "; ".join(faults)
+    n_marks = len(set(marks.get("marks", [])))
+    verdict = grade(arm, delta["oom_kill"], marks, p.returncode, a_verdict, faults)
     body = {"arm": arm, "unit": unit, "code": ARMS[arm][0], "systemd_run_exit": p.returncode, "memory_max": memory_max,
             "members_before": members_before, "members_after": members_after, "membership_faults": faults,
             "kill_established_by": a_receipt if arm in "bc" else None, "arm_a_verdict": a_verdict,
