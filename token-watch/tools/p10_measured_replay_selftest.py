@@ -54,6 +54,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 
@@ -91,6 +92,18 @@ def refuses(fn, *args):
     except SystemExit as exc:
         return exc.code
     return None
+
+
+def refusal(fn, *args):
+    """(exit code, refused reason) for one call; (None, None) when it returns."""
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf):
+            fn(*args)
+    except SystemExit as exc:
+        rows = [json.loads(x) for x in buf.getvalue().splitlines() if x.startswith("{")]
+        return exc.code, next((r.get("reason") for r in rows if r.get("event") == "refused"), None)
+    return None, None
 
 
 def sha(b):
@@ -379,7 +392,65 @@ check("measured share is above the threshold", s["share"] >= m.BULK_SHARE and s[
 small = dict(present, **{"state/last_seen.json": 1000, "state/inclusion.json": 9000})
 check("a small last_seen falls below the threshold", m.bulk_share(small, sizes)["share"] < m.BULK_SHARE)
 src_text = tool.read_text(encoding="utf-8")
-check("setup refuses below the threshold (source)", 'if share["share"] < BULK_SHARE:' in src_text)
+
+
+class PastShare(Exception):
+    pass
+
+
+def drive_setup(last_seen_bytes, other_bytes):
+    """cmd_setup DRIVEN from its first line to the disk check (Langston 1585395612411494542 FINDING-1: a
+    source-text check is beaten by commenting the gate out with its text kept). Everything before the share
+    gate that needs root or the live host is faked; the share gate, its inputs and the SIGHUP line run as
+    written. Returns (outcome, refused reason, SIGHUP disposition at the first check after it)."""
+    dl = root / "setup-live"
+    shutil.rmtree(dl, ignore_errors=True)
+    for d in ("state", "dead"):
+        (dl / d).mkdir(parents=True)
+    (dl / "state/last_seen.json").write_bytes(b"x" * last_seen_bytes)
+    (dl / "state/inclusion.json").write_bytes(b"x" * other_bytes)
+    (dl / "dead/dead.jsonl").write_bytes(b"{}\n")
+    seen = []
+
+    def euid():
+        seen.append(signal.getsignal(signal.SIGHUP))
+        return 0
+
+    def past(*_a):
+        raise PastShare()
+
+    names = ("LIVE", "REPLAY", "DRY", "census", "our_units", "parse_now", "tool_sha256", "tool_pin_refusal",
+             "check_pins", "installed_memory_max", "select_inputs", "disk_refusal")
+    saved = {k: getattr(m, k) for k in names}
+    saved_euid = m.os.geteuid
+    signal.signal(signal.SIGHUP, signal.SIG_DFL)
+    m.LIVE, m.REPLAY, m.DRY = dl, root / "setup-replay-absent", True
+    m.census, m.our_units, m.parse_now = (lambda: {}), (lambda: []), (lambda _n: "2026-12-23T18:20:00+00:00")
+    m.tool_sha256, m.tool_pin_refusal, m.check_pins = (lambda: "0" * 64), (lambda *_a: None), (lambda: None)
+    m.installed_memory_max = lambda: m.MEMORY_MAX
+    m.select_inputs = lambda _now: ["state/last_seen.json", "state/inclusion.json", "dead/dead.jsonl"]
+    m.disk_refusal = past
+    m.os.geteuid = euid
+    try:
+        try:
+            code, reason = refusal(m.cmd_setup, argparse.Namespace(now=None))
+            outcome = "refused" if code is not None else "returned"
+        except PastShare:
+            outcome, reason = "past-share", None
+    finally:
+        for k, v in saved.items():
+            setattr(m, k, v)
+        m.os.geteuid = saved_euid
+        signal.signal(signal.SIGHUP, signal.SIG_DFL)
+    return outcome, reason, (seen[0] if seen else None)
+
+
+got = drive_setup(1000, 9000)
+check("setup refuses below the threshold (driven through cmd_setup)",
+      got[0] == "refused" and "arm B would be a null arm" in (got[1] or ""), got)
+got = drive_setup(9000, 1000)
+check("setup goes past the threshold above it (driven)", got[0] == "past-share", got)
+check("setup ignores SIGHUP before its first check (driven)", got[2] == signal.SIG_IGN, got[2])
 
 # 10. installed cap (Langston condition 4)
 real_sh = m.sh
@@ -395,9 +466,8 @@ m.sh = real_sh
 check("setup and run both read the installed cap (source)", src_text.count("= installed_memory_max()") == 2)
 setup_src = src_text[src_text.index("def cmd_setup(a):"):]
 setup_src = setup_src[:setup_src.index("\ndef ")]
-check("setup ignores SIGHUP before it can create anything (source)",
-      "signal.SIG_IGN" in setup_src and "os.mkdir(REPLAY" in setup_src
-      and setup_src.index("signal.SIG_IGN") < setup_src.index("os.mkdir(REPLAY"))
+check("setup's SIGHUP line is its first statement, so it precedes every mkdir (source, beside the driven check)",
+      setup_src.splitlines()[1].strip().startswith("signal.signal(signal.SIGHUP, signal.SIG_IGN)"))
 
 # 11. grade()
 N = m.STARTUP_MARKS
@@ -451,9 +521,31 @@ check("live_running: summary deactivating", m.live_running(states.get) == ["toke
 check("live_running: inactive and failed are not running",
       m.live_running({"token-watch-followup.service": "inactive", "token-watch-summary.service": "failed"}.get) == [])
 check("live_running: both live units are checked", set(m.LIVE_UNITS) == {"token-watch-followup.service", "token-watch-summary.service"})
-gw = src_text[src_text.index("def guard_window():"):]
-gw = gw[:gw.index("\ndef ")]
-check("guard_window uses live_running (source)", "live_running(" in gw and '== "active"' not in gw)
+def drive_guard(minute, live_state):
+    """guard_window DRIVEN (FINDING-1): only the clock and systemctl are faked."""
+    class Clock(m.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return m.datetime(2026, 12, 23, 18, minute, tzinfo=tz)
+    saved = (m.sh, m.datetime)
+    m.datetime = Clock
+    m.sh = lambda *c, check=True: type("P", (), {"stdout": live_state.get(c[2], "inactive") + "\n",
+                                                 "returncode": 0})()
+    try:
+        return refusal(m.guard_window)
+    finally:
+        m.sh, m.datetime = saved
+
+
+for unit in m.LIVE_UNITS:
+    for state in ("activating", "deactivating", "active"):
+        got = drive_guard(20, {unit: state})
+        check("guard_window refuses %s=%s inside the window (driven)" % (unit, state),
+              got[0] == 2 and (got[1] or "").startswith("a live token-watch unit is running: ") and unit in got[1], got)
+check("guard_window passes with both live units inactive (driven)", drive_guard(20, {}) == (None, None))
+check("guard_window passes on failed units (driven)", drive_guard(20, {u: "failed" for u in m.LIVE_UNITS}) == (None, None))
+got = drive_guard(10, {})
+check("guard_window refuses outside :15-:40 (driven)", got[0] == 2 and (got[1] or "").startswith("run only between"), got)
 
 # 14. cmd_run's gates, DRIVEN THROUGH cmd_run, on systemd bytes recorded from real transient units
 #     (p10_systemd_recorded.json; Langston 1585364183124410420 (d)). The 2026-12-23 18:15Z slot refused every
@@ -473,7 +565,7 @@ class PastName(Exception):
 LAST_ROWS = []
 
 
-def drive(label, arm="a", past_verify=False, urandom=None, dry_cg=None):
+def drive(label, arm="a", past_verify=False, urandom=None, dry_cg=None, live="inactive"):
     """cmd_run on one recorded snapshot. Default: cmd_verify is the stop ("reached-verify"). past_verify lets
     cmd_run go on to build the unit name (with urandom, if given, replacing os.urandom) and stops at the first
     read after the name check, slice_path ("past-name"). dry_cg instead points slice_path at a fake cgroup
@@ -490,7 +582,7 @@ def drive(label, arm="a", past_verify=False, urandom=None, dry_cg=None):
         elif c[1:2] == ["is-active"] and c[2] == m.ANCHOR:
             out = "active\n"            # not recorded: the anchor's own check precedes both gates
         elif c[1:2] == ["is-active"] and c[2] in m.LIVE_UNITS:
-            out = "inactive\n"          # guard_window's live-unit check, also before the gates
+            out = live + "\n"          # guard_window's live-unit check, also before the gates
         elif c[1:3] == ["show", "-p"]:
             out = "%d\n" % m.MEMORY_MAX
         else:
