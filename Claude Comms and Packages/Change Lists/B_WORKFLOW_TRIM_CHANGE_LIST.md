@@ -160,3 +160,24 @@ Commands per completed attempt: save 9.10 to 5.04, CI 9.90 to 5.42, comms 4.21 t
 A background wait on the Claude side is timed to the notification that names it.
 
 **Found while building:** the first matcher gave both rows to one of two side-by-side waits and lost 10 real ones; fixed, with a control. `--crew claude` without dates crashed in r12; fixed.
+
+## r14 — Langston's Step 4 items on r13 (1585158072563925055, PROCEED on the diff), 2026-12-23
+
+Every r13 result above is unchanged: rerun with r14, all five verdict rows, 462 and 338 are identical. The Claude interval has not been read with r13 or r14.
+
+| Item | Done | Where |
+|---|---|---|
+| 1 the row names a commit | The header said it did not; that was wrong and is corrected. **The preference is used only between two commands that finish in the same second.** Ranked higher, as asked, it lost 2 real waits and left 20 stamped results without a row instead of 4: `head` is the clone's HEAD, the same for every wait running side by side, so it handed one wait's row to the other. Two self-tests: a same-second replay of another commit's log loses to the genuine wait, and side-by-side waits keep their own rows. The second fails on the commit-first order | `prove()`, header, self-test |
+| 2 `CI answered` for Claude | printed for both crews. For a window with no ledger it says it can undercount: a background wait's answer arrives in a later notification. The Claude baseline shows it, 70 of 306, so for Claude this ratio may not be compared between the two windows | `window()` |
+| 3 stages | every ledger failure is counted by script and stage | `failed with stage ...` |
+| still-running checks | each is printed with its command and output, to be read by hand | `STILL-RUNNING CHECK` |
+| unmatched rows | listed by script and stage | `row with no command ...` |
+| the loosened clause | the wording before r13 is back: a chain below its minimum is insufficient and holds the close until available. For the Claude interval only that chain runs on past the end, to the first moment it reaches its minimum. Rule, baselines and minimums unchanged. Codex is above all three | `DEPLOY_WINDOWS.jsonl` |
+
+**What the reading must say (binding on Step 8).**
+1. The two still-running columns are different things: all 122 removed on the observed side are the wrapper's own timeouts, all 9 on the baseline side are hand checks. The wrapper did not exist in that week.
+2. `no-run` (exit 3) also means CI never answered and is counted as a mistake: **5** for Codex.
+3. Ledger rows: 1,933 in the window, 1,917 matched, **16 with no command: 6 stage, 5 commit-push, 5 post, all successes, no CI row among them.**
+4. Save and sync at 99 of 711 is not like for like. 16 ledger failures (guard 7, fetch 5, behind 2, add 1, paths-differ 1) are stages the baseline week had no wrapper to report. Nobody may read it as mistakes going up.
+5. For Codex the still-running rule came after the data: the registered reading is the PAUSE, 165 of 462, and "under" is an argued reclassification. The close may not weigh them equally. **The Claude interval is the only pre-registered test. No further change to the rule, baselines or minimums before it is read, and a bad result is a PAUSE, not a fourth row.**
+6. On the Claude interval, any still-running check is listed one by one and read by hand, not only counted.
