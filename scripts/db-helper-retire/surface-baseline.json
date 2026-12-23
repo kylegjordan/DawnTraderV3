@@ -86,7 +86,7 @@
       "path": "comms-infra/staging/dt-sql",
       "markers": {
         "direct_psql": 22,
-        "dt_sql": 73,
+        "dt_sql": 81,
         "installed_psql_path": 1
       }
     },
@@ -94,7 +94,7 @@
       "path": "comms-infra/staging/dt-sql-login",
       "markers": {
         "direct_psql": 14,
-        "dt_sql": 36,
+        "dt_sql": 42,
         "installed_psql_path": 1,
         "pgpassword": 1
       }
@@ -132,8 +132,8 @@
     {
       "path": "comms-infra/staging/tests/dt_sql_login_tests.py",
       "markers": {
-        "direct_psql": 23,
-        "dt_sql": 24,
+        "direct_psql": 25,
+        "dt_sql": 33,
         "pgpassword": 3
       }
     },
@@ -141,7 +141,7 @@
       "path": "comms-infra/staging/tests/dt_sql_mutations.py",
       "markers": {
         "direct_psql": 9,
-        "dt_sql": 101
+        "dt_sql": 114
       }
     },
     {
@@ -156,8 +156,8 @@
     {
       "path": "comms-infra/staging/tests/dt_sql_tests.py",
       "markers": {
-        "direct_psql": 38,
-        "dt_sql": 33,
+        "direct_psql": 39,
+        "dt_sql": 50,
         "installed_psql_path": 5,
         "pgpassword": 6
       }
@@ -165,8 +165,8 @@
     {
       "path": "comms-infra/staging/tests/fakepsql_outcomes.py",
       "markers": {
-        "direct_psql": 3,
-        "dt_sql": 6,
+        "direct_psql": 4,
+        "dt_sql": 5,
         "pgpassword": 3
       }
     },
