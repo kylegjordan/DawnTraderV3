@@ -65,6 +65,8 @@ So a missed F5 should log refusals, not crash the engine. **This is a reading, n
 
 **Where it is caught:** a botched F5 fails F5's own checks; a **missed or ineffective** F5 cannot be seen from inside F5 (it verifies the file, not the process) and is caught at **F7, after F6**. Case 4 is the residual-risk reading for that F6-to-F7 window. F7 now pre-registers what a missed-F5 boot looks like. Gate ruling: case 4 is NOT RUN, not failed, and does not block (Langston, same message).
 
+**Noted, not a fault (r21, Langston `1585367050832969869`):** the seed has no `recalibration` block, so `hasAppliedPredictiveSnapshot` (`predictive-weights-state.ts:224-240`) is false for every snapshot and the `already_applied` guard (`recalibrate-predictive-weights.ts:269`) is inert on generation 1. That is safe under the live producer: the telemetry manifest runs on a 6-hour cadence, and the seed (written 2026-12-21 08:39:43Z) consumed a snapshot twelve back, so a double-apply needs the producer to stall, and then costs one more 0.6 smoothing step toward the same target, not corruption. An absent `already_applied` on the first D run is therefore not evidence of anything; the first run's ancestry inputs come from the seed.
+
 **Noted, not a fault:** while D is held, the weekly archive (`archival-scheduler.ts:61`, Sundays 00:45 UTC, so first on Dec 27) refuses by design (`requireActive`). That is D's intended behaviour; it is listed so nobody reads the refusal line as a new break.
 
 ## Case 6 — the F1 pattern
