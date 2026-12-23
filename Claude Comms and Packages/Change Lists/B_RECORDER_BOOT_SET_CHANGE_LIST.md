@@ -11,6 +11,12 @@ written: 2026-12-23 ~03:10Z · READY AT: the commit that carries this file on `o
 - **§5.2 residuals — the two sharpenings and the third residual are in the SQL header:** (a) the false-`OK` window is up to ~24 h (cron `0 3 * * *`), the UTC day from the deploy to the next 03:00; (b) the later-process check is not guaranteed after the first refresh — a run's implied start reads early by its own fetch-and-read time, so a crash-loop restart inside ~120 s plus that time escapes it, leaving the chain as the only signal (now an `UNKNOWN`); (c) the apply-then-insert with no spanning transaction: an apply whose run-row insert throws changes the population with no record, and the next run's `chain_ok` is its only tell.
 - **F2 (ask) — done.** A write that lands after the ceiling resolves its own timeout alert via `resolveAlertsByDedupeKey`, attached only after the raise has settled (so it can never look for the alert before it exists). Evidence is the boot id (a uuid the evidence gate accepts). New machine actor `crypto-recorder-boot-record` in `ALERT_ACTORS` (transport `engine`; machine, so outside the deploy set). A `failed` alert has no closer by design. Three new unit tests: lands → raise then resolve, in that order; resolve throws → logged; fast failure → nothing resolved.
 
+## STEP-4 FOLD 2 (Langston PROCEED on the fold, 2026-12-23, read at `0012776b5`; one text finding)
+
+- **The alert body now matches the query's own residual.** `crypto-recorder-boot-record.ts` said the population query reads UNKNOWN until the boot's row exists; the query's header says it reads the PREVIOUS boot's list, possibly as OK, until that process's first daily refresh (up to ~24 h). The body now says that and tells the reader to trust the alert's list over the verdict for that window. The closing line now splits by reason: a timeout row resolves itself if the write lands; a failed row is resolved by hand once the gap is recorded.
+- **Pinned:** the failed-write test asserts the new wording, the absence of "reads UNKNOWN", and no "resolves itself"; the timeout test asserts "this alert resolves itself".
+- **Step 5:** no completed CI run carries the fold yet (concurrency cancelled 51262658460 and 51262719808); grade on the first green head that contains this commit.
+
 ## 0. DISPATCH HEADER (`workflow-04-code-review`, three fields)
 
 **(i) DECLARED CHANGE-CLASS:** `non_architecture` (scope header; Langston confirmed at Step 1, `1585100224924356661`, unchanged at Step 2).

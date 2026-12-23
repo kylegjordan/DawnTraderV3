@@ -136,6 +136,10 @@ describe('fail-open (OBJ-3)', () => {
     expect(a.metadata.symbols_sha256).toBe(sha256);
     expect(a.metadata.reason).toBe('failed');
     expect(a.body).toContain('A/USD,B/USD');
+    // the body must match the population query's own residual: the PREVIOUS boot's list can read OK, not UNKNOWN
+    expect(a.body).toContain("reads the PREVIOUS boot's list");
+    expect(a.body).not.toContain('reads UNKNOWN');
+    expect(a.body).not.toContain('resolves itself'); // a failed write has no closer
   });
 
   it('a write that outlasts the ceiling resolves "timeout" and the alert says unconfirmed, not failed', async () => {
@@ -146,6 +150,7 @@ describe('fail-open (OBJ-3)', () => {
     expect(alertsRaised[0].title).toContain('unconfirmed');
     expect(alertsRaised[0].metadata.reason).toBe('timeout');
     expect(alertsRaised[0].body).toContain('may still land');
+    expect(alertsRaised[0].body).toContain('this alert resolves itself');
     expect(resolved).toEqual([]); // the write never landed: nothing closes the alert
   });
 

@@ -248,12 +248,16 @@ export async function recordCryptoRecorderBoot(input: CryptoRecorderBootInput): 
         : `Crypto recorder boot record not written — boot ${row.bootId.slice(0, 8)}`,
       body: `The crypto recorder started (outcome ${row.outcome}${row.notStartedReason ? `/${row.notStartedReason}` : ''}) ` +
         `but its boot record ${result === 'timeout' ? 'was not confirmed' : 'was not written'}: ${why}. ` +
-        `Capture continues. Until this boot's row exists, scripts/crypto-recorder-population.sql reads UNKNOWN for ` +
-        `instants in this process. This alert carries the list: count ${row.symbolCount}, sha256 ${row.symbolsSha256}` +
+        `Capture continues. Until this process's first daily refresh (03:00 UTC, so up to ~24 hours), ` +
+        `scripts/crypto-recorder-population.sql reads the PREVIOUS boot's list for instants in this process and can say OK ` +
+        `over it: trust this alert's list, not that verdict, for that window. ` +
+        `This alert carries the list: count ${row.symbolCount}, sha256 ${row.symbolsSha256}` +
         (row.symbols.join(',').length <= ALERT_BODY_SYMBOLS_MAX_CHARS
           ? `, symbols ${row.symbols.join(',')}.`
           : ` (the full list is in metadata.symbols).`) +
-        ` Resolve by hand with evidence once the row is confirmed present or the gap is recorded.`,
+        (result === 'timeout'
+          ? ` If the write lands after this alert, this alert resolves itself; if it never lands, resolve by hand with evidence once the gap is recorded.`
+          : ` Resolve by hand with evidence once the gap is recorded.`),
       dedupe_key: alertKey,
       metadata: {
         batch: 'B-RECORDER-BOOT-SET', ledger: '#1072', boot_id: row.bootId, reason: result,
