@@ -1564,3 +1564,4 @@
 | 2026-12-23T04:04Z | plan | OLD item 6: B-MECHANICS-AUDIT first pass (code reading) starts before the freeze; full freeze pass unchanged. | 1585144488420970668, e568252a8 | - |
 | 2026-12-23T05:37Z | decision | KD-234/238/241 folded into EDGE_FINDING_METHOD and its skill, from Coltrane's final text of Dec 15; Langston to confirm the committed bytes. | KD-234, KD-238, KD-241 | - |
 | 2026-12-23T06:06Z | note | KD-253 access record written for the one-time #686 backup and restore check: ANALYST Claude, read-only, 15 minutes, Dec 23 15:35-16:00Z slot | KD-253, KD-250; Langston 1585175761868820632; Discord 1585176580546756629 | - |
+| 2026-12-23T08:02Z | plan | Row 120 archive drain order moved from NEW to ANALYST as offline wait-fill | MASTER_PLAN change log 2026-12-23 08:03Z | - |
