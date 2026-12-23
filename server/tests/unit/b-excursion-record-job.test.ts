@@ -8,8 +8,9 @@ import { resolve } from 'node:path';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 import {
-  AT_CLOSE_SLACK_MS, PAPER_AT_OPEN_MARKER_KEYS, SETTLE_DELAY_MS, completeSql, decideTrade, insertSql, paperAtr,
-  paperRecordedFillMs, provenanceFor, runExcursionJob, type JobIo, type TradeCandidate,
+  AT_CLOSE_SLACK_MS, PAPER_AT_OPEN_MARKER_KEYS, SETTLE_DELAY_MS, completeSql, decideTrade, insertSql, isDbTimeout,
+  paperAtr, paperRecordedFillMs, provenanceFor, runExcursionJob, vtsCandidatesSql, vtsNeverFilled, type JobIo,
+  type TradeCandidate,
 } from '../../services/excursion/excursion-job.js';
 import { refusedResult } from '../../services/excursion/excursion-compute.js';
 
@@ -25,18 +26,27 @@ function candidate(over: Partial<TradeCandidate> = {}): TradeCandidate {
     lane: 'paper', tradeId: 't1', assetClass: 'crypto_spot', symbol: 'AAVE/USD', strategy: 's', regime: 'r',
     openedAtMs: NOW - 20 * HOUR, closedAtMs: NOW - 14 * HOUR, closeReason: 'target', side: 'buy',
     entryPrice: 100, exitPrice: 101, stopPrice: 98, entryMode: 'taker', recordedFillMs: null, makerLimit: 100,
-    makerPlacedAtMs: NOW - 20 * HOUR, atrAtOpen: 1, atrSource: 'trade_row', restored: false, shadowOrTwin: false,
+    makerPlacedAtMs: NOW - 20 * HOUR, atrAtOpen: 1, atrSource: 'trade_row', restored: false, makerDeadlineMs: null,
     hasOutcomeRecord: true, ...over,
   };
 }
 
 describe('decideTrade — the refusals that need no bars, in a fixed order', () => {
   it.each([
-    ['a VTS shadow or twin', { lane: 'vts' as const, shadowOrTwin: true, hasOutcomeRecord: false }, 'not_a_vts_trade'],
     ['a restored paper record', { restored: true, exitPrice: null }, 'restored_record'],
     ['a paper never-filled close', { exitPrice: null, closeReason: 'never_filled' }, 'never_filled'],
     ['a paper close with no exit price', { exitPrice: null, closeReason: 'stop' }, 'no_exit_price'],
     ['a VTS trade with no exit record', { lane: 'vts' as const, hasOutcomeRecord: false }, 'outcome_record_absent'],
+    ['a VTS maker dropped unfilled at its deadline (R1)', { lane: 'vts' as const, hasOutcomeRecord: false, entryMode: 'maker',
+      makerDeadlineMs: NOW - 15 * HOUR, closedAtMs: NOW - 15 * HOUR + 3 * MIN }, 'never_filled'],
+    ['a VTS maker dropped after a venue pause, 2 days past its deadline', { lane: 'vts' as const, hasOutcomeRecord: false,
+      entryMode: 'maker', makerDeadlineMs: NOW - 63 * HOUR, closedAtMs: NOW - 15 * HOUR }, 'never_filled'],
+    ['a VTS maker with no exit record that closed BEFORE its deadline', { lane: 'vts' as const, hasOutcomeRecord: false,
+      entryMode: 'maker', makerDeadlineMs: NOW - 14 * HOUR, closedAtMs: NOW - 15 * HOUR }, 'outcome_record_absent'],
+    ['a VTS maker with a recorded fill and no exit record', { lane: 'vts' as const, hasOutcomeRecord: false,
+      entryMode: 'maker', recordedFillMs: NOW - 19 * HOUR, makerDeadlineMs: NOW - 19 * HOUR, closedAtMs: NOW - 15 * HOUR }, 'outcome_record_absent'],
+    ['a VTS taker with no exit record', { lane: 'vts' as const, hasOutcomeRecord: false, entryMode: 'taker',
+      makerDeadlineMs: NOW - 19 * HOUR }, 'outcome_record_absent'],
     ['a short', { side: 'sell' }, 'side_not_long'],
     ['a maker row with no limit', { entryMode: 'maker', makerLimit: null }, 'fill_time_unrecoverable'],
     ['a row with no entry mode', { entryMode: null }, 'fill_time_unrecoverable'],
@@ -95,6 +105,21 @@ describe('the database contract', () => {
     expect(named.length).toBeGreaterThan(90);
     expect(named.filter((c) => !columns.has(c))).toEqual([]);
     expect(q).toContain('ON CONFLICT (lane, trade_id) DO NOTHING');
+    expect(q).toMatch(/RETURNING trade_id$/); // rows_written counts inserts, not attempts (R4)
+  });
+  it('the record carries no `mode` column — it duplicated `lane` and collides with the paper|live axis (R5)', () => {
+    expect(columns.has('mode')).toBe(false);
+    expect(columns.has('lane')).toBe(true);
+  });
+  it('every refusal the job can write is in the migration CHECK list', () => {
+    for (const r of ['never_filled', 'outcome_record_absent', 'instrument_not_recorded']) expect(migration).toContain(`'${r}'`);
+    expect(migration).not.toContain("'not_a_vts_trade'");
+  });
+  it('the VTS selection filters shadows and twins, and reads the deadline in UTC (Q3, R1)', () => {
+    const q = text(vtsCandidatesSql('2026-11-23T00:00:00.000Z', '2026-12-23T00:17:00.000Z'));
+    expect(q).toContain("coalesce(v.context->>'shadow', '') <> 'true'");
+    expect(q).toContain("coalesce(v.context->>'mtTwin', '') <> 'true'");
+    expect(q).toContain("(v.maker_deadline AT TIME ZONE 'UTC') AS maker_deadline");
   });
   it('the second pass updates only a pending row, and every column it sets exists', () => {
     const q = text(completeSql('paper', 't1', refusedResult('compute_error'), NOW));
@@ -140,9 +165,12 @@ describe('runExcursionJob over a fake database', () => {
     .map((t) => ({ constant_name: `${t}.hot_retention_days`, value: 30 }));
 
   function fakeDb(opts: { horizon?: unknown[]; paper?: Record<string, unknown>[]; vts?: Record<string, unknown>[]; nowMs?: () => number;
-    pending?: Record<string, unknown>[]; barsFor?: (symbol: string) => Record<string, unknown>[] }) {
+    pending?: Record<string, unknown>[]; barsFor?: (symbol: string) => Record<string, unknown>[];
+    recorded?: (symbol: string) => boolean; insertConflicts?: boolean; shadowCount?: number;
+    throwOn?: { match: string; err: unknown } }) {
     const calls: string[] = [];
     const writes: string[] = [];
+    const writeParams: unknown[][] = [];
     let barReads = 0;
     const opened = NOW - 20 * HOUR;
     const bars = Array.from({ length: 6 * 60 }, (_, i) => {
@@ -153,12 +181,22 @@ describe('runExcursionJob over a fake database', () => {
       execute: async (q) => {
         const s = text(q);
         calls.push(s);
-        if (s.startsWith('INSERT INTO trade_excursion_record')) { writes.push(s); return { rows: [] }; }
+        if (opts.throwOn && s.includes(opts.throwOn.match)) throw opts.throwOn.err;
+        if (s.startsWith('INSERT INTO trade_excursion_record')) {
+          writes.push(s);
+          writeParams.push(dialect.sqlToQuery(q).params);
+          return { rows: opts.insertConflicts ? [] : [{ trade_id: 'x' }] };
+        }
         if (s.includes('UPDATE trade_excursion_record')) { writes.push(s); return { rows: [] }; }
         if (s.includes('FROM module_constants')) return { rows: (opts.horizon ?? HORIZON_ROWS) as Record<string, unknown>[] };
         if (s.includes('FROM closed_trades')) return { rows: opts.paper ?? [] };
+        if (s.includes('count(*)::int AS n') && s.includes('FROM vts_open_trades')) return { rows: [{ n: opts.shadowCount ?? 0 }] };
         if (s.includes('FROM vts_open_trades')) return { rows: opts.vts ?? [] };
         if (s.includes("WHERE r.status = 'pending_horizon'")) return { rows: opts.pending ?? [] };
+        if (s.includes('SELECT EXISTS') && s.includes('_ohlc_1m')) {
+          const sym = dialect.sqlToQuery(q).params[0] as string;
+          return { rows: [{ recorded: opts.recorded ? opts.recorded(sym) : true }] };
+        }
         if (s.includes('_ohlc_1m')) {
           barReads += 1;
           const sym = dialect.sqlToQuery(q).params[0] as string;
@@ -171,7 +209,7 @@ describe('runExcursionJob over a fake database', () => {
       calibrationEpoch: () => 4,
       yieldToLoop: async () => {},
     };
-    return { io, calls, writes, barReads: () => barReads };
+    return { io, calls, writes, writeParams, barReads: () => barReads };
   }
 
   const paperRow = (id: string, over: Record<string, unknown> = {}) => ({
@@ -190,23 +228,99 @@ describe('runExcursionJob over a fake database', () => {
     expect(db.calls).toHaveLength(1);
   });
 
-  it('writes one row per trade, reads each symbol’s bars once, and refuses a shadow without reading bars', async () => {
-    const db = fakeDb({
-      paper: [paperRow('p1'), paperRow('p2')],
-      vts: [{ trade_id: 'v1', asset_class: 'crypto_spot', symbol: 'AAVE/USD', strategy: 's', regime: 'r',
-        opened_at: new Date(NOW - 20 * HOUR), closed_at: new Date(NOW - 15 * HOUR), entry_price: '100', stop_loss: '98',
-        chosen_entry_mode: null, maker_limit_price: null, maker_placed_at: null, filled_at: null, shadow_or_twin: true,
-        atr_at_open: null, archive_exit_price: null, exit_reason: null, has_archive: false }],
-    });
+  const vtsNeverFilledRow = (id: string) => ({ trade_id: id, asset_class: 'crypto_spot', symbol: 'AAVE/USD', strategy: 's',
+    regime: 'r', opened_at: new Date(NOW - 20 * HOUR), closed_at: new Date(NOW - 18 * HOUR - 57 * MIN), entry_price: '100',
+    stop_loss: '98', chosen_entry_mode: 'maker', maker_limit_price: '100', maker_placed_at: new Date(NOW - 20 * HOUR),
+    maker_deadline: new Date(NOW - 19 * HOUR), filled_at: null, atr_at_open: null, archive_exit_price: null,
+    exit_reason: null, has_archive: false });
+
+  it('writes one row per trade, reads each symbol’s bars once, and refuses a never-filled VTS maker without reading bars', async () => {
+    const db = fakeDb({ paper: [paperRow('p1'), paperRow('p2')], vts: [vtsNeverFilledRow('v1')], shadowCount: 7 });
     const r = await runExcursionJob(db.io, { deadlineMs: NOW + 5 * MIN });
     expect(r.outcome).toBe('succeeded');
+    expect(db.writeParams.filter((p) => p.includes('never_filled'))).toHaveLength(1);
     expect(r.tradesRead).toBe(3);
     expect(r.rowsWritten).toBe(3);
     expect(r.rowsRefused).toBe(1);
+    expect(db.writes.find((w) => w.includes('INSERT'))).toBeDefined();
+    expect(r.vtsShadowTwinExcluded).toBe(7);
     expect(r.rowsPending + r.rowsCompleted).toBe(2);
     expect(db.barReads()).toBe(1);
     expect(r.symbolsRead).toBe(1);
     expect(db.writes.filter((w) => w.includes('INSERT'))).toHaveLength(3);
+  });
+
+  it('counts a conflicting insert as already present, never as written (R4)', async () => {
+    const db = fakeDb({ paper: [paperRow('p1')], insertConflicts: true });
+    const r = await runExcursionJob(db.io, { deadlineMs: NOW + 5 * MIN });
+    expect(r.rowsWritten).toBe(0);
+    expect(r.rowsAlreadyPresent).toBe(1);
+    expect(r.rowsPending + r.rowsCompleted + r.rowsRefused).toBe(0);
+  });
+
+  it('an instrument the bar recorder never records refuses instrument_not_recorded, not no_bars_in_window (R1)', async () => {
+    const db = fakeDb({ paper: [paperRow('e1', { symbol: 'KAS/EUR' })], barsFor: () => [], recorded: (sym) => sym !== 'KAS/EUR' });
+    const r = await runExcursionJob(db.io, { deadlineMs: NOW + 5 * MIN });
+    expect(r.rowsRefused).toBe(1);
+    expect(db.writeParams).toHaveLength(1);
+    expect(db.writeParams[0]).toContain('instrument_not_recorded');
+    expect(db.writeParams[0]).not.toContain('no_bars_in_window');
+    expect(db.calls.some((c) => c.includes('SELECT EXISTS'))).toBe(true);
+  });
+
+  it('an empty window on a recorded instrument does NOT take the not-recorded label', async () => {
+    const db = fakeDb({ paper: [paperRow('u1')], barsFor: () => [], recorded: () => true });
+    const r = await runExcursionJob(db.io, { deadlineMs: NOW + 5 * MIN });
+    expect(db.calls.some((c) => c.includes('SELECT EXISTS'))).toBe(true);
+    expect(r.rowsWritten).toBe(1);
+    expect(db.writeParams[0]).not.toContain('instrument_not_recorded');
+  });
+
+  it('a diagnostic-pool timeout ends the run as a flagged partial, never a thrown failure (D2)', async () => {
+    const err = Object.assign(new Error('canceling statement due to statement timeout'), { code: '57014' });
+    const db = fakeDb({ paper: [paperRow('p1')], throwOn: { match: 'FROM closed_trades', err } });
+    const r = await runExcursionJob(db.io, { deadlineMs: NOW + 5 * MIN });
+    expect(r.outcome).toBe('partial_db_timeout');
+    expect(r.dbTimeout).toBe(true);
+    expect(r.dbTimeoutMessage).toContain('statement timeout');
+  });
+
+  it('any other database error still fails the run', async () => {
+    const db = fakeDb({ paper: [paperRow('p1')], throwOn: { match: 'FROM closed_trades', err: new Error('relation does not exist') } });
+    await expect(runExcursionJob(db.io, { deadlineMs: NOW + 5 * MIN })).rejects.toThrow('relation does not exist');
+  });
+
+  it('isDbTimeout recognises the three timeout shapes and nothing else', () => {
+    expect(isDbTimeout({ code: '57014' })).toBe(true);
+    expect(isDbTimeout(new Error('timeout exceeded when trying to connect'))).toBe(true);
+    expect(isDbTimeout(new Error('Query read timeout'))).toBe(true);
+    expect(isDbTimeout({ message: 'wrapped', cause: { code: '57014' } })).toBe(true);
+    expect(isDbTimeout(new Error('syntax error at or near'))).toBe(false);
+    expect(isDbTimeout(null)).toBe(false);
+  });
+
+  it('the deadline is also checked before the candidate selects and inside the refusal writes (R2)', async () => {
+    // past the deadline after the horizon read: no candidate SELECT is issued
+    let t = NOW;
+    const db1 = fakeDb({ paper: [paperRow('p1')], nowMs: () => { const v = t; t += 10 * MIN; return v; } });
+    const r1 = await runExcursionJob(db1.io, { deadlineMs: NOW + 5 * MIN });
+    expect(r1.outcome).toBe('partial_deadline');
+    expect(db1.calls.some((c) => c.includes('FROM closed_trades'))).toBe(false);
+    // the refusal loop stops writing once the deadline passes
+    let n = 0;
+    const many = Array.from({ length: 5 }, (_, i) => vtsNeverFilledRow(`v${i}`));
+    const db2 = fakeDb({ vts: many, nowMs: () => (n++ < 6 ? NOW : NOW + 10 * MIN) });
+    const r2 = await runExcursionJob(db2.io, { deadlineMs: NOW + 5 * MIN });
+    expect(r2.outcome).toBe('partial_deadline');
+    expect(r2.rowsWritten).toBeLessThan(5);
+  });
+
+  it('vtsNeverFilled needs a maker, no recorded fill, and a close at or after the deadline', () => {
+    const base = { lane: 'vts' as const, entryMode: 'maker', recordedFillMs: null, makerDeadlineMs: NOW, hasOutcomeRecord: false };
+    expect(vtsNeverFilled(candidate({ ...base, closedAtMs: NOW }))).toBe(true);
+    expect(vtsNeverFilled(candidate({ ...base, closedAtMs: NOW - 1 }))).toBe(false);
+    expect(vtsNeverFilled(candidate({ ...base, closedAtMs: NOW, makerDeadlineMs: null }))).toBe(false);
+    expect(vtsNeverFilled(candidate({ ...base, closedAtMs: NOW, lane: 'paper' }))).toBe(false);
   });
 
   it('stops starting symbol batches at the deadline and says so', async () => {
@@ -249,7 +363,26 @@ describe('runExcursionJob over a fake database', () => {
     expect(updates.filter((u) => u.includes("status = 'complete'"))).toHaveLength(1);
     expect(updates.filter((u) => !u.includes("status = 'complete'") && u.includes('passage_checked_at'))).toHaveLength(1);
     expect(r.rowsCompleted).toBe(1);
+    expect(r.rowsRechecked).toBe(1);
+    expect(r.rowsStuck).toBe(0);
     expect(r.lifeFiguresChanged).toBe(0);
+  });
+
+  it('a pending row whose bars are gone at the second pass is counted as stuck and left pending (R3)', async () => {
+    const fill = NOW - 3 * 24 * HOUR;
+    const db = fakeDb({
+      pending: [{ lane: 'paper', trade_id: 's', asset_class: 'crypto_spot', symbol: 'AAA/USD', fill_at: new Date(fill),
+        closed_at: new Date(fill + 2 * HOUR), entry_price: '100', stop_price: '98', atr_at_open: '1', spread_refusal: null,
+        snap_count: 40, spread_p90_frac: '0.002', life_max_high: '100.5', life_min_low: '99.5' }],
+      barsFor: () => [],
+    });
+    const r = await runExcursionJob(db.io, { deadlineMs: NOW + 5 * MIN });
+    expect(r.rowsStuck).toBe(1);
+    expect(r.rowsRechecked).toBe(0);
+    expect(r.rowsCompleted).toBe(0);
+    const updates = db.writes.filter((w) => w.startsWith('UPDATE'));
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).not.toContain("status = 'complete'");
   });
 
   it('a pending row whose life high moved since the first pass is counted and its first-pass figures kept', async () => {

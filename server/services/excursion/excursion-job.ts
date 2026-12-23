@@ -78,7 +78,8 @@ export interface TradeCandidate {
   atrSource: AtrSource;
   // lane-specific gates
   restored: boolean;
-  shadowOrTwin: boolean;
+  /** VTS: the resting maker's hard-drop instant (`vts_open_trades.maker_deadline`, stored UTC); paper: null */
+  makerDeadlineMs: number | null;
   /** VTS: an exit_decision_archive row exists for the trade. Paper: always true. */
   hasOutcomeRecord: boolean;
 }
@@ -87,15 +88,33 @@ export type TradeDecision =
   | { kind: 'refused'; reason: RowRefusal; fillAtMs: number | null; fillBasis: FillTimeBasis | null }
   | { kind: 'compute'; fillBasis: FillTimeBasis; fillAtMs: number | null; needsBarFill: boolean };
 
-/** The row-level refusals that need no bars, in a fixed precedence. Pure. */
+/**
+ * A VTS resting maker that reached its hard-drop deadline unfilled is closed WITH NO EXIT RECORD, by design: the drop
+ * path (`vts-runner.ts`, `_pOutcome === 'drop'`) calls `markOpenTradeClosed` and writes the never-filled record to the
+ * JSON store only (`vts-service.ts` `persistNeverFilledRecord`), so `exit_decision_archive` never sees it. That absence
+ * is correct and permanent — a by-design exclusion, not a data gap (Langston Step-4 R1).
+ *
+ * The discriminator is "maker, no recorded fill, closed at or after its own deadline". MEASURED on staging 2026-12-23,
+ * VTS closes over 30 days, shadows and twins excluded: every maker row with no exit record closed after its deadline
+ * (crypto 233 of 233, xStock 981 of 981), while xStock takers have an exit record on 3,220 of 3,220. A tighter
+ * "within 10 minutes of the deadline" test fails 11 of the 981 xStock rows, every one a drop deferred to the first
+ * open tick after a venue pause (16:15/20:15 ET) or the Thanksgiving close — the drop path waits for an open market.
+ * A filled maker is excluded by the recorded fill once P11 has run (`filled_at`); before it, by having an exit record.
+ */
+export function vtsNeverFilled(c: TradeCandidate): boolean {
+  return c.lane === 'vts' && c.entryMode === 'maker' && c.recordedFillMs === null
+    && c.makerDeadlineMs !== null && c.closedAtMs >= c.makerDeadlineMs;
+}
+
+/** The row-level refusals that need no bars, in a fixed precedence. Pure. VTS shadows and twins never reach here: the
+ *  selection filters them and the run counts them (Langston Step-4 Q3). */
 export function decideTrade(c: TradeCandidate): TradeDecision {
   const refuse = (reason: RowRefusal): TradeDecision => ({ kind: 'refused', reason, fillAtMs: null, fillBasis: null });
-  if (c.lane === 'vts' && c.shadowOrTwin) return refuse('not_a_vts_trade');
   if (c.lane === 'paper' && c.restored) return refuse('restored_record');
   if (c.lane === 'paper' && c.exitPrice === null) {
     return refuse(c.closeReason === 'never_filled' ? 'never_filled' : 'no_exit_price');
   }
-  if (c.lane === 'vts' && !c.hasOutcomeRecord) return refuse('outcome_record_absent');
+  if (c.lane === 'vts' && !c.hasOutcomeRecord) return refuse(vtsNeverFilled(c) ? 'never_filled' : 'outcome_record_absent');
   if (c.exitPrice === null || !Number.isFinite(c.exitPrice)) return refuse('no_exit_price');
   if (c.side !== null && c.side !== 'buy' && c.side !== 'long') return refuse('side_not_long');
   if (c.entryPrice === null || c.stopPrice === null) return refuse('compute_error');
@@ -151,12 +170,22 @@ export const provenanceFor = (closedAtMs: number, nowMs: number): 'at_close' | '
   nowMs - closedAtMs <= SETTLE_DELAY_MS + AT_CLOSE_SLACK_MS ? 'at_close' : 'backfill';
 
 export interface JobRunResult {
-  outcome: 'succeeded' | 'partial_deadline' | 'refused_horizon_unknown';
+  outcome: 'succeeded' | 'partial_deadline' | 'partial_db_timeout' | 'refused_horizon_unknown';
   tradesRead: number;
+  /** rows actually inserted (`RETURNING`), never insert attempts — a conflict inserts nothing (R4) */
   rowsWritten: number;
+  /** insert attempts that found a record already present (ON CONFLICT DO NOTHING) */
+  rowsAlreadyPresent: number;
   rowsCompleted: number;
   rowsPending: number;
   rowsRefused: number;
+  /** second pass: a pending row re-read before its horizon settled, still no stop touch — normal */
+  rowsRechecked: number;
+  /** second pass: a pending row whose horizon HAS settled and still cannot complete (bars missing): it has no terminal
+   *  state, so this count is the only place a growing stuck set shows (R3) */
+  rowsStuck: number;
+  /** VTS shadows and twins that settled in the hour ending at this run's settle cut — filtered, not written (Q3) */
+  vtsShadowTwinExcluded: number;
   symbolsRead: number;
   /** second pass: a pending row whose within-life high or low, recomputed from today's bars, differs from what the first
    *  pass stored — a late or revised bar (A8). Reported here and in the log, never overwritten (P9). */
@@ -164,6 +193,25 @@ export interface JobRunResult {
   statementMsTotal: number;
   deadlineHit: boolean;
   horizonMessage: string | null;
+  /** a statement or pool-acquire timeout ended the run early (D2): a partial, flagged, not a failed occurrence */
+  dbTimeout: boolean;
+  dbTimeoutMessage: string | null;
+}
+
+/**
+ * A diagnostic-pool timeout: Postgres `57014` (statement_timeout / cancel), the driver's client-side query timeout, or a
+ * pool acquire timeout. The diag pool is shared with the Drift Dashboard's heavy panels (`db.ts`, DIAG_POOL_MAX 4, 5 s
+ * acquire), so a collision is expected occasionally and must NOT fail the occurrence: a failed occurrence mints a
+ * hand-resolve decision alert under a fresh key every hour (`cron-occurrence-runner.ts` emitDecisionAlert). The run
+ * stops, records `partial_db_timeout` with the message, and the next hourly run continues (Langston Step-4 D2).
+ */
+export function isDbTimeout(err: unknown): boolean {
+  const e = err as { code?: unknown; message?: unknown; cause?: unknown } | null;
+  if (!e) return false;
+  if (e.code === '57014') return true;
+  const msg = typeof e.message === 'string' ? e.message : '';
+  if (/timeout exceeded when trying to connect/i.test(msg) || /query read timeout/i.test(msg)) return true;
+  return e.cause !== undefined && e.cause !== err ? isDbTimeout(e.cause) : false;
 }
 
 const num = (v: unknown): number | null => {
@@ -196,12 +244,14 @@ export function paperCandidatesSql(hotStartIso: string, settledBeforeIso: string
      LIMIT ${RUN_PAGE_SIZE}`;
 }
 
-/** VTS candidates. The exit price comes from the VTS exit record (A4); shadows and twins come back to be refused. */
+/** VTS candidates. The exit price comes from the VTS exit record (A4). Shadows and twins are not VTS trades and are
+ *  filtered here, never written (Langston Step-4 Q3); `vtsShadowTwinCountSql` counts them per run instead.
+ *  `maker_deadline` is `timestamp without time zone` written in UTC (session TimeZone UTC on staging), hence AT TIME ZONE. */
 export function vtsCandidatesSql(hotStartIso: string, settledBeforeIso: string): SQL {
   return sql`
     SELECT v.id AS trade_id, v.asset_class, v.symbol, v.strategy, v.regime, v.opened_at, v.closed_at,
            v.entry_price, v.stop_loss, v.chosen_entry_mode, v.maker_limit_price, v.maker_placed_at, v.filled_at,
-           (v.context->>'shadow' = 'true' OR v.context->>'mtTwin' = 'true') AS shadow_or_twin,
+           (v.maker_deadline AT TIME ZONE 'UTC') AS maker_deadline,
            v.context->>'atrAtOpen' AS atr_at_open,
            a.exit_price AS archive_exit_price, a.exit_reason, (a.trade_id IS NOT NULL) AS has_archive
       FROM vts_open_trades v
@@ -216,9 +266,33 @@ export function vtsCandidatesSql(hotStartIso: string, settledBeforeIso: string):
        AND v.closed_at IS NOT NULL
        AND v.closed_at <= ${settledBeforeIso}::timestamptz
        AND v.opened_at >= ${hotStartIso}::timestamptz
+       AND coalesce(v.context->>'shadow', '') <> 'true'
+       AND coalesce(v.context->>'mtTwin', '') <> 'true'
        AND NOT EXISTS (SELECT 1 FROM trade_excursion_record r WHERE r.lane = 'vts' AND r.trade_id = v.id)
      ORDER BY v.closed_at
      LIMIT ${RUN_PAGE_SIZE}`;
+}
+
+/** VTS shadows and twins that settled in the hour before the settle cut: the per-run count of what the selection
+ *  filters. Hourly runs make the hours abut, so the sum over runs is the excluded population. */
+export function vtsShadowTwinCountSql(fromIso: string, toIso: string): SQL {
+  return sql`
+    SELECT count(*)::int AS n
+      FROM vts_open_trades v
+     WHERE v.closed = true
+       AND v.closed_at > ${fromIso}::timestamptz AND v.closed_at <= ${toIso}::timestamptz
+       AND (v.context->>'shadow' = 'true' OR v.context->>'mtTwin' = 'true')`;
+}
+
+/** Does the bar table hold ANY bar for this instrument inside the hot horizon? Asked only when a symbol's window came
+ *  back empty, to tell an instrument the bar recorder never records (e.g. a crypto pair quoted in EUR) from bars
+ *  missing for one window (Langston Step-4 R1). */
+export function instrumentRecordedSql(assetClass: AssetClass, symbol: string, hotStartIso: string): SQL {
+  return sql`
+    SELECT EXISTS (
+      SELECT 1 FROM ${sql.raw(BAR_TABLE[assetClass])}
+       WHERE symbol = ${symbol} AND interval_begin >= ${hotStartIso}::timestamptz
+    ) AS recorded`;
 }
 
 export function paperRowToCandidate(r: Record<string, unknown>): TradeCandidate {
@@ -233,7 +307,7 @@ export function paperRowToCandidate(r: Record<string, unknown>): TradeCandidate 
     stopPrice: num(r.stop_loss), entryMode: (r.chosen_entry_mode as string | null) ?? null,
     recordedFillMs: paperRecordedFillMs(metadata), makerLimit: num(r.entry_price), makerPlacedAtMs: opened,
     atrAtOpen: atr.atr, atrSource: atr.source, restored: r.record_restored_from_position === true,
-    shadowOrTwin: false, hasOutcomeRecord: true,
+    makerDeadlineMs: null, hasOutcomeRecord: true,
   };
 }
 
@@ -249,7 +323,7 @@ export function vtsRowToCandidate(r: Record<string, unknown>): TradeCandidate {
     entryMode: (r.chosen_entry_mode as string | null) ?? null, recordedFillMs: ms(r.filled_at),
     makerLimit: num(r.maker_limit_price), makerPlacedAtMs: ms(r.maker_placed_at) ?? opened,
     atrAtOpen: atr !== null && atr > 0 ? atr : null, atrSource: atr !== null && atr > 0 ? 'trade_row' : 'absent',
-    restored: false, shadowOrTwin: r.shadow_or_twin === true, hasOutcomeRecord: r.has_archive === true,
+    restored: false, makerDeadlineMs: ms(r.maker_deadline), hasOutcomeRecord: r.has_archive === true,
   };
 }
 
@@ -295,7 +369,7 @@ export function insertSql(c: TradeCandidate, d: { fillAtMs: number | null; fillB
     m === null ? null : JSON.stringify(Object.fromEntries(Object.entries(m).map(([k, v]) => [k, iso(v)])));
   return sql`
     INSERT INTO trade_excursion_record (
-      lane, trade_id, status, refusal_reason, asset_class, symbol, strategy, regime, mode, opened_at, closed_at,
+      lane, trade_id, status, refusal_reason, asset_class, symbol, strategy, regime, opened_at, closed_at,
       close_reason, enum_population, calibration_epoch, fill_at, fill_time_basis, entry_price, exit_price, stop_price,
       stop_source, risk_per_unit, atr_at_open, atr_source, bars_in_life, minutes_in_life, coverage_ratio,
       regular_session_bars, regular_session_minutes, edge_minutes_unobserved, bar_tier,
@@ -315,7 +389,7 @@ export function insertSql(c: TradeCandidate, d: { fillAtMs: number | null; fillB
       revision_digest, settle_delay_ms, provenance, code_version, computed_at, completed_at
     ) VALUES (
       ${c.lane}, ${c.tradeId}, ${res.status}, ${res.refusalReason}, ${c.assetClass}, ${c.symbol}, ${c.strategy},
-      ${c.regime}, ${c.lane}, ${iso(c.openedAtMs)}::timestamptz, ${iso(c.closedAtMs)}::timestamptz, ${c.closeReason},
+      ${c.regime}, ${iso(c.openedAtMs)}::timestamptz, ${iso(c.closedAtMs)}::timestamptz, ${c.closeReason},
       ${enumPopulation(c.openedAtMs)}, ${ctx.epoch}, ${iso(d.fillAtMs)}::timestamptz, ${d.fillBasis}, ${c.entryPrice},
       ${c.exitPrice}, ${c.stopPrice}, ${c.lane === 'paper' ? 'closed_trades.stop_loss' : 'vts_open_trades.stop_loss'},
       ${res.riskPerUnit}, ${c.atrAtOpen}, ${c.atrSource}, ${res.barsInLife}, ${res.minutesInLife}, ${res.coverageRatio},
@@ -341,18 +415,46 @@ export function insertSql(c: TradeCandidate, d: { fillAtMs: number | null; fillB
       ${digest(res.revisionDigestInput)}, ${SETTLE_DELAY_MS}, ${ctx.provenance}, ${EXCURSION_CODE_VERSION},
       ${iso(ctx.nowMs)}::timestamptz, ${res.status === 'pending_horizon' ? null : iso(ctx.nowMs)}::timestamptz
     )
-    ON CONFLICT (lane, trade_id) DO NOTHING`;
+    ON CONFLICT (lane, trade_id) DO NOTHING
+    RETURNING trade_id`;
 }
 
-/** Run one page. `deadlineMs` is the wall-clock instant after which no new symbol batch starts (ruling 2 (a)). */
+/** Run one page. `deadlineMs` is the wall-clock instant after which no new statement batch starts (ruling 2 (a)). */
 export async function runExcursionJob(io: JobIo, opts: { deadlineMs: number }): Promise<JobRunResult> {
   const result: JobRunResult = {
-    outcome: 'succeeded', tradesRead: 0, rowsWritten: 0, rowsCompleted: 0, rowsPending: 0, rowsRefused: 0,
-    symbolsRead: 0, lifeFiguresChanged: 0, statementMsTotal: 0, deadlineHit: false, horizonMessage: null,
+    outcome: 'succeeded', tradesRead: 0, rowsWritten: 0, rowsAlreadyPresent: 0, rowsCompleted: 0, rowsPending: 0,
+    rowsRefused: 0, rowsRechecked: 0, rowsStuck: 0, vtsShadowTwinExcluded: 0, symbolsRead: 0, lifeFiguresChanged: 0,
+    statementMsTotal: 0, deadlineHit: false, horizonMessage: null, dbTimeout: false, dbTimeoutMessage: null,
   };
-  const exec = async (q: SQL) => {
+  try {
+    await runPage(io, opts, result);
+  } catch (err) {
+    if (!isDbTimeout(err)) throw err;
+    result.outcome = 'partial_db_timeout';
+    result.dbTimeout = true;
+    result.dbTimeoutMessage = String((err as Error)?.message ?? err).slice(0, 300);
+    console.warn(`[B-EXCURSION-RECORD][run] diagnostic-pool timeout, run ends as a partial: ${result.dbTimeoutMessage}`);
+  }
+  return result;
+}
+
+type Exec = (q: SQL) => Promise<{ rows: Record<string, unknown>[] }>;
+
+/** The shadow/twin count covers one run interval, so consecutive hourly runs tile the timeline. */
+const SHADOW_COUNT_INTERVAL_MS = 3_600_000;
+
+async function runPage(io: JobIo, opts: { deadlineMs: number }, result: JobRunResult): Promise<void> {
+  const exec: Exec = async (q) => {
     const t0 = Date.now();
     try { return await io.execute(q); } finally { result.statementMsTotal += Date.now() - t0; }
+  };
+  /** True (and the result marked partial) once the run's deadline has passed: no new statement batch starts (R2). */
+  const pastDeadline = (): boolean => {
+    if (result.deadlineHit) return true;
+    if (io.nowMs() < opts.deadlineMs) return false;
+    result.deadlineHit = true;
+    result.outcome = 'partial_deadline';
+    return true;
   };
   const now = io.nowMs();
   const settledBefore = now - SETTLE_DELAY_MS;
@@ -364,25 +466,32 @@ export async function runExcursionJob(io: JobIo, opts: { deadlineMs: number }): 
   if (!probe.ok) {
     result.outcome = 'refused_horizon_unknown';
     result.horizonMessage = probe.message;
-    return result;
+    return;
   }
   // earliest instant whose whole day is still hot in every table (decideEra's "earliest servable")
   const hotStartMs = Math.ceil((now - probe.horizonDays * 86_400_000) / 86_400_000) * 86_400_000;
   const hotStartIso = new Date(hotStartMs).toISOString();
   const settledIso = new Date(settledBefore).toISOString();
 
-  await completePending(io, exec, result, { now, settledBefore, deadlineMs: opts.deadlineMs });
+  await completePending(io, exec, result, { now, settledBefore, pastDeadline });
 
-  const candidates: TradeCandidate[] = [
-    ...(await exec(paperCandidatesSql(hotStartIso, settledIso))).rows.map(paperRowToCandidate),
-    ...(await exec(vtsCandidatesSql(hotStartIso, settledIso))).rows.map(vtsRowToCandidate),
-  ];
+  if (pastDeadline()) return;
+  const candidates: TradeCandidate[] = (await exec(paperCandidatesSql(hotStartIso, settledIso))).rows.map(paperRowToCandidate);
+  await io.yieldToLoop();
+  if (pastDeadline()) return;
+  candidates.push(...(await exec(vtsCandidatesSql(hotStartIso, settledIso))).rows.map(vtsRowToCandidate));
   result.tradesRead += candidates.length;
+  await io.yieldToLoop();
+  if (pastDeadline()) return;
+  result.vtsShadowTwinExcluded = num((await exec(vtsShadowTwinCountSql(
+    new Date(settledBefore - SHADOW_COUNT_INTERVAL_MS).toISOString(), settledIso))).rows[0]?.n) ?? 0;
 
   const bySymbol = new Map<string, Array<{ c: TradeCandidate; d: TradeDecision }>>();
   for (const c of candidates) {
     const d = isAssetClass(c.assetClass) ? decideTrade(c) : { kind: 'refused' as const, reason: 'compute_error' as const, fillAtMs: null, fillBasis: null };
     if (d.kind === 'refused') {
+      if (pastDeadline()) return;
+      await io.yieldToLoop();
       await write(io, exec, result, c, { fillAtMs: d.fillAtMs, fillBasis: d.fillBasis }, refusedResult(d.reason), now);
       continue;
     }
@@ -392,7 +501,7 @@ export async function runExcursionJob(io: JobIo, opts: { deadlineMs: number }): 
   }
 
   for (const group of bySymbol.values()) {
-    if (io.nowMs() >= opts.deadlineMs) { result.deadlineHit = true; result.outcome = 'partial_deadline'; break; }
+    if (pastDeadline()) return;
     await io.yieldToLoop();
     const ac = group[0].c.assetClass as AssetClass;
     const symbol = group[0].c.symbol;
@@ -400,6 +509,16 @@ export async function runExcursionJob(io: JobIo, opts: { deadlineMs: number }): 
     const to = Math.min(Math.max(...group.map(({ c }) => Math.max(c.closedAtMs, c.openedAtMs + HORIZON_MS))) + BAR_MS, settledBefore);
     const bars = (await exec(barsSql(ac, symbol, new Date(from).toISOString(), new Date(to).toISOString()))).rows.map(rowToBar);
     result.symbolsRead += 1;
+    if (bars.length === 0) {
+      // An empty window: is it this window, or an instrument the bar recorder never records at all (R1)?
+      const recorded = (await exec(instrumentRecordedSql(ac, symbol, hotStartIso))).rows[0]?.recorded === true;
+      if (!recorded) {
+        for (const { c, d } of group) {
+          await write(io, exec, result, c, { fillAtMs: d.fillAtMs, fillBasis: d.fillBasis }, refusedResult('instrument_not_recorded'), now);
+        }
+        continue;
+      }
+    }
     for (const { c, d } of group) {
       let fillAtMs = d.fillAtMs;
       if (d.kind === 'compute' && d.needsBarFill) {
@@ -427,14 +546,14 @@ export async function runExcursionJob(io: JobIo, opts: { deadlineMs: number }): 
       await write(io, exec, result, c, { fillAtMs: fill, fillBasis: d.fillBasis }, res, now);
     }
   }
-  return result;
 }
 
-async function write(io: JobIo, exec: (q: SQL) => Promise<{ rows: Record<string, unknown>[] }>, result: JobRunResult,
+async function write(io: JobIo, exec: Exec, result: JobRunResult,
   c: TradeCandidate, d: { fillAtMs: number | null; fillBasis: FillTimeBasis | null }, res: ExcursionResult,
   now: number): Promise<void> {
   const epoch = io.calibrationEpoch(c.lane, c.assetClass);
-  await exec(insertSql(c, d, res, { nowMs: now, epoch, provenance: provenanceFor(c.closedAtMs, now) }));
+  const inserted = (await exec(insertSql(c, d, res, { nowMs: now, epoch, provenance: provenanceFor(c.closedAtMs, now) }))).rows.length;
+  if (inserted === 0) { result.rowsAlreadyPresent += 1; return; }
   result.rowsWritten += 1;
   if (res.status === 'refused') result.rowsRefused += 1;
   else if (res.status === 'complete') result.rowsCompleted += 1;
@@ -502,9 +621,10 @@ export function completeSql(lane: string, tradeId: string, res: ExcursionResult,
      WHERE lane = ${lane} AND trade_id = ${tradeId} AND status = 'pending_horizon'`;
 }
 
-async function completePending(io: JobIo, exec: (q: SQL) => Promise<{ rows: Record<string, unknown>[] }>,
-  result: JobRunResult, ctx: { now: number; settledBefore: number; deadlineMs: number }): Promise<void> {
-  const dueBefore = new Date(ctx.settledBefore - HORIZON_MS).toISOString();
+async function completePending(io: JobIo, exec: Exec,
+  result: JobRunResult, ctx: { now: number; settledBefore: number; pastDeadline: () => boolean }): Promise<void> {
+  const dueBeforeMs = ctx.settledBefore - HORIZON_MS;
+  const dueBefore = new Date(dueBeforeMs).toISOString();
   const rows = (await exec(pendingDueSql(dueBefore, new Date(ctx.now - PENDING_RECHECK_MS).toISOString()))).rows;
   result.tradesRead += rows.length;
   const groups = new Map<string, Record<string, unknown>[]>();
@@ -514,10 +634,10 @@ async function completePending(io: JobIo, exec: (q: SQL) => Promise<{ rows: Reco
     groups.get(key)!.push(r);
   }
   for (const group of groups.values()) {
-    if (io.nowMs() >= ctx.deadlineMs) { result.deadlineHit = true; result.outcome = 'partial_deadline'; return; }
+    if (ctx.pastDeadline()) return;
     await io.yieldToLoop();
     const ac = String(group[0].asset_class);
-    if (!isAssetClass(ac)) continue;
+    if (!isAssetClass(ac)) { result.rowsStuck += group.length; continue; }
     const symbol = String(group[0].symbol);
     const fills = group.map((r) => ms(r.fill_at) as number);
     const from = Math.floor(Math.min(...fills) / BAR_MS) * BAR_MS;
@@ -536,7 +656,17 @@ async function completePending(io: JobIo, exec: (q: SQL) => Promise<{ rows: Reco
         bars, snaps, observedThroughMs: ctx.settledBefore, isXstock: ac === 'xstock_spot',
       });
       if (res.status !== 'complete') {
-        // no touch yet, or bars missing now that were present at the first pass: stay pending, look again in a day
+        // No touch yet: stay pending, look again in a day (rechecked — normal). A REFUSAL now means the bars the first
+        // pass read are gone (retention, or a recorder gap), and once the horizon has settled the row should have
+        // completed: either way it stays pending and may never finish, so it is counted apart as stuck — nothing else
+        // can see a growing set of rows with no terminal state (Langston Step-4 R3).
+        if (res.status === 'refused' || fill <= dueBeforeMs) {
+          result.rowsStuck += 1;
+          console.warn(`[B-EXCURSION-RECORD][second-pass] ${r.lane}/${r.trade_id} cannot complete `
+            + `(${res.status === 'refused' ? res.refusalReason : 'horizon settled, still pending'}); left pending`);
+        } else {
+          result.rowsRechecked += 1;
+        }
         await exec(recheckedSql(String(r.lane), String(r.trade_id), ctx.now));
         continue;
       }

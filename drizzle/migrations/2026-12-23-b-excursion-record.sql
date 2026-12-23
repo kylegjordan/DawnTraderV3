@@ -53,7 +53,6 @@ CREATE TABLE trade_excursion_record (
   symbol                      text        NOT NULL,
   strategy                    text,
   regime                      text,
-  mode                        text        NOT NULL,
   opened_at                   timestamptz NOT NULL,
   closed_at                   timestamptz NOT NULL,
   close_reason                text,
@@ -157,7 +156,7 @@ CREATE TABLE trade_excursion_record (
   CONSTRAINT trade_excursion_record_lane_trade_uniq UNIQUE (lane, trade_id),
   CONSTRAINT trade_excursion_record_lane_chk CHECK (lane IN ('vts', 'paper')),
   CONSTRAINT trade_excursion_record_status_chk CHECK (status IN ('pending_horizon', 'complete', 'refused')),
-  CONSTRAINT trade_excursion_record_refusal_chk CHECK (refusal_reason IN ('never_filled', 'no_exit_price', 'not_a_vts_trade', 'outcome_record_absent', 'restored_record', 'side_not_long', 'shorter_than_one_bar', 'no_bars_in_window', 'window_not_hot', 'fill_time_unrecoverable', 'stop_not_below_entry', 'compute_error', 'atr_at_open_absent', 'bound_exceeds_signal', 'no_snaps_for_symbol', 'snaps_not_retained')),
+  CONSTRAINT trade_excursion_record_refusal_chk CHECK (refusal_reason IN ('never_filled', 'no_exit_price', 'outcome_record_absent', 'restored_record', 'side_not_long', 'shorter_than_one_bar', 'no_bars_in_window', 'instrument_not_recorded', 'window_not_hot', 'fill_time_unrecoverable', 'stop_not_below_entry', 'compute_error', 'atr_at_open_absent', 'bound_exceeds_signal', 'no_snaps_for_symbol', 'snaps_not_retained')),
   -- a refused row names its reason, and nothing else names a row-level reason
   CONSTRAINT trade_excursion_record_refused_has_reason_chk CHECK ((status = 'refused') = (refusal_reason IS NOT NULL)),
   CONSTRAINT trade_excursion_record_fill_basis_chk CHECK (fill_time_basis IS NULL OR fill_time_basis IN ('recorded_fill', 'taker_open', 'bar_through_limit')),

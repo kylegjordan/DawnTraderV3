@@ -51,12 +51,12 @@ export const EXCURSION_REFUSALS = [
   // row-level: the trade gets no excursion at all
   'never_filled',
   'no_exit_price',
-  'not_a_vts_trade',
   'outcome_record_absent',
   'restored_record',
   'side_not_long',
   'shorter_than_one_bar',
   'no_bars_in_window',
+  'instrument_not_recorded',
   'window_not_hot',
   'fill_time_unrecoverable',
   'stop_not_below_entry',
@@ -69,8 +69,8 @@ export const EXCURSION_REFUSALS = [
 ] as const;
 export type ExcursionRefusal = (typeof EXCURSION_REFUSALS)[number];
 export type RowRefusal = Extract<ExcursionRefusal,
-  'never_filled' | 'no_exit_price' | 'not_a_vts_trade' | 'outcome_record_absent' | 'restored_record' | 'side_not_long'
-  | 'shorter_than_one_bar' | 'no_bars_in_window' | 'window_not_hot' | 'fill_time_unrecoverable' | 'stop_not_below_entry'
+  'never_filled' | 'no_exit_price' | 'outcome_record_absent' | 'restored_record' | 'side_not_long'
+  | 'shorter_than_one_bar' | 'no_bars_in_window' | 'instrument_not_recorded' | 'window_not_hot' | 'fill_time_unrecoverable' | 'stop_not_below_entry'
   | 'compute_error'>;
 export type SpreadRefusal = Extract<ExcursionRefusal, 'no_snaps_for_symbol' | 'snaps_not_retained'>;
 export type SidedRefusal = SpreadRefusal | 'bound_exceeds_signal';

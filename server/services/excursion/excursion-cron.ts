@@ -64,7 +64,9 @@ export async function registerExcursionRecordCron(): Promise<void> {
           // Fail the occurrence, never a quiet success: an absent or malformed hot_retention_days key is a governed
           // setting missing (CLAUDE.md §11, no fallback), and only a FAILED occurrence raises the runner's decision
           // alert (cron-occurrence-runner.ts, the failed/skipped branch). A refused run recorded as succeeded would
-          // read healthy forever while writing nothing.
+          // read healthy forever while writing nothing. ONLY this refusal throws: a diagnostic-pool timeout returns as
+          // `partial_db_timeout` with db_timeout set (excursion-job.ts isDbTimeout), so a Drift Dashboard collision
+          // never mints an hourly hand-resolve alert on a data job (Langston Step-4 D2).
           throw new Error(`B-EXCURSION-RECORD run refused: ${result.horizonMessage}`);
         }
         return {
@@ -72,14 +74,20 @@ export async function registerExcursionRecordCron(): Promise<void> {
             outcome: result.outcome,
             trades_read: result.tradesRead,
             rows_written: result.rowsWritten,
+            rows_already_present: result.rowsAlreadyPresent,
             rows_completed: result.rowsCompleted,
             rows_pending: result.rowsPending,
             rows_refused: result.rowsRefused,
+            rows_rechecked: result.rowsRechecked,
+            rows_stuck: result.rowsStuck,
+            vts_shadow_twin_excluded: result.vtsShadowTwinExcluded,
             symbols_read: result.symbolsRead,
             life_figures_changed: result.lifeFiguresChanged,
             statement_ms_total: result.statementMsTotal,
             deadline_hit: result.deadlineHit,
             horizon_message: result.horizonMessage,
+            db_timeout: result.dbTimeout,
+            db_timeout_message: result.dbTimeoutMessage,
           },
         };
       },
