@@ -20,8 +20,10 @@
 # RUN LEDGER (r13, Langston 1585148626013917257; replaces the receipt Coltrane cleared on 12-17): each row the chore scripts
 # write in ~/.claude/chore-runs.jsonl goes to at most ONE command: same clone, same script, written inside that command's own
 # start and finish. A CI wait counts as an attempt only with such a row, so a saved CI log read back is not a new wait, and a
-# wrapper's outcome is read from the row, because a pipe to `tail` hides the exit code. LIMIT: the row names no commit, so a
-# replay in the same clone within the second of a genuine same-outcome row could take it; one row is still one wait.
+# wrapper's outcome is read from the row, because a pipe to `tail` hides the exit code. The row names the
+# clone's HEAD, not the commit waited on, so it only settles two commands that finish in the same second: used any earlier it
+# gives one side-by-side wait's row to the other (S9: 2 real waits lost). LIMIT: a replay of the SAME commit's log in the same
+# clone and second could take the row; it is still one wait.
 # Hand check of the sort: --sample N prints N seeded-random save/sync errors with command and result text.
 # LIMITS: a compound command lands in one chain only (first-match classifier); a push inside `a || b` that failed and was
 # rescued counts as landed; turns = distinct assistant message ids carrying a chain call (several calls in one turn = one).
@@ -97,7 +99,8 @@ def fits(e,stamped,r):
 
 def prove(events,rows):
     """{event index: [ledger rows]}; one row, one command. A command still short of rows for the runs it shows comes first
-    (two waits side by side each get their own), then one that is named and stamped, then the earliest finish."""
+    (two waits side by side each get their own), then one that is named and stamped, then the earliest finish. Two that
+    finish in the same second: the one that shows the row's commit, which is the clone's HEAD and not the commit waited on."""
     by=collections.defaultdict(list); won=collections.defaultdict(list)
     for i,e in enumerate(events):
         names,stamped=wrappers(e)
@@ -107,8 +110,8 @@ def prove(events,rows):
         runs=runs or SCRIPT.findall(e.command.replace('\\','/')).count(script)
         return sum(r['script']==script for r in won[i])>=runs
     for r in sorted(rows,key=lambda r:r['t']):
-        c=[(full(i,e,r['script']),not (stamped and SCRIPT.search(e.command.replace('\\','/'))),e.t1,i) for i,e,names,stamped in by[r['clone']] if r['script'] in names and fits(e,stamped,r)]
-        if c: won[min(c)[3]].append(r)
+        c=[(full(i,e,r['script']),not (stamped and SCRIPT.search(e.command.replace('\\','/'))),int(e.t1),not (r.get('head') and r['head'] in e.command+e.result),e.t1,i) for i,e,names,stamped in by[r['clone']] if r['script'] in names and fits(e,stamped,r)]
+        if c: won[min(c)[5]].append(r)
     return won
 
 
@@ -119,11 +122,13 @@ def measure(sources,rows=None):
     turns=collections.defaultdict(set)
     done=collections.Counter()
     samples=[]
-    notes=collections.Counter()
+    notes=collections.Counter(); checks=[]
     for source in sources:
         events=[Call(*e) for e in source]
         won=prove(events,rows) if rows is not None else {}
-        notes['rows matched']+=sum(map(len,won.values()))
+        notes['rows matched']+=sum(map(len,won.values())); used={id(r) for v in won.values() for r in v}
+        if len(sources)==1:
+            for r in rows or (): notes[f"row with no command: {r['script']} {r['stage']}"]+=id(r) not in used
         stream=None
         ci_open=ci_unanswered=False
         for i,(file,turn,command,failed,result,*_) in enumerate(events):
@@ -142,13 +147,14 @@ def measure(sources,rows=None):
             unproved=rows is not None and chain==CI and not mine and (ci_failure or green or named)
             if unproved: notes['CI stamp without a row' if ci_failure or green else 'CI script named, no row']+=1
             bad=next((r for r in mine if r['exit']!=0),None)
+            if bad: notes[f"failed with stage {bad['script']} {bad['stage']}"]+=1
             if bad and not failed and not ci_failure: notes[chain+': failure only the ledger shows']+=1
             marker=CHORE_FAIL.search(f"CHORE-FAIL {bad['script']} stage={bad['stage']}:") if bad else ci_failure
             if (failed or marker) and not (unproved and (ci_failure or green)):
                 cause=sort(command,result,marker)
                 if chain==CI and cause=='mistake':
                     if marker and marker[2]=='timeout': cause='still-running-wait'
-                    elif not marker and GATE.search(command) and UNFINISHED.search(result) and 'unexpected token' not in result: cause='still-running-check'
+                    elif not marker and GATE.search(command) and UNFINISHED.search(result) and 'unexpected token' not in result: cause='still-running-check'; checks.append((file,turn,command,result))
                 errors[chain][cause]+=1
                 if chain==SAVE:
                     samples.append((command[:160].replace('\n',' '),result[:220].replace('\n',' '),cause))
@@ -168,7 +174,7 @@ def measure(sources,rows=None):
                 done[COMMS]+=1
             if chain==DEP and 'dt-deploy' in command and not failed:
                 done[DEP]+=1
-    measure.notes=notes
+    measure.notes=+notes; measure.checks=checks
     return calls,errors,turns,done,samples
 
 
@@ -227,8 +233,8 @@ if '--self-test' in sys.argv:
     assert completed[CI]==79
     print('PASS: four stamped variable-path successes preserve 83 CI attempts with 17 mistakes; skipped-job stamp does not count')
     # r13: the same week with clocks and a ledger. Push i lands at 1000*i; its wait runs from +10 to +310 s.
-    def row(t,stage,clone='old',script='ci-wait'):
-        return dict(t=t,script=script,clone=clone,stage=stage,exit=0 if stage in('green','pushed') else 1)
+    def row(t,stage,clone='old',script='ci-wait',head=''):
+        return dict(t=t,head=head,script=script,clone=clone,stage=stage,exit=0 if stage in('green','pushed') else 1)
     def push(i): return ('fixture',i,'git push',False,'','old',1000*i,1000*i+5)
     def wait_at(i,command,out,t0=None,t1=None,clone='old'):
         return ('fixture',i,command,False,out,clone,1000*i+10 if t0 is None else t0,1000*i+310.4 if t1 is None else t1)
@@ -255,6 +261,13 @@ if '--self-test' in sys.argv:
     for near in (309.9,310.1,310.5):
         n,_=ci([push(0),wait_at(0,variable_wait,green),wait_at(0,'cat saved.log',green,near,near+.3)],[row(310,'green')]); assert n==1
     n,_=ci([push(0),wait_at(0,variable_wait,green),push(1),wait_at(1,'cat saved.log',green,310.5,310.8)],[row(310,'green')]); assert n==1
+    # Langston Step 4 item 1: a replay of ANOTHER commit's log in the same second loses to the command that shows the row's commit.
+    mine_,=ci_green_refs(green); other=green.replace(mine_,'b'*40)
+    pair=[Call(*wait_at(0,'cat saved.log',other,310.0,310.2)),Call(*wait_at(0,'bash "$W" "$S"',green))]
+    holder=lambda r: [i for i,v in prove(pair,[r]).items() if v]; assert (holder(row(310,'green',head=mine_)),holder(row(310,'green')))==([1],[0])
+    # Two waits side by side, HEAD on the later one's commit: each keeps its own row.
+    side=[Call(*wait_at(0,'bash "$W" "$S"',other,10,200.4)),Call(*wait_at(1,'bash "$W" "$S"',green,20,310.4))]
+    assert {i:len(v) for i,v in prove(side,[row(200,'green',head=mine_),row(310,'green',head=mine_)]).items()}=={0:1,1:1}
     still=f'CHORE-FAIL ci-wait stage=timeout: CI still running on {"a"*40} after 300s: run 1 in_progress'
     n,_=ci([push(0),wait_at(0,'cat saved.log',still,309.9,310.2)],[row(310,'timeout')]); assert n==0       # too short to have waited 300 s
     n,e=ci([push(0),wait_at(0,variable_wait,still)],[row(310,'timeout')]); assert (n,e['mistake'],e['still-running-wait'])==(1,0,1)
@@ -345,7 +358,7 @@ def window(S,E):
   start,end=utc_stamp(S),utc_stamp(E); events=[list(source(start,end)) for source in srcs]
   rows=[r for r in ledger_rows() if start.timestamp()<=r['t']<end.timestamp() and (CREW=='both' or r.get('crew')==CREW)]
   shell=measure(events)[1::2]          # r12 reading of the same events: errors, attempts
-  calls,err,turns,done,samples=measure(events,rows); notes=measure.notes
+  calls,err,turns,done,samples=measure(events,rows); notes=measure.notes; checks=measure.checks
   print(f'\ncrew {CREW} · window {S}..{E} · streams read {files} (Claude transcript files / Codex threads in the four building folders; turns outside the window are skipped)')
   print(f'run ledger: {len(rows)} rows in the window, {notes.pop("rows matched",0)} matched to a command; background chore commands with no recorded finish {no_finish}; {dict(notes)}')
   print('chain | completed attempts (r12 count) | Bash calls | turns | mistakes (r12 count) | still running: wait / check | traffic / environment / intentional / probe | newly caught (exits 73/74/78; reported, not judged) | CI cancelled before jobs (exit 6) | commands per attempt | turns per attempt | mistakes per 100 attempts')
@@ -355,8 +368,10 @@ def window(S,E):
     rate=f"{100*e['mistake']/n:.1f}" if n else 'n/a'
     print(f"{k} | {n} ({shell[1][k]}) | {calls[k]} | {len(turns[k])} | {e['mistake']} ({sum(shell[0][k][x] for x in ('mistake','still-running-wait','still-running-check'))}) | {e['still-running-wait']} / {e['still-running-check']} | "
           f"{e['traffic']} / {e['environment']} / {e['intentional']} / {e['probe']} | {e['newly-caught']} | {e['ci-cancelled-before-jobs']} | {r(calls[k])} | {r(len(turns[k]))} | {rate}")
-  if done['CI answered'] and CREW=='codex': print(   # a Claude wait's answer arrives in a notification, so it is not countable there
-    f"CI attempts that got a final result: {done['CI answered']} of {done[CI]}; commands per answered attempt {calls[CI]/done['CI answered']:.2f}")
+  if done['CI answered']: print(
+    f"CI attempts that got a final result: {done['CI answered']} of {done[CI]}; commands per answered attempt {calls[CI]/done['CI answered']:.2f}"
+    +('' if rows else ' (no ledger in this window: an answer that arrived in a later notification is not seen, so this can undercount)'))
+  for f,t,c,r in checks: print(f'STILL-RUNNING CHECK, to be read by hand: {str(f)[-40:]} {t} | {c[-120:]!r} -> {r[-120:]!r}')
   if NS:
     random.seed(20261215)
     for c,r,cl in random.sample(samples,min(NS,len(samples))): print(f'[{cl}] CMD: {c}\n        RES: {r}')
