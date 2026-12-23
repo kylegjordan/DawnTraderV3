@@ -1,0 +1,2520 @@
+{
+ "tool": "obj4_callwalk.mjs",
+ "root": "C:\\Users\\kyleg\\AppData\\Local\\Temp\\claude\\082dc79f682c0b74\\66dbb030-b3cb-4448-8086-39344c645007\\scratchpad\\pin101m",
+ "head": "8c8b46bf6ca88ab29d0cc719d508b5a646192ded",
+ "ts_version": "5.6.3",
+ "program_files": 1469,
+ "program_by_dir": {
+  "client/src .tsx": 164,
+  "client/src .ts": 21,
+  "shared .ts": 13,
+  "server/db-outage.ts .ts": 1,
+  "server/db-pool-alerts.ts .ts": 1,
+  "server/db-pool-guards.ts .ts": 1,
+  "server/db-pool-instrument.ts .ts": 1,
+  "server/db-reachability-probe.ts .ts": 1,
+  "server/db-tls-boot-check.ts .ts": 1,
+  "server/db-tls-boot-gate.ts .ts": 1,
+  "server/db.ts .ts": 1,
+  "server/debug-canonical.ts .ts": 1,
+  "server/index.ts .ts": 1,
+  "server/routes.ts .ts": 1,
+  "server/storage.ts .ts": 1,
+  "server/test-commands.ts .ts": 1,
+  "server/test-resilience-phases3-6.ts .ts": 1,
+  "server/test-symbol-canonicalizer.ts .ts": 1,
+  "server/types.ts .ts": 1,
+  "server/unhandled-rejection-backstop.ts .ts": 1,
+  "server/vite.ts .ts": 1,
+  "server/agent .ts": 4,
+  "server/api .ts": 1,
+  "server/asset_classes .ts": 53,
+  "server/audit .ts": 1,
+  "server/bootstrap .ts": 1,
+  "server/config .ts": 20,
+  "server/core .ts": 91,
+  "server/db .ts": 2,
+  "server/diagnostics .ts": 3,
+  "server/exchanges .ts": 6,
+  "server/jobs .ts": 3,
+  "server/lib .ts": 1,
+  "server/markets .ts": 6,
+  "server/middleware .ts": 2,
+  "server/optimization .ts": 1,
+  "server/routes .ts": 14,
+  "server/scripts .ts": 53,
+  "server/services .ts": 377,
+  "server/services .mts": 3,
+  "server/startup .ts": 14,
+  "server/strategies .ts": 13,
+  "server/tests .ts": 553,
+  "server/types .ts": 4,
+  "server/utils .ts": 23,
+  "server/__tests__ .ts": 3,
+  "server/legacy .ts": 1
+ },
+ "excluded_files": 178,
+ "excluded_by_dir": {
+  ".claude .mjs": 21,
+  "1-system-manual .tsx": 1,
+  "Claude Comms and Packages .cjs": 2,
+  "Claude Comms and Packages .ts": 1,
+  "attached_assets .tsx": 1,
+  "audit .js": 1,
+  "audit .mjs": 1,
+  "chaplet .ts": 1,
+  "(root) .js": 2,
+  "comms-infra .mjs": 2,
+  "comms-infra .js": 1,
+  "diagnostics .ts": 1,
+  "docs .ts": 11,
+  "docs .tsx": 6,
+  "(root) .ts": 6,
+  "e2e .ts": 2,
+  "(root) .cjs": 1,
+  "(root) .mjs": 2,
+  "logs .cjs": 1,
+  "logs .js": 1,
+  "scripts .mjs": 78,
+  "scripts .ts": 28,
+  "server/scripts .mjs": 2,
+  "server/services .mjs": 3,
+  "tests .ts": 1,
+  "types .ts": 1
+ },
+ "stop_tally": {
+  "INSIDE TRY WITH CATCH": 14,
+  "TEST FILE": 241,
+  "SEEN": 10,
+  "TOP LEVEL": 2,
+  "INTERFACE MEMBER DECLARATION": 3,
+  "NO REFERENCES in the program": 1,
+  "ANONYMOUS": 5
+ },
+ "results": [
+  {
+   "id": "U155",
+   "site": "services/trailing-exit-controller.ts:373",
+   "own_try": null,
+   "walk": {
+    "fn": "resolveTECConfig",
+    "at": "server/services/trailing-exit-controller.ts:338",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/services/trailing-exit-controller.ts:505",
+      "text": "const cfg = resolveTECConfig(assetClass);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "isMoonbagQualifier",
+       "at": "server/services/trailing-exit-controller.ts:498",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/services/tec-evaluator.ts:408",
+         "text": "const moonbagQualified = isMoonbagQualifier(",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "evaluateTECExit",
+          "at": "server/services/tec-evaluator.ts:278",
+          "text_only_member_uses": {
+           "count": 0,
+           "first": []
+          },
+          "callers": [
+           {
+            "ref": "server/services/vts-runner.ts:4123",
+            "text": "let decision: Awaited<ReturnType<typeof evaluateTECExit>>;",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "resolveOpenVirtualTrades",
+             "at": "server/services/vts-runner.ts:3737",
+             "text_only_member_uses": {
+              "count": 1,
+              "first": [
+               "server/core/trading/pending-maker-logic.ts:4"
+              ]
+             },
+             "callers": [
+              {
+               "ref": "server/services/vts-runner.ts:5613",
+               "text": "await resolveOpenVirtualTrades();",
+               "test": false,
+               "try_at": null,
+               "up": {
+                "fn": "runPhase10SimulationCycle",
+                "at": "server/services/vts-runner.ts:5605",
+                "text_only_member_uses": {
+                 "count": 0,
+                 "first": []
+                },
+                "callers": [
+                 {
+                  "ref": "server/services/vts-runner.ts:6487",
+                  "text": "await runPhase10SimulationCycle();",
+                  "test": false,
+                  "try_at": "server/services/vts-runner.ts:6486",
+                  "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:6486: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                 },
+                 {
+                  "ref": "server/services/vts-runner.ts:6512",
+                  "text": "await runPhase10SimulationCycle();",
+                  "test": false,
+                  "try_at": "server/services/vts-runner.ts:6511",
+                  "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:6511: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                 }
+                ]
+               }
+              }
+             ]
+            }
+           },
+           {
+            "ref": "server/services/vts-runner.ts:4125",
+            "text": "decision = await evaluateTECExit({",
+            "test": false,
+            "try_at": "server/services/vts-runner.ts:4124",
+            "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:4124: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/vts-runner.ts:4934",
+            "text": "let decision: Awaited<ReturnType<typeof evaluateTECExit>>;",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "resolveOpenShadowTrades",
+             "at": "server/services/vts-runner.ts:4813",
+             "text_only_member_uses": {
+              "count": 0,
+              "first": []
+             },
+             "callers": [
+              {
+               "ref": "server/services/vts-runner.ts:5623",
+               "text": "await resolveOpenShadowTrades();",
+               "test": false,
+               "try_at": "server/services/vts-runner.ts:5622",
+               "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:5622: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              }
+             ]
+            }
+           },
+           {
+            "ref": "server/services/vts-runner.ts:4936",
+            "text": "decision = await evaluateTECExit({",
+            "test": false,
+            "try_at": "server/services/vts-runner.ts:4935",
+            "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:4935: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/active-execution-engine.ts:5156",
+            "text": "const decision = await evaluateTECExit({",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "checkExitConditions",
+             "at": "server/services/active-execution-engine.ts:4966",
+             "text_only_member_uses": {
+              "count": 1,
+              "first": [
+               "server/services/trading-engine.ts:696"
+              ]
+             },
+             "callers": [
+              {
+               "ref": "server/services/active-execution-engine.ts:4445",
+               "text": "const exitCondition = await this.checkExitConditions(",
+               "test": false,
+               "try_at": "server/services/active-execution-engine.ts:3436",
+               "stop": "INSIDE TRY WITH CATCH at server/services/active-execution-engine.ts:3436: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              }
+             ]
+            }
+           },
+           {
+            "ref": "server/tests/unit/b-db-unreachable-posture-pl3-tec-outage.test.ts:70",
+            "text": "await expect(evaluateTECExit(input())).rejects.toThrow();",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b-new-42-tec-halt-resilience.test.ts:187",
+            "text": "lastDecision = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b-new-42-tec-halt-resilience.test.ts:213",
+            "text": "lastDecision = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b-new-42-tec-halt-resilience.test.ts:263",
+            "text": "const preHalt = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b-new-42-tec-halt-resilience.test.ts:280",
+            "text": "const steadyState = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b-new-42-tec-halt-resilience.test.ts:298",
+            "text": "const postResume = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b-new-42-tec-halt-resilience.test.ts:340",
+            "text": "const frozen = await evaluateTECExit({ ...input, currentTs: now });",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b-new-42-tec-halt-resilience.test.ts:344",
+            "text": "const reopened = await evaluateTECExit({ ...input, currentTs: now + 1_500 });",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b-new-42-tec-split-resilience.test.ts:225",
+            "text": "const preSplit = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b-new-42-tec-split-resilience.test.ts:237",
+            "text": "const postSplit = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b-new-42-tec-split-resilience.test.ts:278",
+            "text": "const preJump = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b-new-42-tec-split-resilience.test.ts:292",
+            "text": "const postJump = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b-new-42-tec-split-resilience.test.ts:316",
+            "text": "const normal = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b-xstock-atr-record-tec.test.ts:84",
+            "text": "const d = await evaluateTECExit({",
+            "test": true,
+            "try_at": "server/tests/unit/b-xstock-atr-record-tec.test.ts:74",
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:168",
+            "text": "const decision = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:238",
+            "text": "const d = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:252",
+            "text": "const d = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:266",
+            "text": "const d = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:280",
+            "text": "const d = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:294",
+            "text": "const d = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:310",
+            "text": "const d = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:327",
+            "text": "const d = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:345",
+            "text": "await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:357",
+            "text": "const d = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:375",
+            "text": "await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:387",
+            "text": "const d = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:415",
+            "text": "const d = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:441",
+            "text": "let d = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:450",
+            "text": "d = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:465",
+            "text": "await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:471",
+            "text": "let d = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:479",
+            "text": "d = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:493",
+            "text": "const d = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:504",
+            "text": "const d = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:519",
+            "text": "await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:527",
+            "text": "const d = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:546",
+            "text": "await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:552",
+            "text": "await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:558",
+            "text": "const d = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:585",
+            "text": "await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:591",
+            "text": "await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:598",
+            "text": "const d = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:661",
+            "text": "await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:667",
+            "text": "const d = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:763",
+            "text": "const d = await evaluateTECExit({ ...base, currentPrice: 100, triggerPrice: 94 });",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:773",
+            "text": "const d = await evaluateTECExit({ ...base, currentPrice: 94, triggerPrice: 96 });",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:779",
+            "text": "const d = await evaluateTECExit({ ...base, currentPrice: 108, triggerPrice: 111 });",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:789",
+            "text": "const d = await evaluateTECExit({ ...base, currentPrice: 112, triggerPrice: 109 });",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:797",
+            "text": "const d = await evaluateTECExit({ ...base, currentPrice: 94, triggerPrice: null });",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:803",
+            "text": "const d = await evaluateTECExit({ ...base, currentPrice: 94, triggerPrice: Number.NaN });",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b65-tec-parity.test.ts:814",
+            "text": "const d = await evaluateTECExit({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/p19-b6-5b-tec-atr-floor.test.ts:45",
+            "text": "const d = await evaluateTECExit({ ...baseInput, currentPrice: 90, triggerPrice: 90, atr: 0, useTrailing: true });",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/p19-b6-5b-tec-atr-floor.test.ts:52",
+            "text": "const d = await evaluateTECExit({ ...baseInput, currentPrice: 112, triggerPrice: 112, atr: 0, useTrailing: true });",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/p19-b6-5b-tec-atr-floor.test.ts:59",
+            "text": "const d = await evaluateTECExit({ ...baseInput, currentPrice: 102, triggerPrice: 102, atr: 0, useTrailing: true });",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/p19-b6-5b-tec-atr-floor.test.ts:65",
+            "text": "const d = await evaluateTECExit({ ...baseInput, currentPrice: 90, triggerPrice: 90, atr: 5, useTrailing: false });",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           }
+          ]
+         }
+        },
+        {
+         "ref": "server/tests/unit/b65-tec-parity.test.ts:697",
+         "text": "isMoonbagQualifier('crypto_spot', mode, 'strong_bull_trend', null, 'TREND_FRIENDLY_STABLE');",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b65-tec-parity.test.ts:722",
+         "text": "expect(isMoonbagQualifier('crypto_spot', 'vts', 'a_strategy_not_in_the_list', null, 'TREND_FRIENDLY_STABLE')).toBe(false);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/services/trailing-exit-controller.ts:538",
+      "text": "const cfg = resolveTECConfig(assetClass);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "canEnterMoonbag",
+       "at": "server/services/trailing-exit-controller.ts:530",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/services/tec-evaluator.ts:415",
+         "text": "const moonbagAllowed = canEnterMoonbag(",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "evaluateTECExit",
+          "at": "server/services/tec-evaluator.ts:278",
+          "stop": "SEEN: expanded earlier at server/services/tec-evaluator.ts:278"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/services/trailing-exit-controller.ts:550",
+      "text": "return resolveTECConfig(assetClass);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "getResolvedTECConfig",
+       "at": "server/services/trailing-exit-controller.ts:549",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/tests/unit/b65-tec-parity.test.ts:402",
+         "text": "const cfg = getResolvedTECConfig('crypto_spot');",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/services/trailing-exit-controller.ts:1118",
+      "text": "const cfg = resolveTECConfig(assetClass);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "updatePosition",
+       "at": "server/services/trailing-exit-controller.ts:1002",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/services/tec-evaluator.ts:423",
+         "text": "const update: TrailingUpdateResult = tecUpdatePosition({",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "evaluateTECExit",
+          "at": "server/services/tec-evaluator.ts:278",
+          "stop": "SEEN: expanded earlier at server/services/tec-evaluator.ts:278"
+         }
+        },
+        {
+         "ref": "server/tests/unit/b79-tec-per-class-cache.test.ts:206",
+         "text": "updatePosition({",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b80-tec-per-trade-keying.test.ts:186",
+         "text": "updatePosition({",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b80-tec-per-trade-keying.test.ts:215",
+         "text": "updatePosition({",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b80-tec-per-trade-keying.test.ts:235",
+         "text": "updatePosition({",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b80-tec-per-trade-keying.test.ts:267",
+         "text": "const u1 = updatePosition({",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b80-tec-per-trade-keying.test.ts:280",
+         "text": "const u2 = updatePosition({",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b80-tec-per-trade-keying.test.ts:304",
+         "text": "const u1 = updatePosition({",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b80-tec-per-trade-keying.test.ts:318",
+         "text": "const u2 = updatePosition({",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b80-tec-per-trade-keying.test.ts:332",
+         "text": "const u3 = updatePosition({",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b80-tec-per-trade-keying.test.ts:371",
+         "text": "updatePosition({",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b80-tec-per-trade-keying.test.ts:391",
+         "text": "updatePosition({",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b80-tec-per-trade-keying.test.ts:411",
+         "text": "updatePosition({",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b80-tec-per-trade-keying.test.ts:431",
+         "text": "updatePosition({",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/p19-b8-5k-atr-neutrality.test.ts:98",
+         "text": "const result = updatePosition({",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/p19-b8-5k-atr-neutrality.test.ts:121",
+         "text": "const result = updatePosition({",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/trailing-exit.test.ts:185",
+         "text": "const result = updatePosition({",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/trailing-exit.test.ts:202",
+         "text": "const result = updatePosition({",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/trailing-exit.test.ts:220",
+         "text": "updatePosition({",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/trailing-exit.test.ts:232",
+         "text": "const result = updatePosition({",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/trailing-exit.test.ts:257",
+         "text": "updatePosition({",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/trailing-exit.test.ts:272",
+         "text": "updatePosition({",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/trailing-exit.test.ts:343",
+         "text": "updatePosition({",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/services/tec-evaluator.ts:252",
+      "text": "const snapshot = resolveTECConfig(context.assetClass);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "resolveTECConstants",
+       "at": "server/services/tec-evaluator.ts:249",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/services/tec-evaluator.ts:280",
+         "text": "const resolvedConstants = resolveTECConstants(input.context);",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "evaluateTECExit",
+          "at": "server/services/tec-evaluator.ts:278",
+          "stop": "SEEN: expanded earlier at server/services/tec-evaluator.ts:278"
+         }
+        },
+        {
+         "ref": "server/services/tec-evaluator.ts:680",
+         "text": "export { resolveTECConstants };",
+         "test": false,
+         "try_at": null,
+         "stop": "TOP LEVEL: module load or registration"
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/tests/unit/b-new-40-tec-refresh-hang.test.ts:134",
+      "text": "const cached1 = resolveTECConfig(ASSET_CLASS);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-new-40-tec-refresh-hang.test.ts:168",
+      "text": "const cachedRef = resolveTECConfig(ASSET_CLASS);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-new-40-tec-refresh-hang.test.ts:173",
+      "text": "resolveTECConfig(ASSET_CLASS); // triggers background refresh, returns cache",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-new-40-tec-refresh-hang.test.ts:181",
+      "text": "const cfg = resolveTECConfig(ASSET_CLASS);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-new-40-tec-refresh-hang.test.ts:194",
+      "text": "expect(() => resolveTECConfig(ASSET_CLASS)).toThrow(/TEC_STALE_FAIL_CLOSED/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-new-40-tec-refresh-hang.test.ts:239",
+      "text": "expect(() => resolveTECConfig(ASSET_CLASS)).toThrow(/TEC_STALE_FAIL_CLOSED/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-new-40-tec-refresh-hang.test.ts:254",
+      "text": "expect(() => resolveTECConfig(ASSET_CLASS)).not.toThrow();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-new-40-tec-refresh-hang.test.ts:255",
+      "text": "expect(resolveTECConfig(ASSET_CLASS).breakEvenEnabled).toBe(false);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-new-40-tec-refresh-hang.test.ts:265",
+      "text": "expect(() => resolveTECConfig(ASSET_CLASS)).toThrow(/TEC_STALE_FAIL_CLOSED/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-new-40-tec-refresh-hang.test.ts:272",
+      "text": "expect(() => resolveTECConfig(ASSET_CLASS)).toThrow(/TEC_STALE_FAIL_CLOSED/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-new-40-tec-refresh-hang.test.ts:283",
+      "text": "expect(() => resolveTECConfig(ASSET_CLASS)).toThrow(/TEC_STALE_FAIL_CLOSED/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-new-40-tec-refresh-hang.test.ts:305",
+      "text": "expect(() => resolveTECConfig(ASSET_CLASS)).toThrow(/TEC_CACHE_MISS_FATAL/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-tec-per-class-cache.test.ts:129",
+      "text": "const cs = resolveTECConfig('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-tec-per-class-cache.test.ts:158",
+      "text": "expect(resolveTECConfig('crypto_spot').breakEvenEnabled).toBe(false);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-tec-per-class-cache.test.ts:159",
+      "text": "expect(resolveTECConfig('crypto_perp').breakEvenEnabled).toBe(true);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-tec-per-class-cache.test.ts:160",
+      "text": "expect(resolveTECConfig('xstock_spot').breakEvenEnabled).toBe(false);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-tec-per-class-cache.test.ts:198",
+      "text": "expect(() => resolveTECConfig('equity_spot' as any)).toThrow(/TEC_CACHE_MISS_FATAL/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "U156",
+   "site": "services/trailing-exit-controller.ts:1023",
+   "own_try": null,
+   "walk": {
+    "fn": "updatePosition",
+    "at": "server/services/trailing-exit-controller.ts:1002",
+    "stop": "SEEN: expanded earlier at server/services/trailing-exit-controller.ts:1002"
+   }
+  },
+  {
+   "id": "U157",
+   "site": "services/trailing-exit-controller.ts:1033",
+   "own_try": null,
+   "walk": {
+    "fn": "updatePosition",
+    "at": "server/services/trailing-exit-controller.ts:1002",
+    "stop": "SEEN: expanded earlier at server/services/trailing-exit-controller.ts:1002"
+   }
+  },
+  {
+   "id": "U159",
+   "site": "services/trailing-exit-controller.ts:1570",
+   "own_try": null,
+   "walk": {
+    "fn": "primeTECConfig",
+    "at": "server/services/trailing-exit-controller.ts:1507",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/index.ts:354",
+      "text": "await primeTECConfig();",
+      "test": false,
+      "via": "alias at server/index.ts:353",
+      "try_at": "server/index.ts:352",
+      "stop": "INSIDE TRY WITH CATCH at server/index.ts:352: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     },
+     {
+      "ref": "server/tests/unit/b-tec-prime-boot-race.test.ts:176",
+      "text": "await tec.primeTECConfig();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0n-tec-b-strict-hardfail.test.ts:87",
+      "text": "await expect(tec.primeTECConfig()).resolves.toBeUndefined();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0n-tec-b-strict-hardfail.test.ts:92",
+      "text": "const err = await tec.primeTECConfig().then(",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0n-tec-b-strict-hardfail.test.ts:104",
+      "text": "const err = await tec.primeTECConfig().then(",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-new-40-tec-refresh-hang.test.ts:110",
+      "text": "await primeTECConfig();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-new-40-tec-refresh-hang.test.ts:224",
+      "text": "await primeTECConfig();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-new-42-tec-halt-resilience.test.ts:161",
+      "text": "await primeTECConfig();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-new-42-tec-split-resilience.test.ts:192",
+      "text": "await primeTECConfig();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-xstock-atr-record-tec.test.ts:82",
+      "text": "await primeTECConfig();",
+      "test": true,
+      "try_at": "server/tests/unit/b-xstock-atr-record-tec.test.ts:74",
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-xstock-atr-record-tec.test.ts:116",
+      "text": "await primeTECConfig();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b65-tec-parity.test.ts:206",
+      "text": "await primeTECConfig();",
+      "test": true,
+      "try_at": "server/tests/unit/b65-tec-parity.test.ts:200",
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b65-tec-parity.test.ts:230",
+      "text": "await primeTECConfig();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b65-tec-parity.test.ts:581",
+      "text": "await primeTECConfig();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b65-tec-parity.test.ts:694",
+      "text": "await primeTECConfig();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-tec-per-class-cache.test.ts:111",
+      "text": "await primeTECConfig();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-tec-per-class-cache.test.ts:128",
+      "text": "await primeTECConfig();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-tec-per-class-cache.test.ts:157",
+      "text": "await primeTECConfig();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-tec-per-class-cache.test.ts:186",
+      "text": "await expect(primeTECConfig()).rejects.toThrow(/TEC_BOOTSTRAP_FAIL/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-tec-per-class-cache.test.ts:196",
+      "text": "await primeTECConfig();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-tec-per-class-cache.test.ts:203",
+      "text": "await primeTECConfig();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-tec-per-class-cache.test.ts:236",
+      "text": "const err = await primeTECConfig().then(",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b80-tec-per-trade-keying.test.ts:114",
+      "text": "await primeTECConfig();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b8-5k-atr-neutrality.test.ts:89",
+      "text": "await primeTECConfig();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/trailing-exit.test.ts:167",
+      "text": "await primeTECConfig();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/trailing-exit.test.ts:294",
+      "text": "await primeTECConfig();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "U160",
+   "site": "services/vts-runner.ts:4220",
+   "own_try": "server/services/vts-runner.ts:4216",
+   "walk": {
+    "fn": "resolveOpenVirtualTrades",
+    "at": "server/services/vts-runner.ts:3737",
+    "stop": "SEEN: expanded earlier at server/services/vts-runner.ts:3737"
+   }
+  },
+  {
+   "id": "U161",
+   "site": "services/xstock-ohlc-cache.ts:372",
+   "own_try": null,
+   "walk": {
+    "fn": "getOHLCDataBatch",
+    "at": "server/services/xstock-ohlc-cache.ts:267",
+    "text_only_member_uses": {
+     "count": 1,
+     "first": [
+      "server/asset_classes/xstock_spot/scanner.ts:619"
+     ]
+    },
+    "callers": [
+     {
+      "ref": "server/services/xstock-ohlc-cache.ts:234",
+      "text": "const result = await this.getOHLCDataBatch([symbol], intervalMinutes);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "getOHLCData",
+       "at": "server/services/xstock-ohlc-cache.ts:219",
+       "text_only_member_uses": {
+        "count": 32,
+        "first": [
+         "server/exchanges/kraken/kraken.ts:636",
+         "server/exchanges/kraken/kraken.ts:864",
+         "server/services/strategy-features.ts:331",
+         "server/services/active-scan-diagnostic.ts:424",
+         "server/core/metrics/volume-regime.ts:38",
+         "server/services/ohlc-cache.ts:91",
+         "server/services/ohlc-cache.ts:103",
+         "server/core/metrics/pair-correlation.ts:116",
+         "server/core/metrics/regime-inputs.ts:149",
+         "server/services/exit-strategy-replay-service.ts:188",
+         "server/services/market-scanner.ts:733",
+         "server/services/market-scanner.ts:836",
+         "server/services/fx5-scanner.ts:895",
+         "server/services/fx5-scanner.ts:935",
+         "server/services/vts-runner.ts:1485"
+        ]
+       },
+       "callers": [
+        {
+         "ref": "server/core/metrics/pair-correlation.ts:129",
+         "text": "return (await xstockOhlcCache.getOHLCData(symbol, intervalMinutes)).bars;",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "xstock",
+          "at": "server/core/metrics/pair-correlation.ts:127",
+          "text_only_member_uses": {
+           "count": 7,
+           "first": [
+            "server/core/observability/entry-gate-evidence.ts:146",
+            "server/core/observability/entry-gate-evidence.ts:151",
+            "server/services/active-execution-engine.ts:4728",
+            "server/services/active-execution-engine.ts:4752",
+            "server/services/active-execution-engine.ts:4753",
+            "server/services/active-execution-engine.ts:4760",
+            "server/services/active-execution-engine.ts:5291"
+           ]
+          },
+          "callers": [
+           {
+            "ref": "server/core/metrics/pair-correlation.ts:110",
+            "text": "xstock(symbol: string, intervalMinutes: 15 | 60): Promise<OHLCData[]>;",
+            "test": false,
+            "try_at": null,
+            "stop": "INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)"
+           },
+           {
+            "ref": "server/core/metrics/pair-correlation.ts:180",
+            "text": "const refBars = await sources.xstock(config.btcReferenceSymbol, interval);",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "resolveCorrelationInputs",
+             "at": "server/core/metrics/pair-correlation.ts:169",
+             "text_only_member_uses": {
+              "count": 0,
+              "first": []
+             },
+             "callers": [
+              {
+               "ref": "server/services/vts-runner.ts:3021",
+               "text": "const inputs = await resolveCorrelationInputs(_assetClass, ohlcData, _pairCorrelationConfig);",
+               "test": false,
+               "try_at": "server/services/vts-runner.ts:3020",
+               "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:3020: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/services/signal-orchestrator.ts:1995",
+               "text": "const inputs = await resolveCorrelationInputs(_pairAssetClass, ohlc, pairCorrelationConfig);",
+               "test": false,
+               "try_at": "server/services/signal-orchestrator.ts:1994",
+               "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:1994: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/asset_classes/xstock_spot/eval-cycle.ts:1412",
+               "text": "const inputs = await resolveCorrelationInputs(ASSET_CLASS, ohlc, pcCfg);",
+               "test": false,
+               "try_at": "server/asset_classes/xstock_spot/eval-cycle.ts:1403",
+               "stop": "INSIDE TRY WITH CATCH at server/asset_classes/xstock_spot/eval-cycle.ts:1403: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/tests/unit/b-xstock-correlation-collect.test.ts:48",
+               "text": "const r = await resolveCorrelationInputs('crypto_spot', pair, { ...CFG, btcReferenceSymbol: 'XXBTZUSD' }, sources);",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              },
+              {
+               "ref": "server/tests/unit/b-xstock-correlation-collect.test.ts:57",
+               "text": "const r = await resolveCorrelationInputs('xstock_spot', bars(range(0, 60), 3), CFG, sources);",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              },
+              {
+               "ref": "server/tests/unit/b-xstock-correlation-collect.test.ts:66",
+               "text": "const r = await resolveCorrelationInputs('xstock_spot', fiveMin, CFG, sources);",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              },
+              {
+               "ref": "server/tests/unit/b-xstock-correlation-collect.test.ts:91",
+               "text": "const r = await resolveCorrelationInputs('xstock_spot', pair, CFG, sourcesWithSpy);",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              },
+              {
+               "ref": "server/tests/unit/b-xstock-correlation-collect.test.ts:103",
+               "text": "const r = await resolveCorrelationInputs('xstock_spot', nanPair, CFG, { ...stubSources().sources, xstock: async () => spy });",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              },
+              {
+               "ref": "server/tests/unit/b-xstock-correlation-collect.test.ts:110",
+               "text": "const r = await resolveCorrelationInputs('xstock_spot', thin, CFG, { ...stubSources().sources, xstock: async () => spy });",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              }
+             ]
+            }
+           },
+           {
+            "ref": "server/tests/unit/b-xstock-correlation-collect.test.ts:39",
+            "text": "async xstock(symbol, interval) { calls.push(`xstock:${symbol}:${interval}`); return bars(range(0, 60), 2); },",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b-xstock-correlation-collect.test.ts:90",
+            "text": "const sourcesWithSpy: CorrelationReferenceSources = { ...sources, xstock: async () => spy };",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b-xstock-correlation-collect.test.ts:103",
+            "text": "const r = await resolveCorrelationInputs('xstock_spot', nanPair, CFG, { ...stubSources().sources, xstock: async () => spy });",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b-xstock-correlation-collect.test.ts:110",
+            "text": "const r = await resolveCorrelationInputs('xstock_spot', thin, CFG, { ...stubSources().sources, xstock: async () => spy });",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           }
+          ]
+         }
+        },
+        {
+         "ref": "server/core/metrics/regime-inputs.ts:145",
+         "text": "const res = await xstockOhlcCache.getOHLCData(symbol, 60);",
+         "test": false,
+         "try_at": "server/core/metrics/regime-inputs.ts:142",
+         "stop": "INSIDE TRY WITH CATCH at server/core/metrics/regime-inputs.ts:142: that handler decides (if the call is awaited or synchronous); the reader reads it"
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/asset_classes/xstock_spot/scanner.ts:595",
+      "text": "const ohlcBatch = await xstockOhlcCache.getOHLCDataBatch(symbolList, 15);",
+      "test": false,
+      "try_at": "server/asset_classes/xstock_spot/scanner.ts:488",
+      "stop": "INSIDE TRY WITH CATCH at server/asset_classes/xstock_spot/scanner.ts:488: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     }
+    ]
+   }
+  },
+  {
+   "id": "U162",
+   "site": "services/xstock-ohlc-cache.ts:620",
+   "own_try": null,
+   "walk": {
+    "fn": "writeBackAvailabilitySnapshot",
+    "at": "server/services/xstock-ohlc-cache.ts:609",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/services/xstock-ohlc-cache.ts:423",
+      "text": "void this.writeBackAvailabilitySnapshot(mergedBySymbol, tableName, writeBackBuckets).catch((error) => {",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "getAvailabilityDataBatch",
+       "at": "server/services/xstock-ohlc-cache.ts:382",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/services/xstock-ohlc-cache.ts:439",
+         "text": "const result = await this.getAvailabilityDataBatch([symbol], intervalMinutes);",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "getAvailabilityData",
+          "at": "server/services/xstock-ohlc-cache.ts:432",
+          "text_only_member_uses": {
+           "count": 0,
+           "first": []
+          },
+          "stop": "NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself)",
+          "excluded_sweep": [],
+          "excluded_sweep_verdict": "absent from all 178 excluded files (textual)"
+         }
+        },
+        {
+         "ref": "server/tests/unit/b-xstock-bar-availability-cache.test.ts:98",
+         "text": "const result = await xstockOhlcCache.getAvailabilityDataBatch(['CORZ/USD'], 15);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b-xstock-bar-availability-cache.test.ts:108",
+         "text": "const first = await xstockOhlcCache.getAvailabilityDataBatch(['CORZ/USD'], 15);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b-xstock-bar-availability-cache.test.ts:115",
+         "text": "const second = await xstockOhlcCache.getAvailabilityDataBatch(['CORZ/USD'], 15);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b-xstock-bar-availability-cache.test.ts:140",
+         "text": "const result = await xstockOhlcCache.getAvailabilityDataBatch(['CORZ/USD'], 60);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b-xstock-bar-availability-cache.test.ts:154",
+         "text": "const result = await xstockOhlcCache.getAvailabilityDataBatch(['CORZ/USD'], 15);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b-xstock-bar-availability-cache.test.ts:167",
+         "text": "const result = await xstockOhlcCache.getAvailabilityDataBatch(['CORZ/USD'], 15);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b-xstock-bar-availability-cache.test.ts:180",
+         "text": "const result = await xstockOhlcCache.getAvailabilityDataBatch(['CORZ/USD'], 15);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/services/xstock-ohlc-cache.ts:459",
+      "text": "const snapshotRowsWritten = await this.writeBackAvailabilitySnapshot(",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "prewarmAvailabilitySnapshot",
+       "at": "server/services/xstock-ohlc-cache.ts:448",
+       "text_only_member_uses": {
+        "count": 1,
+        "first": [
+         "scripts/b-new-34b-prewarm-snapshot.ts:441"
+        ]
+       },
+       "callers": [
+        {
+         "ref": "scripts/b-new-34b-prewarm-snapshot.ts:444",
+         "text": "prewarmAvailabilitySnapshot = xstockOhlcCache.prewarmAvailabilitySnapshot.bind(xstockOhlcCache);",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "runAvailabilityPrewarm",
+          "at": "scripts/b-new-34b-prewarm-snapshot.ts:397",
+          "text_only_member_uses": {
+           "count": 0,
+           "first": []
+          },
+          "callers": [
+           {
+            "ref": "server/tests/unit/b-xstock-bar-availability-prewarm.test.ts:51",
+            "text": "const result = await runAvailabilityPrewarm({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b-xstock-bar-availability-prewarm.test.ts:74",
+            "text": "const result = await runAvailabilityPrewarm({",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b-xstock-snapshot-retention.test.ts:244",
+            "text": "await expect(runAvailabilityPrewarm(options)).rejects.toThrow(/below live cap 240/);",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b-xstock-snapshot-retention.test.ts:252",
+            "text": "await expect(runAvailabilityPrewarm(options)).resolves.toMatchObject({ totalUpserts: 2, dryRun: false });",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           }
+          ]
+         }
+        },
+        {
+         "ref": "server/tests/unit/b-xstock-bar-availability-cache.test.ts:195",
+         "text": "const result = await xstockOhlcCache.prewarmAvailabilitySnapshot('CORZ/USD', 15, 336);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "U163",
+   "site": "startup/b72-warmup.ts:286",
+   "own_try": null,
+   "walk": {
+    "fn": "warmModuleConstantsForSyncCallers",
+    "at": "server/startup/b72-warmup.ts:222",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/index.ts:312",
+      "text": "await withBootRetry('settings warm-up (B72)', () => warmModuleConstantsForSyncCallers(), bootWaitDeps);",
+      "test": false,
+      "via": "alias at server/index.ts:310",
+      "try_at": null,
+      "up": {
+       "fn": "anonymous function passed to withBootRetry",
+       "at": "server/index.ts:312",
+       "stop": "ANONYMOUS: no name to search; the reader walks it"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "U164",
+   "site": "startup/b72-warmup.ts:293",
+   "own_try": null,
+   "walk": {
+    "fn": "warmModuleConstantsForSyncCallers",
+    "at": "server/startup/b72-warmup.ts:222",
+    "stop": "SEEN: expanded earlier at server/startup/b72-warmup.ts:222"
+   }
+  },
+  {
+   "id": "U165",
+   "site": "storage.ts:3443",
+   "own_try": null,
+   "walk": {
+    "fn": "anonymous function passed to db.transaction",
+    "at": "server/storage.ts:3397",
+    "stop": "ANONYMOUS: no name to search; the reader walks it"
+   }
+  },
+  {
+   "id": "U166",
+   "site": "storage.ts:3590",
+   "own_try": null,
+   "walk": {
+    "fn": "anonymous function passed to db.transaction",
+    "at": "server/storage.ts:3535",
+    "stop": "ANONYMOUS: no name to search; the reader walks it"
+   }
+  },
+  {
+   "id": "U167",
+   "site": "storage.ts:3638",
+   "own_try": null,
+   "walk": {
+    "fn": "anonymous function passed to db.transaction",
+    "at": "server/storage.ts:3600",
+    "stop": "ANONYMOUS: no name to search; the reader walks it"
+   }
+  },
+  {
+   "id": "U168",
+   "site": "storage.ts:4198",
+   "own_try": null,
+   "walk": {
+    "fn": "anonymous function passed to db.transaction",
+    "at": "server/storage.ts:4165",
+    "stop": "ANONYMOUS: no name to search; the reader walks it"
+   }
+  },
+  {
+   "id": "U169",
+   "site": "storage.ts:4229",
+   "own_try": null,
+   "walk": {
+    "fn": "setScoreboardEpoch",
+    "at": "server/storage.ts:4228",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/storage.ts:749",
+      "text": "setScoreboardEpoch(startedAt: Date, updatedBy: string): Promise<{ epochStartedAt: Date; updatedBy: string | null }>;",
+      "test": false,
+      "try_at": null,
+      "stop": "INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)"
+     },
+     {
+      "ref": "server/scripts/paper-reset-3000.ts:294",
+      "text": "const epoch = await storage.setScoreboardEpoch(stopReturnedAt, RUN_ID);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "main",
+       "at": "server/scripts/paper-reset-3000.ts:163",
+       "text_only_member_uses": {
+        "count": 2,
+        "first": [
+         "server/scripts/sync-canonical-bridge.ts:338",
+         "server/scripts/sync-canonical-bridge.ts:340"
+        ]
+       },
+       "callers": [
+        {
+         "ref": "server/scripts/paper-reset-3000.ts:355",
+         "text": "main().catch((err) => {",
+         "test": false,
+         "try_at": null,
+         "stop": "TOP LEVEL: module load or registration"
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/tests/integration/b-sizing-inc3-db.test.ts:61",
+      "text": "const back = await storage.setScoreboardEpoch(at, `${TAG}-run-1`);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/integration/b-sizing-inc3-db.test.ts:75",
+      "text": "const back = await storage.setScoreboardEpoch(later, `${TAG}-run-2`);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/integration/b-sizing-inc3-db.test.ts:85",
+      "text": "await expect(storage.setScoreboardEpoch(new Date('not a date'), `${TAG}-bad`)).rejects.toThrow(/valid date/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/integration/b-sizing-inc3-db.test.ts:86",
+      "text": "await expect(storage.setScoreboardEpoch(new Date(), '  ')).rejects.toThrow(/updatedBy/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "U170",
+   "site": "storage.ts:4243",
+   "own_try": null,
+   "walk": {
+    "fn": "setScoreboardEpoch",
+    "at": "server/storage.ts:4228",
+    "stop": "SEEN: expanded earlier at server/storage.ts:4228"
+   }
+  },
+  {
+   "id": "U171",
+   "site": "storage.ts:4424",
+   "own_try": null,
+   "walk": {
+    "fn": "createActiveOpenPosition",
+    "at": "server/storage.ts:4407",
+    "text_only_member_uses": {
+     "count": 3,
+     "first": [
+      "shared/schema.ts:2131",
+      "shared/schema.ts:2197",
+      "shared/schema.ts:2221"
+     ]
+    },
+    "callers": [
+     {
+      "ref": "server/storage.ts:768",
+      "text": "createActiveOpenPosition(mode: TradingMode, position: Omit<InsertActiveOpenPosition, 'calibrationEpoch'>, epoch: PositionEpochPolicy): Promi",
+      "test": false,
+      "try_at": null,
+      "stop": "INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)"
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:8811",
+      "text": "const { position: openPosition, created: _posCreated } = await storage.createActiveOpenPosition(this.mode, {",
+      "test": false,
+      "try_at": "server/services/active-execution-engine.ts:8578",
+      "stop": "INSIDE TRY WITH CATCH at server/services/active-execution-engine.ts:8578: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     },
+     {
+      "ref": "server/tests/integration/b-symbol-class-identity-open-key-db.test.ts:66",
+      "text": "const coin = track(await storage.createActiveOpenPosition('paper', open(symbol, 'crypto_spot', '30'), { carry: { epoch: 1 } }));",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/integration/b-symbol-class-identity-open-key-db.test.ts:67",
+      "text": "const xstock = track(await storage.createActiveOpenPosition('paper', open(symbol, 'xstock_spot', '200'), { carry: { epoch: 1 } }));",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/integration/b-symbol-class-identity-open-key-db.test.ts:78",
+      "text": "const coin = track(await storage.createActiveOpenPosition('paper', open(symbol, 'crypto_spot', '30'), { carry: { epoch: 1 } }));",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/integration/b-symbol-class-identity-open-key-db.test.ts:79",
+      "text": "const xstock = track(await storage.createActiveOpenPosition('paper', open(symbol, 'xstock_spot', '200'), { carry: { epoch: 1 } }));",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/integration/b-symbol-class-identity-open-key-db.test.ts:81",
+      "text": "const coinAgain = await storage.createActiveOpenPosition('paper', open(symbol, 'crypto_spot', '31'), { carry: { epoch: 1 } });",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/integration/b-symbol-class-identity-open-key-db.test.ts:86",
+      "text": "const xstockAgain = await storage.createActiveOpenPosition('paper', open(symbol, 'xstock_spot', '201'), { carry: { epoch: 1 } });",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/integration/b-symbol-class-identity-open-key-db.test.ts:112",
+      "text": "const paper = track(await storage.createActiveOpenPosition('paper', open(symbol, 'crypto_spot', '30'), { carry: { epoch: 1 } }));",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/integration/b-symbol-class-identity-open-key-db.test.ts:113",
+      "text": "const live = track(await storage.createActiveOpenPosition('live', open(symbol, 'crypto_spot', '30'), { carry: { epoch: 1 } }));",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/integration/b-symbol-class-identity-open-key-db.test.ts:124",
+      "text": "track(await storage.createActiveOpenPosition('paper', open(symbol, 'crypto_spot', '30'), { carry: { epoch: 1 } }));",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/integration/b-symbol-class-identity-open-key-db.test.ts:128",
+      "text": "track(await storage.createActiveOpenPosition('live', open(other, 'xstock_spot', '200'), { carry: { epoch: 1 } }));",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-close-writer-costs-open-mode.test.ts:82",
+      "text": "const r = await storage.createActiveOpenPosition('live', { ...(OPEN as object), mode: 'paper' } as never, { carry: { epoch: 1 } });",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-close-writer-costs-open-mode.test.ts:93",
+      "text": "const r = await storage.createActiveOpenPosition('paper', OPEN, { carry: { epoch: 1 } });",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-epoch-parity-fence-folds.test.ts:126",
+      "text": "await expect(storage.createActiveOpenPosition('paper', OPEN, { carry: { epoch: bad } }))",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-epoch-parity-fence-folds.test.ts:133",
+      "text": "await storage.createActiveOpenPosition('paper', OPEN, { carry: { epoch: 0 } });",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-epoch-parity-fence-folds.test.ts:134",
+      "text": "await storage.createActiveOpenPosition('live', OPEN, { carry: { epoch: 6 } });",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-epoch-parity-fence-writers.test.ts:119",
+      "text": "await storage.createActiveOpenPosition('paper', OPEN, { carry: { epoch: 6 } });",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-symbol-class-identity-p15-open-key.test.ts:79",
+      "text": "const r = await storage.createActiveOpenPosition('paper', COIN, { carry: { epoch: 1 } });",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-symbol-class-identity-p15-open-key.test.ts:93",
+      "text": "await storage.createActiveOpenPosition('live', XSTOCK, { carry: { epoch: 1 } });",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-symbol-class-identity-p15-open-key.test.ts:102",
+      "text": "await expect(storage.createActiveOpenPosition('paper', COIN, { carry: { epoch: 1 } })).rejects.toBe(pkey);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-symbol-class-identity-p15-open-key.test.ts:109",
+      "text": "await expect(storage.createActiveOpenPosition('paper', COIN, { carry: { epoch: 1 } })).rejects.toBe(old);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-symbol-class-identity-p15-open-key.test.ts:113",
+      "text": "expect(await storage.createActiveOpenPosition('paper', COIN, { carry: { epoch: 1 } })).toEqual({ position: { id: 'pos-winner' }, created: fa",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-symbol-class-identity-p15-open-key.test.ts:118",
+      "text": "await expect(storage.createActiveOpenPosition('paper', COIN, { carry: { epoch: 1 } })).rejects.toBe(orphan);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "U174",
+   "site": "shared/asset-classes.ts:706",
+   "own_try": null,
+   "walk": {
+    "fn": "resolveAssetClass",
+    "at": "shared/asset-classes.ts:704",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "shared/asset-classes.ts:850",
+      "text": "return resolveAssetClass(symbol, exchange);",
+      "test": false,
+      "try_at": "shared/asset-classes.ts:849",
+      "stop": "INSIDE TRY WITH CATCH at shared/asset-classes.ts:849: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:81",
+      "text": "expect(resolveAssetClass('BTC/USD', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:85",
+      "text": "expect(resolveAssetClass('ETH/EUR', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:89",
+      "text": "expect(resolveAssetClass('XXBTZUSD', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:93",
+      "text": "expect(resolveAssetClass('XETHZEUR', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:97",
+      "text": "expect(resolveAssetClass('SOLUSD', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:101",
+      "text": "expect(resolveAssetClass('SOL/USDT', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:109",
+      "text": "expect(resolveAssetClass('AAPL/USD', 'kraken-equities')).toBe('xstock_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:113",
+      "text": "expect(resolveAssetClass('TSLA/USD', 'kraken-equities')).toBe('xstock_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:117",
+      "text": "expect(resolveAssetClass('GOOGL/USD', 'kraken-equities')).toBe('xstock_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:118",
+      "text": "expect(resolveAssetClass('XYZ/USD', 'kraken-equities')).toBe('xstock_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:123",
+      "text": "expect(resolveAssetClass('AAPLx/USD', 'kraken')).toBe('xstock_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:131",
+      "text": "expect(resolveAssetClass('PI_XBTUSD', 'kraken-futures')).toBe('crypto_perp');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:137",
+      "text": "expect(resolveAssetClass('PF_XBTUSD', 'kraken-futures')).toBe('crypto_perp');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:143",
+      "text": "expect(resolveAssetClass('PF_AAPLXUSD', 'kraken-futures')).toBe('xstock_perp');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:147",
+      "text": "expect(resolveAssetClass('PF_TSLAXUSD', 'kraken-futures')).toBe('xstock_perp');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:151",
+      "text": "expect(resolveAssetClass('PF_GOOGLXUSD', 'kraken-futures')).toBe('xstock_perp');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:155",
+      "text": "expect(resolveAssetClass('PF_AAPLXEUR', 'kraken-futures')).toBe('xstock_perp');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:161",
+      "text": "expect(() => resolveAssetClass('', 'kraken')).toThrow(/empty symbol/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:165",
+      "text": "expect(() => resolveAssetClass('BTC/USD', 'binance')).toThrow(/unknown exchange/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:169",
+      "text": "expect(() => resolveAssetClass('!!notvalid!!', 'kraken')).toThrow(/did not match/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b3a-139-classify.test.ts:30",
+      "text": "expect(resolveAssetClass('LONGTOKEN11/USD', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b3a-139-classify.test.ts:34",
+      "text": "expect(resolveAssetClass('FIFTEENCHARBASE/USD', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b3a-139-classify.test.ts:38",
+      "text": "expect(() => resolveAssetClass('SIXTEENCHARBASES/USD', 'kraken')).toThrow();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:99",
+      "text": "const result = resolveAssetClass(sym, 'kraken');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:109",
+      "text": "const result = resolveAssetClass(sym, 'kraken');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:117",
+      "text": "expect(resolveAssetClass('SUIx/USD', 'kraken')).toBe(ASSET_CLASSES.XSTOCK_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:121",
+      "text": "expect(resolveAssetClass('PEPx/USD', 'kraken')).toBe(ASSET_CLASSES.XSTOCK_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:125",
+      "text": "expect(resolveAssetClass('SUI/USD', 'kraken-equities')).toBe(ASSET_CLASSES.XSTOCK_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:131",
+      "text": "expect(resolveAssetClass('AAPL/USD', 'kraken')).toBe(ASSET_CLASSES.XSTOCK_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:135",
+      "text": "expect(resolveAssetClass('TSLA/USD', 'kraken')).toBe(ASSET_CLASSES.XSTOCK_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:139",
+      "text": "expect(resolveAssetClass('NVDA/USD', 'kraken')).toBe(ASSET_CLASSES.XSTOCK_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:143",
+      "text": "expect(resolveAssetClass('GLD/USD', 'kraken')).toBe(ASSET_CLASSES.XSTOCK_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:149",
+      "text": "expect(resolveAssetClass('BTC/USD', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:153",
+      "text": "expect(resolveAssetClass('ETH/USD', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:157",
+      "text": "expect(resolveAssetClass('SOLUSD', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:161",
+      "text": "expect(resolveAssetClass('XXBTZUSD', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0n-rtb-schema-legacy.test.ts:48",
+      "text": "assetClass = resolveAssetClass(symbol, 'kraken');",
+      "test": true,
+      "try_at": "server/tests/unit/b79-0n-rtb-schema-legacy.test.ts:47",
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:170",
+      "text": "expect(resolveAssetClass('PF_TRXUSD', 'kraken-futures')).toBe('crypto_perp');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:171",
+      "text": "expect(resolveAssetClass('PF_AAPLXUSD', 'kraken-futures')).toBe('xstock_perp');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:172",
+      "text": "expect(() => resolveAssetClass('FF_XBTUSD_260925', 'kraken-futures')).toThrow(/UNCLASSIFIED/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:173",
+      "text": "expect(() => resolveAssetClass('PI_XBTUSD', 'kraken-futures')).toThrow(/UNCLASSIFIED/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:283",
+      "text": "expect(resolveAssetClass('PF_XBTUSD', 'kraken-futures')).toBe('crypto_perp');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:286",
+      "text": "expect(resolveAssetClass('PF_AMZNXUSD', 'kraken-futures')).toBe('xstock_perp');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:289",
+      "text": "expect(resolveAssetClass('FF_XBTUSD_260925', 'kraken-futures')).toBe('crypto_perp');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b4a-rtb-assetclass-resolve.test.ts:107",
+      "text": "expect(resolveAssetClass('SUI/USD', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:34",
+      "text": "expect(resolveAssetClass('A/EUR', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:39",
+      "text": "expect(resolveAssetClass('A/USD', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:40",
+      "text": "expect(resolveAssetClass('T/USD', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:44",
+      "text": "expect(resolveAssetClass('BTC/USD', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:45",
+      "text": "expect(resolveAssetClass('SOL/USD', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:49",
+      "text": "expect(() => resolveAssetClass('/USD', 'kraken')).toThrow();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:56",
+      "text": "expect(resolveAssetClass(ok, 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:57",
+      "text": "expect(() => resolveAssetClass(tooLong, 'kraken')).toThrow();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:64",
+      "text": "expect(resolveAssetClass('Z/USD', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:71",
+      "text": "expect(resolveAssetClass('T/USD', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:75",
+      "text": "expect(resolveAssetClass('Ax/USD', 'kraken')).toBe('xstock_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:76",
+      "text": "expect(resolveAssetClass('Tx/USD', 'kraken')).toBe('xstock_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:80",
+      "text": "expect(resolveAssetClass('Tx/USD', 'kraken')).toBe('xstock_spot'); // DISPLAY gate (1st)",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:81",
+      "text": "expect(resolveAssetClass('T/USD', 'kraken')).toBe('crypto_spot'); // COLLISIONS gate (2nd)",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:85",
+      "text": "expect(resolveAssetClass('AX/USD', 'kraken')).toBe('crypto_spot'); // \"AX\" base, no lowercase x → canonical",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:86",
+      "text": "expect(resolveAssetClass('Ax/USD', 'kraken')).toBe('xstock_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:90",
+      "text": "expect(resolveAssetClass('A/USD', 'kraken-equities')).toBe('xstock_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5f-recognition.test.ts:36",
+      "text": "expect(resolveAssetClass('ETH/EUROP', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5f-recognition.test.ts:37",
+      "text": "expect(resolveAssetClass('ETH/PYUSD', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5f-recognition.test.ts:38",
+      "text": "expect(resolveAssetClass('XRP/RLUSD', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5f-recognition.test.ts:39",
+      "text": "expect(resolveAssetClass('ETH/USD', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT); // control",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5f-recognition.test.ts:45",
+      "text": "expect(resolveAssetClass('ETHEUROP', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5f-recognition.test.ts:67",
+      "text": "expect(resolveAssetClass('FOOZZ', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT); // rebuilt RAW_2 matches",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5f-recognition.test.ts:74",
+      "text": "expect(resolveAssetClass('AAPLx/EUROP', 'kraken')).toBe(ASSET_CLASSES.XSTOCK_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5f-recognition.test.ts:75",
+      "text": "expect(resolveAssetClass('AAPLx/USD', 'kraken')).toBe(ASSET_CLASSES.XSTOCK_SPOT); // control",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5f-recognition.test.ts:97",
+      "text": "expect(resolveAssetClass('SUI/USD', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "U175",
+   "site": "shared/asset-classes.ts:730",
+   "own_try": null,
+   "walk": {
+    "fn": "resolveAssetClass",
+    "at": "shared/asset-classes.ts:704",
+    "stop": "SEEN: expanded earlier at shared/asset-classes.ts:704"
+   }
+  },
+  {
+   "id": "U176",
+   "site": "shared/asset-classes.ts:788",
+   "own_try": null,
+   "walk": {
+    "fn": "resolveAssetClass",
+    "at": "shared/asset-classes.ts:704",
+    "stop": "SEEN: expanded earlier at shared/asset-classes.ts:704"
+   }
+  }
+ ]
+}

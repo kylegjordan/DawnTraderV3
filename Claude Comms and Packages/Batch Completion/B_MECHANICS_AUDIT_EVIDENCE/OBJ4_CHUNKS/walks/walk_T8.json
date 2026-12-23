@@ -1,0 +1,349 @@
+{
+ "tool": "obj4_callwalk.mjs",
+ "root": "C:\\Users\\kyleg\\AppData\\Local\\Temp\\claude\\082dc79f682c0b74\\66dbb030-b3cb-4448-8086-39344c645007\\scratchpad\\pin101m",
+ "head": "8c8b46bf6ca88ab29d0cc719d508b5a646192ded",
+ "ts_version": "5.6.3",
+ "program_files": 1469,
+ "program_by_dir": {
+  "client/src .tsx": 164,
+  "client/src .ts": 21,
+  "shared .ts": 13,
+  "server/db-outage.ts .ts": 1,
+  "server/db-pool-alerts.ts .ts": 1,
+  "server/db-pool-guards.ts .ts": 1,
+  "server/db-pool-instrument.ts .ts": 1,
+  "server/db-reachability-probe.ts .ts": 1,
+  "server/db-tls-boot-check.ts .ts": 1,
+  "server/db-tls-boot-gate.ts .ts": 1,
+  "server/db.ts .ts": 1,
+  "server/debug-canonical.ts .ts": 1,
+  "server/index.ts .ts": 1,
+  "server/routes.ts .ts": 1,
+  "server/storage.ts .ts": 1,
+  "server/test-commands.ts .ts": 1,
+  "server/test-resilience-phases3-6.ts .ts": 1,
+  "server/test-symbol-canonicalizer.ts .ts": 1,
+  "server/types.ts .ts": 1,
+  "server/unhandled-rejection-backstop.ts .ts": 1,
+  "server/vite.ts .ts": 1,
+  "server/agent .ts": 4,
+  "server/api .ts": 1,
+  "server/asset_classes .ts": 53,
+  "server/audit .ts": 1,
+  "server/bootstrap .ts": 1,
+  "server/config .ts": 20,
+  "server/core .ts": 91,
+  "server/db .ts": 2,
+  "server/diagnostics .ts": 3,
+  "server/exchanges .ts": 6,
+  "server/jobs .ts": 3,
+  "server/lib .ts": 1,
+  "server/markets .ts": 6,
+  "server/middleware .ts": 2,
+  "server/optimization .ts": 1,
+  "server/routes .ts": 14,
+  "server/scripts .ts": 53,
+  "server/services .ts": 377,
+  "server/services .mts": 3,
+  "server/startup .ts": 14,
+  "server/strategies .ts": 13,
+  "server/tests .ts": 553,
+  "server/types .ts": 4,
+  "server/utils .ts": 23,
+  "server/__tests__ .ts": 3,
+  "server/legacy .ts": 1
+ },
+ "excluded_files": 178,
+ "excluded_by_dir": {
+  ".claude .mjs": 21,
+  "1-system-manual .tsx": 1,
+  "Claude Comms and Packages .cjs": 2,
+  "Claude Comms and Packages .ts": 1,
+  "attached_assets .tsx": 1,
+  "audit .js": 1,
+  "audit .mjs": 1,
+  "chaplet .ts": 1,
+  "(root) .js": 2,
+  "comms-infra .mjs": 2,
+  "comms-infra .js": 1,
+  "diagnostics .ts": 1,
+  "docs .ts": 11,
+  "docs .tsx": 6,
+  "(root) .ts": 6,
+  "e2e .ts": 2,
+  "(root) .cjs": 1,
+  "(root) .mjs": 2,
+  "logs .cjs": 1,
+  "logs .js": 1,
+  "scripts .mjs": 78,
+  "scripts .ts": 28,
+  "server/scripts .mjs": 2,
+  "server/services .mjs": 3,
+  "tests .ts": 1,
+  "types .ts": 1
+ },
+ "stop_tally": {
+  "ANONYMOUS": 1,
+  "TEST FILE": 6,
+  "SEEN": 10,
+  "INTERFACE MEMBER DECLARATION": 2,
+  "TOP LEVEL": 1
+ },
+ "results": [
+  {
+   "id": "K38",
+   "site": "startup/b72-warmup.ts:213",
+   "own_try": null,
+   "walk": {
+    "fn": "assertCalibrationEpochRows",
+    "at": "server/startup/b72-warmup.ts:209",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/startup/b72-warmup.ts:250",
+      "text": "assertCalibrationEpochRows(epochs);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "warmModuleConstantsForSyncCallers",
+       "at": "server/startup/b72-warmup.ts:222",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/index.ts:312",
+         "text": "await withBootRetry('settings warm-up (B72)', () => warmModuleConstantsForSyncCallers(), bootWaitDeps);",
+         "test": false,
+         "via": "alias at server/index.ts:310",
+         "try_at": null,
+         "up": {
+          "fn": "anonymous function passed to withBootRetry",
+          "at": "server/index.ts:312",
+          "stop": "ANONYMOUS: no name to search; the reader walks it"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/tests/unit/b-epoch-parity-fence-resolver.test.ts:95",
+      "text": "expect(() => assertCalibrationEpochRows({ vts: 2, paper_sim: 1, live: 1 })).not.toThrow();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-epoch-parity-fence-resolver.test.ts:103",
+      "text": "expect(() => assertCalibrationEpochRows(epochs as Record<string, number>)).toThrow(new RegExp(`source='${source}'`));",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "K39",
+   "site": "startup/b72-warmup.ts:231",
+   "own_try": null,
+   "walk": {
+    "fn": "warmModuleConstantsForSyncCallers",
+    "at": "server/startup/b72-warmup.ts:222",
+    "stop": "SEEN: expanded earlier at server/startup/b72-warmup.ts:222"
+   }
+  },
+  {
+   "id": "K40",
+   "site": "startup/b72-warmup.ts:277",
+   "own_try": null,
+   "walk": {
+    "fn": "warmModuleConstantsForSyncCallers",
+    "at": "server/startup/b72-warmup.ts:222",
+    "stop": "SEEN: expanded earlier at server/startup/b72-warmup.ts:222"
+   }
+  },
+  {
+   "id": "K41",
+   "site": "startup/b72-warmup.ts:348",
+   "own_try": null,
+   "walk": {
+    "fn": "warmModuleConstantsForSyncCallers",
+    "at": "server/startup/b72-warmup.ts:222",
+    "stop": "SEEN: expanded earlier at server/startup/b72-warmup.ts:222"
+   }
+  },
+  {
+   "id": "K42",
+   "site": "startup/b72-warmup.ts:374",
+   "own_try": null,
+   "walk": {
+    "fn": "warmModuleConstantsForSyncCallers",
+    "at": "server/startup/b72-warmup.ts:222",
+    "stop": "SEEN: expanded earlier at server/startup/b72-warmup.ts:222"
+   }
+  },
+  {
+   "id": "K43",
+   "site": "startup/b72-warmup.ts:386",
+   "own_try": null,
+   "walk": {
+    "fn": "warmModuleConstantsForSyncCallers",
+    "at": "server/startup/b72-warmup.ts:222",
+    "stop": "SEEN: expanded earlier at server/startup/b72-warmup.ts:222"
+   }
+  },
+  {
+   "id": "K44",
+   "site": "startup/b72-warmup.ts:392",
+   "own_try": null,
+   "walk": {
+    "fn": "warmModuleConstantsForSyncCallers",
+    "at": "server/startup/b72-warmup.ts:222",
+    "stop": "SEEN: expanded earlier at server/startup/b72-warmup.ts:222"
+   }
+  },
+  {
+   "id": "K45",
+   "site": "startup/b72-warmup.ts:396",
+   "own_try": null,
+   "walk": {
+    "fn": "warmModuleConstantsForSyncCallers",
+    "at": "server/startup/b72-warmup.ts:222",
+    "stop": "SEEN: expanded earlier at server/startup/b72-warmup.ts:222"
+   }
+  },
+  {
+   "id": "K46",
+   "site": "startup/b72-warmup.ts:401",
+   "own_try": null,
+   "walk": {
+    "fn": "warmModuleConstantsForSyncCallers",
+    "at": "server/startup/b72-warmup.ts:222",
+    "stop": "SEEN: expanded earlier at server/startup/b72-warmup.ts:222"
+   }
+  },
+  {
+   "id": "K47",
+   "site": "startup/b72-warmup.ts:452",
+   "own_try": null,
+   "walk": {
+    "fn": "warmModuleConstantsForSyncCallers",
+    "at": "server/startup/b72-warmup.ts:222",
+    "stop": "SEEN: expanded earlier at server/startup/b72-warmup.ts:222"
+   }
+  },
+  {
+   "id": "K48",
+   "site": "startup/b72-warmup.ts:463",
+   "own_try": null,
+   "walk": {
+    "fn": "warmModuleConstantsForSyncCallers",
+    "at": "server/startup/b72-warmup.ts:222",
+    "stop": "SEEN: expanded earlier at server/startup/b72-warmup.ts:222"
+   }
+  },
+  {
+   "id": "K49",
+   "site": "storage.ts:1199",
+   "own_try": null,
+   "walk": {
+    "fn": "updatePresetLearningStatus",
+    "at": "server/storage.ts:1184",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/storage.ts:405",
+      "text": "updatePresetLearningStatus(params: { mode: 'live' | 'paper'; presetName: string; lastAdjustedAt: Date; learningActive: boolean }): Promise<G",
+      "test": false,
+      "try_at": null,
+      "stop": "INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "K50",
+   "site": "storage.ts:4230",
+   "own_try": null,
+   "walk": {
+    "fn": "setScoreboardEpoch",
+    "at": "server/storage.ts:4228",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/storage.ts:749",
+      "text": "setScoreboardEpoch(startedAt: Date, updatedBy: string): Promise<{ epochStartedAt: Date; updatedBy: string | null }>;",
+      "test": false,
+      "try_at": null,
+      "stop": "INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)"
+     },
+     {
+      "ref": "server/scripts/paper-reset-3000.ts:294",
+      "text": "const epoch = await storage.setScoreboardEpoch(stopReturnedAt, RUN_ID);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "main",
+       "at": "server/scripts/paper-reset-3000.ts:163",
+       "text_only_member_uses": {
+        "count": 2,
+        "first": [
+         "server/scripts/sync-canonical-bridge.ts:338",
+         "server/scripts/sync-canonical-bridge.ts:340"
+        ]
+       },
+       "callers": [
+        {
+         "ref": "server/scripts/paper-reset-3000.ts:355",
+         "text": "main().catch((err) => {",
+         "test": false,
+         "try_at": null,
+         "stop": "TOP LEVEL: module load or registration"
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/tests/integration/b-sizing-inc3-db.test.ts:61",
+      "text": "const back = await storage.setScoreboardEpoch(at, `${TAG}-run-1`);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/integration/b-sizing-inc3-db.test.ts:75",
+      "text": "const back = await storage.setScoreboardEpoch(later, `${TAG}-run-2`);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/integration/b-sizing-inc3-db.test.ts:85",
+      "text": "await expect(storage.setScoreboardEpoch(new Date('not a date'), `${TAG}-bad`)).rejects.toThrow(/valid date/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/integration/b-sizing-inc3-db.test.ts:86",
+      "text": "await expect(storage.setScoreboardEpoch(new Date(), '  ')).rejects.toThrow(/updatedBy/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  }
+ ]
+}
