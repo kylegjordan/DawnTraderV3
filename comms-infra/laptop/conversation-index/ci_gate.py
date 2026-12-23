@@ -274,7 +274,7 @@ def g2_scan(out_dir, redactor):
 
 
 # ---------------------------------------------------------------- G0
-def g0(log=None, mutate_skip_g2=False):
+def g0(log=None):
     seed = os.urandom(32)
     rng = random.Random(seed)
     places = ("claude", "codex", "document", "commit", "restricted", "codex_unread")
@@ -373,7 +373,7 @@ def g0(log=None, mutate_skip_g2=False):
         if "glued-flag:-p" not in leg or "value:GATE_P4C_SHORT_CLAUDE" not in leg:
             fails.append("shared-copy P4c leg missed a glued flag or a listed short value: %r" % leg)
         # G2 over G0's own output must report EXACTLY the list-matchable registered misses
-        g2 = [] if mutate_skip_g2 else g2_scan(out, red)
+        g2 = g2_scan(out, red)
         want = sorted("value:GATE_P4C_SHORT_" + p.upper() for p in places if p != "codex_unread")
         if g2 != want:
             fails.append("G2 over the planted build reported %r, registered %r" % (g2, want))
@@ -401,10 +401,17 @@ def code_sha():
 
 # ---------------------------------------------------------------- G1 -> G2 -> swap
 def publish(out_root, cfg, sources, redactor, log=sys.stderr):
-    """G0 must already have passed. Builds into a new folder, scans it, then swaps CURRENT. Returns the receipt."""
+    """G0 -> G1 -> G2 -> SWAP. Runs the planted G0 itself, so no caller can reach a real build without it; then builds
+    into a new folder, scans it, and swaps CURRENT. Returns the receipt."""
+    g = g0(log=log)
+    if not g["pass"]:
+        return {"step": "G0", "pass": False, "error": "; ".join(g["failures"])[:500], "built": False}
     os.makedirs(out_root, exist_ok=True)
-    name = "build-%s" % time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    # A fresh folder, created exclusively: a second-resolution name alone let two publishes in one second share a
+    # folder, the second one building INTO the build CURRENT names.
+    name = "build-%s-%s" % (time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()), os.urandom(4).hex())
     bdir = os.path.join(out_root, name)
+    os.mkdir(bdir)
     try:
         receipt = ci_build.build(cfg, bdir, sources=sources, redactor=redactor, log=log)
         found = g2_scan(bdir, redactor)
@@ -414,6 +421,8 @@ def publish(out_root, cfg, sources, redactor, log=sys.stderr):
     except BaseException as e:
         total, mf = manifest(bdir) if os.path.isdir(bdir) else (0, "")
         shutil.rmtree(bdir, ignore_errors=True)
+        if not isinstance(e, Exception):
+            raise                       # an interrupt still stops the run, after the failed folder is gone
         step = getattr(e, "step", "G1")
         return {"step": step, "pass": False, "error": str(e)[:500],
                 "deleted": {"path": bdir, "bytes": total, "manifest_sha256": mf, "still_present": os.path.exists(bdir)}}
@@ -428,7 +437,9 @@ def publish(out_root, cfg, sources, redactor, log=sys.stderr):
     for old in sorted(os.listdir(out_root)):
         if old.startswith("build-") and old not in (name, prev):
             shutil.rmtree(os.path.join(out_root, old), ignore_errors=True)
-    receipt.update(step="SWAP", pass_=True, build=name, previous=prev, limit=G2_LIMIT)
+    receipt.update(step="SWAP", build=name, previous=prev, limit=G2_LIMIT, g0_seed_sha256=g["seed_sha256"],
+                   g0_code_sha256=g["code_sha256"])
+    receipt["pass"] = True
     return receipt
 
 
