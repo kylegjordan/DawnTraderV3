@@ -99,6 +99,7 @@
    "R4a": [],
    "R4b": [],
    "site_this_writes": [],
+   "site_this_fields_written_only": [],
    "site_assigns_this_field": false,
    "R5": [
     {
@@ -252,6 +253,7 @@
    ],
    "R4b": [],
    "site_this_writes": [],
+   "site_this_fields_written_only": [],
    "site_assigns_this_field": false,
    "R5": [
     {
@@ -451,6 +453,7 @@
    ],
    "R4b": [],
    "site_this_writes": [],
+   "site_this_fields_written_only": [],
    "site_assigns_this_field": false,
    "R5": [
     {
@@ -876,154 +879,155 @@
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:142",
-     "write": true,
+     "access": "binding write",
      "test": false,
-     "stmt": "class RtbMetricsService { private static instance: RtbMetricsService; private stats: RtbStats = { attemptsTota"
+     "stmt": "private stats: RtbStats = { attemptsTotal: 0, openedTotal: 0, blockedTotal: 0, blockedByReason: {} as Record<R"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:181",
-     "write": false,
+     "access": "mutated (=)",
      "test": false,
      "stmt": "this.stats.blockedByReason[reason] = 0;"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:188",
-     "write": false,
+     "access": "mutated (=)",
      "test": false,
      "stmt": "this.stats.openFailedByStage[stage] = 0;"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:204",
-     "write": false,
+     "access": "mutated (++)",
      "test": false,
      "stmt": "this.stats.attemptsTotal++;"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:222",
-     "write": false,
+     "access": "mutated (++)",
      "test": false,
      "stmt": "this.stats.openedTotal++;"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:272",
-     "write": false,
+     "access": "mutated (++)",
      "test": false,
      "stmt": "this.stats.validateSkippedTotal++;"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:274",
-     "write": false,
+     "access": "mutated (=)",
      "test": false,
      "stmt": "this.stats.validateSkippedByReason[key] = (this.stats.validateSkippedByReason[key] || 0) + 1;"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:274",
-     "write": false,
+     "access": "read",
      "test": false,
      "stmt": "this.stats.validateSkippedByReason[key] = (this.stats.validateSkippedByReason[key] || 0) + 1;"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:275",
-     "write": false,
+     "access": "read",
      "test": false,
      "stmt": "console.warn(`[P19-B8.5][VALIDATE_SKIPPED] symbol=${symbol} reason=${reason} total=${this.stats.validateSkippe"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:283",
-     "write": false,
+     "access": "mutated (++)",
      "test": false,
      "stmt": "this.stats.blockedTotal++;"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:286",
-     "write": false,
+     "access": "mutated (=)",
      "test": false,
      "stmt": "this.stats.blockedByReason[normalizedReason] = (this.stats.blockedByReason[normalizedReason] || 0) + 1;"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:286",
-     "write": false,
+     "access": "read",
      "test": false,
      "stmt": "this.stats.blockedByReason[normalizedReason] = (this.stats.blockedByReason[normalizedReason] || 0) + 1;"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:514",
-     "write": false,
+     "access": "read",
      "test": false,
      "stmt": "return { ...this.stats };"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:553",
-     "write": false,
+     "access": "read",
      "test": false,
      "stmt": "const { attemptsTotal, openedTotal, blockedTotal, openFailedTotal } = this.stats;"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:561",
-     "write": false,
+     "access": "read",
      "test": false,
      "stmt": "const reasonSum = Object.values(this.stats.blockedByReason).reduce((a, b) => a + b, 0);"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:568",
-     "write": false,
+     "access": "read",
      "test": false,
      "stmt": "return { timestamp: new Date().toISOString(), sessionStart: this.stats.sessionStart.toISOString(), totals: { a"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:575",
-     "write": false,
+     "access": "read",
      "test": false,
      "stmt": "return { timestamp: new Date().toISOString(), sessionStart: this.stats.sessionStart.toISOString(), totals: { a"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:576",
-     "write": false,
+     "access": "read",
      "test": false,
      "stmt": "return { timestamp: new Date().toISOString(), sessionStart: this.stats.sessionStart.toISOString(), totals: { a"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:601",
-     "write": true,
+     "access": "binding write",
      "test": false,
      "stmt": "this.stats = { attemptsTotal: 0, openedTotal: 0, blockedTotal: 0, blockedByReason: {} as Record<RtbBlockReason"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:617",
-     "write": false,
+     "access": "read",
      "test": false,
      "stmt": "console.log(`[8.8.3-I2][RTB_METRICS_RESET] Session reset at ${this.stats.sessionStart.toISOString()}`);"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:657",
-     "write": false,
+     "access": "read",
      "test": false,
      "stmt": "const { attemptsTotal, openedTotal, blockedTotal, openFailedTotal, blockedByReason, openFailedByStage } = this"
     }
    ],
    "site_this_writes": [
-    "this.stats ++ @ server/services/rtb-metrics-service.ts:245"
+    "this.stats.openFailedTotal ++ (root this.stats) @ server/services/rtb-metrics-service.ts:245"
    ],
+   "site_this_fields_written_only": [],
    "site_assigns_this_field": true,
    "R5": [
     {
@@ -1106,14 +1110,15 @@
     {
      "prop": "cycleCounter",
      "at": "server/services/market-context-engine.ts:195",
-     "write": true,
+     "access": "binding write",
      "test": false,
-     "stmt": "export class MarketContextEngine { /** Keyed by assetSymbolKey(assetClass, symbol) — B-SYMBOL-CLASS-IDENTITY P"
+     "stmt": "private cycleCounter: number = 0;"
     }
    ],
    "site_this_writes": [
-    "this.cycleCounter += @ server/services/market-context-engine.ts:1533"
+    "this.cycleCounter += (root this.cycleCounter) @ server/services/market-context-engine.ts:1533"
    ],
+   "site_this_fields_written_only": [],
    "site_assigns_this_field": true,
    "R5": [
     {
@@ -1393,154 +1398,155 @@
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:142",
-     "write": true,
+     "access": "binding write",
      "test": false,
-     "stmt": "class RtbMetricsService { private static instance: RtbMetricsService; private stats: RtbStats = { attemptsTota"
+     "stmt": "private stats: RtbStats = { attemptsTotal: 0, openedTotal: 0, blockedTotal: 0, blockedByReason: {} as Record<R"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:181",
-     "write": false,
+     "access": "mutated (=)",
      "test": false,
      "stmt": "this.stats.blockedByReason[reason] = 0;"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:188",
-     "write": false,
+     "access": "mutated (=)",
      "test": false,
      "stmt": "this.stats.openFailedByStage[stage] = 0;"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:204",
-     "write": false,
+     "access": "mutated (++)",
      "test": false,
      "stmt": "this.stats.attemptsTotal++;"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:222",
-     "write": false,
+     "access": "mutated (++)",
      "test": false,
      "stmt": "this.stats.openedTotal++;"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:272",
-     "write": false,
+     "access": "mutated (++)",
      "test": false,
      "stmt": "this.stats.validateSkippedTotal++;"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:274",
-     "write": false,
+     "access": "mutated (=)",
      "test": false,
      "stmt": "this.stats.validateSkippedByReason[key] = (this.stats.validateSkippedByReason[key] || 0) + 1;"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:274",
-     "write": false,
+     "access": "read",
      "test": false,
      "stmt": "this.stats.validateSkippedByReason[key] = (this.stats.validateSkippedByReason[key] || 0) + 1;"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:275",
-     "write": false,
+     "access": "read",
      "test": false,
      "stmt": "console.warn(`[P19-B8.5][VALIDATE_SKIPPED] symbol=${symbol} reason=${reason} total=${this.stats.validateSkippe"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:283",
-     "write": false,
+     "access": "mutated (++)",
      "test": false,
      "stmt": "this.stats.blockedTotal++;"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:286",
-     "write": false,
+     "access": "mutated (=)",
      "test": false,
      "stmt": "this.stats.blockedByReason[normalizedReason] = (this.stats.blockedByReason[normalizedReason] || 0) + 1;"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:286",
-     "write": false,
+     "access": "read",
      "test": false,
      "stmt": "this.stats.blockedByReason[normalizedReason] = (this.stats.blockedByReason[normalizedReason] || 0) + 1;"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:514",
-     "write": false,
+     "access": "read",
      "test": false,
      "stmt": "return { ...this.stats };"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:553",
-     "write": false,
+     "access": "read",
      "test": false,
      "stmt": "const { attemptsTotal, openedTotal, blockedTotal, openFailedTotal } = this.stats;"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:561",
-     "write": false,
+     "access": "read",
      "test": false,
      "stmt": "const reasonSum = Object.values(this.stats.blockedByReason).reduce((a, b) => a + b, 0);"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:568",
-     "write": false,
+     "access": "read",
      "test": false,
      "stmt": "return { timestamp: new Date().toISOString(), sessionStart: this.stats.sessionStart.toISOString(), totals: { a"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:575",
-     "write": false,
+     "access": "read",
      "test": false,
      "stmt": "return { timestamp: new Date().toISOString(), sessionStart: this.stats.sessionStart.toISOString(), totals: { a"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:576",
-     "write": false,
+     "access": "read",
      "test": false,
      "stmt": "return { timestamp: new Date().toISOString(), sessionStart: this.stats.sessionStart.toISOString(), totals: { a"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:601",
-     "write": true,
+     "access": "binding write",
      "test": false,
      "stmt": "this.stats = { attemptsTotal: 0, openedTotal: 0, blockedTotal: 0, blockedByReason: {} as Record<RtbBlockReason"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:617",
-     "write": false,
+     "access": "read",
      "test": false,
      "stmt": "console.log(`[8.8.3-I2][RTB_METRICS_RESET] Session reset at ${this.stats.sessionStart.toISOString()}`);"
     },
     {
      "prop": "stats",
      "at": "server/services/rtb-metrics-service.ts:657",
-     "write": false,
+     "access": "read",
      "test": false,
      "stmt": "const { attemptsTotal, openedTotal, blockedTotal, openFailedTotal, blockedByReason, openFailedByStage } = this"
     }
    ],
    "site_this_writes": [
-    "this.stats = @ server/services/rtb-metrics-service.ts:246"
+    "this.stats.openFailedByStage[stage] = (root this.stats) @ server/services/rtb-metrics-service.ts:246"
    ],
+   "site_this_fields_written_only": [],
    "site_assigns_this_field": true,
    "R5": [
     {

@@ -70,4 +70,24 @@ So his lines and this run's lines are the same lines.
 - R3 rows carry `LANDS` with no `SINK`/`R6` slot (100 of 142 lines), by the method r1 table. "R6 on every sink" must not be read as "R6 on every landing".
 - Cannot see, named in the tool header: a method on `this` itself (`this.bump()`) that mutates state is invisible to both predicates; `thisWrites` does not skip nested functions, so a write inside an inline callback in the site statement is attributed to the site.
 
-**Run r3:** the 9 control lines re-run to show the new column (no fresh control, per his ruling). Pending: under the one-node-process rule it runs after the OBJ-4 T4 compiler walk finishes; the console line and the NEG1/POS5 R4b labels are recorded here when it does.
+**Run r3:** the 9 control lines re-run to show the new column (no fresh control, per his ruling). It ran after the OBJ-4 T4 compiler walk, under the one-node-process rule; the result is below.
+
+**Langston (Discord, 2026-12-23 13:47Z, `1585292718014472293`): both r3 fixes CONFIRMED at `d9bbc097`**, with two residuals folded into this re-run:
+- **(a) fixed in the tool:** `stmtOf` now stops at a class member, so a field declaration's statement is the declaration and not the whole class (`obj5_checklist.mjs:66`). Before, `rtb-metrics-service.ts:142` and `market-context-engine.ts:195` (POS4's only R4b row) printed the class header in their `stmt` cell.
+- **(b) header only, no behaviour change:** the R4b heading now reads "this-field uses outside the function's own body (a use inside a nested function or callback within the function is listed here, not in R4a; whether a site has one is not counted)". This is stated as reach, not as a count.
+
+**Run r3 (done 2026-12-23 20:45Z):** the same command from the scratch pin checkout (HEAD `8c8b46bf6ca88ab29d0cc719d508b5a646192ded`), TypeScript 5.6.3, the 9 control lines. Console: `pin 8c8b46bf6ca88ab29d0cc719d508b5a646192ded rows 8 could_not_enumerate 2 unmatched_lines 1 not_in_program 1`, then `UNMATCHED sites-file line: NEG4 server/services/rtb-metrics-service.ts`. Output: `ctl.json`, `ctl.md`, replacing the r2 files.
+
+| check | expected (Langston's cleared figures) | r3 result |
+|---|---|---|
+| X1.5 R1 · C4.8 R2/R3/R4a · C9.1 R2/R4a | 12 · 5/10/8 · 25/6 | 12 · 5/10/8 · 25/6 (every R-count on every resolved row equals the r2 `ctl.json`) |
+| NEG1 · POS5 · POS4 R4b | 21 · 21 · 1 | 21 · 21 · 1 |
+| POS5 `site_this_writes` | the target's own text, root beside it | `this.stats.openFailedByStage[stage] = (root this.stats) @ server/services/rtb-metrics-service.ts:246` |
+| NEG1 R4b labels | `:142`/`:601` binding write; `:181 :188 :204 :222 :272 :274 :283 :286` mutated; `:274`/`:286` also one read each | `:142`, `:601` `binding write`; `:181`, `:188`, `:274`, `:286` `mutated (=)`; `:204`, `:222`, `:272`, `:283` `mutated (++)`; `:274`, `:275`, `:286`, `:514`, `:553`, `:561`, `:568`, `:575`, `:576`, `:617`, `:657` `read`. Totals: 2 binding write, 8 mutated, 11 read = 21. POS5 is identical |
+| (a) POS4 statement | the field declaration, not the class | `cycleCounter binding write server/services/market-context-engine.ts:195 \`private cycleCounter: number = 0;\`` |
+| R6 coverage | every `SINK: ___` has `R6: ___` | 102 `SINK: ___`, 0 without `R6: ___` |
+| NEG2 · NEG3 · NEG4 | refusals and a named unmatched line | `file not in the program` · `line past end of file` · `UNMATCHED sites-file line` |
+
+`:274` and `:286` are each `this.stats.<map>[k] = (this.stats.<map>[k] || 0) + 1;` at the pin, one write reference and one read reference, which is why they appear twice.
+
+**Result r3: the cleared counts hold, the two labelling fixes and fix (a) print as intended. Next: the 123-site RULED run, with its console line, unmatched lines and not-in-program sites quoted in its own record.**

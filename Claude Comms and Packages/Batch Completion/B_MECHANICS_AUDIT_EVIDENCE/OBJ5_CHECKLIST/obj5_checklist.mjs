@@ -63,7 +63,8 @@ const txt = (sf, n) => n.getText(sf).replace(/\s+/g, ' ').slice(0, 110);
 const isFn = (n) => ts.isFunctionDeclaration(n) || ts.isMethodDeclaration(n) || ts.isArrowFunction(n) || ts.isFunctionExpression(n) || ts.isConstructorDeclaration(n) || ts.isGetAccessor(n) || ts.isSetAccessor(n);
 const enclosingFn = (n) => { let p = n.parent; while (p && !isFn(p)) p = p.parent; return p || null; };
 function nodeAt(sf, pos) { let f = sf; const v = (n) => { if (pos >= n.getStart(sf) && pos < n.getEnd()) { f = n; ts.forEachChild(n, v); } }; ts.forEachChild(sf, v); return f; }
-const stmtOf = (n) => { let p = n; while (p.parent && !ts.isBlock(p.parent) && !ts.isSourceFile(p.parent) && !ts.isCaseClause(p.parent) && !ts.isDefaultClause(p.parent)) p = p.parent; return p; };
+// stops at a class member too, so a field declaration's statement is the declaration, not the whole class (Langston 13:47Z (a))
+const stmtOf = (n) => { let p = n; while (p.parent && !ts.isBlock(p.parent) && !ts.isSourceFile(p.parent) && !ts.isCaseClause(p.parent) && !ts.isDefaultClause(p.parent) && !ts.isClassLike(p.parent)) p = p.parent; return p; };
 // every node of fn's own body, nested functions excluded
 function own(fn, cb) { const v = (n) => { if (n !== fn && isFn(n)) return; cb(n); ts.forEachChild(n, v); }; if (fn.body) ts.forEachChild(fn.body, v); }
 function innermostTry(n, fn) { let p = n.parent; while (p && p !== fn) { if (ts.isTryStatement(p) && n.getStart() >= p.tryBlock.getStart() && n.getEnd() <= p.tryBlock.getEnd()) return p; p = p.parent; } return null; }
@@ -142,7 +143,7 @@ const md = (c) => c.could_not_enumerate ? `## ${c.id} ${c.site}\nPIN ${c.pin}\nC
   `**R2 unguarded stretch** (every await/throw after the site; reader: same)`, cell(c.R2, (x) => `  - ${x.at} \`${x.text}\` → ${x.lands} · LANDS: ___ · SINK: ___ · R6: ___`),
   `**R3 caller handling** (reader: where the function's rejection lands, per caller)`, cell(c.R3, (x) => `  - ${x.at} ${x.how}${x.test ? ' [test]' : ''} · ${x.in_try} · LANDS: ___`),
   `**R4a forward reads** of ${c.R4_names.length ? c.R4_names.join(', ') : '(the site assigns and branches on no name)'} (reader: arm changed, first sink)`, cell(c.R4a, (x) => `  - ${x.at} \`${x.stmt}\` · ARM: ___ · SINK: ___ · R6: ___`),
-  `**R4b this-field uses outside the function** of ${c.site_assigns_this_field ? [...c.site_this_writes, ...c.site_this_fields_written_only.map((k) => `${k} (a method call on it that is not one of the 12 mutators: counted as a write, R4b not run)`)].join(', ') : '(the site writes no this-field)'}`, cell(c.R4b, (x) => x.could_not_enumerate ? `  - ${x.prop}: COULD NOT ENUMERATE ${x.could_not_enumerate}` : `  - ${x.prop} ${x.access} ${x.at}${x.test ? ' [test]' : ''} \`${x.stmt}\` · ARM: ___ · SINK: ___ · R6: ___`),
+  `**R4b this-field uses outside the function's own body** (a use inside a nested function or callback within the function is listed here, not in R4a; whether a site has one is not counted) of ${c.site_assigns_this_field ? [...c.site_this_writes, ...c.site_this_fields_written_only.map((k) => `${k} (a method call on it that is not one of the 12 mutators: counted as a write, R4b not run)`)].join(', ') : '(the site writes no this-field)'}`, cell(c.R4b, (x) => x.could_not_enumerate ? `  - ${x.prop}: COULD NOT ENUMERATE ${x.could_not_enumerate}` : `  - ${x.prop} ${x.access} ${x.at}${x.test ? ' [test]' : ''} \`${x.stmt}\` · ARM: ___ · SINK: ___ · R6: ___`),
   `**R5 exits after the site** (textual position after the site, not reachability; one arm per exit) · **R6** on every arm and every sink above: SINK OBSERVABLE row / counter / log / nothing`, cell(c.R5, (x) => `  - ${x.at} ${x.kind} \`${x.text}\` · ARM: ___ · R6: ___`), ''].join('\n');
 const rows = [];
 const unmatched = [];

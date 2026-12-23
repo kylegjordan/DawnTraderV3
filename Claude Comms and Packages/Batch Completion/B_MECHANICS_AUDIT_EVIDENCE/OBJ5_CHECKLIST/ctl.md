@@ -22,7 +22,7 @@ site: `await evaluateXstockPairForVTS( symbol, ohlc, price, volume24hUSD, 'paper
   - server/asset_classes/xstock_spot/scanner.ts:333 value used · none to function boundary · LANDS: ___
 **R4a forward reads** of (the site assigns and branches on no name) (reader: arm changed, first sink)
   - enumerated: none to function boundary
-**R4b this-field uses outside the function** of (the site writes no this-field)
+**R4b this-field uses outside the function's own body** (a use inside a nested function or callback within the function is listed here, not in R4a; whether a site has one is not counted) of (the site writes no this-field)
   - enumerated: none to function boundary
 **R5 exits after the site** (textual position after the site, not reachability; one arm per exit) · **R6** on every arm and every sink above: SINK OBSERVABLE row / counter / log / nothing
   - server/asset_classes/xstock_spot/scanner.ts:1166 fallthrough to function end `` · ARM: ___ · R6: ___
@@ -58,7 +58,7 @@ site: `let signal: RtbSignal;`
   - server/core/rtb/ready_to_buy_service.ts:3060 `observeEntryGateEvaluation(evaluation, 'upsert_committed', { rowId: signal.id, mode: signal.mode, assetClass: ` · ARM: ___ · SINK: ___ · R6: ___
   - server/core/rtb/ready_to_buy_service.ts:3060 `observeEntryGateEvaluation(evaluation, 'upsert_committed', { rowId: signal.id, mode: signal.mode, assetClass: ` · ARM: ___ · SINK: ___ · R6: ___
   - server/core/rtb/ready_to_buy_service.ts:3115 `return signal;` · ARM: ___ · SINK: ___ · R6: ___
-**R4b this-field uses outside the function** of (the site writes no this-field)
+**R4b this-field uses outside the function's own body** (a use inside a nested function or callback within the function is listed here, not in R4a; whether a site has one is not counted) of (the site writes no this-field)
   - enumerated: none to function boundary
 **R5 exits after the site** (textual position after the site, not reachability; one arm per exit) · **R6** on every arm and every sink above: SINK OBSERVABLE row / counter / log / nothing
   - server/core/rtb/ready_to_buy_service.ts:3054 throw `throw error;` · ARM: ___ · R6: ___
@@ -105,7 +105,7 @@ site: `const outage = this.outageCycle;`
   - server/services/active-execution-engine.ts:4504 `if (outage) continue;` · ARM: ___ · SINK: ___ · R6: ___
   - server/services/active-execution-engine.ts:4732 `if (!outage) { void this._runVenueQuietSweep(openPositions.map((p) => ({ id: p.id, symbol: p.symbol, assetClas` · ARM: ___ · SINK: ___ · R6: ___
   - server/services/active-execution-engine.ts:4763 `if (!outage) void this._runXsSizeTripwire();` · ARM: ___ · SINK: ___ · R6: ___
-**R4b this-field uses outside the function** of (the site writes no this-field)
+**R4b this-field uses outside the function's own body** (a use inside a nested function or callback within the function is listed here, not in R4a; whether a site has one is not counted) of (the site writes no this-field)
   - enumerated: none to function boundary
 **R5 exits after the site** (textual position after the site, not reachability; one arm per exit) · **R6** on every arm and every sink above: SINK OBSERVABLE row / counter / log / nothing
   - server/services/active-execution-engine.ts:3440 continue `continue;` · ARM: ___ · R6: ___
@@ -190,18 +190,18 @@ site: `this.stats.openFailedTotal++;`
 **R4a forward reads** of this.stats (reader: arm changed, first sink)
   - server/services/rtb-metrics-service.ts:246 `this.stats.openFailedByStage[stage] = (this.stats.openFailedByStage[stage] || 0) + 1;` · ARM: ___ · SINK: ___ · R6: ___
   - server/services/rtb-metrics-service.ts:246 `this.stats.openFailedByStage[stage] = (this.stats.openFailedByStage[stage] || 0) + 1;` · ARM: ___ · SINK: ___ · R6: ___
-**R4b this-field uses outside the function** of this.stats ++ @ server/services/rtb-metrics-service.ts:245
-  - stats write server/services/rtb-metrics-service.ts:142 `class RtbMetricsService { private static instance: RtbMetricsService; private stats: RtbStats = { attemptsTota` · ARM: ___ · SINK: ___ · R6: ___
-  - stats read server/services/rtb-metrics-service.ts:181 `this.stats.blockedByReason[reason] = 0;` · ARM: ___ · SINK: ___ · R6: ___
-  - stats read server/services/rtb-metrics-service.ts:188 `this.stats.openFailedByStage[stage] = 0;` · ARM: ___ · SINK: ___ · R6: ___
-  - stats read server/services/rtb-metrics-service.ts:204 `this.stats.attemptsTotal++;` · ARM: ___ · SINK: ___ · R6: ___
-  - stats read server/services/rtb-metrics-service.ts:222 `this.stats.openedTotal++;` · ARM: ___ · SINK: ___ · R6: ___
-  - stats read server/services/rtb-metrics-service.ts:272 `this.stats.validateSkippedTotal++;` · ARM: ___ · SINK: ___ · R6: ___
-  - stats read server/services/rtb-metrics-service.ts:274 `this.stats.validateSkippedByReason[key] = (this.stats.validateSkippedByReason[key] || 0) + 1;` · ARM: ___ · SINK: ___ · R6: ___
+**R4b this-field uses outside the function's own body** (a use inside a nested function or callback within the function is listed here, not in R4a; whether a site has one is not counted) of this.stats.openFailedTotal ++ (root this.stats) @ server/services/rtb-metrics-service.ts:245
+  - stats binding write server/services/rtb-metrics-service.ts:142 `private stats: RtbStats = { attemptsTotal: 0, openedTotal: 0, blockedTotal: 0, blockedByReason: {} as Record<R` · ARM: ___ · SINK: ___ · R6: ___
+  - stats mutated (=) server/services/rtb-metrics-service.ts:181 `this.stats.blockedByReason[reason] = 0;` · ARM: ___ · SINK: ___ · R6: ___
+  - stats mutated (=) server/services/rtb-metrics-service.ts:188 `this.stats.openFailedByStage[stage] = 0;` · ARM: ___ · SINK: ___ · R6: ___
+  - stats mutated (++) server/services/rtb-metrics-service.ts:204 `this.stats.attemptsTotal++;` · ARM: ___ · SINK: ___ · R6: ___
+  - stats mutated (++) server/services/rtb-metrics-service.ts:222 `this.stats.openedTotal++;` · ARM: ___ · SINK: ___ · R6: ___
+  - stats mutated (++) server/services/rtb-metrics-service.ts:272 `this.stats.validateSkippedTotal++;` · ARM: ___ · SINK: ___ · R6: ___
+  - stats mutated (=) server/services/rtb-metrics-service.ts:274 `this.stats.validateSkippedByReason[key] = (this.stats.validateSkippedByReason[key] || 0) + 1;` · ARM: ___ · SINK: ___ · R6: ___
   - stats read server/services/rtb-metrics-service.ts:274 `this.stats.validateSkippedByReason[key] = (this.stats.validateSkippedByReason[key] || 0) + 1;` · ARM: ___ · SINK: ___ · R6: ___
   - stats read server/services/rtb-metrics-service.ts:275 `console.warn(`[P19-B8.5][VALIDATE_SKIPPED] symbol=${symbol} reason=${reason} total=${this.stats.validateSkippe` · ARM: ___ · SINK: ___ · R6: ___
-  - stats read server/services/rtb-metrics-service.ts:283 `this.stats.blockedTotal++;` · ARM: ___ · SINK: ___ · R6: ___
-  - stats read server/services/rtb-metrics-service.ts:286 `this.stats.blockedByReason[normalizedReason] = (this.stats.blockedByReason[normalizedReason] || 0) + 1;` · ARM: ___ · SINK: ___ · R6: ___
+  - stats mutated (++) server/services/rtb-metrics-service.ts:283 `this.stats.blockedTotal++;` · ARM: ___ · SINK: ___ · R6: ___
+  - stats mutated (=) server/services/rtb-metrics-service.ts:286 `this.stats.blockedByReason[normalizedReason] = (this.stats.blockedByReason[normalizedReason] || 0) + 1;` · ARM: ___ · SINK: ___ · R6: ___
   - stats read server/services/rtb-metrics-service.ts:286 `this.stats.blockedByReason[normalizedReason] = (this.stats.blockedByReason[normalizedReason] || 0) + 1;` · ARM: ___ · SINK: ___ · R6: ___
   - stats read server/services/rtb-metrics-service.ts:514 `return { ...this.stats };` · ARM: ___ · SINK: ___ · R6: ___
   - stats read server/services/rtb-metrics-service.ts:553 `const { attemptsTotal, openedTotal, blockedTotal, openFailedTotal } = this.stats;` · ARM: ___ · SINK: ___ · R6: ___
@@ -209,7 +209,7 @@ site: `this.stats.openFailedTotal++;`
   - stats read server/services/rtb-metrics-service.ts:568 `return { timestamp: new Date().toISOString(), sessionStart: this.stats.sessionStart.toISOString(), totals: { a` · ARM: ___ · SINK: ___ · R6: ___
   - stats read server/services/rtb-metrics-service.ts:575 `return { timestamp: new Date().toISOString(), sessionStart: this.stats.sessionStart.toISOString(), totals: { a` · ARM: ___ · SINK: ___ · R6: ___
   - stats read server/services/rtb-metrics-service.ts:576 `return { timestamp: new Date().toISOString(), sessionStart: this.stats.sessionStart.toISOString(), totals: { a` · ARM: ___ · SINK: ___ · R6: ___
-  - stats write server/services/rtb-metrics-service.ts:601 `this.stats = { attemptsTotal: 0, openedTotal: 0, blockedTotal: 0, blockedByReason: {} as Record<RtbBlockReason` · ARM: ___ · SINK: ___ · R6: ___
+  - stats binding write server/services/rtb-metrics-service.ts:601 `this.stats = { attemptsTotal: 0, openedTotal: 0, blockedTotal: 0, blockedByReason: {} as Record<RtbBlockReason` · ARM: ___ · SINK: ___ · R6: ___
   - stats read server/services/rtb-metrics-service.ts:617 `console.log(`[8.8.3-I2][RTB_METRICS_RESET] Session reset at ${this.stats.sessionStart.toISOString()}`);` · ARM: ___ · SINK: ___ · R6: ___
   - stats read server/services/rtb-metrics-service.ts:657 `const { attemptsTotal, openedTotal, blockedTotal, openFailedTotal, blockedByReason, openFailedByStage } = this` · ARM: ___ · SINK: ___ · R6: ___
 **R5 exits after the site** (textual position after the site, not reachability; one arm per exit) · **R6** on every arm and every sink above: SINK OBSERVABLE row / counter / log / nothing
@@ -239,8 +239,8 @@ site: `this.cycleCounter += 1;`
   - server/tests/unit/b79-0n-mce-required-assetclass.test.ts:59 returned to its caller [test] · none to function boundary · LANDS: ___
 **R4a forward reads** of this.cycleCounter (reader: arm changed, first sink)
   - server/services/market-context-engine.ts:1535 `emitMceTelemetry({ cycleId: this.cycleCounter, symbol, dbsScore: directionalBias.score, dbsCategory: direction` · ARM: ___ · SINK: ___ · R6: ___
-**R4b this-field uses outside the function** of this.cycleCounter += @ server/services/market-context-engine.ts:1533
-  - cycleCounter write server/services/market-context-engine.ts:195 `export class MarketContextEngine { /** Keyed by assetSymbolKey(assetClass, symbol) — B-SYMBOL-CLASS-IDENTITY P` · ARM: ___ · SINK: ___ · R6: ___
+**R4b this-field uses outside the function's own body** (a use inside a nested function or callback within the function is listed here, not in R4a; whether a site has one is not counted) of this.cycleCounter += (root this.cycleCounter) @ server/services/market-context-engine.ts:1533
+  - cycleCounter binding write server/services/market-context-engine.ts:195 `private cycleCounter: number = 0;` · ARM: ___ · SINK: ___ · R6: ___
 **R5 exits after the site** (textual position after the site, not reachability; one arm per exit) · **R6** on every arm and every sink above: SINK OBSERVABLE row / counter / log / nothing
   - server/services/market-context-engine.ts:1602 return `return context;` · ARM: ___ · R6: ___
   - server/services/market-context-engine.ts:1603 fallthrough to function end `` · ARM: ___ · R6: ___
@@ -296,18 +296,18 @@ site: `this.stats.openFailedByStage[stage] = (this.stats.openFailedByStage[stage
   - server/tests/unit/p19-b6-5e-open-failed-invariant.test.ts:91 bare (not awaited, result dropped) [test] · none to function boundary · LANDS: ___
 **R4a forward reads** of this.stats (reader: arm changed, first sink)
   - enumerated: none to function boundary
-**R4b this-field uses outside the function** of this.stats = @ server/services/rtb-metrics-service.ts:246
-  - stats write server/services/rtb-metrics-service.ts:142 `class RtbMetricsService { private static instance: RtbMetricsService; private stats: RtbStats = { attemptsTota` · ARM: ___ · SINK: ___ · R6: ___
-  - stats read server/services/rtb-metrics-service.ts:181 `this.stats.blockedByReason[reason] = 0;` · ARM: ___ · SINK: ___ · R6: ___
-  - stats read server/services/rtb-metrics-service.ts:188 `this.stats.openFailedByStage[stage] = 0;` · ARM: ___ · SINK: ___ · R6: ___
-  - stats read server/services/rtb-metrics-service.ts:204 `this.stats.attemptsTotal++;` · ARM: ___ · SINK: ___ · R6: ___
-  - stats read server/services/rtb-metrics-service.ts:222 `this.stats.openedTotal++;` · ARM: ___ · SINK: ___ · R6: ___
-  - stats read server/services/rtb-metrics-service.ts:272 `this.stats.validateSkippedTotal++;` · ARM: ___ · SINK: ___ · R6: ___
-  - stats read server/services/rtb-metrics-service.ts:274 `this.stats.validateSkippedByReason[key] = (this.stats.validateSkippedByReason[key] || 0) + 1;` · ARM: ___ · SINK: ___ · R6: ___
+**R4b this-field uses outside the function's own body** (a use inside a nested function or callback within the function is listed here, not in R4a; whether a site has one is not counted) of this.stats.openFailedByStage[stage] = (root this.stats) @ server/services/rtb-metrics-service.ts:246
+  - stats binding write server/services/rtb-metrics-service.ts:142 `private stats: RtbStats = { attemptsTotal: 0, openedTotal: 0, blockedTotal: 0, blockedByReason: {} as Record<R` · ARM: ___ · SINK: ___ · R6: ___
+  - stats mutated (=) server/services/rtb-metrics-service.ts:181 `this.stats.blockedByReason[reason] = 0;` · ARM: ___ · SINK: ___ · R6: ___
+  - stats mutated (=) server/services/rtb-metrics-service.ts:188 `this.stats.openFailedByStage[stage] = 0;` · ARM: ___ · SINK: ___ · R6: ___
+  - stats mutated (++) server/services/rtb-metrics-service.ts:204 `this.stats.attemptsTotal++;` · ARM: ___ · SINK: ___ · R6: ___
+  - stats mutated (++) server/services/rtb-metrics-service.ts:222 `this.stats.openedTotal++;` · ARM: ___ · SINK: ___ · R6: ___
+  - stats mutated (++) server/services/rtb-metrics-service.ts:272 `this.stats.validateSkippedTotal++;` · ARM: ___ · SINK: ___ · R6: ___
+  - stats mutated (=) server/services/rtb-metrics-service.ts:274 `this.stats.validateSkippedByReason[key] = (this.stats.validateSkippedByReason[key] || 0) + 1;` · ARM: ___ · SINK: ___ · R6: ___
   - stats read server/services/rtb-metrics-service.ts:274 `this.stats.validateSkippedByReason[key] = (this.stats.validateSkippedByReason[key] || 0) + 1;` · ARM: ___ · SINK: ___ · R6: ___
   - stats read server/services/rtb-metrics-service.ts:275 `console.warn(`[P19-B8.5][VALIDATE_SKIPPED] symbol=${symbol} reason=${reason} total=${this.stats.validateSkippe` · ARM: ___ · SINK: ___ · R6: ___
-  - stats read server/services/rtb-metrics-service.ts:283 `this.stats.blockedTotal++;` · ARM: ___ · SINK: ___ · R6: ___
-  - stats read server/services/rtb-metrics-service.ts:286 `this.stats.blockedByReason[normalizedReason] = (this.stats.blockedByReason[normalizedReason] || 0) + 1;` · ARM: ___ · SINK: ___ · R6: ___
+  - stats mutated (++) server/services/rtb-metrics-service.ts:283 `this.stats.blockedTotal++;` · ARM: ___ · SINK: ___ · R6: ___
+  - stats mutated (=) server/services/rtb-metrics-service.ts:286 `this.stats.blockedByReason[normalizedReason] = (this.stats.blockedByReason[normalizedReason] || 0) + 1;` · ARM: ___ · SINK: ___ · R6: ___
   - stats read server/services/rtb-metrics-service.ts:286 `this.stats.blockedByReason[normalizedReason] = (this.stats.blockedByReason[normalizedReason] || 0) + 1;` · ARM: ___ · SINK: ___ · R6: ___
   - stats read server/services/rtb-metrics-service.ts:514 `return { ...this.stats };` · ARM: ___ · SINK: ___ · R6: ___
   - stats read server/services/rtb-metrics-service.ts:553 `const { attemptsTotal, openedTotal, blockedTotal, openFailedTotal } = this.stats;` · ARM: ___ · SINK: ___ · R6: ___
@@ -315,7 +315,7 @@ site: `this.stats.openFailedByStage[stage] = (this.stats.openFailedByStage[stage
   - stats read server/services/rtb-metrics-service.ts:568 `return { timestamp: new Date().toISOString(), sessionStart: this.stats.sessionStart.toISOString(), totals: { a` · ARM: ___ · SINK: ___ · R6: ___
   - stats read server/services/rtb-metrics-service.ts:575 `return { timestamp: new Date().toISOString(), sessionStart: this.stats.sessionStart.toISOString(), totals: { a` · ARM: ___ · SINK: ___ · R6: ___
   - stats read server/services/rtb-metrics-service.ts:576 `return { timestamp: new Date().toISOString(), sessionStart: this.stats.sessionStart.toISOString(), totals: { a` · ARM: ___ · SINK: ___ · R6: ___
-  - stats write server/services/rtb-metrics-service.ts:601 `this.stats = { attemptsTotal: 0, openedTotal: 0, blockedTotal: 0, blockedByReason: {} as Record<RtbBlockReason` · ARM: ___ · SINK: ___ · R6: ___
+  - stats binding write server/services/rtb-metrics-service.ts:601 `this.stats = { attemptsTotal: 0, openedTotal: 0, blockedTotal: 0, blockedByReason: {} as Record<RtbBlockReason` · ARM: ___ · SINK: ___ · R6: ___
   - stats read server/services/rtb-metrics-service.ts:617 `console.log(`[8.8.3-I2][RTB_METRICS_RESET] Session reset at ${this.stats.sessionStart.toISOString()}`);` · ARM: ___ · SINK: ___ · R6: ___
   - stats read server/services/rtb-metrics-service.ts:657 `const { attemptsTotal, openedTotal, blockedTotal, openFailedTotal, blockedByReason, openFailedByStage } = this` · ARM: ___ · SINK: ___ · R6: ___
 **R5 exits after the site** (textual position after the site, not reachability; one arm per exit) · **R6** on every arm and every sink above: SINK OBSERVABLE row / counter / log / nothing
