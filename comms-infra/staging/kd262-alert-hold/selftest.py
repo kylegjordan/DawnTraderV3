@@ -75,7 +75,8 @@ def active(now, config=None):
 # 1. window activity from the shipped config
 check("active-now before Christmas on is empty (17:30Z is still the regular session)", active("2026-12-24T17:59:59Z") == "")
 check("active-now at Christmas on (18:00Z) names both Christmas windows", active("2026-12-24T18:00:00Z") == "christmas-feed,christmas-vts")
-check("feed window ends at Mon 01:30Z, VTS window still on", active("2026-12-28T01:30:00Z") == "christmas-vts")
+check("feed window still on at Mon 01:44:59Z", active("2026-12-28T01:44:59Z") == "christmas-feed,christmas-vts")
+check("feed window ends at Mon 01:45Z (reopen 01:15Z + 30), VTS window still on", active("2026-12-28T01:45:00Z") == "christmas-vts")
 check("between holidays nothing is active", active("2026-12-29T12:00:00Z") == "")
 check("New Year: only the VTS window at Dec 31 21:00Z", active("2026-12-31T21:00:00Z") == "newyear-vts")
 check("New Year: the feed window joins at Jan 1 01:00Z", active("2027-01-01T01:00:00Z") == "newyear-feed,newyear-vts")
@@ -118,7 +119,7 @@ check("the re-surface was recorded as one", any(r.get("resurface") and r["decisi
 check("the webhook URL never appears in the decisions log", "sink" not in open(decisions).read())
 
 # 3. after the feed window ends, the feed families deliver while the VTS family is still held
-p, port = serve("2026-12-28T02:00:00Z")
+p, port = serve("2026-12-28T02:00:00Z")  # after the 01:45Z feed off
 try:
     check("Mon 02:00Z: feed stall delivers", post(port, body("44444444-4444-4444-4444-444444444444")) == 204)
     check("Mon 02:00Z: xStock price-skip delivers", post(port, body("22222222-2222-2222-2222-222222222222")) == 204)
