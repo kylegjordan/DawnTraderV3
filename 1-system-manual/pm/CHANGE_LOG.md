@@ -1577,3 +1577,5 @@
 | 2026-12-23T19:07Z | plan | NEW wait-fill overnight: row 107 Steps 1-2 offline, then rows 123 and 114 Step 1; OLD, ANALYST and INFRA stay on 101m, 119B/112/124b and P10/77. No order change for row 100. | Kyle 2026-12-23 19:02Z Desktop; PM 1585371261494886542 | - |
 | 2026-12-23T19:43Z | plan | INFRA wait-fill: B-CREDENTIALS-PRIVATE-REPO OBJ-2 offline to Step 5, return point set behind P10, 19c, 5h2 and 77 | Kyle 2026-12-23 19:02Z; KD-229; INFRA 1585381960816009290 | - |
 | 2026-12-23T20:04Z | plan | ANALYST wait-fill: row 124c B-NEWS-ALTDATA-LAYER Step 1 scope, offline, after the 124b audit; capture waits for Kyle on source and cost | KD-215, KD-207; Kyle 2026-12-23 19:02Z | - |
+| 2026-12-23T21:19Z | plan | INFRA next offline item: B-CONVERSATION-INDEX Step 2 (row 5b, return point cleared by 5h1); row 1m closed, delivered by row 1w1 | KD-88, KD-102, KD-229; Langston 1585403411329712180 | - |
+| 2026-12-23T21:19Z | batch-close | Row 108 (#515) closed, no work; dropped from NEW's queue | Langston 1585404769973833800; 3802f7aaa | - |
