@@ -24,9 +24,9 @@ COVERAGE_OFF = "class 6 reviewer histories: OFF (setting) — 0 files opened"
 
 
 def redact_all(redactor, counts):
-    """The redaction chain every kept string passes: the existing redactor unchanged, then the index-only P4a pass."""
+    """The redaction chain every kept string passes: the existing redactor unchanged, then the index-only pass (P2b, P4a)."""
     def f(text):
-        return ci_redact.flag_pass(redactor(text), counts)
+        return ci_redact.index_pass(redactor(text), counts)
     return f
 
 
