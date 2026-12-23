@@ -46,7 +46,7 @@ R095	server/services/paper-position-sizing.ts	server/services/active-position-si
 (end)
 ```
 
-**Positive control.** The same `git grep -n -w` at the pin returns `validateActivePortfolioValue`'s one known reference, the import at `active-execution-engine.ts:300`, so the search can see a reference to these names when one exists. ~~A second control: `calculatePositionSize` returns 44 non-test hits.~~ **Dropped (Langston 13:16Z, condition 2): it proves the search finds text, which was never in doubt.** At the pin it is 47 lines, of which one is code, and that one is a declaration (`asset-capabilities.ts:254`); the rest are tests and prose:
+**Positive control.** The same `git grep -n -w` at the pin returns `validateActivePortfolioValue`'s one known reference, the import at `active-execution-engine.ts:300`, so the search can see a reference to these names when one exists. ~~A second control: `calculatePositionSize` returns 44 non-test hits.~~ **Dropped (Langston 13:16Z, condition 2): it proves the search finds text, which was never in doubt.** At the pin it is 47 lines, of which one is code, and that one is a declaration (`asset-capabilities.ts:254`); the rest are tests and prose: 1 code, 2 test (one file, `b-sizing-legacy-deletion-fence.test.ts`), 44 prose (32 in `*.md`, 10 in `attached_assets/*.txt`, 2 in an archived `.removed` file). The same command at the pin gives 47 on the object store (`git grep … 8c8b46bf6`) and on the checkout, and 47 case-insensitively (Langston's 14:03Z count was 48, with 3 test; not reproduced here):
 
 ```
 $ git grep -n -w calculatePositionSize | wc -l
