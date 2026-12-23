@@ -137,7 +137,7 @@ function walk(sf, fn, depth, stack) {
   MEMO.set(key, here.at);
   let refs;
   try { refs = refsOf(sf, nm.node); } catch (e) { if (!e.findrefs) throw e; here.stop = e.message + ' (the reader walks this level)'; return here; }
-  { const refSet = new Set(refs.map((r) => `${r.file}:${r.line}`)); const t = textOnly(nm.label, refSet, `${rel(sf.fileName)}:${lineOf(sf, nm.node.getStart(sf))}`); if (t.skipped || t.count) here.text_only_member_uses = t; }
+  { const refSet = new Set(refs.map((r) => `${r.file}:${r.line}`)); const t = textOnly(nm.label, refSet, `${rel(sf.fileName)}:${lineOf(sf, nm.node.getStart(sf))}`); here.text_only_member_uses = t; }
   if (!refs.length) { here.stop = 'NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself)'; here.excluded_sweep = sweepExcluded(nm.label); here.excluded_sweep_verdict = here.excluded_sweep.length ? 'PRESENT in the excluded set: reader walks it' : `absent from all ${EXCLUDED.length} excluded files (textual)`; return here; }
   here.callers = [];
   const next = new Set(stack); next.add(key);
