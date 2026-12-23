@@ -404,6 +404,12 @@ For the retained diagnostic, match the writer's state ID and UTC to the raw admi
 - **Absent:** zero `Failed`/`failed`, zero `No recent states to reflect on`, zero initial (boot) update and zero `stopping`/`stopped`. The boot run (Dec 7) falls outside retention.
 - **What this does and does not establish:** the logs carry the writer's state ID for every hourly run in the window. That is the writer half of A5's "one retained state insert and its admin read with matching build and ID". The admin read half (the raw admin response for one of these IDs, with a neighboring state as the false-match control) needs a live authenticated read and stays HELD. The event receipt, profile writes and Unified Cognitive Core read are not in these logs. NOT RE-READ.
 
+**Retained Unified Cognitive Core read census (INFRA, Dec 23 ~01:30 UTC).** Object: `[UnifiedCore]` lines in the retained serving stdout (from Dec 15 22:00:46) and stderr (from Nov 23) under `bf656884c`. No database read.
+- **Source at `bf656884c`:** the scheduled optimization cycle (`autonomy-controller.ts:1181`) calls `synchronizeSubsystems`, which reads the 10 newest Awareness rows ordered by `awarenessStateLog.createdAt` (`unified-core.ts:68-72`). On any error it returns fixed 0.5 scores (`:203-212`). Success prints `Synchronization complete` (`:193`).
+- **Inside the stdout window:** 28 `Synchronizing all 9 cognitive subsystems` starts, every 6 h at :39 from Dec 16 02:39 to Dec 22 20:39, and 28 `Failed to synchronize subsystems: error: syntax error at or near "desc"` at the same seconds. Zero `Synchronization complete`. Each cycle then selected `policy_refinement (bias score low)`, consistent with the 0.5 fallback, and logged its cycle.
+- **Longer stderr reach:** 123 such failures from Nov 23 to Dec 22, 4 a day.
+- **Reading:** the Unified Cognitive Core's Awareness read never succeeded in the retained window; the default-metrics fallback fired every time. That is the runtime form of the order-key mismatch already recorded above (the `createdAt` reference with no such column; `.tsc-baseline.json:545-554`). So this reader consumed no Awareness state. The success line has no retained occurrence to act as a positive control, so "zero complete" rests on the 28 paired failures, not on the empty search. NOT RE-READ.
+
 ### A6 — Adaptive Learning Repository and position sizing
 
 Source pin `6bcefcfd5706202442f9f5ff893360529fac26b5`. The server, schema and tooling trees match the source used on topic `0e82b4aec`. This checks the existing KD-119 disposition against current source.
