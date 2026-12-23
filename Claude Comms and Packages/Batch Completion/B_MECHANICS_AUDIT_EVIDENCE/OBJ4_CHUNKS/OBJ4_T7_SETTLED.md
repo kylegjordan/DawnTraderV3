@@ -104,4 +104,4 @@ This file holds 1 table block, the settled table: 19 data rows, 10 cells each un
 
 ## Compiler walk
 
-Pending: runs after the T4, T5 and T6 walks, one node process at a time.
+Pending: running now (one node process at a time); the T4 walk re-runs after it.
