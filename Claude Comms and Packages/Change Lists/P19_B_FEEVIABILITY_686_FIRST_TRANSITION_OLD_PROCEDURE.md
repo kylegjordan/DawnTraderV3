@@ -1,5 +1,6 @@
-# #686 first transition — OLD's fence, drain and switch procedure (r4, Langston's r3 review folded)
+# #686 first transition — OLD's fence, drain and switch procedure (r5, Langston's r3 review and C-3 acceptance folded)
 
+> **r5 (2026-12-23).** Langston accepted C-3 on both legs (`1585230091347165286`), re-derived. Folded: the state root must have no symlinked component (`:16`), with a `realpath -s` = `realpath` check at F5. In the rehearsal record: the stale over-block cells re-run (recal 3, sched 4, archive 2, with archive's dot-suffix sibling added to `fence_regex.py`), the "real nginx confirms the merge" claim withdrawn and replaced by the whole-config read, and why `/+` stays.
 > **r4 (2026-12-23).** Langston reviewed r3 at `3ba50d5081a294` (`1585216364065460306`): the r3 fold-ins DISCHARGED, re-derived by him; four amendments, each marked **r4** below: C-4 (F6 refusal branch, F7 register check), C-5 (the fence's collateral surface), C-6 (the holding branch of each off-branch cite), C-7 (§4 names both drift-exemption copies). F1 also carries his F1 clear (`1585218278144610305`) and INFRA's harness additions. No rehearsal case is re-run.
 > **r3 (2026-12-23).** Langston reviewed r2 twice: `1585196496033161311` (C-1 the window list, C-2 the symlinked state root, C-3 the fence boundary and the control census) and `1585199002163347517` (change 1 the firewall read, change 2 the boundary token, plus the routing controls and the timer instants). Every item is folded below and marked **r3**. Cases 3 and 6 were re-run (rehearsal record, r3 section).
 
@@ -13,7 +14,7 @@
 - The incumbent's tracked file `bridge/canonical/phase9_predictive-learning.json` has differed from git since Dec 14 (writer census §1). So `dt-deploy` refuses: it checks `git status --porcelain` and refuses a dirty worktree (`/usr/local/bin/dt-deploy:334-336`, installed sha256 prefix `7edd35d4258ff7b6`; r3 corrects the r2 cite `:333-334`).
 - Clearing that difference destroys the only live copy of the current weights, unless custody already holds them (P1, today 15:35). This is the step P4 says must happen **under a held fence, after a custody recheck**.
 - D reads weights only from a state root outside the checkout. It needs three settings:
-  - `PREDICTIVE_WEIGHTS_ROOT` must be absolute, a real directory and outside the checkout (`predictive-weights-state.ts:101-112` at D).
+  - `PREDICTIVE_WEIGHTS_ROOT` must be absolute, a real directory and outside the checkout (`predictive-weights-state.ts:101-112` at D), **with no symlink in any component of the path** (r5, Langston `1585230091347165286`: `:111` requires the root to equal its own realpath, which is stronger than "a real directory"; a symlinked component refuses the boot with "requires a real directory", which misreads as "not a directory").
   - `PREDICTIVE_WEIGHTS_MODE=held` must come with a 64-hex `PREDICTIVE_WEIGHTS_PIN_SHA256` (`:115-119`).
   - In held mode, the writer refuses before taking its lock (`:312-315`) and the archive refuses (`archive-regime-metrics.ts:152`, `requireActive: true`).
 
@@ -114,6 +115,7 @@ Each step names who acts, what is checked, and what happens on failure. ⛔ **Ev
   - the pin equals the independent receipt;
   - `current.json` in the root names that digest;
   - **r3 (Langston C-2): `realpath <root>` prints exactly the string written into `.env`.** `predictive-weights-state.ts:111` refuses unless the configured root is its own realpath, so a symlink anywhere in the path refuses every weights read, and only F7 would notice. Rehearsal cases 3h and 3i prove the refusal;
+  - **r5 (Langston `1585230091347165286`): `realpath -s <root>` and `realpath <root>` print the same string.** `-s` resolves `.`/`..` without following links; equality shows no component is a symlink. The rehearsal root `/root/reh686-cc-a` qualified by chance; the root written at this step has not been checked until this line runs;
   - **the root is outside the PM2 working directory `/home/deploy/dawntrader`** (`pm2 jlist` `pm_cwd`). `:107` measures "inside the checkout" against `process.cwd()`, not the repo root, so the check is against that directory.
 - **Why F5's lines survive F6 (r3, Langston, load-bearing):** `dt-deploy` contains no `git clean` (0 occurrences in the installed tool, sha256 prefix `7edd35d4258ff7b6`), so its `reset --hard` leaves the git-ignored `.env` lines and the `backups/` folder in place. If the tool ever gains a `git clean`, this step must move after it.
 - ⚠️ **This verifies the FILE, not the process.** Node's `--env-file` does not override a variable already in the process environment, so F7's `/api/calibration/ml/status` readback is what proves the process resolved the three settings (Langston r2). It is not redundant.

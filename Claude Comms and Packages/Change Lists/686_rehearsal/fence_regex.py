@@ -124,7 +124,9 @@ FUTURE = ["/api/schedulers/run-history", "/api/schedulers/runs", "/api/calibrati
           "/api/calibration/ml/recalibration/trigger-dry-run", "/api/schedulers/running",
           "/api/vts/regime-archive/triggers",
           # dot-suffix neighbours (Langston 1585213211815313411): $uri keeps the dot, so (/|$) must not match
-          "/api/schedulers/run.", "/api/calibration/ml/recalibration/trigger."]
+          "/api/schedulers/run.", "/api/calibration/ml/recalibration/trigger.",
+          # the third arm's dot-suffix neighbour, for symmetry (Langston 1585230091347165286; not a kill change)
+          "/api/vts/regime-archive/trigger."]
 for c in FUTURE:
     if fenced(c):
         fails.append(("OVERBLOCK", "future-sibling", c, nginx_uri(c)))
@@ -152,7 +154,7 @@ ARM_TARGET = ["recal", "sched", "archive"]
 ARM_FUTURE = {"recal": ["/api/calibration/ml/recalibration/trigger-log", "/api/calibration/ml/recalibration/trigger-dry-run"],
               "sched": ["/api/schedulers/run-history", "/api/schedulers/runs", "/api/schedulers/running"],
               "archive": ["/api/vts/regime-archive/triggers"]}
-ARM_FUTURE["sched"].append("/api/schedulers/run."); ARM_FUTURE["recal"].append("/api/calibration/ml/recalibration/trigger.")
+ARM_FUTURE["sched"].append("/api/schedulers/run."); ARM_FUTURE["recal"].append("/api/calibration/ml/recalibration/trigger."); ARM_FUTURE["archive"].append("/api/vts/regime-archive/trigger.")
 def check(patterns):
     comp = [re.compile(p, f) for p, f in patterns]
     fz = lambda raw: any(c.match(nginx_uri(raw)) for c in comp)

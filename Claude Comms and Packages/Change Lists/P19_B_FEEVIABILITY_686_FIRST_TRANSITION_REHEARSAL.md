@@ -105,13 +105,13 @@ The harness models both sides from their sources: Express at `cb572666b` (expres
 | mutant (one arm at a time) | recal | sched | archive |
 |---|---|---|---|
 | arm removed | killed, 18 missed | killed, 12 missed | killed, 12 missed |
-| boundary `(/|$)` removed | killed, 2 siblings fenced | killed, 3 | killed, 1 |
+| boundary `(/|$)` removed | killed, 3 siblings fenced | killed, 4 | killed, 2 |
 | boundary narrowed to `$` | killed, 9 missed | killed, 6 | killed, 6 |
 | case-insensitive flag removed | killed, 12 missed | killed, 8 | killed, 8 |
-| `^` and boundary removed | killed, 2 siblings fenced | killed, 3 | killed, 1 |
+| `^` and boundary removed | killed, 3 siblings fenced | killed, 4 | killed, 2 |
 | `/+` narrowed to `/` | **survives** | **survives** | **survives** |
 
-  15 killed, 3 survive. **The survivor is an equivalent mutant under the model:** nginx merges slash runs into `$uri` before the map is tested (`merge_slashes` default on, no override in the site file), so `/+` never sees a run. Real nginx confirms the merge: INFRA's harness moved `//api/schedulers/run` and `/api//schedulers//run` to 403 (`1585201084660580536`). `/+` is kept because it is a copy of the live `$dt_bad_audit` arm, not because anything here proves it is needed.
+  15 killed, 3 survive. Table re-run 2026-12-23 at the committed `fence_regex.py` (819 spellings, 42 reach, 19 controls, 9 future siblings, `FAILED 0`). **PREVIOUSLY STATED: boundary-removed over-blocks recal 2, sched 3, archive 1. NOW: 3, 4, 2. REASON:** the dot-suffix siblings added at Langston's later ask (`1585213211815313411`) raised recal and sched, and the archive arm's own dot-suffix sibling `/api/vts/regime-archive/trigger.` was added for symmetry (`1585230091347165286`); Langston caught the stale cells. Kill/survive verdicts are unchanged. **The survivor is an equivalent mutant under the model:** nginx merges slash runs into `$uri` before the map is tested, so `/+` never sees a run. The evidence for the merge is the config read over the whole loaded set, not a curl: `nginx.conf` includes `modules-enabled/*.conf` (empty), `conf.d/*.conf` (empty) and `sites-enabled/*` (one symlink, to `sites-available/dawntrader`); `grep -R merge_slashes /etc/nginx/` gives 0 lines and `nginx -T` gives 0, with every file readable (`find ! -readable` empty) and the positive control `server_name` at 21 lines (3 in `nginx -T`); nginx 1.24.0, so the default (on) applies. Read by Langston and re-read by OLD on 2026-12-23. INFRA's harness moving `//api/schedulers/run` and `/api//schedulers//run` to 403 (`1585201084660580536`) proves the arms block both spellings; it does **not** show the merge, because `/+` would block them either way. **Why `/+` stays:** the harness merges slash runs itself (`fence_regex.py` `nginx_uri`, `:43`) before any pattern is tested, so it can never kill this mutant. A later editor must not read the merge story as licence to drop `/+`: no test would go red. It is kept as a copy of the live `$dt_bad_audit` arm and as protection if `merge_slashes` is ever turned off.
 
 **Read-only reads on the box for the r3 procedure (OLD, 2026-12-23):**
 - `sudo ufw status verbose` as `deploy`: `Default: deny (incoming), allow (outgoing), disabled (routed)`; allows 22/80/443, v4 and v6.
