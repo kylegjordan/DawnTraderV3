@@ -54,3 +54,74 @@ scripts/b-new-34b-prewarm-snapshot.ts:469:          const preview = await previe
 ```
 
 **Conditions (a) and (b):** both T2 readers wrote the r3 field themselves (each file carries the `no-catch` / `latent-absorber` field on its unreached rows), so no field was added at settle from one reader's set, and no field difference needs attributing to a brief revision. Reader A started on r2 and its rows follow r3, as line 3 records.
+
+## U41 and U47 exclusions: the per-function basis (Langston 12:23Z, record only)
+
+The exclusions are per FUNCTION, not per module: each module below is live-imported in `server/` (positive control at the end: `riskConcentrationAnalyzer` is imported by `active-execution-engine.ts:2158` and used at `:2159`), but the function holding the excluded line has no non-test caller, directly or through the chain shown. Paths are under `server/`.
+
+| excluded line | enclosing function | its callers at the pin (tests excluded) |
+|---|---|---|
+| `core/metrics/cost-metrics.ts:60` | `getCurrentSpread` (`:51`) | none: declaration and a doc comment (`:20`) only |
+| `services/active-portfolio-manager.ts:610` | `refreshWatchlistData` (`:580`, private) | none: declaration only |
+| `services/risk-concentration.ts:302` | `updateFromMarketData` (`:296`) | `:332`, `:337`, both in `startPeriodicUpdates` (`:327`), which has none (declaration and a comment `:317`) |
+| `services/strategy-features.ts:134` | `calculateLiquidityFactor` (`:130`) | `:295`, in `applyStrategyFeatures` (`:283`), which has none |
+| `services/strategy-features.ts:331` | `getHistoricalCandles` (`:324`) | `:50` in `checkTrend` (`:48`) and `:205` in `calculateVolatilityWeight` (`:198`); `checkTrend` is called at `:94`, `:100` in `confirmMultiTimeframe` (`:86`); `calculateVolatilityWeight` at `:296` and `confirmMultiTimeframe` at `:294`, both in `applyStrategyFeatures`, which has none. `strategy-engine.ts:6` imports `confirmMultiTimeframe` and never calls it. The `export` at `:367` has no importer outside tests |
+| `services/trading-engine.ts:711` | `getCurrentPrice` (`:710`, private) | `:690` in `checkTradeExitConditions` (`:688`) <- `:684` in `monitorActiveTrades` (`:677`), which has none |
+| `services/reb-2-14-historical-test.ts:488` | `validateMinHistoryDays` (`:475`) | none: declaration only |
+| `services/stage-b-validator.ts:102` | `runHistoricReplay` (`:48`) | none: declaration only |
+
+Exact commands and raw output, run by OLD on 2026-12-23 in the checkout pinned at 8c8b46bf6 (`git grep -w` matches `this.name(` and bare `name(` alike):
+
+```
+$ git grep -n -w getCurrentSpread -- server shared scripts ':!server/tests'
+server/core/metrics/cost-metrics.ts:20: * - getCurrentSpread(): Fetches live spread from order book
+server/core/metrics/cost-metrics.ts:51:export async function getCurrentSpread(symbol: string): Promise<number> {
+$ git grep -n -w refreshWatchlistData -- server shared scripts ':!server/tests'
+server/services/active-portfolio-manager.ts:580:  private async refreshWatchlistData(): Promise<void> {
+$ git grep -n -w updateFromMarketData -- server shared scripts ':!server/tests'
+server/services/risk-concentration.ts:296:  async updateFromMarketData(symbols: string[]): Promise<void> {
+server/services/risk-concentration.ts:317:      // startPeriodicUpdates/updateFromMarketData); recalc the paper mode by default.
+server/services/risk-concentration.ts:332:    this.updateFromMarketData(symbols).catch(err => {
+server/services/risk-concentration.ts:337:      this.updateFromMarketData(symbols).catch(err => {
+$ git grep -n -w startPeriodicUpdates -- server shared scripts ':!server/tests'
+server/services/risk-concentration.ts:317:      // startPeriodicUpdates/updateFromMarketData); recalc the paper mode by default.
+server/services/risk-concentration.ts:327:  startPeriodicUpdates(symbols: string[]): void {
+$ git grep -n -w calculateLiquidityFactor -- server shared scripts ':!server/tests'
+server/services/strategy-features.ts:130:export async function calculateLiquidityFactor(symbol: string): Promise<LiquidityFactorResult> {
+server/services/strategy-features.ts:295:    calculateLiquidityFactor(symbol),
+$ git grep -n -w getHistoricalCandles -- server shared scripts ':!server/tests'
+server/services/strategy-features.ts:50:    const candles = await getHistoricalCandles(symbol, timeframe, 20);
+server/services/strategy-features.ts:205:    const candles = await getHistoricalCandles(symbol, timeframe, 24);
+server/services/strategy-features.ts:324:async function getHistoricalCandles(
+server/services/strategy-features.ts:367:  getHistoricalCandles,
+$ git grep -n -w checkTrend -- server shared scripts ':!server/tests'
+server/services/strategy-features.ts:48:export async function checkTrend(symbol: string, timeframe: TimeFrame): Promise<TrendDirection> {
+server/services/strategy-features.ts:94:  const primaryTrend = await checkTrend(symbol, primaryTf);
+server/services/strategy-features.ts:100:    const secondaryTrend = await checkTrend(symbol, tf);
+$ git grep -n -w calculateVolatilityWeight -- server shared scripts ':!server/tests'
+server/services/strategy-features.ts:198:export async function calculateVolatilityWeight(
+server/services/strategy-features.ts:296:    calculateVolatilityWeight(symbol, '1h'),
+$ git grep -n -w confirmMultiTimeframe -- server shared scripts ':!server/tests'
+server/services/strategy-engine.ts:6:import { confirmMultiTimeframe } from './strategy-features.js';
+server/services/strategy-features.ts:86:export async function confirmMultiTimeframe(
+server/services/strategy-features.ts:294:    confirmMultiTimeframe(symbol, primaryTimeframe),
+$ git grep -n -w applyStrategyFeatures -- server shared scripts ':!server/tests'
+server/services/strategy-features.ts:283:export async function applyStrategyFeatures(
+$ git grep -n -w checkTradeExitConditions -- server shared scripts ':!server/tests'
+server/services/trading-engine.ts:684:      await this.checkTradeExitConditions(trade);
+server/services/trading-engine.ts:688:  private async checkTradeExitConditions(trade: Trade): Promise<void> {
+$ git grep -n -w monitorActiveTrades -- server shared scripts ':!server/tests'
+server/services/trading-engine.ts:677:  async monitorActiveTrades(): Promise<void> {
+$ git grep -n -w validateMinHistoryDays -- server shared scripts ':!server/tests'
+server/services/reb-2-14-historical-test.ts:475:  async validateMinHistoryDays(
+$ git grep -n -w runHistoricReplay -- server shared scripts ':!server/tests'
+server/services/stage-b-validator.ts:48:  async runHistoricReplay(userId: string, daysBack = 90): Promise<StageBResults> {
+$ git grep -n -w getCurrentPrice -- server/services/trading-engine.ts
+server/services/trading-engine.ts:690:      const currentPrice = await this.getCurrentPrice(trade.symbol);
+server/services/trading-engine.ts:710:  private async getCurrentPrice(symbol: string): Promise<number> {
+$ git grep -n -w riskConcentrationAnalyzer -- server ':!server/tests' | head -3   # positive control: the module IS live-imported
+server/services/active-execution-engine.ts:2158:          const { riskConcentrationAnalyzer } = await import('./risk-concentration.js');
+server/services/active-execution-engine.ts:2159:          riskConcentrationAnalyzer.recalculateScores(this.mode); // P19-B4b D5: per-mode scores
+server/services/risk-concentration.ts:410:export const riskConcentrationAnalyzer = new RiskConcentrationAnalyzer();
+```
+
