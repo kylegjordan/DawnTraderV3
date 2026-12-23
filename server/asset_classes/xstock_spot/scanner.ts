@@ -970,7 +970,7 @@ class XstockSpotScannerService {
             setupHashDeduped: 0,
             archiveFailures: 0,
             globalFilterCounters: {}, imfFilterCounters: {},
-            imfPerMetric: { failedLQ: 0, failedVN: 0, failedCorr: 0, failedDI: 0, passed: 0, total: 0 },
+            imfPerMetric: { failedLQ: 0, failedVN: 0, failedCorr: 0, failedDI: 0, refusedNullThreshold: 0, passed: 0, total: 0 },
             imfPerFamily: {},
             familyFanOutSum: 0, familyQualifiedUnique: 0, benchmarksRemoved: 0, vtsDestination: 0,
             byStrategyNullReasons: {}, nullReasonAggregate: {},
@@ -1016,7 +1016,7 @@ class XstockSpotScannerService {
           lt.patternFilterCounters[k] = (lt.patternFilterCounters[k] ?? 0) + cycleCounters.patternFilterCounters[k];
         }
         // Per-metric IMF + per-strategy + null-reason accumulators.
-        for (const k of ['failedLQ', 'failedVN', 'failedCorr', 'failedDI', 'passed', 'total'] as const) {
+        for (const k of ['failedLQ', 'failedVN', 'failedCorr', 'failedDI', 'refusedNullThreshold', 'passed', 'total'] as const) {
           lt.imfPerMetric[k] = (lt.imfPerMetric[k] ?? 0) + (cycleCounters.imfPerMetric[k] ?? 0);
         }
         // B79.0m.b2: pattern per-metric accumulator.
@@ -1028,7 +1028,7 @@ class XstockSpotScannerService {
         if (!lt.imfPerFamily) lt.imfPerFamily = {};
         for (const fam of Object.keys(cycleCounters.imfPerFamily)) {
           if (!lt.imfPerFamily[fam]) {
-            lt.imfPerFamily[fam] = { evaluated: 0, failedLQ: 0, failedVN: 0, failedCorr: 0, failedDI: 0, passed: 0 };
+            lt.imfPerFamily[fam] = { evaluated: 0, failedLQ: 0, failedVN: 0, failedCorr: 0, failedDI: 0, refusedNullThreshold: 0, passed: 0 };
           }
           const src = cycleCounters.imfPerFamily[fam];
           const dst = lt.imfPerFamily[fam];
@@ -1037,6 +1037,7 @@ class XstockSpotScannerService {
           dst.failedVN += src.failedVN;
           dst.failedCorr += src.failedCorr;
           dst.failedDI += src.failedDI;
+          dst.refusedNullThreshold = (dst.refusedNullThreshold ?? 0) + (src.refusedNullThreshold ?? 0); // row 123 P6
           dst.passed += src.passed;
         }
         for (const reason of Object.keys(cycleCounters.nullReasonAggregate)) {

@@ -232,8 +232,8 @@ export interface XstockEvalCycleCounters {
   globalFilterCounters: Record<string, number>;
   imfFilterCounters: Record<string, number>;
   patternFilterCounters: Record<string, number>;  // B79.0m.b2 — pattern-side merge target
-  imfPerMetric: { failedLQ: number; failedVN: number; failedCorr: number; failedDI: number; passed: number; total: number };
-  imfPerFamily: Record<string, { evaluated: number; failedLQ: number; failedVN: number; failedCorr: number; failedDI: number; passed: number }>;
+  imfPerMetric: { failedLQ: number; failedVN: number; failedCorr: number; failedDI: number; refusedNullThreshold: number; passed: number; total: number };
+  imfPerFamily: Record<string, { evaluated: number; failedLQ: number; failedVN: number; failedCorr: number; failedDI: number; refusedNullThreshold: number; passed: number }>;
   patternPerMetric: { failedLQ: number; failedVN: number; failedDI: number; passed: number; total: number };  // B79.0m.b2
   familyFanOutSum: number;
   familyQualifiedUnique: number;
@@ -295,7 +295,7 @@ export function makeEmptyXstockCycleCounters(): XstockEvalCycleCounters {
     globalFilterCounters: {},
     imfFilterCounters: {},
     patternFilterCounters: {},
-    imfPerMetric: { failedLQ: 0, failedVN: 0, failedCorr: 0, failedDI: 0, passed: 0, total: 0 },
+    imfPerMetric: { failedLQ: 0, failedVN: 0, failedCorr: 0, failedDI: 0, refusedNullThreshold: 0, passed: 0, total: 0 },
     imfPerFamily: {},
     patternPerMetric: { failedLQ: 0, failedVN: 0, failedDI: 0, passed: 0, total: 0 },
     familyFanOutSum: 0,
@@ -441,12 +441,13 @@ export async function evaluateXstockPairForVTS(
       counters.imfPerMetric.failedVN += imfResult.perMetric.failedVN;
       counters.imfPerMetric.failedCorr += imfResult.perMetric.failedCorr;
       counters.imfPerMetric.failedDI += imfResult.perMetric.failedDI;
+      counters.imfPerMetric.refusedNullThreshold += imfResult.perMetric.refusedNullThreshold; // row 123 P6
       counters.imfPerMetric.passed += imfResult.perMetric.passed;
       counters.imfPerMetric.total += imfResult.perMetric.total;
       for (const fam of Object.keys(imfResult.perFamily)) {
         const src = imfResult.perFamily[fam];
         if (!counters.imfPerFamily[fam]) {
-          counters.imfPerFamily[fam] = { evaluated: 0, failedLQ: 0, failedVN: 0, failedCorr: 0, failedDI: 0, passed: 0 };
+          counters.imfPerFamily[fam] = { evaluated: 0, failedLQ: 0, failedVN: 0, failedCorr: 0, failedDI: 0, refusedNullThreshold: 0, passed: 0 };
         }
         const dst = counters.imfPerFamily[fam];
         dst.evaluated += src.evaluated;
@@ -454,6 +455,7 @@ export async function evaluateXstockPairForVTS(
         dst.failedVN += src.failedVN;
         dst.failedCorr += src.failedCorr;
         dst.failedDI += src.failedDI;
+        dst.refusedNullThreshold += src.refusedNullThreshold; // row 123 P6
         dst.passed += src.passed;
       }
       counters.familyFanOutSum += imfResult.passedFamilies.length;

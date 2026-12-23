@@ -260,6 +260,34 @@ REVIEWER r1: claim-only · §12.2 (exit legs never run) and §12.3 (no `updateTr
 - **(c) The 25 leads go as proposed, with one correction and one added step.** **I43, I44 and §12.2's exit legs are FOLDED into the agreed removal `SPRINT_TO_LIVE_PLAN.md` row 68 "Remove the second exit implementation" (plan row 3h.b, owner CC-C, QUEUED)**, which already names the limb from `monitorActiveTrades` to the six per-strategy exit helpers; they are cited there, not proposed again. **Added step:** each remaining outcome-3 lead (19) and each outcome-2 lead (4) gets a HOME CHECK against `RUNNING_ISSUES` and the running plan before it enters a proposal, as G35 cites `#1052`. I45 checked by Langston: definition-only at the ref, independent of the limb, a separate item.
 - **(d) Reach claims confirmed**, with the two edits now made above: JH5's live index cited from his read; the alert-type claim states its discriminator (different field) and its literal-keyed limit.
 
+### 12.6 THE HOME CHECK ON THE 23 LEADS (Langston's added step, §12.5 (c))
+
+A helper re-read each lead and searched `RUNNING_ISSUES`, `SPRINT_TO_LIVE_PLAN`, `MASTER_PLAN`, `PRE_LIVE_SPRINT`, `POST_AUDIT_ROADMAP`, `DELETED_COMPONENTS_LOG` and the site comments at `0c5f4fa54`, by file name and symbol. Its results are leads; the two that changed a lead's standing (G7, H51) CC-B re-derived at the ref.
+
+| lead | re-read | home | goes to |
+|---|---|---|---|
+| G7 `archive-regime-metrics.ts` | **NOT dead (CC-B re-derived):** the scheduler is commented out, but `routes/regime-archive.ts:226` calls `archiveRegimeMetrics` and the client posts to that trigger | `#1254` | **cite `#1254`**, no new item |
+| G35 `active-filter-pool.ts` dailyRange/firstSeen | dead writer, live reader of an unwritten set | `#1052`, plan row 137 | **cite**, no new item |
+| G37 `getAdaptiveLearningStats` | dead | plan row 77 covers the file (row 77's pre-audit sits on another branch; not this function by name) | **cite row 77**; Langston to confirm it is inside that cut |
+| G49 `cle-orchestrator.ts` actualOutcome | legacy-only writers (`trading-engine.ts`, and `storage.closeTrade` `storage.ts:1909` whose only caller is the legacy engine) | `#578` / plan row 79 own the WRITER; the CLE read has no home | rule-18 list, cross-citing `#578` |
+| I35 `signal-weight-optimizer.ts` | partly refuted: the optimizer is reachable (`routes.ts:16710`); its input is fed only by the legacy close | writer under `#578` / row 79 | decision note on `#578`, not a new item |
+| F11 `cost-cache.ts:215` retained spread | confirmed | `#976` (row 123's own scope cites it) | **cite `#976`** |
+| H51 `cost-drift-monitor.ts` | the monitor is never started, and its list is read by `getCostPressureFactor` (`dynamic-sizing-engine.ts:123-128`) — **but that feeds only `computeDynamicSize` (`:198`), which has no caller at the ref (`git grep computeDynamicSize`: the definition only; control: the same search finds it)** (CC-B re-derived). Dead on dead: no live sizing effect | none | rule-18 list, together with the sizing engine limb it feeds |
+| H11 `fx5-24h-window.ts` | partly refuted: `getDiagnostics` (`:337-350`) is dead, `persistWindowState` (`:364`) is live | none | rule-18 list, `getDiagnostics` only |
+| F9, G16, G48, G56, H38, H48, I12, I13, I39, I40, I41, I45 | confirmed dead (definition-only, or a discarded result) | none | rule-18 list, each with its state-write census |
+| F30 `ready_to_buy_service.ts:2708` sqeVerdict default `'pass'` | confirmed; no writer of `meta.sqeVerdict` found | none | decision item (outcome 2) |
+| G36 `active-filter-pool.ts:685-702` cached pool entry, no age | confirmed; the design comment cites reorg-B3 `#233` | none for the missing age | decision item (outcome 2), citing `#233` |
+| I31 `signal-orchestrator.ts:2118-2120` dbs 0 / macro 1.0 defaults | confirmed | none (`#906`, row 147 are xStock macro, not this label) | decision item (outcome 2) |
+
+**So (19 outcome-3 + 4 outcome-2 = 23):** 4 cite an existing home and are not proposed again (G7 `#1254`, G35 `#1052`, G37 row 77, F11 `#976`); 15 join §5's rule-18 removal item as its second list (F9, G16, G48, G49's read cross-citing `#578`, G56, H11's `getDiagnostics`, H38, H48, H51 with the dead sizing limb, I12, I13, I39, I40, I41, I45), each after its state-write census; 3 join §6's decision items (F30, G36, I31); I35 is a note on `#578`.
+REVIEWER: object handed (the 23 leads, the six governance files, the ref) · "confirm or refute, then find an existing owner" · 3 partly refuted (G7, H11, I35), 5 with a home · re-derived y for G7 and H51, the rest NOT RE-READ by CC-B.
+
+### 12.7 P6 BUILT — THE xSTOCK FAMILY-IMF NULL-THRESHOLD REFUSAL (F5, Step 3)
+
+`server/asset_classes/xstock_spot/imf-evaluator.ts`: the five threshold fallbacks (`lqMin ?? '0'`, `vnMax ?? '999'`, `corrMax ?? '0.95'`, `diMin ?? '0'`, `diMax ?? '100'`; each makes its gate pass) are replaced by `readFamilyThresholds`, which refuses a missing or non-finite threshold. A refused family is counted as evaluated, never passed, on its own arm: `perMetric.refusedNullThreshold`, `perFamily[path].refusedNullThreshold` and counter `<path>_refused_null_threshold`, apart from the `!row` not-evaluated path. It warns once per (mode, path) per process. The counter is threaded through `eval-cycle.ts` (cycle totals) and `scanner.ts` (lifetime totals); the diagnostics route and client still read the old fields, so the new arm is in the cycle and lifetime counters but not yet drawn on the Filter Diagnostics panel.
+- **Outcome-neutral claim, to be re-proved at Step 4 (Langston condition (ii)):** no `screener_filters` row on the five `vts_*` family paths holds a NULL threshold. Step 4 re-reads `screener_filters` and quotes the count.
+- **Tests:** `server/tests/unit/b-provenance-loss-census-p6-imf-null-threshold.test.ts`, 7 cases: the reader (finite, missing, zero is a value), the wide-open control, refusal of one family with every counter, warn-once with every refusal counted, and a real VN failure staying on the VN arm. Mutation: making the reader fall back to 999 again fails 3 of 7. The 26 suites touching the eval cycle, scanner or evaluator pass (459), tsc baseline 313 = 313.
+
 ## APPENDIX — THE FIVE SITE READS AND THE SAMPLE, VERBATIM AS RETURNED
 
 Each appendix is one helper's full return; only its headings are demoted so they nest here. Its outcomes are leads; only §2 and §3 above are CC-B's reads. Line numbers are at `6c5527cc1`.
