@@ -98,6 +98,21 @@ The harness models both sides from their sources: Express at `cb572666b` (expres
 - `FAILED 0`. The harness's own control (a case-sensitive, no-trailing-slash pattern) still misses 10 reachable spellings.
 - **Limit unchanged:** nginx is modelled. INFRA's candidate site now carries the `(/|$)` arms (Infra, `1585199325548650507`); `nginx -t` and F1's before/after on the real server are the proof.
 
+**Mutation proof (Langston `1585206818173616200`: a green harness is not evidence unless each arm is shown failing on a named mutant).**
+- **Case 3h/3i, mutant = the realpath arm removed.** In a copy of the bundle, the clause `path.relative(path.resolve(configuredRoot), root) ||` (module `:111`) is deleted (original sha256 `e32231e8…0083`, mutant `8e87c488…54e5`). Same run on Helsinki: **original 15 of 15 PASS; mutant FAILED 2 of 15, and the two are exactly 3h and 3i** (read RETURNED, i.e. the module accepted the symlinked root). The other 13 pass on both, so this clause alone refuses 3h and 3i.
+- **Case 6, six mutants per arm, run by `fence_regex.py`** (each changes one arm; KILLED = that arm's own spellings or siblings fail the same checks):
+
+| mutant (one arm at a time) | recal | sched | archive |
+|---|---|---|---|
+| arm removed | killed, 18 missed | killed, 12 missed | killed, 12 missed |
+| boundary `(/|$)` removed | killed, 2 siblings fenced | killed, 3 | killed, 1 |
+| boundary narrowed to `$` | killed, 9 missed | killed, 6 | killed, 6 |
+| case-insensitive flag removed | killed, 12 missed | killed, 8 | killed, 8 |
+| `^` and boundary removed | killed, 2 siblings fenced | killed, 3 | killed, 1 |
+| `/+` narrowed to `/` | **survives** | **survives** | **survives** |
+
+  15 killed, 3 survive. **The survivor is an equivalent mutant under the model:** nginx merges slash runs into `$uri` before the map is tested (`merge_slashes` default on, no override in the site file), so `/+` never sees a run. Real nginx confirms the merge: INFRA's harness moved `//api/schedulers/run` and `/api//schedulers//run` to 403 (`1585201084660580536`). `/+` is kept because it is a copy of the live `$dt_bad_audit` arm, not because anything here proves it is needed.
+
 **Read-only reads on the box for the r3 procedure (OLD, 2026-12-23):**
 - `sudo ufw status verbose` as `deploy`: `Default: deny (incoming), allow (outgoing), disabled (routed)`; allows 22/80/443, v4 and v6.
 - TCP connect from the laptop: `:5000` and `:8080` time out (exit 124), `:22` connects. Langston's read from Helsinki matched.
