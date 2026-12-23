@@ -201,6 +201,16 @@ describe('P2/P3 — the bulk delete removes only the read incarnation; the state
   });
 });
 
+describe('C-6 third bucket — present at the SAME incarnation (Langston Step 4 C-3)', () => {
+  // Unreachable through the store fakes (their writers match on the same predicate), so the classifier is called directly.
+  it('a row still at its read queued_at that the writer reported unmatched: readFailed, reissueReadFailed 1, no re-issue claimed', async () => {
+    const r = row('s1', 'DOT/USD', 'crypto_spot', 1.0208, 0.9878, 1.0758); store.rows = [r];
+    const out = await svc._classifyUnmatched('paper', 'update', [{ ...r }]);
+    expect(out).toEqual({ reissued: [], removed: [], readFailed: ['s1'] });
+    expect(rtb()).toMatchObject({ reissuedMidPassUpdate: 0, removedMidPass: 0, reissueReadFailed: 1 });
+  });
+});
+
 describe('P4 — a re-issue between passes restarts the xStock breach count (A-5)', () => {
   it('breach on pass 1, re-issued, refused again on pass 2 ⇒ HELD (count 1 on the new levels), retired only on pass 3', async () => {
     const skhy = row('x1', 'SKHY/USD', 'xstock_spot', 170.36, 169.14, 172.8);
