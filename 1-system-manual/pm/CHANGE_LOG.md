@@ -1562,3 +1562,5 @@
 | 2026-12-23T03:22Z | plan | OLD: row 185 parked at Step 6 until a slotted staging release; row 101m Step 1 scope placed as offline wait-fill (KD-215). | 1585134546179981334, 1-system-manual/pm/slot-checks/20261223T032124Z_CC-A_old-wait-fill-after-row-185-parks-at-ste.md | - |
 | 2026-12-23T03:55Z | register | B-CLOSE-MERGE Steps 4 and 5 done at c29771092; Step 6 is the activation after the trim week. | 1585143223955755050, CI 51236741035 | - |
 | 2026-12-23T04:04Z | plan | OLD item 6: B-MECHANICS-AUDIT first pass (code reading) starts before the freeze; full freeze pass unchanged. | 1585144488420970668, e568252a8 | - |
+| 2026-12-23T05:37Z | decision | KD-234/238/241 folded into EDGE_FINDING_METHOD and its skill, from Coltrane's final text of Dec 15; Langston to confirm the committed bytes. | KD-234, KD-238, KD-241 | - |
+| 2026-12-23T06:06Z | note | KD-253 access record written for the one-time #686 backup and restore check: ANALYST Claude, read-only, 15 minutes, Dec 23 15:35-16:00Z slot | KD-253, KD-250; Langston 1585175761868820632; Discord 1585176580546756629 | - |

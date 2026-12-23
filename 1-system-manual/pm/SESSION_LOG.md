@@ -5337,3 +5337,19 @@ Sources: Supabase dashboard in Kyle's Chrome after his own sign-in (look only), 
 - ANALYST idle since 04:06 on CI. Nudge 1: run 51244826659 covers 82398cdfd; row 118 goes to Step 4 now because review precedes CI.
 - Token Watch store alert 46682afc: Langston's report 1585152489869803533 read; KD-217 arm 1 tripped 12-21 and 12-22 from a broken job, no Kyle action. Relayed to Kyle in PM's closing message.
 - T20: r13 built, tested, pushed 9335b4e19 on migration/pm-trim-r13, dispatched 1585155290146537633.
+
+### 2026-12-23 05:20 UTC — S10 hourly guard (pm-crew-check, pm-scribe, pm-own-tasks)
+- Usage 11% weekly. Alerts COUNT 38/5664/0. Plan sync COUNT 4/0. Heartbeat 1585165448989900811.
+- Laptop out of memory: 295 MB free 05:04Z, 78 MB 05:14Z, CPU 100%. Six node processes of 0.4 to 1.5 GB were OLD helpers running code-refs.mjs in parallel, plus three type checks. OLD messaged once (0a990ffb); 1,879 MB free 05:27Z. PM stopped its own duplicate measuring runs.
+- Shared CI red (51244826659, row 118 test); fix f074ebc3b, queued at 65c91e30e. NEW holds row 104 pushes for it. Not a stall.
+- B-RTB-PROMOTION-RETRY-STORM window: Langston listed it as overdue; NEW had already re-dated it at 00:44Z. Nothing to chase.
+- pm-down-check.log: no 05:00Z line (laptop out of memory); running again 05:30:28Z.
+- T20: r14 1198ed3e4 pushed, dispatched 1585168552829390980.
+- T20 Step 4 done: Langston 1585170005547425925 accepted item 1 and bounded the run-on; aa472ea39 pushed. Step report 1585170792419958866. Langston 1585171600049704963: a close at the 48 h bound without a chain's minimum is Kyle's call; folded at 1168568e9, rule frozen there, correction posted.
+- OLD 1585171404188418160 asked for a Kyle timing call on 101m (two days, about 140 helper runs). PM: no material move against the pre-restart sequence (row 100 waits on about 35 predecessors), so the order stands. Readers up to 4 at once, project loads one at a time.
+- 05:55Z PM restarted the first staging release (Entry Gate D) and #686: no work posted since S10; every held Step 6 waits behind it. Ask 1585173904257712129 to INFRA, OLD, ANALYST, NEW: what is left, how long, earliest time, due 12:00Z. INFRA to settle with Langston whether ANALYST needs a new account (KD-253 if so). Order: ANALYST #686 after the drill, ahead of 118/113; NEW after 104 Step 5. Slot checks 20261223T055322Z_CC-B, 20261223T055328Z_CC-C (both FRESH). Books nothing; release needs Kyle's one-use yes. Alert 79f8258a waits on 9j behind it.
+- 06:00Z all four Entry Gate D lines in: ANALYST 1585174069974802555, INFRA 1585174407096303738, NEW 1585174731592573000, OLD 1585174978502991975. Plan posted 1585175103317213205: #686 backup and restore slot Dec 23 15:35–16:00Z (needs Langston's clear of INFRA's access method and OLD's writer-free proof by 15:00Z, else dropped); release candidate Dec 24 09:00–10:00Z, NOT booked, Kyle's one-use yes asked tonight. If today's KD-183 drill fails, its Dec 24 14:35Z fallback needs build bf656884c, so the release moves after it.
+- 06:06Z Langston approved the account question (1585175761868820632); OLD's writer-free proof done (2952da4b5, 1585176386497155196); NEW: release hour clear, 12 windows to name, only rollback 5a7f8cb1e (1585175497124479130). KD-253 access record written in decisions/2026-12-18_686-learned-weights.md and posted 1585176580546756629; key stays recipient-controlled. Shared CI green at 02a4a1840 (51257993150).
+- 05:37Z scheduled fire of the same hour: rechecked only. Usage 11%, alerts COUNT 37/5664/0, plan sync COUNT 4/0, all watchers under 280 s, 3.5 GB free. NEW pushed row 104 fold 83483024b.
+- pm-step-compliance: B_CI_SPLIT_SLOW_TESTS_SCOPE.md at 3d764827c, 9 present, 3 N/A, 3 MISSING (introducing commits quoted, capability search, completion reports). Sent to INFRA for its Step 2 audit.
+- KD-234/238/241: Coltrane's final text of 12-15 folded into EDGE_FINDING_METHOD and its skill; Langston to confirm the committed bytes.

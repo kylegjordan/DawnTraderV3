@@ -20,3 +20,15 @@ On Dec 18 Kyle approved doing #686 ahead of D if PM, ANALYST and Coltrane agreed
 ANALYST and INFRA must show whether an existing durable runtime-data location meets the need and explain any exception to the established storage plan. Before cutover, account for direct and indirect references in the app, services, tools, scripts, configuration, backup and restore, and database-dependent workflows. Trace at least the archival reader, scheduled and manual recalibration, backup path and status route. Demonstrate that every affected path uses the same verified active bytes on both exact builds, that missing or stale state cannot select the historical copy, and that recovery preserves the file and backups. Obtain Coltrane's exact review and separate staging authorization, with the original D and return builds still held.
 
 See the [slot comparison](../slot-checks/20261218T095358Z_CC-C_existing-issue-686-learned-weights-prese.md) and [Decision ledger](../DECISIONS.md).
+
+## KD-253 access record — one-time verification of the backup and restore (PM Claude, 2026-12-23 06:06Z)
+
+- **Recipient:** ANALYST Claude (CC-C). KD-250 named ANALYST Codex; the role carries across the crew change (KD-254, Langston 1585175761868820632).
+- **Purpose:** one read-only verification of the sealed backup of the current learned weights and its isolated restore, under KD-250.
+- **Resource:** on staging only, the sealed set, the restored set and the pinned manifest, read through the one fixed verifier.
+- **Permissions:** one temporary non-admin account and its private group, read-only, one forced command, no client input, no forwarding. One public key controlled by ANALYST: ANALYST creates the pair in its own session and sends INFRA the public half only. (Langston suggested an INFRA-made key; KD-253 and Kyle's December 21 approval both say the key is controlled by the recipient.)
+- **Cutoff:** the first of verified receipt, abort, 15 minutes after activation, or 16:00Z on December 23.
+- **Conditions before activation:** Langston's exact review of the entry point against 1585175761868820632 item 6, and OLD's both-ends read (`2952da4b5`).
+- **INFRA:** log creation, then prove removal: key file gone, live sessions ended, and a fresh connection refused.
+- **Independence claim, stated narrowly:** a separate read-only path, a separately pinned manifest and a host receipt. Which session typed is crew convention, not enforced by the operating system.
+- If the slot moves, this record lapses and PM writes a new one.
