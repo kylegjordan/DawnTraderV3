@@ -39,7 +39,14 @@ PRE-REGISTERED, written before any run (Langston condition 2):
   NOT RE-READ: that memory.stat's refault and major-fault counters keep a removed child's share on this
   kernel. The deciding counter, oom_kill, is in memory.events, which is hierarchical here (no
   memory_localevents on the cgroup2 mount).
-  If A does not kill, the run establishes nothing about B or C, and the verdict says so.
+  If A does not kill, the run establishes nothing about B or C, and the verdict says so: B and C refuse to
+  start until A's receipt exists, and they are UNGRADED unless A's verdict is PASS. Each receipt names the
+  A receipt that established the kill (Langston condition 2, 1585268729636196373).
+  Because memory.events is hierarchical, every run records the slice's members (child cgroups, their pids
+  and their own oom_kill) at both reads. Before the run the anchor must be the only member; after it, the
+  anchor (same pids, own oom_kill unmoved) and this arm's unit with no process left. Anything else makes the
+  arm UNGRADED and the command exit 2 (Langston condition 1). A member that joined and left strictly between
+  the two reads is not seen; the slice name is used by this tool only.
 """
 
 import argparse
@@ -476,14 +483,19 @@ def cmd_setup(a):
                              % (arm, ARMS[arm][0], "1 in %d" % KEEP_EVERY if ARMS[arm][1] else "whole", USER),
                              build_arm, arm, now_iso, seal)
     act("start %s in %s (sleep, 16M, user nobody) so the slice and its counters outlive each arm" % (ANCHOR, SLICE),
-        sh, "systemd-run", "--unit=" + ANCHOR, "--slice=" + SLICE, "--property=MemoryMax=16M",
-        "--property=User=nobody", "/usr/bin/sleep", "infinity")
+        start_anchor)
     if DRY:
         compare_census(before, census())
         return
     receipt = {"now": now_iso, "inputs": seal, "manifests": manifests}
     write_receipt("setup", receipt)
     say("setup-done", now=now_iso, manifests=manifests, census=summarise(census()))
+
+
+def start_anchor():
+    """The slice's one standing member, so the slice and its counters outlive each arm."""
+    return sh("/usr/bin/systemd-run", "--unit=" + ANCHOR, "--slice=" + SLICE, "--property=MemoryMax=16M",
+              "--property=User=nobody", "/usr/bin/sleep", "infinity")
 
 
 def write_receipt(name, body):
@@ -558,11 +570,63 @@ def cmd_refusal_control(_a):
 
 # ---------- run ----------
 
-def slice_counters():
+def slice_path():
     cg = sh("/usr/bin/systemctl", "show", "-p", "ControlGroup", "--value", SLICE).stdout.strip()
     if not cg:
         refuse("%s has no cgroup; is the anchor running?" % SLICE)
-    base = Path("/sys/fs/cgroup") / cg.lstrip("/")
+    return Path("/sys/fs/cgroup") / cg.lstrip("/")
+
+
+def oom_kills(cgroup):
+    events = dict(line.split() for line in (cgroup / "memory.events").read_text().splitlines())
+    return int(events["oom_kill"])
+
+
+def slice_members(base):
+    """Who is in the slice right now: its own processes, and each child cgroup with its pids and its own
+    oom_kill. memory.events is hierarchical here, so the slice's delta counts every member; this is what
+    lets a receipt say the delta belongs to the one arm (Langston condition 1, 1585268729636196373)."""
+    children = {}
+    for child in sorted(base.iterdir()):
+        if child.is_dir() and (child / "cgroup.procs").exists():
+            children[child.name] = {"pids": (child / "cgroup.procs").read_text().split(), "oom_kill": oom_kills(child)}
+    return {"direct_pids": (base / "cgroup.procs").read_text().split(), "children": children}
+
+
+def membership_faults(before, after, unit):
+    """Every reason the slice delta might not belong to this arm alone. The anchor is the only other member
+    allowed, it must be the same live process at both reads, and its own oom_kill must not move. The arm unit
+    may still be listed after the run (a failed unit is kept), but with no process left in it."""
+    faults = []
+    if before["direct_pids"] or after["direct_pids"]:
+        faults.append("processes directly in the slice: %s / %s" % (before["direct_pids"], after["direct_pids"]))
+    if set(before["children"]) != {ANCHOR}:
+        faults.append("members before the run: %s" % sorted(before["children"]))
+    extra = set(after["children"]) - {ANCHOR, unit}
+    if extra or ANCHOR not in after["children"]:
+        faults.append("members after the run: %s" % sorted(after["children"]))
+    if ANCHOR in before["children"] and ANCHOR in after["children"]:
+        a0, a1 = before["children"][ANCHOR], after["children"][ANCHOR]
+        if not a0["pids"] or a0["pids"] != a1["pids"]:
+            faults.append("anchor pids changed: %s -> %s" % (a0["pids"], a1["pids"]))
+        if a1["oom_kill"] != a0["oom_kill"]:
+            faults.append("anchor oom_kill moved: %d -> %d" % (a0["oom_kill"], a1["oom_kill"]))
+    if unit in after["children"] and after["children"][unit]["pids"]:
+        faults.append("arm unit still has processes: %s" % after["children"][unit]["pids"])
+    return faults
+
+
+def arm_a_result(receipts):
+    """B and C are read only against A (Langston condition 2): A must have run, exactly once, and its verdict
+    is what B and C are graded under. Returns (verdict, receipt file name) or refuses."""
+    found = sorted(receipts.glob("run-a-*.json")) if receipts.exists() else []
+    if len(found) != 1:
+        refuse("arm A must run first, exactly once: %d run-a receipts in %s" % (len(found), receipts))
+    return json.loads(found[0].read_text())["verdict"], found[0].name
+
+
+def slice_counters():
+    base = slice_path()
     events = dict(line.split() for line in (base / "memory.events").read_text().splitlines())
     stat = dict(line.split() for line in (base / "memory.stat").read_text().splitlines())
     return {"oom_kill": int(events["oom_kill"]), "oom": int(events["oom"]), "max": int(events["max"]),
@@ -604,6 +668,7 @@ def cmd_run(a):
         refuse("another arm is running: %s" % busy)
     if (REPLAY / ("arm-" + arm) / "startup.jsonl").exists():
         refuse("arm %s has already run; each arm runs once" % arm)
+    a_verdict, a_receipt = arm_a_result(CUSTODY / "receipts") if arm in "bc" else (None, None)
     cmd_verify(a)
     manifest = REPLAY / ("arm-%s.manifest.json" % arm)
     digest = hashlib.sha256(manifest.read_bytes()).hexdigest()
@@ -623,13 +688,19 @@ def cmd_run(a):
     cmd += ["--property=" + p for p in props]
     cmd += ["/usr/bin/python3", "-B", "-E", "-s", str(src / RUNNER), "--scratch", str(base), "--now", now_iso,
             "--manifest", str(manifest), "--manifest-sha256", digest]
+    members_before = slice_members(slice_path())
+    early = membership_faults(members_before, members_before, unit)
+    if early:
+        refuse("the slice is not ready for one arm: %s" % "; ".join(early))
     before = slice_counters()
-    say("run-start", arm=arm, unit=unit, code=ARMS[arm][0], counters=before)
+    say("run-start", arm=arm, unit=unit, code=ARMS[arm][0], counters=before, members=members_before)
     if DRY:
         say("dry", action=" ".join(cmd))
         return
     p = subprocess.run(cmd, capture_output=True, text=True)
     after = slice_counters()
+    members_after = slice_members(slice_path())
+    faults = membership_faults(members_before, members_after, unit)
     out = p.stdout + p.stderr
     result = re.search(r"Finished with result: (\S+)", out)
     main = re.search(r"Main processes terminated with: (\S+)", out)
@@ -643,13 +714,21 @@ def cmd_run(a):
                "c": ("PASS" if delta["oom_kill"] == 0 and n_marks == STARTUP_MARKS and p.returncode == 0 else "FAIL")}[arm]
     if arm in "bc" and delta["oom_kill"] == 0 and not sampled:
         verdict = "UNGRADED: %d periodic samples, fewer than %d" % (marks.get("samples", 0), MIN_SAMPLES)
+    if arm in "bc" and a_verdict != "PASS":
+        verdict = "UNGRADED: arm A did not establish the kill (%s)" % a_verdict
+    if faults:
+        verdict = "UNGRADED: the slice delta is not this arm's alone: %s" % "; ".join(faults)
     body = {"arm": arm, "unit": unit, "code": ARMS[arm][0], "systemd_run_exit": p.returncode,
+            "members_before": members_before, "members_after": members_after, "membership_faults": faults,
+            "kill_established_by": a_receipt if arm in "bc" else None, "arm_a_verdict": a_verdict,
             "result": result and result.group(1), "main": main and main.group(1), "slice_delta": delta,
             "marks_reached": n_marks, "last_mark": (marks.get("marks") or [None])[-1], "sampler": marks,
             "verdict": verdict, "stderr_tail": (base / "stderr.log").read_text(errors="replace")[-300:]
             if (base / "stderr.log").exists() else None}
     write_receipt("run-" + arm, body)
     say("run-done", **body)
+    if faults:
+        refuse("slice membership: %s" % "; ".join(faults))
 
 
 # ---------- teardown ----------
@@ -682,9 +761,9 @@ def cmd_teardown(_a):
     say("teardown-present", **lookups())
     for unit in our_units():
         if unit != SLICE:
-            act("stop " + unit, sh, "systemctl", "stop", unit, check=False)
-            act("reset-failed " + unit, sh, "systemctl", "reset-failed", unit, check=False)
-    act("stop " + SLICE, sh, "systemctl", "stop", SLICE, check=False)
+            act("stop " + unit, sh, "/usr/bin/systemctl", "stop", unit, check=False)
+            act("reset-failed " + unit, sh, "/usr/bin/systemctl", "reset-failed", unit, check=False)
+    act("stop " + SLICE, sh, "/usr/bin/systemctl", "stop", SLICE, check=False)
     if REPLAY.exists():
         act("remove " + str(REPLAY), shutil.rmtree, REPLAY)
     if DRY:

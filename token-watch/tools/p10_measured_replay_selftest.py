@@ -8,7 +8,11 @@ before any function runs. What it proves:
      and refuses a .json that changes during the copy;
   3. build_arm writes a private arm whose manifest matches its files, which verify accepts;
   4. verify refuses on the FIRST unexpected state: a flipped byte (same size), an extra file, a wrong mode;
-  5. the arm-B cut gives a different last_seen with its own correct manifest record.
+  5. the arm-B cut gives a different last_seen with its own correct manifest record;
+  6. the slice-membership check faults on a stranger member, a moved or restarted anchor, a process left in
+     the arm unit, or a process directly in the slice, and passes a clean slice;
+  7. B and C refuse to start without exactly one arm-A receipt;
+  8. no program is run by a bare name, in either calling form (checked on the source).
 Usage: python3 p10_measured_replay_selftest.py <tool path> <empty test root>   (exit 0 = all passed)
 """
 
@@ -163,6 +167,64 @@ os.chmod(target, 0o644)
 check("a wrong mode is refused", refuses(m.cmd_verify, type("A", (), {"arm": "a"})) == 2)
 os.chmod(target, 0o600)
 check("restored arm verifies again", refuses(m.cmd_verify, type("A", (), {"arm": "a"})) is None)
+
+# --- every program the tool runs is named by absolute path, in every calling form (sh(...) and
+# act(..., sh, ...)); a dry run only prints act() commands, so this is checked on the source itself
+import ast
+bare = []
+for node in ast.walk(ast.parse(tool.read_text(encoding="utf-8"))):
+    if not isinstance(node, ast.Call):
+        continue
+    args = node.args
+    if isinstance(node.func, ast.Name) and node.func.id == "sh":
+        prog = args[0] if args else None
+    elif any(isinstance(x, ast.Name) and x.id == "sh" for x in args):
+        i = [j for j, x in enumerate(args) if isinstance(x, ast.Name) and x.id == "sh"][0]
+        prog = args[i + 1] if len(args) > i + 1 else None
+    else:
+        continue
+    if isinstance(prog, ast.Constant) and isinstance(prog.value, str) and not prog.value.startswith("/"):
+        bare.append((node.lineno, prog.value))
+check("no program is run by a bare name", bare == [], bare)
+
+# --- slice membership (Langston condition 1) against a fake cgroup tree
+def cg(base, members, direct=()):
+    if base.exists():
+        shutil.rmtree(base)
+    base.mkdir(parents=True)
+    (base / "cgroup.procs").write_text("".join("%s\n" % x for x in direct))
+    (base / "memory.events").write_text("oom 0\noom_kill 0\n")
+    for name, (pids, kills) in members.items():
+        (base / name).mkdir()
+        (base / name / "cgroup.procs").write_text("".join("%s\n" % x for x in pids))
+        (base / name / "memory.events").write_text("oom %d\noom_kill %d\n" % (kills, kills))
+    return m.slice_members(base)
+
+
+fake, unit = root / "cg", m.UNIT_PREFIX + "a-0000.service"
+b0 = cg(fake, {m.ANCHOR: (["41"], 0)})
+check("clean slice: no faults", m.membership_faults(b0, cg(fake, {m.ANCHOR: (["41"], 0), unit: ([], 1)}), unit) == [])
+check("a stranger member is a fault",
+      any("members after" in f for f in m.membership_faults(b0, cg(fake, {m.ANCHOR: (["41"], 0), "x.service": (["9"], 0)}), unit)))
+check("anchor oom_kill moving is a fault",
+      any("anchor oom_kill" in f for f in m.membership_faults(b0, cg(fake, {m.ANCHOR: (["41"], 1)}), unit)))
+check("a restarted anchor is a fault",
+      any("anchor pids" in f for f in m.membership_faults(b0, cg(fake, {m.ANCHOR: (["77"], 0)}), unit)))
+check("a live process left in the arm unit is a fault",
+      any("still has processes" in f for f in m.membership_faults(b0, cg(fake, {m.ANCHOR: (["41"], 0), unit: (["5"], 0)}), unit)))
+check("a process directly in the slice is a fault",
+      any("directly" in f for f in m.membership_faults(b0, cg(fake, {m.ANCHOR: (["41"], 0)}, direct=["3"]), unit)))
+extra0 = cg(fake, {m.ANCHOR: (["41"], 0), "y.service": (["8"], 0)})
+check("a second member before the run is a fault", any("before" in f for f in m.membership_faults(extra0, extra0, unit)))
+
+# --- arm A gate (Langston condition 2)
+rc = root / "receipts-test"
+check("B refuses with no A receipt", refuses(m.arm_a_result, rc) == 2)
+rc.mkdir()
+(rc / "run-a-120000.json").write_text(json.dumps({"verdict": "PASS"}))
+check("A receipt read back", m.arm_a_result(rc) == ("PASS", "run-a-120000.json"))
+(rc / "run-a-120500.json").write_text(json.dumps({"verdict": "VOID"}))
+check("two A receipts refused", refuses(m.arm_a_result, rc) == 2)
 
 print("SELFTEST %d/%d passed" % (sum(results), len(results)))
 sys.exit(0 if all(results) else 1)
