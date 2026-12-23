@@ -159,7 +159,7 @@ class StateAwarenessService {
           portfolio: 'portfolio_state',
           strategies: 'strategy_settings',
           goals: 'user_goals_live/user_goals_paper',
-          guardrails: 'guardrails',
+          guardrails: 'guardrails_v2',
           screeners: 'screener_filters',
           tradingStatus: 'trading_engine',
         },
@@ -368,7 +368,7 @@ class StateAwarenessService {
           rowCount,
           userId,
           includesPaperMode: true,
-          sources: ['portfolio_state', 'strategy_settings', 'user_goals_live', 'user_goals_paper', 'guardrails', 'screener_filters'],
+          sources: ['portfolio_state', 'strategy_settings', 'user_goals_live', 'user_goals_paper', 'guardrails_v2', 'screener_filters'],
         },
       });
 
