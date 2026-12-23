@@ -308,6 +308,25 @@ LEFT JOIN LATERAL (
 ORDER BY candidate.label;
 ```
 
+#### A5 follow-up 3. Kyle's logging terms, the tag tool release and the propagation control (Dec 23)
+
+**Previously stated.** Follow-up 2 condition 1 held the attempt day behind the `a5-` tag tool's review and release and INFRA's propagation proof, and r4 at `07a95e462` §3 allowed the switches to stay on until attempt day + 1. **Now.** The tool is released and the propagation control passed, so condition 1 is met; the on/off span is at most 24 hours. **Reason.** Kyle's KD-256 yes was for one day (`1-system-manual/pm/DECISIONS.md` KD-256, recorded at `bd8381118`), which Langston read as tighter than r4 (`1585094683036622921`). Disposition 1: folded here, no new plan row.
+
+- **KD-256 terms carried into this method.** Only Kyle flips "Log connections" and "Log disconnections". On and off sit inside one span of at most 24 hours. No restart: a dashboard restart warning means stop. The tagged attempt session starts only after the switches have taken effect, and reads both settings from inside itself (condition 2). The switches go on only on the booked attempt day.
+- **Tag tool released.** Langston Step 4 PROCEED (`1585141171099803761`) with his fold `57c5bf389`; shared CI `51257993150` all four green on `02a4a184087981d245564ef5f6555cb3f475cc52`. INFRA installed it on staging at 06:10:31Z (Infra, Discord 06:11:50Z): the installed `dt-sql`, `dt-sql-login` and `/etc/sudoers.d/dtsql` equal the git-blob SHA-256 values (`27e1c4a5…ffe94`, `c63aa396…7ad64`, `d4631ff7…e109`); `visudo -cf` passed on the installed bytes before they went live; `sudo -l -U deploy` lists exactly the four `dt-sql-login` forms. Rollback copies are under `/root/ic_kd256/bak/` on staging.
+- **Propagation control, RECEIPT · CONTROL, not the attempt** (INFRA, Discord 07:22:01Z; staging 07:20:31.878Z → 07:20:33.167Z, inside PM's 07:20–07:35Z clearance; no logging switch touched; `dt-sql` unlocked before and after). Three data-free catalog reads as `dt_reader` on `postgres`, all exit 0:
+
+| call | tag on stderr | `application_name` (setting and `pg_stat_activity`) | backend start, inside the call's client times |
+|---|---|---|---|
+| A tagged | `a5-cf3db783…a561881` | same tag in both | 07:20:32.136Z (client 31.982 → 32.367) |
+| B tagged | `a5-4475ce65…bc76dae` | same tag in both | 07:20:32.506Z (client 32.371 → 32.728) |
+| C untagged | none | `dt-sql` in both | 07:20:32.871Z (client 32.731 → 33.092) |
+
+  The two tags differ and the untagged read carries none; 35 bytes is inside the 63-byte limit. `inet_server_addr()` was the same address on port 5432 for all three, and re-resolving the host the login helper's way gave it again. In `/var/lib/dt-sql/log.jsonl` each tag appears on exactly two rows, `ok` then `exit 0`. These were fresh random tags; the graded attempt's will differ. INFRA's runner script was removed.
+- **What the control does not establish.** It shows the tag reaching the server as the session's `application_name`. It cannot show the tag on the hosted log's `connection authorized` line, because logging was off. That positive control (condition 3) stays on the attempt day, inside the attempt session, and its absence still holds the attempt.
+- **Times.** None yet. r4 ties the switches to a booked attempt day and the attempt is not booked. The shape given to PM (`1585196155476648007`): Kyle ON at attempt start minus 30 minutes; ANALYST confirms the switch has taken effect before the start or the attempt holds; OFF the same day the receipt is exported, at most 24 hours after ON. Not before Dec 24 afternoon UTC, and not inside the Dec 24 09:00–10:00Z #686 candidate.
+- **Holds unchanged.** Launcher success-framing pin and refusal proofs, disclosure and custody of the filtered export, live fanout, timing clearance and a frozen deployed build, as A5 and follow-ups 1–2 state them.
+
 ## 2. Plan derived from the audit
 
 1. **P1 ← A1/A2 — carry only the terminal decision.** Use a typed, finite decision disposition in the existing explicit close payload. Populate a level trigger at the real winning evaluator return and a resting trade-through at the separate fill comparison. Distinguish crypto book versus ticker, xStock guarded versus unguarded bid where allowed, xStock unarmed mark and its off reason, and non-price causes. Preserve the existing close input, fill quote and legacy provenance exactly. No new selection, threshold, feed, timer or quote lookup.
