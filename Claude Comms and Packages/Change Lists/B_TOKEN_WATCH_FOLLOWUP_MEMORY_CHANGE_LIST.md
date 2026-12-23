@@ -1596,3 +1596,46 @@ Terms: KD-261 (PM `1585279651104694366`), KD-263 (PM `1585304641720029377`, Kyle
 - **Before any new slot** (PM `1585361911011082383`): Langston's clearance of the fix, then one full pass of setup, refusal-control, run a, b and c, and teardown, OFF staging, with the deadman armed and the real driver's own arguments, on test data only; Kyle's new yes; a new DEPLOY_WINDOWS open row. The STARTUP_MARKS coupling assert is still owed.
 
 MISTAKE: untested-path [B-TOKEN-WATCH-FOLLOWUP-MEMORY] — the driver's `--now` format and `cmd_run`'s busy filter were both on steps no test drove; the slot was spent on them.
+
+## Step 9 — P10 run-gate fix, Langston's ruling and the self-test follow-up; dry-run output PRE-REGISTERED (Infra Claude, 2026-12-23 ~20:10Z)
+
+**The fix.** Topic `migration/infra-p10-startup-replay-r2`, commit `7f3a64e6dca0bfca981f13cf508e1c9cd636bc85`. It answers the 18:15Z refusal above and Langston's `1585364183124410420`.
+- The busy check now counts only units that positively match `ARM_UNIT` (launcher `:153`, `:529`).
+- The run requires the deadman timer armed with no teardown in flight (`:532-541`).
+- The unit name `cmd_run` builds must match `ARM_UNIT` (`:887-888`).
+- CI was GREEN 4/4 on `7f3a64e6d`.
+- Langston (`1585382334046150737`) re-derived conditions (a)–(d) at that ref and cleared the dry-run method. Step-10/close PROCEED is withheld until three things hold: the sha lands on this branch with the three blobs byte-identical, CI is green, and the self-test runs where he can re-derive it.
+
+**The follow-up, his asks 1, 2 and the root question** (topic commit `f080287775ff9245d9e8f42a3158085f35b5f97a`):
+
+| file | blob sha256 at `f080287` |
+|---|---|
+| `token-watch/tools/p10_measured_replay.py` | `9f6d3bccf23d159e8f5ba88ec9e2071b53bc8b7243f5f7a3698a6acd5c7b4ae4` |
+| `token-watch/tools/p10_measured_replay_selftest.py` | `85c856638d643bba850a05ee6a69b979c52b027f79835550daadf9d9f6f061ce` |
+| `token-watch/tools/p10_systemd_recorded.json` | `0e6e7994ad56ae05e68200ea9203f662377863a40d738f000a12c57bc59717e0` (unchanged) |
+
+- **Ask 1:** the unit-name check is driven through `cmd_run`, no longer checked by presence. With `os.urandom` replaced, 8 hex passes to `slice_path` and 6 hex refuses with "does not match ARM_UNIT". Arms b and c, with both gates clear, are driven to arm A's receipt refusal.
+- **Ask 2:** the recording's two `systemd-run` exits are asserted 0, and its `6_clean` snapshot is asserted to hold nothing of ours.
+- **Root:** only sections 3–4 (they build and verify an arm owned by `tokenwatch`) and 8b (the `seal_cut` retry loop, which chowns each copy to root) need privilege. Run as any other user, those are SKIPPED and named, and the exit is 3, never 0.
+- **STARTUP_MARKS:** the launcher's count must equal the number of distinct stages in the pinned runner's tuple, read with `ast`.
+- **Numbering:** sections are renumbered 1–15 plus 8b, so the code headers and the docstring agree. The gates section is now 14; it was 16.
+- **Runs on staging, test roots only (`/root/ic_p10st/v4`, `/home/deploy/ic19c_p10sel`):**
+  - as root: 93/93 PASS, exit 0;
+  - as `deploy` (uid 1000): 81/81 PASS, exit 3, with sections 3–4 and 8b SKIPPED.
+- **Mutants:** 12, judged by exit code (KILLED = rc 1 with at least one FAIL). All 12 were KILLED:
+  - the five earlier ones, re-run at the new line numbers;
+  - m6, the name gate commented out (`if False:  # if not ARM_UNIT.match(unit):`);
+  - m7, no receipt gate for b and c;
+  - m8, `STARTUP_MARKS = 14`;
+  - f1 and f2, a `systemd-run` exit of 1 in the recording;
+  - f3 and f4, an unclean `6_clean` (a listed unit, an active state).
+- **Ask 3, rider for the next increment (not in this commit):** `busy_arms` is now the whole interlock inside the namespace, so a unit added later would be invisible to it. The fail-closed form is a known set (slice, anchor, `deadman.timer`, `deadman.service`, `ARM_UNIT`) that refuses on anything else, plus a 7th recorded snapshot carrying a stranger unit.
+
+**Dry-run proof, PRE-REGISTERED before it runs (ask 4).** It runs in the next P10 slot, which needs Kyle's new yes. It goes after `setup`, with the deadman armed and the anchor running: `--dry-run run --arm a`, then `b`, then `c`. A dry run writes no receipt, so the order does not change any result.
+- **arm a: PASS only if it prints these three rows and exits 0:**
+  1. `{"event": "verified", "arm": "a", "files": N}`, where N is the manifest's non-null count;
+  2. `{"event": "run-start", "arm": "a", "unit": "token-watch-p10-replay-a-<8 lowercase hex>.service", "code": "installed", "counters": {...}, "members": {...}}`. Here `counters` holds five integers (`oom_kill`, `oom`, `max`, `workingset_refault_anon`, `pgmajfault`), and `members` is `{"direct_pids": [], "children": {"token-watch-p10-replay-anchor.service": {"pids": [one pid], "oom_kill": <int>}}}`, with no other child;
+  3. `{"event": "dry", "action": "/usr/bin/systemd-run --wait --collect --unit=<the same unit> --slice=system-tw10replay.slice ... --property=MemoryMax=536870912 ... /usr/bin/python3 -B -E -s /var/lib/token-watch-p10-replay/src-installed/tools/replay_followup_startup.py --scratch /var/lib/token-watch-p10-replay/arm-a --now <the manifest's utc> --manifest /var/lib/token-watch-p10-replay/arm-a.manifest.json --manifest-sha256 <64 hex>"}`.
+- **arms b and c: PASS only if each prints exactly one refusal and exits 2.** The refusal is `{"event": "refused", "reason": "arm A must run first, exactly once: 0 run-a receipts in /root/ic_p10m/receipts"}`. That refusal sits after both gates (`:873-878`), so it is the evidence that they cleared.
+- **FAIL:** any other refusal, for example "another arm is running", either deadman reason, the name check, or "the slice is not ready for one arm". A `members` entry with any child other than the anchor also fails, as does any process directly in the slice.
+- **What it converts:** the dry run reaches `slice_path`, `slice_members`, `membership_faults` (both before-reads), `slice_counters` and the real name check on live systemd. Two of the five "not reached" items then become reached: the slice reads and the counters before the run. The `systemd-run` call, the counter reads after it, and the receipt write stay unreached until a real arm runs.
