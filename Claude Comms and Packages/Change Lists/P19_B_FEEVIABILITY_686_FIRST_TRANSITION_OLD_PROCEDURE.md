@@ -62,9 +62,24 @@ Each step names who acts, what is checked, and what happens on failure. ⛔ **Ev
   - `/api/calibration/ml/recalibration/trigger`
   - `/api/schedulers/run`
   - `/api/vts/regime-archive/trigger`
-- Install with `nginx -t`, then reload. The app does not restart.
-- **Verify by a before/after difference, not a single reading.** From the box, through nginx at 127.0.0.1:8080, send a `GET` to each path. Before the install it returns the app's **404** (these are POST routes). After the install it must return **403**. Controls: `GET /api/health` returns 200 before and after; `GET /api/calibration/ml/status` returns **401** before and after (Langston measured 401 today, not 404).
-- Run the spelling list the existing arms were proved with (double slashes, `%2F`, `./`), plus mixed case (`/API/Calibration/ML/Recalibration/Trigger`) and a trailing slash (`…/trigger/`). Each must go 404 → 403 (Langston pre-measured all of them at 404).
+- **Install artifact of record (r3, INFRA `d9e758b44`):** `comms-infra/staging/nginx686/F1_SITE.diff`, blob sha256 `058be98fe1b70266557cadb24f74a7ced89fa0a03c7978e48fce17cc460431ff`. It adds 11 lines: the map above (7), one comment above it, one comment above the `if`, and a blank line after each. At F1:
+  1. `sha256sum /etc/nginx/sites-enabled/dawntrader` must equal `5be2e58d4a4e103daa746c1bad21d6850681c340b5c6f3ec6984dc60308cab0f` (the live file). A different hash means stop: the diff was made against another file.
+  2. Apply exactly that diff. The result must hash to `172f4c57fd2691e15ec1b1454a9431a124c67e816cd4a87b78e28a82cad2f009`. OLD reproduced both hashes on the laptop, from the live file read today and the diff blob at `d9e758b44`.
+  3. Run `nginx -t`, then reload. The app does not restart.
+- **Verify by a before/after difference, not a single reading.** INFRA's harness (`comms-infra/staging/nginx686/f1_spelling_harness.sh`, same ref) holds the 29-spelling list. At F1, send a `GET` to each from the box through nginx at 127.0.0.1:8080 with `curl --path-as-is`, once before the reload and once after. Every row must match the table. Expected codes are INFRA's live reads, 07:42Z today.
+
+  | spellings | before | after |
+  |---|---|---|
+  | the three paths, mixed case ×2, trailing `/` ×2, `//` inside, `/./` ×2, `%72un`, `%73chedulers`, `?x=1`, `…/trigger/x` (14) | 404 | **403** |
+  | `//api/schedulers/run` (leading `//`) | **200** | **403** |
+  | `/api/x/../schedulers/run`, `/api%2Fschedulers/run`, `/api/schedulers%2Frun` | **403** | 403 |
+  | `/api/health` | 200 | 200 |
+  | `/api/calibration/ml/status`, `/API/Calibration/ML/Status`, `/api/calibration/ml/status/`, `/api/schedulers/status` | 401 | 401 |
+  | `…/ml/statusx`, `/api/schedulers/running`, `…/recalibration/trigger-dry-run`, `/api/calibration/ml/trigger`, `/api/vts/regime-archive/verify`, `/api/schedulers/runx` | 404 | 404 |
+
+  - **Leading `//` returns 200 before the install. That is the web page, not the route.** nginx chooses the location on the cleaned-up address, but Express receives the raw `//api/…`, matches no API route and falls through to the page catch-all (INFRA: text/html, 2,416 B, the same size as `/`). Nothing reaches the scheduler that way, and the fence closes it anyway.
+  - **The three 403 → 403 rows** are already refused by the existing `$dt_bad_token` arm, so they cannot show the new arm working. The other fifteen fenced rows can.
+  - INFRA ran the same list through a throwaway nginx on both site files, with the app port pointed at a dead port (07:39Z). The fifteen moved from 502 to 403, the three stayed at 403, and the eleven controls stayed at 502. That proves the matching on the real nginx before the install.
 - **r3 (Langston): routing controls.** A GET on a POST-only route returns 404 whether or not Express matched it, so the 404 list proves the fence matches, not that the spelling was ever live. The read-only sibling tells them apart: `/API/Calibration/ML/Status` → **401**, `/api/calibration/ml/status/` → **401**, `/api/calibration/ml/statusx` → **404**, before and after the install (Langston measured all three 2026-12-23). They show mixed case and a trailing slash are routed by Express, which is why the fence must take them.
 - **r3: the boundary neighbours stay open.** `GET /api/schedulers/running` and `/api/vts/regime-archive/triggers` (no route) return **404 before and after** — not 403. A 403 there means the boundary token is missing: remove the arm, stop.
 - **Fail ⇒ remove the arm, stop. Nothing has changed.**
