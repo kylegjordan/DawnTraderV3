@@ -161,9 +161,9 @@ These are the only staging reads this step owes. None is needed to write the cod
 
 ### 5a. RESULTS — run 2026-12-23 ~20:55Z through `dt-sql --csv`, one at a time, under PM's permission (`20:34Z` message)
 
-- **Q3 — MATCHED.** `vts_TON_USD_morning_star_1779279209418`: 1 row in `vts_open_trades`, 0 in `exit_strategy_alternates.trade_id`. `vts_TEVA_USD_1785362036026`: 12 rows in alternates (one per variant), 0 in `vts_open_trades`. Alternates whose `trade_id` matches `^vts_[A-Z0-9]+_[A-Z0-9]+_[0-9]+$`: 439,788 of 440,136. So the `:953` template built them, and #617's two labels are swapped exactly as C-3 said.
+- **Q3 — MATCHED.** `vts_TON_USD_morning_star_1779279209418`: 1 row in `vts_open_trades`, 0 in `exit_strategy_alternates.trade_id`. `vts_TEVA_USD_1785362036026`: 12 rows in alternates (one per variant), 0 in `vts_open_trades`. Alternates whose `trade_id` matches `^vts_[A-Z0-9]+_[A-Z0-9]+_[0-9]+$`: 439,788 of 440,136. So the `vts-service.ts:953` template built them, and #617's two labels are swapped exactly as C-3 said.
 - **Q2 — MATCHED.** `module_constants` `data_lifecycle` / `vts_open_trades.closed_gc_retention_days` = `365` (`*`), set 2026-07-29 23:58Z by `b-trade-record-retention-leg1`. (The first attempt named non-existent columns and was refused by the database; no login failure, `dt-sql --status` OK.)
-- **Q1 — EXPECTATION FAILED, and the cause is read from the code.** `vts_open_trades.context`, all rows, by window × class × shadow (`opened_at`):
+- **Q1 — EXPECTATION FAILED, and the cause is read from the code.** `vts_open_trades.context`, all rows as of 2026-12-23 ~20:56Z (the table accrues; Langston's later whole-table read found 36,363 key-present, still 0 numeric), by window × class × shadow (`opened_at`):
 
 | window | class | shadow | rows | key present | key null | key a number |
 |---|---|---|---|---|---|---|
@@ -186,7 +186,7 @@ These are the only staging reads this step owes. None is needed to write the cod
   
   Shadow rows never carry the key. Exit archive cross-check, last 14 days of `exit_decision_archive` `source LIKE 'vts%'`: 0 of 574 crypto and 0 of 2,090 xStock snapshots contain the text `realDiAtOpen`, because the exit carry is also row 103 (P4a). ⇒ **The "3,685" is the crypto non-shadow population of some earlier window.** It sits within the 9,293 + 679 crypto rows above, since every non-shadow row with the key is null. My expected answer, built on C-4's row-99a figure for xStock (4,246 of 4,267), could not have come from this field at the serving commit. That figure belongs to a different object, which is not chased here.
   
-  ⇒ **Routing, not as pre-registered:** P7's rule said a non-crypto NULL population folds back here. It does not, because its writer is already repaired in row 103. **(iii) now has two owners: crypto → row 99a, xStock → row 103 P3.** P6's three branches apply to each, so this batch quotes both Step-7 results. A failed expectation is recorded as failed, with the routing change stated, not re-labelled as a match.
+  ⇒ **Routing, not as pre-registered:** P7's rule said a non-crypto NULL population folds back here. It does not, because its writer is already repaired in row 103. **(iii) now has two homes with one owner (CC-B): crypto → row 99a, xStock → row 103 P3.** P6's three branches apply to each, so this batch quotes both Step-7 results. A failed expectation is recorded as failed, with the routing change stated, not re-labelled as a match.
 
 ## 6. KD-207 r4, OBSERVATION, STEP 6, EDGE-FINDING METHOD
 
@@ -232,6 +232,14 @@ PROCEED on P1-P3, P5-P9 and P4(a-c). OBJ-2 re-derived by him at the ref. OBJ-1 �
 | **C-10** | B63 exclusive routing (`fx5-scanner.ts:1305-1311`) sends a pair with `dbsScore >= B63_STRONG_DBS_THRESHOLD` to `strong_trend` only, before `evaluated++`, so path 1 cannot occur for it. | P5(b)'s fixture sets `dbsScore` below the threshold, and the test asserts the pair reached the second family. |
 
 His RULED-ON-REPORTED-FACT list (§2.3's ten citations, §2.2's reader census, the schema count) is re-derived at the Step-3 ref by P3.
+
+### 8b. ADDENDUM RULING (Langston `1585402580492877936`) — ACCEPTED; one fold, the retention bound
+
+He re-derived Q1-Q3 whole-table with a control (`netEvAtOpen` non-null on all key-present rows) and confirmed nothing folds back. Three corrections applied above: the `:953` citation names `vts-service.ts`; the 35,038 figure is timestamped; "two owners" is two homes with one owner.
+
+**The fold he asked for (§13 disposition 1): which retention bounds OBJ-1's join.** His hypothesis was that the 90-day key `ablation_framework|*|b67_0_alternates_retention_days` should be bounding `exit_strategy_alternates` and is not. **Read at the sweeper, it governs a different table:** `server/scripts/replay-ablation.ts:330` reads it and `:345` deletes from `regimeFactorAlternates`, which is `regime_factor_alternates` (`shared/schema.ts:684`). **`exit_strategy_alternates` has no retention at all.** At `origin/migration/aws-supabase`, no file under `server/` or `scripts/` deletes from it. The only deletion anywhere is the one-time `DELETE FROM exit_strategy_alternates` in `2026-04-30-b67-b73-ablation-fixes.sql:41`. `STORAGE_POLICY.md` does not name the table.
+⇒ **The asymmetry runs the other way: the child is kept forever and the parent for 365 days after it closes** (Q2). The joinable window is the parent's 365-day cleanup window. From the day a parent is swept, its alternates keep a `parent_open_trade_id` that resolves to nothing: C-7's cause (b), by construction. The oldest alternates (2026-05-01) reach that point around 2027-05-01 at the earliest.
+**Where it lands:** OBJ-1's verification and the System Manual line state the bound. A reader treats an unresolvable `parent_open_trade_id` older than the parent's retention as swept, not broken. **Step 10's `STORAGE_POLICY` row records the table's missing retention as a governance gap.** Choosing a retention for it is a new decision, so it goes to Kyle's list as a proposal through PM and is not decided here.
 
 ## 9. PLAIN-LANGUAGE SUMMARY
 
