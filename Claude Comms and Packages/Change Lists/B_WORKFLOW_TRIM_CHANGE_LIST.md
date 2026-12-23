@@ -191,3 +191,11 @@ Every r13 result above is unchanged: rerun with r14, all five verdict rows, 462 
 - **B-CLOSE-MERGE:** its minimum-attempts condition is its own and the trim closing does not satisfy it. If a chain is short, activation can rest only on that batch's pre-audit line 15, a documented shortfall.
 - **Fence:** a change to the wrappers, the classifier or the ledger format during a run-on restarts that chain's count. Landing r14 changes none of the wrappers.
 - **Frozen from here.** A join defect found during the Claude read is filed beside the reading; there is no r15 re-run.
+
+## Push-guard time-out fix (2026-12-23, Langston PROCEED 1585265003844608114; CI 51329744647 four green at 25f442643)
+
+- **Why:** the TypeScript push gate ran past its registered limit under laptop load, so pushes were refused, and the stopped check left `npx`/`tsc` running, which slowed the retry (Langston 1585247859115163750; NEW's refusals).
+- **What:** the gate stops itself at 360 s, inside the 420 s it registers in `.claude/settings.local.json`. A full check measured 224 to 274 s under load, so 86 s of headroom; raise both numbers together if that stops fitting. On a time-out the gate and `run-guards.mjs` each stop their whole process tree (Windows only; every clone is Windows).
+- **Load-bearing:** a throw inside the gate now exits 2, a refusal. Before, it exited 1, which does not block, so the gate could fail open.
+- **Proof:** self-test cases j, j2 (wrapper) and k to k4 (gate). With the gate's tree kill removed, k fails. The first version of k passed that mutant, because a plain node child dies with its parent on Windows; the stand-in now runs through a shell, as `npx` does. Off Windows the survivor checks print SKIP (run on Linux, exit 0).
+- **Measured week:** the time-outs before this fix stay in the Claude interval as an environment fault (`stage=guard`, "did not finish").
