@@ -1,6 +1,6 @@
 # B-NEWS-ALTDATA-LAYER — increment 1 (objective 6) — Step 4 change list
 
-**Code commit:** `d727293114dec0f8f33a4de5e5f9665d3351a2e2` (one commit). Governance in the same push: `DELETED_COMPONENTS_LOG.md` entry, the archived copy, the `GOVERNANCE_EXCEPTIONS` open row, the pre-audit fold of the Step 2 ruling (`1585418197526646875`).
+**Code commit:** `5cfbcb37daa1a32dc2446f648b71c64c1577a086` (one commit). Governance in the same push: `DELETED_COMPONENTS_LOG.md` entry, the archived copy, the `GOVERNANCE_EXCEPTIONS` open row, the pre-audit fold of the Step 2 ruling (`1585418197526646875`).
 
 ## Dispatch header
 - **(i) Declared change-class:** `architecture` (batch scope header).
