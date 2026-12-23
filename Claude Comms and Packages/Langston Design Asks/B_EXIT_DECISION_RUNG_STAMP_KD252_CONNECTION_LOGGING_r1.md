@@ -1,7 +1,8 @@
-# B-EXIT-DECISION-RUNG-STAMP (row 113) · KD-252 proposal r1: turn on hosted connection logging for one bounded window
+# B-EXIT-DECISION-RUNG-STAMP (row 113) · KD-252 proposal r2: turn on hosted connection logging for one bounded window
 
 Owner: ANALYST Claude (CC-C), drafted 2026-12-23 ~00:10 UTC. Co-owner for the operational facts: Infra Claude (CC-INFRA).
 Asked by: PM Claude, Discord 1585084807485071402, after the KD-255 look (`Claude Comms and Packages/Scope Files/KD252_INFRA_EVIDENCE_20261222.md` Part 3, at `ef9392d6a`).
+Revision: **r2** (2026-12-23 ~00:45 UTC) folds Infra's answers and custody notes (Discord 1585086497550508133); §2's question to Langston is unchanged from r1 (`4ae78b8ae`). Infra withdrew its parallel draft (`c16d42c93`); this is the one proposal.
 Status: **PROPOSAL for Langston's review, then PM takes the settled version to Kyle.** KD-255 covered looking only. Nobody changes the switches on this document.
 
 ## 1. What row 113 needs, and what this source can and cannot give
@@ -37,16 +38,16 @@ The route is **direct, with no pooler** (KD-252 at `ac1f1a438`, confirmed by ANA
 |---|---|
 | what | Supabase Dashboard > Database > Settings > Connection logging: "Log connections" ON and "Log disconnections" ON, project `vqqyisaudwenrdhnmjwt` (staging). Nothing else. |
 | who | Kyle (Owner; Supabase says changing "Log connections" needs Owner or Admin). No session changes it. |
-| restart | **None expected.** Both settings have context `superuser-backend` (read at the ref, above): they apply to connections started after a configuration reload; existing sessions, including the app's pool, are untouched. Whether the dashboard Save triggers only a reload is **NOT ESTABLISHED** (Infra to confirm from Supabase's docs). |
-| volume | The `postgres` database averages **8,508 sessions/day** (`pg_stat_database.sessions` 2,662,921 since `stats_reset` 2026-02-12 23:53Z, read 2026-12-23 00:02Z; a lifetime average, not a recent rate). About three lines per session, so roughly **25,000 lines/day** added to the Postgres log. A second read a day apart would give the current rate. |
-| cost | **NOT ESTABLISHED.** Pro plan, ~7 days log retention (KD-255). Whether added log volume is billed is for Infra/PM to read from the plan page (look only). |
+| restart | **None, per Supabase's docs:** the custom Postgres config page lists `log_connections` and `log_disconnections` as "Restart: No", applied "with a configuration reload" (CLI `--no-restart`). Both have context `superuser-backend` (read via `dt-sql`, above): new connections only; existing sessions, including the app's pool, are untouched. **Gap:** that page marks both "CLI only" and does not mention the dashboard switches, so how the dashboard Save applies them is undocumented. **If the dashboard warns of a restart, stop and book it as a staging event** (it would then need its own window and clearance). |
+| volume | The `postgres` database averages **8,508 sessions/day** (`pg_stat_database.sessions` 2,662,921 since `stats_reset` 2026-02-12 23:53Z, read 2026-12-23 00:02Z; a lifetime average, not a recent rate). About three lines per session, so roughly **25,000 lines/day** added to the Postgres log. A second read a day apart would give the current rate. Cross-check (Infra): the app's main pool opened at least 587 connections on Dec 21 (retained pool minute lines, a lower bound), so most sessions, and most added lines, come from other clients, probably Supabase's own services. |
+| cost | **Expected nil.** Supabase Pro pricing (Infra, public docs): log ingestion "20 GB included, then $0.50 per GB"; Log Query is metered too; retention 7 days; log drains ($60/month each) are not needed. ~25,000 lines/day at ~200 B/line ≈ 5 MB/day. **Unread:** whether the project already exceeds 20 GB; Kyle or PM reads the usage page (look only) before the flip. |
 | privacy | Lines carry client IP and port, user, database, application name and session time. **No SQL text, no result rows, no credentials.** The log is readable only by the org Owner (Kyle) today. |
 | undo | Switch both off; new connections stop logging after the reload. Lines already written age out with retention (~7 days). |
 | end | **Off the same day the row 113 receipt is exported**, and in any case no later than the attempt day + 1. Switch-on happens only on the booked control/attempt day, not before. |
 
 ## 4. What still blocks row 113 even with the switches on
 
-1. **Reading it.** Only Kyle can read the hosted log. ANALYST's independent read needs either Kyle exporting a bounded window (time range + PID filter) to a private destination, or a scoped, time-limited log-read identity (its own reviewed proposal). This is the KD-252 gap already accepted (1585076783252897913).
+1. **Reading it.** Only Kyle can read the hosted log. The window will also hold other clients' addresses (reviewers, Supabase internals), so any export is filtered to user `dt_reader` and the staging server's address before it leaves Kyle, goes to a private destination, and is taken inside the 7-day retention. ANALYST's independent read needs either Kyle exporting a bounded window (time range + PID filter) to a private destination, or a scoped, time-limited log-read identity (its own reviewed proposal). This is the KD-252 gap already accepted (1585076783252897913).
 2. **The unique tag.** The checked-in launcher uses a fixed `dt-sql` application name; A5 item 1 needs a per-attempt `a5-<32 hex>` tag, which needs its own exact tool review and release. Until then the join is PID + host:port + time only, which A5's "neighboring shared-label call" control would hold if two `dt-sql` sessions overlap.
 3. **The two controls** (positive: one data-free tagged call shows received + authorized-with-tag + disconnection on one PID; negative: a neighbouring shared-label call is rejected) need their own timing and custody clearance.
 
@@ -56,4 +57,6 @@ Per-transaction outcomes would need a statement-level source (for example audit 
 
 ## 6. Claims not re-read by a second reader
 
-`NOT RE-READ`: the PostgreSQL message formats in §1 (to be shown by the positive control), the reload-only behaviour of the dashboard Save, and the direct-session abort-on-exit semantics in §2 (standard PostgreSQL behaviour, cited from knowledge, not from the provider's docs).
+**Clearance for the two reads in §1/§3.** The `pg_stat_database` and `pg_settings` reads at 2026-12-23 00:02Z were catalog reads through the standing crew read route (`dt-sql` as `dt_reader`), taken for this proposal's volume and restart lines. They are **not** any of row 113's held live checks (booking, EXPLAIN, the three-ID read, original attempt linkage), which remain held under KD-252.
+
+`NOT RE-READ`: the PostgreSQL message formats in §1 (to be shown by the positive control), the dashboard Save path (docs cover the CLI path only), and the direct-session abort-on-exit semantics in §2 (standard PostgreSQL behaviour, cited from knowledge, not from the provider's docs).
