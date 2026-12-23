@@ -1,6 +1,8 @@
-# B-ARCHIVE-FLUSH-DRAIN-ORDER (row 120, #1078) — STEP 4 CHANGE LIST
+# B-ARCHIVE-FLUSH-DRAIN-ORDER (row 120, #1078) — STEP 4 CHANGE LIST (r2)
 
-**Code commit:** `7a91379f7` on `origin/migration/aws-supabase` (parent `339f245dd`). One commit, five files.
+**r2 (Step 4 confirmed, Langston 1585272982249537688).** The batch is two code commits: `7a91379f7` (five files, the r1 body below) and `f3d627851` (three files, Langston's conditions C-4, C-5 and C-6 from 1585255306986922058), plus one comment clause from his confirm's nit in the same commit as this r2. **Where r1 and the shipped code differ, the r2 sections are the record:** see "r2 — the conditions as shipped" below. The r1 text is kept as the history of what was first reviewed.
+
+**Code commits:** `7a91379f7` (parent `339f245dd`, five files) then `f3d627851` (three files).
 
 ## Dispatch header (workflow-04)
 | # | field | value |
@@ -42,7 +44,7 @@ AFTER (`7a91379f7`):
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     buf.slotTimeouts++;
-    buf.lastError = msg;
+    buf.lastError = msg;   // r1 only — REMOVED at C-6 (f3d627851); see r2 below
     console.warn(`[B70][ARCH] slot timeout table='${tableName}' — kept ${buf.rows.length} rows for the next flush`);
     return;
   }
@@ -65,7 +67,7 @@ The catch around `acquireSlot()` can only see the slot timeout: `acquireSlot` re
 ```ts
 const MAX_ROWS_PER_ACQUISITION = 5 * CHUNK_SIZE;
 ```
-Its comment states the 7-day peak 1,656 (12-21) ⇒ 3.0x (your C-2), the provenance table's 589, and your P3 note (~333 rows/s if a third buffer turns heavy).
+Its comment states the 7-day peak 1,656 (12-21) ⇒ 3.0x (your C-2), the provenance table's 589, and your P3 note (~333 rows/s if a third buffer turns heavy). *(r1 text; the ~333 figure was removed at C-5 — see r2.)*
 
 ### P4 + C-1 — the panel (analytics.tsx)
 ```ts
@@ -113,9 +115,44 @@ Mutation proofs, run by hand and restored (`cmp` clean): splice moved back above
 - CI on the head: Step 5 reads all four.
 
 ## Judgement calls to attack
-1. **`lastError` on a slot timeout.** I set it to the timeout message, so the panel shows the wait; a later successful flush clears it. Alternative: leave `lastError` alone and rely on the counter. I set it because a timeout with no visible trace on the panel is the shape C-1 was about.
+1. **`lastError` on a slot timeout — RESOLVED at C-6: it is NOT set.** r1 set it to the timeout message. Langston ruled (1585255306986922058) that `lastError` holds the last real failure and a wait would overwrite it; the amber "Slot waits" column and the warn line carry the wait. Shipped in `f3d627851`.
 2. **(d) refusal leg uses a mocked archiver.** The real `signal-eval-archiver` pulls the provenance, allocator and would-admit modules. The mock keeps the writer → listener → ledger hop real, which is the only hop this batch changed. If you want the real archiver in the loop, I add that fixture here, not later.
 3. **No change to the 5 s slot timeout itself.** Out of scope per the plan; the bound now only decides how long a flush waits before it gives the rows back.
 
 ## Step 7 (P7, unchanged except C-1)
 (i) the new boot line in `out.log`; (ii) the **panel** shows "Failed writes" and "Slot waits" for all six tables, with `Total flushed` advancing between two reads; (iii) a Claude-in-Chrome look at the Data Archive panel. Contention cannot be expected inside the window, so staging proves the code is live and harmless; the tests prove the behaviour.
+
+---
+
+## r2 — the conditions as shipped (`f3d627851`, three files)
+| file | change | condition |
+|---|---|---|
+| `server/services/data-archive/archive-batch-writer.ts` | slot-timeout catch (below); bound comment rewritten | C-6, C-5 |
+| `server/services/drift-dashboard-aggregator.ts` | +4: the writer stats type declares `flushFailedRows` and `slotTimeouts`, so it matches `ArchiveStats` field for field and the panel's two columns are fed | C-4 |
+| `server/tests/unit/b-archive-flush-drain-order.test.ts` | +26 −2: test (b3) added; (a) asserts `lastError` null after a timeout | C-6 |
+
+### C-6 — the slot-timeout catch, AFTER (`f3d627851`, writer `:276-287`; the code's comment block shortened to two inline notes here)
+```ts
+  try {
+    await acquireSlot();
+  } catch {
+    if (buf.rows.length === 0) return;   // a timeout that kept nothing: not counted, not logged
+    buf.slotTimeouts++;
+    console.warn(`[B70][ARCH] slot timeout table='${tableName}' — kept ${buf.rows.length} rows for the next flush`);
+    return;                              // no lastError: it holds the last real failure
+  }
+```
+
+### C-5 — the bound comment, AFTER (writer `:44-53`)
+States the 7-day peak 1,656 rows per table per 5 s (12-21) and the 3.0x margin, the provenance table's 589, that the rate assumes one acquisition finishes inside one tick, that **this file has no measurement of how long a 5,000-row acquisition holds a slot**, and both revisit triggers (a third heavy buffer; a climbing "Slot waits" count). The ~333 rows/s figure is gone. Confirm nit folded with this r2: the rate reads *per table* — about 1,000 rows/s each, about 2,000 rows/s across the two heavy buffers.
+
+### Tests at r2 — 9
+| test | pins |
+|---|---|
+| (a) | as r1, plus `lastError` null after the timeout |
+| **(b3)** NEW | flush A takes the only freed slot and the row; flush B times out on an empty buffer: `slotTimeouts` 0, `lastError` null, no "slot timeout" warn; at the end `totalFlushed` 1, `slotTimeouts` 0. Deleting the zero-row return turns it red (two independent assertions). |
+| others | unchanged from r1 |
+
+### Pre-audit
+The P1 row of `B_ARCHIVE_FLUSH_DRAIN_ORDER_PRE_AUDIT.md` prescribed setting `lastError`; it now carries a Step 4 amendment naming C-6 and `f3d627851`.
+

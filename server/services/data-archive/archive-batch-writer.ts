@@ -46,9 +46,9 @@ const CHUNK_SIZE = 1_000;
  * A code constant like CHUNK_SIZE, not a DB setting. Sized from staging's 7-day peak 5-second enqueue per table,
  * 12-16..12-22: 1,656 rows (12-21), so the bound is 3.0x that peak; the provenance table's own 7-day peak was 589.
  * Two slots and a 5 s tick give each heavy table one acquisition per tick while only two buffers are heavy, so up to
- * 5,000 rows per 5 s, about 1,000 rows/s. That rate assumes one acquisition finishes inside one tick; this file has
- * no measurement of how long a 5,000-row acquisition holds a slot. Revisit this bound if a third buffer turns heavy,
- * or if the "Slot waits" count climbs (row 120 Step 4 C-5).
+ * 5,000 rows per 5 s per table: about 1,000 rows/s each, about 2,000 rows/s across the two. That rate assumes one
+ * acquisition finishes inside one tick; this file has no measurement of how long a 5,000-row acquisition holds a
+ * slot. Revisit this bound if a third buffer turns heavy, or if the "Slot waits" count climbs (row 120 Step 4 C-5).
  */
 const MAX_ROWS_PER_ACQUISITION = 5 * CHUNK_SIZE;
 const DEFAULT_QUEUE_MAX = 50_000;
