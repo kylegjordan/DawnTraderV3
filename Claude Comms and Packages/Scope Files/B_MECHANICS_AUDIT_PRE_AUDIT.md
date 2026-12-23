@@ -12,6 +12,8 @@
 - **PREVIOUSLY STATED (scope §8, Langston's seed rows):** `signal-orchestrator.ts:1720-1721` is the `#530` site. **NOW:** at the pin that line is unrelated code; the pattern-lane catch is at `signal-orchestrator.ts:2746`, and it counts and logs (below). **REASON:** the code moved; re-cited with quoted text per r2 condition 6.
 - **PREVIOUSLY STATED (scope §2 OBJ-5):** `ACTIVE_PATH_FLOW.md` §5 as the hop spine. **NOW:** §5 line numbers have drifted, and the trailing-exit timer it names as the exit driver only logs; the exit driver is the engine's monitoring interval (hop map §2). **REASON:** first re-read at the pin; `ACTIVE_PATH_FLOW.md` update is owed under OBJ-5.
 
+- **PREVIOUSLY STATED (part 1, §1.4 seed 3):** no code reads `getQueueFailureStats`. **NOW:** no runtime code reads it; six lines in one unit test do. **REASON:** the part-1 grep excluded tests while claiming every tracked file (Langston r1, 3a).
+
 ## 1. Audit — what was read, how, and what it found
 
 ### 1.1 Entry points first, then the hop map
@@ -87,9 +89,11 @@
   2. **The I8C resubscribe.** `kraken-websocket-adapter.ts:863` `void this.i8cResubscribeAllOpenPositions(work).then(() => {`; its catch logs at `:3496`. Helper; not re-derived.
   3. **The B3b queue drop.** `signal-orchestrator.ts:1793` `.catch(err => {` calls `recordQueueFailure` (`ready_to_buy_service.ts:588`), which increments `queueFailureCount` and logs `[RTB_QUEUE_DROP][CRITICAL]`.
      - The design comment at `:581` says the count is *"read via getQueueFailureStats(), exposed on health/diagnostics"*.
-     - **Re-derived by me:** `git grep` over every tracked file at the pin finds `getQueueFailureStats` only at its declaration (`:603`), that comment, and documents. No code reads it.
-     - `git log -S` shows three commits touching the name: introduction `d9b312780`, governance `fd05fe7b7`, and a pre-audit `5170f9f84`. So no reader was ever added and then removed.
-     - **Status: candidate, under investigation, not a finding.** The `bug-investigation` read is owed before any disposition (§3, item P-1).
+     - **CORRECTED (Langston r1, 3a).** Part 1 said a `git grep` "over every tracked file" found no reader. That grep excluded `*.test.ts`, so the enumeration was wrong as written. **Re-derived at the pin, tests included:** the declaration (`:603`), the comment (`:581`), and **six reads in `server/tests/unit/b3b-landmine-rtb-drop-counter.test.ts` (`:14` comment, `:37`, `:39`, `:47`, `:53`, `:56`)**. **The honest claim: no RUNTIME reader; a unit-test fence does read it.** The fence Langston's B3b Q3 asked for exists. What is unwired is only the "exposed on health/diagnostics" half of the comment.
+     - **Positive control (Langston's).** The sibling counter that B6.5c modelled on this pattern, `getPatternNoMatchDropStats` (`canonical-regime-strategy-map.ts:934`), returns production readers from the same instrument at the same pin: the import at `signal-orchestrator.ts:214` and the cycle summary line at `:2761`. So the instrument can see a runtime reader; for `getQueueFailureStats` there is none.
+     - `git log -S` shows three commits touching the name: introduction `d9b312780`, governance `fd05fe7b7`, and a pre-audit `5170f9f84`. So no runtime reader was ever added and then removed.
+     - **A second question for P-1.** `Change Lists/B_RTB_QUEUED_STATUS_SWEEP_STEP4_CHANGE_LIST.md:29` names *"`getQueueFailureStats()` count unchanged across the restart"* as that batch's **primary** Step-7 gate. With no runtime exposure, P-1 asks how that evidence was obtained before any disposition.
+     - **Status: candidate, under investigation, not a finding.**
   4. **The open-position count.** `active-execution-engine.ts:9379-9382` eats the count fetch and runs the gate without a count, log-only. This is the B1 isolation condition: a row in the table, not a defect by default. Helper; not re-derived.
 
 ### 1.5 OBJ-5 — chain trace (`OBJ5_CHAIN_TRACE_PIN.md`, helper; lead; every hop PROVISIONAL)
@@ -105,7 +109,7 @@
   | cost | entry fee and slippage fall back to the trade record |
   | labels | `signalType \|\| 'QUANT'`, and `strategyName \|\| 'unknown'` (event only) |
 
-  **One lead re-derived and narrowed by me.** The xStock strategy alias is deliberate and documented in code: `xstock_spot/active-dispatch.ts:135` `const STRATEGY_ALIAS: Record<string, string> = { range_trade: 'range_trading' };`, explained at `:24` (*"alias the only mismatch … the type-union name"*). It is a recorded normalisation, not a substitution. The provenance read in part 2 confirms its decision before it is classed.
+  **One lead re-read by me, and left UNCLASSED (Langston r1, 3b).** `xstock_spot/active-dispatch.ts:135` `const STRATEGY_ALIAS: Record<string, string> = { range_trade: 'range_trading' };`, with a code comment at `:24` (*"alias the only mismatch … the type-union name"*). **HYPOTHESIS: a deliberate normalisation.** That rests on a code comment, which is not a decision record, so the row stays unclassed until the part-2 provenance read. *(Part 1 called it "a recorded normalisation, not a substitution". That was a classification the pass forbids, and it used "recorded" in a second sense. In this document "recorded" means only what §1.2 defines: an identifier appears in a governance document.)*
 - **The xStock active dispatch carries no DI or `patternType`** (helper). This is a lead for the OBJ-3 frame and part 2.
 - **P19-B6.5 H1–H18 at the pin:** 0 confirmed, 8 moved, 10 changed, 0 retired. Every hop of the June trace has moved or changed, which is why the June trace cannot be relied on.
 - **Untraced (part 2):**
@@ -145,19 +149,62 @@
   5. What a site means: withheld (r2).
   6. Error paths: OBJ-4 is the error-path leg itself.
   7. A library's own behaviour: N/A this pass, no library claim made.
-  8. Files outside the TypeScript programs: **`scripts/` is not scanned by any aid here** (stated, since the census output does not say it).
+  8. Files outside the TypeScript programs: **`scripts/` is not scanned by any aid here** (stated, since the census output does not say it). **This is also a write-census gap under §9.5(a), not only a catch gap (Langston r1, 4).** OBJ-2 class A ("reads a database home", 292 rows) never says who writes that home. Langston measured at the pin: 19 `scripts/` files reference `module_constants`, and 8 of them on an INSERT, UPDATE, DELETE or ON CONFLICT line. They are one-shot seeds and rollbacks, not timers, so no entry point is missing. The write census is folded into P-2.
 
 ## 3. Implementation plan
 Each item points back at the audit item it comes from.
 
 | # | item | from |
 |---|---|---|
-| P-1 | **`bug-investigation` read of the B3b queue-drop counter with no reader**, before any disposition. If it is designed but never wired, the disposition is fold-in (C4 restore-design) as a numbered part. The fix is read at the branch head (r2 condition 5), with the GOVERNANCE_EXCEPTIONS open row in the same push. | §1.4 seed 3 |
-| P-2 | **Part 2 of the first pass — fill the declared gaps:** OBJ-1 detector, sizer, trailing and close internals, queue expiry and clear callers; OBJ-2 AMR feeds, guardrails and the other skipped files; OBJ-4 an end-to-end read of each of the 112 absorbed contract throws, plus the 107 unclassified sites; OBJ-5 the untraced paths and `~` re-citations; the 70 name-classified `setInterval` sites. | §1.1–1.5 gaps |
-| P-3 | **The nine mutual-exclusion checks.** Read in part 2; each gets a code-property row. Whether two drivers actually overlap at runtime waits for the freeze. | §1.1 |
-| P-4 | **A re-derivation sample per leg table** before part 2 builds on it: at least ten rows per leg, chosen by a stated rule (every class-C and class-D row on hops E→F, G and F→closed; every UNRECORDED and UNDOCUMENTED gate; every absorbed contract throw on an outcome-bearing path). Corrections go back into the tables. | §1.2–1.5 |
+| P-1 | **`bug-investigation` read of the B3b queue-drop counter's missing RUNTIME reader** (the test fence exists, §1.4 seed 3 as corrected). It also asks how `B-RTB-QUEUED-STATUS-SWEEP`'s primary Step-7 gate was evidenced with no runtime exposure. No disposition until that read is done. If the counter is designed but its health exposure was never wired, the disposition is fold-in (C4 restore-design) as a numbered part. The fix is read at the branch head (r2 condition 5), with the GOVERNANCE_EXCEPTIONS open row in the same push. | §1.4 seed 3 |
+| P-2 | **Part 2 of the first pass — fill the declared gaps:**<br>• OBJ-1: detector, sizer, trailing and close internals; queue expiry and clear callers.<br>• OBJ-2: AMR feeds, guardrails and the other skipped files, plus **the `module_constants` write census over `scripts/` and the app**, so that each class-A row names who writes its home.<br>• OBJ-4: an end-to-end read of each of the 112 absorbed contract throws, plus the 107 unclassified sites.<br>• OBJ-5: the untraced paths and the `~` re-citations.<br>• The 70 name-classified `setInterval` sites. | §1.1–1.5 gaps, §2 line 8 |
+| P-3 | **The nine mutual-exclusion checks.** Each of the nine gets a row stating, **before** any of them is deferred, one of two things:<br>• **code-sufficient** — the code alone settles the question (a lock, a single-flight guard, an in-flight flag, a mode gate, or the absence of any second start path); the verdict is given at the pin, provisionally;<br>• **waits for the freeze** — runtime overlap evidence is genuinely needed, with the reason the code cannot settle it.<br>No component defaults to "waits" (Langston r1, 1d). | §1.1 |
+| P-4 | **A pre-registered re-derivation sample per leg, run before part 2 builds on the tables and before any part-1 count travels** (rules below). | §1.2–1.5 |
 | P-5 | **Governance writes in the next governance commit:** `#522` body correction (C2); `ACTIVE_PATH_FLOW.md` drift noted under OBJ-5. | §1.2, §1.5 |
 | P-6 | **The freeze pass per scope §4 (a)–(e)**, then OBJ-3, firing counts, the AMR flag state, the class-1-vs-3 split and every verdict. | scope §4 |
+
+### 3.1 Conditions on the split (Langston r1, Discord `1585152991386931344`, PROCEED with four conditions)
+- **(a) One pin.** Part 2 reads at the same pin, `8c8b46bf6`. If any part-2 read has to move, the commit delta is stated and the affected part-1 rows are re-run, so one table never holds two populations.
+- **(b) No part-1 count travels** into a governance document or a message to Kyle until that leg's P-4 sample has run and passed. *(The Step-2 part-1 report to Kyle had already quoted several part-1 counts, labelled as leads, before this condition. None is repeated until P-4 clears it.)*
+- **(c) P-1 waits** for the seed-3 correction, now made (§1.4).
+- **(d) P-3** states sufficiency per component (row above).
+
+### 3.2 P-4 — the sampling rule, pre-registered before any sample is drawn
+**Why it was rewritten (Langston r1, 2):**
+- Every stratum in the first version drew only from rows the helper had FLAGGED, so it could not find a false negative.
+- It sampled OBJ-2 away from D→E, its densest hop.
+- OBJ-5 had no rule at all.
+- There was no acceptance threshold.
+- Its OBJ-4 rule was the same work as P-2.
+
+**Selection.** Within each stratum, rows are taken systematically in file order: every k-th row starting from the first, where k = floor(stratum size ÷ target). A stratum at or under its target is read in full.
+
+| leg | stratum | target |
+|---|---|---|
+| OBJ-1 | **CLEARED: the 248 "recorded" rows** — re-read the cited governance text for MEANING: does it record THIS gate's decision, or only mention the identifier? | 15 |
+| OBJ-1 | flagged: the 35 unrecorded + 4 undocumented | 10 |
+| OBJ-1 | **false-negative probe:** one detector file and one close-path file, read by hand for any gate the census missed | 2 files |
+| OBJ-2 | **D→E class C and D rows** (58) | 12 |
+| OBJ-2 | **CLEARED: class A** (292) — confirm the site really reads a database home and does not fall back silently | 10 |
+| OBJ-2 | class B (32) — confirm a decision is really cited | 5 |
+| OBJ-2 | C and D on every other hop | 8 |
+| OBJ-4 | **CLEARED: the 50 contract throws with no absorbing catch found** — walk the callers by hand | 10 |
+| OBJ-4 | **UNREACHED: the ~177 `throw` statements the keyword filter did not select** — is each a contract throw the filter missed? | 10 |
+| OBJ-4 | **the triage classes, independently of P-2:** LOUD, COUNTED, LOG-ONLY and SILENT re-classed by hand from the handler body, never from the file-level heuristic | 3 per class, 12 in all |
+| OBJ-5 | **all hop rows, both classes,** systematic | 12 |
+| OBJ-5 | every outcome-field substitution row (§1.5 table) | all |
+
+**What counts as an error:** a row whose citation does not resolve at the pin; whose class, record status or absent-input behaviour is wrong on re-reading; or, in a cleared, unreached or false-negative stratum, any missed gate, throw, substitution or wrongly cleared row.
+
+**Acceptance, per stratum, fixed now:**
+
+| errors found | result |
+|---|---|
+| 0 | the stratum stands |
+| 1 | the row is patched and the stratum is widened to twice its target. One further error at the widened size counts as "2 or more" below. |
+| 2 or more at the original size, or any further error at the widened size | **that stratum is re-run in full, by a method other than the original helper's.** Its counts may not be quoted until then. |
+
+**Recording.** Each sample is recorded in the evidence folder as `P4_SAMPLE_<leg>.md`, listing every row drawn, its verdict, and the re-read citation. Any load-bearing claim inside it that I do not route to a fresh reader is labelled `NOT RE-READ`.
 
 **No observation window is read by this pass,** so no `DEPLOY_WINDOWS.jsonl` row is filed. The OBJ-3 frame and its window are written at the freeze.
 **No code has changed in this batch yet.** The first code-bearing push (likely P-1) carries the GOVERNANCE_EXCEPTIONS open row covering the gap to the freeze (scope §8 C3, r2 condition 7).
@@ -167,4 +214,4 @@ Each item points back at the audit item it comes from.
 - **NOT RE-READ:** the 112-of-162 absorbed-throw figure. It is heuristic; P-2 reads each one.
 
 ## 5. Plain-language summary
-The first pass mapped the trading path at one fixed version of the code: 250 files, and every timer or trigger that starts work on them. Four checks ran over those files: every gate that can stop or change a trade, every fixed or fallback number, every place an error can be caught, and the step-by-step chain. They produced long tables that are leads, not verdicts. The few rows I checked myself held up. One spot, where the SQE passes a signal but saving it to the ready-to-buy queue fails, has a counter that nothing ever reads; I am investigating it before calling it a fault. Next is part 2, which fills the gaps the first tables declared and spot-checks each table. Every "it works" or "it is dead" call waits until the other pre-restart work is live.
+The first pass mapped the trading path at one fixed version of the code: 250 files, and every timer or trigger that starts work on them. Four checks ran over those files: every gate that can stop or change a trade, every fixed or fallback number, every place an error can be caught, and the step-by-step chain. They produced long tables that are leads, not verdicts. The few rows I checked myself held up. One spot, where the SQE passes a signal but saving it to the ready-to-buy queue fails, has a counter that only a test reads; nothing in the running system shows it, though a code comment says it is shown on the health pages. I am investigating it before calling it a fault. Next is part 2, which fills the gaps the first tables declared and spot-checks each table. Every "it works" or "it is dead" call waits until the other pre-restart work is live.
