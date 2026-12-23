@@ -69,7 +69,7 @@ The opposite argument: a boot that starts unrecorded reopens exactly the unrecon
   - **Disposition (2): relevant but needs updating to today's intent.** This batch keeps the boot ungated and adds only a durable record. Gating the boot is not proposed.
 - **`crypto_universe_refresh_runs`** (B-UNIVERSE-REFRESH-ACTS, migration `2026-11-22-b-universe-refresh-acts.sql`): one row per refresh run (System Manual, "The crypto universe refresh", item 5). Tier 2: read only. Disposition (1).
 - **`getCryptoRecorderRunningSymbols`:** two readers, both counts (`crypto-universe-refresh.ts:268`, `:324`, per Langston). Tier 2. Disposition (1).
-- **Corpora searched:** `RUNNING_ISSUES` `#1072` / `#1018`; the B-UNIVERSE-REFRESH-ACTS scope, pre-audit and completion report; the System Manual section above; System Impact Map rows 13/13b. The introducing-commit search (`git log -S`) for the boot log line is **pending** and will be quoted at Step 2.
+- **Corpora searched:** `RUNNING_ISSUES` `#1072` / `#1018`; the B-UNIVERSE-REFRESH-ACTS scope, pre-audit and completion report; the System Manual section above; System Impact Map rows 13/13b. Introducing commits (`git log -S`, not path-limited, at `origin/migration/aws-supabase`): `startCryptoSpotArchiver` first appears in `ce4a7e408` (2026-05-01), subject verbatim *"B74: Passive OHLC + ticker archive pipeline (Equity + Crypto)"*; the boot log line `boot universe fetch` first appears in `3a85372e5` (2026-11-22), *"B-UNIVERSE-REFRESH-ACTS Step 3 P6-P12: the in-app crypto universe refresh, its run record, the cron job, the B74 script deletion"*; `getCryptoRecorderRunningSymbols` also first appears in `3a85372e5`.
 
 ## 6. Documents this batch expects to touch
 
