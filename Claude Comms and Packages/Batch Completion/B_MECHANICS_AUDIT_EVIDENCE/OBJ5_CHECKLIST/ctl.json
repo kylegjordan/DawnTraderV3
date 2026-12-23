@@ -4,6 +4,12 @@
  "head": "8c8b46bf6ca88ab29d0cc719d508b5a646192ded",
  "ts_version": "5.6.3",
  "program_files": 1469,
+ "unmatched_lines": [
+  "NEG4 server/services/rtb-metrics-service.ts"
+ ],
+ "not_in_program": [
+  "scripts/due-alerts.py:1"
+ ],
  "rows": [
   {
    "id": "X1.5",
@@ -92,6 +98,7 @@
    "R4_names": [],
    "R4a": [],
    "R4b": [],
+   "site_this_writes": [],
    "site_assigns_this_field": false,
    "R5": [
     {
@@ -244,6 +251,7 @@
     }
    ],
    "R4b": [],
+   "site_this_writes": [],
    "site_assigns_this_field": false,
    "R5": [
     {
@@ -442,6 +450,7 @@
     }
    ],
    "R4b": [],
+   "site_this_writes": [],
    "site_assigns_this_field": false,
    "R5": [
     {
@@ -848,10 +857,174 @@
      "in_try": "none to function boundary"
     }
    ],
-   "R4_names": [],
-   "R4a": [],
-   "R4b": [],
-   "site_assigns_this_field": false,
+   "R4_names": [
+    "this.stats"
+   ],
+   "R4a": [
+    {
+     "at": "server/services/rtb-metrics-service.ts:246",
+     "name": "this.stats",
+     "stmt": "this.stats.openFailedByStage[stage] = (this.stats.openFailedByStage[stage] || 0) + 1;"
+    },
+    {
+     "at": "server/services/rtb-metrics-service.ts:246",
+     "name": "this.stats",
+     "stmt": "this.stats.openFailedByStage[stage] = (this.stats.openFailedByStage[stage] || 0) + 1;"
+    }
+   ],
+   "R4b": [
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:142",
+     "write": true,
+     "test": false,
+     "stmt": "class RtbMetricsService { private static instance: RtbMetricsService; private stats: RtbStats = { attemptsTota"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:181",
+     "write": false,
+     "test": false,
+     "stmt": "this.stats.blockedByReason[reason] = 0;"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:188",
+     "write": false,
+     "test": false,
+     "stmt": "this.stats.openFailedByStage[stage] = 0;"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:204",
+     "write": false,
+     "test": false,
+     "stmt": "this.stats.attemptsTotal++;"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:222",
+     "write": false,
+     "test": false,
+     "stmt": "this.stats.openedTotal++;"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:272",
+     "write": false,
+     "test": false,
+     "stmt": "this.stats.validateSkippedTotal++;"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:274",
+     "write": false,
+     "test": false,
+     "stmt": "this.stats.validateSkippedByReason[key] = (this.stats.validateSkippedByReason[key] || 0) + 1;"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:274",
+     "write": false,
+     "test": false,
+     "stmt": "this.stats.validateSkippedByReason[key] = (this.stats.validateSkippedByReason[key] || 0) + 1;"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:275",
+     "write": false,
+     "test": false,
+     "stmt": "console.warn(`[P19-B8.5][VALIDATE_SKIPPED] symbol=${symbol} reason=${reason} total=${this.stats.validateSkippe"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:283",
+     "write": false,
+     "test": false,
+     "stmt": "this.stats.blockedTotal++;"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:286",
+     "write": false,
+     "test": false,
+     "stmt": "this.stats.blockedByReason[normalizedReason] = (this.stats.blockedByReason[normalizedReason] || 0) + 1;"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:286",
+     "write": false,
+     "test": false,
+     "stmt": "this.stats.blockedByReason[normalizedReason] = (this.stats.blockedByReason[normalizedReason] || 0) + 1;"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:514",
+     "write": false,
+     "test": false,
+     "stmt": "return { ...this.stats };"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:553",
+     "write": false,
+     "test": false,
+     "stmt": "const { attemptsTotal, openedTotal, blockedTotal, openFailedTotal } = this.stats;"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:561",
+     "write": false,
+     "test": false,
+     "stmt": "const reasonSum = Object.values(this.stats.blockedByReason).reduce((a, b) => a + b, 0);"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:568",
+     "write": false,
+     "test": false,
+     "stmt": "return { timestamp: new Date().toISOString(), sessionStart: this.stats.sessionStart.toISOString(), totals: { a"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:575",
+     "write": false,
+     "test": false,
+     "stmt": "return { timestamp: new Date().toISOString(), sessionStart: this.stats.sessionStart.toISOString(), totals: { a"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:576",
+     "write": false,
+     "test": false,
+     "stmt": "return { timestamp: new Date().toISOString(), sessionStart: this.stats.sessionStart.toISOString(), totals: { a"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:601",
+     "write": true,
+     "test": false,
+     "stmt": "this.stats = { attemptsTotal: 0, openedTotal: 0, blockedTotal: 0, blockedByReason: {} as Record<RtbBlockReason"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:617",
+     "write": false,
+     "test": false,
+     "stmt": "console.log(`[8.8.3-I2][RTB_METRICS_RESET] Session reset at ${this.stats.sessionStart.toISOString()}`);"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:657",
+     "write": false,
+     "test": false,
+     "stmt": "const { attemptsTotal, openedTotal, blockedTotal, openFailedTotal, blockedByReason, openFailedByStage } = this"
+    }
+   ],
+   "site_this_writes": [
+    "this.stats ++ @ server/services/rtb-metrics-service.ts:245"
+   ],
+   "site_assigns_this_field": true,
    "R5": [
     {
      "at": "server/services/rtb-metrics-service.ts:261",
@@ -871,6 +1044,511 @@
    "site": "server/services/rtb-metrics-service.ts:999999",
    "pin": "8c8b46bf6ca88ab29d0cc719d508b5a646192ded",
    "could_not_enumerate": "line past end of file"
+  },
+  {
+   "id": "POS4",
+   "site": "server/services/market-context-engine.ts:1533",
+   "pin": "8c8b46bf6ca88ab29d0cc719d508b5a646192ded",
+   "function": "computeContext @ server/services/market-context-engine.ts:1243",
+   "site_text": "this.cycleCounter += 1;",
+   "R1": [],
+   "R2": [],
+   "R2_site_itself": [],
+   "R3": [
+    {
+     "at": "server/services/vts-runner.ts:1680",
+     "how": "value used",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/vts-runner.ts:5875",
+     "how": "value used",
+     "test": false,
+     "in_try": "try server/services/vts-runner.ts:5813, catch server/services/vts-runner.ts:6394"
+    },
+    {
+     "at": "server/services/signal-orchestrator.ts:2585",
+     "how": "value used",
+     "test": false,
+     "in_try": "try server/services/signal-orchestrator.ts:2546, catch server/services/signal-orchestrator.ts:2746"
+    },
+    {
+     "at": "server/services/signal-orchestrator.ts:2889",
+     "how": "value used",
+     "test": false,
+     "in_try": "try server/services/signal-orchestrator.ts:2806, catch server/services/signal-orchestrator.ts:3781"
+    },
+    {
+     "at": "server/asset_classes/xstock_spot/eval-cycle.ts:416",
+     "how": "value used",
+     "test": false,
+     "in_try": "try server/asset_classes/xstock_spot/eval-cycle.ts:415, catch server/asset_classes/xstock_spot/eval-cycle.ts:417"
+    },
+    {
+     "at": "server/tests/unit/b79-0n-mce-required-assetclass.test.ts:59",
+     "how": "returned to its caller",
+     "test": true,
+     "in_try": "none to function boundary"
+    }
+   ],
+   "R4_names": [
+    "this.cycleCounter"
+   ],
+   "R4a": [
+    {
+     "at": "server/services/market-context-engine.ts:1535",
+     "name": "this.cycleCounter",
+     "stmt": "emitMceTelemetry({ cycleId: this.cycleCounter, symbol, dbsScore: directionalBias.score, dbsCategory: direction"
+    }
+   ],
+   "R4b": [
+    {
+     "prop": "cycleCounter",
+     "at": "server/services/market-context-engine.ts:195",
+     "write": true,
+     "test": false,
+     "stmt": "export class MarketContextEngine { /** Keyed by assetSymbolKey(assetClass, symbol) — B-SYMBOL-CLASS-IDENTITY P"
+    }
+   ],
+   "site_this_writes": [
+    "this.cycleCounter += @ server/services/market-context-engine.ts:1533"
+   ],
+   "site_assigns_this_field": true,
+   "R5": [
+    {
+     "at": "server/services/market-context-engine.ts:1602",
+     "kind": "return",
+     "text": "return context;"
+    },
+    {
+     "at": "server/services/market-context-engine.ts:1603",
+     "kind": "fallthrough to function end",
+     "text": ""
+    }
+   ]
+  },
+  {
+   "id": "POS5",
+   "site": "server/services/rtb-metrics-service.ts:246",
+   "pin": "8c8b46bf6ca88ab29d0cc719d508b5a646192ded",
+   "function": "recordOpenFailed @ server/services/rtb-metrics-service.ts:244",
+   "site_text": "this.stats.openFailedByStage[stage] = (this.stats.openFailedByStage[stage] || 0) + 1;",
+   "R1": [],
+   "R2": [],
+   "R2_site_itself": [],
+   "R3": [
+    {
+     "at": "server/services/active-execution-engine.ts:2974",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:2992",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:7783",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:7794",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:7809",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:7897",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:7989",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8032",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8044",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8059",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8084",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8122",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8185",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8205",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8254",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8267",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8294",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8330",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8335",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8341",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8355",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8445",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8466",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8562",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8631",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "try server/services/active-execution-engine.ts:8578, catch server/services/active-execution-engine.ts:9161"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8678",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "try server/services/active-execution-engine.ts:8578, catch server/services/active-execution-engine.ts:9161"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:8940",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "try server/services/active-execution-engine.ts:8578, catch server/services/active-execution-engine.ts:9161"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:9172",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:9351",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "try server/services/active-execution-engine.ts:9282, catch server/services/active-execution-engine.ts:9509"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:9472",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "try server/services/active-execution-engine.ts:9282, catch server/services/active-execution-engine.ts:9509"
+    },
+    {
+     "at": "server/services/active-execution-engine.ts:9514",
+     "how": "bare (not awaited, result dropped)",
+     "test": false,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/b-entry-consumption-freshness.test.ts:204",
+     "how": "bare (not awaited, result dropped)",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/b-entry-distance-guard.test.ts:139",
+     "how": "bare (not awaited, result dropped)",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/b-entry-gate.test.ts:212",
+     "how": "bare (not awaited, result dropped)",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/p19-b6-5e-open-failed-invariant.test.ts:20",
+     "how": "bare (not awaited, result dropped)",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/p19-b6-5e-open-failed-invariant.test.ts:31",
+     "how": "bare (not awaited, result dropped)",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/p19-b6-5e-open-failed-invariant.test.ts:52",
+     "how": "bare (not awaited, result dropped)",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/p19-b6-5e-open-failed-invariant.test.ts:54",
+     "how": "bare (not awaited, result dropped)",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/p19-b6-5e-open-failed-invariant.test.ts:70",
+     "how": "bare (not awaited, result dropped)",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/p19-b6-5e-open-failed-invariant.test.ts:80",
+     "how": "bare (not awaited, result dropped)",
+     "test": true,
+     "in_try": "none to function boundary"
+    },
+    {
+     "at": "server/tests/unit/p19-b6-5e-open-failed-invariant.test.ts:91",
+     "how": "bare (not awaited, result dropped)",
+     "test": true,
+     "in_try": "none to function boundary"
+    }
+   ],
+   "R4_names": [
+    "this.stats"
+   ],
+   "R4a": [],
+   "R4b": [
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:142",
+     "write": true,
+     "test": false,
+     "stmt": "class RtbMetricsService { private static instance: RtbMetricsService; private stats: RtbStats = { attemptsTota"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:181",
+     "write": false,
+     "test": false,
+     "stmt": "this.stats.blockedByReason[reason] = 0;"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:188",
+     "write": false,
+     "test": false,
+     "stmt": "this.stats.openFailedByStage[stage] = 0;"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:204",
+     "write": false,
+     "test": false,
+     "stmt": "this.stats.attemptsTotal++;"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:222",
+     "write": false,
+     "test": false,
+     "stmt": "this.stats.openedTotal++;"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:272",
+     "write": false,
+     "test": false,
+     "stmt": "this.stats.validateSkippedTotal++;"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:274",
+     "write": false,
+     "test": false,
+     "stmt": "this.stats.validateSkippedByReason[key] = (this.stats.validateSkippedByReason[key] || 0) + 1;"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:274",
+     "write": false,
+     "test": false,
+     "stmt": "this.stats.validateSkippedByReason[key] = (this.stats.validateSkippedByReason[key] || 0) + 1;"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:275",
+     "write": false,
+     "test": false,
+     "stmt": "console.warn(`[P19-B8.5][VALIDATE_SKIPPED] symbol=${symbol} reason=${reason} total=${this.stats.validateSkippe"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:283",
+     "write": false,
+     "test": false,
+     "stmt": "this.stats.blockedTotal++;"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:286",
+     "write": false,
+     "test": false,
+     "stmt": "this.stats.blockedByReason[normalizedReason] = (this.stats.blockedByReason[normalizedReason] || 0) + 1;"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:286",
+     "write": false,
+     "test": false,
+     "stmt": "this.stats.blockedByReason[normalizedReason] = (this.stats.blockedByReason[normalizedReason] || 0) + 1;"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:514",
+     "write": false,
+     "test": false,
+     "stmt": "return { ...this.stats };"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:553",
+     "write": false,
+     "test": false,
+     "stmt": "const { attemptsTotal, openedTotal, blockedTotal, openFailedTotal } = this.stats;"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:561",
+     "write": false,
+     "test": false,
+     "stmt": "const reasonSum = Object.values(this.stats.blockedByReason).reduce((a, b) => a + b, 0);"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:568",
+     "write": false,
+     "test": false,
+     "stmt": "return { timestamp: new Date().toISOString(), sessionStart: this.stats.sessionStart.toISOString(), totals: { a"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:575",
+     "write": false,
+     "test": false,
+     "stmt": "return { timestamp: new Date().toISOString(), sessionStart: this.stats.sessionStart.toISOString(), totals: { a"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:576",
+     "write": false,
+     "test": false,
+     "stmt": "return { timestamp: new Date().toISOString(), sessionStart: this.stats.sessionStart.toISOString(), totals: { a"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:601",
+     "write": true,
+     "test": false,
+     "stmt": "this.stats = { attemptsTotal: 0, openedTotal: 0, blockedTotal: 0, blockedByReason: {} as Record<RtbBlockReason"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:617",
+     "write": false,
+     "test": false,
+     "stmt": "console.log(`[8.8.3-I2][RTB_METRICS_RESET] Session reset at ${this.stats.sessionStart.toISOString()}`);"
+    },
+    {
+     "prop": "stats",
+     "at": "server/services/rtb-metrics-service.ts:657",
+     "write": false,
+     "test": false,
+     "stmt": "const { attemptsTotal, openedTotal, blockedTotal, openFailedTotal, blockedByReason, openFailedByStage } = this"
+    }
+   ],
+   "site_this_writes": [
+    "this.stats = @ server/services/rtb-metrics-service.ts:246"
+   ],
+   "site_assigns_this_field": true,
+   "R5": [
+    {
+     "at": "server/services/rtb-metrics-service.ts:261",
+     "kind": "fallthrough to function end",
+     "text": ""
+    }
+   ]
   }
  ]
 }

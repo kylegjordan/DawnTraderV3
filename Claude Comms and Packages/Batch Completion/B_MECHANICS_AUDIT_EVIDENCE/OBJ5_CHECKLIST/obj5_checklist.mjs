@@ -4,6 +4,9 @@
 // Writes <out>.json and <out>.md. Refuses if the checkout HEAD is not --pin. Every checklist is stamped with the pin.
 // R1-R5 are ENUMERATED by the compiler; the reader fills LANDS / SINK / ARM / R6. "enumerated: none to function boundary"
 // is a measured empty list; "COULD NOT ENUMERATE: <why>" is a refusal, never an empty list.
+// r2 (Langston control ruling 2026-12-23 11:14Z): ++/--, compound assignment, delete and a mutating method count as
+// writes; R4b and site_assigns_this_field see a this-field written at any depth (this.a.b = , this.x += , this.x++);
+// sites-file lines that do not parse are named, not dropped; R6 is asked on every sink, not only on R5 arms.
 import { createRequire } from 'node:module';
 import { resolve, relative, join } from 'node:path';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -59,11 +62,23 @@ function innermostTry(n, fn) { let p = n.parent; while (p && p !== fn) { if (ts.
 const tryCell = (sf, n, fn) => { const t = innermostTry(n, fn); return t ? `try ${at(sf, t)}${t.catchClause ? `, catch ${at(sf, t.catchClause)}` : ', no catch (finally only)'}` : 'none to function boundary'; };
 // a "name" is a bare identifier or this.<prop>
 function namesIn(n) { const s = new Set(); const v = (x) => { if (ts.isPropertyAccessExpression(x) && x.expression.kind === ts.SyntaxKind.ThisKeyword) { s.add(`this.${x.name.text}`); return; } if (ts.isIdentifier(x) && !(x.parent && ts.isPropertyAccessExpression(x.parent) && x.parent.name === x)) s.add(x.text); ts.forEachChild(x, v); }; v(n); return s; }
+// the this.<prop> node at the root of a write target: this.a, this.a.b.c and this.a[i] all root at this.a
+const unwrap = (e) => { let x = e; while (ts.isParenthesizedExpression(x) || ts.isNonNullExpression(x) || ts.isAsExpression(x)) x = x.expression; return x; };
+function thisRoot(e) { let x = unwrap(e); while (ts.isPropertyAccessExpression(x) || ts.isElementAccessExpression(x)) { if (x.expression.kind === ts.SyntaxKind.ThisKeyword) return ts.isPropertyAccessExpression(x) ? x : null; x = unwrap(x.expression); } return null; }
+const isIncDec = (x) => (ts.isPrefixUnaryExpression(x) || ts.isPostfixUnaryExpression(x)) && (x.operator === ts.SyntaxKind.PlusPlusToken || x.operator === ts.SyntaxKind.MinusMinusToken);
+const isAssign = (x) => ts.isBinaryExpression(x) && x.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && x.operatorToken.kind <= ts.SyntaxKind.LastAssignment;
+const MUTATORS = new Set(['set', 'push', 'add', 'delete', 'clear', 'splice', 'unshift', 'pop', 'shift', 'sort', 'reverse', 'fill']);
+// every this-field an expression writes: an assignment (any operator), ++/--, delete, or a mutating method on it
+function thisWrites(n) { const out = []; const v = (x) => { let tg = null, how = null;
+  if (isAssign(x)) { tg = x.left; how = x.operatorToken.getText(); } else if (isIncDec(x)) { tg = x.operand; how = x.operator === ts.SyntaxKind.PlusPlusToken ? '++' : '--'; }
+  else if (ts.isDeleteExpression(x)) { tg = x.expression; how = 'delete'; } else if (ts.isCallExpression(x) && ts.isPropertyAccessExpression(x.expression) && MUTATORS.has(x.expression.name.text)) { tg = x.expression.expression; how = `.${x.expression.name.text}()`; }
+  if (tg) { const r = thisRoot(tg); if (r) out.push({ root: r, how }); } ts.forEachChild(x, v); }; v(n); return out; }
 function written(stmt) { // names a statement declares, assigns, or mutates through a method call (x.set/push/...)
   const s = new Set(); const v = (x) => {
     if (ts.isVariableDeclaration(x)) namesIn(x.name).forEach((k) => s.add(k));
     if (ts.isBinaryExpression(x) && x.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && x.operatorToken.kind <= ts.SyntaxKind.LastAssignment) { const l = ts.isElementAccessExpression(x.left) ? x.left.expression : x.left; namesIn(l).forEach((k) => s.add(k)); }
     if (ts.isCallExpression(x) && ts.isPropertyAccessExpression(x.expression)) { const r = x.expression.expression; if (ts.isIdentifier(r)) s.add(r.text); if (ts.isPropertyAccessExpression(r) && r.expression.kind === ts.SyntaxKind.ThisKeyword) s.add(`this.${r.name.text}`); }
+    if (isIncDec(x) || ts.isDeleteExpression(x)) { const o = unwrap(isIncDec(x) ? x.operand : x.expression); namesIn(ts.isElementAccessExpression(o) ? o.expression : o).forEach((k) => s.add(k)); }
     if (ts.isForOfStatement(x) || ts.isForInStatement(x)) namesIn(x.initializer).forEach((k) => s.add(k));
     ts.forEachChild(x, v); }; v(stmt); return s; }
 const isAwaitish = (x) => ts.isAwaitExpression(x) || ts.isThrowStatement(x);
@@ -98,10 +113,12 @@ function checklist(id, path, line) {
   const assigns = written(site); const branch = new Set(); if (ts.isIfStatement(site) || ts.isWhileStatement(site)) namesIn(site.expression).forEach((k) => branch.add(k));
   const watch = new Set([...assigns, ...branch]); out.R4_names = [...watch];
   out.R4a = all.filter((x) => x.getStart(sf) >= S1 && ((ts.isIdentifier(x) && watch.has(x.text) && !(x.parent && ts.isPropertyAccessExpression(x.parent) && x.parent.name === x)) || (ts.isPropertyAccessExpression(x) && x.expression.kind === ts.SyntaxKind.ThisKeyword && watch.has(`this.${x.name.text}`)))).map((x) => ({ at: at(sf, x), name: x.getText(sf), stmt: txt(sf, stmtOf(x)) }));
-  // R4b: find-all-references on each this.<prop> the site ASSIGNS (reads outside this function)
-  out.R4b = []; const v = (x) => { if (ts.isBinaryExpression(x) && x.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isPropertyAccessExpression(x.left) && x.left.expression.kind === ts.SyntaxKind.ThisKeyword) { let gs = []; try { gs = ls.findReferences(sf.fileName, x.left.name.getStart(sf)) || []; } catch (e) { out.R4b.push({ prop: x.left.name.text, could_not_enumerate: String(e.message).slice(0, 60) }); }
-      for (const g of gs) for (const r of g.references) { const rsf = program.getSourceFile(r.fileName); if (!rsf) continue; const rn = nodeAt(rsf, r.textSpan.start); if (enclosingFn(rn) === fn) continue; out.R4b.push({ prop: x.left.name.text, at: `${rel(r.fileName)}:${lineOf(rsf, r.textSpan.start)}`, write: !!r.isWriteAccess, stmt: txt(rsf, stmtOf(rn)) }); } } ts.forEachChild(x, v); }; v(site);
-  out.site_assigns_this_field = out.R4b.length > 0 || [...assigns].some((k) => k.startsWith('this.'));
+  // R4b: find-all-references on each this.<prop> the site WRITES, at any depth (reads and writes outside this function)
+  out.R4b = []; out.site_this_writes = []; const seenProp = new Set();
+  for (const w of thisWrites(site)) { const prop = w.root.name.text; out.site_this_writes.push(`this.${prop} ${w.how} @ ${at(sf, w.root)}`); if (seenProp.has(prop)) continue; seenProp.add(prop);
+    let gs = []; try { gs = ls.findReferences(sf.fileName, w.root.name.getStart(sf)) || []; } catch (e) { out.R4b.push({ prop, could_not_enumerate: String(e.message).slice(0, 60) }); }
+    for (const g of gs) for (const r of g.references) { if (r.isDefinition) continue; const rsf = program.getSourceFile(r.fileName); if (!rsf) continue; const rn = nodeAt(rsf, r.textSpan.start); if (enclosingFn(rn) === fn) continue; out.R4b.push({ prop, at: `${rel(r.fileName)}:${lineOf(rsf, r.textSpan.start)}`, write: !!r.isWriteAccess, test: isTest(rel(r.fileName)), stmt: txt(rsf, stmtOf(rn)) }); } }
+  out.site_assigns_this_field = out.site_this_writes.length > 0 || [...assigns].some((k) => k.startsWith('this.'));
   // R5: every exit reachable after the site in this function, plus fallthrough
   out.R5 = all.filter((x) => exitKind(x) && x.getStart(sf) >= S0).map((x) => ({ at: at(sf, x), kind: exitKind(x), text: txt(sf, x) }));
   out.R5.push({ at: `${rel(sf.fileName)}:${lineOf(sf, fn.body.getEnd())}`, kind: 'fallthrough to function end', text: '' });
@@ -110,14 +127,17 @@ function checklist(id, path, line) {
 const cell = (list, f) => (Array.isArray(list) ? (list.length ? list.map(f).join('\n') : '  - enumerated: none to function boundary') : `  - COULD NOT ENUMERATE: ${list.could_not_enumerate}`);
 const md = (c) => c.could_not_enumerate ? `## ${c.id} ${c.site}\nPIN ${c.pin}\nCOULD NOT ENUMERATE: ${c.could_not_enumerate}\n` : [
   `## ${c.id} ${c.site}`, `PIN ${c.pin} · function ${c.function}`, `site: \`${c.site_text}\``,
-  `**R1 upstream throw** (awaits/throws producing the site's inputs; reader: where each throw lands, its first sink)`, cell(c.R1, (x) => `  - ${x.at} \`${x.text}\` → ${x.lands} · LANDS: ___ · SINK: ___`),
-  `**R2 unguarded stretch** (every await/throw after the site; reader: same)`, cell(c.R2, (x) => `  - ${x.at} \`${x.text}\` → ${x.lands} · LANDS: ___ · SINK: ___`),
+  `**R1 upstream throw** (awaits/throws producing the site's inputs; reader: where each throw lands, its first sink)`, cell(c.R1, (x) => `  - ${x.at} \`${x.text}\` → ${x.lands} · LANDS: ___ · SINK: ___ · R6: ___`),
+  `**R2 unguarded stretch** (every await/throw after the site; reader: same)`, cell(c.R2, (x) => `  - ${x.at} \`${x.text}\` → ${x.lands} · LANDS: ___ · SINK: ___ · R6: ___`),
   `**R3 caller handling** (reader: where the function's rejection lands, per caller)`, cell(c.R3, (x) => `  - ${x.at} ${x.how}${x.test ? ' [test]' : ''} · ${x.in_try} · LANDS: ___`),
-  `**R4a forward reads** of ${c.R4_names.length ? c.R4_names.join(', ') : '(the site assigns and branches on no name)'} (reader: arm changed, first sink)`, cell(c.R4a, (x) => `  - ${x.at} \`${x.stmt}\` · ARM: ___ · SINK: ___`),
-  `**R4b this-field reads outside the function**`, cell(c.R4b, (x) => x.could_not_enumerate ? `  - ${x.prop}: COULD NOT ENUMERATE ${x.could_not_enumerate}` : `  - ${x.prop} ${x.write ? 'write' : 'read'} ${x.at} \`${x.stmt}\` · ARM: ___ · SINK: ___`),
-  `**R5 exits after the site** (one arm per exit) · **R6** per arm: SINK OBSERVABLE row / counter / log / nothing`, cell(c.R5, (x) => `  - ${x.at} ${x.kind} \`${x.text}\` · ARM: ___ · R6: ___`), ''].join('\n');
+  `**R4a forward reads** of ${c.R4_names.length ? c.R4_names.join(', ') : '(the site assigns and branches on no name)'} (reader: arm changed, first sink)`, cell(c.R4a, (x) => `  - ${x.at} \`${x.stmt}\` · ARM: ___ · SINK: ___ · R6: ___`),
+  `**R4b this-field uses outside the function** of ${c.site_this_writes.length ? c.site_this_writes.join(', ') : '(the site writes no this-field)'}`, cell(c.R4b, (x) => x.could_not_enumerate ? `  - ${x.prop}: COULD NOT ENUMERATE ${x.could_not_enumerate}` : `  - ${x.prop} ${x.write ? 'write' : 'read'} ${x.at}${x.test ? ' [test]' : ''} \`${x.stmt}\` · ARM: ___ · SINK: ___ · R6: ___`),
+  `**R5 exits after the site** (textual position after the site, not reachability; one arm per exit) · **R6** on every arm and every sink above: SINK OBSERVABLE row / counter / log / nothing`, cell(c.R5, (x) => `  - ${x.at} ${x.kind} \`${x.text}\` · ARM: ___ · R6: ___`), ''].join('\n');
 const rows = [];
-for (const raw of readFileSync(sitesFile, 'utf8').split(/\r?\n/)) { const m = raw.trim().match(/^(\S+)\s+(\S+):(\d+)$/); if (m) rows.push(checklist(m[1], m[2], Number(m[3]))); }
-writeFileSync(outFile, JSON.stringify({ tool: 'obj5_checklist.mjs', pin: PIN, head: HEAD, ts_version: ts.version, program_files: files.length, rows }, null, 1));
-writeFileSync(outFile.replace(/\.json$/, '.md'), `# OBJ-5 checklists · PIN ${PIN} · TS ${ts.version} · program ${files.length} files\n\n` + rows.map(md).join('\n'));
-console.log(`pin ${PIN} rows ${rows.length} could_not_enumerate ${rows.filter((r) => r.could_not_enumerate).length}`);
+const unmatched = [];
+for (const raw of readFileSync(sitesFile, 'utf8').split(/\r?\n/)) { const s = raw.trim(); if (!s || s.startsWith('#')) continue; const m = s.match(/^(\S+)\s+(\S+):(\d+)$/); if (m) rows.push(checklist(m[1], m[2], Number(m[3]))); else unmatched.push(s); }
+const notInProgram = rows.filter((r) => r.could_not_enumerate === 'file not in the program').map((r) => r.site);
+writeFileSync(outFile, JSON.stringify({ tool: 'obj5_checklist.mjs', pin: PIN, head: HEAD, ts_version: ts.version, program_files: files.length, unmatched_lines: unmatched, not_in_program: notInProgram, rows }, null, 1));
+writeFileSync(outFile.replace(/\.json$/, '.md'), `# OBJ-5 checklists · PIN ${PIN} · TS ${ts.version} · program ${files.length} files · rows ${rows.length} · unmatched sites-file lines ${unmatched.length}${unmatched.length ? ': ' + unmatched.join(' | ') : ''} · not in the program ${notInProgram.length}${notInProgram.length ? ': ' + notInProgram.join(', ') : ''}\n\n` + rows.map(md).join('\n'));
+console.log(`pin ${PIN} rows ${rows.length} could_not_enumerate ${rows.filter((r) => r.could_not_enumerate).length} unmatched_lines ${unmatched.length} not_in_program ${notInProgram.length}`);
+for (const u of unmatched) console.log(`UNMATCHED sites-file line: ${u}`);

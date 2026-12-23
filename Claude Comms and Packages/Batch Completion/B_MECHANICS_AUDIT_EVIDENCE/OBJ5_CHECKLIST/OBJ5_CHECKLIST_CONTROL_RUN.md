@@ -1,4 +1,4 @@
-# B-MECHANICS-AUDIT OBJ-5: checklist method r1, control run (2026-12-23)
+# B-MECHANICS-AUDIT OBJ-5: checklist method r1, control run (r1, then r2 below) (2026-12-23)
 
 **Object:** `obj5_checklist.mjs`, the tool that lists R1-R5 for each site under the OBJ-5 checklist method r1 (`Langston Design Asks/B_MECHANICS_AUDIT_OBJ5_METHOD_r1.md`, ruled admissible with conditions in Discord `1585202838101819475`). This run is condition (1), the positive control before the RULED-stratum run.
 **Run:** `node obj5_checklist.mjs --root pin101m --pin 8c8b46bf6ca88ab29d0cc719d508b5a646192ded --sites ctl_sites.txt --out ctl.json`. TypeScript 5.6.3; program 1,469 files, the same set as the OBJ-4 walk. The tool checks the checkout's HEAD equals `--pin` and refuses if not. Output `ctl.json` and `ctl.md`, both stamped with the pin; 23 s.
@@ -25,3 +25,34 @@ scanner.ts `9f782ab6467d` · ready_to_buy_service.ts `823c9559f255` · active-ex
 So his lines and this run's lines are the same lines.
 
 **Result: 4 of 4 positive controls found, 3 of 3 negative controls behave as the method requires. The RULED-stratum run can go ahead once Langston clears this control.**
+
+
+---
+
+## r2 (2026-12-23): Langston NOT CLEARED, tool repaired, control re-run
+
+**Langston (Discord, 2026-12-23 11:14Z): CONTROL NOT CLEARED.** The four positive lines and the pin held (he re-read them from `ctl.json` and the source, and re-rendered `ctl.md` byte-identical through the tool). The blocker was in NEG1: `this.stats.openFailedTotal++;` is a counter on a `this.` field, read outside the function at `:514`, `:553-558` (the I3 invariant check) and `:573`, and r1 reported the site as assigning nothing (`R4_names` empty, R4b none, `site_assigns_this_field: false`). Causes he cited: `written()` had no arm for `++`/`--`; R4b took only a one-level `this.prop =`, so `this.a.b = …`, `this.x += 1` and `this.x++` were invisible; and `site_assigns_this_field` inherited both. R4b had also returned 0 entries at 4 of 4 resolved sites, so it had never been shown able to list anything. Two further fixes he asked for: name any sites-file line that does not parse (r1 dropped it silently), and ask R6 on every sink, not only on R5 arms (r1: 34 `R6` against 56 `SINK`).
+
+**What changed in `obj5_checklist.mjs` (r2):**
+- `written()` counts `++`/`--` and `delete` as writes, alongside every assignment operator and a method call on the name.
+- New `thisWrites()`: a write to a `this.` field at any depth (`this.a = `, `this.a.b.c = `, `this.a[k] = `, `this.a += `, `this.a++`, `delete this.a.b`, or a mutating method `set/push/add/delete/clear/splice/unshift/pop/shift/sort/reverse/fill` on it) roots at `this.<a>`. R4b runs find-all-references on each root field once, lists every use outside the function (declarations from the language service's definition entry are skipped, test files are marked), and prints the writes it found (`site_this_writes`). `site_assigns_this_field` is true when any such write exists, even if R4b finds no outside use.
+- A sites-file line that does not match `ID path:line` is printed as `UNMATCHED sites-file line: …` and recorded in `unmatched_lines`; sites the program does not hold are listed in `not_in_program`. Both appear in the console line and the `.md` header, with `rows N`.
+- `R6: ___` is asked on every R1, R2, R4a and R4b sink as well as every R5 arm.
+
+**Run:** same command, same pin `8c8b46bf6ca88ab29d0cc719d508b5a646192ded`, TypeScript 5.6.3, program 1,469 files; console `pin 8c8b46bf6… rows 8 could_not_enumerate 2 unmatched_lines 1 not_in_program 1`. Three controls were added to `ctl_sites.txt`.
+
+| control | expected | result |
+|---|---|---|
+| X1.5, C4.8, C9.1 (r1 positives) | unchanged | unchanged: R1 12 / R2 0; R2 5, R3 10, R4a 8; R2 25, R4a 6. The four known lines still found |
+| **NEG1** `rtb-metrics-service.ts:245` (now R4b's positive control) | `R4_names` holds `this.stats`; R4b lists `:514`, `:553` and the snapshot reads | `R4_names ['this.stats']`; `site_this_writes ['this.stats ++ @ :245']`; `site_assigns_this_field: true`; **R4b 21 entries**, including `:514` `return { ...this.stats }`, `:553` the destructure that feeds the I3 check (`:573` reads the local `openFailedTotal` it binds, so `:553` is the field read), `:561`, `:568`, `:575-576`, `:601` (the reset write), `:617`, `:657`. R1 0, R2 0 as before |
+| **POS4** `market-context-engine.ts:1533` `this.cycleCounter += 1;` (compound assignment) | written; R4b lists the field outside `computeContext` | `site_this_writes ['this.cycleCounter += @ :1533']`; R4b 1: `:195`, the field declaration with its initializer (write). Its other use, `:1535`, is inside the same function and appears in R4a instead (R4a 1) |
+| **POS5** `rtb-metrics-service.ts:246` `this.stats.openFailedByStage[stage] = …` (a write two levels down) | roots at `this.stats` | `site_this_writes ['this.stats = @ :246']`; R4b 21, the same field uses as NEG1 |
+| NEG2, NEG3 | COULD NOT ENUMERATE | unchanged; NEG2 also listed under `not_in_program` |
+| **NEG4** a line with no `:line` | named, not dropped | `UNMATCHED sites-file line: NEG4 server/services/rtb-metrics-service.ts`; `rows 8` (9 lines, 1 unmatched) |
+| R6 coverage | an `R6` slot on every sink | `ctl.md` now has an `R6: ___` on every line that has a `SINK: ___`, and on every R5 arm |
+
+**How to read R5 (Langston, stated as the reading, not a defect):** R5 lists exits by textual position after the site, not by reachability. An exit earlier in an enclosing loop body, which the site reaches on the next iteration, is not listed (X1.5's `continue`s at `scanner.ts:849-924`). R5 answers "the arms of this site's effect"; a one-arm R5 is not a claim about the function's exits.
+
+**For the RULED-stratum run:** the run record quotes the console line (`rows 123`, `unmatched_lines`, `not_in_program`), and every unmatched line and every site outside `server/`/`shared/` is named there.
+
+**Result r2: the r1 positives hold; R4b has three positive controls that list field uses (NEG1, POS4, POS5); the malformed-line and not-in-program cases are named; R6 is asked on every sink. Put to Langston for clearance.**
