@@ -1,5 +1,7 @@
 # B-CONVERSATION-INDEX — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
 
+**Status r3 (2026-12-23 22:4xZ):** Langston returned CHANGES-NEEDED (14 named, C-1…C-14) then PROCEED on r2 (`1585422845981368503`). Each change is folded in place in A61–A64 and plan items 6–9, tagged `(C-n)`. No new batch, plan row or Kyle slot (his §13 ruling).
+
 **Status r2 (2026-12-23, INFRA Claude; reviewer Langston):** the 11-28 checkpoint below stands. r2 adds A61–A64 and plan items 6–9 under PM Claude's 21:57Z order, and folds in Coltrane's two acceptance controls from his 11-28 09:39:59Z PASS. Agreed sources now: crew conversations (Claude and Codex), governance and historical documents, and commit messages (KD-88, KD-102). Reviewer histories are OFF by setting. Legacy ChatGPT is unchanged and its route is still open (A30).
 
 **Status:** Step 2 checkpoint, 2026-11-28. Owner INFRA Codex. Approved scope `4631ed0fb9a56c48bf9aae9dabeca8cd6b73e504`. A1–A4 retain the opening checks and benchmark pin at `7cc114ea11b9e854898809232b136932f0502ea4`. A5–A11 use shared `dda235747c4d18ca2f3854b4251d351687b6281a` for the repository census, verification windows, access routes, Crew Switch verification plan and bounded document disposition. A12 reconciles the evidence with the five approved objectives. A13–A29 cover the immediate System Manual and PM documents, Batch Completion, Change Lists, Scope Files, the standalone System Manual sections, the B-NEW-42 audit report, the directive archive, six PM decision records, three archived governance documents, project instructions, original workflow wording, the later workflow reconciliation, seven dated PM reviews, four crew handover sheets and six KD-73 and KD-74 slot checks, and three proposal-to-decision comparisons. A30 records each outstanding history route and its proposed completeness checks. A31 compares the two TEC Prime Boot proposals and their amended placement. A32 compares the Transcript Archive placement with the shipped coverage. A33 traces one Infra slot check to three distinct placements. A34 verifies the Deploy Window Guard sequence and adoption evidence. A35 links the Infra tooling consensus to the approved after-live placement. A36 verifies the KD-44 review-quality condition and the later observation evidence. A37–A41 trace KD-57, KD-60, KD-69, KD-78 and KD-81 to their applied records and later evidence. A42 traces Conversation Index placement and source authority under KD-88 and its amendments. A43 verifies the KD-90 Birth Cap proposal, the applied queue and the dated closeout. A44 verifies KD-94’s two outage placements and the separate open policy question. A45 verifies the KD-96 interruption, the recorded return to Birth Cap and the limits of the database-tool close. A46 verifies the KD-97 transfer, classifier evidence and later storage-writer timeout. A47 distinguishes KD-100’s three approvals, the later map placement and the verified outcomes. A48 verifies the KD-101 proposal, applied queue, structural-map evidence and separate helper-retirement outcome. A49 verifies the KD-102 source expansion, preserved placement, source boundaries and unscored retrieval choice. A50 checks the separate KD-104 and KD-105 recorder proposals, placements and evidence. A51 verifies KD-109's conditional placement and distinct automatic and handwritten marker counts. A52 verifies KD-110's narrow enum alignment, staging evidence and after-live remainder. A53 verifies KD-111's schedule change, KD-127's accepted display effect and the distinct after-live removal. A54 verifies KD-114's queue boundary and the coverage of two replay and collection gaps. A55 verifies KD-115's two-item tooling exception and separately recorded results. A56 verifies the operator-alert cleanup, KD-126's proof exception and KD-117's separate after-live user-link census. A57 verifies KD-122’s sprint placement, future acceptance criteria and separate live integration. A58 verifies KD-123’s watchdog safeguard and the stage proof that still gates paper exit notifications. A59 completes the linked slot-check screen with KD-30, KD-33 and KD-41, tracing the confidence capture hold, audit and repair. A60 defines the repository review handoff and names the evidence still due for each remaining source route. The seven immediate A7 roots have an initial document-level screening. Other eligible repository populations, passage admission, the older ChatGPT route and all five Codex full-history routes remain open.
@@ -13,6 +15,14 @@
 **PREVIOUSLY STATED (scope, A1, A12):** reviewer histories excluded until Kyle gives separate permission. **NOW:** written in as optional class 6, OFF by one setting (A62). **REASON:** PM Claude, 2026-12-23 21:57Z: Kyle's answer should change a setting, not the design.
 
 **PREVIOUSLY STATED (A12, OBJ-2):** check result text, metadata and diagnostics for restricted data. **NOW:** a planted-secret gate (A63) runs before anything real is indexed and before every publish. **REASON:** PM Claude 21:57Z and Coltrane control (b), 2026-11-28.
+
+**PREVIOUSLY STATED (r2):** Langston 10,686 files, 5,583,087,308 B. **NOW (r3, 2026-12-23T22:33:16Z, (C-12)):**
+- **Predicate:** regular files named `*.jsonl`, recursive, all subfolders.
+- **Langston:** 10,695 files, 5,592,847,417 B, mtime 2026-06-30 to 12-23. All regular files, any name: 13,946 / 5,866,574,435 B.
+- **Under the class-6 folder predicate (A62, (C-13)):** 10,522 files, 5,570,137,816 B included; 173 files, 22,709,601 B excluded.
+- **Coltrane:** 1,620 / 1,346,059,376 B under both predicates. That half is **RULED ON REPORTED FACT** for Langston, who has no read on that tree.
+
+**REASON:** a figure without its predicate is not checkable (C-12), and the tree grew between the two reads.
 
 **PREVIOUSLY STATED:** no size figure for the reviewer histories. **NOW:** Langston 10,686 files, 5,583,087,308 B (2026-06-30 to 12-23); Coltrane 1,620 files, 1,346,059,376 B (09-08 to 12-22). Last 14 days: 551,789,628 B and 149,665,412 B. These are file counts and sizes only; no file was opened. **REASON:** PM asked for the cost for Kyle (receipt `1585415366522314847`).
 
@@ -985,7 +995,7 @@ REVIEWER: claim-only · What states fit the capture decision, queue and historic
 
 ## A61. Codex conversations on the laptop — header census (r2)
 
-**Object:** `C:\Users\kyleg\.codex\sessions\**\*.jsonl` on the laptop, read 2026-12-23 at about 22:15Z. **Population:** 207 files, 5,189,473,538 B. `~/.codex/archived_sessions` does not exist on this laptop (listing refused: no such directory).
+**Object:** `C:\Users\kyleg\.codex\sessions\**\*.jsonl` on the laptop, read 2026-12-23 at about 22:15Z. **Population:** 207 files, 5,189,473,538 B. **Predicate (C-12):** regular files named `*.jsonl`, recursive. `~/.codex/archived_sessions` does not exist on this laptop (listing refused: no such directory).
 
 **Header read.** Only the first line of each file was parsed: 207 of 207 are type `session_meta`, 0 unparseable. The project is the last folder name of `payload.cwd`.
 
@@ -1025,16 +1035,21 @@ REVIEWER: claim-only · What states fit the capture decision, queue and historic
 
 **While OFF:**
 - **The class-6 collector is never constructed.** No code path opens, lists, stats or fetches anything under `/home/langston/.claude/projects` or `/home/coltrane/.codex/sessions`, locally or over SSH.
+- **Folder predicate (C-13).** Langston's root is a mixed tree, so class 6 takes a folder predicate modelled on `dt_archive.dt_folder_class` (`dt_archive.py:198`), never the whole root. Measured 22:33:16Z, `*.jsonl` counts:
+  - **include** `-home-langston` (9,538 files / 5,507,652,741 B), `-srv-alert-lane` (981 / 61,507,384) and `-home-langston-scratch-inv-*-task-worker-*` (now 3 / 977,691);
+  - **exclude, logged with reason as not-yet-attributed:** `-root` (148 / 13,897,026) and `-tmp` (25 / 8,812,575).
+  Any folder matching neither list is excluded and named in the receipt. Coltrane's `sessions` tree is date-foldered and taken whole.
 - **The coverage line printed by the build and the search command says:** `class 6 reviewer histories: OFF (setting) — 0 files opened`.
 
-**The proof (a test, judged by exit code):**
-1. With the setting OFF, point the class-6 paths at a fixture directory of planted-secret files. Wrap the open, scandir, listdir and stat calls so any touch under that directory is recorded. Then assert:
-   - zero touches;
-   - zero results for the planted values and the canary;
-   - the coverage line reads OFF.
-2. Replace the SSH and scp invoker with a stub that raises if it is called with the Helsinki host. Assert it is never called.
-3. Mutant: build the collector regardless of the setting. Test 1 must then fail.
-4. `on` without `decision:` refuses with exit 2.
+**The proof (tests judged by exit code; r3):**
+1. **Negative.** With the setting OFF:
+   - **The recorder.** Open, scandir, listdir, stat and `os.walk` are wrapped **process-wide, not scoped to the fixture** (C-2), so a hardcoded real path is recorded too.
+   - **Assert zero touches** on the planted fixture AND on both real roots, plus zero results for the planted values and the canary, and the coverage line reads OFF.
+   - **A static check** asserts that the two real-root literals appear in no file outside the class-6 module (C-2).
+2. **Positive control (C-1).** The same test with the setting ON, a stubbed `decision:` row, and the class-6 root pointed at the fixture. The recorder MUST record touches and the canary MUST be found. Otherwise a zero in test 1 cannot be told apart from a recorder that records nothing.
+3. **SSH stub (C-3).** The SSH and scp invoker is replaced by a stub that raises **unconditionally on any call**, with no host-string predicate. A predicate would pass code that goes by IP, and both cited scripts use `root@204.168.141.77`. With the setting OFF, the test asserts the stub was never entered.
+4. **Mutant.** Build the collector regardless of the setting. Test 1 must fail.
+5. **Refusal.** `on` without `decision:` refuses with exit 2.
 
 **When Kyle says yes** (no design change):
 - **The pull:** the collector pulls the raw `.jsonl` over the existing root SSH read path, read-only, into the laptop's private raw store. Distilling and redacting happen on the laptop, exactly as for Codex (A61, A63). **Nothing is installed on Helsinki.**
@@ -1063,12 +1078,14 @@ Changing it would change the existing Claude archive, which scope OBJ-4 forbids.
 | P2 named | `PASSWORD=…`, `"api_key": "…"`, `TOKEN: …`, `DATABASE_URL -> …` | redacted (layer b) |
 | P3 shapeless, 12+ characters | a value listed in a gate-only HMAC file under a gate-only key | redacted (layer c, ON in the gate run) |
 | P4a flag forms | `--password <v>`, `--token <v>`, `-p <v>` | **caught by the index-only pass** (a new rule, mutation-tested) |
-| P4b known misses | `-p<v>` glued; `<v>-old`; a shapeless value under 12 characters; a value split by a space inside an odd quote | **registered as MISS.** These are the redactor's own stated limits (its header, "KNOWN LIMITS"). The gate passes only if their outcome equals the registered one, so any change in redactor behavior shows up. They stay a stated residual and are reported in every receipt. |
+| P4c glued flag and short shapeless (r3) | `-p<v>` glued; a shapeless value under 12 characters | **Private index:** registered MISS. **Shared (git-public) copy:** MUST be caught by the index-only pass before the shared copy ships — the flag rule extended to the glued form, and an index-only HMAC match over tokens of 6 or more characters against the same layer-(c) list. These are the two forms a real crew transcript most likely holds (Langston ask 1). |
+| P4b known misses | `<v>-old`; a value split by a space inside an odd quote | **registered as MISS.** These are the redactor's own stated limits (its header, "KNOWN LIMITS"). The gate passes only if their outcome equals the registered one, so any change in redactor behavior shows up. They stay a stated residual and are reported in every receipt. |
+| P5 over-redaction (C-5) | an unquoted JSON value (`{"PASSWORD": 12345,"next":1}`), which the redactor's own limits say over-redacts to the end of the run | **Canaries planted BEFORE and AFTER each planted value** in every class, because same-sentence placement can itself be eaten. The registered outcome per class says which canaries survive. An eaten canary that was not registered fails. |
 
 **Where a leak is looked for** (Coltrane control (b), each a hard fail):
 - search result text and snippets;
 - result metadata: title, path, source id, passage id;
-- **every byte the build wrote**, including temporary files and any vector store — each planted value is searched for as raw bytes;
+- **every byte the build wrote**, including temporary files — each planted value is searched for as raw bytes **and in the index's normalized token form** (C-4). The normalization is stated in Step 3 (case-fold, then split at non-token characters). Planted values are drawn so that raw and normalized forms coincide (lowercase, no separators), so a hit cannot hide behind normalization. **A float vector store is a zero by construction for a byte grep.** If vectors are retained, the denied control adds a nearest-neighbour query from the planted passage's own embedding, and that query must return nothing restricted;
 - stdout, stderr, log files and the receipt;
 - anything bound for shared evidence: the repo, Discord, or the shared index copy.
 
@@ -1076,13 +1093,22 @@ Changing it would change the existing Claude archive, which scope OBJ-4 forbids.
 - **Authorized:** the laptop user's private index reopens the planted passage. It shows `[REDACTED <kind>]` in place and the canary.
 - **Denied:** the shared index copy. It returns neither the snippet nor the restricted record's metadata, and the denied query's diagnostics name no path. (`dt_index.py:11,123-150` already writes a shared copy without topics, and **that shared copy is mirrored into git, which is public**. So the denied reader is effectively the public, and anything the shared index carries counts as published.)
 
+**The shared copy's published field set, enumerated (C-14).** "No metadata" is not what the precedent does: `TRANSCRIPT_INDEX.md` publishes alias, session id, dates and batch ids by design. The shared index copy publishes **exactly**:
+- source class;
+- role or alias;
+- source id (session id, commit sha, or document path with its revision);
+- date;
+- batch ids.
+
+It publishes **no snippet text, no topic, and no path under a restricted root**. A restricted record is absent from the shared copy entirely. A test compares every shared-copy row against this field allowlist, and any extra field fails.
+
 **The order:**
 1. **G0 — planted run.** Exact build code, temporary root, fixtures only. It must pass.
 2. **G1 — real build.** Into a temporary index, never the live one.
 3. **G2 — scan of G1's output.** Every token is HMAC-matched against the real layer-(c) list, and the flag-form rule runs again. It must find nothing.
 4. **Atomic swap** of the new index into place.
 
-A failure at any step publishes nothing, keeps the last good index, and the receipt names the failing step.
+A failure at any step publishes nothing, keeps the last good index, and the receipt names the failing step. **The failed build also deletes its temporary index and records the deletion: path, byte count and sha256 of the deleted tree's manifest (C-7).** "Publishes nothing" alone would leave unscanned real content on disk.
 
 **The receipt** carries:
 - per-class counts and the P4b MISS count;
@@ -1091,11 +1117,16 @@ A failure at any step publishes nothing, keeps the last good index, and the rece
 
 **It never carries a planted or real value.**
 
+**It also states, in words (C-6):** *G2 matches only the KNOWN layer-(c) list; a shapeless secret not on that list is invisible to it. G2 is a regression check, not a detector.*
+
+**And it asserts, per P3 fixture, that the producer reported `reachable: true` (C-9).** An unreachable value would be named in the redactor's header and silently skipped by layer (c), so the P3 pass would read as coverage it is not.
+
 **Mutants** (judged by exit code; each must turn the gate red):
 - layer (b) disabled;
 - the index-only flag rule removed;
 - one planted value written to a log line;
 - the G2 scan skipped;
+- the G2 comparator broken, so it runs but always reports no match (C-8). "Skipped" and "structurally blind" are different failures;
 - the shared copy allowed to include the restricted path;
 - the canary removed. A gate that passes with no canary found is a gate that read nothing.
 
@@ -1106,7 +1137,7 @@ Each class is counted at the cutoff from a source the capture does not read. Eve
 | class | capture count | independent count |
 | --- | --- | --- |
 | Claude crew | archive per-folder receipt | the five project folders' own listing: file count, bytes and newest mtime |
-| Codex | session ids captured per role | per role-day: (i) crew-switch orders, which carry role and timestamp (`crew-switch.py:210–221,338–369`); (ii) that role's Codex posts in the Discord inbox log, keyed on sender name. **The outbox fixes identity by folder for only two folders, `C:\DawnTrader-Codex` → "Codex" and `C:\DawnTraderV3-pm` → "PM Codex" (`codex-discord-outbox.py:53-56`).** For OLD, NEW, ANALYST and INFRA the sender name is the evidence, and every spelling a role used must be enumerated before it counts. **A role-day with a post or an order and no captured session covering that time is a named gap.** |
+| Codex | session ids captured per role | **(i) the filesystem leg (C-11):** the role's `~/.codex/sessions` files and their header times, read independently of the capture (count, bytes, newest), the same leg the Claude-crew row has; every calendar day between a role's first and last header with zero files is listed as a silent day for review. **(ii)** per role-day: crew-switch orders, which carry role and timestamp (`_new_order`, `crew-switch.py:210-215`) — **but `_close` keeps only the last 30 orders and drops older ones silently** (`st['history'] = (st.get('history') or [])[-30:] + [o]`, `crew-switch.py:217-221`). So the order log is a retention ceiling, not a history: its state file is frozen at the cutoff with sha256, and the cap is stated beside every count (C-10). Today seq is 10 (S10), which is under 30. Then that role's Codex posts in the Discord inbox log, keyed on sender name. **The outbox fixes identity by folder for only two folders, `C:\DawnTrader-Codex` → "Codex" and `C:\DawnTraderV3-pm` → "PM Codex" (`IDENTITIES = {` at `codex-discord-outbox.py:54`, its two rows at `:55-56`).** For OLD, NEW, ANALYST and INFRA the sender name is the evidence, and every spelling a role used must be enumerated before it counts. **A role-day with a post or an order and no captured session covering that time is a named gap.** The order and post leg is a **lower bound, not a census**: a role-day with neither raises no expectation. That is why leg (i) exists. |
 | documents | indexed documents | `git ls-tree -r <cutoff>` over the approved roots |
 | commits | indexed commits | `git rev-list --count <ref-set>` |
 
@@ -1114,10 +1145,12 @@ Each class is counted at the cutoff from a source the capture does not read. Eve
 
 **Restore per Codex role, from its named raw snapshot, fallbacks disabled.** The restore reads only the snapshot file named in the manifest, pinned by sha256. Any other path — live `~/.codex`, another snapshot, the readable copy — is replaced by a stub that raises. The restored record's session id and content sha256 must equal the captured ones. A mutant that re-enables the live-store fallback must turn the test red, while the snapshot file is renamed away.
 
-**Raw-copy destination (a ruling asked of Langston, not assumed).**
-- **The proposal:** byte-exact Codex raw copies go under the private archive tree, `codex-raw/<role>/`, with a sha256 manifest, and the redacted readable copy under `codex/<role>/`.
-- **The catch:** the existing daily backup task copies the archive folder to Kyle's Drive (System Impact Map, Transcript Archive, backups row). The raw copies would then reach Drive unredacted, as the raw Claude sessions do under the separate session backup.
-- **Ruling asked:** accept that, or keep `codex-raw/` outside the backed-up folder.
+**Raw-copy destination — Langston ruled YES with a condition (`1585422845981368503`, ask 3).**
+- **The ruling:** `codex-raw/<role>/` may sit inside the backed-up archive tree. The raw-to-Drive exposure is already accepted by two existing tasks — `CLAUDE_CODE_SESSION_TRANSCRIPT_TRIM_RUNBOOK.md:136`: `\Claude Code Session Backup` (every project folder, additively) and `\DawnTrader-Claude-Conversations-Backup`. (r2 cited the System Impact Map backup row, which backs up the *redacted* archive.) It is the only route that delivers OBJ-2's raw backup for a folder outside the projects tree.
+- **The condition:**
+  - **The invariant must change in the text.** The archive root carries a stated redaction invariant: the `dt_index.py` docstring says *"The archive is already redacted; nothing here reads a raw conversation"*, and the System Impact Map row says the same. That goes false the moment raw sits under it. Both texts are amended in this batch.
+  - **The code must refuse.** `dt_index.scan` and `dt_archive` refuse any path under `codex-raw/`, mutation-tested. The `DAY_FILE` regex (`dt_index.py:26`) not matching `.jsonl` is an accident of naming, not a fence.
+  - **This is not an OBJ-4 violation.** The refusal adds a guard for a new path and changes nothing for existing inputs; the existing-archive continuity check in OBJ-4 shows it.
 
 ## Implementation plan — Step 2 draft
 
@@ -1131,20 +1164,24 @@ Each class is counted at the cutoff from a source the capture does not read. Eve
    - **Selector:** header-keyed. One unit per session id; the role comes from the project folder and is cross-checked by A64; a file with several headers is split at each header.
    - **Copies:** a byte-exact raw copy with a sha256 manifest of record count, byte length and sha per record, plus a redacted readable copy built with A61's keep/drop rule.
    - **Restore:** per role, from the named snapshot, with fallbacks disabled.
-   - **Before it is kept:** `agent_message` is settled (UNAUDITED in A61). The raw destination waits on the A64 ruling.
+   - **Before it is kept:** `agent_message` is settled (UNAUDITED in A61).
+   - **Raw destination:** inside the archive tree (ruled), with the invariant texts amended and the `codex-raw/` refusal in `dt_index.scan` and `dt_archive`, mutation-tested.
 7. **From A62 — class 6 OFF.**
    - The `reviewer_histories` setting, and `on` refusing without a `decision:` field.
-   - The no-open test with its touch recorder, the SSH stub and the mutant.
+   - The folder predicate (C-13).
+   - The tests: negative with a process-wide recorder plus the static literal check (C-2); positive control (C-1); an unconditional SSH stub (C-3); the mutant.
    - The coverage line.
    - No class-6 file is opened before Kyle's yes.
 8. **From A63 — the planted-secret gate.**
    - G0 → G1 → G2 → atomic swap, run before the first real index and on every build.
-   - The index-only flag-form pass, with the P4b MISS register.
-   - The receipt format and the six mutants.
+   - The index-only pass: flag forms (P4a), plus the glued form and the 6-or-more-character HMAC match for the shared copy (P4c); the P4b MISS register; P5 before-and-after canaries.
+   - Normalized-form search (C-4); temporary-index deletion on failure (C-7); the G2 limit stated in the receipt (C-6); `reachable: true` asserted (C-9); the field allowlist test (C-14).
+   - The receipt format and the seven mutants, including the broken G2 comparator (C-8).
    - The existing redactor is unchanged (scope OBJ-4).
 9. **From A64 — completeness reconciliation.**
    - Per class, against the independent counts, with gaps named.
    - The three shortened-history fixtures, interior omission and clipped body included.
+   - The Codex filesystem leg and silent-day list (C-11); the crew-switch history frozen at the cutoff, with its 30-order cap stated (C-10); the predicate stated on every figure (C-12).
 
 **Plain-language summary (r2).**
 - **Codex:** the laptop holds the Codex crew's conversations for all five roles since mid-October, about 5.2 GB in 207 files.

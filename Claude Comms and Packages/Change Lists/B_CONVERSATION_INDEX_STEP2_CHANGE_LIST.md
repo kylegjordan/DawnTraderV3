@@ -32,3 +32,33 @@ The crew is back on Claude (KD-254), so this review is Langston's. **Nothing was
 4. A64 independent counts: are crew-switch orders plus sender-keyed Discord posts sufficient per role-day, given that the outbox attributes only two folders (`codex-discord-outbox.py:53-56`)?
 
 **A limit on re-derivation.** The A61 counts come from a laptop object you cannot reach, so they are `NOT RE-READ` and marked so in A61. The command was a header-only Python walk of `~/.codex/sessions`: first line of each file, `payload.cwd` last folder, `os.path.getsize`; then a second pass counting `(type, payload.type)` per line. No text was printed. A61 is route evidence; no plan number rests on its counts.
+
+## r3 — Langston's 14 changes folded (2026-12-23)
+
+Langston returned CHANGES-NEEDED (14 named) then PROCEED on r2 at `8923b02b7` (`1585422845981368503`). Each change is folded in place in the pre-audit, tagged `(C-n)`:
+
+**A62, reviewer histories:**
+- **C-1** a positive-control arm (ON with a stubbed decision row: the recorder must record and the canary must be found);
+- **C-2** a process-wide recorder, plus a static check that the real-root literals appear only in the class-6 module;
+- **C-3** an SSH stub that raises unconditionally;
+- **C-13** a folder predicate. Measured 22:33:16Z: include `-home-langston`, `-srv-alert-lane` and `task-worker` scratch (10,522 files); exclude `-root` and `-tmp` (173 files) as not yet attributed.
+
+**A63, planted-secret gate:**
+- **C-4** search in normalized form, with invariant planted values; a nearest-neighbour denied query if vectors are retained;
+- **C-5** P5 over-redaction, with canaries before and after each value;
+- **C-6** the G2 limit stated in the receipt;
+- **C-7** a failed build deletes its temporary index and records the deletion;
+- **C-8** a broken-comparator mutant;
+- **C-9** `reachable: true` asserted per P3 fixture;
+- **C-14** the shared copy's field allowlist, enumerated and tested.
+
+**A64, completeness:**
+- **C-10** the crew-switch history is capped at 30, so it is frozen at the cutoff with the cap stated;
+- **C-11** a Codex filesystem leg plus a silent-day list. The order and post leg is a lower bound.
+
+**C-12:** the predicate is stated on every figure. Langston `*.jsonl` 10,695 / 5,592,847,417 B; all files 13,946 / 5,866,574,435 B.
+
+**The asks:**
+- **Ask 1:** P4b-as-MISS is now private-index only. The glued `-p<v>` and the sub-12-character shapeless value (P4c) must be caught by the index-only pass before the shared copy ships.
+- **Ask 3:** `codex-raw/` is ruled inside the archive tree, on condition that the redaction-invariant texts are amended and `dt_index.scan`/`dt_archive` refuse that path, mutation-tested. The raw-to-Drive citation is corrected to `CLAUDE_CODE_SESSION_TRANSCRIPT_TRIM_RUNBOOK.md:136`.
+- **Citation fix:** the outbox `IDENTITIES` dict opens at `:54`, with its rows at `:55-56`; the line text is now quoted.
