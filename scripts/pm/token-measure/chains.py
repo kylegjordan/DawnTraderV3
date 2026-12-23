@@ -273,7 +273,7 @@ if '--self-test' in sys.argv:
     n,_=ci([push(0),wait_at(0,'cat saved.log',still,309.9,310.2)],[row(310,'timeout')]); assert n==0       # too short to have waited 300 s
     n,e=ci([push(0),wait_at(0,variable_wait,still)],[row(310,'timeout')]); assert (n,e['mistake'],e['still-running-wait'])==(1,0,1)
     table='Test Suite in_progress \r\nBuild completed success\r\n'
-    for command,want in (('gh run view 1; if(1){ exit 3 }','still-running-check'),('gh run view 1; Get-Command psql','mistake')):
+    for command,want in (('gh run view 1; if(1){ exit 3 }','still-running-check'),('gh run view 1; Get-Command rg','mistake')):
         n,e=ci([push(0),('fixture',0,command,True,'Exit code 3\n'+table,'old',10,12)],[]); assert (n,e[want],sum(e.values()))==(1,1,1)
     hidden=[('fixture',0,'bash scripts/crew-tooling/chores/commit-push.sh m f | tail -1',False,'GUARDS','old',0,9)]
     _,e,_,d,_=measure([hidden],[row(8,'guard',script='commit-push')]); assert (d[SAVE],e[SAVE]['mistake'])==(0,1)   # a pipe hid the exit
