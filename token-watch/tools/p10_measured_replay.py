@@ -33,7 +33,9 @@ PRE-REGISTERED, written before any run (Langston condition 2):
                                                 not the cause. load_state stays a hypothesis until A and B
                                                 separate (condition 2).
     C  candidate store.py, full inputs          the install arm: oom_kill delta 0, all 15 marks, exit 0.
-  The runner exits 0 only when its own receipt holds all 15 marks and a clean sampler stop.
+  The runner exits 0 only when its own receipt holds all 15 marks and a clean sampler stop. Its receipt
+  does not require a periodic sample, so a B or C run with fewer than 2 periodic samples is UNGRADED,
+  never a pass (Langston 1585257319397068861 point 1).
   NOT RE-READ: that memory.stat's refault and major-fault counters keep a removed child's share on this
   kernel. The deciding counter, oom_kill, is in memory.events, which is hierarchical here (no
   memory_localevents on the cgroup2 mount).
@@ -74,6 +76,7 @@ PINS = {  # SHA-256 of the file bytes
 }
 ARMS = {"a": ("installed", False), "b": ("installed", True), "c": ("candidate", False)}
 STARTUP_MARKS = 15
+MIN_SAMPLES = 2   # the sampler's first periodic row lands at +0.5 s; a run too fast to sample is not graded
 LIVE_DENY = ("/var/lib/token-watch", "/etc/token-watch")
 STAT_KEYS = ("workingset_refault_anon", "pgmajfault")
 STATE_ORDER = ("budget", "inclusion", "closed_months", "journal_cursors", "follow_up_cursor")
@@ -113,7 +116,12 @@ def act(desc, fn, *args, **kwargs):
 
 
 def sh(*cmd, check=True):
-    p = subprocess.run(cmd, capture_output=True, text=True)
+    if not os.path.isabs(cmd[0]):
+        refuse("%s is not an absolute path" % cmd[0])
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True)
+    except OSError as exc:
+        refuse("%s could not run: %s" % (cmd[0], exc))
     if check and p.returncode:
         refuse("%s exited %d: %s" % (cmd[0], p.returncode, p.stderr.strip()[:300]))
     return p
@@ -147,13 +155,13 @@ def tokenwatch():
 # ---------- census ----------
 
 def our_units():
-    out = sh("systemctl", "list-units", "--all", "--plain", "--no-legend", "--full",
+    out = sh("/usr/bin/systemctl", "list-units", "--all", "--plain", "--no-legend", "--full",
              UNIT_PREFIX + "*", SLICE, check=False).stdout
     return sorted(line.split()[0] for line in out.splitlines() if line.strip())
 
 
 def replay_procs():
-    return sh("pgrep", "-a", "-f", "replay_followup_startup", check=False).stdout.strip().splitlines()
+    return sh("/usr/bin/pgrep", "-a", "-f", "replay_followup_startup", check=False).stdout.strip().splitlines()
 
 
 def tree(root):
@@ -210,7 +218,7 @@ def check_pins():
 def select_inputs(now_iso, root=LIVE):
     """The runner's own selectors, run as the service user with no write access needed: store and
     follow_up do nothing at import (store.ensure_dirs is only called, never run at import)."""
-    p = sh("runuser", "-u", USER, "--", "env", "-i", "TOKEN_WATCH_ROOT=%s" % root, "PATH=/usr/bin:/bin",
+    p = sh("/usr/sbin/runuser", "-u", USER, "--", "/usr/bin/env", "-i", "TOKEN_WATCH_ROOT=%s" % root, "PATH=/usr/bin:/bin",
            "/usr/bin/python3", "-B", "-E", "-s", "-c", SELECT, str(INSTALLED), now_iso)
     rels = json.loads(p.stdout)
     for rel in rels:
@@ -347,7 +355,7 @@ def guard_window():
     minute = datetime.now(timezone.utc).minute
     if not 15 <= minute < 40:
         refuse("run only between :15 and :40, clear of the follow-up (:00-:05) and summary (:12) runs")
-    if sh("systemctl", "is-active", "token-watch-followup.service", check=False).stdout.strip() == "active":
+    if sh("/usr/bin/systemctl", "is-active", "token-watch-followup.service", check=False).stdout.strip() == "active":
         refuse("the live follow-up is running")
 
 
@@ -551,7 +559,7 @@ def cmd_refusal_control(_a):
 # ---------- run ----------
 
 def slice_counters():
-    cg = sh("systemctl", "show", "-p", "ControlGroup", "--value", SLICE).stdout.strip()
+    cg = sh("/usr/bin/systemctl", "show", "-p", "ControlGroup", "--value", SLICE).stdout.strip()
     if not cg:
         refuse("%s has no cgroup; is the anchor running?" % SLICE)
     base = Path("/sys/fs/cgroup") / cg.lstrip("/")
@@ -562,13 +570,15 @@ def slice_counters():
 
 
 def read_marks(path):
-    marks, last, peak, refused = [], None, 0, None
+    marks, last, peak, refused, samples = [], None, 0, None, 0
     try:
         with open(path, encoding="utf-8") as fh:
             for line in fh:
                 row = json.loads(line)
                 last = row
                 peak = max(peak, row.get("memory_peak") or 0)
+                if row.get("kind") == "sample":
+                    samples += 1
                 if row.get("kind") == "mark" and row.get("stage") != "refused":
                     marks.append(row.get("stage"))
                 elif row.get("kind") == "mark":
@@ -577,7 +587,7 @@ def read_marks(path):
         return {"rows": 0}
     except ValueError:
         pass   # a row torn by the kill ends the read; what came before it stands
-    return {"marks": marks, "refused": refused, "last_kind": last and last.get("kind"), "last_events": last and last.get("events"),
+    return {"marks": marks, "refused": refused, "samples": samples, "last_kind": last and last.get("kind"), "last_events": last and last.get("events"),
             "last_rss_kib": last and last.get("ru_maxrss_kib"), "peak_bytes": peak}
 
 
@@ -586,10 +596,10 @@ def cmd_run(a):
     if os.geteuid() != 0:
         refuse("run as root")
     guard_window()
-    if sh("systemctl", "is-active", ANCHOR, check=False).stdout.strip() != "active":
+    if sh("/usr/bin/systemctl", "is-active", ANCHOR, check=False).stdout.strip() != "active":
         refuse("the anchor is not running")
     busy = [u for u in our_units() if u not in (ANCHOR, SLICE)
-            and sh("systemctl", "is-active", u, check=False).stdout.strip() in ("active", "activating")]
+            and sh("/usr/bin/systemctl", "is-active", u, check=False).stdout.strip() in ("active", "activating")]
     if busy:
         refuse("another arm is running: %s" % busy)
     if (REPLAY / ("arm-" + arm) / "startup.jsonl").exists():
@@ -609,7 +619,7 @@ def cmd_run(a):
                                              + [str(REPLAY / ("arm-" + o)) for o in ARMS if o != arm]),
              "ReadWritePaths=%s" % base, "StandardInput=null",
              "StandardOutput=file:%s/stdout.log" % base, "StandardError=file:%s/stderr.log" % base]
-    cmd = ["systemd-run", "--wait", "--unit=" + unit, "--slice=" + SLICE]
+    cmd = ["/usr/bin/systemd-run", "--wait", "--unit=" + unit, "--slice=" + SLICE]
     cmd += ["--property=" + p for p in props]
     cmd += ["/usr/bin/python3", "-B", "-E", "-s", str(src / RUNNER), "--scratch", str(base), "--now", now_iso,
             "--manifest", str(manifest), "--manifest-sha256", digest]
@@ -626,10 +636,13 @@ def cmd_run(a):
     delta = {k: after[k] - before[k] for k in before}
     marks = read_marks(base / "startup.jsonl")
     n_marks = len(marks.get("marks", []))
+    sampled = marks.get("samples", 0) >= MIN_SAMPLES
     verdict = {"a": ("PASS" if delta["oom_kill"] >= 1 else "VOID: the harm did not reproduce; B and C establish nothing"),
                "b": "no kill, complete" if delta["oom_kill"] == 0 and n_marks == STARTUP_MARKS and p.returncode == 0 else
                     "killed or incomplete after %s" % (marks.get("marks") or ["nothing"])[-1],
                "c": ("PASS" if delta["oom_kill"] == 0 and n_marks == STARTUP_MARKS and p.returncode == 0 else "FAIL")}[arm]
+    if arm in "bc" and delta["oom_kill"] == 0 and not sampled:
+        verdict = "UNGRADED: %d periodic samples, fewer than %d" % (marks.get("samples", 0), MIN_SAMPLES)
     body = {"arm": arm, "unit": unit, "code": ARMS[arm][0], "systemd_run_exit": p.returncode,
             "result": result and result.group(1), "main": main and main.group(1), "slice_delta": delta,
             "marks_reached": n_marks, "last_mark": (marks.get("marks") or [None])[-1], "sampler": marks,
@@ -642,7 +655,7 @@ def cmd_run(a):
 # ---------- teardown ----------
 
 def listed(name):
-    out = sh("systemctl", "list-units", "--all", "--plain", "--no-legend", "--full", name, check=False).stdout
+    out = sh("/usr/bin/systemctl", "list-units", "--all", "--plain", "--no-legend", "--full", name, check=False).stdout
     return any(line.split()[0] == name for line in out.splitlines() if line.strip())
 
 
@@ -651,14 +664,14 @@ def lookups():
     systemctl show (any slice name loads on demand, measured 2026-12-23), so the slice is looked up by
     its cgroup directory and by the unit list instead."""
     def load(unit):
-        return sh("systemctl", "show", "-p", "LoadState", "--value", unit, check=False).stdout.strip()
+        return sh("/usr/bin/systemctl", "show", "-p", "LoadState", "--value", unit, check=False).stdout.strip()
     cg = Path("/sys/fs/cgroup/system.slice")
     return {"slice_cgroup": (cg / SLICE).exists(), "control_cgroup": cg.is_dir(),
             "slice_listed": listed(SLICE), "control_listed": listed("token-watch-followup.timer"),
             "anchor": load(ANCHOR), "control_unit": load("token-watch-followup.timer"),
             "replay_root": REPLAY.exists(), "control_path": LIVE.exists(),
             "replay_procs": replay_procs(),
-            "control_procs": bool(sh("pgrep", "-x", "sshd", check=False).stdout.strip()),
+            "control_procs": bool(sh("/usr/bin/pgrep", "-x", "sshd", check=False).stdout.strip()),
             "units": our_units()}
 
 
