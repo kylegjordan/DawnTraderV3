@@ -525,6 +525,12 @@
       }
     },
     {
+      "path": "server/scripts/w20c/dt-sql-client.ts",
+      "markers": {
+        "dt_sql": 8
+      }
+    },
+    {
       "path": "server/services/crew-coordination.ts",
       "markers": {
         "database_url": 2,
@@ -745,6 +751,13 @@
       "path": "server/tests/unit/b-xstock-snapshot-retention.test.ts",
       "markers": {
         "database_url": 1
+      }
+    },
+    {
+      "path": "server/tests/unit/t-w20c-scalar-leg-harness-lib.test.ts",
+      "markers": {
+        "direct_psql": 1,
+        "dt_sql": 2
       }
     },
     {
