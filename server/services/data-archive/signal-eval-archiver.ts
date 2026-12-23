@@ -173,6 +173,9 @@ export interface SignalEvalProvenanceInput {
   settledBucketTs?: Date | number;
   settledBarCount?: number;
   barIntervalSec?: number;
+  /** B-PAPER-LANE-PROVENANCE (row 106, Step-4 C-1): true only when `barIntervalSec` was DERIVED from the forming and
+   *  settled bar times; false when it is the 900 s fallback. A fallback interval cannot show a pattern's bars captured. */
+  barIntervalDerived?: boolean;
   /** RI-a checksum: the resolved stop/target LEVELS the engine produced. */
   resolvedStopPrice?: number;
   resolvedTargetPrice?: number;
@@ -214,7 +217,9 @@ const PATTERN_TIMEFRAME_SEC: Record<string, number> = { '1h': 3600, '15m': 900, 
  */
 export function patternProvenanceFor(
   pattern: { pattern?: string; strength?: number; metadata?: { timeframe?: unknown } } | null | undefined,
-  barIntervalSec: number | undefined,
+  /** The provenance record the pattern is described against. Its interval counts only when it was derived from the bar
+   *  times (Step-4 C-1): the 900 s fallback equals the 15m timeframe and would otherwise read a pattern as captured. */
+  record: Pick<SignalEvalProvenanceInput, 'barIntervalSec' | 'barIntervalDerived'> | undefined,
   /** True only where the caller scanned THESE bars for this pattern on the line before (the crypto pattern pool):
    *  the bars are the record's by construction, whatever the timeframe tag says. */
   foundOnRecordBars = false,
@@ -222,6 +227,7 @@ export function patternProvenanceFor(
   if (!pattern) return undefined;
   const timeframe = typeof pattern.metadata?.timeframe === 'string' ? pattern.metadata.timeframe : undefined;
   const sec = timeframe !== undefined ? PATTERN_TIMEFRAME_SEC[timeframe] : undefined;
+  const barIntervalSec = record?.barIntervalDerived === true ? record.barIntervalSec : undefined;
   return {
     timeframe,
     type: pattern.pattern,
@@ -388,10 +394,8 @@ export function buildBarProvenance(
   // still persist. Interval falls back to 900 when it can't be derived.
   const fbTs = Number(fb.timestamp);
   const settledTs = settled ? Number(settled.timestamp) : NaN;
-  const intervalSec =
-    Number.isFinite(fbTs) && Number.isFinite(settledTs) && fbTs > settledTs
-      ? Math.round((fbTs - settledTs) / 1000)
-      : 900;
+  const intervalDerived = Number.isFinite(fbTs) && Number.isFinite(settledTs) && fbTs > settledTs;
+  const intervalSec = intervalDerived ? Math.round((fbTs - settledTs) / 1000) : 900;
   return {
     formingBar: {
       open: Number(fb.open),
@@ -404,6 +408,7 @@ export function buildBarProvenance(
     settledBucketTs: Number.isFinite(settledTs) ? settledTs : undefined,
     settledBarCount: Math.max(0, n - 1),
     barIntervalSec: intervalSec,
+    barIntervalDerived: intervalDerived,
     resolvedStopPrice: stopPrice,
     resolvedTargetPrice: targetPrice,
     // P19-B8.5b (OBJ-1): pass-through scalars + the settled-window byte-parity hash
@@ -578,13 +583,13 @@ export function archiveSignalEval(input: SignalEvalArchiveInput): ArchiveSignalE
         : p.settledBucketTs !== undefined
         ? new Date(p.settledBucketTs)
         : null;
+    if (provenancePattern !== undefined && !provenancePattern.barsCaptured) {
+      countProvenanceDrop(input.mode, input.assetClass, 'pattern_bars_not_captured');
+    }
     // B-PAPER-LANE-PROVENANCE (row 106, F-7): the return is deliberately not read. Its only refusing branch is an
     // unregistered table, and `ensureSignalEvalArchiverRegistered()` above registers this table unconditionally on
     // every call before this line — so it cannot refuse here. A buffer overflow is ledgered by the batch writer itself
     // (per table, `overflowDrops` + `notifyLost`), not through this return.
-    if (provenancePattern !== undefined && !provenancePattern.barsCaptured) {
-      countProvenanceDrop(input.mode, input.assetClass, 'pattern_bars_not_captured');
-    }
     enqueueArchiveRow(PROVENANCE_TABLE, {
       captured_at: capturedAt,
       archive_id: archiveId,

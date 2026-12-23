@@ -235,7 +235,7 @@ describe('P1 — the pattern input is recorded on the archive row, and a pattern
     const signal: { decisionProvenance?: SignalEvalProvenanceInput } = {};
     const base = buildBarProvenance(cacheCandlesToProvenanceBars(cacheCandles()))!;
     attachDecisionProvenance(signal, base, patternProvenanceFor(
-      { pattern: 'MORNING_STAR', strength: 0.8, metadata: { timeframe: '1h' } }, base.barIntervalSec));
+      { pattern: 'MORNING_STAR', strength: 0.8, metadata: { timeframe: '1h' } }, base));
     h.ids = [5];
     write(provenanceForWrite(signal.decisionProvenance, 'paper_sim', 'crypto_spot', 1, 2));
     expect((archRows()[0].features as any).provenance_pattern).toEqual(
@@ -245,7 +245,7 @@ describe('P1 — the pattern input is recorded on the archive row, and a pattern
 
   it('a 15m cascade pattern on a 1h record: not captured, counted pattern_bars_not_captured', () => {
     const base = buildBarProvenance(cacheCandlesToProvenanceBars(cacheCandles()))!;
-    const p = patternProvenanceFor({ pattern: 'PINBAR', strength: 0.7, metadata: { timeframe: '15m' } }, base.barIntervalSec)!;
+    const p = patternProvenanceFor({ pattern: 'PINBAR', strength: 0.7, metadata: { timeframe: '15m' } }, base)!;
     expect(p.barsCaptured).toBe(false);
     const signal: { decisionProvenance?: SignalEvalProvenanceInput } = {};
     attachDecisionProvenance(signal, base, p);
@@ -255,8 +255,21 @@ describe('P1 — the pattern input is recorded on the archive row, and a pattern
   });
 
   it('an untagged timeframe cannot be shown to match, so it reads not captured — unless found on these very bars', () => {
-    expect(patternProvenanceFor({ pattern: 'X', strength: 0.5 }, 3600)!.barsCaptured).toBe(false);
-    expect(patternProvenanceFor({ pattern: 'X', strength: 0.5 }, 3600, true)!.barsCaptured).toBe(true);
+    expect(patternProvenanceFor({ pattern: 'X', strength: 0.5 }, { barIntervalSec: 3600, barIntervalDerived: true })!.barsCaptured).toBe(false);
+    expect(patternProvenanceFor({ pattern: 'X', strength: 0.5 }, { barIntervalSec: 3600, barIntervalDerived: true }, true)!.barsCaptured).toBe(true);
+  });
+
+  it('a FALLBACK interval (bar times missing) never shows a pattern captured, though 900 equals 15m (Step-4 C-1)', () => {
+    const untimed = cacheCandlesToProvenanceBars(cacheCandles()).map(b => ({ ...b, timestamp: NaN }));
+    const base = buildBarProvenance(untimed)!;
+    expect(base.barIntervalSec).toBe(900);
+    expect(base.barIntervalDerived).toBe(false);
+    expect(patternProvenanceFor({ pattern: 'PINBAR', strength: 0.7, metadata: { timeframe: '15m' } }, base)!.barsCaptured).toBe(false);
+    // Control: the same 15m tag against a DERIVED 900 s interval is captured.
+    expect(patternProvenanceFor({ pattern: 'PINBAR', strength: 0.7, metadata: { timeframe: '15m' } },
+      { barIntervalSec: 900, barIntervalDerived: true })!.barsCaptured).toBe(true);
+    // And a record with derived times says so.
+    expect(buildBarProvenance(cacheCandlesToProvenanceBars(cacheCandles()))!.barIntervalDerived).toBe(true);
   });
 
   it('no pattern written ⇒ no provenance_pattern key', () => {
@@ -312,11 +325,13 @@ describe('source fences — the signal orchestrator birth and write sites (a uni
     for (const [, i] of births) expect(block[i + 1].trim()).toMatch(/^stampProvenance\(rawSignal(, '\w+')?\);$/);
   });
 
-  it('the eight pattern-input detectors record the pattern they were fed', () => {
-    for (const k of ['morning_star', 'inside_bar_reversal', 'support_bounce', 'pivot_shift', 'reverse_impulse',
-      'defensive_hedge', 'adaptive_flow', 'volatility_edge']) {
-      expect(orch).toContain(`stampProvenance(rawSignal, '${k}');`);
-    }
+  it('every pattern-input detector records the pattern it took (keys derived from the callers, Step-4 C-2)', () => {
+    // Derived from the source, not listed: a new or unmapped caller (strong_bull_trend has no STRATEGY_PATTERN_MAP entry)
+    // cannot drop out of the fence by being left off a hand-kept list.
+    const keys = [...orch.matchAll(/buildPatternInputForStrategy\('(\w+)'\)/g)].map(m => m[1]);
+    expect(keys).toHaveLength(9);
+    expect(keys).toContain('strong_bull_trend');
+    for (const k of keys) expect(orch).toContain(`stampProvenance(rawSignal, '${k}');`);
   });
 
   it('A0 and A1 write the native levels; admitted writes the gated target', () => {
@@ -341,7 +356,7 @@ describe('source fences — the signal orchestrator birth and write sites (a uni
   });
 
   it('the pattern-pool birth and the hybrid are stamped', () => {
-    expect(orch).toContain('attachDecisionProvenance(rawSignal, poolProvBase, patternProvenanceFor(patternSig, poolProvBase?.barIntervalSec, true));');
+    expect(orch).toContain('attachDecisionProvenance(rawSignal, poolProvBase, patternProvenanceFor(patternSig, poolProvBase, true));');
     expect(orch).toContain('decisionProvenance: s.decisionProvenance,');
     expect(orch).toMatch(/attachDecisionProvenance\(\s*rawHybridSignal,\s*hybrid\.decisionProvenance,/);
   });

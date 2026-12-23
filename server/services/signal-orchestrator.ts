@@ -2735,7 +2735,7 @@ export class SignalOrchestrator {
                 currentVolume: context.indicators?.volume,
               });
             }
-            attachDecisionProvenance(rawSignal, poolProvBase, patternProvenanceFor(patternSig, poolProvBase?.barIntervalSec, true));
+            attachDecisionProvenance(rawSignal, poolProvBase, patternProvenanceFor(patternSig, poolProvBase, true));
 
             // P19-B8.10 (OBJ-4): re-stamp the display-context carriers from THIS
             // pattern's own context — the shared sizingContext still holds the last
@@ -3175,7 +3175,7 @@ export class SignalOrchestrator {
           });
         }
         const pattern = patternKey !== undefined
-          ? patternProvenanceFor(_patternPicked.get(patternKey), _provBase?.barIntervalSec)
+          ? patternProvenanceFor(_patternPicked.get(patternKey), _provBase)
           : undefined;
         attachDecisionProvenance(signal, _provBase, pattern);
       };
@@ -3454,7 +3454,10 @@ export class SignalOrchestrator {
         const bp = candidates.length > 0
           ? candidates.reduce((best, p) => p.strength > best.strength ? p : best, candidates[0])
           : null;
-        // B-PAPER-LANE-PROVENANCE (row 106, P1): remember what this detect was fed, for its provenance record.
+        // B-PAPER-LANE-PROVENANCE (row 106, P1; Step-4 C-3): remember which pattern this detect took, for its provenance
+        // record. It stores the RAW recognizer label (`bp.pattern`), not the canonical alias the detect receives below
+        // (`normalizePatternToCanonical`), the same raw label the hybrid carries — so an aliased type reads as its
+        // recognizer name (e.g. adaptive_flow records THREE_SOLDIERS where the detect saw MORNING_STAR).
         _patternPicked.set(strategyKey, bp ? { pattern: bp.pattern, strength: bp.strength, metadata: bp.metadata } : null);
         if (!bp) return null;
         return {
@@ -3765,7 +3768,7 @@ export class SignalOrchestrator {
         for (const [index, hybrid] of hybridSignals.entries()) {
           enteredHybrid = plannedHybrid?.get(index);
           plannedHybrid?.delete(index);
-          const rawHybridSignal = {
+          const rawHybridSignal: StrategySignal = {
             symbol: hybrid.symbol,
             strategy: hybrid.strategy as any,
             entryPrice: hybrid.entryPrice,
@@ -3787,7 +3790,7 @@ export class SignalOrchestrator {
               // distance legs a SECOND time. With them the re-base is a no-op (idempotent on the sided stamp).
               ...pickLevelStamps(hybrid.metadata),
             }
-          } as StrategySignal;
+          };
           // B-PAPER-LANE-PROVENANCE (row 106, P1): the hybrid's record = its quant parent's bars and indicators (the
           // same symbol, the same detect inputs) plus the pattern it matched, with that pattern's own timeframe.
           // Re-stamped as a fresh copy rather than shared with the parent's record.
@@ -3797,7 +3800,7 @@ export class SignalOrchestrator {
               hybrid.decisionProvenance,
               patternProvenanceFor(
                 { pattern: hybrid.patternType, strength: hybrid.patternStrength, metadata: { timeframe: hybrid.patternTimeframe } },
-                hybrid.decisionProvenance.barIntervalSec,
+                hybrid.decisionProvenance,
               ),
             );
           }
