@@ -325,6 +325,37 @@ Positive control: the 14:45 row reproduces §5.5's C-1 figures for the overlappi
 3. **Date chain, named in the register row:** Wed 2026-12-23 → Thu 2026-12-24 (early close, normal open) → Mon 2026-12-28 (12-25 closed; 12-26/27 weekend), same times each day.
 
 
+### 5.13 Date-chain amendment: NO-GO test, pool gate, exemption scope, D3 hold · 2026-12-23 ~16:20Z, BEFORE any further drill
+
+**Chain (PM 1585320710258294885, 1585323697408053343; Langston 1585320395102355478, 1585323570949525645, 1585324373789900902, 1585325344309776438):** Mon 2026-12-28, then Mon 2027-01-04, then Tue 2027-01-05, each 14:35-15:25Z. The first run that is not VOID ends the chain. There is no fourth date; if all three void, the next step is §5.4(c)'s longer-hold path, a new decision for Kyle. **Thursday 2026-12-24 is off because the first staging release takes that morning** (PM 1585317754469228554); my "Thursday would void" was a prediction and is not the reason. ⚠️ **Jan 4 and Jan 5 are consecutive sessions, so a week-level cause (feed coverage, a venue condition, post-holiday thinness) would void both. Three dates buy about two independent attempts, and the Kyle branch is likely, not a tail case** (Langston item 2). Kyle should see that framing if the escalation arrives.
+
+**(a) NO-GO test: registered for every date, and decided before any lock.** Reason: an attempt that cannot be graded spends one of only three dates (Langston 1585325344309776438). It is not about archive damage; see (d).
+- **Object:** `sum(accepted_input_frames)` from `xstock_bar_projection_flush_admission`, with `admitted_at` in [D 14:15:00Z, D 14:40:00Z). Read at 14:41:00Z in the same preflight read as the pool gate. This is the same column and table as §5.12's anchor sum, and §6's like-for-like paragraph uses the same object.
+- **Threshold T = 4,859 frames.** T is the minimum of that sum over the 16 band weekdays, 2026-12-01 to 2026-12-22 (Dec 8). All 16 reached the 50,000 bound in the 270 s from the 14:45 anchor (§5.12; anchor-sum minimum 50,583, also Dec 8). **If S < T: NO-GO.** Take no lock and amend the register row to the next date. If S ≥ T, the other gates decide.
+- **Why the band minimum and not a fitted ratio:** the pre-anchor sum predicts the anchor sum weakly. The ratio of anchor sum to S ranges from 3.4 to 12.9 across the band. A fitted cut would either refuse days that passed or admit Dec 23. The minimum makes one claim only: below T, the day is quieter before the open than every day on which the bound was measured to be reached.
+- **Measured (dt-sql as dt_reader, 16:1xZ, weekdays 2026-11-16 to 2026-12-23):**
+
+| date | S (14:15-14:40) | anchor sum, 14:45-14:49:30 | gate | outcome |
+|---|---|---|---|---|
+| 12-08 (band min) | 4,859 | 50,583 | GO | reached |
+| 12-14 | 4,965 | 64,008 | GO | reached |
+| 12-09 | 5,845 | 55,470 | GO | reached |
+| other 13 band days | 6,482 to 17,388 | 54,679 to 81,180 | GO | reached |
+| **12-23** | **3,941** | (hold: writer counter 39,205 in 281 s) | **NO-GO** | **VOID**: the control the test must catch |
+| 11-26 (Thanksgiving, closed) | 3,752 | 1,407 | NO-GO | would have voided |
+| 11-24, 11-25, 11-27 (early close), 11-30, 11-23 | 6,191 to 86,143 | 65,099 to 111,497 | GO | reached |
+| **11-16 to 11-20** | 6,645 to 17,046 | 38,477 to 46,489 | GO | **would have voided** |
+
+- ⚠️ **Limit, stated:** the test refuses only days quieter than the band. It cannot promise a pass. Nov 16-20 had normal pre-open volume and still fell short; the anchor sum stepped up from about 42,000 to 65,000-111,000 between Nov 20 and Nov 23. **T holds only while the feed population matches the band.** The preflight re-pin covers the code path set, not the vendor symbol set. A change to the xStock symbol set before a drill date voids T, and T must be re-derived from the band before that date runs.
+
+**(b) Pool gate (Langston condition 4, 1585316814898856109; the flap question in 1585325344309776438):** this is **CLEAR only if no row of dedupe key `db-pool-wait:dawntrader_main` was open at any moment in [D 14:11:00Z, D 14:41:00Z].** A row is open from its `triggers_at` until its `resolved_at`. **A flap that has cleared itself by 14:41 but was open inside the 30 minutes before still FAILS.** The gate is therefore decided by a window, not by the minute it is read in. Basis: the alert clears itself after 10 minutes of covered time with no wait over 1 s (its own body). Today it opened twice, 55 minutes apart (14:56:28Z and 15:51:28Z triggers; both self-resolved, 15:13Z and 16:01Z; longest wait 1,551 ms, at the `xstock_spot_ticker_snap` read). Failing the gate means NO-GO, the same as (a): no lock, next date.
+
+**(c) What the holiday exemption waives (Langston item 1):** PM's KD-262 amendment waives **only the calendar rule** that bars an xStock drill before 14:45Z on Dec 28 and Jan 4. It covers the drill and its 14:35Z preflight. **It waives no drill gate.** D0, the NO-GO test (a), the pool gate (b), the `ENTRY_GATE_EVIDENCE_WINDOWS_UTC` read-back, the build/pid/restart re-pin and the 15:30Z hard stop all apply on every date.
+
+**(d) Gap question (PM item 5), settled by Langston's own measurement (1585325344309776438):** the hold refuses nothing below the bound. On Dec 23, minutes 14:45-14:48 have zero admission rows. Then 14:49 carries 3 rows and 41,556 frames, against 12 rows a minute on the other full minutes, and `admitted_at` has zero nulls. ⇒ **No bar was lost.** The cost of a void hold is about 4.5 minutes of displaced admission timing, with no instrument able to place those frames at arrival. §5.1's "creates a counted archive gap" applies only when the bound is reached and frames are refused.
+
+**(e) D3 hold, filed before Dec 28 (Langston condition 4 and his 15:54Z mechanics):** the register row's `disturbs` and `until_event` carry it from the 15:5xZ amend, pushed. `dt-deploy` reads the register at the branch head, last-wins, so the hold binds now and not after a pass. **How the tally is produced:** `[B-XSTOCK-INTAKE-SELF-RECOVERY][INTAKE-TALLY]` is a `console.log` inside the writer's shutdown drain (`ohlc-batch-writer.ts:1242` at both `bf656884c` and `cb572666b`). It runs on any graceful stop, a `dt-deploy` or a `pm2 restart`, before the handoff proof that can throw, and it lands in `out.log`. ⇒ **After a run that is not VOID, the next planned restart IS the D3 read.** PM may let ONE waiting deploy be that restart. CC-C reads the line from `out.log` the same day. A crash, an ungraceful kill, or a second restart before that read voids D3.
+
 ## 6. Drill run · Wed 2026-12-23 · result: VOID (§5.3 first bullet — the bound was never reached)
 
 All times UTC, all on staging, build `bf656884c`, pm2 restart count 730 before and after (pid 1798845 throughout). Scripts at `eb49626be` (`Change Lists/KD183_DRILL/`), copied to `/root/kd183/` with matching sha256.
