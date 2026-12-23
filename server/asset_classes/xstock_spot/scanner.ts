@@ -46,27 +46,13 @@ import { recordXstockFrictionCycle, resetXstockFrictionWarmup } from './friction
 import { XSTOCK_SPOT_SYMBOLS, XSTOCK_SPOT_REGISTRY } from '../../../shared/asset-classes.js';
 import { db } from '../../db.js';
 import { sql } from 'drizzle-orm';
-// B-PHASE-A2 (2026-05-17): pre-cycle DBS compute imports.
-import { computeDirectionalBias } from '../../core/metrics/directional-bias.js';
 // B.4 foundation (2026-06-03; Langston DBS-fork Option B): xStock DBS config
 // shares the ONE DBSConfig type with crypto's DEFAULT_DBS_CONFIG (tsc structural
 // guard); only the bar-count fields are overridden per-class from module_constants.
 import { DEFAULT_DBS_CONFIG, type DBSConfig } from '../../types/directional-bias.types.js';
 import { xstockDirectionalBiasStore } from '../../core/metrics/directional-bias-store.js';
-import type { OHLCData } from '../../types/market-regime.types.js';
 import { parseQuoteNumber, type XsQuoteRow } from './vts-xs-instrument.js';
-import { atrOrZero } from '../../core/calculations/true-range-atr.js';
-
-/**
- * B-PHASE-A2 (2026-05-17): ATR helper for DBS pre-compute (mirrors fx5-scanner.ts:66-78).
- * Computes 14-period ATR over a 60-min OHLC bar sequence. Used to normalize the
- * DBS slope + EMA components for cross-pair comparability.
- */
-function computeATRFromOHLC(ohlcData: OHLCData[], period: number = 14): number {
-  // B-ATR-BAD-PRINT (#1153): the one shared ATR (E3); the caller's period (xsAtrPeriod = 56) is kept.
-  // Unchanged contract: 0 = no usable ATR.
-  return atrOrZero(ohlcData, period);
-}
+import { computeXstockPairDbs } from './pair-dbs.js';
 
 // 30 seconds — same as FX5 scanner. Aligned with central-clock budget.
 const SCAN_INTERVAL_SECONDS = 30;
@@ -847,8 +833,11 @@ class XstockSpotScannerService {
           await _yield46b.maybeYield(); // B-4.6-B chunk B: symbol boundary
           const ohlc = ohlcBatch.get(symbol) ?? [];
           if (ohlc.length < minOhlcHistoryBars) continue;
-          const atr = computeATRFromOHLC(ohlc, xstockDbsAtrPeriod);
-          if (atr <= 0) continue;
+          // T-W20C-SCALAR-LEG (row 107): the DBS recipe is `computeXstockPairDbs` (pair-dbs.ts), shared with the offline
+          // detect replay. No usable ATR still skips the symbol before the sector check. The score is now computed before
+          // that check; it is pure, so a symbol skipped for a missing sector changes nothing but a little wasted work.
+          const pairDbs = computeXstockPairDbs(ohlc, xstockDbsAtrPeriod, xstockDbsConfig);
+          if (pairDbs === null) continue;
 
           const registryEntry = XSTOCK_SPOT_REGISTRY.get(symbol);
           const sector = registryEntry?.sector;
@@ -857,17 +846,6 @@ class XstockSpotScannerService {
             // if scanner ever encounters a symbol missing from registry.
             console.warn(`[B-PHASE-A2][SECTOR_MISSING] ${symbol} not in XSTOCK_SPOT_REGISTRY; skipping DBS write`);
             continue;
-          }
-
-          const dbsResult = computeDirectionalBias(ohlc, atr, xstockDbsConfig);
-          let slope = 0;
-          const priorOHLC = ohlc.slice(0, -3);
-          if (priorOHLC.length >= 20) {
-            const priorAtr = computeATRFromOHLC(priorOHLC, xstockDbsAtrPeriod);
-            if (priorAtr > 0) {
-              const priorDbs = computeDirectionalBias(priorOHLC, priorAtr, xstockDbsConfig);
-              slope = dbsResult.score - priorDbs.score;
-            }
           }
 
           // Volume for the store: best-effort 24h USD (shares × latest bar close).
@@ -893,9 +871,9 @@ class XstockSpotScannerService {
             ? Math.min(depthInfo.askDepthUsd, depthInfo.bidDepthUsd)
             : 0;
           xstockDirectionalBiasStore.updatePair(
-            symbol, dbsResult.score, dbsResult.sentinelZero, dbsWeight, sector,
+            symbol, pairDbs.score, pairDbs.sentinelZero, dbsWeight, sector,
           );
-          dbsBySymbol.set(symbol, { score: dbsResult.score, category: dbsResult.category, slope });
+          dbsBySymbol.set(symbol, { score: pairDbs.score, category: pairDbs.category, slope: pairDbs.slope });
         }
         const dbsComputeDurationMs = Date.now() - dbsCycleStart;
         console.log(
