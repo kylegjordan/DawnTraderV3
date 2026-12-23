@@ -33,3 +33,24 @@ Code: pin 8c8b46bf6ca88ab29d0cc719d508b5a646192ded. Readers: A (`OBJ4_T2_READER_
 **Compiler caller walk (supplied second, read after both readers):** `obj4_callwalk.mjs` at the pin over these 19 sites (`head 8c8b46bf6 program 1469 excluded 178`; sites 19, errors 0; node stops: expanded 73, SEEN 43, ANONYMOUS 8, NO REFERENCES 6, FINDREFS-ERROR 1). Diffed both ways:
 - walk -> readers: 220 distinct non-test caller references; 160 cited by line in a reader file. The 60 uncited are all hops inside chains the readers settled: book-state ring boot internals and `book-state-ring-store.ts:386/:396` (= set R's `:385/:398` calls, one to two lines off); kraken.ts internal hops and `reb-2-12-test-harness.ts` call sites, entered only from `routes.ts` inside a try (route kind, already carried); `signal-orchestrator.ts` call sites above an absorbing catch (U32), plus one chain ending in a function with no references. None reaches a throw on a path without an absorbing catch, so none changes a verdict.
 - readers -> walk: the walk stops short where the readers continued: `getCalibrationEpoch` (U35) is a FINDREFS-ERROR (stack overflow) and was walked by both readers; U40's caller is a field default (`precisionReader`, `kraken-websocket-adapter.ts:494`), which the walk cannot follow and both readers did; U36, U42 and U44-U49 stop at SEEN because an earlier site in the run expanded the same function. U21-U23: walk finds no non-test caller, matching the readers.
+
+## Reach for U21-U23: exact commands and raw output (Langston 12:04Z, condition (c))
+
+Run by OLD on 2026-12-23 in the checkout pinned at 8c8b46bf6, so a re-run is one command each. The population line above said "evidence files only" for the search at `origin/migration/aws-supabase`; at the pin the whole-tree hits are the declaration and one test file, no evidence file. The last command is the positive control: the same instrument finds the script's real dynamic import of this module (of a different function).
+
+```
+$ git -C <pin 8c8b46bf6 checkout> grep -n -w buildEligibleXstockWindowEvidence
+server/asset_classes/xstock_spot/availability-aggregator.ts:624:export async function buildEligibleXstockWindowEvidence(
+server/tests/unit/b-xstock-bar-availability-aggregate.test.ts:27:  buildEligibleXstockWindowEvidence,
+server/tests/unit/b-xstock-bar-availability-aggregate.test.ts:179:    const exact = await buildEligibleXstockWindowEvidence([settled, forming]);
+server/tests/unit/b-xstock-bar-availability-aggregate.test.ts:258:      buildEligibleXstockWindowEvidence([settled, forming]),
+$ git grep -n -l availability-aggregator -- package.json 'ecosystem.config.*' Dockerfile .github comms-infra scripts
+scripts/b-new-34b-prewarm-snapshot.ts
+$ git grep -n -w buildEligibleXstockWindowEvidence -- scripts/b-new-34b-prewarm-snapshot.ts   # 0 lines expected
+$ git grep -n -w previewAvailableXstockOHLC -- scripts   # positive control, same instrument
+scripts/b-new-34b-prewarm-snapshot.ts:438:  const previewAvailableXstockOHLC = dryRun
+scripts/b-new-34b-prewarm-snapshot.ts:439:    ? (await import('../server/asset_classes/xstock_spot/availability-aggregator.js')).previewAvailableXstockOHLC
+scripts/b-new-34b-prewarm-snapshot.ts:469:          const preview = await previewAvailableXstockOHLC!(
+```
+
+**Conditions (a) and (b):** both T2 readers wrote the r3 field themselves (each file carries the `no-catch` / `latent-absorber` field on its unreached rows), so no field was added at settle from one reader's set, and no field difference needs attributing to a brief revision. Reader A started on r2 and its rows follow r3, as line 3 records.
