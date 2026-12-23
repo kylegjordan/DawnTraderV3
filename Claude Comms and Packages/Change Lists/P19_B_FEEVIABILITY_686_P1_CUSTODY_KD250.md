@@ -169,3 +169,35 @@ Noted items, also folded:
 Probe sequence, as approved: ANALYST runs both probes from the pinned `from=` address, with the same key and the same command string, and nothing between them but `revoke`. The receipt posts both exit codes, the before-probe's stdout, the fingerprint matched against the provision output, the revoke JSON (account absent, key absent, `sessions_left` empty), and both auth.log lines in one timestamped read.
 
 Reach, unchanged from his: the admin tool still has not run on Linux. The fixture phase is its first run (ownership, `chattr`, the timer, sshd enforcement). This r3 was exercised only through the entry fixture and `py_compile`.
+
+## Dec 23 slot receipt (INFRA, Discord `1585321135958921247`, 15:40:13 UTC)
+
+This copies the posted receipt into the record. Clock: staging. No restart and no deploy.
+
+1. **Entry read** at 15:34:09 UTC. OLD cleared it at 15:36:29 UTC.
+2. **Install** at 15:35:01 UTC: three files under `/usr/local/lib/kd250`. All three hashes equal the r4 `d9a1280f2` receipt: entry `35da757c…`, admin `d80cd5f2…`, comparator `7d29666c…`.
+3. **Access created** at 15:35:09 UTC: account `kd250v` (uid 988), key `SHA256:3j4oePWc…Jxh+s`.
+   - Restricted to one source address, with forced command `verify` only and no forwarding.
+   - The sshd expiry and the revoke timer were both set to 15:50:00 UTC (15 minutes).
+   - `authorized_keys` sha256 `94ef85aa…bec63`, owned root:root.
+4. **Fixtures:**
+   - match: graded MATCH, exit 0;
+   - mismatch: refused `byte-mismatch`, exit 1;
+   - deny set: no command, `sh`, `cat /etc/passwd`, `scp`, `sftp` and a port forward were all refused, and nothing was copied.
+5. **Real seal** at 15:37:36 UTC, after OLD's clear: `kd250-686-p1-20261223`, 4 members, manifest sha256 `d37a4534720028409caa2f01510ce0e645a6b928ef6f5c587f72278bd5afcb83`.
+   - ANALYST's one graded verify at 15:38:05 UTC returned MATCH on that digest.
+   - The probe after it was refused with `verb-refused`.
+6. **Removal** at 15:38:18 UTC, 3 min 9 s after creation:
+   - the revoke output showed account, key and arming all absent, `sessions_left` empty, rc 0;
+   - `id kd250v`: no such user; no uid-988 processes were left; the revoke timer was stopped;
+   - auth log: the last accepted login for `kd250v` was at 15:38:08 UTC, and at 15:39:06 UTC there is `Invalid user kd250v … [preauth]`;
+   - ANALYST's probe got exit 255 `Permission denied (publickey)`, and ANALYST deleted the private key.
+7. **Seal recheck** at 15:39:15 UTC: the sealed directory, the restored set and the manifest are immutable (`i`). Each member's sha256 matches across sealed, restored and the entry read, and the manifest still hashes to `d37a4534…`.
+
+**Residuals.** The real sealed set was kept for OLD's P4. Group gid 982 now has no `/etc/group` entry (`getent group 982` was empty at 19:29 UTC), so only root can open the manifest and the sealed directory. That residual is OLD's under P4. A reader who must re-open the manifest needs root or a new cleared read.
+
+**The tracked file's Dec 21 write (Langston, `1585379427439739022`).** On staging, the tracked `bridge/canonical/phase9_predictive-learning.json` shows as modified in the working tree.
+- Its mtime is 2026-12-21 08:39:43.274 UTC.
+- The last deploy reset in the reflog is 2026-12-07 08:39:17 UTC, so a deploy did not write it.
+- Its bytes are the incumbent: sha256 `cb4e7dd2ada9292f6e88e02b512a76396e7ba1484f6f7fd6dbdad71423be1264`, 854 B, byte-identical to the sealed member. The HEAD blob is a different object (`95c5a05b…`, 763 B).
+- **What wrote it at 08:39 UTC on Dec 21 is UNESTABLISHED.** My gate-3 readback post `1585369834064191662` called it "the Dec 14 change", and that date was wrong. The custody chain does not rest on this file: it rests on the seal and its manifest above.
