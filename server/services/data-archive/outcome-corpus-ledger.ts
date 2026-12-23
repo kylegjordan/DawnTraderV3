@@ -59,7 +59,12 @@ const EXIT_TABLE = 'exit_decision_archive';
 const LEDGER_TABLE = 'outcome_corpus_capture_ledger';
 
 const MINUTE_MS = 60_000;
-/** A minute is closed this long after it ends: the writer flushes every 5 s and a slot waits at most 5 s. */
+/**
+ * A minute is closed this long after it ends. The writer flushes every 5 s. Since row 120 (#1078) a slot timeout no
+ * longer drops rows, so a row can stay buffered across several flushes and its outcome is NOT bounded at 10 s after
+ * enqueue. A minute whose rows are still pending at close carries them as pending_at_close and stays incomplete, so
+ * the grace only decides how often a busy minute closes complete; it cannot make one read complete wrongly.
+ */
 const CLOSE_GRACE_MS = 2 * MINUTE_MS;
 const TICK_MS = 15_000;
 /**

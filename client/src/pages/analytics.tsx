@@ -2060,6 +2060,10 @@ interface DataArchiveBatchWriterStat {
   bufferDepth: number;
   overflowDrops: number;
   totalFlushed: number;
+  /** B-NETEV-REFUSAL-INSTRUMENT P-4: rows lost to a failed INSERT. On the panel since row 120 (Langston C-1). */
+  flushFailedRows: number;
+  /** Row 120 (#1078): flushes that waited too long for a write slot. Each kept its rows, so this counts events, not loss. */
+  slotTimeouts: number;
   lastFlushAt: number | null;
   lastError: string | null;
 }
@@ -2162,6 +2166,18 @@ function DataArchiveSection() {
                     <th className="text-right py-2 pr-4">Buffer depth</th>
                     <th className="text-right py-2 pr-4">Total flushed</th>
                     <th className="text-right py-2 pr-4">Drops</th>
+                    <th
+                      className="text-right py-2 pr-4"
+                      title="Rows lost because a database write failed. Counted since the last restart."
+                    >
+                      Failed writes
+                    </th>
+                    <th
+                      className="text-right py-2 pr-4"
+                      title="Flushes that waited too long for a write slot. No rows are lost: they stay buffered for the next flush. Counted since the last restart."
+                    >
+                      Slot waits
+                    </th>
                     <th className="text-left py-2 pr-4">Last error</th>
                   </tr>
                 </thead>
@@ -2219,6 +2235,22 @@ function DataArchiveSection() {
                           }`}
                         >
                           {bw ? fmtN(bw.overflowDrops) : '—'}
+                        </td>
+                        <td
+                          className={`text-right py-2 pr-4 ${
+                            bw && bw.flushFailedRows > 0
+                              ? 'text-red-500 font-semibold'
+                              : 'text-muted-foreground'
+                          }`}
+                        >
+                          {bw ? fmtN(bw.flushFailedRows) : '—'}
+                        </td>
+                        <td
+                          className={`text-right py-2 pr-4 ${
+                            bw && bw.slotTimeouts > 0 ? 'text-amber-600' : 'text-muted-foreground'
+                          }`}
+                        >
+                          {bw ? fmtN(bw.slotTimeouts) : '—'}
                         </td>
                         <td className="py-2 pr-4 text-red-500 truncate max-w-xs">
                           {bw?.lastError ?? '—'}

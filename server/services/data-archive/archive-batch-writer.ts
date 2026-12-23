@@ -18,7 +18,12 @@
  *    (the dashboard panel surfaces the count)
  *  - 1,000-row chunks per insert to stay under Postgres 65,535-param bind limit
  *  - Drizzle-sql tagged inserts so JSONB columns get proper binding
- *  - Try/catch on every flush — failures log + drop, never throw upstream
+ *  - Try/catch on every flush, never throw upstream. An INSERT failure logs and drops the failed chunk plus the rest of
+ *    that flush (`flush_failed`). A SLOT TIMEOUT drops nothing (B-ARCHIVE-FLUSH-DRAIN-ORDER, row 120, `#1078`): the
+ *    flush takes its slot BEFORE it takes any row out of the buffer, so a timeout leaves every row where it was for the
+ *    next flush and counts the event in `slotTimeouts`.
+ *  - One flush takes at most `MAX_ROWS_PER_ACQUISITION` rows per slot (row 120 OBJ-8); a larger backlog goes out over
+ *    later ticks and stays visible to overflow in the meantime.
  *  - B-NETEV-REFUSAL-INSTRUMENT (row 152, P-4): a flush counts WRITTEN and LOST rows per chunk, so a failure after
  *    some chunks landed reports what actually landed (the loss line used to name the whole drained set as dropped).
  *    A per-table OUTCOME LISTENER (`registerArchiveOutcomeListener`) is told which rows were written and which were
@@ -36,6 +41,15 @@ const BATCH_FLUSH_INTERVAL_MS = 5_000;
 const POOL_SLOT_TIMEOUT_MS = 5_000;
 const MAX_CONCURRENT_INSERTS = 2;
 const CHUNK_SIZE = 1_000;
+/**
+ * B-ARCHIVE-FLUSH-DRAIN-ORDER (row 120, OBJ-8): the most rows one flush takes out of a buffer per slot acquisition.
+ * A code constant like CHUNK_SIZE, not a DB setting. Sized from staging's 7-day peak 5-second enqueue per table,
+ * 12-16..12-22: 1,656 rows (12-21), so the bound is 3.0x that peak; the provenance table's own 7-day peak was 589.
+ * The 1,000 rows/s per table this allows holds because exactly two buffers are heavy and each gets one of the two
+ * slots nearly every tick. If a third table turns heavy, the per-table rate falls toward ~333 rows/s, which is
+ * about 12-21's 331 rows/s peak, so revisit this bound then (Langston, row 120 Step 2).
+ */
+const MAX_ROWS_PER_ACQUISITION = 5 * CHUNK_SIZE;
 const DEFAULT_QUEUE_MAX = 50_000;
 
 const JSONB_COLUMN_NAMES = new Set([
@@ -67,6 +81,8 @@ interface TableBuffer {
   totalFlushed: number;
   /** B-NETEV-REFUSAL-INSTRUMENT P-4: rows lost to a failed flush (the failed chunk plus the unattempted rest). */
   flushFailedRows: number;
+  /** Row 120 P4: flushes that timed out waiting for a slot. Each kept all its rows, so this counts events, not loss. */
+  slotTimeouts: number;
   lastFlushAt: number | null;
   lastError: string | null;
 }
@@ -181,6 +197,7 @@ export function registerArchiveTable(
     overflowDrops: 0,
     totalFlushed: 0,
     flushFailedRows: 0,
+    slotTimeouts: 0,
     lastFlushAt: null,
     lastError: null,
   });
@@ -253,13 +270,32 @@ async function insertChunk(
 
 async function flushTable(tableName: string, buf: TableBuffer): Promise<void> {
   if (buf.rows.length === 0) return;
-  const drained = buf.rows.splice(0, buf.rows.length);
-  // B-NETEV-REFUSAL-INSTRUMENT P-4: count per chunk. `written` advances only when a chunk's INSERT returns, so on a
-  // failure the rows already written stay counted as written and only the failed chunk plus the unattempted rest
-  // are counted (and reported) as lost. A slot timeout fails before any chunk: written stays 0, all are lost.
-  let written = 0;
+  // B-ARCHIVE-FLUSH-DRAIN-ORDER (row 120, P1, `#1078`): take the slot FIRST, and only then take rows out of the
+  // buffer. This used to splice before the await, so a slot timeout had already removed every row and reported all of
+  // them lost, although no statement had run. Now a timeout leaves the buffer untouched and loses nothing.
   try {
     await acquireSlot();
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    buf.slotTimeouts++;
+    buf.lastError = msg;
+    console.warn(`[B70][ARCH] slot timeout table='${tableName}' — kept ${buf.rows.length} rows for the next flush`);
+    return;
+  }
+  // The splice is synchronous with the slot just taken, so two overlapping flushes of one table take disjoint rows.
+  // Row 120 P3 (OBJ-8): at most MAX_ROWS_PER_ACQUISITION rows from the front; the rest wait for later ticks.
+  const drained = buf.rows.splice(0, Math.min(buf.rows.length, MAX_ROWS_PER_ACQUISITION));
+  if (drained.length === 0) {
+    // Row 120 P2: another flush took the rows while this one waited for its slot. Nothing happened, so neither
+    // lastFlushAt nor lastError is touched (an empty "success" would erase a real earlier error).
+    releaseSlot();
+    return;
+  }
+  // B-NETEV-REFUSAL-INSTRUMENT P-4: count per chunk. `written` advances only when a chunk's INSERT returns, so on a
+  // failure the rows already written stay counted as written and only the failed chunk plus the unattempted rest
+  // of this flush are counted (and reported) as lost.
+  let written = 0;
+  try {
     try {
       for (let i = 0; i < drained.length; i += CHUNK_SIZE) {
         const slice = drained.slice(i, i + CHUNK_SIZE);
@@ -298,7 +334,7 @@ export function startArchiveBatchWriter(): void {
   }, BATCH_FLUSH_INTERVAL_MS);
   console.log(
     `[B70][ARCH] batch writer started (flush every ${BATCH_FLUSH_INTERVAL_MS / 1000}s, ` +
-      `max ${MAX_CONCURRENT_INSERTS} concurrent inserts, queueMax=${queueMax})`,
+      `max ${MAX_CONCURRENT_INSERTS} concurrent inserts, queueMax=${queueMax}, max ${MAX_ROWS_PER_ACQUISITION} rows per slot)`,
   );
 }
 
@@ -319,6 +355,7 @@ export interface ArchiveStats {
   overflowDrops: number;
   totalFlushed: number;
   flushFailedRows: number;
+  slotTimeouts: number;
   lastFlushAt: number | null;
   lastError: string | null;
 }
@@ -331,6 +368,7 @@ export function getArchiveStats(): Record<string, ArchiveStats> {
       overflowDrops: buf.overflowDrops,
       totalFlushed: buf.totalFlushed,
       flushFailedRows: buf.flushFailedRows,
+      slotTimeouts: buf.slotTimeouts,
       lastFlushAt: buf.lastFlushAt,
       lastError: buf.lastError,
     };
