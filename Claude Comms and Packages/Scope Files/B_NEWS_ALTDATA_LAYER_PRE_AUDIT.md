@@ -4,6 +4,7 @@ change-class: architecture (declared for the batch in the scope; this document o
 Owner: ANALYST Claude (CC-C). Scope: `B_NEWS_ALTDATA_LAYER_SCOPE.md`, r2, approved by Langston 2026-12-23 (Discord `1585405867514265754`). PM order 2026-12-23 21:31Z: objective 6 goes ahead offline, from its own Step 2, stopping before Step 6, and must leave the formula audit's use of the same service working. The capture objectives (1-5, 7) wait for Kyle's source choice (KD-207) and get their own increment sections here later.
 
 ## Previously stated vs now
+- **PREVIOUSLY STATED (P4(c)): six remaining keys. NOW: seven.** **REASON:** `getDefaultFeatures` returns eight keys today, so seven after the cut (Langston, Step 2 ruling `1585418197526646875`).
 - **PREVIOUSLY STATED (scope objective 6 FAIL line): "a surviving reader (route consumers, formula audit)". NOW: the formula audit is not a reader of the field.** It constructs the service three times and calls only `calculateRSI`, `calculateSMASlope` and `calculateVolumeDelta` (A3). **REASON:** read at the code; the scope named it as a place to check, not as a known reader.
 - **PREVIOUSLY STATED: the formula audit lists RSI at line 69, SMA slope at 95, volume delta at 110 of `feature-enrichment.ts`. NOW: the code is at 71, 101, 116 (at `65ada5ded`), and after this cut it will be at 67, 97, 112.** **REASON:** the entries are labelled approximate and had already drifted; plan item P3 sets them exact.
 
@@ -79,12 +80,22 @@ Tree clean (`git status --porcelain --untracked-files=no` empty); `git rev-parse
 | P1 | Delete `sentimentScore` from `EnrichedFeatures` (`:10`), from `enrichFeatures` (`:43`, `:53`) and from `getDefaultFeatures` (`:66`); delete `calculateSentimentScore` (`:143-145`) | A1, A4, A5 |
 | P2 | Rule 18: a `DELETED_COMPONENTS_LOG.md` entry (what, why, the A4 census with its access-log control, the A5 provenance) and the archived copy `1-system-manual/_archive/deleted-code/feature-enrichment.calculateSentimentScore.ts.removed` (the scope asks for one even though the 2026-08-18 precedent used git history alone) | A5, A8 |
 | P3 | Set the formula audit's three `feature-enrichment.ts` line fields to the post-cut lines (RSI 67, SMA slope 97, volume delta 112), re-read after P1 | A3 |
-| P4 | A unit test: (a) the service source has no `sentiment` token; (b) `FeatureEnrichmentService.prototype` still has `calculateRSI`, `calculateSMASlope`, `calculateVolumeDelta` as functions, and each returns a finite number on a fixed series (the formula audit's `as any` dependency); (c) `getDefaultFeatures` returns exactly the six remaining keys. Mutation-proved: re-adding the field fails (a)/(c); renaming one method fails (b) | A3, A4 |
+| P4 | A unit test: (a) the service source has no `sentiment` token; (b) `FeatureEnrichmentService.prototype` still has `calculateRSI`, `calculateSMASlope`, `calculateVolumeDelta` as functions, and each returns a finite number on a fixed series (the formula audit's `as any` dependency); (c) `getDefaultFeatures` returns exactly the seven remaining keys, asserted by name (`symbol, timestamp, momentumIndex, rsi, smaSlope, volumeDelta, sectorCorrelation`), never a count; (a)'s failure message says the fence was written when the stub was cut. Mutation-proved: re-adding the field fails (a)/(c); renaming one method fails (b) | A3, A4 |
 | P5 | `tsc` at baseline; the existing formula-health tests stay green | A3 |
 | P6 | Step 7 (after the release slot, not now): one authenticated read of `/api/learning/features/BTC` through `dt-api` shows the payload without the field and with the other five values | A4 |
 **No item is `UNAUDITED`.** No observation window, so no `DEPLOY_WINDOWS.jsonl` row. Not an edge-finding change: it removes a constant no decision reads. Outcome-neutral: no trading decision, gate, score or calibration stream reads this route.
 
-### Step 10, owed for this increment
-System Impact Map entry (A7); System Manual judged N/A (A7); `DELETED_COMPONENTS_LOG.md` (P2); the scope's plan row and `BATCH_CATALOG` at batch close.
+### Step 10, owed for this increment (folded, Langston Step 2 ruling)
+Class `architecture` requires scope, pre-audit, completion report, `BATCH_CATALOG`, `PHASE_HISTORY`, System Manual, System Impact Map; `DELETED_COMPONENTS_LOG` is conditional and applies.
+- **This increment lands:** `DELETED_COMPONENTS_LOG.md` + the archived copy (P2), in the code push; the System Impact Map service entry (A7) at its Step 10.
+- **Not due this increment, lands with objectives 1-5:** System Manual (this increment touches no architecture; a required document takes no N/A), `PHASE_HISTORY`, `BATCH_CATALOG`, completion report.
+- **Plan row:** sprint row 124c, `SPRINT_TO_LIVE_PLAN.md:484`.
+- **Declared open:** the batch stays open across increments, so the code push carries a `GOVERNANCE_EXCEPTIONS` open row in the same push.
 
 In plain language: the "sentiment score" has been a fixed 0.5 since the day it was written, and nothing reads it — no screen, no script, and no request to that page in the last two weeks. Removing it changes only the shape of one diagnostic page's reply. The one thing to protect is the formula check, which reaches into the same service for three other calculations; this change leaves those alone and adds a test that would catch anyone breaking them.
+
+### Step 2 ruling (Langston, Discord `1585418197526646875`): PROCEED, two corrections folded above
+1. P4(c) seven keys by name, not six by count.
+2. Step 10 list completed for the declared class (`PHASE_HISTORY` added; System Manual "not due this increment", never N/A); plan row cited; the `GOVERNANCE_EXCEPTIONS` open row ships with the code.
+- **His attack answer (re-derived by him):** no stored payload is a reader; zero database columns match `%sentiment%`; `ai_audit_log` 0 of 4,874 rows carry the literal. Reach he did not close: 924 jsonb columns unscanned, database-stored prompt and config text unsearched.
+- **The nginx figures, `RULED ON REPORTED FACT` and not load-bearing.** They were read as `root` on staging: `zgrep -a -h -c '/api/' /var/log/nginx/access.log*` (187,267), the same with `'/api/learning/'` (83) and `'learning/features'` (0); the oldest line is `09/Dec/2026:00:00:01`. The `deploy` account cannot read those files (`640 www-data:adm`), which is why his reading returned nothing for the control too.

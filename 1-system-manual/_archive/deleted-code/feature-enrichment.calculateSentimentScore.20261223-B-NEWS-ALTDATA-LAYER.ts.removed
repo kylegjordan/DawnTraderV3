@@ -1,0 +1,12 @@
+// ARCHIVED, NOT COMPILED. Removed by B-NEWS-ALTDATA-LAYER objective 6 (sprint row 124c), 2026-12-23, CC-C.
+// Source: server/services/feature-enrichment.ts at 65ada5ded. Entry: 1-system-manual/DELETED_COMPONENTS_LOG.md.
+// The method (lines 143-145) and every use of the field it filled (lines 10, 43, 53, 66), verbatim:
+
+  sentimentScore: number;
+    const sentimentScore = await this.calculateSentimentScore(symbol);
+      sentimentScore,
+      sentimentScore: 0.5,
+
+  private async calculateSentimentScore(symbol: string): Promise<number> {
+    return 0.5;
+  }
