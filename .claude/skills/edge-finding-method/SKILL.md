@@ -1,6 +1,6 @@
 ---
 name: edge-finding-method
-description: EDGE-FINDING METHOD ONLY - load before you calibrate, or create or change a trading threshold, gate, strategy or regime setting, index, confidence score or any other trading score. Points to the approved method (KD-184) and the study framework, and lists what the scope and pre-audit must show from them. NOT for bug investigation, For preliminary work that changes no trading number, see KD-216 under When it applies, NOT a copy of the method.
+description: EDGE-FINDING METHOD ONLY - load before you calibrate, or create or change a trading threshold, gate, strategy or regime setting, index, confidence score or any other trading score. Points to the approved method (KD-184) and the study framework, and lists what the scope and pre-audit must show from them. NOT for bug investigation, NOT a copy of the method. For preliminary work that changes no trading number, see KD-216 under When it applies.
 ---
 
 # Edge-finding method (KD-184, KD-209, KD-224)
