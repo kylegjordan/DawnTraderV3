@@ -9079,7 +9079,16 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
       // B-MECHANICS-AUDIT P-1 (C4 restore, Langston r2): the SQE-qualified signals dropped before the queue insert.
       // P19-B3b's ruling asked for an OBSERVABLE counter, "not just a louder log"; until now nothing at runtime read it.
       // Process-wide and in memory: it counts since this process started (every mode), and a restart resets it to 0.
-      const queueDrops = readyToBuyService.getQueueFailureStats();
+      // That scope travels IN the payload (Langston Step 4): `stats` beside it is per-mode, and the response is what an
+      // investigation reads, not this comment. `last.at` is rendered as ISO to match `timestamp` in the same body.
+      const queueFailures = readyToBuyService.getQueueFailureStats();
+      const queueDrops = {
+        scope: 'process_since_start_all_modes' as const,
+        count: queueFailures.count,
+        last: queueFailures.last
+          ? { ...queueFailures.last, at: new Date(queueFailures.last.at).toISOString() }
+          : null,
+      };
 
       res.json({
         ok: true,
