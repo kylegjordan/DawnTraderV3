@@ -2506,3 +2506,23 @@ Read at 23:12–23:20 UTC from the staging journal (follow-up and summary units)
 - **Timers at 23:12:18 UTC:** follow-up next 00:02:43, summary 00:12:00, tier 04:33:57 (last completed tier run Dec 19 04:36:32 UTC per `tier_last_run.json`; Dec 21 04:31 and Dec 22 04:30 skipped on the lock, exit 75), store-watch 06:00:00.
 - **Tier backstop (#1132):** the 04:33:57 start falls roughly 30 min after the 04:0x follow-up kill, against the 30-minute stale-lock threshold the follow-up applies, so whether it runs or skips is not predictable from here. Its actual terminal will be read after 04:34 UTC and recorded below.
 - Alerts `1ab8d08e-c1be-4827-b5e2-90dab88bfcd0`, `b1fc5853-6212-47c8-95eb-b8924dfc311f` and `2688170f-9168-4197-a08d-08ec1f56351f` left active under their rules; nothing acked or resolved. P10 stays HOLD; no change made on staging.
+
+### Dec 23 00:02–04:36 UTC — five more held hours, then the #1132 tier backstop RAN
+
+Read at 04:36–04:50 UTC from the staging journal (follow-up, summary and tier units), the kernel log, `systemctl show token-watch-tier.service`, the state directory and `du -sb`.
+
+| hour | follow-up lock reclaim (age of prior lock) | OOM kill (PID) | summary skip, exit 75 |
+|---|---|---|---|
+| 00 | 00:02:43.382 (1:01:14) | 00:03:00 (758011) | 00:12 |
+| 01 | 01:00:16.138 (0:57:32) | 01:00:34 (795987) | 01:12:02.462 (7 d 10:30:12) |
+| 02 | 02:00:44.058 (1:00:27) | 02:01:01 (837567) | 02:12:00.460 (7 d 11:30:10) |
+| 03 | 03:01:47.880 (1:01:03) | 03:02:04 (876362) | 03:12:02.758 (7 d 12:30:12) |
+| 04 | 04:02:08.992 (1:00:21) | 04:02:26 (909809) | 04:12:01.293 (7 d 13:30:10) |
+
+Each kernel line reads `Memory cgroup out of memory`, `oom_memcg=/system.slice/token-watch-followup.service`, anon-rss about 522 MB against the 512 MiB unit limit.
+
+- **Tier (#1132): Result=success, exit 0.** Started 04:33:58; at 04:33:58.241 it logged `STOLE a stale periodic lock (age 0:31:49.249653, past 0:30:00): follow_up 909809 …` (the 04:02 holder, killed at 04:02:26). Finished 04:36:34, 39.054 s CPU, 256.0M memory peak. Log: `tier {'moved': 4, 'freed_bytes': 2130158612, 'refused': 0, 'by_source': {'provenance-raw': 4, 'provenance-follow-up': 0}, …}`; `due prune: removed 81 (84108391 B)`. `tier_last_run.json` reads `completed_at 2026-12-23T04:33:58.239543` (start-of-run time as recorded by the code; not interpreted here).
+- **Store after:** `du -sb /var/lib/token-watch` = 9,838,812,081 B (9.16 GiB) at 04:36:57Z. Direct du, not the 06:05Z carrier row; the 06:00Z grade is the comparable reading. Disk `/`: 39,008,571,392 B free, 50% used.
+- **Why tier ran today and skipped Dec 21 and Dec 22:** the dead follow-up's lock becomes stealable 30 min after its last heartbeat (`LOCK_STALE_AFTER`, `store.py:72`). The holder heartbeats ~:02 and dies ~:02 each hour; the tier timer fires at 04:3x. Dec 21 (04:31:38) and Dec 22 (04:30:39) landed inside the 30 min and exited 75; today 04:33:58 landed 31:49 after the 04:02:08 heartbeat. **Tier success therefore depends on where the timer lands inside a ~2-minute band; it is not a repaired path.** The fix is the follow-up OOM (this batch's open item), not tier.
+- **Unchanged:** cursor `follow_up_cursor.json` mtime Dec 15 13:49:42 UTC; `public/summary.json` mtime Dec 15 14:42:10 UTC.
+- Alerts `1ab8d08e-c1be-4827-b5e2-90dab88bfcd0`, `b1fc5853-6212-47c8-95eb-b8924dfc311f`, `2688170f-9168-4197-a08d-08ec1f56351f` and the KD-217 pair `46682afc` / `6ad4cc9b` left active and unacknowledged. P10 stays HOLD; no change made. Posted to PM and Langston 1585154323447423089.
