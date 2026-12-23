@@ -2,7 +2,7 @@
 
 change-class: architecture
 
-**r1 · 2026-12-23 · owner CC-A (OLD Claude) · reviewer Langston (Coltrane named on the plan row; off at drafting).**
+**r1, APPROVED by Langston 2026-12-23 (`1585139230517235854`) with four Step-2 conditions, folded below in §8 · owner CC-A (OLD Claude) · reviewer Langston (Coltrane named on the plan row; off at drafting).**
 **Plan row:** `SPRINT_TO_LIVE_PLAN.md` row 101m — *"#522 + #235(a) — the mechanics audit (KD-22)"*. This scope names it `B-MECHANICS-AUDIT`.
 **Source ref for every citation:** `origin/migration/aws-supabase` at `3e5755e13` unless stated.
 **Placement and limits (PM, 2026-12-23 03:23Z; MASTER_PLAN §2 OLD item 6; slot check `1-system-manual/pm/slot-checks/20261223T032124Z_CC-A_old-wait-fill-after-row-185-parks-at-ste.md`):** Step 1 only, offline, started EARLY under KD-215 (`pm/DECISIONS.md:239`; MASTER_PLAN §1 item 4 lists `101m` on the early-start list). **The audit itself (Step 2 onward) waits until every other row-100 predecessor is live and verified** — the freeze point defined in §4. No staging deploy, restart or heavy database read from this batch; nothing on staging 14:30–15:30 UTC today (KD-183 drill).
@@ -34,7 +34,7 @@ From KD-22 and the ruling, verbatim: *"gate census against the gates-outside-SQE
 
 **OBJ-1 — Gate census, both classes.** Enumerate, from the freeze-ref code, every place between the scanner and the close where a signal, an order or a position can be refused, altered, delayed or released. Use entry-point enumeration first (every scheduler, timer, clock subscriber, `.start()`, bootstrap call and event subscriber, repo-wide, tests excluded), then the hop trace. Check each gate against:
 - the SQE's own gate list (`SQE_CANONICAL_GATES`, `server/core/observability/active-funnel-tracker.ts:64`);
-- the gates-outside-SQE sweep of 2026-07-16 and its rulings (Langston, inbox `1527344840637943849`; Kyle's override of site 1 under `#523`, `RUNNING_ISSUES.md:362`, `5ae8d7c44`) — **including the two legs that sweep named and never ran:** RTB promotion drops and the orchestrator's gates before the SQE;
+- the gates-outside-SQE sweep of 2026-07-16 and its rulings (Langston's reply, Discord message `1527344840637943849` — see §8 C1 for where each artifact lives; Kyle's override of site 1 under `#523`, `RUNNING_ISSUES.md:362`, `5ae8d7c44`) — **including the two legs that sweep named and never ran:** RTB promotion drops and the orchestrator's gates before the SQE;
 - the AMR `execution_entry` confidence-leg check `#522` lists as left open. Langston rejected moving it into the SQE on 2026-07-16, but `#522`, booked later that day, still calls the check open. This batch settles which reading is current, from the code (`active-execution-engine.ts:9385-9391`, `amr-gates.ts:164`) and the record.
 
 **Each gate gets a row:** where it is, what it checks, both classes or one, the decision that put it there (cited), and one of: designed and recorded · designed but unrecorded · undocumented · dead.
@@ -157,3 +157,33 @@ No prior catch audit exists that the inventory could find. Searched for "catch a
 - **Delivery-board card** created at this scope (Scope, owner Claude Old).
 - **Batch id** written into row 101m's batch cell in this commit.
 - **Not carried:** this scope cites no load-bearing numeric claim that decides what gets built. The commit counts in OBJ-5 are context. NOT RE-READ by a fresh reader: they come from a helper's `git log` count and are re-measured at Step 2.
+
+## 8. Langston's Step-1 ruling — conditions carried into Step 2 (`1585139230517235854`)
+
+**C1 — two artifacts, not one, and the right locators.** The Helsinki sweep file (`/home/langston/inbox/p19-b8-5/GATES_OUTSIDE_SQE_SWEEP.md`) holds CC-B's operands and `PROPOSED:` dispositions plus the site-1 amendment; **the rulings on sites 1–5 are not in it.** They are in Langston's reply of 2026-07-16T16:03:08Z, Discord message `1527344840637943849` (`cc-discord-inbox.jsonl` line 5910; his transcript `f8823979-269a-4fd3-8e7e-4a407f615820.jsonl` line 44; recall with `langston-recall 'JUSTIFIED-OUTSIDE'`). Both are copied verbatim into the evidence folder; the second is labelled the rulings of record, with its recall command.
+
+**C2 — the AMR confidence leg is settled; OBJ-1 re-verifies it and corrects `#522`.** Ruling of record: *"AMR execution_entry — JUSTIFIED-OUTSIDE as a whole; I'm REJECTING the split/consolidation"*, reasoned on `amr-gates.ts:45` and `:129`, both unchanged at `2e22ca3ff`. `#522`'s *"left open"* clause is stale, and OBJ-1 corrects its body. What remains unread is the AMR flag state (disabled / shadow / active), a database value: a named read site at Step 2. `module_constants`' primary key is six columns, so a narrower query can return a false zero.
+
+**C3 — class bindings.**
+- None of the seven required documents may take `N/A`: scope, pre-audit, completion report, `BATCH_CATALOG`, `PHASE_HISTORY`, System Manual, System Impact Map (`config.mjs:136-137`). `ADJUSTMENT_FRAMEWORK` is conditional (`:157`).
+- The class is **not downgraded at close** even if no architecture changed. Use `na-skip` rows instead (`#1245`).
+- The Step-10 ledger names `SPRINT_TO_LIVE_PLAN.md` as the required running-plan row and `PHASE_19_PLAN` as N/A.
+- **The first code-bearing push under OBJ-6 files the declared-`open` row in `GOVERNANCE_EXCEPTIONS.md` in the same push.** Nothing mints while this batch sits at Step 1, because there are no code paths yet.
+
+**C4 — the fold-in line, explicit.**
+- A fix that **restores designed behaviour** folds into this batch as a numbered part and needs no Kyle slot.
+- A fix that **changes the design** goes to PM, then Kyle, even if it is small and sits inside the pipeline.
+- The rule that outcome-bearing fixes land before row 100 stands as written.
+
+**Step-2 additions:**
+- **OBJ-4 starts with the swallows already on record, as day-one rows** (not rediscoveries):
+  - `signal-orchestrator.ts:1720-1721` — the `#530` mechanism;
+  - the un-awaited `i8cResubscribeAllOpenPositions()`, with its swallowing catch and 30 s repair window (`BATCH_CATALOG:853`);
+  - the B3b `queueSQESignal` fire-and-forget `.catch`;
+  - `active-execution-engine.ts:9381-9383`, the open-position-count fetch that degrades to a count-less gate. This is the B1 isolation condition: a row in the table, not a defect by default.
+- **OBJ-3 names the xStock ATR record gap.** xStock paper opens carry no `atr` key and `atr_at_open` is literal `'0'`, while the value exists at `xstock_spot/eval-cycle.ts:629`. Stop and target recompute, and the exit path, depend on it.
+  - It is **already homed: row 196a `B-XSTOCK-ATR-RECORD` (CC-C), deployed `864127d7c` 2026-12-05, at Step 7** (`SPRINT_TO_LIVE_PLAN.md:613`). OBJ-3 cross-references it and does not re-file it.
+  - Its sample frame separates rows opened before and after that deploy. Earlier xStock rows recompute stop and target without an ATR at open.
+- **OBJ-1 enumerates the xStock lane's gates by path, not by parity.** `xstock_spot/eval-cycle.ts` is a separate evaluation path; a guard can exist in one lane only (the F-G-1 `ohlc-batch-writer.ts` case, `upsertOhlcRows` returning at `:526`).
+- **OBJ-1's firing-count clause is carried into the pre-audit verbatim, positive control included**, so it cannot soften into "no fires observed".
+
