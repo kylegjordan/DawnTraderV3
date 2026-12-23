@@ -616,6 +616,13 @@
       }
     },
     {
+      "path": "server/tests/integration/b-recorder-boot-set-db.test.ts",
+      "markers": {
+        "database_url": 2,
+        "node_postgres_constructor": 2
+      }
+    },
+    {
       "path": "server/tests/integration/b-rollback-epoch-forward-db.test.ts",
       "markers": {
         "database_url": 3,

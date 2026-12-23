@@ -29,6 +29,7 @@ import { startTickerWriter, setTickerThrottle, setTickerThrottleForClass } from 
 import { startEquitySpotArchiver } from '../services/passive-archive/equity-spot-archiver.js';
 import { startEquityPerpArchiver } from '../services/passive-archive/equity-perp-archiver.js';
 import { startCryptoSpotArchiver } from '../services/passive-archive/crypto-spot-archiver.js';
+import { recordCryptoRecorderBoot } from '../services/passive-archive/crypto-recorder-boot-record.js';
 import { registerCryptoUniverseRefreshCron } from '../services/crypto-universe-refresh-cron.js';
 import { startCryptoPerpArchiver } from '../services/passive-archive/crypto-perp-archiver.js';
 import { getConstant, prefetchModule } from '../services/module-constants-service.js';
@@ -296,6 +297,10 @@ export async function passiveArchiveBootstrap(): Promise<void> {
     );
   } else {
     console.log('[B74][bootstrap] crypto-spot capture DISABLED via module_constants');
+    // B-RECORDER-BOOT-SET (#1072): a disabled boot still writes its record, so the population read returns "empty
+    // because capture was off" for this process rather than carrying the previous boot's list forward. Never throws.
+    tasks.push(recordCryptoRecorderBoot({ outcome: 'not_started', notStartedReason: 'capture_disabled', symbols: [] })
+      .then(() => undefined));
   }
 
   if (cryptoPerpEnabled) {

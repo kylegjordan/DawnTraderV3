@@ -11,6 +11,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const sockets = vi.hoisted(() => [] as any[]);
+/** B-RECORDER-BOOT-SET: make the Nth socket's construction throw (0 = never), to test a launch that throws part-way. */
+const WSCTL = vi.hoisted(() => ({ throwOnNth: 0 }));
 vi.mock('ws', async () => {
   const { EventEmitter } = await import('node:events');
   class FakeWs extends EventEmitter {
@@ -19,7 +21,11 @@ vi.mock('ws', async () => {
     readyState = 0;
     terminated = false;
     sent: string[] = [];
-    constructor(public url: string, public opts?: { handshakeTimeout?: number }) { super(); sockets.push(this); }
+    constructor(public url: string, public opts?: { handshakeTimeout?: number }) {
+      super();
+      if (WSCTL.throwOnNth > 0 && sockets.length + 1 === WSCTL.throwOnNth) throw new Error('ws construct boom');
+      sockets.push(this);
+    }
     send(s: string) { this.sent.push(s); }
     terminate() { this.terminated = true; this.readyState = 3; }
     close() { this.readyState = 2; }
@@ -31,7 +37,7 @@ vi.mock('ws', async () => {
 });
 
 const CFG = vi.hoisted(() => ({ rows: {} as Record<string, number> }));
-const UNI = vi.hoisted(() => ({ symbols: [] as string[] }));
+const UNI = vi.hoisted(() => ({ symbols: [] as string[], throwErr: null as string | null, floorUsd: 250_000 }));
 const FULL_CFG: Record<string, number> = {
   crypto_spot_silence_ms: 120_000,
   futures_silence_ms: 120_000,
@@ -54,7 +60,10 @@ vi.mock('../../services/module-constants-service.js', () => ({
 vi.mock('../../services/passive-archive/ohlc-batch-writer.js', () => ({ bufferOhlcBar: () => {} }));
 vi.mock('../../services/passive-archive/ticker-batch-writer.js', () => ({ bufferTickerSnap: () => {} }));
 vi.mock('../../services/passive-archive/universe-loader.js', () => ({
-  loadCryptoSpotUniverse: async () => ({ symbols: [...UNI.symbols], batches: [] }),
+  loadCryptoSpotUniverse: async () => {
+    if (UNI.throwErr) throw new Error(UNI.throwErr);
+    return { symbols: [...UNI.symbols], batches: [{ kind: 'ticker', ok: true }], floorUsd: UNI.floorUsd };
+  },
 }));
 vi.mock('../../services/passive-archive/crypto-universe-pins.js', () => ({ readCryptoUniversePins: async () => [] }));
 
@@ -72,6 +81,14 @@ import {
   _resetCryptoRecorderClockForTests,
 } from '../../services/passive-archive/crypto-spot-archiver.js';
 import { isValidResolutionEvidence } from '../../services/system-alerts.js';
+import {
+  _setBootRecordDepsForTests,
+  type CryptoRecorderBootRow,
+} from '../../services/passive-archive/crypto-recorder-boot-record.js';
+
+/** B-RECORDER-BOOT-SET: every boot in this file writes a boot record; it lands here, never in a database. */
+const bootRows: CryptoRecorderBootRow[] = [];
+const bootAlerts: any[] = [];
 
 const T0 = new Date('2026-11-05T10:00:00Z').getTime();
 const WINDOW = 60_000;
@@ -114,6 +131,17 @@ beforeEach(() => {
   socketOfShard.clear();
   CFG.rows = { ...FULL_CFG };
   UNI.symbols = [];
+  UNI.throwErr = null;
+  WSCTL.throwOnNth = 0;
+  bootRows.length = 0;
+  bootAlerts.length = 0;
+  _setBootRecordDepsForTests({
+    insert: async (r) => { bootRows.push(r); },
+    addAlert: async (a) => { bootAlerts.push(a); return a; },
+    buildSha: async () => 'd'.repeat(40),
+    log: () => {},
+    error: () => {},
+  });
   alerts.resolved = [];
   _setRecorderAlertDepsForTests(async () => ({
     addAlert: async (o: any) => o,
@@ -133,6 +161,7 @@ afterEach(() => {
   _resetRecorderRegistryForTests();
   _resetCryptoRecorderClockForTests();
   _setRecorderAlertDepsForTests(null);
+  _setBootRecordDepsForTests(null);
   vi.useRealTimers();
 });
 
@@ -411,5 +440,101 @@ describe('the add grace and the age list', () => {
     s._msg({ channel: 'ticker', type: 'update', data: [{ symbol: 'A/USD', bid: 1, ask: 1.01, last: 1 }] });
     await applyCryptoUniverseChange({ add: ['A/USD'], drop: [], occurrenceId: 'occ-2' });
     expect(getCryptoRecorderSymbolAges(Date.now()).find((r) => r.symbol === 'A/USD')!.ageMs).toBeNull();
+  });
+});
+
+// ─── B-RECORDER-BOOT-SET (row 118, #1072) — the boot record, written by the REAL archiver start (pre-audit P2/P3, P6) ───
+describe('B-RECORDER-BOOT-SET — every archiver start writes one boot record', () => {
+  it('T1 started: the row holds the sorted running set, count, floor, batches and shard layout', async () => {
+    await boot(['B/USD', 'A/USD', 'C/USD'], 2);
+    expect(bootRows).toHaveLength(1);
+    const r = bootRows[0];
+    expect(r.outcome).toBe('started');
+    expect(r.notStartedReason).toBeNull();
+    expect(r.error).toBeNull();
+    expect(r.symbols).toEqual(['A/USD', 'B/USD', 'C/USD']);
+    expect(r.symbols).toEqual([...getCryptoRecorderRunningSymbols()].sort());
+    expect(r.symbolCount).toBe(3);
+    expect(r.floorUsd).toBe(250_000);
+    expect(r.batches).toEqual([{ kind: 'ticker', ok: true }]);
+    expect(r.shardSize).toBe(2);
+    expect(r.shardCount).toBe(2);
+    expect(r.pinsReadOk).toBe(true);
+    expect(r.pinnedExtra).toEqual([]);
+    expect(r.buildSha).toBe('d'.repeat(40));
+    expect(r.bootedAt.getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('T2 empty: outcome empty, no coins, the floor and batches still recorded, nothing launched', async () => {
+    await boot([]);
+    expect(sockets.length).toBe(0);
+    expect(bootRows).toHaveLength(1);
+    expect(bootRows[0]).toMatchObject({ outcome: 'empty', symbols: [], symbolCount: 0, floorUsd: 250_000, shardSize: null });
+  });
+
+  it('T3a the universe load throws: not_started/start_threw with the error, and the throw still reaches the caller', async () => {
+    UNI.throwErr = 'kraken AssetPairs down';
+    await expect(startCryptoSpotArchiver()).rejects.toThrow('kraken AssetPairs down');
+    expect(bootRows).toHaveLength(1);
+    expect(bootRows[0]).toMatchObject({
+      outcome: 'not_started', notStartedReason: 'start_threw', error: 'kraken AssetPairs down', symbols: [], symbolCount: 0,
+    });
+  });
+
+  it('T3b the shard-size read throws (after the empty check): not_started/start_threw, no shard launched', async () => {
+    UNI.symbols = ['A/USD'];
+    delete CFG.rows.b74_crypto_ws_shard_size;
+    await expect(startCryptoSpotArchiver()).rejects.toThrow(/b74_crypto_ws_shard_size/);
+    expect(sockets.length).toBe(0);
+    expect(bootRows).toHaveLength(1);
+    expect(bootRows[0]).toMatchObject({ outcome: 'not_started', notStartedReason: 'start_threw', symbols: [] });
+    expect(bootRows[0].error).toMatch(/b74_crypto_ws_shard_size/);
+  });
+
+  it('T3c a launch that throws part-way records `started` with the error: the assigned set is what the next refresh reads', async () => {
+    UNI.symbols = ['A/USD', 'B/USD', 'C/USD'];
+    CFG.rows.b74_crypto_ws_shard_size = 1;
+    WSCTL.throwOnNth = 2;
+    await expect(startCryptoSpotArchiver()).rejects.toThrow('ws construct boom');
+    expect(bootRows).toHaveLength(1);
+    expect(bootRows[0]).toMatchObject({ outcome: 'started', notStartedReason: null, error: 'ws construct boom' });
+    expect(bootRows[0].symbols).toEqual(['A/USD', 'B/USD', 'C/USD']);
+    expect(bootRows[0].symbols).toEqual([...getCryptoRecorderRunningSymbols()].sort());
+  });
+
+  it('T7 the start does not settle until the record write settles (so the refresh cron cannot run before it)', async () => {
+    let release!: () => void;
+    _setBootRecordDepsForTests({
+      insert: (r) => new Promise<void>((res) => { release = () => { bootRows.push(r); res(); }; }),
+      addAlert: async (a) => { bootAlerts.push(a); return a; },
+      buildSha: async () => null,
+      log: () => {},
+      error: () => {},
+    });
+    UNI.symbols = ['A/USD'];
+    let settled = false;
+    const p = startCryptoSpotArchiver().then(() => { settled = true; });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sockets.length).toBe(1); // capture is already running
+    expect(settled).toBe(false);    // but the start has not settled
+    release();
+    await p;
+    expect(settled).toBe(true);
+    expect(bootRows).toHaveLength(1);
+  });
+
+  it('T6 a failed record write never stops capture: the start resolves, the recorder runs, one alert carries the list', async () => {
+    _setBootRecordDepsForTests({
+      insert: async () => { throw new Error('relation "crypto_recorder_boots" does not exist'); },
+      addAlert: async (a) => { bootAlerts.push(a); return a; },
+      buildSha: async () => null,
+      log: () => {},
+      error: () => {},
+    });
+    await boot(['B/USD', 'A/USD']);
+    expect([...getCryptoRecorderRunningSymbols()].sort()).toEqual(['A/USD', 'B/USD']);
+    expect(bootAlerts).toHaveLength(1);
+    expect(bootAlerts[0].metadata.symbols).toEqual(['A/USD', 'B/USD']);
+    expect(bootAlerts[0].dedupe_key).toMatch(/^crypto-recorder-boot-record-failed:[0-9a-f-]{36}$/);
   });
 });

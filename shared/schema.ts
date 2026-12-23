@@ -146,6 +146,35 @@ export const cryptoUniverseRefreshRuns = pgTable("crypto_universe_refresh_runs",
   startedAtIdx: index("crypto_universe_refresh_runs_started_at_idx").on(table.startedAt.desc()),
   occurrenceIdx: index("crypto_universe_refresh_runs_occurrence_idx").on(table.occurrenceId),
 }));
+
+// B-RECORDER-BOOT-SET (row 118, #1072): one row per process boot of the crypto spot recorder — the list of coins it
+// started with, so the recorder's population at any past instant can be rebuilt (scripts/crypto-recorder-population.sql:
+// the latest boot, then each refresh run's dropped/added). Separate from crypto_universe_refresh_runs on purpose: that
+// table's previous row feeds four refresh decisions (consecutive refusals, the add-flap window, the episode baseline,
+// running_set_age_hours), and a boot row there would change them. The only writer is
+// server/services/passive-archive/crypto-recorder-boot-record.ts. Outcomes: started | empty | not_started, the last with
+// not_started_reason capture_disabled | start_threw (CHECK constraints in the migration).
+export const cryptoRecorderBoots = pgTable("crypto_recorder_boots", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  bootId: uuid("boot_id").notNull(),
+  bootedAt: timestamp("booted_at", { withTimezone: true, precision: 6 }).notNull(),
+  processStartedAt: timestamp("process_started_at", { withTimezone: true, precision: 6 }).notNull(),
+  buildSha: text("build_sha"),
+  outcome: text("outcome").notNull(),
+  notStartedReason: text("not_started_reason"),
+  error: text("error"),
+  symbols: jsonb("symbols").notNull(),
+  symbolCount: integer("symbol_count").notNull(),
+  symbolsSha256: text("symbols_sha256").notNull(),
+  pinnedExtra: jsonb("pinned_extra").notNull(),
+  pinsReadOk: boolean("pins_read_ok"),
+  batches: jsonb("batches"),
+  floorUsd: doublePrecision("floor_usd"),
+  shardSize: integer("shard_size"),
+  shardCount: integer("shard_count"),
+}, (table) => ({
+  bootIdUnique: uniqueIndex("crypto_recorder_boots_boot_id_unique").on(table.bootId),
+}));
 export const planStatusEnum = pgEnum("plan_status", ["draft", "active", "paused", "completed"]);
 export const learningPhaseEnum = pgEnum("learning_phase", ["observation", "adjustment", "evaluation"]);
 

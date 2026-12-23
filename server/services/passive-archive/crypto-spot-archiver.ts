@@ -45,6 +45,7 @@ import { noteOhlcFrameAccepted, noteOhlcFrameRejected } from './ohlc-frame-skip-
 import {
   RecorderConnection, startRecorderWatch, type AddOutcome, type RecorderConnectionLiveness,
 } from './recorder-connection.js';
+import { recordCryptoRecorderBoot } from './crypto-recorder-boot-record.js';
 
 const WS_URL = 'wss://ws.kraken.com/v2';
 // B69: unchanged value (crypto_spot was already correct), renamed var for consistency
@@ -454,47 +455,82 @@ setInterval(() => {
 }, 60_000);
 
 export async function startCryptoSpotArchiver(): Promise<void> {
-  const result = await loadCryptoSpotUniverse();
-  // §2.2 (boot stays ungated): log the per-fetch records so a boot that silently lost a batch is visible in the log.
-  // Stated residual: such a boot starts short; the first refresh adds the missing symbols back (adds are ungated).
-  const bad = result.batches.filter(b => !b.ok);
-  console.log(
-    `[B74][crypto-spot] boot universe fetch: ${result.batches.length} fetch(es), ${bad.length} not OK` +
-    (bad.length > 0 ? ` (${bad.map(b => `${b.kind}:${b.httpStatus ?? 'throw'}:${b.krakenError ?? ''}:${b.rowsReturned}/${b.rowsRequested}`).join(', ')})` : '') +
-    `; ${result.symbols.length} symbols above the floor`,
-  );
-  // §2.6 (J2): a held coin is always recorded. A failed pins read does not stop the boot — nothing is dropped at boot,
-  // so the only cost is a held coin unrecorded until the first refresh, which refuses on the same failure.
-  let pins: string[] = [];
+  // B-RECORDER-BOOT-SET (#1072): every exit of this function writes ONE boot record — started (the list), empty, or
+  // not_started/start_threw — so the recorder's population can be rebuilt across restarts. The record is awaited (the
+  // refresh cron registers only after this function settles, so no run row precedes its boot's record) and never throws
+  // (fail-open: a failed write logs the list and raises one alert, capture carries on). Pre-audit P2-P4.
+  let result: Awaited<ReturnType<typeof loadCryptoSpotUniverse>> | null = null;
+  let pinsReadOk: boolean | null = null;
+  let extra: string[] = [];
+  let symbols: string[] = [];
+  let shardSize: number | null = null;
+  let shardCount: number | null = null;
+  let bootedAt: Date | null = null;
+  // Set once state.shards holds the boot set: from then on that set IS the running set the next refresh reads
+  // (count_before), so a later throw (a launchShard throw part-way) records `started` with the error, not `not_started`
+  // (Langston Step-2 condition 3).
+  let assigned = false;
+  const context = () => ({
+    pinnedExtra: extra, pinsReadOk, batches: result?.batches ?? null, floorUsd: result?.floorUsd ?? null,
+    shardSize, shardCount,
+  });
+
   try {
-    const { readCryptoUniversePins } = await import('./crypto-universe-pins.js');
-    pins = await readCryptoUniversePins();
+    result = await loadCryptoSpotUniverse();
+    // §2.2 (boot stays ungated): log the per-fetch records so a boot that silently lost a batch is visible in the log.
+    // Stated residual: such a boot starts short; the first refresh adds the missing symbols back (adds are ungated).
+    const bad = result.batches.filter(b => !b.ok);
+    console.log(
+      `[B74][crypto-spot] boot universe fetch: ${result.batches.length} fetch(es), ${bad.length} not OK` +
+      (bad.length > 0 ? ` (${bad.map(b => `${b.kind}:${b.httpStatus ?? 'throw'}:${b.krakenError ?? ''}:${b.rowsReturned}/${b.rowsRequested}`).join(', ')})` : '') +
+      `; ${result.symbols.length} symbols above the floor`,
+    );
+    // §2.6 (J2): a held coin is always recorded. A failed pins read does not stop the boot — nothing is dropped at boot,
+    // so the only cost is a held coin unrecorded until the first refresh, which refuses on the same failure.
+    let pins: string[] = [];
+    try {
+      const { readCryptoUniversePins } = await import('./crypto-universe-pins.js');
+      pins = await readCryptoUniversePins();
+      pinsReadOk = true;
+    } catch (err) {
+      pinsReadOk = false;
+      console.error('[B74][crypto-spot] pins read failed at boot; starting without the held-position union:', err instanceof Error ? err.message : err);
+    }
+    const loaded = result.symbols;
+    extra = pins.filter(p => !loaded.includes(p));
+    if (extra.length > 0) console.log(`[B74][crypto-spot] boot universe + ${extra.length} held symbol(s) below the floor: ${extra.join(', ')}`);
+    symbols = [...loaded, ...extra];
+    if (symbols.length === 0) {
+      console.warn('[B74][crypto-spot] universe is empty; archiver not started (the first refresh starts it)');
+      await recordCryptoRecorderBoot({ outcome: 'empty', symbols: [], ...context() });
+      return;
+    }
+
+    shardSize = await readShardSize();
+    shardCount = Math.max(1, Math.ceil(symbols.length / shardSize));
+    const buckets = assignToShard(symbols, shardCount);
+
+    symbolShard.clear();
+    subscribedAtMs.clear();
+    bootedAt = new Date(); // before the first launchShard (pre-audit P1)
+    state.shards = buckets.map(symbols => newShard(symbols));
+    assigned = true;
+
+    console.log(
+      `[B74][crypto-spot] starting ${state.shards.length} shard(s) ` +
+      `(${symbols.length} symbols total, shard_size_target=${shardSize})`
+    );
+
+    for (const s of state.shards) launchShard(s);
+    startRecorderWatch();
   } catch (err) {
-    console.error('[B74][crypto-spot] pins read failed at boot; starting without the held-position union:', err instanceof Error ? err.message : err);
+    const error = err instanceof Error ? err.message : String(err);
+    await recordCryptoRecorderBoot(assigned
+      ? { outcome: 'started', symbols, error, bootedAt: bootedAt ?? undefined, ...context() }
+      : { outcome: 'not_started', notStartedReason: 'start_threw', symbols: [], error, ...context() });
+    throw err; // the bootstrap's own .catch still logs it
   }
-  const extra = pins.filter(p => !result.symbols.includes(p));
-  if (extra.length > 0) console.log(`[B74][crypto-spot] boot universe + ${extra.length} held symbol(s) below the floor: ${extra.join(', ')}`);
-  const symbols = [...result.symbols, ...extra];
-  if (symbols.length === 0) {
-    console.warn('[B74][crypto-spot] universe is empty; archiver not started (the first refresh starts it)');
-    return;
-  }
-
-  const shardSize = await readShardSize();
-  const shardCount = Math.max(1, Math.ceil(symbols.length / shardSize));
-  const buckets = assignToShard(symbols, shardCount);
-
-  symbolShard.clear();
-  subscribedAtMs.clear();
-  state.shards = buckets.map(symbols => newShard(symbols));
-
-  console.log(
-    `[B74][crypto-spot] starting ${state.shards.length} shard(s) ` +
-    `(${symbols.length} symbols total, shard_size_target=${shardSize})`
-  );
-
-  for (const s of state.shards) launchShard(s);
-  startRecorderWatch();
+  await recordCryptoRecorderBoot({ outcome: 'started', symbols, bootedAt: bootedAt ?? undefined, ...context() });
 }
 
 export interface CryptoUniverseChangeResult {
