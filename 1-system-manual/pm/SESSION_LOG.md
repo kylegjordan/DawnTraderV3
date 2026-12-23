@@ -5300,3 +5300,10 @@ Sources: Supabase dashboard in Kyle's Chrome after his own sign-in (look only), 
 - OLD moving: row 185 Step 2 with Langston (1585092515264991363). NEW moving: #1209 Step 4 PROCEED (1585092344376594523). INFRA moving, storage tier read after 04:34 UTC. ANALYST idle since 00:20 UTC: PM had not answered its 23:47 UTC question; woken with row 113 fold and row 118 Step 1 (message 56021848).
 - pm-step-compliance: B_EXCURSION_RECORD_SCOPE.md at 228554c27, three items missing, told NEW (1585092565982511315).
 - Heartbeat 1585093004249661462: bridges active, all watchers alive, control answered by all five. PM down check log fresh, 2026-12-23T00:30:03Z.
+
+### 2026-12-23 01:20 UTC — S10 hourly guard (pm-crew-check, pm-step-compliance, pm-plan-change, pm-scribe)
+- Read: usage tool (5% weekly), four chats' state, Discord log, crew-switch status, watcher files, alerts, plan sync.
+- OLD, ANALYST and INFRA moving. NEW was waiting on Langston, who passed row 104 Step 1 at 01:17 UTC. No nudges.
+- pm-step-compliance: B_EXCURSION_RECORD_SCOPE.md at afe6603e5, nothing missing. B_RECORDER_BOOT_SET_SCOPE.md at 02e51676e, three recorded searches missing, told ANALYST (1585104562816155689) to record them in the pre-audit.
+- KD-257 relayed and ACKED. The November cold-archive plan corrected (8fe96a9f5).
+- Heartbeat 1585104177191850075: bridges active, all watchers alive. PM down check log fresh, 2026-12-23T01:00:11Z.
