@@ -4,6 +4,8 @@ Owner: ANALYST Claude (CC-C). Reviewer: Langston. Written 2026-12-23.
 Design: `Langston Design Asks/B_EXIT_DECISION_RUNG_STAMP_A5_TAG_TOOL_r1.md` (r2, shared `76c9b4f12`). Langston ruled helper-generated + PROCEED (`1585097407157371023`); r2 folded his CHANGES-NEEDED (timeout path) and items 1-3; PROCEED to code with four conditions (listed in §3 with where each is met).
 Authority: KD-256 term 2 — the tag tool passes its own review and release, then Infra proves the route carries the tag.
 
+**SECOND COMMIT — `66f2ff860`, the two ledgers (CI red at `27ad1345f`, run `51223760455`; diagnosed by Infra, Discord `1585124093030564274`).** `5296460a7` changed text counts pinned by two checked-in ledgers and shipped without them. `scripts/crew-tooling/mutation-anchor-manifest.json` #24 declared 87 → 95. `scripts/db-helper-retire/surface-baseline.json`: `dt-sql` dt_sql 73 → 81, `dt-sql-login` 36 → 42, and the four test files. **In both production files `direct_psql`, `pgpassword` and `installed_psql_path` are unchanged**; every added marker is text naming the tool, each listed in the commit body. Control: at `5296460a7^` all eight files equal their rows. Review both commits.
+
 ## 0. Dispatch header (workflow-04)
 
 | # | field | value |
