@@ -89,3 +89,16 @@ Both switches sit on that same page with a Save button. Supabase's guide says ch
 | Organization members | one, Kyle (Owner) |
 
 **Limits.** Every list was empty, so no known saved item was available as a positive control; each page did load and show its own "none yet" text. Private queries are per user, and Kyle is the only member. The integrations list was read only in part. The log-drains page showed its catalog only and was not read to the end. A query typed and never saved leaves nothing here, and the Data API can serve any exposed table to a key holder without a saved object.
+
+## Part 4 — KD-256 usage page look (PM, 2026-12-23 about 00:38 UTC, look only)
+
+Supabase organization usage page, all projects, billing cycle Nov 30 to Dec 30, 2026. Nothing was changed.
+
+| fact | reading |
+|---|---|
+| Log Ingestion this cycle | **0.089 of 20 GB (under 1%)** |
+| Log billing | the page says billing for log ingestion "starts after the grace period ends in early 2027" |
+| Storage Size | 70.218 of 100 GB (70%) |
+| Disk Size | already over the included amount: 107,088 GB-hours, $18.31 this cycle, 202 GB provisioned |
+
+One day of connection logging adds about 5 MB (proposal r4 section 3), so it stays far inside the included 20 GB. This closes r4's "Unread" cost item. The disk charge has nothing to do with logging.
