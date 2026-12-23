@@ -1559,3 +1559,4 @@
 | 2026-12-23T00:39Z | decision | Kyle approves one day of hosted connection logging for row 113; he flips the switches after the tag tool ships. | KD-256 | - |
 | 2026-12-23T01:05Z | decision | Kyle approves speeding up CI before live: Infra row 5h2 B-CI-SPLIT-SLOW-TESTS, wait-fill beside row 77. | KD-257 | - |
 | 2026-12-23T01:19Z | plan | Row 3a2 Step 5 done and held; row 104 and row 118 passed Step 1; statuses refreshed, no order change. | 1585104089648472115, 1585100224924356661 | - |
+| 2026-12-23T03:22Z | plan | OLD: row 185 parked at Step 6 until a slotted staging release; row 101m Step 1 scope placed as offline wait-fill (KD-215). | 1585134546179981334, 1-system-manual/pm/slot-checks/20261223T032124Z_CC-A_old-wait-fill-after-row-185-parks-at-ste.md | - |

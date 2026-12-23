@@ -5317,7 +5317,7 @@ Sources: Supabase dashboard in Kyle's Chrome after his own sign-in (look only), 
 
 ### 2026-12-23 03:17 UTC — S10 hourly guard (pm-crew-check, pm-step-compliance, pm-plan-change, pm-slotting, pm-scribe)
 - Read: usage tool (8% weekly), four chats, Discord log, crew-switch status, watcher files, alerts (38/5664/0), plan sync (4/0), CI runs, staging HEAD, MANIFEST against the applied-migrations table, epoch table presence.
-- OLD: waiting on CI, row 185 Step 5. Its next step read as a deploy of only its own code. Staging is bf656884c, 2,741 commits behind, and 14 migrations in the head MANIFEST are unapplied there, so PM parked it at Step 6 and ordered the table drop after row 99 fence-a and row 121 (chat; ACK 1585134546179981334). Slot check for its next item, row 101m, running.
+- OLD: waiting on CI, row 185 Step 5. Its next step read as a deploy of only its own code. Staging is bf656884c, 2,741 commits behind, and 14 migrations in the head MANIFEST are unapplied there, so PM parked it at Step 6 and ordered the table drop after row 99 fence-a and row 121 (chat; ACK 1585134546179981334). Slot check FRESH; row 101m Step 1 scope placed as its offline wait-fill (KD-215).
 - NEW: moving, row 104 Step 3. ANALYST: waiting on CI, tag tool fixed at 66f2ff860. INFRA: waiting on CI and the 04:34 UTC storage read, then row 5h2 Step 1. No stall nudges.
 - pm-step-compliance: B_EXCURSION_RECORD_PRE_AUDIT.md at 4ed76ff62834bfa501661389dee7b41037d969b7 and b13133cd91dc9b1d81e32e6f237635178912e991. 20 present, 2 N/A with reasons, edge-finding method addressed. Missing at both: runtime logs, UI navigation or a reason, AUDIT AIDS RUN section. Sent to NEW in chat, not holding.
 - Heartbeat 1585134293896658976. PM down check log fresh, 2026-12-23T03:00:02Z.
