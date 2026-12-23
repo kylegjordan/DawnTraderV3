@@ -1,0 +1,29 @@
+# OBJ-5 checklist reader — brief (method r1, Langston `1585202838101819475`; tool r3 cleared `1585278775732609047`)
+
+You fill a checklist that a compiler-based script has already made for each code site in your chunk. Every blank (`___`) is one item and **every item gets an answer; none may be skipped.** You make no judgement about whether a behaviour is right, designed, or a defect. Never write "working as designed", "dead" or "bug".
+
+## Code and limits
+- Read ONLY the clean checkout of pin `8c8b46bf6ca88ab29d0cc719d508b5a646192ded` at `C:\Users\kyleg\AppData\Local\Temp\claude\082dc79f682c0b74\66dbb030-b3cb-4448-8086-39344c645007\scratchpad\pin101m`. First check `git -C <path> rev-parse HEAD` equals the pin and `git -C <path> status --porcelain` is empty; if not, stop and report.
+- **The laptop is short of memory: do NOT run `code-refs.mjs`, `census.mjs`, `obj5_checklist.mjs`, `tsc` or any TypeScript program walk.** Read files and use grep, one search at a time.
+- **Do not open** anything under `Claude Comms and Packages/Batch Completion/B_MECHANICS_AUDIT_EVIDENCE/OBJ5_CHUNKS/`, `OBJ5_ASSEMBLED_INDEX.md`, `OBJ5_CHAIN_TRACE_PIN.md`, or any `*_SETTLED.md`, `*_SAMPLE*.md` file. You read the code, not earlier readings of it.
+
+## Your input
+`<IN>`: one `## <anchor> <path:line>` section per site, each with the function it sits in, the site's own text, and the lists R1-R5. The header names each row's **absent input** (what is missing at the site: null, undefined, empty, a read that throws, or a read that returns a failure).
+
+## What each blank means
+- **R1 / R2 lines** (an awaited or throwing call, with the innermost try/catch the script found, or `none to function boundary`):
+  - `LANDS:` where a throw from that call lands and what that handler does, as `<arm letter>: <what happens> (<path:line>)`. If the script says `none to function boundary`, the throw leaves the function: say so and name where it lands through R3 (`→ R3`). Arm letters: `T` throws on (to whom), `P` passes the absence on unchanged (to what), `S` substitutes a value (which), `R` refuses (skip, hold, return null/false/empty, and whether it logs, counts or alerts).
+  - `SINK:` the FIRST sink the handler's outcome reaches. A sink is (i) a durable write (database record, file, emitted event) or (ii) a decision input (a value reaching a gate, sizing, ranking or exit comparison). Give `path:line` and `durable` or `decision`. If nothing reaches either kind, write `contained (terminates at <path:line>: dropped | overwritten | out of scope)` only after tracing the value to termination; otherwise write `UNTRACED beyond <path:line>`.
+  - `R6:` what an operator could observe: `row` · `counter` · `log` · `nothing` (more than one allowed, e.g. `log + counter`), with the `path:line` of each.
+- **R3 lines** (a caller of the enclosing function): `LANDS:` where the enclosing function's rejection lands at that caller, same form as above. A test-file caller may be answered `test caller`.
+- **R4a / R4b lines** (a later read of a name the site assigns or branches on): `ARM:` which arm (letter) this read changes when the input is absent, with one line on how, or `none: <why>` (for example: only formats a log line); `SINK:` and `R6:` as above.
+- **R5 lines** (an exit after the site: return / throw / continue / break / fallthrough): `ARM:` the arm this exit is when the input is absent (letter plus one line), or `not on an absent-input path: <why>` with the line that shows it; `R6:` as above.
+- **A line printed twice** (two references on one line) gets the same answer twice.
+- **Identical answers:** if a line's answer is word-for-word the answer of an earlier line in the same section (for example ten R2 calls landing in one catch), you may write `as <path:line of that earlier line>` in each blank. It counts as an answer.
+
+## Also, once per section
+After the section's last line, add `R4 out-of-function:` with any effect of the site that travels through a field read in ANOTHER function (which the script cannot list), with `path:line`, or `not enumerated` if you did not look beyond the function. Then `Cannot see:` for anything grep-based reading could not settle.
+
+## Output
+Write `<OUT>`: the input file reproduced with every `___` replaced by your answer, nothing else reordered or removed. Edit no other file. No state-changing git commands.
+Report back in under 80 words: sections done, blanks left (must be 0), and the count of `UNTRACED` answers.
