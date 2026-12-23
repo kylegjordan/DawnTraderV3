@@ -7,6 +7,14 @@
 // r2 (Langston control ruling 2026-12-23 11:14Z): ++/--, compound assignment, delete and a mutating method count as
 // writes; R4b and site_assigns_this_field see a this-field written at any depth (this.a.b = , this.x += , this.x++);
 // sites-file lines that do not parse are named, not dropped; R6 is asked on every sink, not only on R5 arms.
+// r3 (Langston control clear 2026-12-23 12:51Z, 1585278775732609047): site_this_writes prints the written target's own
+// text with its root beside it (never the root's name as if it were assigned); each R4b reference is labelled
+// `binding write` (the field itself reassigned), `mutated (<how>)` (thisWrites on that reference's statement roots a
+// write at this reference) or `read`; the md R4b header comes from the same predicate as site_assigns_this_field, and a
+// this-field written() counts that thisWrites does not (a method call outside the 12 mutators) is printed as such.
+// Cannot see: a method on `this` itself (this.bump()) mutating state is invisible to both predicates; thisWrites does
+// not skip nested functions, so a write inside an inline callback in the site statement is attributed to the site;
+// R4b lists reference NODES, so two references on one line print twice.
 import { createRequire } from 'node:module';
 import { resolve, relative, join } from 'node:path';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -72,7 +80,7 @@ const MUTATORS = new Set(['set', 'push', 'add', 'delete', 'clear', 'splice', 'un
 function thisWrites(n) { const out = []; const v = (x) => { let tg = null, how = null;
   if (isAssign(x)) { tg = x.left; how = x.operatorToken.getText(); } else if (isIncDec(x)) { tg = x.operand; how = x.operator === ts.SyntaxKind.PlusPlusToken ? '++' : '--'; }
   else if (ts.isDeleteExpression(x)) { tg = x.expression; how = 'delete'; } else if (ts.isCallExpression(x) && ts.isPropertyAccessExpression(x.expression) && MUTATORS.has(x.expression.name.text)) { tg = x.expression.expression; how = `.${x.expression.name.text}()`; }
-  if (tg) { const r = thisRoot(tg); if (r) out.push({ root: r, how }); } ts.forEachChild(x, v); }; v(n); return out; }
+  if (tg) { const r = thisRoot(tg); if (r) out.push({ root: r, how, target: unwrap(tg) }); } ts.forEachChild(x, v); }; v(n); return out; }
 function written(stmt) { // names a statement declares, assigns, or mutates through a method call (x.set/push/...)
   const s = new Set(); const v = (x) => {
     if (ts.isVariableDeclaration(x)) namesIn(x.name).forEach((k) => s.add(k));
@@ -115,10 +123,13 @@ function checklist(id, path, line) {
   out.R4a = all.filter((x) => x.getStart(sf) >= S1 && ((ts.isIdentifier(x) && watch.has(x.text) && !(x.parent && ts.isPropertyAccessExpression(x.parent) && x.parent.name === x)) || (ts.isPropertyAccessExpression(x) && x.expression.kind === ts.SyntaxKind.ThisKeyword && watch.has(`this.${x.name.text}`)))).map((x) => ({ at: at(sf, x), name: x.getText(sf), stmt: txt(sf, stmtOf(x)) }));
   // R4b: find-all-references on each this.<prop> the site WRITES, at any depth (reads and writes outside this function)
   out.R4b = []; out.site_this_writes = []; const seenProp = new Set();
-  for (const w of thisWrites(site)) { const prop = w.root.name.text; out.site_this_writes.push(`this.${prop} ${w.how} @ ${at(sf, w.root)}`); if (seenProp.has(prop)) continue; seenProp.add(prop);
+  for (const w of thisWrites(site)) { const prop = w.root.name.text; out.site_this_writes.push(`${w.target.getText(sf)} ${w.how} (root this.${prop}) @ ${at(sf, w.target)}`); if (seenProp.has(prop)) continue; seenProp.add(prop);
     let gs = []; try { gs = ls.findReferences(sf.fileName, w.root.name.getStart(sf)) || []; } catch (e) { out.R4b.push({ prop, could_not_enumerate: String(e.message).slice(0, 60) }); }
-    for (const g of gs) for (const r of g.references) { if (r.isDefinition) continue; const rsf = program.getSourceFile(r.fileName); if (!rsf) continue; const rn = nodeAt(rsf, r.textSpan.start); if (enclosingFn(rn) === fn) continue; out.R4b.push({ prop, at: `${rel(r.fileName)}:${lineOf(rsf, r.textSpan.start)}`, write: !!r.isWriteAccess, test: isTest(rel(r.fileName)), stmt: txt(rsf, stmtOf(rn)) }); } }
-  out.site_assigns_this_field = out.site_this_writes.length > 0 || [...assigns].some((k) => k.startsWith('this.'));
+    for (const g of gs) for (const r of g.references) { if (r.isDefinition) continue; const rsf = program.getSourceFile(r.fileName); if (!rsf) continue; const rn = nodeAt(rsf, r.textSpan.start); if (enclosingFn(rn) === fn) continue; const mut = thisWrites(stmtOf(rn)).filter((m) => m.root.name.getStart(rsf) === r.textSpan.start).map((m) => m.how);
+      out.R4b.push({ prop, at: `${rel(r.fileName)}:${lineOf(rsf, r.textSpan.start)}`, access: r.isWriteAccess ? 'binding write' : mut.length ? `mutated (${[...new Set(mut)].join(', ')})` : 'read', test: isTest(rel(r.fileName)), stmt: txt(rsf, stmtOf(rn)) }); } }
+  const rooted = new Set(thisWrites(site).map((w) => `this.${w.root.name.text}`));
+  out.site_this_fields_written_only = [...assigns].filter((k) => k.startsWith('this.') && !rooted.has(k));
+  out.site_assigns_this_field = out.site_this_writes.length > 0 || out.site_this_fields_written_only.length > 0;
   // R5: every exit reachable after the site in this function, plus fallthrough
   out.R5 = all.filter((x) => exitKind(x) && x.getStart(sf) >= S0).map((x) => ({ at: at(sf, x), kind: exitKind(x), text: txt(sf, x) }));
   out.R5.push({ at: `${rel(sf.fileName)}:${lineOf(sf, fn.body.getEnd())}`, kind: 'fallthrough to function end', text: '' });
@@ -131,7 +142,7 @@ const md = (c) => c.could_not_enumerate ? `## ${c.id} ${c.site}\nPIN ${c.pin}\nC
   `**R2 unguarded stretch** (every await/throw after the site; reader: same)`, cell(c.R2, (x) => `  - ${x.at} \`${x.text}\` → ${x.lands} · LANDS: ___ · SINK: ___ · R6: ___`),
   `**R3 caller handling** (reader: where the function's rejection lands, per caller)`, cell(c.R3, (x) => `  - ${x.at} ${x.how}${x.test ? ' [test]' : ''} · ${x.in_try} · LANDS: ___`),
   `**R4a forward reads** of ${c.R4_names.length ? c.R4_names.join(', ') : '(the site assigns and branches on no name)'} (reader: arm changed, first sink)`, cell(c.R4a, (x) => `  - ${x.at} \`${x.stmt}\` · ARM: ___ · SINK: ___ · R6: ___`),
-  `**R4b this-field uses outside the function** of ${c.site_this_writes.length ? c.site_this_writes.join(', ') : '(the site writes no this-field)'}`, cell(c.R4b, (x) => x.could_not_enumerate ? `  - ${x.prop}: COULD NOT ENUMERATE ${x.could_not_enumerate}` : `  - ${x.prop} ${x.write ? 'write' : 'read'} ${x.at}${x.test ? ' [test]' : ''} \`${x.stmt}\` · ARM: ___ · SINK: ___ · R6: ___`),
+  `**R4b this-field uses outside the function** of ${c.site_assigns_this_field ? [...c.site_this_writes, ...c.site_this_fields_written_only.map((k) => `${k} (a method call on it that is not one of the 12 mutators: counted as a write, R4b not run)`)].join(', ') : '(the site writes no this-field)'}`, cell(c.R4b, (x) => x.could_not_enumerate ? `  - ${x.prop}: COULD NOT ENUMERATE ${x.could_not_enumerate}` : `  - ${x.prop} ${x.access} ${x.at}${x.test ? ' [test]' : ''} \`${x.stmt}\` · ARM: ___ · SINK: ___ · R6: ___`),
   `**R5 exits after the site** (textual position after the site, not reachability; one arm per exit) · **R6** on every arm and every sink above: SINK OBSERVABLE row / counter / log / nothing`, cell(c.R5, (x) => `  - ${x.at} ${x.kind} \`${x.text}\` · ARM: ___ · R6: ___`), ''].join('\n');
 const rows = [];
 const unmatched = [];

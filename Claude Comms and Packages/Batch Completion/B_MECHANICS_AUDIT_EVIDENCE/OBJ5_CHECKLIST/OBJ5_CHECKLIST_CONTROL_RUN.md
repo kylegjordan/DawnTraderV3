@@ -35,7 +35,7 @@ So his lines and this run's lines are the same lines.
 
 **What changed in `obj5_checklist.mjs` (r2):**
 - `written()` counts `++`/`--` and `delete` as writes, alongside every assignment operator and a method call on the name.
-- New `thisWrites()`: a write to a `this.` field at any depth (`this.a = `, `this.a.b.c = `, `this.a[k] = `, `this.a += `, `this.a++`, `delete this.a.b`, or a mutating method `set/push/add/delete/clear/splice/unshift/pop/shift/sort/reverse/fill` on it) roots at `this.<a>`. R4b runs find-all-references on each root field once, lists every use outside the function (declarations from the language service's definition entry are skipped, test files are marked), and prints the writes it found (`site_this_writes`). `site_assigns_this_field` is true when any such write exists, even if R4b finds no outside use.
+- New `thisWrites()`: a write to a `this.` field at any depth (`this.a = `, `this.a.b.c = `, `this.a[k] = `, `this.a += `, `this.a++`, `delete this.a.b`, or a mutating method `set/push/add/delete/clear/splice/unshift/pop/shift/sort/reverse/fill` on it) roots at `this.<a>`. R4b runs find-all-references on each root field once, lists every use outside the function (test files are marked; ~~declarations from the language service's definition entry are skipped~~ **corrected r3, Langston 12:51Z: that is not what happened.** `:142` and `:195` are declarations with an initializer and they are listed, as writes; nothing has shown what `isDefinition` does skip), and prints the writes it found (`site_this_writes`). `site_assigns_this_field` is true when any such write exists, even if R4b finds no outside use.
 - A sites-file line that does not match `ID path:line` is printed as `UNMATCHED sites-file line: …` and recorded in `unmatched_lines`; sites the program does not hold are listed in `not_in_program`. Both appear in the console line and the `.md` header, with `rows N`.
 - `R6: ___` is asked on every R1, R2, R4a and R4b sink as well as every R5 arm.
 
@@ -56,3 +56,18 @@ So his lines and this run's lines are the same lines.
 **For the RULED-stratum run:** the run record quotes the console line (`rows 123`, `unmatched_lines`, `not_in_program`), and every unmatched line and every site outside `server/`/`shared/` is named there.
 
 **Result r2: the r1 positives hold; R4b has three positive controls that list field uses (NEG1, POS4, POS5); the malformed-line and not-in-program cases are named; R6 is asked on every sink. Put to Langston for clearance.**
+
+## r3 (2026-12-23): Langston CONTROL CLEARED, two labelling fixes before the 123-site run
+
+**Langston (Discord, 2026-12-23 12:51Z, `1585278775732609047`): CONTROL CLEARED**, re-derived by him at `d808d6537` and the pin (rows 8, unmatched 1, not-in-program 1; X1.5 R1 12; C4.8 R2 5, R3 10, R4a 8; C9.1 R2 25, R4a 6; NEG1 R4b 21, POS5 21, POS4 1; `ctl.md` 102 `SINK: ___`, none without `R6: ___`). Two fixes land before the run, because the run's output is the record:
+1. **`site_this_writes` published a deep write under the root's name.** POS5 printed `this.stats = @ :246` for `this.stats.openFailedByStage[stage] = (…)`, which never assigns `this.stats`. Now it prints the target's own text with the root beside it.
+2. **R4b's `write`/`read` was the field binding's write-access, so a mutation through the field printed as `read`.** On NEG1 only `:142` (declaration) and `:601` (reset) said write; `:181 :188 :204 :222 :272 :274 :283 :286` are counter mutations that printed `read`. Now each reference is labelled `binding write`, `mutated (<how>)` (from `thisWrites` run on that reference's statement, kept only when the write roots at this reference) or `read`.
+
+**Also fixed (his widened residual):** the two write definitions diverged. `written()` counts any method call on `this.x` as a write; `thisWrites()` only the 12 mutators. So `this.counters.bump()` made `site_assigns_this_field` true while the md header printed "(the site writes no this-field)". The md header now comes from the same predicate: such a field is printed as "a method call on it that is not one of the 12 mutators: counted as a write, R4b not run", and the json carries it as `site_this_fields_written_only`.
+
+**Stated, no work (his record items):**
+- R4b counts reference nodes, not lines: NEG1's 21 are 19 lines (`:274` and `:286` hold two `this.stats` each); NEG1 R4a 2 is one line.
+- R3 rows carry `LANDS` with no `SINK`/`R6` slot (100 of 142 lines), by the method r1 table. "R6 on every sink" must not be read as "R6 on every landing".
+- Cannot see, named in the tool header: a method on `this` itself (`this.bump()`) that mutates state is invisible to both predicates; `thisWrites` does not skip nested functions, so a write inside an inline callback in the site statement is attributed to the site.
+
+**Run r3:** the 9 control lines re-run to show the new column (no fresh control, per his ruling). Pending: under the one-node-process rule it runs after the OBJ-4 T4 compiler walk finishes; the console line and the NEG1/POS5 R4b labels are recorded here when it does.
