@@ -410,10 +410,12 @@ async function runFlush(tableName: string, buf: TableBuffer): Promise<void> {
   try {
     await acquireSlot();
   } catch {
-    // Row 119 C-2: the zero-row branch that stood here (another flush took the rows while this one waited) is
-    // unreachable under single-flight; the only thing that can empty a buffer during the wait now is the shutdown
-    // report, which owns every row from then on. A timeout is counted and logged but does NOT write lastError: that
-    // field holds the last real failure (row 120 Step 4 C-6).
+    // Row 119 C-2: two branches that stood in this function are deleted as unreachable under single-flight. (1) Here,
+    // `if (buf.rows.length === 0) return;` — a timeout on a buffer another flush of this table had emptied while this
+    // one waited. (2) After the slot, `if (drained.length === 0)` — the same race seen from the flush that got the
+    // slot. No other flush of this table can run now, so the only thing that can empty the buffer during the wait is
+    // the shutdown report, which owns every row from then on (`writerClosed`, below). A timeout is counted and logged
+    // but does NOT write lastError: that field holds the last real failure (row 120 Step 4 C-6).
     if (writerClosed) return;
     buf.slotTimeouts++;
     console.warn(`[B70][ARCH] slot timeout table='${tableName}' — kept ${buf.rows.length} rows for the next flush`);
