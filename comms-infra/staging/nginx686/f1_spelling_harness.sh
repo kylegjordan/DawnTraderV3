@@ -5,6 +5,9 @@
 set -u
 B=/root/ic_ngx686/h; rm -rf $B; mkdir -p $B/logs
 ss -ltn | grep -q ':18686 \|:18687 ' && { echo "PORT BUSY - refusing"; exit 3; }
+# the AFTER arm must be the exact bytes F1 installs (Langston 1585218278144610305): refuse on any other candidate
+CAND=172f4c57fd2691e15ec1b1454a9431a124c67e816cd4a87b78e28a82cad2f009
+[ "$(sha256sum /root/ic_ngx686/nginx/sites-enabled/dawntrader | cut -d' ' -f1)" = "$CAND" ] || { echo "CANDIDATE IS NOT $CAND - refusing"; exit 4; }
 mk(){ # $1=label $2=site file
   d=$B/$1; mkdir -p $d/logs $d/tmp
   sed -e 's#listen 127.0.0.1:8080;#listen 127.0.0.1:18686;#' -e 's#server 127.0.0.1:5000;#server 127.0.0.1:18687;#' \
