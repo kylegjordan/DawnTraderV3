@@ -23,6 +23,10 @@
 One-use scaffolding with a cutoff (Langston 1585175761868820632 item 5): not enrolled in the dt-install drift pins and
 not a reviewer route; its discharge is the teardown removal proof, not an install pin.
 
+A refused graded verify is recovered with a NEW observation id and a fresh seal, never by unlinking a claim; if a
+claim is ever unlinked, that is posted with the reason (Langston 1585189862477275249). The revoke timer is transient
+and does not survive a reboot: after any staging restart inside the window, read `status` and run `revoke` by hand.
+
 Nothing here reads, prints or transfers member CONTENTS; output is identities, lengths, digests and paths.
 The inventory is OLD's reviewed before-list of the canonical weights file and its retained generations, one
 absolute path per line. Sources are only read.
@@ -55,6 +59,7 @@ EXPECTED_SSHD = {"pubkeyauthentication": "yes", "passwordauthentication": "no", 
                  "forcecommand": "none", "authorizedkeyscommand": "none", "authorizedprincipalsfile": "none",
                  "authorizedprincipalscommand": "none", "trustedusercakeys": "none", "permituserenvironment": "no",
                  "strictmodes": "yes", "authorizedkeysfile": ".ssh/authorized_keys .ssh/authorized_keys2"}
+ABSENT_SSHD = ("allowusers", "denyusers", "allowgroups", "denygroups")   # must not be set at all
 OBS = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 UTC = re.compile(r"(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})Z")
 BLOCK = 64 * 1024
@@ -128,7 +133,7 @@ def build(observation, sources, mutate=False):
     os.makedirs(ROOT, mode=0o755, exist_ok=True)
     os.mkdir(sealed, 0o700)
     os.mkdir(restored, 0o700)
-    members = []
+    members, seen = [], []
     for src, mid in zip(sources, ids):
         before = stable_source(src)
         n0, d0 = digest_of(src)
@@ -141,6 +146,13 @@ def build(observation, sources, mutate=False):
             die("sealed copy differs from its source: %s" % mid)
         members.append({"id": mid, "bytes": n0, "sha256": d0, "source": src,
                         "acquired_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+        seen.append((src, before.st_ino, before.st_mtime_ns, n0, d0))
+    # before/after across the WHOLE copy, not only around each member (Langston, OLD's hold): every source re-read
+    # after the last member sealed must still be the bytes and the file it was
+    for src, ino, mtime, n0, d0 in seen:
+        st = stable_source(src)
+        if digest_of(src) != (n0, d0) or (st.st_ino, st.st_mtime_ns) != (ino, mtime):
+            die("source changed while the set was being copied (writer not excluded): %s" % src)
     for m in members:                       # the restore reads the SEALED set only, never a source
         copy_exact(os.path.join(sealed, m["id"]), os.path.join(restored, m["id"]))
     if mutate:                              # fixture only: same length, one byte different, first member
@@ -169,10 +181,14 @@ def cmd_seal(a):
         sources = [l.strip() for l in f if l.strip() and not l.startswith("#")]
     if not sources or not all(os.path.isabs(s) for s in sources):
         die("inventory must list absolute source paths, one per line")
+    if a.observation.startswith("fixture-"):
+        die("'fixture-' ids are reserved for fixtures (teardown --remove-fixtures deletes them)")
     build(a.observation, sources)
 
 
 def cmd_fixture(a):
+    if not a.observation.startswith("fixture-"):
+        die("fixture observation ids start with 'fixture-' (teardown lists and removes them by that prefix)")
     src = "%s/fixture-src-%s" % (ROOT, a.observation)
     os.makedirs(src, mode=0o700)
     for i, size in enumerate((854, 70000)):          # one small, one past the comparator's 64 KiB block
@@ -186,6 +202,8 @@ def utc_arg(s):
     m = UTC.fullmatch(s)
     if not m:
         die("cutoff must be YYYY-MM-DDTHH:MM:SSZ")
+    if m.group(6) != "00":
+        die("cutoff must be on a whole minute (sshd expiry-time has minute resolution)")
     if calendar.timegm(time.strptime(s, "%Y-%m-%dT%H:%M:%SZ")) <= time.time():
         die("cutoff is not in the future")
     return m
@@ -199,6 +217,10 @@ def effective_sshd(addr):
         if k in EXPECTED_SSHD:
             got[k] = v.strip()
     bad = {k: got.get(k) for k, v in EXPECTED_SSHD.items() if got.get(k) != v}
+    for line in text.splitlines():
+        k, _, v = line.partition(" ")
+        if k in ABSENT_SSHD:
+            bad[k] = v.strip()
     if bad:
         die("sshd effective config for %s from %s differs from the reviewed one: %s" % (ACCOUNT, addr, bad))
     return got
@@ -230,10 +252,18 @@ def cmd_teardown(_a):
     for p in (LIB, ETC, CLAIMS, HOME):
         if os.path.isdir(p):
             shutil.rmtree(p)
+    names = sorted(os.listdir(ROOT)) if os.path.isdir(ROOT) else []
+    fixtures = [n for n in names if n.startswith("fixture-")]
+    if _a.remove_fixtures:
+        for n in fixtures:                  # sealed fixtures are chattr +i: lift it, then remove
+            p = os.path.join(ROOT, n)
+            run("chattr", "-R", "-i", p) if os.path.isdir(p) else run("chattr", "-i", p)
+            shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
+        names = sorted(os.listdir(ROOT))
+        fixtures = [n for n in names if n.startswith("fixture-")]
     left = [p for p in (LIB, ETC, CLAIMS, HOME, ARMING, ENTRY, COMPARATOR) if os.path.lexists(p)]
-    print(json.dumps({"removed": [LIB, ETC, CLAIMS, HOME], "still_present": left,
-                      "sealed_sets_kept": sorted(n for n in os.listdir(ROOT) if not n.startswith("fixture"))
-                      if os.path.isdir(ROOT) else []}, sort_keys=True))
+    print(json.dumps({"removed": [LIB, ETC, CLAIMS, HOME], "still_present": left, "fixture_sets_left": fixtures,
+                      "sealed_sets_kept": [n for n in names if not n.startswith("fixture-")]}, sort_keys=True))
     sys.exit(1 if left else 0)
 
 
@@ -253,6 +283,18 @@ def cmd_provision(a):
         pass
     # a real shell: sshd runs command= through it; nologin would make every login fail closed for the wrong reason
     run("useradd", "--system", "--user-group", "--no-create-home", "--home-dir", HOME, "--shell", "/bin/sh", ACCOUNT)
+    try:
+        provision_rest(a, m)
+    except BaseException:
+        # any failure after useradd (die raises SystemExit) must not leave a live key with no revoke timer
+        print("PROVISION FAILED after the account was created: revoking first")
+        out, ok = revoke_state()
+        print(json.dumps(out, sort_keys=True))
+        raise
+
+
+def provision_rest(a, m):
+    key = open(a.pubkey, encoding="ascii").read().strip()
     run("passwd", "--lock", ACCOUNT)
     gid = account_gid()
     for d in (HOME, HOME + "/.ssh"):
@@ -261,7 +303,9 @@ def cmd_provision(a):
         os.chmod(d, 0o755)
     os.makedirs(CLAIMS, mode=0o1770, exist_ok=True)
     os.chown(CLAIMS, 0, gid)
-    os.chmod(CLAIMS, 0o1770)   # sticky: a claim cannot be removed by the account
+    # 1770: the account (group) may create its claim. Sticky bars removal by NON-owners only; the account OWNS its
+    # claim and could remove it with a shell. What prevents that is the forced command: the key never gets a shell.
+    os.chmod(CLAIMS, 0o1770)
     expiry = "%s%s%s%s%sZ" % m.group(1, 2, 3, 4, 5)
     # restrict FIRST: agent and TCP forwarding are on globally (sshd -T 05:56Z), so it is load-bearing
     line = 'restrict,from="%s",expiry-time="%s",command="%s" %s\n' % (a.from_addr, expiry, ENTRY, key)
@@ -295,6 +339,8 @@ def cmd_arm(a):
     for k in ("manifest", "sealed", "restored"):
         if not os.path.exists(doc[k]):
             die("%s missing: seal first" % doc[k])
+    if digest_of(doc["manifest"])[1] != a.manifest_sha256:
+        die("manifest digest does not match --manifest-sha256: nothing armed, no claim spent")
     os.makedirs(ETC, mode=0o755, exist_ok=True)
     tmp = ARMING + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -305,34 +351,53 @@ def cmd_arm(a):
     print(json.dumps({"armed": a.observation, "cutoff_utc": a.cutoff}))
 
 
+def revoke_state():
+    """Every removal step runs whatever an earlier one did; nothing here can abort. The state check is always read."""
+    out, errors = {"sessions_left": []}, []
+    try:
+        try:
+            uid = pwd.getpwnam(ACCOUNT).pw_uid
+        except KeyError:
+            uid = None
+        if uid is not None:
+            run("pkill", "-KILL", "-u", ACCOUNT, check=False)
+            time.sleep(1)
+            out["sessions_left"] = run("pgrep", "-u", ACCOUNT, check=False).stdout.split()
+            try:
+                os.remove(HOME + "/.ssh/authorized_keys")
+            except FileNotFoundError:
+                pass
+            except OSError as e:
+                errors.append("authorized_keys: %s" % e)
+            p = run("userdel", "--force", ACCOUNT, check=False)
+            if p.returncode:
+                errors.append("userdel exited %d: %s" % (p.returncode, p.stderr.strip()[:200]))
+        try:
+            os.remove(ARMING)
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            errors.append("arming: %s" % e)
+        run("systemctl", "stop", UNIT + ".timer", check=False)
+    except Exception as e:                  # noqa: BLE001 - the proof below must still print
+        errors.append("%s: %s" % (type(e).__name__, e))
+    finally:
+        try:
+            pwd.getpwnam(ACCOUNT)
+            out["account"] = "STILL PRESENT"
+        except KeyError:
+            out["account"] = "absent"
+        out["authorized_keys"] = "present" if os.path.lexists(HOME + "/.ssh/authorized_keys") else "absent"
+        out["arming"] = "present" if os.path.lexists(ARMING) else "absent"
+        out["errors"] = errors
+    ok = out["account"] == "absent" and out["authorized_keys"] == "absent" and not out["sessions_left"]
+    return out, ok
+
+
 def cmd_revoke(_a):
-    out = {}
-    try:
-        uid = pwd.getpwnam(ACCOUNT).pw_uid
-    except KeyError:
-        uid = None
-    if uid is not None:
-        run("pkill", "-KILL", "-u", ACCOUNT, check=False)
-        time.sleep(1)
-        out["sessions_left"] = run("pgrep", "-u", ACCOUNT, check=False).stdout.split()
-        ak = HOME + "/.ssh/authorized_keys"
-        if os.path.exists(ak):
-            os.remove(ak)
-        run("userdel", ACCOUNT)
-    for p in (ARMING,):
-        if os.path.exists(p):
-            os.remove(p)
-    run("systemctl", "stop", UNIT + ".timer", check=False)
-    try:
-        pwd.getpwnam(ACCOUNT)
-        out["account"] = "STILL PRESENT"
-    except KeyError:
-        out["account"] = "absent"
-    out["authorized_keys"] = "present" if os.path.exists(HOME + "/.ssh/authorized_keys") else "absent"
-    out["arming"] = "present" if os.path.exists(ARMING) else "absent"
+    out, ok = revoke_state()
     print(json.dumps(out, sort_keys=True))
-    sys.exit(0 if out["account"] == "absent" and out["authorized_keys"] == "absent" and not
-             out.get("sessions_left") else 1)
+    sys.exit(0 if ok else 1)
 
 
 def cmd_status(_a):
@@ -365,7 +430,8 @@ def main():
     x.add_argument("--from-addr", required=True)
     x = s.add_parser("arm"); x.add_argument("--observation", required=True)
     x.add_argument("--manifest-sha256", required=True); x.add_argument("--cutoff", required=True)
-    s.add_parser("revoke"); s.add_parser("status"); s.add_parser("teardown")
+    s.add_parser("revoke"); s.add_parser("status")
+    x = s.add_parser("teardown"); x.add_argument("--remove-fixtures", action="store_true")
     a = p.parse_args()
     {"seal": cmd_seal, "fixture": cmd_fixture, "install": cmd_install, "provision": cmd_provision, "arm": cmd_arm,
      "revoke": cmd_revoke, "status": cmd_status, "teardown": cmd_teardown}[a.cmd](a)

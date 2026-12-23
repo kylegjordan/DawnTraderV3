@@ -145,3 +145,27 @@ He re-read it at `511cc20ca`. His reasons: the gate cannot widen anything, becau
 **Containment of the open gap:** the admin tool's first Linux run is the fixture phase. A first-run failure burns a fixture observation, not the graded one, because claims are keyed per observation.
 
 Langston marked as RULED ON REPORTED FACT (not re-read this pass): this Change List's table (premise and independence wording, scaffolding cutoff, teardown discharge), the comparator being unchanged at `b8834fe8f`, and KD-253 point 3. `recalibration_history.json` scope: OLD's to answer.
+
+## Dec 23 r3 — Langston's 6a approval conditions folded (1585189862477275249)
+
+He approved 6a with one condition and listed five changes before activation (§13 disposition 1, folded here; no plan row). Each change and where r3 meets it:
+
+| # | Langston | r3 |
+|---|---|---|
+| condition | the verb compare stays `!=` against the constant, no normalisation; fence it with `"verify "` and `"VERIFY"` | two fixture cases added (`trailing-space-verb-refused`, `upper-case-verb-refused`). Mutation proof, run on the repo file and then restored: `.strip()` on the compare gives 10 of 11 (the trailing-space case fails as `not-armed`), and `.lower()` gives 10 of 11 (the upper-case case fails). Unmutated: 11 of 11. The entry point is unchanged. |
+| 1 | `provision` can leave a live key with no revoke timer | everything after `useradd` runs in `provision_rest()`; any exception, including `die()`'s `SystemExit`, runs `revoke_state()` first, prints its JSON, then re-raises |
+| 2 | `revoke` aborts on a `userdel` failure and prints no proof | `revoke_state()` uses `userdel --force` with no `check`; every removal step records its error and carries on; the state check (account, authorized_keys, arming, `errors`) is read in a `finally` and always printed |
+| 3 | `arm` never checks the manifest against `--manifest-sha256` | `digest_of(manifest)` must equal the pin before the arming file is written; on a mismatch nothing is armed and no claim is spent |
+| 4 | the sticky comment is false | rewritten: sticky bars removal by non-owners only; the account owns its claim; the control that prevents removal is the forced command (no shell) |
+| 5 | root unlinking a claim to re-grade is unforbidden | stated in the tool's header: a refused graded verify is recovered with a new observation id and a fresh seal, never by unlinking a claim; any unlink is posted with the reason |
+
+Noted items, also folded:
+- **Whole-set re-digest:** after the last member seals, every source is re-read; a changed digest, inode or mtime refuses the seal.
+- **Fixture residue:** fixture ids must start `fixture-`, and a real seal refuses that prefix. `teardown` lists `fixture_sets_left` and takes `--remove-fixtures`, which lifts `chattr +i` and removes them.
+- **Whole-minute cutoff:** a cutoff with non-zero seconds is refused (sshd `expiry-time` has minute resolution).
+- **Reboot:** the tool's header says the revoke timer does not survive a reboot; after any staging restart in the window, run `status`, then `revoke` by hand.
+- **sshd allow/deny lists:** `allowusers`, `denyusers`, `allowgroups` and `denygroups` must be absent from `sshd -T -C`. Staging today: none of the four appears (a 95-line `sshd -T -C user=kd250v,host=x,addr=127.0.0.1`, grep rc 1).
+
+Probe sequence, as approved: ANALYST runs both probes from the pinned `from=` address, with the same key and the same command string, and nothing between them but `revoke`. The receipt posts both exit codes, the before-probe's stdout, the fingerprint matched against the provision output, the revoke JSON (account absent, key absent, `sessions_left` empty), and both auth.log lines in one timestamped read.
+
+Reach, unchanged from his: the admin tool still has not run on Linux. The fixture phase is its first run (ownership, `chattr`, the timer, sshd enforcement). This r3 was exercised only through the entry fixture and `py_compile`.
