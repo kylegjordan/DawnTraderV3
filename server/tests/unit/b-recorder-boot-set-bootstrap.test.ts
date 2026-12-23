@@ -43,6 +43,7 @@ async function runBootstrap(cryptoEnabled: boolean) {
   _setBootRecordDepsForTests({
     insert: async (r) => { rows.push(r); },
     addAlert: async (a) => a,
+    resolveAlert: async () => [],
     buildSha: async () => null,
     log: () => {},
     error: () => {},

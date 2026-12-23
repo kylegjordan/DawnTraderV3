@@ -161,6 +161,7 @@ describe.skipIf(!DB)('B-RECORDER-BOOT-SET on real PostgreSQL', () => {
       const atBoot = await population('2099-01-01T00:30:00Z');
       expect(atBoot).toMatchObject({ verdict: 'OK', boot_outcome: 'started', symbol_count: 3, runs_walked: '0' });
       expect(atBoot.symbols).toEqual(['A/USD', 'B/USD', 'C/USD']);
+      expect(atBoot.chain_all_ok).toBeNull(); // no run walked: no chain, and the NULL is not read as a pass
 
       const inWindow = await population('2099-01-01T01:00:10Z');
       expect(inWindow.symbols).toEqual(['A/USD', 'B/USD', 'C/USD', 'D/USD']);
@@ -172,9 +173,10 @@ describe.skipIf(!DB)('B-RECORDER-BOOT-SET on real PostgreSQL', () => {
       expect(afterWindow.withdrawals_pending).toBe(false);
     });
 
-    it('after the last run: drop and add applied, chain_ok on every run, the last adds flagged as not yet reported', async () => {
+    it('after the last run: drop and add applied, chain_ok on every run, the last adds make it PROVISIONAL (F1)', async () => {
       const r = await population('2099-01-01T03:00:00Z');
-      expect(r.verdict).toBe('OK');
+      expect(r.verdict).toBe('PROVISIONAL');
+      expect(r.reason).toMatch(/added coins whose withdrawals no later run has reported yet/);
       expect(r.symbols).toEqual(['A/USD', 'C/USD', 'E/USD']);
       expect(r.symbol_count).toBe(3);
       expect(r.runs_walked).toBe('2');
@@ -212,7 +214,7 @@ describe.skipIf(!DB)('B-RECORDER-BOOT-SET on real PostgreSQL', () => {
       expect(atBoot).toMatchObject({ verdict: 'OK', boot_outcome: 'not_started', boot_not_started_reason: 'capture_disabled', symbol_count: 0 });
       expect(atBoot.symbols).toEqual([]);
       const r = await population('2099-01-01T08:00:00Z');
-      expect(r.verdict).toBe('OK');
+      expect(r.verdict).toBe('PROVISIONAL'); // Z's withdrawal is not reported until the next run
       expect(r.symbols).toEqual(['Z/USD']);
       expect(r.chain_all_ok).toBe(true);
     });
@@ -220,9 +222,25 @@ describe.skipIf(!DB)('B-RECORDER-BOOT-SET on real PostgreSQL', () => {
     it('a refused run changes nothing and still carries the chain', async () => {
       await insertRun({ started: '2099-01-01T08:30:00Z', finished: '2099-01-01T08:30:04Z', countBefore: 1, ageSeconds: 3595, outcome: 'refused' });
       const r = await population('2099-01-01T09:00:00Z');
-      expect(r.verdict).toBe('OK');
+      expect(r.verdict).toBe('OK'); // the refused run reported Z (not withdrawn) and added nothing itself
       expect(r.symbols).toEqual(['Z/USD']);
+      expect(r.withdrawals_pending).toBe(false);
       expect(r.chain_all_ok).toBe(true);
+    });
+
+    it('F1: a run whose count disagrees with the rebuild turns the verdict UNKNOWN from that run on, naming it', async () => {
+      // Same process (age measured from the last clean finish, 07:30:05), but it reports 5 coins where the rebuild has 1:
+      // the shape an apply whose run-row insert threw leaves behind.
+      await insertRun({ started: '2099-01-01T10:00:00Z', finished: '2099-01-01T10:00:05Z', countBefore: 5, ageSeconds: 8995 });
+      const before = await population('2099-01-01T09:30:00Z');
+      expect(before.verdict).toBe('OK');
+      const r = await population('2099-01-01T10:30:00Z');
+      expect(r.verdict).toBe('UNKNOWN');
+      expect(r.reason).toMatch(/reported count_before 5 where the rebuild had 1/);
+      expect(r.reason).toContain('2099-01-01T10:00:00Z');
+      expect(r.symbols).toBeNull();
+      expect(r.symbol_count).toBeNull();
+      expect(r.chain_all_ok).toBe(false);
     });
   });
 });

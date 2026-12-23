@@ -17,6 +17,8 @@
  * A ceiling is not a cancel: a write that lands after the ceiling still lands, which is why the timeout alert says
  * "check the table" rather than "failed". The raced write carries its own .catch, so a rejection after the ceiling is
  * logged here instead of reaching the unhandled-rejection backstop's critical page (Langston Step-2 condition 1).
+ * And a write that DOES land after the ceiling resolves the timeout alert itself, chained after the raise so it can
+ * never run before the row it resolves exists (Langston Step-4 F2); a 'failed' alert has no such closer by design.
  */
 import { createHash, randomUUID } from 'node:crypto';
 
@@ -83,9 +85,14 @@ interface AlertArgs {
   metadata: Record<string, unknown>;
 }
 
+/** The canonical machine actor that resolves this module's own timeout alert (ALERT_ACTORS). */
+export const BOOT_RECORD_ACTOR = 'crypto-recorder-boot-record';
+
 export interface BootRecordDeps {
   insert: (row: CryptoRecorderBootRow) => Promise<void>;
   addAlert: (a: AlertArgs) => Promise<unknown>;
+  /** Resolve every non-terminal alert on the key; returns the ids resolved. */
+  resolveAlert: (dedupeKey: string, evidence: string) => Promise<string[]>;
   /** null when dist/BUILD_SHA is absent or malformed — never invented. */
   buildSha: () => Promise<string | null>;
   log: (line: string) => void;
@@ -103,6 +110,10 @@ const defaultDeps: BootRecordDeps = {
   addAlert: async (a) => {
     const alerts = await import('../system-alerts.js');
     return alerts.addAlert(a);
+  },
+  resolveAlert: async (dedupeKey, evidence) => {
+    const alerts = await import('../system-alerts.js');
+    return alerts.resolveAlertsByDedupeKey(dedupeKey, BOOT_RECORD_ACTOR, evidence, 'engine');
   },
   buildSha: async () => {
     const { readBuildSha } = await import('../cost-environment-writer.js');
@@ -187,8 +198,9 @@ export async function recordCryptoRecorderBoot(input: CryptoRecorderBootInput): 
   let timer: ReturnType<typeof setTimeout> | undefined;
   let writeError: unknown = null;
   let result: BootRecordResult;
+  let write: Promise<'written'> | null = null;
   try {
-    const write = Promise.resolve()
+    write = Promise.resolve()
       .then(() => deps.insert(row))
       .then(() => 'written' as const);
     // Langston Step-2 condition 1: a rejection after the ceiling lands here, not on the unhandled-rejection backstop.
@@ -225,6 +237,7 @@ export async function recordCryptoRecorderBoot(input: CryptoRecorderBootInput): 
     (row.notStartedReason ? `/${row.notStartedReason}` : '') +
     ` count=${row.symbolCount} sha256=${row.symbolsSha256} reason=${result} ` +
     `symbols=${truncateList(row.symbols, LOG_SYMBOLS_MAX_CHARS)} — ${why}`);
+  const alertKey = `crypto-recorder-boot-record-failed:${row.bootId}`;
   try {
     await deps.addAlert({
       triggers_at: new Date(),
@@ -241,7 +254,7 @@ export async function recordCryptoRecorderBoot(input: CryptoRecorderBootInput): 
           ? `, symbols ${row.symbols.join(',')}.`
           : ` (the full list is in metadata.symbols).`) +
         ` Resolve by hand with evidence once the row is confirmed present or the gap is recorded.`,
-      dedupe_key: `crypto-recorder-boot-record-failed:${row.bootId}`,
+      dedupe_key: alertKey,
       metadata: {
         batch: 'B-RECORDER-BOOT-SET', ledger: '#1072', boot_id: row.bootId, reason: result,
         outcome: row.outcome, not_started_reason: row.notStartedReason, booted_at: row.bootedAt.toISOString(),
@@ -253,6 +266,20 @@ export async function recordCryptoRecorderBoot(input: CryptoRecorderBootInput): 
   } catch (e) {
     // Stated residual (pre-audit §8): with the alert write also failed, the error line above is the last record.
     deps.error(`${TAG} boot record failure alert NOT raised: boot_id=${row.bootId} error=${errText(e)}`);
+  }
+  if (result === 'timeout' && write) {
+    // Langston Step-4 F2: the ceiling did not cancel the write; if it lands, it closes its own alert. Attached only
+    // after the raise above has settled, so a write landing mid-raise cannot look for the alert before it exists.
+    const bootId = row.bootId;
+    void write.then(async () => {
+      try {
+        const ids = await deps.resolveAlert(alertKey, `boot record ${bootId} landed after the ceiling`);
+        deps.log(`${TAG} boot record landed after the ceiling: boot_id=${bootId} resolved=${ids.join(',') || 'none'}`);
+      } catch (e) {
+        deps.error(`${TAG} boot record landed after the ceiling but its alert was NOT resolved: boot_id=${bootId} ` +
+          `error=${errText(e)}`);
+      }
+    }, () => { /* a rejection after the ceiling is logged by the .catch above; the alert stands */ });
   }
   return result;
 }

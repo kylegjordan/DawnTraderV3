@@ -30,11 +30,13 @@ let rows: CryptoRecorderBootRow[];
 let alertsRaised: any[];
 let logs: string[];
 let errors: string[];
+let resolved: Array<{ key: string; evidence: string }>;
 
 function deps(over: Record<string, unknown> = {}) {
   _setBootRecordDepsForTests({
     insert: async (r) => { rows.push(r); },
     addAlert: async (a) => { alertsRaised.push(a); return a; },
+    resolveAlert: async (key, evidence) => { resolved.push({ key, evidence }); return ['alert-1']; },
     buildSha: async () => SHA,
     log: (l) => logs.push(l),
     error: (l) => errors.push(l),
@@ -48,6 +50,7 @@ beforeEach(() => {
   alertsRaised = [];
   logs = [];
   errors = [];
+  resolved = [];
   deps();
 });
 afterEach(() => {
@@ -143,6 +146,46 @@ describe('fail-open (OBJ-3)', () => {
     expect(alertsRaised[0].title).toContain('unconfirmed');
     expect(alertsRaised[0].metadata.reason).toBe('timeout');
     expect(alertsRaised[0].body).toContain('may still land');
+    expect(resolved).toEqual([]); // the write never landed: nothing closes the alert
+  });
+
+  it('Langston Step-4 F2: a write that LANDS after the ceiling resolves its own timeout alert, after the raise', async () => {
+    let land!: () => void;
+    const order: string[] = [];
+    deps({
+      insert: () => new Promise<void>((res) => { land = res; }),
+      addAlert: async (a: any) => { order.push('raise'); alertsRaised.push(a); return a; },
+      resolveAlert: async (key: string, evidence: string) => { order.push('resolve'); resolved.push({ key, evidence }); return ['alert-1']; },
+    });
+    const res = await recordCryptoRecorderBoot({ outcome: 'started', symbols: ['A/USD'] });
+    expect(res).toBe('timeout');
+    expect(resolved).toEqual([]);
+    land();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(order).toEqual(['raise', 'resolve']);
+    expect(resolved).toHaveLength(1);
+    expect(resolved[0].key).toBe(alertsRaised[0].dedupe_key);
+    expect(resolved[0].evidence).toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/); // the boot id: a reference the evidence gate accepts
+    expect(logs.some((l) => l.includes('landed after the ceiling') && l.includes('resolved=alert-1'))).toBe(true);
+  });
+
+  it('F2: a late landing whose resolve throws is logged, never thrown', async () => {
+    let land!: () => void;
+    deps({
+      insert: () => new Promise<void>((res) => { land = res; }),
+      resolveAlert: async () => { throw new Error('alerts file locked'); },
+    });
+    expect(await recordCryptoRecorderBoot({ outcome: 'started', symbols: ['A/USD'] })).toBe('timeout');
+    land();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(errors.some((l) => l.includes('its alert was NOT resolved') && l.includes('alerts file locked'))).toBe(true);
+  });
+
+  it('F2: a FAILED write has no closer — a fast rejection never resolves anything', async () => {
+    deps({ insert: async () => { throw new Error('boom'); } });
+    expect(await recordCryptoRecorderBoot({ outcome: 'started', symbols: ['A/USD'] })).toBe('failed');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(resolved).toEqual([]);
   });
 
   it('a write that REJECTS after the ceiling is logged here and reaches no unhandled-rejection handler', async () => {
@@ -159,6 +202,7 @@ describe('fail-open (OBJ-3)', () => {
       expect(errors.some((l) => l.includes('rejected after the 50 ms ceiling') && l.includes('late boom'))).toBe(true);
       expect(unhandled).toEqual([]);
       expect(alertsRaised).toHaveLength(1); // no second alert for the late rejection
+      expect(resolved).toEqual([]); // and a late REJECTION never resolves the alert
     } finally {
       process.off('unhandledRejection', onUnhandled);
     }
