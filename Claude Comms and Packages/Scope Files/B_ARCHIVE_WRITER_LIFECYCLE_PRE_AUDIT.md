@@ -87,7 +87,7 @@ The ticker writer still empties its buffer before it writes and puts the whole b
 - **Why refuse the newest (r1 C-3, r2 C-4):** it never touches the front of the buffer, so the in-flight flush's `n` stays exact and no shed can interleave with a removal. It is the policy `B-XSTOCK-INTAKE-SELF-RECOVERY` already uses for xStock bars. During a long outage it keeps the oldest rows instead of the newest; the count lost is the same, and ticker rows have no re-fetch either way.
 - ⚠️ **Departure, flagged for attack:** `F-G-1` `98640f00a` chose "shed the OLDEST" in the retry catch. This keeps its loud-drop principle ("a bound that drops loudly is the design") and changes which rows drop.
 - **The page:** the first refusal per writer:class per latch window raises `alertWriterShed` with the body reworded to "refused N new rows at the bound" (same seven keys, same resolve-only routing, same latch). Refusals are logged once per flush tick with the running count, not per row.
-- **Rule 18 deletion:** with intake bounded, the buffer can never exceed its bound, so both retry-catch sheds (`ohlc-batch-writer.ts:1113-1123` non-xStock arm, `ticker-batch-writer.ts:177-185`) are unreachable. They are deleted, not left as dead guards, and logged in `DELETED_COMPONENTS_LOG`. The xStock fail-stop arm stays (it is an invariant alarm, not a shed).
+- **Rule 18 deletion — the BAR shed only (Step 2 C-1):** the bar writer's transient branch has no `unshift`, so with intake bounded its retry-catch shed (`ohlc-batch-writer.ts:1113-1123`, non-xStock arm) is unreachable and is deleted with P1, logged in `DELETED_COMPONENTS_LOG`. ⛔ **The ticker shed is NOT deleted here:** `ticker-batch-writer.ts:176` still `unshift`s the whole batch until P2, so the shed is reachable until then. It goes in P2. The xStock fail-stop arm stays (an invariant alarm, not a shed).
 - *Tests:* push past the bound while a flush is held → the buffer stays at the bound, the excess is counted, one page per latch window; a mutation removing the intake check fails; the accounting assertion (r1 C-3): offered = written + still buffered + refused, with no written row left and no unwritten row removed.
 
 ### 5.2 P2 — ticker writer: single-flight, remove each chunk after it is written (OBJ-1) · from F1, F2, F3, F4 · r2 C-4
@@ -95,6 +95,7 @@ The ticker writer still empties its buffer before it writes and puts the whole b
 - **Snapshot, write, remove.** The flush reads the first `n` rows without removing them. After each chunk's INSERT succeeds, that chunk's rows are removed **by identity**: a shared helper checks that the buffer's front holds exactly those row objects (by reference) and splices them; if not, it removes them by identity from wherever they are and counts and logs an invariant breach. With P1 and single-flight nothing else removes from the front, so the breach counter should stay zero; the check makes a future regression visible instead of silent.
 - **Transient failure on chunk k:** chunks before k are already gone; chunk k and later stay in place. Nothing is put back, so there is no spread at any size (F2 dissolves).
 - **Permanent failure on chunk k (scope OBJ-1's Step 2 decision):** drop **only chunk k**, counted and paged with its exact size; chunks after k stay for the next tick. A row-level bad value then costs its chunk, not the batch. A systemic permanent fault still loses every chunk, one per tick, under one latched page. ⚠️ The bar writer keeps dropping its whole snapshot on a permanent error (unchanged); flagged as an asymmetry.
+- **Rule 18 deletion — the ticker shed (Step 2 C-1):** with the `unshift` gone, the ticker shed (`ticker-batch-writer.ts:177-185`) is unreachable and is deleted in this item, logged in `DELETED_COMPONENTS_LOG`. **P1 and P2 land in ONE commit** (r2 C-3 permits it), so no build ever has a capped intake beside a whole-batch re-buffer.
 - **The bar writer gets the same identity check** on its existing `buf.splice(0, n)` (`:1049`, `:1069`), so both writers assert what they remove. Its removal stays whole-snapshot after the write (rule 2 unchanged).
 - *Tests:* chunk 2 failing transient → chunk-1 rows inserted once across two flushes, chunks 2+ once on the retry; mutation restoring the pre-write splice fails; a transient failure on a 150,000-row flush does not throw; two overlapping timer ticks on one class insert disjoint rows; interleave: rows pushed and rows refused while an INSERT is held do not disturb the removal; normal-case fixture ~500 rows (F-measured p50 450).
 - **Residual kept, not expanded (r2):** a connection drop after the server committed a chunk re-offers that one chunk, where today it re-offers the whole batch. Rides with `B-ARCHIVE-RETRY-BACKOFF` (proposed to Kyle via PM).
@@ -102,14 +103,16 @@ The ticker writer still empties its buffer before it writes and puts the whole b
 ### 5.3 P3 — the drain deadline and the handler budget (OBJ-3) · from F9, F10, F11, F12, F13 · r1 C-4, r2 C-1, C-2
 - **The budget table**, one exported constant beside `SHUTDOWN_BUDGET_MS`, each entry the worst case its step may take:
 
-| step | budget (ms) | how it is bounded |
+| step | budget (ms) | ENFORCED / DECLARED — the mechanism |
 |---|---|---|
-| `archiveDrain` — bars, ticker, pages, xStock handoff | 3,300 | deadline instant passed into the drain (below) |
-| `b70Drain` — increment B | 700 | reserved now so the sum is honest; spent by OBJ-5 |
-| `operationQueues` | 300 | `shutdown(timeoutMs)` already takes a timeout; pass it |
-| `dataAggregator` + synchronous stops + trailing states | 200 | the aggregator's shutdown writes nothing today (F10a); the rest is synchronous. Budgeted, not raced. If Kyle folds F10a in, its flush is raced inside this row |
-| `ringFlush` | 5,000 | its own internal bound, unchanged (3n.q8) |
-| **sum** | **9,500** | **= `SHUTDOWN_BUDGET_MS`** |
+| `archiveDrain.flushes` — bars, ticker, pages | 2,800 | **ENFORCED:** `deadlineAt` passed into the drain and checked between chunks |
+| `archiveDrain.handoff` — the xStock handoff record | 500 | **ENFORCED:** raced against its own instant, `flushDeadline + 500` (Step 2 C-2) |
+| `b70Drain` — increment B | 700 | **DECLARED** in increment A; increment B enforces it |
+| `operationQueues` | 300 | **ENFORCED:** `shutdownAllQueues(200)`; the loop polls every 100 ms and tests after the sleep (`operation-queue.ts:226-243`), so worst case ~300 (Step 2 C-7) |
+| `aggregatorFlush` — P5 | 100 | **ENFORCED:** P5's race, which resolves with a logged miss and never throws (F10a C-1, C-3) |
+| synchronous stops + trailing states | 100 | **DECLARED — no mechanism.** `persistTrailingStates` is a synchronous disk write; the stops are synchronous |
+| `ringFlush` | 5,000 | **ENFORCED:** `RING_SHUTDOWN_FLUSH_TIMEOUT_MS` |
+| **sum** | **9,500** | **= `SHUTDOWN_BUDGET_MS`.** The lifecycle trace draws on the unspent tail; do not add a trace row |
 
 - The fence in `b-xstock-bar-availability-lifecycle-trace.test.ts` gains one assertion: the table's sum ≤ `SHUTDOWN_BUDGET_MS`, and `ringFlush` = `RING_SHUTDOWN_FLUSH_TIMEOUT_MS` (r2 C-1). The handler logs each step's elapsed time in one line, so the next restart measures what F12 could not.
 - ⚠️ **Judgement call, the main one:** 3,300 ms is what remains after the ring flush's fixed 5,000. Typical whole stops take ~3 s at one-second resolution (F12), so most drains fit, but a drain slower than 3.3 s now ends in a counted residue and, if xStock rows are held, in the designed refused handoff (exit 1 with the lifecycle trace) instead of completing. The alternative is to let the ring flush take what remains, capped at 5,000, which gives the drain more room; that changes 3n.q8's fixed bound. I recommend the fixed table as written and the per-step timing line, then revisiting the split on measured numbers. **Langston to rule.**
@@ -131,7 +134,26 @@ The ticker writer still empties its buffer before it writes and puts the whole b
 ### 5.6 OBJ-7 — `#1037` writer side · from F18, F19, F20
 - No code. `#1037` closes at this batch's close with: panel counts done (`B-DB-SIZE-RELIEF`); drain order = row 120; B70 shutdown flush = increment B; am.6 answered, bounded branch (F19); drizzle hop confirmed (F18); headroom and am.8 on CC-A's item, agreed (F20).
 
-### 5.7 Nothing in this plan is UNAUDITED.
+### 5.7 Langston's Step 2 conditions (CLEARED to Step 3, `1585277491013095508`), and where each lands
+- **C-1 (blocking):** the ticker shed is deleted in P2 with its `unshift`; P1 deletes the bar shed only; P1+P2 land in one commit. Folded into §5.1 and §5.2.
+- **C-2:** `archiveDrain` splits into flushes 2,800 / handoff 500, each its own row, both in the fence. Folded into the §5.3 table. The handoff races `flushDeadline + 500`, not the flush deadline.
+- **C-3:** **3,300 (now 2,800 + 500) is PROVISIONAL, set against a gauge coarser than its margin.** F12 is 1 s PM2 resolution on the whole stop and cannot tell a 2.1 s drain from a 3.4 s one; "most drains fit" is withdrawn as unestablished. **The revisit is a named item inside this batch (disposition 1):** Step 7 reads the per-step timing line from the deploy restart and every restart until Step 11, and records flushes and handoff times; if either exceeds 80 % of its row, Step 9 re-splits the table on those numbers before close.
+- **C-4:** whole-snapshot removal stays (`:1049`). The between-chunk check carries `committedBeforeDeadline` per class, and the residue page reads "held N, of which M already committed (upsert-safe)".
+- **C-5:** the chunk-drop asymmetry is written as a DERIVED RULE in both writers' comments and the System Manual: **the writer whose loss is permanent gets the finer-grained drop.** Bar rows are re-offered and the upsert makes a rewrite harmless; ticker snapshots have no re-fetch path (`ticker-batch-writer.ts:155-163`).
+- **C-6:** refuse-the-newest approved. (a) The refusal page's body and `metadata.cap` (`:646`, `:655`) take the refusing class's `INTAKE_BOUND` entry, not `RETRY_BUFFER_MAX`. (b) The xStock fail-stop compare (`:1103`) reads the same `INTAKE_BOUND` entry as xStock intake, fenced by a test that a raised entry moves both. The SIM's minutes-of-cover note gains: after P2 the in-flight snapshot occupies the bound.
+- **C-7:** `operationQueues` gets `shutdownAllQueues(200)` against its 300 row (⚠️ judgement call carried to Step 4: today each queue may wait up to 10 s for a queued paper-trading job, which already exceeds the kill; a 200 ms wait stops waiting sooner, while a running job keeps running until `process.exit`. Queue depth at past shutdowns was not measurable in the out-stream reach.); every row is marked ENFORCED or DECLARED; the fence asserts the sum and names the two DECLARED rows so it cannot be read as end-to-end proof.
+- **F10a:** FOLD APPROVED by Langston (`1585278649534251198`, relayed by PM `1585278805419888642`) with five conditions; it is **P5** below, with its own 100 ms row split out of the old 200 (F10a C-3).
+
+### 5.6a P5 — the aggregator's final flush actually writes (F10a) · from F10, F10a · Langston F10a C-1…C-5
+- **Defect (outcome 1):** `dataAggregator.shutdown()` sets `isShuttingDown` (`data-aggregator.ts:274`) before the "final flush" (`:286`), and `flush()` returns early on that flag (`:124`), so the named step writes nothing. Intent is stated twice (`// Final flush`; `index.ts:1739` "Flush pending data before shutdown"). Lines re-cited with their text at the implementing ref.
+- **Magnitude (Langston, measured on staging 12:48Z):** per-30 s p50 25, p90 28, max 42 records, about 6 KB. **Nothing reads the content** (only `aggregate()` itself and `disk-file-tiering.ts` move the files). ⛔ **The completion report may not describe this as recovering data a model uses** — it is correctness housekeeping on a retained corpus.
+- **Shape (C-2):** clear both timers → final flush → set the flag. Rows captured during the final flush's await are counted and logged in the same line (one `console.warn`, no alert), matching this batch's refused-at-shutdown standard.
+- **Bound (C-1, C-3):** the flush is raced against 100 ms; on a miss the race **resolves** with a logged miss and `shutdown()` keeps its own catch, so a slow write can never send the handler to its failure trace and `exit 1`.
+- **Locked-module header (C-5):** `data-aggregator.ts:1-20` reads "LOCKED MODULE … DO NOT MODIFY without architectural review". No CI fence covers the file. Langston's F10a ruling is the review: the header gains a dated line naming it, and Step 10 records it. Class stays `non_architecture`.
+- *Tests (C-4):* (i) records captured before `shutdown()` are in the file after it resolves; (ii) mutation: flag-before-flush fails; (iii) a held `appendFile` makes `shutdown()` return by its bound **and the handler still reaches `process.exit(0)`**, not the catch.
+- §13 side note from Langston's census: `dataAggregator.setMode` has zero callers, so `mode` is permanently `passive`; disposition 5, no work, dissolved by that citation.
+
+### 5.8 Nothing in this plan is UNAUDITED.
 
 ## 6. Ledger items this batch closes or amends (Step 10)
 - `#1032` (P2); `#1034` legs 2 and 3 and its 11-16 page item (P1, P3, P4; leg 1 already discharged); `#1036` (5.5); `#1037` writer side (5.6, final close after increment B); `#705` late-arrival item superseded (P3); **`#918` — fixed by `F-G-1` OBJ-9, heading still reads open (`RUNNING_ISSUES` line 5787): closed with that citation** (disposition 1, found by `history.mjs`).
