@@ -36,7 +36,23 @@ FIELD = {
 
 
 def cells(line):
-    return [p.strip() for p in re.split(r'(?<!\\)\|', line.strip())[1:-1]]
+    """Split a table row on pipes that are neither escaped nor inside a code span (a pipe after an odd
+    number of backticks in the row). Four reader-A rows carry `a || b` guards inside code spans
+    (T1 U6 U17, T3 U65 U69); a plain split mis-cut them (found 2026-12-23 when the header-name map
+    began asserting the cell count)."""
+    s = line.strip()
+    out, cur, ticks, prev = [], [], 0, ''
+    for ch in s:
+        if ch == '`':
+            ticks += 1
+        if ch == '|' and prev != '\\' and ticks % 2 == 0:
+            out.append(''.join(cur))
+            cur = []
+        else:
+            cur.append(ch)
+        prev = ch
+    out.append(''.join(cur))
+    return [p.strip() for p in out[1:-1]]
 
 
 def field_for(header):
@@ -83,6 +99,8 @@ def main(root, out):
             c = cells(line)
             rid = m.group(1)
             if rid in rows:
+                # a continuation is only ever a same-file repeat (Langston 1585414410954874881): refuse otherwise
+                assert rows[rid]['chunk'] == ch, f'{rid} appears in {rows[rid]["chunk"]} and {ch}'
                 rows[rid].setdefault('continuation', []).append({'file': path.name, 'line': n, 'cells': c})
                 continue
             if header is None or len(c) != len(header):

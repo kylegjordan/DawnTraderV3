@@ -1,96 +1,96 @@
 # Q-X reader input: 56 rows
 
-## U38 (T2) core/trading/level-build-config.ts:56
+## U38 (T2) server/core/trading/level-build-config.ts:56
 function: `assertLevelBuildKnobsAtBoot` (:46)
 throw: `if (name not expected or value/exchange/strategy/regime differ) throw new Error(`unexpected name, dimensions or value for …`)`
 exit kinds named: boot exit
 cited sites to start from (extend it): (none extracted)
 
-## U54 (T3) exchanges/kraken/obj5-reconnect-host.ts:31
+## U54 (T3) server/exchanges/kraken/obj5-reconnect-host.ts:31
 function: `parseGrant`
 throw: `throw Error('invalid recorder grant')` when any grant field, key set or time ordering check fails
 exit kinds named: module load
 cited sites to start from (extend it): server/exchanges/kraken/obj5-reconnect-host.ts:117, server/exchanges/kraken/kraken-websocket-adapter.ts:4734, server/exchanges/kraken/kraken-websocket-adapter.ts:4732
 
-## U61 (T3) routes.ts:132
+## U61 (T3) server/routes.ts:132
 function: IIFE initialising `JWT_SECRET`
 throw: `throw new Error('FATAL: JWT_SECRET environment variable is not set. …')` when `!process.env.JWT_SECRET`
 exit kinds named: module load
 cited sites to start from (extend it): server/index.ts:8
 
-## U90 (T4) services/amr-equity-feed.ts:218
+## U90 (T4) server/services/amr-equity-feed.ts:218
 function: pollFrankfurter
 throw: `throw new Error('frankfurter payload incomplete')` if no date, no rates, or a rate not > 0
 exit kinds named: module load
 cited sites to start from (extend it): server/services/amr-equity-feed.ts:260, server/services/amr-equity-feed.ts:264-266, server/services/amr-equity-feed.ts:283, server/services/amr-equity-feed.ts:284, server/services/autonomy-scheduler.ts:54
 
-## U127 (T4) services/market-context-engine.ts:715
+## U127 (T4) server/services/market-context-engine.ts:715
 function: refreshRegimeConfig
 throw: ``throw new Error(`[B.4] crypto regime-lookback parity FAILED ...`)`` if resolved crypto momentum/ADX lookbacks differ from DEFAULT_REGIME_CONFIG
 exit kinds named: module load
 cited sites to start from (extend it): server/services/market-context-engine.ts:370, server/services/market-context-engine.ts:401, server/services/market-context-engine.ts:311, server/services/market-context-engine.ts:314, server/services/market-context-engine.ts:1913, server/services/autonomy-scheduler.ts:29, server/services/autonomy-scheduler.ts:1922
 
-## U143 (T4) services/system-alerts.ts:102
+## U143 (T4) server/services/system-alerts.ts:102
 function: assertCategoryCreatable
 throw: ``throw new Error(`addAlert: category (...) is not creatable ...`)`` if not in ALERT_CATEGORIES
 exit kinds named: module load, script exit
 cited sites to start from (extend it): (none extracted)
 
-## U144 (T4) services/system-alerts.ts:357
+## U144 (T4) server/services/system-alerts.ts:357
 function: assertAlertActor
 throw: `throw new AlertActorError(typeof by === 'string' ? by.length : 0)` if normaliseAlertActor(by) is null
 exit kinds named: exitcode, script exit
 cited sites to start from (extend it): server/scripts/restore-trade-record.ts:33, server/scripts/restore-trade-record.ts:34, server/scripts/b-cron-missed-catchup-harness.ts:90, server/scripts/b-cron-missed-catchup-harness.ts:341, server/services/system-alerts.ts:661
 
-## U145 (T4) services/system-alerts.ts:628
+## U145 (T4) server/services/system-alerts.ts:628
 function: resolveAlert
 throw: `throw new Error('Watchdog resolution requires the receipt-gated watchdog-recover command')` if actor === 'staging-liveness-watchdog'
 exit kinds named: script exit
 cited sites to start from (extend it): (none extracted)
 
-## U147 (T4) services/system-alerts.ts:663
+## U147 (T4) server/services/system-alerts.ts:663
 function: callback in resolveReceivedWatchdogAlert
 throw: `throw new Error('Invalid durable watchdog recovery evidence')` if recovery evidence invalid
 exit kinds named: script exit
 cited sites to start from (extend it): (none extracted)
 
-## U150 (T4) services/telemetry-aggregator.ts:163
+## U150 (T4) server/services/telemetry-aggregator.ts:163
 function: TelemetryAggregatorService constructor
 throw: ``throw new Error(`... needs a valid scanClass; got ...`)`` if !isValidAssetClass
 exit kinds named: boot exit, script exit
 cited sites to start from (extend it): server/services/asset-class-instances.ts:147, server/services/asset-class-instances.ts:170, server/services/asset-class-instances.ts:186, server/services/telemetry-aggregator.ts:1295, scripts/b-db-regime-enum-align-proof.ts:106, scripts/b-db-regime-enum-align-proof.ts:142, server/index.ts:1032-1034, server/index.ts:1036, server/asset_classes/xstock_spot/scanner.ts:224, server/index.ts:1049, server/index.ts:1050
 
-## U159 (T5) services/trailing-exit-controller.ts:1570
+## U159 (T5) server/services/trailing-exit-controller.ts:1570
 function: primeTECConfig
 throw: `throw new Error(aggregate)` (`[TEC_BOOTSTRAP_FAIL] … App must not start with a partial TEC config cache.`); guard `failures.length > 0` (:1561)
 exit kinds named: boot exit, script exit
 cited sites to start from (extend it): server/index.ts:355
 
-## U163 (T5) startup/b72-warmup.ts:286
+## U163 (T5) server/startup/b72-warmup.ts:286
 function: warmModuleConstantsForSyncCallers
 throw: `if (railViolation) throw new Error(railViolation)`; guard: feeRailViolation returns a message (:285)
 exit kinds named: boot exit, script exit
 cited sites to start from (extend it): server/index.ts:314, server/index.ts:316, server/index.ts:293, server/index.ts:1792, server/unhandled-rejection-backstop.ts:154, server/unhandled-rejection-backstop.ts:161
 
-## U164 (T5) startup/b72-warmup.ts:293
+## U164 (T5) server/startup/b72-warmup.ts:293
 function: warmModuleConstantsForSyncCallers
 throw: `if (makerAboveTaker) throw new Error(makerAboveTaker)`; guard: makerAboveTakerViolation returns a message (:290)
 exit kinds named: boot exit
 cited sites to start from (extend it): (none extracted)
 
-## U168 (T5) storage.ts:4198
+## U168 (T5) server/storage.ts:4198
 function: restoreOpenTradeRecordForPosition
 throw: `throw new Error(…Restore could not link record to position ${position.id}…)`; guard `!updated` (:4198), inside db.transaction
 exit kinds named: script exit
 cited sites to start from (extend it): server/scripts/restore-trade-record.ts:38, server/scripts/restore-trade-record.ts:51
 
-## U169 (T5) storage.ts:4229
+## U169 (T5) server/storage.ts:4229
 function: setScoreboardEpoch
 throw: `throw new Error('[setScoreboardEpoch] startedAt is not a valid date')`; guard `!(startedAt instanceof Date) \|\| Number.isNaN(startedAt.getTime())`
 exit kinds named: script exit
 cited sites to start from (extend it): server/scripts/paper-reset-3000.ts:355
 
-## U170 (T5) storage.ts:4243
+## U170 (T5) server/storage.ts:4243
 function: setScoreboardEpoch
 throw: `throw new Error('[setScoreboardEpoch] the epoch row did not read back')`; guard `!row?.ts`
 exit kinds named: script exit
@@ -168,97 +168,97 @@ throw: `throw new Error('[B67.1] COINGECKO_API_TIER env var is required. …')`;
 exit kinds named: module load
 cited sites to start from (extend it): server/services/market-context-engine.ts:81-84, server/services/autonomy-scheduler.ts:19, server/services/market-snapshot.ts:13, server/services/amr-weather-report.ts:49, server/services/amr-context-bonus-shadow.ts:94, server/scripts/diagnostic-11.4G.ts:15, server/scripts/audit_bluechip_inclusion.ts:10
 
-## K19 (T7) services/external-macro-feed.ts:256
+## K19 (T7) server/services/external-macro-feed.ts:256
 function: module top level
 throw: `throw new Error(`[B67.1] invalid COINGECKO_API_TIER='…'. Must be 'demo' or 'pro'.`)`; guard `:255` lower-cased tier is neither `demo` nor `pro`
 exit kinds named: module load
 cited sites to start from (extend it): (none extracted)
 
-## K20 (T7) services/guardrail-policy.ts:190
+## K20 (T7) server/services/guardrail-policy.ts:190
 function: `GuardrailPolicyService.loadCoherencyRules` (`:182`)
 throw: `throw new Error('Cannot initialize GuardrailPolicy without coherency rules')`; in the `catch` `:188-191` around reading and parsing `audit/coherency_rules.yaml`
 exit kinds named: module load
 cited sites to start from (extend it): server/services/guardrail-policy.ts:143-144, server/services/guardrail-policy.ts:583, server/index.ts:8, server/routes.ts:16, server/services/trading-engine.ts:5, server/services/signal-orchestrator.ts:77, server/core/rtb/ready_to_buy_service.ts:53, server/services/autonomy-controller.ts:21, server/routes.ts:1526, server/routes.ts:1672, server/routes.ts:3401, server/routes.ts:14537
 
-## K22 (T7) services/module-constants-service.ts:394
+## K22 (T7) server/services/module-constants-service.ts:394
 function: `getCachedModuleRowsForAssetClass` (`:388`)
 throw: `throw new Error(`module_constants: module '${moduleName}' is not warm. …`)`; guard `:393` `!cached`
 exit kinds named: boot exit
 cited sites to start from (extend it): server/startup/b72-warmup.ts:432, server/startup/b72-warmup.ts:222, server/index.ts:312, server/startup/db-boot-wait.ts:113-114, server/index.ts:314-316
 
-## K24 (T7) services/passive-archive/universe-loader.ts:467
+## K24 (T7) server/services/passive-archive/universe-loader.ts:467
 function: `fetchKrakenFuturesInstruments` (`:464`)
 throw: `throw new Error(`[perpfeed][universe] instruments fetch degraded (HTTP ${resp.status}) — REFUSING …`)`; guard `:466` `!resp.ok`
 exit kinds named: script exit
 cited sites to start from (extend it): server/services/passive-archive/universe-loader.ts:605, server/services/passive-archive/universe-loader.ts:56, server/services/passive-archive/universe-loader.ts:60-63
 
-## K25 (T7) services/passive-archive/universe-loader.ts:471
+## K25 (T7) server/services/passive-archive/universe-loader.ts:471
 function: `fetchKrakenFuturesInstruments`
 throw: `throw new Error(`[perpfeed][universe] instruments fetch degraded (venue result=…, error=…) — REFUSING the recompute`)`; guard `:470` `result` present and not `success`
 exit kinds named: script exit
 cited sites to start from (extend it): server/services/passive-archive/universe-loader.ts:605, server/services/passive-archive/universe-loader.ts:56, server/services/passive-archive/universe-loader.ts:60-63
 
-## K26 (T7) services/passive-archive/universe-loader.ts:474
+## K26 (T7) server/services/passive-archive/universe-loader.ts:474
 function: `fetchKrakenFuturesInstruments`
 throw: `throw new Error('[perpfeed][universe] instruments fetch degraded (missing/empty instrument list) — REFUSING the recompute')`; guard `:473`
 exit kinds named: script exit
 cited sites to start from (extend it): server/services/passive-archive/universe-loader.ts:605, server/services/passive-archive/universe-loader.ts:56, server/services/passive-archive/universe-loader.ts:60-63
 
-## K27 (T7) services/passive-archive/universe-loader.ts:496
+## K27 (T7) server/services/passive-archive/universe-loader.ts:496
 function: `assertClassifiedPlausible` (`:494`)
 throw: `throw new Error(`[perpfeed][universe] classified crypto set imploded: … — REFUSING the recompute; …`)`; guard `:495` previous count > 0 and current < ceil(prev/2)
 exit kinds named: script exit
 cited sites to start from (extend it): server/services/passive-archive/universe-loader.ts:631, server/services/passive-archive/universe-loader.ts:56, server/services/passive-archive/universe-loader.ts:60-63
 
-## K28 (T7) services/passive-archive/universe-loader.ts:556
+## K28 (T7) server/services/passive-archive/universe-loader.ts:556
 function: `fetchSpotAssetAltnames` (`:553`)
 throw: `throw new Error(`[perpfeed][universe] Assets altname fetch degraded (HTTP ${resp.status}) — REFUSING …`)`; guard `:555` `!resp.ok`
 exit kinds named: script exit
 cited sites to start from (extend it): server/services/passive-archive/universe-loader.ts:592, server/services/passive-archive/universe-loader.ts:56, server/services/passive-archive/universe-loader.ts:60-63
 
-## K29 (T7) services/passive-archive/universe-loader.ts:560
+## K29 (T7) server/services/passive-archive/universe-loader.ts:560
 function: `fetchSpotAssetAltnames`
 throw: `throw new Error(`[perpfeed][universe] Assets altname fetch degraded (venue error: …) — REFUSING the recompute`)`; guard `:559` non-empty `error` array
 exit kinds named: script exit
 cited sites to start from (extend it): server/services/passive-archive/universe-loader.ts:592, server/services/passive-archive/universe-loader.ts:56, server/services/passive-archive/universe-loader.ts:60-63
 
-## K30 (T7) services/passive-archive/universe-loader.ts:567
+## K30 (T7) server/services/passive-archive/universe-loader.ts:567
 function: `fetchSpotAssetAltnames`
 throw: `throw new Error('[perpfeed][universe] Assets altname fetch degraded (empty result) — REFUSING the recompute')`; guard `:566` `map.size === 0`
 exit kinds named: script exit
 cited sites to start from (extend it): server/services/passive-archive/universe-loader.ts:592, server/services/passive-archive/universe-loader.ts:56, server/services/passive-archive/universe-loader.ts:60-63
 
-## K31 (T7) services/passive-archive/universe-loader.ts:584
+## K31 (T7) server/services/passive-archive/universe-loader.ts:584
 function: `recomputeCryptoPerpUniverse` (`:578`)
 throw: `throw new Error(`[perpfeed][universe] ${PERP_CAP_KEY} missing/invalid in module_constants — …`)`; guard `:582` `cap == null \|\| cap <= 0`
 exit kinds named: script exit
 cited sites to start from (extend it): server/services/passive-archive/universe-loader.ts:56, server/services/passive-archive/universe-loader.ts:60-63
 
-## K32 (T7) services/passive-archive/universe-loader.ts:602
+## K32 (T7) server/services/passive-archive/universe-loader.ts:602
 function: `recomputeCryptoPerpUniverse`
 throw: `throw new Error('[perpfeed][universe] crypto_spot universe came back EMPTY — REFUSING the recompute; …')`; guard `:601` `cryptoSpotBases.size === 0`
 exit kinds named: script exit
 cited sites to start from (extend it): server/services/passive-archive/universe-loader.ts:56, server/services/passive-archive/universe-loader.ts:60-63
 
-## K33 (T7) services/passive-archive/universe-loader.ts:642
+## K33 (T7) server/services/passive-archive/universe-loader.ts:642
 function: `recomputeCryptoPerpUniverse`
 throw: `throw new Error(`[perpfeed][universe] ${candidates.length} classified candidates EXCEEDS the sanity bound …`)`; guard `:641` `candidates.length > cap`
 exit kinds named: script exit
 cited sites to start from (extend it): server/services/passive-archive/universe-loader.ts:56, server/services/passive-archive/universe-loader.ts:60-63
 
-## K34 (T7) services/portfolio-anchor-service.ts:155
+## K34 (T7) server/services/portfolio-anchor-service.ts:155
 function: `executeReanchor` (`:152`)
 throw: `throw new Error(`[B8.2][anchor] Refusing re-anchor (${reason}): invalid newBalance ${newBalance}`)`; guard `:154` not finite or `<= 0`
 exit kinds named: script exit
 cited sites to start from (extend it): server/scripts/paper-reset-3000.ts:263, server/scripts/paper-reset-3000.ts:355-359
 
-## K35 (T7) services/portfolio-anchor-service.ts:160
+## K35 (T7) server/services/portfolio-anchor-service.ts:160
 function: `executeReanchor`
 throw: `throw new Error(`[B8.2][anchor] Refusing measurement_override for mode='${mode}' — paper-only …`)`; guards `:158` reason `measurement_override` and `:159` `mode !== 'paper'`
 exit kinds named: script exit
 cited sites to start from (extend it): server/scripts/paper-reset-3000.ts:263, server/scripts/paper-reset-3000.ts:355-359
 
-## K36 (T7) services/portfolio-anchor-service.ts:163
+## K36 (T7) server/services/portfolio-anchor-service.ts:163
 function: `executeReanchor`
 throw: `throw new Error(`[B8.2][anchor] Refusing measurement_override without substantive provenance in 'note' …`)`; guards `:158` and `:162` `!input.note \|\| input.note.trim().length < 20`
 exit kinds named: script exit

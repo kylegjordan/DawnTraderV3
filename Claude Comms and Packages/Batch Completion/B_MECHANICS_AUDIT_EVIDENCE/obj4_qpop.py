@@ -39,17 +39,52 @@ SPLIT = re.compile(r';|\(\d+\)|\([a-z]\)(?=\s)')
 
 
 def cells(line):
-    return [p.strip() for p in re.split(r'(?<!\\)\|', line.strip())[1:-1]]
+    """Split a table row on pipes that are neither escaped nor inside a code span (a pipe after an odd
+    number of backticks in the row). Four reader-A rows carry `a || b` guards inside code spans
+    (T1 U6 U17, T3 U65 U69); a plain split mis-cut them (found 2026-12-23 when the header-name map
+    began asserting the cell count)."""
+    s = line.strip()
+    out, cur, ticks, prev = [], [], 0, ''
+    for ch in s:
+        if ch == '`':
+            ticks += 1
+        if ch == '|' and prev != '\\' and ticks % 2 == 0:
+            out.append(''.join(cur))
+            cur = []
+        else:
+            cur.append(ch)
+        prev = ch
+    out.append(''.join(cur))
+    return [p.strip() for p in out[1:-1]]
+
+
+READER_A_FIELDS = {'id': 'id', 'path:line': 'site', 'function': 'function', 'throw (quoted) + guard': 'throw'}
+
+
+def reader_a_field(h):
+    h = h.strip().lower()
+    if h in READER_A_FIELDS:
+        return READER_A_FIELDS[h]
+    return 'paths' if h.startswith('paths') else None
 
 
 def legend_and_rows(path):
+    """Reader-A rows as dicts keyed by HEADER NAME (Langston 1585414410954874881 (c): never positional);
+    the run refuses if a reader-A header lacks a required column."""
     text = path.read_text(encoding='utf-8')
-    legend, rows = {}, {}
+    legend, rows, header = {}, {}, None
     for line in text.split('\n'):
         if line.startswith('| '):
+            if re.match(r'^\| id \|', line):
+                header = [reader_a_field(h) for h in cells(line)]
+                missing = {'id', 'site', 'function', 'throw', 'paths'} - set(header)
+                assert not missing, f'{path.name}: reader-A header lacks {missing}'
+                continue
             m = re.match(r'^\| ([UK]\d+[a-z]?) \|', line)
             if m and m.group(1) not in rows:
-                rows[m.group(1)] = cells(line)
+                c = cells(line)
+                assert header is not None and len(c) == len(header), f'{path.name}: {m.group(1)} has {len(c)} cells'
+                rows[m.group(1)] = {f: v for f, v in zip(header, c) if f}
             continue
         for a, f in LEGEND.findall(line):
             legend.setdefault(a, f)
@@ -88,6 +123,13 @@ def cites(clause, legend, last_file):
     return out, last_file
 
 
+def resolve_site(raw, lg):
+    m = re.match(r'^([A-Z][A-Z0-9]{1,5}):(\d+)$', raw)
+    if m and m.group(1) in lg:
+        return f'{norm(lg[m.group(1)])}:{m.group(2)}'
+    return norm(raw.rsplit(':', 1)[0]) + ':' + raw.rsplit(':', 1)[1]
+
+
 def main(root, outdir, files):
     root, outdir = Path(root), Path(outdir)
     FILES.extend(l.strip() for l in open(files, encoding='utf-8') if l.strip().endswith('.ts'))
@@ -104,12 +146,9 @@ def main(root, outdir, files):
             body = r.get('paths', '')
         else:
             a = readerA[ch].get(r['id'])
-            body = a[5] if a and len(a) >= 6 else ''
+            body = a['paths'] if a else ''
         label = r.get('absorbers', '')
-        site = norm(r['site'].rsplit(':', 1)[0]) + ':' + r['site'].rsplit(':', 1)[1]
-        m = re.match(r'^([A-Z][A-Z0-9]{1,5}):(\d+)$', r['site'])
-        if m and m.group(1) in lg:
-            site = f'{norm(lg[m.group(1)])}:{m.group(2)}'
+        site = resolve_site(r['site'], lg)
         last = site.rsplit(':', 1)[0]
         in_qc = r['class'] in ('ABSORBED', 'PARTIAL') or r['reach'] == 'latent-absorber'
         x_found = False
@@ -151,9 +190,11 @@ def write_inputs(root, outdir, files):
     import collections
     q = json.loads((Path(outdir) / 'OBJ4_QPOP.json').read_text(encoding='utf-8'))
     nd = json.loads((Path(root) / 'OBJ4_NORMALISED.json').read_text(encoding='utf-8'))
-    ra = {}
+    FILES.extend(l.strip() for l in open(files, encoding='utf-8') if l.strip().endswith('.ts'))
+    FILES_SET.update(FILES)
+    ra, legends = {}, {}
     for ch in CHUNKS:
-        _, rows = legend_and_rows(Path(root) / f'OBJ4_{ch}_READER_A.md')
+        legends[ch], rows = legend_and_rows(Path(root) / f'OBJ4_{ch}_READER_A.md')
         ra.update({k: (ch, v) for k, v in rows.items()})
     qc_sites, qx_sites = collections.defaultdict(list), collections.defaultdict(list)
     for x in q['qc']:
@@ -163,7 +204,7 @@ def write_inputs(root, outdir, files):
     kinds = {}
     for r in nd['records']:
         ch, a = ra[r['id']]
-        text = ' '.join([r.get('paths', ''), r.get('absorbers', ''), a[5] if len(a) > 5 else ''])
+        text = ' '.join([r.get('paths', ''), r.get('absorbers', ''), a['paths']])
         k = sorted({m.lower().replace('-', ' ').replace('process.exit', 'script exit') for m in EXIT.findall(text)})
         if k:
             kinds[r['id']] = k
@@ -171,7 +212,7 @@ def write_inputs(root, outdir, files):
     exiting = [r for r in nd['records'] if r['id'] in kinds]
     def head(r):
         ch, a = ra[r['id']]
-        return f"## {r['id']} ({ch}) {a[1]}\nfunction: {a[2]}\nthrow: {a[3]}\n"
+        return f"## {r['id']} ({ch}) {resolve_site(r['site'], legends[ch])}\nfunction: {a['function']}\nthrow: {a['throw']}\n"
     def dedup(xs):
         return list(dict.fromkeys(xs))
     qc_md = [f'# Q-C reader input: {len(absorbing)} rows\n']
