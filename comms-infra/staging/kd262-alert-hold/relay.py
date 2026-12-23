@@ -149,8 +149,10 @@ class State:
 
 
 def trip(reason):
-    """Turn the hold off for the rest of the holiday. Never raises: a trip that cannot be written
-    still forwards this post; the wrapper also writes the file when it sees a long tick."""
+    """Turn the hold off for the rest of the holiday. A file-system fault (OSError) does not raise:
+    a trip that cannot be written still forwards this post, and the wrapper also writes the file
+    when it sees a long tick. (The only other reachable raise is a malformed KD262_NOW, which is
+    a self-test override, and it fails closed.)"""
     try:
         if not os.path.exists(TRIP):
             with open(TRIP, "w", encoding="utf-8") as f:

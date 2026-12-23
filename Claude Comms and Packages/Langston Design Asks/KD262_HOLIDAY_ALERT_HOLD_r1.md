@@ -33,7 +33,7 @@
 1. A drop-in (`kd262-alert-hold.conf`) replaces only `ExecStart` with `run-fire-due.sh`. `User`, `WorkingDirectory` and the log redirection are unchanged. Install = copy the files plus `systemctl daemon-reload`. **The DawnTrader app is not touched or restarted.**
 2. Each tick the wrapper asks `relay.py --active-now` which windows are on.
    - **None, or any config fault:** it `exec`s the original command unchanged.
-   - **A window is on:** it starts `relay.py --serve` on `127.0.0.1` (ephemeral port, for that tick only, no daemon) and runs the **unchanged** `npm run system-alerts -- fire-due` with `ALERTS_DISCORD_WEBHOOK_URL=http://127.0.0.1:<port>/kd262`.
+   - **A window is on:** it starts `relay.py --serve` on `127.0.0.1` (ephemeral port, for that tick only, no daemon) and runs the **unchanged** `npm run system-alerts -- fire-due` with `ALERTS_DISCORD_WEBHOOK_URL=http://127.0.0.1:<port>/kd262/<token>` (a per-tick 32-hex token since r2; any other path gets 404 and is neither forwarded nor logged).
    - **The relay does not come up:** it runs the original command unchanged.
 3. The relay takes the id from each post, looks the row up in the alert file (merged by id, re-read once on a miss) and decides:
    - **held**: the row's key is in a family of a window that is on now → **HTTP 503**, nothing posted.
@@ -79,22 +79,24 @@ Not held, and never touched: database, server, disk, bridge, kill switch, loss l
 - **The one fault that does not fail open:** the relay dying in the middle of a tick. Posts after that point return false and wait for their re-surface (6 h warning / per the TTL table), as with any Discord outage today. The wrapper detects it and writes a WARNING line. The rows stay visible to every session through the §10.5 hook meanwhile.
 
 ## 7. Proof
-**Self-test** (`selftest.py`, run on staging against fixtures: a fixture alert file, the shipped config, and a local sink standing in for Discord; nothing reaches the real webhook) — **34/34 PASS at r1.1** (32/32 at r1):
+**Self-test** (`selftest.py`, run on staging against fixtures: a fixture alert file, the shipped config, and a local sink standing in for Discord; nothing reaches the real webhook) — **50/50 PASS at r2.2** (34/34 at r1.1, 32/32 at r1):
 - window edges for both holidays, between them and after the last off; hard expiry; broken config;
 - each family held with 503 and nothing reaching the sink, including a RE-SURFACE and a row written after the relay started;
 - controls forwarded byte-identical: crypto price-skip, crypto unpriced close, kill switch, a key that only *starts* like the exact feed-stall key, no id, unknown id;
 - feed families deliver after Mon 01:45Z while VTS is still held;
 - the wrapper: in window (held 503, control 204); outside windows, broken config and relay unable to start all run the dispatcher unchanged;
-- the webhook URL never appears in the decisions log.
+- the webhook URL never appears in the decisions log;
+- r2/r2.2: a wrong or missing path token gets 404 with nothing forwarded or logged; a held decision after 300 s trips the hold off (forwards, writes the trip file, `--active-now` then reports no window); a tick longer than 300 s trips it from the wrapper; the relay exits by itself after 900 s; an unwritable decisions log changes no reply.
 
 **Mutation (judged by exit code; each mutant killed):**
 - hard-expiry validation removed → 1 FAIL;
 - exact match turned into a prefix match → 2 FAIL;
 - feed-stall matcher → `False` → 3 FAIL;
-- 503 → 204 → 8 FAIL;
+- 503 → 204 → 8 FAIL (9 at r2.2);
 - wrapper no-window branch → `exit 0` → 2 FAIL;
 - wrapper relay-failed branch → `exit 1` → 1 FAIL;
-- wrapper relay URL dropped → 1 FAIL.
+- wrapper relay URL dropped → 1 FAIL;
+- r2/r2.2 (all re-run by Langston at `a5fda490c`): token check removed → 5 FAIL; trip threshold → `False` → 4 FAIL; trip-file check in `--active-now` removed → 2 FAIL; reaper `signal.alarm` → `pass` → 1 FAIL; wrapper long-tick trip removed → 2 FAIL; `record()` swallow narrowed to `ZeroDivisionError` → 2 FAIL.
 
 Mutation also found two defects in the test itself, now fixed:
 - a stale result file let a wrapper case pass on a previous run's output;
@@ -106,15 +108,17 @@ Mutation also found two defects in the test itself, now fixed:
 - the next tick logs "runs unchanged" (before 17:30Z);
 - the first in-window tick logs the windows;
 - the first real `held` is expected after the 18:00Z early close (Nov 27: from 18:20Z). A forwarded non-held warning in the window (a heartbeat or governance row) is the live control.
+- ticks drift in phase (`OnUnitActiveSec=15min`); every install and off proof names the observed tick time, not a quarter-hour.
 
 **Off (Mon Dec 28, after 15:25Z, per PM item 6):**
 - the decisions log shows no `held` after each window's off time;
-- I count the held-family rows still open beforehand, **by age** (r2 rider 3); the first tick after 15:30Z re-surfaces them, and they appear in Discord. PM measured Thanksgiving: 4 of 820 VTS rows and 0 of 121 paper rows open at Mon 15:30Z, so this count may be 0; if it is 0 the proof is a delivered non-held alert (PM item 3);
-- a non-held alert delivers.
+- I count the held-family rows still open beforehand, **by age** (r2 rider 3); a row re-surfaces only when its re-surface is due (`RESURFACE_TTL_MS`), so the count says which rows will appear and roughly when, not that all appear at the first tick. PM measured Thanksgiving: 4 of 820 VTS rows and 0 of 121 paper rows open at Mon 15:30Z, so this count may be 0;
+- **the proof is two things, both required (r2.2):** a delivered non-held alert (the forward path works) **and** the first held-family row (`price-skip-paper-xstock_spot|*` or `no-trigger-vts-*`) minted after the off delivering to Discord (the held families are loud again). A non-held alert alone proves only the forward path; on Dec 28 the hold is still installed for New Year.
 
 **Removal (after Mon Jan 4 15:30Z):**
 - delete the drop-in, config and lib; `daemon-reload`;
-- `systemctl cat` shows the original `ExecStart`; the next tick delivers;
+- `systemctl cat` shows the original `ExecStart` and an empty drop-in directory;
+- the next tick delivers a non-held alert, **and** the first held-family row minted after removal delivers (same two-part proof as the off);
 - keep the decisions log until the receipt is posted, then delete it.
 
 ## 8. Asks
