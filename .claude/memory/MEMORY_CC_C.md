@@ -62,8 +62,7 @@
 ▶ **KD-202 (mine, ACKed): no mid in any decision incl. EV gate; xStock birth bid/ask in row 17; order sided birth eval-cycle:862 then widen aee:6753 refusal; code after KD-165, before KD-164.** Stashes: keep both.
 ▶ **B-COST-ENV-CAPTURE (KD-142) · STEP: 10 of 11 CONFIRMED (Langston 1578326864886235157 at 399d6fb0f) → Observation · NEXT STEP: 11 of 11.** (1) 3b PASS 12-05 18/18 (72214ede6), f60f165a resolved, window row closed. (2) alert `4a698c60` 2027-01-04T03:00Z retention (DID-NOT-RUN ⇒ +24h alert first). GOV_EXCEPTIONS row 197 retires only after BOTH pass, before resolving 4a698c60. (3) real-PG straddle test. Live 789108a17. rm recutcost wt.
 ▶ **KD-128 resumed · #1191 STEP: 3 of 11 P4 · NEXT STEP: 3 of 11.** Birth Cap+P10 freed 12-02; re-slot needs renewed Coltrane concurrence. Progress Report §3k.6 has fresh checks, OLD GO and readback gates.
-▶ **Retained ring inc (1) · STEP 5 DONE → 6 after staging clearance.** 5f98bfd17; Coltrane r3 22fef088f.
-▶ **#1154 Step 7 open** (riders `443eca9c8`); capture, staging, Stage 5 reset held. KD-122 row 166b1: I verify VTS closures.
+▶ **Retained ring inc (1) STEP 5 DONE→6** (5f98bfd17, r3 22fef088f). **#1154 Step 7 open** (riders `443eca9c8`); capture, staging, Stage 5 reset held. KD-122 row 166b1: I verify VTS closures.
 ▶ 3n.c/#1053: edit 3n.c at NEW's B-TEC-PRIME-BOOT-RACE close (Langston 1578354057079300207).
 ▶ **S7:** 9798d24f active/unacked = obj-12 shadow-close count; fix/close only under B-SHADOW-HOLD-CLOCK row 4c/#1144. e67b2638 clears when pricing resumes. Nov 26–27 xStock: e80d1129 waits.
 ▶ **#1073 B-VTS-REST-DEADLINE · STEP: 5 of 11 DONE · NEXT STEP: 6 of 11 compatible slot.** ee5d5a46c CI 45877237324 4/4. #961 staging holds. **KD-73 Step 2 P2:** report-only scope shared 24fd22926, CI 46078121503. Coltrane accepted 18cfcafae with rider; NEW receipt 1575989914653298751. Verdict and settings gated.
