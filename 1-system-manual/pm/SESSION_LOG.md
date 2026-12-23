@@ -5281,3 +5281,11 @@ Sources: crew-switch status, list_sessions, list_events, Discord inbox to 23:42Z
 
 INFRA watcher: liveness 1,895 s, 0 running on two counts 40 s apart = DEAD. Told in its chat (d197c8f6), which can reach it. PM down check last line on Helsinki 23:30:20Z. KD-255 recorded; the Supabase tab waits on Kyle's sign-in.
 - 23:50Z KD-183: INFRA clear (1585080952009400323), so all four answers are in. Four ordering records at 3b7e820fb, all FRESH, no conflict found. Cleared Dec 23 14:35-15:25 UTC, fallback Dec 24, conditional on ANALYST's registration, preflight and D0 (1585081549789991097). ANALYST closed its five expired windows at 776f622da.
+
+### 2026-12-23T00:05Z — PM, KD-255 Supabase look and KD-183 amendment
+
+Sources: Supabase dashboard in Kyle's Chrome after his own sign-in (look only), Supabase logging guides, Discord 1585082457542099136, 1585083439764344869 and 1585082632490721354.
+
+- Row 113: both connection-logging switches are off; Pro plan; no connection lines on Dec 22. Row 185: no saved queries, custom reports, functions or export pipelines; one member. Record: KD252_INFRA_EVIDENCE_20261222.md Part 3.
+- KD-183: clearance amended on Langston's three points. ANALYST showed a start after 14:45 would void the drill (section 5.12); Langston to rule.
+- The repeating integer error in the database log is already homed: #231 and #1244, row 141b, held by KD-30. No new item.

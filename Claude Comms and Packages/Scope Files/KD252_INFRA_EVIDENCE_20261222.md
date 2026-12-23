@@ -58,3 +58,34 @@ Both scripts target `http://localhost:5000` (line 4 in each) and so would reach 
 
 **Saved-report / export inventory (row 185's other half):** this sits behind the same gap as §1.3. Saved SQL snippets, reports and exports live in the Supabase dashboard, which only the organization owner or members can read. That attestation has to come from Kyle, routed by PM, as OLD already proposed.
 
+
+---
+
+## Part 3 — KD-255 dashboard look (PM, 2026-12-22 23:52–23:59 UTC, look only)
+
+Kyle signed in himself. PM read the Supabase dashboard of project `vqqyisaudwenrdhnmjwt` in his Chrome. No query was run and no setting was changed. The page clock is CET (UTC+1).
+
+### 3.1 Row 113 — connection logging is OFF, so the hosted log cannot show dt-sql sessions today
+
+| question left open in §1.2 | read | where |
+|---|---|---|
+| Is `log_connections` on? | **No.** The "Log connections" switch is off | Database > Settings > Connection logging |
+| Is `log_disconnections` on? | **No.** The "Log disconnections" switch is off | same panel |
+| Do connection lines exist anyway? | **None found.** Search for `connection` over Dec 22 00:00–23:59 UTC returned 3 lines, all `could not receive data from client: Connection reset by peer`. Those 3 lines are the control that the search returns matches | Logs > Postgres |
+| How far back does the log go? | The plan is **Pro**. Checkpoint lines are present for Dec 16 12:00–13:00 UTC and absent for Dec 14 12:00–13:00 UTC, which fits the documented 7 days | Logs > Postgres; Supabase telemetry/logs guide |
+| Would `application_name` appear? | **Not established.** No connection line exists to read it from | — |
+
+Both switches sit on that same page with a Save button. Supabase's guide says changing "Log connections" needs an Owner or Admin. It does not say whether a restart is needed, and it does not mention the disconnection setting. Turning either on is a database setting change on the staging project, so it needs a reviewed proposal and Kyle's approval; KD-255 does not cover it. ANALYST's positive and negative controls cannot be run until then.
+
+### 3.2 Row 185 — no saved dashboard object reads `user_goals_audit`
+
+| place in the dashboard | result |
+|---|---|
+| SQL Editor: Shared, Favorites, Private, Logs queries | all four lists empty |
+| Observability: Custom reports | none |
+| Edge Functions | none deployed |
+| Database > Pipelines (exports to outside destinations) | none |
+| Integrations marked installed in the part of the list read | Data API and Vault; Cron and Database Webhooks not marked installed |
+| Organization members | one, Kyle (Owner) |
+
+**Limits.** Every list was empty, so no known saved item was available as a positive control; each page did load and show its own "none yet" text. Private queries are per user, and Kyle is the only member. The integrations list was read only in part. The log-drains page showed its catalog only and was not read to the end. A query typed and never saved leaves nothing here, and the Data API can serve any exposed table to a key holder without a saved object.
