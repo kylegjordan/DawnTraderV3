@@ -1,5 +1,7 @@
-# #686 first transition — OLD's fence, drain and switch procedure (r20; revision history in the banners below)
+# #686 first transition — OLD's fence, drain and switch procedure (r21; revision history in the banners below)
 
+> **r21 (2026-12-23).** The first-generation gate closed on the custody-sealed live 854 B file (NEW `1585362892272836639`, ANALYST `1585363765191381003`, record `7e9ad9cd8`). ANALYST's load condition is now in the seed gate and both read-backs (PM `18:30Z`): `current.json` names the digest in full, `bytes` 854, `version` 3, and carries no `previousSha256`. D refuses at load if the descriptor's version differs from the file's own, or if it names a predecessor.
+>
 > **r20 (2026-12-23).** Langston `1585344720895344923` (17:13Z, at `4c3334757`): r19 PROCEED, re-derived. Two folds: F0 exercises the slot read's MATCH branch on the record before anything changes (the runs of record predate script r6; OLD's 16:08Z three-argument test is recorded only in commit `c3a18da56`'s message, so it is not citable), and both identity checks name the two commits in full and assert the clone's HEAD first, instead of comparing against an unpinned `HEAD`.
 >
 > **r19 (2026-12-23).** Langston `1585342669209600165` (17:05Z, at `31b55b29e`): r18 PROCEED, each fold re-derived. Two prose corrections: the second sync-rewritten file is `DawnTrader_Regime_Strategy_Signal_Pattern_Mapping.md` (r18 named a file that does not exist), and the exit bullet now accounts for all 17 names the instrument walks (14 tracked plus the three ignored backups) and states both legs. Fold taken: the identity re-check also runs at F3, before the destructive step. He also confirmed neither canonical writer can fire inside the slot: both start with the full interval from process start (24 h for the canonical-bridge sync, 7 d for the weights run), and the only pre-F6 fire time, 08:39:43, is excluded by T0 ≥ 09:00Z.
@@ -54,7 +56,7 @@
 |---|---|---|
 | P1 custody sealed, restored and ANALYST-verified; revocation proved | INFRA, ANALYST | receipt from the Dec 23 slot |
 | Exact D and fallback, four green jobs, reviewed | NEW, Langston | the release refs above |
-| State root built outside the checkout: owner `deploy`, persistent, `generations/<sha>.json` + `current.json` seeded; the pin digest recorded **independently** of the root | INFRA, ANALYST | INFRA readback + the independent pin receipt |
+| State root built outside the checkout: owner `deploy`, persistent, `generations/<sha>.json` + `current.json` seeded; the pin digest recorded **independently** of the root. **r21: seed `current.json` from this exact text, never from memory: `{"sha256":"cb4e7dd2ada9292f6e88e02b512a76396e7ba1484f6f7fd6dbdad71423be1264","bytes":854,"version":3}`** (version 3, no `previousSha256`; ANALYST record `7e9ad9cd8`) | INFRA, ANALYST | INFRA readback + the independent pin receipt |
 | D's first generation is valid under D's schema. **r2 (Langston F-1):** the 0/5 regime overlap belongs to the 763 B committed v1, not the live file. The live 854 B file carries the canonical five, schema `predictive-weights/v1.1`, version 3, and Langston loaded it cleanly as D's first generation (held, every schema check met). So the cleanest provenance is the live bytes themselves, content-addressed; the owners decide whether to seed from them | ANALYST, NEW | the reviewed provenance for that generation (proposed: the custody-sealed live bytes) |
 | PM slot; KD-183; Kyle's one-use yes; **the open-window owners told** (r3: F0 prints the list, so this row no longer stands for it) | PM, Kyle | slot notice |
 | This procedure reviewed and the rehearsal (§5) passed | Langston, OLD | review reply + rehearsal record |
@@ -151,7 +153,7 @@ Each step names who acts, what is checked, and what happens on failure. ⛔ **Ev
 - Verify:
   - `git status --porcelain` is still empty;
   - the pin equals the independent receipt;
-  - `current.json` in the root names that digest;
+  - `current.json` in the root names that digest; **r21: parsed, it holds exactly `sha256` = `cb4e7dd2ada9292f6e88e02b512a76396e7ba1484f6f7fd6dbdad71423be1264`, `bytes` = 854 and `version` = 3, and has no `previousSha256` key** (seeded from `{"sha256":"cb4e7dd2ada9292f6e88e02b512a76396e7ba1484f6f7fd6dbdad71423be1264","bytes":854,"version":3}`);
   - **r3 (Langston C-2): `realpath <root>` prints exactly the string written into `.env`.** `predictive-weights-state.ts:111` refuses unless the configured root is its own realpath, so a symlink anywhere in the path refuses every weights read, and only F7 would notice. Rehearsal cases 3h and 3i prove the refusal;
   - **r5 (Langston `1585230091347165286`): `realpath -s <root>` and `realpath <root>` print the same string.** `-s` resolves `.`/`..` without following links; equality shows no component is a symlink. The rehearsal root `/root/reh686-cc-a` qualified by chance; the root written at this step has not been checked until this line runs;
   - **the root is outside the PM2 working directory `/home/deploy/dawntrader`** (`pm2 jlist` `pm_cwd`). `:107` measures "inside the checkout" against `process.cwd()`, not the repo root, so the check is against that directory.
@@ -169,7 +171,7 @@ Each step names who acts, what is checked, and what happens on failure. ⛔ **Ev
 - **r4 (Langston C-4), carrier corrected r7 (Langston `1585241143359053958`):** the `register_blob` in the deploy **record file** `/home/deploy/dawntrader-deploy.record` (written only after every post-condition passed, `dt-deploy:582-598`, the field at `:591-592`; also echoed at the end of the run) equals the blob recorded at F3 (or at the F6 re-read, if F6 was re-run). A different blob means the deploy ran against a register nobody dry-ran: report it to PM and the window owners before anything else. **Not the journal:** no journal line carries `register_blob` outside `win_refuse` (its `logger -t dt-deploy` line, `:294`), i.e. outside a REFUSED deploy. Other `logger -t dt-deploy` lines exist (`:355` migration-check refusal, `:440` `UNMATCHED`, `:465` `OVERRIDE`, the last two on successful deploys), so a non-empty `journalctl -t dt-deploy` is not evidence of a refusal (r9, Langston `1585267431902019668` 12:06Z, C-4 discharged); and as `deploy` the journal is filtered by user, so empty and unreadable look the same. On an F6 register refusal the pair is on stderr (`:289`) and in that journal line, read as root.
 - `git status --porcelain` empty with the v1 file present at the committed digest.
 - `dt-api GET /api/calibration/ml/status` reports the held generation.
-- Directly: `current.json` digest = pin; `generations/<pin>.json` length and `sha256` match.
+- Directly: `current.json` digest = pin; `generations/<pin>.json` length and `sha256` match; **r21: `current.json` still reads `bytes` 854, `version` 3, no `previousSha256`.**
 - Raw bytes compared with INFRA's independent receipt.
 - **Fail ⇒ §3.**
 
