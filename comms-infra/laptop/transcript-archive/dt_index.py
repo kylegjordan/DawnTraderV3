@@ -14,7 +14,10 @@ Rebuilt WHOLE from the archive files on every run (no state of its own, so it ca
                            meaning "not archived". Its size is printed on every build. (A 24,576-byte cap stood here until
                            2026-11-07 - the sixth surviving copy of a per-file cap PHASE_19_PLAN row 2.8b retired, and
                            nothing loads this file; deleted, DELETED_COMPONENTS_LOG.)
-All output is LF. The archive is already redacted; nothing here reads a raw conversation.
+All output is LF. The archive is already redacted; nothing here reads a raw conversation. ONE folder in the archive
+tree is NOT redacted: `codex-raw/` (B-CONVERSATION-INDEX plan item 6, the byte-exact Codex copies, written only by
+`ci_codex_capture`). `scan` never lists it (RAW_STORES below; mutation-tested), so the statement above stays true of
+everything this module reads.
 The run (`dt_archive_run`) passes the folders on no list (`unlisted`) to build(); this bare CLI does not, so an index
 rebuilt by hand carries no such line - rebuild through the run when that line matters.
 """
@@ -29,6 +32,7 @@ ACTION = re.compile(r"^- `(\d\d:\d\d:\d\d)` (\S+) — (.*)$")
 USER = re.compile(r"^\*\*\[(\d\d:\d\d:\d\d)\] User:\*\* (.*)$")
 BATCH = re.compile(r"\b(?:B-[A-Z0-9]+(?:-[A-Z0-9]+)*|P\d{1,2}-B\d+(?:\.\d+[a-z]?)?)\b")
 TOP_BATCHES = 4
+RAW_STORES = frozenset({"codex-raw"})     # unredacted folders inside the archive tree: never listed, never read
 
 
 def _read(p):
@@ -40,6 +44,8 @@ def scan(root):
     """{(alias, sid8): conversation dict}, plus every action row."""
     convs, actions = {}, []
     for alias in sorted(os.listdir(root)):
+        if alias in RAW_STORES:
+            continue
         adir = os.path.join(root, alias)
         if alias.startswith(".") or not os.path.isdir(adir):
             continue

@@ -1260,6 +1260,8 @@ Kill-switch is **DB-backed per-mode**: `isKillSwitchTripped(mode)` (`guardrail-p
 ### Transcript Archive, Restart Handoff and the PreCompact Trigger (laptop) — added B-TRANSCRIPT-ARCHIVE 2026-11-06
 
 > **What it is:** a readable, redacted archive of every Claude Code conversation on Kyle's laptop, kept current by two triggers, plus a restart-handoff file per session that a SessionStart guard checks. **Nothing here runs in the app or on the trading path.** It touches staging only through the system-alerts CLI (the nightly's alarm), and Helsinki only read-only (the handoff census). Code: `comms-infra/laptop/transcript-archive/`. Scope, pre-audit and the full review record: `B_TRANSCRIPT_ARCHIVE_SCOPE.md`, `B_TRANSCRIPT_ARCHIVE_PRE_AUDIT.md`, `Change Lists/B_TRANSCRIPT_ARCHIVE_CHANGE_LIST.md`.
+>
+> ⚠️ **ONE FOLDER IN THE ARCHIVE TREE IS NOT REDACTED, once `B-CONVERSATION-INDEX` is installed (its Step 6; Langston ruled the placement, pre-audit A64):** `codex-raw/<role>/` holds byte-exact copies of the Codex crew's conversations with a per-record sha256 manifest, beside a redacted `codex-readable/<role>/`. Its only writer is `comms-infra/laptop/conversation-index/ci_codex_capture.py`. **`dt_index.scan` never lists `codex-raw/`, and `dt_archive` refuses to write, lock or keep state under either name** (`RAW_STORES` / `RESERVED_ALIASES`; both mutation-tested in `mutate_ci_codex_capture.py`). The Drive backup of the archive carries it, the same raw-to-Drive exposure the two existing session-backup tasks already carry. **So "the archive is redacted" is true of every file this section's components read, not of the whole tree.**
 
 | component | where it runs | what it does | writes |
 |---|---|---|---|

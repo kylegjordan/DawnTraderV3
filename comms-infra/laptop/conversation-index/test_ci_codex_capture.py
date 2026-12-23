@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""test_ci_codex_capture — plan item 6 proof, judged by exit code (0 = every case passed).
+
+    python -I test_ci_codex_capture.py
+
+1 SPLIT + SELECTOR: a file with a headerless prefix, two `session_meta` headers (two roles) and a line still being
+  written; a second file whose role folder is outside the five. Two units captured; the prefix and the unmapped role
+  are REPORTED; the partial line is not captured.
+2 BYTE-EXACT: each raw copy equals its unit's records byte for byte; the manifest's counts and per-record shas agree.
+3 APPEND vs REWRITE: new records append to the stored copy; a session rewritten in place is REFUSED, copy untouched.
+4 READABLE IS REDACTED: a planted named value is absent from the readable copy and present in the raw copy.
+5 RESTORE: a clean store restores byte-equal; one flipped byte, a missing manifest, an extra copy, and A64's three
+  shortened-page histories (tail cut, one interior record omitted, one body clipped mid-record) each REFUSE the whole
+  restore and copy nothing. A crash is a failure, not a refusal.
+5b FALLBACKS DISABLED (A64): with the named snapshot renamed away and every other path a stub that raises, the restore
+  refuses and touches nothing outside the snapshot.
+6 dt_index.scan NEVER LISTS codex-raw: a recorder on os.listdir/os.scandir sees no path under it, and a day-file-shaped
+  file planted there is not in the result.
+7 dt_archive REFUSES the reserved aliases: archive_file with alias codex-raw raises Refused and writes nothing.
+"""
+import hashlib
+import json
+import os
+import shutil
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "transcript-archive"))
+import ci_build          # noqa: E402
+import ci_codex_capture as cap  # noqa: E402
+import dt_archive        # noqa: E402
+import dt_index          # noqa: E402
+import dt_transcript     # noqa: E402
+
+FAILS = []
+SECRET = "zsecretvalueplanted0123"
+
+
+def check(cond, what):
+    if not cond:
+        FAILS.append(what)
+        print("FAIL: " + what)
+
+
+def meta(sid, cwd, ts="2026-12-20T09:00:00Z"):
+    return json.dumps({"type": "session_meta", "timestamp": ts, "payload": {"id": sid, "cwd": cwd}})
+
+
+def msg(role, text, ts="2026-12-20T09:01:00Z"):
+    kind = "input_text" if role == "user" else "output_text"
+    return json.dumps({"type": "response_item", "timestamp": ts,
+                       "payload": {"type": "message", "role": role, "content": [{"type": kind, "text": text}]}})
+
+
+def write(path, lines, tail=""):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n" + tail)
+
+
+def red():
+    return ci_build.redact_all(dt_transcript.Redactor(), {})
+
+
+def main():
+    tmp = tempfile.mkdtemp(prefix="ci_cap_")
+    try:
+        sess, arch = os.path.join(tmp, "sessions"), os.path.join(tmp, "archive")
+        f1 = os.path.join(sess, "2026", "12", "20", "rollout-a.jsonl")
+        u1 = [meta("sess-infra-1", "C:\\DawnTraderV3-infra"), msg("user", "hello PASSWORD=%s" % SECRET),
+              msg("assistant", "reply one")]
+        u2 = [meta("sess-pm-1", "/c/DawnTraderV3-pm"), msg("user", "pm question")]
+        write(f1, ["{\"type\":\"orphan\"}"] + u1 + u2, tail='{"type":"response_item","partial')
+        write(os.path.join(sess, "2026", "12", "20", "rollout-b.jsonl"),
+              [meta("sess-odd-1", "/home/someone/elsewhere"), msg("user", "not ours")])
+        rec = cap.capture(sess, arch, red())
+        check(rec["units"] == 2 and rec["new"] == 2, "1 split: expected 2 new units, got %r" % rec)
+        check(len(rec["headerless"]) == 1 and len(rec["unmapped"]) == 1, "1 selector: headerless/unmapped not reported")
+        p_inf = os.path.join(arch, "codex-raw", "INFRA", "sess-infra-1.jsonl")
+        p_pm = os.path.join(arch, "codex-raw", "PM", "sess-pm-1.jsonl")
+        check(os.path.exists(p_inf) and os.path.exists(p_pm), "1 split: a raw copy is missing")
+        # 2 byte-exact
+        want = b"".join(l.encode() + b"\n" for l in u2)
+        got = open(p_pm, "rb").read() if os.path.exists(p_pm) else b""
+        check(got == want, "2 byte-exact: PM copy differs from its unit (partial line captured?)")
+        m = json.load(open(p_pm[:-len(".jsonl")] + ".manifest.json", encoding="utf-8"))
+        check(m["records"] == 2 and m["bytes"] == len(want) and m["sha256"] == hashlib.sha256(want).hexdigest()
+              and m["per_record"][1] == [len(u2[1].encode()), hashlib.sha256(u2[1].encode()).hexdigest()],
+              "2 manifest: counts or shas disagree")
+        # 3 append vs rewrite
+        write(f1, ["{\"type\":\"orphan\"}"] + u1 + u2 + [msg("assistant", "pm answer")])
+        rec = cap.capture(sess, arch, red())
+        check(rec["appended"] == 1 and rec["unchanged"] == 1, "3 append: expected 1 appended + 1 unchanged, %r" % rec)
+        check(open(p_pm, "rb").read().startswith(want), "3 append: stored prefix changed")
+        before = open(p_inf, "rb").read()
+        write(f1, ["{\"type\":\"orphan\"}"] + [u1[0], msg("user", "rewritten history"), u1[2]] + u2
+              + [msg("assistant", "pm answer")])
+        rec = cap.capture(sess, arch, red())
+        check(len(rec["refused"]) == 1 and open(p_inf, "rb").read() == before, "3 rewrite: not refused or copy changed")
+        # 4 readable redacted
+        hum = open(os.path.join(arch, "codex-readable", "INFRA", "sess-infra-1.md"), encoding="utf-8").read()
+        check(SECRET not in hum and "[REDACTED" in hum, "4 readable: planted value visible in the readable copy")
+        check(SECRET.encode() in before, "4 raw: the raw copy is not raw")
+        # 5 restore
+        store = os.path.join(arch, "codex-raw")
+        dest = os.path.join(tmp, "restored")
+        r = cap.restore(store, "PM", dest)
+        check(r["units"] == 1 and open(os.path.join(dest, "sess-pm-1.jsonl"), "rb").read() == open(p_pm, "rb").read(),
+              "5 restore: clean store did not restore byte-equal")
+        snap = os.path.join(tmp, "snap")
+        for case in ("flip", "nomanifest", "extra", "tailcut", "interior", "clipped"):
+            shutil.rmtree(snap, ignore_errors=True)
+            shutil.copytree(store, snap)
+            pm = os.path.join(snap, "PM")
+            if case == "flip":
+                b = bytearray(open(os.path.join(pm, "sess-pm-1.jsonl"), "rb").read())
+                b[5] ^= 1
+                open(os.path.join(pm, "sess-pm-1.jsonl"), "wb").write(bytes(b))
+            elif case == "nomanifest":
+                os.remove(os.path.join(pm, "sess-pm-1.manifest.json"))
+            elif case == "extra":
+                shutil.copyfile(os.path.join(pm, "sess-pm-1.jsonl"), os.path.join(pm, "sess-pm-2.jsonl"))
+            else:
+                # A64's shortened-page histories: the tail cut, one INTERIOR record omitted, one body clipped
+                # mid-record. Each keeps whole lines (so a line count alone could pass) and must still refuse.
+                fp = os.path.join(pm, "sess-pm-1.jsonl")
+                recs = open(fp, "rb").read().split(b"\n")[:-1]
+                if case == "tailcut":
+                    recs = recs[:-1]
+                elif case == "interior":
+                    recs = recs[:1] + recs[2:]
+                else:
+                    recs[1] = recs[1][:len(recs[1]) // 2]
+                open(fp, "wb").write(b"".join(r + b"\n" for r in recs))
+            d2 = os.path.join(tmp, "restored-" + case)
+            try:
+                cap.restore(snap, "PM", d2)
+                check(False, "5 restore %s: accepted" % case)
+            except cap.CaptureRefused as e:
+                check(not os.path.exists(d2), "5 restore %s: refused but copied something" % case)
+                at = {"flip": "record 1 of 3", "tailcut": "record 3 of 3", "interior": "record 2 of 3",
+                      "clipped": "record 2 of 3"}.get(case)
+                check(at is None or at in str(e), "5 restore %s: refusal does not name %s: %s" % (case, at, e))
+            except Exception as e:     # a crash is not a refusal: it names no cause and may leave a partial copy
+                check(False, "5 restore %s: crashed with %s instead of refusing" % (case, type(e).__name__))
+        # 5b FALLBACKS DISABLED (A64): the named snapshot is renamed away and every path outside it is a stub that
+        # raises; the restore must REFUSE (CaptureRefused) without touching anything else.
+        gone = os.path.join(tmp, "snap-gone")
+        shutil.rmtree(snap, ignore_errors=True)
+        shutil.copytree(store, snap)
+        os.rename(os.path.join(snap, "PM"), gone)
+        touched = []
+        olist2 = os.listdir
+        import builtins
+        bopen = builtins.open
+
+        def guard(path, *a, **k):
+            if not os.path.abspath(os.fspath(path)).startswith(os.path.abspath(snap)):
+                touched.append(os.fspath(path))
+                raise AssertionError("restore read outside its named snapshot: %s" % path)
+            return bopen(path, *a, **k)
+
+        def guard_list(path="."):
+            if not os.path.abspath(os.fspath(path)).startswith(os.path.abspath(snap)):
+                touched.append(os.fspath(path))
+                raise AssertionError("restore listed outside its named snapshot: %s" % path)
+            return olist2(path)
+        builtins.open, os.listdir = guard, guard_list
+        try:
+            cap.restore(snap, "PM", os.path.join(tmp, "restored-gone"))
+            check(False, "5b fallback: restore succeeded with its snapshot renamed away")
+        except cap.CaptureRefused:
+            pass
+        except Exception as e:
+            check(False, "5b fallback: %s instead of a refusal (touched %r)" % (type(e).__name__, touched[:2]))
+        finally:
+            builtins.open, os.listdir = bopen, olist2
+        check(not touched, "5b fallback: restore reached outside its snapshot: %r" % touched[:2])
+        # 6 scan never lists codex-raw
+        planted = os.path.join(arch, "codex-raw", "2026-12-20_abcdef12.md")
+        write(planted, ["# codex-raw — 2026-12-20 — session abcdef12", "", "**[10:00:00] User:** zcanaryrawstore"])
+        seen = []
+        olist, oscan = os.listdir, os.scandir
+
+        def rl(p="."):
+            seen.append(os.fspath(p))
+            return olist(p)
+
+        def rs(p="."):
+            seen.append(os.fspath(p))
+            return oscan(p)
+        os.listdir, os.scandir = rl, rs
+        try:
+            convs, actions = dt_index.scan(arch)
+        finally:
+            os.listdir, os.scandir = olist, oscan
+        check(not any("codex-raw" in s for s in seen), "6 scan: listed a path under codex-raw")
+        check(not any(k[0] == "codex-raw" for k in convs), "6 scan: a codex-raw file reached the index")
+        check(len(seen) > 0, "6 scan: recorder recorded nothing (positive control)")
+        # 7 dt_archive refuses reserved aliases
+        raw = os.path.join(tmp, "x.jsonl")
+        write(raw, [json.dumps({"type": "user", "uuid": "u", "timestamp": "2026-12-20T10:00:00Z",
+                                "message": {"role": "user", "content": "x"}})])
+        root7 = os.path.join(tmp, "arch7")
+        for alias in ("codex-raw", "codex-readable"):
+            try:
+                dt_archive.archive_file(root7, (alias, "top", raw, "11112222-aaaa", None, None),
+                                        dt_transcript.Redactor())
+                check(False, "7 archive: alias %s accepted" % alias)
+            except dt_archive.Refused:
+                check(not os.path.exists(root7), "7 archive: refused %s but wrote something" % alias)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print("test_ci_codex_capture: %s (%d failure(s))" % ("PASS" if not FAILS else "FAIL", len(FAILS)))
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
