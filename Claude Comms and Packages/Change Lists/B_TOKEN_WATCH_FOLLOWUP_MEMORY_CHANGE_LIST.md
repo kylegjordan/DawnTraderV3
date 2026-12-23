@@ -1717,3 +1717,48 @@ The `p10_custody/` copies on this branch already equal the topic. The topic-only
 **On the list for after the run (Langston: not for this slot):** `memory.swap.peak`; per-arm `memory.stat` in `STOPPOST_FILES`; a distinct `permission-denied` census state.
 
 **Still owed for the slot:** Langston's clear of this version at this ref, then PM's slot request (Kyle's new yes). **For the close PROCEED:** the real-root legs (`systemd-run`, the counter reads after a run, the receipt write).
+
+## Step 9 — P10: the live cut census goes in THIS build (PM 21:23Z; Langston 21:20Z forward condition)
+
+**Correction to the section above.** It called the live cut census *"NOT gating this slot, owed before the FIRST REAL arm run."* The slot IS the first real run of arms a, b and c (the launcher pre-registers real runs with oom_kill expectations: A ≥1, B 0, C 0). So the check is owed in this build, and it is in it. PM 21:23Z also ties it to KD-261: the test must not touch live Token Watch data.
+
+**What changed (topic commit `e8b873c82c4a620fb3a56ec64891b3e290253c26`, launcher only plus its self-test):**
+- `cmd_run` takes `cut_census(LIVE, <every input the arm manifest names>)` just before the slice counters (`:1062`), and again after the arm (`:1077`). `cut_moved` compares the two. `cut_census` reads metadata only (size, mtime, inode); it never opens a live file.
+- Allowed: same-inode growth of a `.jsonl` outside `dead/` (live ingestion appends). Anything else is a move: a changed selected file, a vanished one, or a file appearing in `dead/`.
+- On a move: the verdict becomes `UNGRADED: a live input moved during the arm: …`; the receipt records `live_cut_files`, `live_moved` and `live_grown`; the arm refuses.
+- `live_moves()` (`:957`) reads every earlier run receipt. One recorded move refuses every later arm (`:1040-1042`), before arm A's receipt check, so arms b and c reach it too.
+
+**What it proves, and what it cannot (PM's question).**
+- **It cannot tell the arm's writes from a live service's writes.** Both run as `tokenwatch`, and an append looks the same whoever made it.
+- **It does not need to, for safety.** The arm cannot reach the live store at all: `arm_command` gives it `InaccessiblePaths=/var/lib/token-watch /etc/token-watch <seal>`, `ProtectSystem=strict`, and write access only to its own directory. The census is the record of that, not the fence.
+- **What it proves:** across each arm, no selected input and no `dead/` file was rewritten, replaced, truncated or removed. The only change it accepts is an in-place append to a `.jsonl`.
+- **A live rewrite in the window gives a false refusal, never a false pass.** From today's file times (one snapshot, 21:45Z, metadata only, not decision-grade): the selected `.json` inputs (`budget`, `inclusion`, `journal_cursors`) were last written at 21:03:04Z by the follow-up run, which is outside the :15-:40 window; the due buckets and the spend journal were appended at 21:25Z, which is allowed growth. `birthcap.json` is written every minute but is not a selected input. So no false refusal is expected, but that is a reading, not a guarantee.
+- **Not covered:** an input that was absent before the arm and appears outside `dead/` is not flagged (`cut_census` skips a missing file; same rule as the setup cut).
+
+**Self-test, section 14b,** driven through `cmd_run`'s real (non-dry) path with only the arm's `systemd-run` replaced:
+- a clean arm records no move and returns;
+- a `dead/` file appearing during the arm is recorded, the arm is UNGRADED, and it refuses on the live move alone (no swap or membership fault);
+- after that, arms a, b and c all refuse first;
+- `live_moves` edge cases (no receipts, a receipt without the field, an unreadable receipt refuses), and `grade` ranks a live move above every other verdict.
+
+**Staging, test roots only:** root (`/root/ic_p10st/v7`, `l8.py`/`s8.py`) 151/151, exit 0; deploy (`/home/deploy/ic19c_p10sel/v7`) 139/139, exit 3 (sections 3-4 and 8b skipped). Eight mutants, all KILLED: post census removed (5 FAIL), earlier-move refusal off (3), grade branch off (2), refusal ignores live (1), pre census empty (5), `live_moves` ignores the field (3), and the two existing gates g1 (8) and g2 (1) as controls. The "refusal ignores live" mutant first SURVIVED: the fake arm left no stop-post capture, so the swap refusal masked it. The fake arm now writes a clean capture.
+
+**Landed here, review-branch copy of topic `e8b873c82`:**
+
+| file | sha256 |
+|---|---|
+| `p10_measured_replay.py` (launcher) | `4afebddcc39b3b73131514a625e6c8c4dafb338bf295312a1a329e034ef1d38b` |
+| `p10_measured_replay_selftest.py` | `a0960abed175f2e9f962a8d72365940423fed9050d26fa96bde75bb030191732` |
+| `p10_systemd_recorded.json` (fixture, unchanged) | `0e6e7994ad56ae05e68200ea9203f662377863a40d738f000a12c57bc59717e0` |
+| `p10_systemd_record.py` (recorder, unchanged) | `7551833ed42de2812582ce9e7b93c0f414199029f2c15275a2eab98ce15799f5` |
+
+**Dry-run pre-registration, RE-PINNED at launcher `4afebddc…`.** The 21:05Z section stands, with these changes only:
+- **arm a, row 2 (`run-start`):** `"tool_sha256": "4afebddcc39b3b73131514a625e6c8c4dafb338bf295312a1a329e034ef1d38b"`, and one new field, `"live_cut_files": <int>`, the count of selected inputs plus `dead/` files present at that moment. Rows 1 and 3 and the exit are unchanged. The dry run returns before the second census.
+- **arms b and c:** unchanged. `live_moves` finds no receipts, so they still refuse at arm A's receipt check, now `:1043`.
+- **FAIL list:** add `"a live input moved during an earlier arm"`.
+- **FINDING-2 clause, new line numbers:** on arms b and c, `:1043` refuses before `cmd_verify` (`:1044`), the name check (`:1050-1051`), the slice-readiness check (`:1058`) and the anchor-swap refusal (`:1061`). Only arm a exercises those four. The new `live_moves` refusal (`:1040-1042`) sits before `:1043`, so all three arms reach it.
+- **For the real arms:** each arm PASSES the live check only if its receipt shows `"live_moved": []`. A non-empty list makes that arm UNGRADED and stops the slot.
+
+**After-run list, unchanged:** `memory.swap.peak`; per-arm `memory.stat` in `STOPPOST_FILES`; a distinct `permission-denied` census state.
+
+**Still owed for the slot:** Langston's clear at this ref, then PM's slot request (Kyle's new yes).
