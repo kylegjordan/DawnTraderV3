@@ -33,3 +33,54 @@ Code: pin 8c8b46bf6ca88ab29d0cc719d508b5a646192ded. Readers: A (`OBJ4_T3_READER_
 **Compiler caller walk (supplied second, read after both readers):** `obj4_callwalk.mjs` at the pin over these 19 sites (`head 8c8b46bf6 program 1469 excluded 178`; sites 19, errors 0; stops: INSIDE TRY WITH CATCH 14, TEST FILE 5, SEEN 7, ANONYMOUS 7, NO REFERENCES 4, TOP LEVEL 1, INTERFACE MEMBER DECLARATION 1). This run predates the `count: 0` fix to `text_only_member_uses`. Diffed both ways:
 - walk -> readers: 32 distinct non-test caller references, 27 cited by line in a reader file. The 5 uncited: `command-router.ts:128` (the dead instance, as above); `venue-validate.ts:110`, a type-position reference in the `addOrder` field of `VenueValidateRequest` (W5); `obj5-reconnect-host.ts:71/:72`, `verifyPaths` calls inside the chain the readers settled; `index.ts:566` `registerRoutes`, the registration above U69's handler, whose route catch the readers name. None changes a verdict.
 - readers -> walk: **U84 is a live instance of the walk under-listing (W6 in `OBJ4_REWALK_RUN1.md`).** The walk reports NO REFERENCES for `ActivePortfolioManager.getPortfolioMetrics`; both readers find `routes.ts:12900`, `await manager.getPortfolioMetrics()` inside the try whose catch at `:12905-12907` logs and returns HTTP 500. OLD at the pin: `manager` comes from `getGlobalActiveEngineManager('paper')` (`routes.ts:12877`), declared `: any` at `active-engine-service.ts:344`, so the language service cannot resolve the call. The readers' verdict stands. Any `ActivePortfolioManager` method reached through that accessor is invisible to the walk; for U83 and U85 the readers' caller lists come from reading, and the walk can neither confirm nor contradict them there. Elsewhere the walk stops short where the readers continued: the four ANONYMOUS site functions (U61, U62 IIFEs; U65 `coalesce` callback; U68 `apiRouter.get` handler) and the SEEN repeats.
+
+## Unreached exclusions and absences: the per-function basis, exact commands and raw output (Langston 12:23Z, applied to T3 before its review)
+
+Run by OLD on 2026-12-23 in the checkout pinned at 8c8b46bf6 (the population line above ran the same search at `origin/migration/aws-supabase`). Paths under `server/`.
+
+| claim | function | basis at the pin (tests excluded) |
+|---|---|---|
+| U50 unreached | `getOpenOrders` (`exchanges/kraken/kraken.ts:473`) | declaration and its own log lines (`:480`, `:487`, `:493`) only |
+| U51 unreached | `getClosedOrders` (`:504`) | declaration and its own log lines (`:511`, `:518`, `:524`) only |
+| U86 unreached | `validateActivePortfolioValue` (`services/active-position-sizing.ts:343`) | declaration and the import at `services/active-execution-engine.ts:300`, which no line of that file calls |
+| U52/U53 path A5 unreached | `CommandRouter` methods reaching `addOrder` via `handleAction` (`services/command-router.ts:150`) | `handleAction` is called only at `:128` in `executeCommand` (`:124`), which is called only at `:83` and `:121` inside the same class. The class's only instance is `const commandRouter = new CommandRouter(...)` at `routes.ts:117`, and `commandRouter` has no other reference, so no method of it is ever called (the file's own comments `:290`, `:420` call it dead code). A5's other branch is `TE:703` in `checkTradeExitConditions` <- `monitorActiveTrades` (`services/trading-engine.ts:677`), which has no caller |
+
+Positive control, same instrument: `getTicker` returns 35 non-test lines. A computed or string-keyed method name would not show (reader A's cannot-see list).
+
+```
+$ git grep -n -w getOpenOrders -- server shared scripts client comms-infra package.json Dockerfile .github 'ecosystem*' ':!server/tests'
+server/exchanges/kraken/kraken.ts:473:  async getOpenOrders(userId: string = 'default', bypassCache: boolean = false): Promise<any> {
+server/exchanges/kraken/kraken.ts:480:      console.log(`[Kraken] getOpenOrders (user: ${userId}) - Cache HIT (${ageSeconds}s old, TTL: ${this.OPEN_OR
+server/exchanges/kraken/kraken.ts:487:        console.log(`[Kraken] getOpenOrders (user: ${userId}) - Returning stale cache due to rate limit lockout`
+server/exchanges/kraken/kraken.ts:493:    console.log(`[Kraken] getOpenOrders (user: ${userId}) - Cache MISS, fetching from API`);
+$ git grep -n -w getClosedOrders -- server shared scripts client comms-infra package.json Dockerfile .github 'ecosystem*' ':!server/tests'
+server/exchanges/kraken/kraken.ts:504:  async getClosedOrders(userId: string = 'default', bypassCache: boolean = false): Promise<any> {
+server/exchanges/kraken/kraken.ts:511:      console.log(`[Kraken] getClosedOrders (user: ${userId}) - Cache HIT (${ageSeconds}s old, TTL: ${this.CLOSE
+server/exchanges/kraken/kraken.ts:518:        console.log(`[Kraken] getClosedOrders (user: ${userId}) - Returning stale cache due to rate limit lockou
+server/exchanges/kraken/kraken.ts:524:    console.log(`[Kraken] getClosedOrders (user: ${userId}) - Cache MISS, fetching from API`);
+$ git grep -n -w validateActivePortfolioValue -- server shared scripts client comms-infra package.json Dockerfile .github 'ecosystem*' ':!server/tests'
+server/services/active-execution-engine.ts:300:import { validateActivePortfolioValue, nextBookFullLog, bufferedTradeNotional, type BookFullState, type
+server/services/active-position-sizing.ts:343:export function validateActivePortfolioValue(balance: string | number | null | undefined, source: string
+$ git grep -n -w commandRouter -- server shared scripts client comms-infra package.json Dockerfile .github 'ecosystem*' ':!server/tests'
+server/routes.ts:117:const commandRouter = new CommandRouter(globalLiveEngine, globalPaperEngine);
+$ git grep -n -w CommandRouter -- server shared scripts client comms-infra package.json Dockerfile .github 'ecosystem*' ':!server/tests'
+server/routes.ts:35:import { CommandRouter } from "./services/command-router";
+server/routes.ts:116:// Phase 27.F.15.B.3: CommandRouter uses global engines
+server/routes.ts:117:const commandRouter = new CommandRouter(globalLiveEngine, globalPaperEngine);
+server/services/command-router.ts:28:export class CommandRouter {
+server/services/command-router.ts:142:      console.error('[CommandRouter] Error executing command:', error);
+server/services/command-router.ts:290:        // portfolio value now comes from mode-level portfolio_state. CommandRouter is
+server/services/command-router.ts:420:      // settings now derive from mode-level guardrails_v2. CommandRouter is dead code
+$ git grep -n -w handleAction -- server shared scripts client comms-infra package.json Dockerfile .github 'ecosystem*' ':!server/tests'
+server/services/command-router.ts:128:          return this.handleAction(intent, userId, warnings);
+server/services/command-router.ts:150:  private async handleAction(intent: ParsedIntent, userId: string, warnings?: string[]): Promise<CommandResult> 
+$ git grep -n -w executeCommand -- server shared scripts client comms-infra package.json Dockerfile .github 'ecosystem*' ':!server/tests'
+server/services/command-router.ts:83:    return this.executeCommand(intent, userId, safety.warnings);
+server/services/command-router.ts:121:    return this.executeCommand(pending.intent, userId);
+server/services/command-router.ts:124:  private async executeCommand(intent: ParsedIntent, userId: string, warnings?: string[]): Promise<CommandResult
+$ git grep -n -w monitorActiveTrades -- server shared scripts client comms-infra package.json Dockerfile .github 'ecosystem*' ':!server/tests'
+server/services/trading-engine.ts:677:  async monitorActiveTrades(): Promise<void> {
+$ git grep -n -w getTicker -- server ':!server/tests' | wc -l   # positive control, same instrument
+35
+```
+
