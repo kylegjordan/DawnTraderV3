@@ -51,10 +51,12 @@ PRE-REGISTERED, written before any run (Langston condition 2):
   The cap is the follow-up unit's installed MemoryMax, read from systemd, never a chosen number: setup
   and every run refuse unless it is MEMORY_MAX (536870912, 512 MiB), the figure the runner also
   requires of its own cgroup (Langston condition 4).
-  Arm B is a real arm only if last_seen is the bulk of what the runner reads whole: setup records
-  last_seen's bytes against every state .json the runner loads through load_state (store.py:1320) and
-  against the whole state directory, and refuses below BULK_SHARE (Langston condition 3). Measured
-  2026-12-23 (sizes only): last_seen 84,766,811 B against 17,749 B of other selected state .json. The
+  Arm B is a real arm only if last_seen is the bulk of what the runner reads whole (Langston condition 3).
+  The ONE denominator that refuses is the selected state .json the runner loads through load_state
+  (store.py:1320): setup refuses when last_seen's share of those is below BULK_SHARE. The whole state
+  directory's bytes are recorded beside it for the reader and decide nothing. Measured 2026-12-23 (sizes
+  only): last_seen 84,766,811 B against 17,749 B of other selected state .json, share 0.999791; against
+  the 306,929,267 B directory it would be 0.276, which is why the directory is not the gate. The
   state directory's other large files are the spend journal (180,094,242 B; the budget fold reads it a
   line at a time from its cursor) and promote.json (40,034,239 B; promote.run, after the provider calls
   this runner stops before). dead.jsonl (449,776,728 B) is streamed into the packed dead set, not loaded.
@@ -81,7 +83,12 @@ PRE-REGISTERED, written before any run (Langston condition 2):
   that is oom-killed by design dies inside its own unit, while the launcher waits outside the slice and
   ignores SIGHUP, so a dropped session does not stop it reading the counters; each arm unit is
   --collect'ed and capped at RuntimeMaxSec; and the deadman timer runs teardown even if this session
-  never returns.
+  never returns. Setup also ignores SIGHUP from its first line, so a dropped session cannot stop it
+  part-way through the copy and arm builds, before the deadman is armed; the deadman is armed last, once
+  setup has nothing left to do, so it can never race a running setup. Residual: a hard kill of setup
+  (SIGKILL, or a reboot) before the deadman is armed still leaves the root-owned replay tree; nothing
+  removes it, and it is caught only by the census and by the next setup's refusal to start over an
+  existing tree, which then needs a teardown by hand.
 """
 
 import argparse
@@ -544,6 +551,7 @@ def build_arm(arm, now_iso, seal):
 
 
 def cmd_setup(a):
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)   # a dropped session must not leave a half-built tree (condition 5)
     if os.geteuid() != 0:
         refuse("run as root")
     before = census()
