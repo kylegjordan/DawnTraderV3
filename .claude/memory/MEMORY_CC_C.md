@@ -67,7 +67,7 @@
 ▶ 3n.c/#1053: edit 3n.c at NEW's B-TEC-PRIME-BOOT-RACE close.
 ▶ **S7:** 9798d24f active/unacked = obj-12 shadow-close count; fix/close only under B-SHADOW-HOLD-CLOCK row 4c/#1144. e67b2638 clears when pricing resumes. Nov 26–27 xStock: e80d1129 waits.
 ▶ **#1073 B-VTS-REST-DEADLINE · STEP: 5 of 11 DONE · NEXT STEP: 6 of 11 compatible slot.** ee5d5a46c CI 45877237324 4/4; re-check 44a99ff56. **KD-73 Step 2 P2:** report-only scope shared 24fd22926, CI 46078121503. Coltrane accepted 18cfcafae (rider). Verdict, settings gated.
-▶ **#961 B-XSTOCK-BID-TRIGGER-RELAND · STEP: 5 of 11 DONE · NEXT STEP: 6 of 11 after staging gates.** 2d8635ed6 CI 45842708142; re-checked 12-23 @6dde05d40 (44a99ff56): on shared, not serving, re-quote moved lines at release. Price enforcement offline. C14/legacy clear -> #1174.
+▶ **#961 B-XSTOCK-BID-TRIGGER-RELAND · STEP: 5 of 11 DONE · NEXT STEP: 6 of 11 after staging gates.** 2d8635ed6 CI 45842708142; re-checked 44a99ff56: on shared, not serving; re-quote lines at release. Price enforcement offline. C14/legacy clear -> #1174.
 ▶ **#441 B-XSTOCK-SESSION-FRESHNESS · OLD STEP: 2 of 11 APPROVED.** Coltrane 14:25:06Z on ecc395cbe5. Agreed +6h read and +49h/+54h register dates from first fully covered occurrence (Discord 1575523361344200837). Actual authorized activation and both dates owed before shared; no slot booked.
 ▶ **KD-19 exit leg DONE (11/11, Langston 11-13, §9.11). Parent open (8c, #1250, entry leg); at its close flip open rows to open-retired BEFORE resolving 1ae9a06b.**
 ▶ **#1250 Step 8 PROCEED Nov 21** (4db529c28). Stop freshness owed #961/#959 at row 2 Step 11. Kyle owed 151→108 correction. KD-82 → NEW row 172.
