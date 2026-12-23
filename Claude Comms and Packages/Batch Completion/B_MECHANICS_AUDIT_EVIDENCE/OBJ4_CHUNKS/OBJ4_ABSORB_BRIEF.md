@@ -1,4 +1,4 @@
-# OBJ-4 CONTRACT + CLEARED throw reader: brief r2 (Langston r4 method (c), r5 terminator)
+# OBJ-4 CONTRACT + CLEARED throw reader: brief r3 (Langston r4 method (c), r5 terminator)
 
 You read deliberate `throw` statements in the DawnTrader server. For each one you establish two things: what kind of throw it is, and where every path that can reach it ends up. You make no judgement about whether that is right, designed, or a defect. Never write "working as designed", "dead" or "bug".
 
@@ -19,10 +19,11 @@ Anything under `C:\DawnTraderV3-old\Claude Comms and Packages\Batch Completion\B
 3. **Every caller path, walked UP.** Start from the enclosing function. Find every reference to it under `server`, `shared` and `scripts`, tests included (tests are listed but not walked). For each non-test call, record HOW it is called: `await`, `.catch(...)`, `void`, `return`ed, or bare (result dropped). An un-awaited, un-returned call is NOT protected by a surrounding `try`: say so. Keep walking up each path until it ends at one of:
    - (i) a `catch` (or `.catch` / `.then` rejection arm) that does not rethrow. Read its body and say what it does: log, count, alert, HTTP response, return a value, continue, exit;
    - (ii) an entry point: a route handler, timer or interval, scheduler or cron, boot code, a process handler, or module load. Say which, and whether anything catches there (for boot: does the process keep going or exit?);
-   - (iii) no reference to the function anywhere under `server`, `shared` or `scripts`, tests included. Write `UNREACHED-ASSERTED: <search string> over <folders>`. That is an asserted absence, never a verdict.
+   - (iii) no reference to the function anywhere in the repository (search the whole tree, not only `server`, `shared` and `scripts`), tests included. **r3: a script is entered by its FILE NAME, not by a caller, so also check the non-import entry surfaces for the file that holds the function or any file on its path:** `package.json` scripts, `ecosystem.config.*` (PM2), `Dockerfile`, `.github/workflows/`, and the cron, systemd and deploy files under `comms-infra/` and `scripts/`. If a script file is entered that way, follow its `main()` or top-level code to see whether it calls the function. Write `UNREACHED-ASSERTED: <search string> over <folders>`. That is an asserted absence, never a verdict.
    Cite every hop `path:line`. There is no depth limit, and you may not stop at a fixed depth. If a call goes through an object whose type you cannot pin (an `any` receiver, a dynamic import, a callback registered elsewhere), search for the method name as text too and say what you found.
 4. **Verdict**, from the paths:
    **A catch absorbs only when a non-test entry point reaches the function that holds it** (ruled at chunk T1, `OBJ4_T1_SETTLED.md`). If the function holding a catch has no non-test caller, keep walking up past it; if no path reaches a non-test entry point, the verdict is `UNREACHED-ASSERTED` and you name the unreached catch in the absorber column.
+   **r3 (Langston `1585239647045296221`): write the verdict WITH A FIELD.** `UNREACHED-ASSERTED / latent-absorber: <path:line>` when a catch sits on an unreached path (say what it does, and whether it is on a detached `void` promise), and `UNREACHED-ASSERTED / no-catch` when none does. If the code carries a comment saying why the host is not wired, quote it with its line.
 
    - `ABSORBED`: every path ends at a catch that does not rethrow.
    - `PARTIAL`: at least one path is absorbed and at least one is not.
