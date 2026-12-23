@@ -181,3 +181,12 @@ Every r13 result above is unchanged: rerun with r14, all five verdict rows, 462 
 4. Save and sync at 99 of 711 is not like for like. 16 ledger failures (guard 7, fetch 5, behind 2, add 1, paths-differ 1) are stages the baseline week had no wrapper to report. Nobody may read it as mistakes going up.
 5. For Codex the still-running rule came after the data: the registered reading is the PAUSE, 165 of 462, and "under" is an argued reclassification. The close may not weigh them equally. **The Claude interval is the only pre-registered test. No further change to the rule, baselines or minimums before it is read, and a bad result is a PAUSE, not a fourth row.**
 6. On the Claude interval, any still-running check is listed one by one and read by hand, not only counted.
+
+### r14 final — Langston accepted item 1 and bounded the run-on (1585170005547425925), 2026-12-23
+
+- **Item 1 accepted**, reproduced by him with the commit-first mutant. Header now also states the other tie: two genuine waits on one commit in one second can swap rows, and no count changes.
+- **S9 is not evidence for the tiebreak.** 462 and 4 are the same as r13, so it changed no S9 assignment. The two self-tests are the evidence.
+- **The run-on ends after 48 hours at most** (2026-12-26T13:30:50Z). Why 48: his projection leaves comms about 130 attempts short, and the measured rate while active is about 20 an hour, so 48 hours covers it with room for idle time. PM set the length; he set that there must be one.
+- **At the bound:** minimum not reached, no verdict for that chain, and the close proceeds on the others. The run-on span is reported separately.
+- **Fence:** a change to the wrappers, the classifier or the ledger format during a run-on restarts that chain's count. Landing r14 changes none of the wrappers.
+- **Frozen from here.** A join defect found during the Claude read is filed beside the reading; there is no r15 re-run.
