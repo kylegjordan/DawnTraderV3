@@ -23,7 +23,8 @@
 # wrapper's outcome is read from the row, because a pipe to `tail` hides the exit code. The row names the
 # clone's HEAD, not the commit waited on, so it only settles two commands that finish in the same second: used any earlier it
 # gives one side-by-side wait's row to the other (S9: 2 real waits lost). LIMIT: a replay of the SAME commit's log in the same
-# clone and second could take the row; it is still one wait.
+# clone and second could take the row; it is still one wait. Two genuine waits on the same commit that finish in the same second
+# can swap rows: each still keeps one, and a row's stage must be in the command's own output, so no count changes.
 # Hand check of the sort: --sample N prints N seeded-random save/sync errors with command and result text.
 # LIMITS: a compound command lands in one chain only (first-match classifier); a push inside `a || b` that failed and was
 # rescued counts as landed; turns = distinct assistant message ids carrying a chain call (several calls in one turn = one).
