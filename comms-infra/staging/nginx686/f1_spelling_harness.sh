@@ -18,7 +18,7 @@ P=(/api/calibration/ml/recalibration/trigger /api/schedulers/run /api/vts/regime
 /API/Calibration/ML/Recalibration/Trigger /Api/Schedulers/RUN /api/schedulers/run/ /api/vts/regime-archive/trigger/
 /api//schedulers//run //api/schedulers/run /api/schedulers/./run /api/./schedulers/run /api/x/../schedulers/run
 /api%2Fschedulers/run /api/schedulers%2Frun /api/schedulers/%72un /api/%73chedulers/run "/api/calibration/ml/recalibration/trigger?x=1"
-/api/vts/regime-archive/trigger/x
+/api/vts/regime-archive/trigger/x  # SUBTREE coverage, not an entry-point spelling: (/|$) fences everything under trigger/
 /api/health /api/calibration/ml/status /API/Calibration/ML/Status /api/calibration/ml/status/ /api/calibration/ml/statusx
 /api/schedulers/running /api/schedulers/status /api/calibration/ml/recalibration/trigger-dry-run /api/calibration/ml/trigger
 /api/vts/regime-archive/verify /api/schedulers/runx
@@ -36,4 +36,5 @@ mk unbal $B/unbal.src; nginx -t -p $B/unbal/ -c $B/unbal/nginx.conf >/dev/null 2
 run before; run after
 echo "== spelling | before | after"; paste $B/before.codes <(cut -f2 $B/after.codes) | awk -F'\t' '{printf "%-52s %s -> %s%s\n",$1,$2,$3,($2!=$3?"   CHANGED":"")}'
 ss -ltn | grep -c ':18686 ' | sed 's/^/listeners-left-on-18686=/'
-sha256sum /etc/nginx/sites-enabled/dawntrader
+# both arms' identities in the output (Langston 1585217363203072093 item 3): the candidate changed at least once
+sha256sum /etc/nginx/sites-enabled/dawntrader /root/ic_ngx686/nginx/sites-enabled/dawntrader
