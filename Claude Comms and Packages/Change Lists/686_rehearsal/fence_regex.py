@@ -127,6 +127,9 @@ FUTURE = ["/api/schedulers/run-history", "/api/schedulers/runs", "/api/calibrati
           "/api/schedulers/run.", "/api/calibration/ml/recalibration/trigger.",
           # the third arm's dot-suffix neighbour, for symmetry (Langston 1585230091347165286; not a kill change)
           "/api/vts/regime-archive/trigger."]
+# The sole proof carrier for the run./trigger. dot-suffix rows (procedure section 2, F1 caveat): fenced by count so an
+# entry deleted from it turns this run red (Langston 2026-12-23 11:42Z).
+assert len(FUTURE) == 9, len(FUTURE)
 for c in FUTURE:
     if fenced(c):
         fails.append(("OVERBLOCK", "future-sibling", c, nginx_uri(c)))
