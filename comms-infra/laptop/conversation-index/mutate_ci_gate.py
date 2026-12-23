@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """mutate_ci_gate — every mutant must turn the planted-secret gate (`ci_gate.py --selftest`) RED, judged by exit code,
 with the expected failure text in its output (pre-audit A63's seven mutants, plus one for the P2b rule added in
-Step 3). Each mutant copies both packages into a temporary tree, replaces ONE line found by its exact text (refused
+Step 3), and three on the publish path judged by `test_ci_publish.py`. Each mutant copies both packages into a temporary tree, replaces ONE line found by its exact text (refused
 unless it occurs exactly once; the line number is printed and the file is confirmed changed) and runs the gate there.
 Exit 0 only when the unmutated control passed and every mutant was killed.
 
@@ -25,7 +25,7 @@ MUTANTS = [
      "P4a flag --password"),
     ("M3 a planted value written to a log line", CI, "ci_build.py", '    log.write(line + "\\n")',
      '    log.write(line + "\\n" + " ".join(p["text"] for p in passages))', "reached the shared copy/log/receipt"),
-    ("M4 G2 scan skipped", CI, "ci_gate.py", "        g2 = [] if mutate_skip_g2 else g2_scan(out, red)",
+    ("M4 G2 scan skipped", CI, "ci_gate.py", "        g2 = g2_scan(out, red)",
      "        g2 = []", "G2 over the planted build reported []"),
     ("M5 G2 comparator blind (runs, never matches)", CI, "ci_gate.py",
      '        found += ["value:" + n for n in ci_redact.hmac_hits(text, redactor)]', "        found += []",
@@ -62,29 +62,43 @@ def apply(tree, pkg, fname, old, new):
     return idx[0] + 1
 
 
-def run_in(tree):
+GATE = ("ci_gate.py", "--selftest")
+PUBLISH = ("test_ci_publish.py",)
+# Publish-path mutants: (name, pkg, file, old line, new line, expected text), judged by test_ci_publish.py.
+PUBLISH_MUTANTS = [
+    ("P1 publish builds without running G0", CI, "ci_gate.py", '    if not g["pass"]:', "    if False:",
+     "2 G0 fails"),
+    ("P2 publish ignores a G2 finding", CI, "ci_gate.py", "        if found:", "        if False:", "3 G2"),
+    ("P3 publish swallows an interrupt", CI, "ci_gate.py", "        if not isinstance(e, Exception):",
+     "        if False:", "5 interrupt: swallowed"),
+]
+
+
+def run_in(tree, script=GATE):
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
-    p = subprocess.run([sys.executable, "-I", "ci_gate.py", "--selftest"], cwd=os.path.join(tree, CI),
+    p = subprocess.run([sys.executable, "-I"] + list(script), cwd=os.path.join(tree, CI),
                        capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
     return p.returncode, p.stdout + p.stderr
 
 
 def main():
-    t = fresh()
-    try:
-        rc, out = run_in(t)
-        print("control (unmutated): exit %d" % rc)
-        if rc != 0:
-            print(out[-2000:])
-            return 1
-    finally:
-        shutil.rmtree(t, ignore_errors=True)
+    for script in (GATE, PUBLISH):
+        t = fresh()
+        try:
+            rc, out = run_in(t, script)
+            print("control (unmutated) %s: exit %d" % (script[0], rc))
+            if rc != 0:
+                print(out[-2000:])
+                return 1
+        finally:
+            shutil.rmtree(t, ignore_errors=True)
     bad = 0
-    for name, pkg, fname, old, new, expect in MUTANTS:
+    every = [m + (GATE,) for m in MUTANTS] + [m + (PUBLISH,) for m in PUBLISH_MUTANTS]
+    for name, pkg, fname, old, new, expect, script in every:
         t = fresh()
         try:
             ln = apply(t, pkg, fname, old, new)
-            rc, out = run_in(t)
+            rc, out = run_in(t, script)
             killed = rc != 0 and expect in out
             print("%s %s at %s:%d: exit %d" % ("KILLED " if killed else "SURVIVED", name, fname, ln, rc))
             if not killed:
@@ -92,7 +106,7 @@ def main():
                 print(out[-1500:])
         finally:
             shutil.rmtree(t, ignore_errors=True)
-    print("mutate_ci_gate: %d/%d killed" % (len(MUTANTS) - bad, len(MUTANTS)))
+    print("mutate_ci_gate: %d/%d killed" % (len(every) - bad, len(every)))
     return 1 if bad else 0
 
 
