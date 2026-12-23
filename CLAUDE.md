@@ -19,7 +19,7 @@
 | **7** | First-Pass Verification — CC, UI navigated | `.claude/skills/workflow-07-verify-cc/SKILL.md` |
 | **8** | Second-Pass Verification — Langston | `.claude/skills/workflow-08-verify-langston/SKILL.md` |
 | **9** | Iterate until every objective is green | `.claude/skills/workflow-09-iterate/SKILL.md` |
-| **10** | Close — governance and completion report together | `.claude/skills/workflow-10-close/SKILL.md` |
+| **10** | Close — governance and completion report together (until `MASTER_PLAN.md`'s B-CLOSE-MERGE item records activation, the old Steps 10-11) | `.claude/skills/workflow-10-close/SKILL.md` |
 
 ⛔⛔ **YOU ARE ALWAYS *ON* A NUMBERED STEP — SO WRITE IT AS A NUMBER IN YOUR MEMORY FILE’S POSITION BLOCK, AND NEVER AS PROSE (added 2026-08-28).** Form: **`STEP: N of 10` · `NEXT STEP: N+1 of 10`**, naming the batch.
 ⛔⛔ **`STEP: N` IS A NAVIGATION AID, NEVER AN ATTESTATION — no reviewer, Langston included, may cite it as evidence that step N happened.** Numbers make an omitted step visible to the session that wrote them (`1 → 3` is visibly wrong; "then build" is not). *(Measured origin `#754`, the honest limit, and the reconciler deliberately not built: `CLAUDE_MD_RULE_HISTORY.md` · `P5-01`.)*

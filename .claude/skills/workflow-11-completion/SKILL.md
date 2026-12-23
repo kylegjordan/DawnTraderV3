@@ -3,7 +3,7 @@ name: workflow-11-completion
 description: REFERENCE ONLY for the DawnTrader close - what the completion report contains and how a progress report is converted. Opened from workflow-10-close. NOT a step of its own.
 ---
 
-# STEP 10 REFERENCE — COMPLETION REPORT (formerly Step 11; the step is `workflow-10-close`, which wins wherever the two differ; the "Step 10 table" below is the filled checklist in this same report)
+# STEP 10 REFERENCE — COMPLETION REPORT (formerly Step 11; until `MASTER_PLAN.md`'s B-CLOSE-MERGE item records activation, this file is still the live step; after that the step is `workflow-10-close`, which wins wherever the two differ; the "Step 10 table" below is the filled checklist in this same report)
 
 **Ends when:** Langston confirms. **Then the batch is CLOSED — Kyle does NOT acknowledge a close** (Kyle, 2026-09-02: never block on him for an ack; move the card, post the block).
 

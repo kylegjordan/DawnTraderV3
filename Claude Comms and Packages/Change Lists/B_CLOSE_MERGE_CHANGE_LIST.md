@@ -71,6 +71,14 @@ Langston passed part 1b with two conditions (Discord 1585116009612836875), sent 
 - **A missing plan row passed with a printed line.** It is now an error unless the owner gives `--no-plan-row "<reason>"`.
 - **The ordinary checklist could lose its plan rows** for a batch first mentioned above the plan's first section heading. Rows now depend on whether the batch has a plan row, not on the section name. All 80 combinations tested match the earlier version.
 
+Part 2 came back with three text items (1585124189009084489), all folded except the last, which belongs to the close:
+
+- **Before activation, the files pointed both ways.** `CLAUDE.md` named only the new step while the new step sent early closes back to the two reference files. All three now say that the old Steps 10 and 11 stay live until `MASTER_PLAN.md` records the activation.
+- **The tier ledger is read by code**, and its own file did not say so. Its opening notice now does.
+- **`#1099` item 1 asks for a grade of the ledger in the commit message**, which this batch retires. This batch's close commit amends that issue: the report's checklist is now compared with the generated list and with the diff.
+
+Order matters at activation. Langston's memory row is required in every class and a blocked row is refused, so his loaded memory must be under its ceiling before the first combined close.
+
 Limits recorded by the review: 113 of the 389 open issues have no home line or name no batch in it, so an empty result is not proof that nothing is homed here. A record that names the batch only through a file name with an extra segment, such as `B_MEASURE_GATE_LEG2_COMPLETION_REPORT.md`, is refused until the plain id is written.
 
 **The live checker's second accepted row key.** The ledger check reads a table line whose first cell is `T1`. From activation it also accepts a first cell equal to `task_lists`, the row key in the combined checklist. The System Impact Map entry says so on this branch. An ordinary checklist pasted into a report with `✅` in that row would satisfy it too.
@@ -105,5 +113,6 @@ Nothing below takes effect while it is on the review branch. The previous versio
 | Close procedure | The combined step has been read against both reference files. Langston reviews it at Step 4. |
 | False `N/A` verdicts | Only the deletion log and the issues ledger have an automatic trigger. Every other conditional row rests with the reviewer. |
 | Alert and observation receipts | Reviewer check at each close, against the alert queue and the owner's evidence. |
+| Issue `#1099` | Amend item 1 in this batch's close commit, as above. |
 | Installed copies | At activation, install the queue change on the Helsinki box and both reviewers' instruction files. Coltrane's installed file differs from its source and must be reconciled first. Convert open positions from "of 11" to "of 10" with each owner. |
 | Release and measurement | Obtain Step 4 peer review and exact CI. Keep the existing procedure authoritative through the agreed trim-only measurement. Record the approved activation revision and time. Use `B_CLOSE_MERGE_TIMING.md` to count elapsed time, review rounds and rework in both cohorts. |
