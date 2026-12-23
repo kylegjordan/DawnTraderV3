@@ -537,8 +537,12 @@ def drive_guard(minute, live_state):
         m.sh, m.datetime = saved
 
 
+# All four running states, written out here rather than read from the launcher, so a state
+# dropped from RUNNING_STATES fails this check instead of shrinking the loop (Langston, 21:20Z).
+DRIVEN_RUNNING = ("active", "activating", "deactivating", "reloading")
+check("RUNNING_STATES is exactly the four driven states", set(m.RUNNING_STATES) == set(DRIVEN_RUNNING), m.RUNNING_STATES)
 for unit in m.LIVE_UNITS:
-    for state in ("activating", "deactivating", "active"):
+    for state in DRIVEN_RUNNING:
         got = drive_guard(20, {unit: state})
         check("guard_window refuses %s=%s inside the window (driven)" % (unit, state),
               got[0] == 2 and (got[1] or "").startswith("a live token-watch unit is running: ") and unit in got[1], got)
