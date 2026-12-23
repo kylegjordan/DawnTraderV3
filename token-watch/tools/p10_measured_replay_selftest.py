@@ -31,7 +31,9 @@ before any function runs. Section numbers here match the "# N." headers in the c
      on the deadman; the unit-name check passes 8 hex and refuses 6 hex (os.urandom replaced); arms b and c
      with both gates clear refuse on arm A's receipt; on a fake cgroup tree with DRY set, cmd_run reads the
      members, the anchor's memory.swap.max and the counters and prints the dry action, and refuses an
-     anchor whose swap cap reads max;
+     anchor whose swap cap reads max; 14b the non-dry path, with the arm's systemd-run replaced: an arm that
+     touches nothing records no live move, a dead/ file appearing during it makes it UNGRADED and refuses,
+     and after that every arm refuses before anything else runs (KD-261);
  15. each custody copy landed beside the tool (p10_custody/) has the sha256 its PINS entry names, and the
      launcher's STARTUP_MARKS equals the number of distinct stages in the pinned runner's STARTUP_MARKS;
  16. the off-staging conditions: the arm command and the anchor set MemorySwapMax=0; the arm's ExecStopPost
@@ -473,6 +475,8 @@ check("setup's SIGHUP line is its first statement, so it precedes every mkdir (s
 N = m.STARTUP_MARKS
 full = {"marks": ["s%d" % i for i in range(N)], "samples": 3}
 check("grade: A PASS on a kill", m.grade("a", 1, {}, 137, None, []) == "PASS")
+check("grade: a live move outranks every other verdict",
+      m.grade("a", 1, {}, 137, None, ["s"], ["x"], ["state/b.json"]) == "UNGRADED: a live input moved during the arm: state/b.json")
 check("grade: A VOID without a kill", m.grade("a", 0, full, 0, None, []).startswith("VOID"))
 check("grade: B complete", m.grade("b", 0, full, 0, "PASS", []) == "no kill, complete")
 check("grade: B killed names the last stage", m.grade("b", 1, {"marks": ["s0", "s1"], "samples": 3}, 137, "PASS", [])
@@ -569,12 +573,14 @@ class PastName(Exception):
 LAST_ROWS = []
 
 
-def drive(label, arm="a", past_verify=False, urandom=None, dry_cg=None, live="inactive"):
+def drive(label, arm="a", past_verify=False, urandom=None, dry_cg=None, live="inactive", run=None):
     """cmd_run on one recorded snapshot. Default: cmd_verify is the stop ("reached-verify"). past_verify lets
     cmd_run go on to build the unit name (with urandom, if given, replacing os.urandom) and stops at the first
     read after the name check, slice_path ("past-name"). dry_cg instead points slice_path at a fake cgroup
     tree and sets DRY, so cmd_run reads members, the anchor's swap cap and the counters, and returns at the
-    dry print ("returned"). The printed rows are left in LAST_ROWS."""
+    dry print ("returned"). run, with dry_cg, clears DRY and replaces subprocess.run, so cmd_run runs the
+    whole non-dry path on the fake tree: the arm's systemd-run is that function. The printed rows are left
+    in LAST_ROWS."""
     snap = rec[label]
 
     def fake_sh(*cmd, check=True):
@@ -589,6 +595,8 @@ def drive(label, arm="a", past_verify=False, urandom=None, dry_cg=None, live="in
             out = live + "\n"          # guard_window's live-unit check, also before the gates
         elif c[1:3] == ["show", "-p"]:
             out = "%d\n" % m.MEMORY_MAX
+        elif run is not None and c[1:2] in (["stop"], ["reset-failed"]):
+            out = ""                    # cmd_run's own cleanup after the arm's systemd-run
         else:
             raise AssertionError("drive(%s): unexpected command %r" % (label, c))
         return type("P", (), {"stdout": out, "stderr": "", "returncode": 0})()
@@ -608,11 +616,14 @@ def drive(label, arm="a", past_verify=False, urandom=None, dry_cg=None, live="in
     if past_verify and not (gate / ("arm-%s.manifest.json" % arm)).exists():
         gate.mkdir(exist_ok=True)
         (gate / ("arm-%s.manifest.json" % arm)).write_text(json.dumps({"utc": "2026-12-23T18:20:00+00:00", "files": {}}))
-    saved = (m.sh, m.os.geteuid, m.datetime, m.cmd_verify, m.REPLAY, m.os.urandom, m.slice_path, m.DRY)
+    saved = (m.sh, m.os.geteuid, m.datetime, m.cmd_verify, m.REPLAY, m.os.urandom, m.slice_path, m.DRY,
+             m.subprocess.run)
     m.sh, m.os.geteuid, m.datetime, m.REPLAY = fake_sh, (lambda: 0), Clock, gate
     m.cmd_verify = (lambda _a: None) if past_verify else reached
     m.slice_path = (lambda: dry_cg) if dry_cg is not None else past_name
-    m.DRY = dry_cg is not None
+    m.DRY = dry_cg is not None and run is None
+    if run is not None:
+        m.subprocess.run = run
     if urandom is not None:
         m.os.urandom = urandom
     buf = io.StringIO()
@@ -630,7 +641,8 @@ def drive(label, arm="a", past_verify=False, urandom=None, dry_cg=None, live="in
         rows = [json.loads(x) for x in buf.getvalue().splitlines() if x.startswith("{")]
         return ("refused", next((r["reason"] for r in rows if r.get("event") == "refused"), None))
     finally:
-        m.sh, m.os.geteuid, m.datetime, m.cmd_verify, m.REPLAY, m.os.urandom, m.slice_path, m.DRY = saved
+        (m.sh, m.os.geteuid, m.datetime, m.cmd_verify, m.REPLAY, m.os.urandom, m.slice_path, m.DRY,
+         m.subprocess.run) = saved
 
 
 # The recording itself (Langston 1585382334046150737 ask 2): a recording taken from a FAILED systemd-run
@@ -689,6 +701,66 @@ for arm in "bc":
     got = drive("1_deadman_armed", arm=arm)
     check("cmd_run: arm %s with both gates clear refuses 'arm A must run first'" % arm,
           got[0] == "refused" and "arm A must run first, exactly once: 0 run-a receipts" in got[1], got)
+
+# 14b. The live cut census around a REAL arm (KD-261; Langston 1585406597797257337, PM 21:23Z), driven through
+# cmd_run's non-dry path with the arm's systemd-run replaced. The arm itself cannot reach the live store
+# (InaccessiblePaths); this proves the census that records the result, and that one move stops later arms.
+(dcg / m.ANCHOR / "memory.swap.max").write_text("0\n")
+rcpt = m.CUSTODY / "receipts"
+m.CUSTODY.mkdir(parents=True, exist_ok=True)   # setup makes it on staging; write_receipt makes only receipts/
+check("cmd_run dry: run-start counts the live cut it will compare after the arm",
+      start.get("live_cut_files") == len(m.cut_census(m.LIVE, [])), start.get("live_cut_files"))
+
+
+def fake_arm(touch):
+    """The arm's systemd-run: optionally touch the live store, then leave a clean swapless capture, so the
+    only possible refusal left is the live census."""
+    def run(cmd, capture_output=True, text=True):
+        if touch:
+            touch()
+        (gate_arm := m.REPLAY / "arm-a").mkdir(exist_ok=True)
+        (gate_arm / m.STOPPOST).write_text("== memory.swap.max\n0\n== memory.max\n%d\n" % m.MEMORY_MAX)
+        return type("P", (), {"stdout": "", "stderr": "", "returncode": 0})()
+    return run
+
+
+def last_run_receipt():
+    found = sorted(rcpt.glob("run-a-*.json")) if rcpt.exists() else []
+    return json.loads(found[-1].read_text()) if found else {}
+
+
+shutil.rmtree(rcpt, ignore_errors=True)
+got = drive("1_deadman_armed", past_verify=True, dry_cg=dcg, run=fake_arm(None))
+body = last_run_receipt()
+check("cmd_run real: an arm that touches nothing finishes without a refusal", got == ("returned", None), got)
+check("cmd_run real: an arm that touches nothing records an empty live move list",
+      body.get("swap_faults") == [] and body.get("live_moved") == [] and body.get("live_grown") == [] and "live input" not in str(body.get("verdict"))
+      and body.get("live_cut_files") == len(m.cut_census(m.LIVE, [])), body.get("verdict"))
+shutil.rmtree(rcpt, ignore_errors=True)
+probe = m.LIVE / "dead" / "p10-selftest-appeared.json"
+got = drive("1_deadman_armed", past_verify=True, dry_cg=dcg, run=fake_arm(lambda: probe.write_text("{}")))
+body = last_run_receipt()
+check("cmd_run real: a dead/ file appearing during the arm is recorded and the arm is UNGRADED",
+      body.get("live_moved") == ["dead/p10-selftest-appeared.json appeared"]
+      and body.get("verdict") == "UNGRADED: a live input moved during the arm: dead/p10-selftest-appeared.json appeared",
+      (body.get("live_moved"), body.get("verdict")))
+check("cmd_run real: that arm refuses on the live move alone (no swap or membership fault)",
+      got == ("refused", "slice membership, swap cap or live store: dead/p10-selftest-appeared.json appeared")
+      and body.get("swap_faults") == [] and body.get("membership_faults") == [], got)
+for arm in "abc":
+    got = drive("1_deadman_armed", arm=arm)
+    check("cmd_run: after a live move, arm %s refuses before anything else runs" % arm,
+          got[0] == "refused" and got[1].startswith("a live input moved during an earlier arm; no further arm runs: run-a-"), got)
+probe.unlink()
+shutil.rmtree(rcpt, ignore_errors=True)
+shutil.rmtree(root / "gate-replay" / "arm-a", ignore_errors=True)
+lm = root / "receipts-live"
+check("live_moves: no receipts directory is no move", m.live_moves(lm) == [])
+lm.mkdir()
+(lm / "run-a-120000.json").write_text(json.dumps({"verdict": "PASS"}))
+check("live_moves: a receipt without the field is no move", m.live_moves(lm) == [])
+(lm / "run-b-121000.json").write_text("{torn")
+check("live_moves: an unreadable receipt refuses", refuses(m.live_moves, lm) == 2)
 
 # 15. custody copies beside the tool, and the STARTUP_MARKS coupling
 cust = tool.parent / "p10_custody"

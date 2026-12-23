@@ -23,6 +23,9 @@ Run as root on staging. Every command prints one JSON object per line and exits 
   refusal-control        flips one byte of one arm-a input, shows verify refusing it, restores, re-verifies.
   run --arm X            one transient unit, capped at the follow-up unit's installed MemoryMax (read
                          from systemd at setup and again before the arm), running the reviewed runner.
+                         The live cut census (every input the manifest names, and all of dead/) is
+                         taken before and after the arm; anything but an in-place .jsonl append makes
+                         the arm UNGRADED, refuses, and stops every later arm (KD-261).
   teardown               stops our units, removes the replay tree, and proves absence beside a
                          known-present control for every lookup. Runs on its own from any state, and
                          the deadman timer runs it DEADMAN_S after setup unless it ran first.
@@ -951,6 +954,22 @@ def arm_a_result(receipts):
     return json.loads(found[0].read_text())["verdict"], found[0].name
 
 
+def live_moves(receipts):
+    """Every earlier arm receipt recording a live input that moved during its run. KD-261: the test must not
+    touch the live store, so one such receipt stops every later arm (Langston 1585406597797257337, PM 21:23Z).
+    The arm cannot reach the live store at all (InaccessiblePaths in arm_command); this is the census that
+    shows the result, not the fence itself."""
+    out = []
+    for p in sorted(receipts.glob("run-*.json")) if receipts.exists() else []:
+        try:
+            moved = json.loads(p.read_text()).get("live_moved")
+        except (OSError, ValueError) as exc:
+            refuse("receipt %s is unreadable (%s)" % (p.name, type(exc).__name__))
+        if moved:
+            out.append("%s: %s" % (p.name, moved[:5]))
+    return out
+
+
 def slice_counters():
     base = slice_path()
     events = dict(line.split() for line in (base / "memory.events").read_text().splitlines())
@@ -981,7 +1000,7 @@ def read_marks(path):
             "last_rss_kib": last and last.get("ru_maxrss_kib"), "peak_bytes": peak}
 
 
-def grade(arm, oom_kill, marks, returncode, a_verdict, faults, swap=()):
+def grade(arm, oom_kill, marks, returncode, a_verdict, faults, swap=(), live=()):
     """The verdict, from the slice's oom_kill delta, the runner's marks, the unit's exit and arm A's verdict.
     Complete means every startup stage DISTINCT: a repeated stage never counts twice toward STARTUP_MARKS."""
     stages = marks.get("marks", [])
@@ -997,6 +1016,8 @@ def grade(arm, oom_kill, marks, returncode, a_verdict, faults, swap=()):
         verdict = "UNGRADED: the slice delta is not this arm's alone: %s" % "; ".join(faults)
     if swap:
         verdict = "UNGRADED: the arm's own cgroup does not prove a swapless cap: %s" % "; ".join(swap)
+    if live:
+        verdict = "UNGRADED: a live input moved during the arm: %s" % "; ".join(live)
     return verdict
 
 
@@ -1016,11 +1037,15 @@ def cmd_run(a):
         refuse(unready)
     if (REPLAY / ("arm-" + arm) / "startup.jsonl").exists():
         refuse("arm %s has already run; each arm runs once" % arm)
+    prior = live_moves(CUSTODY / "receipts")
+    if prior:
+        refuse("a live input moved during an earlier arm; no further arm runs: %s" % "; ".join(prior))
     a_verdict, a_receipt = arm_a_result(CUSTODY / "receipts") if arm in "bc" else (None, None)
     cmd_verify(a)
     manifest = REPLAY / ("arm-%s.manifest.json" % arm)
     digest = hashlib.sha256(manifest.read_bytes()).hexdigest()
     now_iso = json.loads(manifest.read_bytes())["utc"]
+    live_rels = sorted(json.loads(manifest.read_bytes())["files"])   # the cut's inputs; cut_census adds dead/
     unit = "%s%s-%s.service" % (UNIT_PREFIX, arm, os.urandom(4).hex())
     if not ARM_UNIT.match(unit):
         refuse("arm unit name %s does not match ARM_UNIT, so busy_arms could not see it" % unit)
@@ -1034,9 +1059,10 @@ def cmd_run(a):
     anchor_swap = anchor_swap_max()
     if anchor_swap != "0":
         refuse("the anchor's memory.swap.max is %r, not 0" % anchor_swap)
+    live_pre = cut_census(LIVE, live_rels)
     before = slice_counters()
     say("run-start", arm=arm, unit=unit, code=ARMS[arm][0], counters=before, members=members_before,
-        anchor_swap_max=anchor_swap, tool_sha256=tool, store=HOST["store"])
+        anchor_swap_max=anchor_swap, tool_sha256=tool, store=HOST["store"], live_cut_files=len(live_pre))
     if DRY:
         say("dry", action=" ".join(cmd))
         return
@@ -1048,6 +1074,7 @@ def cmd_run(a):
         sh("/usr/bin/systemctl", "reset-failed", unit, check=False)
     after = slice_counters()
     members_after = slice_members(slice_path())
+    live_moved, live_grown = cut_moved(live_pre, cut_census(LIVE, live_rels))
     faults = membership_faults(members_before, members_after, unit)
     stop = read_stoppost(base / STOPPOST)
     swap = swap_faults(stop)
@@ -1057,7 +1084,7 @@ def cmd_run(a):
     delta = {k: after[k] - before[k] for k in before}
     marks = read_marks(base / "startup.jsonl")
     n_marks = len(set(marks.get("marks", [])))
-    verdict = grade(arm, delta["oom_kill"], marks, p.returncode, a_verdict, faults, swap)
+    verdict = grade(arm, delta["oom_kill"], marks, p.returncode, a_verdict, faults, swap, live_moved)
     body = {"arm": arm, "unit": unit, "code": ARMS[arm][0], "systemd_run_exit": p.returncode, "memory_max": memory_max,
             "members_before": members_before, "members_after": members_after, "membership_faults": faults,
             "kill_established_by": a_receipt if arm in "bc" else None, "arm_a_verdict": a_verdict,
@@ -1065,11 +1092,12 @@ def cmd_run(a):
             "marks_reached": n_marks, "last_mark": (marks.get("marks") or [None])[-1], "sampler": marks,
             "verdict": verdict, "stderr_tail": (base / "stderr.log").read_text(errors="replace")[-300:]
             if (base / "stderr.log").exists() else None, "stop_post": stop, "swap_faults": swap,
-            "anchor_swap_max": anchor_swap, "tool_sha256": tool, "store": HOST["store"], "user": USER}
+            "anchor_swap_max": anchor_swap, "tool_sha256": tool, "store": HOST["store"], "user": USER,
+            "live_cut_files": len(live_pre), "live_moved": live_moved, "live_grown": live_grown}
     write_receipt("run-" + arm, body)
     say("run-done", **body)
-    if faults or swap:
-        refuse("slice membership or swap cap: %s" % "; ".join(faults + swap))
+    if faults or swap or live_moved:
+        refuse("slice membership, swap cap or live store: %s" % "; ".join(faults + swap + live_moved))
 
 
 def arm_command(arm, unit, manifest, digest, now_iso):
