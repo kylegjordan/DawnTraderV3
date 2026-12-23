@@ -1,0 +1,297 @@
+/**
+ * T-W20C-SCALAR-LEG (row 107) Step 3 — the replay harness's offline pieces: the dt-sql read path, the one-build window,
+ * the horizon double read, the reporting floor, the hash leg and the extract SQL. No staging, no database.
+ */
+import { describe, expect, it } from 'vitest';
+import { classifyDtSqlExit, DtSqlClient, DtSqlRefusal, isCleanStatus, parseCsv, type DtSqlTransport } from '../../scripts/w20c/dt-sql-client';
+import { boundToOneBuild, guardHorizons, parseDeployResets } from '../../scripts/w20c/build-window';
+import { clopperPearsonLower, exactMinimumN, gradeCell, REPORTING_FLOOR } from '../../scripts/w20c/parity-stats';
+import { classifyHash, recomputeSettledWindowHash, tallyHashes, type ReplayBar } from '../../scripts/w20c/hash-leg';
+import { barsSql, cellCountSql, coverageSql, isoLiteral, sampleSql } from '../../scripts/w20c/extract-sql';
+import { buildBarProvenance } from '../../services/data-archive/signal-eval-archiver';
+
+const OK_STATUS = { code: 0, stdout: 'OK — not locked\n', stderr: '' };
+
+function scripted(queryResults: Array<{ code: number; stdout?: string; stderr?: string }>, statusResults?: Array<{ code: number; stdout: string; stderr: string }>) {
+  const calls: Array<{ args: string[]; stdin: string | null }> = [];
+  let sleeps = 0;
+  const t: DtSqlTransport = {
+    async run(args, stdin) {
+      calls.push({ args, stdin });
+      if (args[0] === '--status') return (statusResults && statusResults.length > 0) ? statusResults.shift()! : OK_STATUS;
+      const r = queryResults.shift();
+      if (!r) throw new Error('unexpected query call');
+      return { code: r.code, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
+    },
+    async sleep() { sleeps++; },
+  };
+  return { t, calls, sleeps: () => sleeps };
+}
+
+describe('dt-sql exit table (pre-audit §2)', () => {
+  it('maps every documented exit, and an unknown one stops', () => {
+    expect(classifyDtSqlExit(0).action).toBe('proceed');
+    expect(classifyDtSqlExit(1).action).toBe('stop');
+    expect(classifyDtSqlExit(2).action).toBe('stop');
+    expect(classifyDtSqlExit(3).action).toBe('stop-page');
+    expect(classifyDtSqlExit(4).action).toBe('stop-page');
+    expect(classifyDtSqlExit(5).action).toBe('retry');
+    expect(classifyDtSqlExit(6).action).toBe('stop-page');
+    expect(classifyDtSqlExit(9).action).toBe('stop');
+  });
+
+  it('a clean status is the good shape only — exit 0 with other text is not clean', () => {
+    expect(isCleanStatus(0, 'OK — not locked\n')).toBe(true);
+    expect(isCleanStatus(0, 'INTENT left over (the next call will lock ...)')).toBe(false);
+    expect(isCleanStatus(4, 'LOCKED {}')).toBe(false);
+    expect(isCleanStatus(0, '')).toBe(false);
+  });
+});
+
+describe('DtSqlClient', () => {
+  it('sends the SQL on stdin with --csv (never -f), after a clean status', async () => {
+    const s = scripted([{ code: 0, stdout: 'a\n1\n' }]);
+    const c = new DtSqlClient(s.t);
+    expect(await c.queryCsv('q', 'select 1 as a')).toBe('a\n1\n');
+    expect(s.calls.map((x) => x.args)).toEqual([['--status'], ['--csv']]);
+    expect(s.calls[1].stdin).toBe('select 1 as a');
+    expect(s.calls.some((x) => x.args.includes('-f'))).toBe(false);
+  });
+
+  it('exit 1 discards the output (a partial CSV that parses is never returned)', async () => {
+    const s = scripted([{ code: 1, stdout: 'a\n1\n2\n', stderr: 'canceling statement due to statement timeout' }]);
+    await expect(new DtSqlClient(s.t).queryCsv('q', 'select 1')).rejects.toMatchObject({ code: 1, action: 'stop' });
+  });
+
+  it('LOCKED and BANNED stop and page; nothing is retried', async () => {
+    for (const code of [3, 4, 6]) {
+      const s = scripted([{ code }]);
+      await expect(new DtSqlClient(s.t).queryCsv('q', 'select 1')).rejects.toMatchObject({ code, action: 'stop-page' });
+      expect(s.calls.filter((x) => x.args[0] === '--csv')).toHaveLength(1);
+    }
+  });
+
+  it('a status that is not clean stops before any query is sent (the run never unlocks)', async () => {
+    const s = scripted([], [{ code: 4, stdout: 'LOCKED {"arm":"credential"}', stderr: '' }]);
+    await expect(new DtSqlClient(s.t).queryCsv('q', 'select 1')).rejects.toMatchObject({ action: 'precheck' });
+    expect(s.calls.filter((x) => x.args[0] === '--csv')).toHaveLength(0);
+    expect(s.calls.some((x) => x.args.includes('--unlock'))).toBe(false);
+  });
+
+  it('BUSY is retried with a wait and a fresh status, then succeeds', async () => {
+    const s = scripted([{ code: 5 }, { code: 5 }, { code: 0, stdout: 'a\n1\n' }]);
+    const c = new DtSqlClient(s.t);
+    expect(await c.queryCsv('q', 'select 1')).toBe('a\n1\n');
+    expect(s.sleeps()).toBe(2);
+    expect(c.callsUsed).toBe(3);
+  });
+
+  it('BUSY past the retry bound stops', async () => {
+    const s = scripted(Array.from({ length: 6 }, () => ({ code: 5 })));
+    await expect(new DtSqlClient(s.t, { maxQueryCalls: 20, busyRetries: 5, busyWaitMs: 1 }).queryCsv('q', 'select 1')).rejects.toMatchObject({ code: 5 });
+  });
+
+  it('the per-run call budget refuses the eighth call', async () => {
+    const s = scripted(Array.from({ length: 8 }, () => ({ code: 0, stdout: 'a\n' })));
+    const c = new DtSqlClient(s.t);
+    for (let i = 0; i < 7; i++) await c.queryCsv(`q${i}`, 'select 1');
+    await expect(c.queryCsv('q8', 'select 1')).rejects.toMatchObject({ action: 'budget' });
+  });
+
+  it('a backslash in the SQL is refused before anything is sent', async () => {
+    const s = scripted([]);
+    await expect(new DtSqlClient(s.t).queryCsv('q', "select 'a\\b'")).rejects.toBeInstanceOf(DtSqlRefusal);
+    expect(s.calls).toHaveLength(0);
+  });
+});
+
+describe('parseCsv (psql --csv)', () => {
+  it('reads quoted fields, escaped quotes, empty strings and NULLs', () => {
+    const rows = parseCsv('a,b,c\n"x,y","he said ""hi""",\n1,"",z\n');
+    expect(rows).toEqual([
+      { a: 'x,y', b: 'he said "hi"', c: null },
+      { a: '1', b: '', c: 'z' },
+    ]);
+  });
+
+  it('refuses truncated output instead of returning fewer rows', () => {
+    expect(() => parseCsv('a,b\n1,"unterminated')).toThrow(/truncated/);
+    expect(() => parseCsv('a,b\n1\n')).toThrow(/malformed/);
+  });
+});
+
+describe('one build (P1a)', () => {
+  const reflog = [
+    '9f1e2d3 HEAD@{2026-12-07 08:39:17 +0000}: reset: moving to bf656884c1a2',
+    'abc1234 HEAD@{2026-12-07 08:39:10 +0000}: pull: Fast-forward',
+    '1234567 HEAD@{2026-12-01 10:00:00 +0000}: reset: moving to aaaaaaa1111',
+  ].join('\n');
+
+  it('parses only the deploy resets, with their times', () => {
+    const r = parseDeployResets(reflog);
+    expect(r.map((x) => x.sha)).toEqual(['bf656884c1a2', 'aaaaaaa1111']);
+    expect(new Date(r[0].atMs).toISOString()).toBe('2026-12-07T08:39:17.000Z');
+  });
+
+  it('a reset line whose time is not in the iso shape refuses', () => {
+    expect(() => parseDeployResets('9f1e2d3 HEAD@{3 days ago}: reset: moving to bf656884c')).toThrow(/refusing/);
+  });
+
+  it('bounds the window inside the latest build, after the restart gap', () => {
+    const resets = parseDeployResets(reflog);
+    const d = boundToOneBuild(resets, Date.parse('2026-12-05T00:00:00Z'), Date.parse('2026-12-20T00:00:00Z'), 15 * 60_000);
+    expect(d.ok).toBe(true);
+    if (d.ok) {
+      expect(d.buildSha).toBe('bf656884c1a2');
+      expect(new Date(d.fromMs).toISOString()).toBe('2026-12-07T08:54:17.000Z');
+      expect(new Date(d.toMs).toISOString()).toBe('2026-12-20T00:00:00.000Z');
+    }
+  });
+
+  it('a window that would cross a deploy is cut at it, never stretched', () => {
+    const resets = parseDeployResets(reflog);
+    const d = boundToOneBuild(resets, Date.parse('2026-12-02T00:00:00Z'), Date.parse('2026-12-06T00:00:00Z'), 0);
+    expect(d.ok && d.buildSha).toBe('aaaaaaa1111');
+    const crossing = boundToOneBuild(resets, Date.parse('2026-12-02T00:00:00Z'), Date.parse('2026-12-10T00:00:00Z'), 0);
+    expect(crossing.ok && crossing.buildSha).toBe('bf656884c1a2');
+    if (crossing.ok) expect(crossing.fromMs).toBe(Date.parse('2026-12-07T08:39:17Z'));
+  });
+
+  it('refuses when no deploy precedes the window', () => {
+    const d = boundToOneBuild(parseDeployResets(reflog), Date.parse('2026-11-01T00:00:00Z'), Date.parse('2026-11-02T00:00:00Z'), 0);
+    expect(d.ok).toBe(false);
+  });
+});
+
+describe('the horizon, read twice (condition 3)', () => {
+  const tables = ['signal_eval_archive', 'signal_eval_provenance'];
+  const rows15 = [
+    { constant_name: 'signal_eval_archive.hot_retention_days', value: 15 },
+    { constant_name: 'signal_eval_provenance.hot_retention_days', value: 30 },
+  ];
+  const now = Date.parse('2026-12-23T12:00:00Z');
+
+  it('passes when both readings agree and the window is inside both', () => {
+    const g = guardHorizons({ rows: rows15, nowMs: now }, { rows: rows15, nowMs: now + 600_000 }, '2026-12-15T00:00:00.000Z', 0, tables);
+    expect(g.ok).toBe(true);
+  });
+
+  it('refuses when the horizon value changed between the readings', () => {
+    const rows10 = [{ ...rows15[0], value: 10 }, rows15[1]];
+    const g = guardHorizons({ rows: rows15, nowMs: now }, { rows: rows10, nowMs: now }, '2026-12-15T00:00:00.000Z', 0, tables);
+    expect(g.ok).toBe(false);
+    if (!g.ok) expect(g.message).toMatch(/TRUNCATED/);
+  });
+
+  it('refuses when the window fell out of the later reading (the sweep ran)', () => {
+    const start = '2026-12-08T12:30:00.000Z';
+    const g = guardHorizons({ rows: rows15, nowMs: now }, { rows: rows15, nowMs: now + 3_600_000 }, start, 0, tables);
+    expect(g.ok).toBe(false);
+  });
+
+  it('refuses an over-horizon window at the first reading', () => {
+    const g = guardHorizons({ rows: rows15, nowMs: now }, { rows: rows15, nowMs: now }, '2026-11-01T00:00:00.000Z', 0, tables);
+    expect(g.ok).toBe(false);
+    if (!g.ok) expect(g.message).toMatch(/^before the extract: REFUSED/);
+  });
+});
+
+describe('the reporting floor (P8, ruled)', () => {
+  it('the published floors are at or above the exact minima (299 / 473 / 628 / 773)', () => {
+    expect([0, 1, 2, 3].map((k) => exactMinimumN(k))).toEqual([299, 473, 628, 773]);
+    for (const k of [0, 1, 2, 3]) expect(REPORTING_FLOOR[k]).toBeGreaterThanOrEqual(exactMinimumN(k));
+  });
+
+  it('the lower bound, not the point estimate, is compared to 99 %', () => {
+    expect(clopperPearsonLower(299, 299)).toBeGreaterThanOrEqual(0.99);
+    expect(clopperPearsonLower(298, 298)).toBeLessThan(0.99);
+    const c = gradeCell(500, 2);
+    expect(c.pointParity).toBeCloseTo(0.996, 6);
+    expect(c.verdict).toBe('UNDER_FLOOR');
+  });
+
+  it('grades a cell at its floor and above it', () => {
+    expect(gradeCell(300, 0).verdict).toBe('PASS');
+    expect(gradeCell(476, 1).verdict).toBe('PASS');
+    expect(gradeCell(250, 4).verdict).toBe('UNDER_FLOOR');
+    expect(gradeCell(299, 0).verdict).toBe('UNDER_FLOOR');
+    expect(gradeCell(0, 0).verdict).toBe('UNDER_FLOOR');
+  });
+
+  it('a cell drawn past the least floor with four or more divergences reads INCONCLUSIVE, never under-floor', () => {
+    expect(gradeCell(630, 3).verdict).toBe('UNDER_FLOOR');
+    expect(gradeCell(776, 3).verdict).toBe('PASS');
+    const c = gradeCell(2000, 30);
+    expect(c.verdict).toBe('INCONCLUSIVE');
+    expect(c.lowerBound).toBeLessThan(0.99);
+    expect(gradeCell(900, 4).verdict).toBe('INCONCLUSIVE');
+  });
+});
+
+describe('hash leg (OBJ-1)', () => {
+  const bars: ReplayBar[] = Array.from({ length: 5 }, (_, i) => ({ open: 10 + i, high: 11 + i, low: 9 + i, close: 10.5 + i, volume: 1000 + i, timestamp: 1_700_000_000_000 + i * 900_000 }));
+  const settled = bars.slice(0, 4);
+  const forming = bars[4];
+  const stored = buildBarProvenance(bars)!.settledWindowHash!;
+
+  it('recomputes exactly what capture stored', () => {
+    expect(recomputeSettledWindowHash(settled, forming)).toBe(stored);
+    expect(classifyHash(stored, settled, forming)).toBe('hash-match');
+  });
+
+  it('a deliberately corrupted bar flips a match to a mismatch (positive control)', () => {
+    const corrupted = settled.map((b, i) => (i === 2 ? { ...b, close: b.close + 0.01 } : b));
+    expect(classifyHash(stored, corrupted, forming)).toBe('hash-mismatch');
+  });
+
+  it('the forming bar is not part of the hash (capture slices it off)', () => {
+    expect(classifyHash(stored, settled, { ...forming, close: 999 })).toBe('hash-match');
+  });
+
+  it('absent when nothing was captured; the three statuses sum to the denominator', () => {
+    expect(classifyHash(null, settled, forming)).toBe('hash-absent');
+    expect(classifyHash(stored, settled, null)).toBe('hash-absent');
+    const t = tallyHashes(['hash-match', 'hash-mismatch', 'hash-absent', 'hash-match']);
+    expect(t).toEqual({ 'hash-match': 2, 'hash-mismatch': 1, 'hash-absent': 1, denominator: 4 });
+  });
+});
+
+describe('extract SQL (OBJ-0 sampler, P1 bounds)', () => {
+  const spec = { fromIso: '2026-12-08T00:00:00Z', toIso: '2026-12-20T00:00:00Z', assetClass: 'xstock_spot', strategies: ['vwap_pullback'], perCellTarget: 400 };
+
+  it('one dedup rule for both arms; stride in rank space per (arm × lane) cell; no id-space modulo', () => {
+    const sql = sampleSql(spec);
+    expect(sql.match(/DISTINCT ON/g)).toHaveLength(1);
+    expect(sql).toContain('PARTITION BY arm, lane ORDER BY captured_at, archive_id');
+    expect(sql).toContain('(rk - 1) % GREATEST(1, cell_n / 400) = 0');
+    expect(sql).not.toMatch(/archive_id\s*%/);
+    expect(sql).not.toMatch(/now\(\)/i);
+    expect(sql).not.toContain('\\');
+  });
+
+  it('the stride mutation (neuter to WHERE true) is one switch', () => {
+    const neutered = sampleSql({ ...spec, neuterStride: true });
+    expect(neutered).toMatch(/WHERE true/);
+    expect(neutered).not.toContain('cell_n / 400) = 0');
+  });
+
+  it('bounds are absolute, strictly validated timestamps', () => {
+    expect(isoLiteral('2026-12-08T00:00:00Z')).toBe("'2026-12-08T00:00:00Z'::timestamptz");
+    expect(() => isoLiteral("2026-12-08'; drop table x; --")).toThrow();
+    expect(() => isoLiteral('2026-12-08')).toThrow();
+    expect(() => sampleSql({ ...spec, strategies: ["vwap'pullback"] })).toThrow();
+  });
+
+  it('the count shares the sample\'s dedup and bounds; coverage is the base-driven left join', () => {
+    const count = cellCountSql(spec);
+    const sample = sampleSql(spec);
+    const dedupOf = (s: string) => s.slice(s.indexOf('dedup AS ('), s.indexOf('\n)', s.indexOf('dedup AS (')));
+    expect(dedupOf(count)).toBe(dedupOf(sample));
+    expect(coverageSql(spec)).toMatch(/FROM signal_eval_archive b\s+LEFT JOIN signal_eval_provenance p/);
+  });
+
+  it('bars come only from a known stored history; other classes refuse', () => {
+    expect(barsSql('xstock_spot', ['AAPLx'], '2026-12-05T00:00:00Z', '2026-12-20T00:00:00Z')).toContain('xstock_spot_ohlc_15m_snapshot');
+    expect(() => barsSql('crypto_spot', ['BTC/USD'], '2026-12-05T00:00:00Z', '2026-12-20T00:00:00Z')).toThrow(/cannot be replayed/);
+  });
+});

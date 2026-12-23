@@ -1,0 +1,140 @@
+/**
+ * T-W20C-SCALAR-LEG (row 107, #206) P1 — the replay harness's ONLY database read path: `dt-sql` on staging, reached by
+ * ssh as `deploy` with the SQL on stdin (pre-audit §8 P1, Langston Step-2 C-1/C-2). No database client exists here and
+ * none may be added (KD-100: the retired harness was removed for opening its own `pg` client).
+ *
+ * The exit table is dt-sql's own (`comms-infra/staging/dt-sql`, EXIT CODES). ANY non-zero exit means NO RESULT — never
+ * zero rows. Exit 1 can leave partial output that still parses, so its output is discarded, never returned.
+ *
+ * Not CAUSING a lock (C-2): a `--status` precheck before the first call and between calls — anything but the clean
+ * shape stops the run and is reported, never unlocked; one call at a time, never in parallel; no client-side timeout
+ * shorter than dt-sql's own CALL_TIMEOUT_S=300 and no signal sent to a running call (a call killed mid-attempt leaves
+ * INTENT, which locks every crew session 'ambiguous'). BUSY (5) is the only retried exit, bounded.
+ */
+
+/** How the runner reaches staging. Injected so the tests can drive every exit without a server. */
+export interface DtSqlTransport {
+  /** Run `dt-sql <args>` as deploy on staging with `stdin` as its standard input. Never times out before dt-sql does. */
+  run(args: string[], stdin: string | null): Promise<{ code: number; stdout: string; stderr: string }>;
+  /** Wait between BUSY retries (injected so tests do not sleep). */
+  sleep(ms: number): Promise<void>;
+}
+
+export type DtSqlExitAction = 'proceed' | 'stop' | 'stop-page' | 'retry';
+
+export interface DtSqlExitMeaning {
+  action: DtSqlExitAction;
+  meaning: string;
+}
+
+/** dt-sql's exit table, mapped to what this runner does (pre-audit §2). An unknown code stops. */
+export function classifyDtSqlExit(code: number): DtSqlExitMeaning {
+  switch (code) {
+    case 0: return { action: 'proceed', meaning: 'the query ran' };
+    case 1: return { action: 'stop', meaning: 'logged in, but the SQL failed (syntax, read-only refusal, timeout); output discarded — a timeout can leave a partial file that parses' };
+    case 2: return { action: 'stop', meaning: 'refused before any login attempt; nothing is locked' };
+    case 3: return { action: 'stop-page', meaning: 'Connection refused: the address may be BANNED — do not retry; tell the operator' };
+    case 4: return { action: 'stop-page', meaning: 'LOCKED: the only read path is gone for every session until unlocked by hand after the cause is found (dt-sql --status)' };
+    case 5: return { action: 'retry', meaning: 'BUSY: another dt-sql call is running' };
+    case 6: return { action: 'stop-page', meaning: 'TRANSPORT: TLS check failed; dt-sql raised a critical alert itself' };
+    default: return { action: 'stop', meaning: `unexpected dt-sql exit ${code}` };
+  }
+}
+
+/** The run's limits (pre-audit P1): at most 7 query calls per run; BUSY retried at most 5 times, 30 s apart. */
+export const DT_SQL_LIMITS = { maxQueryCalls: 7, busyRetries: 5, busyWaitMs: 30_000 } as const;
+
+export class DtSqlRefusal extends Error {
+  constructor(readonly code: number | null, readonly action: DtSqlExitAction | 'precheck' | 'budget' | 'sql', message: string) {
+    super(message);
+    this.name = 'DtSqlRefusal';
+  }
+}
+
+/** The clean `--status` shape, tested for the GOOD form (a guard on an external contract tests for the good shape). */
+export function isCleanStatus(code: number, stdout: string): boolean {
+  return code === 0 && stdout.trimStart().startsWith('OK — not locked');
+}
+
+export class DtSqlClient {
+  private queryCalls = 0;
+  readonly log: string[] = [];
+
+  constructor(private readonly transport: DtSqlTransport, private readonly limits = DT_SQL_LIMITS) {}
+
+  get callsUsed(): number { return this.queryCalls; }
+
+  /** `dt-sql --status`; anything but the clean shape stops the run. Never unlocks. */
+  async precheck(): Promise<void> {
+    const r = await this.transport.run(['--status'], null);
+    this.log.push(`status exit=${r.code} ${r.stdout.trim().split('\n')[0] ?? ''}`);
+    if (!isCleanStatus(r.code, r.stdout)) {
+      throw new DtSqlRefusal(r.code, 'precheck',
+        `dt-sql --status is not clean (exit ${r.code}: ${r.stdout.trim() || r.stderr.trim()}). Stopping; this run never unlocks — report it.`);
+    }
+  }
+
+  /**
+   * One query as CSV, SQL on stdin (never `-f`: it opens a FILE, so `-f -` reads a file named '-', and `-f` with piped
+   * stdin is refused). Returns the CSV text only on exit 0. Counts against the per-run budget, BUSY retries included.
+   */
+  async queryCsv(label: string, sql: string): Promise<string> {
+    if (sql.includes('\\')) {
+      throw new DtSqlRefusal(null, 'sql', `${label}: the SQL contains a backslash, which dt-sql refuses at the login step (exit 2). Not sent.`);
+    }
+    if (this.queryCalls >= this.limits.maxQueryCalls) {
+      throw new DtSqlRefusal(null, 'budget', `${label}: the run has used its ${this.limits.maxQueryCalls} dt-sql calls. Not sent.`);
+    }
+    await this.precheck();
+    for (let attempt = 0; ; attempt++) {
+      this.queryCalls++;
+      const r = await this.transport.run(['--csv'], sql);
+      const m = classifyDtSqlExit(r.code);
+      this.log.push(`${label} attempt=${attempt + 1} exit=${r.code} action=${m.action}`);
+      if (m.action === 'proceed') return r.stdout;
+      if (m.action === 'retry' && attempt < this.limits.busyRetries) {
+        if (this.queryCalls >= this.limits.maxQueryCalls) {
+          throw new DtSqlRefusal(r.code, 'budget', `${label}: BUSY and the call budget is spent. Stopping.`);
+        }
+        await this.transport.sleep(this.limits.busyWaitMs);
+        await this.precheck();
+        continue;
+      }
+      throw new DtSqlRefusal(r.code, m.action, `${label}: ${m.meaning}${r.stderr.trim() ? ` — ${r.stderr.trim()}` : ''}`);
+    }
+  }
+}
+
+/** Minimal RFC-4180 CSV parser (dt-sql --csv is psql's CSV: header row, double-quote escaping, no backslashes). */
+export function parseCsv(text: string): Array<Record<string, string | null>> {
+  const rows: string[][] = [];
+  let field = '';
+  let row: string[] = [];
+  let quoted = false;
+  let wasQuoted = false;
+  const pushField = () => { row.push(wasQuoted || field !== '' ? field : '\u0000NULL'); field = ''; wasQuoted = false; };
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; } else quoted = false;
+      } else field += ch;
+      continue;
+    }
+    if (ch === '"') { quoted = true; wasQuoted = true; continue; }
+    if (ch === ',') { pushField(); continue; }
+    if (ch === '\r') continue;
+    if (ch === '\n') { pushField(); rows.push(row); row = []; continue; }
+    field += ch;
+  }
+  if (quoted) throw new Error('CSV ends inside a quoted field: the output is truncated');
+  if (field !== '' || wasQuoted || row.length > 0) { pushField(); rows.push(row); }
+  if (rows.length === 0) throw new Error('CSV has no header row');
+  const header = rows[0];
+  return rows.slice(1).map((r) => {
+    if (r.length !== header.length) throw new Error(`CSV row has ${r.length} fields, header has ${header.length}: the output is malformed`);
+    const o: Record<string, string | null> = {};
+    header.forEach((h, i) => { o[h] = r[i] === '\u0000NULL' ? null : r[i]; });
+    return o;
+  });
+}
