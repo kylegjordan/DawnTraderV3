@@ -284,7 +284,7 @@ def cmd_provision(a):
     # a real shell: sshd runs command= through it; nologin would make every login fail closed for the wrong reason
     run("useradd", "--system", "--user-group", "--no-create-home", "--home-dir", HOME, "--shell", "/bin/sh", ACCOUNT)
     try:
-        provision_rest(a, m)
+        provision_rest(a, m, key)
     except BaseException:
         # any failure after useradd (die raises SystemExit) must not leave a live key with no revoke timer
         print("PROVISION FAILED after the account was created: revoking first")
@@ -293,8 +293,8 @@ def cmd_provision(a):
         raise
 
 
-def provision_rest(a, m):
-    key = open(a.pubkey, encoding="ascii").read().strip()
+def provision_rest(a, m, key):
+    # key is the value validated in cmd_provision; never re-read the file (a swap between reads would bypass the check)
     run("passwd", "--lock", ACCOUNT)
     gid = account_gid()
     for d in (HOME, HOME + "/.ssh"):
