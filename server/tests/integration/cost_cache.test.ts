@@ -71,7 +71,7 @@ describe('Directive 11.3B: Cost Engine Consolidation', () => {
     it('should cache and retrieve cost metrics', async () => {
       const { setCostMetrics, getCostMetrics } = await import('../../core/cache/cost-cache.js');
       
-      setCostMetrics('crypto_spot', 'BTC/USD', { slippage: 0.001, spread: 0.002 });
+      setCostMetrics('crypto_spot', 'BTC/USD', { slippage: 0.001, spread: 0.002 }, { spread: 'measured', slippage: 'measured' });
       const cached = getCostMetrics('crypto_spot', 'BTC/USD');
 
       expect(cached).not.toBeNull();
@@ -85,7 +85,7 @@ describe('Directive 11.3B: Cost Engine Consolidation', () => {
       const { setCostMetrics, getCostMetrics } = await import('../../core/cache/cost-cache.js');
       const { MAX_COST_BOUND } = await import('../../config/exchange-defaults.js');
       
-      setCostMetrics('crypto_spot', 'ETH/USD', { slippage: 0.02, spread: 0.03 });
+      setCostMetrics('crypto_spot', 'ETH/USD', { slippage: 0.02, spread: 0.03 }, { spread: 'measured', slippage: 'measured' });
       const cached = getCostMetrics('crypto_spot', 'ETH/USD');
 
       // P19-B7.2a: the clamp bounds MEASURED quantities; the governed fee never
@@ -110,7 +110,7 @@ describe('Directive 11.3B: Cost Engine Consolidation', () => {
     it('C5: should lookup in < 0.1 ms (performance test)', async () => {
       const { setCostMetrics, getCostMetrics } = await import('../../core/cache/cost-cache.js');
       
-      setCostMetrics('crypto_spot', 'PERF/USD', { slippage: 0.001, spread: 0.001 });
+      setCostMetrics('crypto_spot', 'PERF/USD', { slippage: 0.001, spread: 0.001 }, { spread: 'measured', slippage: 'measured' });
       
       const iterations = 1000;
       const start = performance.now();
@@ -126,7 +126,7 @@ describe('Directive 11.3B: Cost Engine Consolidation', () => {
     it('C4: should expire entries after TTL (60s)', async () => {
       const { setCostMetrics, getCostMetrics, setEntryTimestamp, CACHE_TTL_MS } = await import('../../core/cache/cost-cache.js');
       
-      setCostMetrics('crypto_spot', 'TTL/USD', { slippage: 0.001, spread: 0.002 });
+      setCostMetrics('crypto_spot', 'TTL/USD', { slippage: 0.001, spread: 0.002 }, { spread: 'measured', slippage: 'measured' });
 
       const cachedBefore = getCostMetrics('crypto_spot', 'TTL/USD');
       expect(cachedBefore).not.toBeNull();
@@ -141,8 +141,8 @@ describe('Directive 11.3B: Cost Engine Consolidation', () => {
     it('C4: should prune expired entries from getAllCachedEntries', async () => {
       const { setCostMetrics, getAllCachedEntries, setEntryTimestamp, CACHE_TTL_MS } = await import('../../core/cache/cost-cache.js');
       
-      setCostMetrics('crypto_spot', 'VALID/USD', { slippage: 0.001, spread: 0.001 });
-      setCostMetrics('crypto_spot', 'EXPIRED/USD', { slippage: 0.001, spread: 0.002 });
+      setCostMetrics('crypto_spot', 'VALID/USD', { slippage: 0.001, spread: 0.001 }, { spread: 'measured', slippage: 'measured' });
+      setCostMetrics('crypto_spot', 'EXPIRED/USD', { slippage: 0.001, spread: 0.002 }, { spread: 'measured', slippage: 'measured' });
       
       setEntryTimestamp('crypto_spot', 'EXPIRED/USD', Date.now() - CACHE_TTL_MS - 1);
       
@@ -154,9 +154,9 @@ describe('Directive 11.3B: Cost Engine Consolidation', () => {
     // B-SYMBOL-CLASS-IDENTITY P10: the cache is keyed per instrument and holds crypto_spot only.
     it('P10: a coin and a same-ticker xStock never share an entry; the xStock write is refused', async () => {
       const { setCostMetrics, getCostMetrics, getRefusalCount } = await import('../../core/cache/cost-cache.js');
-      setCostMetrics('crypto_spot', 'P10A/USD', { slippage: 0.001, spread: 0.002 });
+      setCostMetrics('crypto_spot', 'P10A/USD', { slippage: 0.001, spread: 0.002 }, { spread: 'measured', slippage: 'measured' });
       const before = getRefusalCount();
-      const r = setCostMetrics('xstock_spot', 'P10A/USD', { slippage: 0.009, spread: 0.009 });
+      const r = setCostMetrics('xstock_spot', 'P10A/USD', { slippage: 0.009, spread: 0.009 }, { spread: 'measured', slippage: 'measured' });
       expect(r).toBeNull();
       expect(getRefusalCount()).toBe(before + 1);
       // the crypto entry is untouched, and the xStock read finds nothing
@@ -170,8 +170,8 @@ describe('Directive 11.3B: Cost Engine Consolidation', () => {
       try {
         const before = getRefusalCount();
         const sizeBefore = getCacheSize();
-        setCostMetrics('xstock_spot', 'P10WARNONCE/USD', { spread: 0.001 });
-        setCostMetrics('xstock_spot', 'P10WARNONCE/USD', { spread: 0.001 });
+        setCostMetrics('xstock_spot', 'P10WARNONCE/USD', { spread: 0.001 }, { spread: 'measured', slippage: 'measured' });
+        setCostMetrics('xstock_spot', 'P10WARNONCE/USD', { spread: 0.001 }, { spread: 'measured', slippage: 'measured' });
         expect(getRefusalCount()).toBe(before + 2);
         expect(getCacheSize()).toBe(sizeBefore);
         const hits = warn.mock.calls.filter((c) => String(c[0]).includes('[COST-CACHE][REFUSED]') && String(c[0]).includes('P10WARNONCE/USD'));
@@ -187,8 +187,8 @@ describe('Directive 11.3B: Cost Engine Consolidation', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       try {
         const before = getRefusalCount();
-        expect(() => setCostMetrics('crypto_spot', '', { spread: 0.001 })).not.toThrow();
-        expect(setCostMetrics('crypto_spot', 'BAD|PAIR', { spread: 0.001 })).toBeNull();
+        expect(() => setCostMetrics('crypto_spot', '', { spread: 0.001 }, { spread: 'measured', slippage: 'measured' })).not.toThrow();
+        expect(setCostMetrics('crypto_spot', 'BAD|PAIR', { spread: 0.001 }, { spread: 'measured', slippage: 'measured' })).toBeNull();
         expect(getRefusalCount()).toBe(before + 2);
         expect(getCostMetrics('crypto_spot', 'BAD|PAIR')).toBeNull();
         const sizeBefore = getCacheSize();
@@ -201,7 +201,7 @@ describe('Directive 11.3B: Cost Engine Consolidation', () => {
 
     it('P10: getAllCachedEntries names each entry\'s instrument as written', async () => {
       const { setCostMetrics, getAllCachedEntries } = await import('../../core/cache/cost-cache.js');
-      setCostMetrics('crypto_spot', 'P10LIST/USD', { spread: 0.001 });
+      setCostMetrics('crypto_spot', 'P10LIST/USD', { spread: 0.001 }, { spread: 'measured', slippage: 'measured' });
       const e = getAllCachedEntries().find((x) => x.symbol === 'P10LIST/USD');
       expect(e).toEqual({ assetClass: 'crypto_spot', symbol: 'P10LIST/USD' });
     });
@@ -254,8 +254,8 @@ describe('Directive 11.3B: Cost Engine Consolidation', () => {
       
       expect(getCacheSize()).toBe(0);
       
-      setCostMetrics('crypto_spot', 'BTC/USD', { slippage: 0.001, spread: 0.001 });
-      setCostMetrics('crypto_spot', 'ETH/USD', { slippage: 0.001, spread: 0.001 });
+      setCostMetrics('crypto_spot', 'BTC/USD', { slippage: 0.001, spread: 0.001 }, { spread: 'measured', slippage: 'measured' });
+      setCostMetrics('crypto_spot', 'ETH/USD', { slippage: 0.001, spread: 0.001 }, { spread: 'measured', slippage: 'measured' });
 
       expect(getCacheSize()).toBe(2);
     });
@@ -264,8 +264,8 @@ describe('Directive 11.3B: Cost Engine Consolidation', () => {
       const { setCostMetrics, getCacheStats } = await import('../../core/cache/cost-cache.js');
       const { getCostCacheStatsWithFee } = await import('../../core/math/cost-model.js');
 
-      setCostMetrics('crypto_spot', 'BTC/USD', { slippage: 0.001, spread: 0.002 });
-      setCostMetrics('crypto_spot', 'ETH/USD', { slippage: 0.003, spread: 0.004 });
+      setCostMetrics('crypto_spot', 'BTC/USD', { slippage: 0.001, spread: 0.002 }, { spread: 'measured', slippage: 'measured' });
+      setCostMetrics('crypto_spot', 'ETH/USD', { slippage: 0.003, spread: 0.004 }, { spread: 'measured', slippage: 'measured' });
 
       const stats = getCacheStats();
       expect(stats.symbolCount).toBe(2);

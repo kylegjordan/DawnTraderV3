@@ -54,6 +54,7 @@ import { getTelemetryAggregator } from './telemetry-aggregator.js';
 import { SCANNER_PARAMS } from '../config/system-guards.js';
 import { normalizeToInternalSymbol, getSymbolMappingDetails } from '../markets/kraken-symbol-resolver.js';
 import { setCostMetrics, getCostMetrics } from '../core/cache/cost-cache.js';
+import { resolveFx5Spread, type Fx5SpreadInput } from '../core/cache/scanner-spread.js';
 import { ohlcCache } from './ohlc-cache.js';
 import { toOHLCSeries } from './ohlc-bars.js'; // B-ORCH-BAR-TIME (row 99c)
 // B63: DBS pre-filter computation
@@ -1006,28 +1007,14 @@ export class Fx5ScannerService {
         const prices = s.priceHistory || s.history || [];
         const tradeCount = s.trades24h || s.tradeCount || 100; // Default trade count if unavailable
         
-        // Directive 11.4H.3: Compute spread from ask/bid prices if available
-        // Kraken returns ask/bid but not pre-calculated spread
-        let spread = 0.001; // Default fallback
-        const ask = (s as any).ask || (s as any).askPrice;
-        const bid = (s as any).bid || (s as any).bidPrice;
-        if (ask && bid && bid > 0) {
-          // Calculate spread as decimal (e.g., 0.1% = 0.001)
-          spread = (ask - bid) / bid;
-        } else if (s.spread) {
-          // If spread is provided in percentage form, convert to decimal
-          spread = s.spread > 1 ? s.spread / 100 : s.spread;
-        } else if ((s as any).bidAskSpread !== undefined) {
-          // Directive 11.4H.3: bidAskSpread from market-scanner is ALWAYS in percentage form
-          // (e.g., 0.1 means 0.1%, calculated as ((ask-bid)/bid)*100)
-          // Always divide by 100 to convert to decimal format
-          const bap = (s as any).bidAskSpread;
-          spread = bap / 100;
-        }
+        // Directive 11.4H.3: Compute spread from ask/bid prices if available (Kraken returns ask/bid
+        // but not a pre-calculated spread). B-PROVENANCE-LOSS-CENSUS P3: the branch logic moved
+        // unchanged to scanner-spread.ts so the cost cache learns which branch produced the value.
+        const { spread, source: spreadSrc } = resolveFx5Spread(s as Fx5SpreadInput);
         
         // Directive 11.4H.3: Populate cost cache with spread data during scanning
         // This ensures friction scores vary based on actual market data
-        setCostMetrics('crypto_spot', normalizedSymbol, { spread });
+        setCostMetrics('crypto_spot', normalizedSymbol, { spread }, { spread: spreadSrc, slippage: 'default' });
         
         // Batch 18F+18G: Use pre-fetched OHLC data for ALL IMF metrics.
         // ohlcDataMap provides ~720 60-min candles per symbol: close prices for VN/σ/DI,

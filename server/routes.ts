@@ -8440,7 +8440,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
   apiRouter.get('/diagnostics/tec/costs', authenticateToken, async (req: AuthenticatedRequest, res) => {
     try {
       const startTime = performance.now();
-      const { getCostMetrics, getAllCachedEntries, getCacheTTLRemaining, getOrSetCostMetrics } = await import('./core/cache/cost-cache.js');
+      const { getCostMetrics, getAllCachedEntries, getCacheTTLRemaining, getOrSetCostProvenance, getCostProvenance, getSpreadSourceCounts } = await import('./core/cache/cost-cache.js');
       // P19-B7.2a (#330): fee from the B-4.5 merge site — the cache serves
       // measured microstructure only (the cache holds crypto_spot only and
       // refuses any other class, B-SYMBOL-CLASS-IDENTITY P10).
@@ -8452,7 +8452,9 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         const metrics = getCostMetrics(assetClass, symbol);
         const ttl = getCacheTTLRemaining(assetClass, symbol);
 
-        if (metrics) {
+        // B-PROVENANCE-LOSS-CENSUS P4: each row says where its spread and slippage came from.
+        const prov = metrics ? getCostProvenance(assetClass, symbol) : null;
+        if (metrics && prov) {
           return {
             symbol,
             takerFee,
@@ -8461,18 +8463,27 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
             totalCost: computeTotalRoundTripCost(takerFee, metrics.slippage, metrics.spread),
             source: 'memory',
             ttlRemaining: ttl,
+            spreadSource: prov.src.spread,
+            slippageSource: prov.src.slippage,
+            spreadMeasuredAt: prov.spreadMeasuredAt,
+            clamped: prov.clamped,
           };
         }
 
-        const defaults = getOrSetCostMetrics('crypto_spot', symbol);
+        // Expired between enumeration and read: this seeds a default, and says so.
+        const seeded = getOrSetCostProvenance('crypto_spot', symbol);
         return {
           symbol,
           takerFee,
-          slippage: defaults.slippage,
-          spread: defaults.spread,
-          totalCost: computeTotalRoundTripCost(takerFee, defaults.slippage, defaults.spread),
+          slippage: seeded.metrics.slippage,
+          spread: seeded.metrics.spread,
+          totalCost: computeTotalRoundTripCost(takerFee, seeded.metrics.slippage, seeded.metrics.spread),
           source: 'default',
           ttlRemaining: getCacheTTLRemaining('crypto_spot', symbol),
+          spreadSource: seeded.provenance.src.spread,
+          slippageSource: seeded.provenance.src.slippage,
+          spreadMeasuredAt: seeded.provenance.spreadMeasuredAt,
+          clamped: seeded.provenance.clamped,
         };
       });
       
@@ -8483,6 +8494,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         data: diagnostics,
         meta: {
           symbolCount: diagnostics.length,
+          spreadSourceCounts: getSpreadSourceCounts(),
           responseTimeMs: Number(duration.toFixed(2)),
         },
       });
@@ -8497,11 +8509,13 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
     try {
       const startTime = performance.now();
       const { symbol } = req.params;
-      const { getOrSetCostMetrics, getCacheTTLRemaining } = await import('./core/cache/cost-cache.js');
+      const { getOrSetCostProvenance, getCacheTTLRemaining } = await import('./core/cache/cost-cache.js');
       const { computeTotalRoundTripCost, getFrictionForAssetClass } = await import('./core/math/cost-model.js');
 
       // The cache is the crypto lane: this endpoint answers for the crypto pair.
-      const metrics = getOrSetCostMetrics('crypto_spot', symbol);
+      // B-PROVENANCE-LOSS-CENSUS P4: a miss SEEDS a default here; the row now says so instead of
+      // reporting `source: 'memory'` for a value this call just invented.
+      const { metrics, provenance, cached } = getOrSetCostProvenance('crypto_spot', symbol);
       const ttl = getCacheTTLRemaining('crypto_spot', symbol);
       const takerFee = getFrictionForAssetClass('crypto_spot').feeRateTaker; // P19-B7.2a: merge-site fee
       const totalCost = computeTotalRoundTripCost(takerFee, metrics.slippage, metrics.spread);
@@ -8516,8 +8530,12 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
           slippage: metrics.slippage,
           spread: metrics.spread,
           totalCost,
-          source: 'memory',
+          source: cached ? 'memory' : 'default',
           ttlRemaining: ttl,
+          spreadSource: provenance.src.spread,
+          slippageSource: provenance.src.slippage,
+          spreadMeasuredAt: provenance.spreadMeasuredAt,
+          clamped: provenance.clamped,
         },
         meta: {
           responseTimeMs: Number(duration.toFixed(2)),

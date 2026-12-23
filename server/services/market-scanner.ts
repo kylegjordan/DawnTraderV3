@@ -6,6 +6,7 @@ import { ScanYielder } from './scan-yield.js';
 import { getAdaptiveScanManager, type AdaptiveScanBatch } from './adaptive-scan-manager.js';
 import { SCANNER_PARAMS } from '../config/system-guards.js';
 import { setCostMetrics } from '../core/cache/cost-cache.js';
+import { marketScannerSpreadSource } from '../core/cache/scanner-spread.js';
 // B63.3: OHLC + DBS pre-compute imports (for pre-global DBS routing)
 import { ohlcCache } from './ohlc-cache.js';
 import { toOHLCSeries } from './ohlc-bars.js'; // B-ORCH-BAR-TIME (row 99c)
@@ -793,7 +794,9 @@ export async function collectAdaptiveBatch(
     
     // Directive 11.4H.4 Task 1: Populate cost cache for ALL evaluated pairs (not just survivors)
     // This eliminates the "50 Moderate Liquidity" artifact caused by cache-miss defaults
-    setCostMetrics('crypto_spot', pair.symbol, { spread: bidAskSpread / 100 }); // Convert percentage to decimal
+    setCostMetrics('crypto_spot', pair.symbol, { spread: bidAskSpread / 100 }, // Convert percentage to decimal
+      // B-PROVENANCE-LOSS-CENSUS P3: with no bid the 0 above is this writer's fallback, not a measurement.
+      { spread: marketScannerSpreadSource(bidPrice), slippage: 'default' });
     
     let rejected = false;
     
