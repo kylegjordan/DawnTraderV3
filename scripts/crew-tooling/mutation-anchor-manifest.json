@@ -111,7 +111,7 @@
      "width": 2
     }
    ],
-   "declared": 9,
+   "declared": 11,
    "introduced": "1564186dd",
    "batch": "B-LANGSTON-TWO-WORKERS",
    "ci": 340,
@@ -918,6 +918,10 @@
   {
    "path": "scripts/db-helper-retire/tests/validator.test.mjs",
    "reason": "bad-input validator test run in CI (ci.yml:133); a no-op replace leaves an input the validator accepts, so its check fails red: drift self-detects"
+  },
+  {
+   "path": "scripts/governance-checker/close-records.test.mjs",
+   "reason": "replaces text in a report FIXTURE (the criterion constant, one changed number), not in a source file"
   },
   {
    "path": "scripts/governance-checker/census.test.mjs",

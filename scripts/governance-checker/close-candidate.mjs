@@ -58,7 +58,7 @@ export function inspectCloseCandidate({ repo = REPO_ROOT, batch, entry, candidat
   const documentsNaming = (name, report) => {
     try {
       return git('grep', '-lzF', '-e', name, candidateSha, '--', '*.md', `:(exclude,literal)${report}`, `:(exclude)${EXCEPTIONS_PATH}`,
-        ':(exclude,glob)**/slot-checks/**', ':(exclude,glob)**/archive/**', ':(exclude,glob)**/_archive/**', ':(exclude,glob)**/Codex Audits/**')
+        ...['slot-checks', 'archive', '_archive', 'Codex Audits'].map((dir) => [':(exclude,glob)**', dir, '**'].join('/')))
         .split('\0').filter(Boolean).map((path) => path.slice(candidateSha.length + 1));
     } catch (error) {
       if (error.status === 1) return [];
