@@ -1,0 +1,53 @@
+# OBJ-5 path-card re-run (R5, R4a, R4b) — method, written before any reader starts
+
+**Why:** draw 1 found 2 errors in class R5 (D51, D56). Both wrote `unreachable` while their own prose named the diverting line. Under pre-audit §3.2 row 3 the class is re-run in full by a method other than the original helper's. **Method approved by Langston (`1585439822535729264`), with conditions R5-a, R5-b, R5-c and the structural condition, all recorded here.** Pin `8c8b46bf6ca88ab29d0cc719d508b5a646192ded`.
+The original read each exit as an item, in textual order, so an exit's class was judged without a stated path. This method reads the **path first**: once per anchor, before any exit is classed, and then classes every exit against that stated path. That also repairs the declared instrument limit at `OBJ5_RULED_RUN.md:62`: R5 lists exits by text position, not by reachability.
+
+**R4a and R4b joined this method on Langston's ruling `1585441342115418196`** (W09 and W14 confirmed as errors; W18 is `P`), with conditions a, b, c and the totality print, recorded below. The files were renamed from `R5_*` / `r5_*` to `PATH_*` / `path_*` because the cards now carry all three classes.
+
+## Step 1 — the join (done; `path_join.py`)
+Each R5, R4a and R4b item is joined to exactly one card row, keyed by (anchor, class, position in the anchor's list). Exits are E1..En and **fallthrough is listed as an exit**, as the script lists it (condition R5-b). R4a reads are A1..An and R4b this-field uses are B1..Bn. If the same line is listed twice in one anchor's R4 list (two names read on one line, or a binding write and a read), each listing is its own item and its own row.
+**Result, printed by the join: R5 1,660 of 1,660 · R4a 2,137 of 2,137 · R4b 93 of 93 · 0 unjoined · 0 joined twice · 218 cards · R5 by kind: return 857, continue 458, fallthrough 218, throw 115, break 12.** One fallthrough per card. The two anchors with no R5 exit also have no R4 item, so they get no card.
+**Negative controls:** removing one R5 item from a copy of C09 makes the join refuse (`1659 … declares 1660`). Removing one R4a item makes it refuse (`R4a: 2136 joined, ruled.json declares 2137`) and **write nothing**.
+⚠️ **The first version wrote the card files before running the totality check, so its R5 control refused but left files behind.** The ec6e3d28e commit message's "writes nothing" was wrong for that version. The join now writes only after every check passes, re-proved with the R4a control.
+The 218 is now measured (condition R5-c). Cards are in `PATH_CARDS_C01.md`..`C09.md`, one file per chunk and one reader per file.
+
+## Step 2 — the card read (one fresh reader per chunk file, one at a time)
+For each card:
+1. **`PATH:`** first, before any exit. Follow the function from the site with the absent input, naming every line that **tests the absent input** (or a value derived from it) and what that test does. Where the path splits on something other than the input (a mode, a flag, a second input), write the splits as forks, `F1 [<condition>]: <lines> → E<k> | F2 [<condition>]: <lines> → E<k>`. A single path needs no label. Each fork ends at the exit it takes.
+2. Then each exit's **`CLASS:`**, exactly one of:
+   - `taken [F<n>]: <letter>: <what reaches the consumer>`. Use `taken: ...` when there is one path, or `[F1,F2]` when several forks take it. The letter is P/S/R/T under the brief's draw-1 form rules.
+   - `diverted at <path:line> (<what that line tests>) → takes E<k>`, where the line is on the PATH and E<k> is a taken exit.
+   - `unreachable: <path:line> <the cut>, which holds with the input present`, where the cut is **not** on the PATH. A line that tests the absent input cannot be an unconditional cut: if the stopping line tests the absent input, the exit is diverted, not unreachable (the brief's rule, and D51/D56's shape).
+3. **`R6:`** for each exit, under the brief's R6 rule. For a not-taken exit, give what the absence actually produces.
+4. Then each R4 read (A<n>) and this-field use (B<n>), against the same PATH:
+   - **`ARRIVES:`**, the form in which the absence reaches this read (Langston's condition a), exactly one of: `raw absence: <path:line>` · `substituted value: <path:line>` · `typed negative: <path:line>` · `throw: <path:line>` · `hole: <path:line>` · `not reached: <path:line>` · `unaffected: <why>`. The line is the one that sets that form.
+     - **`hole`** is the (f) cell (condition c). The absent input never reaches the read, yet the read's output changes, as with an entry missing from a collection (W14, W18). Under Langston's (f) ruling a hole is `P`, provided the read is positional with nothing to compare against and nothing at the read substitutes or types the absence. Once the read tests the collection against an expected roster, count or keyed slot, the hole is detectable and the letter changes; say which.
+     - **`not reached`**: the read does not run when the input is absent, because the path returns or throws before it. Cite that line.
+   - **`ARM:`**, **`SINK:`**, **`R6:`** in the brief's form, with the draw-1 form rules. `unaffected` goes with `ARM: none: <why>` and `SINK: n/a (arm none) · R6: n/a (arm none)`, and only with them.
+   - For a **B** row (this-field use outside the function), follow the field: what the site writes to it when the input is absent, then what this use reads.
+
+## Step 3 — the mechanical check (`r5_check.py`), conditions R5-a and R5-b
+The script refuses a card unless:
+- no blank is left;
+- each fork, or the single path, has **exactly one taken exit**, fallthrough counted;
+- every `diverted at` cites a line that appears in the PATH and takes an exit that is taken;
+- and, the mirror Langston required: every `unreachable` names a cut that does **not** appear in the PATH and states that the cut holds with the input present.
+
+- every R4 row has a form from the fixed list; every form but `unaffected` cites a line that is on the PATH, is the site, or is a taken exit, so the form is derived from the card (condition b);
+- `unaffected` if and only if `ARM: none:`, and `ARM: none:` carries the `n/a (arm none)` cells;
+- a `hole` never carries `ARM: none:` (W14's shape). A hole lettered other than `P` is printed as a WARN for me to confirm at the code.
+
+Tested on synthetic cards before any read. A good card and a shared-exit card pass. A bad card raises all six failures: a blank, two taken exits on one path, a diverted line off the PATH, a diverted that takes a non-taken exit, an unreachable whose cut is on the PATH, and an unreachable missing the input-present statement.
+The R4 checks were tested the same way: a good card (not reached, unaffected, hole as P) passes. A bad card raises an unknown form, `unaffected` with a letter, a form line off the PATH, a hole with `none`, and a blank, and warns on a hole lettered R.
+**What it cannot check, stated:** whether the PATH is right. It checks that the classes agree with the stated path, not that the path agrees with the code. That residual goes to step 4 and the sample.
+
+## Step 4 — the diff
+A script lays each item's re-run answer beside its fill answer and lists every difference. For an exit: the arm (taken, diverted or unreachable, plus the letter on a taken exit) and R6. For an R4 read: the arm letter or `none`, the first sink by file and function, and R6, with SINK and R6 unscored when both sides read `none`. **Each difference is confirmed at the pin before any fill line changes.**
+
+## The re-run's own check (structural condition)
+The §3.2 sample on this re-run is drawn over **items** (exits and reads), not over cards, by someone who is neither a card reader nor a step-4 confirmer. Drawing over items reaches a join error or a wrong PATH, not only a misclassed exit.
+
+Langston noted that at n=93, R4b is small enough for a full fresh read. On the cards it gets one: every B row is read individually, against the stated PATH.
+
+All reads at the pin, one helper at a time.
