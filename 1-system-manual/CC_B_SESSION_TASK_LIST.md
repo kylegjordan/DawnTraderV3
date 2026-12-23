@@ -37,9 +37,9 @@
 | **`B-VENUE-QUIET-ALERTING`** (row 3a1) | ✅ **CLOSED 2026-10-17 (Langston confirmed Step 11, ~05:45Z)**; F1 deployed `7600476c5` | carried: the genuine-`firstJoin` read on alert `5b71b7ab` (2026-10-18 02:00Z, pre-registered); criterion 4 (duration page) unproven |
 | hotfix **`B-PATTERN-ENUM-DRIFT`** (row 51, `#1063`) | **✅ CLOSED 2026-11-06** (Langston confirmed the close 2026-11-06 (Discord `1568207436995760219`)) — first ABCD-labelled `volatility_edge` paper open 2026-10-12T11:47:28Z | row 51's remainder stays queued (raw-vs-canonical labels, `'UNKNOWN'` fallback, TRI_STAR calibration watch) |
 | **`B-FEED-MISMATCH-FIX`** (row `3n.u`) | **STEP 10 of 11 — observation window · ⏸ PAUSED for the sprint start (Kyle 2026-09-30)** | the data: 300 taker closes or 2026-10-10T00:02:43Z, whichever first. How it is read (per side of each boundary, the short-n rule, the reset excluded) is fixed in amendment 4a (`0c8918c5d`), Langston-confirmed. Then the progress report converts to the completion report. |
-| **`B-RTB-REFRESH-INCARNATION`** (sprint row 99b, `#1275`, KD-258) | **QUEUED, approved by Kyle 2026-12-23** | next offline batch once row 106 Step 4 is clear; live before row 106 Step 7 and row 100 (`MASTER_PLAN.md` §2 item 6) |
-| **`B-ORCH-BAR-TIME`** (sprint row 99c, `#1274`, KD-260) | **QUEUED, approved by Kyle 2026-12-23** | after row 99b; live before row 100 (`MASTER_PLAN.md` §2 item 6) |
-| **`T-W20C-SCALAR-LEG`** (sprint row 107) | **scope r1 drafted 2026-09-13 (`6e97a8f1c`), never ruled** | its turn in the sprint, after row 106 `B-PAPER-LANE-PROVENANCE` |
+| **`B-RTB-REFRESH-INCARNATION`** (sprint row 99b, `#1275`, KD-258) | **STEP 5 of 11 DONE · NEXT STEP: 6 (held)** — run 51361209717 4/4, Langston 1585321531981176853 | first of NEW's deploys after the first staging release; live before row 106 Step 7 and row 100 (`MASTER_PLAN.md` §2 item 6) |
+| **`B-ORCH-BAR-TIME`** (sprint row 99c, `#1274`, KD-260) | **STEP 5 of 11 DONE · NEXT STEP: 6 (held)** — run 51407121512 4/4 | after row 99b is live and verified; live before row 100 (`MASTER_PLAN.md` §2 item 6) |
+| **`T-W20C-SCALAR-LEG`** (sprint row 107) | **STEP 1 of 11** — scope r2 `d2d327740` with Langston | offline wait-fill, Steps 1-2 only; then row 123 and row 114 Step 1 (PM 2026-12-23) |
 
 ## Checks I hold (alerts)
 

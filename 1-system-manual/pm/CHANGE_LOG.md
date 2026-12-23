@@ -1574,3 +1574,4 @@
 | 2026-12-23T14:34Z | decision | Token Watch P10 test may make four copies, about 4.2 GB; corrects the size given for KD-261 | KD-263 | - |
 | 2026-12-23T15:27Z | plan | KD-183 drill taken off Dec 24, which goes to the first staging release; next Dec 28, then Jan 5 (Jan 5 pending Langston) | 1585317754469228554, slot-check 20261223T152350Z_CC-C | - |
 | 2026-12-23T15:38Z | plan | KD-183 drill dates final: Dec 28, Jan 4, Jan 5, first pass ends it; Dec 24 off | 1585320395102355478, 1585320536836280472 | - |
+| 2026-12-23T19:07Z | plan | NEW wait-fill overnight: row 107 Steps 1-2 offline, then rows 123 and 114 Step 1; OLD, ANALYST and INFRA stay on 101m, 119B/112/124b and P10/77. No order change for row 100. | Kyle 2026-12-23 19:02Z Desktop; PM 1585371261494886542 | - |
