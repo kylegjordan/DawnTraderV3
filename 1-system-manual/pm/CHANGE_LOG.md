@@ -1579,3 +1579,4 @@
 | 2026-12-23T20:04Z | plan | ANALYST wait-fill: row 124c B-NEWS-ALTDATA-LAYER Step 1 scope, offline, after the 124b audit; capture waits for Kyle on source and cost | KD-215, KD-207; Kyle 2026-12-23 19:02Z | - |
 | 2026-12-23T21:19Z | plan | INFRA next offline item: B-CONVERSATION-INDEX Step 2 (row 5b, return point cleared by 5h1); row 1m closed, delivered by row 1w1 | KD-88, KD-102, KD-229; Langston 1585403411329712180 | - |
 | 2026-12-23T21:19Z | batch-close | Row 108 (#515) closed, no work; dropped from NEW's queue | Langston 1585404769973833800; 3802f7aaa | - |
+| 2026-12-23T21:52Z | plan | B-ENTRY-GATE increment E (stale-ask re-price in RTB refresh) added; NEW Step 2 offline after 107 Step 3, before 107a | Langston 1585413437242998846; KD-125; slot-check 20261223T215128Z_CC-B | - |
