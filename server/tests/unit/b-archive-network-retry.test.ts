@@ -345,11 +345,13 @@ describe('OBJ-2 — a refusal at the cap raises the writer\'s own alert', () => 
       if (pushed++ > 0) return;      // one burst of late arrivals, from inside the final flush
       bufferOhlcBar('crypto_spot', bar(79_002));
       bufferTickerSnap('crypto_perp', { ...snap(79_003), assetClass: 'crypto_perp' });
+      // Step 4 C-4: the xStock refusal is in the census too (it took its own branch and was missed).
+      bufferOhlcBar('xstock_spot', bar(79_004));
     };
     bufferOhlcBar('crypto_spot', bar(79_001));
     await drainArchiveBuffersForShutdown(roomy());
     expect(pushed).toBeGreaterThan(0);   // the control: rows really did arrive during the drain
-    expect(getArchiveRefusals().atShutdown).toEqual({ 'ohlc:crypto_spot': 1, 'ticker:crypto_perp': 1 });
+    expect(getArchiveRefusals().atShutdown).toEqual({ 'ohlc:crypto_spot': 1, 'ticker:crypto_perp': 1, 'ohlc:xstock_spot': 1 });
     expect(_alerts.filter((x) => x.dedupe_key === 'archive-writer-shutdown-residue')).toHaveLength(0);
     _dbState.onInsert = null;
     await stopBatchWriter();

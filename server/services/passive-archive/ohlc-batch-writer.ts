@@ -994,6 +994,8 @@ function releaseSlot(): void {
 export function bufferOhlcBar(assetClass: ArchiveAssetClass, row: InsertEquitySpotOhlc1m): OhlcIntakeOutcome {
   if (assetClass === 'xstock_spot' && !xstockIntakeAccepting) {
     xstockIntakeOutcomes.refusedShutdown++;
+    // Step 4 C-4: the census lists all eight buffers, so the xStock refusal is counted there too.
+    noteRefusedAtShutdown('ohlc', 'xstock_spot');
     return 'shutdown';
   }
   if (assetClass !== 'xstock_spot') {

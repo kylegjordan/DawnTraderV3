@@ -325,4 +325,26 @@ describe('P5 (F10a) — the data aggregator\'s final flush writes', () => {
       ap.mockRestore();
     }
   });
+
+  // Step 4 C-1: three outcomes, not two. A failed write re-buffers and resolves (flush() catches its own
+  // error), so the old `.then(ok, ok)` mapping printed "wrote N records" at log level for a write that failed.
+  // MUTATION: map flush()'s 'failed' result to 'flushed' and the FAILED line disappears.
+  it('a FAILED final flush is reported as a failure, never as a write', async () => {
+    const fs = await import('fs/promises');
+    const mk = vi.spyOn(fs.default, 'mkdir').mockResolvedValue(undefined as any);
+    const ap = vi.spyOn(fs.default, 'appendFile').mockRejectedValue(new Error('disk full'));
+    const logs: string[] = []; const errs: string[] = [];
+    const lg = vi.spyOn(console, 'log').mockImplementation((...a: unknown[]) => { logs.push(a.map(String).join(' ')); });
+    const er = vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => { errs.push(a.map(String).join(' ')); });
+    try {
+      const agg = new DataAggregator();
+      await agg.capture('signal', { symbol: 'A/USD' });
+      await agg.capture('signal', { symbol: 'B/USD' });
+      await expect(agg.shutdown(100)).resolves.toBeUndefined();
+      expect(errs.some((l) => l.includes('[F10a][DataAggregator] final flush FAILED: 2 records were not written'))).toBe(true);
+      expect([...logs, ...errs].some((l) => l.includes('final flush wrote'))).toBe(false);
+    } finally {
+      mk.mockRestore(); ap.mockRestore(); lg.mockRestore(); er.mockRestore();
+    }
+  });
 });
