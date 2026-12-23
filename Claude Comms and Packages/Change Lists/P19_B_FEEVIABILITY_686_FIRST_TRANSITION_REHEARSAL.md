@@ -57,7 +57,7 @@ D's server needs the database to boot, so it was not started off staging. What t
 - nothing reads the weights at import time: the module resolves its settings inside each call (`resolveStateLocation()` at `:100`, called from `readPredictiveWeights` `:217` and `withPredictiveWeightsWriter` `:312`);
 - the one boot-time reader is the archive catch-up (`archival-scheduler.ts:149` `checkAndRunCatchUp().catch(…)`), which runs the archive only when the newest archive is over 7 days old, and the archive catches the refusal itself (`archive-regime-metrics.ts:151-160`, "Canonical weight read refused");
 - the status route reads inside a `try` (`calibration.ts:225-228`).
-So a missed F5 should log refusals, not crash the engine. **This is a reading, not a run;** F7's serving readback on the box is where it is proved.
+So a missed F5 should log refusals, not crash the engine. **This is a reading, not a run.** *(Corrected 2026-12-23 18:40Z: this line said F7's serving readback proves it. F7 boots D WITH the settings, so it proves D serves and resolved them, not the no-settings boot. A missed F5 is stopped by F5's own checks (pin, `current.json`, realpath, outside the PM2 directory) before F6 runs. Whether the reading satisfies the §5 gate is Langston's ruling, asked by PM at 18:22Z.)*
 
 **Noted, not a fault:** while D is held, the weekly archive (`archival-scheduler.ts:61`, Sundays 00:45 UTC, so first on Dec 27) refuses by design (`requireActive`). That is D's intended behaviour; it is listed so nobody reads the refusal line as a new break.
 
