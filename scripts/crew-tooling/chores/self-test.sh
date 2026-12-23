@@ -36,7 +36,17 @@ GUARD_WORD="git commit" bash "$H/commit-push.sh" "$W/msg" f1 >/dev/null 2>"$E"; 
 [ $RC = 79 ] && [ "$(git rev-parse HEAD)" = "$H0" ] && grep -q refused-by-test "$E" && echo "PASS g a guard refusing the inner commit stops it: nothing committed" || { echo "FAIL g ($RC)"; F=1; }
 GUARD_WORD="git push" bash "$H/commit-push.sh" "$W/msg" f1 >/dev/null 2>"$E"; RC=$?
 [ $RC = 79 ] && [ "$(git rev-list --count origin/main..HEAD)" = 1 ] && echo "PASS h a guard refusing the inner push stops it: committed locally, not pushed" || { echo "FAIL h ($RC)"; F=1; }
-git reset -q --hard origin/main; rm -rf .claude
+git reset -q --hard origin/main
+# j: a guard past its registered limit refuses AND its grandchild is stopped. The grandchild writes a marker 4 s in; the limit is 1 s.
+echo 'setTimeout(()=>require("fs").writeFileSync(process.argv[2],"x"),4000)' > "$W/grand.js"
+echo 'require("child_process").spawnSync("node",[process.argv[2],process.argv[3]])' > "$W/parent.js"
+M() { command -v cygpath >/dev/null && cygpath -m "$1" || echo "$1"; }
+J() { printf '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"node %s %s %s","timeout":%s}]}]}}' "$(M "$W/parent.js")" "$(M "$W/grand.js")" "$(M "$W")/$1" "$2" > .claude/settings.local.json; node "$H/run-guards.mjs" "$(M "$W/a")" "git push" 2>"$E"; }
+J mark1 1; RC=$?; sleep 6
+[ $RC = 2 ] && grep -q ETIMEDOUT "$E" && [ ! -e "$W/mark1" ] && echo "PASS j a guard past its limit refuses and leaves no process behind" || { echo "FAIL j ($RC, marker $(ls "$W" | grep -c mark1))"; F=1; }
+J mark2 20; RC=$?
+[ $RC = 0 ] && [ -e "$W/mark2" ] && echo "PASS j2 control: with a longer registered limit the same guard finishes" || { echo "FAIL j2 ($RC)"; F=1; }
+rm -rf .claude
 # post.sh argument refusals (Langston r3 C-2/C-3); each refuses before any network step; a hang fails at the 10 s timeout.
 timeout 10 bash "$H/post.sh" --sender >/dev/null 2>&1; t "i1 post.sh dangling --sender refused, no hang" $? 64
 timeout 10 bash "$H/post.sh" --sender "PM Claude" --notifyy f1 >/dev/null 2>&1; t "i2 post.sh unknown option refused" $? 64

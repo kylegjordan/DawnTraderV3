@@ -14,11 +14,14 @@
 // guard-stale-fetch and guard-result-shape read session_id, both on warn/dedupe paths, so no blocking decision changes.
 // NOTE (C-4): a guard that does not finish in its limit refuses (fail closed; the app's own timeout is a non-blocking error).
 // The limit is the hook's registered "timeout", else 120 s. The tsc push gate registers 420 s: it allows its own comparator
-// 300 s, and a full type check measured 224 to 255 s on this laptop (2026-12-23), so 120 s refused every code push.
+// 360 s, and a full type check measured 224 to 274 s on this laptop (2026-12-23), so 120 s refused every code push.
+// On a timeout the guard's WHOLE process tree is stopped, not only the shell: a killed shell left the guard's own tsc running,
+// so each retry was slower than the one that failed (Langston 1585247859115163750). Windows only (every clone is Windows);
+// elsewhere only the direct child is killed, as before.
 // The window sorter counts that refusal as environment, not mistake (chains.py, stage=guard + "did not finish").
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 
 const [top, command] = process.argv.slice(2);
 if (!top || !command) { console.error('usage: run-guards.mjs <repo-top> <command text>'); process.exit(64); }
@@ -38,11 +41,31 @@ for (const f of ['settings.json', 'settings.local.json']) {
   }
 }
 
+// spawnSync cannot do this: by the time it returns ETIMEDOUT the root is dead and its children can no longer be found from it.
+function runGuard(cmd, timeout, input) {
+  return new Promise((done) => {
+    const c = spawn('bash', ['-c', cmd], { cwd: top, env: { ...process.env, CLAUDE_PROJECT_DIR: top } });
+    let stdout = '', stderr = '', error;
+    c.stdout.setEncoding('utf8').on('data', (d) => (stdout += d));
+    c.stderr.setEncoding('utf8').on('data', (d) => (stderr += d));
+    c.stdin.on('error', () => { /* a guard may exit without reading its input */ });
+    c.stdin.end(input);
+    const finish = (status, signal) => { clearTimeout(timer); done({ status, signal, stdout, stderr, error }); };
+    const timer = setTimeout(() => {
+      error = { code: 'ETIMEDOUT' };
+      if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(c.pid), '/T', '/F'], { stdio: 'ignore' });
+      c.kill('SIGKILL');
+      finish(null, 'SIGKILL');   // do not wait for the pipes: a survivor holding one would hang the refusal
+    }, timeout);
+    c.on('error', (e) => { error = e; finish(null, null); });
+    c.on('close', finish);
+  });
+}
+
 const payload = JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, cwd: top });
 let ran = 0;
 for (const h of hooks) {
-  const r = spawnSync('bash', ['-c', h.cmd], { input: payload, cwd: top, encoding: 'utf8', timeout: h.timeout,
-    env: { ...process.env, CLAUDE_PROJECT_DIR: top } });
+  const r = await runGuard(h.cmd, h.timeout, payload);
   ran++;
   const name = (h.cmd.match(/hooks\/([\w.-]+)/) || [, h.cmd])[1];
   if (r.error || r.status === null) { console.error(`GUARD-REFUSED ${name}: did not finish (${r.error?.code ?? r.signal}); an inconclusive check is not a pass`); process.exit(2); }
