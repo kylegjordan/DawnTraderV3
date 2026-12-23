@@ -7,7 +7,6 @@ export interface EnrichedFeatures {
   rsi: number;
   smaSlope: number;
   volumeDelta: number;
-  sentimentScore: number;
   sectorCorrelation: number;
 }
 
@@ -40,7 +39,6 @@ export class FeatureEnrichmentService {
 
     const momentumIndex = this.calculateMomentumIndex(rsi, smaSlope, volumeDelta);
 
-    const sentimentScore = await this.calculateSentimentScore(symbol);
     const sectorCorrelation = await this.calculateSectorCorrelation(symbol);
 
     return {
@@ -50,7 +48,6 @@ export class FeatureEnrichmentService {
       rsi,
       smaSlope,
       volumeDelta,
-      sentimentScore,
       sectorCorrelation,
     };
   }
@@ -63,7 +60,6 @@ export class FeatureEnrichmentService {
       rsi: 50,
       smaSlope: 0,
       volumeDelta: 0,
-      sentimentScore: 0.5,
       sectorCorrelation: 0,
     };
   }
@@ -138,10 +134,6 @@ export class FeatureEnrichmentService {
       normalizedVolume * this.MOMENTUM_WEIGHTS.volumeDelta;
 
     return Number(momentumIndex.toFixed(4));
-  }
-
-  private async calculateSentimentScore(symbol: string): Promise<number> {
-    return 0.5;
   }
 
   private async calculateSectorCorrelation(symbol: string): Promise<number> {

@@ -105,7 +105,7 @@ export class FormulaAuditService {
       {
         name: 'RSI',
         file: 'server/services/feature-enrichment.ts',
-        line: 69,
+        line: 67,
         expression: '100 - (100 / (1 + avgGain / avgLoss))'
       },
       {
@@ -153,13 +153,13 @@ export class FormulaAuditService {
       {
         name: 'SMA Slope',
         file: 'server/services/feature-enrichment.ts',
-        line: 95,
+        line: 97,
         expression: '(sma1 - sma2) / sma2'
       },
       {
         name: 'Volume Delta',
         file: 'server/services/feature-enrichment.ts',
-        line: 110,
+        line: 112,
         expression: '(recentAvg - olderAvg) / olderAvg'
       }
     ];
