@@ -41,12 +41,27 @@ git reset -q --hard origin/main
 echo 'setTimeout(()=>require("fs").writeFileSync(process.argv[2],"x"),4000)' > "$W/grand.js"
 echo 'require("child_process").spawnSync("node",[process.argv[2],process.argv[3]])' > "$W/parent.js"
 M() { command -v cygpath >/dev/null && cygpath -m "$1" || echo "$1"; }
+command -v cygpath >/dev/null && WIN=1 || WIN=0
 J() { printf '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"node %s %s %s","timeout":%s}]}]}}' "$(M "$W/parent.js")" "$(M "$W/grand.js")" "$(M "$W")/$1" "$2" > .claude/settings.local.json; node "$H/run-guards.mjs" "$(M "$W/a")" "git push" 2>"$E"; }
 J mark1 1; RC=$?; sleep 6
-[ $RC = 2 ] && grep -q ETIMEDOUT "$E" && [ ! -e "$W/mark1" ] && echo "PASS j a guard past its limit refuses and leaves no process behind" || { echo "FAIL j ($RC, marker $(ls "$W" | grep -c mark1))"; F=1; }
+gone() { [ ! -e "$W/$1" ] || { [ $WIN = 0 ] && echo "SKIP $2 survivor check (the tree kill is Windows-only)"; }; }
+[ $RC = 2 ] && grep -q ETIMEDOUT "$E" && gone mark1 j && echo "PASS j a guard past its limit refuses and leaves no process behind" || { echo "FAIL j ($RC, marker $(ls "$W" | grep -c mark1))"; F=1; }
 J mark2 20; RC=$?
 [ $RC = 0 ] && [ -e "$W/mark2" ] && echo "PASS j2 control: with a longer registered limit the same guard finishes" || { echo "FAIL j2 ($RC)"; F=1; }
 rm -rf .claude
+# k: the tsc push gate's own layer, with a stand-in comparator and a copy of the gate whose only change is a 1 s limit.
+echo 'let a=1' > k.ts; git add k.ts; git commit -q -m k; mkdir -p "$W/p/scripts"; C="$W/p/scripts/check-tsc-baseline.mjs"
+G="$H/../../../.claude/hooks/guard-push-tsc-baseline.mjs"; sed 's/COMPARATOR_MS = 360 \* 1000/COMPARATOR_MS = 1000/' "$G" > "$W/gate.mjs"
+grep -q 'COMPARATOR_MS = 1000' "$W/gate.mjs" || { echo "FAIL k the limit line was not found in the gate"; F=1; }
+K() { printf '{"tool_name":"Bash","tool_input":{"command":"git push"}}' | CLAUDE_PROJECT_DIR="$(M "$W/p")" node "$(M "$1")" >/dev/null 2>"$E"; }
+# through a shell, as the real check runs npx: a plain node child would die with its parent on Windows and prove nothing.
+printf 'import{execSync}from"node:child_process";execSync("node %s %s")' "$(M "$W/grand.js")" "$(M "$W/mark3")" > "$C"
+K "$W/gate.mjs"; RC=$?; sleep 6
+[ $RC = 2 ] && grep -q 'timed out after' "$E" && gone mark3 k && echo "PASS k a type check past the gate's limit refuses and leaves no process behind" || { echo "FAIL k ($RC, marker $(ls "$W" | grep -c mark3))"; F=1; }
+echo 'process.exit(0)' > "$C"; K "$G"; t "k2 a passing type check allows the push" $? 0
+echo 'process.exit(1)' > "$C"; K "$G"; t "k3 a failing type check refuses" $? 2
+rm "$C"; K "$G"; t "k4 a missing type check refuses" $? 2
+git reset -q --hard origin/main
 # post.sh argument refusals (Langston r3 C-2/C-3); each refuses before any network step; a hang fails at the 10 s timeout.
 timeout 10 bash "$H/post.sh" --sender >/dev/null 2>&1; t "i1 post.sh dangling --sender refused, no hang" $? 64
 timeout 10 bash "$H/post.sh" --sender "PM Claude" --notifyy f1 >/dev/null 2>&1; t "i2 post.sh unknown option refused" $? 64
