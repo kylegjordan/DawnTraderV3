@@ -130,7 +130,8 @@ describe('P19-B8.4 active-funnel-tracker (S21)', () => {
     // the §9.5(a) census then counted eight deleters against rtb_signals; row 59g re-derived SIX production exits at the ref
     // (enumerated in active-funnel-tracker.ts) after deleting the dead ones.
     // This exact-shape assertion correctly caught the extension; the pin updates deliberately.
-    expect(s.rtbRefresh).toEqual({ cyclesRun: 2, refreshedAttempted: 4, reconfirmed: 3, rejectedInRefresh: 1, promoted: 2, droppedError: 0 });
+    // B-RTB-REFRESH-INCARNATION (#1275) P5: five averted-write counters, outside the balance identity — deliberate re-pin.
+    expect(s.rtbRefresh).toEqual({ cyclesRun: 2, refreshedAttempted: 4, reconfirmed: 3, rejectedInRefresh: 1, promoted: 2, droppedError: 0, reissuedMidPassUpdate: 0, reissuedMidPassDelete: 0, removedMidPass: 0, reissueReadFailed: 0, reissuedAtClaim: 0 });
     expect(hasActiveFunnelActivity('paper', 'crypto_spot')).toBe(true);
   });
 
@@ -190,7 +191,7 @@ describe('P19-B8.4 active-funnel-tracker (S21)', () => {
       expect(s.sqeEvaluated).toBe(10);
       expect(s.sqePassed).toBe(4);
       // absent nested fields fill from blank (no undefined leaks)
-      expect(s.rtbRefresh).toEqual({ cyclesRun: 0, refreshedAttempted: 0, reconfirmed: 0, rejectedInRefresh: 0, promoted: 0, droppedError: 0 });
+      expect(s.rtbRefresh).toEqual({ cyclesRun: 0, refreshedAttempted: 0, reconfirmed: 0, rejectedInRefresh: 0, promoted: 0, droppedError: 0, reissuedMidPassUpdate: 0, reissuedMidPassDelete: 0, removedMidPass: 0, reissueReadFailed: 0, reissuedAtClaim: 0 });
     });
 
     it('DISCARDS a mismatched-keySchema checkpoint → fresh window (no restore)', () => {

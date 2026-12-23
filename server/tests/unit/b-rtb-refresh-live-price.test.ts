@@ -22,8 +22,8 @@ vi.mock('../../db.js', () => ({
   },
 }));
 
-const store: { rows: any[]; deletes: string[][]; updates: any[]; deleteGate: Promise<void> | null; deleteThrows: boolean; deleteZero: boolean } = {
-  rows: [], deletes: [], updates: [], deleteGate: null, deleteThrows: false, deleteZero: false,
+const store: { rows: any[]; deletes: string[][]; updates: any[]; deleteGate: Promise<void> | null; deleteThrows: boolean; deleteZero: boolean; rereadThrows: boolean } = {
+  rows: [], deletes: [], updates: [], deleteGate: null, deleteThrows: false, deleteZero: false, rereadThrows: false,
 };
 vi.mock('../../storage.js', () => ({
   storage: {
@@ -33,11 +33,27 @@ vi.mock('../../storage.js', () => ({
     getRtbSignalById: async (id: string) => store.rows.find((r) => r.id === id) ?? null,
     getSystemContext: async () => ({ isEngineActive: true, activeAssetClasses: { crypto_spot: true, xstock_spot: true } }),
     upsertRtbSignal: async (d: any) => ({ id: 'x', ...d }),
-    deleteRtbSignalsByIds: async (ids: string[]) => {
+    // B-RTB-REFRESH-INCARNATION (#1275, Langston Step-2 C-3): the refresh's writers match ONE incarnation, so these fakes
+    // derive every result from the store on (id, mode, queuedAt) — never from the input length.
+    deleteRtbSignalsByIncarnation: async (mode: string, pairs: Array<{ id: string; queuedAt: Date }>) => {
       if (store.deleteGate) await store.deleteGate;
-      store.deletes.push([...ids]);
-      store.rows = store.rows.filter((r) => !ids.includes(r.id));
-      return ids.length;
+      const hit = (r: any) => r.mode === mode && pairs.some((p) => p.id === r.id && new Date(r.queuedAt).getTime() === p.queuedAt.getTime());
+      const removed = store.rows.filter(hit).map((r: any) => r.id);
+      store.rows = store.rows.filter((r: any) => !hit(r));
+      if (removed.length) store.deletes.push(removed);
+      return removed;
+    },
+    getRtbSignalIncarnations: async (mode: string, ids: string[]) => {
+      if (store.rereadThrows) throw new Error('re-read failed (test)');
+      return store.rows.filter((r: any) => r.mode === mode && ids.includes(r.id)).map((r: any) => ({ id: r.id, queuedAt: new Date(r.queuedAt) }));
+    },
+    updateRtbSignalsBatch: async (mode: string, u: Array<{ id: string; queuedAt: Date; updates: any }>) => {
+      const out = { updated: 0, unmatched: [] as string[], failed: 0 };
+      for (const x of u) {
+        const r = store.rows.find((y: any) => y.id === x.id && y.mode === mode && new Date(y.queuedAt).getTime() === x.queuedAt.getTime());
+        if (r) { Object.assign(r, x.updates); store.updates.push(x); out.updated++; } else out.unmatched.push(x.id);
+      }
+      return out;
     },
     deleteRtbSignals: async ({ id }: { id: string }) => {
       if (store.deleteThrows) throw new Error('delete failed (test)');
@@ -46,7 +62,6 @@ vi.mock('../../storage.js', () => ({
       store.rows = store.rows.filter((r) => r.id !== id);
       return 1;
     },
-    updateRtbSignalsBatch: async (u: any[]) => { store.updates.push(...u); return u.length; },
   },
 }));
 vi.mock('../../services/context-bridge', () => ({ contextBridge: { broadcast: async () => undefined } }));
@@ -129,6 +144,8 @@ function row(id: string, symbol: string, cls: string, entry: number, stop: numbe
   };
 }
 const keyOf = (r: any) => `paper:${r.symbol}:${r.strategy}`;
+// B-RTB-REFRESH-INCARNATION (#1275, P6): promotion is handed the incarnation the engine ranked — here, the row as stored.
+const promoteRanked = (id: string) => readyToBuyService.promoteSignal(id, new Date(store.rows.find((r) => r.id === id)?.queuedAt ?? 0));
 
 describe('2. refreshAndRank — the price check inside the refresh', () => {
   beforeEach(() => {
@@ -208,17 +225,17 @@ describe('3. promoteSignal — a claim with an outcome; the OPENED finalize dele
   beforeEach(() => { store.rows = []; store.deletes = []; store.updates = []; store.deleteThrows = false; store.deleteZero = false; (readyToBuyService as any).pendingDeletes.clear(); (readyToBuyService as any).memoryParks.clear(); });
   it("'claimed' when the row is there and nothing is refreshing it — and the claim deletes NOTHING", async () => {
     store.rows = [row('p1', 'BTC/USD', 'crypto_spot', 100, 95, 110)];
-    expect(await readyToBuyService.promoteSignal('p1')).toBe('claimed');
+    expect(await promoteRanked('p1')).toBe('claimed');
     expect(store.deletes.flat()).toEqual([]);
     expect(await readyToBuyService.finalizePromotion('p1', 'OPENED')).toBe('deleted');
     expect(store.deletes.flat()).toEqual(['p1']);
   });
   it("'missing' when a refresh deleted it after selection — the engine must not open it", async () => {
-    expect(await readyToBuyService.promoteSignal('gone')).toBe('missing');
+    expect(await promoteRanked('gone')).toBe('missing');
   });
   it("⛔ Step-4 CONDITION 2 (carried, gate B re-ruled): an OPENED delete that removed ZERO rows ⇒ 'missing', never 'deleted', and nothing is owed", async () => {
     store.rows = [row('p4', 'ADA/USD', 'crypto_spot', 100, 95, 110)];
-    expect(await readyToBuyService.promoteSignal('p4')).toBe('claimed');
+    expect(await promoteRanked('p4')).toBe('claimed');
     store.deleteZero = true;
     // zero rows = this incarnation is already gone (a refresh delete or a re-queue won the race) — there is nothing to retry
     expect(await readyToBuyService.finalizePromotion('p4', 'OPENED')).toBe('missing');
@@ -228,13 +245,13 @@ describe('3. promoteSignal — a claim with an outcome; the OPENED finalize dele
   it("'refreshing' when a refresh pass holds its latch — not deleted, still queued", async () => {
     store.rows = [row('p2', 'ETH/USD', 'crypto_spot', 100, 95, 110)];
     (readyToBuyService as any).getSignalRefreshState('paper', 'sig-p2').isRefreshing = true;
-    expect(await readyToBuyService.promoteSignal('p2')).toBe('refreshing');
+    expect(await promoteRanked('p2')).toBe('refreshing');
     expect(store.deletes.flat()).toEqual([]);
     (readyToBuyService as any).getSignalRefreshState('paper', 'sig-p2').isRefreshing = false;
   });
   it("⛔ C7: an OPENED delete that throws ⇒ 'delete_pending', NOTHING is written to the row, and the next finalize retries it", async () => {
     store.rows = [row('p3', 'SOL/USD', 'crypto_spot', 100, 95, 110)];
-    expect(await readyToBuyService.promoteSignal('p3')).toBe('claimed');
+    expect(await promoteRanked('p3')).toBe('claimed');
     store.deleteThrows = true;
     expect(await readyToBuyService.finalizePromotion('p3', 'OPENED')).toBe('delete_pending');
     expect(store.updates).toEqual([]); // nothing written to the row (row 59g: updateRtbSignal no longer exists; the batch writer is the only one)
@@ -244,7 +261,7 @@ describe('3. promoteSignal — a claim with an outcome; the OPENED finalize dele
     expect(await readyToBuyService.finalizePromotion('none', 'RESTORE_GLOBAL')).toBe('released');
     expect(store.rows.map((r) => r.id)).toEqual(['p3']);
     store.rows.push(row('p3b', 'XRP/USD', 'crypto_spot', 100, 95, 110));
-    expect(await readyToBuyService.promoteSignal('p3b')).toBe('claimed');
+    expect(await promoteRanked('p3b')).toBe('claimed');
     expect(await readyToBuyService.finalizePromotion('p3b', 'RESTORE_GLOBAL')).toBe('released');
     expect(store.rows.map((r) => r.id)).toEqual(['p3b']); // the owed delete of p3 landed; p3b was released, not deleted
   });
@@ -305,7 +322,8 @@ describe('4. fences on the wiring', () => {
   });
   it('⛔ [C1](b): the engine opens only on a held claim (#1136: claimed, not deleted), and the dead second promoteSignal call is gone', () => {
     const s = src(AEE);
-    expect(s).toMatch(/const _claim = await readyToBuyService\.promoteSignal\(signal\.id\);\n\s*if \(_claim !== 'claimed'\) \{/);
+    // B-RTB-REFRESH-INCARNATION (#1275, P6): the claim is handed the incarnation the pass ranked — deliberate re-pin.
+    expect(s).toMatch(/const _claim = await readyToBuyService\.promoteSignal\(signal\.id, new Date\(signal\.queuedAt\)\);\n\s*if \(_claim !== 'claimed'\) \{/);
     expect(s).not.toMatch(/promoteSignal\(signal\.id, tradeResult\.tradeId\)/);
     expect(s).not.toMatch(/promoteSignal\(signal\.id, 'pending'\)/);
   });

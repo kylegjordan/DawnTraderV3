@@ -121,7 +121,8 @@ export interface RtbRefreshCounters {
   //     enumerated at B-RTB-QUEUED-STATUS-SWEEP, row 59g, 2026-10-17). Before #1136 the claim itself deleted the row; now a
   //     claim only HOLDS it, and a failed open charges or parks it instead of removing it. Quoted by statement, not line:
   //     1. refreshAndRank, duplicate pair       — ready_to_buy_service.ts `await storage.deleteRtbSignals({ mode, id: signal.id, queuedAt: new Date(signal.queuedAt) });`
-  //     2. refreshAndRank, bulk                 — ready_to_buy_service.ts `const deleted = await storage.deleteRtbSignalsByIds(bulkDeletes);`
+  //     2. refreshAndRank, bulk                 — ready_to_buy_service.ts `const deletedIds = await storage.deleteRtbSignalsByIncarnation(mode, _pairs);`
+  //        (scoped per row to the incarnation the pass read — B-RTB-REFRESH-INCARNATION, #1275)
   //     3. expireSignal (reEvaluateQueue)       — ready_to_buy_service.ts `const removed = await storage.deleteRtbSignals({`
   //        (scoped to the incarnation it read — `queuedAt` — so a re-issue landing mid-expiry is not removed)
   //     4. promoteSignal, stale plan (P11)      — ready_to_buy_service.ts `promoteSignal`, its incarnation-scoped stale delete
@@ -141,6 +142,16 @@ export interface RtbRefreshCounters {
                                  // already ticked refreshedAttempted. #419 exactly — the catch
                                  // ticked neither outcome, so under errors attempted exceeded
                                  // reconfirmed + rejectedInRefresh and the sub-stage never balanced.
+  // ── B-RTB-REFRESH-INCARNATION (#1275, row 99b, P5): writes the refresh and promotion did NOT make because the row was
+  // re-issued (upsert: same id, new queued_at) or removed by another path between the pass's read and its write. Each is an
+  // averted write, not a pass outcome and not a queue exit, so all five sit OUTSIDE the balance identity below: the row
+  // already ticked reconfirmed / rejectedInRefresh / droppedError when the pass decided, and the averted write only means
+  // that decision was about a copy that no longer exists. Per (mode, class); persisted by the existing checkpoint.
+  reissuedMidPassUpdate: number; // pass write-back matched nothing; the re-read found a different queued_at
+  reissuedMidPassDelete: number; // pass delete matched nothing; the re-read found a different queued_at
+  removedMidPass: number;        // update or delete matched nothing; the re-read found no row (another path removed it)
+  reissueReadFailed: number;     // update or delete matched nothing and the re-read THREW — cause unknown, treated as today
+  reissuedAtClaim: number;       // promotion read a queued_at different from the copy it ranked; refused as `reissued`
 }
 
 /** OBJ-4 — the refresh-PASS balance identity (deliberately narrow):
@@ -268,7 +279,10 @@ function _blank(): ActiveFunnelRecord {
     strategyNullReasons: {},
     sqeEvaluated: 0,
     sqePassed: 0,
-    rtbRefresh: { cyclesRun: 0, refreshedAttempted: 0, reconfirmed: 0, rejectedInRefresh: 0, promoted: 0, droppedError: 0 },
+    rtbRefresh: {
+      cyclesRun: 0, refreshedAttempted: 0, reconfirmed: 0, rejectedInRefresh: 0, promoted: 0, droppedError: 0,
+      reissuedMidPassUpdate: 0, reissuedMidPassDelete: 0, removedMidPass: 0, reissueReadFailed: 0, reissuedAtClaim: 0,
+    },
     sqeAttempts: { atGeneration: 0, atRefresh: 0 },
   };
 }
@@ -515,6 +529,12 @@ export function recordActiveRtbRefresh(mode: FunnelMode, assetClass: FunnelAsset
   if (delta.promoted) r.promoted += delta.promoted;
   // OBJ-4: the previously-silent exits.
   if (delta.droppedError) r.droppedError += delta.droppedError;
+  // B-RTB-REFRESH-INCARNATION (#1275) P5: the averted writes (outside the balance identity).
+  if (delta.reissuedMidPassUpdate) r.reissuedMidPassUpdate += delta.reissuedMidPassUpdate;
+  if (delta.reissuedMidPassDelete) r.reissuedMidPassDelete += delta.reissuedMidPassDelete;
+  if (delta.removedMidPass) r.removedMidPass += delta.removedMidPass;
+  if (delta.reissueReadFailed) r.reissueReadFailed += delta.reissueReadFailed;
+  if (delta.reissuedAtClaim) r.reissuedAtClaim += delta.reissuedAtClaim;
 }
 
 // ── READERS ──────────────────────────────────────────────────────────────────────────────────────────

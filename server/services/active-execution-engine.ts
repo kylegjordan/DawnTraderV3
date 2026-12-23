@@ -7396,9 +7396,15 @@ export class ActiveExecutionEngine {
         // open runs only on `'claimed'`; every refusal says what it means (PROMOTE_REFUSAL_KIND) and none is an open
         // attempt or a charge. `plan_age_unresolved` is class-wide (that class's plan-age setting could not be read).
         if (admittingRun !== this.paperEntryRun) return;
-        const _claim = await readyToBuyService.promoteSignal(signal.id);
+        // B-RTB-REFRESH-INCARNATION (#1275, P6): hand over the incarnation this pass RANKED; the queue opens only that copy.
+        const _claim = await readyToBuyService.promoteSignal(signal.id, new Date(signal.queuedAt));
         if (_claim !== 'claimed') {
           const _kind = PROMOTE_REFUSAL_KIND[_claim];
+          if (_claim === 'reissued') {
+            // P5 / Langston Step-2 C-4: the claim arm's durable count, beside the refresh's two averted-write counts.
+            const _fRe = asValidAssetClass(signal.assetClass); // the row's persisted class (NOT NULL column)
+            if (_fRe === 'crypto_spot' || _fRe === 'xstock_spot') recordActiveRtbRefresh(this.mode, _fRe, { reissuedAtClaim: 1 });
+          }
           console.warn(`[B-RTB-REFRESH-LIVE-PRICE][CLAIM_REFUSED] ${signal.symbol}/${signal.strategy} id=${signal.id} outcome=${_claim} (${_kind}) — not opened`);
           claimRefusedCount++;
           bump(claimRefused, _claim);
@@ -7906,7 +7912,7 @@ export class ActiveExecutionEngine {
     // (Langston's GO/NO-GO, cited at code): the RTB refresh re-runs every signal
     // through the SQE — where the NetEV admission lives since B8.5a — and DELETES the
     // row on failure (ready_to_buy_service.ts refreshAndRank: the SQE re-evaluation, then the bulk
-    // `deleteRtbSignalsByIds` — quoted by statement, not line, since #1136 moved them);
+    // `deleteRtbSignalsByIncarnation` (incarnation-scoped since #1275) — quoted by statement, not line, since #1136 moved them);
     // the only NetEV-negative survivors are exploration-stamped rows, which this gate
     // already passed by design. And this gate reads the SAME stored chosen_net_ev the
     // SQE last passed on — same operand, same standard, no fresher data: strictly

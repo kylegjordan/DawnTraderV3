@@ -25,8 +25,15 @@ describe('P7 — the record', () => {
 
 describe('P7 — the promotion gate', () => {
   const p = rtb.indexOf('async promoteSignal(');
-  const claim = rtb.indexOf('const removed = await storage.deleteRtbSignals({ mode, id: signal.id });', p);
+  // B-RTB-REFRESH-INCARNATION (#1275, P7): the claim stopped deleting in #1136, so the old anchor string no longer existed —
+  // indexOf returned -1 and the segment silently ran to the end of the file. Re-anchored on the line that FILLS the claim,
+  // and the anchor's presence is asserted, so a future rename fails here instead of widening the fence.
+  const claim = rtb.indexOf('this.claimedRows.set(rowId, {', p);
   const seg = rtb.slice(p, claim);
+  it('the claim anchor exists inside promoteSignal (a missing anchor would widen this fence to the rest of the file)', () => {
+    expect(p).toBeGreaterThanOrEqual(0);
+    expect(claim).toBeGreaterThan(p);
+  });
   it('reads the per-class limit with the optional reader BEFORE the claim; a stale or never-priced plan is not opened', () => {
     expect(seg).toMatch(/getCachedConstant\('entry_gate', 'promotion_price_max_age_ms'/);
     expect(seg).toMatch(/return 'unpriced';/);
