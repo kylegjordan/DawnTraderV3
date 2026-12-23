@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""mutate_ci_codex_capture — every mutant must turn test_ci_codex_capture RED, judged by exit code, with the expected
+failure text in its output (plan item 6: the codex-raw refusals in dt_index and dt_archive, the restore with
+fallbacks disabled, the append-only rule, whole lines only, the redacted readable copy, the record a refusal names).
+Each mutant copies both packages into a temporary tree, replaces ONE line found by its exact text (refused unless it
+occurs exactly once; the line number is printed and the file is confirmed changed) and runs the test there.
+Exit 0 only when the unmutated control passed and every mutant was killed.
+
+    python -I mutate_ci_codex_capture.py
+"""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TA = os.path.join(os.path.dirname(HERE), "transcript-archive")
+CI, TR = "conversation-index", "transcript-archive"
+
+MUTANTS = [
+    ("M1 dt_index.scan lists codex-raw", TR, "dt_index.py", "        if alias in RAW_STORES:", "        if False:",
+     "6 scan"),
+    ("M2 dt_archive writes a reserved alias", TR, "dt_archive.py", "    if alias in RESERVED_ALIASES:",
+     "    if False:", "7 archive"),
+    ("M3 restore falls through a manifest mismatch", CI, "ci_codex_capture.py",
+     '                or m.get("bytes") != len(data) or m.get("sha256") != hashlib.sha256(data).hexdigest() or per != want):',
+     "                or False):", "5 restore flip"),
+    ("M4 rewrite-in-place accepted", CI, "ci_codex_capture.py", "            if have and not data.startswith(have):",
+     "            if False:", "3 rewrite"),
+    ("M5 partial last line captured", CI, "ci_codex_capture.py", '        lines = raw.split(b"\\n")[:-1]',
+     '        lines = raw.split(b"\\n")', "2 byte-exact"),
+    ("M6 readable copy not redacted", CI, "ci_codex_capture.py", "                fh.write(readable(u, redact))",
+     "                fh.write(readable(u, lambda s: s))", "4 readable"),
+    ("M7 copies and manifests need not pair", CI, "ci_codex_capture.py",
+     '        raise CaptureRefused("%s: copies and manifests do not pair one-to-one" % role)', "        pass",
+     "5 restore"),
+    ("M8 restore falls back to the live Codex store", CI, "ci_codex_capture.py",
+     '        raise CaptureRefused("no %s folder in the store %s" % (role, store))',
+     '        rdir = os.path.join(os.path.expanduser("~"), ".codex", "sessions")', "5b fallback"),
+    ("M9 refusal does not locate the damaged record", CI, "ci_codex_capture.py",
+     "            where = next((i for i, (a, b) in enumerate(zip(per, want)) if a != b), min(len(per), len(want)))",
+     "            where = 0", "refusal does not name record 2 of 3"),
+]
+
+
+def fresh():
+    t = tempfile.mkdtemp(prefix="ci_cmut_")
+    shutil.copytree(HERE, os.path.join(t, CI), ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(TA, os.path.join(t, TR), ignore=shutil.ignore_patterns("__pycache__"))
+    return t
+
+
+def apply(tree, pkg, fname, old, new):
+    p = os.path.join(tree, pkg, fname)
+    lines = open(p, encoding="utf-8").read().split("\n")
+    idx = [i for i, l in enumerate(lines) if l == old]
+    if len(idx) != 1:
+        raise SystemExit("REFUSED: mutant line found %d times in %s" % (len(idx), fname))
+    before = "\n".join(lines)
+    lines[idx[0]] = new
+    after = "\n".join(lines)
+    if after == before:
+        raise SystemExit("REFUSED: mutation did not change %s" % fname)
+    open(p, "w", encoding="utf-8", newline="\n").write(after)
+    return idx[0] + 1
+
+
+def run_in(tree):
+    env = dict(os.environ, PYTHONIOENCODING="utf-8")
+    p = subprocess.run([sys.executable, "-I", "test_ci_codex_capture.py"], cwd=os.path.join(tree, CI),
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
+    return p.returncode, p.stdout + p.stderr
+
+
+def main():
+    t = fresh()
+    try:
+        rc, out = run_in(t)
+        print("control (unmutated): exit %d" % rc)
+        if rc != 0:
+            print(out[-2000:])
+            return 1
+    finally:
+        shutil.rmtree(t, ignore_errors=True)
+    bad = 0
+    for name, pkg, fname, old, new, expect in MUTANTS:
+        t = fresh()
+        try:
+            ln = apply(t, pkg, fname, old, new)
+            rc, out = run_in(t)
+            killed = rc != 0 and expect in out
+            print("%s %s at %s:%d: exit %d" % ("KILLED " if killed else "SURVIVED", name, fname, ln, rc))
+            if not killed:
+                bad += 1
+                print(out[-1500:])
+        finally:
+            shutil.rmtree(t, ignore_errors=True)
+    print("mutate_ci_codex_capture: %d/%d killed" % (len(MUTANTS) - bad, len(MUTANTS)))
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

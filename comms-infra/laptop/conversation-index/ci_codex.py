@@ -103,6 +103,6 @@ def passages(unit, redact, dropped=None):
             continue
         clean = redact(text)
         out.append({"source_class": "codex", "role": unit["role"], "source_id": sid,
-                    "passage_id": "%s:%d" % (sid, i), "date": ts[:10], "label": label,
+                    "passage_id": "%s:%d" % (sid, i), "date": ts[:10], "time": ts[11:19], "label": label,
                     "batches": sorted(set(BATCH.findall(clean))), "text": clean, "restricted": False})
     return out

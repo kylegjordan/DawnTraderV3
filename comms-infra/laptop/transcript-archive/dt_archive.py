@@ -310,8 +310,19 @@ def check_injective(rfs):
         seen[k] = rf[2]
 
 
+RESERVED_ALIASES = frozenset({"codex-raw", "codex-readable"})   # B-CONVERSATION-INDEX: owned by ci_codex_capture
+
+
+def check_alias(alias):
+    """`codex-raw/` (unredacted) and `codex-readable/` are the Codex capture's folders inside this tree; this writer
+    never writes, locks or keeps state under either name (B-CONVERSATION-INDEX plan item 6; mutation-tested)."""
+    if alias in RESERVED_ALIASES:
+        raise Refused("alias %r names a folder this writer does not own (the Codex capture's); nothing written" % alias)
+
+
 def target(rf, day):
     alias, kind, _p, sid, parent, nested = rf
+    check_alias(alias)
     if kind == "top":
         return os.path.join(alias, "%s_%s.md" % (day, sid[:8]))
     return os.path.join(alias, "sub", parent[:8], nested + ".md")
@@ -459,6 +470,7 @@ def check_links(line, alias, nested):
 def archive_file(root, rf, red, now=None, dry=False, nested=frozenset()):
     """Archive the new bytes of one raw file. Returns a dict of what happened."""
     now = time.time() if now is None else now
+    check_alias(rf[0])
     raw = rf[2]
     sp = state_path(root, rf)
     if not dry:          # a dry run writes NOTHING - not even a lock file or the .state folder
