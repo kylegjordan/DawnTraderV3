@@ -924,6 +924,11 @@
    "reason": "replaces text in a report FIXTURE (the criterion constant, one changed number), not in a source file"
   },
   {
+   "path": "scripts/governance-checker/close-candidate.test.mjs",
+   "reason": "damages an in-memory copy of the tier ledger to prove the reader refuses it, not a source file; each case first asserts its text is present",
+   "requires": ["assert.ok(TIER_LEDGER.includes(from))"]
+  },
+  {
    "path": "scripts/governance-checker/census.test.mjs",
    "reason": "mutates the PLAN fixture text (:141), not a source anchor"
   },
