@@ -12,8 +12,16 @@
  */
 import type { KrakenCacheBar } from '../../services/ohlc-cache.js';
 import type { OHLCData } from '../../types/market-regime.types.js';
+import type { OHLCSeriesResult } from '../../services/ohlc-bars.js';
 
-export function __bOrchBarTimeTypeFence(bar: KrakenCacheBar, bars: KrakenCacheBar[], takesSeries: (s: OHLCData[]) => void): void {
+export function __bOrchBarTimeTypeFence(
+  bar: KrakenCacheBar,
+  bars: KrakenCacheBar[],
+  takesSeries: (s: OHLCData[]) => void,
+  converted: Extract<OHLCSeriesResult, { ok: true }>,
+): void {
+  // positive leg (OBJ-1): the converter's output IS accepted where the series is required
+  takesSeries(converted.series);
   // @ts-expect-error — `timestamp` is not a KrakenCacheBar field: its time is `time`, in epoch SECONDS (F-4)
   void bar.timestamp;
   // @ts-expect-error — a KrakenCacheBar[] (string prices, seconds) is not the converted series (numbers, ms) (Q3)

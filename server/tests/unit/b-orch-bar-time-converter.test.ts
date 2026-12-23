@@ -4,7 +4,7 @@
  * P7 (converter): units, refusal on NaN / 0 / non-integer / missing time, the counter, the page called once per site,
  * and byte-identity with the VTS converter it replaced on readable bars. P3: the type fence. P9: the reader route.
  * P6: `parseCandles` has no wall-clock arm. P3's compiled fence: `server/tests/types/b-orch-bar-time.type-fence.ts`. The OBJ-3 mutation (drop `* 1000`) is proved by
- * `scripts/crew-tooling/mutate-ohlc-bars.mjs`, registered in the mutation-anchor manifest.
+ * `scripts/b-orch-bar-time/mutate-ohlc-bars.mjs` (manifest #51), registered in the mutation-anchor manifest.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
@@ -156,6 +156,22 @@ describe('toOHLCSeries — an unreadable bar time refuses the whole series (pre-
     const first = addAlert.mock.calls[0][0] as any;
     expect(first).toMatchObject({ category: 'breakage', severity: 'critical', dedupe_key: 'bar-time-contract:orchestrator_quant_loop' });
     expect((addAlert.mock.calls[1][0] as any).dedupe_key).toBe('bar-time-contract:market_scanner');
+  });
+
+  it('logs ONE line per site per process, however many refusals (Step-4 C-2); the counter keeps every one', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const bad = bars(10).map((b) => ({ ...b, time: NaN }));
+    for (let i = 0; i < 25; i++) toOHLCSeries(bad, { ...ctx, symbol: `P${i}/USD` });
+    // sequential pages: two concurrent dynamic imports of the mocked alert module let the second reach the real one
+    await vi.waitFor(() => expect(addAlert).toHaveBeenCalledTimes(1));
+    toOHLCSeries(bad, { ...ctx, site: 'fx5_scanner' });
+    await vi.waitFor(() => expect(addAlert).toHaveBeenCalledTimes(2));
+    const lines = err.mock.calls.map((c) => String(c[0])).filter((l) => l.includes('REFUSED series'));
+    err.mockRestore();
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/site=orchestrator_quant_loop symbol=P0\/USD/);
+    expect(lines[1]).toMatch(/site=fx5_scanner/);
+    expect(getBarTimeContractCounts()['orchestrator_quant_loop|60'].refusals).toBe(25);
   });
 
   it('CONTROL: no page reached the real alert store (the throwaway file stays empty)', () => {

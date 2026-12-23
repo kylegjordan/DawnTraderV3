@@ -100,20 +100,32 @@ function recordRefusal(ctx: BarConversionContext, unreadable: number, total: num
     lastSymbol: ctx.symbol,
     lastAt: new Date().toISOString(),
   });
-  console.error(
-    `[B-ORCH-BAR-TIME][bar-time-contract] REFUSED series site=${ctx.site} symbol=${ctx.symbol} ` +
-      `interval=${ctx.interval} unreadable=${unreadable}/${total}`,
-  );
+  // One log line and one page per site per process (Langston Step-4 C-2): the trigger is a venue contract change, which
+  // is persistent and would otherwise repeat for every pool symbol on every cycle at every site. The counter and the
+  // route are the instrument; this line only says the first refusal happened and where to read the rest.
   if (!_paged.has(ctx.site)) {
     _paged.add(ctx.site);
+    console.error(
+      `[B-ORCH-BAR-TIME][bar-time-contract] REFUSED series site=${ctx.site} symbol=${ctx.symbol} ` +
+        `interval=${ctx.interval} unreadable=${unreadable}/${total} — first refusal at this site; further refusals ` +
+        `are counted, not logged: GET /api/diagnostics/bar-time-contract`,
+    );
     void raiseBarTimeContractAlert(ctx, unreadable, total).catch((err) =>
       console.error('[B-ORCH-BAR-TIME][bar-time-contract] alert FAILED to dispatch:', err),
     );
   }
 }
 
+// One shared import of the alert module: pages for two sites in the same tick then resolve one module, not two
+// concurrent imports (under vitest, a second concurrent dynamic import of a mocked module can reach the real one).
+let _alertsModule: Promise<typeof import('./system-alerts.js')> | null = null;
+
 async function raiseBarTimeContractAlert(ctx: BarConversionContext, unreadable: number, total: number): Promise<void> {
-  const { addAlert } = await import('./system-alerts.js');
+  _alertsModule ??= import('./system-alerts.js').catch((err) => {
+    _alertsModule = null; // a failed import is not cached: the next site's page retries it
+    throw err;
+  });
+  const { addAlert } = await _alertsModule;
   await addAlert({
     triggers_at: new Date(),
     category: 'breakage',
