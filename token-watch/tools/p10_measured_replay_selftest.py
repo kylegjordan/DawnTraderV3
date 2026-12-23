@@ -24,7 +24,8 @@ before any function runs. What it proves:
      live units (follow-up and summary);
  15. each custody copy landed beside the tool (p10_custody/) has the sha256 its PINS entry names;
  16. busy_arms(): the deadman timer (active from setup to teardown) and its service, the anchor and the
-     slice never count as a running arm; an arm unit that is active or activating does; cmd_run uses it.
+     slice never count as a running arm; the deadman SERVICE (teardown in flight) and an arm unit that is
+     active or activating do; cmd_run uses it.
 Usage: python3 p10_measured_replay_selftest.py <tool path> <empty test root>   (exit 0 = all passed)
 """
 
@@ -420,7 +421,9 @@ units = [m.SLICE, m.ANCHOR, m.DEADMAN + ".timer", m.DEADMAN + ".service"]
 st = {m.SLICE: "active", m.ANCHOR: "active", m.DEADMAN + ".timer": "active", m.DEADMAN + ".service": "inactive"}
 check("busy_arms: deadman timer, anchor and slice after setup are not a running arm", m.busy_arms(units, st.get) == [])
 st[m.DEADMAN + ".service"] = "activating"
-check("busy_arms: the deadman's own service firing is not a running arm", m.busy_arms(units, st.get) == [])
+check("busy_arms: the deadman service running (teardown in flight) refuses a run",
+      m.busy_arms(units, st.get) == [m.DEADMAN + ".service"])
+st[m.DEADMAN + ".service"] = "inactive"
 arm_u = m.UNIT_PREFIX + "a-0123abcd.service"
 st[arm_u] = "activating"
 check("busy_arms: an arm unit that is activating is running", m.busy_arms(units + [arm_u], st.get) == [arm_u])

@@ -516,10 +516,13 @@ def live_running(state_of):
 
 
 def busy_arms(units, state_of):
-    """Our units, other than the anchor, its slice and the deadman, that are in a running state. Setup
+    """Our units, other than the anchor, its slice and the deadman TIMER, that are in a running state. Setup
     arms the deadman timer last and it stays active (waiting) until teardown, so counting it made every
-    run refuse (measured in the 2026-12-23 18:15Z slot: 'another arm is running: [...deadman.timer]')."""
-    exempt = (ANCHOR, SLICE, DEADMAN + ".timer", DEADMAN + ".service")
+    run refuse (measured in the 2026-12-23 18:15Z slot: 'another arm is running: [...deadman.timer]').
+    The deadman SERVICE is not exempt (Langston 1585362699695423549): it is the unit teardown runs inside
+    (own_unit), active exactly while teardown stops the units and removes the replay tree, which is the
+    one state in which a run must refuse."""
+    exempt = (ANCHOR, SLICE, DEADMAN + ".timer")
     return [u for u in units if u not in exempt and state_of(u) in RUNNING_STATES]
 
 
