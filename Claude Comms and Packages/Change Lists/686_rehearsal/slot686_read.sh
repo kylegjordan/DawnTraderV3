@@ -6,6 +6,11 @@
 # timestamped line), never by filename hour; an empty file list FAILS; coverage is the union of
 # intervals over [entry, exit] with every seam named; the positive control runs through the SAME
 # function as the slot read, plus a negative control that must report UNCOVERED.
+# r3 (Langston 1585245297712300234): no expiry date. The positive control is DISCOVERED (the newest
+# retained [11.7D] run, printed) instead of pinned to Dec 21, and 'no retained file reaches a known run'
+# (UNAVAILABLE) is told apart from 'covered, count 0' (FAIL, a blind instrument). Section 2 reports a
+# missing member loudly (keep-3 backup retention removes the oldest each weekly run). The slot count is
+# timed in-window lines only; untimed needle lines are reported and HOLD instead of being added.
 ENTRY="${1:?slot entry time UTC required}"
 EXIT="${2:?slot exit time UTC required}"
 R=/home/deploy/dawntrader
@@ -18,12 +23,15 @@ for p in json.load(sys.stdin):
     e=p["pm2_env"]; print("pid",p["pid"],"restart_time",e.get("restart_time"),"pm_uptime",e.get("pm_uptime"))'
 echo "== 2 four members"
 cd "$R" || exit 9
+MISSING=0
 for f in bridge/canonical/phase9_predictive-learning.json \
          bridge/canonical/backups/phase9_predictive-learning_2026-11-03T23-13-13-361Z.json \
          bridge/canonical/backups/phase9_predictive-learning_2026-12-14T08-39-43-267Z.json \
          bridge/canonical/backups/phase9_predictive-learning_2026-12-21T08-39-43-273Z.json; do
-  ls -la --time-style=full-iso "$f"; sha256sum "$f"
+  if [ -f "$f" ]; then ls -la --time-style=full-iso "$f"; sha256sum "$f"
+  else echo "MISSING MEMBER: $f"; MISSING=$((MISSING+1)); fi
 done
+[ "$MISSING" -eq 0 ] && echo "members: all 4 present" || echo "members: $MISSING MISSING (HOLD: compare custody note 2952da4b5 before reading on)"
 ls -la --time-style=full-iso bridge/canonical/backups/
 git -C "$R" status --porcelain
 echo "== 3 nginx hits on the three fenced paths (current + previous access log)"
@@ -33,7 +41,7 @@ done
 echo "== 4 [11.7D] lines in the app logs over the slot, by covered interval"
 python3 - "$ENTRY" "$EXIT" <<'PY'
 import sys, glob, os, re, subprocess
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 D = "/var/log/dawntrader"
 TS = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) ")
 NEEDLE = "[11.7D]"          # fixed string: [11.7D.1] lines are ML calibration / VTS telemetry
@@ -80,6 +88,7 @@ def window(stream, entry, exit_, now):
     if not sel:
         print(f"   UNCOVERED: no file meets [{entry}, {exit_}]"); return None
     count, prev_last, holes = 0, None, []
+    untimed_total = [0]
     for s, f in sel:
         last, hits = scan(f)
         if prev_last is not None:
@@ -90,9 +99,10 @@ def window(stream, entry, exit_, now):
         untimed = [h for h in hits if h[0] is None]
         print(f"   {os.path.basename(f)}  [{s} .. {last}]  {NEEDLE} in file {len(hits)}, in slot {len(inwin)}, untimed {len(untimed)}")
         for h in inwin[-5:]: print(f"      {h[1]}")
-        count += len(inwin) + len(untimed); prev_last = last
+        if untimed: print(f"   HOLD: {len(untimed)} untimed {NEEDLE} line(s) in this file cannot be placed in or out of the slot")
+        count += len(inwin); untimed_total[0] += len(untimed); prev_last = last
     reach_end = min(exit_, now)
-    covered = sel[0][0] <= entry and prev_last >= reach_end and not holes
+    covered = sel[0][0] <= entry and prev_last >= reach_end and not holes and untimed_total[0] == 0
     print(f"   coverage: [{sel[0][0]} .. {prev_last}] vs needed [{entry} .. {reach_end}]"
           f"{'' if exit_ <= now else ' (slot exit not reached yet)'} -> {'COVERED' if covered else 'NOT COVERED (HOLD)'}")
     return count, covered
@@ -104,9 +114,27 @@ for stream in ("out", "error"):
     if r is None: print(f"RESULT {stream}: HOLD (no coverage)")
     else: print(f"RESULT {stream}: {NEEDLE} in slot = {r[0]}; {'covered' if r[1] else 'HOLD: not covered'}")
 print("== controls (same function)")
-print("-- POSITIVE: the Dec 21 weekly run, 2026-12-21 08:39:00..08:41:00, out stream; must be COVERED with count > 0")
-r = window("out", p("2026-12-21 08:39:00"), p("2026-12-21 08:41:00"), now)
-print("CONTROL+ " + ("PASS" if r and r[0] > 0 and r[1] else "FAIL: the instrument cannot see a known run; the slot zero means nothing"))
+def newest_run(stream):
+    """The newest timed NEEDLE line in any retained file, searching files newest-first."""
+    files = [f for f in glob.glob(f"{D}/{stream}__*.log*") + [f"{D}/{stream}.log"] if os.path.isfile(f)]
+    for s, f in sorted(((first_ts(f), f) for f in files), reverse=True):
+        rc, out, err = sh(f"zcat -f '{f}' | grep -F '{NEEDLE}'")
+        if rc not in (0, 1): raise SystemExit(f"FAIL: control discovery read of {f} rc {rc}: {err.strip()}")
+        times = [p(m.group(1)) for m in (TS.match(l) for l in out.splitlines()) if m]
+        if times: return max(times), os.path.basename(f)
+    return None
+run = newest_run("out")
+if run is None:
+    print("-- POSITIVE: no retained out file holds a timed " + NEEDLE + " line")
+    print("CONTROL+ UNAVAILABLE: no retained file reaches a known run (log retention, not a blind instrument); HOLD")
+else:
+    t0 = run[0].replace(second=0)
+    a, b = t0 - timedelta(minutes=1), t0 + timedelta(minutes=2)
+    print(f"-- POSITIVE: newest retained run at {run[0]} (in {run[1]}); window {a}..{b}, out stream; must be COVERED with count > 0")
+    r = window("out", a, b, now)
+    if r is None or not r[1]: print("CONTROL+ UNAVAILABLE: the control window is not fully covered; HOLD")
+    elif r[0] > 0: print("CONTROL+ PASS")
+    else: print("CONTROL+ FAIL: covered, count 0 at a known run; the instrument is blind and the slot zero means nothing")
 print("-- NEGATIVE: a window before every retained file; must report UNCOVERED")
 r = window("out", p("2020-01-01 00:00:00"), p("2020-01-01 00:10:00"), now)
 print("CONTROL- " + ("PASS" if r is None or not r[1] else "FAIL: the coverage check cannot fail"))
