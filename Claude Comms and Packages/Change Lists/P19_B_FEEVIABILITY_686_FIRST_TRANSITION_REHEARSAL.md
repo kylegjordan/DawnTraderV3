@@ -55,9 +55,13 @@ The tracked file is the same blob at all three refs (`e24e7b99cb7886fa789d31ff35
 
 D's server needs the database to boot, so it was not started off staging. What the code at `cb572666b` shows:
 - nothing reads the weights at import time: the module resolves its settings inside each call (`resolveStateLocation()` at `:100`, called from `readPredictiveWeights` `:217` and `withPredictiveWeightsWriter` `:312`);
-- the one boot-time reader is the archive catch-up (`archival-scheduler.ts:149` `checkAndRunCatchUp().catch(…)`), which runs the archive only when the newest archive is over 7 days old, and the archive catches the refusal itself (`archive-regime-metrics.ts:151-160`, "Canonical weight read refused");
+- the one boot-time reader is the archive catch-up (`archival-scheduler.ts:149` `checkAndRunCatchUp().catch(…)`, whose body is also inside a `try` opened at `:46`, so two covers), which runs the archive when the manifest is empty (an initial archive, `:50-53`) or when the newest archive is over 7 days old, and the archive catches the refusal itself (`archive-regime-metrics.ts:151-160`, "Canonical weight read refused");
 - the status route reads inside a `try` (`calibration.ts:225-228`).
-So a missed F5 should log refusals, not crash the engine. **This is a reading, not a run.** *(Corrected 2026-12-23 18:40Z: this line said F7's serving readback proves it. F7 boots D WITH the settings, so it proves D serves and resolved them, not the no-settings boot. A missed F5 is stopped by F5's own checks (pin, `current.json`, realpath, outside the PM2 directory) before F6 runs. Whether the reading satisfies the §5 gate is Langston's ruling, asked by PM at 18:22Z.)*
+So a missed F5 should log refusals, not crash the engine. **This is a reading, not a run.** **Why the reading is sufficient (r21, Langston `1585365745733210303`, re-derived by OLD at `cb572666b`):** exactly **two** non-test files import the module at D, `server/scripts/archive-regime-metrics.ts:39` and `server/scripts/recalibrate-predictive-weights.ts:34`, both scripts. The trading engine does not import it, so "only the weights paths refuse" holds by construction. Control: the same search finds `archival-scheduler` importers under `server/routes/` (`regime-archive.ts`).
+
+**Why static is the ceiling:** the module is not in the tree at the incumbent `bf656884c`, so no live no-settings boot of this code exists to borrow, and a module harness with the settings unset would re-test cases 3c/3d, not the server.
+
+**Where it is caught:** a botched F5 fails F5's own checks; a **missed or ineffective** F5 cannot be seen from inside F5 (it verifies the file, not the process) and is caught at **F7, after F6**. Case 4 is the residual-risk reading for that F6-to-F7 window. F7 now pre-registers what a missed-F5 boot looks like. Gate ruling: case 4 is NOT RUN, not failed, and does not block (Langston, same message).
 
 **Noted, not a fault:** while D is held, the weekly archive (`archival-scheduler.ts:61`, Sundays 00:45 UTC, so first on Dec 27) refuses by design (`requireActive`). That is D's intended behaviour; it is listed so nobody reads the refusal line as a new break.
 
