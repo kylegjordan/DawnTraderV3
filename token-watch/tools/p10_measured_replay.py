@@ -6,17 +6,26 @@ synthetic rehearsal. This file replaces p10_rehearsal_driver.py and p10_rehearsa
 is created: each arm runs as the follow-up's own service user, with the live store and its credentials
 made inaccessible and only that arm writable.
 
+WHAT THIS CREATES ON STAGING, and what it does not (Langston condition 1, 1585273611906842696): no account,
+group, key or other identity, and nothing that outlives teardown. Created, all removed by teardown and
+measured by the census: the root-owned replay tree (a sealed cut of the live inputs, two source trees,
+three private arm copies), the anchor unit and its slice, one transient unit per arm, and a deadman timer.
+Receipts go to the custody directory under /root.
+
 Run as root on staging. Every command prints one JSON object per line and exits 0 done, 2 refused.
   census                 our footprint (replay tree, custody, units, processes) and the live store's
                          file names. Read-only.
-  setup --now UTC        check the pins, select the startup inputs with the production selectors,
-                         copy one coherent sealed cut, build three private arms with their manifests,
-                         start the anchor slice.
+  setup --now UTC        check the pins and the installed MemoryMax, select the startup inputs with the
+                         production selectors, show arm B's cut is the bulk of the whole-file reads,
+                         copy one coherent sealed cut inside a whole-cut census, build three private
+                         arms with their manifests, start the anchor slice, arm the deadman timer.
   verify --arm X         every arm file against its manifest (size and SHA-256). Refuses on the first miss.
   refusal-control        flips one byte of one arm-a input, shows verify refusing it, restores, re-verifies.
-  run --arm X            one transient 512 MiB unit running the reviewed startup runner on that arm.
+  run --arm X            one transient unit, capped at the follow-up unit's installed MemoryMax (read
+                         from systemd at setup and again before the arm), running the reviewed runner.
   teardown               stops our units, removes the replay tree, and proves absence beside a
-                         known-present control for every lookup. Runs on its own from any state.
+                         known-present control for every lookup. Runs on its own from any state, and
+                         the deadman timer runs it DEADMAN_S after setup unless it ran first.
   --dry-run              (before the command) prints every mutation instead of making it. setup and
                          teardown take a census before and after and refuse if our footprint changed.
 
@@ -39,6 +48,16 @@ PRE-REGISTERED, written before any run (Langston condition 2):
   NOT RE-READ: that memory.stat's refault and major-fault counters keep a removed child's share on this
   kernel. The deciding counter, oom_kill, is in memory.events, which is hierarchical here (no
   memory_localevents on the cgroup2 mount).
+  The cap is the follow-up unit's installed MemoryMax, read from systemd, never a chosen number: setup
+  and every run refuse unless it is MEMORY_MAX (536870912, 512 MiB), the figure the runner also
+  requires of its own cgroup (Langston condition 4).
+  Arm B is a real arm only if last_seen is the bulk of what the runner reads whole: setup records
+  last_seen's bytes against every state .json the runner loads through load_state (store.py:1320) and
+  against the whole state directory, and refuses below BULK_SHARE (Langston condition 3). Measured
+  2026-12-23 (sizes only): last_seen 84,766,811 B against 17,749 B of other selected state .json. The
+  state directory's other large files are the spend journal (180,094,242 B; the budget fold reads it a
+  line at a time from its cursor) and promote.json (40,034,239 B; promote.run, after the provider calls
+  this runner stops before). dead.jsonl (449,776,728 B) is streamed into the packed dead set, not loaded.
   If A does not kill, the run establishes nothing about B or C, and the verdict says so: B and C refuse to
   start until A's receipt exists, and they are UNGRADED unless A's verdict is PASS. Each receipt names the
   A receipt that established the kill (Langston condition 2, 1585268729636196373).
@@ -47,6 +66,17 @@ PRE-REGISTERED, written before any run (Langston condition 2):
   anchor (same pids, own oom_kill unmoved) and this arm's unit with no process left. Anything else makes the
   arm UNGRADED and the command exit 2 (Langston condition 1). A member that joined and left strictly between
   the two reads is not seen; the slice name is used by this tool only.
+  The cut is not quiescent: births, due and state keep growing while the follow-up is down (Langston
+  condition 2). So setup takes a size, mtime and inode census of every selected input and every dead/
+  file immediately before and after the whole copy. A state .json or anything in dead/ that moved, or
+  a .jsonl that shrank or was replaced, redoes the whole cut (three tries, then refuse). A .jsonl outside
+  dead/ may only have grown, and its copied prefix is re-hashed by copy_coherent. Both censuses, the
+  grown files and dead_frozen go in the setup receipt.
+  Teardown does not rest on the last line of anything that can be killed (Langston condition 5): an arm
+  that is oom-killed by design dies inside its own unit, while the launcher waits outside the slice and
+  ignores SIGHUP, so a dropped session does not stop it reading the counters; each arm unit is
+  --collect'ed and capped at RuntimeMaxSec; and the deadman timer runs teardown even if this session
+  never returns.
 """
 
 import argparse
@@ -57,6 +87,7 @@ from pathlib import Path
 import pwd
 import re
 import shutil
+import signal
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -71,6 +102,10 @@ ANCHOR = "token-watch-p10-replay-anchor.service"
 UNIT_PREFIX = "token-watch-p10-replay-"
 MEMORY_MAX = 512 * 1024 * 1024                      # the follow-up unit's MemoryMax=512M; the runner checks it
 KEEP_EVERY = 10
+BULK_SHARE = 0.5                 # last_seen's minimum share of the runner's whole-file state reads (condition 3)
+DEADMAN = UNIT_PREFIX + "deadman"
+DEADMAN_S = 3300                 # setup + three arms of at most RuntimeMaxSec=600 each, with margin
+FOLLOWUP_UNIT = "token-watch-followup.service"
 RUNNER = "tools/replay_followup_startup.py"
 SAMPLER = "tools/measure_followup_memory.py"
 CANDIDATE = "store.candidate.py"
@@ -242,6 +277,84 @@ def prefix_sha(path, n):
             left -= len(chunk)
         os.posix_fadvise(fh.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
     return h.hexdigest() if left == 0 else None
+
+
+def installed_memory_max():
+    """The follow-up unit's MemoryMax as systemd reports it (unit file plus drop-ins). Refuses unless it is
+    MEMORY_MAX: the replay's cap must be the installed one, not a number chosen here (condition 4)."""
+    got = sh("/usr/bin/systemctl", "show", "-p", "MemoryMax", "--value", FOLLOWUP_UNIT, check=False).stdout.strip()
+    if got != str(MEMORY_MAX):
+        refuse("%s MemoryMax is %r, not %d: the replay cap must be the installed one" % (FOLLOWUP_UNIT, got, MEMORY_MAX))
+    return int(got)
+
+
+def bulk_share(present, state_sizes):
+    """last_seen's share of the state .json files the runner loads whole, and of the whole state directory."""
+    whole = {r: n for r, n in present.items() if r.startswith("state/") and r.endswith(".json")}
+    ls = whole.get("state/last_seen.json", 0)
+    total = sum(whole.values())
+    return {"last_seen": ls, "whole_file_reads": total, "other_whole_file_reads": total - ls,
+            "share": round(ls / total, 6) if total else 0.0, "state_dir_bytes": sum(state_sizes.values()),
+            "largest_state_files": sorted(state_sizes.items(), key=lambda kv: -kv[1])[:4]}
+
+
+def cut_census(root, rels):
+    """[size, mtime_ns, inode] for every selected input and every file in dead/, read from root."""
+    out = {}
+    names = set(rels) | {"dead/" + p.name for p in (root / "dead").iterdir() if p.is_file()}
+    for rel in sorted(names):
+        try:
+            st = os.lstat(root / rel)
+        except FileNotFoundError:
+            continue
+        out[rel] = [st.st_size, st.st_mtime_ns, st.st_ino]
+    return out
+
+
+def cut_moved(pre, post):
+    """What moved between the two censuses, and which .jsonl only grew. Growth is allowed only for a .jsonl
+    outside dead/ that kept its inode; anything else that differs, vanished or (in dead/) appeared moved."""
+    moved, grown = [], []
+    for rel, (size, mtime, ino) in pre.items():
+        now = post.get(rel)
+        if now is None:
+            moved.append(rel + " vanished")
+        elif now == [size, mtime, ino]:
+            continue
+        elif rel.endswith(".jsonl") and not rel.startswith("dead/") and now[2] == ino and now[0] >= size:
+            grown.append(rel)
+        else:
+            moved.append(rel)
+    moved += [rel + " appeared" for rel in post if rel not in pre and rel.startswith("dead/")]
+    return sorted(moved), sorted(grown)
+
+
+def seal_cut(order, seal, cut, gid):
+    """Copy every input into seal/ inside a whole-cut census, redoing the whole cut if anything moved
+    (condition 2). Fills seal and cut; returns the .jsonl copied as a prefix of a growing file."""
+    moved = []
+    for attempt in range(1, 4):
+        pre = cut_census(LIVE, order)
+        prefixes = []
+        for rel in order:   # state .json first, so a budget offset never points past its journal's copy
+            n, digest, prefix = copy_coherent(LIVE / rel, REPLAY / "seal" / rel)
+            seal[rel] = {"bytes": n, "sha256": digest}
+            os.chown(REPLAY / "seal" / rel, 0, gid)
+            os.chmod(REPLAY / "seal" / rel, 0o640)
+            if prefix:
+                prefixes.append(rel)
+        post = cut_census(LIVE, order)
+        moved, grown = cut_moved(pre, post)
+        say("cut-census", attempt=attempt, moved=moved, grown=grown,
+            dead_frozen=not any(r.startswith("dead/") for r in moved))
+        if not moved:
+            cut.update(pre=pre, post=post, grown=grown, attempts=attempt,
+                       dead_frozen=all(pre[r] == post.get(r) for r in pre if r.startswith("dead/")))
+            return prefixes
+        for rel in order:
+            (REPLAY / "seal" / rel).unlink(missing_ok=True)
+            seal[rel] = None
+    refuse("the live inputs kept moving across three whole-cut copies: %s" % moved[:5])
 
 
 def copy_coherent(src, dst):
@@ -437,6 +550,7 @@ def cmd_setup(a):
     if not DRY:
         guard_window()
     check_pins()
+    memory_max = installed_memory_max()
     rels = select_inputs(now_iso)
     present = {rel: (LIVE / rel).stat().st_size for rel in rels if (LIVE / rel).is_file()}
     for rel in rels:
@@ -444,6 +558,12 @@ def cmd_setup(a):
             refuse("selected input %s is not a regular file" % rel)
     if not {"state/last_seen.json", "dead/dead.jsonl"} <= set(present):
         refuse("a required input is missing from the live store")
+    share = bulk_share(present, {"state/" + p.name: p.stat().st_size
+                                 for p in (LIVE / "state").iterdir() if p.is_file() and not p.is_symlink()})
+    say("arm-b-share", bulk_share_min=BULK_SHARE, **share)
+    if share["share"] < BULK_SHARE:
+        refuse("last_seen is %.1f%% of the state the runner reads whole: arm B would be a null arm"
+               % (100 * share["share"]))
     need = 4 * sum(present.values()) + (5 << 30)
     free = shutil.disk_usage(REPLAY.parent).free
     say("selected", inputs=len(rels), present=len(present), bytes=sum(present.values()), disk_free=free, disk_need=need)
@@ -452,6 +572,7 @@ def cmd_setup(a):
     order = sorted(present, key=lambda r: (r == "state/last_seen.json", not r.endswith(".json"),
                                            STATE_ORDER.index(r[6:-5]) if r[6:-5] in STATE_ORDER else 9, r))
     seal = {rel: None for rel in rels}
+    cut = {}
 
     def make_seal():
         _uid, gid = tokenwatch()
@@ -459,14 +580,7 @@ def cmd_setup(a):
         for d in ("seal", "seal/state", "seal/dead", "seal/due"):
             os.mkdir(REPLAY / d, 0o750)
             os.chown(REPLAY / d, 0, gid)   # the service user re-runs the selectors on the seal; no write
-        prefixes = []
-        for rel in order:   # state .json first, so a budget offset never points past its journal's copy
-            n, digest, prefix = copy_coherent(LIVE / rel, REPLAY / "seal" / rel)
-            seal[rel] = {"bytes": n, "sha256": digest}
-            os.chown(REPLAY / "seal" / rel, 0, gid)
-            os.chmod(REPLAY / "seal" / rel, 0o640)
-            if prefix:
-                prefixes.append(rel)
+        prefixes = seal_cut(order, seal, cut, gid)
         again = select_inputs(now_iso, REPLAY / "seal")
         if again != rels:
             refuse("the sealed cut selects different inputs from the live store: %s" % sorted(set(again) ^ set(rels))[:5])
@@ -484,10 +598,12 @@ def cmd_setup(a):
                              build_arm, arm, now_iso, seal)
     act("start %s in %s (sleep, 16M, user nobody) so the slice and its counters outlive each arm" % (ANCHOR, SLICE),
         start_anchor)
+    act("arm %s.timer: teardown in %d s unless it has run first" % (DEADMAN, DEADMAN_S), start_deadman)
     if DRY:
         compare_census(before, census())
         return
-    receipt = {"now": now_iso, "inputs": seal, "manifests": manifests}
+    receipt = {"now": now_iso, "inputs": seal, "manifests": manifests, "memory_max": memory_max,
+               "arm_b_share": share, "cut": cut, "deadman_s": DEADMAN_S}
     write_receipt("setup", receipt)
     say("setup-done", now=now_iso, manifests=manifests, census=summarise(census()))
 
@@ -496,6 +612,13 @@ def start_anchor():
     """The slice's one standing member, so the slice and its counters outlive each arm."""
     return sh("/usr/bin/systemd-run", "--unit=" + ANCHOR, "--slice=" + SLICE, "--property=MemoryMax=16M",
               "--property=User=nobody", "/usr/bin/sleep", "infinity")
+
+
+def start_deadman():
+    """Teardown that does not depend on this session returning (condition 5). Runs outside the replay slice."""
+    return sh("/usr/bin/systemd-run", "--unit=" + DEADMAN, "--on-active=%d" % DEADMAN_S, "--timer-property=AccuracySec=1s",
+              "--collect", "/usr/bin/python3", "-B", "-E", "-s", str(CUSTODY / "p10_measured_replay.py"),
+              "teardown", "--deadman")
 
 
 def write_receipt(name, body):
@@ -660,6 +783,7 @@ def cmd_run(a):
     if os.geteuid() != 0:
         refuse("run as root")
     guard_window()
+    memory_max = installed_memory_max()
     if sh("/usr/bin/systemctl", "is-active", ANCHOR, check=False).stdout.strip() != "active":
         refuse("the anchor is not running")
     busy = [u for u in our_units() if u not in (ANCHOR, SLICE)
@@ -684,7 +808,7 @@ def cmd_run(a):
                                              + [str(REPLAY / ("arm-" + o)) for o in ARMS if o != arm]),
              "ReadWritePaths=%s" % base, "StandardInput=null",
              "StandardOutput=file:%s/stdout.log" % base, "StandardError=file:%s/stderr.log" % base]
-    cmd = ["/usr/bin/systemd-run", "--wait", "--unit=" + unit, "--slice=" + SLICE]
+    cmd = ["/usr/bin/systemd-run", "--wait", "--collect", "--unit=" + unit, "--slice=" + SLICE]
     cmd += ["--property=" + p for p in props]
     cmd += ["/usr/bin/python3", "-B", "-E", "-s", str(src / RUNNER), "--scratch", str(base), "--now", now_iso,
             "--manifest", str(manifest), "--manifest-sha256", digest]
@@ -697,7 +821,12 @@ def cmd_run(a):
     if DRY:
         say("dry", action=" ".join(cmd))
         return
-    p = subprocess.run(cmd, capture_output=True, text=True)
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)   # a dropped session must not stop the counter reads
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True)
+    finally:
+        sh("/usr/bin/systemctl", "stop", unit, check=False)
+        sh("/usr/bin/systemctl", "reset-failed", unit, check=False)
     after = slice_counters()
     members_after = slice_members(slice_path())
     faults = membership_faults(members_before, members_after, unit)
@@ -718,7 +847,7 @@ def cmd_run(a):
         verdict = "UNGRADED: arm A did not establish the kill (%s)" % a_verdict
     if faults:
         verdict = "UNGRADED: the slice delta is not this arm's alone: %s" % "; ".join(faults)
-    body = {"arm": arm, "unit": unit, "code": ARMS[arm][0], "systemd_run_exit": p.returncode,
+    body = {"arm": arm, "unit": unit, "code": ARMS[arm][0], "systemd_run_exit": p.returncode, "memory_max": memory_max,
             "members_before": members_before, "members_after": members_after, "membership_faults": faults,
             "kill_established_by": a_receipt if arm in "bc" else None, "arm_a_verdict": a_verdict,
             "result": result and result.group(1), "main": main and main.group(1), "slice_delta": delta,
@@ -754,13 +883,19 @@ def lookups():
             "units": our_units()}
 
 
-def cmd_teardown(_a):
+def own_unit(deadman):
+    """The deadman's service, when teardown is running inside it: never stopped by itself, never 'left over'."""
+    return DEADMAN + ".service" if deadman else None
+
+
+def cmd_teardown(a):
     if os.geteuid() != 0:
         refuse("run as root")
+    me = own_unit(getattr(a, "deadman", False))
     before = census()
-    say("teardown-present", **lookups())
-    for unit in our_units():
-        if unit != SLICE:
+    say("teardown-present", by_deadman=bool(me), **lookups())
+    for unit in sorted(our_units(), key=lambda u: not u.endswith(".timer")):   # the deadman timer first
+        if unit not in (SLICE, me):
             act("stop " + unit, sh, "/usr/bin/systemctl", "stop", unit, check=False)
             act("reset-failed " + unit, sh, "/usr/bin/systemctl", "reset-failed", unit, check=False)
     act("stop " + SLICE, sh, "/usr/bin/systemctl", "stop", SLICE, check=False)
@@ -770,6 +905,7 @@ def cmd_teardown(_a):
         compare_census(before, census())
         return
     after = lookups()
+    after["units"] = [u for u in after["units"] if u != me]
     controls = (after["control_unit"] == "loaded" and after["control_path"] and after["control_procs"]
                 and after["control_cgroup"] and after["control_listed"])
     clean = (not after["slice_cgroup"] and not after["slice_listed"] and after["anchor"] == "not-found"
@@ -791,7 +927,7 @@ def main():
     for name in ("verify", "run"):
         sub.add_parser(name).add_argument("--arm", choices=sorted(ARMS), required=True)
     sub.add_parser("refusal-control")
-    sub.add_parser("teardown")
+    sub.add_parser("teardown").add_argument("--deadman", action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args()
     DRY = a.dry_run
     if a.cmd == "census":

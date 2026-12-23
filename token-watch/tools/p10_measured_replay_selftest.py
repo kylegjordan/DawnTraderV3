@@ -12,7 +12,12 @@ before any function runs. What it proves:
   6. the slice-membership check faults on a stranger member, a moved or restarted anchor, a process left in
      the arm unit, or a process directly in the slice, and passes a clean slice;
   7. B and C refuse to start without exactly one arm-A receipt;
-  8. no program is run by a bare name, in either calling form (checked on the source).
+  8. no program is run by a bare name, in either calling form (checked on the source);
+  9. the whole-cut census redoes the cut when a state .json or anything in dead/ moved, or a .jsonl shrank
+     or was replaced, and lets only an outside-dead .jsonl grow;
+ 10. arm B's share is last_seen against the state .json the runner reads whole, and setup's threshold
+     refuses a null arm;
+ 11. the cap is read from the installed unit and refused unless it is exactly MEMORY_MAX.
 Usage: python3 p10_measured_replay_selftest.py <tool path> <empty test root>   (exit 0 = all passed)
 """
 
@@ -225,6 +230,122 @@ rc.mkdir()
 check("A receipt read back", m.arm_a_result(rc) == ("PASS", "run-a-120000.json"))
 (rc / "run-a-120500.json").write_text(json.dumps({"verdict": "VOID"}))
 check("two A receipts refused", refuses(m.arm_a_result, rc) == 2)
+
+# --- whole-cut census (Langston condition 2), on the synthetic live store
+order = ["state/last_seen.json", "state/budget.json", "state/spend-journal-2026-12.jsonl", "due/x.jsonl"]
+(m.LIVE / "state/budget.json").write_text('{"b": 1}')
+(m.LIVE / "state/spend-journal-2026-12.jsonl").write_text('{"a": 1}\n')
+(m.LIVE / "due/x.jsonl").write_text('{"d": 1}\n')
+(m.LIVE / "dead/dead.jsonl").write_text('{"mint": "M1"}\n')
+pre = m.cut_census(m.LIVE, order)
+check("census covers every selected input and dead/", set(pre) == set(order) | {"dead/dead.jsonl"}, sorted(pre))
+check("nothing moved: no redo", m.cut_moved(pre, m.cut_census(m.LIVE, order)) == ([], []))
+with open(m.LIVE / "state/spend-journal-2026-12.jsonl", "a") as fh:
+    fh.write('{"a": 2}\n')
+check("an outside-dead .jsonl that grew is allowed, and named",
+      m.cut_moved(pre, m.cut_census(m.LIVE, order)) == ([], ["state/spend-journal-2026-12.jsonl"]))
+os.utime(m.LIVE / "state/budget.json", ns=(1, 1))
+mv, _g = m.cut_moved(pre, m.cut_census(m.LIVE, order))
+check("a state .json that moved redoes the cut", mv == ["state/budget.json"], mv)
+pre = m.cut_census(m.LIVE, order)
+with open(m.LIVE / "dead/dead.jsonl", "a") as fh:
+    fh.write('{"mint": "M2"}\n')
+mv, g = m.cut_moved(pre, m.cut_census(m.LIVE, order))
+check("dead/ growing redoes the cut (dead must be frozen)", mv == ["dead/dead.jsonl"] and g == [], (mv, g))
+pre = m.cut_census(m.LIVE, order)
+(m.LIVE / "dead/other.jsonl").write_text("")
+mv, _g = m.cut_moved(pre, m.cut_census(m.LIVE, order))
+check("a new file in dead/ redoes the cut", mv == ["dead/other.jsonl appeared"], mv)
+(m.LIVE / "dead/other.jsonl").unlink()
+pre = m.cut_census(m.LIVE, order)
+(m.LIVE / "due/x.jsonl").write_text("")
+mv, _g = m.cut_moved(pre, m.cut_census(m.LIVE, order))
+check("a .jsonl that shrank redoes the cut", mv == ["due/x.jsonl"], mv)
+pre = m.cut_census(m.LIVE, order)
+(m.LIVE / "due/x.tmp").write_text('{"d": 1}\n{"d": 2}\n{"d": 3}\n')   # made while the old inode is held
+os.replace(m.LIVE / "due/x.tmp", m.LIVE / "due/x.jsonl")
+post = m.cut_census(m.LIVE, order)
+mv, _g = m.cut_moved(pre, post)
+check("a replaced .jsonl (new inode) redoes the cut even though it grew",
+      post["due/x.jsonl"][2] != pre["due/x.jsonl"][2] and post["due/x.jsonl"][0] > pre["due/x.jsonl"][0]
+      and mv == ["due/x.jsonl"], (mv, pre["due/x.jsonl"], post["due/x.jsonl"]))
+pre = m.cut_census(m.LIVE, order)
+(m.LIVE / "due/x.jsonl").unlink()
+mv, _g = m.cut_moved(pre, m.cut_census(m.LIVE, order))
+check("a vanished input redoes the cut", mv == ["due/x.jsonl vanished"], mv)
+
+# the retry loop itself: a dead/ write during the first copy redoes the whole cut once
+pre_dead = (m.LIVE / "dead/dead.jsonl").read_bytes()
+order = ["state/last_seen.json", "state/budget.json", "state/spend-journal-2026-12.jsonl", "dead/dead.jsonl"]
+sealroot = m.REPLAY / "seal"
+if m.REPLAY.exists():
+    shutil.rmtree(m.REPLAY)
+for d in ("state", "dead", "due"):
+    (sealroot / d).mkdir(parents=True)
+real_copy, calls = m.copy_coherent, []
+
+
+def copy_once_disturbed(src, dst):
+    out = real_copy(src, dst)
+    calls.append(str(src))
+    if len(calls) == 1:
+        with open(m.LIVE / "dead/dead.jsonl", "a") as fh:
+            fh.write('{"mint": "M9"}\n')
+    return out
+
+
+m.copy_coherent = copy_once_disturbed
+seal, cut = {r: None for r in order}, {}
+got = refuses(m.seal_cut, order, seal, cut, 0)
+check("a cut disturbed once is redone, then sealed", got is None and cut.get("attempts") == 2
+      and cut.get("dead_frozen") is True and all(seal[r] for r in order), (got, cut.get("attempts")))
+check("the sealed dead.jsonl is the post-disturbance file",
+      (sealroot / "dead/dead.jsonl").read_bytes() == (m.LIVE / "dead/dead.jsonl").read_bytes() != pre_dead)
+
+
+def copy_always_disturbed(src, dst):
+    out = real_copy(src, dst)
+    with open(m.LIVE / "dead/dead.jsonl", "a") as fh:
+        fh.write('{"mint": "MX"}\n')
+    return out
+
+
+m.copy_coherent = copy_always_disturbed
+for r in order:
+    (sealroot / r).unlink(missing_ok=True)
+seal, cut = {r: None for r in order}, {}
+check("a cut that keeps moving is refused after three tries", refuses(m.seal_cut, order, seal, cut, 0) == 2
+      and cut == {} and not any((sealroot / r).exists() for r in order))
+m.copy_coherent = real_copy
+shutil.rmtree(m.REPLAY)
+
+# --- arm B share (Langston condition 3), with the measured 2026-12-23 sizes
+present = {"state/last_seen.json": 84766811, "state/budget.json": 2164, "state/inclusion.json": 15152,
+           "state/closed_months.json": 259, "state/journal_cursors.json": 108, "state/follow_up_cursor.json": 66,
+           "state/spend-journal-2026-12.jsonl": 180094242, "dead/dead.jsonl": 449776728}
+sizes = {"state/last_seen.json": 84766811, "state/spend-journal-2026-12.jsonl": 180094242,
+         "state/promote.json": 40034239, "state/summary.json": 1888379}
+s = m.bulk_share(present, sizes)
+check("share counts only the state .json read whole",
+      (s["whole_file_reads"], s["other_whole_file_reads"]) == (84784560, 17749), s)
+check("measured share is above the threshold", s["share"] >= m.BULK_SHARE and s["share"] > 0.999, s["share"])
+small = dict(present, **{"state/last_seen.json": 1000, "state/inclusion.json": 9000})
+check("a small last_seen falls below the threshold", m.bulk_share(small, sizes)["share"] < m.BULK_SHARE)
+src_text = tool.read_text(encoding="utf-8")
+check("setup refuses below the threshold (source)", 'if share["share"] < BULK_SHARE:' in src_text)
+
+# --- installed cap (Langston condition 4)
+real_sh = m.sh
+for value, ok in (("536870912", True), ("infinity", False), ("268435456", False), ("", False)):
+    m.sh = lambda *a, check=True, v=value: type("P", (), {"stdout": v + "\n", "returncode": 0})()
+    try:
+        got = refuses(m.installed_memory_max)
+    except Exception as exc:   # a crash is a failed check, never a pass
+        got = "crash: %r" % exc
+    check("installed MemoryMax %r %s" % (value, "accepted" if ok else "refused"),
+          (got is None) if ok else (got == 2), got)
+m.sh = real_sh
+check("setup and run both read the installed cap (source)", src_text.count("= installed_memory_max()") == 2)
 
 print("SELFTEST %d/%d passed" % (sum(results), len(results)))
 sys.exit(0 if all(results) else 1)
