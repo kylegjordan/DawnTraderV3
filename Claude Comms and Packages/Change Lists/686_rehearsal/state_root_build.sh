@@ -40,6 +40,21 @@ sealed_attrs() {
   lsattr "$SRC" | cut -c1-22 | grep -q i || die "sealed member is not +i"
 }
 
+# The manifest is parsed, never substring-searched: the pin must be the sha256 FIELD of the one member whose
+# id is the incumbent file, with bytes 854 (Langston 1585387394968846430; the same instrument as F5 (b)).
+manifest_member() {
+  local got; got=$(/usr/bin/python3 -c '
+import json, sys
+try:
+    rows = [m for m in json.load(open(sys.argv[1]))["members"] if m.get("id") == sys.argv[2]]
+except Exception as exc:
+    print("unparsable: %s" % type(exc).__name__)
+    sys.exit(0)
+print("%d %s %s" % (len(rows), rows[0].get("sha256") if rows else "-", rows[0].get("bytes") if rows else "-"))
+' "$MANIFEST" "$(basename "$SRC")") || die "custody manifest read failed"
+  [ "$got" = "1 $H $BYTES" ] || die "custody manifest member $(basename "$SRC") reads '$got', not '1 $H $BYTES'"
+}
+
 pm2_cwd() {
   su - deploy -c '/usr/bin/pm2 jlist' | /usr/bin/python3 -c '
 import json,sys
@@ -50,7 +65,7 @@ print(apps[0]["pm2_env"]["pm_cwd"] if len(apps)==1 else "")'
 cmd_check() {
   [ "$(id -u)" = 0 ] || die "run as root"
   [ "$(sha "$MANIFEST")" = "$MANIFEST_SHA" ] || die "custody manifest digest is not $MANIFEST_SHA"
-  grep -qF "$H" "$MANIFEST" || die "custody manifest does not name $H"
+  manifest_member
   sealed_attrs
   [ "$(sha "$SRC")" = "$H" ] || die "sealed member digest is not $H"
   [ "$(stat -c %s "$SRC")" = "$BYTES" ] || die "sealed member is not $BYTES bytes"
@@ -124,14 +139,15 @@ cmd_pin_receipt() {
   [ "$(id -u)" = 0 ] || die "run as root"
   local msha; msha=$(sha "$MANIFEST")
   [ "$msha" = "$MANIFEST_SHA" ] || die "custody manifest digest is $msha, not $MANIFEST_SHA"
-  grep -qF "$H" "$MANIFEST" || die "custody manifest does not name $H"
+  manifest_member
   sealed_attrs
   local ssha sbytes ver; ssha=$(sha "$SRC"); sbytes=$(stat -c %s "$SRC")
   [ "$ssha" = "$H" ] || die "sealed member digest is $ssha, not $H"
   [ "$sbytes" = "$BYTES" ] || die "sealed member is $sbytes bytes, not $BYTES"
-  ver=$(/usr/bin/python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["_metadata"]["version"])' "$SRC")
+  ver=$(/usr/bin/python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["_metadata"]["version"])' "$SRC") \
+    || die "sealed member _metadata.version is unreadable"
   [ "$ver" = 3 ] || die "sealed member _metadata.version is $ver, not 3"
-  say "PIN-RECEIPT utc=$(date -u +%Y-%m-%dT%H:%M:%SZ) manifest_sha256=$msha manifest_names_pin=yes member_sha256=$ssha member_bytes=$sbytes version=$ver pin=$H"
+  say "PIN-RECEIPT utc=$(date -u +%Y-%m-%dT%H:%M:%SZ) manifest_sha256=$msha manifest_member=$(basename "$SRC") manifest_member_sha256=$H manifest_bytes=$BYTES member_sha256=$ssha member_bytes=$sbytes version=$ver pin=$H"
 }
 
 case "${1:-}" in
