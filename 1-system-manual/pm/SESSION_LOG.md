@@ -5307,3 +5307,10 @@ Sources: Supabase dashboard in Kyle's Chrome after his own sign-in (look only), 
 - pm-step-compliance: B_EXCURSION_RECORD_SCOPE.md at afe6603e5, nothing missing. B_RECORDER_BOOT_SET_SCOPE.md at 02e51676e, three recorded searches missing, told ANALYST (1585104562816155689) to record them in the pre-audit.
 - KD-257 relayed and ACKED. The November cold-archive plan corrected (8fe96a9f5).
 - Heartbeat 1585104177191850075: bridges active, all watchers alive. PM down check log fresh, 2026-12-23T01:00:11Z.
+
+### 2026-12-23 02:17 UTC — S10 hourly guard (pm-crew-check, pm-step-compliance, pm-scribe)
+- Read: usage tool (7% weekly), four chats' state, Discord log, crew-switch status, watcher files and process list, alerts (38/5663/0), plan sync (4/0), CI runs.
+- OLD: moving, row 185 Step 3 offline. Its watcher stopped at 02:02 UTC, counted 0 twice; told in its chat. NEW: moving, row 104 Step 2.
+- ANALYST: waiting on CI for the row 113 tag tool (5296460a7), row 118 code written. INFRA: waiting on the same CI and the 04:34 UTC storage read, then row 5h2 Step 1. No stall nudges.
+- pm-step-compliance: B_RECORDER_BOOT_SET_PRE_AUDIT.md at 62fef99ea. The three searches are recorded. Runtime logs, bridge/canonical result, P4/P6 back-references and the aid commands are missing; sent to ANALYST in chat, not holding.
+- Heartbeat 1585119691821547541: bridges active, control answered by all five. PM down check log fresh, 2026-12-23T02:04:04Z.
