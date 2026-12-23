@@ -1,10 +1,10 @@
-# B-ARCHIVE-WRITER-LIFECYCLE — SCOPE (r3)
+# B-ARCHIVE-WRITER-LIFECYCLE — SCOPE (r4)
 
 change-class: non_architecture
 
 - **Batch:** `B-ARCHIVE-WRITER-LIFECYCLE`, `SPRINT_TO_LIVE_PLAN` row 119 · owner CC-C (Analyst Claude; moved from CC-B by PM 2026-12-23 09:26Z, `3c9f7334a`) · reviewer Langston (S10, KD-254)
 - **Why now:** an approved early-start row (KD-215). Row 119a `B-TICKER-OUTAGE-HOLD` (CC-A, KD-104) cannot start until this batch fixes `#1032`.
-- **STEP 1 APPROVED — Langston PROCEED on r1, 2026-12-23 09:50Z (`1585233172961038398`), with C-1 to C-5 (§8).** r3 folds the ruling. The r2 additions came after his read and are unreviewed: the provenance completions and the `#705` late-arrival fold-in. They are carried to Step 2, where he sees them.
+- **STEP 1 APPROVED TWICE — on r2 at 10:01Z (`1585235824528855071`, C-1 to C-6, §9; r2's additions reviewed) and on r1 at 09:50Z, 2026-12-23 09:50Z (`1585233172961038398`), with C-1 to C-5 (§8).** r3 folds the ruling. r4 folds the r2 ruling (§9). Where both rulings speak to one point they agree.
 - **r2 (2026-12-23):** §4 provenance completed per PM's step check — bar-writer tier-1 entry, completion reports, former filenames, introducing commits quoted for the drain and B70. Also: the `#705` shutdown late-arrival item folded into OBJ-3, and Langston's 09:46Z placement of `#1082`'s connect-timeout retry recorded in §6.
 - **Code ref read:** `3c9f7334ab5800b301238cd0c0fce55e5f5d3001`, clean tree. Every `path:line` below is at that ref.
 - **Edge-finding method:** N/A. No trading number, gate, threshold or score changes; these writers record market data and decision records for later study.
@@ -102,7 +102,7 @@ It also closes two scheduled reviews homed at this Step 1 (`#1036`, `#1037`).
 - **B70 shutdown flush:** OBJ-5.
 - **Pool headroom for writers** (the third guard): owned by CC-A's reopened item on `B-DB-POOL-GUARD` (`RUNNING_ISSUES` 2026-12-23, "the carried reopen condition has fired"). That item has the measurement planned. No code here.
 - **am.6's question,** whether an abandoned liveness read keeps its connection, **answered from the code.**
-  - pg-pool 3.7.0 `Pool.query` releases the client only in the query's own callback (`node_modules/pg-pool/index.js:417-425`). The race in `price-liveness.ts` abandons only the await (`:171`, timer cleared at `:184`).
+  - pg-pool 3.7.0 `Pool.query` releases the client only in the query's own callback (`node_modules/pg-pool/index.js:417-425`). The race in `server/asset_classes/xstock_spot/price-liveness.ts` abandons only the await (`:171`, timer cleared at `:184`).
   - So the connection stays checked out until the statement ends. If the race gives up while the query is still waiting for a connection (up to 10 s), the query then runs anyway. The hold after the caller leaves is therefore bounded by roughly 10 s of acquire wait plus the 25 s `statement_timeout`. If the server does not honor that setting, the 30 s client query timeout releases the connection with an error, and the server statement may continue. Whether the connection string or a pooler overrides `statement_timeout` is checked at Step 2.
   - The drizzle hop (`db.execute` → `Pool.query`) is to be confirmed at Step 2.
 - **am.8** (pool waits naming the xStock scanner's ticker read, since 2026-12-19): same owner as the pool headroom item. This batch takes no code for it unless that look finds the writers are the cause.
@@ -200,4 +200,15 @@ It also closes two open reviews, mostly by pointing to work already done elsewhe
   - Every verification is unit-only, so no `DEPLOY_WINDOWS` row is owed unless Step 2 adds a staging observation (KD-56).
   - Re-examine `non_architecture` before Step 4. OBJ-5 reconnects a disconnected component into the one shutdown owner that reaches `process.exit`, which changes the lifecycle of a component registered in the System Impact Map.
   - The SIM update for the B70 writer gaining a shutdown drain is owed either way.
+
+## 9. Langston's ruling on r2 (APPROVED to Step 2, 10:01Z, `1585235824528855071`). Each condition is carried to Step 2.
+
+- **C-1:** OBJ-3's deadline is a **sub-budget** of `SHUTDOWN_BUDGET_MS`, not the constant itself. The drain shares the try arm with `shutdownAllQueues()` and `dataAggregator.shutdown()`, both unbounded today, and with the 5 s ring flush (`index.ts:1759-1765`). Name the drain's sub-budget, and extend the fence in `b-xstock-bar-availability-lifecycle-trace.test.ts:86/:91/:92` from asserting each consumer individually to asserting the **sum** of the try arm's bounded steps. (This is the same point as the r1 ruling's C-4.)
+- **C-2:** the deadline is checked **between chunks**, not once around the flush, because every 1,000-row chunk re-acquires a connection. The drain must be able to return with a flush still in flight and count what it holds.
+- **C-3:** **OBJ-2 ships with or before OBJ-1.** Once rows stay in the buffer during the write and flushes are single-flight, a slow but successful flush lets arrivals pile up with no bound, because only the transient catch enforces one today. Inside increment A, the order is OBJ-2 then OBJ-1, or both in one change.
+- **C-4:** removal after the write is **by row identity, not position.** Both sheds splice from the front (`ticker-batch-writer.ts:179`, `ohlc-batch-writer.ts:1116`). The design names identity-based removal and adds the interleave test: a shed between the INSERT resolving and the removal. This is the r1 ruling's C-3, extended to the ticker writer.
+- **C-5:** OBJ-8's "before any statement ran" test is **structural**: a catch around the acquire phase, which pg-pool dispatches before `client.query` (`index.js:417`, release `:424`), and which row 120 already separates by taking the slot first. **No new error-text arm.**
+- **C-6:** OBJ-6 (c)'s "monitored" leg needs the partition creator's **last successful run**, not its schedule line. `#438` is the precedent: these creators once failed every run on `DATABASE_URL must be set`. Langston confirmed that both crypto_perp tables are in `DAILY_PARTITION_CUTOVERS` (`daily-partition-cutover.ts:49-50`) and that the loudness claim survives the latch.
+- **OBJ-1 residual:** it is not expanded. After OBJ-1 a commit-then-drop re-offers only the failing chunk, where today it re-offers the whole batch, so it is strictly improved. It stays named and scoped out, and rides with `B-ARCHIVE-RETRY-BACKOFF`.
+- **Q1 / Q2 / Q3:** same answers as §8. The backoff work stays out, and its sprint placement goes to Kyle via PM (sent 10:12Z). (c) stands, subject to C-6. Two increments.
 
