@@ -1,7 +1,10 @@
 #!/bin/bash
 # #686 slot both-ends read (custody note 2952da4b5 §1/§5). READ-ONLY.
-# Usage: ssh root@188.245.193.8 'bash -s "<slot entry UTC>" "<slot exit UTC>"' < slot686_read.sh
-#   times as "YYYY-MM-DD HH:MM:SS"
+# Usage (r6): scp slot686_read.sh root@188.245.193.8:/root/slot686_read.sh
+#   then: ssh root@188.245.193.8 'bash /root/slot686_read.sh "<slot entry UTC>" "<slot exit UTC>" [<entry NAMESET digest>]'
+#   times as "YYYY-MM-DD HH:MM:SS". Run from a FILE so the header can hash it; read from stdin it prints
+#   'script sha256 UNAVAILABLE' and the read is not a run of record.
+#   Pass the entry read's NAMESET digest as the 3rd argument at exit; section 2b then prints MATCH or DIFFER.
 # r2 (Langston 1585218942438211625): log files are chosen by the times they COVER (first and last
 # timestamped line), never by filename hour; an empty file list FAILS; coverage is the union of
 # intervals over [entry, exit] with every seam named; the positive control runs through the SAME
@@ -28,10 +31,18 @@
 # so it can never witness AGAINST the app: it adds to 2b's mtime/ctime witness and section 4, never replaces.
 # SEAM_TOL stays 5 s: a rotation inside the slot shows as a named HOLE (12-22's next file started ~21 s
 # after its rotation stamp) -- read it as a seam, not as custody.
+# r6 (Langston 1585327695456243783): the READ AT header carries the script's own sha256, so which revision ran is
+# measured, not inferred from a behavioural tell. Section 2b walks surviving files only, so it sees change
+# and creation and CANNOT see a deletion ('0 changed' means no SURVIVING file changed; 17 == 17 is a count,
+# not a set). It now prints the sorted bridge/canonical name set with its sha256 (NAMESET); at exit, given
+# the entry digest, it compares and on DIFFER HOLDs. Diff the two printed lists to name the file.)
 ENTRY="${1:?slot entry time UTC required}"
 EXIT="${2:?slot exit time UTC required}"
+NAMESET_ENTRY="${3:-}"
+SELF="${BASH_SOURCE[0]}"
+if [ -f "$SELF" ]; then SELFSHA="script sha256 $(sha256sum "$SELF" | cut -d" " -f1)"; else SELFSHA="script sha256 UNAVAILABLE (read from stdin; not a run of record)"; fi
 R=/home/deploy/dawntrader
-echo "READ AT $(date -u '+%F %T') UTC  host=$(hostname)  slot=[$ENTRY, $EXIT]"
+echo "READ AT $(date -u '+%F %T') UTC  host=$(hostname)  slot=[$ENTRY, $EXIT]  $SELFSHA"
 echo "== 1 serving identity"
 cat "$R/dist/BUILD_SHA"; echo
 su - deploy -c 'pm2 jlist' | python3 -c 'import sys,json
@@ -71,24 +82,33 @@ PY
 ls -la --time-style=full-iso bridge/canonical/backups/
 git -C "$R" status --porcelain
 echo "== 2b every bridge/canonical file changed inside the slot (mtime or ctime), any writer"
-python3 - "$ENTRY" "$EXIT" <<'PY'
-import os, sys
+python3 - "$ENTRY" "$EXIT" "$NAMESET_ENTRY" <<'PY'
+import os, sys, hashlib
 from datetime import datetime, timezone
 p = lambda s: datetime.strptime(s, "%Y-%m-%d %H:%M:%S")
 entry, exit_ = p(sys.argv[1]), p(sys.argv[2])
 now = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
 end = min(exit_, now)
 utc = lambda x: datetime.fromtimestamp(x, timezone.utc).replace(tzinfo=None, microsecond=0)
-n, changed = 0, []
+n, changed, names = 0, [], []
 for root, dirs, files in os.walk("bridge/canonical"):
     for name in files:
-        f = os.path.join(root, name); st = os.stat(f); n += 1
+        f = os.path.join(root, name); st = os.stat(f); n += 1; names.append(f)
         m, c = utc(st.st_mtime), utc(st.st_ctime)
         if entry <= m <= end or entry <= c <= end: changed.append((f, m, c))
 print(f"  files witnessed: {n}; window [{entry} .. {end}]")
 for f, m, c in changed: print(f"  CHANGED IN SLOT: {f}  mtime {m}  ctime {c}")
 print("RESULT canonical: " + ("0 files changed in the slot" if not changed else f"{len(changed)} file(s) changed in the slot (HOLD: name the writer before reading on)")
       + ("" if exit_ <= now else f" (slot exit not reached yet: window ends {end})"))
+names.sort()
+digest = hashlib.sha256("\n".join(names).encode()).hexdigest()
+for f in names: print(f"  NAME {f}")
+print(f"NAMESET sha256 {digest} (n={len(names)})")
+given = sys.argv[3]
+if given:
+    print("NAMESET vs entry: " + ("MATCH" if given == digest else f"DIFFER from {given} (HOLD: a bridge/canonical file was created or deleted; diff the NAME lists)"))
+else:
+    print("NAMESET vs entry: not compared (no entry digest given; this is the entry read, or pass it at exit)")
 PY
 echo "== 2c the app's own event log (logs/system_events.log) over the slot -- names the writer; app-written, so an addition, never a replacement"
 python3 - "$ENTRY" "$EXIT" <<'PY'
