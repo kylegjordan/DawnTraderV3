@@ -417,6 +417,20 @@ Six controls ran on a throwaway local branch, judged by exit code and the summar
 
 CI run `51432788320` on `2db0d8da1` failed the Test Suite job; the other three jobs passed. The B-DB-HELPER-RETIRE validator (`scripts/db-helper-retire/validate.mjs`, its RETIRE loop) requires every archive copy under `1-system-manual/_archive/deleted-code/b-db-helper-retire/2026-11-24/` to equal its source at the ledger's reviewed ref. Redacting `audit__run-phase31h-audit.sh.removed` broke that, so the full validator stopped with "source archive bytes differ" before `validator.test.mjs`'s psql-wrapper mutant could reach its own expected message. The earlier statement in this section, that neither copy is pinned, is wrong for this copy. Its pin is computed from the reviewed source, not written as a name or a hash. MISTAKE: wrong-object [B-CREDENTIALS-PRIVATE-REPO].
 
-Commit `6282ddaaf3566a84d381e97b06f621e6deb61aa7` restores the copy to its original blob `0e6937824` and adds it to the exclusions, with the reason recorded beside it. The validator freezes the copy, so any change turns it red, including a new value. That makes 54 exclusion entries. Only the B-DISK-FILE-TIERING price-side copy stays redacted. A `git grep` at HEAD for readers of `deleted-code` or `.removed` finds only the db-helper-retire validator and ledger builder, both scoped to their own archive root.
+Commit `6282ddaaf3566a84d381e97b06f621e6deb61aa7` restores the copy to its original blob `0e6937824` and adds it to the exclusions, with the reason recorded beside it. The validator freezes the copy, so any change turns it red, including a new value. That makes 54 exclusion entries. Only the B-DISK-FILE-TIERING price-side copy stays redacted. Under `scripts/`, a `git grep` at HEAD for readers of `deleted-code` or `.removed` finds only the db-helper-retire validator and ledger builder, both scoped to their own archive root. Repo-wide the same grep is NOT clean: at least seven reader sites sit under `server/tests/unit/`, two of which read archive-copy content (Langston, Step 4, `1585419128036917330`). None names either file changed here, and the green Test Suite at `6282ddaaf` (run `51438858570`) is what discharges them.
 
 Local results at the staged index: `validate.mjs` exit 0, and `validator.test.mjs` exit 0 with 31 checks. The scanner at `6282ddaaf` still exits 1 with 25 files and 28 members.
+
+### Step 4 — Langston APPROVED at `1305d350d` (`1585419128036917330`, 2026-12-23)
+
+He re-derived the 54 entries (groups 1 + 1 + 2 + 1 + 49, all 53 explicit paths tracked), the `attached_assets/` pin (1,567 blobs, manifest `d8f729c9…b587`), D2, both archive copies, and the validator freeze at `validate.mjs:268-274`.
+- **Ask 1: yes on the set, no on the arithmetic.** Pre-audit line 817 lists 51 tokens: `attached_assets`, the 49 history documents and `scripts/codex-export/redaction-rules.mjs`. The deleted `audit/run-phase31h-audit.sh` belongs to the 25 E4 scripts (26 − 1), as `:389` here says. The Discord dispatch wrongly moved it onto the history group.
+- **The `password` widening is acceptable, but it is not "strictly wider".** `:290` no longer names the value, so value-by-name coverage now lives only in `credential-scan.py`, which is not in CI. Carried to OBJ-3.
+- **Ask 2:** keep the byte-exact exclusion. Its blind spot is covered by a different instrument, the validator freeze. Redacting the price-side copy in place is right under rule 18.
+- **Owed, not Step-4 blockers:**
+  1. Step 10: a note on the `DELETED_COMPONENTS_LOG.md` row for `b_price_side_obj7_step7_reads.sh`: the archive copy is redacted, and git history holds the original.
+  2. The readers-of sentence above, now scoped (this commit).
+  3. OBJ-3: grep the tracked-path list against both literal patterns. Tree-hit detection is content-only (`credential-scan.py:104-107`). Langston measured the published literal at 0 byte-exact path hits; the seeder literal is unmeasured.
+
+**Position:** OBJ-2 is at Step 5. It lands on the review branch once the topic's CI is 4/4. The 25 scripts and 8 archives remain Kyle's half via PM, and nothing is deleted.
+
