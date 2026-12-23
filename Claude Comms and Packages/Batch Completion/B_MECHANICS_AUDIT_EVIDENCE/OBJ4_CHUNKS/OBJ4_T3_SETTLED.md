@@ -28,7 +28,7 @@ Code: pin 8c8b46bf6ca88ab29d0cc719d508b5a646192ded. Readers: A (`OBJ4_T3_READER_
 
 **Kind:** CONTRACT on all 19 by both readers.
 **Counts:** ABSORBED 14 · NOT ABSORBED 2 (U61, U62: the `JWT_SECRET` and `JWT_REFRESH_SECRET` checks are top-level IIFEs in `routes.ts` (`:126-134`, `:135-142`, read by OLD at the pin), run when `index.ts:8` imports the module, so a missing secret stops the server at load; fail-closed by design, the message says "Server cannot start without it") · UNREACHED-ASSERTED 3, all `/ no-catch`: U50 `getOpenOrders` (KR:473), U51 `getClosedOrders` (KR:504), U86 `validateActivePortfolioValue` (`active-position-sizing.ts:343`, imported at AEE:300 and never called there).
-**Population for U50, U51, U86 (r3):** re-derived at the pin `8c8b46bf6` with exact commands and raw output in the last section below; that pinned read is the evidence. *(Dated note: the first search was `git grep -n` of each name at the moving `origin/migration/aws-supabase` head on 2026-12-23,* over `server`, `shared`, `scripts`, `client`, `comms-infra`, `package.json`, `Dockerfile`, `.github` and `ecosystem*`, tests excluded: only the declarations, their own log lines and the unused import, the same result the pinned read gives.)* Asserted absence, with the pinned search as its evidence; a computed method name would not show (reader A's cannot-see list).
+**Population for U50, U51, U86 (r3):** re-derived at the pin `8c8b46bf6` with exact commands and raw output in the last section below; that pinned read is the evidence. *(Dated note: the first search was `git grep -n` of each name at the `origin/migration/aws-supabase` head on 2026-12-23, over `server`, `shared`, `scripts`, `client`, `comms-infra`, `package.json`, `Dockerfile`, `.github` and `ecosystem*`, tests excluded. **The sha of that head was not recorded** (a branch name is not a ref, Langston 13:11Z, `1585283787355332609`; the origin reflog shows the head moving through many commits before this file's first commit `de3e5c096`), so that search cannot be reproduced and carries no weight. The pinned read is the evidence.)* Asserted absence, with the pinned search as its evidence; a computed method name would not show (reader A's cannot-see list).
 
 **Compiler caller walk (supplied second, read after both readers):** `obj4_callwalk.mjs` at the pin over these 19 sites (`head 8c8b46bf6 program 1469 excluded 178`; sites 19, errors 0; stops: INSIDE TRY WITH CATCH 14, TEST FILE 5, SEEN 7, ANONYMOUS 7, NO REFERENCES 4, TOP LEVEL 1, INTERFACE MEMBER DECLARATION 1). This run predates the `count: 0` fix to `text_only_member_uses`. Diffed both ways:
 - walk -> readers: 32 distinct non-test caller references, 27 cited by line in a reader file. The 5 uncited: `command-router.ts:128` (the dead instance, as above); `venue-validate.ts:110`, a type-position reference in the `addOrder` field of `VenueValidateRequest` (W5); `obj5-reconnect-host.ts:71/:72`, `verifyPaths` calls inside the chain the readers settled; `index.ts:566` `registerRoutes`, the registration above U69's handler, whose route catch the readers name. None changes a verdict.
@@ -84,3 +84,21 @@ $ git grep -n -w getTicker -- server ':!server/tests' | wc -l   # positive contr
 35
 ```
 
+**Computed-access probe (Langston 13:11Z, folded with its controls).** A name search cannot see `obj[name]()` with a computed name. Langston's probe for the two Kraken methods, re-run by OLD at the pin, with a positive control for each pattern so the empty results carry information:
+
+```
+$ git -C pin101m rev-parse HEAD
+8c8b46bf6ca88ab29d0cc719d508b5a646192ded
+$ git grep -n -F 'krakenService[' -- server shared scripts client
+(exit 1)
+$ git grep -n -E "['\"\`](getOpenOrders|getClosedOrders)['\"\`]" -- server shared scripts client
+(exit 1)
+$ git grep -n -F 'map[' -- server/services/strategy-features.ts   # control for the computed-access pattern
+server/services/strategy-features.ts:357:  return map[tf] || 60;
+$ git grep -n -E "['\"\`]getTicker['\"\`]" -- server shared scripts client   # control for the quoted-name pattern
+server/index.ts:472:  //   and false in the dangerous direction — it made the load look safer than it is. `getTicker` →
+server/services/monitoring/mini-book-integrity-monitor.ts:122:    // source): `getTicker` → `makePublicRequest` (kraken.ts:187) is a bare `fetch` with NO limiter.
+server/tests/unit/b-kraken-price-source-diagnostics.test.ts:352:  const getTicker = vi.spyOn(cache.krakenService, 'getTicker').mockResolvedValue({
+```
+
+Both probes are empty (exit 1) while both controls hit, so no bracket access on `krakenService` and no quoted `getOpenOrders` / `getClosedOrders` exists in `server`, `shared`, `scripts` or `client` at the pin. A name assembled from pieces (string concatenation) would still not show.
