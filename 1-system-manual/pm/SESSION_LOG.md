@@ -5330,3 +5330,10 @@ Sources: Supabase dashboard in Kyle's Chrome after his own sign-in (look only), 
 ### 2026-12-23 04:12 UTC — PM, NEW's reply and the trim measure (pm-step-compliance, pm-own-tasks)
 - pm-step-compliance: B_EXCURSION_RECORD_PRE_AUDIT.md section 16 at 2d851e2bd fills all three gaps (runtime logs, UI N/A with reason, audit aids with commands and limits). Read by PM. Row 104 at Step 4, a416b091c.
 - T20: r12 run on the real Codex window. Proposal r13 at 79e106e44, sent to Langston in 1585147050192932868. The registered CI rule breaches its pause line (165 against 75.1); 122 are waits that reported CI still running.
+
+### 2026-12-23 04:43 UTC — S10 hourly guard (pm-crew-check, pm-nudge, pm-scribe, pm-own-tasks)
+- Sources: get_usage 10%; four session states; Discord 04:14 to 04:41 UTC; shared log to bde702b3c; CI list; alert-followup COUNT 38/5664/0; plan-sync COUNT 4/0; bridges active; five watcher files under 300 s; PM down check 04:30:03 UTC.
+- OLD moving: row 101m first pass, method passed 1585152991386931344. NEW moving: row 104 sent back 1585150787519123551. INFRA moving: storage run passed 1585154323447423089, row 5h2 next.
+- ANALYST idle since 04:06 on CI. Nudge 1: run 51244826659 covers 82398cdfd; row 118 goes to Step 4 now because review precedes CI.
+- Token Watch store alert 46682afc: Langston's report 1585152489869803533 read; KD-217 arm 1 tripped 12-21 and 12-22 from a broken job, no Kyle action. Relayed to Kyle in PM's closing message.
+- T20: r13 built, tested, pushed 9335b4e19 on migration/pm-trim-r13, dispatched 1585155290146537633.
