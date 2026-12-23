@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_WORKFLOW, FenceError, compare, extract, key } from "./ci-command-fence.mjs";
-import { MOVES, generate } from "./ci-command-fence-gen.mjs";
+import { MOVES, TALLY_CHECK, checkMove, generate } from "./ci-command-fence-gen.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FENCE = join(HERE, "ci-command-fence.mjs");
@@ -51,7 +51,8 @@ try {
     "      - name: Checkout", "        uses: actions/checkout@v4", "", `      - name: ${name}`, "        run: |",
     ...cmds.map((c) => `          ${c}`), "",
   ].join("\n");
-  const pick = (j) => MOVES.filter((m) => m[1] === j).map((m) => m[0]);
+  // the new jobs' run blocks, written here by hand: `set -o pipefail` first, then each runner piped through its tally
+  const pick = (j) => ["set -o pipefail", ...MOVES.filter((m) => m[1] === j).map((m) => `${m[0]} | ${TALLY_CHECK} ${m[2]}`)];
   const post = moved.replace(/\n*$/, "\n\n") + job("dt-sql-mutations", "Mutation tests (dt-sql)", pick("dt-sql-mutations"))
     + "\n" + job("birthcap-mutations", "Mutation tests (birth cap)", pick("birthcap-mutations"));
   const list = put("post.list", listText(generate(parent)));
@@ -60,14 +61,24 @@ try {
   check("CONTROL: the parent FAILS the post-move list (exit 1) — the list is not the identity",
     fence(parentWf, list).status === 1);
 
-  // 3. the three run mutants of P-2: each must turn the fence red by exit code
-  const target = "          python3 comms-infra/staging/tests/dt_sql_mutations.py\n";
+  // 3. the run mutants of P-2 and of ruling (A): each must turn the fence red by exit code
+  const dtMut = "python3 comms-infra/staging/tests/dt_sql_mutations.py";
+  const bcMut = "python3 token-watch/tests/mutate_birthcap.py";
+  const target = `          ${dtMut} | ${TALLY_CHECK} mutants comms-infra/staging/tests/dt_sql_mutations.py\n`;
+  const bcLine = `          ${bcMut} | ${TALLY_CHECK} mutants token-watch/tests/mutate_birthcap.py\n`;
+  check("the birth-cap mutation line sits once in the post-move workflow", post.split(bcLine).length === 2);
+  const pipefailDt = "        run: |\n          set -o pipefail\n          python3 comms-infra/staging/tests/dt_sql_tests.py";
   check("the mutants' anchor sits once in the post-move workflow", post.split(target).length === 2);
   const mutants = {
     "a dropped line": post.replace(target, ""),
     "a duplicated line": post.replace(target, target + target),
     "a line moved under if: false": post.replace("      - name: Mutation tests (dt-sql)\n        run: |\n",
       "      - name: Mutation tests (dt-sql)\n        if: false\n        run: |\n"),
+    "the tally suffix dropped from one line": post.replace(target, `          ${dtMut}\n`),
+    "the harness paths swapped between the two mutation lines": post
+      .replace(target, `          ${dtMut} | ${TALLY_CHECK} mutants token-watch/tests/mutate_birthcap.py\n`)
+      .replace(bcLine, `          ${bcMut} | ${TALLY_CHECK} mutants comms-infra/staging/tests/dt_sql_mutations.py\n`),
+    "set -o pipefail deleted from one job": post.replace(pipefailDt, pipefailDt.replace("          set -o pipefail\n", "")),
   };
   for (const [name, text] of Object.entries(mutants)) {
     check(`mutant applied: ${name}`, text !== post);
@@ -83,6 +94,23 @@ try {
   let dupRefused = false;
   try { generate(dupParent); } catch (e) { dupRefused = e instanceof FenceError; }
   check("the generator refuses a move whose command appears twice in the parent", dupRefused);
+  const badMoves = {
+    "a move with no tally": ["python3 x.py", "dt-sql-mutations"],
+    "a move with a fourth field": ["python3 x.py", "dt-sql-mutations", "suite", "extra"],
+    "a tally that is neither shape": ["python3 x.py", "dt-sql-mutations", "suites"],
+    "mutants with no harness path": ["python3 x.py", "dt-sql-mutations", "mutants"],
+    "mutants with two words of path": ["python3 x.py", "dt-sql-mutations", "mutants a b"],
+    "a tab inside a field": ["python3 x.py", "dt-sql\tmutations", "suite"],
+    "an empty field": ["", "dt-sql-mutations", "suite"],
+  };
+  for (const [name, m] of Object.entries(badMoves)) {
+    let refused = false;
+    try { checkMove(m); } catch (e) { refused = e instanceof FenceError; }
+    let genRefused = false;
+    try { generate(parent, [m], []); } catch (e) { genRefused = e instanceof FenceError; }
+    check(`the generator refuses ${name}`, refused && genRefused);
+  }
+  check("a missing tally never concatenates undefined", !generate(parent).some((k) => k.includes("undefined")));
   check("the fence refuses a workflow with no jobs (exit 2)", fence(put("nojobs.yml", "name: x\non: push\n"), list).status === 2);
   check("the fence refuses an empty list (exit 2)", fence(parentWf, put("empty.list", "# nothing\n")).status === 2);
   check("the fence refuses a list line that is not four fields (exit 2)", fence(parentWf, put("bad.list", "a\tb\n")).status === 2);

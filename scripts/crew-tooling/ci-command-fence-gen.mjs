@@ -6,9 +6,14 @@
 // against that list. So a command dropped, duplicated or mis-placed while editing ci.yml is red, because the list
 // was derived from the workflow as it stood before the edit, not from the edit.
 //
-// A move names one command and the job it goes to; the moved record takes the target job with no job `if:` and no
-// step `if:` (pre-audit P-1: the new jobs carry neither). Each move must match EXACTLY ONE record of the parent, or
-// the generator refuses: a command that is missing, or present twice, has no unambiguous destination.
+// A move names one command, the job it goes to, and its tally; the moved record takes the target job with no job `if:`
+// and no step `if:` (pre-audit P-1: the new jobs carry neither). Each move must match EXACTLY ONE record of the
+// parent, or the generator refuses: a command that is missing, or present twice, has no unambiguous destination.
+// The tally (Langston ruling (A), 1585273037450903614) is the ONE change a move may make to its command: the moved
+// record's command becomes `<parent command> | python3 scripts/crew-tooling/ci-tally-check.py <tally>`, where
+// <tally> is `suite` or `mutants <harness path>` (pre-audit P-3). The runner part stays the exact parent string, so
+// a dropped, duplicated or mis-placed runner is still red, and so is a missing or altered tally pipe. A move row is
+// validated before it generates anything: three tab-free strings, and a tally of exactly one of those two shapes.
 // ADDS are commands the batch introduces (the fence's own step, the tally checks of P-3); they are declared here,
 // reviewed with this file, and appended as written.
 //
@@ -20,27 +25,44 @@ import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_LIST, DEFAULT_WORKFLOW, FenceError, extract, key } from "./ci-command-fence.mjs";
 
-// The move of pre-audit P-1, by exact command string as it stands in the storage step today.
+// The move of pre-audit P-1, by exact command string as it stands in the storage step today, with each runner's tally.
+export const TALLY_CHECK = "python3 scripts/crew-tooling/ci-tally-check.py";
 export const MOVES = [
-  ["python3 comms-infra/staging/tests/dt_sql_tests.py", "dt-sql-mutations"],
-  ["python3 comms-infra/staging/tests/dt_sql_login_tests.py", "dt-sql-mutations"],
-  ["python3 comms-infra/staging/tests/dt_sql_role_setup_tests.py", "dt-sql-mutations"],
-  ["python3 comms-infra/staging/tests/dt_sql_mutations.py", "dt-sql-mutations"],
-  ["python3 token-watch/tests/test_birthcap.py", "birthcap-mutations"],
-  ["python3 token-watch/tests/mutate_birthcap.py", "birthcap-mutations"],
+  ["python3 comms-infra/staging/tests/dt_sql_tests.py", "dt-sql-mutations", "suite"],
+  ["python3 comms-infra/staging/tests/dt_sql_login_tests.py", "dt-sql-mutations", "suite"],
+  ["python3 comms-infra/staging/tests/dt_sql_role_setup_tests.py", "dt-sql-mutations", "suite"],
+  ["python3 comms-infra/staging/tests/dt_sql_mutations.py", "dt-sql-mutations", "mutants comms-infra/staging/tests/dt_sql_mutations.py"],
+  ["python3 token-watch/tests/test_birthcap.py", "birthcap-mutations", "suite"],
+  ["python3 token-watch/tests/mutate_birthcap.py", "birthcap-mutations", "mutants token-watch/tests/mutate_birthcap.py"],
 ];
 
-// Commands the cut-over introduces, as [job, jobIf, stepIf, cmd]. Filled in the cut-over commit with the fence's own
-// step and the P-3 tally lines, in the same commit as ci.yml, so this file is reviewed with the edit it fences.
-export const ADDS = [];
+// Commands the cut-over introduces, as [job, jobIf, stepIf, cmd]. `set -o pipefail` opens each new job's run block
+// (Langston condition 1, 1585273037450903614): a fenced line, so deleting it is red, where a `defaults: run: shell:`
+// block is invisible to extract(); and fail-closed, since on a shell without the builtin the step errors. The fence's
+// own step is added in the cut-over commit, with ci.yml, so this file is reviewed with the edit it fences.
+export const ADDS = [
+  ["dt-sql-mutations", "", "", "set -o pipefail"],
+  ["birthcap-mutations", "", "", "set -o pipefail"],
+];
+
+const TALLY = /^(suite|mutants [^\s]+)$/;
+
+/** Refuse a move row that is not [cmd, job, tally] as three tab-free strings with a well-formed tally. */
+export function checkMove(m) {
+  if (!Array.isArray(m) || m.length !== 3 || m.some((f) => typeof f !== "string" || f === "" || f.includes("\t")))
+    throw new FenceError(`move ${JSON.stringify(m)} is not three non-empty tab-free strings [cmd, job, tally]`);
+  if (!TALLY.test(m[2])) throw new FenceError(`move ${JSON.stringify(m)} has tally ${JSON.stringify(m[2])}, not "suite" or "mutants <path>"`);
+  return m;
+}
 
 /** Apply moves and adds to parent records; returns the list's keys in parent order, adds last. */
 export function generate(parentText, moves = MOVES, adds = ADDS) {
   const recs = extract(parentText).map((r) => ({ ...r }));
-  for (const [cmd, job] of moves) {
+  for (const m of moves) {
+    const [cmd, job, tally] = checkMove(m);
     const hits = recs.filter((r) => r.cmd === cmd);
     if (hits.length !== 1) throw new FenceError(`move ${JSON.stringify(cmd)} matches ${hits.length} parent records, not exactly 1`);
-    Object.assign(hits[0], { job, jobIf: "", stepIf: "" });
+    Object.assign(hits[0], { job, jobIf: "", stepIf: "", cmd: `${cmd} | ${TALLY_CHECK} ${tally}` });
   }
   for (const a of adds) if (!Array.isArray(a) || a.length !== 4 || a.some((f) => typeof f !== "string" || f.includes("\t")))
     throw new FenceError(`add ${JSON.stringify(a)} is not four tab-free strings`);
